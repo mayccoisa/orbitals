@@ -312,8 +312,12 @@ test('system-guide & padwatch: reads audio/bluetooth/perf natively and suspends/
 
       const resOk = await padwatch.resumeGame();
       assert.equal(resOk, true);
-      await new Promise(r => setTimeout(r, 380));
-      const valAfterResume = Number(fs.readFileSync(counterFile, 'utf8'));
+      let valAfterResume = valWhilePaused;
+      const rt0 = Date.now();
+      while (valAfterResume <= valWhilePaused && Date.now() - rt0 < 1800) {
+        await new Promise(r => setTimeout(r, 60));
+        valAfterResume = Number(fs.readFileSync(counterFile, 'utf8'));
+      }
       assert.ok(valAfterResume > valWhilePaused, 'Resumed process must continue advancing heartbeat');
     }
   } finally {

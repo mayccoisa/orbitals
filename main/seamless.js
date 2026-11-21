@@ -109,16 +109,16 @@ async function launchWatched(g) {
   try { await g.start(); } catch (e) { gamewatch.stop(); run.release(); c.taskbarShow('the game did not start'); tl = null; throw e; }
   c.log('PC launch (watched):', g.kind, g.title, g.dir ? '' : '(its install folder is unknown: Steam\'s word only)');
   c.homeBegin({ systemId: 'pc', exe: g.exe || '', systemName: g.systemName || 'PC', title: g.title, hotkeys: {} });
-  c.watchPad({ home: true }); // (Guide and the quit combo work while it starts)
+  c.watchPad({ home: true, gameDir: g.dir || '' }); // (Guide, Home key and quit combo work while it starts)
   w.on('started', (pid, info) => {
     if (!run.isCurrent()) return;
     run.setPid(pid); mark('process started');
     if (info && info.exe) c.homeMeta({ exe: info.exe });
-    if (pid) { c.watchPad({ appPid: pid, home: true }); c.coverAgain(); } // (its window: the cover lifts when it's up fullscreen; gone: the black cover at once. A new helper starts with the cover down: told again)
+    if (pid || g.dir) { c.watchPad({ appPid: pid || 0, home: true, gameDir: g.dir || '' }); c.coverAgain(); }
     c.historyTrack(g.id);
     c.coverDeadline(lnx ? 2 : COVER_AFTER_PROCESS);
   });
-  w.on('handover', pid => { if (run.isCurrent() && pid) { run.setPid(pid); c.watchPad({ appPid: pid, home: true }); c.coverAgain(); } });
+  w.on('handover', pid => { if (run.isCurrent() && pid) { run.setPid(pid); c.watchPad({ appPid: pid, home: true, gameDir: g.dir || '' }); c.coverAgain(); } });
   w.on('ended', info => { if (run.isCurrent()) run.finish({ watched: true, cancelled: !!(info && info.cancelled) }); });
   w.on('timeout', () => { if (!run.isCurrent()) return; run.release(); mark('gave up'); c.gaveUp(g); });
   const cover = c.coverWhileStarting(lnx ? 8 : COVER_MAX);

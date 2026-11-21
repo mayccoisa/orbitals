@@ -1029,8 +1029,20 @@ let shelfSummary = '', shelfGlyphs = 'xbox', shelfSwap = false;
 const glyphsOf = g => g === 'ps' || g === 'nintendo' ? g : 'xbox';
 ipcMain.on('shelf:info', (e, i) => { if (i && typeof i === 'object') { shelfSummary = String(i.summary || '').slice(0, 120); shelfGlyphs = glyphsOf(i.glyphs); shelfSwap = !!i.swap; } });
 // the shelf can open it too (Home key), and passes keys through while it's open
-ipcMain.on('shelf:openMenu', () => openShelfMenu(true));
-ipcMain.on('shelf:menuKey', (e, k) => { const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', ' ': 'ok', Escape: 'cancel', Backspace: 'cancel', Home: 'home', PageUp: 'lb', PageDown: 'rb', q: 'lb', Q: 'lb', e: 'rb', E: 'rb', Tab: 'rb' } /* keys mean select / back whichever face button confirms */; const b = map[k && k.key]; if (b) homemenu.button(b, !!k.down); });
+ipcMain.on('shelf:openMenu', () => {
+  if (launcher.isRunning() || (homemenu.hasSession && homemenu.hasSession())) {
+    if (homemenu.isOpen()) homemenu.act('resume');
+    else Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message));
+    return;
+  }
+  openShelfMenu(true);
+});
+ipcMain.on('shelf:menuKey', (e, k) => {
+  if (homemenu.isWindowFocused && homemenu.isWindowFocused()) return; // home.html handles its own keys when focused
+  const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', ' ': 'ok', Escape: 'cancel', Backspace: 'cancel', Home: 'home', PageUp: 'lb', PageDown: 'rb', q: 'lb', Q: 'lb', e: 'rb', E: 'rb', Tab: 'rb' } /* keys mean select / back whichever face button confirms */;
+  const b = map[k && k.key];
+  if (b) homemenu.button(b, !!k.down);
+});
 // the overlay reports the chosen action; the shelf adds what it knows about the game (title, cover, colour, prompts)
 const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop', 'layouts', 'captures', 'activity', 'fullscreen-toggle', 'check-updates']; // [FORK] extended Guide actions
 ipcMain.on('home:act', (e, a) => { const s = String(a || ''); homemenu.act((HOME_ACTIONS.includes(s) || /^play:[^\r\n]{1,220}$/.test(s)) ? s : 'resume'); }); // anything unexpected still closes the menu properly
@@ -1045,7 +1057,7 @@ function handle(name, fn) {
   ipcMain.handle(name, async (e, ...args) => {
     markCall(name);
     try { return { ok: true, data: await fn(...args) }; }
-    catch (err) { if ((/^(archive|library|reading):/.test(name) || name === 'art:games') && !err.cancelled) log('IPC', name, 'failed:', err.message || String(err)); return { ok: false, error: err.message || String(err) }; } // (the magazines finder used to fail without a trace)
+    catch (err) { if ((/^(archive|library|reading|launch):/.test(name) || name === 'art:games') && !err.cancelled) log('IPC', name, 'failed:', err.message || String(err)); return { ok: false, error: err.message || String(err) }; } // (the magazines finder and launches never fail without a trace)
   });
 }
 // (beta.9) the Paste buttons beside the key boxes (setup's Accounts page): the clipboard's text, one line, read only when
@@ -1834,7 +1846,7 @@ async function launchGameNow(systemId, file, sc) {
   const base = ipl ? (sc.iplCoverSeconds ?? 2.5) : (+sc.coverSeconds || 0);
   // the loading screen now lifts the moment the game's window is up and fullscreen; the per-console seconds (plus a
   // margin for slow starts) are only the latest it waits
-  watchPad({ appPid: r.pid, home: true });
+  watchPad({ appPid: r.pid, home: true, gameDir: sc.emulator ? path.dirname(sc.emulator) : '' });
   // the +3 s margin only when the helper is running (it lifts the cover early); without it the configured time is used
   // the boot slide (GameCube's too, since it lost its own insert animation) stays a fixed time so its progress line always
   // fills. When this console's boot video played instead (its switch on, a video added, no IPL), there is no slide to wait for.
@@ -1871,7 +1883,7 @@ async function launchViaRocket(systemId, file, sc) {
   lastLaunch = { systemId, at: Date.now() }; historyStart(systemId + ':' + file);
   const def = CONSOLES.find(c => c.id === systemId);
   if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId, exe, systemName: def ? def.name : systemId, hotkeys: {}, file });
-  watchPad({ appPid: r.pid, home: true });
+  watchPad({ appPid: r.pid, home: true, gameDir: sc.emulator ? path.dirname(sc.emulator) : '' });
   return { ...r, cover: coverWhileStarting(1) };
 }
 // ---------- (beta.12) RomM, a self-hosted game library (main/romm.js) ----------
@@ -2003,8 +2015,20 @@ const STORE_NAME = { epic: 'Epic Games', ubisoft: 'Ubisoft', ea: 'EA', xbox: 'Xb
 // (beta.4) a PC game that isn't Steam's, named by id only: Epic's go through its launcher's link; Quiver's and the ones
 // added by hand start their own program in its own folder (recomps read their files from there), with the Home menu and
 // the quit buttons like any app
+async function hydratePcGamesOnDemand() {
+  const pc = cfg.pc || {}, list = [];
+  if (pc.epic !== false) try { list.push(...pcgames.epicGames()); } catch {}
+  try { list.push(...await pcgames.storeGames(pc)); } catch {}
+  if (pc.quiver !== false) try { list.push(...pcgames.quiverGames(pc.quiverPath)); } catch {}
+  try { list.push(...pcgames.customGames(pc.custom)); } catch {}
+  try { list.push(...fork.localShelfEntries()); } catch {}
+  for (const g of list) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } }
+  if (list.length) pcgames.remember(list);
+}
 handle('launch:pc', async ({ id }) => { coversForGame(); /* (beta.14) */
-  const g = pcgames.byId(id); if (!g) throw new Error("That game isn't on the shelf any more. The shelf is refreshing; try again in a moment.");
+  let g = pcgames.byId(id);
+  if (!g) { await hydratePcGamesOnDemand(); g = pcgames.byId(id); }
+  if (!g) throw new Error("That game isn't on the shelf any more. The shelf is refreshing; try again in a moment.");
   // (beta.12) Seamless play on: a store game (Epic, Ubisoft, EA, Xbox) is still started through its store, and watched
   if (seamless.on() && ((g.uri && /^(com\.epicgames\.launcher|uplay|origin2):\/\//i.test(g.uri)) || (g.shellApp && /^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.shellApp))))
     return seamless.launchWatched({ kind: g.source, id: g.id, dir: g.dir || '', exe: g.exe || '', title: g.title, systemName: STORE_NAME[g.source] || 'PC',
@@ -2014,13 +2038,38 @@ handle('launch:pc', async ({ id }) => { coversForGame(); /* (beta.14) */
   // (beta.7) an Xbox / Game Pass game is a Windows app: started as one (its package family and app id, from pcgames.xboxGames)
   if (g.shellApp) { if (!/^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.shellApp)) throw new Error("Couldn't start that Xbox game."); busyCheck(); log('PC launch: Xbox,', g.title);
     const p = spawn('explorer.exe', ['shell:AppsFolder\\' + g.shellApp], { detached: true, stdio: 'ignore' }); p.on('error', e => log('Xbox launch', e.message)); p.unref(); return { external: true }; }
-  if (!paths.isFile(g.exe)) throw new Error(`${g.title} isn't at ${g.exe} any more. ${g.source === 'quiver' ? 'Check it in Quiver Launcher.' : g.source === 'gog' ? 'Check it in GOG Galaxy.' : 'Remove it in Settings → Custom games and add it again.'}`);
+  if (!paths.isFile(g.exe)) throw new Error(`${g.title} isn't at ${g.exe} any more. ${g.source === 'quiver' ? 'Check it in Quiver Launcher.' : g.source === 'gog' ? 'Check it in GOG Galaxy.' : g.source === 'local' ? 'Abra Jogos Locais → Verificar integridade / Relinkar.' : 'Remove it in Settings → Custom games and add it again.'}`);
   busyCheck();
   launching = true; try { await taskbarHide(); } finally { launching = false; } // (beta.6)
-  let r; try { r = launcher.launchApp(g.exe, onExit, launcher.buildArgs(g.args || '', '')); } catch (e) { taskbarShow('the game did not start'); throw e; } runKind = 'app'; pendingPower = null; launcher.setRunningName(g.title); log('PC launch:', g.source, g.title);
-  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'Custom', title: g.title, hotkeys: {} });
+  const gameDir = (g.source === 'local' || g.source === 'gog') ? (g.dir || path.dirname(g.exe || '')) : '';
+  const startedAt = Date.now();
+  const handleAppExit = async info => {
+    // [FORK] If a Local / GOG bootstrapper .exe spawns a child (e.g. Unreal *-Win64-Shipping.exe) inside gameDir and exits early, keep watching gameDir!
+    if (gameDir && !quitAt && !(info && info.failedToStart) && Date.now() - startedAt < 25000 && process.platform === 'win32') {
+      try {
+        const procs = await gamewatch.listProcesses();
+        const gd = path.win32.resolve(gameDir).replace(/[\\/]+$/, '').toLowerCase() + '\\';
+        const live = (procs || []).filter(p => p && p.pid > 0 && p.pid !== process.pid && p.exe && path.win32.resolve(p.exe).toLowerCase().startsWith(gd) && !/crash|unins|redist|dxsetup/i.test(path.win32.basename(p.exe)));
+        if (live.length && !launcher.isRunning()) {
+          const w = gamewatch.watch({ kind: 'local', dir: gameDir, exe: g.exe, title: g.title });
+          const run = launcher.adopt(g.title, gamewatch, onExit);
+          run.setPid(live[0].pid);
+          log('PC launch: bootstrapper handed over to', path.win32.basename(live[0].exe), `(pid ${live[0].pid})`);
+          homemenu.setMeta({ exe: live[0].exe });
+          watchPad({ mouse: false, appPid: live[0].pid, fullscreenKey: null, home: true, gameDir });
+          w.on('handover', pid => { if (run.isCurrent() && pid) { run.setPid(pid); watchPad({ mouse: false, appPid: pid, fullscreenKey: null, home: true, gameDir }); } });
+          w.on('ended', endInfo => { if (run.isCurrent()) run.finish({ watched: true, cancelled: !!(endInfo && endInfo.cancelled) }); });
+          w.on('timeout', () => { if (run.isCurrent()) { run.release(); onExit(info); } });
+          return;
+        }
+      } catch (e) { log('PC handover check:', e.message); }
+    }
+    onExit(info);
+  };
+  let r; try { r = launcher.launchApp(g.exe, handleAppExit, launcher.buildArgs(g.args || '', '')); } catch (e) { taskbarShow('the game did not start'); throw e; } runKind = 'app'; pendingPower = null; launcher.setRunningName(g.title); log('PC launch:', g.source, g.title);
+  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'local' ? 'Jogos Locais' : g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'Custom', title: g.title, hotkeys: {} });
   if (seamless.on()) historyTrack(g.id); // (beta.12, Seamless play: its playtime too)
-  watchPad({ mouse: false, appPid: r.pid, fullscreenKey: null, home: true });
+  watchPad({ mouse: false, appPid: r.pid, fullscreenKey: null, home: true, gameDir });
   return { ...r, cover: coverWhileStarting(10) };
 });
 // (beta.5) a PC game's cover picker (main/pccovers.js): the page names the game by id and an option by key only

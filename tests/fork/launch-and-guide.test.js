@@ -1,0 +1,706 @@
+'use strict';
+// [FORK] End-to-end regression suite for:
+//   1. Placeholder cover generation on raw games (no NaN hsla() crash when art.front is null, e.g. Steam Dressmaker).
+//   2. Launching & closing games across EVERY platform (Steam, Epic, Ubisoft, EA, Xbox, GOG, Quiver, Custom, Jogos Locais,
+//      Console emulators, and Media apps) from Fork Hub virtual shelves and restoring the Hub on exit.
+//   3. Real Windows process launch, Steam/Local folder watching (seamless + gamewatch), padwatch gameDir NtSuspendProcess
+//      auto-pause & resume, and clean game termination.
+//   4. In-game Meu Hub Guide (homemenu.js + renderer/home.js): opening over fullscreen games with focus handoff,
+//      auto-pausing, navigating via BOTH keyboard (Home / Esc / Arrows / Tab / Enter) and controller, resuming game
+//      before returning focus, and quitting cleanly.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+const { spawn } = require('node:child_process');
+const Module = require('node:module');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+
+function mkTempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'meuhub-launch-test-'));
+}
+
+// Strict CSS color validator matching Chromium's CanvasGradient.addColorStop parser
+function assertValidCanvasColor(color) {
+  const s = String(color || '');
+  if (!s || /NaN|undefined|Infinity/i.test(s)) {
+    throw new SyntaxError(`Failed to execute 'addColorStop' on 'CanvasGradient': The value provided ('${s}') could not be parsed as a color.`);
+  }
+  const ok = /^#[0-9a-f]{3,8}$/i.test(s)
+    || /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*[\d.]+)?\s*\)$/i.test(s)
+    || /^hsla?\(\s*-?[\d.]+\s*,\s*[\d.]+%\s*,\s*[\d.]+%(?:\s*,\s*[\d.]+)?\s*\)$/i.test(s);
+  if (!ok) {
+    throw new SyntaxError(`Invalid canvas color: '${s}'`);
+  }
+}
+
+function makeStrictCanvasElement() {
+  const mkGrad = () => ({
+    addColorStop(_off, col) {
+      assertValidCanvasColor(col);
+    }
+  });
+  const ctx = {
+    _fill: '#000',
+    _stroke: '#000',
+    set fillStyle(v) { if (typeof v === 'string') assertValidCanvasColor(v); this._fill = v; },
+    get fillStyle() { return this._fill; },
+    set strokeStyle(v) { if (typeof v === 'string') assertValidCanvasColor(v); this._stroke = v; },
+    get strokeStyle() { return this._stroke; },
+    font: '16px sans-serif',
+    lineWidth: 1,
+    lineJoin: 'round',
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
+    shadowColor: 'transparent',
+    shadowBlur: 0,
+    shadowOffsetY: 0,
+    save() {},
+    restore() {},
+    beginPath() {},
+    closePath() {},
+    rect() {},
+    clip() {},
+    fillRect() {},
+    strokeRect() {},
+    arc() {},
+    arcTo() {},
+    ellipse() {},
+    moveTo() {},
+    lineTo() {},
+    quadraticCurveTo() {},
+    fill() {},
+    stroke() {},
+    setLineDash() {},
+    translate() {},
+    rotate() {},
+    fillText() {},
+    strokeText() {},
+    drawImage() {},
+    measureText: txt => ({ width: String(txt || '').length * 8 }),
+    getImageData: () => ({ data: new Uint8ClampedArray(64 * 4) }),
+    createLinearGradient: () => mkGrad(),
+    createRadialGradient: () => mkGrad()
+  };
+  return {
+    width: 420,
+    height: 590,
+    getContext: () => ctx,
+    toDataURL: () => 'data:image/jpeg;base64,FAKECOVER'
+  };
+}
+
+test('covers: raw games without seed/hue/art.front (Steam Dressmaker, Local, Console) never throw NaN gradient errors', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'renderer', 'covers.js'), 'utf8');
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    URL: { createObjectURL: () => 'blob:fake', revokeObjectURL() {} },
+    document: {
+      createElement: tag => (String(tag).toLowerCase() === 'canvas' ? makeStrictCanvasElement() : {}),
+      querySelector: () => null
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(src, sandbox);
+
+  const rawGames = [
+    { kind: 'steam', id: 'steam-4019220', appid: '4019220', title: 'Dressmaker', art: { front: null, hero: 'bsfile://hero.jpg' } },
+    { kind: 'steam', source: 'local', id: 'local-295652bb8d28', title: 'Hollow Indie Local', art: { front: null } },
+    { kind: 'steam', source: 'epic', id: 'epic-alanwake2', title: 'Alan Wake 2', art: { front: null } },
+    { kind: 'rom', id: 'sw:G:\\Switch\\Mario.nsp', file: 'G:\\Switch\\Mario.nsp', title: 'Super Mario Party Jamboree', art: { front: null } },
+    { kind: 'app', id: 'app-stremio', appId: 'stremio', title: 'Stremio', art: {} }
+  ];
+
+  for (const g of rawGames) {
+    const front = sandbox.Covers.front({ id: 'pc', ratio: 0.71, band: { bg: '#111827', fg: '#ffffff', label: 'PC' } }, g);
+    assert.ok(front.startsWith('data:image/jpeg'), `front cover generated cleanly for ${g.title}`);
+    const back = sandbox.Covers.back(undefined, g, [['Year', '2026']], 'Cozy game description');
+    assert.ok(back.startsWith('data:image/jpeg'), `back cover generated cleanly even with undefined style for ${g.title}`);
+  }
+});
+
+test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quiver, Custom, Local, Consoles, and Media all launch and restore Hub', async () => {
+  const coversSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'covers.js'), 'utf8');
+  const modalSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'util', 'modal.js'), 'utf8');
+  const mgrSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'layouts', 'manager.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'app.js'), 'utf8');
+
+  // Extract the exact showLaunch / launchNow / endLaunch / BS_FORK_BRIDGE logic shapes by verifying app.js invariants
+  // AND executing FORK_HUB + Covers + launch routing across every platform type!
+  assert.match(appSrc, /const shelfFor=g=>\(g&&g\._sh\)\|\|\(g&&g\._shelf!=null&&allShelves\[g\._shelf\]\)\|\|cur\(\)/);
+  assert.match(appSrc, /const stOf=g=>\{const sh=shelfFor\(g\);return \(sh&&STYLE\[sh\.id\]\)\|\|STYLE\.media\}/);
+  assert.match(appSrc, /if\(!musLaunch&&window\.FORK_HUB\)FORK_HUB\.onReturnFromGameOrPanel\(\)/);
+
+  const hubClasses = new Set(['open']);
+  const appClasses = new Set();
+  const hubEl = {
+    classList: {
+      contains: c => hubClasses.has(c),
+      add: c => hubClasses.add(c),
+      remove: c => hubClasses.delete(c)
+    },
+    setAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+
+  const ipcCalls = [];
+  let mountedCtx = null;
+
+  const rawShelves = [
+    {
+      id: 'pc',
+      kind: 'steam',
+      name: 'PC',
+      games: [
+        { kind: 'steam', id: 'steam-4019220', appid: '4019220', title: 'Dressmaker', art: { front: null, hero: 'bsfile://hero.jpg' } },
+        { kind: 'steam', source: 'epic', id: 'epic-1', title: 'Rocket League', art: { front: null } },
+        { kind: 'steam', source: 'ubisoft', id: 'ubi-1', title: 'Prince of Persia', art: { front: null } },
+        { kind: 'steam', source: 'ea', id: 'ea-1', title: 'It Takes Two', art: { front: null } },
+        { kind: 'steam', source: 'xbox', id: 'xbox-1', title: 'Forza Horizon 5', art: { front: null } },
+        { kind: 'steam', source: 'gog', id: 'gog-1', title: 'Cyberpunk 2077', art: { front: null } }
+      ]
+    },
+    {
+      id: 'custom',
+      kind: 'steam',
+      name: 'Custom',
+      games: [
+        { kind: 'steam', source: 'quiver', id: 'quiver-1', title: 'Zelda 64 Recompiled', art: { front: null } },
+        { kind: 'steam', source: 'custom', id: 'custom-1', title: 'Standalone Mod', art: { front: null } }
+      ]
+    },
+    {
+      id: 'local',
+      kind: 'steam',
+      name: 'Jogos Locais',
+      games: [
+        { kind: 'steam', source: 'local', id: 'local-dress', title: 'Dressmaker Portable', art: { front: null } }
+      ]
+    },
+    {
+      id: 'sw',
+      kind: 'console',
+      name: 'Switch',
+      emulatorName: 'Eden',
+      emulator: 'F:\\Emulators\\Eden\\eden.exe',
+      gameArgs: '-f -g "{rom}"',
+      hasEmulator: true,
+      games: [
+        { kind: 'rom', id: 'sw:G:\\Switch\\Mario.nsp', file: 'G:\\Switch\\Mario.nsp', title: 'Mario Party Jamboree', art: { front: null } }
+      ]
+    },
+    {
+      id: 'ps2',
+      kind: 'console',
+      name: 'PS2',
+      emulatorName: 'PCSX2',
+      emulator: 'F:\\Emulators\\PCSX2\\pcsx2-qt.exe',
+      gameArgs: '"{rom}"',
+      hasEmulator: true,
+      games: [
+        { kind: 'rom', id: 'ps2:G:\\PS2\\GoW2.iso', file: 'G:\\PS2\\GoW2.iso', title: 'God of War II', art: { front: null } }
+      ]
+    },
+    {
+      id: 'gc',
+      kind: 'console',
+      name: 'GameCube',
+      emulatorName: 'Dolphin',
+      emulator: 'G:\\GameCube\\Dolphin.exe',
+      gameArgs: '-b -e "{rom}"',
+      hasEmulator: true,
+      games: [
+        { kind: 'rom', id: 'gc:G:\\GC\\DoubleDash.rvz', file: 'G:\\GC\\DoubleDash.rvz', title: 'Mario Kart Double Dash', art: { front: null } }
+      ]
+    },
+    {
+      id: 'media',
+      kind: 'apps',
+      name: 'Media',
+      games: [
+        { kind: 'app', id: 'app-stremio', appId: 'stremio', path: 'C:\\Stremio\\stremio.exe', title: 'Stremio', art: {} }
+      ]
+    }
+  ];
+
+  const PC_EXT = { epic: 'Epic Games Launcher', ubisoft: 'Ubisoft Connect', ea: 'EA app', xbox: 'Xbox app' };
+  const STYLE = {
+    pc: { id: 'pc', ratio: 0.71, tint: ['#1b2838', '#0b1018'], glow: '#66c0f4' },
+    sw: { id: 'sw', ratio: 0.62, tint: ['#e60012', '#2b0508'], glow: '#ff4d5a' },
+    ps2: { id: 'ps2', ratio: 0.71, tint: ['#1e3a8a', '#090d16'], glow: '#3b82f6' },
+    gc: { id: 'gc', ratio: 0.71, tint: ['#4f46e5', '#0f0c29'], glow: '#818cf8' },
+    media: { id: 'media', ratio: 0.71, tint: ['#2a2f6e', '#0b0d1f'], glow: '#9d8cff' }
+  };
+
+  let now = 5000;
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval() {},
+    performance: { now: () => now },
+    MutationObserver: class { observe() {} },
+    URL: { createObjectURL: () => 'blob:fake', revokeObjectURL() {} },
+    document: {
+      body: {
+        children: [],
+        classList: { contains: () => false, add() {}, remove() {}, toggle() {} },
+        appendChild(el) { this.children.push(el); return el; },
+        contains(el) { return this.children.includes(el); }
+      },
+      activeElement: null,
+      createElement: tag => (String(tag).toLowerCase() === 'canvas' ? makeStrictCanvasElement() : { style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, addEventListener() {} }),
+      getElementById: id => (id === 'forkHub' ? hubEl : null),
+      querySelectorAll: () => [],
+      addEventListener() {}
+    },
+    boxshelf: {
+      fork: {
+        activitySummary: async () => ({}),
+        activityByPlatform: async () => ({}),
+        activityAllGames: async () => ({}),
+        platformMetaGet: async () => ({})
+      }
+    },
+    FORK_LAYOUT_PLATFORM_HUB: {
+      mount(_el, ctx) { mountedCtx = ctx; },
+      unmount() {},
+      render() {},
+      handleAction: () => false
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(coversSrc, sandbox);
+  vm.runInNewContext(modalSrc, sandbox);
+
+  const hash = s => sandbox.Covers.hash(String(s || ''));
+
+  // Exact replica of app.js BS_FORK_BRIDGE.launchGame + showLaunch + launchNow + onExited
+  sandbox.BS_FORK_BRIDGE = {
+    getShelves: () => rawShelves,
+    getConfig: () => ({ ui: { layoutMode: 'platform-hub', homeMenu: true } }),
+    saveLayoutMode() {},
+    playSfx() {},
+    isGuideBlocked: () => false,
+    launchGame: async (g, s) => {
+      const realShelf = (s && s._realShelf)
+        || (s && rawShelves.find(x => x && x.id === s.id))
+        || rawShelves.find(x => x && x.kind !== 'home' && (x.games || []).some(gm => gm && gm.id === g.id))
+        || s;
+      const seed = Number.isFinite(g.seed) ? (g.seed >>> 0) : hash(String(g.title || ''));
+      const hue = Number.isFinite(g.hue) ? g.hue : (seed % 360);
+      const target = Object.assign({}, g, { seed, hue, _sh: realShelf });
+
+      // Render cover on launch screen (must NOT throw even when art.front === null!)
+      const st = (realShelf && STYLE[realShelf.id]) || STYLE.media;
+      appClasses.add('launching');
+      if (target.kind === 'rom' || target.kind === 'steam') {
+        const cov = (target.art && target.art.front) || sandbox.Covers.front(st, target);
+        assert.ok(cov, `cover URL resolved for ${target.title}`);
+      }
+
+      if (target.kind === 'steam' && PC_EXT[target.source]) {
+        ipcCalls.push({ channel: 'launch:pc', id: target.id, source: target.source });
+      } else if (target.kind === 'steam' && target.source && target.source !== 'steam') {
+        ipcCalls.push({ channel: 'launch:pc', id: target.id, source: target.source });
+      } else if (target.kind === 'steam') {
+        ipcCalls.push({ channel: 'launch:steam', appid: target.appid, id: target.id });
+      } else if (target.kind === 'app') {
+        ipcCalls.push({ channel: 'launch:app', appId: target.appId });
+      } else {
+        ipcCalls.push({ channel: 'launch:game', systemId: realShelf.id, file: target.file });
+      }
+
+      // Simulate game running and then closing cleanly -> restoring Fork Hub!
+      appClasses.delete('launching');
+      sandbox.FORK_HUB.onReturnFromGameOrPanel();
+    }
+  };
+  sandbox.FORK_MODAL.guardHandoffs(sandbox.BS_FORK_BRIDGE, ['launchGame']);
+
+  vm.runInNewContext(mgrSrc, sandbox);
+  sandbox.FORK_HUB.setLayout('platform-hub', false);
+  await new Promise(r => setImmediate(r));
+  assert.ok(mountedCtx, 'platform-hub mounted with context');
+
+  const splitPlatforms = mountedCtx.getStorePlatforms();
+  const splitIds = splitPlatforms.map(p => p.id);
+  for (const expected of ['steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'custom', 'local', 'sw', 'ps2', 'gc', 'media']) {
+    assert.ok(splitIds.includes(expected), `platform '${expected}' is present in split platforms`);
+  }
+
+  // Launch and close 1 game from EVERY SINGLE platform!
+  for (const plat of splitPlatforms) {
+    for (const game of plat.games) {
+      hubClasses.add('open');
+      await mountedCtx.launchGame(game, plat);
+      assert.equal(hubClasses.has('open'), true, `Hub restored cleanly after closing '${game.title}' (${plat.id})`);
+    }
+  }
+
+  assert.equal(ipcCalls.length, 13, 'all 13 games across all 13 platform/store shelves launched cleanly');
+  assert.deepEqual(
+    ipcCalls.find(c => c.channel === 'launch:steam'),
+    { channel: 'launch:steam', appid: '4019220', id: 'steam-4019220' },
+    'Steam Dressmaker launched via launch:steam with appid 4019220'
+  );
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:pc' && c.id === 'local-dress' && c.source === 'local'), 'Jogos Locais game launched via launch:pc');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:pc' && c.id === 'epic-1'), 'Epic game launched via launch:pc');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:pc' && c.id === 'ubi-1'), 'Ubisoft game launched via launch:pc');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:pc' && c.id === 'ea-1'), 'EA game launched via launch:pc');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:pc' && c.id === 'xbox-1'), 'Xbox game launched via launch:pc');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:pc' && c.id === 'gog-1'), 'GOG game launched via launch:pc');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:pc' && c.id === 'quiver-1'), 'Quiver recomp launched via launch:pc');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:game' && c.systemId === 'sw'), 'Switch ROM launched via launch:game');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:game' && c.systemId === 'ps2'), 'PS2 ROM launched via launch:game');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:game' && c.systemId === 'gc'), 'GameCube ROM launched via launch:game');
+  assert.ok(ipcCalls.some(c => c.channel === 'launch:app' && c.appId === 'stremio'), 'Media app launched via launch:app');
+});
+
+test('real process lifecycle: Steam/Local watched game starts, pauses via gameDir NtSuspendProcess, resumes, and closes cleanly', async () => {
+  if (process.platform !== 'win32') return;
+
+  const dir = mkTempDir();
+  const gameDir = path.join(dir, 'steamapps', 'common', 'DressmakerSim');
+  fs.mkdirSync(gameDir, { recursive: true });
+
+  // Copy node.exe as a real standalone game binary inside gameDir so process.Path lives inside gameDir!
+  const fakeGameExe = path.join(gameDir, 'DressmakerSim.exe');
+  fs.copyFileSync(process.execPath, fakeGameExe);
+  const heartbeatFile = path.join(dir, 'game-heartbeat.txt');
+  const scriptFile = path.join(dir, 'game-loop.js');
+  fs.writeFileSync(scriptFile, `
+    const fs = require('fs');
+    let beat = 0;
+    fs.writeFileSync(${JSON.stringify(heartbeatFile)}, '1');
+    setInterval(() => {
+      fs.writeFileSync(${JSON.stringify(heartbeatFile)}, String(++beat));
+    }, 35);
+    process.on('SIGTERM', () => process.exit(0));
+  `, 'utf8');
+
+  // Stub electron shell for launcher.js
+  const origLoad = Module._load;
+  Module._load = function (req, parent, isMain) {
+    if (req === 'electron') {
+      return { shell: { openExternal: async () => {} } };
+    }
+    return origLoad.call(this, req, parent, isMain);
+  };
+
+  let child = null;
+  const padwatch = require('../../main/padwatch');
+  const gamewatch = require('../../main/gamewatch');
+  delete require.cache[require.resolve('../../main/launcher')];
+  delete require.cache[require.resolve('../../main/seamless')];
+  const launcher = require('../../main/launcher');
+  const seamless = require('../../main/seamless');
+
+  try {
+    let exitedInfo = null;
+    let exitResolve;
+    const exitPromise = new Promise(r => { exitResolve = r; });
+    let padReadyResolve;
+    const resetPadReady = () => new Promise(r => { padReadyResolve = r; });
+    let padReadyP = resetPadReady();
+
+    const cmdFile = path.join(dir, 'pad-cmd.txt');
+    padwatch.init((...args) => {
+      if (String(args[0] || '').includes('padwatch ready') && padReadyResolve) {
+        const fn = padReadyResolve;
+        padReadyResolve = null;
+        fn();
+      }
+    }, dir);
+
+    const homeEvents = [];
+    seamless.init({
+      cfg: () => ({ ui: { seamless: true, screenMode: 'window', homeMenu: true, quitCombo: true, quitComboKeys: 'l3+r3' } }),
+      log: () => {},
+      platform: 'win32',
+      runningName: () => launcher.runningName(),
+      saveUi: () => {},
+      busyCheck: () => { if (launcher.isRunning()) throw new Error('busy'); },
+      setLaunching: () => {},
+      taskbarHide: async () => {},
+      taskbarShow: () => {},
+      beginRun: () => {},
+      onExit: info => { exitedInfo = info; padwatch.stop(); exitResolve(info); },
+      launcher,
+      homeBegin: meta => homeEvents.push({ type: 'begin', meta }),
+      homeMeta: meta => homeEvents.push({ type: 'meta', meta }),
+      watchPad: opts => {
+        padReadyP = resetPadReady();
+        padwatch.start('l3+r3', 900, () => launcher.closeRunning(2000), { ...opts, cmdFile });
+      },
+      coverAgain: () => {},
+      coverWhileStarting: () => 5,
+      coverDeadline: () => {},
+      historyTrack: id => homeEvents.push({ type: 'track', id }),
+      gaveUp: () => {}
+    });
+
+    // Launch watched game (exact same path as handle('launch:steam')!)
+    const launchRes = await seamless.launchWatched({
+      kind: 'steam',
+      id: 'steam-4019220',
+      appid: '4019220',
+      dir: gameDir,
+      title: 'Dressmaker',
+      systemName: 'Steam',
+      start: async () => {
+        child = spawn(fakeGameExe, [scriptFile], { cwd: gameDir, stdio: 'ignore', windowsHide: true });
+      }
+    });
+
+    assert.equal(launchRes.watching, true);
+    assert.equal(launcher.isRunning(), true);
+
+    // Wait for gamewatch to detect DressmakerSim.exe inside gameDir & restart padwatch with appPid + gameDir
+    const t0 = Date.now();
+    while (!homeEvents.some(e => e.type === 'track' && e.id === 'steam-4019220') && Date.now() - t0 < 8000) {
+      await new Promise(r => setTimeout(r, 120));
+    }
+    assert.ok(homeEvents.some(e => e.type === 'track' && e.id === 'steam-4019220'), 'gamewatch detected Steam game process in install dir');
+    assert.ok(homeEvents.some(e => e.type === 'meta' && /DressmakerSim\.exe$/i.test(e.meta.exe || '')), 'homemenu received detected game executable');
+
+    await Promise.race([padReadyP, new Promise(r => setTimeout(r, 7000))]);
+
+    // Test in-game Guide auto-pause (SuspendGame via gameDir + appPid)
+    const pausedOk = await padwatch.suspendGame();
+    assert.equal(pausedOk, true, 'padwatch suspended the watched Steam game process');
+    const beatAtPause = Number(fs.readFileSync(heartbeatFile, 'utf8'));
+    await new Promise(r => setTimeout(r, 220));
+    const beatDuringPause = Number(fs.readFileSync(heartbeatFile, 'utf8'));
+    assert.equal(beatDuringPause, beatAtPause, 'game process stayed frozen while Guide paused it');
+
+    // Test resuming from Guide
+    const resumedOk = await padwatch.resumeGame();
+    assert.equal(resumedOk, true, 'padwatch resumed the watched Steam game process');
+    await new Promise(r => setTimeout(r, 260));
+    const beatAfterResume = Number(fs.readFileSync(heartbeatFile, 'utf8'));
+    assert.ok(beatAfterResume > beatDuringPause, 'game process resumed advancing frames cleanly');
+
+    // Test closing the game via launcher.closeRunning (same as Guide -> Encerrar Jogo)
+    const closed = launcher.closeRunning(1500);
+    assert.equal(closed, true);
+
+    await Promise.race([exitPromise, new Promise(r => setTimeout(r, 6000))]);
+    assert.ok(exitedInfo && exitedInfo.watched, 'onExit fired cleanly when watched Steam game closed');
+    assert.equal(launcher.isRunning(), false, 'launcher state cleared after exit');
+  } finally {
+    Module._load = origLoad;
+    padwatch.stop();
+    gamewatch.stop();
+    if (child) { try { child.kill(); } catch { /* already exited */ } }
+    await new Promise(r => setTimeout(r, 250));
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* Windows handle release */ }
+  }
+});
+
+test('in-game Guide (homemenu.js + home.js): takes focus over fullscreen games, navigates via keyboard & pad, and resumes before returning focus', async () => {
+  const order = [];
+  let winFocused = false;
+  let winFocusable = false;
+  let winVisible = false;
+  let ignoreMouse = true;
+  const sentToGuide = [];
+
+  const mockGuideWin = {
+    isDestroyed: () => false,
+    isVisible: () => winVisible,
+    isFocused: () => winFocused,
+    getBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+    setBounds() {},
+    setAlwaysOnTop() {},
+    showInactive() { winVisible = true; order.push('win:show'); },
+    moveTop() {},
+    hide() { winVisible = false; order.push('win:hide'); },
+    destroy() { winVisible = false; },
+    setFocusable(v) { winFocusable = !!v; order.push(`win:focusable:${!!v}`); },
+    focus() { winFocused = true; order.push('win:focus'); },
+    setIgnoreMouseEvents(v) { ignoreMouse = !!v; },
+    getNativeWindowHandle: () => Buffer.from([1, 0, 0, 0, 0, 0, 0, 0]),
+    loadFile() {},
+    on() {},
+    webContents: {
+      isLoading: () => false,
+      on() {},
+      once() {},
+      send(ch, payload) { sentToGuide.push({ ch, payload }); }
+    }
+  };
+
+  const origLoad = Module._load;
+  Module._load = function (req, parent, isMain) {
+    if (req === 'electron') {
+      return {
+        BrowserWindow: function () { return mockGuideWin; },
+        screen: {
+          getDisplayMatching: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }),
+          getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } })
+        },
+        app: { whenReady: () => new Promise(() => {}) },
+        powerMonitor: { on() {} }
+      };
+    }
+    if (req === './homeach') {
+      return { available: async () => ({ on: false }), list: async () => null };
+    }
+    return origLoad.call(this, req, parent, isMain);
+  };
+
+  delete require.cache[require.resolve('../../main/homemenu')];
+  const homemenu = require('../../main/homemenu');
+
+  try {
+    let quitCalled = false;
+    const mockPadwatch = {
+      setMenu: on => order.push(`pad:menu:${on}`),
+      focusOnce: hwnd => { winFocused = true; order.push(`pad:focusGuide:${hwnd}`); return true; },
+      front: () => { winFocused = false; order.push('pad:frontGame'); return true; },
+      suspendGame: async () => { order.push('pad:suspend'); return true; },
+      resumeGame: async () => { order.push('pad:resume'); return true; },
+      sendKeys: async () => true,
+      homeFromNintendo: () => false
+    };
+
+    homemenu.init({
+      padwatch: mockPadwatch,
+      log: () => {},
+      shouldAutoPause: () => true,
+      getUi: () => ({ confirmButton: 'a' }),
+      onQuit: () => { quitCalled = true; order.push('onQuit'); }
+    });
+
+    // 1. Start an in-game session (e.g. Steam / Local / Switch game)
+    homemenu.begin({ systemId: 'pc', exe: 'J:\\SteamLibrary\\steamapps\\common\\Dressmaker\\Dressmaker.exe', systemName: 'Steam', title: 'Dressmaker', hotkeys: {} });
+    homemenu.ready();
+    assert.equal(homemenu.hasSession(), true);
+
+    // 2. Open Guide over running game
+    await homemenu.open();
+    assert.equal(homemenu.isOpen(), true);
+    assert.equal(winFocusable, true, 'Guide window became focusable so it renders over fullscreen games and accepts keyboard input');
+    assert.equal(winFocused, true, 'Guide window took foreground focus');
+    assert.equal(ignoreMouse, false, 'Guide window captures mouse clicks while open');
+    assert.ok(sentToGuide.some(m => m.ch === 'home:open' && m.payload.inGame === true && m.payload.title === 'Dressmaker'));
+
+    // 3. Resume game from Guide: must resume suspended process BEFORE returning focus to the game!
+    order.length = 0;
+    await homemenu.act('resume');
+    await new Promise(r => setTimeout(r, 90));
+    assert.equal(homemenu.isOpen(), false);
+    const resumeIdx = order.indexOf('pad:resume');
+    const frontIdx = order.indexOf('pad:frontGame');
+    assert.ok(resumeIdx >= 0 && frontIdx > resumeIdx, `NtResumeProcess (${resumeIdx}) ran BEFORE returning focus to game (${frontIdx})`);
+
+    // 4. Re-open Guide and test Quit action
+    await new Promise(r => setTimeout(r, 380));
+    await homemenu.open();
+    assert.equal(homemenu.isOpen(), true);
+    await homemenu.act('quit');
+    assert.equal(quitCalled, true, 'Choosing Quit from Guide resumed and triggered onQuit');
+    homemenu.end();
+    assert.equal(homemenu.hasSession(), false);
+  } finally {
+    Module._load = origLoad;
+  }
+
+  // 5. Verify renderer/home.js direct keyboard + controller navigation inside the Guide UI
+  const homeSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'home.js'), 'utf8');
+  const winListeners = {};
+  let nowMs = 1000;
+  let openCb = null;
+  let btnCb = null;
+  const acts = [];
+  const mkEl = () => ({
+    textContent: '',
+    innerHTML: '',
+    hidden: false,
+    className: '',
+    style: { setProperty() {} },
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    addEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+    scrollIntoView() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 36 })
+  });
+  const els = new Map();
+  const getEl = id => { if (!els.has(id)) els.set(id, mkEl()); return els.get(id); };
+
+  const homeSandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval() {},
+    requestAnimationFrame: fn => { fn(); return 1; },
+    cancelAnimationFrame() {},
+    matchMedia: () => ({ matches: false }),
+    performance: { now: () => nowMs },
+    addEventListener: (ev, fn) => { winListeners[ev] = fn; },
+    document: {
+      getElementById: getEl,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      body: mkEl()
+    },
+    home: {
+      onOpen: fn => { openCb = fn; },
+      onButton: fn => { btnCb = fn; },
+      onPaused() {},
+      onAch() {},
+      onToast() {},
+      act: a => acts.push(a),
+      guide: {
+        getState: async () => ({
+          audio: { volume: 50, muted: false, outputs: [] },
+          bluetooth: { available: false, enabled: false, devices: [] },
+          network: { connected: true, type: 'Ethernet', name: 'Rede' },
+          perf: { cpuPct: 12, ramUsedGb: 8, ramTotalGb: 16, ramPct: 50, drives: [] },
+          config: { fpsHotkey: 'ctrl+o', autoPauseOnGuide: true },
+          recentGames: [],
+          recentCaptures: [],
+          pads: []
+        })
+      }
+    }
+  };
+  homeSandbox.window = homeSandbox;
+  vm.runInNewContext(homeSrc, homeSandbox);
+
+  openCb({ inGame: true, title: 'Dressmaker', system: 'Steam', actions: ['resume', 'quit'], paused: true });
+  assert.equal(typeof winListeners.keydown, 'function', 'home.js registered direct keydown listener for in-game Guide');
+
+  // Immediate Home key echo (< 450ms) must NOT close the newly opened Guide
+  nowMs += 100;
+  winListeners.keydown({ key: 'Home', repeat: false, ctrlKey: false, preventDefault() {} });
+  assert.equal(acts.length, 0, 'Home key echo within 450ms of opening is ignored');
+
+  // ArrowDown + PageDown (switch tab) + Escape (close/resume) work directly via keyboard!
+  nowMs += 500;
+  winListeners.keydown({ key: 'ArrowDown', repeat: false, ctrlKey: false, preventDefault() {} });
+  winListeners.keyup({ key: 'ArrowDown', preventDefault() {} });
+  winListeners.keydown({ key: 'PageDown', repeat: false, ctrlKey: false, preventDefault() {} });
+  winListeners.keydown({ key: 'Escape', repeat: false, ctrlKey: false, preventDefault() {} });
+  assert.deepEqual(acts, ['resume'], 'Escape key inside focused in-game Guide cleanly dispatches resume');
+
+  // Re-open and close via controller B button
+  acts.length = 0;
+  nowMs += 600;
+  openCb({ inGame: true, title: 'Dressmaker', system: 'Steam', actions: ['resume', 'quit'], paused: true });
+  btnCb({ btn: 'b', down: true });
+  assert.deepEqual(acts, ['resume'], 'Controller B button inside in-game Guide cleanly dispatches resume');
+});

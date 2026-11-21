@@ -86,12 +86,20 @@ function ensureWindow() {
 // Over an app (Stremio, Nuvio), the menu takes the focus while it's open: the app stays in front behind it otherwise and
 // keeps reading the controller itself, so it went on moving around under the menu. Games don't need it (they're paused).
 const overApp = () => !!(session && session.meta && session.meta.systemId === 'media');
-// (beta.14) Azahar draws its fullscreen game with OpenGL, which the graphics driver (NVIDIA at least) shows in exclusive
-// mode: no window can show over it, so the Home menu opened and paused the game but stayed invisible. The menu takes the
-// focus there too once the game is paused (the game drops out of exclusive mode) and gives it back on Resume.
-const FOCUS_KINDS = new Set(['azahar']);
-const grabsFocus = () => overApp() || !!(session && FOCUS_KINDS.has(session.kind));
-function takeFocus() { if (!grabsFocus() || !win || win.isDestroyed()) return; try { win.setFocusable(true); const b = win.getNativeWindowHandle(); padwatch.focusOnce(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0))); } catch (e) { log('home menu focus', e.message); } }
+// [FORK] Take foreground focus for ALL in-game sessions while the Meu Hub Guide is open:
+// 1) drops exclusive-fullscreen games (OpenGL / Vulkan / DX11) out of exclusive mode so the Guide is ALWAYS visible on top;
+// 2) delivers keyboard (Arrows / Enter / Esc / Home) and mouse input straight to the Guide without leaking into the game;
+// 3) gives focus cleanly back to the running game on Resume (after NtResumeProcess / unpause).
+const grabsFocus = () => !!session;
+function takeFocus() {
+  if (!grabsFocus() || !win || win.isDestroyed()) return;
+  try {
+    win.setFocusable(true);
+    win.focus();
+    const b = win.getNativeWindowHandle();
+    padwatch.focusOnce(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0)));
+  } catch (e) { log('home menu focus', e.message); }
+}
 function giveBack() { if (!win || win.isDestroyed()) return; try { win.setFocusable(false); } catch {} if (session && grabsFocus()) padwatch.front(overApp()); } // (the pointer stays where it was)
 function showWin() { const w = ensureWindow(); clearTimeout(hideT); w.setAlwaysOnTop(true, 'screen-saver'); if (!w.isVisible()) w.showInactive(); w.moveTop(); }
 // (beta.14) while the menu is open it takes the mouse and touch too (it lets them through to the game when closed)
@@ -119,8 +127,11 @@ function end() {
 
 function actionsFor(k) { const a = ['resume']; if (k.save) a.push('save'); if (k.load) a.push('load'); if (k.shot) a.push('shot'); a.push('power', 'quit'); return a; }
 
+let lastOpenAt = 0;
 async function open() {
   if (!session || session.open) return;
+  if (Date.now() - lastOpenAt < 350) return;
+  lastOpenAt = Date.now();
   session.open = true; session.slept = false;
   const k = session.keys, m = session.meta;
   // already paused (e.g. left paused by Sleep): don't toggle it back on
@@ -131,8 +142,9 @@ async function open() {
     startedAt: s.startedAt, actions: actionsFor(k), power: ['sleep', 'restart', 'shutdown'], canSave: !!k.save, slot: k.slot || 0, paused: s.paused, sound: getSound() || undefined, ...achOf(s), ...uiExtras(), ...ninExtras() });
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send();
   achCheck(s);
-  if (!s.ready) { s.pausePending = true; log('home menu: open', m.title || '', '(game still starting: pauses when its window is up)'); return; }
+  if (!s.ready) { s.pausePending = true; takeFocus(); log('home menu: open', m.title || '', '(game still starting: pauses when its window is up)'); return; }
   await pauseNow(s);
+  if (session === s && s.open) { showWin(); takeFocus(); }
 }
 // (beta.14) Achievements: whether the game has any is asked once per game, the first time the menu opens over it (no work
 // while it simply plays); the item joins the open menu when the answer comes (at once, usually: it's read from this PC)
@@ -249,8 +261,8 @@ async function act(action) {
   if (shelf && !(session && session.open)) { shelf = null; padwatch.setMenu(false); hideWinSoon(260); log('home menu (shelf):', action); onShelf(action); return; }
   setTimeout(() => { if (!isOpen()) mouse(false); }, 180);
   if (!session || !session.open) { mouse(false); return; }
-  session.open = false; padwatch.setMenu(false);
-  if (action !== 'quit' && action !== 'restart' && action !== 'shutdown') setTimeout(giveBack, 120); // back to the app behind (quitting closes it anyway; after Sleep the app must have it again on waking, not the hidden menu)
+  session.open = false; padwatch.setMenu(false); mouse(false);
+  try { if (win && !win.isDestroyed()) win.setFocusable(false); } catch {}
   const k = session.keys, keys = [];
   const resumeSuspendedIfNeeded = async () => {
     if (session && session.paused && session.pauseMethod === 'suspend' && padwatch && padwatch.resumeGame) {
@@ -268,6 +280,7 @@ async function act(action) {
     hideWinSoon(200); log('home menu: sleep'); if (session) session.slept = true; setTimeout(() => onPower('sleep'), 600); return;
   }
   await resumeSuspendedIfNeeded();
+  setTimeout(giveBack, 60); // Return focus AFTER resuming suspended game so its message queue is awake
   if (k[action]) keys.push(k[action]);
   const unpause = session.paused && session.pauseMethod === 'keys' && k.pause;
   if (unpause) { if (keys.length) keys.push('wait150'); keys.push(k.pause); }
@@ -282,4 +295,6 @@ async function act(action) {
   log('home menu:', action);
 }
 
-module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, button, act, woke, achList, togglePause, pulseGameForAction, temporarilyHide, getSession: () => session, hotkeysFor, emulatorKind, HOTKEYS };
+const hasSession = () => !!session;
+const isWindowFocused = () => !!(win && !win.isDestroyed() && win.isFocused());
+module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, hasSession, isWindowFocused, button, act, woke, achList, togglePause, pulseGameForAction, temporarilyHide, getSession: () => session, hotkeysFor, emulatorKind, HOTKEYS };

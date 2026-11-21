@@ -2,14 +2,16 @@
 // Exposes window.Covers.{front, back, hash, hsl}.
 (function(){
 "use strict";
-function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function hash(s){s=String(s==null?"":s);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function rng(seed){let a=seed||1;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const hsl=(h,s,l,a)=>`hsla(${((h%360)+360)%360},${s}%,${l}%,${a==null?1:a})`;
+const hsl=(h,s,l,a)=>{const n=Number.isFinite(+h)?+h:0;return `hsla(${((n%360)+360)%360},${s}%,${l}%,${a==null?1:a})`};
 const FONTS=["Lilita One","Bungee","Audiowide"];
 const SCENE_OF={Platformer:"platform",Party:"party",Racing:"race",Arcade:"race",RPG:"rpg",Adventure:"rpg",Tactics:"rpg",Action:"action",Shooter:"action",Fighting:"action",Flight:"flight",Puzzle:"puzzle",Sports:"sports",Horror:"horror",Simulation:"platform",Streaming:"media"};
+function normStyle(st){return st&&Number.isFinite(+st.ratio)&&st.ratio>0?st:{id:(st&&st.id)||"media",ratio:.71}}
+function normGame(g){g=g||{};const title=String(g.title==null?"Game":g.title);const seed=Number.isFinite(g.seed)?(g.seed>>>0):hash(title);const hue=Number.isFinite(g.hue)?g.hue:(seed%360);return g.seed===seed&&g.hue===hue&&typeof g.title==="string"?g:Object.assign({},g,{title,seed,hue})}
 
 function drawScene(ctx,x,y,w,h,game,r,kind){
-  const H=game.hue;
+  const H=Number.isFinite(game&&game.hue)?game.hue:0;
   ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
   const dark=kind==="horror"||kind==="rpg"&&r()<.5;
   let g=ctx.createLinearGradient(0,y,0,y+h);
@@ -107,19 +109,22 @@ function band(ctx,W,Hh,style,right){
 }
 // game: {title, seed, hue, kind?, region?}
 // the region is drawn in the band, so it is part of the key: a USA and a EUR copy of one game each get their own cover
-const fkey=(style,game)=>style.id+"|f|"+game.title+"|"+(game.region||"");
+const fkey=(style,game)=>{style=normStyle(style);game=normGame(game);return style.id+"|f|"+game.title+"|"+(game.region||"")};
 function front(style,game){
+  style=normStyle(style);game=normGame(game);
   const key=fkey(style,game);if(cache.has(key))return cache.get(key);
   const url=pending(key)||c2url(drawFront(style,game));capCache(key,url);return url;
 }
 const c2url=c=>c.toDataURL("image/jpeg",.86);
 // same cover as front(), as a Promise of its URL; the encode happens in the worker
 function frontAsync(style,game){
+  style=normStyle(style);game=normGame(game);
   const key=fkey(style,game);if(cache.has(key))return Promise.resolve(cache.get(key));
   if(pend.has(key))return pend.get(key).p.then(u=>u||front(style,game)); // (it resolves null if the cover was dropped from the cache meanwhile: draw it again, as the first caller does)
   return encodeAsync(key,drawFront(style,game)).then(u=>u||front(style,game));
 }
 function drawFront(style,game){
+  style=normStyle(style);game=normGame(game);
   const W=420,Hh=Math.round(W/style.ratio),c=document.createElement("canvas");c.width=W;c.height=Hh;const ctx=c.getContext("2d",{willReadFrequently:true});const r=rng(game.seed);
   const bandH=band(ctx,W,Hh,style,game.region?String(game.region).toUpperCase():"");
   const kind=game.scene||KINDS[game.seed%KINDS.length];
@@ -135,20 +140,23 @@ function drawFront(style,game){
   return c;
 }
 // lines: array of [label, value] shown on the back
-const bkey=(style,game)=>style.id+"|b|"+game.title;
+const bkey=(style,game)=>{style=normStyle(style);game=normGame(game);return style.id+"|b|"+game.title};
 function back(style,game,lines,blurb){
+  style=normStyle(style);game=normGame(game);
   const key=bkey(style,game);if(cache.has(key))return cache.get(key);
   const url=pending(key)||c2url(drawBack(style,game,lines,blurb));capCache(key,url);return url;
 }
 // (beta.9) the same back as a Promise of its URL: drawn here, the JPEG encode (most of the 10–90 ms) in the worker, so a
 // back made ahead of a flip (or during one) never holds up the shelf
 function backAsync(style,game,lines,blurb){
+  style=normStyle(style);game=normGame(game);
   const key=bkey(style,game);if(cache.has(key))return Promise.resolve(cache.get(key));
   if(pend.has(key))return pend.get(key).p.then(u=>u||back(style,game,lines,blurb));
   return encodeAsync(key,drawBack(style,game,lines,blurb)).then(u=>u||back(style,game,lines,blurb));
 }
 const hasBack=(style,game)=>cache.has(bkey(style,game));
 function drawBack(style,game,lines,blurb){
+  style=normStyle(style);game=normGame(game);
   const W=420,Hh=Math.round(W/style.ratio),c=document.createElement("canvas");c.width=W;c.height=Hh;const ctx=c.getContext("2d",{willReadFrequently:true});const r=rng(game.seed^0x9e3779b9);
   const g=ctx.createLinearGradient(0,0,0,Hh);g.addColorStop(0,hsl(game.hue+200,40,16));g.addColorStop(1,hsl(game.hue+230,45,7));ctx.fillStyle=g;ctx.fillRect(0,0,W,Hh);
   const bandH=band(ctx,W,Hh,style,"");

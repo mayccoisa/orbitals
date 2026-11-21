@@ -49,8 +49,8 @@ let forkGuideOpen=false,forkGuideShieldUntil=0; // [FORK] strict Guide overlay i
 let slots=[],bw=240,bh=340,bd=24,OS=1,themes={},cfgInfo=null;
 const cur=()=>shelves[sysIdx];
 const st=()=>STYLE[(cur()||{}).id]||STYLE.media; // no shelves yet (empty library): the neutral look, never a TypeError
-const shelfFor=g=>(g&&g._shelf!=null&&allShelves[g._shelf])||cur();
-const stOf=g=>STYLE[shelfFor(g).id]||STYLE.media;
+const shelfFor=g=>(g&&g._sh)||(g&&g._shelf!=null&&allShelves[g._shelf])||cur();
+const stOf=g=>{const sh=shelfFor(g);return (sh&&STYLE[sh.id])||STYLE.media};
 let allShelves=[];
 // Android (the Thor's small screen): the console bar only lists shelves that have games (plus Home and Apps), with short
 // names, and glides with a transform instead of scrolling (see placePill). Windows keeps every shelf as before.
@@ -83,8 +83,10 @@ function hiddenSet(){const h=cfgInfo&&cfgInfo.config.ui.hidden;return new Set(Ar
 function prepare(list){
   const hid=hiddenSet();
   const out=addsShelves(list).map(s0=>{
-    const all=s0.games||[],games=hid.size?all.filter(g=>!hid.has(String(g.id))):all,s={...s0,games,_hiddenN:all.length-games.length};
-    const items=games.map(g=>{const seed=hash(g.title);return {...g,seed,hue:g.kind==="app"?(APP_HUE[g.appId]||seed%360):seed%360,scene:g.kind==="app"?"media":undefined}});
+    const all=s0.games||[],rawGames=hid.size?all.filter(g=>!hid.has(String(g.id))):all;
+    const games=rawGames.map(g=>{const seed=hash(String(g&&g.title||""));return {...g,seed,hue:g&&g.kind==="app"?(APP_HUE[g.appId]||seed%360):seed%360,scene:g&&g.kind==="app"?"media":undefined}});
+    const s={...s0,games,_hiddenN:all.length-games.length};
+    const items=games.slice();
     if(s.kind==="console"&&s.hasEmulator&&!(cfgInfo&&cfgInfo.config.ui.emuCase===false)){ // ((beta.11) Settings → Shelf → Emulator case off: no "Open <emulator>" case)
       const t=`Open ${s.emulatorName}`;const seed=hash(t+s.id);
       items.unshift({kind:"emulator",id:"emu-"+s.id,title:t,seed,hue:seed%360,scene:"media",art:{icon:s.emulatorIcon||null}});
@@ -2203,13 +2205,14 @@ function showLaunch(label,title,cmd){
   $("lEmu").textContent=label;$("lTitle").textContent=title;$("lCmd").textContent=cmd||"";
   const el=$("launch"),ctx=launchCtx||{},g=ctx.g,s=ctx.s,st=(s&&STYLE[s.id])||STYLE.media,[t0,t1]=st.tint||["#2a2f6e","#0b0d1f"];
   el.classList.remove("ready","err","no-card");el.style.setProperty("--l-t0",t0);el.style.setProperty("--l-t1",t1);el.style.setProperty("--l-glow",st.glow||"#9d8cff");el.style.setProperty("--l-case",st.caseColor||"#16161b");
-  const front=g?(g.kind==="rom"||g.kind==="steam"?frontUrl(g):(g.art&&(g.art.front||g.art.icon))):null;
+  el.style.background="";app.classList.remove("returning");returnPrep=false;
+  const n=$("lNote");n.textContent="";n.classList.remove("on");app.classList.add("launching");
+  let front=null;try{front=g?(g.kind==="rom"||g.kind==="steam"?frontUrl(g):(g.art&&(g.art.front||g.art.icon))):null}catch(e){api.log&&api.log("launch cover fallback failed: "+(e&&e.message||e))}
   el.classList.toggle("no-card",!front);$("lCover").src=front?thumb(front,768):"";
-  $("lBg").removeAttribute("src");tinyBlur(g&&((g.art&&(g.art.hero||g.art.front))||front),d=>{if(d)$("lBg").src=d});
+  $("lBg").removeAttribute("src");try{tinyBlur(g&&((g.art&&(g.art.hero||g.art.front))||front),d=>{if(d)$("lBg").src=d})}catch{}
   if(s&&s.kind==="console")renderWordmark($("lWord"),s.id,s.name,"l-word ");else{$("lWord").className="l-word";$("lWord").textContent=s&&s.kind==="steam"?(s.id==="pc"?"PC":s.name):s&&s.name||""}
   const bar=el.querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation="";
-  el.style.background="";app.classList.remove("returning");returnPrep=false;
-  const n=$("lNote");n.textContent="";n.classList.remove("on");app.classList.add("launching");if(performance.now()-lastGoAt>6000){lastGoAt=performance.now();sfx.go()}
+  if(performance.now()-lastGoAt>6000){lastGoAt=performance.now();sfx.go()}
 }
 let lastGoAt=-1e9,soundOffT=0;
 // fade the cues out smoothly (no click, no half-note cut) and then let the audio device go while the game runs
@@ -2241,7 +2244,7 @@ async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the 
     if(runningKind==="error")return;
     /* (beta.12) Linux / Steam Deck has no Home menu (the Steam button is Steam's): it says the hold that closes the game (main/linuxpad.js) */
     clearTimeout(launchTimer);launchTimer=setTimeout(()=>note(window.bsPlatform&&bsPlatform.os==="linux"?`Playing · to come back here, hold ${padWord("view")} + ${padWord("menu")} for a moment`:cfgInfo&&cfgInfo.config.ui.homeMenu===false?"Playing · close the game to come back here":`Playing · press ${padWord("guide")} for the Home menu`),1800);
-  }catch(err){clearTimeout(insertT);clearTimeout(launchTimer);hideInsert();note([String(err&&err.message||err)," ",{br:1},"Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back."],true);runningKind="error"}
+  }catch(err){api.log&&api.log("launch failed ("+(g&&g.title||"?")+"): "+(err&&err.stack||err));clearTimeout(insertT);clearTimeout(launchTimer);hideInsert();app.classList.add("launching");note([String(err&&err.message||err)," ",{br:1},"Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back."],true);runningKind="error"}
 }
 // (beta.12) Seamless play: a Steam or store game that Boxshelf watches (main/gamewatch.js). The starting screen stays up
 // until the game's window shows, then it plays like any other game (the Home menu, the shelf back when it ends). Before it
@@ -2260,7 +2263,7 @@ api.onWatchGaveUp&&api.onWatchGaveUp(()=>{if(mode!=="launch"||runningKind!=="wat
   note(["Running through "+watchVia+". Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to return to the shelf."])});
 // a step before the game starts (a 3DS .cia being installed into Azahar) shows on the boot slide and the launch screen
 if(api.onLaunchStatus)api.onLaunchStatus(t=>{if(mode!=="launch")return;const b=$("bsEmu"),l=$("lEmu");if(b)b.textContent=t;if(l)l.textContent=t});
-function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;ambient(true);loadHistory();musLaunchBack()}
+function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;ambient(true);loadHistory();musLaunchBack();if(!musLaunch&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}
 // a game (or Stremio) started from the museum comes back to the museum when it closes, on the shelf you were on
 let musLaunch=null;
 function musLaunchFrom(){const c=window.Museum&&Museum.current&&Museum.current();musLaunch={row:c&&c.row&&c.row.id||(cur()&&cur().id)||null,at:performance.now()}}
@@ -4118,7 +4121,7 @@ addEventListener("keydown",e=>{
   else if(k==="l"||k==="L"){if(!e.repeat&&(mode==="browse"||mode==="details")&&window.FORK_HUB)FORK_HUB.openLayoutSwitcher()} // [FORK]
   else if(k==="o"||k==="O"){if(!e.repeat&&(mode==="browse"||mode==="details"))openEmulator()}
   else if(k==="g"||k==="G"){if(!e.repeat)openSort()}
-  else if(k==="Home"||k==="p"||k==="P"){if(e.repeat){}else if((mode==="browse"||mode==="details")&&api.openShelfMenu&&cfgInfo&&cfgInfo.config.ui.homeMenu!==false)api.openShelfMenu();else if(k==="Home"&&(mode==="browse"||mode==="details"))go(0)}
+  else if(k==="Home"||k==="p"||k==="P"){if(e.repeat){}else if((mode==="browse"||mode==="details"||mode==="launch")&&api.openShelfMenu&&cfgInfo&&cfgInfo.config.ui.homeMenu!==false)api.openShelfMenu();else if(k==="Home"&&(mode==="browse"||mode==="details"))go(0)}
   else if(k==="s"||k==="S"){if(!e.repeat&&(mode==="browse"||mode==="details"))Setup.open()}
   else if(k==="t"||k==="T"){if(!e.repeat)toggleCustomize()}
   else if(k==="F11"){bsF11()}
@@ -5495,7 +5498,15 @@ window.BS_FORK_BRIDGE={
   saveLayoutMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.layoutMode=m;api.saveConfig(cfgInfo.config).catch(()=>{})}},
   playSfx:n=>{try{play_(n)}catch{}},
   focusShelfGame:(shelfId,gameId)=>{const si=shelves.findIndex(s=>s&&s.id===shelfId);if(si>=0){sysIdx=si;let items=(cur()&&cur().items)||[];let gi=gameId?items.findIndex(g=>g&&g.id===gameId):0;if(gameId&&gi<0&&filterBy&&filterBy!=="all"){filterBy="all";arrange();items=(cur()&&cur().items)||[];gi=items.findIndex(g=>g&&g.id===gameId)}sel=gi>=0?gi:0;flipped=false;spin=0;spinT=0;build();tuneTo(cur());updateInfo()}},
-  launchGame:(g,s)=>{if(!g)return;const target=Object.assign({},g,{_sh:s});launchNow(target,false)},
+  launchGame:(g,s)=>{
+    if(!g)return;
+    const realShelf=(s&&s._realShelf)||(s&&allShelves&&allShelves.find(x=>x&&x.id===s.id))||(allShelves&&allShelves.find(x=>x&&x.kind!=="home"&&(x.games||[]).some(gm=>gm&&gm.id===g.id)))||s||cur();
+    const shIdx=realShelf&&allShelves?allShelves.indexOf(realShelf):-1;
+    const seed=Number.isFinite(g.seed)?(g.seed>>>0):hash(String(g.title||""));
+    const hue=Number.isFinite(g.hue)?g.hue:(g.kind==="app"?(APP_HUE[g.appId]||seed%360):seed%360);
+    const target=Object.assign({},g,{seed,hue,_sh:realShelf,_shelf:shIdx>=0?shIdx:g._shelf});
+    launchNow(target,false);
+  },
   openDetails:(g,s)=>{if(!g||!s)return;try{if(mode==="details")closeDetails(true);if(mode!=="browse")mode="browse";window.BS_FORK_BRIDGE.focusShelfGame(s.id,g.id);openDetails()}catch(err){console.warn("[FORK] openDetails failed:",err);api.log&&api.log("[FORK] openDetails failed: "+(err&&err.stack||err))}if(mode!=="details"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()},
   getCoverUrl:g=>{if(!g)return "";const a=g.art||{},inf=g.info||{};if(a.front)return a.front;if(a.hero)return a.hero;if(Array.isArray(a.manual)&&a.manual[0])return a.manual[0];if(inf.bg)return inf.bg;if(Array.isArray(inf.shots)&&inf.shots[0])return inf.shots[0];if(a.icon)return a.icon;try{return frontUrl(g)||""}catch{return ""}},
   toggleFavorite:id=>{if(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||!id)return;const f=cfgInfo.config.ui.favorites||(cfgInfo.config.ui.favorites=[]);const i=f.indexOf(id);if(i>=0)f.splice(i,1);else f.push(id);api.saveConfig(cfgInfo.config).catch(()=>{})},

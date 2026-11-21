@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.1.2] - 2026-11-21
+
+### Correções Críticas
+- **Abertura de Jogos da Steam, Lojas, Locais e Emuladores Corrigida:** corrigida falha de geração de capa provisória (`hsla(NaN)` no Canvas) que impedia o início de jogos sem capa frontal local (como títulos da Steam e Jogos Locais) ao clicar em **Jogar** pelos novos layouts do Hub, além de hidratação imediata de jogos de PC/Locais logo após abrir o app e suporte automático a bootstrappers (`Launcher.exe` → `Shipping.exe`).
+- **Menu Guia (`Home` / `Ctrl+G` / Botão Guia do Controle) Funcionando Dentro dos Jogos:**
+  - Adicionada captura nativa da tecla `Home` e `Ctrl + G` durante qualquer jogo em execução (mesmo em tela cheia DirectX/Vulkan/OpenGL).
+  - Removido o bloqueio de 1,5s na leitura do controle e corrigido o reconhecimento de janela ativa (`GameFront`) quando overlays do Windows/Steam (`Game Bar` / `GameOverlayUI`) ou processos filhos assumem o foco.
+  - O **Meu Hub Guide** agora assume foco sobre jogos em tela cheia exclusiva, aceita navegação direta por teclado (`Setas`, `Enter`, `Esc`, `Home`, `Tab`) além do controle/mouse, e despausa o processo antes de devolver o foco ao jogo.
+- **Suíte de Testes Automatizados Anti-Regressão (`launch-and-guide.test.js`):** 18 testes automatizados validando abertura/fechamento em todas as plataformas (Steam, Epic, GOG, Ubisoft, EA, Xbox, Quiver, Custom, Jogos Locais, Consoles e Mídia), processo real assistido com pausa `NtSuspendProcess` e o ciclo completo do Guia in-game.
+
 ## [1.1.1] - 2026-11-21
 
 ### Correções & Melhorias

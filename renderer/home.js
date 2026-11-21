@@ -1445,10 +1445,13 @@
     }
   }
 
-  // ---------- Main Event Listeners (IPC + Gamepad + Mouse) ----------
+  let openedAt = 0;
+
+  // ---------- Main Event Listeners (IPC + Gamepad + Keyboard + Mouse) ----------
   api.onOpen(d => {
     info = d || {};
     open = true;
+    openedAt = performance.now();
     activeTab = 'home'; // Always open on Início tab as requested!
     subView = null;
     parentSelMemory = {};
@@ -1497,7 +1500,7 @@
   const ptToast = msg => { const s = String(msg || ''); const m = /^(.*?)( · slot .*)?$/.exec(s); return (PT_TOAST[m[1]] || m[1]) + (m[2] || ''); };
   api.onToast(msg => showToast(ptToast(msg)));
 
-  api.onButton(({ btn, down }) => {
+  function dispatchGuideButton(btn, down) {
     if (!open) return;
     const raw = (btn === 'ok' || btn === 'cancel')
       ? btn
@@ -1535,6 +1538,53 @@
     }
     if (norm === 'a') return activateCurrent(true);
     if (norm === 'y') return triggerFpsOverlay(); // Quick shortcut: Y toggles FPS from anywhere in Guide!
+  }
+
+  api.onButton(({ btn, down }) => dispatchGuideButton(btn, down));
+
+  // Direct keyboard navigation when the Guide overlay window holds foreground focus over a running game
+  const GUIDE_KEY_MAP = {
+    ArrowUp: 'up',
+    ArrowDown: 'down',
+    ArrowLeft: 'left',
+    ArrowRight: 'right',
+    Enter: 'ok',
+    ' ': 'ok',
+    Escape: 'cancel',
+    Backspace: 'cancel',
+    Home: 'home',
+    PageUp: 'lb',
+    PageDown: 'rb',
+    q: 'lb',
+    Q: 'lb',
+    e: 'rb',
+    E: 'rb',
+    Tab: 'rb',
+    y: 'y',
+    Y: 'y'
+  };
+
+  addEventListener('keydown', e => {
+    if (!open) return;
+    if (e.ctrlKey && (e.key === 'g' || e.key === 'G')) {
+      e.preventDefault();
+      if (!e.repeat && performance.now() - openedAt > 450) dispatchGuideButton('home', true);
+      return;
+    }
+    const b = GUIDE_KEY_MAP[e.key];
+    if (!b) return;
+    e.preventDefault();
+    if (b === 'home' && performance.now() - openedAt < 450) return;
+    if (e.repeat && !/^Arrow/.test(e.key)) return;
+    dispatchGuideButton(b, true);
+  });
+
+  addEventListener('keyup', e => {
+    if (!open) return;
+    const b = GUIDE_KEY_MAP[e.key];
+    if (!b) return;
+    e.preventDefault();
+    dispatchGuideButton(b, false);
   });
 
   // ---------- Mouse & Touch Support ----------

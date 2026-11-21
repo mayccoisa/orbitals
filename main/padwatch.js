@@ -46,6 +46,9 @@ public class XI {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+  public static bool HomeKeyDown() { return (GetAsyncKeyState(0x24) & 0x8000) != 0 || ((GetAsyncKeyState(0x11) & 0x8000) != 0 && (GetAsyncKeyState(0x47) & 0x8000) != 0); }
+  public static bool HomeKeyTapped = false;
   public static void Move(int dx, int dy) { mouse_event(0x0001, dx, dy, 0, UIntPtr.Zero); }
   public static void Click(bool down) { mouse_event(down ? 0x0002u : 0x0004u, 0, 0, 0, UIntPtr.Zero); }
   public static void Wheel(int d) { mouse_event(0x0800, 0, 0, d, UIntPtr.Zero); }
@@ -57,8 +60,9 @@ public class XI {
   // Empty slots are expensive to query (XInput re-scans for a device each time), so a slot with no pad is only retried
   // every ~1.5 s (slots 4 and 5, the Nintendo and PlayStation pads below, are only a list lookup: every 250 ms).
   static long[] retryAt = new long[6]; static System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-  public static int[] Sample(int ms) { var acc = new int[] { -1, -1, -1, -1, -1, -1 }; var sw = System.Diagnostics.Stopwatch.StartNew();
-    do { for (uint i = 0; i < 6; i++) { if (clock.ElapsedMilliseconds < retryAt[i]) continue; ST s = new ST();
+  public static int[] Sample(int ms) { var acc = new int[] { -1, -1, -1, -1, -1, -1 }; HomeKeyTapped = false; var sw = System.Diagnostics.Stopwatch.StartNew();
+    do { if (HomeKeyDown()) HomeKeyTapped = true;
+      for (uint i = 0; i < 6; i++) { if (clock.ElapsedMilliseconds < retryAt[i]) continue; ST s = new ST();
         if (Get(i, ref s) == 0) acc[i] = (acc[i] < 0 ? 0 : acc[i]) | s.Gamepad.wButtons; else retryAt[i] = clock.ElapsedMilliseconds + (i >= 4 ? 250 : 1500); }
       System.Threading.Thread.Sleep(4); } while (sw.ElapsedMilliseconds < ms);
     return acc; }
@@ -342,17 +346,15 @@ if (-not $xiOk -and $dll) {
   try { Add-Type -TypeDefinition $xiSrc -OutputAssembly $own -OutputType Library; if (-not ('XI' -as [type])) { Add-Type -Path $own }; $xiOk = [bool]('XI' -as [type])
     if ($xiOk) { Copy-Item -LiteralPath $own -Destination $dll -Force -ErrorAction SilentlyContinue } } catch {} }
 if (-not $xiOk) { Add-Type -TypeDefinition $xiSrc }
-$mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $fsPid = __FSPID__; $fsKey = __FSKEY__; $appPid = __APPPID__; $homeOn = __HOME__; $backHome = __BACKHOME__; $cmd = '__CMD__'; $waitFs = __WAITFS__; $wfAt = Get-Date; $parentPid = __PARENT__; $self = [IntPtr][long]__SELF__
+$mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $fsPid = __FSPID__; $fsKey = __FSKEY__; $appPid = __APPPID__; $homeOn = __HOME__; $backHome = __BACKHOME__; $cmd = '__CMD__'; $waitFs = __WAITFS__; $wfAt = Get-Date; $parentPid = __PARENT__; $self = [IntPtr][long]__SELF__; $inGame = __INGAME__; $gameDir = '__GAMEDIR__'
 # (beta.6) $tbHid: this helper has the taskbar hidden (it's shown again if Boxshelf goes away); $coverOn: Boxshelf's black
 # cover is up (kept over the game's windows); $everFs / $goneAt / $goneSent: the game's window was up fullscreen, and
 # since when it has had none (the game closed from its own menu: Boxshelf covers the screen until the emulator exits)
 $tbHid = __TBHIDE__; $coverOn = $false; $everFs = $false; $goneAt = 0; $goneSent = $false
 if ($tbHid) { [XI]::Taskbar($false) | Out-Null }
 function TbBack() { if ($script:tbHid) { [XI]::Taskbar($true) | Out-Null; $script:tbHid = $false } }
-$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $homeCool = Get-Date
-# (beta.12) when each slot's pad appeared (0: none there): a pad is switched on with its Guide / PS / Steam button, and
-# that press reached Home the moment the pad connected (the Home menu opened and closed on its own). Home waits 1.5 s
-$seenAt = @(0,0,0,0,0,0)
+$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
+$seenAt = @(0,0,0,0,0,0); $bootMask = @(0,0,0,0,0,0); $connWait = @(0,0,0,0,0,0); $hkPrev = $false; $hkBoot = $false
 # HID pads (slots 4-5) are read during a game; on the shelf only while the Home menu is open (the shelf reads them itself
 # otherwise, but the menu's buttons come from here: a DualSense or Switch pad couldn't move or close it). $hidLive / $hidMask:
 # a pad just seen keeps the buttons it already held out until they're let go (the PS press that opened the menu)
@@ -364,9 +366,9 @@ $VKN = @{ 'esc'=0x1B; 'enter'=0x0D; 'space'=0x20; 'tab'=0x09; 'shift'=0x10; 'ctr
 function SendSpec($spec) { $parts = $spec.ToLower().Split('+'); $mods = @(); foreach ($p in $parts[0..($parts.Length - 2)]) { if ($parts.Length -gt 1 -and $VKN[$p]) { $mods += $VKN[$p] } }
   $k = $VKN[$parts[-1]]; if (-not $k) { return }; foreach ($m in $mods) { [XI]::Key([byte]$m, $true) }; [XI]::Tap([byte]$k); Start-Sleep -Milliseconds 30; foreach ($m in $mods) { [XI]::Key([byte]$m, $false) } }
 # Put the game's own window in front before sending it keys (the menu overlay never takes focus, but be sure); $true only when it really is (keys sent otherwise land somewhere else)
-function FrontGame() { if ($appPid -le 0) { return $true }
+function FrontGame() { if ($appPid -le 0 -and (-not $gameDir)) { return $true }
   $h = [XI]::GameWindow([int[]]$script:fam)
-  if ($h -eq [IntPtr]::Zero) { $script:fam = Family $appPid; $h = [XI]::GameWindow([int[]]$script:fam) }
+  if ($h -eq [IntPtr]::Zero) { RefreshFam | Out-Null; $h = [XI]::GameWindow([int[]]$script:fam) }
   if ($h -eq [IntPtr]::Zero) { return ($script:fam -contains [int][XI]::FgPid()) }
   [XI]::Sink($self) | Out-Null
   if ([XI]::GetForegroundWindow() -eq $h) { [XI]::KeepFront($self, [int[]]$script:fam) | Out-Null; return $true }
@@ -387,7 +389,8 @@ $clickDown = $false
 function ReleaseClick() { if ($script:clickDown) { [XI]::Click($false); $script:clickDown = $false; Write-Output "CLICK 0" } }
 # [FORK] Crash-safe process suspension for pausing PC & emulator games while Guide is open
 $suspendedPids = @()
-$skipSuspendNames = @('steam','steamwebhelper','gamelaunchhelper','steamservice','epicgameslauncher','epicwebhelper','unrealcefsub','eadesktop','eabackgroundservice','upc','ubisoftconnect','battle.net','agent','explorer','cmd','powershell','pwsh','conhost','rundll32','electron','playnite.desktopapp','playnite.fullscreenapp')
+$skipSuspendNames = @('steam','steamwebhelper','gamelaunchhelper','steamservice','epicgameslauncher','epicwebhelper','unrealcefsub','eadesktop','eabackgroundservice','upc','ubisoftconnect','battle.net','agent','explorer','cmd','powershell','pwsh','conhost','rundll32','electron','playnite.desktopapp','playnite.fullscreenapp','unitycrashhandler64','unitycrashhandler32','crashreportclient','crashpad_handler')
+$overlayNames = @('gamebar','gamebarftserver','xboxpcapp','gameoverlayui','gameoverlayui64','steamwebhelper','eosoverlayrenderer-win64-shipping','nvidia share')
 function ResumeGame() {
   if ($script:suspendedPids.Count -gt 0) {
     foreach ($sp in $script:suspendedPids) { [XI]::SuspendPid([int]$sp, $false) | Out-Null }
@@ -396,9 +399,9 @@ function ResumeGame() {
   }
 }
 function SuspendGame() {
-  if ($appPid -le 0) { return 0 }
+  if ($appPid -le 0 -and (-not $gameDir)) { return 0 }
   if ($script:suspendedPids.Count -gt 0) { return $script:suspendedPids.Count }
-  $script:fam = Family $appPid
+  RefreshFam | Out-Null
   $done = @()
   foreach ($id in $script:fam) {
     if ($id -le 0 -or $id -eq $parentPid -or $id -eq $PID) { continue }
@@ -415,18 +418,47 @@ function SuspendGame() {
 # the quit combo's buttons ($cmask; none for "no combo") don't act as keys while held together with another of them
 $cmask = $(if ($mask -eq 0xFFFF) { 0 } else { $mask }); $mst = @{}
 $held = @(0,0,0,0,0,0); $prev = @(0,0,0,0,0,0); $mprev = 0; $mstick = 0; $mstickX = 0; $lastPadMask = -1; $rumbleOffAt = 0; $acc = @(0,0,0,0,0,0); $passes = 0; $backAt = $null; $rep = @{}; $fsDone = ($fsPid -le 0); $fsSeen = 0; $fsTries = 0; $t0 = Get-Date; $probeAt = $t0
-# the launched exe is often just a launcher: follow its children (Stremio, Electron apps…)
-$fam = @($appPid); $famAt = $t0.AddSeconds(-10); $tbAt = $t0; $frontUntil = $t0; $refAt = $t0
-function Family($root) { $set = @($root); try { $all = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Select-Object ProcessId, ParentProcessId } catch { return $set }
+# the launched exe is often just a launcher: follow its children (Stremio, Electron apps…) AND processes in $gameDir (Steam / Unreal / Local games)
+$fam = $(if ($appPid -gt 0) { @($appPid) } else { @() }); $famAt = $t0.AddSeconds(-10); $tbAt = $t0; $frontUntil = $t0; $refAt = $t0
+function Family($root) { if ($root -le 0) { return @() }; $set = @($root); try { $all = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Select-Object ProcessId, ParentProcessId } catch { return $set }
   $grew = $true; while ($grew) { $grew = $false; foreach ($q in $all) { if (($set -contains [int]$q.ParentProcessId) -and -not ($set -contains [int]$q.ProcessId)) { $set += [int]$q.ProcessId; $grew = $true } } }
   return $set }
-# QUIT and HOME only count while the game is in front (or Boxshelf itself, e.g. its launch cover over a game that hangs
-# on start): pressed in some other app the user switched to, they'd close or interrupt the game behind their back.
-# A launcher's child the family list hasn't caught yet gets a fresh look, at most every 2 s.
-function GameFront() { if ($appPid -le 0) { return $true }
-  $fg = [int][XI]::FgPid(); if ($fg -eq $parentPid -or $script:fam -contains $fg) { return $true }
-  if (((Get-Date) - $script:famAt).TotalSeconds -gt 2) { $script:fam = Family $appPid; $script:famAt = Get-Date; return ($script:fam -contains $fg) }
-  return $false }
+function RefreshFam() {
+  $set = if ($appPid -gt 0) { Family $appPid } else { @() }
+  if ($gameDir -and $gameDir.Length -gt 2) {
+    $gd = $gameDir.TrimEnd('\','/').ToLowerInvariant() + '\'
+    foreach ($gp in (Get-Process -ErrorAction SilentlyContinue)) {
+      if ($set -contains [int]$gp.Id) { continue }
+      $ep = ''; try { $ep = [string]$gp.Path } catch {}
+      if ($ep -and $ep.ToLowerInvariant().StartsWith($gd)) {
+        $nm = ([string]$gp.ProcessName).ToLowerInvariant()
+        if ($skipSuspendNames -notcontains $nm) { $set += [int]$gp.Id }
+      }
+    }
+  }
+  $script:fam = $set; $script:famAt = Get-Date
+  return $set
+}
+function GameFront() {
+  if (-not $inGame) { return $true }
+  if ($appPid -le 0 -and (-not $gameDir)) { return $true }
+  $fg = [int][XI]::FgPid()
+  if ($fg -le 0 -or $fg -eq $parentPid -or ($script:fam -contains $fg) -or [XI]::FgIsShell()) { return $true }
+  $fgProc = Get-Process -Id $fg -ErrorAction SilentlyContinue
+  if ($fgProc) {
+    $fnm = ([string]$fgProc.ProcessName).ToLowerInvariant()
+    if ($overlayNames -contains $fnm) { return $true }
+    if ($gameDir -and $gameDir.Length -gt 2) {
+      $fep = ''; try { $fep = [string]$fgProc.Path } catch {}
+      if ($fep -and $fep.ToLowerInvariant().StartsWith($gameDir.TrimEnd('\','/').ToLowerInvariant() + '\')) {
+        if ($script:fam -notcontains $fg) { $script:fam += $fg }
+        return $true
+      }
+    }
+  }
+  RefreshFam | Out-Null
+  return ($script:fam -contains $fg)
+}
 # Boxshelf gone (crashed, killed): nobody reads this output any more, so stop polling pads and sending input.
 # The start time guards against Windows handing its pid to some other process later.
 $parentStart = $null; $parentAt = $t0
@@ -519,21 +551,24 @@ while ($true) {
   $mb = 0; $mt = 0; $mlx = 0; $mly = 0; $mry = 0; $mlt = 0; $mrt = 0; $padMask = 0
   for ($i = 0; $i -lt 6; $i++) { # 0-3 XInput, 4 Nintendo pads, 5 PlayStation pads (HID)
     # no pad in this slot (during the last sample): a hold in progress starts over when it's back
-    if ([int]$acc[$i] -lt 0 -and $passes -gt 0) { $held[$i] = 0; $seenAt[$i] = 0; if ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 }; if ($i -ge 4) { $hidLive[$i - 4] = $false }; continue }
+    if ([int]$acc[$i] -lt 0 -and $passes -gt 0) { $held[$i] = 0; $seenAt[$i] = 0; $bootMask[$i] = 0; if ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 }; if ($i -ge 4) { $hidLive[$i - 4] = $false }; continue }
     $s = [XI+ST]::new()
-    if ([XI]::Get($i, [ref]$s) -ne 0) { $held[$i] = 0; $seenAt[$i] = 0; if ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 }; if ($i -ge 4) { $hidLive[$i - 4] = $false }; continue }
+    if ([XI]::Get($i, [ref]$s) -ne 0) { $held[$i] = 0; $seenAt[$i] = 0; $bootMask[$i] = 0; if ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 }; if ($i -ge 4) { $hidLive[$i - 4] = $false }; continue }
     $padMask = $padMask -bor (1 -shl $i)
     $g = $s.Gamepad; $b = [int]$g.wButtons
-    if ($seenAt[$i] -eq 0) { $seenAt[$i] = $ms }
-    if ($i -ge 4) { $k = $i - 4; if (-not $hidLive[$k]) { $hidLive[$k] = $true; $hidMask[$k] = $b }; $hidMask[$k] = $hidMask[$k] -band $b; $b = $b -band (-bnot $hidMask[$k]) }
+    $tapped = [Math]::Max(0, [int]$acc[$i]) # pressed at some point since the last pass, even if already released
+    if ($seenAt[$i] -eq 0) { $seenAt[$i] = $ms; $bootMask[$i] = ($b -bor $tapped); $connWait[$i] = $(if ($passes -gt 2) { 650 } else { 0 }) }
+    $bootMask[$i] = $bootMask[$i] -band ($b -bor $tapped)
+    $b = $b -band (-bnot $bootMask[$i])
+    $tapped = $tapped -band (-bnot $bootMask[$i])
+    if ($i -ge 4) { $k = $i - 4; if (-not $hidLive[$k]) { $hidLive[$k] = $true; $hidMask[$k] = $b }; $hidMask[$k] = $hidMask[$k] -band $b; $b = $b -band (-bnot $hidMask[$k]); $tapped = $tapped -band (-bnot $hidMask[$k]) }
     if (($b -band $mask) -eq $mask) { if ($held[$i] -le 0) { $held[$i] = $ms }; if ($ms - $held[$i] -ge $need -and (GameFront)) { ResumeGame; ReleaseClick; Write-Output "QUIT"; exit } } else { $held[$i] = 0 }
-    $pb0 = $prev[$i]; $tapped = [Math]::Max(0, [int]$acc[$i]) # pressed at some point since the last pass, even if already released
-    if ($i -ge 4) { $tapped = $tapped -band (-bnot $hidMask[$i - 4]) }
-    if ($homeOn -and -not $menu -and ($now - $homeCool).TotalMilliseconds -gt 700 -and ($ms - $seenAt[$i]) -ge 1500) {
-      # Home: tap Guide, or hold View/Back on its own for about a second (HOME <slot>: 4 = a Nintendo pad, for its A/B layout)
-      if ((($b -bor $tapped) -band 0x0400) -and -not ($pb0 -band 0x0400)) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i) }; $homeCool = $now }
+    $pb0 = $prev[$i]
+    if ($homeOn -and -not $menu -and ($now - $homeCool).TotalMilliseconds -gt 650 -and ($ms - $seenAt[$i]) -ge $connWait[$i]) {
+      # Home: tap Guide, or hold View/Back on its own for ~0.75 s (HOME <slot>: 4 = a Nintendo pad, for its A/B layout)
+      if ((($b -bor $tapped) -band 0x0400) -and -not ($pb0 -band 0x0400)) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now } }
       # (every slot waits for its own release after: the same pad in two slots must not open it a second time)
-      if ($backHome -and $b -eq 0x0020) { if ($backHeld[$i] -eq 0) { $backHeld[$i] = $ms } elseif ($backHeld[$i] -gt 0 -and $ms - $backHeld[$i] -ge 900) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i) }; $homeCool = $now; $backHeld = @(-1,-1,-1,-1,-1,-1) } }
+      if ($backHome -and $b -eq 0x0020) { if ($backHeld[$i] -eq 0) { $backHeld[$i] = $ms } elseif ($backHeld[$i] -gt 0 -and $ms - $backHeld[$i] -ge 750) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $backHeld = @(-1,-1,-1,-1,-1,-1) } } }
     }
     elseif ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 } # menu open / just after a Home: a hold only counts from when it can open the menu
     # counted only while Back is held alone; reset when it's let go (not just when every button is up, or separate short
@@ -544,6 +579,15 @@ while ($true) {
     if ([Math]::Abs([int]$g.sThumbLX) -gt [Math]::Abs($mlx)) { $mlx = [int]$g.sThumbLX }; if ([Math]::Abs([int]$g.sThumbLY) -gt [Math]::Abs($mly)) { $mly = [int]$g.sThumbLY }
     if ([Math]::Abs([int]$g.sThumbRY) -gt [Math]::Abs($mry)) { $mry = [int]$g.sThumbRY }
   }
+  # [FORK] Keyboard Home / Ctrl+G trigger while a game is running (even over fullscreen DirectX / Vulkan / OpenGL games)
+  $hkNow = [XI]::HomeKeyDown()
+  $hkAny = $hkNow -or [XI]::HomeKeyTapped
+  if ($passes -eq 0) { $hkBoot = $hkAny }
+  if (-not $hkAny) { $hkBoot = $false }
+  if ($inGame -and $homeOn -and -not $menu -and -not $hkBoot -and $hkAny -and -not $hkPrev -and ($now - $homeCool).TotalMilliseconds -gt 650) {
+    if (GameFront) { ReleaseClick; Write-Output "HOME kbd"; $homeCool = $now }
+  }
+  $hkPrev = $hkNow
   if ($padMask -ne $lastPadMask) { $lastPadMask = $padMask; Write-Output ("PADS " + $padMask) }
   if ($clickDown -and ($menu -or -not $front)) { ReleaseClick }
   if ($menu) {
@@ -650,6 +694,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
   const script = SCRIPT.replace('__MASK__', () => num(mask)).replace('__NEED__', () => num(hold)).replace('__MOUSE__', () => psb(opts.mouse))
     .replace('__FSPID__', () => num(fsKey && opts.appPid)).replace('__FSKEY__', () => num(fsKey)).replace('__APPPID__', () => num(opts.appPid)).replace('__WAITFS__', () => psb(opts.onFullscreen && opts.appPid))
     .replace('__HOME__', () => psb(opts.home)).replace('__NIN__', () => psb(opts.nin)).replace('__BACKHOME__', () => psb(opts.home && opts.backHome !== false)).replace('__PARENT__', () => num(process.pid)).replace('__SELF__', () => /^\d+$/.test(selfHwnd) ? selfHwnd : '0')
+    .replace('__INGAME__', () => psb(!opts.shelf)).replace('__GAMEDIR__', () => psq(opts.gameDir || ''))
     .replace('__CMD__', () => psq(opts.cmdFile || '')).replace('__DLL__', () => psq(dllPath())).replace('__TBHIDE__', () => psb(opts.taskbarHidden));
   cmdFile = opts.cmdFile || null; if (cmdFile) { try { require('fs').unlinkSync(cmdFile); } catch {} }
   menuOn = false; if (!opts.shelf) shelfPad = false; /* (a new helper starts with MENU 0; the shelf's asks again below, see isMenuOpen) */
