@@ -1,4 +1,23 @@
-# Boxshelf
+# Meu Hub
+
+Launcher de jogos estilo console para PC (Windows / TV), construído em Electron sobre a base open-source do **Boxshelf** (GPL-3.0), reunindo jogos de PC (Steam, Epic, GOG, Ubisoft, EA, Xbox/Game Pass, Battle.net), **Biblioteca de Jogos Locais** e emuladores em uma única interface controlada 100% por gamepad, teclado ou mouse.
+
+### Principais funcionalidades do Meu Hub (`main/fork/` & `renderer/fork/`)
+- **3 Layouts Visuais Instantâneos:** Hub no Topo (`platform-hub`), Menu Lateral estilo Recomp (`recomp-hub`) e Prateleira 3D Original (`shelf3d`).
+- **Meu Hub Guide (estilo Xbox Game Bar / Compact Guide):** Overlay rápido acionado pelo botão `Home / Guia` do controle (inclusive por cima de jogos em tela cheia, pausando automaticamente o processo do jogo via `NtSuspendProcess`), com controle de Volume Master, troca de Saída de Áudio, gerenciamento e pareamento **Bluetooth**, Rede/Wi-Fi, Modo Avião, atalho de **FPS (`Ctrl + O`)**, Capturas e monitor de CPU/RAM/GPU/HDs.
+- **Capturas & Organizador Automático:** Galeria otimizada e paginada com *thumbnails* de vídeo, *lightbox* com tira de prévia e organização automática de prints/clipes por jogo e sessão.
+- **Biblioteca de Jogos Locais (`Locais`):** Plataforma dedicada com scanner inteligente de executáveis, filtro por HD (`HD D:`, `HD F:`, etc.), verificação de integridade e *relink* automático de pastas movidas.
+- ** Painel de Atividade, Loja & Save Vault:** Mapa de calor de horas jogadas (PC + Consoles), promoções/Wishlist da Steam, feed de notícias PT-BR e cofre versionado de *saves* em `.zip`.
+
+### Como iniciar em desenvolvimento
+- **Tela cheia (modo console):** execute `dev-full.bat` (ou `npm start`)
+- **Modo janela:** execute `dev-window.bat` (ou `npm run windowed`)
+- **Gerar executável portátil (`dist/`):** execute `build-exe.bat` (ou `npm run dist`)
+- **Rodar testes automatizados:** `node --test tests/fork/activity.test.js`
+
+---
+
+## Base Upstream: Boxshelf
 
 A TV-style launcher for your emulators, Steam games and streaming apps: real box art on a 3D shelf,
 cases you can open and inspect, disc-loading animations, manuals, RetroAchievements, and one controller
