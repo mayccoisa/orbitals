@@ -54,6 +54,7 @@ function defaults() {
     art: { styles: {}, locks: {} },
     ui: { sound: true, startFullscreen: true, buttons: 'auto', performance: 'auto', quitCombo: true, quitComboKeys: 'l3+r3', soundTheme: 'aero', volume: .7, ambient: false, ambientLevel: .02, music: 'off', musicLevel: .4, rumble: true, soundRev: 4, autoCovers: false, autoManuals: false, artLibrary: '', attract: true, attractMinutes: 3, attractPace: 'normal', attractWander: true,shuffleAll: true, favorites: [], collections: [], background: 'blur', theme: 'spectrum', sort: 'az', filter: 'all', museumLight: 'gallery', homeMenu: true, homeLayout: 'side', hideTaskbar: true, seamless: true, screenMode: '', windowBounds: null, uiScale: 1, previews: 'off', previewSound: false, previewYoutube: true, previewClips: true, previewDirs: [], previewDelay: 5, previewDelay5: false, previewHint: false, clipHint: false, deckHint: false, leaveHint: false, lastSeenVersion: '', // (beta.7) video previews; lastSeenVersion: the version whose What's new was shown: off / details / shelf (Details and behind the shelf); the first run asks
       // 1.55 Settings
+      layoutMode: 'shelf3d', // [FORK] active layout: shelf3d | platform-hub | layout-2 | layout-3
       updateCheck: true, // (1.82) Settings → System → Check for new betas
       openInto: 'last', display: '', safeArea: 100, clock: 'full', clock24: false, reduceMotion: false, dimMinutes: 0, confirmButton: 'auto', scrollSpeed: 'normal', artRegion: 'auto', audioOut: '', hidden: [], museumStyle: { walkIn: true } }
   };
@@ -203,7 +204,7 @@ function flush() {
 const ONE_OF = { openInto: ['last', 'home', 'museum'], clock: ['full', 'time', 'off'], confirmButton: ['auto', 'a', 'b'], scrollSpeed: ['relaxed', 'normal', 'fast'], artRegion: ['auto', 'usa', 'eur', 'jpn'],
   // also the ones the shelf, the quit combo (padwatch COMBOS / Dolphin's Hotkeys.ini) and the Home menu read: a value none of
   // them knows lit no choice in Settings and, for the combo, armed L3+R3 for the pad while Dolphin got no hotkey at all
-  buttons: ['auto', 'xbox', 'ps', 'nintendo'], quitComboKeys: ['l3+r3', 'lb+rb+start', 'back+b', 'start+back'], performance: ['auto', 'high', 'balanced', 'low'], background: ['blur', 'art'], homeLayout: ['side', 'center'] };
+  buttons: ['auto', 'xbox', 'ps', 'nintendo'], quitComboKeys: ['l3+r3', 'lb+rb+start', 'back+b', 'start+back'], performance: ['auto', 'high', 'balanced', 'low'], background: ['blur', 'art'], homeLayout: ['side', 'center'], layoutMode: ['shelf3d', 'platform-hub', 'recomp-hub', 'layout-2', 'layout-3'] }; // [FORK] layoutMode
 function sanitize(cfg) {
   if (!isObj(cfg) || !isObj(cfg.ui)) return cfg;
   const ui = cfg.ui, d = defaults().ui;

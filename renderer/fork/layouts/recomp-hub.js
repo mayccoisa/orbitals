@@ -1,0 +1,1086 @@
+'use strict';
+// [FORK] Layout 2 — Recomp Hub (Início estilo RecompLauncher + Notícias estilo Playnite + Save Vault)
+
+window.FORK_LAYOUT_RECOMP_HUB = (() => {
+  const esc = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.esc(s) : String(s || '');
+  const fmt = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((s || 0) / 60)} min`;
+  const fmtDt = ms => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDateTime(ms) : '';
+
+  const ICON_LAST_PLAYED = '<svg class="rc-meta-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
+  const ICON_PLAYTIME = '<svg class="rc-meta-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9.5 2h5"/></svg>';
+
+  function fmtRel(ms) {
+    if (!ms) return 'Ainda não jogado';
+    const diff = Date.now() - ms;
+    const days = Math.floor(diff / 86400e3);
+    if (days <= 0) return 'hoje';
+    if (days === 1) return 'ontem';
+    if (days < 7) return `há ${days} dias`;
+    if (days < 14) return 'semana passada';
+    if (days < 60) return `há ${Math.floor(days / 7)} sem.`;
+    const months = Math.max(1, Math.floor(days / 30));
+    return months < 12 ? `há ${months} ${months === 1 ? 'mês' : 'meses'}` : `há ${Math.floor(days / 365)}a`;
+  }
+
+  function lastPlayedBadgeHtml(lastMs, totalSec, fallbackText) {
+    if (lastMs) {
+      const rel = esc(fmtRel(lastMs));
+      const tot = totalSec ? `<span class="rc-meta-sep">·</span><span class="rc-meta-time" title="Tempo total jogado">${esc(fmt(totalSec))}</span>` : '';
+      return `<span class="rc-meta-last" title="Última vez: ${rel}">${ICON_LAST_PLAYED}<span>${rel}</span></span>${tot}`;
+    }
+    if (totalSec) {
+      return `<span class="rc-meta-last" title="Tempo total jogado">${ICON_PLAYTIME}<span>${esc(fmt(totalSec))}</span></span>`;
+    }
+    return `<span>${esc(fallbackText || '')}</span>`;
+  }
+
+  function fmtBytes(b) {
+    const n = Number(b) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / 1048576).toFixed(1)} MB`;
+  }
+
+  let root = null;
+  let ctx = null;
+  let heroTimer = 0;
+  let heroPaused = false;
+  let activeHostEl = null;
+  let activeHostTab = '';
+  let activeHostRerender = null;
+  let activeHostNavTab = null;
+  let newsCache = { loaded: false, loading: false, items: [], fetchedAt: 0 };
+  let vaultCache = { loaded: false, entries: [], external: [], vaultRoot: '', statusMsg: '' };
+
+  let state = {
+    tab: 'home', // 'home' | 'library' | 'news' | 'saves'
+    heroIdx: 0,
+    libFilterSys: 'all',
+    libSearch: '',
+    libSort: 'az',
+    newsFilter: 'all' // 'all' | 'game' | 'rss'
+  };
+
+  function allGamesFlat() {
+    const shelves = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && Array.isArray(s.games)));
+    const meta = ctx.getPlatformMeta() || {};
+    const out = [];
+    for (const sh of shelves) {
+      const m = meta[sh.id] || { name: sh.name, short: sh.name };
+      for (const g of sh.games) {
+        if (!g || !g.id || g.kind === 'random') continue;
+        out.push({ g, sh: sh._realShelf || sh, platId: sh.id, sysName: m.name || sh.name, sysShort: m.short || sh.name });
+      }
+    }
+    return out;
+  }
+
+  function pickHeroGames(all) {
+    const stats = ctx.getGameStats() || {};
+    const favs = new Set(((ctx.getConfig() && ctx.getConfig().ui && ctx.getConfig().ui.favorites) || []));
+    const scored = all.map(item => {
+      const { g } = item;
+      const st = stats[g.id] || {};
+      const hasHero = !!(g.art && (g.art.hero || g.art.front)) || !!(g.info && g.info.bg);
+      const hasOverview = !!(g.info && g.info.overview);
+      const score =
+        (st.lastMs ? 5e11 + st.lastMs : 0) +
+        (st.totalSec ? st.totalSec * 1e6 : 0) +
+        (favs.has(g.id) ? 3e11 : 0) +
+        (hasHero ? 1e10 : 0) +
+        (hasOverview ? 5e9 : 0) +
+        (Number(g.added) || 0);
+      return { ...item, st, isFav: favs.has(g.id), score };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, 5);
+  }
+
+  function coverOf(g) {
+    if (!g) return '';
+    if (ctx && ctx.getCoverUrl) return ctx.getCoverUrl(g) || '';
+    return (g.art && (g.art.front || g.art.hero || (g.art.manual && g.art.manual[0]) || g.art.icon))
+      || (g.info && (g.info.bg || (g.info.shots && g.info.shots[0]))) || '';
+  }
+  function heroArtOf(g) {
+    if (!g) return '';
+    return (g.art && g.art.hero) || (g.info && (g.info.bg || (g.info.shots && g.info.shots[0]))) || coverOf(g);
+  }
+
+  async function ensureNews(force = false) {
+    const api = window.boxshelf && window.boxshelf.fork;
+    if (!api || !api.newsGet) return;
+    if (newsCache.loading) return;
+    if (!force && newsCache.loaded) return;
+    newsCache.loading = true;
+    try {
+      const res = await api.newsGet({ force });
+      if (res && res.ok) {
+        newsCache.items = res.items || [];
+        newsCache.fetchedAt = res.fetchedAt || Date.now();
+        newsCache.loaded = true;
+      }
+    } catch {}
+    newsCache.loading = false;
+    if (activeHostRerender && activeHostEl && document.body.contains(activeHostEl)) activeHostRerender();
+    else if (root && ctx) renderMain();
+  }
+
+  async function ensureVault() {
+    const api = window.boxshelf && window.boxshelf.fork;
+    if (!api || !api.saveVaultList) return;
+    try {
+      const res = await api.saveVaultList();
+      if (res) {
+        vaultCache.entries = res.entries || [];
+        vaultCache.external = res.external || [];
+        vaultCache.vaultRoot = res.vaultRoot || '';
+        vaultCache.loaded = true;
+      }
+    } catch {}
+  }
+
+  function openNewsReader(item) {
+    const back = document.createElement('div');
+    back.className = 'fk-modal-backdrop';
+    back._fkClose = () => back.remove();
+    back.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+    back.innerHTML = `
+      <div class="fk-modal narrow" role="dialog" aria-modal="true">
+        <div class="fk-modal-head">
+          <div>
+            <div style="font-size:11.5px;color:#2dd4bf;font-weight:800;text-transform:uppercase;letter-spacing:.08em">${esc(item.gameTitle || item.source)}</div>
+            <h2 style="margin-top:4px">${esc(item.title)}</h2>
+          </div>
+          <button type="button" class="fk-btn" data-nr="close">Fechar</button>
+        </div>
+        <div class="fk-modal-body">
+          ${item.image ? `<img src="${esc(item.image)}" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px">` : ''}
+          <div style="font-size:12px;color:#94a3b8">${esc(item.source)} · ${esc(fmtDt(item.dateMs))}</div>
+          <p style="margin:0;font-size:14.5px;line-height:1.65;color:#dbeafe">${esc(item.summary || 'Clique abaixo para ler a matéria completa no navegador.')}</p>
+          <div style="display:flex;justify-content:flex-end;gap:10px">
+            <button type="button" class="fk-btn" data-nr="close">Fechar</button>
+            <button type="button" class="rc-cta-primary" data-nr="open">Ler matéria completa ↗</button>
+          </div>
+        </div>
+      </div>
+    `;
+    back.querySelectorAll('[data-nr="close"]').forEach(b => b.addEventListener('click', () => back.remove()));
+    back.querySelector('[data-nr="open"]').addEventListener('click', () => {
+      if (window.boxshelf && window.boxshelf.openExternal) window.boxshelf.openExternal(item.url);
+    });
+    document.body.appendChild(back);
+  }
+
+  function startHeroAutoRotate(count) {
+    clearInterval(heroTimer);
+    if (count <= 1) return;
+    heroTimer = setInterval(() => {
+      const host = activeHostEl || (root && root.querySelector('#rcMain'));
+      const onHome = activeHostEl ? activeHostTab === 'home' : state.tab === 'home';
+      if (heroPaused || !onHome || !host || !document.body.contains(host)) return;
+      state.heroIdx = (state.heroIdx + 1) % count;
+      updateHeroSlide();
+    }, 8000);
+  }
+
+  function renderSidebar(all) {
+    const favs = new Set(((ctx.getConfig() && ctx.getConfig().ui && ctx.getConfig().ui.favorites) || []));
+    const pinned = all.filter(x => favs.has(x.g.id)).slice(0, 6);
+    const localShelf = (ctx.getShelves && ctx.getShelves() || []).find(s => s && s.id === 'local');
+    const localCount = localShelf && Array.isArray(localShelf.games) ? localShelf.games.length : 0;
+    const navBtn = (id, label, iconSvg, badge = '') => `
+      <button type="button" class="rc-nav-item ${state.tab === id ? 'active' : ''}" data-nav="${id}">
+        ${iconSvg}<span>${label}</span>${badge ? `<span class="rc-nav-badge">${badge}</span>` : ''}
+      </button>
+    `;
+
+    return `
+      <aside class="rc-side">
+        <div class="rc-brand">
+          <span class="rc-brand-badge">M</span>
+          <span>Meu<b>Hub</b></span>
+        </div>
+        <nav class="rc-nav">
+          ${navBtn('home', 'Início', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
+          ${navBtn('platforms', 'Plataformas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
+          ${navBtn('library', 'Biblioteca', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', String(all.length))}
+          ${navBtn('captures', 'Capturas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
+          ${navBtn('activity', 'Atividade', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>')}
+          ${navBtn('store', 'Loja', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
+          ${navBtn('news', 'Notícias', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
+          ${navBtn('saves', 'Dados salvos', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4M8 20v-6h8v6"/></svg>')}
+          ${navBtn('local', 'Jogos Locais', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 3v3h6V3M8.5 11.5h3M10 10v3"/><circle cx="15" cy="11" r="1" fill="currentColor"/><circle cx="16.5" cy="13" r="1" fill="currentColor"/><path d="M8 17.5h8"/></svg>', localCount ? String(localCount) : '')}
+        </nav>
+
+        ${pinned.length ? `
+          <div class="rc-side-sec">Fixados</div>
+          <div class="rc-pinned">
+            ${pinned.map(x => `
+              <button type="button" class="rc-pin-item" data-pin="${esc(x.g.id)}" title="Jogar ${esc(x.g.title)}">
+                ${coverOf(x.g) ? `<img src="${esc(coverOf(x.g))}" alt="">` : `<span class="rc-pin-dot"></span>`}
+                <span>${esc(x.g.title)}</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <div class="rc-side-foot">
+          <button type="button" class="rc-nav-item" data-nav="guide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
+            <span>Guia Rápido (Home)</span>
+          </button>
+          <button type="button" class="rc-nav-item" data-nav="shelf3d">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg>
+            <span>Prateleira 3D</span>
+          </button>
+          <button type="button" class="rc-nav-item" data-nav="layouts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+            <span>Trocar Layout (L)</span>
+          </button>
+          <button type="button" class="rc-nav-item" data-nav="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Configurações</span>
+          </button>
+        </div>
+      </aside>
+    `;
+  }
+
+  let currentHeroList = [];
+
+  function renderHeroHtml(heroList) {
+    if (!heroList.length) return '';
+    if (state.heroIdx >= heroList.length) state.heroIdx = 0;
+    const h = heroList[state.heroIdx];
+    const g = h.g;
+    const bg = heroArtOf(g);
+    const cov = coverOf(g);
+    const logo = g.info && g.info.logo;
+    const kicker = h.st.lastMs
+      ? `VOLTAR A JOGAR · ${h.sysName.toUpperCase()}`
+      : h.isFav
+        ? `FAVORITO · ${h.sysName.toUpperCase()}`
+        : `EM DESTAQUE · ${h.sysName.toUpperCase()}`;
+    const playLineHtml = h.st.totalSec
+      ? `<span>${esc(fmt(h.st.totalSec))} jogados</span><span>·</span><span>${h.st.sessions} ${h.st.sessions === 1 ? 'sessão' : 'sessões'}</span>${h.st.lastMs ? `<span>·</span><span class="rc-meta-last" title="Última vez: ${esc(fmtRel(h.st.lastMs))}">${ICON_LAST_PLAYED}<span>${esc(fmtRel(h.st.lastMs))}</span></span>` : ''}`
+      : `<span>${esc(h.sysName)}${g.info && g.info.release ? ' · ' + esc(String(g.info.release).slice(0, 4)) : ''}</span>`;
+
+    return `
+      <section class="rc-hero" id="rcHero">
+        <div class="rc-hero-bg">${bg ? `<img src="${esc(bg)}" alt="">` : ''}</div>
+        <div class="rc-hero-top">
+          <div class="rc-hero-dots">
+            ${heroList.map((_, i) => `<button type="button" class="rc-hero-dot ${i === state.heroIdx ? 'active' : ''}" data-hdot="${i}" aria-label="Destaque ${i + 1}"></button>`).join('')}
+          </div>
+          <div class="rc-hero-arrows">
+            <button type="button" class="rc-circle-btn" data-hstep="-1" aria-label="Anterior">‹</button>
+            <button type="button" class="rc-circle-btn" data-hstep="1" aria-label="Próximo">›</button>
+          </div>
+        </div>
+
+        <div class="rc-hero-info">
+          <div class="rc-hero-kicker">${esc(kicker)}</div>
+          ${logo ? `<img class="rc-hero-logo" src="${esc(logo)}" alt="${esc(g.title)}">` : `<h1 class="rc-hero-title">${esc(g.title)}</h1>`}
+          <div class="rc-hero-sub">${playLineHtml}</div>
+          <p class="rc-hero-desc">${esc((g.info && g.info.overview) || `Pronto para jogar no ${h.sysName} diretamente do seu Hub.`)}</p>
+          <div class="rc-hero-actions">
+            <button type="button" class="rc-cta-primary" data-hact="play">▶ Jogar</button>
+            <button type="button" class="rc-cta-ghost" data-hact="details">Detalhes</button>
+            <button type="button" class="rc-cta-ghost" data-hact="save">Save Vault</button>
+            <button type="button" class="rc-cta-ghost" data-hact="fav">${h.isFav ? '★ Fixado' : '☆ Fixar'}</button>
+          </div>
+        </div>
+
+        ${cov ? `<div class="rc-hero-cover"><div class="rc-hero-cover-in"><img src="${esc(cov)}" alt="${esc(g.title)}"></div></div>` : '<div></div>'}
+      </section>
+    `;
+  }
+
+  function updateHeroSlide() {
+    const scope = (activeHostEl && document.body.contains(activeHostEl)) ? activeHostEl : root;
+    const heroEl = scope && scope.querySelector('#rcHero');
+    if (!heroEl || !currentHeroList.length) return;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = renderHeroHtml(currentHeroList);
+    const nextHero = wrap.firstElementChild;
+    heroEl.replaceWith(nextHero);
+    bindHeroEvents(nextHero, activeHostRerender || render, activeHostNavTab);
+  }
+
+  function bindHeroEvents(heroEl, rerenderFn, onNavTab) {
+    if (!heroEl || !currentHeroList.length) return;
+    const h = currentHeroList[state.heroIdx];
+    heroEl.addEventListener('pointerenter', () => { heroPaused = true; });
+    heroEl.addEventListener('pointerleave', () => { heroPaused = false; });
+    heroEl.querySelectorAll('[data-hdot]').forEach(b => {
+      b.addEventListener('click', () => { state.heroIdx = Number(b.dataset.hdot); updateHeroSlide(); });
+    });
+    heroEl.querySelectorAll('[data-hstep]').forEach(b => {
+      b.addEventListener('click', () => {
+        const d = Number(b.dataset.hstep);
+        state.heroIdx = ((state.heroIdx + d) % currentHeroList.length + currentHeroList.length) % currentHeroList.length;
+        updateHeroSlide();
+      });
+    });
+    heroEl.querySelectorAll('[data-hact]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const a = b.dataset.hact;
+        if (a === 'play') ctx.launchGame(h.g, h.sh);
+        else if (a === 'details') ctx.openDetails(h.g, h.sh);
+        else if (a === 'save') {
+          if (onNavTab) onNavTab('saves');
+          else { state.tab = 'saves'; await ensureVault(); render(); }
+        }
+        else if (a === 'fav' && ctx.toggleFavorite) {
+          ctx.toggleFavorite(h.g.id);
+          if (rerenderFn) rerenderFn();
+          else render();
+        }
+      });
+    });
+  }
+
+  function renderGameRowHtml(id, title, items, subHtmlFn, seeAllTab = 'library') {
+    if (!items.length) return '';
+    return `
+      <section class="rc-row-sec" data-row="${id}">
+        <div class="rc-row-head">
+          <h2>${esc(title)}</h2>
+          <div class="rc-row-ctrl">
+            <button type="button" class="rc-link-btn" data-seeall="${seeAllTab}">Ver tudo</button>
+            <button type="button" class="rc-circle-btn" data-scroll="${id}" data-dir="-1" aria-label="Rolar esquerda">‹</button>
+            <button type="button" class="rc-circle-btn" data-scroll="${id}" data-dir="1" aria-label="Rolar direita">›</button>
+          </div>
+        </div>
+        <div class="rc-shelf-strip" id="rcStrip-${id}">
+          ${items.map(x => `
+            <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
+              <div class="rc-card-art">
+                ${coverOf(x.g) ? `<img src="${esc(coverOf(x.g))}" alt="" loading="lazy" decoding="async">` : `<div class="fk-game-cover-fallback">${esc(x.g.title)}</div>`}
+                <span class="rc-card-plat">${esc(x.sysShort)}</span>
+              </div>
+              <div class="rc-card-body">
+                <div class="rc-card-title" title="${esc(x.g.title)}">${esc(x.g.title)}</div>
+                <div class="rc-card-sub">${subHtmlFn(x)}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    `;
+  }
+
+  function renderHomeTab(all) {
+    const stats = ctx.getGameStats() || {};
+    const favs = new Set(((ctx.getConfig() && ctx.getConfig().ui && ctx.getConfig().ui.favorites) || []));
+
+    currentHeroList = pickHeroGames(all);
+    startHeroAutoRotate(currentHeroList.length);
+
+    const continueList = all
+      .filter(x => stats[x.g.id] && (stats[x.g.id].lastMs || stats[x.g.id].totalSec))
+      .sort((a, b) => (stats[b.g.id].lastMs || 0) - (stats[a.g.id].lastMs || 0))
+      .slice(0, 18);
+
+    const favList = all.filter(x => favs.has(x.g.id)).slice(0, 18);
+
+    const recentList = all
+      .slice()
+      .sort((a, b) => (Number(b.g.added) || 0) - (Number(a.g.added) || 0))
+      .slice(0, 18);
+
+    const newsSlice = newsCache.items.slice(0, 6);
+
+    return `
+      ${renderHeroHtml(currentHeroList)}
+      ${renderGameRowHtml('continue', 'Voltar a jogar', continueList.length ? continueList : all.slice(0, 12), x => {
+        const st = stats[x.g.id];
+        return st ? lastPlayedBadgeHtml(st.lastMs, st.totalSec, x.sysName) : `<span>${esc(x.sysName)}</span>`;
+      })}
+      ${renderGameRowHtml('favs', 'Favoritos', favList, x => {
+        const st = stats[x.g.id];
+        return st ? lastPlayedBadgeHtml(st.lastMs, st.totalSec, x.sysName) : `<span>${esc(x.sysName)}</span>`;
+      })}
+      ${renderGameRowHtml('recent', 'Adicionados recentemente', recentList, x => {
+        const st = stats[x.g.id];
+        return st && st.lastMs ? lastPlayedBadgeHtml(st.lastMs, st.totalSec, x.sysName) : `<span>${esc(x.sysName)}</span>`;
+      })}
+
+      <section class="rc-row-sec">
+        <div class="rc-row-head">
+          <h2>Notícias dos seus jogos & Games</h2>
+          <div class="rc-row-ctrl">
+            <button type="button" class="rc-link-btn" data-seeall="news">Abrir central de notícias</button>
+            <button type="button" class="fk-btn small" data-news-refresh="1">Atualizar</button>
+          </div>
+        </div>
+        ${newsSlice.length ? `
+          <div class="rc-news-grid home-news-row">
+            ${newsSlice.map((n, i) => `
+              <article class="rc-news-card" data-nidx="${i}">
+                <div class="rc-news-thumb">
+                  ${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy">` : ''}
+                  <span class="rc-news-tag">${esc(n.gameTitle || n.source)}</span>
+                </div>
+                <div class="rc-news-body">
+                  <div class="rc-news-meta">${esc(n.source)} · ${esc(fmtDt(n.dateMs))}</div>
+                  <div class="rc-news-title">${esc(n.title)}</div>
+                  <div class="rc-news-desc">${esc(n.summary || '')}</div>
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        ` : `<div class="fk-info-banner">${newsCache.loading ? 'Buscando notícias da Steam e portais de games…' : 'Nenhuma notícia carregada ainda. Clique em Atualizar para buscar.'}</div>`}
+      </section>
+    `;
+  }
+
+  function renderLibraryTab(all) {
+    const stats = ctx.getGameStats() || {};
+    const shelves = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length));
+    const meta = ctx.getPlatformMeta() || {};
+    const q = state.libSearch.trim().toLowerCase();
+    let list = all.filter(x => (state.libFilterSys === 'all' || (x.platId || x.sh.id) === state.libFilterSys) && (!q || String(x.g.title || '').toLowerCase().includes(q)));
+    if (state.libSort === 'played') list.sort((a, b) => ((stats[b.g.id] && stats[b.g.id].totalSec) || 0) - ((stats[a.g.id] && stats[a.g.id].totalSec) || 0));
+    else if (state.libSort === 'recent') list.sort((a, b) => ((stats[b.g.id] && stats[b.g.id].lastMs) || 0) - ((stats[a.g.id] && stats[a.g.id].lastMs) || 0));
+    else list.sort((a, b) => String(a.g.title).localeCompare(String(b.g.title), undefined, { sensitivity: 'base' }));
+
+    return `
+      <div class="rc-row-head" style="flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:24px;margin:0">Biblioteca Completa</h2>
+          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">${list.length} de ${all.length} jogos</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input class="fk-search" id="rcLibSearch" type="search" placeholder="Buscar em toda biblioteca…" value="${esc(state.libSearch)}">
+          ${[['az', 'A–Z'], ['played', 'Mais jogados'], ['recent', 'Recentes']].map(([k, l]) =>
+            `<button type="button" class="fk-sort-pill ${state.libSort === k ? 'active' : ''}" data-lsort="${k}">${l}</button>`
+          ).join('')}
+          <button type="button" class="fk-btn small" data-open-local="1">Gerenciar Jogos Locais</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <button type="button" class="fk-sort-pill ${state.libFilterSys === 'all' ? 'active' : ''}" data-lsys="all">Todas (${all.length})</button>
+        ${shelves.map(s => `<button type="button" class="fk-sort-pill ${state.libFilterSys === s.id ? 'active' : ''}" data-lsys="${esc(s.id)}">${esc((meta[s.id] && meta[s.id].short) || s.name)} (${s.games.length})</button>`).join('')}
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));grid-auto-rows:max-content;gap:16px">
+        ${list.slice(0, 240).map(x => {
+          const st = stats[x.g.id];
+          return `
+            <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
+              <div class="rc-card-art">
+                ${coverOf(x.g) ? `<img src="${esc(coverOf(x.g))}" alt="" loading="lazy" decoding="async">` : `<div class="fk-game-cover-fallback">${esc(x.g.title)}</div>`}
+                <span class="rc-card-plat">${esc(x.sysShort)}</span>
+                ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
+              </div>
+              <div class="rc-card-body">
+                <div class="rc-card-title" title="${esc(x.g.title)}">${esc(x.g.title)}</div>
+                <div class="rc-card-sub">${st && (st.lastMs || st.totalSec) ? lastPlayedBadgeHtml(st.lastMs, 0, x.sysName) : `<span>${esc(x.sysName)}</span>`}</div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderNewsTab() {
+    const filtered = newsCache.items.filter(n => state.newsFilter === 'all' || n.kind === state.newsFilter);
+    return `
+      <div class="rc-row-head" style="flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:24px;margin:0">Notícias & Atualizações</h2>
+          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">Notícias oficiais dos seus jogos (Steam) + portais de games</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          ${[['all', 'Todas'], ['game', 'Meus Jogos (Steam)'], ['rss', 'Portais Gamer']].map(([k, l]) =>
+            `<button type="button" class="fk-sort-pill ${state.newsFilter === k ? 'active' : ''}" data-nfilt="${k}">${l}</button>`
+          ).join('')}
+          <button type="button" class="rc-cta-primary" style="padding:8px 14px;font-size:12.5px" data-news-refresh="1">Atualizar agora</button>
+        </div>
+      </div>
+
+      ${filtered.length ? `
+        <div class="rc-news-grid">
+          ${filtered.map(n => {
+            const idx = newsCache.items.indexOf(n);
+            return `
+              <article class="rc-news-card" data-nidx="${idx}">
+                <div class="rc-news-thumb">
+                  ${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy">` : ''}
+                  <span class="rc-news-tag">${esc(n.gameTitle || n.source)}</span>
+                </div>
+                <div class="rc-news-body">
+                  <div class="rc-news-meta">${esc(n.source)} · ${esc(fmtDt(n.dateMs))}</div>
+                  <div class="rc-news-title">${esc(n.title)}</div>
+                  <div class="rc-news-desc">${esc(n.summary || '')}</div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      ` : `<div class="fk-info-banner">${newsCache.loading ? 'Carregando notícias…' : 'Nenhuma notícia encontrada para esse filtro.'}</div>`}
+    `;
+  }
+
+  function renderSavesTab(all) {
+    const { entries, external, statusMsg } = vaultCache;
+    return `
+      <div class="rc-row-head" style="flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:24px;margin:0">Dados Salvos (Save Vault)</h2>
+          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">Snapshots versionados em .zip com auto-backup antes de restaurar + leitura dos backups do RecompLauncher</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" id="rcSvAddGame">+ Vincular pasta de save</button>
+          <button type="button" class="fk-btn" id="rcSvOpenRoot">Abrir cofre no Explorer</button>
+        </div>
+      </div>
+
+      ${statusMsg ? `<div class="fk-info-banner">${esc(statusMsg)}</div>` : ''}
+
+      <div class="rc-sv-list">
+        ${entries.map(e => `
+          <div class="rc-sv-card">
+            <div class="rc-sv-head">
+              <div>
+                <div style="font-size:16px;font-weight:800;color:#f8fafc">${esc(e.title)} ${e.autoDetected ? '<span class="rc-nav-badge" style="margin-left:6px">Auto-detectado</span>' : ''}</div>
+                <div class="rc-sv-path">${esc(e.savePath)}</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <button type="button" class="rc-cta-primary" style="padding:7px 13px;font-size:12.5px" data-sv-backup="${esc(e.id)}">Criar backup agora</button>
+                <button type="button" class="fk-btn small" data-sv-auto="${esc(e.id)}" data-sv-cur="${e.autoBackup ? '1' : '0'}">${e.autoBackup ? 'Auto-backup: ON' : 'Auto-backup: OFF'}</button>
+                <button type="button" class="fk-btn small" data-sv-open="${esc(e.savePath)}">Abrir pasta</button>
+              </div>
+            </div>
+            ${e.snapshots && e.snapshots.length ? `
+              <div class="rc-sv-snaps">
+                ${e.snapshots.slice(0, 6).map(sn => `
+                  <div class="rc-sv-snap">
+                    <span><b>${esc(sn.file)}</b> · ${esc(fmtDt(sn.createdAt))} · ${esc(fmtBytes(sn.sizeBytes))}${sn.note ? ' · ' + esc(sn.note) : ''}</span>
+                    <div style="display:flex;gap:6px">
+                      <button type="button" class="fk-btn small primary" data-sv-restore="${esc(e.id)}" data-sv-zip="${esc(sn.path)}">Restaurar</button>
+                      <button type="button" class="fk-btn small" data-sv-del="${esc(sn.path)}">Excluir</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : '<div style="font-size:12px;color:#64748b">Nenhum snapshot criado ainda. Clique em "Criar backup agora" para proteger seus saves.</div>'}
+          </div>
+        `).join('')}
+      </div>
+
+      ${external.length ? `
+        <div class="rc-row-head" style="margin-top:8px">
+          <h2>Backups existentes do RecompLauncher (${external.length})</h2>
+        </div>
+        <div class="rc-sv-list">
+          ${external.map(e => `
+            <div class="rc-sv-card">
+              <div class="rc-sv-head">
+                <div>
+                  <div style="font-size:15px;font-weight:800;color:#f8fafc">${esc(e.title)} <span class="rc-nav-badge" style="margin-left:6px">RecompLauncher</span></div>
+                  <div class="rc-sv-path">${esc(e.backupDir)}</div>
+                </div>
+                <button type="button" class="fk-btn small" data-sv-open="${esc(e.backupDir)}">Abrir backups</button>
+              </div>
+              <div class="rc-sv-snaps">
+                ${e.snapshots.slice(0, 4).map(sn => `
+                  <div class="rc-sv-snap">
+                    <span><b>${esc(sn.file)}</b> · ${esc(fmtDt(sn.createdAt))} · ${esc(fmtBytes(sn.sizeBytes))}</span>
+                    <span style="color:#64748b;font-size:11.5px">Somente leitura</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    `;
+  }
+
+  function openAddSaveModal(all, onSaved) {
+    const back = document.createElement('div');
+    back.className = 'fk-modal-backdrop';
+    back._fkClose = () => back.remove();
+    back.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+    back.innerHTML = `
+      <div class="fk-modal narrow" role="dialog" aria-modal="true">
+        <div class="fk-modal-head">
+          <h2>Vincular pasta de save ao Save Vault</h2>
+          <button type="button" class="fk-btn" data-asv="close">Fechar</button>
+        </div>
+        <div class="fk-modal-body">
+          <div class="fk-field">
+            <label>Nome do jogo ou perfil</label>
+            <input id="rcSvTitle" type="text" placeholder="Ex.: Elden Ring, Bloodborne, Astral Chain…">
+          </div>
+          <div class="fk-field">
+            <label>Ou escolher um jogo já na sua biblioteca</label>
+            <select id="rcSvPickGame">
+              <option value="">— Personalizado —</option>
+              ${all.slice(0, 300).map(x => `<option value="${esc(x.g.id)}" data-sys="${esc(x.sh.id)}" data-title="${esc(x.g.title)}">${esc(x.g.title)} (${esc(x.sysShort)})</option>`).join('')}
+            </select>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#cbd5e1;cursor:pointer">
+            <input id="rcSvAuto" type="checkbox" checked> Fazer backup automático ao fechar esse jogo
+          </label>
+          <div style="display:flex;justify-content:flex-end;gap:10px">
+            <button type="button" class="fk-btn" data-asv="close">Cancelar</button>
+            <button type="button" class="rc-cta-primary" data-asv="pick">Escolher pasta de saves…</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const sel = back.querySelector('#rcSvPickGame');
+    const inp = back.querySelector('#rcSvTitle');
+    sel.addEventListener('change', () => {
+      const opt = sel.options[sel.selectedIndex];
+      if (opt && opt.dataset.title) inp.value = opt.dataset.title;
+    });
+    back.querySelectorAll('[data-asv="close"]').forEach(b => b.addEventListener('click', () => back.remove()));
+    back.querySelector('[data-asv="pick"]').addEventListener('click', async () => {
+      const opt = sel.options[sel.selectedIndex];
+      const title = inp.value.trim() || (opt && opt.dataset.title) || 'Save Personalizado';
+      const id = (opt && opt.value) || `custom-save:${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+      const systemId = (opt && opt.dataset.sys) || 'pc';
+      const autoBackup = !!back.querySelector('#rcSvAuto').checked;
+      const api = window.boxshelf && window.boxshelf.fork;
+      if (!api || !api.saveVaultPickAndRegister) return;
+      const res = await api.saveVaultPickAndRegister({ id, systemId, title, autoBackup });
+      back.remove();
+      if (res && res.ok && res.list) {
+        vaultCache.entries = res.list.entries || [];
+        vaultCache.external = res.list.external || [];
+        vaultCache.statusMsg = `Pasta de save vinculada para "${title}"! Agora clique em "Criar backup agora".`;
+        if (onSaved) onSaved();
+        else renderMain();
+      }
+    });
+    document.body.appendChild(back);
+  }
+
+  function bindNewsEvents(container, rerender) {
+    container.querySelectorAll('[data-nidx]').forEach(card => {
+      card.addEventListener('click', () => {
+        const item = newsCache.items[Number(card.dataset.nidx)];
+        if (item) openNewsReader(item);
+      });
+    });
+
+    container.querySelectorAll('[data-news-refresh]').forEach(b => {
+      b.addEventListener('click', async () => {
+        await ensureNews(true);
+        rerender();
+      });
+    });
+
+    container.querySelectorAll('[data-nfilt]').forEach(b => {
+      b.addEventListener('click', () => { state.newsFilter = b.dataset.nfilt; rerender(); });
+    });
+  }
+
+  function bindSavesEvents(container, all, rerender) {
+    const addSv = container.querySelector('#rcSvAddGame');
+    if (addSv) addSv.addEventListener('click', () => openAddSaveModal(all, rerender));
+    const openSvRoot = container.querySelector('#rcSvOpenRoot');
+    if (openSvRoot) openSvRoot.addEventListener('click', () => window.boxshelf.fork.saveVaultOpenPath(vaultCache.vaultRoot));
+
+    container.querySelectorAll('[data-sv-open]').forEach(b => {
+      b.addEventListener('click', () => window.boxshelf.fork.saveVaultOpenPath(b.dataset.svOpen));
+    });
+    container.querySelectorAll('[data-sv-backup]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const entry = vaultCache.entries.find(e => e.id === b.dataset.svBackup);
+        if (!entry) return;
+        vaultCache.statusMsg = `Compactando backup de "${entry.title}"…`;
+        rerender();
+        try {
+          const res = await window.boxshelf.fork.saveVaultBackup({
+            id: entry.id, systemId: entry.systemId, title: entry.title, savePath: entry.savePath, note: 'Backup manual'
+          });
+          if (res && res.list) { vaultCache.entries = res.list.entries; vaultCache.external = res.list.external; }
+          vaultCache.statusMsg = `Backup criado com sucesso para "${entry.title}" (${res.snapshot ? res.snapshot.file : ''})!`;
+        } catch (err) {
+          vaultCache.statusMsg = `Erro ao criar backup: ${err.message || err}`;
+        }
+        rerender();
+      });
+    });
+    container.querySelectorAll('[data-sv-auto]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const next = b.dataset.svCur !== '1';
+        const res = await window.boxshelf.fork.saveVaultToggleAuto(b.dataset.svAuto, next);
+        if (res && res.list) { vaultCache.entries = res.list.entries; vaultCache.external = res.list.external; }
+        rerender();
+      });
+    });
+    container.querySelectorAll('[data-sv-restore]').forEach(b => {
+      b.addEventListener('click', async () => {
+        vaultCache.statusMsg = 'Criando auto-backup de segurança e restaurando snapshot…';
+        rerender();
+        try {
+          const res = await window.boxshelf.fork.saveVaultRestore({ id: b.dataset.svRestore, zipPath: b.dataset.svZip });
+          if (res && res.list) { vaultCache.entries = res.list.entries; vaultCache.external = res.list.external; }
+          vaultCache.statusMsg = `Save restaurado com sucesso (${res.restored})! Backup anterior preservado.`;
+        } catch (err) {
+          vaultCache.statusMsg = `Erro ao restaurar: ${err.message || err}`;
+        }
+        rerender();
+      });
+    });
+    container.querySelectorAll('[data-sv-del]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const res = await window.boxshelf.fork.saveVaultDelete({ zipPath: b.dataset.svDel });
+        if (res && res.list) { vaultCache.entries = res.list.entries; vaultCache.external = res.list.external; }
+        rerender();
+      });
+    });
+  }
+
+  function openNewsModal(extCtx) {
+    if (extCtx) ctx = extCtx;
+    const old = document.getElementById('fkNewsModal');
+    if (old) old.remove();
+    const back = document.createElement('div');
+    back.className = 'fk-modal-backdrop';
+    back.id = 'fkNewsModal';
+    const closeM = () => back.remove();
+    back._fkClose = closeM;
+    back.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    back.addEventListener('click', e => { if (e.target === back) closeM(); });
+
+    const draw = () => {
+      back.innerHTML = `
+        <div class="fk-modal" role="dialog" aria-modal="true" aria-label="Notícias">
+          <div class="fk-modal-head">
+            <h2>Notícias & Atualizações</h2>
+            <button type="button" class="fk-btn" data-nm="close">Fechar (Esc / B)</button>
+          </div>
+          <div class="fk-modal-body" id="fkNewsModalBody">
+            ${renderNewsTab()}
+          </div>
+        </div>
+      `;
+      back.querySelector('[data-nm="close"]').addEventListener('click', closeM);
+      bindNewsEvents(back.querySelector('#fkNewsModalBody'), draw);
+    };
+    draw();
+    document.body.appendChild(back);
+    if (!newsCache.loaded && !newsCache.loading) {
+      ensureNews(false).then(() => { if (document.body.contains(back)) draw(); });
+    }
+  }
+
+  function openSavesModal(extCtx) {
+    if (extCtx) ctx = extCtx;
+    const old = document.getElementById('fkSavesModal');
+    if (old) old.remove();
+    const back = document.createElement('div');
+    back.className = 'fk-modal-backdrop';
+    back.id = 'fkSavesModal';
+    const closeM = () => back.remove();
+    back._fkClose = closeM;
+    back.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    back.addEventListener('click', e => { if (e.target === back) closeM(); });
+
+    const draw = () => {
+      const all = ctx ? allGamesFlat() : [];
+      back.innerHTML = `
+        <div class="fk-modal" role="dialog" aria-modal="true" aria-label="Dados Salvos (Save Vault)">
+          <div class="fk-modal-head">
+            <h2>Dados Salvos · Save Vault</h2>
+            <button type="button" class="fk-btn" data-sm="close">Fechar (Esc / B)</button>
+          </div>
+          <div class="fk-modal-body" id="fkSavesModalBody">
+            ${renderSavesTab(all)}
+          </div>
+        </div>
+      `;
+      back.querySelector('[data-sm="close"]').addEventListener('click', closeM);
+      bindSavesEvents(back.querySelector('#fkSavesModalBody'), all, draw);
+    };
+    draw();
+    document.body.appendChild(back);
+    ensureVault().then(() => { if (document.body.contains(back)) draw(); });
+  }
+
+  function renderInto(mainEl, tabName, rerender, onNavigateTab) {
+    if (!mainEl || !ctx) return;
+    const all = allGamesFlat();
+    const byId = new Map(all.map(x => [x.g.id, x]));
+
+    if (tabName === 'local') {
+      if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.renderInto) {
+        window.FORK_LOCAL_LIB.renderInto(mainEl, ctx);
+      }
+      return;
+    }
+    if (tabName === 'captures') {
+      if (window.FORK_CAPTURES && window.FORK_CAPTURES.renderInto) {
+        window.FORK_CAPTURES.renderInto(mainEl);
+      }
+      return;
+    }
+    if (tabName === 'activity') {
+      if (window.FORK_ACTIVITY && window.FORK_ACTIVITY.renderInto) {
+        window.FORK_ACTIVITY.renderInto(mainEl, ctx);
+      }
+      return;
+    }
+    if (tabName === 'store') {
+      if (window.FORK_STORE && window.FORK_STORE.renderInto) {
+        const sub = state.storeSubTab;
+        state.storeSubTab = '';
+        window.FORK_STORE.renderInto(mainEl, sub);
+      }
+      return;
+    }
+    if (tabName === 'home') mainEl.innerHTML = renderHomeTab(all);
+    else if (tabName === 'library') mainEl.innerHTML = renderLibraryTab(all);
+    else if (tabName === 'news') mainEl.innerHTML = renderNewsTab();
+    else if (tabName === 'saves') mainEl.innerHTML = renderSavesTab(all);
+
+    const heroEl = mainEl.querySelector('#rcHero');
+    if (heroEl) bindHeroEvents(heroEl, rerender, onNavigateTab);
+
+    mainEl.querySelectorAll('[data-seeall]').forEach(b => {
+      b.addEventListener('click', () => {
+        if (onNavigateTab) onNavigateTab(b.dataset.seeall);
+        else { state.tab = b.dataset.seeall; render(); }
+      });
+    });
+
+    mainEl.querySelectorAll('[data-scroll]').forEach(b => {
+      b.addEventListener('click', () => {
+        const strip = mainEl.querySelector(`#rcStrip-${b.dataset.scroll}`);
+        if (strip) {
+          const step = Math.max(520, Math.round(strip.clientWidth * 0.98));
+          strip.scrollBy({ left: Number(b.dataset.dir) * step, behavior: 'smooth' });
+        }
+      });
+    });
+
+    mainEl.querySelectorAll('.rc-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const item = byId.get(card.dataset.gid);
+        if (item) ctx.openDetails(item.g, item.sh);
+      });
+      card.addEventListener('dblclick', () => {
+        const item = byId.get(card.dataset.gid);
+        if (item) ctx.launchGame(item.g, item.sh);
+      });
+    });
+
+    bindNewsEvents(mainEl, rerender);
+
+    const libSearch = mainEl.querySelector('#rcLibSearch');
+    if (libSearch) {
+      libSearch.addEventListener('input', () => {
+        const pos = libSearch.selectionStart;
+        state.libSearch = libSearch.value;
+        rerender();
+        const next = mainEl.querySelector('#rcLibSearch');
+        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch {} }
+      });
+    }
+    mainEl.querySelectorAll('[data-lsort]').forEach(b => {
+      b.addEventListener('click', () => { state.libSort = b.dataset.lsort; rerender(); });
+    });
+    mainEl.querySelectorAll('[data-lsys]').forEach(b => {
+      b.addEventListener('click', () => { state.libFilterSys = b.dataset.lsys; rerender(); });
+    });
+    mainEl.querySelectorAll('[data-open-local]').forEach(b => {
+      b.addEventListener('click', () => ctx && ctx.openTool && ctx.openTool('local'));
+    });
+
+    bindSavesEvents(mainEl, all, rerender);
+  }
+
+  function renderMain() {
+    const mainEl = root && root.querySelector('#rcMain');
+    if (!mainEl || !ctx) return;
+    activeHostEl = null;
+    activeHostTab = '';
+    activeHostRerender = null;
+    activeHostNavTab = null;
+    renderInto(mainEl, state.tab, renderMain, null);
+  }
+
+  function renderModuleInto(container, tabName, extCtx, opts = {}) {
+    if (extCtx) ctx = extCtx;
+    activeHostEl = container;
+    activeHostTab = tabName;
+    activeHostNavTab = opts.onNavigateTab || null;
+    const rerender = () => {
+      if (!container || !document.body.contains(container)) return;
+      renderInto(container, tabName, rerender, activeHostNavTab);
+    };
+    activeHostRerender = rerender;
+    rerender();
+    if (tabName === 'saves') ensureVault().then(() => rerender());
+    if ((tabName === 'news' || tabName === 'home') && !newsCache.loaded && !newsCache.loading) ensureNews(false);
+  }
+
+  function stopModules() {
+    clearInterval(heroTimer);
+    heroTimer = 0;
+    activeHostEl = null;
+    activeHostTab = '';
+    activeHostRerender = null;
+    activeHostNavTab = null;
+  }
+
+  function render() {
+    if (!root || !ctx) return;
+    const all = allGamesFlat();
+    const byId = new Map(all.map(x => [x.g.id, x]));
+    root.innerHTML = `
+      <div class="rc-shell">
+        ${renderSidebar(all)}
+        <main class="rc-main" id="rcMain"></main>
+      </div>
+    `;
+
+    const shell = root.querySelector('.rc-shell');
+    if (shell) shell.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+
+    root.querySelectorAll('[data-nav]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const n = btn.dataset.nav;
+        if (n === 'platforms') {
+          if (window.FORK_LAYOUT_PLATFORM_HUB && window.FORK_LAYOUT_PLATFORM_HUB.setMod) {
+            ctx.setLayout('platform-hub');
+            setTimeout(() => window.FORK_LAYOUT_PLATFORM_HUB.setMod('platforms'), 0);
+            return;
+          }
+          return ctx.setLayout('platform-hub');
+        }
+        if (n === 'guide') return ctx.openGuide && ctx.openGuide();
+        if (n === 'shelf3d') return ctx.switchToShelf3D(null, null);
+        if (n === 'layouts') return ctx.openLayoutSwitcher();
+        if (n === 'settings') return ctx.openSettings();
+        state.tab = n;
+        if (n === 'saves') await ensureVault();
+        if (n === 'news' || n === 'home') ensureNews(false);
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-pin]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = byId.get(btn.dataset.pin);
+        if (item) ctx.launchGame(item.g, item.sh);
+      });
+    });
+
+    renderMain();
+    if (!newsCache.loaded && !newsCache.loading) ensureNews(false);
+  }
+
+  function setTab(tabId, subArg = '') {
+    state.tab = tabId;
+    if (tabId === 'store' && subArg) state.storeSubTab = subArg;
+    if (tabId === 'saves') ensureVault().then(() => render());
+    else if (tabId === 'news') { render(); ensureNews(false); }
+    else render();
+  }
+
+  function mount(container, context) {
+    root = container;
+    ctx = context;
+    render();
+  }
+
+  function unmount() {
+    stopModules();
+  }
+
+  function handleAction(action) {
+    const tabs = ['home', 'library', 'local', 'captures', 'activity', 'store', 'news', 'saves'];
+    if (action === 'lb' || action === 'rb') {
+      const i = tabs.indexOf(state.tab);
+      setTab(tabs[((i + (action === 'rb' ? 1 : -1)) + tabs.length) % tabs.length]);
+      ctx && ctx.playSfx && ctx.playSfx('tick');
+      return true;
+    }
+    if (action === 'y' || action === 'activity') {
+      window.FORK_ACTIVITY && window.FORK_ACTIVITY.open();
+      return true;
+    }
+    if (!root) return false;
+
+    if (action === 'left' || action === 'right' || action === 'up' || action === 'down') {
+      if (ctx && ctx.moveFocusIn) {
+        const moved = ctx.moveFocusIn(root, action);
+        if (moved) { ctx.playSfx && ctx.playSfx('tick'); return true; }
+      }
+      return false;
+    }
+    if (action === 'ok') {
+      const cur = root.querySelector('.fk-pad-focus');
+      if (cur && cur.offsetParent !== null) {
+        if (cur.tagName === 'INPUT' || cur.tagName === 'SELECT' || cur.tagName === 'TEXTAREA') {
+          cur.focus();
+          if (cur.type === 'checkbox' || cur.type === 'radio') cur.click();
+        } else {
+          cur.click();
+        }
+        return true;
+      }
+      if (window.FORK_HUB && window.FORK_HUB.ensureInitialFocus) {
+        const mainEl = root.querySelector('#rcMain') || root;
+        if (window.FORK_HUB.ensureInitialFocus(mainEl)) {
+          ctx && ctx.playSfx && ctx.playSfx('tick');
+          return true;
+        }
+      }
+      return false;
+    }
+    if (action === 'x') {
+      const cur = root.querySelector('.fk-pad-focus');
+      if (cur && cur.classList.contains('fk-loc-card')) {
+        const det = cur.querySelector('[data-loc-details]');
+        if (det) { det.click(); return true; }
+      }
+      if (cur && cur.classList.contains('rc-card') && cur.dataset.gid) {
+        const all = allGamesFlat();
+        const item = all.find(x => x.g.id === cur.dataset.gid);
+        if (item) { ctx.launchGame(item.g, item.sh); return true; }
+      }
+      if (state.tab === 'home' && currentHeroList.length) {
+        const h = currentHeroList[state.heroIdx];
+        if (h) ctx.openDetails(h.g, h.sh);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function handleStick(rx, ry) {
+    const mainEl = root && root.querySelector('#rcMain');
+    if (mainEl && Math.abs(ry) > 0.22) {
+      mainEl.scrollTop += ry * 24;
+    }
+  }
+
+  return {
+    id: 'recomp-hub',
+    name: 'Início · Recomp Hub',
+    mount,
+    unmount,
+    render,
+    setTab,
+    renderModuleInto,
+    stopModules,
+    openNewsModal,
+    openSavesModal,
+    handleAction,
+    handleStick
+  };
+})();

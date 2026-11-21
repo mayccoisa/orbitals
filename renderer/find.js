@@ -277,7 +277,7 @@
     if (!S.open) {
       const slash = k === '/' && !e.ctrlKey && !e.altKey && !e.metaKey, ctrlF = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === 'f' || k === 'F');
       if (!slash && !ctrlF) return;
-      if (typing(e.target) || !window.Shelf || !Shelf.getMode || Shelf.getMode() !== 'browse' || (Shelf.quickMenuOpen && Shelf.quickMenuOpen())) return;
+      if (typing(e.target) || (window.FORK_HUB && FORK_HUB.isOpen()) || (window.BS_FORK_BRIDGE && BS_FORK_BRIDGE.isGuideBlocked && BS_FORK_BRIDGE.isGuideBlocked()) || !window.Shelf || !Shelf.getMode || Shelf.getMode() !== 'browse' || (Shelf.quickMenuOpen && Shelf.quickMenuOpen())) return;
       e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) open('kbd');
       return;
     }

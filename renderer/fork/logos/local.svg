@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="locGrad" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="0.55" stop-color="#10b981"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <linearGradient id="locPlate" x1="24" y1="20" x2="104" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="rgba(255,255,255,0.22)"/>
+      <stop offset="1" stop-color="rgba(255,255,255,0.05)"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer SSD / Local Cartridge Chassis -->
+  <rect x="20" y="14" width="88" height="100" rx="20" fill="url(#locPlate)" stroke="url(#locGrad)" stroke-width="5"/>
+  <!-- Top Connector Notch -->
+  <path d="M44 14h40v9a5 5 0 0 1-5 5H49a5 5 0 0 1-5-5v-9z" fill="url(#locGrad)" opacity="0.9"/>
+  <!-- Embedded Gamepad Silhouette Inside Drive -->
+  <path d="M45 50h38c8.5 0 14.5 6.5 16.2 14.8l2.1 10.6c1.2 6-3.4 11.6-9.5 11.6-3.1 0-6-1.5-7.8-4l-3.8-5.2H47.8L44 83c-1.8 2.5-4.7 4-7.8 4-6.1 0-10.7-5.6-9.5-11.6l2.1-10.6C30.5 56.5 36.5 50 45 50z" fill="#ffffff"/>
+  <!-- D-Pad -->
+  <path d="M44 61v10M39 66h10" stroke="#064e3b" stroke-width="4" stroke-linecap="round"/>
+  <!-- Face Buttons -->
+  <circle cx="79" cy="63" r="2.7" fill="#064e3b"/>
+  <circle cx="85" cy="68" r="2.7" fill="#064e3b"/>
+  <circle cx="73" cy="68" r="2.7" fill="#10b981"/>
+  <circle cx="79" cy="73" r="2.7" fill="#0ea5e9"/>
+  <!-- Drive Activity LED Bar -->
+  <rect x="42" y="98" width="44" height="5" rx="2.5" fill="url(#locGrad)"/>
+</svg>

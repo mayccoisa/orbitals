@@ -15,9 +15,28 @@ using System; using System.Runtime.InteropServices;
 public class XI {
   [StructLayout(LayoutKind.Sequential)] public struct GP { public ushort wButtons; public byte bLeftTrigger; public byte bRightTrigger; public short sThumbLX; public short sThumbLY; public short sThumbRX; public short sThumbRY; public uint reserved; }
   [StructLayout(LayoutKind.Sequential)] public struct ST { public uint dwPacketNumber; public GP Gamepad; }
+  [StructLayout(LayoutKind.Sequential)] public struct VIB { public ushort wLeftMotorSpeed; public ushort wRightMotorSpeed; }
   [DllImport("xinput1_4.dll", EntryPoint="XInputGetState")] public static extern uint Get14(uint i, ref ST s);
   [DllImport("xinput1_4.dll", EntryPoint="#100")] public static extern uint GetEx(uint i, ref ST s);
   [DllImport("xinput9_1_0.dll", EntryPoint="XInputGetState")] public static extern uint Get91(uint i, ref ST s);
+  [DllImport("xinput1_4.dll", EntryPoint="XInputSetState")] public static extern uint Set14(uint i, ref VIB v);
+  [DllImport("xinput9_1_0.dll", EntryPoint="XInputSetState")] public static extern uint Set91(uint i, ref VIB v);
+  [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+  [DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr hProc);
+  [DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr hProc);
+  // [FORK] Suspend / Resume game process cleanly when Home/Guide overlay opens
+  public static bool SuspendPid(int pid, bool suspend) {
+    if (pid <= 0) return false;
+    IntPtr h = OpenProcess(0x0800u, false, pid);
+    if (h == IntPtr.Zero) return false;
+    try { return (suspend ? NtSuspendProcess(h) : NtResumeProcess(h)) == 0; }
+    catch { return false; }
+    finally { CloseHandle(h); }
+  }
+  public static bool Rumble(uint i, ushort left, ushort right) {
+    VIB v = new VIB(); v.wLeftMotorSpeed = left; v.wRightMotorSpeed = right;
+    try { return Set14(i, ref v) == 0; } catch { try { return Set91(i, ref v) == 0; } catch { return false; } }
+  }
   // the undocumented ordinal 100 also reports the Guide button (0x0400); fall back to the public call without it
   static bool noEx = false;
   public static uint Get(uint i, ref ST s) { if (i == 4) return Hid(ref s, false); if (i == 5) return Hid(ref s, true); if (!noEx) { try { return GetEx(i, ref s); } catch { noEx = true; } } try { return Get14(i, ref s); } catch { return Get91(i, ref s); } }
@@ -356,8 +375,8 @@ function FrontGame() { if ($appPid -le 0) { return $true }
 # (Sink: Boxshelf's see-through window below the game; KeepFront: the taskbar told the game's window is fullscreen, so it
 #  stays behind the game)
 # (F24 above: an unused key; the last process to send input may move the foreground, so Windows doesn't refuse it)
-# (the menu's buttons; beta.14: Y, LB and RB too, for the Home menu's Achievements: Y sorts, LB / RB switch tabs)
-$names = @{ 0x0001 = 'up'; 0x0002 = 'down'; 0x0004 = 'left'; 0x0008 = 'right'; 0x1000 = 'a'; 0x2000 = 'b'; 0x0010 = 'start'; 0x0400 = 'home'; 0x8000 = 'y'; 0x0100 = 'lb'; 0x0200 = 'rb' }
+# (the menu's buttons; beta.14: Y, LB and RB too; [FORK] X too for Guide shortcuts)
+$names = @{ 0x0001 = 'up'; 0x0002 = 'down'; 0x0004 = 'left'; 0x0008 = 'right'; 0x1000 = 'a'; 0x2000 = 'b'; 0x4000 = 'x'; 0x0010 = 'start'; 0x0400 = 'home'; 0x8000 = 'y'; 0x0100 = 'lb'; 0x0200 = 'rb' }
 # $held / $backHeld: when (ms on $clk) the quit combo / a lone View started being held, 0 = not held (-1: View waits to be
 # let go after it opened the menu). Timed, not counted in passes: the loop's real period drifts with PowerShell's overhead.
 $clk = [System.Diagnostics.Stopwatch]::StartNew(); $ms = 1
@@ -366,9 +385,36 @@ $clk = [System.Diagnostics.Stopwatch]::StartNew(); $ms = 1
 # window (or the menu) left the button held down, so the next stick move dragged / selected.
 $clickDown = $false
 function ReleaseClick() { if ($script:clickDown) { [XI]::Click($false); $script:clickDown = $false; Write-Output "CLICK 0" } }
+# [FORK] Crash-safe process suspension for pausing PC & emulator games while Guide is open
+$suspendedPids = @()
+$skipSuspendNames = @('steam','steamwebhelper','gamelaunchhelper','steamservice','epicgameslauncher','epicwebhelper','unrealcefsub','eadesktop','eabackgroundservice','upc','ubisoftconnect','battle.net','agent','explorer','cmd','powershell','pwsh','conhost','rundll32','electron','playnite.desktopapp','playnite.fullscreenapp')
+function ResumeGame() {
+  if ($script:suspendedPids.Count -gt 0) {
+    foreach ($sp in $script:suspendedPids) { [XI]::SuspendPid([int]$sp, $false) | Out-Null }
+    $script:suspendedPids = @()
+    [Console]::Out.WriteLine("SUSP-STATE 0")
+  }
+}
+function SuspendGame() {
+  if ($appPid -le 0) { return 0 }
+  if ($script:suspendedPids.Count -gt 0) { return $script:suspendedPids.Count }
+  $script:fam = Family $appPid
+  $done = @()
+  foreach ($id in $script:fam) {
+    if ($id -le 0 -or $id -eq $parentPid -or $id -eq $PID) { continue }
+    $gp = Get-Process -Id $id -ErrorAction SilentlyContinue
+    if (-not $gp) { continue }
+    $nm = ([string]$gp.ProcessName).ToLowerInvariant()
+    if ($skipSuspendNames -contains $nm) { continue }
+    if ([XI]::SuspendPid([int]$id, $true)) { $done += [int]$id }
+  }
+  $script:suspendedPids = $done
+  if ($done.Count -gt 0) { [Console]::Out.WriteLine("SUSP-STATE " + ($done -join ',')) }
+  return $done.Count
+}
 # the quit combo's buttons ($cmask; none for "no combo") don't act as keys while held together with another of them
 $cmask = $(if ($mask -eq 0xFFFF) { 0 } else { $mask }); $mst = @{}
-$held = @(0,0,0,0,0,0); $prev = @(0,0,0,0,0,0); $mprev = 0; $mstick = 0; $acc = @(0,0,0,0,0,0); $passes = 0; $backAt = $null; $rep = @{}; $fsDone = ($fsPid -le 0); $fsSeen = 0; $fsTries = 0; $t0 = Get-Date; $probeAt = $t0
+$held = @(0,0,0,0,0,0); $prev = @(0,0,0,0,0,0); $mprev = 0; $mstick = 0; $mstickX = 0; $lastPadMask = -1; $rumbleOffAt = 0; $acc = @(0,0,0,0,0,0); $passes = 0; $backAt = $null; $rep = @{}; $fsDone = ($fsPid -le 0); $fsSeen = 0; $fsTries = 0; $t0 = Get-Date; $probeAt = $t0
 # the launched exe is often just a launcher: follow its children (Stremio, Electron apps…)
 $fam = @($appPid); $famAt = $t0.AddSeconds(-10); $tbAt = $t0; $frontUntil = $t0; $refAt = $t0
 function Family($root) { $set = @($root); try { $all = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Select-Object ProcessId, ParentProcessId } catch { return $set }
@@ -384,16 +430,17 @@ function GameFront() { if ($appPid -le 0) { return $true }
 # Boxshelf gone (crashed, killed): nobody reads this output any more, so stop polling pads and sending input.
 # The start time guards against Windows handing its pid to some other process later.
 $parentStart = $null; $parentAt = $t0
-if ($parentPid -gt 0) { $pp = Get-Process -Id $parentPid -ErrorAction SilentlyContinue; if (-not $pp) { TbBack; exit }; try { $parentStart = $pp.StartTime } catch {} }
+if ($parentPid -gt 0) { $pp = Get-Process -Id $parentPid -ErrorAction SilentlyContinue; if (-not $pp) { ResumeGame; TbBack; exit }; try { $parentStart = $pp.StartTime } catch {} }
 Write-Output "READY"
 # button -> key: dpad arrows, Start=Enter, Back=Alt+Left (browser back), B=Esc, X=Space, Y=F11, LB/RB=Left/Right
 $keys = @{ 0x0001 = 0x26; 0x0002 = 0x28; 0x0004 = 0x25; 0x0008 = 0x27; 0x0010 = 0x0D; 0x2000 = 0x1B; 0x4000 = 0x20; 0x8000 = 0x7A; 0x0100 = 0x25; 0x0200 = 0x27 }
 $repeatable = @(0x0001, 0x0002, 0x0004, 0x0008, 0x0100, 0x0200)
 while ($true) {
   $now = [DateTime]::Now; $ms = $clk.ElapsedMilliseconds + 1
+  if ($rumbleOffAt -gt 0 -and $ms -ge $rumbleOffAt) { $rumbleOffAt = 0; for ($ri = 0; $ri -lt 4; $ri++) { [XI]::Rumble([uint32]$ri, 0, 0) | Out-Null } }
   if ($parentPid -gt 0 -and ($now - $parentAt).TotalSeconds -gt 2) { $parentAt = $now
-    $pp = Get-Process -Id $parentPid -ErrorAction SilentlyContinue; if (-not $pp) { ReleaseClick; TbBack; exit }
-    try { if ($parentStart -and $pp.StartTime -ne $parentStart) { ReleaseClick; TbBack; exit } } catch {} }
+    $pp = Get-Process -Id $parentPid -ErrorAction SilentlyContinue; if (-not $pp) { ResumeGame; ReleaseClick; TbBack; exit }
+    try { if ($parentStart -and $pp.StartTime -ne $parentStart) { ResumeGame; ReleaseClick; TbBack; exit } } catch {} }
   # the taskbar should stay hidden: Windows shows it again by itself on some focus changes, so hide it again (each pass)
   if ($tbHid) { [XI]::Taskbar($false) | Out-Null }
   # the black cover up (starting / closing): the game's windows or a taskbar that got over it go back under it at once
@@ -451,30 +498,42 @@ while ($true) {
       # TASKBAR 0/1: hide / show the taskbar now (answered, so a launch can wait for it); COVER 1/0: Boxshelf's black cover is up / lifted
       elseif ($w[0] -eq 'TASKBAR') { if ($w[1] -eq '1') { [XI]::Taskbar($true) | Out-Null; $tbHid = $false } else { [XI]::Taskbar($false) | Out-Null; $tbHid = $true }; Write-Output ("TASKBAR-DONE " + $w[1]) }
       elseif ($w[0] -eq 'COVER') { $coverOn = ($w[1] -eq '1'); $goneAt = 0; if ($coverOn) { $goneSent = $false } }
+      elseif ($w[0] -eq 'MOUSE') { $mouse = ($w[1] -eq '1'); if (-not $mouse) { ReleaseClick } }
+      elseif ($w[0] -eq 'SUSPEND') { $tag = $w[1]; $cnt = SuspendGame; Write-Output ("SUSPEND-DONE " + $tag + " " + $cnt) }
+      elseif ($w[0] -eq 'RESUME') { $tag = $w[1]; ResumeGame; Write-Output ("RESUME-DONE " + $tag) }
+      elseif ($w[0] -eq 'RUMBLE') {
+        $rslot = [int]$w[1]; $rms = [int]$w[2]; if ($rms -le 0) { $rms = 280 }
+        for ($ri = 0; $ri -lt 4; $ri++) { if ($rslot -lt 0 -or $rslot -eq $ri) { [XI]::Rumble([uint32]$ri, 38000, 26000) | Out-Null } }
+        $rumbleOffAt = $ms + $rms
+      }
       elseif ($w[0] -eq 'KEYS') { $tag = $w[1]
         if (-not (FrontGame)) { Write-Output "KEYS-FAIL $tag" }
         else { foreach ($sp in $w[2..($w.Length - 1)]) { if ($sp -match '^wait([0-9]+)$') { Start-Sleep -Milliseconds ([int]$matches[1]) } else { SendSpec $sp; Start-Sleep -Milliseconds 90 } }; Write-Output "KEYS-DONE $tag" } } } }
   $front = $true
-  if ($mouse -and $appPid -gt 0) { $front = ($fam -contains [int][XI]::FgPid()) }
+  if ($mouse) {
+    if ($appPid -gt 0) { $front = ($fam -contains [int][XI]::FgPid()) }
+    elseif ($parentPid -gt 0) { $front = ([int][XI]::FgPid() -ne $parentPid) }
+  }
   # the menu and the pointer act on every pad merged into one: the same Switch pad seen twice (BetterJoy's virtual Xbox pad
   # and straight from HID in slot 4) moved the menu two rows per press and double-clicked in pointer mode
-  $mb = 0; $mt = 0; $mlx = 0; $mly = 0; $mry = 0; $mlt = 0; $mrt = 0
+  $mb = 0; $mt = 0; $mlx = 0; $mly = 0; $mry = 0; $mlt = 0; $mrt = 0; $padMask = 0
   for ($i = 0; $i -lt 6; $i++) { # 0-3 XInput, 4 Nintendo pads, 5 PlayStation pads (HID)
     # no pad in this slot (during the last sample): a hold in progress starts over when it's back
     if ([int]$acc[$i] -lt 0 -and $passes -gt 0) { $held[$i] = 0; $seenAt[$i] = 0; if ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 }; if ($i -ge 4) { $hidLive[$i - 4] = $false }; continue }
     $s = [XI+ST]::new()
     if ([XI]::Get($i, [ref]$s) -ne 0) { $held[$i] = 0; $seenAt[$i] = 0; if ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 }; if ($i -ge 4) { $hidLive[$i - 4] = $false }; continue }
+    $padMask = $padMask -bor (1 -shl $i)
     $g = $s.Gamepad; $b = [int]$g.wButtons
     if ($seenAt[$i] -eq 0) { $seenAt[$i] = $ms }
     if ($i -ge 4) { $k = $i - 4; if (-not $hidLive[$k]) { $hidLive[$k] = $true; $hidMask[$k] = $b }; $hidMask[$k] = $hidMask[$k] -band $b; $b = $b -band (-bnot $hidMask[$k]) }
-    if (($b -band $mask) -eq $mask) { if ($held[$i] -le 0) { $held[$i] = $ms }; if ($ms - $held[$i] -ge $need -and (GameFront)) { ReleaseClick; Write-Output "QUIT"; exit } } else { $held[$i] = 0 }
+    if (($b -band $mask) -eq $mask) { if ($held[$i] -le 0) { $held[$i] = $ms }; if ($ms - $held[$i] -ge $need -and (GameFront)) { ResumeGame; ReleaseClick; Write-Output "QUIT"; exit } } else { $held[$i] = 0 }
     $pb0 = $prev[$i]; $tapped = [Math]::Max(0, [int]$acc[$i]) # pressed at some point since the last pass, even if already released
     if ($i -ge 4) { $tapped = $tapped -band (-bnot $hidMask[$i - 4]) }
     if ($homeOn -and -not $menu -and ($now - $homeCool).TotalMilliseconds -gt 700 -and ($ms - $seenAt[$i]) -ge 1500) {
       # Home: tap Guide, or hold View/Back on its own for about a second (HOME <slot>: 4 = a Nintendo pad, for its A/B layout)
-      if ((($b -bor $tapped) -band 0x0400) -and -not ($pb0 -band 0x0400)) { if (GameFront) { Write-Output ("HOME " + $i) }; $homeCool = $now }
+      if ((($b -bor $tapped) -band 0x0400) -and -not ($pb0 -band 0x0400)) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i) }; $homeCool = $now }
       # (every slot waits for its own release after: the same pad in two slots must not open it a second time)
-      if ($backHome -and $b -eq 0x0020) { if ($backHeld[$i] -eq 0) { $backHeld[$i] = $ms } elseif ($backHeld[$i] -gt 0 -and $ms - $backHeld[$i] -ge 900) { if (GameFront) { Write-Output ("HOME " + $i) }; $homeCool = $now; $backHeld = @(-1,-1,-1,-1,-1,-1) } }
+      if ($backHome -and $b -eq 0x0020) { if ($backHeld[$i] -eq 0) { $backHeld[$i] = $ms } elseif ($backHeld[$i] -gt 0 -and $ms - $backHeld[$i] -ge 900) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i) }; $homeCool = $now; $backHeld = @(-1,-1,-1,-1,-1,-1) } }
     }
     elseif ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 } # menu open / just after a Home: a hold only counts from when it can open the menu
     # counted only while Back is held alone; reset when it's let go (not just when every button is up, or separate short
@@ -485,16 +544,27 @@ while ($true) {
     if ([Math]::Abs([int]$g.sThumbLX) -gt [Math]::Abs($mlx)) { $mlx = [int]$g.sThumbLX }; if ([Math]::Abs([int]$g.sThumbLY) -gt [Math]::Abs($mly)) { $mly = [int]$g.sThumbLY }
     if ([Math]::Abs([int]$g.sThumbRY) -gt [Math]::Abs($mry)) { $mry = [int]$g.sThumbRY }
   }
+  if ($padMask -ne $lastPadMask) { $lastPadMask = $padMask; Write-Output ("PADS " + $padMask) }
   if ($clickDown -and ($menu -or -not $front)) { ReleaseClick }
   if ($menu) {
-    # stick as d-pad for the menu
+    # stick as d-pad for the menu (both vertical and horizontal, with clean release events)
     $st = if ($mly -gt 16000) { 1 } elseif ($mly -lt -16000) { -1 } else { 0 }
+    $stx = if ($mlx -gt 16000) { 1 } elseif ($mlx -lt -16000) { -1 } else { 0 }
     # MENU 1 just came: start from the buttons and stick as they are now (no stale taps, a stick already held doesn't move it)
-    $pb0 = $mprev; if ($fresh) { $pb0 = $mb; $mt = 0; $mstick = $st }
+    $pb0 = $mprev; if ($fresh) { $pb0 = $mb; $mt = 0; $mstick = $st; $mstickX = $stx }
     foreach ($bit in $names.Keys) { $down = ($mb -band $bit) -ne 0; $was = ($pb0 -band $bit) -ne 0
       if ($down -ne $was) { Write-Output ("BTN " + $names[$bit] + " " + $(if ($down) { 1 } else { 0 })) }
       elseif (-not $down -and -not $was -and ($mt -band $bit)) { Write-Output ("BTN " + $names[$bit] + " 1"); Write-Output ("BTN " + $names[$bit] + " 0") } }
-    if ($st -ne $mstick) { if ($st -eq 1) { Write-Output "BTN up 1" } elseif ($st -eq -1) { Write-Output "BTN down 1" }; $mstick = $st }
+    if ($st -ne $mstick) {
+      if ($mstick -eq 1) { Write-Output "BTN up 0" } elseif ($mstick -eq -1) { Write-Output "BTN down 0" }
+      if ($st -eq 1) { Write-Output "BTN up 1" } elseif ($st -eq -1) { Write-Output "BTN down 1" }
+      $mstick = $st
+    }
+    if ($stx -ne $mstickX) {
+      if ($mstickX -eq 1) { Write-Output "BTN right 0" } elseif ($mstickX -eq -1) { Write-Output "BTN left 0" }
+      if ($stx -eq 1) { Write-Output "BTN right 1" } elseif ($stx -eq -1) { Write-Output "BTN left 1" }
+      $mstickX = $stx
+    }
   }
   elseif ($mouse -and $front) {
     # left stick = pointer, right stick / triggers = scroll, A = click (a pad that drops mid-press lets the button go too)
@@ -544,7 +614,7 @@ const COMBOS = {
 
 let proc = null, log = () => {}, runs = 0, cacheDir = null;
 // dataDir: where the compiled helper DLL is kept (data\padwatch)
-function init(logger, dataDir) { if (logger) log = logger; if (dataDir) { cacheDir = require('path').join(dataDir, 'padwatch'); cleanCache(); setTimeout(prewarm, 8000); } }
+function init(logger, dataDir) { if (logger) log = logger; if (dataDir) { cacheDir = require('path').join(dataDir, 'padwatch'); cleanCache(); const t = setTimeout(prewarm, 8000); if (t && t.unref) t.unref(); } }
 // build the DLL in the background a few seconds after Boxshelf starts, so even the first game launch loads it ready-made
 function prewarm() {
   if (process.platform !== 'win32' || !cacheDir) return; const fs = require('fs'), path = require('path');
@@ -599,7 +669,23 @@ function start(comboName, holdMs, onQuit, opts = {}) {
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (line === 'CLICK 1' || line === 'CLICK 0') { me.clickHeld = line === 'CLICK 1'; continue; } // (tracked even once replaced: see stop())
+      if (line.startsWith('SUSP-STATE ')) {
+        const raw = line.slice(11).trim();
+        me.suspendedPids = (!raw || raw === '0') ? [] : raw.split(',').map(x => parseInt(x, 10)).filter(n => n > 0);
+        continue;
+      }
       if (proc !== me) continue; // output from a helper that has since been replaced must not act on the new session
+      if (line.startsWith('PADS ')) { livePadMask = parseInt(line.slice(5).trim(), 10) || 0; continue; }
+      if (line.startsWith('SUSPEND-DONE ')) {
+        const [, id, cnt] = line.split(' ');
+        const f = pendingSusp.get(id); if (f) { pendingSusp.delete(id); try { f((parseInt(cnt, 10) || 0) > 0); } catch {} }
+        continue;
+      }
+      if (line.startsWith('RESUME-DONE ')) {
+        const id = line.slice(12).trim();
+        const f = pendingSusp.get(id); if (f) { pendingSusp.delete(id); try { f(true); } catch {} }
+        continue;
+      }
       if (line === 'READY') log('padwatch ready:', comboName, 'in', Date.now() - t0, 'ms');
       if (line === 'QUIT') { me.quit = true; log('padwatch: quit combo'); try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } }
       if (line === 'FULLSCREEN') log('padwatch: sent fullscreen key');
@@ -614,7 +700,10 @@ function start(comboName, holdMs, onQuit, opts = {}) {
     }
   });
   me.stderr.on('data', d => { const t = require('./paths').psError(d); if (t) log('padwatch:', t.slice(0, 300)); });
-  me.on('exit', code => { if (me.clickHeld) { me.clickHeld = false; releaseClick(); } const mine = proc === me; if (proc === me) proc = null; if (code && code !== 1) log('padwatch exited', code); try { require('fs').unlinkSync(ps1); } catch {}
+  me.on('exit', code => {
+    if (me.clickHeld) { me.clickHeld = false; releaseClick(); }
+    if (me.suspendedPids && me.suspendedPids.length) { const sp = me.suspendedPids.slice(); me.suspendedPids = []; emergencyResume(sp); }
+    const mine = proc === me; if (proc === me) proc = null; if (code && code !== 1) log('padwatch exited', code); try { require('fs').unlinkSync(ps1); } catch {}
     // (beta.10) the helper ended by itself while the game still runs (not the quit combo, not stop()): started again after a
     // moment, at most twice per game (the Guide button and the quit combo were dead for the rest of it). Without the
     // fullscreen key: pressed again, it would take the app out of fullscreen.
@@ -627,7 +716,32 @@ function start(comboName, holdMs, onQuit, opts = {}) {
 }
 // (the script file goes now too: the 'exit' cleanup never runs if Boxshelf itself is quitting)
 let stops = 0; // (beta.10) counts stop() calls: a restart planned before one is dropped
-function stop() { stops++; if (tbWait) { const f = tbWait; tbWait = null; f(false); } if (proc) { const p = proc; proc = null; try { p.kill(); } catch {} if (p.clickHeld) { p.clickHeld = false; releaseClick(); } } if (curPs1) { try { require('fs').unlinkSync(curPs1); } catch {} curPs1 = null; } pendingKeys.clear(); }
+function stop() {
+  stops++;
+  if (tbWait) { const f = tbWait; tbWait = null; f(false); }
+  if (proc) {
+    const p = proc; proc = null;
+    const sp = p.suspendedPids && p.suspendedPids.length ? p.suspendedPids.slice() : null;
+    p.suspendedPids = [];
+    try { p.kill(); } catch {}
+    if (p.clickHeld) { p.clickHeld = false; releaseClick(); }
+    if (sp) emergencyResume(sp);
+  }
+  if (curPs1) { try { require('fs').unlinkSync(curPs1); } catch {} curPs1 = null; }
+  pendingKeys.clear();
+  for (const [, f] of pendingSusp) { try { f(false); } catch {} }
+  pendingSusp.clear();
+}
+function emergencyResume(pids) {
+  if (process.platform !== 'win32' || !pids || !pids.length) return;
+  const list = pids.map(n => Math.trunc(Number(n)) || 0).filter(n => n > 0);
+  if (!list.length) return;
+  const d = dllPath(), fs = require('fs');
+  const ps = "$ErrorActionPreference = 'SilentlyContinue'; " + (d && fs.existsSync(d)
+    ? `Add-Type -Path '${psq(d)}'; foreach ($id in @(${list.join(',')})) { [void][XI]::SuspendPid($id, $false) }`
+    : `Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class BxRes { [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint a, bool i, int p); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr h); [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h); public static void Go(int p) { IntPtr h = OpenProcess(0x0800u, false, p); if (h != IntPtr.Zero) { NtResumeProcess(h); CloseHandle(h); } } }'; foreach ($id in @(${list.join(',')})) { [BxRes]::Go($id) }`);
+  try { require('child_process').spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { windowsHide: true, stdio: 'ignore', timeout: 3500 }); log('padwatch: emergency-resumed game pids', list.join(',')); } catch {}
+}
 // A helper killed (game over, Boxshelf quitting) while A held the pointer's left button down can't let it go itself: a
 // one-line PowerShell does it, with the cached helper DLL when there is one (no compile). (Encoded: no quoting trouble.)
 function releaseClick() {
@@ -647,7 +761,7 @@ function sweepTemp() {
   try { for (const f of fs.readdirSync(dir)) { if (!/^boxshelf-pad(build)?-[\d-]+\.ps1$/i.test(f)) continue; const p = path.join(dir, f); try { if (Date.now() - fs.statSync(p).mtimeMs > 864e5) fs.unlinkSync(p); } catch {} } } catch {}
 }
 // Commands to the running helper go through a small file it checks every loop (stdin isn't reliable from PowerShell).
-let cmdFile = null, pendingKeys = new Map(), keySeq = 0; // each KEYS command carries an id, answered by KEYS-DONE <id>
+let cmdFile = null, pendingKeys = new Map(), pendingSusp = new Map(), keySeq = 0, livePadMask = 0; // each KEYS command carries an id, answered by KEYS-DONE <id>
 function command(line) { if (!proc || !cmdFile) return false; try { require('fs').appendFileSync(cmdFile, line + '\r\n'); return true; } catch (e) { log('padwatch command', e.message); return false; } }
 // (beta.14, #1) shelfPad: the shelf gets nothing from a PlayStation pad Windows has connected (some DualSense pads over
 // Bluetooth never reach Chromium), so the shelf's helper reports its buttons all the time and main.js passes them on.
@@ -655,6 +769,38 @@ function command(line) { if (!proc || !cmdFile) return false; try { require('fs'
 let menuOn = false, shelfPad = false;
 function setMenu(on) { menuOn = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
 function setShelfPad(on) { shelfPad = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
+function setMouseMode(on) { return command('MOUSE ' + (on ? 1 : 0)); }
+function rumblePad(slot = -1, ms = 280) { return command('RUMBLE ' + num(slot) + ' ' + num(ms)); }
+function suspendGame() {
+  return new Promise(res => {
+    const id = String(++keySeq);
+    if (!command('SUSPEND ' + id)) return res(false);
+    const t = setTimeout(() => { pendingSusp.delete(id); res(false); }, 3000);
+    pendingSusp.set(id, ok => { clearTimeout(t); res(!!ok); });
+  });
+}
+function resumeGame() {
+  return new Promise(res => {
+    const id = String(++keySeq);
+    if (!command('RESUME ' + id)) {
+      if (proc && proc.suspendedPids && proc.suspendedPids.length) {
+        const sp = proc.suspendedPids.slice(); proc.suspendedPids = []; emergencyResume(sp);
+      }
+      return res(false);
+    }
+    const t = setTimeout(() => { pendingSusp.delete(id); res(false); }, 3000);
+    pendingSusp.set(id, ok => { clearTimeout(t); res(!!ok); });
+  });
+}
+function getConnectedPads() {
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    if (livePadMask & (1 << i)) out.push({ slot: i, kind: 'xinput', name: `Controle Xbox / XInput #${i + 1}`, player: i + 1 });
+  }
+  if (livePadMask & (1 << 4)) out.push({ slot: 4, kind: 'nintendo', name: 'Controle Nintendo (Pro / Joy-Con)', player: out.length + 1 });
+  if (livePadMask & (1 << 5)) out.push({ slot: 5, kind: 'ps', name: 'Controle PlayStation (DualSense / DS4)', player: out.length + 1 });
+  return out;
+}
 let focusWant = null;
 // hwnd: a window handle as a decimal string. Also replayed once by the next helper that starts within a few seconds.
 function focusOnce(hwnd) { return hwnd ? command('FOCUS ' + String(hwnd)) : false; } // just now (not repeated for the next helper, unlike focusWindow)
@@ -726,4 +872,4 @@ const isRunning = () => !!proc;
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, rumblePad, suspendGame, resumeGame, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

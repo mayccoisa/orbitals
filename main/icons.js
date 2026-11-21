@@ -74,4 +74,36 @@ function iconFor(exe) {
   return p;
 }
 
-module.exports = { init, iconFor, folder };
+function cachePathFor(exe) {
+  if (!exe || !dir || process.platform !== 'win32') return null;
+  let st; try { st = fs.statSync(exe); } catch { return null; }
+  const key = crypto.createHash('md5').update(exe.toLowerCase() + '|' + st.size + '|' + Math.floor(st.mtimeMs)).digest('hex').slice(0, 16);
+  return path.join(dir, `${path.basename(exe, path.extname(exe)).replace(/[^\w.-]+/g, '_')}-${key}.png`);
+}
+
+function cachedSync(exe) {
+  const out = cachePathFor(exe);
+  return (out && fs.existsSync(out)) ? out : null;
+}
+
+async function fastExtract(exe, electronApp) {
+  const out = cachePathFor(exe);
+  if (!out) return null;
+  if (fs.existsSync(out)) return out;
+  if (failed.has(out)) return null;
+  if (!electronApp || typeof electronApp.getFileIcon !== 'function') return iconFor(exe);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const img = await electronApp.getFileIcon(exe, { size: 'large' });
+    if (!img || img.isEmpty()) { failed.add(out); return null; }
+    const buf = img.toPNG();
+    if (!buf || !buf.length) { failed.add(out); return null; }
+    fs.writeFileSync(out, buf);
+    return out;
+  } catch {
+    failed.add(out);
+    return null;
+  }
+}
+
+module.exports = { init, iconFor, cachedSync, fastExtract, folder };

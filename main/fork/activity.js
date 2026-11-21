@@ -1,0 +1,586 @@
+'use strict';
+// [FORK] Unlimited GameActivity-style session store & analytics engine.
+// Persists sessions in <userData>/activity-sessions.json using atomic temp+rename writes.
+
+const fs = require('fs');
+const path = require('path');
+
+let dataDir = null;
+let sessionsFile = null;
+let log = () => {};
+let store = null; // { version: 1, sessions: [...] }
+let activeSession = null; // { id, systemId, title, startedAt, source }
+let metaLookup = () => ({ systemId: 'unknown', title: '' });
+
+function init(opts = {}) {
+  dataDir = opts.userDataDir || dataDir;
+  if (dataDir) sessionsFile = path.join(dataDir, 'activity-sessions.json');
+  if (opts.log) log = opts.log;
+  if (opts.metaLookup) metaLookup = opts.metaLookup;
+  store = null;
+}
+
+function inferSystemFromId(id) {
+  const s = String(id || '');
+  if (!s) return 'unknown';
+  if (/^steam-\d+$/i.test(s) || /^pc:/i.test(s) || /^(epic|gog|uplay|ubisoft|ea|xboxpc|quiver|custom)[-:]/i.test(s)) return 'pc';
+  const m = /^([a-z0-9_-]{2,16}):/i.exec(s);
+  if (m) return m[1].toLowerCase();
+  return 'pc';
+}
+
+function inferTitleFromId(id) {
+  const s = String(id || '');
+  const idx = s.indexOf(':');
+  const tail = idx >= 0 ? s.slice(idx + 1) : s;
+  if (/[\\/]/.test(tail)) {
+    const base = path.win32.basename(tail);
+    if (/^eboot\.bin$/i.test(base) || /^default\.xex$/i.test(base)) {
+      const parent = path.win32.basename(path.win32.dirname(tail));
+      return parent || base;
+    }
+    return base.replace(/\.[a-z0-9]{1,5}$/i, '').trim() || tail;
+  }
+  return tail || 'Jogo';
+}
+
+function resolveMeta(id, explicit = {}) {
+  let looked = {};
+  try { looked = metaLookup(id) || {}; } catch {}
+  const systemId = String(explicit.systemId || looked.systemId || inferSystemFromId(id) || 'pc').toLowerCase();
+  const title = String(explicit.title || looked.title || inferTitleFromId(id) || 'Jogo').trim();
+  const source = String(explicit.source || looked.source || (systemId === 'pc' ? 'pc' : 'emulator'));
+  return { systemId, title, source };
+}
+
+function normalizeSession(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = String(raw.id || '').trim().slice(0, 1024);
+  const startedAt = Number(raw.startedAt);
+  const durationSec = Math.max(0, Math.round(Number(raw.durationSec) || 0));
+  if (!id || !Number.isFinite(startedAt) || startedAt <= 0) return null;
+  const endedAt = Number.isFinite(Number(raw.endedAt)) && Number(raw.endedAt) >= startedAt
+    ? Math.round(Number(raw.endedAt))
+    : Math.round(startedAt + durationSec * 1000);
+  const systemId = String(raw.systemId || inferSystemFromId(id)).toLowerCase().slice(0, 32);
+  const title = String(raw.title || inferTitleFromId(id)).trim().slice(0, 200);
+  const source = String(raw.source || 'boxshelf').slice(0, 32);
+  return { id, systemId, title, startedAt: Math.round(startedAt), endedAt, durationSec, source };
+}
+
+function load(legacyHistory = null) {
+  if (store) return store;
+  store = { version: 1, sessions: [] };
+  if (sessionsFile) {
+    let raw = null;
+    try { raw = fs.readFileSync(sessionsFile, 'utf8'); } catch {}
+    if (raw != null) {
+      try {
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed && parsed.sessions) ? parsed.sessions : [];
+        store.sessions = list.map(normalizeSession).filter(Boolean);
+        return store;
+      } catch (e) {
+        try { fs.copyFileSync(sessionsFile, `${sessionsFile}.corrupt-${Date.now()}`); } catch {}
+        log('activity: unreadable file backed up:', e.message);
+      }
+    }
+  }
+  if (legacyHistory && typeof legacyHistory === 'object') {
+    seedFromLegacyHistory(legacyHistory);
+  }
+  return store;
+}
+
+function save() {
+  if (!sessionsFile || !store) return;
+  try {
+    fs.mkdirSync(path.dirname(sessionsFile), { recursive: true });
+    const tmp = `${sessionsFile}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(store));
+    fs.renameSync(tmp, sessionsFile);
+  } catch (e) {
+    log('activity: save failed:', e.message);
+  }
+}
+
+function seedFromLegacyHistory(legacyHistory) {
+  const s = store || (store = { version: 1, sessions: [] });
+  let added = 0;
+  for (const [id, entry] of Object.entries(legacyHistory || {})) {
+    if (!entry || typeof entry !== 'object') continue;
+    const meta = resolveMeta(id);
+    if (Array.isArray(entry.s) && entry.s.length) {
+      for (const pair of entry.s) {
+        if (!Array.isArray(pair) || !pair[0]) continue;
+        const startedAt = Math.round(Number(pair[0]) * 1000);
+        const durationSec = Math.max(0, Math.round(Number(pair[1]) || 0));
+        const norm = normalizeSession({ id, ...meta, startedAt, durationSec, source: 'boxshelf-legacy' });
+        if (norm) { s.sessions.push(norm); added++; }
+      }
+    } else if (Number(entry.ms) > 0 && Number(entry.last) > 0) {
+      const durationSec = Math.round(Number(entry.ms) / 1000);
+      const startedAt = Math.max(1000, Math.round(Number(entry.last) - Number(entry.ms)));
+      const norm = normalizeSession({ id, ...meta, startedAt, endedAt: Number(entry.last), durationSec, source: 'boxshelf-legacy' });
+      if (norm) { s.sessions.push(norm); added++; }
+    }
+  }
+  if (added > 0) {
+    s.sessions.sort((a, b) => a.startedAt - b.startedAt);
+    save();
+    log('activity: seeded', added, 'sessions from history.json');
+  }
+  return added;
+}
+
+// ---------- Lifecycle hooks called from main.js ----------
+
+function onStart(id, meta = {}, nowMs = Date.now()) {
+  load();
+  const resolved = resolveMeta(id, meta);
+  activeSession = {
+    id: String(id).slice(0, 1024),
+    systemId: resolved.systemId,
+    title: resolved.title,
+    source: resolved.source,
+    startedAt: Math.round(nowMs)
+  };
+  return activeSession;
+}
+
+function onTrack(id, meta = {}, nowMs = Date.now()) {
+  // Watched games (Steam / Epic / Ubisoft / EA / Xbox) via gamewatch.js
+  return onStart(id, { ...meta, source: meta.source || 'watched' }, nowMs);
+}
+
+function onUndo() {
+  activeSession = null;
+}
+
+function onEnd(nowMs = Date.now(), minDurationSec = 1) {
+  if (!activeSession) return null;
+  const s = load();
+  const cur = activeSession;
+  activeSession = null;
+  const endedAt = Math.max(cur.startedAt, Math.round(nowMs));
+  const durationSec = Math.max(0, Math.round((endedAt - cur.startedAt) / 1000));
+  if (durationSec < minDurationSec) return null;
+  const rec = normalizeSession({
+    id: cur.id,
+    systemId: cur.systemId,
+    title: cur.title,
+    startedAt: cur.startedAt,
+    endedAt,
+    durationSec,
+    source: cur.source
+  });
+  if (!rec) return null;
+  s.sessions.push(rec);
+  save();
+  return rec;
+}
+
+// ---------- Bulk merge (Playnite importer, backup restore) ----------
+
+const normKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+function mergeSessions(incoming = []) {
+  const s = load();
+  const seen = new Set();
+  for (const x of s.sessions) {
+    // 60s bucket prevents duplicates across minor timestamp rounding
+    const bucket = Math.floor(x.startedAt / 60000);
+    seen.add(`${x.id}|${bucket}`);
+    seen.add(`${x.systemId}|${normKey(x.title)}|${bucket}`);
+  }
+  let added = 0;
+  let skipped = 0;
+  for (const raw of incoming) {
+    const rec = normalizeSession(raw);
+    if (!rec || rec.durationSec <= 0) { skipped++; continue; }
+    const bucket = Math.floor(rec.startedAt / 60000);
+    const k1 = `${rec.id}|${bucket}`;
+    const k2 = `${rec.systemId}|${normKey(rec.title)}|${bucket}`;
+    if (seen.has(k1) || seen.has(k2)) { skipped++; continue; }
+    seen.add(k1);
+    seen.add(k2);
+    s.sessions.push(rec);
+    added++;
+  }
+  if (added > 0) {
+    s.sessions.sort((a, b) => a.startedAt - b.startedAt);
+    save();
+  }
+  return { added, skipped, total: s.sessions.length };
+}
+
+function clearAll() {
+  store = { version: 1, sessions: [] };
+  activeSession = null;
+  save();
+  return { ok: true };
+}
+
+// ---------- Queries & Aggregations ----------
+
+function localDayKey(ms) {
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function localMonthKey(ms) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function computeGamesMap(sessions, filterSystemId = null) {
+  const map = new Map();
+  for (const x of sessions) {
+    if (filterSystemId && x.systemId !== filterSystemId) continue;
+    let g = map.get(x.id);
+    if (!g) {
+      g = {
+        id: x.id,
+        systemId: x.systemId,
+        title: x.title,
+        totalSec: 0,
+        sessions: 0,
+        longestSec: 0,
+        firstMs: x.startedAt,
+        lastMs: x.endedAt
+      };
+      map.set(x.id, g);
+    }
+    g.totalSec += x.durationSec;
+    g.sessions += 1;
+    if (x.durationSec > g.longestSec) g.longestSec = x.durationSec;
+    if (x.startedAt < g.firstMs) g.firstMs = x.startedAt;
+    if (x.endedAt > g.lastMs) g.lastMs = x.endedAt;
+    if (x.title && x.title.length > g.title.length) g.title = x.title;
+  }
+  return map;
+}
+
+function mostPlayed(systemId = null) {
+  const { sessions } = load();
+  const map = computeGamesMap(sessions, systemId ? String(systemId).toLowerCase() : null);
+  let best = null;
+  for (const g of map.values()) {
+    if (!best || g.totalSec > best.totalSec || (g.totalSec === best.totalSec && g.lastMs > best.lastMs)) {
+      best = g;
+    }
+  }
+  return best;
+}
+
+function byPlatform() {
+  const { sessions } = load();
+  const out = {};
+  const perPlatGames = new Map();
+  for (const x of sessions) {
+    const sys = x.systemId || 'pc';
+    if (!out[sys]) {
+      out[sys] = { systemId: sys, totalSec: 0, sessions: 0, gamesPlayed: 0, lastMs: 0, mostPlayed: null };
+      perPlatGames.set(sys, new Map());
+    }
+    const p = out[sys];
+    p.totalSec += x.durationSec;
+    p.sessions += 1;
+    if (x.endedAt > p.lastMs) p.lastMs = x.endedAt;
+
+    const gm = perPlatGames.get(sys);
+    let g = gm.get(x.id);
+    if (!g) {
+      g = { id: x.id, systemId: sys, title: x.title, totalSec: 0, sessions: 0, lastMs: 0 };
+      gm.set(x.id, g);
+    }
+    g.totalSec += x.durationSec;
+    g.sessions += 1;
+    if (x.endedAt > g.lastMs) g.lastMs = x.endedAt;
+  }
+  for (const [sys, gm] of perPlatGames.entries()) {
+    out[sys].gamesPlayed = gm.size;
+    let best = null;
+    for (const g of gm.values()) {
+      if (!best || g.totalSec > best.totalSec) best = g;
+    }
+    out[sys].mostPlayed = best;
+  }
+  return out;
+}
+
+function byGame(gameId, limit = 50) {
+  const { sessions } = load();
+  const target = String(gameId || '');
+  const list = sessions.filter(x => x.id === target);
+  if (!list.length) {
+    return { id: target, totalSec: 0, sessions: 0, longestSec: 0, avgSec: 0, firstMs: 0, lastMs: 0, recentSessions: [] };
+  }
+  let totalSec = 0;
+  let longestSec = 0;
+  let firstMs = list[0].startedAt;
+  let lastMs = list[0].endedAt;
+  for (const x of list) {
+    totalSec += x.durationSec;
+    if (x.durationSec > longestSec) longestSec = x.durationSec;
+    if (x.startedAt < firstMs) firstMs = x.startedAt;
+    if (x.endedAt > lastMs) lastMs = x.endedAt;
+  }
+  const recentSessions = list.slice(-limit).reverse();
+  return {
+    id: target,
+    systemId: list[list.length - 1].systemId,
+    title: list[list.length - 1].title,
+    totalSec,
+    sessions: list.length,
+    longestSec,
+    avgSec: Math.round(totalSec / list.length),
+    firstMs,
+    lastMs,
+    recentSessions
+  };
+}
+
+function allGamesStats() {
+  const { sessions } = load();
+  const map = computeGamesMap(sessions, null);
+  const out = {};
+  for (const [k, v] of map.entries()) out[k] = v;
+  return out;
+}
+
+function computeStreakDays(daySet, nowMs = Date.now()) {
+  if (!daySet.size) return 0;
+  let streak = 0;
+  const cursor = new Date(nowMs);
+  cursor.setHours(12, 0, 0, 0);
+  // If user hasn't played today yet, still count consecutive days ending yesterday
+  if (!daySet.has(localDayKey(cursor.getTime()))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (daySet.has(localDayKey(cursor.getTime()))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function summary(nowMs = Date.now()) {
+  const { sessions } = load();
+  const day7 = nowMs - 7 * 86400e3;
+  const day30 = nowMs - 30 * 86400e3;
+  let totalSec = 0;
+  let last7Sec = 0;
+  let last30Sec = 0;
+  const days = new Set();
+  for (const x of sessions) {
+    totalSec += x.durationSec;
+    if (x.endedAt >= day7) last7Sec += x.durationSec;
+    if (x.endedAt >= day30) last30Sec += x.durationSec;
+    days.add(localDayKey(x.startedAt));
+  }
+  const gamesMap = computeGamesMap(sessions, null);
+  const topGames = [...gamesMap.values()]
+    .sort((a, b) => b.totalSec - a.totalSec || b.lastMs - a.lastMs)
+    .slice(0, 20);
+  const recentSessions = sessions.slice(-40).reverse();
+  return {
+    totalSec,
+    totalSessions: sessions.length,
+    uniqueGames: gamesMap.size,
+    activeDays: days.size,
+    streakDays: computeStreakDays(days, nowMs),
+    last7Sec,
+    last30Sec,
+    mostPlayed: topGames[0] || null,
+    topGames,
+    platforms: byPlatform(),
+    recentSessions
+  };
+}
+
+function timeline(opts = {}) {
+  const range = opts.range || '30d';
+  const systemId = opts.systemId ? String(opts.systemId).toLowerCase() : null;
+  const gameId = opts.gameId ? String(opts.gameId) : null;
+  const nowMs = opts.nowMs || Date.now();
+  const { sessions } = load();
+
+  const filtered = sessions.filter(x => {
+    if (systemId && x.systemId !== systemId) return false;
+    if (gameId && x.id !== gameId) return false;
+    return true;
+  });
+
+  const buckets = [];
+  const byKey = new Map();
+
+  if (range === '7d' || range === '30d') {
+    const days = range === '7d' ? 7 : 30;
+    const base = new Date(nowMs);
+    base.setHours(12, 0, 0, 0);
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(base.getTime() - i * 86400e3);
+      const key = localDayKey(d.getTime());
+      const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const b = { key, label, totalSec: 0, sessions: 0 };
+      buckets.push(b);
+      byKey.set(key, b);
+    }
+    for (const x of filtered) {
+      const b = byKey.get(localDayKey(x.startedAt));
+      if (b) { b.totalSec += x.durationSec; b.sessions += 1; }
+    }
+  } else {
+    // 12 months
+    const base = new Date(nowMs);
+    const monthsPt = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(base.getFullYear(), base.getMonth() - i, 15);
+      const key = localMonthKey(d.getTime());
+      const label = `${monthsPt[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`;
+      const b = { key, label, totalSec: 0, sessions: 0 };
+      buckets.push(b);
+      byKey.set(key, b);
+    }
+    for (const x of filtered) {
+      const b = byKey.get(localMonthKey(x.startedAt));
+      if (b) { b.totalSec += x.durationSec; b.sessions += 1; }
+    }
+  }
+
+  return {
+    range,
+    buckets,
+    recent: filtered.slice(-60).reverse()
+  };
+}
+
+const PC_SYSTEM_IDS = new Set(['pc', 'steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet', 'local', 'custom']);
+
+function richOverview({ days = 30 } = {}) {
+  const s = load();
+  const nowMs = Date.now();
+  const winDays = days === 90 ? 90 : 30;
+  const cut30 = nowMs - 30 * 86400e3;
+  const cut14 = nowMs - 14 * 86400e3;
+  const cutWin = nowMs - winDays * 86400e3;
+
+  let monthSec = 0;
+  let twoWeeksSec = 0;
+  let totalSec = 0;
+  const byGame30 = new Map();
+  const byGameAll = new Map();
+  const byPlat = new Map();
+
+  const buckets = [];
+  const byDayKey = new Map();
+  const base = new Date(nowMs);
+  base.setHours(12, 0, 0, 0);
+  for (let i = winDays - 1; i >= 0; i--) {
+    const d = new Date(base.getTime() - i * 86400e3);
+    const key = localDayKey(d.getTime());
+    const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const b = { key, label, pcSec: 0, consoleSec: 0, totalSec: 0, sessions: 0 };
+    buckets.push(b);
+    byDayKey.set(key, b);
+  }
+
+  for (const x of s.sessions) {
+    const dur = Number(x.durationSec) || 0;
+    const st = Number(x.startedAt) || 0;
+    const sys = x.systemId || inferSystemFromId(x.id);
+    const isPc = PC_SYSTEM_IDS.has(sys);
+    totalSec += dur;
+    if (st >= cut30) monthSec += dur;
+    if (st >= cut14) twoWeeksSec += dur;
+
+    const addGame = (map) => {
+      let g = map.get(x.id);
+      if (!g) {
+        g = { id: x.id, title: x.title || inferTitleFromId(x.id), systemId: sys, totalSec: 0, sessions: 0, lastMs: 0 };
+        map.set(x.id, g);
+      }
+      g.totalSec += dur;
+      g.sessions += 1;
+      if (st > g.lastMs) { g.lastMs = st; if (x.title) g.title = x.title; }
+    };
+    addGame(byGameAll);
+    if (st >= cutWin) addGame(byGame30);
+
+    let p = byPlat.get(sys);
+    if (!p) { p = { systemId: sys, totalSec: 0, sessions: 0 }; byPlat.set(sys, p); }
+    p.totalSec += dur;
+    p.sessions += 1;
+
+    const b = byDayKey.get(localDayKey(st));
+    if (b) {
+      if (isPc) b.pcSec += dur;
+      else b.consoleSec += dur;
+      b.totalSec += dur;
+      b.sessions += 1;
+    }
+  }
+
+  const periodTotalSec = buckets.reduce((a, b) => a + b.totalSec, 0);
+  const avgSecPerDay = Math.round(periodTotalSec / Math.max(1, buckets.length));
+  const sortGames = map => [...map.values()].sort((a, b) => b.totalSec - a.totalSec).slice(0, 10);
+
+  const recentSessions = s.sessions
+    .slice()
+    .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
+    .slice(0, 40)
+    .map(x => {
+      const sys = x.systemId || inferSystemFromId(x.id);
+      return {
+        id: x.id,
+        title: x.title || inferTitleFromId(x.id),
+        systemId: sys,
+        isPc: PC_SYSTEM_IDS.has(sys),
+        startedAt: x.startedAt,
+        endedAt: x.endedAt || (x.startedAt + (x.durationSec || 0) * 1000),
+        durationSec: x.durationSec || 0,
+        source: x.source || ''
+      };
+    });
+
+  return {
+    days: winDays,
+    totalSec,
+    totalSessions: s.sessions.length,
+    uniqueGames: byGameAll.size,
+    monthSec,
+    twoWeeksSec,
+    avgSecPerDay,
+    buckets,
+    topGamesPeriod: sortGames(byGame30),
+    topGamesAll: sortGames(byGameAll),
+    platforms: [...byPlat.values()].sort((a, b) => b.totalSec - a.totalSec),
+    recentSessions
+  };
+}
+
+module.exports = {
+  init,
+  load,
+  save,
+  seedFromLegacyHistory,
+  onStart,
+  onTrack,
+  onUndo,
+  onEnd,
+  mergeSessions,
+  clearAll,
+  mostPlayed,
+  byPlatform,
+  byGame,
+  allGamesStats,
+  summary,
+  timeline,
+  richOverview,
+  inferSystemFromId,
+  inferTitleFromId
+};

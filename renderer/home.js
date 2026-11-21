@@ -1,314 +1,1620 @@
-// The Home menu overlay, used two ways:
-//  • in a game: Resume, Save/Load state, Screenshot, (beta.14) Achievements, Power, Quit to shelf (only what that
-//    emulator supports; Achievements only for a game that has some)
-//  • on the shelf: Home shelf, Museum, Settings, (beta.12, Seamless play) Go to desktop, Power
-// Power opens a sub-list in place (Sleep, Restart, Shut down, Quit Boxshelf). The main process opens the menu,
-// forwards controller buttons (from the XInput helper) and carries out whatever is chosen here.
+// [FORK] Meu Hub Guide Overlay (renderer/home.js)
+// Xbox PC / Compact Guide experience over fullscreen games (auto-paused!) and across all 3 Meu Hub layouts.
 (() => {
-  // fonts are bundled (fonts/fonts.css, linked from home.html): no font CDN request
-  const api = window.home || { onOpen() {}, onButton() {}, onToast() {}, act() {} };
+  'use strict';
+
+  const api = window.home || { onOpen() {}, onButton() {}, onToast() {}, onPaused() {}, onAch() {}, act() {}, guide: null };
+  const guideApi = api.guide || null;
   const $ = id => document.getElementById(id);
-  const P = (d, fill) => fill ? `<path d="${d}" fill="currentColor"/>` : `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  const P = (d, fill) => fill
+    ? `<path d="${d}" fill="currentColor"/>`
+    : `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+
   const ICON = {
+    tabHome: P('M4 10.8 12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.3h-4.6v5.3H5.5A1.5 1.5 0 0 1 4 19z'),
+    tabSettings: P('M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM19.4 13.5l1.6 1.2-1.8 3.1-1.9-.6a7.4 7.4 0 0 1-1.6.9L15.3 20h-3.6l-.4-1.9a7.4 7.4 0 0 1-1.6-.9l-1.9.6-1.8-3.1 1.6-1.2a7 7 0 0 1 0-1.9L6 10.4l1.8-3.1 1.9.6c.5-.4 1-.7 1.6-.9L11.7 5h3.6l.4 1.9c.6.2 1.1.5 1.6.9l1.9-.6 1.8 3.1-1.6 1.2a7 7 0 0 1 0 1.9z'),
+    tabPads: P('M6.5 8h11a4.5 4.5 0 0 1 4.3 5.8l-.9 3a2.6 2.6 0 0 1-4.3 1.1l-1.8-1.9H9.2l-1.8 1.9a2.6 2.6 0 0 1-4.3-1.1l-.9-3A4.5 4.5 0 0 1 6.5 8zM8 11v3M6.5 12.5h3M15.5 11.8h.01M17.5 13.2h.01'),
+    tabCaptures: P('M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM12 9.2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z'),
+    tabPerf: P('M5 5h3v3H5zM10.5 5h3v3h-3zM16 5h3v3h-3zM5 10.5h3v3H5zM10.5 10.5h3v3h-3zM16 10.5h3v3h-3zM5 16h3v3H5zM10.5 16h3v3h-3zM16 16h3v3h-3z', true),
+
     resume: P('M8 5.5v13l11-6.5z', true),
+    pause: P('M7 5h3.5v14H7zM13.5 5H17v14h-3.5z', true),
+    fps: P('M4 18V6m0 12h16M7.5 14.5l3-3.5 3 2.5 4-5.5'),
     save: P('M12 4v10m0 0-4-4m4 4 4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3'),
     load: P('M12 15V5m0 0-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3'),
     shot: P('M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM12 9.1a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z'),
     quit: P('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10'),
     power: P('M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0'),
-    shelfhome: P('M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z'),
-    museum: P('M3 9l9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18'),
-    settings: P('M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM19.4 13.5l1.6 1.2-1.8 3.1-1.9-.6a7.4 7.4 0 0 1-1.6.9L15.3 20h-3.6l-.4-1.9a7.4 7.4 0 0 1-1.6-.9l-1.9.6-1.8-3.1 1.6-1.2a7 7 0 0 1 0-1.9L6 10.4l1.8-3.1 1.9.6c.5-.4 1-.7 1.6-.9L11.7 5h3.6l.4 1.9c.6.2 1.1.5 1.6.9l1.9-.6 1.8 3.1-1.6 1.2a7 7 0 0 1 0 1.9z'),
+    mic: P('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 10v1a7 7 0 0 1-14 0v-1M12 18v3M8 21h8'),
+    micOff: P('M3 3l18 18M9 9v2a3 3 0 0 0 5.1 2.1M15 9V6a3 3 0 0 0-5.7-1.3M19 10v1a7 7 0 0 1-1.5 4.3M5 10v1a7 7 0 0 0 10.5 6M12 18v3M8 21h8'),
+    vol: P('M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.8a9 9 0 0 1 0 12.4'),
+    volMute: P('M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6'),
+    kbd: P('M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8'),
+    desktop: P('M3 5h18v11H3zM8 20h8M12 16v4'),
+    layout: P('M4 5h16v5H4zM4 13h7v6H4zM14 13h6v6h-6z'),
+    bt: P('M7 7l10 10-5 4V3l5 4L7 17'),
+    btOff: P('M3 3l18 18M12 12v9l5-4-3.2-3.2M12 7.5V3l5 4-2.4 2'),
+    wifi: P('M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01'),
+    airplane: P('M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z'),
+    cursor: P('M5 3l14 8-6.5 1.8L9.8 19z'),
+    headset: P('M4 13v-1a8 8 0 0 1 16 0v1M4 13h2a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2v-3a1 1 0 0 1 1-1zm16 0h-2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1a2 2 0 0 0 2-2v-3a1 1 0 0 0-1-1z'),
+    search: P('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4.2-4.2'),
     sleep: P('M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'),
     restart: P('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'),
     shutdown: P('M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0'),
     quitapp: P('M6 6l12 12M18 6L6 18'),
-    desktop: P('M3 5h18v11H3zM8 20h8M12 16v4'), // (beta.12) Seamless play: Go to desktop
-    ach: P('M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3.5 4.5M16 6h3a3 3 0 0 1-3.5 4.5M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z'), // (beta.14) Achievements
-    back: P('M15 5l-7 7 7 7')
+    ach: P('M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3.5 4.5M16 6h3a3 3 0 0 1-3.5 4.5M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z'),
+    back: P('M15 5l-7 7 7 7'),
+    folder: P('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'),
+    check: P('M5 12.5l4.5 4.5L19 7.5')
   };
-  const LABEL = { resume: 'Resume', save: 'Save state', load: 'Load state', shot: 'Screenshot', quit: 'Quit to shelf', power: 'Power', ach: 'Achievements',
-    shelfhome: 'Home shelf', museum: 'Museum', settings: 'Settings', desktop: 'Go to desktop',
-    sleep: 'Sleep', restart: 'Restart', shutdown: 'Shut down', quitapp: 'Quit Boxshelf', back: 'Back' };
-  const HOLD = new Set(['quit', 'restart', 'shutdown', 'quitapp']); // these need A held, so a stray press never does them
-  const SEP_BEFORE = new Set(['power', 'quit']);
-  let main = [], power = [], items = [], inPower = false, sel = 0, mainSel = 0, open = false, info = null, holdT = 0, holdStart = 0, toastT = 0, clockT = 0;
-  const HOLD_MS = 900;
 
-  function fmtFor(ms) { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim(); }
-  function tick() {
-    $('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    if (info && info.startedAt) $('time').textContent = `Playing for ${fmtFor(Date.now() - info.startedAt)}`;
-  }
-  // Settings → Controller → Confirm button 'b' (Nintendo style): the main process passes info.confirmButton; A and B swap
+  const TABS = [
+    { id: 'home', title: 'Início', icon: 'tabHome' },
+    { id: 'settings', title: 'Configurações', icon: 'tabSettings' },
+    { id: 'pads', title: 'Controles e Dispositivos', icon: 'tabPads' },
+    { id: 'captures', title: 'Capturas', icon: 'tabCaptures' },
+    { id: 'perf', title: 'Desempenho', icon: 'tabPerf' }
+  ];
+
+  const HOLD_ACTIONS = new Set(['quit', 'restart', 'shutdown', 'quitapp']);
+  const HOLD_MS = 850;
+
+  let open = false;
+  let info = {};
+  let activeTab = 'home';
+  let subView = null; // null | 'bluetooth' | 'audioOut' | 'network' | 'power' | 'ach'
+  let parentSelMemory = {};
+  let rows = []; // current interactive rows: { id, hold?, kind?, onChoose, onStep?, ... }
+  let sel = 0;
+
+  // Live system state from guide:state
+  let sys = {
+    loading: false,
+    btBusy: false,
+    scanningBt: false,
+    scannedDevices: [],
+    audio: { volume: 60, muted: false, outputId: '', outputName: 'Padrão do Windows', outputs: [], hasMic: false, micMuted: false, micName: '' },
+    bluetooth: { available: true, enabled: false, adapterName: 'Bluetooth', devices: [] },
+    network: { connected: true, type: 'Rede', name: 'Conectado', wifiAvailable: false, wifiEnabled: false, airplaneMode: false },
+    perf: { cpuPct: 0, ramUsedGb: 0, ramTotalGb: 0, ramPct: 0, gpuPct: null, gpuTemp: null, gpuName: '', batteryPct: null, charging: false, drives: [] },
+    config: { fpsHotkey: 'ctrl+o', autoPauseOnGuide: true, gamepadCursor: false, compactMode: true },
+    recentGames: [],
+    recentCaptures: [],
+    pads: [],
+    activeLayout: 'platform-hub',
+    isFullscreen: true
+  };
+
+  let clockT = 0, perfT = 0, toastT = 0, sndT = 0;
+  let holdT = 0, holdStart = 0, holdShown = 0, holdFull = false;
+  let repeatDir = null, repeatTimer = 0, volDebounceT = 0;
+
+  // ---------- Audio Cues & Helpers ----------
+  const cue = (name, o) => {
+    if (!window.Sound) return;
+    try { Sound.play(name, o); } catch {}
+  };
   const swapAB = () => !!(info && info.confirmButton === 'b');
-  // which: 'ok' / 'back' -> the face button that does it (bottom, or right when swapped), labelled as that pad prints it
-  function glyph(which) { const g = info && info.glyphs, bottom = (which === 'ok') !== swapAB();
-    return g === 'ps' ? (bottom ? '✕' : '○') : g === 'nintendo' ? (bottom ? 'B' : 'A') : (bottom ? 'A' : 'B'); }
-  function subFor(id) {
-    if ((id === 'restart' || id === 'shutdown') && info && info.inGame) return `closes the game · hold ${glyph('ok')}`;
-    if (HOLD.has(id)) return `hold ${glyph('ok')}`;
-    if ((id === 'save' || id === 'load') && info && info.slot) return `slot ${info.slot}`;
-    if (id === 'sleep' && info && info.inGame) return info.canSave ? 'saves, then sleeps' : info.paused ? 'game stays paused' : 'game keeps running';
-    if (id === 'resume' && info && info.inGame && !info.paused) return 'game is still running';
-    if (id === 'power' || id === 'ach') return '›';
-    return '';
+  function glyph(which) {
+    const g = info && info.glyphs;
+    const bottom = (which === 'ok') !== swapAB();
+    return g === 'ps' ? (bottom ? '✕' : '○') : g === 'nintendo' ? (bottom ? 'B' : 'A') : (bottom ? 'A' : 'B');
   }
-  function render() {
-    const nav = $('items'); nav.innerHTML = '';
-    document.body.classList.toggle('in-power', inPower); document.body.classList.toggle('in-ach', inAch);
-    if (inAch) { renderAch(nav); foot(); return; }
-    if (inPower) { const h = document.createElement('div'); h.className = 'subhead'; h.textContent = 'Power'; nav.append(h); }
-    items.forEach((id, i) => {
-      if (!inPower && SEP_BEFORE.has(id) && i > 0) nav.append(Object.assign(document.createElement('div'), { className: 'sep' }));
-      const el = document.createElement('div'); el.className = 'item' + (i === sel ? ' sel' : '') + (HOLD.has(id) ? ' danger' : ''); el.setAttribute('role', 'menuitem');
-      const sub = subFor(id);
-      el.innerHTML = `<svg viewBox="0 0 24 24">${ICON[id] || ''}</svg><span></span>`; el.lastChild.textContent = id === 'ach' ? achLabel() : LABEL[id] || id; // text parts as text: sub can carry values from the main process
-      if (sub) { const sp = document.createElement('span'); sp.className = 'sub'; sp.textContent = sub; el.append(sp); }
-      if (HOLD.has(id)) { const h = document.createElement('span'); h.className = 'hold'; el.append(h); }
-      nav.append(el);
-    });
-    foot();
+  function glyphX(k) {
+    const g = info && info.glyphs;
+    return (g === 'ps' ? { x: '□', y: '△', lb: 'L1', rb: 'R1' } : g === 'nintendo' ? { x: 'Y', y: 'X', lb: 'L', rb: 'R' } : { x: 'X', y: 'Y', lb: 'LB', rb: 'RB' })[k] || k.toUpperCase();
   }
-  // the prompts along the bottom (beta.14: a tap or click on one does it, for mouse and touch)
-  function foot() {
-    const guide = `<span data-b="home"><b class="guide">${info && info.glyphs === 'nintendo' ? 'Home' : 'Guide'}</b>${info && info.inGame ? 'Resume' : 'Close'}</span>`;
-    if (inAch) { const sort = (AG.SORTS.find(s => s[0] === achSort) || AG.SORTS[0])[1], ok = achState === 'ok' && !!ach;
-      $('foot').innerHTML = (achState === 'err' ? `<span data-b="a"><b>${glyph('ok')}</b>Try again</span>` : '') + `<span data-b="b"><b>${glyph('back')}</b>Back</span>`
-        + (ok ? `<span data-b="y"><b>${glyphX('y')}</b>Sort: ${sort}</span><span data-b="tabs"><b>${glyphX('lb')}</b><b>${glyphX('rb')}</b>Tabs</span>` : '') + guide; return; }
-    const backLabel = inPower ? 'Back' : info && info.inGame ? 'Resume' : 'Close';
-    $('foot').innerHTML = `<span data-b="a"><b>${glyph('ok')}</b>Select</span><span data-b="b"><b>${glyph('back')}</b>${backLabel}</span><span><b>↕</b>Move</span>` + guide;
+  function fmtElapsed(ms) {
+    const m = Math.max(1, Math.round(ms / 60000));
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim();
   }
-  // the shelf's own sounds, in a game too (the shelf's audio is asleep while a game runs; this small window has its own)
-  const cue = (name, o) => { if (!info || !info.inGame || !window.Sound) return; try { Sound.play(name, o); } catch {} };
-  function move(d) { if (!items.length) return; sel = (sel + d + items.length) % items.length; cancelHold(); render(); cue('tick', { dir: d > 0 ? 1 : -1 }); }
-  let holdShown = 0, holdFull = false;
-  function cancelHold() { cancelAnimationFrame(holdT); holdT = 0; holdShown = 0; holdFull = false; const h = document.querySelector('.item.sel .hold'); if (h) h.style.width = '0'; }
-  function holdLoop() {
-    // the bar is the timer: it can't jump more than a step per frame (a busy game can make frames late), and the action
-    // only fires once a full bar has actually been on screen, so it never goes off before the bar fills
-    if (holdFull) { holdT = 0; holdFull = false; choose(items[sel]); return; }
-    const p = Math.min(1, (performance.now() - holdStart) / HOLD_MS, holdShown + .08); holdShown = p;
-    const h = document.querySelector('.item.sel .hold'); if (h) h.style.width = (p * 100) + '%';
-    if (p >= 1) holdFull = true; holdT = requestAnimationFrame(holdLoop);
+  function showToast(msg) {
+    if (!msg) return;
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => t.classList.remove('on'), 2300);
   }
-  function enterPower() { mainSel = sel; inPower = true; items = power.concat(['back']); sel = 0; render(); cue('open'); }
-  function leavePower() { inPower = false; items = main; sel = mainSel; render(); cue('back'); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
-  // ---------- (beta.14) Achievements: the running game's, laid out like the shelf's Achievements screen ----------
-  // main adds the item only for a game that has some (RetroAchievements, Xenia for Xbox 360, RPCS3 for PS3) and reads the
-  // list when it's chosen. As on the shelf (the grouping and sorting are achgroup.js, shared with app.js): tabs All /
-  // Unlocked / Locked, a trophy shelf of what's unlocked (newest first), then the wall of the rest in sections (Order:
-  // Story, Missable, Everything else; Rarity: its tiers; Points), each badge's rim saying how rare it is, and a card for
-  // the selected one. Y sorts, LB / RB switch tabs, B goes back to the menu. Badges load as they scroll near.
-  const AG = window.AchGroup;
-  let inAch = false, ach = null, achState = '', achErr = '', achItems = [], achTiles = [], achSel = 0, achShown = -1, achSeq = 0, achIO = null, achFilter = 'all', achSort = 'order';
-  const achLabel = () => (info && info.achLabel) || 'Achievements';
-  const achSrc = () => (info && info.achSrc) || 'RetroAchievements';
-  const achPts = p => p.unit === 'G' ? `${p.pointsEarned} / ${p.points} G` : p.unit === 'trophy' ? (p.grades || `${p.earned} / ${p.total} trophies`) : `${p.pointsEarned} / ${p.points} points`;
-  // what the card calls a badge's worth: RetroAchievements points, Xbox 360 gamerscore, a PS3 trophy's grade
-  const achWorth = p => p.unit === 'G' ? ['Gamerscore', a => `${a.points} G`] : p.unit === 'trophy' ? ['Grade', a => a.grade || '—'] : ['Points', a => String(a.points)];
-  // the other face buttons as that pad prints them
-  const glyphX = k => { const g = info && info.glyphs; return (g === 'ps' ? { y: '△', lb: 'L1', rb: 'R1' } : g === 'nintendo' ? { y: 'X', lb: 'L', rb: 'R' } : { y: 'Y', lb: 'LB', rb: 'RB' })[k]; };
-  function addAch() {
-    if (main.includes('ach')) return; const p = main.indexOf('power'), at = p < 0 ? main.length : p;
-    main = main.slice(0, at).concat('ach', main.slice(at));
-    if (inPower || inAch) { if (mainSel >= at) mainSel++; } else { items = main; if (sel >= at) sel++; }
+  function updateClockAndStatus() {
+    $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const dot = $('topBtBadge');
+    if (dot) {
+      const connCount = ((sys.bluetooth && sys.bluetooth.devices) || []).filter(d => d.connected).length;
+      dot.className = 'status-dot' + (connCount > 0 ? ' conn' : (sys.bluetooth && sys.bluetooth.enabled ? ' on' : ''));
+      dot.title = connCount > 0
+        ? `Bluetooth: ${connCount} conectado(s)`
+        : (sys.bluetooth && sys.bluetooth.enabled ? 'Bluetooth ativado' : 'Bluetooth desativado');
+    }
+    const timeEl = document.getElementById('livePlayTime');
+    if (timeEl && info && info.startedAt) {
+      timeEl.textContent = `Jogando há ${fmtElapsed(Date.now() - info.startedAt)}`;
+    }
   }
-  function achReset() { inAch = false; achSeq++; ach = null; achItems = []; achTiles = []; achShown = -1; achState = ''; if (achIO) { achIO.disconnect(); achIO = null; } }
-  function enterAch() { mainSel = sel; inAch = true; ach = null; achSel = 0; achFilter = 'all'; cue('open'); achLoad(false); }
-  function leaveAch() { achReset(); items = main; sel = mainSel; render(); cue('back'); }
+
+  // ---------- Refresh System State ----------
+  async function refreshState(opts = {}) {
+    if (!guideApi) return;
+    try {
+      const data = await guideApi.getState({
+        force: !!opts.force,
+        includePerf: activeTab === 'perf' || !!opts.includePerf,
+        skipBtDevices: !!opts.skipBtDevices
+      });
+      if (data) {
+        if (data.audio) sys.audio = data.audio;
+        if (data.bluetooth) sys.bluetooth = data.bluetooth;
+        if (data.network) sys.network = data.network;
+        if (data.perf) sys.perf = data.perf;
+        if (data.config) sys.config = data.config;
+        if (Array.isArray(data.recentGames)) sys.recentGames = data.recentGames;
+        if (Array.isArray(data.recentCaptures)) sys.recentCaptures = data.recentCaptures;
+        if (Array.isArray(data.pads)) sys.pads = data.pads;
+        if (data.activeLayout) sys.activeLayout = data.activeLayout;
+        if (typeof data.isFullscreen === 'boolean') sys.isFullscreen = data.isFullscreen;
+      }
+      updateClockAndStatus();
+      if (open && subView !== 'ach') render();
+    } catch {}
+  }
+
+  async function refreshPerfOnly() {
+    if (!open || activeTab !== 'perf' || !guideApi) return;
+    try {
+      const p = await guideApi.getPerf();
+      if (p) {
+        sys.perf = p;
+        if (open && activeTab === 'perf' && !subView) render();
+      }
+    } catch {}
+  }
+
+  function syncPerfTimer() {
+    clearInterval(perfT);
+    perfT = 0;
+    if (open && activeTab === 'perf' && !subView) {
+      refreshPerfOnly();
+      perfT = setInterval(refreshPerfOnly, 2200);
+    }
+  }
+
+  // ---------- Top Tabs Rendering ----------
+  function renderTabs() {
+    const host = $('guideTabs');
+    if (!host) return;
+    $('btnLb').textContent = glyphX('lb');
+    $('btnRb').textContent = glyphX('rb');
+    host.innerHTML = TABS.map(t => `
+      <button type="button" class="gtab${t.id === activeTab ? ' active' : ''}" data-tab="${t.id}" tabindex="-1" title="${esc(t.title)}">
+        <svg viewBox="0 0 24 24">${ICON[t.icon] || ''}</svg>
+      </button>
+    `).join('');
+  }
+
+  function switchTab(dirOrId) {
+    cancelHold();
+    stopRepeat();
+    if (subView === 'ach') achReset();
+    subView = null;
+    if (typeof dirOrId === 'string') {
+      activeTab = dirOrId;
+    } else {
+      const idx = TABS.findIndex(t => t.id === activeTab);
+      const next = (idx + dirOrId + TABS.length) % TABS.length;
+      activeTab = TABS[next].id;
+    }
+    sel = 0;
+    renderTabs();
+    render();
+    syncPerfTimer();
+    cue('tick', { dir: 1 });
+  }
+
+  function openSubView(name) {
+    cancelHold();
+    parentSelMemory[activeTab] = sel;
+    subView = name;
+    sel = 0;
+    if (name === 'ach') {
+      enterAch();
+      return;
+    }
+    render();
+    cue('open');
+  }
+
+  function leaveSubView() {
+    cancelHold();
+    if (subView === 'ach') {
+      leaveAch();
+      return;
+    }
+    subView = null;
+    sel = parentSelMemory[activeTab] || 0;
+    render();
+    cue('back');
+  }
+
+  // ---------- Actions & Volume Control ----------
+  function stepVolume(delta) {
+    const cur = Number(sys.audio.volume) || 0;
+    const next = Math.max(0, Math.min(100, cur + delta));
+    if (next === cur && !sys.audio.muted) return;
+    sys.audio.volume = next;
+    if (next > 0) sys.audio.muted = false;
+    updateVolumeDomOnly();
+    cue('tick', { dir: delta > 0 ? 1 : -1 });
+    clearTimeout(volDebounceT);
+    volDebounceT = setTimeout(() => {
+      if (guideApi) guideApi.setVolume(sys.audio.volume).catch(() => {});
+    }, 35);
+  }
+
+  function updateVolumeDomOnly() {
+    const fill = document.querySelector('.vol-fill');
+    const thumb = document.querySelector('.vol-thumb');
+    const pct = document.querySelector('.vol-pct');
+    const mbox = document.querySelector('.vol-mute-box');
+    const v = sys.audio.muted ? 0 : Math.max(0, Math.min(100, Number(sys.audio.volume) || 0));
+    if (fill) fill.style.width = `${v}%`;
+    if (thumb) thumb.style.left = `${v}%`;
+    if (pct) pct.textContent = sys.audio.muted ? 'Mudo' : `${Math.round(sys.audio.volume)}%`;
+    if (mbox) {
+      mbox.classList.toggle('muted', !!sys.audio.muted);
+      mbox.innerHTML = `<svg viewBox="0 0 24 24">${sys.audio.muted ? ICON.volMute : ICON.vol}</svg>`;
+    }
+  }
+
+  async function triggerFpsOverlay() {
+    if (!guideApi) return;
+    const hk = ((sys.config && sys.config.fpsHotkey) || 'ctrl+o').toUpperCase();
+    showToast(`Alternando FPS (${hk})…`);
+    try {
+      await guideApi.toggleFps();
+      cue('open');
+    } catch {
+      showToast('Não foi possível enviar o atalho de FPS');
+    }
+  }
+
+  // ---------- Build Interactive Blade Content ----------
+  function render() {
+    document.body.classList.toggle('in-ach', subView === 'ach');
+    renderTabs();
+    const body = $('bladeBody');
+    if (!body) return;
+
+    if (subView === 'ach') {
+      $('bladeTitle').textContent = achLabel();
+      $('bladeSub').textContent = achSrc();
+      body.innerHTML = '';
+      renderAch(body);
+      renderFooter();
+      return;
+    }
+
+    rows = [];
+    const htmlParts = [];
+
+    const addRow = (cfg) => {
+      const idx = rows.length;
+      rows.push(cfg);
+      const isSel = idx === sel;
+      if (cfg.kind === 'volume') {
+        const v = sys.audio.muted ? 0 : Math.max(0, Math.min(100, Number(sys.audio.volume) || 0));
+        htmlParts.push(`
+          <div class="g-item vol-row${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem">
+            <div class="vol-mute-box${sys.audio.muted ? ' muted' : ''}" data-mute-click="1">
+              <svg viewBox="0 0 24 24">${sys.audio.muted ? ICON.volMute : ICON.vol}</svg>
+            </div>
+            <div class="vol-track" data-vol-track="1">
+              <div class="vol-rail">
+                <div class="vol-fill" style="width:${v}%"></div>
+                <div class="vol-thumb" style="left:${v}%"></div>
+              </div>
+            </div>
+            <div class="vol-pct">${sys.audio.muted ? 'Mudo' : Math.round(sys.audio.volume) + '%'}</div>
+          </div>
+        `);
+        return;
+      }
+
+      const cls = [
+        'g-item',
+        cfg.style || '',
+        cfg.hold ? 'danger' : '',
+        isSel ? 'sel' : ''
+      ].filter(Boolean).join(' ');
+
+      htmlParts.push(`
+        <div class="${cls}" data-idx="${idx}" role="menuitem">
+          ${cfg.thumb ? `<img class="rec-thumb" src="${esc(cfg.thumb)}" alt="">` : (cfg.icon ? `<svg class="g-ico" viewBox="0 0 24 24">${ICON[cfg.icon] || ''}</svg>` : '')}
+          <div class="g-txt" style="${cfg.style && cfg.style.includes('center-btn') || cfg.style && cfg.style.includes('hero-pill') ? 'flex:initial;text-align:center' : ''}">
+            <div class="g-lbl">${esc(cfg.label)}</div>
+            ${cfg.sub ? `<div class="g-sub">${esc(cfg.sub)}</div>` : ''}
+          </div>
+          ${typeof cfg.toggle === 'boolean' ? `<span class="g-switch${cfg.toggle ? ' on' : ''}"></span>` : ''}
+          ${cfg.badge ? `<span class="g-badge${cfg.badgeConn ? ' conn' : ''}">${esc(cfg.badge)}</span>` : ''}
+          ${cfg.chevron ? `<span class="g-chev">›</span>` : ''}
+          ${cfg.hold ? `<span class="hold"></span>` : ''}
+        </div>
+      `);
+    };
+
+    const addSep = () => htmlParts.push('<div class="g-sep"></div>');
+    const addLabel = txt => htmlParts.push(`<div class="g-sec-label">${esc(txt)}</div>`);
+
+    const fpsHk = ((sys.config && sys.config.fpsHotkey) || 'ctrl+o').toUpperCase();
+    const btDevs = (sys.bluetooth && sys.bluetooth.devices) || [];
+    const btConnCount = btDevs.filter(d => d.connected).length;
+
+    // ==================== SUB-VIEWS ====================
+    if (subView === 'bluetooth') {
+      $('bladeTitle').textContent = 'Bluetooth';
+      $('bladeSub').textContent = sys.btBusy ? 'Atualizando…' : (sys.bluetooth.enabled ? 'Ativado' : 'Desativado');
+
+      addRow({
+        id: 'bt-back', icon: 'back', label: 'Voltar para Configurações', style: 'boxed',
+        onChoose: () => leaveSubView()
+      });
+
+      addRow({
+        id: 'bt-toggle',
+        icon: sys.bluetooth.enabled ? 'bt' : 'btOff',
+        label: 'Bluetooth',
+        sub: sys.btBusy ? 'Alterando estado do adaptador…' : (sys.bluetooth.enabled ? `Ativado · ${sys.bluetooth.adapterName || 'Adaptador sem fio'}` : 'Desativado'),
+        toggle: !!sys.bluetooth.enabled,
+        style: 'boxed',
+        onChoose: async () => {
+          if (!guideApi || sys.btBusy) return;
+          sys.btBusy = true; render();
+          try {
+            const next = !sys.bluetooth.enabled;
+            const r = await guideApi.setBluetooth(next);
+            if (r && r.bluetooth) sys.bluetooth = r.bluetooth;
+            showToast(sys.bluetooth.enabled ? 'Bluetooth ativado' : 'Bluetooth desativado');
+          } catch {
+            showToast('Não foi possível alterar o Bluetooth');
+          } finally {
+            sys.btBusy = false; updateClockAndStatus(); render();
+          }
+        }
+      });
+
+      addRow({
+        id: 'bt-scan',
+        icon: 'search',
+        label: sys.scanningBt ? 'Procurando dispositivos próximos…' : 'Procurar novos dispositivos',
+        sub: 'Coloque o fone ou controle em modo de pareamento',
+        style: 'center-btn',
+        onChoose: async () => {
+          if (!guideApi || sys.scanningBt) return;
+          sys.scanningBt = true; render();
+          try {
+            const r = await guideApi.btScan();
+            sys.scannedDevices = (r && Array.isArray(r.found)) ? r.found : [];
+            showToast(sys.scannedDevices.length ? `${sys.scannedDevices.length} dispositivo(s) encontrado(s)` : 'Nenhum novo dispositivo próximo');
+          } catch {
+            showToast('Falha ao buscar dispositivos');
+          } finally {
+            sys.scanningBt = false;
+            refreshState({ force: true });
+            render();
+          }
+        }
+      });
+
+      if (sys.scannedDevices && sys.scannedDevices.length) {
+        addLabel('Disponíveis para parear');
+        for (const d of sys.scannedDevices) {
+          const ico = d.kind === 'gamepad' ? 'tabPads' : d.kind === 'audio' ? 'headset' : 'bt';
+          addRow({
+            id: 'pair:' + d.id,
+            icon: ico,
+            label: d.name,
+            sub: 'Toque em Confirmar para parear',
+            badge: 'Parear',
+            style: 'boxed',
+            onChoose: async () => {
+              if (!guideApi) return;
+              showToast(`Pareando ${d.name}…`);
+              try {
+                const r = await guideApi.btPair(d.id);
+                if (r && r.bluetooth) sys.bluetooth = r.bluetooth;
+                if (r && r.ok) {
+                  sys.scannedDevices = sys.scannedDevices.filter(x => x.id !== d.id);
+                  showToast(`${d.name} pareado!`);
+                } else {
+                  showToast('Abrindo confirmação do Windows…');
+                  guideApi.openWindowsSettings('bluetooth');
+                }
+              } catch {
+                guideApi.openWindowsSettings('bluetooth');
+              }
+              render();
+            }
+          });
+        }
+      }
+
+      addLabel(`Seus dispositivos (${btDevs.length})`);
+      if (!btDevs.length) {
+        htmlParts.push('<div class="empty-hint">Nenhum dispositivo Bluetooth pareado encontrado.</div>');
+      } else {
+        for (const d of btDevs) {
+          const ico = d.kind === 'gamepad' ? 'tabPads' : d.kind === 'audio' ? 'headset' : d.kind === 'keyboard' ? 'kbd' : d.kind === 'mouse' ? 'cursor' : 'bt';
+          addRow({
+            id: 'btdev:' + d.id,
+            icon: ico,
+            label: d.name,
+            sub: d.connected ? 'Conectado · Pressione para desconectar' : 'Pareado · Pressione para conectar',
+            badge: d.connected ? 'Conectado' : 'Conectar',
+            badgeConn: !!d.connected,
+            style: 'boxed',
+            onChoose: async () => {
+              if (!guideApi || sys.btBusy) return;
+              const wantConnect = !d.connected;
+              sys.btBusy = true;
+              showToast(`${wantConnect ? 'Conectando a' : 'Desconectando'} ${d.name}…`);
+              render();
+              try {
+                const r = await guideApi.btConnect({ deviceId: d.id, mac: d.mac, connect: wantConnect });
+                if (r && r.bluetooth) sys.bluetooth = r.bluetooth;
+                const updated = ((sys.bluetooth && sys.bluetooth.devices) || []).find(x => x.name === d.name || (d.mac && x.mac === d.mac));
+                if (wantConnect) {
+                  showToast(updated && updated.connected ? `${d.name} conectado!` : `Comando enviado para ${d.name}`);
+                } else {
+                  showToast(`${d.name} desconectado`);
+                }
+                // Refresh audio outputs too (connecting a headset adds a new audio output!)
+                refreshState({ force: true, skipBtDevices: true });
+              } catch {
+                showToast(`Não foi possível conectar a ${d.name}`);
+              } finally {
+                sys.btBusy = false; updateClockAndStatus(); render();
+              }
+            }
+          });
+        }
+      }
+
+      addSep();
+      addRow({
+        id: 'bt-win',
+        icon: 'tabSettings',
+        label: 'Abrir Bluetooth do Windows',
+        sub: 'Para pareamentos com código PIN especial',
+        onChoose: () => { if (guideApi) guideApi.openWindowsSettings('bluetooth'); close('resume'); }
+      });
+
+    } else if (subView === 'audioOut') {
+      $('bladeTitle').textContent = 'Saída de Áudio';
+      $('bladeSub').textContent = sys.audio.outputName || '';
+
+      addRow({ id: 'ao-back', icon: 'back', label: 'Voltar para Configurações', style: 'boxed', onChoose: () => leaveSubView() });
+      addLabel('Escolha onde o som deve sair');
+      const outs = (sys.audio && sys.audio.outputs) || [];
+      if (!outs.length) {
+        htmlParts.push('<div class="empty-hint">Nenhuma saída de áudio encontrada.</div>');
+      } else {
+        for (const o of outs) {
+          addRow({
+            id: 'ao:' + o.id,
+            icon: o.active ? 'check' : 'vol',
+            label: o.name,
+            sub: o.active ? 'Saída padrão atual' : 'Definir como saída padrão',
+            badge: o.active ? 'Ativo' : '',
+            badgeConn: !!o.active,
+            style: 'boxed',
+            onChoose: async () => {
+              if (!guideApi) return;
+              try {
+                const r = await guideApi.setAudioOutput(o.id);
+                if (r && r.audio) sys.audio = r.audio;
+                showToast(`Saída alterada: ${o.name}`);
+                render();
+              } catch {
+                showToast('Não foi possível trocar a saída de áudio');
+              }
+            }
+          });
+        }
+      }
+
+    } else if (subView === 'network') {
+      $('bladeTitle').textContent = 'Rede e Internet';
+      $('bladeSub').textContent = sys.network.connected ? 'Conectado' : 'Offline';
+
+      addRow({ id: 'net-back', icon: 'back', label: 'Voltar para Configurações', style: 'boxed', onChoose: () => leaveSubView() });
+      addRow({
+        id: 'net-status',
+        icon: 'wifi',
+        label: sys.network.name || sys.network.type || 'Rede',
+        sub: sys.network.connected ? `Conectado via ${sys.network.type}` : 'Sem conexão com a internet',
+        badge: sys.network.connected ? 'Online' : 'Offline',
+        badgeConn: !!sys.network.connected,
+        style: 'boxed',
+        onChoose: () => refreshState({ force: true })
+      });
+      if (sys.network.wifiAvailable) {
+        addRow({
+          id: 'wifi-toggle',
+          icon: 'wifi',
+          label: 'Wi-Fi',
+          sub: sys.network.wifiEnabled ? 'Ativado' : 'Desativado',
+          toggle: !!sys.network.wifiEnabled,
+          style: 'boxed',
+          onChoose: async () => {
+            if (!guideApi) return;
+            const r = await guideApi.setWifi(!sys.network.wifiEnabled);
+            if (r && r.network) sys.network = r.network;
+            showToast(sys.network.wifiEnabled ? 'Wi-Fi ativado' : 'Wi-Fi desativado');
+            render();
+          }
+        });
+      }
+      addRow({
+        id: 'air-toggle-sub',
+        icon: 'airplane',
+        label: 'Modo avião',
+        sub: sys.network.airplaneMode ? 'Ativado' : 'Desativado',
+        toggle: !!sys.network.airplaneMode,
+        style: 'boxed',
+        onChoose: async () => {
+          if (!guideApi) return;
+          const r = await guideApi.setAirplane(!sys.network.airplaneMode);
+          if (r && r.network) sys.network = r.network;
+          if (r && r.bluetooth) sys.bluetooth = r.bluetooth;
+          updateClockAndStatus();
+          render();
+        }
+      });
+      addSep();
+      addRow({
+        id: 'net-win',
+        icon: 'tabSettings',
+        label: 'Configurações de Rede do Windows',
+        sub: 'Trocar senha de Wi-Fi ou adaptador',
+        onChoose: () => { if (guideApi) guideApi.openWindowsSettings('network'); close('resume'); }
+      });
+
+    } else if (subView === 'power') {
+      $('bladeTitle').textContent = 'Ligar / Desligar';
+      $('bladeSub').textContent = 'Energia do sistema';
+
+      addRow({ id: 'pw-back', icon: 'back', label: 'Voltar', style: 'boxed', onChoose: () => leaveSubView() });
+      addRow({
+        id: 'sleep', icon: 'sleep', label: 'Suspender PC',
+        sub: info.inGame ? 'Mantém o jogo pausado para retomar depois' : 'Coloca o computador em suspensão',
+        style: 'boxed',
+        onChoose: () => close('sleep')
+      });
+      addRow({
+        id: 'restart', icon: 'restart', label: 'Reiniciar PC',
+        sub: `Segure ${glyph('ok')} para confirmar`,
+        hold: true, style: 'boxed',
+        onChoose: () => close('restart')
+      });
+      addRow({
+        id: 'shutdown', icon: 'shutdown', label: 'Desligar PC',
+        sub: `Segure ${glyph('ok')} para confirmar`,
+        hold: true, style: 'boxed',
+        onChoose: () => close('shutdown')
+      });
+      if (!info.inGame) {
+        addSep();
+        addRow({
+          id: 'quitapp', icon: 'quitapp', label: 'Fechar o Meu Hub',
+          sub: `Segure ${glyph('ok')} para sair para o Windows`,
+          hold: true, style: 'boxed',
+          onChoose: () => close('quitapp')
+        });
+      }
+
+    // ==================== MAIN TABS ====================
+    } else if (activeTab === 'home') {
+      $('bladeTitle').textContent = 'Início';
+      $('bladeSub').textContent = info.inGame ? 'Em jogo' : 'Meu Hub';
+
+      if (info.inGame) {
+        htmlParts.push(`
+          <div class="now-card">
+            ${info.cover ? `<div class="now-cover"><img src="${esc(info.cover)}" alt=""></div>` : ''}
+            <div class="now-meta">
+              <div class="now-sys">${esc(info.system || 'Jogo')}</div>
+              <div class="now-title">${esc(info.title || 'Em execução')}</div>
+              <div class="now-foot">
+                <span class="pause-pill${info.paused ? '' : ' running'}">${info.paused ? '⏸ Jogo pausado' : '▶ Em execução'}</span>
+                <span class="now-time" id="livePlayTime">${info.startedAt ? 'Jogando há ' + fmtElapsed(Date.now() - info.startedAt) : ''}</span>
+              </div>
+            </div>
+          </div>
+        `);
+
+        addRow({
+          id: 'resume', icon: 'resume', label: 'Continuar jogo', style: 'hero-pill',
+          onChoose: () => close('resume')
+        });
+
+        addRow({
+          id: 'vol-home', kind: 'volume',
+          onChoose: async () => {
+            if (!guideApi) return;
+            const r = await guideApi.setMute(!sys.audio.muted, false);
+            if (r && r.audio) sys.audio = r.audio;
+            updateVolumeDomOnly();
+          },
+          onStep: d => stepVolume(d * 4)
+        });
+
+        addRow({
+          id: 'fps-home', icon: 'fps', label: `Mostrar / Ocultar FPS (${fpsHk})`, style: 'center-btn',
+          onChoose: () => triggerFpsOverlay()
+        });
+
+        addRow({
+          id: 'toggle-pause',
+          icon: info.paused ? 'resume' : 'pause',
+          label: info.paused ? 'Despausar em segundo plano' : 'Pausar jogo agora',
+          sub: info.paused ? 'O jogo está congelado esperando você voltar' : 'Congela o processo do jogo imediatamente',
+          style: 'boxed',
+          onChoose: async () => {
+            if (!guideApi) return;
+            const r = await guideApi.togglePause();
+            if (r && typeof r.paused === 'boolean') {
+              info.paused = r.paused;
+              render();
+            }
+          }
+        });
+
+        const acts = info.actions || [];
+        if (acts.includes('save')) {
+          addRow({ id: 'save', icon: 'save', label: 'Salvar estado (Save State)', sub: info.slot ? `Slot ${info.slot}` : '', style: 'boxed', onChoose: () => close('save') });
+        }
+        if (acts.includes('load')) {
+          addRow({ id: 'load', icon: 'load', label: 'Carregar estado (Load State)', sub: info.slot ? `Slot ${info.slot}` : '', style: 'boxed', onChoose: () => close('load') });
+        }
+        if (info.ach) {
+          addRow({ id: 'ach', icon: 'ach', label: achLabel(), sub: achSrc(), chevron: true, style: 'boxed', onChoose: () => openSubView('ach') });
+        }
+
+        addSep();
+        addRow({
+          id: 'quit', icon: 'quit', label: 'Fechar jogo e voltar ao Hub',
+          sub: `Segure ${glyph('ok')} para encerrar`,
+          hold: true, style: 'boxed',
+          onChoose: () => close('quit')
+        });
+
+      } else {
+        // On Meu Hub (any of the 3 layouts)
+        addRow({
+          id: 'vol-home-shelf', kind: 'volume',
+          onChoose: async () => {
+            if (!guideApi) return;
+            const r = await guideApi.setMute(!sys.audio.muted, false);
+            if (r && r.audio) sys.audio = r.audio;
+            updateVolumeDomOnly();
+          },
+          onStep: d => stepVolume(d * 4)
+        });
+
+        addRow({
+          id: 'fps-shelf', icon: 'fps', label: `Mostrar / Ocultar FPS (${fpsHk})`, style: 'center-btn',
+          onChoose: () => triggerFpsOverlay()
+        });
+
+        addRow({
+          id: 'bt-quick-home',
+          icon: sys.bluetooth.enabled ? 'bt' : 'btOff',
+          label: 'Bluetooth e Dispositivos',
+          sub: sys.bluetooth.enabled
+            ? (btConnCount ? `Ativado · ${btConnCount} conectado(s)` : 'Ativado · Gerenciar fones e controles')
+            : 'Desativado · Toque para ligar ou conectar',
+          chevron: true,
+          style: 'boxed',
+          onChoose: () => { activeTab = 'settings'; openSubView('bluetooth'); }
+        });
+
+        addRow({
+          id: 'layouts-jump',
+          icon: 'layout',
+          label: 'Trocar Layout Visual',
+          sub: sys.activeLayout === 'platform-hub' ? 'Atual: Hub no Topo' : sys.activeLayout === 'recomp-hub' ? 'Atual: Barra Lateral Recomp' : 'Atual: Prateleira 3D',
+          chevron: true,
+          style: 'boxed',
+          onChoose: () => close('layouts')
+        });
+
+        addRow({
+          id: 'desktop-jump',
+          icon: 'desktop',
+          label: 'Ir para a Área de Trabalho',
+          sub: 'Minimiza o Meu Hub (aperte Guia para voltar)',
+          style: 'boxed',
+          onChoose: () => close('desktop')
+        });
+
+        if (sys.recentGames && sys.recentGames.length) {
+          addLabel('Voltar a jogar');
+          for (const g of sys.recentGames.slice(0, 4)) {
+            addRow({
+              id: 'play:' + g.id,
+              thumb: g.cover || '',
+              icon: g.cover ? '' : 'resume',
+              label: g.title,
+              sub: g.systemName || 'Biblioteca',
+              chevron: true,
+              onChoose: () => close('play:' + g.id)
+            });
+          }
+        }
+
+        addSep();
+        addRow({
+          id: 'power-home', icon: 'power', label: 'Ligar / Desligar', sub: 'Suspender, reiniciar ou fechar', chevron: true,
+          onChoose: () => openSubView('power')
+        });
+      }
+
+    } else if (activeTab === 'settings') {
+      // ==================== XBOX QUICK SETTINGS BLADE ====================
+      $('bladeTitle').textContent = 'Configurações';
+      $('bladeSub').textContent = sys.audio.outputName ? sys.audio.outputName.split('(')[0].trim() : '';
+
+      // 1. Microphone Pill Button (exact match to Xbox screenshot!)
+      const micMuted = !!sys.audio.micMuted;
+      addRow({
+        id: 'mic-pill',
+        icon: micMuted ? 'micOff' : 'mic',
+        label: !sys.audio.hasMic ? 'Sem microfone detectado' : (micMuted ? 'Microfone silenciado' : 'Microfone ligado'),
+        style: 'hero-pill' + (micMuted ? ' muted-mic' : ''),
+        onChoose: async () => {
+          if (!guideApi || !sys.audio.hasMic) return;
+          const r = await guideApi.setMute(!sys.audio.micMuted, true);
+          if (r && r.audio) sys.audio = r.audio;
+          showToast(sys.audio.micMuted ? 'Microfone silenciado' : 'Microfone ativado');
+          render();
+        }
+      });
+
+      // 2. Master Volume Slider Row (← / → adjusts volume, A mutes)
+      addRow({
+        id: 'vol-main', kind: 'volume',
+        onChoose: async () => {
+          if (!guideApi) return;
+          const r = await guideApi.setMute(!sys.audio.muted, false);
+          if (r && r.audio) sys.audio = r.audio;
+          updateVolumeDomOnly();
+        },
+        onStep: d => stepVolume(d * 4)
+      });
+
+      // 3. Action Pill Buttons (FPS + Touch Keyboard + Exit/Fullscreen)
+      addRow({
+        id: 'fps-btn', icon: 'fps', label: `Mostrar FPS (${fpsHk})`, style: 'center-btn',
+        onChoose: () => triggerFpsOverlay()
+      });
+
+      addRow({
+        id: 'osk-btn', icon: 'kbd', label: 'Mostrar teclado', style: 'center-btn',
+        onChoose: async () => {
+          if (!guideApi) return;
+          await guideApi.showKeyboard();
+          close('resume');
+        }
+      });
+
+      if (info.inGame) {
+        addRow({
+          id: 'exit-game-btn', label: 'Sair do jogo para o Meu Hub', style: 'center-btn', hold: true,
+          onChoose: () => close('quit')
+        });
+      } else {
+        addRow({
+          id: 'fs-toggle-btn',
+          label: sys.isFullscreen ? 'Alternar para Modo Janela' : 'Entrar em Tela Cheia',
+          style: 'center-btn',
+          onChoose: () => close('fullscreen-toggle')
+        });
+      }
+
+      // 4. Toggles
+      addRow({
+        id: 'autopause-toggle',
+        icon: 'pause',
+        label: 'Pausar jogo ao abrir Guia',
+        sub: sys.config.autoPauseOnGuide !== false ? 'Ativado' : 'Desativado (modo online)',
+        toggle: sys.config.autoPauseOnGuide !== false,
+        onChoose: async () => {
+          if (!guideApi) return;
+          const next = !(sys.config.autoPauseOnGuide !== false);
+          const r = await guideApi.setConfig({ autoPauseOnGuide: next });
+          if (r && r.config) sys.config = r.config;
+          render();
+        }
+      });
+
+      addSep();
+
+      // 5. Drill-down System Rows (Audio Out, Network, Bluetooth, Airplane, Gamepad Cursor, Power)
+      addRow({
+        id: 'audio-out-row',
+        icon: 'vol',
+        label: 'Saída de áudio',
+        sub: sys.audio.outputName || 'Padrão do sistema',
+        chevron: true,
+        onChoose: () => openSubView('audioOut')
+      });
+
+      addRow({
+        id: 'net-row',
+        icon: 'wifi',
+        label: 'Rede',
+        sub: sys.network.connected ? `Conectado · ${sys.network.name || sys.network.type}` : 'Desconectado',
+        chevron: true,
+        onChoose: () => openSubView('network')
+      });
+
+      addRow({
+        id: 'bt-row',
+        icon: sys.bluetooth.enabled ? 'bt' : 'btOff',
+        label: 'Bluetooth',
+        sub: sys.bluetooth.enabled
+          ? (btConnCount > 0 ? `Ativado · ${btConnCount} conectado(s)` : 'Ativado')
+          : 'Desativado',
+        chevron: true,
+        onChoose: () => openSubView('bluetooth')
+      });
+
+      addRow({
+        id: 'airplane-row',
+        icon: 'airplane',
+        label: 'Modo avião',
+        sub: sys.network.airplaneMode ? 'Ativado' : 'Desativado',
+        toggle: !!sys.network.airplaneMode,
+        onChoose: async () => {
+          if (!guideApi) return;
+          const r = await guideApi.setAirplane(!sys.network.airplaneMode);
+          if (r && r.network) sys.network = r.network;
+          if (r && r.bluetooth) sys.bluetooth = r.bluetooth;
+          updateClockAndStatus();
+          render();
+        }
+      });
+
+      addRow({
+        id: 'cursor-row',
+        icon: 'cursor',
+        label: 'Cursor do Gamepad',
+        sub: sys.config.gamepadCursor ? 'Ativado (analógico = mouse)' : 'Desativado',
+        toggle: !!sys.config.gamepadCursor,
+        onChoose: async () => {
+          if (!guideApi) return;
+          const next = !sys.config.gamepadCursor;
+          const r = await guideApi.setConfig({ gamepadCursor: next });
+          if (r && r.config) sys.config = r.config;
+          showToast(next ? 'Cursor do Gamepad ativado' : 'Cursor do Gamepad desativado');
+          render();
+        }
+      });
+
+      addSep();
+      addRow({
+        id: 'power-row',
+        icon: 'power',
+        label: 'Ligar / Desligar',
+        sub: 'Suspender, reiniciar ou desligar',
+        chevron: true,
+        onChoose: () => openSubView('power')
+      });
+
+    } else if (activeTab === 'pads') {
+      // ==================== CONTROLLERS & DEVICES TAB ====================
+      $('bladeTitle').textContent = 'Controles';
+      $('bladeSub').textContent = `${sys.pads.length} ativo(s)`;
+
+      addLabel('Controles conectados agora');
+      if (!sys.pads.length) {
+        htmlParts.push('<div class="empty-hint">Nenhum controle ativo detectado via USB/XInput no momento.</div>');
+      } else {
+        for (const p of sys.pads) {
+          addRow({
+            id: 'pad:' + p.slot,
+            icon: 'tabPads',
+            label: p.name,
+            sub: `Jogador ${p.player} · Pressione para testar vibração`,
+            badge: `P${p.player}`,
+            badgeConn: true,
+            style: 'boxed',
+            onChoose: async () => {
+              if (!guideApi) return;
+              await guideApi.rumble(p.slot);
+              showToast(`Vibrando ${p.name}`);
+            }
+          });
+        }
+      }
+
+      addRow({
+        id: 'rumble-all',
+        icon: 'tabPads',
+        label: 'Testar vibração do controle',
+        style: 'center-btn',
+        onChoose: async () => {
+          if (guideApi) await guideApi.rumble(-1);
+          showToast('Teste de vibração enviado');
+        }
+      });
+
+      addRow({
+        id: 'cursor-pads',
+        icon: 'cursor',
+        label: 'Cursor do Gamepad (Modo Mouse)',
+        sub: sys.config.gamepadCursor ? 'Analógico move o ponteiro · A clica' : 'Desativado',
+        toggle: !!sys.config.gamepadCursor,
+        style: 'boxed',
+        onChoose: async () => {
+          if (!guideApi) return;
+          const next = !sys.config.gamepadCursor;
+          const r = await guideApi.setConfig({ gamepadCursor: next });
+          if (r && r.config) sys.config = r.config;
+          render();
+        }
+      });
+
+      const btPads = btDevs.filter(d => d.kind === 'gamepad' || d.kind === 'audio');
+      if (btPads.length) {
+        addLabel('Controles e Fones Bluetooth Pareados');
+        for (const d of btPads) {
+          addRow({
+            id: 'padbt:' + d.id,
+            icon: d.kind === 'gamepad' ? 'tabPads' : 'headset',
+            label: d.name,
+            sub: d.connected ? 'Conectado via Bluetooth' : 'Desconectado · Toque para conectar',
+            badge: d.connected ? 'Conectado' : 'Conectar',
+            badgeConn: !!d.connected,
+            style: 'boxed',
+            onChoose: async () => {
+              if (!guideApi || sys.btBusy) return;
+              sys.btBusy = true;
+              showToast(`${d.connected ? 'Desconectando' : 'Conectando'} ${d.name}…`);
+              try {
+                const r = await guideApi.btConnect({ deviceId: d.id, mac: d.mac, connect: !d.connected });
+                if (r && r.bluetooth) sys.bluetooth = r.bluetooth;
+              } finally {
+                sys.btBusy = false; updateClockAndStatus(); render();
+              }
+            }
+          });
+        }
+      }
+
+      addSep();
+      addRow({
+        id: 'pads-bt-manage',
+        icon: 'bt',
+        label: 'Parear ou gerenciar Bluetooth',
+        chevron: true,
+        onChoose: () => { activeTab = 'settings'; openSubView('bluetooth'); }
+      });
+
+    } else if (activeTab === 'captures') {
+      // ==================== CAPTURES TAB ====================
+      $('bladeTitle').textContent = 'Capturas';
+      $('bladeSub').textContent = 'Screenshots e Clipes';
+
+      addRow({
+        id: 'cap-now',
+        icon: 'shot',
+        label: 'Capturar tela agora',
+        sub: info.inGame ? `Salva na pasta de ${info.title || 'jogo atual'}` : 'Tira um print limpo em resolução cheia',
+        style: 'hero-pill',
+        onChoose: async () => {
+          if (!guideApi) { close('shot'); return; }
+          try {
+            const r = await guideApi.captureNow();
+            if (r && Array.isArray(r.recentCaptures)) sys.recentCaptures = r.recentCaptures;
+            showToast(r && r.ok ? 'Captura salva e organizada!' : 'Não foi possível capturar a tela');
+            cue('open');
+            render();
+          } catch {
+            showToast('Erro ao capturar a tela');
+          }
+        }
+      });
+
+      addRow({
+        id: 'cap-fps',
+        icon: 'fps',
+        label: `Mostrar / Ocultar FPS (${fpsHk})`,
+        style: 'center-btn',
+        onChoose: () => triggerFpsOverlay()
+      });
+
+      addRow({
+        id: 'cap-org',
+        icon: 'folder',
+        label: 'Organizar capturas pendentes',
+        sub: 'Move novos vídeos/prints para as pastas dos jogos',
+        style: 'boxed',
+        onChoose: async () => {
+          if (!guideApi) return;
+          const r = await guideApi.organizeCaptures();
+          if (r && Array.isArray(r.recentCaptures)) sys.recentCaptures = r.recentCaptures;
+          const moved = (r && typeof r.moved === 'number') ? r.moved : 0;
+          showToast(moved > 0 ? `${moved} captura(s) organizada(s)!` : 'Tudo já está organizado!');
+          render();
+        }
+      });
+
+      if (!info.inGame) {
+        addRow({
+          id: 'cap-open-full',
+          icon: 'tabCaptures',
+          label: 'Abrir Galeria Completa de Capturas',
+          chevron: true,
+          style: 'boxed',
+          onChoose: () => close('captures')
+        });
+      }
+
+      if (sys.recentCaptures && sys.recentCaptures.length) {
+        addLabel('Últimas capturas salvas');
+        htmlParts.push('<div class="cap-grid">' + sys.recentCaptures.slice(0, 6).map(c => `
+          <div class="cap-card">
+            <img src="${esc(c.thumbUrl)}" alt="" loading="lazy">
+            <span>${esc(c.gameName)}</span>
+          </div>
+        `).join('') + '</div>');
+      }
+
+    } else if (activeTab === 'perf') {
+      // ==================== PERFORMANCE & FPS TAB ====================
+      const pf = sys.perf || {};
+      $('bladeTitle').textContent = 'Desempenho';
+      $('bladeSub').textContent = pf.gpuName ? pf.gpuName.replace(/^NVIDIA GeForce /i, '') : 'Monitor do Sistema';
+
+      addRow({
+        id: 'perf-fps-btn',
+        icon: 'fps',
+        label: `Mostrar / Ocultar FPS (${fpsHk})`,
+        sub: 'Envia o atalho global para seu overlay de FPS',
+        style: 'hero-pill',
+        onChoose: () => triggerFpsOverlay()
+      });
+
+      // Cycle preset FPS hotkeys if user ever wants to change, keeping Ctrl+O first!
+      const presets = ['ctrl+o', 'alt+r', 'ctrl+shift+o', 'f12'];
+      addRow({
+        id: 'perf-hotkey-cfg',
+        icon: 'kbd',
+        label: 'Atalho configurado do FPS',
+        sub: `Atual: ${fpsHk} (toque para alternar preset se precisar)`,
+        badge: fpsHk,
+        style: 'boxed',
+        onChoose: async () => {
+          if (!guideApi) return;
+          const cur = (sys.config.fpsHotkey || 'ctrl+o').toLowerCase();
+          const next = presets[(presets.indexOf(cur) + 1) % presets.length];
+          const r = await guideApi.setConfig({ fpsHotkey: next });
+          if (r && r.config) sys.config = r.config;
+          showToast(`Atalho de FPS: ${next.toUpperCase()}`);
+          render();
+        }
+      });
+
+      const gpuVal = pf.gpuPct != null ? `${pf.gpuPct}%` : '—';
+      const gpuSub = pf.gpuTemp != null ? `${pf.gpuTemp}°C · ${pf.gpuName || 'GPU'}` : (pf.gpuName || 'Placa de vídeo');
+      const batVal = pf.batteryPct != null ? `${pf.batteryPct}%` : 'AC';
+      const batSub = pf.batteryPct != null ? (pf.charging ? 'Carregando' : 'Na bateria') : 'Conectado à tomada';
+
+      htmlParts.push(`
+        <div class="perf-grid">
+          <div class="perf-box">
+            <div class="perf-k">CPU</div>
+            <div class="perf-v">${pf.cpuPct || 0}%</div>
+            <div class="perf-bar"><i style="width:${Math.min(100, pf.cpuPct || 0)}%"></i></div>
+          </div>
+          <div class="perf-box">
+            <div class="perf-k">Memória RAM</div>
+            <div class="perf-v">${pf.ramPct || 0}%</div>
+            <div class="perf-s">${pf.ramUsedGb || 0} / ${pf.ramTotalGb || 0} GB</div>
+            <div class="perf-bar"><i style="width:${Math.min(100, pf.ramPct || 0)}%"></i></div>
+          </div>
+          <div class="perf-box">
+            <div class="perf-k">GPU</div>
+            <div class="perf-v">${esc(gpuVal)}</div>
+            <div class="perf-s">${esc(gpuSub)}</div>
+            <div class="perf-bar"><i style="width:${Math.min(100, pf.gpuPct || 0)}%"></i></div>
+          </div>
+          <div class="perf-box">
+            <div class="perf-k">Energia</div>
+            <div class="perf-v">${esc(batVal)}</div>
+            <div class="perf-s">${esc(batSub)}</div>
+          </div>
+        </div>
+      `);
+
+      const drives = Array.isArray(pf.drives) ? pf.drives : [];
+      if (drives.length) {
+        addLabel('Armazenamento dos HDs');
+        htmlParts.push(drives.map(d => `
+          <div class="drive-row">
+            <div class="drive-top">
+              <span>${esc(d.name)} ${d.label ? '· ' + esc(d.label) : ''}</span>
+              <small>${d.freeGb} GB livres de ${d.totalGb} GB</small>
+            </div>
+            <div class="perf-bar"><i style="width:${Math.min(100, d.usedPct || 0)}%"></i></div>
+          </div>
+        `).join(''));
+      }
+    }
+
+    if (sel >= rows.length) sel = Math.max(0, rows.length - 1);
+    body.innerHTML = htmlParts.join('');
+    syncSelectionDom(false);
+    renderFooter();
+  }
+
+  function syncSelectionDom(scrollSmooth = true) {
+    const body = $('bladeBody');
+    if (!body) return;
+    const nodes = body.querySelectorAll('[data-idx]');
+    nodes.forEach(n => {
+      const idx = Number(n.dataset.idx);
+      n.classList.toggle('sel', idx === sel);
+    });
+    const activeNode = body.querySelector(`[data-idx="${sel}"]`);
+    if (activeNode) {
+      try {
+        activeNode.scrollIntoView({ block: 'nearest', behavior: scrollSmooth ? 'smooth' : 'auto' });
+      } catch {}
+    }
+    renderFooter();
+  }
+
+  function renderFooter() {
+    const guide = `<span data-b="home"><b class="guide">${info && info.glyphs === 'nintendo' ? 'Home' : 'Guia'}</b>${info && info.inGame ? 'Voltar ao jogo' : 'Fechar'}</span>`;
+    if (subView === 'ach') {
+      const AG = window.AchGroup;
+      const sort = (AG && (AG.SORTS.find(s => s[0] === achSort) || AG.SORTS[0])[1]) || '';
+      const ok = achState === 'ok' && !!ach;
+      $('foot').innerHTML =
+        (achState === 'err' ? `<span data-b="a"><b>${glyph('ok')}</b>Tentar de novo</span>` : '') +
+        `<span data-b="b"><b>${glyph('back')}</b>Voltar</span>` +
+        (ok ? `<span data-b="y"><b>${glyphX('y')}</b>Ordem: ${sort}</span>` : '') +
+        guide;
+      return;
+    }
+
+    const cur = rows[sel];
+    const isVol = cur && cur.kind === 'volume';
+    const backLbl = subView ? 'Voltar' : (info && info.inGame ? 'Continuar' : 'Fechar');
+    $('foot').innerHTML =
+      `<span data-b="a"><b>${glyph('ok')}</b>${isVol ? 'Mudo' : 'Confirmar'}</span>` +
+      (isVol ? `<span><b>↔</b>Volume</span>` : '') +
+      `<span data-b="b"><b>${glyph('back')}</b>${backLbl}</span>` +
+      `<span><b>${glyphX('lb')}</b><b>${glyphX('rb')}</b>Abas</span>` +
+      guide;
+  }
+
+  // ---------- Hold & Repeat Mechanics ----------
+  function cancelHold() {
+    cancelAnimationFrame(holdT);
+    holdT = 0;
+    holdShown = 0;
+    holdFull = false;
+    const h = document.querySelector('.g-item.sel .hold');
+    if (h) h.style.width = '0%';
+  }
+
+  function holdLoop() {
+    const cur = rows[sel];
+    if (!cur || !cur.hold) { cancelHold(); return; }
+    if (holdFull) {
+      holdT = 0;
+      holdFull = false;
+      if (cur.onChoose) cur.onChoose();
+      return;
+    }
+    const p = Math.min(1, (performance.now() - holdStart) / HOLD_MS, holdShown + 0.08);
+    holdShown = p;
+    const h = document.querySelector('.g-item.sel .hold');
+    if (h) h.style.width = (p * 100) + '%';
+    if (p >= 1) holdFull = true;
+    holdT = requestAnimationFrame(holdLoop);
+  }
+
+  function moveSel(delta) {
+    if (!rows.length) return;
+    cancelHold();
+    sel = (sel + delta + rows.length) % rows.length;
+    syncSelectionDom(true);
+    cue('tick', { dir: delta > 0 ? 1 : -1 });
+  }
+
+  function stepHorizontal(dir) {
+    const cur = rows[sel];
+    if (cur && typeof cur.onStep === 'function') {
+      cur.onStep(dir);
+      return true;
+    }
+    return false;
+  }
+
+  function startRepeat(dirName, fn) {
+    stopRepeat();
+    repeatDir = dirName;
+    fn();
+    repeatTimer = setTimeout(function tickRepeat() {
+      if (repeatDir !== dirName || !open) return;
+      fn();
+      repeatTimer = setTimeout(tickRepeat, dirName === 'left' || dirName === 'right' ? 85 : 115);
+    }, 320);
+  }
+
+  function stopRepeat(dirName) {
+    if (dirName && repeatDir !== dirName) return;
+    repeatDir = null;
+    clearTimeout(repeatTimer);
+    repeatTimer = 0;
+  }
+
+  function activateCurrent(down) {
+    const cur = rows[sel];
+    if (!cur) return;
+    if (!down) {
+      cancelHold();
+      return;
+    }
+    if (cur.hold) {
+      if (!holdT) {
+        holdStart = performance.now();
+        holdShown = 0;
+        holdFull = false;
+        holdT = requestAnimationFrame(holdLoop);
+      }
+      return;
+    }
+    if (cur.onChoose) cur.onChoose();
+  }
+
+  function close(action) {
+    if (!open) return;
+    cancelHold();
+    stopRepeat();
+    clearInterval(clockT);
+    clearInterval(perfT);
+    cue(!action || action === 'resume' || action === 'quit' ? 'back' : 'open');
+    open = false;
+    subView = null;
+    document.body.classList.remove('open', 'in-ach');
+    api.act(action || 'resume');
+    clearTimeout(sndT);
+    sndT = setTimeout(() => {
+      if (!open && window.Sound && Sound.fadeOut) {
+        try { Sound.fadeOut(400); } catch {}
+      }
+    }, 900);
+  }
+
+  // ---------- Preserved In-Game Achievements Engine ----------
+  const AG = window.AchGroup;
+  let ach = null, achState = '', achErr = '', achItems = [], achTiles = [], achSel = 0, achShown = -1, achSeq = 0, achIO = null, achFilter = 'all', achSort = 'order';
+  const achLabel = () => (info && info.achLabel) || 'Conquistas';
+  const achSrc = () => (info && info.achSrc) || 'RetroAchievements';
+  const achPts = p => p.unit === 'G' ? `${p.pointsEarned} / ${p.points} G` : p.unit === 'trophy' ? (p.grades || `${p.earned} / ${p.total} troféus`) : `${p.pointsEarned} / ${p.points} pts`;
+  const achWorth = p => p.unit === 'G' ? ['Gamerscore', a => `${a.points} G`] : p.unit === 'trophy' ? ['Grau', a => a.grade || '—'] : ['Pontos', a => String(a.points)];
+  const domEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function achReset() {
+    achSeq++; ach = null; achItems = []; achTiles = []; achShown = -1; achState = '';
+    if (achIO) { achIO.disconnect(); achIO = null; }
+  }
+  function enterAch() {
+    ach = null; achSel = 0; achFilter = 'all'; cue('open'); achLoad(false);
+  }
+  function leaveAch() {
+    achReset();
+    subView = null;
+    sel = parentSelMemory[activeTab] || 0;
+    render();
+    cue('back');
+  }
   function achLoad(force) {
     const seq = ++achSeq; achState = 'load'; achErr = ''; render();
     Promise.resolve().then(() => api.achList ? api.achList(!!force) : null).then(
-      p => { if (seq !== achSeq || !inAch) return; ach = p && Array.isArray(p.achievements) && p.achievements.length ? p : null; achState = ach ? 'ok' : 'none'; achSel = 0; render(); },
-      e => { if (seq !== achSeq || !inAch) return; achState = 'err'; achErr = String((e && e.message) || '').replace(/^Error invoking remote method '[^']*': (Error: )?/, ''); render(); });
+      p => { if (seq !== achSeq || subView !== 'ach') return; ach = p && Array.isArray(p.achievements) && p.achievements.length ? p : null; achState = ach ? 'ok' : 'none'; achSel = 0; render(); },
+      e => { if (seq !== achSeq || subView !== 'ach') return; achState = 'err'; achErr = String((e && e.message) || ''); render(); }
+    );
   }
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   function renderAch(nav) {
+    if (!AG) { nav.append(domEl('div', 'ach-msg', 'Módulo de conquistas indisponível.')); return; }
     if (achIO) { achIO.disconnect(); achIO = null; }
-    const top = el('div', 'ach-top'); top.append(el('div', 'subhead', achLabel())); nav.append(top);
+    const top = domEl('div', 'ach-top');
+    top.append(domEl('div', 'subhead', achLabel()));
+    nav.append(top);
     if (achState !== 'ok' || !ach) {
-      achItems = []; achTiles = []; const m = el('div', 'ach-msg' + (achState === 'err' ? ' err' : ''));
-      if (achState === 'load') m.append(el('b', '', `Loading from ${achSrc()}…`));
-      else if (achState === 'err') m.append(el('b', '', `${achLabel()} didn't load`), el('span', '', achErr || `${achSrc()} didn't answer.`));
-      else m.append(el('b', '', 'None for this game yet'), el('span', '', achSrc() === 'RetroAchievements' ? 'RetroAchievements has no set for this game.' : `They show once ${achSrc()} has some for this game.`));
-      nav.append(m); return;
+      achItems = []; achTiles = [];
+      const m = domEl('div', 'ach-msg' + (achState === 'err' ? ' err' : ''));
+      if (achState === 'load') m.append(domEl('b', '', `Carregando de ${achSrc()}…`));
+      else if (achState === 'err') m.append(domEl('b', '', 'Falha ao carregar conquistas'), domEl('span', '', achErr));
+      else m.append(domEl('b', '', 'Nenhuma conquista para este jogo'));
+      nav.append(m);
+      return;
     }
-    const p = ach, pct = p.total ? Math.round(100 * p.earned / p.total) : 0, sum = el('div', 'ach-sum'), st = el('div', 'st');
-    st.append(el('span', '', p.mastered === 'mastered' ? 'Mastered' : p.mastered === 'platinum' ? 'Platinum' : p.mastered === 'completed' ? 'Completed' : `${p.earned} of ${p.total} unlocked`), el('small', '', pct + '%'));
-    const bar = el('div', 'bar'), bi = el('i'); bi.style.width = pct + '%'; bar.append(bi);
-    sum.append(st, bar, el('div', 'ln', (p.mastered ? `${p.earned} of ${p.total} unlocked · ` : '') + achPts(p) + ' · ' + (p.src || achSrc())));
+    const p = ach, pct = p.total ? Math.round(100 * p.earned / p.total) : 0, sum = domEl('div', 'ach-sum'), st = domEl('div', 'st');
+    st.append(domEl('span', '', `${p.earned} de ${p.total} desbloqueadas`), domEl('small', '', pct + '%'));
+    const bar = domEl('div', 'bar'), bi = domEl('i'); bi.style.width = pct + '%'; bar.append(bi);
+    sum.append(st, bar, domEl('div', 'ln', achPts(p) + ' · ' + (p.src || achSrc())));
     nav.append(sum);
-    const tabs = el('div', 'ach-tabs'); tabs.id = 'achTabs'; top.append(tabs);
-    const body = el('div', 'ach-body'), wall = el('div', 'ach-wall'), card = el('div', 'ach-card');
-    wall.id = 'achWall'; wall.setAttribute('role', 'list'); card.id = 'achCard'; card.setAttribute('aria-live', 'polite');
-    card.innerHTML = '<div class="ach-card-top"><img class="ach-big" alt="" decoding="async"><div class="ach-card-h"><div class="ach-card-t"></div><div class="ach-meta"><span class="ach-tier"></span><span class="ach-tags"></span></div></div></div><div class="ach-card-d"></div><div class="ach-facts"></div><div class="ach-when"></div>';
+    const tabs = domEl('div', 'ach-tabs'); tabs.id = 'achTabs'; top.append(tabs);
+    const body = domEl('div', 'ach-body'), wall = domEl('div', 'ach-wall'), card = domEl('div', 'ach-card');
+    wall.id = 'achWall'; card.id = 'achCard';
+    card.innerHTML = '<div class="ach-card-top"><img class="ach-big" alt=""><div class="ach-card-h"><div class="ach-card-t"></div><div class="ach-meta"><span class="ach-tier"></span></div></div></div><div class="ach-card-d"></div><div class="ach-facts"></div><div class="ach-when"></div>';
     body.append(wall, card); nav.append(body);
     achWall(true);
   }
-  function achTabs() {
-    const t = $('achTabs'); if (!t || !ach) return; t.innerHTML = ''; const all = ach.achievements;
-    AG.TABS.forEach(([id, label]) => { const n = id === 'got' ? all.filter(a => a.earned).length : id === 'locked' ? all.filter(a => !a.earned).length : all.length;
-      const b = el('button', 'ach-tab' + (id === achFilter ? ' on' : '')); b.type = 'button'; b.tabIndex = -1; b.dataset.tab = id; b.append(el('span', '', label), el('em', '', String(n))); t.append(b); });
-  }
-  // the wall for the chosen tab and sort; opening lands on the first locked one (the next to go for), as on the shelf
   function achWall(first) {
-    const wall = $('achWall'); if (!wall || !ach) return; if (achIO) { achIO.disconnect(); achIO = null; }
+    const wall = $('achWall'); if (!wall || !ach || !AG) return;
     const all = ach.achievements, secs = AG.sections(AG.filtered(all, achFilter), achFilter, achSort);
-    achItems = secs.flatMap(s => s.items); achSel = first ? Math.max(0, achItems.findIndex(a => !a.earned)) : 0; achShown = -1; achTiles = [];
-    wall.innerHTML = ''; wall.scrollTop = 0; const card = $('achCard'); if (card) card._a = null;
-    if ('IntersectionObserver' in window) achIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; const im = e.target; achIO.unobserve(im); if (im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src; } }), { root: wall, rootMargin: '160px 0px' });
+    achItems = secs.flatMap(s => s.items);
+    achSel = first ? Math.max(0, achItems.findIndex(a => !a.earned)) : 0;
+    achShown = -1; achTiles = [];
+    wall.innerHTML = '';
     const fr = document.createDocumentFragment(); let i = 0;
     secs.forEach(s => {
-      const h = el('div', 'ach-sec' + (s.shelf ? ' top' : '')); h.append(el('span', '', s.label), el('em', '', String(s.items.length))); fr.append(h);
-      if (s.shelf) { const sh = el('div', 'ach-shelf'), row = el('div', 'ach-shelf-row');
-        if (!s.items.length) { const e = el('div', 'ach-shelf-empty'); e.append(el('i'), el('span', '', 'Your first unlock goes here')); row.append(e); }
-        s.items.forEach(a => row.append(achTile(a, i++))); sh.append(row); fr.append(sh); return; }
-      s.items.forEach(a => fr.append(achTile(a, i++)));
+      const h = domEl('div', 'ach-sec'); h.append(domEl('span', '', s.label), domEl('em', '', String(s.items.length))); fr.append(h);
+      s.items.forEach(a => {
+        const t = domEl('div', 'ach' + (a.earned ? '' : ' locked')); t.dataset.i = i++;
+        const im = domEl('img'); im.src = AG.img(a); im.onerror = () => { im.onerror = null; im.src = AG.TROPHY(a.earned); };
+        t.append(im); achTiles.push(t); fr.append(t);
+      });
     });
-    if (!achItems.length || (achFilter === 'all' && !all.some(a => !a.earned))) fr.append(el('div', 'ach-empty', achFilter === 'got' ? 'Nothing unlocked yet. Every achievement is under Locked.' : 'All unlocked. Nothing left to earn here.'));
-    wall.append(fr); achTabs(); foot(); achSelect(false);
-    if (card && !achItems.length) card.hidden = true;
+    wall.append(fr);
+    const tHost = $('achTabs');
+    if (tHost) {
+      tHost.innerHTML = '';
+      AG.TABS.forEach(([id, label]) => {
+        const n = id === 'got' ? all.filter(a => a.earned).length : id === 'locked' ? all.filter(a => !a.earned).length : all.length;
+        const b = domEl('button', 'ach-tab' + (id === achFilter ? ' on' : '')); b.type = 'button'; b.dataset.tab = id;
+        b.append(domEl('span', '', label), domEl('em', '', String(n))); tHost.append(b);
+      });
+    }
+    achSelect();
   }
-  function achTile(a, i) {
-    const t = el('div', 'ach' + (a.earned ? '' : ' locked')), tier = AG.tier(a.rarity), type = AG.type(a.type);
-    if (type && type[0] === 'miss') t.classList.add('miss'); t.dataset.i = i; if (tier) t.dataset.tier = tier[0];
-    t.setAttribute('role', 'listitem'); t.setAttribute('aria-label', `${a.title}, ${a.earned ? 'unlocked' : 'locked'}${tier ? ', ' + tier[1].toLowerCase() : ''}`);
-    const im = el('img'), src = AG.img(a); im.alt = ''; im.decoding = 'async'; im.draggable = false; im.onerror = () => { im.onerror = null; im.src = AG.TROPHY(a.earned); };
-    if (a.badge && achIO) { im.dataset.src = src; achIO.observe(im); } else im.src = src;
-    t.append(im); achTiles.push(t); return t;
-  }
-  // the selected badge: only the one that was on and the new one change (a move touches two badges, not the whole wall)
-  function achSelect(smooth) {
+  function achSelect() {
     if (achShown >= 0 && achTiles[achShown]) achTiles[achShown].classList.remove('sel');
-    const t = achTiles[achSel]; if (t) { t.classList.add('sel'); achKeep(t, smooth); } achShown = achSel; achCard();
-  }
-  // keep it in view: the shelf scrolls across to it, the wall up or down (bringing a section's heading along with its first row)
-  function achKeep(t, smooth) {
-    const wall = $('achWall'); if (!wall) return; const behavior = smooth && !document.body.classList.contains('reduce-motion') ? 'smooth' : 'auto';
-    const row = t.parentNode && t.parentNode.classList.contains('ach-shelf-row') ? t.parentNode : null;
-    if (row) { const l = t.offsetLeft - 10, r = t.offsetLeft + t.offsetWidth + 10; if (l < row.scrollLeft) row.scrollTo({ left: Math.max(0, l), behavior }); else if (r > row.scrollLeft + row.clientWidth) row.scrollTo({ left: r - row.clientWidth, behavior }); }
-    const box = row ? row.parentNode : t; let top = box.offsetTop; const bot = box.offsetTop + box.offsetHeight;
-    let h = box.previousElementSibling; while (h && !h.classList.contains('ach-sec')) h = h.previousElementSibling;
-    if (h && top - h.offsetTop < t.offsetHeight * 1.6) top = h.offsetTop;
-    const to = top - 6 < wall.scrollTop ? top - 6 : bot + 10 > wall.scrollTop + wall.clientHeight ? bot + 10 - wall.clientHeight : null;
-    if (to != null) wall.scrollTo({ top: Math.max(0, to), behavior });
-  }
-  // the card: what the badge wall can't say
-  function achCard() {
-    const c = $('achCard'), a = achItems[achSel]; if (!c) return; if (!a) { c.hidden = true; return; } c.hidden = false;
-    if (c._a === a) return; c._a = a; const tier = AG.tier(a.rarity), type = AG.type(a.type), worth = achWorth(ach);
-    c.dataset.tier = tier ? tier[0] : ''; c.classList.toggle('locked', !a.earned);
-    const big = c.querySelector('.ach-big'); big.onerror = () => { big.onerror = null; big.src = AG.TROPHY(a.earned); }; big.src = AG.img(a);
-    c.querySelector('.ach-card-t').textContent = a.title; c.querySelector('.ach-card-d').textContent = a.desc || '';
-    c.querySelector('.ach-tier').textContent = tier ? tier[1] : '';
-    const tg = c.querySelector('.ach-tags'); tg.innerHTML = ''; if (type) tg.append(el('span', 'ach-tag ' + type[0], type[1]));
+    const t = achTiles[achSel];
+    if (t) { t.classList.add('sel'); try { t.scrollIntoView({ block: 'nearest' }); } catch {} }
+    achShown = achSel;
+    const c = $('achCard'), a = achItems[achSel];
+    if (!c || !a) { if (c) c.hidden = true; return; }
+    c.hidden = false;
+    const worth = achWorth(ach);
+    c.querySelector('.ach-big').src = AG.img(a);
+    c.querySelector('.ach-card-t').textContent = a.title;
+    c.querySelector('.ach-card-d').textContent = a.desc || '';
     const f = c.querySelector('.ach-facts'); f.innerHTML = '';
-    [[worth[0], worth[1](a)], ['Players', a.rarity != null ? a.rarity + '%' : '—'], ['Status', a.earned ? 'Unlocked' + (a.hardcore ? ' · hardcore' : '') : 'Locked']].forEach(([k, v]) => { const d = el('div'); d.append(el('small', '', k), el('b', '', v)); f.append(d); });
-    c.querySelector('.ach-when').textContent = a.earned && a.date ? 'Unlocked ' + AG.date(a.date) : '';
+    [[worth[0], worth[1](a)], ['Raridade', a.rarity != null ? a.rarity + '%' : '—'], ['Status', a.earned ? 'Desbloqueada' : 'Bloqueada']].forEach(([k, v]) => {
+      const d = domEl('div'); d.append(domEl('small', '', k), domEl('b', '', v)); f.append(d);
+    });
   }
-  function achMove(d) { const n = AG.nearest(achTiles, achSel, d); if (n < 0) return; achSel = n; achSelect(true); cue('tick', { dir: d }); }
-  function achSide(d) { if (!achItems.length) return; const n = Math.max(0, Math.min(achItems.length - 1, achSel + d)); if (n === achSel) return; achSel = n; achSelect(true); cue('tick', { dir: d }); }
-  function achTab(d) { const i = AG.TABS.findIndex(t => t[0] === achFilter), n = Math.max(0, Math.min(AG.TABS.length - 1, i + d)); if (n === i) return; achFilter = AG.TABS[n][0]; achWall(false); cue('tick', { dir: d > 0 ? 1 : -1 }); }
-  // Order → Rarity → Points; the one you were on stays selected, wherever it moved to
-  function achSortStep() { const i = AG.SORTS.findIndex(s => s[0] === achSort), keep = achItems[achSel]; achSort = AG.SORTS[(i + 1) % AG.SORTS.length][0]; achWall(false);
-    const j = keep ? achItems.indexOf(keep) : -1; if (j > 0) { achSel = j; achSelect(false); } cue('tick', { dir: 1 }); }
   function achPress(btn, down) {
     if (!down) return;
     if (btn === 'b') return leaveAch();
     if (btn === 'home' || btn === 'start') return close('resume');
     if (achState !== 'ok') { if (btn === 'a' && achState === 'err') achLoad(true); return; }
-    if (btn === 'up') achMove(-1); else if (btn === 'down') achMove(1);
-    else if (btn === 'left') achSide(-1); else if (btn === 'right') achSide(1);
-    else if (btn === 'y') achSortStep();
-    else if (btn === 'lb') achTab(-1); else if (btn === 'rb') achTab(1);
+    if (btn === 'up') { const n = AG.nearest(achTiles, achSel, -1); if (n >= 0) { achSel = n; achSelect(); cue('tick', { dir: -1 }); } }
+    else if (btn === 'down') { const n = AG.nearest(achTiles, achSel, 1); if (n >= 0) { achSel = n; achSelect(); cue('tick', { dir: 1 }); } }
+    else if (btn === 'left') { achSel = Math.max(0, achSel - 1); achSelect(); cue('tick', { dir: -1 }); }
+    else if (btn === 'right') { achSel = Math.min(achItems.length - 1, achSel + 1); achSelect(); cue('tick', { dir: 1 }); }
+    else if (btn === 'y') { const i = AG.SORTS.findIndex(s => s[0] === achSort); achSort = AG.SORTS[(i + 1) % AG.SORTS.length][0]; achWall(false); }
+    else if (btn === 'lb' || btn === 'rb') {
+      const i = AG.TABS.findIndex(t => t[0] === achFilter);
+      const n = Math.max(0, Math.min(AG.TABS.length - 1, i + (btn === 'rb' ? 1 : -1)));
+      achFilter = AG.TABS[n][0]; achWall(false);
+    }
   }
 
-  function choose(id) {
-    if (!open) return; cancelHold();
-    if (id === 'ach') return enterAch();
-    if (id === 'power') return enterPower();
-    if (id === 'back') return leavePower();
-    close(id);
-  }
-  // once the closing cue has played, the menu's audio fades and sleeps (it ran for the whole game otherwise); a cue wakes it
-  let sndT = 0;
-  function close(action) { if (!open) return; cancelHold(); cue(!action || action === 'resume' || action === 'quit' ? 'back' : 'open'); open = false; inPower = false; document.body.classList.remove('open'); clearInterval(clockT); api.act(action || 'resume');
-    clearTimeout(sndT); sndT = setTimeout(() => { if (!open && window.Sound && Sound.fadeOut) { try { Sound.fadeOut(400); } catch {} } }, 900); }
-
+  // ---------- Main Event Listeners (IPC + Gamepad + Mouse) ----------
   api.onOpen(d => {
-    info = d || {}; main = (info.actions && info.actions.length ? info.actions : ['resume', 'quit']); power = info.power || ['sleep', 'restart', 'shutdown'];
-    items = main; inPower = false; sel = 0; cancelHold(); // a hold still filling from the last time must not fire in this one
-    achReset(); if (info.inGame && info.ach) addAch(); // (beta.14) Achievements, for a game that has some
-    ptr = null; document.body.classList.remove('pointer');
-    document.documentElement.style.setProperty('--accent', info.accent || '#9d8cff');
-    document.body.classList.toggle('layout-center', info.layout === 'center'); document.body.classList.toggle('layout-side', info.layout !== 'center');
-    document.body.classList.toggle('is-paused', !!info.paused); document.body.classList.toggle('shelf', !info.inGame);
-    { let rm = false; try { rm = info.reduceMotion === true || (info.reduceMotion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch {} document.body.classList.toggle('reduce-motion', rm); } // (beta.12) Boxshelf's own Reduce motion
-    $('cover').src = info.cover || ''; $('cover').parentNode.style.display = info.cover ? '' : 'none';
-    $('sys').textContent = info.system || ''; $('title').textContent = info.title || (info.inGame ? 'Now playing' : 'Home'); $('time').textContent = info.subtitle || '';
-    render(); tick(); clearInterval(clockT); clockT = setInterval(tick, 15000);
-    if (window.Sound && Sound.setSink && typeof info.audioOut === 'string') { try { Sound.setSink(info.audioOut); } catch {} } // Settings → Sound → Output device, when passed
-    if (info.inGame && info.sound && window.Sound) { try { Sound.set({ enabled: info.sound.enabled !== false, theme: info.sound.theme, volume: info.sound.volume, boot: info.sound.boot }); } catch {} }
-    cue('panel');
-    open = true; requestAnimationFrame(() => document.body.classList.add('open'));
+    info = d || {};
+    open = true;
+    activeTab = 'home'; // Always open on Início tab as requested!
+    subView = null;
+    parentSelMemory = {};
+    sel = 0;
+    cancelHold();
+    stopRepeat();
+    achReset();
+
+    if (window.Sound && Sound.configure && info.sound) Sound.configure(info.sound);
+    document.body.classList.remove('pointer');
+    let rm = false;
+    try { rm = info.reduceMotion === true || (info.reduceMotion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch {}
+    document.body.classList.toggle('reduce-motion', rm);
+
+    updateClockAndStatus();
+    clearInterval(clockT);
+    clockT = setInterval(updateClockAndStatus, 10000);
+    syncPerfTimer();
+
+    render();
+    requestAnimationFrame(() => document.body.classList.add('open'));
+    cue('open');
+
+    // Hydrate live Windows Audio, Bluetooth, Network, Recent Games & Captures
+    refreshState({ force: true });
   });
-  // controller buttons from the main process (XInput helper): up/down/left/right/a/b/start/home (beta.14: y/lb/rb too, for
-  // Achievements), with down/up for A.
-  // 'ok' / 'cancel' are the same as a / b but never swapped (keyboard Enter / Esc: they mean select / back on any setting).
+
+  api.onPaused && api.onPaused(p => {
+    if (info) info.paused = !!p;
+    if (open && activeTab === 'home' && !subView) render();
+  });
+
+  api.onAch && api.onAch(d => {
+    if (!info || !d || !d.ach) return;
+    Object.assign(info, d);
+    if (open && activeTab === 'home' && !subView) render();
+  });
+
+  api.onToast(msg => showToast(msg));
+
   api.onButton(({ btn, down }) => {
     if (!open) return;
-    if (down) document.body.classList.remove('pointer'); // (beta.14: a controller in use again hides the mouse pointer)
-    if (swapAB()) btn = btn === 'a' ? 'b' : btn === 'b' ? 'a' : btn;
-    press(btn === 'ok' ? 'a' : btn === 'cancel' ? 'b' : btn, down);
-  });
-  // The window only has the keyboard while it's open over a media app (the menu takes the focus there): Enter / Esc and the
-  // arrows work like on the shelf, instead of nothing at all
-  // (beta.14: S sorts and Q / E switch tabs in Achievements, as on the shelf)
-  const KEY = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b', Home: 'home', s: 'y', S: 'y', q: 'lb', Q: 'lb', e: 'rb', E: 'rb' };
-  addEventListener('keydown', e => { const b = KEY[e.key]; if (!b || !open) return; e.preventDefault(); document.body.classList.remove('pointer'); if (e.repeat && !/^Arrow/.test(e.key)) return; press(b, true); });
-  addEventListener('keyup', e => { const b = KEY[e.key]; if (b === 'a' && open) press(b, false); });
-  function press(btn, down) {
-    if (inAch) return achPress(btn, down);
-    const centre = document.body.classList.contains('layout-center') && !inPower;
-    if (down && (btn === 'up' || (centre && btn === 'left'))) move(centre && btn === 'up' ? -3 : -1);
-    else if (down && (btn === 'down' || (centre && btn === 'right'))) move(centre && btn === 'down' ? 3 : 1);
-    else if (btn === 'a') {
-      const id = items[sel];
-      if (HOLD.has(id)) { if (down) { holdStart = performance.now(); cancelAnimationFrame(holdT); holdT = requestAnimationFrame(holdLoop); } else cancelHold(); }
-      else if (down) choose(id);
+    const raw = (btn === 'ok' || btn === 'cancel')
+      ? btn
+      : swapAB() ? (btn === 'a' ? 'b' : btn === 'b' ? 'a' : btn) : btn;
+    const norm = raw === 'ok' ? 'a' : raw === 'cancel' ? 'b' : raw;
+
+    if (subView === 'ach') {
+      achPress(norm, down);
+      return;
     }
-    else if (down && btn === 'b') { if (inPower) leavePower(); else close('resume'); }
-    else if (down && (btn === 'home' || btn === 'start')) close('resume');
-  }
-  if (api.onPaused) api.onPaused(p => { if (!info || !info.inGame) return; info.paused = !!p; document.body.classList.toggle('is-paused', !!p); if (open && !inAch) render(); }); /* the pause lands a moment after the menu appears */
-  // (beta.14) main found the game has achievements after the menu opened (it asks the first time the menu opens over a game)
-  if (api.onAch) api.onAch(d => { if (!info || !info.inGame || !d || !d.ach) return; info.ach = true; info.achLabel = d.achLabel; info.achSrc = d.achSrc; addAch(); if (open && !inPower && !inAch) render(); });
 
-  // (beta.14) mouse and touch (main lets them reach the menu while it's open): a tap chooses (Quit, Restart… still want it
-  // held, as A does), a tap on a prompt along the bottom does what it says, a tap beside the panel or a right-click is B.
-  // The pointer shows once the mouse really moves, and hides again on any button.
-  let ptr = null, ptrHold = false;
-  const itemEls = () => [...$('items').querySelectorAll('.item')];
-  addEventListener('pointermove', e => { if (!open || e.pointerType !== 'mouse') return; if (!ptr) { ptr = { x: e.clientX, y: e.clientY }; return; } if (Math.abs(e.clientX - ptr.x) + Math.abs(e.clientY - ptr.y) > 6) document.body.classList.add('pointer'); });
-  $('items').addEventListener('pointerdown', e => {
-    if (!open || inAch || e.button > 0) return; const i = itemEls().indexOf(e.target.closest('.item')); if (i < 0) return;
-    if (i !== sel) { sel = i; cancelHold(); itemEls().forEach((x, j) => x.classList.toggle('sel', j === sel)); cue('tick', { dir: 1 }); }
-    if (HOLD.has(items[sel])) { ptrHold = true; press('a', true); }
+    if (!down) {
+      if (norm === 'a') activateCurrent(false);
+      if (norm === 'up' || norm === 'down' || norm === 'left' || norm === 'right') stopRepeat(norm);
+      return;
+    }
+
+    if (norm === 'home') return close('resume');
+    if (norm === 'lb') return switchTab(-1);
+    if (norm === 'rb') return switchTab(1);
+    if (norm === 'b') {
+      if (subView) return leaveSubView();
+      return close('resume');
+    }
+    if (norm === 'up') return startRepeat('up', () => moveSel(-1));
+    if (norm === 'down') return startRepeat('down', () => moveSel(1));
+    if (norm === 'left') {
+      if (rows[sel] && rows[sel].kind === 'volume') return startRepeat('left', () => stepHorizontal(-1));
+      return;
+    }
+    if (norm === 'right') {
+      if (rows[sel] && rows[sel].kind === 'volume') return startRepeat('right', () => stepHorizontal(1));
+      if (rows[sel] && rows[sel].chevron && rows[sel].onChoose) return rows[sel].onChoose();
+      return;
+    }
+    if (norm === 'a') return activateCurrent(true);
+    if (norm === 'y') return triggerFpsOverlay(); // Quick shortcut: Y toggles FPS from anywhere in Guide!
   });
-  const ptrUp = () => { if (ptrHold) { ptrHold = false; if (open && !inAch) press('a', false); } };
-  addEventListener('pointerup', ptrUp); addEventListener('pointercancel', ptrUp);
-  $('items').addEventListener('click', e => {
+
+  // ---------- Mouse & Touch Support ----------
+  let ptrPos = null;
+  let draggingVol = false;
+
+  addEventListener('pointermove', e => {
     if (!open) return;
-    if (inAch) {
-      const tb = e.target.closest('[data-tab]'); if (tb) { if (tb.dataset.tab !== achFilter && ach) { achFilter = tb.dataset.tab; achWall(false); cue('tick', { dir: 1 }); } return; }
-      const r = e.target.closest('.ach'); if (r && +r.dataset.i !== achSel) { achSel = +r.dataset.i; achSelect(false); cue('tick', { dir: 1 }); } return; }
-    const i = itemEls().indexOf(e.target.closest('.item')); if (i >= 0 && i === sel && !HOLD.has(items[sel])) choose(items[sel]);
+    if (!ptrPos) { ptrPos = [e.clientX, e.clientY]; return; }
+    if (Math.hypot(e.clientX - ptrPos[0], e.clientY - ptrPos[1]) > 4) {
+      document.body.classList.add('pointer');
+    }
+    if (draggingVol) {
+      const track = document.querySelector('.vol-track');
+      if (track) {
+        const r = track.getBoundingClientRect();
+        const pct = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))) * 100);
+        sys.audio.volume = pct;
+        if (pct > 0) sys.audio.muted = false;
+        updateVolumeDomOnly();
+        clearTimeout(volDebounceT);
+        volDebounceT = setTimeout(() => { if (guideApi) guideApi.setVolume(pct).catch(() => {}); }, 35);
+      }
+    }
   });
-  $('foot').addEventListener('click', e => { const s = e.target.closest('[data-b]'); if (!s || !open) return; const b = s.dataset.b; if (b === 'a' && !inAch && HOLD.has(items[sel])) return; if (b === 'tabs') { if (inAch && ach) achTab(achFilter === 'locked' ? -2 : 1); return; } press(b, true); if (b === 'a') press('a', false); });
-  $('dim').addEventListener('click', () => { if (open) press('b', true); });
-  addEventListener('contextmenu', e => { e.preventDefault(); if (open) press('b', true); });
 
-  api.onToast(text => { const t = $('toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); });
+  addEventListener('pointerup', () => {
+    draggingVol = false;
+    if (holdT) cancelHold();
+  });
+
+  $('dim').addEventListener('click', () => {
+    if (open) close('resume');
+  });
+
+  $('btnLb').addEventListener('click', () => { if (open) switchTab(-1); });
+  $('btnRb').addEventListener('click', () => { if (open) switchTab(1); });
+
+  $('guideTabs').addEventListener('click', e => {
+    const b = e.target.closest('.gtab');
+    if (b && b.dataset.tab) switchTab(b.dataset.tab);
+  });
+
+  $('bladeBody').addEventListener('pointerdown', e => {
+    if (!open) return;
+    const volTrack = e.target.closest('[data-vol-track]');
+    if (volTrack) {
+      const itemEl = volTrack.closest('[data-idx]');
+      if (itemEl) { sel = Number(itemEl.dataset.idx); syncSelectionDom(false); }
+      draggingVol = true;
+      const r = volTrack.getBoundingClientRect();
+      const pct = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))) * 100);
+      sys.audio.volume = pct;
+      if (pct > 0) sys.audio.muted = false;
+      updateVolumeDomOnly();
+      if (guideApi) guideApi.setVolume(pct).catch(() => {});
+      return;
+    }
+
+    const rowEl = e.target.closest('[data-idx]');
+    if (rowEl) {
+      const idx = Number(rowEl.dataset.idx);
+      sel = idx;
+      syncSelectionDom(false);
+      const cur = rows[idx];
+      if (cur && cur.hold) {
+        activateCurrent(true);
+      }
+    }
+  });
+
+  $('bladeBody').addEventListener('click', e => {
+    if (!open || draggingVol) return;
+    if (e.target.closest('[data-vol-track]')) return;
+
+    const achTile = e.target.closest('.ach');
+    if (achTile && subView === 'ach') {
+      achSel = Number(achTile.dataset.i) || 0;
+      achSelect();
+      return;
+    }
+    const achTabBtn = e.target.closest('.ach-tab');
+    if (achTabBtn && subView === 'ach') {
+      achFilter = achTabBtn.dataset.tab;
+      achWall(false);
+      return;
+    }
+
+    const rowEl = e.target.closest('[data-idx]');
+    if (!rowEl) return;
+    const idx = Number(rowEl.dataset.idx);
+    sel = idx;
+    syncSelectionDom(false);
+    const cur = rows[idx];
+    if (!cur || cur.hold) return;
+    if (cur.onChoose) cur.onChoose();
+  });
+
+  $('foot').addEventListener('click', e => {
+    const p = e.target.closest('[data-b]');
+    if (!p || !open) return;
+    const b = p.dataset.b;
+    if (b === 'home') close('resume');
+    else if (b === 'b') { if (subView) leaveSubView(); else close('resume'); }
+    else if (b === 'a') activateCurrent(true);
+  });
 })();

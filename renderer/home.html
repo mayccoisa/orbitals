@@ -1,32 +1,43 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' bsfile: data: https://media.retroachievements.org https://shared.cloudflare.steamstatic.com https://cdn.cloudflare.steamstatic.com">
-<title>Boxshelf Home</title>
+<title>Meu Hub Guide</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="home.css">
 </head>
 <body class="layout-side">
-  <!-- The in-game Home menu. A transparent, non-focusable window over the running emulator: the game keeps focus
-       (so it stays fullscreen and gets the hotkeys Boxshelf sends), and the controller arrives from the main
-       process. -->
+  <!-- Transparent, non-focus-stealing Xbox-style Guide overlay: works over fullscreen games AND over all 3 Meu Hub layouts -->
   <div class="dim" id="dim"></div>
-  <aside class="panel" id="panel" aria-label="Home menu">
-    <div class="top"><span class="brand">Boxshelf</span><span class="clock" id="clock"></span></div>
-    <div class="now">
-      <div class="cover"><img id="cover" alt=""></div>
-      <div class="meta">
-        <div class="sys" id="sys"></div>
-        <div class="title" id="title"></div>
-        <div class="time" id="time"></div>
+
+  <div class="guide-shell" id="guideShell" aria-label="Menu Guia">
+    <!-- Top Square Tabs Bar (Xbox Compact Guide style: LB + 5 square icon tabs + RB + status/clock) -->
+    <header class="guide-tabs-bar" id="guideTabsBar">
+      <button type="button" class="bumper-pill" id="btnLb" tabindex="-1" title="Aba anterior (LB)">LB</button>
+      <div class="guide-tabs" id="guideTabs" role="tablist"></div>
+      <button type="button" class="bumper-pill" id="btnRb" tabindex="-1" title="Próxima aba (RB)">RB</button>
+      <div class="guide-top-status">
+        <span class="status-dot" id="topBtBadge" title="Bluetooth"></span>
+        <span class="clock" id="clock">--:--</span>
       </div>
-    </div>
-    <div class="paused" id="paused"><i></i>Game paused</div>
-    <nav class="items" id="items" role="menu"></nav>
-    <div class="foot" id="foot"></div>
-  </aside>
+    </header>
+
+    <!-- Main Rounded Dark Blade Card -->
+    <aside class="panel" id="panel">
+      <div class="blade-header" id="bladeHeader">
+        <span class="blade-title" id="bladeTitle">Início</span>
+        <span class="blade-sub" id="bladeSub"></span>
+      </div>
+
+      <div class="blade-body" id="bladeBody" role="menu"></div>
+
+      <footer class="foot" id="foot"></footer>
+    </aside>
+  </div>
+
   <div class="toast" id="toast"></div>
+
   <script src="songs.js"></script>
   <script src="sound.js"></script>
   <script src="achgroup.js"></script>

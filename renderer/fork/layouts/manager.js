@@ -1,0 +1,982 @@
+'use strict';
+// [FORK] Layout Manager — orchestrates custom layouts (Layout 1/2/3), original 3D shelf,
+// unified tools across all layouts, side-by-side visual layout selector, universal modal
+// gamepad/keyboard spatial navigation, and strict input/scroll isolation.
+
+window.FORK_HUB = (() => {
+  const LAYOUTS = [
+    {
+      id: 'platform-hub',
+      badge: 'Layout 1',
+      name: 'Hub no Topo (Início + Plataformas)',
+      desc: 'Cabeçalho no topo para alternar entre Início (5 destaques + Voltar a jogar), Carrossel de Plataformas, Biblioteca, Notícias e Save Vault.'
+    },
+    {
+      id: 'recomp-hub',
+      badge: 'Layout 2',
+      name: 'Início (Recomp Hub)',
+      desc: 'Menu lateral com Início, 5 destaques rotativos, Voltar a jogar, Favoritos, Recentes, Notícias e Save Vault.'
+    },
+    {
+      id: 'shelf3d',
+      badge: 'Layout 3',
+      name: 'Prateleira 3D Original',
+      desc: 'A prateleira 3D original de caixas físicas do Boxshelf com Museu e inspeção de manuais.'
+    }
+  ];
+
+  const FOCUSABLE_SEL = 'button:not(:disabled), [data-lid], [data-plat], [data-game], [data-nidx], .rc-card, .fk-loc-card, input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
+
+  let activeMode = 'shelf3d';
+  let switcherEl = null;
+  let clockTimer = null;
+  let padCooldownUntil = 0;
+  let modalKeyShieldUntil = 0;
+  let modalPtrShieldUntil = 0;
+  let guideActive = false;
+  let cache = {
+    summary: null,
+    platformStats: {},
+    gameStats: {},
+    platformMeta: {}
+  };
+  let padState = { h: 0, v: 0, hT: 0, vT: 0, btns: {} };
+
+  const hubEl = () => document.getElementById('forkHub');
+  const bridge = () => window.BS_FORK_BRIDGE || null;
+  const forkApi = () => (window.boxshelf && window.boxshelf.fork) || null;
+  const isGuideBlocked = () => guideActive || !!(bridge() && bridge().isGuideBlocked && bridge().isGuideBlocked());
+
+  function isEditableControl(el) {
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName;
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (tag === 'INPUT') {
+      const t = String(el.type || 'text').toLowerCase();
+      return t !== 'checkbox' && t !== 'radio' && t !== 'button' && t !== 'submit' && t !== 'reset';
+    }
+    return !!el.isContentEditable;
+  }
+
+  function syncPadState(gp, cooldownUntil) {
+    if (gp && gp.buttons) {
+      for (let i = 0; i < gp.buttons.length; i++) {
+        padState.btns[i] = !!(gp.buttons[i] && gp.buttons[i].pressed);
+      }
+    }
+    padState.h = 0;
+    padState.v = 0;
+    if (cooldownUntil) padCooldownUntil = Math.max(padCooldownUntil, cooldownUntil);
+  }
+
+  function setGuideActive(on) {
+    guideActive = !!on;
+    const now = performance.now();
+    padState.h = 0;
+    padState.v = 0;
+    padCooldownUntil = Math.max(padCooldownUntil, now + (on ? 500 : 450));
+    if (!on) {
+      modalKeyShieldUntil = Math.max(modalKeyShieldUntil, now + 380);
+      modalPtrShieldUntil = Math.max(modalPtrShieldUntil, now + 240);
+    }
+  }
+
+  function getTopModal() {
+    const list = document.querySelectorAll('.fk-modal-backdrop');
+    return list.length ? list[list.length - 1] : null;
+  }
+
+  function isOpen() {
+    const el = hubEl();
+    return !!(el && el.classList.contains('open'))
+      || !!(window.FORK_ACTIVITY && window.FORK_ACTIVITY.isOpen())
+      || !!switcherEl
+      || !!getTopModal();
+  }
+
+  // ---------- Universal Spatial Focus Navigation (for all modals & Recomp Hub) ----------
+
+  function getFocusable(container) {
+    if (!container) return [];
+    const nodes = [...container.querySelectorAll(FOCUSABLE_SEL)];
+    return nodes.filter(el => {
+      if (el.offsetParent === null) return false;
+      if (el.closest && el.closest('.fk-loc-card-overlay')) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 4 && r.height > 4;
+    });
+  }
+
+  function setPadFocus(container, el) {
+    if (!container || !el) return;
+    container.querySelectorAll('.fk-pad-focus').forEach(n => n.classList.remove('fk-pad-focus'));
+    el.classList.add('fk-pad-focus');
+    try {
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    } catch {}
+  }
+
+  function ensureInitialFocus(container) {
+    if (!container) return null;
+    const existing = container.querySelector('.fk-pad-focus');
+    if (existing && existing.offsetParent !== null) return existing;
+    const items = getFocusable(container);
+    if (!items.length) return null;
+    const preferred =
+      container.querySelector('.fk-layout-opt.active') ||
+      container.querySelector('.fk-modal-body .fk-btn.primary') ||
+      container.querySelector('.fk-modal-body button:not(:disabled)') ||
+      container.querySelector('.rc-cta-primary') ||
+      items[0];
+    const target = items.includes(preferred) ? preferred : items[0];
+    setPadFocus(container, target);
+    return target;
+  }
+
+  function moveFocusIn(container, dir) {
+    const items = getFocusable(container);
+    if (!items.length) return false;
+    let cur = container.querySelector('.fk-pad-focus');
+    if (!cur || !items.includes(cur)) {
+      ensureInitialFocus(container);
+      return true;
+    }
+
+    const cr = cur.getBoundingClientRect();
+    const cx = cr.left + cr.width / 2;
+    const cy = cr.top + cr.height / 2;
+
+    let best = null;
+    let bestScore = Infinity;
+
+    for (const el of items) {
+      if (el === cur) continue;
+      const r = el.getBoundingClientRect();
+      const ex = r.left + r.width / 2;
+      const ey = r.top + r.height / 2;
+      const dx = ex - cx;
+      const dy = ey - cy;
+
+      let primary = 0;
+      let perp = 0;
+      if (dir === 'right') { if (dx <= 6) continue; primary = dx; perp = Math.abs(dy); }
+      else if (dir === 'left') { if (dx >= -6) continue; primary = -dx; perp = Math.abs(dy); }
+      else if (dir === 'down') { if (dy <= 6) continue; primary = dy; perp = Math.abs(dx); }
+      else if (dir === 'up') { if (dy >= -6) continue; primary = -dy; perp = Math.abs(dx); }
+
+      const score = primary + perp * 2.4;
+      if (score < bestScore) {
+        bestScore = score;
+        best = el;
+      }
+    }
+
+    if (!best) {
+      const idx = items.indexOf(cur);
+      const step = (dir === 'right' || dir === 'down') ? 1 : -1;
+      const nextIdx = idx + step;
+      if (nextIdx >= 0 && nextIdx < items.length) best = items[nextIdx];
+    }
+
+    if (best && best !== cur) {
+      setPadFocus(container, best);
+      return true;
+    }
+    return false;
+  }
+
+  function activateFocused(container) {
+    const cur = ensureInitialFocus(container);
+    if (!cur) return false;
+    if (cur.tagName === 'INPUT' || cur.tagName === 'TEXTAREA' || cur.tagName === 'SELECT') {
+      cur.focus();
+      if (cur.type === 'checkbox') cur.click();
+    } else {
+      cur.click();
+    }
+    return true;
+  }
+
+  function scrollModalBy(modal, dy) {
+    if (!modal || !dy) return;
+    const body = modal.querySelector('.fk-modal-body');
+    if (body) body.scrollTop += dy;
+  }
+
+  function closeModal(backdrop) {
+    if (!backdrop) return;
+    const now = performance.now();
+    padCooldownUntil = Math.max(padCooldownUntil, now + 360);
+    modalKeyShieldUntil = Math.max(modalKeyShieldUntil, now + 340);
+    modalPtrShieldUntil = Math.max(modalPtrShieldUntil, now + 200);
+    padState.h = 0;
+    padState.v = 0;
+    if (document.activeElement && backdrop.contains(document.activeElement) && document.activeElement.blur) {
+      try { document.activeElement.blur(); } catch {}
+    }
+    if (backdrop === switcherEl) {
+      closeLayoutSwitcher();
+    } else if (typeof backdrop._fkClose === 'function') {
+      backdrop._fkClose();
+    } else {
+      backdrop.remove();
+    }
+    bridge() && bridge().playSfx && bridge().playSfx('back');
+  }
+
+  // Watch modal mount/unmount so ANY modal close (even internal buttons) arms input shields & blurs stale DOM focus
+  function installModalIsolation() {
+    if (!document.body || installModalIsolation._done) return;
+    installModalIsolation._done = true;
+    const mo = new MutationObserver(muts => {
+      let addedModal = null;
+      let removedModal = false;
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n && n.nodeType === 1 && n.classList && n.classList.contains('fk-modal-backdrop')) addedModal = n;
+        }
+        for (const n of m.removedNodes) {
+          if (n && n.nodeType === 1 && n.classList && n.classList.contains('fk-modal-backdrop')) removedModal = true;
+        }
+      }
+      const now = performance.now();
+      if (addedModal) {
+        if (document.activeElement && !addedModal.contains(document.activeElement) && document.activeElement.blur) {
+          try { document.activeElement.blur(); } catch {}
+        }
+        padCooldownUntil = Math.max(padCooldownUntil, now + 240);
+        padState.h = 0;
+        padState.v = 0;
+        ensureInitialFocus(addedModal);
+      }
+      if (removedModal) {
+        if (document.activeElement && (!document.body.contains(document.activeElement) || document.activeElement.tagName === 'BUTTON') && document.activeElement.blur) {
+          try { document.activeElement.blur(); } catch {}
+        }
+        padCooldownUntil = Math.max(padCooldownUntil, now + 360);
+        modalKeyShieldUntil = Math.max(modalKeyShieldUntil, now + 340);
+        modalPtrShieldUntil = Math.max(modalPtrShieldUntil, now + 200);
+        padState.h = 0;
+        padState.v = 0;
+        const nextTop = getTopModal();
+        if (nextTop) ensureInitialFocus(nextTop);
+      }
+    });
+    mo.observe(document.body, { childList: true });
+  }
+  if (document.body) installModalIsolation();
+  else document.addEventListener('DOMContentLoaded', installModalIsolation, { once: true });
+
+  // Strict scroll & pointer isolation: when Guide or any modal is open, nothing leaks to screens underneath
+  document.addEventListener('wheel', e => {
+    if (isGuideBlocked()) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    const top = getTopModal();
+    if (!top) return;
+    if (!top.contains(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    const scrollable = e.target.closest && e.target.closest('.fk-modal-body, .fk-session-list');
+    if (!scrollable) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, { passive: false, capture: true });
+
+  for (const ev of ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu']) {
+    document.addEventListener(ev, e => {
+      if (isGuideBlocked() || performance.now() < modalPtrShieldUntil) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      const top = getTopModal();
+      if (top && !top.contains(e.target)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  }
+
+  document.addEventListener('keyup', e => {
+    if (isGuideBlocked() || performance.now() < modalKeyShieldUntil) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    const top = getTopModal();
+    if (top) {
+      const typing = isEditableControl(document.activeElement) && top.contains(document.activeElement);
+      if (!typing && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }
+  }, true);
+
+  // ---------- Data Refresh & Shared Context ----------
+
+  async function refreshData() {
+    const api = forkApi();
+    if (!api) return;
+    try {
+      const [sum, pStats, gStats, pMeta] = await Promise.all([
+        api.activitySummary(),
+        api.activityByPlatform(),
+        api.activityAllGames(),
+        api.platformMetaGet()
+      ]);
+      cache.summary = sum || null;
+      cache.platformStats = pStats || {};
+      cache.gameStats = gStats || {};
+      cache.platformMeta = (pMeta && pMeta.meta) || {};
+    } catch {}
+    if (activeMode !== 'shelf3d') renderActive();
+  }
+
+  function buildSplitPlatforms() {
+    const raw = (bridge() && bridge().getShelves ? bridge().getShelves() : []) || [];
+    const out = [];
+    const STORE_DEF = {
+      steam: { id: 'steam', name: 'Steam' },
+      epic: { id: 'epic', name: 'Epic Games' },
+      gog: { id: 'gog', name: 'GOG Galaxy' },
+      ubisoft: { id: 'ubisoft', name: 'Ubisoft Connect' },
+      ea: { id: 'ea', name: 'EA App' },
+      xbox: { id: 'xboxpc', name: 'Xbox / Game Pass' },
+      battlenet: { id: 'battlenet', name: 'Battle.net' }
+    };
+
+    for (const sh of raw) {
+      if (!sh || sh.id === 'home' || !Array.isArray(sh.games) || !sh.games.length) continue;
+      if (sh.id === 'pc') {
+        const buckets = new Map();
+        for (const g of sh.games) {
+          if (!g || g.kind === 'random') continue;
+          const src = String(g.source || 'steam').toLowerCase();
+          const def = STORE_DEF[src] || { id: 'steam', name: 'Steam' };
+          if (!buckets.has(def.id)) {
+            buckets.set(def.id, { id: def.id, kind: 'steam', name: def.name, games: [], _realShelf: sh });
+          }
+          buckets.get(def.id).games.push(g);
+        }
+        const order = ['steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet'];
+        for (const k of order) {
+          const b = buckets.get(k);
+          if (b && b.games.length) out.push(b);
+        }
+        for (const [k, b] of buckets.entries()) {
+          if (!order.includes(k) && b.games.length) out.push(b);
+        }
+      } else {
+        out.push(sh);
+      }
+    }
+    return out;
+  }
+
+  function openTool(toolId, opts = {}) {
+    const hubVisible = !!(hubEl() && hubEl().classList.contains('open'));
+    if (toolId === 'activity') {
+      if (activeMode === 'platform-hub' && hubVisible && window.FORK_LAYOUT_PLATFORM_HUB) {
+        window.FORK_LAYOUT_PLATFORM_HUB.setMod('activity');
+      } else if (activeMode === 'recomp-hub' && hubVisible && window.FORK_LAYOUT_RECOMP_HUB) {
+        window.FORK_LAYOUT_RECOMP_HUB.setTab('activity');
+      } else if (window.FORK_ACTIVITY) {
+        window.FORK_ACTIVITY.open(opts);
+      }
+      return;
+    }
+    if (toolId === 'store') {
+      if (activeMode === 'platform-hub' && hubVisible && window.FORK_LAYOUT_PLATFORM_HUB) {
+        window.FORK_LAYOUT_PLATFORM_HUB.setMod('store', opts && opts.tab);
+      } else if (activeMode === 'recomp-hub' && hubVisible && window.FORK_LAYOUT_RECOMP_HUB) {
+        window.FORK_LAYOUT_RECOMP_HUB.setTab('store', opts && opts.tab);
+      } else if (window.FORK_STORE && window.FORK_STORE.openModal) {
+        window.FORK_STORE.openModal(opts && opts.tab);
+      }
+      return;
+    }
+    if (toolId === 'news') {
+      if (activeMode === 'platform-hub' && hubVisible && window.FORK_LAYOUT_PLATFORM_HUB) {
+        window.FORK_LAYOUT_PLATFORM_HUB.setMod('news');
+      } else if (activeMode === 'recomp-hub' && hubVisible && window.FORK_LAYOUT_RECOMP_HUB) {
+        window.FORK_LAYOUT_RECOMP_HUB.setTab('news');
+      } else if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openNewsModal) {
+        window.FORK_LAYOUT_RECOMP_HUB.openNewsModal(makeContext());
+      }
+      return;
+    }
+    if (toolId === 'saves') {
+      if (activeMode === 'platform-hub' && hubVisible && window.FORK_LAYOUT_PLATFORM_HUB) {
+        window.FORK_LAYOUT_PLATFORM_HUB.setMod('saves');
+      } else if (activeMode === 'recomp-hub' && hubVisible && window.FORK_LAYOUT_RECOMP_HUB) {
+        window.FORK_LAYOUT_RECOMP_HUB.setTab('saves');
+      } else if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openSavesModal) {
+        window.FORK_LAYOUT_RECOMP_HUB.openSavesModal(makeContext());
+      }
+      return;
+    }
+    if (toolId === 'captures') {
+      if (activeMode === 'platform-hub' && hubVisible && window.FORK_LAYOUT_PLATFORM_HUB) {
+        window.FORK_LAYOUT_PLATFORM_HUB.setMod('captures');
+      } else if (activeMode === 'recomp-hub' && hubVisible && window.FORK_LAYOUT_RECOMP_HUB) {
+        window.FORK_LAYOUT_RECOMP_HUB.setTab('captures');
+      } else if (window.FORK_CAPTURES && window.FORK_CAPTURES.openModal) {
+        window.FORK_CAPTURES.openModal();
+      }
+      return;
+    }
+    if (toolId === 'local') {
+      if (opts && opts.tab) {
+        if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal(opts.tab);
+      } else if (activeMode === 'platform-hub' && hubVisible && window.FORK_LAYOUT_PLATFORM_HUB) {
+        window.FORK_LAYOUT_PLATFORM_HUB.setMod('local');
+      } else if (activeMode === 'recomp-hub' && hubVisible && window.FORK_LAYOUT_RECOMP_HUB) {
+        window.FORK_LAYOUT_RECOMP_HUB.setTab('local');
+      } else if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) {
+        window.FORK_LOCAL_LIB.openModal('library');
+      }
+      return;
+    }
+    if (toolId === 'layouts') {
+      openLayoutSwitcher();
+      return;
+    }
+    if (toolId === 'settings') {
+      if (bridge()) {
+        closeVisualOnly();
+        bridge().openSettings();
+      }
+    }
+  }
+
+  function openGuide() {
+    if (bridge() && bridge().openGuide) bridge().openGuide();
+  }
+
+  function launchById(gameId) {
+    if (!gameId || !bridge() || !bridge().getShelves) return;
+    for (const sh of bridge().getShelves() || []) {
+      if (!sh || sh.id === 'home') continue;
+      const g = (sh.games || []).find(x => x && x.id === gameId);
+      if (g) {
+        closeVisualOnly();
+        bridge().launchGame(g, sh);
+        return;
+      }
+    }
+  }
+
+  function makeContext() {
+    return {
+      getShelves: () => (bridge() && bridge().getShelves ? bridge().getShelves() : []),
+      getStorePlatforms: () => buildSplitPlatforms(),
+      getConfig: () => (bridge() && bridge().getConfig ? bridge().getConfig() : null),
+      getCoverUrl: g => (bridge() && bridge().getCoverUrl ? bridge().getCoverUrl(g) : ''),
+      getSummary: () => cache.summary,
+      getPlatformStats: () => cache.platformStats,
+      getGameStats: () => cache.gameStats,
+      getPlatformMeta: () => cache.platformMeta,
+      savePlatformMeta: async (systemId, patch) => {
+        const api = forkApi();
+        if (!api) return;
+        const res = await api.platformMetaSave(systemId, patch);
+        if (res && res.meta) cache.platformMeta = res.meta;
+      },
+      pickPlatformImage: async (systemId, slot) => {
+        const api = forkApi();
+        if (!api || !api.platformMetaPickImage) return false;
+        const res = await api.platformMetaPickImage(systemId, slot);
+        if (res && res.ok && res.meta) { cache.platformMeta = res.meta; return true; }
+        return false;
+      },
+      clearPlatformImage: async (systemId, slot) => {
+        const api = forkApi();
+        if (!api || !api.platformMetaClearImage) return false;
+        const res = await api.platformMetaClearImage(systemId, slot);
+        if (res && res.ok && res.meta) { cache.platformMeta = res.meta; return true; }
+        return false;
+      },
+      playSfx: name => bridge() && bridge().playSfx && bridge().playSfx(name),
+      launchGame: (game, shelf) => {
+        if (!bridge()) return;
+        closeVisualOnly();
+        bridge().launchGame(game, shelf);
+      },
+      openDetails: (game, shelf) => {
+        if (!bridge()) return;
+        closeVisualOnly();
+        bridge().openDetails(game, shelf);
+      },
+      openSettings: () => {
+        if (!bridge()) return;
+        closeVisualOnly();
+        bridge().openSettings();
+      },
+      switchToShelf3D: (shelfId, gameId) => {
+        setLayout('shelf3d', true);
+        if (bridge() && shelfId) bridge().focusShelfGame(shelfId, gameId);
+      },
+      setLayout: id => setLayout(id, true),
+      toggleFavorite: gameId => bridge() && bridge().toggleFavorite && bridge().toggleFavorite(gameId),
+      openGuide,
+      openLayoutSwitcher,
+      openTool,
+      moveFocusIn
+    };
+  }
+
+  function renderActive() {
+    const el = hubEl();
+    if (!el || !el.classList.contains('open')) return;
+    if (activeMode === 'platform-hub' && window.FORK_LAYOUT_PLATFORM_HUB) {
+      if (window.FORK_LAYOUT_RECOMP_HUB) window.FORK_LAYOUT_RECOMP_HUB.unmount();
+      window.FORK_LAYOUT_PLATFORM_HUB.mount(el, makeContext());
+      return;
+    }
+    if (activeMode === 'recomp-hub' && window.FORK_LAYOUT_RECOMP_HUB) {
+      if (window.FORK_LAYOUT_PLATFORM_HUB) window.FORK_LAYOUT_PLATFORM_HUB.unmount();
+      window.FORK_LAYOUT_RECOMP_HUB.mount(el, makeContext());
+    }
+  }
+
+  function closeVisualOnly() {
+    const el = hubEl();
+    if (el) el.classList.remove('open');
+    if (window.FORK_LAYOUT_PLATFORM_HUB) window.FORK_LAYOUT_PLATFORM_HUB.unmount();
+    if (window.FORK_LAYOUT_RECOMP_HUB) window.FORK_LAYOUT_RECOMP_HUB.unmount();
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+  }
+
+  function setLayout(id, persist = true) {
+    if (!LAYOUTS.some(l => l.id === id)) id = 'shelf3d';
+    activeMode = id;
+    if (persist && bridge() && bridge().saveLayoutMode) {
+      bridge().saveLayoutMode(id);
+    }
+    const el = hubEl();
+    if (id === 'shelf3d') {
+      closeVisualOnly();
+      return;
+    }
+    if (el) {
+      el.classList.add('open');
+      el.setAttribute('aria-hidden', 'false');
+    }
+    refreshData().then(() => renderActive());
+    if (!clockTimer) {
+      clockTimer = setInterval(() => {
+        const c = el && el.querySelector('.fk-clock');
+        if (c) c.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }, 15000);
+    }
+  }
+
+  // ---------- Side-by-Side Layout Switcher with Live Visual Previews ----------
+
+  function previewMarkup(id) {
+    if (id === 'platform-hub') {
+      return `
+        <div class="fk-lp fk-lp-plat" aria-hidden="true">
+          <div class="fk-lp-hud">
+            <span class="fk-lp-dot"></span>
+            <span class="fk-lp-bar w40"></span>
+            <span class="fk-lp-pills"><i></i><i></i><i></i></span>
+          </div>
+          <div class="fk-lp-tiles">
+            <div class="fk-lp-tile" style="background:linear-gradient(150deg,#111827,#030712)"><span>PS2</span></div>
+            <div class="fk-lp-tile sel" style="background:linear-gradient(150deg,#e60012,#99000c)"><span>NSW</span><em>Iniciar</em></div>
+            <div class="fk-lp-tile" style="background:linear-gradient(150deg,#0066cc,#002b6b)"><span>PS4</span></div>
+            <div class="fk-lp-tile" style="background:linear-gradient(150deg,#1e3a8a,#0f172a)"><span>PC</span></div>
+          </div>
+          <div class="fk-lp-foot">
+            <span class="fk-lp-bar w35 tall"></span>
+            <span class="fk-lp-bar w65"></span>
+          </div>
+        </div>
+      `;
+    }
+    if (id === 'recomp-hub') {
+      return `
+        <div class="fk-lp fk-lp-recomp" aria-hidden="true">
+          <div class="fk-lp-rside">
+            <span class="fk-lp-rlogo"></span>
+            <span class="fk-lp-rnav on"></span>
+            <span class="fk-lp-rnav"></span>
+            <span class="fk-lp-rnav"></span>
+            <span class="fk-lp-rnav"></span>
+          </div>
+          <div class="fk-lp-rmain">
+            <div class="fk-lp-rhero">
+              <div class="fk-lp-rhero-txt">
+                <span class="fk-lp-bar w30 cyan"></span>
+                <span class="fk-lp-bar w60 tall"></span>
+                <span class="fk-lp-rcta"></span>
+              </div>
+              <div class="fk-lp-rcov"></div>
+            </div>
+            <div class="fk-lp-rrow">
+              <i></i><i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="fk-lp fk-lp-3d" aria-hidden="true">
+        <div class="fk-lp-3dcases">
+          <span class="c l2"></span>
+          <span class="c l1"></span>
+          <span class="c mid"></span>
+          <span class="c r1"></span>
+          <span class="c r2"></span>
+        </div>
+        <div class="fk-lp-3dplank"></div>
+      </div>
+    `;
+  }
+
+  function closeLayoutSwitcher() {
+    if (switcherEl) { switcherEl.remove(); switcherEl = null; }
+  }
+
+  function openLayoutSwitcher() {
+    if (switcherEl) return closeLayoutSwitcher();
+    switcherEl = document.createElement('div');
+    switcherEl.className = 'fk-modal-backdrop';
+    switcherEl._fkClose = closeLayoutSwitcher;
+    switcherEl.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    switcherEl.addEventListener('click', e => { if (e.target === switcherEl) closeLayoutSwitcher(); });
+    switcherEl.innerHTML = `
+      <div class="fk-modal wide" role="dialog" aria-modal="true" aria-label="Escolher Layout">
+        <div class="fk-modal-head">
+          <div>
+            <h2>Escolher Layout Visual</h2>
+            <div style="font-size:12.5px;color:#94a3b8;margin-top:3px">Todas as ferramentas (Atividade, Notícias, Save Vault, Favoritos e Config) ficam disponíveis em todos os layouts.</div>
+          </div>
+          <button type="button" class="fk-btn" data-sw="close">Fechar (Esc / B)</button>
+        </div>
+        <div class="fk-modal-body">
+          <div class="fk-layout-grid">
+            ${LAYOUTS.map(l => `
+              <button type="button" class="fk-layout-opt ${l.id === activeMode ? 'active' : ''}" data-lid="${l.id}">
+                <div class="fk-layout-top">
+                  <span class="fk-layout-badge">${l.badge}</span>
+                  ${l.id === activeMode ? '<span class="fk-layout-cur">Ativo agora</span>' : ''}
+                </div>
+                ${previewMarkup(l.id)}
+                <b>${l.name}</b>
+                <p>${l.desc}</p>
+              </button>
+            `).join('')}
+          </div>
+          <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:12px;color:#94a3b8;padding-top:4px">
+            <span><span class="fk-hint-k">← →</span>Escolher layout</span>
+            <span><span class="fk-hint-k">Enter / A</span>Aplicar</span>
+            <span><span class="fk-hint-k">Esc / B</span>Fechar</span>
+          </div>
+        </div>
+      </div>
+    `;
+    switcherEl.querySelector('[data-sw="close"]').addEventListener('click', closeLayoutSwitcher);
+    switcherEl.querySelectorAll('[data-lid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const lid = btn.dataset.lid;
+        closeLayoutSwitcher();
+        setLayout(lid, true);
+      });
+    });
+    document.body.appendChild(switcherEl);
+    ensureInitialFocus(switcherEl);
+  }
+
+  function onLibraryUpdated() {
+    refreshData();
+    if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.refreshInlineIfMounted) {
+      window.FORK_LOCAL_LIB.refreshInlineIfMounted();
+    }
+  }
+
+  function onReturnFromGameOrPanel() {
+    if (activeMode !== 'shelf3d') {
+      const el = hubEl();
+      if (el && !el.classList.contains('open')) {
+        el.classList.add('open');
+        refreshData().then(() => renderActive());
+      }
+    }
+  }
+
+  // ---------- Keyboard Routing (Strict Top-Modal & Active-Screen Isolation) ----------
+
+  function key(e) {
+    if (isGuideBlocked() || performance.now() < modalKeyShieldUntil) {
+      e.preventDefault();
+      return true;
+    }
+
+    const topModal = getTopModal();
+    if (topModal) {
+      const typing = isEditableControl(document.activeElement) && topModal.contains(document.activeElement);
+      if (typing) {
+        if (e.key === 'Escape') {
+          document.activeElement.blur();
+          e.preventDefault();
+          return true;
+        }
+        return true;
+      }
+
+      if (e.repeat && !/^(Arrow|Page)/.test(e.key)) {
+        e.preventDefault();
+        return true;
+      }
+
+      if (e.key === 'Escape' || e.key === 'Backspace' || (topModal === switcherEl && (e.key === 'l' || e.key === 'L'))) {
+        e.preventDefault();
+        closeModal(topModal);
+        return true;
+      }
+      const dirMap = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+      if (typeof topModal._fkHandleAction === 'function') {
+        const customAct = dirMap[e.key] || (e.key === 'Enter' || e.key === ' ' ? 'ok' : e.key === 'PageUp' ? 'lb' : e.key === 'PageDown' ? 'rb' : '');
+        if (customAct && topModal._fkHandleAction(customAct)) {
+          e.preventDefault();
+          return true;
+        }
+      }
+      if (dirMap[e.key]) {
+        e.preventDefault();
+        if (moveFocusIn(topModal, dirMap[e.key])) bridge() && bridge().playSfx && bridge().playSfx('tick');
+        return true;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        activateFocused(topModal);
+        return true;
+      }
+      if (e.key === 'i' || e.key === 'I') {
+        e.preventDefault();
+        const cur = topModal.querySelector('.fk-pad-focus');
+        if (cur && cur.classList.contains('fk-loc-card')) {
+          const detBtn = cur.querySelector('[data-loc-details]');
+          if (detBtn) detBtn.click();
+        }
+        return true;
+      }
+      if (e.key === 'PageDown') { e.preventDefault(); scrollModalBy(topModal, 260); return true; }
+      if (e.key === 'PageUp') { e.preventDefault(); scrollModalBy(topModal, -260); return true; }
+      e.preventDefault();
+      return true;
+    }
+
+    const el = hubEl();
+    if (!el || !el.classList.contains('open')) return false;
+
+    const typing = isEditableControl(document.activeElement);
+    if (typing) {
+      if (e.key === 'Escape') {
+        document.activeElement.blur();
+        e.preventDefault();
+        return true;
+      }
+      return true;
+    }
+
+    if (e.repeat && !/^(Arrow|Page)/.test(e.key)) {
+      e.preventDefault();
+      return true;
+    }
+
+    const k = e.key;
+    if (k === 'Home' || (e.ctrlKey && (k === 'g' || k === 'G'))) { e.preventDefault(); openGuide(); return true; }
+    if (k === 'l' || k === 'L') { e.preventDefault(); openLayoutSwitcher(); return true; }
+    if (k === 'g' || k === 'G') { e.preventDefault(); if (activeMode === 'platform-hub') window.FORK_LAYOUT_PLATFORM_HUB.handleAction('activity'); else openTool('activity'); return true; }
+    if (k === 'e' || k === 'E') {
+      if (activeMode === 'platform-hub' && window.FORK_LAYOUT_PLATFORM_HUB.handleAction('edit')) { e.preventDefault(); return true; }
+    }
+
+    const map = {
+      ArrowLeft: 'left',
+      ArrowRight: 'right',
+      ArrowUp: 'up',
+      ArrowDown: 'down',
+      Enter: 'ok',
+      ' ': 'ok',
+      Escape: 'back',
+      Backspace: 'back',
+      i: 'x',
+      I: 'x',
+      PageUp: 'lb',
+      PageDown: 'rb'
+    };
+    const act = map[k];
+    if (act) {
+      e.preventDefault();
+      const mod = activeMode === 'platform-hub' ? window.FORK_LAYOUT_PLATFORM_HUB : activeMode === 'recomp-hub' ? window.FORK_LAYOUT_RECOMP_HUB : null;
+      if (mod) mod.handleAction(act);
+      return true;
+    }
+    return true;
+  }
+
+  // ---------- Gamepad Routing (Universal Modal Nav + Active Layout Isolation) ----------
+
+  function pad(gp, t) {
+    const B = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const ax = gp.axes || [];
+    const cooling = t < padCooldownUntil || t < modalKeyShieldUntil;
+
+    // Snapshot & commit ALL button states up-front so early returns NEVER leave stale button edges!
+    const wasDown = {};
+    for (let i = 0; i < gp.buttons.length; i++) {
+      wasDown[i] = !!padState.btns[i];
+      padState.btns[i] = B(i);
+    }
+
+    if (isGuideBlocked()) {
+      padState.h = 0;
+      padState.v = 0;
+      padCooldownUntil = Math.max(padCooldownUntil, t + 280);
+      return;
+    }
+
+    const edge = (i, fn) => {
+      if (padState.btns[i] && !wasDown[i] && !cooling) fn();
+    };
+
+    const h = (B(15) || ax[0] > 0.55) ? 1 : (B(14) || ax[0] < -0.55) ? -1 : 0;
+    const v = (B(13) || ax[1] > 0.58) ? 1 : (B(12) || ax[1] < -0.58) ? -1 : 0;
+    const rx = Math.abs(ax[2] || 0) > 0.22 ? ax[2] : 0;
+    const ry = Math.abs(ax[3] || 0) > 0.22 ? ax[3] : 0;
+
+    const topModal = getTopModal();
+    if (topModal) {
+      if (typeof topModal._fkHandleAction === 'function') {
+        if (!cooling) {
+          if (h) {
+            if (h !== padState.h) { padState.h = h; padState.hT = t + 220; topModal._fkHandleAction(h > 0 ? 'right' : 'left'); bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+            else if (t > padState.hT) { padState.hT = t + 115; topModal._fkHandleAction(h > 0 ? 'right' : 'left'); bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+          } else padState.h = 0;
+        }
+        edge(0, () => topModal._fkHandleAction('ok'));
+        edge(1, () => closeModal(topModal));
+        edge(4, () => topModal._fkHandleAction('lb'));
+        edge(5, () => topModal._fkHandleAction('rb'));
+        edge(9, () => closeModal(topModal));
+        edge(16, () => openGuide());
+        return;
+      }
+      ensureInitialFocus(topModal);
+
+      if (!cooling) {
+        if (h) {
+          if (h !== padState.h) { padState.h = h; padState.hT = t + 230; if (moveFocusIn(topModal, h > 0 ? 'right' : 'left')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+          else if (t > padState.hT) { padState.hT = t + 115; if (moveFocusIn(topModal, h > 0 ? 'right' : 'left')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+        } else padState.h = 0;
+
+        if (v) {
+          if (v !== padState.v) { padState.v = v; padState.vT = t + 230; if (moveFocusIn(topModal, v > 0 ? 'down' : 'up')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+          else if (t > padState.vT) { padState.vT = t + 115; if (moveFocusIn(topModal, v > 0 ? 'down' : 'up')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+        } else padState.v = 0;
+
+        if (ry) scrollModalBy(topModal, ry * 22);
+      }
+
+      edge(0, () => activateFocused(topModal));
+      edge(1, () => closeModal(topModal));
+      edge(2, () => {
+        const cur = topModal.querySelector('.fk-pad-focus');
+        if (cur && cur.classList.contains('fk-loc-card')) {
+          const detBtn = cur.querySelector('[data-loc-details]');
+          if (detBtn) detBtn.click();
+        }
+      });
+      edge(9, () => closeModal(topModal));
+      edge(4, () => scrollModalBy(topModal, -260));
+      edge(5, () => scrollModalBy(topModal, 260));
+      edge(16, () => openGuide());
+      return;
+    }
+
+    const el = hubEl();
+    if (!el || !el.classList.contains('open')) return;
+
+    if (!cooling) {
+      if (h) {
+        if (h !== padState.h) { padState.h = h; padState.hT = t + 220; dispatchPad(h > 0 ? 'right' : 'left'); }
+        else if (t > padState.hT) { padState.hT = t + 95; dispatchPad(h > 0 ? 'right' : 'left'); }
+      } else padState.h = 0;
+
+      if (v) {
+        if (v !== padState.v) { padState.v = v; padState.vT = t + 220; dispatchPad(v > 0 ? 'down' : 'up'); }
+        else if (t > padState.vT) { padState.vT = t + 95; dispatchPad(v > 0 ? 'down' : 'up'); }
+      } else padState.v = 0;
+
+      if (rx || ry) dispatchStick(rx, ry);
+    }
+
+    edge(0, () => dispatchPad('ok'));
+    edge(1, () => dispatchPad('back'));
+    edge(2, () => dispatchPad('x'));
+    edge(3, () => dispatchPad('y'));
+    edge(4, () => dispatchPad('lb'));
+    edge(5, () => dispatchPad('rb'));
+    edge(8, () => openLayoutSwitcher());
+    edge(9, () => openTool('settings'));
+    edge(16, () => openGuide());
+  }
+
+  function dispatchPad(act) {
+    if (activeMode === 'platform-hub' && window.FORK_LAYOUT_PLATFORM_HUB) {
+      window.FORK_LAYOUT_PLATFORM_HUB.handleAction(act);
+    } else if (activeMode === 'recomp-hub' && window.FORK_LAYOUT_RECOMP_HUB) {
+      window.FORK_LAYOUT_RECOMP_HUB.handleAction(act);
+    }
+  }
+
+  function dispatchStick(rx, ry) {
+    if (activeMode === 'platform-hub' && window.FORK_LAYOUT_PLATFORM_HUB && window.FORK_LAYOUT_PLATFORM_HUB.handleStick) {
+      window.FORK_LAYOUT_PLATFORM_HUB.handleStick(rx, ry);
+    } else if (activeMode === 'recomp-hub' && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.handleStick) {
+      window.FORK_LAYOUT_RECOMP_HUB.handleStick(rx, ry);
+    }
+  }
+
+  function init(initialMode) {
+    const api = forkApi();
+    if (api && api.onActivityChanged) {
+      api.onActivityChanged(() => refreshData());
+    }
+    refreshData();
+    if (initialMode && initialMode !== 'shelf3d') {
+      setLayout(initialMode, false);
+    }
+  }
+
+  return {
+    LAYOUTS,
+    init,
+    isOpen,
+    getLayout: () => activeMode,
+    setLayout,
+    openLayoutSwitcher,
+    openGuide,
+    launchById,
+    openTool,
+    openActivity: opts => openTool('activity', opts),
+    onLibraryUpdated,
+    onReturnFromGameOrPanel,
+    ensureInitialFocus,
+    syncPadState,
+    setGuideActive,
+    key,
+    pad
+  };
+})();

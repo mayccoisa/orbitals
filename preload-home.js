@@ -1,5 +1,11 @@
-// Bridge for the in-game Home menu overlay (renderer/home.html): it only receives what to show and reports the choice.
+// Bridge for the Home / Xbox-style Guide overlay (renderer/home.html)
 const { contextBridge, ipcRenderer } = require('electron');
+
+const invoke = (ch, arg) => ipcRenderer.invoke(ch, arg).then(r => {
+  if (r && r.ok) return r.data;
+  throw new Error((r && r.error) || 'Falha ao executar ação do Guia.');
+});
+
 contextBridge.exposeInMainWorld('home', {
   onOpen: fn => ipcRenderer.on('home:open', (e, d) => fn(d)),
   onButton: fn => ipcRenderer.on('home:button', (e, d) => fn(d)),
@@ -7,6 +13,29 @@ contextBridge.exposeInMainWorld('home', {
   onPaused: fn => ipcRenderer.on('home:paused', (e, p) => fn(p)),
   // (beta.14) Achievements: the item joins the open menu when main knows the game has some; the list, read-only
   onAch: fn => ipcRenderer.on('home:ach', (e, d) => fn(d)),
-  achList: force => ipcRenderer.invoke('home:achList', !!force).then(r => { if (r && r.ok) return r.data; throw new Error((r && r.error) || 'The achievements did not load.'); }),
-  act: action => ipcRenderer.send('home:act', String(action))
+  achList: force => ipcRenderer.invoke('home:achList', !!force).then(r => { if (r && r.ok) return r.data; throw new Error((r && r.error) || 'Não foi possível carregar as conquistas.'); }),
+  act: action => ipcRenderer.send('home:act', String(action)),
+
+  // [FORK] System Guide APIs (Audio, Bluetooth, Wi-Fi, FPS Ctrl+O, Captures, Telemetry, Pause, Controllers)
+  guide: {
+    getState: opts => invoke('guide:state', opts || {}),
+    getPerf: () => invoke('guide:perf'),
+    setVolume: volume => invoke('guide:setVolume', { volume }),
+    setMute: (muted, isMic) => invoke('guide:setMute', { muted: !!muted, isMic: !!isMic }),
+    setAudioOutput: deviceId => invoke('guide:setAudioOutput', { deviceId }),
+    setBluetooth: enabled => invoke('guide:setBluetooth', { enabled: !!enabled }),
+    btConnect: payload => invoke('guide:btConnect', payload || {}),
+    btScan: () => invoke('guide:btScan'),
+    btPair: deviceId => invoke('guide:btPair', { deviceId }),
+    setWifi: enabled => invoke('guide:setWifi', { enabled: !!enabled }),
+    setAirplane: enabled => invoke('guide:setAirplane', { enabled: !!enabled }),
+    toggleFps: () => invoke('guide:toggleFps'),
+    showKeyboard: () => invoke('guide:showKeyboard'),
+    setConfig: patch => invoke('guide:setConfig', patch || {}),
+    captureNow: () => invoke('guide:captureNow'),
+    organizeCaptures: () => invoke('guide:organizeCaptures'),
+    rumble: slot => invoke('guide:rumble', { slot: slot == null ? -1 : slot }),
+    togglePause: () => invoke('guide:togglePause'),
+    openWindowsSettings: kind => invoke('guide:openWinSettings', { kind })
+  }
 });

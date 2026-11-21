@@ -17,6 +17,7 @@
 !/renderer/
 !/docs/
 !/shared/
+!/tests/
 !/android-app/
 !/linux/
 !/scripts/
@@ -24,6 +25,9 @@
 !/.github/
 !/README.md
 !/HANDOFF.md
+!/AGENTS.md
+!/.claude/
+/.claude/settings.local.json
 !/LICENSE
 !/THIRD-PARTY-NOTICES.md
 !/*.bat
@@ -35,6 +39,8 @@ dist/
 *.zip
 *.7z
 *.exe
+*.dll
+*.pdb
 *.iso
 *.rvz
 *.nsp

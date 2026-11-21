@@ -1,5 +1,5 @@
 // Boxshelf — TV-style launcher for emulators, Steam and media apps.
-const { app, BrowserWindow, ipcMain, dialog, protocol, shell, net, nativeImage, session, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, shell, net, nativeImage, session, safeStorage, screen, globalShortcut } = require('electron');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const url = require('url');
@@ -70,6 +70,29 @@ const ra = require('./main/ra');
 const companion = require('./main/companion');
 const updates = require('./main/updates'); // (1.82) beta update notice: the public beta page's newest release
 const updateflow = require('./main/updateflow'); // (beta.14) Update now, the safety copy, Bring my setup over, fuller backups
+// [FORK] Isolated backend modules (GameActivity + Playnite import + Platform metadata + News + Save Vault + Captures + Local Library)
+const forkActivity = require('./main/fork/activity');
+const forkPlaynite = require('./main/fork/playnite-import');
+const forkPlatformMeta = require('./main/fork/platform-meta');
+const forkNews = require('./main/fork/news');
+const forkSaveVault = require('./main/fork/savevault');
+const { createCapturesManager } = require('./main/fork/captures');
+const { createLocalLibraryManager } = require('./main/fork/local-library');
+const { createStoreManager } = require('./main/fork/store');
+const { createSystemGuideManager } = require('./main/fork/system-guide');
+let forkLastShelves = [];
+let forkCaptures = null;
+let forkLocalLib = null;
+let forkStore = null;
+let forkGuide = null;
+function forkMetaLookup(id) {
+  for (const sh of forkLastShelves || []) {
+    for (const g of sh.games || []) {
+      if (g && g.id === id) return { systemId: sh.id, title: g.title, source: g.source || g.kind || 'emulator' };
+    }
+  }
+  return {};
+}
 
 const WINDOWED = process.argv.includes('--windowed');
 let win = null;
@@ -96,11 +119,11 @@ function histEntry(v) {
   if (Array.isArray(v.s)) { const s = v.s.filter(x => Array.isArray(x) && x[0] > 0 && x[1] >= 0).slice(-HIST_SESSIONS).map(x => [Math.round(+x[0]), Math.round(+x[1])]); if (s.length) e.s = s; }
   return e;
 }
-function historyStart(id) { id = String(id).slice(0, 1024); const h = loadHistory(); const e = h[id] = h[id] || { count: 0, ms: 0, last: 0 }; const prev = { count: e.count, last: e.last, first: e.first }; e.count++; e.last = Date.now(); if (!e.first) e.first = e.last; histOpen = { id, at: Date.now(), prev }; saveHistory(); }
+function historyStart(id) { id = String(id).slice(0, 1024); const h = loadHistory(); const e = h[id] = h[id] || { count: 0, ms: 0, last: 0 }; const prev = { count: e.count, last: e.last, first: e.first }; e.count++; e.last = Date.now(); if (!e.first) e.first = e.last; histOpen = { id, at: Date.now(), prev }; saveHistory(); try { forkActivity.onStart(id); if (forkCaptures) forkCaptures.onGameStarted({ id, ...forkMetaLookup(id) }); } catch {} }
 // the launch never started (the exe couldn't be run): take the play back off, "last played" included
-function historyUndo() { if (!histOpen) return; const { id, prev } = histOpen, h = loadHistory(), e = h[id]; histOpen = null; if (!e || !prev) return; if (!prev.count && !e.ms) delete h[id]; else { e.count = prev.count; e.last = prev.last; if (prev.first) e.first = prev.first; else delete e.first; } saveHistory(); }
+function historyUndo() { if (!histOpen) return; const { id, prev } = histOpen, h = loadHistory(), e = h[id]; histOpen = null; try { forkActivity.onUndo(); if (forkCaptures) forkCaptures.onGameEnded(); } catch {} if (!e || !prev) return; if (!prev.count && !e.ms) delete h[id]; else { e.count = prev.count; e.last = prev.last; if (prev.first) e.first = prev.first; else delete e.first; } saveHistory(); }
 function historyEnd() { if (!histOpen) return; const h = loadHistory(), e = h[histOpen.id]; if (e) { const len = Math.max(0, Date.now() - histOpen.at); e.ms += len; if (len > (e.long || 0)) e.long = len;
-  const s = Array.isArray(e.s) ? e.s : (e.s = []); s.push([Math.round(histOpen.at / 1000), Math.round(len / 1000)]); if (s.length > HIST_SESSIONS) s.splice(0, s.length - HIST_SESSIONS); saveHistory(); } histOpen = null; }
+  const s = Array.isArray(e.s) ? e.s : (e.s = []); s.push([Math.round(histOpen.at / 1000), Math.round(len / 1000)]); if (s.length > HIST_SESSIONS) s.splice(0, s.length - HIST_SESSIONS); saveHistory(); } histOpen = null; try { if (forkCaptures) forkCaptures.onGameEnded(); const rec = forkActivity.onEnd(); if (rec) { forkSaveVault.maybeAutoBackupGame(rec.id).catch(() => {}); if (alive()) win.webContents.send('fork:activityChanged', { session: rec }); } } catch {} }
 
 // ---------- trailer window (YouTube embed from the LaunchBox link); Esc or the close button ends it ----------
 let trailerWin = null, coverWindowed = false;
@@ -262,11 +285,11 @@ function computeRoots() {
   if (artstudio.cacheDir()) roots.push(artstudio.cacheDir()); // Art Studio's downloaded candidates (the picker's thumbnails)
   if (manualstudio.cacheDir()) roots.push(manualstudio.cacheDir()); // Manual Studio's first-page previews and PDFs (also read by the PDF helper by address)
   if (cfg.steam.path) roots.push(path.join(steamMain || steamRoot(cfg.steam.path) || cfg.steam.path, 'appcache', 'librarycache'), path.join(app.getPath('userData'), 'steam-art')); // Steam's art cache only, not its config files
-  roots.push(path.join(app.getPath('userData'), 'steam-art'), path.join(app.getPath('userData'), 'pc-covers'), path.join(app.getPath('userData'), 'pc-cover-cache')); // (beta.5) Epic games' Steam art (even without Steam), chosen PC covers and the cover picker's thumbnails
+  roots.push(path.join(app.getPath('userData'), 'steam-art'), path.join(app.getPath('userData'), 'pc-covers'), path.join(app.getPath('userData'), 'pc-cover-cache'), path.join(app.getPath('userData'), 'platform-art'), ...(forkCaptures ? forkCaptures.getAllowedRoots() : []), ...(forkLocalLib ? (forkLocalLib.getSummaryState().pastas || []) : [])); // [FORK] platform-art + captures + local library roots
   return roots.filter(Boolean).map(r => { r = path.resolve(r).toLowerCase(); return r.endsWith(path.sep) ? r : r + path.sep; });
 }
 
-const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', mp4: 'video/mp4', m4v: 'video/mp4', m4a: 'audio/mp4', webm: 'video/webm', mov: 'video/quicktime', glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', json: 'application/json' };
+const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', mp4: 'video/mp4', m4v: 'video/mp4', m4a: 'audio/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska', wmv: 'video/x-ms-wmv', glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', json: 'application/json' };
 
 // Covers are asked for at the size they're shown (bsfile://…?t=<height>): big scans (Steam's are 1200×1800) are
 // scaled once, kept in data\thumbs and served from there, so the shelf never decodes or holds full-size images.
@@ -300,6 +323,32 @@ function thumbFor(file, stat, h) {
   })().finally(() => thumbBusy.delete(key));
   thumbBusy.set(key, p); return p;
 }
+// [FORK] Fast cached video thumbnail extractor via Windows Shell (zero <video> decoders in gallery)
+const THUMB_VID_EXT = /\.(mp4|mkv|wmv|mov|webm|m4v)$/i;
+const VID_PLACEHOLDER_SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#131e33"/><stop offset="1" stop-color="#070b13"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><circle cx="160" cy="90" r="28" fill="rgba(45,212,191,0.18)" stroke="#2dd4bf" stroke-width="2.5"/><polygon points="152,78 176,90 152,102" fill="#2dd4bf"/></svg>');
+const vidThumbBusy = new Map();
+function videoThumbFor(file, stat, h) {
+  const key = 'vid|' + file + '|' + Math.floor(stat.mtimeMs) + '|' + h;
+  if (vidThumbBusy.has(key)) return vidThumbBusy.get(key);
+  const p = (async () => {
+    const dir = path.join(app.getPath('userData'), 'thumbs');
+    const out = path.join(dir, 'vid-' + crypto.createHash('sha1').update(key).digest('hex').slice(0, 24) + '.jpg');
+    try { return { buf: await fs.promises.readFile(out), mime: 'image/jpeg' }; } catch {}
+    await thumbTurn();
+    let img = null;
+    if (process.platform === 'win32' && nativeImage.createThumbnailFromPath) {
+      try {
+        img = await nativeImage.createThumbnailFromPath(file, { width: Math.max(160, Math.round(h * 16 / 9)), height: h });
+      } catch { img = null; }
+    }
+    if (!img || img.isEmpty()) return { buf: VID_PLACEHOLDER_SVG, mime: 'image/svg+xml' };
+    const buf = img.toJPEG(82);
+    const tmp = out + '.' + process.pid + '-' + (++thumbTmpN) + '.tmp';
+    fs.promises.mkdir(dir, { recursive: true }).then(() => fs.promises.writeFile(tmp, buf)).then(() => fs.promises.rename(tmp, out)).catch(() => { fs.promises.unlink(tmp).catch(() => {}); });
+    return { buf, mime: 'image/jpeg' };
+  })().finally(() => vidThumbBusy.delete(key));
+  vidThumbBusy.set(key, p); return p;
+}
 async function serveFile(request) {
   try {
     const u = new URL(request.url);
@@ -311,6 +360,7 @@ async function serveFile(request) {
     const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=3600' };
     const th = +u.searchParams.get('t');
     if (th >= 64 && th <= 4096 && THUMB_EXT.test(file)) { const b = await thumbFor(file, stat, Math.round(th)).catch(() => null); if (b) return new Response(b, { headers: { ...cors, 'Content-Type': 'image/jpeg', 'Content-Length': String(b.length) } }); }
+    if (th >= 64 && th <= 1080 && THUMB_VID_EXT.test(file)) { const vt = await videoThumbFor(file, stat, Math.round(th)).catch(() => null); if (vt && vt.buf) return new Response(vt.buf, { headers: { ...cors, 'Content-Type': vt.mime, 'Content-Length': String(vt.buf.length) } }); }
     // Small files (covers, manual pages, PDFs) go out as one buffer: no Node→web stream bridging, nothing to break
     // when the page drops a request half-way. Big files (videos, 3D models) stream through Chromium's own file loader.
     if (stat.size <= 24 * 1024 * 1024 && !request.headers.get('range')) {
@@ -645,7 +695,7 @@ function coverDeadline(seconds) {
   Object.assign(n, { keep: t.keep, lift: t.lift, at: t.at, minMs: t.minMs }); coverTimer = n;
 }
 // a watched game's playtime (its launch was already counted by history:touch: only the time is added, at onExit)
-function historyTrack(id) { histOpen = { id: String(id).slice(0, 1024), at: Date.now(), prev: null }; }
+function historyTrack(id) { histOpen = { id: String(id).slice(0, 1024), at: Date.now(), prev: null }; try { forkActivity.onTrack(id); } catch {} }
 // a Steam / store game that never showed up within 90 s: today's behaviour, the shelf with "Running through Steam"
 function watchGaveUp() {
   clearQuitCover(); padwatch.stop(); homemenu.end(); linuxpad.end(); // (beta.12: the Linux pad watcher a watched Steam game started)
@@ -683,7 +733,42 @@ function iconQuick(exe) {
 }
 // (beta.7) store games: real store titles, so their covers come from the Steam app with the same name (not Quiver's or
 // hand-added programs: those often share a name with an unrelated game)
-const STORE_SRC = new Set(['epic', 'gog', 'ubisoft', 'ea', 'xbox']);
+const STORE_SRC = new Set(['epic', 'gog', 'ubisoft', 'ea', 'xbox', 'local']);
+function cleanLocalArtTitle(t) {
+  let s = String(t || '').trim();
+  s = s.replace(/\.(exe|bat|lnk)$/i, '');
+  s = s.replace(/[-_.\s]+(goldberg|rune|tenoke|flt|codex|skidrow|razor1911|darksiders|elamigos|fitgirl|dodi|kaos|gog|repack|portable|early[.\s_-]*access|v\d+[\d._a-z]*)+$/gi, '');
+  if (!s.includes(' ') && (s.match(/\./g) || []).length >= 2) s = s.replace(/\./g, ' ');
+  s = s.replace(/\s+(ultimate|deluxe|complete|definitive|goty)\s+edition$/i, '');
+  return s.replace(/\s+/g, ' ').trim() || String(t || '').trim();
+}
+function findLocalFolderCover(dir) {
+  if (!dir) return null;
+  for (const name of ['cover.jpg', 'cover.png', 'cover.webp', 'poster.jpg', 'poster.png', 'folder.jpg', 'boxart.jpg', 'boxart.png']) {
+    const p = path.join(dir, name);
+    try { if (fs.existsSync(p) && fs.statSync(p).isFile()) return p; } catch {}
+  }
+  return null;
+}
+let localIconBusy = false;
+async function extractMissingLocalIcons(exes) {
+  if (localIconBusy || !exes.length) return;
+  localIconBusy = true;
+  let added = 0;
+  try {
+    for (const exe of exes) {
+      const out = await icons.fastExtract(exe, app);
+      if (out) added++;
+    }
+    if (added > 0 && alive()) {
+      libGen++;
+      scanCfg = null;
+      win.webContents.send('library:changed', { localLib: 1, icons: added });
+    }
+  } catch {} finally {
+    localIconBusy = false;
+  }
+}
 async function buildLibrary() {
   const shelves = [];
   // (beta.12) RomM: the saved copy of its library for this build, and one background sync a little after the first
@@ -730,8 +815,9 @@ async function buildLibrary() {
   try { epic.push(...await pcgames.storeGames(pc)); } catch (e) { log('PC stores', e.message); }
   if (pc.quiver !== false) try { mine.push(...pcgames.quiverGames(pc.quiverPath)); } catch (e) { log('Quiver library', e.message); }
   try { mine.push(...pcgames.customGames(pc.custom)); } catch (e) { log('Custom games', e.message); }
-  for (const g of [...epic, ...mine]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
-  pcgames.remember([...epic, ...mine]);
+  const localRaw = forkLocalLib ? forkLocalLib.getShelfEntries() : []; // [FORK] Jogos Locais platform
+  for (const g of [...epic, ...mine, ...localRaw]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
+  pcgames.remember([...epic, ...mine, ...localRaw]);
   // (Steam art by title only for Epic's store games: a recomp or a program added by hand often shares its name with an
   // unrelated Steam game, "Quarantine" got a puzzle game's cover; they keep the made-up case)
   const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? steamart.local(sid) : {};
@@ -741,11 +827,37 @@ async function buildLibrary() {
   const { toPc, onCustom } = pcgames.placeCustom(shelves, mine, CONSOLES, pcGame);
   if (epic.length || toPc.length) pcShelf = pcShelf.concat([...epic, ...toPc].map(pcGame)).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' }));
   if (pcShelf.length) shelves.push({ id: 'pc', kind: 'steam', name: 'PC', games: pcShelf });
+  if (localRaw.length) {
+    const localGames = [];
+    const missingIconExes = [];
+    for (const g of localRaw) {
+      const cleaned = cleanLocalArtTitle(g.title);
+      const sid = pcgames.steamIdOf(g.title) || (cleaned !== g.title ? pcgames.steamIdOf(cleaned) : null);
+      const l = sid ? steamart.local(sid) : {};
+      const folderCover = findLocalFolderCover(g.dir);
+      const ico = g.exe ? icons.cachedSync(g.exe) : null;
+      if (g.exe && !ico) missingIconExes.push(g.exe);
+      localGames.push({
+        kind: 'steam', source: 'local', id: g.id, title: g.title,
+        added: g.added || 0, driveTag: g.driveTag || '', monitoredParent: g.monitoredParent || '',
+        ...(sid ? { info: steamart.gameInfo(sid) } : {}),
+        art: {
+          front: fileUrl(pccovers.cover(g.id) || folderCover || l.front),
+          hero: fileUrl(l.hero),
+          icon: fileUrl(ico) || undefined
+        }
+      });
+    }
+    localGames.sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' }));
+    shelves.push({ id: 'local', kind: 'steam', name: 'Jogos Locais', games: localGames });
+    if (missingIconExes.length) setTimeout(() => extractMissingLocalIcons(missingIconExes), 200);
+  }
   if (onCustom.length) shelves.push({ id: 'custom', kind: 'steam', name: 'Custom', games: onCustom.map(pcGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) });
   const apps = [];
   for (const a of APPS) { const c = cfg.apps[a.id]; if (!c || !c.enabled || !c.path) continue; apps.push({ kind: 'app', id: 'app-' + a.id, appId: a.id, title: a.name, path: c.path, art: { icon: fileUrl(await iconQuick(c.path)) } }); }
   if (apps.length) shelves.push({ id: 'media', kind: 'apps', name: 'Media', games: apps });
   covers.flushInfoCache();
+  forkLastShelves = shelves; // [FORK] keep latest scanned library for activity metadata lookup
   return shelves;
 }
 
@@ -755,7 +867,7 @@ padwatch.init(log, app.getPath('userData'));
 // (beta.6) the last Boxshelf ended with the taskbar hidden (a crash, a power cut, ended from Task Manager): put it back
 try { if (fs.existsSync(tbMark())) { fs.unlinkSync(tbMark()); padwatch.taskbar(true).then(() => log('Taskbar back (left hidden by the last session)')); } } catch {}
 customThemes.init({ root: path.join(paths.appRoot(), 'Custom themes'), cache: path.join(app.getPath('userData'), 'custom-theme-cache'), nativeImage, systems: CONSOLES.map(c => c.id).concat('home', 'media'), log });
-homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => cfg.ui, getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
+homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => cfg.ui, shouldAutoPause: () => !forkGuide || forkGuide.getConfig().autoPauseOnGuide !== false, getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
   // quit the game; with a power action, run it once the emulator has really exited (onExit)
   onQuit: then => { log('Home menu: quit'); pendingPower = then ? { kind: then, at: Date.now() } : null; coverForQuit(); closeGame(); },
   onPower: kind => powerAction(kind),
@@ -765,6 +877,18 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
     if (action === 'quitapp') { log('Quit: Exit Boxshelf chosen in the Home menu'); return app.quit(); }
     // (beta.12, Seamless play) Go to desktop: Boxshelf minimised (Guide or the taskbar brings it back, see openShelfMenu)
     if (action === 'desktop') { if (alive()) win.webContents.send('shelf:menu', { open: false, action }); if (!(alive() && seamless.goToDesktop(win))) bringBack(); return; }
+    if (action === 'fullscreen-toggle') {
+      if (alive()) {
+        try {
+          const nextFs = !win.isFullScreen();
+          if (seamless.on()) seamless.setScreenMode(win, nextFs ? 'full' : 'window', false);
+          else win.setFullScreen(nextFs);
+        } catch {}
+        win.webContents.send('shelf:menu', { open: false, action: 'resume' });
+        bringBack();
+      }
+      return;
+    }
     if (alive()) { win.webContents.send('shelf:menu', { open: false, action }); bringBack(); }
   } });
 // (beta.12) Seamless play (main/seamless.js): what it uses from here. Off (Settings → Display), nothing of it runs.
@@ -831,7 +955,7 @@ function watchShelf() {
   // (beta.12) a Guide "press" in the helper's first moment is a stale state (a pad coming up through Steam, the echo of the
   // Guide that ended a game): it opened the Home menu over the shelf, which then closed again at once
   const t0 = Date.now();
-  padwatch.start('none', 900, () => {}, { home: true, backHome: false, shelf: true, taskbarHidden: tbHidden /* (beta.6: kept hidden until you leave the shelf) */, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`),
+  padwatch.start('none', 900, () => {}, { home: true, backHome: false, shelf: true, mouse: !!(forkGuide && forkGuide.getConfig().gamepadCursor), taskbarHidden: tbHidden /* (beta.6: kept hidden until you leave the shelf) */, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`),
     onHome: () => { if (Date.now() - t0 < 1500) { log('Guide: ignored just after the controller helper started'); return; } if (!closeTrailer()) openShelfMenu(); },
     onButton: (b, d) => { if (d && (b === 'b' || b === 'back') && !homemenu.isOpen() && closeTrailer()) return;
       if (shelfPadFallback && !homemenu.isOpen()) { fallbackButton(b, d); return; } /* (beta.14, #1) */
@@ -934,16 +1058,16 @@ const glyphsOf = g => g === 'ps' || g === 'nintendo' ? g : 'xbox';
 ipcMain.on('shelf:info', (e, i) => { if (i && typeof i === 'object') { shelfSummary = String(i.summary || '').slice(0, 120); shelfGlyphs = glyphsOf(i.glyphs); shelfSwap = !!i.swap; } });
 // the shelf can open it too (Home key), and passes keys through while it's open
 ipcMain.on('shelf:openMenu', () => openShelfMenu(true));
-ipcMain.on('shelf:menuKey', (e, k) => { const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'cancel', Backspace: 'cancel', Home: 'home' } /* keys mean select / back whichever face button confirms */; const b = map[k && k.key]; if (b) homemenu.button(b, !!k.down); });
+ipcMain.on('shelf:menuKey', (e, k) => { const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', ' ': 'ok', Escape: 'cancel', Backspace: 'cancel', Home: 'home', PageUp: 'lb', PageDown: 'rb', q: 'lb', Q: 'lb', e: 'rb', E: 'rb', Tab: 'rb' } /* keys mean select / back whichever face button confirms */; const b = map[k && k.key]; if (b) homemenu.button(b, !!k.down); });
 // the overlay reports the chosen action; the shelf adds what it knows about the game (title, cover, colour, prompts)
-const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop']; // (beta.12: desktop = Seamless play's Go to desktop)
-ipcMain.on('home:act', (e, a) => homemenu.act(HOME_ACTIONS.includes(a) ? a : 'resume')); // anything unexpected still closes the menu properly
+const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop', 'layouts', 'captures', 'activity', 'fullscreen-toggle']; // [FORK] extended Guide actions
+ipcMain.on('home:act', (e, a) => { const s = String(a || ''); homemenu.act((HOME_ACTIONS.includes(s) || /^play:[^\r\n]{1,220}$/.test(s)) ? s : 'resume'); }); // anything unexpected still closes the menu properly
 ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; const str = v => typeof v === 'string' ? v.slice(0, 4000000) : undefined;
   homemenu.setMeta({ title: str(m.title), cover: str(m.cover), accent: /^#[0-9a-f]{3,8}$/i.test(m.accent || '') ? m.accent : undefined, glyphs: glyphsOf(m.glyphs), layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side' }); });
 emucfg.init(log);
 modelfind.init(log);
 app.on('will-quit', () => { try { config.flush(); } catch {} }); // (beta.9: settings still waiting to be written go to disk now)
-app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Boxshelf quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
+app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Boxshelf quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); if (forkGuide) forkGuide.stop(); wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   romWatchers.forEach(w => { try { w.close(); } catch {} }); romWatchers = []; clearTimeout(romWatchT); clearTimeout(iconLateT); Object.values(retestT).forEach(clearTimeout); if (moving) clearTimeout(moving.t); });
 function handle(name, fn) {
   ipcMain.handle(name, async (e, ...args) => {
@@ -1008,7 +1132,7 @@ handle('library:cached', async () => { try { return JSON.parse(await fs.promises
 // (beta.14) …or a picture was put in place after it started reading the folders (libGen, artBump): then too. One that hasn't
 // started yet (waiting for the one before it) will see the picture, so it's shared
 let scanning = null, scanCfg = null, scanGen = -1, scanWaits = false, lastLib = null; // lastLib: the shelves of the last scan (Art Studio's game counts)
-const scanSig = () => { try { return JSON.stringify([cfg.systems, cfg.steam, cfg.apps, cfg.ui && cfg.ui.artLibrary, cfg.pc /* (beta.14: a custom game moved to another shelf) */]); } catch { return String(Math.random()); } };
+const scanSig = () => { try { return JSON.stringify([cfg.systems, cfg.steam, cfg.apps, cfg.ui && cfg.ui.artLibrary, cfg.pc, forkLocalLib ? forkLocalLib.getSummaryState().gamesCount : 0]); } catch { return String(Math.random()); } };
 const scanOnce = () => {
   if (scanning && scanCfg === scanSig() && (scanWaits || scanGen === libGen)) return scanning;
   const prev = scanning || Promise.resolve();
@@ -1224,12 +1348,29 @@ async function steamFill(lib) {
     const all = pcs.flatMap(s => s.games); let games = all.filter(g => !g.source || g.source === 'steam'), matched = 0;
     // (beta.4) Epic / Quiver / hand-added games: their titles are matched to Steam apps (only with box art downloads turned
     // on in setup or Settings: it sends the titles to Steam's store search), then filled like Steam's own
-    const others = all.filter(g => STORE_SRC.has(g.source)); // (only the stores' games: see buildLibrary's pcGame)
-    if (others.length && cfg.ui.autoCovers === true) {
-      matched = await pcgames.matchSteam(others.map(g => g.title));
-      games = games.concat(others.map(g => { const id = pcgames.steamIdOf(g.title); return id ? { appid: String(id), title: g.title, art: { front: g.art.front, hero: g.art.hero } } : null; }).filter(Boolean));
+    const others = all.filter(g => STORE_SRC.has(g.source)); // (stores + local games: see buildLibrary)
+    if (others.length && cfg.ui.autoCovers !== false) {
+      const terms = [];
+      for (const g of others) {
+        const cl = g.source === 'local' ? cleanLocalArtTitle(g.title) : g.title;
+        terms.push(cl || g.title);
+      }
+      matched = await pcgames.matchSteam(terms);
+      games = games.concat(others.map(g => {
+        const cl = g.source === 'local' ? cleanLocalArtTitle(g.title) : g.title;
+        const id = pcgames.steamIdOf(g.title) || pcgames.steamIdOf(cl);
+        return id ? { appid: String(id), title: g.title, art: { front: g.art.front, hero: g.art.hero } } : null;
+      }).filter(Boolean));
     }
-    const r = await steamart.fill(games); if ((r.covers || r.other || matched) && alive()) win.webContents.send('library:changed', { covers: r.covers });
+    const r = await steamart.fill(games);
+    if ((r.covers || r.other || matched) && alive()) {
+      libGen++;
+      scanCfg = null;
+      win.webContents.send('library:changed', { covers: r.covers, localLib: 1 });
+    }
+    if (matched >= 35 && lastLib) {
+      setTimeout(() => { if (!steamFilling && lastLib) steamFill(lastLib); }, 4500);
+    }
   } /* heroes and store info: a quiet refresh, no toast */ catch (e) { log('steam art failed', e.message); } finally { steamFilling = false; }
 }
 let autoManualsDone = false, autoManualJob = null, manualSeen = null, manualAgain = false;
@@ -2979,6 +3120,338 @@ handle('settings:restore', async () => {
 handle('history:clear', () => { const h = loadHistory(); for (const k of Object.keys(h)) delete h[k]; saveHistory(); log('Play history cleared');
   if (alive()) { win.webContents.send('history:changed', { cleared: 1 }); win.webContents.send('library:changed', { history: 1 }); } return { ok: true }; });
 
+// [FORK] ---------- GameActivity, Playnite import, Platform metadata, News & Save Vault ----------
+forkPlatformMeta.init(app.getPath('userData'));
+forkNews.init({ userDataDir: app.getPath('userData'), log });
+forkSaveVault.init({ userDataDir: app.getPath('userData'), log });
+forkActivity.init({
+  userDataDir: app.getPath('userData'),
+  log,
+  metaLookup: id => {
+    for (const sh of forkLastShelves || []) {
+      for (const g of sh.games || []) {
+        if (g && g.id === id) return { systemId: sh.id, title: g.title, source: g.source || g.kind || 'emulator' };
+      }
+    }
+    return {};
+  }
+});
+forkActivity.load(loadHistory());
+
+handle('fork:activity:summary', () => forkActivity.summary());
+handle('fork:activity:byPlatform', () => forkActivity.byPlatform());
+handle('fork:activity:byGame', ({ id }) => forkActivity.byGame(id));
+handle('fork:activity:mostPlayed', ({ systemId }) => forkActivity.mostPlayed(systemId || null));
+handle('fork:activity:timeline', opts => forkActivity.timeline(opts || {}));
+handle('fork:activity:rich', opts => forkActivity.richOverview(opts || {}));
+handle('fork:activity:allGames', () => forkActivity.allGamesStats());
+handle('fork:activity:clear', () => {
+  const res = forkActivity.clearAll();
+  if (alive()) win.webContents.send('fork:activityChanged', { cleared: 1 });
+  return res;
+});
+handle('fork:activity:detectPlaynite', () => forkPlaynite.detectPlaynite());
+handle('fork:activity:importPlaynite', async opts => {
+  let playniteDir = (opts && opts.playniteDir) || '';
+  if (opts && opts.pickFolder) {
+    const r = await openDialog(alive() ? win : undefined, {
+      title: 'Selecione a pasta raiz do Playnite (ex.: Downloads\\Playnite) ou a pasta GameActivity',
+      properties: ['openDirectory']
+    });
+    if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+    playniteDir = r.filePaths[0];
+  }
+  const res = await forkPlaynite.importFromPlaynite({ playniteDir, shelves: forkLastShelves });
+  if (!res.ok) return res;
+  const merged = forkActivity.mergeSessions(res.sessions);
+  log('Fork Playnite activity import:', merged.added, 'added,', merged.skipped, 'skipped (GA files:', res.gaFilesRead, ', DB fallback:', res.dbFallbackGames, ')');
+  if (alive()) win.webContents.send('fork:activityChanged', { imported: merged.added });
+  return {
+    ok: true,
+    playnitePath: res.playnitePath,
+    gaFilesRead: res.gaFilesRead,
+    dbFallbackGames: res.dbFallbackGames,
+    dbSkippedReason: res.dbSkippedReason || '',
+    ...merged
+  };
+});
+handle('fork:platformMeta:get', () => forkPlatformMeta.getAll());
+handle('fork:platformMeta:save', ({ systemId, patch }) => forkPlatformMeta.saveOverride(systemId, patch));
+handle('fork:platformMeta:pickImage', async ({ systemId, slot }) => {
+  const labels = { card: 'Capa da plataforma', hardware: 'Imagem do console/hardware', bg: 'Imagem de fundo da plataforma' };
+  const r = await openDialog(alive() ? win : undefined, {
+    title: `Escolher ${labels[slot] || 'imagem'} (${systemId})`,
+    properties: ['openFile'],
+    filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }]
+  });
+  if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+  return { ok: true, ...forkPlatformMeta.setArtImage(systemId, slot, r.filePaths[0]) };
+});
+handle('fork:platformMeta:clearImage', ({ systemId, slot }) => ({ ok: true, ...forkPlatformMeta.clearArtImage(systemId, slot) }));
+handle('fork:platformMeta:openArtDir', () => {
+  const d = forkPlatformMeta.getArtDir();
+  if (d) shell.openPath(d);
+  return { ok: !!d, dir: d };
+});
+handle('fork:news:get', async opts => forkNews.getNews({
+  force: !!(opts && opts.force),
+  shelves: forkLastShelves,
+  activityStats: forkActivity.allGamesStats(),
+  favorites: (cfg && cfg.ui && cfg.ui.favorites) || []
+}));
+handle('fork:savevault:list', () => forkSaveVault.listAll(cfg));
+handle('fork:savevault:pickAndRegister', async opts => {
+  const r = await openDialog(alive() ? win : undefined, {
+    title: `Selecione a pasta de saves de ${(opts && opts.title) || 'seu jogo'}`,
+    properties: ['openDirectory']
+  });
+  if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+  const entry = forkSaveVault.registerEntry({
+    id: opts.id,
+    systemId: opts.systemId,
+    title: opts.title,
+    savePath: r.filePaths[0],
+    autoBackup: !!opts.autoBackup
+  });
+  return { ok: true, entry, list: forkSaveVault.listAll(cfg) };
+});
+handle('fork:savevault:toggleAuto', ({ id, enabled }) => ({ ok: forkSaveVault.toggleAutoBackup(id, enabled), list: forkSaveVault.listAll(cfg) }));
+handle('fork:savevault:backup', async opts => {
+  const res = await forkSaveVault.backupNow(opts || {});
+  return { ...res, list: forkSaveVault.listAll(cfg) };
+});
+handle('fork:savevault:restore', async opts => {
+  const res = await forkSaveVault.restoreSnapshot(opts || {});
+  return { ...res, list: forkSaveVault.listAll(cfg) };
+});
+handle('fork:savevault:delete', async opts => {
+  const res = await forkSaveVault.deleteSnapshot(opts || {});
+  return { ...res, list: forkSaveVault.listAll(cfg) };
+});
+handle('fork:savevault:openPath', ({ target }) => {
+  if (target) shell.openPath(String(target));
+  return { ok: !!target };
+});
+
+// [FORK] ---------- Capturas & Organizador (GameCaptureOrganizer) ----------
+forkCaptures = createCapturesManager({
+  dataDir: app.getPath('userData'),
+  log,
+  getShelves: () => forkLastShelves,
+  getSessions: () => {
+    try { const d = forkActivity.load(); return (d && d.sessions) || []; } catch { return []; }
+  },
+  fileUrl,
+  onChanged: info => { if (alive()) win.webContents.send('fork:capturesChanged', info || {}); }
+});
+rootsCache = null;
+
+handle('fork:captures:getConfig', () => forkCaptures.getConfig());
+handle('fork:captures:saveConfig', patch => {
+  const saved = forkCaptures.saveConfig(patch || {});
+  rootsCache = null;
+  return { ok: true, config: saved };
+});
+handle('fork:captures:pickFolder', async ({ title } = {}) => {
+  const r = await openDialog(alive() ? win : undefined, {
+    title: title || 'Selecionar pasta de capturas',
+    properties: ['openDirectory']
+  });
+  if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+  return { ok: true, path: r.filePaths[0] };
+});
+handle('fork:captures:organizeNow', () => forkCaptures.organizeNow());
+handle('fork:captures:captureNow', () => forkCaptures.captureNow('manual'));
+handle('fork:captures:gallery', opts => forkCaptures.listGallery(opts || {}));
+handle('fork:captures:delete', ({ filePath }) => forkCaptures.deleteCapture(filePath));
+handle('fork:captures:logs', () => ({ ok: true, lines: forkCaptures.readRecentLogs(80) }));
+handle('fork:captures:openPath', ({ target }) => {
+  if (target) shell.openPath(String(target));
+  return { ok: !!target };
+});
+
+// [FORK] ---------- Biblioteca Local (Nova Plataforma "Jogos Locais") ----------
+forkLocalLib = createLocalLibraryManager({
+  dataDir: app.getPath('userData'),
+  log,
+  onLibraryChanged: () => {
+    rootsCache = null;
+    libGen++;
+    scanCfg = null;
+    if (alive()) win.webContents.send('library:changed', { localLib: 1 });
+  }
+});
+
+handle('fork:local:state', () => forkLocalLib.getSummaryState());
+handle('fork:local:addFolder', async () => {
+  const r = await openDialog(alive() ? win : undefined, {
+    title: 'Adicionar pasta monitorada de Jogos Locais',
+    properties: ['openDirectory']
+  });
+  if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+  return { ok: true, state: forkLocalLib.addFolder(r.filePaths[0]) };
+});
+handle('fork:local:removeFolder', ({ folder }) => ({ ok: true, state: forkLocalLib.removeFolder(folder) }));
+handle('fork:local:setConfig', patch => ({ ok: true, state: forkLocalLib.setConfig(patch || {}) }));
+handle('fork:local:applyDriveTags', () => forkLocalLib.applyDriveTagsToAll());
+handle('fork:local:scan', () => forkLocalLib.scanNow());
+handle('fork:local:import', ({ items }) => forkLocalLib.importGames(items || []));
+handle('fork:local:clearHistory', () => ({ ok: true, state: forkLocalLib.clearHistory() }));
+handle('fork:local:checkIntegrity', () => forkLocalLib.checkIntegrity());
+handle('fork:local:removeGames', ({ ids }) => forkLocalLib.removeGames(ids || []));
+handle('fork:local:searchLost', () => forkLocalLib.searchLostGames());
+handle('fork:local:relink', ({ items }) => forkLocalLib.relinkGames(items || []));
+handle('fork:local:openFolder', ({ id }) => {
+  const g = pcgames.byId(id);
+  if (!g || (!g.exe && !g.dir)) return { ok: false };
+  try {
+    if (g.exe && fs.existsSync(g.exe)) shell.showItemInFolder(g.exe);
+    else if (g.dir && fs.existsSync(g.dir)) shell.openPath(g.dir);
+    return { ok: true };
+  } catch { return { ok: false }; }
+});
+
+// [FORK] ---------- Loja & Wishlist (Steam Specials + Wishlist em BRL) ----------
+forkStore = createStoreManager({
+  dataDir: app.getPath('userData'),
+  log,
+  getSteamPath: () => (cfg && cfg.steam && cfg.steam.path) || ''
+});
+handle('fork:store:get', opts => forkStore.getStoreData(opts || {}));
+handle('fork:store:setConfig', patch => ({ ok: true, config: forkStore.setConfig(patch || {}) }));
+
+// [FORK] ---------- Meu Hub Guide (Xbox-style Home Overlay: Bluetooth, Volume, Wi-Fi, FPS Ctrl+O, Telemetry) ----------
+forkGuide = createSystemGuideManager({
+  dataDir: app.getPath('userData'),
+  log
+});
+forkGuide.prewarm();
+
+function buildGuideHubContext() {
+  const shelves = (forkLastShelves && forkLastShelves.length) ? forkLastShelves : (lastLib || []);
+  const byId = new Map();
+  const byTitle = new Map();
+  for (const sh of shelves) {
+    if (!sh || sh.id === 'home') continue;
+    for (const g of sh.games || []) {
+      if (!g || !g.id) continue;
+      const entry = {
+        id: g.id,
+        title: g.title || g.id,
+        systemName: sh.name || sh.id || 'Jogo',
+        cover: (g.art && (g.art.front || g.art.hero || g.art.icon)) || ''
+      };
+      byId.set(g.id, entry);
+      if (g.title) byTitle.set(String(g.title).trim().toLowerCase(), entry);
+    }
+  }
+
+  const hist = loadHistory() || {};
+  const candidates = [];
+  const seen = new Set();
+  for (const [id, h] of Object.entries(hist)) {
+    if (!h || !h.last || !byId.has(id)) continue;
+    seen.add(id);
+    candidates.push({ ...byId.get(id), last: +h.last || 0 });
+  }
+  try {
+    const ov = forkActivity.richOverview({ days: 30 });
+    for (const s of (ov && ov.recentSessions) || []) {
+      const m = (s.gameId && byId.get(s.gameId)) || (s.title && byTitle.get(String(s.title).trim().toLowerCase()));
+      if (m && !seen.has(m.id)) {
+        seen.add(m.id);
+        candidates.push({ ...m, last: s.startedAt || 0 });
+      }
+    }
+  } catch {}
+  candidates.sort((a, b) => (b.last || 0) - (a.last || 0));
+
+  let recentCaptures = [];
+  try {
+    if (forkCaptures) {
+      const gal = forkCaptures.listGallery({ page: 1, pageSize: 6 });
+      recentCaptures = ((gal && gal.items) || []).map(it => ({
+        fileName: it.fileName,
+        gameName: it.gameName || 'Sem jogo',
+        type: it.type,
+        thumbUrl: it.thumbUrl || it.url || '',
+        sizeLabel: it.sizeLabel || ''
+      }));
+    }
+  } catch {}
+
+  return {
+    recentGames: candidates.slice(0, 5),
+    recentCaptures,
+    pads: (padwatch && padwatch.getConnectedPads) ? padwatch.getConnectedPads() : [],
+    activeLayout: (cfg && cfg.ui && cfg.ui.forkLayout) || 'shelf3d',
+    isFullscreen: !!(alive() && win.isFullScreen())
+  };
+}
+
+handle('guide:state', async opts => {
+  const sys = await forkGuide.getState(opts || {});
+  return { ...sys, ...buildGuideHubContext() };
+});
+handle('guide:perf', () => forkGuide.getPerf());
+handle('guide:setVolume', ({ volume }) => forkGuide.setVolume(volume));
+handle('guide:setMute', ({ muted, isMic }) => forkGuide.setMute(muted, isMic));
+handle('guide:setAudioOutput', ({ deviceId }) => forkGuide.setAudioOutput(deviceId));
+handle('guide:setBluetooth', ({ enabled }) => forkGuide.setBluetoothEnabled(enabled));
+handle('guide:btConnect', payload => forkGuide.connectBluetoothDevice(payload || {}));
+handle('guide:btScan', () => forkGuide.scanBluetoothDevices());
+handle('guide:btPair', ({ deviceId }) => forkGuide.pairBluetoothDevice(deviceId));
+handle('guide:setWifi', ({ enabled }) => forkGuide.setWifiEnabled(enabled));
+handle('guide:setAirplane', ({ enabled }) => forkGuide.setAirplaneMode(enabled));
+handle('guide:toggleFps', () => homemenu.pulseGameForAction(() => forkGuide.triggerFpsHotkey()));
+handle('guide:showKeyboard', () => forkGuide.showTouchKeyboard());
+handle('guide:setConfig', patch => {
+  const next = forkGuide.setConfig(patch || {});
+  if (patch && Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) {
+    padwatch.setMouseMode(!!next.gamepadCursor);
+  }
+  return { ok: true, config: next };
+});
+handle('guide:captureNow', async () => {
+  if (!forkCaptures) return { ok: false };
+  const sess = homemenu.getSession && homemenu.getSession();
+  const gameName = (sess && sess.meta && sess.meta.title) || '';
+  const r = await homemenu.temporarilyHide(() => forkCaptures.captureNow({ gameName }));
+  const gal = forkCaptures.listGallery({ page: 1, pageSize: 6 });
+  return {
+    ...r,
+    recentCaptures: ((gal && gal.items) || []).map(it => ({
+      fileName: it.fileName,
+      gameName: it.gameName || 'Sem jogo',
+      type: it.type,
+      thumbUrl: it.thumbUrl || it.url || '',
+      sizeLabel: it.sizeLabel || ''
+    }))
+  };
+});
+handle('guide:organizeCaptures', async () => {
+  if (!forkCaptures) return { ok: false };
+  const r = forkCaptures.organizeNow();
+  const gal = forkCaptures.listGallery({ page: 1, pageSize: 6 });
+  return {
+    ...r,
+    recentCaptures: ((gal && gal.items) || []).map(it => ({
+      fileName: it.fileName,
+      gameName: it.gameName || 'Sem jogo',
+      type: it.type,
+      thumbUrl: it.thumbUrl || it.url || '',
+      sizeLabel: it.sizeLabel || ''
+    }))
+  };
+});
+handle('guide:rumble', ({ slot }) => ({ ok: padwatch.rumblePad(slot == null ? -1 : slot, 320) }));
+handle('guide:togglePause', () => homemenu.togglePause());
+handle('guide:openWinSettings', ({ kind }) => {
+  const uri = kind === 'network' ? 'ms-settings:network' : kind === 'sound' ? 'ms-settings:sound' : 'ms-settings:bluetooth';
+  shell.openExternal(uri).catch(() => {});
+  return { ok: true };
+});
+
 // ---------- problem report (a zip on the Desktop to send when asking for help) ----------
 function zipFolder(src, dest) {
   return new Promise(resolve => {
@@ -3188,6 +3661,14 @@ function startUp() {
   // once: empty the web cache an older version let grow (the 64 MB limit keeps it small from here on)
   setTimeout(() => { try { const mark = path.join(app.getPath('userData'), '.cache-trimmed'); if (fs.existsSync(mark)) return; session.defaultSession.clearCache().then(() => { fs.writeFileSync(mark, ''); log('Web cache emptied'); }).catch(() => {}); } catch {} }, 25000);
   setTimeout(pruneThumbs, 30000);
+  // [FORK] Register global capture hotkey & startup organization
+  if (forkCaptures) {
+    forkCaptures.applyHotkey(globalShortcut);
+    if (forkCaptures.getConfig().organizeOnStartup) {
+      setTimeout(() => { try { forkCaptures.organizeNow(); } catch {} }, 12000);
+    }
+  }
 }
 
+app.on('will-quit', () => { try { forkCaptures && forkCaptures.dispose(); } catch {} });
 app.on('window-all-closed', () => app.quit());

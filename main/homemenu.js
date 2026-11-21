@@ -41,8 +41,8 @@ function emulatorKind(systemId, exe) {
 }
 function hotkeysFor(systemId, exe, overrides) { return Object.assign({}, HOTKEYS[emulatorKind(systemId, exe)], overrides || {}); }
 
-let win = null, padwatch = null, log = () => {}, onQuit = () => {}, onPower = () => {}, onShelf = () => {}, getSound = () => null, getUi = () => ({});
-let session = null; // { meta, keys, startedAt, open, paused }
+let win = null, padwatch = null, log = () => {}, onQuit = () => {}, onPower = () => {}, onShelf = () => {}, getSound = () => null, getUi = () => ({}), shouldAutoPause = () => true;
+let session = null; // { meta, keys, startedAt, open, paused, pauseMethod }
 let shelf = null;   // the shelf version of the menu while it's open: { open: true }
 let hideT = null;
 
@@ -56,7 +56,7 @@ function uiExtras() { let u = {}; try { u = getUi() || {}; } catch {} return { c
 function ninExtras() { let u = {}; try { u = getUi() || {}; } catch {}
   if (!(padwatch && typeof padwatch.homeFromNintendo === 'function' && padwatch.homeFromNintendo())) return {};
   return u.confirmButton !== 'a' && u.confirmButton !== 'b' ? { confirmButton: 'b', glyphs: 'nintendo' } : { glyphs: 'nintendo' }; }
-function init(opts) { if (opts.getWin) getMainWin = opts.getWin; if (opts.getSound) getSound = opts.getSound; if (opts.getUi) getUi = opts.getUi; padwatch = opts.padwatch; log = opts.log || log; onQuit = opts.onQuit || onQuit; onPower = opts.onPower || onPower; onShelf = opts.onShelf || onShelf; hookWake(); }
+function init(opts) { if (opts.getWin) getMainWin = opts.getWin; if (opts.getSound) getSound = opts.getSound; if (opts.getUi) getUi = opts.getUi; if (opts.shouldAutoPause) shouldAutoPause = opts.shouldAutoPause; padwatch = opts.padwatch; log = opts.log || log; onQuit = opts.onQuit || onQuit; onPower = opts.onPower || onPower; onShelf = opts.onShelf || onShelf; hookWake(); }
 // (Electron's power events only once the app is ready)
 let wakeHooked = false;
 function hookWake() { if (wakeHooked) return; wakeHooked = true; try { const { app, powerMonitor } = require('electron'); if (powerMonitor && app && typeof app.whenReady === 'function') app.whenReady().then(() => powerMonitor.on('resume', woke)).catch(() => {}); } catch {} }
@@ -96,7 +96,7 @@ function giveBack() { if (!win || win.isDestroyed()) return; try { win.setFocusa
 function showWin() { const w = ensureWindow(); clearTimeout(hideT); w.setAlwaysOnTop(true, 'screen-saver'); if (!w.isVisible()) w.showInactive(); w.moveTop(); }
 // (beta.14) while the menu is open it takes the mouse and touch too (it lets them through to the game when closed)
 function mouse(on) { try { if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!on); } catch {} }
-function hideWinSoon(ms) { clearTimeout(hideT); hideT = setTimeout(() => { if (win && !win.isDestroyed() && !(session && session.open) && !shelf) win.hide(); }, ms); }
+function hideWinSoon(ms) { clearTimeout(hideT); hideT = setTimeout(() => { if (win && !win.isDestroyed() && !(session && session.open) && !shelf) { mouse(false); win.hide(); } }, ms); }
 
 // a game started: remember what's running and load the overlay now so it opens instantly later
 function begin(meta) {
@@ -110,7 +110,12 @@ function begin(meta) {
   try { ensureWindow(); } catch (e) { log('home menu window', e.message); }
 }
 function setMeta(extra) { if (session) Object.assign(session.meta, extra || {}); }
-function end() { session = null; shelf = null; padwatch && padwatch.setMenu(false); if (win && !win.isDestroyed()) { win.destroy(); win = null; } }
+function end() {
+  if (session && session.paused && session.pauseMethod === 'suspend' && padwatch && padwatch.resumeGame) {
+    try { padwatch.resumeGame(); } catch {}
+  }
+  session = null; shelf = null; padwatch && padwatch.setMenu(false); if (win && !win.isDestroyed()) { win.destroy(); win = null; }
+}
 
 function actionsFor(k) { const a = ['resume']; if (k.save) a.push('save'); if (k.load) a.push('load'); if (k.shot) a.push('shot'); a.push('power', 'quit'); return a; }
 
@@ -144,18 +149,66 @@ async function achList(force) {
   const s = session; if (!s || !s.open || !(s.ach && s.ach.on)) return null;
   return homeach.list(s.meta, !!force, s);
 }
-async function pauseNow(s) {
+async function pauseNow(s, force = false) {
   const k = s.keys, m = s.meta;
-  if (s.pausing) return; // a pause key is already on its way (menu closed and reopened quickly): a second would undo it
-  if (k.pause && !s.paused) { s.pausing = true; try {
-    const ok = await padwatch.sendKeys([k.pause]);
-    if (session !== s) return; // the game ended meanwhile
-    if (ok && !s.open) { await padwatch.sendKeys([k.pause]); log('home menu: closed before the pause landed, unpaused again'); return; } // closed while pausing: undo it
-    s.paused = ok;
-    if (win && !win.isDestroyed()) win.webContents.send('home:paused', ok);
-  } finally { s.pausing = false; } }
+  if (s.pausing || s.paused) return;
+  if (!force && !shouldAutoPause()) return;
+  s.pausing = true;
+  try {
+    let ok = false;
+    if (k.pause) {
+      ok = await padwatch.sendKeys([k.pause]);
+      if (session !== s) return;
+      if (ok && !s.open) { await padwatch.sendKeys([k.pause]); log('home menu: closed before the pause landed, unpaused again'); return; }
+      if (ok) s.pauseMethod = 'keys';
+    }
+    // [FORK] Universal game pause via NtSuspendProcess for PC games & emulators without pause hotkeys
+    if (!ok && padwatch && typeof padwatch.suspendGame === 'function') {
+      ok = await padwatch.suspendGame();
+      if (session !== s) { await padwatch.resumeGame(); return; }
+      if (ok && !s.open) { await padwatch.resumeGame(); log('home menu: closed before suspend landed, resumed'); return; }
+      if (ok) s.pauseMethod = 'suspend';
+    }
+    s.paused = !!ok;
+    if (win && !win.isDestroyed()) win.webContents.send('home:paused', !!ok);
+  } finally {
+    s.pausing = false;
+  }
   if (session === s && s.open && !overApp() && grabsFocus()) { showWin(); takeFocus(); }
-  log('home menu: open', m.title || '', s.paused ? '(paused)' : k.pause ? '(could not pause)' : '', s.open && grabsFocus() && !overApp() ? '(menu took the focus)' : '');
+  log('home menu: open', m.title || '', s.paused ? `(paused:${s.pauseMethod || 'keys'})` : '(running)', s.open && grabsFocus() && !overApp() ? '(menu took the focus)' : '');
+}
+async function togglePause() {
+  const s = session;
+  if (!s || !s.open) return { ok: false, paused: false };
+  if (s.paused) {
+    if (s.pauseMethod === 'suspend' && padwatch && padwatch.resumeGame) await padwatch.resumeGame();
+    else if (s.keys && s.keys.pause) await padwatch.sendKeys([s.keys.pause]);
+    s.paused = false; s.pauseMethod = null;
+    if (win && !win.isDestroyed()) win.webContents.send('home:paused', false);
+    return { ok: true, paused: false };
+  }
+  await pauseNow(s, true);
+  return { ok: !!s.paused, paused: !!s.paused };
+}
+async function pulseGameForAction(fn) {
+  const s = session;
+  if (s && s.open && s.paused && s.pauseMethod === 'suspend' && padwatch && padwatch.resumeGame) {
+    await padwatch.resumeGame();
+    await new Promise(r => setTimeout(r, 65));
+    let res;
+    try { res = await fn(); } finally {
+      await new Promise(r => setTimeout(r, 110));
+      if (session === s && s.open && s.paused && padwatch.suspendGame) await padwatch.suspendGame();
+    }
+    return res;
+  }
+  return fn();
+}
+async function temporarilyHide(fn) {
+  const w = win && !win.isDestroyed() && win.isVisible() ? win : null;
+  if (w) { try { w.setOpacity(0); } catch {} await new Promise(r => setTimeout(r, 140)); }
+  try { return await fn(); }
+  finally { if (w && !w.isDestroyed()) { try { w.setOpacity(1); } catch {} } }
 }
 // The PC woke from a Sleep chosen in this menu: the game was left paused for the menu's Resume, so the menu comes back
 // over it. Boxshelf can't read the emulator's pause state: a user who unpaused in the emulator first got a Home that
@@ -191,30 +244,42 @@ function openShelf(info) {
   log('home menu: open on the shelf'); return true;
 }
 
-const TOAST = { save: 'State saved', load: 'State loaded', shot: 'Screenshot saved' };
+const TOAST = { save: 'Estado salvo', load: 'Estado carregado', shot: 'Captura salva' };
 async function act(action) {
-  mouse(false);
-  if (shelf && !(session && session.open)) { shelf = null; padwatch.setMenu(false); hideWinSoon(300); log('home menu (shelf):', action); onShelf(action); return; }
-  if (!session || !session.open) return;
+  if (shelf && !(session && session.open)) { shelf = null; padwatch.setMenu(false); hideWinSoon(260); log('home menu (shelf):', action); onShelf(action); return; }
+  setTimeout(() => { if (!isOpen()) mouse(false); }, 180);
+  if (!session || !session.open) { mouse(false); return; }
   session.open = false; padwatch.setMenu(false);
   if (action !== 'quit' && action !== 'restart' && action !== 'shutdown') setTimeout(giveBack, 120); // back to the app behind (quitting closes it anyway; after Sleep the app must have it again on waking, not the hidden menu)
   const k = session.keys, keys = [];
-  if (action === 'quit') { log('home menu: quit'); hideWinSoon(250); onQuit(); return; }
+  const resumeSuspendedIfNeeded = async () => {
+    if (session && session.paused && session.pauseMethod === 'suspend' && padwatch && padwatch.resumeGame) {
+      await padwatch.resumeGame();
+      session.paused = false;
+      session.pauseMethod = null;
+    }
+  };
+  if (action === 'quit') { await resumeSuspendedIfNeeded(); log('home menu: quit'); hideWinSoon(250); onQuit(); return; }
   // Restart / Shut down from a game: close it properly first; the power action runs once it has exited
-  if (action === 'restart' || action === 'shutdown') { log('home menu:', action, '(closing the game first)'); hideWinSoon(250); onQuit(action); return; }
+  if (action === 'restart' || action === 'shutdown') { await resumeSuspendedIfNeeded(); log('home menu:', action, '(closing the game first)'); hideWinSoon(250); onQuit(action); return; }
   // Sleep from a game: save a state if the emulator can, leave the game paused (the menu's Resume unpauses after wake)
-  if (action === 'sleep') { if (k.save) await padwatch.sendKeys([k.save]); hideWinSoon(200); log('home menu: sleep'); if (session) session.slept = true; setTimeout(() => onPower('sleep'), 600); return; }
+  if (action === 'sleep') {
+    if (k.save) { await resumeSuspendedIfNeeded(); await padwatch.sendKeys([k.save]); }
+    hideWinSoon(200); log('home menu: sleep'); if (session) session.slept = true; setTimeout(() => onPower('sleep'), 600); return;
+  }
+  await resumeSuspendedIfNeeded();
   if (k[action]) keys.push(k[action]);
-  const unpause = session.paused; if (unpause) { if (keys.length) keys.push('wait150'); keys.push(k.pause); }
+  const unpause = session.paused && session.pauseMethod === 'keys' && k.pause;
+  if (unpause) { if (keys.length) keys.push('wait150'); keys.push(k.pause); }
   // the screenshot must not catch the menu: let the panel slide away first
   if (action === 'shot') await new Promise(r => setTimeout(r, 380));
   const ok = keys.length ? await padwatch.sendKeys(keys) : true;
-  if (ok && unpause && session) session.paused = false; // only once the unpause key really went through
+  if (ok && unpause && session) { session.paused = false; session.pauseMethod = null; } // only once the unpause key really went through
   const alive_ = win && !win.isDestroyed();
-  if (!ok && alive_ && (TOAST[action] || unpause)) { win.webContents.send('home:toast', TOAST[action] ? `Couldn't ${action === 'shot' ? 'take the screenshot' : action === 'save' ? 'save the state' : 'load the state'}` : `Couldn't unpause the game`); hideWinSoon(2600); }
+  if (!ok && alive_ && (TOAST[action] || unpause)) { win.webContents.send('home:toast', TOAST[action] ? `Não foi possível ${action === 'shot' ? 'capturar a tela' : action === 'save' ? 'salvar o estado' : 'carregar o estado'}` : 'Não foi possível despausar o jogo'); hideWinSoon(2600); }
   else if (TOAST[action] && alive_) { win.webContents.send('home:toast', TOAST[action] + (action !== 'shot' && k.slot ? ` · slot ${k.slot}` : '')); hideWinSoon(2300); }
   else hideWinSoon(400);
   log('home menu:', action);
 }
 
-module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, button, act, woke, achList, hotkeysFor, emulatorKind, HOTKEYS };
+module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, button, act, woke, achList, togglePause, pulseGameForAction, temporarilyHide, getSession: () => session, hotkeysFor, emulatorKind, HOTKEYS };

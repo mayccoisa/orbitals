@@ -1,0 +1,442 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const activity = require('../../main/fork/activity');
+const platformMeta = require('../../main/fork/platform-meta');
+
+function mkTempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'boxshelf-fork-test-'));
+}
+
+test('activity: seeds from legacy history, records unlimited sessions, and aggregates', () => {
+  const dir = mkTempDir();
+  try {
+    activity.init({
+      userDataDir: dir,
+      metaLookup: id => {
+        if (id === 'steam-1125240') return { systemId: 'pc', title: 'EA SPORTS FC 27', source: 'steam' };
+        if (id.startsWith('ps2:')) return { systemId: 'ps2', title: 'God of War II', source: 'emulator' };
+        return {};
+      }
+    });
+
+    const baseNow = Date.UTC(2026, 10, 20, 20, 0, 0);
+    activity.load({
+      'ps2:G:\\PS2\\Games\\God of War II.iso': {
+        count: 1,
+        ms: 3600000,
+        last: baseNow - 86400000,
+        s: [[Math.round((baseNow - 86400000 - 3600000) / 1000), 3600]]
+      }
+    });
+
+    // Record 2 new sessions for Steam FC 27 (total 7200s > 3600s)
+    activity.onTrack('steam-1125240', {}, baseNow - 5000000);
+    const s1 = activity.onEnd(baseNow - 1400000);
+    assert.equal(s1.systemId, 'pc');
+    assert.equal(s1.title, 'EA SPORTS FC 27');
+    assert.equal(s1.durationSec, 3600);
+
+    activity.onStart('steam-1125240', {}, baseNow - 3600000);
+    const s2 = activity.onEnd(baseNow);
+    assert.equal(s2.durationSec, 3600);
+
+    // Undo should not record
+    activity.onStart('ps2:G:\\PS2\\Games\\God of War II.iso', {}, baseNow + 1000);
+    activity.onUndo();
+    assert.equal(activity.onEnd(baseNow + 90000), null);
+
+    // Most played global = FC 27, most played ps2 = God of War II
+    const topGlobal = activity.mostPlayed();
+    assert.equal(topGlobal.title, 'EA SPORTS FC 27');
+    assert.equal(topGlobal.totalSec, 7200);
+
+    const topPs2 = activity.mostPlayed('ps2');
+    assert.equal(topPs2.title, 'God of War II');
+    assert.equal(topPs2.totalSec, 3600);
+
+    // Summary & timeline
+    const sum = activity.summary(baseNow);
+    assert.equal(sum.totalSessions, 3);
+    assert.equal(sum.uniqueGames, 2);
+    assert.equal(sum.totalSec, 10800);
+    assert.equal(sum.streakDays, 2);
+
+    const tl = activity.timeline({ range: '7d', nowMs: baseNow });
+    assert.equal(tl.buckets.length, 7);
+    const bucketSum = tl.buckets.reduce((acc, b) => acc + b.totalSec, 0);
+    assert.equal(bucketSum, 10800);
+
+    // Deduplicated merge
+    const m1 = activity.mergeSessions([
+      { id: 'steam-1125240', systemId: 'pc', title: 'EA SPORTS FC 27', startedAt: baseNow - 3600000, durationSec: 3600, source: 'playnite-ga' },
+      { id: 'sw:G:\\Switch\\Games\\Metroid Dread.nsp', systemId: 'sw', title: 'Metroid Dread', startedAt: baseNow - 3 * 86400000, durationSec: 5400, source: 'playnite-ga' }
+    ]);
+    assert.equal(m1.added, 1);
+    assert.equal(m1.skipped, 1);
+
+    // Reload from disk verifies persistence
+    activity.init({ userDataDir: dir });
+    const reloaded = activity.summary(baseNow);
+    assert.equal(reloaded.totalSessions, 4);
+    assert.equal(reloaded.platforms.sw.totalSec, 5400);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('platform-meta: returns PT-BR defaults and persists custom overrides', () => {
+  const dir = mkTempDir();
+  try {
+    platformMeta.init(dir);
+    const all = platformMeta.getAll();
+    assert.equal(all.meta.pc.name, 'PC Gamer');
+    assert.ok(all.meta.ps2.description.length > 20);
+
+    const updated = platformMeta.saveOverride('pc', {
+      name: 'Meu PC Gamer',
+      description: 'Descrição personalizada'
+    });
+    assert.equal(updated.meta.pc.name, 'Meu PC Gamer');
+    assert.equal(updated.meta.pc.description, 'Descrição personalizada');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const news = require('../../main/fork/news');
+const savevault = require('../../main/fork/savevault');
+
+test('news: parses RSS XML cleanly and strips HTML/BBCode markup', () => {
+  const xml = `<?xml version="1.0"?><rss><channel>
+    <item>
+      <title><![CDATA[Novo trailer de God of War &amp; novidades]]></title>
+      <link>https://example.com/gow</link>
+      <pubDate>Fri, 20 Nov 2026 18:00:00 GMT</pubDate>
+      <description><![CDATA[<p>Confira [b]todas[/b] as novidades e a rea&amp;ccedil;&amp;atilde;o dos f&atilde;s!</p><img src="https://example.com/thumb.jpg"/>]]></description>
+    </item>
+  </channel></rss>`;
+  const items = news.parseRssXml(xml, { id: 'test', name: 'Portal Teste', lang: 'pt-BR' });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, 'Novo trailer de God of War & novidades');
+  assert.equal(items[0].summary, 'Confira todas as novidades e a reação dos fãs!');
+  assert.equal(items[0].image, 'https://example.com/thumb.jpg');
+});
+
+test('savevault: registers save folder, zips backup, restores with safety backup', async () => {
+  const dir = mkTempDir();
+  const saveDir = path.join(dir, 'my-game-saves');
+  const dataDir = path.join(dir, 'vault-data');
+  try {
+    fs.mkdirSync(saveDir, { recursive: true });
+    fs.writeFileSync(path.join(saveDir, 'slot1.sav'), 'SAVE_V1');
+
+    savevault.init({ userDataDir: dataDir });
+    savevault.registerEntry({ id: 'ps2:gow2', systemId: 'ps2', title: 'God of War II', savePath: saveDir, autoBackup: true });
+
+    const b1 = await savevault.backupNow({ id: 'ps2:gow2', note: 'Antes do chefe' });
+    assert.equal(b1.ok, true);
+    assert.ok(fs.existsSync(b1.snapshot.path));
+
+    // Mutate save file and restore V1
+    fs.writeFileSync(path.join(saveDir, 'slot1.sav'), 'CORRUPTED_V2');
+    const r = await savevault.restoreSnapshot({ id: 'ps2:gow2', zipPath: b1.snapshot.path });
+    assert.equal(r.ok, true);
+    assert.equal(fs.readFileSync(path.join(saveDir, 'slot1.sav'), 'utf8'), 'SAVE_V1');
+    assert.ok(r.safetyFile, 'safety backup created before restore');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+const { createCapturesManager } = require('../../main/fork/captures');
+const { createLocalLibraryManager } = require('../../main/fork/local-library');
+
+test('captures: organizes screenshots & videos by alias/prefix/session and lists gallery', () => {
+  const dir = mkTempDir();
+  const dataDir = path.join(dir, 'data');
+  const srcDir = path.join(dir, 'src');
+  const destDir = path.join(dir, 'dest');
+  try {
+    fs.mkdirSync(srcDir, { recursive: true });
+    fs.mkdirSync(destDir, { recursive: true });
+
+    const f1 = path.join(srcDir, 'Pal   10_11_2026 22_10_40.png');
+    const f2 = path.join(srcDir, 'Phantom Blade Zero   2026-11-10 22-12-37.mp4');
+    fs.writeFileSync(f1, 'PNG_DATA');
+    fs.writeFileSync(f2, 'MP4_DATA');
+    const oldTime = new Date(Date.now() - 10000);
+    fs.utimesSync(f1, oldTime, oldTime);
+    fs.utimesSync(f2, oldTime, oldTime);
+
+    const mgr = createCapturesManager({
+      dataDir,
+      playniteConfigPath: '',
+      playniteSessionsPath: '',
+      getShelves: () => [{ id: 'pc', games: [{ id: 'pc:pbz', title: 'Phantom Blade Zero' }] }],
+      getSessions: () => [],
+      fileUrl: p => 'bsfile://local/' + encodeURIComponent(p)
+    });
+    mgr.saveConfig({
+      sourceFolders: srcDir,
+      destinationFolder: destDir,
+      folderPattern: '{Jogo}\\{Tipo}',
+      filePattern: '{Jogo}_{Data}_{Hora}',
+      nameAliases: 'Pal = Palworld',
+      moveFiles: true
+    });
+
+    const org = mgr.organizeNow();
+    assert.equal(org.ok, true);
+    assert.equal(org.moved, 2);
+    assert.ok(fs.existsSync(path.join(destDir, 'Palworld', 'Screenshots', 'Palworld_2026-11-10_22-10-40.png')));
+    assert.ok(fs.existsSync(path.join(destDir, 'Phantom Blade Zero', 'Videos', 'Phantom Blade Zero_2026-11-10_22-12-37.mp4')));
+
+    const gal = mgr.listGallery({ page: 1, pageSize: 12 });
+    assert.equal(gal.totalImages, 1);
+    assert.equal(gal.totalVideos, 1);
+    assert.equal(gal.games.length, 2);
+    assert.equal(gal.page, 1);
+    assert.equal(gal.totalPages, 1);
+    assert.equal(gal.totalFiltered, 2);
+    const vid = gal.items.find(x => x.kind === 'video');
+    assert.ok(vid && vid.thumbUrl.includes('t=320'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('local-library: scans with blacklist, imports with HD tag, checks integrity and relinks moved game', () => {
+  const dir = mkTempDir();
+  const dataDir = path.join(dir, 'data');
+  const mon1 = path.join(dir, 'GamesA');
+  const mon2 = path.join(dir, 'GamesB');
+  try {
+    const gameDir = path.join(mon1, 'Hades II');
+    fs.mkdirSync(path.join(gameDir, 'Bin'), { recursive: true });
+    fs.mkdirSync(mon2, { recursive: true });
+    fs.writeFileSync(path.join(gameDir, 'unins000.exe'), 'NOPE');
+    fs.writeFileSync(path.join(gameDir, 'CrashReportHelper.exe'), 'NOPE');
+    fs.writeFileSync(path.join(gameDir, 'Bin', 'Hades2.exe'), 'GAME_BINARY_DATA');
+
+    const mgr = createLocalLibraryManager({ dataDir });
+    // Clear any seeded Playnite folders for isolated unit test
+    for (const p of mgr.getSummaryState().pastas.slice()) mgr.removeFolder(p);
+    mgr.addFolder(mon1);
+    mgr.addFolder(mon2);
+    mgr.setConfig({ tagDriveAsFeature: true });
+
+    const scan = mgr.scanNow();
+    assert.equal(scan.found.length, 1);
+    assert.equal(scan.found[0].nome, 'Hades II');
+    assert.ok(scan.found[0].caminhoExe.endsWith('Hades2.exe'));
+
+    const imp = mgr.importGames(scan.found);
+    assert.equal(imp.imported, 1);
+    assert.equal(mgr.getShelfEntries().length, 1);
+    assert.ok(mgr.getShelfEntries()[0].driveTag.startsWith('HD '));
+
+    // Move the game to mon2 -> integrity detects missing -> searchLost finds it -> relink repairs it
+    const movedDir = path.join(mon2, 'Hades II');
+    fs.renameSync(gameDir, movedDir);
+
+    const integ = mgr.checkIntegrity();
+    assert.equal(integ.broken.length, 1);
+    assert.equal(integ.broken[0].folderMissing, true);
+
+    const lost = mgr.searchLostGames();
+    assert.equal(lost.items.length, 1);
+    assert.equal(lost.items[0].status, 'Pronto para Relink');
+
+    const rel = mgr.relinkGames(lost.items);
+    assert.equal(rel.relinked, 1);
+    assert.equal(mgr.checkIntegrity().broken.length, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('system-guide & padwatch: reads audio/bluetooth/perf natively and suspends/resumes game process cleanly', async () => {
+  const { createSystemGuideManager } = require('../../main/fork/system-guide');
+  const padwatch = require('../../main/padwatch');
+  const { spawn } = require('node:child_process');
+
+  const dir = mkTempDir();
+  const guide = createSystemGuideManager({ dataDir: dir });
+  let dummy = null;
+  try {
+    assert.equal(guide.getConfig().fpsHotkey, 'ctrl+o');
+    assert.equal(guide.getConfig().autoPauseOnGuide, true);
+    guide.setConfig({ gamepadCursor: true });
+    assert.equal(guide.getConfig().gamepadCursor, true);
+
+    const st = await guide.getState({ includePerf: true });
+    assert.equal(typeof st.audio.volume, 'number');
+    assert.ok(st.audio.volume >= 0 && st.audio.volume <= 100);
+    assert.ok(Array.isArray(st.bluetooth.devices));
+    assert.equal(typeof st.network.connected, 'boolean');
+    assert.equal(typeof st.perf.cpuPct, 'number');
+    assert.ok(st.perf.ramTotalGb > 0);
+
+    // Verify real Windows NtSuspendProcess / NtResumeProcess via padwatch on a dummy child process
+    if (process.platform === 'win32') {
+      const counterFile = path.join(dir, 'heartbeat.txt');
+      dummy = spawn(process.execPath, ['-e', `
+        const fs = require('fs');
+        let n = 0;
+        setInterval(() => { fs.writeFileSync(${JSON.stringify(counterFile)}, String(++n)); }, 40);
+      `], { stdio: 'ignore', windowsHide: true });
+
+      await new Promise(r => setTimeout(r, 260));
+      const cmdFile = path.join(dir, 'pad-cmd.txt');
+      padwatch.init(() => {}, dir);
+      padwatch.start('none', 900, () => {}, { appPid: dummy.pid, home: true, cmdFile });
+      await new Promise(r => setTimeout(r, 900));
+
+      const suspOk = await padwatch.suspendGame();
+      assert.equal(suspOk, true);
+      const valAtPause = Number(fs.readFileSync(counterFile, 'utf8'));
+      await new Promise(r => setTimeout(r, 220));
+      const valWhilePaused = Number(fs.readFileSync(counterFile, 'utf8'));
+      assert.equal(valWhilePaused, valAtPause, 'Suspended process must stop advancing heartbeat');
+
+      const resOk = await padwatch.resumeGame();
+      assert.equal(resOk, true);
+      await new Promise(r => setTimeout(r, 380));
+      const valAfterResume = Number(fs.readFileSync(counterFile, 'utf8'));
+      assert.ok(valAfterResume > valWhilePaused, 'Resumed process must continue advancing heartbeat');
+    }
+  } finally {
+    padwatch.stop();
+    guide.stop();
+    if (dummy) { try { dummy.kill(); } catch {} }
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+});
+
+test('input-isolation: Guide overlay and modals never leak held A/Enter presses to underlying layout', () => {
+  const vm = require('node:vm');
+  const mgrSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'layouts', 'manager.js'), 'utf8');
+
+  let now = 1000;
+  let guideBlocked = false;
+  const modals = [];
+  const layoutActions = [];
+
+  const hubEl = {
+    classList: {
+      _s: new Set(['open']),
+      contains(c) { return this._s.has(c); },
+      add(c) { this._s.add(c); },
+      remove(c) { this._s.delete(c); }
+    },
+    setAttribute() {},
+    querySelector() { return null; }
+  };
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    performance: { now: () => now },
+    MutationObserver: class { observe() {} disconnect() {} },
+    document: {
+      body: { contains: () => true, appendChild: n => modals.push(n) },
+      activeElement: null,
+      getElementById: id => (id === 'forkHub' ? hubEl : null),
+      querySelectorAll: sel => (sel === '.fk-modal-backdrop' ? modals : []),
+      addEventListener: () => {}
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.window.BS_FORK_BRIDGE = {
+    isGuideBlocked: () => guideBlocked,
+    getShelves: () => [],
+    playSfx: () => {}
+  };
+  sandbox.window.FORK_LAYOUT_PLATFORM_HUB = {
+    mount: () => {},
+    unmount: () => {},
+    handleAction: act => { layoutActions.push(act); return true; },
+    handleStick: () => {}
+  };
+
+  vm.runInNewContext(mgrSrc, sandbox);
+  const FORK_HUB = sandbox.window.FORK_HUB;
+  FORK_HUB.setLayout('platform-hub', false);
+
+  const makePad = aPressed => ({
+    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 0 ? !!aPressed : false })),
+    axes: [0, 0, 0, 0]
+  });
+
+  // 1. Open Guide -> press and HOLD 'A' inside Guide -> Guide closes while 'A' is still physically held!
+  guideBlocked = true;
+  FORK_HUB.setGuideActive(true);
+  FORK_HUB.syncPadState(makePad(false), now + 500);
+
+  now += 100;
+  // User presses 'A' inside Guide to confirm an action that closes the Guide
+  FORK_HUB.syncPadState(makePad(true), now + 450);
+  guideBlocked = false;
+  FORK_HUB.setGuideActive(false);
+
+  // Next frames (16ms, 50ms, 500ms) while thumb is STILL holding 'A': must NOT leak 'ok' to layout!
+  for (const dt of [16, 50, 500]) {
+    now += dt;
+    FORK_HUB.pad(makePad(true), now);
+  }
+  assert.deepEqual(layoutActions, [], 'Held A button from Guide must NEVER fire ok on layout underneath');
+
+  // Release 'A', then press 'A' intentionally on the layout after cooldown -> fires cleanly once
+  now += 50;
+  FORK_HUB.pad(makePad(false), now);
+  now += 50;
+  FORK_HUB.pad(makePad(true), now);
+  assert.deepEqual(layoutActions, ['ok']);
+  layoutActions.length = 0;
+  FORK_HUB.pad(makePad(false), now + 16);
+
+  // 2. Open a modal -> press 'A' & held Enter inside modal that closes modal -> must NOT leak to layout!
+  let modalClicks = 0;
+  const fakeBtn = {
+    tagName: 'BUTTON',
+    offsetParent: {},
+    classList: { remove() {}, add() {}, contains: () => false },
+    getBoundingClientRect: () => ({ left: 10, top: 10, width: 100, height: 40 }),
+    scrollIntoView: () => {},
+    click: () => {
+      modalClicks++;
+      modals.length = 0; // Modal closes itself when button is clicked!
+    }
+  };
+  const fakeModal = {
+    nodeType: 1,
+    classList: { contains: c => c === 'fk-modal-backdrop' },
+    contains: () => true,
+    querySelector: () => fakeBtn,
+    querySelectorAll: () => [fakeBtn],
+    remove: () => { modals.length = 0; }
+  };
+  modals.push(fakeModal);
+
+  now += 600;
+  // Press 'A' inside modal -> clicks fakeBtn and removes modal
+  FORK_HUB.pad(makePad(true), now);
+  assert.equal(modalClicks, 1);
+  assert.equal(modals.length, 0);
+
+  // Next frame (16ms later) 'A' is still physically held -> must NOT trigger layout 'ok'!
+  now += 16;
+  FORK_HUB.pad(makePad(true), now);
+  // Also held Enter repeat arriving right after modal closes -> must NOT trigger layout 'ok'!
+  FORK_HUB.key({ key: 'Enter', repeat: true, preventDefault() {} });
+  assert.deepEqual(layoutActions, [], 'Closing a modal must NEVER leak held A or Enter repeat to layout underneath');
+});

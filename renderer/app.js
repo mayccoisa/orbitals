@@ -24,10 +24,11 @@ const STYLE={
   pc:{id:"pc",rc:0.02,re:0.16,hue:207,ratio:.667,depth:.07,edge:.015,caseColor:"#1b1f27",caseSide:"#11141a",spineInk:"#dfe8f3",band:null,spineBand:{bg:"#11141a",fg:"#8fb4d9",label:"PC"},tint:["#1d4a6e","#0a121c"],glow:"#8fc3ff"},
   // (beta.4) Custom: PC ports, recomps and games added by hand (Quiver's too); the PC case in a warm tint
   custom:{id:"custom",rc:0.02,re:0.16,hue:28,ratio:.667,depth:.07,edge:.015,caseColor:"#211b17",caseSide:"#15110e",spineInk:"#f3e6da",band:null,spineBand:{bg:"#15110e",fg:"#e0a878",label:"PC"},tint:["#6e3f1d","#1c120a"],glow:"#ffbf8a"},
+  local:{id:"local",rc:0.02,re:0.18,hue:158,ratio:.667,depth:.075,edge:.016,caseColor:"#0d2420",caseSide:"#071714",spineInk:"#ecfdf5",band:{bg:"#065f46",fg:"#a7f3d0",label:"LOCAIS"},spineBand:{bg:"#065f46",fg:"#ecfdf5",label:"LOCAL"},tint:["#065f46","#061816"],glow:"#34d399"}, // [FORK] Jogos Locais
   home:{id:"home",rc:0.04,re:0.22,hue:268,ratio:.71,depth:.09,edge:.025,caseColor:"#1b1d27",caseSide:"#101218",spineInk:"#e8e8f0",band:{bg:"#1b1d27",fg:"#c9cfe0",label:"HOME"},spineBand:{bg:"#2a2d3a",fg:"#c9cfe0",label:"HOME"},tint:["#3b2f6e","#0a0b16"],glow:"#c9b8ff"},
   media:{id:"media",rc:0.03,re:0.18,hue:285,ratio:.71,depth:.06,edge:.02,caseColor:"#1a1c24",caseSide:"#0e0f14",spineInk:"#e8e8f0",band:{bg:"#1a1c24",fg:"#9aa3b8",label:"APP"},spineBand:{bg:"#2a2d38",fg:"#c8cede",label:"APP"},tint:["#2a3550","#0a0d16"],glow:"#b9a6ff"}
 };
-const WORDMARKS={home:["Home","Continue & favorites"],gc:["GameCube","Home console"],wii:["Wii","Motion console"],wiiu:["Wii U","Home console"],sw:["Switch","Hybrid console"],sw2:["Switch 2","Hybrid console"],psp:["PSP","Handheld"],ps3:["PS3","Home console"],ps4:["PS4","Home console"],ps5:["PS5","Home console"],x360:["Xbox 360","Home console"],n3ds:["3DS","Handheld"],ps2:["PS2","Home console"],pc:["PC","Steam, Epic & more"],custom:["Custom","PC ports & recomps"],media:["Media","Streaming"]};
+const WORDMARKS={home:["Home","Continue & favorites"],gc:["GameCube","Home console"],wii:["Wii","Motion console"],wiiu:["Wii U","Home console"],sw:["Switch","Hybrid console"],sw2:["Switch 2","Hybrid console"],psp:["PSP","Handheld"],ps3:["PS3","Home console"],ps4:["PS4","Home console"],ps5:["PS5","Home console"],x360:["Xbox 360","Home console"],n3ds:["3DS","Handheld"],ps2:["PS2","Home console"],pc:["PC","Steam, Epic & more"],local:["Jogos Locais","Biblioteca local em HDs"],custom:["Custom","PC ports & recomps"],media:["Media","Streaming"]};
 if(window.BS_SYSTEMS_EXTRA){Object.assign(STYLE,BS_SYSTEMS_EXTRA.style||{});Object.assign(WORDMARKS,BS_SYSTEMS_EXTRA.wordmarks||{})} // extra shelves (renderer/systems-extra.js)
 // (beta.14) what a case is made of: systems-extra.js names it (box, jewel, long); the rest are moulded keep cases
 const packOf=s=>s.pack||(s.rc<=.012?(s.depth<.1?"jewel":"box"):"keep");
@@ -44,6 +45,7 @@ const PADMAP={swap:false};window.BS_PAD={confirm:0,back:1}; // Settings → Cont
 const SCROLL={relaxed:{f:1.4,kbd:95},normal:{f:1,kbd:0},fast:{f:.7,kbd:0}};let scrollCfg=SCROLL.normal,kbdMoveAt=0;
 const reducedMQ=matchMedia("(prefers-reduced-motion: reduce)"),reduced=()=>reduceMotion; /* (beta.12) Windows' own "Animation effects" switch counts only under Follow Windows: off by itself it made the shelf jump from game to game */
 let shelves=[],sysIdx=0,sel=0,flipped=false,spin=0,mode="browse",inputMode="kbd",soundOn=true,touchBack=false; /* touchBack: see BS_TOUCH.back */
+let forkGuideOpen=false,forkGuideShieldUntil=0; // [FORK] strict Guide overlay input isolation & post-close shield
 let slots=[],bw=240,bh=340,bd=24,OS=1,themes={},cfgInfo=null;
 const cur=()=>shelves[sysIdx];
 const st=()=>STYLE[(cur()||{}).id]||STYLE.media; // no shelves yet (empty library): the neutral look, never a TypeError
@@ -1393,7 +1395,7 @@ function mdBullets(md){return String(md||"").split(/\r?\n/).map(l=>/^\s*[-*•]\
 const NOTE={el:null,btns:[],i:0,queue:[],t:0};
 function noteShow(o){
   if(!o.tries&&(NOTE.title===o.title&&NOTE.el||NOTE.queue.some(q=>q.title===o.title)))return; /* the same note asked for again (another update check) while it waits or shows */
-  if(NOTE.el||mode!=="browse"||(typeof qm!=="undefined"&&qm.open)/* (beta.8: never over the open quick menu) */||(window.BS_TOUR&&BS_TOUR.on())/* (beta.11: nor over the shelf tour; it waits its turn) */||sysBusy()||(window.BS_BUSY&&BS_BUSY())||document.querySelector("#setup.on, #settings.on")){o.tries=(o.tries||0)+1;if(o.tries<40){NOTE.queue.push(o);clearTimeout(NOTE.t);NOTE.t=setTimeout(noteNext,6000)}return}
+  if(NOTE.el||forkGuideOpen||(window.FORK_HUB&&FORK_HUB.isOpen())||mode!=="browse"||(typeof qm!=="undefined"&&qm.open)/* (beta.8: never over the open quick menu) */||(window.BS_TOUR&&BS_TOUR.on())/* (beta.11: nor over the shelf tour; it waits its turn) */||sysBusy()||(window.BS_BUSY&&BS_BUSY())||document.querySelector("#setup.on, #settings.on")){o.tries=(o.tries||0)+1;if(o.tries<40){NOTE.queue.push(o);clearTimeout(NOTE.t);NOTE.t=setTimeout(noteNext,6000)}return}
   const el=document.createElement("div");el.className="note-card"+(o.wide?" wide":"")+(o.cls?" "+o.cls:"");el.setAttribute("role","dialog");el.setAttribute("aria-label",o.title);
   const add=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;el.append(e);return e};
   add("div","nc-kick",o.kick);add("div","nc-title",o.title);if(o.sub)add("div","nc-sub",o.sub);
@@ -1419,7 +1421,7 @@ function noteLight(){NOTE.btns.forEach((b,i)=>b.classList.toggle("pad-focus",i==
 function noteMove(d){if(NOTE.btns.length<2)return;NOTE.i=(NOTE.i+d+NOTE.btns.length)%NOTE.btns.length;noteLight();play_("tick",{dir:d})}
 function notePick(){const b=NOTE.btns[NOTE.i];if(b)b.click()}
 function noteScroll(dy,smooth){const b=NOTE.body;if(!b)return;try{b.scrollBy({top:dy,behavior:smooth&&!document.documentElement.classList.contains("reduce-motion")?"smooth":"auto"})}catch{b.scrollTop+=dy}}
-function noteClose(run){const el=NOTE.el;if(!el)return;NOTE.el=null;NOTE.btns=[];NOTE.body=null;el.classList.remove("on");setTimeout(()=>el.remove(),260);mode="browse";app.classList.remove("note-open");renderHints();if(typeof run==="function")setTimeout(run,60);else sfx.back();
+function noteClose(run){const el=NOTE.el;if(!el)return;NOTE.el=null;NOTE.btns=[];NOTE.body=null;el.classList.remove("on");setTimeout(()=>el.remove(),260);if(forkGuideOpen)preMenuMode="browse";else mode="browse";app.classList.remove("note-open");renderHints();if(typeof run==="function")setTimeout(run,60);else sfx.back();
   if(NOTE.queue.length){clearTimeout(NOTE.t);NOTE.t=setTimeout(noteNext,900)}}
 // a newer version on GitHub (main/updates.js): its highlights and the way to its notes, once per version
 /* (beta.14) a Boxshelf that can update itself (main/updateflow.js) offers Update now first, then What's new */
@@ -1455,7 +1457,7 @@ setTimeout(()=>wnCheck(),5000);
 // anything that takes over the screen (Settings, the quick menu, a game starting, the museum) ends both
 function pvGuard(){if(!PV)return;const held=(!!PV.held&&mode==="achv")||mode==="shot"; /* (beta.12: under the screenshot viewer nothing is stopped: a playing trailer is held, a coming one keeps coming) */ /* (beta.12) Achievements over Details holds the trailer (pvHold): a hints redraw meanwhile mustn't stop it for good */if(PV.key&&!held&&(mode!=="details"||document.querySelector("#setup.on, #settings.on")))pvStop();if(PV.bkey&&!held&&mode!=="browse")pvBackStop()}
 addEventListener("blur",()=>{if(PV.yt&&api.previewYtMove)api.previewYtMove(null,false)});addEventListener("focus",()=>{if(PV.yt&&api.previewYtMove&&mode!=="shot"){const rc=pvRect();api.previewYtMove(rc,!!rc)}});
-function closeDetails(silent){if(mode!=="details")return;dMenuClose(true);ASND.on=null;if(DV2){BOX.user=null;dv.fg=""} /* (beta.14: opened again, Details starts on Overview) */if(DV2&&(BOX.on||BOX.a)){boxSoundOff();if(BOX.a){BOX.a.removeAttribute("src");try{BOX.a.load()}catch{}}} /* (beta.12: the trailer box's sound lasts until Details closes) */pvStop();app.classList.remove("pv-on");padSet($("details"),null);mode="browse";if(DV2)applyRotation();app.classList.remove("details-open");$("details").setAttribute("aria-hidden","true");renderHints();if(!silent)sfx.back()}
+function closeDetails(silent){if(mode!=="details")return;dMenuClose(true);ASND.on=null;if(DV2){BOX.user=null;dv.fg=""} /* (beta.14: opened again, Details starts on Overview) */if(DV2&&(BOX.on||BOX.a)){boxSoundOff();if(BOX.a){BOX.a.removeAttribute("src");try{BOX.a.load()}catch{}}} /* (beta.12: the trailer box's sound lasts until Details closes) */pvStop();app.classList.remove("pv-on");padSet($("details"),null);mode="browse";if(DV2)applyRotation();app.classList.remove("details-open");$("details").setAttribute("aria-hidden","true");renderHints();if(!silent)sfx.back();if(!silent&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}
 
 /* ---------- Switch 2: which build ---------- */
 // People keep several Eglantine forks (a game can run better in one than another): Play on a Switch 2 game asks which
@@ -2311,6 +2313,7 @@ api.onExited(async info=>{uiCrumb("Back from the game");if(info&&info.watched)st
   await shelfImagesReady(700);await Promise.race([frames(3),wait(300)]);await wait(120);
   if(mode==="launch"){returnPrep=false;return} // (another game started during this return: its own launch owns the screen now)
   app.classList.remove("returning");returnPrep=false;sfx.back();
+  if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel(); // [FORK] restore custom layout after exiting a game
   setTimeout(()=>{if(!app.classList.contains("launching"))$("launch").style.background=""},700);
 });
 function back(){
@@ -2499,7 +2502,9 @@ function manualNote(list){if(!list||!list.length)return"";const up=list.filter(x
 setInterval(()=>{if(pendingNote&&mode==="browse"&&!sysBusy()){toast(pendingNote);pendingNote=""}},1500);
 // (1.82) a newer beta on the public page (main asks once per start): said once per version, when the shelf is idle
 api.onUpdate&&api.onUpdate(r=>noteUpdate(r)); // (beta.7: a card with the release's highlights, not a one-line note)
-api.onLibraryChanged&&api.onLibraryChanged(info=>{const note=info&&manualNote(info.manualUpdates);
+api.onLibraryChanged&&api.onLibraryChanged(info=>{
+  if(info&&info.localLib&&!sysBusy()){Promise.resolve(refresh(true)).catch(()=>{});return} // [FORK] instant refresh on Jogos Locais import/change
+  const note=info&&manualNote(info.manualUpdates);
   // (beta.9) the background manual re-check set some aside and looked them up again: said plainly, once it's all done
   const rk=info&&info.rechecked&&info.rechecked.moved?`✓ Manuals checked: ${info.rechecked.moved} set aside and looked up again`:"";
   if((mode!=="browse"&&mode!=="details")||sysBusy()){pendingRefresh=true;if(rk||note)pendingNote=rk||note;return}
@@ -2725,6 +2730,8 @@ function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
   out.push({id:"ach",icon:QS_I.trophy,lbl:"Trophies",val:()=>!RA.on?"Not connected":r&&r.total?`${r.earned} / ${r.total}`+(RA.profile?` · ${RA.profile.points.toLocaleString()} pts`:""):RA.profile?`${RA.profile.points.toLocaleString()} points`:"",
     lines:()=>!RA.on?[{k:"note",note:"Sign in once and Boxshelf tracks every unlock."},{k:"go",opts:[["rasetup","Connect RetroAchievements ›"]],big:1}]:[{k:"achinfo",info:1},...(r&&r.total?[{k:"go",opts:[["achg","See this game's achievements ›"]],big:1}]:[])]});
   out.push({id:"mus",icon:QS_I.museum,lbl:"Museum",val:()=>"Walk your collection",go:1});
+  // [FORK] Quick menu shortcuts for custom layouts, GameActivity, Save Vault, News, Captures & Local Library (available from 3D shelf too!)
+  if(window.FORK_HUB){out.push({id:"fklayout",icon:QS_I.brush,lbl:"Layouts",val:()=>{const L=FORK_HUB.LAYOUTS.find(x=>x.id===FORK_HUB.getLayout());return L?L.short||L.name:"Prateleira 3D"},go:1});out.push({id:"fkact",icon:QS_I.info,lbl:"Atividade de Jogos",val:()=>"Tempo jogado e sessões",go:1});out.push({id:"fkstore",icon:QS_I.brush,lbl:"Loja & Wishlist",val:()=>"Promoções e Lista de Desejos",go:1});out.push({id:"fkcap",icon:QS_I.brush,lbl:"Capturas & Prints",val:()=>"Galeria, captura e organizador",go:1});out.push({id:"fkloc",icon:QS_I.cube,lbl:"Biblioteca Local",val:()=>"Gerenciar pastas e Jogos Locais",go:1});out.push({id:"fksv",icon:QS_I.cube,lbl:"Dados Salvos (Save Vault)",val:()=>"Backups .zip e restauração",go:1});out.push({id:"fknews",icon:QS_I.info,lbl:"Notícias de Jogos",val:()=>"Steam News e portais gamer",go:1})}
   if(ANDROID)qsAndroidOrder(out,ui); // (0.3.2) the Thor's order: Museum, Art Studio, Trophies first; then the looks, sounds and sorting
   // (beta.10) while box art downloads in the background: the controller's way to its Pause / Resume and Cancel (the card in
   // the corner takes the mouse and touch; the shelf keeps the D-pad)
@@ -2865,7 +2872,7 @@ function qsMoveH(d){qsHoldStop();
   /* (beta.14) → only opens a section in place (Theme, Sounds…); a row that leaves the menu (Settings, the museum, Find…) or does
      something (the update check) waits for A, so moving along the menu never drops you into Settings by accident */
   if(d>0&&x.r.lines&&!qsLeaves(x.r))qsPick();else qsBump(x.el)}
-function qsLeaves(r){if(/^(upd|set|mus|find|studio|cz3d)$/.test(r.id))return true;
+function qsLeaves(r){if(/^(upd|set|mus|find|studio|cz3d|fklayout|fkact|fkstore|fkcap|fkloc|fksv|fknews)$/.test(r.id))return true;
   if(r.id==="ach"&&RA.on){const g=qsGame(),s=g&&shelfFor(g);return !!(g&&g.kind==="rom"&&raHas(s)&&RA.game.get(s.id+"|"+g.title)!==false)}return false}
 // (beta.4) Quick menu → Updates: A checks the beta page now (not the 6-hour copy); once a newer beta is found, A opens its
 // download page in the browser. Windows only (the update check is the Windows build's)
@@ -2883,6 +2890,13 @@ function qsPick(){const x=qm.rows[qm.r];if(!x)return;const r=x.r;
   if(r.id==="vol"){const v=curVol();setVol(v>0?0:(volPrev||.7));if(curVol()>0)play_("tick",{dir:1});qsSoft();return}
   if(r.id==="set"){qmClose(true);play_("open");Setup.open();return}
   if(r.id==="mus"){qmClose(true);openMuseum();return}
+  if(r.id==="fklayout"){qmClose(true);if(window.FORK_HUB)FORK_HUB.openLayoutSwitcher();return} // [FORK]
+  if(r.id==="fkact"){qmClose(true);if(window.FORK_HUB)FORK_HUB.openActivity();return} // [FORK]
+  if(r.id==="fkstore"){qmClose(true);if(window.FORK_HUB)FORK_HUB.openTool("store");return} // [FORK]
+  if(r.id==="fkcap"){qmClose(true);if(window.FORK_HUB)FORK_HUB.openTool("captures");return} // [FORK]
+  if(r.id==="fkloc"){qmClose(true);if(window.FORK_HUB)FORK_HUB.openTool("local");return} // [FORK]
+  if(r.id==="fksv"){qmClose(true);if(window.FORK_HUB)FORK_HUB.openTool("saves");return} // [FORK]
+  if(r.id==="fknews"){qmClose(true);if(window.FORK_HUB)FORK_HUB.openTool("news");return} // [FORK]
   if(r.id==="find"){qmClose(true);if(window.BS_FIND)BS_FIND.open();return} /* (beta.12) Find a game */
   if(r.id==="ach"&&RA.on){const g=qsGame(),s=g&&shelfFor(g);if(g&&g.kind==="rom"&&raHas(s)&&RA.game.get(s.id+"|"+g.title)!==false){qmClose(true);play_("open");openAchievements();return}} /* (beta.11) signed in, on a console RetroAchievements covers: straight to this game's set, earned or not (the row opens only when there's nothing to show) */
   if(r.id==="studio"){const g=qsGame();qmClose(true);if(g&&ANDROID){play_("panel");Setup.open({page:"artstudio",systemId:shelfFor(g).id});return} /* (Android: the console's whole studio) */if(g)artStudioFor(g);return}
@@ -4007,20 +4021,53 @@ function sendShelfInfo(){try{if(!api.shelfInfo)return;const n=allShelves.filter(
 // Home menu on the shelf (an overlay over this window): while it's open the shelf ignores its own input and passes
 // keys through; when it closes it may hand back an action (Home shelf, Museum, Settings).
 let preMenuMode="browse";
+// [FORK] Keep gamepad button edges synced across both 3D shelf and FORK_HUB so closing Guide / restoring focus never triggers a stale A/B press underneath
+function syncPadEdgesOnly(extraMs=380){
+  const now=performance.now(),raw=activePad(),vg=raw?viewOf(raw):null;
+  if(vg&&vg.buttons){for(let i=0;i<vg.buttons.length;i++)prevBtn[i]=!!(vg.buttons[i]&&vg.buttons[i].pressed)}
+  prevBtn.v=prevBtn.h=true;prevBtn.b8At=prevBtn.b9At=prevBtn.b10At=Infinity;held.dir=0;
+  if(window.FORK_HUB&&FORK_HUB.syncPadState)FORK_HUB.syncPadState(vg,now+extraMs);
+}
 // Guide on the shelf: main asks first, and only these screens may open the menu (never over Inspect, the museum,
 // Settings, Sort or while a game is starting)
-api.onShelfMenuRequest&&api.onShelfMenuRequest(()=>{if(mode==="browse"||mode==="details"){qmClose(true);api.openShelfMenu()}});
+api.onShelfMenuRequest&&api.onShelfMenuRequest(()=>{if(mode==="browse"||mode==="details"||(window.FORK_HUB&&FORK_HUB.isOpen())){qmClose(true);forkGuideShieldUntil=Math.max(forkGuideShieldUntil,performance.now()+350);syncPadEdgesOnly(420);api.openShelfMenu()}});
 api.onShelfMenu&&api.onShelfMenu(d=>{
-  if(d&&d.open){if(mode==="homemenu")return;uiCrumb("Home menu opened (from "+mode+")");qmClose(true);closeDetails(true);preMenuMode=mode;mode="homemenu";play_("open");return}
+  if(d&&d.open){
+    forkGuideOpen=true;forkGuideShieldUntil=Infinity;
+    if(document.activeElement&&document.activeElement.blur)try{document.activeElement.blur()}catch{}
+    syncPadEdgesOnly(500);
+    if(window.FORK_HUB&&FORK_HUB.setGuideActive)FORK_HUB.setGuideActive(true);
+    if(mode==="homemenu")return;
+    uiCrumb("Home menu opened (from "+mode+")");qmClose(true);closeDetails(true);preMenuMode=mode;mode="homemenu";play_("open");return;
+  }
+  forkGuideOpen=false;forkGuideShieldUntil=performance.now()+420;
+  syncPadEdgesOnly(450);
+  if(window.FORK_HUB&&FORK_HUB.setGuideActive)FORK_HUB.setGuideActive(false);
   if(mode==="homemenu")mode=preMenuMode==="details"?"browse":preMenuMode;
   const a=d&&d.action;
+  if(a==="layouts"){if(window.FORK_HUB)FORK_HUB.openLayoutSwitcher();return} // [FORK]
+  if(a==="captures"){if(window.FORK_HUB)FORK_HUB.openTool("captures");return} // [FORK]
+  if(a==="activity"){if(window.FORK_HUB)FORK_HUB.openTool("activity");return} // [FORK]
+  if(typeof a==="string"&&a.startsWith("play:")){if(window.FORK_HUB&&FORK_HUB.launchById)FORK_HUB.launchById(a.slice(5));return} // [FORK]
   if(a==="shelfhome"){const i=shelves.indexOf(HOME);if(i>=0&&i!==sysIdx)setSystem(i);else if(i<0)toast("Play something or ♥ a game to fill your Home shelf")}
   if(a==="museum"||a==="settings")qmClose(true);
   if(a==="museum")openMuseum();else if(a==="settings")Setup.open();else play_("back");
 });
-addEventListener("keyup",e=>{if(mode==="homemenu"&&api.shelfMenuKey)api.shelfMenuKey(e.key,false)});
+// [FORK] Capture-phase Guide shields: intercept keyboard & pointer events BEFORE any target element or capture listener underneath
 addEventListener("keydown",e=>{
-  if(mode==="homemenu"){if(!e.repeat||/Arrow/.test(e.key))api.shelfMenuKey(e.key,true);e.preventDefault();return}
+  if(forkGuideOpen||mode==="homemenu"){if((!e.repeat||/Arrow/.test(e.key))&&api.shelfMenuKey)api.shelfMenuKey(e.key,true);e.preventDefault();e.stopImmediatePropagation();return}
+  if(performance.now()<forkGuideShieldUntil){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+addEventListener("keyup",e=>{
+  if(forkGuideOpen||mode==="homemenu"){if(api.shelfMenuKey)api.shelfMenuKey(e.key,false);e.preventDefault();e.stopImmediatePropagation();return}
+  if(performance.now()<forkGuideShieldUntil){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+for(const ev of ["pointerdown","mousedown","click","dblclick","contextmenu"]){
+  addEventListener(ev,e=>{if(forkGuideOpen||mode==="homemenu"||performance.now()<forkGuideShieldUntil){e.preventDefault();e.stopImmediatePropagation()}},true);
+}
+addEventListener("keydown",e=>{
+  if(forkGuideOpen||mode==="homemenu"||performance.now()<forkGuideShieldUntil){e.preventDefault();return}
+  if(window.FORK_HUB&&FORK_HUB.isOpen()){if(FORK_HUB.key(e))return} // [FORK] custom layouts & GameActivity
   if(mode==="setup"){Setup.key(e);return}
   if(mode==="sort"){setInput("kbd");if(sortKey(e.key))e.preventDefault();return}
   if(mode==="build"){setInput("kbd");if(bpKey(e.key))e.preventDefault();return}
@@ -4067,6 +4114,7 @@ addEventListener("keydown",e=>{
   else if(k==="r"||k==="R"){if(!e.repeat)shuffle()}
   else if(k==="h"||k==="H"){if(!e.repeat&&(mode==="browse"||mode==="details"))toggleFav()}
   else if(k==="m"||k==="M"){if(!e.repeat)openMuseum()}
+  else if(k==="l"||k==="L"){if(!e.repeat&&(mode==="browse"||mode==="details")&&window.FORK_HUB)FORK_HUB.openLayoutSwitcher()} // [FORK]
   else if(k==="o"||k==="O"){if(!e.repeat&&(mode==="browse"||mode==="details"))openEmulator()}
   else if(k==="g"||k==="G"){if(!e.repeat)openSort()}
   else if(k==="Home"||k==="p"||k==="P"){if(e.repeat){}else if((mode==="browse"||mode==="details")&&api.openShelfMenu&&cfgInfo&&cfgInfo.config.ui.homeMenu!==false)api.openShelfMenu();else if(k==="Home"&&(mode==="browse"||mode==="details"))go(0)}
@@ -4086,11 +4134,12 @@ addEventListener("keydown",e=>{
 
 /* ---------- pointer ---------- */
 let wheelAcc=0,wheelT=0;
-addEventListener("wheel",e=>{if(mode==="inspect"){e.preventDefault();if(rd.open)rdTurn(e.deltaY>0?1:-1);else ispZoom(e.deltaY<0?1:-1);return}
+addEventListener("wheel",e=>{if(window.FORK_HUB&&FORK_HUB.isOpen())return; // [FORK] never scroll 3D shelf behind custom layouts/modals
+  if(mode==="inspect"){e.preventDefault();if(rd.open)rdTurn(e.deltaY>0?1:-1);else ispZoom(e.deltaY<0?1:-1);return}
   if(mode!=="browse"&&mode!=="details")return;if(qm.open)return; /* the quick menu scrolls itself; the shelf behind stays put */if(e.target.closest&&e.target.closest(".details,.settings,.setup"))return;e.preventDefault();wheelAcc+=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;const now=performance.now();
   if(Math.abs(wheelAcc)>40&&now-wheelT>70){move(Math.sign(wheelAcc));wheelAcc=0;wheelT=now}},{passive:false});
 let drag=null,dragMoved=false;const slotTap={at:0,i:-1,t:0}; /* (beta.12, Android: the double tap on the case you're on) */
-$("scene").addEventListener("pointerdown",e=>{if(mode!=="browse")return;const sl=e.target.closest(".slot");drag={x:e.clientX,onSel:!!(sl&&slots[sel]&&sl===slots[sel].el),last:e.clientX,acc:0,spin0:spin} /* spin0: a drag carries on from the angle the box already has (right stick, last drag) instead of snapping to the front */;dragMoved=false});
+$("scene").addEventListener("pointerdown",e=>{if(window.FORK_HUB&&FORK_HUB.isOpen())return;if(mode!=="browse")return;const sl=e.target.closest(".slot");drag={x:e.clientX,onSel:!!(sl&&slots[sel]&&sl===slots[sel].el),last:e.clientX,acc:0,spin0:spin} /* spin0: a drag carries on from the angle the box already has (right stick, last drag) instead of snapping to the front */;dragMoved=false});
 addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>8)dragMoved=true;if(!dragMoved)return;
   if(drag.onSel){spin=drag.spin0+dx*.6;spinT=spin;slots[sel].box.classList.add("free");applyRotation()}
   else{drag.acc+=e.clientX-drag.last;drag.last=e.clientX;const step=bw*.3;while(Math.abs(drag.acc)>step){move(drag.acc>0?-1:1);drag.acc-=Math.sign(drag.acc)*step}}});
@@ -4331,7 +4380,14 @@ addEventListener("pointerdown",()=>{if(wmHand.el&&wmHand.el.classList.contains("
 addEventListener("pointerup",()=>{if(wmHand.el)wmHand.el.classList.remove("press")},true);
 function pollBody(t){
   let gp=activePad();
-  padStatus(gp);if(mode==="homemenu")return;
+  padStatus(gp);
+  if(mode==="homemenu"||forkGuideOpen||t<forkGuideShieldUntil){
+    const vg=gp?viewOf(gp):null;
+    if(vg&&vg.buttons){for(let i=0;i<vg.buttons.length;i++)prevBtn[i]=!!(vg.buttons[i]&&vg.buttons[i].pressed)}
+    prevBtn.v=prevBtn.h=true;prevBtn.b8At=prevBtn.b9At=prevBtn.b10At=Infinity;held.dir=0;
+    if(window.FORK_HUB&&FORK_HUB.syncPadState)FORK_HUB.syncPadState(vg,t+280);
+    return;
+  }
   if((window.BS_PICK&&BS_PICK.isOpen())||(window.BS_THEMES&&BS_THEMES.isOpen())){if(gp)for(let i=0;i<gp.buttons.length;i++)prevBtn[i]=!!(gp.buttons[i]&&gp.buttons[i].pressed);return} /* (beta.12) Linux Game Mode's file browser has the controller; what's held when it closes isn't a new press */
   /* the dimmed screen first, for every screen below: a press lifts it (and does nothing else) under the tour and the Android
      build's own screens too; they used to take the pad before it, so the screen stayed dark there */
@@ -4343,6 +4399,8 @@ function pollBody(t){
   if(gp&&window.BS_TOUR&&BS_TOUR.on()){const vg=viewOf(gp);if(document.hasFocus()){if(vg.buttons.some(b=>b&&b.pressed))setInput("pad");BS_TOUR.pad(vg,t)}for(let i=0;i<vg.buttons.length;i++)prevBtn[i]=!!(vg.buttons[i]&&vg.buttons[i].pressed);prevBtn.v=prevBtn.h=true;held.dir=0;return}
   /* (beta.12) Find a game (find.js) has the controller while it's up; edges kept in step as above */
   if(gp&&window.BS_FIND&&BS_FIND.isOpen()){const vg=viewOf(gp);if(document.hasFocus()){if(vg.buttons.some(b=>b&&b.pressed))setInput("pad");BS_FIND.pad(vg,t)}for(let i=0;i<vg.buttons.length;i++)prevBtn[i]=!!(vg.buttons[i]&&vg.buttons[i].pressed);prevBtn.v=prevBtn.h=true;prevBtn.b8At=prevBtn.b9At=prevBtn.b10At=Infinity;held.dir=0;return}
+  /* [FORK] Custom layouts & GameActivity take gamepad input while active */
+  if(gp&&window.FORK_HUB&&FORK_HUB.isOpen()){const vg=viewOf(gp);if(document.hasFocus()){if(vg.buttons.some(b=>b&&b.pressed))setInput("pad");FORK_HUB.pad(vg,t)}for(let i=0;i<vg.buttons.length;i++)prevBtn[i]=!!(vg.buttons[i]&&vg.buttons[i].pressed);prevBtn.v=prevBtn.h=true;prevBtn.b8At=prevBtn.b9At=prevBtn.b10At=Infinity;held.dir=0;return}
   gp=viewOf(gp); // A/B swapped here when the confirm button is B (Settings → Controller), for every screen below
   if(smoothTest.on){if(gp&&gp.buttons.some(b=>b&&b.pressed)){smoothTest.stop=true;dimSwallowPad=true}return} // the smoothness test: hands off (any button stops it)
   if(gp&&document.hasFocus()){
@@ -4667,7 +4725,7 @@ let openInto=null,musBootSplash=null;
 function startIntoMuseum(){return openInto==="museum"&&!!(cfgInfo&&cfgInfo.config.setupDone)&&!!(window.Museum&&Museum.available())}
 function prewarmSettings(){setTimeout(()=>{const go=()=>{if((mode==="browse")&&cfgInfo&&cfgInfo.config.setupDone&&window.Settings&&Settings.prewarm&&!document.hidden){Settings.prewarm(cfgInfo);setTimeout(()=>window.requestIdleCallback?requestIdleCallback(()=>qmPrewarm(),{timeout:4000}):qmPrewarm(),1200) /* (beta.10) the quick menu too, a moment later */;if(window.Sound&&Sound.warm)setTimeout(()=>window.requestIdleCallback?requestIdleCallback(()=>Sound.warm(),{timeout:5000}):Sound.warm(),400) /* building the sound buffers waits for a quiet moment (not mid-scroll) */}else if(!prewarmSettings.n||prewarmSettings.n<5){prewarmSettings.n=(prewarmSettings.n||0)+1;prewarmSettings()}};
   if(window.requestIdleCallback)requestIdleCallback(go,{timeout:3000});else go()},2500)} // a few seconds after start-up, when nothing else is going on
-function afterReveal(){prewarmSettings();if(!startIntoMuseum())return;openInto="done";if(mode==="browse"&&!sysBusy())openMuseum()}
+function afterReveal(){prewarmSettings();if(window.FORK_HUB&&!afterReveal.forkInit){afterReveal.forkInit=1;FORK_HUB.init(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.layoutMode||"shelf3d")}if(!startIntoMuseum())return;openInto="done";if(mode==="browse"&&!sysBusy())openMuseum()}
 function revealShelf(){
   const st=introStyle(),sp=document.getElementById("splash"),S=window.__splash;
   try{localStorage.setItem("bootIntro",st)}catch{}
@@ -4723,7 +4781,7 @@ async function refresh(keepPlace,lib){
   pendingLib=null;pendingRefresh=false; // this refresh is newer than anything waiting
   const prevId=cur()&&cur().id,prevItem=rawItem()&&rawItem().id; // where you are *now*, not when the scan started. (beta.12) The tile itself, not a Surprise me pick showing on it: that put you on the picked game's own case (or slot 0)
   try{shelves=prepare(fresh)}catch(err){toast(err.message);shelves=[]}
-  allShelves=shelves;setTimeout(sendShelfInfo,0);sortBy=(cfgInfo&&cfgInfo.config.ui.sort)||"az";filterBy=(cfgInfo&&cfgInfo.config.ui.filter)||"all";arrange();buildHome();
+  allShelves=shelves;if(window.FORK_HUB)FORK_HUB.onLibraryUpdated();setTimeout(sendShelfInfo,0);sortBy=(cfgInfo&&cfgInfo.config.ui.sort)||"az";filterBy=(cfgInfo&&cfgInfo.config.ui.filter)||"all";arrange();buildHome();
   if(!keepPlace&&openInto===null){const o=cfgInfo&&cfgInfo.config.ui.openInto;openInto=o==="home"||o==="museum"?o:"last"}
   const homeStart=!keepPlace&&openInto==="home"; // Open into → Home shelf (it's the first shelf whenever it exists)
   const want=keepPlace?prevId:homeStart?"home":saved.sys;
@@ -5413,7 +5471,7 @@ window.Shelf._themes={
     if(!S)qmSave()}};
 window.Shelf._booklet=()=>makeBooklet(curGame());window.Shelf._rd=()=>({open:rd.open,making:rd.making,for:rd.bookletFor,state:isp.state,g:curGame()&&curGame().id});window.Shelf.customizeStep=d=>custStep(d);
 
-addEventListener("blur",()=>document.body.classList.add("idle-bg"));addEventListener("focus",()=>document.body.classList.remove("idle-bg"));
+addEventListener("blur",()=>document.body.classList.add("idle-bg"));addEventListener("focus",()=>{document.body.classList.remove("idle-bg");syncPadEdgesOnly(320)});
 // Startup trace: the moments that matter (shelf built, covers shown, scan back, background jobs) and every frame that
 // came in late during the first 20 s, written as one line to the Boxshelf log so a stutter can be pinned down on any PC
 const BOOT={t0:performance.now(),marks:[],gaps:[],last:"start"};
@@ -5429,6 +5487,23 @@ async function start(){bootMark("fonts");
   await reloadThemes();bootMark("themes");renderHints();raInit();
   if(!cfgInfo||!cfgInfo.config.setupDone)Setup.open({wizard:true});
 }
+// [FORK] Minimal read/action bridge exposed to isolated fork layouts (renderer/fork/*)
+window.BS_FORK_BRIDGE={
+  getShelves:()=>allShelves||shelves||[],
+  getConfig:()=>cfgInfo&&cfgInfo.config||null,
+  saveLayoutMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.layoutMode=m;api.saveConfig(cfgInfo.config).catch(()=>{})}},
+  playSfx:n=>{try{play_(n)}catch{}},
+  focusShelfGame:(shelfId,gameId)=>{const si=shelves.findIndex(s=>s&&s.id===shelfId);if(si>=0){sysIdx=si;let items=(cur()&&cur().items)||[];let gi=gameId?items.findIndex(g=>g&&g.id===gameId):0;if(gameId&&gi<0&&filterBy&&filterBy!=="all"){filterBy="all";arrange();items=(cur()&&cur().items)||[];gi=items.findIndex(g=>g&&g.id===gameId)}sel=gi>=0?gi:0;flipped=false;spin=0;spinT=0;build();tuneTo(cur());updateInfo()}},
+  launchGame:(g,s)=>{if(!g)return;const target=Object.assign({},g,{_sh:s});launchNow(target,false)},
+  openDetails:(g,s)=>{if(!g||!s)return;try{if(mode==="details")closeDetails(true);if(mode!=="browse")mode="browse";window.BS_FORK_BRIDGE.focusShelfGame(s.id,g.id);openDetails()}catch(err){console.warn("[FORK] openDetails failed:",err);api.log&&api.log("[FORK] openDetails failed: "+(err&&err.stack||err))}if(mode!=="details"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()},
+  getCoverUrl:g=>{if(!g)return "";const a=g.art||{},inf=g.info||{};if(a.front)return a.front;if(a.hero)return a.hero;if(Array.isArray(a.manual)&&a.manual[0])return a.manual[0];if(inf.bg)return inf.bg;if(Array.isArray(inf.shots)&&inf.shots[0])return inf.shots[0];if(a.icon)return a.icon;try{return frontUrl(g)||""}catch{return ""}},
+  toggleFavorite:id=>{if(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||!id)return;const f=cfgInfo.config.ui.favorites||(cfgInfo.config.ui.favorites=[]);const i=f.indexOf(id);if(i>=0)f.splice(i,1);else f.push(id);api.saveConfig(cfgInfo.config).catch(()=>{})},
+  openSettings:()=>{Setup.open({onClose:()=>{if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}})},
+  openGuide:()=>{if(api.openShelfMenu&&(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||cfgInfo.config.ui.homeMenu!==false)){forkGuideShieldUntil=Math.max(forkGuideShieldUntil,performance.now()+350);syncPadEdgesOnly(400);api.openShelfMenu()}},
+  isGuideBlocked:()=>forkGuideOpen||mode==="homemenu"||performance.now()<forkGuideShieldUntil,
+  rescanLibrary:()=>refresh(true)
+};
+
 // the faces the generated covers use (bundled in fonts/, linked from index.html) — so covers never bake in fallback fonts
 const ready=document.fonts&&document.fonts.load?Promise.all(["Lilita One","Bungee","Audiowide"].map(f=>document.fonts.load(`40px "${f}"`))):Promise.resolve();
 Promise.race([ready,new Promise(r=>setTimeout(r,2500))]).then(start,start);
