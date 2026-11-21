@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.3.3] - 2026-11-21
+
+### Novo Perfil do Jogo — Layout Híbrido Console Deck
+- **Tela Nativa de Perfil do Jogo Reformulada (Estilo Console Deck):**
+  - Hero panorâmico com arte full-bleed ao fundo, barra superior com logo oficial da plataforma (`Steam`, `Switch`, `PS2`, `Jogos Locais`, etc.), indicador de unidade/tamanho no disco, botão de **Favoritar (`X`)** e gaveta rápida de **Opções** (renomear, trocar capa, Art Studio, abrir pasta no Explorer e emulador).
+  - Destaque central com Clear-Logo / título, sinopse limpa, botão principal **Jogar Agora (`A`)**, pílulas interativas de **Tempo Total** e **Status (`Y`)**, além do pedestal lateral para virar **Capa Oficial**, **Contracapa** e **Mídia / Disco**.
+  - **4 Painéis Inferiores Ao Vivo (Console Deck):** widgets interativos para **Memory Card** (exibindo blocos gravados, tamanho e `AUTO ON` em tempo real), **Manual & Encartes**, **Conquistas & Sessões** e **Suas Capturas & Ficha Técnica**, navegáveis por toque, mouse ou **LB / RB** e **B**.
+- ** Conjunto Completo de Ícones Vetoriais Próprios do Meu Hub:** substituídos todos os ícones genéricos por SVGs geométricos exclusivos com traço padronizado de `2px`, logos oficiais de plataformas e glifos de controle (`A`, `B`, `X`, `Y`, `LB`, `RB`).
+
 ## [1.3.2] - 2026-11-21
 
 ### Correções de Navegação & Retenção de Layout

@@ -875,7 +875,16 @@ test('Native Hub Game Details (FORK_GAME_DETAILS): opens inside Hub without leav
         activityAllGames: async () => ({}),
         platformMetaGet: async () => ({ meta: {} }),
         activityByGame: async () => ({ totalSec: 5400, sessions: 4, lastMs: 1700000000000, sessionsList: [] }),
-        capturesGallery: async () => ({ items: [] })
+        capturesGallery: async () => ({ items: [] }),
+        saveVaultList: async () => ({
+          entries: [{
+            id: 'ps2-sotc',
+            title: 'Shadow of the Colossus',
+            autoBackup: true,
+            snapshots: [{ file: 's1.zip', sizeBytes: 1048576, createdAt: Date.now() }, { file: 's2.zip', sizeBytes: 1048576, createdAt: Date.now() }, { file: 's3.zip', sizeBytes: 1048576, createdAt: Date.now() }]
+          }],
+          external: []
+        })
       }
     },
     BS_FORK_BRIDGE: {
@@ -928,19 +937,37 @@ test('Native Hub Game Details (FORK_GAME_DETAILS): opens inside Hub without leav
 
   const topModal = sandbox.FORK_MODAL.top();
   assert.ok(topModal, 'Native Hub Details modal is mounted on top');
-  assert.ok(modalInnerHtml.includes('Shadow of the Colossus'), 'Renders game title');
-  assert.ok(modalInnerHtml.includes('Team Ico'), 'Renders developer fact');
-  assert.ok(modalInnerHtml.includes('Ler Manual'), 'Offers integrated Manual Reader when manual pages exist');
 
-  // Switch tab via RB -> Mídia & Encartes, then RB -> Conquistas & Sessões
+  // Verify ZERO generic emojis in game-details-ui.js — 100% custom Meu Hub SVG vector icons
+  assert.equal(
+    /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(detSrc),
+    false,
+    'game-details-ui.js uses bespoke Meu Hub SVG icons with zero generic Unicode emojis/dingbats'
+  );
+  assert.ok(modalInnerHtml.includes('class="fgd-ico"'), 'Renders custom Meu Hub vector SVG icons');
+  assert.ok(modalInnerHtml.includes('fork/logos/ps2.png'), 'Renders authentic platform logo in top bar');
+  assert.ok(modalInnerHtml.includes('Shadow of the Colossus'), 'Renders game title');
+  assert.ok(modalInnerHtml.includes('Team Ico'), 'Renders developer fact in spotlight metadata');
+  assert.ok(modalInnerHtml.includes('fgd-deck-cards'), 'Renders Proposta 3 bottom 4 Console Deck widgets');
+  assert.ok(modalInnerHtml.includes('AUTO ON') && modalInnerHtml.includes('3 blocos gravados'), 'Memory Card widget reflects live SaveVault / Memory Card state');
+  assert.ok(modalInnerHtml.includes('Livreto Digital HD') && modalInnerHtml.includes('2 pág.'), 'Manual & Encartes widget shows live booklet page count');
+
+  // Switch tab via RB -> Manual & Encartes, then RB -> Conquistas & Sessões, then RB -> Capturas & Ficha
   topModal._fkHandleAction('rb');
-  assert.ok(modalInnerHtml.includes('Sua Cópia & Encartes'), 'RB switches to Mídia & Encartes tab');
+  assert.ok(modalInnerHtml.includes('Manual & Encartes da Sua Cópia') && modalInnerHtml.includes('Ler Manual (2 pág.)'), 'RB switches to Manual & Encartes drawer');
   topModal._fkHandleAction('rb');
-  assert.ok(modalInnerHtml.includes('Primeira Vitória'), 'Second RB switches to Conquistas & Sessões tab with loaded achievements');
+  assert.ok(modalInnerHtml.includes('Primeira Vitória'), 'Second RB switches to Conquistas & Sessões drawer with loaded achievements');
+  topModal._fkHandleAction('rb');
+  assert.ok(modalInnerHtml.includes('Ficha Técnica'), 'Third RB switches to Capturas & Ficha Técnica drawer');
+
+  // B from sub-drawer returns to Proposta 3 Console Deck view first (without closing modal)
+  const steppedBackToDeck = topModal._fkHandleAction('back');
+  assert.equal(steppedBackToDeck, true, 'Pressing B in sub-drawer steps back to Console Deck view');
+  assert.ok(modalInnerHtml.includes('fgd-deck-cards'), 'Returned to Console Deck view');
 
   // Press X to favorite without leaving Details
   topModal._fkHandleAction('x');
-  assert.ok(favs.includes('ps2-sotc'), 'X toggles favorite directly inside native Details');
+  assert.ok(favs.includes('ps2-sotc'), 'X toggles favorite directly inside native Perfil do Jogo');
 
   // Close Details -> Hub remains open!
   sandbox.FORK_MODAL.close(topModal);

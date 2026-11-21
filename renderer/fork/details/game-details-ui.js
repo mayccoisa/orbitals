@@ -1,7 +1,8 @@
 'use strict';
-// [FORK] Native Hub Game Details (window.FORK_GAME_DETAILS)
-// Keeps the user 100% inside the custom Hub visualization (Layout 1 & Layout 2) without ever
-// kicking back to the legacy 3D shelf when inspecting game info, media, manuals, or achievements.
+// [FORK] Native Hub Game Profile — Layout Proposta 3 (Híbrida Console Deck)
+// Keeps the user 100% inside the custom Hub visualization (Platform Hub & Recomp Hub) with a
+// panoramic Console Deck Hero, 4 live interactive bottom widgets (Memory Card, Manual & Encartes,
+// Conquistas & Sessões, Capturas & Ficha), bespoke Meu Hub vector icons, and full gamepad navigation.
 
 window.FORK_GAME_DETAILS = (() => {
   const esc = window.FORK_ESC;
@@ -17,19 +18,61 @@ window.FORK_GAME_DETAILS = (() => {
   ];
 
   const PC_STORE_NAMES = {
-    steam: 'Steam',
-    epic: 'Epic Games',
-    gog: 'GOG Galaxy',
-    ubisoft: 'Ubisoft Connect',
-    ea: 'EA App',
-    xbox: 'Xbox / Game Pass',
-    battlenet: 'Battle.net',
-    local: 'Jogos Locais',
+    steam: 'Steam · PC',
+    epic: 'Epic Games · PC',
+    gog: 'GOG Galaxy · PC',
+    ubisoft: 'Ubisoft Connect · PC',
+    ea: 'EA App · PC',
+    xbox: 'Xbox · PC',
+    battlenet: 'Battle.net · PC',
+    local: 'Jogos Locais · PC',
     quiver: 'Quiver / Recomp',
     custom: 'Jogo Personalizado'
   };
 
+  const KNOWN_LOGOS = new Set([
+    'pc', 'steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet',
+    'ps5', 'ps4', 'ps3', 'ps2', 'psx', 'psp', 'sw', 'sw2',
+    'x360', 'xbox', 'gc', 'wii', 'wiiu', 'n3ds', 'n64', 'gba',
+    'gb', 'gbc', 'nds', 'snes', 'nes', 'mastersystem', 'megadrive',
+    'dreamcast', 'saturn', 'arcade', 'media'
+  ]);
+
+  // Bespoke Meu Hub vector icon system (24x24, crisp 2px rounded strokes — zero generic emojis)
+  const SVG = {
+    back: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+    play: '<svg class="fgd-ico fill" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 5.4c0-1.1 1.2-1.8 2.1-1.2l10.2 6.6c.9.6.9 1.8 0 2.4L9.6 19.8c-.9.6-2.1-.1-2.1-1.2V5.4z"/></svg>',
+    starOff: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.7 12 17.6 6.2 20.7 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>',
+    starOn: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.7 12 17.6 6.2 20.7 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>',
+    more: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="8" r="2.2" fill="#0b1120"/><circle cx="15" cy="16" r="2.2" fill="#0b1120"/></svg>',
+    clock: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    status: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>',
+    drive: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><line x1="3" y1="13" x2="21" y2="13"/><circle cx="7" cy="15.5" r="1" fill="currentColor"/></svg>',
+    memcard: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4.5A1.5 1.5 0 0 1 6.5 3z"/><path d="M9 3v5h6V3"/><path d="M8.5 13.5h7M8.5 17h4.5"/></svg>',
+    manual: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2.2-1.5-5.2-2-8.5-1.4v14c3.3-.6 6.3-.1 8.5 1.4 2.2-1.5 5.2-2 8.5-1.4v-14C17.2 4 14.2 4.5 12 6z"/><path d="M12 6v14"/></svg>',
+    trophy: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>',
+    camera: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    flip: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.8l4 4-4 4"/><path d="M3 11.8v-1a4 4 0 0 1 4-4h14"/><path d="M7 21.2l-4-4 4-4"/><path d="M21 12.2v1a4 4 0 0 1-4 4H3"/></svg>',
+    trailer: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><polygon points="10 9 15.5 12 10 15" fill="currentColor" stroke="none"/></svg>',
+    volOn: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>',
+    volMute: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>',
+    lock: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    edit: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+    image: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 15l-5-5L5 20"/></svg>',
+    studio: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>',
+    folder: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    gamepad: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg>',
+    cube: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
+    grid: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    chevR: '<svg class="fgd-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
+    check: '<svg class="fgd-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+  };
+
   let activeBackdrop = null;
+
+  function normKey(str) {
+    return String(str || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+  }
 
   function fmtDuration(sec) {
     if (window.FORK_ACTIVITY && window.FORK_ACTIVITY.fmtDuration) {
@@ -53,10 +96,20 @@ window.FORK_GAME_DETAILS = (() => {
     }
   }
 
+  function fmtRelShort(ms) {
+    if (!ms) return 'nunca';
+    const diff = Date.now() - ms;
+    const days = Math.floor(diff / 86400e3);
+    if (days <= 0) return 'hoje';
+    if (days === 1) return 'ontem';
+    if (days < 7) return `há ${days}d`;
+    return fmtDateTime(ms);
+  }
+
   function fmtBytes(bytes) {
     const n = Number(bytes) || 0;
     if (n <= 0) return '';
-    if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+    if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
     if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
     return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   }
@@ -77,9 +130,30 @@ window.FORK_GAME_DETAILS = (() => {
     if (shelf && shelf._realShelf) return shelf._realShelf;
     if (shelf && shelf.id && shelf.id !== 'all') return shelf;
     const shelves = (ctx && ctx.getShelves ? ctx.getShelves() : (bridge() && bridge().getShelves ? bridge().getShelves() : [])) || [];
-    return shelves.find(s => s && s.id !== 'home' && (s.games || []).some(gm => gm && gm.id === (game && game.id)))
+    return shelves.find(s => s && s.id !== 'home' && s.id !== 'all' && (s.games || []).some(gm => gm && gm.id === (game && game.id)))
       || shelf
       || { id: 'pc', name: 'Biblioteca' };
+  }
+
+  function resolvePlatformBadge(game, realShelf) {
+    const src = String((game && game.source) || '').toLowerCase();
+    if (game && game.kind === 'steam') {
+      const logoId = src === 'xbox' ? 'xboxpc' : (src || 'steam');
+      const label = PC_STORE_NAMES[src || 'steam'] || realShelf.name || 'PC';
+      if (src === 'local') {
+        return { label, logoHtml: '<img class="fgd-plat-logo" src="fork/logos/local.svg" alt="">' };
+      }
+      if (KNOWN_LOGOS.has(logoId)) {
+        return { label, logoHtml: `<img class="fgd-plat-logo" src="fork/logos/${esc(logoId)}.png" alt="">` };
+      }
+      return { label, logoHtml: SVG.gamepad };
+    }
+    const sid = String((realShelf && realShelf.id) || '').toLowerCase();
+    const label = (realShelf && realShelf.name) || sid.toUpperCase() || 'CONSOLE';
+    if (KNOWN_LOGOS.has(sid)) {
+      return { label, logoHtml: `<img class="fgd-plat-logo" src="fork/logos/${esc(sid)}.png" alt="">` };
+    }
+    return { label, logoHtml: SVG.gamepad };
   }
 
   function coverOf(game, ctx) {
@@ -116,16 +190,16 @@ window.FORK_GAME_DETAILS = (() => {
     if (!game) return '';
     if (game.kind === 'steam') {
       const src = String(game.source || 'steam').toLowerCase();
-      if (src === 'local') return 'Jogo instalado localmente em um dos seus HDs monitorados pelo Meu Hub. Inicia diretamente da sua própria pasta com rastreamento de tempo e capturas.';
-      if (src === 'epic') return 'Inicia através da Epic Games Store mantendo seus saves na nuvem, conquistas e overlay originais.';
-      if (src === 'gog') return 'Título da sua biblioteca GOG Galaxy integrado ao Meu Hub.';
+      if (src === 'local') return 'Jogo instalado localmente em um dos seus HDs monitorados pelo Meu Hub. Inicia diretamente da sua própria pasta com rastreamento de sessões, Guia rápido in-game e Memory Card.';
+      if (src === 'epic') return 'Inicia através da Epic Games Store mantendo saves, conquistas e recursos online originais.';
+      if (src === 'gog') return 'Título da sua biblioteca GOG Galaxy integrado ao Meu Hub com suporte ao Memory Card e Guia rápido.';
       if (src === 'ubisoft') return 'Inicia pelo Ubisoft Connect mantendo sincronização de nuvem e conquistas.';
       if (src === 'ea') return 'Inicia pelo EA App mantendo sua conta e recursos online.';
-      if (src === 'xbox') return 'Título instalado via Microsoft Store / PC Game Pass.';
-      return 'Inicia diretamente pela Steam mantendo Steam Cloud, conquistas, Workshop e overlay funcionais.';
+      if (src === 'xbox') return 'Título instalado via Microsoft Store / PC Game Pass integrado ao Meu Hub.';
+      return 'Inicia diretamente pela Steam mantendo Steam Cloud, conquistas, Workshop, Guia in-game e Memory Card integrados.';
     }
     if (game.kind === 'app') return `Aplicativo integrado ao Meu Hub (${game.title}). Feche o aplicativo para retornar automaticamente.`;
-    return `Jogo da plataforma ${realShelf && realShelf.name ? realShelf.name : 'Console'} pronto para iniciar pelo Meu Hub.`;
+    return `Jogo da plataforma ${realShelf && realShelf.name ? realShelf.name : 'Console'} pronto para iniciar pelo Meu Hub com suporte ao Guia rápido e Memory Card.`;
   }
 
   function openLightbox(urls, startIdx = 0) {
@@ -133,7 +207,7 @@ window.FORK_GAME_DETAILS = (() => {
     let idx = Math.max(0, Math.min(urls.length - 1, startIdx));
     const lb = window.FORK_MODAL.open({
       className: 'fgd-submodal',
-      ariaLabel: 'Visualizador de Imagem',
+      ariaLabel: 'Visualizador de Mídia',
       html: '',
       onAction: act => {
         if (act === 'left') { idx = (idx - 1 + urls.length) % urls.length; drawLb(); return true; }
@@ -178,7 +252,7 @@ window.FORK_GAME_DETAILS = (() => {
   function openManualReader(title, pages) {
     if (!window.FORK_MODAL || !Array.isArray(pages) || !pages.length) return;
     let idx = 0;
-    let spread = pages.length > 2 && window.innerWidth >= 1100;
+    let spread = pages.length > 2 && (window.innerWidth || 1280) >= 1100;
     let zoomed = false;
 
     const mr = window.FORK_MODAL.open({
@@ -212,7 +286,7 @@ window.FORK_GAME_DETAILS = (() => {
     }
 
     function drawManual() {
-      const leftUrl = (!spread || idx === 0) ? pages[idx] : pages[idx];
+      const leftUrl = pages[idx];
       const rightUrl = (spread && idx > 0 && idx + 1 < pages.length) ? pages[idx + 1] : '';
       const label = idx === 0
         ? `Capa · ${pages.length} páginas`
@@ -230,7 +304,7 @@ window.FORK_GAME_DETAILS = (() => {
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="fk-btn small" data-mr="prev" ${idx <= 0 ? 'disabled' : ''}>‹ Página anterior</button>
               <button type="button" class="fk-btn small" data-mr="next" ${(rightUrl ? idx + 2 : idx + 1) >= pages.length ? 'disabled' : ''}>Próxima página ›</button>
-              <button type="button" class="fk-btn small" data-mr="spread">${spread ? '1 página por vez (X)' : ' Página dupla (X)'}</button>
+              <button type="button" class="fk-btn small" data-mr="spread">${spread ? '1 página por vez (X)' : 'Página dupla (X)'}</button>
               <button type="button" class="fk-btn small" data-mr="zoom">${zoomed ? 'Ajustar à tela (Y)' : 'Ampliar leitura (Y)'}</button>
               <button type="button" class="fk-btn" data-mr="close">Fechar (Esc / B)</button>
             </div>
@@ -269,7 +343,7 @@ window.FORK_GAME_DETAILS = (() => {
     const fApi = forkApi();
 
     let st = {
-      tab: 'overview', // 'overview' | 'media' | 'ach'
+      tab: 'deck', // 'deck' (Proposta 3 Console Deck) | 'media' | 'ach' | 'shots'
       artFace: 'front', // 'front' | 'back' | 'disc'
       moreOpen: false,
       renaming: false,
@@ -278,6 +352,7 @@ window.FORK_GAME_DETAILS = (() => {
       fav: isFavorite(game.id, ctx),
       actData: null,
       captures: [],
+      mcEntry: null,
       ra: null,
       raLoading: false,
       achFilter: 'all',
@@ -296,8 +371,8 @@ window.FORK_GAME_DETAILS = (() => {
 
     const back = window.FORK_MODAL.open({
       className: 'fgd-backdrop',
-      ariaLabel: `Detalhes de ${game.title || 'Jogo'}`,
-      html: '<div class="fk-modal fgd-modal"></div>',
+      ariaLabel: `Perfil de ${game.title || 'Jogo'}`,
+      html: '<div class="fk-modal fgd-modal fgd-deck"></div>',
       onClose: () => {
         stopVideo();
         if (activeBackdrop === back) activeBackdrop = null;
@@ -307,9 +382,10 @@ window.FORK_GAME_DETAILS = (() => {
       },
       onAction: act => {
         if (act === 'lb' || act === 'rb') {
-          const tabs = ['overview', 'media', 'ach'];
-          const i = tabs.indexOf(st.tab);
+          const tabs = ['deck', 'media', 'ach', 'shots'];
+          const i = Math.max(0, tabs.indexOf(st.tab));
           st.tab = tabs[((i + (act === 'rb' ? 1 : -1)) + tabs.length) % tabs.length];
+          stopVideo();
           bridge() && bridge().playSfx && bridge().playSfx('tick');
           draw();
           return true;
@@ -325,7 +401,14 @@ window.FORK_GAME_DETAILS = (() => {
         if (act === 'back') {
           if (st.renaming) { st.renaming = false; draw(); return true; }
           if (st.moreOpen) { st.moreOpen = false; draw(); return true; }
-          return false; // let FORK_MODAL close Details cleanly and return to the Hub!
+          if (st.tab !== 'deck') {
+            stopVideo();
+            st.tab = 'deck';
+            bridge() && bridge().playSfx && bridge().playSfx('back');
+            draw();
+            return true;
+          }
+          return false; // let FORK_MODAL close Perfil do Jogo cleanly and return to the Hub!
         }
         if (act === 'left' || act === 'right' || act === 'up' || act === 'down') {
           if (window.FORK_HUB && window.FORK_HUB.moveFocusIn) {
@@ -415,7 +498,7 @@ window.FORK_GAME_DETAILS = (() => {
       }
     }
 
-    function buildOverviewPane(inf, platName, totalSec, sessionsCount, lastPlayedMs, allMediaUrls) {
+    function buildShotsAndFichaDrawer(inf, platName, allMediaUrls) {
       const desc = defaultDescription(game, realShelf);
       const facts = [];
       facts.push(['Plataforma', platName]);
@@ -426,70 +509,49 @@ window.FORK_GAME_DETAILS = (() => {
       if (inf.players) facts.push(['Jogadores', `${inf.players}${inf.coop === 'true' ? ' (Co-op)' : ''}`]);
       if (inf.esrb) facts.push(['Classificação', String(inf.esrb).replace(/ - .*$/, '')]);
       if (inf.metacritic) facts.push(['Metacritic', `${inf.metacritic} / 100`]);
-      else if (inf.rating) facts.push(['Avaliação', `★ ${Number(inf.rating).toFixed(1)} / 5`]);
+      else if (inf.rating) facts.push(['Avaliação', `${Number(inf.rating).toFixed(1)} / 5`]);
       if (game.region) facts.push(['Região', game.region]);
       if (game.sizeBytes) facts.push(['Tamanho', fmtBytes(game.sizeBytes)]);
       if (game.driveTag) facts.push(['Unidade / HD', game.driveTag]);
       if (game.kind === 'rom' && realShelf.emulatorName) facts.push(['Emulador', realShelf.emulatorName]);
       if (game.appid) facts.push(['Steam AppID', String(game.appid)]);
 
-      const curStatus = STATUS_LIST.find(s => s.id === st.status) || STATUS_LIST[0];
-
       return `
-        <div class="fgd-kpis">
-          <div class="fgd-kpi">
-            <span>Tempo jogado</span>
-            <b>${esc(totalSec > 0 ? fmtDuration(totalSec) : '0 min')}</b>
-          </div>
-          <div class="fgd-kpi">
-            <span>Sessões no Hub</span>
-            <b>${sessionsCount}</b>
-          </div>
-          <div class="fgd-kpi">
-            <span>Última vez</span>
-            <b>${esc(lastPlayedMs ? fmtDateTime(lastPlayedMs) : 'Nunca jogado')}</b>
-          </div>
-          <button type="button" class="fgd-kpi clickable" data-fgd="status" title="Clique ou aperte Y para alternar o status">
-            <span>Seu status (Y)</span>
-            <b class="st-${esc(curStatus.cls)}">${esc(curStatus.label)} ↻</b>
-          </button>
-        </div>
-
         <div class="fgd-ov-grid">
           <div class="fgd-ov-left">
             ${st.previewUrl ? `
               <div class="fgd-video-card">
                 <video id="fgdPreviewVid" src="${esc(st.previewUrl)}" autoplay loop playsinline ${st.previewMuted ? 'muted' : ''}></video>
                 <div class="fgd-video-bar">
-                  <span>Prévia em Vídeo</span>
+                  <span>${SVG.trailer}<span>Prévia em Vídeo</span></span>
                   <div style="display:flex;gap:6px">
-                    <button type="button" class="fk-btn small" data-fgd="vidmute">${st.previewMuted ? '🔇 Ativar som' : '🔊 Silenciar'}</button>
-                    ${inf.video ? `<button type="button" class="fk-btn small" data-fgd="trailer">Tela cheia ↗</button>` : ''}
+                    <button type="button" class="fk-btn small fgd-icon-btn" data-fgd="vidmute">${st.previewMuted ? `${SVG.volMute}<span>Ativar som</span>` : `${SVG.volOn}<span>Silenciar</span>`}</button>
+                    ${inf.video ? `<button type="button" class="fk-btn small fgd-icon-btn" data-fgd="trailer">${SVG.trailer}<span>Tela cheia</span></button>` : ''}
                   </div>
                 </div>
               </div>
             ` : ''}
 
             <div class="fgd-card">
-              <div class="fgd-sec-title">Sobre este jogo</div>
-              <p class="fgd-desc">${esc(desc)}</p>
-            </div>
-
-            ${allMediaUrls.length ? `
-              <div class="fgd-card">
-                <div class="fgd-sec-head">
-                  <div class="fgd-sec-title" style="margin:0">Screenshots & Capturas (${allMediaUrls.length})</div>
-                  <button type="button" class="rc-link-btn" data-fgd-tab="media">Ver todas ›</button>
-                </div>
-                <div class="fgd-shots-strip">
-                  ${allMediaUrls.slice(0, 6).map((u, i) => `
-                    <button type="button" class="fgd-shot-thumb" data-fgd-shot="${i}">
+              <div class="fgd-sec-head">
+                <div class="fgd-sec-title" style="margin:0">${SVG.camera}<span>Capturas & Screenshots (${allMediaUrls.length})</span></div>
+                ${inf.video ? `<button type="button" class="fk-btn small primary fgd-icon-btn" data-fgd="trailer">${SVG.trailer}<span>Assistir Trailer Oficial</span></button>` : ''}
+              </div>
+              ${allMediaUrls.length ? `
+                <div class="fgd-media-grid">
+                  ${allMediaUrls.map((u, i) => `
+                    <button type="button" class="fgd-shot-thumb tall" data-fgd-shot="${i}">
                       <img src="${esc(u)}" alt="" loading="lazy" decoding="async">
                     </button>
                   `).join('')}
                 </div>
-              </div>
-            ` : ''}
+              ` : `<div class="fgd-empty">Nenhuma captura registrada para este jogo ainda. As fotos salvas durante suas partidas aparecem automaticamente aqui.</div>`}
+            </div>
+
+            <div class="fgd-card">
+              <div class="fgd-sec-title">Sinopse Completa</div>
+              <p class="fgd-desc">${esc(desc)}</p>
+            </div>
           </div>
 
           <div class="fgd-ov-right">
@@ -500,7 +562,7 @@ window.FORK_GAME_DETAILS = (() => {
               </dl>
               ${game.file || game.monitoredParent ? `
                 <details class="fgd-file-det">
-                  <summary>Caminho / Arquivo</summary>
+                  <summary>Caminho / Arquivo no Disco</summary>
                   <code>${esc(game.file || game.monitoredParent || '')}</code>
                 </details>
               ` : ''}
@@ -510,7 +572,7 @@ window.FORK_GAME_DETAILS = (() => {
       `;
     }
 
-    function buildMediaPane(inf, allMediaUrls) {
+    function buildMediaPane() {
       const a = game.art || {};
       const manualPages = Array.isArray(a.manual) ? a.manual : [];
       const parts = [
@@ -518,44 +580,28 @@ window.FORK_GAME_DETAILS = (() => {
         ['Contracapa', a.back || ''],
         ['Lombada (Spine)', a.spine || ''],
         ['Mídia / Disco', a.disc || ''],
-        ['Manual', manualPages[0] || '', manualPages.length ? `${manualPages.length} páginas` : '']
+        ['Manual Digital', manualPages[0] || '', manualPages.length ? `${manualPages.length} páginas` : '']
       ];
 
       return `
         <div class="fgd-media-pane">
           <div class="fgd-card">
             <div class="fgd-sec-head">
-              <div class="fgd-sec-title" style="margin:0">Galeria do Jogo (${allMediaUrls.length})</div>
-              ${inf.video ? `<button type="button" class="fk-btn small primary" data-fgd="trailer">🎬 Assistir Trailer Oficial</button>` : ''}
-            </div>
-            ${allMediaUrls.length ? `
-              <div class="fgd-media-grid">
-                ${allMediaUrls.map((u, i) => `
-                  <button type="button" class="fgd-shot-thumb tall" data-fgd-shot="${i}">
-                    <img src="${esc(u)}" alt="" loading="lazy" decoding="async">
-                  </button>
-                `).join('')}
-              </div>
-            ` : `<div class="fgd-empty">Nenhuma screenshot ou captura registrada para este jogo ainda. Aperte o atalho de captura durante a partida para salvar momentos aqui!</div>`}
-          </div>
-
-          <div class="fgd-card">
-            <div class="fgd-sec-head">
-              <div class="fgd-sec-title" style="margin:0">Sua Cópia & Encartes</div>
+              <div class="fgd-sec-title" style="margin:0">${SVG.manual}<span>Manual & Encartes da Sua Cópia</span></div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
-                ${manualPages.length ? `<button type="button" class="fk-btn small primary" data-fgd="manual">📖 Ler Manual (${manualPages.length} pág.)</button>` : ''}
-                <button type="button" class="fk-btn small" data-fgd="cover-own">🖼️ Escolher Imagem de Capa…</button>
-                ${game.kind === 'rom' && api.artStudio && game.file ? `<button type="button" class="fk-btn small" data-fgd="artstudio">🎨 Abrir Art Studio</button>` : ''}
+                ${manualPages.length ? `<button type="button" class="fk-btn small primary fgd-icon-btn" data-fgd="manual">${SVG.manual}<span>Ler Manual (${manualPages.length} pág.)</span></button>` : ''}
+                <button type="button" class="fk-btn small fgd-icon-btn" data-fgd="cover-own">${SVG.image}<span>Escolher Capa…</span></button>
+                ${game.kind === 'rom' && api.artStudio && game.file ? `<button type="button" class="fk-btn small fgd-icon-btn" data-fgd="artstudio">${SVG.studio}<span>Art Studio</span></button>` : ''}
               </div>
             </div>
             <div class="fgd-art-parts">
               ${parts.map(([label, url, sub]) => `
                 <div class="fgd-art-slot ${url ? 'ok' : 'miss'}">
                   <div class="fgd-art-box">
-                    ${url ? `<img src="${esc(url)}" alt="${esc(label)}" loading="lazy" decoding="async">` : `<span>Sem imagem</span>`}
+                    ${url ? `<img src="${esc(url)}" alt="${esc(label)}" loading="lazy" decoding="async">` : `<span>Sem arte</span>`}
                   </div>
                   <b>${esc(label)}</b>
-                  <small>${esc(sub || (url ? '✓ Disponível' : 'Não cadastrado'))}</small>
+                  <small>${esc(sub || (url ? 'Disponível' : 'Não cadastrado'))}</small>
                 </div>
               `).join('')}
             </div>
@@ -577,7 +623,7 @@ window.FORK_GAME_DETAILS = (() => {
           <div class="fgd-ov-left">
             <div class="fgd-card">
               <div class="fgd-sec-head">
-                <div class="fgd-sec-title" style="margin:0">Conquistas ${ra && ra.total ? `(${ra.earned || 0} / ${ra.total})` : ''}</div>
+                <div class="fgd-sec-title" style="margin:0">${SVG.trophy}<span>Conquistas ${ra && ra.total ? `(${ra.earned || 0} / ${ra.total})` : ''}</span></div>
                 ${achList.length ? `
                   <div class="fk-seg-group">
                     ${[['all', 'Todas'], ['got', 'Desbloqueadas'], ['locked', 'Bloqueadas']].map(([k, l]) =>
@@ -596,23 +642,23 @@ window.FORK_GAME_DETAILS = (() => {
                 <div class="fgd-ach-list">
                   ${filteredAch.slice(0, 80).map(a => `
                     <div class="fgd-ach-row ${a.earned ? 'got' : 'locked'}">
-                      ${a.badge ? `<img src="${esc(a.badge)}" alt="" loading="lazy">` : `<div class="fgd-ach-trophy">${a.earned ? '🏆' : '🔒'}</div>`}
+                      ${a.badge ? `<img src="${esc(a.badge)}" alt="" loading="lazy">` : `<div class="fgd-ach-trophy">${a.earned ? SVG.trophy : SVG.lock}</div>`}
                       <div class="fgd-ach-txt">
                         <b>${esc(a.title || 'Conquista')}</b>
                         <small>${esc(a.desc || '')}</small>
                       </div>
-                      <span class="fgd-ach-pts">${a.points ? `${a.points} pts` : (a.earned ? '✓' : '')}</span>
+                      <span class="fgd-ach-pts">${a.points ? `${a.points} pts` : (a.earned ? SVG.check : '')}</span>
                     </div>
                   `).join('')}
                 </div>
-              ` : (!st.raLoading ? `<div class="fgd-empty">${game.kind === 'steam' ? 'As conquistas deste jogo são sincronizadas diretamente no seu perfil da loja (Steam / Epic / Xbox).' : 'Nenhuma lista de conquistas encontrada para este título (conecte o RetroAchievements em Configurações -> Accounts para rastrear conquistas de consoles).'}</div>` : '')}
+              ` : (!st.raLoading ? `<div class="fgd-empty">${game.kind === 'steam' ? 'As conquistas deste jogo são sincronizadas diretamente no seu perfil da loja (Steam / Epic / Xbox).' : 'Nenhuma lista de conquistas encontrada para este título (conecte o RetroAchievements em Configurações → Contas para rastrear troféus de consoles).'}</div>` : '')}
             </div>
           </div>
 
           <div class="fgd-ov-right">
             <div class="fgd-card">
               <div class="fgd-sec-head">
-                <div class="fgd-sec-title" style="margin:0">Histórico de Partidas</div>
+                <div class="fgd-sec-title" style="margin:0">${SVG.clock}<span>Histórico de Partidas</span></div>
                 <button type="button" class="rc-link-btn" data-fgd="activity">Painel completo ›</button>
               </div>
               ${sessions.length ? `
@@ -631,11 +677,188 @@ window.FORK_GAME_DETAILS = (() => {
       `;
     }
 
+    function buildDeckView(ctxData) {
+      const {
+        inf, a, shownArt, canFlipArt, manualPages, desc,
+        totalSec, sessionsCount, lastPlayedMs, curStatus,
+        allMediaUrls
+      } = ctxData;
+
+      const metaLineParts = [];
+      if (inf.dev) metaLineParts.push(inf.dev);
+      if (inf.release || inf.year) metaLineParts.push(String(inf.release || inf.year).slice(0, 4));
+      if (inf.genres) metaLineParts.push(String(inf.genres).split(';').slice(0, 2).map(x => x.trim()).filter(Boolean).join(' · '));
+      if (inf.esrb) metaLineParts.push(String(inf.esrb).replace(/ - .*$/, ''));
+      if (game.kind === 'rom' && realShelf.emulatorName) metaLineParts.push(realShelf.emulatorName);
+
+      // Memory Card Widget Live State
+      const mc = st.mcEntry;
+      const mcSnaps = (mc && Array.isArray(mc.snapshots)) ? mc.snapshots.length : 0;
+      const mcBytes = mc ? (mc.snapBytes || Number(mc.liveBytes) || 0) : 0;
+      const mcLastAt = mc ? ((mc.snapshots && mc.snapshots[0] && mc.snapshots[0].createdAt) || Number(mc.lastAtHint) || 0) : 0;
+      const mcBadge = mc && mc.autoBackup
+        ? `<span class="fgd-w-pill sky">AUTO ON</span>`
+        : mc && (mcSnaps > 0 || mc.savePath || mc.ludusaviDir)
+          ? `<span class="fgd-w-pill emerald">ATIVO</span>`
+          : `<span class="fgd-w-pill muted">SLOTS</span>`;
+      const mcMainText = mcSnaps > 0
+        ? `${mcSnaps} ${mcSnaps === 1 ? 'bloco gravado' : 'blocos gravados'}`
+        : (mc && (mc.savePath || mc.ludusaviDir))
+          ? 'Save local detectado'
+          : 'Gerenciar gravações';
+      const mcSubText = mcSnaps > 0 || mcBytes > 0
+        ? `${mcBytes > 0 ? `${fmtBytes(mcBytes)} · ` : ''}${mcLastAt ? `Último: ${fmtRelShort(mcLastAt)}` : 'Gravar / Restaurar'}`
+        : 'Gravar ou restaurar bloco';
+
+      // Manual & Encartes Widget Live State
+      const artCount = [a.front || shownArt, a.back, a.spine, a.disc].filter(Boolean).length;
+      const manBadge = manualPages.length
+        ? `<span class="fgd-w-pill amber">${manualPages.length} pág.</span>`
+        : `<span class="fgd-w-pill muted">${artCount} ${artCount === 1 ? 'arte' : 'artes'}</span>`;
+      const manMainText = manualPages.length ? 'Livreto Digital HD' : 'Capa & Encartes';
+      const manSubText = manualPages.length ? 'Abrir leitor em página dupla' : 'Inspecionar capa, verso e mídia';
+
+      // Achievements & Sessions Widget Live State
+      const ra = st.ra;
+      const hasRa = !!(ra && ra.total > 0);
+      const raPct = hasRa ? Math.min(100, Math.round(((ra.earned || 0) / ra.total) * 100)) : 0;
+      const achBadge = hasRa
+        ? `<span class="fgd-w-pill gold">${raPct}%</span>`
+        : `<span class="fgd-w-pill muted">${sessionsCount} ${sessionsCount === 1 ? 'sessão' : 'sessões'}</span>`;
+      const achMainText = hasRa
+        ? `${ra.earned || 0} de ${ra.total} desbloqueadas`
+        : (totalSec > 0 ? `${fmtDuration(totalSec)} registrados` : 'Histórico & Troféus');
+
+      // Captures & Ficha Widget Live State
+      const capBadge = `<span class="fgd-w-pill purple">${allMediaUrls.length ? `${allMediaUrls.length} ${allMediaUrls.length === 1 ? 'mídia' : 'mídias'}` : 'Ficha'}</span>`;
+      const capMainText = allMediaUrls.length ? 'Galeria & Prévia' : 'Sinopse & Ficha Técnica';
+      const capSubText = allMediaUrls.length
+        ? `${st.captures.length ? `${st.captures.length} da partida · ` : ''}Ver screenshots e ficha`
+        : 'Detalhes técnicos e arquivos';
+
+      return `
+        <div class="fgd-deck-stage">
+          <div class="fgd-deck-spotlight">
+            <div class="fgd-deck-info">
+              ${inf.logo
+                ? `<img class="fgd-clear-logo" src="${esc(inf.logo)}" alt="${esc(game.title)}">`
+                : `<h1 class="fgd-title">${esc(game.title)}</h1>`}
+
+              ${metaLineParts.length ? `
+                <div class="fgd-spot-meta">
+                  ${metaLineParts.map(p => `<span>${esc(p)}</span>`).join('<i class="fgd-dot"></i>')}
+                </div>
+              ` : ''}
+
+              <p class="fgd-spot-desc">${esc(desc)}</p>
+
+              <div class="fgd-spot-cta-row">
+                <button type="button" class="rc-cta-primary fgd-play-btn" data-fgd="play">
+                  ${SVG.play}
+                  <span>Jogar Agora</span>
+                  <kbd class="fgd-pad-glyph dark">A</kbd>
+                </button>
+
+                <button type="button" class="fgd-stat-pill" data-fgd-tab="ach" title="Ver histórico de sessões">
+                  <span class="fgd-stat-ico cyan">${SVG.clock}</span>
+                  <span class="fgd-stat-txt">
+                    <small>Tempo Total</small>
+                    <b>${esc(totalSec > 0 ? fmtDuration(totalSec) : 'Não jogado')}${sessionsCount > 0 ? ` · ${sessionsCount} ${sessionsCount === 1 ? 'sessão' : 'sessões'}` : (lastPlayedMs ? ` · ${fmtRelShort(lastPlayedMs)}` : '')}</b>
+                  </span>
+                </button>
+
+                <button type="button" class="fgd-stat-pill" data-fgd="status" title="Alternar status do jogo (Botão Y)">
+                  <span class="fgd-stat-ico teal">${SVG.status}</span>
+                  <span class="fgd-stat-txt">
+                    <small>Status · Y</small>
+                    <b class="st-${esc(curStatus.cls)}">${esc(curStatus.label)}</b>
+                  </span>
+                </button>
+
+                ${inf.video ? `
+                  <button type="button" class="fgd-stat-pill" data-fgd="trailer" title="Assistir trailer oficial">
+                    <span class="fgd-stat-ico purple">${SVG.trailer}</span>
+                    <span class="fgd-stat-txt">
+                      <small>Mídia Oficial</small>
+                      <b>Trailer HD</b>
+                    </span>
+                  </button>
+                ` : ''}
+              </div>
+
+              ${st.notice ? `<div class="fgd-notice">${esc(st.notice)}</div>` : ''}
+            </div>
+
+            <div class="fgd-deck-boxcard">
+              <div class="fgd-cover-frame ${st.artFace === 'disc' ? 'disc' : ''}">
+                ${shownArt ? `<img src="${esc(shownArt)}" alt="${esc(game.title)}" decoding="async">` : `<div class="fk-game-cover-fallback">${esc(game.title)}</div>`}
+              </div>
+              <div class="fgd-boxcard-caption">
+                ${canFlipArt ? `
+                  <button type="button" class="fk-btn small fgd-flip-btn fgd-icon-btn" data-fgd="flip-art">
+                    ${SVG.flip}
+                    <span>${st.artFace === 'front' ? 'Capa Oficial' : st.artFace === 'back' ? 'Contracapa' : 'Mídia / Disco'}</span>
+                  </button>
+                ` : `
+                  <button type="button" class="fk-btn small fgd-flip-btn fgd-icon-btn" data-fgd="cover-own">
+                    ${SVG.image}
+                    <span>Trocar Capa</span>
+                  </button>
+                `}
+              </div>
+            </div>
+          </div>
+
+          <div class="fgd-deck-cards" role="region" aria-label="Painéis do Jogo">
+            <button type="button" class="fgd-w-card sky" data-fgd="memcard">
+              <div class="fgd-w-head">
+                <span class="fgd-w-label">${SVG.memcard}<span>Memory Card</span></span>
+                ${mcBadge}
+              </div>
+              <div class="fgd-w-main">${esc(mcMainText)}</div>
+              <div class="fgd-w-sub"><span>${esc(mcSubText)}</span>${SVG.chevR}</div>
+            </button>
+
+            <button type="button" class="fgd-w-card amber" data-fgd-card="media">
+              <div class="fgd-w-head">
+                <span class="fgd-w-label">${SVG.manual}<span>Manual & Encartes</span></span>
+                ${manBadge}
+              </div>
+              <div class="fgd-w-main">${esc(manMainText)}</div>
+              <div class="fgd-w-sub"><span>${esc(manSubText)}</span>${SVG.chevR}</div>
+            </button>
+
+            <button type="button" class="fgd-w-card gold" data-fgd-tab="ach">
+              <div class="fgd-w-head">
+                <span class="fgd-w-label">${SVG.trophy}<span>Conquistas</span></span>
+                ${achBadge}
+              </div>
+              <div class="fgd-w-main">${esc(achMainText)}</div>
+              ${hasRa ? `
+                <div class="fgd-w-bar"><i style="width:${raPct}%"></i></div>
+              ` : `
+                <div class="fgd-w-sub"><span>${lastPlayedMs ? `Última partida: ${esc(fmtRelShort(lastPlayedMs))}` : 'Ver sessões registradas'}</span>${SVG.chevR}</div>
+              `}
+            </button>
+
+            <button type="button" class="fgd-w-card purple" data-fgd-tab="shots">
+              <div class="fgd-w-head">
+                <span class="fgd-w-label">${SVG.camera}<span>Suas Capturas</span></span>
+                ${capBadge}
+              </div>
+              <div class="fgd-w-main">${esc(capMainText)}</div>
+              <div class="fgd-w-sub"><span>${esc(capSubText)}</span>${SVG.chevR}</div>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     function draw() {
       if (!back.isConnected) return;
       const modal = back.querySelector('.fgd-modal');
       if (!modal) return;
-      const prevScroll = modal.querySelector('.fgd-body') ? modal.querySelector('.fgd-body').scrollTop : 0;
+      const prevScroll = modal.querySelector('.fgd-sub-body') ? modal.querySelector('.fgd-sub-body').scrollTop : 0;
 
       const inf = game.info || {};
       const a = game.art || {};
@@ -648,10 +871,10 @@ window.FORK_GAME_DETAILS = (() => {
       const heroBg = heroBackdropOf(game, frontCov);
       const canFlipArt = !!(a.back || a.disc);
       const manualPages = Array.isArray(a.manual) ? a.manual : [];
+      const desc = defaultDescription(game, realShelf);
 
-      const platName = game.kind === 'steam'
-        ? (PC_STORE_NAMES[String(game.source || 'steam').toLowerCase()] || realShelf.name || 'PC')
-        : (realShelf.name || String(realShelf.id || 'Jogo').toUpperCase());
+      const platBadge = resolvePlatformBadge(game, realShelf);
+      const platName = platBadge.label;
 
       // Combine Meu Hub tracked playtime and Steam imported playtime
       const gStatsMap = (ctx && ctx.getGameStats ? ctx.getGameStats() : {}) || {};
@@ -664,100 +887,130 @@ window.FORK_GAME_DETAILS = (() => {
 
       const officialShots = Array.isArray(inf.shots) ? inf.shots.filter(Boolean) : [];
       const captureUrls = st.captures.map(c => c.url || c.thumbUrl).filter(Boolean);
-      const allMediaUrls = [...new Set([...officialShots, ...captureUrls])];
+      const allMediaUrls = [...new Set([...captureUrls, ...officialShots])];
+      const curStatus = STATUS_LIST.find(s => s.id === st.status) || STATUS_LIST[0];
 
-      const chips = [];
-      if (inf.release || inf.year) chips.push(String(inf.release || inf.year).slice(0, 4));
-      if (inf.dev) chips.push(inf.dev);
-      if (inf.genres) chips.push(String(inf.genres).split(';')[0].trim());
-      if (game.driveTag) chips.push(game.driveTag);
-      if (st.ra && st.ra.total) chips.push(`🏆 ${st.ra.earned || 0}/${st.ra.total}`);
+      const storageBits = [game.driveTag, game.sizeBytes ? fmtBytes(game.sizeBytes) : ''].filter(Boolean);
 
       modal.innerHTML = `
-        <div class="fgd-hero">
-          <div class="fgd-hero-bg" style="${heroBg ? `background-image:url('${esc(heroBg)}')` : ''}"></div>
-          <div class="fgd-hero-shade"></div>
+        <div class="fgd-deck-bg" style="${heroBg ? `background-image:url('${esc(heroBg)}')` : ''}"></div>
+        <div class="fgd-deck-shade ${st.tab !== 'deck' ? 'deep' : ''}"></div>
 
-          <button type="button" class="fk-btn fgd-close-btn" data-fgd="close" title="Voltar ao Hub (Esc / B)">← Voltar (Esc / B)</button>
-
-          <div class="fgd-hero-content">
-            <div class="fgd-cover-col">
-              <div class="fgd-cover-frame ${st.artFace === 'disc' ? 'disc' : ''}">
-                ${shownArt ? `<img src="${esc(shownArt)}" alt="${esc(game.title)}" decoding="async">` : `<div class="fk-game-cover-fallback">${esc(game.title)}</div>`}
-              </div>
-              ${canFlipArt ? `
-                <button type="button" class="fk-btn small fgd-flip-btn" data-fgd="flip-art">
-                  🔄 Arte: ${st.artFace === 'front' ? 'Capa' : st.artFace === 'back' ? 'Verso' : 'Mídia'}
-                </button>
-              ` : ''}
-            </div>
-
-            <div class="fgd-head-main">
-              <div class="fgd-kicker">${esc(platName.toUpperCase())} · DETALHES DO JOGO</div>
-              ${inf.logo ? `<img class="fgd-clear-logo" src="${esc(inf.logo)}" alt="${esc(game.title)}">` : `<h1 class="fgd-title">${esc(game.title)}</h1>`}
-
-              ${chips.length ? `<div class="fgd-chips">${chips.map(c => `<span class="fgd-chip">${esc(c)}</span>`).join('')}</div>` : ''}
-
-              <div class="fgd-actions">
-                <button type="button" class="rc-cta-primary fgd-play-btn" data-fgd="play">▶ Jogar Agora</button>
-                <button type="button" class="fk-btn ${st.fav ? 'fgd-fav-on' : ''}" data-fgd="fav">${st.fav ? '★ Favorito' : '☆ Favoritar (X)'}</button>
-                ${manualPages.length ? `<button type="button" class="fk-btn" data-fgd="manual">📖 Ler Manual</button>` : ''}
-                ${inf.video ? `<button type="button" class="fk-btn" data-fgd="trailer">🎬 Trailer</button>` : ''}
-                <button type="button" class="fk-btn" data-fgd="memcard">💾 Memory Card</button>
-                <button type="button" class="fk-btn ${st.moreOpen ? 'active' : ''}" data-fgd="more">⋯ Mais opções</button>
-              </div>
-
-              ${st.moreOpen ? `
-                <div class="fgd-more-drawer">
-                  <button type="button" class="fk-btn small" data-fgd="rename-open">✏️ Renomear Jogo</button>
-                  <button type="button" class="fk-btn small" data-fgd="cover-own">🖼️ Trocar Capa (Arquivo)</button>
-                  ${game.kind === 'rom' && api.artStudio && game.file ? `<button type="button" class="fk-btn small" data-fgd="artstudio">🎨 Art Studio Completo</button>` : ''}
-                  ${String(game.source || '') === 'local' ? `<button type="button" class="fk-btn small" data-fgd="open-local">📂 Abrir Pasta no Explorer</button>` : ''}
-                  ${game.kind === 'rom' && realShelf.hasEmulator && api.launchEmulator ? `<button type="button" class="fk-btn small" data-fgd="open-emu">🕹️ Abrir ${esc(realShelf.emulatorName || 'Emulador')}</button>` : ''}
-                  <button type="button" class="fk-btn small" data-fgd="shelf3d">🧊 Ver na Prateleira 3D</button>
-                </div>
-              ` : ''}
-
-              ${st.renaming ? `
-                <div class="fgd-rename-bar">
-                  <input id="fgdRenameInput" type="text" value="${esc(st.renameVal)}" placeholder="Digite o nome exibido para este jogo…">
-                  <button type="button" class="fk-btn small primary" data-fgd="rename-save">Salvar</button>
-                  <button type="button" class="fk-btn small" data-fgd="rename-reset">Original</button>
-                  <button type="button" class="fk-btn small" data-fgd="rename-cancel">Cancelar</button>
-                </div>
-              ` : ''}
-
-              ${st.notice ? `<div class="fgd-notice">${esc(st.notice)}</div>` : ''}
-            </div>
+        <header class="fgd-deck-top">
+          <div class="fgd-top-left">
+            <button type="button" class="fgd-top-pill back" data-fgd="close" title="Voltar ao Hub (Esc / B)">
+              <kbd class="fgd-pad-glyph">B</kbd>
+              <span>${st.tab === 'deck' ? 'Voltar' : 'Fechar'}</span>
+            </button>
+            <span class="fgd-top-pill plat">
+              ${platBadge.logoHtml}
+              <span>${esc(platName.toUpperCase())}</span>
+            </span>
+            ${storageBits.length ? `
+              <span class="fgd-top-pill meta">
+                ${SVG.drive}
+                <span>${esc(storageBits.join(' · '))}</span>
+              </span>
+            ` : ''}
           </div>
 
-          <nav class="fgd-tabs" role="tablist" aria-label="Seções de Detalhes">
-            <span class="fgd-tab-hint">LB</span>
-            <button type="button" role="tab" aria-selected="${st.tab === 'overview'}" class="fgd-tab ${st.tab === 'overview' ? 'active' : ''}" data-fgd-tab="overview">Visão Geral</button>
-            <button type="button" role="tab" aria-selected="${st.tab === 'media'}" class="fgd-tab ${st.tab === 'media' ? 'active' : ''}" data-fgd-tab="media">Mídia & Encartes ${allMediaUrls.length ? `(${allMediaUrls.length})` : ''}</button>
-            <button type="button" role="tab" aria-selected="${st.tab === 'ach'}" class="fgd-tab ${st.tab === 'ach' ? 'active' : ''}" data-fgd-tab="ach">Conquistas & Sessões</button>
-            <span class="fgd-tab-hint">RB</span>
-          </nav>
-        </div>
+          <div class="fgd-top-right">
+            <button type="button" class="fgd-top-pill action ${st.fav ? 'fav-on' : ''}" data-fgd="fav" title="Alternar Favorito (Botão X)">
+              ${st.fav ? SVG.starOn : SVG.starOff}
+              <span>${st.fav ? 'Nos Favoritos' : 'Favoritar'}</span>
+              <kbd class="fgd-pad-glyph">X</kbd>
+            </button>
+            <button type="button" class="fgd-top-pill action ${st.moreOpen ? 'active' : ''}" data-fgd="more" title="Mais opções do jogo">
+              ${SVG.more}
+              <span>Opções</span>
+            </button>
+          </div>
+        </header>
 
-        <div class="fk-modal-body fgd-body">
-          ${st.tab === 'overview'
-            ? buildOverviewPane(inf, platName, totalSec, sessionsCount, lastPlayedMs, allMediaUrls)
-            : st.tab === 'media'
-              ? buildMediaPane(inf, allMediaUrls)
-              : buildAchPane()}
-        </div>
+        ${st.moreOpen ? `
+          <div class="fgd-more-drawer">
+            <button type="button" class="fk-btn small fgd-icon-btn" data-fgd="rename-open">${SVG.edit}<span>Renomear Jogo</span></button>
+            <button type="button" class="fk-btn small fgd-icon-btn" data-fgd="cover-own">${SVG.image}<span>Trocar Capa</span></button>
+            ${manualPages.length ? `<button type="button" class="fk-btn small fgd-icon-btn" data-fgd="manual">${SVG.manual}<span>Ler Manual (${manualPages.length} pág.)</span></button>` : ''}
+            ${game.kind === 'rom' && api.artStudio && game.file ? `<button type="button" class="fk-btn small fgd-icon-btn" data-fgd="artstudio">${SVG.studio}<span>Art Studio Completo</span></button>` : ''}
+            ${String(game.source || '') === 'local' ? `<button type="button" class="fk-btn small fgd-icon-btn" data-fgd="open-local">${SVG.folder}<span>Abrir Pasta no Explorer</span></button>` : ''}
+            ${game.kind === 'rom' && realShelf.hasEmulator && api.launchEmulator ? `<button type="button" class="fk-btn small fgd-icon-btn" data-fgd="open-emu">${SVG.gamepad}<span>Abrir ${esc(realShelf.emulatorName || 'Emulador')}</span></button>` : ''}
+            <button type="button" class="fk-btn small fgd-icon-btn" data-fgd="shelf3d">${SVG.cube}<span>Ver na Prateleira 3D</span></button>
+          </div>
+        ` : ''}
+
+        ${st.renaming ? `
+          <div class="fgd-rename-bar">
+            <input id="fgdRenameInput" type="text" value="${esc(st.renameVal)}" placeholder="Digite o nome exibido para este jogo…">
+            <button type="button" class="fk-btn small primary" data-fgd="rename-save">Salvar</button>
+            <button type="button" class="fk-btn small" data-fgd="rename-reset">Original</button>
+            <button type="button" class="fk-btn small" data-fgd="rename-cancel">Cancelar</button>
+          </div>
+        ` : ''}
+
+        ${st.tab === 'deck' ? buildDeckView({
+          inf, a, shownArt, canFlipArt, manualPages, desc,
+          totalSec, sessionsCount, lastPlayedMs, curStatus,
+          allMediaUrls
+        }) : `
+          <div class="fgd-sub-shell">
+            <div class="fgd-sub-bar">
+              <div class="fgd-sub-title">
+                <button type="button" class="fk-btn small fgd-icon-btn" data-fgd-tab="deck">${SVG.back}<span>Painel Principal</span></button>
+                <h2>${esc(game.title)}</h2>
+              </div>
+              <nav class="fgd-tabs" role="tablist" aria-label="Seções do Perfil">
+                <span class="fgd-tab-hint">LB</span>
+                <button type="button" role="tab" aria-selected="${st.tab === 'deck'}" class="fgd-tab" data-fgd-tab="deck">${SVG.grid}<span>Deck</span></button>
+                <button type="button" role="tab" aria-selected="${st.tab === 'media'}" class="fgd-tab ${st.tab === 'media' ? 'active' : ''}" data-fgd-tab="media">${SVG.manual}<span>Manual & Encartes</span></button>
+                <button type="button" role="tab" aria-selected="${st.tab === 'ach'}" class="fgd-tab ${st.tab === 'ach' ? 'active' : ''}" data-fgd-tab="ach">${SVG.trophy}<span>Conquistas & Sessões</span></button>
+                <button type="button" role="tab" aria-selected="${st.tab === 'shots'}" class="fgd-tab ${st.tab === 'shots' ? 'active' : ''}" data-fgd-tab="shots">${SVG.camera}<span>Capturas & Ficha</span></button>
+                <span class="fgd-tab-hint">RB</span>
+              </nav>
+            </div>
+            <div class="fk-modal-body fgd-body fgd-sub-body">
+              ${st.tab === 'media'
+                ? buildMediaPane()
+                : st.tab === 'ach'
+                  ? buildAchPane()
+                  : buildShotsAndFichaDrawer(inf, platName, allMediaUrls)}
+            </div>
+          </div>
+        `}
+
+        <footer class="fgd-deck-foot">
+          <div class="fgd-foot-hints">
+            <span><kbd class="fgd-pad-glyph">A</kbd> Selecionar</span>
+            <span><kbd class="fgd-pad-glyph">X</kbd> Favoritar</span>
+            <span><kbd class="fgd-pad-glyph">Y</kbd> Alternar Status</span>
+            <span><kbd class="fgd-pad-glyph wide">LB</kbd><kbd class="fgd-pad-glyph wide">RB</kbd> Alternar Seções</span>
+            <span><kbd class="fgd-pad-glyph">B</kbd> ${st.tab === 'deck' ? 'Voltar ao Hub' : 'Voltar ao Deck'}</span>
+          </div>
+        </footer>
       `;
 
-      const bodyEl = modal.querySelector('.fgd-body');
+      const bodyEl = modal.querySelector('.fgd-sub-body');
       if (bodyEl && prevScroll) bodyEl.scrollTop = prevScroll;
 
       // Wire events
-      modal.querySelector('[data-fgd="close"]').addEventListener('click', () => window.FORK_MODAL.close(back));
-      modal.querySelector('[data-fgd="play"]').addEventListener('click', () => {
-        if (ctx && ctx.launchGame) ctx.launchGame(game, realShelf);
-        else if (bridge() && bridge().launchGame) bridge().launchGame(game, realShelf);
+      modal.querySelector('[data-fgd="close"]').addEventListener('click', () => {
+        if (st.tab !== 'deck') {
+          stopVideo();
+          st.tab = 'deck';
+          draw();
+          return;
+        }
+        window.FORK_MODAL.close(back);
       });
+
+      const playBtn = modal.querySelector('[data-fgd="play"]');
+      if (playBtn) {
+        playBtn.addEventListener('click', () => {
+          if (ctx && ctx.launchGame) ctx.launchGame(game, realShelf);
+          else if (bridge() && bridge().launchGame) bridge().launchGame(game, realShelf);
+        });
+      }
+
       modal.querySelector('[data-fgd="fav"]').addEventListener('click', toggleFavNow);
 
       const statusBtn = modal.querySelector('[data-fgd="status"]');
@@ -776,6 +1029,18 @@ window.FORK_GAME_DETAILS = (() => {
         b.addEventListener('click', () => openManualReader(game.title, manualPages));
       });
 
+      const mediaCardBtn = modal.querySelector('[data-fgd-card="media"]');
+      if (mediaCardBtn) {
+        mediaCardBtn.addEventListener('click', () => {
+          if (manualPages.length) {
+            openManualReader(game.title, manualPages);
+          } else {
+            st.tab = 'media';
+            draw();
+          }
+        });
+      }
+
       modal.querySelectorAll('[data-fgd="trailer"]').forEach(b => {
         b.addEventListener('click', () => {
           if (inf.video && api.openTrailer) api.openTrailer(inf.video).catch(e => console.warn('[fork:details] openTrailer failed:', e));
@@ -788,19 +1053,22 @@ window.FORK_GAME_DETAILS = (() => {
           st.previewMuted = !st.previewMuted;
           const v = modal.querySelector('#fgdPreviewVid');
           if (v) v.muted = st.previewMuted;
-          muteBtn.textContent = st.previewMuted ? '🔇 Ativar som' : '🔊 Silenciar';
+          muteBtn.innerHTML = st.previewMuted ? `${SVG.volMute}<span>Ativar som</span>` : `${SVG.volOn}<span>Silenciar</span>`;
         });
       }
 
-      modal.querySelector('[data-fgd="memcard"]').addEventListener('click', () => {
-        if (window.FORK_MEMORY_CARD && window.FORK_MEMORY_CARD.openForGame) {
-          window.FORK_MEMORY_CARD.openForGame(game.id, game.title);
-          return;
-        }
-        window.FORK_MODAL.close(back);
-        if (ctx && ctx.openTool) ctx.openTool('memcard');
-        else if (window.FORK_HUB && window.FORK_HUB.openTool) window.FORK_HUB.openTool('memcard');
-      });
+      const mcBtn = modal.querySelector('[data-fgd="memcard"]');
+      if (mcBtn) {
+        mcBtn.addEventListener('click', () => {
+          if (window.FORK_MEMORY_CARD && window.FORK_MEMORY_CARD.openForGame) {
+            window.FORK_MEMORY_CARD.openForGame(game.id, game.title);
+            return;
+          }
+          window.FORK_MODAL.close(back);
+          if (ctx && ctx.openTool) ctx.openTool('memcard');
+          else if (window.FORK_HUB && window.FORK_HUB.openTool) window.FORK_HUB.openTool('memcard');
+        });
+      }
 
       modal.querySelector('[data-fgd="more"]').addEventListener('click', () => {
         st.moreOpen = !st.moreOpen;
@@ -811,6 +1079,7 @@ window.FORK_GAME_DETAILS = (() => {
       if (renOpen) {
         renOpen.addEventListener('click', () => {
           st.renaming = true;
+          st.moreOpen = false;
           st.renameVal = game.title || '';
           draw();
           const inp = modal.querySelector('#fgdRenameInput');
@@ -905,6 +1174,21 @@ window.FORK_GAME_DETAILS = (() => {
     draw();
 
     // Async enrichments (non-blocking — refreshes UI smoothly if still open)
+    if (fApi && fApi.saveVaultList) {
+      fApi.saveVaultList({ force: false }).then(res => {
+        if (!back.isConnected || !res) return;
+        const allEntries = [...(res.entries || []), ...(res.external || [])];
+        const wantTitle = normKey(game.title);
+        const hit = allEntries.find(e => e && e.id === game.id)
+          || (wantTitle ? allEntries.find(e => e && normKey(e.title) === wantTitle) : null);
+        if (hit) {
+          const snapBytes = (hit.snapshots || []).reduce((acc, s) => acc + (Number(s.sizeBytes) || 0), 0);
+          st.mcEntry = { ...hit, snapBytes };
+          if (st.tab === 'deck') draw();
+        }
+      }).catch(() => { /* optional Memory Card lookup */ });
+    }
+
     if (fApi && fApi.activityByGame) {
       fApi.activityByGame(game.id).then(res => {
         if (!back.isConnected || !res) return;
@@ -944,7 +1228,7 @@ window.FORK_GAME_DETAILS = (() => {
       }).then(res => {
         if (!back.isConnected || !res || res.type !== 'file' || !res.url) return;
         st.previewUrl = res.url;
-        if (st.tab === 'overview') draw();
+        if (st.tab === 'shots') draw();
       }).catch(() => { /* preview optional */ });
     }
 
