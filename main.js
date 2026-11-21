@@ -848,7 +848,7 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
     if (['sleep', 'restart', 'shutdown'].includes(action)) { if (alive()) win.webContents.send('shelf:menu', { open: false, action: 'resume' }); return powerAction(action); }
     if (action === 'quitapp') { log('Quit: Exit Boxshelf chosen in the Home menu'); return app.quit(); }
     // (beta.12, Seamless play) Go to desktop: Boxshelf minimised (Guide or the taskbar brings it back, see openShelfMenu)
-    if (action === 'desktop') { if (alive()) win.webContents.send('shelf:menu', { open: false, action }); if (!(alive() && seamless.goToDesktop(win))) bringBack(); return; }
+    if (action === 'desktop') { Promise.resolve(fork.enterDesktopMode && fork.enterDesktopMode()).catch(() => {}).finally(() => { taskbarShow('Go to desktop'); if (alive()) win.webContents.send('shelf:menu', { open: false, action }); if (!(alive() && seamless.goToDesktop(win))) bringBack(); }); return; }
     if (action === 'fullscreen-toggle') {
       if (alive()) {
         try {
@@ -871,7 +871,7 @@ seamless.init({ cfg: () => cfg, log, platform: process.platform, runningName: ()
   homeBegin: meta => { if (cfg.ui.homeMenu !== false) homemenu.begin(meta); }, homeMeta: m => homemenu.setMeta(m),
   watchPad: o => watchPad(o), coverAgain: () => { if (coverTimer || quitCover) padwatch.cover(true); }, coverWhileStarting: s => coverWhileStarting(s), coverDeadline: s => coverDeadline(s),
   historyTrack: id => historyTrack(id), gaveUp: () => watchGaveUp() });
-launcher.setEventHook(what => seamless.mark(what)); // (the launch timeline: when the game's process started)
+launcher.setEventHook((what, pid) => { seamless.mark(what); if (what === 'process started' && pid && fork.onGamePid) fork.onGamePid(pid); }); // (the launch timeline: when the game's process started + Game Boost QoS)
 // Sleep / Restart / Shut down the PC from the couch
 let pendingPower = null, lastPadOpts = null, runKind = null;
 // Media apps close at once (and some only hide to the tray): force them sooner than emulators, which may be saving
@@ -3174,6 +3174,7 @@ fork.init({
   isGameRunning: () => launcher.isRunning(),
   flushConfig: () => config.flush(),
   getWin: () => (alive() ? win : null),
+  goDesktop: () => { taskbarShow('Go to desktop'); if (alive()) seamless.goToDesktop(win); },
   getCfg: () => cfg,
   getLastLib: () => lastLib,
   invalidateRoots: () => { rootsCache = null; },

@@ -1,0 +1,1008 @@
+'use strict';
+// [FORK] Console Boot & Game Boost Engine (main/fork/console-boot.js)
+// Inspired by Playhub's Gaming Mode architecture, tailored natively for Meu Hub (zero npm deps):
+//   1. Console Boot Mode (HKCU Winlogon\Shell -> compiled GUI MeuHubShellHost.exe):
+//      - Skips explorer.exe & heavy desktop startup apps at Windows sign-in, booting straight into Meu Hub.
+//      - Hardware-level Shift key safe-mode bypass + force-desktop.flag + automatic 2.5s Desktop Watchdog
+//        (if Meu Hub closes/crashes without Explorer running and Windows isn't shutting down, Explorer starts immediately).
+//   2. Seamless Switch to Desktop ("Ir para a Área de Trabalho"):
+//      - Starts explorer.exe on demand when booted in Console Mode, optionally restores deferred user Startup/Run apps,
+//        shows the taskbar, and minimizes Meu Hub cleanly.
+//   3. Automatic Game Boost during Gameplay:
+//      - Disables Windows 11 EcoQoS / ProcessPowerThrottling (Control=1, State=0) + elevates priority on AC power.
+//      - Switches Windows Power Plan to Ultimate / High Performance while playing and restores previous plan on exit.
+//      - Ensures critical controller, audio, and multimedia scheduler services (GameInputSvc, XboxGipSvc, hidserv, MMCSS, Audiosrv).
+//      - Optional qBittorrent download pause while playing + automatic resume on exit.
+//   4. Custom Gaming Startup Apps & Auto-Hide Mouse Cursor support.
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const https = require('https');
+const { execFile, execFileSync, spawn } = require('child_process');
+
+const WINLOGON_SUBKEY = 'HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon';
+const HIGH_PERF_GUID = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c';
+const ULTIMATE_PERF_GUID = 'e9a42b02-d5df-448d-aa00-03f14749eb61';
+const BALANCED_GUID = '381b4222-f694-41f0-9685-ff5bb260df2e';
+
+const GAMING_SERVICES = [
+  ['MMCSS', 'Multimedia Class Scheduler'],
+  ['Audiosrv', 'Windows Audio'],
+  ['AudioEndpointBuilder', 'Windows Audio Endpoint Builder'],
+  ['hidserv', 'Human Interface Device Service'],
+  ['GameInputSvc', 'GameInput Service'],
+  ['XboxGipSvc', 'Xbox Accessory Management Service'],
+  ['bthserv', 'Bluetooth Support Service'],
+  ['BthAvctpSvc', 'Bluetooth AVCTP Service']
+];
+
+const BLOCKED_STARTUP_TOKENS = [
+  'meuhub', 'meu hub', 'meu-hub', 'boxshelf', 'meuhubshellhost', 'securityhealth'
+];
+
+const DEFAULT_CONFIG = {
+  shellBootEnabled: false,
+  restoreStartupAppsOnDesktop: true,
+  gameBoostEnabled: true,
+  highPerfPowerPlan: true,
+  disableEcoQos: true,
+  ensureGamingServices: true,
+  pauseQbtOnGame: false,
+  autoHideCursor: true,
+  autoHideCursorMs: 1500,
+  customStartupApps: [] // [{ id, name, path, args, startMinimized, enabled }]
+};
+
+// Self-contained C# 5 Win32 GUI Guardian (/target:winexe -> ZERO console flash at login!)
+const SHELL_HOST_CS = `using System;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using Microsoft.Win32;
+
+internal static class MeuHubShellHost {
+  private const int VK_SHIFT = 0x10;
+  private const int VK_LSHIFT = 0xA0;
+  private const int VK_RSHIFT = 0xA1;
+  private const int SM_SHUTTINGDOWN = 0x2000;
+  private const string WINLOGON_KEY = @"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon";
+
+  [DllImport("user32.dll")]
+  private static extern short GetAsyncKeyState(int vKey);
+
+  [DllImport("user32.dll")]
+  private static extern int GetSystemMetrics(int nIndex);
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+
+  private static bool IsShiftHeld() {
+    return ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
+        || ((GetAsyncKeyState(VK_LSHIFT) & 0x8000) != 0)
+        || ((GetAsyncKeyState(VK_RSHIFT) & 0x8000) != 0);
+  }
+
+  private static bool IsShuttingDown() {
+    try { return GetSystemMetrics(SM_SHUTTINGDOWN) != 0; } catch { return false; }
+  }
+
+  private static bool IsExplorerShellRunning() {
+    try { return FindWindow("Shell_TrayWnd", null) != IntPtr.Zero; } catch { return false; }
+  }
+
+  private static void StartExplorerShell() {
+    try {
+      if (IsExplorerShellRunning()) return;
+      string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+      string exp = Path.Combine(winDir, "explorer.exe");
+      if (!File.Exists(exp)) exp = "explorer.exe";
+      Process.Start(new ProcessStartInfo {
+        FileName = exp,
+        UseShellExecute = true
+      });
+    } catch { }
+  }
+
+  private static void RestoreWinlogonExplorer() {
+    try {
+      using (RegistryKey k = Registry.CurrentUser.OpenSubKey(WINLOGON_KEY, true)) {
+        if (k != null) k.DeleteValue("Shell", false);
+      }
+    } catch { }
+  }
+
+  private static string ReadJsonString(string json, string key) {
+    if (string.IsNullOrEmpty(json)) return "";
+    string pat = "\\"" + key + "\\"";
+    int idx = json.IndexOf(pat, StringComparison.OrdinalIgnoreCase);
+    if (idx < 0) return "";
+    int colon = json.IndexOf(':', idx + pat.Length);
+    if (colon < 0) return "";
+    int q1 = json.IndexOf('"', colon + 1);
+    if (q1 < 0) return "";
+    StringBuilder sb = new StringBuilder();
+    for (int i = q1 + 1; i < json.Length; i++) {
+      char c = json[i];
+      if (c == '\\\\' && i + 1 < json.Length) {
+        char n = json[++i];
+        if (n == '"' || n == '\\\\' || n == '/') sb.Append(n);
+        else if (n == 'n') sb.Append('\\n');
+        else if (n == 'r') sb.Append('\\r');
+        else if (n == 't') sb.Append('\\t');
+        else sb.Append(n);
+      } else if (c == '"') {
+        break;
+      } else {
+        sb.Append(c);
+      }
+    }
+    return sb.ToString();
+  }
+
+  [STAThread]
+  private static int Main(string[] args) {
+    if (args != null && args.Length > 0 && args[0] == "--self-test") {
+      try { Console.WriteLine("SELF_TEST_OK"); } catch { }
+      return 0;
+    }
+
+    string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+    string dataDir = Path.GetFullPath(Path.Combine(baseDir, ".."));
+    string forceFlag = Path.Combine(dataDir, "force-desktop.flag");
+    string targetFile = Path.Combine(dataDir, "shell-host-target.json");
+
+    // 1. Hardware Shift Safe-Mode or force-desktop.flag bypass -> instant Desktop recovery!
+    if (IsShiftHeld() || File.Exists(forceFlag)) {
+      try { if (File.Exists(forceFlag)) File.Delete(forceFlag); } catch { }
+      RestoreWinlogonExplorer();
+      StartExplorerShell();
+      return 0;
+    }
+
+    if (!File.Exists(targetFile)) {
+      RestoreWinlogonExplorer();
+      StartExplorerShell();
+      return 0;
+    }
+
+    string json = "";
+    try { json = File.ReadAllText(targetFile, Encoding.UTF8); } catch { }
+    string exe = ReadJsonString(json, "exe");
+    string appArgs = ReadJsonString(json, "args");
+    string cwd = ReadJsonString(json, "cwd");
+
+    if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) {
+      RestoreWinlogonExplorer();
+      StartExplorerShell();
+      return 0;
+    }
+
+    Process hub = null;
+    try {
+      ProcessStartInfo psi = new ProcessStartInfo {
+        FileName = exe,
+        Arguments = string.IsNullOrEmpty(appArgs) ? "--console-shell-boot" : (appArgs + " --console-shell-boot"),
+        WorkingDirectory = (!string.IsNullOrEmpty(cwd) && Directory.Exists(cwd)) ? cwd : Path.GetDirectoryName(exe),
+        UseShellExecute = false
+      };
+      hub = Process.Start(psi);
+    } catch {
+      StartExplorerShell();
+      return 0;
+    }
+
+    if (hub == null) {
+      StartExplorerShell();
+      return 0;
+    }
+
+    // 2. Safety Watchdog: while Meu Hub is running in Console Mode without Explorer, watch its lifecycle.
+    // If Meu Hub exits for ANY reason (quit, crash, update) and Explorer isn't up (and PC isn't shutting down),
+    // wait briefly for a self-restart/relaunch and otherwise start Explorer so the user NEVER sees a black screen!
+    try {
+      while (!hub.WaitForExit(2500)) {
+        if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
+      }
+      if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
+
+      // Allow 4.5s grace period in case Meu Hub's auto-updater is restarting Meu Hub
+      for (int i = 0; i < 9; i++) {
+        Thread.Sleep(500);
+        if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
+        string procName = Path.GetFileNameWithoutExtension(exe);
+        Process[] again = Process.GetProcessesByName(procName);
+        if (again != null && again.Length > 0) {
+          hub = again[0];
+          while (!hub.WaitForExit(2500)) {
+            if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
+          }
+          break;
+        }
+      }
+
+      if (!IsShuttingDown() && !IsExplorerShellRunning()) {
+        StartExplorerShell();
+      }
+    } catch {
+      if (!IsShuttingDown() && !IsExplorerShellRunning()) StartExplorerShell();
+    }
+    return 0;
+  }
+}
+`;
+
+// C# helper for Windows 11 ProcessPowerThrottling (EcoQoS disable) + High Priority + Explorer readiness check
+const QOS_PS_SCRIPT = `
+param([string]$Action, [int]$TargetPid = 0)
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type -TypeDefinition @"
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+public static class MeuHubBoost {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct PowerThrottlingState {
+    public uint Version;
+    public uint ControlMask;
+    public uint StateMask;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct SystemPowerStatus {
+    public byte ACLineStatus;
+    public byte BatteryFlag;
+    public byte BatteryLifePercent;
+    public byte SystemStatusFlag;
+    public uint BatteryLifeTime;
+    public uint BatteryFullLifeTime;
+  }
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern bool CloseHandle(IntPtr h);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern bool SetProcessInformation(IntPtr hProcess, int infoClass, ref PowerThrottlingState state, uint size);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern bool SetPriorityClass(IntPtr hProcess, uint priorityClass);
+
+  [DllImport("kernel32.dll")]
+  public static extern bool GetSystemPowerStatus(out SystemPowerStatus sps);
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  public static extern IntPtr FindWindow(string cls, string title);
+
+  public static bool IsOnAc() {
+    SystemPowerStatus sps;
+    if (!GetSystemPowerStatus(out sps)) return true;
+    return sps.ACLineStatus != 0;
+  }
+
+  public static bool IsShellRunning() {
+    return FindWindow("Shell_TrayWnd", null) != IntPtr.Zero;
+  }
+
+  public static string BoostProcess(int pid, bool disableEcoQos) {
+    if (pid <= 0) return "NO_PID";
+    bool ac = IsOnAc();
+    IntPtr h = OpenProcess(0x0200 | 0x1000, false, pid); // PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION
+    if (h == IntPtr.Zero) return "OPEN_FAIL";
+    try {
+      bool qosOk = false;
+      if (disableEcoQos && ac) {
+        PowerThrottlingState st = new PowerThrottlingState { Version = 1, ControlMask = 1, StateMask = 0 };
+        qosOk = SetProcessInformation(h, 4, ref st, (uint)Marshal.SizeOf(typeof(PowerThrottlingState)));
+      }
+      if (ac) {
+        SetPriorityClass(h, 0x00008000); // ABOVE_NORMAL_PRIORITY_CLASS (safe for audio/input threads while beating background tasks)
+      }
+      return "OK:AC=" + (ac ? "1" : "0") + ":QOS=" + (qosOk ? "1" : "0");
+    } finally {
+      CloseHandle(h);
+    }
+  }
+
+  public static string RestoreProcess(int pid) {
+    if (pid <= 0) return "NO_PID";
+    IntPtr h = OpenProcess(0x0200 | 0x1000, false, pid);
+    if (h == IntPtr.Zero) return "GONE";
+    try {
+      PowerThrottlingState st = new PowerThrottlingState { Version = 1, ControlMask = 0, StateMask = 0 };
+      SetProcessInformation(h, 4, ref st, (uint)Marshal.SizeOf(typeof(PowerThrottlingState)));
+      SetPriorityClass(h, 0x00000020); // NORMAL_PRIORITY_CLASS
+      return "RESTORED";
+    } finally {
+      CloseHandle(h);
+    }
+  }
+}
+"@
+
+if ($Action -eq 'check-shell') {
+  Write-Output $(if ([MeuHubBoost]::IsShellRunning()) { 'RUNNING' } else { 'STOPPED' })
+} elseif ($Action -eq 'boost') {
+  Write-Output ([MeuHubBoost]::BoostProcess($TargetPid, ($env:MH_DISABLE_ECOQOS -eq '1')))
+} elseif ($Action -eq 'restore') {
+  Write-Output ([MeuHubBoost]::RestoreProcess($TargetPid))
+}
+`;
+
+function findCscExe() {
+  const winDir = process.env.WINDIR || process.env.SystemRoot || 'C:\\Windows';
+  const candidates = [
+    path.join(winDir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'),
+    path.join(winDir, 'Microsoft.NET', 'Framework', 'v4.0.30319', 'csc.exe')
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return '';
+}
+
+function findPsExe() {
+  const winDir = process.env.WINDIR || process.env.SystemRoot || 'C:\\Windows';
+  const ps = path.join(winDir, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return fs.existsSync(ps) ? ps : 'powershell.exe';
+}
+
+function execAsync(file, args, opts = {}) {
+  return new Promise(resolve => {
+    execFile(file, args, { windowsHide: true, timeout: opts.timeout || 8000, env: opts.env || process.env }, (err, stdout, stderr) => {
+      resolve({
+        ok: !err,
+        code: err && typeof err.code === 'number' ? err.code : (err ? 1 : 0),
+        stdout: String(stdout || '').trim(),
+        stderr: String(stderr || '').trim(),
+        error: err ? err.message : ''
+      });
+    });
+  });
+}
+
+function compileShellHostExe(binDir) {
+  const csc = findCscExe();
+  if (!csc) throw new Error('Compilador nativo .NET (csc.exe) não encontrado no Windows.');
+  fs.mkdirSync(binDir, { recursive: true });
+  const csPath = path.join(binDir, 'MeuHubShellHost.cs');
+  const exePath = path.join(binDir, 'MeuHubShellHost.exe');
+
+  // Recompile if missing or source updated
+  const prevSrc = fs.existsSync(csPath) ? fs.readFileSync(csPath, 'utf8') : '';
+  if (!fs.existsSync(exePath) || prevSrc !== SHELL_HOST_CS) {
+    fs.writeFileSync(csPath, '\ufeff' + SHELL_HOST_CS, 'utf8');
+    execFileSync(csc, [
+      '/nologo',
+      '/target:winexe',
+      '/optimize+',
+      `/out:${exePath}`,
+      csPath
+    ], { windowsHide: true, timeout: 15000 });
+  }
+  if (!fs.existsSync(exePath)) {
+    throw new Error('Falha ao gerar o guardião MeuHubShellHost.exe.');
+  }
+  return exePath;
+}
+
+function createDefaultRegistryAdapter() {
+  const regExe = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'reg.exe');
+  return {
+    getShellValue() {
+      try {
+        const out = execFileSync(regExe, ['query', WINLOGON_SUBKEY, '/v', 'Shell'], { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        const m = /\bShell\s+REG_SZ\s+(.+)$/im.exec(String(out || ''));
+        return m ? m[1].trim() : '';
+      } catch {
+        return '';
+      }
+    },
+    setShellValue(val) {
+      execFileSync(regExe, ['add', WINLOGON_SUBKEY, '/v', 'Shell', '/t', 'REG_SZ', '/d', String(val), '/f'], { windowsHide: true });
+    },
+    clearShellValue() {
+      try {
+        execFileSync(regExe, ['delete', WINLOGON_SUBKEY, '/v', 'Shell', '/f'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      } catch { /* already absent */ }
+    }
+  };
+}
+
+function createDefaultPowerAdapter() {
+  const pcfg = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'powercfg.exe');
+  return {
+    async getActiveScheme() {
+      const r = await execAsync(pcfg, ['/getactivescheme']);
+      const m = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(r.stdout);
+      const nameM = /\(([^)]+)\)\s*$/.exec(r.stdout);
+      return m ? { guid: m[1].toLowerCase(), name: nameM ? nameM[1].trim() : '' } : null;
+    },
+    async listSchemes() {
+      const r = await execAsync(pcfg, ['/list']);
+      const list = [];
+      for (const line of r.stdout.split(/\r?\n/)) {
+        const m = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s+\(([^)]+)\)(\s*\*)?/i.exec(line);
+        if (m) list.push({ guid: m[1].toLowerCase(), name: m[2].trim(), active: !!m[3] });
+      }
+      return list;
+    },
+    async setActiveScheme(guid) {
+      if (!/^[0-9a-f-]{36}$/i.test(String(guid || ''))) return false;
+      const r = await execAsync(pcfg, ['/setactive', guid]);
+      return r.ok;
+    }
+  };
+}
+
+function createConsoleBootManager(options = {}) {
+  const {
+    dataDir,
+    appRoot = '',
+    execPath = process.execPath,
+    isPackaged = false,
+    platform = process.platform,
+    argv = process.argv,
+    getRepackConfig = () => null,
+    onStateChanged = () => {},
+    log = () => {}
+  } = options;
+
+  const cfgPath = path.join(dataDir, 'console-boot.json');
+  const binDir = path.join(dataDir, 'bin');
+  const targetJsonPath = path.join(dataDir, 'shell-host-target.json');
+  const qosScriptPath = path.join(binDir, 'meuhub-qos.ps1');
+
+  const regAdapter = options.registryAdapter || createDefaultRegistryAdapter();
+  const powerAdapter = options.powerAdapter || createDefaultPowerAdapter();
+  const compiler = options.compilerAdapter || (() => compileShellHostExe(binDir));
+
+  let cfg = { ...DEFAULT_CONFIG };
+  let activeBoost = {
+    gameRunning: false,
+    gameId: '',
+    pids: new Set(),
+    savedPowerGuid: '',
+    appliedPowerGuid: '',
+    qbtPausedByUs: false,
+    lastBoostSummary: ''
+  };
+  let desktopRestoredOnce = false;
+
+  const logc = (...a) => { try { log('[console-boot]', ...a); } catch { /* ignore */ } };
+
+  function loadConfig() {
+    try {
+      if (fs.existsSync(cfgPath)) {
+        const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        cfg = {
+          ...DEFAULT_CONFIG,
+          ...raw,
+          autoHideCursorMs: Math.max(400, Math.min(10000, Number(raw.autoHideCursorMs) || 1500)),
+          customStartupApps: Array.isArray(raw.customStartupApps) ? raw.customStartupApps.map(normalizeApp).filter(Boolean) : []
+        };
+      }
+    } catch (e) {
+      logc('config read failed:', e.message);
+    }
+    syncShellStateFromRegistry();
+    return cfg;
+  }
+
+  function normalizeApp(item) {
+    if (!item || typeof item !== 'object') return null;
+    const p = String(item.path || '').trim().replace(/^"(.*)"$/, '$1');
+    if (!p) return null;
+    return {
+      id: String(item.id || `app_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`),
+      name: String(item.name || path.basename(p, path.extname(p))).trim().slice(0, 80),
+      path: p,
+      args: String(item.args || '').trim().slice(0, 400),
+      startMinimized: item.startMinimized !== false,
+      enabled: item.enabled !== false
+    };
+  }
+
+  function persistConfig() {
+    try {
+      fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+      fs.writeFileSync(cfgPath + '.tmp', JSON.stringify(cfg, null, 2), 'utf8');
+      fs.renameSync(cfgPath + '.tmp', cfgPath);
+    } catch (e) {
+      logc('config save failed:', e.message);
+    }
+  }
+
+  function buildExpectedShellCommand(hostExePath) {
+    return `"${hostExePath}" shell`;
+  }
+
+  function writeShellTargetManifest() {
+    const resolvedRoot = appRoot || path.resolve(__dirname, '..', '..');
+    const payload = {
+      exe: execPath,
+      args: isPackaged ? '' : `"${resolvedRoot}"`,
+      cwd: isPackaged ? path.dirname(execPath) : resolvedRoot,
+      updatedAt: Date.now()
+    };
+    fs.mkdirSync(path.dirname(targetJsonPath), { recursive: true });
+    fs.writeFileSync(targetJsonPath, JSON.stringify(payload, null, 2), 'utf8');
+    return payload;
+  }
+
+  function isOurShellRegistered() {
+    if (platform !== 'win32') return false;
+    const cur = regAdapter.getShellValue();
+    return /MeuHubShellHost\.exe"\s+shell/i.test(String(cur || ''));
+  }
+
+  function syncShellStateFromRegistry() {
+    if (platform !== 'win32') return;
+    const registered = isOurShellRegistered();
+    if (cfg.shellBootEnabled !== registered) {
+      cfg.shellBootEnabled = registered;
+    }
+  }
+
+  function ensureQosScript() {
+    if (platform !== 'win32') return '';
+    try {
+      fs.mkdirSync(binDir, { recursive: true });
+      const cur = fs.existsSync(qosScriptPath) ? fs.readFileSync(qosScriptPath, 'utf8') : '';
+      if (cur !== '\ufeff' + QOS_PS_SCRIPT) {
+        fs.writeFileSync(qosScriptPath, '\ufeff' + QOS_PS_SCRIPT, 'utf8');
+      }
+      return qosScriptPath;
+    } catch {
+      return '';
+    }
+  }
+
+  async function isExplorerShellRunning() {
+    if (options.explorerAdapter && options.explorerAdapter.isShellRunning) {
+      return !!(await options.explorerAdapter.isShellRunning());
+    }
+    if (platform !== 'win32') return true;
+    const script = ensureQosScript();
+    if (!script) return true;
+    const r = await execAsync(findPsExe(), ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, 'check-shell']);
+    return r.stdout.includes('RUNNING');
+  }
+
+  async function setShellBootEnabled(enabled) {
+    if (platform !== 'win32') throw new Error('O Modo Console no Boot está disponível apenas no Windows.');
+    if (enabled) {
+      const hostExe = compiler();
+      writeShellTargetManifest();
+      const cmd = buildExpectedShellCommand(hostExe);
+      regAdapter.setShellValue(cmd);
+      cfg.shellBootEnabled = true;
+      persistConfig();
+      logc('Console Shell Boot ENABLED:', cmd);
+    } else {
+      regAdapter.clearShellValue();
+      cfg.shellBootEnabled = false;
+      persistConfig();
+      logc('Console Shell Boot DISABLED (Explorer restored for next login)');
+    }
+    const st = await getState();
+    onStateChanged(st);
+    return st;
+  }
+
+  async function updateConfig(patch = {}) {
+    if (typeof patch.shellBootEnabled === 'boolean' && patch.shellBootEnabled !== cfg.shellBootEnabled) {
+      await setShellBootEnabled(patch.shellBootEnabled);
+    }
+    for (const k of [
+      'restoreStartupAppsOnDesktop',
+      'gameBoostEnabled',
+      'highPerfPowerPlan',
+      'disableEcoQos',
+      'ensureGamingServices',
+      'pauseQbtOnGame',
+      'autoHideCursor'
+    ]) {
+      if (typeof patch[k] === 'boolean') cfg[k] = patch[k];
+    }
+    if (patch.autoHideCursorMs != null) {
+      cfg.autoHideCursorMs = Math.max(400, Math.min(10000, Number(patch.autoHideCursorMs) || 1500));
+    }
+    if (Array.isArray(patch.customStartupApps)) {
+      cfg.customStartupApps = patch.customStartupApps.map(normalizeApp).filter(Boolean);
+    }
+    // Keep target manifest fresh whenever Console Boot is active
+    if (cfg.shellBootEnabled && platform === 'win32') {
+      try { writeShellTargetManifest(); } catch { /* ignore */ }
+    }
+    persistConfig();
+    const st = await getState();
+    onStateChanged(st);
+    return st;
+  }
+
+  function addCustomStartupApp(item) {
+    const norm = normalizeApp(item);
+    if (!norm) throw new Error('Selecione um executável válido.');
+    const existingIdx = cfg.customStartupApps.findIndex(a => a.path.toLowerCase() === norm.path.toLowerCase());
+    if (existingIdx >= 0) {
+      cfg.customStartupApps[existingIdx] = { ...cfg.customStartupApps[existingIdx], ...norm, id: cfg.customStartupApps[existingIdx].id };
+    } else {
+      cfg.customStartupApps.push(norm);
+    }
+    persistConfig();
+    return cfg.customStartupApps;
+  }
+
+  function removeCustomStartupApp(id) {
+    cfg.customStartupApps = cfg.customStartupApps.filter(a => a.id !== id);
+    persistConfig();
+    return cfg.customStartupApps;
+  }
+
+  async function getRunningProcessNames() {
+    if (platform !== 'win32') return new Set();
+    const tList = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'tasklist.exe');
+    const r = await execAsync(tList, ['/FO', 'CSV', '/NH']);
+    const set = new Set();
+    for (const line of r.stdout.split(/\r?\n/)) {
+      const m = /^"([^"]+)"/.exec(line.trim());
+      if (m) set.add(path.basename(m[1], path.extname(m[1])).toLowerCase());
+    }
+    return set;
+  }
+
+  async function startCustomGamingApps() {
+    if (platform !== 'win32') return { started: 0 };
+    const enabledApps = (cfg.customStartupApps || []).filter(a => a && a.enabled && a.path);
+    if (!enabledApps.length) return { started: 0 };
+    const running = await getRunningProcessNames();
+    let started = 0;
+
+    for (const item of enabledApps) {
+      try {
+        if (!fs.existsSync(item.path)) continue;
+        const procBase = path.basename(item.path, path.extname(item.path)).toLowerCase();
+        if (running.has(procBase)) continue;
+        const cwd = path.dirname(item.path);
+        const args = item.args ? item.args.match(/(?:[^\s"]+|"[^"]*")+/g).map(s => s.replace(/^"(.*)"$/, '$1')) : [];
+        if (item.startMinimized) {
+          const cmd = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'cmd.exe');
+          const c = spawn(cmd, ['/d', '/s', '/c', `start "" /min "${item.path}" ${item.args || ''}`], {
+            cwd,
+            windowsHide: true,
+            detached: true,
+            stdio: 'ignore'
+          });
+          c.unref();
+        } else {
+          const c = spawn(item.path, args, {
+            cwd,
+            windowsHide: false,
+            detached: true,
+            stdio: 'ignore'
+          });
+          c.unref();
+        }
+        started++;
+        logc('started custom gaming app:', item.name);
+      } catch (e) {
+        logc('failed to start custom gaming app:', item.name, e.message);
+      }
+    }
+    return { started };
+  }
+
+  async function ensureGamingServicesNow() {
+    if (options.servicesAdapter) return options.servicesAdapter(GAMING_SERVICES);
+    if (platform !== 'win32') return 0;
+    const scExe = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'sc.exe');
+    let ready = 0;
+    for (const [svc] of GAMING_SERVICES) {
+      const q = await execAsync(scExe, ['query', svc], { timeout: 2500 });
+      if (!q.ok) continue;
+      if (/STATE\s*:\s*4\s+RUNNING/i.test(q.stdout)) {
+        ready++;
+      } else if (/STATE\s*:\s*1\s+STOPPED/i.test(q.stdout)) {
+        const st = await execAsync(scExe, ['start', svc], { timeout: 3000 });
+        if (st.ok) ready++;
+      }
+    }
+    return ready;
+  }
+
+  async function applyProcessQos(pid, restore = false) {
+    if (!pid || pid <= 0) return 'NO_PID';
+    if (options.qosAdapter) {
+      return restore ? options.qosAdapter.restore(pid) : options.qosAdapter.boost(pid, cfg.disableEcoQos);
+    }
+    if (platform !== 'win32') return 'UNSUPPORTED';
+    const script = ensureQosScript();
+    if (!script) return 'NO_SCRIPT';
+    const r = await execAsync(
+      findPsExe(),
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, restore ? 'restore' : 'boost', String(pid)],
+      { env: { ...process.env, MH_DISABLE_ECOQOS: cfg.disableEcoQos ? '1' : '0' } }
+    );
+    return r.stdout || r.error || 'DONE';
+  }
+
+  async function callQbtEndpoint(actionPath) {
+    if (options.qbtPauseAdapter) return options.qbtPauseAdapter(actionPath);
+    const rpCfg = typeof getRepackConfig === 'function' ? getRepackConfig() : null;
+    const rawUrl = (rpCfg && rpCfg.qbtUrl) || 'http://127.0.0.1:8080';
+    let parsed;
+    try { parsed = new URL(rawUrl); } catch { return false; }
+    const client = parsed.protocol === 'https:' ? https : http;
+    const postForm = (pathname, body, cookie = '') => new Promise(resolve => {
+      const buf = Buffer.from(body, 'utf8');
+      const req = client.request({
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+        path: pathname,
+        method: 'POST',
+        timeout: 2200,
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Length': buf.length,
+          Referer: parsed.origin,
+          Origin: parsed.origin,
+          ...(cookie ? { Cookie: cookie } : {})
+        }
+      }, res => {
+        res.resume();
+        res.on('end', () => resolve({ status: res.statusCode || 0, headers: res.headers || {} }));
+      });
+      req.on('timeout', () => { req.destroy(); resolve({ status: 0, headers: {} }); });
+      req.on('error', () => resolve({ status: 0, headers: {} }));
+      req.end(buf);
+    });
+
+    let cookie = '';
+    if (rpCfg && (rpCfg.qbtUser || rpCfg.qbtPass)) {
+      const login = await postForm('/api/v2/auth/login', `username=${encodeURIComponent(rpCfg.qbtUser || 'admin')}&password=${encodeURIComponent(rpCfg.qbtPass || '')}`);
+      const sc = login.headers['set-cookie'];
+      if (Array.isArray(sc) && sc[0]) cookie = sc[0].split(';')[0];
+    }
+    const r = await postForm(actionPath, 'hashes=all', cookie);
+    if (r.status === 404 && actionPath.includes('/pause')) {
+      // qBittorrent v5+ renamed /pause -> /stop and /resume -> /start
+      const v5 = await postForm('/api/v2/torrents/stop', 'hashes=all', cookie);
+      return v5.status >= 200 && v5.status < 300;
+    }
+    if (r.status === 404 && actionPath.includes('/resume')) {
+      const v5 = await postForm('/api/v2/torrents/start', 'hashes=all', cookie);
+      return v5.status >= 200 && v5.status < 300;
+    }
+    return r.status >= 200 && r.status < 300;
+  }
+
+  async function onGameStart(gameId) {
+    activeBoost.gameRunning = true;
+    activeBoost.gameId = String(gameId || '');
+    activeBoost.pids.clear();
+    if (!cfg.gameBoostEnabled) return;
+
+    const notes = [];
+    try {
+      if (cfg.highPerfPowerPlan) {
+        const cur = await powerAdapter.getActiveScheme();
+        const schemes = await powerAdapter.listSchemes();
+        const target = schemes.find(s => s.guid === ULTIMATE_PERF_GUID)
+          || schemes.find(s => s.guid === HIGH_PERF_GUID)
+          || schemes.find(s => /ultimate|desempenho máximo|alto desempenho|high performance/i.test(s.name));
+        if (target && (!cur || cur.guid !== target.guid)) {
+          activeBoost.savedPowerGuid = cur ? cur.guid : BALANCED_GUID;
+          if (await powerAdapter.setActiveScheme(target.guid)) {
+            activeBoost.appliedPowerGuid = target.guid;
+            notes.push(`Energia: ${target.name || 'Alto Desempenho'}`);
+          }
+        }
+      }
+      if (cfg.ensureGamingServices) {
+        const n = await ensureGamingServicesNow();
+        if (n > 0) notes.push(`${n} serviços gamer ativos`);
+      }
+      if (cfg.pauseQbtOnGame) {
+        const paused = await callQbtEndpoint('/api/v2/torrents/pause');
+        if (paused) {
+          activeBoost.qbtPausedByUs = true;
+          notes.push('qBittorrent pausado');
+        }
+      }
+    } catch (e) {
+      logc('onGameStart boost warning:', e.message);
+    }
+    activeBoost.lastBoostSummary = notes.join(' · ');
+    if (notes.length) logc('Game Boost activated for', gameId, '->', activeBoost.lastBoostSummary);
+  }
+
+  async function onGamePid(pid) {
+    const p = Number(pid) || 0;
+    if (!p || !cfg.gameBoostEnabled) return null;
+    activeBoost.pids.add(p);
+    const res = await applyProcessQos(p, false);
+    logc('Game Execution QoS applied to PID', p, '->', res);
+    return res;
+  }
+
+  async function onGameEnd() {
+    const pids = [...activeBoost.pids];
+    const savedScheme = activeBoost.savedPowerGuid;
+    const wasQbtPaused = activeBoost.qbtPausedByUs;
+
+    activeBoost.gameRunning = false;
+    activeBoost.gameId = '';
+    activeBoost.pids.clear();
+    activeBoost.savedPowerGuid = '';
+    activeBoost.appliedPowerGuid = '';
+    activeBoost.qbtPausedByUs = false;
+
+    for (const pid of pids) {
+      await applyProcessQos(pid, true).catch(() => {});
+    }
+    if (savedScheme) {
+      await powerAdapter.setActiveScheme(savedScheme).catch(() => {});
+      logc('Restored previous Windows power scheme:', savedScheme);
+    }
+    if (wasQbtPaused) {
+      await callQbtEndpoint('/api/v2/torrents/resume').catch(() => {});
+      logc('Resumed qBittorrent downloads after game exit');
+    }
+  }
+
+  function shouldSkipUserStartupItem(name, cmdOrPath) {
+    const hay = `${name || ''} ${cmdOrPath || ''}`.toLowerCase();
+    return BLOCKED_STARTUP_TOKENS.some(tok => hay.includes(tok));
+  }
+
+  async function runDeferredUserStartupApps() {
+    if (options.explorerAdapter && options.explorerAdapter.runUserStartupApps) {
+      return options.explorerAdapter.runUserStartupApps();
+    }
+    if (platform !== 'win32' || desktopRestoredOnce) return 0;
+    desktopRestoredOnce = true;
+    let count = 0;
+
+    // 1. User Startup folder (%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup)
+    const startupDir = path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+    if (fs.existsSync(startupDir)) {
+      for (const file of fs.readdirSync(startupDir)) {
+        if (!/\.(lnk|exe|bat|cmd)$/i.test(file)) continue;
+        const full = path.join(startupDir, file);
+        if (shouldSkipUserStartupItem(file, full)) continue;
+        try {
+          const cmd = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'cmd.exe');
+          const c = spawn(cmd, ['/d', '/s', '/c', `start "" "${full}"`], { windowsHide: true, detached: true, stdio: 'ignore' });
+          c.unref();
+          count++;
+        } catch { /* skip broken shortcut */ }
+      }
+    }
+
+    // 2. HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+    const regExe = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'reg.exe');
+    const r = await execAsync(regExe, ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run']);
+    if (r.ok) {
+      for (const line of r.stdout.split(/\r?\n/)) {
+        const m = /^\s+(.+?)\s+REG_(?:EXPAND_)?SZ\s+(.+)$/i.exec(line);
+        if (!m) continue;
+        const valName = m[1].trim();
+        const valCmd = m[2].trim();
+        if (!valCmd || shouldSkipUserStartupItem(valName, valCmd)) continue;
+        try {
+          const cmd = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'cmd.exe');
+          const c = spawn(cmd, ['/d', '/s', '/c', valCmd], { windowsHide: true, detached: true, stdio: 'ignore' });
+          c.unref();
+          count++;
+        } catch { /* ignore */ }
+      }
+    }
+    logc('Restored deferred user startup apps:', count);
+    return count;
+  }
+
+  async function enterDesktopMode(opts = {}) {
+    let explorerStarted = false;
+    let restoredApps = 0;
+
+    if (platform === 'win32') {
+      const running = await isExplorerShellRunning();
+      if (!running) {
+        if (options.explorerAdapter && options.explorerAdapter.startExplorer) {
+          await options.explorerAdapter.startExplorer();
+        } else {
+          const exp = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', '..', 'explorer.exe');
+          const targetExp = fs.existsSync(exp) ? path.resolve(exp) : 'explorer.exe';
+          const c = spawn(targetExp, [], { detached: true, stdio: 'ignore' });
+          c.unref();
+          // Wait up to 4s for Shell_TrayWnd so minimizing Meu Hub lands on a live taskbar/desktop
+          for (let i = 0; i < 16; i++) {
+            await new Promise(r => setTimeout(r, 250));
+            if (await isExplorerShellRunning()) break;
+          }
+        }
+        explorerStarted = true;
+        logc('Explorer desktop shell started on demand.');
+      }
+
+      const wantRestore = opts.restoreStartupApps !== undefined ? !!opts.restoreStartupApps : !!cfg.restoreStartupAppsOnDesktop;
+      if (explorerStarted && wantRestore) {
+        restoredApps = await runDeferredUserStartupApps();
+      }
+    }
+
+    const st = await getState();
+    onStateChanged(st);
+    return { ok: true, explorerStarted, restoredApps, state: st };
+  }
+
+  async function startup() {
+    loadConfig();
+    const bootedInShell = Array.isArray(argv) && argv.includes('--console-shell-boot');
+    if (cfg.shellBootEnabled && platform === 'win32') {
+      try {
+        compiler();
+        writeShellTargetManifest();
+      } catch (e) {
+        logc('shell host refresh skipped:', e.message);
+      }
+    }
+    if (cfg.ensureGamingServices && bootedInShell) {
+      ensureGamingServicesNow().catch(() => {});
+    }
+    startCustomGamingApps().catch(e => logc('custom startup apps error:', e.message));
+  }
+
+  async function getState() {
+    syncShellStateFromRegistry();
+    const bootedAsShell = Array.isArray(argv) && argv.includes('--console-shell-boot');
+    const explorerRunning = await isExplorerShellRunning();
+    const activePower = platform === 'win32' ? await powerAdapter.getActiveScheme().catch(() => null) : null;
+    return {
+      config: { ...cfg, customStartupApps: (cfg.customStartupApps || []).map(a => ({ ...a })) },
+      session: {
+        bootedAsConsoleShell: bootedAsShell,
+        explorerRunning,
+        gameRunning: activeBoost.gameRunning,
+        boostedPids: [...activeBoost.pids],
+        lastBoostSummary: activeBoost.lastBoostSummary,
+        activePowerPlan: activePower ? (activePower.name || activePower.guid) : 'Padrão do Sistema',
+        shellRegistered: cfg.shellBootEnabled
+      }
+    };
+  }
+
+  loadConfig();
+
+  return {
+    getConfig: () => ({ ...cfg }),
+    getState,
+    updateConfig,
+    setShellBootEnabled,
+    addCustomStartupApp,
+    removeCustomStartupApp,
+    startCustomGamingApps,
+    enterDesktopMode,
+    startup,
+    onGameStart,
+    onGamePid,
+    onGameEnd,
+    compileShellHostExe: () => compiler()
+  };
+}
+
+module.exports = {
+  createConsoleBootManager,
+  compileShellHostExe,
+  SHELL_HOST_CS,
+  HIGH_PERF_GUID,
+  ULTIMATE_PERF_GUID
+};

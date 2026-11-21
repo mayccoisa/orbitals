@@ -1,0 +1,235 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+const { execFileSync } = require('node:child_process');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const {
+  createConsoleBootManager,
+  compileShellHostExe,
+  HIGH_PERF_GUID,
+  ULTIMATE_PERF_GUID
+} = require(path.join(ROOT, 'main/fork/console-boot.js'));
+
+function mkTempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'meuhub-cboot-'));
+}
+
+test('console-boot: compiles native Win32 MeuHubShellHost.exe guardian cleanly and passes --self-test', { skip: process.platform !== 'win32' }, () => {
+  const dir = mkTempDir();
+  try {
+    const exe = compileShellHostExe(path.join(dir, 'bin'));
+    assert.ok(fs.existsSync(exe), 'MeuHubShellHost.exe compiled');
+    const out = execFileSync(exe, ['--self-test'], { encoding: 'utf8' }).trim();
+    assert.equal(out, 'SELF_TEST_OK', 'Guardian binary executes and passes self-test');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('console-boot: Winlogon Shell toggle writes target manifest, registers guardian, and restores Explorer on disable', async () => {
+  const dir = mkTempDir();
+  try {
+    let regShell = '';
+    const fakeHostExe = path.join(dir, 'bin', 'MeuHubShellHost.exe');
+    fs.mkdirSync(path.dirname(fakeHostExe), { recursive: true });
+    fs.writeFileSync(fakeHostExe, 'MZ');
+
+    const mgr = createConsoleBootManager({
+      dataDir: dir,
+      appRoot: ROOT,
+      execPath: process.execPath,
+      isPackaged: false,
+      platform: 'win32',
+      compilerAdapter: () => fakeHostExe,
+      registryAdapter: {
+        getShellValue: () => regShell,
+        setShellValue: v => { regShell = v; },
+        clearShellValue: () => { regShell = ''; }
+      },
+      explorerAdapter: {
+        isShellRunning: async () => true
+      },
+      powerAdapter: {
+        getActiveScheme: async () => ({ guid: '381b4222-f694-41f0-9685-ff5bb260df2e', name: 'Equilibrado' }),
+        listSchemes: async () => [],
+        setActiveScheme: async () => true
+      }
+    });
+
+    const st0 = await mgr.getState();
+    assert.equal(st0.config.shellBootEnabled, false);
+
+    // Enable Console Shell Boot
+    const st1 = await mgr.setShellBootEnabled(true);
+    assert.equal(st1.config.shellBootEnabled, true);
+    assert.equal(regShell, `"${fakeHostExe}" shell`, 'HKCU Winlogon Shell points to MeuHubShellHost.exe shell');
+    const targetJson = JSON.parse(fs.readFileSync(path.join(dir, 'shell-host-target.json'), 'utf8'));
+    assert.equal(targetJson.exe, process.execPath, 'Target manifest stores exact launcher executable');
+
+    // Disable Console Shell Boot
+    const st2 = await mgr.setShellBootEnabled(false);
+    assert.equal(st2.config.shellBootEnabled, false);
+    assert.equal(regShell, '', 'HKCU Winlogon Shell cleared so Explorer boots normally');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('console-boot: Game Boost applies High/Ultimate power plan, EcoQoS off, services & qBittorrent pause, then restores everything on game exit', async () => {
+  const dir = mkTempDir();
+  try {
+    const BALANCED = '381b4222-f694-41f0-9685-ff5bb260df2e';
+    let curPower = BALANCED;
+    const boostedPids = [];
+    const restoredPids = [];
+    const qbtCalls = [];
+    let servicesChecked = 0;
+
+    const mgr = createConsoleBootManager({
+      dataDir: dir,
+      platform: 'win32',
+      registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+      explorerAdapter: { isShellRunning: async () => true },
+      powerAdapter: {
+        getActiveScheme: async () => ({ guid: curPower, name: curPower === ULTIMATE_PERF_GUID ? 'Desempenho Máximo' : 'Equilibrado' }),
+        listSchemes: async () => [
+          { guid: BALANCED, name: 'Equilibrado', active: curPower === BALANCED },
+          { guid: HIGH_PERF_GUID, name: 'Alto desempenho', active: curPower === HIGH_PERF_GUID },
+          { guid: ULTIMATE_PERF_GUID, name: 'Desempenho Máximo', active: curPower === ULTIMATE_PERF_GUID }
+        ],
+        setActiveScheme: async guid => { curPower = guid; return true; }
+      },
+      qosAdapter: {
+        boost: async (pid, ecoOff) => { boostedPids.push({ pid, ecoOff }); return 'OK'; },
+        restore: async pid => { restoredPids.push(pid); return 'RESTORED'; }
+      },
+      servicesAdapter: async list => { servicesChecked = list.length; return list.length; },
+      qbtPauseAdapter: async endpoint => { qbtCalls.push(endpoint); return true; }
+    });
+
+    await mgr.updateConfig({ pauseQbtOnGame: true, gameBoostEnabled: true, highPerfPowerPlan: true, disableEcoQos: true });
+
+    await mgr.onGameStart('pc:steam_1091500');
+    await mgr.onGamePid(4242);
+
+    assert.equal(curPower, ULTIMATE_PERF_GUID, 'Switched Windows power plan to Ultimate Performance during gameplay');
+    assert.deepEqual(boostedPids, [{ pid: 4242, ecoOff: true }], 'Disabled EcoQoS / Power Throttling on game PID');
+    assert.ok(servicesChecked >= 6, 'Checked critical gaming/audio/controller services');
+    assert.deepEqual(qbtCalls, ['/api/v2/torrents/pause'], 'Paused qBittorrent while game is running');
+
+    // Game exits -> everything restored cleanly!
+    await mgr.onGameEnd();
+    assert.equal(curPower, BALANCED, 'Restored user original Balanced power scheme after game exited');
+    assert.deepEqual(restoredPids, [4242], 'Restored default QoS on game PID');
+    assert.deepEqual(qbtCalls, ['/api/v2/torrents/pause', '/api/v2/torrents/resume'], 'Resumed qBittorrent after game exited');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('console-boot: enterDesktopMode starts Explorer and restores deferred startup apps only when Explorer was not running', async () => {
+  const dir = mkTempDir();
+  try {
+    let shellUp = false;
+    let startExplorerCount = 0;
+    let restoreAppsCount = 0;
+
+    const mgr = createConsoleBootManager({
+      dataDir: dir,
+      platform: 'win32',
+      argv: ['electron', '.', '--console-shell-boot'],
+      registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+      explorerAdapter: {
+        isShellRunning: async () => shellUp,
+        startExplorer: async () => { startExplorerCount++; shellUp = true; },
+        runUserStartupApps: async () => { restoreAppsCount++; return 4; }
+      },
+      powerAdapter: { getActiveScheme: async () => null, listSchemes: async () => [], setActiveScheme: async () => false }
+    });
+
+    const r1 = await mgr.enterDesktopMode({});
+    assert.equal(r1.explorerStarted, true, 'Started Explorer shell on first jump to Desktop');
+    assert.equal(r1.restoredApps, 4, 'Restored deferred Windows startup apps');
+    assert.equal(startExplorerCount, 1);
+    assert.equal(restoreAppsCount, 1);
+
+    // Second call while Explorer is already running -> idempotent!
+    const r2 = await mgr.enterDesktopMode({});
+    assert.equal(r2.explorerStarted, false, 'Does not re-launch Explorer when already running');
+    assert.equal(restoreAppsCount, 1, 'Does not duplicate user startup apps');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('console-boot UI (BS_SETPAGES.consoleboot): renders inside Configurações, switches tabs via Y, and steps back via B', async () => {
+  const escSrc = fs.readFileSync(path.join(ROOT, 'renderer/fork/util/esc.js'), 'utf8');
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'renderer/fork/consoleboot/console-boot-ui.js'), 'utf8');
+
+  let html = '';
+  const container = {
+    get innerHTML() { return html; },
+    set innerHTML(v) { html = String(v || ''); },
+    querySelectorAll: () => []
+  };
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    addEventListener() {},
+    document: {
+      documentElement: { classList: { add() {}, remove() {} } },
+      body: { contains: () => true, classList: { toggle() {} } },
+      activeElement: null
+    },
+    boxshelf: {
+      fork: {
+        consoleBootState: async () => ({
+          config: {
+            shellBootEnabled: true,
+            restoreStartupAppsOnDesktop: true,
+            gameBoostEnabled: true,
+            highPerfPowerPlan: true,
+            disableEcoQos: true,
+            ensureGamingServices: true,
+            pauseQbtOnGame: false,
+            autoHideCursor: true,
+            autoHideCursorMs: 1500,
+            customStartupApps: [{ id: 'a1', name: 'Lossless Scaling', path: 'C:\\Tools\\LosslessScaling.exe', startMinimized: true, enabled: true }]
+          },
+          session: {
+            bootedAsConsoleShell: true,
+            explorerRunning: false,
+            activePowerPlan: 'Desempenho Máximo'
+          }
+        }),
+        onConsoleBootState: () => () => {}
+      }
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(escSrc, sandbox);
+  vm.runInNewContext(uiSrc, sandbox);
+
+  assert.ok(sandbox.BS_SETPAGES.consoleboot, 'BS_SETPAGES.consoleboot registered for Settings');
+  sandbox.BS_SETPAGES.consoleboot.render(container, { play() {} }, true);
+  await new Promise(r => setTimeout(r, 25));
+
+  assert.ok(html.includes('Direto no Meu Hub (Modo Console)'), 'Displays active Console Boot status');
+  assert.ok(html.includes('Console Puro (Sem Explorer)'), 'Displays pure console session state');
+  assert.ok(html.includes('Desativar EcoQoS / Power Throttling'), 'Renders Game Boost rows');
+
+  // Press Y -> switches to Apps do Modo Jogo tab
+  sandbox.BS_SETPAGES.consoleboot.input('y', false, { play() {} });
+  assert.ok(html.includes('Lossless Scaling'), 'Y button switches to Custom Gaming Startup Apps tab');
+
+  // Press B -> steps back to Settings sidebar
+  const out = sandbox.BS_SETPAGES.consoleboot.input('b', false, { play() {} });
+  assert.equal(out, 'out', 'B button returns focus to Settings sidebar');
+});

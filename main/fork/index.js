@@ -26,6 +26,7 @@ const { createSystemGuideManager } = require('./system-guide');
 const { createAutoUpdaterManager } = require('./auto-updater');
 const { createHubSyncManager } = require('./hub-sync');
 const { createRepackHubManager } = require('./repack-hub');
+const { createConsoleBootManager } = require('./console-boot');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
@@ -37,6 +38,7 @@ let guide = null;
 let updater = null;
 let hubSync = null;
 let repackHub = null;
+let consoleBoot = null;
 let startupTimers = [];
 let lastShelves = [];
 let gameIndex = new Map(); // id -> { systemId, title, source }
@@ -90,18 +92,26 @@ function onGameStart(id) {
   writeActiveSession(id);
   try { activity.onStart(id); } catch (e) { logf('activity start failed:', e.message); }
   try { if (captures) captures.onGameStarted({ id, ...metaLookup(id) }); } catch (e) { logf('captures start failed:', e.message); }
+  try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot start failed:', e.message)); } catch (e) { logf('consoleBoot start failed:', e.message); }
 }
 function onGameTrack(id) {
+  writeActiveSession(id);
   try { activity.onTrack(id); } catch (e) { logf('activity track failed:', e.message); }
+  try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot track failed:', e.message)); } catch (e) { logf('consoleBoot track failed:', e.message); }
+}
+function onGamePid(pid) {
+  try { if (consoleBoot) consoleBoot.onGamePid(pid).catch(e => logf('consoleBoot pid failed:', e.message)); } catch (e) { logf('consoleBoot pid failed:', e.message); }
 }
 function onGameUndo() {
   clearActiveSession();
   try { activity.onUndo(); } catch (e) { logf('activity undo failed:', e.message); }
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
+  try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot undo failed:', e.message)); } catch (e) { logf('consoleBoot undo failed:', e.message); }
 }
 function onGameEnd() {
   clearActiveSession();
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
+  try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot end failed:', e.message)); } catch (e) { logf('consoleBoot end failed:', e.message); }
   let rec = null;
   try { rec = activity.onEnd(); } catch (e) { logf('activity end failed:', e.message); }
   if (rec) {
@@ -446,6 +456,37 @@ function registerIpc() {
     shell.openExternal(uri).catch(e => logf('open Windows settings failed:', e.message));
     return { ok: true };
   });
+
+  // Console Boot & Game Boost (Playhub-inspired Windows Gaming Mode)
+  handle('fork:console:state', () => consoleBoot.getState());
+  handle('fork:console:saveConfig', o => consoleBoot.updateConfig(obj(o)));
+  handle('fork:console:pickStartupApp', async () => {
+    const r = await deps.openDialog(deps.getWin() || undefined, {
+      title: 'Selecionar aplicativo para iniciar junto com o Meu Hub',
+      properties: ['openFile'],
+      filters: [{ name: 'Executáveis e Scripts', extensions: ['exe', 'bat', 'cmd'] }]
+    });
+    const picked = r && !r.canceled && r.filePaths && r.filePaths[0] ? r.filePaths[0] : '';
+    if (!picked) return { canceled: true, ...(await consoleBoot.getState()) };
+    consoleBoot.addCustomStartupApp({ path: picked });
+    const st = await consoleBoot.getState();
+    send('fork:consoleBootState', st);
+    return st;
+  });
+  handle('fork:console:removeStartupApp', async o => {
+    consoleBoot.removeCustomStartupApp(str(obj(o).id, 120));
+    const st = await consoleBoot.getState();
+    send('fork:consoleBootState', st);
+    return st;
+  });
+  handle('fork:console:runStartupApps', () => consoleBoot.startCustomGamingApps());
+  handle('fork:console:goDesktop', async o => {
+    const res = await consoleBoot.enterDesktopMode(obj(o));
+    if (deps && typeof deps.goDesktop === 'function') {
+      try { deps.goDesktop(); } catch (e) { logf('goDesktop failed:', e.message); }
+    }
+    return res;
+  });
 }
 
 // folders open in Explorer; a file is shown selected (never launched)
@@ -523,11 +564,23 @@ function init(d) {
     openExternal: url => d.shell.openExternal(url),
     log: d.log
   });
+  consoleBoot = createConsoleBootManager({
+    dataDir,
+    appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
+    execPath: process.execPath,
+    isPackaged: !!d.app.isPackaged,
+    getRepackConfig: () => (repackHub ? repackHub.getConfig() : null),
+    onStateChanged: st => send('fork:consoleBootState', st),
+    log: d.log
+  });
   d.invalidateRoots();
   registerIpc();
 }
 
 function startup(globalShortcut) {
+  if (consoleBoot) {
+    consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
+  }
   if (captures) {
     captures.applyHotkey(globalShortcut);
     if (captures.getConfig().organizeOnStartup) {
@@ -550,11 +603,16 @@ function stop() {
   clearActiveSession();
   for (const t of startupTimers) clearTimeout(t);
   startupTimers = [];
+  try { if (consoleBoot) consoleBoot.onGameEnd().catch(() => {}); } catch { /* ignore */ }
   try { if (hubSync) hubSync.stop(); } catch (e) { logf('hubSync stop failed:', e.message); }
   try { if (guide) guide.stop(); } catch (e) { logf('guide stop failed:', e.message); }
 }
 function dispose() {
   try { if (captures) captures.dispose(); } catch (e) { logf('captures dispose failed:', e.message); }
+}
+
+function enterDesktopMode(opts) {
+  return consoleBoot ? consoleBoot.enterDesktopMode(opts) : Promise.resolve({ ok: true });
 }
 
 module.exports = {
@@ -565,8 +623,10 @@ module.exports = {
   onLibraryBuilt,
   onGameStart,
   onGameTrack,
+  onGamePid,
   onGameUndo,
   onGameEnd,
+  enterDesktopMode,
   extraRoots,
   localShelfEntries,
   localFolderCover,

@@ -338,6 +338,13 @@ contextBridge.exposeInMainWorld('boxshelf', {
     updaterSaveConfig: patch => call('fork:updater:saveConfig', patch || {}),
     updaterConsumeResult: () => call('fork:updater:consumeResult'),
     onUpdaterState: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:updaterState', h); return () => ipcRenderer.removeListener('fork:updaterState', h); },
+    consoleBootState: () => call('fork:console:state'),
+    consoleBootSaveConfig: patch => call('fork:console:saveConfig', patch || {}),
+    consoleBootPickApp: () => call('fork:console:pickStartupApp'),
+    consoleBootRemoveApp: id => call('fork:console:removeStartupApp', { id: String(id || '') }),
+    consoleBootRunApps: () => call('fork:console:runStartupApps'),
+    consoleBootGoDesktop: o => call('fork:console:goDesktop', o || {}),
+    onConsoleBootState: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:consoleBootState', h); return () => ipcRenderer.removeListener('fork:consoleBootState', h); },
     onActivityChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:activityChanged', h); return () => ipcRenderer.removeListener('fork:activityChanged', h); }
   }
 });

@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.4.0] - 2026-11-21
+
+### Novo Modo Console no Boot & Game Boost Automático (Inspirado no Playhub)
+- **Modo Console Dedicado no Login do Windows (`Configurações → Modo Console & Boost`):**
+  - Nova opção para iniciar o Windows **direto no Meu Hub (`HKCU\...\Winlogon\Shell`)** através do guardião nativo sem janela de console `MeuHubShellHost.exe`, pulando o carregamento da Área de Trabalho e dos programas pesados da bandeja para economizar RAM, CPU e disco logo ao ligar o PC.
+  - **Proteção Tripla Anti-Travamento:** segurar **Shift** durante o login restaura o Desktop normal na hora; um *watchdog* nativo sobe o `explorer.exe` automaticamente caso o Meu Hub seja encerrado sem o Explorer; e a opção **Área de Trabalho** no Guia Rápido (`Home`) ou em Configurações inicia o `explorer.exe` + restaura seus apps adiados do Windows sob demanda.
+- **Game Boost Automático em Partidas:**
+  - **Fim do EcoQoS / Power Throttling em Jogos:** desativa o *Power Throttling* (`SetProcessInformation` no Windows 11) e eleva a prioridade do processo do jogo na tomada, impedindo migração indevida para núcleos lentos de eficiência.
+  - **Plano de Energia Alto Desempenho / Ultimate:** alterna automaticamente para o perfil máximo de energia ao abrir qualquer jogo e restaura seu plano original assim que o jogo fecha.
+  - **Serviços Gamer, Pausa Inteligente do qBittorrent & Zero GPU em Fundo:** verifica serviços críticos de controle, áudio (`MMCSS`) e Bluetooth, permite pausar torrents ativos no qBittorrent durante a jogatina e congela animações de fundo do Meu Hub enquanto você joga.
+- **Lista de Apps do Modo Jogo & Auto-Ocultação do Cursor:** cadastre apenas os utilitários que realmente devem subir junto com o Meu Hub (ex.: *Lossless Scaling*, *Sunshine*, *DS4Windows*) e oculte automaticamente o ponteiro do mouse quando parado na TV/sofá.
+
 ## [1.3.3] - 2026-11-21
 
 ### Novo Perfil do Jogo — Layout Híbrido Console Deck
