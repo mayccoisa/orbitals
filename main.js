@@ -2340,12 +2340,19 @@ handle('history:get', () => loadHistory());
 handle('history:touch', ({ id }) => { const open = histOpen; historyStart(String(id)); histOpen = open; return true; }); // Steam / app launches: count the launch, no duration
 handle('trailer:open', ({ url }) => openTrailer(String(url || '')));
 // ---------- start with Windows ----------
-const STARTUP_LNK = () => path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Boxshelf.lnk');
+const STARTUP_DIR = () => path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+const STARTUP_LNK = () => path.join(STARTUP_DIR(), 'Meu Hub.lnk');
+const LEGACY_STARTUP_LNK = () => path.join(STARTUP_DIR(), 'Boxshelf.lnk');
 function psRun(script) {
   return new Promise((resolve, reject) => {
     const enc = Buffer.from("$ProgressPreference = 'SilentlyContinue'\n" + script, 'utf16le').toString('base64');
     require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc], { windowsHide: true, timeout: 20000 }, (err, out, errOut) => err ? reject(new Error((paths.psError(errOut) || err.message).slice(0, 300))) : resolve(String(out)));
   });
+}
+async function writeWindowsStartupShortcut(lnkPath) {
+  const q = v => `'${String(v).replace(/['‘’‚‛]/g, m => m + m)}'`;
+  const args = WINDOWED ? '. --windowed' : '.';
+  await psRun(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnkPath)}); $s.TargetPath = ${q(process.execPath)}; $s.Arguments = ${q(args)}; $s.WorkingDirectory = ${q(paths.appRoot())}; $s.WindowStyle = 1; $s.Description = 'Meu Hub'; $s.Save()`);
 }
 const loginItem = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: WINDOWED ? ['--windowed'] : [] });
 // (beta.12) Linux: start at login through the desktop's autostart folder (~/.config/autostart, the XDG way KDE's Desktop
@@ -2358,11 +2365,27 @@ const linuxAutostartText = exe => ['[Desktop Entry]', 'Type=Application', 'Name=
 // (beta.12) at start: the fixed link follows this AppImage, and a Start at login entry from an older version (its own
 // file name) is pointed at the link
 if (process.platform === 'linux') app.whenReady().then(() => { try { const exe = linux.stableAppImage(); const f = LINUX_AUTOSTART(); if (exe && fs.existsSync(f)) { const want = linuxAutostartText(exe); if (fs.readFileSync(f, 'utf8') !== want) { fs.writeFileSync(f + '.tmp', want); fs.renameSync(f + '.tmp', f); log('Start at login: pointed at', exe === process.env.APPIMAGE ? 'this AppImage' : 'Boxshelf.AppImage'); } } } catch (e) { log('Start at login: not refreshed:', e.message); } });
+// [FORK] Migrate legacy Startup\Boxshelf.lnk (which pointed to Start Boxshelf.bat and failed without global npm) -> Startup\Meu Hub.lnk (direct electron.exe)
+if (process.platform === 'win32' && !app.isPackaged) {
+  app.whenReady().then(async () => {
+    try {
+      const oldLnk = LEGACY_STARTUP_LNK();
+      const newLnk = STARTUP_LNK();
+      if (fs.existsSync(oldLnk)) {
+        await writeWindowsStartupShortcut(newLnk);
+        try { fs.unlinkSync(oldLnk); } catch {}
+        log('Autostart shortcut migrated to direct electron.exe', newLnk);
+      }
+    } catch (e) {
+      log('Autostart migration skipped:', e.message);
+    }
+  });
+}
 handle('autostart:get', () => {
   if (process.platform === 'linux') return { enabled: fs.existsSync(LINUX_AUTOSTART()), how: 'desktop' };
   if (process.platform !== 'win32') return { enabled: false, how: 'unsupported' };
   if (app.isPackaged) return { enabled: !!app.getLoginItemSettings(loginItem()).openAtLogin, how: 'exe' };
-  return { enabled: fs.existsSync(STARTUP_LNK()), how: 'shortcut' };
+  return { enabled: fs.existsSync(STARTUP_LNK()) || fs.existsSync(LEGACY_STARTUP_LNK()), how: 'shortcut' };
 });
 handle('autostart:set', async ({ enabled }) => {
   if (process.platform === 'linux') {
@@ -2375,14 +2398,17 @@ handle('autostart:set', async ({ enabled }) => {
     return { enabled: true, how: 'desktop' };
   }
   if (process.platform !== 'win32') throw new Error('Only on Windows.');
-  // the exe: Windows' own start-up entry; a shortcut left by the folder version is removed so only one Boxshelf starts
-  if (app.isPackaged) { try { fs.unlinkSync(STARTUP_LNK()); } catch {} app.setLoginItemSettings({ openAtLogin: !!enabled, ...loginItem() }); return { enabled: !!enabled, how: 'exe' }; }
+  // the exe: Windows' own start-up entry; any shortcut left by the folder version is removed so only one Meu Hub starts
+  if (app.isPackaged) {
+    try { fs.unlinkSync(STARTUP_LNK()); } catch {}
+    try { fs.unlinkSync(LEGACY_STARTUP_LNK()); } catch {}
+    app.setLoginItemSettings({ openAtLogin: !!enabled, ...loginItem() });
+    return { enabled: !!enabled, how: 'exe' };
+  }
   const lnk = STARTUP_LNK();
+  try { fs.unlinkSync(LEGACY_STARTUP_LNK()); } catch {}
   if (!enabled) { try { fs.unlinkSync(lnk); } catch {} return { enabled: false, how: 'shortcut' }; }
-  const bat = path.join(paths.appRoot(), 'Start Boxshelf.bat');
-  if (!fs.existsSync(bat)) throw new Error('Start Boxshelf.bat was not found next to the app.');
-  const q = v => `'${String(v).replace(/['‘’‚‛]/g, m => m + m)}'`; // (beta.8: PowerShell also ends a quoted string at curly quotes, as in a folder named with one; doubling makes any of them literal)
-  await psRun(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnk)}); $s.TargetPath = ${q(bat)}; $s.WorkingDirectory = ${q(paths.appRoot())}; $s.WindowStyle = 7; $s.Description = 'Boxshelf'; $s.Save()`);
+  await writeWindowsStartupShortcut(lnk);
   log('Autostart shortcut created', lnk);
   return { enabled: true, how: 'shortcut' };
 });
