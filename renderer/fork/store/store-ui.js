@@ -1,18 +1,35 @@
 'use strict';
-// [FORK] Loja & Wishlist UI — Steam Wishlist Deals, Full Wishlist, Featured Specials & Coming Soon (BRL)
+// [FORK] Loja, Wishlist & Repack Hub UI (renderer/fork/store/store-ui.js)
+// Combines:
+//   1. Steam Store Specials, Coming Soon & Real Steam Wishlist in BRL
+//   2. Native Repack Hub (FitGirl + SkidRow unified feed, on-demand details/screenshots, and qBittorrent Web UI)
 
 window.FORK_STORE = (() => {
-  const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
+  const esc = window.FORK_ESC;
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
 
   let state = {
+    mode: 'steam', // 'steam' | 'repack'
+    // Steam state
     tab: 'deals', // 'deals' | 'wishlist' | 'featured' | 'upcoming'
     search: '',
     sort: 'discount', // 'discount' | 'price' | 'name'
     data: null,
     loading: false,
     editingId: false,
-    statusMsg: ''
+    statusMsg: '',
+    // Repack Hub state
+    repackSource: 'all', // 'all' | 'fitgirl' | 'skidrow'
+    repackOnlyTorrent: false,
+    repackSearch: '',
+    repackSort: 'editorial', // 'editorial' | 'date' | 'size' | 'name'
+    repackView: 'grid', // 'grid' | 'list'
+    repackData: null,
+    repackLoading: false,
+    repackLoadingMore: false,
+    repackQbtOpen: false,
+    repackStatus: '',
+    repackStatusTone: 'info'
   };
 
   let hostEl = null;
@@ -24,7 +41,16 @@ window.FORK_STORE = (() => {
     }
   }
 
-  async function refresh(force = false) {
+  function fmtDateShort(iso) {
+    if (!iso) return '';
+    try {
+      return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch {
+      return '';
+    }
+  }
+
+  async function refreshSteam(force = false) {
     const f = api();
     if (!f || !f.storeGet) return;
     state.loading = true;
@@ -39,6 +65,47 @@ window.FORK_STORE = (() => {
     rerender();
   }
 
+  async function refreshRepacks(force = false) {
+    const f = api();
+    if (!f || !f.repackFeed) return;
+    state.repackLoading = true;
+    if (force) state.repackStatus = '';
+    rerender();
+    try {
+      const res = await f.repackFeed({ source: 'all', force });
+      if (res && res.ok) {
+        state.repackData = res;
+      }
+    } catch (err) {
+      state.repackStatus = `Erro ao buscar lançamentos: ${err.message || err}`;
+      state.repackStatusTone = 'err';
+    }
+    state.repackLoading = false;
+    rerender();
+  }
+
+  async function loadMoreRepacks() {
+    const f = api();
+    if (!f || !f.repackLoadMore || state.repackLoadingMore) return;
+    state.repackLoadingMore = true;
+    rerender();
+    try {
+      const res = await f.repackLoadMore({ source: state.repackSource });
+      if (res && res.ok) {
+        state.repackData = res;
+        state.repackStatus = res.addedCount > 0
+          ? `+${res.addedCount} lançamentos carregados no fim da lista.`
+          : 'Nenhum título inédito adicional retornado pelas páginas seguintes.';
+        state.repackStatusTone = 'ok';
+      }
+    } catch (err) {
+      state.repackStatus = `Erro ao carregar mais páginas: ${err.message || err}`;
+      state.repackStatusTone = 'err';
+    }
+    state.repackLoadingMore = false;
+    rerender();
+  }
+
   function rerender() {
     if (modalEl && document.body.contains(modalEl)) {
       const b = modalEl.querySelector('#fkStoreModalBody');
@@ -49,7 +116,7 @@ window.FORK_STORE = (() => {
     }
   }
 
-  function currentList() {
+  function currentSteamList() {
     const d = state.data || {};
     let list = [];
     if (state.tab === 'deals') list = (d.wishlistDeals || []).slice();
@@ -72,7 +139,36 @@ window.FORK_STORE = (() => {
     return list;
   }
 
-  function renderCardHtml(it) {
+  function currentRepackList() {
+    const rd = state.repackData || {};
+    let list = (rd.items || []).filter(x => x && x.kind !== 'digest' && x.kind !== 'upcoming');
+
+    if (state.repackSource !== 'all') {
+      list = list.filter(x => x.source === state.repackSource);
+    }
+    if (state.repackOnlyTorrent) {
+      list = list.filter(x => Boolean(x.magnet || x.source === 'fitgirl'));
+    }
+    const q = state.repackSearch.trim().toLowerCase();
+    if (q) {
+      list = list.filter(x =>
+        String(x.title || '').toLowerCase().includes(q) ||
+        String(x.genres || '').toLowerCase().includes(q) ||
+        String(x.companies || '').toLowerCase().includes(q)
+      );
+    }
+
+    if (state.repackSort === 'date') {
+      list = list.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    } else if (state.repackSort === 'size') {
+      list = list.slice().sort((a, b) => (a.repackBytes || 9e15) - (b.repackBytes || 9e15));
+    } else if (state.repackSort === 'name') {
+      list = list.slice().sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'pt-BR', { sensitivity: 'base' }));
+    }
+    return list;
+  }
+
+  function renderSteamCardHtml(it) {
     return `
       <button type="button" class="fk-store-card" data-surl="${esc(it.url)}">
         <div class="fk-store-thumb">
@@ -96,12 +192,412 @@ window.FORK_STORE = (() => {
     `;
   }
 
-  function drawInto(container) {
-    if (!container) return;
-    const d = state.data || { wishlist: [], wishlistDeals: [], wishlistUpcoming: [], featuredDeals: [], featuredUpcoming: [], steamId: '', accountName: '' };
-    const list = currentList();
+  function renderRepackCardHtml(it) {
+    const isFg = it.source === 'fitgirl';
+    const accent = isFg ? '#ff3d81' : '#7ed957';
+    const badgeLabel = isFg ? 'FitGirl' : 'SkidRow';
+    const dt = fmtDateShort(it.date);
+
+    if (state.repackView === 'list') {
+      return `
+        <div class="fk-card" style="display:flex;align-items:center;gap:14px;padding:10px 14px;border-left:3px solid ${accent}">
+          <div style="width:54px;height:72px;border-radius:8px;overflow:hidden;background:#0f172a;flex-shrink:0;display:flex;align-items:center;justify-content:center">
+            ${it.cover ? `<img src="${esc(it.cover)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-size:11px;color:#64748b;font-weight:700">${badgeLabel}</span>`}
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:${accent}22;color:${accent};border:1px solid ${accent}55">${badgeLabel}</span>
+              ${it.repackSize ? `<span style="font-size:11.5px;color:#38bdf8;font-weight:700">${esc(it.repackSize)}</span>` : ''}
+              ${dt ? `<span style="font-size:11.5px;color:#94a3b8">${esc(dt)}</span>` : ''}
+            </div>
+            <div style="font-size:14.5px;font-weight:700;color:#f1f5f9;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(it.title)}">${esc(it.title)}</div>
+            ${it.genres || it.summary ? `<div style="font-size:12px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.genres || it.summary)}</div>` : ''}
+          </div>
+          <div style="display:flex;gap:8px;flex-shrink:0">
+            ${it.magnet ? `<button type="button" class="rc-cta-primary" style="padding:7px 12px;font-size:12px" data-rpmag="${esc(it.id)}">Torrent</button>` : ''}
+            <button type="button" class="fk-btn small" data-rpopen="${esc(it.id)}">Detalhes</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <button type="button" class="fk-store-card" data-rpopen="${esc(it.id)}" style="text-align:left">
+        <div class="fk-store-thumb" style="aspect-ratio:3/4;background:#0b1220">
+          ${it.cover
+            ? `<img src="${esc(it.cover)}" alt="" loading="lazy" decoding="async" style="object-fit:cover;width:100%;height:100%">`
+            : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:${accent};font-weight:800;font-size:15px">${badgeLabel}</div>`
+          }
+          <span class="fk-wl-badge" style="background:${accent};color:#081018;font-weight:800">${badgeLabel}</span>
+          ${it.magnet ? `<span class="fk-deal-badge" style="background:rgba(14,165,233,0.92);color:#fff">Magnet</span>` : ''}
+        </div>
+        <div class="fk-store-body">
+          <div class="fk-store-title" title="${esc(it.title)}" style="-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;min-height:36px">${esc(it.title)}</div>
+          <div class="fk-store-foot" style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <span class="fk-price-now" style="font-size:12px;color:${it.repackSize ? '#38bdf8' : '#94a3b8'}">${esc(it.repackSize || (isFg ? 'Ver Repack' : 'Ver Página'))}</span>
+            ${dt ? `<span style="font-size:11px;color:#64748b">${esc(dt)}</span>` : ''}
+          </div>
+        </div>
+      </button>
+    `;
+  }
+
+  function openRepackDetailModal(itemId) {
+    if (!window.FORK_MODAL || !state.repackData) return;
+    const baseItem = (state.repackData.items || []).find(x => x.id === itemId);
+    if (!baseItem) return;
+
+    let current = { ...baseItem };
+    let loadingDetail = current.source === 'fitgirl' && !current.detailLoadedAt;
+    let feedback = '';
+
+    const back = window.FORK_MODAL.open({
+      html: `
+        <div class="fk-modal wide">
+          <div class="fk-modal-head">
+            <h2>Repack Hub · Detalhes do Lançamento</h2>
+            <button type="button" class="fk-btn" data-rpdm="close">Fechar (Esc / B)</button>
+          </div>
+          <div class="fk-modal-body" id="fkRepackDetailBody"></div>
+        </div>
+      `,
+      ariaLabel: current.title || 'Detalhes do Repack'
+    });
+
+    const closeBtn = back.querySelector('[data-rpdm="close"]');
+    if (closeBtn) closeBtn.addEventListener('click', () => window.FORK_MODAL.close(back));
+
+    const body = back.querySelector('#fkRepackDetailBody');
+
+    const paintDetail = () => {
+      if (!body || !document.body.contains(back)) return;
+      const isFg = current.source === 'fitgirl';
+      const accent = isFg ? '#ff3d81' : '#7ed957';
+      const qbtOn = !!(state.repackData && state.repackData.config && state.repackData.config.qbtEnabled);
+
+      body.innerHTML = `
+        <div style="display:grid;grid-template-columns:minmax(180px,230px) 1fr;gap:20px;align-items:start">
+          <div style="border-radius:14px;overflow:hidden;border:1px solid rgba(148,163,184,0.2);background:#0b1220">
+            ${current.cover
+              ? `<img src="${esc(current.cover)}" alt="" style="width:100%;display:block;object-fit:cover">`
+              : `<div style="height:280px;display:flex;align-items:center;justify-content:center;color:${accent};font-weight:800">${isFg ? 'FitGirl' : 'SkidRow'}</div>`
+            }
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:${accent}22;color:${accent};border:1px solid ${accent}55">
+                ${isFg ? 'FitGirl Repacks' : 'SkidRow Reloaded'}
+              </span>
+              ${current.date ? `<span style="font-size:12.5px;color:#94a3b8">${esc(fmtDateShort(current.date))}</span>` : ''}
+              ${current.lossless ? `<span style="font-size:11.5px;color:#2dd4bf;background:rgba(45,212,191,0.12);padding:2px 8px;border-radius:999px">100% Lossless</span>` : ''}
+            </div>
+
+            <h3 style="margin:0;font-size:21px;color:#f8fafc;line-height:1.3">${esc(current.title)}</h3>
+
+            ${feedback ? `<div class="fk-info-banner">${esc(feedback)}</div>` : ''}
+            ${loadingDetail ? `<div style="font-size:12.5px;color:#38bdf8">Carregando magnet, tamanhos completos e capturas da página…</div>` : ''}
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+              ${current.repackSize ? `<div class="fk-card" style="padding:10px 12px"><div style="font-size:11px;color:#94a3b8">Tamanho do Repack</div><b style="font-size:15px;color:#38bdf8">${esc(current.repackSize)}</b></div>` : ''}
+              ${current.originalSize ? `<div class="fk-card" style="padding:10px 12px"><div style="font-size:11px;color:#94a3b8">Tamanho Original</div><b style="font-size:15px;color:#e2e8f0">${esc(current.originalSize)}</b></div>` : ''}
+              ${current.companies ? `<div class="fk-card" style="padding:10px 12px"><div style="font-size:11px;color:#94a3b8">Estúdio / Publicadora</div><b style="font-size:13px;color:#e2e8f0">${esc(current.companies)}</b></div>` : ''}
+              ${current.languages ? `<div class="fk-card" style="padding:10px 12px"><div style="font-size:11px;color:#94a3b8">Idiomas</div><b style="font-size:13px;color:#e2e8f0">${esc(current.languages)}</b></div>` : ''}
+            </div>
+
+            ${current.genres ? `<div style="font-size:13px;color:#cbd5e1"><b>Gêneros / Tags:</b> ${esc(current.genres)}</div>` : ''}
+            ${current.summary ? `<p style="margin:0;font-size:13.5px;color:#cbd5e1;line-height:1.55">${esc(current.summary)}</p>` : ''}
+            ${current.infoHash ? `<div style="font-size:11.5px;color:#64748b;font-family:monospace">BTIH InfoHash: ${esc(current.infoHash)}</div>` : ''}
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
+              ${current.magnet ? `
+                <button type="button" class="rc-cta-primary" style="padding:10px 18px;font-size:13.5px" data-rpact="magnet">
+                  ${qbtOn ? 'Baixar no qBittorrent' : 'Abrir Torrent (Magnet)'}
+                </button>
+              ` : ''}
+              ${current.torrentPage ? `
+                <button type="button" class="fk-btn" data-rpact="1337x">Página 1337x</button>
+              ` : ''}
+              <button type="button" class="fk-btn" data-rpact="page">Abrir Página no Navegador</button>
+            </div>
+
+            ${Array.isArray(current.screenshots) && current.screenshots.length ? `
+              <div style="margin-top:6px">
+                <div style="font-size:12.5px;font-weight:700;color:#94a3b8;margin-bottom:8px">Capturas do Jogo</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
+                  ${current.screenshots.slice(0, 6).map(u => `
+                    <button type="button" class="fk-btn" style="padding:0;overflow:hidden;border-radius:8px;height:90px" data-rpshot="${esc(u)}">
+                      <img src="${esc(u)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+
+      body.querySelectorAll('[data-rpact]').forEach(b => {
+        b.addEventListener('click', async () => {
+          const a = b.dataset.rpact;
+          if (a === 'page') return openExternal(current.url);
+          if (a === '1337x') return openExternal(current.torrentPage);
+          if (a === 'magnet' && current.magnet) {
+            try {
+              const res = await api().repackMagnet({ magnet: current.magnet });
+              feedback = (res && res.message) || 'Torrent iniciado!';
+            } catch (e) {
+              feedback = `Erro ao abrir magnet: ${e.message || e}`;
+            }
+            paintDetail();
+          }
+        });
+      });
+
+      body.querySelectorAll('[data-rpshot]').forEach(b => {
+        b.addEventListener('click', () => openExternal(b.dataset.rpshot));
+      });
+    };
+
+    paintDetail();
+
+    if (loadingDetail && api() && api().repackDetail) {
+      api().repackDetail({ id: current.id, url: current.url, source: current.source })
+        .then(res => {
+          loadingDetail = false;
+          if (res && res.ok && res.item) {
+            current = res.item;
+            if (state.repackData && Array.isArray(state.repackData.items)) {
+              state.repackData.items = state.repackData.items.map(it => (it.id === current.id ? current : it));
+            }
+          }
+          paintDetail();
+        })
+        .catch(() => {
+          loadingDetail = false;
+          paintDetail();
+        });
+    }
+  }
+
+  function renderModeSwitchBar() {
+    return `
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="fk-sort-pill ${state.mode === 'steam' ? 'active' : ''}" style="padding:8px 16px;font-size:13.5px;font-weight:800" data-smode="steam">
+          Loja Steam & Wishlist
+        </button>
+        <button type="button" class="fk-sort-pill ${state.mode === 'repack' ? 'active' : ''}" style="padding:8px 16px;font-size:13.5px;font-weight:800" data-smode="repack">
+          Repack Hub · FitGirl & SkidRow
+        </button>
+      </div>
+    `;
+  }
+
+  function drawRepackInto(container) {
+    const rd = state.repackData || { items: [], counts: { all: 0, fitgirl: 0, skidrow: 0 }, errors: {}, config: {} };
+    const cfg = rd.config || { qbtEnabled: false, qbtUrl: 'http://127.0.0.1:8080', qbtUsername: 'admin' };
+    const list = currentRepackList();
+    const errs = Object.entries(rd.errors || {});
 
     container.innerHTML = `
+      ${renderModeSwitchBar()}
+
+      <div class="rc-row-head" style="flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:24px;margin:0">Repack Hub · FitGirl & SkidRow</h2>
+          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">
+            Catálogo unificado com cache instantâneo, DNS-over-HTTPS e envio direto para a fila do qBittorrent.
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="fk-btn small" data-rp="toggleQbt">
+            qBittorrent ${cfg.qbtEnabled ? '· Ativo' : ''}
+          </button>
+          <button type="button" class="fk-btn small" data-rp="viewToggle">
+            ${state.repackView === 'grid' ? 'Modo Lista' : 'Modo Grade'}
+          </button>
+          <button type="button" class="rc-cta-primary" style="padding:8px 14px;font-size:12.5px" data-rp="refresh" ${state.repackLoading ? 'disabled' : ''}>
+            ${state.repackLoading ? 'Atualizando…' : 'Atualizar Sites'}
+          </button>
+        </div>
+      </div>
+
+      ${state.repackQbtOpen ? `
+        <div class="fk-card" style="display:flex;flex-direction:column;gap:12px;margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <b style="font-size:14.5px;color:#f1f5f9">Integração com qBittorrent Web UI</b>
+            <button type="button" class="fk-btn small" data-rp="toggleQbtEnable">
+              Envio Direto: <b style="color:${cfg.qbtEnabled ? '#2dd4bf' : '#94a3b8'}">${cfg.qbtEnabled ? 'LIGADO' : 'DESLIGADO'}</b>
+            </button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
+            <div class="fk-field">
+              <label>Endereço Web UI</label>
+              <input id="fkQbtUrl" type="text" value="${esc(cfg.qbtUrl || 'http://127.0.0.1:8080')}" placeholder="http://127.0.0.1:8080">
+            </div>
+            <div class="fk-field">
+              <label>Usuário</label>
+              <input id="fkQbtUser" type="text" value="${esc(cfg.qbtUsername || 'admin')}" placeholder="admin">
+            </div>
+            <div class="fk-field">
+              <label>Senha</label>
+              <input id="fkQbtPass" type="password" value="" placeholder="${cfg.hasQbtPassword ? 'Salva — digite para alterar' : 'Senha do Web UI'}">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="rc-cta-primary" style="padding:8px 14px;font-size:12.5px" data-rp="saveQbt">Salvar qBittorrent</button>
+            <button type="button" class="fk-btn small" data-rp="testQbt">Testar Conexão</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="fk-cap-bar">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
+          ${[
+            ['all', `Todos (${(rd.counts && rd.counts.all) || 0})`],
+            ['fitgirl', `FitGirl (${(rd.counts && rd.counts.fitgirl) || 0})`],
+            ['skidrow', `SkidRow (${(rd.counts && rd.counts.skidrow) || 0})`]
+          ].map(([k, l]) => `<button type="button" class="fk-sort-pill ${state.repackSource === k ? 'active' : ''}" data-rpsrc="${k}">${l}</button>`).join('')}
+          <button type="button" class="fk-sort-pill ${state.repackOnlyTorrent ? 'active' : ''}" data-rp="onlyTorrent">Só com Torrent</button>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input class="fk-search" id="fkRepackSearch" type="search" placeholder="Filtrar título, gênero ou estúdio…" value="${esc(state.repackSearch)}" style="width:220px">
+          <select class="fk-select-inline" id="fkRepackSort">
+            <option value="editorial" ${state.repackSort === 'editorial' ? 'selected' : ''}>Ordem do site</option>
+            <option value="date" ${state.repackSort === 'date' ? 'selected' : ''}>Mais recentes</option>
+            <option value="size" ${state.repackSort === 'size' ? 'selected' : ''}>Menor tamanho</option>
+            <option value="name" ${state.repackSort === 'name' ? 'selected' : ''}>A–Z</option>
+          </select>
+        </div>
+      </div>
+
+      ${state.repackStatus ? `<div class="fk-info-banner">${esc(state.repackStatus)}</div>` : ''}
+      ${errs.map(([srcId, errObj]) => `
+        <div class="fk-info-banner" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <span><b>${srcId === 'fitgirl' ? 'FitGirl' : 'SkidRow'}:</b> ${esc(errObj.message || '')}</span>
+          ${errObj.url ? `<button type="button" class="fk-btn small" data-surl="${esc(errObj.url)}">Abrir Site no Navegador</button>` : ''}
+        </div>
+      `).join('')}
+
+      ${list.length ? `
+        <div class="${state.repackView === 'grid' ? 'fk-store-grid' : ''}" style="${state.repackView === 'list' ? 'display:flex;flex-direction:column;gap:8px' : ''}">
+          ${list.slice(0, 160).map(renderRepackCardHtml).join('')}
+        </div>
+        <div style="display:flex;justify-content:center;margin-top:16px">
+          <button type="button" class="fk-btn" data-rp="loadMore" ${state.repackLoadingMore ? 'disabled' : ''}>
+            ${state.repackLoadingMore ? 'Carregando mais páginas…' : 'Carregar mais lançamentos (+2 páginas)'}
+          </button>
+        </div>
+      ` : `
+        <div class="fk-info-banner">
+          ${state.repackLoading ? 'Consultando FitGirl Repacks e SkidRow Reloaded via DNS-over-HTTPS…' : 'Nenhum lançamento encontrado para o filtro atual.'}
+        </div>
+      `}
+    `;
+
+    bindCommonEvents(container);
+
+    container.querySelectorAll('[data-rpsrc]').forEach(b => {
+      b.addEventListener('click', () => { state.repackSource = b.dataset.rpsrc; drawInto(container); });
+    });
+
+    container.querySelectorAll('[data-rpopen]').forEach(b => {
+      b.addEventListener('click', () => openRepackDetailModal(b.dataset.rpopen));
+    });
+
+    container.querySelectorAll('[data-rpmag]').forEach(b => {
+      b.addEventListener('click', async e => {
+        e.stopPropagation();
+        const it = (rd.items || []).find(x => x.id === b.dataset.rpmag);
+        if (!it || !it.magnet) return;
+        try {
+          const res = await api().repackMagnet({ magnet: it.magnet });
+          state.repackStatus = (res && res.message) || 'Magnet iniciado!';
+        } catch (err) {
+          state.repackStatus = err.message || String(err);
+        }
+        drawInto(container);
+      });
+    });
+
+    const srch = container.querySelector('#fkRepackSearch');
+    if (srch) {
+      srch.addEventListener('input', () => {
+        const pos = srch.selectionStart;
+        state.repackSearch = srch.value;
+        drawInto(container);
+        const next = container.querySelector('#fkRepackSearch');
+        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch { /* ignore */ } }
+      });
+    }
+
+    const srt = container.querySelector('#fkRepackSort');
+    if (srt) srt.addEventListener('change', () => { state.repackSort = srt.value; drawInto(container); });
+
+    container.querySelectorAll('[data-rp]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const a = b.dataset.rp;
+        if (a === 'refresh') return refreshRepacks(true);
+        if (a === 'loadMore') return loadMoreRepacks();
+        if (a === 'onlyTorrent') { state.repackOnlyTorrent = !state.repackOnlyTorrent; return drawInto(container); }
+        if (a === 'viewToggle') { state.repackView = state.repackView === 'grid' ? 'list' : 'grid'; return drawInto(container); }
+        if (a === 'toggleQbt') { state.repackQbtOpen = !state.repackQbtOpen; return drawInto(container); }
+        if (a === 'toggleQbtEnable') {
+          const res = await api().repackSaveConfig({ qbtEnabled: !cfg.qbtEnabled });
+          if (state.repackData && res && res.config) state.repackData.config = res.config;
+          return drawInto(container);
+        }
+        if (a === 'saveQbt' || a === 'testQbt') {
+          const qbtUrl = (container.querySelector('#fkQbtUrl') || {}).value || 'http://127.0.0.1:8080';
+          const qbtUsername = (container.querySelector('#fkQbtUser') || {}).value || 'admin';
+          const qbtPassword = (container.querySelector('#fkQbtPass') || {}).value || '';
+          const patch = { qbtUrl: qbtUrl.trim(), qbtUsername: qbtUsername.trim() };
+          if (qbtPassword) patch.qbtPassword = qbtPassword;
+          const saved = await api().repackSaveConfig(patch);
+          if (state.repackData && saved && saved.config) state.repackData.config = saved.config;
+          if (a === 'testQbt') {
+            try {
+              const t = await api().repackTestQbt(patch);
+              state.repackStatus = (t && t.message) || 'Conectado ao qBittorrent!';
+            } catch (err) {
+              state.repackStatus = err.message || String(err);
+            }
+          } else {
+            state.repackStatus = 'Configurações do qBittorrent salvas!';
+          }
+          return drawInto(container);
+        }
+      });
+    });
+  }
+
+  function bindCommonEvents(container) {
+    container.querySelectorAll('[data-smode]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.mode = b.dataset.smode;
+        drawInto(container);
+        if (state.mode === 'repack' && !state.repackData && !state.repackLoading) refreshRepacks(false);
+        if (state.mode === 'steam' && !state.data && !state.loading) refreshSteam(false);
+      });
+    });
+    container.querySelectorAll('[data-surl]').forEach(b => {
+      b.addEventListener('click', () => openExternal(b.dataset.surl));
+    });
+  }
+
+  function drawInto(container) {
+    if (!container) return;
+    if (state.mode === 'repack') {
+      return drawRepackInto(container);
+    }
+
+    const d = state.data || { wishlist: [], wishlistDeals: [], wishlistUpcoming: [], featuredDeals: [], featuredUpcoming: [], steamId: '', accountName: '' };
+    const list = currentSteamList();
+
+    container.innerHTML = `
+      ${renderModeSwitchBar()}
+
       <div class="rc-row-head" style="flex-wrap:wrap">
         <div>
           <h2 style="font-size:24px;margin:0">Loja · Promoções & Lista de Desejos</h2>
@@ -151,17 +647,17 @@ window.FORK_STORE = (() => {
 
       ${list.length ? `
         <div class="fk-store-grid">
-          ${list.slice(0, 120).map(renderCardHtml).join('')}
+          ${list.slice(0, 120).map(renderSteamCardHtml).join('')}
         </div>
       ` : `<div class="fk-info-banner">${state.loading ? 'Buscando preços e promoções em R$ na Steam…' : 'Nenhum jogo encontrado nesta aba no momento.'}</div>`}
     `;
 
+    bindCommonEvents(container);
+
     container.querySelectorAll('[data-stab]').forEach(b => {
       b.addEventListener('click', () => { state.tab = b.dataset.stab; drawInto(container); });
     });
-    container.querySelectorAll('[data-surl]').forEach(b => {
-      b.addEventListener('click', () => openExternal(b.dataset.surl));
-    });
+
     const srch = container.querySelector('#fkStoreSearch');
     if (srch) {
       srch.addEventListener('input', () => {
@@ -169,7 +665,7 @@ window.FORK_STORE = (() => {
         state.search = srch.value;
         drawInto(container);
         const next = container.querySelector('#fkStoreSearch');
-        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch { /* not a text input */ } }
+        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch { /* ignore */ } }
       });
     }
     const srt = container.querySelector('#fkStoreSort');
@@ -178,7 +674,7 @@ window.FORK_STORE = (() => {
     container.querySelectorAll('[data-st]').forEach(b => {
       b.addEventListener('click', async () => {
         const a = b.dataset.st;
-        if (a === 'refresh') return refresh(true);
+        if (a === 'refresh') return refreshSteam(true);
         if (a === 'toggleId') { state.editingId = !state.editingId; return drawInto(container); }
         if (a === 'saveId') {
           const inp = container.querySelector('#fkStoreSteamId');
@@ -186,7 +682,7 @@ window.FORK_STORE = (() => {
           await api().storeSetConfig({ steamId: id });
           state.editingId = false;
           state.statusMsg = 'SteamID atualizado! Sincronizando lista de desejos…';
-          return refresh(true);
+          return refreshSteam(true);
         }
       });
     });
@@ -194,38 +690,48 @@ window.FORK_STORE = (() => {
 
   function renderInto(container, initialTab) {
     hostEl = container;
-    if (initialTab) state.tab = initialTab;
+    if (initialTab === 'repack') state.mode = 'repack';
+    else if (initialTab) { state.mode = 'steam'; state.tab = initialTab; }
     drawInto(container);
-    if (!state.data && !state.loading) refresh(false);
+    if (state.mode === 'repack') {
+      if (!state.repackData && !state.repackLoading) refreshRepacks(false);
+    } else if (!state.data && !state.loading) {
+      refreshSteam(false);
+    }
   }
 
   function closeModal() {
-    if (modalEl) { modalEl.remove(); modalEl = null; }
+    if (modalEl) {
+      if (window.FORK_MODAL) window.FORK_MODAL.close(modalEl);
+      else modalEl.remove();
+      modalEl = null;
+    }
   }
 
   function openModal(initialTab) {
     if (modalEl) closeModal();
-    if (initialTab) state.tab = initialTab;
-    modalEl = document.createElement('div');
-    modalEl.className = 'fk-modal-backdrop';
-    modalEl.id = 'fkStoreModal';
-    modalEl._fkClose = closeModal;
-    modalEl.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
-    modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModal(); });
-    modalEl.innerHTML = `
-      <div class="fk-modal wide" role="dialog" aria-modal="true" aria-label="Loja e Wishlist">
-        <div class="fk-modal-head">
-          <h2>Loja · Promoções & Lista de Desejos</h2>
-          <button type="button" class="fk-btn" data-stm="close">Fechar (Esc / B)</button>
-        </div>
-        <div class="fk-modal-body" id="fkStoreModalBody"></div>
-      </div>
-    `;
-    modalEl.querySelector('[data-stm="close"]').addEventListener('click', closeModal);
-    document.body.appendChild(modalEl);
-    drawInto(modalEl.querySelector('#fkStoreModalBody'));
-    if (!state.data && !state.loading) refresh(false);
+    if (initialTab === 'repack') state.mode = 'repack';
+    else if (initialTab) { state.mode = 'steam'; state.tab = initialTab; }
+
+    if (window.FORK_MODAL) {
+      modalEl = window.FORK_MODAL.open({
+        id: 'fkStoreModal',
+        html: `
+          <div class="fk-modal wide">
+            <div class="fk-modal-head">
+              <h2>Loja · Promoções, Wishlist & Repack Hub</h2>
+              <button type="button" class="fk-btn" data-stm="close">Fechar (Esc / B)</button>
+            </div>
+            <div class="fk-modal-body" id="fkStoreModalBody"></div>
+          </div>
+        `,
+        ariaLabel: 'Loja e Repack Hub',
+        onClose: () => { modalEl = null; }
+      });
+      modalEl.querySelector('[data-stm="close"]').addEventListener('click', closeModal);
+      renderInto(modalEl.querySelector('#fkStoreModalBody'));
+    }
   }
 
-  return { renderInto, openModal, closeModal, getCachedData: () => state.data };
+  return { renderInto, openModal, closeModal, refresh: refreshSteam, refreshRepacks };
 })();

@@ -29,7 +29,8 @@ const IC={
   sys:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
-  memcard:'<path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 3v5h6V3M8.5 13h7M8.5 16.5h4.5"/>'
+  memcard:'<path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 3v5h6V3M8.5 13h7M8.5 16.5h4.5"/>',
+  hubcloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>'
 };
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]||""}</svg>`;
 // the themes (same swatches as the classic page)
@@ -459,6 +460,9 @@ function build(){
   {g:"System",id:"memcard",name:"Memory Card",ic:"memcard",cpage:"memcard",alias:["saves","savevault","memorycard"],lead:"Visualize seus blocos de jogos salvos no estilo PS2, restaure versões com 1 clique e configure o auto-backup.",rows:[
     A("Abrir Memory Card","Abrir","Visualize os blocos de saves dos seus jogos e emuladores e configure o auto-backup.",()=>CP_CTX.focusPage(),{ns:true,keys:"memory card save vault saves blocos ps2 backup restaurar"})
   ]},
+  {g:"System",id:"hubcloud",name:"Hub Cloud",ic:"hubcloud",cpage:"hubcloud",alias:["cloud","playnitehub"],lead:"Sincronize sua biblioteca, sessões multi-aparelho e Cofre de Saves na nuvem.",rows:[
+    A("Abrir Hub Cloud","Abrir","Configure a chave do aparelho, sincronize biblioteca e sessões com seu site na nuvem e espelhe o Cofre de Saves.",()=>CP_CTX.focusPage(),{ns:true,keys:"hub cloud nuvem playnite sincronizar sessoes cofre webdav"})
+  ]},
   ];
   if(!api.previewFind)SECTIONS=SECTIONS.filter(s=>s.id!=="previews"); // (beta.9: on Android too; its Settings puts them under Shelf & museum, android-settings.js)
 if(window.bsPlatform&&bsPlatform.filterSections)SECTIONS=bsPlatform.filterSections(SECTIONS,{bind:bindb,M,H,T,A}); // Android: drop what this platform can't do (renderer/platform.js); M…A: the row makers, for a platform's own rows and sub-pages
@@ -493,8 +497,9 @@ function regroup(S){
     const mo=more("consoles",[take("consoles","Find emulators again"),take("consoles","RocketLauncher"),take("consoles","Start games through RocketLauncher"),take("consoles","Front end RocketLauncher is told"),take("display","Seamless play"),...rest("consoles")]);
     out.push({g:"",id:"consoles",name:"Library",ic:"games",alias:["pc","custom","apps","library"],badge:(secOf("consoles")||{}).badge,dot:()=>attnList().some(x=>!x.tip)?"warn":null,
       lead:"Your consoles, their emulators and your games: where Boxshelf finds them and what goes on the shelves.",rows:[...rows,mo].filter(Boolean)})}
-  // ---- Memory Card (PS2-inspired Save Vault) ----
+  // ---- Memory Card (PS2-inspired Save Vault) & Hub Cloud ----
   {const mc=secOf("memcard");if(mc){out.push({...mc,g:""});mc.rows.forEach(r=>used.add(r))}}
+  {const hc=secOf("hubcloud");if(hc){out.push({...hc,g:""});hc.rows.forEach(r=>used.add(r))}}
   // ---- Look ----
   {const rows=[...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"),
       H("Motion & effects"),...all("perf","Performance","Reduce motion","Box shine")];
@@ -549,7 +554,7 @@ function regroup(S){
     const mo=more("sys",[...all("sys","Advanced","About"),...rest("sys")]);
     out.push({g:"",id:"sys",name:"System",ic:"sys",alias:["system","startup"],lead:"Updates, help, and your settings themselves.",rows:[...rows,mo,quit?H(""):null,quit].filter(Boolean)})}
   // ---- anything not placed (a section this list doesn't know): kept as its own tab ----
-  for(const s of S)if(s&&!["consoles","memcard","pc","custom","apps","display","perf","sound","art","previews","reading","pad","phone","shelf","museum","acct","sys"].includes(s.id))out.push({...s,g:""});
+  for(const s of S)if(s&&!["consoles","memcard","hubcloud","pc","custom","apps","display","perf","sound","art","previews","reading","pad","phone","shelf","museum","acct","sys"].includes(s.id))out.push({...s,g:""});
   // the old tabs that became a page of their own: their deep links open that page
   RG_SUB={pc:"lib-pc",steam:"lib-pc",epic:"lib-pc",custom:"lib-custom",quiver:"lib-custom",apps:"lib-apps",media:"lib-apps",phone:"pad-phone",reading:"media-reading",magazines:"media-reading",guides:"media-reading"};
   return out}
@@ -1358,7 +1363,7 @@ function checkPathsSoon(){if(!pathAsk.size||!api.checkPaths)return;const L=[...p
 
 /* ---------- open / close / the classic pages ---------- */
 function ensureCfg(){cfg.ui=cfg.ui||{};cfg.steam=cfg.steam||{enabled:true,path:""};cfg.apps=cfg.apps||{};cfg.ra=cfg.ra||{user:"",key:"",enabled:true};cfg.keys=cfg.keys||{};cfg.systems=cfg.systems||{};(info.apps||[]).forEach(a=>{cfg.apps[a.id]=cfg.apps[a.id]||{enabled:true,path:""}})}
-const PAGE_MAP={bottom:["display","Bottom screen"],phone:"phone",consoles:"consoles",memcard:"memcard",memorycard:"memcard",saves:"memcard",savevault:"memcard",steam:"pc",pc:"pc",epic:"pc",custom:"custom",quiver:"custom",media:"apps",apps:"apps",ra:{svc:"ra"},connections:["acct","fanart.tv"],screenscraper:{svc:"screenscraper"},steamgriddb:{svc:"steamgriddb"},igdb:{svc:"igdb"},acct:"acct",accounts:"acct",display:"display",perf:"perf",performance:"perf",sound:"sound",controller:"pad",pad:"pad",museum:"museum",shelf:"shelf",library:["art","Fetch manuals for new games"],art:"art",previews:"previews",videos:"previews",trailers:"previews",reading:["reading","Find on the Internet Archive"],magazines:"reading",guides:"reading",manuals:"art",startup:"sys",system:"sys",sys:"sys"};
+const PAGE_MAP={bottom:["display","Bottom screen"],phone:"phone",consoles:"consoles",memcard:"memcard",memorycard:"memcard",saves:"memcard",savevault:"memcard",hubcloud:"hubcloud",cloud:"hubcloud",playnitehub:"hubcloud",steam:"pc",pc:"pc",epic:"pc",custom:"custom",quiver:"custom",media:"apps",apps:"apps",ra:{svc:"ra"},connections:["acct","fanart.tv"],screenscraper:{svc:"screenscraper"},steamgriddb:{svc:"steamgriddb"},igdb:{svc:"igdb"},acct:"acct",accounts:"acct",display:"display",perf:"perf",performance:"perf",sound:"sound",controller:"pad",pad:"pad",museum:"museum",shelf:"shelf",library:["art","Fetch manuals for new games"],art:"art",previews:"previews",videos:"previews",trailers:"previews",reading:["reading","Find on the Internet Archive"],magazines:"reading",guides:"reading",manuals:"art",startup:"sys",system:"sys",sys:"sys"};
 // (beta.5) Details → Rename: one game's name, on a page of its own (typed, or with the on-screen keyboard on a controller).
 // Saved by main (cfg.games[key].title) the moment Enter is pressed; "Use the file's name" puts the scanned one back
 let renameState=null;

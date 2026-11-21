@@ -47,7 +47,7 @@ jobs:
 
       - name: Run automated fork safety & wiring tests
         run: |
-          node --test --test-concurrency=1 tests/fork/input.test.js tests/fork/wiring.test.js tests/fork/activity.test.js tests/fork/updater.test.js tests/fork/launch-and-guide.test.js
+          node --test --test-concurrency=1 tests/fork/input.test.js tests/fork/wiring.test.js tests/fork/activity.test.js tests/fork/updater.test.js tests/fork/launch-and-guide.test.js tests/fork/hub-and-repack.test.js
 
       - name: Build Windows portable executable & release bundles
         run: node scripts/fork-release.js pack --exe

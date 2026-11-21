@@ -24,6 +24,8 @@ const { createLocalLibraryManager } = require('./local-library');
 const { createStoreManager } = require('./store');
 const { createSystemGuideManager } = require('./system-guide');
 const { createAutoUpdaterManager } = require('./auto-updater');
+const { createHubSyncManager } = require('./hub-sync');
+const { createRepackHubManager } = require('./repack-hub');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
@@ -33,6 +35,8 @@ let localLib = null;
 let store = null;
 let guide = null;
 let updater = null;
+let hubSync = null;
+let repackHub = null;
 let startupTimers = [];
 let lastShelves = [];
 let gameIndex = new Map(); // id -> { systemId, title, source }
@@ -104,6 +108,7 @@ function onGameEnd() {
     saveVault.maybeAutoBackupGame(rec.id, rec.systemId).catch(e => logf('auto-backup failed:', e.message));
     send('fork:activityChanged', { session: rec });
   }
+  try { if (hubSync) hubSync.onGameStopped(); } catch (e) { logf('hubSync gameStopped failed:', e.message); }
 }
 
 // capture folders, copies of local games' cover.jpg (never the monitored folders themselves: a games
@@ -358,6 +363,38 @@ function registerIpc() {
   handle('fork:store:get', o => store.getStoreData(obj(o)));
   handle('fork:store:setConfig', patch => ({ ok: true, config: store.setConfig(obj(patch)) }));
 
+  // hub cloud sync & cloud save mirror (Playnite Hub port)
+  handle('fork:hub:state', () => hubSync.getState());
+  handle('fork:hub:saveConfig', patch => ({ ok: true, state: hubSync.saveConfig(obj(patch)) }));
+  handle('fork:hub:test', () => hubSync.testConnection());
+  handle('fork:hub:push', o => hubSync.pushNow({ full: !!obj(o).full, origin: 'manual' }));
+  handle('fork:hub:mirrorSaves', () => hubSync.mirrorSavesNow({ origin: 'manual' }));
+  handle('fork:hub:pickSavesFolder', async () => {
+    const dir = await pickFolder('Selecionar pasta raiz de backups (Ludusavi / SaveVault)');
+    if (!dir) return { ok: false, canceled: true };
+    return { ok: true, path: dir, state: hubSync.saveConfig({ savesFolder: dir }) };
+  });
+  handle('fork:hub:importPlaynite', async o => {
+    o = obj(o);
+    let customDir = '';
+    if (o.pickFolder) {
+      customDir = await pickFolder('Selecionar pasta do Playnite para importar o vínculo do Hub Cloud');
+      if (!customDir) return { ok: false, canceled: true };
+    }
+    const res = hubSync.importFromPlaynite({ customDir });
+    return { ...res, state: hubSync.getState() };
+  });
+  handle('fork:hub:logs', () => ({ ok: true, lines: hubSync.readRecentLogs(80) }));
+
+  // repack hub (FitGirl + SkidRow + qBittorrent)
+  handle('fork:repack:feed', o => repackHub.getFeed(obj(o)));
+  handle('fork:repack:loadMore', o => repackHub.loadMore(obj(o)));
+  handle('fork:repack:detail', o => repackHub.getItemDetail(obj(o)));
+  handle('fork:repack:getConfig', () => ({ ok: true, config: repackHub.getConfig() }));
+  handle('fork:repack:saveConfig', patch => ({ ok: true, config: repackHub.saveConfig(obj(patch)) }));
+  handle('fork:repack:testQbt', o => repackHub.testQbt(obj(o)));
+  handle('fork:repack:magnet', o => repackHub.startMagnet(obj(o)));
+
   // auto-updater (exclusively mayccoisa/meu-hub releases)
   handle('fork:updater:state', () => updater.getState());
   handle('fork:updater:check', o => updater.checkForUpdates({ force: !!obj(o).force }));
@@ -469,6 +506,22 @@ function init(d) {
     onStateChanged: st => send('fork:updaterState', st),
     log: d.log
   });
+  hubSync = createHubSyncManager({
+    dataDir,
+    currentVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0',
+    getShelves: () => (lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : [])),
+    getCfg: () => (d.getCfg ? d.getCfg() : {}),
+    getSessions: () => { try { const s = activity.load(); return (s && s.sessions) || []; } catch { return []; } },
+    getHistory: () => (d.loadHistory ? d.loadHistory() : {}),
+    isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
+    onStateChanged: st => send('fork:hubState', st),
+    log: d.log
+  });
+  repackHub = createRepackHubManager({
+    dataDir,
+    openExternal: url => d.shell.openExternal(url),
+    log: d.log
+  });
   d.invalidateRoots();
   registerIpc();
 }
@@ -487,12 +540,16 @@ function startup(globalShortcut) {
     if (t2.unref) t2.unref();
     startupTimers.push(t2);
   }
+  if (hubSync) {
+    hubSync.scheduleStartup();
+  }
 }
 
 function stop() {
   clearActiveSession();
   for (const t of startupTimers) clearTimeout(t);
   startupTimers = [];
+  try { if (hubSync) hubSync.stop(); } catch (e) { logf('hubSync stop failed:', e.message); }
   try { if (guide) guide.stop(); } catch (e) { logf('guide stop failed:', e.message); }
 }
 function dispose() {

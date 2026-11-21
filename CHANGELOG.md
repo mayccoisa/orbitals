@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.3.0] - 2026-11-21
+
+### Destaques
+- **Hub Cloud Nativo em Configurações (`Configurações → Hub Cloud`):** port completo da extensão *Playnite Hub (CrossActivity)* diretamente dentro do **Meu Hub**:
+  - **Sincronização Incremental da Biblioteca & Sessões (`POST /api/device/push`):** envia jogos em lotes de 120 com autenticação `x-device-key`, filtro automático de sessões curtas (`< 5 min`), casamento multi-aparelho por nome normalizado (PC + ROG Ally), especificações reais de hardware (`CPU`, `GPU`, `RAM`, `SO`) e cache de impressões digitais (`hub-hashes.json`) para economizar a cota diária do banco.
+  - **Espelho Aditivo do Cofre de Saves (`PUT /dav/...`):** sincroniza incrementalmente tanto as pastas do SaveVault/Ludusavi (`mapping.yaml`) quanto os blocos `.zip` do **Memory Card** do Meu Hub, usando `X-Cofre-Origem` e `X-OC-Mtime` sem nunca apagar arquivos na nuvem.
+  - **Importação Automática do Playnite & Gatilhos Silenciosos:** importa seu vínculo (`HubUrl`, `HubKey`, hashes e estado do espelho) automaticamente na primeira abertura e sincroniza silenciosamente ao abrir o app e 15s após fechar qualquer jogo.
+- **Repack Hub Integrado na Loja (`Loja → Repack Hub`):** port completo e sem dependências externas do *Repack Hub* dentro da seção **Loja**:
+  - Vitrine unificada de lançamentos e atualizações do **FitGirl Repacks** e **SkidRow Reloaded** com cache instantâneo (*stale-while-revalidate*), carregamento extra (`+2 páginas`), filtros por fonte/torrent, ordenação por tamanho/data e modos **Grade** ou **Lista**.
+  - **Resolução DNS-over-HTTPS (`1.1.1.1` / `8.8.8.8`)** integrada para contornar bloqueios de DNS da operadora.
+  - **Detalhes sob Demanda & Integração com qBittorrent Web UI:** painel rico com tamanho original vs. repack, idiomas, estúdio, `BTIH InfoHash`, capturas do jogo e envio silencioso direto para a fila do **qBittorrent** (com fallback automático para o cliente magnet padrão do Windows).
+
 ## [1.2.0] - 2026-11-21
 
 ### Destaques

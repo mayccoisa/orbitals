@@ -1,0 +1,1048 @@
+'use strict';
+// [FORK] Hub Cloud Sync & Cloud Save Mirror (main/fork/hub-sync.js)
+// Native Meu Hub port of Playnite Hub (CrossActivity):
+//   1. Incremental library & session push to Cloudflare Worker + Firestore (POST /api/device/push)
+//   2. Additive cloud save mirror via WebDAV (PUT /dav/<game>/<file> with X-Cofre-Origem & X-OC-Mtime)
+//   3. Console-safe silent triggers on startup, 15s after game stop, and on shutdown
+
+const fs = require('fs');
+const fsp = require('fs/promises');
+const path = require('path');
+const os = require('os');
+const http = require('http');
+const https = require('https');
+const { execFile } = require('child_process');
+
+const CROSS_ACTIVITY_EXT_ID = 'e2fa5575-d92f-4faf-bc31-7dc37cc99f42';
+const GAMES_PER_BATCH = 120;
+const MIN_SESSION_SECONDS = 300; // < 5 min = quick launch check, filtered on export just like Playnite Hub
+const MAX_FILE_BYTES = 100 * 1024 * 1024; // 100 MB Worker body limit
+const BYTES_PER_ROUND = 300 * 1024 * 1024; // 300 MB per mirror round
+
+const SOURCE_LABELS = {
+  steam: 'Steam',
+  epic: 'Epic',
+  gog: 'GOG',
+  ubisoft: 'Ubisoft Connect',
+  uplay: 'Ubisoft Connect',
+  ea: 'EA App',
+  origin: 'EA App',
+  xbox: 'Xbox',
+  battlenet: 'Battle.net',
+  quiver: 'Quiver',
+  local: 'Jogos Locais',
+  custom: 'PC'
+};
+
+const STATUS_LABELS = {
+  playing: 'Jogando',
+  completed: 'Zerado',
+  beaten: 'Zerado',
+  mastered: 'Platinado',
+  '100%': 'Platinado',
+  backlog: 'Na fila',
+  plan: 'Na fila',
+  planned: 'Na fila',
+  dropped: 'Abandonado',
+  shelved: 'Pausado',
+  paused: 'Pausado'
+};
+
+function readJsonSafe(filePath, fallback) {
+  try {
+    if (!fs.existsSync(filePath)) return fallback;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonAtomic(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmp, filePath);
+}
+
+function normalizeName(name) {
+  if (!name) return '';
+  return String(name)
+    .trim()
+    .toLowerCase()
+    .replace(/[™®©]/g, '')
+    .replace(/[^\p{L}\p{Nd}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sortedDistinct(list, max = 30) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Map();
+  for (const raw of list) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!s) continue;
+    const low = s.toLowerCase();
+    if (!seen.has(low)) seen.set(low, s);
+  }
+  return [...seen.values()]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }))
+    .slice(0, max);
+}
+
+function toUtcIsoSeconds(ts) {
+  const d = ts instanceof Date ? ts : new Date(Number(ts) || ts);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+function maskSecret(key) {
+  const s = String(key || '').trim();
+  if (!s) return '';
+  if (s.length <= 8) return '••••••••';
+  return `${s.slice(0, 4)}••••••••${s.slice(-4)}`;
+}
+
+function fingerprintGame(g) {
+  const lastInicio = g.sessoes && g.sessoes.length ? g.sessoes[g.sessoes.length - 1].inicio : '';
+  return [
+    g.nome || '',
+    g.fonte || '',
+    g.plataforma || '',
+    g.status || '',
+    g.favorito ? '1' : '0',
+    g.instalado ? '1' : '0',
+    String(g.segundosPlaynite || 0),
+    (g.generos || []).join(','),
+    (g.publicadoras || []).join(','),
+    (g.desenvolvedoras || []).join(','),
+    (g.etiquetas || []).join(','),
+    (g.recursos || []).join(','),
+    (g.categorias || []).join(','),
+    String((g.sessoes || []).length),
+    lastInicio
+  ].join('|');
+}
+
+function fileDigital(st) {
+  const mtimeSec = Math.floor(st.mtimeMs / 1000);
+  return `${st.size}:${mtimeSec}`;
+}
+
+function buildDavUrl(baseUrl, relPath) {
+  const encoded = String(relPath || '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter(Boolean)
+    .map(seg => encodeURIComponent(seg))
+    .join('/');
+  return `${String(baseUrl || '').replace(/\/+$/, '')}/dav/${encoded}`;
+}
+
+function parseLudusaviConfigPath() {
+  try {
+    const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+    const cfgFile = path.join(appData, 'ludusavi', 'config.yaml');
+    if (!fs.existsSync(cfgFile)) return '';
+    let inBackup = false;
+    for (const line of fs.readFileSync(cfgFile, 'utf8').split(/\r?\n/)) {
+      if (line.startsWith('backup:')) { inBackup = true; continue; }
+      if (inBackup && line.length > 0 && !/^\s/.test(line)) break;
+      if (!inBackup) continue;
+      const trimmed = line.trim();
+      if (trimmed.startsWith('path:')) {
+        const val = trimmed.slice('path:'.length).trim().replace(/^['"]|['"]$/g, '');
+        if (val) return val;
+      }
+    }
+  } catch { /* ignore */ }
+  const fallback = path.join(os.homedir(), 'ludusavi-backup');
+  return fs.existsSync(fallback) ? fallback : '';
+}
+
+function findPlayniteCrossActivityDirs() {
+  const home = os.homedir();
+  const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
+  const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+  const roots = [
+    path.join(home, 'Downloads', 'Playnite'),
+    path.join(appData, 'Playnite'),
+    path.join(localAppData, 'Playnite'),
+    'C:\\Playnite',
+    'D:\\Playnite',
+    'F:\\Playnite'
+  ];
+  const found = [];
+  for (const r of roots) {
+    const extData = path.join(r, 'ExtensionsData', CROSS_ACTIVITY_EXT_ID);
+    if (fs.existsSync(path.join(extData, 'config.json'))) {
+      found.push(extData);
+    }
+  }
+  return found;
+}
+
+function suggestDeviceKind(model = '', manufacturer = '', hasBattery = false) {
+  const text = `${manufacturer} ${model}`.toLowerCase();
+  if (/rog ally|rc71|rc72|steam deck|jupiter|galileo|legion go|claw|ayaneo|gpd |onexplayer|aokzoe/.test(text)) {
+    return 'handheld';
+  }
+  return hasBattery ? 'laptop' : 'desktop';
+}
+
+function probeHardwareSpecs(version = '1.0.0') {
+  return new Promise(resolve => {
+    const cpus = os.cpus() || [];
+    const base = {
+      maquina: os.hostname(),
+      versao: String(version || '1.0.0'),
+      cpu: cpus[0] && cpus[0].model ? String(cpus[0].model).trim() : '',
+      ram: os.totalmem() > 0 ? `${Math.round(os.totalmem() / (1024 ** 3))} GB` : ''
+    };
+
+    if (process.platform !== 'win32') {
+      base.so = `${os.type()} ${os.release()}`;
+      base.tipoSugerido = 'desktop';
+      return resolve(cleanSpecs(base));
+    }
+
+    const ps = `
+      $out = @{}
+      try {
+        $vids = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object {
+          $_.Name -and ($_.Name -notmatch 'Basic Display|Parsec|Virtual|Meta ')
+        } | Sort-Object -Property AdapterRAM -Descending
+        if ($vids -and $vids[0].Name) { $out.gpu = [string]$vids[0].Name.Trim() }
+      } catch {}
+      try {
+        $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($os -and $os.Caption) { $out.so = [string]$os.Caption.Trim() }
+      } catch {}
+      try {
+        $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cs) {
+          if ($cs.Model) { $out.modelo = [string]$cs.Model.Trim() }
+          if ($cs.Manufacturer) { $out.fabricante = [string]$cs.Manufacturer.Trim() }
+        }
+      } catch {}
+      try {
+        $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
+        $out.hasBattery = [bool]($null -ne $bat)
+      } catch { $out.hasBattery = $false }
+      $out | ConvertTo-Json -Compress
+    `;
+
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { timeout: 4500, windowsHide: true }, (err, stdout) => {
+      if (!err && stdout) {
+        try {
+          const parsed = JSON.parse(String(stdout).trim());
+          if (parsed.gpu) base.gpu = parsed.gpu;
+          if (parsed.so) base.so = parsed.so;
+          if (parsed.modelo) base.modelo = parsed.modelo;
+          if (parsed.fabricante) base.fabricante = parsed.fabricante;
+          base.tipoSugerido = suggestDeviceKind(base.modelo, base.fabricante, !!parsed.hasBattery);
+          return resolve(cleanSpecs(base));
+        } catch { /* fallback below */ }
+      }
+      base.tipoSugerido = suggestDeviceKind(base.modelo, base.fabricante, false);
+      resolve(cleanSpecs(base));
+    });
+  });
+}
+
+function cleanSpecs(raw) {
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v !== undefined && v !== null && String(v).trim() !== '') {
+      out[k] = String(v).trim();
+    }
+  }
+  return out;
+}
+
+function httpRequestRaw(urlStr, { method = 'POST', headers = {}, bodyBuffer = null, timeoutMs = 90000 } = {}) {
+  return new Promise((resolve, reject) => {
+    let parsed;
+    try {
+      parsed = new URL(urlStr);
+    } catch {
+      return reject(new Error(`URL inválida: ${urlStr}`));
+    }
+    const isHttps = parsed.protocol === 'https:';
+    const lib = isHttps ? https : http;
+    const reqHeaders = { ...headers };
+    if (bodyBuffer) {
+      reqHeaders['Content-Length'] = Buffer.byteLength(bodyBuffer);
+    }
+    const req = lib.request({
+      method,
+      hostname: parsed.hostname,
+      port: parsed.port || (isHttps ? 443 : 80),
+      path: `${parsed.pathname}${parsed.search}`,
+      headers: reqHeaders,
+      timeout: timeoutMs
+    }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        resolve({
+          status: res.statusCode || 0,
+          headers: res.headers || {},
+          text: Buffer.concat(chunks).toString('utf8')
+        });
+      });
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('Tempo esgotado ao comunicar com o Hub Cloud.')));
+    req.on('error', reject);
+    if (bodyBuffer && bodyBuffer.length) req.write(bodyBuffer);
+    req.end();
+  });
+}
+
+function parseServerError(text, status) {
+  try {
+    const obj = JSON.parse(text);
+    if (obj && obj.erro) return String(obj.erro);
+    if (obj && obj.error) return String(obj.error);
+  } catch { /* plain text */ }
+  const trimmed = String(text || '').trim();
+  return trimmed || `O servidor respondeu HTTP ${status}.`;
+}
+
+function scanSaveMirrorFiles(ludusaviRoot, memoryCardVaultDir, includeMemoryCard) {
+  const pending = [];
+
+  // 1. SaveVault / Ludusavi folders containing mapping.yaml (1:1 with SaveMirrorUtils.Varrer)
+  if (ludusaviRoot && fs.existsSync(ludusaviRoot)) {
+    const gameDirs = fs.readdirSync(ludusaviRoot, { withFileTypes: true })
+      .filter(d => d.isDirectory())
+      .map(d => d.name)
+      .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+
+    for (const gameFolder of gameDirs) {
+      const fullGameDir = path.join(ludusaviRoot, gameFolder);
+      if (!fs.existsSync(path.join(fullGameDir, 'mapping.yaml'))) continue;
+
+      const walkFiles = dir => {
+        const entries = fs.readdirSync(dir, { withFileTypes: true })
+          .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+        for (const ent of entries) {
+          const full = path.join(dir, ent.name);
+          if (ent.isDirectory()) walkFiles(full);
+          else if (ent.isFile()) {
+            const inside = path.relative(fullGameDir, full).replace(/\\/g, '/');
+            pending.push({ fullPath: full, relPath: `${gameFolder}/${inside}` });
+          }
+        }
+      };
+      walkFiles(fullGameDir);
+    }
+  }
+
+  // 2. Optional: Meu Hub Memory Card snapshots (<userData>/save-vault/registry.json + *.zip)
+  if (includeMemoryCard && memoryCardVaultDir && fs.existsSync(memoryCardVaultDir)) {
+    const reg = readJsonSafe(path.join(memoryCardVaultDir, 'registry.json'), { entries: {} });
+    const entries = Object.values((reg && reg.entries) || {});
+    const bySafeDir = new Map();
+    for (const e of entries) {
+      if (!e || !e.id) continue;
+      const safeId = String(e.id).replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 100);
+      const cleanTitle = String(e.title || e.id).replace(/[<>:"/\\|?*]+/g, '_').trim() || safeId;
+      bySafeDir.set(safeId, cleanTitle);
+    }
+    const subDirs = fs.readdirSync(memoryCardVaultDir, { withFileTypes: true })
+      .filter(d => d.isDirectory())
+      .map(d => d.name)
+      .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+
+    for (const sub of subDirs) {
+      const folderPath = path.join(memoryCardVaultDir, sub);
+      const label = bySafeDir.get(sub) || sub;
+      const zips = fs.readdirSync(folderPath, { withFileTypes: true })
+        .filter(f => f.isFile() && /\.zip$/i.test(f.name))
+        .map(f => f.name)
+        .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+      for (const z of zips) {
+        pending.push({
+          fullPath: path.join(folderPath, z),
+          relPath: `_MemoryCard/${label}/${z}`
+        });
+      }
+    }
+  }
+
+  return pending;
+}
+
+function createHubSyncManager({
+  dataDir,
+  currentVersion = '1.2.0',
+  autoImportPlaynite = true,
+  getShelves = () => [],
+  getCfg = () => ({}),
+  getSessions = () => [],
+  getHistory = () => ({}),
+  isGameRunning = () => false,
+  hardwareProbe = null,
+  httpClient = httpRequestRaw,
+  onStateChanged = () => {},
+  log = () => {}
+}) {
+  const cfgPath = path.join(dataDir, 'hub-config.json');
+  const hashesPath = path.join(dataDir, 'hub-hashes.json');
+  const mirrorStatePath = path.join(dataDir, 'hub-save-mirror.json');
+  const opsLogPath = path.join(dataDir, 'hub-operations.log');
+  const memoryCardVaultDir = path.join(dataDir, 'save-vault');
+
+  let specsCache = null;
+  let busyPush = false;
+  let busySaves = false;
+  let pushGeneration = 0;
+  let savesGeneration = 0;
+  let pendingTimers = [];
+
+  const defaultConfig = {
+    hubEnabled: true,
+    hubUrl: 'https://playnite-hub.mayconvsrocha.workers.dev',
+    hubKey: '',
+    deviceName: '',
+    hubOnStartup: true,
+    hubOnGameStopped: true,
+    hubOnShutdown: true,
+    gameStoppedDelaySeconds: 15,
+    savesEnabled: true,
+    savesFolder: '',
+    mirrorMemoryCard: true,
+    savesOnStartup: false,
+    savesOnGameStopped: true,
+    savesOnShutdown: true,
+    lastPushAt: '',
+    lastPushSummary: null,
+    lastPushError: '',
+    lastSavesAt: '',
+    lastSavesSummary: null,
+    lastSavesError: '',
+    importedFromPlaynite: false
+  };
+
+  let config = { ...defaultConfig, ...readJsonSafe(cfgPath, {}) };
+
+  // Auto-import from Playnite CrossActivity on first boot if no HubKey is configured yet
+  if (autoImportPlaynite && !config.hubKey && !fs.existsSync(cfgPath)) {
+    importFromPlayniteInternal({ silent: true });
+  }
+
+  function appendOpLog(tag, lines) {
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+      const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      const arr = Array.isArray(lines) ? lines : [String(lines)];
+      const formatted = arr.map(l => `[${stamp}] ${String(tag).padEnd(10, ' ')} | ${l}`).join('\n') + '\n';
+      fs.appendFileSync(opsLogPath, formatted, 'utf8');
+    } catch { /* ignore log write error */ }
+  }
+
+  function readRecentLogs(maxLines = 60) {
+    try {
+      if (!fs.existsSync(opsLogPath)) return [];
+      const all = fs.readFileSync(opsLogPath, 'utf8').split(/\r?\n/).filter(Boolean);
+      return all.slice(-maxLines).reverse();
+    } catch {
+      return [];
+    }
+  }
+
+  function persistConfig() {
+    try {
+      writeJsonAtomic(cfgPath, config);
+    } catch (e) {
+      log('[hub-sync] persistConfig failed:', e.message);
+    }
+  }
+
+  function importFromPlayniteInternal({ customDir = '', silent = false } = {}) {
+    const candidates = customDir
+      ? [
+          path.join(customDir, 'ExtensionsData', CROSS_ACTIVITY_EXT_ID),
+          customDir
+        ]
+      : findPlayniteCrossActivityDirs();
+
+    for (const extDir of candidates) {
+      const pCfgFile = path.join(extDir, 'config.json');
+      if (!fs.existsSync(pCfgFile)) continue;
+      const pCfg = readJsonSafe(pCfgFile, null);
+      if (!pCfg || (!pCfg.HubKey && !pCfg.HubUrl)) continue;
+
+      if (pCfg.HubUrl) config.hubUrl = String(pCfg.HubUrl).trim();
+      if (pCfg.HubKey) config.hubKey = String(pCfg.HubKey).trim();
+      if (typeof pCfg.HubEnabled === 'boolean') config.hubEnabled = pCfg.HubEnabled;
+      if (typeof pCfg.HubOnStartup === 'boolean') config.hubOnStartup = pCfg.HubOnStartup;
+      if (typeof pCfg.HubOnGameStopped === 'boolean') config.hubOnGameStopped = pCfg.HubOnGameStopped;
+      if (typeof pCfg.HubOnShutdown === 'boolean') config.hubOnShutdown = pCfg.HubOnShutdown;
+      if (typeof pCfg.SavesEnabled === 'boolean') config.savesEnabled = pCfg.SavesEnabled;
+      if (pCfg.SavesFolder) config.savesFolder = String(pCfg.SavesFolder).trim();
+      config.importedFromPlaynite = true;
+
+      // Also seed hashes and save-mirror state if we don't have local ones yet (avoids redundant re-uploads)
+      const pHashes = path.join(extDir, 'hub-hashes.json');
+      if (!fs.existsSync(hashesPath) && fs.existsSync(pHashes)) {
+        try { fs.mkdirSync(dataDir, { recursive: true }); fs.copyFileSync(pHashes, hashesPath); } catch { /* optional */ }
+      }
+      const pMirror = path.join(extDir, 'save-mirror.json');
+      if (!fs.existsSync(mirrorStatePath) && fs.existsSync(pMirror)) {
+        try { fs.mkdirSync(dataDir, { recursive: true }); fs.copyFileSync(pMirror, mirrorStatePath); } catch { /* optional */ }
+      }
+      const pDevices = readJsonSafe(path.join(extDir, 'devices.json'), []);
+      if (Array.isArray(pDevices) && pDevices[0] && pDevices[0].DisplayName && !config.deviceName) {
+        config.deviceName = String(pDevices[0].DisplayName);
+      }
+
+      persistConfig();
+      if (!silent) {
+        appendOpLog('IMPORT', `Configuração importada do Playnite (${config.hubUrl}).`);
+        emitState();
+      }
+      return { ok: true, imported: true, hubUrl: config.hubUrl, hasKey: !!config.hubKey, savesFolder: resolvedSavesFolder() };
+    }
+
+    return { ok: false, imported: false, error: 'Nenhuma configuração do Playnite Hub encontrada.' };
+  }
+
+  function resolvedSavesFolder() {
+    if (config.savesFolder && String(config.savesFolder).trim()) return String(config.savesFolder).trim();
+    return parseLudusaviConfigPath();
+  }
+
+  function getState() {
+    const savesDir = resolvedSavesFolder();
+    let savesPreview = null;
+    try {
+      const files = scanSaveMirrorFiles(savesDir, memoryCardVaultDir, !!config.mirrorMemoryCard);
+      const games = new Set(files.map(f => f.relPath.split('/')[0])).size;
+      let bytes = 0;
+      for (const f of files) {
+        try { bytes += fs.statSync(f.fullPath).size; } catch { /* ignore */ }
+      }
+      savesPreview = { games, files: files.length, totalMb: Math.round((bytes / 1048576) * 10) / 10, savesDir };
+    } catch {
+      savesPreview = { games: 0, files: 0, totalMb: 0, savesDir };
+    }
+
+    return {
+      hubEnabled: !!config.hubEnabled,
+      hubUrl: config.hubUrl || '',
+      hasKey: Boolean(config.hubKey && String(config.hubKey).trim()),
+      maskedKey: maskSecret(config.hubKey),
+      deviceName: config.deviceName || '',
+      hubOnStartup: config.hubOnStartup !== false,
+      hubOnGameStopped: config.hubOnGameStopped !== false,
+      hubOnShutdown: config.hubOnShutdown !== false,
+      gameStoppedDelaySeconds: Number(config.gameStoppedDelaySeconds) || 15,
+      savesEnabled: !!config.savesEnabled,
+      savesFolder: config.savesFolder || '',
+      resolvedSavesFolder: savesDir || '',
+      mirrorMemoryCard: config.mirrorMemoryCard !== false,
+      savesOnStartup: !!config.savesOnStartup,
+      savesOnGameStopped: config.savesOnGameStopped !== false,
+      savesOnShutdown: config.savesOnShutdown !== false,
+      lastPushAt: config.lastPushAt || '',
+      lastPushSummary: config.lastPushSummary || null,
+      lastPushError: config.lastPushError || '',
+      lastSavesAt: config.lastSavesAt || '',
+      lastSavesSummary: config.lastSavesSummary || null,
+      lastSavesError: config.lastSavesError || '',
+      importedFromPlaynite: !!config.importedFromPlaynite,
+      busyPush,
+      busySaves,
+      savesPreview
+    };
+  }
+
+  function emitState() {
+    try { onStateChanged(getState()); } catch { /* ignore */ }
+  }
+
+  function saveConfig(patch = {}) {
+    if (!patch || typeof patch !== 'object') return getState();
+    if (typeof patch.hubEnabled === 'boolean') config.hubEnabled = patch.hubEnabled;
+    if (typeof patch.hubUrl === 'string') config.hubUrl = patch.hubUrl.trim().replace(/\/+$/, '');
+    if (typeof patch.hubKey === 'string' && !patch.hubKey.includes('••••')) {
+      config.hubKey = patch.hubKey.trim();
+    }
+    if (typeof patch.hubOnStartup === 'boolean') config.hubOnStartup = patch.hubOnStartup;
+    if (typeof patch.hubOnGameStopped === 'boolean') config.hubOnGameStopped = patch.hubOnGameStopped;
+    if (typeof patch.hubOnShutdown === 'boolean') config.hubOnShutdown = patch.hubOnShutdown;
+    if (patch.gameStoppedDelaySeconds !== undefined) {
+      config.gameStoppedDelaySeconds = Math.max(0, Math.min(120, Number(patch.gameStoppedDelaySeconds) || 15));
+    }
+    if (typeof patch.savesEnabled === 'boolean') config.savesEnabled = patch.savesEnabled;
+    if (typeof patch.savesFolder === 'string') config.savesFolder = patch.savesFolder.trim();
+    if (typeof patch.mirrorMemoryCard === 'boolean') config.mirrorMemoryCard = patch.mirrorMemoryCard;
+    if (typeof patch.savesOnStartup === 'boolean') config.savesOnStartup = patch.savesOnStartup;
+    if (typeof patch.savesOnGameStopped === 'boolean') config.savesOnGameStopped = patch.savesOnGameStopped;
+    if (typeof patch.savesOnShutdown === 'boolean') config.savesOnShutdown = patch.savesOnShutdown;
+    persistConfig();
+    emitState();
+    return getState();
+  }
+
+  async function postJson(apiPath, bodyObj) {
+    const baseUrl = String(config.hubUrl || '').trim().replace(/\/+$/, '');
+    const key = String(config.hubKey || '').trim();
+    if (!baseUrl || !key) throw new Error('Cole a chave do aparelho e a URL do Hub antes de sincronizar.');
+
+    const payload = Buffer.from(JSON.stringify(bodyObj), 'utf8');
+    const res = await httpClient(`${baseUrl}${apiPath}`, {
+      method: 'POST',
+      headers: {
+        'x-device-key': key,
+        'Content-Type': 'application/json; charset=utf-8',
+        'User-Agent': `MeuHub/${currentVersion}`
+      },
+      bodyBuffer: payload,
+      timeoutMs: 90000
+    });
+
+    if (res.status < 200 || res.status >= 300) {
+      const err = new Error(parseServerError(res.text, res.status));
+      err.statusCode = res.status;
+      throw err;
+    }
+    return res.text;
+  }
+
+  function buildLibraryPayload() {
+    const shelves = getShelves() || [];
+    const cfg = getCfg() || {};
+    const ui = (cfg && cfg.ui) || {};
+    const hiddenSet = new Set(Array.isArray(ui.hidden) ? ui.hidden : []);
+    const favSet = new Set(Array.isArray(ui.favorites) ? ui.favorites : []);
+    const statusMap = (ui.gameStatus && typeof ui.gameStatus === 'object') ? ui.gameStatus : {};
+    const history = getHistory() || {};
+
+    // Index all valid (>= 5 min) sessions by gameId AND normalized game title
+    const rawSessions = getSessions() || [];
+    const sessionsById = new Map();
+    const sessionsByNormName = new Map();
+    const totalSecById = new Map();
+
+    for (const s of rawSessions) {
+      if (!s) continue;
+      const secs = Math.round(Number(s.durationSec || s.seconds || 0));
+      if (secs <= 0) continue;
+      if (s.id) totalSecById.set(s.id, (totalSecById.get(s.id) || 0) + secs);
+      if (secs < MIN_SESSION_SECONDS) continue;
+
+      const inicio = toUtcIsoSeconds(s.startedAt || s.date);
+      if (!inicio) continue;
+      const item = { inicio, segundos: secs };
+
+      if (s.id) {
+        if (!sessionsById.has(s.id)) sessionsById.set(s.id, []);
+        sessionsById.get(s.id).push(item);
+      }
+      const norm = normalizeName(s.title || s.gameName || '');
+      if (norm) {
+        if (!sessionsByNormName.has(norm)) sessionsByNormName.set(norm, []);
+        sessionsByNormName.get(norm).push(item);
+      }
+    }
+
+    const seenIds = new Set();
+    const games = [];
+
+    for (const sh of shelves) {
+      if (!sh || sh.id === 'home' || sh.id === 'all') continue;
+      for (const g of sh.games || []) {
+        if (!g || !g.id) continue;
+        if (seenIds.has(g.id)) continue;
+        seenIds.add(g.id);
+        if (g.hidden || hiddenSet.has(g.id)) continue;
+
+        const title = String(g.title || g.name || '').trim();
+        if (!title) continue;
+
+        const normTitle = normalizeName(title);
+        const byId = sessionsById.get(g.id) || [];
+        const byName = sessionsByNormName.get(normTitle) || [];
+        // Merge sessions deduplicating by inicio + segundos
+        const sessMap = new Map();
+        for (const sp of [...byId, ...byName]) {
+          const k = `${sp.inicio}|${sp.segundos}`;
+          if (!sessMap.has(k)) sessMap.set(k, sp);
+        }
+        const sessoes = [...sessMap.values()].sort((a, b) => a.inicio.localeCompare(b.inicio));
+
+        const srcRaw = String(g.source || g.store || g.kind || '').toLowerCase();
+        const isPcShelf = sh.id === 'pc' || sh.id === 'custom' || sh.id.startsWith('pc-') || sh.id === 'local';
+        const fonte = SOURCE_LABELS[srcRaw] || (sh.id === 'local' ? 'Jogos Locais' : (isPcShelf ? (sh.name || 'PC') : (sh.name || sh.id)));
+        const plataforma = isPcShelf ? 'PC (Windows)' : (sh.name || g.platform || sh.id);
+
+        let lojaId = g.appid ? String(g.appid) : (g.storeId ? String(g.storeId) : null);
+        if (!lojaId && /^pc:steam_(\d+)$/i.test(g.id)) {
+          lojaId = RegExp.$1;
+        }
+
+        const rawGenres = Array.isArray(g.genres)
+          ? g.genres
+          : (g.genre ? String(g.genre).split(/[,;/]/).map(x => x.trim()).filter(Boolean) : []);
+        const rawPubs = Array.isArray(g.publishers)
+          ? g.publishers
+          : (g.publisher ? [String(g.publisher).trim()].filter(Boolean) : []);
+        const rawDevs = Array.isArray(g.developers)
+          ? g.developers
+          : (g.developer ? [String(g.developer).trim()].filter(Boolean) : []);
+
+        const rawStatus = String(statusMap[g.id] || g.status || '').trim();
+        const status = STATUS_LABELS[rawStatus.toLowerCase()] || rawStatus || null;
+
+        const histEntry = history[g.id] || {};
+        const histSecs = Math.round(Number(histEntry.seconds || histEntry.playtimeSec || (histEntry.ms ? histEntry.ms / 1000 : 0) || 0));
+        const propSecs = Math.round(Number(g.playtimeSec || (g.playtimeMinutes ? g.playtimeMinutes * 60 : 0) || 0));
+        const sessSecs = totalSecById.get(g.id) || sessoes.reduce((acc, x) => acc + x.segundos, 0);
+        const segundosPlaynite = Math.max(histSecs, propSecs, sessSecs);
+
+        games.push({
+          pid: String(g.id),
+          nome: title,
+          fonte: fonte || null,
+          lojaId: lojaId || null,
+          plataforma: plataforma || null,
+          generos: rawGenres.slice(0, 8),
+          publicadoras: rawPubs.slice(0, 4),
+          desenvolvedoras: rawDevs.slice(0, 4),
+          etiquetas: sortedDistinct(g.tags || [], 30),
+          recursos: sortedDistinct(g.features || [], 30),
+          categorias: sortedDistinct(g.categories || g.collections || [], 30),
+          status,
+          favorito: Boolean(favSet.has(g.id) || g.favorite),
+          instalado: g.installed !== false,
+          segundosPlaynite,
+          sessoes
+        });
+      }
+    }
+
+    return games;
+  }
+
+  async function getHardwareInfo() {
+    if (!specsCache) {
+      specsCache = hardwareProbe
+        ? await hardwareProbe(currentVersion)
+        : await probeHardwareSpecs(currentVersion);
+    }
+    return specsCache;
+  }
+
+  async function testConnection() {
+    const raw = await postJson('/api/device/push', { jogos: [] });
+    let deviceName = '';
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.aparelho) deviceName = String(parsed.aparelho);
+    } catch { /* ignore */ }
+    if (deviceName) {
+      config.deviceName = deviceName;
+      persistConfig();
+      emitState();
+    }
+    const msg = deviceName
+      ? `Chave válida! Este aparelho aparece no Hub como "${deviceName}".`
+      : 'Chave válida! Conexão estabelecida com o Hub Cloud.';
+    appendOpLog('TEST', msg);
+    return { ok: true, deviceName, message: msg };
+  }
+
+  async function pushNow({ full = false, origin = 'manual' } = {}) {
+    if (busyPush) return { ok: false, busy: true, error: 'Já existe um envio em andamento.' };
+    if (!config.hubUrl || !config.hubKey) {
+      return { ok: false, error: 'Cole a chave do aparelho antes de sincronizar.' };
+    }
+
+    busyPush = true;
+    emitState();
+
+    try {
+      const all = buildLibraryPayload();
+      const prevHashes = full ? {} : readJsonSafe(hashesPath, {});
+      const nextHashes = {};
+      const pending = [];
+
+      for (const g of all) {
+        const fp = fingerprintGame(g);
+        nextHashes[g.pid] = fp;
+        if (!full && prevHashes[g.pid] === fp) continue;
+        pending.push(g);
+      }
+
+      const skipped = all.length - pending.length;
+      const distinctCats = new Set();
+      const distinctTags = new Set();
+      let withCategories = 0;
+      let withTags = 0;
+
+      for (const g of pending) {
+        if (g.categorias && g.categorias.length) {
+          withCategories++;
+          for (const c of g.categorias) distinctCats.add(c.toLowerCase());
+        }
+        if (g.etiquetas && g.etiquetas.length) {
+          withTags++;
+          for (const t of g.etiquetas) distinctTags.add(t.toLowerCase());
+        }
+      }
+
+      let sentGames = 0;
+      let sentSessions = 0;
+
+      for (let i = 0; i < pending.length; i += GAMES_PER_BATCH) {
+        const batch = pending.slice(i, i + GAMES_PER_BATCH);
+        await postJson('/api/device/push', { jogos: batch });
+        sentGames += batch.length;
+        for (const g of batch) sentSessions += g.sessoes.length;
+      }
+
+      const info = await getHardwareInfo();
+      const closeBody = {
+        jogos: [],
+        final: true,
+        total: {
+          jogos: all.length,
+          sessoes: sentSessions,
+          comCategoria: withCategories,
+          categoriasDistintas: distinctCats.size
+        },
+        info
+      };
+      const closeRes = await postJson('/api/device/push', closeBody);
+
+      // Save hashes ONLY after receiving HTTP 200 on final packet
+      writeJsonAtomic(hashesPath, nextHashes);
+
+      let deviceName = config.deviceName || '';
+      try {
+        const parsed = JSON.parse(closeRes);
+        if (parsed && parsed.aparelho) deviceName = String(parsed.aparelho);
+      } catch { /* ignore */ }
+
+      const summary = {
+        full: !!full,
+        origin,
+        deviceName: deviceName || os.hostname(),
+        sentGames,
+        skipped,
+        libraryTotal: all.length,
+        sentSessions,
+        withCategories,
+        distinctCategories: distinctCats.size,
+        withTags,
+        distinctTags: distinctTags.size
+      };
+
+      config.deviceName = deviceName || config.deviceName;
+      config.lastPushAt = new Date().toISOString();
+      config.lastPushSummary = summary;
+      config.lastPushError = '';
+      persistConfig();
+
+      appendOpLog('HUB', [
+        `Envio ${full ? 'cheio' : 'incremental'} (${origin}) como "${summary.deviceName}".`,
+        `Jogos: ${sentGames} enviados, ${skipped} sem mudança, ${all.length} na biblioteca.`,
+        `Sessões: ${sentSessions}.`,
+        `Categorias: ${withCategories} jogos com categoria, ${distinctCats.size} distintas.`,
+        `Etiquetas: ${withTags} jogos com etiqueta, ${distinctTags.size} distintas.`
+      ]);
+
+      busyPush = false;
+      emitState();
+      return { ok: true, ...summary };
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      config.lastPushError = msg;
+      persistConfig();
+      appendOpLog('HUB', `FALHOU (${origin}): ${msg}`);
+      busyPush = false;
+      emitState();
+      return { ok: false, error: msg };
+    }
+  }
+
+  async function mirrorSavesNow({ origin = 'manual' } = {}) {
+    if (busySaves) return { ok: false, busy: true, error: 'Já existe um espelhamento de saves em andamento.' };
+    if (!config.hubUrl || !config.hubKey) {
+      return { ok: false, error: 'Cole a chave do aparelho antes de espelhar os saves.' };
+    }
+
+    const ludusaviDir = resolvedSavesFolder();
+    const hasLudusavi = Boolean(ludusaviDir && fs.existsSync(ludusaviDir));
+    const hasMemCard = Boolean(config.mirrorMemoryCard && fs.existsSync(memoryCardVaultDir));
+
+    if (!hasLudusavi && !hasMemCard) {
+      return { ok: false, error: 'Nenhuma pasta de backup encontrada (SaveVault/Ludusavi ou Memory Card).' };
+    }
+
+    busySaves = true;
+    emitState();
+
+    const state = readJsonSafe(mirrorStatePath, {});
+    const result = {
+      ok: false,
+      sent: 0,
+      unchanged: 0,
+      refused: 0,
+      bytes: 0,
+      partial: false,
+      error: ''
+    };
+
+    try {
+      const allFiles = scanSaveMirrorFiles(ludusaviDir, memoryCardVaultDir, !!config.mirrorMemoryCard);
+      const pending = [];
+
+      for (const item of allFiles) {
+        let st;
+        try { st = await fsp.stat(item.fullPath); } catch { continue; }
+        const dig = fileDigital(st);
+        if (state[item.relPath] === dig) {
+          result.unchanged++;
+          continue;
+        }
+        pending.push({ ...item, st, dig });
+      }
+
+      const baseUrl = String(config.hubUrl).trim().replace(/\/+$/, '');
+      const key = String(config.hubKey).trim();
+
+      for (const p of pending) {
+        if (result.bytes >= BYTES_PER_ROUND) {
+          result.partial = true;
+          break;
+        }
+        if (p.st.size > MAX_FILE_BYTES) {
+          result.refused++;
+          continue;
+        }
+
+        const rawBytes = await fsp.readFile(p.fullPath);
+        const mtimeSec = Math.floor(p.st.mtimeMs / 1000);
+        const res = await httpClient(buildDavUrl(baseUrl, p.relPath), {
+          method: 'PUT',
+          headers: {
+            'x-device-key': key,
+            'X-Cofre-Origem': 'playnite',
+            'X-OC-Mtime': String(mtimeSec),
+            'User-Agent': `MeuHub-SaveMirror/${currentVersion}`
+          },
+          bodyBuffer: rawBytes,
+          timeoutMs: 300000
+        });
+
+        if (res.status < 200 || res.status >= 300) {
+          writeJsonAtomic(mirrorStatePath, state);
+          throw new Error(`Falha ao enviar ${p.relPath}: ${parseServerError(res.text, res.status)}`);
+        }
+
+        state[p.relPath] = p.dig;
+        result.sent++;
+        result.bytes += p.st.size;
+      }
+
+      writeJsonAtomic(mirrorStatePath, state);
+      result.ok = true;
+      config.lastSavesAt = new Date().toISOString();
+      config.lastSavesSummary = {
+        sent: result.sent,
+        unchanged: result.unchanged,
+        refused: result.refused,
+        mb: Math.round((result.bytes / 1048576) * 10) / 10,
+        partial: result.partial
+      };
+      config.lastSavesError = '';
+      persistConfig();
+
+      appendOpLog('SAVES', `Espelhados (${origin}): ${result.sent} arquivos (${result.unchanged} sem mudança, ${result.refused} recusados)${result.partial ? ', continua na próxima rodada' : ''}.`);
+      busySaves = false;
+      emitState();
+      return result;
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      config.lastSavesError = msg;
+      persistConfig();
+      appendOpLog('SAVES', `FALHOU (${origin}): ${msg}`);
+      busySaves = false;
+      emitState();
+      return { ...result, ok: false, error: msg };
+    }
+  }
+
+  function scheduleStartup() {
+    if (config.hubEnabled && config.hubOnStartup && config.hubKey) {
+      const t1 = setTimeout(() => {
+        if (!isGameRunning()) pushNow({ full: false, origin: 'abertura' }).catch(() => {});
+      }, 9000);
+      if (t1.unref) t1.unref();
+      pendingTimers.push(t1);
+    }
+    if (config.savesEnabled && config.savesOnStartup && config.hubKey) {
+      const t2 = setTimeout(() => {
+        if (!isGameRunning()) mirrorSavesNow({ origin: 'abertura' }).catch(() => {});
+      }, 14000);
+      if (t2.unref) t2.unref();
+      pendingTimers.push(t2);
+    }
+  }
+
+  function onGameStopped() {
+    const delayMs = Math.max(1000, (Number(config.gameStoppedDelaySeconds) || 15) * 1000);
+
+    if (config.hubEnabled && config.hubOnGameStopped && config.hubKey) {
+      const gen = ++pushGeneration;
+      const t = setTimeout(() => {
+        if (gen !== pushGeneration || isGameRunning()) return;
+        pushNow({ full: false, origin: 'pós-jogo' }).catch(() => {});
+      }, delayMs);
+      if (t.unref) t.unref();
+      pendingTimers.push(t);
+    }
+
+    if (config.savesEnabled && config.savesOnGameStopped && config.hubKey) {
+      const genS = ++savesGeneration;
+      // Wait an extra 2s after local Memory Card auto-backup completes
+      const tS = setTimeout(() => {
+        if (genS !== savesGeneration || isGameRunning()) return;
+        mirrorSavesNow({ origin: 'pós-jogo' }).catch(() => {});
+      }, delayMs + 2000);
+      if (tS.unref) tS.unref();
+      pendingTimers.push(tS);
+    }
+  }
+
+  function stop() {
+    for (const t of pendingTimers) clearTimeout(t);
+    pendingTimers = [];
+  }
+
+  return {
+    getState,
+    saveConfig,
+    testConnection,
+    pushNow,
+    mirrorSavesNow,
+    readRecentLogs,
+    importFromPlaynite: opts => importFromPlayniteInternal({ ...(opts || {}), silent: false }),
+    scheduleStartup,
+    onGameStopped,
+    stop
+  };
+}
+
+module.exports = {
+  createHubSyncManager,
+  normalizeName,
+  fingerprintGame,
+  buildDavUrl,
+  MIN_SESSION_SECONDS,
+  GAMES_PER_BATCH
+};
