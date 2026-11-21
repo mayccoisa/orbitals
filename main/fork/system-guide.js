@@ -1174,15 +1174,45 @@ function createSystemGuideManager(opts = {}) {
     return empty;
   }
 
+  function toArr(v) {
+    if (Array.isArray(v)) return v;
+    return v && typeof v === 'object' ? [v] : [];
+  }
+
+  function normalizeStateShape(raw) {
+    const d = raw && typeof raw === 'object' ? raw : {};
+    if (d.audio && typeof d.audio === 'object') {
+      d.audio.volume = Math.max(0, Math.min(100, Math.round(Number(d.audio.volume) || 0)));
+      d.audio.muted = !!d.audio.muted;
+      d.audio.outputs = toArr(d.audio.outputs);
+    }
+    if (d.bluetooth && typeof d.bluetooth === 'object') {
+      d.bluetooth.available = !!d.bluetooth.available;
+      d.bluetooth.enabled = !!d.bluetooth.enabled;
+      d.bluetooth.devices = toArr(d.bluetooth.devices);
+    } else if ('bluetooth' in d) {
+      d.bluetooth = { available: false, enabled: false, adapterName: 'Bluetooth', devices: [] };
+    }
+    if (d.network && typeof d.network === 'object') {
+      d.network.connected = !!d.network.connected;
+    }
+    if (d.perf && typeof d.perf === 'object') {
+      d.perf.cpuPct = Math.max(0, Math.min(100, Math.round(Number(d.perf.cpuPct) || 0)));
+      d.perf.drives = toArr(d.perf.drives);
+    }
+    return d;
+  }
+
   async function getState(options = {}) {
     const now = Date.now();
     if (!options.force && !options.includePerf && lastStateCache && now - lastStateAt < 1200) {
       return { ...lastStateCache, config: { ...config } };
     }
-    const data = await callWorker('state', {
+    const raw = await callWorker('state', {
       includePerf: !!options.includePerf,
       skipBtDevices: !!options.skipBtDevices
     }, 9000);
+    const data = normalizeStateShape(raw);
     if (!options.skipBtDevices) {
       lastStateCache = data;
       lastStateAt = Date.now();

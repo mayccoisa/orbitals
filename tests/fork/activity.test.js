@@ -295,9 +295,13 @@ test('system-guide & padwatch: reads audio/bluetooth/perf natively and suspends/
 
       await new Promise(r => setTimeout(r, 260));
       const cmdFile = path.join(dir, 'pad-cmd.txt');
-      padwatch.init(() => {}, dir);
+      let markReady;
+      const readyP = new Promise(r => { markReady = r; });
+      padwatch.init((...args) => {
+        if (String(args[0] || '').includes('padwatch ready')) markReady();
+      }, dir);
       padwatch.start('none', 900, () => {}, { appPid: dummy.pid, home: true, cmdFile });
-      await new Promise(r => setTimeout(r, 900));
+      await Promise.race([readyP, new Promise(r => setTimeout(r, 7000))]);
 
       const suspOk = await padwatch.suspendGame();
       assert.equal(suspOk, true);
