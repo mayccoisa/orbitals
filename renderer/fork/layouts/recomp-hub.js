@@ -197,11 +197,16 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       </button>
     `;
 
+    const updSt = (window.FORK_UPDATER && window.FORK_UPDATER.getState()) || {};
+    const curVer = updSt.currentVersion ? String(updSt.currentVersion) : '';
+    const hasUpd = !!(updSt.hasUpdate && updSt.latestVersion);
+
     return `
       <aside class="rc-side">
         <div class="rc-brand">
           <span class="rc-brand-badge">M</span>
           <span>Meu<b>Hub</b></span>
+          ${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Meu Hub v${esc(curVer)} — clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}
         </div>
         <nav class="rc-nav">
           ${navBtn('home', 'Início', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
@@ -973,7 +978,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           }
           return ctx.setLayout('platform-hub');
         }
-        if (n === 'update') return window.FORK_UPDATER && window.FORK_UPDATER.openModal({ checkNow: false });
+        if (n === 'update') {
+          if (window.FORK_UPDATER) {
+            const cur = window.FORK_UPDATER.getState();
+            window.FORK_UPDATER.openModal({ checkNow: !(cur && cur.hasUpdate) });
+          }
+          return;
+        }
         if (n === 'guide') return ctx.openGuide && ctx.openGuide();
         if (n === 'shelf3d') return ctx.switchToShelf3D(null, null);
         if (n === 'layouts') return ctx.openLayoutSwitcher();
@@ -1004,13 +1015,29 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     else render();
   }
 
+  let unsubUpdater = null;
+
   function mount(container, context) {
     root = container;
     ctx = context;
+    if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
+    let prevSig = '';
+    if (window.FORK_UPDATER) {
+      const s0 = window.FORK_UPDATER.getState();
+      prevSig = `${s0.currentVersion || ''}:${s0.hasUpdate ? s0.latestVersion : ''}`;
+      unsubUpdater = window.FORK_UPDATER.onChange(st => {
+        const sig = `${st.currentVersion || ''}:${st.hasUpdate ? st.latestVersion : ''}`;
+        if (sig !== prevSig && root && root.isConnected) {
+          prevSig = sig;
+          render();
+        }
+      });
+    }
     render();
   }
 
   function unmount() {
+    if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     stopModules();
   }
 

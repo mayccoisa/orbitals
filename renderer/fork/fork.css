@@ -3361,6 +3361,41 @@ body.reduce-motion .fk-modal-backdrop * {
   border-color: rgba(45, 212, 191, 0.5) !important;
   color: #5eead4 !important;
 }
+.fk-ver-pill-btn {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  padding: 5px 10px !important;
+}
+.fk-ver-pill-btn:hover,
+.fk-ver-pill-btn.fk-pad-focus {
+  color: #5eead4 !important;
+  border-color: rgba(45, 212, 191, 0.45) !important;
+  background: rgba(20, 184, 166, 0.12) !important;
+}
+.rc-ver-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.rc-ver-badge:hover,
+.rc-ver-badge.fk-pad-focus,
+.rc-ver-badge.has-upd {
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.48);
+  background: rgba(20, 184, 166, 0.16);
+}
 .fk-upd-side-btn {
   background: rgba(20, 184, 166, 0.16) !important;
   color: #5eead4 !important;

@@ -239,7 +239,7 @@ window.FORK_UPDATER = (() => {
     const cancelBtn = back.querySelector('[data-upd="cancel"]');
     if (cancelBtn) {
       cancelBtn.addEventListener('click', () => {
-        if (api() && api().updaterCancel) api().updaterCancel().catch(() => {});
+        if (api() && api().updaterCancel) api().updaterCancel().catch(() => { /* ignore transient cancel error */ });
       });
     }
 
@@ -287,7 +287,7 @@ window.FORK_UPDATER = (() => {
 
   function openModal({ checkNow = false } = {}) {
     if (modalBack && modalBack.isConnected) {
-      if (checkNow && api() && api().updaterCheck) api().updaterCheck({ force: true }).catch(() => {});
+      if (checkNow && api() && api().updaterCheck) api().updaterCheck({ force: true }).catch(() => { /* check error emitted via state */ });
       refreshModalDom();
       return modalBack;
     }
@@ -319,7 +319,7 @@ window.FORK_UPDATER = (() => {
     if (bridge() && bridge().playSfx) bridge().playSfx('open');
 
     if (checkNow && api() && api().updaterCheck) {
-      api().updaterCheck({ force: true }).catch(() => {});
+      api().updaterCheck({ force: true }).catch(() => { /* check error emitted via state */ });
     }
     return modalBack;
   }
@@ -335,7 +335,7 @@ window.FORK_UPDATER = (() => {
   function handleIncomingState(st) {
     if (!st) return;
     lastState = { ...lastState, ...st };
-    listeners.forEach(fn => { try { fn(lastState); } catch {} });
+    listeners.forEach(fn => { try { fn(lastState); } catch { /* isolate external listener error */ } });
 
     if (modalBack && modalBack.isConnected) {
       refreshModalDom();
@@ -372,14 +372,18 @@ window.FORK_UPDATER = (() => {
         } else if (res && res.ok === false) {
           showUpdateBannerToast(`Não foi possível concluir a atualização (${res.error || 'arquivos restaurados com segurança'}).`, true);
         }
-      } catch {}
+      } catch {
+        /* post-update result unavailable on boot */
+      }
     }
 
     if (f.updaterState) {
       try {
         const cur = await f.updaterState();
         if (cur) handleIncomingState(cur);
-      } catch {}
+      } catch {
+        /* initial updater state unavailable */
+      }
     }
   }
 

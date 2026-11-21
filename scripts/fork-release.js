@@ -350,8 +350,12 @@ function publishRelease({ targetVersion = '', buildExe = false } = {}) {
   if (!existingTags) {
     execFileSync('git', ['tag', '-a', tag, '-m', `Meu Hub ${tag}`], { cwd: ROOT, stdio: 'inherit' });
   }
+  const curBranch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
   execFileSync('git', ['branch', '-f', 'main', 'HEAD'], { cwd: ROOT, stdio: 'inherit' });
-  execFileSync('git', ['push', 'origin', 'main', tag], { cwd: ROOT, stdio: 'inherit' });
+  const pushRefs = curBranch && curBranch !== 'HEAD' && curBranch !== 'main'
+    ? [curBranch, 'main', tag]
+    : ['main', tag];
+  execFileSync('git', ['push', 'origin', ...pushRefs], { cwd: ROOT, stdio: 'inherit' });
 
   const packed = packRelease({ buildExe });
   const gh = findGhBin();

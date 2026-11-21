@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.1.0] - 2026-11-21
+
+### Destaques
+- **Auto-Atualizador Transparente 100% Próprio (`mayccoisa/meu-hub`):** verificação exclusiva nas nossas releases oficiais, com tela nativa de **"O que há de novo"**, opções **Atualizar agora** ou **Depois**, barra de progresso em tempo real e reinício automático transparente.
+- **Indicador Rápido de Versão & Atualizações:** selo clicável de versão (`v1.1.0`) no topo do Hub e na barra lateral para consultar a versão atual e buscar novas atualizações a qualquer momento pelo mouse, teclado ou controle.
+- **Novo Visual da Tela de Início (`6 por linha`):** fileiras horizontais de jogos redesenhadas com cards maiores em caixas escuras unificadas ao estilo das Notícias e novo ícone compacto de histórico (`↺`) no lugar do texto *"Última vez:"*.
+
+### Melhorias & Correções
+- **Isolamento Total de Comandos:** bloqueio em fase de captura entre o **Meu Hub Guide**, janelas modais e a interface/jogos ao fundo para impedir cliques ou botões duplicados por trás dos menus.
+- **Central de Notícias Gamer em PT-BR:** decodificação completa de entidades HTML acentuadas (`ç`, `ã`, `é`, `ê`, `ó`, etc.) nos feeds RSS.
+- **Segurança na Atualização:** validação criptográfica `SHA-256` dos pacotes, backup preventivo automático da pasta `data/` antes de aplicar qualquer atualização e preservação integral de bibliotecas, capas, saves e configurações.
+
 ## [1.0.0] - 2026-11-21
 
 ### Destaques

@@ -180,8 +180,11 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     else bgTimer = setTimeout(apply, 110);
   }
 
+  let unsubUpdater = null;
+
   function ensureShell() {
     if (dom && root.contains(dom.top)) return;
+    if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     bgCurUrl = '';
     root.innerHTML = `
       <div class="fk-bg">
@@ -198,9 +201,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
           ${MODS.map(m => `<button type="button" class="fk-nav-tab ${state.mod === m.id ? 'active' : ''}" data-mod="${m.id}">${m.icon}<span>${m.label}</span></button>`).join('')}
         </nav>
         <div class="fk-top-right">
-          <button type="button" class="fk-pill fk-upd-pill-btn" id="fkTopUpdateBtn" data-top="update" hidden title="Nova versão do Meu Hub disponível">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/></svg>
-            <span id="fkTopUpdateTxt">Atualizar</span>
+          <button type="button" class="fk-pill fk-ver-pill-btn" id="fkTopUpdateBtn" data-top="update" hidden title="Verificar atualizações do Meu Hub">
+            <svg id="fkTopUpdateIco" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/></svg>
+            <span id="fkTopUpdateTxt">v1.0.0</span>
           </button>
           <button type="button" class="fk-pill" data-top="guide" title="Abrir Guia Rápido: Bluetooth, Volume, FPS (Home)">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
@@ -236,21 +239,35 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       btn.addEventListener('click', () => {
         if (btn.dataset.top === 'layouts') ctx.openLayoutSwitcher();
         else if (btn.dataset.top === 'guide' && ctx.openGuide) ctx.openGuide();
-        else if (btn.dataset.top === 'update' && window.FORK_UPDATER) window.FORK_UPDATER.openModal({ checkNow: false });
+        else if (btn.dataset.top === 'update' && window.FORK_UPDATER) {
+          const cur = window.FORK_UPDATER.getState();
+          window.FORK_UPDATER.openModal({ checkNow: !(cur && cur.hasUpdate) });
+        }
       });
     });
 
     const syncUpdBtn = st => {
       const b = root && root.querySelector('#fkTopUpdateBtn');
       const t = root && root.querySelector('#fkTopUpdateTxt');
-      if (!b) return;
-      const show = !!(st && st.hasUpdate);
-      b.hidden = !show;
-      if (show && t) t.textContent = `Atualizar v${st.latestVersion}`;
+      const ico = root && root.querySelector('#fkTopUpdateIco');
+      if (!b || !t) return;
+      const hasUpd = !!(st && st.hasUpdate && st.latestVersion);
+      const curVer = st && st.currentVersion ? String(st.currentVersion) : '';
+      b.hidden = !hasUpd && !curVer;
+      b.classList.toggle('fk-upd-pill-btn', hasUpd);
+      b.classList.toggle('fk-ver-pill-btn', !hasUpd);
+      if (ico) ico.style.display = hasUpd ? '' : 'none';
+      if (hasUpd) {
+        t.textContent = `Atualizar v${st.latestVersion}`;
+        b.title = `Nova versão v${st.latestVersion} disponível — clique para ver as novidades`;
+      } else if (curVer) {
+        t.textContent = `v${curVer}`;
+        b.title = `Meu Hub v${curVer} — clique para verificar atualizações`;
+      }
     };
     if (window.FORK_UPDATER) {
       syncUpdBtn(window.FORK_UPDATER.getState());
-      window.FORK_UPDATER.onChange(syncUpdBtn);
+      unsubUpdater = window.FORK_UPDATER.onChange(syncUpdBtn);
     }
 
     // Smooth mouse-wheel horizontal browsing ONLY on Platform Carousel (never leaks to other modules/modals)
@@ -903,6 +920,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
   function unmount() {
     clearTimeout(bgTimer);
     clearTimeout(searchTimer);
+    if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
       window.FORK_LAYOUT_RECOMP_HUB.stopModules();
     }
