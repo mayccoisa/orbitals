@@ -477,13 +477,14 @@ window.FORK_HUB = (() => {
       return;
     }
     if (toolId === 'library' || toolId === 'all') {
-      if (window.FORK_LAYOUT_PLATFORM_HUB && window.FORK_LAYOUT_PLATFORM_HUB.openPlatform) {
-        if (activeMode !== 'platform-hub' || !hubVisible) {
-          setLayout('platform-hub', activeMode === 'platform-hub');
-          setTimeout(() => window.FORK_LAYOUT_PLATFORM_HUB.openPlatform('all'), 0);
-        } else {
-          window.FORK_LAYOUT_PLATFORM_HUB.openPlatform('all');
-        }
+      if (activeMode === 'recomp-hub' && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.setTab) {
+        if (!hubVisible) onReturnFromGameOrPanel();
+        window.FORK_LAYOUT_RECOMP_HUB.setTab('library', 'all');
+      } else if (activeMode === 'platform-hub' && window.FORK_LAYOUT_PLATFORM_HUB && window.FORK_LAYOUT_PLATFORM_HUB.openPlatform) {
+        if (!hubVisible) onReturnFromGameOrPanel();
+        window.FORK_LAYOUT_PLATFORM_HUB.openPlatform('all');
+      } else if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) {
+        window.FORK_LOCAL_LIB.openModal('library');
       }
       return;
     }
@@ -771,11 +772,25 @@ window.FORK_HUB = (() => {
 
   function onReturnFromGameOrPanel() {
     padRearm = true;
+    const now = performance.now();
+    padCooldownUntil = Math.max(padCooldownUntil, now + 400);
+    modalKeyShieldUntil = Math.max(modalKeyShieldUntil, now + 340);
     if (activeMode !== 'shelf3d') {
       const el = hubEl();
-      if (el && !el.classList.contains('open')) {
+      if (el) {
+        const wasHidden = !el.classList.contains('open');
         el.classList.add('open');
-        refreshData().then(() => renderActive());
+        el.setAttribute('aria-hidden', 'false');
+        if (!clockTimer) {
+          clockTimer = setInterval(() => {
+            const c = el && el.querySelector('.fk-clock');
+            if (c) c.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          }, 15000);
+        }
+        if (wasHidden) {
+          renderActive();
+          refreshData().then(() => renderActive());
+        }
       }
     }
   }
@@ -869,6 +884,8 @@ window.FORK_HUB = (() => {
     const k = e.key;
     if (k === 'Home' || (e.ctrlKey && (k === 'g' || k === 'G'))) { e.preventDefault(); openGuide(); return true; }
     if (k === 'l' || k === 'L') { e.preventDefault(); openLayoutSwitcher(); return true; }
+    if (k === 's' || k === 'S') { e.preventDefault(); openTool('settings'); return true; }
+    if (k === 'F11') { e.preventDefault(); if (window.boxshelf && window.boxshelf.toggleFullscreen) window.boxshelf.toggleFullscreen(); return true; }
     if (k === 'g' || k === 'G') { e.preventDefault(); if (activeMode === 'platform-hub') window.FORK_LAYOUT_PLATFORM_HUB.handleAction('activity'); else openTool('activity'); return true; }
     if (k === 'e' || k === 'E') {
       if (activeMode === 'platform-hub' && window.FORK_LAYOUT_PLATFORM_HUB.handleAction('edit')) { e.preventDefault(); return true; }

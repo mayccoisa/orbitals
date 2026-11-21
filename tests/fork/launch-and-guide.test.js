@@ -1024,3 +1024,364 @@ test('Home (Voltar a jogar): never duplicates games from virtual "all" (TODOS) s
   assert.equal(launchedCount, 0);
   assert.equal(detailsOpenedFor, '');
 });
+
+test('Settings (Start / B / Esc) & Layout Persistence: opening and closing Settings from platform-hub or recomp-hub NEVER reverts to previous/3D layout or bounces held Start/B', async () => {
+  const escSrc = fs.readFileSync(path.join(ROOT, 'renderer/fork/util/esc.js'), 'utf8');
+  const modalSrc = fs.readFileSync(path.join(ROOT, 'renderer/fork/util/modal.js'), 'utf8');
+  const mgrSrc = fs.readFileSync(path.join(ROOT, 'renderer/fork/layouts/manager.js'), 'utf8');
+  const setupSrc = fs.readFileSync(path.join(ROOT, 'renderer/setup.js'), 'utf8');
+  const settingsSrc = fs.readFileSync(path.join(ROOT, 'renderer/settings.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'renderer/app.js'), 'utf8');
+
+  // Verify structural guarantees in settings.js and app.js
+  assert.match(
+    settingsSrc,
+    /if\(!skipReturn&&window\.FORK_HUB\)FORK_HUB\.onReturnFromGameOrPanel\(\)/,
+    'Settings.close immediately restores FORK_HUB on normal exit (Start / B / Esc / Voltar)'
+  );
+  assert.match(
+    settingsSrc,
+    /if\(window\.FORK_HUB&&FORK_HUB\.getLayout&&cfg&&cfg\.ui\)cfg\.ui\.layoutMode=FORK_HUB\.getLayout\(\)/,
+    'Settings.save keeps cfg.ui.layoutMode synced with FORK_HUB.getLayout() so stale disk config never overwrites active layout'
+  );
+  assert.match(
+    appSrc,
+    /settingsClosed:skipHubReturn=>\{syncPadEdgesOnly\(420\);[\s\S]*?if\(!skipHubReturn&&mode==="browse"&&window\.FORK_HUB\)FORK_HUB\.onReturnFromGameOrPanel\(\)/,
+    'Shelf.settingsClosed syncs gamepad edges and restores FORK_HUB'
+  );
+
+  let now = 10000;
+  const hubClasses = new Set();
+  const setupClasses = new Set();
+  const makeClassEl = set => ({
+    classList: {
+      add: c => set.add(c),
+      remove: c => set.delete(c),
+      contains: c => set.has(c),
+      toggle: (c, v) => (v ? set.add(c) : set.delete(c))
+    },
+    setAttribute() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {}
+  });
+  const hubEl = makeClassEl(hubClasses);
+  const setupEl = makeClassEl(setupClasses);
+
+  // Simulate initial config starting in shelf3d, then user switches to custom layout to test it
+  const diskConfig = { setupDone: true, ui: { layoutMode: 'shelf3d', sound: true }, systems: {}, apps: {}, steam: { enabled: true, path: '' } };
+  let shelfMode = 'browse';
+  let settingsOpen = false;
+  let settingsOpts = null;
+  let settingsCfg = null;
+  let platformMountedCount = 0;
+  let recompMountedCount = 0;
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval() {},
+    addEventListener() {},
+    removeEventListener() {},
+    performance: { now: () => now },
+    MutationObserver: class { observe() {} },
+    document: {
+      activeElement: null,
+      body: {
+        children: [],
+        classList: { contains: () => false, add() {}, remove() {}, toggle() {} },
+        appendChild(el) { this.children.push(el); return el; },
+        contains(el) { return this.children.includes(el); }
+      },
+      getElementById: id => (id === 'forkHub' ? hubEl : id === 'setup' ? setupEl : makeClassEl(new Set())),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeClassEl(new Set()),
+      addEventListener() {}
+    },
+    boxshelf: {
+      getConfig: async () => ({ config: JSON.parse(JSON.stringify(diskConfig)), apps: [] }),
+      saveConfig: async c => { Object.assign(diskConfig, JSON.parse(JSON.stringify(c))); return diskConfig; },
+      fork: {
+        activitySummary: async () => ({}),
+        activityByPlatform: async () => ({}),
+        activityAllGames: async () => ({}),
+        platformMetaGet: async () => ({})
+      }
+    },
+    FORK_LAYOUT_PLATFORM_HUB: {
+      mount() { platformMountedCount++; },
+      unmount() {},
+      handleAction: () => false
+    },
+    FORK_LAYOUT_RECOMP_HUB: {
+      mount() { recompMountedCount++; },
+      unmount() {},
+      handleAction: () => false
+    }
+  };
+  sandbox.window = sandbox;
+
+  // Wire Shelf + Settings replica matching real setup.js + settings.js + app.js lifecycle
+  sandbox.Shelf = {
+    getMode: () => shelfMode,
+    setMode: m => { shelfMode = m; },
+    closePanels() {},
+    flushSaves: async () => {},
+    refresh: async () => {},
+    toast() {},
+    settingsClosed(skipHubReturn) {
+      if (!skipHubReturn && shelfMode === 'browse' && sandbox.FORK_HUB) {
+        sandbox.FORK_HUB.onReturnFromGameOrPanel();
+      }
+    }
+  };
+
+  sandbox.Settings = {
+    isOpen: () => settingsOpen,
+    show(inf, opts) {
+      settingsOpen = true;
+      settingsOpts = opts || null;
+      settingsCfg = JSON.parse(JSON.stringify(inf.config));
+      if (sandbox.FORK_HUB && sandbox.FORK_HUB.getLayout) {
+        settingsCfg.ui.layoutMode = sandbox.FORK_HUB.getLayout();
+      }
+    },
+    async close(skipHubReturn) {
+      if (!settingsOpen) return;
+      const skip = skipHubReturn === true;
+      if (sandbox.FORK_HUB && sandbox.FORK_HUB.getLayout && settingsCfg && settingsCfg.ui) {
+        settingsCfg.ui.layoutMode = sandbox.FORK_HUB.getLayout();
+      }
+      await sandbox.boxshelf.saveConfig(settingsCfg);
+      settingsOpen = false;
+      shelfMode = 'browse';
+      if (!skip && sandbox.FORK_HUB) sandbox.FORK_HUB.onReturnFromGameOrPanel();
+      sandbox.Shelf.settingsClosed(skip);
+      if (!skip && settingsOpts && typeof settingsOpts.onClose === 'function') {
+        const fn = settingsOpts.onClose;
+        settingsOpts = null;
+        fn();
+      }
+    }
+  };
+
+  vm.runInNewContext(escSrc, sandbox);
+  vm.runInNewContext(modalSrc, sandbox);
+  vm.runInNewContext(setupSrc, sandbox);
+
+  sandbox.BS_FORK_BRIDGE = {
+    getShelves: () => [{ id: 'sw', name: 'Switch', games: [{ id: 'sw:1', title: 'Mario' }] }],
+    getConfig: () => diskConfig,
+    saveLayoutMode: m => { diskConfig.ui.layoutMode = m; },
+    playSfx() {},
+    isGuideBlocked: () => false,
+    openSettings: opts => {
+      if (shelfMode !== 'browse' && shelfMode !== 'details') shelfMode = 'browse';
+      return sandbox.Setup.open(Object.assign({}, opts || {}, {
+        onClose: () => {
+          if (sandbox.FORK_HUB) sandbox.FORK_HUB.onReturnFromGameOrPanel();
+        }
+      }));
+    }
+  };
+  sandbox.FORK_MODAL.guardHandoffs(sandbox.BS_FORK_BRIDGE, ['openSettings']);
+  vm.runInNewContext(mgrSrc, sandbox);
+
+  const mkPad = pressedIndices => {
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: pressedIndices.includes(i), value: pressedIndices.includes(i) ? 1 : 0 }));
+    return { buttons, axes: [0, 0, 0, 0] };
+  };
+
+  // Start on shelf3d originally, then user switches to platform-hub to test it
+  sandbox.FORK_HUB.init('shelf3d');
+  assert.equal(sandbox.FORK_HUB.getLayout(), 'shelf3d');
+  assert.equal(hubClasses.has('open'), false);
+
+  sandbox.FORK_HUB.setLayout('platform-hub', true);
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(sandbox.FORK_HUB.getLayout(), 'platform-hub');
+  assert.equal(hubClasses.has('open'), true);
+  assert.ok(platformMountedCount >= 1);
+
+  // Prime idle pad, then press Start (button 9) to open Settings
+  now += 50;
+  sandbox.FORK_HUB.pad(mkPad([]), now);
+  now += 50;
+  sandbox.FORK_HUB.pad(mkPad([9]), now);
+  await new Promise(r => setTimeout(r, 20));
+
+  assert.equal(settingsOpen, true, 'Pressing Start (button 9) in platform-hub opens Settings');
+  assert.equal(hubClasses.has('open'), false, 'Hub hides visually while Settings is open');
+
+  // Even if diskConfig had stale layoutMode before Settings saved, closing Settings via Start keeps platform-hub!
+  diskConfig.ui.layoutMode = 'shelf3d';
+  await sandbox.Settings.close();
+  await new Promise(r => setTimeout(r, 15));
+
+  assert.equal(settingsOpen, false, 'Settings closed');
+  assert.equal(sandbox.FORK_HUB.getLayout(), 'platform-hub', 'Active layout remains platform-hub after closing Settings');
+  assert.equal(hubClasses.has('open'), true, 'platform-hub is immediately open and visible again (never falls back to shelf3d)');
+  assert.equal(diskConfig.ui.layoutMode, 'platform-hub', 'Settings save preserves platform-hub in persisted config');
+
+  // Held Start (button 9) on the very next frame MUST NOT bounce and reopen Settings!
+  now += 16;
+  sandbox.FORK_HUB.pad(mkPad([9]), now);
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(settingsOpen, false, 'Held Start button on return from Settings does NOT bounce and reopen Settings');
+  assert.equal(hubClasses.has('open'), true);
+
+  // Now switch to recomp-hub, open Settings via keyboard "S", and close Settings with B (button 1) held
+  sandbox.FORK_HUB.setLayout('recomp-hub', true);
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(sandbox.FORK_HUB.getLayout(), 'recomp-hub');
+  assert.ok(recompMountedCount >= 1);
+
+  now += 600;
+  sandbox.FORK_HUB.key({ key: 's', repeat: false, ctrlKey: false, preventDefault() {} });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(settingsOpen, true, 'Keyboard S opens Settings from recomp-hub');
+
+  await sandbox.Settings.close();
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(sandbox.FORK_HUB.getLayout(), 'recomp-hub', 'Active layout remains recomp-hub after closing Settings');
+  assert.equal(hubClasses.has('open'), true, 'recomp-hub is immediately open and visible again');
+  assert.equal(diskConfig.ui.layoutMode, 'recomp-hub', 'Persisted layoutMode remains recomp-hub');
+});
+
+test('Recomp Hub Navigation Isolation: clicking Plataformas or Ver tudo stays inside recomp-hub and NEVER switches layout to platform-hub', () => {
+  const escSrc = fs.readFileSync(path.join(ROOT, 'renderer/fork/util/esc.js'), 'utf8');
+  const recompSrc = fs.readFileSync(path.join(ROOT, 'renderer/fork/layouts/recomp-hub.js'), 'utf8');
+
+  // Static check: recomp-hub.js must have ZERO calls to ctx.setLayout
+  assert.equal(
+    recompSrc.includes('setLayout('),
+    false,
+    'recomp-hub.js never calls setLayout() behind the user back'
+  );
+
+  let rootHtml = '';
+  let mainHtml = '';
+  const navHandlers = new Map();
+  const mainClickHandlers = [];
+
+  const fakeMain = {
+    isConnected: true,
+    get innerHTML() { return mainHtml; },
+    set innerHTML(v) {
+      mainHtml = String(v || '');
+      mainClickHandlers.length = 0;
+    },
+    querySelector: () => null,
+    querySelectorAll: sel => {
+      if (sel === '[data-rcplat]') {
+        const ids = [...mainHtml.matchAll(/data-rcplat="([^"]+)"/g)].map(m => m[1]);
+        return ids.map(id => ({
+          dataset: { rcplat: id },
+          addEventListener: (_ev, fn) => mainClickHandlers.push({ kind: 'rcplat', id, fn })
+        }));
+      }
+      if (sel === '[data-rcback="platforms"]') {
+        const has = mainHtml.includes('data-rcback="platforms"');
+        return has ? [{
+          dataset: { rcback: 'platforms' },
+          addEventListener: (_ev, fn) => mainClickHandlers.push({ kind: 'rcback', fn })
+        }] : [];
+      }
+      if (sel === '[data-seeall]') {
+        const dests = [...mainHtml.matchAll(/data-seeall="([^"]+)"/g)].map(m => m[1]);
+        return dests.map(d => ({
+          dataset: { seeall: d },
+          addEventListener: (_ev, fn) => mainClickHandlers.push({ kind: 'seeall', dest: d, fn })
+        }));
+      }
+      return [];
+    },
+    addEventListener: () => {}
+  };
+
+  const fakeRoot = {
+    isConnected: true,
+    get innerHTML() { return rootHtml; },
+    set innerHTML(v) {
+      rootHtml = String(v || '');
+      navHandlers.clear();
+    },
+    querySelector: sel => (sel === '#rcMain' ? fakeMain : null),
+    querySelectorAll: sel => {
+      if (sel === '[data-nav]') {
+        const navs = [...rootHtml.matchAll(/data-nav="([^"]+)"/g)].map(m => m[1]);
+        return navs.map(n => ({
+          dataset: { nav: n },
+          addEventListener: (_ev, fn) => navHandlers.set(n, fn)
+        }));
+      }
+      return [];
+    }
+  };
+
+  let layoutChangeAttempted = null;
+  const swShelf = { id: 'sw', name: 'Nintendo Switch', games: [{ id: 'sw:1', title: 'Mario Party Jamboree' }] };
+  const steamShelf = { id: 'steam', name: 'Steam', _realShelf: { id: 'pc', name: 'PC' }, games: [{ id: 'pc:steam_1', title: 'Hades II', source: 'steam' }] };
+  const allShelf = { id: 'all', name: 'Toda a Biblioteca', games: [...swShelf.games, ...steamShelf.games] };
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    document: { body: { contains: () => true } },
+    boxshelf: { fork: {} }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(escSrc, sandbox);
+  vm.runInNewContext(recompSrc, sandbox);
+
+  const ctx = {
+    getStorePlatforms: () => [allShelf, swShelf, steamShelf],
+    getShelves: () => [swShelf, steamShelf],
+    getPlatformMeta: () => ({ sw: { name: 'Nintendo Switch', short: 'NSW' }, steam: { name: 'Steam', short: 'STEAM' } }),
+    getPlatformStats: () => ({}),
+    getGameStats: () => ({ 'sw:1': { lastMs: Date.now(), totalSec: 600, sessions: 1 } }),
+    getConfig: () => ({ ui: { favorites: [] } }),
+    getCoverUrl: () => '',
+    playSfx() {},
+    setLayout: id => { layoutChangeAttempted = id; }
+  };
+
+  sandbox.FORK_LAYOUT_RECOMP_HUB.mount(fakeRoot, ctx);
+  assert.equal(layoutChangeAttempted, null);
+
+  // 1. Click "Ver tudo" on Home -> opens Biblioteca inside recomp-hub without touching layout!
+  const seeAllLib = mainClickHandlers.find(h => h.kind === 'seeall' && h.dest === 'library');
+  assert.ok(seeAllLib, 'Home has Ver tudo button');
+  seeAllLib.fn();
+  assert.equal(layoutChangeAttempted, null, 'Ver tudo stays in recomp-hub');
+  assert.ok(mainHtml.includes('Toda a Biblioteca'), 'Renders Toda a Biblioteca inside recomp-hub');
+
+  // 2. Click "Plataformas" in sidebar -> renders native Plataformas view inside recomp-hub!
+  assert.ok(navHandlers.has('platforms'), 'Sidebar has Plataformas nav button');
+  navHandlers.get('platforms')();
+  assert.equal(layoutChangeAttempted, null, 'Clicking Plataformas NEVER switches layout to platform-hub');
+  assert.ok(mainHtml.includes('Plataformas & Sistemas'), 'Renders native Plataformas & Sistemas grid inside recomp-hub');
+  assert.ok(mainHtml.includes('Nintendo Switch'), 'Shows Nintendo Switch platform card');
+
+  // 3. Click Nintendo Switch card -> filters games to Switch inside recomp-hub; pressing B (back) steps back to Plataformas -> Início!
+  const swCard = mainClickHandlers.find(h => h.kind === 'rcplat' && h.id === 'sw');
+  assert.ok(swCard, 'Switch platform card is clickable');
+  swCard.fn();
+  assert.ok(mainHtml.includes('Mario Party Jamboree'), 'Shows Switch games inside recomp-hub');
+  assert.equal(mainHtml.includes('Hades II'), false, 'Filters out non-Switch games');
+
+  const back1 = sandbox.FORK_LAYOUT_RECOMP_HUB.handleAction('back');
+  assert.equal(back1, true, 'First B press steps back from platform games to Plataformas grid');
+  assert.ok(mainHtml.includes('Plataformas & Sistemas'));
+
+  const back2 = sandbox.FORK_LAYOUT_RECOMP_HUB.handleAction('back');
+  assert.equal(back2, true, 'Second B press steps back from Plataformas grid to Início');
+  assert.ok(mainHtml.includes('Voltar a jogar'));
+  assert.equal(layoutChangeAttempted, null, 'Layout remained recomp-hub across the entire navigation flow');
+});

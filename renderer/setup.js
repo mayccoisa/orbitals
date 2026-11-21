@@ -68,15 +68,17 @@ function dotFor(sec){
 function openLink(url){if(!url||!/^https?:\/\//i.test(url))return;if(api.openExternal)Promise.resolve(api.openExternal(url)).catch(e=>Shelf.toast(e.message||String(e)));else Shelf.toast("Opening links needs a newer Boxshelf")}
 
 /* ---------- open / close ---------- */
+let openOpts=null;
 async function open(opts){
-  opts=opts||{};
-  const m=Shelf.getMode();if(m!=="browse"&&m!=="details")return; // never over Inspect, the museum, Sort or a starting game
+  opts=opts||{};openOpts=opts;
+  const m=Shelf.getMode();if(m!=="browse"&&m!=="details"){if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();return} // never over Inspect, the museum, Sort or a starting game
   // claim the screen before waiting for the config, so nothing else (the museum, a launch…) can open in the meantime
   if(Shelf.closePanels)Shelf.closePanels();
   Shelf.setMode("setup");opening=true; // keys and pad are ignored until the panel is up (no close/save with a stale config)
-  try{if(window.Shelf&&Shelf.flushSaves)await Shelf.flushSaves();info=await api.getConfig()}catch(e){opening=false;Shelf.setMode("browse");Shelf.toast(e.message||String(e));return}
-  opening=false;if(Shelf.getMode()!=="setup")return; // something took the screen back meanwhile
+  try{if(window.Shelf&&Shelf.flushSaves)await Shelf.flushSaves();info=await api.getConfig()}catch(e){opening=false;Shelf.setMode("browse");if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();Shelf.toast(e.message||String(e));return}
+  opening=false;if(Shelf.getMode()!=="setup"){if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();return} // something took the screen back meanwhile
   cfg=JSON.parse(JSON.stringify(info.config));
+  if(window.FORK_HUB&&FORK_HUB.getLayout&&cfg&&cfg.ui)cfg.ui.layoutMode=FORK_HUB.getLayout();
   wizard=!!opts.wizard||!cfg.setupDone;
   // everything but the first-run wizard opens the full-screen Settings (settings.js); it hands the classic pages back here
   if(!wizard&&window.Settings&&Settings.show){legacyBack=null;Settings.show(info,opts);return}
@@ -92,12 +94,12 @@ async function close(){
   try{clearTimeout(saveT);await persist();
     $("setup").classList.remove("on");$("setup").setAttribute("aria-hidden","true");
     if(legacyBack){const back=legacyBack;legacyBack=null;back();return} // a classic page opened from Settings: back to it
-    Shelf.setMode("browse");await Shelf.refresh(true);if(Shelf.raReload)Shelf.raReload();}
+    Shelf.setMode("browse");if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();await Shelf.refresh(true);if(Shelf.settingsClosed)Shelf.settingsClosed();if(openOpts&&typeof openOpts.onClose==="function"){const fn=openOpts.onClose;openOpts=null;try{fn()}catch{}}if(Shelf.raReload)Shelf.raReload();}
   finally{shutting=false}
 }
 // Settings closing with a classic page still over it: the page just goes (Settings saves the settings they share)
 function dismiss(){if(!legacyBack)return;clearTimeout(saveT);legacyBack=null;$("setup").classList.remove("on");$("setup").setAttribute("aria-hidden","true")}
-async function persist(){try{info.config=await api.saveConfig(cfg)}catch(e){Shelf.toast(e.message)}}
+async function persist(){try{if(window.FORK_HUB&&FORK_HUB.getLayout&&cfg&&cfg.ui)cfg.ui.layoutMode=FORK_HUB.getLayout();info.config=await api.saveConfig(cfg)}catch(e){Shelf.toast(e.message)}}
 function changed(){clearTimeout(saveT);saveT=setTimeout(persist,400);renderNav()}
 
 /* ---------- auto-detect ---------- */

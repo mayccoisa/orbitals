@@ -54,9 +54,10 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   let vaultCache = { loaded: false, entries: [], external: [], vaultRoot: '', statusMsg: '' };
 
   let state = {
-    tab: 'home', // 'home' | 'library' | 'news' | 'saves'
+    tab: 'home', // 'home' | 'platforms' | 'library' | 'news' | 'saves'
     heroIdx: 0,
     libFilterSys: 'all',
+    libFromPlatforms: false,
     libSearch: '',
     libSort: 'az',
     newsFilter: 'all' // 'all' | 'game' | 'rss'
@@ -195,11 +196,14 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const pinned = all.filter(x => favs.has(x.g.id)).slice(0, 6);
     const localShelf = (ctx.getShelves && ctx.getShelves() || []).find(s => s && s.id === 'local');
     const localCount = localShelf && Array.isArray(localShelf.games) ? localShelf.games.length : 0;
-    const navBtn = (id, label, iconSvg, badge = '') => `
-      <button type="button" class="rc-nav-item ${state.tab === id ? 'active' : ''}" data-nav="${id}">
-        ${iconSvg}<span>${label}</span>${badge ? `<span class="rc-nav-badge">${badge}</span>` : ''}
-      </button>
-    `;
+    const navBtn = (id, label, iconSvg, badge = '') => {
+      const isAct = state.tab === id || (id === 'platforms' && state.tab === 'library');
+      return `
+        <button type="button" class="rc-nav-item ${isAct ? 'active' : ''}" data-nav="${id}">
+          ${iconSvg}<span>${label}</span>${badge ? `<span class="rc-nav-badge">${badge}</span>` : ''}
+        </button>
+      `;
+    };
 
     const updSt = (window.FORK_UPDATER && window.FORK_UPDATER.getState()) || {};
     const curVer = updSt.currentVersion ? String(updSt.currentVersion) : '';
@@ -436,10 +440,53 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     `;
   }
 
+  function renderPlatformsTab(all) {
+    const platforms = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length));
+    const meta = ctx.getPlatformMeta() || {};
+    const pStats = ctx.getPlatformStats() || {};
+    const gStats = ctx.getGameStats() || {};
+    const totalAllSec = all.reduce((acc, x) => acc + ((gStats[x.g.id] && gStats[x.g.id].totalSec) || 0), 0);
+
+    return `
+      <div class="rc-row-head" style="flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:24px;margin:0">Plataformas & Sistemas</h2>
+          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">${platforms.filter(s => s.id !== 'all').length} plataformas ativas · ${all.length} jogos na biblioteca</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="fk-btn small" data-rcplat="all">Toda a Biblioteca (${all.length})</button>
+          <button type="button" class="fk-btn small" data-open-local="1">Gerenciar Jogos Locais</button>
+        </div>
+      </div>
+
+      <div class="rc-plat-grid">
+        ${platforms.map(s => {
+          const m = meta[s.id] || { name: s.name, short: s.name, accent: '#38bdf8', cardBg: 'linear-gradient(155deg,#1e293b,#0f172a)' };
+          const cnt = s.id === 'all' ? all.length : ((s.games && s.games.length) || 0);
+          const sec = s.id === 'all'
+            ? totalAllSec
+            : ((pStats[s.id] && pStats[s.id].totalSec) || (s.games || []).reduce((a, g) => a + ((g && gStats[g.id] && gStats[g.id].totalSec) || 0), 0));
+          return `
+            <button type="button" class="rc-plat-card" data-rcplat="${esc(s.id)}" style="--rc-plat-bg:${esc(m.cardBg || 'linear-gradient(155deg,#1e293b,#0f172a)')};--rc-plat-accent:${esc(m.accent || '#38bdf8')}">
+              <div class="rc-plat-top">
+                <span class="rc-plat-short">${esc(m.short || s.name)}</span>
+                <span class="rc-plat-count">${cnt} ${cnt === 1 ? 'jogo' : 'jogos'}</span>
+              </div>
+              <div class="rc-plat-name">${esc(m.name || s.name)}</div>
+              <div class="rc-plat-foot">${sec > 0 ? `${esc(fmt(sec))} jogados` : 'Explorar catálogo →'}</div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
   function renderLibraryTab(all) {
     const stats = ctx.getGameStats() || {};
-    const shelves = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length));
+    const shelves = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length)).filter(s => s && s.id !== 'all');
     const meta = ctx.getPlatformMeta() || {};
+    const activePlat = state.libFilterSys !== 'all' ? shelves.find(s => s.id === state.libFilterSys) : null;
+    const activeTitle = activePlat ? ((meta[activePlat.id] && meta[activePlat.id].name) || activePlat.name) : 'Toda a Biblioteca';
     const q = state.libSearch.trim().toLowerCase();
     let list = all.filter(x => (state.libFilterSys === 'all' || (x.platId || x.sh.id) === state.libFilterSys) && (!q || String(x.g.title || '').toLowerCase().includes(q)));
     if (state.libSort === 'played') list.sort((a, b) => ((stats[b.g.id] && stats[b.g.id].totalSec) || 0) - ((stats[a.g.id] && stats[a.g.id].totalSec) || 0));
@@ -448,9 +495,12 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
     return `
       <div class="rc-row-head" style="flex-wrap:wrap">
-        <div>
-          <h2 style="font-size:24px;margin:0">Biblioteca Completa</h2>
-          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">${list.length} de ${all.length} jogos</div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <button type="button" class="fk-btn small" data-rcback="platforms">← Plataformas</button>
+          <div>
+            <h2 style="font-size:24px;margin:0">${esc(activeTitle)}</h2>
+            <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">${list.length} de ${all.length} jogos</div>
+          </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <input class="fk-search" id="rcLibSearch" type="search" placeholder="Buscar em toda biblioteca…" value="${esc(state.libSearch)}">
@@ -819,6 +869,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       return;
     }
     if (tabName === 'home') mainEl.innerHTML = renderHomeTab(all);
+    else if (tabName === 'platforms') mainEl.innerHTML = renderPlatformsTab(all);
     else if (tabName === 'library') mainEl.innerHTML = renderLibraryTab(all);
     else if (tabName === 'news') mainEl.innerHTML = renderNewsTab();
     else if (tabName === 'saves') mainEl.innerHTML = renderSavesTab(all);
@@ -826,12 +877,38 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const heroEl = mainEl.querySelector('#rcHero');
     if (heroEl) bindHeroEvents(heroEl, rerender, onNavigateTab);
 
+    mainEl.querySelectorAll('[data-rcplat]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.libFilterSys = b.dataset.rcplat || 'all';
+        state.libFromPlatforms = true;
+        state.libSearch = '';
+        state.tab = 'library';
+        ctx && ctx.playSfx && ctx.playSfx('open');
+        render();
+      });
+    });
+
+    mainEl.querySelectorAll('[data-rcback="platforms"]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.libFromPlatforms = false;
+        state.tab = 'platforms';
+        ctx && ctx.playSfx && ctx.playSfx('back');
+        render();
+      });
+    });
+
     mainEl.querySelectorAll('[data-seeall]').forEach(b => {
       b.addEventListener('click', () => {
         const dest = b.dataset.seeall;
         if (dest === 'library') {
-          if (onNavigateTab) onNavigateTab('library');
-          else if (ctx && ctx.openTool) ctx.openTool('library');
+          if (onNavigateTab) {
+            onNavigateTab('library');
+          } else {
+            state.libFilterSys = 'all';
+            state.libFromPlatforms = false;
+            state.tab = 'library';
+            render();
+          }
           return;
         }
         if (onNavigateTab) onNavigateTab(dest);
@@ -938,12 +1015,11 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       btn.addEventListener('click', async () => {
         const n = btn.dataset.nav;
         if (n === 'platforms') {
-          if (window.FORK_LAYOUT_PLATFORM_HUB && window.FORK_LAYOUT_PLATFORM_HUB.setMod) {
-            ctx.setLayout('platform-hub');
-            setTimeout(() => window.FORK_LAYOUT_PLATFORM_HUB.setMod('platforms'), 0);
-            return;
-          }
-          return ctx.setLayout('platform-hub');
+          state.libFromPlatforms = false;
+          state.tab = 'platforms';
+          ctx && ctx.playSfx && ctx.playSfx('tick');
+          render();
+          return;
         }
         if (n === 'update') {
           if (window.FORK_UPDATER) {
@@ -977,6 +1053,10 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function setTab(tabId, subArg = '') {
     state.tab = tabId;
     if (tabId === 'store' && subArg) state.storeSubTab = subArg;
+    if (tabId === 'library' && subArg) {
+      state.libFilterSys = subArg;
+      state.libFromPlatforms = false;
+    }
     if (tabId === 'saves') ensureVault().then(() => render());
     else if (tabId === 'news') { render(); ensureNews(false); }
     else render();
@@ -1009,12 +1089,27 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
 
   function handleAction(action) {
-    const tabs = ['home', 'captures', 'activity', 'store', 'news'];
+    const tabs = ['home', 'platforms', 'captures', 'activity', 'store', 'news'];
     if (action === 'lb' || action === 'rb') {
-      const i = tabs.indexOf(state.tab);
+      const curTab = state.tab === 'library' ? 'platforms' : state.tab;
+      const i = tabs.indexOf(curTab);
       setTab(tabs[((i + (action === 'rb' ? 1 : -1)) + tabs.length) % tabs.length]);
       ctx && ctx.playSfx && ctx.playSfx('tick');
       return true;
+    }
+    if (action === 'back') {
+      if (state.tab === 'library' && state.libFromPlatforms) {
+        state.libFromPlatforms = false;
+        setTab('platforms');
+        ctx && ctx.playSfx && ctx.playSfx('back');
+        return true;
+      }
+      if (state.tab !== 'home') {
+        setTab('home');
+        ctx && ctx.playSfx && ctx.playSfx('back');
+        return true;
+      }
+      return false;
     }
     if (action === 'y' || action === 'activity') {
       window.FORK_ACTIVITY && window.FORK_ACTIVITY.open();

@@ -901,8 +901,12 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
     throw new Error('Não foi possível trocar a pasta de save (ela está em uso?): ' + e.message);
   }
 
-  if (movedOld && trashItem) {
-    await trashItem(oldPath).catch(e => logf('previous save folder kept at', oldPath, '(trash failed:', e.message + ')'));
+  if (movedOld) {
+    if (trashItem) {
+      await trashItem(oldPath).catch(e => logf('previous save folder kept at', oldPath, '(trash failed:', e.message + ')'));
+    } else {
+      await fsp.rm(oldPath, { recursive: true, force: true }).catch(() => {});
+    }
   }
   if (targetIsFile) await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   logf('restored:', entry.title, path.basename(zip));

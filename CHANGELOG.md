@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.3.2] - 2026-11-21
+
+### Correções de Navegação & Retenção de Layout
+- **Retorno Fiel ao Layout Ativo ao Sair de Configurações (`Start` / `B` / `Esc` / `← Voltar`):**
+  - Corrigido o fluxo de fechamento de **Configurações** (`settings.js`, `setup.js`, `app.js` e `manager.js`) para restaurar imediatamente a visualização ativa do **Meu Hub** (`Platform Hub` ou `Recomp Hub`) ao sair por **Start**, **B**, **Esc**, subpáginas (**Memory Card**, **Hub Cloud**, **Art Studio**) ou pelo novo botão **`← Voltar`** na barra lateral — sem nunca cair de volta na Prateleira 3D ou no layout anterior.
+  - Sincronizada a persistência de `ui.layoutMode` ao salvar Configurações para impedir que uma leitura em trânsito sobrescreva o layout escolhido pelo usuário, além de escudo anti-repique para botões `Start`/`B` mantidos pressionados ao fechar o painel.
+- **Isolamento Completo de Navegação no Recomp Hub (`Plataformas` & `Ver tudo`):**
+  - Clicar em **Plataformas** ou **Ver tudo** dentro do **Recomp Hub** agora abre uma grade nativa de **Plataformas & Sistemas** e **Toda a Biblioteca** diretamente dentro do próprio **Recomp Hub** (com navegação de retorno por `B` / `Esc` / `← Plataformas`), mantendo o layout escolhido 100% intacto até que o usuário troque explicitamente em **Escolher Layout Visual**.
+
 ## [1.3.1] - 2026-11-21
 
 ### Melhorias & Correções

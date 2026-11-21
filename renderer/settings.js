@@ -282,7 +282,7 @@ function build(){
   {g:"Boxshelf",id:"shelf",name:"Shelf",ic:"shelf",lead:"How the shelf behaves: console order, shuffle and the idle show.",rows:[
     A("Console order","Reorder","The order of the consoles along the top. Home always comes first.",()=>openSub({kind:"order"}),{keys:"shelf order arrange tabs move"}),
     /* (beta.11, Windows and Linux) the first-run tour again (tour.js): Settings closes, then it starts on the shelf */
-    ...(window.bsPlatform&&bsPlatform.os==="android"?[]:[A("Show the tour","Start","A one-minute look at the basics: consoles, Details, Inspect, the quick menu, the Art Studio and where to add games.",()=>{Promise.resolve(close()).then(()=>setTimeout(()=>{if(window.BS_TOUR)BS_TOUR.start()},450))},{keys:"tour tutorial intro help guide basics how learn"})]),
+    ...(window.bsPlatform&&bsPlatform.os==="android"?[]:[A("Show the tour","Start","A one-minute look at the basics: consoles, Details, Inspect, the quick menu, the Art Studio and where to add games.",()=>{Promise.resolve(close(true)).then(()=>setTimeout(()=>{if(window.BS_TOUR)BS_TOUR.start()},450))},{keys:"tour tutorial intro help guide basics how learn"})]),
     // (beta.7) your own shelves (Details → Collections adds games to them): renamed and deleted here
     M("My shelves","shelf-cols","Shelves you make yourself, mixing games from any console: make one, name it, search for games to put on it.","Each one is a shelf beside Home. Make one here (a name, then search your games), or press My shelves in any game's Details.",[{t:"dyn",fn:colManageRows}],{keys:"my shelves collections lists playlists own custom shelf make new",was:"Collections",btn:()=>{const n=colList().length;return n?`${n}`:"Make one"}}),
     // (beta.11) one row: where Surprise me picks from, or Off (no Surprise me case on the shelves); it was "Shuffle from every shelf"
@@ -296,7 +296,7 @@ function build(){
     ...(window.bsPlatform&&bsPlatform.os==="android"?[]:[
     C("Attract mode pace","ui.attractPace",[["slow","Slow"],["normal","Normal"],["fast","Fast"]],"normal","How long each box stays before the shelf moves on: about 7 seconds, 4 seconds or 2½ seconds.",{keys:"attract idle speed pace slow fast demo",when:()=>gp("ui.attract")!==false,live:v=>applyUi({attractPace:v})}),
     T("Attract mode visits other consoles","ui.attractWander",true,"At the end of a shelf it wanders on to the next console. Off: it stays on the shelf it started on.",{keys:"attract idle wander shelf consoles demo stay",when:()=>gp("ui.attract")!==false,live:v=>applyUi({attractWander:v})}),
-    A("Try attract mode","Start","Settings closes and attract mode starts at once; any button, key or mouse movement stops it.",()=>{Promise.resolve(close()).then(()=>setTimeout(()=>shelf("attractNow"),600))},{keys:"attract idle demo start now try preview screensaver",when:()=>gp("ui.attract")!==false})]), /* (beta.12: only with Attract mode on: with it off, Try did nothing) */
+    A("Try attract mode","Start","Settings closes and attract mode starts at once; any button, key or mouse movement stops it.",()=>{Promise.resolve(close(true)).then(()=>setTimeout(()=>shelf("attractNow"),600))},{keys:"attract idle demo start now try preview screensaver",when:()=>gp("ui.attract")!==false})]), /* (beta.12: only with Attract mode on: with it off, Try did nothing) */
     C("Dim the screen after","ui.dimMinutes",[[0,"Never"],[10,"10 min"],[20,"20 min"],[30,"30 min"]],0,"Fades the screen to black after a long idle spell, to protect OLED TVs. Any button wakes it.",{keys:"oled burn in screensaver blank sleep",live:v=>applyUi({dimMinutes:v})}),
   ]},
   {g:"Boxshelf",id:"museum",name:"Museum",ic:"museum",lead:"Your collection's room. Changes preview live behind this page; all of them can also be changed inside the museum (Y).",rows:[
@@ -312,7 +312,7 @@ function build(){
     H("Retro TV"),
     musT("Retro TV","tv","A CRT in the room that plays vintage commercials for your games, their trailers, or what you played lately.",{keys:"commercials ads crt television trailers",preview:"mus"}),
     // the TV guide lives in the museum (it needs the 3D room): this goes there, at the TV, with the guide open
-    A("Choose what's on","Open guide","Opens the museum at the TV with its guide: commercials, trailers, recently played, or all three shuffled. Switches the TV on if it's off.",async()=>{await close();if(shelf("openTvGuide")===false)shelf("toast","The museum opens from the shelf");},{keys:"tv guide channel whats on commercials trailers shuffle favourites"}),
+    A("Choose what's on","Open guide","Opens the museum at the TV with its guide: commercials, trailers, recently played, or all three shuffled. Switches the TV on if it's off.",async()=>{await close(true);if(shelf("openTvGuide")===false){if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();shelf("toast","The museum opens from the shelf")}},{keys:"tv guide channel whats on commercials trailers shuffle favourites"}),
     M("TV set & sound","mus-tv","The TV's stand, size, place in the room, channel, sound and CRT look.","How the retro TV looks and sounds.",[
       ...(()=>{const on=()=>!!gp("ui.museumStyle.tv"),pct=v=>v<=0?"Off":Math.round(v*100)+"%";return [
         musC("Stand","tvStand","A wooden cart with a VCR, a low cabinet with a couple of consoles inside, a floor-standing tube set, or a bracket on the wall.",{when:on,keys:"cart cabinet wall mount floor"}),
@@ -439,7 +439,7 @@ function build(){
     /* (beta.14) keys go in only when ticked, as plain text (sealed ones open only for this user on this PC) */
     {t:"toggle",label:"Include keys and passwords",info:"Puts your API keys and passwords in the next backup as plain text, so they work on another PC too. Anyone with that file can use them: keep it private. Off, they stay locked to your account on this PC and have to be entered again elsewhere.",get:()=>bkKeys,set:v=>{bkKeys=!!v;if(bkKeys)toast("Your next backup includes your keys and passwords as plain text. Keep that file private.")},nosave:true,keys:"backup keys passwords include export secret",when:()=>!!(api.backupSettings&&api.updateInfo)},
     A("Restore settings","Open","Loads a backup file. Keys and passwords in it are used; otherwise your current ones stay. Picks come back the next time Boxshelf starts.",restoreBackup,{when:()=>!!api.restoreSettings,keys:"backup import restore"}),
-    A("Smoothness test","Run","Scrolls the shelf by itself for about 45 seconds, switching effects off one at a time, and writes how smooth each was to the log. Leave the controller alone while it runs; Esc stops it.",async()=>{await close();setTimeout(()=>{if(window.Shelf&&Shelf.smoothTest)Shelf.smoothTest()},900)},{when:()=>!!(window.Shelf&&Shelf.smoothTest),keys:"performance fps frame rate lag stutter smooth benchmark"}),
+    A("Smoothness test","Run","Scrolls the shelf by itself for about 45 seconds, switching effects off one at a time, and writes how smooth each was to the log. Leave the controller alone while it runs; Esc stops it.",async()=>{await close(true);setTimeout(()=>{if(window.Shelf&&Shelf.smoothTest)Shelf.smoothTest()},900)},{when:()=>!!(window.Shelf&&Shelf.smoothTest),keys:"performance fps frame rate lag stutter smooth benchmark"}),
     A("Report a problem","Create","Bundles the log and settings (keys removed) into one file on your Desktop, ready to send.",report,{when:()=>!!api.reportProblem,keys:"bug log help support"}),
     A("Report a bug online","Open","Opens the beta's bug form on GitHub in your browser. Attach the file Report a problem makes, and say what you were doing.",reportOnline,{when:()=>!!api.updateCheck,keys:"bug issue github feedback beta tester"}),
     A("About",()=>"Boxshelf "+(info.version||""),"Boxshelf "+(info.version||"")+". A console-style front end for your emulators, Steam and media apps.",()=>{infoOpen=!infoOpen;renderInfo()},{keys:"version",keepInfo:true,more:"Box art: LaunchBox Games Database, libretro thumbnails, GameTDB, GamesDatabase.org. Manuals, magazines and commercials: the Internet Archive. Achievements: RetroAchievements."}),
@@ -1264,6 +1264,7 @@ function changed(r){secDrop();
 }
 function scheduleSave(){pending=true;clearTimeout(saveT);saveT=setTimeout(()=>{save()},400)}
 async function save(){clearTimeout(saveT);saveT=0;if(!pending||!cfg)return;pending=false;
+  if(window.FORK_HUB&&FORK_HUB.getLayout&&cfg&&cfg.ui)cfg.ui.layoutMode=FORK_HUB.getLayout();
   try{const r=await api.saveConfig(cfg);if(info)info.config=r||cfg;const ci2=shelf("config");if(ci2&&typeof ci2==="object")ci2.config=clone(r||cfg)}catch(e){pending=true;toast(errMsg(e))}} // (beta.8: a failed save is tried again with the next change, not dropped)
 function change(d){const r=curRow();if(!r)return;let n;
   if(r.t==="choice"||r.t==="theme"){const o=optsOf(r),i=idxOf(r,o),j=Math.max(0,Math.min(o.length-1,i+d));if(j===i&&eq(o[i][0],r.get()))return;n=o[j][0]}
@@ -1334,8 +1335,8 @@ async function restoreBackup(){await save();try{const r=await api.restoreSetting
       shelf("setTheme",u.theme||"spectrum");shelf("setBackground",u.background||"blur");shelf("setButtons",u.buttons||"auto");shelf("setPerformance",u.performance||"auto")}toast(r.later?"Settings restored. Art Studio and manual picks come back the next time Boxshelf starts":"Settings restored");bump()}else if(r&&r.error)toast(r.error)}catch(e){toast(errMsg(e))}}
 async function report(){await save();toast("Bundling the log…");try{const r=await api.reportProblem();toast(r&&r.ok?"Saved to your Desktop: "+String(r.file||"").split(/[\\/]/).pop():"Couldn't create it"+(r&&r.error?": "+r.error:""))}catch(e){toast(errMsg(e))}}
 async function clearHistory(){try{const r=await api.clearHistory();toast(r&&r.ok===false?"Couldn't clear it":"Play history cleared");needRescan=true}catch(e){toast(errMsg(e))}}
-async function customize(id){await close();const S=window.Shelf;
-  if(S&&S.openCustomize){let ok=false;try{ok=S.openCustomize(id)}catch{}if(ok===false&&S.toast)S.toast("Customize opens from that console's shelf");return}
+async function customize(id){await close(true);const S=window.Shelf;
+  if(S&&S.openCustomize){let ok=false;try{ok=S.openCustomize(id)}catch{}if(ok===false){if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();if(S.toast)S.toast("Customize opens from that console's shelf")}return}
   try{dispatchEvent(new KeyboardEvent("keydown",{key:"t",bubbles:true}))}catch{}}
 let readWhere=null,readOld=null,readCopy=null;
 // the full path shown under each folder row: the folder you picked (saved or not yet), else where Boxshelf keeps them
@@ -1363,7 +1364,7 @@ function checkPathsSoon(){if(!pathAsk.size||!api.checkPaths)return;const L=[...p
   api.checkPaths(L).then(res=>{(res||[]).forEach((x,i)=>{pathOk[L[i]]=x||{}});bump()}).catch(()=>{})}
 
 /* ---------- open / close / the classic pages ---------- */
-function ensureCfg(){cfg.ui=cfg.ui||{};cfg.steam=cfg.steam||{enabled:true,path:""};cfg.apps=cfg.apps||{};cfg.ra=cfg.ra||{user:"",key:"",enabled:true};cfg.keys=cfg.keys||{};cfg.systems=cfg.systems||{};(info.apps||[]).forEach(a=>{cfg.apps[a.id]=cfg.apps[a.id]||{enabled:true,path:""}})}
+function ensureCfg(){cfg.ui=cfg.ui||{};if(window.FORK_HUB&&FORK_HUB.getLayout)cfg.ui.layoutMode=FORK_HUB.getLayout();cfg.steam=cfg.steam||{enabled:true,path:""};cfg.apps=cfg.apps||{};cfg.ra=cfg.ra||{user:"",key:"",enabled:true};cfg.keys=cfg.keys||{};cfg.systems=cfg.systems||{};(info.apps||[]).forEach(a=>{cfg.apps[a.id]=cfg.apps[a.id]||{enabled:true,path:""}})}
 const PAGE_MAP={bottom:["display","Bottom screen"],phone:"phone",consoles:"consoles",memcard:"memcard",memorycard:"memcard",saves:"memcard",savevault:"memcard",hubcloud:"hubcloud",cloud:"hubcloud",playnitehub:"hubcloud",steam:"pc",pc:"pc",epic:"pc",custom:"custom",quiver:"custom",media:"apps",apps:"apps",ra:{svc:"ra"},connections:["acct","fanart.tv"],screenscraper:{svc:"screenscraper"},steamgriddb:{svc:"steamgriddb"},igdb:{svc:"igdb"},acct:"acct",accounts:"acct",display:"display",perf:"perf",performance:"perf",sound:"sound",controller:"pad",pad:"pad",museum:"museum",shelf:"shelf",library:["art","Fetch manuals for new games"],art:"art",previews:"previews",videos:"previews",trailers:"previews",reading:["reading","Find on the Internet Archive"],magazines:"reading",guides:"reading",manuals:"art",startup:"sys",system:"sys",sys:"sys"};
 // (beta.5) Details → Rename: one game's name, on a page of its own (typed, or with the on-screen keyboard on a controller).
 // Saved by main (cfg.games[key].title) the moment Enter is pressed; "Use the file's name" puts the scanned one back
@@ -1720,7 +1721,8 @@ function route(page,o){if(!page)return;o=o||{};if(RG_SUB&&RG_SUB[page]&&MORE[RG_
     if(k>=0)rowI=k}}
 // a deep link into one of the current section's sub-pages: B comes back to the row that opens it
 function inMore(id){const at=rowsOf(sec()).findIndex(r=>r.pg===id);if(at<0)return;subRet=at;sub={kind:"more",id};rowI=0}
-function prep(inf,opts){opts=opts||{};ensureDom();openId++;info=inf;cfg=clone(inf.config);ensureCfg();colRowsBy.clear();ADD.rows=null;COV.n=null;sw2Rm=false;sDirect=0;
+let openOpts=null;
+function prep(inf,opts){opts=opts||{};openOpts=opts;ensureDom();openId++;info=inf;cfg=clone(inf.config);ensureCfg();colRowsBy.clear();ADD.rows=null;COV.n=null;sw2Rm=false;sDirect=0;
   /* (beta.12) a RomM pairing left showing when Settings closed: its poll stopped with that visit, so it's cancelled, not shown stale */if(RM.pair&&RM.pair.on){RM.pair=null;try{api.rommPairCancel().catch(()=>{})}catch{}} /* (beta.8) rows built for the last visit held that visit's copy of the settings */
   studioClear();sRet=0;sInfo=null;sInfoBusy=false;sGames={};sCands={};sSets={};sBusy={};needRescan=false;raChanged=false;pending=false;raEmu=null;emuAsk=null;listSig="";edit=null;grab=null;results=null;query="";preSearch=null;sub=null;secI=0;rowI=0;ci=0;focus="side";infoOpen=false;det=null;ipl=null;pathOk={};status={};askT={};displays=null;outputs=null;hidden=null;readWhere=null;readOld=null;mInfo=null;mInfoBusy=false;mGames={};mCands={};mBusy={};mMsg={};
   device=document.body.classList.contains("pad-input")?"pad":"key";
@@ -1731,7 +1733,7 @@ function show(inf,opts){if(window.Shelf&&Shelf.previewStop)Shelf.previewStop(); 
 }
 // (beta.10) how many games the last library scan found (every console's, from Shelf.gameCounts), for the rescan's "Found N new games"
 function libTotal(){const m=shelf("gameCounts");if(!m||typeof m!=="object")return null;let n=0;for(const k in m)if(typeof m[k]==="number")n+=m[k];return n}
-async function close(){if(closing||!isOpen)return;closing=true;let id=-1,rescan=false,ra=false;
+async function close(skipHubReturn){if(closing||!isOpen)return;closing=true;let id=-1,rescan=false,ra=false;const skipReturn=skipHubReturn===true;
   {const P=window.BS_SETPAGES;if(P)for(const k in P)try{P[k].hide&&P[k].hide()}catch{}if(E.cp){E.cp._on=false;E.cp.innerHTML="";E.cp._h=""}} /* (beta.14) the Sound page's previews stop */
   try{if(edit)cancelEdit();active=false;stopPoll();cover(false);
     // a classic page still up over Settings (the companion's Play closes Settings from there): it goes too, or it would
@@ -1739,6 +1741,7 @@ async function close(){if(closing||!isOpen)return;closing=true;let id=-1,rescan=
     if(window.Setup&&Setup.legacyOpen&&Setup.legacyOpen()){if(legacyKey()!==legacySnap||(Setup.downloads?Setup.downloads():0)!==legacyDl)needRescan=true;if(Setup.dismiss)Setup.dismiss();pending=true} /* (pending: the page's own save waiting to run is cancelled, and the settings it shares with this screen are saved just below instead) */
     await save();isOpen=false;root.classList.remove("on");root.setAttribute("aria-hidden","true");E.mus.classList.remove("on");
     shelf("holdInput");shelf("setMode","browse");play("back"); /* (the press that closed Settings, A on a row above all, does nothing on the shelf) */
+    if(!skipReturn&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();
     id=openId;rescan=needRescan;needRescan=false;ra=raChanged}
   finally{closing=false}
   if(id<0)return;
@@ -1747,7 +1750,7 @@ async function close(){if(closing||!isOpen)return;closing=true;let id=-1,rescan=
   {const needRescan=rescan;
     // (beta.10) the rescan says what it's doing and what it found (it used to run silently)
     if(needRescan){const n0=libTotal();shelf("toast","Looking for games…");try{await shelf("refresh",true);const n1=libTotal();shelf("toast",n0==null||n1==null?"Library updated":n1>n0?`Found ${n1-n0} new game${n1-n0===1?"":"s"}`:"No new games found")}catch(e){console.warn("settings: refresh",e)}} // a failed rescan must not skip settingsClosed / raReload below
-    if(openId===id&&!isOpen)shelf("settingsClosed");
+    if(openId===id&&!isOpen){shelf("settingsClosed",skipReturn);if(!skipReturn&&openOpts&&typeof openOpts.onClose==="function"){const fn=openOpts.onClose;openOpts=null;try{fn()}catch{}}}
     if(ra&&window.Shelf&&Shelf.raReload)shelf("raReload")}}
 // a classic page (box art planner, manual downloads, the Internet Archive finder, a console's detection lists…) over this
 // screen: it shares this config, and closing it comes back here at the same row
@@ -2756,7 +2759,8 @@ let sideNavs=[],sideSig="";
 function renderSearchBox(){const sb=E.side.querySelector(".bss-search");if(!sb)return;const cn="bss-search"+(focus==="search"?" cur":"")+(results&&focus!=="side"?" typing":"");if(sb.className!==cn)sb.className=cn;
   const h=(query?`<span class="q">${esc(query)}</span>`:`<span class="ph">Buscar opção…</span>`)+'<span class="caret"></span>'+(device==="pad"?`<span class="kb">${viewWord()}</span>`:'<span class="kb">buscar</span>');if(sb._h!==h){sb._h=h;sb.innerHTML=svg("search")+h}}
 function renderSide(){
-  if(sideSig!==SECTIONS.map(s=>s.id).join()){sideSig=SECTIONS.map(s=>s.id).join();E.side.innerHTML='<div class="bss-brand">CONFIGURAÇÕES</div>';
+  if(sideSig!==SECTIONS.map(s=>s.id).join()){sideSig=SECTIONS.map(s=>s.id).join();E.side.innerHTML='<div class="bss-brand-row"><div class="bss-brand">CONFIGURAÇÕES</div><button type="button" class="bss-back-btn" title="Fechar Configurações">← Voltar</button></div>';
+    const bb=E.side.querySelector(".bss-back-btn");if(bb)bb.onclick=()=>{if(edit)commitEdit();close()};
     const sb=document.createElement("div");sb.className="bss-search";sb.onclick=()=>{if(edit)commitEdit();openSearch(device==="pad"||!!(window.bsPlatform&&bsPlatform.os==="android"))};E.side.append(sb);
     let g=SECTIONS[0]?SECTIONS[0].g:"";sideNavs=SECTIONS.map((s,i)=>{if(s.g!==g){g=s.g;E.side.insertAdjacentHTML("beforeend",`<div class="bss-grp bss-sep"></div>`)}
       const n=document.createElement("div");n.className="bss-nav";n.innerHTML=svg(s.ic)+`<span>${esc(s.name)}</span><span class="badge"></span>`;
@@ -2918,7 +2922,7 @@ const startWord=()=>({ps:"Options",nintendo:"+"})[padStyle()]||"Menu",viewWord=(
 function renderHints(){const r=curRow(),L=[],R2=[];const H=(ks,label,a,cls)=>`<div class="h${cls?" "+cls:""}"${a?` data-a="${a}"`:""}><span class="ks">${ks}</span>${esc(label)}</div>`;
   const cpH=focus==="page"&&cpNow();
   if(studio&&focus==="page")L.push(studioHints());
-  else if(cpH){let hs=[];try{hs=cpH.hints?cpH.hints(CP_CTX)||[]:[]}catch{}hs.forEach(([b,key,label,a])=>L.push(H(b==="lr"||b==="ud"?(device==="pad"?G(b):kc(key)):G(b,key),label,a)));L.push(H(G("b","Esc"),sub?subUpName(sub):"Back","b"));R2.push(H(device==="pad"?G("view"):kc("Type"),"Search","search"),H(device==="pad"?G("lb")+G("rb"):kc("Tab"),"Section",null,"wide-only"))}
+  else if(cpH){let hs=[];try{hs=cpH.hints?cpH.hints(CP_CTX)||[]:[]}catch{}hs.forEach(([b,key,label,a])=>L.push(H(b==="lr"||b==="ud"?(device==="pad"?G(b):kc(key)):G(b,key),label,a)));L.push(H(G("b","Esc"),sub?subUpName(sub):"Voltar","b"));if(device==="pad")L.push(H(G("start"),"Fechar","start"));R2.push(H(device==="pad"?G("view"):kc("Type"),"Buscar","search"),H(device==="pad"?G("lb")+G("rb"):kc("Tab"),"Seção",null,"wide-only"))}
   else if(focus==="edit"){L.push(H(kc("Enter"),"Save"),H(kc("Esc"),"Cancel"))}
   else if(focus==="osk"){L.push(H(G("a","Enter"),"Type","a"),H(G("x","Backspace"),"Delete","x"),H(G("y","Space"),"Space","y"),H(device==="pad"?G("start"):kc("Tab"),edit?"Save":"Done","start"),H(G("b","Esc"),edit?"Cancel":"Close keyboard","b"))}
   else if(focus==="search"){if(device==="pad"){L.push(H(G("a"),"Keyboard","a"),H(G("b"),results?"Clear search":"Back","b"));if(results&&results.length)L.push(H(G("ud"),"Results"))}
@@ -2927,10 +2931,11 @@ function renderHints(){const r=curRow(),L=[],R2=[];const H=(ks,label,a,cls)=>`<d
     if(r&&!grab&&["choice","slider","theme","consoles"].includes(r.t))L.push(H(device==="pad"?G("lr"):kc("← →"),r.t==="consoles"?"Move":"Change"));
     if(grab)L.push(H(device==="pad"?G("ud"):kc("↑ ↓"),"Move"));
     if(!(r&&r.dim))L.push(H(G("a","Enter"),a,"a"));
-    L.push(H(G("b","Esc"),grab?"Put down":sub?subUpName(sub):results?"Search box":focus==="page"?"Back":"Close","b"));
+    L.push(H(G("b","Esc"),grab?"Soltar":sub?subUpName(sub):results?"Busca":focus==="page"?"Voltar":"Fechar","b"));
+    if(device==="pad")L.push(H(G("start"),"Fechar","start"));
     const RD=r&&(r.t==="result"?r.row:r);if(RD&&RD.d!==undefined&&RD.get&&!eq(RD.get(),RD.d))L.push(H(G("y","Del"),"Reset","y"));
-    if(RD&&RD.more)L.push(H(G("x","F1"),infoOpen?"Less":"Learn more","x"));
-    R2.push(H(device==="pad"?G("view"):kc("Type"),"Search","search"),H(device==="pad"?G("lb")+G("rb"):kc("Tab"),"Section",null,"wide-only"))}
+    if(RD&&RD.more)L.push(H(G("x","F1"),infoOpen?"Menos":"Saiba mais","x"));
+    R2.push(H(device==="pad"?G("view"):kc("Type"),"Buscar","search"),H(device==="pad"?G("lb")+G("rb"):kc("Tab"),"Seção",null,"wide-only"))}
   const html=L.join("")+(R2.length?'<span class="sep"></span>'+R2.join(""):"");
   if(E.hints._h!==html){E.hints._h=html;E.hints.innerHTML=html;E.hints.querySelectorAll(".h[data-a]").forEach(e=>e.onclick=ev=>{ev.stopPropagation();device="mouse";input(e.dataset.a)})}}
 function render(){secDrop();if(!root||!isOpen)return;E.root.classList.toggle("studio",!!studio);

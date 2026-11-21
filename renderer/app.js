@@ -3022,7 +3022,7 @@ addEventListener("click",e=>{if(qmEatClick&&performance.now()-qmEatClick<600){qm
 function custSwitchText(){const el=$("czSwitch");if(el)el.textContent=(showPad()?`${padWord("L1")} / ${padWord("R1")}`:"Q / E")+" switch system."}
 function custStep(d){czPick=null;const i=THEME_IDS.findIndex(x=>x[0]===custSel),n=THEME_IDS.length;custSel=THEME_IDS[((i<0?0:i)+d+n)%n][0];play_("tick",{dir:d});renderCustomize();const f=$("setRows").querySelector(".cz-tab.on");if(f){padSet($("customize"),f);revealIn(f)}}
 function openCustomize(){if(mode!=="browse"&&mode!=="details")return;closeDetails(true);mode="customize";renderCustomize();app.classList.add("settings-open");$("customize").setAttribute("aria-hidden","false");sfx.flip();const c=$("setRows").querySelector(".cz-tab.on")||$("setClose");setTimeout(()=>padSet($("customize"),c),60)}
-function closeCustomize(){if(mode!=="customize")return;czPick=null;padSet($("customize"),null);mode="browse";app.classList.remove("settings-open");$("customize").setAttribute("aria-hidden","true")}
+function closeCustomize(){if(mode!=="customize")return;czPick=null;padSet($("customize"),null);mode="browse";app.classList.remove("settings-open");$("customize").setAttribute("aria-hidden","true");if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}
 const toggleCustomize=()=>mode==="customize"?closeCustomize():openCustomize();
 let dragDepth=0;
 addEventListener("dragenter",e=>{if(!e.dataTransfer||![...e.dataTransfer.types].includes("Files")||!cur())return;dragDepth++;app.classList.add("dragging")});
@@ -3510,6 +3510,7 @@ function museumTeardown(){clearInterval(musFillT);if(tvS.guide)tvGuideClose(true
 function closeMuseum(){
   if(mode!=="museum")return;if(musAdd.open)musAddClose(true);museumTeardown();
   setTimeout(()=>{if(mode!=="museum")Museum.close()},650);mode="browse";ambient(true);sfx.back();bsSelectSoon(); /* the bottom screen goes back to the shelf */
+  if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();
 }
 // the collection's catalogue: when a game arrived by mail (and its item number), written by the museum as you unbox it
 function musAcquired(id){try{const m=JSON.parse(localStorage.getItem("museum-acquired")||"{}");return m&&m[String(id)]||null}catch{return null}}
@@ -5224,8 +5225,9 @@ window.Shelf={
   _mus:{set:(k,v)=>musSetOpt(k,v),style:()=>musStyle(),hist:h=>{HIST=Object.assign({},HIST,h||{})},tv:()=>({ch:tvS.ch,n:tvS.list.length,list:tvS.list.slice(0,4).map(e=>String(e.key).slice(0,12)),i:tvS.i,ads:tvS.ads.length,bad:[...tvS.bad],guide:!!tvS.guide}),games:()=>allShelves.filter(sh=>sh.kind==="console").flatMap(sh=>ownItems(sh).filter(isGame).map(g=>({id:g.id,title:g.title,sys:sh.id})))}, // museum test hooks (the harness can't see these names)
   refresh,flushSaves,toast,shuffle,cleanLogo,attractNow:()=>{lastInputAt=-1e9;attractCheck()},sound:(o)=>{if(o&&o.enabled!=null){soundOn=!!o.enabled;musTvVol()}if(o&&o.volume!=null&&cfgInfo){cfgInfo.config.ui.volume=+o.volume;paintVol()}if(window.Sound){Sound.set(o);if(o.preview)Sound.play(o.preview);if(o.music!=null||o.musicLevel!=null){if(o.music!=null)mmTrack=String(o.music);if(o.musicLevel!=null)mmLevel=+o.musicLevel;ambient(mmWant)}else if(o.enabled===true)ambient(mmWant)}},raReload:()=>{RA.shelf={};RA.game.clear();raInit()},
   // Settings closed without a rescan: pick up what refresh() used to re-read (sound on/off, the volume icon, prompts)
-  settingsClosed:()=>{if(cpReturn){const x=cpReturn;cpReturn=null;const g=allShelves.flatMap(s=>s.items||[]).find(y=>y&&y.id===x.id);if(g)setTimeout(()=>pcCoverOpen(g,x.term),350)} /* (beta.9) back from the SteamGridDB key's page: the cover picker again */
-    if(!cfgInfo)return;const u=cfgInfo.config.ui;soundOn=u.sound!==false;paintVol();buttonsPref=u.buttons||"auto";applyUiAll();renderHints.sig="";renderHints();updateSkipText();lastInputAt=performance.now();
+  settingsClosed:skipHubReturn=>{syncPadEdgesOnly(420);if(cpReturn){const x=cpReturn;cpReturn=null;const g=allShelves.flatMap(s=>s.items||[]).find(y=>y&&y.id===x.id);if(g)setTimeout(()=>pcCoverOpen(g,x.term),350)} /* (beta.9) back from the SteamGridDB key's page: the cover picker again */
+    if(!skipHubReturn&&mode==="browse"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();
+    if(!cfgInfo)return;if(window.FORK_HUB&&FORK_HUB.getLayout&&cfgInfo.config&&cfgInfo.config.ui)cfgInfo.config.ui.layoutMode=FORK_HUB.getLayout();const u=cfgInfo.config.ui;soundOn=u.sound!==false;paintVol();buttonsPref=u.buttons||"auto";applyUiAll();renderHints.sig="";renderHints();updateSkipText();lastInputAt=performance.now();
     BIOS_ST.clear(); /* (beta.14) a BIOS file added, or an emulator changed, in Settings: looked at again */
     if(reshelfWanted&&lastLib){reshelfWanted=false;pendingLib=null;refresh(true,lastLib)}}, // (beta.11) Surprise me / Emulator case changed: the shelves without the case at once (it lingered a few seconds)
   // Settings reads the controller itself: its presses count as activity (attract, dimming), and none of them act while
@@ -5510,7 +5512,7 @@ window.BS_FORK_BRIDGE={
   openDetails:(g,s)=>{if(!g||!s)return;try{if(mode==="details")closeDetails(true);if(mode!=="browse")mode="browse";window.BS_FORK_BRIDGE.focusShelfGame(s.id,g.id);openDetails()}catch(err){console.warn("[FORK] openDetails failed:",err);api.log&&api.log("[FORK] openDetails failed: "+(err&&err.stack||err))}if(mode!=="details"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()},
   getCoverUrl:g=>{if(!g)return "";const a=g.art||{},inf=g.info||{};if(a.front)return a.front;if(a.hero)return a.hero;if(Array.isArray(a.manual)&&a.manual[0])return a.manual[0];if(inf.bg)return inf.bg;if(Array.isArray(inf.shots)&&inf.shots[0])return inf.shots[0];if(a.icon)return a.icon;try{return frontUrl(g)||""}catch{return ""}},
   toggleFavorite:id=>{if(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||!id)return;const f=cfgInfo.config.ui.favorites||(cfgInfo.config.ui.favorites=[]);const i=f.indexOf(id);if(i>=0)f.splice(i,1);else f.push(id);api.saveConfig(cfgInfo.config).catch(()=>{})},
-  openSettings:opts=>{Setup.open(Object.assign({},opts||{},{onClose:()=>{if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();if(opts&&typeof opts.onClose==="function")opts.onClose()}}))},
+  openSettings:opts=>{if(mode!=="browse"&&mode!=="details")mode="browse";Setup.open(Object.assign({},opts||{},{onClose:()=>{if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();if(opts&&typeof opts.onClose==="function")opts.onClose()}}))},
   openGuide:()=>{if(api.openShelfMenu&&(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||cfgInfo.config.ui.homeMenu!==false)){forkGuideShieldUntil=Math.max(forkGuideShieldUntil,performance.now()+350);syncPadEdgesOnly(400);api.openShelfMenu()}},
   isGuideBlocked:()=>forkGuideOpen||mode==="homemenu"||performance.now()<forkGuideShieldUntil,
   rescanLibrary:()=>refresh(true)
