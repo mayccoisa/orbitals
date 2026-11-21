@@ -746,8 +746,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
 
         <footer class="fk-hints" style="padding:0">
           <span><span class="fk-hint-k">Setas / D-Pad</span>Navegar</span>
-          <span><span class="fk-hint-k">Enter / A</span>Jogar</span>
-          <span><span class="fk-hint-k">I / X</span>Detalhes</span>
+          <span><span class="fk-hint-k">Enter / A</span>Abrir Perfil do Jogo</span>
           <span><span class="fk-hint-k">G / Y</span>Atividade do jogo</span>
           <span><span class="fk-hint-k">Esc / B</span>Voltar às plataformas</span>
         </footer>
@@ -790,7 +789,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       card.addEventListener('click', () => {
         if (idx === state.gameIdx && state.gamesList[idx]) {
           const g = state.gamesList[idx];
-          ctx.launchGame(g, shelfForGame(g, shelf));
+          ctx.openDetails(g, shelfForGame(g, shelf));
         } else {
           const prev = state.gameIdx;
           state.gameIdx = idx;
@@ -800,7 +799,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       });
       card.addEventListener('dblclick', () => {
         const g = state.gamesList[idx];
-        if (g) ctx.launchGame(g, shelfForGame(g, shelf));
+        if (g) ctx.openDetails(g, shelfForGame(g, shelf));
       });
     });
 
@@ -863,18 +862,14 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       </div>
       ${selInfo.overview ? `<div class="fk-side-desc">${esc(selInfo.overview)}</div>` : ''}
       <div class="fk-side-actions">
-        <button type="button" class="fk-btn primary" id="fkPlayBtn">▶ Jogar agora</button>
-        <button type="button" class="fk-btn" id="fkDetailsBtn">Detalhes / Manual</button>
-        <button type="button" class="fk-btn" id="fkGameActBtn">Atividade do jogo</button>
-        <button type="button" class="fk-btn" id="fkShelfGameBtn" style="grid-column:1/-1">Ver na Prateleira 3D</button>
+        <button type="button" class="fk-btn primary" id="fkDetailsBtn" style="grid-column:1/-1">Ver Perfil do Jogo</button>
+        <button type="button" class="fk-btn" id="fkGameActBtn" style="grid-column:1/-1">Atividade do jogo</button>
       </div>
     `;
 
     const realShelf = shelfForGame(selGame, shelf);
-    dom.side.querySelector('#fkPlayBtn').addEventListener('click', () => ctx.launchGame(selGame, realShelf));
     dom.side.querySelector('#fkDetailsBtn').addEventListener('click', () => ctx.openDetails(selGame, realShelf));
     dom.side.querySelector('#fkGameActBtn').addEventListener('click', () => ctx.openTool('activity', { gameId: selGame.id, systemId: realShelf.id }));
-    dom.side.querySelector('#fkShelfGameBtn').addEventListener('click', () => ctx.switchToShelf3D(realShelf.id, selGame.id));
 
     scheduleBackdrop(pickBackdrop(shelf, selGame, curMeta), !animate);
   }
@@ -1066,8 +1061,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         if (cur && cur.classList.contains('rc-card') && cur.dataset.gid) {
           const gid = cur.dataset.gid;
           for (const sh of (ctx.getShelves() || [])) {
+            if (!sh || sh.id === 'all' || sh.id === 'home') continue;
             const g = (sh.games || []).find(x => x && x.id === gid);
-            if (g) { ctx.launchGame(g, sh); return true; }
+            if (g) { ctx.openDetails(g, sh); return true; }
           }
         }
         const detBtn = root && root.querySelector('[data-hact="details"]');
@@ -1094,7 +1090,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     if (action === 'right') { moveGame(1, 0); return true; }
     if (action === 'up') { moveGame(0, -1); return true; }
     if (action === 'down') { moveGame(0, 1); return true; }
-    if (action === 'ok' && selGame) { ctx.launchGame(selGame, realShelf); return true; }
+    if (action === 'ok' && selGame) { ctx.openDetails(selGame, realShelf); return true; }
     if (action === 'back') { backToPlatforms(); return true; }
     if (action === 'x' && selGame) { ctx.openDetails(selGame, realShelf); return true; }
     if ((action === 'y' || action === 'activity') && selGame) { ctx.openTool('activity', { gameId: selGame.id, systemId: realShelf.id }); return true; }

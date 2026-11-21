@@ -23,6 +23,12 @@
     x360: { label: 'X360', color: '#22c55e' },
     xbox: { label: 'XBOX', color: '#16a34a' },
     n3ds: { label: '3DS', color: '#ec4899' },
+    steam: { label: 'STEAM', color: '#38bdf8' },
+    epic: { label: 'EPIC', color: '#e2e8f0' },
+    gog: { label: 'GOG', color: '#c084fc' },
+    ubisoft: { label: 'UBISOFT', color: '#60a5fa' },
+    ea: { label: 'EA APP', color: '#fb7185' },
+    xboxpc: { label: 'XBOX PC', color: '#4ade80' },
     local: { label: 'LOCAL', color: '#14b8a6' },
     custom: { label: 'CUSTOM', color: '#f59e0b' },
     pc: { label: 'PC', color: '#2dd4bf' }
@@ -30,6 +36,8 @@
 
   let state = {
     tab: 'cards', // 'cards' | 'config'
+    filterKind: 'all', // 'all' | 'steam' | 'nonsteam' | 'emulator'
+    search: '',
     selectedId: '',
     entries: [],
     external: [],
@@ -130,7 +138,9 @@
   }
 
   function resolveCoverForEntry(entry, lib) {
-    if (!entry || !lib) return '';
+    if (!entry) return '';
+    if (entry.cover) return entry.cover;
+    if (!lib) return '';
     const hitId = lib.byId.get(entry.id);
     if (hitId && hitId.cover) return hitId.cover;
     const clean = String(entry.title || '').trim().toLowerCase();
@@ -138,14 +148,24 @@
     return (hitTitle && hitTitle.cover) || '';
   }
 
+  function classifyCardKind(c) {
+    if (c.storeKind === 'steam' || c.systemId === 'steam' || /^pc:steam_/i.test(c.id)) return 'steam';
+    if (c.storeKind === 'emulator' || String(c.id || '').startsWith('emu:') || ['ps2', 'psx', 'ps3', 'ps4', 'ps5', 'psp', 'gc', 'wii', 'wiiu', 'sw', 'sw2', 'x360', 'xbox', 'n3ds'].includes(c.systemId)) return 'emulator';
+    return 'nonsteam';
+  }
+
   function allVisualCards() {
-    const ownAndDet = state.entries.map(e => ({
-      ...e,
-      external: false,
-      totalBytes: (e.snapshots || []).reduce((acc, s) => acc + (Number(s.sizeBytes) || 0), 0),
-      lastAt: (e.snapshots && e.snapshots[0] && e.snapshots[0].createdAt) || 0
-    }));
-    // Prioritize entries that already have saved blocks or were manually linked, then auto-detected memcard roots
+    const ownAndDet = state.entries.map(e => {
+      const snapBytes = (e.snapshots || []).reduce((acc, s) => acc + (Number(s.sizeBytes) || 0), 0);
+      return {
+        ...e,
+        external: false,
+        cardKind: classifyCardKind(e),
+        totalBytes: snapBytes || Number(e.liveBytes) || 0,
+        snapBytes,
+        lastAt: (e.snapshots && e.snapshots[0] && e.snapshots[0].createdAt) || Number(e.lastAtHint) || 0
+      };
+    });
     ownAndDet.sort((a, b) => {
       const aHas = (a.snapshots && a.snapshots.length > 0) ? 2 : (!a.autoDetected ? 1 : 0);
       const bHas = (b.snapshots && b.snapshots.length > 0) ? 2 : (!b.autoDetected ? 1 : 0);
@@ -156,10 +176,23 @@
     const ext = state.external.map(e => ({
       ...e,
       external: true,
+      cardKind: 'nonsteam',
       totalBytes: (e.snapshots || []).reduce((acc, s) => acc + (Number(s.sizeBytes) || 0), 0),
       lastAt: (e.snapshots && e.snapshots[0] && e.snapshots[0].createdAt) || 0
     }));
     return [...ownAndDet, ...ext];
+  }
+
+  function filteredVisualCards(allCards) {
+    let out = allCards;
+    if (state.filterKind !== 'all') {
+      out = out.filter(c => c.cardKind === state.filterKind);
+    }
+    const q = state.search.trim().toLowerCase();
+    if (q) {
+      out = out.filter(c => String(c.title || '').toLowerCase().includes(q));
+    }
+    return out;
   }
 
   async function refresh(forceToast = false) {
@@ -168,7 +201,7 @@
     state.loading = true;
     paint();
     try {
-      const res = await api.saveVaultList();
+      const res = await api.saveVaultList({ force: !!forceToast });
       state.entries = (res && Array.isArray(res.entries)) ? res.entries : [];
       state.external = (res && Array.isArray(res.external)) ? res.external : [];
       state.vaultRoot = (res && res.vaultRoot) || '';
@@ -379,8 +412,8 @@
     });
   }
 
-  function renderCardsTab(cards, lib) {
-    if (!cards.length) {
+  function renderCardsTab(allCards, lib) {
+    if (!allCards.length) {
       return `
         <div class="mc-empty">
           ${memcardCartridgeSvg()}
@@ -394,7 +427,14 @@
       `;
     }
 
-    const sel = cards.find(c => c.id === state.selectedId) || cards[0];
+    const counts = {
+      all: allCards.length,
+      steam: allCards.filter(c => c.cardKind === 'steam').length,
+      nonsteam: allCards.filter(c => c.cardKind === 'nonsteam').length,
+      emulator: allCards.filter(c => c.cardKind === 'emulator').length
+    };
+    const cards = filteredVisualCards(allCards);
+    const sel = cards.find(c => c.id === state.selectedId) || cards[0] || allCards[0];
     const selBadge = SYS_BADGE[sel.systemId] || SYS_BADGE.pc;
     const selCover = resolveCoverForEntry(sel, lib);
     const selSnaps = sel.snapshots || [];
@@ -402,22 +442,39 @@
     return `
       <div class="mc-browser">
         <div class="mc-blocks-pane">
-          <div class="mc-pane-kicker">BLOCOS DE JOGOS (${cards.length}) · SELECIONE UM ÍCONE 3D</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${[
+                ['all', `Todos (${counts.all})`],
+                ['steam', `Steam (${counts.steam})`],
+                ['nonsteam', `Não-Steam & Locais (${counts.nonsteam})`],
+                ['emulator', `Consoles (${counts.emulator})`]
+              ].map(([k, lbl]) => `
+                <button type="button" class="fk-sort-pill mc-focusable ${state.filterKind === k ? 'active' : ''}" data-fkey="filt:${k}" data-mc-filt="${k}">${lbl}</button>
+              `).join('')}
+            </div>
+            <input id="mcSearchInput" class="fk-search" type="search" placeholder="Filtrar jogo no cartão…" value="${esc(state.search)}" style="width:190px;padding:6px 11px;font-size:12.5px">
+          </div>
+
+          <div class="mc-pane-kicker">BLOCOS DE JOGOS (${cards.length}) · STEAM, NÃO-STEAM & CONSOLES</div>
           <div class="mc-blocks-grid" id="mcBlocksGrid">
-            ${cards.map(c => {
+            ${cards.length ? cards.map(c => {
               const isSel = c.id === sel.id;
               const badge = SYS_BADGE[c.systemId] || SYS_BADGE.pc;
               const cov = resolveCoverForEntry(c, lib);
               const snapCount = (c.snapshots && c.snapshots.length) || 0;
+              const sizeText = snapCount > 0
+                ? `${fmtBytes(c.totalBytes)}`
+                : (c.liveBytes > 0 ? `${fmtBytes(c.liveBytes)} no PC` : 'Pronto p/ gravar');
               return `
                 <button type="button"
-                  class="mc-block mc-focusable ${isSel ? 'selected' : ''} ${snapCount === 0 ? 'unsaved' : ''}"
+                  class="mc-block mc-focusable ${isSel ? 'selected' : ''} ${snapCount === 0 && !c.liveBytes ? 'unsaved' : ''}"
                   data-fkey="card:${esc(c.id)}"
                   data-mc-card="${esc(c.id)}"
                   style="--mc-accent:${esc(badge.color)}">
                   <div class="mc-block-top">
                     <span class="mc-plat-chip" style="border-color:${esc(badge.color)}66;color:${esc(badge.color)}">${esc(c.external ? 'RECOMP' : badge.label)}</span>
-                    ${c.autoBackup ? '<span class="mc-auto-chip">AUTO</span>' : (snapCount > 0 ? `<span class="mc-cnt-chip">${snapCount} ${snapCount === 1 ? 'bloco' : 'blocos'}</span>` : '<span class="mc-cnt-chip dim">Pronto</span>')}
+                    ${c.autoBackup ? '<span class="mc-auto-chip">AUTO</span>' : (snapCount > 0 ? `<span class="mc-cnt-chip">${snapCount} ${snapCount === 1 ? 'bloco' : 'blocos'}</span>` : `<span class="mc-cnt-chip dim">${esc(c.sourceTag || 'Ativo')}</span>`)}
                   </div>
                   <div class="mc-pedestal">
                     <div class="mc-jewel">
@@ -426,10 +483,10 @@
                     <div class="mc-pedestal-ring"></div>
                   </div>
                   <div class="mc-block-title" title="${esc(c.title)}">${esc(c.title)}</div>
-                  <div class="mc-block-size">${snapCount > 0 ? esc(fmtBytes(c.totalBytes)) : '0 KB gravados'}</div>
+                  <div class="mc-block-size">${esc(sizeText)}</div>
                 </button>
               `;
-            }).join('')}
+            }).join('') : `<div style="grid-column:1/-1;padding:30px;text-align:center;color:#94a3b8">Nenhum jogo encontrado para este filtro.</div>`}
           </div>
         </div>
 
@@ -441,28 +498,30 @@
             <div class="mc-insp-meta">
               <div class="mc-insp-badges">
                 <span class="mc-plat-chip" style="border-color:${esc(selBadge.color)}88;color:${esc(selBadge.color)}">${esc(sel.external ? 'RECOMP LAUNCHER' : selBadge.label)}</span>
-                ${sel.autoDetected ? '<span class="mc-cnt-chip">Emulador detectado</span>' : ''}
+                ${sel.sourceTag ? `<span class="mc-cnt-chip">${esc(sel.sourceTag)}</span>` : (sel.autoDetected ? '<span class="mc-cnt-chip">Auto-detectado</span>' : '')}
                 ${sel.autoBackup ? '<span class="mc-auto-chip">Auto-Backup ON</span>' : ''}
               </div>
               <h3 class="mc-insp-title">${esc(sel.title)}</h3>
               <div class="mc-insp-stats">
                 <span><b>${selSnaps.length}</b> ${selSnaps.length === 1 ? 'gravação' : 'gravações'}</span>
                 <span>·</span>
-                <span><b>${esc(fmtBytes(sel.totalBytes))}</b> no cartão</span>
+                <span><b>${esc(fmtBytes(sel.totalBytes))}</b></span>
               </div>
-              ${sel.lastAt ? `<div class="mc-insp-last">Última gravação: ${esc(fmtDt(sel.lastAt))}</div>` : ''}
+              ${sel.lastAt ? `<div class="mc-insp-last">Última atividade: ${esc(fmtDt(sel.lastAt))}</div>` : ''}
             </div>
           </div>
 
           ${!sel.external ? `
             <div class="mc-insp-actions">
-              <button type="button" class="fk-btn primary mc-focusable" id="mcBtnBackupNow" data-fkey="insp:backup" data-mc-backup="${esc(sel.id)}" ${state.busyId ? 'disabled' : ''}>
-                ${state.busyId === sel.id ? 'Gravando bloco…' : '💾 Gravar Bloco Agora'}
-              </button>
-              <button type="button" class="fk-btn mc-focusable" data-fkey="insp:auto" data-mc-auto="${esc(sel.id)}">
-                ${sel.autoBackup ? 'Auto-Backup: ON' : 'Auto-Backup: OFF'}
-              </button>
-              ${sel.savePath ? `<button type="button" class="fk-btn mc-focusable" data-fkey="insp:open" data-mc-open="${esc(sel.savePath)}">📂 Pasta</button>` : ''}
+              ${sel.savePath ? `
+                <button type="button" class="fk-btn primary mc-focusable" id="mcBtnBackupNow" data-fkey="insp:backup" data-mc-backup="${esc(sel.id)}" ${state.busyId ? 'disabled' : ''}>
+                  ${state.busyId === sel.id ? 'Gravando bloco…' : '💾 Gravar Bloco Agora'}
+                </button>
+                <button type="button" class="fk-btn mc-focusable" data-fkey="insp:auto" data-mc-auto="${esc(sel.id)}">
+                  ${sel.autoBackup ? 'Auto-Backup: ON' : 'Auto-Backup: OFF'}
+                </button>
+              ` : ''}
+              ${(sel.savePath || sel.ludusaviDir) ? `<button type="button" class="fk-btn mc-focusable" data-fkey="insp:open" data-mc-open="${esc(sel.savePath || sel.ludusaviDir)}">📂 Pasta</button>` : ''}
             </div>
           ` : `
             <div class="mc-insp-actions">
@@ -486,14 +545,16 @@
                 ${!sel.external ? `
                   <div class="mc-slot-btns">
                     <button type="button" class="fk-btn small primary mc-focusable" data-fkey="slot-res:${i}" data-mc-restore="${esc(sel.id)}" data-mc-zip="${esc(sn.path)}" data-mc-file="${esc(sn.file)}" ${state.busyId ? 'disabled' : ''}>Restaurar</button>
-                    <button type="button" class="fk-btn small mc-focusable ${state.confirmDelZip === sn.path ? 'mc-danger-confirm' : ''}" data-fkey="slot-del:${i}" data-mc-del="${esc(sn.path)}">${state.confirmDelZip === sn.path ? 'Confirmar?' : 'Excluir'}</button>
+                    ${!sn.readonlySlot ? `
+                      <button type="button" class="fk-btn small mc-focusable ${state.confirmDelZip === sn.path ? 'mc-danger-confirm' : ''}" data-fkey="slot-del:${i}" data-mc-del="${esc(sn.path)}">${state.confirmDelZip === sn.path ? 'Confirmar?' : 'Excluir'}</button>
+                    ` : ''}
                   </div>
                 ` : ''}
               </div>
             `).join('') : `
               <div class="mc-slots-empty">
-                Nenhum bloco gravado ainda para <b>${esc(sel.title)}</b>.<br>
-                Use <b>Gravar Bloco Agora</b> acima para salvar o estado atual dos seus saves no Memory Card.
+                Save ativo detectado no PC para <b>${esc(sel.title)}</b>${sel.liveBytes ? ` (${esc(fmtBytes(sel.liveBytes))})` : ''}.<br>
+                Use <b>Gravar Bloco Agora</b> acima para salvar um ponto de restauração no Memory Card.
               </div>
             `}
           </div>
@@ -699,6 +760,24 @@
     container.querySelectorAll('[data-mc-del]').forEach(btn => {
       btn.addEventListener('click', () => doDeleteSlot(btn.dataset.mcDel));
     });
+
+    container.querySelectorAll('[data-mc-filt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.filterKind = btn.dataset.mcFilt || 'all';
+        paint();
+      });
+    });
+
+    const srch = container.querySelector('#mcSearchInput');
+    if (srch) {
+      srch.addEventListener('input', () => {
+        const pos = srch.selectionStart;
+        state.search = srch.value;
+        paint();
+        const next = container.querySelector('#mcSearchInput');
+        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch { /* ignore */ } }
+      });
+    }
   }
 
   function paint() {
@@ -905,9 +984,22 @@
     hide: settingsHide
   };
 
+  function openForGame(gameId, gameTitle = '') {
+    state.tab = 'cards';
+    state.filterKind = 'all';
+    state.search = '';
+    if (gameId) state.selectedId = gameId;
+    openModal();
+    if (gameTitle && !state.entries.some(e => e.id === gameId)) {
+      const hit = state.entries.find(e => String(e.title || '').trim().toLowerCase() === String(gameTitle).trim().toLowerCase());
+      if (hit) { state.selectedId = hit.id; paint(); }
+    }
+  }
+
   window.FORK_MEMORY_CARD = {
     renderInto,
     openModal,
+    openForGame,
     openLinkSaveModal,
     refresh
   };

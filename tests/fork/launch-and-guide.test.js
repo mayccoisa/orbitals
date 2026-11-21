@@ -947,3 +947,80 @@ test('Native Hub Game Details (FORK_GAME_DETAILS): opens inside Hub without leav
   assert.equal(sandbox.FORK_MODAL.top(), null, 'Details modal closed cleanly');
   assert.equal(hubClasses.has('open'), true, 'Custom Hub remains open in the exact same state after closing Details');
 });
+
+test('Home (Voltar a jogar): never duplicates games from virtual "all" (TODOS) shelf and opens Perfil instead of direct launch misclick', () => {
+  const escSrc = fs.readFileSync(path.join(ROOT, 'renderer/fork/util/esc.js'), 'utf8');
+  const recompSrc = fs.readFileSync(path.join(ROOT, 'renderer/fork/layouts/recomp-hub.js'), 'utf8');
+
+  let renderedHtml = '';
+  let launchedCount = 0;
+  let detailsOpenedFor = '';
+
+  const fakeMain = {
+    isConnected: true,
+    get innerHTML() { return renderedHtml; },
+    set innerHTML(v) { renderedHtml = String(v || ''); },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {}
+  };
+
+  const gGoldenEye = { id: 'n64:goldeneye', title: '007 - GoldenEye' };
+  const gDressmaker = { id: 'pc:steam_100', title: 'Dressmaker', source: 'steam' };
+  const n64Shelf = { id: 'n64', name: 'Nintendo 64', games: [gGoldenEye] };
+  const steamShelf = { id: 'steam', name: 'Steam', _realShelf: { id: 'pc', name: 'PC', games: [gDressmaker] }, games: [gDressmaker] };
+  const virtualAllShelf = { id: 'all', name: 'Toda a Biblioteca', games: [gGoldenEye, gDressmaker] };
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    document: { body: { contains: () => true } },
+    boxshelf: { fork: {} }
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(escSrc, sandbox);
+  vm.runInNewContext(recompSrc, sandbox);
+
+  const mockCtx = {
+    getStorePlatforms: () => [virtualAllShelf, n64Shelf, steamShelf],
+    getShelves: () => [n64Shelf, steamShelf],
+    getPlatformMeta: () => ({
+      all: { name: 'Toda a Biblioteca', short: 'TODOS' },
+      n64: { name: 'Nintendo 64', short: 'N64' },
+      steam: { name: 'Steam', short: 'STEAM' }
+    }),
+    getGameStats: () => ({
+      'n64:goldeneye': { lastMs: Date.now() - 1000, totalSec: 900, sessions: 2 },
+      'pc:steam_100': { lastMs: Date.now() - 5000, totalSec: 3600, sessions: 4 }
+    }),
+    getConfig: () => ({ ui: { favorites: ['n64:goldeneye'] } }),
+    getCoverUrl: () => 'bsfile://cover/x.jpg',
+    launchGame: () => { launchedCount++; },
+    openDetails: g => { detailsOpenedFor = g.id; }
+  };
+
+  sandbox.FORK_LAYOUT_RECOMP_HUB.renderModuleInto(fakeMain, 'home', mockCtx);
+
+  // 1. Virtual 'all' (TODOS) badge NEVER appears in Voltar a jogar / Favoritos / Recentes
+  assert.equal(renderedHtml.includes('>TODOS<'), false, 'Virtual TODOS shelf is excluded from Home game strips');
+
+  // 2. Each game appears once per strip (not twice in Voltar a jogar!)
+  const continueStripMatch = /id="rcStrip-continue">([\s\S]*?)<\/div>\s*<\/section>/.exec(renderedHtml);
+  assert.ok(continueStripMatch, 'Voltar a jogar strip rendered');
+  const goldenEyeOccurrences = (continueStripMatch[1].match(/data-gid="n64:goldeneye"/g) || []).length;
+  const dressmakerOccurrences = (continueStripMatch[1].match(/data-gid="pc:steam_100"/g) || []).length;
+  assert.equal(goldenEyeOccurrences, 1, '007 - GoldenEye appears exactly once in Voltar a jogar');
+  assert.equal(dressmakerOccurrences, 1, 'Dressmaker appears exactly once in Voltar a jogar');
+
+  // 3. Hero banner only offers "Ver Perfil do Jogo" (no direct play misclick, no Memory Card or Fixar clutter)
+  assert.equal(renderedHtml.includes('data-hact="play"'), false, 'No direct Play CTA on Home Hero');
+  assert.equal(renderedHtml.includes('data-hact="save"'), false, 'Memory Card action moved exclusively inside Perfil do Jogo');
+  assert.equal(renderedHtml.includes('data-hact="fav"'), false, 'Favorite action moved exclusively inside Perfil do Jogo');
+  assert.equal(renderedHtml.includes('Ver Perfil do Jogo'), true, 'Single clean CTA opens Perfil do Jogo');
+  assert.equal(launchedCount, 0);
+  assert.equal(detailsOpenedFor, '');
+});

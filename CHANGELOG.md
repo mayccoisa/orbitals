@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.3.1] - 2026-11-21
+
+### Melhorias & Correções
+- **Memory Card com Detecção Completa de Jogos Steam, Não-Steam e SaveVault:**
+  - Agora detecta automaticamente seus saves da **Steam** (`userdata/<uid>/<appId>`), **Jogos Não-Steam / Locais / Epic / GOG** (`Saved Games`, `My Games`, `AppData`, pastas portáteis) e todo o acervo do **SaveVault / Ludusavi** (`mapping.yaml`), além dos emuladores de console.
+  - Adicionados filtros rápidos por categoria (**Todos**, **Steam**, **Não-Steam & Locais**, **Consoles**), busca instantânea, capas reais nos blocos 3D e tamanho ativo em disco.
+- **Tela de Configurações no Estilo Steam Big Picture / SteamOS:** barra lateral escura com indicador azul luminoso, divisores limpos, categorias em português (com **Sistema** no topo) e cartões retangulares individuais por opção.
+- **Início & Voltar a Jogar Sem Duplicatas nem Cliques Acidentais:**
+  - Corrigida a duplicação de jogos com selo `TODOS` na faixa **Voltar a jogar**, **Favoritos** e **Destaques**.
+  - Removido o disparo direto de jogo ao clicar nos cards de **Voltar a jogar** e movidas as ações de **Favoritar** e **Memory Card** exclusivamente para dentro do **Perfil do Jogo**, evitando aberturas por engano.
+
 ## [1.3.0] - 2026-11-21
 
 ### Destaques

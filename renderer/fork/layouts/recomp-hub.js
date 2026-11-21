@@ -63,13 +63,17 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   };
 
   function allGamesFlat() {
-    const shelves = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && Array.isArray(s.games)));
+    const rawShelves = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []));
+    // Exclude virtual aggregate shelves ('all' = TODOS, 'home') so games never appear duplicated in Voltar a jogar / Hero
+    const shelves = (rawShelves || []).filter(s => s && s.id !== 'home' && s.id !== 'all' && Array.isArray(s.games));
     const meta = ctx.getPlatformMeta() || {};
+    const seenIds = new Set();
     const out = [];
     for (const sh of shelves) {
       const m = meta[sh.id] || { name: sh.name, short: sh.name };
       for (const g of sh.games) {
-        if (!g || !g.id || g.kind === 'random') continue;
+        if (!g || !g.id || g.kind === 'random' || seenIds.has(g.id)) continue;
+        seenIds.add(g.id);
         out.push({ g, sh: sh._realShelf || sh, platId: sh.id, sysName: m.name || sh.name, sysShort: m.short || sh.name });
       }
     }
@@ -295,14 +299,11 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           <div class="rc-hero-sub">${playLineHtml}</div>
           <p class="rc-hero-desc">${esc((g.info && g.info.overview) || `Pronto para jogar no ${h.sysName} diretamente do seu Hub.`)}</p>
           <div class="rc-hero-actions">
-            <button type="button" class="rc-cta-primary" data-hact="play">▶ Jogar</button>
-            <button type="button" class="rc-cta-ghost" data-hact="details">Detalhes</button>
-            <button type="button" class="rc-cta-ghost" data-hact="save">Memory Card</button>
-            <button type="button" class="rc-cta-ghost" data-hact="fav">${h.isFav ? '★ Fixado' : '☆ Fixar'}</button>
+            <button type="button" class="rc-cta-primary" data-hact="details">Ver Perfil do Jogo</button>
           </div>
         </div>
 
-        ${cov ? `<div class="rc-hero-cover"><div class="rc-hero-cover-in"><img src="${esc(cov)}" alt="${esc(g.title)}"></div></div>` : '<div></div>'}
+        ${cov ? `<div class="rc-hero-cover" data-hact="details" style="cursor:pointer" title="Abrir Perfil de ${esc(g.title)}"><div class="rc-hero-cover-in"><img src="${esc(cov)}" alt="${esc(g.title)}"></div></div>` : '<div></div>'}
       </section>
     `;
   }
@@ -334,19 +335,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       });
     });
     heroEl.querySelectorAll('[data-hact]').forEach(b => {
-      b.addEventListener('click', async () => {
-        const a = b.dataset.hact;
-        if (a === 'play') ctx.launchGame(h.g, h.sh);
-        else if (a === 'details') ctx.openDetails(h.g, h.sh);
-        else if (a === 'save') {
-          if (ctx && ctx.openTool) ctx.openTool('memcard');
-          else if (window.FORK_MEMORY_CARD && window.FORK_MEMORY_CARD.openModal) window.FORK_MEMORY_CARD.openModal();
-        }
-        else if (a === 'fav' && ctx.toggleFavorite) {
-          ctx.toggleFavorite(h.g.id);
-          if (rerenderFn) rerenderFn();
-          else render();
-        }
+      b.addEventListener('click', () => {
+        if (b.dataset.hact === 'details') ctx.openDetails(h.g, h.sh);
       });
     });
   }
@@ -864,10 +854,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         const item = byId.get(card.dataset.gid);
         if (item) ctx.openDetails(item.g, item.sh);
       });
-      card.addEventListener('dblclick', () => {
-        const item = byId.get(card.dataset.gid);
-        if (item) ctx.launchGame(item.g, item.sh);
-      });
     });
 
     bindNewsEvents(mainEl, rerender);
@@ -980,7 +966,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     root.querySelectorAll('[data-pin]').forEach(btn => {
       btn.addEventListener('click', () => {
         const item = byId.get(btn.dataset.pin);
-        if (item) ctx.launchGame(item.g, item.sh);
+        if (item) ctx.openDetails(item.g, item.sh);
       });
     });
 
@@ -1072,7 +1058,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       if (cur && cur.classList.contains('rc-card') && cur.dataset.gid) {
         const all = allGamesFlat();
         const item = all.find(x => x.g.id === cur.dataset.gid);
-        if (item) { ctx.launchGame(item.g, item.sh); return true; }
+        if (item) { ctx.openDetails(item.g, item.sh); return true; }
       }
       if (state.tab === 'home' && currentHeroList.length) {
         const h = currentHeroList[state.heroIdx];

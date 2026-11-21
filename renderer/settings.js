@@ -495,11 +495,11 @@ function regroup(S){
       ap&&ap.rows.length?M("Media apps","lib-apps","Stremio and Nuvio on the Media shelf.",ap.lead,whole("apps"),{keys:"stremio nuvio media apps",ns:true}):null,
       take("shelf","My shelves"),take("shelf","Console order"),take("art","Hidden games")];
     const mo=more("consoles",[take("consoles","Find emulators again"),take("consoles","RocketLauncher"),take("consoles","Start games through RocketLauncher"),take("consoles","Front end RocketLauncher is told"),take("display","Seamless play"),...rest("consoles")]);
-    out.push({g:"",id:"consoles",name:"Library",ic:"games",alias:["pc","custom","apps","library"],badge:(secOf("consoles")||{}).badge,dot:()=>attnList().some(x=>!x.tip)?"warn":null,
-      lead:"Your consoles, their emulators and your games: where Boxshelf finds them and what goes on the shelves.",rows:[...rows,mo].filter(Boolean)})}
+    out.push({g:"g1",id:"consoles",name:"Biblioteca & Jogos",ic:"games",alias:["pc","custom","apps","library"],badge:(secOf("consoles")||{}).badge,dot:()=>attnList().some(x=>!x.tip)?"warn":null,
+      lead:"Seus consoles, emuladores, lojas de PC e pastas monitoradas de jogos locais.",rows:[...rows,mo].filter(Boolean)})}
   // ---- Memory Card (PS2-inspired Save Vault) & Hub Cloud ----
-  {const mc=secOf("memcard");if(mc){out.push({...mc,g:""});mc.rows.forEach(r=>used.add(r))}}
-  {const hc=secOf("hubcloud");if(hc){out.push({...hc,g:""});hc.rows.forEach(r=>used.add(r))}}
+  {const mc=secOf("memcard");if(mc){out.push({...mc,g:"g1",name:"Memory Card (Saves)"});mc.rows.forEach(r=>used.add(r))}}
+  {const hc=secOf("hubcloud");if(hc){out.push({...hc,g:"g1",name:"Nuvem (Hub Cloud)"});hc.rows.forEach(r=>used.add(r))}}
   // ---- Look ----
   {const rows=[...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"),
       H("Motion & effects"),...all("perf","Performance","Reduce motion","Box shine")];
@@ -510,19 +510,11 @@ function regroup(S){
         M("Previews by console","pv-cons","Which games have a video, console trailer clips, and folders of your own videos.",pv.lead,pvMore,{keys:"video preview trailer clips console folder steam",ns:true,when:()=>gp("ui.previews")!=="off"}));
       rest("previews").forEach(r=>MORE["pv-cons"].rows.push(r))}
     const mo=more("display",[take("display","24-hour clock"),take("display","Screen & TV"),...rest("display"),...rest("perf")]);
-    out.push({g:"",id:"display",name:"Look",ic:"display",alias:["perf","performance","previews","videos","trailers"],lead:"How Boxshelf looks and moves: theme, size, clock, effects and video previews.",rows:[...rows,mo].filter(Boolean)})}
+    out.push({g:"g2",id:"display",name:"Exibição & Visual",ic:"display",alias:["perf","performance","previews","videos","trailers"],lead:"Tema, escala da interface, relógio, efeitos visuais e prévias em vídeo.",rows:[...rows,mo].filter(Boolean)})}
   // ---- Sound ----
   {const rows=all("sound","Interface sounds","Volume","Sound","Sound per console","Custom sounds","Menu music","Music volume","Next song");
     const mo=more("sound",[...all("sound","Boot sound","Boot screen length","Output device","Room tone & songs"),...rest("sound")]);
-    out.push({g:"",id:"sound",name:"Sound",ic:"sound",lead:"Interface sounds, menu music and songs.",rows:[...rows,mo].filter(Boolean)})} /* (beta.14: plain rows again; the drawn Sound page is gone) */
-  // ---- Box art & media ----
-  {const art=secOf("art"),rd=secOf("reading");
-    const rows=[take("art",r=>r.t==="head"&&r.text==="Box art")||H("Box art"),...all("art","Art Studio","Fetch box art for new games","Download missing art now","Download box art now"),
-      H("Manuals"),...all("art","Fetch manuals for new games","Get manuals","Download manuals now")]; /* (beta.14: Video previews moved to Look) */
-    if(rd)rows.push(H("Reading"),M("Magazines & guides","media-reading","The museum's reading corner: your magazines and strategy guides, and finding more on the Internet Archive.",rd.lead,whole("reading"),{keys:"magazines guides reading corner archive",ns:true}));
-    const mo=more("art",[...all("art","Make missing backs and spines","Only sure English manuals","Manuals by console","Art library folder"),...rest("art")]);
-    out.push({g:"",id:"art",name:"Box art & media",ic:"art",alias:["reading","magazines","guides","manuals"],dot:art&&art.dot,
-      lead:"Covers, manuals and magazines: where they come from and when they download.",rows:[...rows,mo].filter(Boolean)})}
+    out.push({g:"g2",id:"sound",name:"Áudio",ic:"sound",lead:"Sons de navegação da interface, música de fundo e dispositivo de saída.",rows:[...rows,mo].filter(Boolean)})} /* (beta.14: plain rows again; the drawn Sound page is gone) */
   // ---- Controls ----
   {const ph=secOf("phone");
     const rows=[dynOf("pad",0),...all("pad","Button prompts","Confirm button"),
@@ -531,7 +523,15 @@ function regroup(S){
       H("Leaving a game"),...all("pad","Quit combo","Buttons to hold","Home menu")];
     const mo=more("pad",[...all("pad","Scroll speed","Controller rumble","Wii remote","Home menu layout"),...rest("pad")]);
     if(ph)rows.push(H(""),M("Phone companion","pad-phone","Your phone as a remote and keyboard: browse, start a game, read its manual.",ph.lead,whole("phone"),{ns:true,keys:"phone mobile remote companion qr pair wifi app",dot:ph.dot}));
-    out.push({g:"",id:"pad",name:"Controls",ic:"pad",alias:["controller","phone"],lead:"Your controller, setting up emulators, and how to leave a game.",rows:[...rows,mo].filter(Boolean)})}
+    out.push({g:"g2",id:"pad",name:"Controle",ic:"pad",alias:["controller","phone"],lead:"Configuração do controle, atalhos em jogo (Home) e pareamento com celular.",rows:[...rows,mo].filter(Boolean)})}
+  // ---- Box art & media ----
+  {const art=secOf("art"),rd=secOf("reading");
+    const rows=[take("art",r=>r.t==="head"&&r.text==="Box art")||H("Box art"),...all("art","Art Studio","Fetch box art for new games","Download missing art now","Download box art now"),
+      H("Manuals"),...all("art","Fetch manuals for new games","Get manuals","Download manuals now")]; /* (beta.14: Video previews moved to Look) */
+    if(rd)rows.push(H("Reading"),M("Magazines & guides","media-reading","The museum's reading corner: your magazines and strategy guides, and finding more on the Internet Archive.",rd.lead,whole("reading"),{keys:"magazines guides reading corner archive",ns:true}));
+    const mo=more("art",[...all("art","Make missing backs and spines","Only sure English manuals","Manuals by console","Art library folder"),...rest("art")]);
+    out.push({g:"g3",id:"art",name:"Capas & Manuais",ic:"art",alias:["reading","magazines","guides","manuals"],dot:art&&art.dot,
+      lead:"Capas, contracapas, manuais digitais e revistas.",rows:[...rows,mo].filter(Boolean)})}
   // ---- Shelf & museum ----
   {const att=all("shelf","Attract mode","Attract mode starts after","Attract mode pace","Attract mode visits other consoles","Try attract mode");
     const rows=[H("Shelf"),openInto,...all("shelf","Surprise me","Emulator case"),
@@ -540,19 +540,20 @@ function regroup(S){
       take("shelf","Dim the screen after"),
       H("Museum"),...all("museum","Scene","Follow the time of day","Retro TV","Choose what's on","Walls, gallery & visits").map(mus)];
     const mo=more("shelf",[...all("museum","Fine-tune the light","TV set & sound").map(mus),take("shelf","Show the tour"),...rest("shelf"),...rest("museum").map(mus)]);
-    out.push({g:"",id:"shelf",name:"Shelf & museum",ic:"shelf",alias:["museum"],lead:"What the shelf does by itself, and the museum room.",rows:[...rows,mo].filter(Boolean)})}
+    out.push({g:"g3",id:"shelf",name:"Inicialização & Modo 3D",ic:"shelf",alias:["museum"],lead:"Visualização padrão ao iniciar, modo descanso e sala 3D.",rows:[...rows,mo].filter(Boolean)})}
   // ---- Accounts (as it was) ----
-  {const a=secOf("acct");if(a)out.push({...a,g:"",name:"Accounts"});if(a)a.rows.forEach(r=>used.add(r))}
-  // ---- System ----
+  {const a=secOf("acct");if(a)out.push({...a,g:"g3",name:"Contas & Integrações"});if(a)a.rows.forEach(r=>used.add(r))}
+  // ---- System (put at the very top of g1 just like Steam Big Picture!) ----
   {const rows=[dynOf("sys",0),...all("sys",r=>r.t==="toggle"&&/^Start Boxshelf/.test(r.label||""),"Use Boxshelf as the Home screen","Exit to the device's home screen"),
       M("Kid mode","sys-kid","A PIN for Settings, and only the shelves you choose.","Kid mode keeps Settings, hiding, renaming, box art and Exit behind a PIN, and shows only the shelves you tick. Playing, Details, manuals and the museum work as usual.",[{t:"dyn",fn:kidRows}],
         {ns:true,keys:"kid mode child children parental lock pin guest family",btn:()=>{const k=cfg.ui&&cfg.ui.kid;return k&&k.on?"On":"Off"}}),
-      H("Updates"),...all("sys","Beta updates","Check for new betas","What's new","Undo the update's settings changes"),
-      H("Help"),...all("sys","Report a problem","Report a bug online","Smoothness test"),
-      H("Your settings"),...all("sys","Back up settings","Include keys and passwords","Restore settings")];
+      H("Atualizações"),
+      A("Atualizações do Meu Hub",()=>{const st=window.FORK_UPDATER&&window.FORK_UPDATER.getState();return st&&st.hasUpdate?`Atualizar v${st.latestVersion}`:"Verificar atualizações"},"Verifica novas releases oficiais no repositório do Meu Hub, exibe as novidades e atualiza automaticamente.",()=>{if(window.FORK_UPDATER){const cur=window.FORK_UPDATER.getState();window.FORK_UPDATER.openModal({checkNow:!(cur&&cur.hasUpdate)})}},{ns:true,keys:"atualizar update versao release meu hub",sub:()=>{const st=window.FORK_UPDATER&&window.FORK_UPDATER.getState();return {text:st&&st.hasUpdate?`Nova versão v${st.latestVersion} disponível`:`Atualizado (versão atual v${(st&&st.currentVersion)||info.version||"1.3.0"})`,cls:st&&st.hasUpdate?"warn":"ok"}}}),
+      H("Ajuda & Diagnóstico"),...all("sys","Report a problem","Report a bug online","Smoothness test"),
+      H("Backup de Configurações"),...all("sys","Back up settings","Include keys and passwords","Restore settings")];
     const quit=take("sys","Quit Boxshelf");
     const mo=more("sys",[...all("sys","Advanced","About"),...rest("sys")]);
-    out.push({g:"",id:"sys",name:"System",ic:"sys",alias:["system","startup"],lead:"Updates, help, and your settings themselves.",rows:[...rows,mo,quit?H(""):null,quit].filter(Boolean)})}
+    out.unshift({g:"g1",id:"sys",name:"Sistema",ic:"sys",alias:["system","startup"],lead:"Inicialização com o Windows, atualizações do Meu Hub e configurações do sistema.",rows:[...rows,mo,quit?H(""):null,quit].filter(Boolean)})}
   // ---- anything not placed (a section this list doesn't know): kept as its own tab ----
   for(const s of S)if(s&&!["consoles","memcard","hubcloud","pc","custom","apps","display","perf","sound","art","previews","reading","pad","phone","shelf","museum","acct","sys"].includes(s.id))out.push({...s,g:""});
   // the old tabs that became a page of their own: their deep links open that page
@@ -2753,14 +2754,14 @@ function fit(){if(!stage)return;const u=[1,1.15,1.3].includes(+gp("ui.uiScale"))
 let sideNavs=[],sideSig="";
 // written only when it changes (it ran on every move: a new search box each time, and the sidebar laid out again)
 function renderSearchBox(){const sb=E.side.querySelector(".bss-search");if(!sb)return;const cn="bss-search"+(focus==="search"?" cur":"")+(results&&focus!=="side"?" typing":"");if(sb.className!==cn)sb.className=cn;
-  const h=(query?`<span class="q">${esc(query)}</span>`:`<span class="ph">Search settings</span>`)+'<span class="caret"></span>'+(device==="pad"?`<span class="kb">${viewWord()}</span>`:'<span class="kb">type</span>');if(sb._h!==h){sb._h=h;sb.innerHTML=svg("search")+h}}
+  const h=(query?`<span class="q">${esc(query)}</span>`:`<span class="ph">Buscar opção…</span>`)+'<span class="caret"></span>'+(device==="pad"?`<span class="kb">${viewWord()}</span>`:'<span class="kb">buscar</span>');if(sb._h!==h){sb._h=h;sb.innerHTML=svg("search")+h}}
 function renderSide(){
-  if(sideSig!==SECTIONS.map(s=>s.id).join()){sideSig=SECTIONS.map(s=>s.id).join();E.side.innerHTML='<div class="bss-brand">SETTINGS</div>';
+  if(sideSig!==SECTIONS.map(s=>s.id).join()){sideSig=SECTIONS.map(s=>s.id).join();E.side.innerHTML='<div class="bss-brand">CONFIGURAÇÕES</div>';
     const sb=document.createElement("div");sb.className="bss-search";sb.onclick=()=>{if(edit)commitEdit();openSearch(device==="pad"||!!(window.bsPlatform&&bsPlatform.os==="android"))};E.side.append(sb);
-    let g="";sideNavs=SECTIONS.map((s,i)=>{if(s.g!==g){g=s.g;E.side.insertAdjacentHTML("beforeend",`<div class="bss-grp">${esc(g)}</div>`)}
+    let g=SECTIONS[0]?SECTIONS[0].g:"";sideNavs=SECTIONS.map((s,i)=>{if(s.g!==g){g=s.g;E.side.insertAdjacentHTML("beforeend",`<div class="bss-grp bss-sep"></div>`)}
       const n=document.createElement("div");n.className="bss-nav";n.innerHTML=svg(s.ic)+`<span>${esc(s.name)}</span><span class="badge"></span>`;
       n.onclick=()=>{if(edit)commitEdit();if(results){results=null;query="";closeOsk();preSearch=null}goSec(i);focus="page";rowI=0;render()};E.side.append(n);return n});
-    E.side.insertAdjacentHTML("beforeend",`<div class="bss-ver">Boxshelf ${esc(info.version||"")}</div>`)}
+    E.side.insertAdjacentHTML("beforeend",`<div class="bss-ver">Meu Hub v${esc((window.FORK_UPDATER&&window.FORK_UPDATER.getState().currentVersion)||info.version||"")}</div>`)}
   renderSearchBox();renderSubnav();
   SECTIONS.forEach((s,i)=>{const n=sideNavs[i];if(!n)return;n.classList.toggle("on",!results&&i===secI);n.classList.toggle("cur",focus==="side"&&!results&&i===secI);
     const b=n.lastChild,badge=s.badge?s.badge():"",dot=s.dot?s.dot():null;
@@ -2816,7 +2817,7 @@ const sameRow=(a,b)=>a===b||!!(a&&b&&a.path&&a.t===b.t&&a.path===b.path);
 function renderPage(){
   const s=sec(),pageKey=(results?"r":secI)+"|"+(sub?sub.kind+(sub.id||""):""),shownRows=s.rows.filter(shown);
   const sig=pageKey+"|"+(results?query:"")+"|"+shownRows.map(r=>r.t+":"+(r.label||(typeof r.text==="string"?r.text:"")||"")).join("\u0001")+"|"+(edit?focus+":"+edit.row.label:"");
-  E.crumb.textContent=results?"Search":sub?crumbOf(sub):s.g;if(E.title.textContent!==s.name)E.title.textContent=s.name;E.lead.textContent=s.lead||"";
+  E.crumb.textContent=results?"Busca":sub?crumbOf(sub):"";if(E.title.textContent!==s.name)E.title.textContent=s.name;E.lead.textContent=s.lead||"";
   let jump=false;
   if(sig!==listSig){const newPage=pageKey!==listPage;listSig=sig;listPage=pageKey;rowEls=[];gridEl=null;jump=newPage;const list=E.list;list.innerHTML="";
     E.hl=document.createElement("div");E.hl.className="bss-hl jump";list.append(E.hl);let k=0;

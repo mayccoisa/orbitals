@@ -221,7 +221,8 @@ async function guideHubContext() {
 
 function registerIpc() {
   const { handle, shell } = deps;
-  const vaultList = () => saveVault.listAll(deps.getCfg());
+  const curShelves = () => (lastShelves.length ? lastShelves : ((deps.getLastLib && deps.getLastLib()) || []));
+  const vaultList = force => saveVault.listAll(deps.getCfg(), curShelves(), { force: !!force });
 
   // activity
   handle('fork:activity:summary', () => activity.summary());
@@ -281,32 +282,32 @@ function registerIpc() {
   });
 
   // save vault
-  handle('fork:savevault:list', () => vaultList());
+  handle('fork:savevault:list', o => vaultList(!!obj(o).force));
   handle('fork:savevault:pickAndRegister', async o => {
     o = obj(o);
     if (!o.id) throw new Error('Jogo não informado.');
     const dir = await pickFolder(`Selecione a pasta de saves de ${str(o.title, 160) || 'seu jogo'}`);
     if (!dir) return { ok: false, canceled: true };
     const entry = await saveVault.registerEntry({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: dir, autoBackup: !!o.autoBackup });
-    return { ok: true, entry, list: await vaultList() };
+    return { ok: true, entry, list: await vaultList(false) };
   });
-  handle('fork:savevault:toggleAuto', async o => ({ ok: await saveVault.toggleAutoBackup(str(obj(o).id), !!obj(o).enabled, deps.getCfg()), list: await vaultList() }));
+  handle('fork:savevault:toggleAuto', async o => ({ ok: await saveVault.toggleAutoBackup(str(obj(o).id), !!obj(o).enabled, deps.getCfg(), curShelves()), list: await vaultList(false) }));
   handle('fork:savevault:backup', async o => {
     o = obj(o);
-    const res = await saveVault.backupNow({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: str(o.savePath), note: str(o.note, 120), cfg: deps.getCfg() });
-    return { ...res, list: await vaultList() };
+    const res = await saveVault.backupNow({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: str(o.savePath), note: str(o.note, 120), cfg: deps.getCfg(), shelves: curShelves() });
+    return { ...res, list: await vaultList(false) };
   });
   handle('fork:savevault:restore', async o => {
-    const res = await saveVault.restoreSnapshot({ id: str(obj(o).id), zipPath: str(obj(o).zipPath) }, p => shell.trashItem(p));
-    return { ...res, list: await vaultList() };
+    const res = await saveVault.restoreSnapshot({ id: str(obj(o).id), zipPath: str(obj(o).zipPath), cfg: deps.getCfg(), shelves: curShelves() }, p => shell.trashItem(p));
+    return { ...res, list: await vaultList(false) };
   });
   handle('fork:savevault:delete', async o => {
     const res = await saveVault.deleteSnapshot({ zipPath: str(obj(o).zipPath) }, p => shell.trashItem(p));
-    return { ...res, list: await vaultList() };
+    return { ...res, list: await vaultList(false) };
   });
   handle('fork:savevault:openPath', async o => {
     const target = str(obj(o).target);
-    if (!(await saveVault.isOpenable(target, deps.getCfg()))) throw new Error('Pasta não permitida.');
+    if (!(await saveVault.isOpenable(target, deps.getCfg(), curShelves()))) throw new Error('Pasta não permitida.');
     await openSafely(target);
     return { ok: true };
   });

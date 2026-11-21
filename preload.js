@@ -283,7 +283,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     platformMetaClearImage: (systemId, slot) => call('fork:platformMeta:clearImage', { systemId: String(systemId || ''), slot: String(slot || 'card') }),
     openPlatformArtDir: () => call('fork:platformMeta:openArtDir'),
     newsGet: o => call('fork:news:get', o || {}),
-    saveVaultList: () => call('fork:savevault:list'),
+    saveVaultList: o => call('fork:savevault:list', o || {}),
     saveVaultPickAndRegister: o => call('fork:savevault:pickAndRegister', o || {}),
     saveVaultToggleAuto: (id, enabled) => call('fork:savevault:toggleAuto', { id: String(id || ''), enabled: !!enabled }),
     saveVaultBackup: o => call('fork:savevault:backup', o || {}),

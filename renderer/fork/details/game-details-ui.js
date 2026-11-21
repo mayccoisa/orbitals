@@ -793,6 +793,10 @@ window.FORK_GAME_DETAILS = (() => {
       }
 
       modal.querySelector('[data-fgd="memcard"]').addEventListener('click', () => {
+        if (window.FORK_MEMORY_CARD && window.FORK_MEMORY_CARD.openForGame) {
+          window.FORK_MEMORY_CARD.openForGame(game.id, game.title);
+          return;
+        }
         window.FORK_MODAL.close(back);
         if (ctx && ctx.openTool) ctx.openTool('memcard');
         else if (window.FORK_HUB && window.FORK_HUB.openTool) window.FORK_HUB.openTool('memcard');

@@ -153,6 +153,87 @@ test('savevault: registers save folder, zips backup, restores with safety backup
   }
 });
 
+test('savevault: auto-discovers Steam userdata, Non-Steam Local game saves, and SaveVault (Ludusavi) mapping.yaml backups', async () => {
+  const dir = mkTempDir();
+  const dataDir = path.join(dir, 'vault-data');
+  const fakeSteam = path.join(dir, 'Steam');
+  const steamSaveDir = path.join(fakeSteam, 'userdata', '12345678', '1091500', 'remote');
+  const localGameDir = path.join(dir, 'LocalGames', 'Hollow Knight');
+  const localSaveDir = path.join(localGameDir, 'saves');
+  const fakeLudusavi = path.join(dir, 'ludusavi-backup');
+  const ludGameDir = path.join(fakeLudusavi, 'Avowed');
+  const liveAvowedSaveDir = path.join(dir, 'SavedGames', 'Avowed');
+
+  try {
+    fs.mkdirSync(steamSaveDir, { recursive: true });
+    fs.writeFileSync(path.join(steamSaveDir, 'autosave.dat'), 'STEAM_SAVE_DATA');
+
+    fs.mkdirSync(localSaveDir, { recursive: true });
+    fs.writeFileSync(path.join(localSaveDir, 'user1.dat'), 'LOCAL_SAVE_DATA');
+
+    fs.mkdirSync(liveAvowedSaveDir, { recursive: true });
+    fs.writeFileSync(path.join(liveAvowedSaveDir, 'slot0.sav'), 'AVOWED_LIVE');
+
+    fs.mkdirSync(ludGameDir, { recursive: true });
+    const normSlash = path.join(liveAvowedSaveDir, 'slot0.sav').replace(/\\/g, '/');
+    fs.writeFileSync(path.join(ludGameDir, 'mapping.yaml'), [
+      '---',
+      'name: Avowed',
+      'drives:',
+      '  drive-C: "C:"',
+      'backups:',
+      '  - name: "."',
+      '    when: "2026-11-20T12:00:00Z"',
+      '    files:',
+      `      "${normSlash}":`,
+      '        size: 11'
+    ].join('\n'), 'utf8');
+
+    savevault.init({ userDataDir: dataDir, ludusaviDir: fakeLudusavi });
+
+    const shelves = [
+      {
+        id: 'pc',
+        name: 'Steam',
+        games: [
+          { id: 'pc:steam_1091500', title: 'Cyberpunk 2077', source: 'steam', art: { front: 'bsfile://cover/cp.jpg' } },
+          { id: 'pc:epic_avowed', title: 'Avowed', source: 'epic', art: { front: 'bsfile://cover/avowed.jpg' } }
+        ]
+      },
+      {
+        id: 'local',
+        name: 'Jogos Locais',
+        games: [
+          { id: 'local:hollow', title: 'Hollow Knight', source: 'local', dir: localGameDir, art: { front: 'bsfile://cover/hk.jpg' } }
+        ]
+      }
+    ];
+
+    const res = await savevault.listAll({ steam: { path: fakeSteam } }, shelves, { force: true });
+    const byId = new Map(res.entries.map(e => [e.id, e]));
+
+    // 1. Steam game auto-detected via userdata/<uid>/<appid>
+    assert.ok(byId.has('pc:steam_1091500'), 'Steam game detected');
+    assert.equal(byId.get('pc:steam_1091500').systemId, 'steam');
+    assert.equal(byId.get('pc:steam_1091500').storeKind, 'steam');
+    assert.ok(byId.get('pc:steam_1091500').liveBytes > 0);
+
+    // 2. Non-Steam Epic game matched with SaveVault / Ludusavi mapping.yaml
+    assert.ok(byId.has('pc:epic_avowed'), 'SaveVault Epic game matched');
+    assert.equal(byId.get('pc:epic_avowed').systemId, 'epic');
+    assert.equal(byId.get('pc:epic_avowed').storeKind, 'nonsteam');
+    assert.equal(byId.get('pc:epic_avowed').snapshots.length, 1);
+
+    // 3. Non-Steam Local game detected via portable saves folder
+    assert.ok(byId.has('local:hollow'), 'Local game saves detected');
+    assert.equal(byId.get('local:hollow').systemId, 'local');
+    assert.equal(byId.get('local:hollow').storeKind, 'nonsteam');
+  } finally {
+    savevault.init({ ludusaviDir: undefined });
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 
 const { createCapturesManager } = require('../../main/fork/captures');
 const { createLocalLibraryManager } = require('../../main/fork/local-library');
