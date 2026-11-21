@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.1.1] - 2026-11-21
+
+### Correções & Melhorias
+- **Inicialização Automática com o Windows Corrigida:** o atalho de inicialização (`Startup\Meu Hub.lnk`) agora aponta diretamente para o executável nativo do **Meu Hub** (`electron.exe`) sem depender de `npm` global no `PATH` nem abrir janela de terminal minimizada.
+- **Migração Automática de Atalho Legado:** instalações em pasta que possuíam o atalho antigo `Boxshelf.lnk` são migradas automaticamente na abertura para o novo `Meu Hub.lnk`.
+- **Scripts de Inicialização Independentes:** os atalhos `.bat` do projeto agora iniciam o `electron.exe` diretamente quando `node_modules` já está presente, com suporte automático ao Node portátil.
+
 ## [1.1.0] - 2026-11-21
 
 ### Destaques
