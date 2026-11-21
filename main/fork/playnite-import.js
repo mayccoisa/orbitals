@@ -28,7 +28,7 @@ function findGameActivityInside(rootDir) {
   for (const ed of edDirs) {
     if (!isDir(ed)) continue;
     let entries = [];
-    try { entries = fs.readdirSync(ed, { withFileTypes: true }); } catch {}
+    try { entries = fs.readdirSync(ed, { withFileTypes: true }); } catch { /* no ExtensionsData here */ }
     for (const e of entries) {
       if (!e.isDirectory()) continue;
       const cand = path.join(ed, e.name, 'GameActivity');
@@ -219,7 +219,7 @@ async function importFromPlaynite(opts = {}) {
   // 1) Read rich per-session JSONs from playnite-gameactivity-plugin (works even while Playnite is open!)
   if (gaDir && isDir(gaDir)) {
     let files = [];
-    try { files = fs.readdirSync(gaDir).filter(f => /\.json$/i.test(f)); } catch {}
+    try { files = fs.readdirSync(gaDir).filter(f => /\.json$/i.test(f)); } catch { /* no GameActivity folder */ }
     for (const file of files) {
       let data = null;
       try { data = JSON.parse(fs.readFileSync(path.join(gaDir, file), 'utf8')); } catch { continue; }

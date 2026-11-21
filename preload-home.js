@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('home', {
   onPaused: fn => ipcRenderer.on('home:paused', (e, p) => fn(p)),
   // (beta.14) Achievements: the item joins the open menu when main knows the game has some; the list, read-only
   onAch: fn => ipcRenderer.on('home:ach', (e, d) => fn(d)),
-  achList: force => ipcRenderer.invoke('home:achList', !!force).then(r => { if (r && r.ok) return r.data; throw new Error((r && r.error) || 'Não foi possível carregar as conquistas.'); }),
+  achList: force => ipcRenderer.invoke('home:achList', !!force).then(r => { if (r && r.ok) return r.data; throw new Error((r && r.error) || 'The achievements did not load.'); }),
   act: action => ipcRenderer.send('home:act', String(action)),
 
   // [FORK] System Guide APIs (Audio, Bluetooth, Wi-Fi, FPS Ctrl+O, Captures, Telemetry, Pause, Controllers)

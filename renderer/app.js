@@ -1425,7 +1425,7 @@ function noteClose(run){const el=NOTE.el;if(!el)return;NOTE.el=null;NOTE.btns=[]
   if(NOTE.queue.length){clearTimeout(NOTE.t);NOTE.t=setTimeout(noteNext,900)}}
 // a newer version on GitHub (main/updates.js): its highlights and the way to its notes, once per version
 /* (beta.14) a Boxshelf that can update itself (main/updateflow.js) offers Update now first, then What's new */
-async function noteUpdate(r){if(!r||!r.newer||!r.latest)return;let seen="";try{seen=localStorage.getItem("updateSeen")||""}catch{}if(seen===r.latest)return;
+async function noteUpdate(r){if(window.FORK_UPDATER)return; /* [FORK] Meu Hub checks & installs its own releases exclusively via FORK_UPDATER */if(!r||!r.newer||!r.latest)return;let seen="";try{seen=localStorage.getItem("updateSeen")||""}catch{}if(seen===r.latest)return;
   const hl=mdBullets(r.notes).slice(0,3),notes=()=>{if(window.Setup)Setup.open({page:"whatsnew"})};let can=false;try{const i=api.updateInfo&&!ANDROID?await api.updateInfo():null;can=!!(i&&i.support)}catch{}
   noteShow({seen:()=>{try{localStorage.setItem("updateSeen",r.latest)}catch{}},kick:"Update available",title:`Boxshelf ${r.latest} is out`,sub:hl.length?"":can?"Update now downloads it and restarts into it. Your setup stays as it is.":"A new version is ready to download.",items:hl,
     primary:can?["Update now",()=>updNow()]:["See what's new",notes],secondary:can?["What's new",notes]:["Later",null]})}
@@ -1437,7 +1437,7 @@ if(api&&api.onUpdateState&&!ANDROID)api.onUpdateState(s=>{if(!s)return;
     primary:[s.selfRestart===false?"Close to update":"Restart to update",()=>Promise.resolve(api.updateInstall()).catch(e=>toast(e.message||String(e)))],secondary:["Later",null]});
   else if(s.state==="error"&&s.error&&!(window.Settings&&Settings.isOpen&&Settings.isOpen()))toast(s.error)});
 // the first start of a new version: its highlights, once (a fresh install just remembers the version)
-function wnCheck(n=0){if(!cfgInfo||!cfgInfo.config){if(n<20)setTimeout(()=>wnCheck(n+1),1500);return}const v=appVer(),ui=cfgInfo.config.ui;if(!v||ui.lastSeenVersion===v)return;
+function wnCheck(n=0){if(window.FORK_UPDATER)return; /* [FORK] Meu Hub manages its own release changelog */if(!cfgInfo||!cfgInfo.config){if(n<20)setTimeout(()=>wnCheck(n+1),1500);return}const v=appVer(),ui=cfgInfo.config.ui;if(!v||ui.lastSeenVersion===v)return;
   if(!/\d/.test(v))return; /* (a build without a version number, like the Android one's "Android") */const first=!cfgInfo.config.setupDone;if(first){uiSet("lastSeenVersion",v);return}
   /* (beta.14) the versions since the last one seen; none of them (the same release's next test build, or no last one): this one's */
   const prev=ui.lastSeenVersion||"";let L=prev&&wnBase(prev)!==wnBase(v)?wnSince(prev,v):[];if(!L.length){const e=wnEntry(v);if(e)L=[e]}
@@ -4048,6 +4048,7 @@ api.onShelfMenu&&api.onShelfMenu(d=>{
   if(a==="layouts"){if(window.FORK_HUB)FORK_HUB.openLayoutSwitcher();return} // [FORK]
   if(a==="captures"){if(window.FORK_HUB)FORK_HUB.openTool("captures");return} // [FORK]
   if(a==="activity"){if(window.FORK_HUB)FORK_HUB.openTool("activity");return} // [FORK]
+  if(a==="check-updates"){if(window.FORK_UPDATER)window.FORK_UPDATER.openModal({checkNow:true});return} // [FORK]
   if(typeof a==="string"&&a.startsWith("play:")){if(window.FORK_HUB&&FORK_HUB.launchById)FORK_HUB.launchById(a.slice(5));return} // [FORK]
   if(a==="shelfhome"){const i=shelves.indexOf(HOME);if(i>=0&&i!==sysIdx)setSystem(i);else if(i<0)toast("Play something or ♥ a game to fill your Home shelf")}
   if(a==="museum"||a==="settings")qmClose(true);
@@ -5503,6 +5504,8 @@ window.BS_FORK_BRIDGE={
   isGuideBlocked:()=>forkGuideOpen||mode==="homemenu"||performance.now()<forkGuideShieldUntil,
   rescanLibrary:()=>refresh(true)
 };
+// [FORK] hand-offs to the shelf (Play, Details, Settings, focus a game) close every fork modal first, so the upstream screen gets the input
+if(window.FORK_MODAL)FORK_MODAL.guardHandoffs(window.BS_FORK_BRIDGE,["launchGame","openDetails","openSettings","focusShelfGame"]);
 
 // the faces the generated covers use (bundled in fonts/, linked from index.html) — so covers never bake in fallback fonts
 const ready=document.fonts&&document.fonts.load?Promise.all(["Lilita One","Bungee","Audiowide"].map(f=>document.fonts.load(`40px "${f}"`))):Promise.resolve();

@@ -136,7 +136,7 @@ test('savevault: registers save folder, zips backup, restores with safety backup
     fs.writeFileSync(path.join(saveDir, 'slot1.sav'), 'SAVE_V1');
 
     savevault.init({ userDataDir: dataDir });
-    savevault.registerEntry({ id: 'ps2:gow2', systemId: 'ps2', title: 'God of War II', savePath: saveDir, autoBackup: true });
+    await savevault.registerEntry({ id: 'ps2:gow2', systemId: 'ps2', title: 'God of War II', savePath: saveDir, autoBackup: true });
 
     const b1 = await savevault.backupNow({ id: 'ps2:gow2', note: 'Antes do chefe' });
     assert.equal(b1.ok, true);
@@ -157,7 +157,7 @@ test('savevault: registers save folder, zips backup, restores with safety backup
 const { createCapturesManager } = require('../../main/fork/captures');
 const { createLocalLibraryManager } = require('../../main/fork/local-library');
 
-test('captures: organizes screenshots & videos by alias/prefix/session and lists gallery', () => {
+test('captures: organizes screenshots & videos by alias/prefix/session and lists gallery', async () => {
   const dir = mkTempDir();
   const dataDir = path.join(dir, 'data');
   const srcDir = path.join(dir, 'src');
@@ -182,7 +182,7 @@ test('captures: organizes screenshots & videos by alias/prefix/session and lists
       getSessions: () => [],
       fileUrl: p => 'bsfile://local/' + encodeURIComponent(p)
     });
-    mgr.saveConfig({
+    await mgr.saveConfig({
       sourceFolders: srcDir,
       destinationFolder: destDir,
       folderPattern: '{Jogo}\\{Tipo}',
@@ -191,13 +191,13 @@ test('captures: organizes screenshots & videos by alias/prefix/session and lists
       moveFiles: true
     });
 
-    const org = mgr.organizeNow();
+    const org = await mgr.organizeNow();
     assert.equal(org.ok, true);
     assert.equal(org.moved, 2);
     assert.ok(fs.existsSync(path.join(destDir, 'Palworld', 'Screenshots', 'Palworld_2026-11-10_22-10-40.png')));
     assert.ok(fs.existsSync(path.join(destDir, 'Phantom Blade Zero', 'Videos', 'Phantom Blade Zero_2026-11-10_22-12-37.mp4')));
 
-    const gal = mgr.listGallery({ page: 1, pageSize: 12 });
+    const gal = await mgr.listGallery({ page: 1, pageSize: 12 });
     assert.equal(gal.totalImages, 1);
     assert.equal(gal.totalVideos, 1);
     assert.equal(gal.games.length, 2);
@@ -211,7 +211,7 @@ test('captures: organizes screenshots & videos by alias/prefix/session and lists
   }
 });
 
-test('local-library: scans with blacklist, imports with HD tag, checks integrity and relinks moved game', () => {
+test('local-library: scans with blacklist, imports with HD tag, checks integrity and relinks moved game', async () => {
   const dir = mkTempDir();
   const dataDir = path.join(dir, 'data');
   const mon1 = path.join(dir, 'GamesA');
@@ -226,17 +226,17 @@ test('local-library: scans with blacklist, imports with HD tag, checks integrity
 
     const mgr = createLocalLibraryManager({ dataDir });
     // Clear any seeded Playnite folders for isolated unit test
-    for (const p of mgr.getSummaryState().pastas.slice()) mgr.removeFolder(p);
-    mgr.addFolder(mon1);
-    mgr.addFolder(mon2);
-    mgr.setConfig({ tagDriveAsFeature: true });
+    for (const p of (await mgr.getSummaryState()).pastas.slice()) await mgr.removeFolder(p);
+    await mgr.addFolder(mon1);
+    await mgr.addFolder(mon2);
+    await mgr.setConfig({ tagDriveAsFeature: true });
 
-    const scan = mgr.scanNow();
+    const scan = await mgr.scanNow();
     assert.equal(scan.found.length, 1);
     assert.equal(scan.found[0].nome, 'Hades II');
     assert.ok(scan.found[0].caminhoExe.endsWith('Hades2.exe'));
 
-    const imp = mgr.importGames(scan.found);
+    const imp = await mgr.importGames(scan.found);
     assert.equal(imp.imported, 1);
     assert.equal(mgr.getShelfEntries().length, 1);
     assert.ok(mgr.getShelfEntries()[0].driveTag.startsWith('HD '));
@@ -245,17 +245,18 @@ test('local-library: scans with blacklist, imports with HD tag, checks integrity
     const movedDir = path.join(mon2, 'Hades II');
     fs.renameSync(gameDir, movedDir);
 
-    const integ = mgr.checkIntegrity();
+    const integ = await mgr.checkIntegrity();
     assert.equal(integ.broken.length, 1);
     assert.equal(integ.broken[0].folderMissing, true);
 
-    const lost = mgr.searchLostGames();
+    const lost = await mgr.searchLostGames();
     assert.equal(lost.items.length, 1);
     assert.equal(lost.items[0].status, 'Pronto para Relink');
 
-    const rel = mgr.relinkGames(lost.items);
+    const rel = await mgr.relinkGames(lost.items);
     assert.equal(rel.relinked, 1);
-    assert.equal(mgr.checkIntegrity().broken.length, 0);
+    assert.equal((await mgr.checkIntegrity()).broken.length, 0);
+    await mgr.flush();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

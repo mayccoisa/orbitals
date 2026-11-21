@@ -5,17 +5,24 @@ description: Como testar e verificar mudanças no fork do Boxshelf antes de dize
 
 # Testes e verificação
 
-## Comandos (Windows, Node portátil do projeto)
+## Comandos (Windows)
 ```powershell
-F:\Projetos\tools\node\node.exe --test tests/fork/activity.test.js
-F:\Projetos\tools\node\node.exe --check main.js
+node --test tests/fork/activity.test.js tests/fork/safety.test.js tests/fork/input.test.js tests/fork/wiring.test.js
+node --check main.js
 ```
-(Se `node` estiver no PATH, use `node` no lugar do caminho completo. `--test tests/fork/` como
-pasta não funciona nesta versão: passe os arquivos.)
+(Sem `node` no PATH, use o caminho do Node portátil da sua máquina no lugar de `node`. `--test tests/fork/` como
+pasta não funciona nesta versão: passe os arquivos. Um arquivo de teste novo entra nessa lista.)
+
+| Arquivo | Cobre |
+|---|---|
+| `activity.test.js` | atividade, metadados, notícias, Save Vault, capturas, biblioteca local, Guia/padwatch (abre PowerShell, ~30 s) |
+| `safety.test.js` | caminhos fora da raiz, restauração cancelada, escala (300 arquivos), relink/import recusados |
+| `input.test.js` | `FORK_MODAL` (inert, closeAll, hand-offs) e o clique fantasma do controle |
+| `wiring.test.js` | todo canal `fork:`/`guide:` usado nos preloads tem handler em `main/fork/index.js` |
 
 Para checar todos os arquivos do fork:
 ```powershell
-Get-ChildItem main/fork, renderer/fork -Recurse -Filter *.js | ForEach-Object { F:\Projetos\tools\node\node.exe --check $_.FullName }
+Get-ChildItem main/fork, renderer/fork -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
 ```
 
 ## O que todo módulo novo precisa testar

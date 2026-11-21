@@ -244,7 +244,7 @@ function openShelf(info) {
   log('home menu: open on the shelf'); return true;
 }
 
-const TOAST = { save: 'Estado salvo', load: 'Estado carregado', shot: 'Captura salva' };
+const TOAST = { save: 'State saved', load: 'State loaded', shot: 'Screenshot saved' };
 async function act(action) {
   if (shelf && !(session && session.open)) { shelf = null; padwatch.setMenu(false); hideWinSoon(260); log('home menu (shelf):', action); onShelf(action); return; }
   setTimeout(() => { if (!isOpen()) mouse(false); }, 180);
@@ -276,7 +276,7 @@ async function act(action) {
   const ok = keys.length ? await padwatch.sendKeys(keys) : true;
   if (ok && unpause && session) { session.paused = false; session.pauseMethod = null; } // only once the unpause key really went through
   const alive_ = win && !win.isDestroyed();
-  if (!ok && alive_ && (TOAST[action] || unpause)) { win.webContents.send('home:toast', TOAST[action] ? `Não foi possível ${action === 'shot' ? 'capturar a tela' : action === 'save' ? 'salvar o estado' : 'carregar o estado'}` : 'Não foi possível despausar o jogo'); hideWinSoon(2600); }
+  if (!ok && alive_ && (TOAST[action] || unpause)) { win.webContents.send('home:toast', TOAST[action] ? `Couldn't ${action === 'shot' ? 'take the screenshot' : action === 'save' ? 'save the state' : 'load the state'}` : `Couldn't unpause the game`); hideWinSoon(2600); }
   else if (TOAST[action] && alive_) { win.webContents.send('home:toast', TOAST[action] + (action !== 'shot' && k.slot ? ` · slot ${k.slot}` : '')); hideWinSoon(2300); }
   else hideWinSoon(400);
   log('home menu:', action);

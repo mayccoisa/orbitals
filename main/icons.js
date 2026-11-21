@@ -86,22 +86,26 @@ function cachedSync(exe) {
   return (out && fs.existsSync(out)) ? out : null;
 }
 
+// [FORK] background icon extraction for local games: async disk access (runs while the shelf is in use)
 async function fastExtract(exe, electronApp) {
-  const out = cachePathFor(exe);
-  if (!out) return null;
-  if (fs.existsSync(out)) return out;
+  if (!exe || !dir || process.platform !== 'win32') return null;
+  let st; try { st = await fs.promises.stat(exe); } catch { return null; }
+  const key = crypto.createHash('md5').update(exe.toLowerCase() + '|' + st.size + '|' + Math.floor(st.mtimeMs)).digest('hex').slice(0, 16);
+  const out = path.join(dir, `${path.basename(exe, path.extname(exe)).replace(/[^\w.-]+/g, '_')}-${key}.png`);
+  try { await fs.promises.access(out); return out; } catch { /* not cached yet */ }
   if (failed.has(out)) return null;
   if (!electronApp || typeof electronApp.getFileIcon !== 'function') return iconFor(exe);
   try {
-    fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.mkdir(dir, { recursive: true });
     const img = await electronApp.getFileIcon(exe, { size: 'large' });
     if (!img || img.isEmpty()) { failed.add(out); return null; }
     const buf = img.toPNG();
     if (!buf || !buf.length) { failed.add(out); return null; }
-    fs.writeFileSync(out, buf);
+    await fs.promises.writeFile(out, buf);
     return out;
-  } catch {
+  } catch (e) {
     failed.add(out);
+    log('icon extract failed:', exe, e.message);
     return null;
   }
 }

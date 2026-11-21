@@ -37,6 +37,6 @@ Depois de terminar uma mudança, rode (ou siga manualmente o checklist de):
 6. Operação destrutiva sem backup bem-sucedido **aborta**, não continua.
 7. Não traduza nem reescreva textos/lógica do upstream; crie o seu no `fork/`.
 8. Rode os testes e relate o resultado real (passou/falhou, com a saída).
-9. **Input do controle pertence só à camada do topo.** Toda modal/overlay usa `FORK_MODAL.open`,
+9. **Input do controle pertence só à camada do topo.** Toda modal/overlay é um `.fk-modal-backdrop` no `<body>` (use `FORK_MODAL.open`),
    fecha por `_fkClose`, arma na soltura dos botões e fecha todas as camadas antes de chamar o
    upstream. Detalhes em `modal-input-isolation`.

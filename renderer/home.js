@@ -162,6 +162,7 @@
         if (Array.isArray(data.pads)) sys.pads = data.pads;
         if (data.activeLayout) sys.activeLayout = data.activeLayout;
         if (typeof data.isFullscreen === 'boolean') sys.isFullscreen = data.isFullscreen;
+        if (data.updateInfo) sys.updateInfo = data.updateInfo;
       }
       updateClockAndStatus();
       if (open && subView !== 'ach') render();
@@ -910,6 +911,21 @@
         }
       });
 
+      if (!info.inGame) {
+        const up = sys.updateInfo || null;
+        const hasUp = !!(up && up.hasUpdate);
+        addRow({
+          id: 'check-updates-row',
+          icon: 'save',
+          label: hasUp ? `Atualizar Meu Hub (v${up.latestVersion})` : 'Verificar atualizações',
+          sub: hasUp ? `Nova versão disponível · Atual: v${up.currentVersion || '1.0.0'}` : `Versão atual: v${(up && up.currentVersion) || '1.0.0'}`,
+          badge: hasUp ? 'Novo' : '',
+          badgeConn: hasUp,
+          chevron: true,
+          onChoose: () => close('check-updates')
+        });
+      }
+
       addSep();
       addRow({
         id: 'power-row',
@@ -1337,7 +1353,7 @@
     const seq = ++achSeq; achState = 'load'; achErr = ''; render();
     Promise.resolve().then(() => api.achList ? api.achList(!!force) : null).then(
       p => { if (seq !== achSeq || subView !== 'ach') return; ach = p && Array.isArray(p.achievements) && p.achievements.length ? p : null; achState = ach ? 'ok' : 'none'; achSel = 0; render(); },
-      e => { if (seq !== achSeq || subView !== 'ach') return; achState = 'err'; achErr = String((e && e.message) || ''); render(); }
+      e => { if (seq !== achSeq || subView !== 'ach') return; achState = 'err'; achErr = ptToast((e && e.message) || ''); render(); }
     );
   }
   function renderAch(nav) {
@@ -1471,7 +1487,15 @@
     if (open && activeTab === 'home' && !subView) render();
   });
 
-  api.onToast(msg => showToast(msg));
+  // [FORK] the menu's upstream messages, in PT-BR (main/homemenu.js keeps the upstream English text)
+  const PT_TOAST = {
+    'State saved': 'Estado salvo', 'State loaded': 'Estado carregado', 'Screenshot saved': 'Captura salva',
+    "Couldn't take the screenshot": 'Não foi possível capturar a tela', "Couldn't save the state": 'Não foi possível salvar o estado',
+    "Couldn't load the state": 'Não foi possível carregar o estado', "Couldn't unpause the game": 'Não foi possível despausar o jogo',
+    'The achievements did not load.': 'Não foi possível carregar as conquistas.'
+  };
+  const ptToast = msg => { const s = String(msg || ''); const m = /^(.*?)( · slot .*)?$/.exec(s); return (PT_TOAST[m[1]] || m[1]) + (m[2] || ''); };
+  api.onToast(msg => showToast(ptToast(msg)));
 
   api.onButton(({ btn, down }) => {
     if (!open) return;

@@ -1,0 +1,180 @@
+'use strict';
+// [FORK] End-to-end tests for Meu Hub release packaging, release-notes parser, SHA-256 verification,
+// safety backup, and real Windows PowerShell atomic file swap (main/fork/auto-updater.js + scripts/fork-release.js).
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+
+const { createAutoUpdaterManager, compareSemver, parseReleaseNotes } = require('../../main/fork/auto-updater');
+const { createZipFromEntries, extractChangelogSection } = require('../../scripts/fork-release');
+
+const mkTemp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'meuhub-updater-test-'));
+
+test('updater: semver comparison, changelog extraction, and release notes parser', () => {
+  assert.ok(compareSemver('1.1.0', '1.0.0') > 0);
+  assert.ok(compareSemver('1.0.1', '1.0.0') > 0);
+  assert.ok(compareSemver('1.0.0', '1.0.0-beta.3') > 0);
+  assert.equal(compareSemver('v1.0.0', '1.0.0'), 0);
+
+  const parsed = parseReleaseNotes('## Meu Hub v1.1.0\n\n### Destaques\n- Novo modo turbo\n- Correção no Bluetooth\n');
+  assert.equal(parsed.highlights.length, 2);
+  assert.equal(parsed.sections[0].heading, 'Destaques');
+  assert.deepEqual(parsed.sections[0].items, ['Novo modo turbo', 'Correção no Bluetooth']);
+
+  const cl = extractChangelogSection('1.0.0');
+  assert.match(cl, /Meu Hub v1\.0\.0/);
+  assert.match(cl, /Destaques/);
+});
+
+test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data, and swaps files atomically', async () => {
+  const tmp = mkTemp();
+  const appRoot = path.join(tmp, 'app');
+  const dataDir = path.join(appRoot, 'data');
+  const buildSrc = path.join(tmp, 'release-src');
+  const zipOut = path.join(tmp, 'MeuHub-1.1.0-source.zip');
+
+  fs.mkdirSync(path.join(appRoot, 'main'), { recursive: true });
+  fs.mkdirSync(path.join(appRoot, 'node_modules'), { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true });
+
+  // Existing v1.0.0 installation + user data that MUST survive untouched
+  fs.writeFileSync(path.join(appRoot, 'package.json'), JSON.stringify({ name: 'boxshelf', version: '1.0.0' }));
+  fs.writeFileSync(path.join(appRoot, 'main', 'feature.js'), 'module.exports = "v1.0.0";\n');
+  fs.writeFileSync(path.join(appRoot, 'node_modules', 'keep.txt'), 'NODE_MODULES_UNTOUCHED');
+  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ theme: 'ember', custom: true }));
+
+  // Build real v1.1.0 release zip
+  fs.mkdirSync(path.join(buildSrc, 'main'), { recursive: true });
+  fs.writeFileSync(path.join(buildSrc, 'package.json'), JSON.stringify({ name: 'boxshelf', version: '1.1.0' }));
+  fs.writeFileSync(path.join(buildSrc, 'main', 'feature.js'), 'module.exports = "v1.1.0-updated";\n');
+  createZipFromEntries([
+    { arcPath: 'package.json', fullPath: path.join(buildSrc, 'package.json') },
+    { arcPath: 'main/feature.js', fullPath: path.join(buildSrc, 'main', 'feature.js') }
+  ], zipOut);
+
+  const zipBytes = fs.readFileSync(zipOut);
+  const realSha = crypto.createHash('sha256').update(zipBytes).digest('hex');
+  let servedSums = `${realSha}  MeuHub-1.1.0-source.zip\n`;
+
+  const server = http.createServer((req, res) => {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    if (req.url.startsWith('/repos/mayccoisa/meu-hub/releases')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify([
+        {
+          tag_name: 'v1.1.0',
+          name: 'Meu Hub v1.1.0',
+          draft: false,
+          prerelease: false,
+          published_at: '2026-11-21T15:00:00Z',
+          html_url: 'https://github.com/mayccoisa/meu-hub/releases/tag/v1.1.0',
+          body: '### Novidades\n- Novo painel de atualização automática\n- Melhorias de velocidade\n',
+          assets: [
+            {
+              id: 101,
+              name: 'MeuHub-1.1.0-source.zip',
+              size: zipBytes.length,
+              state: 'uploaded',
+              url: `${base}/download/source-redirect`,
+              browser_download_url: `${base}/download/source-redirect`
+            },
+            {
+              id: 102,
+              name: 'SHA256SUMS.txt',
+              size: Buffer.byteLength(servedSums),
+              state: 'uploaded',
+              url: `${base}/download/sums`,
+              browser_download_url: `${base}/download/sums`
+            }
+          ]
+        }
+      ]));
+      return;
+    }
+    if (req.url === '/download/source-redirect') {
+      res.writeHead(302, { Location: `${base}/cdn/MeuHub-1.1.0-source.zip` });
+      res.end();
+      return;
+    }
+    if (req.url === '/cdn/MeuHub-1.1.0-source.zip') {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': String(zipBytes.length) });
+      res.end(zipBytes);
+      return;
+    }
+    if (req.url === '/download/sums') {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end(servedSums);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+
+  try {
+    const states = [];
+    const markerFile = path.join(tmp, 'relaunched.txt');
+    const mgr = createAutoUpdaterManager({
+      dataDir,
+      appRoot,
+      currentVersion: '1.0.0',
+      isPackaged: false,
+      execPath: process.execPath,
+      argv: [process.execPath, '.', '-e', `require("fs").writeFileSync(${JSON.stringify(markerFile)}, "OK")`],
+      apiBaseUrl: `http://127.0.0.1:${port}`,
+      allowedHosts: ['127.0.0.1'],
+      allowHttpForTests: true,
+      spawnHelper: false,
+      onStateChanged: s => states.push(s.state)
+    });
+
+    // 1. Check detects v1.1.0 and parses release notes
+    const info = await mgr.checkForUpdates({ force: true });
+    assert.equal(info.hasUpdate, true);
+    assert.equal(info.latestVersion, '1.1.0');
+    assert.equal(info.assetName, 'MeuHub-1.1.0-source.zip');
+    assert.deepEqual(info.highlights, ['Novo painel de atualização automática', 'Melhorias de velocidade']);
+
+    // 2. Tampered checksum MUST be refused before touching anything
+    servedSums = `${'0'.repeat(64)}  MeuHub-1.1.0-source.zip\n`;
+    await assert.rejects(() => mgr.downloadAndInstall(), /SHA-256/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(appRoot, 'package.json'), 'utf8')).version, '1.0.0');
+
+    // 3. Valid checksum downloads, backs up data, and generates working PowerShell swap script
+    servedSums = `${realSha}  MeuHub-1.1.0-source.zip\n`;
+    const finalSt = await mgr.downloadAndInstall();
+    assert.equal(finalSt.state, 'restarting');
+    assert.ok(finalSt.helperScriptPath && fs.existsSync(finalSt.helperScriptPath));
+
+    if (process.platform === 'win32') {
+      // Replace waitPid with 0 and Start-Process line with log so helper runs synchronously in unit test
+      const rawPs = fs.readFileSync(finalSt.helperScriptPath, 'utf8')
+        .replace(`Get-Process -Id ${process.pid}`, 'Get-Process -Id 0')
+        .replace(/Start-Process[^\r\n]+/g, 'Write-Log "relaunch-verified"');
+      fs.writeFileSync(finalSt.helperScriptPath, rawPs, 'utf8');
+
+      execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', finalSt.helperScriptPath], { windowsHide: true });
+
+      assert.equal(JSON.parse(fs.readFileSync(path.join(appRoot, 'package.json'), 'utf8')).version, '1.1.0');
+      assert.match(fs.readFileSync(path.join(appRoot, 'main', 'feature.js'), 'utf8'), /v1\.1\.0-updated/);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'config.json'), 'utf8')).theme, 'ember', 'user data untouched');
+      assert.equal(fs.readFileSync(path.join(appRoot, 'node_modules', 'keep.txt'), 'utf8'), 'NODE_MODULES_UNTOUCHED');
+
+      const consumed = await mgr.consumeLastUpdateResult();
+      assert.ok(consumed && consumed.ok === true);
+      assert.equal(consumed.from, '1.0.0');
+      assert.equal(consumed.to, '1.1.0');
+    }
+  } finally {
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

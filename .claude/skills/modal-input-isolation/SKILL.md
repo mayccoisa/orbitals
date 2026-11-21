@@ -41,76 +41,47 @@ modal abre, nem no frame em que ela fecha.
 6. **`_fkHandleAction` incompleto** — no ramo de gamepad só esquerda/direita são repassadas; cima,
    baixo e analógico direito são engolidos (a modal não navega nem rola no controle).
 
-## 3. Contrato de uma modal do fork
+## 3. Contrato de uma modal do fork (como está implementado)
 
-Toda camada sobreposta é criada **pelo helper único** `renderer/fork/util/modal.js`
-(`FORK_MODAL.open`). Proibido montar backdrop à mão.
+Peças (todas em `renderer/fork/`):
+
+| Peça | Arquivo | O que faz |
+|---|---|---|
+| `FORK_MODAL` | `util/modal.js` (carregado antes dos outros) | Fonte única de "quem está no topo" (`top()`), `syncInert()`, `closeAll()`, `guardHandoffs()` e o helper `open()` para modais novas |
+| `MutationObserver` | `layouts/manager.js` (`installModalIsolation`) | Toda vez que um `.fk-modal-backdrop` entra ou sai do `<body>`: `syncInert()`, rearma o controle (`padRearm`), cooldown, tira o foco do DOM de baixo, foco inicial na nova camada |
+| Roteador | `layouts/manager.js` (`key`, `pad`) | Só a camada do topo recebe; ver §4 |
+| Gancho no upstream | `renderer/app.js`, logo após `BS_FORK_BRIDGE` | `FORK_MODAL.guardHandoffs(bridge, ['launchGame','openDetails','openSettings','focusShelfGame'])` |
+
+Toda modal do fork precisa:
+1. Ser um elemento `.fk-modal-backdrop` **filho direto do `<body>`** (`document.body.appendChild`).
+2. Ter `back._fkClose` que remove o elemento **e** limpa o estado do módulo (`modalEl = null`,
+   `state.editorOpen = false`…). Botões "Fechar" e clique no fundo chamam `back._fkClose()`, nunca
+   `back.remove()` direto.
+3. Opcional: `back._fkHandleAction(act) => boolean` para navegação própria. Recebe
+   `left/right/up/down/ok/back/x/y/lb/rb/scroll-up/scroll-down`; retornar `false` deixa o
+   comportamento padrão agir (foco espacial, rolagem, `back` fecha).
+4. Modal nova: prefira `FORK_MODAL.open({ html, ariaLabel, onAction, onClose })`, que já cumpre 1–3.
 
 ```js
-// renderer/fork/util/modal.js — carregado antes dos outros scripts do fork
-window.FORK_MODAL = (() => {
-  const stack = [];                       // camadas abertas, topo = último
-  const ARM_MS = 200;                     // janela de "desarme" após abrir/fechar
-
-  function open({ html, className = '', onAction = null, onClose = null, ariaLabel = '' }) {
-    const back = document.createElement('div');
-    back.className = 'fk-modal-backdrop ' + className;
-    back.setAttribute('role', 'dialog');
-    back.setAttribute('aria-modal', 'true');
-    if (ariaLabel) back.setAttribute('aria-label', ariaLabel);
-    back.innerHTML = html;
-    back._fkPrevFocus = document.activeElement;   // para devolver o foco
-    back._fkArmedAt = performance.now() + ARM_MS; // ignora input até aqui
-    back._fkNeedsRelease = true;                  // ignora botões já pressionados ao abrir
-    back._fkHandleAction = onAction;              // (act) => boolean
-    back._fkClose = () => close(back);
-    back._fkOnClose = onClose;
-    back.addEventListener('click', e => { if (e.target === back) close(back); });
-    document.body.appendChild(back);
-    stack.push(back);
-    syncInert();
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    const first = back.querySelector('[data-autofocus], .fk-btn.primary, button, [tabindex]');
-    if (first) first.focus({ preventScroll: true });
-    window.FORK_HUB && FORK_HUB.onModalOpened && FORK_HUB.onModalOpened(back); // reseta padState
-    return back;
-  }
-
-  function close(back) {
-    const i = stack.indexOf(back);
-    if (i < 0) return;
-    stack.splice(i, 1);
-    back.remove();
-    syncInert();
-    try { back._fkOnClose && back._fkOnClose(); } catch (e) { console.warn('[fork:modal]', e); }
-    const prev = back._fkPrevFocus;
-    if (prev && document.contains(prev) && !stack.length) prev.focus({ preventScroll: true });
-    window.FORK_HUB && FORK_HUB.onModalClosed && FORK_HUB.onModalClosed(back); // cooldown + reset
-  }
-
-  function closeAll() { while (stack.length) close(stack[stack.length - 1]); }
-
-  // tudo fora da camada do topo fica inerte: sem foco, sem clique, sem Tab
-  function syncInert() {
-    const top = stack[stack.length - 1] || null;
-    for (const el of document.body.children) {
-      if (el.tagName === 'SCRIPT') continue;
-      if (top) el.inert = el !== top; else el.inert = false;
-    }
-  }
-
-  return { open, close, closeAll, top: () => stack[stack.length - 1] || null, count: () => stack.length };
-})();
+const back = FORK_MODAL.open({
+  ariaLabel: 'Confirmar restauração',
+  html: `<div class="fk-modal"><div class="fk-modal-body">${FORK_ESC(texto)}
+           <button class="fk-btn primary" data-ok>Restaurar</button></div></div>`,
+  onClose: () => { state.confirmOpen = false; }
+});
+back.querySelector('[data-ok]').addEventListener('click', () => { back._fkClose(); restaurar(); });
 ```
+
 Observações:
-- `inert` resolve de uma vez foco, `Tab`, clique e leitor de tela na camada de baixo. Se o
-  upstream usa `inert` em algum elemento, guarde e restaure o valor anterior em vez de forçar
-  `false`.
-- `getTopModal()` do manager passa a usar `FORK_MODAL.top()` (fonte única da pilha).
+- `inert` resolve de uma vez foco, `Tab`, clique e leitor de tela na camada de baixo. O
+  `syncInert()` marca o que ele mesmo travou (`data-fk-inert`) e só destrava isso — um `inert`
+  colocado pelo upstream continua.
+- `FORK_HUB.isOpen()` é verdadeiro sempre que existir uma camada do fork no `<body>`, mesmo com a
+  prateleira 3D ativa: o `app.js` então entrega teclado e controle ao roteador do fork.
 
 ## 4. Regras do roteador (`manager.js`)
 
-1. **Arme na soltura (anti clique-fantasma).** Ao abrir **e** ao fechar uma camada:
+1. **Arme na soltura (anti clique-fantasma).** Implementado com `padRearm` + `lastPadT` em `pad()`: no 1º frame após uma camada abrir/fechar, após voltar de um jogo/Settings ou após mais de 1 s sem ser chamado, os botões já pressionados contam como "segurados". Regras:
    - marque todos os botões atualmente pressionados como "segurados" (`padState.btns[i] = true`
      para cada `gp.buttons[i].pressed`) — ou exija que **todos** os botões sejam soltos
      (`_fkNeedsRelease`) antes de aceitar qualquer borda;

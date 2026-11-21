@@ -24,6 +24,7 @@
 !/release-extras/
 !/.github/
 !/README.md
+!/CHANGELOG.md
 !/HANDOFF.md
 !/AGENTS.md
 !/.claude/

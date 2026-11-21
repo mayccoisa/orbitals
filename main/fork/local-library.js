@@ -8,6 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const fsp = require('fs/promises');
+const fsx = require('./util/fsx');
+const { isInside } = require('./util/safe-path');
 
 function resolvePlayniteLocalConfig() {
   const rel = path.join('ExtensionsData', '186d9374-4173-420d-b17a-e2ace45bb317', 'config.json');
@@ -58,7 +61,8 @@ function makeGameId(installDir) {
   return `local-${h}`;
 }
 
-function readJsonSafe(file, fallback) {
+// (start-up only: read once before the window exists)
+function readJsonSafeSync(file, fallback) {
   try {
     if (!fs.existsSync(file)) return fallback;
     return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -67,36 +71,27 @@ function readJsonSafe(file, fallback) {
   }
 }
 
-function writeJsonAtomic(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
-}
-
 function fmtDateBr(d = new Date()) {
   const pad = n => String(n).padStart(2, '0');
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
-function safeEnumerateExes(rootDir, maxDepth = 5) {
+// .exe files under rootDir, async and yielding (a monitored folder can be a whole games drive)
+async function safeEnumerateExes(rootDir, maxDepth = 5, signal) {
   const results = [];
-  const stack = [{ dir: rootDir, depth: 0 }];
-  while (stack.length) {
-    const { dir, depth } = stack.pop();
-    let ents;
-    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
-    for (const ent of ents) {
+  await fsx.walk(rootDir, {
+    maxDepth,
+    signal,
+    onEntry: (full, ent) => {
       const nameLow = ent.name.toLowerCase();
       if (ent.isDirectory()) {
-        if (depth >= maxDepth) continue;
-        if (SKIP_DIRS.has(nameLow) || nameLow.startsWith('$')) continue;
-        stack.push({ dir: path.join(dir, ent.name), depth: depth + 1 });
+        if (SKIP_DIRS.has(nameLow) || nameLow.startsWith('$')) return 'skip';
       } else if (ent.isFile() && nameLow.endsWith('.exe')) {
-        results.push(path.join(dir, ent.name));
+        results.push(full);
       }
+      return undefined;
     }
-  }
+  });
   return results;
 }
 
@@ -118,10 +113,14 @@ function getGameRootInternal(filePath, monitoredNormMap) {
   return null;
 }
 
-function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
+function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress = null }) {
   const storePath = path.join(dataDir, 'local-library.json');
+  const logf = (...a) => { try { log && log('[fork:local]', ...a); } catch { /* logger itself failed */ } };
+  const once = fsx.singleFlight();
 
   let state = null;
+  let writeChain = Promise.resolve();
+  let statsCache = null; // { at, sig, stats }
 
   function defaultState() {
     return {
@@ -132,9 +131,10 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
     };
   }
 
+  // start-up only (small file); every later write is async through persist()
   function load() {
     if (fs.existsSync(storePath)) {
-      const raw = readJsonSafe(storePath, {});
+      const raw = readJsonSafeSync(storePath, {});
       state = {
         pastas: Array.isArray(raw.pastas) ? raw.pastas : [],
         tagDriveAsFeature: !!raw.tagDriveAsFeature,
@@ -145,8 +145,8 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
     }
 
     const init = defaultState();
-    if (fs.existsSync(PLAYNITE_LOCAL_CONFIG)) {
-      const pn = readJsonSafe(PLAYNITE_LOCAL_CONFIG, null);
+    if (PLAYNITE_LOCAL_CONFIG && fs.existsSync(PLAYNITE_LOCAL_CONFIG)) {
+      const pn = readJsonSafeSync(PLAYNITE_LOCAL_CONFIG, null);
       if (pn && typeof pn === 'object') {
         if (Array.isArray(pn.Pastas)) {
           init.pastas = [...new Set(pn.Pastas.map(p => String(p || '').trim()).filter(Boolean))];
@@ -160,31 +160,39 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
             pastaMonitoradaPai: h.PastaMonitoradaPai || ''
           }));
         }
-        log && log(`[fork:local] seeded ${init.pastas.length} monitored folder(s) from Playnite BuscaDeJogosLocais`);
+        logf(`seeded ${init.pastas.length} monitored folder(s) from Playnite BuscaDeJogosLocais`);
       }
     }
     state = init;
-    try { writeJsonAtomic(storePath, state); } catch {}
+    try { fsx.writeJsonAtomicSync(storePath, state, true); } catch (e) { logf('initial write failed:', e.message); }
     return state;
   }
 
+  // writes are queued so two quick changes can't interleave their temp files
   function persist() {
-    writeJsonAtomic(storePath, getState());
+    statsCache = null;
+    const snapshot = JSON.parse(JSON.stringify(getState()));
+    writeChain = writeChain.then(() => fsx.writeJsonAtomic(storePath, snapshot, true));
+    return writeChain.catch(e => { logf('save failed:', e.message); throw e; });
   }
 
   function getState() {
     return state || load();
   }
 
-  function getFolderStats() {
+  function gamesCount() {
+    return getState().games.length;
+  }
+
+  async function getFolderStats() {
     const s = getState();
+    const sig = s.pastas.join('|') + '#' + s.games.length;
+    if (statsCache && statsCache.sig === sig && Date.now() - statsCache.at < 30000) return statsCache.stats;
     const gameRoots = new Set(s.games.map(g => normalizePath(g.installDir)));
-    return s.pastas.map(pasta => {
-      if (!fs.existsSync(pasta)) {
-        return { pasta, accessible: false, totalPastas: 0, pastasVinculadas: 0 };
-      }
+    const stats = await fsx.mapLimit(s.pastas, 4, async pasta => {
       try {
-        const dirs = fs.readdirSync(pasta, { withFileTypes: true })
+        const ents = await fsp.readdir(pasta, { withFileTypes: true });
+        const dirs = ents
           .filter(e => e.isDirectory() && !SKIP_DIRS.has(e.name.toLowerCase()) && !e.name.startsWith('$'))
           .map(e => path.join(pasta, e.name));
         const vinculadas = dirs.filter(d => gameRoots.has(normalizePath(d))).length;
@@ -193,9 +201,11 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
         return { pasta, accessible: false, totalPastas: 0, pastasVinculadas: 0 };
       }
     });
+    statsCache = { at: Date.now(), sig, stats };
+    return stats;
   }
 
-  function getSummaryState() {
+  async function getSummaryState() {
     const s = getState();
     return {
       pastas: s.pastas,
@@ -203,40 +213,41 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
       gamesCount: s.games.length,
       games: s.games,
       historicoImportacoes: s.historicoImportacoes,
-      stats: getFolderStats()
+      stats: await getFolderStats()
     };
   }
 
-  function addFolder(folderPath) {
+  // the path comes from the OS folder picker in main.js, never from the page
+  async function addFolder(folderPath) {
     const p = String(folderPath || '').trim();
     if (!p) return getSummaryState();
     const s = getState();
     const norm = normalizePath(p);
     if (!s.pastas.some(x => normalizePath(x) === norm)) {
       s.pastas.push(p);
-      persist();
+      await persist();
     }
     return getSummaryState();
   }
 
-  function removeFolder(folderPath) {
+  async function removeFolder(folderPath) {
     const s = getState();
     const norm = normalizePath(folderPath);
     s.pastas = s.pastas.filter(x => normalizePath(x) !== norm);
-    persist();
+    await persist();
     return getSummaryState();
   }
 
-  function setConfig(patch) {
+  async function setConfig(patch) {
     const s = getState();
     if (patch && typeof patch.tagDriveAsFeature === 'boolean') {
       s.tagDriveAsFeature = patch.tagDriveAsFeature;
     }
-    persist();
+    await persist();
     return getSummaryState();
   }
 
-  function applyDriveTagsToAll() {
+  async function applyDriveTagsToAll() {
     const s = getState();
     let updated = 0;
     for (const g of s.games) {
@@ -246,14 +257,24 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
         updated++;
       }
     }
-    persist();
-    if (updated > 0 && onLibraryChanged) onLibraryChanged();
-    return { ok: true, updated, state: getSummaryState() };
+    if (updated > 0) {
+      await persist();
+      if (onLibraryChanged) onLibraryChanged();
+    }
+    return { ok: true, updated, state: await getSummaryState() };
+  }
+
+  function progress(info) {
+    try { if (onProgress) onProgress(info); } catch (e) { logf('progress callback failed:', e.message); }
   }
 
   function scanNow() {
+    return once('scan', scanRun);
+  }
+
+  async function scanRun() {
     const s = getState();
-    if (!s.pastas.length) return { ok: true, found: [], stats: getFolderStats() };
+    if (!s.pastas.length) return { ok: true, found: [], stats: await getFolderStats() };
 
     const monitoredNormMap = new Map();
     for (const p of s.pastas) monitoredNormMap.set(normalizePath(p), p);
@@ -261,19 +282,19 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
     const existingRoots = new Set(s.games.map(g => normalizePath(g.installDir)));
     const foundMap = new Map();
 
+    let done = 0;
     for (const pasta of s.pastas) {
-      if (!fs.existsSync(pasta)) continue;
-      const exes = safeEnumerateExes(pasta, 4);
-      for (const file of exes) {
-        if (isExplosiveFile(file)) continue;
+      progress({ phase: 'scan', folder: pasta, index: done, total: s.pastas.length });
+      done++;
+      if (!(await fsx.isDir(pasta))) continue;
+      const exes = (await safeEnumerateExes(pasta, 4)).filter(f => !isExplosiveFile(f));
+      const sizes = await fsx.mapLimit(exes, 8, async f => { const st = await fsx.statOrNull(f); return st ? st.size : 0; });
+      exes.forEach((file, i) => {
         const resolved = getGameRootInternal(file, monitoredNormMap);
-        if (!resolved || !fs.existsSync(resolved.gameRoot)) continue;
-
+        if (!resolved) return;
         const rootNorm = normalizePath(resolved.gameRoot);
         const depth = path.relative(resolved.gameRoot, file).split(path.sep).length;
-        let size = 0;
-        try { size = fs.statSync(file).size; } catch {}
-
+        const size = sizes[i];
         const prev = foundMap.get(rootNorm);
         // Prefer shallower exe or larger exe when a game folder has multiple non-blacklisted exes
         if (!prev || depth < prev._depth || (depth === prev._depth && size > prev._size)) {
@@ -290,33 +311,48 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
             _size: size
           });
         }
-      }
+      });
     }
+    progress({ phase: 'done', index: s.pastas.length, total: s.pastas.length });
 
     const found = [...foundMap.values()]
       .map(({ _depth, _size, ...clean }) => clean)
       .sort((a, b) => a.nome.localeCompare(b.nome, undefined, { sensitivity: 'base' }));
 
-    return { ok: true, found, stats: getFolderStats() };
+    return { ok: true, found, stats: await getFolderStats() };
   }
 
-  function importGames(items) {
+  // an exe the page sends back must be a real .exe inside one of the monitored folders
+  function exeAllowed(exe) {
+    const s = getState();
+    return /\.exe$/i.test(String(exe || '')) && s.pastas.some(p => isInside(exe, p));
+  }
+
+  async function importGames(items) {
     const s = getState();
     const existingRoots = new Set(s.games.map(g => normalizePath(g.installDir)));
     let imported = 0;
+    let rejected = 0;
 
-    for (const item of (Array.isArray(items) ? items : [])) {
+    for (const item of (Array.isArray(items) ? items : []).slice(0, 2000)) {
       if (!item || !item.pastaRaiz || !item.caminhoExe) continue;
-      const norm = normalizePath(item.pastaRaiz);
+      const root = String(item.pastaRaiz);
+      const exe = String(item.caminhoExe);
+      if (!exeAllowed(exe) || !isInside(exe, root) || !s.pastas.some(p => isInside(root, p)) || !(await fsx.isFile(exe))) {
+        rejected++;
+        continue;
+      }
+      const norm = normalizePath(root);
       if (existingRoots.has(norm)) continue;
 
-      const driveTag = s.tagDriveAsFeature ? driveTagOf(item.pastaRaiz) : (item.driveTag || '');
+      const monitoredParent = s.pastas.find(p => isInside(root, p)) || path.dirname(root);
+      const driveTag = s.tagDriveAsFeature ? driveTagOf(root) : (item.driveTag ? String(item.driveTag).slice(0, 16) : '');
       const gameObj = {
-        id: makeGameId(item.pastaRaiz),
-        title: String(item.nome || path.basename(item.pastaRaiz)).trim(),
-        exePath: item.caminhoExe,
-        installDir: item.pastaRaiz,
-        monitoredParent: item.pastaMonitoradaPai || path.dirname(item.pastaRaiz),
+        id: makeGameId(root),
+        title: String(item.nome || path.basename(root)).trim().slice(0, 200),
+        exePath: exe,
+        installDir: root,
+        monitoredParent,
         driveTag,
         addedAt: Date.now()
       };
@@ -331,73 +367,82 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
       });
       imported++;
     }
+    if (rejected) logf('import rejected', rejected, 'item(s) outside the monitored folders');
 
     if (s.historicoImportacoes.length > 600) {
       s.historicoImportacoes = s.historicoImportacoes.slice(0, 600);
     }
 
     if (imported > 0) {
-      persist();
+      await persist();
       if (onLibraryChanged) onLibraryChanged();
     }
-    return { ok: true, imported, state: getSummaryState() };
+    return { ok: true, imported, rejected, state: await getSummaryState() };
   }
 
-  function clearHistory() {
+  async function clearHistory() {
     const s = getState();
     s.historicoImportacoes = [];
-    persist();
+    await persist();
     return getSummaryState();
   }
 
-  function checkIntegrity() {
+  async function checkIntegrity() {
     const s = getState();
+    const checks = await fsx.mapLimit(s.games, 8, async g => ({
+      g,
+      folderMissing: !g.installDir || !(await fsx.isDir(g.installDir)),
+      exeMissing: !g.exePath || !(await fsx.isFile(g.exePath))
+    }));
     const broken = [];
-    for (const g of s.games) {
-      const folderMissing = !g.installDir || !fs.existsSync(g.installDir);
-      const exeMissing = !g.exePath || !fs.existsSync(g.exePath);
-      if (folderMissing || exeMissing) {
-        const parts = [];
-        if (folderMissing) parts.push('Pasta Ausente');
-        if (exeMissing) parts.push('Executável Ausente');
-        broken.push({
-          id: g.id,
-          name: g.title,
-          installDir: g.installDir,
-          exePath: g.exePath,
-          folderMissing,
-          exeMissing,
-          statusSummary: parts.join(' | '),
-          selected: true
-        });
-      }
+    for (const { g, folderMissing, exeMissing } of checks) {
+      if (!folderMissing && !exeMissing) continue;
+      const parts = [];
+      if (folderMissing) parts.push('Pasta Ausente');
+      if (exeMissing) parts.push('Executável Ausente');
+      broken.push({
+        id: g.id,
+        name: g.title,
+        installDir: g.installDir,
+        exePath: g.exePath,
+        folderMissing,
+        exeMissing,
+        statusSummary: parts.join(' | '),
+        selected: true
+      });
     }
     return { ok: true, totalChecked: s.games.length, broken };
   }
 
-  function removeGames(ids) {
-    const set = new Set(Array.isArray(ids) ? ids : []);
+  async function removeGames(ids) {
+    const set = new Set(Array.isArray(ids) ? ids.map(String) : []);
     const s = getState();
     const before = s.games.length;
     s.games = s.games.filter(g => !set.has(g.id));
     const removed = before - s.games.length;
     if (removed > 0) {
-      persist();
+      await persist();
       if (onLibraryChanged) onLibraryChanged();
     }
-    return { ok: true, removed, state: getSummaryState() };
+    return { ok: true, removed, state: await getSummaryState() };
   }
 
   function searchLostGames() {
+    return once('lost', searchLostRun);
+  }
+
+  async function searchLostRun() {
     const s = getState();
-    const lost = s.games.filter(g => !g.exePath || !fs.existsSync(g.exePath));
+    const exists = await fsx.mapLimit(s.games, 8, g => (g.exePath ? fsx.isFile(g.exePath) : false));
+    const lost = s.games.filter((g, i) => !exists[i]);
     if (!lost.length) return { ok: true, items: [] };
 
-    // Index all valid .exe files across monitored folders once (fast!)
+    // Index all valid .exe files across monitored folders once
     const byExeName = new Map();
     for (const pasta of s.pastas) {
-      if (!fs.existsSync(pasta)) continue;
-      for (const file of safeEnumerateExes(pasta, 5)) {
+      if (!(await fsx.isDir(pasta))) continue;
+      progress({ phase: 'lost', folder: pasta });
+      for (const file of await safeEnumerateExes(pasta, 5)) {
         const nameLow = path.basename(file).toLowerCase();
         if (!byExeName.has(nameLow)) byExeName.set(nameLow, []);
         byExeName.get(nameLow).push(file);
@@ -435,26 +480,32 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
     return { ok: true, items };
   }
 
-  function relinkGames(items) {
+  async function relinkGames(items) {
     const s = getState();
     const byId = new Map(s.games.map(g => [g.id, g]));
     let relinked = 0;
+    let rejected = 0;
 
     for (const it of (Array.isArray(items) ? items : [])) {
       if (!it || !it.id || !it.novoCaminhoExe) continue;
-      const g = byId.get(it.id);
+      const g = byId.get(String(it.id));
       if (!g) continue;
-      g.exePath = it.novoCaminhoExe;
-      g.installDir = it.novoInstallDir || path.dirname(it.novoCaminhoExe);
+      const exe = String(it.novoCaminhoExe);
+      const dir = it.novoInstallDir ? String(it.novoInstallDir) : path.dirname(exe);
+      // the new exe must be a real .exe inside a monitored folder, and inside its new install dir
+      if (!exeAllowed(exe) || !isInside(exe, dir) || !s.pastas.some(p => isInside(dir, p)) || !(await fsx.isFile(exe))) { rejected++; continue; }
+      g.exePath = exe;
+      g.installDir = dir;
       if (s.tagDriveAsFeature) g.driveTag = driveTagOf(g.installDir);
       relinked++;
     }
+    if (rejected) logf('relink rejected', rejected, 'item(s) outside the monitored folders');
 
     if (relinked > 0) {
-      persist();
+      await persist();
       if (onLibraryChanged) onLibraryChanged();
     }
-    return { ok: true, relinked, state: getSummaryState() };
+    return { ok: true, relinked, rejected, state: await getSummaryState() };
   }
 
   function getShelfEntries() {
@@ -475,6 +526,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
 
   return {
     getSummaryState,
+    gamesCount,
     addFolder,
     removeFolder,
     setConfig,
@@ -487,6 +539,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged }) {
     searchLostGames,
     relinkGames,
     getShelfEntries,
+    flush: () => writeChain,
     _internal: { isExplosiveFile, normalizePath, driveTagOf, getGameRootInternal }
   };
 }

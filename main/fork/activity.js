@@ -46,7 +46,7 @@ function inferTitleFromId(id) {
 
 function resolveMeta(id, explicit = {}) {
   let looked = {};
-  try { looked = metaLookup(id) || {}; } catch {}
+  try { looked = metaLookup(id) || {}; } catch (e) { log('activity: meta lookup failed:', e.message); }
   const systemId = String(explicit.systemId || looked.systemId || inferSystemFromId(id) || 'pc').toLowerCase();
   const title = String(explicit.title || looked.title || inferTitleFromId(id) || 'Jogo').trim();
   const source = String(explicit.source || looked.source || (systemId === 'pc' ? 'pc' : 'emulator'));
@@ -73,7 +73,7 @@ function load(legacyHistory = null) {
   store = { version: 1, sessions: [] };
   if (sessionsFile) {
     let raw = null;
-    try { raw = fs.readFileSync(sessionsFile, 'utf8'); } catch {}
+    try { raw = fs.readFileSync(sessionsFile, 'utf8'); } catch { /* no file yet: first run */ }
     if (raw != null) {
       try {
         const parsed = JSON.parse(raw);
@@ -81,7 +81,7 @@ function load(legacyHistory = null) {
         store.sessions = list.map(normalizeSession).filter(Boolean);
         return store;
       } catch (e) {
-        try { fs.copyFileSync(sessionsFile, `${sessionsFile}.corrupt-${Date.now()}`); } catch {}
+        try { fs.copyFileSync(sessionsFile, `${sessionsFile}.corrupt-${Date.now()}`); } catch (e) { log('activity: could not keep the unreadable copy:', e.message); }
         log('activity: unreadable file backed up:', e.message);
       }
     }

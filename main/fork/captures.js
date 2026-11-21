@@ -3,9 +3,12 @@
 // Preserves all matching, folder/file naming, alias, session-window, delay, hotkey & auto-capture rules.
 
 const fs = require('fs');
+const fsp = require('fs/promises');
 const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
+const fsx = require('./util/fsx');
+const { assertInside, dangerousRootReason } = require('./util/safe-path');
 
 function resolvePlayniteExtPath(subPath) {
   const candidates = [
@@ -51,20 +54,14 @@ function defaultConfig() {
   };
 }
 
-function readJsonSafe(file, fallback) {
+// (start-up only: the small config file is read once, before the window exists)
+function readJsonSafeSync(file, fallback) {
   try {
     if (!fs.existsSync(file)) return fallback;
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
     return fallback;
   }
-}
-
-function writeJsonAtomic(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, file);
 }
 
 function mapPlayniteConfig(raw) {
@@ -126,6 +123,11 @@ function parseExtSet(str, fallback) {
       .map(s => (s.startsWith('.') ? s : '.' + s))
   );
 }
+
+const SAFE_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.bmp', '.webp', '.gif', '.jxr']);
+const SAFE_VIDEO_EXTS = new Set(['.mp4', '.mkv', '.wmv', '.mov', '.webm', '.m4v']);
+// what a capture can be, whatever the config says (an old or hand-edited config included)
+const mediaExts = (str, fallback, safe) => new Set([...parseExtSet(str, fallback)].filter(e => safe.has(e)));
 
 function parseSourceFolders(str) {
   return String(str || '')
@@ -192,57 +194,59 @@ function formatPattern(pattern, tokens) {
   return String(pattern || '').replace(/\{(\w+)\}/g, (_, k) => (tokens[k] != null ? tokens[k] : ''));
 }
 
-function uniqueDestPath(dir, stem, ext) {
+async function uniqueDestPath(dir, stem, ext, reserved) {
+  const free = async p => !reserved.has(p.toLowerCase()) && !(await fsx.exists(p));
   let candidate = path.join(dir, stem + ext);
-  if (!fs.existsSync(candidate)) return candidate;
+  if (await free(candidate)) return candidate;
   for (let i = 2; i < 999; i++) {
     candidate = path.join(dir, `${stem} (${i})${ext}`);
-    if (!fs.existsSync(candidate)) return candidate;
+    if (await free(candidate)) return candidate;
   }
   return path.join(dir, `${stem}_${Date.now()}${ext}`);
 }
 
-function moveOrCopyFile(src, dest, move) {
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
-  if (!move) {
-    fs.copyFileSync(src, dest);
-    return;
-  }
-  try {
-    fs.renameSync(src, dest);
-  } catch (err) {
-    if (err && err.code === 'EXDEV') {
-      fs.copyFileSync(src, dest);
-      fs.unlinkSync(src);
-    } else {
-      throw err;
-    }
-  }
+async function moveOrCopyFile(src, dest, move) {
+  if (move) return fsx.moveFile(src, dest);
+  return fsx.copyVerified(src, dest);
 }
 
-function captureScreenPng(destFile) {
-  return new Promise((resolve, reject) => {
-    fs.mkdirSync(path.dirname(destFile), { recursive: true });
-    const esc = s => String(s).replace(/'/g, "''");
-    const ps = [
-      'Add-Type -AssemblyName System.Windows.Forms,System.Drawing;',
-      '$b = [System.Windows.Forms.SystemInformation]::VirtualScreen;',
-      '$bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height);',
-      '$g = [System.Drawing.Graphics]::FromImage($bmp);',
-      '$g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size);',
-      `$bmp.Save('${esc(destFile)}', [System.Drawing.Imaging.ImageFormat]::Png);`,
-      '$g.Dispose(); $bmp.Dispose();'
-    ].join(' ');
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 15000 }, err => {
-      if (err) reject(err);
-      else resolve(destFile);
-    });
+// The destination goes in through an environment variable: no quoting of user paths inside the script.
+async function captureScreenPng(destFile) {
+  await fsp.mkdir(path.dirname(destFile), { recursive: true });
+  const ps = [
+    'Add-Type -AssemblyName System.Windows.Forms,System.Drawing;',
+    '$b = [System.Windows.Forms.SystemInformation]::VirtualScreen;',
+    '$bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height);',
+    '$g = [System.Drawing.Graphics]::FromImage($bmp);',
+    '$g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size);',
+    '$bmp.Save($env:BX_SHOT_OUT, [System.Drawing.Imaging.ImageFormat]::Png);',
+    '$g.Dispose(); $bmp.Dispose();'
+  ].join(' ');
+  await new Promise((resolve, reject) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps],
+      { windowsHide: true, timeout: 15000, env: { ...process.env, BX_SHOT_OUT: destFile } },
+      err => (err ? reject(err) : resolve()));
   });
+  return destFile;
 }
 
-function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS }) {
+// a file still being written (Game Bar clip, a capture tool flushing) is skipped this time
+async function isStable(full, stat, now) {
+  if (stat.size === 0) return false;
+  if (now - stat.mtimeMs >= 10000) return true;
+  if (now - stat.mtimeMs < 2000) return false;
+  await new Promise(r => setTimeout(r, 400));
+  const again = await fsx.statOrNull(full);
+  return !!again && again.size === stat.size && again.mtimeMs === stat.mtimeMs;
+}
+
+const fmtSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS }) {
   const cfgPath = path.join(dataDir, 'captures-config.json');
   const logPath = path.join(dataDir, 'captures.log');
+  const logf = (...a) => { try { log && log('[fork:captures]', ...a); } catch { /* logger itself failed */ } };
+  const once = fsx.singleFlight();
 
   let cfg = null;
   let activeGame = null;
@@ -251,26 +255,28 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
   let hotkeyAccel = '';
   let globalShortcutRef = null;
   let galleryIndexCache = null; // { at, sig, root, sources, items, games, totalImages, totalVideos, pendingCount }
+  let logChain = Promise.resolve();
 
   function invalidateGalleryCache() {
     galleryIndexCache = null;
   }
 
+  // start-up only (tiny file); everything after this is async
   function loadConfig() {
     if (fs.existsSync(cfgPath)) {
-      cfg = { ...defaultConfig(), ...readJsonSafe(cfgPath, {}) };
+      cfg = { ...defaultConfig(), ...readJsonSafeSync(cfgPath, {}) };
       return cfg;
     }
     const base = defaultConfig();
     if (playniteConfigPath && fs.existsSync(playniteConfigPath)) {
-      const pn = mapPlayniteConfig(readJsonSafe(playniteConfigPath, {}));
+      const pn = mapPlayniteConfig(readJsonSafeSync(playniteConfigPath, {}));
       for (const [k, v] of Object.entries(pn)) {
         if (v !== undefined) base[k] = v;
       }
-      log && log('[fork:captures] seeded config from Playnite GameCaptureOrganizer');
+      logf('seeded config from Playnite GameCaptureOrganizer');
     }
     cfg = base;
-    try { writeJsonAtomic(cfgPath, cfg); } catch {}
+    try { fsx.writeJsonAtomicSync(cfgPath, cfg, true); } catch (e) { logf('config write failed:', e.message); }
     return cfg;
   }
 
@@ -278,13 +284,46 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     return cfg || loadConfig();
   }
 
-  function saveConfig(patch) {
-    const next = { ...getConfig(), ...(patch || {}) };
+  // Folders become readable by the page (bsfile) and deletable from the gallery: no drive roots,
+  // system folders or the app's own data.
+  function validateFolders(next) {
+    const dest = String(next.destinationFolder || '').trim();
+    if (dest) {
+      const why = dangerousRootReason(dest, { appDataDir: dataDir });
+      if (why) throw new Error(`Pasta de destino: ${why}`);
+    }
+    for (const s of parseSourceFolders(next.sourceFolders)) {
+      const why = dangerousRootReason(s, { appDataDir: dataDir });
+      if (why) throw new Error(`Pasta de origem "${s}": ${why}`);
+    }
+  }
+
+  // Only known keys, with the type of their default; extensions are cut to image/video types the app
+  // ships, so the page can never turn "organize/delete captures" into "move/delete any file type".
+  function cleanPatch(patch) {
+    const base = defaultConfig();
+    const out = {};
+    for (const [k, v] of Object.entries(patch && typeof patch === 'object' ? patch : {})) {
+      if (!Object.prototype.hasOwnProperty.call(base, k)) continue;
+      const t = typeof base[k];
+      if (t === 'boolean') out[k] = !!v;
+      else if (t === 'number') out[k] = Number(v) || 0;
+      else out[k] = String(v == null ? '' : v).slice(0, 4000);
+    }
+    if ('imageExtensions' in out) out.imageExtensions = [...parseExtSet(out.imageExtensions, '')].filter(e => SAFE_IMAGE_EXTS.has(e)).join(',') || base.imageExtensions;
+    if ('videoExtensions' in out) out.videoExtensions = [...parseExtSet(out.videoExtensions, '')].filter(e => SAFE_VIDEO_EXTS.has(e)).join(',') || base.videoExtensions;
+    if ('hotkeyKey' in out && !/^(F([1-9]|1[0-9]|2[0-4])|[A-Z0-9]|PrintScreen)$/i.test(out.hotkeyKey)) out.hotkeyKey = base.hotkeyKey;
+    return out;
+  }
+
+  async function saveConfig(patch) {
+    const next = { ...getConfig(), ...cleanPatch(patch) };
     next.delaySeconds = Math.max(0, Math.min(300, Number(next.delaySeconds) || 0));
     next.toleranceMinutes = Math.max(0, Math.min(180, Number(next.toleranceMinutes) || 0));
     next.screenshotIntervalMinutes = Math.max(1, Math.min(240, Number(next.screenshotIntervalMinutes) || 30));
+    validateFolders(next);
+    await fsx.writeJsonAtomic(cfgPath, next, true);
     cfg = next;
-    writeJsonAtomic(cfgPath, cfg);
     invalidateGalleryCache();
     if (globalShortcutRef) applyHotkey(globalShortcutRef);
     return cfg;
@@ -292,21 +331,31 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
 
   function appendLog(line) {
     if (!getConfig().writeLog) return;
-    try {
-      const d = new Date();
-      const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-      fs.mkdirSync(path.dirname(logPath), { recursive: true });
-      fs.appendFileSync(logPath, `[${stamp}] ${line}\n`, 'utf8');
-    } catch {}
+    const d = new Date();
+    const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    logChain = logChain
+      .then(() => fsp.mkdir(path.dirname(logPath), { recursive: true }))
+      .then(() => fsp.appendFile(logPath, `[${stamp}] ${line}\n`, 'utf8'))
+      .catch(e => logf('log write failed:', e.message));
   }
 
-  function readRecentLogs(limit = 60) {
+  // only the tail of the file is read: the log can grow for years
+  async function readRecentLogs(limit = 60) {
+    let fh;
     try {
-      if (!fs.existsSync(logPath)) return [];
-      const lines = fs.readFileSync(logPath, 'utf8').split(/\r?\n/).filter(Boolean);
+      fh = await fsp.open(logPath, 'r');
+      const { size } = await fh.stat();
+      const len = Math.min(size, 64 * 1024);
+      const buf = Buffer.alloc(len);
+      await fh.read(buf, 0, len, size - len);
+      const lines = buf.toString('utf8').split(/\r?\n/).filter(Boolean);
+      if (len < size) lines.shift(); // first line is probably cut in half
       return lines.slice(-limit).reverse();
-    } catch {
+    } catch (e) {
+      if (e.code !== 'ENOENT') logf('read log failed:', e.message);
       return [];
+    } finally {
+      if (fh) await fh.close().catch(() => {});
     }
   }
 
@@ -327,7 +376,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     return out;
   }
 
-  function allSessionsForMatch() {
+  async function allSessionsForMatch() {
     const out = [];
     if (activeGame) {
       out.push({ title: activeGame.title, startMs: activeGame.startedAt, endMs: Date.now() + 60000, source: 'sessão ativa' });
@@ -336,8 +385,8 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
       if (!s || !s.title || !s.startedAt) continue;
       out.push({ title: s.title, startMs: s.startedAt, endMs: s.endedAt || (s.startedAt + (s.durationSec || 60) * 1000), source: 'sessão do Hub' });
     }
-    if (playniteSessionsPath && fs.existsSync(playniteSessionsPath)) {
-      const pnSess = readJsonSafe(playniteSessionsPath, []);
+    if (playniteSessionsPath) {
+      const pnSess = await fsx.readJson(playniteSessionsPath, null);
       if (Array.isArray(pnSess)) {
         for (const s of pnSess) {
           if (!s || !s.GameName || !s.StartedUtc) continue;
@@ -399,75 +448,90 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     return { gameName: 'Outros', reason: 'padrão', ts };
   }
 
-  function organizeNow() {
+  // Organizes the given files (or every file in the source folders). One run at a time: a second call
+  // while one runs gets the same result.
+  function organizeNow(opts = {}) {
+    return once('organize', () => organizeRun(opts));
+  }
+
+  async function organizeRun({ onlyFiles = null } = {}) {
     const c = getConfig();
     const sources = parseSourceFolders(c.sourceFolders);
     const destRoot = String(c.destinationFolder || '').trim();
     if (!destRoot) return { ok: false, error: 'Pasta de destino não configurada.', moved: 0, skipped: 0, errors: 0, entries: [] };
 
-    const imgExts = parseExtSet(c.imageExtensions, '.png,.jpg,.jpeg,.bmp,.webp');
-    const vidExts = parseExtSet(c.videoExtensions, '.mp4,.mkv,.wmv,.mov');
+    const imgExts = mediaExts(c.imageExtensions, '.png,.jpg,.jpeg,.bmp,.webp', SAFE_IMAGE_EXTS);
+    const vidExts = mediaExts(c.videoExtensions, '.mp4,.mkv,.wmv,.mov', SAFE_VIDEO_EXTS);
     const library = allLibraryTitles();
-    const sessions = allSessionsForMatch();
+    const sessions = await allSessionsForMatch();
     const aliases = parseAliases(c.nameAliases);
+    const reserved = new Set();
 
     let moved = 0;
     let skipped = 0;
     let errors = 0;
     const entries = [];
-    const now = Date.now();
     const normDest = path.resolve(destRoot).toLowerCase();
 
-    for (const srcDir of sources) {
-      if (!fs.existsSync(srcDir)) continue;
-      if (path.resolve(srcDir).toLowerCase() === normDest) continue;
-      let items;
-      try { items = fs.readdirSync(srcDir, { withFileTypes: true }); } catch { continue; }
+    // the list of candidate files (just a known one for a fresh capture)
+    const candidates = [];
+    if (Array.isArray(onlyFiles)) {
+      for (const f of onlyFiles) candidates.push({ full: f, name: path.basename(f), trusted: true });
+    } else {
+      for (const srcDir of sources) {
+        if (path.resolve(srcDir).toLowerCase() === normDest) continue;
+        let items;
+        try { items = await fsp.readdir(srcDir, { withFileTypes: true }); } catch { continue; }
+        for (const ent of items) if (ent.isFile()) candidates.push({ full: path.join(srcDir, ent.name), name: ent.name, trusted: false });
+      }
+    }
 
-      for (const ent of items) {
-        if (!ent.isFile()) continue;
-        const ext = path.extname(ent.name).toLowerCase();
-        const isImg = imgExts.has(ext);
-        const isVid = vidExts.has(ext);
-        if (!isImg && !isVid) continue;
+    let n = 0;
+    for (const { full, name, trusted } of candidates) {
+      if (++n % 50 === 0) await fsx.yieldNow();
+      const ext = path.extname(name).toLowerCase();
+      const isImg = imgExts.has(ext);
+      const isVid = vidExts.has(ext);
+      if (!isImg && !isVid) continue;
 
-        const full = path.join(srcDir, ent.name);
-        let stat;
-        try { stat = fs.statSync(full); } catch { skipped++; continue; }
-        if (stat.size === 0 || (now - stat.mtimeMs) < 1500) { skipped++; continue; }
+      const stat = await fsx.statOrNull(full);
+      if (!stat || !stat.isFile()) { skipped++; continue; }
+      if (!trusted && !(await isStable(full, stat, Date.now()))) { skipped++; continue; }
+      if (trusted && stat.size === 0) { skipped++; continue; }
 
-        const tipo = isImg ? 'Screenshots' : 'Videos';
-        const match = resolveGameForFile(full, stat, c, library, sessions, aliases);
-        const safeGame = sanitizeFilename(match.gameName);
-        const d = new Date(match.ts || stat.mtimeMs);
-        const tokens = {
-          Jogo: safeGame,
-          Tipo: tipo,
-          Ano: String(d.getFullYear()),
-          Mes: pad2(d.getMonth() + 1),
-          Data: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`,
-          Hora: `${pad2(d.getHours())}-${pad2(d.getMinutes())}-${pad2(d.getSeconds())}`,
-          Original: sanitizeFilename(path.basename(ent.name, ext))
-        };
+      const tipo = isImg ? 'Screenshots' : 'Videos';
+      const match = resolveGameForFile(full, stat, c, library, sessions, aliases);
+      const safeGame = sanitizeFilename(match.gameName);
+      const d = new Date(match.ts || stat.mtimeMs);
+      const tokens = {
+        Jogo: safeGame,
+        Tipo: tipo,
+        Ano: String(d.getFullYear()),
+        Mes: pad2(d.getMonth() + 1),
+        Data: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`,
+        Hora: `${pad2(d.getHours())}-${pad2(d.getMinutes())}-${pad2(d.getSeconds())}`,
+        Original: sanitizeFilename(path.basename(name, ext))
+      };
 
-        const relFolder = formatPattern(c.folderPattern || '{Jogo}\\{Tipo}', tokens)
-          .split(/[\\/]+/)
-          .map(seg => sanitizeFilename(seg))
-          .filter(Boolean)
-          .join(path.sep);
-        const stem = sanitizeFilename(formatPattern(c.filePattern || '{Jogo}_{Data}_{Hora}', tokens));
-        const targetDir = path.join(destRoot, relFolder);
-        const targetPath = uniqueDestPath(targetDir, stem, ext);
+      const relFolder = formatPattern(c.folderPattern || '{Jogo}\\{Tipo}', tokens)
+        .split(/[\\/]+/)
+        .map(seg => sanitizeFilename(seg))
+        .filter(seg => seg && seg !== '..' && seg !== '.')
+        .join(path.sep);
+      const stem = sanitizeFilename(formatPattern(c.filePattern || '{Jogo}_{Data}_{Hora}', tokens));
+      const targetDir = path.join(destRoot, relFolder);
+      const targetPath = await uniqueDestPath(targetDir, stem, ext, reserved);
+      reserved.add(targetPath.toLowerCase());
 
-        try {
-          moveOrCopyFile(full, targetPath, c.moveFiles !== false);
-          moved++;
-          entries.push({ from: full, to: targetPath, game: safeGame, type: tipo, reason: match.reason });
-          appendLog(`${ent.name} -> ${targetPath} [${match.reason}]`);
-        } catch (err) {
-          errors++;
-          appendLog(`ERRO ${ent.name}: ${err.message || err}`);
-        }
+      try {
+        await moveOrCopyFile(full, targetPath, c.moveFiles !== false);
+        moved++;
+        entries.push({ from: full, to: targetPath, game: safeGame, type: tipo, reason: match.reason });
+        appendLog(`${name} -> ${targetPath} [${match.reason}]`);
+      } catch (err) {
+        errors++;
+        appendLog(`ERRO ${name}: ${err.message || err}`);
+        logf('organize failed for', name, err.message);
       }
     }
 
@@ -478,23 +542,25 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     return { ok: true, moved, skipped, errors, entries };
   }
 
-  async function captureNow(reason = 'manual') {
+  // captureNow('atalho') or captureNow({ reason, gameName })
+  async function captureNow(arg = 'manual') {
+    const opts = typeof arg === 'object' && arg ? arg : { reason: String(arg || 'manual') };
+    const reason = opts.reason || 'manual';
     const c = getConfig();
     const sources = parseSourceFolders(c.sourceFolders);
     const outDir = sources[0] || c.destinationFolder || path.join(dataDir, 'captures-temp');
     const d = new Date();
     const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}_${pad2(d.getHours())}-${pad2(d.getMinutes())}-${pad2(d.getSeconds())}`;
-    const prefix = activeGame && activeGame.title ? sanitizeFilename(activeGame.title) : 'Screenshot';
+    const title = opts.gameName || (activeGame && activeGame.title) || '';
+    const prefix = title ? sanitizeFilename(title) : 'Screenshot';
     const rawFile = path.join(outDir, `${prefix}_${stamp}.png`);
 
     await captureScreenPng(rawFile);
     appendLog(`Captura (${reason}): ${rawFile}`);
     let org = null;
     if (c.destinationFolder && path.resolve(outDir).toLowerCase() !== path.resolve(c.destinationFolder).toLowerCase()) {
-      // Wait 50ms and organize immediately for instant gallery update
-      const prevMtime = new Date(Date.now() - 3000);
-      try { fs.utimesSync(rawFile, prevMtime, prevMtime); } catch {}
-      org = organizeNow();
+      // the file was just written by us and is complete: organize it right away
+      org = await organizeNow({ onlyFiles: [rawFile] });
     } else {
       invalidateGalleryCache();
       if (onChanged) onChanged({ captured: 1 });
@@ -507,7 +573,8 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     const out = [];
     if (c.destinationFolder && String(c.destinationFolder).trim()) out.push(String(c.destinationFolder).trim());
     for (const s of parseSourceFolders(c.sourceFolders)) out.push(s);
-    return out;
+    // a root that was saved before validation existed (old config) is never exposed
+    return out.filter(r => !dangerousRootReason(r, { appDataDir: dataDir }));
   }
 
   function buildGalleryIndex(force = false) {
@@ -516,60 +583,60 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     const sources = parseSourceFolders(c.sourceFolders);
     const sig = `${rootDir}|${sources.join(';')}|${c.imageExtensions}|${c.videoExtensions}|${c.galleryIncludeSubfolders}`;
     if (!force && galleryIndexCache && galleryIndexCache.sig === sig && (Date.now() - galleryIndexCache.at) < 60000) {
-      return galleryIndexCache;
+      return Promise.resolve(galleryIndexCache);
     }
+    return once('gallery:' + sig, () => buildGalleryRun(c, rootDir, sources, sig));
+  }
 
-    const imgExts = parseExtSet(c.imageExtensions, '.png,.jpg,.jpeg,.bmp,.webp');
-    const vidExts = parseExtSet(c.videoExtensions, '.mp4,.mkv,.wmv,.mov');
+  async function buildGalleryRun(c, rootDir, sources, sig) {
+    const imgExts = mediaExts(c.imageExtensions, '.png,.jpg,.jpeg,.bmp,.webp', SAFE_IMAGE_EXTS);
+    const vidExts = mediaExts(c.videoExtensions, '.mp4,.mkv,.wmv,.mov', SAFE_VIDEO_EXTS);
     const items = [];
     const seenPaths = new Set();
     const includeSub = c.galleryIncludeSubfolders !== false;
+    const allowed = new Set(getAllowedRoots().map(r => path.resolve(r).toLowerCase()));
 
-    function walk(dir, depth, baseRoot, isPendingSource) {
-      if (!dir || !fs.existsSync(dir)) return;
-      let ents;
-      try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
-      for (const ent of ents) {
-        const full = path.join(dir, ent.name);
-        if (ent.isDirectory()) {
-          if (!isPendingSource && includeSub && depth < 4) walk(full, depth + 1, baseRoot, false);
-          continue;
+    async function scan(baseRoot, isPendingSource) {
+      if (!allowed.has(path.resolve(baseRoot).toLowerCase())) return;
+      await fsx.walk(baseRoot, {
+        maxDepth: isPendingSource || !includeSub ? 0 : 4,
+        onEntry: async (full, ent) => {
+          if (!ent.isFile()) return;
+          const ext = path.extname(ent.name).toLowerCase();
+          const isImg = imgExts.has(ext);
+          const isVid = vidExts.has(ext);
+          if (!isImg && !isVid) return;
+          const low = full.toLowerCase();
+          if (seenPaths.has(low)) return;
+          seenPaths.add(low);
+          const stat = await fsx.statOrNull(full);
+          if (!stat) return;
+          let game = 'Pendentes (Origem)';
+          if (!isPendingSource) {
+            const parts = path.relative(baseRoot, full).split(path.sep);
+            game = parts.length > 1 ? parts[0] : 'Sem Pasta';
+          }
+          const rawUrl = fileUrl ? fileUrl(full) : full;
+          const sep = rawUrl && rawUrl.includes('?') ? '&' : '?';
+          items.push({
+            path: full,
+            url: rawUrl,
+            thumbUrl: fileUrl ? `${rawUrl}${sep}t=320` : full,
+            name: ent.name,
+            game,
+            kind: isImg ? 'image' : 'video',
+            pending: !!isPendingSource,
+            sizeBytes: stat.size,
+            mtimeMs: stat.mtimeMs
+          });
         }
-        const ext = path.extname(ent.name).toLowerCase();
-        const isImg = imgExts.has(ext);
-        const isVid = vidExts.has(ext);
-        if (!isImg && !isVid) continue;
-        const low = full.toLowerCase();
-        if (seenPaths.has(low)) continue;
-        seenPaths.add(low);
-        let stat;
-        try { stat = fs.statSync(full); } catch { continue; }
-        let game = 'Pendentes (Origem)';
-        if (!isPendingSource && baseRoot) {
-          const rel = path.relative(baseRoot, full);
-          const parts = rel.split(path.sep);
-          game = parts.length > 1 ? parts[0] : 'Sem Pasta';
-        }
-        const rawUrl = fileUrl ? fileUrl(full) : full;
-        const sep = rawUrl && rawUrl.includes('?') ? '&' : '?';
-        items.push({
-          path: full,
-          url: rawUrl,
-          thumbUrl: fileUrl ? `${rawUrl}${sep}t=320` : full,
-          name: ent.name,
-          game,
-          kind: isImg ? 'image' : 'video',
-          pending: !!isPendingSource,
-          sizeBytes: stat.size,
-          mtimeMs: stat.mtimeMs
-        });
-      }
+      });
     }
 
-    if (rootDir && fs.existsSync(rootDir)) walk(rootDir, 0, rootDir, false);
+    if (rootDir) await scan(rootDir, false);
     for (const srcDir of sources) {
       if (rootDir && path.resolve(srcDir).toLowerCase() === path.resolve(rootDir).toLowerCase()) continue;
-      walk(srcDir, 0, srcDir, true);
+      await scan(srcDir, true);
     }
     items.sort((a, b) => b.mtimeMs - a.mtimeMs);
 
@@ -603,8 +670,8 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     return galleryIndexCache;
   }
 
-  function listGallery(opts = {}) {
-    const idx = buildGalleryIndex(!!opts.force);
+  async function listGallery(opts = {}) {
+    const idx = await buildGalleryIndex(!!opts.force);
     const filterGame = String(opts.game || '').trim();
     const filterKind = String(opts.kind || 'all');
     const search = String(opts.search || '').trim().toLowerCase();
@@ -615,7 +682,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
       (!search || it.name.toLowerCase().includes(search) || it.game.toLowerCase().includes(search))
     );
 
-    const pageSize = Math.max(12, Math.min(120, Number(opts.pageSize) || 36));
+    const pageSize = Math.max(1, Math.min(120, Number(opts.pageSize) || 36));
     const totalFiltered = filtered.length;
     const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
     const page = Math.max(1, Math.min(totalPages, Number(opts.page) || 1));
@@ -639,13 +706,30 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     };
   }
 
-  function deleteCapture(filePath) {
-    const allowed = getAllowedRoots().map(r => path.resolve(r).toLowerCase());
-    const full = path.resolve(String(filePath || ''));
-    if (!allowed.some(r => full.toLowerCase().startsWith(r))) {
-      throw new Error('Caminho fora das pastas de capturas configuradas.');
-    }
-    if (fs.existsSync(full)) fs.unlinkSync(full);
+  // the shape the in-game Guide shows (its cards read fileName / gameName / type / sizeLabel)
+  async function recentForGuide(limit = 6) {
+    const gal = await listGallery({ page: 1, pageSize: limit });
+    return (gal.items || []).map(it => ({
+      fileName: it.name,
+      gameName: it.game || 'Sem jogo',
+      type: it.kind,
+      thumbUrl: it.thumbUrl || it.url || '',
+      sizeLabel: fmtSize(it.sizeBytes || 0)
+    }));
+  }
+
+  // only inside the configured capture folders; to the Recycle Bin when Electron gives us one
+  async function deleteCapture(filePath) {
+    const full = assertInside(String(filePath || ''), getAllowedRoots(), 'Caminho fora das pastas de capturas configuradas.');
+    const ext = path.extname(full).toLowerCase();
+    const c = getConfig();
+    const known = mediaExts(c.imageExtensions, '.png,.jpg,.jpeg,.bmp,.webp', SAFE_IMAGE_EXTS);
+    for (const e of mediaExts(c.videoExtensions, '.mp4,.mkv,.wmv,.mov', SAFE_VIDEO_EXTS)) known.add(e);
+    if (!known.has(ext)) throw new Error('Só imagens e vídeos de captura podem ser excluídos.');
+    if (!(await fsx.isFile(full))) { invalidateGalleryCache(); return { ok: true, missing: true }; }
+    if (trashItem) await trashItem(full);
+    else await fsp.unlink(full);
+    appendLog(`Excluído: ${full}`);
     invalidateGalleryCache();
     return { ok: true };
   }
@@ -671,12 +755,13 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
       const accel = buildAccelerator(c);
       if (!accel) return false;
       const ok = globalShortcut.register(accel, () => {
-        captureNow('atalho').catch(e => log && log('[fork:captures] hotkey error:', e.message));
+        captureNow('atalho').catch(e => logf('hotkey capture failed:', e.message));
       });
       if (ok) hotkeyAccel = accel;
+      else logf('hotkey already taken by another program:', accel);
       return ok;
     } catch (err) {
-      log && log('[fork:captures] hotkey register failed:', err.message);
+      logf('hotkey register failed:', err.message);
       return false;
     }
   }
@@ -694,7 +779,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     if (c.autoCaptureEnabled && c.screenshotIntervalMinutes >= 1) {
       autoTimer = setInterval(() => {
         if (!activeGame) return;
-        captureNow('periódico').catch(() => {});
+        captureNow('periódico').catch(e => logf('periodic capture failed:', e.message));
       }, c.screenshotIntervalMinutes * 60000);
     }
   }
@@ -707,7 +792,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     if (c.organizeAfterGame) {
       clearTimeout(delayTimer);
       delayTimer = setTimeout(() => {
-        try { organizeNow(); } catch {}
+        organizeNow().catch(e => logf('organize after game failed:', e.message));
       }, Math.max(2, Number(c.delaySeconds) || 15) * 1000);
     }
   }
@@ -716,7 +801,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     clearInterval(autoTimer);
     clearTimeout(delayTimer);
     if (globalShortcutRef && hotkeyAccel) {
-      try { globalShortcutRef.unregister(hotkeyAccel); } catch {}
+      try { globalShortcutRef.unregister(hotkeyAccel); } catch (e) { logf('hotkey unregister failed:', e.message); }
     }
   }
 
@@ -729,6 +814,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     organizeNow,
     captureNow,
     listGallery,
+    recentForGuide,
     deleteCapture,
     readRecentLogs,
     applyHotkey,

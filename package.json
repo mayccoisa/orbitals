@@ -1,8 +1,8 @@
 {
   "name": "boxshelf",
   "productName": "Boxshelf",
-  "version": "1.82.0-beta.14",
-  "description": "TV-style launcher for emulators, Steam and media apps",
+  "version": "1.0.0",
+  "description": "Meu Hub — Launcher de jogos estilo console para PC e emuladores",
   "license": "GPL-3.0-only",
   "main": "main.js",
   "private": true,
@@ -10,7 +10,9 @@
     "start": "electron .",
     "windowed": "electron . --windowed",
     "dist": "electron-builder --win portable",
-    "dist:linux": "electron-builder --linux AppImage --publish never"
+    "dist:linux": "electron-builder --linux AppImage --publish never",
+    "release:pack": "node scripts/fork-release.js pack",
+    "release:publish": "node scripts/fork-release.js publish"
   },
   "devDependencies": {
     "electron": "^39.2.0",

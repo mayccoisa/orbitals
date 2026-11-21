@@ -315,6 +315,13 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localOpenFolder: id => call('fork:local:openFolder', { id: String(id || '') }),
     storeGet: o => call('fork:store:get', o || {}),
     storeSetConfig: patch => call('fork:store:setConfig', patch || {}),
+    updaterState: () => call('fork:updater:state'),
+    updaterCheck: o => call('fork:updater:check', o || {}),
+    updaterInstall: () => call('fork:updater:install'),
+    updaterCancel: () => call('fork:updater:cancel'),
+    updaterSaveConfig: patch => call('fork:updater:saveConfig', patch || {}),
+    updaterConsumeResult: () => call('fork:updater:consumeResult'),
+    onUpdaterState: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:updaterState', h); return () => ipcRenderer.removeListener('fork:updaterState', h); },
     onActivityChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:activityChanged', h); return () => ipcRenderer.removeListener('fork:activityChanged', h); }
   }
 });

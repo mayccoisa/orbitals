@@ -5,7 +5,7 @@
 // - Gerenciador completo migrado da extensão Playnite BuscaDeJogosLocais: Pastas Monitoradas, Busca e Importação (com blacklist .exe), Histórico e Integridade/Relink.
 
 window.FORK_LOCAL_LIB = (() => {
-  const esc = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.esc(s) : String(s || '');
+  const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
   const fmt = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((s || 0) / 60)}m`;
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
   const bridge = () => window.BS_FORK_BRIDGE || null;
@@ -61,7 +61,7 @@ window.FORK_LOCAL_LIB = (() => {
 
   async function triggerFullRescan() {
     if (bridge() && bridge().rescanLibrary) {
-      try { await bridge().rescanLibrary(); } catch {}
+      try { await bridge().rescanLibrary(); } catch (e) { console.warn('[fork:local] library rescan failed:', e); }
     }
     refreshInlineIfMounted();
   }
@@ -81,7 +81,7 @@ window.FORK_LOCAL_LIB = (() => {
     if (!f || !f.localState) return;
     try {
       state.data = await f.localState();
-    } catch {}
+    } catch (e) { console.warn('[fork:local] state load failed:', e); }
     if (modalEl) draw();
     if (rerenderInline) refreshInlineIfMounted();
   }
@@ -269,7 +269,7 @@ window.FORK_LOCAL_LIB = (() => {
         libUi.search = sInp.value;
         rerenderFn();
         const nextInp = container.querySelector('[data-loclib-search]');
-        if (nextInp) { nextInp.focus(); try { nextInp.setSelectionRange(pos, pos); } catch {} }
+        if (nextInp) { nextInp.focus(); try { nextInp.setSelectionRange(pos, pos); } catch { /* not a text input */ } }
       });
     }
 

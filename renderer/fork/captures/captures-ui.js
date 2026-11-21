@@ -4,7 +4,7 @@
 // cinematic Lightbox with filmstrip & controller nav, and Config + Logs inside Configurações.
 
 window.FORK_CAPTURES = (() => {
-  const esc = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.esc(s) : String(s || '');
+  const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
   const fmtDt = ms => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDateTime(ms) : '';
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
 
@@ -138,7 +138,7 @@ window.FORK_CAPTURES = (() => {
         state.page = gal.page || 1;
       }
       if (logsRes && Array.isArray(logsRes.lines)) state.logs = logsRes.lines;
-    } catch {}
+    } catch (e) { console.warn('[fork:captures] gallery load failed:', e); showToast((e && e.message) || 'Falha ao carregar a galeria.'); }
     state.loading = false;
     rerenderCurrent();
   }
@@ -265,8 +265,8 @@ window.FORK_CAPTURES = (() => {
         b.addEventListener('click', () => { idx = Number(b.dataset.lbJump); drawLb(); });
       });
       back.querySelector('[data-lb="open"]').addEventListener('click', () => {
-        const dir = it.path.replace(/[\\/][^\\/]+$/, '');
-        api() && api().capturesOpenPath(dir);
+        // the file is shown selected in Explorer (never opened/launched)
+        if (api()) api().capturesOpenPath(it.path).catch(e => showToast((e && e.message) || 'Não foi possível abrir a pasta.'));
       });
       back.querySelector('[data-lb="del"]').addEventListener('click', async () => {
         try {
@@ -551,7 +551,7 @@ window.FORK_CAPTURES = (() => {
         searchTimer = setTimeout(() => {
           refreshAll(false).then(() => {
             const next = container.querySelector('#fkCapSearch');
-            if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch {} }
+            if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch { /* not a text input */ } }
           });
         }, 160);
       });
@@ -593,7 +593,7 @@ window.FORK_CAPTURES = (() => {
         }
         if (a === 'openDest') {
           const dest = (state.config && state.config.destinationFolder) || (state.gallery && state.gallery.root);
-          if (dest) f.capturesOpenPath(dest);
+          if (dest) f.capturesOpenPath(dest).catch(e => showToast((e && e.message) || 'Não foi possível abrir a pasta.'));
           return;
         }
         if (a === 'capture') {
@@ -642,7 +642,13 @@ window.FORK_CAPTURES = (() => {
             galleryIncludeSubfolders: !!container.querySelector('#capSub').checked,
             writeLog: !!container.querySelector('#capLog').checked
           };
-          const res = await f.capturesSaveConfig(patch);
+          let res;
+          try {
+            res = await f.capturesSaveConfig(patch);
+          } catch (e) {
+            showToast((e && e.message) || 'Não foi possível salvar as configurações.'); // e.g. a drive root as destination
+            return undefined;
+          }
           state.config = (res && res.config) || patch;
           showToast('Configurações de captura salvas!');
           return refreshAll(true);

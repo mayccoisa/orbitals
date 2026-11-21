@@ -309,7 +309,7 @@ function init(userDataDir) {
   dataDir = userDataDir;
   metaFile = path.join(userDataDir, 'platform-meta.json');
   artDir = path.join(userDataDir, 'platform-art');
-  try { fs.mkdirSync(artDir, { recursive: true }); } catch {}
+  try { fs.mkdirSync(artDir, { recursive: true }); } catch { /* created on first image save */ }
 }
 
 function getArtDir() {
@@ -325,7 +325,7 @@ function findArt(systemId, suffix) {
       if (st.isFile()) {
         return 'bsfile://local/' + encodeURIComponent(f) + '?v=' + Math.round(st.mtimeMs);
       }
-    } catch {}
+    } catch { /* no image with this extension */ }
   }
   return null;
 }
@@ -347,7 +347,7 @@ function clearArtFiles(id, cleanSlot) {
   if (!artDir) return;
   for (const ext of ['png', 'jpg', 'jpeg', 'webp', 'svg']) {
     const old = path.join(artDir, `${id}-${cleanSlot}.${ext}`);
-    try { if (fs.existsSync(old)) fs.unlinkSync(old); } catch {}
+    try { if (fs.existsSync(old)) fs.unlinkSync(old); } catch { /* old image already gone */ }
   }
 }
 

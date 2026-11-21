@@ -1278,15 +1278,24 @@ function createSystemGuideManager(opts = {}) {
     return { ok: false };
   }
 
+  let prewarmT = null;
+
   function prewarm() {
     if (process.platform !== 'win32') return;
-    setTimeout(() => { ensureWorker(); }, 2200);
+    clearTimeout(prewarmT);
+    prewarmT = setTimeout(() => { prewarmT = null; ensureWorker(); }, 2200);
+    if (prewarmT.unref) prewarmT.unref();
   }
 
   function stop() {
+    clearTimeout(prewarmT);
+    prewarmT = null;
     if (proc) {
       const p = proc;
       proc = null;
+      try { if (p.stdin) p.stdin.destroy(); } catch {}
+      try { if (p.stdout) p.stdout.destroy(); } catch {}
+      try { if (p.stderr) p.stderr.destroy(); } catch {}
       try { p.kill(); } catch {}
     }
     try { if (ps1Path) fs.unlinkSync(ps1Path); } catch {}

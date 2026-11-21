@@ -51,7 +51,7 @@ function detectSteamAccount(steamRootHint) {
         }
       }
       if (best) return best;
-    } catch {}
+    } catch { /* unreadable loginusers.vdf: try the next one */ }
   }
   return { steamId: '', accountName: '' };
 }
@@ -156,7 +156,7 @@ async function hydrateSteamApps(entries) {
           inWishlist: true
         });
       }
-    } catch {}
+    } catch (e) { log && log('[fork:store] store items chunk failed:', e.message); }
   }
   return out;
 }
@@ -212,7 +212,7 @@ function createStoreManager({ dataDir, log, getSteamPath }) {
       if (det.steamId) {
         cfg.steamId = det.steamId;
         cfg.accountName = det.accountName;
-        try { writeJsonAtomic(cfgPath, cfg); } catch {}
+        try { writeJsonAtomic(cfgPath, cfg); } catch (e) { log && log('[fork:store] config write failed:', e.message); }
       }
     }
     return cfg;
@@ -228,7 +228,7 @@ function createStoreManager({ dataDir, log, getSteamPath }) {
     cfg = next;
     writeJsonAtomic(cfgPath, cfg);
     memCache = null;
-    try { if (fs.existsSync(cachePath)) fs.unlinkSync(cachePath); } catch {}
+    try { if (fs.existsSync(cachePath)) fs.unlinkSync(cachePath); } catch { /* no cache to drop */ }
     return cfg;
   }
 
@@ -293,7 +293,7 @@ function createStoreManager({ dataDir, log, getSteamPath }) {
       featuredUpcoming
     };
     memCache = payload;
-    try { writeJsonAtomic(cachePath, payload); } catch {}
+    try { writeJsonAtomic(cachePath, payload); } catch (e) { log && log('[fork:store] cache write failed:', e.message); }
     return payload;
   }
 

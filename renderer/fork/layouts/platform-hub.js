@@ -4,7 +4,8 @@
 // GPU-composited 60fps sliding track, debounced 2-layer backdrop crossfade, and authentic brand logos.
 
 window.FORK_LAYOUT_PLATFORM_HUB = (() => {
-  const esc = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.esc(s) : String(s || '');
+  const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
+  let searchTimer = null; // the grid is rebuilt once the user stops typing, not on every key
   const fmt = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((s || 0) / 60)} min`;
 
   const KNOWN_LOGOS = new Set([
@@ -197,6 +198,10 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
           ${MODS.map(m => `<button type="button" class="fk-nav-tab ${state.mod === m.id ? 'active' : ''}" data-mod="${m.id}">${m.icon}<span>${m.label}</span></button>`).join('')}
         </nav>
         <div class="fk-top-right">
+          <button type="button" class="fk-pill fk-upd-pill-btn" id="fkTopUpdateBtn" data-top="update" hidden title="Nova versão do Meu Hub disponível">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/></svg>
+            <span id="fkTopUpdateTxt">Atualizar</span>
+          </button>
           <button type="button" class="fk-pill" data-top="guide" title="Abrir Guia Rápido: Bluetooth, Volume, FPS (Home)">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
             <span>Guia</span>
@@ -231,8 +236,22 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       btn.addEventListener('click', () => {
         if (btn.dataset.top === 'layouts') ctx.openLayoutSwitcher();
         else if (btn.dataset.top === 'guide' && ctx.openGuide) ctx.openGuide();
+        else if (btn.dataset.top === 'update' && window.FORK_UPDATER) window.FORK_UPDATER.openModal({ checkNow: false });
       });
     });
+
+    const syncUpdBtn = st => {
+      const b = root && root.querySelector('#fkTopUpdateBtn');
+      const t = root && root.querySelector('#fkTopUpdateTxt');
+      if (!b) return;
+      const show = !!(st && st.hasUpdate);
+      b.hidden = !show;
+      if (show && t) t.textContent = `Atualizar v${st.latestVersion}`;
+    };
+    if (window.FORK_UPDATER) {
+      syncUpdBtn(window.FORK_UPDATER.getState());
+      window.FORK_UPDATER.onChange(syncUpdBtn);
+    }
 
     // Smooth mouse-wheel horizontal browsing ONLY on Platform Carousel (never leaks to other modules/modals)
     root.addEventListener('wheel', e => {
@@ -671,12 +690,13 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     if (searchEl) {
       if (preserveSearchFocus) {
         searchEl.focus();
-        try { searchEl.setSelectionRange(selStart, selStart); } catch {}
+        try { searchEl.setSelectionRange(selStart, selStart); } catch { /* not a text input */ }
       }
       searchEl.addEventListener('input', () => {
         state.search = searchEl.value;
         state.gameIdx = 0;
-        buildGamesDOM();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { if (dom) buildGamesDOM(); }, 200);
       });
     }
 
@@ -882,6 +902,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
 
   function unmount() {
     clearTimeout(bgTimer);
+    clearTimeout(searchTimer);
     if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
       window.FORK_LAYOUT_RECOMP_HUB.stopModules();
     }

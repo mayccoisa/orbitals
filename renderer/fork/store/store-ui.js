@@ -2,7 +2,7 @@
 // [FORK] Loja & Wishlist UI — Steam Wishlist Deals, Full Wishlist, Featured Specials & Coming Soon (BRL)
 
 window.FORK_STORE = (() => {
-  const esc = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.esc(s) : String(s || '');
+  const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
 
   let state = {
@@ -169,7 +169,7 @@ window.FORK_STORE = (() => {
         state.search = srch.value;
         drawInto(container);
         const next = container.querySelector('#fkStoreSearch');
-        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch {} }
+        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch { /* not a text input */ } }
       });
     }
     const srt = container.querySelector('#fkStoreSort');

@@ -12,8 +12,16 @@ description: Convenções do fork do Boxshelf — onde colocar código novo, com
 - Se o gancho precisa de mais de ~5 linhas, mova a lógica para o módulo do fork e exponha uma função.
 - **Não** traduza strings do upstream, não renomeie funções do upstream, não reformate código do
   upstream. Cada linha alterada lá vira conflito na próxima atualização.
-- Registro de IPC do fork: agrupe em uma função `registerForkIpc({ handle, ... })` dentro de
-  `main/fork/ipc.js` em vez de dezenas de `handle()` soltos no `main.js`.
+- Back end do fork: tudo passa por `main/fork/index.js`. O `main.js` só chama `fork.init({...})`
+  (onde os handlers do upstream são registrados) e os ganchos `fork.onGameStart/End/Track/Undo`,
+  `fork.onLibraryBuilt`, `fork.extraRoots`, `fork.startup`, `fork.dispose`. Canal IPC novo do fork
+  vai em `registerIpc()` dentro de `index.js`, nunca solto no `main.js`.
+- Todo canal usado em `preload.js`/`preload-home.js` precisa de handler: `tests/fork/wiring.test.js`
+  falha se faltar.
+- Helpers compartilhados já existentes: `main/fork/util/fsx.js` (I/O assíncrono, `walk`,
+  `mapLimit`, `moveFile`, `singleFlight`), `main/fork/util/safe-path.js` (`isInside`,
+  `assertInside`, `dangerousRootReason`), `renderer/fork/util/esc.js` (`FORK_ESC`,
+  `FORK_SAFE_URL`, `FORK_DEBOUNCE`), `renderer/fork/util/modal.js` (`FORK_MODAL`).
 
 ## 2. Sem duplicação
 - Antes de escrever helper (`readJsonSafe`, `writeJsonAtomic`, `normKey`, `pad2`, `esc`…), procure em

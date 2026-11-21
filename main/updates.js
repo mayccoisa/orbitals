@@ -4,10 +4,8 @@
 // quiet and the next start tries again.
 const https = require('https');
 
-const REPO = 'sassiestrhihno/boxshelf-beta';
-// (beta.11) releases are also built in public from the source repo (its "Release build" workflow): both lists are read,
-// the newest version wins, and on a tie the beta page (with the full notes) is the one opened
-const REPOS = [REPO, 'sassiestrhihno/boxshelf-source'];
+const REPO = 'mayccoisa/meu-hub'; // [FORK] check exclusively our Meu Hub repository, never upstream Boxshelf
+const REPOS = [REPO]; // [FORK]
 const PAGE = `https://github.com/${REPO}`;
 const LINKS = { page: PAGE, releases: `${PAGE}/releases`, issues: `${PAGE}/issues/new/choose` };
 

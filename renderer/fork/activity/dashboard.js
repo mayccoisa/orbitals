@@ -3,8 +3,7 @@
 // Top 5 Jogos com Capas 2:3, Sessões Recentes com Horários, Próximos Lançamentos & Promoções.
 
 window.FORK_ACTIVITY = (() => {
-  const esc = s => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
 
   function fmtDuration(sec) {
     const s = Math.max(0, Math.round(Number(sec) || 0));

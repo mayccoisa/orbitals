@@ -3,12 +3,20 @@
 // 1) Official Steam News API for games in the user's Steam library (no API key needed)
 // 2) PT-BR & global gaming RSS feeds
 // Cached to <userData>/news-cache.json (30 min TTL) so UI stays instant.
+// Article images come from any site, so they are downloaded here (size/type checked) and served to the
+// page from <userData>/news-img through bsfile:// — the page's CSP never has to allow arbitrary hosts.
 
-const fs = require('fs');
+const fsp = require('fs/promises');
 const path = require('path');
+const crypto = require('crypto');
+const fsx = require('./util/fsx');
 
 let cacheFile = null;
+let imgDir = null;
+let fileUrl = null;
 let log = () => {};
+const IMG_MAX_BYTES = 3 * 1024 * 1024;
+const IMG_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
 const RSS_FEEDS = [
@@ -18,8 +26,72 @@ const RSS_FEEDS = [
 ];
 
 function init(opts = {}) {
-  if (opts.userDataDir) cacheFile = path.join(opts.userDataDir, 'news-cache.json');
+  if (opts.userDataDir) {
+    cacheFile = path.join(opts.userDataDir, 'news-cache.json');
+    imgDir = path.join(opts.userDataDir, 'news-img');
+  }
+  if (opts.fileUrl) fileUrl = opts.fileUrl;
   if (opts.log) log = opts.log;
+}
+
+const imageDir = () => imgDir;
+
+// The body is read as a stream and dropped as soon as it passes `max` bytes: a server that sends no
+// Content-Length can't fill the main process' memory.
+async function readCapped(res, max) {
+  if (!res.body) return null;
+  const reader = res.body.getReader();
+  const parts = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(Buffer.from(value));
+  }
+  return Buffer.concat(parts, total);
+}
+
+// https image -> { url: bsfile url, name: file name } (url '' when it can't be fetched safely)
+async function localizeImage(url) {
+  const u = String(url || '');
+  const none = { url: '', name: '' };
+  if (!/^https:\/\//i.test(u) || !imgDir || !fileUrl) return none;
+  const key = crypto.createHash('sha1').update(u).digest('hex').slice(0, 24);
+  for (const ext of Object.values(IMG_TYPES)) {
+    const p = path.join(imgDir, key + ext);
+    if (await fsx.exists(p)) return { url: fileUrl(p), name: key + ext };
+  }
+  try {
+    const res = await fetch(u, { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'BoxshelfFork-News/1.0' } });
+    // a redirect may only land on another https address (never http://192.168.x.x on the local network)
+    if (!res.ok || !/^https:\/\//i.test(res.url || u)) return none;
+    const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const ext = IMG_TYPES[type];
+    const len = Number(res.headers.get('content-length') || 0);
+    if (!ext || len > IMG_MAX_BYTES) return none;
+    const buf = await readCapped(res, IMG_MAX_BYTES);
+    if (!buf || !buf.length) return none;
+    await fsp.mkdir(imgDir, { recursive: true });
+    const out = path.join(imgDir, key + ext);
+    const tmp = `${out}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
+    await fsp.writeFile(tmp, buf);
+    await fsp.rename(tmp, out).catch(async e => { await fsp.unlink(tmp).catch(() => {}); if (!(await fsx.exists(out))) throw e; });
+    return { url: fileUrl(out), name: key + ext };
+  } catch (e) {
+    log('[fork:news] image skipped:', u.slice(0, 120), e.message);
+    return none;
+  }
+}
+
+// keep only the images the current list uses
+async function pruneImages(keepNames) {
+  if (!imgDir) return;
+  const keep = new Set(keepNames);
+  let names = [];
+  try { names = await fsp.readdir(imgDir); } catch { return; }
+  await fsx.mapLimit(names.filter(n => !keep.has(n)), 8, n => fsp.unlink(path.join(imgDir, n)).catch(() => {}));
 }
 
 const NAMED_ENTITIES = {
@@ -121,7 +193,9 @@ async function fetchWithTimeout(url, timeoutMs = 6500) {
       headers: { 'User-Agent': 'MeuHub-BoxshelfFork/1.0 (+https://github.com/sassiestrhihno/boxshelf-source)' }
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.text();
+    const buf = await readCapped(res, 4 * 1024 * 1024); // a feed or API answer is never this big
+    if (!buf) throw new Error('resposta grande demais');
+    return buf.toString('utf8');
   } finally {
     clearTimeout(t);
   }
@@ -171,23 +245,15 @@ async function fetchRssNews() {
   return out;
 }
 
-function readCache() {
+async function readCache() {
   if (!cacheFile) return null;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
-    if (parsed && Array.isArray(parsed.items)) return parsed;
-  } catch {}
-  return null;
+  const parsed = await fsx.readJson(cacheFile, null);
+  return parsed && Array.isArray(parsed.items) ? parsed : null;
 }
 
-function writeCache(payload) {
+async function writeCache(payload) {
   if (!cacheFile) return;
-  try {
-    fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
-    const tmp = `${cacheFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(payload));
-    fs.renameSync(tmp, cacheFile);
-  } catch {}
+  try { await fsx.writeJsonAtomic(cacheFile, payload); } catch (e) { log('[fork:news] cache write failed:', e.message); }
 }
 
 function pickRelevantSteamGames(shelves = [], activityStats = {}, favorites = []) {
@@ -207,7 +273,9 @@ function pickRelevantSteamGames(shelves = [], activityStats = {}, favorites = []
 
 async function getNews(opts = {}) {
   const force = !!opts.force;
-  const cached = readCache();
+  const cached = await readCache();
+  // (a cache written before images were served locally: remote images would be blocked by the CSP)
+  if (cached) for (const it of cached.items) if (it && it.image && !/^bsfile:/i.test(it.image)) it.image = '';
   if (!force && cached && (Date.now() - Number(cached.fetchedAt || 0)) < CACHE_TTL_MS && cached.items.length > 0) {
     return { ok: true, cached: true, fetchedAt: cached.fetchedAt, items: cached.items };
   }
@@ -228,9 +296,19 @@ async function getNews(opts = {}) {
     .sort((a, b) => (b.dateMs || 0) - (a.dateMs || 0))
     .slice(0, 48);
 
+  // images: library art (bsfile:) stays; anything from the web is downloaded and served locally
+  const usedImages = [];
+  await fsx.mapLimit(merged, 6, async it => {
+    if (/^bsfile:/i.test(it.image || '')) return;
+    const loc = await localizeImage(it.image);
+    it.image = loc.url;
+    if (loc.name) usedImages.push(loc.name);
+  });
+
   if (merged.length > 0) {
     const payload = { fetchedAt: Date.now(), items: merged };
-    writeCache(payload);
+    await writeCache(payload);
+    pruneImages(usedImages).catch(e => log('[fork:news] prune failed:', e.message));
     return { ok: true, cached: false, ...payload };
   }
 
@@ -243,6 +321,7 @@ async function getNews(opts = {}) {
 module.exports = {
   init,
   getNews,
+  imageDir,
   parseRssXml,
   stripMarkup
 };

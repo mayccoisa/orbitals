@@ -41,6 +41,8 @@ window.FORK_HUB = (() => {
     platformMeta: {}
   };
   let padState = { h: 0, v: 0, hT: 0, vT: 0, btns: {} };
+  let padRearm = true;   // next pad() frame: buttons already held count as held (no edge), see pad()
+  let lastPadT = -1e9;   // last time pad() ran: a gap means our button snapshot is stale
 
   const hubEl = () => document.getElementById('forkHub');
   const bridge = () => window.BS_FORK_BRIDGE || null;
@@ -82,6 +84,7 @@ window.FORK_HUB = (() => {
   }
 
   function getTopModal() {
+    if (window.FORK_MODAL) return window.FORK_MODAL.top();
     const list = document.querySelectorAll('.fk-modal-backdrop');
     return list.length ? list[list.length - 1] : null;
   }
@@ -89,7 +92,6 @@ window.FORK_HUB = (() => {
   function isOpen() {
     const el = hubEl();
     return !!(el && el.classList.contains('open'))
-      || !!(window.FORK_ACTIVITY && window.FORK_ACTIVITY.isOpen())
       || !!switcherEl
       || !!getTopModal();
   }
@@ -112,8 +114,8 @@ window.FORK_HUB = (() => {
     container.querySelectorAll('.fk-pad-focus').forEach(n => n.classList.remove('fk-pad-focus'));
     el.classList.add('fk-pad-focus');
     try {
-      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-    } catch {}
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: document.body.classList.contains('reduce-motion') ? 'auto' : 'smooth' });
+    } catch { /* element left the DOM */ }
   }
 
   function ensureInitialFocus(container) {
@@ -212,7 +214,7 @@ window.FORK_HUB = (() => {
     padState.h = 0;
     padState.v = 0;
     if (document.activeElement && backdrop.contains(document.activeElement) && document.activeElement.blur) {
-      try { document.activeElement.blur(); } catch {}
+      try { document.activeElement.blur(); } catch { /* nothing focused */ }
     }
     if (backdrop === switcherEl) {
       closeLayoutSwitcher();
@@ -240,9 +242,13 @@ window.FORK_HUB = (() => {
         }
       }
       const now = performance.now();
+      if (addedModal || removedModal) {
+        if (window.FORK_MODAL) window.FORK_MODAL.syncInert();
+        padRearm = true;
+      }
       if (addedModal) {
         if (document.activeElement && !addedModal.contains(document.activeElement) && document.activeElement.blur) {
-          try { document.activeElement.blur(); } catch {}
+          try { document.activeElement.blur(); } catch { /* nothing focused */ }
         }
         padCooldownUntil = Math.max(padCooldownUntil, now + 240);
         padState.h = 0;
@@ -251,7 +257,7 @@ window.FORK_HUB = (() => {
       }
       if (removedModal) {
         if (document.activeElement && (!document.body.contains(document.activeElement) || document.activeElement.tagName === 'BUTTON') && document.activeElement.blur) {
-          try { document.activeElement.blur(); } catch {}
+          try { document.activeElement.blur(); } catch { /* nothing focused */ }
         }
         padCooldownUntil = Math.max(padCooldownUntil, now + 360);
         modalKeyShieldUntil = Math.max(modalKeyShieldUntil, now + 340);
@@ -332,11 +338,34 @@ window.FORK_HUB = (() => {
         api.platformMetaGet()
       ]);
       cache.summary = sum || null;
-      cache.platformStats = pStats || {};
       cache.gameStats = gStats || {};
+      cache.platformStats = withStoreStats(pStats || {}, cache.gameStats);
       cache.platformMeta = (pMeta && pMeta.meta) || {};
-    } catch {}
+    } catch (e) {
+      console.warn('[fork:hub] activity refresh failed:', e);
+    }
     if (activeMode !== 'shelf3d') renderActive();
+  }
+
+  // Sessions are recorded per shelf (all PC games are 'pc'), but the hub shows one card per store
+  // (Steam, Epic, GOG…): their numbers are summed here from the per-game totals.
+  function withStoreStats(byPlatform, gameStats) {
+    const out = { ...byPlatform };
+    for (const b of buildSplitPlatforms()) {
+      if (!b._realShelf) continue;
+      let totalSec = 0, sessions = 0, lastMs = 0, gamesPlayed = 0, best = null;
+      for (const g of b.games) {
+        const st = g && gameStats[g.id];
+        if (!st) continue;
+        totalSec += st.totalSec || 0;
+        sessions += st.sessions || 0;
+        if ((st.lastMs || 0) > lastMs) lastMs = st.lastMs;
+        gamesPlayed++;
+        if (!best || (st.totalSec || 0) > best.totalSec) best = { id: g.id, systemId: b.id, title: g.title, totalSec: st.totalSec || 0, sessions: st.sessions || 0, lastMs: st.lastMs || 0 };
+      }
+      out[b.id] = { systemId: b.id, totalSec, sessions, gamesPlayed, lastMs, mostPlayed: best };
+    }
+    return out;
   }
 
   function buildSplitPlatforms() {
@@ -704,6 +733,7 @@ window.FORK_HUB = (() => {
   }
 
   function onReturnFromGameOrPanel() {
+    padRearm = true;
     if (activeMode !== 'shelf3d') {
       const el = hubEl();
       if (el && !el.classList.contains('open')) {
@@ -737,10 +767,15 @@ window.FORK_HUB = (() => {
         e.preventDefault();
         return true;
       }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        if (moveFocusIn(topModal, e.shiftKey ? 'up' : 'down')) bridge() && bridge().playSfx && bridge().playSfx('tick');
+        return true;
+      }
 
       if (e.key === 'Escape' || e.key === 'Backspace' || (topModal === switcherEl && (e.key === 'l' || e.key === 'L'))) {
         e.preventDefault();
-        closeModal(topModal);
+        if (!(typeof topModal._fkHandleAction === 'function' && (e.key === 'Escape' || e.key === 'Backspace') && topModal._fkHandleAction('back'))) closeModal(topModal);
         return true;
       }
       const dirMap = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
@@ -834,11 +869,17 @@ window.FORK_HUB = (() => {
     const cooling = t < padCooldownUntil || t < modalKeyShieldUntil;
 
     // Snapshot & commit ALL button states up-front so early returns NEVER leave stale button edges!
+    // a layer just opened/closed, or we weren't polled (hub closed, window unfocused): what is held now
+    // was pressed for the previous screen, so it only counts again after a release
+    const stale = padRearm || t - lastPadT > 1000;
+    padRearm = false;
+    lastPadT = t;
     const wasDown = {};
     for (let i = 0; i < gp.buttons.length; i++) {
-      wasDown[i] = !!padState.btns[i];
+      wasDown[i] = stale ? B(i) : !!padState.btns[i];
       padState.btns[i] = B(i);
     }
+    if (stale) { padState.h = 0; padState.v = 0; }
 
     if (isGuideBlocked()) {
       padState.h = 0;
@@ -865,8 +906,17 @@ window.FORK_HUB = (() => {
             else if (t > padState.hT) { padState.hT = t + 115; topModal._fkHandleAction(h > 0 ? 'right' : 'left'); bridge() && bridge().playSfx && bridge().playSfx('tick'); }
           } else padState.h = 0;
         }
+        if (!cooling) {
+          if (v) {
+            if (v !== padState.v) { padState.v = v; padState.vT = t + 220; topModal._fkHandleAction(v > 0 ? 'down' : 'up'); }
+            else if (t > padState.vT) { padState.vT = t + 115; topModal._fkHandleAction(v > 0 ? 'down' : 'up'); }
+          } else padState.v = 0;
+          if (ry && !topModal._fkHandleAction(ry > 0 ? 'scroll-down' : 'scroll-up')) scrollModalBy(topModal, ry * 22);
+        }
         edge(0, () => topModal._fkHandleAction('ok'));
-        edge(1, () => closeModal(topModal));
+        edge(1, () => { if (!topModal._fkHandleAction('back')) closeModal(topModal); });
+        edge(2, () => topModal._fkHandleAction('x'));
+        edge(3, () => topModal._fkHandleAction('y'));
         edge(4, () => topModal._fkHandleAction('lb'));
         edge(5, () => topModal._fkHandleAction('rb'));
         edge(9, () => closeModal(topModal));

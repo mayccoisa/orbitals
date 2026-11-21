@@ -2,7 +2,8 @@
 // [FORK] Layout 2 — Recomp Hub (Início estilo RecompLauncher + Notícias estilo Playnite + Save Vault)
 
 window.FORK_LAYOUT_RECOMP_HUB = (() => {
-  const esc = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.esc(s) : String(s || '');
+  const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
+  let libSearchTimer = null; // the library is re-rendered once the user stops typing
   const fmt = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((s || 0) / 60)} min`;
   const fmtDt = ms => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDateTime(ms) : '';
 
@@ -120,7 +121,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         newsCache.fetchedAt = res.fetchedAt || Date.now();
         newsCache.loaded = true;
       }
-    } catch {}
+    } catch (e) { console.warn('[fork:hub] news load failed:', e); }
     newsCache.loading = false;
     if (activeHostRerender && activeHostEl && document.body.contains(activeHostEl)) activeHostRerender();
     else if (root && ctx) renderMain();
@@ -137,7 +138,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         vaultCache.vaultRoot = res.vaultRoot || '';
         vaultCache.loaded = true;
       }
-    } catch {}
+    } catch (e) { console.warn('[fork:hub] save vault load failed:', e); vaultCache.statusMsg = (e && e.message) || 'Falha ao carregar o Save Vault.'; }
   }
 
   function openNewsReader(item) {
@@ -227,6 +228,12 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         ` : ''}
 
         <div class="rc-side-foot">
+          ${window.FORK_UPDATER && window.FORK_UPDATER.getState().hasUpdate ? `
+            <button type="button" class="rc-nav-item fk-upd-side-btn" data-nav="update">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/></svg>
+              <span>Atualizar v${esc(window.FORK_UPDATER.getState().latestVersion)}</span>
+            </button>
+          ` : ''}
           <button type="button" class="rc-nav-item" data-nav="guide">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
             <span>Guia Rápido (Home)</span>
@@ -689,10 +696,10 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const addSv = container.querySelector('#rcSvAddGame');
     if (addSv) addSv.addEventListener('click', () => openAddSaveModal(all, rerender));
     const openSvRoot = container.querySelector('#rcSvOpenRoot');
-    if (openSvRoot) openSvRoot.addEventListener('click', () => window.boxshelf.fork.saveVaultOpenPath(vaultCache.vaultRoot));
+    if (openSvRoot) openSvRoot.addEventListener('click', () => window.boxshelf.fork.saveVaultOpenPath(vaultCache.vaultRoot).catch(e => console.warn('[fork:hub] open vault folder failed:', e)));
 
     container.querySelectorAll('[data-sv-open]').forEach(b => {
-      b.addEventListener('click', () => window.boxshelf.fork.saveVaultOpenPath(b.dataset.svOpen));
+      b.addEventListener('click', () => window.boxshelf.fork.saveVaultOpenPath(b.dataset.svOpen).catch(e => console.warn('[fork:hub] open backup folder failed:', e)));
     });
     container.querySelectorAll('[data-sv-backup]').forEach(b => {
       b.addEventListener('click', async () => {
@@ -882,11 +889,16 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const libSearch = mainEl.querySelector('#rcLibSearch');
     if (libSearch) {
       libSearch.addEventListener('input', () => {
-        const pos = libSearch.selectionStart;
         state.libSearch = libSearch.value;
-        rerender();
-        const next = mainEl.querySelector('#rcLibSearch');
-        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch {} }
+        clearTimeout(libSearchTimer);
+        libSearchTimer = setTimeout(() => {
+          if (!mainEl.isConnected) return;
+          const cur = mainEl.querySelector('#rcLibSearch');
+          const pos = cur ? cur.selectionStart : state.libSearch.length;
+          rerender();
+          const next = mainEl.querySelector('#rcLibSearch');
+          if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch { /* not a text input */ } }
+        }, 200);
       });
     }
     mainEl.querySelectorAll('[data-lsort]').forEach(b => {
@@ -961,6 +973,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           }
           return ctx.setLayout('platform-hub');
         }
+        if (n === 'update') return window.FORK_UPDATER && window.FORK_UPDATER.openModal({ checkNow: false });
         if (n === 'guide') return ctx.openGuide && ctx.openGuide();
         if (n === 'shelf3d') return ctx.switchToShelf3D(null, null);
         if (n === 'layouts') return ctx.openLayoutSwitcher();

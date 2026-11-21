@@ -1,0 +1,491 @@
+'use strict';
+// [FORK] Single entry point of the fork's back end. main.js (upstream) only calls the hooks below, so an
+// upstream update touches as few lines of main.js as possible.
+//
+//   const fork = require('./main/fork');
+//   fork.init({ ...deps });          // once, where the upstream registers its IPC handlers
+//   fork.onLibraryBuilt(shelves);    // end of buildLibrary
+//   fork.onGameStart(id) / onGameTrack(id) / onGameUndo() / onGameEnd()   // play-history hooks
+//   fork.extraRoots()                // folders the bsfile:// protocol may serve
+//   fork.startup(globalShortcut); fork.dispose()
+
+const fsp = require('fs/promises');
+const path = require('path');
+const crypto = require('crypto');
+
+const activity = require('./activity');
+const playnite = require('./playnite-import');
+const platformMeta = require('./platform-meta');
+const news = require('./news');
+const saveVault = require('./savevault');
+const { createCapturesManager } = require('./captures');
+const { createLocalLibraryManager } = require('./local-library');
+const { createStoreManager } = require('./store');
+const { createSystemGuideManager } = require('./system-guide');
+const { createAutoUpdaterManager } = require('./auto-updater');
+const { isSameOrInside } = require('./util/safe-path');
+const fsx = require('./util/fsx');
+
+let deps = null;          // what main.js hands us (see init)
+let captures = null;
+let localLib = null;
+let store = null;
+let guide = null;
+let updater = null;
+let startupTimers = [];
+let lastShelves = [];
+let gameIndex = new Map(); // id -> { systemId, title, source }
+
+const logf = (...a) => { try { deps && deps.log && deps.log('[fork]', ...a); } catch { /* logger itself failed */ } };
+const send = (ch, data) => { try { const w = deps.getWin(); if (w) w.webContents.send(ch, data); } catch (e) { logf('send', ch, 'failed:', e.message); } };
+const str = (v, max = 1024) => String(v == null ? '' : v).slice(0, max);
+const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+
+async function pickFolder(title) {
+  const r = await deps.openDialog(deps.getWin() || undefined, { title, properties: ['openDirectory'] });
+  return r && !r.canceled && r.filePaths && r.filePaths[0] ? r.filePaths[0] : '';
+}
+
+// ---------- hooks called from main.js ----------
+
+function onLibraryBuilt(shelves) {
+  lastShelves = shelves || [];
+  const idx = new Map();
+  for (const sh of lastShelves) {
+    for (const g of (sh && sh.games) || []) {
+      if (g && g.id && !idx.has(g.id)) idx.set(g.id, { systemId: sh.id, title: g.title, source: g.source || g.kind || 'emulator' });
+    }
+  }
+  gameIndex = idx;
+}
+const metaLookup = id => gameIndex.get(id) || {};
+
+function onGameStart(id) {
+  try { activity.onStart(id); } catch (e) { logf('activity start failed:', e.message); }
+  try { if (captures) captures.onGameStarted({ id, ...metaLookup(id) }); } catch (e) { logf('captures start failed:', e.message); }
+}
+function onGameTrack(id) {
+  try { activity.onTrack(id); } catch (e) { logf('activity track failed:', e.message); }
+}
+function onGameUndo() {
+  try { activity.onUndo(); } catch (e) { logf('activity undo failed:', e.message); }
+  try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
+}
+function onGameEnd() {
+  try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
+  let rec = null;
+  try { rec = activity.onEnd(); } catch (e) { logf('activity end failed:', e.message); }
+  if (rec) {
+    saveVault.maybeAutoBackupGame(rec.id).catch(e => logf('auto-backup failed:', e.message));
+    send('fork:activityChanged', { session: rec });
+  }
+}
+
+// capture folders, copies of local games' cover.jpg (never the monitored folders themselves: a games
+// drive like D: would make the whole drive readable by the page), and downloaded news images
+function extraRoots() {
+  const out = captures ? captures.getAllowedRoots() : [];
+  if (coverDir) out.push(coverDir);
+  if (news.imageDir()) out.push(news.imageDir());
+  return out;
+}
+// cover.jpg / folder.jpg next to a local game: answered from a cache so buildLibrary never touches the
+// disk; unknown folders are looked at in the background and the shelf refreshes once if any is found
+const COVER_NAMES = ['cover.jpg', 'cover.png', 'cover.webp', 'poster.jpg', 'poster.png', 'folder.jpg', 'boxart.jpg', 'boxart.png'];
+const coverCache = new Map();
+let coverDir = null; // <userData>/local-covers: the only place local covers are served from
+let coverQueue = [];
+let coverTimer = null;
+function localFolderCover(dir) {
+  if (!dir) return null;
+  const key = String(dir).toLowerCase();
+  if (coverCache.has(key)) return coverCache.get(key);
+  coverCache.set(key, null);
+  coverQueue.push(dir);
+  if (!coverTimer) coverTimer = setTimeout(probeCovers, 300);
+  return null;
+}
+async function probeCovers() {
+  const dirs = coverQueue;
+  coverQueue = [];
+  let found = 0;
+  await fsx.mapLimit(dirs, 6, async dir => {
+    let names;
+    try { names = await fsp.readdir(dir); } catch { return; }
+    const low = new Map(names.map(n => [n.toLowerCase(), n]));
+    const hit = COVER_NAMES.find(n => low.has(n));
+    if (!hit || !coverDir) return;
+    const src = path.join(dir, low.get(hit));
+    const st = await fsx.statOrNull(src);
+    if (!st || !st.isFile() || st.size > 20 * 1024 * 1024) return;
+    // a copy named after the folder + file date: a changed cover gets a new copy
+    const key = crypto.createHash('sha1').update(String(dir).toLowerCase() + '|' + Math.floor(st.mtimeMs)).digest('hex').slice(0, 20);
+    const dest = path.join(coverDir, key + path.extname(hit));
+    try {
+      if (!(await fsx.exists(dest))) { await fsp.mkdir(coverDir, { recursive: true }); await fsp.copyFile(src, dest); }
+      coverCache.set(String(dir).toLowerCase(), dest);
+      found++;
+    } catch (e) { logf('local cover copy failed:', src, e.message); }
+  });
+  coverTimer = null;
+  if (coverQueue.length) coverTimer = setTimeout(probeCovers, 300);
+  if (found) { deps.onLocalLibraryChanged(); send('library:changed', { localLib: 1, covers: found }); }
+}
+
+const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
+const localGamesCount = () => (localLib ? localLib.gamesCount() : 0);
+const guideConfig = () => (guide ? guide.getConfig() : {});
+
+// ---------- the in-game Guide's view of the library ----------
+
+async function guideHubContext() {
+  const shelves = lastShelves.length ? lastShelves : (deps.getLastLib() || []);
+  const byId = new Map();
+  const byTitle = new Map();
+  for (const sh of shelves) {
+    if (!sh || sh.id === 'home') continue;
+    for (const g of sh.games || []) {
+      if (!g || !g.id) continue;
+      const entry = { id: g.id, title: g.title || g.id, systemName: sh.name || sh.id || 'Jogo', cover: (g.art && (g.art.front || g.art.hero || g.art.icon)) || '' };
+      byId.set(g.id, entry);
+      if (g.title) byTitle.set(String(g.title).trim().toLowerCase(), entry);
+    }
+  }
+  const hist = deps.loadHistory() || {};
+  const candidates = [];
+  const seen = new Set();
+  for (const [id, h] of Object.entries(hist)) {
+    if (!h || !h.last || !byId.has(id)) continue;
+    seen.add(id);
+    candidates.push({ ...byId.get(id), last: +h.last || 0 });
+  }
+  try {
+    const ov = activity.richOverview({ days: 30 });
+    for (const s of (ov && ov.recentSessions) || []) {
+      const m = (s.id && byId.get(s.id)) || (s.title && byTitle.get(String(s.title).trim().toLowerCase()));
+      if (m && !seen.has(m.id)) { seen.add(m.id); candidates.push({ ...m, last: s.startedAt || 0 }); }
+    }
+  } catch (e) { logf('guide recent sessions failed:', e.message); }
+  candidates.sort((a, b) => (b.last || 0) - (a.last || 0));
+
+  let recentCaptures = [];
+  try { if (captures) recentCaptures = await captures.recentForGuide(6); } catch (e) { logf('guide captures failed:', e.message); }
+  const cfg = deps.getCfg();
+  const w = deps.getWin();
+  const updSt = updater ? updater.getState() : null;
+  return {
+    recentGames: candidates.slice(0, 5),
+    recentCaptures,
+    pads: deps.padwatch.getConnectedPads ? deps.padwatch.getConnectedPads() : [],
+    activeLayout: (cfg && cfg.ui && cfg.ui.layoutMode) || 'shelf3d',
+    isFullscreen: !!(w && w.isFullScreen()),
+    updateInfo: updSt ? {
+      currentVersion: updSt.currentVersion,
+      latestVersion: updSt.latestVersion,
+      hasUpdate: !!updSt.hasUpdate
+    } : null
+  };
+}
+
+// ---------- IPC ----------
+
+function registerIpc() {
+  const { handle, shell } = deps;
+  const vaultList = () => saveVault.listAll(deps.getCfg());
+
+  // activity
+  handle('fork:activity:summary', () => activity.summary());
+  handle('fork:activity:byPlatform', () => activity.byPlatform());
+  handle('fork:activity:byGame', o => activity.byGame(str(obj(o).id)));
+  handle('fork:activity:mostPlayed', o => activity.mostPlayed(str(obj(o).systemId, 32) || null));
+  handle('fork:activity:timeline', o => activity.timeline(obj(o)));
+  handle('fork:activity:rich', o => activity.richOverview(obj(o)));
+  handle('fork:activity:allGames', () => activity.allGamesStats());
+  handle('fork:activity:clear', () => {
+    const res = activity.clearAll();
+    send('fork:activityChanged', { cleared: 1 });
+    return res;
+  });
+  handle('fork:activity:detectPlaynite', () => playnite.detectPlaynite());
+  handle('fork:activity:importPlaynite', async o => {
+    o = obj(o);
+    let playniteDir = '';
+    if (o.pickFolder) {
+      playniteDir = await pickFolder('Selecione a pasta raiz do Playnite (ex.: Downloads\\Playnite) ou a pasta GameActivity');
+      if (!playniteDir) return { ok: false, canceled: true };
+    }
+    const res = await playnite.importFromPlaynite({ playniteDir, shelves: lastShelves });
+    if (!res.ok) return res;
+    const merged = activity.mergeSessions(res.sessions);
+    logf('Playnite activity import:', merged.added, 'added,', merged.skipped, 'skipped (GA files:', res.gaFilesRead, ', DB fallback:', res.dbFallbackGames, ')');
+    send('fork:activityChanged', { imported: merged.added });
+    return { ok: true, playnitePath: res.playnitePath, gaFilesRead: res.gaFilesRead, dbFallbackGames: res.dbFallbackGames, dbSkippedReason: res.dbSkippedReason || '', ...merged };
+  });
+
+  // platform metadata
+  handle('fork:platformMeta:get', () => platformMeta.getAll());
+  handle('fork:platformMeta:save', o => platformMeta.saveOverride(str(obj(o).systemId, 32), obj(obj(o).patch)));
+  handle('fork:platformMeta:pickImage', async o => {
+    const systemId = str(obj(o).systemId, 32);
+    const slot = str(obj(o).slot, 16);
+    const labels = { card: 'Capa da plataforma', hardware: 'Imagem do console/hardware', bg: 'Imagem de fundo da plataforma' };
+    const r = await deps.openDialog(deps.getWin() || undefined, {
+      title: `Escolher ${labels[slot] || 'imagem'} (${systemId})`,
+      properties: ['openFile'],
+      filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }]
+    });
+    if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+    return { ok: true, ...platformMeta.setArtImage(systemId, slot, r.filePaths[0]) };
+  });
+  handle('fork:platformMeta:clearImage', o => ({ ok: true, ...platformMeta.clearArtImage(str(obj(o).systemId, 32), str(obj(o).slot, 16)) }));
+  handle('fork:platformMeta:openArtDir', () => {
+    const d = platformMeta.getArtDir();
+    if (d) shell.openPath(d);
+    return { ok: !!d, dir: d };
+  });
+
+  // news
+  handle('fork:news:get', o => {
+    const cfg = deps.getCfg();
+    return news.getNews({ force: !!obj(o).force, shelves: lastShelves, activityStats: activity.allGamesStats(), favorites: (cfg && cfg.ui && cfg.ui.favorites) || [] });
+  });
+
+  // save vault
+  handle('fork:savevault:list', () => vaultList());
+  handle('fork:savevault:pickAndRegister', async o => {
+    o = obj(o);
+    if (!o.id) throw new Error('Jogo não informado.');
+    const dir = await pickFolder(`Selecione a pasta de saves de ${str(o.title, 160) || 'seu jogo'}`);
+    if (!dir) return { ok: false, canceled: true };
+    const entry = await saveVault.registerEntry({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: dir, autoBackup: !!o.autoBackup });
+    return { ok: true, entry, list: await vaultList() };
+  });
+  handle('fork:savevault:toggleAuto', async o => ({ ok: await saveVault.toggleAutoBackup(str(obj(o).id), !!obj(o).enabled), list: await vaultList() }));
+  handle('fork:savevault:backup', async o => {
+    o = obj(o);
+    const res = await saveVault.backupNow({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: str(o.savePath), note: str(o.note, 120), cfg: deps.getCfg() });
+    return { ...res, list: await vaultList() };
+  });
+  handle('fork:savevault:restore', async o => {
+    const res = await saveVault.restoreSnapshot({ id: str(obj(o).id), zipPath: str(obj(o).zipPath) }, p => shell.trashItem(p));
+    return { ...res, list: await vaultList() };
+  });
+  handle('fork:savevault:delete', async o => {
+    const res = await saveVault.deleteSnapshot({ zipPath: str(obj(o).zipPath) }, p => shell.trashItem(p));
+    return { ...res, list: await vaultList() };
+  });
+  handle('fork:savevault:openPath', async o => {
+    const target = str(obj(o).target);
+    if (!(await saveVault.isOpenable(target))) throw new Error('Pasta não permitida.');
+    await openSafely(target);
+    return { ok: true };
+  });
+
+  // captures
+  handle('fork:captures:getConfig', () => captures.getConfig());
+  handle('fork:captures:saveConfig', async patch => {
+    const saved = await captures.saveConfig(obj(patch));
+    deps.invalidateRoots();
+    return { ok: true, config: saved };
+  });
+  handle('fork:captures:pickFolder', async o => {
+    const dir = await pickFolder(str(obj(o).title, 200) || 'Selecionar pasta de capturas');
+    return dir ? { ok: true, path: dir } : { ok: false, canceled: true };
+  });
+  handle('fork:captures:organizeNow', () => captures.organizeNow());
+  handle('fork:captures:captureNow', () => captures.captureNow('manual'));
+  handle('fork:captures:gallery', o => captures.listGallery(obj(o)));
+  handle('fork:captures:delete', o => captures.deleteCapture(str(obj(o).filePath)));
+  handle('fork:captures:logs', async () => ({ ok: true, lines: await captures.readRecentLogs(80) }));
+  handle('fork:captures:openPath', async o => {
+    const target = str(obj(o).target);
+    if (!captures.getAllowedRoots().some(r => isSameOrInside(target, r))) throw new Error('Pasta fora das pastas de capturas.');
+    await openSafely(target);
+    return { ok: true };
+  });
+
+  // local library
+  handle('fork:local:state', () => localLib.getSummaryState());
+  handle('fork:local:addFolder', async () => {
+    const dir = await pickFolder('Adicionar pasta monitorada de Jogos Locais');
+    if (!dir) return { ok: false, canceled: true };
+    return { ok: true, state: await localLib.addFolder(dir) };
+  });
+  handle('fork:local:removeFolder', async o => ({ ok: true, state: await localLib.removeFolder(str(obj(o).folder)) }));
+  handle('fork:local:setConfig', async patch => ({ ok: true, state: await localLib.setConfig(obj(patch)) }));
+  handle('fork:local:applyDriveTags', () => localLib.applyDriveTagsToAll());
+  handle('fork:local:scan', () => localLib.scanNow());
+  handle('fork:local:import', o => localLib.importGames(Array.isArray(obj(o).items) ? o.items : []));
+  handle('fork:local:clearHistory', async () => ({ ok: true, state: await localLib.clearHistory() }));
+  handle('fork:local:checkIntegrity', () => localLib.checkIntegrity());
+  handle('fork:local:removeGames', o => localLib.removeGames(Array.isArray(obj(o).ids) ? o.ids : []));
+  handle('fork:local:searchLost', () => localLib.searchLostGames());
+  handle('fork:local:relink', o => localLib.relinkGames(Array.isArray(obj(o).items) ? o.items : []));
+  handle('fork:local:openFolder', async o => {
+    const g = deps.pcgames.byId(str(obj(o).id));
+    if (!g || (!g.exe && !g.dir)) return { ok: false };
+    if (g.exe && (await fsx.isFile(g.exe))) { shell.showItemInFolder(g.exe); return { ok: true }; }
+    if (g.dir && (await fsx.isDir(g.dir))) { await shell.openPath(g.dir); return { ok: true }; }
+    return { ok: false };
+  });
+
+  // store
+  handle('fork:store:get', o => store.getStoreData(obj(o)));
+  handle('fork:store:setConfig', patch => ({ ok: true, config: store.setConfig(obj(patch)) }));
+
+  // auto-updater (exclusively mayccoisa/meu-hub releases)
+  handle('fork:updater:state', () => updater.getState());
+  handle('fork:updater:check', o => updater.checkForUpdates({ force: !!obj(o).force }));
+  handle('fork:updater:install', () => updater.downloadAndInstall());
+  handle('fork:updater:cancel', () => updater.cancelDownload());
+  handle('fork:updater:saveConfig', async patch => ({ ok: true, config: await updater.saveConfig(obj(patch)) }));
+  handle('fork:updater:consumeResult', () => updater.consumeLastUpdateResult());
+
+  // in-game Guide
+  const { homemenu, padwatch } = deps;
+  handle('guide:state', async o => ({ ...(await guide.getState(obj(o))), ...(await guideHubContext()) }));
+  handle('guide:perf', () => guide.getPerf());
+  handle('guide:setVolume', o => guide.setVolume(Number(obj(o).volume)));
+  handle('guide:setMute', o => guide.setMute(!!obj(o).muted, !!obj(o).isMic));
+  handle('guide:setAudioOutput', o => guide.setAudioOutput(str(obj(o).deviceId, 512)));
+  handle('guide:setBluetooth', o => guide.setBluetoothEnabled(!!obj(o).enabled));
+  handle('guide:btConnect', o => guide.connectBluetoothDevice(obj(o)));
+  handle('guide:btScan', () => guide.scanBluetoothDevices());
+  handle('guide:btPair', o => guide.pairBluetoothDevice(str(obj(o).deviceId, 512)));
+  handle('guide:setWifi', o => guide.setWifiEnabled(!!obj(o).enabled));
+  handle('guide:setAirplane', o => guide.setAirplaneMode(!!obj(o).enabled));
+  handle('guide:toggleFps', () => homemenu.pulseGameForAction(() => guide.triggerFpsHotkey()));
+  handle('guide:showKeyboard', () => guide.showTouchKeyboard());
+  handle('guide:setConfig', patch => {
+    patch = obj(patch);
+    const next = guide.setConfig(patch);
+    if (Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) padwatch.setMouseMode(!!next.gamepadCursor);
+    return { ok: true, config: next };
+  });
+  handle('guide:captureNow', async () => {
+    const sess = homemenu.getSession && homemenu.getSession();
+    const gameName = (sess && sess.meta && sess.meta.title) || '';
+    const r = await homemenu.temporarilyHide(() => captures.captureNow({ reason: 'guia', gameName }));
+    return { ...r, recentCaptures: await captures.recentForGuide(6) };
+  });
+  handle('guide:organizeCaptures', async () => {
+    const r = await captures.organizeNow();
+    return { ...r, recentCaptures: await captures.recentForGuide(6) };
+  });
+  handle('guide:rumble', o => {
+    const slot = Number.isInteger(obj(o).slot) ? obj(o).slot : -1;
+    return { ok: padwatch.rumblePad(Math.max(-1, Math.min(5, slot)), 320) };
+  });
+  handle('guide:togglePause', () => homemenu.togglePause());
+  handle('guide:openWinSettings', o => {
+    const kind = str(obj(o).kind, 16);
+    const uri = kind === 'network' ? 'ms-settings:network' : kind === 'sound' ? 'ms-settings:sound' : 'ms-settings:bluetooth';
+    shell.openExternal(uri).catch(e => logf('open Windows settings failed:', e.message));
+    return { ok: true };
+  });
+}
+
+// folders open in Explorer; a file is shown selected (never launched)
+async function openSafely(target) {
+  const st = await fsx.statOrNull(target);
+  if (!st) throw new Error('Caminho não encontrado.');
+  if (st.isDirectory()) {
+    const err = await deps.shell.openPath(target);
+    if (err) throw new Error(err);
+  } else {
+    deps.shell.showItemInFolder(target);
+  }
+}
+
+// ---------- life cycle ----------
+
+/**
+ * deps: { app, handle, shell, openDialog, log, getWin, getCfg, getLastLib, loadHistory, fileUrl,
+ *         padwatch, homemenu, pcgames, invalidateRoots, onLocalLibraryChanged }
+ */
+function init(d) {
+  deps = d;
+  const dataDir = d.app.getPath('userData');
+  coverDir = path.join(dataDir, 'local-covers');
+  platformMeta.init(dataDir);
+  news.init({ userDataDir: dataDir, log: d.log, fileUrl: d.fileUrl });
+  saveVault.init({ userDataDir: dataDir, log: d.log });
+  activity.init({ userDataDir: dataDir, log: d.log, metaLookup });
+  activity.load(d.loadHistory());
+
+  captures = createCapturesManager({
+    dataDir,
+    log: d.log,
+    getShelves: () => lastShelves,
+    getSessions: () => { try { const s = activity.load(); return (s && s.sessions) || []; } catch (e) { logf('sessions read failed:', e.message); return []; } },
+    fileUrl: d.fileUrl,
+    trashItem: p => d.shell.trashItem(p),
+    onChanged: info => send('fork:capturesChanged', info || {})
+  });
+  localLib = createLocalLibraryManager({
+    dataDir,
+    log: d.log,
+    onLibraryChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); },
+    onProgress: info => send('fork:localProgress', info)
+  });
+  store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
+  guide = createSystemGuideManager({ dataDir, log: d.log });
+  guide.prewarm();
+  updater = createAutoUpdaterManager({
+    dataDir,
+    appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
+    currentVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0',
+    isPackaged: !!d.app.isPackaged,
+    isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
+    flushConfig: () => { if (d.flushConfig) d.flushConfig(); },
+    quitApp: () => { if (d.app && typeof d.app.quit === 'function') d.app.quit(); },
+    onStateChanged: st => send('fork:updaterState', st),
+    log: d.log
+  });
+  d.invalidateRoots();
+  registerIpc();
+}
+
+function startup(globalShortcut) {
+  if (captures) {
+    captures.applyHotkey(globalShortcut);
+    if (captures.getConfig().organizeOnStartup) {
+      const t1 = setTimeout(() => { captures.organizeNow().catch(e => logf('startup organize failed:', e.message)); }, 12000);
+      if (t1.unref) t1.unref();
+      startupTimers.push(t1);
+    }
+  }
+  if (updater && updater.getConfig().checkOnStartup !== false) {
+    const t2 = setTimeout(() => { updater.checkForUpdates({ force: false }).catch(e => logf('startup update check failed:', e.message)); }, 4500);
+    if (t2.unref) t2.unref();
+    startupTimers.push(t2);
+  }
+}
+
+function stop() {
+  for (const t of startupTimers) clearTimeout(t);
+  startupTimers = [];
+  try { if (guide) guide.stop(); } catch (e) { logf('guide stop failed:', e.message); }
+}
+function dispose() {
+  try { if (captures) captures.dispose(); } catch (e) { logf('captures dispose failed:', e.message); }
+}
+
+module.exports = {
+  init,
+  startup,
+  stop,
+  dispose,
+  onLibraryBuilt,
+  onGameStart,
+  onGameTrack,
+  onGameUndo,
+  onGameEnd,
+  extraRoots,
+  localShelfEntries,
+  localFolderCover,
+  localGamesCount,
+  guideConfig,
+  // (exposed for tests only)
+  _internal: { metaLookup }
+};
