@@ -18,6 +18,18 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
 
   function hardwareFallbackSvg(id, accent) {
     const c = accent || '#3b82f6';
+    if (id === 'all') {
+      return `<svg viewBox="0 0 260 180" fill="none">
+        <rect x="34" y="24" width="84" height="58" rx="12" fill="#0f172a" stroke="#2dd4bf" stroke-width="3.5"/>
+        <rect x="132" y="24" width="94" height="58" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="3.5"/>
+        <rect x="34" y="96" width="94" height="58" rx="12" fill="#0f172a" stroke="#818cf8" stroke-width="3.5"/>
+        <rect x="142" y="96" width="84" height="58" rx="12" fill="#0f172a" stroke="#34d399" stroke-width="3.5"/>
+        <circle cx="76" cy="53" r="14" fill="rgba(45,212,191,0.2)" stroke="#2dd4bf" stroke-width="2.5"/>
+        <path d="M163 53h32M179 39v28" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+        <rect x="54" y="118" width="54" height="14" rx="7" fill="rgba(129,140,248,0.28)" stroke="#818cf8" stroke-width="2"/>
+        <circle cx="184" cy="125" r="14" fill="rgba(52,211,153,0.22)" stroke="#34d399" stroke-width="2.5"/>
+      </svg>`;
+    }
     if (id === 'local') {
       return `<svg viewBox="0 0 260 180" fill="none">
         <rect x="44" y="24" width="172" height="132" rx="22" fill="#062c24" stroke="#10b981" stroke-width="4"/>
@@ -61,16 +73,13 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
   let lastMoveAt = 0;
 
   const MODS = [
-    { id: 'home', label: 'Início', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
-    { id: 'platforms', label: 'Plataformas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>' },
-    { id: 'library', label: 'Biblioteca', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>' },
-    { id: 'local', label: 'Locais', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 3v3h6V3M8.5 11.5h3M10 10v3"/><circle cx="15" cy="11" r="1" fill="currentColor"/><circle cx="16.5" cy="13" r="1" fill="currentColor"/><path d="M8 17.5h8"/></svg>' },
-    { id: 'captures', label: 'Capturas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>' },
-    { id: 'activity', label: 'Atividade', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>' },
-    { id: 'store', label: 'Loja', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>' },
-    { id: 'news', label: 'Notícias', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>' },
-    { id: 'saves', label: 'Save Vault', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4M8 20v-6h8v6"/></svg>' },
-    { id: 'settings', label: 'Config', action: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
+    { id: 'home', label: 'Início', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
+    { id: 'platforms', label: 'Plataformas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>' },
+    { id: 'captures', label: 'Capturas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>' },
+    { id: 'activity', label: 'Atividade', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>' },
+    { id: 'store', label: 'Loja', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>' },
+    { id: 'news', label: 'Notícias', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>' },
+    { id: 'settings', label: 'Configurações', action: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
   ];
 
   let state = {
@@ -292,8 +301,40 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     });
   }
 
+  function shelfForGame(g, shelf) {
+    return (g && g._realShelf) || (shelf && shelf._realShelf) || shelf;
+  }
+
+  function openPlatform(platId) {
+    if (!ctx) return;
+    const list = getPlatforms();
+    const idx = list.findIndex(p => p && p.id === platId);
+    state.mod = 'platforms';
+    if (idx >= 0) {
+      state.platIdx = idx;
+      state.level = 'games';
+      state.gameIdx = 0;
+      state.search = '';
+      state.builtSig = '';
+    } else {
+      state.level = 'platforms';
+      state.builtSig = '';
+    }
+    ctx.playSfx && ctx.playSfx('open');
+    syncTopNav();
+    render();
+  }
+
   function setMod(nextMod, subArg = '') {
     if (nextMod === 'settings') { ctx && ctx.openSettings && ctx.openSettings(); return; }
+    if (nextMod === 'saves' || nextMod === 'memcard') { ctx && ctx.openTool && ctx.openTool('memcard'); return; }
+    if (nextMod === 'library' || nextMod === 'all') { openPlatform('all'); return; }
+    if (nextMod === 'local') {
+      const list = getPlatforms();
+      if (list.some(p => p && p.id === 'local')) openPlatform('local');
+      else if (ctx && ctx.openTool) ctx.openTool('local', { tab: 'scan' });
+      return;
+    }
     if (!MODS.some(m => m.id === nextMod && !m.action)) return;
     if (nextMod === 'store' && subArg) state.storeSubTab = subArg;
     if (nextMod === state.mod && state.builtLevel && !subArg) {
@@ -475,6 +516,17 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
             <img class="fk-brand-logo ${inkCls}" src="fork/logos/${esc(s.id)}.png" alt="${esc(m.name)}">
             ${s.id === 'sw2' ? '<span class="fk-brand-subbadge">SWITCH 2</span>' : ''}
           </div>`;
+      } else if (s.id === 'all') {
+        tileContent = `
+          <div class="fk-brand-logo-wrap">
+            <svg viewBox="0 0 88 88" width="76" height="76" fill="none" aria-hidden="true">
+              <rect x="10" y="10" width="30" height="30" rx="8" fill="rgba(45,212,191,0.22)" stroke="#5eead4" stroke-width="3"/>
+              <rect x="48" y="10" width="30" height="30" rx="8" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="3"/>
+              <rect x="10" y="48" width="30" height="30" rx="8" fill="rgba(129,140,248,0.22)" stroke="#a5b4fc" stroke-width="3"/>
+              <rect x="48" y="48" width="30" height="30" rx="8" fill="rgba(52,211,153,0.2)" stroke="#6ee7b7" stroke-width="3"/>
+            </svg>
+            <span class="fk-brand-subbadge">TODA A BIBLIOTECA</span>
+          </div>`;
       } else if (s.id === 'local') {
         tileContent = `
           <div class="fk-brand-logo-wrap">
@@ -648,10 +700,14 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
           const st = stats[g.id];
           const cov = coverOf(g);
           const isFav = favs.has(g.id);
+          const pShort = shelf.id === 'all' && g._platId
+            ? ((metaAll[g._platId] && metaAll[g._platId].short) || g._platName || g._platId.toUpperCase())
+            : '';
           return `
             <div class="fk-game-card" data-gidx="${idx}">
               <div class="fk-game-cover">
                 ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async">` : `<div class="fk-game-cover-fallback">${esc(g.title)}</div>`}
+                ${pShort ? `<span class="fk-game-plat-badge">${esc(pShort)}</span>` : ''}
                 ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
                 ${isFav ? `<span class="fk-game-fav-badge">★</span>` : ''}
               </div>
@@ -675,6 +731,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
             </div>
           </div>
           <div class="fk-games-tools">
+            ${shelf.id === 'local' ? `<button type="button" class="fk-btn primary small" id="fkManageLocalBtn">📂 Pastas / Escanear HDs</button>` : ''}
             <input class="fk-search" id="fkSearchInput" type="search" placeholder="Buscar em ${esc(curMeta.name)}…" value="${esc(state.search)}">
             ${[['az', 'A–Z'], ['played', 'Mais jogados'], ['recent', 'Recentes'], ['fav', 'Favoritos']].map(([k, l]) =>
               `<button type="button" class="fk-sort-pill ${state.sort === k ? 'active' : ''}" data-sort="${k}">${l}</button>`
@@ -702,6 +759,10 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     dom.side = dom.content.querySelector('#fkSide');
 
     dom.content.querySelector('#fkBackToPlats').addEventListener('click', backToPlatforms);
+    const manageLocBtn = dom.content.querySelector('#fkManageLocalBtn');
+    if (manageLocBtn) {
+      manageLocBtn.addEventListener('click', () => ctx.openTool('local', { tab: 'scan' }));
+    }
 
     const searchEl = dom.content.querySelector('#fkSearchInput');
     if (searchEl) {
@@ -728,7 +789,8 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     dom.gameCards.forEach((card, idx) => {
       card.addEventListener('click', () => {
         if (idx === state.gameIdx && state.gamesList[idx]) {
-          ctx.launchGame(state.gamesList[idx], shelf._realShelf || shelf);
+          const g = state.gamesList[idx];
+          ctx.launchGame(g, shelfForGame(g, shelf));
         } else {
           const prev = state.gameIdx;
           state.gameIdx = idx;
@@ -737,7 +799,8 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         }
       });
       card.addEventListener('dblclick', () => {
-        if (state.gamesList[idx]) ctx.launchGame(state.gamesList[idx], shelf._realShelf || shelf);
+        const g = state.gamesList[idx];
+        if (g) ctx.launchGame(g, shelfForGame(g, shelf));
       });
     });
 
@@ -781,11 +844,15 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     const selHero = (selGame.art && (selGame.art.hero || selGame.art.front)) || (selGame.info && (selGame.info.bg || (selGame.info.shots && selGame.info.shots[0]))) || coverOf(selGame);
     const selInfo = selGame.info || {};
 
+    const selPlatformLabel = (shelf.id === 'all' && selGame._platId)
+      ? ((metaAll[selGame._platId] && metaAll[selGame._platId].name) || selGame._platName || curMeta.short || shelf.name)
+      : (curMeta.short || shelf.name);
+
     dom.side.innerHTML = `
       ${selHero ? `<div class="fk-side-hero"><img src="${esc(selHero)}" alt="" decoding="async"></div>` : ''}
       <h3>${esc(selGame.title)}</h3>
       <div class="fk-side-meta">
-        <span>${esc(curMeta.short || shelf.name)}</span>
+        <span>${esc(selPlatformLabel)}</span>
         ${selInfo.release ? `<span>${esc(String(selInfo.release).slice(0, 4))}</span>` : ''}
         ${selInfo.genres ? `<span>${esc(String(selInfo.genres).split(';')[0])}</span>` : ''}
       </div>
@@ -803,10 +870,10 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       </div>
     `;
 
-    const realShelf = shelf._realShelf || shelf;
+    const realShelf = shelfForGame(selGame, shelf);
     dom.side.querySelector('#fkPlayBtn').addEventListener('click', () => ctx.launchGame(selGame, realShelf));
     dom.side.querySelector('#fkDetailsBtn').addEventListener('click', () => ctx.openDetails(selGame, realShelf));
-    dom.side.querySelector('#fkGameActBtn').addEventListener('click', () => ctx.openTool('activity', { gameId: selGame.id, systemId: shelf.id }));
+    dom.side.querySelector('#fkGameActBtn').addEventListener('click', () => ctx.openTool('activity', { gameId: selGame.id, systemId: realShelf.id }));
     dom.side.querySelector('#fkShelfGameBtn').addEventListener('click', () => ctx.switchToShelf3D(realShelf.id, selGame.id));
 
     scheduleBackdrop(pickBackdrop(shelf, selGame, curMeta), !animate);
@@ -1022,7 +1089,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     }
 
     const selGame = state.gamesList[state.gameIdx] || null;
-    const realShelf = (shelf && shelf._realShelf) || shelf;
+    const realShelf = shelfForGame(selGame, shelf);
     if (action === 'left') { moveGame(-1, 0); return true; }
     if (action === 'right') { moveGame(1, 0); return true; }
     if (action === 'up') { moveGame(0, -1); return true; }
@@ -1030,7 +1097,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     if (action === 'ok' && selGame) { ctx.launchGame(selGame, realShelf); return true; }
     if (action === 'back') { backToPlatforms(); return true; }
     if (action === 'x' && selGame) { ctx.openDetails(selGame, realShelf); return true; }
-    if ((action === 'y' || action === 'activity') && selGame) { ctx.openTool('activity', { gameId: selGame.id, systemId: shelf.id }); return true; }
+    if ((action === 'y' || action === 'activity') && selGame) { ctx.openTool('activity', { gameId: selGame.id, systemId: realShelf.id }); return true; }
     if (action === 'lb' || action === 'rb') {
       const order = ['az', 'played', 'recent', 'fav'];
       const i = order.indexOf(state.sort);
@@ -1052,5 +1119,5 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     }
   }
 
-  return { id: 'platform-hub', name: 'Hub Unificado (Início + Plataformas)', mount, unmount, render, setMod, handleAction, handleStick };
+  return { id: 'platform-hub', name: 'Hub Unificado (Início + Plataformas)', mount, unmount, render, setMod, openPlatform, handleAction, handleStick };
 })();

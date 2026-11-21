@@ -173,8 +173,64 @@ test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data
       assert.equal(consumed.from, '1.0.0');
       assert.equal(consumed.to, '1.1.0');
     }
+    } finally {
+      server.close();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+test('Active game session marker protects live gameplay tracking from release auto-relaunch', () => {
+  const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'meuhub-sess-'));
+  try {
+    const fork = require('../../main/fork');
+    const { detectActiveGameSession } = require('../../scripts/fork-release');
+
+    const fakeHandles = new Map();
+    fork.init({
+      app: { getPath: () => tmpData, getVersion: () => '1.2.0', isPackaged: false, quit: () => {} },
+      handle: (ch, fn) => fakeHandles.set(ch, fn),
+      shell: { openPath: async () => '', trashItem: async () => {}, showItemInFolder: () => {} },
+      openDialog: async () => ({ canceled: true }),
+      log: () => {},
+      getWin: () => null,
+      getCfg: () => ({}),
+      getLastLib: () => [],
+      loadHistory: () => ({}),
+      fileUrl: p => 'bsfile://x/' + p,
+      padwatch: {},
+      homemenu: {},
+      pcgames: {},
+      invalidateRoots: () => {},
+      onLocalLibraryChanged: () => {}
+    });
+
+    fork.onLibraryBuilt([
+      { id: 'pc', name: 'Steam', games: [{ id: 'pc:steam_100', title: 'Dressmaker', source: 'steam' }] }
+    ]);
+
+    // Before starting a game: no active session
+    assert.equal(detectActiveGameSession({ dataDir: tmpData, checkProcesses: false }).active, false);
+
+    // Start game: active-session.json is written with current PID and blocks relaunch
+    fork.onGameStart('pc:steam_100');
+    const duringGame = detectActiveGameSession({ dataDir: tmpData, checkProcesses: false });
+    assert.equal(duringGame.active, true);
+    assert.equal(duringGame.title, 'Dressmaker');
+    assert.equal(duringGame.hubPid, process.pid);
+
+    // End game: active-session.json is cleared immediately so relaunch is safe again
+    fork.onGameEnd();
+    assert.equal(detectActiveGameSession({ dataDir: tmpData, checkProcesses: false }).active, false);
+
+    // Undo path (e.g. cancelled launch) also clears active-session.json
+    fork.onGameStart('pc:steam_100');
+    assert.equal(detectActiveGameSession({ dataDir: tmpData, checkProcesses: false }).active, true);
+    fork.onGameUndo();
+    assert.equal(detectActiveGameSession({ dataDir: tmpData, checkProcesses: false }).active, false);
+
+    fork.stop();
+    fork.dispose();
   } finally {
-    server.close();
-    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(tmpData, { recursive: true, force: true });
   }
 });

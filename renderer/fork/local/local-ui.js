@@ -249,6 +249,7 @@ window.FORK_LOCAL_LIB = (() => {
       if (!g) return;
       if (isModal) closeModal();
       if (ctx && ctx.openDetails) ctx.openDetails(g, shelf);
+      else if (window.FORK_GAME_DETAILS && window.FORK_GAME_DETAILS.open) window.FORK_GAME_DETAILS.open(g, shelf);
       else if (bridge() && bridge().openDetails) bridge().openDetails(g, shelf);
     };
 

@@ -9,6 +9,7 @@
 //   fork.extraRoots()                // folders the bsfile:// protocol may serve
 //   fork.startup(globalShortcut); fork.dispose()
 
+const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -35,6 +36,27 @@ let updater = null;
 let startupTimers = [];
 let lastShelves = [];
 let gameIndex = new Map(); // id -> { systemId, title, source }
+let activeSessionFile = null; // <userData>/active-session.json (protects live game tracking during releases/restarts)
+
+function writeActiveSession(id) {
+  if (!activeSessionFile) return;
+  try {
+    const meta = metaLookup(id);
+    fs.mkdirSync(path.dirname(activeSessionFile), { recursive: true });
+    fs.writeFileSync(activeSessionFile, JSON.stringify({
+      id: String(id || ''),
+      title: meta.title || String(id || ''),
+      systemId: meta.systemId || '',
+      startedAt: Date.now(),
+      hubPid: process.pid
+    }), 'utf8');
+  } catch (e) { logf('active-session write failed:', e.message); }
+}
+
+function clearActiveSession() {
+  if (!activeSessionFile) return;
+  try { fs.rmSync(activeSessionFile, { force: true }); } catch { /* already removed */ }
+}
 
 const logf = (...a) => { try { deps && deps.log && deps.log('[fork]', ...a); } catch { /* logger itself failed */ } };
 const send = (ch, data) => { try { const w = deps.getWin(); if (w) w.webContents.send(ch, data); } catch (e) { logf('send', ch, 'failed:', e.message); } };
@@ -61,6 +83,7 @@ function onLibraryBuilt(shelves) {
 const metaLookup = id => gameIndex.get(id) || {};
 
 function onGameStart(id) {
+  writeActiveSession(id);
   try { activity.onStart(id); } catch (e) { logf('activity start failed:', e.message); }
   try { if (captures) captures.onGameStarted({ id, ...metaLookup(id) }); } catch (e) { logf('captures start failed:', e.message); }
 }
@@ -68,15 +91,17 @@ function onGameTrack(id) {
   try { activity.onTrack(id); } catch (e) { logf('activity track failed:', e.message); }
 }
 function onGameUndo() {
+  clearActiveSession();
   try { activity.onUndo(); } catch (e) { logf('activity undo failed:', e.message); }
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
 }
 function onGameEnd() {
+  clearActiveSession();
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
   let rec = null;
   try { rec = activity.onEnd(); } catch (e) { logf('activity end failed:', e.message); }
   if (rec) {
-    saveVault.maybeAutoBackupGame(rec.id).catch(e => logf('auto-backup failed:', e.message));
+    saveVault.maybeAutoBackupGame(rec.id, rec.systemId).catch(e => logf('auto-backup failed:', e.message));
     send('fork:activityChanged', { session: rec });
   }
 }
@@ -260,7 +285,7 @@ function registerIpc() {
     const entry = await saveVault.registerEntry({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: dir, autoBackup: !!o.autoBackup });
     return { ok: true, entry, list: await vaultList() };
   });
-  handle('fork:savevault:toggleAuto', async o => ({ ok: await saveVault.toggleAutoBackup(str(obj(o).id), !!obj(o).enabled), list: await vaultList() }));
+  handle('fork:savevault:toggleAuto', async o => ({ ok: await saveVault.toggleAutoBackup(str(obj(o).id), !!obj(o).enabled, deps.getCfg()), list: await vaultList() }));
   handle('fork:savevault:backup', async o => {
     o = obj(o);
     const res = await saveVault.backupNow({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: str(o.savePath), note: str(o.note, 120), cfg: deps.getCfg() });
@@ -276,7 +301,7 @@ function registerIpc() {
   });
   handle('fork:savevault:openPath', async o => {
     const target = str(obj(o).target);
-    if (!(await saveVault.isOpenable(target))) throw new Error('Pasta não permitida.');
+    if (!(await saveVault.isOpenable(target, deps.getCfg()))) throw new Error('Pasta não permitida.');
     await openSafely(target);
     return { ok: true };
   });
@@ -406,6 +431,8 @@ async function openSafely(target) {
 function init(d) {
   deps = d;
   const dataDir = d.app.getPath('userData');
+  activeSessionFile = path.join(dataDir, 'active-session.json');
+  clearActiveSession();
   coverDir = path.join(dataDir, 'local-covers');
   platformMeta.init(dataDir);
   news.init({ userDataDir: dataDir, log: d.log, fileUrl: d.fileUrl });
@@ -463,6 +490,7 @@ function startup(globalShortcut) {
 }
 
 function stop() {
+  clearActiveSession();
   for (const t of startupTimers) clearTimeout(t);
   startupTimers = [];
   try { if (guide) guide.stop(); } catch (e) { logf('guide stop failed:', e.message); }

@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.2.0] - 2026-11-21
+
+### Destaques
+- **Memory Card (Inspirado no PS2) dentro de Configurações:** o antigo *Save Vault* agora é uma ferramenta interna chamada **Memory Card** em **Configurações → Memory Card**, com duas abas dedicadas:
+  - **Jogos no Memory Card:** grade visual estilo blocos 3D do PS2 com indicador de uso, filtro rápido e inspetor lateral de slots para criar, restaurar ou apagar pontos de save na hora.
+  - **Configurações:** vinculação de pastas de saves para qualquer jogo da biblioteca, detecção automática de emuladores e chave individual de **Auto-Backup ao fechar o jogo**.
+- **Menu Principal Enxuto com Ícones e Textos Maiores:** removidos os itens redundantes *Biblioteca*, *Locais* e *Save Vault* da navegação principal, reduzindo o menu de 10 para **7 seções diretas** (`Início`, `Plataformas`, `Capturas`, `Atividade`, `Loja`, `Notícias` e `Configurações`) com ícones e tipografia ampliados para leitura confortável na TV/sofá.
+- **Nova Plataforma "Toda a Biblioteca":** adicionada diretamente dentro de **Plataformas** reunindo todo o acervo de PC, lojas, jogos locais e consoles em um único lugar, com busca, filtros e ordenação.
+- **Tela Nativa de Detalhes do Jogo no Hub:** visualizar os detalhes de qualquer jogo agora abre uma tela imersiva nativa dentro da própria visualização moderna do **Meu Hub** (sem voltar para a prateleira 3D legada), com abas **Visão Geral**, **Mídia & Encartes** (incluindo leitor de manual e galeria), **Conquistas & Sessões**, status, favoritos, renomeação e troca de capa.
+- **Reabertura Inteligente Pós-Release com Proteção de Jogatina:** ao publicar uma nova versão, o publicador verifica automaticamente `active-session.json` e processos filhos/emuladores ativos — encerrando e reabrindo o **Meu Hub** na nova versão somente quando nenhum jogo está em aberto, preservando 100% do tracking das sessões.
+
 ## [1.1.2] - 2026-11-21
 
 ### Correções Críticas

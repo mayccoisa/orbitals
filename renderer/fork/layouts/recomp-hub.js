@@ -209,15 +209,12 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Meu Hub v${esc(curVer)} — clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}
         </div>
         <nav class="rc-nav">
-          ${navBtn('home', 'Início', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
-          ${navBtn('platforms', 'Plataformas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
-          ${navBtn('library', 'Biblioteca', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', String(all.length))}
-          ${navBtn('captures', 'Capturas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
-          ${navBtn('activity', 'Atividade', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>')}
-          ${navBtn('store', 'Loja', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
-          ${navBtn('news', 'Notícias', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
-          ${navBtn('saves', 'Dados salvos', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4M8 20v-6h8v6"/></svg>')}
-          ${navBtn('local', 'Jogos Locais', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 3v3h6V3M8.5 11.5h3M10 10v3"/><circle cx="15" cy="11" r="1" fill="currentColor"/><circle cx="16.5" cy="13" r="1" fill="currentColor"/><path d="M8 17.5h8"/></svg>', localCount ? String(localCount) : '')}
+          ${navBtn('home', 'Início', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
+          ${navBtn('platforms', 'Plataformas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
+          ${navBtn('captures', 'Capturas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
+          ${navBtn('activity', 'Atividade', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>')}
+          ${navBtn('store', 'Loja', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
+          ${navBtn('news', 'Notícias', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
         </nav>
 
         ${pinned.length ? `
@@ -300,7 +297,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           <div class="rc-hero-actions">
             <button type="button" class="rc-cta-primary" data-hact="play">▶ Jogar</button>
             <button type="button" class="rc-cta-ghost" data-hact="details">Detalhes</button>
-            <button type="button" class="rc-cta-ghost" data-hact="save">Save Vault</button>
+            <button type="button" class="rc-cta-ghost" data-hact="save">Memory Card</button>
             <button type="button" class="rc-cta-ghost" data-hact="fav">${h.isFav ? '★ Fixado' : '☆ Fixar'}</button>
           </div>
         </div>
@@ -342,8 +339,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         if (a === 'play') ctx.launchGame(h.g, h.sh);
         else if (a === 'details') ctx.openDetails(h.g, h.sh);
         else if (a === 'save') {
-          if (onNavTab) onNavTab('saves');
-          else { state.tab = 'saves'; await ensureVault(); render(); }
+          if (ctx && ctx.openTool) ctx.openTool('memcard');
+          else if (window.FORK_MEMORY_CARD && window.FORK_MEMORY_CARD.openModal) window.FORK_MEMORY_CARD.openModal();
         }
         else if (a === 'fav' && ctx.toggleFavorite) {
           ctx.toggleFavorite(h.g.id);
@@ -791,35 +788,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function openSavesModal(extCtx) {
     if (extCtx) ctx = extCtx;
-    const old = document.getElementById('fkSavesModal');
-    if (old) old.remove();
-    const back = document.createElement('div');
-    back.className = 'fk-modal-backdrop';
-    back.id = 'fkSavesModal';
-    const closeM = () => back.remove();
-    back._fkClose = closeM;
-    back.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
-    back.addEventListener('click', e => { if (e.target === back) closeM(); });
-
-    const draw = () => {
-      const all = ctx ? allGamesFlat() : [];
-      back.innerHTML = `
-        <div class="fk-modal" role="dialog" aria-modal="true" aria-label="Dados Salvos (Save Vault)">
-          <div class="fk-modal-head">
-            <h2>Dados Salvos · Save Vault</h2>
-            <button type="button" class="fk-btn" data-sm="close">Fechar (Esc / B)</button>
-          </div>
-          <div class="fk-modal-body" id="fkSavesModalBody">
-            ${renderSavesTab(all)}
-          </div>
-        </div>
-      `;
-      back.querySelector('[data-sm="close"]').addEventListener('click', closeM);
-      bindSavesEvents(back.querySelector('#fkSavesModalBody'), all, draw);
-    };
-    draw();
-    document.body.appendChild(back);
-    ensureVault().then(() => { if (document.body.contains(back)) draw(); });
+    if (ctx && ctx.openTool) {
+      ctx.openTool('memcard');
+      return;
+    }
+    if (window.FORK_MEMORY_CARD && window.FORK_MEMORY_CARD.openModal) {
+      window.FORK_MEMORY_CARD.openModal();
+    }
   }
 
   function renderInto(mainEl, tabName, rerender, onNavigateTab) {
@@ -863,8 +838,14 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
     mainEl.querySelectorAll('[data-seeall]').forEach(b => {
       b.addEventListener('click', () => {
-        if (onNavigateTab) onNavigateTab(b.dataset.seeall);
-        else { state.tab = b.dataset.seeall; render(); }
+        const dest = b.dataset.seeall;
+        if (dest === 'library') {
+          if (onNavigateTab) onNavigateTab('library');
+          else if (ctx && ctx.openTool) ctx.openTool('library');
+          return;
+        }
+        if (onNavigateTab) onNavigateTab(dest);
+        else { state.tab = dest; render(); }
       });
     });
 
@@ -1042,7 +1023,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
 
   function handleAction(action) {
-    const tabs = ['home', 'library', 'local', 'captures', 'activity', 'store', 'news', 'saves'];
+    const tabs = ['home', 'captures', 'activity', 'store', 'news'];
     if (action === 'lb' || action === 'rb') {
       const i = tabs.indexOf(state.tab);
       setTab(tabs[((i + (action === 'rb' ? 1 : -1)) + tabs.length) % tabs.length]);

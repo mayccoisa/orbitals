@@ -5500,7 +5500,7 @@ window.BS_FORK_BRIDGE={
   focusShelfGame:(shelfId,gameId)=>{const si=shelves.findIndex(s=>s&&s.id===shelfId);if(si>=0){sysIdx=si;let items=(cur()&&cur().items)||[];let gi=gameId?items.findIndex(g=>g&&g.id===gameId):0;if(gameId&&gi<0&&filterBy&&filterBy!=="all"){filterBy="all";arrange();items=(cur()&&cur().items)||[];gi=items.findIndex(g=>g&&g.id===gameId)}sel=gi>=0?gi:0;flipped=false;spin=0;spinT=0;build();tuneTo(cur());updateInfo()}},
   launchGame:(g,s)=>{
     if(!g)return;
-    const realShelf=(s&&s._realShelf)||(s&&allShelves&&allShelves.find(x=>x&&x.id===s.id))||(allShelves&&allShelves.find(x=>x&&x.kind!=="home"&&(x.games||[]).some(gm=>gm&&gm.id===g.id)))||s||cur();
+    const realShelf=(g&&g._realShelf)||(s&&s._realShelf)||(s&&allShelves&&allShelves.find(x=>x&&x.id===s.id))||(allShelves&&allShelves.find(x=>x&&x.kind!=="home"&&(x.games||[]).some(gm=>gm&&gm.id===g.id)))||s||cur();
     const shIdx=realShelf&&allShelves?allShelves.indexOf(realShelf):-1;
     const seed=Number.isFinite(g.seed)?(g.seed>>>0):hash(String(g.title||""));
     const hue=Number.isFinite(g.hue)?g.hue:(g.kind==="app"?(APP_HUE[g.appId]||seed%360):seed%360);
@@ -5510,7 +5510,7 @@ window.BS_FORK_BRIDGE={
   openDetails:(g,s)=>{if(!g||!s)return;try{if(mode==="details")closeDetails(true);if(mode!=="browse")mode="browse";window.BS_FORK_BRIDGE.focusShelfGame(s.id,g.id);openDetails()}catch(err){console.warn("[FORK] openDetails failed:",err);api.log&&api.log("[FORK] openDetails failed: "+(err&&err.stack||err))}if(mode!=="details"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()},
   getCoverUrl:g=>{if(!g)return "";const a=g.art||{},inf=g.info||{};if(a.front)return a.front;if(a.hero)return a.hero;if(Array.isArray(a.manual)&&a.manual[0])return a.manual[0];if(inf.bg)return inf.bg;if(Array.isArray(inf.shots)&&inf.shots[0])return inf.shots[0];if(a.icon)return a.icon;try{return frontUrl(g)||""}catch{return ""}},
   toggleFavorite:id=>{if(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||!id)return;const f=cfgInfo.config.ui.favorites||(cfgInfo.config.ui.favorites=[]);const i=f.indexOf(id);if(i>=0)f.splice(i,1);else f.push(id);api.saveConfig(cfgInfo.config).catch(()=>{})},
-  openSettings:()=>{Setup.open({onClose:()=>{if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}})},
+  openSettings:opts=>{Setup.open(Object.assign({},opts||{},{onClose:()=>{if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();if(opts&&typeof opts.onClose==="function")opts.onClose()}}))},
   openGuide:()=>{if(api.openShelfMenu&&(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||cfgInfo.config.ui.homeMenu!==false)){forkGuideShieldUntil=Math.max(forkGuideShieldUntil,performance.now()+350);syncPadEdgesOnly(400);api.openShelfMenu()}},
   isGuideBlocked:()=>forkGuideOpen||mode==="homemenu"||performance.now()<forkGuideShieldUntil,
   rescanLibrary:()=>refresh(true)

@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'dist', 'release');
@@ -323,7 +323,167 @@ function ensureChangelogHasVersion(ver) {
   fs.writeFileSync(clPath, updated, 'utf8');
 }
 
-function publishRelease({ targetVersion = '', buildExe = false } = {}) {
+function isPidAlive(pid) {
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  try {
+    process.kill(n, 0);
+    return true;
+  } catch (e) {
+    return !!(e && e.code === 'EPERM');
+  }
+}
+
+function detectActiveGameSession({ dataDir = path.join(ROOT, 'data'), checkProcesses = true } = {}) {
+  const sessionPath = path.join(dataDir, 'active-session.json');
+  if (fs.existsSync(sessionPath)) {
+    try {
+      const sess = JSON.parse(fs.readFileSync(sessionPath, 'utf8'));
+      if (sess && sess.hubPid && isPidAlive(sess.hubPid)) {
+        return {
+          active: true,
+          source: 'active-session.json',
+          title: sess.title || sess.id || 'Jogo em andamento',
+          systemId: sess.systemId || '',
+          hubPid: sess.hubPid
+        };
+      }
+    } catch {
+      // ignore malformed stale file
+    }
+  }
+
+  if (checkProcesses && process.platform === 'win32') {
+    try {
+      const psScript = `
+        $root = [System.IO.Path]::GetFullPath($env:MEUHUB_ROOT).ToLowerInvariant()
+        $emuNames = @('pcsx2','pcsx2-qt','dolphin','duckstation','duckstation-qt-x64-releaseltcg','eden','rpcs3','retroarch','xenia','xenia_canary','ppssppwindows64','ppssppwindows','shadps4','cemu','citra-qt','azahar','mgba','ryujinx','sudachi','yuzu')
+        $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue
+        $hubPids = @()
+        foreach ($p in $procs) {
+          $exe = [string]$p.ExecutablePath
+          $cmd = [string]$p.CommandLine
+          if (($p.Name -match '^(electron|MeuHub|Boxshelf)\\.exe$') -and ($exe.ToLowerInvariant().StartsWith($root) -or $cmd.ToLowerInvariant().Contains($root))) {
+            $hubPids += [int]$p.ProcessId
+          }
+        }
+        foreach ($p in $procs) {
+          $base = ([string]$p.Name -replace '\\.exe$','').ToLowerInvariant()
+          if ($emuNames -contains $base) {
+            Write-Output ("EMU:" + $p.Name + ":" + $p.ProcessId)
+            exit 0
+          }
+          if (($hubPids -contains [int]$p.ParentProcessId) -and ($p.Name -notmatch '^(electron|MeuHub|Boxshelf|cmd|conhost|powershell|pwsh)\\.exe$')) {
+            Write-Output ("CHILD:" + $p.Name + ":" + $p.ProcessId)
+            exit 0
+          }
+        }
+      `;
+      const out = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript], {
+        env: { ...process.env, MEUHUB_ROOT: ROOT },
+        encoding: 'utf8',
+        timeout: 6000
+      }).trim();
+      if (out.startsWith('EMU:') || out.startsWith('CHILD:')) {
+        const parts = out.split(':');
+        return {
+          active: true,
+          source: parts[0] === 'EMU' ? 'emulator-process' : 'hub-child-process',
+          title: parts[1] || 'Processo de jogo',
+          pid: Number(parts[2]) || 0
+        };
+      }
+    } catch {
+      // non-fatal process inspection
+    }
+  }
+
+  return { active: false };
+}
+
+function safeRelaunchApp({ dataDir = path.join(ROOT, 'data') } = {}) {
+  if (process.platform !== 'win32' || process.env.CI) {
+    return { relaunched: false, reason: 'non-interactive-env' };
+  }
+
+  const active = detectActiveGameSession({ dataDir, checkProcesses: true });
+  if (active.active) {
+    console.log(`[release] Jogo ativo detectado (${active.title} via ${active.source}) — Meu Hub NÃO será fechado para preservar o tracking da jogatina.`);
+    return { relaunched: false, skippedForActiveGame: true, active };
+  }
+
+  // Close any running Meu Hub instance belonging to ROOT gracefully first, then clean up helpers
+  try {
+    const closeScript = `
+      $root = [System.IO.Path]::GetFullPath($env:MEUHUB_ROOT).ToLowerInvariant()
+      $targets = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        ($_.Name -match '^(electron|MeuHub|Boxshelf)\\.exe$') -and (
+          ([string]$_.ExecutablePath).ToLowerInvariant().StartsWith($root) -or
+          ([string]$_.CommandLine).ToLowerInvariant().Contains($root)
+        )
+      }
+      if ($targets) {
+        foreach ($t in $targets) {
+          try {
+            $gp = Get-Process -Id $t.ProcessId -ErrorAction SilentlyContinue
+            if ($gp -and $gp.MainWindowHandle -ne 0) { [void]$gp.CloseMainWindow() }
+          } catch {}
+        }
+        $deadline = (Get-Date).AddMilliseconds(3500)
+        while ((Get-Date) -lt $deadline) {
+          $alive = @($targets | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
+          if ($alive.Count -eq 0) { break }
+          Start-Sleep -Milliseconds 200
+        }
+        foreach ($t in $targets) {
+          Stop-Process -Id $t.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+        Write-Output ("CLOSED:" + @($targets).Count)
+      } else {
+        Write-Output "CLOSED:0"
+      }
+    `;
+    const closedOut = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', closeScript], {
+      env: { ...process.env, MEUHUB_ROOT: ROOT },
+      encoding: 'utf8',
+      timeout: 10000
+    }).trim();
+    console.log(`[release] Instâncias anteriores verificadas (${closedOut}).`);
+  } catch (e) {
+    console.warn(`[release] Aviso ao encerrar instância anterior: ${e.message}`);
+  }
+
+  const electronExe = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
+  const builtExe = findBuiltPortableExe();
+  const launchBin = fs.existsSync(electronExe) ? electronExe : builtExe;
+  const launchArgs = launchBin === electronExe ? ['.'] : [];
+
+  if (!launchBin || !fs.existsSync(launchBin)) {
+    console.warn('[release] Executável do Meu Hub não encontrado para reabertura automática.');
+    return { relaunched: false, reason: 'binary-not-found' };
+  }
+
+  const env = { ...process.env, MEUHUB_BIN: launchBin, MEUHUB_ROOT: ROOT, MEUHUB_IS_ELEC: launchBin === electronExe ? '1' : '0' };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const startScript = `
+    Remove-Item Env:\\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+    if ($env:MEUHUB_IS_ELEC -eq '1') {
+      $p = Start-Process -FilePath $env:MEUHUB_BIN -ArgumentList '.' -WorkingDirectory $env:MEUHUB_ROOT -PassThru
+    } else {
+      $p = Start-Process -FilePath $env:MEUHUB_BIN -WorkingDirectory $env:MEUHUB_ROOT -PassThru
+    }
+    Write-Output $p.Id
+  `;
+  const launchedPid = Number(execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', startScript], {
+    env,
+    encoding: 'utf8',
+    timeout: 8000
+  }).trim()) || 0;
+  console.log(`[release] Meu Hub reaberto automaticamente (PID ${launchedPid}) na nova versão!`);
+  return { relaunched: true, pid: launchedPid };
+}
+
+function publishRelease({ targetVersion = '', buildExe = false, relaunch = true } = {}) {
   const pkgPath = path.join(ROOT, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
   const ver = (targetVersion || pkg.version || '').replace(/^v/i, '').trim();
@@ -383,12 +543,16 @@ function publishRelease({ targetVersion = '', buildExe = false } = {}) {
   }
 
   console.log(`\n[release] Publicada com sucesso: https://github.com/${REPO}/releases/tag/${tag}`);
+  if (relaunch) {
+    safeRelaunchApp();
+  }
 }
 
 if (require.main === module) {
   const args = process.argv.slice(2);
   const cmd = args[0] || 'pack';
   const buildExe = args.includes('--exe');
+  const noRelaunch = args.includes('--no-relaunch');
   const posArgs = args.slice(1).filter(a => !a.startsWith('--'));
 
   if (cmd === 'notes') {
@@ -397,11 +561,13 @@ if (require.main === module) {
   } else if (cmd === 'pack') {
     packRelease({ buildExe });
   } else if (cmd === 'publish') {
-    publishRelease({ targetVersion: posArgs[0] || '', buildExe });
+    publishRelease({ targetVersion: posArgs[0] || '', buildExe, relaunch: !noRelaunch });
+  } else if (cmd === 'relaunch') {
+    safeRelaunchApp();
   } else {
-    console.error(`Unknown command: ${cmd}. Expected: notes | pack | publish`);
+    console.error(`Unknown command: ${cmd}. Expected: notes | pack | publish | relaunch`);
     process.exit(1);
   }
 }
 
-module.exports = { createZipFromEntries, extractChangelogSection, packRelease };
+module.exports = { createZipFromEntries, extractChangelogSection, packRelease, detectActiveGameSession, safeRelaunchApp };

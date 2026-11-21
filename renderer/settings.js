@@ -28,7 +28,8 @@ const IC={
   acct:'<circle cx="12" cy="9" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>',
   sys:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
-  phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>'
+  phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
+  memcard:'<path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 3v5h6V3M8.5 13h7M8.5 16.5h4.5"/>'
 };
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[k]||""}</svg>`;
 // the themes (same swatches as the classic page)
@@ -455,6 +456,9 @@ function build(){
     ]),
     A("Quit Boxshelf","Quit","Closes Boxshelf completely. Sleep, Restart and Shut down are in the Home menu.",async()=>{await save();api.quit&&api.quit()},{keys:"exit close"}),
   ]},
+  {g:"System",id:"memcard",name:"Memory Card",ic:"memcard",cpage:"memcard",alias:["saves","savevault","memorycard"],lead:"Visualize seus blocos de jogos salvos no estilo PS2, restaure versões com 1 clique e configure o auto-backup.",rows:[
+    A("Abrir Memory Card","Abrir","Visualize os blocos de saves dos seus jogos e emuladores e configure o auto-backup.",()=>CP_CTX.focusPage(),{ns:true,keys:"memory card save vault saves blocos ps2 backup restaurar"})
+  ]},
   ];
   if(!api.previewFind)SECTIONS=SECTIONS.filter(s=>s.id!=="previews"); // (beta.9: on Android too; its Settings puts them under Shelf & museum, android-settings.js)
 if(window.bsPlatform&&bsPlatform.filterSections)SECTIONS=bsPlatform.filterSections(SECTIONS,{bind:bindb,M,H,T,A}); // Android: drop what this platform can't do (renderer/platform.js); M…A: the row makers, for a platform's own rows and sub-pages
@@ -481,6 +485,7 @@ function regroup(S){
   // ---- Library: your consoles and games ----
   {const pc=secOf("pc"),cu=secOf("custom"),ap=secOf("apps");
     const rows=[{t:"dyn",fn:attnRows},take("consoles",r=>r.t==="consoles"),H("Your games"),take("sys","Rescan games"),
+      A("Jogos Locais (Scanner de HDs)","Gerenciar","Adicione pastas monitoradas nos seus HDs, escaneie jogos instalados localmente, verifique integridade e faça relink automático.",()=>{if(window.FORK_LOCAL_LIB&&window.FORK_LOCAL_LIB.openModal)window.FORK_LOCAL_LIB.openModal("scan")},{ns:true,keys:"jogos locais local hd scan pasta biblioteca"}),
       pc?M("PC games","lib-pc","Steam, Epic, GOG, Ubisoft, EA and Xbox: which stores' games go on the PC shelf.",pc.lead,whole("pc"),{keys:"steam epic gog ubisoft ea xbox game pass store pc",ns:true}):null,
       cu?M("Custom games","lib-custom","Decomps and recomps, PC ports, Playnite and Quiver Launcher games, any program: the Custom shelf.",cu.lead,whole("custom"),{keys:"custom decomp recomp port playnite quiver program exe add games",ns:true}):null,
       ap&&ap.rows.length?M("Media apps","lib-apps","Stremio and Nuvio on the Media shelf.",ap.lead,whole("apps"),{keys:"stremio nuvio media apps",ns:true}):null,
@@ -488,6 +493,8 @@ function regroup(S){
     const mo=more("consoles",[take("consoles","Find emulators again"),take("consoles","RocketLauncher"),take("consoles","Start games through RocketLauncher"),take("consoles","Front end RocketLauncher is told"),take("display","Seamless play"),...rest("consoles")]);
     out.push({g:"",id:"consoles",name:"Library",ic:"games",alias:["pc","custom","apps","library"],badge:(secOf("consoles")||{}).badge,dot:()=>attnList().some(x=>!x.tip)?"warn":null,
       lead:"Your consoles, their emulators and your games: where Boxshelf finds them and what goes on the shelves.",rows:[...rows,mo].filter(Boolean)})}
+  // ---- Memory Card (PS2-inspired Save Vault) ----
+  {const mc=secOf("memcard");if(mc){out.push({...mc,g:""});mc.rows.forEach(r=>used.add(r))}}
   // ---- Look ----
   {const rows=[...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"),
       H("Motion & effects"),...all("perf","Performance","Reduce motion","Box shine")];
@@ -542,7 +549,7 @@ function regroup(S){
     const mo=more("sys",[...all("sys","Advanced","About"),...rest("sys")]);
     out.push({g:"",id:"sys",name:"System",ic:"sys",alias:["system","startup"],lead:"Updates, help, and your settings themselves.",rows:[...rows,mo,quit?H(""):null,quit].filter(Boolean)})}
   // ---- anything not placed (a section this list doesn't know): kept as its own tab ----
-  for(const s of S)if(s&&!["consoles","pc","custom","apps","display","perf","sound","art","previews","reading","pad","phone","shelf","museum","acct","sys"].includes(s.id))out.push({...s,g:""});
+  for(const s of S)if(s&&!["consoles","memcard","pc","custom","apps","display","perf","sound","art","previews","reading","pad","phone","shelf","museum","acct","sys"].includes(s.id))out.push({...s,g:""});
   // the old tabs that became a page of their own: their deep links open that page
   RG_SUB={pc:"lib-pc",steam:"lib-pc",epic:"lib-pc",custom:"lib-custom",quiver:"lib-custom",apps:"lib-apps",media:"lib-apps",phone:"pad-phone",reading:"media-reading",magazines:"media-reading",guides:"media-reading"};
   return out}
@@ -1351,7 +1358,7 @@ function checkPathsSoon(){if(!pathAsk.size||!api.checkPaths)return;const L=[...p
 
 /* ---------- open / close / the classic pages ---------- */
 function ensureCfg(){cfg.ui=cfg.ui||{};cfg.steam=cfg.steam||{enabled:true,path:""};cfg.apps=cfg.apps||{};cfg.ra=cfg.ra||{user:"",key:"",enabled:true};cfg.keys=cfg.keys||{};cfg.systems=cfg.systems||{};(info.apps||[]).forEach(a=>{cfg.apps[a.id]=cfg.apps[a.id]||{enabled:true,path:""}})}
-const PAGE_MAP={bottom:["display","Bottom screen"],phone:"phone",consoles:"consoles",steam:"pc",pc:"pc",epic:"pc",custom:"custom",quiver:"custom",media:"apps",apps:"apps",ra:{svc:"ra"},connections:["acct","fanart.tv"],screenscraper:{svc:"screenscraper"},steamgriddb:{svc:"steamgriddb"},igdb:{svc:"igdb"},acct:"acct",accounts:"acct",display:"display",perf:"perf",performance:"perf",sound:"sound",controller:"pad",pad:"pad",museum:"museum",shelf:"shelf",library:["art","Fetch manuals for new games"],art:"art",previews:"previews",videos:"previews",trailers:"previews",reading:["reading","Find on the Internet Archive"],magazines:"reading",guides:"reading",manuals:"art",startup:"sys",system:"sys",sys:"sys"};
+const PAGE_MAP={bottom:["display","Bottom screen"],phone:"phone",consoles:"consoles",memcard:"memcard",memorycard:"memcard",saves:"memcard",savevault:"memcard",steam:"pc",pc:"pc",epic:"pc",custom:"custom",quiver:"custom",media:"apps",apps:"apps",ra:{svc:"ra"},connections:["acct","fanart.tv"],screenscraper:{svc:"screenscraper"},steamgriddb:{svc:"steamgriddb"},igdb:{svc:"igdb"},acct:"acct",accounts:"acct",display:"display",perf:"perf",performance:"perf",sound:"sound",controller:"pad",pad:"pad",museum:"museum",shelf:"shelf",library:["art","Fetch manuals for new games"],art:"art",previews:"previews",videos:"previews",trailers:"previews",reading:["reading","Find on the Internet Archive"],magazines:"reading",guides:"reading",manuals:"art",startup:"sys",system:"sys",sys:"sys"};
 // (beta.5) Details → Rename: one game's name, on a page of its own (typed, or with the on-screen keyboard on a controller).
 // Saved by main (cfg.games[key].title) the moment Enter is pressed; "Use the file's name" puts the scanned one back
 let renameState=null;
@@ -3015,6 +3022,7 @@ function input(a,rep){
 }
 // keys arrive from app.js while Settings is open (mode "setup")
 function key(e){if(!active){return}
+  if(window.FORK_MODAL&&FORK_MODAL.top())return;
   {const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.closest&&ae.closest(".bsx")){if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();device="key";input(e.key==="Enter"?"a":"b")}return}} /* (beta.14) typing into a box on a soundpage.js page (Rename) */
   if(focus==="edit"){device="key";if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();const inp=E.list.querySelector(".bss-edit");if(inp&&edit)edit.value=inp.value;commitEdit()}else if(e.key==="Escape"){e.preventDefault();cancelEdit()}return}
   if(device!=="key"){device="key";oskSig=""}
@@ -3051,6 +3059,7 @@ function poll(t){rafId=0;if(!active)return;rafId=requestAnimationFrame(poll);
   if(window.BS_TOUR&&BS_TOUR.on()){primed=false;return} /* (beta.11) the shelf tour has the controller while it shows a Settings page */
   if(window.BS_PICK&&BS_PICK.isOpen()){primed=false;return} /* (beta.12) Linux Game Mode's file browser has it while it's open */
   if(window.BS_THEMES&&BS_THEMES.isOpen()){primed=false;return} /* (beta.14) the Themes page (themes-page.js) has it while it's open */
+  if(window.FORK_MODAL&&FORK_MODAL.top()){primed=false;return} /* [FORK] fork modals over Settings (Memory Card / Local scanner) own the controller */
   let gpd=null;try{if(window.BS_activePad)gpd=window.BS_activePad();else for(const g of navigator.getGamepads?navigator.getGamepads():[])if(g&&g.connected){gpd=g;break}}catch{} /* the pad last used, as on the shelf */
   if(!gpd){primed=true;if(!(window.bsPlatform&&bsPlatform.os==="android"))slowPoll();return}
   if(window.Shelf&&Shelf.padBlocked&&Shelf.padBlocked()){for(const k in held)held[k]=Infinity;for(const b of [0,1,2,3,4,5,6,7,8,9,12,13,14,15])if(gpd.buttons[b]&&gpd.buttons[b].pressed)held[b===0?"p0":b===1?"p1":b===6?"lt":b===7?"rt":BTN[b]]=Infinity;held.up=held.down=held.left=held.right=Infinity;return}

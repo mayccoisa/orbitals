@@ -10,6 +10,16 @@ let metaFile = null;
 let artDir = null;
 
 const DEFAULTS = {
+  all: {
+    name: 'Toda a Biblioteca',
+    short: 'TODOS',
+    tagline: 'Catálogo Unificado · Todas as Plataformas',
+    description: 'Todos os seus jogos reunidos em um único catálogo unificado — Steam, Epic, GOG, Jogos Locais e todos os seus consoles e emuladores prontos para buscar, filtrar e jogar.',
+    accent: '#2dd4bf',
+    cardBg: 'linear-gradient(155deg, #0d9488 0%, #0f172a 58%, #1e1b4b 100%)',
+    textLight: true,
+    brandStyle: 'all'
+  },
   pc: {
     name: 'PC Gamer',
     short: 'PC',

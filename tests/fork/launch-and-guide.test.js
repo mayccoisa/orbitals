@@ -291,7 +291,8 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
     playSfx() {},
     isGuideBlocked: () => false,
     launchGame: async (g, s) => {
-      const realShelf = (s && s._realShelf)
+      const realShelf = (g && g._realShelf)
+        || (s && s._realShelf)
         || (s && rawShelves.find(x => x && x.id === s.id))
         || rawShelves.find(x => x && x.kind !== 'home' && (x.games || []).some(gm => gm && gm.id === g.id))
         || s;
@@ -333,11 +334,13 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
 
   const splitPlatforms = mountedCtx.getStorePlatforms();
   const splitIds = splitPlatforms.map(p => p.id);
-  for (const expected of ['steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'custom', 'local', 'sw', 'ps2', 'gc', 'media']) {
+  assert.equal(splitIds[0], 'all', "'Toda a Biblioteca' ('all') is the first platform inside Plataformas");
+  assert.equal(splitPlatforms[0].games.length, 13, "'Toda a Biblioteca' aggregates all 13 games across all shelves");
+  for (const expected of ['all', 'steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'custom', 'local', 'sw', 'ps2', 'gc', 'media']) {
     assert.ok(splitIds.includes(expected), `platform '${expected}' is present in split platforms`);
   }
 
-  // Launch and close 1 game from EVERY SINGLE platform!
+  // Launch and close 1 game from EVERY SINGLE platform (including 'Toda a Biblioteca' + all 13 individual shelves)!
   for (const plat of splitPlatforms) {
     for (const game of plat.games) {
       hubClasses.add('open');
@@ -346,7 +349,7 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
     }
   }
 
-  assert.equal(ipcCalls.length, 13, 'all 13 games across all 13 platform/store shelves launched cleanly');
+  assert.equal(ipcCalls.length, 26, 'all 13 games launched cleanly from Toda a Biblioteca AND from their 13 individual shelves');
   assert.deepEqual(
     ipcCalls.find(c => c.channel === 'launch:steam'),
     { channel: 'launch:steam', appid: '4019220', id: 'steam-4019220' },
@@ -703,4 +706,244 @@ test('in-game Guide (homemenu.js + home.js): takes focus over fullscreen games, 
   openCb({ inGame: true, title: 'Dressmaker', system: 'Steam', actions: ['resume', 'quit'], paused: true });
   btnCb({ btn: 'b', down: true });
   assert.deepEqual(acts, ['resume'], 'Controller B button inside in-game Guide cleanly dispatches resume');
+});
+
+test('Menu cleanup & PS2 Memory Card inside Configurações: 7-item main nav and BS_SETPAGES.memcard lifecycle', async () => {
+  const escSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'util', 'esc.js'), 'utf8');
+  const mcSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'memorycard', 'memory-card-ui.js'), 'utf8');
+  const phSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'layouts', 'platform-hub.js'), 'utf8');
+
+  // Verify simplified 7-item top menu in platform-hub.js (no library, local, or saves)
+  const modIds = [...phSrc.matchAll(/\{\s*id:\s*'([a-z0-9-]+)',\s*label:/g)].map(m => m[1]);
+  assert.deepEqual(
+    modIds,
+    ['home', 'platforms', 'captures', 'activity', 'store', 'news', 'settings'],
+    'Top navigation menu contains the exact 7 clean items without Biblioteca, Locais, or Save Vault'
+  );
+
+  // Verify PS2 Memory Card registers BS_SETPAGES.memcard and renders both tabs
+  let renderedHtml = '';
+  const container = {
+    isConnected: true,
+    _on: false,
+    get innerHTML() { return renderedHtml; },
+    set innerHTML(v) { renderedHtml = String(v || ''); },
+    addEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    BS_SETPAGES: {},
+    BS_FORK_BRIDGE: {
+      getShelves: () => [{ id: 'ps2', name: 'PlayStation 2', games: [{ id: 'ps2-gow2', title: 'God of War II', art: { front: 'bsfile://cov/gow2.png' } }] }],
+      getCoverUrl: g => (g && g.art && g.art.front) || ''
+    },
+    boxshelf: {
+      fork: {
+        saveVaultList: async () => ({
+          vaultRoot: 'C:\\Vault',
+          entries: [
+            {
+              id: 'ps2-gow2',
+              systemId: 'ps2',
+              title: 'God of War II',
+              savePath: 'C:\\Memcards',
+              autoBackup: true,
+              exists: true,
+              snapshots: [{ file: '1700000000.zip', path: 'C:\\Vault\\ps2-gow2\\1700000000.zip', sizeBytes: 524288, createdAt: 1700000000000, note: 'Gravação manual' }]
+            }
+          ],
+          external: []
+        })
+      }
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(escSrc, sandbox);
+  vm.runInNewContext(mcSrc, sandbox);
+
+  assert.ok(sandbox.BS_SETPAGES.memcard, 'BS_SETPAGES.memcard registered for Settings');
+  assert.ok(sandbox.FORK_MEMORY_CARD, 'FORK_MEMORY_CARD global registered');
+
+  sandbox.BS_SETPAGES.memcard.render(container, { play() {}, toast() {} }, true);
+  await new Promise(r => setTimeout(r, 25));
+
+  assert.ok(renderedHtml.includes('Jogos no Memory Card'), 'Memory Card renders visual games tab');
+  assert.ok(renderedHtml.includes('God of War II'), 'Memory Card displays saved game block');
+  assert.ok(renderedHtml.includes('512 KB'), 'Memory Card formats block size in KB');
+
+  // Press Y on controller -> switches to Configurações tab inside Memory Card
+  sandbox.BS_SETPAGES.memcard.input('y', false, { play() {} });
+  assert.ok(renderedHtml.includes('Vincular Novo Jogo / Pasta de Save'), 'Y button switches Memory Card to Configurações tab');
+
+  // Press B on controller -> returns "out" to step back to Settings sidebar
+  const backRes = sandbox.BS_SETPAGES.memcard.input('b', false, { play() {} });
+  assert.equal(backRes, 'out', 'B button cleanly steps focus back to Settings sidebar');
+});
+
+test('Native Hub Game Details (FORK_GAME_DETAILS): opens inside Hub without leaving active layout or switching to 3D shelf', async () => {
+  const escSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'util', 'esc.js'), 'utf8');
+  const modalSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'util', 'modal.js'), 'utf8');
+  const detSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'details', 'game-details-ui.js'), 'utf8');
+  const mgrSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'layouts', 'manager.js'), 'utf8');
+
+  const bodyChildren = [];
+  const mkNode = (tag = 'DIV', cls = '') => {
+    let inner = '';
+    const el = {
+      tagName: tag,
+      className: cls,
+      dataset: {},
+      inert: false,
+      parentElement: null,
+      get innerHTML() { return inner; },
+      set innerHTML(v) { inner = String(v || ''); },
+      classList: {
+        contains: c => el.className.split(/\s+/).includes(c),
+        add: c => { if (!el.className.split(/\s+/).includes(c)) el.className = (el.className + ' ' + c).trim(); },
+        remove: c => { el.className = el.className.split(/\s+/).filter(x => x && x !== c).join(' '); }
+      },
+      get isConnected() { return bodyChildren.includes(el); },
+      remove() {
+        const i = bodyChildren.indexOf(el);
+        if (i >= 0) bodyChildren.splice(i, 1);
+        el.parentElement = null;
+      },
+      contains: n => n === el,
+      querySelector: sel => (sel === '.fgd-modal' ? modalInner : null),
+      querySelectorAll: () => [],
+      addEventListener() {},
+      setAttribute() {}
+    };
+    return el;
+  };
+
+  let modalInnerHtml = '';
+  const mkBtn = () => ({ addEventListener() {} });
+  const modalInner = {
+    get innerHTML() { return modalInnerHtml; },
+    set innerHTML(v) { modalInnerHtml = String(v || ''); },
+    querySelector: () => mkBtn(),
+    querySelectorAll: () => []
+  };
+
+  const hubClasses = new Set(['open']);
+  const hubEl = {
+    classList: {
+      add: c => hubClasses.add(c),
+      remove: c => hubClasses.delete(c),
+      contains: c => hubClasses.has(c)
+    },
+    setAttribute() {},
+    querySelector: () => null
+  };
+
+  let legacyShelfDetailsCalled = false;
+  let mountedCtx = null;
+  const favs = [];
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval() {},
+    performance: { now: () => 5000 },
+    MutationObserver: class { observe() {} },
+    document: {
+      body: {
+        children: bodyChildren,
+        appendChild: el => { bodyChildren.push(el); el.parentElement = sandbox.document.body; return el; },
+        contains: el => bodyChildren.includes(el)
+      },
+      activeElement: null,
+      createElement: tag => mkNode(tag.toUpperCase()),
+      getElementById: id => (id === 'forkHub' ? hubEl : null),
+      querySelectorAll: sel => (sel === '.fk-modal-backdrop' ? bodyChildren.filter(e => e.classList.contains('fk-modal-backdrop')) : []),
+      addEventListener() {}
+    },
+    boxshelf: {
+      gameStatus: async () => ({ ok: true }),
+      raProgress: async () => ({ earned: 8, total: 20, points: 120, achievements: [{ title: 'Primeira Vitória', desc: 'Venceu o chefe', earned: true, points: 15 }] }),
+      fork: {
+        activitySummary: async () => ({}),
+        activityByPlatform: async () => ({}),
+        activityAllGames: async () => ({}),
+        platformMetaGet: async () => ({ meta: {} }),
+        activityByGame: async () => ({ totalSec: 5400, sessions: 4, lastMs: 1700000000000, sessionsList: [] }),
+        capturesGallery: async () => ({ items: [] })
+      }
+    },
+    BS_FORK_BRIDGE: {
+      getShelves: () => [{
+        id: 'ps2',
+        kind: 'console',
+        name: 'PlayStation 2',
+        emulatorName: 'PCSX2',
+        games: [{
+          id: 'ps2-sotc',
+          kind: 'rom',
+          file: 'F:\\Roms\\PS2\\SOTC.iso',
+          title: 'Shadow of the Colossus',
+          art: { front: 'bsfile://cov/sotc.png', manual: ['bsfile://man/1.jpg', 'bsfile://man/2.jpg'] },
+          info: { overview: 'Enfrente dezesseis colossos.', dev: 'Team Ico', release: '2005-10-18', genres: 'Action;Adventure' }
+        }]
+      }],
+      getConfig: () => ({ ui: { layoutMode: 'platform-hub', favorites: favs }, games: {} }),
+      saveLayoutMode() {},
+      playSfx() {},
+      toggleFavorite: id => { const i = favs.indexOf(id); if (i >= 0) favs.splice(i, 1); else favs.push(id); },
+      openDetails: () => { legacyShelfDetailsCalled = true; }
+    },
+    FORK_LAYOUT_PLATFORM_HUB: {
+      mount: (_el, ctx) => { mountedCtx = ctx; },
+      unmount() {}
+    }
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(escSrc, sandbox);
+  vm.runInNewContext(modalSrc, sandbox);
+  vm.runInNewContext(detSrc, sandbox);
+  vm.runInNewContext(mgrSrc, sandbox);
+
+  sandbox.FORK_HUB.setLayout('platform-hub', false);
+  await new Promise(r => setImmediate(r));
+  assert.ok(mountedCtx, 'Hub mounted');
+
+  const allPlat = mountedCtx.getStorePlatforms()[0];
+  assert.equal(allPlat.id, 'all');
+  const game = allPlat.games[0];
+
+  // Open game details from inside Toda a Biblioteca
+  mountedCtx.openDetails(game, allPlat);
+  await new Promise(r => setTimeout(r, 25));
+
+  assert.equal(legacyShelfDetailsCalled, false, 'Legacy 3D shelf openDetails is NEVER called from custom Hub');
+  assert.equal(hubClasses.has('open'), true, 'Custom Hub (#forkHub) remains open underneath native Details modal');
+
+  const topModal = sandbox.FORK_MODAL.top();
+  assert.ok(topModal, 'Native Hub Details modal is mounted on top');
+  assert.ok(modalInnerHtml.includes('Shadow of the Colossus'), 'Renders game title');
+  assert.ok(modalInnerHtml.includes('Team Ico'), 'Renders developer fact');
+  assert.ok(modalInnerHtml.includes('Ler Manual'), 'Offers integrated Manual Reader when manual pages exist');
+
+  // Switch tab via RB -> Mídia & Encartes, then RB -> Conquistas & Sessões
+  topModal._fkHandleAction('rb');
+  assert.ok(modalInnerHtml.includes('Sua Cópia & Encartes'), 'RB switches to Mídia & Encartes tab');
+  topModal._fkHandleAction('rb');
+  assert.ok(modalInnerHtml.includes('Primeira Vitória'), 'Second RB switches to Conquistas & Sessões tab with loaded achievements');
+
+  // Press X to favorite without leaving Details
+  topModal._fkHandleAction('x');
+  assert.ok(favs.includes('ps2-sotc'), 'X toggles favorite directly inside native Details');
+
+  // Close Details -> Hub remains open!
+  sandbox.FORK_MODAL.close(topModal);
+  assert.equal(sandbox.FORK_MODAL.top(), null, 'Details modal closed cleanly');
+  assert.equal(hubClasses.has('open'), true, 'Custom Hub remains open in the exact same state after closing Details');
 });

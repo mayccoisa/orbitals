@@ -9,13 +9,13 @@ window.FORK_HUB = (() => {
       id: 'platform-hub',
       badge: 'Layout 1',
       name: 'Hub no Topo (Início + Plataformas)',
-      desc: 'Cabeçalho no topo para alternar entre Início (5 destaques + Voltar a jogar), Carrossel de Plataformas, Biblioteca, Notícias e Save Vault.'
+      desc: 'Cabeçalho amplo no topo para alternar entre Início, Plataformas (com Toda a Biblioteca e Locais), Capturas, Atividade, Loja, Notícias e Configurações.'
     },
     {
       id: 'recomp-hub',
       badge: 'Layout 2',
       name: 'Início (Recomp Hub)',
-      desc: 'Menu lateral com Início, 5 destaques rotativos, Voltar a jogar, Favoritos, Recentes, Notícias e Save Vault.'
+      desc: 'Menu lateral limpo com Início, Plataformas, Capturas, Atividade, Loja, Notícias e Configurações (com Memory Card integrado).'
     },
     {
       id: 'shelf3d',
@@ -352,7 +352,7 @@ window.FORK_HUB = (() => {
   function withStoreStats(byPlatform, gameStats) {
     const out = { ...byPlatform };
     for (const b of buildSplitPlatforms()) {
-      if (!b._realShelf) continue;
+      if (!b._realShelf && !b.isVirtualAll) continue;
       let totalSec = 0, sessions = 0, lastMs = 0, gamesPlayed = 0, best = null;
       for (const g of b.games) {
         const st = g && gameStats[g.id];
@@ -406,6 +406,32 @@ window.FORK_HUB = (() => {
         out.push(sh);
       }
     }
+
+    const allGames = [];
+    const seenIds = new Set();
+    for (const p of out) {
+      const realShelf = p._realShelf || p;
+      for (const g of p.games || []) {
+        if (!g || g.kind === 'random' || seenIds.has(g.id)) continue;
+        seenIds.add(g.id);
+        allGames.push(Object.assign({}, g, {
+          _realShelf: realShelf,
+          _platId: p.id,
+          _platName: p.name || realShelf.name || p.id.toUpperCase()
+        }));
+      }
+    }
+
+    if (allGames.length) {
+      out.unshift({
+        id: 'all',
+        kind: 'all',
+        name: 'Toda a Biblioteca',
+        games: allGames,
+        isVirtualAll: true
+      });
+    }
+
     return out;
   }
 
@@ -441,13 +467,23 @@ window.FORK_HUB = (() => {
       }
       return;
     }
-    if (toolId === 'saves') {
-      if (activeMode === 'platform-hub' && hubVisible && window.FORK_LAYOUT_PLATFORM_HUB) {
-        window.FORK_LAYOUT_PLATFORM_HUB.setMod('saves');
-      } else if (activeMode === 'recomp-hub' && hubVisible && window.FORK_LAYOUT_RECOMP_HUB) {
-        window.FORK_LAYOUT_RECOMP_HUB.setTab('saves');
-      } else if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openSavesModal) {
-        window.FORK_LAYOUT_RECOMP_HUB.openSavesModal(makeContext());
+    if (toolId === 'saves' || toolId === 'memcard') {
+      if (bridge()) {
+        closeVisualOnly();
+        bridge().openSettings({ page: 'memcard' });
+      } else if (window.FORK_MEMORY_CARD && window.FORK_MEMORY_CARD.openModal) {
+        window.FORK_MEMORY_CARD.openModal();
+      }
+      return;
+    }
+    if (toolId === 'library' || toolId === 'all') {
+      if (window.FORK_LAYOUT_PLATFORM_HUB && window.FORK_LAYOUT_PLATFORM_HUB.openPlatform) {
+        if (activeMode !== 'platform-hub' || !hubVisible) {
+          setLayout('platform-hub', activeMode === 'platform-hub');
+          setTimeout(() => window.FORK_LAYOUT_PLATFORM_HUB.openPlatform('all'), 0);
+        } else {
+          window.FORK_LAYOUT_PLATFORM_HUB.openPlatform('all');
+        }
       }
       return;
     }
@@ -462,14 +498,8 @@ window.FORK_HUB = (() => {
       return;
     }
     if (toolId === 'local') {
-      if (opts && opts.tab) {
-        if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal(opts.tab);
-      } else if (activeMode === 'platform-hub' && hubVisible && window.FORK_LAYOUT_PLATFORM_HUB) {
-        window.FORK_LAYOUT_PLATFORM_HUB.setMod('local');
-      } else if (activeMode === 'recomp-hub' && hubVisible && window.FORK_LAYOUT_RECOMP_HUB) {
-        window.FORK_LAYOUT_RECOMP_HUB.setTab('local');
-      } else if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) {
-        window.FORK_LOCAL_LIB.openModal('library');
+      if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) {
+        window.FORK_LOCAL_LIB.openModal((opts && opts.tab) || 'scan');
       }
       return;
     }
@@ -480,7 +510,7 @@ window.FORK_HUB = (() => {
     if (toolId === 'settings') {
       if (bridge()) {
         closeVisualOnly();
-        bridge().openSettings();
+        bridge().openSettings(opts);
       }
     }
   }
@@ -539,14 +569,21 @@ window.FORK_HUB = (() => {
         bridge().launchGame(game, shelf);
       },
       openDetails: (game, shelf) => {
+        if (!game) return;
+        const realShelf = (game && game._realShelf) || (shelf && shelf._realShelf) || shelf;
+        if (window.FORK_GAME_DETAILS && window.FORK_GAME_DETAILS.open) {
+          bridge() && bridge().playSfx && bridge().playSfx('open');
+          window.FORK_GAME_DETAILS.open(game, realShelf, makeContext());
+          return;
+        }
         if (!bridge()) return;
         closeVisualOnly();
-        bridge().openDetails(game, shelf);
+        bridge().openDetails(game, realShelf);
       },
-      openSettings: () => {
+      openSettings: opts => {
         if (!bridge()) return;
         closeVisualOnly();
-        bridge().openSettings();
+        bridge().openSettings(opts);
       },
       switchToShelf3D: (shelfId, gameId) => {
         setLayout('shelf3d', true);
@@ -687,7 +724,7 @@ window.FORK_HUB = (() => {
         <div class="fk-modal-head">
           <div>
             <h2>Escolher Layout Visual</h2>
-            <div style="font-size:12.5px;color:#94a3b8;margin-top:3px">Todas as ferramentas (Atividade, Notícias, Save Vault, Favoritos e Config) ficam disponíveis em todos os layouts.</div>
+            <div style="font-size:12.5px;color:#94a3b8;margin-top:3px">Todas as ferramentas (Toda a Biblioteca, Atividade, Loja, Notícias e Memory Card em Configurações) ficam disponíveis em todos os layouts.</div>
           </div>
           <button type="button" class="fk-btn" data-sw="close">Fechar (Esc / B)</button>
         </div>

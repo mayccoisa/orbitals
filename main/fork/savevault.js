@@ -223,9 +223,17 @@ async function registerEntry({ id, systemId, title, savePath, autoBackup }) {
   });
 }
 
-async function toggleAutoBackup(id, enabled) {
+async function toggleAutoBackup(id, enabled, cfg = null) {
+  let det = null;
+  if (enabled && String(id || '').startsWith('emu:')) {
+    det = (await detectEmulatorSaveRoots(cfg)).find(d => d.id === id) || null;
+  }
   return updateStore(st => {
-    if (!st.entries[id]) return false;
+    if (!st.entries[id]) {
+      if (!det) return false;
+      st.entries[id] = makeEntry({}, { id: det.id, systemId: det.systemId, title: det.title, savePath: det.savePath, autoBackup: !!enabled });
+      return true;
+    }
     st.entries[id].autoBackup = !!enabled;
     return true;
   });
@@ -393,27 +401,40 @@ async function deleteSnapshot({ zipPath }, trashItem = null) {
   return { ok: true };
 }
 
-// Folders the page may ask main to open in Explorer: the vault, a listed RecompLauncher folder, or a
-// registered save folder. Anything else is refused.
-async function isOpenable(target) {
+// Folders the page may ask main to open in Explorer: the vault, a listed RecompLauncher folder,
+// an auto-detected emulator save folder, or a registered save folder. Anything else is refused.
+async function isOpenable(target, cfg = null) {
   const t = String(target || '');
   if (!t) return false;
   if (backupsRoot && isSameOrInside(t, backupsRoot)) return true;
   for (const e of await scanExternalRecompBackups()) if (isSameOrInside(t, e.backupDir)) return true;
   const st = await loadStore();
-  return Object.values(st.entries || {}).some(e => e.savePath && isSameOrInside(t, e.savePath));
+  if (Object.values(st.entries || {}).some(e => e.savePath && isSameOrInside(t, e.savePath))) return true;
+  const det = await detectEmulatorSaveRoots(cfg);
+  return det.some(d => d.savePath && isSameOrInside(t, d.savePath));
 }
 
-async function maybeAutoBackupGame(gameId) {
+async function maybeAutoBackupGame(gameId, systemId = '') {
   const st = await loadStore();
-  const entry = st.entries && st.entries[gameId];
-  if (!entry || !entry.autoBackup) return null;
-  try {
-    return await backupNow({ id: gameId, note: 'Auto-backup pós-jogo' });
-  } catch (e) {
-    logf('auto-backup failed:', gameId, e.message);
-    return null;
+  const entries = st.entries || {};
+  const targets = [];
+  if (gameId && entries[gameId] && entries[gameId].autoBackup) targets.push(gameId);
+  if (systemId) {
+    for (const [eid, e] of Object.entries(entries)) {
+      if (eid !== gameId && eid.startsWith('emu:') && e && e.autoBackup && e.systemId === systemId) {
+        targets.push(eid);
+      }
+    }
   }
+  let last = null;
+  for (const tid of targets) {
+    try {
+      last = await backupNow({ id: tid, note: 'Auto-backup pós-jogo' });
+    } catch (e) {
+      logf('auto-backup failed:', tid, e.message);
+    }
+  }
+  return last;
 }
 
 module.exports = {
