@@ -234,10 +234,26 @@ test('console-boot UI (BS_SETPAGES.consoleboot): renders inside Configurações,
   assert.equal(out, 'out', 'B button returns focus to Settings sidebar');
 });
 
-test('main.js enforces Big Picture fullscreen on --console-shell-boot and full-screen startup', () => {
+test('main.js enforces clean Big Picture fullscreen on --console-shell-boot without startup resize loops', () => {
   const mainSrc = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   assert.ok(mainSrc.includes("const CONSOLE_SHELL_BOOT = process.argv.includes('--console-shell-boot');"), 'detects --console-shell-boot flag');
   assert.ok(mainSrc.includes('const wantFullscreen = !WINDOWED && (CONSOLE_SHELL_BOOT || seamless.startFullscreen(cfg.ui.startFullscreen));'), 'forces fullscreen in console shell boot unless --windowed');
-  assert.ok(mainSrc.includes('enforceBigPictureFullscreen'), 'enforces full display bounds and focus on startup');
   assert.ok(mainSrc.includes('win.setMenuBarVisibility(false)'), 'hides menu bar in fullscreen mode');
+  assert.ok(!mainSrc.includes('enforceBigPictureFullscreen'), 'does not run repeated fullscreen/setBounds timers on startup');
+});
+
+test('compileShellHostExe skips recompilation when source matches (UTF-8 BOM safe)', () => {
+  if (process.platform !== 'win32') return;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'meuhub-cb-bom-'));
+  try {
+    const binDir = path.join(tmp, 'bin');
+    const exe1 = compileShellHostExe(binDir);
+    const mtime1 = fs.statSync(exe1).mtimeMs;
+    const exe2 = compileShellHostExe(binDir);
+    const mtime2 = fs.statSync(exe2).mtimeMs;
+    assert.equal(exe1, exe2);
+    assert.equal(mtime1, mtime2, 'second call must not recompile identical MeuHubShellHost.cs');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

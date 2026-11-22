@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.4.2] - 2026-11-22
+
+### Correção de Travamento na Inicialização (Startup Rápido)
+- **Eliminado travamento na abertura em Tela Cheia (`main.js`):** removidos os timers extras de redimensionamento (`setBounds` / `setFullScreen` repetidos) no `ready-to-show` que disputavam com o carregamento da GPU/WebGL — agora o `BrowserWindow` abre diretamente em Fullscreen Big Picture de forma nativa e leve.
+- **Corrigida recompilação síncrona indevida do `MeuHubShellHost.exe` no boot (`console-boot.js`):** o comparador de código C# não removia o BOM UTF-8 (`\ufeff`), fazendo o Meu Hub tentar recompilar o executável via `csc.exe` (bloqueando a thread principal por >2s) a cada inicialização.
+- **Verificação instantânea do Explorer & tarefas adiadas:** substituída a checagem de Explorer via PowerShell/`Add-Type` (que compilava C# durante o carregamento da tela) por consulta nativa instantânea (`tasklist.exe`), e adiadas em 3s as checagens de serviços gamer/apps de fundo para liberar o primeiro frame imediatamente.
+
 ## [1.4.1] - 2026-11-22
 
 ### Tela Cheia Automática Estilo Big Picture

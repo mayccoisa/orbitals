@@ -374,8 +374,8 @@ function compileShellHostExe(binDir) {
   const csPath = path.join(binDir, 'MeuHubShellHost.cs');
   const exePath = path.join(binDir, 'MeuHubShellHost.exe');
 
-  // Recompile if missing or source updated
-  const prevSrc = fs.existsSync(csPath) ? fs.readFileSync(csPath, 'utf8') : '';
+  // Recompile if missing or source updated (strip UTF-8 BOM before comparing)
+  const prevSrc = fs.existsSync(csPath) ? fs.readFileSync(csPath, 'utf8').replace(/^\ufeff/, '') : '';
   if (!fs.existsSync(exePath) || prevSrc !== SHELL_HOST_CS) {
     fs.writeFileSync(csPath, '\ufeff' + SHELL_HOST_CS, 'utf8');
     execFileSync(csc, [
@@ -569,10 +569,10 @@ function createConsoleBootManager(options = {}) {
       return !!(await options.explorerAdapter.isShellRunning());
     }
     if (platform !== 'win32') return true;
-    const script = ensureQosScript();
-    if (!script) return true;
-    const r = await execAsync(findPsExe(), ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, 'check-shell']);
-    return r.stdout.includes('RUNNING');
+    // Fast native check (~25ms) without spawning PowerShell / C# Add-Type during startup
+    const tList = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'tasklist.exe');
+    const r = await execAsync(tList, ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], { timeout: 2500 });
+    return /explorer\.exe/i.test(r.stdout);
   }
 
   async function setShellBootEnabled(enabled) {
@@ -949,16 +949,22 @@ function createConsoleBootManager(options = {}) {
     const bootedInShell = Array.isArray(argv) && argv.includes('--console-shell-boot');
     if (cfg.shellBootEnabled && platform === 'win32') {
       try {
-        compiler();
+        // Refresh target manifest fast (pure JSON write); only compile if host exe is missing
+        const hostExePath = path.join(binDir, 'MeuHubShellHost.exe');
+        if (!fs.existsSync(hostExePath)) compiler();
         writeShellTargetManifest();
       } catch (e) {
         logc('shell host refresh skipped:', e.message);
       }
     }
-    if (cfg.ensureGamingServices && bootedInShell) {
-      ensureGamingServicesNow().catch(() => {});
-    }
-    startCustomGamingApps().catch(e => logc('custom startup apps error:', e.message));
+    // Defer background service checks & custom gaming startup apps slightly so they never block first paint
+    const t = setTimeout(() => {
+      if (cfg.ensureGamingServices && bootedInShell) {
+        ensureGamingServicesNow().catch(() => {});
+      }
+      startCustomGamingApps().catch(e => logc('custom startup apps error:', e.message));
+    }, 3000);
+    if (t.unref) t.unref();
   }
 
   async function getState() {

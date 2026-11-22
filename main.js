@@ -373,51 +373,26 @@ function gameFile(systemId, file) {
 
 function createWindow() {
   const wantFullscreen = !WINDOWED && (CONSOLE_SHELL_BOOT || seamless.startFullscreen(cfg.ui.startFullscreen));
-  const targetDisplay = wantFullscreen
-    ? (displayById(cfg && cfg.ui && cfg.ui.display) || (scr() ? scr().getPrimaryDisplay() : null))
-    : null;
-  const fsBounds = targetDisplay && targetDisplay.bounds ? {
-    x: targetDisplay.bounds.x,
-    y: targetDisplay.bounds.y,
-    width: targetDisplay.bounds.width,
-    height: targetDisplay.bounds.height
-  } : null;
   win = new BrowserWindow({
-    width: 1600, height: 900, ...(fsBounds || seamless.savedBounds() || startBounds()), // Settings → Display: opens on the TV chosen there (the main display when it isn't connected); (beta.12) in Seamless play's Window mode, where it was left
-    fullscreen: wantFullscreen, // [FORK] Console Boot & Big Picture fullscreen: occupies 100% of the screen
+    width: 1600, height: 900, ...(wantFullscreen ? startBounds() : (seamless.savedBounds() || startBounds())), // Settings → Display: opens on the TV chosen there (the main display when it isn't connected); (beta.12) in Seamless play's Window mode, where it was left
+    fullscreen: wantFullscreen, // [FORK] Console Boot & Big Picture fullscreen: occupies 100% of the screen cleanly
     backgroundColor: '#07070c',
     show: false, // shown once its first frame (the logo) is painted: no empty or half-drawn window while it starts
     autoHideMenuBar: true,
     title: 'Meu Hub',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  if (wantFullscreen) {
-    try { win.setMenuBarVisibility(false); } catch {}
-  }
-  const enforceBigPictureFullscreen = () => {
-    if (!alive() || !wantFullscreen || WINDOWED) return;
-    try {
-      if (!win.isFullScreen()) win.setFullScreen(true);
-      win.setMenuBarVisibility(false);
-      const S = scr();
-      const d = S ? (S.getDisplayMatching(win.getBounds()) || S.getPrimaryDisplay()) : null;
-      if (d && d.bounds && win.isFullScreen()) {
-        const b = win.getBounds();
-        if (b.width !== d.bounds.width || b.height !== d.bounds.height || b.x !== d.bounds.x || b.y !== d.bounds.y) {
-          win.setBounds(d.bounds);
-        }
-      }
-      win.moveTop();
-      win.focus();
-    } catch {}
-  };
   const showMainWindow = () => {
     if (!alive() || win.isVisible()) return;
+    if (wantFullscreen) {
+      try { win.setMenuBarVisibility(false); } catch {}
+    }
     win.show();
     if (wantFullscreen) {
-      enforceBigPictureFullscreen();
-      setTimeout(enforceBigPictureFullscreen, 250);
-      if (CONSOLE_SHELL_BOOT) setTimeout(enforceBigPictureFullscreen, 900);
+      try {
+        if (!win.isFullScreen()) win.setFullScreen(true);
+        win.focus();
+      } catch {}
     }
   };
   win.once('ready-to-show', showMainWindow);
