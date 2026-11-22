@@ -379,7 +379,7 @@ function createWindow() {
     backgroundColor: '#07070c',
     show: false, // shown once its first frame (the logo) is painted: no empty or half-drawn window while it starts
     autoHideMenuBar: true,
-    title: 'Meu Hub',
+    title: 'Orbitals Game', // [FORK] Product identity
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   const showMainWindow = () => {
@@ -975,7 +975,7 @@ function openShelfMenu(fromKey) {
   // Guide: ask the shelf first — it only accepts on the shelf or the details panel (not Inspect, museum, Settings, starting a game)
   if (!fromKey) { win.webContents.send('shelf:menuRequest'); return; }
   if (!padwatch.isRunning()) watchShelf(); // buttons inside the menu come from the helper
-  if (homemenu.openShelf({ ...(seamless.on() ? { actions: seamless.shelfActions() } : {}), title: 'Home', system: 'Boxshelf', subtitle: shelfSummary, accent: '#9d8cff', glyphs: shelfGlyphs, layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side', confirmButton: shelfSwap ? 'b' : 'a', audioOut: typeof cfg.ui.audioOut === 'string' ? cfg.ui.audioOut : '' }))
+  if (homemenu.openShelf({ ...(seamless.on() ? { actions: seamless.shelfActions() } : {}), title: 'Home', system: 'Orbitals Game', subtitle: shelfSummary, accent: '#9d8cff', glyphs: shelfGlyphs, layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side', confirmButton: shelfSwap ? 'b' : 'a', audioOut: typeof cfg.ui.audioOut === 'string' ? cfg.ui.audioOut : '' }))
     win.webContents.send('shelf:menu', { open: true });
 }
 // ---------- the Wii remote on the shelf (Windows) ----------
@@ -2378,9 +2378,10 @@ handle('manuals:find', async ({ systemIds }) => {
 });
 // ---------- RetroAchievements ----------
 let lastLaunch = null;
-handle('ra:progress', ({ systemId, title, force, titleId, file }) => systemId === 'x360' ? (xeniaExe() ? xeniaach.progress(xeniaExe(), titleId) : null)
+const queryGameAchievements = ({ systemId, title, force, titleId, file }) => systemId === 'x360' ? (xeniaExe() ? xeniaach.progress(xeniaExe(), titleId) : null) // [FORK] Reuse provider queries
   : systemId === 'ps3' ? (rpcs3Exe() ? rpcs3troph.progress(rpcs3Exe(), { title: String(title || ''), file: typeof file === 'string' ? file : '' }, fileUrl, path.join(app.getPath('userData'), 'trophy-packs')) : null)
-  : ra.progress(systemId, title, !!force));
+  : ra.progress(systemId, title, !!force);
+handle('ra:progress', queryGameAchievements); // [FORK]
 handle('ra:shelf', ({ systemId, titles }) => ra.shelfProgress(systemId, titles || []));
 handle('ra:profile', () => ra.profile());
 // (beta.14) Xbox 360 achievements come from Xenia's own files (main/xeniaach.js): no account needed
@@ -3184,6 +3185,8 @@ handle('history:clear', () => { const h = loadHistory(); for (const k of Object.
 
 // [FORK] ---------- the fork's IPC handlers live in main/fork/index.js ----------
 fork.init({
+  getCoverOptions: game => pccovers.options(game), // [FORK] Shared Orbitals cover bank
+  getAchievements: queryGameAchievements, // [FORK]
   app, handle, shell, openDialog, log, fileUrl, loadHistory, padwatch, homemenu, pcgames,
   appRoot: () => paths.appRoot(),
   isGameRunning: () => launcher.isRunning(),

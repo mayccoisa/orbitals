@@ -2,7 +2,7 @@
 // [FORK] Native Hub Game Profile — Layout Proposta 3 (Híbrida Console Deck)
 // Keeps the user 100% inside the custom Hub visualization (Platform Hub & Recomp Hub) with a
 // panoramic Console Deck Hero, 4 live interactive bottom widgets (Memory Card, Manual & Encartes,
-// Conquistas & Sessões, Capturas & Ficha), bespoke Meu Hub vector icons, and full gamepad navigation.
+// Conquistas & Sessões, Capturas & Ficha), bespoke Orbitals Game vector icons, and full gamepad navigation.
 
 window.FORK_GAME_DETAILS = (() => {
   const esc = window.FORK_ESC;
@@ -38,7 +38,7 @@ window.FORK_GAME_DETAILS = (() => {
     'dreamcast', 'saturn', 'arcade', 'media'
   ]);
 
-  // Bespoke Meu Hub vector icon system (24x24, crisp 2px rounded strokes — zero generic emojis)
+  // Bespoke Orbitals Game vector icon system (24x24, crisp 2px rounded strokes — zero generic emojis)
   const SVG = {
     back: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
     play: '<svg class="fgd-ico fill" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 5.4c0-1.1 1.2-1.8 2.1-1.2l10.2 6.6c.9.6.9 1.8 0 2.4L9.6 19.8c-.9.6-2.1-.1-2.1-1.2V5.4z"/></svg>',
@@ -190,16 +190,16 @@ window.FORK_GAME_DETAILS = (() => {
     if (!game) return '';
     if (game.kind === 'steam') {
       const src = String(game.source || 'steam').toLowerCase();
-      if (src === 'local') return 'Jogo instalado localmente em um dos seus HDs monitorados pelo Meu Hub. Inicia diretamente da sua própria pasta com rastreamento de sessões, Guia rápido in-game e Memory Card.';
+      if (src === 'local') return 'Jogo instalado localmente em um dos seus HDs monitorados pelo Orbitals Game. Inicia diretamente da sua própria pasta com rastreamento de sessões, Guia rápido in-game e Memory Card.';
       if (src === 'epic') return 'Inicia através da Epic Games Store mantendo saves, conquistas e recursos online originais.';
-      if (src === 'gog') return 'Título da sua biblioteca GOG Galaxy integrado ao Meu Hub com suporte ao Memory Card e Guia rápido.';
+      if (src === 'gog') return 'Título da sua biblioteca GOG Galaxy integrado ao Orbitals Game com suporte ao Memory Card e Guia rápido.';
       if (src === 'ubisoft') return 'Inicia pelo Ubisoft Connect mantendo sincronização de nuvem e conquistas.';
       if (src === 'ea') return 'Inicia pelo EA App mantendo sua conta e recursos online.';
-      if (src === 'xbox') return 'Título instalado via Microsoft Store / PC Game Pass integrado ao Meu Hub.';
+      if (src === 'xbox') return 'Título instalado via Microsoft Store / PC Game Pass integrado ao Orbitals Game.';
       return 'Inicia diretamente pela Steam mantendo Steam Cloud, conquistas, Workshop, Guia in-game e Memory Card integrados.';
     }
-    if (game.kind === 'app') return `Aplicativo integrado ao Meu Hub (${game.title}). Feche o aplicativo para retornar automaticamente.`;
-    return `Jogo da plataforma ${realShelf && realShelf.name ? realShelf.name : 'Console'} pronto para iniciar pelo Meu Hub com suporte ao Guia rápido e Memory Card.`;
+    if (game.kind === 'app') return `Aplicativo integrado ao Orbitals Game (${game.title}). Feche o aplicativo para retornar automaticamente.`;
+    return `Jogo da plataforma ${realShelf && realShelf.name ? realShelf.name : 'Console'} pronto para iniciar pelo Orbitals Game com suporte ao Guia rápido e Memory Card.`;
   }
 
   function openLightbox(urls, startIdx = 0) {
@@ -624,6 +624,7 @@ window.FORK_GAME_DETAILS = (() => {
             <div class="fgd-card">
               <div class="fgd-sec-head">
                 <div class="fgd-sec-title" style="margin:0">${SVG.trophy}<span>Conquistas ${ra && ra.total ? `(${ra.earned || 0} / ${ra.total})` : ''}</span></div>
+                <button type="button" class="fk-btn small" data-fgd-conquistas>Ver todas e filtrar</button>
                 ${achList.length ? `
                   <div class="fk-seg-group">
                     ${[['all', 'Todas'], ['got', 'Desbloqueadas'], ['locked', 'Bloqueadas']].map(([k, l]) =>
@@ -651,7 +652,7 @@ window.FORK_GAME_DETAILS = (() => {
                     </div>
                   `).join('')}
                 </div>
-              ` : (!st.raLoading ? `<div class="fgd-empty">${game.kind === 'steam' ? 'As conquistas deste jogo são sincronizadas diretamente no seu perfil da loja (Steam / Epic / Xbox).' : 'Nenhuma lista de conquistas encontrada para este título (conecte o RetroAchievements em Configurações → Contas para rastrear troféus de consoles).'}</div>` : '')}
+              ` : (!st.raLoading ? `<div class="fgd-empty">Ainda não há dados de conquistas para este jogo. Abra a lista completa para importar o histórico ou consultar uma fonte conectada.</div>` : '')}
             </div>
           </div>
 
@@ -670,7 +671,7 @@ window.FORK_GAME_DETAILS = (() => {
                     </div>
                   `).join('')}
                 </div>
-              ` : `<div class="fgd-empty">Nenhuma partida encerrada ainda no Meu Hub para este título.</div>`}
+              ` : `<div class="fgd-empty">Nenhuma partida encerrada ainda no Orbitals Game para este título.</div>`}
             </div>
           </div>
         </div>
@@ -876,7 +877,7 @@ window.FORK_GAME_DETAILS = (() => {
       const platBadge = resolvePlatformBadge(game, realShelf);
       const platName = platBadge.label;
 
-      // Combine Meu Hub tracked playtime and Steam imported playtime
+      // Combine Orbitals Game tracked playtime and Steam imported playtime
       const gStatsMap = (ctx && ctx.getGameStats ? ctx.getGameStats() : {}) || {};
       const cachedStat = gStatsMap[game.id] || {};
       const hubSec = (st.actData && Number(st.actData.totalSec)) || Number(cachedStat.totalSec) || 0;
@@ -1165,6 +1166,8 @@ window.FORK_GAME_DETAILS = (() => {
           draw();
         });
       });
+      const achievementsButton = modal.querySelector('[data-fgd-conquistas]');
+      if (achievementsButton) achievementsButton.onclick = () => window.FORK_ACHIEVEMENTS && window.FORK_ACHIEVEMENTS.openGame(game.id);
 
       if (!back.querySelector('.fk-pad-focus') && window.FORK_HUB && window.FORK_HUB.ensureInitialFocus) {
         window.FORK_HUB.ensureInitialFocus(back);
@@ -1174,6 +1177,10 @@ window.FORK_GAME_DETAILS = (() => {
     draw();
 
     // Async enrichments (non-blocking — refreshes UI smoothly if still open)
+    if (fApi && fApi.achievementsGame) fApi.achievementsGame(game.id).then(data => {
+      if (!back.isConnected || !data) return;
+      st.ra = { total: data.total, earned: data.earned, achievements: data.achievements.map(a => ({ ...a, title: a.name, desc: a.description, earned: a.unlocked, badge: a.icon })) }; draw();
+    }).catch(e => console.warn('[fork:details] Conquistas:', e.message));
     if (fApi && fApi.saveVaultList) {
       fApi.saveVaultList({ force: false }).then(res => {
         if (!back.isConnected || !res) return;

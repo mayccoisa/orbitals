@@ -1,6 +1,7 @@
 // Hands the start-up logo to its own thread (see splash-worker.js). Until that thread has drawn it, the page's own
 // copy (same look, standing still) shows, so there's never a blank moment. Without OffscreenCanvas the page copy stays.
 (function () {
+  if (window.ORBITALS_INTRO) { window.ORBITALS_INTRO.start(); return; } // [FORK]
   try {
     const sp = document.getElementById('splash'); if (!sp || document.documentElement.classList.contains('no-splash')) return;
     const c = document.createElement('canvas'); if (!c.transferControlToOffscreen || !window.Worker) return;

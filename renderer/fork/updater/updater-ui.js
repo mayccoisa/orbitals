@@ -1,5 +1,5 @@
 'use strict';
-// [FORK] Meu Hub Auto-Updater UI (renderer/fork/updater/updater-ui.js)
+// [FORK] Orbitals Game Auto-Updater UI (renderer/fork/updater/updater-ui.js)
 // Console-grade update notification modal ("O que há de novo" + "Atualizar agora" / "Depois"),
 // live download/verification progress bar, and post-update welcome toast across all 3 layouts.
 
@@ -85,7 +85,7 @@ window.FORK_UPDATER = (() => {
     return `
       <div class="fk-upd-sec">
         <h4>O que há de novo</h4>
-        <p style="margin:0;color:#cbd5e1;font-size:13.5px">Melhorias gerais de desempenho, correções e novos recursos no Meu Hub.</p>
+        <p style="margin:0;color:#cbd5e1;font-size:13.5px">Melhorias gerais de desempenho, correções e novos recursos no Orbitals Game.</p>
       </div>
     `;
   }
@@ -108,7 +108,7 @@ window.FORK_UPDATER = (() => {
     } else if (isBackingUp) {
       stageLabel = 'Salvando cópia de segurança das suas configurações…';
     } else if (isRestarting) {
-      stageLabel = 'Instalando e reabrindo o Meu Hub automaticamente…';
+      stageLabel = 'Instalando e reabrindo o Orbitals Game automaticamente…';
     }
 
     const barPct = isDownloading ? Math.max(3, Number(st.pct) || 0) : 100;
@@ -126,7 +126,7 @@ window.FORK_UPDATER = (() => {
           <div class="fk-modal-body" style="padding:32px 24px;text-align:center">
             <div class="fk-upd-progress-wrap">
               <div class="fk-upd-bar indeterminate"><i></i></div>
-              <div class="fk-upd-stage">Consultando releases oficiais do Meu Hub no GitHub…</div>
+              <div class="fk-upd-stage">Consultando releases oficiais do Orbitals Game no GitHub…</div>
             </div>
           </div>
         </div>
@@ -147,7 +147,7 @@ window.FORK_UPDATER = (() => {
             <div class="fk-upd-ver-banner up-to-date">
               <div>
                 <div style="font-size:12px;color:#94a3b8">Versão instalada</div>
-                <div style="font-size:20px;font-weight:800;color:#f8fafc">Meu Hub v${esc(st.currentVersion || '1.0.0')}</div>
+                <div style="font-size:20px;font-weight:800;color:#f8fafc">Orbitals Game v${esc(st.currentVersion || '1.0.0')}</div>
               </div>
               <span class="fk-upd-pill ok">✓ Versão mais recente</span>
             </div>
@@ -165,7 +165,7 @@ window.FORK_UPDATER = (() => {
         <div class="fk-modal-head">
           <div>
             <div class="fk-upd-kicker">${inProgress ? 'ATUALIZAÇÃO AUTOMÁTICA EM ANDAMENTO' : 'NOVA VERSÃO DISPONÍVEL'}</div>
-            <h2>${esc(st.releaseTitle || `Meu Hub v${st.latestVersion}`)}</h2>
+            <h2>${esc(st.releaseTitle || `Orbitals Game v${st.latestVersion}`)}</h2>
           </div>
           ${!isBusyInstalling(st) ? `<button type="button" class="fk-btn" data-upd="later">${isDownloading ? 'Ocultar' : 'Depois (Esc / B)'}</button>` : ''}
         </div>
@@ -192,7 +192,7 @@ window.FORK_UPDATER = (() => {
               <div class="fk-upd-bar ${isDownloading ? '' : 'indeterminate'}">
                 <i style="${isDownloading ? `width:${barPct}%` : ''}"></i>
               </div>
-              <div class="fk-upd-subnote">O Meu Hub irá se atualizar e abrir novamente sozinho assim que concluir.</div>
+              <div class="fk-upd-subnote">O Orbitals Game irá se atualizar e abrir novamente sozinho assim que concluir.</div>
             </div>
           ` : ''}
 
@@ -297,7 +297,7 @@ window.FORK_UPDATER = (() => {
     }
 
     modalBack = window.FORK_MODAL.open({
-      ariaLabel: 'Atualização do Meu Hub',
+      ariaLabel: 'Atualização do Orbitals Game',
       html: buildModalInnerHtml(lastState),
       onAction: act => {
         if (act === 'back') {
@@ -368,7 +368,7 @@ window.FORK_UPDATER = (() => {
       try {
         const res = await f.updaterConsumeResult();
         if (res && res.ok && res.to) {
-          showUpdateBannerToast(`✓ Meu Hub atualizado com sucesso para a versão v${res.to}!`, false);
+          showUpdateBannerToast(`✓ Orbitals Game atualizado com sucesso para a versão v${res.to}!`, false);
         } else if (res && res.ok === false) {
           showUpdateBannerToast(`Não foi possível concluir a atualização (${res.error || 'arquivos restaurados com segurança'}).`, true);
         }

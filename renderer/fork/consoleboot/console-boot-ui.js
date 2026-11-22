@@ -235,7 +235,7 @@
         <div class="cb-status-grid">
           <div class="cb-stat-card">
             <small>Próximo Login do Windows</small>
-            <b class="${c.shellBootEnabled ? 'ok' : ''}">${c.shellBootEnabled ? 'Direto no Meu Hub (Modo Console)' : 'Área de Trabalho Padrão'}</b>
+            <b class="${c.shellBootEnabled ? 'ok' : ''}">${c.shellBootEnabled ? 'Direto no Orbitals Game (Modo Console)' : 'Área de Trabalho Padrão'}</b>
           </div>
           <div class="cb-stat-card">
             <small>Shell Atual da Sessão</small>
@@ -256,8 +256,8 @@
             <div class="cb-sec-head">Inicialização Direta Tipo Console (Estilo Playhub)</div>
             ${renderToggleRow(
               'tg:shellBoot',
-              'Iniciar o Windows direto no Meu Hub (Winlogon Shell)',
-              'Pula o carregamento da Área de Trabalho e dos programas pesados da bandeja ao ligar o PC, abrindo o Meu Hub instantaneamente com economia máxima de RAM e CPU.',
+              'Iniciar o Windows direto no Orbitals Game (Winlogon Shell)',
+              'Pula o carregamento da Área de Trabalho e dos programas pesados da bandeja ao ligar o PC, abrindo o Orbitals Game instantaneamente com economia máxima de RAM e CPU.',
               !!c.shellBootEnabled,
               'shellBootEnabled',
               state.busy
@@ -273,7 +273,7 @@
             <div class="cb-safe-note">
               ${ICO.shield}
               <div>
-                <b>Proteção tripla anti-travamento ativa:</b> segurar a tecla <b>Shift</b> durante o login abre o Windows normal na hora; fechar o Meu Hub sem o Explorer inicia a Área de Trabalho automaticamente; e você pode alternar para o Desktop pelo Guia Rápido (<b>Home</b>) a qualquer momento.
+                <b>Proteção tripla anti-travamento ativa:</b> segurar a tecla <b>Shift</b> durante o login abre o Windows normal na hora; fechar o Orbitals Game sem o Explorer inicia a Área de Trabalho automaticamente; e você pode alternar para o Desktop pelo Guia Rápido (<b>Home</b>) a qualquer momento.
               </div>
             </div>
           </div>
@@ -335,7 +335,7 @@
         ` : `
           <div class="cb-section">
             <div class="cb-sec-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-              <span>Utilitários que Sobem Junto com o Meu Hub</span>
+              <span>Utilitários que Sobem Junto com o Orbitals Game</span>
               <div style="display:flex;gap:8px">
                 <button type="button" class="fk-btn small primary fgd-icon-btn" data-fkey="app:add" data-cb-act="add-app">
                   ${ICO.plus}<span>Adicionar Aplicativo (.exe)</span>
@@ -348,7 +348,7 @@
               </div>
             </div>
             <div style="font-size:13.5px;color:#94a3b8;margin-bottom:6px">
-              Em vez de carregar dezenas de apps na bandeja do Windows, adicione aqui somente o que você usa para jogar (ex.: <b>Lossless Scaling</b>, <b>Sunshine / Apollo</b>, <b>DS4Windows</b>, <b>RTSS</b>). O Meu Hub verifica se já estão abertos antes de iniciar.
+              Em vez de carregar dezenas de apps na bandeja do Windows, adicione aqui somente o que você usa para jogar (ex.: <b>Lossless Scaling</b>, <b>Sunshine / Apollo</b>, <b>DS4Windows</b>, <b>RTSS</b>). O Orbitals Game verifica se já estão abertos antes de iniciar.
             </div>
 
             ${apps.length ? apps.map((a, idx) => `
@@ -370,7 +370,7 @@
                 </div>
               </div>
             `).join('') : `
-              <div class="fgd-empty">Nenhum aplicativo extra cadastrado ainda. Clique em <b>Adicionar Aplicativo (.exe)</b> acima se quiser subir algum utilitário junto com o Meu Hub.</div>
+              <div class="fgd-empty">Nenhum aplicativo extra cadastrado ainda. Clique em <b>Adicionar Aplicativo (.exe)</b> acima se quiser subir algum utilitário junto com o Orbitals Game.</div>
             `}
           </div>
         `}

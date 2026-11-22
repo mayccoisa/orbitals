@@ -575,7 +575,7 @@
         </div>
 
         <div class="mc-info-note">
-          <b>Como funciona o Memory Card:</b> O Meu Hub detecta automaticamente os Memory Cards dos seus emuladores (PCSX2, DuckStation, Dolphin, PPSSPP, Eden/Switch, RPCS3, shadPS4, Xenia, Citra) e permite vincular a pasta de saves de qualquer jogo de PC/Local. Quando o <b>Auto-Backup</b> está ligado, um novo bloco <code>.zip</code> é gravado automaticamente toda vez que você fecha o jogo.
+          <b>Como funciona o Memory Card:</b> O Orbitals Game detecta automaticamente os Memory Cards dos seus emuladores (PCSX2, DuckStation, Dolphin, PPSSPP, Eden/Switch, RPCS3, shadPS4, Xenia, Citra) e permite vincular a pasta de saves de qualquer jogo de PC/Local. Quando o <b>Auto-Backup</b> está ligado, um novo bloco <code>.zip</code> é gravado automaticamente toda vez que você fecha o jogo.
         </div>
 
         <div class="mc-cfg-list">

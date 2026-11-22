@@ -1,4 +1,4 @@
-name: Release Meu Hub
+name: Release Orbitals Game
 
 on:
   push:
@@ -46,8 +46,10 @@ jobs:
         run: npm ci
 
       - name: Run automated fork safety & wiring tests
+        shell: pwsh
         run: |
-          node --test --test-concurrency=1 tests/fork/input.test.js tests/fork/wiring.test.js tests/fork/activity.test.js tests/fork/updater.test.js tests/fork/launch-and-guide.test.js tests/fork/hub-and-repack.test.js tests/fork/console-boot.test.js
+          $testPaths = Get-ChildItem tests/fork -Filter *.test.js | ForEach-Object FullName
+          node --test --test-concurrency=1 $testPaths
 
       - name: Build Windows portable executable & release bundles
         run: node scripts/fork-release.js pack --exe
@@ -56,7 +58,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          name: Meu Hub ${{ env.TAG }}
+          name: Orbitals Game ${{ env.TAG }}
           body_path: dist/release/RELEASE-NOTES.md
           draft: false
           prerelease: ${{ contains(env.VERSION, '-') }}

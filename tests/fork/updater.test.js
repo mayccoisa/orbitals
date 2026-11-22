@@ -30,6 +30,8 @@ test('updater: semver comparison, changelog extraction, and release notes parser
   const cl = extractChangelogSection('1.0.0');
   assert.match(cl, /Meu Hub v1\.0\.0/);
   assert.match(cl, /Destaques/);
+  const currentPackage = require('../../package.json');
+  assert.ok(extractChangelogSection(currentPackage.version).includes(`## ${currentPackage.productName} v${currentPackage.version}`));
 });
 
 test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data, and swaps files atomically', async () => {
@@ -61,6 +63,7 @@ test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data
   const zipBytes = fs.readFileSync(zipOut);
   const realSha = crypto.createHash('sha256').update(zipBytes).digest('hex');
   let servedSums = `${realSha}  MeuHub-1.1.0-source.zip\n`;
+  let bundleName = 'MeuHub-1.1.0-source.zip';
 
   const server = http.createServer((req, res) => {
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -78,7 +81,7 @@ test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data
           assets: [
             {
               id: 101,
-              name: 'MeuHub-1.1.0-source.zip',
+              name: bundleName,
               size: zipBytes.length,
               state: 'uploaded',
               url: `${base}/download/source-redirect`,
@@ -142,6 +145,13 @@ test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data
     assert.equal(info.latestVersion, '1.1.0');
     assert.equal(info.assetName, 'MeuHub-1.1.0-source.zip');
     assert.deepEqual(info.highlights, ['Novo painel de atualização automática', 'Melhorias de velocidade']);
+
+    // Renamed bundles are recognized while existing MeuHub releases remain supported.
+    bundleName = 'OrbitalsGame-1.1.0-source.zip';
+    const renamed = await mgr.checkForUpdates({ force: true });
+    assert.equal(renamed.assetName, bundleName);
+    bundleName = 'MeuHub-1.1.0-source.zip';
+    await mgr.checkForUpdates({ force: true });
 
     // 2. Tampered checksum MUST be refused before touching anything
     servedSums = `${'0'.repeat(64)}  MeuHub-1.1.0-source.zip\n`;

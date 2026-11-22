@@ -1,0 +1,95 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs/promises');
+const os = require('os');
+const path = require('path');
+const { createAchievementsManager, cleanSettings, stats } = require('../../main/fork/achievements');
+const { createCoverResolver } = require('../../main/fork/achievement-covers');
+const fixture = require('../fixtures/achievements/catalog.json');
+
+async function temp(t) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'orbitals-achievements-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+function binary(object) {
+  const parts = [];
+  for (const [key, value] of Object.entries(object)) {
+    const type = typeof value === 'object' ? 0 : typeof value === 'number' ? 2 : 1;
+    parts.push(Buffer.from([type]), Buffer.from(key + '\0'));
+    if (type === 0) parts.push(binary(value));
+    else if (type === 1) parts.push(Buffer.from(value + '\0'));
+    else { const number = Buffer.alloc(4); number.writeInt32LE(value); parts.push(number); }
+  }
+  parts.push(Buffer.from([8])); return Buffer.concat(parts);
+}
+
+test('Orbitals owns its achievement catalogue: filters, secrets and settings work with only fictional fixtures', async t => {
+  const dir = await temp(t);
+  await fs.writeFile(path.join(dir, 'achievements.json'), JSON.stringify(fixture));
+  const manager = createAchievementsManager({ dataDir: dir });
+  const all = await manager.list();
+  assert.equal(all.summary.games, 3);
+  assert.equal(all.summary.completed, 1);
+  assert.equal((await manager.list({ status: 'completed' })).items[0].title, 'Circuito Estelar');
+  const secret = (await manager.game('Steam:101', { status: 'secret' })).achievements[0];
+  assert.equal(secret.name, 'Conquista secreta');
+  assert.ok(!secret.description.includes('passagem'));
+  await manager.saveSettings({ revealSecrets: true, toastVolume: 35, toastStyle: 'xbox' });
+  assert.equal((await manager.game('Steam:101', { search: 'montanha' })).count, 1);
+  const restarted = createAchievementsManager({ dataDir: dir });
+  assert.equal((await restarted.list()).settings.toastVolume, 35);
+  assert.equal((await restarted.list()).settings.toastStyle, 'xbox');
+  assert.equal(stats(fixture.games[2]).complete, false);
+});
+
+test('Steam achievements populate a fresh Orbitals database without Playnite or imported history', async t => {
+  const dir = await temp(t), steam = path.join(dir, 'steam');
+  await fs.mkdir(path.join(steam, 'config'), { recursive: true });
+  await fs.mkdir(path.join(steam, 'appcache', 'stats'), { recursive: true });
+  await fs.writeFile(path.join(steam, 'config', 'loginusers.vdf'), '"users" { "76561197960265729" { "MostRecent" "1" } }');
+  await fs.writeFile(path.join(steam, 'appcache/stats/UserGameStatsSchema_101.bin'), binary({ stats: { '1': { bits: {
+    '0': { name: 'FIRST', display: { name: { english: 'First steps' }, desc: { english: 'Finish the tutorial.' } } },
+    '1': { name: 'SECRET', display: { name: { english: 'Secret route' }, hidden: '1' } }
+  } } } }));
+  await fs.writeFile(path.join(steam, 'appcache/stats/UserGameStats_1_101.bin'), binary({ cache: { '1': { data: 1, AchievementTimes: { '0': 1795200000 } } } }));
+  const manager = createAchievementsManager({ dataDir: path.join(dir, 'orbitals'), getSteamPath: () => steam,
+    getShelves: () => [{ id: 'pc', games: [{ id: 'pc:steam-101', appid: '101', source: 'steam', title: 'Expedição Aurora' }] }] });
+  const result = await manager.syncLibrary();
+  assert.equal(result.updated, 1);
+  const game = await manager.game('pc:steam-101');
+  assert.equal(game.total, 2);
+  assert.equal(game.earned, 1);
+  assert.equal(game.complete, false);
+  assert.equal(game.achievements.find(a => a.id === 'SECRET').name, 'Conquista secreta');
+  const stored = JSON.parse(await fs.readFile(path.join(dir, 'orbitals', 'achievements.json'), 'utf8'));
+  assert.equal(stored.games.length, 1);
+  assert.ok(!JSON.stringify(stored).includes('Playnite'));
+});
+
+test('Cover source is the Orbitals bank: chosen covers win and no Playnite path is consulted', async t => {
+  const dir = await temp(t);
+  await fs.mkdir(path.join(dir, 'pc-covers'));
+  await fs.writeFile(path.join(dir, 'pc-covers', 'steam-101.png'), Buffer.from([137, 80, 78, 71]));
+  let downloads = 0;
+  const covers = createCoverResolver({ dataDir: dir, fileUrl: file => 'bsfile:' + file, getCoverOptions: async () => { downloads++; return { list: [] }; } });
+  const game = fixture.games[0];
+  assert.equal(await covers.resolve(game, { art: { front: 'bsfile:chosen-cover' } }), 'bsfile:chosen-cover');
+  assert.equal(await covers.resolve(game), 'bsfile:' + path.join(dir, 'pc-covers', 'steam-101.png'));
+  assert.equal(downloads, 0);
+});
+
+test('Appearance values are bounded and the sounds are bundled with Orbitals', async () => {
+  const settings = cleanSettings({ toastVolume: 999, toastScale: 1, toastAccent: 'url(evil)', soundPack: { Common: 'bsfile:external' } });
+  assert.equal(settings.toastVolume, 100);
+  assert.equal(settings.toastScale, 75);
+  assert.equal(settings.toastAccent, '#35d4b0');
+  assert.equal(settings.soundPack, undefined);
+  for (const name of ['Common', 'Uncommon', 'Rare', 'Ultra-Rare', 'Capstone']) {
+    const bytes = await fs.readFile(path.join(__dirname, '../../renderer/fork/achievements/sounds', name + '.wav'));
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
+    assert.ok(bytes.length > 200000);
+  }
+});

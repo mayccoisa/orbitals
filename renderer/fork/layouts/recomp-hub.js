@@ -212,15 +212,15 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return `
       <aside class="rc-side">
         <div class="rc-brand">
-          <span class="rc-brand-badge">M</span>
-          <span>Meu<b>Hub</b></span>
-          ${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Meu Hub v${esc(curVer)} — clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}
+          ${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}
+          ${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Orbitals Game v${esc(curVer)} — clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}
         </div>
         <nav class="rc-nav">
           ${navBtn('home', 'Início', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
           ${navBtn('platforms', 'Plataformas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
           ${navBtn('captures', 'Capturas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
           ${navBtn('activity', 'Atividade', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>')}
+          ${navBtn('achievements', 'Conquistas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>')}
           ${navBtn('store', 'Loja', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
           ${navBtn('news', 'Notícias', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
         </nav>
@@ -839,6 +839,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function renderInto(mainEl, tabName, rerender, onNavigateTab) {
     if (!mainEl || !ctx) return;
+    if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
+    if (tabName === 'achievements' && window.FORK_ACHIEVEMENTS) { window.FORK_ACHIEVEMENTS.renderInto(mainEl); return; }
     const all = allGamesFlat();
     const byId = new Map(all.map(x => [x.g.id, x]));
 
@@ -989,6 +991,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
 
   function stopModules() {
+    if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
     clearInterval(heroTimer);
     heroTimer = 0;
     activeHostEl = null;

@@ -708,17 +708,17 @@ test('in-game Guide (homemenu.js + home.js): takes focus over fullscreen games, 
   assert.deepEqual(acts, ['resume'], 'Controller B button inside in-game Guide cleanly dispatches resume');
 });
 
-test('Menu cleanup & PS2 Memory Card inside Configurações: 7-item main nav and BS_SETPAGES.memcard lifecycle', async () => {
+test('Menu cleanup & PS2 Memory Card inside Configurações: 8-item main nav and BS_SETPAGES.memcard lifecycle', async () => {
   const escSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'util', 'esc.js'), 'utf8');
   const mcSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'memorycard', 'memory-card-ui.js'), 'utf8');
   const phSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'layouts', 'platform-hub.js'), 'utf8');
 
-  // Verify simplified 7-item top menu in platform-hub.js (no library, local, or saves)
+  // Verify main navigation including Conquistas in platform-hub.js (no library, local, or saves)
   const modIds = [...phSrc.matchAll(/\{\s*id:\s*'([a-z0-9-]+)',\s*label:/g)].map(m => m[1]);
   assert.deepEqual(
     modIds,
-    ['home', 'platforms', 'captures', 'activity', 'store', 'news', 'settings'],
-    'Top navigation menu contains the exact 7 clean items without Biblioteca, Locais, or Save Vault'
+    ['home', 'platforms', 'captures', 'activity', 'achievements', 'store', 'news', 'settings'],
+    'Top navigation menu contains the exact 8 items including Conquistas without Biblioteca, Locais, or Save Vault'
   );
 
   // Verify PS2 Memory Card registers BS_SETPAGES.memcard and renders both tabs

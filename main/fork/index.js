@@ -27,6 +27,8 @@ const { createAutoUpdaterManager } = require('./auto-updater');
 const { createHubSyncManager } = require('./hub-sync');
 const { createRepackHubManager } = require('./repack-hub');
 const { createConsoleBootManager } = require('./console-boot');
+const { createAchievementsManager } = require('./achievements');
+const { createAchievementToast } = require('./achievement-toast');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
@@ -39,6 +41,8 @@ let updater = null;
 let hubSync = null;
 let repackHub = null;
 let consoleBoot = null;
+let achievements = null;
+let achievementToast = null;
 let startupTimers = [];
 let lastShelves = [];
 let gameIndex = new Map(); // id -> { systemId, title, source }
@@ -89,12 +93,14 @@ function onLibraryBuilt(shelves) {
 const metaLookup = id => gameIndex.get(id) || {};
 
 function onGameStart(id) {
+  if (achievements) achievements.startSession(id).catch(e => logf('achievements start:', e.message));
   writeActiveSession(id);
   try { activity.onStart(id); } catch (e) { logf('activity start failed:', e.message); }
   try { if (captures) captures.onGameStarted({ id, ...metaLookup(id) }); } catch (e) { logf('captures start failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot start failed:', e.message)); } catch (e) { logf('consoleBoot start failed:', e.message); }
 }
 function onGameTrack(id) {
+  if (achievements) achievements.startSession(id).catch(e => logf('achievements track:', e.message));
   writeActiveSession(id);
   try { activity.onTrack(id); } catch (e) { logf('activity track failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot track failed:', e.message)); } catch (e) { logf('consoleBoot track failed:', e.message); }
@@ -103,6 +109,7 @@ function onGamePid(pid) {
   try { if (consoleBoot) consoleBoot.onGamePid(pid).catch(e => logf('consoleBoot pid failed:', e.message)); } catch (e) { logf('consoleBoot pid failed:', e.message); }
 }
 function onGameUndo() {
+  if (achievements) achievements.stop();
   clearActiveSession();
   try { activity.onUndo(); } catch (e) { logf('activity undo failed:', e.message); }
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
@@ -115,9 +122,10 @@ function onGameEnd() {
   let rec = null;
   try { rec = activity.onEnd(); } catch (e) { logf('activity end failed:', e.message); }
   if (rec) {
+    if (achievements) achievements.endSession().then(result => send('fork:achievementSession', { session: rec, ...result })).catch(e => logf('achievements end:', e.message));
     saveVault.maybeAutoBackupGame(rec.id, rec.systemId).catch(e => logf('auto-backup failed:', e.message));
     send('fork:activityChanged', { session: rec });
-  }
+  } else if (achievements) achievements.stop();
   try { if (hubSync) hubSync.onGameStopped(); } catch (e) { logf('hubSync gameStopped failed:', e.message); }
 }
 
@@ -125,6 +133,7 @@ function onGameEnd() {
 // drive like D: would make the whole drive readable by the page), and downloaded news images
 function extraRoots() {
   const out = captures ? captures.getAllowedRoots() : [];
+  if (achievements) out.push(achievements.artDir);
   if (coverDir) out.push(coverDir);
   if (news.imageDir()) out.push(news.imageDir());
   return out;
@@ -231,6 +240,23 @@ async function guideHubContext() {
 
 function registerIpc() {
   const { handle, shell } = deps;
+  handle('fork:achievements:list', o => achievements.list(obj(o)));
+  handle('fork:achievements:game', o => achievements.game(str(obj(o).id, 300), obj(obj(o).options)));
+  handle('fork:achievements:settings', o => achievements.saveSettings(obj(o)));
+  handle('fork:achievements:refresh', o => achievements.refreshGame(str(obj(o).id, 300)));
+  handle('fork:achievements:sync', () => achievements.syncLibrary());
+  handle('fork:achievements:import', async o => {
+    if (!obj(o).pickFile) return achievements.importPlaynite();
+    const choice = await deps.openDialog(deps.getWin() || undefined, { title: 'Selecione achievement_cache.db do Playnite Achievements', properties: ['openFile'], filters: [{ name: 'Banco de conquistas', extensions: ['db'] }] });
+    if (!choice || choice.canceled || !choice.filePaths || !choice.filePaths[0]) return { canceled: true };
+    return achievements.importPlaynite(choice.filePaths[0]);
+  });
+  handle('fork:achievements:preview', async o => {
+    const { settings } = await achievements.list();
+    const type = str(obj(o).type, 20);
+    achievementToast.push({ type: type === 'complete' ? 'complete' : 'unlock', game: { title: 'Prévia de conquistas' }, achievement: { name: 'Seu próximo desafio', description: 'Conclua um desafio e celebre sua próxima conquista.', rarity: type === 'ultra' ? 1 : type === 'rare' ? 5 : 50 }, settings: { ...settings, toastEnabled: true } });
+    return { ok: true };
+  });
   const curShelves = () => (lastShelves.length ? lastShelves : ((deps.getLastLib && deps.getLastLib()) || []));
   const vaultList = force => saveVault.listAll(deps.getCfg(), curShelves(), { force: !!force });
 
@@ -510,6 +536,10 @@ async function openSafely(target) {
 function init(d) {
   deps = d;
   const dataDir = d.app.getPath('userData');
+  achievementToast = createAchievementToast({ getWindow: d.getWin, log: d.log });
+  achievements = createAchievementsManager({ dataDir, getShelves: () => lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []),
+    getSteamPath: () => { const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; }, getEmulatorProgress: d.getAchievements,
+    fileUrl: d.fileUrl, getCoverOptions: d.getCoverOptions, log: d.log, onEvent: event => { send('fork:achievementsChanged', { type: event.type }); if (event.type === 'unlock' || event.type === 'complete') achievementToast.push(event); } });
   activeSessionFile = path.join(dataDir, 'active-session.json');
   clearActiveSession();
   coverDir = path.join(dataDir, 'local-covers');
@@ -600,6 +630,7 @@ function startup(globalShortcut) {
 }
 
 function stop() {
+  if (achievements) achievements.stop();
   clearActiveSession();
   for (const t of startupTimers) clearTimeout(t);
   startupTimers = [];
@@ -608,6 +639,7 @@ function stop() {
   try { if (guide) guide.stop(); } catch (e) { logf('guide stop failed:', e.message); }
 }
 function dispose() {
+  if (achievementToast) achievementToast.dispose();
   try { if (captures) captures.dispose(); } catch (e) { logf('captures dispose failed:', e.message); }
 }
 

@@ -21,7 +21,7 @@ window.FORK_HUB = (() => {
       id: 'shelf3d',
       badge: 'Layout 3',
       name: 'Prateleira 3D Original',
-      desc: 'A prateleira 3D original de caixas físicas do Boxshelf com Museu e inspeção de manuais.'
+      desc: 'Prateleira 3D de caixas físicas, com Museu e inspeção de manuais.'
     }
   ];
 
@@ -436,6 +436,7 @@ window.FORK_HUB = (() => {
   }
 
   function openTool(toolId, opts = {}) {
+    if (toolId === 'achievements' && window.FORK_ACHIEVEMENTS) { if (opts.gameId) window.FORK_ACHIEVEMENTS.openGame(opts.gameId); else if (activeMode === 'platform-hub') window.FORK_LAYOUT_PLATFORM_HUB.setMod('achievements'); else if (activeMode === 'recomp-hub') window.FORK_LAYOUT_RECOMP_HUB.setTab('achievements'); return; }
     const hubVisible = !!(hubEl() && hubEl().classList.contains('open'));
     if (toolId === 'activity') {
       if (activeMode === 'platform-hub' && hubVisible && window.FORK_LAYOUT_PLATFORM_HUB) {

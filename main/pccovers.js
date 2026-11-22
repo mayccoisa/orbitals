@@ -82,4 +82,4 @@ async function own(id, file) {
   return save(String(id), await fs.promises.readFile(file), ext);
 }
 
-module.exports = { init, cover, options, use, own, reset: id => clear(String(id)) };
+module.exports = { init, cover, options, use, own, reset: id => clear(String(id)), safeId }; // [FORK] Share cover identity

@@ -1,0 +1,153 @@
+'use strict';
+
+(() => {
+  const esc = window.FORK_ESC;
+  const safe = value => esc(window.FORK_SAFE_URL(value));
+  const api = () => window.boxshelf && window.boxshelf.fork;
+  const trophy = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>';
+  let mounted = null;
+  let settingsHost = null;
+
+  function date(value) { return value ? new Date(value).toLocaleDateString('pt-BR') : ''; }
+  function select(name, label, entries, selected) {
+    return `<label class="oa-field"><span>${label}</span><select data-filter="${name}">${entries.map(([value, text]) => `<option value="${esc(value)}" ${String(selected || '') === String(value) ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+  }
+  function completed(game, settings) { return game.complete && settings.highlightCompleted ? ' oa-completed' : ''; }
+
+  function createView(host, { gameId = '', settingsOnly = false, close = null } = {}) {
+    const state = { gameId, settingsOnly, page: 0, search: '', status: '', sort: '', provider: '', category: '', rareOnly: false };
+    let request = 0, stopped = false, debounce = null, lastData = null, subscription = null;
+    function alive() { return !stopped && host.isConnected; }
+    function focusRestore(key) {
+      if (!key) return;
+      const control = [...host.querySelectorAll('[data-filter],[data-setting],[data-provider],[data-game],[data-scope]')].find(el => el.dataset.filter === key || el.dataset.setting === key || el.dataset.provider === key || el.dataset.game === key || (el.dataset.scope && `scope-${el.dataset.scope}` === key));
+      if (control) { control.focus(); if (control.tagName === 'INPUT' && control.type === 'search') control.setSelectionRange(control.value.length, control.value.length); }
+    }
+    function stop() { stopped = true; request++; clearTimeout(debounce); if (subscription) subscription(); subscription = null; }
+    async function refresh(focusKey = '') {
+      if (!alive()) { stop(); return; }
+      if (!focusKey) { const focused = host.contains(document.activeElement) ? document.activeElement : host.querySelector('.fk-pad-focus'); if (focused && focused.dataset) focusKey = focused.dataset.filter || focused.dataset.setting || focused.dataset.provider || focused.dataset.game || (focused.dataset.scope ? `scope-${focused.dataset.scope}` : ''); }
+      const current = ++request;
+      try {
+        const data = state.gameId ? await api().achievementsGame(state.gameId, state) : await api().achievementsList(state);
+        if (!alive() || current !== request) return;
+        lastData = data;
+        paint(data);
+        focusRestore(focusKey);
+      } catch (error) { if (alive() && current === request) { host.innerHTML = `<div class="oa-empty" role="alert"><h2>Não foi possível carregar as conquistas</h2><p>${esc(error.message)}</p><button class="fk-btn" data-retry>Tentar novamente</button></div>`; host.querySelector('[data-retry]').onclick = () => refresh(); } }
+    }
+    function pager(count, pageSize) {
+      const pages = Math.max(1, Math.ceil(count / pageSize));
+      return `<div class="oa-pager"><span>${count} ${state.gameId ? 'conquistas' : 'jogos'} · Página ${state.page + 1} de ${pages}</span><button class="fk-btn" data-page="-1" ${state.page === 0 ? 'disabled' : ''}>Anterior</button><button class="fk-btn" data-page="1" ${state.page + 1 >= pages ? 'disabled' : ''}>Próxima</button></div>`;
+    }
+    function settingsMarkup(settings, providers = []) {
+      const toggles = [['revealSecrets', 'Revelar conquistas secretas', 'Mostra o nome e a descrição antes de desbloquear.'], ['highlightCompleted', 'Destacar jogos concluídos', 'Realça os jogos com todas as conquistas desbloqueadas.'], ['tracking', 'Acompanhar durante o jogo', 'Consulta as fontes conectadas enquanto você joga.'], ['toastEnabled', 'Avisar ao desbloquear', 'Mostra a animação sobre o jogo, sem tirar o foco.'], ['toastSound', 'Som das conquistas', 'Usa os sons do Orbitals, com um som para cada raridade.']];
+      const visibility = [['toastDescription', 'Mostrar descrição'], ['toastGameName', 'Mostrar nome do jogo'], ['toastRarity', 'Mostrar raridade']];
+      const preview = { title: 'DRAGON BALL: Sparking! ZERO', name: 'Um novo desafio', description: 'Vença uma batalha e avance na sua jornada.', rarity: 4.8, settings: { ...settings, toastSound: false } };
+      const previewUrl = new URL('fork/achievements/toast.html', document.baseURI).href + '#' + encodeURIComponent(JSON.stringify(preview));
+      return `<div class="oa-settings">
+        <section><div class="oa-settings-title"><div><h2>Aparência e som</h2><p>Personalize as notificações do Orbitals. Os sons variam com a raridade e a conclusão do jogo.</p></div></div>
+          <div class="oa-toast-preview"><iframe style="height:${Math.round(184 * settings.toastScale / 100)}px;max-width:${Math.round(658 * settings.toastScale / 100)}px" src="${esc(previewUrl)}" title="Prévia da notificação de conquista" tabindex="-1" inert></iframe></div>
+          <div class="oa-filters">${select('toastStyle', 'Layout', [['playnite', 'Detalhado'], ['xbox', 'Xbox'], ['compact', 'Compacto']], settings.toastStyle)}
+            ${select('toastPosition', 'Posição', [['bottom-right', 'Inferior direita'], ['bottom-left', 'Inferior esquerda'], ['top-right', 'Superior direita'], ['top-left', 'Superior esquerda']], settings.toastPosition)}
+            <label class="oa-field"><span>Volume (%)</span><input type="range" min="0" max="100" step="5" data-setting="toastVolume" value="${settings.toastVolume}"></label>
+            <label class="oa-field"><span>Tamanho (%)</span><input type="number" min="75" max="150" step="5" data-setting="toastScale" value="${settings.toastScale}"></label>
+            <label class="oa-field"><span>Cor de destaque</span><input type="color" data-setting="toastAccent" value="${esc(settings.toastAccent)}"></label>
+            <label class="oa-field"><span>Duração (segundos)</span><input type="number" min="3" max="15" data-setting="toastSeconds" value="${settings.toastSeconds}"></label>
+          </div><div class="oa-provider-list">${visibility.map(([key,label]) => `<label><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}>${label}</label>`).join('')}</div>
+          <h3>Testar com som e animação</h3><div class="oa-actions"><button class="fk-btn" data-preview="unlock">Comum</button><button class="fk-btn" data-preview="rare">Rara</button><button class="fk-btn" data-preview="ultra">Ultrarrara</button><button class="fk-btn" data-preview="complete">Jogo 100% concluído</button></div>
+        </section>
+        <section><h2>Exibição e acompanhamento</h2>${toggles.map(([key,title,description]) => `<label class="oa-setting"><span><b>${title}</b><small>${description}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}></label>`).join('')}<label class="oa-field"><span>Intervalo de consulta (segundos)</span><input type="number" min="10" max="120" data-setting="pollSeconds" value="${settings.pollSeconds}"></label></section>
+        <section><h2>Fontes de conquistas</h2><p>As conquistas ficam no banco do Orbitals. O histórico de outro launcher pode ser importado opcionalmente.</p><div class="oa-provider-list">${providers.map(provider => `<label><input type="checkbox" data-provider="${esc(provider)}" ${!settings.providers.length || settings.providers.includes(provider) ? 'checked' : ''}> ${esc(provider)}</label>`).join('')}</div><p class="oa-muted">Configure a Steam na biblioteca para consultar suas conquistas. Outras fontes exibem a data da última atualização.</p><div class="oa-actions"><button class="fk-btn primary" data-sync>Sincronizar da biblioteca</button><button class="fk-btn" data-import="pick">Importar histórico de outro launcher</button></div></section>
+      </div>`;
+    }
+    function paint(data) {
+      const settings = data && data.settings || lastData && lastData.settings || {};
+      if (state.gameId && !data) {
+        host.innerHTML = `<section class="oa-view"><header class="oa-heading"><h1>Conquistas</h1>${close ? '<button class="fk-btn" data-close>Voltar</button>' : ''}</header><div class="oa-empty">${trophy}<h2>Este jogo ainda não tem dados de conquistas</h2><p>Sincronize uma fonte conectada à biblioteca do Orbitals ou importe um histórico existente.</p><div class="oa-actions"><button class="fk-btn primary" data-refresh>Consultar fonte</button><button class="fk-btn" data-import="auto">Importar histórico</button></div></div><p role="status" class="oa-status"></p></section>`;
+        bind(); return;
+      }
+      const settingsButton = `${!state.gameId ? '<button type="button" class="fk-btn" data-sync>Sincronizar conquistas</button>' : ''}<button type="button" class="fk-btn" data-settings>${state.settingsOnly ? 'Ver conquistas' : 'Configurações'}</button>`;
+      const heading = state.gameId ? data.title : state.settingsOnly ? 'Configurações de conquistas' : 'Conquistas';
+      let content;
+      if (state.settingsOnly) content = settingsMarkup(settings, data.providers || []);
+      else if (state.gameId) {
+        const isComplete = data.complete && settings.highlightCompleted;
+        content = `<section class="oa-game-hero${completed(data, settings)}">${data.cover ? `<img class="oa-cover" src="${safe(data.cover)}" alt="" decoding="async">` : `<span class="oa-cover oa-fallback">${trophy}</span>`}<div><span class="oa-eyebrow">${esc(data.provider)}</span><h2>Progresso de conquistas${isComplete ? `<span class="oa-completion">${trophy}100% concluído</span>` : ''}</h2><p>${data.earned} de ${data.total} conquistas desbloqueadas</p><progress max="100" value="${data.percent}" aria-label="${data.percent}% das conquistas desbloqueadas"></progress><small>Última sincronização: ${date(data.updatedAt) || 'Ainda não informada'}</small></div><strong class="oa-percent">${data.percent}<span>%</span></strong></section><div class="oa-filters"><label class="oa-field oa-search"><span>Buscar conquista</span><input type="search" data-filter="search" value="${esc(state.search)}" placeholder="Nome ou descrição"></label>${select('status', 'Estado', [['', 'Todas'], ['unlocked', 'Desbloqueadas'], ['locked', 'Bloqueadas'], ['secret', 'Secretas']], state.status)}${select('sort', 'Ordenar por', [['', 'Desbloqueio recente'], ['name', 'Nome'], ['rarity', 'Mais raras']], state.sort)}${select('category', 'Categoria', [['', 'Todas'], ...data.categories.map(c => [c, c])], state.category)}<label class="oa-checkbox"><input type="checkbox" data-filter="rareOnly" ${state.rareOnly ? 'checked' : ''}> Só raras</label></div><div class="oa-achievements">${data.achievements.map(a => `<article class="oa-achievement ${a.unlocked ? 'is-unlocked' : 'is-locked'}"><div class="oa-ach-icon">${a.icon ? `<img src="${safe(a.icon)}" alt="" loading="lazy" decoding="async">` : trophy}</div><div class="oa-ach-copy"><h3>${esc(a.name)}</h3><p>${esc(a.description)}</p><div class="oa-ach-meta"><span>${a.unlocked ? 'Desbloqueada' : 'Bloqueada'}${a.unlockedAt ? ` · ${date(a.unlockedAt)}` : ''}</span>${a.rarity != null ? `<span class="${a.rarity < 10 ? 'oa-rare' : ''}">${a.rarity < 10 ? 'Rara · ' : ''}${a.rarity.toLocaleString('pt-BR')}% dos jogadores</span>` : ''}${a.points != null ? `<span>${a.points} pontos</span>` : ''}</div>${!a.unlocked && a.target > 0 ? `<progress max="${a.target}" value="${Math.min(a.progress, a.target)}" aria-label="Progresso: ${a.progress} de ${a.target}"></progress><small>${a.progress} / ${a.target}</small>` : ''}</div>${a.unlocked ? '<span class="oa-check" aria-label="Desbloqueada">✓</span>' : ''}</article>`).join('') || '<div class="oa-empty">Nenhuma conquista corresponde aos filtros.</div>'}</div>${pager(data.count, 40)}`;
+      } else {
+        const s = data.summary;
+        content = `<div class="oa-workspace"><aside class="oa-sidebar" aria-label="Biblioteca de conquistas"><h2>Biblioteca</h2><nav aria-label="Filtrar jogos por progresso">${[['all','Todos os jogos'],['progress','Em progresso'],['completed','100% concluídos']].map(([value,label]) => `<button type="button" data-scope="${value}" aria-pressed="${(state.status || 'all') === value}">${label}</button>`).join('')}</nav><div class="oa-summary"><div><strong>${s.earned.toLocaleString('pt-BR')}</strong><span>Conquistas desbloqueadas</span></div><div><strong>${s.completed}</strong><span>Jogos 100% concluídos</span></div><div><strong>${s.games}</strong><span>Jogos com conquistas</span></div></div></aside><div class="oa-main"><div class="oa-filters"><label class="oa-field oa-search"><span>Buscar jogo</span><input type="search" data-filter="search" value="${esc(state.search)}" placeholder="Nome do jogo"></label>${select('provider', 'Plataforma', [['', 'Todas'], ...data.providers.map(p => [p, p])], state.provider)}${select('sort', 'Ordenar por', [['', 'Sincronização recente'], ['name', 'Nome'], ['progress', 'Maior progresso']], state.sort)}</div><div class="oa-games">${data.items.map(g => `<button class="oa-game${completed(g, settings)}" data-game="${esc(g.key)}">${g.cover ? `<img class="oa-cover" src="${safe(g.cover)}" alt="" loading="lazy" decoding="async">` : `<span class="oa-cover oa-fallback">${trophy}</span>`}<span class="oa-game-copy"><span class="oa-eyebrow">${esc(g.provider)}</span><strong>${esc(g.title)}</strong><span>${g.total ? `${g.earned} / ${g.total} conquistas` : 'Dados de conquistas indisponíveis'}</span></span><span class="oa-game-result">${g.total ? `<b>${g.percent}%</b><progress max="100" value="${g.percent}" aria-label="${g.percent}% concluído"></progress>` : '<span class="oa-muted">Sem dados</span>'}${g.complete && settings.highlightCompleted ? `<span class="oa-completion">${trophy}Concluído</span>` : ''}</span></button>`).join('') || `<div class="oa-empty">${trophy}<h2>${s.games ? 'Nenhum jogo corresponde aos filtros' : 'Nenhum jogo com conquistas'}</h2><p>${s.games ? 'Ajuste os filtros para ver outros jogos.' : 'Conecte suas fontes na biblioteca e atualize as conquistas do Orbitals.'}</p>${!s.games ? '<button class="fk-btn primary" data-sync>Sincronizar da biblioteca</button>' : ''}</div>`}</div>${pager(data.count, 18)}</div></div>`;
+      }
+      host.innerHTML = `<section class="oa-view"><header class="oa-heading"><div><span class="oa-eyebrow">Orbitals Game</span><h1>${esc(heading)}</h1></div><div class="oa-actions">${state.gameId && !state.settingsOnly ? '<button type="button" class="fk-btn" data-refresh>Atualizar</button>' : ''}${settingsButton}${close ? '<button type="button" class="fk-btn" data-close>Voltar</button>' : ''}</div></header><div class="oa-content">${content}</div><p class="oa-status" role="status" aria-live="polite"></p></section>`;
+      bind();
+    }
+    function message(text) { const status = host.querySelector('.oa-status'); if (status) status.textContent = text; }
+    async function action(fn, text) {
+      const active = document.activeElement;
+      const focusKey = active && active.dataset && (active.dataset.filter || active.dataset.setting || active.dataset.provider);
+      message(text);
+      try { const result = await fn(); if (!alive()) return; if (result && result.canceled) { message('Seleção cancelada.'); return; } await refresh(focusKey); if (result && result.imported != null) message(`${result.imported} jogos e ${result.achievements} conquistas importados.`); }
+      catch (error) { if (alive()) message(error.message); }
+    }
+    function bind() {
+      host.querySelectorAll('[data-close]').forEach(button => { button.onclick = close; });
+      host.querySelectorAll('[data-settings]').forEach(button => { button.onclick = () => { state.settingsOnly = !state.settingsOnly; refresh(); }; });
+      host.querySelectorAll('[data-game]').forEach(button => { button.onclick = () => openGame(button.dataset.game); });
+      host.querySelectorAll('[data-scope]').forEach(button => { button.onclick = () => { state.status = button.dataset.scope === 'all' ? '' : button.dataset.scope; state.page = 0; refresh(`scope-${button.dataset.scope}`); }; });
+      host.querySelectorAll('[data-page]').forEach(button => { button.onclick = () => { state.page += Number(button.dataset.page); refresh(); }; });
+      host.querySelectorAll('[data-filter]').forEach(control => {
+        const key = control.dataset.filter;
+        const event = control.type === 'search' ? 'input' : 'change';
+        control.addEventListener(event, () => {
+          if (['toastPosition','toastStyle'].includes(key)) { action(() => api().achievementsSaveSettings({ [key]: control.value }), 'Salvando…'); return; }
+          state[key] = control.type === 'checkbox' ? control.checked : control.value; state.page = 0;
+          clearTimeout(debounce); debounce = setTimeout(() => refresh(key), event === 'input' ? 220 : 0);
+        });
+      });
+      host.querySelectorAll('[data-setting]').forEach(control => { control.onchange = () => action(() => api().achievementsSaveSettings({ [control.dataset.setting]: control.type === 'checkbox' ? control.checked : ['number','range'].includes(control.type) ? Number(control.value) : control.value }), 'Salvando…'); });
+      host.querySelectorAll('[data-provider]').forEach(control => { control.onchange = () => {
+        const checked = [...host.querySelectorAll('[data-provider]:checked')].map(input => input.dataset.provider);
+        if (!checked.length) { control.checked = true; message('Mantenha pelo menos uma fonte selecionada.'); return; }
+        action(() => api().achievementsSaveSettings({ providers: checked }), 'Salvando…');
+      }; });
+      host.querySelectorAll('[data-sync]').forEach(button => { button.onclick = () => action(() => api().achievementsSyncLibrary(), 'Sincronizando as fontes do Orbitals…'); });
+      host.querySelectorAll('[data-import]').forEach(button => { button.onclick = () => action(() => api().achievementsImport({ pickFile: button.dataset.import === 'pick' }), 'Importando seu histórico…'); });
+      host.querySelectorAll('[data-refresh]').forEach(button => { button.onclick = () => action(() => api().achievementsRefresh(state.gameId), 'Consultando a fonte de conquistas…'); });
+      host.querySelectorAll('[data-preview]').forEach(button => { button.onclick = () => action(() => api().achievementsPreview(button.dataset.preview), 'Exibindo prévia…'); });
+    }
+    host.innerHTML = '<div class="oa-empty" role="status">Carregando conquistas…</div>';
+    refresh();
+    if (api().onAchievementsChanged) subscription = api().onAchievementsChanged(() => { if (!alive()) stop(); else refresh(); });
+    return { stop, refresh };
+  }
+
+  function openGame(gameId) {
+    let view = null;
+    const back = window.FORK_MODAL.open({ ariaLabel: 'Conquistas do jogo', className: 'oa-game-modal', html: '<div class="fk-modal oa-modal"><div class="fk-modal-body oa-modal-host"></div></div>', onClose: () => { if (view) view.stop(); } });
+    view = createView(back.querySelector('.oa-modal-host'), { gameId, close: () => back._fkClose() });
+  }
+  function renderInto(container) { if (mounted) mounted.stop(); mounted = createView(container); }
+  function stop() { if (mounted) mounted.stop(); mounted = null; }
+  document.addEventListener('error', event => {
+    const image = event.target;
+    if (!image || image.tagName !== 'IMG' || !image.closest('.oa-view')) return;
+    const placeholder = document.createElement('span'); placeholder.className = image.className + ' oa-fallback'; placeholder.innerHTML = trophy; image.replaceWith(placeholder);
+  }, true);
+  window.FORK_ACHIEVEMENTS = { renderInto, openGame, stop, trophy };
+  window.BS_SETPAGES = window.BS_SETPAGES || {};
+  window.BS_SETPAGES.achievements = {
+    render(container) { settingsHost = container; if (!container._oaView) container._oaView = createView(container, { settingsOnly: true }); },
+    hide() { if (settingsHost && settingsHost._oaView) { settingsHost._oaView.stop(); settingsHost._oaView = null; } settingsHost = null; },
+    input(action, repeat, context) {
+      if (action === 'b') return 'out';
+      const host = document.querySelector('.oa-settings');
+      if (!host) return;
+      const controls = [...host.querySelectorAll('button,input,select')].filter(el => !el.disabled);
+      let index = controls.indexOf(document.activeElement);
+      if (['left', 'right'].includes(action) && index >= 0 && controls[index].tagName === 'SELECT') { const control = controls[index]; control.selectedIndex = Math.max(0, Math.min(control.options.length - 1, control.selectedIndex + (action === 'right' ? 1 : -1))); control.dispatchEvent(new Event('change', { bubbles: true })); return; }
+      if (['up', 'left', 'down', 'right'].includes(action)) { index = Math.max(0, index + (['down', 'right'].includes(action) ? 1 : -1)); const target = controls[index % controls.length]; if (target) { target.focus(); if (context && context.play) context.play('tick'); } }
+      else if (action === 'a' && controls[index]) { const control = controls[index]; if (control.tagName !== 'SELECT' && control.type !== 'number') control.click(); }
+    },
+    hints: () => [['lr', '↑ ↓', 'Navegar'], ['a', 'Enter', 'Selecionar'], ['b', 'Esc', 'Voltar', 'b']]
+  };
+})();

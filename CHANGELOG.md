@@ -1,6 +1,27 @@
-# Changelog — Meu Hub
+# Changelog · Orbitals Game
 
-Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
+Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
+
+## [1.5.0] · 2026-11-22
+
+### Identidade Orbitals Game
+- Nova marca Orbitals com identidade Constelação Aurora e abertura animada, sem exigir conta.
+- Nome atualizado nas interfaces do aplicativo, com compatibilidade para instalações existentes.
+
+### Conquistas com visual baseado no PlayStation
+- Nova área de Conquistas e acesso às conquistas dentro do perfil do jogo.
+- Composição centralizada com largura limitada, coluna lateral e filtros Todos os jogos, Em progresso e 100% concluídos.
+- Capas do catálogo do Orbitals, lista vertical com progresso alinhado e selo discreto para jogos completos.
+- Busca, filtros por plataforma, estado, categoria e raridade, ordenação e paginação.
+- Configurações de conquistas secretas, destaque de conclusão e acompanhamento. Histórico opcional de outro launcher pode ser importado.
+- Banco próprio de conquistas, consulta local da Steam e arquivos de som incluídos no Orbitals, sem exigir Playnite instalado para o funcionamento do produto.
+- Prévia e ajustes de aparência, posição, tamanho, duração e volume das notificações de conquistas.
+
+### Escopo desta versão e limites conhecidos
+- A central de notificações, o resumo de sessão e os alertas de promoção da wishlist Steam continuam em desenvolvimento e não fazem parte desta entrega.
+- A cobertura de acompanhamento durante partidas reais, Epic e emuladores continua em validação. Não há promessa de paridade entre fontes.
+- Capas e ícones dependem de disponibilidade no catálogo e no cache. Fontes sem definição de conquistas não são tratadas como jogos concluídos.
+- Interface conferida nos dois layouts do aplicativo. Controle físico e jogos em tela cheia não foram verificados nesta rodada.
 
 ## [1.4.2] - 2026-11-22
 

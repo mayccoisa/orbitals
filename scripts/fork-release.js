@@ -169,6 +169,8 @@ function collectDirEntries(rootDir, relPrefix) {
 
 function extractChangelogSection(version) {
   const ver = String(version || '').replace(/^v/i, '').trim();
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const releaseName = ver === pkg.version ? (pkg.productName || 'Orbitals Game') : 'Meu Hub';
   const changelogPath = path.join(ROOT, 'CHANGELOG.md');
   if (fs.existsSync(changelogPath)) {
     const txt = fs.readFileSync(changelogPath, 'utf8').replace(/\r\n/g, '\n');
@@ -188,7 +190,7 @@ function extractChangelogSection(version) {
     }
     if (start >= 0) {
       const body = lines.slice(start, end).join('\n').trim();
-      if (body) return `## Meu Hub v${ver}\n\n${body}\n`;
+      if (body) return `## ${releaseName} v${ver}\n\n${body}\n`;
     }
   }
 
@@ -202,12 +204,12 @@ function extractChangelogSection(version) {
     const gitArgs = tags[0] ? ['log', range, '--pretty=format:- %s'] : ['log', '-n', '12', '--pretty=format:- %s'];
     const logLines = execFileSync('git', gitArgs, { cwd: ROOT, encoding: 'utf8' }).trim();
     if (logLines) {
-      return `## Meu Hub v${ver}\n\n### Novidades desta versão\n${logLines}\n`;
+      return `## ${releaseName} v${ver}\n\n### Novidades desta versão\n${logLines}\n`;
     }
   } catch {
     // git log optional
   }
-  return `## Meu Hub v${ver}\n\n### Novidades desta versão\n- Melhorias gerais de desempenho, estabilidade e recursos do Meu Hub.\n`;
+  return `## ${releaseName} v${ver}\n\n### Novidades desta versão\n- Melhorias gerais de desempenho, estabilidade e recursos do ${releaseName}.\n`;
 }
 
 function findBuiltPortableExe() {

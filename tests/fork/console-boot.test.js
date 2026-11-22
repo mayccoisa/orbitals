@@ -221,7 +221,7 @@ test('console-boot UI (BS_SETPAGES.consoleboot): renders inside Configurações,
   sandbox.BS_SETPAGES.consoleboot.render(container, { play() {} }, true);
   await new Promise(r => setTimeout(r, 25));
 
-  assert.ok(html.includes('Direto no Meu Hub (Modo Console)'), 'Displays active Console Boot status');
+  assert.ok(html.includes('Direto no Orbitals Game (Modo Console)'), 'Displays active Console Boot status');
   assert.ok(html.includes('Console Puro (Sem Explorer)'), 'Displays pure console session state');
   assert.ok(html.includes('Desativar EcoQoS / Power Throttling'), 'Renders Game Boost rows');
 

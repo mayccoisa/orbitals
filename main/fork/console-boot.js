@@ -39,7 +39,7 @@ const GAMING_SERVICES = [
 ];
 
 const BLOCKED_STARTUP_TOKENS = [
-  'meuhub', 'meu hub', 'meu-hub', 'boxshelf', 'meuhubshellhost', 'securityhealth'
+  'orbitalsgame', 'orbitals game', 'orbitals-game', 'meuhub', 'meu hub', 'meu-hub', 'boxshelf', 'meuhubshellhost', 'securityhealth'
 ];
 
 const DEFAULT_CONFIG = {

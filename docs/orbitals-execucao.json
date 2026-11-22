@@ -1,0 +1,215 @@
+{
+  "iniciativa": "Orbitals Game: identidade, notificações e conquistas",
+  "data": "2026-11-22",
+  "releaseAutorizada": true,
+  "publicacao": "Aval explícito em 22/11/2026: publicar nova release após centralizar Conquistas com coluna lateral.",
+  "branch": "feat/orbitals-conquistas-notificacoes",
+  "baseline": {
+    "commit": "120ffd5",
+    "testesPassaram": 44,
+    "testesFalharam": 0
+  },
+  "ordem": [
+    {
+      "frente": "Identidade Orbitals Game",
+      "complexidade": "menor",
+      "estado": "Implementado e verificado no código e no Electron",
+      "criterios": [
+        "Logo da referência aplicada",
+        "Nome nas interfaces do produto",
+        "Entrada animada",
+        "Dados existentes preservados"
+      ],
+      "pendencias": [],
+      "evidencias": [
+        "47 testes passaram, 0 falharam, incluindo ciclo da abertura e atualização compatível com nomes antigo e novo",
+        "39 arquivos JavaScript passaram em node --check",
+        "Electron real: título Orbitals Game, marca Orbitals e dois layouts renderizados sem pageerror",
+        "Troca de textos legados preserva Boxshelf.exe e caminhos de arquivos",
+        "Capturas em C:/proj/producthub/output/orbitals-implementacao/"
+      ],
+      "limitesDeVerificacao": [
+        "Não foi gerado executável de distribuição",
+        "Controle físico não foi testado",
+        "Nenhuma conta real ou biblioteca pessoal foi importada para a conferência visual"
+      ]
+    },
+    {
+      "frente": "Central de notificações",
+      "complexidade": "intermediária",
+      "estado": "Planejado, implementação pendente",
+      "criterios": [
+        "Central com histórico e estado de leitura",
+        "Resumo real de duração da sessão",
+        "Contagem de conquistas da sessão",
+        "Promoções sem duplicação",
+        "Preferências por categoria"
+      ],
+      "dependencias": [
+        "A contagem de conquistas depende do acompanhamento da terceira frente"
+      ],
+      "entregas": [
+        {
+          "ordem": 1,
+          "resultado": "Histórico local assíncrono e central navegável nos dois layouts, com indicador de não lidas",
+          "criterios": [
+            "Filtros por categoria",
+            "Marcar uma ou todas como lidas",
+            "Paginação e persistência após reiniciar",
+            "Sem duplicação do mesmo evento"
+          ]
+        },
+        {
+          "ordem": 2,
+          "resultado": "Resumo de sessão ao retornar do jogo",
+          "criterios": [
+            "Duração obtida da sessão encerrada",
+            "Um evento por sessão",
+            "Desbloqueios obtidos do acompanhamento de conquistas",
+            "Fonte indisponível aparece como indisponível, nunca como zero inventado"
+          ]
+        },
+        {
+          "ordem": 3,
+          "resultado": "Alertas de promoção da wishlist Steam",
+          "criterios": [
+            "Primeira consulta estabelece a base, sem avalanche de alertas",
+            "Notificar nova promoção ou preço inferior à oferta já vista",
+            "Preço, moeda e link real da loja",
+            "Consulta em segundo plano com cache, timeout e preferências"
+          ]
+        }
+      ]
+    },
+    {
+      "frente": "Conquistas",
+      "complexidade": "maior",
+      "estado": "Implementação parcial validada: catálogo, filtros, configurações, banco de capas compartilhado e sons próprios",
+      "criterios": [
+        "Menu Conquistas",
+        "Conquistas por jogo e visão geral",
+        "Filtros do benchmark inventariados",
+        "Histórico e fontes reais",
+        "Acompanhamento durante o jogo",
+        "Notificação animada personalizável",
+        "Ausência de dados não significa zero conquistas",
+        "Visual baseado no PlayStation para lista de jogos e conquistas",
+        "Destaque e filtro para jogos com todas as conquistas desbloqueadas"
+      ],
+      "benchmark": {
+        "extensao": "Playnite Achievements",
+        "versaoInstalada": "3.1.2",
+        "codigoReferencia": "justin-delano/PlayniteAchievements, tag v3.1.2",
+        "licenca": "MIT",
+        "url": "https://github.com/justin-delano/PlayniteAchievements/tree/v3.1.2",
+        "achadosVerificados": [
+          "Versão 3.1.2 instalada no computador",
+          "Licença MIT",
+          "Histórico local usa SQLite achievement_cache.db, com tabelas de definições, jogos, progresso e desbloqueios",
+          "Steam acompanha arquivo local de estatísticas e usa consulta remota de apoio",
+          "Epic tem autenticação e integração próprias; não se deve presumir o mesmo acompanhamento da Steam"
+        ],
+        "xbox": "https://news.xbox.com/en-us/2026/04/08/xbox-insiders-may-2026-console-features/"
+      },
+      "pendencias": [
+        "Conferir cobertura das capas do acervo após terminar a busca em segundo plano",
+        "Provar acompanhamento durante jogo real e cobertura Epic/emuladores",
+        "Conferir navegação com controle físico"
+      ],
+      "entregas": [
+        {
+          "ordem": 1,
+          "resultado": "Contrato único de conquistas e importação somente leitura do histórico",
+          "criterios": [
+            "Relacionar jogo por provedor e identificador, sem depender apenas do título",
+            "Importação idempotente",
+            "Respeitar usuário atual e separar dados de amigos",
+            "Não modificar o banco da extensão",
+            "Preservar desbloqueios e progresso já conhecidos"
+          ]
+        },
+        {
+          "ordem": 2,
+          "resultado": "Menu Conquistas e seção de conquistas do perfil do jogo",
+          "criterios": [
+            "Visão geral e lista por jogo",
+            "Busca, filtros e ordenação inventariados contra a extensão instalada",
+            "Distinguir bloqueadas, desbloqueadas, progresso e raridade",
+            "Respeitar conquistas secretas",
+            "Paginação, navegação por teclado e controle",
+            "Estados de carregamento, vazio, erro e fonte indisponível"
+          ]
+        },
+        {
+          "ordem": 3,
+          "resultado": "Acompanhamento independente de Steam, Epic e emuladores existentes",
+          "criterios": [
+            "Adaptador separado para cada fonte",
+            "Configuração e autenticação próprias quando necessárias",
+            "Acompanhamento limitado ao jogo em execução",
+            "Detectar novos desbloqueios por diferença, sem notificar todo o histórico",
+            "Persistir resultado e publicar contagem para o resumo da sessão",
+            "Validar cobertura real de cada fonte antes de prometer paridade"
+          ]
+        },
+        {
+          "ordem": 4,
+          "resultado": "Notificação animada sobre o jogo e personalização",
+          "criterios": [
+            "Janela não interativa, sem roubar foco ou pausar o jogo",
+            "Fila de desbloqueios sem sobreposição",
+            "Preferências de posição, duração, som e aparência apoiadas no benchmark",
+            "Prévia de personalização",
+            "Respeitar movimento reduzido",
+            "Conferir fullscreen e janela sem prometer cobertura não testada"
+          ]
+        }
+      ],
+      "evidenciasParciais": [
+        "51 testes passaram, incluindo criação de banco novo via Steam com arquivos fictícios e sem Playnite",
+        "42 arquivos JavaScript sem falhas de sintaxe",
+        "Electron: imagens servidas pelo cache do Orbitals sem pageerror",
+        "Aviso de conclusão: janela não focável e sem foco; áudio WAV próprio carregou com duração de 2,36 s",
+        "Sons originais gerados e incluídos em renderer/fork/achievements/sounds; nenhum som ou tema externo é necessário"
+      ],
+      "revisaoVisual": {
+        "estado": "Implementada e verificada no Electron, aguardando avaliação visual do dono",
+        "escopo": "Lista global e lista por jogo; notificações mantidas para a próxima frente",
+        "evidencias": [
+          "25 testes de regressão passaram, 0 falharam",
+          "Electron: lista vertical, capas, filtro de concluídos, selo 100%, detalhes, filtro vazio e foco na modal verificados nos dois layouts, sem pageerror",
+          "Capturas em C:/proj/producthub/output/orbitals-playstation/",
+          "Instância de conferência corrigida com preload completo; dados e configurações da instância normal preservados"
+        ],
+        "limites": [
+          "Controle físico não testado",
+          "Cobertura de todas as capas e fontes de acompanhamento permanece pendente"
+        ]
+      }
+    }
+  ],
+  "decisoesConfirmadas": {
+    "nome": "Orbitals Game",
+    "marcaCompacta": "Orbitals",
+    "paleta": "Constelação Aurora, com quatro botões de cores diferentes",
+    "entrada": "Abertura animada sem autenticação",
+    "conquistas": "Importar histórico do Playnite Achievements e acompanhar de forma independente no Orbitals",
+    "promocoes": "Wishlist da Steam, apenas ofertas novas ou melhoradas",
+    "independencia": "Orbitals funciona sozinho. Outros aplicativos são referências opcionais. Capas, conquistas, preferências e sons pertencem ao Orbitals.",
+    "testes": "Dados fictícios persistentes em tests/fixtures/achievements, sem banco pessoal ou Playnite nos testes automatizados.",
+    "visualConquistas": "PlayStation, escolhido pelo dono em 22/11/2026: lista sóbria, capas, progresso alinhado e conclusão diferenciada sem atribuir troféus de outra plataforma."
+  },
+  "proximaEntrega": "Publicar e verificar a release Orbitals Game v1.5.0 no GitHub",
+  "releaseAtual": {
+    "versao": "1.5.0",
+    "estado": "Artefatos gerados e verificados, publicação pelo pipeline pendente",
+    "escopo": "Identidade Orbitals e conquistas com composição PlayStation. Central de notificações e promoções continuam pendentes.",
+    "verificacoes": [
+      "51 testes passaram, 0 falharam",
+      "40 arquivos JavaScript sem erro de sintaxe",
+      "Electron: largura de 1240 px, coluna lateral de 200 px, filtros e foco, dois layouts e 720 px sem overflow",
+      "Executável Windows 1.5.0 gerado; versão, preload, conquistas, sons e ícone conferidos no app.asar",
+      "Pacotes de source e Windows com CRC e SHA-256 conferidos, sem dados locais"
+    ]
+  }
+}

@@ -228,7 +228,7 @@
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px">
               ${[
                 ['hubEnabled', 'Ativar envio para o Hub Cloud', h.hubEnabled],
-                ['hubOnStartup', 'Enviar biblioteca ao abrir o Meu Hub', h.hubOnStartup],
+                ['hubOnStartup', 'Enviar biblioteca ao abrir o Orbitals Game', h.hubOnStartup],
                 ['hubOnGameStopped', 'Enviar sessão 15s após fechar um jogo', h.hubOnGameStopped],
                 ['savesEnabled', 'Ativar espelho aditivo do Cofre de Saves', h.savesEnabled],
                 ['mirrorMemoryCard', 'Espelhar blocos do Memory Card (.zip)', h.mirrorMemoryCard],

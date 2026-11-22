@@ -267,6 +267,14 @@ contextBridge.exposeInMainWorld('boxshelf', {
   onArtJob: fn => { const h = (e, d) => fn(d); ipcRenderer.on('art:job', h); return () => ipcRenderer.removeListener('art:job', h); },
   // [FORK] GameActivity, Playnite import & Platform metadata
   fork: {
+    achievementsList: o => call('fork:achievements:list', o || {}),
+    achievementsGame: (id, options) => call('fork:achievements:game', { id: String(id || ''), options: options || {} }),
+    achievementsSaveSettings: patch => call('fork:achievements:settings', patch || {}),
+    achievementsRefresh: id => call('fork:achievements:refresh', { id: String(id || '') }),
+    achievementsSyncLibrary: () => call('fork:achievements:sync'),
+    achievementsImport: o => call('fork:achievements:import', o || {}),
+    achievementsPreview: type => call('fork:achievements:preview', { type: String(type || '') }),
+    onAchievementsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:achievementsChanged', h); return () => ipcRenderer.removeListener('fork:achievementsChanged', h); },
     activitySummary: () => call('fork:activity:summary'),
     activityByPlatform: () => call('fork:activity:byPlatform'),
     activityByGame: id => call('fork:activity:byGame', { id: String(id || '') }),

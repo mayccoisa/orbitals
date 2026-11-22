@@ -1,8 +1,8 @@
 {
-  "name": "boxshelf",
-  "productName": "Boxshelf",
-  "version": "1.4.2",
-  "description": "Meu Hub — Launcher de jogos estilo console para PC e emuladores",
+  "name": "orbitals-game",
+  "productName": "Orbitals Game",
+  "version": "1.5.0",
+  "description": "Orbitals Game: launcher de jogos estilo console para PC e emuladores",
   "license": "GPL-3.0-only",
   "main": "main.js",
   "private": true,
@@ -20,7 +20,7 @@
   },
   "build": {
     "appId": "io.github.boxshelf",
-    "productName": "Boxshelf",
+    "productName": "Orbitals Game",
     "files": [
       "main.js",
       "preload.js",
@@ -33,14 +33,14 @@
     ],
     "win": {
       "target": "portable",
-      "icon": "renderer/app-icon.png"
+      "icon": "renderer/fork/brand/constelacao-aurora.ico"
     },
     "linux": {
       "target": "AppImage",
-      "icon": "renderer/app-icon.png",
+      "icon": "renderer/fork/brand/constelacao-aurora.png",
       "category": "Game",
       "synopsis": "TV-style launcher for emulators and Steam",
-      "artifactName": "Boxshelf-${version}-linux.${ext}"
+      "artifactName": "OrbitalsGame-${version}-linux.${ext}"
     },
     "artifactBuildStarted": "scripts/linux-wrapper.js",
     "asar": true,

@@ -587,8 +587,8 @@ function createAutoUpdaterManager(opts = {}) {
 
     const sumsAsset = release.assets.find(a => a && typeof a.name === 'string' && /^SHA256SUMS(\.txt)?$/i.test(a.name) && Number(a.size) > 0 && Number(a.size) < 65536);
 
-    const winRe = /^(?:MeuHub|Boxshelf)-(.+)-windows\.zip$/i;
-    const srcRe = /^(?:MeuHub|Boxshelf)-(.+)-source\.zip$/i;
+    const winRe = /^(?:OrbitalsGame|MeuHub|Boxshelf)-(.+)-windows\.zip$/i;
+    const srcRe = /^(?:OrbitalsGame|MeuHub|Boxshelf)-(.+)-source\.zip$/i;
     const order = isPackaged ? [winRe, srcRe] : [srcRe, winRe];
 
     for (const rx of order) {
@@ -804,7 +804,7 @@ function createAutoUpdaterManager(opts = {}) {
       if (PROTECTED_TOP_DIRS.has(parts[0].toLowerCase())) continue;
 
       const src = path.join(unpacked.root, ...parts);
-      if (assetKind === 'windows' && isPackaged && parts.length === 1 && /^(?:MeuHub|Boxshelf).*\.exe$/i.test(parts[0])) {
+      if (assetKind === 'windows' && isPackaged && parts.length === 1 && /^(?:OrbitalsGame|Orbitals Game|MeuHub|Boxshelf).*\.exe$/i.test(parts[0])) {
         const targetExe = path.resolve(portableExe || execPath);
         pairs.push([src, targetExe]);
         foundExe = true;

@@ -1,5 +1,5 @@
-// [FORK] Meu Hub Guide Overlay (renderer/home.js)
-// Xbox PC / Compact Guide experience over fullscreen games (auto-paused!) and across all 3 Meu Hub layouts.
+// [FORK] Orbitals Game Guide Overlay (renderer/home.js)
+// Xbox PC / Compact Guide experience over fullscreen games (auto-paused!) and across all 3 Orbitals Game layouts.
 (() => {
   'use strict';
 
@@ -615,7 +615,7 @@
       if (!info.inGame) {
         addSep();
         addRow({
-          id: 'quitapp', icon: 'quitapp', label: 'Fechar o Meu Hub',
+          id: 'quitapp', icon: 'quitapp', label: 'Fechar o Orbitals Game',
           sub: `Segure ${glyph('ok')} para sair para o Windows`,
           hold: true, style: 'boxed',
           onChoose: () => close('quitapp')
@@ -625,7 +625,7 @@
     // ==================== MAIN TABS ====================
     } else if (activeTab === 'home') {
       $('bladeTitle').textContent = 'Início';
-      $('bladeSub').textContent = info.inGame ? 'Em jogo' : 'Meu Hub';
+      $('bladeSub').textContent = info.inGame ? 'Em jogo' : 'Orbitals Game';
 
       if (info.inGame) {
         htmlParts.push(`
@@ -699,7 +699,7 @@
         });
 
       } else {
-        // On Meu Hub (any of the 3 layouts)
+        // On Orbitals Game (any of the 3 layouts)
         addRow({
           id: 'vol-home-shelf', kind: 'volume',
           onChoose: async () => {
@@ -742,7 +742,7 @@
           id: 'desktop-jump',
           icon: 'desktop',
           label: 'Ir para a Área de Trabalho',
-          sub: 'Minimiza o Meu Hub (aperte Guia para voltar)',
+          sub: 'Minimiza o Orbitals Game (aperte Guia para voltar)',
           style: 'boxed',
           onChoose: () => close('desktop')
         });
@@ -819,7 +819,7 @@
 
       if (info.inGame) {
         addRow({
-          id: 'exit-game-btn', label: 'Sair do jogo para o Meu Hub', style: 'center-btn', hold: true,
+          id: 'exit-game-btn', label: 'Sair do jogo para o Orbitals Game', style: 'center-btn', hold: true,
           onChoose: () => close('quit')
         });
       } else {
@@ -917,7 +917,7 @@
         addRow({
           id: 'check-updates-row',
           icon: 'save',
-          label: hasUp ? `Atualizar Meu Hub (v${up.latestVersion})` : 'Verificar atualizações',
+          label: hasUp ? `Atualizar Orbitals Game (v${up.latestVersion})` : 'Verificar atualizações',
           sub: hasUp ? `Nova versão disponível · Atual: v${up.currentVersion || '1.0.0'}` : `Versão atual: v${(up && up.currentVersion) || '1.0.0'}`,
           badge: hasUp ? 'Novo' : '',
           badgeConn: hasUp,

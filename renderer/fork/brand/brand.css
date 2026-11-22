@@ -1,0 +1,92 @@
+/* [FORK] Constelação, paleta Aurora. Source art is preserved without editing. */
+.orbitals-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: #f5f2ee;
+}
+.orbitals-brand-symbol {
+  display: block;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.orbitals-brand-name {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.5px;
+}
+.orbitals-brand-game {
+  color: #b2becd;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.rc-brand > .orbitals-brand { flex: 1; }
+.orbitals-brand-game { display: none; }
+#splash.orbitals-splash {
+  background: #090c14;
+  gap: 0;
+}
+.orbitals-intro {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(640px, 90vw);
+  justify-content: center;
+}
+.orbitals-intro-symbol {
+  position: relative;
+  width: clamp(150px, 20vw, 280px);
+  flex: 0 0 clamp(150px, 20vw, 280px);
+  aspect-ratio: 1;
+  transform: translateX(85px);
+}
+.orbitals-intro-symbol img {
+  display: block;
+  width: 100%;
+  mask-image: radial-gradient(ellipse at center, #000 62%, transparent 74%);
+}
+.orbitals-intro-name {
+  color: #f5f2ee;
+  font: 700 clamp(30px, 5vw, 64px)/1.1 'Mona Sans', system-ui, sans-serif;
+  letter-spacing: -2px;
+  opacity: 0;
+}
+.orbitals-intro-name span {
+  display: block;
+  margin-top: 12px;
+  color: #b2becd;
+  font-size: .24em;
+  font-weight: 500;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+}
+.orb-button {
+  position: absolute;
+  width: 23%;
+  height: 24%;
+  border-radius: 50%;
+  opacity: 0;
+}
+.orb-top { left: 39%; top: 18%; background: #35d4b0; }
+.orb-left { left: 23%; top: 35%; background: #f5f2ee; }
+.orb-right { left: 55%; top: 35%; background: #8b7bef; }
+.orb-bottom { left: 39%; top: 53%; background: #f16d83; }
+.orbitals-intro-complete .orbitals-intro-symbol img,
+.orbitals-intro-complete .orbitals-intro-name { opacity: 1; }
+.orbitals-intro-complete .orb-button { display: none; }
+.orbitals-intro-complete .orbitals-intro-symbol { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  #splash.orbitals-splash { transition: none; transform: none; }
+}
+body.reduce-motion #splash.orbitals-splash { transition: none; transform: none; }

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "games": [
+    { "key": "Steam:101", "provider": "Steam", "providerGameId": "101", "title": "Expedição Aurora", "total": 2, "updatedAt": 1795300000000, "achievements": [
+      { "id": "FIRST", "name": "Primeiros passos", "description": "Conclua o tutorial.", "unlocked": true, "unlockedAt": 1795200000000, "rarity": 65 },
+      { "id": "SECRET", "name": "O segredo da montanha", "description": "Encontre a passagem escondida.", "hidden": true, "unlocked": false, "rarity": 2 }
+    ] },
+    { "key": "Steam:202", "provider": "Steam", "providerGameId": "202", "title": "Circuito Estelar", "total": 1, "updatedAt": 1795300000000, "achievements": [
+      { "id": "CHAMPION", "name": "Campeão", "description": "Vença a corrida final.", "unlocked": true, "unlockedAt": 1795200000000, "rarity": 5 }
+    ] },
+    { "key": "Steam:303", "provider": "Steam", "providerGameId": "303", "title": "Arquivo desconhecido", "total": 0, "achievements": [] }
+  ]
+}

@@ -77,6 +77,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     { id: 'platforms', label: 'Plataformas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>' },
     { id: 'captures', label: 'Capturas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>' },
     { id: 'activity', label: 'Atividade', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>' },
+    { id: 'achievements', label: 'Conquistas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>' },
     { id: 'store', label: 'Loja', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>' },
     { id: 'news', label: 'Notícias', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>' },
     { id: 'settings', label: 'Configurações', action: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
@@ -203,14 +204,13 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       </div>
       <header class="fk-top" id="fkTop">
         <div class="fk-brand-mark" id="fkBrandHome" title="Voltar ao Início">
-          <span class="rc-brand-badge">M</span>
-          <span class="fk-brand-txt">Meu<b>Hub</b></span>
+          ${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}
         </div>
         <nav class="fk-top-nav" id="fkTopNav" aria-label="Menu Principal">
           ${MODS.map(m => `<button type="button" class="fk-nav-tab ${state.mod === m.id ? 'active' : ''}" data-mod="${m.id}">${m.icon}<span>${m.label}</span></button>`).join('')}
         </nav>
         <div class="fk-top-right">
-          <button type="button" class="fk-pill fk-ver-pill-btn" id="fkTopUpdateBtn" data-top="update" hidden title="Verificar atualizações do Meu Hub">
+          <button type="button" class="fk-pill fk-ver-pill-btn" id="fkTopUpdateBtn" data-top="update" hidden title="Verificar atualizações do Orbitals Game">
             <svg id="fkTopUpdateIco" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/></svg>
             <span id="fkTopUpdateTxt">v1.0.0</span>
           </button>
@@ -271,7 +271,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         b.title = `Nova versão v${st.latestVersion} disponível — clique para ver as novidades`;
       } else if (curVer) {
         t.textContent = `v${curVer}`;
-        b.title = `Meu Hub v${curVer} — clique para verificar atualizações`;
+        b.title = `Orbitals Game v${curVer} — clique para verificar atualizações`;
       }
     };
     if (window.FORK_UPDATER) {
@@ -926,6 +926,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
   }
 
   function buildModuleDOM(modId) {
+    if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
     ensureShell();
     syncTopNav();
     state.builtLevel = 'mod:' + modId;
@@ -937,7 +938,10 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     const mainEl = dom.content.querySelector('#fkModMain');
     dom.modMain = mainEl;
     mainEl.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
-    if (modId === 'local' && window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.renderInto) {
+    if (modId === 'achievements' && window.FORK_ACHIEVEMENTS) {
+      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
+      window.FORK_ACHIEVEMENTS.renderInto(mainEl);
+    } else if (modId === 'local' && window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.renderInto) {
       if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
       window.FORK_LOCAL_LIB.renderInto(mainEl, ctx);
     } else if (modId === 'captures' && window.FORK_CAPTURES && window.FORK_CAPTURES.renderInto) {

@@ -458,6 +458,7 @@ function build(){
     ]),
     A("Quit Boxshelf","Quit","Closes Boxshelf completely. Sleep, Restart and Shut down are in the Home menu.",async()=>{await save();api.quit&&api.quit()},{keys:"exit close"}),
   ]},
+  {g:"System",id:"achievements",name:"Conquistas",ic:"acct",cpage:"achievements",alias:["conquistas"],lead:"Fontes, conquistas secretas, jogos concluídos e notificações durante o jogo.",rows:[]}, // [FORK]
   {g:"System",id:"memcard",name:"Memory Card",ic:"memcard",cpage:"memcard",alias:["saves","savevault","memorycard"],lead:"Visualize seus blocos de jogos salvos no estilo PS2, restaure versões com 1 clique e configure o auto-backup.",rows:[
     A("Abrir Memory Card","Abrir","Visualize os blocos de saves dos seus jogos e emuladores e configure o auto-backup.",()=>CP_CTX.focusPage(),{ns:true,keys:"memory card save vault saves blocos ps2 backup restaurar"})
   ]},
