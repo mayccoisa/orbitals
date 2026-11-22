@@ -233,3 +233,11 @@ test('console-boot UI (BS_SETPAGES.consoleboot): renders inside Configurações,
   const out = sandbox.BS_SETPAGES.consoleboot.input('b', false, { play() {} });
   assert.equal(out, 'out', 'B button returns focus to Settings sidebar');
 });
+
+test('main.js enforces Big Picture fullscreen on --console-shell-boot and full-screen startup', () => {
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+  assert.ok(mainSrc.includes("const CONSOLE_SHELL_BOOT = process.argv.includes('--console-shell-boot');"), 'detects --console-shell-boot flag');
+  assert.ok(mainSrc.includes('const wantFullscreen = !WINDOWED && (CONSOLE_SHELL_BOOT || seamless.startFullscreen(cfg.ui.startFullscreen));'), 'forces fullscreen in console shell boot unless --windowed');
+  assert.ok(mainSrc.includes('enforceBigPictureFullscreen'), 'enforces full display bounds and focus on startup');
+  assert.ok(mainSrc.includes('win.setMenuBarVisibility(false)'), 'hides menu bar in fullscreen mode');
+});

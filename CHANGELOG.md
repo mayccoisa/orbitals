@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Meu Hub** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.4.1] - 2026-11-22
+
+### Tela Cheia Automática Estilo Big Picture
+- **Abertura em Tela Cheia 100% (Big Picture):**
+  - Ao iniciar pelo **Modo Console** (`--console-shell-boot`) ou em modo normal com tela cheia ativa, o **Meu Hub** agora abre imediatamente ocupando 100% da resolução do monitor escolhido (sem bordas, sem barra de título e sem barra de menu), com foco imediato para controle e teclado — mantendo o layout visual exatamente intacto.
+  - Garantido ajuste de área inteira (`display.bounds`) no `ready-to-show` para evitar sobras de pixels ou janela flutuante após o login do Windows.
+
 ## [1.4.0] - 2026-11-21
 
 ### Novo Modo Console no Boot & Game Boost Automático (Inspirado no Playhub)
