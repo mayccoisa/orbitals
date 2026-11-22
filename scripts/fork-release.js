@@ -467,12 +467,21 @@ function safeRelaunchApp({ dataDir = path.join(ROOT, 'data') } = {}) {
   delete env.ELECTRON_RUN_AS_NODE;
   const startScript = `
     Remove-Item Env:\\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
-    if ($env:MEUHUB_IS_ELEC -eq '1') {
-      $p = Start-Process -FilePath $env:MEUHUB_BIN -ArgumentList '.' -WorkingDirectory $env:MEUHUB_ROOT -PassThru
+    $cmdLine = if ($env:MEUHUB_IS_ELEC -eq '1') { '"' + $env:MEUHUB_BIN + '" .' } else { '"' + $env:MEUHUB_BIN + '"' }
+    $cim = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+      CommandLine = $cmdLine
+      CurrentDirectory = $env:MEUHUB_ROOT
+    } -ErrorAction SilentlyContinue
+    if ($cim -and $cim.ReturnValue -eq 0 -and $cim.ProcessId) {
+      Write-Output $cim.ProcessId
     } else {
-      $p = Start-Process -FilePath $env:MEUHUB_BIN -WorkingDirectory $env:MEUHUB_ROOT -PassThru
+      if ($env:MEUHUB_IS_ELEC -eq '1') {
+        $p = Start-Process -FilePath $env:MEUHUB_BIN -ArgumentList '.' -WorkingDirectory $env:MEUHUB_ROOT -PassThru
+      } else {
+        $p = Start-Process -FilePath $env:MEUHUB_BIN -WorkingDirectory $env:MEUHUB_ROOT -PassThru
+      }
+      Write-Output $p.Id
     }
-    Write-Output $p.Id
   `;
   const launchedPid = Number(execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', startScript], {
     env,
