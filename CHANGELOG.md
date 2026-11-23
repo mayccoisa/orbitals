@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.5.1] · 2026-11-23
+
+### Melhorado
+- Bibliotecas grandes abrem na hora: a grade de jogos com 3.000 títulos aparece em menos de 0,2 s (antes passava de 20 s) e limpar a busca volta em menos de 1 s.
+- Navegar pela grade com o controle ficou fluido mesmo em bibliotecas grandes.
+- As capas aparecem conforme você rola a tela, e a Biblioteca do layout de recompilações abre muito mais rápido (de 1,8 s para menos de 0,1 s).
+- A busca dos menus laterais ignora acentos e maiúsculas: "pokemon" encontra "Pokémon".
+
+### Corrigido
+- Pequenas travadas na abertura do aplicativo, causadas pela verificação do Modo Console no Boot, deixaram de acontecer.
+
 ## [1.5.0] · 2026-11-22
 
 ### Identidade Orbitals Game
