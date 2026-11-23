@@ -257,3 +257,29 @@ test('compileShellHostExe skips recompilation when source matches (UTF-8 BOM saf
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('console-boot: registry is read off the main process, once, and reused while the screen opens', async () => {
+  const dir = mkTempDir();
+  try {
+    let asyncCalls = 0;
+    const mgr = createConsoleBootManager({
+      dataDir: dir,
+      platform: 'win32',
+      registryAdapter: {
+        getShellValue: () => { throw new Error('sync registry read must not run'); },
+        getShellValueAsync: async () => { asyncCalls++; return '"C:/Orbitals/bin/MeuHubShellHost.exe" shell'; },
+        setShellValue() {}, clearShellValue() {}
+      },
+      explorerAdapter: { isShellRunning: async () => true },
+      powerAdapter: { getActiveScheme: async () => null, listSchemes: async () => [], setActiveScheme: async () => true }
+    });
+    const [a, b] = await Promise.all([mgr.getState(), mgr.getState()]);
+    const c = await mgr.getState();
+    assert.equal(asyncCalls, 1, 'one registry query for the start-up and the screen asks in a row');
+    assert.equal(a.config.shellBootEnabled, true);
+    assert.equal(b.session.shellRegistered, true);
+    assert.equal(c.config.shellBootEnabled, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

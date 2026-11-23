@@ -394,15 +394,19 @@ function compileShellHostExe(binDir) {
 
 function createDefaultRegistryAdapter() {
   const regExe = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'reg.exe');
+  const parseShell = out => { const m = /\bShell\s+REG_SZ\s+(.+)$/im.exec(String(out || '')); return m ? m[1].trim() : ''; };
   return {
     getShellValue() {
       try {
-        const out = execFileSync(regExe, ['query', WINLOGON_SUBKEY, '/v', 'Shell'], { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-        const m = /\bShell\s+REG_SZ\s+(.+)$/im.exec(String(out || ''));
-        return m ? m[1].trim() : '';
+        return parseShell(execFileSync(regExe, ['query', WINLOGON_SUBKEY, '/v', 'Shell'], { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
       } catch {
         return '';
       }
+    },
+    // [perf] same query without holding the main process (the sync one froze it 140-490 ms per call at start-up)
+    async getShellValueAsync() {
+      const r = await execAsync(regExe, ['query', WINLOGON_SUBKEY, '/v', 'Shell'], { timeout: 5000 });
+      return r.ok ? parseShell(r.stdout) : '';
     },
     setShellValue(val) {
       execFileSync(regExe, ['add', WINLOGON_SUBKEY, '/v', 'Shell', '/t', 'REG_SZ', '/d', String(val), '/f'], { windowsHide: true });
@@ -491,7 +495,7 @@ function createConsoleBootManager(options = {}) {
     } catch (e) {
       logc('config read failed:', e.message);
     }
-    syncShellStateFromRegistry();
+    syncShellStateFromRegistry(); // [perf] not awaited: start-up never waits on the registry
     return cfg;
   }
 
@@ -536,18 +540,28 @@ function createConsoleBootManager(options = {}) {
     return payload;
   }
 
-  function isOurShellRegistered() {
-    if (platform !== 'win32') return false;
-    const cur = regAdapter.getShellValue();
-    return /MeuHubShellHost\.exe"\s+shell/i.test(String(cur || ''));
+  // [perf] The registry is read off the main process, one query at a time, and reused for a few seconds: the screen
+  // asks for the state several times while it opens. Until the first answer, the saved setting stands.
+  const SHELL_TTL_MS = 5000;
+  let shellRead = null; // { at, registered } of the last answer
+  let shellFlight = null;
+  function readShellValue() {
+    if (typeof regAdapter.getShellValueAsync === 'function') return regAdapter.getShellValueAsync();
+    try { return Promise.resolve(regAdapter.getShellValue()); } catch (e) { return Promise.reject(e); }
   }
-
   function syncShellStateFromRegistry() {
-    if (platform !== 'win32') return;
-    const registered = isOurShellRegistered();
-    if (cfg.shellBootEnabled !== registered) {
-      cfg.shellBootEnabled = registered;
-    }
+    if (platform !== 'win32') return Promise.resolve();
+    if (shellRead && Date.now() - shellRead.at < SHELL_TTL_MS) return Promise.resolve();
+    if (shellFlight) return shellFlight;
+    shellFlight = readShellValue()
+      .then(cur => {
+        const registered = /MeuHubShellHost\.exe"\s+shell/i.test(String(cur || ''));
+        shellRead = { at: Date.now(), registered };
+        if (cfg.shellBootEnabled !== registered) cfg.shellBootEnabled = registered;
+      })
+      .catch(e => logc('registry read failed:', e && e.message))
+      .finally(() => { shellFlight = null; });
+    return shellFlight;
   }
 
   function ensureQosScript() {
@@ -582,11 +596,13 @@ function createConsoleBootManager(options = {}) {
       writeShellTargetManifest();
       const cmd = buildExpectedShellCommand(hostExe);
       regAdapter.setShellValue(cmd);
+      shellRead = { at: Date.now(), registered: true };
       cfg.shellBootEnabled = true;
       persistConfig();
       logc('Console Shell Boot ENABLED:', cmd);
     } else {
       regAdapter.clearShellValue();
+      shellRead = { at: Date.now(), registered: false };
       cfg.shellBootEnabled = false;
       persistConfig();
       logc('Console Shell Boot DISABLED (Explorer restored for next login)');
@@ -947,7 +963,9 @@ function createConsoleBootManager(options = {}) {
   async function startup() {
     loadConfig();
     const bootedInShell = Array.isArray(argv) && argv.includes('--console-shell-boot');
-    if (cfg.shellBootEnabled && platform === 'win32') {
+    // [perf] once the registry has answered (off the main process), not before the window
+    syncShellStateFromRegistry().then(() => {
+      if (!(cfg.shellBootEnabled && platform === 'win32')) return;
       try {
         // Refresh target manifest fast (pure JSON write); only compile if host exe is missing
         const hostExePath = path.join(binDir, 'MeuHubShellHost.exe');
@@ -956,7 +974,7 @@ function createConsoleBootManager(options = {}) {
       } catch (e) {
         logc('shell host refresh skipped:', e.message);
       }
-    }
+    });
     // Defer background service checks & custom gaming startup apps slightly so they never block first paint
     const t = setTimeout(() => {
       if (cfg.ensureGamingServices && bootedInShell) {
@@ -968,7 +986,7 @@ function createConsoleBootManager(options = {}) {
   }
 
   async function getState() {
-    syncShellStateFromRegistry();
+    await syncShellStateFromRegistry();
     const bootedAsShell = Array.isArray(argv) && argv.includes('--console-shell-boot');
     const explorerRunning = await isExplorerShellRunning();
     const activePower = platform === 'win32' ? await powerAdapter.getActiveScheme().catch(() => null) : null;
