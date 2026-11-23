@@ -1010,6 +1010,7 @@ test('Home (Voltar a jogar): never duplicates games from virtual "all" (TODOS) s
   sandbox.window = sandbox;
 
   vm.runInNewContext(escSrc, sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'renderer/fork/util/lazy-covers.js'), 'utf8'), sandbox); // same order as index.html
   vm.runInNewContext(recompSrc, sandbox);
 
   const mockCtx = {
@@ -1365,6 +1366,7 @@ test('Recomp Hub Navigation Isolation: clicking Plataformas or Ver tudo stays in
   };
   sandbox.window = sandbox;
   vm.runInNewContext(escSrc, sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'renderer/fork/util/lazy-covers.js'), 'utf8'), sandbox); // same order as index.html
   vm.runInNewContext(recompSrc, sandbox);
 
   const ctx = {
