@@ -1855,6 +1855,12 @@
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
   cursor: pointer;
   contain: layout style paint;
+  /* [perf] same as .fk-game-card: off-screen cards skip style, layout and paint; position and a 2D transform are always
+     set so the pad focus (position: relative) and hover/selected (transform) don't re-lay out the whole grid */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+  position: relative;
+  transform: translate(0, 0);
   scroll-snap-align: start;
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
 }

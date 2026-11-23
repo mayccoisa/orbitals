@@ -120,18 +120,8 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     return fallbackTitle || gameId;
   }
 
-  // [perf] Search ignores accents and case ("pokemon" finds "Pokémon"); each title is normalized once and kept.
-  const normCache = new Map();
-  function normTitle(s) {
-    const k = String(s || '');
-    let v = normCache.get(k);
-    if (v === undefined) {
-      v = k.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-      if (normCache.size > 20000) normCache.clear();
-      normCache.set(k, v);
-    }
-    return v;
-  }
+  // [perf] Search ignores accents and case ("pokemon" finds "Pokémon"); titles normalized once (util/lazy-covers.js).
+  const normTitle = s => window.FORK_LAZY_COVERS.norm(s);
   const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
   const byTitle = (a, b) => titleCollator.compare(String(a.title || ''), String(b.title || ''));
 
@@ -153,51 +143,15 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     return copy;
   }
 
-  // [perf] Only an image the game already has. ctx.getCoverUrl draws a placeholder box on a canvas (toDataURL) for games
-  // without art, synchronously, and its cache holds 240: building a 3000-game grid took ~29 s in that call alone.
-  function realArtOf(g) {
-    if (!g) return '';
-    const a = g.art || {}, inf = g.info || {};
-    return a.front || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || a.icon || '';
-  }
-
-  // Placeholder covers are drawn only for cards that come on screen, a few per frame.
-  let genObserver = null;
-  let genQueue = [];
-  let genTimer = null;
-  function stopGenCovers() {
-    if (genObserver) { genObserver.disconnect(); genObserver = null; }
-    genQueue = [];
-    clearTimeout(genTimer); genTimer = null;
-  }
-  function pumpGenCovers() {
-    genTimer = null;
-    const t0 = performance.now();
-    while (genQueue.length && performance.now() - t0 < 8) {
-      const el = genQueue.shift();
-      if (!el.isConnected || !dom || !dom.gamesGrid || !dom.gamesGrid.contains(el)) continue;
-      const card = el.closest('.fk-game-card');
-      const g = card ? state.gamesList[Number(card.dataset.gidx)] : null;
-      const url = g && ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : '';
-      if (!url) continue;
-      const img = document.createElement('img');
-      img.alt = ''; img.decoding = 'async'; img.src = url;
-      el.replaceWith(img);
-    }
-    if (genQueue.length) genTimer = setTimeout(pumpGenCovers, 16);
-  }
+  // [perf] Grid covers: only art the game already has; placeholders drawn as cards come on screen (util/lazy-covers.js).
+  const LAZY = window.FORK_LAZY_COVERS;
+  const realArtOf = g => LAZY.realArtOf(g);
+  let genWatch = null;
+  function stopGenCovers() { if (genWatch) { genWatch.stop(); genWatch = null; } }
   function watchGenCovers() {
     stopGenCovers();
-    if (!dom || !dom.gamesGrid || !ctx || !ctx.getCoverUrl || typeof IntersectionObserver !== 'function') return;
-    genObserver = new IntersectionObserver(entries => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        genObserver.unobserve(e.target);
-        genQueue.push(e.target);
-      }
-      if (genQueue.length && !genTimer) genTimer = setTimeout(pumpGenCovers, 0);
-    }, { rootMargin: '400px 0px' });
-    dom.gamesGrid.querySelectorAll('.fk-game-cover-fallback[data-gen]').forEach(el => genObserver.observe(el));
+    if (!dom || !dom.gamesGrid || !ctx || !ctx.getCoverUrl) return;
+    genWatch = LAZY.watch(dom.gamesGrid, el => { const card = el.closest('.fk-game-card'); return card ? state.gamesList[Number(card.dataset.gidx)] : null; }, g => (g ? ctx.getCoverUrl(g) : ''));
   }
 
   function coverOf(g) {
@@ -885,7 +839,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
           return `
             <div class="fk-game-card" data-gidx="${idx}">
               <div class="fk-game-cover">
-                ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async">` : `<div class="fk-game-cover-fallback" data-gen="1">${esc(g.title)}</div>`}
+                ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(g.title)}
                 ${pShort ? `<span class="fk-game-plat-badge">${esc(pShort)}</span>` : ''}
                 ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
                 ${isFav ? `<span class="fk-game-fav-badge">★</span>` : ''}

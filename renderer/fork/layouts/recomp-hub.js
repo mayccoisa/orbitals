@@ -3,6 +3,8 @@
 
 window.FORK_LAYOUT_RECOMP_HUB = (() => {
   const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
+  const LAZY = window.FORK_LAZY_COVERS; // [perf] covers drawn on demand + accent-free search
+  let coverWatch = null; // [perf] placeholder covers of the cards on screen
   let libSearchTimer = null; // the library is re-rendered once the user stops typing
   const fmt = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((s || 0) / 60)} min`;
   const fmtDt = ms => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDateTime(ms) : '';
@@ -230,7 +232,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           <div class="rc-pinned">
             ${pinned.map(x => `
               <button type="button" class="rc-pin-item" data-pin="${esc(x.g.id)}" title="Jogar ${esc(x.g.title)}">
-                ${coverOf(x.g) ? `<img src="${esc(coverOf(x.g))}" alt="">` : `<span class="rc-pin-dot"></span>`}
+                ${(cv => cv ? `<img src="${esc(cv)}" alt="">` : `<span class="rc-pin-dot"></span>`)(coverOf(x.g))}
                 <span>${esc(x.g.title)}</span>
               </button>
             `).join('')}
@@ -361,7 +363,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${items.map(x => `
             <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
               <div class="rc-card-art">
-                ${coverOf(x.g) ? `<img src="${esc(coverOf(x.g))}" alt="" loading="lazy" decoding="async">` : `<div class="fk-game-cover-fallback">${esc(x.g.title)}</div>`}
+                ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title)}
                 <span class="rc-card-plat">${esc(x.sysShort)}</span>
               </div>
               <div class="rc-card-body">
@@ -487,8 +489,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const meta = ctx.getPlatformMeta() || {};
     const activePlat = state.libFilterSys !== 'all' ? shelves.find(s => s.id === state.libFilterSys) : null;
     const activeTitle = activePlat ? ((meta[activePlat.id] && meta[activePlat.id].name) || activePlat.name) : 'Toda a Biblioteca';
-    const q = state.libSearch.trim().toLowerCase();
-    let list = all.filter(x => (state.libFilterSys === 'all' || (x.platId || x.sh.id) === state.libFilterSys) && (!q || String(x.g.title || '').toLowerCase().includes(q)));
+    const q = LAZY.norm(state.libSearch.trim()); // [perf] ignores accents and case (util/lazy-covers.js)
+    let list = all.filter(x => (state.libFilterSys === 'all' || (x.platId || x.sh.id) === state.libFilterSys) && (!q || LAZY.norm(x.g.title).includes(q)));
     if (state.libSort === 'played') list.sort((a, b) => ((stats[b.g.id] && stats[b.g.id].totalSec) || 0) - ((stats[a.g.id] && stats[a.g.id].totalSec) || 0));
     else if (state.libSort === 'recent') list.sort((a, b) => ((stats[b.g.id] && stats[b.g.id].lastMs) || 0) - ((stats[a.g.id] && stats[a.g.id].lastMs) || 0));
     else list.sort((a, b) => String(a.g.title).localeCompare(String(b.g.title), undefined, { sensitivity: 'base' }));
@@ -522,7 +524,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           return `
             <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
               <div class="rc-card-art">
-                ${coverOf(x.g) ? `<img src="${esc(coverOf(x.g))}" alt="" loading="lazy" decoding="async">` : `<div class="fk-game-cover-fallback">${esc(x.g.title)}</div>`}
+                ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title)}
                 <span class="rc-card-plat">${esc(x.sysShort)}</span>
                 ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
               </div>
@@ -876,6 +878,14 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     else if (tabName === 'news') mainEl.innerHTML = renderNewsTab();
     else if (tabName === 'saves') mainEl.innerHTML = renderSavesTab(all);
 
+    // [perf] placeholder covers only for the cards that come on screen
+    if (coverWatch) coverWatch.stop();
+    coverWatch = LAZY.watch(mainEl, el => {
+      const card = el.closest('.rc-card');
+      const item = card && byId.get(card.dataset.gid);
+      return item ? item.g : null;
+    }, g => (g && ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : ''));
+
     const heroEl = mainEl.querySelector('#rcHero');
     if (heroEl) bindHeroEvents(heroEl, rerender, onNavigateTab);
 
@@ -1088,6 +1098,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function unmount() {
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
+    if (coverWatch) { coverWatch.stop(); coverWatch = null; }
     stopModules();
   }
 
