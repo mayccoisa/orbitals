@@ -330,6 +330,7 @@ window.FORK_HUB = (() => {
   async function refreshData() {
     const api = forkApi();
     if (!api) return;
+    invalidateSplitPlatforms(); // a fresh read of the library (game edits keep the same list length)
     try {
       const [sum, pStats, gStats, pMeta] = await Promise.all([
         api.activitySummary(),
@@ -368,8 +369,34 @@ window.FORK_HUB = (() => {
     return out;
   }
 
+  // [perf] Called on every D-pad step (currentPlatform → getStorePlatforms). Rebuilding wrapped every game of the
+  // library each time, so the list is kept until the shelves themselves change (array, game list or its length).
+  let splitMemo = null;
+  function shelvesSignature(raw) {
+    const refs = [raw];
+    let key = '';
+    for (const sh of raw) {
+      if (!sh) continue;
+      refs.push(sh, sh.games);
+      key += `${sh.id}:${Array.isArray(sh.games) ? sh.games.length : -1}|`;
+    }
+    return { refs, key };
+  }
+  function sameSignature(a, b) {
+    if (!a || a.key !== b.key || a.refs.length !== b.refs.length) return false;
+    for (let i = 0; i < a.refs.length; i++) if (a.refs[i] !== b.refs[i]) return false;
+    return true;
+  }
+  function invalidateSplitPlatforms() { splitMemo = null; }
   function buildSplitPlatforms() {
     const raw = (bridge() && bridge().getShelves ? bridge().getShelves() : []) || [];
+    const sig = shelvesSignature(raw);
+    if (splitMemo && sameSignature(splitMemo.sig, sig)) return splitMemo.out;
+    const out = buildSplitPlatformsFrom(raw);
+    splitMemo = { sig, out };
+    return out;
+  }
+  function buildSplitPlatformsFrom(raw) {
     const out = [];
     const STORE_DEF = {
       steam: { id: 'steam', name: 'Steam' },
@@ -414,11 +441,13 @@ window.FORK_HUB = (() => {
       for (const g of p.games || []) {
         if (!g || g.kind === 'random' || seenIds.has(g.id)) continue;
         seenIds.add(g.id);
-        allGames.push(Object.assign({}, g, {
-          _realShelf: realShelf,
-          _platId: p.id,
-          _platName: p.name || realShelf.name || p.id.toUpperCase()
-        }));
+        // Wrapper on the original object: reads (art, info, title) stay live when app.js fills them in later,
+        // so the memoized list below never shows a stale cover.
+        const w = Object.create(g);
+        w._realShelf = realShelf;
+        w._platId = p.id;
+        w._platName = p.name || realShelf.name || p.id.toUpperCase();
+        allGames.push(w);
       }
     }
 

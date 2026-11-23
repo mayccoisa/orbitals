@@ -591,6 +591,9 @@
   padding: 8px 12px 28px 4px;
   align-items: start;
   align-content: start;
+  /* [perf] its size comes from the layout around it, never from the cards: redrawing the side panel (every D-pad
+     step) no longer re-lays out the whole grid (3000 games: ~110 ms → 0.2 ms; the selection step ~108 → ~27 ms) */
+  contain: strict;
 }
 .fk-games-grid::-webkit-scrollbar {
   width: 8px;
@@ -612,8 +615,14 @@
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   contain: layout style paint;
-  transform: translate3d(0, 0, 0);
-  will-change: transform;
+  /* [perf] cards off screen skip style, layout and paint: with 3000 games one class change on the selected card
+     re-laid out the whole grid (~330 ms per D-pad step). "auto" keeps each card's last real height. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+  /* [perf] no translate3d / will-change here: one GPU layer per card blew up video memory on big libraries.
+     A plain 2D transform stays on every card, though: .selected going from no transform to one re-laid out the
+     whole grid (~50 ms per D-pad step with 3000 games); a 2D transform doesn't promote a layer by itself. */
+  transform: translate(0, 0);
   transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .fk-game-card:hover {
@@ -622,6 +631,7 @@
   box-shadow: 0 14px 28px rgba(0, 0, 0, 0.62);
 }
 .fk-game-card.selected {
+  will-change: transform; /* only the selected card gets its own layer */
   transform: translateY(-4px) scale(1.02);
   border-color: #ffffff;
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.72), 0 0 0 2px var(--fk-accent, #3b82f6);
@@ -677,10 +687,9 @@
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.05em;
-  background: rgba(6, 10, 18, 0.88);
+  background: rgba(6, 10, 18, 0.92); /* [perf] solid instead of a backdrop blur per card */
   color: #5eead4;
   border: 1px solid rgba(45, 212, 191, 0.38);
-  backdrop-filter: blur(6px);
 }
 .fk-game-play-badge {
   position: absolute;
@@ -691,10 +700,9 @@
   border-radius: 6px;
   font-size: 11px;
   font-weight: 700;
-  background: rgba(6, 10, 18, 0.86);
+  background: rgba(6, 10, 18, 0.92); /* [perf] solid instead of a backdrop blur per card */
   color: #93c5fd;
   border: 1px solid rgba(147, 197, 253, 0.3);
-  backdrop-filter: blur(6px);
 }
 .fk-game-fav-badge {
   position: absolute;

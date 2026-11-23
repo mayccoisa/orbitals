@@ -71,6 +71,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
   let bgSlot = 0; // alternates 0 (bgA) / 1 (bgB)
   let wheelLockAt = 0;
   let lastMoveAt = 0;
+  let sideTimer = null; // [perf] side panel drawn when D-pad moves pause
 
   const MODS = [
     { id: 'home', label: 'Início', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
@@ -119,22 +120,84 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     return fallbackTitle || gameId;
   }
 
+  // [perf] Search ignores accents and case ("pokemon" finds "Pokémon"); each title is normalized once and kept.
+  const normCache = new Map();
+  function normTitle(s) {
+    const k = String(s || '');
+    let v = normCache.get(k);
+    if (v === undefined) {
+      v = k.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+      if (normCache.size > 20000) normCache.clear();
+      normCache.set(k, v);
+    }
+    return v;
+  }
+  const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+  const byTitle = (a, b) => titleCollator.compare(String(a.title || ''), String(b.title || ''));
+
   function filteredGames(shelf) {
     if (!shelf) return [];
     const stats = ctx.getGameStats() || {};
     const favs = new Set(((ctx.getConfig() && ctx.getConfig().ui && ctx.getConfig().ui.favorites) || []));
-    const q = state.search.trim().toLowerCase();
-    let list = (shelf.games || []).filter(g => !q || String(g.title || '').toLowerCase().includes(q));
+    const q = normTitle(state.search.trim());
+    let list = q ? (shelf.games || []).filter(g => normTitle(g.title).includes(q)) : (shelf.games || []);
     if (state.sort === 'fav') list = list.filter(g => favs.has(g.id));
     const copy = list.slice();
     if (state.sort === 'played') {
-      copy.sort((a, b) => ((stats[b.id] && stats[b.id].totalSec) || 0) - ((stats[a.id] && stats[a.id].totalSec) || 0) || String(a.title).localeCompare(String(b.title)));
+      copy.sort((a, b) => ((stats[b.id] && stats[b.id].totalSec) || 0) - ((stats[a.id] && stats[a.id].totalSec) || 0) || byTitle(a, b));
     } else if (state.sort === 'recent') {
-      copy.sort((a, b) => ((stats[b.id] && stats[b.id].lastMs) || 0) - ((stats[a.id] && stats[a.id].lastMs) || 0) || String(a.title).localeCompare(String(b.title)));
+      copy.sort((a, b) => ((stats[b.id] && stats[b.id].lastMs) || 0) - ((stats[a.id] && stats[a.id].lastMs) || 0) || byTitle(a, b));
     } else {
-      copy.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' }));
+      copy.sort(byTitle);
     }
     return copy;
+  }
+
+  // [perf] Only an image the game already has. ctx.getCoverUrl draws a placeholder box on a canvas (toDataURL) for games
+  // without art, synchronously, and its cache holds 240: building a 3000-game grid took ~29 s in that call alone.
+  function realArtOf(g) {
+    if (!g) return '';
+    const a = g.art || {}, inf = g.info || {};
+    return a.front || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || a.icon || '';
+  }
+
+  // Placeholder covers are drawn only for cards that come on screen, a few per frame.
+  let genObserver = null;
+  let genQueue = [];
+  let genTimer = null;
+  function stopGenCovers() {
+    if (genObserver) { genObserver.disconnect(); genObserver = null; }
+    genQueue = [];
+    clearTimeout(genTimer); genTimer = null;
+  }
+  function pumpGenCovers() {
+    genTimer = null;
+    const t0 = performance.now();
+    while (genQueue.length && performance.now() - t0 < 8) {
+      const el = genQueue.shift();
+      if (!el.isConnected || !dom || !dom.gamesGrid || !dom.gamesGrid.contains(el)) continue;
+      const card = el.closest('.fk-game-card');
+      const g = card ? state.gamesList[Number(card.dataset.gidx)] : null;
+      const url = g && ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : '';
+      if (!url) continue;
+      const img = document.createElement('img');
+      img.alt = ''; img.decoding = 'async'; img.src = url;
+      el.replaceWith(img);
+    }
+    if (genQueue.length) genTimer = setTimeout(pumpGenCovers, 16);
+  }
+  function watchGenCovers() {
+    stopGenCovers();
+    if (!dom || !dom.gamesGrid || !ctx || !ctx.getCoverUrl || typeof IntersectionObserver !== 'function') return;
+    genObserver = new IntersectionObserver(entries => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        genObserver.unobserve(e.target);
+        genQueue.push(e.target);
+      }
+      if (genQueue.length && !genTimer) genTimer = setTimeout(pumpGenCovers, 0);
+    }, { rootMargin: '400px 0px' });
+    dom.gamesGrid.querySelectorAll('.fk-game-cover-fallback[data-gen]').forEach(el => genObserver.observe(el));
   }
 
   function coverOf(g) {
@@ -690,32 +753,28 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       return;
     }
 
+    // [perf] Same platform already on screen (search typed, sort or stats changed): only the grid, the counter and the
+    // sort pills change. The header, the search field (and its focus/caret) and the delegated listeners stay.
+    const sameShell = state.builtLevel === 'games' && state.builtShelfId === shelf.id && dom.gamesGrid && dom.gamesGrid.isConnected;
     state.builtLevel = 'games';
     state.builtSig = sig;
+    state.builtShelfId = shelf.id;
+    const gridHtml = gameGridHtml(shelf, games, stats, metaAll, favs);
+    const subHtml = `${games.length} de ${shelf.games.length} jogos ${pStats && pStats.totalSec ? '· ' + esc(fmt(pStats.totalSec)) + ' jogados' : ''}`;
+    if (sameShell) {
+      dom.gamesGrid.innerHTML = gridHtml;
+      dom.gameCards = [...dom.gamesGrid.querySelectorAll('.fk-game-card')];
+      dom.gridCols = 0;
+      watchGenCovers();
+      const sub = dom.content.querySelector('.fk-games-sub');
+      if (sub) sub.innerHTML = subHtml;
+      dom.content.querySelectorAll('[data-sort]').forEach(b => b.classList.toggle('active', b.dataset.sort === state.sort));
+      dom.gamesGrid.scrollTop = 0;
+      syncGameSelection(-1, state.gameIdx, false);
+      return;
+    }
     root.style.setProperty('--fk-accent', curMeta.accent || '#2563eb');
     root.style.setProperty('--fk-accent-soft', (curMeta.accent || '#2563eb') + '38');
-
-    const gridHtml = games.length
-      ? games.map((g, idx) => {
-          const st = stats[g.id];
-          const cov = coverOf(g);
-          const isFav = favs.has(g.id);
-          const pShort = shelf.id === 'all' && g._platId
-            ? ((metaAll[g._platId] && metaAll[g._platId].short) || g._platName || g._platId.toUpperCase())
-            : '';
-          return `
-            <div class="fk-game-card" data-gidx="${idx}">
-              <div class="fk-game-cover">
-                ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async">` : `<div class="fk-game-cover-fallback">${esc(g.title)}</div>`}
-                ${pShort ? `<span class="fk-game-plat-badge">${esc(pShort)}</span>` : ''}
-                ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
-                ${isFav ? `<span class="fk-game-fav-badge">★</span>` : ''}
-              </div>
-              <div class="fk-game-label" title="${esc(g.title)}">${esc(g.title)}</div>
-            </div>
-          `;
-        }).join('')
-      : `<div style="grid-column:1/-1;padding:48px 16px;text-align:center;color:#94a3b8">Nenhum jogo encontrado com esse filtro.</div>`;
 
     const preserveSearchFocus = document.activeElement && document.activeElement.id === 'fkSearchInput';
     const selStart = preserveSearchFocus ? document.activeElement.selectionStart : 0;
@@ -727,7 +786,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
             <button type="button" class="fk-btn" id="fkBackToPlats">← Plataformas (Esc)</button>
             <div>
               <h1 class="fk-games-title">${esc(curMeta.name)}</h1>
-              <div class="fk-games-sub">${games.length} de ${shelf.games.length} jogos ${pStats && pStats.totalSec ? '· ' + esc(fmt(pStats.totalSec)) + ' jogados' : ''}</div>
+              <div class="fk-games-sub">${subHtml}</div>
             </div>
           </div>
           <div class="fk-games-tools">
@@ -755,7 +814,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
 
     dom.gamesGrid = dom.content.querySelector('#fkGamesGrid');
     dom.gameCards = [...dom.gamesGrid.querySelectorAll('.fk-game-card')];
+    dom.gridCols = 0;
     dom.side = dom.content.querySelector('#fkSide');
+    watchGenCovers();
 
     dom.content.querySelector('#fkBackToPlats').addEventListener('click', backToPlatforms);
     const manageLocBtn = dom.content.querySelector('#fkManageLocalBtn');
@@ -785,25 +846,55 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       });
     });
 
-    dom.gameCards.forEach((card, idx) => {
-      card.addEventListener('click', () => {
-        if (idx === state.gameIdx && state.gamesList[idx]) {
-          const g = state.gamesList[idx];
-          ctx.openDetails(g, shelfForGame(g, shelf));
-        } else {
-          const prev = state.gameIdx;
-          state.gameIdx = idx;
-          ctx.playSfx('tick');
-          syncGameSelection(prev, idx, true);
-        }
-      });
-      card.addEventListener('dblclick', () => {
+    // [perf] One pair of listeners on the grid instead of two per card (the grid is rebuilt on every search).
+    const cardIdx = e => {
+      const card = e.target && e.target.closest ? e.target.closest('.fk-game-card') : null;
+      return card && dom.gamesGrid.contains(card) ? Number(card.dataset.gidx) : -1;
+    };
+    dom.gamesGrid.addEventListener('click', e => {
+      const idx = cardIdx(e);
+      if (idx < 0) return;
+      if (idx === state.gameIdx && state.gamesList[idx]) {
         const g = state.gamesList[idx];
-        if (g) ctx.openDetails(g, shelfForGame(g, shelf));
-      });
+        ctx.openDetails(g, shelfForGame(g, shelf));
+      } else {
+        const prev = state.gameIdx;
+        state.gameIdx = idx;
+        ctx.playSfx('tick');
+        syncGameSelection(prev, idx, true);
+      }
+    });
+    dom.gamesGrid.addEventListener('dblclick', e => {
+      const idx = cardIdx(e);
+      const g = idx >= 0 ? state.gamesList[idx] : null;
+      if (g) ctx.openDetails(g, shelfForGame(g, shelf));
     });
 
     syncGameSelection(-1, state.gameIdx, false);
+  }
+
+  function gameGridHtml(shelf, games, stats, metaAll, favs) {
+    return games.length
+      ? games.map((g, idx) => {
+          const st = stats[g.id];
+          const cov = realArtOf(g);
+          const isFav = favs.has(g.id);
+          const pShort = shelf.id === 'all' && g._platId
+            ? ((metaAll[g._platId] && metaAll[g._platId].short) || g._platName || g._platId.toUpperCase())
+            : '';
+          return `
+            <div class="fk-game-card" data-gidx="${idx}">
+              <div class="fk-game-cover">
+                ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async">` : `<div class="fk-game-cover-fallback" data-gen="1">${esc(g.title)}</div>`}
+                ${pShort ? `<span class="fk-game-plat-badge">${esc(pShort)}</span>` : ''}
+                ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
+                ${isFav ? `<span class="fk-game-fav-badge">★</span>` : ''}
+              </div>
+              <div class="fk-game-label" title="${esc(g.title)}">${esc(g.title)}</div>
+            </div>
+          `;
+        }).join('')
+      : `<div style="grid-column:1/-1;padding:48px 16px;text-align:center;color:#94a3b8">Nenhum jogo encontrado com esse filtro.</div>`;
   }
 
   function syncGameSelection(prevIdx, nextIdx, animate = true) {
@@ -817,14 +908,31 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     }
 
     const selCard = dom.gameCards[nextIdx];
+    let fast = false;
     if (selCard) {
       selCard.classList.add('selected');
       const now = performance.now();
-      const fast = (now - lastMoveAt) < 130;
+      fast = (now - lastMoveAt) < 130;
       lastMoveAt = now;
       selCard.scrollIntoView({ behavior: (!animate || fast) ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' });
     }
 
+    // [perf] With the D-pad held, the card highlight moves at once but the side panel (big hero image, text, two
+    // buttons), the top bar and the backdrop are drawn only when the moves pause, not on every step.
+    clearTimeout(sideTimer);
+    if (animate && fast) {
+      sideTimer = setTimeout(() => {
+        sideTimer = null;
+        if (dom && dom.side && dom.side.isConnected && state.gameIdx === nextIdx) renderGameSide(nextIdx, animate);
+      }, 120);
+      return;
+    }
+    renderGameSide(nextIdx, animate);
+  }
+
+  function renderGameSide(nextIdx, animate) {
+    const shelf = currentPlatform();
+    if (!shelf || !dom || !dom.side) return;
     const selGame = state.gamesList[nextIdx] || null;
     const stats = ctx.getGameStats() || {};
     const pStats = (ctx.getPlatformStats() || {})[shelf.id] || null;
@@ -906,10 +1014,14 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
 
   function gridColumns() {
     if (!dom || !dom.gameCards || dom.gameCards.length < 2) return 1;
+    // [perf] Counted once per grid (and again after a resize) instead of reading offsetTop on every D-pad step.
+    if (dom.gridCols && dom.gridColsW === window.innerWidth) return dom.gridCols;
     const top0 = dom.gameCards[0].offsetTop;
     let cols = 0;
     for (const c of dom.gameCards) { if (c.offsetTop === top0) cols++; else break; }
-    return Math.max(1, cols);
+    dom.gridCols = Math.max(1, cols);
+    dom.gridColsW = window.innerWidth;
+    return dom.gridCols;
   }
 
   function moveGame(dx, dy) {
@@ -984,6 +1096,8 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
   }
 
   function unmount() {
+    clearTimeout(sideTimer); sideTimer = null;
+    stopGenCovers();
     clearTimeout(bgTimer);
     clearTimeout(searchTimer);
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
