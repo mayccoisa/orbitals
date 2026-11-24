@@ -3,7 +3,12 @@
 
 window.FORK_LAYOUT_RECOMP_HUB = (() => {
   const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
-  const LAZY = window.FORK_LAZY_COVERS; // [perf] covers drawn on demand + accent-free search
+  const LAZY = window.FORK_LAZY_COVERS || {
+    realArtOf: g => (g && g.art && (g.art.front || g.art.hero || (Array.isArray(g.art.manual) && g.art.manual[0]))) || '',
+    fallbackHtml: t => `<div class="rh-cover-fb">${esc ? esc(t || '') : String(t || '')}</div>`,
+    norm: s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
+    watch: () => ({ stop() {}, disconnect() {} })
+  }; // [perf] covers drawn on demand + accent-free search
   let coverWatch = null; // [perf] placeholder covers of the cards on screen
   let libSearchTimer = null; // the library is re-rendered once the user stops typing
   const fmt = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((s || 0) / 60)} min`;

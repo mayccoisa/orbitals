@@ -10,7 +10,20 @@
     { id: 'saves', label: 'Saves', icon: 'save' }
   ];
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
-  const platLogoOf = sh => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh) : '');
+  const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
+  const TIER_LABEL = { platinum: 'Platina', gold: 'Ouro', silver: 'Prata', bronze: 'Bronze' };
+  function tierOf(a) {
+    if (!a) return 'bronze';
+    if (a.categoryType && String(a.categoryType).toLowerCase() === 'platinum') return 'platinum';
+    const r = a.rarity == null ? null : Number(a.rarity);
+    if (r != null && Number.isFinite(r)) return r < 10 ? 'gold' : r < 30 ? 'silver' : 'bronze';
+    const pts = Number(a.points) || 0;
+    return pts >= 50 ? 'gold' : pts >= 20 ? 'silver' : 'bronze';
+  }
+  function tierTrophy(t) {
+    if (t === 'platinum') return '<svg class="fkg-tier-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 5.2L20 8l-4 3.9.9 5.5L12 14.8 7.1 17.4 8 11.9 4 8l5.4-.8z"/><path d="M8 20h8v2H8z" opacity=".85"/></svg>';
+    return '<svg class="fkg-tier-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0V3zm12 2h3v2.5A3.5 3.5 0 0 1 17.5 11H17V5zM6 5H3v2.5A3.5 3.5 0 0 0 6.5 11H7V5h-1zm5 10h2v4h3v2H8v-2h3v-4z"/></svg>';
+  }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const normKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   const cssUrl = u => `url("${String(u).replace(/["\\\n]/g, c => '\\' + c)}")`;
@@ -67,7 +80,7 @@
 
   function shellHtml() {
     const g = st.game;
-    const logo = platLogoOf(st.shelf);
+    const logo = platLogoOf(st.shelf, st.game);
     const metaParts = [
       platName(st.shelf) ? `<span class="fkg-meta-part">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc(platName(st.shelf))}</span>` : '',
       (g.info || {}).dev ? `<span class="fkg-meta-part">${esc((g.info || {}).dev)}</span>` : '',
@@ -116,12 +129,25 @@
         if (st !== owner) return;
         if (!d || !d.total) { setPanel('achievements', '<p class="fkg-muted">Este jogo não tem conquistas nesta fonte.</p>'); return; }
         const pct = Math.min(100, Math.floor((d.earned || 0) / d.total * 100));
-        const rows = (d.achievements || []).map((a, i) => item('ach-' + i, `
-          ${a.icon ? `<img class="fkg-ach-icon" src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="fkg-ach-icon fkg-ach-fallback" aria-hidden="true">${ico(a.unlocked ? 'trophy' : 'lock')}</span>`}
-          <span class="fkg-ach-text"><span class="fkg-ach-name">${esc(a.name)}</span><span class="fkg-muted">${esc(a.description || '')}</span>${a.rarity != null ? `<span class="fkg-ach-rarity">${Number(a.rarity) < 10 ? 'Rara · ' : ''}${Number(a.rarity).toLocaleString('pt-BR')}% dos jogadores</span>` : ''}</span>
-          <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? `${ico('calendar')}${esc(a.unlockedAt ? fmtDate(a.unlockedAt) : 'Desbloqueada')}` : 'Bloqueada'}</span>`, null, 'fkg-ach')).join('');
-        const more = (d.count || 0) > (d.achievements || []).length ? `<p class="fkg-muted">Mais ${(d.count - d.achievements.length)} no Perfil, aba Conquistas.</p>` : '';
-        setPanel('achievements', `<div class="fkg-sum"><p class="fkg-big">${pct}%</p><div class="fkg-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Conquistas"><span style="width:${pct}%"></span></div><p class="fkg-muted">${d.earned || 0} de ${d.total}</p></div><div class="fkg-achs">${rows}</div>${more}`);
+        const list = d.achievements || [];
+        const tierCounts = d.tiers || list.reduce((acc, a) => {
+          const t = tierOf(a);
+          if (t === 'gold' && a.unlocked) acc.gold++;
+          else if (t === 'silver' && a.unlocked) acc.silver++;
+          else if (t === 'bronze' && a.unlocked) acc.bronze++;
+          return acc;
+        }, { platinum: pct === 100 ? 1 : 0, gold: 0, silver: 0, bronze: 0 });
+        const sumPills = `<div class="fkg-tiers">${pct === 100 ? `<span class="fkg-tier-badge fkg-tier-platinum">${tierTrophy('platinum')}<span>Platina</span></span>` : ''}<span class="fkg-tier-badge fkg-tier-gold">${tierTrophy('gold')}<span>Ouro ${tierCounts.gold || 0}</span></span><span class="fkg-tier-badge fkg-tier-silver">${tierTrophy('silver')}<span>Prata ${tierCounts.silver || 0}</span></span><span class="fkg-tier-badge fkg-tier-bronze">${tierTrophy('bronze')}<span>Bronze ${tierCounts.bronze || 0}</span></span></div>`;
+        const rows = list.map((a, i) => {
+          const t = tierOf(a);
+          const cls = `fkg-ach ${a.unlocked ? 'is-unlocked' : 'is-locked'} fkg-tier-${t}`;
+          return item('ach-' + i, `
+          <span class="fkg-ach-icon fkg-tier-${t}">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="fkg-ach-fallback" aria-hidden="true">${a.unlocked ? tierTrophy(t) : ico('lock')}</span>`}</span>
+          <span class="fkg-ach-text"><span class="fkg-ach-head"><span class="fkg-ach-name">${esc(a.name)}</span><span class="fkg-tier-badge fkg-tier-${t}">${tierTrophy(t)}<span>${TIER_LABEL[t]}</span>${a.rarity != null ? `<span class="fkg-tier-pct">· ${Number(a.rarity).toLocaleString('pt-BR')}%</span>` : ''}</span></span><span class="fkg-muted">${esc(a.description || '')}</span></span>
+          <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? `${ico('calendar')}${esc(a.unlockedAt ? fmtDate(a.unlockedAt) : 'Desbloqueada')}` : 'Bloqueada'}</span>`, null, cls);
+        }).join('');
+        const more = (d.count || 0) > list.length ? `<p class="fkg-muted">Mais ${(d.count - list.length)} no Perfil, aba Conquistas.</p>` : '';
+        setPanel('achievements', `<div class="fkg-sum"><p class="fkg-big">${pct}%</p><div class="fkg-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Conquistas"><span style="width:${pct}%"></span></div><p class="fkg-muted">${d.earned || 0} de ${d.total}</p>${sumPills}</div><div class="fkg-achs">${rows}</div>${more}`);
       });
     } else if (tabId === 'captures') {
       once('cap', () => api.capturesGallery && api.capturesGallery({ game: g.title, pageSize: 24 })).then(d => {

@@ -34,3 +34,51 @@
 .oa-main .oa-game-copy>strong{font-size:18px}
 @media(max-width:1100px){.oa-workspace{grid-template-columns:170px minmax(0,1fr);gap:24px}.oa-main .oa-game-result{flex-basis:110px}}
 @media(max-width:760px){.oa-workspace{grid-template-columns:minmax(0,1fr);gap:20px}.oa-sidebar nav{display:flex;flex-wrap:wrap}.oa-sidebar h2{padding-inline:0}.oa-sidebar .oa-summary{display:flex;flex-wrap:wrap;gap:16px 24px;margin:16px 0 0;padding:16px 0 0}.oa-sidebar .oa-summary strong{font-size:20px}.oa-main .oa-game-result{flex-basis:90px}.oa-main .oa-game-copy>strong{font-size:16px}.oa-heading{margin-bottom:24px}}
+
+/* [FORK] Raridade estilo Aniki ReMake + Playnite Achievements */
+.oa-view{--tier-plat:#7dd3fc;--tier-gold:#fbbf24;--tier-silver:#cbd5e1;--tier-bronze:#e0915a}
+.oa-tier-ico{width:15px;height:15px;flex:none;display:inline-block}
+.oa-tier-ico.is-platinum{color:var(--tier-plat)}
+.oa-tier-ico.is-gold{color:var(--tier-gold)}
+.oa-tier-ico.is-silver{color:var(--tier-silver)}
+.oa-tier-ico.is-bronze{color:var(--tier-bronze)}
+.oa-rarity-cabinet{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.oa-tier-card{display:flex;align-items:center;gap:13px;padding:13px 16px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+.oa-tier-card.is-platinum{background:linear-gradient(135deg,rgba(125,211,252,.11),rgba(255,255,255,.03));border-color:rgba(125,211,252,.28)}
+.oa-tier-card.is-gold{background:linear-gradient(135deg,rgba(251,191,36,.1),rgba(255,255,255,.03));border-color:rgba(251,191,36,.25)}
+.oa-tier-card.is-silver{background:linear-gradient(135deg,rgba(203,213,225,.09),rgba(255,255,255,.03));border-color:rgba(203,213,225,.22)}
+.oa-tier-card.is-bronze{background:linear-gradient(135deg,rgba(224,145,90,.09),rgba(255,255,255,.03));border-color:rgba(224,145,90,.24)}
+.oa-tier-glyph{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:rgba(0,0,0,.28);flex:none}
+.oa-tier-glyph svg{width:20px;height:20px}
+.oa-tier-card>div{display:grid;gap:1px;min-width:0}
+.oa-tier-card strong{font-size:21px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.oa-tier-card span{font-size:13px;color:#f3efe8;font-weight:500}
+.oa-tier-card small{font-size:11px;color:#aeb4bf}
+.oa-game-tiers,.oa-hero-tiers{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
+.oa-tier-mini{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:#d7dce4;font-variant-numeric:tabular-nums}
+.oa-tier-mini.is-platinum{background:rgba(125,211,252,.14);border-color:rgba(125,211,252,.35);color:var(--tier-plat)}
+.oa-tier-mini.is-gold{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.24);color:#fde68a}
+.oa-tier-mini.is-silver{background:rgba(203,213,225,.1);border-color:rgba(203,213,225,.22);color:#e2e8f0}
+.oa-tier-mini.is-bronze{background:rgba(224,145,90,.1);border-color:rgba(224,145,90,.22);color:#fed7aa}
+.oa-tier-mini svg{width:12px;height:12px}
+.oa-game.oa-completed .oa-cover{box-shadow:0 0 0 2px rgba(125,211,252,.65)}
+.oa-ach-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.oa-ach-head h3{margin:0}
+.oa-tier-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.oa-tier-badge small{opacity:.82;font-size:11px}
+.oa-tier-badge.is-gold{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.32);color:#fde68a}
+.oa-tier-badge.is-silver{background:rgba(203,213,225,.12);border-color:rgba(203,213,225,.28);color:#e2e8f0}
+.oa-tier-badge.is-bronze{background:rgba(224,145,90,.12);border-color:rgba(224,145,90,.28);color:#fed7aa}
+.oa-tier-badge.is-platinum{background:rgba(125,211,252,.15);border-color:rgba(125,211,252,.35);color:var(--tier-plat)}
+.oa-achievement.is-unlocked .oa-ach-icon.is-gold{box-shadow:0 0 0 2px rgba(251,191,36,.6)}
+.oa-achievement.is-unlocked .oa-ach-icon.is-silver{box-shadow:0 0 0 2px rgba(203,213,225,.55)}
+.oa-achievement.is-unlocked .oa-ach-icon.is-bronze{box-shadow:0 0 0 2px rgba(224,145,90,.5)}
+.oa-achievement.is-unlocked .oa-ach-icon.is-platinum{box-shadow:0 0 0 2px rgba(125,211,252,.65)}
+.oa-rarity-meter{height:3px;width:min(260px,100%);border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px}
+.oa-rarity-meter>span{display:block;height:100%;border-radius:999px;background:#cbd5e1}
+.oa-rarity-meter.is-gold>span{background:var(--tier-gold)}
+.oa-rarity-meter.is-silver>span{background:var(--tier-silver)}
+.oa-rarity-meter.is-bronze>span{background:var(--tier-bronze)}
+.oa-rarity-meter.is-platinum>span{background:var(--tier-plat)}
+.oa-check svg{width:18px;height:18px}
+@media(max-width:960px){.oa-rarity-cabinet{grid-template-columns:repeat(2,minmax(0,1fr))}}

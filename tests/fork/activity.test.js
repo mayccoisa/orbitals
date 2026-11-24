@@ -124,7 +124,19 @@ test('news: parses RSS XML cleanly and strips HTML/BBCode markup', () => {
   assert.equal(items.length, 1);
   assert.equal(items[0].title, 'Novo trailer de God of War & novidades');
   assert.equal(items[0].summary, 'Confira todas as novidades e a reação dos fãs!');
+  assert.equal(items[0].body, 'Confira todas as novidades e a reação dos fãs!');
   assert.equal(items[0].image, 'https://example.com/thumb.jpg');
+
+  const longXml = `<?xml version="1.0"?><rss><channel><item>
+    <title>Artigo completo</title>
+    <link>https://example.com/artigo</link>
+    <description><![CDATA[<p>Primeiro parágrafo de resumo.</p><p>${'Conteúdo detalhado do artigo para o leitor Master-Detail. '.repeat(12)}</p>]]></description>
+  </item></rss>`;
+  const longItems = news.parseRssXml(longXml, { id: 'test2', name: 'Portal Longo', lang: 'pt-BR' });
+  assert.equal(longItems.length, 1);
+  assert.ok(longItems[0].summary.length <= 420);
+  assert.match(longItems[0].body, /\n\n/);
+  assert.ok(longItems[0].body.length > 420);
 });
 
 test('savevault: registers save folder, zips backup, restores with safety backup', async () => {

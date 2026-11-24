@@ -109,16 +109,23 @@ async function steamStats({ root, accountId, appId }) {
   return unlocks;
 }
 
-async function steamCatalog({ root, appId }) {
-  if (!root || !/^\d{1,10}$/.test(appId)) throw new Error('Configure a Steam na biblioteca do Orbitals.');
+async function activeSteamAccountId(root) {
   const users = require('../vdf').parse(await fs.readFile(path.join(root, 'config', 'loginusers.vdf'), 'utf8'));
   const accounts = Object.entries(users.users || {}).filter(([id]) => /^\d{17}$/.test(id));
   const current = accounts.find(([, value]) => String(value.MostRecent) === '1') || (accounts.length === 1 ? accounts[0] : null);
   if (!current) throw new Error('Não foi possível identificar a conta Steam ativa.');
-  const accountId = String(BigInt(current[0]) - 76561197960265728n);
+  return String(BigInt(current[0]) - 76561197960265728n);
+}
+
+async function steamCatalog({ root, appId }) {
+  if (!root || !/^\d{1,10}$/.test(appId)) throw new Error('Configure a Steam na biblioteca do Orbitals.');
+  const accountId = await activeSteamAccountId(root);
   const buffer = await fs.readFile(path.join(root, 'appcache', 'stats', `UserGameStatsSchema_${appId}.bin`));
-  const schema = descendant(readBinaryKv(buffer), 'stats');
+  const parsed = readBinaryKv(buffer);
+  const schema = descendant(parsed, 'stats');
   if (!schema) throw new Error('A Steam ainda não possui a lista de conquistas deste jogo.');
+  const rawGameName = descendant(parsed, 'gamename');
+  const gameName = typeof rawGameName === 'string' ? rawGameName.trim() : '';
   const language = value => typeof value === 'string' ? value : value && (value.brazilian || value.portuguese || value.english) || '';
   const achievements = [];
   for (const group of Object.values(schema)) for (const bit of Object.values(group && group.bits || {})) {
@@ -128,13 +135,41 @@ async function steamCatalog({ root, appId }) {
     achievements.push({ id: String(bit.name), name: language(display.name) || String(bit.name), description: language(display.desc), hidden: String(display.hidden || '0') === '1', unlocked: false,
       icon: typeof icon === 'string' && /^[a-f0-9]+$/i.test(icon) ? `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/${appId}/${icon}.jpg` : '' });
   }
-  const unlocked = new Map((await steamStats({ root, appId, accountId })).map(value => [value.id.toLowerCase(), value]));
+  const unlockedList = await steamStats({ root, appId, accountId }).catch(err => (err && err.code === 'ENOENT' ? [] : Promise.reject(err)));
+  const unlocked = new Map(unlockedList.map(value => [value.id.toLowerCase(), value]));
   for (const achievement of achievements) { const value = unlocked.get(achievement.id.toLowerCase()); if (value) { achievement.unlocked = true; achievement.unlockedAt = value.unlockedAt; } }
-  return { accountId, achievements };
+  return { accountId, gameName, achievements };
+}
+
+async function steamScan({ root }) {
+  if (!root) return { accountId: '', appIds: [] };
+  let accountId = '';
+  try { accountId = await activeSteamAccountId(root); } catch { return { accountId: '', appIds: [] }; }
+  const dir = path.join(root, 'appcache', 'stats');
+  let entries = [];
+  try { entries = await fs.readdir(dir); } catch { return { accountId, appIds: [] }; }
+  const schemas = new Set();
+  for (const name of entries) {
+    const m = /^UserGameStatsSchema_(\d+)\.bin$/i.exec(name);
+    if (m) schemas.add(m[1]);
+  }
+  const prefix = new RegExp(`^UserGameStats_${accountId}_(\\d+)\\.bin$`, 'i');
+  const appIds = [];
+  for (const name of entries) {
+    const m = prefix.exec(name);
+    if (m && schemas.has(m[1])) appIds.push(m[1]);
+  }
+  return { accountId, appIds };
 }
 
 if (parentPort) {
-  Promise.resolve().then(() => workerData.task === 'import' ? importHistory(workerData.file) : workerData.task === 'catalog' ? steamCatalog(workerData) : steamStats(workerData))
+  Promise.resolve().then(() => workerData.task === 'import'
+    ? importHistory(workerData.file)
+    : workerData.task === 'catalog'
+      ? steamCatalog(workerData)
+      : workerData.task === 'steamScan'
+        ? steamScan(workerData)
+        : steamStats(workerData))
     .then(result => parentPort.postMessage({ result }))
     .catch(error => parentPort.postMessage({ error: error.message }));
 }

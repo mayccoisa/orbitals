@@ -19,6 +19,7 @@ const playnite = require('./playnite-import');
 const platformMeta = require('./platform-meta');
 const news = require('./news');
 const saveVault = require('./savevault');
+const { createCollectionsManager } = require('./collections');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createStoreManager } = require('./store');
@@ -42,6 +43,7 @@ let updater = null;
 let hubSync = null;
 let repackHub = null;
 let consoleBoot = null;
+let collections = null;
 let achievements = null;
 let achievementToast = null;
 let notifications = null;
@@ -51,6 +53,9 @@ let startupTimers = [];
 let lastShelves = [];
 let gameIndex = new Map(); // id -> { systemId, title, source }
 let coverIndex = new Map(); // id -> cover URL
+let achievementsAutoSynced = false;
+let achievementsSyncTimer = null;
+let achievementsPopulatePromise = null;
 let activeSessionFile = null; // <userData>/active-session.json (protects live game tracking during releases/restarts)
 
 function writeActiveSession(id) {
@@ -100,9 +105,47 @@ function onLibraryBuilt(shelves) {
   }
   gameIndex = idx;
   coverIndex = cidx;
+  if (!achievementsAutoSynced && achievements && lastShelves.length) {
+    clearTimeout(achievementsSyncTimer);
+    achievementsSyncTimer = setTimeout(() => { maybePopulateAchievements().catch(() => {}); }, 2000);
+    if (achievementsSyncTimer.unref) achievementsSyncTimer.unref();
+  }
 }
 const metaLookup = id => gameIndex.get(id) || {};
 const coverLookup = id => coverIndex.get(id) || '';
+
+async function maybePopulateAchievements() {
+  if (!achievements || achievementsAutoSynced || !deps || !deps.app) return;
+  if (achievementsPopulatePromise) return achievementsPopulatePromise;
+  achievementsPopulatePromise = (async () => {
+    const markerFile = path.join(deps.app.getPath('userData'), 'achievements-auto-sync.json');
+    try {
+      if (await fsx.exists(markerFile)) {
+        achievementsAutoSynced = true;
+        return;
+      }
+      const cur = await achievements.list({});
+      if (cur && cur.summary && cur.summary.games >= 15) {
+        achievementsAutoSynced = true;
+        await fsx.writeJsonAtomic(markerFile, { at: Date.now(), games: cur.summary.games }).catch(() => {});
+        return;
+      }
+      achievementsAutoSynced = true;
+      try {
+        const pn = playnite.detectPlaynite();
+        if (pn && pn.found) await achievements.importPlaynite();
+      } catch (e) { logf('achievements auto-import:', e.message); }
+      try {
+        await achievements.syncLibrary();
+      } catch (e) { logf('achievements auto-sync:', e.message); }
+      const after = await achievements.list({});
+      await fsx.writeJsonAtomic(markerFile, { at: Date.now(), games: (after && after.summary && after.summary.games) || 0 }).catch(() => {});
+    } finally {
+      achievementsPopulatePromise = null;
+    }
+  })();
+  return achievementsPopulatePromise;
+}
 
 function onGameStart(id) {
   sessionCapturesCount = 0;
@@ -219,6 +262,7 @@ function extraRoots() {
   if (achievements) out.push(achievements.artDir);
   if (coverDir) out.push(coverDir);
   if (news.imageDir()) out.push(news.imageDir());
+  if (collections) out.push(collections.artDir);
   return out;
 }
 // cover.jpg / folder.jpg next to a local game: answered from a cache so buildLibrary never touches the
@@ -324,7 +368,13 @@ async function guideHubContext() {
 
 function registerIpc() {
   const { handle, shell } = deps;
-  handle('fork:achievements:list', o => achievements.list(obj(o)));
+  handle('fork:achievements:list', async o => {
+    const res = await achievements.list(obj(o));
+    if (!achievementsAutoSynced && res && res.count < 15 && lastShelves.length) {
+      maybePopulateAchievements().catch(() => {});
+    }
+    return res;
+  });
   handle('fork:achievements:game', o => achievements.game(str(obj(o).id, 300), obj(obj(o).options)));
   handle('fork:achievements:settings', o => achievements.saveSettings(obj(o)));
   handle('fork:achievements:refresh', o => achievements.refreshGame(str(obj(o).id, 300)));
@@ -400,6 +450,14 @@ function registerIpc() {
     const cfg = deps.getCfg();
     return news.getNews({ force: !!obj(o).force, shelves: lastShelves, activityStats: activity.allGamesStats(), favorites: (cfg && cfg.ui && cfg.ui.favorites) || [] });
   });
+
+  // collections
+  handle('fork:collections:list', () => collections.list({ shelves: curShelves() }));
+  handle('fork:collections:save', o => collections.save(obj(o), { shelves: curShelves() }));
+  handle('fork:collections:delete', o => collections.remove({ id: str(obj(o).id, 64), shelves: curShelves() }));
+  handle('fork:collections:pickCover', o => collections.pickCover({ id: str(obj(o).id, 64), shelves: curShelves() }));
+  handle('fork:collections:clearCover', o => collections.clearCover({ id: str(obj(o).id, 64), shelves: curShelves() }));
+  handle('fork:collections:toggleGame', o => collections.toggleGame({ id: str(obj(o).id, 64), gameId: str(obj(o).gameId, 300), shelves: curShelves() }));
 
   // save vault
   handle('fork:savevault:list', o => vaultList(!!obj(o).force));
@@ -626,6 +684,10 @@ async function openSafely(target) {
  */
 function init(d) {
   deps = d;
+  achievementsAutoSynced = false;
+  achievementsPopulatePromise = null;
+  clearTimeout(achievementsSyncTimer);
+  achievementsSyncTimer = null;
   const dataDir = d.app.getPath('userData');
   achievementToast = createAchievementToast({ getWindow: d.getWin, log: d.log });
   notifications = createNotificationsManager({
@@ -635,7 +697,8 @@ function init(d) {
     onToast: payload => achievementToast && achievementToast.push(payload)
   });
   achievements = createAchievementsManager({ dataDir, getShelves: () => lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []),
-    getSteamPath: () => { const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; }, getEmulatorProgress: d.getAchievements,
+    getSteamPath: () => { if (d.getSteamPath) return d.getSteamPath() || ''; const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; }, getEmulatorProgress: d.getAchievements,
+    getRaShelfProgress: d.getRaShelfProgress,
     fileUrl: d.fileUrl, getCoverOptions: d.getCoverOptions, log: d.log, onEvent: event => {
       send('fork:achievementsChanged', { type: event.type });
       if (event.type === 'unlock' || event.type === 'complete') {
@@ -660,6 +723,14 @@ function init(d) {
   platformMeta.init(dataDir);
   news.init({ userDataDir: dataDir, log: d.log, fileUrl: d.fileUrl });
   saveVault.init({ userDataDir: dataDir, log: d.log });
+  collections = createCollectionsManager({
+    dataDir,
+    fileUrl: d.fileUrl,
+    openDialog: d.openDialog,
+    getWin: d.getWin,
+    invalidateRoots: d.invalidateRoots,
+    log: d.log
+  });
   activity.init({ userDataDir: dataDir, log: d.log, metaLookup });
   activity.load(d.loadHistory());
 
@@ -781,6 +852,8 @@ function startup(globalShortcut) {
 
 function stop() {
   if (achievements) achievements.stop();
+  clearTimeout(achievementsSyncTimer);
+  achievementsSyncTimer = null;
   clearActiveSession();
   for (const t of startupTimers) clearTimeout(t);
   startupTimers = [];

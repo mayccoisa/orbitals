@@ -135,6 +135,22 @@ function stripMarkup(str) {
     .trim();
 }
 
+function formatArticleBody(str) {
+  return decodeEntities(str)
+    .replace(/\{STEAM_CLAN_IMAGE\}\/[^\s"'<>\]]+/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|h[1-6]|blockquote|tr)>/gi, '\n\n')
+    .replace(/\[\/?(?:h[1-6]|list|quote|p)[^\]]*\]/gi, '\n\n')
+    .replace(/\[\*\]/gi, '\n- ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\[[^\]]+\]/g, ' ')
+    .split(/\r?\n/)
+    .map(line => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function extractImageFromItem(block) {
   const m1 = /<media:(?:content|thumbnail)[^>]+url=["']([^"']+)["']/i.exec(block);
   if (m1) return decodeEntities(m1[1]);
@@ -164,7 +180,9 @@ function parseRssXml(xml, feedMeta) {
     }
     const pubRaw = tag('pubDate') || tag('published') || tag('updated') || tag('dc:date');
     const dateMs = Date.parse(pubRaw) || Date.now();
+    const rawBody = tag('content:encoded') || tag('content') || tag('description') || tag('summary');
     const desc = stripMarkup(tag('description') || tag('summary') || tag('content:encoded') || tag('content'));
+    const body = formatArticleBody(rawBody);
     const image = extractImageFromItem(block);
     if (!title || !/^https?:\/\//i.test(link)) continue;
     items.push({
@@ -174,6 +192,7 @@ function parseRssXml(xml, feedMeta) {
       lang: feedMeta.lang,
       title: title.slice(0, 180),
       summary: desc.slice(0, 420),
+      body: (body || desc).slice(0, 15000),
       url: link,
       image,
       dateMs,
@@ -207,19 +226,22 @@ async function fetchSteamGameNews(steamGames = []) {
   await Promise.allSettled(picked.map(async g => {
     const appid = String(g.appid || '');
     if (!/^\d+$/.test(appid)) return;
-    const url = `https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${appid}&count=2&maxlength=420&format=json`;
+    const url = `https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${appid}&count=2&maxlength=0&format=json`;
     const txt = await fetchWithTimeout(url, 6000);
     const json = JSON.parse(txt);
     const list = (json && json.appnews && json.appnews.newsitems) || [];
     for (const it of list) {
       if (!it || !it.title || !it.url) continue;
+      const cleanSummary = stripMarkup(it.contents || '').slice(0, 420);
+      const fullBody = formatArticleBody(it.contents || '') || cleanSummary;
       out.push({
         id: `steam:${appid}:${it.gid || it.url}`,
         kind: 'game',
         source: it.feedlabel || 'Steam News',
         lang: 'en',
         title: stripMarkup(it.title).slice(0, 180),
-        summary: stripMarkup(it.contents || '').slice(0, 420),
+        summary: cleanSummary,
+        body: fullBody.slice(0, 15000),
         url: String(it.url),
         image: (g.art && (g.art.hero || g.art.front)) || '',
         dateMs: Number(it.date || 0) * 1000,
@@ -323,5 +345,6 @@ module.exports = {
   getNews,
   imageDir,
   parseRssXml,
-  stripMarkup
+  stripMarkup,
+  formatArticleBody
 };

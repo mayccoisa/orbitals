@@ -18,9 +18,9 @@
     const seen = new Set();
     const out = [];
     for (const sh of shelves || []) {
-      if (!sh || sh.id === 'home' || !Array.isArray(sh.games)) continue;
+      if (!sh || sh.id === 'home' || sh.id === 'all' || sh.isVirtualAll || !Array.isArray(sh.games)) continue;
       for (const g of sh.games) {
-        if (!g || !g.id || seen.has(g.id)) continue;
+        if (!g || !g.id || g.kind === 'random' || seen.has(g.id)) continue;
         seen.add(g.id);
         out.push({ game: g, shelf: g._realShelf || sh });
       }
@@ -98,15 +98,29 @@
     return !!(reduce || (b && (b.classList.contains('perf-low') || b.classList.contains('reduce-motion'))));
   };
 
-  const platLogoOf = sh => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh) : '');
+  const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
+  const META_ALIAS = { switch: 'sw', switch2: 'sw2', ps1: 'psx', gamecube: 'gc', genesis: 'megadrive', mame: 'arcade', xbox360: 'x360', uplay: 'ubisoft' };
+  function platMetaOf(metaAll, s) {
+    if (!metaAll || !s || !s.id) return {};
+    const id = String(s.id).toLowerCase();
+    return metaAll[s.id] || metaAll[id] || (META_ALIAS[id] && metaAll[META_ALIAS[id]]) || {};
+  }
+  function realArt(g) {
+    if (!g) return '';
+    if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.realArtOf) return root.FORK_LAZY_COVERS.realArtOf(g) || '';
+    const a = g.art || {}, inf = g.info || {};
+    return a.front || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || a.icon || '';
+  }
 
   function tileHtml(e, i) {
     const g = e.game;
-    const logo = platLogoOf(e.shelf);
+    const logo = platLogoOf(e.shelf, g);
+    const LAZY = root.FORK_LAZY_COVERS;
+    const real = LAZY && LAZY.realArtOf ? LAZY.realArtOf(g) : ((g.art && (g.art.front || g.art.hero || g.art.icon)) || '');
     return `<button type="button" class="fkh-tile" data-row="${i}" data-fx data-fx-group="content" data-fx-id="row-${esc(g.id)}"
       data-fx-hints="ok:Abrir jogo;x:Opções;y:Buscar" aria-label="${esc(g.title)}">
-      <span class="fk-game-cover-fallback" data-gen="1"><span>${esc(g.title)}</span></span>
+      ${real ? `<img src="${esc(real)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fk-game-cover-fallback" data-gen="1"><span>${esc(g.title)}</span></span>`}
       ${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}
     </button>`;
   }
@@ -114,7 +128,7 @@
   function shellHtml() {
     const tiles = st.row.map(tileHtml).join('');
     const libTile = `<button type="button" class="fkh-tile fkh-tile-lib" data-lib data-fx data-fx-group="content" data-fx-id="row-library"
-      data-fx-hints="ok:Abrir a Biblioteca;y:Buscar"><span>Biblioteca</span><small>${st.total} jogos</small></button>`;
+      data-fx-hints="ok:Abrir a Biblioteca;y:Buscar" aria-label="Biblioteca, ${st.total} jogos"><span>Biblioteca</span><small>${ico('game')}${st.total}</small></button>`;
     return `
       <div class="fkh-scroll">
         <section class="fkh-top">
@@ -211,8 +225,12 @@
       out.upcoming = p.upcoming;
     }).catch(err => console.warn('[fork:console-home] loja', err && err.message)));
     const pStats = (ctx.getPlatformStats && ctx.getPlatformStats()) || {};
-    out.plats = (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && Array.isArray(s.games) && s.games.length)
-      .sort((a, b) => ((pStats[b.id] && pStats[b.id].totalSec) || 0) - ((pStats[a.id] && pStats[a.id].totalSec) || 0));
+    const gStats = (ctx.getGameStats && ctx.getGameStats()) || {};
+    const platSource = ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []);
+    out.plats = (platSource || [])
+      .filter(s => s && s.id !== 'home' && s.id !== 'all' && !s.isVirtualAll && Array.isArray(s.games) && s.games.length)
+      .slice()
+      .sort((a, b) => ((pStats[b.id] && pStats[b.id].totalSec) || 0) - ((pStats[a.id] && pStats[a.id].totalSec) || 0) || b.games.length - a.games.length);
     await Promise.all(jobs);
     if (!st || st.token !== token) return;
     st.rails = out;
@@ -229,13 +247,31 @@
       const dt = n.dateMs ? ` · ${ico('calendar')}${esc(fmtWhen(n.dateMs))}` : '';
       return src + dt;
     };
+    const metaAll = (ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
     const html = [
       railHtml('news', 'Notícias', out.news, (n, i) => railItem('news', i, `${img(n.image, 'news')}<span class="fkh-ri-k">${newsKicker(n)}</span><span class="fkh-ri-t">${esc(n.title)}</span>`, 'Abrir Notícias', n.title)),
       dealsRail,
       railHtml('caps', 'Capturas recentes', out.caps, (c, i) => railItem('caps', i, img(c.thumbUrl || c.url, 'camera'), 'Ver capturas', c.gameTitle || c.title || 'Captura')),
       railHtml('plats', 'Suas plataformas', out.plats, (s, i) => {
         const logo = platLogoOf(s);
-        return railItem('plats', i, `<span class="fkh-ri-t">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt=""> ` : ''}${esc(platName(s))}</span><span class="fkh-ri-k">${s.games.length} jogos${pStats[s.id] && pStats[s.id].totalSec ? ` · ${ico('clock')}${esc(fmtDuration(pStats[s.id].totalSec))}` : ''}</span>`, 'Abrir a Biblioteca', platName(s));
+        const pm = platMetaOf(metaAll, s);
+        const withArt = (s.games || [])
+          .filter(g => g && g.kind !== 'random' && realArt(g))
+          .slice()
+          .sort((a, b) => ((gStats[b.id] && gStats[b.id].totalSec) || 0) - ((gStats[a.id] && gStats[a.id].totalSec) || 0) || ((gStats[b.id] && gStats[b.id].lastMs) || 0) - ((gStats[a.id] && gStats[a.id].lastMs) || 0));
+        const thumbs = withArt.slice(0, 3).map(realArt);
+        const heroBg = (withArt[0] && heroOf(ctx, withArt[0])) || thumbs[0] || '';
+        const bgGrad = pm.cardBg || 'linear-gradient(155deg, #1b2230 0%, #10131a 100%)';
+        let visual;
+        if (pm.cardArt) {
+          visual = `<span class="fkh-plat-hero fkh-plat-hero-art" style="background:${esc(bgGrad)}"><img class="fkh-plat-hero-img${pm.cardFit === 'contain' ? ' fit-contain' : ''}" src="${esc(pm.cardArt)}" alt="" loading="lazy" decoding="async"></span>`;
+        } else {
+          const stack = thumbs.length ? `<span class="fkh-plat-stack" aria-hidden="true">${thumbs.map((u, ti) => `<img class="fkh-plat-mini fkh-plat-mini-${ti}" src="${esc(u)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`).join('')}</span>` : '';
+          const logoCls = pm.logoDark && !heroBg && !pm.bgArt ? ' dark-ink' : '';
+          const dimImg = (pm.bgArt || heroBg) ? `<img class="fkh-plat-hero-dim" src="${esc(pm.bgArt || heroBg)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : '';
+          visual = `<span class="fkh-plat-hero" style="background:${esc(bgGrad)}">${dimImg}<span class="fkh-plat-hero-scrim" aria-hidden="true"></span><span class="fkh-plat-hero-brand">${logo ? `<img class="fkh-plat-hero-logo${logoCls}" src="${esc(logo)}" alt="" loading="lazy">` : ''}</span>${stack}</span>`;
+        }
+        return railItem('plats', i, `${visual}<span class="fkh-ri-t">${esc((pm && pm.name) || platName(s))}</span><span class="fkh-ri-k">${ico('game')}${s.games.length}${pStats[s.id] && pStats[s.id].totalSec ? ` · ${ico('clock')}${esc(fmtDuration(pStats[s.id].totalSec))}` : ''}</span>`, 'Abrir plataforma', platName(s));
       }),
       railHtml('upcoming', 'Em breve na Steam', out.upcoming, (d, i) => railItem('upcoming', i, `${img(d.image, 'store')}${upKicker(d) ? `<span class="fkh-ri-k">${ico('calendar')}${esc(upKicker(d))}</span>` : ''}<span class="fkh-ri-t">${esc(d.name)}</span>`, 'Abrir a Loja', d.name))
     ].join('');
@@ -250,9 +286,13 @@
     const it = st.rails && st.rails[rail] && st.rails[rail][Number(i)];
     if (rail === 'wish') { st.shell.goSection('store'); return; }
     if (!it) return;
-    if (rail === 'news') st.shell.goSection('news');
-    else if (rail === 'plats') st.shell.goSection('library');
-    else if (rail === 'caps') st.shell.openProfile('captures');
+    if (rail === 'news') {
+      if (st.shell.openNews) st.shell.openNews(it.id || it.url);
+      else st.shell.goSection('news');
+    } else if (rail === 'plats') {
+      if (st.shell.openLibraryPlatform) st.shell.openLibraryPlatform(it.id);
+      else st.shell.goSection('library');
+    } else if (rail === 'caps') st.shell.openProfile('captures');
     else if (rail === 'deals' || rail === 'upcoming') st.shell.goSection('store');
   }
 
@@ -312,7 +352,7 @@
       return 'bar';
     }
     if (act === 'x') { if (st.focusIdx != null && grp === 'content') activate(st.row[st.focusIdx], st.ctx); return true; }
-    if (act === 'y') { st.shell.goSection('library'); return true; }
+    if (act === 'y') { if (st.shell.openSearch) st.shell.openSearch(); return true; }
     if (act === 'ok') { if (f) f.click(); return true; }
     if (act === 'up' && grp === 'content') return 'bar';
     const moved = engine.handle(act);
