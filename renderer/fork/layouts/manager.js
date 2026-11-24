@@ -563,6 +563,7 @@ window.FORK_HUB = (() => {
       if (!sh || sh.id === 'home') continue;
       const g = (sh.games || []).find(x => x && x.id === gameId);
       if (g) {
+        if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(g, sh, makeContext());
         closeVisualOnly();
         bridge().launchGame(g, sh);
         return;
@@ -603,6 +604,7 @@ window.FORK_HUB = (() => {
       playSfx: name => bridge() && bridge().playSfx && bridge().playSfx(name),
       launchGame: (game, shelf) => {
         if (!bridge()) return;
+        if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(game, shelf, makeContext());
         closeVisualOnly();
         bridge().launchGame(game, shelf);
       },
@@ -928,7 +930,7 @@ window.FORK_HUB = (() => {
     }
 
     const k = e.key;
-    if (k === 'Home' || (e.ctrlKey && (k === 'g' || k === 'G'))) { e.preventDefault(); openGuide(); return true; }
+    if (k === 'Home' || k === 'F1' || (e.ctrlKey && (k === 'g' || k === 'G'))) { e.preventDefault(); openGuide(); return true; }
     if (k === 'l' || k === 'L') { e.preventDefault(); openLayoutSwitcher(); return true; }
     if (k === 's' || k === 'S') { e.preventDefault(); openTool('settings'); return true; }
     if (k === 'F11') { e.preventDefault(); if (window.boxshelf && window.boxshelf.toggleFullscreen) window.boxshelf.toggleFullscreen(); return true; }
@@ -1128,12 +1130,19 @@ window.FORK_HUB = (() => {
     consoleLoad = add('link', { rel: 'stylesheet', href: 'fork/theme/console.css' })
       .then(() => add('script', { src: 'fork/theme/focus-engine.js' }))
       .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-b.css' }))
+      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-collections.css' }))
+      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-launch.css' }))
       .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-game-overview.css' }))
       .then(() => add('script', { src: 'fork/theme/console-home.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-collections.js' }))
       .then(() => add('script', { src: 'fork/theme/console-library.js' }))
       .then(() => add('script', { src: 'fork/theme/console-game.js' }))
       .then(() => add('script', { src: 'fork/theme/console-game-overview.js' }))
       .then(() => add('script', { src: 'fork/theme/console-notifications.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-search.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-profile.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-news.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-launch.js' }))
       .then(() => add('script', { src: 'fork/theme/console.js' }))
       .catch(err => { consoleLoad = null; console.warn('[fork:theme] tema Console não carregou:', err.message); throw err; });
     return consoleLoad;
@@ -1143,13 +1152,79 @@ window.FORK_HUB = (() => {
     return activeTheme === 'console' && !getTopModal() && !switcherEl && !!(window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted());
   }
 
-  // Teclado no tema Console: Q/E = LB/RB, Z/C = LT/RT, V = View (Perfil), H = Home (Guia), X e Y = X e Y.
+  // Teclado no tema Console: Q/E = LB/RB, Z/C = LT/RT, V = View (Perfil), Home/G/F1/H/P = Guia, X e Y = X e Y.
   const CONSOLE_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'ok', ' ': 'ok', Escape: 'back', Backspace: 'back',
-    q: 'lb', e: 'rb', z: 'lt', c: 'rt', v: 'view', h: 'home', x: 'x', y: 'y' };
+    q: 'lb', e: 'rb', z: 'lt', c: 'rt', v: 'view', h: 'home', g: 'home', p: 'home', Home: 'home', F1: 'home', x: 'x', y: 'y', '/': 'search' };
   function consoleKey(e) {
+    const typing = isEditableControl(document.activeElement);
+    const searchMod = window.FORK_CONSOLE_SEARCH;
+    const searchOpen = !!(searchMod && searchMod.isOpen && searchMod.isOpen());
+    if (typing) {
+      if (e.key === 'Escape') {
+        document.activeElement.blur();
+        e.preventDefault();
+        return true;
+      }
+      if (e.key === 'ArrowDown' && document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('fkc-search-input')) {
+        document.activeElement.blur();
+        e.preventDefault();
+        if (window.FORK_CONSOLE) window.FORK_CONSOLE.handle('rb');
+        return true;
+      }
+      if (e.key === 'Home' || e.key === 'F1' || (e.ctrlKey && (e.key === 'g' || e.key === 'G'))) {
+        e.preventDefault();
+        if (!e.repeat) window.FORK_CONSOLE.handle('home');
+        return true;
+      }
+      return true;
+    }
+    if (e.ctrlKey && (e.key === 'g' || e.key === 'G')) {
+      e.preventDefault();
+      if (!e.repeat) window.FORK_CONSOLE.handle('home');
+      return true;
+    }
+    if (e.key === 'F11') {
+      e.preventDefault();
+      if (!e.repeat && window.boxshelf && window.boxshelf.toggleFullscreen) window.boxshelf.toggleFullscreen();
+      return true;
+    }
+    if (searchOpen) {
+      if ((e.ctrlKey && (e.key === 'f' || e.key === 'F')) || e.key === '/') {
+        e.preventDefault();
+        searchMod.focusInput();
+        return true;
+      }
+      if (e.key === 'Home' || e.key === 'F1') {
+        e.preventDefault();
+        if (!e.repeat) window.FORK_CONSOLE.handle('home');
+        return true;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) window.FORK_CONSOLE.handle('back');
+        return true;
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        searchMod.backspace();
+        return true;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        searchMod.typeChar(e.key);
+        return true;
+      }
+    }
+    if (e.ctrlKey && (e.key === 'f' || e.key === 'F')) {
+      e.preventDefault();
+      if (!e.repeat) window.FORK_CONSOLE.handle('search');
+      return true;
+    }
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const act = (!e.ctrlKey && !e.metaKey && !e.altKey) ? CONSOLE_KEYS[key] : null;
+    if (!act) return true;
     e.preventDefault();
-    const act = CONSOLE_KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-    if (!act || (e.repeat && !/^Arrow/.test(e.key))) return true;
+    if (e.repeat && !/^Arrow/.test(e.key)) return true;
     window.FORK_CONSOLE.handle(act);
     return true;
   }
@@ -1179,6 +1254,7 @@ window.FORK_HUB = (() => {
     padCooldownUntil = Math.max(padCooldownUntil, performance.now() + 300);
     if (id === 'padrao') {
       activeTheme = 'padrao';
+      if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setThemeActive(false);
       if (window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.unmount();
       const el = hubEl();
       if (activeMode === 'shelf3d') closeVisualOnly();
@@ -1189,6 +1265,7 @@ window.FORK_HUB = (() => {
     return loadConsole().then(() => {
       if (stale()) return activeTheme;
       activeTheme = 'console';
+      if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setThemeActive(true);
       if (window.FORK_LAYOUT_PLATFORM_HUB) window.FORK_LAYOUT_PLATFORM_HUB.unmount();
       if (window.FORK_LAYOUT_RECOMP_HUB) window.FORK_LAYOUT_RECOMP_HUB.unmount();
       const el = hubEl();

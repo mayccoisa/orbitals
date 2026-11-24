@@ -2,6 +2,24 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.6.2] · 2026-11-24
+
+### Coleções na Biblioteca e Capas Customizadas (`1:1`)
+- **Nova aba Coleções em Biblioteca (`LT / RT`):** organize jogos por **Gênero**, **Franquia** ou **Personalizada**, com cards `1:1` exibindo tag, ícone representante de jogo e visão interna dedicada com acesso direto ao perfil de cada jogo.
+- **4 Coleções e Capas Prontas na Primeira Abertura:** modelos prontos com artes `1:1` e sugestão automática de jogos da biblioteca para **Jogos de luta**, **RPGs**, **Corridas** e **Resident Evil** (coleção por franquia).
+- **Criação, Edição e Capa Customizada:** modal completo para escolher modelos prontos, carregar capa customizada do PC (`Preencher` / `Ajustar`), gerenciar jogos da coleção e aplicar o padrão documentado na skill `.claude/skills/capas-colecoes/SKILL.md`.
+
+### Tela de Carregamento e Inicialização do Jogo no Modo Console
+- **Visual nativo para TV no tema Console:** ao iniciar qualquer jogo com o tema Console ativo, substitui a tela antiga de caixas 3D por um palco limpo com pôster plano `3:4`, arte hero desfocada, pílula com logo da plataforma, barra de progressão, trilha de 3 etapas e avisos traduzidos em PT-BR (mantendo compatibilidade integral com `watchCancel` e retorno ao hub).
+
+### Busca Global, Tela de Perfil e Notícias Master-Detail
+- **Busca Global (`Y`, Lupa, `/` ou `Ctrl+F`):** teclado virtual `6x6` e digitação direta isolada para localizar títulos em toda a biblioteca com sugestões de recentes e favoritos.
+- **Tela dedicada de Perfil (`View` ou avatar):** nova 1ª aba *Perfil* antes de *Conquistas* com 4 KPIs (títulos com ícone no topo), nível do jogador, atalhos para as abas e faixa *Mais jogados*.
+- **Notícias em Master-Detail e "Suas plataformas":** leitura imediata de matérias completas à direita na aba *Notícias* e cards hero na Home com leque de capas e logos reais abrindo a plataforma na Biblioteca.
+
+### Ajustes Visuais, Botão Guia, Conquistas por Raridade e Notificações
+- **Botão Guia visível no topo + atalhos (`Home` / `G` / `F1` / `H` / `P` / `Ctrl+G`)**, ícone de jogo em todos os contadores no lugar de "N jogos", gaveta de notificações sobreposta sem empurrar a grade nem exibir borda lateral esquerda, e **Conquistas por raridade** (*Platina*, *Ouro*, *Prata*, *Bronze* em lista vertical estilo Aniki ReMake) com sincronização automática Steam, RPCS3, Xenia e RetroAchievements.
+
 ## [1.6.1] · 2026-11-24
 
 ### Hierarquia Visual e Acabamento do Modo Console

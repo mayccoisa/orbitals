@@ -42,7 +42,8 @@ test('LB/RB: cinco paradas em ciclo, com o Perfil por último', () => {
   assert.deepEqual(seen, ['library', 'news', 'store', 'profile', 'home']);
   assert.equal(cycle(stops, 'home', -1), 'profile');
   const tabs = sandbox.window.FORK_CONSOLE.PROFILE_TABS.map(t => t.label);
-  assert.deepEqual([...tabs], ['Conquistas', 'Capturas', 'Atividade', 'Cofre de saves']);
+  assert.deepEqual([...tabs], ['Perfil', 'Conquistas', 'Capturas', 'Atividade', 'Cofre de saves']);
+  assert.equal(sandbox.window.FORK_CONSOLE.getTab(), 'overview', 'Perfil começa na aba dedicada antes de Conquistas');
 });
 
 test('foco espacial: escolhe o vizinho à frente e mais alinhado', () => {
@@ -98,11 +99,11 @@ test('Padrão: nada do motor de foco é carregado; Console carrega só os arquiv
 
   const c = loadManager();
   await c.hub.setTheme('console', false);
-  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-home.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-notifications.js', 'fork/theme/console.js']);
+  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-notifications.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-news.js', 'fork/theme/console-launch.js', 'fork/theme/console.js']);
 });
 
 test('Console: nenhum módulo do tema lê o controle ou o teclado por fora do roteador', () => {
-  for (const f of ['renderer/fork/theme/console.js', 'renderer/fork/theme/focus-engine.js', 'renderer/fork/theme/console-home.js', 'renderer/fork/theme/console-library.js', 'renderer/fork/theme/console-game.js', 'renderer/fork/theme/console-game-overview.js', 'renderer/fork/theme/console-notifications.js']) {
+  for (const f of ['renderer/fork/theme/console.js', 'renderer/fork/theme/focus-engine.js', 'renderer/fork/theme/console-home.js', 'renderer/fork/theme/console-collections.js', 'renderer/fork/theme/console-library.js', 'renderer/fork/theme/console-game.js', 'renderer/fork/theme/console-game-overview.js', 'renderer/fork/theme/console-notifications.js', 'renderer/fork/theme/console-search.js', 'renderer/fork/theme/console-profile.js', 'renderer/fork/theme/console-news.js', 'renderer/fork/theme/console-launch.js']) {
     const src = read(f).replace(/\/\/[^\n]*/g, '');
     assert.ok(!/getGamepads|addEventListener\(\s*['"](keydown|keyup|gamepadconnected)/.test(src), f);
   }
@@ -186,4 +187,170 @@ test('foco: na barra, esquerda e direita ficam na barra; só baixo desce ao cont
   assert.equal(pickMove(rects[2], rects, groups, 'right', 'bar', lock), -1, 'fim da barra não sai dela');
   // fora da barra segue só a geometria
   assert.equal(pickMove(rects[3], rects, groups, 'up', 'row-recent', lock), 0);
+});
+
+test('teclado Console e notificações: Home/F1/G acionam o Guia e camadas de topo recebem Voltar', async () => {
+  let guideCalls = 0;
+  let lastAction = '';
+  const mounts = [];
+  const hubEl = { classList: { _s: new Set(['open']), contains(c) { return this._s.has(c); }, add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); } }, innerHTML: '', setAttribute() {}, querySelector() { return null; } };
+  const sandbox = {
+    console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    document: { body: { contains: () => true, appendChild() {} }, activeElement: null, getElementById: id => (id === 'forkHub' ? hubEl : null), querySelectorAll: () => [], addEventListener: () => {} }
+  };
+  sandbox.window = sandbox;
+  sandbox.window.BS_FORK_BRIDGE = { getShelves: () => [], playSfx: () => {}, openGuide: () => { guideCalls++; } };
+  sandbox.window.FORK_FOCUS = {};
+  sandbox.window.FORK_CONSOLE = { isMounted: () => true, mount: () => mounts.push('mount'), unmount() {}, handle: act => { lastAction = act; } };
+  vm.runInNewContext(read('renderer/fork/layouts/manager.js'), sandbox);
+  await sandbox.window.FORK_HUB.setTheme('console', false);
+  for (const keyName of ['Home', 'F1', 'g', 'h', 'p']) {
+    lastAction = '';
+    const ev = { key: keyName, repeat: false, ctrlKey: false, preventDefault() {} };
+    sandbox.window.FORK_HUB.key(ev);
+    assert.equal(lastAction, 'home', `${keyName} deve mapear para home`);
+  }
+  const ctrlG = { key: 'G', repeat: false, ctrlKey: true, preventDefault() {} };
+  lastAction = '';
+  sandbox.window.FORK_HUB.key(ctrlG);
+  assert.equal(lastAction, 'home', 'Ctrl+G deve mapear para home');
+
+  const conSrc = read('renderer/fork/theme/console.js');
+  assert.match(conSrc, /if \(layerOpen\(\)\)/, 'camadas de topo (game e notifications) devem receber back antes da barra');
+  assert.match(conSrc, /data-tool="guide"/, 'barra do Console expõe botão visível para o Menu Guia');
+  assert.equal(guideCalls, 0);
+});
+
+test('Busca global (Y / Ctrl+F / /): ranqueia resultados e isola digitação no manager', async () => {
+  const searchMod = require('../../renderer/fork/theme/console-search');
+  const entries = [
+    { game: { id: 'pc:gow', title: 'God of War', lastPlayed: 1700 }, shelf: { id: 'pc', name: 'Steam' } },
+    { game: { id: 'pc:cp', title: 'Cyberpunk 2077', lastPlayed: 0 }, shelf: { id: 'pc', name: 'Steam' } },
+    { game: { id: 'ps2:gow2', title: 'God of War II', lastPlayed: 2500 }, shelf: { id: 'ps2', name: 'PS2' } },
+    { game: { id: 'sw:zelda', title: 'The Legend of Zelda: Breath of the Wild', lastPlayed: 0 }, shelf: { id: 'sw', name: 'Switch' } }
+  ];
+  const emptyRes = searchMod.searchGames(entries, '', {}, ['pc:cp']);
+  assert.equal(emptyRes.emptyQuery, true);
+  assert.deepEqual(emptyRes.items.map(x => x.game.id), ['ps2:gow2', 'pc:gow', 'pc:cp']);
+
+  const qRes = searchMod.searchGames(entries, 'god of war');
+  assert.equal(qRes.emptyQuery, false);
+  assert.equal(qRes.items[0].game.id, 'pc:gow', 'match exato ranqueia antes de prefixo');
+  assert.equal(qRes.items[1].game.id, 'ps2:gow2');
+
+  const qPartial = searchMod.searchGames(entries, 'zelda breath');
+  assert.equal(qPartial.items.length, 1);
+  assert.equal(qPartial.items[0].game.id, 'sw:zelda');
+
+  // Manager roteia Y / Ctrl+F / / e protege digitação com busca aberta
+  const actions = [];
+  const typed = [];
+  let backs = 0;
+  let focusedInp = 0;
+  let searchIsOpen = false;
+  const hubEl = { classList: { _s: new Set(['open']), contains(c) { return this._s.has(c); }, add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); } }, innerHTML: '', setAttribute() {}, querySelector() { return null; } };
+  const sandbox = {
+    console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    document: { body: { contains: () => true, appendChild() {} }, activeElement: null, getElementById: id => (id === 'forkHub' ? hubEl : null), querySelectorAll: () => [], addEventListener: () => {} }
+  };
+  sandbox.window = sandbox;
+  sandbox.window.BS_FORK_BRIDGE = { getShelves: () => [], playSfx: () => {}, openGuide: () => {} };
+  sandbox.window.FORK_FOCUS = {};
+  sandbox.window.FORK_CONSOLE = {
+    isMounted: () => true,
+    mount() {},
+    unmount() {},
+    handle: act => { actions.push(act); return true; },
+    refreshLibrary: () => {}
+  };
+  sandbox.window.FORK_CONSOLE_SEARCH = {
+    isOpen: () => searchIsOpen,
+    typeChar: ch => { typed.push(ch); return true; },
+    backspace: () => { backs++; return true; },
+    focusInput: () => { focusedInp++; return true; }
+  };
+  vm.runInNewContext(read('renderer/fork/layouts/manager.js'), sandbox);
+  await sandbox.window.FORK_HUB.setTheme('console', false);
+
+  const keyEvt = (key, extra = {}) => ({ key, repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault() {}, ...extra });
+
+  sandbox.window.FORK_HUB.key(keyEvt('y'));
+  sandbox.window.FORK_HUB.key(keyEvt('/'));
+  sandbox.window.FORK_HUB.key(keyEvt('f', { ctrlKey: true }));
+  assert.deepEqual(actions, ['y', 'search', 'search']);
+
+  actions.length = 0;
+  searchIsOpen = true;
+  sandbox.window.FORK_HUB.key(keyEvt('g'));
+  sandbox.window.FORK_HUB.key(keyEvt('q'));
+  sandbox.window.FORK_HUB.key(keyEvt(' '));
+  sandbox.window.FORK_HUB.key(keyEvt('Backspace'));
+  sandbox.window.FORK_HUB.key(keyEvt('/'));
+  sandbox.window.FORK_HUB.key(keyEvt('F1'));
+  sandbox.window.FORK_HUB.key(keyEvt('Escape'));
+  assert.deepEqual(typed, ['g', 'q', ' '], 'com busca aberta, g/q/Espaço digitam em vez de trocar aba ou abrir Guia');
+  assert.equal(backs, 1);
+  assert.equal(focusedInp, 1);
+  assert.deepEqual(actions, ['home', 'back'], 'F1 ainda abre o Guia e Escape fecha a busca');
+});
+
+test('Perfil dedicado, Notícias Master-Detail e atalho de plataforma expostos corretamente', () => {
+  const profileMod = require('../../renderer/fork/theme/console-profile');
+  const starter = profileMod.computeRank(0, 0);
+  const explorer = profileMod.computeRank(360000, 120);
+  assert.equal(starter.level, 1);
+  assert.equal(starter.title, 'Iniciante');
+  assert.ok(explorer.level >= 8 && explorer.title === 'Explorador');
+
+  const newsMod = require('../../renderer/fork/theme/console-news');
+  const libIdx = {
+    byId: new Map([['pc:steam-1091500', { game: { id: 'pc:steam-1091500', title: 'Cyberpunk 2077' }, shelf: { id: 'pc' } }]]),
+    byTitle: new Map([['hades', { game: { id: 'pc:hades', title: 'Hades' }, shelf: { id: 'pc' } }]])
+  };
+  const items = [
+    { id: '1', kind: 'rss', title: 'Patch de Cyberpunk', appid: '1091500', dateMs: 1000 },
+    { id: '2', kind: 'rss', title: 'Notícia geral', dateMs: 3000 },
+    { id: '3', kind: 'game', title: 'Update do Hades', gameTitle: 'Hades', dateMs: 2000 }
+  ];
+  assert.deepEqual(newsMod.filterItems(items, 'all', libIdx).map(x => x.id), ['2', '3', '1']);
+  assert.deepEqual(newsMod.filterItems(items, 'mine', libIdx).map(x => x.id), ['3', '1']);
+  assert.deepEqual(newsMod.filterItems(items, 'rss', libIdx).map(x => x.id), ['2', '1']);
+
+  const libMod = require('../../renderer/fork/theme/console-library');
+  assert.equal(typeof libMod.openPlatform, 'function');
+
+  const homeSrc = read('renderer/fork/theme/console-home.js');
+  assert.match(homeSrc, /openLibraryPlatform/);
+  assert.match(homeSrc, /openNews/);
+  assert.match(homeSrc, /openSearch/);
+});
+
+test('Console Launch: tradução PT-BR, etapas de progresso e modelo do jogo', () => {
+  const launchMod = require('../../renderer/fork/theme/console-launch');
+  assert.equal(launchMod.translateLaunchStatus('Starting through Steam'), 'Acionando Steam e aguardando janela...');
+  assert.equal(launchMod.translateLaunchStatus('Starting PCSX2'), 'Iniciando PCSX2...');
+  assert.equal(launchMod.translateLaunchStatus("Couldn't start: missing exe"), 'Não foi possível iniciar: missing exe');
+
+  const prep = launchMod.computeStepState('prep');
+  assert.equal(prep.pct, 24);
+  assert.equal(prep.steps[0].state, 'active');
+
+  const winState = launchMod.computeStepState('window');
+  assert.equal(winState.pct, 86);
+  assert.deepEqual(winState.steps.map(s => s.state), ['done', 'done', 'active']);
+
+  const model = launchMod.buildLaunchModel(
+    { id: 'pc:re4', title: 'Resident Evil 4', art: { front: 'bsfile://re4.jpg', hero: 'bsfile://re4-hero.jpg' } },
+    { id: 'steam', name: 'Steam' },
+    { 'pc:re4': { totalSec: 7200 } }
+  );
+  assert.equal(model.title, 'Resident Evil 4');
+  assert.equal(model.platName, 'Steam');
+  assert.equal(model.posterUrl, 'bsfile://re4.jpg');
+  assert.equal(model.backdropUrl, 'bsfile://re4-hero.jpg');
+  assert.equal(model.hoursLabel, '2,0 h jogadas');
 });

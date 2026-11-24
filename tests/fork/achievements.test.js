@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
-const { createAchievementsManager, cleanSettings, stats } = require('../../main/fork/achievements');
+const { createAchievementsManager, cleanSettings, stats, classifyRarity, rarityCounts } = require('../../main/fork/achievements');
 const { createCoverResolver } = require('../../main/fork/achievement-covers');
 const fixture = require('../fixtures/achievements/catalog.json');
 
@@ -92,4 +92,86 @@ test('Appearance values are bounded and the sounds are bundled with Orbitals', a
     assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
     assert.ok(bytes.length > 200000);
   }
+});
+
+test('syncLibrary descobre jogos do appcache Steam, emuladores locais (PS3/X360) e RA com progresso', async t => {
+  const dir = await temp(t), steam = path.join(dir, 'steam');
+  await fs.mkdir(path.join(steam, 'config'), { recursive: true });
+  await fs.mkdir(path.join(steam, 'appcache', 'stats'), { recursive: true });
+  await fs.writeFile(path.join(steam, 'config', 'loginusers.vdf'), '"users" { "76561197960265729" { "MostRecent" "1" } }');
+  await fs.writeFile(path.join(steam, 'appcache/stats/UserGameStatsSchema_202.bin'), binary({
+    '202': { gamename: 'Legado Estelar', stats: { '1': { bits: { '0': { name: 'START', display: { name: { english: 'Start' }, desc: { english: 'Begin' } } } } } } }
+  }));
+  await fs.writeFile(path.join(steam, 'appcache/stats/UserGameStats_1_202.bin'), binary({ cache: { '1': { data: 1, AchievementTimes: { '0': 1795200000 } } } }));
+  const manager = createAchievementsManager({
+    dataDir: path.join(dir, 'orbitals'),
+    getSteamPath: () => steam,
+    getShelves: () => [
+      { id: 'ps3', games: [{ id: 'ps3:demons', kind: 'rom', title: "Demon's Souls", file: 'demons.iso' }] },
+      { id: 'snes', games: [{ id: 'snes:chrono', kind: 'rom', title: 'Chrono Trigger', file: 'chrono.sfc' }, { id: 'snes:zero', kind: 'rom', title: 'Sem Progresso', file: 'zero.sfc' }] }
+    ],
+    getEmulatorProgress: async ({ systemId }) => ({
+      gameId: systemId === 'ps3' ? 'NPUB30910' : 'ra-1',
+      total: 1,
+      achievements: [{ id: 'A1', title: 'Troféu Local', desc: 'Conquistado', earned: true, date: 1795200000 }]
+    }),
+    getRaShelfProgress: async () => ({ 'Chrono Trigger': { id: 'ra-1', earned: 1, total: 10 }, 'Sem Progresso': { id: 'ra-2', earned: 0, total: 10 } })
+  });
+  const res = await manager.syncLibrary();
+  assert.equal(res.updated, 3);
+  const listed = await manager.list();
+  assert.equal(listed.summary.games, 3);
+  assert.ok(listed.items.some(g => g.title === 'Legado Estelar' && g.earned === 1));
+  assert.ok(listed.items.some(g => g.provider === 'RPCS3' && g.title === "Demon's Souls"));
+  assert.ok(listed.items.some(g => g.provider === 'RetroAchievements' && g.title === 'Chrono Trigger'));
+  assert.ok(!listed.items.some(g => g.title === 'Sem Progresso'));
+});
+
+test('raridade por faixas (Platina, Ouro, Prata, Bronze): contabiliza sumário e filtra no jogo', async t => {
+  assert.equal(classifyRarity({ rarity: 2.5 }), 'gold');
+  assert.equal(classifyRarity({ rarity: 18 }), 'silver');
+  assert.equal(classifyRarity({ rarity: 54 }), 'bronze');
+  assert.equal(classifyRarity({ points: 60 }), 'gold');
+
+  const dir = await temp(t);
+  await fs.writeFile(path.join(dir, 'achievements.json'), JSON.stringify({
+    version: 1,
+    games: [
+      {
+        key: 'steam:999', provider: 'Steam', providerGameId: '999', title: 'Coleção Completa',
+        total: 3, updatedAt: 1795200000000,
+        achievements: [
+          { id: 'A1', name: 'Ouro', unlocked: true, rarity: 4.5 },
+          { id: 'A2', name: 'Prata', unlocked: true, rarity: 19.0 },
+          { id: 'A3', name: 'Bronze', unlocked: true, rarity: 72.0 }
+        ]
+      },
+      {
+        key: 'steam:998', provider: 'Steam', providerGameId: '998', title: 'Em Progresso',
+        total: 2, updatedAt: 1795100000000,
+        achievements: [
+          { id: 'B1', name: 'Ouro Travado', unlocked: false, rarity: 3.1 },
+          { id: 'B2', name: 'Bronze Ganho', unlocked: true, rarity: 65.0 }
+        ]
+      }
+    ]
+  }));
+
+  const manager = createAchievementsManager({ dataDir: dir });
+  const listed = await manager.list();
+  assert.deepEqual(listed.summary.tiers, { platinum: 1, gold: 1, silver: 1, bronze: 2 });
+  assert.equal(listed.items[0].tiers.platinum, 1);
+
+  const onlyGold = await manager.game('steam:999', { tier: 'gold' });
+  assert.equal(onlyGold.count, 1);
+  assert.equal(onlyGold.achievements[0].name, 'Ouro');
+
+  const counts = rarityCounts({
+    total: 2,
+    achievements: [
+      { id: 'B1', unlocked: false, rarity: 3.1 },
+      { id: 'B2', unlocked: true, rarity: 65.0 }
+    ]
+  });
+  assert.deepEqual(counts, { platinum: 0, gold: 0, silver: 0, bronze: 1, totalGold: 1, totalSilver: 0, totalBronze: 1 });
 });

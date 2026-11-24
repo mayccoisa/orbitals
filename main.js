@@ -3189,6 +3189,8 @@ handle('history:clear', () => { const h = loadHistory(); for (const k of Object.
 fork.init({
   getCoverOptions: game => pccovers.options(game), // [FORK] Shared Orbitals cover bank
   getAchievements: queryGameAchievements, // [FORK]
+  getRaShelfProgress: (systemId, titles) => ra.shelfProgress(systemId, titles), // [FORK]
+  getSteamPath: () => (cfg && cfg.steam ? (steamMain || steamRoot(cfg.steam.path) || cfg.steam.path || '') : ''), // [FORK]
   app, handle, shell, openDialog, log, fileUrl, loadHistory, padwatch, homemenu, pcgames,
   appRoot: () => paths.appRoot(),
   isGameRunning: () => launcher.isRunning(),

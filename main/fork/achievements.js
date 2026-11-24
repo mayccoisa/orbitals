@@ -38,6 +38,30 @@ function stats(game) {
   const complete = total > 0 && earned === total && game.achievements.length >= total;
   return { total, earned, complete, percent: total ? Math.min(100, Math.floor(earned / total * 100)) : 0 };
 }
+function classifyRarity(a) {
+  if (!a) return 'bronze';
+  const r = a.rarity == null ? null : Number(a.rarity);
+  if (r != null && Number.isFinite(r)) {
+    if (r < 10) return 'gold';
+    if (r < 30) return 'silver';
+    return 'bronze';
+  }
+  const pts = Number(a.points) || 0;
+  if (pts >= 50) return 'gold';
+  if (pts >= 20) return 'silver';
+  return 'bronze';
+}
+function rarityCounts(game) {
+  const list = Array.isArray(game && game.achievements) ? game.achievements : [];
+  const out = { platinum: stats(game).complete ? 1 : 0, gold: 0, silver: 0, bronze: 0, totalGold: 0, totalSilver: 0, totalBronze: 0 };
+  for (const a of list) {
+    const t = classifyRarity(a);
+    if (t === 'gold') { out.totalGold++; if (a.unlocked) out.gold++; }
+    else if (t === 'silver') { out.totalSilver++; if (a.unlocked) out.silver++; }
+    else { out.totalBronze++; if (a.unlocked) out.bronze++; }
+  }
+  return out;
+}
 function worker(task) {
   return new Promise((resolve, reject) => {
     const thread = new Worker(path.join(__dirname, 'achievements-worker.js'), { workerData: task });
@@ -48,7 +72,7 @@ function worker(task) {
   });
 }
 
-function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getEmulatorProgress = null, getCoverOptions = null, fileUrl = p => p, log = () => {}, onEvent = () => {} }) {
+function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, log = () => {}, onEvent = () => {} }) {
   const stateFile = path.join(dataDir, 'achievements.json');
   const settingsFile = path.join(dataDir, 'achievements-settings.json');
   const artDir = path.join(dataDir, 'achievement-art');
@@ -90,7 +114,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   async function publicGame(g) {
     const match = libraryMatch(g);
     const cover = await covers.resolve(g, match && match.item);
-    return { key: g.key, libraryId: match ? match.item.id : null, title: g.title, provider: g.provider, ...stats(g),
+    return { key: g.key, libraryId: match ? match.item.id : null, title: g.title, provider: g.provider, ...stats(g), tiers: rarityCounts(g),
       updatedAt: g.updatedAt, cover: cover || '',
       tracking: g.provider === 'Steam' && g.accountId ? 'local-steam' : 'imported' };
   }
@@ -118,8 +142,12 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     await load();
     const query = text(options.search, 200).toLocaleLowerCase('pt-BR');
     let items = [...games.values()].filter(g => (!settings.providers.length || settings.providers.includes(g.provider)) && (!options.provider || options.provider === g.provider));
-    const summary = { games: items.length, earned: 0, total: 0, completed: 0 };
-    for (const g of items) { const s = stats(g); summary.earned += s.earned; summary.total += s.total; summary.completed += Number(s.complete); }
+    const summary = { games: items.length, earned: 0, total: 0, completed: 0, tiers: { platinum: 0, gold: 0, silver: 0, bronze: 0 } };
+    for (const g of items) {
+      const s = stats(g); const rc = rarityCounts(g);
+      summary.earned += s.earned; summary.total += s.total; summary.completed += Number(s.complete);
+      summary.tiers.platinum += rc.platinum; summary.tiers.gold += rc.gold; summary.tiers.silver += rc.silver; summary.tiers.bronze += rc.bronze;
+    }
     items = items.filter(g => (!query || g.title.toLocaleLowerCase('pt-BR').includes(query)) && (options.status !== 'completed' || stats(g).complete) && (options.status !== 'progress' || !stats(g).complete && stats(g).earned > 0));
     items.sort((a, b) => options.sort === 'name' ? a.title.localeCompare(b.title, 'pt-BR') : options.sort === 'progress' ? stats(b).percent - stats(a).percent : (b.updatedAt || 0) - (a.updatedAt || 0));
     const page = Math.max(0, Math.floor(Number(options.page) || 0));
@@ -134,7 +162,8 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     items = items.filter(a => (!query || `${a.name} ${a.description}`.toLocaleLowerCase('pt-BR').includes(query)) &&
       (options.status !== 'unlocked' || a.unlocked) && (options.status !== 'locked' || !a.unlocked) &&
       (options.status !== 'secret' || a.hidden) && (!options.category || a.category === options.category) &&
-      (!options.rareOnly || (a.rarity != null && a.rarity < 10)));
+      (!options.rareOnly || (a.rarity != null && a.rarity < 10)) &&
+      (!options.tier || classifyRarity(a) === options.tier));
     items.sort((a, b) => options.sort === 'name' ? a.name.localeCompare(b.name, 'pt-BR') : options.sort === 'rarity' ? (a.rarity ?? 101) - (b.rarity ?? 101) : (b.unlockedAt || 0) - (a.unlockedAt || 0));
     const page = Math.max(0, Math.floor(Number(options.page) || 0));
     const selected = items.slice(page * 40, page * 40 + 40);
@@ -180,39 +209,82 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   }
   async function refreshGame(id) {
     await load();
-    let g = findGame(text(id, 300));
+    const rawId = text(id, 300);
+    let g = findGame(rawId);
     let match = g && libraryMatch(g);
-    if (!match) for (const shelf of getShelves() || []) { const item = (shelf.games || []).find(item => item.id === id); if (item) { match = { item, shelf }; break; } }
-    const appId = g && g.provider === 'Steam' ? g.providerGameId : match && (match.item.appid || ((match.item.id || '').match(/steam[-_:](\d+)/i) || [])[1]);
+    if (!match) for (const shelf of getShelves() || []) { const item = (shelf.games || []).find(item => item.id === rawId); if (item) { match = { item, shelf }; break; } }
+    const directAppId = ((rawId.match(/^(?:Steam:|pc:steam[-_:]?)(\d+)$/i) || [])[1]) || '';
+    const appId = g && g.provider === 'Steam' ? g.providerGameId : (match && (match.item.appid || ((match.item.id || '').match(/steam[-_:](\d+)/i) || [])[1])) || directAppId;
     if (appId && /^\d+$/.test(String(appId))) {
       const native = await worker({ task: 'catalog', root: getSteamPath(), appId: String(appId) });
       const key = `Steam:${appId}`;
       const previous = new Map((g && g.achievements || []).map(a => [a.id, a]));
       const achievements = native.achievements.map(normalizeAchievement);
       for (const achievement of achievements) { const old = previous.get(achievement.id); if (old && old.unlocked) { achievement.unlocked = true; achievement.unlockedAt = old.unlockedAt || achievement.unlockedAt; } }
-      games.set(key, { ...(g || {}), key, provider: 'Steam', providerGameId: String(appId), libraryId: match ? match.item.id : null, title: match ? match.item.title : g.title, accountId: native.accountId, achievements, total: achievements.length, updatedAt: Date.now() });
+      if (!match && !g && !achievements.length) return null;
+      const resolvedTitle = (match && match.item.title) || (g && g.title) || native.gameName || `Steam ${appId}`;
+      games.set(key, { ...(g || {}), key, provider: 'Steam', providerGameId: String(appId), libraryId: match ? match.item.id : (g && g.libraryId) || null, title: resolvedTitle, accountId: native.accountId, achievements, total: achievements.length, updatedAt: Date.now() });
       await persist(); onEvent({ type: 'changed' }); return game(key);
     }
-    if (!match || match.item.kind !== 'rom' || !getEmulatorProgress) return game(id);
+    if (!match || match.item.kind !== 'rom' || !getEmulatorProgress) return game(rawId);
     const raw = await getEmulatorProgress({ systemId: match.shelf.id, title: match.item.title, titleId: match.item.titleId, file: match.item.file, force: true });
-    if (!raw || !Array.isArray(raw.achievements)) return game(id);
+    if (!raw || !Array.isArray(raw.achievements)) return game(rawId);
     const provider = match.shelf.id === 'x360' ? 'Xenia' : match.shelf.id === 'ps3' ? 'RPCS3' : 'RetroAchievements';
-    const key = g ? g.key : `${provider}:${id}`;
+    const key = g ? g.key : `${provider}:${rawId}`;
     const previous = new Map((g && g.achievements || []).map(a => [a.id, a]));
     const achievements = raw.achievements.map(a => normalizeAchievement({ id: a.id || a.title, name: a.title, description: a.desc, unlocked: a.earned, unlockedAt: a.date || a.earnedAt, points: a.points, icon: a.badge }));
     for (const a of achievements) { const old = previous.get(a.id); if (old && old.unlocked) { a.unlocked = true; a.unlockedAt = old.unlockedAt || a.unlockedAt; } }
-    g = { ...(g || {}), key, libraryId: id, provider, providerGameId: String(raw.gameId || id), title: match.item.title, total: Number(raw.total) || achievements.length, updatedAt: Date.now(), achievements };
+    g = { ...(g || {}), key, libraryId: rawId, provider, providerGameId: String(raw.gameId || rawId), title: match.item.title, total: Number(raw.total) || achievements.length, updatedAt: Date.now(), achievements };
     games.set(key, g); await persist(); onEvent({ type: 'changed' }); return game(key);
   }
   async function syncLibrary() {
     await load();
     if (syncing) return syncing;
     syncing = (async () => {
-      const ids = new Set();
-      for (const shelf of getShelves() || []) for (const item of shelf.games || []) if (item.source === 'steam' || item.appid || /steam[-_:]\d+/i.test(item.id || '')) ids.add(item.id);
+      const targets = new Set();
+      const seenSteamAppIds = new Set();
+      const shelves = getShelves() || [];
+      for (const shelf of shelves) {
+        if (!shelf || shelf.id === 'home') continue;
+        for (const item of shelf.games || []) {
+          if (!item || !item.id) continue;
+          const steamApp = item.appid || ((item.id || '').match(/steam[-_:](\d+)/i) || [])[1];
+          if (item.source === 'steam' || item.appid || steamApp) {
+            targets.add(item.id);
+            if (steamApp) seenSteamAppIds.add(String(steamApp));
+          } else if (item.kind === 'rom' && (shelf.id === 'ps3' || shelf.id === 'x360')) {
+            targets.add(item.id);
+          }
+        }
+      }
+      const steamRoot = getSteamPath();
+      if (steamRoot) {
+        try {
+          const scan = await worker({ task: 'steamScan', root: steamRoot });
+          for (const appId of (scan && scan.appIds) || []) {
+            if (!seenSteamAppIds.has(String(appId))) targets.add(`Steam:${appId}`);
+          }
+        } catch (error) { log('[fork:achievements] Steam scan:', error.message); }
+      }
+      if (typeof getRaShelfProgress === 'function') {
+        for (const shelf of shelves) {
+          if (!shelf || shelf.id === 'home' || shelf.id === 'pc' || shelf.id === 'ps3' || shelf.id === 'x360') continue;
+          const roms = (shelf.games || []).filter(item => item && item.kind === 'rom' && item.title);
+          if (!roms.length) continue;
+          try {
+            const prog = await getRaShelfProgress(shelf.id, roms.map(r => r.title));
+            if (prog && typeof prog === 'object') {
+              for (const item of roms) {
+                const p = prog[item.title];
+                if (p && Number(p.earned) > 0) targets.add(item.id);
+              }
+            }
+          } catch (error) { log('[fork:achievements] RA shelf sync:', error.message); }
+        }
+      }
       let updated = 0;
-      await fsx.mapLimit([...ids], 2, async id => { try { if (await refreshGame(id)) updated++; } catch (error) { log('[fork:achievements] Library source:', error.message); } });
-      return { updated, requested: ids.size };
+      await fsx.mapLimit([...targets], 2, async targetId => { try { if (await refreshGame(targetId)) updated++; } catch (error) { log('[fork:achievements] Library source:', error.message); } });
+      return { updated, requested: targets.size };
     })().finally(() => { syncing = null; });
     return syncing;
   }
@@ -262,4 +334,4 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   return { list, game, refreshGame, syncLibrary, importPlaynite, saveSettings, startSession, endSession, stop, artDir, load };
 }
 
-module.exports = { createAchievementsManager, stats, cleanSettings, normalizeAchievement };
+module.exports = { createAchievementsManager, stats, cleanSettings, normalizeAchievement, classifyRarity, rarityCounts };

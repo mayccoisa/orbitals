@@ -17,7 +17,10 @@
     clock: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     star: '<svg class="fkc-inline-ico fkc-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
     spines: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1"/></svg>',
-    lock: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+    lock: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    collections: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/><path d="M7.5 14.5l2.5-3 2.2 2.4 2.3-3.2"/></svg>',
+    user: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
+    game: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7h11a4.5 4.5 0 0 1 4.4 3.6l.9 4.8a2.7 2.7 0 0 1-4.7 2.2L16 15.5H8l-2.1 2.1a2.7 2.7 0 0 1-4.7-2.2l.9-4.8A4.5 4.5 0 0 1 6.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.8" r="0.9" fill="currentColor"/><circle cx="17.5" cy="12.2" r="0.9" fill="currentColor"/></svg>'
   };
 
   const LOGO_MAP = {
@@ -31,9 +34,13 @@
     steam: 'steam.png', epic: 'epic.png', gog: 'gog.png', ea: 'ea.png', ubisoft: 'ubisoft.png', uplay: 'ubisoft.png', battlenet: 'battlenet.png',
     local: 'local.svg', pc: 'pc.png', all: 'media.png'
   };
-  function platLogo(idOrShelf) {
+  function platLogo(idOrShelf, game) {
     const raw = (typeof idOrShelf === 'object' && idOrShelf) ? (idOrShelf.id || idOrShelf.kind || '') : String(idOrShelf || '');
-    const k = raw.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    let k = raw.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    if ((!k || k === 'pc' || k === 'all') && game && game.source && game.source !== 'emulator') {
+      const sk = String(game.source).toLowerCase().replace(/[^a-z0-9_]/g, '');
+      if (LOGO_MAP[sk]) k = sk;
+    }
     return 'fork/logos/' + (LOGO_MAP[k] || 'pc.png');
   }
 
@@ -46,12 +53,13 @@
   // LB/RB percorre estas cinco paradas em ciclo; o Perfil é a quinta, no avatar da ponta direita.
   const STOPS = ['home', 'library', 'news', 'store', 'profile'];
   const PROFILE_TABS = [
+    { id: 'overview', label: 'Perfil', mod: null, icon: ICONS.user },
     { id: 'achievements', label: 'Conquistas', mod: 'achievements', icon: ICONS.trophy },
     { id: 'captures', label: 'Capturas', mod: 'captures', icon: ICONS.camera },
     { id: 'activity', label: 'Atividade', mod: 'activity', icon: ICONS.activity },
     { id: 'saves', label: 'Cofre de saves', mod: null, icon: ICONS.save }
   ];
-  const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View' };
+  const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', left: '←', right: '→', up: '↑', down: '↓', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View' };
   // Glifos do rodapé no padrão do controle Xbox: A/B/X/Y redondos com a letra na cor do botão,
   // LB/RB como bumper, LT/RT como gatilho, View e Guia como ícone. Desenho próprio, sem logotipo.
   const FACE = { ok: ['A', 'a'], back: ['B', 'b'], x: ['X', 'x'], y: ['Y', 'y'] };
@@ -70,6 +78,7 @@
   };
 
   const ICON = {
+    guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><path d="M8.8 8.8l6.4 6.4M15.2 8.8l-6.4 6.4"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -80,9 +89,10 @@
   let ctx = null;
   let engine = null;
   let section = 'home';
-  let tab = 'achievements';
+  let tab = 'overview';
   let zone = 'bar';        // 'bar' (barra e abas) | 'content' (tela de hoje hospedada)
   let libDeep = false;     // Biblioteca: entrou numa plataforma, B volta à lista
+  let pendingNewsKey = ''; // notícia clicada na Home a abrir em Master-Detail
   let clockTimer = null;
   let offChange = null;
   const log = (...a) => { try { console.warn(...a); } catch (e) { /* console indisponível: nada a registrar */ } };
@@ -90,6 +100,10 @@
   const home = () => root.FORK_CONSOLE_HOME || null;
   const lib = () => root.FORK_CONSOLE_LIBRARY || null;
   const game = () => root.FORK_CONSOLE_GAME || null;
+  const profile = () => root.FORK_CONSOLE_PROFILE || null;
+  const news = () => root.FORK_CONSOLE_NEWS || null;
+  const searchLayer = () => root.FORK_CONSOLE_SEARCH || null;
+  const layerOpen = () => !!(engine && engine.top() && !engine.top().modal);
   const gameOpen = () => !!(engine && engine.top() && engine.top().id === 'game');
   // No tema Console, A num jogo (Início, Biblioteca, telas hospedadas) abre o perfil novo (D11).
   function wrapCtx(base) {
@@ -103,9 +117,47 @@
     return w;
   }
   // O que o Início (theme/console-home.js) pode pedir à casca.
+  function openSearch(initialQuery) {
+    if (!rootEl || !engine || !searchLayer()) return;
+    searchLayer().open(rootEl, ctx, engine, initialQuery || '');
+    paintFooter(engine.context());
+  }
+
+  function openNews(item) {
+    const key = typeof item === 'string'
+      ? item
+      : (item && (item.id || item.url || item.key || item.title)) || '';
+    pendingNewsKey = key;
+    setSection('news', true);
+    zone = 'content';
+    if (engine && (!engine.focused() || engine.focused().getAttribute('data-fx-group') === 'bar')) {
+      engine.enterGroup('content');
+    }
+    paintFooter(engine && engine.context());
+  }
+
+  function openLibraryPlatform(plat) {
+    const platId = typeof plat === 'string' ? plat : (plat && plat.id) || '';
+    setSection('library', true);
+    zone = 'content';
+    if (lib() && typeof lib().openPlatform === 'function' && platId) {
+      lib().openPlatform(platId);
+      libDeep = lib().isDeep();
+      if (engine && (!engine.focused() || engine.focused().getAttribute('data-fx-group') === 'bar')) {
+        engine.enterGroup('content');
+      }
+    } else if (engine) {
+      engine.enterGroup('content');
+    }
+    paintFooter(engine && engine.context());
+  }
+
   const homeShell = {
     goSection: id => setSection(id),
     openProfile: tabId => openProfile(tabId),
+    openSearch: q => openSearch(q),
+    openNews: item => openNews(item),
+    openLibraryPlatform: plat => openLibraryPlatform(plat),
     backdrop: () => $('.fkc-backdrop'),
     setSolid: on => { const f = $('.fkc'); if (f) f.classList.toggle('fkc-solid', !!on); }
   };
@@ -117,9 +169,10 @@
       <header class="fkc-bar">
         <nav class="fkc-secs" aria-label="Seções">${secs}</nav>
         <div class="fkc-tools">
-          <button type="button" class="fkc-ico" data-tool="search" aria-label="Buscar" data-fx data-fx-group="bar" data-fx-id="tool-search" data-fx-hints="ok:Buscar">${ICON.search}</button>
-          <button type="button" class="fkc-ico" data-tool="notif" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" hidden>0</span></button>
-          <button type="button" class="fkc-ico" data-tool="settings" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
+          <button type="button" class="fkc-tool-pill" data-tool="guide" title="Menu Guia (Home / G / F1)" aria-label="Menu Guia" data-fx data-fx-group="bar" data-fx-id="tool-guide" data-fx-hints="ok:Abrir Guia">${ICON.guide}<span>Guia</span></button>
+          <button type="button" class="fkc-ico" data-tool="search" title="Buscar" aria-label="Buscar" data-fx data-fx-group="bar" data-fx-id="tool-search" data-fx-hints="ok:Buscar">${ICON.search}</button>
+          <button type="button" class="fkc-ico" data-tool="notif" title="Notificações" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" hidden>0</span></button>
+          <button type="button" class="fkc-ico" data-tool="settings" title="Configurações" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
           <span class="fkc-batt" hidden></span>
           <span class="fkc-clock fk-clock"></span>
           <button type="button" class="fkc-avatar" data-sec="profile" aria-label="Perfil" data-fx data-fx-group="bar" data-fx-id="sec-profile" data-fx-hints="ok:Abrir perfil;lbrb:Trocar de seção">${ICON.user}</button>
@@ -148,14 +201,19 @@
     if (!foot) return;
     const hints = (c && c.hints ? c.hints.slice() : []);
     const add = (btn, label) => { if (!hints.some(h => h.btn === btn)) hints.push({ btn, label }); };
-    if (gameOpen()) { add('home', 'Guia'); foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join(''); return; }
+    if (layerOpen()) { add('home', 'Guia (G / Home)'); foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join(''); return; }
     if (section === 'library' && lib()) libDeep = lib().isDeep();
-    if (zone === 'content') { add('ok', 'Selecionar'); add('back', section === 'library' && libDeep ? 'Plataformas' : 'Ir para a barra'); }
+    if (zone === 'content') {
+      const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || 'Plataformas') : 'Ir para a barra';
+      add('ok', 'Selecionar');
+      add('back', backWord);
+    }
     else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
     add('lbrb', 'Seções');
     if (section === 'profile') add('ltrt', 'Aba');
     add('view', 'Perfil');
-    add('home', 'Guia');
+    add('y', 'Buscar');
+    add('home', 'Guia (G / Home)');
     foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join('');
   }
 
@@ -167,16 +225,40 @@
     host.classList.toggle('fkc-host-home', section === 'home' && !!home());
     if (section === 'home' && home()) {
       if (mod) mod.unmount();
+      if (lib()) lib().unmount();
+      if (news()) news().unmount();
+      if (profile()) profile().unmount();
       home().mount(host, ctx, homeShell);
       return;
     }
     if (home()) home().unmount();
     if (section === 'library' && lib()) {
       if (mod) mod.unmount();
+      if (news()) news().unmount();
+      if (profile()) profile().unmount();
       lib().mount(host, ctx, engine);
       return;
     }
     if (lib()) lib().unmount();
+    if (section === 'news' && news()) {
+      if (mod) mod.unmount();
+      if (profile()) profile().unmount();
+      const key = pendingNewsKey;
+      pendingNewsKey = '';
+      news().mount(host, ctx, engine, key);
+      return;
+    }
+    if (news()) news().unmount();
+    if (section === 'profile' && tab === 'overview' && profile()) {
+      if (mod) mod.unmount();
+      profile().mount(host, ctx, {
+        setTab,
+        openGame: (g, sh) => ctx && ctx.openDetails && ctx.openDetails(g, sh),
+        goSection: setSection
+      }, engine);
+      return;
+    }
+    if (profile()) profile().unmount();
     if (section === 'profile' && tab === 'saves') {
       if (mod) mod.unmount();
       host.innerHTML = `<div class="fkc-panel"><p class="fkc-lead">O Cofre de saves guarda e restaura os saves dos seus jogos.</p>
@@ -202,7 +284,8 @@
   }
 
   function setTab(id) {
-    tab = PROFILE_TABS.some(t => t.id === id) ? id : 'achievements';
+    tab = PROFILE_TABS.some(t => t.id === id) ? id : 'overview';
+    zone = 'bar';
     paintSelection();
     showHosted();
     engine.focus($(`[data-tab="${tab}"]`));
@@ -213,26 +296,30 @@
     if (!engine.enterGroup('content')) {
       const f = engine.focused();
       if (f) f.classList.remove('fx-focus');
+      if (root.FORK_HUB && root.FORK_HUB.ensureInitialFocus) root.FORK_HUB.ensureInitialFocus($('.fkc-host'));
     }
     paintFooter(engine.context());
   }
 
   function toBar() {
     zone = 'bar';
+    const host = $('.fkc-host');
+    if (host) host.querySelectorAll('.fk-pad-focus').forEach(n => n.classList.remove('fx-focus', 'fk-pad-focus'));
     engine.focus($(`[data-sec="${section}"]`));
   }
 
   // Ponto único de entrada das ações vindas do manager.
   function handle(act) {
     if (!rootEl || !engine) return false;
-    // Perfil do jogo por cima: a camada recebe tudo, inclusive LB/RB, que ali troca de aba (D10).
-    if (gameOpen()) {
+    // Camada por cima (perfil do jogo ou gaveta de notificações): recebe todas as ações antes da casca.
+    if (layerOpen()) {
       if (act === 'home') { if (root.FORK_HUB) root.FORK_HUB.openGuide(); return true; }
       engine.handle(act);
       paintFooter(engine.context());
       return true;
     }
     if (libraryDirty) refreshLibrary();
+    if (act === 'y' || act === 'search') { openSearch(); return true; }
     if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(STOPS, section, act === 'rb' ? 1 : -1)); return true; }
     if (act === 'lt' || act === 'rt') {
       if (section !== 'profile') return true;
@@ -244,13 +331,25 @@
 
     if (zone === 'content') {
       const mod = hosted();
-      if (act === 'back' && !(section === 'library' && lib())) {
+      if (act === 'back' && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'profile' && tab === 'overview' && profile())) {
         if (section === 'library' && libDeep && mod) { libDeep = false; mod.setMod('platforms'); paintFooter(engine.context()); return true; }
         toBar();
         return true;
       }
       if (section === 'library' && lib()) {
         const r = lib().handleAction(act, engine);
+        if (r === 'bar') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'news' && news()) {
+        const r = news().handleAction(act, engine);
+        if (r === 'bar') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'profile' && tab === 'overview' && profile()) {
+        const r = profile().handleAction(act, engine);
         if (r === 'bar') toBar();
         else paintFooter(engine.context());
         return true;
@@ -289,7 +388,8 @@
   }
 
   function onTool(id) {
-    if (id === 'search') { setSection('library'); return; }
+    if (id === 'guide') { if (root.FORK_HUB) root.FORK_HUB.openGuide(); return; }
+    if (id === 'search') { openSearch(); return; }
     if (id === 'notif') {
       if (root.FORK_CONSOLE_NOTIFICATIONS && engine && rootEl) { root.FORK_CONSOLE_NOTIFICATIONS.open(rootEl, engine); return; }
       if (root.FORK_HUB) root.FORK_HUB.openGuide();
@@ -299,7 +399,7 @@
   }
 
   function openProfile(tabId) {
-    if (tabId) tab = tabId;
+    tab = PROFILE_TABS.some(t => t.id === tabId) ? tabId : 'overview';
     setSection('profile');
     if (tabId) setTab(tabId);
   }
@@ -351,7 +451,11 @@
     if (mod) mod.unmount();
     if (home()) home().unmount();
     if (game() && game().isOpen()) game().close(true);
+    if (root.FORK_CONSOLE_NOTIFICATIONS && root.FORK_CONSOLE_NOTIFICATIONS.isOpen()) root.FORK_CONSOLE_NOTIFICATIONS.close();
+    if (searchLayer() && searchLayer().isOpen()) searchLayer().close();
     if (lib()) lib().unmount();
+    if (news()) news().unmount();
+    if (profile()) profile().unmount();
     if (engine) engine.reset();
     engine = null;
     if (rootEl) { rootEl.classList.remove('fkc-root'); rootEl.innerHTML = ''; }
@@ -360,6 +464,7 @@
 
   root.FORK_CONSOLE = {
     STOPS, PROFILE_TABS, ICONS, platLogo, mount, unmount, handle, openProfile, refreshLibrary,
+    openSearch, openNews, openLibraryPlatform,
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
     isMounted: () => !!rootEl,

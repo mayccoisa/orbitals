@@ -15,6 +15,7 @@
 
   let drawerEl = null;
   let activeEngine = null;
+  let openerEl = null;
   let activeFilter = 'all';
   let currentItems = [];
 
@@ -25,9 +26,17 @@
   function close() {
     if (!drawerEl) return;
     const el = drawerEl;
+    const rootScope = el.parentElement;
+    const prev = openerEl;
+    openerEl = null;
     el.hidden = true;
     el.innerHTML = '';
-    if (activeEngine) activeEngine.popLayer(el);
+    if (activeEngine) {
+      activeEngine.popLayer(el);
+      const fallback = (rootScope && rootScope.querySelector('[data-tool="notif"]')) || null;
+      const target = (prev && prev.isConnected) ? prev : fallback;
+      if (target) activeEngine.focus(target, 'restore');
+    }
   }
 
   async function render() {
@@ -41,10 +50,10 @@
     const pills = FILTERS.map(fl => `<button type="button" class="fkc-tab ${activeFilter === fl.id ? 'sel' : ''}" data-cfilter="${fl.id}" data-fx data-fx-group="notif-filters" data-fx-id="nf-${fl.id}" data-fx-hints="ok:Filtrar;ltrt:Trocar filtro">${esc(fl.label)}</button>`).join('');
     const listHtml = currentItems.length
       ? currentItems.map(it => `
-          <button type="button" class="fkc-notif-card ${it.read ? '' : 'unread'}" data-cnid="${esc(it.id)}" data-fx data-fx-group="notif-list" data-fx-id="nc-${esc(it.id)}" data-fx-hints="ok:Abrir;x:Dispensar;y:Marcar lidas;b:Fechar">
+          <button type="button" class="fkc-notif-card ${it.read ? '' : 'unread'}" data-cnid="${esc(it.id)}" data-fx data-fx-group="notif-list" data-fx-id="nc-${esc(it.id)}" data-fx-hints="ok:Abrir;x:Dispensar;y:Marcar lidas;back:Fechar">
             <span class="fkc-notif-ico">${it.thumb ? `<img class="fkc-notif-thumb" src="${esc(it.thumb)}" alt="" loading="lazy">` : ''}${(n && n.ICONS && (n.ICONS[it.icon] || n.ICONS[it.category])) || ''}</span>
             <span class="fkc-notif-copy">
-              <strong>${esc(it.title)}</strong>
+              <span class="fkc-notif-title"><strong>${esc(it.title)}</strong>${it.read ? '' : '<span class="fkc-notif-dot" aria-label="Não lida"></span>'}</span>
               ${it.body ? `<span>${esc(it.body)}</span>` : ''}
               <small>${calIcon()}${esc(n ? n.relativeTime(it.createdAt) : '')}</small>
             </span>
@@ -116,11 +125,14 @@
 
   function open(rootEl, engine) {
     if (!rootEl || !engine) return;
+    if (isOpen()) { close(); return; }
     activeEngine = engine;
+    openerEl = engine.focused ? engine.focused() : null;
     const shell = rootEl.querySelector('.fkc') || rootEl;
     if (!drawerEl || !drawerEl.isConnected) {
       drawerEl = document.createElement('div');
       drawerEl.className = 'fkc-notif-layer';
+      drawerEl.setAttribute('data-fx-hints', 'back:Fechar;ltrt:Filtro');
       drawerEl.hidden = true;
       shell.appendChild(drawerEl);
     }

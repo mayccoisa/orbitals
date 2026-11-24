@@ -8,6 +8,7 @@ const path = require('node:path');
 
 const DIR = path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme');
 const lib = require(path.join(DIR, 'console-library.js'));
+const colsMod = require(path.join(DIR, 'console-collections.js'));
 const gameMod = require(path.join(DIR, 'console-game.js'));
 const overview = require(path.join(DIR, 'console-game-overview.js'));
 
@@ -92,9 +93,11 @@ test('trailer: apenas IDs válidos do YouTube chegam ao player existente', () =>
   assert.equal(overview.trailerLink({ type: 'pending', id: 'abc123_xyz' }), '');
 });
 
-test('D11: a Biblioteca nunca inicia jogo; só o perfil do jogo chama launchGame', () => {
+test('D11: a Biblioteca e Coleções nunca iniciam jogo; só o perfil do jogo chama launchGame', () => {
   const libSrc = fs.readFileSync(path.join(DIR, 'console-library.js'), 'utf8');
   assert.ok(!/launchGame|launchById/.test(libSrc), 'a Biblioteca abre o perfil, não inicia');
+  const colSrc = fs.readFileSync(path.join(DIR, 'console-collections.js'), 'utf8');
+  assert.ok(!/launchGame|launchById/.test(colSrc), 'Coleções abre o perfil, não inicia');
   const gameSrc = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
   assert.ok(/ctx\.launchGame\(game, shelf\)/.test(gameSrc));
   const shell = fs.readFileSync(path.join(DIR, 'console.js'), 'utf8');
@@ -102,16 +105,36 @@ test('D11: a Biblioteca nunca inicia jogo; só o perfil do jogo chama launchGame
 });
 
 test('par B sem travessão conectivo e sem peso acima de 600', () => {
-  for (const f of ['console-library.js', 'console-game.js', 'console-b.css', 'console-game-overview.js', 'console-game-overview.css']) {
+  for (const f of ['console-library.js', 'console-collections.js', 'console-collections.css', 'console-launch.js', 'console-launch.css', 'console-game.js', 'console-b.css', 'console-game-overview.js', 'console-game-overview.css']) {
     const src = fs.readFileSync(path.join(DIR, f), 'utf8');
     assert.ok(!src.includes('—'), f + ' tem travessão');
     assert.ok(!/font-weight:\s*(7|8|9)00|<strong>|<b>/.test(src), f + ' tem peso acima de 600');
   }
 });
 
-test('Biblioteca: aba Favoritos filtra jogos favoritos na ordem marcada sem repetir', () => {
+test('Biblioteca: abas incluem Coleções e Favoritos filtram jogos favoritos na ordem marcada sem repetir', () => {
   const favs = lib.favoriteGames(platforms(), ['e', 'a', 'inexistente', 'e']);
   assert.deepEqual(favs.map(x => x.game.id), ['e', 'a']);
   assert.equal(favs[0].shelf.id, 'switch');
-  assert.deepEqual(lib.LIB_TABS.map(t => t.id), ['spines', 'favorites', 'all']);
+  assert.deepEqual(lib.LIB_TABS.map(t => t.id), ['spines', 'collections', 'favorites', 'all']);
+
+  const entries = [
+    { game: { id: 'pc:sf6', title: 'Street Fighter 6', info: { genres: 'Fighting' } }, shelf: pcShelf },
+    { game: { id: 'pc:re2', title: 'Resident Evil 2', info: { genres: 'Horror' } }, shelf: pcShelf },
+    { game: { id: 'ps2:gt4', title: 'Gran Turismo 4', info: { genres: 'Racing' } }, shelf: { id: 'ps2', name: 'PS2' } }
+  ];
+  assert.deepEqual(colsMod.DEFAULT_PRESETS.map(p => p.name), ['Jogos de luta', 'RPGs', 'Corridas', 'Resident Evil']);
+  assert.deepEqual(colsMod.suggestByPresetOrName(entries, '', 'Resident Evil'), ['pc:re2']);
+  const gameMap = new Map(entries.map(e => [e.game.id, e]));
+  assert.equal(colsMod.resolveCollectionGames({ gameIds: ['ps2:gt4', 'pc:sf6', 'ausente'] }, gameMap).length, 2);
+});
+
+test('Biblioteca: capas de jogos e capas/logos de plataformas respeitam a arte da máquina', () => {
+  const libSrc = fs.readFileSync(path.join(DIR, 'console-library.js'), 'utf8');
+  assert.match(libSrc, /box\.querySelector\('\.fkl-cover-img'\)/, 'watchCovers não deve colidir com o img do selo da plataforma');
+  assert.match(libSrc, /m\.cardArt/, 'plataformas devem exibir cardArt configurado na máquina');
+  const cssMain = fs.readFileSync(path.join(DIR, 'console.css'), 'utf8');
+  const cssB = fs.readFileSync(path.join(DIR, 'console-b.css'), 'utf8');
+  assert.ok(!cssMain.includes('brightness(0) invert(1)'), 'console.css não deve inverter logos detalhadas em bloco sólido');
+  assert.ok(!cssB.includes('brightness(0) invert(1)'), 'console-b.css não deve inverter logos detalhadas em bloco sólido');
 });
