@@ -123,3 +123,44 @@ test('dndInGame silencia toasts durante o jogo mas exibe resumo pos-sessao', () 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('meta pós-sessão é sanitizado, persistido em disco e descarta campos inválidos', async () => {
+  const dir = makeTempDir();
+  try {
+    const mgr = createNotificationsManager({ dataDir: dir });
+    const res = mgr.push({
+      category: 'session',
+      title: 'Sessão encerrada · Resident Evil 4',
+      body: 'Tempo: 1h 42m · Conquistas: 3 · Capturas: 4',
+      meta: {
+        platformLabel: 'Steam',
+        durationText: '1h 42m',
+        achievementsText: '3',
+        capturesText: '4',
+        lastCaptureThumb: 'bsfile://caps/re4.jpg',
+        saveSynced: true,
+        evilNested: { x: 1 },
+        unknownField: 'ignorado'
+      }
+    });
+    assert.equal(res.item.meta.platformLabel, 'Steam');
+    assert.equal(res.item.meta.saveSynced, true);
+    assert.equal(res.item.meta.evilNested, undefined);
+    assert.equal(res.item.meta.unknownField, undefined);
+    await mgr.flush();
+
+    const mgr2 = createNotificationsManager({ dataDir: dir });
+    const listed = mgr2.list({ category: 'games' }).items;
+    assert.equal(listed.length, 1);
+    assert.deepEqual(listed[0].meta, {
+      platformLabel: 'Steam',
+      durationText: '1h 42m',
+      achievementsText: '3',
+      capturesText: '4',
+      lastCaptureThumb: 'bsfile://caps/re4.jpg',
+      saveSynced: true
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -95,6 +95,7 @@
   let pendingNewsKey = ''; // notícia clicada na Home a abrir em Master-Detail
   let clockTimer = null;
   let offChange = null;
+  let offSession = null;
   const log = (...a) => { try { console.warn(...a); } catch (e) { /* console indisponível: nada a registrar */ } };
   const hosted = () => root.FORK_LAYOUT_PLATFORM_HUB || null;
   const home = () => root.FORK_CONSOLE_HOME || null;
@@ -120,6 +121,12 @@
   function openSearch(initialQuery) {
     if (!rootEl || !engine || !searchLayer()) return;
     searchLayer().open(rootEl, ctx, engine, initialQuery || '');
+    paintFooter(engine.context());
+  }
+
+  function openSessionSummary(data) {
+    if (!rootEl || !engine || !data || !root.FORK_CONSOLE_NOTIFICATIONS || !root.FORK_CONSOLE_NOTIFICATIONS.openSessionSummary) return;
+    root.FORK_CONSOLE_NOTIFICATIONS.openSessionSummary(rootEl, engine, data);
     paintFooter(engine.context());
   }
 
@@ -440,6 +447,9 @@
     tick();
     clockTimer = setInterval(tick, 15000);
     setSection(section);
+    const fApi = root.boxshelf && root.boxshelf.fork;
+    if (offSession) { offSession(); offSession = null; }
+    offSession = fApi && fApi.onSessionSummary ? fApi.onSessionSummary(d => openSessionSummary(d)) : null;
     if (root.FORK_NOTIFICATIONS) root.FORK_NOTIFICATIONS.updateBadges();
   }
 
@@ -447,10 +457,14 @@
     libraryDirty = false;
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (offChange) { offChange(); offChange = null; }
+    if (offSession) { offSession(); offSession = null; }
     const mod = hosted();
     if (mod) mod.unmount();
     if (home()) home().unmount();
     if (game() && game().isOpen()) game().close(true);
+    if (root.FORK_CONSOLE_NOTIFICATIONS && root.FORK_CONSOLE_NOTIFICATIONS.isSessionSummaryOpen && root.FORK_CONSOLE_NOTIFICATIONS.isSessionSummaryOpen()) {
+      root.FORK_CONSOLE_NOTIFICATIONS.closeSessionSummary();
+    }
     if (root.FORK_CONSOLE_NOTIFICATIONS && root.FORK_CONSOLE_NOTIFICATIONS.isOpen()) root.FORK_CONSOLE_NOTIFICATIONS.close();
     if (searchLayer() && searchLayer().isOpen()) searchLayer().close();
     if (lib()) lib().unmount();
@@ -464,7 +478,7 @@
 
   root.FORK_CONSOLE = {
     STOPS, PROFILE_TABS, ICONS, platLogo, mount, unmount, handle, openProfile, refreshLibrary,
-    openSearch, openNews, openLibraryPlatform,
+    openSearch, openNews, openLibraryPlatform, openSessionSummary,
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
     isMounted: () => !!rootEl,

@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.6.3] · 2026-11-24
+
+### Modal Pós-Sessão Direta e Centralizada no Modo Console
+- **Resumo pós-jogo no centro da tela com fundo destacado:** ao encerrar qualquer jogo no tema Console, abre uma modal direta e centralizada sobre fundo escurecido e desfocado (`#14161b` / `#f3efe8`), com foco imediato em **Continuar** (`A` / `B` para fechar) e atalho **Ver jogo** para abrir a ficha do título.
+- **3 métricas diretas + Cofre de Saves e miniatura de captura:** exibe lado a lado **Tempo jogado**, **Conquistas** e **Capturas** (incluindo miniatura `16:9` da última captura registrada na sessão e detecção assíncrona de capturas externas recentes via `peekSessionCaptures`), além de selo discreto quando o auto-backup do **Cofre de Saves** é sincronizado.
+- **Central de Notificações e tema Padrão:** sessões salvas no sino do Modo Console agora exibem chips compactos de métricas, `organizeNow` fixa o instante inicial da varredura (`scanStartedAt`) para preservar arquivos ainda em gravação mesmo em lotes grandes, e o estilo **Compacto** do toast no tema Padrão passa a manter visível a linha de métricas pós-sessão.
+
 ## [1.6.2] · 2026-11-24
 
 ### Coleções na Biblioteca e Capas Customizadas (`1:1`)

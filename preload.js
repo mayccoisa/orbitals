@@ -365,6 +365,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     notificationsMarkRead: o => call('fork:notifications:markRead', o || {}),
     notificationsDismiss: o => call('fork:notifications:dismiss', o || {}),
     notificationsSetDnd: o => call('fork:notifications:setDnd', o || {}),
-    onNotificationsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:notificationsChanged', h); return () => ipcRenderer.removeListener('fork:notificationsChanged', h); }
+    onNotificationsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:notificationsChanged', h); return () => ipcRenderer.removeListener('fork:notificationsChanged', h); },
+    onSessionSummary: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:sessionSummary', h); return () => ipcRenderer.removeListener('fork:sessionSummary', h); }
   }
 });

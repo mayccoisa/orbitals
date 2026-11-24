@@ -34,6 +34,27 @@ function createNotificationsManager({ dataDir, log = () => {}, onChanged = () =>
     items: []
   };
 
+  function normalizeMeta(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const out = {};
+    let hasAny = false;
+    for (const key of ['platformLabel', 'durationText', 'achievementsText', 'capturesText']) {
+      if (raw[key] != null && String(raw[key]).trim()) {
+        out[key] = String(raw[key]).trim().slice(0, 120);
+        hasAny = true;
+      }
+    }
+    if (raw.lastCaptureThumb != null && String(raw.lastCaptureThumb).trim()) {
+      out.lastCaptureThumb = String(raw.lastCaptureThumb).trim().slice(0, 512);
+      hasAny = true;
+    }
+    if (typeof raw.saveSynced === 'boolean') {
+      out.saveSynced = raw.saveSynced;
+      hasAny = true;
+    }
+    return hasAny ? out : null;
+  }
+
   function normalizeItem(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const id = String(raw.id || '').trim().slice(0, 120);
@@ -52,7 +73,8 @@ function createNotificationsManager({ dataDir, log = () => {}, onChanged = () =>
       createdAt,
       read: !!raw.read,
       dedupeKey: raw.dedupeKey ? String(raw.dedupeKey).slice(0, 200) : '',
-      action: raw.action && typeof raw.action === 'object' ? raw.action : null
+      action: raw.action && typeof raw.action === 'object' ? raw.action : null,
+      meta: normalizeMeta(raw.meta)
     };
   }
 
@@ -148,7 +170,8 @@ function createNotificationsManager({ dataDir, log = () => {}, onChanged = () =>
       createdAt: input.createdAt || now,
       read: !!input.read,
       dedupeKey,
-      action: input.action || null
+      action: input.action || null,
+      meta: input.meta || null
     });
     if (!item) return { skipped: true, item: null };
 
