@@ -28,6 +28,13 @@ window.FORK_HUB = (() => {
   const FOCUSABLE_SEL = 'button:not(:disabled), [data-lid], [data-plat], [data-game], [data-nidx], .rc-card, .fk-loc-card, input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
 
   let activeMode = 'shelf3d';
+  // [FORK] tema (casca): 'padrao' = Orbitals de hoje, intocado; 'console' = casca e motor de foco do tema Console,
+  // carregados sob demanda (renderer/fork/theme/). No Padrão nenhum arquivo do motor entra na página.
+  const THEMES = ['padrao', 'console'];
+  let activeTheme = 'padrao';
+  let consoleLoad = null;
+  let themeSeq = 0; // cada setTheme ganha um número; a carga assíncrona do Console só aplica se ainda for o último pedido
+  const consoleHeld = { dir: '', since: 0, last: 0 };
   let switcherEl = null;
   let clockTimer = null;
   let padCooldownUntil = 0;
@@ -632,6 +639,10 @@ window.FORK_HUB = (() => {
   function renderActive() {
     const el = hubEl();
     if (!el || !el.classList.contains('open')) return;
+    if (activeTheme === 'console') {
+      if (window.FORK_CONSOLE && !window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.mount(el, makeContext());
+      return;
+    }
     if (activeMode === 'platform-hub' && window.FORK_LAYOUT_PLATFORM_HUB) {
       if (window.FORK_LAYOUT_RECOMP_HUB) window.FORK_LAYOUT_RECOMP_HUB.unmount();
       window.FORK_LAYOUT_PLATFORM_HUB.mount(el, makeContext());
@@ -646,6 +657,7 @@ window.FORK_HUB = (() => {
   function closeVisualOnly() {
     const el = hubEl();
     if (el) el.classList.remove('open');
+    if (window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.unmount();
     if (window.FORK_LAYOUT_PLATFORM_HUB) window.FORK_LAYOUT_PLATFORM_HUB.unmount();
     if (window.FORK_LAYOUT_RECOMP_HUB) window.FORK_LAYOUT_RECOMP_HUB.unmount();
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
@@ -657,6 +669,7 @@ window.FORK_HUB = (() => {
     if (persist && bridge() && bridge().saveLayoutMode) {
       bridge().saveLayoutMode(id);
     }
+    if (activeTheme === 'console') return; // o layout escolhido volta quando o tema Padrão voltar
     const el = hubEl();
     if (id === 'shelf3d') {
       closeVisualOnly();
@@ -794,7 +807,9 @@ window.FORK_HUB = (() => {
   }
 
   function onLibraryUpdated() {
-    refreshData();
+    refreshData().then(() => {
+      if (activeTheme === 'console' && window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.refreshLibrary();
+    });
     if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.refreshInlineIfMounted) {
       window.FORK_LOCAL_LIB.refreshInlineIfMounted();
     }
@@ -805,7 +820,7 @@ window.FORK_HUB = (() => {
     const now = performance.now();
     padCooldownUntil = Math.max(padCooldownUntil, now + 400);
     modalKeyShieldUntil = Math.max(modalKeyShieldUntil, now + 340);
-    if (activeMode !== 'shelf3d') {
+    if (activeMode !== 'shelf3d' || activeTheme === 'console') {
       const el = hubEl();
       if (el) {
         const wasHidden = !el.classList.contains('open');
@@ -832,6 +847,7 @@ window.FORK_HUB = (() => {
       e.preventDefault();
       return true;
     }
+    if (consoleOwnsInput()) return consoleKey(e);
 
     const topModal = getTopModal();
     if (topModal) {
@@ -971,6 +987,7 @@ window.FORK_HUB = (() => {
       padCooldownUntil = Math.max(padCooldownUntil, t + 280);
       return;
     }
+    if (consoleOwnsInput()) { consolePad(gp, wasDown, cooling, t); return; }
 
     const edge = (i, fn) => {
       if (padState.btns[i] && !wasDown[i] && !cooling) fn();
@@ -1083,15 +1100,111 @@ window.FORK_HUB = (() => {
     }
   }
 
-  function init(initialMode) {
+  function init(initialMode, initialTheme) {
     const api = forkApi();
     if (api && api.onActivityChanged) {
       api.onActivityChanged(() => refreshData());
     }
+    if (window.FORK_NOTIFICATIONS) window.FORK_NOTIFICATIONS.mount();
     refreshData();
     if (initialMode && initialMode !== 'shelf3d') {
       setLayout(initialMode, false);
     }
+    if (initialTheme === 'console') setTheme('console', false);
+  }
+
+  // ---------- [FORK] Tema Console: carga sob demanda e tradução de input em ações ----------
+
+  function loadConsole() {
+    if (window.FORK_CONSOLE && window.FORK_FOCUS) return Promise.resolve();
+    if (consoleLoad) return consoleLoad;
+    const add = (tag, attrs) => new Promise((resolve, reject) => {
+      const n = document.createElement(tag);
+      Object.assign(n, attrs);
+      n.onload = () => resolve();
+      n.onerror = () => reject(new Error('não carregou ' + (attrs.src || attrs.href)));
+      document.head.appendChild(n);
+    });
+    consoleLoad = add('link', { rel: 'stylesheet', href: 'fork/theme/console.css' })
+      .then(() => add('script', { src: 'fork/theme/focus-engine.js' }))
+      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-b.css' }))
+      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-game-overview.css' }))
+      .then(() => add('script', { src: 'fork/theme/console-home.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-library.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-game.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-game-overview.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-notifications.js' }))
+      .then(() => add('script', { src: 'fork/theme/console.js' }))
+      .catch(err => { consoleLoad = null; console.warn('[fork:theme] tema Console não carregou:', err.message); throw err; });
+    return consoleLoad;
+  }
+
+  function consoleOwnsInput() {
+    return activeTheme === 'console' && !getTopModal() && !switcherEl && !!(window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted());
+  }
+
+  // Teclado no tema Console: Q/E = LB/RB, Z/C = LT/RT, V = View (Perfil), H = Home (Guia), X e Y = X e Y.
+  const CONSOLE_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'ok', ' ': 'ok', Escape: 'back', Backspace: 'back',
+    q: 'lb', e: 'rb', z: 'lt', c: 'rt', v: 'view', h: 'home', x: 'x', y: 'y' };
+  function consoleKey(e) {
+    e.preventDefault();
+    const act = CONSOLE_KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (!act || (e.repeat && !/^Arrow/.test(e.key))) return true;
+    window.FORK_CONSOLE.handle(act);
+    return true;
+  }
+
+  // Controle no tema Console: usa o mesmo instantâneo de bordas do pad() (padRearm, cooldown).
+  const CONSOLE_BTNS = [[0, 'ok'], [1, 'back'], [2, 'x'], [3, 'y'], [4, 'lb'], [5, 'rb'], [6, 'lt'], [7, 'rt'], [8, 'view'], [16, 'home']];
+  function consolePad(gp, wasDown, cooling, t) {
+    const B = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const ax = gp.axes || [];
+    if (cooling) { consoleHeld.dir = ''; return; }
+    for (const [i, act] of CONSOLE_BTNS) {
+      if (B(i) && !wasDown[i]) { window.FORK_CONSOLE.handle(act); return; }
+    }
+    const dir = (B(15) || ax[0] > 0.55) ? 'right' : (B(14) || ax[0] < -0.55) ? 'left' : (B(13) || ax[1] > 0.58) ? 'down' : (B(12) || ax[1] < -0.58) ? 'up' : '';
+    if (!dir) { consoleHeld.dir = ''; return; }
+    if (dir !== consoleHeld.dir) { consoleHeld.dir = dir; consoleHeld.since = t; consoleHeld.last = t; window.FORK_CONSOLE.handle(dir); return; }
+    if (t - consoleHeld.since > 380 && t - consoleHeld.last > 120) { consoleHeld.last = t; window.FORK_CONSOLE.handle(dir); }
+  }
+
+  // Troca de tema sem reiniciar o app. Padrão volta exatamente ao layout de antes.
+  function setTheme(id, persist = true) {
+    if (!THEMES.includes(id)) id = 'padrao';
+    if (persist && bridge() && bridge().saveForkTheme) bridge().saveForkTheme(id);
+    const seq = ++themeSeq; // um pedido novo cancela a carga do Console que ainda estiver a caminho
+    if (id === activeTheme) return Promise.resolve(id);
+    padRearm = true;
+    padCooldownUntil = Math.max(padCooldownUntil, performance.now() + 300);
+    if (id === 'padrao') {
+      activeTheme = 'padrao';
+      if (window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.unmount();
+      const el = hubEl();
+      if (activeMode === 'shelf3d') closeVisualOnly();
+      else if (el) { el.classList.add('open'); renderActive(); }
+      return Promise.resolve(id);
+    }
+    const stale = () => seq !== themeSeq;
+    return loadConsole().then(() => {
+      if (stale()) return activeTheme;
+      activeTheme = 'console';
+      if (window.FORK_LAYOUT_PLATFORM_HUB) window.FORK_LAYOUT_PLATFORM_HUB.unmount();
+      if (window.FORK_LAYOUT_RECOMP_HUB) window.FORK_LAYOUT_RECOMP_HUB.unmount();
+      const el = hubEl();
+      if (el) { el.innerHTML = ''; el.classList.add('open'); el.setAttribute('aria-hidden', 'false'); }
+      return refreshData().then(() => { if (!stale()) renderActive(); return activeTheme; });
+    }).catch(err => { console.warn('[fork:theme] mantendo o tema Padrão:', err.message); return 'padrao'; });
+  }
+
+  function openProfile(tabId) {
+    if (activeTheme === 'console') {
+      onReturnFromGameOrPanel();
+      if (window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.openProfile(tabId);
+      return;
+    }
+    // no tema Padrão, os acessos do Perfil abrem a tela que já existe para a aba pedida
+    openTool(tabId === 'captures' ? 'captures' : 'achievements');
   }
 
   return {
@@ -1100,10 +1213,38 @@ window.FORK_HUB = (() => {
     isOpen,
     getLayout: () => activeMode,
     setLayout,
+    THEMES,
+    getTheme: () => activeTheme,
+    setTheme,
+    toggleTheme: () => setTheme(activeTheme === 'console' ? 'padrao' : 'console'),
+    openProfile,
     openLayoutSwitcher,
     openGuide,
     launchById,
     openTool,
+    openGameById: (gameId, _tab) => {
+      const shelves = getShelves();
+      for (const sh of shelves) {
+        const found = ((sh && sh.games) || []).find(g => g && g.id === gameId);
+        if (found) {
+          if (activeTheme === 'console' && window.FORK_CONSOLE && window.FORK_CONSOLE.openGame) {
+            window.FORK_CONSOLE.openGame(found, sh);
+          } else {
+            makeContext().openDetails(found, sh);
+          }
+          return true;
+        }
+      }
+      return false;
+    },
+    openSection: sec => {
+      if (activeTheme === 'console' && window.FORK_CONSOLE && window.FORK_CONSOLE.goSection) {
+        window.FORK_CONSOLE.goSection(sec);
+        return;
+      }
+      openTool(sec);
+    },
+    openSettings: opts => makeContext().openSettings(opts),
     openActivity: opts => openTool('activity', opts),
     onLibraryUpdated,
     onReturnFromGameOrPanel,

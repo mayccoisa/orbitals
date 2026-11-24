@@ -29,6 +29,7 @@ const { createRepackHubManager } = require('./repack-hub');
 const { createConsoleBootManager } = require('./console-boot');
 const { createAchievementsManager } = require('./achievements');
 const { createAchievementToast } = require('./achievement-toast');
+const { createNotificationsManager, formatSessionDuration } = require('./notifications');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
@@ -43,9 +44,13 @@ let repackHub = null;
 let consoleBoot = null;
 let achievements = null;
 let achievementToast = null;
+let notifications = null;
+let sessionCapturesCount = 0;
+let sessionActive = false;
 let startupTimers = [];
 let lastShelves = [];
 let gameIndex = new Map(); // id -> { systemId, title, source }
+let coverIndex = new Map(); // id -> cover URL
 let activeSessionFile = null; // <userData>/active-session.json (protects live game tracking during releases/restarts)
 
 function writeActiveSession(id) {
@@ -83,16 +88,26 @@ async function pickFolder(title) {
 function onLibraryBuilt(shelves) {
   lastShelves = shelves || [];
   const idx = new Map();
+  const cidx = new Map();
   for (const sh of lastShelves) {
     for (const g of (sh && sh.games) || []) {
-      if (g && g.id && !idx.has(g.id)) idx.set(g.id, { systemId: sh.id, title: g.title, source: g.source || g.kind || 'emulator' });
+      if (g && g.id && !idx.has(g.id)) {
+        idx.set(g.id, { systemId: sh.id, title: g.title, source: g.source || g.kind || 'emulator' });
+        const cover = (g.art && (g.art.front || g.art.hero || g.art.icon)) || '';
+        if (cover) cidx.set(g.id, cover);
+      }
     }
   }
   gameIndex = idx;
+  coverIndex = cidx;
 }
 const metaLookup = id => gameIndex.get(id) || {};
+const coverLookup = id => coverIndex.get(id) || '';
 
 function onGameStart(id) {
+  sessionCapturesCount = 0;
+  sessionActive = true;
+  if (notifications) notifications.setInGame(true);
   if (achievements) achievements.startSession(id).catch(e => logf('achievements start:', e.message));
   writeActiveSession(id);
   try { activity.onStart(id); } catch (e) { logf('activity start failed:', e.message); }
@@ -100,6 +115,9 @@ function onGameStart(id) {
   try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot start failed:', e.message)); } catch (e) { logf('consoleBoot start failed:', e.message); }
 }
 function onGameTrack(id) {
+  sessionCapturesCount = 0;
+  sessionActive = true;
+  if (notifications) notifications.setInGame(true);
   if (achievements) achievements.startSession(id).catch(e => logf('achievements track:', e.message));
   writeActiveSession(id);
   try { activity.onTrack(id); } catch (e) { logf('activity track failed:', e.message); }
@@ -109,21 +127,86 @@ function onGamePid(pid) {
   try { if (consoleBoot) consoleBoot.onGamePid(pid).catch(e => logf('consoleBoot pid failed:', e.message)); } catch (e) { logf('consoleBoot pid failed:', e.message); }
 }
 function onGameUndo() {
+  sessionCapturesCount = 0;
+  sessionActive = false;
+  if (notifications) notifications.setInGame(false);
   if (achievements) achievements.stop();
   clearActiveSession();
   try { activity.onUndo(); } catch (e) { logf('activity undo failed:', e.message); }
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot undo failed:', e.message)); } catch (e) { logf('consoleBoot undo failed:', e.message); }
 }
+function emitSessionSummary(rec, achResult, capturesInSession) {
+  if (!notifications || !rec) return;
+  const durationText = formatSessionDuration(rec.durationSec);
+  const hasAch = achResult && achResult.available;
+  const achCount = hasAch ? Number(achResult.unlocked || 0) : 0;
+  const achievementsText = hasAch ? String(achCount) : '—';
+  const capturesText = String(capturesInSession || 0);
+  const meta = metaLookup(rec.id);
+  const title = rec.title || meta.title || 'Jogo';
+  const cover = coverLookup(rec.id);
+  Promise.resolve(achievements ? achievements.list().then(r => r && r.settings).catch(() => null) : null).then(achSettings => {
+    const toastSettings = achSettings || { toastPosition: 'bottom-right', toastStyle: 'playnite', toastScale: 100, toastSeconds: 6, toastSound: false };
+    notifications.push({
+      category: 'session',
+      title: `Sessão encerrada · ${title}`,
+      body: `Tempo: ${durationText} · Conquistas: ${achievementsText} · Capturas: ${capturesText}`,
+      gameId: rec.id,
+      icon: 'session',
+      thumb: cover,
+      showToast: true,
+      toastPayload: {
+        type: 'session-summary',
+        game: { title, icon: cover },
+        durationText,
+        achievementsText,
+        capturesText,
+        settings: toastSettings
+      },
+      action: { type: 'open-game', gameId: rec.id }
+    });
+  });
+}
 function onGameEnd() {
+  const capturesInSession = sessionCapturesCount;
+  sessionCapturesCount = 0;
+  sessionActive = false;
+  if (notifications) notifications.setInGame(false);
   clearActiveSession();
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot end failed:', e.message)); } catch (e) { logf('consoleBoot end failed:', e.message); }
   let rec = null;
   try { rec = activity.onEnd(); } catch (e) { logf('activity end failed:', e.message); }
   if (rec) {
-    if (achievements) achievements.endSession().then(result => send('fork:achievementSession', { session: rec, ...result })).catch(e => logf('achievements end:', e.message));
-    saveVault.maybeAutoBackupGame(rec.id, rec.systemId).catch(e => logf('auto-backup failed:', e.message));
+    if (achievements) {
+      achievements.endSession().then(result => {
+        send('fork:achievementSession', { session: rec, ...result });
+        emitSessionSummary(rec, result, capturesInSession);
+      }).catch(e => {
+        logf('achievements end:', e.message);
+        emitSessionSummary(rec, null, capturesInSession);
+      });
+    } else {
+      emitSessionSummary(rec, null, capturesInSession);
+    }
+    saveVault.maybeAutoBackupGame(rec.id, rec.systemId).then(res => {
+      if (res && res.backedUp && notifications) {
+        const meta = metaLookup(rec.id);
+        const title = rec.title || meta.title || 'Jogo';
+        notifications.push({
+          category: 'save',
+          title: 'Cofre de saves sincronizado',
+          body: `Backup automático de ${title} concluído`,
+          gameId: rec.id,
+          icon: 'save',
+          thumb: coverLookup(rec.id),
+          dedupeKey: `save:${rec.id}`,
+          dedupeWindowMs: 3600000,
+          action: { type: 'open-tool', tool: 'saves' }
+        });
+      }
+    }).catch(e => logf('auto-backup failed:', e.message));
     send('fork:activityChanged', { session: rec });
   } else if (achievements) achievements.stop();
   try { if (hubSync) hubSync.onGameStopped(); } catch (e) { logf('hubSync gameStopped failed:', e.message); }
@@ -227,6 +310,7 @@ async function guideHubContext() {
     recentCaptures,
     pads: deps.padwatch.getConnectedPads ? deps.padwatch.getConnectedPads() : [],
     activeLayout: (cfg && cfg.ui && cfg.ui.layoutMode) || 'shelf3d',
+    activeTheme: (cfg && cfg.ui && cfg.ui.forkTheme) || 'padrao',
     isFullscreen: !!(w && w.isFullScreen()),
     updateInfo: updSt ? {
       currentVersion: updSt.currentVersion,
@@ -513,6 +597,13 @@ function registerIpc() {
     }
     return res;
   });
+
+  // Notifications Center
+  handle('fork:notifications:list', o => notifications.list(obj(o)));
+  handle('fork:notifications:summary', () => notifications.getSummary());
+  handle('fork:notifications:markRead', o => notifications.markRead(obj(o)));
+  handle('fork:notifications:dismiss', o => notifications.dismiss(obj(o)));
+  handle('fork:notifications:setDnd', o => notifications.setDnd(obj(o)));
 }
 
 // folders open in Explorer; a file is shown selected (never launched)
@@ -537,9 +628,32 @@ function init(d) {
   deps = d;
   const dataDir = d.app.getPath('userData');
   achievementToast = createAchievementToast({ getWindow: d.getWin, log: d.log });
+  notifications = createNotificationsManager({
+    dataDir,
+    log: d.log,
+    onChanged: summary => send('fork:notificationsChanged', summary),
+    onToast: payload => achievementToast && achievementToast.push(payload)
+  });
   achievements = createAchievementsManager({ dataDir, getShelves: () => lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []),
     getSteamPath: () => { const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; }, getEmulatorProgress: d.getAchievements,
-    fileUrl: d.fileUrl, getCoverOptions: d.getCoverOptions, log: d.log, onEvent: event => { send('fork:achievementsChanged', { type: event.type }); if (event.type === 'unlock' || event.type === 'complete') achievementToast.push(event); } });
+    fileUrl: d.fileUrl, getCoverOptions: d.getCoverOptions, log: d.log, onEvent: event => {
+      send('fork:achievementsChanged', { type: event.type });
+      if (event.type === 'unlock' || event.type === 'complete') {
+        const achName = event.achievement && event.achievement.name || 'Conquista';
+        const gameTitle = event.game && event.game.title || '';
+        notifications.push({
+          category: 'achievement',
+          title: event.type === 'complete' ? 'Jogo 100% concluído' : 'Conquista desbloqueada',
+          body: gameTitle ? `${achName} · ${gameTitle}` : achName,
+          gameId: event.game && event.game.id || '',
+          icon: 'achievement',
+          thumb: event.achievement && event.achievement.icon || '',
+          showToast: true,
+          toastPayload: event,
+          action: event.game && event.game.id ? { type: 'open-game-tab', gameId: event.game.id, tab: 'achievements' } : null
+        });
+      }
+    } });
   activeSessionFile = path.join(dataDir, 'active-session.json');
   clearActiveSession();
   coverDir = path.join(dataDir, 'local-covers');
@@ -556,7 +670,31 @@ function init(d) {
     getSessions: () => { try { const s = activity.load(); return (s && s.sessions) || []; } catch (e) { logf('sessions read failed:', e.message); return []; } },
     fileUrl: d.fileUrl,
     trashItem: p => d.shell.trashItem(p),
-    onChanged: info => send('fork:capturesChanged', info || {})
+    onChanged: info => {
+      send('fork:capturesChanged', info || {});
+      if (info && info.captured && notifications) {
+        if (sessionActive) sessionCapturesCount += Number(info.captured) || 1;
+        const capThumb = info.thumb || (info.gameId ? coverLookup(info.gameId) : '') || '';
+        notifications.push({
+          category: 'capture',
+          title: 'Captura salva',
+          body: info.gameTitle ? `Nova captura em ${info.gameTitle}` : 'Nova captura adicionada à galeria',
+          gameId: info.gameId || '',
+          icon: 'capture',
+          thumb: capThumb,
+          showToast: true,
+          toastPayload: {
+            type: 'notification',
+            title: 'Captura salva',
+            name: info.gameTitle || 'Galeria de Capturas',
+            description: 'Nova captura registrada com sucesso.',
+            icon: capThumb,
+            settings: { toastPosition: 'bottom-right', toastStyle: 'compact', toastScale: 100, toastSeconds: 4, toastSound: false }
+          },
+          action: { type: 'open-section', section: 'captures' }
+        });
+      }
+    }
   });
   localLib = createLocalLibraryManager({
     dataDir,
@@ -575,7 +713,19 @@ function init(d) {
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     flushConfig: () => { if (d.flushConfig) d.flushConfig(); },
     quitApp: () => { if (d.app && typeof d.app.quit === 'function') d.app.quit(); },
-    onStateChanged: st => send('fork:updaterState', st),
+    onStateChanged: st => {
+      send('fork:updaterState', st);
+      if (st && st.hasUpdate && st.latestVersion && notifications) {
+        notifications.push({
+          category: 'system',
+          title: `Orbitals v${st.latestVersion} disponível`,
+          body: st.readyToInstall ? 'Atualização pronta para instalar ao reiniciar.' : 'Nova versão encontrada.',
+          icon: 'system',
+          dedupeKey: `updater:${st.latestVersion}:${st.readyToInstall ? 'ready' : 'avail'}`,
+          action: { type: 'open-settings', page: 'updates' }
+        });
+      }
+    },
     log: d.log
   });
   hubSync = createHubSyncManager({

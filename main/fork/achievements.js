@@ -82,7 +82,11 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     }
     return null;
   }
-  function findGame(id) { return games.get(id) || [...games.values()].find(g => { const m = libraryMatch(g); return m && m.item.id === id; }); }
+  function findGame(id) { return games.get(id) || [...games.values()].find(g => {
+    // O vínculo persistido já é suficiente, mesmo durante a primeira varredura da biblioteca.
+    if (g.libraryId === id) return true;
+    const match = libraryMatch(g); return match && match.item.id === id;
+  }); }
   async function publicGame(g) {
     const match = libraryMatch(g);
     const cover = await covers.resolve(g, match && match.item);

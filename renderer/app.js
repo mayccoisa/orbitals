@@ -4050,6 +4050,8 @@ api.onShelfMenu&&api.onShelfMenu(d=>{
   if(mode==="homemenu")mode=preMenuMode==="details"?"browse":preMenuMode;
   const a=d&&d.action;
   if(a==="layouts"){if(window.FORK_HUB)FORK_HUB.openLayoutSwitcher();return} // [FORK]
+  if(a==="theme-toggle"){if(window.FORK_HUB&&FORK_HUB.toggleTheme)FORK_HUB.toggleTheme();return} // [FORK] tema Padrão/Console pelo Guia
+  if(a==="profile"||a==="profile-captures"){if(window.FORK_HUB&&FORK_HUB.openProfile)FORK_HUB.openProfile(a==="profile"?"":"captures");return} // [FORK] Ver perfil / Ver capturas
   if(a==="captures"){if(window.FORK_HUB)FORK_HUB.openTool("captures");return} // [FORK]
   if(a==="activity"){if(window.FORK_HUB)FORK_HUB.openTool("activity");return} // [FORK]
   if(a==="check-updates"){if(window.FORK_UPDATER)window.FORK_UPDATER.openModal({checkNow:true});return} // [FORK]
@@ -4730,7 +4732,7 @@ let openInto=null,musBootSplash=null;
 function startIntoMuseum(){return openInto==="museum"&&!!(cfgInfo&&cfgInfo.config.setupDone)&&!!(window.Museum&&Museum.available())}
 function prewarmSettings(){setTimeout(()=>{const go=()=>{if((mode==="browse")&&cfgInfo&&cfgInfo.config.setupDone&&window.Settings&&Settings.prewarm&&!document.hidden){Settings.prewarm(cfgInfo);setTimeout(()=>window.requestIdleCallback?requestIdleCallback(()=>qmPrewarm(),{timeout:4000}):qmPrewarm(),1200) /* (beta.10) the quick menu too, a moment later */;if(window.Sound&&Sound.warm)setTimeout(()=>window.requestIdleCallback?requestIdleCallback(()=>Sound.warm(),{timeout:5000}):Sound.warm(),400) /* building the sound buffers waits for a quiet moment (not mid-scroll) */}else if(!prewarmSettings.n||prewarmSettings.n<5){prewarmSettings.n=(prewarmSettings.n||0)+1;prewarmSettings()}};
   if(window.requestIdleCallback)requestIdleCallback(go,{timeout:3000});else go()},2500)} // a few seconds after start-up, when nothing else is going on
-function afterReveal(){prewarmSettings();if(window.FORK_HUB&&!afterReveal.forkInit){afterReveal.forkInit=1;FORK_HUB.init(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.layoutMode||"shelf3d")}if(!startIntoMuseum())return;openInto="done";if(mode==="browse"&&!sysBusy())openMuseum()}
+function afterReveal(){prewarmSettings();if(window.FORK_HUB&&!afterReveal.forkInit){afterReveal.forkInit=1;FORK_HUB.init(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.layoutMode||"shelf3d",cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.forkTheme||"padrao")}if(!startIntoMuseum())return;openInto="done";if(mode==="browse"&&!sysBusy())openMuseum()}
 function revealShelf(){
   const st=introStyle(),sp=document.getElementById("splash"),S=window.__splash;
   try{localStorage.setItem("bootIntro",st)}catch{}
@@ -5227,7 +5229,7 @@ window.Shelf={
   // Settings closed without a rescan: pick up what refresh() used to re-read (sound on/off, the volume icon, prompts)
   settingsClosed:skipHubReturn=>{syncPadEdgesOnly(420);if(cpReturn){const x=cpReturn;cpReturn=null;const g=allShelves.flatMap(s=>s.items||[]).find(y=>y&&y.id===x.id);if(g)setTimeout(()=>pcCoverOpen(g,x.term),350)} /* (beta.9) back from the SteamGridDB key's page: the cover picker again */
     if(!skipHubReturn&&mode==="browse"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();
-    if(!cfgInfo)return;if(window.FORK_HUB&&FORK_HUB.getLayout&&cfgInfo.config&&cfgInfo.config.ui)cfgInfo.config.ui.layoutMode=FORK_HUB.getLayout();const u=cfgInfo.config.ui;soundOn=u.sound!==false;paintVol();buttonsPref=u.buttons||"auto";applyUiAll();renderHints.sig="";renderHints();updateSkipText();lastInputAt=performance.now();
+    if(!cfgInfo)return;if(window.FORK_HUB&&FORK_HUB.getLayout&&cfgInfo.config&&cfgInfo.config.ui)cfgInfo.config.ui.layoutMode=FORK_HUB.getLayout();const u=cfgInfo.config.ui;if(window.FORK_HUB&&FORK_HUB.setTheme&&!skipHubReturn)FORK_HUB.setTheme(u.forkTheme||"padrao",false);/* [FORK] Tema escolhido em Configurações vale ao fechar, sem reiniciar */soundOn=u.sound!==false;paintVol();buttonsPref=u.buttons||"auto";applyUiAll();renderHints.sig="";renderHints();updateSkipText();lastInputAt=performance.now();
     BIOS_ST.clear(); /* (beta.14) a BIOS file added, or an emulator changed, in Settings: looked at again */
     if(reshelfWanted&&lastLib){reshelfWanted=false;pendingLib=null;refresh(true,lastLib)}}, // (beta.11) Surprise me / Emulator case changed: the shelves without the case at once (it lingered a few seconds)
   // Settings reads the controller itself: its presses count as activity (attract, dimming), and none of them act while
@@ -5498,6 +5500,7 @@ window.BS_FORK_BRIDGE={
   getShelves:()=>allShelves||shelves||[],
   getConfig:()=>cfgInfo&&cfgInfo.config||null,
   saveLayoutMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.layoutMode=m;api.saveConfig(cfgInfo.config).catch(()=>{})}},
+  saveForkTheme:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.forkTheme=m;api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:theme] tema não salvo:",err&&err.message))}}, // [FORK]
   playSfx:n=>{try{play_(n)}catch{}},
   focusShelfGame:(shelfId,gameId)=>{const si=shelves.findIndex(s=>s&&s.id===shelfId);if(si>=0){sysIdx=si;let items=(cur()&&cur().items)||[];let gi=gameId?items.findIndex(g=>g&&g.id===gameId):0;if(gameId&&gi<0&&filterBy&&filterBy!=="all"){filterBy="all";arrange();items=(cur()&&cur().items)||[];gi=items.findIndex(g=>g&&g.id===gameId)}sel=gi>=0?gi:0;flipped=false;spin=0;spinT=0;build();tuneTo(cur());updateInfo()}},
   launchGame:(g,s)=>{

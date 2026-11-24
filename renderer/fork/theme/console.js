@@ -1,0 +1,335 @@
+'use strict';
+// [FORK] Casca do tema Console (fatia 1). Carregada sob demanda por layouts/manager.js só quando
+// o tema Console está ativo. Não registra keydown nem lê navigator.getGamepads: o manager traduz
+// teclado e controle em ações e chama FORK_CONSOLE.handle(act).
+(function (root) {
+  const SECTIONS = [
+    { id: 'home', label: 'Início', mod: 'home' },
+    { id: 'library', label: 'Biblioteca', mod: 'platforms' },
+    { id: 'news', label: 'Notícias', mod: 'news' },
+    { id: 'store', label: 'Loja', mod: 'store' }
+  ];
+  // LB/RB percorre estas cinco paradas em ciclo; o Perfil é a quinta, no avatar da ponta direita.
+  const STOPS = ['home', 'library', 'news', 'store', 'profile'];
+  const PROFILE_TABS = [
+    { id: 'achievements', label: 'Conquistas', mod: 'achievements' },
+    { id: 'captures', label: 'Capturas', mod: 'captures' },
+    { id: 'activity', label: 'Atividade', mod: 'activity' },
+    { id: 'saves', label: 'Cofre de saves', mod: null }
+  ];
+  const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View' };
+  // Glifos do rodapé no padrão do controle Xbox: A/B/X/Y redondos com a letra na cor do botão,
+  // LB/RB como bumper, LT/RT como gatilho, View e Guia como ícone. Desenho próprio, sem logotipo.
+  const FACE = { ok: ['A', 'a'], back: ['B', 'b'], x: ['X', 'x'], y: ['Y', 'y'] };
+  const SHAPE = {
+    lb: '<span class="fkc-g fkc-g-bump">LB</span>', rb: '<span class="fkc-g fkc-g-bump">RB</span>',
+    lt: '<span class="fkc-g fkc-g-trig">LT</span>', rt: '<span class="fkc-g fkc-g-trig">RT</span>',
+    view: '<span class="fkc-g fkc-g-ico" aria-label="View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="11" height="11" rx="2.5"/><rect x="9" y="9" width="11" height="11" rx="2.5"/></svg></span>',
+    menu: '<span class="fkc-g fkc-g-ico" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 8h12M6 12h12M6 16h12"/></svg></span>',
+    home: '<span class="fkc-g fkc-g-ico fkc-g-home" aria-label="Guia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/></svg></span>'
+  };
+  const glyph = btn => {
+    if (FACE[btn]) return `<span class="fkc-g fkc-g-face fkc-g-${FACE[btn][1]}" aria-label="${FACE[btn][0]}">${FACE[btn][0]}</span>`;
+    if (btn === 'lbrb') return SHAPE.lb + SHAPE.rb;
+    if (btn === 'ltrt') return SHAPE.lt + SHAPE.rt;
+    return SHAPE[btn] || `<span class="fkc-g fkc-g-bump">${BTN_LABEL[btn] || btn}</span>`;
+  };
+
+  const ICON = {
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="9" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
+  };
+
+  let rootEl = null;
+  let ctx = null;
+  let engine = null;
+  let section = 'home';
+  let tab = 'achievements';
+  let zone = 'bar';        // 'bar' (barra e abas) | 'content' (tela de hoje hospedada)
+  let libDeep = false;     // Biblioteca: entrou numa plataforma, B volta à lista
+  let clockTimer = null;
+  let offChange = null;
+  const log = (...a) => { try { console.warn(...a); } catch (e) { /* console indisponível: nada a registrar */ } };
+  const hosted = () => root.FORK_LAYOUT_PLATFORM_HUB || null;
+  const home = () => root.FORK_CONSOLE_HOME || null;
+  const lib = () => root.FORK_CONSOLE_LIBRARY || null;
+  const game = () => root.FORK_CONSOLE_GAME || null;
+  const gameOpen = () => !!(engine && engine.top() && engine.top().id === 'game');
+  // No tema Console, A num jogo (Início, Biblioteca, telas hospedadas) abre o perfil novo (D11).
+  function wrapCtx(base) {
+    const w = Object.create(base);
+    w.openDetails = (g, shelf) => {
+      if (!g) return;
+      const realShelf = (g && g._realShelf) || (shelf && shelf._realShelf) || shelf;
+      if (game() && engine && rootEl && game().open(g, realShelf, base, engine, $('.fkc'))) return;
+      base.openDetails(g, shelf);
+    };
+    return w;
+  }
+  // O que o Início (theme/console-home.js) pode pedir à casca.
+  const homeShell = {
+    goSection: id => setSection(id),
+    openProfile: tabId => openProfile(tabId),
+    backdrop: () => $('.fkc-backdrop'),
+    setSolid: on => { const f = $('.fkc'); if (f) f.classList.toggle('fkc-solid', !!on); }
+  };
+  const $ = sel => rootEl && rootEl.querySelector(sel);
+
+  function barHtml() {
+    const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:Abrir;lbrb:Trocar de seção">${s.label}</button>`).join('');
+    return `
+      <header class="fkc-bar">
+        <nav class="fkc-secs" aria-label="Seções">${secs}</nav>
+        <div class="fkc-tools">
+          <button type="button" class="fkc-ico" data-tool="search" aria-label="Buscar" data-fx data-fx-group="bar" data-fx-id="tool-search" data-fx-hints="ok:Buscar">${ICON.search}</button>
+          <button type="button" class="fkc-ico" data-tool="notif" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" hidden>0</span></button>
+          <button type="button" class="fkc-ico" data-tool="settings" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
+          <span class="fkc-batt" hidden></span>
+          <span class="fkc-clock fk-clock"></span>
+          <button type="button" class="fkc-avatar" data-sec="profile" aria-label="Perfil" data-fx data-fx-group="bar" data-fx-id="sec-profile" data-fx-hints="ok:Abrir perfil;lbrb:Trocar de seção">${ICON.user}</button>
+        </div>
+      </header>`;
+  }
+
+  function tabsHtml() {
+    return `<nav class="fkc-tabs" aria-label="Perfil">${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="tabs" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba">${t.label}</button>`).join('')}</nav>`;
+  }
+
+  function tick() {
+    const c = $('.fkc-clock');
+    if (c) c.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function paintSelection() {
+    rootEl.querySelectorAll('[data-sec]').forEach(b => b.classList.toggle('sel', b.getAttribute('data-sec') === section));
+    rootEl.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('sel', b.getAttribute('data-tab') === tab));
+    const tabs = $('.fkc-tabs');
+    if (tabs) tabs.hidden = section !== 'profile';
+  }
+
+  function paintFooter(c) {
+    const foot = $('.fkc-foot');
+    if (!foot) return;
+    const hints = (c && c.hints ? c.hints.slice() : []);
+    const add = (btn, label) => { if (!hints.some(h => h.btn === btn)) hints.push({ btn, label }); };
+    if (gameOpen()) { add('home', 'Guia'); foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join(''); return; }
+    if (section === 'library' && lib()) libDeep = lib().isDeep();
+    if (zone === 'content') { add('ok', 'Selecionar'); add('back', section === 'library' && libDeep ? 'Plataformas' : 'Ir para a barra'); }
+    else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
+    add('lbrb', 'Seções');
+    if (section === 'profile') add('ltrt', 'Aba');
+    add('view', 'Perfil');
+    add('home', 'Guia');
+    foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join('');
+  }
+
+  // Abre a tela de hoje dentro da casca nova.
+  function showHosted() {
+    const host = $('.fkc-host');
+    const mod = hosted();
+    if (!host) return;
+    host.classList.toggle('fkc-host-home', section === 'home' && !!home());
+    if (section === 'home' && home()) {
+      if (mod) mod.unmount();
+      home().mount(host, ctx, homeShell);
+      return;
+    }
+    if (home()) home().unmount();
+    if (section === 'library' && lib()) {
+      if (mod) mod.unmount();
+      lib().mount(host, ctx, engine);
+      return;
+    }
+    if (lib()) lib().unmount();
+    if (section === 'profile' && tab === 'saves') {
+      if (mod) mod.unmount();
+      host.innerHTML = `<div class="fkc-panel"><p class="fkc-lead">O Cofre de saves guarda e restaura os saves dos seus jogos.</p>
+        <button type="button" class="fkc-btn" data-open-saves data-fx data-fx-group="content" data-fx-id="open-saves" data-fx-hints="ok:Abrir o Cofre">Abrir o Cofre de saves</button></div>`;
+      host.querySelector('[data-open-saves]').addEventListener('click', () => { if (root.FORK_HUB) root.FORK_HUB.openTool('saves'); });
+      return;
+    }
+    if (!mod) { host.innerHTML = '<p class="fkc-lead">Esta tela não carregou. Feche e abra o app de novo.</p>'; log('[fork:console] FORK_LAYOUT_PLATFORM_HUB ausente'); return; }
+    const target = section === 'profile' ? PROFILE_TABS.find(t => t.id === tab).mod : SECTIONS.find(s => s.id === section).mod;
+    mod.mount(host, ctx);
+    mod.setMod(target);
+  }
+
+  function setSection(id, keepZone) {
+    if (!STOPS.includes(id)) id = 'home';
+    section = id;
+    libDeep = false;
+    engine.setScreen(id);
+    paintSelection();
+    showHosted();
+    if (!keepZone) zone = 'bar';
+    engine.focus($(`[data-sec="${id}"]`));
+  }
+
+  function setTab(id) {
+    tab = PROFILE_TABS.some(t => t.id === id) ? id : 'achievements';
+    paintSelection();
+    showHosted();
+    engine.focus($(`[data-tab="${tab}"]`));
+  }
+
+  function toContent() {
+    zone = 'content';
+    if (!engine.enterGroup('content')) {
+      const f = engine.focused();
+      if (f) f.classList.remove('fx-focus');
+    }
+    paintFooter(engine.context());
+  }
+
+  function toBar() {
+    zone = 'bar';
+    engine.focus($(`[data-sec="${section}"]`));
+  }
+
+  // Ponto único de entrada das ações vindas do manager.
+  function handle(act) {
+    if (!rootEl || !engine) return false;
+    // Perfil do jogo por cima: a camada recebe tudo, inclusive LB/RB, que ali troca de aba (D10).
+    if (gameOpen()) {
+      if (act === 'home') { if (root.FORK_HUB) root.FORK_HUB.openGuide(); return true; }
+      engine.handle(act);
+      paintFooter(engine.context());
+      return true;
+    }
+    if (libraryDirty) refreshLibrary();
+    if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(STOPS, section, act === 'rb' ? 1 : -1)); return true; }
+    if (act === 'lt' || act === 'rt') {
+      if (section !== 'profile') return true;
+      setTab(root.FORK_FOCUS.cycle(PROFILE_TABS.map(t => t.id), tab, act === 'rt' ? 1 : -1));
+      return true;
+    }
+    if (act === 'view') { openProfile(); return true; }
+    if (act === 'home') { if (root.FORK_HUB) root.FORK_HUB.openGuide(); return true; }
+
+    if (zone === 'content') {
+      const mod = hosted();
+      if (act === 'back' && !(section === 'library' && lib())) {
+        if (section === 'library' && libDeep && mod) { libDeep = false; mod.setMod('platforms'); paintFooter(engine.context()); return true; }
+        toBar();
+        return true;
+      }
+      if (section === 'library' && lib()) {
+        const r = lib().handleAction(act, engine);
+        if (r === 'bar') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'home' && home()) {
+        const r = home().handleAction(act, engine);
+        if (r === 'bar') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'library' && act === 'ok') { libDeep = true; paintFooter(engine.context()); }
+      // o painel do Cofre é nosso (foco espacial); as telas de hoje navegam com o próprio handleAction
+      if (section === 'profile' && tab === 'saves') { if (engine.handle(act)) { zone = engine.context().group === 'content' ? 'content' : 'bar'; return true; } }
+      else if (mod && mod.handleAction(act)) return true;
+      if (act === 'up') { toBar(); return true; }
+      return true;
+    }
+
+    // zona da barra (e abas do Perfil)
+    if (act === 'down') {
+      const f = engine.focused();
+      if (section === 'profile' && f && f.getAttribute('data-fx-group') === 'bar') { engine.enterGroup('tabs'); return true; }
+      toContent();
+      return true;
+    }
+    if (act === 'back') { if (section !== 'home') setSection('home'); return true; }
+    if (act === 'ok') {
+      const f = engine.focused();
+      if (f && f.hasAttribute('data-sec')) { const id = f.getAttribute('data-sec'); if (id !== section) setSection(id); else toContent(); return true; }
+      if (f && f.hasAttribute('data-tab')) { setTab(f.getAttribute('data-tab')); toContent(); return true; }
+      if (f) f.click();
+      return true;
+    }
+    engine.handle(act);
+    return true;
+  }
+
+  function onTool(id) {
+    if (id === 'search') { setSection('library'); return; }
+    if (id === 'notif') {
+      if (root.FORK_CONSOLE_NOTIFICATIONS && engine && rootEl) { root.FORK_CONSOLE_NOTIFICATIONS.open(rootEl, engine); return; }
+      if (root.FORK_HUB) root.FORK_HUB.openGuide();
+      return;
+    }
+    if (id === 'settings' && ctx && ctx.openSettings) ctx.openSettings({});
+  }
+
+  function openProfile(tabId) {
+    if (tabId) tab = tabId;
+    setSection('profile');
+    if (tabId) setTab(tabId);
+  }
+
+  let libraryDirty = false;
+  // A varredura pode terminar depois da primeira montagem da casca.
+  function refreshLibrary() {
+    if (!rootEl || !engine) return;
+    if (gameOpen()) { libraryDirty = true; return; }
+    libraryDirty = false;
+    if (section !== 'home' && (section !== 'library' || (lib() && lib().isDeep()))) return;
+    const focused = engine.focused();
+    const id = focused && focused.getAttribute('data-fx-id');
+    const scroll = $('.fkh-scroll');
+    const top = scroll ? scroll.scrollTop : 0;
+    showHosted();
+    const target = id && Array.from(rootEl.querySelectorAll('[data-fx-id]')).find(el => el.getAttribute('data-fx-id') === id);
+    engine.focus(target || $(`[data-sec="${section}"]`), 'restore');
+    const next = $('.fkh-scroll');
+    if (next) next.scrollTop = top;
+  }
+
+  function mount(el, context) {
+    rootEl = el;
+    ctx = wrapCtx(context);
+    el.classList.add('fkc-root');
+    el.innerHTML = `<div class="fkc"><div class="fkc-backdrop" aria-hidden="true"><div class="fkh-bg-layer"></div><div class="fkh-bg-layer"></div></div>${barHtml()}${tabsHtml()}<main class="fkc-content"><div class="fkc-host"></div></main><footer class="fkc-foot" aria-label="Comandos"></footer></div>`;
+    engine = root.FORK_FOCUS.createEngine({
+      root: () => rootEl,
+      topModal: () => (root.FORK_MODAL ? root.FORK_MODAL.top() : null),
+      lockX: ['bar'], // na barra, esquerda e direita não saem para o conteúdo; só baixo desce
+      log
+    });
+    offChange = engine.onChange(paintFooter);
+    el.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => setSection(b.getAttribute('data-sec'))));
+    el.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-tab'))));
+    el.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => onTool(b.getAttribute('data-tool'))));
+    tick();
+    clockTimer = setInterval(tick, 15000);
+    setSection(section);
+    if (root.FORK_NOTIFICATIONS) root.FORK_NOTIFICATIONS.updateBadges();
+  }
+
+  function unmount() {
+    libraryDirty = false;
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    if (offChange) { offChange(); offChange = null; }
+    const mod = hosted();
+    if (mod) mod.unmount();
+    if (home()) home().unmount();
+    if (game() && game().isOpen()) game().close(true);
+    if (lib()) lib().unmount();
+    if (engine) engine.reset();
+    engine = null;
+    if (rootEl) { rootEl.classList.remove('fkc-root'); rootEl.innerHTML = ''; }
+    rootEl = null;
+  }
+
+  root.FORK_CONSOLE = {
+    STOPS, PROFILE_TABS, mount, unmount, handle, openProfile, refreshLibrary,
+    goSection: id => setSection(id),
+    openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
+    isMounted: () => !!rootEl,
+    getSection: () => section,
+    getTab: () => tab
+  };
+})(window);

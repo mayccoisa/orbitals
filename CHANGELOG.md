@@ -2,16 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
-## [1.5.1] · 2026-11-23
+## [1.6.0] · 2026-11-23
 
-### Melhorado
-- Bibliotecas grandes abrem na hora: a grade de jogos com 3.000 títulos aparece em menos de 0,2 s (antes passava de 20 s) e limpar a busca volta em menos de 1 s.
-- Navegar pela grade com o controle ficou fluido mesmo em bibliotecas grandes.
-- As capas aparecem conforme você rola a tela, e a Biblioteca do layout de recompilações abre muito mais rápido (de 1,8 s para menos de 0,1 s).
-- A busca dos menus laterais ignora acentos e maiúsculas: "pokemon" encontra "Pokémon".
+### Central de Notificações e Resumo Pós-Sessão
+- **Todos os modelos de uso (Desktop e Console):**
+  - **Modo Desktop (`Hub no Topo`, `Menu Lateral` e `Prateleira 3D`):** ícone de sino com contador de não lidas em tempo real e popover com filtros (`Tudo`, `Jogos`, `Conquistas`, `Sistema`, `Loja`), toggle `Não perturbe` e `Silenciar em jogo`.
+  - **Modo Tela Cheia (Console):** gaveta lateral dedicada aberta pelo sino da barra superior, integrada ao motor de foco com filtros por `LT/RT` e ações `A/X/Y/B`.
+- **Resumo em tela ao encerrar sessão:** ao fechar qualquer jogo, exibe automaticamente um card na tela com **tempo jogado**, **conquistas ganhas** e **capturas feitas**, além de salvar o resumo na Central de Notificações.
+- **Capas e ícones integrados:** notificações, toasts e resumos exibem a capa do jogo ou o ícone da conquista correspondente.
 
-### Corrigido
-- Pequenas travadas na abertura do aplicativo, causadas pela verificação do Modo Console no Boot, deixaram de acontecer.
+### Tema Console (Tela Cheia)
+- Casca dedicada com barra superior, motor de foco único, Início compacto, Biblioteca com lombadas por plataforma e Perfil editorial do jogo.
 
 ## [1.5.0] · 2026-11-22
 

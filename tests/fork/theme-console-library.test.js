@@ -1,0 +1,110 @@
+'use strict';
+// [FORK] Tema Console, par B: ordem das lombadas (D5), janela de 30 dias, abas do perfil do jogo
+// (D10) e a regra de que só o perfil do jogo inicia jogo (D11).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DIR = path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme');
+const lib = require(path.join(DIR, 'console-library.js'));
+const gameMod = require(path.join(DIR, 'console-game.js'));
+const overview = require(path.join(DIR, 'console-game-overview.js'));
+
+const DAY = 86400000;
+const NOW = Date.UTC(2026, 10, 23, 12);
+const g = id => ({ id, title: 'Jogo ' + id });
+const pcShelf = { id: 'pc', name: 'PC' };
+
+function platforms() {
+  return [
+    { id: 'all', isVirtualAll: true, name: 'Toda a Biblioteca', games: [g('a'), g('b'), g('c'), g('d'), g('e'), g('f')] },
+    { id: 'steam', kind: 'steam', name: 'Steam', games: [g('a')], _realShelf: pcShelf },
+    { id: 'epic', kind: 'steam', name: 'Epic Games', games: [g('b')], _realShelf: pcShelf },
+    { id: 'ps2', name: 'PS2', games: [g('c')] },
+    { id: 'psp', name: 'PSP', games: [g('d')] },
+    { id: 'switch', name: 'Switch', games: [g('e'), g('f')] },
+    { id: 'n64', name: 'N64', games: [] }
+  ];
+}
+
+test('D5: Todos os jogos primeiro, depois No PC e Emuladores, cada grupo por horas em 30 dias', () => {
+  const sec30 = lib.platformSeconds(platforms(), { a: 60, b: 600, c: 10, d: 0, e: 300, f: 300 });
+  assert.deepEqual(sec30, { all: 1270, steam: 60, epic: 600, ps2: 10, psp: 0, switch: 600, n64: 0 });
+  const groups = lib.orderSpines(platforms(), sec30, { psp: 9000, ps2: 1 });
+  assert.deepEqual(groups.map(x => x.label), ['', 'No PC', 'Emuladores']);
+  assert.deepEqual(groups.map(x => x.items.map(p => p.id)), [['all'], ['epic', 'steam'], ['switch', 'ps2', 'psp']]);
+});
+
+test('D5: empate em 30 dias desempata por horas totais e depois pelo nome; plataforma vazia some', () => {
+  const groups = lib.orderSpines(platforms(), {}, { psp: 50 });
+  assert.deepEqual(groups[2].items.map(p => p.id), ['psp', 'ps2', 'switch']);
+  assert.ok(!groups.some(gr => gr.items.some(p => p.id === 'n64')));
+});
+
+test('grupos: lojas e jogos locais ficam em No PC', () => {
+  assert.equal(lib.groupOf({ id: 'local' }), 'pc');
+  assert.equal(lib.groupOf({ id: 'gog', kind: 'steam', _realShelf: pcShelf }), 'pc');
+  assert.equal(lib.groupOf({ id: 'snes' }), 'emu');
+});
+
+test('30 dias: só os jogados dentro da janela pedem a linha do tempo, sem repetir', () => {
+  const stats = { a: { lastMs: NOW - 2 * DAY }, b: { lastMs: NOW - 31 * DAY }, c: { lastMs: NOW - 29 * DAY } };
+  assert.deepEqual(lib.recentlyPlayed([g('a'), g('b'), g('c'), g('a'), g('z')], stats, NOW), ['a', 'c']);
+});
+
+test('horas na lombada e na grade', () => {
+  assert.equal(lib.fmtHours(0), '');
+  assert.equal(lib.fmtHours(600), '10 min');
+  assert.equal(lib.fmtHours(5400), '1,5 h');
+  assert.equal(lib.fmtHours(36000 * 2), '20 h');
+});
+
+test('D10: LB/RB percorre as abas do perfil do jogo em ciclo', () => {
+  assert.deepEqual(gameMod.TABS.map(t => t.label), ['Visão geral', 'Conquistas', 'Capturas', 'Saves']);
+  assert.equal(gameMod.cycleTab('overview', 1), 'achievements');
+  assert.equal(gameMod.cycleTab('overview', -1), 'saves');
+  assert.equal(gameMod.cycleTab('saves', 1), 'overview');
+});
+
+test('Cofre: acha o jogo pelo id ou pelo título sem acento e caixa', () => {
+  const res = { entries: [{ id: 'x1', title: 'Outro' }], external: [{ id: 'ext', title: 'Pokémon Platina' }] };
+  assert.equal(gameMod.findVaultEntry(res, { id: 'x1', title: '?' }).id, 'x1');
+  assert.equal(gameMod.findVaultEntry(res, { id: 'zz', title: 'pokemon platina' }).id, 'ext');
+  assert.equal(gameMod.findVaultEntry(res, { id: 'zz', title: 'Nada' }), null);
+});
+
+test('perfil: usa overview, normaliza gêneros e omite ficha ausente sem inventar dados', () => {
+  const info = gameMod.gameInfo({ info: { overview: 'Sinopse da biblioteca', description: 'Outra', genres: 'Aventura; RPG;Aventura', tags: ['Exploração', 'Exploração'], release: '2021-09-18', rating: '4.2' } }, { name: 'Switch' });
+  assert.equal(info.description, 'Sinopse da biblioteca');
+  assert.deepEqual(info.genres, ['Aventura', 'RPG']);
+  assert.deepEqual(info.tags, ['Exploração']);
+  assert.ok(info.facts.some(([k, v]) => k === 'Lançamento' && v === '18/09/2021'));
+  assert.ok(info.facts.some(([k, v]) => k === 'Avaliação' && v === '4,2 / 5'));
+  assert.ok(!info.facts.some(([k]) => k === 'Desenvolvedora'));
+  assert.deepEqual(gameMod.gameInfo({}, {}).facts, []);
+});
+
+test('trailer: apenas IDs válidos do YouTube chegam ao player existente', () => {
+  assert.equal(overview.trailerLink({ type: 'youtube', id: 'abc123_xyz' }), 'https://www.youtube.com/watch?v=abc123_xyz');
+  assert.equal(overview.trailerLink(null, 'https://youtu.be/abc123_xyz'), 'https://www.youtube.com/watch?v=abc123_xyz');
+  for (const value of ['javascript:alert(1)', 'https://youtube.com.exemplo.com/?v=abc123_xyz', 'https://outro.com/watch?v=abc123_xyz', 'https://youtu.be/invalido/extra']) assert.equal(overview.trailerLink(null, value), '');
+  assert.equal(overview.trailerLink({ type: 'pending', id: 'abc123_xyz' }), '');
+});
+
+test('D11: a Biblioteca nunca inicia jogo; só o perfil do jogo chama launchGame', () => {
+  const libSrc = fs.readFileSync(path.join(DIR, 'console-library.js'), 'utf8');
+  assert.ok(!/launchGame|launchById/.test(libSrc), 'a Biblioteca abre o perfil, não inicia');
+  const gameSrc = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
+  assert.ok(/ctx\.launchGame\(game, shelf\)/.test(gameSrc));
+  const shell = fs.readFileSync(path.join(DIR, 'console.js'), 'utf8');
+  assert.ok(/w\.openDetails\s*=/.test(shell), 'a casca troca openDetails pelo perfil novo');
+});
+
+test('par B sem travessão conectivo e sem peso acima de 600', () => {
+  for (const f of ['console-library.js', 'console-game.js', 'console-b.css', 'console-game-overview.js', 'console-game-overview.css']) {
+    const src = fs.readFileSync(path.join(DIR, f), 'utf8');
+    assert.ok(!src.includes('—'), f + ' tem travessão');
+    assert.ok(!/font-weight:\s*(7|8|9)00|<strong>|<b>/.test(src), f + ' tem peso acima de 600');
+  }
+});

@@ -163,10 +163,12 @@ function closeTrailer() { if (!trailerWin || trailerWin.isDestroyed()) return fa
 let cfg = null;
 
 // Keep settings next to the app so the whole folder can move between PCs.
-app.setPath('userData', path.join(paths.appRoot(), 'data'));
+// [FORK] ambiente de teste (dev-tema.bat): ORBITALS_DATA_DIR aponta config, caches e saves para outra pasta, sem tocar o data\ real
+const forkDataDir = process.env.ORBITALS_DATA_DIR ? path.resolve(process.env.ORBITALS_DATA_DIR) : path.join(paths.appRoot(), 'data');
+app.setPath('userData', forkDataDir);
 // (beta.9) crash details, kept on this PC only (never uploaded): a crash of the screen or a helper leaves a small dump in
 // data\Crashpad (the newest 10 are kept), so a crash can be looked into afterwards
-try { app.setPath('crashDumps', path.join(paths.appRoot(), 'data', 'Crashpad')); require('electron').crashReporter.start({ uploadToServer: false, compress: true }); } catch {}
+try { app.setPath('crashDumps', path.join(forkDataDir, 'Crashpad')); require('electron').crashReporter.start({ uploadToServer: false, compress: true }); } catch {}
 
 // Write problems to data\\boxshelf.log so they can be looked at later.
 const LOG = path.join(paths.appRoot(), 'data', 'boxshelf.log');
@@ -1059,7 +1061,7 @@ ipcMain.on('shelf:menuKey', (e, k) => {
   if (b) homemenu.button(b, !!k.down);
 });
 // the overlay reports the chosen action; the shelf adds what it knows about the game (title, cover, colour, prompts)
-const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop', 'layouts', 'captures', 'activity', 'fullscreen-toggle', 'check-updates']; // [FORK] extended Guide actions
+const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop', 'layouts', 'captures', 'activity', 'fullscreen-toggle', 'check-updates', 'theme-toggle', 'profile', 'profile-captures']; // [FORK] extended Guide actions
 ipcMain.on('home:act', (e, a) => { const s = String(a || ''); homemenu.act((HOME_ACTIONS.includes(s) || /^play:[^\r\n]{1,220}$/.test(s)) ? s : 'resume'); }); // anything unexpected still closes the menu properly
 ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; const str = v => typeof v === 'string' ? v.slice(0, 4000000) : undefined;
   homemenu.setMeta({ title: str(m.title), cover: str(m.cover), accent: /^#[0-9a-f]{3,8}$/i.test(m.accent || '') ? m.accent : undefined, glyphs: glyphsOf(m.glyphs), layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side' }); });

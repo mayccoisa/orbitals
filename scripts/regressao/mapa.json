@@ -1,0 +1,1631 @@
+{
+  "versao": 1,
+  "teclas": {
+    "console": "setas, Enter=A, Esc=B, Q/E=LB/RB, Z/C=LT/RT, V=View, H=Guia",
+    "padrao": "setas, Enter=A, Esc=B, PageUp/PageDown=LB/RB, Home=Guia, L=seletor de layout, S=Configurações"
+  },
+  "casos": [
+    {
+      "tema": "console",
+      "id": "con-partida-fria-biblioteca",
+      "tela": "Início",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "jogos aparecem sem trocar o tema após a varredura",
+          "js": "document.querySelectorAll('.fkh-tile[data-row]').length > 0",
+          "igual": true
+        }
+      ],
+      "observacao": "Uma pasta temporária nova começa diretamente no Console. A casca deve receber a biblioteca depois da varredura inicial."
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-rb-proxima-secao",
+      "tela": "Início",
+      "entrada": [
+        {
+          "tecla": "e",
+          "botao": "RB"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "RB vai para a Biblioteca",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "library"
+        },
+        {
+          "descricao": "foco na aba da seção",
+          "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')",
+          "igual": "sec-library"
+        }
+      ],
+      "observacao": "LB/RB percorrem home, library, news, store, profile."
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-lb-ciclo",
+      "tela": "Início",
+      "entrada": [
+        {
+          "tecla": "q",
+          "botao": "LB"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "LB no Início dá a volta até o Perfil",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "profile"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-seta-barra",
+      "tela": "Início",
+      "entrada": [
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "foco anda na barra",
+          "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')",
+          "igual": "sec-library"
+        },
+        {
+          "descricao": "seção não muda só com a seta",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "home"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-baixo-conteudo",
+      "tela": "Início",
+      "entrada": [
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "foco sai da barra",
+          "js": "((document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')||'').startsWith('sec-')",
+          "igual": false
+        },
+        {
+          "descricao": "algum item focado",
+          "js": "!!document.querySelector('.fx-focus')",
+          "igual": true
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-b-volta-barra",
+      "tela": "Início",
+      "entrada": [
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "B devolve o foco à barra",
+          "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')",
+          "igual": "sec-home"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-b-volta-inicio",
+      "tela": "Biblioteca",
+      "preparo": [
+        {
+          "tecla": "e",
+          "botao": "RB"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "B na barra de outra seção volta ao Início",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "home"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-d11-inicio-abre-perfil",
+      "tela": "Início",
+      "preparo": [
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Enter",
+          "botao": "A"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "A abre o perfil do jogo",
+          "js": "!!document.querySelector('.fkg')",
+          "igual": true
+        },
+        {
+          "descricao": "continua no Início",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "home"
+        },
+        {
+          "descricao": "estatísticas ficam dentro do perfil",
+          "js": "!!document.querySelector(\".fkg .fkg-stats\")",
+          "igual": true
+        }
+      ],
+      "observacao": "D11: A no Início abre o perfil, não inicia o jogo.",
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-perfil-b-fecha",
+      "tela": "Perfil do jogo",
+      "preparo": [
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        },
+        {
+          "tecla": "Enter",
+          "botao": "A"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "B fecha o perfil do jogo",
+          "js": "!!(document.querySelector('.fkg')&&document.querySelector('.fkg').offsetParent)",
+          "igual": false
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-d11-biblioteca-abre-perfil",
+      "tela": "Biblioteca",
+      "preparo": [
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "entrada": [
+        {
+          "ateQue": "!!document.querySelector('.fkg')",
+          "tecla": "Enter",
+          "botao": "A",
+          "max": 3
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "A na Biblioteca chega ao perfil do jogo",
+          "js": "!!document.querySelector('.fkg')",
+          "igual": true
+        }
+      ],
+      "observacao": "D11. A primeira camada da Biblioteca são as plataformas: A entra na plataforma e o próximo A abre o perfil.",
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-guia-abre",
+      "tela": "Início",
+      "entrada": [
+        {
+          "tecla": "h",
+          "botao": "Guia"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "Guia aberto bloqueia a tela de baixo",
+          "js": "BS_FORK_BRIDGE.isGuideBlocked()",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "esperar": 900
+        }
+      ],
+      "observacao": "O Guia é a janela home.html; com ele aberto as teclas chegam a ela pelo shelf:menuKey."
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-guia-b-fecha",
+      "tela": "Guia",
+      "preparo": [
+        {
+          "tecla": "h",
+          "botao": "Guia"
+        },
+        {
+          "esperar": 900
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "esperar": 900
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "B fecha o Guia",
+          "js": "BS_FORK_BRIDGE.isGuideBlocked()",
+          "igual": false
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-modal-isola-seta",
+      "tela": "Início com camada",
+      "preparo": [
+        {
+          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "foco de baixo parado",
+          "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')",
+          "igual": "sec-home"
+        },
+        {
+          "descricao": "camada continua aberta",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 1
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_MODAL.closeAll()"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-b-fecha-so-topo",
+      "tela": "Duas camadas",
+      "preparo": [
+        {
+          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
+        },
+        {
+          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "sobra a camada de baixo",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 1
+        },
+        {
+          "descricao": "seção de baixo intacta",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "home"
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_MODAL.closeAll()"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-busca",
+      "tela": "Início",
+      "preparo": [
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        },
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        },
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        },
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Enter",
+          "botao": "A"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "foco estava em Buscar e A leva à Biblioteca",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "library"
+        }
+      ],
+      "observacao": "Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil."
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-barra-direita-para-buscar",
+      "tela": "Início",
+      "preparo": [
+        {
+          "ateQue": "document.querySelector('.fx-focus') && document.querySelector('.fx-focus').getAttribute('data-fx-id')==='sec-store'",
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita",
+          "max": 6
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "da Loja a seta direita fica na barra e chega em Buscar",
+          "js": "document.querySelector('.fx-focus') && document.querySelector('.fx-focus').getAttribute('data-fx-id')",
+          "igual": "tool-search"
+        }
+      ],
+      "observacao": "Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes."
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-busca-a",
+      "tela": "Início",
+      "preparo": [
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "ateQue": "document.querySelector('.fx-focus') && document.querySelector('.fx-focus').getAttribute('data-fx-id')==='tool-search'",
+          "tecla": "ArrowLeft",
+          "botao": "D-pad esquerda",
+          "max": 5
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Enter",
+          "botao": "A"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "A em Buscar leva à Biblioteca",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "library"
+        }
+      ],
+      "observacao": "Cobre a ação de Buscar enquanto con-busca está em falha conhecida: LB leva ao Perfil (canto direito) e a seta esquerda anda pelos ícones até Buscar."
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-view-perfil-rt",
+      "tela": "Perfil",
+      "entrada": [
+        {
+          "tecla": "v",
+          "botao": "View"
+        },
+        {
+          "tecla": "c",
+          "botao": "RT"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "View abre o Perfil",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "profile"
+        },
+        {
+          "descricao": "RT troca a aba",
+          "js": "FORK_CONSOLE.getTab()",
+          "igual": "captures"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-tema-ida-volta",
+      "tela": "Biblioteca",
+      "preparo": [
+        {
+          "tecla": "e",
+          "botao": "RB"
+        }
+      ],
+      "entrada": [
+        {
+          "js": "FORK_HUB.toggleTheme()",
+          "pausa": 1500
+        },
+        {
+          "js": "FORK_HUB.toggleTheme()",
+          "pausa": 2000
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "volta ao Console",
+          "js": "FORK_HUB.getTheme()",
+          "igual": "console"
+        },
+        {
+          "descricao": "volta à seção de origem",
+          "js": "FORK_CONSOLE.getSection()",
+          "igual": "library"
+        }
+      ],
+      "observacao": "Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-hub-abre",
+      "layout": "platform-hub",
+      "tela": "Hub",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('platform-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [],
+      "espera": [
+        {
+          "descricao": "layout ativo",
+          "js": "FORK_HUB.getLayout()",
+          "igual": "platform-hub"
+        },
+        {
+          "descricao": "hub aberto",
+          "js": "FORK_HUB.isOpen()",
+          "igual": true
+        }
+      ]
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-hub-modal-isola",
+      "layout": "platform-hub",
+      "tela": "Hub com camada",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('platform-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "window.__foco=[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')"
+        },
+        {
+          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        },
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "havia foco de pad antes da camada",
+          "js": "typeof window.__foco==='string' && window.__foco.length>0",
+          "igual": true
+        },
+        {
+          "descricao": "foco de baixo parado",
+          "js": "[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')===window.__foco",
+          "igual": true
+        },
+        {
+          "descricao": "camada aberta",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 1
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_MODAL.closeAll()"
+        }
+      ],
+      "observacao": "O foco do pad no Padrão é a classe selected (card, item) e active (aba); a asserção exige que exista antes da camada, senão compara vazio com vazio. Os pontos do carrossel de destaque ([data-hdot]) giram sozinhos e ficam fora da comparação."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-hub-b-fecha-so-topo",
+      "layout": "platform-hub",
+      "tela": "Duas camadas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('platform-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
+        },
+        {
+          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "sobra uma camada",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 1
+        },
+        {
+          "descricao": "hub segue aberto",
+          "js": "FORK_HUB.isOpen()",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_MODAL.closeAll()"
+        }
+      ]
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-hub-guia",
+      "layout": "platform-hub",
+      "tela": "Hub",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('platform-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Home",
+          "botao": "Guia"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "Guia aberto",
+          "js": "BS_FORK_BRIDGE.isGuideBlocked()",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "esperar": 900
+        }
+      ]
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-hub-tema-ida-volta",
+      "layout": "platform-hub",
+      "tela": "Hub",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('platform-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "FORK_HUB.toggleTheme()",
+          "pausa": 1800
+        },
+        {
+          "js": "FORK_HUB.toggleTheme()",
+          "pausa": 1500
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "volta ao Padrão",
+          "js": "FORK_HUB.getTheme()",
+          "igual": "padrao"
+        },
+        {
+          "descricao": "mesmo layout",
+          "js": "FORK_HUB.getLayout()",
+          "igual": "platform-hub"
+        },
+        {
+          "descricao": "hub reaberto",
+          "js": "FORK_HUB.isOpen()",
+          "igual": true
+        }
+      ],
+      "observacao": "Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-abre",
+      "layout": "recomp-hub",
+      "tela": "Hub",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [],
+      "espera": [
+        {
+          "descricao": "layout ativo",
+          "js": "FORK_HUB.getLayout()",
+          "igual": "recomp-hub"
+        },
+        {
+          "descricao": "hub aberto",
+          "js": "FORK_HUB.isOpen()",
+          "igual": true
+        }
+      ]
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-modal-isola",
+      "layout": "recomp-hub",
+      "tela": "Hub com camada",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "window.__foco=[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')"
+        },
+        {
+          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        },
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "havia foco de pad antes da camada",
+          "js": "typeof window.__foco==='string' && window.__foco.length>0",
+          "igual": true
+        },
+        {
+          "descricao": "foco de baixo parado",
+          "js": "[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')===window.__foco",
+          "igual": true
+        },
+        {
+          "descricao": "camada aberta",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 1
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_MODAL.closeAll()"
+        }
+      ],
+      "observacao": "O foco do pad no Padrão é a classe selected (card, item) e active (aba); a asserção exige que exista antes da camada, senão compara vazio com vazio. Os pontos do carrossel de destaque ([data-hdot]) giram sozinhos e ficam fora da comparação."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-b-fecha-so-topo",
+      "layout": "recomp-hub",
+      "tela": "Duas camadas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
+        },
+        {
+          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "sobra uma camada",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 1
+        },
+        {
+          "descricao": "hub segue aberto",
+          "js": "FORK_HUB.isOpen()",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_MODAL.closeAll()"
+        }
+      ]
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-guia",
+      "layout": "recomp-hub",
+      "tela": "Hub",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Home",
+          "botao": "Guia"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "Guia aberto",
+          "js": "BS_FORK_BRIDGE.isGuideBlocked()",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "esperar": 900
+        }
+      ]
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-tema-ida-volta",
+      "layout": "recomp-hub",
+      "tela": "Hub",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "FORK_HUB.toggleTheme()",
+          "pausa": 1800
+        },
+        {
+          "js": "FORK_HUB.toggleTheme()",
+          "pausa": 1500
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "volta ao Padrão",
+          "js": "FORK_HUB.getTheme()",
+          "igual": "padrao"
+        },
+        {
+          "descricao": "mesmo layout",
+          "js": "FORK_HUB.getLayout()",
+          "igual": "recomp-hub"
+        },
+        {
+          "descricao": "hub reaberto",
+          "js": "FORK_HUB.isOpen()",
+          "igual": true
+        }
+      ],
+      "observacao": "Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-hub-l-seletor",
+      "layout": "platform-hub",
+      "tela": "Hub",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('platform-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "l",
+          "botao": "L (teclado)"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "seletor de layout aberto",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 1
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_MODAL.closeAll()"
+        }
+      ]
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-hub-b-fecha-seletor",
+      "layout": "platform-hub",
+      "tela": "Seletor de layout",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('platform-hub')",
+          "pausa": 1500
+        },
+        {
+          "tecla": "l",
+          "botao": "L (teclado)"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "B fecha o seletor",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 0
+        },
+        {
+          "descricao": "hub continua aberto",
+          "js": "FORK_HUB.isOpen()",
+          "igual": true
+        }
+      ]
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-prateleira-guia",
+      "layout": "shelf3d",
+      "tela": "Prateleira 3D",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('shelf3d')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Home",
+          "botao": "Guia"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "Guia aberto",
+          "js": "BS_FORK_BRIDGE.isGuideBlocked()",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "esperar": 900
+        }
+      ]
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-tema-corrida",
+      "layout": "platform-hub",
+      "tela": "Troca de tema",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('platform-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(FORK_HUB.setTheme('console', false), FORK_HUB.setTheme('padrao', false), true)",
+          "pausa": 1500
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "vale o último tema pedido (Padrão)",
+          "js": "FORK_HUB.getTheme()",
+          "igual": "padrao"
+        },
+        {
+          "descricao": "casca do Console desmontada",
+          "js": "!!(window.FORK_CONSOLE && FORK_CONSOLE.isMounted())",
+          "igual": false
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_HUB.setTheme('padrao', false)"
+        }
+      ],
+      "observacao": "Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca."
+    },
+    {
+      "tema": "console",
+      "id": "con-inicio-sem-detalhes",
+      "tela": "Início",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "preparo": [
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "detalhes pessoais do jogo só aparecem dentro do perfil",
+          "js": "document.querySelectorAll(\".fkh-focus,.fkh-cards,[data-rail=near]\").length",
+          "igual": 0
+        },
+        {
+          "descricao": "fileira de jogos continua navegável",
+          "js": "!!document.querySelector(\".fkh-row .fx-focus[data-row]\")",
+          "igual": true
+        }
+      ],
+      "observacao": "Pedido do dono: remover horas, conquistas e demais detalhes do jogo da Home; abrir pelo card continua levando ao perfil."
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-perfil-editorial",
+      "tela": "Perfil do jogo",
+      "preparo": [
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Enter",
+          "botao": "A"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "sinopse, ficha e mídia no perfil",
+          "js": "!!document.querySelector('.fkg-about .fkg-desc') && !!document.querySelector('.fkg-facts') && !!document.querySelector('[data-trailer]')",
+          "igual": true
+        },
+        {
+          "descricao": "trailer antes da descrição, metadados abaixo e Jogar junto das abas",
+          "js": "!!(document.querySelector('.fkg-media').compareDocumentPosition(document.querySelector('.fkg-about')) & Node.DOCUMENT_POSITION_FOLLOWING) && !!document.querySelector('.fkg-navigation [data-play]') && !!document.querySelector('.fkg-panel > .fkg-facts')",
+          "igual": true
+        }
+      ],
+      "observacao": "Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar junto de Conquistas.",
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ]
+    }
+  ]
+}

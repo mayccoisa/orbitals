@@ -243,6 +243,11 @@ async function isStable(full, stat, now) {
 const fmtSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS }) {
+  // Só o ambiente isolado pode expor esta pasta fictícia dentro dos próprios dados.
+  // O caminho vem do processo, nunca da tela. As demais raízes mantêm a proteção normal.
+  const seededRoot = process.env.ORBITALS_DATA_DIR &&
+    path.resolve(process.env.ORBITALS_DATA_DIR) === path.resolve(dataDir)
+    ? path.join(path.resolve(dataDir), 'semente-capturas') : '';
   const cfgPath = path.join(dataDir, 'captures-config.json');
   const logPath = path.join(dataDir, 'captures.log');
   const logf = (...a) => { try { log && log('[fork:captures]', ...a); } catch { /* logger itself failed */ } };
@@ -574,7 +579,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     if (c.destinationFolder && String(c.destinationFolder).trim()) out.push(String(c.destinationFolder).trim());
     for (const s of parseSourceFolders(c.sourceFolders)) out.push(s);
     // a root that was saved before validation existed (old config) is never exposed
-    return out.filter(r => !dangerousRootReason(r, { appDataDir: dataDir }));
+    return out.filter(r => (seededRoot && path.resolve(r) === seededRoot) || !dangerousRootReason(r, { appDataDir: dataDir }));
   }
 
   function buildGalleryIndex(force = false) {
