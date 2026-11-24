@@ -19,22 +19,23 @@ function library(n) {
   return [{ id: 'home', games: games.slice(0, 3) }, { id: 'snes', name: 'SNES', games: games.slice(0, 8) }, { id: 'pc', name: 'PC', games: games.slice(6) }];
 }
 
-test('D4: fixados primeiro, na ordem dos favoritos, depois os 10 jogados mais recentes', () => {
+test('Início: lista os 10 jogados mais recentemente em ordem decrescente e sem selo Fixado', () => {
   const entries = home.flattenShelves(library(16));
   assert.equal(entries.length, 16, 'estante Início ignorada e jogo repetido entre estantes conta uma vez');
   const stats = {};
   for (let i = 1; i <= 15; i++) stats['g' + i] = { lastMs: NOW - i * DAY, totalSec: 60 };
-  // g16 nunca jogado; g3 e g14 fixados; favorito que não existe na biblioteca é ignorado
   const row = home.buildRow(entries, stats, ['g14', 'sumiu', 'g3'], 10);
-  assert.deepEqual(row.map(e => e.game.id), ['g14', 'g3', 'g1', 'g2', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9', 'g10', 'g11']);
-  assert.deepEqual(row.map(e => e.pinned), [true, true, ...Array(10).fill(false)]);
+  assert.deepEqual(row.map(e => e.game.id), ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9', 'g10']);
+  assert.ok(row.every(e => e.pinned === false), 'Início não exibe selo Fixado; favoritos ficam na Biblioteca');
   assert.ok(!row.some(e => e.game.id === 'g16'), 'jogo nunca jogado não entra entre os recentes');
+  const src = fs.readFileSync(FILE, 'utf8');
+  assert.ok(!src.includes('fkh-pin'), 'selo Fixado removido da marcação do Início');
 });
 
-test('D4: sem estatística usa o lastPlayed do jogo; sem nada jogado sobra só o fixado', () => {
+test('Início: sem estatística usa o lastPlayed do jogo; nunca jogado não entra nos recentes', () => {
   const entries = home.flattenShelves([{ id: 'pc', games: [game('a', { lastPlayed: 100 }), game('b', { lastPlayed: 300 }), game('c')] }]);
   assert.deepEqual(home.buildRow(entries, {}, [], 10).map(e => e.game.id), ['b', 'a']);
-  assert.deepEqual(home.buildRow(home.flattenShelves([{ id: 'pc', games: [game('x'), game('y')] }]), {}, ['y'], 10).map(e => e.game.id), ['y']);
+  assert.deepEqual(home.buildRow(home.flattenShelves([{ id: 'pc', games: [game('x'), game('y')] }]), {}, ['y'], 10).map(e => e.game.id), []);
 });
 
 test('D11: A em um jogo do Início abre o perfil e nunca inicia o jogo', () => {

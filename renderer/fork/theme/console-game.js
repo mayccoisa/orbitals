@@ -4,11 +4,13 @@
 // B fecha e devolve o foco a quem abriu. A casca (console.js) troca ctx.openDetails por open().
 (function (root) {
   const TABS = [
-    { id: 'overview', label: 'Visão geral' },
-    { id: 'achievements', label: 'Conquistas' },
-    { id: 'captures', label: 'Capturas' },
-    { id: 'saves', label: 'Saves' }
+    { id: 'overview', label: 'Visão geral', icon: 'overview' },
+    { id: 'achievements', label: 'Conquistas', icon: 'trophy' },
+    { id: 'captures', label: 'Capturas', icon: 'camera' },
+    { id: 'saves', label: 'Saves', icon: 'save' }
   ];
+  const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
+  const platLogoOf = sh => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh) : '');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const normKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   const cssUrl = u => `url("${String(u).replace(/["\\\n]/g, c => '\\' + c)}")`;
@@ -65,10 +67,16 @@
 
   function shellHtml() {
     const g = st.game;
-    const tabs = TABS.map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}" data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;back:Fechar">${t.label}</button>`).join('');
+    const logo = platLogoOf(st.shelf);
+    const metaParts = [
+      platName(st.shelf) ? `<span class="fkg-meta-part">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc(platName(st.shelf))}</span>` : '',
+      (g.info || {}).dev ? `<span class="fkg-meta-part">${esc((g.info || {}).dev)}</span>` : '',
+      (g.info || {}).year ? `<span class="fkg-meta-part">${ico('calendar')}${esc((g.info || {}).year)}</span>` : ''
+    ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
+    const tabs = TABS.map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}" data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;back:Fechar">${ico(t.icon)}<span>${t.label}</span></button>`).join('');
     return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
-      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${[platName(st.shelf), (g.info || {}).dev, (g.info || {}).year].filter(Boolean).map(esc).join(' · ')}</p></div></header>
-      <div class="fkg-navigation"><button type="button" class="fkc-btn fkg-play" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button><nav class="fkg-tabs" role="tablist" aria-label="Seções do jogo">${tabs}</nav></div>
+      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button></header>
+      <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="Seções do jogo"><span class="fkc-g fkc-g-bump">LB</span>${tabs}<span class="fkc-g fkc-g-bump">RB</span></nav></div>
       <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
     </div>`;
   }
@@ -99,7 +107,7 @@
     const id = g.id;
     setPanel(tabId, '<p class="fkg-muted">Carregando</p>');
     if (tabId === 'overview') {
-      root.FORK_CONSOLE_GAME_OVERVIEW.render(owner, { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, isCurrent: () => st === owner });
+      root.FORK_CONSOLE_GAME_OVERVIEW.render(owner, { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, ico, platLogoOf, isCurrent: () => st === owner });
       return;
     }
     if (!api) { setPanel(tabId, '<p class="fkg-muted">Indisponível nesta versão do app.</p>'); return; }
@@ -109,9 +117,9 @@
         if (!d || !d.total) { setPanel('achievements', '<p class="fkg-muted">Este jogo não tem conquistas nesta fonte.</p>'); return; }
         const pct = Math.min(100, Math.floor((d.earned || 0) / d.total * 100));
         const rows = (d.achievements || []).map((a, i) => item('ach-' + i, `
-          ${a.icon ? `<img class="fkg-ach-icon" src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : '<span class="fkg-ach-icon" aria-hidden="true"></span>'}
-          <span class="fkg-ach-text"><span class="fkg-ach-name">${esc(a.name)}</span><span class="fkg-muted">${esc(a.description || '')}</span></span>
-          <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? esc(a.unlockedAt ? fmtDate(a.unlockedAt) : 'Desbloqueada') : 'Bloqueada'}</span>`, null, 'fkg-ach')).join('');
+          ${a.icon ? `<img class="fkg-ach-icon" src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="fkg-ach-icon fkg-ach-fallback" aria-hidden="true">${ico(a.unlocked ? 'trophy' : 'lock')}</span>`}
+          <span class="fkg-ach-text"><span class="fkg-ach-name">${esc(a.name)}</span><span class="fkg-muted">${esc(a.description || '')}</span>${a.rarity != null ? `<span class="fkg-ach-rarity">${Number(a.rarity) < 10 ? 'Rara · ' : ''}${Number(a.rarity).toLocaleString('pt-BR')}% dos jogadores</span>` : ''}</span>
+          <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? `${ico('calendar')}${esc(a.unlockedAt ? fmtDate(a.unlockedAt) : 'Desbloqueada')}` : 'Bloqueada'}</span>`, null, 'fkg-ach')).join('');
         const more = (d.count || 0) > (d.achievements || []).length ? `<p class="fkg-muted">Mais ${(d.count - d.achievements.length)} no Perfil, aba Conquistas.</p>` : '';
         setPanel('achievements', `<div class="fkg-sum"><p class="fkg-big">${pct}%</p><div class="fkg-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Conquistas"><span style="width:${pct}%"></span></div><p class="fkg-muted">${d.earned || 0} de ${d.total}</p></div><div class="fkg-achs">${rows}</div>${more}`);
       });
@@ -132,7 +140,7 @@
         if (!hit) { setPanel('saves', `<p class="fkg-muted">Este jogo ainda não está no Cofre de saves.</p>${openBtn}`); return; }
         const snaps = (hit.snapshots || []).slice(0, 12);
         const rows = snaps.length
-          ? `<ul class="fkg-list">${snaps.map((s, i) => `<li>${item('save-' + i, `<span>${esc(fmtDate(s.createdAt))}</span><span class="fkg-muted">${esc(s.label || s.note || (i === 0 ? 'Cópia mais recente' : 'Cópia'))}</span>`, null, 'fkg-row')}</li>`).join('')}</ul>`
+          ? `<ul class="fkg-list">${snaps.map((s, i) => `<li>${item('save-' + i, `<span class="fkg-save-date">${ico('calendar')}${esc(fmtDate(s.createdAt))}</span><span class="fkg-muted">${esc(s.label || s.note || (i === 0 ? 'Cópia mais recente' : 'Cópia'))}</span>`, null, 'fkg-row')}</li>`).join('')}</ul>`
           : '<p class="fkg-muted">Nenhuma cópia guardada ainda.</p>';
         setPanel('saves', `<p class="fkg-muted">${(hit.snapshots || []).length} ${(hit.snapshots || []).length === 1 ? 'cópia' : 'cópias'} no Cofre</p>${rows}${openBtn}`);
       });
@@ -189,12 +197,14 @@
     el.innerHTML = shellHtml();
     const hero = heroOf(ctx, game);
     if (hero) el.querySelector('.fkg-bg').style.backgroundImage = cssUrl(hero);
-    el.querySelector('[data-play]').addEventListener('click', play);
+    el.addEventListener('click', e => {
+      if (e.target && e.target.closest && e.target.closest('[data-play]')) play();
+    });
     el.querySelectorAll('[data-gtab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-gtab'))));
     mountEl.appendChild(el);
     engine.pushLayer(el, onAction, 'game');
     setTab('overview', true);
-    engine.focus(el.querySelector('[data-play]'), 'restore');
+    engine.focus(el.querySelector('.fkg-panel [data-play]') || el.querySelector('[data-play]'), 'restore');
     if (ctx.playSfx) ctx.playSfx('open');
     return true;
   }

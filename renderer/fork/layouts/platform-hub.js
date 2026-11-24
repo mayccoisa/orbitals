@@ -708,14 +708,37 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       return;
     }
 
+    // [perf] Renderização incremental para grades grandes (3000+ jogos): pinta os primeiros 180 cards no
+    // primeiro quadro e completa o restante em lotes via rAF sem travar a thread principal.
+    state.gridRenderSeq = (state.gridRenderSeq || 0) + 1;
+    const renderSeq = state.gridRenderSeq;
+    const INITIAL_BATCH = 180;
+    const CHUNK_SIZE = 700;
+    const initialGames = games.length > INITIAL_BATCH ? games.slice(0, INITIAL_BATCH) : games;
+
     // [perf] Same platform already on screen (search typed, sort or stats changed): only the grid, the counter and the
     // sort pills change. The header, the search field (and its focus/caret) and the delegated listeners stay.
     const sameShell = state.builtLevel === 'games' && state.builtShelfId === shelf.id && dom.gamesGrid && dom.gamesGrid.isConnected;
     state.builtLevel = 'games';
     state.builtSig = sig;
     state.builtShelfId = shelf.id;
-    const gridHtml = gameGridHtml(shelf, games, stats, metaAll, favs);
+    const gridHtml = gameGridHtml(shelf, initialGames, stats, metaAll, favs, 0);
     const subHtml = `${games.length} de ${shelf.games.length} jogos ${pStats && pStats.totalSec ? '· ' + esc(fmt(pStats.totalSec)) + ' jogados' : ''}`;
+    function scheduleRemainingChunks() {
+      if (games.length <= INITIAL_BATCH) return;
+      let offset = INITIAL_BATCH;
+      const step = () => {
+        if (state.gridRenderSeq !== renderSeq || !dom.gamesGrid || !dom.gamesGrid.isConnected) return;
+        const slice = games.slice(offset, offset + CHUNK_SIZE);
+        if (!slice.length) return;
+        dom.gamesGrid.insertAdjacentHTML('beforeend', gameGridHtml(shelf, slice, stats, metaAll, favs, offset));
+        offset += slice.length;
+        dom.gameCards = [...dom.gamesGrid.querySelectorAll('.fk-game-card')];
+        if (offset < games.length) requestAnimationFrame(step);
+        else watchGenCovers();
+      };
+      requestAnimationFrame(step);
+    }
     if (sameShell) {
       dom.gamesGrid.innerHTML = gridHtml;
       dom.gameCards = [...dom.gamesGrid.querySelectorAll('.fk-game-card')];
@@ -726,6 +749,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       dom.content.querySelectorAll('[data-sort]').forEach(b => b.classList.toggle('active', b.dataset.sort === state.sort));
       dom.gamesGrid.scrollTop = 0;
       syncGameSelection(-1, state.gameIdx, false);
+      scheduleRemainingChunks();
       return;
     }
     root.style.setProperty('--fk-accent', curMeta.accent || '#2563eb');
@@ -772,6 +796,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     dom.gridCols = 0;
     dom.side = dom.content.querySelector('#fkSide');
     watchGenCovers();
+    scheduleRemainingChunks();
 
     dom.content.querySelector('#fkBackToPlats').addEventListener('click', backToPlatforms);
     const manageLocBtn = dom.content.querySelector('#fkManageLocalBtn');
@@ -828,9 +853,10 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     syncGameSelection(-1, state.gameIdx, false);
   }
 
-  function gameGridHtml(shelf, games, stats, metaAll, favs) {
+  function gameGridHtml(shelf, games, stats, metaAll, favs, startIdx = 0) {
     return games.length
-      ? games.map((g, idx) => {
+      ? games.map((g, i) => {
+          const idx = startIdx + i;
           const st = stats[g.id];
           const cov = realArtOf(g);
           const isFav = favs.has(g.id);

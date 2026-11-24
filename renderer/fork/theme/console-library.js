@@ -70,9 +70,66 @@
     return `${h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h)} h`;
   }
 
+  const LIB_TABS = [
+    { id: 'spines', label: 'Plataformas', icon: 'spines' },
+    { id: 'favorites', label: 'Favoritos', icon: 'star' },
+    { id: 'all', label: 'Todos os jogos', icon: 'library' }
+  ];
+
+  // Jogos favoritados unicos na ordem em que foram marcados como favoritos.
+  function favoriteGames(platforms, favorites) {
+    const favOrder = Array.isArray(favorites) ? favorites : [];
+    if (!favOrder.length) return [];
+    const byId = new Map();
+    for (const p of platforms || []) {
+      if (!p || p.id === 'all' || p.isVirtualAll) continue;
+      for (const g of p.games || []) {
+        if (g && g.id && !byId.has(g.id)) {
+          byId.set(g.id, { game: g, shelf: g._realShelf || p });
+        }
+      }
+    }
+    if (!byId.size) {
+      const all = (platforms || []).find(p => p && (p.id === 'all' || p.isVirtualAll));
+      for (const g of (all && all.games) || []) {
+        if (g && g.id && !byId.has(g.id)) byId.set(g.id, { game: g, shelf: g._realShelf || all });
+      }
+    }
+    const out = [];
+    const seen = new Set();
+    for (const id of favOrder) {
+      if (seen.has(id)) continue;
+      const hit = byId.get(id);
+      if (hit) { seen.add(id); out.push(hit); }
+    }
+    return out;
+  }
+
   // ---- tela ----
   let st = null;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
+  const platLogoOf = sh => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh) : '');
+  const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
+
+  function libTabCount(id) {
+    if (!st) return 0;
+    if (id === 'favorites') return st.favEntries ? st.favEntries.length : 0;
+    if (id === 'all') {
+      const all = st.platforms.find(p => p.id === 'all' || p.isVirtualAll);
+      return all && all.games ? all.games.length : 0;
+    }
+    return 0;
+  }
+
+  function libTabsHtml(activeId) {
+    const lt = '<span class="fkc-g fkc-g-trig">LT</span>';
+    const rt = '<span class="fkc-g fkc-g-trig">RT</span>';
+    const btns = LIB_TABS.map(t => {
+      const cnt = libTabCount(t.id);
+      return `<button type="button" class="fkl-tab${activeId === t.id ? ' sel' : ''}" data-ltab="${t.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
+    }).join('');
+    return `<nav class="fkl-tabs" aria-label="Visões da Biblioteca">${lt}${btns}${rt}</nav>`;
+  }
 
   function platformsOf(ctx) {
     if (ctx.getStorePlatforms) return ctx.getStorePlatforms() || [];
@@ -109,9 +166,11 @@
         <div class="fkl-group-row">${gr.items.map(p => {
           const s30 = st.sec30[p.id] || 0;
           const sub = s30 ? `${fmtHours(s30)} em 30 dias` : `${p.games.length} ${p.games.length === 1 ? 'jogo' : 'jogos'}`;
+          const logo = platLogoOf(p);
           return `<button type="button" class="fkl-spine${p.id === 'all' ? ' fkl-spine-all' : ''}" role="listitem" data-plat="${esc(p.id)}"
             data-fx data-fx-group="content" data-fx-id="spine-${esc(p.id)}"${p.id === st.firstId ? ' data-fx-default' : ''}
-            data-fx-hints="ok:Abrir;back:Ir para a barra" aria-label="${esc(nameOf(p))}, ${esc(sub)}">
+            data-fx-hints="ok:Abrir;ltrt:Aba;back:Ir para a barra" aria-label="${esc(nameOf(p))}, ${esc(sub)}">
+            ${logo ? `<img class="fkl-spine-logo" src="${esc(logo)}" alt="" loading="lazy">` : ''}
             <span class="fkl-spine-name">${esc(nameOf(p))}</span>
             <span class="fkl-spine-sub">${esc(sub)}</span>
           </button>`;
@@ -119,21 +178,30 @@
       </div>`).join('')}</div>`;
   }
 
-  function gridHtml(p) {
+  function gridHtml(p, isFavView) {
     const stats = st.ctx.getGameStats() || {};
-    const games = (p.games || []).filter(g => g && g.kind !== 'random').slice().sort((a, b) => byName(a.title, b.title));
-    st.games = games;
-    const tiles = games.map((g, i) => {
+    const entries = isFavView
+      ? (st.favEntries || [])
+      : (p.games || []).filter(g => g && g.kind !== 'random').slice().sort((a, b) => byName(a.title, b.title)).map(g => ({ game: g, shelf: g._realShelf || p }));
+    st.games = entries.map(e => e.game);
+    st.gameShelves = entries.map(e => e.shelf);
+    const tiles = entries.map((e, i) => {
+      const g = e.game;
+      const sh = e.shelf || p;
       const h = fmtHours(stats[g.id] && stats[g.id].totalSec);
+      const logo = platLogoOf(sh);
       return `<button type="button" class="fkl-tile" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir jogo;back:Plataformas" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
-        <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span></span>
+        data-fx-hints="ok:Abrir jogo;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
+        <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
-        <span class="fkl-hours">${h ? esc(h) : 'Sem horas'}</span>
+        <span class="fkl-hours">${h ? `${ico('clock')}${esc(h)}` : 'Sem horas'}</span>
       </button>`;
     }).join('');
-    return `<div class="fkl-head"><h1 class="fkl-title">${esc(nameOf(p))}</h1><p class="fkl-count">${games.length} ${games.length === 1 ? 'jogo' : 'jogos'}</p></div>
-      <div class="fkl-grid" role="list" aria-label="Jogos de ${esc(nameOf(p))}">${tiles || '<p class="fkl-lead">Nenhum jogo nesta plataforma.</p>'}</div>`;
+    const title = isFavView ? 'Favoritos' : nameOf(p);
+    const platLogo = !isFavView && p.id !== 'all' ? platLogoOf(p) : '';
+    const emptyText = isFavView ? 'Nenhum jogo marcado como favorito ainda.' : 'Nenhum jogo nesta plataforma.';
+    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count">${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}</p></div>
+      <div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}">${tiles || `<p class="fkl-lead">${emptyText}</p>`}</div>`;
   }
 
   // Capas só quando a peça chega perto da tela: a grade de Todos os jogos pode ter milhares.
@@ -152,29 +220,68 @@
     grid.querySelectorAll('[data-gi]').forEach(el => st.io.observe(el));
   }
 
+  function currentLibTab() {
+    if (!st) return 'spines';
+    if (st.view === 'favorites') return 'favorites';
+    if (st.view === 'grid' && st.platId === 'all') return 'all';
+    return 'spines';
+  }
+
+  function setLibTab(tabId) {
+    if (!st) return;
+    if (tabId === 'favorites') {
+      st.view = 'favorites';
+      st.platId = '';
+      render();
+      if (st.engine) st.engine.enterGroup('content');
+      return;
+    }
+    if (tabId === 'all') {
+      const all = st.platforms.find(x => x.id === 'all' || x.isVirtualAll);
+      if (all) {
+        st.view = 'grid';
+        st.platId = all.id;
+        render();
+        if (st.engine) st.engine.enterGroup('content');
+        return;
+      }
+    }
+    st.view = 'spines';
+    st.platId = '';
+    render();
+    if (st.engine) st.engine.enterGroup('content');
+  }
+
   function render() {
     const wrap = st.host.querySelector('.fkl');
     if (!wrap) return;
-    if (st.view === 'grid') {
+    const showTabs = st.view !== 'grid' || st.platId === 'all';
+    const tabsBar = showTabs ? libTabsHtml(currentLibTab()) : '';
+    if (st.view === 'favorites') {
+      wrap.innerHTML = tabsBar + gridHtml({ id: 'favorites', games: [] }, true);
+      wrap.querySelectorAll('[data-gi]').forEach(b => b.addEventListener('click', () => openGame(Number(b.getAttribute('data-gi')))));
+      watchCovers();
+    } else if (st.view === 'grid') {
       const p = st.platforms.find(x => x.id === st.platId);
       if (!p) { st.view = 'spines'; return render(); }
-      wrap.innerHTML = gridHtml(p);
+      wrap.innerHTML = tabsBar + gridHtml(p, false);
       wrap.querySelectorAll('[data-gi]').forEach(b => b.addEventListener('click', () => openGame(Number(b.getAttribute('data-gi')))));
       watchCovers();
     } else {
       if (st.io) { st.io.disconnect(); st.io = null; }
-      wrap.innerHTML = spinesHtml();
+      wrap.innerHTML = tabsBar + spinesHtml();
       wrap.querySelectorAll('[data-plat]').forEach(b => b.addEventListener('click', () => openPlatform(b.getAttribute('data-plat'))));
       const es = wrap.querySelector('[data-empty-settings]');
       if (es) es.addEventListener('click', () => st.ctx.openSettings && st.ctx.openSettings({}));
     }
-    wrap.classList.toggle('fkl-is-grid', st.view === 'grid');
+    wrap.querySelectorAll('[data-ltab]').forEach(b => b.addEventListener('click', () => setLibTab(b.getAttribute('data-ltab'))));
+    wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites');
   }
 
   function openGame(i) {
     const g = st && st.games[i];
     if (!g || !st.ctx.openDetails) return;
-    const p = st.platforms.find(x => x.id === st.platId);
+    const p = (st.gameShelves && st.gameShelves[i]) || st.platforms.find(x => x.id === st.platId);
     st.ctx.openDetails(g, (g && g._realShelf) || (p && (p._realShelf || p)));
   }
 
@@ -206,7 +313,10 @@
 
   function mount(host, ctx, engine) {
     unmount();
-    st = { host, ctx, engine, view: 'spines', platId: '', games: [], platforms: platformsOf(ctx), secByGame: {}, sec30: {}, groups: [], io: null, token: {} };
+    const platforms = platformsOf(ctx);
+    const cfg = ctx.getConfig && ctx.getConfig();
+    const favs = (cfg && cfg.ui && cfg.ui.favorites) || [];
+    st = { host, ctx, engine, view: 'spines', platId: '', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, token: {} };
     host.innerHTML = '<div class="fkl"></div>';
     computeGroups();
     render();
@@ -240,28 +350,37 @@
   function handleAction(act, engine) {
     if (!st) return false;
     if (engine) st.engine = engine;
+    if (act === 'lt' || act === 'rt') {
+      if (st.view === 'grid' && st.platId !== 'all') return false;
+      const ids = LIB_TABS.map(t => t.id);
+      const cur = currentLibTab();
+      const next = ids[(ids.indexOf(cur) + (act === 'rt' ? 1 : -1) + ids.length) % ids.length];
+      setLibTab(next);
+      return true;
+    }
     if (act === 'back') {
-      if (st.view === 'grid') { backToSpines(); return true; }
+      if (st.view === 'grid' && st.platId !== 'all') { backToSpines(); return true; }
       return 'bar';
     }
     if (act === 'ok') {
       const f = st.engine && st.engine.focused();
+      if (f && f.hasAttribute('data-ltab')) { setLibTab(f.getAttribute('data-ltab')); return true; }
       if (f && f.hasAttribute('data-plat')) { openPlatform(f.getAttribute('data-plat')); return true; }
       if (f && f.hasAttribute('data-gi')) { openGame(Number(f.getAttribute('data-gi'))); return true; }
       if (f) f.click();
       return true;
     }
     const moved = st.engine ? st.engine.handle(act) : false;
-    // o foco espacial alcança a barra: saiu da Biblioteca, a casca assume a zona da barra
+    // o foco espacial alcanca a barra: saiu da Biblioteca, a casca assume a zona da barra
     const now = st.engine && st.engine.focused();
     if ((!moved && act === 'up') || (now && !st.host.contains(now))) return 'bar';
     return true;
   }
 
   const api = {
-    mount, unmount, handleAction, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours,
+    mount, unmount, handleAction, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours, favoriteGames, LIB_TABS,
     isMounted: () => !!st,
-    isDeep: () => !!(st && st.view === 'grid')
+    isDeep: () => !!(st && st.view === 'grid' && st.platId !== 'all')
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_LIBRARY = api;

@@ -108,3 +108,10 @@ test('par B sem travessão conectivo e sem peso acima de 600', () => {
     assert.ok(!/font-weight:\s*(7|8|9)00|<strong>|<b>/.test(src), f + ' tem peso acima de 600');
   }
 });
+
+test('Biblioteca: aba Favoritos filtra jogos favoritos na ordem marcada sem repetir', () => {
+  const favs = lib.favoriteGames(platforms(), ['e', 'a', 'inexistente', 'e']);
+  assert.deepEqual(favs.map(x => x.game.id), ['e', 'a']);
+  assert.equal(favs[0].shelf.id, 'switch');
+  assert.deepEqual(lib.LIB_TABS.map(t => t.id), ['spines', 'favorites', 'all']);
+});
