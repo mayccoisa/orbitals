@@ -3,11 +3,12 @@
 // Mede três grupos (estático, boot e interação), compara com o orcamento.json e imprime a tabela.
 // O app sobe com dados isolados numa pasta temporária (ORBITALS_DATA_DIR) e porta CDP 9333.
 // Nunca lê nem grava em data\ ou dev-data\ do dono, e fecha a janela só pela porta (Browser.close).
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resumirTrace } from './trace.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(AQUI, '..', '..');
@@ -15,6 +16,7 @@ const ORC = path.join(AQUI, 'orcamento.json');
 const PORTA = 9333;
 const EXE = process.env.EXE || path.join(REPO, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+let instancia = null;
 
 const AJUDA = `Uso: node scripts/perf/medir.mjs [opções]
 
@@ -90,21 +92,42 @@ async function portaOcupada() {
   try { await fetch(`http://127.0.0.1:${PORTA}/json/version`, { signal: AbortSignal.timeout(800) }); return true; } catch { return false; }
 }
 async function fechar() {
+  const atual = instancia;
+  if (!atual) return;
+  let ws;
   try {
-    const v = await (await fetch(`http://127.0.0.1:${PORTA}/json/version`)).json();
-    const ws = new WebSocket(v.webSocketDebuggerUrl);
+    const v = await (await fetch(`http://127.0.0.1:${PORTA}/json/version`, { signal: AbortSignal.timeout(1500) })).json();
+    ws = new WebSocket(v.webSocketDebuggerUrl);
     await new Promise((ok, falha) => { ws.addEventListener('open', ok); ws.addEventListener('error', falha); });
     ws.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
-  } catch { /* já fechado */ }
-  for (let i = 0; i < 40 && await portaOcupada(); i++) await sleep(250);
-  await sleep(1200);
+  } catch (e) { if (!atual.terminou) console.warn(`  fechamento por CDP: ${e.message}`); }
+  finally { if (ws) ws.close(); }
+  for (let i = 0; i < 24 && !atual.terminou; i++) await sleep(250);
+  if (!atual.terminou) {
+    // Só encerra a árvore que esta execução iniciou. Nunca procura outros processos pelo nome.
+    console.warn(`  Electron ${atual.processo.pid} não terminou pelo CDP; encerrando a instância da medição`);
+    if (process.platform === 'win32') await new Promise((resolve, reject) => {
+      execFile('taskkill.exe', ['/PID', String(atual.processo.pid), '/T', '/F'], { windowsHide: true, timeout: 10000 }, error => {
+        if (error && !atual.terminou) reject(error); else resolve();
+      });
+    });
+    else atual.processo.kill('SIGKILL');
+    for (let i = 0; i < 40 && !atual.terminou; i++) await sleep(100);
+  }
+  if (!atual.terminou) throw new Error('O Electron da medição não encerrou; a próxima rodada foi cancelada.');
+  instancia = null;
+  await sleep(500);
 }
 function subir(dados, extra = [], env = {}) {
+  if (instancia) throw new Error('A rodada anterior ainda não foi encerrada.');
   const t0 = Date.now();
-  spawn(EXE, [...extra, '.', '--windowed', `--remote-debugging-port=${PORTA}`], {
-    cwd: REPO, stdio: 'ignore', detached: true,
+  const processo = spawn(EXE, [...extra, '.', '--windowed', `--remote-debugging-port=${PORTA}`], {
+    cwd: REPO, stdio: 'ignore', windowsHide: true,
     env: { ...process.env, ORBITALS_DATA_DIR: dados, ...env },
-  }).unref();
+  });
+  const atual = instancia = { processo, terminou: false };
+  processo.once('exit', () => { atual.terminou = true; });
+  processo.once('error', e => { atual.terminou = true; console.warn(`  Electron não iniciou: ${e.message}`); });
   return t0;
 }
 async function pagina() {
@@ -148,7 +171,7 @@ async function medirBoot(dados, n) {
     const p = await esperarPintura();
     if (p) { nav.push(Math.round(p.origem - t0)); fcp.push(Math.round(p.origem + p.fcp - t0)); }
     console.log(`  boot ${i + 1}/${n}: ${p ? `navegação ${nav.at(-1)} ms, 1ª pintura ${fcp.at(-1)} ms` : 'sem medida'}`);
-    r._rodadas.push({ nav: nav.at(-1) ?? null, fcp: fcp.at(-1) ?? null });
+    r._rodadas.push({ nav: p ? nav.at(-1) : null, fcp: p ? fcp.at(-1) : null });
     await sleep(2500); await fechar();
   }
   r.boot_navegacao_ms = mediana(nav);
@@ -162,8 +185,9 @@ async function medirBoot(dados, n) {
     subir(dados, ['-r', path.join(AQUI, 'sonda-main.cjs')], { SONDA_OUT: out, SONDA_SEG: '12' });
     await esperarPintura();
     for (let k = 0; k < 60 && !fs.existsSync(out); k++) await sleep(250);
-    if (fs.existsSync(out)) sondas.push(JSON.parse(fs.readFileSync(out, 'utf8')));
-    console.log(`  sonda do main ${i + 1}/${nS}: ${sondas[i] ? `main.js ${sondas[i].mainJsMs} ms, ${sondas[i].sync.length} chamadas *Sync` : 'sem medida'}`);
+    const sonda = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null;
+    if (sonda && Number.isFinite(sonda.mainJsMs)) sondas.push(sonda);
+    console.log(`  sonda do main ${i + 1}/${nS}: ${sonda ? `main.js ${sonda.mainJsMs} ms, ${sonda.sync.length} chamadas *Sync` : 'sem medida'}`);
     await fechar();
   }
   if (sondas.length) {
@@ -179,9 +203,7 @@ async function medirBoot(dados, n) {
   for (let i = 0; i < n; i++) {
     const trace = path.join(dados, `_trace-${i}.json`);
     const t0 = Date.now();
-    spawn(EXE, ['.', '--windowed', `--remote-debugging-port=${PORTA}`, '--trace-startup=devtools.timeline,v8', `--trace-startup-file=${trace}`, '--trace-startup-duration=10'], {
-      cwd: REPO, stdio: 'ignore', detached: true, env: { ...process.env, ORBITALS_DATA_DIR: dados },
-    }).unref();
+    subir(dados, ['--trace-startup=devtools.timeline,v8', '--trace-startup-format=json', `--trace-startup-file=${trace}`, '--trace-startup-duration=10']);
     await esperarPintura();
     while (Date.now() - t0 < 14000) await sleep(500);
     for (let k = 0; k < 40 && !fs.existsSync(trace); k++) await sleep(250);
@@ -196,6 +218,8 @@ async function medirBoot(dados, n) {
   }
   r.renderer_scripts_ms = mediana(totais);
   if (maiores) r._scripts_maiores = maiores;
+  r._amostras = { pedidas: n, navegacao: nav.length, pintura: fcp.length, sondas: sondas.length, traces: totais.length };
+  if (Object.entries(r._amostras).some(([key, count]) => key !== 'pedidas' && count !== n)) avisosTrace.push('Amostragem incompleta: o grupo boot não pode ser aprovado.');
   if (avisosTrace.length) r._avisos = avisosTrace;
   return r;
 }
@@ -210,17 +234,11 @@ async function lerTraceEstavel(arq, limiteMs = 30000) {
     if (tam !== ultimo) { ultimo = tam; desde = Date.now(); continue; }
     if (tam === 0 || Date.now() - desde < 2000) continue;
     try {
-      const raw = JSON.parse(fs.readFileSync(arq, 'utf8'));
-      const ev = Array.isArray(raw) ? raw : raw.traceEvents;
-      let tot = 0; const por = new Map();
-      for (const e of ev) {
-        if (e.name !== 'EvaluateScript' || e.ph !== 'X' || !e.dur) continue;
-        const url = e.args && e.args.data && e.args.data.url || '';
-        if (!/\/renderer\//.test(url)) continue;
-        tot += e.dur / 1000; const k = url.split('/renderer/').pop(); por.set(k, (por.get(k) || 0) + e.dur / 1000);
-      }
-      return { total: Math.round(tot), maiores: [...por].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k} ${v.toFixed(0)} ms`) };
-    } catch { desde = Date.now(); /* ainda sem fechar: espera mais um ciclo */ }
+      return resumirTrace(fs.readFileSync(arq, 'utf8'));
+    } catch (e) {
+      // Um arquivo estável e inválido não fica válido só por esperar mais 30 segundos.
+      return { erro: `trace inválido: ${e.message}` };
+    }
   }
   return { erro: fs.existsSync(arq) ? `trace não fechou em ${limiteMs / 1000} s (${ultimo} bytes)` : 'trace de inicialização não foi gravado' };
 }
@@ -229,9 +247,9 @@ async function lerTraceEstavel(arq, limiteMs = 30000) {
 async function medirInteracao(dados) {
   subir(dados);
   if (!await esperarPintura()) { await fechar(); return { _avisos: ['o app não pintou para a interação'] }; }
-  // espera o hub iniciar (afterReveal chama FORK_HUB.init depois da abertura)
+  // Espera o estado público da casca. afterReveal é privado ao app e não existe em window.
   for (let i = 0; i < 80; i++) {
-    try { if (await avaliar(`!!(window.FORK_HUB && FORK_HUB.getLayout && FORK_HUB.getLayout() && window.afterReveal && afterReveal.forkInit)`, 3000)) break; } catch { /* subindo */ }
+    try { if (await avaliar(`(() => { if (!window.FORK_HUB || !window.BS_FORK_BRIDGE) return false; const pedido = BS_FORK_BRIDGE.getConfig()?.ui?.forkTheme || 'padrao'; return FORK_HUB.getTheme() === pedido && (pedido !== 'console' || !!window.FORK_CONSOLE?.isMounted()); })()`, 3000)) break; } catch { /* subindo */ }
     await sleep(250);
   }
   await sleep(2000);
@@ -325,7 +343,7 @@ const linhas = [];
 let falhou = false;
 for (const [k, v] of Object.entries(res.valores)) {
   const j = julgar(orc, k, v);
-  if (j.situacao === 'estourou' || j.situacao === 'piorou') falhou = true;
+  if (j.situacao === 'estourou' || j.situacao === 'piorou' || j.situacao === 'sem medida') falhou = true;
   const reg = regraDe(orc, k) || {};
   linhas.push([k, v == null ? 'n/d' : `${v} ${reg.unidade || ''}`.trim(), j.teto == null ? '' : String(j.teto), j.base == null ? '' : String(j.base), j.situacao]);
 }
@@ -334,6 +352,13 @@ const larg = cab.map((c, i) => Math.max(c.length, ...linhas.map(l => l[i].length
 const fmt = l => l.map((c, i) => c.padEnd(larg[i])).join('  ');
 console.log('\n' + fmt(cab) + '\n' + larg.map(n => '-'.repeat(n)).join('  ') + '\n' + linhas.map(fmt).join('\n'));
 const avisos = Object.entries(res.extras).filter(([k]) => k.endsWith('_avisos')).flatMap(([, v]) => v);
+const amostras = res.extras.boot_amostras;
+if (amostras && Object.entries(amostras).some(([key, count]) => key !== 'pedidas' && count !== amostras.pedidas)) falhou = true;
+const obrigatorias = [
+  ...(quer('boot') ? ['boot_navegacao_ms', 'boot_1a_pintura_ms', 'main_js_ms', 'filhos_sync_qtd', 'main_travada_max_ms', 'renderer_scripts_ms'] : []),
+  ...(quer('interacao') ? ['grade_3000_ms', 'dpad_med_ms', 'dpad_p95_ms', 'limpar_busca_ms', 'longtasks_20_passos', 'console_secao_ms'] : [])
+];
+if (obrigatorias.some(key => !Number.isFinite(res.valores[key]))) falhou = true;
 if (avisos.length) console.log('\navisos:\n  ' + avisos.join('\n  '));
 
 if (opt.json) fs.writeFileSync(path.resolve(opt.json), JSON.stringify(res, null, 2));

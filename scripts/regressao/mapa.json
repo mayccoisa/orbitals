@@ -333,6 +333,11 @@
           "descricao": "continua no Início",
           "js": "FORK_CONSOLE.getSection()",
           "igual": "home"
+        },
+        {
+          "descricao": "estatísticas ficam dentro do perfil",
+          "js": "!!document.querySelector(\".fkg .fkg-stats\")",
+          "igual": true
         }
       ],
       "observacao": "D11: A no Início abre o perfil, não inicia o jogo.",
@@ -738,9 +743,7 @@
           "igual": "library"
         }
       ],
-      "observacao": "Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil.",
-      "conhecido": "falha",
-      "motivoConhecido": "da última seção (Loja) a seta direita sai da barra para uma linha de jogo do Início em vez de ir para Buscar: o foco espacial (renderer/fork/theme/focus-engine.js:18-26, pickSpatial) não prefere o grupo atual e a linha do conteúdo pontua menos que o ícone no canto direito da barra (renderer/fork/theme/console.js:86). Reproduz em con-barra-direita-para-buscar."
+      "observacao": "Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil."
     },
     {
       "tema": "console",
@@ -791,8 +794,6 @@
           "igual": "tool-search"
         }
       ],
-      "conhecido": "falha",
-      "motivoConhecido": "o foco sai da barra para uma linha de jogo (row-...) do Início; pickSpatial em renderer/fork/theme/focus-engine.js:18-26 escolhe só pela distância, sem preferir o grupo bar de renderer/fork/theme/console.js:81-88.",
       "observacao": "Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes."
     },
     {
@@ -1473,9 +1474,61 @@
           "js": "FORK_HUB.setTheme('padrao', false)"
         }
       ],
-      "conhecido": "falha",
-      "motivoConhecido": "setTheme('console') só troca activeTheme dentro do then de loadConsole (renderer/fork/layouts/manager.js:1180); o setTheme('padrao') seguinte acha activeTheme ainda 'padrao' e sai cedo (manager.js:1169), e o then monta a casca do Console por cima do Padrão. Foi o que zerou a grade do roteiro de performance.",
       "observacao": "Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca."
+    },
+    {
+      "tema": "console",
+      "id": "con-inicio-sem-detalhes",
+      "tela": "Início",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "preparo": [
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "ArrowRight",
+          "botao": "D-pad direita"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "detalhes pessoais do jogo só aparecem dentro do perfil",
+          "js": "document.querySelectorAll(\".fkh-focus,.fkh-cards,[data-rail=near]\").length",
+          "igual": 0
+        },
+        {
+          "descricao": "fileira de jogos continua navegável",
+          "js": "!!document.querySelector(\".fkh-row .fx-focus[data-row]\")",
+          "igual": true
+        }
+      ],
+      "observacao": "Pedido do dono: remover horas, conquistas e demais detalhes do jogo da Home; abrir pelo card continua levando ao perfil."
     }
   ]
 }

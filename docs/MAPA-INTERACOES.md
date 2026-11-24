@@ -68,7 +68,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `pad-tema-corrida` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | preparo por API: `(FORK_HUB.setTheme('console', false), FO…` | vale o último tema pedido (Padrão); casca do Console desmontada | Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca. Falha conhecida: setTheme('console') só troca activeTheme dentro do then de loadConsole (renderer/fork/layouts/manager.js:1180); o setTheme('padrao') seguinte acha activeTheme ainda 'padrao' e sai cedo (manager.js:1169), e o then monta a casca do Console por cima do Padrão. Foi o que zerou a grade do roteiro de performance. |
+| `pad-tema-corrida` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | preparo por API: `(FORK_HUB.setTheme('console', false), FO…` | vale o último tema pedido (Padrão); casca do Console desmontada | Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca. |
 
 ## Tema Console
 
@@ -81,11 +81,12 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | `con-seta-barra` | tela inicial | ArrowRight (D-pad direita) | foco anda na barra; seção não muda só com a seta | |
 | `con-baixo-conteudo` | tela inicial | ArrowDown (D-pad baixo) | foco sai da barra; algum item focado | |
 | `con-b-volta-barra` | tela inicial | ArrowDown (D-pad baixo), Escape (B) | B devolve o foco à barra | |
-| `con-d11-inicio-abre-perfil` | ArrowDown (D-pad baixo) | Enter (A) | A abre o perfil do jogo; continua no Início | D11: A no Início abre o perfil, não inicia o jogo. |
+| `con-d11-inicio-abre-perfil` | ArrowDown (D-pad baixo) | Enter (A) | A abre o perfil do jogo; continua no Início; estatísticas ficam dentro do perfil | D11: A no Início abre o perfil, não inicia o jogo. |
 | `con-guia-abre` | tela inicial | h (Guia) | Guia aberto bloqueia a tela de baixo | O Guia é a janela home.html; com ele aberto as teclas chegam a ela pelo shelf:menuKey. |
-| `con-busca` | ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita) | Enter (A) | foco estava em Buscar e A leva à Biblioteca | Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil. Falha conhecida: da última seção (Loja) a seta direita sai da barra para uma linha de jogo do Início em vez de ir para Buscar: o foco espacial (renderer/fork/theme/focus-engine.js:18-26, pickSpatial) não prefere o grupo atual e a linha do conteúdo pontua menos que o ícone no canto direito da barra (renderer/fork/theme/console.js:86). Reproduz em con-barra-direita-para-buscar. |
-| `con-barra-direita-para-buscar` | ArrowRight (D-pad direita) até chegar | ArrowRight (D-pad direita) | da Loja a seta direita fica na barra e chega em Buscar | Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes. Falha conhecida: o foco sai da barra para uma linha de jogo (row-...) do Início; pickSpatial em renderer/fork/theme/focus-engine.js:18-26 escolhe só pela distância, sem preferir o grupo bar de renderer/fork/theme/console.js:81-88. |
+| `con-busca` | ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita) | Enter (A) | foco estava em Buscar e A leva à Biblioteca | Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil. |
+| `con-barra-direita-para-buscar` | ArrowRight (D-pad direita) até chegar | ArrowRight (D-pad direita) | da Loja a seta direita fica na barra e chega em Buscar | Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes. |
 | `con-busca-a` | q (LB), ArrowLeft (D-pad esquerda) até chegar | Enter (A) | A em Buscar leva à Biblioteca | Cobre a ação de Buscar enquanto con-busca está em falha conhecida: LB leva ao Perfil (canto direito) e a seta esquerda anda pelos ícones até Buscar. |
+| `con-inicio-sem-detalhes` | ArrowDown (D-pad baixo) | ArrowRight (D-pad direita) | detalhes pessoais do jogo só aparecem dentro do perfil; fileira de jogos continua navegável | Pedido do dono: remover horas, conquistas e demais detalhes do jogo da Home; abrir pelo card continua levando ao perfil. |
 
 ### Biblioteca
 
