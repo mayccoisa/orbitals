@@ -33,22 +33,14 @@
     return (st && Number(st.lastMs)) || (g.lastPlayed ? Number(g.lastPlayed) * 1000 : 0) || 0;
   };
 
-  // D4: os fixados (favoritos do fork, na ordem em que foram marcados) vêm primeiro; depois os
-  // `limit` jogados mais recentemente que não estão fixados. Jogo nunca jogado não entra.
-  function buildRow(entries, stats, favorites, limit) {
+  // Fileira do Início: os `limit` jogos jogados mais recentemente (favoritos moram na aba própria da Biblioteca).
+  function buildRow(entries, stats, _favorites, limit) {
     const lim = limit == null ? ROW_LIMIT : limit;
-    const byId = new Map((entries || []).map(e => [e.game.id, e]));
-    const pinned = [];
-    for (const id of favorites || []) {
-      const e = byId.get(id);
-      if (e && !pinned.includes(e)) pinned.push(e);
-    }
-    const pinnedIds = new Set(pinned.map(e => e.game.id));
-    const recent = (entries || [])
-      .filter(e => !pinnedIds.has(e.game.id) && lastPlayedMs(e.game, stats) > 0)
+    return (entries || [])
+      .filter(e => e && e.game && lastPlayedMs(e.game, stats) > 0)
       .sort((a, b) => lastPlayedMs(b.game, stats) - lastPlayedMs(a.game, stats))
-      .slice(0, lim);
-    return [...pinned.map(e => ({ ...e, pinned: true })), ...recent.map(e => ({ ...e, pinned: false }))];
+      .slice(0, lim)
+      .map(e => ({ ...e, pinned: false }));
   }
 
   // D11: a única ação de um jogo no Início é abrir o perfil dele.
@@ -106,12 +98,16 @@
     return !!(reduce || (b && (b.classList.contains('perf-low') || b.classList.contains('reduce-motion'))));
   };
 
+  const platLogoOf = sh => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh) : '');
+  const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
+
   function tileHtml(e, i) {
     const g = e.game;
+    const logo = platLogoOf(e.shelf);
     return `<button type="button" class="fkh-tile" data-row="${i}" data-fx data-fx-group="content" data-fx-id="row-${esc(g.id)}"
-      data-fx-hints="ok:Abrir jogo;x:Opções;y:Buscar" aria-label="${esc(g.title)}${e.pinned ? ', fixado' : ''}">
+      data-fx-hints="ok:Abrir jogo;x:Opções;y:Buscar" aria-label="${esc(g.title)}">
       <span class="fk-game-cover-fallback" data-gen="1"><span>${esc(g.title)}</span></span>
-      ${e.pinned ? '<span class="fkh-pin">Fixado</span>' : ''}
+      ${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}
     </button>`;
   }
 
@@ -122,6 +118,7 @@
     return `
       <div class="fkh-scroll">
         <section class="fkh-top">
+          <h2 class="fkh-rail-title">Jogados recentemente</h2>
           <div class="fkh-row" role="list" aria-label="Jogos recentes">${tiles}${libTile}</div>
         </section>
         <div class="fkh-rails"></div>
@@ -192,7 +189,7 @@
       <div class="fkh-rail-items">${items.map((it, i) => cardFn(it, i)).join('')}</div></section>`;
   }
   const railItem = (rail, i, inner, hint, label) => `<button type="button" class="fkh-ri fkh-ri-${rail}" data-ri="${rail}:${i}" data-fx data-fx-group="rail-${rail}" data-fx-id="${rail}-${i}" data-fx-hints="ok:${hint};back:Topo" aria-label="${esc(label)}">${inner}</button>`;
-  const img = u => (u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">` : '<span class="fkh-ri-ph" aria-hidden="true"></span>');
+  const img = (u, fallbackIco = 'news') => (u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">` : `<span class="fkh-ri-ph" aria-hidden="true">${ico(fallbackIco)}</span>`);
 
   async function loadRails(token) {
     const api = forkApi();
@@ -227,12 +224,20 @@
     const dealsRail = (wc || (out.deals && out.deals.length))
       ? `<section class="fkh-rail" data-rail="deals"><h2 class="fkh-rail-title">Promoções</h2><div class="fkh-rail-items">${wc ? `<button type="button" class="fkh-ri fkh-ri-wish" data-ri="wish:0" data-fx data-fx-group="rail-deals" data-fx-id="wish-0" data-fx-hints="ok:Abrir a Loja;back:Topo" aria-label="${esc(wc.t + '. ' + wc.k)}"><span class="fkh-ri-t">${esc(wc.t)}</span><span class="fkh-ri-k">${esc(wc.k)}</span></button>` : ''}${(out.deals || []).map(dealItem).join('')}</div></section>`
       : '';
+    const newsKicker = n => {
+      const src = esc(n.mine ? (n.gameTitle || 'Seu jogo') : (n.source || n.gameTitle || ''));
+      const dt = n.dateMs ? ` · ${ico('calendar')}${esc(fmtWhen(n.dateMs))}` : '';
+      return src + dt;
+    };
     const html = [
-      railHtml('news', 'Notícias', out.news, (n, i) => railItem('news', i, `${img(n.image)}<span class="fkh-ri-k">${esc(n.mine ? (n.gameTitle || 'Seu jogo') : (n.source || n.gameTitle || ''))}</span><span class="fkh-ri-t">${esc(n.title)}</span>`, 'Abrir Notícias', n.title)),
+      railHtml('news', 'Notícias', out.news, (n, i) => railItem('news', i, `${img(n.image, 'news')}<span class="fkh-ri-k">${newsKicker(n)}</span><span class="fkh-ri-t">${esc(n.title)}</span>`, 'Abrir Notícias', n.title)),
       dealsRail,
-      railHtml('caps', 'Capturas recentes', out.caps, (c, i) => railItem('caps', i, img(c.thumbUrl || c.url), 'Ver capturas', c.gameTitle || c.title || 'Captura')),
-      railHtml('plats', 'Suas plataformas', out.plats, (s, i) => railItem('plats', i, `<span class="fkh-ri-t">${esc(platName(s))}</span><span class="fkh-ri-k">${s.games.length} jogos${pStats[s.id] && pStats[s.id].totalSec ? ' · ' + esc(fmtDuration(pStats[s.id].totalSec)) : ''}</span>`, 'Abrir a Biblioteca', platName(s))),
-      railHtml('upcoming', 'Em breve na Steam', out.upcoming, (d, i) => railItem('upcoming', i, `${img(d.image)}${upKicker(d) ? `<span class="fkh-ri-k">${esc(upKicker(d))}</span>` : ''}<span class="fkh-ri-t">${esc(d.name)}</span>`, 'Abrir a Loja', d.name))
+      railHtml('caps', 'Capturas recentes', out.caps, (c, i) => railItem('caps', i, img(c.thumbUrl || c.url, 'camera'), 'Ver capturas', c.gameTitle || c.title || 'Captura')),
+      railHtml('plats', 'Suas plataformas', out.plats, (s, i) => {
+        const logo = platLogoOf(s);
+        return railItem('plats', i, `<span class="fkh-ri-t">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt=""> ` : ''}${esc(platName(s))}</span><span class="fkh-ri-k">${s.games.length} jogos${pStats[s.id] && pStats[s.id].totalSec ? ` · ${ico('clock')}${esc(fmtDuration(pStats[s.id].totalSec))}` : ''}</span>`, 'Abrir a Biblioteca', platName(s));
+      }),
+      railHtml('upcoming', 'Em breve na Steam', out.upcoming, (d, i) => railItem('upcoming', i, `${img(d.image, 'store')}${upKicker(d) ? `<span class="fkh-ri-k">${ico('calendar')}${esc(upKicker(d))}</span>` : ''}<span class="fkh-ri-t">${esc(d.name)}</span>`, 'Abrir a Loja', d.name))
     ].join('');
     const wrap = st.host.querySelector('.fkh-rails');
     if (!wrap) return;

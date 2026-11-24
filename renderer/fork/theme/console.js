@@ -3,19 +3,53 @@
 // o tema Console está ativo. Não registra keydown nem lê navigator.getGamepads: o manager traduz
 // teclado e controle em ações e chama FORK_CONSOLE.handle(act).
 (function (root) {
+  const ICONS = {
+    home: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+    library: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/></svg>',
+    news: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5h16v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
+    store: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>',
+    overview: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/></svg>',
+    trophy: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>',
+    camera: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>',
+    activity: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
+    save: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3M8 21v-7h8v7"/></svg>',
+    calendar: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+    clock: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    star: '<svg class="fkc-inline-ico fkc-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
+    spines: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1"/></svg>',
+    lock: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+  };
+
+  const LOGO_MAP = {
+    switch: 'sw.png', sw: 'sw.png', nintendo_switch: 'sw.png',
+    switch2: 'sw2.png', sw2: 'sw2.png',
+    ps1: 'psx.png', psx: 'psx.png', ps2: 'ps2.png', ps3: 'ps3.png', ps4: 'ps4.png', ps5: 'ps5.png', psp: 'psp.png',
+    '3ds': 'n3ds.png', n3ds: 'n3ds.png', nds: 'nds.png', n64: 'n64.png', snes: 'snes.png', nes: 'nes.png',
+    gba: 'gba.png', gbc: 'gbc.png', gb: 'gb.png', gc: 'gc.png', gamecube: 'gc.png', wii: 'wii.png', wiiu: 'wiiu.png',
+    megadrive: 'megadrive.png', genesis: 'megadrive.png', mastersystem: 'mastersystem.png', saturn: 'saturn.png', dreamcast: 'dreamcast.png',
+    arcade: 'arcade.png', mame: 'arcade.png', xbox: 'xbox.png', x360: 'x360.png', xbox360: 'x360.png', xboxpc: 'xboxpc.png',
+    steam: 'steam.png', epic: 'epic.png', gog: 'gog.png', ea: 'ea.png', ubisoft: 'ubisoft.png', uplay: 'ubisoft.png', battlenet: 'battlenet.png',
+    local: 'local.svg', pc: 'pc.png', all: 'media.png'
+  };
+  function platLogo(idOrShelf) {
+    const raw = (typeof idOrShelf === 'object' && idOrShelf) ? (idOrShelf.id || idOrShelf.kind || '') : String(idOrShelf || '');
+    const k = raw.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    return 'fork/logos/' + (LOGO_MAP[k] || 'pc.png');
+  }
+
   const SECTIONS = [
-    { id: 'home', label: 'Início', mod: 'home' },
-    { id: 'library', label: 'Biblioteca', mod: 'platforms' },
-    { id: 'news', label: 'Notícias', mod: 'news' },
-    { id: 'store', label: 'Loja', mod: 'store' }
+    { id: 'home', label: 'Início', mod: 'home', icon: ICONS.home },
+    { id: 'library', label: 'Biblioteca', mod: 'platforms', icon: ICONS.library },
+    { id: 'news', label: 'Notícias', mod: 'news', icon: ICONS.news },
+    { id: 'store', label: 'Loja', mod: 'store', icon: ICONS.store }
   ];
   // LB/RB percorre estas cinco paradas em ciclo; o Perfil é a quinta, no avatar da ponta direita.
   const STOPS = ['home', 'library', 'news', 'store', 'profile'];
   const PROFILE_TABS = [
-    { id: 'achievements', label: 'Conquistas', mod: 'achievements' },
-    { id: 'captures', label: 'Capturas', mod: 'captures' },
-    { id: 'activity', label: 'Atividade', mod: 'activity' },
-    { id: 'saves', label: 'Cofre de saves', mod: null }
+    { id: 'achievements', label: 'Conquistas', mod: 'achievements', icon: ICONS.trophy },
+    { id: 'captures', label: 'Capturas', mod: 'captures', icon: ICONS.camera },
+    { id: 'activity', label: 'Atividade', mod: 'activity', icon: ICONS.activity },
+    { id: 'saves', label: 'Cofre de saves', mod: null, icon: ICONS.save }
   ];
   const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View' };
   // Glifos do rodapé no padrão do controle Xbox: A/B/X/Y redondos com a letra na cor do botão,
@@ -78,7 +112,7 @@
   const $ = sel => rootEl && rootEl.querySelector(sel);
 
   function barHtml() {
-    const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:Abrir;lbrb:Trocar de seção">${s.label}</button>`).join('');
+    const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:Abrir;lbrb:Trocar de seção">${s.icon}<span>${s.label}</span></button>`).join('');
     return `
       <header class="fkc-bar">
         <nav class="fkc-secs" aria-label="Seções">${secs}</nav>
@@ -94,7 +128,7 @@
   }
 
   function tabsHtml() {
-    return `<nav class="fkc-tabs" aria-label="Perfil">${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="tabs" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba">${t.label}</button>`).join('')}</nav>`;
+    return `<nav class="fkc-tabs" aria-label="Perfil">${SHAPE.lt}${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="tabs" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba">${t.icon}<span>${t.label}</span></button>`).join('')}${SHAPE.rt}</nav>`;
   }
 
   function tick() {
@@ -325,7 +359,7 @@
   }
 
   root.FORK_CONSOLE = {
-    STOPS, PROFILE_TABS, mount, unmount, handle, openProfile, refreshLibrary,
+    STOPS, PROFILE_TABS, ICONS, platLogo, mount, unmount, handle, openProfile, refreshLibrary,
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
     isMounted: () => !!rootEl,

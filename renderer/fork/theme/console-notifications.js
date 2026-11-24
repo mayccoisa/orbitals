@@ -5,6 +5,7 @@
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
   const notif = () => root.FORK_NOTIFICATIONS || null;
+  const calIcon = () => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS.calendar) || '';
 
   const FILTERS = [
     { id: 'all', label: 'Todas' },
@@ -23,9 +24,10 @@
 
   function close() {
     if (!drawerEl) return;
-    drawerEl.hidden = true;
-    drawerEl.innerHTML = '';
-    if (activeEngine) activeEngine.popLayer('notifications');
+    const el = drawerEl;
+    el.hidden = true;
+    el.innerHTML = '';
+    if (activeEngine) activeEngine.popLayer(el);
   }
 
   async function render() {
@@ -44,7 +46,7 @@
             <span class="fkc-notif-copy">
               <strong>${esc(it.title)}</strong>
               ${it.body ? `<span>${esc(it.body)}</span>` : ''}
-              <small>${esc(n ? n.relativeTime(it.createdAt) : '')}</small>
+              <small>${calIcon()}${esc(n ? n.relativeTime(it.createdAt) : '')}</small>
             </span>
           </button>
         `).join('')
@@ -69,27 +71,47 @@
     `;
 
     drawerEl.querySelector('[data-close-notif]').addEventListener('click', close);
-    drawerEl.querySelector('[data-cdnd]').addEventListener('click', async () => {
-      if (f && f.notificationsSetDnd) await f.notificationsSetDnd({ dnd: !data.dnd });
-      render();
+    drawerEl.querySelector('[data-cdnd]').addEventListener('click', () => {
+      if (f && f.notificationsSetDnd) f.notificationsSetDnd({ dnd: !data.dnd }).then(() => render());
     });
     drawerEl.querySelectorAll('[data-cfilter]').forEach(b => b.addEventListener('click', () => {
       activeFilter = b.getAttribute('data-cfilter') || 'all';
       render();
     }));
-    drawerEl.querySelectorAll('[data-cnid]').forEach(card => card.addEventListener('click', async () => {
+    drawerEl.querySelectorAll('[data-cnid]').forEach(card => card.addEventListener('click', () => {
       const id = card.getAttribute('data-cnid');
       const item = currentItems.find(x => x.id === id);
-      if (f && f.notificationsMarkRead) await f.notificationsMarkRead({ id });
+      if (f && f.notificationsMarkRead) f.notificationsMarkRead({ id }).catch(() => {});
       close();
       if (item && item.action && n) n.runAction(item.action);
     }));
 
     if (activeEngine) {
-      activeEngine.refresh();
       const first = drawerEl.querySelector('[data-cnid]') || drawerEl.querySelector('[data-cdnd]');
       if (first) activeEngine.focus(first, 'restore');
     }
+  }
+
+  function onAction(act, focused) {
+    if (act === 'back') { close(); return true; }
+    if (act === 'lt' || act === 'rt') {
+      const idx = FILTERS.findIndex(x => x.id === activeFilter);
+      const nextIdx = (idx + (act === 'rt' ? 1 : -1) + FILTERS.length) % FILTERS.length;
+      activeFilter = FILTERS[nextIdx].id;
+      render();
+      return true;
+    }
+    const f = api();
+    if (act === 'y') {
+      if (f && f.notificationsMarkRead) f.notificationsMarkRead({ all: true }).then(() => render());
+      return true;
+    }
+    if (act === 'x' && focused && focused.hasAttribute('data-cnid')) {
+      const id = focused.getAttribute('data-cnid');
+      if (f && f.notificationsDismiss) f.notificationsDismiss({ id }).then(() => render());
+      return true;
+    }
+    return false;
   }
 
   function open(rootEl, engine) {
@@ -103,33 +125,7 @@
       shell.appendChild(drawerEl);
     }
     drawerEl.hidden = false;
-    engine.pushLayer({
-      id: 'notifications',
-      el: drawerEl,
-      onAction: async (act, focused) => {
-        if (act === 'back') { close(); return true; }
-        if (act === 'lt' || act === 'rt') {
-          const idx = FILTERS.findIndex(x => x.id === activeFilter);
-          const nextIdx = (idx + (act === 'rt' ? 1 : -1) + FILTERS.length) % FILTERS.length;
-          activeFilter = FILTERS[nextIdx].id;
-          render();
-          return true;
-        }
-        const f = api();
-        if (act === 'y') {
-          if (f && f.notificationsMarkRead) await f.notificationsMarkRead({ all: true });
-          render();
-          return true;
-        }
-        if (act === 'x' && focused && focused.hasAttribute('data-cnid')) {
-          const id = focused.getAttribute('data-cnid');
-          if (f && f.notificationsDismiss) await f.notificationsDismiss({ id });
-          render();
-          return true;
-        }
-        return false;
-      }
-    });
+    engine.pushLayer(drawerEl, onAction, 'notifications');
     render();
   }
 

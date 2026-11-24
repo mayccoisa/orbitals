@@ -70,16 +70,23 @@
   }
 
   function render(owner, helpers) {
-    const { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, isCurrent } = helpers;
+    const { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, ico = () => '', platLogoOf = () => '', isCurrent } = helpers;
     const render = owner.render;
     const g = owner.game, info = gameInfo(g, owner.shelf), api = (root.boxshelf || {}).fork;
     const shots = Array.isArray((g.info || {}).shots) ? g.info.shots.filter(Boolean).slice(0, 3) : [];
     const poster = shots[0] || heroOf(owner.ctx, g);
-    const facts = info.facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
+    const platLogo = platLogoOf(owner.shelf);
+    const factVal = (label, value) => {
+      if (label === 'Plataforma' && platLogo) return `<img class="fkc-plat-inline" src="${esc(platLogo)}" alt="">${esc(value)}`;
+      if (label === 'Lançamento') return `${ico('calendar')}${esc(value)}`;
+      if (label === 'Avaliação' || label === 'Metacritic') return `${ico('star')}${esc(value)}`;
+      return esc(value);
+    };
+    const facts = info.facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${factVal(label, value)}</dd></div>`).join('');
     const cover = owner.ctx.getCoverUrl ? owner.ctx.getCoverUrl(g) : '';
     const summary = `<section class="fkg-editorial" aria-label="Sobre o jogo">
-      <aside class="fkg-cover-panel">${cover ? `<img class="fkg-cover-art" src="${esc(cover)}" alt="Capa de ${esc(g.title)}">` : ''}<section class="fkg-journey" aria-label="Seu progresso"><div class="fkg-stats" data-journey><p class="fkg-muted">Carregando seu progresso…</p></div></section></aside>
-      <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-image">${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo">` : '<span>Prévia do jogo</span>'}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar">Assistir trailer</button><p class="fkg-media-status fkg-muted" role="status">Reprodução ao pedir</p></div><div class="fkg-preview-shots"></div></section>
+      <aside class="fkg-cover-panel">${cover ? `<img class="fkg-cover-art" src="${esc(cover)}" alt="Capa de ${esc(g.title)}">` : ''}<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button><section class="fkg-journey" aria-label="Seu progresso"><div class="fkg-stats" data-journey><p class="fkg-muted">Carregando seu progresso…</p></div></section></aside>
+      <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-image">${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo">` : '<span>Prévia do jogo</span>'}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Assistir trailer</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div><div class="fkg-preview-shots"></div></section>
       <article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:Ler descrição;lbrb:Trocar de aba;back:Fechar"><h2 class="fkg-section-title">Descrição</h2><p class="fkg-desc">${info.description ? esc(info.description) : 'A descrição deste jogo ainda não está disponível na biblioteca.'}</p>${info.genres.length ? `<div class="fkg-tags" aria-label="Gêneros">${info.genres.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${info.tags.length ? `<div class="fkg-tags" aria-label="Tags">${info.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</article>
     </section><dl class="fkg-facts">${facts}</dl>`;
     setPanel('overview', summary, owner);
@@ -97,10 +104,10 @@
       const ach = achievements && achievements.total ? `${achievements.earned || 0} de ${achievements.total}` : 'Sem conquistas nesta fonte';
       const count = captures && captures.totalFiltered || 0;
       owner.el.querySelector('[data-journey]').innerHTML =
-        item('ov-total', `<span class="fkg-big">${esc(fmtDuration(total))}</span><span class="fkg-muted">tempo de jogo</span>`) +
-        item('ov-last', `<span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span><span class="fkg-muted">última sessão</span>`);
+        item('ov-total', `<span class="fkg-big">${esc(fmtDuration(total))}</span><span class="fkg-muted">${ico('clock')}tempo de jogo</span>`) +
+        item('ov-last', `<span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span><span class="fkg-muted">${ico('calendar')}última sessão</span>`);
       const achTab = owner.el.querySelector('[data-gtab="achievements"]');
-      if (achTab) achTab.innerHTML = `Conquistas <span class="fkg-tab-summary">${esc(ach)}</span>`;
+      if (achTab) achTab.innerHTML = `${ico('trophy')}<span>Conquistas</span><span class="fkg-tab-summary">${esc(ach)}</span>`;
       const preview = owner.el.querySelector('.fkg-preview-shots');
       if (!shots.length && captures && captures.items && captures.items.length) {
         const items = captures.items.slice(0, 3);

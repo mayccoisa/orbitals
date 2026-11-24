@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.6.1] · 2026-11-24
+
+### Hierarquia Visual e Acabamento do Modo Console
+- **Hierarquia clara em 4 níveis:** seções globais do topo com pílula translúcida suave (`Início`, `Biblioteca`, `Notícias`, `Loja`), sub-abas dedicadas em faixa sublinhada (`Visão geral`, `Conquistas`, `Capturas`, `Saves`, perfil e biblioteca) e botão **Jogar** exclusivo em creme sólido — separado das abas.
+- **Ícones em todas as abas e detalhes de contexto:** ícones vetoriais em todas as seções e sub-abas, **logos oficiais de cada plataforma** nos cards/lombadas/cabeçalho/ficha técnica, **estrela** na avaliação e **ícone de calendário** em todas as datas (e relógio em duração de jogo).
+- **Início limpo e aba Favoritos:** removido o selo "Fixado" dos cards iniciais (que passam a mostrar apenas os jogos recentes), e adicionada a sub-aba **Favoritos** dentro de **Biblioteca** (alternável por `LT / RT`).
+- **Conquistas em lista vertical:** a aba de conquistas do jogo agora exibe uma conquista embaixo da outra (1 coluna) com raridade e data discreta, além de botão de trailer flutuando sobre a prévia de mídia e remoção de barras de rolagem nativas.
+- **Correções e desempenho:** corrigida a camada de foco da gaveta de notificações no Console e otimizada a renderização da grade de 3.000+ jogos em lotes incrementais para eliminar travadas na abertura e ao limpar busca.
+
 ## [1.6.0] · 2026-11-23
 
 ### Central de Notificações e Resumo Pós-Sessão
