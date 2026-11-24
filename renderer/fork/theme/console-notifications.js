@@ -13,11 +13,37 @@
     { id: 'system', label: 'Sistema' }
   ];
 
+  const MINI_ICONS = {
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>',
+    save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>',
+    game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7h11a4.5 4.5 0 0 1 4.4 3.6l.9 4.8a2.7 2.7 0 0 1-4.7 2.2L16 15.5H8l-2.1 2.1a2.7 2.7 0 0 1-4.7-2.2l.9-4.8A4.5 4.5 0 0 1 6.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.8" r="0.9" fill="currentColor"/><circle cx="17.5" cy="12.2" r="0.9" fill="currentColor"/></svg>'
+  };
+  const safeArt = url => (/^(bsfile:|fork\/|data:image\/)/i.test(String(url || '').trim()) ? String(url).trim() : '');
+
   let drawerEl = null;
   let activeEngine = null;
   let openerEl = null;
   let activeFilter = 'all';
   let currentItems = [];
+
+  let sessionEl = null;
+  let sessionEngine = null;
+  let sessionOpenerEl = null;
+  let sessionData = null;
+
+  function renderBodyHtml(it) {
+    if (it && it.category === 'session' && it.meta && typeof it.meta === 'object') {
+      const chips = [];
+      if (it.meta.durationText) chips.push(`<span class="fkc-notif-kpi-chip">${MINI_ICONS.clock}${esc(it.meta.durationText)}</span>`);
+      if (it.meta.achievementsText) chips.push(`<span class="fkc-notif-kpi-chip">${MINI_ICONS.trophy}${esc(it.meta.achievementsText)}</span>`);
+      if (it.meta.capturesText != null) chips.push(`<span class="fkc-notif-kpi-chip">${MINI_ICONS.camera}${esc(it.meta.capturesText)}</span>`);
+      if (it.meta.saveSynced) chips.push(`<span class="fkc-notif-kpi-chip">${MINI_ICONS.save}Save</span>`);
+      if (chips.length) return `<span class="fkc-notif-kpis">${chips.join('')}</span>`;
+    }
+    return it && it.body ? `<span>${esc(it.body)}</span>` : '';
+  }
 
   function isOpen() {
     return !!(drawerEl && !drawerEl.hidden && drawerEl.isConnected);
@@ -54,7 +80,7 @@
             <span class="fkc-notif-ico">${it.thumb ? `<img class="fkc-notif-thumb" src="${esc(it.thumb)}" alt="" loading="lazy">` : ''}${(n && n.ICONS && (n.ICONS[it.icon] || n.ICONS[it.category])) || ''}</span>
             <span class="fkc-notif-copy">
               <span class="fkc-notif-title"><strong>${esc(it.title)}</strong>${it.read ? '' : '<span class="fkc-notif-dot" aria-label="Não lida"></span>'}</span>
-              ${it.body ? `<span>${esc(it.body)}</span>` : ''}
+              ${renderBodyHtml(it)}
               <small>${calIcon()}${esc(n ? n.relativeTime(it.createdAt) : '')}</small>
             </span>
           </button>
@@ -141,5 +167,123 @@
     render();
   }
 
-  root.FORK_CONSOLE_NOTIFICATIONS = { open, close, isOpen };
+  function isSessionSummaryOpen() {
+    return !!(sessionEl && !sessionEl.hidden && sessionEl.isConnected);
+  }
+
+  function closeSessionSummary() {
+    if (!sessionEl) return;
+    const el = sessionEl;
+    const eng = sessionEngine;
+    const rootScope = el.parentElement;
+    const prev = sessionOpenerEl;
+    sessionOpenerEl = null;
+    sessionData = null;
+    el.hidden = true;
+    el.innerHTML = '';
+    if (eng) {
+      eng.popLayer(el);
+      const fallback = (rootScope && rootScope.querySelector('[data-sec].sel')) || (rootScope && rootScope.querySelector('[data-sec]')) || null;
+      const target = (prev && prev.isConnected) ? prev : fallback;
+      if (target) eng.focus(target, 'restore');
+    }
+  }
+
+  function onSessionAction(act) {
+    if (act === 'back') {
+      closeSessionSummary();
+      return true;
+    }
+    return false;
+  }
+
+  function renderSessionSummary() {
+    if (!sessionEl || !sessionData) return;
+    const d = sessionData;
+    const posterUrl = safeArt(d.cover);
+    const capUrl = Number(d.capturesCount || 0) > 0 ? safeArt(d.lastCaptureThumb) : '';
+    const plat = String(d.platformLabel || '').trim();
+    const eyebrow = plat ? `Sessão encerrada · ${plat}` : 'Sessão encerrada';
+
+    sessionEl.innerHTML = `
+      <div class="fkc-session-backdrop" data-session-close></div>
+      <section class="fkc-session-dialog" role="dialog" aria-modal="true" aria-label="Resumo da sessão">
+        <header class="fkc-session-head">
+          <div class="fkc-session-poster">${posterUrl ? `<img src="${esc(posterUrl)}" alt="${esc(d.title || 'Jogo')}">` : MINI_ICONS.game}</div>
+          <div class="fkc-session-meta">
+            <span class="fkc-session-eyebrow">${esc(eyebrow)}</span>
+            <h2 class="fkc-session-title">${esc(d.title || 'Jogo')}</h2>
+            ${d.saveSynced ? `<span class="fkc-session-save">${MINI_ICONS.save}<span>Save sincronizado</span></span>` : ''}
+          </div>
+        </header>
+        <div class="fkc-session-stats">
+          <div class="fkc-session-stat">
+            <span class="fkc-session-stat-lbl">${MINI_ICONS.clock}<span>Tempo jogado</span></span>
+            <strong class="fkc-session-stat-val">${esc(d.durationText || '0m')}</strong>
+          </div>
+          <div class="fkc-session-stat">
+            <span class="fkc-session-stat-lbl">${MINI_ICONS.trophy}<span>Conquistas</span></span>
+            <strong class="fkc-session-stat-val">${esc(d.achievementsText || '—')}</strong>
+          </div>
+          <div class="fkc-session-stat${capUrl ? ' with-cap' : ''}">
+            <div class="fkc-session-stat-copy">
+              <span class="fkc-session-stat-lbl">${MINI_ICONS.camera}<span>Capturas</span></span>
+              <strong class="fkc-session-stat-val">${esc(d.capturesText || '0')}</strong>
+            </div>
+            ${capUrl ? `<div class="fkc-session-cap-thumb"><img src="${esc(capUrl)}" alt="Última captura"></div>` : ''}
+          </div>
+        </div>
+        <footer class="fkc-session-actions">
+          ${d.gameId ? '<button type="button" class="fkc-btn" data-session-game data-fx data-fx-group="session-actions" data-fx-id="sess-game" data-fx-hints="ok:Ver jogo;back:Fechar">Ver jogo</button>' : ''}
+          <button type="button" class="fkc-btn fkc-session-primary" data-session-ok data-fx data-fx-default data-fx-group="session-actions" data-fx-id="sess-ok" data-fx-hints="ok:Continuar;back:Fechar">Continuar</button>
+        </footer>
+      </section>
+    `;
+
+    sessionEl.querySelector('[data-session-close]').addEventListener('click', closeSessionSummary);
+    sessionEl.querySelector('[data-session-ok]').addEventListener('click', closeSessionSummary);
+    const gameBtn = sessionEl.querySelector('[data-session-game]');
+    if (gameBtn) {
+      gameBtn.addEventListener('click', () => {
+        const gid = d.gameId;
+        closeSessionSummary();
+        if (gid && root.FORK_HUB && typeof root.FORK_HUB.openGameById === 'function') {
+          root.FORK_HUB.openGameById(gid);
+        }
+      });
+    }
+  }
+
+  function openSessionSummary(rootEl, engine, data) {
+    if (!rootEl || !engine || !data) return;
+    if (isOpen()) close();
+    const wasOpen = isSessionSummaryOpen();
+    sessionEngine = engine;
+    if (!wasOpen) {
+      sessionOpenerEl = engine.focused ? engine.focused() : null;
+    }
+    sessionData = data;
+    const shell = rootEl.querySelector('.fkc') || rootEl;
+    if (!sessionEl || !sessionEl.isConnected) {
+      sessionEl = document.createElement('div');
+      sessionEl.className = 'fkc-session-layer';
+      sessionEl.setAttribute('data-fx-hints', 'back:Fechar');
+      sessionEl.hidden = true;
+      shell.appendChild(sessionEl);
+    }
+    sessionEl.hidden = false;
+    renderSessionSummary();
+    if (!wasOpen) engine.pushLayer(sessionEl, onSessionAction, 'session-summary');
+    const okBtn = sessionEl.querySelector('[data-session-ok]');
+    if (okBtn) engine.focus(okBtn, 'restore');
+  }
+
+  root.FORK_CONSOLE_NOTIFICATIONS = {
+    open,
+    close,
+    isOpen,
+    openSessionSummary,
+    closeSessionSummary,
+    isSessionSummaryOpen
+  };
 })(window);

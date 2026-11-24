@@ -354,3 +354,213 @@ test('Console Launch: tradução PT-BR, etapas de progresso e modelo do jogo', (
   assert.equal(model.backdropUrl, 'bsfile://re4-hero.jpg');
   assert.equal(model.hoursLabel, '2,0 h jogadas');
 });
+
+test('Modal pós-sessão Console e chips na gaveta de Notificações', async () => {
+  function makeEl(tag) {
+    const attrs = new Map();
+    const listeners = new Map();
+    let htmlStr = '';
+    const node = {
+      tagName: String(tag || 'DIV').toUpperCase(),
+      className: '',
+      hidden: false,
+      isConnected: true,
+      parentElement: null,
+      children: [],
+      classList: {
+        _s: new Set(),
+        add(...c) { c.forEach(x => this._s.add(x)); },
+        remove(...c) { c.forEach(x => this._s.delete(x)); },
+        toggle(c, f) { if (f === undefined ? !this._s.has(c) : f) this._s.add(c); else this._s.delete(c); },
+        contains(c) { return this._s.has(c); }
+      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      addEventListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, []); listeners.get(ev).push(fn); },
+      click() { (listeners.get('click') || []).forEach(fn => fn({ target: node })); },
+      focus() {},
+      scrollIntoView() {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 120, height: 40 }),
+      appendChild(ch) { ch.parentElement = node; ch.isConnected = true; node.children.push(ch); return ch; },
+      querySelector(sel) {
+        if (sel === '.fkc') return shell;
+        const m = /^\[([a-z0-9-]+)(?:="([^"]*)")?\]$/i.exec(sel);
+        if (!m) return null;
+        return node.querySelectorAll(sel)[0] || null;
+      },
+      querySelectorAll(sel) {
+        const m = /^\[([a-z0-9-]+)(?:="([^"]*)")?\]$/i.exec(sel);
+        if (!m) return [];
+        const attr = m[1], val = m[2];
+        const found = [];
+        const re = new RegExp(`<[a-z0-9]+\\b[^>]*\\b${attr}(?:="([^"]*)")?[^>]*>`, 'gi');
+        let hit;
+        while ((hit = re.exec(htmlStr)) !== null) {
+          if (val === undefined || hit[1] === val) {
+            const btn = makeEl('button');
+            btn.setAttribute(attr, hit[1] || '');
+            found.push(btn);
+          }
+        }
+        return found;
+      },
+      get innerHTML() { return htmlStr; },
+      set innerHTML(v) { htmlStr = String(v || ''); this._buttons = {}; }
+    };
+    return node;
+  }
+
+  // Usa DOM leve para exercitar abertura, foco, ações A/B e render da gaveta sem navegador
+  const pushed = [];
+  const popped = [];
+  const focusedTargets = [];
+  const openedGames = [];
+  const openerEl = makeEl('button');
+  openerEl.setAttribute('data-fx-id', 'tile-0');
+  const prevSec = makeEl('button');
+  prevSec.setAttribute('data-sec', 'home');
+  const shell = makeEl('div');
+  shell.className = 'fkc';
+  const rootEl = makeEl('div');
+  rootEl.appendChild(shell);
+
+  let fakeSessionLayer = null;
+  let fakeDrawerLayer = null;
+  const createdNodes = [];
+  const customDoc = {
+    createElement(tag) {
+      const listeners = new Map();
+      let markup = '';
+      const elsByAttr = new Map();
+      const el = {
+        tagName: tag.toUpperCase(),
+        className: '',
+        hidden: false,
+        isConnected: false,
+        parentElement: null,
+        setAttribute() {},
+        getAttribute: () => '',
+        appendChild() {},
+        addEventListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, []); listeners.get(ev).push(fn); },
+        querySelector(sel) {
+          if (sel === '[data-session-ok]' || sel === '[data-session-game]' || sel === '[data-session-close]' || sel === '[data-close-notif]' || sel === '[data-cdnd]') {
+            if (!elsByAttr.has(sel)) {
+              const btn = makeEl('button');
+              btn.setAttribute('data-fx-id', sel);
+              elsByAttr.set(sel, btn);
+            }
+            if (sel === '[data-session-game]' && !markup.includes('data-session-game')) return null;
+            return elsByAttr.get(sel);
+          }
+          return null;
+        },
+        querySelectorAll(sel) {
+          if (sel === '[data-cfilter]' || sel === '[data-cnid]') return [];
+          return [];
+        },
+        get innerHTML() { return markup; },
+        set innerHTML(v) {
+          markup = String(v || '');
+          elsByAttr.clear();
+        }
+      };
+      createdNodes.push(el);
+      return el;
+    }
+  };
+  rootEl.querySelector = sel => (sel === '.fkc' ? shell : null);
+  shell.querySelector = sel => (sel === '[data-sec].sel' ? prevSec : null);
+
+  const sandbox = {
+    document: customDoc,
+    window: {}
+  };
+  sandbox.window = sandbox;
+  sandbox.window.FORK_HUB = { openGameById: gid => openedGames.push(gid) };
+  sandbox.window.FORK_NOTIFICATIONS = {
+    ICONS: { session: '<svg/>' },
+    updateBadges() {},
+    relativeTime: () => 'agora',
+    runAction() {}
+  };
+  sandbox.window.boxshelf = {
+    fork: {
+      notificationsList: async () => ({
+        unreadCount: 1,
+        dnd: false,
+        items: [{
+          id: 'n1',
+          category: 'session',
+          title: 'Sessão encerrada · Elden Ring',
+          createdAt: Date.now(),
+          read: false,
+          meta: { durationText: '1h 15m', achievementsText: '2', capturesText: '3', saveSynced: true }
+        }]
+      })
+    }
+  };
+  vm.runInNewContext(read('renderer/fork/theme/console-notifications.js'), sandbox);
+  const mod = sandbox.window.FORK_CONSOLE_NOTIFICATIONS;
+
+  const fakeEngine = {
+    focused: () => openerEl,
+    focus: el => focusedTargets.push(el),
+    pushLayer: (el, onAction, id) => pushed.push({ el, onAction, id }),
+    popLayer: el => popped.push(el),
+    top: () => (pushed.length ? pushed[pushed.length - 1] : null)
+  };
+
+  mod.openSessionSummary(rootEl, fakeEngine, {
+    gameId: 'pc:steam-1245620',
+    title: 'Elden Ring',
+    platformLabel: 'Steam',
+    cover: 'https://evil.example.com/bad.jpg',
+    durationText: '1h 15m',
+    achievementsText: '2',
+    capturesText: '3',
+    capturesCount: 3,
+    lastCaptureThumb: 'bsfile://local/cap1.png',
+    saveSynced: true
+  });
+
+  fakeSessionLayer = createdNodes[0];
+  assert.equal(mod.isSessionSummaryOpen(), true);
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].id, 'session-summary');
+  assert.ok(!fakeSessionLayer.innerHTML.includes('https://evil.example.com'), 'recusa URL de capa fora da allowlist');
+  assert.ok(fakeSessionLayer.innerHTML.includes('bsfile://local/cap1.png'), 'aceita miniatura bsfile://');
+  assert.ok(fakeSessionLayer.innerHTML.includes('Save sincronizado'), 'exibe pílula de save sincronizado');
+  assert.ok(fakeSessionLayer.innerHTML.includes('Sessão encerrada · Steam'));
+  assert.equal(focusedTargets[0].getAttribute('data-fx-id'), '[data-session-ok]', 'foco inicial vai para Continuar');
+
+  // B fecha a modal e devolve o foco ao item anterior
+  assert.equal(pushed[0].onAction('back'), true);
+  assert.equal(mod.isSessionSummaryOpen(), false);
+  assert.equal(popped.length, 1);
+  assert.equal(focusedTargets[focusedTargets.length - 1], openerEl);
+
+  // Sem saveSynced, pílula não aparece e botão Ver jogo navega para o jogo
+  mod.openSessionSummary(rootEl, fakeEngine, {
+    gameId: 'pc:steam-1245620',
+    title: 'Elden Ring',
+    durationText: '25m',
+    achievementsText: '—',
+    capturesText: '0',
+    capturesCount: 0,
+    saveSynced: false
+  });
+  assert.ok(!fakeSessionLayer.innerHTML.includes('Save sincronizado'));
+  assert.ok(!fakeSessionLayer.innerHTML.includes('fkc-session-cap-thumb'));
+  fakeSessionLayer.querySelector('[data-session-game]').click();
+  assert.deepEqual(openedGames, ['pc:steam-1245620']);
+  assert.equal(mod.isSessionSummaryOpen(), false);
+
+  // Gaveta de notificações renderiza chips para categoria session com meta
+  mod.open(rootEl, fakeEngine);
+  await new Promise(r => setTimeout(r, 10));
+  fakeDrawerLayer = createdNodes[1];
+  assert.ok(fakeDrawerLayer.innerHTML.includes('fkc-notif-kpis'));
+  assert.ok(fakeDrawerLayer.innerHTML.includes('1h 15m'));
+  mod.close();
+});

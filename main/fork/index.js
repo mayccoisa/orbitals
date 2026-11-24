@@ -47,12 +47,14 @@ let collections = null;
 let achievements = null;
 let achievementToast = null;
 let notifications = null;
-let sessionCapturesCount = 0;
+let sessionCaptures = { count: 0, files: new Set(), lastThumb: '' };
 let sessionActive = false;
 let startupTimers = [];
 let lastShelves = [];
 let gameIndex = new Map(); // id -> { systemId, title, source }
 let coverIndex = new Map(); // id -> cover URL
+let shelfNameIndex = new Map(); // systemId -> display name
+function resetSessionCaptures() { sessionCaptures = { count: 0, files: new Set(), lastThumb: '' }; }
 let achievementsAutoSynced = false;
 let achievementsSyncTimer = null;
 let achievementsPopulatePromise = null;
@@ -94,7 +96,9 @@ function onLibraryBuilt(shelves) {
   lastShelves = shelves || [];
   const idx = new Map();
   const cidx = new Map();
+  const sidx = new Map();
   for (const sh of lastShelves) {
+    if (sh && sh.id) sidx.set(sh.id, String(sh.name || sh.id));
     for (const g of (sh && sh.games) || []) {
       if (g && g.id && !idx.has(g.id)) {
         idx.set(g.id, { systemId: sh.id, title: g.title, source: g.source || g.kind || 'emulator' });
@@ -105,6 +109,7 @@ function onLibraryBuilt(shelves) {
   }
   gameIndex = idx;
   coverIndex = cidx;
+  shelfNameIndex = sidx;
   if (!achievementsAutoSynced && achievements && lastShelves.length) {
     clearTimeout(achievementsSyncTimer);
     achievementsSyncTimer = setTimeout(() => { maybePopulateAchievements().catch(() => {}); }, 2000);
@@ -147,8 +152,40 @@ async function maybePopulateAchievements() {
   return achievementsPopulatePromise;
 }
 
+const SOURCE_LABELS = {
+  steam: 'Steam',
+  epic: 'Epic Games',
+  gog: 'GOG',
+  ea: 'EA App',
+  ubisoft: 'Ubisoft',
+  uplay: 'Ubisoft',
+  xboxpc: 'Xbox PC',
+  local: 'Jogos Locais'
+};
+function resolvePlatformLabel(meta, rec) {
+  const src = String((meta && meta.source) || '').toLowerCase();
+  if (SOURCE_LABELS[src]) return SOURCE_LABELS[src];
+  const sid = (meta && meta.systemId) || (rec && rec.systemId) || '';
+  if (sid && shelfNameIndex.has(sid)) return shelfNameIndex.get(sid);
+  if (sid && platformMeta.DEFAULTS && platformMeta.DEFAULTS[sid] && platformMeta.DEFAULTS[sid].name) {
+    return platformMeta.DEFAULTS[sid].name;
+  }
+  return sid ? String(sid).toUpperCase() : '';
+}
+function raceTimeout(promise, ms) {
+  let timer = null;
+  const timeout = new Promise(resolve => {
+    timer = setTimeout(() => resolve(null), ms);
+    if (timer.unref) timer.unref();
+  });
+  return Promise.race([
+    Promise.resolve(promise).finally(() => { if (timer) clearTimeout(timer); }),
+    timeout
+  ]);
+}
+
 function onGameStart(id) {
-  sessionCapturesCount = 0;
+  resetSessionCaptures();
   sessionActive = true;
   if (notifications) notifications.setInGame(true);
   if (achievements) achievements.startSession(id).catch(e => logf('achievements start:', e.message));
@@ -158,7 +195,7 @@ function onGameStart(id) {
   try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot start failed:', e.message)); } catch (e) { logf('consoleBoot start failed:', e.message); }
 }
 function onGameTrack(id) {
-  sessionCapturesCount = 0;
+  resetSessionCaptures();
   sessionActive = true;
   if (notifications) notifications.setInGame(true);
   if (achievements) achievements.startSession(id).catch(e => logf('achievements track:', e.message));
@@ -170,7 +207,7 @@ function onGamePid(pid) {
   try { if (consoleBoot) consoleBoot.onGamePid(pid).catch(e => logf('consoleBoot pid failed:', e.message)); } catch (e) { logf('consoleBoot pid failed:', e.message); }
 }
 function onGameUndo() {
-  sessionCapturesCount = 0;
+  resetSessionCaptures();
   sessionActive = false;
   if (notifications) notifications.setInGame(false);
   if (achievements) achievements.stop();
@@ -179,16 +216,31 @@ function onGameUndo() {
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot undo failed:', e.message)); } catch (e) { logf('consoleBoot undo failed:', e.message); }
 }
-function emitSessionSummary(rec, achResult, capturesInSession) {
+function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
   if (!notifications || !rec) return;
   const durationText = formatSessionDuration(rec.durationSec);
-  const hasAch = achResult && achResult.available;
+  const hasAch = !!(achResult && achResult.available);
   const achCount = hasAch ? Number(achResult.unlocked || 0) : 0;
-  const achievementsText = hasAch ? String(achCount) : '—';
-  const capturesText = String(capturesInSession || 0);
+  const achievementsText = hasAch
+    ? String(achCount)
+    : (achResult && Number(achResult.total) > 0 ? `${achResult.earned || 0}/${achResult.total}` : '—');
+  let extraCaps = 0;
+  const trackedFiles = (capSnap && capSnap.files) || new Set();
+  for (const f of (peekResult && Array.isArray(peekResult.files) ? peekResult.files : [])) {
+    const low = path.resolve(String(f)).toLowerCase();
+    if (!trackedFiles.has(low)) extraCaps++;
+  }
+  const totalCaptures = ((capSnap && capSnap.count) || 0) + extraCaps;
+  const capturesText = String(totalCaptures);
+  const lastCaptureThumb = (capSnap && capSnap.lastThumb) || (peekResult && peekResult.latestThumb) || '';
+  const saveSynced = !!(saveResult && saveResult.backedUp);
   const meta = metaLookup(rec.id);
   const title = rec.title || meta.title || 'Jogo';
+  const platformLabel = resolvePlatformLabel(meta, rec);
   const cover = coverLookup(rec.id);
+  const cfg = deps && deps.getCfg ? deps.getCfg() : null;
+  const isConsole = !!(cfg && cfg.ui && cfg.ui.forkTheme === 'console');
+
   Promise.resolve(achievements ? achievements.list().then(r => r && r.settings).catch(() => null) : null).then(achSettings => {
     const toastSettings = achSettings || { toastPosition: 'bottom-right', toastStyle: 'playnite', toastScale: 100, toastSeconds: 6, toastSound: false };
     notifications.push({
@@ -198,7 +250,7 @@ function emitSessionSummary(rec, achResult, capturesInSession) {
       gameId: rec.id,
       icon: 'session',
       thumb: cover,
-      showToast: true,
+      showToast: !isConsole,
       toastPayload: {
         type: 'session-summary',
         game: { title, icon: cover },
@@ -207,13 +259,39 @@ function emitSessionSummary(rec, achResult, capturesInSession) {
         capturesText,
         settings: toastSettings
       },
+      meta: {
+        platformLabel,
+        durationText,
+        achievementsText,
+        capturesText,
+        lastCaptureThumb,
+        saveSynced
+      },
       action: { type: 'open-game', gameId: rec.id }
     });
+    if (isConsole && !(notifications.getSummary().dnd)) {
+      send('fork:sessionSummary', {
+        gameId: rec.id,
+        title,
+        platformLabel,
+        cover,
+        durationText,
+        achievementsText,
+        capturesText,
+        capturesCount: totalCaptures,
+        lastCaptureThumb,
+        saveSynced
+      });
+    }
   });
 }
 function onGameEnd() {
-  const capturesInSession = sessionCapturesCount;
-  sessionCapturesCount = 0;
+  const capSnap = {
+    count: sessionCaptures.count,
+    files: new Set(sessionCaptures.files),
+    lastThumb: sessionCaptures.lastThumb
+  };
+  resetSessionCaptures();
   sessionActive = false;
   if (notifications) notifications.setInGame(false);
   clearActiveSession();
@@ -222,18 +300,22 @@ function onGameEnd() {
   let rec = null;
   try { rec = activity.onEnd(); } catch (e) { logf('activity end failed:', e.message); }
   if (rec) {
-    if (achievements) {
-      achievements.endSession().then(result => {
-        send('fork:achievementSession', { session: rec, ...result });
-        emitSessionSummary(rec, result, capturesInSession);
-      }).catch(e => {
-        logf('achievements end:', e.message);
-        emitSessionSummary(rec, null, capturesInSession);
-      });
-    } else {
-      emitSessionSummary(rec, null, capturesInSession);
-    }
-    saveVault.maybeAutoBackupGame(rec.id, rec.systemId).then(res => {
+    const achPromise = achievements
+      ? achievements.endSession().then(result => {
+          send('fork:achievementSession', { session: rec, ...result });
+          return result;
+        }).catch(e => {
+          logf('achievements end:', e.message);
+          return null;
+        })
+      : Promise.resolve(null);
+    const peekPromise = captures && captures.peekSessionCaptures
+      ? captures.peekSessionCaptures(rec.startedAt).catch(e => {
+          logf('captures peek:', e.message);
+          return null;
+        })
+      : Promise.resolve(null);
+    const savePromise = saveVault.maybeAutoBackupGame(rec.id, rec.systemId).then(res => {
       if (res && res.backedUp && notifications) {
         const meta = metaLookup(rec.id);
         const title = rec.title || meta.title || 'Jogo';
@@ -249,7 +331,15 @@ function onGameEnd() {
           action: { type: 'open-tool', tool: 'saves' }
         });
       }
-    }).catch(e => logf('auto-backup failed:', e.message));
+      return res;
+    }).catch(e => {
+      logf('auto-backup failed:', e.message);
+      return null;
+    });
+    const saveFastPromise = raceTimeout(savePromise, 2200);
+    Promise.all([achPromise, peekPromise, saveFastPromise]).then(([achResult, peekResult, saveResult]) => {
+      emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult);
+    });
     send('fork:activityChanged', { session: rec });
   } else if (achievements) achievements.stop();
   try { if (hubSync) hubSync.onGameStopped(); } catch (e) { logf('hubSync gameStopped failed:', e.message); }
@@ -744,7 +834,11 @@ function init(d) {
     onChanged: info => {
       send('fork:capturesChanged', info || {});
       if (info && info.captured && notifications) {
-        if (sessionActive) sessionCapturesCount += Number(info.captured) || 1;
+        if (sessionActive) {
+          if (info.file) sessionCaptures.files.add(path.resolve(String(info.file)).toLowerCase());
+          sessionCaptures.count += Number(info.captured) || 1;
+          if (info.thumb) sessionCaptures.lastThumb = info.thumb;
+        }
         const capThumb = info.thumb || (info.gameId ? coverLookup(info.gameId) : '') || '';
         notifications.push({
           category: 'capture',

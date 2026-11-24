@@ -327,7 +327,16 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   async function endSession() {
     clearInterval(pollTimer); pollTimer = null;
     await poll();
-    const result = session ? { available: session.available, unlocked: session.available ? session.unlocks.size : null } : { available: false, unlocked: null };
+    const g = session ? findGame(session.id) : null;
+    const st = g ? stats(g) : null;
+    const result = session
+      ? {
+          available: session.available,
+          unlocked: session.available ? session.unlocks.size : null,
+          earned: st ? st.earned : null,
+          total: st ? st.total : null
+        }
+      : { available: false, unlocked: null, earned: null, total: null };
     session = null; return result;
   }
   function stop() { clearInterval(pollTimer); pollTimer = null; session = null; }

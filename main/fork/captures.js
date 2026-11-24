@@ -459,7 +459,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     return once('organize', () => organizeRun(opts));
   }
 
-  async function organizeRun({ onlyFiles = null } = {}) {
+  async function organizeRun({ onlyFiles = null, suppressEvent = false } = {}) {
     const c = getConfig();
     const sources = parseSourceFolders(c.sourceFolders);
     const destRoot = String(c.destinationFolder || '').trim();
@@ -479,6 +479,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     const normDest = path.resolve(destRoot).toLowerCase();
 
     // the list of candidate files (just a known one for a fresh capture)
+    const scanStartedAt = Date.now();
     const candidates = [];
     if (Array.isArray(onlyFiles)) {
       for (const f of onlyFiles) candidates.push({ full: f, name: path.basename(f), trusted: true });
@@ -501,7 +502,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
 
       const stat = await fsx.statOrNull(full);
       if (!stat || !stat.isFile()) { skipped++; continue; }
-      if (!trusted && !(await isStable(full, stat, Date.now()))) { skipped++; continue; }
+      if (!trusted && !(await isStable(full, stat, scanStartedAt))) { skipped++; continue; }
       if (trusted && stat.size === 0) { skipped++; continue; }
 
       const tipo = isImg ? 'Screenshots' : 'Videos';
@@ -542,7 +543,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
 
     if (moved > 0) {
       invalidateGalleryCache();
-      if (onChanged) onChanged({ moved });
+      if (onChanged && !suppressEvent) onChanged({ moved });
     }
     return { ok: true, moved, skipped, errors, entries };
   }
@@ -565,12 +566,63 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     let org = null;
     if (c.destinationFolder && path.resolve(outDir).toLowerCase() !== path.resolve(c.destinationFolder).toLowerCase()) {
       // the file was just written by us and is complete: organize it right away
-      org = await organizeNow({ onlyFiles: [rawFile] });
-    } else {
-      invalidateGalleryCache();
-      if (onChanged) onChanged({ captured: 1 });
+      org = await organizeNow({ onlyFiles: [rawFile], suppressEvent: true });
     }
-    return { ok: true, file: rawFile, organized: org };
+    invalidateGalleryCache();
+    const finalFile = (org && Array.isArray(org.entries) && org.entries[0] && org.entries[0].to) || rawFile;
+    if (onChanged) {
+      onChanged({
+        captured: 1,
+        file: finalFile,
+        thumb: fileUrl ? fileUrl(finalFile) : '',
+        gameId: (activeGame && activeGame.id) || '',
+        gameTitle: title,
+        capturedAt: d.getTime()
+      });
+    }
+    return { ok: true, file: finalFile, organized: org };
+  }
+
+  async function peekSessionCaptures(startedAtMs) {
+    const since = Number(startedAtMs);
+    if (!Number.isFinite(since) || since <= 0) {
+      return { count: 0, latestThumb: '', latestAt: 0, files: [] };
+    }
+    const c = getConfig();
+    const imgExts = mediaExts(c.imageExtensions, '.png,.jpg,.jpeg,.bmp,.webp', SAFE_IMAGE_EXTS);
+    const allowed = new Set(getAllowedRoots().map(r => path.resolve(r).toLowerCase()));
+    const seen = new Set();
+    const hits = [];
+    for (const srcDir of parseSourceFolders(c.sourceFolders)) {
+      const resolvedDir = path.resolve(srcDir);
+      if (!allowed.has(resolvedDir.toLowerCase())) continue;
+      let items;
+      try {
+        items = await fsp.readdir(resolvedDir, { withFileTypes: true });
+      } catch (err) {
+        if (err && err.code !== 'ENOENT') logf('peekSessionCaptures failed:', err.message);
+        continue;
+      }
+      for (const ent of items) {
+        if (!ent.isFile()) continue;
+        const ext = path.extname(ent.name).toLowerCase();
+        if (!imgExts.has(ext)) continue;
+        const full = path.join(resolvedDir, ent.name);
+        const low = full.toLowerCase();
+        if (seen.has(low)) continue;
+        seen.add(low);
+        const st = await fsx.statOrNull(full);
+        if (!st || !st.isFile() || st.mtimeMs < since - 2000) continue;
+        hits.push({ full, mtimeMs: st.mtimeMs });
+      }
+    }
+    hits.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    return {
+      count: hits.length,
+      latestThumb: hits[0] && fileUrl ? fileUrl(hits[0].full) : '',
+      latestAt: hits[0] ? Math.round(hits[0].mtimeMs) : 0,
+      files: hits.map(h => h.full)
+    };
   }
 
   function getAllowedRoots() {
@@ -820,6 +872,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     captureNow,
     listGallery,
     recentForGuide,
+    peekSessionCaptures,
     deleteCapture,
     readRecentLogs,
     applyHotkey,
