@@ -1,0 +1,160 @@
+{
+  "versao": 1,
+  "regra": {
+    "reprova": "passar do teto OU piorar mais que a tolerância sobre a linha de base",
+    "toleranciaPadrao": 0.1,
+    "toleranciaBoot": 0.15,
+    "gravarBase": "node scripts/perf/medir.mjs --gravar-base, só com pedido explícito do dono",
+    "metaAbaixoDaBase": "métrica cuja base já nasceu acima do teto: teto vira meta e só piorar sobre a base reprova (dono, 23/11/2026)"
+  },
+  "metricas": {
+    "abertura_kb": {
+      "rotulo": "JS+CSS carregado pelo index.html na abertura",
+      "unidade": "KB",
+      "teto": null,
+      "tetoSobreBase": 0.05,
+      "tolerancia": 0.05
+    },
+    "sob_demanda:*": {
+      "rotulo": "arquivo de renderer/fork fora do index.html",
+      "unidade": "KB",
+      "tetoJs": 60,
+      "tolerancia": 0.1,
+      "folgaAbs": 2
+    },
+    "main_requires_topo": {
+      "rotulo": "requires de topo no main.js",
+      "unidade": "",
+      "teto": null,
+      "tolerancia": 0.1,
+      "folgaAbs": 1
+    },
+    "boot_navegacao_ms": {
+      "rotulo": "spawn até a navegação do index.html",
+      "unidade": "ms",
+      "teto": null,
+      "tolerancia": 0.15,
+      "folgaAbs": 100
+    },
+    "boot_1a_pintura_ms": {
+      "rotulo": "spawn até a 1ª pintura",
+      "unidade": "ms",
+      "teto": 1900,
+      "tolerancia": 0.15,
+      "folgaAbs": 100
+    },
+    "main_js_ms": {
+      "rotulo": "carregamento do main.js",
+      "unidade": "ms",
+      "teto": 400,
+      "tolerancia": 0.15,
+      "folgaAbs": 30
+    },
+    "renderer_scripts_ms": {
+      "rotulo": "avaliação de scripts do renderer no boot",
+      "unidade": "ms",
+      "teto": 150,
+      "tolerancia": 0.15,
+      "folgaAbs": 15
+    },
+    "filhos_sync_qtd": {
+      "rotulo": "chamadas *Sync a processo filho no boot",
+      "unidade": "",
+      "teto": 0,
+      "tolerancia": 0
+    },
+    "filhos_sync_maior_ms": {
+      "rotulo": "maior chamada *Sync a processo filho no boot",
+      "unidade": "ms",
+      "teto": 100,
+      "tolerancia": 0.15,
+      "folgaAbs": 20
+    },
+    "main_travada_max_ms": {
+      "rotulo": "maior travada do laço do main depois do main.js",
+      "unidade": "ms",
+      "teto": 100,
+      "tolerancia": 0.15,
+      "folgaAbs": 20
+    },
+    "grade_3000_ms": {
+      "rotulo": "abrir a grade de 3000 jogos (Enter ao 2º quadro)",
+      "unidade": "ms",
+      "teto": 300,
+      "tolerancia": 0.1,
+      "folgaAbs": 15
+    },
+    "dpad_med_ms": {
+      "rotulo": "passo do D-pad na grade, mediana",
+      "unidade": "ms",
+      "teto": null,
+      "tolerancia": 0.1,
+      "folgaAbs": 1
+    },
+    "dpad_p95_ms": {
+      "rotulo": "passo do D-pad na grade, p95",
+      "unidade": "ms",
+      "teto": 16,
+      "tolerancia": 0.1,
+      "folgaAbs": 2
+    },
+    "limpar_busca_ms": {
+      "rotulo": "limpar a busca até a grade cheia",
+      "unidade": "ms",
+      "teto": 1000,
+      "tolerancia": 0.1,
+      "folgaAbs": 30
+    },
+    "longtasks_20_passos": {
+      "rotulo": "long tasks > 50 ms em 20 passos de navegação",
+      "unidade": "",
+      "teto": 0,
+      "tolerancia": 0
+    },
+    "console_secao_ms": {
+      "rotulo": "troca de seção no tema Console (keydown ao 2º quadro)",
+      "unidade": "ms",
+      "teto": null,
+      "tolerancia": 0.1,
+      "folgaAbs": 5
+    }
+  },
+  "linhaDeBase": {
+    "data": "2026-11-23",
+    "maquina": {
+      "cpu": "Intel(R) Core(TM) i5-9300H CPU @ 2.40GHz",
+      "nucleos": 8,
+      "ramGb": 16,
+      "so": "win32 10.0.26200"
+    },
+    "rodadasBoot": 5,
+    "cpuOcupadaAntes": 24,
+    "observacao": "Base regravada em 2026-11-23 com a máquina livre: nenhuma instância do Orbitals aberta (portas 9333 e 9334 livres), roteiro de regressão parado, 5 rodadas de boot, sonda e trace",
+    "valores": {
+      "abertura_kb": 3960.9,
+      "sob_demanda:fork/achievements/toast.css": 2.3,
+      "sob_demanda:fork/achievements/toast.js": 2.4,
+      "sob_demanda:fork/theme/console-b.css": 8,
+      "sob_demanda:fork/theme/console-game.js": 12.7,
+      "sob_demanda:fork/theme/console-home.js": 23.9,
+      "sob_demanda:fork/theme/console-library.js": 12.5,
+      "sob_demanda:fork/theme/console.css": 13.5,
+      "sob_demanda:fork/theme/console.js": 15.4,
+      "sob_demanda:fork/theme/focus-engine.js": 6.7,
+      "main_requires_topo": 67,
+      "boot_navegacao_ms": 1303,
+      "boot_1a_pintura_ms": 2919,
+      "main_js_ms": 435.2,
+      "filhos_sync_qtd": 0,
+      "filhos_sync_maior_ms": 0,
+      "main_travada_max_ms": 198,
+      "grade_3000_ms": 319.6,
+      "dpad_med_ms": 12.3,
+      "dpad_p95_ms": 58.7,
+      "limpar_busca_ms": 536,
+      "longtasks_20_passos": 7,
+      "console_secao_ms": 59.9,
+      "renderer_scripts_ms": null
+    }
+  }
+}

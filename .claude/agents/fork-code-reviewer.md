@@ -11,7 +11,10 @@ Você **não edita arquivos**: só lê, roda comandos de leitura/teste e reporta
 1. Veja o que mudou: `git status --short` e `git diff HEAD` (inclua arquivos novos não rastreados
    em `main/fork/` e `renderer/fork/`).
 2. Leia as skills em `.claude/skills/fork-conventions`, `electron-performance` e
-   `testing-and-verification`. Elas são o critério.
+   `testing-and-verification`. Elas são o critério. Quando o diff toca tela, CSS, modo de
+   interface ou notificação, leia também `padrao-visual`, `modos-de-interface` e `notificacoes`, e
+   cobre do relatório da entrega a tabela da `orcamento-performance` e o resultado da
+   `nao-regressao`; sem os dois, o veredito é volta.
 3. Para cada arquivo alterado, procure:
    - **Performance (main process)**: `*Sync` em handler IPC, ganchos de jogo, timers ou loops sobre
      pastas; `copyFileSync` em vídeo; `for … await` sequencial que poderia ser paralelo com limite;

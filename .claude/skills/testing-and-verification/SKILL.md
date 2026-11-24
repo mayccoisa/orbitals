@@ -43,6 +43,11 @@ Quando a mudança afeta a tela ou o fluxo de jogo, abra o app (`dev-window.bat`)
 de verdade: abrir a tela, navegar com teclado/controle, executar a ação, ver o log
 (`data/` ou o log do app).
 
+## Regressão e orçamento
+Teste de módulo não basta para tela e input: rode também o roteiro da skill `nao-regressao`
+(`scripts/regressao/rodar.mjs`) e, quando a mudança toca boot, renderer ou lista, a medição da
+`orcamento-performance` (`scripts/perf/medir.mjs`). O resultado dos dois entra no relatório.
+
 ## Como relatar ao final
 - Liste o que mudou (arquivos) e por quê.
 - Cole o resultado real dos testes (quantos passaram/falharam).

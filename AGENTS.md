@@ -18,7 +18,29 @@ Leia este arquivo **antes de qualquer mudança**. Ele vale para qualquer assiste
 | Handler IPC, caminhos vindos da tela, `shell.*`, CSP, rede | `.claude/skills/ipc-security/SKILL.md` |
 | Mover, excluir, restaurar, sobrescrever arquivos do usuário | `.claude/skills/safe-file-operations/SKILL.md` |
 | Criar/editar modal, overlay, popup, lightbox, editor, ou qualquer input de controle/teclado | `.claude/skills/modal-input-isolation/SKILL.md` |
+| Tela, componente, CSS ou texto visível | `.claude/skills/padrao-visual/SKILL.md` |
+| Tela ou navegação do modo Console (tela cheia) ou Desktop | `.claude/skills/modos-de-interface/SKILL.md` |
+| Aviso, toast, selo ou central de notificações | `.claude/skills/notificacoes/SKILL.md` |
+| Mudança em `main.js`, `main/`, `renderer/`, CSS ou lista de jogos | `.claude/skills/orcamento-performance/SKILL.md` |
+| Mudança em tela, input, modal, tema ou navegação | `.claude/skills/nao-regressao/SKILL.md` |
 | Antes de dizer "pronto" | `.claude/skills/testing-and-verification/SKILL.md` |
+
+## Como uma iniciativa anda
+1. **Iniciativa nova começa por grilling com o dono**: rodadas de perguntas fechadas, com a
+   recomendação primeiro, até as decisões estarem tomadas. As decisões vão para um plano em
+   `docs/<INICIATIVA>-PLAN.md`, no molde de `docs/TEMA-CONSOLE-PLAN.md` (decisões numeradas, fatias,
+   ambiente de teste). Sem plano, não se escreve código de produto.
+2. **Uma branch por iniciativa.** Nunca trabalhe na branch de outra frente nem troque a branch de
+   um checkout que outra frente está usando.
+3. **Fatias pequenas, testadas em par.** O dono testa e revisa a cada duas fatias, no ambiente de
+   teste da iniciativa (dados separados do `data\` real).
+4. **Commit só com aval explícito do dono**, um por fatia, só com os arquivos da fatia. Push, merge,
+   release e `--force` também só com pedido explícito.
+5. **Relatório de fatia**: arquivos mudados e por quê; tabela antes e depois da
+   `orcamento-performance`; resultado da `nao-regressao` nos dois temas; testes com a saída real; o
+   que não foi testado; decisões provisórias que o dono precisa confirmar.
+6. Ao parar no meio, deixe o próximo passo escrito no plano da iniciativa, para outra IA continuar
+   sem reexplorar o repositório.
 
 ## Agentes revisores
 Depois de terminar uma mudança, rode (ou siga manualmente o checklist de):
