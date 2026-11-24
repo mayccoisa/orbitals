@@ -227,6 +227,7 @@ async function guideHubContext() {
     recentCaptures,
     pads: deps.padwatch.getConnectedPads ? deps.padwatch.getConnectedPads() : [],
     activeLayout: (cfg && cfg.ui && cfg.ui.layoutMode) || 'shelf3d',
+    activeTheme: (cfg && cfg.ui && cfg.ui.forkTheme) || 'padrao',
     isFullscreen: !!(w && w.isFullScreen()),
     updateInfo: updSt ? {
       currentVersion: updSt.currentVersion,

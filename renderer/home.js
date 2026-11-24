@@ -161,6 +161,7 @@
         if (Array.isArray(data.recentCaptures)) sys.recentCaptures = data.recentCaptures;
         if (Array.isArray(data.pads)) sys.pads = data.pads;
         if (data.activeLayout) sys.activeLayout = data.activeLayout;
+        if (data.activeTheme) sys.activeTheme = data.activeTheme; // [FORK] sem isto o atalho do tema sempre dizia "Atual: Padrão"
         if (typeof data.isFullscreen === 'boolean') sys.isFullscreen = data.isFullscreen;
         if (data.updateInfo) sys.updateInfo = data.updateInfo;
       }
@@ -626,6 +627,7 @@
     } else if (activeTab === 'home') {
       $('bladeTitle').textContent = 'Início';
       $('bladeSub').textContent = info.inGame ? 'Em jogo' : 'Orbitals Game';
+      if (!info.inGame) addRow({ id: 'profile-jump', icon: 'tabCaptures', label: 'Ver perfil', sub: 'Conquistas, capturas, atividade e Cofre de saves', chevron: true, style: 'boxed', onChoose: () => close('profile') }); // [FORK]
 
       if (info.inGame) {
         htmlParts.push(`
@@ -736,6 +738,16 @@
           chevron: true,
           style: 'boxed',
           onChoose: () => close('layouts')
+        });
+
+        addRow({ // [FORK] atalho do tema (Padrão ou Console)
+          id: 'theme-jump',
+          icon: 'layout',
+          label: 'Trocar tema',
+          sub: sys.activeTheme === 'console' ? 'Atual: Console' : 'Atual: Padrão',
+          chevron: true,
+          style: 'boxed',
+          onChoose: () => close('theme-toggle')
         });
 
         addRow({
@@ -1076,6 +1088,7 @@
       });
 
       if (!info.inGame) {
+        addRow({ id: 'cap-view', icon: 'tabCaptures', label: 'Ver capturas', sub: 'Abre as capturas no Perfil', chevron: true, style: 'boxed', onChoose: () => close('profile-captures') }); // [FORK]
         addRow({
           id: 'cap-open-full',
           icon: 'tabCaptures',

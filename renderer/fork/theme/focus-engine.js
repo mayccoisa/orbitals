@@ -1,0 +1,162 @@
+'use strict';
+// [FORK] Motor de foco do tema Console. Só é carregado quando o tema Console está ativo
+// (manager.js injeta este arquivo sob demanda). NÃO lê teclado nem controle: recebe ações já
+// traduzidas pelo roteador único (FORK_HUB.key / FORK_HUB.pad em layouts/manager.js).
+// Partes puras (pickSpatial, cycle) ficam exportadas para os testes em tests/fork/.
+(function (root) {
+  const DIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+
+  // Escolhe o vizinho na direção pedida pela geometria: só quem está à frente no eixo principal,
+  // pesando o desvio no eixo cruzado (estilo TV). `keep(i)` opcional restringe os candidatos.
+  // Devolve o índice em `rects` ou -1.
+  function pickSpatial(from, rects, dir, keep) {
+    const d = DIRS[dir];
+    if (!d || !from) return -1;
+    const cx = from.left + from.width / 2;
+    const cy = from.top + from.height / 2;
+    let best = -1;
+    let bestScore = Infinity;
+    rects.forEach((r, i) => {
+      if (!r || r === from || (keep && !keep(i))) return;
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const main = d[0] ? (x - cx) * d[0] : (y - cy) * d[1];
+      if (main <= 1) return;
+      const cross = d[0] ? Math.abs(y - cy) : Math.abs(x - cx);
+      const score = main + cross * 2.2;
+      if (score < bestScore) { bestScore = score; best = i; }
+    });
+    return best;
+  }
+
+  // Grupo travado na horizontal (ex.: a barra do Console): esquerda e direita só andam dentro dele,
+  // e só cima ou baixo saem para outro grupo. Fora dele vale só a geometria.
+  function pickMove(from, rects, groups, dir, fromGroup, lockX) {
+    const locked = (dir === 'left' || dir === 'right') && lockX && lockX.includes(fromGroup);
+    return pickSpatial(from, rects, dir, locked ? (i => groups[i] === fromGroup) : null);
+  }
+
+  // LB/RB: anda em ciclo pela lista de paradas.
+  function cycle(stops, current, delta) {
+    if (!stops || !stops.length) return null;
+    const i = stops.indexOf(current);
+    const n = stops.length;
+    return stops[(((i < 0 ? 0 : i) + delta) % n + n) % n];
+  }
+
+  function createEngine(opts) {
+    const o = opts || {};
+    const memory = new Map();       // `${tela}|${grupo}` -> data-fx-id
+    const layers = [];              // { el, id, onAction }
+    const listeners = new Set();
+    let screen = 'home';
+    let focused = null;
+    const log = o.log || (() => {});
+
+    const top = () => {
+      const modal = o.topModal ? o.topModal() : null;
+      if (modal) return { el: modal, id: 'modal', modal: true };
+      return layers.length ? layers[layers.length - 1] : null;
+    };
+    const visible = el => {
+      if (!el || !el.isConnected) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const items = scope => [...(scope || (top() && top().el) || o.root()).querySelectorAll('[data-fx]')].filter(visible);
+    const groupOf = el => (el && el.getAttribute('data-fx-group')) || 'default';
+    const emit = () => listeners.forEach(fn => { try { fn(context()); } catch (e) { log('[fork:focus] ouvinte falhou', e.message); } });
+
+    function focus(el, why) {
+      if (!el) return false;
+      if (focused && focused !== el) focused.classList.remove('fx-focus');
+      focused = el;
+      el.classList.add('fx-focus');
+      memory.set(screen + '|' + groupOf(el), el.getAttribute('data-fx-id') || '');
+      try { el.focus({ preventScroll: true }); } catch (e) { log('[fork:focus] focus falhou', e.message); }
+      if (el.scrollIntoView && why !== 'restore') el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      emit();
+      return true;
+    }
+
+    function enterGroup(group, scope) {
+      const list = items(scope).filter(el => groupOf(el) === group);
+      if (!list.length) return false;
+      const id = memory.get(screen + '|' + group);
+      const remembered = id ? list.find(el => el.getAttribute('data-fx-id') === id) : null;
+      return focus(remembered || list.find(el => el.hasAttribute('data-fx-default')) || list[0], 'restore');
+    }
+
+    function move(dir) {
+      const list = items();
+      if (!list.length) return false;
+      if (!focused || !list.includes(focused)) return enterGroup(groupOf(list[0])) || focus(list[0]);
+      const rects = list.map(el => el.getBoundingClientRect());
+      const idx = pickMove(focused.getBoundingClientRect(), rects, list.map(groupOf), dir, groupOf(focused), o.lockX);
+      if (idx < 0) return false;
+      const target = list[idx];
+      // mudar de grupo devolve o foco que o usuário deixou lá
+      if (groupOf(target) !== groupOf(focused)) {
+        const g = groupOf(target);
+        const id = memory.get(screen + '|' + g);
+        const back = id ? list.find(el => groupOf(el) === g && el.getAttribute('data-fx-id') === id) : null;
+        // grupo novo sem lembrança: entra pelo item padrão dele (ex.: Abrir jogo, não o botão ao lado)
+        const preferred = back || list.find(el => groupOf(el) === g && el.hasAttribute('data-fx-default'));
+        return focus(preferred || target);
+      }
+      return focus(target);
+    }
+
+    // Uma ação chega: a camada do topo decide primeiro; o que ela não usar vira foco espacial ou clique.
+    function handle(act) {
+      const t = top();
+      if (t && t.modal) return false; // modal do fork: o roteador do manager cuida (modal-input-isolation)
+      if (t && t.onAction && t.onAction(act, focused) === true) return true;
+      if (DIRS[act]) return move(act);
+      if (act === 'ok' && focused) { focused.click(); return true; }
+      return false;
+    }
+
+    function pushLayer(el, onAction, id) {
+      layers.push({ el, onAction, id: id || 'layer' + layers.length });
+      drop();
+      move('down');
+      emit();
+    }
+    function popLayer(el) {
+      const i = layers.findIndex(l => l.el === el);
+      if (i >= 0) layers.splice(i, 1);
+      drop();
+      emit();
+    }
+
+    // Soltar o foco tira também o anel: senão o item da tela anterior fica marcado junto com o novo.
+    function drop() { if (focused) focused.classList.remove('fx-focus'); focused = null; }
+    function setScreen(id) { screen = id; drop(); emit(); }
+
+    // Rodapé: os comandos que valem para o foco atual (data-fx-hints="ok:Abrir;x:Opções") somados aos da camada.
+    function context() {
+      const hints = [];
+      const add = str => String(str || '').split(';').forEach(p => {
+        const [btn, label] = p.split(':');
+        if (btn && label && !hints.some(h => h.btn === btn)) hints.push({ btn: btn.trim(), label: label.trim() });
+      });
+      if (focused) add(focused.getAttribute('data-fx-hints'));
+      const t = top();
+      if (t && t.el && t.el.getAttribute) add(t.el.getAttribute('data-fx-hints'));
+      return { screen, group: groupOf(focused), focusedId: focused && focused.getAttribute('data-fx-id'), hints };
+    }
+
+    return {
+      handle, move, focus, enterGroup, pushLayer, popLayer, setScreen, context,
+      focused: () => focused,
+      top,
+      onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); },
+      reset: () => { if (focused) focused.classList.remove('fx-focus'); focused = null; layers.length = 0; memory.clear(); listeners.clear(); }
+    };
+  }
+
+  const api = { pickSpatial, pickMove, cycle, createEngine };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.FORK_FOCUS = api;
+})(typeof window !== 'undefined' ? window : globalThis);

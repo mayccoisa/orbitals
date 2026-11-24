@@ -3,7 +3,7 @@
   "data": "2026-11-22",
   "releaseAutorizada": true,
   "publicacao": "Aval explícito em 22/11/2026: publicar nova release após centralizar Conquistas com coluna lateral.",
-  "branch": "feat/orbitals-conquistas-notificacoes",
+  "branch": "main",
   "baseline": {
     "commit": "120ffd5",
     "testesPassaram": 44,
@@ -173,7 +173,7 @@
         "Sons originais gerados e incluídos em renderer/fork/achievements/sounds; nenhum som ou tema externo é necessário"
       ],
       "revisaoVisual": {
-        "estado": "Implementada e verificada no Electron, aguardando avaliação visual do dono",
+        "estado": "Coluna lateral e composição centralizada verificadas e entregues na release 1.5.0",
         "escopo": "Lista global e lista por jogo; notificações mantidas para a próxima frente",
         "evidencias": [
           "25 testes de regressão passaram, 0 falharam",
@@ -199,17 +199,23 @@
     "testes": "Dados fictícios persistentes em tests/fixtures/achievements, sem banco pessoal ou Playnite nos testes automatizados.",
     "visualConquistas": "PlayStation, escolhido pelo dono em 22/11/2026: lista sóbria, capas, progresso alinhado e conclusão diferenciada sem atribuir troféus de outra plataforma."
   },
-  "proximaEntrega": "Publicar e verificar a release Orbitals Game v1.5.0 no GitHub",
+  "proximaEntrega": "Central de notificações, resumo de sessão e promoções, conforme escopo já definido",
   "releaseAtual": {
     "versao": "1.5.0",
-    "estado": "Artefatos gerados e verificados, publicação pelo pipeline pendente",
+    "estado": "Publicada e verificada",
     "escopo": "Identidade Orbitals e conquistas com composição PlayStation. Central de notificações e promoções continuam pendentes.",
     "verificacoes": [
       "51 testes passaram, 0 falharam",
       "40 arquivos JavaScript sem erro de sintaxe",
       "Electron: largura de 1240 px, coluna lateral de 200 px, filtros e foco, dois layouts e 720 px sem overflow",
       "Executável Windows 1.5.0 gerado; versão, preload, conquistas, sons e ícone conferidos no app.asar",
-      "Pacotes de source e Windows com CRC e SHA-256 conferidos, sem dados locais"
-    ]
+      "Pacotes de source e Windows com CRC e SHA-256 conferidos, sem dados locais",
+      "Executável empacotado abriu com fixtures isoladas, API e filtro lateral funcionando, sem pageerror",
+      "Pipeline do GitHub concluído com sucesso: testes, build e publicação",
+      "Assets publicados conferidos: digests SHA-256 e CRC do source baixado, versão e coluna lateral presentes"
+    ],
+    "url": "https://github.com/mayccoisa/meu-hub/releases/tag/v1.5.0",
+    "commit": "a3a0d9d",
+    "pipeline": "https://github.com/mayccoisa/meu-hub/actions/runs/45082972061"
   }
 }

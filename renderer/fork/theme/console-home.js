@@ -1,0 +1,328 @@
+'use strict';
+// [FORK] Início do tema Console (fatia 2). Montado por theme/console.js na seção Início.
+// Regras: D4 (fileira = fixados primeiro, depois os 10 jogados mais recentemente) e D11 (nada aqui
+// inicia jogo: A em um jogo abre o perfil dele, que já existe hoje em ctx.openDetails).
+// Não lê navigator.getGamepads nem registra keydown: a casca entrega as ações em handleAction(act).
+(function (root) {
+  const ROW_LIMIT = 10;
+  const RAIL_LIMIT = 10;
+  const DAY = 86400000;
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const normKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+  // ---- regras puras (testadas em tests/fork/theme-console-home.test.js) ----
+
+  // Achata as estantes numa lista de { game, shelf } sem repetir o mesmo jogo.
+  function flattenShelves(shelves) {
+    const seen = new Set();
+    const out = [];
+    for (const sh of shelves || []) {
+      if (!sh || sh.id === 'home' || !Array.isArray(sh.games)) continue;
+      for (const g of sh.games) {
+        if (!g || !g.id || seen.has(g.id)) continue;
+        seen.add(g.id);
+        out.push({ game: g, shelf: g._realShelf || sh });
+      }
+    }
+    return out;
+  }
+
+  const lastPlayedMs = (g, stats) => {
+    const st = stats && stats[g.id];
+    return (st && Number(st.lastMs)) || (g.lastPlayed ? Number(g.lastPlayed) * 1000 : 0) || 0;
+  };
+
+  // D4: os fixados (favoritos do fork, na ordem em que foram marcados) vêm primeiro; depois os
+  // `limit` jogados mais recentemente que não estão fixados. Jogo nunca jogado não entra.
+  function buildRow(entries, stats, favorites, limit) {
+    const lim = limit == null ? ROW_LIMIT : limit;
+    const byId = new Map((entries || []).map(e => [e.game.id, e]));
+    const pinned = [];
+    for (const id of favorites || []) {
+      const e = byId.get(id);
+      if (e && !pinned.includes(e)) pinned.push(e);
+    }
+    const pinnedIds = new Set(pinned.map(e => e.game.id));
+    const recent = (entries || [])
+      .filter(e => !pinnedIds.has(e.game.id) && lastPlayedMs(e.game, stats) > 0)
+      .sort((a, b) => lastPlayedMs(b.game, stats) - lastPlayedMs(a.game, stats))
+      .slice(0, lim);
+    return [...pinned.map(e => ({ ...e, pinned: true })), ...recent.map(e => ({ ...e, pinned: false }))];
+  }
+
+  // D11: a única ação de um jogo no Início é abrir o perfil dele.
+  function activate(entry, ctx) {
+    if (!entry || !entry.game || !ctx || !ctx.openDetails) return false;
+    ctx.openDetails(entry.game, entry.shelf);
+    return true;
+  }
+
+  function weekSeconds(sessions, now) {
+    const from = (now || Date.now()) - 7 * DAY;
+    let sec = 0;
+    for (const s of sessions || []) {
+      if (!s) continue;
+      const end = Number(s.endedAt) || 0;
+      if (end < from) continue;
+      const start = Number(s.startedAt) || end;
+      sec += start >= from ? (Number(s.durationSec) || 0) : Math.max(0, Math.round((end - from) / 1000));
+    }
+    return sec;
+  }
+
+  function fmtDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s < 60) return s ? 'menos de 1 min' : '0 min';
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (!h) return `${m} min`;
+    return m ? `${h} h ${m} min` : `${h} h`;
+  }
+
+  function fmtWhen(ms, now) {
+    if (!ms) return 'Nunca jogado';
+    const n = now || Date.now();
+    const d0 = new Date(n); d0.setHours(0, 0, 0, 0);
+    const diff = Math.floor((d0.getTime() - new Date(ms).setHours(0, 0, 0, 0)) / DAY);
+    if (diff <= 0) return 'Hoje';
+    if (diff === 1) return 'Ontem';
+    if (diff < 30) return `Há ${diff} dias`;
+    return new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  // ---- montagem ----
+
+  let st = null; // estado da montagem atual
+
+  const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
+  const platName = sh => (sh && (sh.name || sh.title || sh.id)) || '';
+  const coverOf = (ctx, g) => (ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : '') || '';
+  const heroOf = (ctx, g) => (g.art && (g.art.hero || g.art.front)) || (g.info && (g.info.bg || (g.info.shots && g.info.shots[0]))) || coverOf(ctx, g);
+  const cssUrl = u => `url("${String(u).replace(/["\\\n]/g, c => '\\' + c)}")`;
+  const lowFx = () => {
+    const b = root.document && root.document.body;
+    const reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return !!(reduce || (b && (b.classList.contains('perf-low') || b.classList.contains('reduce-motion'))));
+  };
+
+  function tileHtml(e, i) {
+    const g = e.game;
+    return `<button type="button" class="fkh-tile" data-row="${i}" data-fx data-fx-group="content" data-fx-id="row-${esc(g.id)}"
+      data-fx-hints="ok:Abrir jogo;x:Opções;y:Buscar" aria-label="${esc(g.title)}${e.pinned ? ', fixado' : ''}">
+      <span class="fk-game-cover-fallback" data-gen="1"><span>${esc(g.title)}</span></span>
+      ${e.pinned ? '<span class="fkh-pin">Fixado</span>' : ''}
+    </button>`;
+  }
+
+  function shellHtml() {
+    const tiles = st.row.map(tileHtml).join('');
+    const libTile = `<button type="button" class="fkh-tile fkh-tile-lib" data-lib data-fx data-fx-group="content" data-fx-id="row-library"
+      data-fx-hints="ok:Abrir a Biblioteca;y:Buscar"><span>Biblioteca</span><small>${st.total} jogos</small></button>`;
+    return `
+      <div class="fkh-scroll">
+        <section class="fkh-top">
+          <div class="fkh-row" role="list" aria-label="Jogos recentes">${tiles}${libTile}</div>
+        </section>
+        <div class="fkh-rails"></div>
+      </div>`;
+  }
+
+  // Arte de fundo: duas camadas que trocam por opacidade; sem transição em movimento reduzido.
+  function setBackdrop(url) {
+    const bd = st.backdrop;
+    if (!bd || st.bgUrl === url) return;
+    st.bgUrl = url;
+    const layers = bd.querySelectorAll('.fkh-bg-layer');
+    const next = layers[st.bgFlip ? 0 : 1];
+    const prev = layers[st.bgFlip ? 1 : 0];
+    st.bgFlip = !st.bgFlip;
+    next.style.backgroundImage = url ? cssUrl(url) : 'none';
+    bd.classList.toggle('fkh-bg-instant', lowFx());
+    next.classList.add('on');
+    prev.classList.remove('on');
+  }
+
+  function showFocus(idx) {
+    const e = idx == null ? null : st.row[idx];
+    const gid = e ? e.game.id : '';
+    if (st.focusId === gid) return;
+    st.focusId = gid;
+    st.focusIdx = idx;
+    setBackdrop(e ? heroOf(st.ctx, e.game) : '');
+  }
+
+  // ---- trilhos (montam depois do primeiro quadro; trilho sem dados não aparece) ----
+
+  // Notícias: primeiro as dos jogos da biblioteca, depois completa com as mais recentes dos portais,
+  // para o trilho nunca sumir só porque nenhum jogo seu saiu na notícia.
+  function pickNews(items, owned, titles, limit) {
+    const all = (items || []).filter(n => n && n.title).slice().sort((a, b) => (Number(b.dateMs) || 0) - (Number(a.dateMs) || 0));
+    const mine = n => (owned && owned.has(n.gameId)) || (n.gameTitle && titles && titles.has(normKey(n.gameTitle)));
+    const first = all.filter(mine).map(n => ({ ...n, mine: true }));
+    const rest = all.filter(n => !mine(n));
+    return [...first, ...rest].slice(0, limit);
+  }
+
+  // Loja: resumo da lista de desejos e as promoções, as da lista primeiro e depois as ofertas em destaque.
+  function pickStore(store, limit) {
+    const s = store || {};
+    const wl = Array.isArray(s.wishlist) ? s.wishlist : [];
+    const wlDeals = (s.wishlistDeals || []).filter(d => d && d.discountPct > 0);
+    const seen = new Set(wlDeals.map(d => String(d.appid)));
+    const featured = (s.featuredDeals || []).filter(d => d && d.discountPct > 0 && !seen.has(String(d.appid)));
+    const upcomingWl = s.wishlistUpcoming || [];
+    const seenUp = new Set(upcomingWl.map(d => String(d.appid)));
+    return {
+      wish: { linked: !!s.steamId, total: wl.length, onSale: wlDeals.length, error: s.wishlistError || '' },
+      deals: [...wlDeals.map(d => ({ ...d, inWishlist: true })), ...featured].slice(0, limit),
+      upcoming: [...upcomingWl.map(d => ({ ...d, inWishlist: true })), ...(s.featuredUpcoming || []).filter(d => d && !seenUp.has(String(d.appid)))].slice(0, limit)
+    };
+  }
+
+  function wishCard(w) {
+    if (!w.linked) return { t: 'Lista de desejos', k: 'Conecte sua conta Steam na Loja para ver os descontos da sua lista' };
+    if (!w.total) return { t: 'Lista de desejos', k: w.error ? 'Não deu para ler sua lista agora' : 'Sua lista de desejos está vazia' };
+    return { t: `${w.total} ${w.total === 1 ? 'jogo' : 'jogos'} na lista de desejos`, k: w.onSale ? `${w.onSale} em promoção agora` : 'Nenhum em promoção agora' };
+  }
+
+  function railHtml(id, title, items, cardFn) {
+    if (!items || !items.length) return '';
+    return `<section class="fkh-rail" data-rail="${id}"><h2 class="fkh-rail-title">${esc(title)}</h2>
+      <div class="fkh-rail-items">${items.map((it, i) => cardFn(it, i)).join('')}</div></section>`;
+  }
+  const railItem = (rail, i, inner, hint, label) => `<button type="button" class="fkh-ri fkh-ri-${rail}" data-ri="${rail}:${i}" data-fx data-fx-group="rail-${rail}" data-fx-id="${rail}-${i}" data-fx-hints="ok:${hint};back:Topo" aria-label="${esc(label)}">${inner}</button>`;
+  const img = u => (u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">` : '<span class="fkh-ri-ph" aria-hidden="true"></span>');
+
+  async function loadRails(token) {
+    const api = forkApi();
+    const ctx = st.ctx;
+    const out = {};
+    const owned = new Set(st.entries.map(e => e.game.id));
+    const titles = new Set(st.entries.map(e => normKey(e.game.title)));
+    const jobs = [];
+    if (api && api.newsGet) jobs.push(api.newsGet({ force: false }).then(r => {
+      out.news = pickNews(r && r.items, owned, titles, RAIL_LIMIT);
+    }).catch(err => console.warn('[fork:console-home] notícias', err && err.message)));
+    if (api && api.capturesGallery) jobs.push(api.capturesGallery({ pageSize: RAIL_LIMIT }).then(r => {
+      out.caps = ((r && r.items) || []).filter(c => c && (c.thumbUrl || c.url)).slice(0, RAIL_LIMIT);
+    }).catch(err => console.warn('[fork:console-home] capturas', err && err.message)));
+    if (api && api.storeGet) jobs.push(api.storeGet({ force: false }).then(r => {
+      const p = pickStore(r, RAIL_LIMIT);
+      out.wish = [p.wish];
+      out.deals = p.deals;
+      out.upcoming = p.upcoming;
+    }).catch(err => console.warn('[fork:console-home] loja', err && err.message)));
+    const pStats = (ctx.getPlatformStats && ctx.getPlatformStats()) || {};
+    out.plats = (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && Array.isArray(s.games) && s.games.length)
+      .sort((a, b) => ((pStats[b.id] && pStats[b.id].totalSec) || 0) - ((pStats[a.id] && pStats[a.id].totalSec) || 0));
+    await Promise.all(jobs);
+    if (!st || st.token !== token) return;
+    st.rails = out;
+    const price = d => esc(d.priceText || ''); // o preço antigo riscado não cabe no cartão; o desconto já conta a história
+    const dealItem = (d, i) => railItem('deals', i, `${img(d.image)}<span class="fkh-ri-k">${d.inWishlist ? 'Na sua lista · ' : ''}<b class="fkh-off">-${Number(d.discountPct) || 0}%</b> ${price(d)}</span><span class="fkh-ri-t">${esc(d.name)}</span>`, 'Abrir a Loja', `${d.name}, ${d.discountPct}% de desconto`);
+    // "Em breve na Steam" é o título do trilho: no cartão só entra data de verdade ou a marca da lista de desejos
+    const upKicker = d => [d.inWishlist ? 'Na sua lista' : '', d.releaseDateText && !/^em breve/i.test(d.releaseDateText) ? d.releaseDateText : ''].filter(Boolean).join(' · ');
+    const wc = out.wish ? wishCard(out.wish[0]) : null;
+    const dealsRail = (wc || (out.deals && out.deals.length))
+      ? `<section class="fkh-rail" data-rail="deals"><h2 class="fkh-rail-title">Promoções</h2><div class="fkh-rail-items">${wc ? `<button type="button" class="fkh-ri fkh-ri-wish" data-ri="wish:0" data-fx data-fx-group="rail-deals" data-fx-id="wish-0" data-fx-hints="ok:Abrir a Loja;back:Topo" aria-label="${esc(wc.t + '. ' + wc.k)}"><span class="fkh-ri-t">${esc(wc.t)}</span><span class="fkh-ri-k">${esc(wc.k)}</span></button>` : ''}${(out.deals || []).map(dealItem).join('')}</div></section>`
+      : '';
+    const html = [
+      railHtml('news', 'Notícias', out.news, (n, i) => railItem('news', i, `${img(n.image)}<span class="fkh-ri-k">${esc(n.mine ? (n.gameTitle || 'Seu jogo') : (n.source || n.gameTitle || ''))}</span><span class="fkh-ri-t">${esc(n.title)}</span>`, 'Abrir Notícias', n.title)),
+      dealsRail,
+      railHtml('caps', 'Capturas recentes', out.caps, (c, i) => railItem('caps', i, img(c.thumbUrl || c.url), 'Ver capturas', c.gameTitle || c.title || 'Captura')),
+      railHtml('plats', 'Suas plataformas', out.plats, (s, i) => railItem('plats', i, `<span class="fkh-ri-t">${esc(platName(s))}</span><span class="fkh-ri-k">${s.games.length} jogos${pStats[s.id] && pStats[s.id].totalSec ? ' · ' + esc(fmtDuration(pStats[s.id].totalSec)) : ''}</span>`, 'Abrir a Biblioteca', platName(s))),
+      railHtml('upcoming', 'Em breve na Steam', out.upcoming, (d, i) => railItem('upcoming', i, `${img(d.image)}${upKicker(d) ? `<span class="fkh-ri-k">${esc(upKicker(d))}</span>` : ''}<span class="fkh-ri-t">${esc(d.name)}</span>`, 'Abrir a Loja', d.name))
+    ].join('');
+    const wrap = st.host.querySelector('.fkh-rails');
+    if (!wrap) return;
+    wrap.innerHTML = html;
+    wrap.querySelectorAll('[data-ri]').forEach(b => b.addEventListener('click', () => onRail(b.getAttribute('data-ri'))));
+  }
+
+  function onRail(key) {
+    const [rail, i] = String(key).split(':');
+    const it = st.rails && st.rails[rail] && st.rails[rail][Number(i)];
+    if (rail === 'wish') { st.shell.goSection('store'); return; }
+    if (!it) return;
+    if (rail === 'news') st.shell.goSection('news');
+    else if (rail === 'plats') st.shell.goSection('library');
+    else if (rail === 'caps') st.shell.openProfile('captures');
+    else if (rail === 'deals' || rail === 'upcoming') st.shell.goSection('store');
+  }
+
+  function onScroll() {
+    if (!st) return;
+    st.shell.setSolid(st.scroller.scrollTop > 8);
+  }
+
+  function mount(host, ctx, shell) {
+    unmount();
+    const cfg = ctx.getConfig && ctx.getConfig();
+    const entries = flattenShelves(ctx.getShelves());
+    st = {
+      host, ctx, shell, entries, token: Symbol('home'), rails: null,
+      row: buildRow(entries, ctx.getGameStats() || {}, (cfg && cfg.ui && cfg.ui.favorites) || [], ROW_LIMIT),
+      total: entries.length, focusId: null, focusIdx: null, bgUrl: null, bgFlip: false, railTimer: null, covers: null
+    };
+    host.innerHTML = shellHtml();
+    st.scroller = host.querySelector('.fkh-scroll');
+    st.backdrop = shell.backdrop();
+    host.querySelectorAll('[data-row]').forEach(b => {
+      const i = Number(b.getAttribute('data-row'));
+      b.addEventListener('click', () => activate(st.row[i], st.ctx));
+      b.addEventListener('focus', () => showFocus(i));
+    });
+    const lib = host.querySelector('[data-lib]');
+    lib.addEventListener('click', () => st.shell.goSection('library'));
+    lib.addEventListener('focus', () => showFocus(null));
+    st.scroller.addEventListener('scroll', onScroll, { passive: true });
+    const LAZY = root.FORK_LAZY_COVERS;
+    if (LAZY && ctx.getCoverUrl) st.covers = LAZY.watch(host.querySelector('.fkh-row'), el => { const t = el.closest('[data-row]'); return t ? st.row[Number(t.getAttribute('data-row'))].game : null; }, g => (g ? ctx.getCoverUrl(g) : ''));
+    showFocus(st.row.length ? 0 : null);
+    // os trilhos esperam o primeiro quadro do Início
+    const token = st.token;
+    st.railTimer = setTimeout(() => requestAnimationFrame(() => { if (st && st.token === token) loadRails(token); }), 0);
+  }
+
+  function unmount() {
+    if (!st) return;
+    clearTimeout(st.railTimer);
+    if (st.covers) st.covers.stop();
+    if (st.scroller) st.scroller.removeEventListener('scroll', onScroll);
+    if (st.shell && st.shell.setSolid) st.shell.setSolid(false);
+    setBackdrop('');
+    st = null;
+  }
+
+  // Ações vindas da casca quando o foco está no conteúdo do Início. Devolve
+  // 'bar' quando o foco deve voltar para a barra, true quando tratou, false quando não.
+  function handleAction(act, engine) {
+    if (!st) return false;
+    const f = engine.focused();
+    const grp = f ? f.getAttribute('data-fx-group') : '';
+    const inRail = /^rail-/.test(grp);
+    if (act === 'back') {
+      if (inRail) { engine.enterGroup('content'); st.scroller.scrollTo({ top: 0, behavior: lowFx() ? 'auto' : 'smooth' }); return true; }
+      return 'bar';
+    }
+    if (act === 'x') { if (st.focusIdx != null && grp === 'content') activate(st.row[st.focusIdx], st.ctx); return true; }
+    if (act === 'y') { st.shell.goSection('library'); return true; }
+    if (act === 'ok') { if (f) f.click(); return true; }
+    if (act === 'up' && grp === 'content') return 'bar';
+    const moved = engine.handle(act);
+    const now = engine.focused();
+    if (now && /^rail-/.test(now.getAttribute('data-fx-group') || '')) {
+      const sec = now.closest('.fkh-rail');
+      if (sec) sec.scrollIntoView({ block: 'center', behavior: lowFx() ? 'auto' : 'smooth' });
+    } else if (now && (now.getAttribute('data-fx-group') === 'content') && st.scroller.scrollTop) {
+      st.scroller.scrollTo({ top: 0, behavior: lowFx() ? 'auto' : 'smooth' });
+    }
+    if (!moved && act === 'up') return 'bar';
+    return true;
+  }
+
+  const api = { mount, unmount, handleAction, buildRow, pickNews, pickStore, wishCard, flattenShelves, activate, weekSeconds, fmtDuration, fmtWhen, ROW_LIMIT, isMounted: () => !!st };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.FORK_CONSOLE_HOME = api;
+})(typeof window !== 'undefined' ? window : globalThis);
