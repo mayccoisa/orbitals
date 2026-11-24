@@ -9,6 +9,7 @@ const path = require('node:path');
 const DIR = path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme');
 const lib = require(path.join(DIR, 'console-library.js'));
 const gameMod = require(path.join(DIR, 'console-game.js'));
+const overview = require(path.join(DIR, 'console-game-overview.js'));
 
 const DAY = 86400000;
 const NOW = Date.UTC(2026, 10, 23, 12);
@@ -73,6 +74,24 @@ test('Cofre: acha o jogo pelo id ou pelo título sem acento e caixa', () => {
   assert.equal(gameMod.findVaultEntry(res, { id: 'zz', title: 'Nada' }), null);
 });
 
+test('perfil: usa overview, normaliza gêneros e omite ficha ausente sem inventar dados', () => {
+  const info = gameMod.gameInfo({ info: { overview: 'Sinopse da biblioteca', description: 'Outra', genres: 'Aventura; RPG;Aventura', tags: ['Exploração', 'Exploração'], release: '2021-09-18', rating: '4.2' } }, { name: 'Switch' });
+  assert.equal(info.description, 'Sinopse da biblioteca');
+  assert.deepEqual(info.genres, ['Aventura', 'RPG']);
+  assert.deepEqual(info.tags, ['Exploração']);
+  assert.ok(info.facts.some(([k, v]) => k === 'Lançamento' && v === '18/09/2021'));
+  assert.ok(info.facts.some(([k, v]) => k === 'Avaliação' && v === '4,2 / 5'));
+  assert.ok(!info.facts.some(([k]) => k === 'Desenvolvedora'));
+  assert.deepEqual(gameMod.gameInfo({}, {}).facts, []);
+});
+
+test('trailer: apenas IDs válidos do YouTube chegam ao player existente', () => {
+  assert.equal(overview.trailerLink({ type: 'youtube', id: 'abc123_xyz' }), 'https://www.youtube.com/watch?v=abc123_xyz');
+  assert.equal(overview.trailerLink(null, 'https://youtu.be/abc123_xyz'), 'https://www.youtube.com/watch?v=abc123_xyz');
+  for (const value of ['javascript:alert(1)', 'https://youtube.com.exemplo.com/?v=abc123_xyz', 'https://outro.com/watch?v=abc123_xyz', 'https://youtu.be/invalido/extra']) assert.equal(overview.trailerLink(null, value), '');
+  assert.equal(overview.trailerLink({ type: 'pending', id: 'abc123_xyz' }), '');
+});
+
 test('D11: a Biblioteca nunca inicia jogo; só o perfil do jogo chama launchGame', () => {
   const libSrc = fs.readFileSync(path.join(DIR, 'console-library.js'), 'utf8');
   assert.ok(!/launchGame|launchById/.test(libSrc), 'a Biblioteca abre o perfil, não inicia');
@@ -83,7 +102,7 @@ test('D11: a Biblioteca nunca inicia jogo; só o perfil do jogo chama launchGame
 });
 
 test('par B sem travessão conectivo e sem peso acima de 600', () => {
-  for (const f of ['console-library.js', 'console-game.js', 'console-b.css']) {
+  for (const f of ['console-library.js', 'console-game.js', 'console-b.css', 'console-game-overview.js', 'console-game-overview.css']) {
     const src = fs.readFileSync(path.join(DIR, f), 'utf8');
     assert.ok(!src.includes('—'), f + ' tem travessão');
     assert.ok(!/font-weight:\s*(7|8|9)00|<strong>|<b>/.test(src), f + ' tem peso acima de 600');

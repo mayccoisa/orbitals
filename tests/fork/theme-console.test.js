@@ -23,6 +23,7 @@ test('tema: config novo e atualização começam no Padrão; Console persiste; v
 
 test('tema: Configurações, Guia e ponte gravam ui.forkTheme pelo mesmo caminho do layout', () => {
   assert.match(read('renderer/settings.js'), /C\("Tema","ui\.forkTheme",\[\["padrao","Padrão"\],\["console","Console"\]\]/);
+  assert.match(read('renderer/settings.js'), /const rows=\[take\("shelf","Tema"\),\.\.\.all\("display"/, 'o seletor fica diretamente em Exibição & Visual');
   assert.match(read('renderer/app.js'), /saveForkTheme:m=>\{[^\n]*cfgInfo\.config\.ui\.forkTheme=m;api\.saveConfig/);
   assert.match(read('renderer/app.js'), /a==="theme-toggle"/);
   assert.match(read('main.js'), /'theme-toggle', 'profile', 'profile-captures'\]/);
@@ -70,8 +71,22 @@ function loadManager() {
   const sandbox = { window, document, performance: { now: () => 0 }, console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, MutationObserver: function () { this.observe = () => {}; }, Promise };
   window.window = window;
   vm.runInNewContext(read('renderer/fork/layouts/manager.js'), sandbox);
-  return { hub: window.FORK_HUB, created };
+  return { hub: window.FORK_HUB, created, window };
 }
+
+test('partida fria: varredura concluída atualiza o Console já montado', async () => {
+  const m = loadManager();
+  await m.hub.setTheme('console', false);
+  let updates = 0;
+  m.window.FORK_CONSOLE = { isMounted: () => true, refreshLibrary: () => updates++, unmount() {} };
+  m.hub.onLibraryUpdated();
+  await Promise.resolve();
+  assert.equal(updates, 1);
+  await m.hub.setTheme('padrao', false);
+  m.hub.onLibraryUpdated();
+  await Promise.resolve();
+  assert.equal(updates, 1, 'Padrão não atualiza a tela Console');
+});
 
 test('Padrão: nada do motor de foco é carregado; Console carrega só os arquivos do tema', async () => {
   assert.ok(!read('renderer/index.html').includes('fork/theme/'), 'index.html não pode carregar o tema Console');
@@ -83,11 +98,11 @@ test('Padrão: nada do motor de foco é carregado; Console carrega só os arquiv
 
   const c = loadManager();
   await c.hub.setTheme('console', false);
-  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-home.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console.js']);
+  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-home.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-notifications.js', 'fork/theme/console.js']);
 });
 
 test('Console: nenhum módulo do tema lê o controle ou o teclado por fora do roteador', () => {
-  for (const f of ['renderer/fork/theme/console.js', 'renderer/fork/theme/focus-engine.js', 'renderer/fork/theme/console-home.js', 'renderer/fork/theme/console-library.js', 'renderer/fork/theme/console-game.js']) {
+  for (const f of ['renderer/fork/theme/console.js', 'renderer/fork/theme/focus-engine.js', 'renderer/fork/theme/console-home.js', 'renderer/fork/theme/console-library.js', 'renderer/fork/theme/console-game.js', 'renderer/fork/theme/console-game-overview.js', 'renderer/fork/theme/console-notifications.js']) {
     const src = read(f).replace(/\/\/[^\n]*/g, '');
     assert.ok(!/getGamepads|addEventListener\(\s*['"](keydown|keyup|gamepadconnected)/.test(src), f);
   }

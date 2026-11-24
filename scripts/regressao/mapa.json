@@ -7,6 +7,43 @@
   "casos": [
     {
       "tema": "console",
+      "id": "con-partida-fria-biblioteca",
+      "tela": "Início",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "jogos aparecem sem trocar o tema após a varredura",
+          "js": "document.querySelectorAll('.fkh-tile[data-row]').length > 0",
+          "igual": true
+        }
+      ],
+      "observacao": "Uma pasta temporária nova começa diretamente no Console. A casca deve receber a biblioteca depois da varredura inicial."
+    },
+    {
+      "tema": "console",
       "zerar": [
         {
           "esperar": 700
@@ -1529,6 +1566,66 @@
         }
       ],
       "observacao": "Pedido do dono: remover horas, conquistas e demais detalhes do jogo da Home; abrir pelo card continua levando ao perfil."
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-perfil-editorial",
+      "tela": "Perfil do jogo",
+      "preparo": [
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Enter",
+          "botao": "A"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "sinopse, ficha e mídia no perfil",
+          "js": "!!document.querySelector('.fkg-about .fkg-desc') && !!document.querySelector('.fkg-facts') && !!document.querySelector('[data-trailer]')",
+          "igual": true
+        },
+        {
+          "descricao": "trailer antes da descrição, metadados abaixo e Jogar junto das abas",
+          "js": "!!(document.querySelector('.fkg-media').compareDocumentPosition(document.querySelector('.fkg-about')) & Node.DOCUMENT_POSITION_FOLLOWING) && !!document.querySelector('.fkg-navigation [data-play]') && !!document.querySelector('.fkg-panel > .fkg-facts')",
+          "igual": true
+        }
+      ],
+      "observacao": "Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar junto de Conquistas.",
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ]
     }
   ]
 }

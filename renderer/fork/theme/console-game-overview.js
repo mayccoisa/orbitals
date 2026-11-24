@@ -1,0 +1,117 @@
+'use strict';
+// [FORK] Conteúdo editorial e reprodução de mídia do perfil Console.
+// Recebe a camada ativa do perfil; não registra input global nem inicia jogos.
+(function (root) {
+  function trailerLink(result, value) {
+    let id = result && result.type === 'youtube' ? result.id : '';
+    if (!id && value) {
+      try {
+        const url = new URL(value);
+        if (!['https:', 'http:'].includes(url.protocol)) return '';
+        if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(url.hostname)) id = url.searchParams.get('v');
+        else if (url.hostname === 'youtu.be') id = url.pathname.slice(1);
+      } catch (err) { return ''; }
+    }
+    return /^[\w-]{6,20}$/.test(id || '') ? `https://www.youtube.com/watch?v=${id}` : '';
+  }
+
+  async function toggleTrailer(owner, button, isCurrent, stopVideo) {
+    if (!isCurrent() || owner.tab !== 'overview' || owner.trailerBusy) return;
+    const existing = owner.el.querySelector('video');
+    if (existing) {
+      if (existing.paused) {
+        try { await existing.play(); button.textContent = 'Pausar trailer'; }
+        catch (err) { console.warn('[fork:console-game] reprodução', err.message); button.textContent = 'Tentar novamente'; }
+      } else { existing.pause(); button.textContent = 'Continuar trailer'; }
+      return;
+    }
+    const api = root.boxshelf || {};
+    owner.trailerBusy = true;
+    button.textContent = 'Carregando trailer…';
+    button.setAttribute('aria-busy', 'true');
+    const status = owner.el.querySelector('.fkg-media-status');
+    try {
+      const g = owner.game;
+      const result = api.previewFind ? await api.previewFind({ systemId: g.kind === 'rom' ? owner.shelf.id : null, file: g.file, title: g.fileTitle || g.title, id: g.id, youtube: (g.info || {}).video || null }) : null;
+      if (!isCurrent() || owner.tab !== 'overview' || !button.isConnected) return;
+      if (!result || result.type !== 'file' || !result.url) {
+        const link = trailerLink(result, (g.info || {}).video);
+        if (link && api.openTrailer) {
+          await api.openTrailer(link);
+          status.textContent = 'Trailer aberto no player do Orbitals.';
+          button.textContent = 'Assistir trailer';
+          return;
+        }
+        status.textContent = 'Trailer indisponível para reprodução nesta página.';
+        button.textContent = 'Buscar trailer novamente';
+        return;
+      }
+      const video = root.document.createElement('video');
+      video.src = result.url;
+      video.playsInline = true;
+      video.addEventListener('ended', () => { button.textContent = 'Rever trailer'; });
+      video.addEventListener('error', () => {
+        status.textContent = 'Não foi possível reproduzir o trailer.';
+        stopVideo(owner);
+        video.remove();
+        button.textContent = 'Tentar novamente';
+      });
+      owner.el.querySelector('.fkg-media-image').replaceChildren(video);
+      await video.play();
+      button.textContent = 'Pausar trailer';
+      status.textContent = 'Trailer em reprodução';
+    } catch (err) {
+      console.warn('[fork:console-game] trailer', err.message);
+      if (button.isConnected) { button.textContent = 'Tentar novamente'; status.textContent = 'Não foi possível carregar o trailer.'; }
+    } finally {
+      owner.trailerBusy = false;
+      button.removeAttribute('aria-busy');
+    }
+  }
+
+  function render(owner, helpers) {
+    const { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, isCurrent } = helpers;
+    const render = owner.render;
+    const g = owner.game, info = gameInfo(g, owner.shelf), api = (root.boxshelf || {}).fork;
+    const shots = Array.isArray((g.info || {}).shots) ? g.info.shots.filter(Boolean).slice(0, 3) : [];
+    const poster = shots[0] || heroOf(owner.ctx, g);
+    const facts = info.facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
+    const cover = owner.ctx.getCoverUrl ? owner.ctx.getCoverUrl(g) : '';
+    const summary = `<section class="fkg-editorial" aria-label="Sobre o jogo">
+      <aside class="fkg-cover-panel">${cover ? `<img class="fkg-cover-art" src="${esc(cover)}" alt="Capa de ${esc(g.title)}">` : ''}<section class="fkg-journey" aria-label="Seu progresso"><div class="fkg-stats" data-journey><p class="fkg-muted">Carregando seu progresso…</p></div></section></aside>
+      <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-image">${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo">` : '<span>Prévia do jogo</span>'}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar">Assistir trailer</button><p class="fkg-media-status fkg-muted" role="status">Reprodução ao pedir</p></div><div class="fkg-preview-shots"></div></section>
+      <article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:Ler descrição;lbrb:Trocar de aba;back:Fechar"><h2 class="fkg-section-title">Descrição</h2><p class="fkg-desc">${info.description ? esc(info.description) : 'A descrição deste jogo ainda não está disponível na biblioteca.'}</p>${info.genres.length ? `<div class="fkg-tags" aria-label="Gêneros">${info.genres.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${info.tags.length ? `<div class="fkg-tags" aria-label="Tags">${info.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</article>
+    </section><dl class="fkg-facts">${facts}</dl>`;
+    setPanel('overview', summary, owner);
+    owner.el.querySelector('[data-trailer]').addEventListener('click', event => toggleTrailer(owner, event.currentTarget, isCurrent, stopVideo));
+    const valid = () => isCurrent() && owner.tab === 'overview' && owner.render === render;
+    Promise.all([
+      once('act', () => api && api.activityByGame && api.activityByGame(g.id)),
+      once('ach', () => api && api.achievementsGame && api.achievementsGame(g.id)),
+      once('cap', () => api && api.capturesGallery && api.capturesGallery({ game: g.title, pageSize: 24 }))
+    ]).then(([activity, achievements, captures]) => {
+      if (!valid()) return;
+      const stat = (owner.ctx.getGameStats && owner.ctx.getGameStats() || {})[g.id] || {};
+      const total = activity && activity.totalSec || stat.totalSec || 0;
+      const recent = activity && Array.isArray(activity.recentSessions) ? activity.recentSessions.slice(0, 4) : [];
+      const ach = achievements && achievements.total ? `${achievements.earned || 0} de ${achievements.total}` : 'Sem conquistas nesta fonte';
+      const count = captures && captures.totalFiltered || 0;
+      owner.el.querySelector('[data-journey]').innerHTML =
+        item('ov-total', `<span class="fkg-big">${esc(fmtDuration(total))}</span><span class="fkg-muted">tempo de jogo</span>`) +
+        item('ov-last', `<span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span><span class="fkg-muted">última sessão</span>`);
+      const achTab = owner.el.querySelector('[data-gtab="achievements"]');
+      if (achTab) achTab.innerHTML = `Conquistas <span class="fkg-tab-summary">${esc(ach)}</span>`;
+      const preview = owner.el.querySelector('.fkg-preview-shots');
+      if (!shots.length && captures && captures.items && captures.items.length) {
+        const items = captures.items.slice(0, 3);
+        const image = owner.el.querySelector('.fkg-media-image img');
+        if (image) image.src = items[0].url || items[0].thumbUrl;
+        preview.innerHTML = items.slice(1).map(x => `<img src="${esc(x.thumbUrl || x.url)}" alt="Captura do jogo" loading="lazy">`).join('');
+      }
+
+    });
+  }
+
+  root.FORK_CONSOLE_GAME_OVERVIEW = { render };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { trailerLink };
+})(typeof window !== 'undefined' ? window : globalThis);

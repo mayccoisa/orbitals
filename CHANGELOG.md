@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.6.0] · 2026-11-23
+
+### Central de Notificações e Resumo Pós-Sessão
+- **Todos os modelos de uso (Desktop e Console):**
+  - **Modo Desktop (`Hub no Topo`, `Menu Lateral` e `Prateleira 3D`):** ícone de sino com contador de não lidas em tempo real e popover com filtros (`Tudo`, `Jogos`, `Conquistas`, `Sistema`, `Loja`), toggle `Não perturbe` e `Silenciar em jogo`.
+  - **Modo Tela Cheia (Console):** gaveta lateral dedicada aberta pelo sino da barra superior, integrada ao motor de foco com filtros por `LT/RT` e ações `A/X/Y/B`.
+- **Resumo em tela ao encerrar sessão:** ao fechar qualquer jogo, exibe automaticamente um card na tela com **tempo jogado**, **conquistas ganhas** e **capturas feitas**, além de salvar o resumo na Central de Notificações.
+- **Capas e ícones integrados:** notificações, toasts e resumos exibem a capa do jogo ou o ícone da conquista correspondente.
+
+### Tema Console (Tela Cheia)
+- Casca dedicada com barra superior, motor de foco único, Início compacto, Biblioteca com lombadas por plataforma e Perfil editorial do jogo.
+
 ## [1.5.0] · 2026-11-22
 
 ### Identidade Orbitals Game

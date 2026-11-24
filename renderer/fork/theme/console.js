@@ -84,7 +84,7 @@
         <nav class="fkc-secs" aria-label="Seções">${secs}</nav>
         <div class="fkc-tools">
           <button type="button" class="fkc-ico" data-tool="search" aria-label="Buscar" data-fx data-fx-group="bar" data-fx-id="tool-search" data-fx-hints="ok:Buscar">${ICON.search}</button>
-          <button type="button" class="fkc-ico" data-tool="notif" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir o Guia">${ICON.bell}</button>
+          <button type="button" class="fkc-ico" data-tool="notif" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="settings" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
           <span class="fkc-batt" hidden></span>
           <span class="fkc-clock fk-clock"></span>
@@ -198,6 +198,7 @@
       paintFooter(engine.context());
       return true;
     }
+    if (libraryDirty) refreshLibrary();
     if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(STOPS, section, act === 'rb' ? 1 : -1)); return true; }
     if (act === 'lt' || act === 'rt') {
       if (section !== 'profile') return true;
@@ -255,7 +256,11 @@
 
   function onTool(id) {
     if (id === 'search') { setSection('library'); return; }
-    if (id === 'notif') { if (root.FORK_HUB) root.FORK_HUB.openGuide(); return; }
+    if (id === 'notif') {
+      if (root.FORK_CONSOLE_NOTIFICATIONS && engine && rootEl) { root.FORK_CONSOLE_NOTIFICATIONS.open(rootEl, engine); return; }
+      if (root.FORK_HUB) root.FORK_HUB.openGuide();
+      return;
+    }
     if (id === 'settings' && ctx && ctx.openSettings) ctx.openSettings({});
   }
 
@@ -263,6 +268,24 @@
     if (tabId) tab = tabId;
     setSection('profile');
     if (tabId) setTab(tabId);
+  }
+
+  let libraryDirty = false;
+  // A varredura pode terminar depois da primeira montagem da casca.
+  function refreshLibrary() {
+    if (!rootEl || !engine) return;
+    if (gameOpen()) { libraryDirty = true; return; }
+    libraryDirty = false;
+    if (section !== 'home' && (section !== 'library' || (lib() && lib().isDeep()))) return;
+    const focused = engine.focused();
+    const id = focused && focused.getAttribute('data-fx-id');
+    const scroll = $('.fkh-scroll');
+    const top = scroll ? scroll.scrollTop : 0;
+    showHosted();
+    const target = id && Array.from(rootEl.querySelectorAll('[data-fx-id]')).find(el => el.getAttribute('data-fx-id') === id);
+    engine.focus(target || $(`[data-sec="${section}"]`), 'restore');
+    const next = $('.fkh-scroll');
+    if (next) next.scrollTop = top;
   }
 
   function mount(el, context) {
@@ -283,9 +306,11 @@
     tick();
     clockTimer = setInterval(tick, 15000);
     setSection(section);
+    if (root.FORK_NOTIFICATIONS) root.FORK_NOTIFICATIONS.updateBadges();
   }
 
   function unmount() {
+    libraryDirty = false;
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (offChange) { offChange(); offChange = null; }
     const mod = hosted();
@@ -300,7 +325,9 @@
   }
 
   root.FORK_CONSOLE = {
-    STOPS, PROFILE_TABS, mount, unmount, handle, openProfile,
+    STOPS, PROFILE_TABS, mount, unmount, handle, openProfile, refreshLibrary,
+    goSection: id => setSection(id),
+    openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
     isMounted: () => !!rootEl,
     getSection: () => section,
     getTab: () => tab

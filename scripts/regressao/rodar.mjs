@@ -143,7 +143,7 @@ async function subir(tema) {
   const env = { ...process.env, ORBITALS_DATA_DIR: dados };
   spawn(EXE, ['.', '--windowed', `--remote-debugging-port=${PORTA}`], { cwd: REPO, env, stdio: 'ignore', detached: true }).unref();
   const pronto = tema === 'console'
-    ? `!!(window.FORK_HUB && FORK_HUB.getTheme()==='console' && window.FORK_CONSOLE && FORK_CONSOLE.isMounted() && document.querySelector('.fx-focus'))`
+    ? `!!(window.FORK_HUB && FORK_HUB.getTheme()==='console' && window.FORK_CONSOLE && FORK_CONSOLE.isMounted() && document.querySelector('.fx-focus') && document.querySelector('.fkh-tile[data-row]'))`
     : `!!(window.FORK_HUB && FORK_HUB.getTheme()==='padrao' && !!window.BS_FORK_BRIDGE && document.readyState==='complete')`;
   for (let i = 0; i < 90; i++) {
     await sleep(500);

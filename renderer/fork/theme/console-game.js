@@ -3,7 +3,6 @@
 // foco. Jogar existe só aqui. Abas Visão geral, Conquistas, Capturas e Saves trocadas por LB/RB;
 // B fecha e devolve o foco a quem abriu. A casca (console.js) troca ctx.openDetails por open().
 (function (root) {
-  const DAY = 86400000;
   const TABS = [
     { id: 'overview', label: 'Visão geral' },
     { id: 'achievements', label: 'Conquistas' },
@@ -48,7 +47,8 @@
   function gameInfo(game, shelf) {
     const i = game.info || {};
     const list = value => [...new Set((Array.isArray(value) ? value : String(value || '').split(/[;,]/)).map(x => String(x).trim()).filter(Boolean))];
-    const facts = [['Plataforma', platName(shelf)], ['Lançamento', i.release || i.year], ['Desenvolvedora', i.dev], ['Publicadora', i.pub], ['Jogadores', i.players], ['Classificação', i.esrb]];
+    const release = /^\d{4}-\d{2}-\d{2}$/.test(i.release || '') ? new Date(i.release + 'T12:00:00').toLocaleDateString('pt-BR') : i.release || i.year;
+    const facts = [['Plataforma', platName(shelf)], ['Lançamento', release], ['Desenvolvedora', i.dev], ['Publicadora', i.pub], ['Jogadores', i.players], ['Classificação', i.esrb]];
     const score = Number(i.metacritic), rating = Number(i.rating);
     if (score > 0 && score <= 100) facts.push(['Metacritic', `${score} / 100`]);
     else if (rating > 0 && rating <= 5) facts.push(['Avaliação', `${rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} / 5`]);
@@ -65,28 +65,12 @@
 
   function shellHtml() {
     const g = st.game;
-    const info = gameInfo(g, st.shelf);
-    const cover = st.ctx.getCoverUrl ? st.ctx.getCoverUrl(g) : '';
-    const tabs = TABS.map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}"
-      data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;back:Fechar">${t.label}</button>`).join('');
-    return `
-      <div class="fkg-bg" aria-hidden="true"></div>
-      <div class="fkg-scroll">
-        <section class="fkg-hero">
-          ${cover ? `<img class="fkg-cover" src="${esc(cover)}" alt="">` : ''}
-          <div class="fkg-heading">
-          <p class="fkg-meta">${esc(platName(st.shelf))}${g.info && (g.info.year || g.info.release) ? ' · ' + esc(g.info.year || g.info.release) : ''}</p>
-          <h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1>
-          <div class="fkg-tags">${info.genres.map(x => `<span>${esc(x)}</span>`).join('')}</div>
-          <div class="fkg-actions">
-            <button type="button" class="fkc-btn fkg-play" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default
-              data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar">Jogar</button>
-          </div>
-          </div>
-        </section>
-        <nav class="fkg-tabs" role="tablist" aria-label="Seções do jogo">${tabs}</nav>
-        <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
-      </div>`;
+    const tabs = TABS.map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}" data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;back:Fechar">${t.label}</button>`).join('');
+    return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
+      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${[platName(st.shelf), (g.info || {}).dev, (g.info || {}).year].filter(Boolean).map(esc).join(' · ')}</p></div></header>
+      <div class="fkg-navigation"><button type="button" class="fkc-btn fkg-play" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button><nav class="fkg-tabs" role="tablist" aria-label="Seções do jogo">${tabs}</nav></div>
+      <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
+    </div>`;
   }
 
   const item = (id, html, hints, cls) => `<div class="fkg-item${cls ? ' ' + cls : ''}" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="${esc(id)}" data-fx-hints="${esc(hints || 'lbrb:Trocar de aba;back:Fechar')}">${html}</div>`;
@@ -99,6 +83,15 @@
     if (open) open.addEventListener('click', () => { close(); if (root.FORK_HUB) root.FORK_HUB.openTool('saves'); });
   }
 
+  function stopVideo(owner) {
+    const video = owner.el.querySelector('video');
+    if (!video) return;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+
+
   function loadTab(tabId) {
     const owner = st;
     const api = forkApi();
@@ -106,30 +99,11 @@
     const id = g.id;
     setPanel(tabId, '<p class="fkg-muted">Carregando</p>');
     if (tabId === 'overview') {
-      renderOverview(owner);
+      root.FORK_CONSOLE_GAME_OVERVIEW.render(owner, { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, isCurrent: () => st === owner });
       return;
     }
     if (!api) { setPanel(tabId, '<p class="fkg-muted">Indisponível nesta versão do app.</p>'); return; }
-    if (false) {
-      once('act', () => api.activityByGame && api.activityByGame(id)).then(d => {
-        const stat = (st && st.ctx.getGameStats && st.ctx.getGameStats() || {})[id] || {};
-        const total = (d && d.totalSec) || stat.totalSec || 0;
-        const sessions = (d && d.sessions) || stat.sessions || 0;
-        const recent = (d && Array.isArray(d.recentSessions)) ? d.recentSessions.slice(0, 6) : [];
-        const week = recent.length ? (d.recentSessions || []).filter(x => (x.endedAt || x.startedAt || 0) >= Date.now() - 7 * DAY).reduce((n, x) => n + (x.durationSec || 0), 0) : 0;
-        const desc = g.info && (g.info.description || g.info.summary || g.info.desc);
-        const stats = `<div class="fkg-stats">
-          ${item('ov-total', `<p class="fkg-big">${esc(total ? fmtDuration(total) : '0 min')}</p><p class="fkg-muted">jogadas no total</p>`)}
-          ${item('ov-sessions', `<p class="fkg-big">${sessions}</p><p class="fkg-muted">${sessions === 1 ? 'sessão' : 'sessões'}</p>`)}
-          ${item('ov-week', `<p class="fkg-big">${esc(fmtDuration(week))}</p><p class="fkg-muted">nos últimos 7 dias</p>`)}
-          ${item('ov-last', `<p class="fkg-big">${esc(fmtWhen(stat.lastMs || (recent[0] && recent[0].endedAt) || 0))}</p><p class="fkg-muted">última sessão</p>`)}
-        </div>`;
-        const list = recent.length
-          ? `<h2 class="fkg-h2">Sessões recentes</h2><ul class="fkg-list">${recent.map((x, i) => `<li>${item('ov-s' + i, `<span>${esc(fmtDate(x.startedAt || x.endedAt))}</span><span class="fkg-muted">${esc(fmtDuration(x.durationSec))}</span>`, null, 'fkg-row')}</li>`).join('')}</ul>`
-          : '<p class="fkg-muted">Nenhuma sessão registrada ainda.</p>';
-        setPanel('overview', stats + (desc ? `<p class="fkg-desc">${esc(String(desc).slice(0, 600))}</p>` : '') + list);
-      });
-    } else if (tabId === 'achievements') {
+    if (tabId === 'achievements') {
       once('ach', () => api.achievementsGame && api.achievementsGame(id)).then(d => {
         if (st !== owner) return;
         if (!d || !d.total) { setPanel('achievements', '<p class="fkg-muted">Este jogo não tem conquistas nesta fonte.</p>'); return; }
@@ -166,6 +140,9 @@
   }
 
   function setTab(id, keepFocus) {
+    stopVideo(st);
+    st.render = (st.render || 0) + 1;
+    st.el.dataset.gameTab = id;
     st.tab = TABS.some(t => t.id === id) ? id : 'overview';
     st.el.querySelectorAll('[data-gtab]').forEach(b => {
       const on = b.getAttribute('data-gtab') === st.tab;
@@ -175,6 +152,7 @@
     loadTab(st.tab);
     st.el.querySelector('.fkg-panel').setAttribute('aria-labelledby', 'fkg-tab-' + st.tab);
     if (!keepFocus) st.engine.focus(st.el.querySelector(`[data-gtab="${st.tab}"]`));
+    st.el.querySelector('.fkg-scroll').scrollTop = 0;
   }
 
   function play() {
@@ -187,6 +165,11 @@
   // O que a camada usa; o resto (direções e A) vira foco espacial ou clique no motor.
   function onAction(act) {
     if (!st) return false;
+    const description = st.el.querySelector('.fkg-about');
+    if ((act === 'down' || act === 'up') && description && st.engine.focused() === description) {
+      const remaining = act === 'down' ? description.scrollHeight - description.clientHeight - description.scrollTop : description.scrollTop;
+      if (remaining > 1) { description.scrollTop += act === 'down' ? 80 : -80; return true; }
+    }
     if (act === 'lb' || act === 'rb') { setTab(cycleTab(st.tab, act === 'rb' ? 1 : -1)); return true; }
     if (act === 'back') { close(); return true; }
     if (act === 'lt' || act === 'rt' || act === 'x' || act === 'y' || act === 'view') return true;
@@ -219,6 +202,7 @@
   function close(silent) {
     if (!st) return;
     const { el, engine, opener, ctx } = st;
+    stopVideo(st);
     st = null;
     engine.popLayer(el);
     el.remove();

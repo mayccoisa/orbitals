@@ -807,7 +807,9 @@ window.FORK_HUB = (() => {
   }
 
   function onLibraryUpdated() {
-    refreshData();
+    refreshData().then(() => {
+      if (activeTheme === 'console' && window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.refreshLibrary();
+    });
     if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.refreshInlineIfMounted) {
       window.FORK_LOCAL_LIB.refreshInlineIfMounted();
     }
@@ -1103,6 +1105,7 @@ window.FORK_HUB = (() => {
     if (api && api.onActivityChanged) {
       api.onActivityChanged(() => refreshData());
     }
+    if (window.FORK_NOTIFICATIONS) window.FORK_NOTIFICATIONS.mount();
     refreshData();
     if (initialMode && initialMode !== 'shelf3d') {
       setLayout(initialMode, false);
@@ -1125,9 +1128,12 @@ window.FORK_HUB = (() => {
     consoleLoad = add('link', { rel: 'stylesheet', href: 'fork/theme/console.css' })
       .then(() => add('script', { src: 'fork/theme/focus-engine.js' }))
       .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-b.css' }))
+      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-game-overview.css' }))
       .then(() => add('script', { src: 'fork/theme/console-home.js' }))
       .then(() => add('script', { src: 'fork/theme/console-library.js' }))
       .then(() => add('script', { src: 'fork/theme/console-game.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-game-overview.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-notifications.js' }))
       .then(() => add('script', { src: 'fork/theme/console.js' }))
       .catch(err => { consoleLoad = null; console.warn('[fork:theme] tema Console não carregou:', err.message); throw err; });
     return consoleLoad;
@@ -1216,6 +1222,29 @@ window.FORK_HUB = (() => {
     openGuide,
     launchById,
     openTool,
+    openGameById: (gameId, _tab) => {
+      const shelves = getShelves();
+      for (const sh of shelves) {
+        const found = ((sh && sh.games) || []).find(g => g && g.id === gameId);
+        if (found) {
+          if (activeTheme === 'console' && window.FORK_CONSOLE && window.FORK_CONSOLE.openGame) {
+            window.FORK_CONSOLE.openGame(found, sh);
+          } else {
+            makeContext().openDetails(found, sh);
+          }
+          return true;
+        }
+      }
+      return false;
+    },
+    openSection: sec => {
+      if (activeTheme === 'console' && window.FORK_CONSOLE && window.FORK_CONSOLE.goSection) {
+        window.FORK_CONSOLE.goSection(sec);
+        return;
+      }
+      openTool(sec);
+    },
+    openSettings: opts => makeContext().openSettings(opts),
     openActivity: opts => openTool('activity', opts),
     onLibraryUpdated,
     onReturnFromGameOrPanel,

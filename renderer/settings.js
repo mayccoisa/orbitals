@@ -507,7 +507,7 @@ function regroup(S){
   {const mc=secOf("memcard");if(mc){out.push({...mc,g:"g1",name:"Memory Card (Saves)"});mc.rows.forEach(r=>used.add(r))}}
   {const hc=secOf("hubcloud");if(hc){out.push({...hc,g:"g1",name:"Nuvem (Hub Cloud)"});hc.rows.forEach(r=>used.add(r))}}
   // ---- Look ----
-  {const rows=[...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"),
+  {const rows=[take("shelf","Tema"),...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"), // [FORK] escolha da casca visível em Exibição & Visual
       H("Motion & effects"),...all("perf","Performance","Reduce motion","Box shine")];
     /* (beta.14) Video previews live in Look now (they were in Box art & media) */
     const pv=secOf("previews");

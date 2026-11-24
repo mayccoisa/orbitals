@@ -52,6 +52,23 @@ function zipSave(content) {
 
 function seedAssets(dataDir, games, now, writeJson) {
   const DAY = 86400000;
+  const { gameKey } = require('../main/gamekey');
+  const infoDir = path.join(dataDir, 'igdb-info');
+  fs.mkdirSync(infoDir, { recursive: true });
+  const info = {};
+  for (const [i, game] of games.entries()) {
+    const file = game.id.slice(game.sys.length + 1);
+    const videoDir = path.join(path.dirname(file), 'videos');
+    fs.mkdirSync(videoDir, { recursive: true });
+    fs.copyFileSync(path.join(__dirname, 'fixtures', 'console-trailer.webm'), path.join(videoDir, path.parse(file).name + '.webm'));
+    info[gameKey(game.sys, { file })] = { at: now, i: {
+      overview: `Em ${game.title}, cada caminho revela uma nova possibilidade. Explore cenários que mudam com suas escolhas, encontre passagens escondidas e reúna as peças de um mundo cheio de pequenas histórias.\n\nAlterne entre desafios de habilidade e momentos de descoberta. Escolha seu ritmo, experimente novas rotas e volte aos lugares conhecidos para encontrar o que ficou para trás.`,
+      genres: ['Aventura;Exploração;Quebra-cabeça', 'Ação;Plataforma', 'RPG;Aventura'][i % 3],
+      dev: ['Estúdio Horizonte', 'Casa das Órbitas', 'Oficina do Vale'][i % 3],
+      pub: 'Órbita Independente', year: String(2020 + i % 6), release: `${2020 + i % 6}-09-18`, rating: 3.5 + (i % 4) * 0.4
+    } };
+  }
+  writeJson(path.join(infoDir, 'index.json'), { v: 1, games: info });
   const artRoot = path.join(dataDir, 'semente-conquistas');
   fs.mkdirSync(path.join(artRoot, 'icon_cache'), { recursive: true });
   for (let i = 0; i < 20; i++) fs.writeFileSync(path.join(artRoot, 'icon_cache', `${i}.png`), png(96, 96, i * 19));

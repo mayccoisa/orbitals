@@ -68,7 +68,28 @@
 .fkc-tabs { padding: 0 var(--fkc-gutter) 0.9em; font-size: var(--fkc-label); gap: 0.4em; }
 .fkc-sec, .fkc-tab, .fkc .fkg-tab { font-size: var(--fkc-label); padding: 0.5em 1.15em; }
 .fkc-tab, .fkc .fkg-tab { font-size: var(--fkc-label); }
-.fkc-ico, .fkc-avatar { width: 2.4em; height: 2.4em; min-width: 34px; min-height: 34px; font-size: var(--fkc-label); }
+.fkc-ico, .fkc-avatar { position: relative; width: 2.4em; height: 2.4em; min-width: 34px; min-height: 34px; font-size: var(--fkc-label); }
+.fkc-notif-badge { position: absolute; top: -0.15em; right: -0.15em; min-width: 1.35em; height: 1.35em; padding: 0 0.35em; border-radius: 999px; background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); font-size: var(--fkc-caption); font-weight: 600; line-height: 1.35em; text-align: center; pointer-events: none; }
+.fkc-notif-layer { position: absolute; inset: 0; z-index: 40; display: grid; grid-template-columns: 1fr auto; }
+.fkc-notif-layer[hidden] { display: none; }
+.fkc-notif-backdrop { background: rgba(9, 10, 14, 0.62); }
+.fkc-notif-panel { width: clamp(360px, 30vw, 520px); background: #14151a; border-left: 1px solid rgba(255, 255, 255, 0.1); display: flex; flex-direction: column; gap: 0.9em; padding: 1.5em 1.4em 4.5em; overflow: hidden; }
+.fkc-notif-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; }
+.fkc-notif-head h2 { margin: 0; font-size: var(--fkc-h3); font-weight: 600; color: var(--fkc-ink); }
+.fkc-notif-dnd { font-size: var(--fkc-caption); padding: 0.45em 0.9em; }
+.fkc-notif-dnd.sel { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); }
+.fkc-notif-filters { display: flex; align-items: center; gap: 0.45em; }
+.fkc-notif-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.65em; padding: 0.25em; }
+.fkc-notif-card { appearance: none; border: 0; text-align: left; cursor: pointer; display: grid; grid-template-columns: auto 1fr; gap: 0.85em; align-items: start; padding: 0.85em 1em; border-radius: 0.8em; background: var(--fkc-surface); color: var(--fkc-ink); font-family: inherit; }
+.fkc-notif-card.unread { box-shadow: inset 3px 0 0 var(--fkc-sel-bg); }
+.fkc-notif-ico { position: relative; width: 2.2em; height: 2.2em; border-radius: 0.6em; background: rgba(255, 255, 255, 0.08); display: grid; place-items: center; overflow: hidden; }
+.fkc-notif-ico svg { width: 1.2em; height: 1.2em; }
+.fkc-notif-thumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fkc-notif-copy { display: grid; gap: 0.2em; min-width: 0; }
+.fkc-notif-copy strong { font-size: var(--fkc-body); font-weight: 500; color: var(--fkc-ink); }
+.fkc-notif-copy span { font-size: var(--fkc-caption); color: var(--fkc-ink-2); line-height: 1.35; }
+.fkc-notif-copy small { font-size: var(--fkc-caption); color: var(--fkc-ink-2); opacity: 0.78; }
+.fkc-notif-empty { color: var(--fkc-ink-2); font-size: var(--fkc-body); padding: 2em 0.5em; text-align: center; }
 .fkc-clock { font-size: var(--fkc-label); font-weight: 500; }
 .fkc [data-fx]:focus { outline: none; }
 /* o anel vence o :focus acima (mais específico): o item em foco também tem o foco do DOM */

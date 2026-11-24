@@ -79,6 +79,8 @@ cfg.ui = Object.assign({}, cfg.ui, {
   // jogos fictícios nunca acham capa nem manual na rede: a busca automática só deixaria o painel de progresso na tela
   autoCovers: false,
   autoManuals: false,
+  previews: 'details',
+  previewSound: false,
   favorites: FAVORITES.map(i => all[i] && all[i].id).filter(Boolean)
 });
 writeJson(cfgFile, cfg);

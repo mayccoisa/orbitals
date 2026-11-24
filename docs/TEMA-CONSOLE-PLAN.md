@@ -98,3 +98,17 @@ Rode `dev-tema.bat` na raiz: o Orbitals abre em janela (`npm run windowed`), já
 ### Ajuste de seleção dos cards do Início · 23/11/2026
 
 Todos os cards mantêm o tamanho de 232 unidades, antes exclusivo do foco. Selecionar altera apenas o contorno, sem redimensionamento ou redução ao pressionar. Contorno comum de 2 pixels CSS e afastamento de 3 pixels. Validado no Electron em 1522 e 1920, com 25 testes do tema passando.
+
+### Perfil editorial XFSE Compact e Helium · 23/11/2026
+
+Implementado para revisão: capa, título, gêneros e Jogar à direita; descrição e ficha à esquerda, mídia à direita; progresso pessoal abaixo. Conquistas, Capturas e Saves preservadas em abas. Vídeo local sob pedido, pausado e liberado ao sair. Tags só aparecem quando fornecidas pelos metadados. Semente com 24 fichas e trailers fictícios. Página de revisão das quatro abas, nas larguras 1522 e 1920: dev-data/revisao-perfil/index.html. O benchmark de fontes ainda contém o perfil anterior.
+
+Arquitetura: camada e abas em console-game.js; conteúdo editorial e reprodução em console-game-overview.js e CSS correspondente, todos sob demanda no Console. Sem mudança de comportamento no Padrão. Validação e limites registrados na retomada. Controle físico, trailer remoto e medição dinâmica completa seguem pendentes.
+
+Validação final desta revisão: 34/34 casos de navegação nos dois temas e 27 testes do tema passaram. Página HTML validada com seus quatro seletores e imagens. Pendência identificada: partida direta no Console com pasta temporária nova pode mostrar biblioteca vazia, antes do perfil. Resolver e comprovar na inicialização fria antes de validar com dados reais. Reprodução remota usa o player existente apenas para URLs canônicas do YouTube validadas; vídeo remoto real e controle físico ainda não verificados.
+
+## Versão mínima para o PC da sala · em execução
+
+Escopo confirmado pelo dono: versão mínima Console para PC, sem trabalho mobile. Prioridades desta entrega: (1) corrigir e provar a partida fria e a escolha explícita de tema; (2) validar em cópia dos dados reais e medir interação; (3) preparar pacote local de teste com instruções de ida e volta ao Padrão. Publicação, commit e push continuam fora do escopo. Controle físico no PC da sala depende de prova nessa máquina e será identificado no roteiro.
+
+Andamento: reproduzindo a partida direta no Console em dev-data/minimo-partida, porta 9335, com a semente completa. Dados reais originais não foram modificados.

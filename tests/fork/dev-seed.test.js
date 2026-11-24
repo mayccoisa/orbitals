@@ -21,6 +21,15 @@ test('semente: duas execuções mantêm jogos, conquistas, capturas e saves vinc
   await run(process.execPath, [seed, dir]);
   const second = await json('achievements.json');
   assert.equal(second.games.length, 24);
+  const metadata = await json('igdb-info/index.json');
+  assert.equal(Object.keys(metadata.games).length, 24);
+  assert.ok(Object.values(metadata.games).every(x => x.i.overview && x.i.genres && x.i.dev));
+  for (const game of second.games) {
+    const file = game.libraryId.slice(game.libraryId.indexOf(':') + 1);
+    const videoDir = path.join(path.dirname(file), 'videos');
+    const videos = await fs.readdir(videoDir);
+    assert.equal(videos.filter(x => x === path.parse(file).name + '.webm').length, 1);
+  }
   assert.deepEqual(second.games.map(g => g.libraryId), first.games.map(g => g.libraryId));
   assert.equal(new Set(second.games.map(g => g.key)).size, 24);
   const achievements = createAchievementsManager({ dataDir: dir });

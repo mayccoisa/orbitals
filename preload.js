@@ -353,6 +353,12 @@ contextBridge.exposeInMainWorld('boxshelf', {
     consoleBootRunApps: () => call('fork:console:runStartupApps'),
     consoleBootGoDesktop: o => call('fork:console:goDesktop', o || {}),
     onConsoleBootState: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:consoleBootState', h); return () => ipcRenderer.removeListener('fork:consoleBootState', h); },
-    onActivityChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:activityChanged', h); return () => ipcRenderer.removeListener('fork:activityChanged', h); }
+    onActivityChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:activityChanged', h); return () => ipcRenderer.removeListener('fork:activityChanged', h); },
+    notificationsList: o => call('fork:notifications:list', o || {}),
+    notificationsSummary: () => call('fork:notifications:summary'),
+    notificationsMarkRead: o => call('fork:notifications:markRead', o || {}),
+    notificationsDismiss: o => call('fork:notifications:dismiss', o || {}),
+    notificationsSetDnd: o => call('fork:notifications:setDnd', o || {}),
+    onNotificationsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:notificationsChanged', h); return () => ipcRenderer.removeListener('fork:notificationsChanged', h); }
   }
 });

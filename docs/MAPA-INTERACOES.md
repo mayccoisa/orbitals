@@ -76,6 +76,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
+| `con-partida-fria-biblioteca` | tela inicial | nenhuma | jogos aparecem sem trocar o tema após a varredura | Uma pasta temporária nova começa diretamente no Console. A casca deve receber a biblioteca depois da varredura inicial. |
 | `con-rb-proxima-secao` | tela inicial | e (RB) | RB vai para a Biblioteca; foco na aba da seção | LB/RB percorrem home, library, news, store, profile. |
 | `con-lb-ciclo` | tela inicial | q (LB) | LB no Início dá a volta até o Perfil | |
 | `con-seta-barra` | tela inicial | ArrowRight (D-pad direita) | foco anda na barra; seção não muda só com a seta | |
@@ -101,6 +102,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `con-perfil-b-fecha` | ArrowDown (D-pad baixo), Enter (A) | Escape (B) | B fecha o perfil do jogo | |
+| `con-perfil-editorial` | ArrowDown (D-pad baixo) | Enter (A) | sinopse, ficha e mídia no perfil; trailer antes da descrição, metadados abaixo e Jogar junto das abas | Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar junto de Conquistas. |
 
 ### Guia
 
