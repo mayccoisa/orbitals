@@ -631,6 +631,7 @@ function registerIpc() {
   // store
   handle('fork:store:get', o => store.getStoreData(obj(o)));
   handle('fork:store:setConfig', patch => ({ ok: true, config: store.setConfig(obj(patch)) }));
+  handle('fork:store:detail', o => store.getAppDetails(obj(o)));
 
   // hub cloud sync & cloud save mirror (Playnite Hub port)
   handle('fork:hub:state', () => hubSync.getState());

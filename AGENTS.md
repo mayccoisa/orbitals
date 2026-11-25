@@ -18,7 +18,7 @@ Leia este arquivo **antes de qualquer mudança**. Ele vale para qualquer assiste
 | Handler IPC, caminhos vindos da tela, `shell.*`, CSP, rede | `.claude/skills/ipc-security/SKILL.md` |
 | Mover, excluir, restaurar, sobrescrever arquivos do usuário | `.claude/skills/safe-file-operations/SKILL.md` |
 | Criar/editar modal, overlay, popup, lightbox, editor, ou qualquer input de controle/teclado | `.claude/skills/modal-input-isolation/SKILL.md` |
-| Tela, componente, CSS ou texto visível | `.claude/skills/padrao-visual/SKILL.md` |
+| Tela, componente, CSS, tipografia, ícones ou texto visível | `guia.md` e `.claude/skills/padrao-visual/SKILL.md` |
 | Criar, gerar ou revisar capas e coleções da Biblioteca | `.claude/skills/capas-colecoes/SKILL.md` |
 | Tela ou navegação do modo Console (tela cheia) ou Desktop | `.claude/skills/modos-de-interface/SKILL.md` |
 | Aviso, toast, selo ou central de notificações | `.claude/skills/notificacoes/SKILL.md` |

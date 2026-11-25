@@ -30,6 +30,7 @@ const SOURCE_ALLOW_FILES = [
   'package-lock.json',
   'README.md',
   'CHANGELOG.md',
+  'guia.md',
   'LICENSE',
   'THIRD-PARTY-NOTICES.md',
   'dev-full.bat',

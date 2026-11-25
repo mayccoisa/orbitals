@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.6.4] · 2026-11-24
+
+### Loja Nativa no Modo Console e Guia Oficial de Padrão Visual
+- **Loja nativa para TV e controle (`LT / RT`):** 4 sub-abas dedicadas (**Promoções**, **Lista de desejos**, **Destaques** e **Em breve**), com **3 grandes promoções em destaque** na primeira linha seguidas pela grade completa em `R$` (`tabular-nums`), ordenação por `X` (*Maior desconto*, *Menor preço*, *A–Z*), integração com a Home e indicação de jogos já presentes na Biblioteca.
+- **Modal de Detalhes da Oferta e vínculo Steam no controle:** apertar `A` em qualquer oferta abre modal centralizada com sinopse em PT-BR, até 4 capturas carregadas sob demanda via IPC seguro (`fork:store:detail`), compatibilidade com controle, Metacritic e botões explícitos **Abrir na Steam** e **Ver na Biblioteca**; inclui teclado virtual no Console para digitar o **SteamID64** ou detectar a conta instalada no PC (`Detectar deste PC`), além de filtro alfanumérico na tela.
+- **Guia oficial de Tipografia e Ícones (`guia.md`):** documentação completa da escala modular `--fkc-*` (`×1,25`), regras de peso (`400`/`500`/`600`), glifos do controle e catálogo oficial dos 22 ícones vetoriais de `FORK_CONSOLE.ICONS`, referenciada em `AGENTS.md` e `padrao-visual/SKILL.md` para manter coesão entre diferentes assistentes de IA.
+
 ## [1.6.3] · 2026-11-24
 
 ### Modal Pós-Sessão Direta e Centralizada no Modo Console

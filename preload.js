@@ -329,6 +329,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localOpenFolder: id => call('fork:local:openFolder', { id: String(id || '') }),
     storeGet: o => call('fork:store:get', o || {}),
     storeSetConfig: patch => call('fork:store:setConfig', patch || {}),
+    storeDetail: o => call('fork:store:detail', o || {}),
     hubState: () => call('fork:hub:state'),
     hubSaveConfig: patch => call('fork:hub:saveConfig', patch || {}),
     hubTest: () => call('fork:hub:test'),

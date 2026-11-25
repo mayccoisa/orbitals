@@ -1133,6 +1133,7 @@ window.FORK_HUB = (() => {
       .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-collections.css' }))
       .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-launch.css' }))
       .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-game-overview.css' }))
+      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-store.css' }))
       .then(() => add('script', { src: 'fork/theme/console-home.js' }))
       .then(() => add('script', { src: 'fork/theme/console-collections.js' }))
       .then(() => add('script', { src: 'fork/theme/console-library.js' }))
@@ -1142,6 +1143,7 @@ window.FORK_HUB = (() => {
       .then(() => add('script', { src: 'fork/theme/console-search.js' }))
       .then(() => add('script', { src: 'fork/theme/console-profile.js' }))
       .then(() => add('script', { src: 'fork/theme/console-news.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-store.js' }))
       .then(() => add('script', { src: 'fork/theme/console-launch.js' }))
       .then(() => add('script', { src: 'fork/theme/console.js' }))
       .catch(err => { consoleLoad = null; console.warn('[fork:theme] tema Console não carregou:', err.message); throw err; });
@@ -1212,6 +1214,30 @@ window.FORK_HUB = (() => {
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         searchMod.typeChar(e.key);
+        return true;
+      }
+    }
+    const storeMod = window.FORK_CONSOLE_STORE;
+    const storeKbOpen = !!(storeMod && storeMod.isKeyboardOpen && storeMod.isKeyboardOpen());
+    if (storeKbOpen) {
+      if (e.key === 'Home' || e.key === 'F1') {
+        e.preventDefault();
+        if (!e.repeat) window.FORK_CONSOLE.handle('home');
+        return true;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) window.FORK_CONSOLE.handle('back');
+        return true;
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        storeMod.backspace();
+        return true;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && (!storeMod.acceptsKey || storeMod.acceptsKey(e.key))) {
+        e.preventDefault();
+        storeMod.typeChar(e.key);
         return true;
       }
     }

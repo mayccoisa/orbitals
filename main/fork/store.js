@@ -56,6 +56,44 @@ function detectSteamAccount(steamRootHint) {
   return { steamId: '', accountName: '' };
 }
 
+const DETAIL_CACHE_TTL_MS = 30 * 60 * 1000;
+const DETAIL_CACHE_MAX = 120;
+const STEAM_IMG_RE = /^https:\/\/(?:shared|cdn|store)\.(?:cloudflare|akamai|fastly)\.steamstatic\.com\//i;
+
+function parseSteamIdInput(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return '';
+  const profileMatch = txt.match(/steamcommunity\.com\/profiles\/(\d{17})/i);
+  if (profileMatch) return profileMatch[1];
+  const idMatch = txt.match(/\b(7656119\d{10})\b/);
+  if (idMatch) return idMatch[1];
+  return txt.replace(/\D+/g, '').slice(0, 20);
+}
+
+function stripHtml(html, maxLen = 650) {
+  let txt = String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (txt.length > maxLen) txt = txt.slice(0, maxLen - 1).trimEnd() + '…';
+  return txt;
+}
+
+function safeSteamAssetUrl(u) {
+  const s = String(u || '').trim();
+  return STEAM_IMG_RE.test(s) ? s : '';
+}
+
 function fmtBrlCents(cents) {
   const n = Number(cents);
   if (!Number.isFinite(n) || n <= 0) return '';
@@ -200,6 +238,7 @@ function createStoreManager({ dataDir, log, getSteamPath }) {
 
   let cfg = null;
   let memCache = null;
+  const detailCache = new Map();
 
   function loadConfig() {
     if (fs.existsSync(cfgPath)) {
@@ -223,13 +262,93 @@ function createStoreManager({ dataDir, log, getSteamPath }) {
   }
 
   function setConfig(patch) {
-    const next = { ...getConfig(), ...(patch || {}) };
-    next.steamId = String(next.steamId || '').replace(/\D+/g, '').slice(0, 20);
+    const prev = getConfig();
+    const p = patch || {};
+    if (p.autoDetect === true) {
+      const det = detectSteamAccount(getSteamPath ? getSteamPath() : '');
+      if (!det.steamId) return { ...prev, detected: false };
+      cfg = { ...prev, steamId: det.steamId, accountName: det.accountName || '' };
+      writeJsonAtomic(cfgPath, cfg);
+      memCache = null;
+      try { if (fs.existsSync(cachePath)) fs.unlinkSync(cachePath); } catch { /* no cache to drop */ }
+      return { ...cfg, detected: true };
+    }
+    const next = { ...prev, ...p };
+    delete next.autoDetect;
+    if (Object.prototype.hasOwnProperty.call(p, 'steamId')) {
+      next.steamId = parseSteamIdInput(p.steamId);
+      if (next.steamId !== (prev.steamId || '') && !Object.prototype.hasOwnProperty.call(p, 'accountName')) {
+        next.accountName = '';
+      }
+    } else {
+      next.steamId = parseSteamIdInput(next.steamId);
+    }
     cfg = next;
     writeJsonAtomic(cfgPath, cfg);
     memCache = null;
     try { if (fs.existsSync(cachePath)) fs.unlinkSync(cachePath); } catch { /* no cache to drop */ }
     return cfg;
+  }
+
+  async function getAppDetails({ appid } = {}) {
+    const id = Number(appid);
+    if (!Number.isInteger(id) || id <= 0 || id > 999999999) {
+      return { ok: false, error: 'AppID inválido.' };
+    }
+    const cached = detailCache.get(id);
+    if (cached && (Date.now() - cached.ts) < DETAIL_CACHE_TTL_MS) {
+      return { ok: true, detail: cached.detail };
+    }
+    try {
+      const data = await fetchJson(`https://store.steampowered.com/api/appdetails?appids=${id}&cc=br&l=brazilian`, 9000);
+      const entry = data && data[String(id)];
+      if (!entry || !entry.success || !entry.data) {
+        return { ok: false, error: 'Detalhes indisponíveis na Steam.' };
+      }
+      const d = entry.data;
+      const po = d.price_overview || null;
+      const cats = Array.isArray(d.categories) ? d.categories.map(c => c && c.description).filter(Boolean) : [];
+      let controllerLabel = '';
+      const fullCtrl = cats.find(c => /compatibilidade total/i.test(c) || /full controller/i.test(c));
+      const partCtrl = cats.find(c => /compatibilidade parcial/i.test(c) || /partial controller/i.test(c));
+      if (fullCtrl) controllerLabel = 'Compatibilidade total com controle';
+      else if (partCtrl) controllerLabel = 'Compatibilidade parcial com controle';
+      const shots = (Array.isArray(d.screenshots) ? d.screenshots : [])
+        .map(s => ({
+          id: Number(s && s.id) || 0,
+          thumb: safeSteamAssetUrl(s && s.path_thumbnail),
+          full: safeSteamAssetUrl((s && s.path_full) || (s && s.path_thumbnail))
+        }))
+        .filter(s => s.thumb || s.full)
+        .slice(0, 4);
+      const detail = {
+        appid: id,
+        name: String(d.name || '').slice(0, 200),
+        headerImage: safeSteamAssetUrl(d.header_image),
+        shortDescription: stripHtml(d.short_description || d.about_the_game || ''),
+        developers: Array.isArray(d.developers) ? d.developers.filter(Boolean).slice(0, 4) : [],
+        publishers: Array.isArray(d.publishers) ? d.publishers.filter(Boolean).slice(0, 4) : [],
+        genres: Array.isArray(d.genres) ? d.genres.map(g => g && g.description).filter(Boolean).slice(0, 5) : [],
+        categories: cats.slice(0, 6),
+        controllerLabel,
+        metacritic: d.metacritic && Number.isFinite(Number(d.metacritic.score)) ? Number(d.metacritic.score) : null,
+        releaseDateText: d.release_date && d.release_date.date ? String(d.release_date.date).slice(0, 80) : '',
+        priceText: po && po.final_formatted ? String(po.final_formatted) : (d.is_free ? 'Gratuito' : ''),
+        originalPriceText: po && po.discount_percent > 0 && po.initial_formatted ? String(po.initial_formatted) : '',
+        discountPct: po && Number.isFinite(Number(po.discount_percent)) ? Number(po.discount_percent) : 0,
+        isFree: !!d.is_free,
+        screenshots: shots
+      };
+      if (detailCache.size >= DETAIL_CACHE_MAX) {
+        const oldestKey = detailCache.keys().next().value;
+        if (oldestKey !== undefined) detailCache.delete(oldestKey);
+      }
+      detailCache.set(id, { ts: Date.now(), detail });
+      return { ok: true, detail };
+    } catch (err) {
+      log && log('[fork:store] appdetails failed:', err && err.message);
+      return { ok: false, error: (err && err.message) || 'Erro ao buscar detalhes.' };
+    }
   }
 
   async function getStoreData({ force = false } = {}) {
@@ -297,7 +416,7 @@ function createStoreManager({ dataDir, log, getSteamPath }) {
     return payload;
   }
 
-  return { getConfig, setConfig, getStoreData, _internal: { fmtBrlCents, fmtRelativeRelease } };
+  return { getConfig, setConfig, getStoreData, getAppDetails, _internal: { fmtBrlCents, fmtRelativeRelease, parseSteamIdInput, stripHtml, safeSteamAssetUrl } };
 }
 
 module.exports = { createStoreManager };

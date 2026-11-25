@@ -7,7 +7,7 @@ description: 'Mantém o visual do Orbitals: tokens do tema Console, pesos de fon
 
 Um sistema visual só, com dois modos de densidade: **Console** (tela cheia, TV, controle) e **Desktop** (janela, mouse e teclado). O tema Padrão de hoje fica como está; não se aplica este padrão a ele, e não se mexe no visual dele de carona.
 
-A fonte da verdade é o CSS que já existe: `renderer/fork/theme/console.css` e `console-b.css`. O protótipo aprovado do tema Console está citado no topo de `docs/TEMA-CONSOLE-PLAN.md`. Antes de criar classe ou cor, procure lá.
+A fonte da verdade é o catálogo `guia.md` (tipografia, escala modular, glifos e ícones SVG do produto) combinado com o CSS existente: `renderer/fork/theme/console.css` e `console-b.css`. O protótipo aprovado do tema Console está citado no topo de `docs/TEMA-CONSOLE-PLAN.md`. Antes de criar classe, ícone ou cor, procure em `guia.md` e no CSS.
 
 ## Tokens
 
@@ -20,7 +20,7 @@ Declarados em `#forkHub.fkc-root` (`console.css`). Use a variável, nunca o valo
 | `--fkc-bg`, `--fkc-surface` | Fundo da página e superfície de cartão e botão. |
 | `--fkc-ink`, `--fkc-ink-2` | Texto principal e secundário. |
 | `--fkc-sel-bg`, `--fkc-sel-ink` | Item selecionado: fundo creme, texto escuro. |
-| `--fkc-text`, `--fkc-small` | Corpo e texto pequeno; mínimo de 20 px no Console. |
+| `--fkc-base`, `--fkc-caption`, `--fkc-body`, `--fkc-label`, `--fkc-h3`, `--fkc-h2`, `--fkc-display` | Escala tipográfica modular (×1,25) a partir de `--fkc-base: clamp(14px, calc(15 * var(--fkc-u)), 20px)`. Detalhes em `guia.md`. |
 
 Cor nova só entra como token novo no mesmo bloco, com comentário do uso. As cores dos botões do controle (A verde, B vermelho, X azul, Y amarelo) são exclusivas dos glifos do rodapé.
 
@@ -29,16 +29,16 @@ Cor nova só entra como token novo no mesmo bloco, com comentário do uso. As co
 1. **Peso de fonte:** texto 400, rótulo e nome de cartão 500, título e número grande 600. Nada acima de 600.
 2. **Estado por fundo e cor de texto.** Selecionado = `--fkc-sel-bg` com `--fkc-sel-ink`. Hierarquia por peso e tamanho.
 3. **Sem barra colorida** ao lado de título, item ou seleção, e **sem sombra colorida** em volta de botão, chip ou ícone (no escuro vira halo).
-4. **Foco visível** é o anel branco de 4 px com afastamento de 4 px (`.fx-focus`). Não esconda o anel sem pôr outro igual no lugar; não crie um segundo anel por cima (já houve anel duplo, corrigido).
+4. **Foco visível** no tema Console é o anel branco de 2 px com afastamento de 3 px (`.fx-focus` em `console.css`: `outline: 2px solid #fff; outline-offset: 3px`). Não esconda o anel sem pôr outro igual no lugar; não crie um segundo anel por cima (já houve anel duplo, corrigido).
 5. **Raio:** pílula (`999px`) para seção, aba, chip e ícone; `calc(14 * var(--fkc-u))` para botão retangular e cartão pequeno; `calc(16 a 18 * var(--fkc-u))` para cartão grande.
 6. **Movimento:** só `background-color`, `color`, `transform` e `opacity`, até ~200 ms. Respeite `body.perf-low`, `body.perf-handheld` e `body.reduce-motion` (bloco "[FORK] Respect the app's own Performance" do `fork.css`): nesses modos, sem `backdrop-filter`, `blur` nem animação.
-7. **Ícone:** SVG de traço, `stroke="currentColor"`, no padrão dos de `console.js` (`ICON`). Nada de logotipo de marca de terceiros desenhado à mão; logos de plataforma vêm de `renderer/fork/logos/`.
+7. **Ícone:** SVG de traço, `stroke="currentColor"`, padronizado em `FORK_CONSOLE.ICONS` (`renderer/fork/theme/console.js`) e documentado em `guia.md`. Zero emojis Unicode. Contadores de jogos usam `ICONS.game` + número (com `"N jogos"` no `aria-label`). Nada de logotipo de marca de terceiros desenhado à mão; logos de plataforma vêm de `renderer/fork/logos/` via `FORK_CONSOLE.platLogo`.
 8. **Texto de interface** em pt-BR, curto, com verbo no botão ("Abrir jogo", "Matéria completa"). Sem travessão como conectivo. Não traduza nem reescreva texto do upstream: o rótulo do fork mora em `renderer/fork/` (por exemplo `brand/upstream-labels.js`).
 9. **Arte de jogo** sob texto precisa de contraste: use o véu/fundo que o tema já aplica sobre a arte; texto direto sobre capa clara reprova.
 
 ## Console (tela cheia, TV)
 
-- Quadro de 1920 escalado por `--fkc-u`; texto mínimo de 20 px; alvo mínimo de 44 px.
+- Quadro de 1920 escalado por `--fkc-u`; escala base `--fkc-base` (piso de 14 px em 768p, 15 px em 1080p); alvo mínimo de 44 px.
 - Todo item navegável tem `data-fx` (e `data-fx-group` quando faz parte de uma fileira) para o motor de foco achar.
 - Rodapé de comandos com glifo do botão + rótulo curto, alimentado pelo contexto do foco; escala própria (`--fkc-foot`).
 - Conferir em 1366x768 (HD, a maioria) e em 1920x1080.
