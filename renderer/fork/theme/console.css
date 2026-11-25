@@ -169,7 +169,7 @@
 @media (prefers-reduced-motion: reduce) { .fkc * { transition: none !important; } }
 
 /* ---- Início (fatia 2, theme/console-home.js) ---- */
-.fkc > :not(.fkc-backdrop):not(.fkc-notif-layer):not(.fkc-search-layer):not(.fkcol-layer):not(.fkc-session-layer):not(.fkc-foot):not(.fkg) { position: relative; z-index: 1; }
+.fkc > :not(.fkc-backdrop):not(.fkc-notif-layer):not(.fkc-search-layer):not(.fkcol-layer):not(.fkc-session-layer):not(.fks-layer):not(.fkc-foot):not(.fkg) { position: relative; z-index: 1; }
 .fkc-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .fkh-bg-layer { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition-property: opacity; transition-duration: 420ms; transition-timing-function: ease-out; }
 .fkh-bg-layer.on { opacity: 1; }

@@ -1626,6 +1626,69 @@
           "botao": "B"
         }
       ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-loja-rt-aba",
+      "tela": "Loja",
+      "preparo": [
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "c",
+          "botao": "RT"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "seção Loja nativa montada e RT troca para Lista de desejos",
+          "js": "FORK_CONSOLE.getSection() === 'store' && !!document.querySelector('.fks') && FORK_CONSOLE_STORE.getTab() === 'wishlist'",
+          "igual": true
+        }
+      ],
+      "observacao": "Seção Loja nativa no tema Console com quatro abas navegáveis por LT/RT.",
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ]
     }
   ]
 }

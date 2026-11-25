@@ -284,7 +284,11 @@
   function onRail(key) {
     const [rail, i] = String(key).split(':');
     const it = st.rails && st.rails[rail] && st.rails[rail][Number(i)];
-    if (rail === 'wish') { st.shell.goSection('store'); return; }
+    if (rail === 'wish') {
+      if (st.shell.openStore) st.shell.openStore({ tab: 'wishlist' });
+      else st.shell.goSection('store');
+      return;
+    }
     if (!it) return;
     if (rail === 'news') {
       if (st.shell.openNews) st.shell.openNews(it.id || it.url);
@@ -293,7 +297,10 @@
       if (st.shell.openLibraryPlatform) st.shell.openLibraryPlatform(it.id);
       else st.shell.goSection('library');
     } else if (rail === 'caps') st.shell.openProfile('captures');
-    else if (rail === 'deals' || rail === 'upcoming') st.shell.goSection('store');
+    else if (rail === 'deals' || rail === 'upcoming') {
+      if (st.shell.openStore) st.shell.openStore({ tab: rail === 'deals' ? 'deals' : 'upcoming', item: it });
+      else st.shell.goSection('store');
+    }
   }
 
   function onScroll() {

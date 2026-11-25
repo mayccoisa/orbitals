@@ -128,6 +128,12 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 |---|---|---|---|---|
 | `con-view-perfil-rt` | tela inicial | v (View), c (RT) | View abre o Perfil; RT troca a aba | |
 
+### Loja
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `con-loja-rt-aba` | e (RB), e (RB), e (RB) | c (RT) | seção Loja nativa montada e RT troca para Lista de desejos | Seção Loja nativa no tema Console com quatro abas navegáveis por LT/RT. |
+
 ## Contratos de input que não podem quebrar
 
 1. **A camada do topo é dona do input.** Com qualquer `.fk-modal-backdrop` aberto, seta, A e B vão só para a camada de cima (`FORK_MODAL.top()`); a tela de baixo não mexe o foco. No Console, `consoleOwnsInput()` devolve falso enquanto existir camada e o roteamento cai no ramo de modal do `FORK_HUB.key`. Casos: `con-modal-isola-seta`, `pad-hub-modal-isola`, `pad-lateral-modal-isola`.

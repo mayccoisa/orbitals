@@ -20,7 +20,12 @@
     lock: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     collections: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/><path d="M7.5 14.5l2.5-3 2.2 2.4 2.3-3.2"/></svg>',
     user: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
-    game: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7h11a4.5 4.5 0 0 1 4.4 3.6l.9 4.8a2.7 2.7 0 0 1-4.7 2.2L16 15.5H8l-2.1 2.1a2.7 2.7 0 0 1-4.7-2.2l.9-4.8A4.5 4.5 0 0 1 6.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.8" r="0.9" fill="currentColor"/><circle cx="17.5" cy="12.2" r="0.9" fill="currentColor"/></svg>'
+    game: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7h11a4.5 4.5 0 0 1 4.4 3.6l.9 4.8a2.7 2.7 0 0 1-4.7 2.2L16 15.5H8l-2.1 2.1a2.7 2.7 0 0 1-4.7-2.2l.9-4.8A4.5 4.5 0 0 1 6.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.8" r="0.9" fill="currentColor"/><circle cx="17.5" cy="12.2" r="0.9" fill="currentColor"/></svg>',
+    tag: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor"/></svg>',
+    heart: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.7-9.3-9A5.3 5.3 0 0 1 12 6.3a5.3 5.3 0 0 1 9.3 5.2c-1.8 4.3-9.3 9-9.3 9z"/></svg>',
+    spark: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l2.4 6.1 6.1 2.4-6.1 2.4-2.4 6.1-2.4-6.1-6.1-2.4 6.1-2.4z"/></svg>',
+    external: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>',
+    search: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
   };
 
   const LOGO_MAP = {
@@ -93,6 +98,7 @@
   let zone = 'bar';        // 'bar' (barra e abas) | 'content' (tela de hoje hospedada)
   let libDeep = false;     // Biblioteca: entrou numa plataforma, B volta à lista
   let pendingNewsKey = ''; // notícia clicada na Home a abrir em Master-Detail
+  let pendingStoreReq = null; // aba/item pedido pela Home ao abrir a Loja
   let clockTimer = null;
   let offChange = null;
   let offSession = null;
@@ -103,6 +109,7 @@
   const game = () => root.FORK_CONSOLE_GAME || null;
   const profile = () => root.FORK_CONSOLE_PROFILE || null;
   const news = () => root.FORK_CONSOLE_NEWS || null;
+  const store = () => root.FORK_CONSOLE_STORE || null;
   const searchLayer = () => root.FORK_CONSOLE_SEARCH || null;
   const layerOpen = () => !!(engine && engine.top() && !engine.top().modal);
   const gameOpen = () => !!(engine && engine.top() && engine.top().id === 'game');
@@ -159,11 +166,22 @@
     paintFooter(engine && engine.context());
   }
 
+  function openStore(req) {
+    pendingStoreReq = req && typeof req === 'object' ? req : (typeof req === 'string' ? { tab: req } : null);
+    setSection('store', true);
+    zone = 'content';
+    if (engine && (!engine.focused() || engine.focused().getAttribute('data-fx-group') === 'bar')) {
+      engine.enterGroup('content');
+    }
+    paintFooter(engine && engine.context());
+  }
+
   const homeShell = {
     goSection: id => setSection(id),
     openProfile: tabId => openProfile(tabId),
     openSearch: q => openSearch(q),
     openNews: item => openNews(item),
+    openStore: req => openStore(req),
     openLibraryPlatform: plat => openLibraryPlatform(plat),
     backdrop: () => $('.fkc-backdrop'),
     setSolid: on => { const f = $('.fkc'); if (f) f.classList.toggle('fkc-solid', !!on); }
@@ -217,7 +235,7 @@
     }
     else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
     add('lbrb', 'Seções');
-    if (section === 'profile') add('ltrt', 'Aba');
+    if (section === 'profile' || section === 'store') add('ltrt', 'Aba');
     add('view', 'Perfil');
     add('y', 'Buscar');
     add('home', 'Guia (G / Home)');
@@ -234,6 +252,7 @@
       if (mod) mod.unmount();
       if (lib()) lib().unmount();
       if (news()) news().unmount();
+      if (store()) store().unmount();
       if (profile()) profile().unmount();
       home().mount(host, ctx, homeShell);
       return;
@@ -242,6 +261,7 @@
     if (section === 'library' && lib()) {
       if (mod) mod.unmount();
       if (news()) news().unmount();
+      if (store()) store().unmount();
       if (profile()) profile().unmount();
       lib().mount(host, ctx, engine);
       return;
@@ -249,6 +269,7 @@
     if (lib()) lib().unmount();
     if (section === 'news' && news()) {
       if (mod) mod.unmount();
+      if (store()) store().unmount();
       if (profile()) profile().unmount();
       const key = pendingNewsKey;
       pendingNewsKey = '';
@@ -256,6 +277,15 @@
       return;
     }
     if (news()) news().unmount();
+    if (section === 'store' && store()) {
+      if (mod) mod.unmount();
+      if (profile()) profile().unmount();
+      const req = pendingStoreReq;
+      pendingStoreReq = null;
+      store().mount(host, ctx, engine, req);
+      return;
+    }
+    if (store()) store().unmount();
     if (section === 'profile' && tab === 'overview' && profile()) {
       if (mod) mod.unmount();
       profile().mount(host, ctx, {
@@ -329,6 +359,11 @@
     if (act === 'y' || act === 'search') { openSearch(); return true; }
     if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(STOPS, section, act === 'rb' ? 1 : -1)); return true; }
     if (act === 'lt' || act === 'rt') {
+      if (section === 'store' && store()) {
+        store().handleAction(act, engine);
+        paintFooter(engine.context());
+        return true;
+      }
       if (section !== 'profile') return true;
       setTab(root.FORK_FOCUS.cycle(PROFILE_TABS.map(t => t.id), tab, act === 'rt' ? 1 : -1));
       return true;
@@ -338,7 +373,7 @@
 
     if (zone === 'content') {
       const mod = hosted();
-      if (act === 'back' && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'profile' && tab === 'overview' && profile())) {
+      if (act === 'back' && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'store' && store()) && !(section === 'profile' && tab === 'overview' && profile())) {
         if (section === 'library' && libDeep && mod) { libDeep = false; mod.setMod('platforms'); paintFooter(engine.context()); return true; }
         toBar();
         return true;
@@ -351,6 +386,12 @@
       }
       if (section === 'news' && news()) {
         const r = news().handleAction(act, engine);
+        if (r === 'bar') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'store' && store()) {
+        const r = store().handleAction(act, engine);
         if (r === 'bar') toBar();
         else paintFooter(engine.context());
         return true;
@@ -469,6 +510,7 @@
     if (searchLayer() && searchLayer().isOpen()) searchLayer().close();
     if (lib()) lib().unmount();
     if (news()) news().unmount();
+    if (store()) store().unmount();
     if (profile()) profile().unmount();
     if (engine) engine.reset();
     engine = null;
@@ -478,7 +520,7 @@
 
   root.FORK_CONSOLE = {
     STOPS, PROFILE_TABS, ICONS, platLogo, mount, unmount, handle, openProfile, refreshLibrary,
-    openSearch, openNews, openLibraryPlatform, openSessionSummary,
+    openSearch, openNews, openStore, openLibraryPlatform, openSessionSummary,
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
     isMounted: () => !!rootEl,
