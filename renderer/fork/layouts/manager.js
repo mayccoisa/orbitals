@@ -1158,6 +1158,7 @@ window.FORK_HUB = (() => {
   const CONSOLE_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'ok', ' ': 'ok', Escape: 'back', Backspace: 'back',
     q: 'lb', e: 'rb', z: 'lt', c: 'rt', v: 'view', h: 'home', g: 'home', p: 'home', Home: 'home', F1: 'home', x: 'x', y: 'y', '/': 'search' };
   function consoleKey(e) {
+    if (window.FORK_CONSOLE && window.FORK_CONSOLE.setInputMode) window.FORK_CONSOLE.setInputMode('keyboard');
     const typing = isEditableControl(document.activeElement);
     const searchMod = window.FORK_CONSOLE_SEARCH;
     const searchOpen = !!(searchMod && searchMod.isOpen && searchMod.isOpen());
@@ -1262,10 +1263,15 @@ window.FORK_HUB = (() => {
     const ax = gp.axes || [];
     if (cooling) { consoleHeld.dir = ''; return; }
     for (const [i, act] of CONSOLE_BTNS) {
-      if (B(i) && !wasDown[i]) { window.FORK_CONSOLE.handle(act); return; }
+      if (B(i) && !wasDown[i]) {
+        if (window.FORK_CONSOLE && window.FORK_CONSOLE.setInputMode) window.FORK_CONSOLE.setInputMode('gamepad', gp && gp.id);
+        window.FORK_CONSOLE.handle(act);
+        return;
+      }
     }
     const dir = (B(15) || ax[0] > 0.55) ? 'right' : (B(14) || ax[0] < -0.55) ? 'left' : (B(13) || ax[1] > 0.58) ? 'down' : (B(12) || ax[1] < -0.58) ? 'up' : '';
     if (!dir) { consoleHeld.dir = ''; return; }
+    if (window.FORK_CONSOLE && window.FORK_CONSOLE.setInputMode) window.FORK_CONSOLE.setInputMode('gamepad', gp && gp.id);
     if (dir !== consoleHeld.dir) { consoleHeld.dir = dir; consoleHeld.since = t; consoleHeld.last = t; window.FORK_CONSOLE.handle(dir); return; }
     if (t - consoleHeld.since > 380 && t - consoleHeld.last > 120) { consoleHeld.last = t; window.FORK_CONSOLE.handle(dir); }
   }

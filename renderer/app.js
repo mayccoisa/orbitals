@@ -5518,6 +5518,8 @@ window.BS_FORK_BRIDGE={
   openSettings:opts=>{if(mode!=="browse"&&mode!=="details")mode="browse";Setup.open(Object.assign({},opts||{},{onClose:()=>{if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();if(opts&&typeof opts.onClose==="function")opts.onClose()}}))},
   openGuide:()=>{if(api.openShelfMenu&&(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||cfgInfo.config.ui.homeMenu!==false)){forkGuideShieldUntil=Math.max(forkGuideShieldUntil,performance.now()+350);syncPadEdgesOnly(400);api.openShelfMenu()}},
   isGuideBlocked:()=>forkGuideOpen||mode==="homemenu"||performance.now()<forkGuideShieldUntil,
+  getGlyphStyle:()=>glyphStyle(),
+  getConfirmSwap:()=>!!PADMAP.swap,
   rescanLibrary:()=>refresh(true)
 };
 // [FORK] hand-offs to the shelf (Play, Details, Settings, focus a game) close every fork modal first, so the upstream screen gets the input
