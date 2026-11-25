@@ -160,9 +160,14 @@
 .fkc-g-b { color: #f0746c; }
 .fkc-g-x { color: #6aa8f0; }
 .fkc-g-y { color: #f2cc4d; }
-/* LB/RB: bumper (pílula achatada); LT/RT: gatilho (topo arredondado) */
+.fkc-g-ps-x { color: #8ab4f8; }
+.fkc-g-ps-o { color: #f28b82; }
+.fkc-g-ps-sq { color: #e29fd8; }
+.fkc-g-ps-tr { color: #7cd4a6; }
+/* LB/RB: bumper (pílula achatada); LT/RT: gatilho (topo arredondado); Teclado: keycap */
 .fkc-g-bump { border-radius: 0.45em 0.45em 0.3em 0.3em; padding: 0 0.5em; height: 1.45em; }
 .fkc-g-trig { border-radius: 0.8em 0.8em 0.25em 0.25em; padding: 0 0.45em; }
+.fkc-g-key { border-radius: 0.35em; padding: 0 0.5em; height: 1.6em; min-width: 1.75em; border-color: rgba(243,239,232,.48); background: rgba(243,239,232,.1); box-shadow: inset 0 -0.12em 0 rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
 .fkc-g-ico { border-radius: 50%; width: 1.75em; padding: 0.2em; }
 .fkc-g-ico svg { width: 100%; height: 100%; }
 .fkc-g-home svg circle { fill: currentColor; }

@@ -64,8 +64,9 @@
   let st = null;
 
   function tabsHtml() {
-    const lt = '<span class="fkc-g fkc-g-trig">LT</span>';
-    const rt = '<span class="fkc-g fkc-g-trig">RT</span>';
+    const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
+    const lt = g('lt');
+    const rt = g('rt');
     const tabs = FILTERS.map(t => `<button type="button" class="fkl-tab${st.filter === t.id ? ' sel' : ''}" data-ntab="${t.id}" data-fx data-fx-group="news-tabs" data-fx-id="ntab-${t.id}" data-fx-hints="ok:Filtrar;ltrt:Trocar filtro">${ico(t.icon)}<span>${esc(t.label)}</span></button>`).join('');
     return `<div class="fkn-top">
       <nav class="fkl-tabs fkn-tabs" aria-label="Filtro de notícias">${lt}${tabs}${rt}</nav>

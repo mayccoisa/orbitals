@@ -65,22 +65,75 @@
     { id: 'saves', label: 'Cofre de saves', mod: null, icon: ICONS.save }
   ];
   const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', left: '←', right: '→', up: '↑', down: '↓', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View' };
-  // Glifos do rodapé no padrão do controle Xbox: A/B/X/Y redondos com a letra na cor do botão,
-  // LB/RB como bumper, LT/RT como gatilho, View e Guia como ícone. Desenho próprio, sem logotipo.
-  const FACE = { ok: ['A', 'a'], back: ['B', 'b'], x: ['X', 'x'], y: ['Y', 'y'] };
+  const KEY_LABEL = { ok: 'Enter', back: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: 'Z', rt: 'C', view: 'V', menu: 'M', home: 'Alt+G', left: '←', right: '→', up: '↑', down: '↓' };
+  const PAD_STYLE_MAP = {
+    xbox: {
+      face: { ok: ['A', 'a'], back: ['B', 'b'], x: ['X', 'x'], y: ['Y', 'y'] },
+      lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT'
+    },
+    ps: {
+      face: { ok: ['✕', 'ps-x'], back: ['○', 'ps-o'], x: ['□', 'ps-sq'], y: ['△', 'ps-tr'] },
+      lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2'
+    },
+    nintendo: {
+      face: { ok: ['B', 'nt-b'], back: ['A', 'nt-a'], x: ['Y', 'nt-y'], y: ['X', 'nt-x'] },
+      lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR'
+    }
+  };
+  let inputMode = 'gamepad'; // 'gamepad' | 'keyboard'
+  let padStyle = 'xbox';     // 'xbox' | 'ps' | 'nintendo'
+
+  function detectPadStyle(padId, bridgeStyle) {
+    if (bridgeStyle === 'ps' || bridgeStyle === 'nintendo' || bridgeStyle === 'xbox') return bridgeStyle;
+    const id = String(padId || '').toLowerCase();
+    if (/dualsense|dualshock|playstation|wireless controller|054c/.test(id)) return 'ps';
+    if (/nintendo|pro controller|joy-con|switch|057e/.test(id)) return 'nintendo';
+    return 'xbox';
+  }
+
   const SHAPE = {
-    lb: '<span class="fkc-g fkc-g-bump">LB</span>', rb: '<span class="fkc-g fkc-g-bump">RB</span>',
-    lt: '<span class="fkc-g fkc-g-trig">LT</span>', rt: '<span class="fkc-g fkc-g-trig">RT</span>',
     view: '<span class="fkc-g fkc-g-ico" aria-label="View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="11" height="11" rx="2.5"/><rect x="9" y="9" width="11" height="11" rx="2.5"/></svg></span>',
     menu: '<span class="fkc-g fkc-g-ico" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 8h12M6 12h12M6 16h12"/></svg></span>',
     home: '<span class="fkc-g fkc-g-ico fkc-g-home" aria-label="Guia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/></svg></span>'
   };
+  const keycap = (btn, txt) => `<span class="fkc-g fkc-g-key" data-fkc-glyph="${btn}">${txt}</span>`;
   const glyph = btn => {
-    if (FACE[btn]) return `<span class="fkc-g fkc-g-face fkc-g-${FACE[btn][1]}" aria-label="${FACE[btn][0]}">${FACE[btn][0]}</span>`;
-    if (btn === 'lbrb') return SHAPE.lb + SHAPE.rb;
-    if (btn === 'ltrt') return SHAPE.lt + SHAPE.rt;
+    if (inputMode === 'keyboard') {
+      if (btn === 'lbrb') return keycap('lb', KEY_LABEL.lb) + keycap('rb', KEY_LABEL.rb);
+      if (btn === 'ltrt') return keycap('lt', KEY_LABEL.lt) + keycap('rt', KEY_LABEL.rt);
+      return keycap(btn, KEY_LABEL[btn] || BTN_LABEL[btn] || btn);
+    }
+    const ps = PAD_STYLE_MAP[padStyle] || PAD_STYLE_MAP.xbox;
+    if (ps.face[btn]) return `<span class="fkc-g fkc-g-face fkc-g-${ps.face[btn][1]}" aria-label="${ps.face[btn][0]}">${ps.face[btn][0]}</span>`;
+    if (btn === 'lb' || btn === 'rb') return `<span class="fkc-g fkc-g-bump" data-fkc-glyph="${btn}">${ps[btn]}</span>`;
+    if (btn === 'lt' || btn === 'rt') return `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${btn}">${ps[btn]}</span>`;
+    if (btn === 'lbrb') return glyph('lb') + glyph('rb');
+    if (btn === 'ltrt') return glyph('lt') + glyph('rt');
     return SHAPE[btn] || `<span class="fkc-g fkc-g-bump">${BTN_LABEL[btn] || btn}</span>`;
   };
+
+  function syncInlineGlyphs() {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('[data-fkc-glyph]').forEach(el => {
+      if (el.closest && el.closest('.fkc-foot')) return;
+      const btn = el.getAttribute('data-fkc-glyph');
+      if (!btn) return;
+      el.outerHTML = glyph(btn);
+    });
+  }
+
+  function setInputMode(mode, padId) {
+    const nextMode = mode === 'keyboard' ? 'keyboard' : 'gamepad';
+    const bridgeStyle = root.BS_FORK_BRIDGE && root.BS_FORK_BRIDGE.getGlyphStyle ? root.BS_FORK_BRIDGE.getGlyphStyle() : '';
+    const nextStyle = nextMode === 'gamepad' ? detectPadStyle(padId, bridgeStyle) : padStyle;
+    const changed = nextMode !== inputMode || nextStyle !== padStyle;
+    inputMode = nextMode;
+    padStyle = nextStyle;
+    if (changed && rootEl) {
+      syncInlineGlyphs();
+      if (engine) paintFooter(engine.context());
+    }
+  }
 
   const ICON = {
     guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><path d="M8.8 8.8l6.4 6.4M15.2 8.8l-6.4 6.4"/></svg>',
@@ -194,7 +247,6 @@
       <header class="fkc-bar">
         <nav class="fkc-secs" aria-label="Seções">${secs}</nav>
         <div class="fkc-tools">
-          <button type="button" class="fkc-tool-pill" data-tool="guide" title="Menu Guia (Home / G / F1)" aria-label="Menu Guia" data-fx data-fx-group="bar" data-fx-id="tool-guide" data-fx-hints="ok:Abrir Guia">${ICON.guide}<span>Guia</span></button>
           <button type="button" class="fkc-ico" data-tool="search" title="Buscar" aria-label="Buscar" data-fx data-fx-group="bar" data-fx-id="tool-search" data-fx-hints="ok:Buscar">${ICON.search}</button>
           <button type="button" class="fkc-ico" data-tool="notif" title="Notificações" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="settings" title="Configurações" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
@@ -206,7 +258,7 @@
   }
 
   function tabsHtml() {
-    return `<nav class="fkc-tabs" aria-label="Perfil">${SHAPE.lt}${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="tabs" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba">${t.icon}<span>${t.label}</span></button>`).join('')}${SHAPE.rt}</nav>`;
+    return `<nav class="fkc-tabs" aria-label="Perfil">${glyph('lt')}${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="tabs" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba">${t.icon}<span>${t.label}</span></button>`).join('')}${glyph('rt')}</nav>`;
   }
 
   function tick() {
@@ -226,7 +278,7 @@
     if (!foot) return;
     const hints = (c && c.hints ? c.hints.slice() : []);
     const add = (btn, label) => { if (!hints.some(h => h.btn === btn)) hints.push({ btn, label }); };
-    if (layerOpen()) { add('home', 'Guia (G / Home)'); foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join(''); return; }
+    if (layerOpen()) { add('home', 'Guia'); foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join(''); return; }
     if (section === 'library' && lib()) libDeep = lib().isDeep();
     if (zone === 'content') {
       const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || 'Plataformas') : 'Ir para a barra';
@@ -238,7 +290,7 @@
     if (section === 'profile' || section === 'library' || section === 'news' || section === 'store') add('ltrt', 'Aba');
     add('view', 'Perfil');
     add('y', 'Buscar');
-    add('home', 'Guia (G / Home)');
+    add('home', 'Guia');
     foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join('');
   }
 
@@ -533,7 +585,9 @@
   }
 
   root.FORK_CONSOLE = {
-    STOPS, PROFILE_TABS, ICONS, platLogo, mount, unmount, handle, openProfile, refreshLibrary,
+    STOPS, PROFILE_TABS, ICONS, platLogo, glyph, setInputMode, detectPadStyle,
+    getInputMode: () => inputMode,
+    mount, unmount, handle, openProfile, refreshLibrary,
     openSearch, openNews, openStore, openLibraryPlatform, openSessionSummary,
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),

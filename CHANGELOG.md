@@ -2,6 +2,12 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.6.6] · 2026-11-25
+
+### Ícones Dinâmicos por Dispositivo (Teclado vs Controle) e Barra Superior Limpa
+- **Legenda e badges dinâmicos no Modo Console:** o rodapé de comandos e os indicadores de abas (`LT / RT` e `LB / RB` em Biblioteca, Loja, Notícias, Perfil, Notificações e Perfil do jogo) alternam automaticamente em tempo real conforme o último input do usuário — exibindo teclas estilo *keycap* (`Enter`, `Esc`, `Q / E`, `Z / C`, `V`, `Y`, `Alt+G`) no teclado ou os botões do controle conectado (**Xbox**, **PlayStation** `✕ ○ □ △ L1/R1 L2/R2` e **Nintendo** `B A Y X L/R ZL/ZR`).
+- **Barra superior mais limpa:** removido o botão **Guia** duplicado do topo direito do Modo Console, deixando a indicação direta e sem cortes no rodapé (`Alt+G Guia` no teclado / ícone **Guia** no controle).
+
 ## [1.6.5] · 2026-11-24
 
 ### Preview de Capturas com Lightbox, `LT / RT` Universal e Atalho Global do Guia

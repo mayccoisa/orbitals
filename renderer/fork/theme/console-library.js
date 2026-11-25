@@ -139,8 +139,9 @@
   }
 
   function libTabsHtml(activeId) {
-    const lt = '<span class="fkc-g fkc-g-trig">LT</span>';
-    const rt = '<span class="fkc-g fkc-g-trig">RT</span>';
+    const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
+    const lt = g('lt');
+    const rt = g('rt');
     const btns = LIB_TABS.map(t => {
       const cnt = libTabCount(t.id);
       return `<button type="button" class="fkl-tab${activeId === t.id ? ' sel' : ''}" data-ltab="${t.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;

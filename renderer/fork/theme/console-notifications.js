@@ -97,9 +97,9 @@
           </button>
         </header>
         <div class="fkc-notif-filters">
-          <span class="fkc-g fkc-g-trig">LT</span>
+          ${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="lt">LT</span>'}
           ${pills}
-          <span class="fkc-g fkc-g-trig">RT</span>
+          ${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="rt">RT</span>'}
         </div>
         <div class="fkc-notif-list">${listHtml}</div>
       </aside>

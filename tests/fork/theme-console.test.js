@@ -219,7 +219,7 @@ test('teclado Console e notificações: Home/F1/G acionam o Guia e camadas de to
 
   const conSrc = read('renderer/fork/theme/console.js');
   assert.match(conSrc, /if \(layerOpen\(\)\)/, 'camadas de topo (game e notifications) devem receber back antes da barra');
-  assert.match(conSrc, /data-tool="guide"/, 'barra do Console expõe botão visível para o Menu Guia');
+  assert.ok(!conSrc.includes('data-tool="guide"'), 'barra superior não deve duplicar o botão Guia quando a legenda está no rodapé');
   assert.equal(guideCalls, 0);
 });
 
@@ -610,4 +610,29 @@ test('Guia: atalho global no Windows configurável e Layout/Tema na última aba 
   const conSrc = read('renderer/fork/theme/console.js');
   assert.match(conSrc, /if \(section === 'library' && lib\(\)\)/);
   assert.match(conSrc, /if \(section === 'news' && news\(\)\)/);
+});
+
+test('Glifos dinâmicos: alterna entre controle (Xbox/PS/Nintendo) e teclado (Enter/Esc/Q/E/Z/C/Alt+G)', () => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(read('renderer/fork/theme/console.js'), sandbox);
+  const con = sandbox.window.FORK_CONSOLE;
+
+  assert.equal(con.getInputMode(), 'gamepad');
+  assert.match(con.glyph('ok'), />A</);
+  assert.match(con.glyph('ltrt'), />LT<.*>RT</);
+
+  con.setInputMode('keyboard');
+  assert.equal(con.getInputMode(), 'keyboard');
+  assert.match(con.glyph('ok'), /fkc-g-key[^>]*>Enter</);
+  assert.match(con.glyph('back'), /fkc-g-key[^>]*>Esc</);
+  assert.match(con.glyph('lbrb'), />Q<.*>E</);
+  assert.match(con.glyph('ltrt'), />Z<.*>C</);
+  assert.match(con.glyph('home'), /fkc-g-key[^>]*>Alt\+G</);
+
+  con.setInputMode('gamepad', 'DualSense Wireless Controller (054c)');
+  assert.equal(con.getInputMode(), 'gamepad');
+  assert.match(con.glyph('ok'), />✕</);
+  assert.match(con.glyph('back'), />○</);
+  assert.match(con.glyph('lbrb'), />L1<.*>R1</);
+  assert.match(con.glyph('ltrt'), />L2<.*>R2</);
 });
