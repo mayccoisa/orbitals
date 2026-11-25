@@ -20,6 +20,7 @@
 .fkg-facts dt { font-size: var(--fkc-body); color: var(--fkc-ink-2); margin-bottom: calc(4 * var(--fkc-u)); }
 .fkg-facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; line-height: 1.4; display: inline-flex; align-items: center; gap: 6px; }
 .fkg-media { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.fkg-media-stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .fkg-media-image { flex: 1; min-height: 0; border-radius: calc(14 * var(--fkc-u)); overflow: hidden; background: var(--fkc-surface); display: grid; place-items: center; }
 .fkg-media-image img, .fkg-media-image video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fkg-media-image video { object-fit: contain; }
@@ -27,9 +28,12 @@
 .fkg-panel .fkg-media-bar .fkc-btn { margin: 0; padding: calc(10 * var(--fkc-u)) calc(18 * var(--fkc-u)); font: inherit; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(13, 14, 17, 0.82); backdrop-filter: blur(8px); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
 .fkg-media-bar .fkg-media-status { padding: calc(6 * var(--fkc-u)) calc(12 * var(--fkc-u)); border-radius: 999px; background: rgba(13, 14, 17, 0.78); backdrop-filter: blur(8px); }
 .fkg-media-bar .fkg-media-status:empty { display: none; }
-.fkg-preview-shots { display: none; }
+.fkg-preview-shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(10 * var(--fkc-u)); margin-top: calc(12 * var(--fkc-u)); flex: none; }
 .fkg-preview-shots:empty { display: none; }
-.fkg-preview-shots img { width: calc(140 * var(--fkc-u)); aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(8 * var(--fkc-u)); }
+.fkg-preview-thumb { position: relative; appearance: none; border: 1px solid rgba(255, 255, 255, 0.1); padding: 0; background: var(--fkc-surface); border-radius: calc(10 * var(--fkc-u)); overflow: hidden; aspect-ratio: 16 / 9; cursor: pointer; display: block; }
+.fkg-preview-thumb.sel { border-color: rgba(243, 239, 232, 0.48); }
+.fkg-preview-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fkg-preview-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(13, 14, 17, 0.72); color: var(--fkc-ink); font-size: var(--fkc-label); font-weight: 600; font-variant-numeric: tabular-nums; }
 .fkg-journey, .fkg-history { margin-top: calc(40 * var(--fkc-u)); }
 .fkg-stats .fkg-item { display: grid; align-content: center; gap: calc(8 * var(--fkc-u)); }
 .fkg-stats .fkg-big, .fkg-value { font-size: var(--fkc-label); font-weight: 500; }

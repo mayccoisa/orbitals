@@ -96,13 +96,14 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | `con-b-volta-inicio` | e (RB) | Escape (B) | B na barra de outra seção volta ao Início | |
 | `con-d11-biblioteca-abre-perfil` | e (RB), ArrowDown (D-pad baixo) | Enter (A) até chegar | A na Biblioteca chega ao perfil do jogo | D11. A primeira camada da Biblioteca são as plataformas: A entra na plataforma e o próximo A abre o perfil. |
 | `con-tema-ida-volta` | e (RB) | preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `FORK_HUB.toggleTheme()` | volta ao Console; volta à seção de origem | Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. |
+| `con-biblioteca-rt-aba` | e (RB) | c (RT) | RT na Biblioteca troca para a aba Coleções | LT/RT percorrem Plataformas, Coleções, Favoritos e Todos os jogos na Biblioteca. |
 
 ### Perfil do jogo
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `con-perfil-b-fecha` | ArrowDown (D-pad baixo), Enter (A) | Escape (B) | B fecha o perfil do jogo | |
-| `con-perfil-editorial` | ArrowDown (D-pad baixo) | Enter (A) | sinopse, ficha e mídia no perfil; trailer antes da descrição, metadados abaixo e Jogar junto das abas | Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar junto de Conquistas. |
+| `con-perfil-editorial` | ArrowDown (D-pad baixo) | Enter (A) | sinopse, ficha e mídia no perfil; trailer antes da descrição, metadados abaixo e Jogar acessível | Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar na coluna esquerda. |
 
 ### Guia
 

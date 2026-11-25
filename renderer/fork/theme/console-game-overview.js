@@ -15,6 +15,32 @@
     return /^[\w-]{6,20}$/.test(id || '') ? `https://www.youtube.com/watch?v=${id}` : '';
   }
 
+  function buildPreviewMedia(game, captureItems) {
+    const seen = new Set();
+    const out = [];
+    const pushItem = (url, thumbUrl, label) => {
+      const clean = String(url || thumbUrl || '').trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      out.push({
+        url: clean,
+        thumbUrl: String(thumbUrl || clean).trim() || clean,
+        label: String(label || '').trim()
+      });
+    };
+    const caps = Array.isArray(captureItems) ? captureItems : [];
+    caps.forEach((c, i) => {
+      if (!c || typeof c !== 'object') return;
+      pushItem(c.url || c.thumbUrl, c.thumbUrl || c.url, c.fileName || ('Captura ' + (i + 1)));
+    });
+    const shots = game && game.info && Array.isArray(game.info.shots) ? game.info.shots : [];
+    shots.forEach((s, i) => {
+      if (!s) return;
+      pushItem(s, s, 'Imagem ' + (i + 1));
+    });
+    return out.slice(0, 24);
+  }
+
   async function toggleTrailer(owner, button, isCurrent, stopVideo) {
     if (!isCurrent() || owner.tab !== 'overview' || owner.trailerBusy) return;
     const existing = owner.el.querySelector('video');
@@ -69,13 +95,36 @@
     }
   }
 
+  function selectPreviewIndex(owner, idx, esc, stopVideo) {
+    const mediaList = owner.previewMedia || [];
+    if (!mediaList.length || idx < 0 || idx >= mediaList.length) return;
+    owner.previewIdx = idx;
+    const chosen = mediaList[idx];
+    const stage = owner.el.querySelector('.fkg-media-image');
+    if (stage) {
+      const video = stage.querySelector('video');
+      if (video && !video.paused) return;
+      if (video) { stopVideo(owner); }
+      const existingImg = stage.querySelector('img');
+      if (existingImg) {
+        existingImg.src = chosen.url;
+        existingImg.alt = chosen.label || 'Captura do jogo';
+      } else {
+        stage.innerHTML = `<img src="${esc(chosen.url)}" alt="${esc(chosen.label || 'Captura do jogo')}">`;
+      }
+    }
+    owner.el.querySelectorAll('.fkg-preview-thumb').forEach(btn => {
+      btn.classList.toggle('sel', Number(btn.getAttribute('data-pshot')) === idx);
+    });
+  }
+
   function render(owner, helpers) {
-    const { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, ico = () => '', platLogoOf = () => '', isCurrent } = helpers;
-    const render = owner.render;
+    const { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, ico = () => '', platLogoOf = () => '', isCurrent, openLightbox } = helpers;
+    const renderId = owner.render;
     const g = owner.game, info = gameInfo(g, owner.shelf), api = (root.boxshelf || {}).fork;
-    const shots = Array.isArray((g.info || {}).shots) ? g.info.shots.filter(Boolean).slice(0, 3) : [];
-    const poster = shots[0] || heroOf(owner.ctx, g);
-    const platLogo = platLogoOf(owner.shelf);
+    const initialMedia = buildPreviewMedia(g, []);
+    const poster = (initialMedia[0] && initialMedia[0].url) || heroOf(owner.ctx, g);
+    const platLogo = platLogoOf(owner.shelf, g);
     const factVal = (label, value) => {
       if (label === 'Plataforma' && platLogo) return `<img class="fkc-plat-inline" src="${esc(platLogo)}" alt="">${esc(value)}`;
       if (label === 'Lançamento') return `${ico('calendar')}${esc(value)}`;
@@ -86,12 +135,59 @@
     const cover = owner.ctx.getCoverUrl ? owner.ctx.getCoverUrl(g) : '';
     const summary = `<section class="fkg-editorial" aria-label="Sobre o jogo">
       <aside class="fkg-cover-panel">${cover ? `<img class="fkg-cover-art" src="${esc(cover)}" alt="Capa de ${esc(g.title)}">` : ''}<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button><section class="fkg-journey" aria-label="Seu progresso"><div class="fkg-stats" data-journey><p class="fkg-muted">Carregando seu progresso…</p></div></section></aside>
-      <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-image">${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo">` : '<span>Prévia do jogo</span>'}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Assistir trailer</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div><div class="fkg-preview-shots"></div></section>
+      <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-stage"><div class="fkg-media-image">${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo">` : '<span>Prévia do jogo</span>'}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Assistir trailer</span></button><button type="button" class="fkc-btn" data-expand-shot hidden data-fx data-fx-group="game-panel" data-fx-id="game-expand-shot" data-fx-hints="ok:Ver print em tela cheia;lbrb:Trocar de aba;back:Fechar">${ico('camera')}<span>Ver prints</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div></div><div class="fkg-preview-shots"></div></section>
       <article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:Ler descrição;lbrb:Trocar de aba;back:Fechar"><h2 class="fkg-section-title">Descrição</h2><p class="fkg-desc">${info.description ? esc(info.description) : 'A descrição deste jogo ainda não está disponível na biblioteca.'}</p>${info.genres.length ? `<div class="fkg-tags" aria-label="Gêneros">${info.genres.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${info.tags.length ? `<div class="fkg-tags" aria-label="Tags">${info.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</article>
     </section><dl class="fkg-facts">${facts}</dl>`;
     setPanel('overview', summary, owner);
+
+    function paintPreviewStrip(mediaList) {
+      if (!isCurrent() || owner.tab !== 'overview') return;
+      owner.previewMedia = mediaList;
+      owner.previewIdx = 0;
+      const preview = owner.el.querySelector('.fkg-preview-shots');
+      const expandBtn = owner.el.querySelector('[data-expand-shot]');
+      if (!preview) return;
+      if (!mediaList.length) {
+        preview.innerHTML = '';
+        if (expandBtn) expandBtn.hidden = true;
+        return;
+      }
+      selectPreviewIndex(owner, 0, esc, stopVideo);
+      if (expandBtn) {
+        expandBtn.hidden = false;
+        const lbl = expandBtn.querySelector('span');
+        if (lbl) lbl.textContent = mediaList.length > 1 ? `Ver prints (${mediaList.length})` : 'Ampliar print';
+      }
+      const strip = mediaList.slice(0, 4);
+      preview.innerHTML = strip.map((m, i) => `
+        <button type="button" class="fkg-preview-thumb${i === 0 ? ' sel' : ''}" data-pshot="${i}" data-fx data-fx-group="game-panel" data-fx-id="pshot-${i}" data-fx-hints="ok:Ampliar captura;lbrb:Trocar de aba;back:Fechar" aria-label="Captura ${i + 1} de ${mediaList.length}">
+          <img src="${esc(m.thumbUrl || m.url)}" alt="Captura ${i + 1}" loading="lazy" decoding="async">
+          ${i === 3 && mediaList.length > 4 ? `<span class="fkg-preview-more">+${mediaList.length - 3}</span>` : ''}
+        </button>`).join('');
+      preview.querySelectorAll('[data-pshot]').forEach(btn => {
+        const idx = Number(btn.getAttribute('data-pshot')) || 0;
+        btn.addEventListener('mouseenter', () => selectPreviewIndex(owner, idx, esc, stopVideo));
+        btn.addEventListener('focus', () => selectPreviewIndex(owner, idx, esc, stopVideo));
+        btn.addEventListener('click', () => {
+          selectPreviewIndex(owner, idx, esc, stopVideo);
+          if (openLightbox) openLightbox(owner.previewMedia, idx);
+        });
+      });
+    }
+
+    paintPreviewStrip(initialMedia);
+
+    const expandBtn = owner.el.querySelector('[data-expand-shot]');
+    if (expandBtn) {
+      expandBtn.addEventListener('click', () => {
+        if (owner.previewMedia && owner.previewMedia.length && openLightbox) {
+          openLightbox(owner.previewMedia, owner.previewIdx || 0);
+        }
+      });
+    }
+
     owner.el.querySelector('[data-trailer]').addEventListener('click', event => toggleTrailer(owner, event.currentTarget, isCurrent, stopVideo));
-    const valid = () => isCurrent() && owner.tab === 'overview' && owner.render === render;
+    const valid = () => isCurrent() && owner.tab === 'overview' && owner.render === renderId;
     Promise.all([
       once('act', () => api && api.activityByGame && api.activityByGame(g.id)),
       once('ach', () => api && api.achievementsGame && api.achievementsGame(g.id)),
@@ -102,23 +198,18 @@
       const total = activity && activity.totalSec || stat.totalSec || 0;
       const recent = activity && Array.isArray(activity.recentSessions) ? activity.recentSessions.slice(0, 4) : [];
       const ach = achievements && achievements.total ? `${achievements.earned || 0} de ${achievements.total}` : 'Sem conquistas nesta fonte';
-      const count = captures && captures.totalFiltered || 0;
+      const count = (captures && (captures.totalFiltered || (Array.isArray(captures.items) ? captures.items.length : 0))) || 0;
       owner.el.querySelector('[data-journey]').innerHTML =
         item('ov-total', `<span class="fkg-big">${esc(fmtDuration(total))}</span><span class="fkg-muted">${ico('clock')}tempo de jogo</span>`) +
         item('ov-last', `<span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span><span class="fkg-muted">${ico('calendar')}última sessão</span>`);
       const achTab = owner.el.querySelector('[data-gtab="achievements"]');
       if (achTab) achTab.innerHTML = `${ico('trophy')}<span>Conquistas</span><span class="fkg-tab-summary">${esc(ach)}</span>`;
-      const preview = owner.el.querySelector('.fkg-preview-shots');
-      if (!shots.length && captures && captures.items && captures.items.length) {
-        const items = captures.items.slice(0, 3);
-        const image = owner.el.querySelector('.fkg-media-image img');
-        if (image) image.src = items[0].url || items[0].thumbUrl;
-        preview.innerHTML = items.slice(1).map(x => `<img src="${esc(x.thumbUrl || x.url)}" alt="Captura do jogo" loading="lazy">`).join('');
-      }
-
+      const capTab = owner.el.querySelector('[data-gtab="captures"]');
+      if (capTab && count > 0) capTab.innerHTML = `${ico('camera')}<span>Capturas</span><span class="fkg-tab-summary">${esc(String(count))}</span>`;
+      paintPreviewStrip(buildPreviewMedia(g, captures && captures.items));
     });
   }
 
-  root.FORK_CONSOLE_GAME_OVERVIEW = { render };
-  if (typeof module !== 'undefined' && module.exports) module.exports = { trailerLink };
+  root.FORK_CONSOLE_GAME_OVERVIEW = { render, buildPreviewMedia, selectPreviewIndex };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { trailerLink, buildPreviewMedia };
 })(typeof window !== 'undefined' ? window : globalThis);

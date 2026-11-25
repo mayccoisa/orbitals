@@ -1614,12 +1614,12 @@
           "igual": true
         },
         {
-          "descricao": "trailer antes da descrição, metadados abaixo e Jogar junto das abas",
-          "js": "!!(document.querySelector('.fkg-media').compareDocumentPosition(document.querySelector('.fkg-about')) & Node.DOCUMENT_POSITION_FOLLOWING) && !!document.querySelector('.fkg-navigation [data-play]') && !!document.querySelector('.fkg-panel > .fkg-facts')",
+          "descricao": "trailer antes da descrição, metadados abaixo e Jogar acessível",
+          "js": "!!(document.querySelector('.fkg-media').compareDocumentPosition(document.querySelector('.fkg-about')) & Node.DOCUMENT_POSITION_FOLLOWING) && (!!document.querySelector('.fkg-cover-panel [data-play]') || !!document.querySelector('.fkg-hero [data-play]') || !!document.querySelector('.fkg-navigation [data-play]')) && !!document.querySelector('.fkg-panel > .fkg-facts')",
           "igual": true
         }
       ],
-      "observacao": "Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar junto de Conquistas.",
+      "observacao": "Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar na coluna esquerda.",
       "depois": [
         {
           "tecla": "Escape",
@@ -1683,6 +1683,61 @@
         }
       ],
       "observacao": "Seção Loja nativa no tema Console com quatro abas navegáveis por LT/RT.",
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-biblioteca-rt-aba",
+      "tela": "Biblioteca",
+      "preparo": [
+        {
+          "tecla": "e",
+          "botao": "RB"
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "c",
+          "botao": "RT"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "RT na Biblioteca troca para a aba Coleções",
+          "js": "FORK_CONSOLE.getSection() === 'library' && FORK_CONSOLE_LIBRARY.getTab() === 'collections'",
+          "igual": true
+        }
+      ],
+      "observacao": "LT/RT percorrem Plataformas, Coleções, Favoritos e Todos os jogos na Biblioteca.",
       "depois": [
         {
           "tecla": "Escape",

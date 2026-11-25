@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.6.5] · 2026-11-24
+
+### Preview de Capturas com Lightbox, `LT / RT` Universal e Atalho Global do Guia
+- **Preview de prints e Lightbox no Perfil do jogo:** ao abrir qualquer jogo no Modo Console, as capturas do jogador e screenshots passam a aparecer em miniaturas `16:9` navegáveis abaixo da mídia principal (atualizando o palco ao focar) e podem ser abertas em **Lightbox em tela cheia** com contador, navegação `← / →` ou `LB / RB` e fechamento por `B` — tanto na **Visão geral** quanto na aba **Capturas**.
+- **`LT / RT` em todas as telas com sub-abas:** `LT` e `RT` agora alternam imediatamente as sub-abas da **Biblioteca** (*Plataformas*, *Coleções*, *Favoritos*, *Todos os jogos*, inclusive quando dentro de uma plataforma ou coleção), **Notícias**, **Loja**, **Perfil do jogo** e **Menu Guia** (`z / c` no teclado).
+- **Atalho global no Windows para abrir o Guia (`Alt+G`):** novo atalho global configurável (`Alt+G` por padrão, com presets `Ctrl+Shift+G`, `Ctrl+Alt+G`, `F9` ou desativado) que abre e fecha o Guia de qualquer tela do Windows ou de dentro dos jogos.
+- **Visual e Tema na última aba do Guia fora de jogo:** **Trocar tema**, **Trocar Layout Visual**, alternância de **Tela Cheia / Modo Janela** e configuração do **Atalho do Guia no Windows** foram movidos da 1ª aba (*Início*) para a última aba dedicada **Visual e Tema** quando nenhum jogo está aberto.
+
 ## [1.6.4] · 2026-11-24
 
 ### Loja Nativa no Modo Console e Guia Oficial de Padrão Visual

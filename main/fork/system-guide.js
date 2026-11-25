@@ -12,8 +12,45 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 
+const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'off'];
+
+function normalizeGuideHotkey(raw) {
+  if (raw === undefined || raw === null) return 'Alt+G';
+  const s = String(raw).trim();
+  const low = s.toLowerCase();
+  if (!s || low === 'off' || low === 'none' || low === 'disabled') return 'off';
+  const preset = GUIDE_HOTKEY_PRESETS.find(p => p.toLowerCase() === low);
+  if (preset) return preset;
+  const parts = s.split('+').map(x => x.trim()).filter(Boolean);
+  if (!parts.length || parts.length > 4) return 'Alt+G';
+  const key = parts.pop().toUpperCase();
+  if (!/^(?:[A-Z0-9]|F(?:[1-9]|1[0-2]))$/.test(key)) return 'Alt+G';
+  const normMod = m => {
+    const ml = m.toLowerCase();
+    if (ml === 'ctrl' || ml === 'control' || ml === 'commandorcontrol' || ml === 'cmdorctrl') return 'Ctrl';
+    if (ml === 'alt') return 'Alt';
+    if (ml === 'shift') return 'Shift';
+    return null;
+  };
+  const mods = [];
+  for (const p of parts) {
+    const nm = normMod(p);
+    if (!nm) return 'Alt+G';
+    if (!mods.includes(nm)) mods.push(nm);
+  }
+  if (!mods.length && !/^F(?:[1-9]|1[0-2])$/.test(key)) return 'Alt+G';
+  return [...mods, key].join('+');
+}
+
+function toElectronAccelerator(hotkey) {
+  const norm = normalizeGuideHotkey(hotkey);
+  if (norm === 'off') return '';
+  return norm.split('+').map(p => (p === 'Ctrl' ? 'CommandOrControl' : p)).join('+');
+}
+
 const DEFAULT_CONFIG = {
   fpsHotkey: 'ctrl+o',
+  guideHotkey: 'Alt+G',
   autoPauseOnGuide: true,
   gamepadCursor: false,
   compactMode: true
@@ -1043,10 +1080,43 @@ function createSystemGuideManager(opts = {}) {
     const src = raw && typeof raw === 'object' ? raw : {};
     return {
       fpsHotkey: typeof src.fpsHotkey === 'string' && src.fpsHotkey.trim() ? src.fpsHotkey.trim().toLowerCase() : 'ctrl+o',
+      guideHotkey: normalizeGuideHotkey(src.guideHotkey),
       autoPauseOnGuide: src.autoPauseOnGuide !== false,
       gamepadCursor: !!src.gamepadCursor,
       compactMode: src.compactMode !== false
     };
+  }
+
+  let globalShortcutRef = null;
+  let registeredAccel = '';
+  let guideTriggerFn = null;
+
+  function disposeHotkey() {
+    if (globalShortcutRef && registeredAccel) {
+      try { globalShortcutRef.unregister(registeredAccel); } catch (e) { log('guide hotkey unregister error:', e.message); }
+    }
+    registeredAccel = '';
+  }
+
+  function applyHotkey(globalShortcut, onTrigger) {
+    if (globalShortcut) globalShortcutRef = globalShortcut;
+    if (typeof onTrigger === 'function') guideTriggerFn = onTrigger;
+    disposeHotkey();
+    const accel = toElectronAccelerator(config.guideHotkey);
+    if (!globalShortcutRef || !accel) {
+      return { ok: true, registered: false, hotkey: config.guideHotkey, accel: '' };
+    }
+    try {
+      const ok = globalShortcutRef.register(accel, () => {
+        if (guideTriggerFn) guideTriggerFn();
+      });
+      if (ok) registeredAccel = accel;
+      else log('guide hotkey already taken by another program:', accel);
+      return { ok: !!ok, registered: !!ok, hotkey: config.guideHotkey, accel };
+    } catch (e) {
+      log('guide hotkey register error:', e.message);
+      return { ok: false, registered: false, hotkey: config.guideHotkey, accel };
+    }
   }
 
   function saveConfig(patch) {
@@ -1056,6 +1126,9 @@ function createSystemGuideManager(opts = {}) {
       fs.writeFileSync(configFile, JSON.stringify(config, null, 2), 'utf8');
     } catch (e) {
       log('guide config save error:', e.message);
+    }
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'guideHotkey') && globalShortcutRef) {
+      applyHotkey(globalShortcutRef, guideTriggerFn);
     }
     return { ...config };
   }
@@ -1320,6 +1393,7 @@ function createSystemGuideManager(opts = {}) {
   function stop() {
     clearTimeout(prewarmT);
     prewarmT = null;
+    disposeHotkey();
     if (proc) {
       const p = proc;
       proc = null;
@@ -1335,6 +1409,9 @@ function createSystemGuideManager(opts = {}) {
     getConfig: () => ({ ...config }),
     setConfig: saveConfig,
     normalizeConfig,
+    applyHotkey,
+    disposeHotkey,
+    GUIDE_HOTKEY_PRESETS,
     getState,
     setVolume,
     setMute,
@@ -1353,4 +1430,4 @@ function createSystemGuideManager(opts = {}) {
   };
 }
 
-module.exports = { createSystemGuideManager, DEFAULT_CONFIG };
+module.exports = { createSystemGuideManager, DEFAULT_CONFIG, GUIDE_HOTKEY_PRESETS, normalizeGuideHotkey };

@@ -138,3 +138,21 @@ test('Biblioteca: capas de jogos e capas/logos de plataformas respeitam a arte d
   assert.ok(!cssMain.includes('brightness(0) invert(1)'), 'console.css não deve inverter logos detalhadas em bloco sólido');
   assert.ok(!cssB.includes('brightness(0) invert(1)'), 'console-b.css não deve inverter logos detalhadas em bloco sólido');
 });
+
+test('Perfil: preview de prints prioriza capturas, remove duplicadas e não fica oculto', () => {
+  const list = overview.buildPreviewMedia(
+    { info: { shots: ['bsfile://shot1.jpg', 'bsfile://dup.png'] } },
+    [
+      { url: 'bsfile://dup.png', thumbUrl: 'bsfile://dup_t.png', fileName: 'dup.png' },
+      { url: 'bsfile://cap2.png', thumbUrl: 'bsfile://cap2_t.png', fileName: 'cap2.png' }
+    ]
+  );
+  assert.deepEqual(list.map(x => x.url), ['bsfile://dup.png', 'bsfile://cap2.png', 'bsfile://shot1.jpg']);
+  const ovCss = fs.readFileSync(path.join(DIR, 'console-game-overview.css'), 'utf8');
+  assert.ok(!/\.fkg-preview-shots\s*\{\s*display:\s*none/i.test(ovCss), 'tira de preview não deve começar oculta');
+  const gameSrc = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
+  assert.match(gameSrc, /openLightbox/);
+  assert.match(gameSrc, /act === 'lt' \|\| act === 'rt'/);
+  const libSrc = fs.readFileSync(path.join(DIR, 'console-library.js'), 'utf8');
+  assert.match(libSrc, /getTab:\s*\(\)\s*=>\s*currentLibTab\(\)/);
+});

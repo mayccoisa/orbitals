@@ -57,6 +57,8 @@
     { id: 'captures', title: 'Capturas', icon: 'tabCaptures' },
     { id: 'perf', title: 'Desempenho', icon: 'tabPerf' }
   ];
+  const APPEARANCE_TAB = { id: 'appearance', title: 'Visual e Tema', icon: 'layout' };
+  const visibleTabs = () => (info && info.inGame ? TABS : [...TABS, APPEARANCE_TAB]);
 
   const HOLD_ACTIONS = new Set(['quit', 'restart', 'shutdown', 'quitapp']);
   const HOLD_MS = 850;
@@ -79,7 +81,7 @@
     bluetooth: { available: true, enabled: false, adapterName: 'Bluetooth', devices: [] },
     network: { connected: true, type: 'Rede', name: 'Conectado', wifiAvailable: false, wifiEnabled: false, airplaneMode: false },
     perf: { cpuPct: 0, ramUsedGb: 0, ramTotalGb: 0, ramPct: 0, gpuPct: null, gpuTemp: null, gpuName: '', batteryPct: null, charging: false, drives: [] },
-    config: { fpsHotkey: 'ctrl+o', autoPauseOnGuide: true, gamepadCursor: false, compactMode: true },
+    config: { fpsHotkey: 'ctrl+o', guideHotkey: 'Alt+G', autoPauseOnGuide: true, gamepadCursor: false, compactMode: true },
     recentGames: [],
     recentCaptures: [],
     pads: [],
@@ -196,7 +198,8 @@
     if (!host) return;
     $('btnLb').textContent = glyphX('lb');
     $('btnRb').textContent = glyphX('rb');
-    host.innerHTML = TABS.map(t => `
+    const tabs = visibleTabs();
+    host.innerHTML = tabs.map(t => `
       <button type="button" class="gtab${t.id === activeTab ? ' active' : ''}" data-tab="${t.id}" tabindex="-1" title="${esc(t.title)}">
         <svg viewBox="0 0 24 24">${ICON[t.icon] || ''}</svg>
       </button>
@@ -208,12 +211,14 @@
     stopRepeat();
     if (subView === 'ach') achReset();
     subView = null;
+    const tabs = visibleTabs();
     if (typeof dirOrId === 'string') {
-      activeTab = dirOrId;
+      activeTab = tabs.some(t => t.id === dirOrId) ? dirOrId : tabs[0].id;
     } else {
-      const idx = TABS.findIndex(t => t.id === activeTab);
-      const next = (idx + dirOrId + TABS.length) % TABS.length;
-      activeTab = TABS[next].id;
+      const curIdx = tabs.findIndex(t => t.id === activeTab);
+      const idx = curIdx >= 0 ? curIdx : 0;
+      const next = (idx + dirOrId + tabs.length) % tabs.length;
+      activeTab = tabs[next].id;
     }
     sel = 0;
     renderTabs();
@@ -289,8 +294,22 @@
     }
   }
 
+  const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'off'];
+  async function cycleGuideHotkey() {
+    if (!guideApi) return;
+    const cur = String((sys.config && sys.config.guideHotkey) || 'Alt+G');
+    const idx = GUIDE_HOTKEY_PRESETS.findIndex(p => p.toLowerCase() === cur.toLowerCase());
+    const next = GUIDE_HOTKEY_PRESETS[(idx + 1) % GUIDE_HOTKEY_PRESETS.length];
+    const r = await guideApi.setConfig({ guideHotkey: next });
+    if (r && r.config) sys.config = r.config;
+    const applied = (sys.config && sys.config.guideHotkey) || next;
+    showToast(applied === 'off' ? 'Atalho global do Guia desativado' : `Atalho global do Guia: ${applied}`);
+    render();
+  }
+
   // ---------- Build Interactive Blade Content ----------
   function render() {
+    if (!visibleTabs().some(t => t.id === activeTab)) activeTab = 'home';
     document.body.classList.toggle('in-ach', subView === 'ach');
     renderTabs();
     const body = $('bladeBody');
@@ -731,26 +750,6 @@
         });
 
         addRow({
-          id: 'layouts-jump',
-          icon: 'layout',
-          label: 'Trocar Layout Visual',
-          sub: sys.activeLayout === 'platform-hub' ? 'Atual: Hub no Topo' : sys.activeLayout === 'recomp-hub' ? 'Atual: Barra Lateral Recomp' : 'Atual: Prateleira 3D',
-          chevron: true,
-          style: 'boxed',
-          onChoose: () => close('layouts')
-        });
-
-        addRow({ // [FORK] atalho do tema (Padrão ou Console)
-          id: 'theme-jump',
-          icon: 'layout',
-          label: 'Trocar tema',
-          sub: sys.activeTheme === 'console' ? 'Atual: Console' : 'Atual: Padrão',
-          chevron: true,
-          style: 'boxed',
-          onChoose: () => close('theme-toggle')
-        });
-
-        addRow({
           id: 'desktop-jump',
           icon: 'desktop',
           label: 'Ir para a Área de Trabalho',
@@ -857,6 +856,16 @@
           if (r && r.config) sys.config = r.config;
           render();
         }
+      });
+
+      const guideHk = (sys.config && sys.config.guideHotkey) || 'Alt+G';
+      addRow({
+        id: 'guide-hotkey-settings',
+        icon: 'kbd',
+        label: 'Atalho do Guia no Windows',
+        sub: guideHk === 'off' ? 'Desativado · Toque para ativar' : 'Abre o Guia em qualquer tela · Toque para alternar',
+        badge: guideHk === 'off' ? 'Off' : guideHk,
+        onChoose: cycleGuideHotkey
       });
 
       addSep();
@@ -1189,6 +1198,52 @@
           </div>
         `).join(''));
       }
+
+    } else if (activeTab === 'appearance') {
+      // ==================== APPEARANCE & LAYOUT TAB (!info.inGame) ====================
+      $('bladeTitle').textContent = 'Visual e Tema';
+      $('bladeSub').textContent = sys.activeTheme === 'console' ? 'Modo Console' : 'Modo Padrão';
+
+      addRow({
+        id: 'theme-jump',
+        icon: 'layout',
+        label: 'Trocar tema',
+        sub: sys.activeTheme === 'console' ? 'Atual: Console' : 'Atual: Padrão',
+        chevron: true,
+        style: 'boxed',
+        onChoose: () => close('theme-toggle')
+      });
+
+      addRow({
+        id: 'layouts-jump',
+        icon: 'layout',
+        label: 'Trocar Layout Visual',
+        sub: sys.activeLayout === 'platform-hub' ? 'Atual: Hub no Topo' : sys.activeLayout === 'recomp-hub' ? 'Atual: Barra Lateral Recomp' : 'Atual: Prateleira 3D',
+        chevron: true,
+        style: 'boxed',
+        onChoose: () => close('layouts')
+      });
+
+      addRow({
+        id: 'fs-appearance-btn',
+        icon: 'desktop',
+        label: sys.isFullscreen ? 'Alternar para Modo Janela' : 'Entrar em Tela Cheia',
+        sub: sys.isFullscreen ? 'Exibindo em tela cheia' : 'Exibindo em janela',
+        style: 'boxed',
+        onChoose: () => close('fullscreen-toggle')
+      });
+
+      addSep();
+      const guideHk = (sys.config && sys.config.guideHotkey) || 'Alt+G';
+      addRow({
+        id: 'guide-hotkey-appearance',
+        icon: 'kbd',
+        label: 'Atalho do Guia no Windows',
+        sub: guideHk === 'off' ? 'Desativado · Toque para escolher atalho' : 'Funciona no Windows e em jogos · Toque para trocar',
+        badge: guideHk === 'off' ? 'Off' : guideHk,
+        style: 'boxed',
+        onChoose: cycleGuideHotkey
+      });
     }
 
     if (sel >= rows.length) sel = Math.max(0, rows.length - 1);
@@ -1451,9 +1506,9 @@
     else if (btn === 'left') { achSel = Math.max(0, achSel - 1); achSelect(); cue('tick', { dir: -1 }); }
     else if (btn === 'right') { achSel = Math.min(achItems.length - 1, achSel + 1); achSelect(); cue('tick', { dir: 1 }); }
     else if (btn === 'y') { const i = AG.SORTS.findIndex(s => s[0] === achSort); achSort = AG.SORTS[(i + 1) % AG.SORTS.length][0]; achWall(false); }
-    else if (btn === 'lb' || btn === 'rb') {
+    else if (btn === 'lb' || btn === 'rb' || btn === 'lt' || btn === 'rt') {
       const i = AG.TABS.findIndex(t => t[0] === achFilter);
-      const n = Math.max(0, Math.min(AG.TABS.length - 1, i + (btn === 'rb' ? 1 : -1)));
+      const n = Math.max(0, Math.min(AG.TABS.length - 1, i + ((btn === 'rb' || btn === 'rt') ? 1 : -1)));
       achFilter = AG.TABS[n][0]; achWall(false);
     }
   }
@@ -1532,8 +1587,8 @@
     }
 
     if (norm === 'home') return close('resume');
-    if (norm === 'lb') return switchTab(-1);
-    if (norm === 'rb') return switchTab(1);
+    if (norm === 'lb' || norm === 'lt') return switchTab(-1);
+    if (norm === 'rb' || norm === 'rt') return switchTab(1);
     if (norm === 'b') {
       if (subView) return leaveSubView();
       return close('resume');
@@ -1579,6 +1634,10 @@
     Q: 'lb',
     e: 'rb',
     E: 'rb',
+    z: 'lb',
+    Z: 'lb',
+    c: 'rb',
+    C: 'rb',
     Tab: 'rb',
     y: 'y',
     Y: 'y'
