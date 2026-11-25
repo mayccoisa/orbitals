@@ -1056,7 +1056,7 @@ ipcMain.on('shelf:openMenu', () => {
 });
 ipcMain.on('shelf:menuKey', (e, k) => {
   if (homemenu.isWindowFocused && homemenu.isWindowFocused()) return; // home.html handles its own keys when focused
-  const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', ' ': 'ok', Escape: 'cancel', Backspace: 'cancel', Home: 'home', PageUp: 'lb', PageDown: 'rb', q: 'lb', Q: 'lb', e: 'rb', E: 'rb', Tab: 'rb' } /* keys mean select / back whichever face button confirms */;
+  const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', ' ': 'ok', Escape: 'cancel', Backspace: 'cancel', Home: 'home', PageUp: 'lb', PageDown: 'rb', q: 'lb', Q: 'lb', e: 'rb', E: 'rb', z: 'lb', Z: 'lb', c: 'rb', C: 'rb', Tab: 'rb' } /* keys mean select / back whichever face button confirms */;
   const b = map[k && k.key];
   if (b) homemenu.button(b, !!k.down);
 });
@@ -3196,6 +3196,22 @@ fork.init({
   isGameRunning: () => launcher.isRunning(),
   flushConfig: () => config.flush(),
   getWin: () => (alive() ? win : null),
+  toggleGuide: () => {
+    if (launcher.isRunning() || (homemenu.hasSession && homemenu.hasSession())) {
+      if (homemenu.isOpen()) homemenu.act('resume');
+      else Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message));
+      return;
+    }
+    if (homemenu.isOpen()) { homemenu.act('resume'); return; }
+    if (alive()) {
+      try {
+        if (win.isMinimized()) win.restore();
+        if (!win.isVisible()) win.show();
+        win.focus();
+      } catch {}
+    }
+    openShelfMenu(true);
+  },
   goDesktop: () => { taskbarShow('Go to desktop'); if (alive()) seamless.goToDesktop(win); },
   getCfg: () => cfg,
   getLastLib: () => lastLib,

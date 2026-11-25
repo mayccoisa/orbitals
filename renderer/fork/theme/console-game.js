@@ -57,6 +57,85 @@
   }
 
   let st = null;
+  let lb = null;
+
+  function stepLightbox(delta) {
+    if (!lb || !lb.items.length) return;
+    lb.idx = (lb.idx + delta + lb.items.length) % lb.items.length;
+    const item = lb.items[lb.idx];
+    const img = lb.el.querySelector('.fkg-lb-img');
+    const count = lb.el.querySelector('.fkg-lb-count');
+    if (img) {
+      img.src = item.url;
+      img.alt = item.label || ('Captura ' + (lb.idx + 1));
+    }
+    if (count) count.textContent = `${lb.idx + 1} de ${lb.items.length}`;
+  }
+
+  function closeLightbox(silent) {
+    if (!lb) return;
+    const cur = lb;
+    lb = null;
+    if (st && st.engine) st.engine.popLayer(cur.el);
+    cur.el.remove();
+    if (st && st.engine && cur.opener && cur.opener.isConnected) {
+      st.engine.focus(cur.opener, 'restore');
+    }
+    if (!silent && st && st.ctx && st.ctx.playSfx) st.ctx.playSfx('back');
+  }
+
+  function onLightboxAction(act) {
+    if (!lb) return false;
+    if (act === 'back') { closeLightbox(); return true; }
+    if (act === 'left' || act === 'lb' || act === 'lt') { stepLightbox(-1); return true; }
+    if (act === 'right' || act === 'rb' || act === 'rt') { stepLightbox(1); return true; }
+    return false;
+  }
+
+  function openLightbox(rawItems, startIdx) {
+    if (!st || !st.engine || !st.mountEl) return false;
+    const items = (Array.isArray(rawItems) ? rawItems : [])
+      .map((x, i) => typeof x === 'string'
+        ? { url: x, thumbUrl: x, label: 'Captura ' + (i + 1) }
+        : (x && (x.url || x.thumbUrl) ? { url: x.url || x.thumbUrl, thumbUrl: x.thumbUrl || x.url, label: x.label || x.fileName || ('Captura ' + (i + 1)) } : null))
+      .filter(Boolean);
+    if (!items.length) return false;
+    if (lb) closeLightbox(true);
+    const idx = Math.max(0, Math.min(items.length - 1, Number(startIdx) || 0));
+    const el = root.document.createElement('div');
+    el.className = 'fkg-lightbox';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Visualizador de capturas');
+    el.setAttribute('data-fx-hints', 'lbrb:Outra captura;back:Fechar');
+    const cur = items[idx];
+    el.innerHTML = `
+      <div class="fkg-lb-backdrop" data-lb-close></div>
+      <div class="fkg-lb-dialog">
+        <header class="fkg-lb-head">
+          <span class="fkg-lb-title">${esc(st.game.title)}</span>
+          <span class="fkg-lb-count">${idx + 1} de ${items.length}</span>
+        </header>
+        <div class="fkg-lb-stage">
+          <img class="fkg-lb-img" src="${esc(cur.url)}" alt="${esc(cur.label || 'Captura')}">
+        </div>
+        <footer class="fkg-lb-actions">
+          <button type="button" class="fkc-btn" data-lb-prev data-fx data-fx-group="lb-actions" data-fx-id="lb-prev" data-fx-hints="ok:Anterior;lbrb:Outra captura;back:Fechar">Anterior</button>
+          <button type="button" class="fkc-btn fkg-lb-close-btn" data-lb-close data-fx data-fx-default data-fx-group="lb-actions" data-fx-id="lb-close" data-fx-hints="ok:Fechar;lbrb:Outra captura;back:Fechar">Fechar</button>
+          <button type="button" class="fkc-btn" data-lb-next data-fx data-fx-group="lb-actions" data-fx-id="lb-next" data-fx-hints="ok:Próxima;lbrb:Outra captura;back:Fechar">Próxima</button>
+        </footer>
+      </div>`;
+    lb = { el, items, idx, opener: st.engine.focused() };
+    el.querySelectorAll('[data-lb-close]').forEach(b => b.addEventListener('click', () => closeLightbox()));
+    el.querySelector('[data-lb-prev]').addEventListener('click', () => stepLightbox(-1));
+    el.querySelector('[data-lb-next]').addEventListener('click', () => stepLightbox(1));
+    st.mountEl.appendChild(el);
+    st.engine.pushLayer(el, onLightboxAction, 'game-lightbox');
+    const closeBtn = el.querySelector('.fkg-lb-close-btn');
+    if (closeBtn) st.engine.focus(closeBtn, 'restore');
+    if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('open');
+    return true;
+  }
 
   // A mesma ficha atende jogos locais e metadados enriquecidos da biblioteca.
   function gameInfo(game, shelf) {
@@ -120,7 +199,7 @@
     const id = g.id;
     setPanel(tabId, '<p class="fkg-muted">Carregando</p>');
     if (tabId === 'overview') {
-      root.FORK_CONSOLE_GAME_OVERVIEW.render(owner, { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, ico, platLogoOf, isCurrent: () => st === owner });
+      root.FORK_CONSOLE_GAME_OVERVIEW.render(owner, { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, ico, platLogoOf, isCurrent: () => st === owner, openLightbox });
       return;
     }
     if (!api) { setPanel(tabId, '<p class="fkg-muted">Indisponível nesta versão do app.</p>'); return; }
@@ -155,8 +234,19 @@
         const items = (d && Array.isArray(d.items)) ? d.items : [];
         const total = (d && Number(d.totalFiltered)) || items.length;
         if (!total) { setPanel('captures', '<p class="fkg-muted">Nenhuma captura deste jogo. Use Capturar no Guia durante o jogo.</p>'); return; }
-        const thumbs = items.map((c, i) => item('cap-' + i, `<img src="${esc(c.thumbUrl || c.url)}" alt="Captura ${i + 1}" loading="lazy" decoding="async">`, null, 'fkg-shot')).join('');
+        const thumbs = items.map((c, i) => `<button type="button" class="fkg-item fkg-shot" data-cshot="${i}" data-fx data-fx-group="game-panel" data-fx-id="cap-${i}" data-fx-hints="ok:Ampliar captura;lbrb:Trocar de aba;back:Fechar"><img src="${esc(c.thumbUrl || c.url)}" alt="Captura ${i + 1}" loading="lazy" decoding="async"></button>`).join('');
         setPanel('captures', `<p class="fkg-muted">${total} ${total === 1 ? 'captura' : 'capturas'}${total > items.length ? `, mostrando as ${items.length} mais recentes` : ''}</p><div class="fkg-shots">${thumbs}</div>`);
+        const lbItems = items.map((c, idx) => ({
+          url: c.url || c.thumbUrl,
+          thumbUrl: c.thumbUrl || c.url,
+          label: c.fileName || ('Captura ' + (idx + 1))
+        }));
+        const panelEl = owner.el.querySelector('.fkg-panel');
+        if (panelEl) {
+          panelEl.querySelectorAll('[data-cshot]').forEach(btn => {
+            btn.addEventListener('click', () => openLightbox(lbItems, Number(btn.getAttribute('data-cshot')) || 0));
+          });
+        }
       });
     } else if (tabId === 'saves') {
       once('vault', () => api.saveVaultList && api.saveVaultList({ force: false })).then(res => {
@@ -204,9 +294,9 @@
       const remaining = act === 'down' ? description.scrollHeight - description.clientHeight - description.scrollTop : description.scrollTop;
       if (remaining > 1) { description.scrollTop += act === 'down' ? 80 : -80; return true; }
     }
-    if (act === 'lb' || act === 'rb') { setTab(cycleTab(st.tab, act === 'rb' ? 1 : -1)); return true; }
+    if (act === 'lb' || act === 'rb' || act === 'lt' || act === 'rt') { setTab(cycleTab(st.tab, (act === 'rb' || act === 'rt') ? 1 : -1)); return true; }
     if (act === 'back') { close(); return true; }
-    if (act === 'lt' || act === 'rt' || act === 'x' || act === 'y' || act === 'view') return true;
+    if (act === 'x' || act === 'y' || act === 'view') return true;
     return false;
   }
 
@@ -219,7 +309,17 @@
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-labelledby', 'fkg-title');
     el.setAttribute('data-fx-hints', 'lbrb:Trocar de aba;back:Fechar');
-    st = { game, shelf, ctx, engine, el, tab: 'overview', cache: new Map(), opener: engine.focused() };
+    st = { game, shelf, ctx, engine, el, mountEl, tab: 'overview', cache: new Map(), opener: engine.focused(), offFocus: null };
+    if (typeof engine.onChange === 'function') {
+      st.offFocus = engine.onChange(() => {
+        if (!st || st.tab !== 'overview' || lb) return;
+        const f = st.engine.focused();
+        if (f && f.hasAttribute && f.hasAttribute('data-pshot')) {
+          const ov = root.FORK_CONSOLE_GAME_OVERVIEW;
+          if (ov && ov.selectPreviewIndex) ov.selectPreviewIndex(st, Number(f.getAttribute('data-pshot')) || 0, esc, stopVideo);
+        }
+      });
+    }
     el.innerHTML = shellHtml();
     const hero = heroOf(ctx, game);
     if (hero) el.querySelector('.fkg-bg').style.backgroundImage = cssUrl(hero);
@@ -237,7 +337,9 @@
 
   function close(silent) {
     if (!st) return;
-    const { el, engine, opener, ctx } = st;
+    if (lb) closeLightbox(true);
+    const { el, engine, opener, ctx, offFocus } = st;
+    if (typeof offFocus === 'function') offFocus();
     stopVideo(st);
     st = null;
     engine.popLayer(el);
@@ -246,7 +348,7 @@
     if (!silent && ctx.playSfx) ctx.playSfx('back');
   }
 
-  const api = { open, close, onAction, cycleTab, findVaultEntry, gameInfo, TABS, isOpen: () => !!st, getTab: () => (st ? st.tab : null) };
+  const api = { open, close, onAction, cycleTab, findVaultEntry, gameInfo, TABS, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_GAME = api;
 })(typeof window !== 'undefined' ? window : globalThis);

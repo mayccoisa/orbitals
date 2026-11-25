@@ -564,3 +564,50 @@ test('Modal pós-sessão Console e chips na gaveta de Notificações', async () 
   assert.ok(fakeDrawerLayer.innerHTML.includes('1h 15m'));
   mod.close();
 });
+
+test('Guia: atalho global no Windows configurável e Layout/Tema na última aba fora de jogo', () => {
+  const fsSync = require('node:fs');
+  const os = require('node:os');
+  const tmpDir = fsSync.mkdtempSync(path.join(os.tmpdir(), 'orb-guide-'));
+  try {
+    const sysGuide = require('../../main/fork/system-guide.js');
+    assert.equal(sysGuide.DEFAULT_CONFIG.guideHotkey, 'Alt+G');
+    const mgr = sysGuide.createSystemGuideManager({ dataDir: tmpDir, log: () => {} });
+    assert.equal(mgr.getConfig().guideHotkey, 'Alt+G');
+
+    const registered = [];
+    const unregistered = [];
+    const fakeGs = {
+      register(accel, fn) { registered.push({ accel, fn }); return true; },
+      unregister(accel) { unregistered.push(accel); }
+    };
+    let triggers = 0;
+    const res1 = mgr.applyHotkey(fakeGs, () => { triggers++; });
+    assert.equal(res1.registered, true);
+    assert.equal(registered[0].accel, 'Alt+G');
+    registered[0].fn();
+    assert.equal(triggers, 1);
+
+    mgr.setConfig({ guideHotkey: 'Ctrl+Shift+G' });
+    assert.deepEqual(unregistered, ['Alt+G']);
+    assert.equal(registered[1].accel, 'CommandOrControl+Shift+G');
+
+    mgr.setConfig({ guideHotkey: 'off' });
+    assert.deepEqual(unregistered, ['Alt+G', 'CommandOrControl+Shift+G']);
+    assert.equal(mgr.getConfig().guideHotkey, 'off');
+    mgr.stop();
+  } finally {
+    fsSync.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  const homeSrc = read('renderer/home.js');
+  assert.match(homeSrc, /APPEARANCE_TAB\s*=\s*\{\s*id:\s*'appearance'/);
+  assert.match(homeSrc, /else if \(activeTab === 'appearance'\)/);
+  const homeTabSlice = homeSrc.slice(homeSrc.indexOf("else if (activeTab === 'home')"), homeSrc.indexOf("else if (activeTab === 'settings')"));
+  assert.ok(!homeTabSlice.includes("id: 'layouts-jump'"), 'Trocar Layout Visual não deve ficar na aba Início');
+  assert.ok(!homeTabSlice.includes("id: 'theme-jump'"), 'Trocar tema não deve ficar na aba Início');
+
+  const conSrc = read('renderer/fork/theme/console.js');
+  assert.match(conSrc, /if \(section === 'library' && lib\(\)\)/);
+  assert.match(conSrc, /if \(section === 'news' && news\(\)\)/);
+});

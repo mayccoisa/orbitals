@@ -235,7 +235,7 @@
     }
     else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
     add('lbrb', 'Seções');
-    if (section === 'profile' || section === 'store') add('ltrt', 'Aba');
+    if (section === 'profile' || section === 'library' || section === 'news' || section === 'store') add('ltrt', 'Aba');
     add('view', 'Perfil');
     add('y', 'Buscar');
     add('home', 'Guia (G / Home)');
@@ -359,7 +359,21 @@
     if (act === 'y' || act === 'search') { openSearch(); return true; }
     if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(STOPS, section, act === 'rb' ? 1 : -1)); return true; }
     if (act === 'lt' || act === 'rt') {
+      if (section === 'library' && lib()) {
+        zone = 'content';
+        lib().handleAction(act, engine);
+        libDeep = lib().isDeep();
+        paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'news' && news()) {
+        zone = 'content';
+        news().handleAction(act, engine);
+        paintFooter(engine.context());
+        return true;
+      }
       if (section === 'store' && store()) {
+        zone = 'content';
         store().handleAction(act, engine);
         paintFooter(engine.context());
         return true;

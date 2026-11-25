@@ -927,6 +927,11 @@ function startup(globalShortcut) {
   if (consoleBoot) {
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
   }
+  if (guide && globalShortcut) {
+    guide.applyHotkey(globalShortcut, () => {
+      if (deps && typeof deps.toggleGuide === 'function') deps.toggleGuide();
+    });
+  }
   if (captures) {
     captures.applyHotkey(globalShortcut);
     if (captures.getConfig().organizeOnStartup) {
@@ -958,6 +963,7 @@ function stop() {
 }
 function dispose() {
   if (achievementToast) achievementToast.dispose();
+  try { if (guide) guide.disposeHotkey(); } catch (e) { logf('guide hotkey dispose failed:', e.message); }
   try { if (captures) captures.dispose(); } catch (e) { logf('captures dispose failed:', e.message); }
 }
 

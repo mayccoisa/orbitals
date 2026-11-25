@@ -284,6 +284,10 @@
 
   function setLibTab(tabId) {
     if (!st) return;
+    if (tabId !== 'collections' && colsMod() && colsMod().isDeep()) {
+      st.view = 'spines';
+      colsMod().backToOverview();
+    }
     if (tabId === 'collections') {
       st.view = 'collections';
       st.platId = '';
@@ -451,7 +455,6 @@
     if (!st) return false;
     if (engine) st.engine = engine;
     if (act === 'lt' || act === 'rt') {
-      if ((st.view === 'grid' && st.platId !== 'all') || (st.view === 'collections' && colsMod() && colsMod().isDeep())) return false;
       const ids = LIB_TABS.map(t => t.id);
       const cur = currentLibTab();
       const next = ids[(ids.indexOf(cur) + (act === 'rt' ? 1 : -1) + ids.length) % ids.length];
@@ -494,6 +497,7 @@
       colsMod().openCollection(id);
     },
     isMounted: () => !!st,
+    getTab: () => currentLibTab(),
     isDeep: () => !!(st && ((st.view === 'grid' && st.platId !== 'all') || (st.view === 'collections' && colsMod() && colsMod().isDeep()))),
     backLabel: () => (st && st.view === 'collections' ? 'Coleções' : 'Plataformas')
   };
