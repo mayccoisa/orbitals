@@ -159,6 +159,8 @@
   const log = (...a) => { try { console.warn(...a); } catch (e) { /* console indisponível: nada a registrar */ } };
   const hosted = () => root.FORK_LAYOUT_PLATFORM_HUB || null;
   const home = () => root.FORK_CONSOLE_HOME || null;
+  const downloads = () => root.FORK_STEAM_DOWNLOADS || null;
+  let pendingDownloadsReq = null;
   const lib = () => root.FORK_CONSOLE_LIBRARY || null;
   const game = () => root.FORK_CONSOLE_GAME || null;
   const profile = () => root.FORK_CONSOLE_PROFILE || null;
@@ -223,6 +225,21 @@
   function openStore(req) {
     pendingStoreReq = req && typeof req === 'object' ? req : (typeof req === 'string' ? { tab: req } : null);
     setSection('store', true);
+    zone = 'content';
+    if (engine && (!engine.focused() || engine.focused().getAttribute('data-fx-group') === 'bar')) {
+      engine.enterGroup('content');
+    }
+    paintFooter(engine && engine.context());
+  }
+
+  function openDownloads(req) {
+    if (!rootEl || !engine) return;
+    pendingDownloadsReq = req && typeof req === 'object' ? req : null;
+    section = 'downloads';
+    libDeep = false;
+    engine.setScreen('downloads');
+    paintSelection();
+    showHosted();
     zone = 'content';
     if (engine && (!engine.focused() || engine.focused().getAttribute('data-fx-group') === 'bar')) {
       engine.enterGroup('content');
@@ -304,7 +321,7 @@
     }
     else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
     add('lbrb', 'Seções');
-    if (section === 'profile' || section === 'library' || section === 'news' || section === 'store') add('ltrt', 'Aba');
+    if (section === 'profile' || section === 'library' || section === 'news' || section === 'store' || section === 'downloads') add('ltrt', 'Aba');
     add('view', 'Perfil');
     add('y', 'Buscar');
     add('home', 'Guia');
@@ -317,6 +334,19 @@
     const mod = hosted();
     if (!host) return;
     host.classList.toggle('fkc-host-home', section === 'home' && !!home());
+    if (section !== 'downloads' && downloads()) downloads().unmount();
+    if (section === 'downloads' && downloads()) {
+      if (mod) mod.unmount();
+      if (home()) home().unmount();
+      if (lib()) lib().unmount();
+      if (news()) news().unmount();
+      if (store()) store().unmount();
+      if (profile()) profile().unmount();
+      const req = pendingDownloadsReq;
+      pendingDownloadsReq = null;
+      downloads().mount(host, { engine, consoleMode: true, tab: req && req.tab });
+      return;
+    }
     if (section === 'home' && home()) {
       if (mod) mod.unmount();
       if (lib()) lib().unmount();
@@ -449,6 +479,12 @@
         paintFooter(engine.context());
         return true;
       }
+      if (section === 'downloads' && downloads()) {
+        zone = 'content';
+        downloads().handleAction(act, engine);
+        paintFooter(engine.context());
+        return true;
+      }
       if (section !== 'profile') return true;
       setTab(root.FORK_FOCUS.cycle(PROFILE_TABS.map(t => t.id), tab, act === 'rt' ? 1 : -1));
       return true;
@@ -477,6 +513,12 @@
       }
       if (section === 'store' && store()) {
         const r = store().handleAction(act, engine);
+        if (r === 'bar') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'downloads' && downloads()) {
+        const r = downloads().handleAction(act, engine);
         if (r === 'bar') toBar();
         else paintFooter(engine.context());
         return true;
@@ -529,7 +571,7 @@
       return;
     }
     if (id === 'downloads') {
-      if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.openModal();
+      openDownloads();
       return;
     }
     if (id === 'settings' && ctx && ctx.openSettings) ctx.openSettings({});
@@ -602,6 +644,7 @@
     if (lib()) lib().unmount();
     if (news()) news().unmount();
     if (store()) store().unmount();
+    if (downloads()) downloads().unmount();
     if (profile()) profile().unmount();
     if (engine) engine.reset();
     engine = null;
@@ -613,7 +656,7 @@
     STOPS, PROFILE_TABS, ICONS, platLogo, glyph, setInputMode, detectPadStyle,
     getInputMode: () => inputMode,
     mount, unmount, handle, openProfile, refreshLibrary,
-    openSearch, openNews, openStore, openLibraryPlatform, openSessionSummary,
+    openSearch, openNews, openStore, openDownloads, openLibraryPlatform, openSessionSummary,
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
     isMounted: () => !!rootEl,

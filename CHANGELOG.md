@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.7.1] · 2026-11-26
+
+### Página Nativa de Downloads da Steam e Barra de Progresso Estável
+- **De modal para página nativa:** **Downloads da Steam** agora abre como uma página completa integrada à casca do **Tema Console** (com navegação pelo motor de foco e troca de abas por `LT / RT`) e dentro do conteúdo principal no **Tema Padrão**.
+- **Alinhamento ao padrão visual (`guia.md`):** aplicada a escala tipográfica `--fkc-*`, pesos até `600`, `tabular-nums`, paleta creme/escura oficial do Tema Console e remoção de estilos fora do padrão.
+- **Barra de progresso contínua e sem sumir:** leitura resiliente de `appmanifest_*.acf` (protegida contra escritas atômicas temporariamente vazias da Steam), detecção da pasta `steamapps/downloading/<appid>`, poller de 1,5 s durante downloads ativos e atualização *in-place* da barra e velocidade sem reconstruir o DOM nem perder o foco.
+
 ## [1.7.0] · 2026-11-26
 
 ### Mídia Universal e Mixer por Aplicativo no System Guide

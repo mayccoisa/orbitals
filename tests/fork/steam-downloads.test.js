@@ -118,3 +118,40 @@ test('steamDownloads manager lê manifests, velocidade, owned games e notifica c
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
   }
 });
+
+test('steamDownloads mantém barra de progresso durante escrita atômica vazia e pasta downloading/', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-steam-dl-resil-'));
+  const steamDir = path.join(dir, 'Steam');
+  const appsDir = path.join(steamDir, 'steamapps');
+  const dlDir = path.join(appsDir, 'downloading', '570');
+  fs.mkdirSync(dlDir, { recursive: true });
+
+  fs.writeFileSync(path.join(appsDir, 'appmanifest_570.acf'), `"AppState" { "appid" "570" "name" "Dota 2" "StateFlags" "1026" "BytesDownloaded" "5500" "BytesToDownload" "10000" "SizeOnDisk" "10000" }`, 'utf8');
+
+  const mgr = createSteamDownloadsManager({
+    dataDir: path.join(dir, 'data'),
+    getSteamPath: () => steamDir
+  });
+
+  try {
+    const s1 = await mgr.refresh({ notify: false });
+    assert.equal(s1.active.length, 1);
+    assert.equal(s1.active[0].progressPct, 55);
+
+    // Simula arquivo momentaneamente vazio durante rewrite atômico da Steam -> deve manter 55%
+    fs.writeFileSync(path.join(appsDir, 'appmanifest_570.acf'), '', 'utf8');
+    const s2 = await mgr.refresh({ notify: false });
+    assert.equal(s2.active.length, 1);
+    assert.equal(s2.active[0].appid, '570');
+    assert.equal(s2.active[0].progressPct, 55);
+
+    // Simula oscilação onde BytesToDownload zera mas pasta downloading/570 continua lá -> mantém ativo e 55%
+    fs.writeFileSync(path.join(appsDir, 'appmanifest_570.acf'), `"AppState" { "appid" "570" "name" "Dota 2" "StateFlags" "6" "BytesDownloaded" "0" "BytesToDownload" "0" "SizeOnDisk" "10000" }`, 'utf8');
+    const s3 = await mgr.refresh({ notify: false });
+    assert.equal(s3.active.length, 1);
+    assert.equal(s3.active[0].progressPct, 55);
+  } finally {
+    mgr.dispose();
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+});

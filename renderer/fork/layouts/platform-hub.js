@@ -271,7 +271,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       btn.addEventListener('click', () => {
         if (btn.dataset.top === 'layouts') ctx.openLayoutSwitcher();
         else if (btn.dataset.top === 'guide' && ctx.openGuide) ctx.openGuide();
-        else if (btn.dataset.top === 'steam-downloads' && window.FORK_STEAM_DOWNLOADS) window.FORK_STEAM_DOWNLOADS.openModal();
+        else if (btn.dataset.top === 'steam-downloads') openDownloads();
         else if (btn.dataset.top === 'update' && window.FORK_UPDATER) {
           const cur = window.FORK_UPDATER.getState();
           window.FORK_UPDATER.openModal({ checkNow: !(cur && cur.hasUpdate) });
@@ -1065,10 +1065,33 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     }
   }
 
+  function openDownloads(opts = {}) {
+    if (!root || !ctx) return;
+    state.mod = 'downloads';
+    state.downloadsTab = opts && opts.tab ? opts.tab : 'queue';
+    state.builtLevel = '';
+    state.builtSig = '';
+    ctx && ctx.playSfx && ctx.playSfx('open');
+    syncTopNav();
+    render();
+  }
+
   function render() {
     if (!root || !ctx) return;
     ensureShell();
     syncTopNav();
+    if (state.mod !== 'downloads' && window.FORK_STEAM_DOWNLOADS) {
+      window.FORK_STEAM_DOWNLOADS.unmount();
+    }
+    if (state.mod === 'downloads') {
+      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
+        window.FORK_LAYOUT_RECOMP_HUB.stopModules();
+      }
+      if (window.FORK_STEAM_DOWNLOADS && dom && dom.content) {
+        window.FORK_STEAM_DOWNLOADS.mount(dom.content, { consoleMode: false, tab: state.downloadsTab || 'queue' });
+      }
+      return;
+    }
     if (state.mod !== 'platforms') {
       buildModuleDOM(state.mod);
       return;
@@ -1092,6 +1115,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     clearTimeout(bgTimer);
     clearTimeout(searchTimer);
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
+    if (window.FORK_STEAM_DOWNLOADS) window.FORK_STEAM_DOWNLOADS.unmount();
     if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
       window.FORK_LAYOUT_RECOMP_HUB.stopModules();
     }
@@ -1224,5 +1248,5 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     }
   }
 
-  return { id: 'platform-hub', name: 'Hub Unificado (Início + Plataformas)', mount, unmount, render, setMod, openPlatform, handleAction, handleStick };
+  return { id: 'platform-hub', name: 'Hub Unificado (Início + Plataformas)', mount, unmount, render, setMod, openPlatform, openDownloads, handleAction, handleStick };
 })();

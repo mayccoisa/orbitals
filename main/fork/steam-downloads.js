@@ -20,7 +20,7 @@ const DEFAULT_STEAM_PATHS = process.platform === 'win32'
   ? ['C:\\Program Files (x86)\\Steam', 'C:\\Program Files\\Steam']
   : [path.join(os.homedir(), '.local', 'share', 'Steam'), path.join(os.homedir(), '.steam', 'steam')];
 
-function classifyStateFlags(flags, bytesDownloaded, bytesToDownload, bytesStaged, bytesToStage) {
+function classifyStateFlags(flags, bytesDownloaded, bytesToDownload, bytesStaged, bytesToStage, hasDownloadingDir = false) {
   const f = Number(flags) || 0;
   const bDown = Math.max(0, Number(bytesDownloaded) || 0);
   const bTot = Math.max(0, Number(bytesToDownload) || 0);
@@ -29,11 +29,15 @@ function classifyStateFlags(flags, bytesDownloaded, bytesToDownload, bytesStaged
 
   let state = 'installed';
   if (f & 1) state = 'uninstalled';
-  else if (f & 1024) {
+  else if ((f & 1024) || (bTot > 0 && bDown < bTot && !((f & 256) || (f & 2048)))) {
     state = (bTot > 0 && bDown >= bTot && bStgTot > 0 && bStg < bStgTot) ? 'staging' : 'downloading';
+  } else if (bStgTot > 0 && bStg < bStgTot && !((f & 256) || (f & 2048))) {
+    state = 'staging';
   } else if (f & 512) state = 'starting';
   else if ((f & 256) || (f & 2048)) state = 'paused';
+  else if (hasDownloadingDir && (f & 2)) state = 'downloading';
   else if (f & 2) state = 'update_required';
+  else if (hasDownloadingDir) state = 'downloading';
   else if (f & 4) state = 'installed';
 
   let progressPct = 0;
@@ -50,7 +54,7 @@ function classifyStateFlags(flags, bytesDownloaded, bytesToDownload, bytesStaged
   return { state, progressPct };
 }
 
-function parseManifestText(text, libraryPath) {
+function parseManifestText(text, libraryPath, hasDownloadingDir = false) {
   let parsed = null;
   try {
     parsed = vdf.parse(String(text || '').replace(/^\uFEFF/, ''));
@@ -73,7 +77,7 @@ function parseManifestText(text, libraryPath) {
   const sizeOnDisk = Number(vdf.get(st, 'SizeOnDisk') || 0);
   const scheduledAutoUpdate = Number(vdf.get(st, 'ScheduledAutoUpdate') || 0);
   const lastUpdated = Number(vdf.get(st, 'LastUpdated') || 0);
-  const { state, progressPct } = classifyStateFlags(stateFlags, bytesDownloaded, bytesToDownload, bytesStaged, bytesToStage);
+  const { state, progressPct } = classifyStateFlags(stateFlags, bytesDownloaded, bytesToDownload, bytesStaged, bytesToStage, hasDownloadingDir);
 
   return {
     appid,
@@ -164,6 +168,7 @@ function createSteamDownloadsManager(opts = {}) {
   let ownedCache = { fetchedAt: 0, steamId: '', games: [] };
   let lastSnapshot = null;
   let prevStates = new Map(); // appid -> state
+  let lastKnownByAppId = new Map(); // appid -> último item válido (evita sumir durante escrita atômica da Steam)
   let watchers = [];
   let debounceTimer = null;
   let activePollTimer = null;
@@ -257,7 +262,7 @@ function createSteamDownloadsManager(opts = {}) {
     try {
       const st = await fsp.stat(logPath);
       if (!st.isFile() || st.size <= 0) return { mbps: 0, mbPerSec: 0 };
-      const readLen = Math.min(16384, st.size);
+      const readLen = Math.min(32768, st.size);
       const startPos = Math.max(0, st.size - readLen);
       fh = await fsp.open(logPath, 'r');
       const buf = Buffer.alloc(readLen);
@@ -277,25 +282,47 @@ function createSteamDownloadsManager(opts = {}) {
     }
     const libs = await probeLibraries(rootDir, { log, timeout: 4000 });
     const files = [];
+    const downloadingDirs = new Set();
+
     for (const lib of libs) {
       const appsDir = path.join(lib, 'steamapps');
       try {
+        const dlEnts = await fsp.readdir(path.join(appsDir, 'downloading'), { withFileTypes: true });
+        for (const de of dlEnts) {
+          if (de.isDirectory() && APPID_RE.test(de.name)) downloadingDirs.add(de.name);
+        }
+      } catch { /* pasta downloading opcional */ }
+
+      try {
         const ents = await fsp.readdir(appsDir, { withFileTypes: true });
         for (const ent of ents) {
-          if (ent.isFile() && /^appmanifest_\d+\.acf$/i.test(ent.name)) {
-            files.push({ file: path.join(appsDir, ent.name), lib });
+          const m = /^appmanifest_(\d+)\.acf$/i.exec(ent.name);
+          if (ent.isFile() && m) {
+            files.push({ file: path.join(appsDir, ent.name), lib, appidHint: m[1] });
           }
         }
       } catch { /* pasta indisponível */ }
     }
 
-    const parsed = await mapLimit(files, 12, async ({ file, lib }) => {
+    const parsed = await mapLimit(files, 12, async ({ file, lib, appidHint }) => {
+      const hasDlDir = downloadingDirs.has(appidHint);
       try {
         const txt = await fsp.readFile(file, 'utf8');
-        return parseManifestText(txt, lib);
-      } catch {
-        return null;
-      }
+        const it = parseManifestText(txt, lib, hasDlDir);
+        if (it) {
+          // Preserva progresso se o manifest oscilar momentaneamente com 0 bytes durante transição de chunk/staging
+          const prev = lastKnownByAppId.get(it.appid);
+          const isActive = it.state === 'downloading' || it.state === 'staging' || it.state === 'starting';
+          if (isActive && prev && it.bytesToDownload === 0 && it.bytesToStage === 0 && prev.progressPct > 0 && prev.progressPct < 100) {
+            it.progressPct = prev.progressPct;
+            it.bytesDownloaded = prev.bytesDownloaded;
+            it.bytesToDownload = prev.bytesToDownload;
+          }
+          return it;
+        }
+      } catch { /* escrita atômica em andamento */ }
+      // Fallback: se o arquivo existe mas veio vazio/truncado no meio do save da Steam, mantém o último estado válido
+      return lastKnownByAppId.get(appidHint) || null;
     });
 
     const seen = new Set();
@@ -304,6 +331,7 @@ function createSteamDownloadsManager(opts = {}) {
       if (!it || seen.has(it.appid)) continue;
       seen.add(it.appid);
       items.push(it);
+      lastKnownByAppId.set(it.appid, it);
     }
 
     const hasActive = items.some(it => it.state === 'downloading' || it.state === 'staging' || it.state === 'starting');
@@ -316,7 +344,7 @@ function createSteamDownloadsManager(opts = {}) {
     if (hasActive && !activePollTimer) {
       activePollTimer = setInterval(() => {
         refresh({ notify: true }).catch(e => log('[fork:steam-downloads] poll failed:', e.message));
-      }, 2500);
+      }, 1500);
       if (activePollTimer.unref) activePollTimer.unref();
     } else if (!hasActive && activePollTimer) {
       clearInterval(activePollTimer);
