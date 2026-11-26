@@ -1,0 +1,855 @@
+'use strict';
+// [FORK] Tela dedicada de Capturas do tema Console (aba Capturas do Perfil).
+// Fatia 1 (CAPTURAS-COFRE-CONSOLE-PLAN): faixa única de resumo, filtros em 1 linha,
+// grade 16:9 (4 colunas em 1080p / 3 em 768p), Lightbox e Configurações nativos do Console.
+// Não registra keydown nem lê navigator.getGamepads: recebe ações via console.js.
+(function (root) {
+  const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
+  const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
+  const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
+
+  const SVG_FOLDER = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const SVG_SYNC = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M21 21v-5h-5"/></svg>';
+  const SVG_GEAR = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  const SVG_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
+
+  const SORTS = [
+    { id: 'newest', label: 'Mais recentes' },
+    { id: 'oldest', label: 'Mais antigos' },
+    { id: 'size', label: 'Maior tamanho' },
+    { id: 'name', label: 'Nome do jogo' }
+  ];
+
+  const PAGE_SIZE = 24;
+
+  function fmtBytes(b) {
+    const n = Number(b) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1048576) return `${(n / 1024).toFixed(1).replace('.', ',')} KB`;
+    return `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
+  }
+
+  function fmtDateTime(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return '';
+    const day = String(d.getDate()).padStart(2, '0');
+    const mon = String(d.getMonth() + 1).padStart(2, '0');
+    const yr = String(d.getFullYear()).slice(-2);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${day}/${mon}/${yr} · ${hh}:${mm}`;
+  }
+
+  function normTitle(s) {
+    return String(s || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function sortItems(items, sortId) {
+    const arr = Array.isArray(items) ? items.slice() : [];
+    if (sortId === 'oldest') {
+      arr.sort((a, b) => (Number(a.mtimeMs) || 0) - (Number(b.mtimeMs) || 0));
+    } else if (sortId === 'size') {
+      arr.sort((a, b) => (Number(b.sizeBytes) || 0) - (Number(a.sizeBytes) || 0));
+    } else if (sortId === 'name') {
+      arr.sort((a, b) => String(a.game || '').localeCompare(String(b.game || ''), 'pt-BR', { sensitivity: 'base' }));
+    } else {
+      arr.sort((a, b) => (Number(b.mtimeMs) || 0) - (Number(a.mtimeMs) || 0));
+    }
+    return arr;
+  }
+
+  function indexPlatforms(ctx) {
+    const map = new Map();
+    const shelves = (ctx && ctx.getShelves ? ctx.getShelves() : []) || [];
+    for (const sh of shelves) {
+      if (!sh || sh.id === 'home' || sh.id === 'all' || sh.isVirtualAll || !Array.isArray(sh.games)) continue;
+      for (const g of sh.games) {
+        if (!g || !g.title) continue;
+        const nt = normTitle(g.title);
+        if (!nt || map.has(nt)) continue;
+        let platId = sh.id;
+        if (sh.id === 'pc') {
+          const src = String(g.source || 'steam').toLowerCase();
+          platId = src === 'xbox' ? 'xboxpc' : (['epic', 'gog', 'ubisoft', 'ea', 'battlenet'].includes(src) ? src : 'steam');
+        }
+        map.set(nt, { id: platId, shelf: sh, game: g });
+      }
+    }
+    return map;
+  }
+
+  function resolvePlatformId(platMap, gameName) {
+    const key = normTitle(gameName);
+    if (!key || !platMap) return 'pc';
+    if (platMap.has(key)) return platMap.get(key).id;
+    for (const [k, v] of platMap.entries()) {
+      if (k.length >= 4 && (key.includes(k) || k.includes(key))) return v.id;
+    }
+    return 'pc';
+  }
+
+  let st = null;
+  let lbLayer = null;
+  let cfgLayer = null;
+  let toastEl = null;
+  let toastT = 0;
+
+  function showToast(msg) {
+    if (!msg || !root.document) return;
+    if (!toastEl || !toastEl.isConnected) {
+      toastEl = root.document.createElement('div');
+      toastEl.className = 'fkcap-toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.setAttribute('aria-live', 'polite');
+      const mountHost = (st && st.shell && st.shell.modalHost && st.shell.modalHost()) || root.document.body;
+      mountHost.appendChild(toastEl);
+    }
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { if (toastEl) toastEl.classList.remove('show'); }, 3200);
+  }
+
+  function modalHostOf() {
+    return (st && st.shell && st.shell.modalHost && st.shell.modalHost())
+      || (st && st.host && st.host.closest && st.host.closest('.fkc'))
+      || root.document.body;
+  }
+
+  /* ---- Lightbox nativo ---- */
+  function closeLightbox(silent) {
+    if (!lbLayer) return;
+    const cur = lbLayer;
+    lbLayer = null;
+    if (st && st.engine) st.engine.popLayer(cur.el);
+    cur.el.remove();
+    if (st && st.engine && cur.opener && cur.opener.isConnected) {
+      st.engine.focus(cur.opener, 'restore');
+    }
+    if (!silent && st && st.ctx && st.ctx.playSfx) st.ctx.playSfx('back');
+  }
+
+  function openLightbox(items, startIdx, opener) {
+    if (!st || !st.engine || !items || !items.length) return;
+    if (lbLayer) closeLightbox(true);
+    let idx = Math.max(0, Math.min(items.length - 1, startIdx));
+    let delArmedPath = '';
+
+    const el = root.document.createElement('section');
+    el.className = 'fkcap-lb-layer';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Visualizar captura');
+    el.setAttribute('data-fx-hints', 'left:Anterior;right:Próxima;ok:Selecionar;back:Fechar');
+
+    const step = delta => {
+      if (items.length <= 1) return;
+      idx = ((idx + delta) % items.length + items.length) % items.length;
+      delArmedPath = '';
+      drawLb();
+    };
+
+    const onAction = act => {
+      if (!lbLayer) return false;
+      if (act === 'back') { closeLightbox(); return true; }
+      if (act === 'left') { step(-1); return true; }
+      if (act === 'right') { step(1); return true; }
+      if (act === 'lb') { step(-5); return true; }
+      if (act === 'rb') { step(5); return true; }
+      if (act === 'ok') {
+        const f = st && st.engine && st.engine.focused();
+        if (f && el.contains(f) && f.tagName === 'BUTTON') { f.click(); return true; }
+        const v = el.querySelector('video');
+        if (v) { if (v.paused) v.play().catch(() => {}); else v.pause(); return true; }
+      }
+      if (st && st.engine) return st.engine.handle(act);
+      return false;
+    };
+
+    const drawLb = () => {
+      const it = items[idx];
+      if (!it) return closeLightbox(true);
+      const platId = resolvePlatformId(st.platMap, it.game);
+      const logo = platLogoOf(platId);
+      const winStart = Math.max(0, idx - 6);
+      const winEnd = Math.min(items.length, idx + 7);
+      const strip = items.slice(winStart, winEnd);
+      const armed = delArmedPath === it.path;
+
+      el.innerHTML = `
+        <div class="fkcap-lb-backdrop" data-lb-close></div>
+        <div class="fkcap-lb-dialog">
+          <header class="fkcap-lb-head">
+            <div class="fkcap-lb-head-left">
+              ${logo ? `<img class="fkcap-plat-logo" src="${esc(logo)}" alt="">` : ''}
+              <div style="min-width:0">
+                <h2 class="fkcap-lb-title">${esc(it.game)}</h2>
+                <div class="fkcap-lb-meta">${esc(fmtDateTime(it.mtimeMs))} · ${esc(fmtBytes(it.sizeBytes))}${it.kind === 'video' ? ' · Vídeo' : ' · Print'}${it.pending ? ' · Pendente' : ''}</div>
+              </div>
+            </div>
+            <div class="fkcap-lb-head-right">
+              <span class="fkcap-lb-counter">${idx + 1} / ${items.length}</span>
+              <button type="button" class="fkcap-btn" data-lb="open" data-fx data-fx-group="lb" data-fx-id="lb-open" data-fx-hints="ok:Abrir pasta;back:Fechar">Abrir pasta</button>
+              <button type="button" class="fkcap-btn${armed ? ' danger-arm' : ''}" data-lb="del" data-fx data-fx-group="lb" data-fx-id="lb-del" data-fx-hints="ok:Excluir captura;back:Fechar">${armed ? 'Confirmar?' : 'Excluir'}</button>
+              <button type="button" class="fkcap-btn primary" data-lb-close data-fx data-fx-group="lb" data-fx-id="lb-close" data-fx-default data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+            </div>
+          </header>
+
+          <div class="fkcap-lb-stage">
+            ${items.length > 1 ? '<button type="button" class="fkcap-lb-nav prev" data-lb="prev" aria-label="Captura anterior">‹</button>' : ''}
+            ${it.kind === 'video'
+              ? `<video src="${esc(it.url)}" controls autoplay></video>`
+              : `<img src="${esc(it.url)}" alt="${esc(it.game)}">`}
+            ${items.length > 1 ? '<button type="button" class="fkcap-lb-nav next" data-lb="next" aria-label="Próxima captura">›</button>' : ''}
+          </div>
+
+          <div class="fkcap-lb-strip">
+            ${strip.map((s, offset) => {
+              const realIdx = winStart + offset;
+              return `<button type="button" class="fkcap-lb-thumb${realIdx === idx ? ' active' : ''}" data-lb-jump="${realIdx}" title="${esc(s.game)}">
+                <img src="${esc(s.thumbUrl || s.url)}" alt="" decoding="async">
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      el.querySelectorAll('[data-lb-close]').forEach(b => b.addEventListener('click', () => closeLightbox()));
+      el.querySelectorAll('[data-lb="prev"]').forEach(b => b.addEventListener('click', () => step(-1)));
+      el.querySelectorAll('[data-lb="next"]').forEach(b => b.addEventListener('click', () => step(1)));
+      el.querySelectorAll('[data-lb-jump]').forEach(b => {
+        b.addEventListener('click', () => { idx = Number(b.dataset.lbJump); delArmedPath = ''; drawLb(); });
+      });
+      const openBtn = el.querySelector('[data-lb="open"]');
+      if (openBtn) {
+        openBtn.addEventListener('click', () => {
+          const api = forkApi();
+          if (api && api.capturesOpenPath) {
+            api.capturesOpenPath(it.path).catch(e => showToast((e && e.message) || 'Não foi possível abrir a pasta.'));
+          }
+        });
+      }
+      const delBtn = el.querySelector('[data-lb="del"]');
+      if (delBtn) {
+        delBtn.addEventListener('click', async () => {
+          if (delArmedPath !== it.path) {
+            delArmedPath = it.path;
+            drawLb();
+            const again = el.querySelector('[data-lb="del"]');
+            if (again && st && st.engine) st.engine.focus(again, 'restore');
+            return;
+          }
+          const api = forkApi();
+          if (!api || !api.capturesDelete) return;
+          try {
+            await api.capturesDelete(it.path);
+            items.splice(idx, 1);
+            delArmedPath = '';
+            showToast(`Captura de ${it.game} removida.`);
+            if (!items.length) { closeLightbox(true); refresh(true); }
+            else { idx = Math.min(idx, items.length - 1); drawLb(); refresh(true); }
+          } catch (e) {
+            showToast(`Erro ao excluir: ${(e && e.message) || e}`);
+          }
+        });
+      }
+      const activeThumb = el.querySelector('.fkcap-lb-thumb.active');
+      if (activeThumb && activeThumb.scrollIntoView) {
+        try { activeThumb.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch { /* ignore */ }
+      }
+    };
+
+    lbLayer = { el, opener: opener || st.engine.focused() };
+    modalHostOf().appendChild(el);
+    drawLb();
+    st.engine.pushLayer(el, onAction, 'captures-lightbox');
+    const closeBtn = el.querySelector('[data-fx-default]');
+    if (closeBtn) st.engine.focus(closeBtn, 'restore');
+    if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('open');
+  }
+
+  /* ---- Modal de Configurações de Capturas ---- */
+  function closeConfig(silent) {
+    if (!cfgLayer) return;
+    const cur = cfgLayer;
+    cfgLayer = null;
+    if (st && st.engine) st.engine.popLayer(cur.el);
+    cur.el.remove();
+    if (st && st.engine && cur.opener && cur.opener.isConnected) {
+      st.engine.focus(cur.opener, 'restore');
+    }
+    if (!silent && st && st.ctx && st.ctx.playSfx) st.ctx.playSfx('back');
+  }
+
+  async function openConfig(opener) {
+    if (!st || !st.engine) return;
+    if (cfgLayer) closeConfig(true);
+    const api = forkApi();
+    let cfgView = 'rules';
+    let logs = [];
+    if (api && api.capturesGetConfig && !st.config) {
+      try { st.config = (await api.capturesGetConfig()) || {}; } catch (e) { console.warn('[fork:console-captures] getConfig failed:', e.message); }
+    }
+
+    const el = root.document.createElement('section');
+    el.className = 'fkcap-cfg-layer';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Configurações de capturas');
+    el.setAttribute('data-fx-hints', 'ok:Selecionar;back:Fechar');
+
+    const onAction = act => {
+      if (!cfgLayer) return false;
+      if (act === 'back') { closeConfig(); return true; }
+      if (act === 'ok') {
+        const f = st && st.engine && st.engine.focused();
+        if (f && el.contains(f) && f.tagName === 'BUTTON') { f.click(); return true; }
+      }
+      if (st && st.engine) return st.engine.handle(act);
+      return false;
+    };
+
+    const drawCfg = () => {
+      const c = st.config || {};
+      const chk = (id, label, val) => `
+        <label class="fkcap-chk-row">
+          <input type="checkbox" id="${id}" ${val ? 'checked' : ''}>
+          <span>${label}</span>
+        </label>`;
+
+      const bodyHtml = cfgView === 'logs'
+        ? `<div class="fkcap-log-box">
+            ${logs.length ? logs.map(l => `<div>${esc(l)}</div>`).join('') : '<div>Nenhum registro no histórico ainda.</div>'}
+          </div>`
+        : `<div class="fkcap-cfg-card">
+            <h3>Pastas e padrões</h3>
+            <div class="fkcap-field">
+              <label for="fkCapSrc">Pastas monitoradas (uma por linha)</label>
+              <div class="fkcap-field-row">
+                <textarea id="fkCapSrc" class="fkcap-textarea">${esc(c.sourceFolders || '')}</textarea>
+                <button type="button" class="fkcap-btn" data-cpick="src">+ Pasta</button>
+              </div>
+            </div>
+            <div class="fkcap-field">
+              <label for="fkCapDest">Pasta organizada de destino</label>
+              <div class="fkcap-field-row">
+                <input id="fkCapDest" class="fkcap-input" type="text" value="${esc(c.destinationFolder || '')}">
+                <button type="button" class="fkcap-btn" data-cpick="dest">Escolher</button>
+              </div>
+            </div>
+            <div class="fkcap-field-grid2">
+              <div class="fkcap-field">
+                <label for="fkCapFolderPat">Subpasta ({Jogo}, {Tipo}, {Ano})</label>
+                <input id="fkCapFolderPat" class="fkcap-input" type="text" value="${esc(c.folderPattern || '{Jogo}\\{Tipo}')}">
+              </div>
+              <div class="fkcap-field">
+                <label for="fkCapFilePat">Arquivo ({Jogo}, {Data}, {Hora})</label>
+                <input id="fkCapFilePat" class="fkcap-input" type="text" value="${esc(c.filePattern || '{Jogo}_{Data}_{Hora}')}">
+              </div>
+            </div>
+            <div class="fkcap-field-grid2">
+              <div class="fkcap-field">
+                <label for="fkCapImgExt">Extensões de imagem</label>
+                <input id="fkCapImgExt" class="fkcap-input" type="text" value="${esc(c.imageExtensions || '.png,.jpg,.jpeg,.bmp,.webp')}">
+              </div>
+              <div class="fkcap-field">
+                <label for="fkCapVidExt">Extensões de vídeo</label>
+                <input id="fkCapVidExt" class="fkcap-input" type="text" value="${esc(c.videoExtensions || '.mp4,.mkv,.wmv,.mov')}">
+              </div>
+            </div>
+            <div class="fkcap-field">
+              <label for="fkCapAliases">Apelidos de jogos (Prefixo = Nome Oficial)</label>
+              <textarea id="fkCapAliases" class="fkcap-textarea">${esc(c.nameAliases || '')}</textarea>
+            </div>
+          </div>
+
+          <div class="fkcap-cfg-card">
+            <h3>Regras, atalho e automação</h3>
+            <div class="fkcap-field-grid3">
+              <div class="fkcap-field">
+                <label for="fkCapDelay">Delay pós-jogo (s)</label>
+                <input id="fkCapDelay" class="fkcap-input" type="number" min="0" max="300" value="${Number(c.delaySeconds ?? 15)}">
+              </div>
+              <div class="fkcap-field">
+                <label for="fkCapTol">Tolerância (min)</label>
+                <input id="fkCapTol" class="fkcap-input" type="number" min="0" max="180" value="${Number(c.toleranceMinutes ?? 10)}">
+              </div>
+              <div class="fkcap-field">
+                <label for="fkCapAutoInt">Auto-print (min)</label>
+                <input id="fkCapAutoInt" class="fkcap-input" type="number" min="1" max="240" value="${Number(c.screenshotIntervalMinutes ?? 30)}">
+              </div>
+            </div>
+            <div class="fkcap-field">
+              <label for="fkCapHkKey">Tecla de atalho global (Ctrl/Shift/Alt + Tecla)</label>
+              <div class="fkcap-field-row" style="flex-wrap:wrap;align-items:center">
+                ${chk('fkCapHkEn', 'Ativo', c.hotkeyEnabled !== false)}
+                ${chk('fkCapHkCtrl', 'Ctrl', c.hotkeyCtrl !== false)}
+                ${chk('fkCapHkAlt', 'Alt', !!c.hotkeyAlt)}
+                ${chk('fkCapHkShift', 'Shift', c.hotkeyShift !== false)}
+                <input id="fkCapHkKey" class="fkcap-input" type="text" value="${esc(c.hotkeyKey || 'F12')}" style="width:76px;text-transform:uppercase">
+              </div>
+            </div>
+            <div class="fkcap-chk-list">
+              ${chk('fkCapMove', 'Mover arquivos ao organizar (desmarcado = copiar)', c.moveFiles !== false)}
+              ${chk('fkCapOrgAfter', 'Organizar automaticamente ao fechar um jogo', c.organizeAfterGame !== false)}
+              ${chk('fkCapOrgStart', 'Organizar automaticamente ao iniciar o Orbitals', c.organizeOnStartup !== false)}
+              ${chk('fkCapMatchSess', 'Associar automaticamente pela sessão ativa', c.matchBySession !== false)}
+              ${chk('fkCapMatchPref', 'Associar pelo prefixo do arquivo e apelidos', c.matchByPrefix !== false)}
+              ${chk('fkCapMatchLib', 'Associar por título na biblioteca', c.matchByLibrary !== false)}
+              ${chk('fkCapFallback', 'Usar prefixo limpo do arquivo como fallback', c.fallbackToFileName !== false)}
+              ${chk('fkCapAutoCap', 'Captura periódica automática enquanto joga', !!c.autoCaptureEnabled)}
+              ${chk('fkCapSub', 'Incluir subpastas na galeria', c.galleryIncludeSubfolders !== false)}
+              ${chk('fkCapLog', 'Gravar histórico em captures.log', c.writeLog !== false)}
+            </div>
+          </div>`;
+
+      el.innerHTML = `
+        <div class="fkcap-lb-backdrop" data-cfg-close></div>
+        <div class="fkcap-cfg-sheet">
+          <header class="fkcap-cfg-head">
+            <h2>Configurações de capturas</h2>
+            <button type="button" class="fkcap-btn" data-cfg-close data-fx data-fx-group="cfg" data-fx-id="cfg-close" data-fx-default>Fechar</button>
+          </header>
+          <div class="fkcap-subtabs">
+            <button type="button" class="fkcap-subtab${cfgView === 'rules' ? ' sel' : ''}" data-cfgview="rules" data-fx data-fx-group="cfg" data-fx-id="cfg-tab-rules">Regras e pastas</button>
+            <button type="button" class="fkcap-subtab${cfgView === 'logs' ? ' sel' : ''}" data-cfgview="logs" data-fx data-fx-group="cfg" data-fx-id="cfg-tab-logs">Histórico / Log</button>
+          </div>
+          <div class="fkcap-cfg-body">${bodyHtml}</div>
+          <footer class="fkcap-cfg-foot">
+            <button type="button" class="fkcap-btn" data-cfg-close data-fx data-fx-group="cfg" data-fx-id="cfg-cancel">Cancelar</button>
+            ${cfgView === 'rules'
+              ? '<button type="button" class="fkcap-btn primary" data-cfg-save data-fx data-fx-group="cfg" data-fx-id="cfg-save">Salvar configurações</button>'
+              : '<button type="button" class="fkcap-btn" data-cfg-reload-logs data-fx data-fx-group="cfg" data-fx-id="cfg-reload">Atualizar log</button>'}
+          </footer>
+        </div>
+      `;
+
+      el.querySelectorAll('[data-cfg-close]').forEach(b => b.addEventListener('click', () => closeConfig()));
+      el.querySelectorAll('[data-cfgview]').forEach(b => {
+        b.addEventListener('click', async () => {
+          cfgView = b.dataset.cfgview;
+          if (cfgView === 'logs' && api && api.capturesLogs) {
+            try {
+              const r = await api.capturesLogs();
+              logs = (r && Array.isArray(r.lines)) ? r.lines : [];
+            } catch (e) { console.warn('[fork:console-captures] logs failed:', e.message); }
+          }
+          drawCfg();
+        });
+      });
+      const reloadLogsBtn = el.querySelector('[data-cfg-reload-logs]');
+      if (reloadLogsBtn) {
+        reloadLogsBtn.addEventListener('click', async () => {
+          if (api && api.capturesLogs) {
+            try {
+              const r = await api.capturesLogs();
+              logs = (r && Array.isArray(r.lines)) ? r.lines : [];
+              drawCfg();
+              showToast('Histórico atualizado.');
+            } catch (e) { showToast('Não foi possível atualizar o histórico.'); }
+          }
+        });
+      }
+      el.querySelectorAll('[data-cpick]').forEach(b => {
+        b.addEventListener('click', async () => {
+          if (!api || !api.capturesPickFolder) return;
+          const kind = b.dataset.cpick;
+          const r = await api.capturesPickFolder(kind === 'dest' ? 'Escolher pasta de destino organizada' : 'Adicionar pasta de origem de capturas');
+          if (!r || !r.ok || !r.path) return;
+          if (kind === 'dest') {
+            const inp = el.querySelector('#fkCapDest');
+            if (inp) inp.value = r.path;
+          } else {
+            const ta = el.querySelector('#fkCapSrc');
+            if (ta) ta.value = ta.value.trim() ? `${ta.value.trim()}\n${r.path}` : r.path;
+          }
+        });
+      });
+      const saveBtn = el.querySelector('[data-cfg-save]');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', async () => {
+          if (!api || !api.capturesSaveConfig) return;
+          const val = id => { const n = el.querySelector(id); return n ? n.value.trim() : ''; };
+          const chkVal = id => { const n = el.querySelector(id); return !!(n && n.checked); };
+          const patch = {
+            sourceFolders: val('#fkCapSrc'),
+            destinationFolder: val('#fkCapDest'),
+            folderPattern: val('#fkCapFolderPat') || '{Jogo}\\{Tipo}',
+            filePattern: val('#fkCapFilePat') || '{Jogo}_{Data}_{Hora}',
+            imageExtensions: val('#fkCapImgExt'),
+            videoExtensions: val('#fkCapVidExt'),
+            nameAliases: val('#fkCapAliases'),
+            delaySeconds: Number(val('#fkCapDelay')) || 0,
+            toleranceMinutes: Number(val('#fkCapTol')) || 0,
+            screenshotIntervalMinutes: Number(val('#fkCapAutoInt')) || 30,
+            hotkeyEnabled: chkVal('#fkCapHkEn'),
+            hotkeyCtrl: chkVal('#fkCapHkCtrl'),
+            hotkeyAlt: chkVal('#fkCapHkAlt'),
+            hotkeyShift: chkVal('#fkCapHkShift'),
+            hotkeyKey: val('#fkCapHkKey').toUpperCase() || 'F12',
+            moveFiles: chkVal('#fkCapMove'),
+            organizeAfterGame: chkVal('#fkCapOrgAfter'),
+            organizeOnStartup: chkVal('#fkCapOrgStart'),
+            matchBySession: chkVal('#fkCapMatchSess'),
+            matchByPrefix: chkVal('#fkCapMatchPref'),
+            matchByLibrary: chkVal('#fkCapMatchLib'),
+            fallbackToFileName: chkVal('#fkCapFallback'),
+            autoCaptureEnabled: chkVal('#fkCapAutoCap'),
+            galleryIncludeSubfolders: chkVal('#fkCapSub'),
+            writeLog: chkVal('#fkCapLog')
+          };
+          try {
+            const res = await api.capturesSaveConfig(patch);
+            st.config = (res && res.config) || patch;
+            closeConfig(true);
+            showToast('Configurações de captura salvas.');
+            refresh(true);
+          } catch (e) {
+            showToast((e && e.message) || 'Não foi possível salvar as configurações.');
+          }
+        });
+      }
+    };
+
+    cfgLayer = { el, opener: opener || st.engine.focused() };
+    modalHostOf().appendChild(el);
+    drawCfg();
+    st.engine.pushLayer(el, onAction, 'captures-config');
+    const closeBtn = el.querySelector('[data-fx-default]');
+    if (closeBtn) st.engine.focus(closeBtn, 'restore');
+    if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('open');
+  }
+
+  /* ---- Render principal ---- */
+  function render(restoreFxId) {
+    if (!st || !st.host) return;
+    const g = st.gallery || { games: [], items: [], totalCount: 0, totalImages: 0, totalVideos: 0, totalFiltered: 0, page: 1, totalPages: 1, pageSize: PAGE_SIZE, pendingCount: 0, root: '' };
+    const items = sortItems(g.items || [], st.query.sort);
+    st.visibleItems = items;
+    const gamesList = g.games || [];
+    const pend = Number(g.pendingCount) || 0;
+    const totalCount = Number(g.totalCount) || 0;
+    const totalImages = Number(g.totalImages) || 0;
+    const totalVideos = Number(g.totalVideos) || 0;
+    const totalFiltered = Number(g.totalFiltered) || 0;
+    const page = Number(g.page) || 1;
+    const totalPages = Math.max(1, Number(g.totalPages) || 1);
+    const curSort = SORTS.find(x => x.id === st.query.sort) || SORTS[0];
+    const curGameLabel = st.query.game || `Todos (${gamesList.length})`;
+
+    const scopes = [
+      { id: 'all', label: 'Tudo', count: totalCount },
+      { id: 'image', label: 'Prints', count: totalImages },
+      { id: 'video', label: 'Vídeos', count: totalVideos }
+    ];
+
+    const gridHtml = items.length
+      ? `<section class="fkcap-grid" aria-label="Galeria de capturas">
+          ${items.map((it, i) => {
+            const platId = resolvePlatformId(st.platMap, it.game);
+            const logo = platLogoOf(platId);
+            return `<button type="button" class="fkcap-card" data-cap-i="${i}" data-fx data-fx-group="content" data-fx-id="cap-card-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Abrir captura;back:Barra">
+              <div class="fkcap-thumb">
+                <img src="${esc(it.thumbUrl || it.url)}" alt="" loading="lazy" decoding="async">
+                ${it.pending ? '<span class="fkcap-pend-pill">Pendente</span>' : ''}
+                ${it.kind === 'video' ? `<div class="fkcap-play-center"><span class="fkcap-play-circle" aria-hidden="true">${SVG_PLAY}</span></div><span class="fkcap-vid-pill">${SVG_PLAY}Vídeo</span>` : ''}
+              </div>
+              <div class="fkcap-meta">
+                <div class="fkcap-title-row">
+                  ${logo ? `<img class="fkcap-plat-logo" src="${esc(logo)}" alt="">` : ''}
+                  <div class="fkcap-name" title="${esc(it.game)}">${esc(it.game)}</div>
+                </div>
+                <div class="fkcap-sub">
+                  <span>${esc(fmtDateTime(it.mtimeMs))}</span>
+                  <span class="dot">·</span>
+                  <span>${esc(fmtBytes(it.sizeBytes))}</span>
+                </div>
+              </div>
+            </button>`;
+          }).join('')}
+        </section>`
+      : `<div class="fkcap-empty">
+          <span class="fkcap-empty-ico">${ico('camera')}</span>
+          <h2>${st.loading ? 'Indexando suas capturas…' : 'Nenhuma captura encontrada'}</h2>
+          <p>${st.loading ? 'Lendo as pastas configuradas no Orbitals.' : 'Ajuste os filtros acima ou capture uma imagem agora.'}</p>
+        </div>`;
+
+    const startIdx = totalFiltered ? (page - 1) * PAGE_SIZE + 1 : 0;
+    const endIdx = Math.min(totalFiltered, startIdx + items.length - 1);
+    const pagerHtml = totalPages > 1
+      ? `<footer class="fkcap-pager">
+          <span>Exibindo ${startIdx.toLocaleString('pt-BR')}–${endIdx.toLocaleString('pt-BR')} de ${totalFiltered.toLocaleString('pt-BR')} capturas · Página ${page} de ${totalPages}</span>
+          <div class="fkcap-pager-btns">
+            <button type="button" class="fkcap-btn" data-cap-page="${page - 1}" data-fx data-fx-group="content" data-fx-id="cap-prev"${page <= 1 ? ' disabled' : ''} data-fx-hints="ok:Página anterior;back:Barra">Anterior</button>
+            <button type="button" class="fkcap-btn" data-cap-page="${page + 1}" data-fx data-fx-group="content" data-fx-id="cap-next"${page >= totalPages ? ' disabled' : ''} data-fx-hints="ok:Próxima página;back:Barra">Próxima</button>
+          </div>
+        </footer>`
+      : '';
+
+    st.host.innerHTML = `<div class="fkcap-scroll"><div class="fkcap-inner">
+      <section class="fkcap-summary" aria-label="Resumo de capturas">
+        <div class="fkcap-sum-left">
+          <div class="fkcap-sum-emblem" aria-hidden="true">${ico('camera')}</div>
+          <div class="fkcap-sum-copy">
+            <div class="fkcap-sum-num-row">
+              <span class="fkcap-sum-val">${totalCount.toLocaleString('pt-BR')}</span>
+              <span class="fkcap-sum-unit">${totalCount === 1 ? 'captura' : 'capturas'}</span>
+            </div>
+            <div class="fkcap-sum-sub">
+              <span class="fkcap-sum-meta" aria-label="${gamesList.length} jogos com capturas">
+                ${ico('game')}<strong>${gamesList.length.toLocaleString('pt-BR')}</strong>
+              </span>
+              <span class="dot">·</span>
+              <span class="fkcap-sum-meta">
+                ${pend > 0 ? `<span class="fkcap-pend-dot" aria-hidden="true"></span><span><strong>${pend.toLocaleString('pt-BR')}</strong> ${pend === 1 ? 'pendente' : 'pendentes'}</span>` : '<span>Tudo organizado</span>'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="fkcap-actions">
+          <button type="button" class="fkcap-btn" data-cap-act="capture" data-fx data-fx-group="content" data-fx-id="cap-capture" data-fx-hints="ok:Capturar tela;back:Barra">${ico('camera')}Capturar</button>
+          <button type="button" class="fkcap-btn" data-cap-act="organize" data-fx data-fx-group="content" data-fx-id="cap-organize" data-fx-hints="ok:Organizar capturas;back:Barra">Organizar${pend > 0 ? `<span class="fkcap-badge-num">${pend}</span>` : ''}</button>
+          <span class="fkcap-btn-sep" aria-hidden="true"></span>
+          <button type="button" class="fkcap-btn icon-only" data-cap-act="openDest" data-fx data-fx-group="content" data-fx-id="cap-folder" aria-label="Abrir pasta organizada" title="Abrir pasta organizada" data-fx-hints="ok:Abrir pasta;back:Barra">${SVG_FOLDER}</button>
+          <button type="button" class="fkcap-btn icon-only${st.loading ? ' is-spinning' : ''}" data-cap-act="refresh" data-fx data-fx-group="content" data-fx-id="cap-refresh" aria-label="Atualizar galeria" title="Atualizar galeria" data-fx-hints="ok:Atualizar;back:Barra">${SVG_SYNC}</button>
+          <button type="button" class="fkcap-btn icon-only" data-cap-act="settings" data-fx data-fx-group="content" data-fx-id="cap-settings" aria-label="Configurações de capturas" title="Configurações de capturas" data-fx-hints="ok:Configurações;back:Barra">${SVG_GEAR}</button>
+        </div>
+      </section>
+
+      <section class="fkcap-filters" aria-label="Filtros da galeria">
+        <div class="fkcap-scopes">
+          ${scopes.map(sc => `<button type="button" class="fkcap-pill${st.query.kind === sc.id ? ' sel' : ''}" data-cap-kind="${sc.id}" data-fx data-fx-group="content" data-fx-id="cap-kind-${sc.id}" aria-pressed="${st.query.kind === sc.id ? 'true' : 'false'}" data-fx-hints="ok:Filtrar;back:Barra">${sc.label} <span class="cnt">${sc.count.toLocaleString('pt-BR')}</span></button>`).join('')}
+        </div>
+        <div class="fkcap-controls">
+          <label class="fkcap-search">
+            ${ico('search')}
+            <input type="search" class="fkcap-search-input" data-cap-search data-fx data-fx-group="content" data-fx-id="cap-search" value="${esc(st.query.search)}" placeholder="Filtrar jogo…" autocomplete="off" data-fx-hints="ok:Digitar busca;back:Barra">
+          </label>
+          <button type="button" class="fkcap-chip" data-cap-game data-fx data-fx-group="content" data-fx-id="cap-game" data-fx-hints="ok:Alternar jogo;back:Barra"><span class="lbl">Jogo:</span> <span class="val">${esc(curGameLabel)}</span></button>
+          <button type="button" class="fkcap-chip" data-cap-sort data-fx data-fx-group="content" data-fx-id="cap-sort" data-fx-hints="ok:Alternar ordenação;back:Barra"><span class="lbl">Ordenar:</span> <span class="val">${esc(curSort.label)}</span></button>
+        </div>
+      </section>
+
+      ${gridHtml}
+      ${pagerHtml}
+    </div></div>`;
+
+    bindDom();
+
+    if (restoreFxId && st.engine) {
+      const target = st.host.querySelector(`[data-fx-id="${restoreFxId}"]`) || st.host.querySelector('[data-fx-default]');
+      if (target) {
+        st.engine.focus(target, 'restore');
+        if (target.tagName === 'INPUT') {
+          target.focus();
+          try { target.setSelectionRange(target.value.length, target.value.length); } catch { /* ignore */ }
+        }
+      }
+    }
+  }
+
+  function bindDom() {
+    if (!st || !st.host) return;
+    st.host.querySelectorAll('[data-cap-kind]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!st) return;
+        st.query.kind = btn.getAttribute('data-cap-kind') || 'all';
+        st.query.page = 1;
+        refresh(false, btn.getAttribute('data-fx-id'));
+      });
+    });
+
+    const searchInput = st.host.querySelector('[data-cap-search]');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        if (!st) return;
+        st.query.search = searchInput.value;
+        st.query.page = 1;
+        clearTimeout(st.searchT);
+        st.searchT = setTimeout(() => refresh(false, 'cap-search'), 200);
+      });
+    }
+
+    const gameBtn = st.host.querySelector('[data-cap-game]');
+    if (gameBtn) {
+      gameBtn.addEventListener('click', () => {
+        if (!st) return;
+        const names = ['', ...((st.gallery && st.gallery.games) || []).map(x => x.name)];
+        const idx = names.indexOf(st.query.game);
+        st.query.game = names[(idx + 1) % names.length];
+        st.query.page = 1;
+        refresh(false, 'cap-game');
+      });
+    }
+
+    const sortBtn = st.host.querySelector('[data-cap-sort]');
+    if (sortBtn) {
+      sortBtn.addEventListener('click', () => {
+        if (!st) return;
+        const idx = SORTS.findIndex(x => x.id === st.query.sort);
+        st.query.sort = SORTS[(idx + 1) % SORTS.length].id;
+        render('cap-sort');
+      });
+    }
+
+    st.host.querySelectorAll('[data-cap-i]').forEach(card => {
+      card.addEventListener('click', () => {
+        if (!st) return;
+        openLightbox(st.visibleItems.slice(), Number(card.getAttribute('data-cap-i')), card);
+      });
+    });
+
+    st.host.querySelectorAll('[data-cap-page]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!st) return;
+        const p = Number(btn.getAttribute('data-cap-page'));
+        if (p && p !== st.query.page) {
+          st.query.page = p;
+          const sc = st.host.querySelector('.fkcap-scroll');
+          if (sc) sc.scrollTop = 0;
+          refresh(false, 'cap-card-0');
+        }
+      });
+    });
+
+    st.host.querySelectorAll('[data-cap-act]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!st) return;
+        const act = btn.getAttribute('data-cap-act');
+        const api = forkApi();
+        if (act === 'settings') { openConfig(btn); return; }
+        if (!api) return;
+        if (act === 'refresh') {
+          showToast('Galeria atualizada.');
+          refresh(true, 'cap-refresh');
+          return;
+        }
+        if (act === 'openDest') {
+          const dest = (st.config && st.config.destinationFolder) || (st.gallery && st.gallery.root);
+          if (dest && api.capturesOpenPath) {
+            api.capturesOpenPath(dest).catch(e => showToast((e && e.message) || 'Não foi possível abrir a pasta.'));
+          }
+          return;
+        }
+        if (act === 'capture') {
+          showToast('Capturando tela…');
+          try {
+            const r = await api.capturesCaptureNow();
+            showToast(r && r.ok ? 'Captura salva na galeria.' : 'Não foi possível capturar.');
+          } catch (e) {
+            showToast(`Erro na captura: ${(e && e.message) || e}`);
+          }
+          refresh(true, 'cap-capture');
+          return;
+        }
+        if (act === 'organize') {
+          showToast('Organizando capturas…');
+          try {
+            const r = await api.capturesOrganizeNow();
+            showToast(r && r.ok ? `Organização concluída: ${r.moved} movido(s), ${r.skipped} ignorado(s).` : (r && r.error) || 'Erro ao organizar.');
+          } catch (e) {
+            showToast(`Erro ao organizar: ${(e && e.message) || e}`);
+          }
+          refresh(true, 'cap-organize');
+        }
+      });
+    });
+  }
+
+  async function refresh(forceDisk, restoreFxId) {
+    if (!st) return;
+    const api = forkApi();
+    if (!api || !api.capturesGallery) { render(restoreFxId); return; }
+    const reqId = ++st.reqId;
+    st.loading = true;
+    try {
+      const [cfg, gal] = await Promise.all([
+        !st.config && api.capturesGetConfig ? api.capturesGetConfig() : Promise.resolve(st.config),
+        api.capturesGallery({
+          game: st.query.game,
+          kind: st.query.kind,
+          search: st.query.search,
+          page: st.query.page,
+          pageSize: PAGE_SIZE,
+          force: !!forceDisk
+        })
+      ]);
+      if (!st || st.reqId !== reqId) return;
+      st.config = cfg || st.config || {};
+      if (gal) {
+        st.gallery = gal;
+        st.query.page = gal.page || 1;
+      }
+    } catch (e) {
+      console.warn('[fork:console-captures] gallery load failed:', e && e.message);
+      showToast('Falha ao carregar a galeria.');
+    }
+    if (!st || st.reqId !== reqId) return;
+    st.loading = false;
+    render(restoreFxId);
+  }
+
+  function mount(host, ctx, shell, engine) {
+    unmount();
+    st = {
+      host, ctx, shell, engine,
+      platMap: indexPlatforms(ctx),
+      query: { game: '', kind: 'all', search: '', sort: 'newest', page: 1 },
+      gallery: null,
+      config: null,
+      visibleItems: [],
+      loading: true,
+      reqId: 0,
+      searchT: 0,
+      offChanged: null
+    };
+    render();
+    refresh(false);
+    const api = forkApi();
+    if (api && api.onCapturesChanged) {
+      st.offChanged = api.onCapturesChanged(() => {
+        if (st && st.host && st.host.isConnected) refresh(true);
+      });
+    }
+  }
+
+  function unmount() {
+    closeLightbox(true);
+    closeConfig(true);
+    if (st) {
+      clearTimeout(st.searchT);
+      if (typeof st.offChanged === 'function') st.offChanged();
+    }
+    st = null;
+  }
+
+  function handleAction(act, engine) {
+    if (!st || !engine) return false;
+    if (act === 'back') return 'bar';
+    if (act === 'ok') {
+      const f = engine.focused();
+      if (f && st.host.contains(f)) {
+        if (f.tagName === 'INPUT') { f.focus(); return true; }
+        f.click();
+        return true;
+      }
+    }
+    if (engine.handle(act)) return true;
+    if (act === 'up') return 'bar';
+    return false;
+  }
+
+  const apiObj = {
+    mount, unmount, handleAction,
+    fmtBytes, fmtDateTime, sortItems, resolvePlatformId
+  };
+  root.FORK_CONSOLE_CAPTURES = apiObj;
+  if (typeof module !== 'undefined' && module.exports) module.exports = apiObj;
+})(typeof window !== 'undefined' ? window : globalThis);

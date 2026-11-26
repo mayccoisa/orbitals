@@ -162,6 +162,8 @@
   const game = () => root.FORK_CONSOLE_GAME || null;
   const profile = () => root.FORK_CONSOLE_PROFILE || null;
   const achievements = () => root.FORK_CONSOLE_ACHIEVEMENTS || null;
+  const captures = () => root.FORK_CONSOLE_CAPTURES || null;
+  const saves = () => root.FORK_CONSOLE_SAVES || null;
   const news = () => root.FORK_CONSOLE_NEWS || null;
   const store = () => root.FORK_CONSOLE_STORE || null;
   const searchLayer = () => root.FORK_CONSOLE_SEARCH || null;
@@ -323,6 +325,8 @@
       if (store()) store().unmount();
       if (profile()) profile().unmount();
       if (achievements()) achievements().unmount();
+      if (captures()) captures().unmount();
+      if (saves()) saves().unmount();
       home().mount(host, ctx, homeShell);
       return;
     }
@@ -333,6 +337,8 @@
       if (store()) store().unmount();
       if (profile()) profile().unmount();
       if (achievements()) achievements().unmount();
+      if (captures()) captures().unmount();
+      if (saves()) saves().unmount();
       lib().mount(host, ctx, engine);
       return;
     }
@@ -342,6 +348,8 @@
       if (store()) store().unmount();
       if (profile()) profile().unmount();
       if (achievements()) achievements().unmount();
+      if (captures()) captures().unmount();
+      if (saves()) saves().unmount();
       const key = pendingNewsKey;
       pendingNewsKey = '';
       news().mount(host, ctx, engine, key);
@@ -352,6 +360,8 @@
       if (mod) mod.unmount();
       if (profile()) profile().unmount();
       if (achievements()) achievements().unmount();
+      if (captures()) captures().unmount();
+      if (saves()) saves().unmount();
       const req = pendingStoreReq;
       pendingStoreReq = null;
       store().mount(host, ctx, engine, req);
@@ -361,6 +371,8 @@
     if (section === 'profile' && tab === 'overview' && profile()) {
       if (mod) mod.unmount();
       if (achievements()) achievements().unmount();
+      if (captures()) captures().unmount();
+      if (saves()) saves().unmount();
       profile().mount(host, ctx, {
         setTab,
         openGame: (g, sh) => ctx && ctx.openDetails && ctx.openDetails(g, sh),
@@ -373,6 +385,8 @@
     if (profile()) profile().unmount();
     if (section === 'profile' && tab === 'achievements' && achievements()) {
       if (mod) mod.unmount();
+      if (captures()) captures().unmount();
+      if (saves()) saves().unmount();
       achievements().mount(host, ctx, {
         openGameTab: (g, sh, initTab) => ctx && ctx.openDetails && ctx.openDetails(g, sh, initTab),
         modalHost: () => $('.fkc')
@@ -380,6 +394,23 @@
       return;
     }
     if (achievements()) achievements().unmount();
+    if (section === 'profile' && tab === 'captures' && captures()) {
+      if (mod) mod.unmount();
+      if (saves()) saves().unmount();
+      captures().mount(host, ctx, {
+        modalHost: () => $('.fkc')
+      }, engine);
+      return;
+    }
+    if (captures()) captures().unmount();
+    if (section === 'profile' && tab === 'saves' && saves()) {
+      if (mod) mod.unmount();
+      saves().mount(host, ctx, {
+        modalHost: () => $('.fkc')
+      }, engine);
+      return;
+    }
+    if (saves()) saves().unmount();
     if (section === 'profile' && tab === 'saves') {
       if (mod) mod.unmount();
       host.innerHTML = `<div class="fkc-panel"><p class="fkc-lead">O Cofre de saves guarda e restaura os saves dos seus jogos.</p>
@@ -471,7 +502,7 @@
 
     if (zone === 'content') {
       const mod = hosted();
-      if (act === 'back' && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'store' && store()) && !(section === 'profile' && tab === 'overview' && profile()) && !(section === 'profile' && tab === 'achievements' && achievements())) {
+      if (act === 'back' && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'store' && store()) && !(section === 'profile' && tab === 'overview' && profile()) && !(section === 'profile' && tab === 'achievements' && achievements()) && !(section === 'profile' && tab === 'captures' && captures()) && !(section === 'profile' && tab === 'saves' && saves())) {
         if (section === 'library' && libDeep && mod) { libDeep = false; mod.setMod('platforms'); paintFooter(engine.context()); return true; }
         toBar();
         return true;
@@ -502,6 +533,18 @@
       }
       if (section === 'profile' && tab === 'achievements' && achievements()) {
         const r = achievements().handleAction(act, engine);
+        if (r === 'bar') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'profile' && tab === 'captures' && captures()) {
+        const r = captures().handleAction(act, engine);
+        if (r === 'bar') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'profile' && tab === 'saves' && saves()) {
+        const r = saves().handleAction(act, engine);
         if (r === 'bar') toBar();
         else paintFooter(engine.context());
         return true;
@@ -618,6 +661,8 @@
     if (store()) store().unmount();
     if (profile()) profile().unmount();
     if (achievements()) achievements().unmount();
+    if (captures()) captures().unmount();
+    if (saves()) saves().unmount();
     if (engine) engine.reset();
     engine = null;
     if (rootEl) { rootEl.classList.remove('fkc-root'); rootEl.innerHTML = ''; }

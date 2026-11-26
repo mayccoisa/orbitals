@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.6.11] · 2026-11-26
+
+### Novas Telas de Capturas e Cofre de Saves (Memory Card) no Modo Console
+- **Tela dedicada de Capturas no Tema Console (`console-captures.js`):** substitui a galeria legada por um layout alinhado ao `guia.md` e à aba Conquistas, com faixa única de resumo (emblema, total de capturas, contador de jogos, pendentes e ações `Capturar`, `Organizar`, `Abrir pasta`, `Atualizar` e `Configurações`), filtros em uma linha (`Tudo`, `Prints`, `Vídeos`, busca inline, chip `Jogo` e `Ordenar`) e grade cinematográfica `16:9` (4 colunas em `1080p` / 3 em `768p`) com selo discreto de vídeo.
+- **Lightbox e Configurações nativos de Capturas:** visualizador de fotos e vídeos com navegação `← / →` e `LB / RB`, filmstrip inferior, abertura de pasta e exclusão com confirmação em 2 passos, além de modal de configurações (`Regras e pastas` e `Histórico / Log`) isolado pelo motor de foco.
+- **Cofre de Saves estilo Memory Card no Tema Console (`console-saves.js`):** cabeçalho em linha única com cartucho tátil de Memory Card (LED que pulsa durante gravação) e medidor segmentado de blocos, filtros por origem (`Todos`, `Consoles`, `Steam`, `Não-Steam e Locais`) e bandeja limpa em largura total com pedestais estilo PS2, tamanho/slots, **data do último backup** e slots livres pontilhados.
+- **Detalhes e gravação sob demanda ao abrir o bloco:** clicar ou pressionar `Enter` em um bloco abre o modal dedicado com `Gravar bloco agora` (barra *"Gravando bloco no Memory Card… Não desligue o console"*), `Auto-Backup`, `Abrir pasta` e lista de slots gravados com `Restaurar` (backup prévio de segurança) e `Excluir` em 2 passos.
+
 ## [1.6.10] · 2026-11-26
 
 ### Nova Tela de Conquistas no Modo Console, Heroic Frame (100%) e Capas Unificadas
