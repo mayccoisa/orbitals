@@ -8,6 +8,7 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **YouTube Music integrado em segundo plano:** nova página dedicada **Música** (acessível pelo ícone na barra superior nos temas **Console** e **Padrão**, e pelo **System Guide**) com o player oficial do YouTube Music embutido em `WebContentsView` isolado (`persist:orbitals-ytmusic`, sem Widevine). Ao sair da tela ou abrir um jogo, a música continua tocando continuamente em segundo plano, com botão **Encerrar player** para liberar memória quando desejar.
 - **Spotify 100% nativo no padrão `guia.md`:** conexão via **OAuth2 PKCE** (tokens criptografados via `safeStorage`), cartão *Tocando agora*, controles de reprodução, seletor de dispositivos **Spotify Connect**, busca rápida, grade de **Suas playlists** e lista de **Músicas curtidas** navegáveis pelo controle (`LT / RT` entre abas).
 - **Atalho direto de Mixer no Guia:** quando há música tocando, a aba *Início* do Menu Guia agora exibe o atalho **Mixer de volume por app** logo abaixo de *Anterior / Pausar / Próxima*, permitindo equilibrar música e jogo em 1 toque sem trocar de aba.
+- **Inclui todas as melhorias da v1.6.10:** nova tela dedicada de Conquistas no Tema Console com *Heroic Frame* animado nos jogos 100% e resolução unificada de capas.
 
 ## [1.7.1] · 2026-11-26
 
@@ -26,6 +27,14 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Monitoramento em tempo real da Steam:** leitura assíncrona de `appmanifest_*.acf` e `logs/content_log.txt` com taxa em MB/s, barras de progresso de download/gravação, lista de pausados, atualizações pendentes e notificação nativa ao concluir.
 - **Biblioteca completa da conta Steam (jogos não instalados):** nova aba **Não instalados** na modal *Downloads da Steam* (via Steam Web API Key opcional, guardada criptografada via `safeStorage`, usando o `SteamID64` detectado automaticamente) para filtrar e disparar instalação (`steam://install/<appid>`) sem sair do Orbitals.
 - **Acesso nos dois temas, no Guide e nas capas:** botão com contador na barra superior nos temas **Console** e **Padrão**, atalho no **System Guide** e badges de progresso/atualização diretamente sobre as capas dos jogos na Biblioteca.
+
+## [1.6.10] · 2026-11-26
+
+### Nova Tela de Conquistas no Modo Console, Heroic Frame (100%) e Capas Unificadas
+- **Tela dedicada de Conquistas no Tema Console (`console-achievements.js`):** layout centralizado e coeso sem barra lateral duplicada, com faixa de resumo unificada (emblema de troféu, total de conquistas, contador de jogos, 4 cards de raridade e botões só ícone de *Sincronizar* e *Configurações*) e barra de filtros em uma linha (`Todos os jogos`, `Em progresso`, `100% concluídos`, busca inline, *Plataforma* e *Ordenar*) 100% navegável por controle e mouse.
+- **Lista enfileirada em 4 colunas + *Heroic Frame* animado nos jogos 100%:** cada linha exibe capa vertical `82×112`, título com logo oficial da plataforma e data da última conquista, painel central tabular de troféus (*Ouro*, *Prata*, *Bronze*) e barra de progresso compacta com ícone de conquista; jogos **100% concluídos** recebem moldura metálica iridescente animada com medalhão Platina e selo `Platina · 100%` (respeitando `perf-low`, `perf-handheld` e `reduce-motion`).
+- **Abertura nativa na aba Conquistas:** selecionar um jogo da lista abre diretamente a aba **Conquistas** do perfil do jogo no Tema Console (ou um detalhe nativo para jogos de histórico fora da biblioteca).
+- **Resolução unificada de capas no backend:** corrigido o desencontro em que capas visíveis na Biblioteca não apareciam em Conquistas, adicionando fallback por título normalizado (`normKey`), cascata completa de arte (`front → hero → manual → bg → shots → icon`) e leitura assíncrona do cache local do Steam (`appcache/librarycache`).
 
 ## [1.6.6] · 2026-11-25
 

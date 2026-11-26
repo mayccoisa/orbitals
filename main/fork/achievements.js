@@ -9,6 +9,7 @@ const { isInside } = require('./util/safe-path');
 const { createCoverResolver } = require('./achievement-covers');
 
 const text = (v, max = 512) => String(v == null ? '' : v).slice(0, max);
+const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const timestamp = value => { const n = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(n) && n > 0 ? n : null; };
 const defaults = () => ({ revealSecrets: false, highlightCompleted: true, tracking: true, toastEnabled: true, toastSound: true, toastPosition: 'bottom-right', toastSeconds: 6, pollSeconds: 15, providers: [], toastStyle: 'playnite', toastVolume: 70, toastScale: 100, toastDescription: true, toastGameName: true, toastRarity: true, toastAccent: '#35d4b0' });
 function cleanSettings(raw = {}) {
@@ -83,7 +84,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   const stateFile = path.join(dataDir, 'achievements.json');
   const settingsFile = path.join(dataDir, 'achievements-settings.json');
   const artDir = path.join(dataDir, 'achievement-art');
-  const covers = createCoverResolver({ dataDir, fileUrl, getCoverOptions, log, onChanged: () => onEvent({ type: 'covers' }) });
+  const covers = createCoverResolver({ dataDir, getSteamPath, fileUrl, getCoverOptions, log, onChanged: () => onEvent({ type: 'covers' }) });
   let settings = defaults(), games = new Map(), loaded = false, loading = null, importing = null, serial = Promise.resolve();
   let session = null, pollTimer = null, pollBusy = null;
   let syncing = null;
@@ -105,13 +106,19 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     return serial;
   }
   function libraryMatch(game) {
+    const targetTitle = normKey(game && game.title);
+    let titleFallback = null;
     for (const shelf of getShelves() || []) for (const item of shelf.games || []) {
       const steamId = String(item.appid || ((item.id || '').match(/steam[-_:](\d+)/i) || [])[1] || '');
       const providerId = String(item.id || '').replace(/^(?:pc:)?(?:steam|epic|gog)[-_:]/i, '');
       if ((game.provider === 'Steam' && steamId === game.providerGameId) ||
         (game.provider.toLowerCase() === String(item.source).toLowerCase() && providerId === game.providerGameId) || item.id === game.libraryId) return { item, shelf };
+      if (targetTitle && normKey(item.title) === targetTitle) {
+        const hasArt = !!(item.art && (item.art.front || item.art.hero) || (item.info && item.info.bg));
+        if (!titleFallback || (!titleFallback.hasArt && hasArt)) titleFallback = { item, shelf, hasArt };
+      }
     }
-    return null;
+    return titleFallback ? { item: titleFallback.item, shelf: titleFallback.shelf } : null;
   }
   function findGame(id) { return games.get(id) || [...games.values()].find(g => {
     // O vínculo persistido já é suficiente, mesmo durante a primeira varredura da biblioteca.
@@ -149,13 +156,20 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     await load();
     const query = text(options.search, 200).toLocaleLowerCase('pt-BR');
     let items = [...games.values()].filter(g => (!settings.providers.length || settings.providers.includes(g.provider)) && (!options.provider || options.provider === g.provider));
-    const summary = { games: items.length, earned: 0, total: 0, completed: 0, tiers: { platinum: 0, gold: 0, silver: 0, bronze: 0 } };
+    const summary = { games: items.length, earned: 0, total: 0, completed: 0, inProgress: 0, tiers: { platinum: 0, gold: 0, silver: 0, bronze: 0 } };
     for (const g of items) {
       const s = stats(g); const rc = rarityCounts(g);
       summary.earned += s.earned; summary.total += s.total; summary.completed += Number(s.complete);
+      if (!s.complete && s.earned > 0) summary.inProgress++;
       summary.tiers.platinum += rc.platinum; summary.tiers.gold += rc.gold; summary.tiers.silver += rc.silver; summary.tiers.bronze += rc.bronze;
     }
-    items = items.filter(g => (!query || g.title.toLocaleLowerCase('pt-BR').includes(query)) && (options.status !== 'completed' || stats(g).complete) && (options.status !== 'progress' || !stats(g).complete && stats(g).earned > 0));
+    const queryFiltered = query ? items.filter(g => g.title.toLocaleLowerCase('pt-BR').includes(query)) : items;
+    const counts = {
+      all: queryFiltered.length,
+      progress: queryFiltered.filter(g => { const s = stats(g); return !s.complete && s.earned > 0; }).length,
+      completed: queryFiltered.filter(g => stats(g).complete).length
+    };
+    items = queryFiltered.filter(g => (options.status !== 'completed' || stats(g).complete) && (options.status !== 'progress' || (!stats(g).complete && stats(g).earned > 0)));
     items.sort((a, b) => {
       if (options.sort === 'name') return a.title.localeCompare(b.title, 'pt-BR');
       if (options.sort === 'progress') return stats(b).percent - stats(a).percent;
@@ -166,7 +180,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       return (b.updatedAt || 0) - (a.updatedAt || 0);
     });
     const page = Math.max(0, Math.floor(Number(options.page) || 0));
-    return { items: await fsx.mapLimit(items.slice(page * 18, page * 18 + 18), 6, publicGame), count: items.length, page, summary, providers: [...new Set([...games.values()].map(g => g.provider))].sort(), settings, importing: !!importing };
+    return { items: await fsx.mapLimit(items.slice(page * 18, page * 18 + 18), 6, publicGame), count: items.length, counts, page, summary, providers: [...new Set([...games.values()].map(g => g.provider))].sort(), settings, importing: !!importing };
   }
   async function game(id, options = {}) {
     await load();
@@ -375,7 +389,6 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   }
   async function summaryMap() {
     await load();
-    const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
     const byId = {};
     const byAppId = {};
     const byTitle = {};
