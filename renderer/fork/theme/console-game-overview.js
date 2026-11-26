@@ -15,28 +15,34 @@
     return /^[\w-]{6,20}$/.test(id || '') ? `https://www.youtube.com/watch?v=${id}` : '';
   }
 
+  const isVideoMedia = (url, kind) => kind === 'video' || /\.(mp4|webm|mkv|mov|avi)(\?|$)/i.test(String(url || ''));
+
   function buildPreviewMedia(game, captureItems) {
     const seen = new Set();
     const out = [];
-    const pushItem = (url, thumbUrl, label) => {
+    const pushItem = (url, thumbUrl, label, kind) => {
       const clean = String(url || thumbUrl || '').trim();
       if (!clean || seen.has(clean)) return;
+      const vid = isVideoMedia(clean, kind);
+      const cleanThumb = String(thumbUrl || '').trim();
+      if (vid && (!cleanThumb || isVideoMedia(cleanThumb, ''))) return;
       seen.add(clean);
       out.push({
         url: clean,
-        thumbUrl: String(thumbUrl || clean).trim() || clean,
-        label: String(label || '').trim()
+        thumbUrl: cleanThumb && !isVideoMedia(cleanThumb, '') ? cleanThumb : clean,
+        label: String(label || '').trim(),
+        isVideo: vid
       });
     };
     const caps = Array.isArray(captureItems) ? captureItems : [];
     caps.forEach((c, i) => {
       if (!c || typeof c !== 'object') return;
-      pushItem(c.url || c.thumbUrl, c.thumbUrl || c.url, c.fileName || ('Captura ' + (i + 1)));
+      pushItem(c.url || c.thumbUrl, c.thumbUrl || (isVideoMedia(c.url, c.kind) ? '' : c.url), c.fileName || ('Captura ' + (i + 1)), c.kind);
     });
     const shots = game && game.info && Array.isArray(game.info.shots) ? game.info.shots : [];
     shots.forEach((s, i) => {
       if (!s) return;
-      pushItem(s, s, 'Imagem ' + (i + 1));
+      pushItem(s, s, 'Imagem ' + (i + 1), 'image');
     });
     return out.slice(0, 24);
   }
@@ -105,12 +111,13 @@
       const video = stage.querySelector('video');
       if (video && !video.paused) return;
       if (video) { stopVideo(owner); }
+      const previewSrc = chosen.isVideo ? (chosen.thumbUrl || chosen.url) : chosen.url;
       const existingImg = stage.querySelector('img');
       if (existingImg) {
-        existingImg.src = chosen.url;
+        existingImg.src = previewSrc;
         existingImg.alt = chosen.label || 'Captura do jogo';
       } else {
-        stage.innerHTML = `<img src="${esc(chosen.url)}" alt="${esc(chosen.label || 'Captura do jogo')}">`;
+        stage.innerHTML = `<img src="${esc(previewSrc)}" alt="${esc(chosen.label || 'Captura do jogo')}">`;
       }
     }
     owner.el.querySelectorAll('.fkg-preview-thumb').forEach(btn => {

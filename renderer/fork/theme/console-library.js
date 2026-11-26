@@ -234,7 +234,11 @@
   let achPromise = null;
   function achFor(g) {
     if (!g || !achCache) return null;
-    const hit = (achCache.byId && achCache.byId[g.id]) || (achCache.byTitle && achCache.byTitle[normAchKey(g.title)]) || null;
+    const appId = g.appid || ((g.id || '').match(/steam[-_:](\d+)/i) || [])[1] || '';
+    const hit = (achCache.byId && achCache.byId[g.id])
+      || (appId && achCache.byAppId && achCache.byAppId[String(appId)])
+      || (achCache.byTitle && achCache.byTitle[normAchKey(g.title)])
+      || null;
     return hit && hit.total > 0 ? hit : null;
   }
   function paintAchBadges(rootEl) {

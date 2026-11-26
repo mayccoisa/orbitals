@@ -133,16 +133,24 @@
   let st = null;
   let lb = null;
 
+  const isVideoUrl = (url, kind) => kind === 'video' || /\.(mp4|webm|mkv|mov|avi)(\?|$)/i.test(String(url || ''));
+
+  function renderLightboxMedia(stage, item, idx) {
+    if (!stage || !item) return;
+    if (item.isVideo || isVideoUrl(item.url, item.kind)) {
+      stage.innerHTML = `<video class="fkg-lb-img" src="${esc(item.url)}" controls autoplay playsinline></video>`;
+    } else {
+      stage.innerHTML = `<img class="fkg-lb-img" src="${esc(item.url)}" alt="${esc(item.label || ('Captura ' + (idx + 1)))}">`;
+    }
+  }
+
   function stepLightbox(delta) {
     if (!lb || !lb.items.length) return;
     lb.idx = (lb.idx + delta + lb.items.length) % lb.items.length;
     const item = lb.items[lb.idx];
-    const img = lb.el.querySelector('.fkg-lb-img');
+    const stage = lb.el.querySelector('.fkg-lb-stage');
     const count = lb.el.querySelector('.fkg-lb-count');
-    if (img) {
-      img.src = item.url;
-      img.alt = item.label || ('Captura ' + (lb.idx + 1));
-    }
+    renderLightboxMedia(stage, item, lb.idx);
     if (count) count.textContent = `${lb.idx + 1} de ${lb.items.length}`;
   }
 
@@ -150,6 +158,8 @@
     if (!lb) return;
     const cur = lb;
     lb = null;
+    const vid = cur.el.querySelector('video');
+    if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch {} }
     if (st && st.engine) st.engine.popLayer(cur.el);
     cur.el.remove();
     if (st && st.engine && cur.opener && cur.opener.isConnected) {
@@ -167,11 +177,11 @@
   }
 
   function openLightbox(rawItems, startIdx) {
-    if (!st || !st.engine || !st.mountEl) return false;
+    if (!st || !st.engine) return false;
     const items = (Array.isArray(rawItems) ? rawItems : [])
       .map((x, i) => typeof x === 'string'
-        ? { url: x, thumbUrl: x, label: 'Captura ' + (i + 1) }
-        : (x && (x.url || x.thumbUrl) ? { url: x.url || x.thumbUrl, thumbUrl: x.thumbUrl || x.url, label: x.label || x.fileName || ('Captura ' + (i + 1)) } : null))
+        ? { url: x, thumbUrl: x, label: 'Captura ' + (i + 1), isVideo: isVideoUrl(x) }
+        : (x && (x.url || x.thumbUrl) ? { url: x.url || x.thumbUrl, thumbUrl: x.thumbUrl || x.url, label: x.label || x.fileName || ('Captura ' + (i + 1)), isVideo: !!(x.isVideo || isVideoUrl(x.url, x.kind)) } : null))
       .filter(Boolean);
     if (!items.length) return false;
     if (lb) closeLightbox(true);
@@ -190,20 +200,19 @@
           <span class="fkg-lb-title">${esc(st.game.title)}</span>
           <span class="fkg-lb-count">${idx + 1} de ${items.length}</span>
         </header>
-        <div class="fkg-lb-stage">
-          <img class="fkg-lb-img" src="${esc(cur.url)}" alt="${esc(cur.label || 'Captura')}">
-        </div>
+        <div class="fkg-lb-stage"></div>
         <footer class="fkg-lb-actions">
           <button type="button" class="fkc-btn" data-lb-prev data-fx data-fx-group="lb-actions" data-fx-id="lb-prev" data-fx-hints="ok:Anterior;lbrb:Outra captura;back:Fechar">Anterior</button>
           <button type="button" class="fkc-btn fkg-lb-close-btn" data-lb-close data-fx data-fx-default data-fx-group="lb-actions" data-fx-id="lb-close" data-fx-hints="ok:Fechar;lbrb:Outra captura;back:Fechar">Fechar</button>
           <button type="button" class="fkc-btn" data-lb-next data-fx data-fx-group="lb-actions" data-fx-id="lb-next" data-fx-hints="ok:Próxima;lbrb:Outra captura;back:Fechar">Próxima</button>
         </footer>
       </div>`;
+    renderLightboxMedia(el.querySelector('.fkg-lb-stage'), cur, idx);
     lb = { el, items, idx, opener: st.engine.focused() };
     el.querySelectorAll('[data-lb-close]').forEach(b => b.addEventListener('click', () => closeLightbox()));
     el.querySelector('[data-lb-prev]').addEventListener('click', () => stepLightbox(-1));
     el.querySelector('[data-lb-next]').addEventListener('click', () => stepLightbox(1));
-    st.mountEl.appendChild(el);
+    (st.el || st.mountEl || root.document.body).appendChild(el);
     st.engine.pushLayer(el, onLightboxAction, 'game-lightbox');
     const closeBtn = el.querySelector('.fkg-lb-close-btn');
     if (closeBtn) st.engine.focus(closeBtn, 'restore');
