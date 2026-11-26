@@ -77,6 +77,24 @@
     { id: 'all', label: 'Todos os jogos', icon: 'library' }
   ];
 
+  const GRID_SORTS = [
+    { id: 'name', label: 'Nome (A–Z)' },
+    { id: 'recent', label: 'Última vez jogado' },
+    { id: 'played', label: 'Mais tempo jogado' }
+  ];
+
+  function sortGridEntries(entries, sortId, stats) {
+    const list = Array.isArray(entries) ? entries.slice() : [];
+    const stMap = stats || {};
+    if (sortId === 'recent') {
+      return list.sort((a, b) => ((stMap[b.game.id] && stMap[b.game.id].lastMs) || 0) - ((stMap[a.game.id] && stMap[a.game.id].lastMs) || 0) || byName(a.game.title, b.game.title));
+    }
+    if (sortId === 'played') {
+      return list.sort((a, b) => ((stMap[b.game.id] && stMap[b.game.id].totalSec) || 0) - ((stMap[a.game.id] && stMap[a.game.id].totalSec) || 0) || byName(a.game.title, b.game.title));
+    }
+    return list.sort((a, b) => byName(a.game.title, b.game.title));
+  }
+
   // Jogos favoritados unicos na ordem em que foram marcados como favoritos.
   function favoriteGames(platforms, favorites) {
     const favOrder = Array.isArray(favorites) ? favorites : [];
@@ -210,23 +228,29 @@
       return `<div class="fkl-empty"><p class="fkl-lead">Nenhum jogo na biblioteca ainda.</p>
         <button type="button" class="fkc-btn" data-empty-settings data-fx data-fx-group="content" data-fx-id="lib-empty" data-fx-default data-fx-hints="ok:Abrir Configurações">Abrir Configurações</button></div>`;
     }
-    return `<div class="fkl-spines" role="list" aria-label="Plataformas">${st.groups.map(gr => `
-      <div class="fkl-group" role="group" aria-label="${esc(gr.label || 'Todos os jogos')}">
-        ${gr.label ? `<p class="fkl-group-label">${esc(gr.label)}</p>` : ''}
-        <div class="fkl-group-row">${gr.items.map(p => {
-          const s30 = st.sec30[p.id] || 0;
-          const ariaSub = s30 ? `${fmtHours(s30)} em 30 dias` : `${p.games.length} ${p.games.length === 1 ? 'jogo' : 'jogos'}`;
-          const sub = s30 ? `${ico('clock')}${esc(fmtHours(s30))} em 30 dias` : `${ico('game')}${p.games.length}`;
-          const m = metaOf(p);
-          const bg = m.cardBg || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
-          return `<button type="button" class="fkl-spine${p.id === 'all' ? ' fkl-spine-all' : ''}" role="listitem" data-plat="${esc(p.id)}"
-            data-fx data-fx-group="content" data-fx-id="spine-${esc(p.id)}"${p.id === st.firstId ? ' data-fx-default' : ''}
-            data-fx-hints="ok:Abrir;ltrt:Aba;back:Ir para a barra" aria-label="${esc(nameOf(p))}, ${esc(ariaSub)}">
-            <span class="fkl-plat-cover" style="background:${esc(bg)}">${platCardVisual(p, m)}<span class="fkl-plat-count">${ico('game')}${p.games.length}</span></span>
-            <span class="fkl-spine-meta"><span class="fkl-spine-name">${esc(nameOf(p))}</span><span class="fkl-spine-sub">${sub}</span></span>
-          </button>`;
-        }).join('')}</div>
-      </div>`).join('')}</div>`;
+    const flat = [];
+    let allItem = null;
+    for (const gr of st.groups) {
+      for (const p of (gr.items || [])) {
+        if (p && (p.id === 'all' || p.isVirtualAll)) allItem = p;
+        else if (p) flat.push(p);
+      }
+    }
+    if (allItem) flat.push(allItem);
+    const defaultId = (flat[0] && flat[0].id) || st.firstId;
+    return `<div class="fkl-spines" role="list" aria-label="Plataformas"><div class="fkl-group-row fkl-spines-unified">${flat.map(p => {
+      const s30 = st.sec30[p.id] || 0;
+      const ariaSub = s30 ? `${fmtHours(s30)} em 30 dias` : `${p.games.length} ${p.games.length === 1 ? 'jogo' : 'jogos'}`;
+      const sub = s30 ? `${ico('clock')}${esc(fmtHours(s30))} em 30 dias` : `${ico('game')}${p.games.length}`;
+      const m = metaOf(p);
+      const bg = m.cardBg || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
+      return `<button type="button" class="fkl-spine${p.id === 'all' ? ' fkl-spine-all' : ''}" role="listitem" data-plat="${esc(p.id)}"
+        data-fx data-fx-group="content" data-fx-id="spine-${esc(p.id)}"${p.id === defaultId ? ' data-fx-default' : ''}
+        data-fx-hints="ok:Abrir;ltrt:Aba;back:Ir para a barra" aria-label="${esc(nameOf(p))}, ${esc(ariaSub)}">
+        <span class="fkl-plat-cover" style="background:${esc(bg)}">${platCardVisual(p, m)}<span class="fkl-plat-count">${ico('game')}${p.games.length}</span></span>
+        <span class="fkl-spine-meta"><span class="fkl-spine-name">${esc(nameOf(p))}</span><span class="fkl-spine-sub">${sub}</span></span>
+      </button>`;
+    }).join('')}</div></div>`;
   }
 
   const normAchKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -270,11 +294,16 @@
 
   function gridHtml(p, isFavView) {
     const stats = st.ctx.getGameStats() || {};
-    const entries = isFavView
+    const curSort = st.sort || 'name';
+    const rawEntries = isFavView
       ? (st.favEntries || [])
-      : (p.games || []).filter(g => g && g.kind !== 'random').slice().sort((a, b) => byName(a.title, b.title)).map(g => ({ game: g, shelf: g._realShelf || p }));
+      : (p.games || []).filter(g => g && g.kind !== 'random').map(g => ({ game: g, shelf: g._realShelf || p }));
+    const entries = (isFavView && curSort === 'name')
+      ? rawEntries.slice()
+      : sortGridEntries(rawEntries, curSort, stats);
     st.games = entries.map(e => e.game);
     st.gameShelves = entries.map(e => e.shelf);
+    const sortObj = GRID_SORTS.find(s => s.id === curSort) || GRID_SORTS[0];
     const tiles = entries.map((e, i) => {
       const g = e.game;
       const sh = e.shelf || p;
@@ -283,8 +312,8 @@
       const logo = platLogoOf(sh, g);
       const cov = realArtOf(g);
       return `<button type="button" class="fkl-tile" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir jogo;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
-        <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
+        data-fx-hints="ok:Abrir jogo;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
+        <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span><span class="fkl-ach-mini${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ico('trophy')}<span>${a.earned}/${a.total}</span>` : ''}</span></span>
       </button>`;
@@ -292,7 +321,8 @@
     const title = isFavView ? 'Favoritos' : nameOf(p);
     const platLogo = !isFavView && p.id !== 'all' ? platLogoOf(p) : '';
     const emptyText = isFavView ? 'Nenhum jogo marcado como favorito ainda.' : 'Nenhum jogo nesta plataforma.';
-    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p></div>
+    const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:Trocar ordenação;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" title="Mudar ordenação (X)">Ordenar: ${esc(sortObj.label)}</button>`;
+    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${sortBtn}</div>
       <div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}">${tiles || `<p class="fkl-lead">${emptyText}</p>`}</div>`;
   }
 
@@ -388,7 +418,24 @@
       if (es) es.addEventListener('click', () => st.ctx.openSettings && st.ctx.openSettings({}));
     }
     wrap.querySelectorAll('[data-ltab]').forEach(b => b.addEventListener('click', () => setLibTab(b.getAttribute('data-ltab'))));
+    const sortEl = wrap.querySelector('[data-lib-sort]');
+    if (sortEl) sortEl.addEventListener('click', () => cycleSort(true));
     wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections');
+  }
+
+  function cycleSort(keepSortFocus = false) {
+    if (!st) return;
+    const ids = GRID_SORTS.map(s => s.id);
+    const i = ids.indexOf(st.sort || 'name');
+    st.sort = ids[(i + 1) % ids.length];
+    render();
+    if (st.engine) {
+      if (keepSortFocus) {
+        const b = st.host && st.host.querySelector('[data-lib-sort]');
+        if (b) { st.engine.focus(b, 'restore'); return; }
+      }
+      st.engine.enterGroup('content');
+    }
   }
 
   function openGame(i) {
@@ -429,7 +476,7 @@
     const platforms = platformsOf(ctx);
     const cfg = ctx.getConfig && ctx.getConfig();
     const favs = (cfg && cfg.ui && cfg.ui.favorites) || [];
-    st = { host, ctx, engine, view: 'spines', platId: '', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, token: {} };
+    st = { host, ctx, engine, view: 'spines', platId: '', sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, token: {} };
     loadAchMap(st.token);
     host.innerHTML = '<div class="fkl"></div>';
     if (colsMod()) {
@@ -510,6 +557,10 @@
         return true;
       }
       return colsMod().handleAction(act);
+    }
+    if (act === 'x' && (st.view === 'grid' || st.view === 'favorites')) {
+      cycleSort(false);
+      return true;
     }
     if (act === 'back') {
       if (st.view === 'grid' && st.platId !== 'all') { backToSpines(); return true; }

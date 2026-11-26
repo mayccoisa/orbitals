@@ -47,7 +47,12 @@
     ach: P('M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3.5 4.5M16 6h3a3 3 0 0 1-3.5 4.5M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z'),
     back: P('M15 5l-7 7 7 7'),
     folder: P('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'),
-    check: P('M5 12.5l4.5 4.5L19 7.5')
+    check: P('M5 12.5l4.5 4.5L19 7.5'),
+    music: P('M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'),
+    mediaPrev: P('M6 5h2v14H6zM18 6l-8.5 6L18 18z', true),
+    mediaNext: P('M16 5h2v14h-2zM6 6l8.5 6L6 18z', true),
+    mixer: P('M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'),
+    download: P('M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2')
   };
 
   const TABS = [
@@ -78,6 +83,9 @@
     scanningBt: false,
     scannedDevices: [],
     audio: { volume: 60, muted: false, outputId: '', outputName: 'Padrão do Windows', outputs: [], hasMic: false, micMuted: false, micName: '' },
+    media: { active: false, status: 'Closed', playing: false, title: '', artist: '', album: '', appName: '', thumbnail: '', canPlayPause: true, canNext: true, canPrev: true },
+    sessions: [],
+    loadingMedia: false,
     bluetooth: { available: true, enabled: false, adapterName: 'Bluetooth', devices: [] },
     network: { connected: true, type: 'Rede', name: 'Conectado', wifiAvailable: false, wifiEnabled: false, airplaneMode: false },
     perf: { cpuPct: 0, ramUsedGb: 0, ramTotalGb: 0, ramPct: 0, gpuPct: null, gpuTemp: null, gpuName: '', batteryPct: null, charging: false, drives: [] },
@@ -156,6 +164,7 @@
       });
       if (data) {
         if (data.audio) sys.audio = data.audio;
+        if (data.media) sys.media = data.media;
         if (data.bluetooth) sys.bluetooth = data.bluetooth;
         if (data.network) sys.network = data.network;
         if (data.perf) sys.perf = data.perf;
@@ -238,6 +247,9 @@
       enterAch();
       return;
     }
+    if (name === 'mixer') {
+      refreshMediaAndSessions({ includeThumb: true });
+    }
     render();
     cue('open');
   }
@@ -282,6 +294,62 @@
       mbox.classList.toggle('muted', !!sys.audio.muted);
       mbox.innerHTML = `<svg viewBox="0 0 24 24">${sys.audio.muted ? ICON.volMute : ICON.vol}</svg>`;
     }
+  }
+
+  let appVolTimers = new Map();
+
+  async function refreshMediaAndSessions(opts = {}) {
+    if (!guideApi || !guideApi.getMedia) return;
+    sys.loadingMedia = true;
+    try {
+      const r = await guideApi.getMedia({ includeThumb: !!opts.includeThumb });
+      if (r) {
+        if (r.media) sys.media = r.media;
+        if (Array.isArray(r.sessions)) sys.sessions = r.sessions;
+      }
+    } catch {}
+    sys.loadingMedia = false;
+    if (open && subView !== 'ach') render();
+  }
+
+  async function sendMediaAction(action) {
+    if (!guideApi || !guideApi.mediaControl) return;
+    cue('tick', { dir: action === 'prev' ? -1 : 1 });
+    try {
+      const r = await guideApi.mediaControl(action);
+      if (r && r.media) {
+        const keepThumb = sys.media && sys.media.title === r.media.title ? sys.media.thumbnail : '';
+        sys.media = { ...r.media, thumbnail: r.media.thumbnail || keepThumb };
+      }
+      if (open && subView !== 'ach') render();
+    } catch {
+      showToast('Não foi possível controlar a mídia');
+    }
+  }
+
+  function stepAppVolume(pid, delta) {
+    const s = (sys.sessions || []).find(x => x.pid === pid);
+    if (!s) return;
+    const next = Math.max(0, Math.min(100, (Number(s.volume) || 0) + delta));
+    if (next === s.volume && !s.muted) return;
+    s.volume = next;
+    if (next > 0) s.muted = false;
+    const row = document.querySelector(`.app-vol-row[data-pid="${pid}"]`);
+    if (row) {
+      const v = s.muted ? 0 : s.volume;
+      const fill = row.querySelector('.vol-fill');
+      const thumb = row.querySelector('.vol-thumb');
+      const pct = row.querySelector('.vol-pct');
+      if (fill) fill.style.width = `${v}%`;
+      if (thumb) thumb.style.left = `${v}%`;
+      if (pct) pct.textContent = s.muted ? 'Mudo' : `${Math.round(s.volume)}%`;
+    }
+    cue('tick', { dir: delta > 0 ? 1 : -1 });
+    clearTimeout(appVolTimers.get(pid));
+    appVolTimers.set(pid, setTimeout(() => {
+      appVolTimers.delete(pid);
+      if (guideApi && guideApi.setAppVolume) guideApi.setAppVolume(pid, s.volume).catch(() => {});
+    }, 35));
   }
 
   async function triggerFpsOverlay() {
@@ -355,6 +423,31 @@
         return;
       }
 
+      if (cfg.kind === 'appVolume') {
+        const v = cfg.muted ? 0 : Math.max(0, Math.min(100, Number(cfg.volume) || 0));
+        htmlParts.push(`
+          <div class="g-item app-vol-row${isSel ? ' sel' : ''}" data-idx="${idx}" data-pid="${cfg.pid}" role="menuitem">
+            <div class="app-vol-head">
+              <span class="app-vol-name">${esc(cfg.label)}</span>
+              ${cfg.active ? '<span class="app-vol-live">Ativo</span>' : ''}
+              <span class="vol-pct">${cfg.muted ? 'Mudo' : Math.round(cfg.volume) + '%'}</span>
+            </div>
+            <div class="app-vol-bar">
+              <div class="vol-mute-box${cfg.muted ? ' muted' : ''}">
+                <svg viewBox="0 0 24 24">${cfg.muted ? ICON.volMute : ICON.vol}</svg>
+              </div>
+              <div class="vol-track">
+                <div class="vol-rail">
+                  <div class="vol-fill" style="width:${v}%"></div>
+                  <div class="vol-thumb" style="left:${v}%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `);
+        return;
+      }
+
       if (cfg.kind === 'fps') {
         const on = !!sys.fpsEnabled;
         htmlParts.push(`
@@ -391,6 +484,57 @@
 
     const addSep = () => htmlParts.push('<div class="g-sep"></div>');
     const addLabel = txt => htmlParts.push(`<div class="g-sec-label">${esc(txt)}</div>`);
+
+    const addMediaControls = (showWhenIdle = false) => {
+      const m = sys.media || {};
+      if (!m.active && !showWhenIdle) return;
+      if (m.active) {
+        htmlParts.push(`
+          <div class="media-card">
+            ${m.thumbnail
+              ? `<img class="media-thumb" src="${esc(m.thumbnail)}" alt="">`
+              : `<div class="media-thumb media-thumb-empty"><svg viewBox="0 0 24 24">${ICON.music}</svg></div>`}
+            <div class="media-meta">
+              <div class="media-app">${esc(m.appName || 'Mídia')} · ${m.playing ? 'Tocando' : 'Pausado'}</div>
+              <div class="media-title">${esc(m.title || 'Reprodução ativa')}</div>
+              ${m.artist ? `<div class="media-artist">${esc(m.artist)}</div>` : ''}
+            </div>
+          </div>
+        `);
+      }
+      addTileGrid([
+        {
+          id: 'media-prev',
+          icon: 'mediaPrev',
+          label: 'Anterior',
+          onChoose: () => sendMediaAction('prev')
+        },
+        {
+          id: 'media-playpause',
+          icon: m.playing ? 'pause' : 'resume',
+          label: m.playing ? 'Pausar' : 'Tocar',
+          active: !!m.playing,
+          onChoose: () => sendMediaAction('playPause')
+        },
+        {
+          id: 'media-next',
+          icon: 'mediaNext',
+          label: 'Próxima',
+          onChoose: () => sendMediaAction('next')
+        }
+      ], 3);
+      if (subView !== 'mixer') {
+        addRow({
+          id: 'media-open-mixer',
+          icon: 'mixer',
+          label: 'Mixer de volume por app',
+          sub: 'Ajustar volume da música separado do jogo',
+          chevron: true,
+          style: 'boxed',
+          onChoose: () => openSubView('mixer')
+        });
+      }
+    };
 
     let gridSeq = 0;
     const addTileGrid = (tiles, cols = 3) => {
@@ -678,6 +822,55 @@
         });
       }
 
+    } else if (subView === 'mixer') {
+      $('bladeTitle').textContent = 'Mídia e Mixer';
+      $('bladeSub').textContent = sys.media && sys.media.active ? (sys.media.appName || 'Mídia ativa') : 'Volume por aplicativo';
+
+      addRow({ id: 'mixer-back', icon: 'back', label: 'Voltar', style: 'boxed', onChoose: () => leaveSubView() });
+      addLabel('Controle de mídia');
+      addMediaControls(true);
+
+      addSep();
+      addLabel('Volume por aplicativo');
+      const sessions = sys.sessions || [];
+      if (sys.loadingMedia && !sessions.length) {
+        htmlParts.push('<div class="empty-msg">Lendo aplicativos com áudio…</div>');
+      } else if (!sessions.length) {
+        htmlParts.push('<div class="empty-msg">Nenhum aplicativo reproduzindo áudio no momento.</div>');
+      } else {
+        for (const s of sessions) {
+          addRow({
+            id: 'app-vol:' + s.pid,
+            kind: 'appVolume',
+            pid: s.pid,
+            label: s.name,
+            volume: s.volume,
+            muted: !!s.muted,
+            active: !!s.active,
+            onChoose: async () => {
+              if (!guideApi || !guideApi.setAppMute) return;
+              s.muted = !s.muted;
+              render();
+              try {
+                const r = await guideApi.setAppMute(s.pid, s.muted);
+                if (r && Array.isArray(r.sessions)) sys.sessions = r.sessions;
+                render();
+              } catch {
+                showToast('Não foi possível alterar o mudo do aplicativo');
+              }
+            },
+            onStep: d => stepAppVolume(s.pid, d * 5)
+          });
+        }
+      }
+      addRow({
+        id: 'mixer-refresh',
+        icon: 'restart',
+        label: 'Atualizar mídia e aplicativos',
+        style: 'boxed',
+        onChoose: () => refreshMediaAndSessions({ includeThumb: true })
+      });
+
     // ==================== MAIN TABS ====================
     } else if (activeTab === 'home') {
       $('bladeTitle').textContent = 'Início';
@@ -714,6 +907,8 @@
           },
           onStep: d => stepVolume(d * 4)
         });
+
+        addMediaControls(false);
 
         addTileGrid([
           {
@@ -780,6 +975,8 @@
           },
           onStep: d => stepVolume(d * 4)
         });
+
+        addMediaControls(false);
 
         addTileGrid([
           {
@@ -942,6 +1139,17 @@
       });
 
       addRow({
+        id: 'mixer-row',
+        icon: 'mixer',
+        label: 'Mídia e Mixer por app',
+        sub: sys.media && sys.media.active
+          ? `${sys.media.appName || 'Mídia'} · ${sys.media.title || (sys.media.playing ? 'Tocando' : 'Pausado')}`
+          : 'Spotify, YouTube Music e volume por aplicativo',
+        chevron: true,
+        onChoose: () => openSubView('mixer')
+      });
+
+      addRow({
         id: 'net-row',
         icon: 'wifi',
         label: 'Rede',
@@ -994,6 +1202,22 @@
       });
 
       if (!info.inGame) {
+        addRow({
+          id: 'music-hub-row',
+          icon: 'music',
+          label: 'Música (YouTube Music e Spotify)',
+          sub: 'Player em segundo plano, playlists e Spotify Connect',
+          chevron: true,
+          onChoose: () => close('music-hub')
+        });
+        addRow({
+          id: 'steam-downloads-row',
+          icon: 'download',
+          label: 'Downloads da Steam',
+          sub: 'Fila de downloads, atualizações e jogos não instalados',
+          chevron: true,
+          onChoose: () => close('steam-downloads')
+        });
         const up = sys.updateInfo || null;
         const hasUp = !!(up && up.hasUpdate);
         addRow({
@@ -1341,7 +1565,7 @@
     }
 
     const cur = rows[sel];
-    const isVol = cur && cur.kind === 'volume';
+    const isVol = cur && (cur.kind === 'volume' || cur.kind === 'appVolume');
     const backLbl = subView ? 'Voltar' : (info && info.inGame ? 'Continuar' : 'Fechar');
     $('foot').innerHTML =
       `<span data-b="a"><b>${glyph('ok')}</b>${isVol ? 'Mudo' : 'Confirmar'}</span>` +

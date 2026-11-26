@@ -369,6 +369,25 @@ contextBridge.exposeInMainWorld('boxshelf', {
     notificationsDismiss: o => call('fork:notifications:dismiss', o || {}),
     notificationsSetDnd: o => call('fork:notifications:setDnd', o || {}),
     onNotificationsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:notificationsChanged', h); return () => ipcRenderer.removeListener('fork:notificationsChanged', h); },
-    onSessionSummary: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:sessionSummary', h); return () => ipcRenderer.removeListener('fork:sessionSummary', h); }
+    onSessionSummary: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:sessionSummary', h); return () => ipcRenderer.removeListener('fork:sessionSummary', h); },
+    steamDownloadsState: o => call('fork:steamDownloads:state', o || {}),
+    steamDownloadsRefreshOwned: o => call('fork:steamDownloads:refreshOwned', o || {}),
+    steamDownloadsSetConfig: patch => call('fork:steamDownloads:setConfig', patch || {}),
+    steamDownloadsAction: o => call('fork:steamDownloads:action', o || {}),
+    onSteamDownloadsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:steamDownloadsChanged', h); return () => ipcRenderer.removeListener('fork:steamDownloadsChanged', h); },
+    musicState: () => call('fork:music:state'),
+    musicYtShow: bounds => call('fork:music:ytShow', bounds || {}),
+    musicYtBounds: bounds => call('fork:music:ytBounds', bounds || {}),
+    musicYtHide: () => call('fork:music:ytHide'),
+    musicYtNav: action => call('fork:music:ytNav', { action: String(action || '') }),
+    musicYtDestroy: () => call('fork:music:ytDestroy'),
+    musicSpotifySetConfig: patch => call('fork:music:spotifySetConfig', patch || {}),
+    musicSpotifyConnect: () => call('fork:music:spotifyConnect'),
+    musicSpotifyDisconnect: () => call('fork:music:spotifyDisconnect'),
+    musicSpotifyOverview: () => call('fork:music:spotifyOverview'),
+    musicSpotifySearch: query => call('fork:music:spotifySearch', { query: String(query || '') }),
+    musicSpotifyPlay: o => call('fork:music:spotifyPlay', o || {}),
+    musicSpotifyControl: o => call('fork:music:spotifyControl', o || {}),
+    onMusicChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:musicChanged', h); return () => ipcRenderer.removeListener('fork:musicChanged', h); }
   }
 });

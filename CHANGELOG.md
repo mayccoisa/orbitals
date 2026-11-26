@@ -2,13 +2,59 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
-## [1.6.11] · 2026-11-26
+## [1.8.3] · 2026-11-26
 
 ### Novas Telas de Capturas e Cofre de Saves (Memory Card) no Modo Console
 - **Tela dedicada de Capturas no Tema Console (`console-captures.js`):** substitui a galeria legada por um layout alinhado ao `guia.md` e à aba Conquistas, com faixa única de resumo (emblema, total de capturas, contador de jogos, pendentes e ações `Capturar`, `Organizar`, `Abrir pasta`, `Atualizar` e `Configurações`), filtros em uma linha (`Tudo`, `Prints`, `Vídeos`, busca inline, chip `Jogo` e `Ordenar`) e grade cinematográfica `16:9` (4 colunas em `1080p` / 3 em `768p`) com selo discreto de vídeo.
 - **Lightbox e Configurações nativos de Capturas:** visualizador de fotos e vídeos com navegação `← / →` e `LB / RB`, filmstrip inferior, abertura de pasta e exclusão com confirmação em 2 passos, além de modal de configurações (`Regras e pastas` e `Histórico / Log`) isolado pelo motor de foco.
 - **Cofre de Saves estilo Memory Card no Tema Console (`console-saves.js`):** cabeçalho em linha única com cartucho tátil de Memory Card (LED que pulsa durante gravação) e medidor segmentado de blocos, filtros por origem (`Todos`, `Consoles`, `Steam`, `Não-Steam e Locais`) e bandeja limpa em largura total com pedestais estilo PS2, tamanho/slots, **data do último backup** e slots livres pontilhados.
 - **Detalhes e gravação sob demanda ao abrir o bloco:** clicar ou pressionar `Enter` em um bloco abre o modal dedicado com `Gravar bloco agora` (barra *"Gravando bloco no Memory Card… Não desligue o console"*), `Auto-Backup`, `Abrir pasta` e lista de slots gravados com `Restaurar` (backup prévio de segurança) e `Excluir` em 2 passos.
+- **Inclui todas as novidades da v1.8.2:** Downloads da Steam, Página nativa de Música (YouTube Music + Spotify), Mixer por app no Guia, Plataformas lado a lado e ordenação na Biblioteca.
+
+## [1.8.2] · 2026-11-26
+
+### Correções em Downloads da Steam, Biblioteca e Navegação por Controle
+- **Downloads concluídos saem imediatamente da fila:** jogos recém-finalizados (`StateFlags = 4` / 100%) não ficam mais presos em *Baixando agora* quando a Steam mantém a pasta residual `steamapps/downloading/<appid>`.
+- **Capas sem imagem quebrada em Downloads e Notificações:** prioridade pela capa local no cache da Steam (`appcache/librarycache` via `bsfile://`), com fallback para `header.jpg` e placeholder vetorial limpo.
+- **Biblioteca › Plataformas em grade única lado a lado:** todas as plataformas agora aparecem lado a lado em grade contínua, com **Todos os jogos** ao final (canto direito), e o contorno branco de foco envolve apenas a capa (`.fkl-plat-cover`), deixando nome e horas limpos abaixo.
+- **Navegação `↑` sem pular prematuramente para o menu:** o motor de foco (`focus-engine.js`) agora prioriza vizinhos dentro da própria grade antes de subir para a barra superior — ao apertar `↑` em uma grade rolada, ele percorre todas as fileiras de jogos acima até o topo antes de ir ao menu.
+- **Ordenação na grade da Biblioteca:** novo botão **Ordenar** no cabeçalho da plataforma (e atalho `X` no controle/teclado) alternando entre **Nome (A–Z)**, **Última vez jogado** e **Mais tempo jogado**.
+- **Mais jogados no Perfil mais compacto:** a grade de *Mais jogados do ano* agora exibe **9 jogos lado a lado** (7 em telas menores) com capas menores e mais proporcionais.
+- **Lightbox de Capturas redesenhado em tela cheia imersiva:** visual cinema coeso com o Tema Console (`#0d0e11`, `#f3efe8`, botões pílula limpos, palco 70vh, tira de miniaturas sem barra de rolagem e destaque creme oficial).
+
+## [1.8.1] · 2026-11-26
+
+### Entrega Consolidada · Nova Tela de Conquistas (Heroic Frame 100%) + Capas Unificadas
+- **Nova tela dedicada de Conquistas no Modo Console (`console-achievements.js`):** layout centralizado sem sidebar duplicada, faixa de resumo unificada com emblema de troféu, 4 cards de raridade e ações só ícone (*Sincronizar* e *Configurações*), barra de filtros em 1 linha (`Todos os jogos`, `Em progresso`, `100% concluídos`, busca, *Plataforma* e *Ordenar*), linhas em 4 colunas com troféus centralizados e barra compacta com ícone de conquista.
+- ***Heroic Frame* animado nos jogos 100% (Platina):** moldura metálica iridescente na capa com medalhão de estrela, brilho metálico no topo do card e selo `Platina · 100%` (respeitando `perf-low`, `perf-handheld` e `reduce-motion`).
+- **Capas unificadas entre Biblioteca e Conquistas:** fallback por título normalizado (`normKey`), cascata completa de arte (`front → hero → manual → bg → shots → icon`) e leitura assíncrona do cache local do Steam (`appcache/librarycache`).
+- **Inclui todas as novidades da v1.8.0:** Página nativa de Música (YouTube Music + Spotify PKCE), Mixer no Guia e Central de Downloads da Steam.
+
+## [1.8.0] · 2026-11-26
+
+### Página Nativa de Música (YouTube Music + Spotify)
+- **YouTube Music integrado em segundo plano:** nova página dedicada **Música** (acessível pelo ícone na barra superior nos temas **Console** e **Padrão**, e pelo **System Guide**) com o player oficial do YouTube Music embutido em `WebContentsView` isolado (`persist:orbitals-ytmusic`, sem Widevine). Ao sair da tela ou abrir um jogo, a música continua tocando continuamente em segundo plano, com botão **Encerrar player** para liberar memória quando desejar.
+- **Spotify 100% nativo no padrão `guia.md`:** conexão via **OAuth2 PKCE** (tokens criptografados via `safeStorage`), cartão *Tocando agora*, controles de reprodução, seletor de dispositivos **Spotify Connect**, busca rápida, grade de **Suas playlists** e lista de **Músicas curtidas** navegáveis pelo controle (`LT / RT` entre abas).
+- **Atalho direto de Mixer no Guia:** quando há música tocando, a aba *Início* do Menu Guia agora exibe o atalho **Mixer de volume por app** logo abaixo de *Anterior / Pausar / Próxima*, permitindo equilibrar música e jogo em 1 toque sem trocar de aba.
+- **Inclui todas as melhorias da v1.6.10:** nova tela dedicada de Conquistas no Tema Console com *Heroic Frame* animado nos jogos 100% e resolução unificada de capas.
+
+## [1.7.1] · 2026-11-26
+
+### Página Nativa de Downloads da Steam e Barra de Progresso Estável
+- **De modal para página nativa:** **Downloads da Steam** agora abre como uma página completa integrada à casca do **Tema Console** (com navegação pelo motor de foco e troca de abas por `LT / RT`) e dentro do conteúdo principal no **Tema Padrão**.
+- **Alinhamento ao padrão visual (`guia.md`):** aplicada a escala tipográfica `--fkc-*`, pesos até `600`, `tabular-nums`, paleta creme/escura oficial do Tema Console e remoção de estilos fora do padrão.
+- **Barra de progresso contínua e sem sumir:** leitura resiliente de `appmanifest_*.acf` (protegida contra escritas atômicas temporariamente vazias da Steam), detecção da pasta `steamapps/downloading/<appid>`, poller de 1,5 s durante downloads ativos e atualização *in-place* da barra e velocidade sem reconstruir o DOM nem perder o foco.
+
+## [1.7.0] · 2026-11-26
+
+### Mídia Universal e Mixer por Aplicativo no System Guide
+- **Controle universal de mídia (WinRT SMTC):** o System Guide agora detecta automaticamente músicas tocando em segundo plano (Spotify, YouTube Music, navegadores, etc.) e exibe o cartão **Tocando agora** na aba *Início* (tanto na Home quanto por cima de jogos em tela cheia), com botões **Anterior**, **Pausar/Tocar** e **Próxima** controláveis por controle, teclado ou mouse.
+- **Mixer de volume individual por aplicativo (WASAPI):** nova subview **Mídia e Mixer** em *Configurações → Mídia e Mixer por app* que lista os aplicativos com áudio ativo no Windows e permite ajustar o volume individual (`← / →`) ou silenciar cada app separadamente (`A / Enter`) — ideal para equilibrar música e jogo sem sair da tela.
+
+### Central de Downloads, Atualizações e Biblioteca Steam
+- **Monitoramento em tempo real da Steam:** leitura assíncrona de `appmanifest_*.acf` e `logs/content_log.txt` com taxa em MB/s, barras de progresso de download/gravação, lista de pausados, atualizações pendentes e notificação nativa ao concluir.
+- **Biblioteca completa da conta Steam (jogos não instalados):** nova aba **Não instalados** na modal *Downloads da Steam* (via Steam Web API Key opcional, guardada criptografada via `safeStorage`, usando o `SteamID64` detectado automaticamente) para filtrar e disparar instalação (`steam://install/<appid>`) sem sair do Orbitals.
+- **Acesso nos dois temas, no Guide e nas capas:** botão com contador na barra superior nos temas **Console** e **Padrão**, atalho no **System Guide** e badges de progresso/atualização diretamente sobre as capas dos jogos na Biblioteca.
 
 ## [1.6.10] · 2026-11-26
 

@@ -1,0 +1,342 @@
+/* [FORK] Página nativa de Downloads da Steam — segue guia.md (tokens --fkc-*, peso máx 600, tabular-nums) */
+.fkdl-page {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 32px 28px;
+  overflow: hidden;
+}
+#forkHub.fkc-root .fkdl-page.is-console {
+  padding: calc(16 * var(--fkc-u)) var(--fkc-gutter) calc(28 * var(--fkc-u));
+  gap: calc(20 * var(--fkc-u));
+  font-family: var(--fkc-font);
+  color: var(--fkc-ink);
+}
+
+.fkdl-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: none;
+}
+.fkdl-page-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.fkdl-page-title-wrap svg {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: var(--fkc-ink, #f3efe8);
+}
+.fkdl-page-title {
+  margin: 0;
+  font-size: var(--fkc-h2, 26px);
+  font-weight: 600;
+  line-height: 1.15;
+}
+.fkdl-page-sub {
+  margin: 4px 0 0;
+  font-size: var(--fkc-body, 14px);
+  font-weight: 400;
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.72));
+}
+.fkdl-page-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+/* Abas de nível 2 */
+.fkdl-tabs-std {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.fkdl-tabs-std .fkl-tab {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(243, 239, 232, 0.78);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.fkdl-tabs-std .fkl-tab.sel {
+  background: #f3efe8;
+  color: #14151a;
+  border-color: #f3efe8;
+  font-weight: 600;
+}
+
+.fkdl-banner {
+  flex: none;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(243, 239, 232, 0.08);
+  border: 1px solid rgba(243, 239, 232, 0.16);
+  font-size: var(--fkc-body, 14px);
+  color: var(--fkc-ink, #f3efe8);
+}
+
+.fkdl-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 4px 16px;
+}
+
+.fkdl-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+.fkdl-sec-head h2 {
+  margin: 0;
+  font-size: var(--fkc-h3, 20px);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.fkdl-speed {
+  font-size: var(--fkc-body, 14px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fkc-ink, #f3efe8);
+}
+
+.fkdl-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--fkc-surface, rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(243, 239, 232, 0.08);
+}
+.fkdl-row-active {
+  border-color: rgba(243, 239, 232, 0.24);
+}
+.fkdl-cover {
+  width: 52px;
+  height: 74px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: none;
+  background: rgba(243, 239, 232, 0.06);
+}
+.fkdl-cover-fallback {
+  display: grid;
+  place-items: center;
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.55));
+}
+.fkdl-cover-fallback svg { width: 22px; height: 22px; }
+.fkdl-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fkdl-title-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fkdl-title {
+  font-size: var(--fkc-label, 17px);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fkdl-pct {
+  font-size: var(--fkc-label, 17px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.fkdl-meta {
+  font-size: var(--fkc-body, 14px);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.72));
+}
+.fkdl-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(243, 239, 232, 0.14);
+  overflow: hidden;
+  margin-top: 2px;
+}
+.fkdl-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--fkc-ink, #f3efe8);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.fkdl-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.fkdl-btn-primary {
+  background: var(--fkc-sel-bg, #f3efe8) !important;
+  color: var(--fkc-sel-ink, #14151a) !important;
+  font-weight: 600 !important;
+}
+
+/* No tema Padrão, estiliza .fkc-btn localmente */
+.fkdl-page.is-std .fkc-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3efe8;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.fkdl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fkdl-search {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(243, 239, 232, 0.16);
+  background: var(--fkc-surface, rgba(255, 255, 255, 0.06));
+  color: var(--fkc-ink, #f3efe8);
+  font-family: inherit;
+  font-size: var(--fkc-body, 14px);
+  font-weight: 400;
+}
+
+.fkdl-empty {
+  padding: 36px 24px;
+  border-radius: 16px;
+  background: var(--fkc-surface, rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(243, 239, 232, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.fkdl-empty-title {
+  margin: 0;
+  font-size: var(--fkc-h3, 20px);
+  font-weight: 600;
+}
+.fkdl-empty p {
+  margin: 0;
+  max-width: 62ch;
+  line-height: 1.45;
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.74));
+}
+.fkdl-empty-acts {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.fkdl-cfg {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 720px;
+}
+.fkdl-cfg-card {
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--fkc-surface, rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(243, 239, 232, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fkc-body, 14px);
+}
+.fkdl-cfg-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.fkdl-cfg-row strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fkdl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fkc-body, 14px);
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.78));
+}
+.fkdl-field input {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(243, 239, 232, 0.16);
+  background: var(--fkc-surface, rgba(255, 255, 255, 0.06));
+  color: var(--fkc-ink, #f3efe8);
+  font-family: inherit;
+  font-size: var(--fkc-body, 14px);
+  font-weight: 400;
+}
+.fkdl-cfg-acts {
+  display: flex;
+  gap: 10px;
+}
+.fkdl-help, .fkdl-foot-note {
+  margin: 0;
+  max-width: 66ch;
+  line-height: 1.45;
+  font-size: var(--fkc-caption, 12.5px);
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.68));
+}
+
+/* Badge discreto sobre capas da Biblioteca (peso máx 600, tabular-nums) */
+.fkdl-card-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: var(--fkc-caption, 12px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(20, 21, 26, 0.86);
+  color: #f3efe8;
+  border: 1px solid rgba(243, 239, 232, 0.28);
+}
+.fkdl-card-badge.is-dl {
+  background: #f3efe8;
+  color: #14151a;
+  border-color: #f3efe8;
+}
+
+[data-fk-steam-dl-btn] { position: relative; }

@@ -193,6 +193,62 @@ public interface IPropertyStore {
   int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
 }
 
+[Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IAudioSessionManager2 {
+  int GetAudioSessionControl(IntPtr AudioSessionGuid, uint StreamFlags, out IntPtr SessionControl);
+  int GetSimpleAudioVolume(IntPtr AudioSessionGuid, uint StreamFlags, out IntPtr AudioVolume);
+  int GetSessionEnumerator(out IAudioSessionEnumerator SessionEnum);
+  int RegisterSessionNotification(IntPtr SessionNotification);
+  int UnregisterSessionNotification(IntPtr SessionNotification);
+  int RegisterDuckNotification(string sessionID, IntPtr duckNotification);
+  int UnregisterDuckNotification(IntPtr duckNotification);
+}
+
+[Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IAudioSessionEnumerator {
+  int GetCount(out int SessionCount);
+  int GetSession(int SessionCount, out IAudioSessionControl Session);
+}
+
+[Guid("F4B1A599-7266-4319-A8CA-E70ACB11E8CD"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IAudioSessionControl {
+  int GetState(out int pRetVal);
+  int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+  int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+  int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+  int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+  int GetGroupingParam(out Guid pRetVal);
+  int SetGroupingParam(ref Guid Override, ref Guid EventContext);
+  int RegisterAudioSessionNotification(IntPtr NewNotifications);
+  int UnregisterAudioSessionNotification(IntPtr NewNotifications);
+}
+
+[Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IAudioSessionControl2 {
+  int GetState(out int pRetVal);
+  int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+  int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+  int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+  int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string Value, ref Guid EventContext);
+  int GetGroupingParam(out Guid pRetVal);
+  int SetGroupingParam(ref Guid Override, ref Guid EventContext);
+  int RegisterAudioSessionNotification(IntPtr NewNotifications);
+  int UnregisterAudioSessionNotification(IntPtr NewNotifications);
+  int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+  int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string pRetVal);
+  int GetProcessId(out uint pRetVal);
+  int IsSystemSoundsSession();
+  int SetDuckingPreference(bool optOut);
+}
+
+[Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ISimpleAudioVolume {
+  int SetMasterVolume(float fLevel, ref Guid EventContext);
+  int GetMasterVolume(out float pfLevel);
+  int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, ref Guid EventContext);
+  int GetMute(out bool pbMute);
+}
+
 public static class SysGuideNative {
   [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT pvar);
   [DllImport("user32.dll")] static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
@@ -409,6 +465,166 @@ public static class SysGuideNative {
     } catch { return false; }
   }
 
+  static string FriendlyProcName(int pid, string displayName) {
+    if (!string.IsNullOrEmpty(displayName) && !displayName.StartsWith("@") && !displayName.StartsWith("%")) {
+      return displayName.Trim();
+    }
+    try {
+      Process p = Process.GetProcessById(pid);
+      if (p != null) {
+        string pn = (p.ProcessName ?? "").Trim();
+        if (pn.Length > 0) {
+          string low = pn.ToLowerInvariant();
+          if (low == "spotify") return "Spotify";
+          if (low == "chrome") return "Google Chrome";
+          if (low == "msedge") return "Microsoft Edge";
+          if (low == "firefox") return "Firefox";
+          if (low == "brave") return "Brave";
+          if (low == "opera") return "Opera";
+          if (low == "discord" || low == "discordptb" || low == "discordcanary") return "Discord";
+          if (low == "vlc") return "VLC";
+          if (low == "steamwebhelper") return "Steam";
+          return char.ToUpperInvariant(pn[0]) + (pn.Length > 1 ? pn.Substring(1) : "");
+        }
+      }
+    } catch { }
+    return "App #" + pid;
+  }
+
+  public static List<string[]> ListAudioSessions() {
+    List<string[]> list = new List<string[]>();
+    Dictionary<int, int> seenPid = new Dictionary<int, int>();
+    try {
+      IMMDeviceEnumerator en = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+      IMMDevice defOut;
+      if (en.GetDefaultAudioEndpoint(0, 1, out defOut) != 0 || defOut == null) return list;
+      Guid iidMgr = typeof(IAudioSessionManager2).GUID;
+      object oMgr;
+      if (defOut.Activate(ref iidMgr, 23, IntPtr.Zero, out oMgr) != 0 || oMgr == null) return list;
+      IAudioSessionManager2 mgr = (IAudioSessionManager2)oMgr;
+      IAudioSessionEnumerator sEnum;
+      if (mgr.GetSessionEnumerator(out sEnum) != 0 || sEnum == null) return list;
+      int count;
+      if (sEnum.GetCount(out count) != 0) return list;
+      for (int i = 0; i < count; i++) {
+        IAudioSessionControl ctrl;
+        if (sEnum.GetSession(i, out ctrl) != 0 || ctrl == null) continue;
+        int state = 0;
+        ctrl.GetState(out state);
+        if (state == 2) continue; // Expired
+        IAudioSessionControl2 ctrl2 = ctrl as IAudioSessionControl2;
+        if (ctrl2 == null) continue;
+        if (ctrl2.IsSystemSoundsSession() == 0) continue;
+        uint upid = 0;
+        ctrl2.GetProcessId(out upid);
+        int pid = (int)upid;
+        if (pid <= 0) continue;
+        ISimpleAudioVolume sav = ctrl as ISimpleAudioVolume;
+        if (sav == null) continue;
+        float vol = 1f;
+        bool muted = false;
+        sav.GetMasterVolume(out vol);
+        sav.GetMute(out muted);
+        int pct = (int)Math.Round(vol * 100f);
+        if (pct < 0) pct = 0; if (pct > 100) pct = 100;
+        string dname = "";
+        try { ctrl.GetDisplayName(out dname); } catch { }
+        string name = FriendlyProcName(pid, dname);
+        if (seenPid.ContainsKey(pid)) {
+          int idx = seenPid[pid];
+          if (state == 1) list[idx][4] = "1";
+          continue;
+        }
+        seenPid[pid] = list.Count;
+        list.Add(new string[] {
+          pid.ToString(),
+          name,
+          pct.ToString(),
+          muted ? "1" : "0",
+          state == 1 ? "1" : "0"
+        });
+      }
+    } catch { }
+    return list;
+  }
+
+  public static bool SetAppVolume(int pid, int pct) {
+    if (pid <= 0) return false;
+    if (pct < 0) pct = 0; if (pct > 100) pct = 100;
+    bool ok = false;
+    try {
+      IMMDeviceEnumerator en = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+      IMMDevice defOut;
+      if (en.GetDefaultAudioEndpoint(0, 1, out defOut) != 0 || defOut == null) return false;
+      Guid iidMgr = typeof(IAudioSessionManager2).GUID;
+      object oMgr;
+      if (defOut.Activate(ref iidMgr, 23, IntPtr.Zero, out oMgr) != 0 || oMgr == null) return false;
+      IAudioSessionManager2 mgr = (IAudioSessionManager2)oMgr;
+      IAudioSessionEnumerator sEnum;
+      if (mgr.GetSessionEnumerator(out sEnum) != 0 || sEnum == null) return false;
+      int count;
+      if (sEnum.GetCount(out count) != 0) return false;
+      Guid ctx = Guid.Empty;
+      for (int i = 0; i < count; i++) {
+        IAudioSessionControl ctrl;
+        if (sEnum.GetSession(i, out ctrl) != 0 || ctrl == null) continue;
+        IAudioSessionControl2 ctrl2 = ctrl as IAudioSessionControl2;
+        if (ctrl2 == null) continue;
+        uint upid = 0;
+        ctrl2.GetProcessId(out upid);
+        if ((int)upid != pid) continue;
+        ISimpleAudioVolume sav = ctrl as ISimpleAudioVolume;
+        if (sav == null) continue;
+        if (sav.SetMasterVolume((float)pct / 100f, ref ctx) == 0) {
+          if (pct > 0) sav.SetMute(false, ref ctx);
+          ok = true;
+        }
+      }
+    } catch { }
+    return ok;
+  }
+
+  public static bool SetAppMute(int pid, bool mute) {
+    if (pid <= 0) return false;
+    bool ok = false;
+    try {
+      IMMDeviceEnumerator en = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
+      IMMDevice defOut;
+      if (en.GetDefaultAudioEndpoint(0, 1, out defOut) != 0 || defOut == null) return false;
+      Guid iidMgr = typeof(IAudioSessionManager2).GUID;
+      object oMgr;
+      if (defOut.Activate(ref iidMgr, 23, IntPtr.Zero, out oMgr) != 0 || oMgr == null) return false;
+      IAudioSessionManager2 mgr = (IAudioSessionManager2)oMgr;
+      IAudioSessionEnumerator sEnum;
+      if (mgr.GetSessionEnumerator(out sEnum) != 0 || sEnum == null) return false;
+      int count;
+      if (sEnum.GetCount(out count) != 0) return false;
+      Guid ctx = Guid.Empty;
+      for (int i = 0; i < count; i++) {
+        IAudioSessionControl ctrl;
+        if (sEnum.GetSession(i, out ctrl) != 0 || ctrl == null) continue;
+        IAudioSessionControl2 ctrl2 = ctrl as IAudioSessionControl2;
+        if (ctrl2 == null) continue;
+        uint upid = 0;
+        ctrl2.GetProcessId(out upid);
+        if ((int)upid != pid) continue;
+        ISimpleAudioVolume sav = ctrl as ISimpleAudioVolume;
+        if (sav == null) continue;
+        if (sav.SetMute(mute, ref ctx) == 0) ok = true;
+      }
+    } catch { }
+    return ok;
+  }
+
+  public static bool SendMediaKey(ushort vk) {
+    try {
+      uint s = SendOneKey(vk, false);
+      System.Threading.Thread.Sleep(25);
+      s += SendOneKey(vk, true);
+      return s > 0;
+    } catch { return false; }
+  }
+
   // Triggers Windows KSPROPERTY_ONESHOT_RECONNECT (0) or DISCONNECT (1) on Bluetooth audio topology + BluetoothSetServiceState
   public static bool ToggleBtConnection(string macHex12, bool connect) {
     if (string.IsNullOrEmpty(macHex12)) return false;
@@ -601,6 +817,136 @@ function Await-WinRt($WinRtTask, $ResultType, $TimeoutMs = 5000) {
 [Windows.Devices.Enumeration.DevicePairingResult,Windows.Devices.Enumeration,ContentType=WindowsRuntime] | Out-Null
 [Windows.Devices.Bluetooth.BluetoothDevice,Windows.Devices.Bluetooth,ContentType=WindowsRuntime] | Out-Null
 [Windows.Devices.Bluetooth.BluetoothLEDevice,Windows.Devices.Bluetooth,ContentType=WindowsRuntime] | Out-Null
+[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime] | Out-Null
+[Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime] | Out-Null
+
+function Format-MediaAppName($aumid) {
+  $s = ([string]$aumid).Trim()
+  if (-not $s) { return 'Mídia' }
+  $low = $s.ToLowerInvariant()
+  if ($low -match 'spotify') { return 'Spotify' }
+  if ($low -match 'youtubemusic|ytmusic|music\.youtube') { return 'YouTube Music' }
+  if ($low -match 'chrome') { return 'Chrome' }
+  if ($low -match 'msedge|edge') { return 'Edge' }
+  if ($low -match 'firefox') { return 'Firefox' }
+  if ($low -match 'brave') { return 'Brave' }
+  if ($low -match 'opera') { return 'Opera' }
+  if ($low -match 'apple.*music|itunes') { return 'Apple Music' }
+  if ($low -match 'vlc') { return 'VLC' }
+  if ($low -match 'discord') { return 'Discord' }
+  $leaf = $s.Split('!')[0].Split('\')[-1] -replace '\.exe$',''
+  if ($leaf.Length -gt 24) { $leaf = $leaf.Substring(0, 24) }
+  return $(if ($leaf) { $leaf } else { 'Mídia' })
+}
+
+function Get-SmtsSession {
+  try {
+    $mgr = Await-WinRt ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]) 1500
+    if (-not $mgr) { return $null }
+    $cur = $mgr.GetCurrentSession()
+    if ($cur) {
+      $pi = $cur.GetPlaybackInfo()
+      if ($pi -and [string]$pi.PlaybackStatus -eq 'Playing') { return $cur }
+    }
+    $all = $mgr.GetSessions()
+    if ($all) {
+      foreach ($s in $all) {
+        try {
+          $pi = $s.GetPlaybackInfo()
+          if ($pi -and [string]$pi.PlaybackStatus -eq 'Playing') { return $s }
+        } catch {}
+      }
+      if ($cur) { return $cur }
+      foreach ($s in $all) { return $s }
+    }
+    return $cur
+  } catch { return $null }
+}
+
+function Get-MediaInfo($includeThumb = $false) {
+  $empty = @{
+    active = $false; status = 'Closed'; playing = $false
+    title = ''; artist = ''; album = ''; appId = ''; appName = ''
+    canPlayPause = $false; canNext = $false; canPrev = $false; thumbnail = ''
+  }
+  try {
+    $sess = Get-SmtsSession
+    if (-not $sess) { return $empty }
+    $props = Await-WinRt ($sess.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties]) 1200
+    $pi = $sess.GetPlaybackInfo()
+    $status = $(if ($pi) { [string]$pi.PlaybackStatus } else { 'Closed' })
+    $title = $(if ($props -and $props.Title) { [string]$props.Title } else { '' })
+    $artist = $(if ($props -and $props.Artist) { [string]$props.Artist } else { '' })
+    $album = $(if ($props -and $props.AlbumTitle) { [string]$props.AlbumTitle } else { '' })
+    $appId = [string]$sess.SourceAppUserModelId
+    $ctrls = $(if ($pi) { $pi.Controls } else { $null })
+    $thumb = ''
+    if ($includeThumb -and $props -and $props.Thumbnail) {
+      try {
+        $stream = Await-WinRt ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]) 600
+        if ($stream -and $stream.Size -gt 0 -and $stream.Size -le 131072) {
+          $sz = [uint32]$stream.Size
+          $reader = [Windows.Storage.Streams.DataReader]::new($stream.GetInputStreamAt(0))
+          $null = Await-WinRt ($reader.LoadAsync($sz)) ([uint32]) 600
+          $bytes = New-Object byte[] $sz
+          $reader.ReadBytes($bytes)
+          $ct = [string]$stream.ContentType
+          if (-not $ct -or $ct -notmatch '^image/(png|jpeg|jpg|webp)$') { $ct = 'image/jpeg' }
+          $thumb = "data:$ct;base64," + [Convert]::ToBase64String($bytes)
+          $reader.Dispose()
+        }
+        if ($stream) { $stream.Dispose() }
+      } catch {}
+    }
+    return @{
+      active = ($title.Length -gt 0 -or $status -eq 'Playing' -or $status -eq 'Paused')
+      status = $status
+      playing = ($status -eq 'Playing')
+      title = $title
+      artist = $artist
+      album = $album
+      appId = $appId
+      appName = (Format-MediaAppName $appId)
+      canPlayPause = $(if ($ctrls) { [bool]$ctrls.IsPlayPauseToggleEnabled } else { $true })
+      canNext = $(if ($ctrls) { [bool]$ctrls.IsNextEnabled } else { $true })
+      canPrev = $(if ($ctrls) { [bool]$ctrls.IsPreviousEnabled } else { $true })
+      thumbnail = $thumb
+    }
+  } catch { return $empty }
+}
+
+function Invoke-MediaControl($action) {
+  $ok = $false
+  try {
+    $sess = Get-SmtsSession
+    if ($sess) {
+      if ($action -eq 'playPause') { $ok = [bool](Await-WinRt ($sess.TryTogglePlayPauseAsync()) ([bool]) 1200) }
+      elseif ($action -eq 'next') { $ok = [bool](Await-WinRt ($sess.TrySkipNextAsync()) ([bool]) 1200) }
+      elseif ($action -eq 'prev') { $ok = [bool](Await-WinRt ($sess.TrySkipPreviousAsync()) ([bool]) 1200) }
+    }
+  } catch {}
+  if (-not $ok) {
+    if ($action -eq 'playPause') { $ok = [SysGuideNative]::SendMediaKey([uint16]0xB3) }
+    elseif ($action -eq 'next') { $ok = [SysGuideNative]::SendMediaKey([uint16]0xB0) }
+    elseif ($action -eq 'prev') { $ok = [SysGuideNative]::SendMediaKey([uint16]0xB1) }
+  }
+  return $ok
+}
+
+function Get-AudioSessions {
+  $raw = [SysGuideNative]::ListAudioSessions()
+  $out = @()
+  foreach ($s in $raw) {
+    $out += @{
+      pid = [int]$s[0]
+      name = [string]$s[1]
+      volume = [int]$s[2]
+      muted = ($s[3] -eq '1')
+      active = ($s[4] -eq '1')
+    }
+  }
+  return @($out | Sort-Object @{Expression={ -not $_.active }}, @{Expression={ $_.name }})
+}
 
 function Get-AudioInfo {
   $muted = $false; $outId = ''; $outName = ''; $hasMic = $false; $micMuted = $false; $micName = ''
@@ -910,8 +1256,10 @@ while ($true) {
         $net = Get-NetInfo $radios
         $btDevs = $(if ($req.skipBtDevices) { @() } else { Get-BtDevices $radios.btOn })
         $perf = $(if ($req.includePerf) { Get-PerfInfo } else { $null })
+        $media = Get-MediaInfo $false
         $res = @{
           audio = $audio
+          media = $media
           bluetooth = @{
             available = [bool]$radios.btAvail
             enabled = [bool]$radios.btOn
@@ -921,6 +1269,29 @@ while ($true) {
           network = $net
           perf = $perf
         }
+      }
+      'media' {
+        $res = @{
+          media = (Get-MediaInfo ([bool]$req.includeThumb))
+          sessions = (Get-AudioSessions)
+        }
+      }
+      'mediaControl' {
+        $act = [string]$req.action
+        $ok = Invoke-MediaControl $act
+        Start-Sleep -Milliseconds 140
+        $res = @{ ok = $ok; media = (Get-MediaInfo $false) }
+      }
+      'audioSessions' {
+        $res = @{ sessions = (Get-AudioSessions) }
+      }
+      'setAppVolume' {
+        $ok = [SysGuideNative]::SetAppVolume([int]$req.pid, [int]$req.volume)
+        $res = @{ ok = $ok; sessions = (Get-AudioSessions) }
+      }
+      'setAppMute' {
+        $ok = [SysGuideNative]::SetAppMute([int]$req.pid, [bool]$req.muted)
+        $res = @{ ok = $ok; sessions = (Get-AudioSessions) }
       }
       'audio' {
         $res = Get-AudioInfo
@@ -1259,12 +1630,17 @@ function createSystemGuideManager(opts = {}) {
   function mockFallback(cmd) {
     const empty = {
       audio: { volume: 50, muted: false, outputId: '', outputName: 'Padrão', outputs: [], hasMic: false, micMuted: false, micName: '' },
+      media: normalizeMediaState(null),
+      sessions: [],
       bluetooth: { available: false, enabled: false, adapterName: 'Bluetooth', devices: [] },
       network: { connected: true, type: 'Ethernet', name: 'Rede', wifiAvailable: false, wifiEnabled: false, airplaneMode: false },
       perf: { cpuPct: 0, ramUsedGb: 0, ramTotalGb: 0, ramPct: 0, gpuPct: null, gpuTemp: null, gpuName: '', batteryPct: null, charging: false, drives: [] }
     };
     if (cmd === 'perf') return empty.perf;
     if (cmd === 'audio') return empty.audio;
+    if (cmd === 'media') return { media: empty.media, sessions: [] };
+    if (cmd === 'mediaControl') return { ok: false, media: empty.media };
+    if (cmd === 'audioSessions' || cmd === 'setAppVolume' || cmd === 'setAppMute') return { ok: false, sessions: [] };
     return empty;
   }
 
@@ -1279,6 +1655,9 @@ function createSystemGuideManager(opts = {}) {
       d.audio.volume = Math.max(0, Math.min(100, Math.round(Number(d.audio.volume) || 0)));
       d.audio.muted = !!d.audio.muted;
       d.audio.outputs = toArr(d.audio.outputs);
+    }
+    if ('media' in d) {
+      d.media = normalizeMediaState(d.media);
     }
     if (d.bluetooth && typeof d.bluetooth === 'object') {
       d.bluetooth.available = !!d.bluetooth.available;
@@ -1378,6 +1757,43 @@ function createSystemGuideManager(opts = {}) {
     return callWorker('perf', {}, 5000);
   }
 
+  async function getMedia(options = {}) {
+    const r = await callWorker('media', { includeThumb: !!options.includeThumb }, 4500);
+    const media = normalizeMediaState(r && r.media);
+    const sessions = normalizeAudioSessions(r && r.sessions);
+    if (lastStateCache) lastStateCache.media = media;
+    return { media, sessions };
+  }
+
+  async function mediaControl(action) {
+    const act = String(action || '').trim();
+    if (!MEDIA_ACTIONS.has(act)) throw new Error('Ação de mídia inválida.');
+    const r = await callWorker('mediaControl', { action: act }, 4000);
+    const media = normalizeMediaState(r && r.media);
+    if (lastStateCache) lastStateCache.media = media;
+    return { ok: !!(r && r.ok), media };
+  }
+
+  async function getAudioSessions() {
+    const r = await callWorker('audioSessions', {}, 4000);
+    return { sessions: normalizeAudioSessions(r && r.sessions) };
+  }
+
+  async function setAppVolume(pid, volume) {
+    const p = Math.round(Number(pid) || 0);
+    if (!Number.isInteger(p) || p <= 0) throw new Error('PID de aplicativo inválido.');
+    const v = Math.max(0, Math.min(100, Math.round(Number(volume) || 0)));
+    const r = await callWorker('setAppVolume', { pid: p, volume: v }, 3500);
+    return { ok: !!(r && r.ok), sessions: normalizeAudioSessions(r && r.sessions) };
+  }
+
+  async function setAppMute(pid, muted) {
+    const p = Math.round(Number(pid) || 0);
+    if (!Number.isInteger(p) || p <= 0) throw new Error('PID de aplicativo inválido.');
+    const r = await callWorker('setAppMute', { pid: p, muted: !!muted }, 3500);
+    return { ok: !!(r && r.ok), sessions: normalizeAudioSessions(r && r.sessions) };
+  }
+
   let fpsEnabled = false;
 
   async function triggerFpsHotkey(customSpec) {
@@ -1448,6 +1864,11 @@ function createSystemGuideManager(opts = {}) {
     setWifiEnabled,
     setAirplaneMode,
     getPerf,
+    getMedia,
+    mediaControl,
+    getAudioSessions,
+    setAppVolume,
+    setAppMute,
     triggerFpsHotkey,
     showTouchKeyboard,
     prewarm,
@@ -1455,4 +1876,62 @@ function createSystemGuideManager(opts = {}) {
   };
 }
 
-module.exports = { createSystemGuideManager, DEFAULT_CONFIG, GUIDE_HOTKEY_PRESETS, normalizeGuideHotkey };
+const MEDIA_ACTIONS = new Set(['playPause', 'next', 'prev']);
+
+function normalizeMediaState(raw) {
+  const m = raw && typeof raw === 'object' ? raw : {};
+  const status = String(m.status || 'Closed').slice(0, 32);
+  const title = String(m.title || '').trim().slice(0, 180);
+  const artist = String(m.artist || '').trim().slice(0, 140);
+  const album = String(m.album || '').trim().slice(0, 140);
+  const appId = String(m.appId || '').trim().slice(0, 180);
+  const appName = String(m.appName || '').trim().slice(0, 60);
+  const thumbRaw = String(m.thumbnail || '');
+  const thumbnail = /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(thumbRaw) && thumbRaw.length <= 200000 ? thumbRaw : '';
+  const playing = status === 'Playing' || !!m.playing;
+  const active = !!(m.active || title || playing || status === 'Paused');
+  return {
+    active,
+    status,
+    playing,
+    title,
+    artist,
+    album,
+    appId,
+    appName: appName || (active ? 'Mídia' : ''),
+    canPlayPause: m.canPlayPause !== false,
+    canNext: m.canNext !== false,
+    canPrev: m.canPrev !== false,
+    thumbnail
+  };
+}
+
+function normalizeAudioSessions(raw) {
+  const arr = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? [raw] : []);
+  const out = [];
+  const seen = new Set();
+  for (const item of arr) {
+    if (!item || typeof item !== 'object') continue;
+    const pid = Math.round(Number(item.pid) || 0);
+    if (pid <= 0 || seen.has(pid)) continue;
+    seen.add(pid);
+    out.push({
+      pid,
+      name: String(item.name || `App #${pid}`).trim().slice(0, 80),
+      volume: Math.max(0, Math.min(100, Math.round(Number(item.volume) || 0))),
+      muted: !!item.muted,
+      active: !!item.active
+    });
+  }
+  return out;
+}
+
+module.exports = {
+  createSystemGuideManager,
+  DEFAULT_CONFIG,
+  GUIDE_HOTKEY_PRESETS,
+  MEDIA_ACTIONS,
+  normalizeGuideHotkey,
+  normalizeMediaState,
+  normalizeAudioSessions
+};

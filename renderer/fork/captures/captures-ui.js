@@ -210,30 +210,33 @@ window.FORK_CAPTURES = (() => {
       const stripItems = items.slice(winStart, winEnd);
 
       back.innerHTML = `
-        <div class="fk-modal lb-full" role="dialog" aria-modal="true" aria-label="Visualizar Captura">
-          <div class="fk-modal-head" style="padding:12px 18px">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0">
+        <div class="fk-modal lb-full fk-lb-cinema" role="dialog" aria-modal="true" aria-label="Visualizar Captura">
+          <div class="fk-lb-top">
+            <div class="fk-lb-title-wrap">
               ${platformIconHtml(plat)}
-              <div style="min-width:0">
-                <h2 style="margin:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.game)}</h2>
-                <div style="font-size:11.5px;color:#94a3b8">${esc(fmtDt(it.mtimeMs))} · ${esc(fmtBytes(it.sizeBytes))}${it.pending ? ' · Pendente' : ''}</div>
+              <div class="fk-lb-title-txt">
+                <h2>${esc(it.game)}</h2>
+                <div class="fk-lb-meta">${esc(fmtDt(it.mtimeMs))} · ${esc(fmtBytes(it.sizeBytes))} · <span class="fk-lb-count">${idx + 1} / ${items.length}</span>${it.pending ? ' · Pendente' : ''}</div>
               </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <button type="button" class="fk-btn small" data-lb="prev" ${items.length <= 1 ? 'disabled' : ''}>‹ Anterior</button>
-              <span style="font-size:12px;color:#cbd5e1;font-variant-numeric:tabular-nums;font-weight:700">${idx + 1} / ${items.length}</span>
-              <button type="button" class="fk-btn small" data-lb="next" ${items.length <= 1 ? 'disabled' : ''}>Próximo ›</button>
-              <button type="button" class="fk-btn small" data-lb="open">Abrir pasta</button>
-              <button type="button" class="fk-btn small" data-lb="del" style="color:#fca5a5;border-color:rgba(248,113,113,.35)">Excluir</button>
-              <button type="button" class="fk-btn small" data-lb="close">Fechar (Esc / B)</button>
+            <div class="fk-lb-top-acts">
+              <button type="button" class="fk-lb-icon-btn" data-lb="open" title="Abrir pasta" aria-label="Abrir pasta">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
+              </button>
+              <button type="button" class="fk-lb-icon-btn danger" data-lb="del" title="Excluir captura" aria-label="Excluir captura">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+              </button>
+              <button type="button" class="fk-lb-icon-btn primary" data-lb="close" title="Fechar (Esc / B)" aria-label="Fechar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
             </div>
           </div>
-          <div class="fk-modal-body" style="padding:12px 18px 14px;gap:10px;overflow:hidden;flex:1;min-height:0">
-            <div class="fk-lb-stage" style="position:relative;flex:1;min-height:0">
+          <div class="fk-lb-main">
+            <div class="fk-lb-stage">
               ${items.length > 1 ? `<button type="button" class="fk-lb-arrow left" data-lb="prev" aria-label="Anterior">‹</button>` : ''}
               ${it.kind === 'video'
-                ? `<video src="${esc(it.url)}" controls autoplay style="max-width:100%;max-height:60vh;border-radius:10px;background:#000"></video>`
-                : `<img src="${esc(it.url)}" alt="${esc(it.game)}" style="max-width:100%;max-height:60vh;object-fit:contain;border-radius:10px">`}
+                ? `<video class="fk-lb-media" src="${esc(it.url)}" controls autoplay></video>`
+                : `<img class="fk-lb-media" src="${esc(it.url)}" alt="${esc(it.game)}">`}
               ${items.length > 1 ? `<button type="button" class="fk-lb-arrow right" data-lb="next" aria-label="Próximo">›</button>` : ''}
             </div>
 
@@ -250,7 +253,7 @@ window.FORK_CAPTURES = (() => {
               }).join('')}
             </div>
 
-            <div style="font-size:11.5px;color:#94a3b8;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center">
+            <div class="fk-lb-foot">
               <span><span class="fk-hint-k">← →</span>Anterior / Próxima</span>
               <span><span class="fk-hint-k">LB / RB</span>Pular 5</span>
               <span><span class="fk-hint-k">Esc / B</span>Fechar</span>

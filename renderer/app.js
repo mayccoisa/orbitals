@@ -4055,6 +4055,8 @@ api.onShelfMenu&&api.onShelfMenu(d=>{
   if(a==="captures"){if(window.FORK_HUB)FORK_HUB.openTool("captures");return} // [FORK]
   if(a==="activity"){if(window.FORK_HUB)FORK_HUB.openTool("activity");return} // [FORK]
   if(a==="check-updates"){if(window.FORK_UPDATER)window.FORK_UPDATER.openModal({checkNow:true});return} // [FORK]
+  if(a==="steam-downloads"){if(window.FORK_STEAM_DOWNLOADS)window.FORK_STEAM_DOWNLOADS.openModal();return} // [FORK]
+  if(a==="music-hub"){if(window.FORK_MUSIC_HUB)window.FORK_MUSIC_HUB.openPage();return} // [FORK]
   if(typeof a==="string"&&a.startsWith("play:")){if(window.FORK_HUB&&FORK_HUB.launchById)FORK_HUB.launchById(a.slice(5));return} // [FORK]
   if(a==="shelfhome"){const i=shelves.indexOf(HOME);if(i>=0&&i!==sysIdx)setSystem(i);else if(i<0)toast("Play something or ♥ a game to fill your Home shelf")}
   if(a==="museum"||a==="settings")qmClose(true);
