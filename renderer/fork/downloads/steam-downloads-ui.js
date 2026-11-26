@@ -215,6 +215,26 @@
     banner.hidden = !msg;
   }
 
+  function coverImgHtml(g) {
+    const fb = g.fallbackCoverUrl || (g.appid ? `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${g.appid}/header.jpg` : '');
+    return `<img class="fkdl-cover" src="${esc(g.coverUrl)}" data-fb="${esc(fb)}" alt="" loading="lazy" decoding="async">`;
+  }
+
+  function onCoverError(e) {
+    const img = e.target;
+    if (!img || !img.classList || !img.classList.contains('fkdl-cover')) return;
+    const fb = img.getAttribute('data-fb') || '';
+    if (fb && img.src !== fb) {
+      img.removeAttribute('data-fb');
+      img.src = fb;
+      return;
+    }
+    const ph = document.createElement('div');
+    ph.className = 'fkdl-cover fkdl-cover-fallback';
+    ph.innerHTML = ICON_DL;
+    img.replaceWith(ph);
+  }
+
   function renderQueueTab() {
     const active = state.active || [];
     const paused = state.paused || [];
@@ -247,7 +267,7 @@
         const pct = Math.max(0, Math.min(100, Number(g.progressPct) || 0));
         parts.push(`
           <div class="fkdl-row fkdl-row-active" data-dl-row="${esc(g.appid)}">
-            <img class="fkdl-cover" src="${esc(g.coverUrl)}" alt="" loading="lazy" decoding="async">
+            ${coverImgHtml(g)}
             <div class="fkdl-info">
               <div class="fkdl-title-line">
                 <span class="fkdl-title">${esc(g.title)}</span>
@@ -270,7 +290,7 @@
         const pct = Math.max(0, Math.min(100, Number(g.progressPct) || 0));
         parts.push(`
           <div class="fkdl-row" data-dl-row="${esc(g.appid)}">
-            <img class="fkdl-cover" src="${esc(g.coverUrl)}" alt="" loading="lazy" decoding="async">
+            ${coverImgHtml(g)}
             <div class="fkdl-info">
               <div class="fkdl-title-line">
                 <span class="fkdl-title">${esc(g.title)}</span>
@@ -292,7 +312,7 @@
       for (const g of updates) {
         parts.push(`
           <div class="fkdl-row" data-dl-row="${esc(g.appid)}">
-            <img class="fkdl-cover" src="${esc(g.coverUrl)}" alt="" loading="lazy" decoding="async">
+            ${coverImgHtml(g)}
             <div class="fkdl-info">
               <div class="fkdl-title">${esc(g.title)}</div>
               <div class="fkdl-meta">Atualização disponível · Em disco: ${esc(fmtBytes(g.sizeOnDisk))}</div>
@@ -360,7 +380,7 @@
 
     const rows = list.slice(0, 80).map((g, i) => `
       <div class="fkdl-row">
-        <img class="fkdl-cover" src="${esc(g.coverUrl)}" alt="" loading="lazy" decoding="async">
+        ${coverImgHtml(g)}
         <div class="fkdl-info">
           <div class="fkdl-title">${esc(g.title)}</div>
           <div class="fkdl-meta">${esc(fmtPlaytime(g.playtimeMinutes))} · Não instalado</div>
@@ -549,6 +569,7 @@
     busyMsg = '';
 
     hostEl.addEventListener('click', onPageClick);
+    hostEl.addEventListener('error', onCoverError, true);
     renderPage();
     refresh(true);
 
@@ -561,6 +582,7 @@
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     if (hostEl) {
       hostEl.removeEventListener('click', onPageClick);
+      hostEl.removeEventListener('error', onCoverError, true);
       hostEl = null;
     }
     pageEngine = null;

@@ -30,10 +30,16 @@
   }
 
   // Grupo travado na horizontal (ex.: a barra do Console): esquerda e direita só andam dentro dele,
-  // e só cima ou baixo saem para outro grupo. Fora dele vale só a geometria.
+  // e só cima ou baixo saem para outro grupo. Na vertical, prioriza vizinhos do mesmo grupo antes
+  // de saltar para a barra (evita pular para o menu superior quando a grade está rolada).
   function pickMove(from, rects, groups, dir, fromGroup, lockX) {
     const locked = (dir === 'left' || dir === 'right') && lockX && lockX.includes(fromGroup);
-    return pickSpatial(from, rects, dir, locked ? (i => groups[i] === fromGroup) : null);
+    if (locked) return pickSpatial(from, rects, dir, i => groups[i] === fromGroup);
+    if (dir === 'up' || dir === 'down') {
+      const same = pickSpatial(from, rects, dir, i => groups[i] === fromGroup);
+      if (same >= 0) return same;
+    }
+    return pickSpatial(from, rects, dir, null);
   }
 
   // LB/RB: anda em ciclo pela lista de paradas.

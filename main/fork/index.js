@@ -974,6 +974,7 @@ function init(d) {
   steamDownloads = createSteamDownloadsManager({
     dataDir,
     safeStorage,
+    fileUrl: d.fileUrl,
     getSteamPath: () => {
       const c = d.getCfg ? d.getCfg() : {};
       return (c && c.steam && (c.steam.path || c.steam.dir)) || (c && c.steamPath) || '';

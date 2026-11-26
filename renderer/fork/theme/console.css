@@ -331,7 +331,8 @@ body.perf-low .fkh-tile, body.reduce-motion .fkh-tile, body.perf-low .fkh-bg-lay
 .fkp-sec { display: grid; gap: calc(14 * var(--fkc-u)); }
 .fkp-sec-head { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--fkc-u)); }
 .fkp-sec-head h2 { margin: 0; font-size: var(--fkc-h3); font-weight: 500; }
-.fkp-top-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(18 * var(--fkc-u)); }
+.fkp-top-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: calc(14 * var(--fkc-u)); }
+@media (max-width: 1440px) { .fkp-top-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 .fkp-last-when { display: inline-flex; align-items: center; gap: calc(6 * var(--fkc-u)); font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
 .fkp-muted { margin: 0; color: var(--fkc-ink-2); font-size: var(--fkc-body); }
 .fkp-sess-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(12 * var(--fkc-u)); }
