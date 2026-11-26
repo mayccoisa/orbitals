@@ -33,60 +33,126 @@
 }
 .rc-brand > .orbitals-brand { flex: 1; }
 .orbitals-brand-game { display: none; }
+
+/* =========================================================================
+   Abertura (Boot · Constelação Aurora viva)
+   ========================================================================= */
 #splash.orbitals-splash {
   background: #090c14;
   gap: 0;
+  overflow: hidden;
+  transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1), transform 440ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+#splash.orbitals-splash.out {
+  opacity: 0;
+  transform: scale(1.045);
+}
+
+.orbitals-boot-aurora {
+  position: absolute;
+  width: min(820px, 85vw);
+  height: min(820px, 85vw);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 46% 42%, rgba(53, 212, 176, 0.18) 0%, transparent 45%),
+    radial-gradient(circle at 60% 54%, rgba(139, 123, 239, 0.14) 0%, transparent 48%),
+    radial-gradient(circle at 44% 62%, rgba(241, 109, 131, 0.11) 0%, transparent 46%);
+  opacity: 0;
+  transform: scale(0.76);
+  pointer-events: none;
+}
+
+.orbitals-boot-pulse {
+  position: absolute;
+  width: clamp(190px, 24vw, 320px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px solid rgba(53, 212, 176, 0.55);
+  opacity: 0;
+  transform: scale(0.72);
+  pointer-events: none;
+}
+
 .orbitals-intro {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 16px;
-  width: min(640px, 90vw);
   justify-content: center;
+  gap: clamp(14px, 2vw, 28px);
+  width: min(720px, 90vw);
 }
+
 .orbitals-intro-symbol {
   position: relative;
-  width: clamp(150px, 20vw, 280px);
-  flex: 0 0 clamp(150px, 20vw, 280px);
+  width: clamp(160px, 21vw, 268px);
+  flex: 0 0 clamp(160px, 21vw, 268px);
   aspect-ratio: 1;
-  transform: translateX(85px);
+  transform: translateX(clamp(56px, 8vw, 108px));
 }
+
+.orbitals-boot-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
 .orbitals-intro-symbol img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  mask-image: radial-gradient(ellipse at center, #000 62%, transparent 74%);
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  mask-image: radial-gradient(ellipse at center, #000 66%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 66%, transparent 78%);
 }
+
 .orbitals-intro-name {
   color: #f5f2ee;
-  font: 700 clamp(30px, 5vw, 64px)/1.1 'Mona Sans', system-ui, sans-serif;
-  letter-spacing: -2px;
+  font: 700 clamp(34px, 5.2vw, 68px)/1.04 'Mona Sans', system-ui, sans-serif;
+  letter-spacing: -0.035em;
   opacity: 0;
+  clip-path: inset(0 100% 0 0);
 }
+
 .orbitals-intro-name span {
   display: block;
-  margin-top: 12px;
+  margin-top: clamp(8px, 1vw, 14px);
   color: #b2becd;
-  font-size: .24em;
+  font-size: .22em;
   font-weight: 500;
-  letter-spacing: .3em;
+  letter-spacing: .34em;
   text-transform: uppercase;
 }
-.orb-button {
-  position: absolute;
-  width: 23%;
-  height: 24%;
-  border-radius: 50%;
+
+.orbitals-intro-complete .orbitals-intro-symbol {
+  transform: none;
+}
+.orbitals-intro-complete .orbitals-intro-symbol img {
+  opacity: 1;
+}
+.orbitals-intro-complete .orbitals-boot-svg {
   opacity: 0;
 }
-.orb-top { left: 39%; top: 18%; background: #35d4b0; }
-.orb-left { left: 23%; top: 35%; background: #f5f2ee; }
-.orb-right { left: 55%; top: 35%; background: #8b7bef; }
-.orb-bottom { left: 39%; top: 53%; background: #f16d83; }
-.orbitals-intro-complete .orbitals-intro-symbol img,
-.orbitals-intro-complete .orbitals-intro-name { opacity: 1; }
-.orbitals-intro-complete .orb-button { display: none; }
-.orbitals-intro-complete .orbitals-intro-symbol { transform: none; }
-@media (prefers-reduced-motion: reduce) {
-  #splash.orbitals-splash { transition: none; transform: none; }
+.orbitals-intro-complete .orbitals-intro-name {
+  opacity: 1;
+  clip-path: inset(0 0 0 0);
 }
-body.reduce-motion #splash.orbitals-splash { transition: none; transform: none; }
+
+/* Fallbacks de performance e movimento reduzido */
+body.perf-low .orbitals-boot-aurora,
+body.perf-low .orbitals-boot-pulse,
+body.perf-handheld .orbitals-boot-aurora,
+body.perf-handheld .orbitals-boot-pulse {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #splash.orbitals-splash { transition: opacity 120ms ease; transform: none; }
+  #splash.orbitals-splash.out { transform: none; }
+}
+body.reduce-motion #splash.orbitals-splash { transition: opacity 120ms ease; transform: none; }
+body.reduce-motion #splash.orbitals-splash.out { transform: none; }

@@ -1,6 +1,7 @@
 'use strict';
 // [FORK] Tema Console: tela de carregamento e inicialização do jogo adaptada à TV (capa plana 3:4,
-// barra de progressão, etapas e feedback em PT-BR). Não registra keydown nem lê getGamepads.
+// DOM persistente, barra via scaleX, micro-ícone orbital, entrada em cascata e feedback em PT-BR).
+// Não registra keydown nem lê getGamepads.
 (function (root) {
   const esc = s => (root.FORK_ESC
     ? root.FORK_ESC(s)
@@ -133,11 +134,22 @@
     };
   }
 
+  function motionSound(fn) {
+    const s = root.ORBITALS_MOTION_SOUND;
+    if (s && typeof s[fn] === 'function') {
+      try { s[fn](); } catch (e) { console.warn('[fork:launch] motionSound failed:', e.message); }
+    }
+  }
+
   let stageEl = null;
+  let dom = null;
   let bound = false;
   let inRender = false;
   let timers = [];
+  let enterRaf = 0;
   let observer = null;
+  let playedReadySound = false;
+  let playedErrorSound = false;
   let state = {
     model: buildLaunchModel(null, null, null),
     phase: 'prep',
@@ -150,63 +162,69 @@
 
   function clearTimers() {
     while (timers.length) clearTimeout(timers.pop());
+    if (enterRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(enterRaf);
+      enterRaf = 0;
+    }
   }
 
-  function ensureStage() {
+  function mountStage() {
     if (typeof document === 'undefined') return null;
     const host = document.getElementById('launch');
     if (!host) return null;
-    if (!stageEl || !stageEl.isConnected) {
-      stageEl = host.querySelector('.fkcl-stage');
-      if (!stageEl) {
-        stageEl = document.createElement('div');
-        stageEl.className = 'fkcl-stage';
-        stageEl.setAttribute('aria-live', 'polite');
-        host.appendChild(stageEl);
-      }
+    if (stageEl && stageEl.isConnected && dom) return stageEl;
+
+    stageEl = host.querySelector('.fkcl-stage');
+    if (!stageEl) {
+      stageEl = document.createElement('div');
+      stageEl.className = 'fkcl-stage';
+      stageEl.setAttribute('aria-live', 'polite');
+      host.appendChild(stageEl);
     }
-    return stageEl;
-  }
 
-  function renderStage() {
-    const el = ensureStage();
-    if (!el || inRender) return;
-    inRender = true;
-    try {
-      const stepInfo = computeStepState(state.phase, state.pct);
-      const m = state.model;
-      const errCls = state.error ? ' is-err' : '';
-      const doneCls = stepInfo.pct >= 100 && !state.error ? ' is-done' : '';
-      const stepsHtml = stepInfo.steps.map(s => `<div class="fkcl-step is-${s.state}"><span class="fkcl-step-dot" aria-hidden="true"></span><span>${esc(s.label)}</span></div>`).join('');
-
-      el.innerHTML = `
+    stageEl.innerHTML = `
       <div class="fkcl-backdrop" aria-hidden="true">
-        ${m.backdropUrl ? `<img class="fkcl-backdrop-img" src="${esc(m.backdropUrl)}" alt="" onerror="this.remove()">` : ''}
+        <img class="fkcl-backdrop-img" data-fkcl-backdrop src="" alt="">
       </div>
       <div class="fkcl-body">
         <div class="fkcl-main">
           <div class="fkcl-poster">
-            <span class="fkcl-poster-fallback">${esc(m.title)}</span>
-            ${m.posterUrl ? `<img class="fkcl-poster-img" src="${esc(m.posterUrl)}" alt="" onerror="this.remove()">` : ''}
+            <span class="fkcl-poster-fallback" data-fkcl-poster-fallback></span>
+            <img class="fkcl-poster-img" data-fkcl-poster src="" alt="">
           </div>
           <div class="fkcl-info">
-            <div class="fkcl-head-row">
-              <span class="fkcl-plat-pill">${m.platLogo ? `<img src="${esc(m.platLogo)}" alt="" onerror="this.remove()">` : ''}<span>${esc(m.platName)}</span></span>
-              <span class="fkcl-state-pill${errCls}">${esc(stepInfo.badge)}</span>
-              ${m.hoursLabel ? `<span class="fkcl-hours-pill">${esc(m.hoursLabel)}</span>` : ''}
+            <div class="fkcl-head-row fkcl-stagger fkcl-stagger-1">
+              <span class="fkcl-plat-pill">
+                <img data-fkcl-plat-logo src="" alt="" hidden>
+                <span data-fkcl-plat-name></span>
+              </span>
+              <span class="fkcl-state-pill" data-fkcl-state-pill>
+                <svg class="fkcl-orbit-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <ellipse cx="12" cy="12" rx="9" ry="5" transform="rotate(-32 12 12)" stroke="currentColor" stroke-width="1.8" opacity="0.45"/>
+                  <g class="orb-sat"><circle cx="12" cy="3.5" r="2.3" fill="currentColor"/></g>
+                  <circle cx="12" cy="12" r="2" fill="currentColor"/>
+                </svg>
+                <span data-fkcl-badge></span>
+              </span>
+              <span class="fkcl-hours-pill" data-fkcl-hours hidden></span>
             </div>
-            <h1 class="fkcl-title">${esc(m.title)}</h1>
-            <div class="fkcl-panel">
+            <h1 class="fkcl-title fkcl-stagger fkcl-stagger-2" data-fkcl-title></h1>
+            <div class="fkcl-panel fkcl-stagger fkcl-stagger-3">
               <div class="fkcl-status-row">
-                <p class="fkcl-status">${esc(state.status || stepInfo.statusDefault)}</p>
-                <span class="fkcl-pct">${stepInfo.pct}%</span>
+                <p class="fkcl-status" data-fkcl-status></p>
+                <span class="fkcl-pct" data-fkcl-pct>24%</span>
               </div>
-              <div class="fkcl-bar" role="progressbar" aria-valuenow="${stepInfo.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Inicialização do jogo">
-                <div class="fkcl-bar-fill${errCls}${doneCls}" style="width:${stepInfo.pct}%"></div>
+              <div class="fkcl-bar" role="progressbar" aria-valuenow="24" aria-valuemin="0" aria-valuemax="100" aria-label="Inicialização do jogo" data-fkcl-bar>
+                <div class="fkcl-bar-fill" data-fkcl-bar-fill></div>
+                <div class="fkcl-bar-shimmer" aria-hidden="true"></div>
               </div>
-              <div class="fkcl-steps">${stepsHtml}</div>
-              <p class="fkcl-note${errCls}"${state.note ? '' : ' hidden'}>${esc(state.note)}</p>
-              <p class="fkcl-cmd"${state.error && state.cmd ? '' : ' hidden'}>${esc(state.cmd)}</p>
+              <div class="fkcl-steps" data-fkcl-steps>
+                <div class="fkcl-step" data-fkcl-step="0"><span class="fkcl-step-dot" aria-hidden="true"></span><span>Ambiente pronto</span></div>
+                <div class="fkcl-step" data-fkcl-step="1"><span class="fkcl-step-dot" aria-hidden="true"></span><span>Plataforma acionada</span></div>
+                <div class="fkcl-step" data-fkcl-step="2"><span class="fkcl-step-dot" aria-hidden="true"></span><span>Janela do jogo</span></div>
+              </div>
+              <p class="fkcl-note" data-fkcl-note hidden></p>
+              <p class="fkcl-cmd" data-fkcl-cmd hidden></p>
             </div>
           </div>
         </div>
@@ -215,7 +233,7 @@
         <div class="fkcl-foot-hints">
           <button type="button" class="fkcl-cancel-btn" data-fkcl-cancel>
             <span class="fkc-g fkc-g-face fkc-g-b" aria-hidden="true">B</span>
-            <span>${state.error ? 'Voltar para o hub' : 'Cancelar ou voltar'}</span>
+            <span data-fkcl-cancel-label>Cancelar ou voltar</span>
           </button>
           <span class="fkcl-hint">
             <span class="fkc-g fkc-g-ico fkc-g-home" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/></svg></span>
@@ -225,26 +243,150 @@
       </footer>
     `;
 
-      const cancelBtn = el.querySelector('[data-fkcl-cancel]');
-      if (cancelBtn) {
-        cancelBtn.addEventListener('click', () => {
-          if (state.error) {
-            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-            return;
-          }
-          const api = root.boxshelf;
-          if (api && typeof api.watchCancel === 'function') {
-            Promise.resolve(api.watchCancel()).then(r => {
-              if (r && r.cancelled) return;
-              state.note = 'Feche a janela do jogo ou pressione B / Esc para voltar ao hub.';
-              renderStage();
-            }).catch(() => {});
-          }
-        });
+    dom = {
+      backdropImg: stageEl.querySelector('[data-fkcl-backdrop]'),
+      posterImg: stageEl.querySelector('[data-fkcl-poster]'),
+      posterFallback: stageEl.querySelector('[data-fkcl-poster-fallback]'),
+      platLogo: stageEl.querySelector('[data-fkcl-plat-logo]'),
+      platName: stageEl.querySelector('[data-fkcl-plat-name]'),
+      statePill: stageEl.querySelector('[data-fkcl-state-pill]'),
+      badge: stageEl.querySelector('[data-fkcl-badge]'),
+      hours: stageEl.querySelector('[data-fkcl-hours]'),
+      title: stageEl.querySelector('[data-fkcl-title]'),
+      status: stageEl.querySelector('[data-fkcl-status]'),
+      pct: stageEl.querySelector('[data-fkcl-pct]'),
+      bar: stageEl.querySelector('[data-fkcl-bar]'),
+      barFill: stageEl.querySelector('[data-fkcl-bar-fill]'),
+      steps: [...stageEl.querySelectorAll('[data-fkcl-step]')],
+      note: stageEl.querySelector('[data-fkcl-note]'),
+      cmd: stageEl.querySelector('[data-fkcl-cmd]'),
+      cancelBtn: stageEl.querySelector('[data-fkcl-cancel]'),
+      cancelLabel: stageEl.querySelector('[data-fkcl-cancel-label]')
+    };
+
+    if (dom.backdropImg) dom.backdropImg.addEventListener('error', () => { dom.backdropImg.removeAttribute('src'); });
+    if (dom.posterImg) dom.posterImg.addEventListener('error', () => { dom.posterImg.removeAttribute('src'); });
+    if (dom.platLogo) dom.platLogo.addEventListener('error', () => { dom.platLogo.hidden = true; dom.platLogo.removeAttribute('src'); });
+
+    if (dom.cancelBtn) {
+      dom.cancelBtn.addEventListener('click', () => {
+        if (state.error) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          return;
+        }
+        const api = root.boxshelf;
+        if (api && typeof api.watchCancel === 'function') {
+          Promise.resolve(api.watchCancel()).then(r => {
+            if (r && r.cancelled) return;
+            state.note = 'Feche a janela do jogo ou pressione B / Esc para voltar ao hub.';
+            patchStage();
+          }).catch(e => { console.warn('[fork:launch] watchCancel failed:', e.message); });
+        }
+      });
+    }
+
+    return stageEl;
+  }
+
+  function setImgSrc(img, url) {
+    if (!img) return;
+    const next = url || '';
+    const cur = img.getAttribute('src') || '';
+    if (next === cur) return;
+    if (next) {
+      img.hidden = false;
+      img.setAttribute('src', next);
+    } else {
+      img.removeAttribute('src');
+    }
+  }
+
+  function patchStage() {
+    const el = mountStage();
+    if (!el || !dom || inRender) return;
+    inRender = true;
+    try {
+      const stepInfo = computeStepState(state.phase, state.pct);
+      const m = state.model;
+      const isErr = !!state.error;
+      const isDone = stepInfo.pct >= 100 && !isErr;
+
+      // Persistent media/model fields (only mutate when changed so animations never reset)
+      setImgSrc(dom.backdropImg, m.backdropUrl);
+      setImgSrc(dom.posterImg, m.posterUrl);
+      if (dom.posterFallback.textContent !== m.title) dom.posterFallback.textContent = m.title;
+      if (dom.title.textContent !== m.title) dom.title.textContent = m.title;
+      if (dom.platName.textContent !== m.platName) dom.platName.textContent = m.platName;
+
+      if (m.platLogo) {
+        setImgSrc(dom.platLogo, m.platLogo);
+        dom.platLogo.hidden = false;
+      } else {
+        dom.platLogo.hidden = true;
+        dom.platLogo.removeAttribute('src');
       }
+
+      if (m.hoursLabel) {
+        dom.hours.textContent = m.hoursLabel;
+        dom.hours.hidden = false;
+      } else {
+        dom.hours.hidden = true;
+      }
+
+      // Dynamic progress/status fields
+      el.classList.toggle('is-err', isErr);
+      el.classList.toggle('is-done', isDone);
+      dom.statePill.classList.toggle('is-err', isErr);
+      dom.barFill.classList.toggle('is-err', isErr);
+      dom.barFill.classList.toggle('is-done', isDone);
+
+      dom.badge.textContent = stepInfo.badge;
+      dom.status.textContent = state.status || stepInfo.statusDefault;
+      dom.pct.textContent = `${stepInfo.pct}%`;
+      dom.bar.setAttribute('aria-valuenow', String(stepInfo.pct));
+      dom.barFill.style.transform = `scaleX(${Math.max(0.02, stepInfo.pct / 100)})`;
+
+      dom.steps.forEach((stepEl, i) => {
+        const s = stepInfo.steps[i];
+        stepEl.classList.remove('is-active', 'is-done', 'is-pending', 'is-err');
+        if (s) stepEl.classList.add(`is-${s.state}`);
+      });
+
+      if (state.note) {
+        dom.note.textContent = state.note;
+        dom.note.classList.toggle('is-err', isErr);
+        dom.note.hidden = false;
+      } else {
+        dom.note.hidden = true;
+      }
+
+      if (isErr && state.cmd) {
+        dom.cmd.textContent = state.cmd;
+        dom.cmd.hidden = false;
+      } else {
+        dom.cmd.hidden = true;
+      }
+
+      dom.cancelLabel.textContent = isErr ? 'Voltar para o hub' : 'Cancelar ou voltar';
     } finally {
       inRender = false;
     }
+  }
+
+  function triggerEntrance(immediate) {
+    const el = mountStage();
+    if (!el) return;
+    if (immediate || typeof requestAnimationFrame !== 'function') {
+      el.classList.add('is-entered');
+      return;
+    }
+    el.classList.remove('is-entered');
+    enterRaf = requestAnimationFrame(() => {
+      enterRaf = requestAnimationFrame(() => {
+        enterRaf = 0;
+        if (stageEl) stageEl.classList.add('is-entered');
+      });
+    });
   }
 
   function syncFromUpstreamDom() {
@@ -280,12 +422,13 @@
       state.error = true;
       state.phase = 'error';
       state.pct = 100;
+      if (!playedErrorSound) { playedErrorSound = true; motionSound('playLaunchError'); }
       if (lNote && lNote.textContent.trim()) state.note = translateLaunchStatus(lNote.textContent, state.model.platName);
       if (lCmd && lCmd.textContent.trim()) state.cmd = lCmd.textContent.trim();
     } else if (lNote && lNote.classList.contains('on') && lNote.textContent.trim()) {
       state.note = translateLaunchStatus(lNote.textContent, state.model.platName);
     }
-    renderStage();
+    patchStage();
   }
 
   function bindUpstreamOnce() {
@@ -297,7 +440,7 @@
         api.onLaunchStatus(msg => {
           state.status = translateLaunchStatus(msg, state.model.platName);
           if (state.phase === 'prep') { state.phase = 'platform'; state.pct = Math.max(state.pct, 58); }
-          renderStage();
+          patchStage();
         });
       }
       if (typeof api.onRunReady === 'function') {
@@ -306,7 +449,8 @@
           state.phase = 'ready';
           state.pct = 100;
           state.status = 'Tudo pronto, iniciando jogo...';
-          renderStage();
+          if (!playedReadySound) { playedReadySound = true; motionSound('playLaunchReady'); }
+          patchStage();
         });
       }
       if (typeof api.onWatchGaveUp === 'function') {
@@ -316,7 +460,7 @@
           state.pct = 100;
           state.status = `Em execução via ${state.model.platName}.`;
           state.note = 'Pressione B ou Esc se desejar voltar ao hub.';
-          renderStage();
+          patchStage();
         });
       }
       if (typeof api.onExited === 'function') {
@@ -326,9 +470,10 @@
             state.error = true;
             state.phase = 'error';
             state.pct = 100;
+            if (!playedErrorSound) { playedErrorSound = true; motionSound('playLaunchError'); }
             state.status = translateLaunchStatus(info.error || 'O jogo fechou logo após iniciar.', state.model.platName);
             state.note = 'Pressione B ou Esc para voltar.';
-            renderStage();
+            patchStage();
           }
         });
       }
@@ -349,13 +494,15 @@
     if (typeof document === 'undefined' || !document.body) return;
     document.body.classList.toggle('fkc-console-theme', !!on);
     if (on) {
-      ensureStage();
+      mountStage();
       bindUpstreamOnce();
     }
   }
 
   function begin(game, shelf, ctx) {
     clearTimers();
+    playedReadySound = false;
+    playedErrorSound = false;
     const stats = (ctx && ctx.getGameStats && ctx.getGameStats()) || {};
     const m = buildLaunchModel(game, shelf, stats);
     if (!m.posterUrl && ctx && typeof ctx.getCoverUrl === 'function') {
@@ -372,14 +519,16 @@
       error: false
     };
     setThemeActive(true);
-    renderStage();
+    patchStage();
+    triggerEntrance(false);
+    motionSound('playLaunchStart');
 
     timers.push(setTimeout(() => {
       if (state.error || state.phase !== 'prep') return;
       state.phase = 'platform';
       state.pct = 62;
       state.status = `Acionando ${m.platName}...`;
-      renderStage();
+      patchStage();
     }, 420));
 
     timers.push(setTimeout(() => {
@@ -387,13 +536,15 @@
       state.phase = 'window';
       state.pct = 86;
       state.status = 'Aguardando janela do jogo assumir a tela...';
-      renderStage();
+      patchStage();
     }, 1450));
   }
 
   function renderPreview(opts) {
     const o = opts || {};
     clearTimers();
+    playedReadySound = true;
+    playedErrorSound = true;
     state = {
       model: buildLaunchModel(o.game, o.shelf, o.stats),
       phase: o.phase || 'window',
@@ -404,7 +555,8 @@
       error: !!o.error
     };
     setThemeActive(true);
-    renderStage();
+    patchStage();
+    triggerEntrance(true);
   }
 
   const api = {

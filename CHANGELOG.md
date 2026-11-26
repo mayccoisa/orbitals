@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.8.4] · 2026-11-26
+
+### Animações de Abertura (Constelação Aurora) e Carregamento de Jogo
+- **Nova abertura do Orbitals (`intro.js` + `brand.css`):** coreografia vetorial e tátil em 3 atos dentro da janela de ~2 s — o D-Pad acende e dispara o anel orbital turquesa em arco, os 4 botões entram em trajetória curva com encaixe tátil e pulso orbital até a arte 3D, `Orbitals Game` revela por máscara limpa e entrega a tela inicial com transição espacial. Qualquer tecla ou clique pula a abertura instantaneamente.
+- **Tela de carregamento de jogo animada e fluida (`console-launch.js` + `console-launch.css`):** refatorada para **DOM persistente** (atualizando apenas texto, etapas e barra sem reiniciar animações), barra de progresso via `transform: scaleX()` na GPU, micro-ícone orbital monocromático no status, *Ken Burns* lento no backdrop, *sheen* único na capa 3:4, entrada em cascata e saída "Portal para o Jogo" ao abrir a janela.
+- **Sound Design sutil e desligável (`motion-sound.js`):** *chime* cristalino sintetizado via Web Audio API sincronizado no boot e *lock-in* suave no carregamento de jogo, respeitando o volume e o mute do aplicativo e liberando o dispositivo de áudio logo em seguida.
+- **Performance e acessibilidade preservadas:** `perf-low`, `perf-handheld`, `reduce-motion` e `prefers-reduced-motion` desligam efeitos contínuos e mantêm transições curtas de 120 ms.
+- **Inclui todas as novidades da v1.8.3:** novas telas de Capturas e Cofre de Saves (Memory Card), Downloads da Steam, Página nativa de Música (YouTube Music + Spotify) e Conquistas com *Heroic Frame*.
+
 ## [1.8.3] · 2026-11-26
 
 ### Novas Telas de Capturas e Cofre de Saves (Memory Card) no Modo Console

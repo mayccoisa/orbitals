@@ -4,7 +4,7 @@
 
 body.fkc-console-theme .launch {
   background: #0d0e11;
-  transition: opacity .18s ease;
+  transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 body.fkc-console-theme .launch > .l-bg,
@@ -29,6 +29,8 @@ body.fkc-console-theme .launch > .l-inner {
   --fkc-h3: calc(var(--fkc-label) * 1.25);
   --fkc-h2: calc(var(--fkc-h3) * 1.25);
   --fkc-display: calc(var(--fkc-h2) * 1.35);
+  --fkcl-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --fkcl-tactile: cubic-bezier(0.22, 1.28, 0.36, 1);
 
   position: absolute;
   inset: 0;
@@ -39,16 +41,17 @@ body.fkc-console-theme .launch > .l-inner {
   font-family: var(--fkc-font);
   font-weight: 400;
   overflow: hidden;
-  transition: opacity .28s ease, transform .28s ease;
+  transition: opacity 280ms var(--fkcl-ease), transform 300ms var(--fkcl-ease);
 }
 
 body.fkc-console-theme .fkcl-stage {
   display: grid;
 }
 
+/* Saída "Portal para o Jogo" quando a janela do jogo fica pronta */
 body.fkc-console-theme .launch.ready .fkcl-stage {
   opacity: 0;
-  transform: scale(1.015);
+  transform: scale(1.04);
   pointer-events: none;
 }
 
@@ -67,17 +70,24 @@ body.fkc-console-theme .launch.ready .fkcl-stage {
   height: calc(100% + 96px);
   max-width: none;
   object-fit: cover;
-  filter: blur(42px) saturate(1.15) brightness(0.42);
-  opacity: 0.72;
+  filter: blur(36px) saturate(1.12) brightness(0.42);
+  opacity: 0.74;
   transform: scale(1.04);
 }
+.fkcl-stage.is-entered .fkcl-backdrop-img {
+  animation: fkclKenBurns 16s ease-in-out infinite alternate;
+}
+.fkcl-stage.is-err .fkcl-backdrop-img {
+  animation-play-state: paused;
+}
+@keyframes fkclKenBurns {
+  0%   { transform: scale(1.04) translate3d(0, 0, 0); }
+  100% { transform: scale(1.10) translate3d(-1.2%, -0.8%, 0); }
+}
+
 .fkcl-backdrop-img:not([src]),
 .fkcl-backdrop-img[src=""] {
   display: none;
-}
-body.perf-low .fkcl-backdrop-img {
-  filter: none;
-  opacity: 0.2;
 }
 
 .fkcl-backdrop::after {
@@ -85,8 +95,8 @@ body.perf-low .fkcl-backdrop-img {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 68% 62% at 32% 46%, rgba(13, 14, 17, 0.28), rgba(13, 14, 17, 0.88)),
-    linear-gradient(180deg, rgba(13, 14, 17, 0.45) 0%, rgba(13, 14, 17, 0.94) 100%);
+    radial-gradient(ellipse 68% 62% at 32% 46%, rgba(13, 14, 17, 0.26), rgba(13, 14, 17, 0.88)),
+    linear-gradient(180deg, rgba(13, 14, 17, 0.44) 0%, rgba(13, 14, 17, 0.95) 100%);
 }
 
 .fkcl-body {
@@ -107,6 +117,7 @@ body.perf-low .fkcl-backdrop-img {
   align-items: center;
 }
 
+/* Capa 3:4 com entrada tátil + reflexo (sheen) único */
 .fkcl-poster {
   position: relative;
   aspect-ratio: 3 / 4;
@@ -115,6 +126,30 @@ body.perf-low .fkcl-backdrop-img {
   background: var(--fkc-surface);
   border: 1px solid rgba(243, 239, 232, 0.14);
   box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  transform: translateY(18px) scale(0.95);
+}
+.fkcl-stage.is-entered .fkcl-poster {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 380ms var(--fkcl-ease) 50ms, transform 440ms var(--fkcl-ease) 50ms;
+}
+.fkcl-poster::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: 2;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.22) 50%, transparent 58%);
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+.fkcl-stage.is-entered .fkcl-poster::after {
+  animation: fkclSheenOnce 850ms var(--fkcl-ease) 240ms 1 both;
+}
+@keyframes fkclSheenOnce {
+  0%   { transform: translateX(-110%); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translateX(110%); opacity: 0; }
 }
 
 .fkcl-poster-img {
@@ -150,6 +185,19 @@ body.perf-low .fkcl-backdrop-img {
   min-width: 0;
 }
 
+/* Cascata de entrada dos blocos de informação */
+.fkcl-stagger {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.fkcl-stage.is-entered .fkcl-stagger {
+  opacity: 1;
+  transform: translateY(0);
+}
+.fkcl-stage.is-entered .fkcl-stagger-1 { transition: opacity 340ms var(--fkcl-ease) 100ms, transform 380ms var(--fkcl-ease) 100ms; }
+.fkcl-stage.is-entered .fkcl-stagger-2 { transition: opacity 340ms var(--fkcl-ease) 155ms, transform 380ms var(--fkcl-ease) 155ms; }
+.fkcl-stage.is-entered .fkcl-stagger-3 { transition: opacity 340ms var(--fkcl-ease) 210ms, transform 380ms var(--fkcl-ease) 210ms; }
+
 .fkcl-head-row {
   display: flex;
   align-items: center;
@@ -167,9 +215,13 @@ body.perf-low .fkcl-backdrop-img {
   border-radius: 999px;
   font-size: var(--fkc-caption);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   background: rgba(243, 239, 232, 0.09);
   border: 1px solid rgba(243, 239, 232, 0.14);
   color: var(--fkc-ink);
+}
+.fkcl-hours-pill[hidden] {
+  display: none;
 }
 
 .fkcl-plat-pill img {
@@ -180,16 +232,43 @@ body.perf-low .fkcl-backdrop-img {
   object-fit: contain;
   display: block;
 }
+.fkcl-plat-pill img[hidden] {
+  display: none;
+}
 
 .fkcl-state-pill {
   background: var(--fkc-sel-bg);
   color: var(--fkc-sel-ink);
   border-color: transparent;
+  font-weight: 600;
+  transition: background-color 200ms ease, color 200ms ease;
 }
 .fkcl-state-pill.is-err {
   background: rgba(220, 38, 38, 0.24);
   color: #fecaca;
   border-color: rgba(248, 113, 113, 0.45);
+}
+
+/* Micro-ícone orbital monocromático (assinatura Orbitals no Tema Console) */
+.fkcl-orbit-spinner {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  display: inline-block;
+}
+.fkcl-orbit-spinner .orb-sat {
+  transform-origin: 12px 12px;
+  animation: fkclOrbitSpin 1.6s linear infinite;
+}
+.fkcl-stage.is-done .fkcl-orbit-spinner .orb-sat {
+  animation: none;
+}
+.fkcl-stage.is-err .fkcl-orbit-spinner {
+  display: none;
+}
+@keyframes fkclOrbitSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }
 
 .fkcl-title {
@@ -233,6 +312,7 @@ body.perf-low .fkcl-backdrop-img {
   color: var(--fkc-ink-2);
 }
 
+/* Barra de progresso GPU-only via transform: scaleX() */
 .fkcl-bar {
   position: relative;
   height: calc(10 * var(--fkc-u));
@@ -245,30 +325,32 @@ body.perf-low .fkcl-backdrop-img {
 .fkcl-bar-fill {
   position: relative;
   height: 100%;
-  width: 24%;
+  width: 100%;
   border-radius: 999px;
   background: var(--fkc-sel-bg);
-  transition: width .42s cubic-bezier(.25, .8, .25, 1);
+  transform-origin: left center;
+  transform: scaleX(0.24);
+  transition: transform 460ms var(--fkcl-ease), background-color 200ms ease;
 }
 .fkcl-bar-fill.is-err {
   background: #f87171;
 }
 
-.fkcl-bar-fill::after {
-  content: "";
+.fkcl-bar-shimmer {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
   transform: translateX(-100%);
-  animation: fkclShimmer 1.8s ease-in-out infinite;
+  animation: fkclShimmer 1.9s ease-in-out infinite;
+  pointer-events: none;
 }
-.fkcl-bar-fill.is-done::after,
-.fkcl-bar-fill.is-err::after {
+.fkcl-stage.is-done .fkcl-bar-shimmer,
+.fkcl-stage.is-err .fkcl-bar-shimmer {
   display: none;
 }
 
 @keyframes fkclShimmer {
-  0% { transform: translateX(-100%); }
+  0%   { transform: translateX(-100%); }
   100% { transform: translateX(120%); }
 }
 
@@ -287,7 +369,9 @@ body.perf-low .fkcl-backdrop-img {
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(255, 255, 255, 0.07);
   font-size: var(--fkc-caption);
+  font-weight: 500;
   color: var(--fkc-ink-2);
+  transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
 }
 
 .fkcl-step-dot {
@@ -298,22 +382,25 @@ body.perf-low .fkcl-backdrop-img {
   min-height: 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.22);
+  transition: background-color 220ms ease, transform 260ms var(--fkcl-tactile);
 }
 
 .fkcl-step.is-active {
   color: var(--fkc-ink);
-  border-color: rgba(243, 239, 232, 0.3);
+  border-color: rgba(243, 239, 232, 0.28);
   background: rgba(243, 239, 232, 0.08);
 }
 .fkcl-step.is-active .fkcl-step-dot {
   background: var(--fkc-sel-bg);
+  animation: fkclDotPulse 1.4s ease-in-out infinite;
 }
 
 .fkcl-step.is-done {
   color: var(--fkc-ink);
 }
 .fkcl-step.is-done .fkcl-step-dot {
-  background: #4ade80;
+  background: var(--fkc-sel-bg);
+  transform: scale(1.1);
 }
 
 .fkcl-step.is-err {
@@ -323,6 +410,11 @@ body.perf-low .fkcl-backdrop-img {
 }
 .fkcl-step.is-err .fkcl-step-dot {
   background: #f87171;
+}
+
+@keyframes fkclDotPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  50%      { transform: scale(1.26); opacity: 1; }
 }
 
 .fkcl-note {
@@ -360,6 +452,13 @@ body.perf-low .fkcl-backdrop-img {
   gap: calc(20 * var(--fkc-u));
   padding: calc(18 * var(--fkc-u)) var(--fkc-gutter) calc(28 * var(--fkc-u));
   background: linear-gradient(to top, rgba(13, 14, 17, 0.92), transparent);
+  opacity: 0;
+  transform: translateY(10px);
+}
+.fkcl-stage.is-entered .fkcl-foot {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 300ms ease 240ms, transform 340ms var(--fkcl-ease) 240ms;
 }
 
 .fkcl-foot-hints {
@@ -393,9 +492,48 @@ body.perf-low .fkcl-backdrop-img {
   color: var(--fkc-ink-2);
 }
 
-body.reduce-motion .fkcl-stage,
-body.reduce-motion .fkcl-bar-fill,
-body.reduce-motion .fkcl-bar-fill::after {
+/* Fallbacks de performance e movimento reduzido (guia.md regra 9) */
+body.perf-low .fkcl-backdrop-img,
+body.perf-handheld .fkcl-backdrop-img {
+  filter: none;
+  opacity: 0.2;
   animation: none !important;
-  transition: none !important;
+}
+body.perf-low .fkcl-poster::after,
+body.perf-handheld .fkcl-poster::after,
+body.perf-low .fkcl-bar-shimmer,
+body.perf-handheld .fkcl-bar-shimmer {
+  display: none !important;
+}
+
+body.reduce-motion .fkcl-stage,
+body.reduce-motion .fkcl-stage *,
+body.reduce-motion .fkcl-stage *::before,
+body.reduce-motion .fkcl-stage *::after {
+  animation: none !important;
+  transition: opacity 120ms ease !important;
+}
+body.reduce-motion .fkcl-poster,
+body.reduce-motion .fkcl-stagger,
+body.reduce-motion .fkcl-foot,
+body.reduce-motion .launch.ready .fkcl-stage {
+  opacity: 1;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fkcl-stage,
+  .fkcl-stage *,
+  .fkcl-stage *::before,
+  .fkcl-stage *::after {
+    animation: none !important;
+    transition: opacity 120ms ease !important;
+  }
+  .fkcl-poster,
+  .fkcl-stagger,
+  .fkcl-foot,
+  body.fkc-console-theme .launch.ready .fkcl-stage {
+    opacity: 1;
+    transform: none !important;
+  }
 }
