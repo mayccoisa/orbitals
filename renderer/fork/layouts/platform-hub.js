@@ -228,6 +228,11 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         </nav>
         <div class="fk-top-right">
           ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('fk-pill fk-notif-btn') : ''}
+          <button type="button" class="fk-pill" data-top="steam-downloads" data-fk-steam-dl-btn title="Downloads e atualizações da Steam">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            <span>Downloads</span>
+            <span class="fk-notif-badge" data-fk-steam-dl-badge hidden>0</span>
+          </button>
           <button type="button" class="fk-pill fk-ver-pill-btn" id="fkTopUpdateBtn" data-top="update" hidden title="Verificar atualizações do Orbitals Game">
             <svg id="fkTopUpdateIco" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/></svg>
             <span id="fkTopUpdateTxt">v1.0.0</span>
@@ -266,6 +271,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       btn.addEventListener('click', () => {
         if (btn.dataset.top === 'layouts') ctx.openLayoutSwitcher();
         else if (btn.dataset.top === 'guide' && ctx.openGuide) ctx.openGuide();
+        else if (btn.dataset.top === 'steam-downloads' && window.FORK_STEAM_DOWNLOADS) window.FORK_STEAM_DOWNLOADS.openModal();
         else if (btn.dataset.top === 'update' && window.FORK_UPDATER) {
           const cur = window.FORK_UPDATER.getState();
           window.FORK_UPDATER.openModal({ checkNow: !(cur && cur.hasUpdate) });
@@ -295,6 +301,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     if (window.FORK_UPDATER) {
       syncUpdBtn(window.FORK_UPDATER.getState());
       unsubUpdater = window.FORK_UPDATER.onChange(syncUpdBtn);
+    }
+    if (window.FORK_STEAM_DOWNLOADS) {
+      window.FORK_STEAM_DOWNLOADS.syncToolbarButtons();
     }
 
     // Smooth mouse-wheel horizontal browsing ONLY on Platform Carousel (never leaks to other modules/modals)
@@ -868,6 +877,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
               <div class="fk-game-cover">
                 ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(g.title)}
                 ${pShort ? `<span class="fk-game-plat-badge">${esc(pShort)}</span>` : ''}
+                ${window.FORK_STEAM_DOWNLOADS ? window.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}
                 ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
                 ${isFav ? `<span class="fk-game-fav-badge">★</span>` : ''}
               </div>

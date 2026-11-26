@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.7.0] · 2026-11-26
+
+### Mídia Universal e Mixer por Aplicativo no System Guide
+- **Controle universal de mídia (WinRT SMTC):** o System Guide agora detecta automaticamente músicas tocando em segundo plano (Spotify, YouTube Music, navegadores, etc.) e exibe o cartão **Tocando agora** na aba *Início* (tanto na Home quanto por cima de jogos em tela cheia), com botões **Anterior**, **Pausar/Tocar** e **Próxima** controláveis por controle, teclado ou mouse.
+- **Mixer de volume individual por aplicativo (WASAPI):** nova subview **Mídia e Mixer** em *Configurações → Mídia e Mixer por app* que lista os aplicativos com áudio ativo no Windows e permite ajustar o volume individual (`← / →`) ou silenciar cada app separadamente (`A / Enter`) — ideal para equilibrar música e jogo sem sair da tela.
+
+### Central de Downloads, Atualizações e Biblioteca Steam
+- **Monitoramento em tempo real da Steam:** leitura assíncrona de `appmanifest_*.acf` e `logs/content_log.txt` com taxa em MB/s, barras de progresso de download/gravação, lista de pausados, atualizações pendentes e notificação nativa ao concluir.
+- **Biblioteca completa da conta Steam (jogos não instalados):** nova aba **Não instalados** na modal *Downloads da Steam* (via Steam Web API Key opcional, guardada criptografada via `safeStorage`, usando o `SteamID64` detectado automaticamente) para filtrar e disparar instalação (`steam://install/<appid>`) sem sair do Orbitals.
+- **Acesso nos dois temas, no Guide e nas capas:** botão com contador na barra superior nos temas **Console** e **Padrão**, atalho no **System Guide** e badges de progresso/atualização diretamente sobre as capas dos jogos na Biblioteca.
+
 ## [1.6.6] · 2026-11-25
 
 ### Ícones Dinâmicos por Dispositivo (Teclado vs Controle) e Barra Superior Limpa

@@ -139,6 +139,7 @@
     guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><path d="M8.8 8.8l6.4 6.4M15.2 8.8l-6.4 6.4"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="9" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
   };
@@ -265,6 +266,7 @@
         </div>
         <div class="fkc-tools">
           <button type="button" class="fkc-ico" data-tool="search" title="Buscar" aria-label="Buscar" data-fx data-fx-group="bar" data-fx-id="tool-search" data-fx-hints="ok:Buscar">${ICON.search}</button>
+          <button type="button" class="fkc-ico" data-tool="downloads" data-fk-steam-dl-btn title="Downloads da Steam" aria-label="Downloads da Steam" data-fx data-fx-group="bar" data-fx-id="tool-downloads" data-fx-hints="ok:Abrir Downloads da Steam">${ICON.download}<span class="fkc-notif-badge" data-fk-steam-dl-badge hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="notif" title="Notificações" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="settings" title="Configurações" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
           <span class="fkc-batt" hidden></span>
@@ -526,6 +528,10 @@
       if (root.FORK_HUB) root.FORK_HUB.openGuide();
       return;
     }
+    if (id === 'downloads') {
+      if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.openModal();
+      return;
+    }
     if (id === 'settings' && ctx && ctx.openSettings) ctx.openSettings({});
   }
 
@@ -576,6 +582,7 @@
     if (offSession) { offSession(); offSession = null; }
     offSession = fApi && fApi.onSessionSummary ? fApi.onSessionSummary(d => openSessionSummary(d)) : null;
     if (root.FORK_NOTIFICATIONS) root.FORK_NOTIFICATIONS.updateBadges();
+    if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.syncToolbarButtons();
   }
 
   function unmount() {

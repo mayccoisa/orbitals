@@ -1,0 +1,120 @@
+'use strict';
+// [FORK] Testes unitários da Fatia 3 — Central de Downloads & Atualizações da Steam.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const {
+  createSteamDownloadsManager,
+  classifyStateFlags,
+  parseManifestText,
+  parseContentLogSpeed,
+  buildSteamUri
+} = require('../../main/fork/steam-downloads');
+
+test('classifyStateFlags interpreta corretamente flags da Steam e progresso', () => {
+  assert.deepEqual(classifyStateFlags(4, 0, 0, 0, 0), { state: 'installed', progressPct: 100 });
+  assert.deepEqual(classifyStateFlags(6, 0, 0, 0, 0), { state: 'update_required', progressPct: 0 });
+  assert.deepEqual(classifyStateFlags(1026, 500, 1000, 0, 1000), { state: 'downloading', progressPct: 50 });
+  assert.deepEqual(classifyStateFlags(1026, 1000, 1000, 250, 1000), { state: 'staging', progressPct: 25 });
+  assert.deepEqual(classifyStateFlags(258, 300, 1000, 0, 0), { state: 'paused', progressPct: 30 });
+  assert.deepEqual(classifyStateFlags(1, 0, 0, 0, 0), { state: 'uninstalled', progressPct: 0 });
+});
+
+test('parseContentLogSpeed extrai a última taxa em Mbps e converte para MB/s', () => {
+  const sample = [
+    '[2026-11-26 12:00:00] Current download rate: 80.000 Mbps',
+    '[2026-11-26 12:00:05] Current download rate: 240.000 Mbps'
+  ].join('\n');
+  assert.deepEqual(parseContentLogSpeed(sample), { mbps: 240, mbPerSec: 30 });
+  assert.deepEqual(parseContentLogSpeed('sem taxa aqui'), { mbps: 0, mbPerSec: 0 });
+});
+
+test('buildSteamUri aplica allowlist estrita de ações e AppID numérico', () => {
+  assert.equal(buildSteamUri('install', '1245620'), 'steam://install/1245620');
+  assert.equal(buildSteamUri('validate', '1245620'), 'steam://validate/1245620');
+  assert.equal(buildSteamUri('uninstall', '1245620'), 'steam://uninstall/1245620');
+  assert.equal(buildSteamUri('run', '1245620'), 'steam://run/1245620');
+  assert.equal(buildSteamUri('openDownloads'), 'steam://open/downloads');
+
+  assert.throws(() => buildSteamUri('exec', '1245620'), /não permitida/);
+  assert.throws(() => buildSteamUri('install', '1245620;calc.exe'), /inválido/);
+  assert.throws(() => buildSteamUri('install', ''), /inválido/);
+});
+
+test('steamDownloads manager lê manifests, velocidade, owned games e notifica conclusão', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-steam-dl-'));
+  const steamDir = path.join(dir, 'Steam');
+  const appsDir = path.join(steamDir, 'steamapps');
+  const logsDir = path.join(steamDir, 'logs');
+  const cfgDir = path.join(steamDir, 'config');
+  fs.mkdirSync(appsDir, { recursive: true });
+  fs.mkdirSync(logsDir, { recursive: true });
+  fs.mkdirSync(cfgDir, { recursive: true });
+
+  fs.writeFileSync(path.join(cfgDir, 'loginusers.vdf'), `"users" { "76561198000000001" { "AccountName" "maycon" "PersonaName" "Maycon" "MostRecent" "1" "Timestamp" "1700000000" } }`, 'utf8');
+  fs.writeFileSync(path.join(logsDir, 'content_log.txt'), '[2026-11-26] Current download rate: 160.000 Mbps\n', 'utf8');
+  fs.writeFileSync(path.join(appsDir, 'appmanifest_1245620.acf'), `"AppState" { "appid" "1245620" "name" "ELDEN RING" "StateFlags" "1026" "BytesDownloaded" "4000" "BytesToDownload" "10000" "SizeOnDisk" "10000" }`, 'utf8');
+  fs.writeFileSync(path.join(appsDir, 'appmanifest_1091500.acf'), `"AppState" { "appid" "1091500" "name" "Cyberpunk 2077" "StateFlags" "6" "SizeOnDisk" "70000" }`, 'utf8');
+
+  const completed = [];
+  const openedUris = [];
+  const mgr = createSteamDownloadsManager({
+    dataDir: path.join(dir, 'data'),
+    getSteamPath: () => steamDir,
+    openExternal: async u => { openedUris.push(u); },
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({
+        response: {
+          games: [
+            { appid: 1245620, name: 'ELDEN RING', playtime_forever: 600 },
+            { appid: 367520, name: 'Hollow Knight', playtime_forever: 1200 }
+          ]
+        }
+      })
+    }),
+    onCompleted: it => completed.push(it)
+  });
+
+  try {
+    const s1 = await mgr.refresh({ notify: false });
+    assert.equal(s1.steamDetected, true);
+    assert.equal(s1.active.length, 1);
+    assert.equal(s1.active[0].title, 'ELDEN RING');
+    assert.equal(s1.active[0].progressPct, 40);
+    assert.equal(s1.updates.length, 1);
+    assert.equal(s1.updates[0].title, 'Cyberpunk 2077');
+    assert.equal(s1.speed.mbPerSec, 20);
+    assert.equal(s1.totalAttention, 2);
+
+    // Simula conclusão do download do Elden Ring
+    fs.writeFileSync(path.join(appsDir, 'appmanifest_1245620.acf'), `"AppState" { "appid" "1245620" "name" "ELDEN RING" "StateFlags" "4" "BytesDownloaded" "10000" "BytesToDownload" "10000" "SizeOnDisk" "10000" }`, 'utf8');
+    const s2 = await mgr.refresh({ notify: true });
+    assert.equal(s2.active.length, 0);
+    assert.equal(completed.length, 1);
+    assert.equal(completed[0].appid, '1245620');
+
+    // Sem API key -> retorna missing_api_key
+    const noKey = await mgr.refreshOwned({ force: true });
+    assert.equal(noKey.ok, false);
+    assert.equal(noKey.reason, 'missing_api_key');
+
+    // Configura API key e busca jogos não instalados
+    await mgr.setConfig({ apiKey: 'FAKE_KEY_123' });
+    const owned = await mgr.refreshOwned({ force: true });
+    assert.equal(owned.ok, true);
+    assert.equal(owned.state.notInstalled.length, 1);
+    assert.equal(owned.state.notInstalled[0].appid, '367520');
+    assert.equal(owned.state.notInstalled[0].title, 'Hollow Knight');
+
+    // Dispara instalação via steam://
+    await mgr.triggerAction({ action: 'install', appid: '367520' });
+    assert.deepEqual(openedUris, ['steam://install/367520']);
+  } finally {
+    mgr.dispose();
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+});
