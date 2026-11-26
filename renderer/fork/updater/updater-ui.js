@@ -61,6 +61,13 @@ window.FORK_UPDATER = (() => {
     return st && ['unpacking', 'backing-up', 'restarting'].includes(st.state);
   }
 
+  function fmtNoteLine(raw) {
+    let s = esc(String(raw || ''));
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<span class="fk-upd-b">$1</span>');
+    s = s.replace(/`([^`]+)`/g, '<code class="fk-upd-code">$1</code>');
+    return s;
+  }
+
   function buildNotesHtml(st) {
     const secs = Array.isArray(st.sections) ? st.sections : [];
     if (secs.length) {
@@ -68,7 +75,7 @@ window.FORK_UPDATER = (() => {
         <div class="fk-upd-sec">
           <h4>${esc(sec.heading || 'Novidades')}</h4>
           <ul>
-            ${(sec.items || []).map(item => `<li>${esc(item)}</li>`).join('')}
+            ${(sec.items || []).map(item => `<li>${fmtNoteLine(item)}</li>`).join('')}
           </ul>
         </div>
       `).join('');
@@ -78,7 +85,7 @@ window.FORK_UPDATER = (() => {
       return `
         <div class="fk-upd-sec">
           <h4>O que há de novo</h4>
-          <ul>${hl.map(item => `<li>${esc(item)}</li>`).join('')}</ul>
+          <ul>${hl.map(item => `<li>${fmtNoteLine(item)}</li>`).join('')}</ul>
         </div>
       `;
     }
@@ -118,7 +125,7 @@ window.FORK_UPDATER = (() => {
         <div class="fk-modal fk-upd-modal">
           <div class="fk-modal-head">
             <div>
-              <div class="fk-upd-kicker">ATUALIZAÇÕES DO MEU HUB</div>
+              <div class="fk-upd-kicker">ATUALIZAÇÕES DO ORBITALS GAME</div>
               <h2>Verificando novas versões…</h2>
             </div>
             <button type="button" class="fk-btn" data-upd="close">Fechar (Esc / B)</button>
@@ -138,7 +145,7 @@ window.FORK_UPDATER = (() => {
         <div class="fk-modal fk-upd-modal">
           <div class="fk-modal-head">
             <div>
-              <div class="fk-upd-kicker">ATUALIZAÇÕES DO MEU HUB</div>
+              <div class="fk-upd-kicker">ATUALIZAÇÕES DO ORBITALS GAME</div>
               <h2>Você já está atualizado!</h2>
             </div>
             <button type="button" class="fk-btn" data-upd="close">Fechar (Esc / B)</button>
@@ -207,7 +214,7 @@ window.FORK_UPDATER = (() => {
               <button type="button" class="rc-cta-primary" disabled>Atualizando e reiniciando…</button>
             ` : `
               <button type="button" class="fk-btn" data-upd="later">Depois</button>
-              <button type="button" class="rc-cta-primary fk-upd-primary" data-upd="install">⬇ Atualizar agora</button>
+              <button type="button" class="rc-cta-primary fk-upd-primary" data-upd="install">Atualizar agora</button>
             `}
           </div>
         </div>

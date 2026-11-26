@@ -375,12 +375,14 @@ function gameFile(systemId, file) {
 
 function createWindow() {
   const wantFullscreen = !WINDOWED && (CONSOLE_SHELL_BOOT || seamless.startFullscreen(cfg.ui.startFullscreen));
+  const appIconPath = path.join(__dirname, 'renderer', 'fork', 'brand', 'constelacao-aurora.ico');
   win = new BrowserWindow({
     width: 1600, height: 900, ...(wantFullscreen ? startBounds() : (seamless.savedBounds() || startBounds())), // Settings → Display: opens on the TV chosen there (the main display when it isn't connected); (beta.12) in Seamless play's Window mode, where it was left
     fullscreen: wantFullscreen, // [FORK] Console Boot & Big Picture fullscreen: occupies 100% of the screen cleanly
     backgroundColor: '#07070c',
     show: false, // shown once its first frame (the logo) is painted: no empty or half-drawn window while it starts
     autoHideMenuBar: true,
+    icon: fs.existsSync(appIconPath) ? appIconPath : undefined, // [FORK] Orbitals Game icon
     title: 'Orbitals Game', // [FORK] Product identity
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -2408,8 +2410,9 @@ handle('history:touch', ({ id }) => { const open = histOpen; historyStart(String
 handle('trailer:open', ({ url }) => openTrailer(String(url || '')));
 // ---------- start with Windows ----------
 const STARTUP_DIR = () => path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
-const STARTUP_LNK = () => path.join(STARTUP_DIR(), 'Meu Hub.lnk');
-const LEGACY_STARTUP_LNK = () => path.join(STARTUP_DIR(), 'Boxshelf.lnk');
+const STARTUP_LNK = () => path.join(STARTUP_DIR(), 'Orbitals Game.lnk');
+const LEGACY_STARTUP_LNK = () => path.join(STARTUP_DIR(), 'Meu Hub.lnk');
+const OLD_BOXSHELF_LNK = () => path.join(STARTUP_DIR(), 'Boxshelf.lnk');
 function psRun(script) {
   return new Promise((resolve, reject) => {
     const enc = Buffer.from("$ProgressPreference = 'SilentlyContinue'\n" + script, 'utf16le').toString('base64');
@@ -2419,7 +2422,9 @@ function psRun(script) {
 async function writeWindowsStartupShortcut(lnkPath) {
   const q = v => `'${String(v).replace(/['‘’‚‛]/g, m => m + m)}'`;
   const args = WINDOWED ? '. --windowed' : '.';
-  await psRun(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnkPath)}); $s.TargetPath = ${q(process.execPath)}; $s.Arguments = ${q(args)}; $s.WorkingDirectory = ${q(paths.appRoot())}; $s.WindowStyle = 1; $s.Description = 'Meu Hub'; $s.Save()`);
+  const icoPath = path.join(__dirname, 'renderer', 'fork', 'brand', 'constelacao-aurora.ico');
+  const iconLine = fs.existsSync(icoPath) ? `$s.IconLocation = ${q(icoPath)}; ` : '';
+  await psRun(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(${q(lnkPath)}); $s.TargetPath = ${q(process.execPath)}; $s.Arguments = ${q(args)}; $s.WorkingDirectory = ${q(paths.appRoot())}; $s.WindowStyle = 1; ${iconLine}$s.Description = 'Orbitals Game'; $s.Save()`);
 }
 const loginItem = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: WINDOWED ? ['--windowed'] : [] });
 // (beta.12) Linux: start at login through the desktop's autostart folder (~/.config/autostart, the XDG way KDE's Desktop
@@ -2432,19 +2437,32 @@ const linuxAutostartText = exe => ['[Desktop Entry]', 'Type=Application', 'Name=
 // (beta.12) at start: the fixed link follows this AppImage, and a Start at login entry from an older version (its own
 // file name) is pointed at the link
 if (process.platform === 'linux') app.whenReady().then(() => { try { const exe = linux.stableAppImage(); const f = LINUX_AUTOSTART(); if (exe && fs.existsSync(f)) { const want = linuxAutostartText(exe); if (fs.readFileSync(f, 'utf8') !== want) { fs.writeFileSync(f + '.tmp', want); fs.renameSync(f + '.tmp', f); log('Start at login: pointed at', exe === process.env.APPIMAGE ? 'this AppImage' : 'Boxshelf.AppImage'); } } } catch (e) { log('Start at login: not refreshed:', e.message); } });
-// [FORK] Migrate legacy Startup\Boxshelf.lnk (which pointed to Start Boxshelf.bat and failed without global npm) -> Startup\Meu Hub.lnk (direct electron.exe)
-if (process.platform === 'win32' && !app.isPackaged) {
+// [FORK] Migrate legacy Startup\Boxshelf.lnk / Meu Hub.lnk -> Orbitals Game.lnk + desktop Meu Hub.lnk -> Orbitals Game.lnk
+if (process.platform === 'win32') {
   app.whenReady().then(async () => {
     try {
-      const oldLnk = LEGACY_STARTUP_LNK();
-      const newLnk = STARTUP_LNK();
-      if (fs.existsSync(oldLnk)) {
-        await writeWindowsStartupShortcut(newLnk);
-        try { fs.unlinkSync(oldLnk); } catch {}
-        log('Autostart shortcut migrated to direct electron.exe', newLnk);
+      if (!app.isPackaged) {
+        const newLnk = STARTUP_LNK();
+        for (const oldLnk of [LEGACY_STARTUP_LNK(), OLD_BOXSHELF_LNK()]) {
+          if (fs.existsSync(oldLnk)) {
+            await writeWindowsStartupShortcut(newLnk);
+            try { fs.unlinkSync(oldLnk); } catch {}
+            log('Autostart shortcut migrated to Orbitals Game.lnk', newLnk);
+          }
+        }
+      }
+      const deskDir = app.getPath('desktop');
+      const oldDesk = path.join(deskDir, 'Meu Hub.lnk');
+      const newDesk = path.join(deskDir, 'Orbitals Game.lnk');
+      if (fs.existsSync(oldDesk) && !fs.existsSync(newDesk)) {
+        const q = v => `'${String(v).replace(/['‘’‚‛]/g, m => m + m)}'`;
+        const icoPath = path.join(__dirname, 'renderer', 'fork', 'brand', 'constelacao-aurora.ico');
+        const target = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+        const iconLine = fs.existsSync(icoPath) ? `$s.IconLocation = ${q(icoPath)}; ` : `$s.IconLocation = ${q(target + ',0')}; `;
+        await psRun(`$ws = New-Object -ComObject WScript.Shell; $old = $ws.CreateShortcut(${q(oldDesk)}); if ($old.TargetPath -match 'Orbitals|MeuHub|meu-hub|electron') { $s = $ws.CreateShortcut(${q(newDesk)}); $s.TargetPath = ${q(target)}; $s.Arguments = $old.Arguments; $s.WorkingDirectory = $old.WorkingDirectory; $s.WindowStyle = 1; ${iconLine}$s.Description = 'Orbitals Game'; $s.Save(); Remove-Item -LiteralPath ${q(oldDesk)} -Force -ErrorAction SilentlyContinue }`);
       }
     } catch (e) {
-      log('Autostart migration skipped:', e.message);
+      log('Shortcut migration skipped:', e.message);
     }
   });
 }

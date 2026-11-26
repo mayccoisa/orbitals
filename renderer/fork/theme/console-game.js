@@ -22,8 +22,16 @@
     return pts >= 50 ? 'gold' : pts >= 20 ? 'silver' : 'bronze';
   }
   function tierTrophy(t) {
-    if (t === 'platinum') return '<svg class="fkg-tier-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 5.2L20 8l-4 3.9.9 5.5L12 14.8 7.1 17.4 8 11.9 4 8l5.4-.8z"/><path d="M8 20h8v2H8z" opacity=".85"/></svg>';
-    return '<svg class="fkg-tier-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0V3zm12 2h3v2.5A3.5 3.5 0 0 1 17.5 11H17V5zM6 5H3v2.5A3.5 3.5 0 0 0 6.5 11H7V5h-1zm5 10h2v4h3v2H8v-2h3v-4z"/></svg>';
+    if (t === 'platinum') {
+      return '<svg class="fkg-tier-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0V3z" fill="#7dd3fc"/><path d="M7 5H3.5v2.2A3.3 3.3 0 0 0 6.8 10.5H7.2M17 5h3.5v2.2a3.3 3.3 0 0 1-3.3 3.3h-.4" fill="none" stroke="#bae6fd" stroke-width="1.7" stroke-linecap="round"/><path d="M12 4.8l1.1 2.2 2.4.35-1.75 1.7.42 2.4L12 10.3l-2.17 1.15.42-2.4-1.75-1.7 2.4-.35z" fill="#0c4a6e" opacity=".78"/><path d="M10.5 14h3v3.5h-3zM8 17.5h8v1.8H8zM6.8 19.8h10.4v1.7H6.8z" fill="#38bdf8"/></svg>';
+    }
+    if (t === 'gold') {
+      return '<svg class="fkg-tier-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v5.8a5.5 5.5 0 0 1-11 0V3z" fill="#fbbf24"/><path d="M6.5 5H3.5v2a3.2 3.2 0 0 0 3.2 3.2H7M17.5 5h3v2a3.2 3.2 0 0 1-3.2 3.2H17" fill="none" stroke="#fde68a" stroke-width="1.7" stroke-linecap="round"/><path d="M12 5.2l.95 1.9 2.1.3-1.52 1.48.36 2.1L12 9.98l-1.89 1 .36-2.1L8.95 7.4l2.1-.3z" fill="#78350f" opacity=".7"/><path d="M10.5 14.2h3v3.3h-3zM8 17.6h8v1.8H8zM7 19.9h10v1.6H7z" fill="#d97706"/></svg>';
+    }
+    if (t === 'silver') {
+      return '<svg class="fkg-tier-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v5.8a5.5 5.5 0 0 1-11 0V3z" fill="#cbd5e1"/><path d="M6.5 5H3.5v2a3.2 3.2 0 0 0 3.2 3.2H7M17.5 5h3v2a3.2 3.2 0 0 1-3.2 3.2H17" fill="none" stroke="#f8fafc" stroke-width="1.7" stroke-linecap="round"/><path d="M9.5 5.3v5.4" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity=".55"/><path d="M10.5 14.2h3v3.3h-3zM8 17.6h8v1.8H8zM7 19.9h10v1.6H7z" fill="#94a3b8"/></svg>';
+    }
+    return '<svg class="fkg-tier-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v5.8a5.5 5.5 0 0 1-11 0V3z" fill="#e0915a"/><path d="M6.5 5H3.5v2a3.2 3.2 0 0 0 3.2 3.2H7M17.5 5h3v2a3.2 3.2 0 0 1-3.2 3.2H17" fill="none" stroke="#fed7aa" stroke-width="1.7" stroke-linecap="round"/><path d="M9.5 5.3v5.4" stroke="#ffedd5" stroke-width="1.3" stroke-linecap="round" opacity=".45"/><path d="M10.5 14.2h3v3.3h-3zM8 17.6h8v1.8H8zM7 19.9h10v1.6H7z" fill="#b45309"/></svg>';
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const normKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');

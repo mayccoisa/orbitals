@@ -145,13 +145,11 @@ window.FORK_ACTIVITY = (() => {
     const forkApi = window.boxshelf && window.boxshelf.fork;
     if (!forkApi || !container) return;
 
-    const [rich, metaRes, detected, storeData] = await Promise.all([
+    const [rich, metaRes, detected] = await Promise.all([
       forkApi.activityRich ? forkApi.activityRich({ days: state.days }) : Promise.resolve(null),
       forkApi.platformMetaGet(),
-      forkApi.detectPlaynite ? forkApi.detectPlaynite() : Promise.resolve(null),
-      state.storeData ? Promise.resolve(state.storeData) : (forkApi.storeGet ? forkApi.storeGet({ force: false }).catch(() => null) : Promise.resolve(null))
+      forkApi.detectPlaynite ? forkApi.detectPlaynite() : Promise.resolve(null)
     ]);
-    if (storeData) state.storeData = storeData;
     const r = rich || { totalSec: 0, totalSessions: 0, monthSec: 0, twoWeeksSec: 0, avgSecPerDay: 0, buckets: [], topGamesPeriod: [], topGamesAll: [], platforms: [], recentSessions: [] };
     const pMeta = (metaRes && metaRes.meta) || {};
     const platName = id => (pMeta[id] && pMeta[id].name) || String(id || '').toUpperCase();
@@ -171,12 +169,6 @@ window.FORK_ACTIVITY = (() => {
       : effMode === 'year'
         ? `Mais jogados em ${curYear}`
         : `Mais jogados nos últimos ${state.days} dias`;
-    const upcoming = ((storeData && storeData.wishlistUpcoming && storeData.wishlistUpcoming.length)
-      ? storeData.wishlistUpcoming
-      : (storeData && storeData.featuredUpcoming) || []).slice(0, 5);
-    const deals = ((storeData && storeData.wishlistDeals && storeData.wishlistDeals.length)
-      ? storeData.wishlistDeals
-      : (storeData && storeData.featuredDeals) || []).slice(0, 5);
 
     const maxPlat = Math.max(1, ...(r.platforms || []).map(p => p.totalSec));
     const deviceIco = isPc => isPc
@@ -300,60 +292,11 @@ window.FORK_ACTIVITY = (() => {
           </section>
         </div>
 
-        <aside class="fk-act-rail">
-          <section class="fk-ov-card">
-            <div class="fk-card-head" style="margin-bottom:10px">
-              <h3 style="display:flex;align-items:center;gap:7px">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                Próximos lançamentos
-              </h3>
-            </div>
-            <div class="fk-rail-list">
-              ${upcoming.length ? upcoming.map(it => `
-                <button type="button" class="fk-rail-item" data-ext="${esc(it.url)}">
-                  <img src="${esc(it.image)}" alt="" loading="lazy">
-                  <div class="fk-rail-txt">
-                    <b>${esc(it.name)}</b>
-                    <div class="fk-rail-sub">
-                      <span>${esc(it.releaseDateText || 'Em breve')}</span>
-                      <span class="fk-rel-chip">${esc(it.releaseCountdown || 'Em breve')}</span>
-                    </div>
-                  </div>
-                </button>
-              `).join('') : '<div style="font-size:12px;color:#64748b">Carregando lançamentos da Steam…</div>'}
-            </div>
-            <button type="button" class="fk-rail-more" data-go-store="upcoming">Ver todos ›</button>
-          </section>
-
-          <section class="fk-ov-card">
-            <div class="fk-card-head" style="margin-bottom:10px">
-              <h3 style="display:flex;align-items:center;gap:7px">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#94a3b8" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5" fill="#94a3b8"/></svg>
-                Em promoção
-              </h3>
-            </div>
-            <div class="fk-rail-list">
-              ${deals.length ? deals.map(it => `
-                <button type="button" class="fk-rail-item" data-ext="${esc(it.url)}">
-                  <img src="${esc(it.image)}" alt="" loading="lazy">
-                  <div class="fk-rail-txt">
-                    <b>${esc(it.name)}</b>
-                    <div class="fk-rail-sub">
-                      <span class="fk-price-now" style="font-size:12px">${esc(it.priceText)}</span>
-                      ${it.originalPriceText ? `<span class="fk-price-orig" style="font-size:11px">${esc(it.originalPriceText)}</span>` : ''}
-                      ${it.discountPct > 0 ? `<span class="fk-deal-mini">-${it.discountPct}%</span>` : ''}
-                    </div>
-                  </div>
-                </button>
-              `).join('') : '<div style="font-size:12px;color:#64748b">Nenhuma promoção da Wishlist hoje.</div>'}
-            </div>
-            <button type="button" class="fk-rail-more" data-go-store="deals">Ver todos ›</button>
-          </section>
-
-          ${(r.platforms && r.platforms.length) ? `
+        ${(r.platforms && r.platforms.length) ? `
+          <aside class="fk-act-rail">
             <section class="fk-ov-card">
               <div class="fk-card-head" style="margin-bottom:10px"><h3>Por plataforma</h3></div>
-              ${r.platforms.slice(0, 8).map(p => `
+              ${r.platforms.slice(0, 10).map(p => `
                 <div class="fk-bar-row" style="grid-template-columns:92px 1fr 56px;margin-bottom:8px;font-size:12px">
                   <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(platName(p.systemId))}</span>
                   <div class="fk-bar-track"><div class="fk-bar-fill" style="width:${Math.max(4, Math.round((p.totalSec / maxPlat) * 100))}%;background:linear-gradient(90deg,#a855f7,#22c55e)"></div></div>
@@ -361,8 +304,8 @@ window.FORK_ACTIVITY = (() => {
                 </div>
               `).join('')}
             </section>
-          ` : ''}
-        </aside>
+          </aside>
+        ` : ''}
       </div>
     `;
 

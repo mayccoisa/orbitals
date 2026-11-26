@@ -251,11 +251,18 @@
     if (img) img.addEventListener('error', () => { btn.innerHTML = ICON.user; }, { once: true });
   }
 
+  function tabsHtml() {
+    return `<nav class="fkc-tabs" aria-label="Perfil" hidden>${glyph('lt')}${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="bar" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba;lbrb:Trocar de seção;back:Início">${t.icon}<span>${t.label}</span></button>`).join('')}${glyph('rt')}</nav>`;
+  }
+
   function barHtml() {
     const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:Abrir;lbrb:Trocar de seção">${s.icon}<span>${s.label}</span></button>`).join('');
     return `
       <header class="fkc-bar">
-        <nav class="fkc-secs" aria-label="Seções">${secs}</nav>
+        <div class="fkc-bar-left">
+          <nav class="fkc-secs" aria-label="Seções">${secs}</nav>
+          ${tabsHtml()}
+        </div>
         <div class="fkc-tools">
           <button type="button" class="fkc-ico" data-tool="search" title="Buscar" aria-label="Buscar" data-fx data-fx-group="bar" data-fx-id="tool-search" data-fx-hints="ok:Buscar">${ICON.search}</button>
           <button type="button" class="fkc-ico" data-tool="notif" title="Notificações" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" hidden>0</span></button>
@@ -267,10 +274,6 @@
       </header>`;
   }
 
-  function tabsHtml() {
-    return `<nav class="fkc-tabs" aria-label="Perfil">${glyph('lt')}${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="tabs" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba">${t.icon}<span>${t.label}</span></button>`).join('')}${glyph('rt')}</nav>`;
-  }
-
   function tick() {
     const c = $('.fkc-clock');
     if (c) c.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -279,7 +282,9 @@
   function paintSelection() {
     rootEl.querySelectorAll('[data-sec]').forEach(b => b.classList.toggle('sel', b.getAttribute('data-sec') === section));
     rootEl.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('sel', b.getAttribute('data-tab') === tab));
+    const secs = $('.fkc-secs');
     const tabs = $('.fkc-tabs');
+    if (secs) secs.hidden = section === 'profile';
     if (tabs) tabs.hidden = section !== 'profile';
   }
 
@@ -381,7 +386,7 @@
     paintSelection();
     showHosted();
     if (!keepZone) zone = 'bar';
-    engine.focus($(`[data-sec="${id}"]`));
+    engine.focus(id === 'profile' ? ($(`[data-tab="${tab}"]`) || $(`[data-sec="${id}"]`)) : $(`[data-sec="${id}"]`));
   }
 
   function setTab(id) {
@@ -406,7 +411,7 @@
     zone = 'bar';
     const host = $('.fkc-host');
     if (host) host.querySelectorAll('.fk-pad-focus').forEach(n => n.classList.remove('fx-focus', 'fk-pad-focus'));
-    engine.focus($(`[data-sec="${section}"]`));
+    engine.focus(section === 'profile' ? ($(`[data-tab="${tab}"]`) || $(`[data-sec="${section}"]`)) : $(`[data-sec="${section}"]`));
   }
 
   // Ponto único de entrada das ações vindas do manager.
@@ -552,7 +557,7 @@
     rootEl = el;
     ctx = wrapCtx(context);
     el.classList.add('fkc-root');
-    el.innerHTML = `<div class="fkc"><div class="fkc-backdrop" aria-hidden="true"><div class="fkh-bg-layer"></div><div class="fkh-bg-layer"></div></div>${barHtml()}${tabsHtml()}<main class="fkc-content"><div class="fkc-host"></div></main><footer class="fkc-foot" aria-label="Comandos"></footer></div>`;
+    el.innerHTML = `<div class="fkc"><div class="fkc-backdrop" aria-hidden="true"><div class="fkh-bg-layer"></div><div class="fkh-bg-layer"></div></div>${barHtml()}<main class="fkc-content"><div class="fkc-host"></div></main><footer class="fkc-foot" aria-label="Comandos"></footer></div>`;
     engine = root.FORK_FOCUS.createEngine({
       root: () => rootEl,
       topModal: () => (root.FORK_MODAL ? root.FORK_MODAL.top() : null),
