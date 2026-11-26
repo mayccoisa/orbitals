@@ -241,6 +241,16 @@
   };
   const $ = sel => rootEl && rootEl.querySelector(sel);
 
+  function syncAvatar() {
+    const btn = $('.fkc-avatar');
+    if (!btn) return;
+    const cfg = ctx && ctx.getConfig ? ctx.getConfig() : null;
+    const src = (cfg && cfg.ui && cfg.ui.profileAvatar) || 'fork/avatars/avatar-01.png';
+    btn.innerHTML = `<img class="fkc-avatar-img" src="${src.replace(/"/g, '&quot;')}" alt="" decoding="async">`;
+    const img = btn.querySelector('img');
+    if (img) img.addEventListener('error', () => { btn.innerHTML = ICON.user; }, { once: true });
+  }
+
   function barHtml() {
     const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:Abrir;lbrb:Trocar de seção">${s.icon}<span>${s.label}</span></button>`).join('');
     return `
@@ -343,7 +353,9 @@
       profile().mount(host, ctx, {
         setTab,
         openGame: (g, sh) => ctx && ctx.openDetails && ctx.openDetails(g, sh),
-        goSection: setSection
+        goSection: setSection,
+        syncAvatar,
+        modalHost: () => $('.fkc')
       }, engine);
       return;
     }
@@ -552,6 +564,7 @@
     el.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-tab'))));
     el.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => onTool(b.getAttribute('data-tool'))));
     tick();
+    syncAvatar();
     clockTimer = setInterval(tick, 15000);
     setSection(section);
     const fApi = root.boxshelf && root.boxshelf.fork;

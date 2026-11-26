@@ -636,3 +636,47 @@ test('Glifos dinâmicos: alterna entre controle (Xbox/PS/Nintendo) e teclado (En
   assert.match(con.glyph('lbrb'), />L1<.*>R1</);
   assert.match(con.glyph('ltrt'), />L2<.*>R2</);
 });
+
+test('Guia FPS: botão compacto com logo/estado e SendGlobalCombo usando teclas esquerda sequenciais', () => {
+  const homeSrc = read('renderer/home.js');
+  assert.ok(homeSrc.includes("kind: 'fps'") && homeSrc.includes('fps-on') && homeSrc.includes('fps-off'));
+  assert.ok(homeSrc.includes('fps-logo') && homeSrc.includes('sys.fpsEnabled'));
+  const sgSrc = read('main/fork/system-guide.js');
+  assert.ok(sgSrc.includes("'ctrl' = [uint16]0xA2") && sgSrc.includes('SendOneKey'));
+  assert.ok(!sgSrc.includes('vk == 0xA4 ||'), 'VK_LMENU (0xA4) não deve receber KEYEVENTF_EXTENDEDKEY');
+});
+
+test('Motor de foco: voltar à primeira linha da grade detecta topo para não cortar cabeçalho', () => {
+  const focusMod = require(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'focus-engine.js'));
+  const row1a = { top: 120, bottom: 320, left: 0, width: 180, height: 200 };
+  const row1b = { top: 120, bottom: 320, left: 200, width: 180, height: 200 };
+  const row2a = { top: 344, bottom: 544, left: 0, width: 180, height: 200 };
+  assert.equal(focusMod.isTopRowInContainer(row1a, [row1a, row1b, row2a]), true);
+  assert.equal(focusMod.isTopRowInContainer(row1b, [row1a, row1b, row2a]), true);
+  assert.equal(focusMod.isTopRowInContainer(row2a, [row1a, row1b, row2a]), false);
+
+  const feSrc = read('renderer/fork/theme/focus-engine.js');
+  assert.ok(feSrc.includes('sc.scrollTop = 0'), 'revealElement deve zerar scrollTop ao voltar à 1ª linha');
+  const guiaSrc = read('guia.md');
+  assert.ok(guiaSrc.includes('Rolagem, Cabeçalhos e Grades no Modo Console'), 'guia.md deve documentar o aviso de rolagem/cabeçalho');
+});
+
+test('Perfil: avatares Aniki ReMake (62), Mais jogados do ano, Últimas sessões e filtro Todos os tempos em Atividade', () => {
+  const profMod = require(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console-profile.js'));
+  assert.equal(profMod.AVATAR_COUNT, 62);
+  assert.equal(profMod.avatarList().length, 62);
+  assert.equal(profMod.resolveAvatar({}, null), 'fork/avatars/avatar-01.png');
+  assert.equal(profMod.resolveAvatar({ ui: { profileAvatar: 'fork/avatars/avatar-12.png' } }, { pic: 'https://x/y.png' }), 'fork/avatars/avatar-12.png');
+
+  const avatarsDir = path.join(__dirname, '..', '..', 'renderer', 'fork', 'avatars');
+  assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-01.png')));
+  assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-62.png')));
+
+  const profSrc = read('renderer/fork/theme/console-profile.js');
+  assert.ok(profSrc.includes('Mais jogados em ${curYear}') && profSrc.includes('Últimas sessões') && profSrc.includes('openAvatarPicker'));
+  assert.ok(profSrc.includes('fkp-trophy-row') && !profSrc.includes('fkp-progress'), 'card de conquistas deve mostrar troféus por tipo sem barra de progresso');
+  const actSrc = read('main/fork/activity.js');
+  assert.ok(actSrc.includes('topGamesYear'));
+  const dashSrc = read('renderer/fork/activity/dashboard.js');
+  assert.ok(dashSrc.includes('Todos os tempos') && dashSrc.includes('data-atop="year"'));
+});

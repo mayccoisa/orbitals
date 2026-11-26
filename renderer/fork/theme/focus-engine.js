@@ -44,6 +44,36 @@
     return stops[(((i < 0 ? 0 : i) + delta) % n + n) % n];
   }
 
+  // Verifica se o item focado está na primeira linha focável do container scrollável
+  // (nenhum outro [data-fx] acima dele). Quando verdadeiro, rolar de volta ao topo
+  // revela cabeçalhos não-focáveis (ex.: título da plataforma, resumo, filtros) sem cortar.
+  function isTopRowInContainer(targetRect, siblingRects) {
+    if (!targetRect || !Array.isArray(siblingRects)) return false;
+    for (let i = 0; i < siblingRects.length; i++) {
+      const r = siblingRects[i];
+      if (!r || r === targetRect) continue;
+      if (r.top < targetRect.top - 4 && r.bottom <= targetRect.top + 6) return false;
+    }
+    return true;
+  }
+
+  function findScrollContainer(el, limitEl) {
+    let cur = el && el.parentElement;
+    const win = root.window || root;
+    while (cur && cur !== limitEl && cur !== (root.document && root.document.body)) {
+      if ((cur.scrollHeight || 0) > (cur.clientHeight || 0) + 1) {
+        if (typeof win.getComputedStyle === 'function') {
+          const ov = win.getComputedStyle(cur).overflowY;
+          if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') return cur;
+        } else {
+          return cur;
+        }
+      }
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
   function createEngine(opts) {
     const o = opts || {};
     const memory = new Map();       // `${tela}|${grupo}` -> data-fx-id
@@ -67,6 +97,23 @@
     const groupOf = el => (el && el.getAttribute('data-fx-group')) || 'default';
     const emit = () => listeners.forEach(fn => { try { fn(context()); } catch (e) { log('[fork:focus] ouvinte falhou', e.message); } });
 
+    function revealElement(el) {
+      if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const scope = (top() && top().el) || (o.root && o.root()) || null;
+      const sc = findScrollContainer(el, scope);
+      if (!sc || !(sc.scrollTop > 0)) return;
+      const scItems = items(sc);
+      const elRect = el.getBoundingClientRect();
+      const rects = scItems.map(n => (n === el ? elRect : n.getBoundingClientRect()));
+      if (isTopRowInContainer(elRect, rects)) {
+        sc.scrollTop = 0;
+        return;
+      }
+      const scRect = sc.getBoundingClientRect();
+      const topGap = elRect.top - scRect.top;
+      if (topGap < 24) sc.scrollTop = Math.max(0, sc.scrollTop - (24 - topGap));
+    }
+
     function focus(el, why) {
       if (!el) return false;
       if (focused && focused !== el) focused.classList.remove('fx-focus');
@@ -74,7 +121,7 @@
       el.classList.add('fx-focus');
       memory.set(screen + '|' + groupOf(el), el.getAttribute('data-fx-id') || '');
       try { el.focus({ preventScroll: true }); } catch (e) { log('[fork:focus] focus falhou', e.message); }
-      if (el.scrollIntoView && why !== 'restore') el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (why !== 'restore') revealElement(el);
       emit();
       return true;
     }
@@ -156,7 +203,7 @@
     };
   }
 
-  const api = { pickSpatial, pickMove, cycle, createEngine };
+  const api = { pickSpatial, pickMove, cycle, isTopRowInContainer, createEngine };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_FOCUS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

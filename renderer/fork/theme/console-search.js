@@ -151,7 +151,7 @@
         data-fx-hints="ok:Abrir jogo;lb:Teclado;back:Fechar" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
         <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
-        <span class="fkl-hours">${h ? `${ico('clock')}${esc(h)}` : 'Sem horas'}</span>
+        <span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span>
       </button>`;
     }).join('');
 

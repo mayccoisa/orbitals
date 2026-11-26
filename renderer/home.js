@@ -20,7 +20,7 @@
 
     resume: P('M8 5.5v13l11-6.5z', true),
     pause: P('M7 5h3.5v14H7zM13.5 5H17v14h-3.5z', true),
-    fps: P('M4 18V6m0 12h16M7.5 14.5l3-3.5 3 2.5 4-5.5'),
+    fps: '<rect x="2.5" y="4.5" width="19" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><text x="12" y="14.6" text-anchor="middle" font-size="7.2" font-weight="700" font-family="inherit" fill="currentColor" stroke="none" letter-spacing="0.4">FPS</text>',
     save: P('M12 4v10m0 0-4-4m4 4 4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3'),
     load: P('M12 15V5m0 0-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3'),
     shot: P('M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM12 9.1a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z'),
@@ -82,6 +82,7 @@
     network: { connected: true, type: 'Rede', name: 'Conectado', wifiAvailable: false, wifiEnabled: false, airplaneMode: false },
     perf: { cpuPct: 0, ramUsedGb: 0, ramTotalGb: 0, ramPct: 0, gpuPct: null, gpuTemp: null, gpuName: '', batteryPct: null, charging: false, drives: [] },
     config: { fpsHotkey: 'ctrl+o', guideHotkey: 'Alt+G', autoPauseOnGuide: true, gamepadCursor: false, compactMode: true },
+    fpsEnabled: false,
     recentGames: [],
     recentCaptures: [],
     pads: [],
@@ -159,6 +160,7 @@
         if (data.network) sys.network = data.network;
         if (data.perf) sys.perf = data.perf;
         if (data.config) sys.config = data.config;
+        if (typeof data.fpsEnabled === 'boolean') sys.fpsEnabled = data.fpsEnabled;
         if (Array.isArray(data.recentGames)) sys.recentGames = data.recentGames;
         if (Array.isArray(data.recentCaptures)) sys.recentCaptures = data.recentCaptures;
         if (Array.isArray(data.pads)) sys.pads = data.pads;
@@ -285,10 +287,13 @@
   async function triggerFpsOverlay() {
     if (!guideApi) return;
     const hk = ((sys.config && sys.config.fpsHotkey) || 'ctrl+o').toUpperCase();
-    showToast(`Alternando FPS (${hk})…`);
     try {
-      await guideApi.toggleFps();
+      const res = await guideApi.toggleFps();
+      if (res && typeof res.enabled === 'boolean') sys.fpsEnabled = res.enabled;
+      else sys.fpsEnabled = !sys.fpsEnabled;
       cue('open');
+      showToast(sys.fpsEnabled ? `FPS ativado (${hk})` : `FPS desativado (${hk})`);
+      render();
     } catch {
       showToast('Não foi possível enviar o atalho de FPS');
     }
@@ -345,6 +350,18 @@
               </div>
             </div>
             <div class="vol-pct">${sys.audio.muted ? 'Mudo' : Math.round(sys.audio.volume) + '%'}</div>
+          </div>
+        `);
+        return;
+      }
+
+      if (cfg.kind === 'fps') {
+        const on = !!sys.fpsEnabled;
+        htmlParts.push(`
+          <div class="g-item fps-btn ${on ? 'fps-on' : 'fps-off'}${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem" aria-pressed="${on ? 'true' : 'false'}" title="Alternar contador de FPS (${esc(fpsHk)})">
+            <svg class="fps-logo" viewBox="0 0 24 24" aria-hidden="true">${ICON.fps}</svg>
+            <span class="fps-dot" aria-hidden="true"></span>
+            <span class="fps-state">${on ? 'ON' : 'OFF'}</span>
           </div>
         `);
         return;
@@ -680,7 +697,7 @@
         });
 
         addRow({
-          id: 'fps-home', icon: 'fps', label: `Mostrar / Ocultar FPS (${fpsHk})`, style: 'center-btn',
+          id: 'fps-home', kind: 'fps',
           onChoose: () => triggerFpsOverlay()
         });
 
@@ -733,7 +750,7 @@
         });
 
         addRow({
-          id: 'fps-shelf', icon: 'fps', label: `Mostrar / Ocultar FPS (${fpsHk})`, style: 'center-btn',
+          id: 'fps-shelf', kind: 'fps',
           onChoose: () => triggerFpsOverlay()
         });
 
@@ -1125,11 +1142,7 @@
       $('bladeSub').textContent = pf.gpuName ? pf.gpuName.replace(/^NVIDIA GeForce /i, '') : 'Monitor do Sistema';
 
       addRow({
-        id: 'perf-fps-btn',
-        icon: 'fps',
-        label: `Mostrar / Ocultar FPS (${fpsHk})`,
-        sub: 'Envia o atalho global para seu overlay de FPS',
-        style: 'hero-pill',
+        id: 'perf-fps-btn', kind: 'fps',
         onChoose: () => triggerFpsOverlay()
       });
 

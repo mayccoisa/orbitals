@@ -196,6 +196,7 @@ public interface IPropertyStore {
 public static class SysGuideNative {
   [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT pvar);
   [DllImport("user32.dll")] static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+  [DllImport("user32.dll")] static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint uCode, uint uMapType);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
@@ -503,28 +504,48 @@ public static class SysGuideNative {
     return anyOk;
   }
 
+  static bool IsExtendedVk(ushort vk) {
+    return vk == 0xA3 || vk == 0xA5 || vk == 0x5B || vk == 0x5C || (vk >= 0x21 && vk <= 0x28) || vk == 0x2D || vk == 0x2E;
+  }
+
   static INPUT MakeKey(ushort vk, bool up) {
     INPUT inp = new INPUT();
     inp.type = 1; // INPUT_KEYBOARD
     inp.U.ki.wVk = vk;
     inp.U.ki.wScan = (ushort)MapVirtualKey(vk, 0);
     inp.U.ki.dwFlags = up ? 0x0002u : 0u;
-    if (vk == 0xA4 || vk == 0xA5 || vk == 0x25 || vk == 0x26 || vk == 0x27 || vk == 0x28) inp.U.ki.dwFlags |= 0x0001u;
+    if (IsExtendedVk(vk)) inp.U.ki.dwFlags |= 0x0001u;
     return inp;
+  }
+
+  static uint SendOneKey(ushort vk, bool up) {
+    INPUT[] arr = new INPUT[] { MakeKey(vk, up) };
+    uint sent = SendInput(1, arr, Marshal.SizeOf(typeof(INPUT)));
+    if (sent == 0) {
+      byte scan = (byte)MapVirtualKey(vk, 0);
+      uint flags = (up ? 0x0002u : 0u) | (IsExtendedVk(vk) ? 0x0001u : 0u);
+      keybd_event((byte)vk, scan, flags, UIntPtr.Zero);
+      sent = 1;
+    }
+    return sent;
   }
 
   public static bool SendGlobalCombo(ushort[] mods, ushort key) {
     try {
-      List<INPUT> down = new List<INPUT>();
-      for (int i = 0; i < mods.Length; i++) down.Add(MakeKey(mods[i], false));
-      down.Add(MakeKey(key, false));
-      SendInput((uint)down.Count, down.ToArray(), Marshal.SizeOf(typeof(INPUT)));
-      System.Threading.Thread.Sleep(45);
-      List<INPUT> up = new List<INPUT>();
-      up.Add(MakeKey(key, true));
-      for (int i = mods.Length - 1; i >= 0; i--) up.Add(MakeKey(mods[i], true));
-      SendInput((uint)up.Count, up.ToArray(), Marshal.SizeOf(typeof(INPUT)));
-      return true;
+      uint sent = 0;
+      for (int i = 0; i < mods.Length; i++) {
+        sent += SendOneKey(mods[i], false);
+        System.Threading.Thread.Sleep(22);
+      }
+      sent += SendOneKey(key, false);
+      System.Threading.Thread.Sleep(75);
+      sent += SendOneKey(key, true);
+      System.Threading.Thread.Sleep(22);
+      for (int i = mods.Length - 1; i >= 0; i--) {
+        sent += SendOneKey(mods[i], true);
+        System.Threading.Thread.Sleep(15);
+      }
+      return sent > 0;
     } catch { return false; }
   }
 }
@@ -848,7 +869,7 @@ function Get-PerfInfo {
 }
 
 $VK_MAP = @{
-  'ctrl' = [uint16]0x11; 'control' = [uint16]0x11; 'alt' = [uint16]0x12; 'shift' = [uint16]0x10; 'win' = [uint16]0x5B
+  'ctrl' = [uint16]0xA2; 'control' = [uint16]0xA2; 'alt' = [uint16]0xA4; 'shift' = [uint16]0xA0; 'win' = [uint16]0x5B
   'esc' = [uint16]0x1B; 'enter' = [uint16]0x0D; 'space' = [uint16]0x20; 'tab' = [uint16]0x09; 'home' = [uint16]0x24
 }
 1..12 | ForEach-Object { $VK_MAP["f$_"] = [uint16](0x6F + $_) }
@@ -1279,7 +1300,7 @@ function createSystemGuideManager(opts = {}) {
   async function getState(options = {}) {
     const now = Date.now();
     if (!options.force && !options.includePerf && lastStateCache && now - lastStateAt < 1200) {
-      return { ...lastStateCache, config: { ...config } };
+      return { ...lastStateCache, fpsEnabled, config: { ...config } };
     }
     const raw = await callWorker('state', {
       includePerf: !!options.includePerf,
@@ -1290,7 +1311,7 @@ function createSystemGuideManager(opts = {}) {
       lastStateCache = data;
       lastStateAt = Date.now();
     }
-    return { ...data, config: { ...config } };
+    return { ...data, fpsEnabled, config: { ...config } };
   }
 
   async function setVolume(volume) {
@@ -1357,9 +1378,13 @@ function createSystemGuideManager(opts = {}) {
     return callWorker('perf', {}, 5000);
   }
 
+  let fpsEnabled = false;
+
   async function triggerFpsHotkey(customSpec) {
     const spec = (typeof customSpec === 'string' && customSpec.trim()) ? customSpec.trim() : config.fpsHotkey || 'ctrl+o';
-    return callWorker('hotkey', { spec }, 3500);
+    const res = await callWorker('hotkey', { spec }, 3500);
+    if (res && res.ok) fpsEnabled = !fpsEnabled;
+    return { ...(res || { ok: false, spec }), enabled: fpsEnabled };
   }
 
   function showTouchKeyboard() {

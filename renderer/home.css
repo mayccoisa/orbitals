@@ -257,6 +257,62 @@ body.in-ach .guide-shell {
   border-color: rgba(239, 68, 68, 0.38);
   color: #fecaca;
 }
+.g-item.fps-btn {
+  align-self: flex-start;
+  width: auto;
+  min-width: 96px;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.g-item.fps-btn .fps-logo {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.g-item.fps-btn .fps-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  flex: none;
+}
+.g-item.fps-btn .fps-state {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.g-item.fps-btn.fps-off {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.65);
+}
+.g-item.fps-btn.fps-off .fps-dot {
+  background: rgba(255, 255, 255, 0.32);
+}
+.g-item.fps-btn.fps-on {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #86efac;
+}
+.g-item.fps-btn.fps-on .fps-dot {
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.8);
+}
+.g-item.fps-btn.fps-on.sel {
+  background: #dcfce7 !important;
+  color: #14532d !important;
+  border-color: #4ade80 !important;
+}
+.g-item.fps-btn.fps-on.sel .fps-dot {
+  background: #16a34a;
+}
+.g-item.fps-btn.fps-off.sel .fps-dot {
+  background: rgba(16, 19, 26, 0.4);
+}
 .g-item:hover {
   background: var(--bg-row-hover);
 }

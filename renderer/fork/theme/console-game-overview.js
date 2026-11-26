@@ -134,10 +134,10 @@
     const facts = info.facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${factVal(label, value)}</dd></div>`).join('');
     const cover = owner.ctx.getCoverUrl ? owner.ctx.getCoverUrl(g) : '';
     const summary = `<section class="fkg-editorial" aria-label="Sobre o jogo">
-      <aside class="fkg-cover-panel">${cover ? `<img class="fkg-cover-art" src="${esc(cover)}" alt="Capa de ${esc(g.title)}">` : ''}<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button><section class="fkg-journey" aria-label="Seu progresso"><div class="fkg-stats" data-journey><p class="fkg-muted">Carregando seu progresso…</p></div></section></aside>
+      <aside class="fkg-cover-panel">${cover ? `<img class="fkg-cover-art" src="${esc(cover)}" alt="Capa de ${esc(g.title)}">` : ''}<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button><section class="fkg-journey" aria-label="Seu progresso"><div class="fkg-stats" data-journey><p class="fkg-muted fkg-stat-loading">Carregando seu progresso…</p></div></section>${facts ? `<dl class="fkg-facts" aria-label="Ficha técnica">${facts}</dl>` : ''}</aside>
       <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-stage"><div class="fkg-media-image">${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo">` : '<span>Prévia do jogo</span>'}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Assistir trailer</span></button><button type="button" class="fkc-btn" data-expand-shot hidden data-fx data-fx-group="game-panel" data-fx-id="game-expand-shot" data-fx-hints="ok:Ver print em tela cheia;lbrb:Trocar de aba;back:Fechar">${ico('camera')}<span>Ver prints</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div></div><div class="fkg-preview-shots"></div></section>
       <article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:Ler descrição;lbrb:Trocar de aba;back:Fechar"><h2 class="fkg-section-title">Descrição</h2><p class="fkg-desc">${info.description ? esc(info.description) : 'A descrição deste jogo ainda não está disponível na biblioteca.'}</p>${info.genres.length ? `<div class="fkg-tags" aria-label="Gêneros">${info.genres.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${info.tags.length ? `<div class="fkg-tags" aria-label="Tags">${info.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</article>
-    </section><dl class="fkg-facts">${facts}</dl>`;
+    </section>`;
     setPanel('overview', summary, owner);
 
     function paintPreviewStrip(mediaList) {
@@ -197,13 +197,16 @@
       const stat = (owner.ctx.getGameStats && owner.ctx.getGameStats() || {})[g.id] || {};
       const total = activity && activity.totalSec || stat.totalSec || 0;
       const recent = activity && Array.isArray(activity.recentSessions) ? activity.recentSessions.slice(0, 4) : [];
+      const sessionsCount = (activity && Number(activity.sessions)) || 0;
       const ach = achievements && achievements.total ? `${achievements.earned || 0} de ${achievements.total}` : 'Sem conquistas nesta fonte';
       const count = (captures && (captures.totalFiltered || (Array.isArray(captures.items) ? captures.items.length : 0))) || 0;
       owner.el.querySelector('[data-journey]').innerHTML =
-        item('ov-total', `<span class="fkg-big">${esc(fmtDuration(total))}</span><span class="fkg-muted">${ico('clock')}tempo de jogo</span>`) +
-        item('ov-last', `<span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span><span class="fkg-muted">${ico('calendar')}última sessão</span>`);
+        `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('clock')}<span>Tempo de jogo</span></span><span class="fkg-big">${esc(fmtDuration(total))}</span></div>` +
+        `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('calendar')}<span>Última sessão</span></span><span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span></div>`;
       const achTab = owner.el.querySelector('[data-gtab="achievements"]');
       if (achTab) achTab.innerHTML = `${ico('trophy')}<span>Conquistas</span><span class="fkg-tab-summary">${esc(ach)}</span>`;
+      const actTab = owner.el.querySelector('[data-gtab="activity"]');
+      if (actTab && sessionsCount > 0) actTab.innerHTML = `${ico('activity')}<span>Atividade</span><span class="fkg-tab-summary">${esc(String(sessionsCount))}</span>`;
       const capTab = owner.el.querySelector('[data-gtab="captures"]');
       if (capTab && count > 0) capTab.innerHTML = `${ico('camera')}<span>Capturas</span><span class="fkg-tab-summary">${esc(String(count))}</span>`;
       paintPreviewStrip(buildPreviewMedia(g, captures && captures.items));

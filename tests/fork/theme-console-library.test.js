@@ -62,8 +62,9 @@ test('horas na lombada e na grade', () => {
 });
 
 test('D10: LB/RB percorre as abas do perfil do jogo em ciclo', () => {
-  assert.deepEqual(gameMod.TABS.map(t => t.label), ['Visão geral', 'Conquistas', 'Capturas', 'Saves']);
+  assert.deepEqual(gameMod.TABS.map(t => t.label), ['Visão geral', 'Conquistas', 'Atividade', 'Capturas', 'Saves']);
   assert.equal(gameMod.cycleTab('overview', 1), 'achievements');
+  assert.equal(gameMod.cycleTab('achievements', 1), 'activity');
   assert.equal(gameMod.cycleTab('overview', -1), 'saves');
   assert.equal(gameMod.cycleTab('saves', 1), 'overview');
 });
@@ -155,4 +156,37 @@ test('Perfil: preview de prints prioriza capturas, remove duplicadas e não fica
   assert.match(gameSrc, /act === 'lt' \|\| act === 'rt'/);
   const libSrc = fs.readFileSync(path.join(DIR, 'console-library.js'), 'utf8');
   assert.match(libSrc, /getTab:\s*\(\)\s*=>\s*currentLibTab\(\)/);
+});
+
+test('Perfil: Visão geral tem progresso estático e ficha na coluna esquerda; Conquistas filtra/ordena; Atividade gera gráfico de sessões', () => {
+  const ovSrc = fs.readFileSync(path.join(DIR, 'console-game-overview.js'), 'utf8');
+  assert.ok(!ovSrc.includes("item('ov-total'"), 'tempo de jogo não deve ser botão focável');
+  assert.ok(!ovSrc.includes("item('ov-last'"), 'última sessão não deve ser botão focável');
+  assert.ok(ovSrc.indexOf('fkg-facts') < ovSrc.indexOf('</aside>'), 'ficha técnica deve ficar na coluna esquerda abaixo da última sessão');
+
+  const achs = [
+    { name: 'Zebra', unlocked: false, rarity: 5 },
+    { name: 'Alfa', unlocked: true, unlockedAt: 1000, rarity: 40 },
+    { name: 'Beta', unlocked: true, unlockedAt: 2000, rarity: 8 }
+  ];
+  assert.deepEqual(gameMod.filterAndSortAchievements(achs, 'all', 'default').map(a => a.name), ['Beta', 'Alfa', 'Zebra']);
+  assert.deepEqual(gameMod.filterAndSortAchievements(achs, 'unlocked', 'default').map(a => a.name), ['Beta', 'Alfa']);
+  assert.deepEqual(gameMod.filterAndSortAchievements(achs, 'locked', 'default').map(a => a.name), ['Zebra']);
+  assert.deepEqual(gameMod.filterAndSortAchievements(achs, 'all', 'rarity').map(a => a.name), ['Zebra', 'Beta', 'Alfa']);
+  assert.deepEqual(gameMod.filterAndSortAchievements(achs, 'all', 'name').map(a => a.name), ['Alfa', 'Beta', 'Zebra']);
+
+  const chart = gameMod.buildSessionChart([
+    { startedAt: Date.UTC(2026, 10, 25, 20), endedAt: Date.UTC(2026, 10, 25, 21), durationSec: 3600 },
+    { startedAt: Date.UTC(2026, 10, 24, 18), endedAt: Date.UTC(2026, 10, 24, 18, 30), durationSec: 1800 }
+  ], 14);
+  assert.equal(chart.maxSec, 3600);
+  assert.equal(chart.items.length, 2);
+  assert.equal(chart.items[0].durationSec, 1800);
+  assert.equal(chart.items[0].pct, 50);
+  assert.equal(chart.items[1].durationSec, 3600);
+  assert.equal(chart.items[1].pct, 100);
+
+  const libSrc = fs.readFileSync(path.join(DIR, 'console-library.js'), 'utf8');
+  assert.ok(libSrc.includes("'- h'") && !libSrc.includes("'Sem horas'"), 'cards sem horas devem exibir ícone + - h');
+  assert.ok(libSrc.includes('fkl-ach-mini') && libSrc.includes('achievementsSummaryMap'), 'cards devem exibir contador de conquistas ao lado das horas');
 });

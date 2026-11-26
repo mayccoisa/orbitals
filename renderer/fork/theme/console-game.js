@@ -6,6 +6,7 @@
   const TABS = [
     { id: 'overview', label: 'Visão geral', icon: 'overview' },
     { id: 'achievements', label: 'Conquistas', icon: 'trophy' },
+    { id: 'activity', label: 'Atividade', icon: 'activity' },
     { id: 'captures', label: 'Capturas', icon: 'camera' },
     { id: 'saves', label: 'Saves', icon: 'save' }
   ];
@@ -41,6 +42,71 @@
     return ms ? new Date(ms).toLocaleDateString('pt-BR') : 'Nunca jogado';
   }
   const fmtDate = ms => (ms ? new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+  const fmtTime = ms => (ms ? new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+  const fmtShortDay = ms => {
+    if (!ms) return '';
+    const d = new Date(ms);
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  };
+  function fmtCompactDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    if (h) return m ? `${h}h ${m}m` : `${h}h`;
+    return `${Math.max(1, m)}m`;
+  }
+
+  const TIER_ORDER = { platinum: 0, gold: 1, silver: 2, bronze: 3 };
+  function filterAndSortAchievements(list, filter, sort) {
+    const src = Array.isArray(list) ? list : [];
+    const f = filter || 'all';
+    const s = sort || 'default';
+    const filtered = src.filter(a => {
+      if (!a) return false;
+      if (f === 'unlocked') return !!a.unlocked;
+      if (f === 'locked') return !a.unlocked;
+      if (f === 'gold' || f === 'silver' || f === 'bronze' || f === 'platinum') return tierOf(a) === f;
+      return true;
+    });
+    return filtered.slice().sort((a, b) => {
+      if (s === 'rarity') {
+        const ra = a.rarity != null && Number.isFinite(Number(a.rarity)) ? Number(a.rarity) : (100 + (TIER_ORDER[tierOf(a)] ?? 3));
+        const rb = b.rarity != null && Number.isFinite(Number(b.rarity)) ? Number(b.rarity) : (100 + (TIER_ORDER[tierOf(b)] ?? 3));
+        if (ra !== rb) return ra - rb;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR');
+      }
+      if (s === 'name') {
+        return String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR');
+      }
+      if (!!a.unlocked !== !!b.unlocked) return a.unlocked ? -1 : 1;
+      if (a.unlocked && b.unlocked) {
+        const ta = Number(a.unlockedAt) || 0;
+        const tb = Number(b.unlockedAt) || 0;
+        if (ta !== tb) return tb - ta;
+      }
+      return 0;
+    });
+  }
+
+  function buildSessionChart(recentSessions, limit) {
+    const maxItems = Math.max(1, Number(limit) || 14);
+    const valid = (Array.isArray(recentSessions) ? recentSessions : [])
+      .filter(x => x && Number(x.durationSec) > 0)
+      .slice(0, maxItems)
+      .reverse();
+    const maxSec = valid.reduce((mx, x) => Math.max(mx, Number(x.durationSec) || 0), 0) || 1;
+    const items = valid.map(x => {
+      const dur = Number(x.durationSec) || 0;
+      const refMs = Number(x.startedAt || x.endedAt) || 0;
+      return {
+        startedAt: Number(x.startedAt) || 0,
+        endedAt: Number(x.endedAt) || 0,
+        durationSec: dur,
+        pct: Math.max(8, Math.round((dur / maxSec) * 100)),
+        dayLabel: fmtShortDay(refMs)
+      };
+    });
+    return { items, maxSec };
+  }
 
   // LB/RB percorre as abas em ciclo (parte pura, testada).
   function cycleTab(current, delta) {
@@ -206,7 +272,7 @@
     if (tabId === 'achievements') {
       once('ach', () => api.achievementsGame && api.achievementsGame(id)).then(d => {
         if (st !== owner) return;
-        if (!d || !d.total) { setPanel('achievements', '<p class="fkg-muted">Este jogo não tem conquistas nesta fonte.</p>'); return; }
+        if (!d || !d.total) { setPanel('achievements', '<div class="fkg-ach-wrap"><p class="fkg-muted">Este jogo não tem conquistas nesta fonte.</p></div>'); return; }
         const pct = Math.min(100, Math.floor((d.earned || 0) / d.total * 100));
         const list = d.achievements || [];
         const tierCounts = d.tiers || list.reduce((acc, a) => {
@@ -217,16 +283,127 @@
           return acc;
         }, { platinum: pct === 100 ? 1 : 0, gold: 0, silver: 0, bronze: 0 });
         const sumPills = `<div class="fkg-tiers">${pct === 100 ? `<span class="fkg-tier-badge fkg-tier-platinum">${tierTrophy('platinum')}<span>Platina</span></span>` : ''}<span class="fkg-tier-badge fkg-tier-gold">${tierTrophy('gold')}<span>Ouro ${tierCounts.gold || 0}</span></span><span class="fkg-tier-badge fkg-tier-silver">${tierTrophy('silver')}<span>Prata ${tierCounts.silver || 0}</span></span><span class="fkg-tier-badge fkg-tier-bronze">${tierTrophy('bronze')}<span>Bronze ${tierCounts.bronze || 0}</span></span></div>`;
-        const rows = list.map((a, i) => {
-          const t = tierOf(a);
-          const cls = `fkg-ach ${a.unlocked ? 'is-unlocked' : 'is-locked'} fkg-tier-${t}`;
-          return item('ach-' + i, `
-          <span class="fkg-ach-icon fkg-tier-${t}">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="fkg-ach-fallback" aria-hidden="true">${a.unlocked ? tierTrophy(t) : ico('lock')}</span>`}</span>
-          <span class="fkg-ach-text"><span class="fkg-ach-head"><span class="fkg-ach-name">${esc(a.name)}</span><span class="fkg-tier-badge fkg-tier-${t}">${tierTrophy(t)}<span>${TIER_LABEL[t]}</span>${a.rarity != null ? `<span class="fkg-tier-pct">· ${Number(a.rarity).toLocaleString('pt-BR')}%</span>` : ''}</span></span><span class="fkg-muted">${esc(a.description || '')}</span></span>
-          <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? `${ico('calendar')}${esc(a.unlockedAt ? fmtDate(a.unlockedAt) : 'Desbloqueada')}` : 'Bloqueada'}</span>`, null, cls);
-        }).join('');
+        const filterOpts = [
+          ['all', 'Todas'],
+          ['unlocked', 'Desbloqueadas'],
+          ['locked', 'Bloqueadas']
+        ];
+        const sortOpts = [
+          ['default', 'Recentes'],
+          ['rarity', 'Raridade'],
+          ['name', 'Nome']
+        ];
+        const curFilter = owner.achFilter || 'all';
+        const curSort = owner.achSort || 'default';
+        const toolbar = `<div class="fkg-ach-toolbar" role="toolbar" aria-label="Filtrar e ordenar conquistas">
+          <div class="fkg-ach-ctrl-group" role="group" aria-label="Filtrar">
+            <span class="fkg-ach-ctrl-label">Filtrar</span>
+            ${filterOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curFilter === k ? ' sel' : ''}" data-ach-filter="${k}" aria-pressed="${curFilter === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-f-${k}" data-fx-hints="ok:Filtrar conquistas;lbrb:Trocar de aba;back:Fechar">${lbl}</button>`).join('')}
+          </div>
+          <div class="fkg-ach-ctrl-group" role="group" aria-label="Ordenar">
+            <span class="fkg-ach-ctrl-label">Ordenar</span>
+            ${sortOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curSort === k ? ' sel' : ''}" data-ach-sort="${k}" aria-pressed="${curSort === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-s-${k}" data-fx-hints="ok:Ordenar conquistas;lbrb:Trocar de aba;back:Fechar">${lbl}</button>`).join('')}
+          </div>
+        </div>`;
+        const renderAchRows = (fKey, sKey) => {
+          const shown = filterAndSortAchievements(list, fKey, sKey);
+          if (!shown.length) return '<p class="fkg-muted fkg-ach-empty">Nenhuma conquista corresponde a este filtro.</p>';
+          return shown.map((a, i) => {
+            const t = tierOf(a);
+            const cls = `fkg-ach ${a.unlocked ? 'is-unlocked' : 'is-locked'} fkg-tier-${t}`;
+            return item('ach-' + i, `
+            <span class="fkg-ach-icon fkg-tier-${t}">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="fkg-ach-fallback" aria-hidden="true">${a.unlocked ? tierTrophy(t) : ico('lock')}</span>`}</span>
+            <span class="fkg-ach-text"><span class="fkg-ach-head"><span class="fkg-ach-name">${esc(a.name)}</span><span class="fkg-tier-badge fkg-tier-${t}">${tierTrophy(t)}<span>${TIER_LABEL[t]}</span>${a.rarity != null ? `<span class="fkg-tier-pct">· ${Number(a.rarity).toLocaleString('pt-BR')}%</span>` : ''}</span></span><span class="fkg-muted">${esc(a.description || '')}</span></span>
+            <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? `${ico('calendar')}${esc(a.unlockedAt ? fmtDate(a.unlockedAt) : 'Desbloqueada')}` : 'Bloqueada'}</span>`, null, cls);
+          }).join('');
+        };
+        const countLabel = (fKey, sKey) => {
+          const shown = filterAndSortAchievements(list, fKey, sKey);
+          return shown.length === list.length ? `${list.length} ${list.length === 1 ? 'conquista' : 'conquistas'}` : `Mostrando ${shown.length} de ${list.length}`;
+        };
         const more = (d.count || 0) > list.length ? `<p class="fkg-muted">Mais ${(d.count - list.length)} no Perfil, aba Conquistas.</p>` : '';
-        setPanel('achievements', `<div class="fkg-sum"><p class="fkg-big">${pct}%</p><div class="fkg-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Conquistas"><span style="width:${pct}%"></span></div><p class="fkg-muted">${d.earned || 0} de ${d.total}</p>${sumPills}</div><div class="fkg-achs">${rows}</div>${more}`);
+        setPanel('achievements', `<div class="fkg-ach-wrap"><div class="fkg-sum"><div class="fkg-sum-head"><p class="fkg-big">${pct}%</p><p class="fkg-muted">${d.earned || 0} de ${d.total}</p></div><div class="fkg-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Conquistas"><span style="width:${pct}%"></span></div>${sumPills}</div>${toolbar}<p class="fkg-muted fkg-ach-count" data-ach-count>${esc(countLabel(curFilter, curSort))}</p><div class="fkg-achs" data-ach-list>${renderAchRows(curFilter, curSort)}</div>${more}</div>`);
+        const panelEl = owner.el.querySelector('.fkg-panel');
+        if (panelEl) {
+          const refreshAch = () => {
+            const listEl = panelEl.querySelector('[data-ach-list]');
+            const cntEl = panelEl.querySelector('[data-ach-count]');
+            if (listEl) listEl.innerHTML = renderAchRows(owner.achFilter || 'all', owner.achSort || 'default');
+            if (cntEl) cntEl.textContent = countLabel(owner.achFilter || 'all', owner.achSort || 'default');
+            panelEl.querySelectorAll('[data-ach-filter]').forEach(b => {
+              const on = b.getAttribute('data-ach-filter') === (owner.achFilter || 'all');
+              b.classList.toggle('sel', on);
+              b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            panelEl.querySelectorAll('[data-ach-sort]').forEach(b => {
+              const on = b.getAttribute('data-ach-sort') === (owner.achSort || 'default');
+              b.classList.toggle('sel', on);
+              b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+          };
+          panelEl.querySelectorAll('[data-ach-filter]').forEach(b => {
+            b.addEventListener('click', () => {
+              owner.achFilter = b.getAttribute('data-ach-filter') || 'all';
+              refreshAch();
+            });
+          });
+          panelEl.querySelectorAll('[data-ach-sort]').forEach(b => {
+            b.addEventListener('click', () => {
+              owner.achSort = b.getAttribute('data-ach-sort') || 'default';
+              refreshAch();
+            });
+          });
+        }
+      });
+    } else if (tabId === 'activity') {
+      once('act', () => api.activityByGame && api.activityByGame(id)).then(d => {
+        if (st !== owner) return;
+        const recent = (d && Array.isArray(d.recentSessions)) ? d.recentSessions : [];
+        const totalSessions = (d && Number(d.sessions)) || recent.length;
+        if (!d || (!totalSessions && !recent.length)) {
+          setPanel('activity', '<div class="fkg-act-wrap"><p class="fkg-muted">Nenhuma sessão registrada para este jogo ainda. Jogue pelo Orbitals para acompanhar seu histórico aqui.</p></div>');
+          return;
+        }
+        const chart = buildSessionChart(recent, 14);
+        const kpis = `<div class="fkg-act-kpis">
+          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('clock')}<span>Tempo total</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.totalSec || 0))}</span></div>
+          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('activity')}<span>Sessões</span></span><span class="fkg-act-kpi-val">${esc(Number(totalSessions).toLocaleString('pt-BR'))}</span></div>
+          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('clock')}<span>Média por sessão</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.avgSec || 0))}</span></div>
+          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('star')}<span>Maior sessão</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.longestSec || 0))}</span></div>
+        </div>`;
+        const chartHtml = chart.items.length
+          ? `<section class="fkg-act-chart-card" aria-label="Gráfico de sessões">
+              <div class="fkg-act-chart-head">
+                <h2 class="fkg-act-title">Gráfico de sessões</h2>
+                <span class="fkg-muted">Últimas ${chart.items.length} ${chart.items.length === 1 ? 'sessão' : 'sessões'} · Pico de ${esc(fmtDuration(chart.maxSec))}</span>
+              </div>
+              <div class="fkg-act-chart" style="--fkg-bars:${chart.items.length}" role="img" aria-label="Duração das últimas ${chart.items.length} sessões">
+                ${chart.items.map(b => `<div class="fkg-act-col">
+                  <span class="fkg-act-bar-val">${esc(fmtCompactDuration(b.durationSec))}</span>
+                  <span class="fkg-act-bar-track"><span class="fkg-act-bar-fill" style="height:${b.pct}%"></span></span>
+                  <span class="fkg-act-bar-day">${esc(b.dayLabel)}</span>
+                </div>`).join('')}
+              </div>
+            </section>`
+          : '';
+        const sessionRows = recent.slice(0, 30).map((s, i) => {
+          const start = Number(s.startedAt) || 0;
+          const end = Number(s.endedAt) || (start && s.durationSec ? start + s.durationSec * 1000 : 0);
+          const range = start && end ? `${fmtTime(start)} às ${fmtTime(end)}` : (start ? fmtTime(start) : '');
+          return `<li>${item('act-s-' + i, `
+            <span class="fkg-act-when">
+              <span class="fkg-act-date">${ico('calendar')}<span>${esc(fmtDate(start || end) || 'Sessão registrada')}</span></span>
+              ${range ? `<span class="fkg-muted fkg-act-range">${esc(range)}</span>` : ''}
+            </span>
+            <span class="fkg-act-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span>`, null, 'fkg-act-row')}</li>`;
+        }).join('');
+        const listHtml = recent.length
+          ? `<section class="fkg-act-history" aria-label="Histórico de sessões">
+              <h2 class="fkg-act-title">Histórico de sessões</h2>
+              <ul class="fkg-act-list">${sessionRows}</ul>
+            </section>`
+          : '';
+        setPanel('activity', `<div class="fkg-act-wrap">${kpis}${chartHtml}${listHtml}</div>`);
       });
     } else if (tabId === 'captures') {
       once('cap', () => api.capturesGallery && api.capturesGallery({ game: g.title, pageSize: 24 })).then(d => {
@@ -348,7 +525,7 @@
     if (!silent && ctx.playSfx) ctx.playSfx('back');
   }
 
-  const api = { open, close, onAction, cycleTab, findVaultEntry, gameInfo, TABS, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null) };
+  const api = { open, close, onAction, cycleTab, findVaultEntry, gameInfo, filterAndSortAchievements, buildSessionChart, TABS, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_GAME = api;
 })(typeof window !== 'undefined' ? window : globalThis);

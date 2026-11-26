@@ -196,7 +196,7 @@
         data-fx-hints="ok:Abrir jogo;x:Editar coleção;back:Coleções" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
         <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
-        <span class="fkl-hours">${h ? `${ico('clock')}${esc(h)}` : 'Sem horas'}</span>
+        <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span>${(() => { const a = root.FORK_CONSOLE_LIBRARY && root.FORK_CONSOLE_LIBRARY.achFor ? root.FORK_CONSOLE_LIBRARY.achFor(g) : null; return a ? `<span class="fkl-ach-mini${a.earned >= a.total ? ' is-done' : ''}">${ico('trophy')}<span>${a.earned}/${a.total}</span></span>` : ''; })()}</span>
       </button>`;
     }).join('');
 

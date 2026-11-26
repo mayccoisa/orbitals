@@ -466,6 +466,7 @@ function registerIpc() {
     return res;
   });
   handle('fork:achievements:game', o => achievements.game(str(obj(o).id, 300), obj(obj(o).options)));
+  handle('fork:achievements:summaryMap', () => achievements.summaryMap());
   handle('fork:achievements:settings', o => achievements.saveSettings(obj(o)));
   handle('fork:achievements:refresh', o => achievements.refreshGame(str(obj(o).id, 300)));
   handle('fork:achievements:sync', () => achievements.syncLibrary());

@@ -268,7 +268,22 @@ O Tema Padrão e módulos independentes possuem seus próprios conjuntos de íco
 
 ---
 
-## 4. Checklist Obrigatório Antes de Entregar Qualquer Tela ou Ajuste Visual
+## 4. Rolagem, Cabeçalhos e Grades no Modo Console (Aviso Obrigatório)
+
+> **Armadilha recorrente em telas de grade e lista (TV / Controle):**
+> Quando uma tela tem um cabeçalho não-focável acima da primeira linha de cards (ex.: título e contador da plataforma `Steam · 71`, resumo de conquistas, KPIs de atividade ou título de seção), chamar apenas `el.scrollIntoView({ block: 'nearest' })` ao subir de volta da 2ª/3ª linha para a 1ª linha faz o container parar exatamente na borda do card — **cortando e escondendo o cabeçalho no topo**.
+
+### Regras obrigatórias para qualquer tela com rolagem vertical:
+1. **Confie no `revealElement` do `focus-engine.js`:** o motor de foco já detecta automaticamente (`isTopRowInContainer`) quando o item focado pertence à **primeira linha focável** de um container scrollável vertical (`overflow-y: auto|scroll`) e restaura `sc.scrollTop = 0`, revelando todo o cabeçalho não-focável acima dela.
+2. **Sempre declare `scroll-padding-top` e `scroll-padding-bottom` nos containers com `overflow-y: auto`:**
+   - `scroll-padding-top: calc(28 * var(--fkc-u))` (ou maior) evita que o anel branco `.fx-focus` (`outline-offset: 3px`) fique cortado no topo ao subir entre linhas intermediárias.
+   - `scroll-padding-bottom: calc(96 * var(--fkc-u))` e `padding-bottom: calc(96 * var(--fkc-u))` impedem que a última linha da grade fique coberta pelo rodapé de comandos (`.fkc-foot`).
+3. **Evite containers scrolláveis aninhados sem necessidade:** mantenha o cabeçalho da tela e a grade dentro do **mesmo** container scrollável (como `.fkl` ou `.fkg-scroll`), para que o retorno à 1ª linha sempre revele o cabeçalho inteiro.
+4. **Teste de ida e volta obrigatório:** em qualquer nova tela de grade/lista, navegue **para baixo** (2ª/3ª linha) e depois **de volta para cima** até a 1ª linha confirmando que o cabeçalho reaparece intacto e que a última linha não fica atrás do rodapé.
+
+---
+
+## 5. Checklist Obrigatório Antes de Entregar Qualquer Tela ou Ajuste Visual
 
 1. [ ] Todos os tamanhos de texto no Tema Console usam `--fkc-caption`, `--fkc-body`, `--fkc-label`, `--fkc-h3`, `--fkc-h2` ou `--fkc-display` (nunca `px` solto fora de `clamp`/pisos).
 2. [ ] Pesos respeitam o limite `400` / `500` / `600` (zero `700+` no Console).
@@ -280,3 +295,4 @@ O Tema Padrão e módulos independentes possuem seus próprios conjuntos de íco
 8. [ ] Seleção usa `--fkc-sel-bg` (`#f3efe8`) + `--fkc-sel-ink` (`#14151a`) ou pílula translúcida no nível 1; foco usa `.fx-focus` (`outline: 2px solid #fff; outline-offset: 3px`); zero barra lateral colorida e zero sombra colorida/neon.
 9. [ ] `body.perf-low`, `body.perf-handheld`, `body.reduce-motion` e `prefers-reduced-motion: reduce` desligam `backdrop-filter`, `blur` e animações/transições.
 10. [ ] Layout testado e inspecionado visualmente tanto em **`1920×1080`** quanto em **`1366×768`** (garantindo ausência de sobreposição e truncamento limpo).
+11. [ ] Em telas com grade ou lista scrollável, testado **descer e voltar à 1ª linha** confirmando que o cabeçalho volta 100% visível (`scrollTop = 0` no `focus-engine.js`) e que `scroll-padding-top`/`scroll-padding-bottom` protegem o anel de foco e o rodapé.
