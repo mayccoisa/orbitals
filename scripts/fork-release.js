@@ -213,11 +213,13 @@ function extractChangelogSection(version) {
   return `## ${releaseName} v${ver}\n\n### Novidades desta versão\n- Melhorias gerais de desempenho, estabilidade e recursos do ${releaseName}.\n`;
 }
 
-function findBuiltPortableExe() {
+function findBuiltPortableExe(expectedVer = '') {
   const distDir = path.join(ROOT, 'dist');
   if (!fs.existsSync(distDir)) return '';
+  const verNeedle = String(expectedVer || '').replace(/^v/i, '').trim();
   const files = fs.readdirSync(distDir)
     .filter(f => /\.exe$/i.test(f) && !/unins/i.test(f))
+    .filter(f => !verNeedle || f.includes(verNeedle))
     .map(f => ({ f, full: path.join(distDir, f), mtime: fs.statSync(path.join(distDir, f)).mtimeMs }))
     .sort((a, b) => b.mtime - a.mtime);
   return files[0] ? files[0].full : '';
@@ -255,8 +257,8 @@ function packRelease({ buildExe = false } = {}) {
 
   const artifacts = [srcZipPath];
 
-  // 2. If a built portable .exe is present in dist/, also pack MeuHub-<ver>-windows.zip
-  const builtExe = findBuiltPortableExe();
+  // 2. If a built portable .exe matching this version is present in dist/, also pack MeuHub-<ver>-windows.zip
+  const builtExe = findBuiltPortableExe(ver);
   if (builtExe) {
     const winEntries = [
       { arcPath: 'MeuHub/MeuHub.exe', fullPath: builtExe }
