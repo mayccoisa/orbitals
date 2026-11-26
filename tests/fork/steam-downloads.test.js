@@ -150,6 +150,11 @@ test('steamDownloads mantém barra de progresso durante escrita atômica vazia e
     const s3 = await mgr.refresh({ notify: false });
     assert.equal(s3.active.length, 1);
     assert.equal(s3.active[0].progressPct, 55);
+
+    // Quando termina (StateFlags = 4 e 100%), mesmo se a pasta residual downloading/570 ainda existir, sai de active
+    fs.writeFileSync(path.join(appsDir, 'appmanifest_570.acf'), `"AppState" { "appid" "570" "name" "Dota 2" "StateFlags" "4" "BytesDownloaded" "10000" "BytesToDownload" "10000" "SizeOnDisk" "10000" }`, 'utf8');
+    const s4 = await mgr.refresh({ notify: false });
+    assert.equal(s4.active.length, 0);
   } finally {
     mgr.dispose();
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}

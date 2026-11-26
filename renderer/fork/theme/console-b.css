@@ -53,10 +53,12 @@
 .fkl-spine-name, .fkl-spine-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fkl-spine-name { font-size: var(--fkc-body); font-weight: 500; color: var(--fkc-ink); }
 .fkl-spine-sub { font-size: var(--fkc-caption); color: var(--fkc-ink-2); display: inline-flex; align-items: center; gap: calc(5 * var(--fkc-u)); max-width: 100%; }
-.fkl-spine.fx-focus .fkl-plat-cover { border-color: rgba(255, 255, 255, 0.85); }
+.fkc .fkl-spine.fx-focus, .fkc .fkl-spine.fx-focus:focus { outline: none; }
+.fkl-spine.fx-focus .fkl-plat-cover { outline: 2px solid #fff; outline-offset: 3px; border-color: rgba(255, 255, 255, 0.85); }
 .fkl-spine:active, .fkl-tile:active { transform: scale(0.96); }
 
 .fkl-head { display: flex; align-items: center; gap: calc(16 * var(--fkc-u)); margin-bottom: calc(24 * var(--fkc-u)); }
+.fkl-sort-btn { margin-left: auto; font-size: var(--fkc-body); font-weight: 500; white-space: nowrap; }
 .fkl-head-logo { height: max(24px, calc(34 * var(--fkc-u))); width: auto; max-width: max(120px, calc(168 * var(--fkc-u))); object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45)); }
 .fkl-title { margin: 0; font-size: var(--fkc-h2); font-weight: 600; color: var(--fkc-ink); }
 .fkl-count { margin: 0; font-size: var(--fkc-body); color: var(--fkc-ink-2); display: inline-flex; align-items: center; gap: calc(6 * var(--fkc-u)); }

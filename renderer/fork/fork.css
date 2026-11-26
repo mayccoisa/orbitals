@@ -5639,3 +5639,183 @@ body.fk-game-running .fk-bg img {
   align-items: center;
   gap: 8px;
 }
+
+/* [FORK] Lightbox de Capturas em tela cheia imersiva (alinhado ao Tema Console / guia.md) */
+.fk-modal.fk-lb-cinema {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  background: rgba(13, 14, 17, 0.96) !important;
+  backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  box-shadow: none !important;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  color: #f3efe8;
+}
+.fk-lb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px 48px 12px;
+  flex: none;
+}
+.fk-lb-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.fk-lb-title-txt { min-width: 0; }
+.fk-lb-title-txt h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #f3efe8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fk-lb-meta {
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #b9b4ab;
+  font-variant-numeric: tabular-nums;
+}
+.fk-lb-count {
+  font-weight: 600;
+  color: #f3efe8;
+}
+.fk-lb-top-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.fk-lb-icon-btn {
+  appearance: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 239, 232, 0.16);
+  background: rgba(243, 239, 232, 0.08);
+  color: #f3efe8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.fk-lb-icon-btn svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+}
+.fk-lb-icon-btn:hover, .fk-lb-icon-btn:focus-visible {
+  background: rgba(243, 239, 232, 0.18);
+  border-color: rgba(243, 239, 232, 0.45);
+  outline: none;
+}
+.fk-lb-icon-btn.primary {
+  background: #f3efe8;
+  color: #14151a;
+  border-color: #f3efe8;
+}
+.fk-lb-icon-btn.primary:hover, .fk-lb-icon-btn.primary:focus-visible {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+.fk-lb-icon-btn.danger {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.3);
+  background: rgba(248, 113, 113, 0.08);
+}
+.fk-lb-icon-btn.danger:hover, .fk-lb-icon-btn.danger:focus-visible {
+  background: rgba(248, 113, 113, 0.18);
+  border-color: rgba(248, 113, 113, 0.6);
+}
+.fk-lb-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 48px 20px;
+  overflow: hidden;
+}
+.fk-lb-cinema .fk-lb-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0 72px;
+}
+.fk-lb-media {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #000;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+.fk-lb-cinema .fk-lb-arrow {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: rgba(243, 239, 232, 0.08);
+  border: 1px solid rgba(243, 239, 232, 0.18);
+  color: #f3efe8;
+  font-size: 26px;
+}
+.fk-lb-cinema .fk-lb-arrow.left { left: 4px; }
+.fk-lb-cinema .fk-lb-arrow.right { right: 4px; }
+.fk-lb-cinema .fk-lb-arrow:hover {
+  background: #f3efe8;
+  color: #14151a;
+  border-color: #f3efe8;
+}
+.fk-lb-cinema .fk-lb-strip {
+  justify-content: center;
+  scrollbar-width: none;
+  padding: 6px 0;
+  gap: 10px;
+}
+.fk-lb-cinema .fk-lb-strip::-webkit-scrollbar { display: none; }
+.fk-lb-cinema .fk-lb-thumb {
+  flex: 0 0 116px;
+  height: 66px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.fk-lb-cinema .fk-lb-thumb:hover { opacity: 0.9; transform: translateY(-2px); }
+.fk-lb-cinema .fk-lb-thumb.active {
+  opacity: 1;
+  border-color: #f3efe8;
+  box-shadow: 0 0 0 2px rgba(243, 239, 232, 0.25);
+}
+.fk-lb-foot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  font-size: 13px;
+  color: #b9b4ab;
+  flex: none;
+}

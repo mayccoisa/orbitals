@@ -27,18 +27,31 @@ function classifyStateFlags(flags, bytesDownloaded, bytesToDownload, bytesStaged
   const bStg = Math.max(0, Number(bytesStaged) || 0);
   const bStgTot = Math.max(0, Number(bytesToStage) || 0);
 
+  const isRunning = !!(f & 1024);
+  const isStarting = !!(f & 512);
+  const isPaused = !!((f & 256) || (f & 2048));
+  const isUpdateReq = !!(f & 2);
+  const isFullyInstalled = !!(f & 4);
+  const downloadDone = bTot > 0 && bDown >= bTot;
+  const stagingDone = bStgTot === 0 || bStg >= bStgTot;
+
   let state = 'installed';
   if (f & 1) state = 'uninstalled';
-  else if ((f & 1024) || (bTot > 0 && bDown < bTot && !((f & 256) || (f & 2048)))) {
-    state = (bTot > 0 && bDown >= bTot && bStgTot > 0 && bStg < bStgTot) ? 'staging' : 'downloading';
-  } else if (bStgTot > 0 && bStg < bStgTot && !((f & 256) || (f & 2048))) {
+  else if (isFullyInstalled && !isRunning && !isStarting && !isUpdateReq && !isPaused) {
+    // Fully installed: ignora pasta residual em steamapps/downloading/<appid>
+    state = 'installed';
+  } else if (isRunning && downloadDone && stagingDone && isFullyInstalled) {
+    state = 'installed';
+  } else if (isRunning || (bTot > 0 && bDown < bTot && !isPaused)) {
+    state = (downloadDone && bStgTot > 0 && bStg < bStgTot) ? 'staging' : 'downloading';
+  } else if (bStgTot > 0 && bStg < bStgTot && !isPaused) {
     state = 'staging';
-  } else if (f & 512) state = 'starting';
-  else if ((f & 256) || (f & 2048)) state = 'paused';
-  else if (hasDownloadingDir && (f & 2)) state = 'downloading';
-  else if (f & 2) state = 'update_required';
-  else if (hasDownloadingDir) state = 'downloading';
-  else if (f & 4) state = 'installed';
+  } else if (isStarting) state = 'starting';
+  else if (isPaused) state = 'paused';
+  else if (hasDownloadingDir && isUpdateReq) state = 'downloading';
+  else if (isUpdateReq) state = 'update_required';
+  else if (hasDownloadingDir && !isFullyInstalled && !(downloadDone && stagingDone)) state = 'downloading';
+  else if (isFullyInstalled) state = 'installed';
 
   let progressPct = 0;
   if (state === 'installed') {
@@ -94,8 +107,39 @@ function parseManifestText(text, libraryPath, hasDownloadingDir = false) {
     scheduledAutoUpdate,
     lastUpdated,
     libraryPath: String(libraryPath || ''),
-    coverUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appid}/library_600x900.jpg`
+    coverUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appid}/library_600x900.jpg`,
+    fallbackCoverUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`
   };
+}
+
+async function resolveLocalSteamCover(rootDir, appid, fileUrl) {
+  if (!rootDir || !appid || typeof fileUrl !== 'function') return '';
+  const cacheDir = path.join(rootDir, 'appcache', 'librarycache');
+  const direct = [
+    `${appid}_library_600x900_2x.jpg`,
+    `${appid}_library_600x900.jpg`,
+    `${appid}_header.jpg`,
+    `${appid}_library_capsule.jpg`
+  ];
+  for (const name of direct) {
+    const p = path.join(cacheDir, name);
+    try {
+      const st = await fsp.stat(p);
+      if (st.isFile() && st.size > 0) return fileUrl(p);
+    } catch {}
+  }
+  const subDir = path.join(cacheDir, String(appid));
+  try {
+    const ents = await fsp.readdir(subDir, { withFileTypes: true });
+    const pref = ['library_600x900_2x.jpg', 'library_600x900.jpg', 'library_capsule.jpg', 'header.jpg'];
+    for (const want of pref) {
+      const hit = ents.find(e => e.isFile() && e.name.toLowerCase() === want);
+      if (hit) return fileUrl(path.join(subDir, hit.name));
+    }
+    const anyJpg = ents.find(e => e.isFile() && /\.(?:jpg|jpeg|png|webp)$/i.test(e.name));
+    if (anyJpg) return fileUrl(path.join(subDir, anyJpg.name));
+  } catch {}
+  return '';
 }
 
 function parseContentLogSpeed(tailText) {
@@ -155,6 +199,7 @@ function createSteamDownloadsManager(opts = {}) {
   const dataDir = opts.dataDir || os.tmpdir();
   const getSteamPath = typeof opts.getSteamPath === 'function' ? opts.getSteamPath : () => '';
   const openExternal = typeof opts.openExternal === 'function' ? opts.openExternal : async () => {};
+  const fileUrl = typeof opts.fileUrl === 'function' ? opts.fileUrl : null;
   const safeStorage = opts.safeStorage || null;
   const fetchFn = typeof opts.fetch === 'function' ? opts.fetch : (typeof fetch === 'function' ? fetch : null);
   const log = typeof opts.log === 'function' ? opts.log : () => {};
@@ -317,6 +362,16 @@ function createSteamDownloadsManager(opts = {}) {
             it.progressPct = prev.progressPct;
             it.bytesDownloaded = prev.bytesDownloaded;
             it.bytesToDownload = prev.bytesToDownload;
+          }
+          if (it.state !== 'installed' && fileUrl) {
+            const localCov = await resolveLocalSteamCover(rootDir, it.appid, fileUrl);
+            if (localCov) it.coverUrl = localCov;
+          } else if (it.state === 'installed' && prevStates.size > 0 && fileUrl) {
+            const prevSt = prevStates.get(it.appid);
+            if (prevSt === 'downloading' || prevSt === 'staging' || prevSt === 'starting') {
+              const localCov = await resolveLocalSteamCover(rootDir, it.appid, fileUrl);
+              if (localCov) it.coverUrl = localCov;
+            }
           }
           return it;
         }

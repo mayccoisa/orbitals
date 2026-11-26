@@ -266,7 +266,7 @@
         return { ...ref, stat: { totalSec: item.totalSec || 0, lastMs: item.lastMs || 0 } };
       })
       .filter(Boolean)
-      .slice(0, 6);
+      .slice(0, 9);
 
     const recentSessions = ((rich && Array.isArray(rich.recentSessions)) ? rich.recentSessions : [])
       .slice(0, 8)

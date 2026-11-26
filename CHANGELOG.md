@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.8.2] · 2026-11-26
+
+### Correções em Downloads da Steam, Biblioteca e Navegação por Controle
+- **Downloads concluídos saem imediatamente da fila:** jogos recém-finalizados (`StateFlags = 4` / 100%) não ficam mais presos em *Baixando agora* quando a Steam mantém a pasta residual `steamapps/downloading/<appid>`.
+- **Capas sem imagem quebrada em Downloads e Notificações:** prioridade pela capa local no cache da Steam (`appcache/librarycache` via `bsfile://`), com fallback para `header.jpg` e placeholder vetorial limpo.
+- **Biblioteca › Plataformas em grade única lado a lado:** todas as plataformas agora aparecem lado a lado em grade contínua, com **Todos os jogos** ao final (canto direito), e o contorno branco de foco envolve apenas a capa (`.fkl-plat-cover`), deixando nome e horas limpos abaixo.
+- **Navegação `↑` sem pular prematuramente para o menu:** o motor de foco (`focus-engine.js`) agora prioriza vizinhos dentro da própria grade antes de subir para a barra superior — ao apertar `↑` em uma grade rolada, ele percorre todas as fileiras de jogos acima até o topo antes de ir ao menu.
+- **Ordenação na grade da Biblioteca:** novo botão **Ordenar** no cabeçalho da plataforma (e atalho `X` no controle/teclado) alternando entre **Nome (A–Z)**, **Última vez jogado** e **Mais tempo jogado**.
+- **Mais jogados no Perfil mais compacto:** a grade de *Mais jogados do ano* agora exibe **9 jogos lado a lado** (7 em telas menores) com capas menores e mais proporcionais.
+- **Lightbox de Capturas redesenhado em tela cheia imersiva:** visual cinema coeso com o Tema Console (`#0d0e11`, `#f3efe8`, botões pílula limpos, palco 70vh, tira de miniaturas sem barra de rolagem e destaque creme oficial).
+
 ## [1.8.1] · 2026-11-26
 
 ### Entrega Consolidada · Nova Tela de Conquistas (Heroic Frame 100%) + Capas Unificadas
