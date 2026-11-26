@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.8.1] · 2026-11-26
+
+### Entrega Consolidada · Nova Tela de Conquistas (Heroic Frame 100%) + Capas Unificadas
+- **Nova tela dedicada de Conquistas no Modo Console (`console-achievements.js`):** layout centralizado sem sidebar duplicada, faixa de resumo unificada com emblema de troféu, 4 cards de raridade e ações só ícone (*Sincronizar* e *Configurações*), barra de filtros em 1 linha (`Todos os jogos`, `Em progresso`, `100% concluídos`, busca, *Plataforma* e *Ordenar*), linhas em 4 colunas com troféus centralizados e barra compacta com ícone de conquista.
+- ***Heroic Frame* animado nos jogos 100% (Platina):** moldura metálica iridescente na capa com medalhão de estrela, brilho metálico no topo do card e selo `Platina · 100%` (respeitando `perf-low`, `perf-handheld` e `reduce-motion`).
+- **Capas unificadas entre Biblioteca e Conquistas:** fallback por título normalizado (`normKey`), cascata completa de arte (`front → hero → manual → bg → shots → icon`) e leitura assíncrona do cache local do Steam (`appcache/librarycache`).
+- **Inclui todas as novidades da v1.8.0:** Página nativa de Música (YouTube Music + Spotify PKCE), Mixer no Guia e Central de Downloads da Steam.
+
 ## [1.8.0] · 2026-11-26
 
 ### Página Nativa de Música (YouTube Music + Spotify)
