@@ -468,11 +468,14 @@ function richOverview({ days = 30 } = {}) {
   const cut30 = nowMs - 30 * 86400e3;
   const cut14 = nowMs - 14 * 86400e3;
   const cutWin = nowMs - winDays * 86400e3;
+  const currentYear = new Date(nowMs).getFullYear();
+  const cutYear = new Date(currentYear, 0, 1, 0, 0, 0, 0).getTime();
 
   let monthSec = 0;
   let twoWeeksSec = 0;
   let totalSec = 0;
   const byGame30 = new Map();
+  const byGameYear = new Map();
   const byGameAll = new Map();
   const byPlat = new Map();
 
@@ -509,6 +512,7 @@ function richOverview({ days = 30 } = {}) {
       if (st > g.lastMs) { g.lastMs = st; if (x.title) g.title = x.title; }
     };
     addGame(byGameAll);
+    if (st >= cutYear) addGame(byGameYear);
     if (st >= cutWin) addGame(byGame30);
 
     let p = byPlat.get(sys);
@@ -527,7 +531,7 @@ function richOverview({ days = 30 } = {}) {
 
   const periodTotalSec = buckets.reduce((a, b) => a + b.totalSec, 0);
   const avgSecPerDay = Math.round(periodTotalSec / Math.max(1, buckets.length));
-  const sortGames = map => [...map.values()].sort((a, b) => b.totalSec - a.totalSec).slice(0, 10);
+  const sortGames = map => [...map.values()].sort((a, b) => b.totalSec - a.totalSec).slice(0, 16);
 
   const recentSessions = s.sessions
     .slice()
@@ -549,6 +553,7 @@ function richOverview({ days = 30 } = {}) {
 
   return {
     days: winDays,
+    year: currentYear,
     totalSec,
     totalSessions: s.sessions.length,
     uniqueGames: byGameAll.size,
@@ -557,6 +562,7 @@ function richOverview({ days = 30 } = {}) {
     avgSecPerDay,
     buckets,
     topGamesPeriod: sortGames(byGame30),
+    topGamesYear: sortGames(byGameYear),
     topGamesAll: sortGames(byGameAll),
     platforms: [...byPlat.values()].sort((a, b) => b.totalSec - a.totalSec),
     recentSessions

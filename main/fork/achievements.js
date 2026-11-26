@@ -339,8 +339,23 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       : { available: false, unlocked: null, earned: null, total: null };
     session = null; return result;
   }
+  async function summaryMap() {
+    await load();
+    const byId = {};
+    const byTitle = {};
+    for (const g of games.values()) {
+      const s = stats(g);
+      if (!s.total) continue;
+      const entry = { earned: s.earned, total: s.total };
+      const match = libraryMatch(g);
+      if (match && match.item && match.item.id) byId[match.item.id] = entry;
+      const nt = norm(g.title);
+      if (nt && (!byTitle[nt] || s.total > byTitle[nt].total)) byTitle[nt] = entry;
+    }
+    return { byId, byTitle };
+  }
   function stop() { clearInterval(pollTimer); pollTimer = null; session = null; }
-  return { list, game, refreshGame, syncLibrary, importPlaynite, saveSettings, startSession, endSession, stop, artDir, load };
+  return { list, game, summaryMap, refreshGame, syncLibrary, importPlaynite, saveSettings, startSession, endSession, stop, artDir, load };
 }
 
 module.exports = { createAchievementsManager, stats, cleanSettings, normalizeAchievement, classifyRarity, rarityCounts };

@@ -269,6 +269,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
   fork: {
     achievementsList: o => call('fork:achievements:list', o || {}),
     achievementsGame: (id, options) => call('fork:achievements:game', { id: String(id || ''), options: options || {} }),
+    achievementsSummaryMap: () => call('fork:achievements:summaryMap'),
     achievementsSaveSettings: patch => call('fork:achievements:settings', patch || {}),
     achievementsRefresh: id => call('fork:achievements:refresh', { id: String(id || '') }),
     achievementsSyncLibrary: () => call('fork:achievements:sync'),

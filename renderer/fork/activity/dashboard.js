@@ -158,9 +158,19 @@ window.FORK_ACTIVITY = (() => {
     const lib = indexLibraryGames(ctx);
     const findGame = (id, title) => lib.byId.get(id) || lib.byNormTitle.get(lib.norm(title)) || null;
 
+    const curYear = r.year || new Date().getFullYear();
     const topPeriod = r.topGamesPeriod || [];
-    const showAllTop = state.topMode === 'all' || !topPeriod.length;
-    const topGames = (showAllTop ? (r.topGamesAll || []) : topPeriod).slice(0, 5);
+    const topYear = r.topGamesYear || [];
+    const topAll = r.topGamesAll || [];
+    const effMode = (state.topMode === 'period' && !topPeriod.length)
+      ? (topYear.length ? 'year' : 'all')
+      : (state.topMode === 'year' && !topYear.length ? 'all' : state.topMode);
+    const topGames = (effMode === 'all' ? topAll : effMode === 'year' ? topYear : topPeriod).slice(0, 5);
+    const topTitle = effMode === 'all'
+      ? 'Mais jogados de todos os tempos'
+      : effMode === 'year'
+        ? `Mais jogados em ${curYear}`
+        : `Mais jogados nos últimos ${state.days} dias`;
     const upcoming = ((storeData && storeData.wishlistUpcoming && storeData.wishlistUpcoming.length)
       ? storeData.wishlistUpcoming
       : (storeData && storeData.featuredUpcoming) || []).slice(0, 5);
@@ -232,10 +242,11 @@ window.FORK_ACTIVITY = (() => {
 
           <section class="fk-ov-card">
             <div class="fk-card-head">
-              <h3>${showAllTop ? 'Mais jogados (Geral)' : `Mais jogados nos últimos ${state.days} dias`}</h3>
+              <h3>${esc(topTitle)}</h3>
               <div class="fk-seg-group">
-                <button type="button" class="fk-seg-btn ${!showAllTop ? 'active' : ''}" data-atop="period">${state.days} dias</button>
-                <button type="button" class="fk-seg-btn ${showAllTop ? 'active' : ''}" data-atop="all">Geral</button>
+                <button type="button" class="fk-seg-btn ${effMode === 'period' ? 'active' : ''}" data-atop="period">${state.days} dias</button>
+                <button type="button" class="fk-seg-btn ${effMode === 'year' ? 'active' : ''}" data-atop="year">Em ${curYear}</button>
+                <button type="button" class="fk-seg-btn ${effMode === 'all' ? 'active' : ''}" data-atop="all">Todos os tempos</button>
               </div>
             </div>
             ${topGames.length ? `

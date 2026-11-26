@@ -206,10 +206,10 @@ async function pulseGameForAction(fn) {
   const s = session;
   if (s && s.open && s.paused && s.pauseMethod === 'suspend' && padwatch && padwatch.resumeGame) {
     await padwatch.resumeGame();
-    await new Promise(r => setTimeout(r, 65));
+    await new Promise(r => setTimeout(r, 90));
     let res;
     try { res = await fn(); } finally {
-      await new Promise(r => setTimeout(r, 110));
+      await new Promise(r => setTimeout(r, 220));
       if (session === s && s.open && s.paused && padwatch.suspendGame) await padwatch.suspendGame();
     }
     return res;

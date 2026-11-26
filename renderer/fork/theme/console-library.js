@@ -229,6 +229,41 @@
       </div>`).join('')}</div>`;
   }
 
+  const normAchKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  let achCache = null;
+  let achPromise = null;
+  function achFor(g) {
+    if (!g || !achCache) return null;
+    const hit = (achCache.byId && achCache.byId[g.id]) || (achCache.byTitle && achCache.byTitle[normAchKey(g.title)]) || null;
+    return hit && hit.total > 0 ? hit : null;
+  }
+  function paintAchBadges(rootEl) {
+    if (!rootEl || !achCache || !st || !Array.isArray(st.games)) return;
+    rootEl.querySelectorAll('[data-gi]').forEach(tile => {
+      const g = st.games[Number(tile.getAttribute('data-gi'))];
+      const badge = tile.querySelector('.fkl-ach-mini');
+      if (!g || !badge) return;
+      const a = achFor(g);
+      if (!a) { badge.innerHTML = ''; badge.classList.remove('is-done'); return; }
+      badge.innerHTML = `${ico('trophy')}<span>${a.earned}/${a.total}</span>`;
+      badge.classList.toggle('is-done', a.earned >= a.total);
+    });
+  }
+  function loadAchMap(token) {
+    const api = root.boxshelf && root.boxshelf.fork;
+    if (!api || !api.achievementsSummaryMap) return;
+    if (achCache) return;
+    if (!achPromise) {
+      achPromise = api.achievementsSummaryMap().then(res => {
+        achCache = res || { byId: {}, byTitle: {} };
+        return achCache;
+      }).catch(() => { achCache = { byId: {}, byTitle: {} }; return achCache; });
+    }
+    achPromise.then(() => {
+      if (st && st.token === token && st.host) paintAchBadges(st.host);
+    });
+  }
+
   function gridHtml(p, isFavView) {
     const stats = st.ctx.getGameStats() || {};
     const entries = isFavView
@@ -240,13 +275,14 @@
       const g = e.game;
       const sh = e.shelf || p;
       const h = fmtHours(stats[g.id] && stats[g.id].totalSec);
+      const a = achFor(g);
       const logo = platLogoOf(sh, g);
       const cov = realArtOf(g);
       return `<button type="button" class="fkl-tile" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir jogo;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
+        data-fx-hints="ok:Abrir jogo;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
         <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
-        <span class="fkl-hours">${h ? `${ico('clock')}${esc(h)}` : 'Sem horas'}</span>
+        <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span><span class="fkl-ach-mini${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ico('trophy')}<span>${a.earned}/${a.total}</span>` : ''}</span></span>
       </button>`;
     }).join('');
     const title = isFavView ? 'Favoritos' : nameOf(p);
@@ -390,6 +426,7 @@
     const cfg = ctx.getConfig && ctx.getConfig();
     const favs = (cfg && cfg.ui && cfg.ui.favorites) || [];
     st = { host, ctx, engine, view: 'spines', platId: '', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, token: {} };
+    loadAchMap(st.token);
     host.innerHTML = '<div class="fkl"></div>';
     if (colsMod()) {
       colsMod().setup({
@@ -490,7 +527,7 @@
   }
 
   const api = {
-    mount, unmount, openPlatform, handleAction, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours, favoriteGames, LIB_TABS,
+    mount, unmount, openPlatform, handleAction, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours, favoriteGames, LIB_TABS, achFor,
     openCollection: id => {
       if (!st || !colsMod()) return;
       st.view = 'collections';

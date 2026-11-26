@@ -6,6 +6,9 @@
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const home = () => root.FORK_CONSOLE_HOME || null;
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
+  const tierTrophy = t => t === 'platinum'
+    ? '<svg class="fkp-tier-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 5.2L20 8l-4 3.9.9 5.5L12 14.8 7.1 17.4 8 11.9 4 8l5.4-.8z"/><path d="M8 20h8v2H8z" opacity=".85"/></svg>'
+    : '<svg class="fkp-tier-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0V3zm12 2h3v2.5A3.5 3.5 0 0 1 17.5 11H17V5zM6 5H3v2.5A3.5 3.5 0 0 0 6.5 11H7V5h-1zm5 10h2v4h3v2H8v-2h3v-4z"/></svg>';
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const bsApi = () => root.boxshelf || null;
@@ -44,49 +47,191 @@
     return { level, title };
   }
 
+  const AVATAR_COUNT = 62;
+  const DEFAULT_AVATAR = 'fork/avatars/avatar-01.png';
+  function avatarList() {
+    const out = [];
+    for (let i = 1; i <= AVATAR_COUNT; i++) {
+      out.push(`fork/avatars/avatar-${String(i).padStart(2, '0')}.png`);
+    }
+    return out;
+  }
+  function resolveAvatar(cfg, ra) {
+    const saved = cfg && cfg.ui && typeof cfg.ui.profileAvatar === 'string' ? cfg.ui.profileAvatar.trim() : '';
+    if (saved) return saved;
+    if (ra && ra.pic) return ra.pic;
+    return DEFAULT_AVATAR;
+  }
+  const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  function fmtSessionStamp(startMs, endMs) {
+    if (!startMs && !endMs) return '';
+    const ref = startMs || endMs;
+    const d = new Date(ref);
+    const day = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const t1 = startMs ? new Date(startMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    const t2 = endMs ? new Date(endMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    if (t1 && t2 && t1 !== t2) return `${day} · ${t1} às ${t2}`;
+    return t1 ? `${day} · ${t1}` : day;
+  }
+
   function indexEntries(ctx) {
     const map = new Map();
+    const byNorm = new Map();
     const platforms = [];
     for (const sh of (ctx && ctx.getShelves ? ctx.getShelves() : []) || []) {
       if (!sh || sh.id === 'home' || sh.id === 'all' || sh.isVirtualAll || !Array.isArray(sh.games) || !sh.games.length) continue;
       platforms.push(sh);
       for (const g of sh.games) {
         if (!g || !g.id || g.kind === 'random' || map.has(g.id)) continue;
-        map.set(g.id, { game: g, shelf: g._realShelf || sh });
+        const entry = { game: g, shelf: g._realShelf || sh };
+        map.set(g.id, entry);
+        const nk = normKey(g.title);
+        if (nk && !byNorm.has(nk)) byNorm.set(nk, entry);
       }
     }
-    return { byId: map, totalGames: map.size, totalPlatforms: platforms.length };
+    return { byId: map, byNorm, totalGames: map.size, totalPlatforms: platforms.length };
   }
 
   let st = null;
+  let avModal = null;
+
+  async function persistAvatar(avatarPath) {
+    if (!st) return;
+    const cfg = st.ctx && st.ctx.getConfig ? st.ctx.getConfig() : null;
+    if (cfg) {
+      cfg.ui = cfg.ui || {};
+      cfg.ui.profileAvatar = avatarPath;
+    }
+    const bs = bsApi();
+    try {
+      if (bs && bs.getConfig && bs.saveConfig) {
+        const res = await bs.getConfig();
+        if (res && res.config) {
+          res.config.ui = res.config.ui || {};
+          res.config.ui.profileAvatar = avatarPath;
+          await bs.saveConfig(res.config);
+        }
+      }
+    } catch {}
+    if (st && st.shell && st.shell.syncAvatar) st.shell.syncAvatar();
+  }
+
+  function closeAvatarPicker(silent) {
+    if (!avModal) return;
+    const cur = avModal;
+    avModal = null;
+    if (st && st.engine) st.engine.popLayer(cur.el);
+    cur.el.remove();
+    if (st && st.engine && cur.opener && cur.opener.isConnected) {
+      st.engine.focus(cur.opener, 'restore');
+    }
+    if (!silent && st && st.ctx && st.ctx.playSfx) st.ctx.playSfx('back');
+  }
+
+  function onAvatarModalAction(act) {
+    if (!avModal) return false;
+    if (act === 'back') { closeAvatarPicker(); return true; }
+    return false;
+  }
+
+  function openAvatarPicker() {
+    if (!st || !st.engine) return false;
+    const mountHost = (st.shell && st.shell.modalHost && st.shell.modalHost()) || (st.host && st.host.closest && st.host.closest('.fkc')) || root.document.body;
+    if (!mountHost) return false;
+    if (avModal) closeAvatarPicker(true);
+    const cfg = (st.ctx && st.ctx.getConfig && st.ctx.getConfig()) || {};
+    const current = resolveAvatar(cfg, st.lastData && st.lastData.ra);
+    const list = avatarList();
+    const el = root.document.createElement('div');
+    el.className = 'fkp-av-modal';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Escolher imagem de perfil');
+    el.setAttribute('data-fx-hints', 'ok:Selecionar avatar;back:Fechar');
+    el.innerHTML = `
+      <div class="fkp-av-backdrop" data-av-close></div>
+      <div class="fkp-av-dialog">
+        <header class="fkp-av-head">
+          <div>
+            <h2 class="fkp-av-title">Imagem do perfil</h2>
+            <p class="fkp-muted">${list.length} avatares disponíveis</p>
+          </div>
+          <button type="button" class="fkc-btn" data-av-close data-fx data-fx-group="av-grid" data-fx-id="av-close" data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+        </header>
+        <div class="fkp-av-grid">
+          ${list.map((src, i) => `
+            <button type="button" class="fkp-av-opt${src === current ? ' sel' : ''}" data-av-src="${esc(src)}" data-fx data-fx-group="av-grid" data-fx-id="av-${i}" ${src === current ? 'data-fx-default' : ''} aria-label="Avatar ${i + 1}" aria-pressed="${src === current ? 'true' : 'false'}">
+              <img src="${esc(src)}" alt="" loading="lazy" decoding="async">
+            </button>`).join('')}
+        </div>
+      </div>`;
+    avModal = { el, opener: st.engine.focused() };
+    el.querySelectorAll('[data-av-close]').forEach(b => b.addEventListener('click', () => closeAvatarPicker()));
+    el.querySelectorAll('[data-av-src]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const chosen = b.getAttribute('data-av-src');
+        if (!chosen) return;
+        await persistAvatar(chosen);
+        if (st && st.ctx && st.ctx.playSfx) st.ctx.playSfx('ok');
+        closeAvatarPicker(true);
+        if (st) {
+          renderProfile(st.lastData || {});
+          const btn = st.host && st.host.querySelector('[data-p-avatar]');
+          if (btn && st.engine) st.engine.focus(btn, 'restore');
+        }
+      });
+    });
+    mountHost.appendChild(el);
+    st.engine.pushLayer(el, onAvatarModalAction, 'profile-avatar');
+    const initial = el.querySelector('.fkp-av-opt.sel') || el.querySelector('.fkp-av-opt');
+    if (initial) st.engine.focus(initial, 'restore');
+    if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('open');
+    return true;
+  }
 
   function renderProfile(data) {
     if (!st || !st.host) return;
+    st.lastData = data || {};
     const { ctx, shell, idx } = st;
     const summary = data.summary || (ctx.getSummary && ctx.getSummary()) || {};
-    const gameStats = (ctx.getGameStats && ctx.getGameStats()) || {};
+    const rich = data.rich || null;
     const cfg = (ctx.getConfig && ctx.getConfig()) || {};
     const favCount = ((cfg.ui && cfg.ui.favorites) || []).length;
-    const ach = data.ach || { summary: { earned: 0, total: 0, completed: 0, games: 0 }, items: [] };
-    const achSum = ach.summary || { earned: 0, total: 0, completed: 0, games: 0 };
-    const achPct = achSum.total ? Math.min(100, Math.round((achSum.earned / achSum.total) * 100)) : 0;
+    const ach = data.ach || { summary: { earned: 0, total: 0, completed: 0, games: 0, tiers: { platinum: 0, gold: 0, silver: 0, bronze: 0 } }, items: [] };
+    const achSum = ach.summary || { earned: 0, total: 0, completed: 0, games: 0, tiers: { platinum: 0, gold: 0, silver: 0, bronze: 0 } };
+    const achTiers = achSum.tiers || { platinum: achSum.completed || 0, gold: 0, silver: 0, bronze: 0 };
+    const platCount = Number(achTiers.platinum != null ? achTiers.platinum : (achSum.completed || 0));
+    const goldCount = Number(achTiers.gold || 0);
+    const silverCount = Number(achTiers.silver || 0);
+    const bronzeCount = Number(achTiers.bronze || 0);
     const ra = data.ra || null;
     const caps = data.caps || { items: [], totalFiltered: 0 };
     const timeline = (data.timeline && data.timeline.buckets) || [];
     const vault = data.vault || { entries: [], external: [] };
     const vaultCount = (vault.entries || []).length + (vault.external || []).length;
     const vaultSnaps = [...(vault.entries || []), ...(vault.external || [])].reduce((acc, e) => acc + ((e.snapshots && e.snapshots.length) || 0), 0);
+    const curYear = (rich && rich.year) || new Date().getFullYear();
 
-    const topStats = Object.entries(gameStats)
-      .filter(([id]) => idx.byId.has(id))
-      .sort((a, b) => ((b[1] && b[1].totalSec) || 0) - ((a[1] && a[1].totalSec) || 0))
-      .slice(0, 5)
-      .map(([id, gstat]) => ({ ...idx.byId.get(id), stat: gstat }));
+    const findEntry = (id, title) => idx.byId.get(id) || idx.byNorm.get(normKey(title)) || null;
+    const yearTopRaw = (rich && Array.isArray(rich.topGamesYear)) ? rich.topGamesYear : [];
+    const topStats = yearTopRaw
+      .map(item => {
+        const ref = findEntry(item.id, item.title);
+        if (!ref) return null;
+        return { ...ref, stat: { totalSec: item.totalSec || 0, lastMs: item.lastMs || 0 } };
+      })
+      .filter(Boolean)
+      .slice(0, 6);
 
-    const leadGame = (topStats[0] && topStats[0].game) || null;
+    const recentSessions = ((rich && Array.isArray(rich.recentSessions)) ? rich.recentSessions : [])
+      .slice(0, 8)
+      .map(s => ({ ...s, ref: findEntry(s.id, s.title) }));
+
+    const leadGame = (topStats[0] && topStats[0].game) || (recentSessions[0] && recentSessions[0].ref && recentSessions[0].ref.game) || null;
     const heroBg = leadGame ? heroOf(ctx, leadGame) : '';
     const rank = computeRank(summary.totalSec, achSum.earned);
     const displayName = (ra && ra.user) || 'Seu Perfil';
+    const avatarSrc = resolveAvatar(cfg, ra);
     const maxBucket = timeline.reduce((mx, b) => Math.max(mx, b.totalSec || 0), 0) || 1;
     const weekTotal = timeline.reduce((sum, b) => sum + (b.totalSec || 0), 0);
     const recentCap = caps.items && caps.items[0];
@@ -114,16 +259,36 @@
             <span class="fkp-last-when">${ico('calendar')}${esc(when)}</span>
           </button>`;
         }).join('')
-      : `<p class="fkp-muted">Jogue qualquer título da sua biblioteca para ver seu histórico de favoritos e mais jogados aqui.</p>`;
+      : `<p class="fkp-muted">${rich ? `Nenhuma sessão registrada em ${curYear} ainda. Veja o histórico completo em Atividade.` : 'Carregando mais jogados do ano…'}</p>`;
+
+    const recentSessionsHtml = recentSessions.length
+      ? `<div class="fkp-sess-list">${recentSessions.map((s, i) => {
+          const g = s.ref && s.ref.game;
+          const sh = s.ref && s.ref.shelf;
+          const cov = g ? realArtOf(g) : '';
+          const logo = platLogoOf(sh || s.systemId, g);
+          const stamp = fmtSessionStamp(s.startedAt, s.endedAt);
+          return `<button type="button" class="fkp-sess-row" data-psess="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-${i}" data-fx-hints="${g ? 'ok:Abrir jogo;back:Barra' : 'back:Barra'}">
+            <span class="fkp-sess-thumb">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkp-sess-ico">${ico('game')}</span>`}</span>
+            <span class="fkp-sess-info">
+              <span class="fkp-sess-title">${esc(g ? g.title : s.title)}</span>
+              <span class="fkp-sess-meta">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc((sh && (sh.name || sh.title)) || String(s.systemId || '').toUpperCase())}${stamp ? ` · ${esc(stamp)}` : ''}</span>
+            </span>
+            <span class="fkp-sess-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span>
+          </button>`;
+        }).join('')}</div>`
+      : `<p class="fkp-muted">${rich ? 'Nenhuma sessão recente registrada ainda.' : 'Carregando últimas sessões…'}</p>`;
 
     st.topGames = topStats;
+    st.recentSessions = recentSessions;
     st.host.innerHTML = `<div class="fkp">
       <section class="fkp-hero"${heroBg ? ` style="--fkp-hero-img:${esc(cssUrl(heroBg))}"` : ''}>
         <div class="fkp-hero-bg" aria-hidden="true"></div>
         <div class="fkp-identity">
-          <div class="fkp-avatar-ring">
-            ${ra && ra.pic ? `<img src="${esc(ra.pic)}" alt="" onerror="this.remove()">` : `<span class="fkp-avatar-ico">${ico('user')}</span>`}
-          </div>
+          <button type="button" class="fkp-avatar-ring fkp-avatar-btn" data-p-avatar data-fx data-fx-group="content" data-fx-id="p-avatar" data-fx-hints="ok:Trocar avatar;back:Barra" aria-label="Trocar imagem do perfil">
+            ${avatarSrc ? `<img src="${esc(avatarSrc)}" alt="" onerror="this.remove()">` : `<span class="fkp-avatar-ico">${ico('user')}</span>`}
+            <span class="fkp-avatar-edit" aria-hidden="true">${ico('camera')}</span>
+          </button>
           <div class="fkp-id-copy">
             <div class="fkp-badges">
               <span class="fkp-badge fkp-badge-lvl">Nível ${rank.level} · ${esc(rank.title)}</span>
@@ -140,16 +305,6 @@
             <span class="fkp-kpi-sub">${summary.last30Sec ? `${esc(fmtDuration(summary.last30Sec))} nos últimos 30 dias` : 'Histórico acumulado'}</span>
           </div>
           <div class="fkp-kpi">
-            <span class="fkp-kpi-head">${ico('trophy')}<span>Conquistas</span></span>
-            <span class="fkp-kpi-val">${achSum.earned.toLocaleString('pt-BR')}</span>
-            <span class="fkp-kpi-sub">${achSum.completed} ${achSum.completed === 1 ? 'jogo 100% concluído' : 'jogos 100% concluídos'}</span>
-          </div>
-          <div class="fkp-kpi">
-            <span class="fkp-kpi-head">${ico('game')}<span>Biblioteca</span></span>
-            <span class="fkp-kpi-val">${idx.totalGames.toLocaleString('pt-BR')}</span>
-            <span class="fkp-kpi-sub">${ico('star')}${favCount} ${favCount === 1 ? 'favorito' : 'favoritos'}</span>
-          </div>
-          <div class="fkp-kpi">
             <span class="fkp-kpi-head">${ico('calendar')}<span>Sessões</span></span>
             <span class="fkp-kpi-val">${Number(summary.totalSessions || 0).toLocaleString('pt-BR')}</span>
             <span class="fkp-kpi-sub">${Number(summary.activeDays || 0)} dias ativos</span>
@@ -160,9 +315,13 @@
       <section class="fkp-sec">
         <div class="fkp-cards">
           <button type="button" class="fkp-card" data-ptab="achievements" data-fx data-fx-group="content" data-fx-id="p-card-ach" data-fx-default data-fx-hints="ok:Abrir Conquistas;back:Barra">
-            <span class="fkp-card-top">${ico('trophy')}<span>Conquistas</span><span class="fkp-card-pct">${achPct}%</span></span>
-            <span class="fkp-card-main">${achSum.earned.toLocaleString('pt-BR')} de ${achSum.total.toLocaleString('pt-BR')}</span>
-            <span class="fkp-progress"><span style="width:${achPct}%"></span></span>
+            <span class="fkp-card-top">${ico('trophy')}<span>Conquistas</span><span class="fkp-card-total">${achSum.earned.toLocaleString('pt-BR')}</span></span>
+            <span class="fkp-trophy-row" aria-label="Troféus por raridade">
+              <span class="fkp-tier-pill fkp-tier-platinum" title="Platina">${tierTrophy('platinum')}<span>${platCount.toLocaleString('pt-BR')}</span></span>
+              <span class="fkp-tier-pill fkp-tier-gold" title="Ouro">${tierTrophy('gold')}<span>${goldCount.toLocaleString('pt-BR')}</span></span>
+              <span class="fkp-tier-pill fkp-tier-silver" title="Prata">${tierTrophy('silver')}<span>${silverCount.toLocaleString('pt-BR')}</span></span>
+              <span class="fkp-tier-pill fkp-tier-bronze" title="Bronze">${tierTrophy('bronze')}<span>${bronzeCount.toLocaleString('pt-BR')}</span></span>
+            </span>
             <span class="fkp-card-foot">${recentAchGame ? `Recente: ${esc(recentAchGame.title)}` : 'Ver catálogo completo'}</span>
           </button>
 
@@ -183,20 +342,29 @@
           <button type="button" class="fkp-card" data-ptab="saves" data-fx data-fx-group="content" data-fx-id="p-card-save" data-fx-hints="ok:Abrir Cofre de saves;back:Barra">
             <span class="fkp-card-top">${ico('save')}<span>Cofre de saves</span></span>
             <span class="fkp-card-main">${vaultCount} ${vaultCount === 1 ? 'jogo protegido' : 'jogos protegidos'}</span>
-            <span class="fkp-card-foot">${vaultSnaps} ${vaultSnaps === 1 ? 'cópia salva em ZIP' : 'cópias salvas em ZIP'}</span>
           </button>
         </div>
       </section>
 
       <section class="fkp-sec">
         <div class="fkp-sec-head">
-          <h2>Mais jogados da sua coleção</h2>
-          <button type="button" class="fkc-btn" data-psec="library" data-fx data-fx-group="content" data-fx-id="p-go-lib" data-fx-hints="ok:Ir para Biblioteca;back:Barra">Explorar biblioteca</button>
+          <h2>Mais jogados em ${curYear}</h2>
+          <button type="button" class="fkc-btn" data-ptab="activity" data-fx data-fx-group="content" data-fx-id="p-go-alltime" data-fx-hints="ok:Ver todos os tempos em Atividade;back:Barra">Ver todos os tempos</button>
         </div>
         <div class="fkp-top-grid">${topGamesHtml}</div>
       </section>
+
+      <section class="fkp-sec">
+        <div class="fkp-sec-head">
+          <h2>Últimas sessões</h2>
+          <button type="button" class="fkc-btn" data-ptab="activity" data-fx data-fx-group="content" data-fx-id="p-go-sessions" data-fx-hints="ok:Ver histórico em Atividade;back:Barra">Ver histórico completo</button>
+        </div>
+        ${recentSessionsHtml}
+      </section>
     </div>`;
 
+    const avBtn = st.host.querySelector('[data-p-avatar]');
+    if (avBtn) avBtn.addEventListener('click', () => openAvatarPicker());
     st.host.querySelectorAll('[data-ptab]').forEach(btn => {
       btn.addEventListener('click', () => shell && shell.setTab && shell.setTab(btn.getAttribute('data-ptab')));
     });
@@ -207,6 +375,12 @@
       btn.addEventListener('click', () => {
         const entry = st && st.topGames && st.topGames[Number(btn.getAttribute('data-pgi'))];
         if (entry && ctx && ctx.openDetails) ctx.openDetails(entry.game, entry.shelf);
+      });
+    });
+    st.host.querySelectorAll('[data-psess]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const s = st && st.recentSessions && st.recentSessions[Number(btn.getAttribute('data-psess'))];
+        if (s && s.ref && ctx && ctx.openDetails) ctx.openDetails(s.ref.game, s.ref.shelf);
       });
     });
 
@@ -225,24 +399,25 @@
     unmount();
     const idx = indexEntries(ctx);
     const token = Symbol('profile');
-    st = { host, ctx, shell, engine, idx, token, topGames: [] };
+    st = { host, ctx, shell, engine, idx, token, topGames: [], recentSessions: [], lastData: {} };
     renderProfile({});
 
     const api = forkApi();
     const bs = bsApi();
     Promise.all([
       api && api.activitySummary ? api.activitySummary().catch(() => null) : Promise.resolve(null),
+      api && api.activityRich ? api.activityRich({ days: 30 }).catch(() => null) : Promise.resolve(null),
       api && api.achievementsList ? api.achievementsList({ page: 0 }).catch(() => null) : Promise.resolve(null),
       api && api.capturesGallery ? api.capturesGallery({ pageSize: 4 }).catch(() => null) : Promise.resolve(null),
       api && api.activityTimeline ? api.activityTimeline({ range: '7d' }).catch(() => null) : Promise.resolve(null),
       api && api.saveVaultList ? api.saveVaultList({ force: false }).catch(() => null) : Promise.resolve(null),
       bs && bs.raProfile ? bs.raProfile().catch(() => null) : Promise.resolve(null)
-    ]).then(([summary, ach, caps, timeline, vault, ra]) => {
+    ]).then(([summary, rich, ach, caps, timeline, vault, ra]) => {
       if (!st || st.token !== token) return;
       const focused = st.engine && st.engine.focused();
       const inside = !!(focused && st.host.contains(focused));
       const fxId = inside ? focused.getAttribute('data-fx-id') : '';
-      renderProfile({ summary, ach, caps, timeline, vault, ra });
+      renderProfile({ summary, rich, ach, caps, timeline, vault, ra });
       if (inside && st.engine) {
         const nextEl = (fxId && st.host.querySelector(`[data-fx-id="${fxId}"]`)) || st.host.querySelector('[data-fx-default]');
         if (nextEl) st.engine.focus(nextEl, 'restore');
@@ -251,6 +426,7 @@
   }
 
   function unmount() {
+    if (avModal) closeAvatarPicker(true);
     if (!st) return;
     st.token = null;
     if (st.host) st.host.innerHTML = '';
@@ -271,7 +447,7 @@
     return true;
   }
 
-  const api = { mount, unmount, handleAction, computeRank, isMounted: () => !!st };
+  const api = { mount, unmount, handleAction, computeRank, avatarList, resolveAvatar, DEFAULT_AVATAR, AVATAR_COUNT, isMounted: () => !!st };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_PROFILE = api;
 })(typeof window !== 'undefined' ? window : globalThis);
