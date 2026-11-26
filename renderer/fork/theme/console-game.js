@@ -494,7 +494,7 @@
     return false;
   }
 
-  function open(game, shelf, ctx, engine, mountEl) {
+  function open(game, shelf, ctx, engine, mountEl, initialTab) {
     if (!game || !engine || !mountEl) return false;
     if (st) close(true);
     const el = root.document.createElement('section');
@@ -523,8 +523,12 @@
     el.querySelectorAll('[data-gtab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-gtab'))));
     mountEl.appendChild(el);
     engine.pushLayer(el, onAction, 'game');
-    setTab('overview', true);
-    engine.focus(el.querySelector('.fkg-panel [data-play]') || el.querySelector('[data-play]'), 'restore');
+    const startTab = TABS.some(t => t.id === initialTab) ? initialTab : 'overview';
+    setTab(startTab, true);
+    const initTarget = startTab === 'overview'
+      ? (el.querySelector('.fkg-panel [data-play]') || el.querySelector('[data-play]'))
+      : (el.querySelector(`[data-gtab="${startTab}"]`) || el.querySelector('[data-gtab]'));
+    engine.focus(initTarget, 'restore');
     if (ctx.playSfx) ctx.playSfx('open');
     return true;
   }

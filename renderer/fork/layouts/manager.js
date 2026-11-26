@@ -1142,6 +1142,7 @@ window.FORK_HUB = (() => {
       .then(() => add('script', { src: 'fork/theme/console-notifications.js' }))
       .then(() => add('script', { src: 'fork/theme/console-search.js' }))
       .then(() => add('script', { src: 'fork/theme/console-profile.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-achievements.js' }))
       .then(() => add('script', { src: 'fork/theme/console-news.js' }))
       .then(() => add('script', { src: 'fork/theme/console-store.js' }))
       .then(() => add('script', { src: 'fork/theme/console-launch.js' }))

@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.6.10] · 2026-11-26
+
+### Nova Tela de Conquistas no Modo Console, Heroic Frame (100%) e Capas Unificadas
+- **Tela dedicada de Conquistas no Tema Console (`console-achievements.js`):** layout centralizado e coeso sem barra lateral duplicada, com faixa de resumo unificada (emblema de troféu, total de conquistas, contador de jogos, 4 cards de raridade e botões só ícone de *Sincronizar* e *Configurações*) e barra de filtros em uma linha (`Todos os jogos`, `Em progresso`, `100% concluídos`, busca inline, *Plataforma* e *Ordenar*) 100% navegável por controle e mouse.
+- **Lista enfileirada em 4 colunas + *Heroic Frame* animado nos jogos 100%:** cada linha exibe capa vertical `82×112`, título com logo oficial da plataforma e data da última conquista, painel central tabular de troféus (*Ouro*, *Prata*, *Bronze*) e barra de progresso compacta com ícone de conquista; jogos **100% concluídos** recebem moldura metálica iridescente animada com medalhão Platina e selo `Platina · 100%` (respeitando `perf-low`, `perf-handheld` e `reduce-motion`).
+- **Abertura nativa na aba Conquistas:** selecionar um jogo da lista abre diretamente a aba **Conquistas** do perfil do jogo no Tema Console (ou um detalhe nativo para jogos de histórico fora da biblioteca).
+- **Resolução unificada de capas no backend:** corrigido o desencontro em que capas visíveis na Biblioteca não apareciam em Conquistas, adicionando fallback por título normalizado (`normKey`), cascata completa de arte (`front → hero → manual → bg → shots → icon`) e leitura assíncrona do cache local do Steam (`appcache/librarycache`).
+
 ## [1.6.6] · 2026-11-25
 
 ### Ícones Dinâmicos por Dispositivo (Teclado vs Controle) e Barra Superior Limpa

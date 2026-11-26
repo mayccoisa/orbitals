@@ -187,3 +187,36 @@ test('endSession expõe earned e total do jogo mesmo sem sessão Steam ativa e c
   const emptyRes = await manager.endSession();
   assert.deepEqual(emptyRes, { available: false, unlocked: null, earned: null, total: null });
 });
+
+test('resolução de capas unificada: fallback por título normalizado, cascata hero/bg, Steam librarycache e counts por escopo', async t => {
+  const dir = await temp(t);
+  const steam = path.join(dir, 'steam');
+  await fs.mkdir(path.join(steam, 'appcache', 'librarycache', '777', 'hash'), { recursive: true });
+  const cacheCover = path.join(steam, 'appcache', 'librarycache', '777', 'hash', 'library_600x900.jpg');
+  await fs.writeFile(cacheCover, Buffer.from([255, 216, 255, 224]));
+
+  await fs.writeFile(path.join(dir, 'achievements.json'), JSON.stringify({
+    version: 1,
+    games: [
+      { key: 'Steam:777', provider: 'Steam', providerGameId: '777', title: 'Jogo Só No Cache', total: 2, updatedAt: 1795200000000, achievements: [{ id: 'A1', name: 'Um', unlocked: true }] },
+      { key: 'Epic:abc', provider: 'Epic', providerGameId: 'abc', title: 'Expedição: Aurora!', total: 1, updatedAt: 1795100000000, achievements: [{ id: 'B1', name: 'Fim', unlocked: true }] }
+    ]
+  }));
+
+  const manager = createAchievementsManager({
+    dataDir: dir,
+    getSteamPath: () => steam,
+    fileUrl: f => 'bsfile:' + f,
+    getShelves: () => [{
+      id: 'pc',
+      games: [{ id: 'local:expedicao', source: 'local', title: 'Expedicao Aurora', art: { hero: 'bsfile:hero-expedicao.jpg' } }]
+    }]
+  });
+
+  const listed = await manager.list();
+  assert.deepEqual(listed.counts, { all: 2, progress: 1, completed: 1 });
+  const byTitle = listed.items.find(g => g.key === 'Epic:abc');
+  const byCache = listed.items.find(g => g.key === 'Steam:777');
+  assert.equal(byTitle.cover, 'bsfile:hero-expedicao.jpg');
+  assert.equal(byCache.cover, 'bsfile:' + cacheCover);
+});
