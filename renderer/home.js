@@ -392,6 +392,27 @@
     const addSep = () => htmlParts.push('<div class="g-sep"></div>');
     const addLabel = txt => htmlParts.push(`<div class="g-sec-label">${esc(txt)}</div>`);
 
+    let gridSeq = 0;
+    const addTileGrid = (tiles, cols = 3) => {
+      if (!Array.isArray(tiles) || !tiles.length) return;
+      const gid = ++gridSeq;
+      const startIdx = rows.length;
+      const total = tiles.length;
+      const cards = tiles.map((t, pos) => {
+        const idx = rows.length;
+        rows.push({ ...t, _grid: { gid, cols, pos, total, startIdx } });
+        const isSel = idx === sel;
+        const stateCls = t.active === true ? ' is-on' : (t.active === false ? ' is-off' : '');
+        return `
+          <div class="g-item g-tile${stateCls}${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem"${typeof t.active === 'boolean' ? ` aria-pressed="${t.active ? 'true' : 'false'}"` : ''}${t.title ? ` title="${esc(t.title)}"` : ''}>
+            <svg class="g-tile-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[t.icon] || ''}</svg>
+            ${t.stateText ? `<div class="g-tile-state">${esc(t.stateText)}</div>` : ''}
+            <div class="g-tile-lbl">${esc(t.label)}</div>
+          </div>`;
+      }).join('');
+      htmlParts.push(`<div class="g-tile-grid cols-${cols}">${cards}</div>`);
+    };
+
     const fpsHk = ((sys.config && sys.config.fpsHotkey) || 'ctrl+o').toUpperCase();
     const btDevs = (sys.bluetooth && sys.bluetooth.devices) || [];
     const btConnCount = btDevs.filter(d => d.connected).length;
@@ -489,16 +510,15 @@
       if (!btDevs.length) {
         htmlParts.push('<div class="empty-hint">Nenhum dispositivo Bluetooth pareado encontrado.</div>');
       } else {
-        for (const d of btDevs) {
+        addTileGrid(btDevs.map(d => {
           const ico = d.kind === 'gamepad' ? 'tabPads' : d.kind === 'audio' ? 'headset' : d.kind === 'keyboard' ? 'kbd' : d.kind === 'mouse' ? 'cursor' : 'bt';
-          addRow({
+          return {
             id: 'btdev:' + d.id,
             icon: ico,
             label: d.name,
-            sub: d.connected ? 'Conectado · Pressione para desconectar' : 'Pareado · Pressione para conectar',
-            badge: d.connected ? 'Conectado' : 'Conectar',
-            badgeConn: !!d.connected,
-            style: 'boxed',
+            stateText: d.connected ? 'Conectado' : 'Pareado',
+            active: !!d.connected,
+            title: d.connected ? `${d.name} · Pressione para desconectar` : `${d.name} · Pressione para conectar`,
             onChoose: async () => {
               if (!guideApi || sys.btBusy) return;
               const wantConnect = !d.connected;
@@ -514,7 +534,6 @@
                 } else {
                   showToast(`${d.name} desconectado`);
                 }
-                // Refresh audio outputs too (connecting a headset adds a new audio output!)
                 refreshState({ force: true, skipBtDevices: true });
               } catch {
                 showToast(`Não foi possível conectar a ${d.name}`);
@@ -522,8 +541,8 @@
                 sys.btBusy = false; updateClockAndStatus(); render();
               }
             }
-          });
-        }
+          };
+        }), 2);
       }
 
       addSep();
@@ -696,26 +715,39 @@
           onStep: d => stepVolume(d * 4)
         });
 
-        addRow({
-          id: 'fps-home', kind: 'fps',
-          onChoose: () => triggerFpsOverlay()
-        });
-
-        addRow({
-          id: 'toggle-pause',
-          icon: info.paused ? 'resume' : 'pause',
-          label: info.paused ? 'Despausar em segundo plano' : 'Pausar jogo agora',
-          sub: info.paused ? 'O jogo está congelado esperando você voltar' : 'Congela o processo do jogo imediatamente',
-          style: 'boxed',
-          onChoose: async () => {
-            if (!guideApi) return;
-            const r = await guideApi.togglePause();
-            if (r && typeof r.paused === 'boolean') {
-              info.paused = r.paused;
-              render();
+        addTileGrid([
+          {
+            id: 'fps-home',
+            icon: 'fps',
+            label: 'FPS',
+            stateText: sys.fpsEnabled ? 'ON' : 'OFF',
+            active: !!sys.fpsEnabled,
+            title: `Alternar contador de FPS (${fpsHk})`,
+            onChoose: () => triggerFpsOverlay()
+          },
+          {
+            id: 'kbd-home',
+            icon: 'kbd',
+            label: 'Teclado',
+            stateText: 'Abrir',
+            onChoose: () => { if (guideApi && guideApi.showTouchKeyboard) guideApi.showTouchKeyboard(); }
+          },
+          {
+            id: 'toggle-pause',
+            icon: info.paused ? 'resume' : 'pause',
+            label: info.paused ? 'Retomar' : 'Pausar',
+            stateText: info.paused ? 'Pausado' : 'Ativo',
+            active: !!info.paused,
+            onChoose: async () => {
+              if (!guideApi) return;
+              const r = await guideApi.togglePause();
+              if (r && typeof r.paused === 'boolean') {
+                info.paused = r.paused;
+                render();
+              }
             }
           }
-        });
+        ], 3);
 
         const acts = info.actions || [];
         if (acts.includes('save')) {
@@ -749,10 +781,31 @@
           onStep: d => stepVolume(d * 4)
         });
 
-        addRow({
-          id: 'fps-shelf', kind: 'fps',
-          onChoose: () => triggerFpsOverlay()
-        });
+        addTileGrid([
+          {
+            id: 'fps-shelf',
+            icon: 'fps',
+            label: 'FPS',
+            stateText: sys.fpsEnabled ? 'ON' : 'OFF',
+            active: !!sys.fpsEnabled,
+            title: `Alternar contador de FPS (${fpsHk})`,
+            onChoose: () => triggerFpsOverlay()
+          },
+          {
+            id: 'kbd-shelf',
+            icon: 'kbd',
+            label: 'Teclado',
+            stateText: 'Abrir',
+            onChoose: () => { if (guideApi && guideApi.showTouchKeyboard) guideApi.showTouchKeyboard(); }
+          },
+          {
+            id: 'desktop-jump',
+            icon: 'desktop',
+            label: 'Área de Trabalho',
+            stateText: 'Minimizar',
+            onChoose: () => close('desktop')
+          }
+        ], 3);
 
         addRow({
           id: 'bt-quick-home',
@@ -764,15 +817,6 @@
           chevron: true,
           style: 'boxed',
           onChoose: () => { activeTab = 'settings'; openSubView('bluetooth'); }
-        });
-
-        addRow({
-          id: 'desktop-jump',
-          icon: 'desktop',
-          label: 'Ir para a Área de Trabalho',
-          sub: 'Minimiza o Orbitals Game (aperte Guia para voltar)',
-          style: 'boxed',
-          onChoose: () => close('desktop')
         });
 
         if (sys.recentGames && sys.recentGames.length) {
@@ -1337,9 +1381,37 @@
   function moveSel(delta) {
     if (!rows.length) return;
     cancelHold();
-    sel = (sel + delta + rows.length) % rows.length;
+    const cur = rows[sel];
+    if (cur && cur._grid) {
+      const { cols, pos, total, startIdx } = cur._grid;
+      if (delta > 0) {
+        if (pos + cols < total) sel = startIdx + pos + cols;
+        else sel = (startIdx + total) % rows.length;
+      } else {
+        if (pos - cols >= 0) sel = startIdx + pos - cols;
+        else sel = (startIdx - 1 + rows.length) % rows.length;
+      }
+    } else {
+      sel = (sel + delta + rows.length) % rows.length;
+    }
     syncSelectionDom(true);
     cue('tick', { dir: delta > 0 ? 1 : -1 });
+  }
+
+  function moveGridHorizontal(dir) {
+    const cur = rows[sel];
+    if (!cur || !cur._grid) return false;
+    const { cols, pos, total, startIdx } = cur._grid;
+    const col = pos % cols;
+    const nextCol = col + dir;
+    if (nextCol < 0 || nextCol >= cols) return false;
+    const nextPos = pos + dir;
+    if (nextPos < 0 || nextPos >= total) return false;
+    cancelHold();
+    sel = startIdx + nextPos;
+    syncSelectionDom(true);
+    cue('tick', { dir });
+    return true;
   }
 
   function stepHorizontal(dir) {
@@ -1610,10 +1682,12 @@
     if (norm === 'down') return startRepeat('down', () => moveSel(1));
     if (norm === 'left') {
       if (rows[sel] && rows[sel].kind === 'volume') return startRepeat('left', () => stepHorizontal(-1));
+      if (rows[sel] && rows[sel]._grid) return startRepeat('left', () => moveGridHorizontal(-1));
       return;
     }
     if (norm === 'right') {
       if (rows[sel] && rows[sel].kind === 'volume') return startRepeat('right', () => stepHorizontal(1));
+      if (rows[sel] && rows[sel]._grid) return startRepeat('right', () => moveGridHorizontal(1));
       if (rows[sel] && rows[sel].chevron && rows[sel].onChoose) return rows[sel].onChoose();
       return;
     }

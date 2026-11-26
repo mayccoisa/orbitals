@@ -639,8 +639,8 @@ test('Glifos dinâmicos: alterna entre controle (Xbox/PS/Nintendo) e teclado (En
 
 test('Guia FPS: botão compacto com logo/estado e SendGlobalCombo usando teclas esquerda sequenciais', () => {
   const homeSrc = read('renderer/home.js');
-  assert.ok(homeSrc.includes("kind: 'fps'") && homeSrc.includes('fps-on') && homeSrc.includes('fps-off'));
-  assert.ok(homeSrc.includes('fps-logo') && homeSrc.includes('sys.fpsEnabled'));
+  assert.ok(homeSrc.includes('addTileGrid') && homeSrc.includes('moveGridHorizontal') && homeSrc.includes('g-tile-grid'));
+  assert.ok(homeSrc.includes('sys.fpsEnabled') && homeSrc.includes('kbd-shelf') && homeSrc.includes('desktop-jump'));
   const sgSrc = read('main/fork/system-guide.js');
   assert.ok(sgSrc.includes("'ctrl' = [uint16]0xA2") && sgSrc.includes('SendOneKey'));
   assert.ok(!sgSrc.includes('vk == 0xA4 ||'), 'VK_LMENU (0xA4) não deve receber KEYEVENTF_EXTENDEDKEY');
@@ -667,6 +667,8 @@ test('Perfil: avatares Aniki ReMake (62), Mais jogados do ano, Últimas sessões
   assert.equal(profMod.avatarList().length, 62);
   assert.equal(profMod.resolveAvatar({}, null), 'fork/avatars/avatar-01.png');
   assert.equal(profMod.resolveAvatar({ ui: { profileAvatar: 'fork/avatars/avatar-12.png' } }, { pic: 'https://x/y.png' }), 'fork/avatars/avatar-12.png');
+  assert.equal(profMod.resolveDisplayName({}, null), 'Seu Perfil');
+  assert.equal(profMod.resolveDisplayName({ ui: { profileName: 'Maycon' } }, { user: 'RAUser' }), 'Maycon');
 
   const avatarsDir = path.join(__dirname, '..', '..', 'renderer', 'fork', 'avatars');
   assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-01.png')));
@@ -679,4 +681,11 @@ test('Perfil: avatares Aniki ReMake (62), Mais jogados do ano, Últimas sessões
   assert.ok(actSrc.includes('topGamesYear'));
   const dashSrc = read('renderer/fork/activity/dashboard.js');
   assert.ok(dashSrc.includes('Todos os tempos') && dashSrc.includes('data-atop="year"'));
+  assert.ok(!dashSrc.includes('Próximos lançamentos') && !dashSrc.includes('Em promoção'), 'Atividade não deve exibir blocos de Loja');
+  const conSrc = read('renderer/fork/theme/console.js');
+  assert.ok(conSrc.includes('fkc-bar-left') && conSrc.includes('secs.hidden = section === \'profile\''), 'abas do Perfil devem ficar integradas na barra superior');
+  const updSrc = read('renderer/fork/updater/updater-ui.js');
+  assert.ok(updSrc.includes('fmtNoteLine') && !updSrc.includes('ATUALIZAÇÕES DO MEU HUB'), 'modal de atualização deve formatar markdown e usar nome Orbitals Game');
+  const mainSrc = read('main.js');
+  assert.ok(mainSrc.includes('constelacao-aurora.ico') && mainSrc.includes("'Orbitals Game.lnk'"), 'main.js deve usar ícone e nome Orbitals Game');
 });

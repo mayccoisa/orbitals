@@ -6,9 +6,18 @@
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const home = () => root.FORK_CONSOLE_HOME || null;
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
-  const tierTrophy = t => t === 'platinum'
-    ? '<svg class="fkp-tier-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 5.2L20 8l-4 3.9.9 5.5L12 14.8 7.1 17.4 8 11.9 4 8l5.4-.8z"/><path d="M8 20h8v2H8z" opacity=".85"/></svg>'
-    : '<svg class="fkp-tier-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0V3zm12 2h3v2.5A3.5 3.5 0 0 1 17.5 11H17V5zM6 5H3v2.5A3.5 3.5 0 0 0 6.5 11H7V5h-1zm5 10h2v4h3v2H8v-2h3v-4z"/></svg>';
+  const tierTrophy = t => {
+    if (t === 'platinum') {
+      return '<svg class="fkp-tier-ico" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="fkpPlatG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="55%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><path d="M7 3h10v6a5 5 0 0 1-10 0V3z" fill="url(#fkpPlatG)"/><path d="M7 5H3.5v2.2A3.3 3.3 0 0 0 6.8 10.5H7.2M17 5h3.5v2.2a3.3 3.3 0 0 1-3.3 3.3h-.4" fill="none" stroke="#bae6fd" stroke-width="1.7" stroke-linecap="round"/><path d="M12 4.8l1.1 2.2 2.4.35-1.75 1.7.42 2.4L12 10.3l-2.17 1.15.42-2.4-1.75-1.7 2.4-.35z" fill="#0c4a6e" opacity=".78"/><path d="M10.5 14h3v3.5h-3zM8 17.5h8v1.8H8zM6.8 19.8h10.4v1.7H6.8z" fill="url(#fkpPlatG)"/></svg>';
+    }
+    if (t === 'gold') {
+      return '<svg class="fkp-tier-ico" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="fkpGoldG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs><path d="M6.5 3h11v5.8a5.5 5.5 0 0 1-11 0V3z" fill="url(#fkpGoldG)"/><path d="M6.5 5H3.5v2a3.2 3.2 0 0 0 3.2 3.2H7M17.5 5h3v2a3.2 3.2 0 0 1-3.2 3.2H17" fill="none" stroke="#fde68a" stroke-width="1.7" stroke-linecap="round"/><path d="M12 5.2l.95 1.9 2.1.3-1.52 1.48.36 2.1L12 9.98l-1.89 1 .36-2.1L8.95 7.4l2.1-.3z" fill="#78350f" opacity=".7"/><path d="M10.5 14.2h3v3.3h-3zM8 17.6h8v1.8H8zM7 19.9h10v1.6H7z" fill="url(#fkpGoldG)"/></svg>';
+    }
+    if (t === 'silver') {
+      return '<svg class="fkp-tier-ico" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="fkpSilvG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="55%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><path d="M6.5 3h11v5.8a5.5 5.5 0 0 1-11 0V3z" fill="url(#fkpSilvG)"/><path d="M6.5 5H3.5v2a3.2 3.2 0 0 0 3.2 3.2H7M17.5 5h3v2a3.2 3.2 0 0 1-3.2 3.2H17" fill="none" stroke="#e2e8f0" stroke-width="1.7" stroke-linecap="round"/><path d="M9.5 5.3v5.4" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity=".55"/><path d="M10.5 14.2h3v3.3h-3zM8 17.6h8v1.8H8zM7 19.9h10v1.6H7z" fill="url(#fkpSilvG)"/></svg>';
+    }
+    return '<svg class="fkp-tier-ico" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="fkpBrzG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fed7aa"/><stop offset="55%" stop-color="#e0915a"/><stop offset="100%" stop-color="#9a3412"/></linearGradient></defs><path d="M6.5 3h11v5.8a5.5 5.5 0 0 1-11 0V3z" fill="url(#fkpBrzG)"/><path d="M6.5 5H3.5v2a3.2 3.2 0 0 0 3.2 3.2H7M17.5 5h3v2a3.2 3.2 0 0 1-3.2 3.2H17" fill="none" stroke="#fed7aa" stroke-width="1.7" stroke-linecap="round"/><path d="M9.5 5.3v5.4" stroke="#ffedd5" stroke-width="1.3" stroke-linecap="round" opacity=".45"/><path d="M10.5 14.2h3v3.3h-3zM8 17.6h8v1.8H8zM7 19.9h10v1.6H7z" fill="url(#fkpBrzG)"/></svg>';
+  };
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const bsApi = () => root.boxshelf || null;
@@ -62,6 +71,12 @@
     if (ra && ra.pic) return ra.pic;
     return DEFAULT_AVATAR;
   }
+  function resolveDisplayName(cfg, ra) {
+    const saved = cfg && cfg.ui && typeof cfg.ui.profileName === 'string' ? cfg.ui.profileName.trim() : '';
+    if (saved) return saved;
+    if (ra && ra.user) return String(ra.user).trim();
+    return 'Seu Perfil';
+  }
   const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   function fmtSessionStamp(startMs, endMs) {
     if (!startMs && !endMs) return '';
@@ -95,12 +110,13 @@
   let st = null;
   let avModal = null;
 
-  async function persistAvatar(avatarPath) {
-    if (!st) return;
+  async function persistProfile(patch) {
+    if (!st || !patch) return;
     const cfg = st.ctx && st.ctx.getConfig ? st.ctx.getConfig() : null;
     if (cfg) {
       cfg.ui = cfg.ui || {};
-      cfg.ui.profileAvatar = avatarPath;
+      if (patch.profileAvatar != null) cfg.ui.profileAvatar = patch.profileAvatar;
+      if (patch.profileName != null) cfg.ui.profileName = patch.profileName;
     }
     const bs = bsApi();
     try {
@@ -108,12 +124,13 @@
         const res = await bs.getConfig();
         if (res && res.config) {
           res.config.ui = res.config.ui || {};
-          res.config.ui.profileAvatar = avatarPath;
+          if (patch.profileAvatar != null) res.config.ui.profileAvatar = patch.profileAvatar;
+          if (patch.profileName != null) res.config.ui.profileName = patch.profileName;
           await bs.saveConfig(res.config);
         }
       }
     } catch {}
-    if (st && st.shell && st.shell.syncAvatar) st.shell.syncAvatar();
+    if (patch.profileAvatar != null && st && st.shell && st.shell.syncAvatar) st.shell.syncAvatar();
   }
 
   function closeAvatarPicker(silent) {
@@ -134,30 +151,38 @@
     return false;
   }
 
-  function openAvatarPicker() {
+  function openAvatarPicker(focusNameInput) {
     if (!st || !st.engine) return false;
     const mountHost = (st.shell && st.shell.modalHost && st.shell.modalHost()) || (st.host && st.host.closest && st.host.closest('.fkc')) || root.document.body;
     if (!mountHost) return false;
     if (avModal) closeAvatarPicker(true);
     const cfg = (st.ctx && st.ctx.getConfig && st.ctx.getConfig()) || {};
     const current = resolveAvatar(cfg, st.lastData && st.lastData.ra);
+    const currentName = (cfg.ui && typeof cfg.ui.profileName === 'string' ? cfg.ui.profileName : '') || (st.lastData && st.lastData.ra && st.lastData.ra.user) || '';
     const list = avatarList();
     const el = root.document.createElement('div');
     el.className = 'fkp-av-modal';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', 'Escolher imagem de perfil');
-    el.setAttribute('data-fx-hints', 'ok:Selecionar avatar;back:Fechar');
+    el.setAttribute('aria-label', 'Personalizar perfil');
+    el.setAttribute('data-fx-hints', 'ok:Selecionar;back:Fechar');
     el.innerHTML = `
       <div class="fkp-av-backdrop" data-av-close></div>
       <div class="fkp-av-dialog">
         <header class="fkp-av-head">
           <div>
-            <h2 class="fkp-av-title">Imagem do perfil</h2>
-            <p class="fkp-muted">${list.length} avatares disponíveis</p>
+            <h2 class="fkp-av-title">Personalizar perfil</h2>
+            <p class="fkp-muted">Escolha seu nome de jogador e imagem (${list.length} avatares)</p>
           </div>
           <button type="button" class="fkc-btn" data-av-close data-fx data-fx-group="av-grid" data-fx-id="av-close" data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
         </header>
+        <div class="fkp-name-editor">
+          <label class="fkp-name-lbl" for="fkpNameInput">Nome de usuário</label>
+          <form class="fkp-name-row" data-av-form>
+            <input type="text" id="fkpNameInput" class="fkp-name-input" maxlength="32" value="${esc(currentName)}" placeholder="Digite seu nome de jogador" autocomplete="off">
+            <button type="submit" class="fkc-btn fkp-name-save" data-av-save-name data-fx data-fx-group="av-grid" data-fx-id="av-save-name" data-fx-hints="ok:Salvar nome;back:Fechar">Salvar nome</button>
+          </form>
+        </div>
         <div class="fkp-av-grid">
           ${list.map((src, i) => `
             <button type="button" class="fkp-av-opt${src === current ? ' sel' : ''}" data-av-src="${esc(src)}" data-fx data-fx-group="av-grid" data-fx-id="av-${i}" ${src === current ? 'data-fx-default' : ''} aria-label="Avatar ${i + 1}" aria-pressed="${src === current ? 'true' : 'false'}">
@@ -166,12 +191,27 @@
         </div>
       </div>`;
     avModal = { el, opener: st.engine.focused() };
+    const nameInput = el.querySelector('#fkpNameInput');
+    const saveNameOnly = async () => {
+      const clean = nameInput ? nameInput.value.trim().slice(0, 32) : '';
+      await persistProfile({ profileName: clean });
+      if (st && st.ctx && st.ctx.playSfx) st.ctx.playSfx('ok');
+      closeAvatarPicker(true);
+      if (st) {
+        renderProfile(st.lastData || {});
+        const btn = st.host && st.host.querySelector('[data-p-name]');
+        if (btn && st.engine) st.engine.focus(btn, 'restore');
+      }
+    };
+    const form = el.querySelector('[data-av-form]');
+    if (form) form.addEventListener('submit', e => { e.preventDefault(); saveNameOnly(); });
     el.querySelectorAll('[data-av-close]').forEach(b => b.addEventListener('click', () => closeAvatarPicker()));
     el.querySelectorAll('[data-av-src]').forEach(b => {
       b.addEventListener('click', async () => {
         const chosen = b.getAttribute('data-av-src');
         if (!chosen) return;
-        await persistAvatar(chosen);
+        const clean = nameInput ? nameInput.value.trim().slice(0, 32) : null;
+        await persistProfile({ profileAvatar: chosen, ...(clean !== null ? { profileName: clean } : {}) });
         if (st && st.ctx && st.ctx.playSfx) st.ctx.playSfx('ok');
         closeAvatarPicker(true);
         if (st) {
@@ -183,8 +223,13 @@
     });
     mountHost.appendChild(el);
     st.engine.pushLayer(el, onAvatarModalAction, 'profile-avatar');
-    const initial = el.querySelector('.fkp-av-opt.sel') || el.querySelector('.fkp-av-opt');
-    if (initial) st.engine.focus(initial, 'restore');
+    if (focusNameInput && nameInput) {
+      nameInput.focus();
+      nameInput.select();
+    } else {
+      const initial = el.querySelector('.fkp-av-opt.sel') || el.querySelector('.fkp-av-opt');
+      if (initial) st.engine.focus(initial, 'restore');
+    }
     if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('open');
     return true;
   }
@@ -230,8 +275,16 @@
     const leadGame = (topStats[0] && topStats[0].game) || (recentSessions[0] && recentSessions[0].ref && recentSessions[0].ref.game) || null;
     const heroBg = leadGame ? heroOf(ctx, leadGame) : '';
     const rank = computeRank(summary.totalSec, achSum.earned);
-    const displayName = (ra && ra.user) || 'Seu Perfil';
+    const displayName = resolveDisplayName(cfg, ra);
     const avatarSrc = resolveAvatar(cfg, ra);
+    const favPlat = rich && Array.isArray(rich.platforms) && rich.platforms[0] ? rich.platforms[0] : null;
+    const favPlatShelf = favPlat ? ((ctx.getShelves && ctx.getShelves()) || []).find(sh => sh && sh.id === favPlat.systemId) : null;
+    const favPlatName = (favPlatShelf && (favPlatShelf.name || favPlatShelf.title)) || (favPlat ? String(favPlat.systemId || '').toUpperCase() : 'Sem registro');
+    const favPlatLogo = favPlat ? platLogoOf(favPlatShelf || favPlat.systemId) : '';
+    const favGameRaw = rich && Array.isArray(rich.topGamesAll) && rich.topGamesAll[0] ? rich.topGamesAll[0] : null;
+    const favGameRef = favGameRaw ? findEntry(favGameRaw.id, favGameRaw.title) : null;
+    const favGameName = (favGameRef && favGameRef.game && favGameRef.game.title) || (favGameRaw && favGameRaw.title) || 'Sem registro';
+    const favGameHours = favGameRaw ? fmtDuration(favGameRaw.totalSec || 0) : '';
     const maxBucket = timeline.reduce((mx, b) => Math.max(mx, b.totalSec || 0), 0) || 1;
     const weekTotal = timeline.reduce((sum, b) => sum + (b.totalSec || 0), 0);
     const recentCap = caps.items && caps.items[0];
@@ -294,7 +347,10 @@
               <span class="fkp-badge fkp-badge-lvl">Nível ${rank.level} · ${esc(rank.title)}</span>
               ${summary.streakDays > 0 ? `<span class="fkp-badge">${ico('calendar')}${summary.streakDays} ${summary.streakDays === 1 ? 'dia seguido' : 'dias seguidos'}</span>` : ''}
             </div>
-            <h1 class="fkp-name">${esc(displayName)}</h1>
+            <div class="fkp-name-wrap">
+              <h1 class="fkp-name">${esc(displayName)}</h1>
+              <button type="button" class="fkp-edit-name-btn" data-p-name data-fx data-fx-group="content" data-fx-id="p-name" data-fx-hints="ok:Editar nome de usuário;back:Barra" aria-label="Editar nome de usuário">Editar nome</button>
+            </div>
             <p class="fkp-sub">${ra && ra.points ? `${Number(ra.points).toLocaleString('pt-BR')} pts no RetroAchievements · ` : ''}${ico('game')}${idx.totalGames.toLocaleString('pt-BR')} · ${ico('spines')}${idx.totalPlatforms} plataformas</p>
           </div>
         </div>
@@ -308,6 +364,16 @@
             <span class="fkp-kpi-head">${ico('calendar')}<span>Sessões</span></span>
             <span class="fkp-kpi-val">${Number(summary.totalSessions || 0).toLocaleString('pt-BR')}</span>
             <span class="fkp-kpi-sub">${Number(summary.activeDays || 0)} dias ativos</span>
+          </div>
+          <div class="fkp-kpi">
+            <span class="fkp-kpi-head">${ico('spines')}<span>Plataforma favorita</span></span>
+            <span class="fkp-kpi-val fkp-kpi-text">${favPlatLogo ? `<img class="fkc-plat-inline" src="${esc(favPlatLogo)}" alt="">` : ''}<span>${esc(favPlatName)}</span></span>
+            <span class="fkp-kpi-sub">${favPlat ? esc(fmtDuration(favPlat.totalSec || 0)) : 'Baseado em horas jogadas'}</span>
+          </div>
+          <div class="fkp-kpi">
+            <span class="fkp-kpi-head">${ico('star')}<span>Jogo favorito</span></span>
+            <span class="fkp-kpi-val fkp-kpi-text"><span>${esc(favGameName)}</span></span>
+            <span class="fkp-kpi-sub">${favGameHours ? esc(favGameHours) : 'Baseado em horas jogadas'}</span>
           </div>
         </div>
       </section>
@@ -364,7 +430,9 @@
     </div>`;
 
     const avBtn = st.host.querySelector('[data-p-avatar]');
-    if (avBtn) avBtn.addEventListener('click', () => openAvatarPicker());
+    if (avBtn) avBtn.addEventListener('click', () => openAvatarPicker(false));
+    const nameBtn = st.host.querySelector('[data-p-name]');
+    if (nameBtn) nameBtn.addEventListener('click', () => openAvatarPicker(true));
     st.host.querySelectorAll('[data-ptab]').forEach(btn => {
       btn.addEventListener('click', () => shell && shell.setTab && shell.setTab(btn.getAttribute('data-ptab')));
     });
@@ -447,7 +515,7 @@
     return true;
   }
 
-  const api = { mount, unmount, handleAction, computeRank, avatarList, resolveAvatar, DEFAULT_AVATAR, AVATAR_COUNT, isMounted: () => !!st };
+  const api = { mount, unmount, handleAction, computeRank, avatarList, resolveAvatar, resolveDisplayName, DEFAULT_AVATAR, AVATAR_COUNT, isMounted: () => !!st };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_PROFILE = api;
 })(typeof window !== 'undefined' ? window : globalThis);
