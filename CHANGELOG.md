@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.8.5] · 2026-11-26
+
+### Release Consolidada (Executável Windows Atualizado + Lightbox Cinema com Ícones)
+- **Executável portátil Windows (`MeuHub-1.8.5-windows.zip`) rebuildado do zero:** inclui 100% de todas as entregas acumuladas desde a `v1.7.0` até a `v1.8.4` (Controles de Mídia SMTC + Mixer WASAPI no Guia, Central de Downloads da Steam, Página nativa de Música com YouTube Music + Spotify, Conquistas *Heroic Frame*, Plataformas lado a lado + Ordenação na Biblioteca, 9 capas em *Mais jogados*, Capturas e Cofre de Saves Memory Card, e animações Constelação Aurora no boot/launch).
+- **Lightbox de Capturas no Tema Console (`console-captures.js`):** atualizado para o modo cinema tela cheia sem moldura dupla, com ações do cabeçalho em botões circulares de ícone (**Abrir pasta**, **Excluir** com confirmação em 2 passos e **Fechar**) e contador integrado aos metadados.
+- **Proteção no empacotador de releases (`scripts/fork-release.js`):** `findBuiltPortableExe(ver)` agora exige que o `.exe` em `dist/` corresponda à versão atual antes de empacotar `MeuHub-<ver>-windows.zip`, evitando o envio acidental de executáveis antigos.
+
 ## [1.8.4] · 2026-11-26
 
 ### Animações de Abertura (Constelação Aurora) e Carregamento de Jogo

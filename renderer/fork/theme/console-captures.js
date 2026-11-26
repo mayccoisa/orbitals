@@ -10,6 +10,9 @@
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
 
   const SVG_FOLDER = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  const SVG_TRASH = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
+  const SVG_CHECK = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+  const SVG_CLOSE = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
   const SVG_SYNC = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M21 21v-5h-5"/></svg>';
   const SVG_GEAR = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
   const SVG_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
@@ -190,14 +193,13 @@
               ${logo ? `<img class="fkcap-plat-logo" src="${esc(logo)}" alt="">` : ''}
               <div style="min-width:0">
                 <h2 class="fkcap-lb-title">${esc(it.game)}</h2>
-                <div class="fkcap-lb-meta">${esc(fmtDateTime(it.mtimeMs))} · ${esc(fmtBytes(it.sizeBytes))}${it.kind === 'video' ? ' · Vídeo' : ' · Print'}${it.pending ? ' · Pendente' : ''}</div>
+                <div class="fkcap-lb-meta">${esc(fmtDateTime(it.mtimeMs))} · ${esc(fmtBytes(it.sizeBytes))} · <span class="fkcap-lb-counter">${idx + 1} / ${items.length}</span>${it.kind === 'video' ? ' · Vídeo' : ''}${it.pending ? ' · Pendente' : ''}</div>
               </div>
             </div>
             <div class="fkcap-lb-head-right">
-              <span class="fkcap-lb-counter">${idx + 1} / ${items.length}</span>
-              <button type="button" class="fkcap-btn" data-lb="open" data-fx data-fx-group="lb" data-fx-id="lb-open" data-fx-hints="ok:Abrir pasta;back:Fechar">Abrir pasta</button>
-              <button type="button" class="fkcap-btn${armed ? ' danger-arm' : ''}" data-lb="del" data-fx data-fx-group="lb" data-fx-id="lb-del" data-fx-hints="ok:Excluir captura;back:Fechar">${armed ? 'Confirmar?' : 'Excluir'}</button>
-              <button type="button" class="fkcap-btn primary" data-lb-close data-fx data-fx-group="lb" data-fx-id="lb-close" data-fx-default data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+              <button type="button" class="fkcap-lb-icon-btn" data-lb="open" title="Abrir pasta" aria-label="Abrir pasta" data-fx data-fx-group="lb" data-fx-id="lb-open" data-fx-hints="ok:Abrir pasta;back:Fechar">${SVG_FOLDER}</button>
+              <button type="button" class="fkcap-lb-icon-btn danger${armed ? ' danger-arm' : ''}" data-lb="del" title="${armed ? 'Confirmar exclusão' : 'Excluir captura'}" aria-label="${armed ? 'Confirmar exclusão' : 'Excluir captura'}" data-fx data-fx-group="lb" data-fx-id="lb-del" data-fx-hints="ok:${armed ? 'Confirmar exclusão' : 'Excluir captura'};back:Fechar">${armed ? SVG_CHECK : SVG_TRASH}</button>
+              <button type="button" class="fkcap-lb-icon-btn primary" data-lb-close title="Fechar (Esc / B)" aria-label="Fechar" data-fx data-fx-group="lb" data-fx-id="lb-close" data-fx-default data-fx-hints="ok:Fechar;back:Fechar">${SVG_CLOSE}</button>
             </div>
           </header>
 
