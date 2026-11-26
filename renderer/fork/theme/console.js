@@ -140,6 +140,7 @@
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+    music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="9" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
   };
@@ -160,7 +161,9 @@
   const hosted = () => root.FORK_LAYOUT_PLATFORM_HUB || null;
   const home = () => root.FORK_CONSOLE_HOME || null;
   const downloads = () => root.FORK_STEAM_DOWNLOADS || null;
+  const music = () => root.FORK_MUSIC_HUB || null;
   let pendingDownloadsReq = null;
+  let pendingMusicReq = null;
   const lib = () => root.FORK_CONSOLE_LIBRARY || null;
   const game = () => root.FORK_CONSOLE_GAME || null;
   const profile = () => root.FORK_CONSOLE_PROFILE || null;
@@ -247,6 +250,21 @@
     paintFooter(engine && engine.context());
   }
 
+  function openMusic(req) {
+    if (!rootEl || !engine) return;
+    pendingMusicReq = req && typeof req === 'object' ? req : null;
+    section = 'music';
+    libDeep = false;
+    engine.setScreen('music');
+    paintSelection();
+    showHosted();
+    zone = 'content';
+    if (engine && (!engine.focused() || engine.focused().getAttribute('data-fx-group') === 'bar')) {
+      engine.enterGroup('content');
+    }
+    paintFooter(engine && engine.context());
+  }
+
   const homeShell = {
     goSection: id => setSection(id),
     openProfile: tabId => openProfile(tabId),
@@ -283,6 +301,7 @@
         </div>
         <div class="fkc-tools">
           <button type="button" class="fkc-ico" data-tool="search" title="Buscar" aria-label="Buscar" data-fx data-fx-group="bar" data-fx-id="tool-search" data-fx-hints="ok:Buscar">${ICON.search}</button>
+          <button type="button" class="fkc-ico" data-tool="music" data-fk-music-btn title="Música" aria-label="Música" data-fx data-fx-group="bar" data-fx-id="tool-music" data-fx-hints="ok:Abrir Música">${ICON.music}</button>
           <button type="button" class="fkc-ico" data-tool="downloads" data-fk-steam-dl-btn title="Downloads da Steam" aria-label="Downloads da Steam" data-fx data-fx-group="bar" data-fx-id="tool-downloads" data-fx-hints="ok:Abrir Downloads da Steam">${ICON.download}<span class="fkc-notif-badge" data-fk-steam-dl-badge hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="notif" title="Notificações" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="settings" title="Configurações" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
@@ -321,7 +340,7 @@
     }
     else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
     add('lbrb', 'Seções');
-    if (section === 'profile' || section === 'library' || section === 'news' || section === 'store' || section === 'downloads') add('ltrt', 'Aba');
+    if (section === 'profile' || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', 'Aba');
     add('view', 'Perfil');
     add('y', 'Buscar');
     add('home', 'Guia');
@@ -335,6 +354,19 @@
     if (!host) return;
     host.classList.toggle('fkc-host-home', section === 'home' && !!home());
     if (section !== 'downloads' && downloads()) downloads().unmount();
+    if (section !== 'music' && music()) music().unmount();
+    if (section === 'music' && music()) {
+      if (mod) mod.unmount();
+      if (home()) home().unmount();
+      if (lib()) lib().unmount();
+      if (news()) news().unmount();
+      if (store()) store().unmount();
+      if (profile()) profile().unmount();
+      const req = pendingMusicReq;
+      pendingMusicReq = null;
+      music().mount(host, { engine, consoleMode: true, tab: req && req.tab });
+      return;
+    }
     if (section === 'downloads' && downloads()) {
       if (mod) mod.unmount();
       if (home()) home().unmount();
@@ -485,6 +517,12 @@
         paintFooter(engine.context());
         return true;
       }
+      if (section === 'music' && music()) {
+        zone = 'content';
+        music().handleAction(act, engine);
+        paintFooter(engine.context());
+        return true;
+      }
       if (section !== 'profile') return true;
       setTab(root.FORK_FOCUS.cycle(PROFILE_TABS.map(t => t.id), tab, act === 'rt' ? 1 : -1));
       return true;
@@ -519,6 +557,12 @@
       }
       if (section === 'downloads' && downloads()) {
         const r = downloads().handleAction(act, engine);
+        if (r === 'bar') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'music' && music()) {
+        const r = music().handleAction(act, engine);
         if (r === 'bar') toBar();
         else paintFooter(engine.context());
         return true;
@@ -574,6 +618,10 @@
       openDownloads();
       return;
     }
+    if (id === 'music') {
+      openMusic();
+      return;
+    }
     if (id === 'settings' && ctx && ctx.openSettings) ctx.openSettings({});
   }
 
@@ -625,6 +673,7 @@
     offSession = fApi && fApi.onSessionSummary ? fApi.onSessionSummary(d => openSessionSummary(d)) : null;
     if (root.FORK_NOTIFICATIONS) root.FORK_NOTIFICATIONS.updateBadges();
     if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.syncToolbarButtons();
+    if (root.FORK_MUSIC_HUB) root.FORK_MUSIC_HUB.syncToolbarButtons();
   }
 
   function unmount() {
@@ -645,6 +694,7 @@
     if (news()) news().unmount();
     if (store()) store().unmount();
     if (downloads()) downloads().unmount();
+    if (music()) music().unmount();
     if (profile()) profile().unmount();
     if (engine) engine.reset();
     engine = null;
@@ -656,7 +706,7 @@
     STOPS, PROFILE_TABS, ICONS, platLogo, glyph, setInputMode, detectPadStyle,
     getInputMode: () => inputMode,
     mount, unmount, handle, openProfile, refreshLibrary,
-    openSearch, openNews, openStore, openDownloads, openLibraryPlatform, openSessionSummary,
+    openSearch, openNews, openStore, openDownloads, openMusic, openLibraryPlatform, openSessionSummary,
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
     isMounted: () => !!rootEl,
