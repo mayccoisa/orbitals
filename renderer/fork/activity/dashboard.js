@@ -78,26 +78,26 @@ window.FORK_ACTIVITY = (() => {
 
       let rects = '';
       if (conH > 0) {
-        rects += `<rect x="${x.toFixed(1)}" y="${(yBase - conH).toFixed(1)}" width="${barW.toFixed(1)}" height="${conH.toFixed(1)}" rx="3" fill="#22c55e"/>`;
+        rects += `<rect x="${x.toFixed(1)}" y="${(yBase - conH).toFixed(1)}" width="${barW.toFixed(1)}" height="${conH.toFixed(1)}" rx="3" fill="#7dd3fc"/>`;
       }
       if (pcH > 0) {
         const yTop = yBase - conH - pcH;
-        rects += `<rect x="${x.toFixed(1)}" y="${Math.max(padT, yTop).toFixed(1)}" width="${barW.toFixed(1)}" height="${pcH.toFixed(1)}" rx="3" fill="#a855f7"/>`;
+        rects += `<rect x="${x.toFixed(1)}" y="${Math.max(padT, yTop).toFixed(1)}" width="${barW.toFixed(1)}" height="${pcH.toFixed(1)}" rx="3" fill="#f3efe8"/>`;
       }
       return `<g><title>${esc(b.label)}: ${esc(fmtDuration(b.totalSec))} (PC: ${esc(fmtDuration(b.pcSec))} · Consoles: ${esc(fmtDuration(b.consoleSec))})</title>${rects}${lbl}</g>`;
     }).join('');
 
     const avgY = avgSecPerDay > 0 ? Math.max(padT + 6, padT + chartH - (avgSecPerDay / maxSec) * chartH) : -1;
     const avgLine = avgY > 0 ? `
-      <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.85"/>
-      <text x="${W - padR - 2}" y="${(avgY - 5).toFixed(1)}" text-anchor="end" fill="#fbbf24" font-size="10.5" font-weight="700">média ${esc(fmtDuration(avgSecPerDay))}/dia</text>
+      <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="rgba(243,239,232,0.45)" stroke-width="1.2" stroke-dasharray="4 4"/>
+      <text x="${W - padR - 2}" y="${(avgY - 5).toFixed(1)}" text-anchor="end" fill="#cbd5e1" font-size="10.5" font-weight="600">média ${esc(fmtDuration(avgSecPerDay))}/dia</text>
     ` : '';
 
     return `
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:205px;display:block">${gridLines}${bars}${avgLine}</svg>
       <div style="display:flex;gap:16px;align-items:center;margin-top:6px;font-size:12px;color:#94a3b8">
-        <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:9px;height:9px;border-radius:50%;background:#a855f7;display:inline-block"></i>PC / Lojas</span>
-        <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block"></i>Consoles / Emuladores</span>
+        <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:9px;height:9px;border-radius:50%;background:#f3efe8;display:inline-block"></i>PC / Lojas</span>
+        <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:9px;height:9px;border-radius:50%;background:#7dd3fc;display:inline-block"></i>Consoles / Emuladores</span>
       </div>
     `;
   }
@@ -292,20 +292,6 @@ window.FORK_ACTIVITY = (() => {
           </section>
         </div>
 
-        ${(r.platforms && r.platforms.length) ? `
-          <aside class="fk-act-rail">
-            <section class="fk-ov-card">
-              <div class="fk-card-head" style="margin-bottom:10px"><h3>Por plataforma</h3></div>
-              ${r.platforms.slice(0, 10).map(p => `
-                <div class="fk-bar-row" style="grid-template-columns:92px 1fr 56px;margin-bottom:8px;font-size:12px">
-                  <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(platName(p.systemId))}</span>
-                  <div class="fk-bar-track"><div class="fk-bar-fill" style="width:${Math.max(4, Math.round((p.totalSec / maxPlat) * 100))}%;background:linear-gradient(90deg,#a855f7,#22c55e)"></div></div>
-                  <span style="text-align:right;color:#cbd5e1">${esc(fmtDuration(p.totalSec))}</span>
-                </div>
-              `).join('')}
-            </section>
-          </aside>
-        ` : ''}
       </div>
     `;
 

@@ -792,6 +792,10 @@ function init(d) {
     getSteamPath: () => { if (d.getSteamPath) return d.getSteamPath() || ''; const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; }, getEmulatorProgress: d.getAchievements,
     getRaShelfProgress: d.getRaShelfProgress,
     fileUrl: d.fileUrl, getCoverOptions: d.getCoverOptions, log: d.log, onEvent: event => {
+      if (event.type === 'sync-progress') {
+        send('fork:achievementsSyncProgress', { done: event.done || 0, total: event.total || 0, foundNew: event.foundNew || 0, active: !!event.active });
+        return;
+      }
       send('fork:achievementsChanged', { type: event.type });
       if (event.type === 'unlock' || event.type === 'complete') {
         const achName = event.achievement && event.achievement.name || 'Conquista';

@@ -364,15 +364,82 @@ body.perf-low .fkh-tile, body.reduce-motion .fkh-tile, body.perf-low .fkh-bg-lay
 .fkp-av-opt:hover { transform: scale(1.04); }
 
 /* ---- Harmonização Console para Atividade, Conquistas, Capturas, Cofre e Modal de Atualização ---- */
+body.fkc-console-theme .fkc-host .fk-bg,
+body.fkc-console-theme .fkc-host .fk-bg-grad {
+  display: none !important;
+}
+body.fkc-console-theme .fkc-host .fk-shell,
+body.fkc-console-theme .fkc-host .fk-stage,
+body.fkc-console-theme .fkc-host .fk-hub,
+body.fkc-console-theme .fkc-host .oa-view,
+body.fkc-console-theme .fkc-host .fk-cap-wrap {
+  background: transparent !important;
+  font-family: var(--fkc-font);
+  color: var(--fkc-ink);
+}
+body.fkc-console-theme .fk-act-layout {
+  display: grid;
+  grid-template-columns: 1fr !important;
+  max-width: min(100%, calc(1140 * var(--fkc-u)));
+  margin: 0 auto;
+}
 body.fkc-console-theme .fk-ov-kpi,
 body.fkc-console-theme .fk-ov-card,
 body.fkc-console-theme .fk-ach-kpi,
 body.fkc-console-theme .fk-ach-card,
-body.fkc-console-theme .fk-cap-card {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(255, 255, 255, 0.1);
+body.fkc-console-theme .fk-cap-card,
+body.fkc-console-theme .oa-game,
+body.fkc-console-theme .oa-tier-card,
+body.fkc-console-theme .oa-summary-card,
+body.fkc-console-theme .oa-filters {
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
   border-radius: calc(16 * var(--fkc-u));
-  box-shadow: none;
+  box-shadow: none !important;
+}
+body.fkc-console-theme .oa-view {
+  max-width: min(100%, calc(1180 * var(--fkc-u)));
+  margin: 0 auto;
+}
+body.fkc-console-theme .oa-ico-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+}
+body.fkc-console-theme .oa-ico-btn.is-spinning svg {
+  animation: oaSpin 1s linear infinite;
+}
+@keyframes oaSpin { to { transform: rotate(360deg); } }
+.oa-sync-banner {
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  gap: 8px;
+}
+.oa-sync-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fkc-ink, #f3efe8);
+  font-variant-numeric: tabular-nums;
+}
+.oa-sync-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.oa-sync-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--fkc-sel-bg, #f3efe8);
+  border-radius: 999px;
+  transition: width 0.2s ease;
 }
 body.fkc-console-theme .fk-ov-val,
 body.fkc-console-theme .fk-sess-dur,

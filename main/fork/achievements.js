@@ -34,9 +34,16 @@ function normalizeAchievement(raw) {
 }
 function stats(game) {
   const total = Math.max(game.total || 0, game.achievements.length);
-  const earned = game.achievements.filter(a => a.unlocked).length;
+  let earned = 0;
+  let lastUnlockedAt = 0;
+  for (const a of game.achievements) {
+    if (a.unlocked) {
+      earned++;
+      if (a.unlockedAt && a.unlockedAt > lastUnlockedAt) lastUnlockedAt = a.unlockedAt;
+    }
+  }
   const complete = total > 0 && earned === total && game.achievements.length >= total;
-  return { total, earned, complete, percent: total ? Math.min(100, Math.floor(earned / total * 100)) : 0 };
+  return { total, earned, complete, lastUnlockedAt, percent: total ? Math.min(100, Math.floor(earned / total * 100)) : 0 };
 }
 function classifyRarity(a) {
   if (!a) return 'bronze';
@@ -149,7 +156,15 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       summary.tiers.platinum += rc.platinum; summary.tiers.gold += rc.gold; summary.tiers.silver += rc.silver; summary.tiers.bronze += rc.bronze;
     }
     items = items.filter(g => (!query || g.title.toLocaleLowerCase('pt-BR').includes(query)) && (options.status !== 'completed' || stats(g).complete) && (options.status !== 'progress' || !stats(g).complete && stats(g).earned > 0));
-    items.sort((a, b) => options.sort === 'name' ? a.title.localeCompare(b.title, 'pt-BR') : options.sort === 'progress' ? stats(b).percent - stats(a).percent : (b.updatedAt || 0) - (a.updatedAt || 0));
+    items.sort((a, b) => {
+      if (options.sort === 'name') return a.title.localeCompare(b.title, 'pt-BR');
+      if (options.sort === 'progress') return stats(b).percent - stats(a).percent;
+      if (options.sort === 'recent') return (b.updatedAt || 0) - (a.updatedAt || 0);
+      const la = stats(a).lastUnlockedAt || 0;
+      const lb = stats(b).lastUnlockedAt || 0;
+      if (lb !== la) return lb - la;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
     const page = Math.max(0, Math.floor(Number(options.page) || 0));
     return { items: await fsx.mapLimit(items.slice(page * 18, page * 18 + 18), 6, publicGame), count: items.length, page, summary, providers: [...new Set([...games.values()].map(g => g.provider))].sort(), settings, importing: !!importing };
   }
@@ -283,8 +298,27 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
         }
       }
       let updated = 0;
-      await fsx.mapLimit([...targets], 2, async targetId => { try { if (await refreshGame(targetId)) updated++; } catch (error) { log('[fork:achievements] Library source:', error.message); } });
-      return { updated, requested: targets.size };
+      let done = 0;
+      let foundNew = 0;
+      const totalTargets = targets.size;
+      onEvent({ type: 'sync-progress', done: 0, total: totalTargets, foundNew: 0, active: true });
+      await fsx.mapLimit([...targets], 2, async targetId => {
+        try {
+          const beforeGame = findGame(targetId);
+          const beforeEarned = beforeGame ? stats(beforeGame).earned : 0;
+          const res = await refreshGame(targetId);
+          if (res) {
+            updated++;
+            const afterGame = findGame(targetId);
+            const afterEarned = afterGame ? stats(afterGame).earned : beforeEarned;
+            if (afterEarned > beforeEarned) foundNew += (afterEarned - beforeEarned);
+          }
+        } catch (error) { log('[fork:achievements] Library source:', error.message); }
+        done++;
+        onEvent({ type: 'sync-progress', done, total: totalTargets, foundNew, active: done < totalTargets });
+      });
+      onEvent({ type: 'sync-progress', done: totalTargets, total: totalTargets, foundNew, active: false });
+      return { updated, requested: totalTargets, foundNew };
     })().finally(() => { syncing = null; });
     return syncing;
   }
@@ -341,7 +375,9 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   }
   async function summaryMap() {
     await load();
+    const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
     const byId = {};
+    const byAppId = {};
     const byTitle = {};
     for (const g of games.values()) {
       const s = stats(g);
@@ -349,10 +385,11 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       const entry = { earned: s.earned, total: s.total };
       const match = libraryMatch(g);
       if (match && match.item && match.item.id) byId[match.item.id] = entry;
-      const nt = norm(g.title);
+      if (g.providerGameId) byAppId[String(g.providerGameId)] = entry;
+      const nt = normKey(g.title);
       if (nt && (!byTitle[nt] || s.total > byTitle[nt].total)) byTitle[nt] = entry;
     }
-    return { byId, byTitle };
+    return { byId, byAppId, byTitle };
   }
   function stop() { clearInterval(pollTimer); pollTimer = null; session = null; }
   return { list, game, summaryMap, refreshGame, syncLibrary, importPlaynite, saveSettings, startSession, endSession, stop, artDir, load };
