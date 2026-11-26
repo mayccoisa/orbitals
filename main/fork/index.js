@@ -32,6 +32,7 @@ const { createAchievementsManager } = require('./achievements');
 const { createAchievementToast } = require('./achievement-toast');
 const { createNotificationsManager, formatSessionDuration } = require('./notifications');
 const { createSteamDownloadsManager } = require('./steam-downloads');
+const { createMusicHubManager } = require('./music-hub');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
@@ -49,6 +50,7 @@ let achievements = null;
 let achievementToast = null;
 let notifications = null;
 let steamDownloads = null;
+let musicHub = null;
 let sessionCaptures = { count: 0, files: new Set(), lastThumb: '' };
 let sessionActive = false;
 let startupTimers = [];
@@ -776,6 +778,27 @@ function registerIpc() {
     const p = obj(o);
     return steamDownloads.triggerAction({ action: str(p.action, 24), appid: str(p.appid, 16) });
   });
+
+  // Music Hub (YouTube Music WebContentsView + Spotify PKCE/Web API)
+  handle('fork:music:state', () => musicHub.getState());
+  handle('fork:music:ytShow', o => musicHub.ytShow(obj(o)));
+  handle('fork:music:ytBounds', o => musicHub.ytBounds(obj(o)));
+  handle('fork:music:ytHide', () => musicHub.ytHide());
+  handle('fork:music:ytNav', o => musicHub.ytNav(str(obj(o).action, 16)));
+  handle('fork:music:ytDestroy', () => musicHub.ytDestroy());
+  handle('fork:music:spotifySetConfig', o => musicHub.setSpotifyConfig({ clientId: str(obj(o).clientId, 80) }));
+  handle('fork:music:spotifyConnect', () => musicHub.spotifyConnect());
+  handle('fork:music:spotifyDisconnect', () => musicHub.spotifyDisconnect());
+  handle('fork:music:spotifyOverview', () => musicHub.spotifyOverview());
+  handle('fork:music:spotifySearch', o => musicHub.spotifySearch(str(obj(o).query, 120)));
+  handle('fork:music:spotifyPlay', o => {
+    const p = obj(o);
+    return musicHub.spotifyPlay({ uri: str(p.uri, 80), contextUri: str(p.contextUri, 80), deviceId: str(p.deviceId, 80) });
+  });
+  handle('fork:music:spotifyControl', o => {
+    const p = obj(o);
+    return musicHub.spotifyControl({ action: str(p.action, 24), deviceId: str(p.deviceId, 80), volume: p.volume });
+  });
 }
 
 // folders open in Explorer; a file is shown selected (never launched)
@@ -972,6 +995,14 @@ function init(d) {
     },
     log: d.log
   });
+  musicHub = createMusicHubManager({
+    dataDir,
+    safeStorage,
+    getWin: d.getWin,
+    openExternal: url => d.shell.openExternal(url),
+    onChanged: st => send('fork:musicChanged', st),
+    log: d.log
+  });
   d.invalidateRoots();
   registerIpc();
 }
@@ -1023,6 +1054,7 @@ function stop() {
 function dispose() {
   if (achievementToast) achievementToast.dispose();
   try { if (steamDownloads) steamDownloads.dispose(); } catch (e) { logf('steamDownloads dispose failed:', e.message); }
+  try { if (musicHub) musicHub.dispose(); } catch (e) { logf('musicHub dispose failed:', e.message); }
   try { if (guide) guide.disposeHotkey(); } catch (e) { logf('guide hotkey dispose failed:', e.message); }
   try { if (captures) captures.dispose(); } catch (e) { logf('captures dispose failed:', e.message); }
 }

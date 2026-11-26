@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.8.0] · 2026-11-26
+
+### Página Nativa de Música (YouTube Music + Spotify)
+- **YouTube Music integrado em segundo plano:** nova página dedicada **Música** (acessível pelo ícone na barra superior nos temas **Console** e **Padrão**, e pelo **System Guide**) com o player oficial do YouTube Music embutido em `WebContentsView` isolado (`persist:orbitals-ytmusic`, sem Widevine). Ao sair da tela ou abrir um jogo, a música continua tocando continuamente em segundo plano, com botão **Encerrar player** para liberar memória quando desejar.
+- **Spotify 100% nativo no padrão `guia.md`:** conexão via **OAuth2 PKCE** (tokens criptografados via `safeStorage`), cartão *Tocando agora*, controles de reprodução, seletor de dispositivos **Spotify Connect**, busca rápida, grade de **Suas playlists** e lista de **Músicas curtidas** navegáveis pelo controle (`LT / RT` entre abas).
+- **Atalho direto de Mixer no Guia:** quando há música tocando, a aba *Início* do Menu Guia agora exibe o atalho **Mixer de volume por app** logo abaixo de *Anterior / Pausar / Próxima*, permitindo equilibrar música e jogo em 1 toque sem trocar de aba.
+
 ## [1.7.1] · 2026-11-26
 
 ### Página Nativa de Downloads da Steam e Barra de Progresso Estável

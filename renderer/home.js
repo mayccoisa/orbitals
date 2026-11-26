@@ -523,6 +523,17 @@
           onChoose: () => sendMediaAction('next')
         }
       ], 3);
+      if (subView !== 'mixer') {
+        addRow({
+          id: 'media-open-mixer',
+          icon: 'mixer',
+          label: 'Mixer de volume por app',
+          sub: 'Ajustar volume da música separado do jogo',
+          chevron: true,
+          style: 'boxed',
+          onChoose: () => openSubView('mixer')
+        });
+      }
     };
 
     let gridSeq = 0;
@@ -1191,6 +1202,14 @@
       });
 
       if (!info.inGame) {
+        addRow({
+          id: 'music-hub-row',
+          icon: 'music',
+          label: 'Música (YouTube Music e Spotify)',
+          sub: 'Player em segundo plano, playlists e Spotify Connect',
+          chevron: true,
+          onChoose: () => close('music-hub')
+        });
         addRow({
           id: 'steam-downloads-row',
           icon: 'download',

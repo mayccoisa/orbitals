@@ -228,6 +228,10 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         </nav>
         <div class="fk-top-right">
           ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('fk-pill fk-notif-btn') : ''}
+          <button type="button" class="fk-pill" data-top="music" data-fk-music-btn title="Música · YouTube Music e Spotify">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span>Música</span>
+          </button>
           <button type="button" class="fk-pill" data-top="steam-downloads" data-fk-steam-dl-btn title="Downloads e atualizações da Steam">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
             <span>Downloads</span>
@@ -271,6 +275,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       btn.addEventListener('click', () => {
         if (btn.dataset.top === 'layouts') ctx.openLayoutSwitcher();
         else if (btn.dataset.top === 'guide' && ctx.openGuide) ctx.openGuide();
+        else if (btn.dataset.top === 'music') openMusic();
         else if (btn.dataset.top === 'steam-downloads') openDownloads();
         else if (btn.dataset.top === 'update' && window.FORK_UPDATER) {
           const cur = window.FORK_UPDATER.getState();
@@ -304,6 +309,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     }
     if (window.FORK_STEAM_DOWNLOADS) {
       window.FORK_STEAM_DOWNLOADS.syncToolbarButtons();
+    }
+    if (window.FORK_MUSIC_HUB) {
+      window.FORK_MUSIC_HUB.syncToolbarButtons();
     }
 
     // Smooth mouse-wheel horizontal browsing ONLY on Platform Carousel (never leaks to other modules/modals)
@@ -1076,12 +1084,35 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     render();
   }
 
+  function openMusic(opts = {}) {
+    if (!root || !ctx) return;
+    state.mod = 'music';
+    state.musicTab = opts && opts.tab ? opts.tab : 'ytmusic';
+    state.builtLevel = '';
+    state.builtSig = '';
+    ctx && ctx.playSfx && ctx.playSfx('open');
+    syncTopNav();
+    render();
+  }
+
   function render() {
     if (!root || !ctx) return;
     ensureShell();
     syncTopNav();
     if (state.mod !== 'downloads' && window.FORK_STEAM_DOWNLOADS) {
       window.FORK_STEAM_DOWNLOADS.unmount();
+    }
+    if (state.mod !== 'music' && window.FORK_MUSIC_HUB) {
+      window.FORK_MUSIC_HUB.unmount();
+    }
+    if (state.mod === 'music') {
+      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
+        window.FORK_LAYOUT_RECOMP_HUB.stopModules();
+      }
+      if (window.FORK_MUSIC_HUB && dom && dom.content) {
+        window.FORK_MUSIC_HUB.mount(dom.content, { consoleMode: false, tab: state.musicTab || 'ytmusic' });
+      }
+      return;
     }
     if (state.mod === 'downloads') {
       if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
@@ -1116,6 +1147,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     clearTimeout(searchTimer);
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     if (window.FORK_STEAM_DOWNLOADS) window.FORK_STEAM_DOWNLOADS.unmount();
+    if (window.FORK_MUSIC_HUB) window.FORK_MUSIC_HUB.unmount();
     if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
       window.FORK_LAYOUT_RECOMP_HUB.stopModules();
     }
@@ -1248,5 +1280,5 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     }
   }
 
-  return { id: 'platform-hub', name: 'Hub Unificado (Início + Plataformas)', mount, unmount, render, setMod, openPlatform, openDownloads, handleAction, handleStick };
+  return { id: 'platform-hub', name: 'Hub Unificado (Início + Plataformas)', mount, unmount, render, setMod, openPlatform, openDownloads, openMusic, handleAction, handleStick };
 })();
