@@ -31,6 +31,7 @@ const { createConsoleBootManager } = require('./console-boot');
 const { createAchievementsManager } = require('./achievements');
 const { createAchievementToast } = require('./achievement-toast');
 const { createNotificationsManager, formatSessionDuration } = require('./notifications');
+const { createSteamDownloadsManager } = require('./steam-downloads');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
@@ -47,6 +48,7 @@ let collections = null;
 let achievements = null;
 let achievementToast = null;
 let notifications = null;
+let steamDownloads = null;
 let sessionCaptures = { count: 0, files: new Set(), lastThumb: '' };
 let sessionActive = false;
 let startupTimers = [];
@@ -681,6 +683,11 @@ function registerIpc() {
   handle('guide:setVolume', o => guide.setVolume(Number(obj(o).volume)));
   handle('guide:setMute', o => guide.setMute(!!obj(o).muted, !!obj(o).isMic));
   handle('guide:setAudioOutput', o => guide.setAudioOutput(str(obj(o).deviceId, 512)));
+  handle('guide:media', o => guide.getMedia(obj(o)));
+  handle('guide:mediaControl', o => guide.mediaControl(str(obj(o).action, 24)));
+  handle('guide:audioSessions', () => guide.getAudioSessions());
+  handle('guide:setAppVolume', o => guide.setAppVolume(Number(obj(o).pid), Number(obj(o).volume)));
+  handle('guide:setAppMute', o => guide.setAppMute(Number(obj(o).pid), !!obj(o).muted));
   handle('guide:setBluetooth', o => guide.setBluetoothEnabled(!!obj(o).enabled));
   handle('guide:btConnect', o => guide.connectBluetoothDevice(obj(o)));
   handle('guide:btScan', () => guide.scanBluetoothDevices());
@@ -754,6 +761,21 @@ function registerIpc() {
   handle('fork:notifications:markRead', o => notifications.markRead(obj(o)));
   handle('fork:notifications:dismiss', o => notifications.dismiss(obj(o)));
   handle('fork:notifications:setDnd', o => notifications.setDnd(obj(o)));
+
+  // Steam Downloads & Updates
+  handle('fork:steamDownloads:state', o => steamDownloads.getState({ force: !!obj(o).force }));
+  handle('fork:steamDownloads:refreshOwned', o => steamDownloads.refreshOwned({ force: !!obj(o).force }));
+  handle('fork:steamDownloads:setConfig', o => {
+    const p = obj(o);
+    const patch = {};
+    if (Object.prototype.hasOwnProperty.call(p, 'steamId')) patch.steamId = str(p.steamId, 32);
+    if (Object.prototype.hasOwnProperty.call(p, 'apiKey')) patch.apiKey = str(p.apiKey, 128);
+    return steamDownloads.setConfig(patch);
+  });
+  handle('fork:steamDownloads:action', o => {
+    const p = obj(o);
+    return steamDownloads.triggerAction({ action: str(p.action, 24), appid: str(p.appid, 16) });
+  });
 }
 
 // folders open in Explorer; a file is shown selected (never launched)
@@ -924,6 +946,32 @@ function init(d) {
     onStateChanged: st => send('fork:consoleBootState', st),
     log: d.log
   });
+  let safeStorage = null;
+  try { safeStorage = require('electron').safeStorage || null; } catch { /* fora do Electron (testes) */ }
+  steamDownloads = createSteamDownloadsManager({
+    dataDir,
+    safeStorage,
+    getSteamPath: () => {
+      const c = d.getCfg ? d.getCfg() : {};
+      return (c && c.steam && (c.steam.path || c.steam.dir)) || (c && c.steamPath) || '';
+    },
+    openExternal: url => d.shell.openExternal(url),
+    onChanged: st => send('fork:steamDownloadsChanged', st),
+    onCompleted: item => {
+      if (notifications && item) {
+        notifications.push({
+          category: 'system',
+          title: `Download concluído · ${item.title}`,
+          body: 'Jogo da Steam pronto para jogar.',
+          gameId: item.gameId,
+          thumb: item.coverUrl || '',
+          icon: 'system',
+          dedupeKey: `steam-dl-done:${item.appid}:${Math.floor(Date.now() / 60000)}`
+        });
+      }
+    },
+    log: d.log
+  });
   d.invalidateRoots();
   registerIpc();
 }
@@ -931,6 +979,11 @@ function init(d) {
 function startup(globalShortcut) {
   if (consoleBoot) {
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
+  }
+  if (steamDownloads) {
+    const tDl = setTimeout(() => { steamDownloads.startWatching().catch(e => logf('steamDownloads watch failed:', e.message)); }, 3000);
+    if (tDl.unref) tDl.unref();
+    startupTimers.push(tDl);
   }
   if (guide && globalShortcut) {
     guide.applyHotkey(globalShortcut, () => {
@@ -964,10 +1017,12 @@ function stop() {
   startupTimers = [];
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(() => {}); } catch { /* ignore */ }
   try { if (hubSync) hubSync.stop(); } catch (e) { logf('hubSync stop failed:', e.message); }
+  try { if (steamDownloads) steamDownloads.stopWatching(); } catch (e) { logf('steamDownloads stop failed:', e.message); }
   try { if (guide) guide.stop(); } catch (e) { logf('guide stop failed:', e.message); }
 }
 function dispose() {
   if (achievementToast) achievementToast.dispose();
+  try { if (steamDownloads) steamDownloads.dispose(); } catch (e) { logf('steamDownloads dispose failed:', e.message); }
   try { if (guide) guide.disposeHotkey(); } catch (e) { logf('guide hotkey dispose failed:', e.message); }
   try { if (captures) captures.dispose(); } catch (e) { logf('captures dispose failed:', e.message); }
 }

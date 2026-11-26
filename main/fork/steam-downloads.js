@@ -1,0 +1,540 @@
+'use strict';
+// [FORK] Central de Downloads, Atualizações e Biblioteca Completa da Steam.
+// Lê appmanifest_*.acf (StateFlags, BytesDownloaded/BytesToDownload, BytesStaged/BytesToStage)
+// e logs/content_log.txt de forma 100% assíncrona, busca jogos não instalados via Steam Web API
+// (quando API Key estiver configurada) e dispara gatilhos steam:// com allowlist estrita.
+
+const fs = require('fs');
+const fsp = require('fs/promises');
+const os = require('os');
+const path = require('path');
+const vdf = require('../vdf');
+const { isTool, steamRoot, probeLibraries } = require('../steam');
+const { mapLimit } = require('./util/fsx');
+
+const OWNED_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
+const APPID_RE = /^\d{1,10}$/;
+const ALLOWED_ACTIONS = new Set(['install', 'uninstall', 'validate', 'run', 'openDownloads']);
+
+const DEFAULT_STEAM_PATHS = process.platform === 'win32'
+  ? ['C:\\Program Files (x86)\\Steam', 'C:\\Program Files\\Steam']
+  : [path.join(os.homedir(), '.local', 'share', 'Steam'), path.join(os.homedir(), '.steam', 'steam')];
+
+function classifyStateFlags(flags, bytesDownloaded, bytesToDownload, bytesStaged, bytesToStage) {
+  const f = Number(flags) || 0;
+  const bDown = Math.max(0, Number(bytesDownloaded) || 0);
+  const bTot = Math.max(0, Number(bytesToDownload) || 0);
+  const bStg = Math.max(0, Number(bytesStaged) || 0);
+  const bStgTot = Math.max(0, Number(bytesToStage) || 0);
+
+  let state = 'installed';
+  if (f & 1) state = 'uninstalled';
+  else if (f & 1024) {
+    state = (bTot > 0 && bDown >= bTot && bStgTot > 0 && bStg < bStgTot) ? 'staging' : 'downloading';
+  } else if (f & 512) state = 'starting';
+  else if ((f & 256) || (f & 2048)) state = 'paused';
+  else if (f & 2) state = 'update_required';
+  else if (f & 4) state = 'installed';
+
+  let progressPct = 0;
+  if (state === 'installed') {
+    progressPct = 100;
+  } else if (state === 'staging' && bStgTot > 0) {
+    progressPct = Math.max(0, Math.min(100, Math.round((bStg / bStgTot) * 100)));
+  } else if (bTot > 0) {
+    progressPct = Math.max(0, Math.min(100, Math.round((bDown / bTot) * 100)));
+  } else if (bStgTot > 0) {
+    progressPct = Math.max(0, Math.min(100, Math.round((bStg / bStgTot) * 100)));
+  }
+
+  return { state, progressPct };
+}
+
+function parseManifestText(text, libraryPath) {
+  let parsed = null;
+  try {
+    parsed = vdf.parse(String(text || '').replace(/^\uFEFF/, ''));
+  } catch {
+    return null;
+  }
+  const st = parsed && vdf.get(parsed, 'AppState');
+  if (!st || typeof st !== 'object') return null;
+
+  const appid = String(vdf.get(st, 'appid') || '').trim();
+  const title = String(vdf.get(st, 'name') || '').trim();
+  if (!APPID_RE.test(appid) || !title) return null;
+  if (isTool(appid, title) || /soundtrack|dedicated server|\bsdk\b|benchmark/i.test(title)) return null;
+
+  const stateFlags = Number(vdf.get(st, 'StateFlags') || 0);
+  const bytesDownloaded = Number(vdf.get(st, 'BytesDownloaded') || 0);
+  const bytesToDownload = Number(vdf.get(st, 'BytesToDownload') || 0);
+  const bytesStaged = Number(vdf.get(st, 'BytesStaged') || 0);
+  const bytesToStage = Number(vdf.get(st, 'BytesToStage') || 0);
+  const sizeOnDisk = Number(vdf.get(st, 'SizeOnDisk') || 0);
+  const scheduledAutoUpdate = Number(vdf.get(st, 'ScheduledAutoUpdate') || 0);
+  const lastUpdated = Number(vdf.get(st, 'LastUpdated') || 0);
+  const { state, progressPct } = classifyStateFlags(stateFlags, bytesDownloaded, bytesToDownload, bytesStaged, bytesToStage);
+
+  return {
+    appid,
+    gameId: 'steam-' + appid,
+    title,
+    state,
+    stateFlags,
+    bytesDownloaded,
+    bytesToDownload,
+    bytesStaged,
+    bytesToStage,
+    sizeOnDisk,
+    progressPct,
+    scheduledAutoUpdate,
+    lastUpdated,
+    libraryPath: String(libraryPath || ''),
+    coverUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appid}/library_600x900.jpg`
+  };
+}
+
+function parseContentLogSpeed(tailText) {
+  const txt = String(tailText || '');
+  const matches = [...txt.matchAll(/Current download rate:\s*([0-9]+(?:\.[0-9]+)?)\s*Mbps/gi)];
+  if (!matches.length) return { mbps: 0, mbPerSec: 0 };
+  const last = matches[matches.length - 1];
+  const mbps = Number(last[1]) || 0;
+  return {
+    mbps: Math.round(mbps * 10) / 10,
+    mbPerSec: Math.round((mbps / 8) * 10) / 10
+  };
+}
+
+function buildSteamUri(action, appid) {
+  const act = String(action || '').trim();
+  if (!ALLOWED_ACTIONS.has(act)) {
+    throw new Error('Ação Steam não permitida.');
+  }
+  if (act === 'openDownloads') return 'steam://open/downloads';
+  const id = String(appid || '').trim();
+  if (!APPID_RE.test(id)) {
+    throw new Error('AppID Steam inválido.');
+  }
+  return `steam://${act}/${id}`;
+}
+
+async function detectSteamIdAsync(steamRootDir) {
+  const candidates = [];
+  if (steamRootDir) candidates.push(path.join(steamRootDir, 'config', 'loginusers.vdf'));
+  for (const d of DEFAULT_STEAM_PATHS) candidates.push(path.join(d, 'config', 'loginusers.vdf'));
+
+  for (const file of candidates) {
+    try {
+      const txt = await fsp.readFile(file, 'utf8');
+      const userRe = /"(\d{17})"\s*\{([^}]*)\}/g;
+      let best = null;
+      let m;
+      while ((m = userRe.exec(txt)) !== null) {
+        const steamId = m[1];
+        const body = m[2];
+        const persona = (body.match(/"PersonaName"\s*"([^"]+)"/) || [])[1] || '';
+        const account = (body.match(/"AccountName"\s*"([^"]+)"/) || [])[1] || '';
+        const ts = Number((body.match(/"Timestamp"\s*"(\d+)"/i) || [])[1] || 0);
+        const auto = /"MostRecent"\s*"1"|"AutoLogin"\s*"1"/i.test(body);
+        if (!best || (auto && !best.auto) || ts > best.ts) {
+          best = { steamId, accountName: persona || account || steamId, ts, auto };
+        }
+      }
+      if (best) return { steamId: best.steamId, accountName: best.accountName };
+    } catch { /* tenta próximo */ }
+  }
+  return { steamId: '', accountName: '' };
+}
+
+function createSteamDownloadsManager(opts = {}) {
+  const dataDir = opts.dataDir || os.tmpdir();
+  const getSteamPath = typeof opts.getSteamPath === 'function' ? opts.getSteamPath : () => '';
+  const openExternal = typeof opts.openExternal === 'function' ? opts.openExternal : async () => {};
+  const safeStorage = opts.safeStorage || null;
+  const fetchFn = typeof opts.fetch === 'function' ? opts.fetch : (typeof fetch === 'function' ? fetch : null);
+  const log = typeof opts.log === 'function' ? opts.log : () => {};
+  const onChanged = typeof opts.onChanged === 'function' ? opts.onChanged : () => {};
+  const onCompleted = typeof opts.onCompleted === 'function' ? opts.onCompleted : () => {};
+
+  const configFile = path.join(dataDir, 'steam-downloads.json');
+  const ownedCacheFile = path.join(dataDir, 'steam-owned-cache.json');
+
+  let config = { steamId: '', apiKeyEnc: '', apiKeyPlain: '' };
+  let ownedCache = { fetchedAt: 0, steamId: '', games: [] };
+  let lastSnapshot = null;
+  let prevStates = new Map(); // appid -> state
+  let watchers = [];
+  let debounceTimer = null;
+  let activePollTimer = null;
+  let disposed = false;
+
+  function encryptKey(plain) {
+    const s = String(plain || '').trim();
+    if (!s) return { apiKeyEnc: '', apiKeyPlain: '' };
+    try {
+      if (safeStorage && typeof safeStorage.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable()) {
+        return { apiKeyEnc: safeStorage.encryptString(s).toString('base64'), apiKeyPlain: '' };
+      }
+    } catch (e) {
+      log('[fork:steam-downloads] safeStorage encrypt failed:', e.message);
+    }
+    return { apiKeyEnc: '', apiKeyPlain: s };
+  }
+
+  function decryptKey(cfg) {
+    if (!cfg) return '';
+    if (cfg.apiKeyEnc) {
+      try {
+        if (safeStorage && typeof safeStorage.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable()) {
+          return safeStorage.decryptString(Buffer.from(cfg.apiKeyEnc, 'base64')).trim();
+        }
+      } catch (e) {
+        log('[fork:steam-downloads] safeStorage decrypt failed:', e.message);
+      }
+    }
+    return String(cfg.apiKeyPlain || '').trim();
+  }
+
+  function loadConfigSync() {
+    try {
+      const raw = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+      if (raw && typeof raw === 'object') {
+        config = {
+          steamId: String(raw.steamId || '').replace(/\D+/g, '').slice(0, 20),
+          apiKeyEnc: String(raw.apiKeyEnc || ''),
+          apiKeyPlain: String(raw.apiKeyPlain || '')
+        };
+      }
+    } catch (e) {
+      if (e && e.code !== 'ENOENT') log('[fork:steam-downloads] config load failed:', e.message);
+    }
+    try {
+      const rawOwned = JSON.parse(fs.readFileSync(ownedCacheFile, 'utf8'));
+      if (rawOwned && Array.isArray(rawOwned.games)) {
+        ownedCache = {
+          fetchedAt: Number(rawOwned.fetchedAt) || 0,
+          steamId: String(rawOwned.steamId || ''),
+          games: rawOwned.games
+        };
+      }
+    } catch { /* sem cache ainda */ }
+  }
+  loadConfigSync();
+
+  async function saveConfigAsync(patch = {}) {
+    const next = { ...config };
+    if (Object.prototype.hasOwnProperty.call(patch, 'steamId')) {
+      next.steamId = String(patch.steamId || '').replace(/\D+/g, '').slice(0, 20);
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'apiKey')) {
+      const enc = encryptKey(patch.apiKey);
+      next.apiKeyEnc = enc.apiKeyEnc;
+      next.apiKeyPlain = enc.apiKeyPlain;
+    }
+    config = next;
+    await fsp.mkdir(path.dirname(configFile), { recursive: true });
+    const tmp = configFile + '.tmp';
+    await fsp.writeFile(tmp, JSON.stringify(config, null, 2), 'utf8');
+    await fsp.rename(tmp, configFile);
+    return getPublicConfig();
+  }
+
+  async function resolveSteamRoot() {
+    const hinted = steamRoot(getSteamPath());
+    if (hinted) return hinted;
+    for (const d of DEFAULT_STEAM_PATHS) {
+      const r = steamRoot(d);
+      if (r) return r;
+    }
+    return null;
+  }
+
+  async function readSpeedFromContentLog(rootDir) {
+    if (!rootDir) return { mbps: 0, mbPerSec: 0 };
+    const logPath = path.join(rootDir, 'logs', 'content_log.txt');
+    let fh = null;
+    try {
+      const st = await fsp.stat(logPath);
+      if (!st.isFile() || st.size <= 0) return { mbps: 0, mbPerSec: 0 };
+      const readLen = Math.min(16384, st.size);
+      const startPos = Math.max(0, st.size - readLen);
+      fh = await fsp.open(logPath, 'r');
+      const buf = Buffer.alloc(readLen);
+      await fh.read(buf, 0, readLen, startPos);
+      return parseContentLogSpeed(buf.toString('utf8'));
+    } catch {
+      return { mbps: 0, mbPerSec: 0 };
+    } finally {
+      if (fh) { try { await fh.close(); } catch {} }
+    }
+  }
+
+  async function scanManifests() {
+    const rootDir = await resolveSteamRoot();
+    if (!rootDir) {
+      return { rootDir: null, libs: [], items: [], speed: { mbps: 0, mbPerSec: 0 } };
+    }
+    const libs = await probeLibraries(rootDir, { log, timeout: 4000 });
+    const files = [];
+    for (const lib of libs) {
+      const appsDir = path.join(lib, 'steamapps');
+      try {
+        const ents = await fsp.readdir(appsDir, { withFileTypes: true });
+        for (const ent of ents) {
+          if (ent.isFile() && /^appmanifest_\d+\.acf$/i.test(ent.name)) {
+            files.push({ file: path.join(appsDir, ent.name), lib });
+          }
+        }
+      } catch { /* pasta indisponível */ }
+    }
+
+    const parsed = await mapLimit(files, 12, async ({ file, lib }) => {
+      try {
+        const txt = await fsp.readFile(file, 'utf8');
+        return parseManifestText(txt, lib);
+      } catch {
+        return null;
+      }
+    });
+
+    const seen = new Set();
+    const items = [];
+    for (const it of parsed) {
+      if (!it || seen.has(it.appid)) continue;
+      seen.add(it.appid);
+      items.push(it);
+    }
+
+    const hasActive = items.some(it => it.state === 'downloading' || it.state === 'staging' || it.state === 'starting');
+    const speed = hasActive ? await readSpeedFromContentLog(rootDir) : { mbps: 0, mbPerSec: 0 };
+    return { rootDir, libs, items, speed };
+  }
+
+  function syncActivePoller(hasActive) {
+    if (disposed) return;
+    if (hasActive && !activePollTimer) {
+      activePollTimer = setInterval(() => {
+        refresh({ notify: true }).catch(e => log('[fork:steam-downloads] poll failed:', e.message));
+      }, 2500);
+      if (activePollTimer.unref) activePollTimer.unref();
+    } else if (!hasActive && activePollTimer) {
+      clearInterval(activePollTimer);
+      activePollTimer = null;
+    }
+  }
+
+  async function getPublicConfig() {
+    const rootDir = await resolveSteamRoot();
+    const detected = await detectSteamIdAsync(rootDir);
+    const hasApiKey = !!decryptKey(config);
+    return {
+      steamDetected: !!rootDir,
+      steamId: config.steamId || detected.steamId || '',
+      detectedSteamId: detected.steamId || '',
+      accountName: detected.accountName || '',
+      hasApiKey
+    };
+  }
+
+  async function refresh(options = {}) {
+    const { rootDir, libs, items, speed } = await scanManifests();
+    const active = [];
+    const paused = [];
+    const updates = [];
+    const installedIds = new Set();
+    const badgesByGameId = {};
+
+    for (const it of items) {
+      if (it.state !== 'uninstalled') installedIds.add(it.appid);
+      if (it.state === 'downloading' || it.state === 'staging' || it.state === 'starting') {
+        active.push(it);
+        badgesByGameId[it.gameId] = { state: it.state, progressPct: it.progressPct };
+      } else if (it.state === 'paused') {
+        paused.push(it);
+        badgesByGameId[it.gameId] = { state: 'paused', progressPct: it.progressPct };
+      } else if (it.state === 'update_required') {
+        updates.push(it);
+        badgesByGameId[it.gameId] = { state: 'update_required', progressPct: 0 };
+      }
+
+      if (options.notify && prevStates.size > 0) {
+        const prev = prevStates.get(it.appid);
+        if ((prev === 'downloading' || prev === 'staging' || prev === 'starting') && it.state === 'installed') {
+          try { onCompleted(it); } catch (e) { log('[fork:steam-downloads] onCompleted failed:', e.message); }
+        }
+      }
+    }
+
+    prevStates = new Map(items.map(it => [it.appid, it.state]));
+    syncActivePoller(active.length > 0);
+
+    const notInstalled = (ownedCache.games || [])
+      .filter(g => g && APPID_RE.test(String(g.appid)) && !installedIds.has(String(g.appid)))
+      .map(g => ({
+        appid: String(g.appid),
+        gameId: 'steam-' + g.appid,
+        title: String(g.title || ''),
+        playtimeMinutes: Number(g.playtimeMinutes) || 0,
+        lastPlayed: Number(g.lastPlayed) || 0,
+        installed: false,
+        coverUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${g.appid}/library_600x900.jpg`
+      }));
+
+    const pubCfg = await getPublicConfig();
+    const snapshot = {
+      steamDetected: !!rootDir,
+      librariesCount: libs.length,
+      speed,
+      active,
+      paused,
+      updates,
+      totalAttention: active.length + paused.length + updates.length,
+      badgesByGameId,
+      notInstalled,
+      ownedCount: (ownedCache.games || []).length,
+      ownedFetchedAt: ownedCache.fetchedAt || 0,
+      config: pubCfg,
+      updatedAt: Date.now()
+    };
+
+    const sig = JSON.stringify({
+      a: active.map(x => [x.appid, x.state, x.progressPct, x.bytesDownloaded]),
+      p: paused.map(x => [x.appid, x.progressPct]),
+      u: updates.map(x => x.appid),
+      s: speed.mbPerSec,
+      n: notInstalled.length
+    });
+    const changed = !lastSnapshot || lastSnapshot._sig !== sig;
+    snapshot._sig = sig;
+    lastSnapshot = snapshot;
+
+    if (changed && options.emit !== false) {
+      try { onChanged(stripInternal(snapshot)); } catch (e) { log('[fork:steam-downloads] onChanged failed:', e.message); }
+    }
+    return stripInternal(snapshot);
+  }
+
+  function stripInternal(snap) {
+    if (!snap) return null;
+    const { _sig, ...rest } = snap;
+    return rest;
+  }
+
+  async function refreshOwned(options = {}) {
+    const pubCfg = await getPublicConfig();
+    const apiKey = decryptKey(config);
+    const steamId = pubCfg.steamId;
+    if (!apiKey) {
+      return { ok: false, reason: 'missing_api_key', error: 'Configure sua Steam Web API Key para listar jogos não instalados.' };
+    }
+    if (!steamId) {
+      return { ok: false, reason: 'missing_steam_id', error: 'SteamID64 não detectado. Informe seu SteamID nas configurações.' };
+    }
+    const fresh = !options.force && ownedCache.steamId === steamId && (Date.now() - ownedCache.fetchedAt) < OWNED_CACHE_TTL_MS && ownedCache.games.length > 0;
+    if (fresh) {
+      const snap = await refresh({ emit: true });
+      return { ok: true, cached: true, count: ownedCache.games.length, state: snap };
+    }
+    if (!fetchFn) {
+      return { ok: false, reason: 'no_fetch', error: 'Cliente HTTP indisponível.' };
+    }
+    const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(apiKey)}&steamid=${encodeURIComponent(steamId)}&include_appinfo=1&include_played_free_games=1&format=json`;
+    const res = await fetchFn(url, { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) {
+      throw new Error(`Steam Web API respondeu HTTP ${res.status}`);
+    }
+    const json = await res.json();
+    const rawGames = (json && json.response && Array.isArray(json.response.games)) ? json.response.games : [];
+    const games = rawGames
+      .filter(g => g && APPID_RE.test(String(g.appid)) && g.name && !isTool(String(g.appid), g.name))
+      .map(g => ({
+        appid: String(g.appid),
+        title: String(g.name).trim(),
+        playtimeMinutes: Number(g.playtime_forever) || 0,
+        lastPlayed: Number(g.rtime_last_played) || 0
+      }))
+      .sort((a, b) => (b.playtimeMinutes - a.playtimeMinutes) || a.title.localeCompare(b.title));
+
+    ownedCache = { fetchedAt: Date.now(), steamId, games };
+    try {
+      await fsp.mkdir(path.dirname(ownedCacheFile), { recursive: true });
+      const tmp = ownedCacheFile + '.tmp';
+      await fsp.writeFile(tmp, JSON.stringify(ownedCache), 'utf8');
+      await fsp.rename(tmp, ownedCacheFile);
+    } catch (e) {
+      log('[fork:steam-downloads] owned cache write failed:', e.message);
+    }
+
+    const snap = await refresh({ emit: true });
+    return { ok: true, cached: false, count: games.length, state: snap };
+  }
+
+  async function triggerAction({ action, appid } = {}) {
+    const uri = buildSteamUri(action, appid);
+    await openExternal(uri);
+    return { ok: true, action: String(action), appid: appid ? String(appid) : '', uri };
+  }
+
+  async function startWatching() {
+    stopWatching();
+    if (disposed) return;
+    const rootDir = await resolveSteamRoot();
+    if (!rootDir) return;
+    const libs = await probeLibraries(rootDir, { log, timeout: 4000 });
+    for (const lib of libs) {
+      const appsDir = path.join(lib, 'steamapps');
+      try {
+        const w = fs.watch(appsDir, { persistent: false }, (_ev, fname) => {
+          if (fname && !/^appmanifest_\d+\.acf$/i.test(String(fname))) return;
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => {
+            refresh({ notify: true, emit: true }).catch(e => log('[fork:steam-downloads] watch refresh failed:', e.message));
+          }, 500);
+          if (debounceTimer.unref) debounceTimer.unref();
+        });
+        w.on('error', e => log('[fork:steam-downloads] watcher error:', e.message));
+        watchers.push(w);
+      } catch (e) {
+        log('[fork:steam-downloads] watch failed:', e.message);
+      }
+    }
+    await refresh({ notify: false, emit: true });
+  }
+
+  function stopWatching() {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+    clearInterval(activePollTimer);
+    activePollTimer = null;
+    for (const w of watchers) {
+      try { w.close(); } catch {}
+    }
+    watchers = [];
+  }
+
+  function dispose() {
+    disposed = true;
+    stopWatching();
+  }
+
+  return {
+    getState: async (o = {}) => (lastSnapshot && !o.force ? stripInternal(lastSnapshot) : refresh({ emit: false })),
+    refresh,
+    refreshOwned,
+    getConfig: getPublicConfig,
+    setConfig: saveConfigAsync,
+    triggerAction,
+    startWatching,
+    stopWatching,
+    dispose
+  };
+}
+
+module.exports = {
+  createSteamDownloadsManager,
+  classifyStateFlags,
+  parseManifestText,
+  parseContentLogSpeed,
+  buildSteamUri
+};
