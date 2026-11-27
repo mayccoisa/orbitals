@@ -8,6 +8,12 @@ const fsp = require('fs/promises');
 const http = require('http');
 const os = require('os');
 const path = require('path');
+const { createYtMusicLocalClient, normalizeLocalApiUrl, DEFAULT_PEAR_URL, DEFAULT_YTMD_URL } = require('./ytmusic-local');
+
+const YT_CLIENT_DOWNLOAD_URLS = {
+  pear: 'https://github.com/pear-devs/pear-desktop/releases/latest',
+  ytmd: 'https://ytmdesktop.app/'
+};
 
 const YT_MUSIC_HOME = 'https://music.youtube.com/';
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
@@ -89,9 +95,11 @@ function createMusicHubManager(opts = {}) {
     spotifyClientId: '',
     tokensEnc: '',
     tokensPlain: '',
-    profile: null
+    profile: null,
+    ytLocalUrl: '',
+    ytLocalProvider: 'auto'
   };
-  let tokens = { accessToken: '', refreshToken: '', expiresAt: 0 };
+  let tokens = { accessToken: '', refreshToken: '', expiresAt: 0, ytLocalToken: '' };
   let ytView = null;
   let ytAttachedWin = null;
   let ytVisible = false;
@@ -133,12 +141,15 @@ function createMusicHubManager(opts = {}) {
         store.tokensEnc = String(parsed.tokensEnc || '');
         store.tokensPlain = String(parsed.tokensPlain || '');
         store.profile = parsed.profile && typeof parsed.profile === 'object' ? parsed.profile : null;
+        store.ytLocalUrl = normalizeLocalApiUrl(parsed.ytLocalUrl, '');
+        store.ytLocalProvider = ['auto', 'pear', 'ytmd'].includes(parsed.ytLocalProvider) ? parsed.ytLocalProvider : 'auto';
         const dec = decryptJson(store.tokensEnc, store.tokensPlain);
         if (dec && typeof dec === 'object') {
           tokens = {
             accessToken: String(dec.accessToken || ''),
             refreshToken: String(dec.refreshToken || ''),
-            expiresAt: Number(dec.expiresAt) || 0
+            expiresAt: Number(dec.expiresAt) || 0,
+            ytLocalToken: String(dec.ytLocalToken || '')
           };
         }
       }
@@ -162,7 +173,12 @@ function createMusicHubManager(opts = {}) {
     return {
       ytMusic: {
         running: !!(ytView && ytView.webContents && !ytView.webContents.isDestroyed()),
-        visible: !!ytVisible
+        visible: !!ytVisible,
+        localUrl: store.ytLocalUrl || '',
+        localProvider: store.ytLocalProvider || 'auto',
+        hasLocalToken: !!tokens.ytLocalToken,
+        defaultPearUrl: DEFAULT_PEAR_URL,
+        defaultYtmdUrl: DEFAULT_YTMD_URL
       },
       spotify: {
         hasClientId: !!store.spotifyClientId,
@@ -173,6 +189,51 @@ function createMusicHubManager(opts = {}) {
         profile: store.profile || null
       }
     };
+  }
+
+  const ytLocal = createYtMusicLocalClient({
+    fetchFn,
+    getConfig: () => ({
+      ytLocalUrl: store.ytLocalUrl,
+      ytLocalProvider: store.ytLocalProvider,
+      ytLocalToken: tokens.ytLocalToken
+    }),
+    saveConfig: async patch => {
+      if (patch && typeof patch === 'object') {
+        if ('ytLocalUrl' in patch) store.ytLocalUrl = normalizeLocalApiUrl(patch.ytLocalUrl, '');
+        if ('ytLocalProvider' in patch && ['auto', 'pear', 'ytmd'].includes(patch.ytLocalProvider)) {
+          store.ytLocalProvider = patch.ytLocalProvider;
+        }
+        if ('ytLocalToken' in patch) tokens.ytLocalToken = String(patch.ytLocalToken || '').slice(0, 512);
+        await persistAsync();
+        emitChanged();
+      }
+    },
+    log
+  });
+
+  async function setYtLocalConfig({ url, provider, clearToken } = {}) {
+    if (url !== undefined) {
+      const s = String(url || '').trim();
+      if (s && !normalizeLocalApiUrl(s, '')) {
+        throw new Error('Use apenas endereço local http://127.0.0.1:<porta> ou http://localhost:<porta>.');
+      }
+      store.ytLocalUrl = normalizeLocalApiUrl(s, '');
+    }
+    if (provider !== undefined && ['auto', 'pear', 'ytmd'].includes(String(provider))) {
+      store.ytLocalProvider = String(provider);
+    }
+    if (clearToken) tokens.ytLocalToken = '';
+    await persistAsync();
+    emitChanged();
+    return { ok: true, state: getPublicState() };
+  }
+
+  async function openYtClientSite(kind) {
+    const u = YT_CLIENT_DOWNLOAD_URLS[String(kind || '').toLowerCase()];
+    if (!u) throw new Error('Cliente desconhecido.');
+    await openExternal(u);
+    return { ok: true };
   }
 
   function emitChanged() {
@@ -594,6 +655,14 @@ function createMusicHubManager(opts = {}) {
     ytHide,
     ytNav,
     ytDestroy,
+    ytLocalOverview: () => ytLocal.getOverview(),
+    ytLocalPair: () => ytLocal.pair(),
+    ytLocalSearch: q => ytLocal.search(q),
+    ytLocalControl: o => ytLocal.control(o),
+    ytLocalPlayIndex: idx => ytLocal.playQueueIndex(idx),
+    ytLocalPlayVideo: vid => ytLocal.playVideo(vid),
+    setYtLocalConfig,
+    openYtClientSite,
     setSpotifyConfig,
     spotifyConnect,
     spotifyDisconnect,

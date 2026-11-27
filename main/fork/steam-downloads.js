@@ -12,7 +12,7 @@ const vdf = require('../vdf');
 const { isTool, steamRoot, probeLibraries } = require('../steam');
 const { mapLimit } = require('./util/fsx');
 
-const OWNED_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
+const OWNED_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutos (para jogos recém-comprados aparecerem rápido)
 const APPID_RE = /^\d{1,10}$/;
 const ALLOWED_ACTIONS = new Set(['install', 'uninstall', 'validate', 'run', 'openDownloads']);
 
@@ -460,9 +460,11 @@ function createSteamDownloadsManager(opts = {}) {
         title: String(g.title || ''),
         playtimeMinutes: Number(g.playtimeMinutes) || 0,
         lastPlayed: Number(g.lastPlayed) || 0,
+        isNew: (Number(g.playtimeMinutes) || 0) === 0,
         installed: false,
         coverUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${g.appid}/library_600x900.jpg`
       }));
+    const newNotInstalledCount = notInstalled.filter(g => g.isNew).length;
 
     const pubCfg = await getPublicConfig();
     const snapshot = {
@@ -475,6 +477,7 @@ function createSteamDownloadsManager(opts = {}) {
       totalAttention: active.length + paused.length + updates.length,
       badgesByGameId,
       notInstalled,
+      newNotInstalledCount,
       ownedCount: (ownedCache.games || []).length,
       ownedFetchedAt: ownedCache.fetchedAt || 0,
       config: pubCfg,
@@ -522,7 +525,7 @@ function createSteamDownloadsManager(opts = {}) {
     if (!fetchFn) {
       return { ok: false, reason: 'no_fetch', error: 'Cliente HTTP indisponível.' };
     }
-    const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(apiKey)}&steamid=${encodeURIComponent(steamId)}&include_appinfo=1&include_played_free_games=1&format=json`;
+    const url = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(apiKey)}&steamid=${encodeURIComponent(steamId)}&include_appinfo=1&include_played_free_games=1&include_free_sub=1&format=json`;
     const res = await fetchFn(url, { signal: AbortSignal.timeout(12000) });
     if (!res.ok) {
       throw new Error(`Steam Web API respondeu HTTP ${res.status}`);
@@ -601,11 +604,17 @@ function createSteamDownloadsManager(opts = {}) {
     stopWatching();
   }
 
+  async function getCredentials() {
+    const pub = await getPublicConfig();
+    return { apiKey: decryptKey(config), steamId: pub.steamId || '' };
+  }
+
   return {
     getState: async (o = {}) => (lastSnapshot && !o.force ? stripInternal(lastSnapshot) : refresh({ emit: false })),
     refresh,
     refreshOwned,
     getConfig: getPublicConfig,
+    getCredentials,
     setConfig: saveConfigAsync,
     triggerAction,
     startWatching,

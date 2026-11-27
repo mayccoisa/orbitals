@@ -34,6 +34,7 @@
   let isConsoleMode = false;
   let activeTab = 'queue';
   let searchQuery = '';
+  let ownedFilter = 'all'; // 'all' | 'new' | 'alpha'
   let busyMsg = '';
   let statusMsg = '';
   let lastStructureSig = '';
@@ -356,12 +357,21 @@
     }
 
     const all = state.notInstalled || [];
+    const newCount = all.filter(g => g.isNew || !g.playtimeMinutes).length;
     const q = searchQuery.trim().toLowerCase();
-    const list = q ? all.filter(g => g.title.toLowerCase().includes(q)) : all;
+    let list = q ? all.filter(g => g.title.toLowerCase().includes(q)) : all.slice();
+    if (ownedFilter === 'new') {
+      list = list.filter(g => g.isNew || !g.playtimeMinutes).sort((a, b) => a.title.localeCompare(b.title));
+    } else if (ownedFilter === 'alpha') {
+      list.sort((a, b) => a.title.localeCompare(b.title));
+    }
 
     const head = `
       <div class="fkdl-toolbar">
         <input type="search" class="fkdl-search" id="fkdlSearch" placeholder="Filtrar jogos não instalados…" value="${esc(searchQuery)}">
+        <button type="button" class="fkc-btn${ownedFilter === 'all' ? ' fkdl-btn-primary' : ''}" data-dl-filter="all" data-fx data-fx-group="content" data-fx-id="dl-flt-all" data-fx-hints="ok:Todos">Todos · ${all.length}</button>
+        <button type="button" class="fkc-btn${ownedFilter === 'new' ? ' fkdl-btn-primary' : ''}" data-dl-filter="new" data-fx data-fx-group="content" data-fx-id="dl-flt-new" data-fx-hints="ok:Jogos novos">Novos · ${newCount}</button>
+        <button type="button" class="fkc-btn${ownedFilter === 'alpha' ? ' fkdl-btn-primary' : ''}" data-dl-filter="alpha" data-fx data-fx-group="content" data-fx-id="dl-flt-alpha" data-fx-hints="ok:A-Z">A–Z</button>
         <button type="button" class="fkc-btn" data-dl-sync-owned="1" data-fx data-fx-group="content" data-fx-id="dl-sync-owned" data-fx-hints="ok:Sincronizar">Sincronizar</button>
       </div>
     `;
@@ -370,12 +380,12 @@
       return head + `
         <div class="fkdl-empty">
           <h3 class="fkdl-empty-title">Nenhum jogo não instalado em cache</h3>
-          <p>Acione Sincronizar para buscar sua biblioteca completa da Steam.</p>
+          <p>Acione Sincronizar para buscar sua biblioteca completa da Steam (incluindo jogos recém-comprados).</p>
         </div>`;
     }
 
     if (!list.length) {
-      return head + `<div class="fkdl-empty"><p>Nenhum jogo encontrado para "${esc(searchQuery)}".</p></div>`;
+      return head + `<div class="fkdl-empty"><p>Nenhum jogo encontrado para este filtro.</p></div>`;
     }
 
     const rows = list.slice(0, 80).map((g, i) => `
@@ -383,7 +393,7 @@
         ${coverImgHtml(g)}
         <div class="fkdl-info">
           <div class="fkdl-title">${esc(g.title)}</div>
-          <div class="fkdl-meta">${esc(fmtPlaytime(g.playtimeMinutes))} · Não instalado</div>
+          <div class="fkdl-meta">${(g.isNew || !g.playtimeMinutes) ? 'Novo · Nunca jogado' : esc(fmtPlaytime(g.playtimeMinutes))} · Não instalado</div>
         </div>
         <div class="fkdl-acts">
           <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="install" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-inst-${esc(g.appid)}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Instalar">Instalar</button>
@@ -507,6 +517,13 @@
       await refresh(true);
       statusMsg = 'Lista atualizada.';
       updateBannerDom();
+      return;
+    }
+
+    const fltBtn = e.target.closest('[data-dl-filter]');
+    if (fltBtn) {
+      ownedFilter = fltBtn.getAttribute('data-dl-filter') || 'all';
+      renderPage();
       return;
     }
 

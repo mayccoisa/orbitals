@@ -11,7 +11,7 @@ const { createCoverResolver } = require('./achievement-covers');
 const text = (v, max = 512) => String(v == null ? '' : v).slice(0, max);
 const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const timestamp = value => { const n = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(n) && n > 0 ? n : null; };
-const defaults = () => ({ revealSecrets: false, highlightCompleted: true, tracking: true, toastEnabled: true, toastSound: true, toastPosition: 'bottom-right', toastSeconds: 6, pollSeconds: 15, providers: [], toastStyle: 'playnite', toastVolume: 70, toastScale: 100, toastDescription: true, toastGameName: true, toastRarity: true, toastAccent: '#35d4b0' });
+const defaults = () => ({ revealSecrets: false, highlightCompleted: true, tracking: true, toastEnabled: true, toastSound: true, toastPosition: 'bottom-right', toastSeconds: 6, pollSeconds: 10, providers: [], toastStyle: 'playnite', toastVolume: 70, toastScale: 100, toastDescription: true, toastGameName: true, toastRarity: true, toastAccent: '#35d4b0' });
 function cleanSettings(raw = {}) {
   const out = defaults();
   for (const key of ['revealSecrets', 'highlightCompleted', 'tracking', 'toastEnabled', 'toastSound', 'toastDescription', 'toastGameName', 'toastRarity']) if (typeof raw[key] === 'boolean') out[key] = raw[key];
@@ -21,7 +21,7 @@ function cleanSettings(raw = {}) {
   if (/^#[0-9a-f]{6}$/i.test(raw.toastAccent || '')) out.toastAccent = raw.toastAccent;
   if (['bottom-right', 'bottom-left', 'top-right', 'top-left'].includes(raw.toastPosition)) out.toastPosition = raw.toastPosition;
   out.toastSeconds = Math.max(3, Math.min(15, Number(raw.toastSeconds) || 6));
-  out.pollSeconds = Math.max(10, Math.min(120, Number(raw.pollSeconds) || 15));
+  out.pollSeconds = Math.max(6, Math.min(120, Number(raw.pollSeconds) || 10));
   out.providers = Array.isArray(raw.providers) ? [...new Set(raw.providers.map(v => text(v, 40)))].slice(0, 32) : [];
   return out;
 }
@@ -80,7 +80,7 @@ function worker(task) {
   });
 }
 
-function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, log = () => {}, onEvent = () => {} }) {
+function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, diagnostics = null, log = () => {}, onEvent = () => {} }) {
   const stateFile = path.join(dataDir, 'achievements.json');
   const settingsFile = path.join(dataDir, 'achievements-settings.json');
   const artDir = path.join(dataDir, 'achievement-art');
@@ -336,31 +336,87 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     })().finally(() => { syncing = null; });
     return syncing;
   }
+  async function pollWebApiSteam(appId) {
+    if (typeof getSteamCredentials !== 'function' || typeof fetch !== 'function') return null;
+    try {
+      const creds = await getSteamCredentials();
+      if (!creds || !creds.apiKey || !creds.steamId) return null;
+      const url = `https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${encodeURIComponent(creds.apiKey)}&steamid=${encodeURIComponent(creds.steamId)}&appid=${encodeURIComponent(appId)}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      if (!res.ok) return null;
+      const json = await res.json();
+      const list = json && json.playerstats && Array.isArray(json.playerstats.achievements) ? json.playerstats.achievements : null;
+      if (!list) return null;
+      return list
+        .filter(x => x && Number(x.achieved) === 1 && x.apiname)
+        .map(x => ({ id: String(x.apiname), unlockedAt: Number(x.unlocktime) > 0 ? Number(x.unlocktime) * 1000 : Date.now() }));
+    } catch {
+      return null;
+    }
+  }
+
   async function poll(baseline = false) {
     if (pollBusy) return pollBusy;
     const active = session;
     if (!active || !settings.tracking) return;
     pollBusy = (async () => {
       const g = findGame(active.id);
-      if (!g || g.provider !== 'Steam' || !g.accountId) { active.available = false; return; }
-      try {
-        const unlocks = await worker({ task: 'steam', root: getSteamPath(), accountId: g.accountId, appId: g.providerGameId });
-        if (session !== active) return;
-        active.available = true;
-        const wasComplete = stats(g).complete;
-        let changed = false;
-        for (const unlock of unlocks) {
-          const a = g.achievements.find(item => item.id.toLowerCase() === unlock.id.toLowerCase());
-          if (!a || a.unlocked) continue;
-          a.unlocked = true; a.unlockedAt = unlock.unlockedAt; changed = true;
-          if (!baseline) { active.unlocks.add(a.id); onEvent({ type: 'unlock', game: await publicGame(g), achievement: { ...a, icon: await iconUrl(g, a.icon) }, settings }); }
+      if (!g || g.provider !== 'Steam') {
+        active.available = false;
+        if (baseline && diagnostics) diagnostics.warn('achievement.session.no_steam_game', { id: active.id, found: !!g, provider: g && g.provider });
+        return;
+      }
+      let unlocks = null;
+      let source = 'local';
+      if (g.accountId) {
+        try {
+          unlocks = await worker({ task: 'steam', root: getSteamPath(), accountId: g.accountId, appId: g.providerGameId });
+        } catch (error) {
+          if (baseline && diagnostics) diagnostics.warn('achievement.poll.local_unavailable', { appId: g.providerGameId, error: error.message });
         }
-        if (changed) {
-          g.updatedAt = Date.now(); await persist();
-          if (!baseline && !wasComplete && stats(g).complete) onEvent({ type: 'complete', game: await publicGame(g), settings });
-          onEvent({ type: 'changed' });
+      }
+      // Fallback/complemento em tempo real via Steam Web API (quando a Steam ainda não gravou UserGameStats_*.bin no disco)
+      if (!unlocks || !baseline) {
+        const webUnlocks = await pollWebApiSteam(g.providerGameId);
+        if (webUnlocks) {
+          if (!unlocks) {
+            unlocks = webUnlocks;
+            source = 'webapi';
+          } else {
+            const seen = new Set(unlocks.map(u => u.id.toLowerCase()));
+            for (const wu of webUnlocks) {
+              if (!seen.has(wu.id.toLowerCase())) { unlocks.push(wu); source = 'local+webapi'; }
+            }
+          }
         }
-      } catch (error) { active.available = false; log('[fork:achievements] Tracking unavailable:', error.message); }
+      }
+      if (!unlocks) {
+        active.available = false;
+        return;
+      }
+      if (session !== active) return;
+      active.available = true;
+      if (baseline && diagnostics) diagnostics.info('achievement.session.ready', { appId: g.providerGameId, title: g.title, source, unlockedCount: unlocks.length, total: g.achievements.length });
+      const wasComplete = stats(g).complete;
+      let changed = false;
+      for (const unlock of unlocks) {
+        const a = g.achievements.find(item => item.id.toLowerCase() === unlock.id.toLowerCase());
+        if (!a || a.unlocked) continue;
+        a.unlocked = true; a.unlockedAt = unlock.unlockedAt; changed = true;
+        if (!baseline) {
+          active.unlocks.add(a.id);
+          if (diagnostics) diagnostics.info('achievement.unlock', { appId: g.providerGameId, game: g.title, achievement: a.name || a.id, source, toastEnabled: !!settings.toastEnabled });
+          onEvent({ type: 'unlock', game: await publicGame(g), achievement: { ...a, icon: await iconUrl(g, a.icon) }, settings });
+        }
+      }
+      if (changed) {
+        g.updatedAt = Date.now(); await persist();
+        if (!baseline && !wasComplete && stats(g).complete) {
+          if (diagnostics) diagnostics.info('achievement.complete', { appId: g.providerGameId, game: g.title });
+          onEvent({ type: 'complete', game: await publicGame(g), settings });
+        }
+        onEvent({ type: 'changed' });
+      }
     })().finally(() => { pollBusy = null; });
     return pollBusy;
   }

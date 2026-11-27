@@ -33,6 +33,10 @@ const { createAchievementToast } = require('./achievement-toast');
 const { createNotificationsManager, formatSessionDuration } = require('./notifications');
 const { createSteamDownloadsManager } = require('./steam-downloads');
 const { createMusicHubManager } = require('./music-hub');
+const { createPerfOverlay } = require('./perf-overlay');
+const { createDiscordHubManager } = require('./discord-hub');
+const { createDiagnosticsLogger } = require('./diagnostics');
+const { createVideoRecorder } = require('./video-recorder');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
@@ -51,6 +55,10 @@ let achievementToast = null;
 let notifications = null;
 let steamDownloads = null;
 let musicHub = null;
+let perfOverlay = null;
+let discordHub = null;
+let diagnostics = null;
+let videoRecorder = null;
 let sessionCaptures = { count: 0, files: new Set(), lastThumb: '' };
 let sessionActive = false;
 let startupTimers = [];
@@ -114,6 +122,7 @@ function onLibraryBuilt(shelves) {
   gameIndex = idx;
   coverIndex = cidx;
   shelfNameIndex = sidx;
+  if (discordHub) discordHub.setGamesCount(idx.size);
   if (!achievementsAutoSynced && achievements && lastShelves.length) {
     clearTimeout(achievementsSyncTimer);
     achievementsSyncTimer = setTimeout(() => { maybePopulateAchievements().catch(() => {}); }, 2000);
@@ -192,19 +201,34 @@ function onGameStart(id) {
   resetSessionCaptures();
   sessionActive = true;
   if (notifications) notifications.setInGame(true);
-  if (achievements) achievements.startSession(id).catch(e => logf('achievements start:', e.message));
+  if (diagnostics) diagnostics.info('game.start', { id, ...metaLookup(id) });
+  if (achievements) achievements.startSession(id).catch(e => { logf('achievements start:', e.message); if (diagnostics) diagnostics.error('achievement.start_error', e, { id }); });
   writeActiveSession(id);
   try { activity.onStart(id); } catch (e) { logf('activity start failed:', e.message); }
   try { if (captures) captures.onGameStarted({ id, ...metaLookup(id) }); } catch (e) { logf('captures start failed:', e.message); }
+  try {
+    if (discordHub) {
+      const m = metaLookup(id);
+      discordHub.onGameStart({ id, title: m.title || id, platform: resolvePlatformLabel(m) || 'PC' });
+    }
+  } catch (e) { logf('discord start failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot start failed:', e.message)); } catch (e) { logf('consoleBoot start failed:', e.message); }
 }
 function onGameTrack(id) {
   resetSessionCaptures();
   sessionActive = true;
   if (notifications) notifications.setInGame(true);
-  if (achievements) achievements.startSession(id).catch(e => logf('achievements track:', e.message));
+  if (diagnostics) diagnostics.info('game.track', { id, ...metaLookup(id) });
+  if (achievements) achievements.startSession(id).catch(e => { logf('achievements track:', e.message); if (diagnostics) diagnostics.error('achievement.track_error', e, { id }); });
   writeActiveSession(id);
   try { activity.onTrack(id); } catch (e) { logf('activity track failed:', e.message); }
+  try { if (captures) captures.onGameStarted({ id, ...metaLookup(id) }); } catch (e) { logf('captures track start failed:', e.message); }
+  try {
+    if (discordHub) {
+      const m = metaLookup(id);
+      discordHub.onGameStart({ id, title: m.title || id, platform: resolvePlatformLabel(m) || 'PC' });
+    }
+  } catch (e) { logf('discord track failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot track failed:', e.message)); } catch (e) { logf('consoleBoot track failed:', e.message); }
 }
 function onGamePid(pid) {
@@ -218,6 +242,7 @@ function onGameUndo() {
   clearActiveSession();
   try { activity.onUndo(); } catch (e) { logf('activity undo failed:', e.message); }
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
+  try { if (discordHub) discordHub.onGameEnd(); } catch (e) { logf('discord undo failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot undo failed:', e.message)); } catch (e) { logf('consoleBoot undo failed:', e.message); }
 }
 function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
@@ -300,6 +325,7 @@ function onGameEnd() {
   if (notifications) notifications.setInGame(false);
   clearActiveSession();
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
+  try { if (discordHub) discordHub.onGameEnd(); } catch (e) { logf('discord end failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot end failed:', e.message)); } catch (e) { logf('consoleBoot end failed:', e.message); }
   let rec = null;
   try { rec = activity.onEnd(); } catch (e) { logf('activity end failed:', e.message); }
@@ -680,7 +706,25 @@ function registerIpc() {
 
   // in-game Guide
   const { homemenu, padwatch } = deps;
-  handle('guide:state', async o => ({ ...(await guide.getState(obj(o))), ...(await guideHubContext()) }));
+  handle('guide:state', async o => {
+    const st = await guide.getState(obj(o));
+    const ov = perfOverlay ? perfOverlay.getState() : { enabled: false, level: 0, levelLabel: 'Desligado', shortLabel: 'OFF', position: 'top-left', positionLabel: 'Superior esquerdo' };
+    const dc = discordHub ? discordHub.getState() : null;
+    const capCfg = captures ? captures.getConfig() : {};
+    const videoRec = videoRecorder ? videoRecorder.getState() : { available: false, recording: false };
+    return {
+      ...st,
+      fpsEnabled: ov.enabled,
+      fpsOverlay: ov,
+      discord: dc,
+      videoRec,
+      autoCapture: {
+        enabled: !!capCfg.autoCaptureEnabled,
+        intervalMinutes: Number(capCfg.screenshotIntervalMinutes) || 30
+      },
+      ...(await guideHubContext())
+    };
+  });
   handle('guide:perf', () => guide.getPerf());
   handle('guide:setVolume', o => guide.setVolume(Number(obj(o).volume)));
   handle('guide:setMute', o => guide.setMute(!!obj(o).muted, !!obj(o).isMic));
@@ -696,8 +740,48 @@ function registerIpc() {
   handle('guide:btPair', o => guide.pairBluetoothDevice(str(obj(o).deviceId, 512)));
   handle('guide:setWifi', o => guide.setWifiEnabled(!!obj(o).enabled));
   handle('guide:setAirplane', o => guide.setAirplaneMode(!!obj(o).enabled));
-  handle('guide:toggleFps', () => homemenu.pulseGameForAction(() => guide.triggerFpsHotkey()));
-  handle('guide:showKeyboard', () => guide.showTouchKeyboard());
+  handle('guide:toggleFps', () => (perfOverlay ? perfOverlay.toggle() : { enabled: false, level: 0 }));
+  handle('guide:fpsCycleLevel', () => (perfOverlay ? perfOverlay.cycleLevel() : { enabled: false, level: 0 }));
+  handle('guide:fpsCyclePosition', () => {
+    if (!perfOverlay) return { enabled: false, level: 0, position: 'top-left' };
+    const st = perfOverlay.cyclePosition();
+    guide.setConfig({ fpsOverlayPosition: st.position });
+    return st;
+  });
+  handle('guide:fpsLegacyHotkey', () => homemenu.pulseGameForAction(() => guide.triggerFpsHotkey()));
+  handle('guide:discordToggle', async () => {
+    if (!discordHub) return { enabled: false };
+    const cur = discordHub.getState();
+    return discordHub.setConfig({ enabled: !cur.enabled });
+  });
+  handle('guide:discordReconnect', () => (discordHub ? discordHub.connect() : { connected: false }));
+  handle('guide:discordOpenPortal', () => (discordHub ? discordHub.openDevPortal() : { ok: false }));
+  handle('guide:showKeyboard', async () => {
+    const r = await guide.showTouchKeyboard();
+    if (diagnostics) diagnostics.info('guide.keyboard', { ok: !!(r && r.ok), method: r && r.method || '' });
+    return r;
+  });
+  handle('guide:toggleRecord', async () => {
+    if (!videoRecorder) return { ok: false, error: 'Gravador indisponível.' };
+    const sess = homemenu.getSession && homemenu.getSession();
+    const gameName = (sess && sess.meta && sess.meta.title) || '';
+    return videoRecorder.toggle({ gameName });
+  });
+  handle('guide:openFfmpegDownload', () => (videoRecorder ? videoRecorder.openDownloadPage() : { ok: false }));
+  handle('guide:toggleAutoCapture', async () => {
+    if (!captures) return { ok: false, enabled: false };
+    const cur = captures.getConfig();
+    const saved = await captures.saveConfig({ autoCaptureEnabled: !cur.autoCaptureEnabled });
+    if (diagnostics) diagnostics.info('capture.auto.toggle', { enabled: !!saved.autoCaptureEnabled, intervalMinutes: saved.screenshotIntervalMinutes });
+    return { ok: true, enabled: !!saved.autoCaptureEnabled, intervalMinutes: saved.screenshotIntervalMinutes };
+  });
+  handle('guide:openLogsFolder', async () => {
+    if (!diagnostics) return { ok: false };
+    const p = diagnostics.getPaths();
+    const target = p.projectLogsDir || p.userLogsDir;
+    if (target) await deps.shell.openPath(target);
+    return { ok: !!target, dir: target };
+  });
   handle('guide:setConfig', patch => {
     patch = obj(patch);
     const next = guide.setConfig(patch);
@@ -786,6 +870,36 @@ function registerIpc() {
   handle('fork:music:ytHide', () => musicHub.ytHide());
   handle('fork:music:ytNav', o => musicHub.ytNav(str(obj(o).action, 16)));
   handle('fork:music:ytDestroy', () => musicHub.ytDestroy());
+  handle('fork:music:ytLocalOverview', () => musicHub.ytLocalOverview());
+  handle('fork:music:ytLocalPair', () => musicHub.ytLocalPair());
+  handle('fork:music:ytLocalSearch', o => musicHub.ytLocalSearch(str(obj(o).query, 120)));
+  handle('fork:music:ytLocalControl', o => musicHub.ytLocalControl({
+    action: str(obj(o).action, 20),
+    volume: obj(o).volume
+  }));
+  handle('fork:music:ytLocalPlayIndex', o => musicHub.ytLocalPlayIndex(Number(obj(o).index)));
+  handle('fork:music:ytLocalPlayVideo', o => musicHub.ytLocalPlayVideo(str(obj(o).videoId, 32)));
+  handle('fork:music:ytLocalSetConfig', o => musicHub.setYtLocalConfig({
+    url: obj(o).url,
+    provider: obj(o).provider,
+    clearToken: !!obj(o).clearToken
+  }));
+  handle('fork:music:openClientSite', o => musicHub.openYtClientSite(str(obj(o).kind, 16)));
+  handle('fork:discord:state', () => discordHub.getState());
+  handle('fork:discord:setConfig', o => discordHub.setConfig(obj(o)));
+  handle('fork:discord:reconnect', () => discordHub.connect());
+  handle('fork:discord:openDevPortal', () => discordHub.openDevPortal());
+  handle('fork:diagnostics:recent', o => ({
+    events: diagnostics ? diagnostics.getRecent(Number(obj(o).limit) || 80, !!obj(o).onlyErrors) : [],
+    paths: diagnostics ? diagnostics.getPaths() : null
+  }));
+  handle('fork:diagnostics:openFolder', async () => {
+    if (!diagnostics) return { ok: false };
+    const p = diagnostics.getPaths();
+    const target = p.projectLogsDir || p.userLogsDir;
+    if (target) await deps.shell.openPath(target);
+    return { ok: !!target, dir: target };
+  });
   handle('fork:music:spotifySetConfig', o => musicHub.setSpotifyConfig({ clientId: str(obj(o).clientId, 80) }));
   handle('fork:music:spotifyConnect', () => musicHub.spotifyConnect());
   handle('fork:music:spotifyDisconnect', () => musicHub.spotifyDisconnect());
@@ -826,6 +940,10 @@ function init(d) {
   clearTimeout(achievementsSyncTimer);
   achievementsSyncTimer = null;
   const dataDir = d.app.getPath('userData');
+  const appRootDir = typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..');
+  const appVer = typeof d.app.getVersion === 'function' ? d.app.getVersion() : '';
+  diagnostics = createDiagnosticsLogger({ dataDir, projectRoot: appRootDir, appVersion: appVer });
+  diagnostics.info('app.init', { isPackaged: !!d.app.isPackaged, platform: process.platform });
   achievementToast = createAchievementToast({ getWindow: d.getWin, log: d.log });
   notifications = createNotificationsManager({
     dataDir,
@@ -834,9 +952,11 @@ function init(d) {
     onToast: payload => achievementToast && achievementToast.push(payload)
   });
   achievements = createAchievementsManager({ dataDir, getShelves: () => lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []),
-    getSteamPath: () => { if (d.getSteamPath) return d.getSteamPath() || ''; const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; }, getEmulatorProgress: d.getAchievements,
+    getSteamPath: () => { if (d.getSteamPath) return d.getSteamPath() || ''; const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; },
+    getSteamCredentials: () => (steamDownloads ? steamDownloads.getCredentials() : null),
+    getEmulatorProgress: d.getAchievements,
     getRaShelfProgress: d.getRaShelfProgress,
-    fileUrl: d.fileUrl, getCoverOptions: d.getCoverOptions, log: d.log, onEvent: event => {
+    fileUrl: d.fileUrl, getCoverOptions: d.getCoverOptions, diagnostics, log: d.log, onEvent: event => {
       if (event.type === 'sync-progress') {
         send('fork:achievementsSyncProgress', { done: event.done || 0, total: event.total || 0, foundNew: event.foundNew || 0, active: !!event.active });
         return;
@@ -878,6 +998,7 @@ function init(d) {
   captures = createCapturesManager({
     dataDir,
     log: d.log,
+    diagnostics,
     getShelves: () => lastShelves,
     getSessions: () => { try { const s = activity.load(); return (s && s.sessions) || []; } catch (e) { logf('sessions read failed:', e.message); return []; } },
     fileUrl: d.fileUrl,
@@ -921,6 +1042,11 @@ function init(d) {
   store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
   guide = createSystemGuideManager({ dataDir, log: d.log });
   guide.prewarm();
+  perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, log: d.log });
+  try {
+    const savedPos = guide.getConfig().fpsOverlayPosition;
+    if (savedPos) perfOverlay.setPosition(savedPos);
+  } catch { /* ignore */ }
   updater = createAutoUpdaterManager({
     dataDir,
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
@@ -1004,6 +1130,23 @@ function init(d) {
     onChanged: st => send('fork:musicChanged', st),
     log: d.log
   });
+  discordHub = createDiscordHubManager({
+    dataDir,
+    openExternal: url => d.shell.openExternal(url),
+    onChanged: st => send('fork:discordChanged', st),
+    log: d.log
+  });
+  videoRecorder = createVideoRecorder({
+    dataDir,
+    getOutputDir: () => {
+      const c = captures ? captures.getConfig() : {};
+      const src = String(c.sourceFolders || '').split(/[;\r\n]+/).map(s => s.trim()).find(Boolean);
+      return src || path.join(require('os').homedir(), 'Videos', 'Captures');
+    },
+    openExternal: url => d.shell.openExternal(url),
+    diagnostics,
+    log: d.log
+  });
   d.invalidateRoots();
   registerIpc();
 }
@@ -1038,6 +1181,11 @@ function startup(globalShortcut) {
   if (hubSync) {
     hubSync.scheduleStartup();
   }
+  if (discordHub) {
+    const tDc = setTimeout(() => { try { discordHub.startup(); } catch (e) { logf('discord startup failed:', e.message); } }, 3500);
+    if (tDc.unref) tDc.unref();
+    startupTimers.push(tDc);
+  }
 }
 
 function stop() {
@@ -1050,10 +1198,15 @@ function stop() {
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(() => {}); } catch { /* ignore */ }
   try { if (hubSync) hubSync.stop(); } catch (e) { logf('hubSync stop failed:', e.message); }
   try { if (steamDownloads) steamDownloads.stopWatching(); } catch (e) { logf('steamDownloads stop failed:', e.message); }
+  try { if (perfOverlay) perfOverlay.dispose(); } catch (e) { logf('perfOverlay stop failed:', e.message); }
+  try { if (discordHub) discordHub.dispose(); } catch (e) { logf('discordHub stop failed:', e.message); }
   try { if (guide) guide.stop(); } catch (e) { logf('guide stop failed:', e.message); }
 }
 function dispose() {
   if (achievementToast) achievementToast.dispose();
+  try { if (perfOverlay) perfOverlay.dispose(); } catch (e) { logf('perfOverlay dispose failed:', e.message); }
+  try { if (videoRecorder) videoRecorder.dispose(); } catch (e) { logf('videoRecorder dispose failed:', e.message); }
+  try { if (discordHub) discordHub.dispose(); } catch (e) { logf('discordHub dispose failed:', e.message); }
   try { if (steamDownloads) steamDownloads.dispose(); } catch (e) { logf('steamDownloads dispose failed:', e.message); }
   try { if (musicHub) musicHub.dispose(); } catch (e) { logf('musicHub dispose failed:', e.message); }
   try { if (guide) guide.disposeHotkey(); } catch (e) { logf('guide hotkey dispose failed:', e.message); }
