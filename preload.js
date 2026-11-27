@@ -381,6 +381,14 @@ contextBridge.exposeInMainWorld('boxshelf', {
     musicYtHide: () => call('fork:music:ytHide'),
     musicYtNav: action => call('fork:music:ytNav', { action: String(action || '') }),
     musicYtDestroy: () => call('fork:music:ytDestroy'),
+    musicYtLocalOverview: () => call('fork:music:ytLocalOverview'),
+    musicYtLocalPair: () => call('fork:music:ytLocalPair'),
+    musicYtLocalSearch: query => call('fork:music:ytLocalSearch', { query: String(query || '') }),
+    musicYtLocalControl: o => call('fork:music:ytLocalControl', o || {}),
+    musicYtLocalPlayIndex: index => call('fork:music:ytLocalPlayIndex', { index: Number(index) }),
+    musicYtLocalPlayVideo: videoId => call('fork:music:ytLocalPlayVideo', { videoId: String(videoId || '') }),
+    musicYtLocalSetConfig: patch => call('fork:music:ytLocalSetConfig', patch || {}),
+    musicOpenClientSite: kind => call('fork:music:openClientSite', { kind: String(kind || '') }),
     musicSpotifySetConfig: patch => call('fork:music:spotifySetConfig', patch || {}),
     musicSpotifyConnect: () => call('fork:music:spotifyConnect'),
     musicSpotifyDisconnect: () => call('fork:music:spotifyDisconnect'),
@@ -388,6 +396,13 @@ contextBridge.exposeInMainWorld('boxshelf', {
     musicSpotifySearch: query => call('fork:music:spotifySearch', { query: String(query || '') }),
     musicSpotifyPlay: o => call('fork:music:spotifyPlay', o || {}),
     musicSpotifyControl: o => call('fork:music:spotifyControl', o || {}),
-    onMusicChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:musicChanged', h); return () => ipcRenderer.removeListener('fork:musicChanged', h); }
+    onMusicChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:musicChanged', h); return () => ipcRenderer.removeListener('fork:musicChanged', h); },
+    discordState: () => call('fork:discord:state'),
+    discordSetConfig: patch => call('fork:discord:setConfig', patch || {}),
+    discordReconnect: () => call('fork:discord:reconnect'),
+    discordOpenDevPortal: () => call('fork:discord:openDevPortal'),
+    onDiscordChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:discordChanged', h); return () => ipcRenderer.removeListener('fork:discordChanged', h); },
+    diagnosticsRecent: o => call('fork:diagnostics:recent', o || {}),
+    diagnosticsOpenFolder: () => call('fork:diagnostics:openFolder')
   }
 });

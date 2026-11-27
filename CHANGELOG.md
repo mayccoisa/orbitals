@@ -2,6 +2,20 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.9.0] · 2026-11-26
+
+### Overlay Nativo de Desempenho, YouTube Music Local, Discord Rich Presence, Gravação FFmpeg, Prints 4K e Guia Compacto
+- **Overlay Nativo de Desempenho (`perf-overlay.js` + `renderer/fork/overlay/`):** HUD transparente, *click-through* e `alwaysOnTop` no Tema Console com 4 níveis (`Desligado` · `Só FPS` · `Compacto` · `Completo` com 1% Low e gráfico SVG de frametime) e 4 cantos configuráveis. Coleta NVIDIA GPU (`nvidia-smi -l 1`: uso %, temp, VRAM, clock, Watts), CPU %, RAM e FPS/Frametime/API gráfica via memória compartilhada `RTSSSharedMemoryV2` / `MAHMSharedMemory` sem injetar DLL nos jogos.
+- **Prints em TV 4K corrigidos (`captures.js`):** captura de tela agora declara `SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` antes de consultar `GetSystemMetrics`, capturando a tela inteira em `3840×2160` nativos em vez de 1/4 da tela em TVs com escala de 150%/200%/300%.
+- **Captura Automática corrigida + Gravador de Vídeo nativo (`video-recorder.js`):** `onGameTrack` (jogos Steam/PC) agora inicia a captura automática corretamente e alternar a configuração durante a sessão rearma o timer ao vivo. Novo gravador de vídeo nativo baseado em **FFmpeg** (`h264_nvenc` 60fps com fallback `libx264`) acionado direto pelo Guia.
+- **YouTube Music 100% nativo via API Local (`ytmusic-local.js` + `music-ui.js`):** substitui o webview/iframe por interface nativa no Tema Console conectada em `127.0.0.1` ao **Pear Desktop (`th-ch/youtube-music`, porta 26538)** ou **YTMDesktop v2 (porta 9863)** — usando sua conta já logada no PC, com busca direta, fila clicável e controles completos pelo controle.
+- **Discord Rich Presence nativo (`discord-hub.js`):** conecta via IPC local (`\\.\pipe\discord-ipc-0..9`) ao Discord já aberto no PC (zero login no Orbitals), exibindo automaticamente o jogo atual, plataforma e tempo de sessão (ou *No Orbitals Game* no menu), com status e toggle rápido no Guia do Sistema.
+- **Notificações de Conquistas da Steam em tempo real (`achievements.js`):** polling híbrido (a cada 10 s) combinando `UserGameStats_*.bin` local + fallback ao vivo via Steam Web API (`ISteamUserStats/GetPlayerAchievements/v1/`).
+- **Teclado Virtual Windows 11 corrigido (`system-guide.js`):** acionamento via interface COM oficial `ITipInvocation.Toggle(GetDesktopWindow())` com fallback automático para `osk.exe`.
+- **Guia do Sistema compacto estilo Armoury Crate SE (`home.js`):** abas **Capturas** e **Desempenho** otimizadas em grades compactas de 3 tiles (`Print`, `Gravar vídeo`, `Auto-print`, `Overlay FPS`, `Modo`, `Posição`), liberando espaço imediato para prévias e métricas.
+- **Jogos Não Instalados e Novos da Steam (`steam-downloads.js` + `steam-downloads-ui.js`):** cache reduzido para 30 min, `include_free_sub=1`, filtros rápidos (`Todos` · `Novos` · `A–Z`) e badge `Novo · Nunca jogado` com instalação em 1 clique.
+- **Camada de Logs de Eventos e Erros (`diagnostics.js`):** grava eventos estruturados e erros em JSONL rotativo em `<userData>/logs/orbitals-events.jsonl` e espelha em `<projeto>/logs/orbitals-events.jsonl` (com redação automática de segredos e atalho direto no Guia).
+
 ## [1.8.5] · 2026-11-26
 
 ### Release Consolidada (Executável Windows Atualizado + Lightbox Cinema com Ícones)

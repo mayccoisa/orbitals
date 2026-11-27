@@ -89,8 +89,12 @@
     bluetooth: { available: true, enabled: false, adapterName: 'Bluetooth', devices: [] },
     network: { connected: true, type: 'Rede', name: 'Conectado', wifiAvailable: false, wifiEnabled: false, airplaneMode: false },
     perf: { cpuPct: 0, ramUsedGb: 0, ramTotalGb: 0, ramPct: 0, gpuPct: null, gpuTemp: null, gpuName: '', batteryPct: null, charging: false, drives: [] },
-    config: { fpsHotkey: 'ctrl+o', guideHotkey: 'Alt+G', autoPauseOnGuide: true, gamepadCursor: false, compactMode: true },
+    config: { fpsHotkey: 'ctrl+o', fpsOverlayPosition: 'top-left', guideHotkey: 'Alt+G', autoPauseOnGuide: true, gamepadCursor: false, compactMode: true },
     fpsEnabled: false,
+    fpsOverlay: { enabled: false, level: 0, levelLabel: 'Desligado', shortLabel: 'OFF', position: 'top-left', positionLabel: 'Superior esquerdo' },
+    discord: { enabled: true, hasClientId: false, connected: false, user: null, activity: null, lastError: '' },
+    videoRec: { available: false, recording: false, elapsedSec: 0 },
+    autoCapture: { enabled: false, intervalMinutes: 30 },
     recentGames: [],
     recentCaptures: [],
     pads: [],
@@ -170,6 +174,19 @@
         if (data.perf) sys.perf = data.perf;
         if (data.config) sys.config = data.config;
         if (typeof data.fpsEnabled === 'boolean') sys.fpsEnabled = data.fpsEnabled;
+        if (data.fpsOverlay && typeof data.fpsOverlay === 'object') {
+          sys.fpsOverlay = { ...sys.fpsOverlay, ...data.fpsOverlay };
+          sys.fpsEnabled = !!sys.fpsOverlay.enabled;
+        }
+        if (data.discord && typeof data.discord === 'object') {
+          sys.discord = { ...sys.discord, ...data.discord };
+        }
+        if (data.videoRec && typeof data.videoRec === 'object') {
+          sys.videoRec = { ...sys.videoRec, ...data.videoRec };
+        }
+        if (data.autoCapture && typeof data.autoCapture === 'object') {
+          sys.autoCapture = { ...sys.autoCapture, ...data.autoCapture };
+        }
         if (Array.isArray(data.recentGames)) sys.recentGames = data.recentGames;
         if (Array.isArray(data.recentCaptures)) sys.recentCaptures = data.recentCaptures;
         if (Array.isArray(data.pads)) sys.pads = data.pads;
@@ -352,18 +369,48 @@
     }, 35));
   }
 
+  function applyFpsOverlayState(res) {
+    if (!res || typeof res !== 'object') return;
+    sys.fpsOverlay = { ...sys.fpsOverlay, ...res };
+    if (typeof res.enabled === 'boolean') sys.fpsEnabled = res.enabled;
+  }
+
   async function triggerFpsOverlay() {
     if (!guideApi) return;
-    const hk = ((sys.config && sys.config.fpsHotkey) || 'ctrl+o').toUpperCase();
     try {
       const res = await guideApi.toggleFps();
-      if (res && typeof res.enabled === 'boolean') sys.fpsEnabled = res.enabled;
-      else sys.fpsEnabled = !sys.fpsEnabled;
+      applyFpsOverlayState(res);
       cue('open');
-      showToast(sys.fpsEnabled ? `FPS ativado (${hk})` : `FPS desativado (${hk})`);
+      showToast(sys.fpsEnabled ? `Overlay de desempenho: ${sys.fpsOverlay.levelLabel || 'Ativo'}` : 'Overlay de desempenho desativado');
       render();
     } catch {
-      showToast('Não foi possível enviar o atalho de FPS');
+      showToast('Não foi possível alternar o overlay de desempenho');
+    }
+  }
+
+  async function cycleFpsOverlayLevel() {
+    if (!guideApi || !guideApi.fpsCycleLevel) return;
+    try {
+      const res = await guideApi.fpsCycleLevel();
+      applyFpsOverlayState(res);
+      cue('tick', { dir: 1 });
+      showToast(`Overlay: ${sys.fpsOverlay.levelLabel || 'Desligado'}`);
+      render();
+    } catch {
+      showToast('Não foi possível alterar o modo do overlay');
+    }
+  }
+
+  async function cycleFpsOverlayPosition() {
+    if (!guideApi || !guideApi.fpsCyclePosition) return;
+    try {
+      const res = await guideApi.fpsCyclePosition();
+      applyFpsOverlayState(res);
+      cue('tick', { dir: 1 });
+      showToast(`Posição do overlay: ${sys.fpsOverlay.positionLabel || sys.fpsOverlay.position}`);
+      render();
+    } catch {
+      showToast('Não foi possível alterar a posição do overlay');
     }
   }
 
@@ -450,11 +497,12 @@
 
       if (cfg.kind === 'fps') {
         const on = !!sys.fpsEnabled;
+        const ovLbl = (sys.fpsOverlay && sys.fpsOverlay.levelLabel) || (on ? 'Ativo' : 'OFF');
         htmlParts.push(`
-          <div class="g-item fps-btn ${on ? 'fps-on' : 'fps-off'}${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem" aria-pressed="${on ? 'true' : 'false'}" title="Alternar contador de FPS (${esc(fpsHk)})">
+          <div class="g-item fps-btn ${on ? 'fps-on' : 'fps-off'}${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem" aria-pressed="${on ? 'true' : 'false'}" title="Alternar overlay nativo de desempenho">
             <svg class="fps-logo" viewBox="0 0 24 24" aria-hidden="true">${ICON.fps}</svg>
             <span class="fps-dot" aria-hidden="true"></span>
-            <span class="fps-state">${on ? 'ON' : 'OFF'}</span>
+            <span class="fps-state">${on ? esc(ovLbl) : 'OFF'}</span>
           </div>
         `);
         return;
@@ -1016,6 +1064,44 @@
           onChoose: () => { activeTab = 'settings'; openSubView('bluetooth'); }
         });
 
+        const dc = sys.discord || {};
+        const dcSub = !dc.enabled
+          ? 'Rich Presence desativado · Toque para ativar'
+          : !dc.hasClientId
+            ? 'Configure o Application ID em Música › Configurações'
+            : dc.connected
+              ? `${dc.user && (dc.user.globalName || dc.user.username) ? `@${dc.user.globalName || dc.user.username} · ` : ''}${(dc.activity && dc.activity.details) || 'Conectado'}`
+              : (dc.lastError || 'Discord fechado · Toque para reconectar');
+        addRow({
+          id: 'discord-quick-home',
+          icon: 'user',
+          label: 'Discord Rich Presence',
+          sub: dcSub,
+          badge: dc.connected ? 'Conectado' : (dc.enabled ? 'Aguardando' : 'OFF'),
+          badgeConn: !!dc.connected,
+          style: 'boxed',
+          onChoose: async () => {
+            if (!guideApi) return;
+            if (!dc.hasClientId) {
+              showToast('Informe o Discord Application ID em Música › Configurações');
+              return;
+            }
+            if (dc.enabled && !dc.connected && guideApi.discordReconnect) {
+              const r = await guideApi.discordReconnect();
+              if (r) sys.discord = { ...sys.discord, ...r };
+              showToast(sys.discord.connected ? 'Discord conectado!' : 'Tentando conectar ao Discord aberto no PC…');
+              render();
+              return;
+            }
+            if (guideApi.discordToggle) {
+              const r = await guideApi.discordToggle();
+              if (r) sys.discord = { ...sys.discord, ...r };
+              showToast(sys.discord.enabled ? 'Discord Rich Presence ativado' : 'Discord Rich Presence desativado');
+              render();
+            }
+          }
+        });
+
         if (sys.recentGames && sys.recentGames.length) {
           addLabel('Voltar a jogar');
           for (const g of sys.recentGames.slice(0, 4)) {
@@ -1333,65 +1419,98 @@
       });
 
     } else if (activeTab === 'captures') {
-      // ==================== CAPTURES TAB ====================
+      // ==================== CAPTURES TAB (Compact Armoury Crate grid) ====================
       $('bladeTitle').textContent = 'Capturas';
-      $('bladeSub').textContent = 'Screenshots e Clipes';
+      $('bladeSub').textContent = sys.videoRec && sys.videoRec.recording ? 'Gravando vídeo…' : 'Prints e Gravação';
 
-      addRow({
-        id: 'cap-now',
-        icon: 'shot',
-        label: 'Capturar tela agora',
-        sub: info.inGame ? `Salva na pasta de ${info.title || 'jogo atual'}` : 'Tira um print limpo em resolução cheia',
-        style: 'hero-pill',
-        onChoose: async () => {
-          if (!guideApi) { close('shot'); return; }
-          try {
-            const r = await guideApi.captureNow();
-            if (r && Array.isArray(r.recentCaptures)) sys.recentCaptures = r.recentCaptures;
-            showToast(r && r.ok ? 'Captura salva e organizada!' : 'Não foi possível capturar a tela');
-            cue('open');
+      const rec = sys.videoRec || {};
+      const ac = sys.autoCapture || {};
+      addTileGrid([
+        {
+          id: 'cap-now',
+          icon: 'shot',
+          label: 'Print',
+          stateText: 'Tela cheia',
+          title: 'Tirar print em resolução nativa (4K DPI-aware)',
+          onChoose: async () => {
+            if (!guideApi) { close('shot'); return; }
+            try {
+              const r = await guideApi.captureNow();
+              if (r && Array.isArray(r.recentCaptures)) sys.recentCaptures = r.recentCaptures;
+              showToast(r && r.ok ? 'Captura salva e organizada!' : 'Não foi possível capturar a tela');
+              cue('open');
+              render();
+            } catch {
+              showToast('Erro ao capturar a tela');
+            }
+          }
+        },
+        {
+          id: 'cap-rec',
+          icon: rec.recording ? 'pause' : 'tabCaptures',
+          label: rec.recording ? 'Parar vídeo' : 'Gravar vídeo',
+          stateText: rec.recording ? 'REC' : (rec.available ? 'MP4 60fps' : 'Instalar FFmpeg'),
+          active: !!rec.recording,
+          title: 'Gravar vídeo nativo com FFmpeg (NVENC)',
+          onChoose: async () => {
+            if (!guideApi || !guideApi.toggleRecord) return;
+            try {
+              const r = await guideApi.toggleRecord();
+              if (r && r.state) sys.videoRec = { ...sys.videoRec, ...r.state };
+              if (r && r.missingFfmpeg) {
+                showToast('FFmpeg não encontrado · abrindo página de download');
+                if (guideApi.openFfmpegDownload) guideApi.openFfmpegDownload().catch(() => {});
+              } else {
+                showToast(sys.videoRec.recording ? 'Gravação iniciada (MP4)' : 'Gravação salva na pasta de capturas!');
+              }
+              cue('open');
+              render();
+            } catch {
+              showToast('Erro ao acionar gravação de vídeo');
+            }
+          }
+        },
+        {
+          id: 'cap-auto',
+          icon: 'clock',
+          label: 'Auto-print',
+          stateText: ac.enabled ? `ON · ${ac.intervalMinutes || 30}m` : 'OFF',
+          active: !!ac.enabled,
+          title: 'Alternar captura automática periódica durante o jogo',
+          onChoose: async () => {
+            if (!guideApi || !guideApi.toggleAutoCapture) return;
+            const r = await guideApi.toggleAutoCapture();
+            if (r) sys.autoCapture = { enabled: !!r.enabled, intervalMinutes: r.intervalMinutes || 30 };
+            showToast(sys.autoCapture.enabled ? `Auto-print ativado (a cada ${sys.autoCapture.intervalMinutes} min)` : 'Auto-print desativado');
+            cue('tick', { dir: 1 });
             render();
-          } catch {
-            showToast('Erro ao capturar a tela');
           }
         }
-      });
+      ], 3);
 
-      addRow({
-        id: 'cap-fps',
-        icon: 'fps',
-        label: `Mostrar / Ocultar FPS (${fpsHk})`,
-        style: 'center-btn',
-        onChoose: () => triggerFpsOverlay()
-      });
-
-      addRow({
-        id: 'cap-org',
-        icon: 'folder',
-        label: 'Organizar capturas pendentes',
-        sub: 'Move novos vídeos/prints para as pastas dos jogos',
-        style: 'boxed',
-        onChoose: async () => {
-          if (!guideApi) return;
-          const r = await guideApi.organizeCaptures();
-          if (r && Array.isArray(r.recentCaptures)) sys.recentCaptures = r.recentCaptures;
-          const moved = (r && typeof r.moved === 'number') ? r.moved : 0;
-          showToast(moved > 0 ? `${moved} captura(s) organizada(s)!` : 'Tudo já está organizado!');
-          render();
+      const secondTiles = [
+        {
+          id: 'cap-org',
+          icon: 'folder',
+          label: 'Organizar',
+          stateText: 'Pendentes',
+          onChoose: async () => {
+            if (!guideApi) return;
+            const r = await guideApi.organizeCaptures();
+            if (r && Array.isArray(r.recentCaptures)) sys.recentCaptures = r.recentCaptures;
+            const moved = (r && typeof r.moved === 'number') ? r.moved : 0;
+            showToast(moved > 0 ? `${moved} captura(s) organizada(s)!` : 'Tudo já está organizado!');
+            render();
+          }
         }
-      });
-
+      ];
       if (!info.inGame) {
-        addRow({ id: 'cap-view', icon: 'tabCaptures', label: 'Ver capturas', sub: 'Abre as capturas no Perfil', chevron: true, style: 'boxed', onChoose: () => close('profile-captures') }); // [FORK]
-        addRow({
-          id: 'cap-open-full',
-          icon: 'tabCaptures',
-          label: 'Abrir Galeria Completa de Capturas',
-          chevron: true,
-          style: 'boxed',
-          onChoose: () => close('captures')
-        });
+        secondTiles.push(
+          { id: 'cap-view', icon: 'user', label: 'Ver capturas', stateText: 'No Perfil', onChoose: () => close('profile-captures') },
+          { id: 'cap-open-full', icon: 'tabCaptures', label: 'Galeria', stateText: 'Completa', onChoose: () => close('captures') }
+        );
       }
+      addTileGrid(secondTiles, secondTiles.length);
 
       if (sys.recentCaptures && sys.recentCaptures.length) {
         addLabel('Últimas capturas salvas');
@@ -1404,33 +1523,54 @@
       }
 
     } else if (activeTab === 'perf') {
-      // ==================== PERFORMANCE & FPS TAB ====================
+      // ==================== PERFORMANCE & FPS TAB (Compact Armoury Crate grid) ====================
       const pf = sys.perf || {};
       $('bladeTitle').textContent = 'Desempenho';
       $('bladeSub').textContent = pf.gpuName ? pf.gpuName.replace(/^NVIDIA GeForce /i, '') : 'Monitor do Sistema';
 
-      addRow({
-        id: 'perf-fps-btn', kind: 'fps',
-        onChoose: () => triggerFpsOverlay()
-      });
+      const ov = sys.fpsOverlay || {};
+      const posShort = { 'top-left': 'Sup. Esq', 'top-right': 'Sup. Dir', 'bottom-left': 'Inf. Esq', 'bottom-right': 'Inf. Dir' };
+      addTileGrid([
+        {
+          id: 'perf-fps-btn',
+          icon: 'fps',
+          label: 'Overlay FPS',
+          stateText: sys.fpsEnabled ? (ov.shortLabel || 'ON') : 'OFF',
+          active: !!sys.fpsEnabled,
+          title: 'Ligar ou desligar o overlay nativo de desempenho',
+          onChoose: () => triggerFpsOverlay()
+        },
+        {
+          id: 'perf-overlay-level',
+          icon: 'tabPerf',
+          label: 'Modo',
+          stateText: ov.levelLabel || 'Desligado',
+          active: !!sys.fpsEnabled,
+          title: 'Ciclar: Desligado · Só FPS · Compacto · Completo',
+          onChoose: () => cycleFpsOverlayLevel()
+        },
+        {
+          id: 'perf-overlay-pos',
+          icon: 'desktop',
+          label: 'Posição',
+          stateText: posShort[ov.position] || 'Sup. Esq',
+          title: 'Alternar o canto da tela',
+          onChoose: () => cycleFpsOverlayPosition()
+        }
+      ], 3);
 
-      // Cycle preset FPS hotkeys if user ever wants to change, keeping Ctrl+O first!
-      const presets = ['ctrl+o', 'alt+r', 'ctrl+shift+o', 'f12'];
       addRow({
-        id: 'perf-hotkey-cfg',
-        icon: 'kbd',
-        label: 'Atalho configurado do FPS',
-        sub: `Atual: ${fpsHk} (toque para alternar preset se precisar)`,
-        badge: fpsHk,
+        id: 'perf-open-logs',
+        icon: 'folder',
+        label: 'Pasta de logs de diagnóstico',
+        sub: 'Eventos e erros gravados em JSONL para análise',
+        chevron: true,
         style: 'boxed',
         onChoose: async () => {
-          if (!guideApi) return;
-          const cur = (sys.config.fpsHotkey || 'ctrl+o').toLowerCase();
-          const next = presets[(presets.indexOf(cur) + 1) % presets.length];
-          const r = await guideApi.setConfig({ fpsHotkey: next });
-          if (r && r.config) sys.config = r.config;
-          showToast(`Atalho de FPS: ${next.toUpperCase()}`);
-          render();
+          if (guideApi && guideApi.openLogsFolder) {
+            await guideApi.openLogsFolder();
+            showToast('Pasta de logs aberta');
+          }
         }
       });
 

@@ -50,6 +50,7 @@ function toElectronAccelerator(hotkey) {
 
 const DEFAULT_CONFIG = {
   fpsHotkey: 'ctrl+o',
+  fpsOverlayPosition: 'top-left',
   guideHotkey: 'Alt+G',
   autoPauseOnGuide: true,
   gamepadCursor: false,
@@ -249,7 +250,16 @@ public interface ISimpleAudioVolume {
   int GetMute(out bool pbMute);
 }
 
+[ComImport, Guid("4ce576fa-83dc-4F88-951c-9d0782b4e376")]
+public class UIHostNoLaunchComObject { }
+
+[Guid("37c994e7-432b-4834-a2f7-dce1f13b834b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ITipInvocation {
+  void Toggle(IntPtr hwnd);
+}
+
 public static class SysGuideNative {
+  [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
   [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT pvar);
   [DllImport("user32.dll")] static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
   [DllImport("user32.dll")] static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
@@ -325,6 +335,17 @@ public static class SysGuideNative {
 
   static ulong FtToU64(FILETIME ft) { return ((ulong)ft.dwHighDateTime << 32) | ft.dwLowDateTime; }
   static ulong prevIdle = 0, prevTotal = 0;
+
+  public static bool ToggleTouchKeyboard() {
+    try {
+      var tip = (ITipInvocation)new UIHostNoLaunchComObject();
+      tip.Toggle(GetDesktopWindow());
+      Marshal.ReleaseComObject(tip);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   public static int GetCpuPercent() {
     FILETIME idleFt, kernFt, userFt;
@@ -1423,6 +1444,21 @@ while ($true) {
         $ok = Send-ComboSpec ([string]$req.spec)
         $res = @{ ok = $ok; spec = [string]$req.spec }
       }
+      'touchKbd' {
+        $tabTip = 'C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe'
+        if (Test-Path -LiteralPath $tabTip) {
+          try { Start-Process -FilePath $tabTip -ErrorAction SilentlyContinue } catch {}
+          Start-Sleep -Milliseconds 160
+        }
+        $ok = [SysGuideNative]::ToggleTouchKeyboard()
+        if (-not $ok) {
+          $osk = 'C:\\Windows\\System32\\osk.exe'
+          if (Test-Path -LiteralPath $osk) {
+            try { Start-Process -FilePath $osk -ErrorAction SilentlyContinue; $ok = $true } catch {}
+          }
+        }
+        $res = @{ ok = $ok }
+      }
       default {
         $res = @{ ok = $false; error = "Unknown command: $cmd" }
       }
@@ -1470,8 +1506,12 @@ function createSystemGuideManager(opts = {}) {
 
   function normalizeConfig(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
+    const validPos = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+    const pos = typeof src.fpsOverlayPosition === 'string' && validPos.includes(src.fpsOverlayPosition)
+      ? src.fpsOverlayPosition : 'top-left';
     return {
       fpsHotkey: typeof src.fpsHotkey === 'string' && src.fpsHotkey.trim() ? src.fpsHotkey.trim().toLowerCase() : 'ctrl+o',
+      fpsOverlayPosition: pos,
       guideHotkey: normalizeGuideHotkey(src.guideHotkey),
       autoPauseOnGuide: src.autoPauseOnGuide !== false,
       gamepadCursor: !!src.gamepadCursor,
@@ -1803,21 +1843,20 @@ function createSystemGuideManager(opts = {}) {
     return { ...(res || { ok: false, spec }), enabled: fpsEnabled };
   }
 
-  function showTouchKeyboard() {
+  async function showTouchKeyboard() {
     if (process.platform !== 'win32') return { ok: false };
-    const candidates = [
-      'C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe',
-      'C:\\Windows\\System32\\osk.exe'
-    ];
-    for (const exe of candidates) {
-      if (fs.existsSync(exe)) {
-        try {
-          const p = spawn('explorer.exe', [exe], { detached: true, stdio: 'ignore', windowsHide: false });
-          p.on('error', () => {});
-          p.unref();
-          return { ok: true, exe };
-        } catch {}
-      }
+    try {
+      const r = await sendCmd('touchKbd', {}, 5000);
+      if (r && r.ok) return { ok: true, method: 'ITipInvocation' };
+    } catch {}
+    const osk = 'C:\\Windows\\System32\\osk.exe';
+    if (fs.existsSync(osk)) {
+      try {
+        const p = spawn('explorer.exe', [osk], { detached: true, stdio: 'ignore', windowsHide: false });
+        p.on('error', () => {});
+        p.unref();
+        return { ok: true, method: 'osk', exe: osk };
+      } catch {}
     }
     return { ok: false };
   }

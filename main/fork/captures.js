@@ -210,18 +210,42 @@ async function moveOrCopyFile(src, dest, move) {
   return fsx.copyVerified(src, dest);
 }
 
+// Builds the DPI-aware PowerShell script for full physical resolution screen capture
+// (fixes 1/4-screen crop on 4K TVs with 150%/200%/300% Windows DPI scaling).
+function buildCaptureScreenPsScript() {
+  return [
+    'Add-Type -TypeDefinition @"',
+    'using System;',
+    'using System.Runtime.InteropServices;',
+    'public static class OrbitalsDpiCapture {',
+    '  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);',
+    '  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();',
+    '  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);',
+    '  public static void EnableDpiAware() {',
+    '    try { if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return; } catch {}',
+    '    try { SetProcessDPIAware(); } catch {}',
+    '  }',
+    '}',
+    '"@;',
+    '[OrbitalsDpiCapture]::EnableDpiAware();',
+    'Add-Type -AssemblyName System.Drawing;',
+    '$x = [OrbitalsDpiCapture]::GetSystemMetrics(76);',
+    '$y = [OrbitalsDpiCapture]::GetSystemMetrics(77);',
+    '$w = [OrbitalsDpiCapture]::GetSystemMetrics(78);',
+    '$h = [OrbitalsDpiCapture]::GetSystemMetrics(79);',
+    'if ($w -le 0 -or $h -le 0) { $x = 0; $y = 0; $w = [OrbitalsDpiCapture]::GetSystemMetrics(0); $h = [OrbitalsDpiCapture]::GetSystemMetrics(1); }',
+    '$bmp = New-Object System.Drawing.Bitmap($w, $h);',
+    '$g = [System.Drawing.Graphics]::FromImage($bmp);',
+    '$g.CopyFromScreen($x, $y, 0, 0, $bmp.Size, [System.Drawing.CopyPixelOperation]::SourceCopy);',
+    '$bmp.Save($env:BX_SHOT_OUT, [System.Drawing.Imaging.ImageFormat]::Png);',
+    '$g.Dispose(); $bmp.Dispose();'
+  ].join('\n');
+}
+
 // The destination goes in through an environment variable: no quoting of user paths inside the script.
 async function captureScreenPng(destFile) {
   await fsp.mkdir(path.dirname(destFile), { recursive: true });
-  const ps = [
-    'Add-Type -AssemblyName System.Windows.Forms,System.Drawing;',
-    '$b = [System.Windows.Forms.SystemInformation]::VirtualScreen;',
-    '$bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height);',
-    '$g = [System.Drawing.Graphics]::FromImage($bmp);',
-    '$g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size);',
-    '$bmp.Save($env:BX_SHOT_OUT, [System.Drawing.Imaging.ImageFormat]::Png);',
-    '$g.Dispose(); $bmp.Dispose();'
-  ].join(' ');
+  const ps = buildCaptureScreenPsScript();
   await new Promise((resolve, reject) => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps],
       { windowsHide: true, timeout: 15000, env: { ...process.env, BX_SHOT_OUT: destFile } },
@@ -242,7 +266,7 @@ async function isStable(full, stat, now) {
 
 const fmtSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS }) {
+function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, diagnostics = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS }) {
   // Só o ambiente isolado pode expor esta pasta fictícia dentro dos próprios dados.
   // O caminho vem do processo, nunca da tela. As demais raízes mantêm a proteção normal.
   const seededRoot = process.env.ORBITALS_DATA_DIR &&
@@ -331,6 +355,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     cfg = next;
     invalidateGalleryCache();
     if (globalShortcutRef) applyHotkey(globalShortcutRef);
+    rearmAutoTimer();
     return cfg;
   }
 
@@ -823,6 +848,26 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     }
   }
 
+  function rearmAutoTimer() {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    if (!activeGame) return;
+    const c = getConfig();
+    if (c.autoCaptureEnabled && c.screenshotIntervalMinutes >= 1) {
+      const intervalMs = c.screenshotIntervalMinutes * 60000;
+      if (diagnostics) diagnostics.info('capture.auto.start', { game: activeGame.title, intervalMin: c.screenshotIntervalMinutes });
+      autoTimer = setInterval(() => {
+        if (!activeGame) return;
+        if (diagnostics) diagnostics.info('capture.auto.tick', { game: activeGame.title });
+        captureNow('periódico').catch(e => {
+          logf('periodic capture failed:', e.message);
+          if (diagnostics) diagnostics.error('capture.auto.error', e, { game: activeGame && activeGame.title });
+        });
+      }, intervalMs);
+      if (autoTimer.unref) autoTimer.unref();
+    }
+  }
+
   function onGameStarted(meta) {
     activeGame = {
       id: meta && meta.id || '',
@@ -830,15 +875,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
       systemId: meta && meta.systemId || '',
       startedAt: Date.now()
     };
-    clearInterval(autoTimer);
-    autoTimer = null;
-    const c = getConfig();
-    if (c.autoCaptureEnabled && c.screenshotIntervalMinutes >= 1) {
-      autoTimer = setInterval(() => {
-        if (!activeGame) return;
-        captureNow('periódico').catch(e => logf('periodic capture failed:', e.message));
-      }, c.screenshotIntervalMinutes * 60000);
-    }
+    rearmAutoTimer();
   }
 
   function onGameEnded() {
@@ -879,8 +916,8 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     onGameStarted,
     onGameEnded,
     dispose,
-    _internal: { extractPrefixAndDate, parseAliases, sanitizeFilename, formatPattern }
+    _internal: { extractPrefixAndDate, parseAliases, sanitizeFilename, formatPattern, buildCaptureScreenPsScript }
   };
 }
 
-module.exports = { createCapturesManager };
+module.exports = { createCapturesManager, buildCaptureScreenPsScript, captureScreenPng };

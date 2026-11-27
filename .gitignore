@@ -12,6 +12,7 @@
 !/main.js
 !/preload.js
 !/preload-home.js
+!/preload-perf-overlay.js
 !/preload-wum.js
 !/main/
 !/renderer/
