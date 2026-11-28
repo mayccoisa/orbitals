@@ -129,6 +129,47 @@ test('hub-sync: pushes incremental batches to /api/device/push, filters <5min no
   }
 });
 
+test('hub-sync: an empty library (not loaded yet at start-up) is never pushed and keeps the hashes', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meuhub-empty-'));
+  const calls = [];
+  try {
+    fs.writeFileSync(path.join(tmpDir, 'hub-hashes.json'), JSON.stringify({ 'pc:steam_1': 'abc' }));
+    const mgr = createHubSyncManager({
+      dataDir: tmpDir, autoImportPlaynite: false,
+      getShelves: () => [], getSessions: () => [], getCfg: () => ({}),
+      hardwareProbe: async () => ({}),
+      httpClient: async (url, opts) => { calls.push(url); return { status: 200, text: '{"ok":true}' }; }
+    });
+    mgr.saveConfig({ hubUrl: 'https://hub.example.workers.dev', hubKey: 'devkey_empty_1' });
+    const r = await mgr.pushNow({ origin: 'abertura' });
+    assert.equal(r.ok, false);
+    assert.equal(r.skipped, true);
+    assert.equal(calls.length, 0, 'nothing reaches the Hub');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmpDir, 'hub-hashes.json'), 'utf8')), { 'pc:steam_1': 'abc' });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('hub-sync: offline (test environment) never reaches the network, even with a real-looking key in the config', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meuhub-offline-'));
+  const calls = [];
+  try {
+    fs.writeFileSync(path.join(tmpDir, 'hub-config.json'), JSON.stringify({ hubUrl: 'https://hub.example.workers.dev', hubKey: 'copied_real_key_123', hubEnabled: true }));
+    const mgr = createHubSyncManager({
+      dataDir: tmpDir, autoImportPlaynite: false, offline: true,
+      getShelves: () => [{ id: 'pc', name: 'Steam', games: [{ id: 'pc:steam_1', title: 'Jogo', source: 'steam', installed: true }] }],
+      getSessions: () => [], getCfg: () => ({}), hardwareProbe: async () => ({}),
+      httpClient: async url => { calls.push(url); return { status: 200, text: '{"ok":true}' }; }
+    });
+    const r = await mgr.pushNow({ full: true, origin: 'abertura' });
+    assert.equal(r.ok, false);
+    assert.equal(calls.length, 0, 'the real http client is never called');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('hub-sync: mirrors Ludusavi mapping.yaml folders and Memory Card snapshots additively via WebDAV PUT', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meuhub-dav-'));
   const ludusaviDir = path.join(tmpDir, 'ludusavi');

@@ -384,10 +384,17 @@ function createHubSyncManager({
   getHistory = () => ({}),
   isGameRunning = () => false,
   hardwareProbe = null,
-  httpClient = httpRequestRaw,
+  httpClient: rawHttpClient = httpRequestRaw,
+  offline = false,
   onStateChanged = () => {},
   log = () => {}
 }) {
+  // [FORK] offline (test environment, ORBITALS_DATA_DIR): nothing ever leaves this PC, whatever key the config holds
+  // (dev-tema.bat / dev-capas.bat copy data\*.json, hub-config.json and its real key included). Every request of this
+  // module (the push and the WebDAV save mirror) goes through httpClient, so this is the one gate. (28/11/2026)
+  const httpClient = offline
+    ? async () => { throw new Error('Ambiente de teste: o Orbitals Cloud não envia nada (ORBITALS_DATA_DIR).'); }
+    : rawHttpClient;
   const cfgPath = path.join(dataDir, 'hub-config.json');
   const hashesPath = path.join(dataDir, 'hub-hashes.json');
   const mirrorStatePath = path.join(dataDir, 'hub-save-mirror.json');
@@ -761,11 +768,19 @@ function createHubSyncManager({
       return { ok: false, error: 'Cole a chave do aparelho antes de sincronizar.' };
     }
 
+    // [FORK] the library is not loaded yet (start-up push before the first scan): an empty push says
+    // "this PC has 0 games" in the final packet and forgets every hash, so the next start re-sends everything
+    // (seen every other start in hub-operations.log, 27-28/11/2026). Nothing is sent until there is a library.
+    const all = buildLibraryPayload();
+    if (!all.length) {
+      appendOpLog('HUB', `Envio (${origin}) adiado: a biblioteca ainda não carregou.`);
+      return { ok: false, skipped: true, error: 'A biblioteca ainda não carregou; o envio fica para depois.' };
+    }
+
     busyPush = true;
     emitState();
 
     try {
-      const all = buildLibraryPayload();
       const prevHashes = full ? {} : readJsonSafe(hashesPath, {});
       const nextHashes = {};
       const pending = [];
