@@ -795,7 +795,7 @@ async function buildLibrary() {
   if (steamGiven && !isMainSteam(steamGiven) && steamMain === undefined) { steamMain = null; try { const p = await findSteam(); if (p && steamRoot(p) && isMainSteam(steamRoot(p))) { steamMain = p; log('Steam: the folder set is a library; using Steam\'s own folder for the list of libraries'); } } catch {} }
   if (steamUp && cfg.steam.enabled && cfg.steam.path) {
     // Steam's own cached art first, then anything Boxshelf fetched from the Steam store for games Steam has no cover for
-    pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '' })).map(g => { const l = steamart.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(pccovers.cover(g.id) || g.art.front || l.front), hero: fileUrl(g.art.hero || l.hero) } }; }); // (beta.5: a cover chosen in the picker wins)
+    pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '' })).map(g => { const l = steamart.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(pccovers.cover(g.id) || g.art.front || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(g.art.hero || l.hero) } }; }); // (beta.5: a cover chosen in the picker wins)
   }
   // (beta.4) Epic's installs join the PC shelf; Quiver Launcher's apps and games added by hand get the Custom shelf. They
   // are PC games with a source (kind 'steam' keeps every shelf feature); covers come from the Steam app their title
@@ -812,7 +812,7 @@ async function buildLibrary() {
   // (Steam art by title only for Epic's store games: a recomp or a program added by hand often shares its name with an
   // unrelated Steam game, "Quarantine" got a puzzle game's cover; they keep the made-up case)
   const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? steamart.local(sid) : {};
-    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(sid ? { info: steamart.gameInfo(sid) } : {}), art: { front: fileUrl(pccovers.cover(g.id) || l.front), hero: fileUrl(l.hero), icon: g.icon || undefined } }; };
+    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(sid ? { info: steamart.gameInfo(sid) } : {}), art: { front: fileUrl(pccovers.cover(g.id) || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(l.hero), icon: g.icon || undefined } }; };
   // (beta.10) a game added by hand can be moved to the PC shelf (Settings → Custom games → the game → Shelf); (beta.14) or
   // to any console's shelf (one is made for it if that console has none); an id that isn't a console stays on Custom
   const { toPc, onCustom } = pcgames.placeCustom(shelves, mine, CONSOLES, pcGame);
@@ -833,7 +833,7 @@ async function buildLibrary() {
         added: g.added || 0, driveTag: g.driveTag || '', monitoredParent: g.monitoredParent || '',
         ...(sid ? { info: steamart.gameInfo(sid) } : {}),
         art: {
-          front: fileUrl(pccovers.cover(g.id) || folderCover || l.front),
+          front: fileUrl(pccovers.cover(g.id) || folderCover || l.front || fork.autoCover(g.id)), // [FORK] auto-art
           hero: fileUrl(l.hero),
           icon: fileUrl(ico) || undefined
         }
@@ -3206,6 +3206,7 @@ handle('history:clear', () => { const h = loadHistory(); for (const k of Object.
 // [FORK] ---------- the fork's IPC handlers live in main/fork/index.js ----------
 fork.init({
   getCoverOptions: game => pccovers.options(game), // [FORK] Shared Orbitals cover bank
+  cleanArtTitle: cleanLocalArtTitle, // [FORK] auto-art: o mesmo título limpo que a Steam usou
   getAchievements: queryGameAchievements, // [FORK]
   getRaShelfProgress: (systemId, titles) => ra.shelfProgress(systemId, titles), // [FORK]
   getSteamPath: () => (cfg && cfg.steam ? (steamMain || steamRoot(cfg.steam.path) || cfg.steam.path || '') : ''), // [FORK]
