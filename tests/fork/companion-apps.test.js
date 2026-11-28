@@ -187,3 +187,27 @@ describe('Companion apps detection, auto-config & 1-click installer (companion-a
     }
   });
 });
+
+describe('pauseAfterBackgroundLaunch (Pear resumes the last song on start)', () => {
+  const { pauseAfterBackgroundLaunch } = require('../../main/fork/companion-apps');
+  const clock = () => { let t = 0; return { now: () => t, sleep: async ms => { t += ms; } }; };
+
+  it('pauses once, the first time the API says it is playing', async () => {
+    const c = clock();
+    const seq = [null, { connected: false }, { connected: true, playback: { playing: false } }, { connected: true, playback: { playing: true } }];
+    let i = 0, pauses = 0;
+    const r = await pauseAfterBackgroundLaunch({ probeFn: async () => seq[Math.min(i++, seq.length - 1)], pauseFn: async () => { pauses++; }, ...c });
+    assert.equal(r.paused, true);
+    assert.equal(pauses, 1);
+    assert.equal(r.polls, 4);
+  });
+
+  it('gives up after maxMs when nothing plays, and survives a failing probe', async () => {
+    const c = clock();
+    let pauses = 0, calls = 0;
+    const r = await pauseAfterBackgroundLaunch({ probeFn: async () => { if (++calls === 1) throw new Error('ECONNREFUSED'); return { connected: true, playback: { playing: false } }; }, pauseFn: async () => { pauses++; }, intervalMs: 1000, maxMs: 5000, ...c });
+    assert.equal(r.paused, false);
+    assert.equal(pauses, 0);
+    assert.equal(r.polls, 5);
+  });
+});
