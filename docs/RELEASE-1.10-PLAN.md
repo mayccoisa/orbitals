@@ -35,5 +35,11 @@ Conflito esperado no merge: `feat/logs-diagnostico` reescreveu `stop()`/`dispose
 
 ## Release
 
-Só depois de todos os itens acima passarem e com o pedido do dono: merge da `release/1.10` na `main`, versão,
-notas e build.
+Plano original: só depois do teste conjunto. **Decisão do dono (28/11/2026): publicar já o que estava pronto** e
+testar tudo junto na versão publicada. Publicada como **v1.10.0** com logs, YouTube pausado, performance parada,
+travas do Orbitals Cloud e os planos de Jogos Locais e Orbitals Cloud. **Ficou de fora:** capas automáticas
+(`feat/capas-auto-pc`, sem commit; o commit precisa do aval do dono direto naquela sessão).
+
+Verificação antes de publicar, na `release/1.10` juntada: 193 de 193 testes (em série, como o CI);
+`medir.mjs --so parado`: parado 6,9% (ok), jogo 5,5% (acima da meta de 5%, base 8,1); saída pelo Guia com a
+trilha completa e `previous_session: clean`; `nao-regressao` 33 de 37, com as 4 falhas que já existem na `main`.

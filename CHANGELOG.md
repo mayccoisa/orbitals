@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.10.0] · 2026-11-28
+
+### Orbitals leve junto com os jogos, encerramento rastreável, música pausada ao abrir e Nuvem mais segura
+- **Muito mais leve com a prateleira parada (`renderer/fork/util/idle-fx.js`):** depois de 20 s sem mexer no controle, o halo que "respira", o fundo animado do tema e o spinner escondido da tela de carregamento param de redesenhar a tela; o primeiro botão traz tudo de volta. Prateleira parada: de ~1,2 núcleo de CPU para ~6%.
+- **Wii remote só quando existe (`wiimote-gate.js`):** o ajudante do Wii remote não fica mais procurando um controle a cada 2 s para sempre (~20% de um núcleo, inclusive durante os jogos). Ele só liga depois que o Windows já viu um Wii remote ou DolphinBar, e liga sozinho na primeira vez que um aparecer. Durante o jogo, o Orbitals agora gasta ~5% de um núcleo (antes, 13 a 27%).
+- **YouTube Music pausado ao abrir (`companion-apps.js`):** quando o Orbitals abre o YouTube Music na bandeja, a última música fica carregada e pausada em vez de começar a tocar sozinha. Se você já tinha aberto o YouTube Music, nada muda.
+- **Encerramento rastreável (`lifecycle-trace.js`):** "Fechar o Orbitals Game" grava no log quem pediu para sair, as janelas abertas, o tempo de cada etapa e os erros globais; se o app não terminar em 5 s, ele devolve a barra de tarefas e força a saída. Na abertura seguinte, o log diz como a sessão anterior terminou (normal, interrompida ou fechada à força).
+- **Nuvem mais segura (`hub-sync.js`):** o envio de abertura espera a biblioteca carregar (antes, uma abertura em cada duas mandava "0 jogos" e a seguinte reenviava a biblioteca inteira), e os ambientes de teste nunca enviam nada à sua nuvem.
+- **Medida de consumo parado (`scripts/perf/medir.mjs --so parado`):** a régua de performance passa a medir a CPU com a prateleira parada e durante o jogo, para nenhuma mudança futura voltar a pesar.
+
 ## [1.9.1] · 2026-11-27
 
 ### Replay 30s Automático, Conquistas Customizáveis estilo Playnite, Som Xbox, Guia Redesenhado, Música e Discord
