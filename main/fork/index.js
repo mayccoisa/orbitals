@@ -37,6 +37,7 @@ const { createCompanionInstaller } = require('./companion-apps');
 const { createPerfOverlay } = require('./perf-overlay');
 const { createDiscordHubManager } = require('./discord-hub');
 const { createDiagnosticsLogger } = require('./diagnostics');
+const { createLifecycleTrace } = require('./lifecycle-trace');
 const { createVideoRecorder } = require('./video-recorder');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
@@ -60,6 +61,7 @@ let companionInstaller = null;
 let perfOverlay = null;
 let discordHub = null;
 let diagnostics = null;
+let lifecycle = null;     // how the session started/ended, quit timing, global errors, quit watchdog
 let videoRecorder = null;
 let sessionCaptures = { count: 0, files: new Set(), lastThumb: '', thumbs: [] };
 let sessionActive = false;
@@ -1129,6 +1131,10 @@ function init(d) {
   const appVer = typeof d.app.getVersion === 'function' ? d.app.getVersion() : '';
   diagnostics = createDiagnosticsLogger({ dataDir, projectRoot: appRootDir, appVersion: appVer });
   diagnostics.info('app.init', { isPackaged: !!d.app.isPackaged, platform: process.platform });
+  if (lifecycle) lifecycle.dispose();
+  lifecycle = createLifecycleTrace({ app: d.app, diagnostics, dataDir, log: logf,
+    beforeForceExit: () => { if (d.padwatch && d.padwatch.taskbarSync) d.padwatch.taskbarSync(true); } }); // the watchdog gives the taskbar back
+  lifecycle.install();
   achievementToast = createAchievementToast({ getWindow: d.getWin, log: d.log });
   notifications = createNotificationsManager({
     dataDir,
@@ -1415,29 +1421,34 @@ function startup(globalShortcut) {
   }
 }
 
+// One step of the shutdown: timed in the diagnostics log (quit.step), and a failing step never stops the next one.
+function quitStep(name, fn) {
+  if (lifecycle) return lifecycle.timeStep(name, fn);
+  try { fn(); return true; } catch (e) { logf(name, 'failed:', e.message); return false; }
+}
 function stop() {
-  if (achievements) achievements.stop();
+  quitStep('stop.achievements', () => { if (achievements) achievements.stop(); });
   clearTimeout(achievementsSyncTimer);
   achievementsSyncTimer = null;
-  clearActiveSession();
+  quitStep('stop.activeSession', () => clearActiveSession());
   for (const t of startupTimers) clearTimeout(t);
   startupTimers = [];
-  try { if (consoleBoot) consoleBoot.onGameEnd().catch(() => {}); } catch { /* ignore */ }
-  try { if (hubSync) hubSync.stop(); } catch (e) { logf('hubSync stop failed:', e.message); }
-  try { if (steamDownloads) steamDownloads.stopWatching(); } catch (e) { logf('steamDownloads stop failed:', e.message); }
-  try { if (perfOverlay) perfOverlay.dispose(); } catch (e) { logf('perfOverlay stop failed:', e.message); }
-  try { if (discordHub) discordHub.dispose(); } catch (e) { logf('discordHub stop failed:', e.message); }
-  try { if (guide) guide.stop(); } catch (e) { logf('guide stop failed:', e.message); }
+  quitStep('stop.consoleBoot', () => { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot end failed:', e.message)); });
+  quitStep('stop.hubSync', () => { if (hubSync) hubSync.stop(); });
+  quitStep('stop.steamDownloads', () => { if (steamDownloads) steamDownloads.stopWatching(); });
+  quitStep('stop.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
+  quitStep('stop.discordHub', () => { if (discordHub) discordHub.dispose(); });
+  quitStep('stop.guide', () => { if (guide) guide.stop(); });
 }
 function dispose() {
-  if (achievementToast) achievementToast.dispose();
-  try { if (perfOverlay) perfOverlay.dispose(); } catch (e) { logf('perfOverlay dispose failed:', e.message); }
-  try { if (videoRecorder) videoRecorder.dispose(); } catch (e) { logf('videoRecorder dispose failed:', e.message); }
-  try { if (discordHub) discordHub.dispose(); } catch (e) { logf('discordHub dispose failed:', e.message); }
-  try { if (steamDownloads) steamDownloads.dispose(); } catch (e) { logf('steamDownloads dispose failed:', e.message); }
-  try { if (musicHub) musicHub.dispose(); } catch (e) { logf('musicHub dispose failed:', e.message); }
-  try { if (guide) guide.disposeHotkey(); } catch (e) { logf('guide hotkey dispose failed:', e.message); }
-  try { if (captures) captures.dispose(); } catch (e) { logf('captures dispose failed:', e.message); }
+  quitStep('dispose.achievementToast', () => { if (achievementToast) achievementToast.dispose(); });
+  quitStep('dispose.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
+  quitStep('dispose.videoRecorder', () => { if (videoRecorder) videoRecorder.dispose(); });
+  quitStep('dispose.discordHub', () => { if (discordHub) discordHub.dispose(); });
+  quitStep('dispose.steamDownloads', () => { if (steamDownloads) steamDownloads.dispose(); });
+  quitStep('dispose.musicHub', () => { if (musicHub) musicHub.dispose(); });
+  quitStep('dispose.guideHotkey', () => { if (guide) guide.disposeHotkey(); });
+  quitStep('dispose.captures', () => { if (captures) captures.dispose(); });
 }
 
 function enterDesktopMode(opts) {

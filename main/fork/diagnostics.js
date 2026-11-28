@@ -85,7 +85,7 @@ function createDiagnosticsLogger({ dataDir, projectRoot = '', appVersion = '' } 
     }).catch(() => {});
   }
 
-  function record(level, event, meta = {}) {
+  function record(level, event, meta = {}, opts = {}) {
     const lvl = ['info', 'warn', 'error'].includes(level) ? level : 'info';
     const entry = {
       ts: new Date().toISOString(),
@@ -96,9 +96,30 @@ function createDiagnosticsLogger({ dataDir, projectRoot = '', appVersion = '' } 
     };
     ring.push(entry);
     if (ring.length > RING_SIZE) ring.shift();
-    enqueueAppend(JSON.stringify(entry) + '\n');
+    const line = JSON.stringify(entry) + '\n';
+    if (opts.defer || opts.sync) {
+      if (deferred.length < MAX_DEFERRED) deferred.push(line);
+      if (opts.sync) flushSync();
+    } else enqueueAppend(line);
     return entry;
   }
+
+  // While the app quits, an asynchronous append is lost when the process ends (it never reaches the disk).
+  // So the quit trace is held in memory (recordDeferred) and written in one synchronous append by flushSync():
+  // at 'exit', by the quit watchdog, or by recordSync. Only for the shutdown: everywhere else use record().
+  const MAX_DEFERRED = 200;
+  const deferred = [];
+  function flushSync() {
+    if (!deferred.length) return;
+    const text = deferred.splice(0).join('');
+    for (const [dir, file] of [[userLogsDir, userLogFile], [projectLogsDir, projectLogFile]]) {
+      if (!file || (file === projectLogFile && path.resolve(projectLogFile) === path.resolve(userLogFile))) continue;
+      // the exit path must never throw; stderr is all that is left to tell
+      try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(file, text, 'utf8'); } catch (e) { console.error('[fork:diagnostics] sync append failed:', e.message); }
+    }
+  }
+  const recordSync = (level, event, meta) => record(level, event, meta, { sync: true });
+  const recordDeferred = (level, event, meta) => record(level, event, meta, { defer: true });
 
   const info = (event, meta) => record('info', event, meta);
   const warn = (event, meta) => record('warn', event, meta);
@@ -129,6 +150,9 @@ function createDiagnosticsLogger({ dataDir, projectRoot = '', appVersion = '' } 
 
   return {
     record,
+    recordSync,
+    recordDeferred,
+    flushSync,
     info,
     warn,
     error,
