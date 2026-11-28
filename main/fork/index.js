@@ -1278,6 +1278,11 @@ function init(d) {
   });
   hubSync = createHubSyncManager({
     dataDir,
+    // test environment (ORBITALS_DATA_DIR: medir.mjs, nao-regressao, dev-tema): never pick up the real Hub key from
+    // Playnite and never send anything, or every test run pushes fake libraries to the owner's real Hub as "PC"
+    // (seen 28/11/2026; dev-*.bat also copy data\hub-config.json with the real key)
+    autoImportPlaynite: !process.env.ORBITALS_DATA_DIR,
+    offline: !!process.env.ORBITALS_DATA_DIR,
     currentVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0',
     getShelves: () => (lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : [])),
     getCfg: () => (d.getCfg ? d.getCfg() : {}),
