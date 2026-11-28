@@ -3,6 +3,8 @@
 // plataforma; A numa lombada abre a grade daquela plataforma; A num jogo abre o perfil do jogo
 // (D11: nada aqui inicia jogo). Montada pela casca (console.js) na seção Biblioteca.
 (function (root) {
+  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const DAY = 86400000;
   const WINDOW_DAYS = 30;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -225,8 +227,9 @@
 
   function spinesHtml() {
     if (!st.groups.length) {
-      return `<div class="fkl-empty"><p class="fkl-lead">Nenhum jogo na biblioteca ainda.</p>
-        <button type="button" class="fkc-btn" data-empty-settings data-fx data-fx-group="content" data-fx-id="lib-empty" data-fx-default data-fx-hints="ok:Abrir Configurações">Abrir Configurações</button></div>`;
+      const settingsBtn = `<button type="button" class="fkc-btn" data-empty-settings data-fx data-fx-group="content" data-fx-id="lib-empty" data-fx-default data-fx-hints="ok:Abrir Configurações">Abrir Configurações</button>`;
+      return emptyUi({ icon: 'game', title: 'Nenhum jogo na biblioteca ainda', text: 'Adicione pastas de jogos e emuladores nas Configurações.', action: settingsBtn },
+        `<div class="fkl-empty"><p class="fkl-lead">Nenhum jogo na biblioteca ainda.</p>${settingsBtn}</div>`);
     }
     const flat = [];
     let allItem = null;
@@ -323,7 +326,7 @@
     const emptyText = isFavView ? 'Nenhum jogo marcado como favorito ainda.' : 'Nenhum jogo nesta plataforma.';
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:Trocar ordenação;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" title="Mudar ordenação (X)">Ordenar: ${esc(sortObj.label)}</button>`;
     return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${sortBtn}</div>
-      <div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}">${tiles || `<p class="fkl-lead">${emptyText}</p>`}</div>`;
+      <div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}">${tiles || emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? 'Nenhum favorito ainda' : 'Nenhum jogo aqui', text: emptyText }, `<p class="fkl-lead">${emptyText}</p>`)}</div>`;
   }
 
   // Capas geradas sob demanda só quando não há capa real prévia e o cartaz entra perto da tela.

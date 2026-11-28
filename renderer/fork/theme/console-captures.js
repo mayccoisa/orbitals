@@ -4,6 +4,8 @@
 // grade 16:9 (4 colunas em 1080p / 3 em 768p), Lightbox e Configurações nativos do Console.
 // Não registra keydown nem lê navigator.getGamepads: recebe ações via console.js.
 (function (root) {
+  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
@@ -591,11 +593,13 @@
             </button>`;
           }).join('')}
         </section>`
-      : `<div class="fkcap-empty">
+      : (st.loading
+        ? `<div class="fkcap-empty">
           <span class="fkcap-empty-ico">${ico('camera')}</span>
-          <h2>${st.loading ? 'Indexando suas capturas…' : 'Nenhuma captura encontrada'}</h2>
-          <p>${st.loading ? 'Lendo as pastas configuradas no Orbitals.' : 'Ajuste os filtros acima ou capture uma imagem agora.'}</p>
-        </div>`;
+          <h2>Indexando suas capturas…</h2>
+          <p>Lendo as pastas configuradas no Orbitals.</p>
+        </div>`
+        : emptyUi({ icon: 'camera', title: 'Nenhuma captura encontrada', text: 'Ajuste os filtros acima ou capture uma imagem agora.' }, '<div class="fkcap-empty"><h2>Nenhuma captura encontrada</h2></div>'));
 
     const startIdx = totalFiltered ? (page - 1) * PAGE_SIZE + 1 : 0;
     const endIdx = Math.min(totalFiltered, startIdx + items.length - 1);

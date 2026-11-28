@@ -3,6 +3,8 @@
 // Regra D11: nada aqui inicia jogo; selecionar um jogo na coleção abre o perfil do jogo.
 // Não registra keydown nem lê navigator.getGamepads: usa o focus-engine.
 (function (root) {
+  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = s => (root.FORK_ESC
     ? root.FORK_ESC(s)
     : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -136,7 +138,7 @@
       </div>`;
 
     if (!cols.length) {
-      return `${tabsBar}${toolbar}<p class="fkl-lead">Nenhuma coleção criada ainda. Selecione Nova coleção para começar ou escolha um modelo pronto.</p>`;
+      return `${tabsBar}${toolbar}${emptyUi({ icon: 'library', title: 'Nenhuma coleção ainda', text: 'Selecione Nova coleção para começar ou escolha um modelo pronto.' }, '<p class="fkl-lead">Nenhuma coleção criada ainda. Selecione Nova coleção para começar ou escolha um modelo pronto.</p>')}`;
     }
 
     const cards = cols.map((col, idx) => {
@@ -300,7 +302,7 @@
     const items = (st && st.gameList ? st.gameList : []).filter(e => !q || norm(e.game.title).includes(q));
     const sliced = items.slice(0, 120);
     if (!sliced.length) {
-      listEl.innerHTML = '<p class="fkl-lead">Nenhum jogo encontrado para este filtro.</p>';
+      listEl.innerHTML = emptyUi({ icon: 'search', title: 'Nenhum jogo encontrado', text: 'Nenhum jogo corresponde a este filtro.', compact: true }, '<p class="fkl-lead">Nenhum jogo encontrado para este filtro.</p>');
       return;
     }
 

@@ -205,13 +205,19 @@
       const total = activity && activity.totalSec || stat.totalSec || 0;
       const recent = activity && Array.isArray(activity.recentSessions) ? activity.recentSessions.slice(0, 4) : [];
       const sessionsCount = (activity && Number(activity.sessions)) || 0;
-      const ach = achievements && achievements.total ? `${achievements.earned || 0} de ${achievements.total}` : 'Sem conquistas nesta fonte';
+      const hasAch = !!(achievements && achievements.total);
+      const ach = hasAch ? `${achievements.earned || 0} de ${achievements.total}` : 'Sem conquistas nesta fonte';
       const count = (captures && (captures.totalFiltered || (Array.isArray(captures.items) ? captures.items.length : 0))) || 0;
       owner.el.querySelector('[data-journey]').innerHTML =
         `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('clock')}<span>Tempo de jogo</span></span><span class="fkg-big">${esc(fmtDuration(total))}</span></div>` +
         `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('calendar')}<span>Última sessão</span></span><span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span></div>`;
       const achTab = owner.el.querySelector('[data-gtab="achievements"]');
-      if (achTab) achTab.innerHTML = `${ico('trophy')}<span>Conquistas</span><span class="fkg-tab-summary">${esc(ach)}</span>`;
+      if (achTab) {
+        achTab.innerHTML = hasAch
+          ? `${ico('trophy')}<span>Conquistas</span><span class="fkg-tab-summary">${esc(ach)}</span>`
+          : `${ico('trophy')}<span>Conquistas</span><span class="fkg-tab-summary fkg-tab-none" title="${esc(ach)}">${ico('none')}</span>`;
+        achTab.setAttribute("aria-label", `Conquistas, ${ach}`);
+      }
       const actTab = owner.el.querySelector('[data-gtab="activity"]');
       if (actTab && sessionsCount > 0) actTab.innerHTML = `${ico('activity')}<span>Atividade</span><span class="fkg-tab-summary">${esc(String(sessionsCount))}</span>`;
       const capTab = owner.el.querySelector('[data-gtab="captures"]');

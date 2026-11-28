@@ -2,6 +2,8 @@
 // [FORK] Busca global do tema Console (camada do motor de foco acionada por Y, Lupa, / ou Ctrl+F).
 // Não registra keydown nem lê navigator.getGamepads: recebe ações do manager via focus-engine.
 (function (root) {
+  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const MAX_RESULTS = 48;
   const RECENT_LIMIT = 18;
   const ROWS = [
@@ -137,7 +139,9 @@
     const grid = st.el.querySelector('.fkc-search-grid');
     if (!grid) return;
     if (!st.results.length) {
-      grid.innerHTML = `<p class="fkc-search-empty">${query.trim() ? `Nenhum jogo chamado "${esc(query.trim())}" encontrado na biblioteca.` : 'Nenhum jogo na biblioteca ainda.'}</p>`;
+      const q = query.trim();
+      grid.innerHTML = emptyUi({ icon: 'search', title: q ? 'Nenhum resultado' : 'Nenhum jogo na biblioteca ainda', text: q ? `Nenhum jogo chamado "${q}" encontrado na biblioteca.` : 'Adicione jogos pelas Configurações.' },
+        `<p class="fkc-search-empty">${q ? `Nenhum jogo chamado "${esc(q)}" encontrado na biblioteca.` : 'Nenhum jogo na biblioteca ainda.'}</p>`);
       return;
     }
 

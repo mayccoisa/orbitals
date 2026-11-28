@@ -28,6 +28,32 @@
     search: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
   };
 
+  ICONS.bell = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+  ICONS.download = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>';
+  ICONS.none = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>';
+
+  // [FORK] Standard empty state of the Console theme: centered in the space left on the screen, a gamepad on an
+  // orbit (the Orbitals mark) with the context icon in a badge, a short title, one line of text and an optional
+  // action. Use it whenever a screen or tab has nothing to show; never a loose line under the tabs.
+  const EMPTY_ART = '<svg class="fkc-empty-svg" viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path class="fkc-empty-orbit" d="M6 62A74 26 0 0 1 154 62" stroke-width="1.4" stroke-dasharray="3 7"/>' +
+    '<circle class="fkc-empty-moon" cx="14" cy="50" r="3.2" fill="currentColor" stroke="none"/>' +
+    '<circle class="fkc-empty-moon" cx="142" cy="78" r="2.2" fill="currentColor" stroke="none"/>' +
+    '<path class="fkc-empty-pad" d="M54 38h52a20 20 0 0 1 19.6 16l4 21.5a12 12 0 0 1-20.8 9.8L99 75H61l-9.8 10.3a12 12 0 0 1-20.8-9.8l4-21.5A20 20 0 0 1 54 38z" stroke-width="2.6"/>' +
+    '<path class="fkc-empty-orbit" d="M154 62A74 26 0 0 1 6 62" stroke-width="1.4" stroke-dasharray="3 7"/>' +
+    '<path d="M60 52v13M53.5 58.5h13" stroke-width="2.6"/>' +
+    '<circle cx="99" cy="55" r="2.6" fill="currentColor" stroke="none"/><circle cx="107" cy="62" r="2.6" fill="currentColor" stroke="none"/>' +
+    '</svg>';
+  const escEmpty = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // compact: inside a panel, list or section (notifications, profile, filters), without taking half the screen.
+  function emptyState({ icon = '', title = '', text = '', action = '', compact = false } = {}) {
+    const badge = icon && ICONS[icon] ? `<span class="fkc-empty-badge">${ICONS[icon]}</span>` : '';
+    return `<div class="fkc-empty${compact ? ' is-compact' : ''}" role="status"><div class="fkc-empty-art" aria-hidden="true">${EMPTY_ART}${badge}</div>` +
+      (title ? `<p class="fkc-empty-title">${escEmpty(title)}</p>` : '') +
+      (text ? `<p class="fkc-empty-text">${escEmpty(text)}</p>` : '') +
+      (action ? `<div class="fkc-empty-acts">${action}</div>` : '') + '</div>';
+  }
+
   const LOGO_MAP = {
     switch: 'sw.png', sw: 'sw.png', nintendo_switch: 'sw.png',
     switch2: 'sw2.png', sw2: 'sw2.png',
@@ -770,7 +796,7 @@
   }
 
   root.FORK_CONSOLE = {
-    STOPS, PROFILE_TABS, ICONS, platLogo, glyph, setInputMode, detectPadStyle,
+    STOPS, PROFILE_TABS, ICONS, emptyState, platLogo, glyph, setInputMode, detectPadStyle,
     getInputMode: () => inputMode,
     mount, unmount, handle, openProfile, refreshLibrary,
     openSearch, openNews, openStore, openDownloads, openMusic, openLibraryPlatform, openSessionSummary,

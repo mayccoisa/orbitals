@@ -3,6 +3,8 @@
 // Mostra identidade do jogador, métricas da coleção, resumo interativo das abas e jogos mais jogados.
 // Não registra keydown nem lê navigator.getGamepads: recebe ações via console.js.
 (function (root) {
+  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const home = () => root.FORK_CONSOLE_HOME || null;
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
@@ -312,7 +314,8 @@
             <span class="fkp-last-when">${ico('calendar')}${esc(when)}</span>
           </button>`;
         }).join('')
-      : `<p class="fkp-muted">${rich ? `Nenhuma sessão registrada em ${curYear} ainda. Veja o histórico completo em Atividade.` : 'Carregando mais jogados do ano…'}</p>`;
+      : (rich ? emptyUi({ icon: 'clock', title: `Nada jogado em ${curYear} ainda`, text: 'Veja o histórico completo em Atividade.', compact: true }, `<p class="fkp-muted">Nenhuma sessão registrada em ${curYear} ainda.</p>`)
+        : '<p class="fkp-muted">Carregando mais jogados do ano…</p>');
 
     const recentSessionsHtml = recentSessions.length
       ? `<div class="fkp-sess-list">${recentSessions.map((s, i) => {
@@ -330,7 +333,8 @@
             <span class="fkp-sess-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span>
           </button>`;
         }).join('')}</div>`
-      : `<p class="fkp-muted">${rich ? 'Nenhuma sessão recente registrada ainda.' : 'Carregando últimas sessões…'}</p>`;
+      : (rich ? emptyUi({ icon: 'activity', title: 'Nenhuma sessão recente', text: 'Jogue pelo Orbitals para ver suas sessões aqui.', compact: true }, '<p class="fkp-muted">Nenhuma sessão recente registrada ainda.</p>')
+        : '<p class="fkp-muted">Carregando últimas sessões…</p>');
 
     st.topGames = topStats;
     st.recentSessions = recentSessions;

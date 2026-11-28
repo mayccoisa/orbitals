@@ -4,6 +4,8 @@
 // filtros em 1 linha navegáveis por controle, linhas enfileiradas em 4 colunas e Heroic Frame animado
 // para jogos 100% concluídos. Não lê keydown/gamepads diretamente: recebe ações via console.js.
 (function (root) {
+  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const safeUrl = u => (root.FORK_SAFE_URL ? root.FORK_SAFE_URL(u) : (/^(https:|bsfile:|data:image\/)/i.test(String(u || '').trim()) ? String(u).trim() : ''));
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
@@ -176,7 +178,7 @@
       const sub = el.querySelector('.fka-detail-head-copy p');
       if (!data || !Array.isArray(data.achievements) || !data.achievements.length) {
         if (sub) sub.textContent = `${item.provider || ''} · Sem detalhes disponíveis`;
-        if (body) body.innerHTML = '<p class="fka-muted">Nenhuma conquista registrada para este jogo.</p>';
+        if (body) body.innerHTML = emptyUi({ icon: 'trophy', title: 'Sem conquistas', text: 'Nenhuma conquista registrada para este jogo.', compact: true }, '<p class="fka-muted">Nenhuma conquista registrada para este jogo.</p>');
         return;
       }
       if (sub) sub.textContent = `${data.provider || ''} · ${data.earned} de ${data.total} conquistas (${data.percent}%)`;
@@ -367,12 +369,12 @@
             </span>
           </button>`;
         }).join('')
-      : `<div class="fka-empty">
-          <span class="fka-empty-ico">${ico('trophy')}</span>
-          <h2>${s.games ? 'Nenhum jogo corresponde aos filtros' : 'Nenhum jogo com conquistas ainda'}</h2>
-          <p>${s.games ? 'Ajuste o escopo, plataforma ou busca para ver outros jogos.' : 'Conecte suas fontes na biblioteca e sincronize as conquistas do Orbitals.'}</p>
-          ${!s.games ? `<button type="button" class="fkc-btn" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-empty-sync" data-fx-default data-fx-hints="ok:Sincronizar;back:Barra">Sincronizar da biblioteca</button>` : ''}
-        </div>`;
+      : emptyUi({
+        icon: 'trophy',
+        title: s.games ? 'Nenhum jogo corresponde aos filtros' : 'Nenhum jogo com conquistas ainda',
+        text: s.games ? 'Ajuste o escopo, plataforma ou busca para ver outros jogos.' : 'Conecte suas fontes na biblioteca e sincronize as conquistas do Orbitals.',
+        action: !s.games ? `<button type="button" class="fkc-btn" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-empty-sync" data-fx-default data-fx-hints="ok:Sincronizar;back:Barra">Sincronizar da biblioteca</button>` : ''
+      }, `<div class="fka-empty"><h2>${s.games ? 'Nenhum jogo corresponde aos filtros' : 'Nenhum jogo com conquistas ainda'}</h2></div>`);
 
     const pagerHtml = totalPages > 1
       ? `<div class="fka-pager">
