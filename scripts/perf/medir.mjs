@@ -121,9 +121,11 @@ async function fechar() {
 function subir(dados, extra = [], env = {}) {
   if (instancia) throw new Error('A rodada anterior ainda não foi encerrada.');
   const t0 = Date.now();
+  const appEnv = { ...process.env, ORBITALS_DATA_DIR: dados, ...env };
+  delete appEnv.ELECTRON_RUN_AS_NODE; // the gauge itself may run on Electron's Node; the app must not
   const processo = spawn(EXE, [...extra, '.', '--windowed', `--remote-debugging-port=${PORTA}`], {
     cwd: REPO, stdio: 'ignore', windowsHide: true,
-    env: { ...process.env, ORBITALS_DATA_DIR: dados, ...env },
+    env: appEnv,
   });
   const atual = instancia = { processo, terminou: false };
   processo.once('exit', () => { atual.terminou = true; });
