@@ -2,6 +2,12 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.11.0] · 2026-11-28
+
+### Capas automáticas para jogos de PC e Cofre de Saves reconhecendo os jogos da Steam
+- **Capas automáticas para jogos de PC sem capa (`auto-art.js`):** com a sua chave do SteamGridDB, o Orbitals busca sozinho, em segundo plano, a capa dos jogos de PC que ficaram sem arte (Steam pelo id da loja; Jogos Locais, Epic, GOG, Ubisoft, EA e Xbox pelo nome exato). Ele só preenche o que está vazio, nunca troca uma capa que você escolheu, pausa enquanto você joga e avisa na central quantas capas novas chegaram.
+- **Cofre de Saves reconhece os jogos da Steam (`ludusavi-manifest.js` + `savevault.js`):** os backups do SaveVault/Ludusavi de jogos da Steam agora aparecem como Steam mesmo quando o jogo não está instalado ou guarda o save fora da pasta da Steam. O Orbitals usa o id da Steam que o próprio Ludusavi já registra. Antes, a maioria desses backups aparecia como "PC".
+
 ## [1.10.0] · 2026-11-28
 
 ### Orbitals leve junto com os jogos, encerramento rastreável, música pausada ao abrir e Nuvem mais segura
