@@ -82,6 +82,22 @@
     return base;
   }
 
+  // [FORK] "Atualização disponível · 3.24 GB · agendada pela Steam para amanhã, 03:33"
+  function updateText(g) {
+    const parts = ['Atualização disponível'];
+    parts.push(g.bytesToDownload > 0 ? `${fmtBytes(g.bytesToDownload)} para baixar` : `Em disco: ${fmtBytes(g.sizeOnDisk)}`);
+    const when = Number(g.scheduledAutoUpdate) * 1000;
+    if (when > Date.now()) {
+      const d = new Date(when);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - today) / 86400000);
+      const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const day = days === 0 ? 'hoje' : days === 1 ? 'amanhã' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      parts.push(`agendada pela Steam para ${day}, ${hm}`);
+    }
+    return parts.join(' · ');
+  }
+
   function structureSig() {
     return JSON.stringify({
       tab: activeTab,
@@ -316,7 +332,7 @@
             ${coverImgHtml(g)}
             <div class="fkdl-info">
               <div class="fkdl-title">${esc(g.title)}</div>
-              <div class="fkdl-meta">Atualização disponível · Em disco: ${esc(fmtBytes(g.sizeOnDisk))}</div>
+              <div class="fkdl-meta">${esc(updateText(g))}</div>
             </div>
             <div class="fkdl-acts">
               <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="run" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-upd-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:Atualizar">Atualizar</button>

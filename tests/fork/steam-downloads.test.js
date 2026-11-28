@@ -21,6 +21,11 @@ test('classifyStateFlags interpreta corretamente flags da Steam e progresso', ()
   assert.deepEqual(classifyStateFlags(1026, 1000, 1000, 250, 1000), { state: 'staging', progressPct: 25 });
   assert.deepEqual(classifyStateFlags(258, 300, 1000, 0, 0), { state: 'paused', progressPct: 30 });
   assert.deepEqual(classifyStateFlags(1, 0, 0, 0, 0), { state: 'uninstalled', progressPct: 0 });
+  // update queued/scheduled by the Steam (flags 6, bytes pending, nothing received, no downloading folder): pending, not downloading
+  assert.equal(classifyStateFlags(6, 0, 3481352936, 0, 0).state, 'update_required');
+  // the same update once bytes start arriving, or with its downloading folder, is a download
+  assert.equal(classifyStateFlags(6, 1000, 3481352936, 0, 0).state, 'downloading');
+  assert.equal(classifyStateFlags(6, 0, 3481352936, 0, 0, true).state, 'downloading');
 });
 
 test('parseContentLogSpeed extrai a última taxa em Mbps e converte para MB/s', () => {
