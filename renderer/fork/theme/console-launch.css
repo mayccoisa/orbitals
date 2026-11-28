@@ -537,3 +537,10 @@ body.reduce-motion .launch.ready .fkcl-stage {
     transform: none !important;
   }
 }
+
+/* [FORK] Fora de um lançamento, o #launch fica montado com opacity 0 (upstream style.css:198), e o spinner e o
+   brilho deste palco animavam para sempre, invisíveis (~1 núcleo de CPU+GPU; docs/PERF-PARADO-PLAN.md, D1).
+   Só animam enquanto a tela de carregamento está à mostra: #app.launching (indo para o jogo) ou #app.returning. */
+#app:not(.launching):not(.returning) .fkcl-stage *,
+#app:not(.launching):not(.returning) .fkcl-stage *::before,
+#app:not(.launching):not(.returning) .fkcl-stage *::after { animation-play-state: paused !important; }
