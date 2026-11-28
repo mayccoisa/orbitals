@@ -14,6 +14,8 @@ window.Sound = (() => {
     // Aero (default): the PlayStation-menu idea — almost-pure high tones with a breath of air under them, soft
     // attacks instead of clicks, very little melody, and a long quiet room so each cue tails off into silence.
     aero:  { partials: [[1, 1, 1], [2, .12, .5], [3.01, .04, .35]], decay: .32, bright: 9000, noise: .06, thump: 1.0, verb: .7, scale: [0, 2, 4, 7, 9], root: 1174.66 /* D6 */, wave: 'sine', attack: .012, breath: .5 },
+    // Console (Xbox): crisp marimba-glass attack, fifth + octave sheen and a tight living-room body
+    xbox:  { partials: [[1, 1, 1], [1.5, .28, .45], [2, .24, .55], [3.01, .07, .28]], decay: .22, bright: 6800, noise: .045, thump: 1.05, verb: .42, scale: [0, 2, 4, 7, 9], root: 659.25 /* E5 */, wave: 'sine', attack: .004, breath: .12 },
     // Melody: a soft felt piano (slightly stretched partials like real strings, mellow hammer, no pitch thump).
     // Moving along the shelf plays the next note of a song; the other cues are built from the chord under it.
     melody: { partials: [[1, 1, 1], [2.002, .42, .62], [3.006, .15, .42], [4.012, .07, .3], [5.02, .035, .22], [6.03, .015, .18]], decay: .9, bright: 3400, noise: .035, thump: 1.0, verb: .5, scale: [0, 2, 4, 7, 9], root: 523.25 /* C5 */, wave: 'sine', attack: .003, breath: 0 },

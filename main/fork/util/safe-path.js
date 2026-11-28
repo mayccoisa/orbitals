@@ -38,6 +38,11 @@ function protectedAreas(appDataDir) {
   return { both, notWhole, home };
 }
 
+function resolveNativeRealpath(target) {
+  const abs = path.resolve(String(target || ''));
+  try { return fs.realpathSync.native(abs); } catch { return abs; }
+}
+
 // Folders the user may NOT pick as a capture/save root. A capture root becomes readable by the
 // renderer (bsfile) and its files deletable; a save root is swapped on restore.
 // Pictures\X or Videos\X are fine; a whole Documents/Desktop/profile, or a folder holding one, never.
@@ -49,19 +54,21 @@ function dangerousRootReason(dir, { appDataDir = '', kind = 'media' } = {}) {
   const raw = String(dir).trim();
   if (DEVICE_PREFIX.test(raw)) return 'Caminho de dispositivo (\\\\?\\ ou \\\\.\\) não é permitido.';
   if (!path.isAbsolute(raw) || !/^([a-zA-Z]:[\\/]|[\\/]{2}[^\\/?.][^\\/]*[\\/][^\\/]+)/.test(raw)) return 'Use um caminho completo (ex.: D:\\Capturas).';
-  // 8.3 names (C:\PROGRA~1) and junctions resolve to their real place before comparing
-  let abs = path.resolve(raw);
-  try { abs = fs.realpathSync.native(abs); } catch { /* not created yet: compare the name as typed */ }
+  // 8.3 names (C:\PROGRA~1, C:\Users\WEON-A~1) and junctions resolve to their real place before comparing
+  const abs = resolveNativeRealpath(raw);
   const withSep = (abs.endsWith(path.sep) ? abs : abs + path.sep).toLowerCase();
   if (path.parse(abs).root.toLowerCase() === withSep) return 'Não é permitido usar a raiz de um disco.';
-  const { both, notWhole } = protectedAreas(appDataDir);
+  const realAppData = appDataDir ? resolveNativeRealpath(appDataDir) : '';
+  const { both, notWhole } = protectedAreas(realAppData);
   const env = process.env;
-  const neverInside = kind === 'save' ? [env.SystemRoot || env.windir || 'C:\\Windows', appDataDir].filter(Boolean) : both;
-  const notWholeAll = kind === 'save' ? [...notWhole, ...both] : notWhole;
+  const neverInside = (kind === 'save' ? [env.SystemRoot || env.windir || 'C:\\Windows', realAppData] : both)
+    .filter(Boolean).map(resolveNativeRealpath);
+  const realBoth = both.map(resolveNativeRealpath);
+  const notWholeAll = (kind === 'save' ? [...notWhole, ...realBoth] : notWhole).map(resolveNativeRealpath);
   for (const b of neverInside) {
     if (isSameOrInside(abs, b)) return `Pasta do sistema/do app não permitida: ${b}`;
   }
-  for (const b of both) {
+  for (const b of realBoth) {
     if (isInside(b, abs)) return `Essa pasta contém uma pasta do sistema/do app (${b}). Escolha uma subpasta.`;
   }
   for (const b of notWholeAll) {

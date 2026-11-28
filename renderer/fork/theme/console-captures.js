@@ -298,6 +298,13 @@
     if (api && api.capturesGetConfig && !st.config) {
       try { st.config = (await api.capturesGetConfig()) || {}; } catch (e) { console.warn('[fork:console-captures] getConfig failed:', e.message); }
     }
+    let achCfg = {};
+    if (api && api.achievementsList) {
+      try {
+        const al = await api.achievementsList();
+        if (al && al.settings) achCfg = al.settings;
+      } catch (e) { console.warn('[fork:console-captures] achSettings load failed:', e.message); }
+    }
 
     const el = root.document.createElement('section');
     el.className = 'fkcap-cfg-layer';
@@ -405,7 +412,9 @@
               ${chk('fkCapMatchPref', 'Associar pelo prefixo do arquivo e apelidos', c.matchByPrefix !== false)}
               ${chk('fkCapMatchLib', 'Associar por título na biblioteca', c.matchByLibrary !== false)}
               ${chk('fkCapFallback', 'Usar prefixo limpo do arquivo como fallback', c.fallbackToFileName !== false)}
-              ${chk('fkCapAutoCap', 'Captura periódica automática enquanto joga', !!c.autoCaptureEnabled)}
+              ${chk('fkCapAutoCap', 'Auto-print periódico enquanto joga', !!c.autoCaptureEnabled)}
+              ${chk('fkCapAchShot', 'Print automático ao desbloquear conquista', !!achCfg.screenshotOnAchievement)}
+              ${chk('fkCapAchClip', 'Clipe dos últimos 30s ao desbloquear conquista', !!achCfg.clipOnAchievement)}
               ${chk('fkCapSub', 'Incluir subpastas na galeria', c.galleryIncludeSubfolders !== false)}
               ${chk('fkCapLog', 'Gravar histórico em captures.log', c.writeLog !== false)}
             </div>
@@ -509,6 +518,12 @@
           try {
             const res = await api.capturesSaveConfig(patch);
             st.config = (res && res.config) || patch;
+            if (api.achievementsSaveSettings) {
+              await api.achievementsSaveSettings({
+                screenshotOnAchievement: chkVal('#fkCapAchShot'),
+                clipOnAchievement: chkVal('#fkCapAchClip')
+              }).catch(() => {});
+            }
             closeConfig(true);
             showToast('Configurações de captura salvas.');
             refresh(true);

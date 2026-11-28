@@ -90,7 +90,10 @@ function createMusicHubManager(opts = {}) {
   const onChanged = typeof opts.onChanged === 'function' ? opts.onChanged : () => {};
 
   const configFile = path.join(dataDir, 'music-hub.json');
+  const historyFile = path.join(dataDir, 'music-history.json');
 
+  let history = { recent: [], favorites: [] };
+  let lastHistKey = '';
   let store = {
     spotifyClientId: '',
     tokensEnc: '',
@@ -106,6 +109,100 @@ function createMusicHubManager(opts = {}) {
   let authServer = null;
   let authTimeout = null;
   let authPending = false;
+
+  function loadHistorySync() {
+    try {
+      const h = JSON.parse(fs.readFileSync(historyFile, 'utf8'));
+      if (h && typeof h === 'object') {
+        if (Array.isArray(h.recent)) history.recent = h.recent.slice(0, 24);
+        if (Array.isArray(h.favorites)) history.favorites = h.favorites.slice(0, 40);
+      }
+    } catch (e) {
+      if (e && e.code !== 'ENOENT') log('[fork:music] history load failed:', e.message);
+    }
+  }
+  loadHistorySync();
+
+  async function persistHistoryAsync() {
+    try {
+      await fsp.mkdir(path.dirname(historyFile), { recursive: true });
+      const tmp = `${historyFile}.tmp`;
+      await fsp.writeFile(tmp, JSON.stringify(history, null, 2), 'utf8');
+      await fsp.rename(tmp, historyFile);
+    } catch (e) {
+      log('[fork:music] history save failed:', e.message);
+    }
+  }
+
+  function recordPlayback(pb) {
+    if (!pb || !pb.videoId || !pb.title) return;
+    const key = `${pb.videoId}|${pb.liked ? 1 : 0}|${pb.title}|${pb.album || ''}`;
+    if (key === lastHistKey) return;
+    lastHistKey = key;
+    const entry = {
+      videoId: String(pb.videoId),
+      title: String(pb.title),
+      artist: String(pb.artist || ''),
+      album: String(pb.album || ''),
+      cover: String(pb.cover || ''),
+      durationMs: Number(pb.durationMs) || 0,
+      playedAt: Date.now()
+    };
+    history.recent = [entry, ...history.recent.filter(x => x && x.videoId !== entry.videoId)].slice(0, 24);
+    if (pb.liked === true) {
+      history.favorites = [entry, ...history.favorites.filter(x => x && x.videoId !== entry.videoId)].slice(0, 40);
+    }
+    persistHistoryAsync();
+  }
+
+  function buildAlbumsList(queue = []) {
+    const map = new Map();
+    const feed = [...history.recent, ...history.favorites, ...(Array.isArray(queue) ? queue : [])];
+    for (const item of feed) {
+      if (!item || !item.videoId) continue;
+      const albumName = String(item.album || '').trim() || String(item.artist || '').trim();
+      if (!albumName) continue;
+      const k = albumName.toLowerCase();
+      if (!map.has(k)) {
+        map.set(k, {
+          title: albumName,
+          artist: String(item.artist || ''),
+          cover: String(item.cover || ''),
+          videoId: String(item.videoId),
+          count: 1
+        });
+      } else {
+        const cur = map.get(k);
+        cur.count += 1;
+        if (!cur.cover && item.cover) cur.cover = String(item.cover);
+      }
+      if (map.size >= 10) break;
+    }
+    return [...map.values()];
+  }
+
+  async function ytLocalOverviewWrapped() {
+    const ov = await ytLocal.getOverview();
+    if (ov && ov.connected && ov.playback) recordPlayback(ov.playback);
+    return ov;
+  }
+
+  async function getGuideMusicData({ pearInstalled = false } = {}) {
+    const ov = await ytLocalOverviewWrapped();
+    const queue = Array.isArray(ov.queue) ? ov.queue : [];
+    return {
+      connected: !!ov.connected,
+      needsAuth: !!ov.needsAuth,
+      provider: ov.provider || 'none',
+      providerLabel: ov.providerLabel || '',
+      pearInstalled: !!pearInstalled,
+      playback: ov.playback || null,
+      queue: queue.slice(0, 15),
+      recent: history.recent.slice(0, 12),
+      favorites: history.favorites.slice(0, 12),
+      albums: buildAlbumsList(queue)
+    };
+  }
 
   function encryptJson(obj) {
     const raw = JSON.stringify(obj || {});
@@ -655,7 +752,8 @@ function createMusicHubManager(opts = {}) {
     ytHide,
     ytNav,
     ytDestroy,
-    ytLocalOverview: () => ytLocal.getOverview(),
+    ytLocalOverview: ytLocalOverviewWrapped,
+    getGuideMusicData,
     ytLocalPair: () => ytLocal.pair(),
     ytLocalSearch: q => ytLocal.search(q),
     ytLocalControl: o => ytLocal.control(o),

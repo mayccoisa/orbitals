@@ -25,6 +25,7 @@ const SOURCE_ALLOW_FILES = [
   'main.js',
   'preload.js',
   'preload-home.js',
+  'preload-perf-overlay.js',
   'preload-wum.js',
   'package.json',
   'package-lock.json',

@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.9.1] · 2026-11-27
+
+### Replay 30s Automático, Conquistas Customizáveis estilo Playnite, Som Xbox, Guia Redesenhado, Música e Discord
+- **FFmpeg automático e Buffer rotativo de 30s (`video-recorder.js`):** provisionamento silencioso do `ffmpeg.exe` em segundo plano (zero download manual no navegador) + gravação em anel dos últimos 30 segundos (`Buffer 30s` e `Salvar últimos 30s` em MP4 sem re-codificar no Guia).
+- **Conquistas estilo Playnite + Toast sempre sobre jogos (`achievements.js` + `achievement-toast.js` + `toast.js`):** customização individual por raridade (`Comum`, `Incomum`, `Rara`, `Ultra Rara` e `Platina`) para cor, estilo (`Playnite`, `Xbox`, `Glass` Obsidian ou `Compacto`) e som próprio, pacote de som Xbox sintetizado, reforço `AlwaysOnTop` / `visibleOnFullScreen` sobre jogos em tela cheia e opções de **Print automático** / **Clipe de 30s ao desbloquear conquista** unificadas em **Configurações**.
+- **Tema de som estilo Xbox (`sound.js` + `settings.js`):** nova voz de navegação **Console (Xbox)** disponível em **Configurações → Sons**.
+- **YouTube Music / Pear Desktop integrado (`companion-apps.js` + `music-hub.js` + `home.js`):** instalador em 1 clique, inicialização automática em segundo plano (`--start-in-tray`), nova aba dedicada **Música** no Guia com **Fila**, **Recentes**, **Favoritas** e **Álbuns**, capa real do álbum no widget da aba **Início** e palco em 2 colunas no Hub.
+- **Discord integrado (`discord-hub.js` + `home.js`):** logo oficial do Discord, controles rápidos no Guia (mic, volume/mute por app, status e abrir app) e acesso ao Discord Web embutido no Hub.
+- **Guia do Sistema redesenhado (`home.js` + `home.css`):** barra com 6 abas em paleta Console Obsidian, controles de mídia exibidos somente em **Início** e **Música**, aba **Capturas e Vídeo** focada em ações rápidas e atalho **Alternar para Modo Janela / Tela Cheia** em **Configurações**.
+- **Correções gerais e empacotamento (`perf-overlay.js`, `system-guide.js`, `steam-downloads.js`, `safe-path.js`, `fork-release.js`):** correções no Overlay FPS (incluindo `preload-perf-overlay.js` no pacote de release), Teclado Virtual Win11, isolamento do badge de Downloads da Steam, modal de Resumo Pós-Sessão e suporte a caminhos curtos 8.3 no Windows.
+
 ## [1.9.0] · 2026-11-26
 
 ### Overlay Nativo de Desempenho, YouTube Music Local, Discord Rich Presence, Gravação FFmpeg, Prints 4K e Guia Compacto

@@ -168,6 +168,14 @@ test('ytmusic-local valida URLs apenas em localhost, normaliza Pear/YTMDesktop e
     await assert.rejects(() => mgr.setYtLocalConfig({ url: 'https://evil.com:26538' }), /127\.0\.0\.1/);
     assert.ok(calls.some(c => c.url.endsWith('/api/v1/next') && c.method === 'POST'));
     assert.ok(calls.some(c => c.url.endsWith('/api/v1/queue') && c.method === 'PATCH'));
+
+    // Histórico (Recentes, Favoritas e Álbuns) para a aba Música do Guia
+    const gData = await mgr.getGuideMusicData({ pearInstalled: true });
+    assert.equal(gData.connected, true);
+    assert.equal(gData.pearInstalled, true);
+    assert.equal(gData.recent.length, 1);
+    assert.equal(gData.recent[0].videoId, 'vid123456');
+    assert.ok(gData.albums.length >= 1);
   } finally {
     mgr.dispose();
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}

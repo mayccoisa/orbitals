@@ -107,6 +107,7 @@ window.FORK_CAPTURES = (() => {
     pageSize: 36,
     gallery: null,
     config: null,
+    achSettings: null,
     logs: [],
     loading: false
   };
@@ -120,8 +121,9 @@ window.FORK_CAPTURES = (() => {
     if (!f || !f.capturesGetConfig) return;
     state.loading = true;
     try {
-      const [cfg, gal, logsRes] = await Promise.all([
+      const [cfg, achRes, gal, logsRes] = await Promise.all([
         (needConfig || !state.config) ? f.capturesGetConfig() : Promise.resolve(state.config),
+        (needConfig || !state.achSettings) && f.achievementsList ? f.achievementsList().catch(() => null) : Promise.resolve(null),
         f.capturesGallery({
           game: state.filterGame,
           kind: state.filterKind,
@@ -133,6 +135,7 @@ window.FORK_CAPTURES = (() => {
         (state.subTab === 'config' && state.cfgView === 'logs') ? f.capturesLogs() : Promise.resolve(null)
       ]);
       state.config = cfg || {};
+      if (achRes && achRes.settings) state.achSettings = achRes.settings;
       if (gal) {
         state.gallery = gal;
         state.page = gal.page || 1;
@@ -463,7 +466,9 @@ window.FORK_CAPTURES = (() => {
             ${chk('capMatchPref', 'Associar pelo prefixo do arquivo + apelidos', c.matchByPrefix !== false)}
             ${chk('capMatchLib', 'Associar por título na biblioteca', c.matchByLibrary !== false)}
             ${chk('capFallback', 'Usar prefixo limpo do arquivo como fallback', c.fallbackToFileName !== false)}
-            ${chk('capAutoCap', 'Captura automática periódica enquanto joga', !!c.autoCaptureEnabled)}
+            ${chk('capAutoCap', 'Auto-print periódico enquanto joga', !!c.autoCaptureEnabled)}
+            ${chk('capAchShot', 'Print automático ao desbloquear conquista', !!(state.achSettings && state.achSettings.screenshotOnAchievement))}
+            ${chk('capAchClip', 'Clipe dos últimos 30s ao desbloquear conquista', !!(state.achSettings && state.achSettings.clipOnAchievement))}
             ${chk('capSub', 'Incluir subpastas na galeria', c.galleryIncludeSubfolders !== false)}
             ${chk('capLog', 'Gravar histórico em captures.log', c.writeLog !== false)}
           </div>
@@ -648,6 +653,14 @@ window.FORK_CAPTURES = (() => {
           let res;
           try {
             res = await f.capturesSaveConfig(patch);
+            if (f.achievementsSaveSettings) {
+              const achPatch = {
+                screenshotOnAchievement: !!container.querySelector('#capAchShot').checked,
+                clipOnAchievement: !!container.querySelector('#capAchClip').checked
+              };
+              const savedAch = await f.achievementsSaveSettings(achPatch).catch(() => null);
+              if (savedAch) state.achSettings = savedAch;
+            }
           } catch (e) {
             showToast((e && e.message) || 'Não foi possível salvar as configurações.'); // e.g. a drive root as destination
             return undefined;

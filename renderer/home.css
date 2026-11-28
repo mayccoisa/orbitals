@@ -1,16 +1,16 @@
-/* [FORK] Meu Hub Guide Overlay — Xbox PC / Compact Guide Aesthetic */
+/* [FORK] Orbitals Guide Overlay — Console Obsidian Aesthetic (aligned with guia.md) */
 :root {
-  --bg-card: rgba(27, 31, 39, 0.98);
-  --bg-tab: rgba(34, 39, 49, 0.96);
-  --bg-row: rgba(255, 255, 255, 0.055);
-  --bg-row-hover: rgba(255, 255, 255, 0.09);
-  --ink: #f3f5fb;
-  --dim: rgba(243, 245, 251, 0.62);
-  --muted: rgba(243, 245, 251, 0.42);
-  --line: rgba(255, 255, 255, 0.09);
-  --accent: #38bdf8;
-  --accent-green: #22c55e;
-  --danger: #ef4444;
+  --bg-card: rgba(14, 15, 19, 0.96);
+  --bg-tab: rgba(22, 24, 30, 0.94);
+  --bg-row: rgba(243, 239, 232, 0.048);
+  --bg-row-hover: rgba(243, 239, 232, 0.088);
+  --ink: #f3efe8;
+  --dim: rgba(243, 239, 232, 0.68);
+  --muted: rgba(243, 239, 232, 0.44);
+  --line: rgba(243, 239, 232, 0.09);
+  --accent: #f3efe8;
+  --accent-green: #4ade80;
+  --danger: #f87171;
   --ui: 'Mona Sans', system-ui, 'Segoe UI', sans-serif;
 }
 
@@ -44,7 +44,7 @@ body.open .dim { opacity: 1; }
   left: 26px;
   top: 22px;
   bottom: 22px;
-  width: min(432px, 92vw);
+  width: min(452px, 92vw);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -65,20 +65,20 @@ body.in-ach .guide-shell {
 .guide-tabs-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: none;
 }
 
 .bumper-pill {
   font: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--dim);
   background: rgba(24, 28, 36, 0.92);
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 6px 9px;
+  padding: 5px 7px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
   transition: background 0.15s, color 0.15s;
 }
@@ -87,13 +87,13 @@ body.in-ach .guide-shell {
 .guide-tabs {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
 }
 
 .gtab {
-  width: 46px;
-  height: 46px;
-  border-radius: 11px;
+  width: 39px;
+  height: 39px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: var(--bg-tab);
   color: rgba(243, 245, 251, 0.82);
@@ -104,17 +104,17 @@ body.in-ach .guide-shell {
   transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
 }
 .gtab svg {
-  width: 22px;
-  height: 22px;
+  width: 19px;
+  height: 19px;
 }
 .gtab:hover {
   background: rgba(52, 58, 72, 0.98);
   color: #fff;
 }
 .gtab.active {
-  background: #f3f5fb;
-  color: #12151c;
-  border-color: #ffffff;
+  background: #f3efe8;
+  color: #14151a;
+  border-color: #f3efe8;
   transform: translateY(-1px);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
 }
@@ -320,6 +320,9 @@ body.in-ach .guide-shell {
   gap: 8px;
   flex: none;
 }
+.g-tile-grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .g-tile-grid.cols-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -331,41 +334,41 @@ body.in-ach .guide-shell {
   justify-content: center;
   align-items: center;
   text-align: center;
-  gap: 5px;
-  padding: 12px 8px;
-  min-height: 82px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  gap: 4px;
+  padding: 9px 7px;
+  min-height: 62px;
+  border-radius: 11px;
+  background: rgba(243, 239, 232, 0.048);
+  border: 1px solid rgba(243, 239, 232, 0.09);
 }
 .g-item.g-tile.is-on {
-  background: rgba(34, 197, 94, 0.16);
-  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.14);
+  border-color: rgba(74, 222, 128, 0.42);
 }
 .g-item.g-tile.is-on .g-tile-ico,
 .g-item.g-tile.is-on .g-tile-state {
   color: #4ade80;
 }
 .g-item.g-tile.is-off .g-tile-state {
-  color: rgba(255, 255, 255, 0.46);
+  color: rgba(243, 239, 232, 0.48);
 }
 .g-item.g-tile .g-tile-ico {
-  width: 24px;
-  height: 24px;
+  width: 19px;
+  height: 19px;
   flex: none;
-  opacity: 0.95;
+  opacity: 0.92;
 }
 .g-item.g-tile .g-tile-state {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 10.5px;
+  font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--accent);
+  color: rgba(243, 239, 232, 0.72);
   line-height: 1.1;
 }
 .g-item.g-tile .g-tile-lbl {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.2;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -374,19 +377,40 @@ body.in-ach .guide-shell {
   overflow-wrap: anywhere;
 }
 .g-item.g-tile.sel .g-tile-state {
+  color: rgba(20, 21, 26, 0.72);
+}
+.g-item.g-tile.is-on.sel .g-tile-state {
   color: #15803d;
 }
 .g-item.g-tile.is-off.sel .g-tile-state {
-  color: rgba(16, 19, 26, 0.62);
+  color: rgba(20, 21, 26, 0.58);
 }
+
+/* Compact 2-column Mini Cards (Bluetooth / Discord / Profile / Power / Quick Links) */
+.g-item.g-mini {
+  padding: 9px 11px;
+  min-height: 52px;
+  gap: 10px;
+  border-radius: 11px;
+  background: var(--bg-row);
+  border: 1px solid var(--line);
+}
+.g-item.g-mini svg.g-ico { width: 17px; height: 17px; opacity: 0.9; }
+.g-item.g-mini .g-lbl { font-size: 13px; font-weight: 600; }
+.g-item.g-mini .g-sub { font-size: 11px; }
+.g-item.g-mini.is-on {
+  border-color: rgba(74, 222, 128, 0.35);
+}
+.g-item.g-mini.is-on .g-sub { color: #86efac; }
+.g-item.g-mini.sel .g-sub { color: rgba(20, 21, 26, 0.68); }
 .g-item:hover {
   background: var(--bg-row-hover);
 }
 .g-item.sel {
-  background: #f3f5fb !important;
-  color: #10131a !important;
-  border-color: #ffffff !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  background: #f3efe8 !important;
+  color: #14151a !important;
+  border-color: #f3efe8 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
 }
 .g-item.danger.sel {
   background: #fee2e2 !important;
@@ -434,19 +458,19 @@ body.in-ach .guide-shell {
 .g-item .g-badge {
   margin-left: auto;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 3px 8px;
   border-radius: 99px;
-  background: rgba(56, 189, 248, 0.16);
-  color: var(--accent);
+  background: rgba(243, 239, 232, 0.11);
+  color: var(--ink);
 }
 .g-item .g-badge.conn {
-  background: rgba(34, 197, 94, 0.18);
+  background: rgba(74, 222, 128, 0.16);
   color: #4ade80;
 }
 .g-item.sel .g-badge {
-  background: rgba(16, 19, 26, 0.12);
-  color: #10131a;
+  background: rgba(20, 21, 26, 0.14);
+  color: #14151a;
 }
 
 /* Hold-to-confirm bar */
@@ -484,61 +508,61 @@ body.in-ach .guide-shell {
   transition: transform 0.16s ease, background 0.16s ease;
 }
 .g-switch.on {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-green);
+  border-color: var(--accent-green);
 }
 .g-switch.on::after {
   transform: translateX(19px);
   background: #0b111b;
 }
 .g-item.sel .g-switch:not(.on) {
-  border-color: rgba(16, 19, 26, 0.55);
+  border-color: rgba(20, 21, 26, 0.55);
 }
 .g-item.sel .g-switch:not(.on)::after {
-  background: #10131a;
+  background: #14151a;
 }
 .g-item.sel .g-switch.on {
-  background: #0284c7;
-  border-color: #0284c7;
+  background: #16a34a;
+  border-color: #16a34a;
 }
 .g-item.sel .g-switch.on::after {
   background: #ffffff;
 }
 
-/* ---------- Volume Slider Row (Exact Xbox Screenshot Style) ---------- */
+/* ---------- Volume Slider Row (Compact Console Obsidian) ---------- */
 .vol-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid transparent;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 11px;
+  background: var(--bg-row);
+  border: 1px solid rgba(243, 239, 232, 0.08);
 }
 .vol-row.sel {
-  background: rgba(255, 255, 255, 0.11) !important;
+  background: rgba(243, 239, 232, 0.11) !important;
   color: var(--ink) !important;
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+  border-color: #f3efe8 !important;
+  box-shadow: 0 0 0 1px rgba(243, 239, 232, 0.28);
 }
 .vol-mute-box {
-  width: 40px;
-  height: 38px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.08);
+  width: 34px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(243, 239, 232, 0.08);
   display: grid;
   place-items: center;
   flex: none;
 }
 .vol-mute-box.muted {
-  background: rgba(239, 68, 68, 0.22);
+  background: rgba(248, 113, 113, 0.22);
   color: #fca5a5;
 }
-.vol-mute-box svg { width: 20px; height: 20px; }
+.vol-mute-box svg { width: 17px; height: 17px; }
 
 .vol-track {
   flex: 1;
-  height: 26px;
+  height: 22px;
   display: flex;
   align-items: center;
   position: relative;
@@ -547,7 +571,7 @@ body.in-ach .guide-shell {
   width: 100%;
   height: 4px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(243, 239, 232, 0.2);
   position: relative;
 }
 .vol-fill {
@@ -556,16 +580,16 @@ body.in-ach .guide-shell {
   top: 0;
   bottom: 0;
   border-radius: 99px;
-  background: var(--accent);
+  background: #f3efe8;
 }
 .vol-thumb {
   position: absolute;
   top: 50%;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid #0f141d;
+  background: #f3efe8;
+  border: 2px solid #14151a;
   transform: translate(-50%, -50%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
@@ -634,6 +658,34 @@ body.in-ach .guide-shell {
   object-fit: cover;
   background: #111520;
   flex: none;
+}
+.rec-thumb.rec-thumb-sq {
+  width: 38px;
+  height: 38px;
+  border-radius: 7px;
+}
+.music-prog {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+.music-prog-rail {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(243, 239, 232, 0.16);
+  overflow: hidden;
+  display: block;
+}
+.music-prog-rail > b {
+  display: block;
+  height: 100%;
+  background: #f3efe8;
+  border-radius: 99px;
 }
 
 /* ---------- Captures Mini Grid ---------- */
@@ -816,50 +868,58 @@ body.in-ach .guide-shell {
 
 body.reduce-motion .guide-shell, body.reduce-motion .dim, body.reduce-motion .toast { transition: none; }
 
-/* [FORK] Media Now Playing & Per-App Mixer */
-.media-card {
+/* [FORK] Unified Media Widget (art + metadata + transport strip inside ONE card) */
+.media-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(243, 239, 232, 0.07), rgba(243, 239, 232, 0.035));
+  border: 1px solid rgba(243, 239, 232, 0.11);
+  flex: none;
+}
+.media-widget-top {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 9px 11px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  margin: 4px 0 6px;
+  gap: 10px;
+  min-width: 0;
 }
 .media-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: 9px;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
   object-fit: cover;
   flex: none;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(243, 239, 232, 0.08);
 }
 .media-thumb-empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
+  color: var(--ink);
 }
-.media-thumb-empty svg {
-  width: 22px;
-  height: 22px;
-}
-.media-meta {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
+.media-thumb-empty svg { width: 19px; height: 19px; }
+.media-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
 .media-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.media-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(243, 239, 232, 0.35);
+  flex: none;
+}
+.media-dot.on { background: #4ade80; box-shadow: 0 0 6px rgba(74, 222, 128, 0.7); }
 .media-title {
   font-size: 13.5px;
   font-weight: 600;
@@ -874,6 +934,34 @@ body.reduce-motion .guide-shell, body.reduce-motion .dim, body.reduce-motion .to
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.media-widget-bar {
+  display: grid;
+  gap: 6px;
+}
+.media-widget-bar.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.media-widget-bar.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g-item.media-btn {
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 9px;
+  background: rgba(243, 239, 232, 0.065);
+  border: 1px solid rgba(243, 239, 232, 0.08);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.g-item.media-btn svg { width: 15px; height: 15px; flex: none; }
+.g-item.media-btn.is-on {
+  background: rgba(74, 222, 128, 0.16);
+  border-color: rgba(74, 222, 128, 0.38);
+  color: #86efac;
+}
+.g-item.media-btn.sel {
+  background: #f3efe8 !important;
+  color: #14151a !important;
+  border-color: #f3efe8 !important;
 }
 .app-vol-row {
   display: flex;
@@ -917,3 +1005,27 @@ body.reduce-motion .guide-shell, body.reduce-motion .dim, body.reduce-motion .to
   align-items: center;
   gap: 10px;
 }
+
+/* [FORK] Guide Discord Sub-Menu Header Card */
+.dc-guide-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(88, 101, 242, 0.14);
+  border: 1px solid rgba(88, 101, 242, 0.34);
+  flex: none;
+}
+.dc-guide-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #5865f2;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.dc-guide-ico svg { width: 22px; height: 22px; }
+.dc-guide-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }

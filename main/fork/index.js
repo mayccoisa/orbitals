@@ -33,6 +33,7 @@ const { createAchievementToast } = require('./achievement-toast');
 const { createNotificationsManager, formatSessionDuration } = require('./notifications');
 const { createSteamDownloadsManager } = require('./steam-downloads');
 const { createMusicHubManager } = require('./music-hub');
+const { createCompanionInstaller } = require('./companion-apps');
 const { createPerfOverlay } = require('./perf-overlay');
 const { createDiscordHubManager } = require('./discord-hub');
 const { createDiagnosticsLogger } = require('./diagnostics');
@@ -55,18 +56,20 @@ let achievementToast = null;
 let notifications = null;
 let steamDownloads = null;
 let musicHub = null;
+let companionInstaller = null;
 let perfOverlay = null;
 let discordHub = null;
 let diagnostics = null;
 let videoRecorder = null;
-let sessionCaptures = { count: 0, files: new Set(), lastThumb: '' };
+let sessionCaptures = { count: 0, files: new Set(), lastThumb: '', thumbs: [] };
 let sessionActive = false;
 let startupTimers = [];
 let lastShelves = [];
 let gameIndex = new Map(); // id -> { systemId, title, source }
 let coverIndex = new Map(); // id -> cover URL
+let heroIndex = new Map(); // id -> hero/landscape URL
 let shelfNameIndex = new Map(); // systemId -> display name
-function resetSessionCaptures() { sessionCaptures = { count: 0, files: new Set(), lastThumb: '' }; }
+function resetSessionCaptures() { sessionCaptures = { count: 0, files: new Set(), lastThumb: '', thumbs: [] }; }
 let achievementsAutoSynced = false;
 let achievementsSyncTimer = null;
 let achievementsPopulatePromise = null;
@@ -108,6 +111,7 @@ function onLibraryBuilt(shelves) {
   lastShelves = shelves || [];
   const idx = new Map();
   const cidx = new Map();
+  const hidx = new Map();
   const sidx = new Map();
   for (const sh of lastShelves) {
     if (sh && sh.id) sidx.set(sh.id, String(sh.name || sh.id));
@@ -115,12 +119,15 @@ function onLibraryBuilt(shelves) {
       if (g && g.id && !idx.has(g.id)) {
         idx.set(g.id, { systemId: sh.id, title: g.title, source: g.source || g.kind || 'emulator' });
         const cover = (g.art && (g.art.front || g.art.hero || g.art.icon)) || '';
+        const hero = (g.art && (g.art.hero || g.art.front || g.art.icon)) || '';
         if (cover) cidx.set(g.id, cover);
+        if (hero) hidx.set(g.id, hero);
       }
     }
   }
   gameIndex = idx;
   coverIndex = cidx;
+  heroIndex = hidx;
   shelfNameIndex = sidx;
   if (discordHub) discordHub.setGamesCount(idx.size);
   if (!achievementsAutoSynced && achievements && lastShelves.length) {
@@ -131,6 +138,7 @@ function onLibraryBuilt(shelves) {
 }
 const metaLookup = id => gameIndex.get(id) || {};
 const coverLookup = id => coverIndex.get(id) || '';
+const heroLookup = id => heroIndex.get(id) || '';
 
 async function maybePopulateAchievements() {
   if (!achievements || achievementsAutoSynced || !deps || !deps.app) return;
@@ -213,6 +221,13 @@ function onGameStart(id) {
     }
   } catch (e) { logf('discord start failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot start failed:', e.message)); } catch (e) { logf('consoleBoot start failed:', e.message); }
+  try { if (perfOverlay) perfOverlay.onGameStarted(); } catch (e) { logf('perfOverlay start failed:', e.message); }
+  try {
+    if (videoRecorder && videoRecorder.getState().replayEnabled) {
+      const m = metaLookup(id);
+      videoRecorder.startReplayBuffer({ gameName: (m && m.title) || id }).catch(e => logf('replay start failed:', e.message));
+    }
+  } catch (e) { logf('replay start failed:', e.message); }
 }
 function onGameTrack(id) {
   resetSessionCaptures();
@@ -230,9 +245,17 @@ function onGameTrack(id) {
     }
   } catch (e) { logf('discord track failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameStart(id).catch(e => logf('consoleBoot track failed:', e.message)); } catch (e) { logf('consoleBoot track failed:', e.message); }
+  try { if (perfOverlay) perfOverlay.onGameStarted(); } catch (e) { logf('perfOverlay track failed:', e.message); }
+  try {
+    if (videoRecorder && videoRecorder.getState().replayEnabled) {
+      const m = metaLookup(id);
+      videoRecorder.startReplayBuffer({ gameName: (m && m.title) || id }).catch(e => logf('replay track start failed:', e.message));
+    }
+  } catch (e) { logf('replay track start failed:', e.message); }
 }
 function onGamePid(pid) {
   try { if (consoleBoot) consoleBoot.onGamePid(pid).catch(e => logf('consoleBoot pid failed:', e.message)); } catch (e) { logf('consoleBoot pid failed:', e.message); }
+  try { if (perfOverlay) perfOverlay.raise(); } catch (e) { logf('perfOverlay pid failed:', e.message); }
 }
 function onGameUndo() {
   resetSessionCaptures();
@@ -244,6 +267,7 @@ function onGameUndo() {
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
   try { if (discordHub) discordHub.onGameEnd(); } catch (e) { logf('discord undo failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot undo failed:', e.message)); } catch (e) { logf('consoleBoot undo failed:', e.message); }
+  try { if (videoRecorder) videoRecorder.stopReplayBuffer().catch(e => logf('replay undo stop failed:', e.message)); } catch (e) { logf('replay undo stop failed:', e.message); }
 }
 function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
   if (!notifications || !rec) return;
@@ -266,7 +290,26 @@ function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
   const meta = metaLookup(rec.id);
   const title = rec.title || meta.title || 'Jogo';
   const platformLabel = resolvePlatformLabel(meta, rec);
+  const platformId = (meta && (meta.source || meta.systemId)) || rec.systemId || '';
   const cover = coverLookup(rec.id);
+  const hero = heroLookup(rec.id);
+  let gameStats = null;
+  try { gameStats = activity.byGame(rec.id); } catch (e) { logf('session stats lookup:', e.message); }
+  const totalPlaytimeText = gameStats && gameStats.totalSec > 0 ? formatSessionDuration(gameStats.totalSec) : durationText;
+  const sessionsCount = gameStats && gameStats.sessions ? gameStats.sessions : 1;
+  const achUnlockedSession = hasAch ? achCount : null;
+  const achEarned = achResult && Number.isFinite(Number(achResult.earned)) ? Number(achResult.earned) : null;
+  const achTotal = achResult && Number.isFinite(Number(achResult.total)) ? Number(achResult.total) : null;
+  const thumbSeen = new Set();
+  const captureThumbs = [];
+  for (const t of (capSnap && Array.isArray(capSnap.thumbs) ? capSnap.thumbs : [])) {
+    if (t && !thumbSeen.has(t)) { thumbSeen.add(t); captureThumbs.push(t); }
+  }
+  for (const f of (peekResult && Array.isArray(peekResult.files) ? peekResult.files : [])) {
+    const u = deps && deps.fileUrl ? deps.fileUrl(f) : '';
+    if (u && !thumbSeen.has(u)) { thumbSeen.add(u); captureThumbs.push(u); }
+    if (captureThumbs.length >= 3) break;
+  }
   const cfg = deps && deps.getCfg ? deps.getCfg() : null;
   const isConsole = !!(cfg && cfg.ui && cfg.ui.forkTheme === 'console');
 
@@ -303,12 +346,20 @@ function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
         gameId: rec.id,
         title,
         platformLabel,
+        platformId,
         cover,
+        hero,
         durationText,
+        totalPlaytimeText,
+        sessionsCount,
         achievementsText,
+        achUnlockedSession,
+        achEarned,
+        achTotal,
         capturesText,
         capturesCount: totalCaptures,
         lastCaptureThumb,
+        captureThumbs: captureThumbs.slice(0, 3),
         saveSynced
       });
     }
@@ -318,7 +369,8 @@ function onGameEnd() {
   const capSnap = {
     count: sessionCaptures.count,
     files: new Set(sessionCaptures.files),
-    lastThumb: sessionCaptures.lastThumb
+    lastThumb: sessionCaptures.lastThumb,
+    thumbs: sessionCaptures.thumbs.slice()
   };
   resetSessionCaptures();
   sessionActive = false;
@@ -327,6 +379,7 @@ function onGameEnd() {
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
   try { if (discordHub) discordHub.onGameEnd(); } catch (e) { logf('discord end failed:', e.message); }
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot end failed:', e.message)); } catch (e) { logf('consoleBoot end failed:', e.message); }
+  try { if (videoRecorder) videoRecorder.stopReplayBuffer().catch(e => logf('replay end stop failed:', e.message)); } catch (e) { logf('replay end stop failed:', e.message); }
   let rec = null;
   try { rec = activity.onEnd(); } catch (e) { logf('activity end failed:', e.message); }
   if (rec) {
@@ -381,6 +434,7 @@ function extraRoots() {
   const out = captures ? captures.getAllowedRoots() : [];
   if (achievements) out.push(achievements.artDir);
   if (coverDir) out.push(coverDir);
+  if (achSoundsDir) out.push(achSoundsDir);
   if (news.imageDir()) out.push(news.imageDir());
   if (collections) out.push(collections.artDir);
   return out;
@@ -390,6 +444,7 @@ function extraRoots() {
 const COVER_NAMES = ['cover.jpg', 'cover.png', 'cover.webp', 'poster.jpg', 'poster.png', 'folder.jpg', 'boxart.jpg', 'boxart.png'];
 const coverCache = new Map();
 let coverDir = null; // <userData>/local-covers: the only place local covers are served from
+let achSoundsDir = null; // <userData>/achievement-sounds: custom audio files for achievement tiers
 let coverQueue = [];
 let coverTimer = null;
 function localFolderCover(dir) {
@@ -509,8 +564,38 @@ function registerIpc() {
   handle('fork:achievements:preview', async o => {
     const { settings } = await achievements.list();
     const type = str(obj(o).type, 20);
-    achievementToast.push({ type: type === 'complete' ? 'complete' : 'unlock', game: { title: 'Prévia de conquistas' }, achievement: { name: 'Seu próximo desafio', description: 'Conclua um desafio e celebre sua próxima conquista.', rarity: type === 'ultra' ? 1 : type === 'rare' ? 5 : 50 }, settings: { ...settings, toastEnabled: true } });
+    const rarity = type === 'ultra' ? 1 : type === 'rare' ? 5 : type === 'uncommon' ? 25 : 65;
+    achievementToast.push({
+      type: type === 'complete' ? 'complete' : 'unlock',
+      game: { title: 'Prévia de conquistas' },
+      achievement: { name: 'Seu próximo desafio', description: 'Conclua um desafio e celebre sua próxima conquista.', rarity },
+      settings: { ...settings, toastEnabled: true }
+    });
     return { ok: true };
+  });
+  handle('fork:achievements:pickSound', async o => {
+    const tier = str(obj(o).tier, 24);
+    const validTiers = new Set(['common', 'uncommon', 'rare', 'ultra', 'complete']);
+    if (!validTiers.has(tier)) return { ok: false, error: 'Categoria inválida.' };
+    const choice = await deps.openDialog(deps.getWin() || undefined, {
+      title: 'Selecionar som da conquista',
+      properties: ['openFile'],
+      filters: [{ name: 'Áudio', extensions: ['wav', 'mp3', 'ogg', 'flac', 'm4a'] }]
+    });
+    if (!choice || choice.canceled || !choice.filePaths || !choice.filePaths[0]) return { canceled: true };
+    const src = choice.filePaths[0];
+    const ext = path.extname(src).toLowerCase();
+    if (!['.wav', '.mp3', '.ogg', '.flac', '.m4a'].includes(ext)) return { ok: false, error: 'Formato de áudio não suportado.' };
+    if (!achSoundsDir) return { ok: false, error: 'Pasta de sons não inicializada.' };
+    await fsp.mkdir(achSoundsDir, { recursive: true });
+    const dest = path.join(achSoundsDir, `${tier}_${Date.now()}${ext}`);
+    await fsp.copyFile(src, dest);
+    deps.invalidateRoots();
+    const soundUrl = deps.fileUrl(dest);
+    const cur = await achievements.getSettings();
+    const curTiers = (cur && cur.tierStyles) || {};
+    const nextTiers = { ...curTiers, [tier]: { ...(curTiers[tier] || {}), customSound: soundUrl } };
+    return achievements.saveSettings({ tierStyles: nextTiers });
   });
   const curShelves = () => (lastShelves.length ? lastShelves : ((deps.getLastLib && deps.getLastLib()) || []));
   const vaultList = force => saveVault.listAll(deps.getCfg(), curShelves(), { force: !!force });
@@ -706,18 +791,37 @@ function registerIpc() {
 
   // in-game Guide
   const { homemenu, padwatch } = deps;
+  async function enrichMediaArtwork(media) {
+    if (!media || !media.active || media.thumbnail || !musicHub) return media;
+    try {
+      const ov = await raceTimeout(musicHub.ytLocalOverview(), 450);
+      const img = (ov && ov.playback && ov.playback.cover) || (ov && ov.song && ov.song.imageSrc) || '';
+      if (img) return { ...media, thumbnail: img };
+    } catch (e) { logf('media artwork enrich failed:', e.message); }
+    return media;
+  }
   handle('guide:state', async o => {
     const st = await guide.getState(obj(o));
+    if (st && st.media) st.media = await enrichMediaArtwork(st.media);
     const ov = perfOverlay ? perfOverlay.getState() : { enabled: false, level: 0, levelLabel: 'Desligado', shortLabel: 'OFF', position: 'top-left', positionLabel: 'Superior esquerdo' };
-    const dc = discordHub ? discordHub.getState() : null;
+    const dcBase = discordHub ? discordHub.getState() : null;
+    const dc = dcBase ? {
+      ...dcBase,
+      installed: companionInstaller ? companionInstaller.getDiscordStatus().installed : false
+    } : null;
     const capCfg = captures ? captures.getConfig() : {};
-    const videoRec = videoRecorder ? videoRecorder.getState() : { available: false, recording: false };
+    const videoRec = videoRecorder ? videoRecorder.getState() : { available: false, recording: false, replayEnabled: false, replayActive: false };
+    const achCfg = achievements ? await achievements.getSettings() : {};
     return {
       ...st,
       fpsEnabled: ov.enabled,
       fpsOverlay: ov,
       discord: dc,
       videoRec,
+      achCapture: {
+        screenshot: !!achCfg.screenshotOnAchievement,
+        clip: !!achCfg.clipOnAchievement
+      },
       autoCapture: {
         enabled: !!capCfg.autoCaptureEnabled,
         intervalMinutes: Number(capCfg.screenshotIntervalMinutes) || 30
@@ -729,8 +833,16 @@ function registerIpc() {
   handle('guide:setVolume', o => guide.setVolume(Number(obj(o).volume)));
   handle('guide:setMute', o => guide.setMute(!!obj(o).muted, !!obj(o).isMic));
   handle('guide:setAudioOutput', o => guide.setAudioOutput(str(obj(o).deviceId, 512)));
-  handle('guide:media', o => guide.getMedia(obj(o)));
-  handle('guide:mediaControl', o => guide.mediaControl(str(obj(o).action, 24)));
+  handle('guide:media', async o => {
+    const res = await guide.getMedia(obj(o));
+    if (res && res.media) res.media = await enrichMediaArtwork(res.media);
+    return res;
+  });
+  handle('guide:mediaControl', async o => {
+    const res = await guide.mediaControl(str(obj(o).action, 24));
+    if (res && res.media) res.media = await enrichMediaArtwork(res.media);
+    return res;
+  });
   handle('guide:audioSessions', () => guide.getAudioSessions());
   handle('guide:setAppVolume', o => guide.setAppVolume(Number(obj(o).pid), Number(obj(o).volume)));
   handle('guide:setAppMute', o => guide.setAppMute(Number(obj(o).pid), !!obj(o).muted));
@@ -756,6 +868,23 @@ function registerIpc() {
   });
   handle('guide:discordReconnect', () => (discordHub ? discordHub.connect() : { connected: false }));
   handle('guide:discordOpenPortal', () => (discordHub ? discordHub.openDevPortal() : { ok: false }));
+  handle('guide:discordSetConfig', o => (discordHub ? discordHub.setConfig(obj(o)) : { enabled: false }));
+  handle('guide:musicData', () => musicHub.getGuideMusicData({
+    pearInstalled: companionInstaller ? companionInstaller.getPearStatus().installed : false
+  }));
+  handle('guide:musicControl', o => musicHub.ytLocalControl({ action: str(obj(o).action, 20) }));
+  handle('guide:musicPlayIndex', o => musicHub.ytLocalPlayIndex(Number(obj(o).index)));
+  handle('guide:musicPlayVideo', o => musicHub.ytLocalPlayVideo(str(obj(o).videoId, 32)));
+  handle('guide:musicPair', () => musicHub.ytLocalPair());
+  handle('guide:musicLaunch', () => (companionInstaller ? companionInstaller.launchPear() : { ok: false }));
+  handle('guide:discordLaunch', async () => {
+    if (!companionInstaller) return { ok: false };
+    const r = companionInstaller.launchDiscord();
+    if (discordHub) {
+      setTimeout(() => { discordHub.connect().catch(err => logf('discord launch connect failed:', err.message)); }, 3500);
+    }
+    return r;
+  });
   handle('guide:showKeyboard', async () => {
     const r = await guide.showTouchKeyboard();
     if (diagnostics) diagnostics.info('guide.keyboard', { ok: !!(r && r.ok), method: r && r.method || '' });
@@ -768,6 +897,44 @@ function registerIpc() {
     return videoRecorder.toggle({ gameName });
   });
   handle('guide:openFfmpegDownload', () => (videoRecorder ? videoRecorder.openDownloadPage() : { ok: false }));
+  handle('guide:saveReplayClip', async () => {
+    if (!videoRecorder) return { ok: false, error: 'Gravador indisponível.' };
+    const sess = homemenu.getSession && homemenu.getSession();
+    const gameName = (sess && sess.meta && sess.meta.title) || '';
+    const r = await videoRecorder.saveReplayClip({ gameName });
+    if (r && r.ok && r.file && captures) {
+      try { await captures.organizeNow({ onlyFiles: [r.file], suppressEvent: true }); } catch (e) { logf('replay organize failed:', e.message); }
+      return { ...r, recentCaptures: await captures.recentForGuide(6) };
+    }
+    return r;
+  });
+  handle('guide:toggleReplayBuffer', async o => {
+    if (!videoRecorder) return { ok: false, error: 'Gravador indisponível.' };
+    const sess = homemenu.getSession && homemenu.getSession();
+    const gameName = (sess && sess.meta && sess.meta.title) || '';
+    const raw = obj(o).enabled;
+    const enabled = typeof raw === 'boolean' ? raw : undefined;
+    return videoRecorder.toggleReplayBuffer({ enabled, gameName, active: !!(sess && sess.active) || true });
+  });
+  handle('guide:toggleAchCapture', async o => {
+    if (!achievements) return { ok: false, screenshot: false, clip: false };
+    const kind = str(obj(o).kind, 20);
+    const cur = await achievements.getSettings();
+    const patch = kind === 'clip'
+      ? { clipOnAchievement: !cur.clipOnAchievement }
+      : { screenshotOnAchievement: !cur.screenshotOnAchievement };
+    if (kind === 'clip' && patch.clipOnAchievement && videoRecorder && !videoRecorder.getState().replayEnabled) {
+      const sess = homemenu.getSession && homemenu.getSession();
+      const gameName = (sess && sess.meta && sess.meta.title) || '';
+      videoRecorder.toggleReplayBuffer({ enabled: true, gameName, active: !!(sess && sess.active) }).catch(e => logf('auto enable replay failed:', e.message));
+    }
+    const next = await achievements.saveSettings(patch);
+    return {
+      ok: true,
+      screenshot: !!next.screenshotOnAchievement,
+      clip: !!next.clipOnAchievement
+    };
+  });
   handle('guide:toggleAutoCapture', async () => {
     if (!captures) return { ok: false, enabled: false };
     const cur = captures.getConfig();
@@ -885,10 +1052,28 @@ function registerIpc() {
     clearToken: !!obj(o).clearToken
   }));
   handle('fork:music:openClientSite', o => musicHub.openYtClientSite(str(obj(o).kind, 16)));
+  handle('fork:music:companionStatus', () => (companionInstaller ? companionInstaller.getPearStatus() : { installed: false }));
+  handle('fork:music:companionInstall', () => (companionInstaller ? companionInstaller.installPear() : { ok: false }));
+  handle('fork:music:companionLaunch', () => (companionInstaller ? companionInstaller.launchPear() : { ok: false }));
   handle('fork:discord:state', () => discordHub.getState());
   handle('fork:discord:setConfig', o => discordHub.setConfig(obj(o)));
   handle('fork:discord:reconnect', () => discordHub.connect());
   handle('fork:discord:openDevPortal', () => discordHub.openDevPortal());
+  handle('fork:discord:webShow', o => discordHub.webShow(obj(o)));
+  handle('fork:discord:webBounds', o => discordHub.webBounds(obj(o)));
+  handle('fork:discord:webHide', () => discordHub.webHide());
+  handle('fork:discord:webNav', o => discordHub.webNav(str(obj(o).action, 16)));
+  handle('fork:discord:webDestroy', () => discordHub.webDestroy());
+  handle('fork:discord:companionStatus', () => (companionInstaller ? companionInstaller.getDiscordStatus() : { installed: false }));
+  handle('fork:discord:companionInstall', () => (companionInstaller ? companionInstaller.installDiscord() : { ok: false }));
+  handle('fork:discord:companionLaunch', async () => {
+    if (!companionInstaller) return { ok: false };
+    const r = companionInstaller.launchDiscord();
+    if (discordHub) {
+      setTimeout(() => { discordHub.connect().catch(err => logf('discord launch connect failed:', err.message)); }, 3500);
+    }
+    return r;
+  });
   handle('fork:diagnostics:recent', o => ({
     events: diagnostics ? diagnostics.getRecent(Number(obj(o).limit) || 80, !!obj(o).onlyErrors) : [],
     paths: diagnostics ? diagnostics.getPaths() : null
@@ -965,6 +1150,7 @@ function init(d) {
       if (event.type === 'unlock' || event.type === 'complete') {
         const achName = event.achievement && event.achievement.name || 'Conquista';
         const gameTitle = event.game && event.game.title || '';
+        const achSettings = event.settings || {};
         notifications.push({
           category: 'achievement',
           title: event.type === 'complete' ? 'Jogo 100% concluído' : 'Conquista desbloqueada',
@@ -976,11 +1162,28 @@ function init(d) {
           toastPayload: event,
           action: event.game && event.game.id ? { type: 'open-game-tab', gameId: event.game.id, tab: 'achievements' } : null
         });
+        if (achSettings.screenshotOnAchievement && captures) {
+          const capTimer = setTimeout(() => {
+            captures.captureNow({ reason: 'conquista', gameName: gameTitle })
+              .catch(e => logf('achievement screenshot failed:', e.message));
+          }, 450);
+          if (capTimer.unref) capTimer.unref();
+        }
+        if (achSettings.clipOnAchievement && videoRecorder) {
+          videoRecorder.saveReplayClip({ gameName: gameTitle })
+            .then(r => {
+              if (r && r.ok && r.file && captures) {
+                return captures.organizeNow({ onlyFiles: [r.file], suppressEvent: true });
+              }
+            })
+            .catch(e => logf('achievement clip failed:', e.message));
+        }
       }
     } });
   activeSessionFile = path.join(dataDir, 'active-session.json');
   clearActiveSession();
   coverDir = path.join(dataDir, 'local-covers');
+  achSoundsDir = path.join(dataDir, 'achievement-sounds');
   platformMeta.init(dataDir);
   news.init({ userDataDir: dataDir, log: d.log, fileUrl: d.fileUrl });
   saveVault.init({ userDataDir: dataDir, log: d.log });
@@ -1009,7 +1212,10 @@ function init(d) {
         if (sessionActive) {
           if (info.file) sessionCaptures.files.add(path.resolve(String(info.file)).toLowerCase());
           sessionCaptures.count += Number(info.captured) || 1;
-          if (info.thumb) sessionCaptures.lastThumb = info.thumb;
+          if (info.thumb) {
+            sessionCaptures.lastThumb = info.thumb;
+            sessionCaptures.thumbs = [info.thumb, ...sessionCaptures.thumbs.filter(u => u !== info.thumb)].slice(0, 3);
+          }
         }
         const capThumb = info.thumb || (info.gameId ? coverLookup(info.gameId) : '') || '';
         notifications.push({
@@ -1042,7 +1248,7 @@ function init(d) {
   store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
   guide = createSystemGuideManager({ dataDir, log: d.log });
   guide.prewarm();
-  perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, log: d.log });
+  perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, diagnostics, log: d.log });
   try {
     const savedPos = guide.getConfig().fpsOverlayPosition;
     if (savedPos) perfOverlay.setPosition(savedPos);
@@ -1122,6 +1328,10 @@ function init(d) {
     },
     log: d.log
   });
+  companionInstaller = createCompanionInstaller({
+    onProgress: p => send('fork:companionProgress', p),
+    log: d.log
+  });
   musicHub = createMusicHubManager({
     dataDir,
     safeStorage,
@@ -1132,12 +1342,14 @@ function init(d) {
   });
   discordHub = createDiscordHubManager({
     dataDir,
+    getWin: d.getWin,
     openExternal: url => d.shell.openExternal(url),
     onChanged: st => send('fork:discordChanged', st),
     log: d.log
   });
   videoRecorder = createVideoRecorder({
     dataDir,
+    appRoot: appRootDir,
     getOutputDir: () => {
       const c = captures ? captures.getConfig() : {};
       const src = String(c.sourceFolders || '').split(/[;\r\n]+/).map(s => s.trim()).find(Boolean);
@@ -1185,6 +1397,21 @@ function startup(globalShortcut) {
     const tDc = setTimeout(() => { try { discordHub.startup(); } catch (e) { logf('discord startup failed:', e.message); } }, 3500);
     if (tDc.unref) tDc.unref();
     startupTimers.push(tDc);
+  }
+  if (companionInstaller && musicHub) {
+    const tYt = setTimeout(() => {
+      companionInstaller.ensurePearRunning({ probeFn: () => musicHub.ytLocalOverview() })
+        .catch(e => logf('pear background autostart failed:', e.message));
+    }, 4000);
+    if (tYt.unref) tYt.unref();
+    startupTimers.push(tYt);
+  }
+  if (videoRecorder && !videoRecorder.getState().available) {
+    const tFf = setTimeout(() => {
+      videoRecorder.ensureFfmpeg().catch(e => logf('ffmpeg background ensure failed:', e.message));
+    }, 6000);
+    if (tFf.unref) tFf.unref();
+    startupTimers.push(tFf);
   }
 }
 

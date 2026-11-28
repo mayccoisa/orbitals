@@ -28,7 +28,7 @@ test('tema: Configurações, Guia e ponte gravam ui.forkTheme pelo mesmo caminho
   assert.match(read('renderer/app.js'), /a==="theme-toggle"/);
   assert.match(read('main.js'), /'theme-toggle', 'profile', 'profile-captures'\]/);
   const home = read('renderer/home.js');
-  for (const id of ["close('theme-toggle')", "close('profile')", "close('profile-captures')", "label: 'Ver perfil'", "label: 'Ver capturas'"]) assert.ok(home.includes(id), id);
+  for (const id of ["close('profile')", "close('profile-captures')", "label: 'Ver perfil'", "label: 'Ver capturas'"]) assert.ok(home.includes(id), id);
 });
 
 test('LB/RB: cinco paradas em ciclo, com o Perfil por último', () => {
@@ -601,8 +601,10 @@ test('Guia: atalho global no Windows configurável e Layout/Tema na última aba 
   }
 
   const homeSrc = read('renderer/home.js');
-  assert.match(homeSrc, /APPEARANCE_TAB\s*=\s*\{\s*id:\s*'appearance'/);
-  assert.match(homeSrc, /else if \(activeTab === 'appearance'\)/);
+  assert.ok(!homeSrc.includes("APPEARANCE_TAB"), 'aba Visual e Tema deve ter sido removida');
+  assert.ok(!homeSrc.includes("activeTab === 'appearance'"), 'aba appearance não deve existir');
+  assert.ok(homeSrc.includes("id: 'fs-settings-btn'"), 'atalho de Modo Janela / Tela Cheia deve ficar em Configurações');
+  assert.ok(homeSrc.includes("fullscreen-toggle"));
   const homeTabSlice = homeSrc.slice(homeSrc.indexOf("else if (activeTab === 'home')"), homeSrc.indexOf("else if (activeTab === 'settings')"));
   assert.ok(!homeTabSlice.includes("id: 'layouts-jump'"), 'Trocar Layout Visual não deve ficar na aba Início');
   assert.ok(!homeTabSlice.includes("id: 'theme-jump'"), 'Trocar tema não deve ficar na aba Início');
@@ -688,4 +690,93 @@ test('Perfil: avatares Aniki ReMake (62), Mais jogados do ano, Últimas sessões
   assert.ok(updSrc.includes('fmtNoteLine') && !updSrc.includes('ATUALIZAÇÕES DO MEU HUB'), 'modal de atualização deve formatar markdown e usar nome Orbitals Game');
   const mainSrc = read('main.js');
   assert.ok(mainSrc.includes('constelacao-aurora.ico') && mainSrc.includes("'Orbitals Game.lnk'"), 'main.js deve usar ícone e nome Orbitals Game');
+});
+
+test('Correções v1.9.1: badge de Downloads isolado de Notificações, teclado virtual no Guia e resumo pós-sessão enriquecido', () => {
+  // 1. Badge de downloads não recebe a contagem de notificações
+  const dlBadge = { textContent: '0', hidden: true, hasAttr: a => a === 'data-fk-steam-dl-badge' };
+  const notifBadge = { textContent: '0', hidden: true, hasAttr: () => false };
+  const notifDoc = {
+    querySelectorAll(sel) {
+      assert.ok(sel.includes(':not([data-fk-steam-dl-badge])'), 'seletor de notificações deve excluir explicitamente o badge de Downloads');
+      return [notifBadge];
+    }
+  };
+  const notifSandbox = {
+    window: {},
+    document: notifDoc
+  };
+  notifSandbox.window = notifSandbox;
+  vm.runInNewContext(read('renderer/fork/notifications/notifications-popover.js'), notifSandbox);
+  notifSandbox.window.FORK_NOTIFICATIONS.updateBadges({ unreadCount: 7 });
+  assert.equal(notifBadge.textContent, '7');
+  assert.equal(notifBadge.hidden, false);
+  assert.equal(dlBadge.textContent, '0', 'badge de Downloads permanece intocado pelas notificações');
+  assert.equal(dlBadge.hidden, true);
+
+  const conSrc = read('renderer/fork/theme/console.js');
+  assert.ok(!conSrc.includes('class="fkc-notif-badge" data-fk-steam-dl-badge'), 'botão de Downloads no Console usa classe própria (.fkc-tool-badge)');
+  assert.ok(conSrc.includes('class="fkc-tool-badge fkc-dl-badge" data-fk-steam-dl-badge'));
+
+  // 2. Teclado virtual no Guia usa showKeyboard (preload) e callWorker (system-guide)
+  const homeSrc = read('renderer/home.js');
+  assert.ok(!homeSrc.includes('showTouchKeyboard'), 'home.js deve usar guideApi.showKeyboard(), nunca showTouchKeyboard');
+  assert.ok(homeSrc.includes('guideApi.showKeyboard()'));
+  const sgSrc = read('main/fork/system-guide.js');
+  assert.ok(!sgSrc.includes('sendCmd('), 'system-guide.js deve usar callWorker(), nunca sendCmd');
+  assert.ok(sgSrc.includes("callWorker('touchKbd'"));
+
+  // 3. Modal pós-sessão enriquecida renderiza tempo total, barra de conquistas e até 3 miniaturas
+  let markup = '';
+  const richDoc = {
+    createElement() {
+      const listeners = new Map();
+      return {
+        className: '',
+        hidden: false,
+        isConnected: false,
+        parentElement: null,
+        setAttribute() {},
+        appendChild() {},
+        querySelector() {
+          return { addEventListener() {}, getAttribute: () => 'sess-ok' };
+        },
+        get innerHTML() { return markup; },
+        set innerHTML(v) { markup = String(v || ''); }
+      };
+    }
+  };
+  const shellEl = { appendChild() {}, querySelector: () => null };
+  const rootRich = { querySelector: sel => (sel === '.fkc' ? shellEl : null) };
+  const sSandbox = { document: richDoc, window: {} };
+  sSandbox.window = sSandbox;
+  sSandbox.window.FORK_CONSOLE = { platLogo: id => `fork/logos/${id}.png` };
+  vm.runInNewContext(read('renderer/fork/theme/console-notifications.js'), sSandbox);
+  sSandbox.window.FORK_CONSOLE_NOTIFICATIONS.openSessionSummary(rootRich, {
+    focused: () => null, focus() {}, pushLayer() {}, popLayer() {}, top: () => null
+  }, {
+    gameId: 'steam-100',
+    title: 'Sonic Racing: CrossWorlds',
+    platformLabel: 'Steam',
+    platformId: 'steam',
+    cover: 'bsfile://covers/sonic.jpg',
+    hero: 'bsfile://covers/sonic-hero.jpg',
+    durationText: '48m',
+    totalPlaytimeText: '12h 30m',
+    sessionsCount: 9,
+    achUnlockedSession: 2,
+    achEarned: 22,
+    achTotal: 44,
+    capturesCount: 3,
+    capturesText: '3',
+    captureThumbs: ['bsfile://caps/1.png', 'bsfile://caps/2.png', 'bsfile://caps/3.png'],
+    saveSynced: true
+  });
+  assert.ok(markup.includes('Total acumulado · 12h 30m'));
+  assert.ok(markup.includes('Sessão #9'));
+  assert.ok(markup.includes('+2 novas'));
+  assert.ok(markup.includes('22/44 · 50%'));
+  assert.ok(markup.includes('fork/logos/steam.png'));
+  assert.ok(markup.includes('bsfile://caps/3.png'));
+  assert.ok(markup.includes('data-session-caps'));
 });

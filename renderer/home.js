@@ -52,18 +52,20 @@
     mediaPrev: P('M6 5h2v14H6zM18 6l-8.5 6L18 18z', true),
     mediaNext: P('M16 5h2v14h-2zM6 6l8.5 6L6 18z', true),
     mixer: P('M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'),
-    download: P('M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2')
+    download: P('M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'),
+    user: P('M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'),
+    discord: P('M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z', true)
   };
 
   const TABS = [
     { id: 'home', title: 'Início', icon: 'tabHome' },
+    { id: 'music', title: 'Música', icon: 'music' },
     { id: 'settings', title: 'Configurações', icon: 'tabSettings' },
     { id: 'pads', title: 'Controles e Dispositivos', icon: 'tabPads' },
     { id: 'captures', title: 'Capturas', icon: 'tabCaptures' },
     { id: 'perf', title: 'Desempenho', icon: 'tabPerf' }
   ];
-  const APPEARANCE_TAB = { id: 'appearance', title: 'Visual e Tema', icon: 'layout' };
-  const visibleTabs = () => (info && info.inGame ? TABS : [...TABS, APPEARANCE_TAB]);
+  const visibleTabs = () => TABS;
 
   const HOLD_ACTIONS = new Set(['quit', 'restart', 'shutdown', 'quitapp']);
   const HOLD_MS = 850;
@@ -84,6 +86,9 @@
     scannedDevices: [],
     audio: { volume: 60, muted: false, outputId: '', outputName: 'Padrão do Windows', outputs: [], hasMic: false, micMuted: false, micName: '' },
     media: { active: false, status: 'Closed', playing: false, title: '', artist: '', album: '', appName: '', thumbnail: '', canPlayPause: true, canNext: true, canPrev: true },
+    musicGuide: null,
+    musicSection: 'queue',
+    loadingMusicGuide: false,
     sessions: [],
     loadingMedia: false,
     bluetooth: { available: true, enabled: false, adapterName: 'Bluetooth', devices: [] },
@@ -93,7 +98,8 @@
     fpsEnabled: false,
     fpsOverlay: { enabled: false, level: 0, levelLabel: 'Desligado', shortLabel: 'OFF', position: 'top-left', positionLabel: 'Superior esquerdo' },
     discord: { enabled: true, hasClientId: false, connected: false, user: null, activity: null, lastError: '' },
-    videoRec: { available: false, recording: false, elapsedSec: 0 },
+    videoRec: { available: false, recording: false, elapsedSec: 0, replayEnabled: false, replayActive: false },
+    achCapture: { screenshot: false, clip: false },
     autoCapture: { enabled: false, intervalMinutes: 30 },
     recentGames: [],
     recentCaptures: [],
@@ -184,6 +190,9 @@
         if (data.videoRec && typeof data.videoRec === 'object') {
           sys.videoRec = { ...sys.videoRec, ...data.videoRec };
         }
+        if (data.achCapture && typeof data.achCapture === 'object') {
+          sys.achCapture = { ...sys.achCapture, ...data.achCapture };
+        }
         if (data.autoCapture && typeof data.autoCapture === 'object') {
           sys.autoCapture = { ...sys.autoCapture, ...data.autoCapture };
         }
@@ -252,6 +261,7 @@
     renderTabs();
     render();
     syncPerfTimer();
+    if (activeTab === 'music') refreshGuideMusic();
     cue('tick', { dir: 1 });
   }
 
@@ -314,6 +324,20 @@
   }
 
   let appVolTimers = new Map();
+
+  async function refreshGuideMusic() {
+    if (!guideApi || !guideApi.musicData) return;
+    sys.loadingMusicGuide = true;
+    try {
+      const [mg] = await Promise.all([
+        guideApi.musicData(),
+        refreshMediaAndSessions({ includeThumb: true })
+      ]);
+      if (mg && typeof mg === 'object') sys.musicGuide = mg;
+    } catch {}
+    sys.loadingMusicGuide = false;
+    if (open && activeTab === 'music' && !subView) render();
+  }
 
   async function refreshMediaAndSessions(opts = {}) {
     if (!guideApi || !guideApi.getMedia) return;
@@ -517,7 +541,7 @@
 
       htmlParts.push(`
         <div class="${cls}" data-idx="${idx}" role="menuitem">
-          ${cfg.thumb ? `<img class="rec-thumb" src="${esc(cfg.thumb)}" alt="">` : (cfg.icon ? `<svg class="g-ico" viewBox="0 0 24 24">${ICON[cfg.icon] || ''}</svg>` : '')}
+          ${cfg.thumb ? `<img class="rec-thumb${cfg.thumbSq ? ' rec-thumb-sq' : ''}" src="${esc(cfg.thumb)}" referrerpolicy="no-referrer" alt="">` : (cfg.icon ? `<svg class="g-ico" viewBox="0 0 24 24">${ICON[cfg.icon] || ''}</svg>` : '')}
           <div class="g-txt" style="${cfg.style && cfg.style.includes('center-btn') || cfg.style && cfg.style.includes('hero-pill') ? 'flex:initial;text-align:center' : ''}">
             <div class="g-lbl">${esc(cfg.label)}</div>
             ${cfg.sub ? `<div class="g-sub">${esc(cfg.sub)}</div>` : ''}
@@ -532,57 +556,6 @@
 
     const addSep = () => htmlParts.push('<div class="g-sep"></div>');
     const addLabel = txt => htmlParts.push(`<div class="g-sec-label">${esc(txt)}</div>`);
-
-    const addMediaControls = (showWhenIdle = false) => {
-      const m = sys.media || {};
-      if (!m.active && !showWhenIdle) return;
-      if (m.active) {
-        htmlParts.push(`
-          <div class="media-card">
-            ${m.thumbnail
-              ? `<img class="media-thumb" src="${esc(m.thumbnail)}" alt="">`
-              : `<div class="media-thumb media-thumb-empty"><svg viewBox="0 0 24 24">${ICON.music}</svg></div>`}
-            <div class="media-meta">
-              <div class="media-app">${esc(m.appName || 'Mídia')} · ${m.playing ? 'Tocando' : 'Pausado'}</div>
-              <div class="media-title">${esc(m.title || 'Reprodução ativa')}</div>
-              ${m.artist ? `<div class="media-artist">${esc(m.artist)}</div>` : ''}
-            </div>
-          </div>
-        `);
-      }
-      addTileGrid([
-        {
-          id: 'media-prev',
-          icon: 'mediaPrev',
-          label: 'Anterior',
-          onChoose: () => sendMediaAction('prev')
-        },
-        {
-          id: 'media-playpause',
-          icon: m.playing ? 'pause' : 'resume',
-          label: m.playing ? 'Pausar' : 'Tocar',
-          active: !!m.playing,
-          onChoose: () => sendMediaAction('playPause')
-        },
-        {
-          id: 'media-next',
-          icon: 'mediaNext',
-          label: 'Próxima',
-          onChoose: () => sendMediaAction('next')
-        }
-      ], 3);
-      if (subView !== 'mixer') {
-        addRow({
-          id: 'media-open-mixer',
-          icon: 'mixer',
-          label: 'Mixer de volume por app',
-          sub: 'Ajustar volume da música separado do jogo',
-          chevron: true,
-          style: 'boxed',
-          onChoose: () => openSubView('mixer')
-        });
-      }
-    };
 
     let gridSeq = 0;
     const addTileGrid = (tiles, cols = 3) => {
@@ -603,6 +576,93 @@
           </div>`;
       }).join('');
       htmlParts.push(`<div class="g-tile-grid cols-${cols}">${cards}</div>`);
+    };
+
+    const addMiniGrid = (tiles, cols = 2) => {
+      if (!Array.isArray(tiles) || !tiles.length) return;
+      const gid = ++gridSeq;
+      const startIdx = rows.length;
+      const total = tiles.length;
+      const cards = tiles.map((t, pos) => {
+        const idx = rows.length;
+        rows.push({ ...t, _grid: { gid, cols, pos, total, startIdx } });
+        const isSel = idx === sel;
+        const stateCls = t.active === true ? ' is-on' : (t.active === false ? ' is-off' : '');
+        return `
+          <div class="g-item g-mini${stateCls}${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem"${t.title ? ` title="${esc(t.title)}"` : ''}>
+            <svg class="g-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[t.icon] || ''}</svg>
+            <div class="g-txt">
+              <div class="g-lbl">${esc(t.label)}</div>
+              ${t.sub ? `<div class="g-sub">${esc(t.sub)}</div>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+      htmlParts.push(`<div class="g-tile-grid cols-${cols}">${cards}</div>`);
+    };
+
+    const addMediaControls = (showWhenIdle = false) => {
+      const m = sys.media || {};
+      if (!m.active && !showWhenIdle) return;
+      const btns = [
+        { id: 'media-prev', icon: 'mediaPrev', label: 'Ant.', title: 'Faixa anterior', onChoose: () => sendMediaAction('prev') },
+        { id: 'media-playpause', icon: m.playing ? 'pause' : 'resume', label: m.playing ? 'Pausar' : 'Tocar', active: !!m.playing, title: m.playing ? 'Pausar mídia' : 'Retomar mídia', onChoose: () => sendMediaAction('playPause') },
+        { id: 'media-next', icon: 'mediaNext', label: 'Próx.', title: 'Próxima faixa', onChoose: () => sendMediaAction('next') }
+      ];
+      if (subView !== 'mixer') {
+        btns.push({ id: 'media-open-mixer', icon: 'mixer', label: 'Mixer', title: 'Mixer de volume por app', onChoose: () => openSubView('mixer') });
+      }
+      const gid = ++gridSeq;
+      const startIdx = rows.length;
+      const total = btns.length;
+      const barHtml = btns.map((b, pos) => {
+        const idx = rows.length;
+        rows.push({ ...b, _grid: { gid, cols: total, pos, total, startIdx } });
+        const isSel = idx === sel;
+        const stateCls = b.active ? ' is-on' : '';
+        return `
+          <div class="g-item media-btn${stateCls}${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem" title="${esc(b.title)}">
+            <svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.icon] || ''}</svg>
+            <span>${esc(b.label)}</span>
+          </div>`;
+      }).join('');
+
+      const headerHtml = m.active ? `
+        <div class="media-widget-top">
+          ${m.thumbnail
+            ? `<img class="media-thumb" src="${esc(m.thumbnail)}" referrerpolicy="no-referrer" alt="">`
+            : `<div class="media-thumb media-thumb-empty"><svg viewBox="0 0 24 24">${ICON.music}</svg></div>`}
+          <div class="media-meta">
+            <div class="media-app"><i class="media-dot${m.playing ? ' on' : ''}"></i><span>${esc(m.appName || 'Mídia')} · ${m.playing ? 'Tocando' : 'Pausado'}</span></div>
+            <div class="media-title">${esc(m.title || 'Reprodução ativa')}</div>
+            ${m.artist ? `<div class="media-artist">${esc(m.artist)}</div>` : ''}
+          </div>
+        </div>
+      ` : `
+        <div class="media-widget-top">
+          <div class="media-thumb media-thumb-empty"><svg viewBox="0 0 24 24">${ICON.music}</svg></div>
+          <div class="media-meta">
+            <div class="media-app"><i class="media-dot"></i><span>Controle de mídia</span></div>
+            <div class="media-title">Nenhuma faixa ativa</div>
+          </div>
+        </div>
+      `;
+
+      htmlParts.push(`<div class="media-widget">${headerHtml}<div class="media-widget-bar cols-${total}">${barHtml}</div></div>`);
+    };
+
+    const addSharedTopControls = (volId, showMedia = false) => {
+      addRow({
+        id: volId,
+        kind: 'volume',
+        onChoose: async () => {
+          if (!guideApi) return;
+          const r = await guideApi.setMute(!sys.audio.muted, false);
+          if (r && r.audio) sys.audio = r.audio;
+          updateVolumeDomOnly();
+        },
+        onStep: d => stepVolume(d * 4)
+      });
+      if (showMedia) addMediaControls(false);
     };
 
     const fpsHk = ((sys.config && sys.config.fpsHotkey) || 'ctrl+o').toUpperCase();
@@ -870,6 +930,171 @@
         });
       }
 
+    } else if (subView === 'discord') {
+      const dc = sys.discord || {};
+      const dcSess = (sys.sessions || []).find(s => /discord/i.test(String(s.name || '')));
+      const userName = dc.user && (dc.user.globalName || dc.user.username);
+      $('bladeTitle').textContent = 'Discord';
+      $('bladeSub').textContent = dc.connected ? `@${userName || 'Conectado'}` : (dc.enabled ? 'Rich Presence' : 'Desativado');
+
+      addRow({ id: 'dc-back', icon: 'back', label: 'Voltar', style: 'boxed', onChoose: () => leaveSubView() });
+
+      htmlParts.push(`
+        <div class="dc-guide-card">
+          <div class="dc-guide-ico"><svg viewBox="0 0 24 24">${ICON.discord}</svg></div>
+          <div class="dc-guide-meta">
+            <div class="media-app"><i class="media-dot${dc.connected ? ' on' : ''}"></i><span>${dc.connected ? `Conectado · @${esc(userName || 'Discord')}` : (dc.installed ? 'Discord fechado ou aguardando' : 'Discord Web integrado')}</span></div>
+            <div class="media-title">${esc((dc.activity && dc.activity.details) || 'Orbitals Game')}</div>
+            <div class="media-artist">${esc((dc.activity && dc.activity.state) || (dc.hasClientId ? 'Rich Presence pronto' : 'Configure ou abra o Discord aqui'))}</div>
+          </div>
+        </div>
+      `);
+
+      const micMuted = !!sys.audio.micMuted;
+      addTileGrid([
+        {
+          id: 'dc-mic',
+          icon: micMuted ? 'micOff' : 'mic',
+          label: 'Microfone',
+          stateText: !sys.audio.hasMic ? 'N/D' : (micMuted ? 'Mutado' : 'Ativo'),
+          active: !!sys.audio.hasMic && !micMuted,
+          onChoose: async () => {
+            if (!guideApi || !sys.audio.hasMic) {
+              showToast('Nenhum microfone detectado');
+              return;
+            }
+            const r = await guideApi.setMute(!sys.audio.micMuted, true);
+            if (r && r.audio) sys.audio = r.audio;
+            showToast(sys.audio.micMuted ? 'Microfone mutado' : 'Microfone ativado');
+            render();
+          }
+        },
+        {
+          id: 'dc-app-mute',
+          icon: dcSess && dcSess.muted ? 'volMute' : 'vol',
+          label: 'Áudio Discord',
+          stateText: dcSess ? (dcSess.muted ? 'Mutado' : `${Math.round(dcSess.volume)}%`) : 'Mixer',
+          active: !!(dcSess && !dcSess.muted),
+          onChoose: async () => {
+            if (!dcSess || !guideApi || !guideApi.setAppMute) {
+              openSubView('mixer');
+              return;
+            }
+            dcSess.muted = !dcSess.muted;
+            render();
+            try {
+              const r = await guideApi.setAppMute(dcSess.pid, dcSess.muted);
+              if (r && Array.isArray(r.sessions)) sys.sessions = r.sessions;
+              render();
+            } catch {
+              showToast('Não foi possível mutar o áudio do Discord');
+            }
+          }
+        },
+        {
+          id: 'dc-launch',
+          icon: 'discord',
+          label: dc.installed ? 'Abrir App' : 'Instalar',
+          stateText: dc.installed ? 'Desktop' : '1 clique',
+          onChoose: async () => {
+            if (!dc.installed) { close('discord-hub'); return; }
+            if (guideApi && guideApi.discordLaunch) {
+              try {
+                await guideApi.discordLaunch();
+                showToast('Abrindo Discord Desktop…');
+              } catch (e) {
+                showToast(e && e.message ? e.message : 'Não foi possível abrir o Discord');
+              }
+            }
+          }
+        }
+      ], 3);
+
+      if (dcSess) {
+        addRow({
+          id: 'dc-app-vol',
+          kind: 'appVolume',
+          pid: dcSess.pid,
+          label: `${dcSess.name} · Volume separado`,
+          volume: dcSess.volume,
+          muted: !!dcSess.muted,
+          active: !!dcSess.active,
+          onChoose: async () => {
+            if (!guideApi || !guideApi.setAppMute) return;
+            dcSess.muted = !dcSess.muted;
+            render();
+            try {
+              const r = await guideApi.setAppMute(dcSess.pid, dcSess.muted);
+              if (r && Array.isArray(r.sessions)) sys.sessions = r.sessions;
+              render();
+            } catch {
+              showToast('Não foi possível alterar o volume do Discord');
+            }
+          },
+          onStep: d => stepAppVolume(dcSess.pid, d * 5)
+        });
+      }
+
+      addMiniGrid([
+        {
+          id: 'dc-open-web',
+          icon: 'discord',
+          label: 'Amigos e Calls',
+          sub: !info.inGame ? 'Abrir Discord aqui' : 'Abrir app no PC',
+          onChoose: async () => {
+            if (!info.inGame) {
+              close('discord-web');
+            } else if (dc.installed && guideApi && guideApi.discordLaunch) {
+              await guideApi.discordLaunch().catch(() => {});
+              showToast('Abrindo Discord no PC…');
+            } else {
+              close('discord-web');
+            }
+          }
+        },
+        {
+          id: 'dc-toggle-rp',
+          icon: 'check',
+          label: 'Rich Presence',
+          sub: dc.enabled ? 'Ativado' : 'Desativado',
+          active: !!dc.enabled,
+          onChoose: async () => {
+            if (!guideApi || !guideApi.discordToggle) return;
+            const r = await guideApi.discordToggle();
+            if (r) sys.discord = { ...sys.discord, ...r };
+            showToast(sys.discord.enabled ? 'Rich Presence ativado' : 'Rich Presence desativado');
+            render();
+          }
+        },
+        {
+          id: 'dc-toggle-menu',
+          icon: 'layout',
+          label: 'Mostrar no menu',
+          sub: dc.showInMenu !== false ? 'Visível fora de jogo' : 'Só dentro de jogo',
+          active: dc.showInMenu !== false,
+          onChoose: async () => {
+            if (!guideApi || !guideApi.discordSetConfig) return;
+            const r = await guideApi.discordSetConfig({ showInMenu: dc.showInMenu === false });
+            if (r) sys.discord = { ...sys.discord, ...r };
+            render();
+          }
+        },
+        {
+          id: 'dc-reconnect',
+          icon: 'restart',
+          label: 'Reconectar RPC',
+          sub: dc.connected ? 'Conectado agora' : 'Conectar ao app aberto',
+          active: !!dc.connected,
+          onChoose: async () => {
+            if (!guideApi || !guideApi.discordReconnect) return;
+            const r = await guideApi.discordReconnect();
+            if (r) sys.discord = { ...sys.discord, ...r };
+            showToast(sys.discord.connected ? 'Discord conectado!' : 'Tentando conectar ao Discord…');
+            render();
+          }
+        }
+      ], 2);
+
     } else if (subView === 'mixer') {
       $('bladeTitle').textContent = 'Mídia e Mixer';
       $('bladeSub').textContent = sys.media && sys.media.active ? (sys.media.appName || 'Mídia ativa') : 'Volume por aplicativo';
@@ -923,7 +1148,6 @@
     } else if (activeTab === 'home') {
       $('bladeTitle').textContent = 'Início';
       $('bladeSub').textContent = info.inGame ? 'Em jogo' : 'Orbitals Game';
-      if (!info.inGame) addRow({ id: 'profile-jump', icon: 'tabCaptures', label: 'Ver perfil', sub: 'Conquistas, capturas, atividade e Cofre de saves', chevron: true, style: 'boxed', onChoose: () => close('profile') }); // [FORK]
 
       if (info.inGame) {
         htmlParts.push(`
@@ -945,18 +1169,7 @@
           onChoose: () => close('resume')
         });
 
-        addRow({
-          id: 'vol-home', kind: 'volume',
-          onChoose: async () => {
-            if (!guideApi) return;
-            const r = await guideApi.setMute(!sys.audio.muted, false);
-            if (r && r.audio) sys.audio = r.audio;
-            updateVolumeDomOnly();
-          },
-          onStep: d => stepVolume(d * 4)
-        });
-
-        addMediaControls(false);
+        addSharedTopControls('vol-home', true);
 
         addTileGrid([
           {
@@ -973,7 +1186,16 @@
             icon: 'kbd',
             label: 'Teclado',
             stateText: 'Abrir',
-            onChoose: () => { if (guideApi && guideApi.showTouchKeyboard) guideApi.showTouchKeyboard(); }
+            onChoose: async () => {
+              if (!guideApi || !guideApi.showKeyboard) return;
+              close('resume');
+              try {
+                const r = await guideApi.showKeyboard();
+                if (r && r.ok === false) showToast('Não foi possível abrir o teclado virtual');
+              } catch {
+                showToast('Não foi possível abrir o teclado virtual');
+              }
+            }
           },
           {
             id: 'toggle-pause',
@@ -993,12 +1215,10 @@
         ], 3);
 
         const acts = info.actions || [];
-        if (acts.includes('save')) {
-          addRow({ id: 'save', icon: 'save', label: 'Salvar estado (Save State)', sub: info.slot ? `Slot ${info.slot}` : '', style: 'boxed', onChoose: () => close('save') });
-        }
-        if (acts.includes('load')) {
-          addRow({ id: 'load', icon: 'load', label: 'Carregar estado (Load State)', sub: info.slot ? `Slot ${info.slot}` : '', style: 'boxed', onChoose: () => close('load') });
-        }
+        const saveTiles = [];
+        if (acts.includes('save')) saveTiles.push({ id: 'save', icon: 'save', label: 'Salvar estado', sub: info.slot ? `Slot ${info.slot}` : 'Save State', onChoose: () => close('save') });
+        if (acts.includes('load')) saveTiles.push({ id: 'load', icon: 'load', label: 'Carregar estado', sub: info.slot ? `Slot ${info.slot}` : 'Load State', onChoose: () => close('load') });
+        if (saveTiles.length) addMiniGrid(saveTiles, saveTiles.length);
         if (info.ach) {
           addRow({ id: 'ach', icon: 'ach', label: achLabel(), sub: achSrc(), chevron: true, style: 'boxed', onChoose: () => openSubView('ach') });
         }
@@ -1013,18 +1233,7 @@
 
       } else {
         // On Orbitals Game (any of the 3 layouts)
-        addRow({
-          id: 'vol-home-shelf', kind: 'volume',
-          onChoose: async () => {
-            if (!guideApi) return;
-            const r = await guideApi.setMute(!sys.audio.muted, false);
-            if (r && r.audio) sys.audio = r.audio;
-            updateVolumeDomOnly();
-          },
-          onStep: d => stepVolume(d * 4)
-        });
-
-        addMediaControls(false);
+        addSharedTopControls('vol-home-shelf', true);
 
         addTileGrid([
           {
@@ -1041,7 +1250,16 @@
             icon: 'kbd',
             label: 'Teclado',
             stateText: 'Abrir',
-            onChoose: () => { if (guideApi && guideApi.showTouchKeyboard) guideApi.showTouchKeyboard(); }
+            onChoose: async () => {
+              if (!guideApi || !guideApi.showKeyboard) return;
+              close('resume');
+              try {
+                const r = await guideApi.showKeyboard();
+                if (r && r.ok === false) showToast('Não foi possível abrir o teclado virtual');
+              } catch {
+                showToast('Não foi possível abrir o teclado virtual');
+              }
+            }
           },
           {
             id: 'desktop-jump',
@@ -1052,55 +1270,50 @@
           }
         ], 3);
 
-        addRow({
-          id: 'bt-quick-home',
-          icon: sys.bluetooth.enabled ? 'bt' : 'btOff',
-          label: 'Bluetooth e Dispositivos',
-          sub: sys.bluetooth.enabled
-            ? (btConnCount ? `Ativado · ${btConnCount} conectado(s)` : 'Ativado · Gerenciar fones e controles')
-            : 'Desativado · Toque para ligar ou conectar',
-          chevron: true,
-          style: 'boxed',
-          onChoose: () => { activeTab = 'settings'; openSubView('bluetooth'); }
-        });
-
         const dc = sys.discord || {};
-        const dcSub = !dc.enabled
-          ? 'Rich Presence desativado · Toque para ativar'
+        const dcShortSub = !dc.enabled
+          ? 'Desativado'
           : !dc.hasClientId
-            ? 'Configure o Application ID em Música › Configurações'
+            ? 'Configurar'
             : dc.connected
-              ? `${dc.user && (dc.user.globalName || dc.user.username) ? `@${dc.user.globalName || dc.user.username} · ` : ''}${(dc.activity && dc.activity.details) || 'Conectado'}`
-              : (dc.lastError || 'Discord fechado · Toque para reconectar');
-        addRow({
-          id: 'discord-quick-home',
-          icon: 'user',
-          label: 'Discord Rich Presence',
-          sub: dcSub,
-          badge: dc.connected ? 'Conectado' : (dc.enabled ? 'Aguardando' : 'OFF'),
-          badgeConn: !!dc.connected,
-          style: 'boxed',
-          onChoose: async () => {
-            if (!guideApi) return;
-            if (!dc.hasClientId) {
-              showToast('Informe o Discord Application ID em Música › Configurações');
-              return;
+              ? `@${(dc.user && (dc.user.globalName || dc.user.username)) || 'Conectado'}`
+              : (dc.installed ? 'Abrir Discord' : 'Instalar');
+
+        addMiniGrid([
+          {
+            id: 'profile-jump',
+            icon: 'tabCaptures',
+            label: 'Ver perfil',
+            sub: 'Conquistas e saves',
+            onChoose: () => close('profile')
+          },
+          {
+            id: 'bt-quick-home',
+            icon: sys.bluetooth.enabled ? 'bt' : 'btOff',
+            label: 'Bluetooth',
+            sub: sys.bluetooth.enabled ? (btConnCount ? `${btConnCount} conectado(s)` : 'Ativado') : 'Desativado',
+            active: !!sys.bluetooth.enabled && btConnCount > 0,
+            onChoose: () => { activeTab = 'settings'; openSubView('bluetooth'); }
+          },
+          {
+            id: 'discord-quick-home',
+            icon: 'discord',
+            label: 'Discord',
+            sub: dcShortSub,
+            active: !!dc.connected,
+            onChoose: () => {
+              openSubView('discord');
+              refreshMediaAndSessions({ includeThumb: false });
             }
-            if (dc.enabled && !dc.connected && guideApi.discordReconnect) {
-              const r = await guideApi.discordReconnect();
-              if (r) sys.discord = { ...sys.discord, ...r };
-              showToast(sys.discord.connected ? 'Discord conectado!' : 'Tentando conectar ao Discord aberto no PC…');
-              render();
-              return;
-            }
-            if (guideApi.discordToggle) {
-              const r = await guideApi.discordToggle();
-              if (r) sys.discord = { ...sys.discord, ...r };
-              showToast(sys.discord.enabled ? 'Discord Rich Presence ativado' : 'Discord Rich Presence desativado');
-              render();
-            }
+          },
+          {
+            id: 'power-home',
+            icon: 'power',
+            label: 'Energia',
+            sub: 'Suspender ou sair',
+            onChoose: () => openSubView('power')
           }
-        });
+        ], 2);
 
         if (sys.recentGames && sys.recentGames.length) {
           addLabel('Voltar a jogar');
@@ -1116,20 +1329,188 @@
             });
           }
         }
+      }
 
-        addSep();
+    } else if (activeTab === 'music') {
+      const mg = sys.musicGuide || { connected: false, pearInstalled: false, playback: null, queue: [], recent: [], favorites: [], albums: [] };
+      const fmtDur = ms => {
+        const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+        return `${Math.floor(s / 60)}:${s % 60 < 10 ? '0' : ''}${s % 60}`;
+      };
+      $('bladeTitle').textContent = 'Música';
+      $('bladeSub').textContent = mg.connected ? (mg.providerLabel || 'YouTube Music') : 'YouTube Music';
+
+      addRow({
+        id: 'vol-music',
+        kind: 'volume',
+        onChoose: async () => {
+          if (!guideApi) return;
+          const r = await guideApi.setMute(!sys.audio.muted, false);
+          if (r && r.audio) sys.audio = r.audio;
+          updateVolumeDomOnly();
+        },
+        onStep: d => stepVolume(d * 4)
+      });
+
+      if (!mg.connected) {
+        addMediaControls(false);
         addRow({
-          id: 'power-home', icon: 'power', label: 'Ligar / Desligar', sub: 'Suspender, reiniciar ou fechar', chevron: true,
-          onChoose: () => openSubView('power')
+          id: 'mg-connect-btn',
+          icon: 'music',
+          label: mg.needsAuth
+            ? 'Autorizar YouTube Music'
+            : (mg.pearInstalled ? 'Iniciar YouTube Music' : 'Instalar YouTube Music (1 clique)'),
+          sub: mg.needsAuth
+            ? 'App detectado · toque para parear'
+            : (mg.pearInstalled ? 'Abre em segundo plano e carrega fila, álbuns e favoritas' : 'Ir para a aba de instalação automática'),
+          style: 'hero-pill',
+          onChoose: async () => {
+            if (!guideApi) return;
+            if (mg.needsAuth && guideApi.musicPair) {
+              showToast('Autorizando YouTube Music…');
+              await guideApi.musicPair().catch(e => showToast((e && e.message) || 'Autorize na janela do Pear'));
+              refreshGuideMusic();
+            } else if (mg.pearInstalled && guideApi.musicLaunch) {
+              showToast('Iniciando YouTube Music…');
+              await guideApi.musicLaunch().catch(() => {});
+              setTimeout(refreshGuideMusic, 2400);
+            } else {
+              close('music-hub');
+            }
+          }
+        });
+      } else {
+        const pb = mg.playback;
+        const pct = pb && pb.durationMs > 0 ? Math.max(0, Math.min(100, Math.round((Math.min(pb.progressMs, pb.durationMs) / pb.durationMs) * 100))) : 0;
+        const btns = [
+          {
+            id: 'mg-prev', icon: 'mediaPrev', label: 'Ant.', title: 'Faixa anterior',
+            onChoose: async () => { await guideApi.musicControl({ action: 'previous' }); setTimeout(refreshGuideMusic, 350); }
+          },
+          {
+            id: 'mg-toggle', icon: pb && pb.playing ? 'pause' : 'resume', label: pb && pb.playing ? 'Pausar' : 'Tocar', active: !!(pb && pb.playing), title: 'Tocar ou pausar',
+            onChoose: async () => { await guideApi.musicControl({ action: 'toggle' }); setTimeout(refreshGuideMusic, 300); }
+          },
+          {
+            id: 'mg-next', icon: 'mediaNext', label: 'Próx.', title: 'Próxima faixa',
+            onChoose: async () => { await guideApi.musicControl({ action: 'next' }); setTimeout(refreshGuideMusic, 350); }
+          },
+          {
+            id: 'mg-like', icon: 'ach', label: pb && pb.liked ? 'Curtida' : 'Curtir', active: !!(pb && pb.liked), title: 'Favoritar música',
+            onChoose: async () => { await guideApi.musicControl({ action: 'like' }); setTimeout(refreshGuideMusic, 350); }
+          }
+        ];
+        const gid = ++gridSeq;
+        const startIdx = rows.length;
+        const barHtml = btns.map((b, pos) => {
+          const idx = rows.length;
+          rows.push({ ...b, _grid: { gid, cols: 4, pos, total: 4, startIdx } });
+          return `<div class="g-item media-btn${b.active ? ' is-on' : ''}${idx === sel ? ' sel' : ''}" data-idx="${idx}" role="menuitem" title="${esc(b.title)}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.icon] || ''}</svg><span>${esc(b.label)}</span></div>`;
+        }).join('');
+        htmlParts.push(`
+          <div class="media-widget">
+            <div class="media-widget-top">
+              ${pb && pb.cover
+                ? `<img class="media-thumb" src="${esc(pb.cover)}" referrerpolicy="no-referrer" alt="">`
+                : `<div class="media-thumb media-thumb-empty"><svg viewBox="0 0 24 24">${ICON.music}</svg></div>`}
+              <div class="media-meta">
+                <div class="media-app"><i class="media-dot${pb && pb.playing ? ' on' : ''}"></i><span>${pb ? (pb.playing ? 'Tocando' : 'Pausado') : 'Conectado'} · ${esc(mg.providerLabel || 'YouTube Music')}</span></div>
+                <div class="media-title">${esc((pb && pb.title) || 'Escolha uma música ou álbum abaixo')}</div>
+                ${pb && pb.artist ? `<div class="media-artist">${esc(pb.artist)}${pb.album ? ` · ${esc(pb.album)}` : ''}</div>` : ''}
+                ${pb && pb.durationMs > 0 ? `<div class="music-prog"><span>${fmtDur(Math.min(pb.progressMs, pb.durationMs))}</span><i class="music-prog-rail"><b style="width:${pct}%"></b></i><span>${fmtDur(pb.durationMs)}</span></div>` : ''}
+              </div>
+            </div>
+            <div class="media-widget-bar cols-4">${barHtml}</div>
+          </div>
+        `);
+      }
+
+      const musicSess = (sys.sessions || []).find(s => /youtube|pear|spotify|music|th-ch/i.test(String(s.name || '')));
+      if (musicSess) {
+        addRow({
+          id: 'mg-app-vol',
+          kind: 'appVolume',
+          pid: musicSess.pid,
+          label: `${musicSess.name} · Volume da música`,
+          volume: musicSess.volume,
+          muted: !!musicSess.muted,
+          active: !!musicSess.active,
+          onChoose: async () => {
+            if (!guideApi || !guideApi.setAppMute) return;
+            musicSess.muted = !musicSess.muted;
+            render();
+            const r = await guideApi.setAppMute(musicSess.pid, musicSess.muted).catch(() => null);
+            if (r && Array.isArray(r.sessions)) sys.sessions = r.sessions;
+            render();
+          },
+          onStep: d => stepAppVolume(musicSess.pid, d * 5)
         });
       }
 
+      const queueList = Array.isArray(mg.queue) ? mg.queue : [];
+      const recentList = Array.isArray(mg.recent) ? mg.recent : [];
+      const favList = Array.isArray(mg.favorites) ? mg.favorites : [];
+      const albumList = Array.isArray(mg.albums) ? mg.albums : [];
+      if (mg.connected || recentList.length || favList.length || albumList.length) {
+        addTileGrid([
+          { id: 'mg-sec-queue', icon: 'music', label: 'Fila', stateText: String(queueList.length), active: sys.musicSection === 'queue', onChoose: () => { sys.musicSection = 'queue'; render(); } },
+          { id: 'mg-sec-recent', icon: 'restart', label: 'Recentes', stateText: String(recentList.length), active: sys.musicSection === 'recent', onChoose: () => { sys.musicSection = 'recent'; render(); } },
+          { id: 'mg-sec-fav', icon: 'ach', label: 'Favoritas', stateText: String(favList.length), active: sys.musicSection === 'favorites', onChoose: () => { sys.musicSection = 'favorites'; render(); } },
+          { id: 'mg-sec-alb', icon: 'layout', label: 'Álbuns', stateText: String(albumList.length), active: sys.musicSection === 'albums', onChoose: () => { sys.musicSection = 'albums'; render(); } }
+        ], 4);
+
+        const items = sys.musicSection === 'recent' ? recentList
+          : sys.musicSection === 'favorites' ? favList
+          : sys.musicSection === 'albums' ? albumList
+          : queueList;
+
+        if (!items.length) {
+          htmlParts.push('<div class="empty-hint">Nenhuma faixa aqui ainda. Toque ou curta músicas no YouTube Music para preencher esta lista.</div>');
+        } else {
+          for (let i = 0; i < Math.min(10, items.length); i++) {
+            const it = items[i];
+            const isAlbum = sys.musicSection === 'albums';
+            const isQueue = sys.musicSection === 'queue';
+            addRow({
+              id: `mg-item-${sys.musicSection}-${i}`,
+              thumb: it.cover || '',
+              thumbSq: true,
+              icon: it.cover ? '' : 'music',
+              label: it.title || 'Sem título',
+              sub: isAlbum
+                ? `${it.artist || 'Álbum'} · ${it.count} faixa(s)`
+                : `${it.artist || 'YouTube Music'}${it.duration ? ` · ${it.duration}` : ''}`,
+              badge: it.selected ? 'Tocando' : '',
+              badgeConn: !!it.selected,
+              onChoose: async () => {
+                if (!guideApi) return;
+                try {
+                  if (isQueue && Number.isInteger(it.index)) await guideApi.musicPlayIndex(it.index);
+                  else if (it.videoId) await guideApi.musicPlayVideo(it.videoId);
+                  showToast(`Tocando: ${it.title}`);
+                  setTimeout(refreshGuideMusic, 450);
+                } catch (e) {
+                  showToast((e && e.message) || 'Inicie o YouTube Music para tocar esta faixa');
+                }
+              }
+            });
+          }
+        }
+      }
+
+      const footTiles = [{ id: 'mg-refresh', icon: 'restart', label: 'Atualizar', sub: 'Fila e status', onChoose: () => refreshGuideMusic() }];
+      if (!info.inGame) {
+        footTiles.unshift({ id: 'mg-open-full', icon: 'music', label: 'Abrir Player', sub: 'Busca e Spotify', onChoose: () => close('music-hub') });
+      }
+      addMiniGrid(footTiles, footTiles.length);
+
     } else if (activeTab === 'settings') {
-      // ==================== XBOX QUICK SETTINGS BLADE ====================
+      // ==================== ORBITALS QUICK SETTINGS BLADE ====================
       $('bladeTitle').textContent = 'Configurações';
       $('bladeSub').textContent = sys.audio.outputName ? sys.audio.outputName.split('(')[0].trim() : '';
 
-      // 1. Microphone Pill Button (exact match to Xbox screenshot!)
+      addSharedTopControls('vol-main');
+
       const micMuted = !!sys.audio.micMuted;
       addRow({
         id: 'mic-pill',
@@ -1145,48 +1526,70 @@
         }
       });
 
-      // 2. Master Volume Slider Row (← / → adjusts volume, A mutes)
-      addRow({
-        id: 'vol-main', kind: 'volume',
-        onChoose: async () => {
-          if (!guideApi) return;
-          const r = await guideApi.setMute(!sys.audio.muted, false);
-          if (r && r.audio) sys.audio = r.audio;
-          updateVolumeDomOnly();
+      addTileGrid([
+        {
+          id: 'fps-btn',
+          icon: 'fps',
+          label: 'FPS',
+          stateText: sys.fpsEnabled ? 'ON' : 'OFF',
+          active: !!sys.fpsEnabled,
+          title: `Mostrar FPS (${fpsHk})`,
+          onChoose: () => triggerFpsOverlay()
         },
-        onStep: d => stepVolume(d * 4)
-      });
+        {
+          id: 'osk-btn',
+          icon: 'kbd',
+          label: 'Teclado',
+          stateText: 'Abrir',
+          onChoose: async () => {
+            if (!guideApi || !guideApi.showKeyboard) return;
+            close('resume');
+            try {
+              const r = await guideApi.showKeyboard();
+              if (r && r.ok === false) showToast('Não foi possível abrir o teclado virtual');
+            } catch {
+              showToast('Não foi possível abrir o teclado virtual');
+            }
+          }
+        },
+        info.inGame
+          ? { id: 'exit-game-btn', icon: 'quit', label: 'Sair do jogo', stateText: 'Hub', onChoose: () => close('quit') }
+          : { id: 'fs-toggle-btn', icon: 'desktop', label: sys.isFullscreen ? 'Janela' : 'Tela Cheia', stateText: 'Alternar', onChoose: () => close('fullscreen-toggle') }
+      ], 3);
 
-      // 3. Action Pill Buttons (FPS + Touch Keyboard + Exit/Fullscreen)
-      addRow({
-        id: 'fps-btn', icon: 'fps', label: `Mostrar FPS (${fpsHk})`, style: 'center-btn',
-        onChoose: () => triggerFpsOverlay()
-      });
-
-      addRow({
-        id: 'osk-btn', icon: 'kbd', label: 'Mostrar teclado', style: 'center-btn',
-        onChoose: async () => {
-          if (!guideApi) return;
-          await guideApi.showKeyboard();
-          close('resume');
+      addMiniGrid([
+        {
+          id: 'audio-out-row',
+          icon: 'vol',
+          label: 'Saída de áudio',
+          sub: (sys.audio.outputName || 'Sistema').split('(')[0].trim(),
+          onChoose: () => openSubView('audioOut')
+        },
+        {
+          id: 'mixer-row',
+          icon: 'mixer',
+          label: 'Mixer por app',
+          sub: sys.media && sys.media.active ? (sys.media.appName || 'Mídia ativa') : 'Volumes individuais',
+          onChoose: () => openSubView('mixer')
+        },
+        {
+          id: 'net-row',
+          icon: 'wifi',
+          label: 'Rede',
+          sub: sys.network.connected ? (sys.network.name || sys.network.type || 'Conectado') : 'Offline',
+          active: !!sys.network.connected,
+          onChoose: () => openSubView('network')
+        },
+        {
+          id: 'bt-row',
+          icon: sys.bluetooth.enabled ? 'bt' : 'btOff',
+          label: 'Bluetooth',
+          sub: sys.bluetooth.enabled ? (btConnCount > 0 ? `${btConnCount} conectado(s)` : 'Ativado') : 'Desativado',
+          active: !!sys.bluetooth.enabled && btConnCount > 0,
+          onChoose: () => openSubView('bluetooth')
         }
-      });
+      ], 2);
 
-      if (info.inGame) {
-        addRow({
-          id: 'exit-game-btn', label: 'Sair do jogo para o Orbitals Game', style: 'center-btn', hold: true,
-          onChoose: () => close('quit')
-        });
-      } else {
-        addRow({
-          id: 'fs-toggle-btn',
-          label: sys.isFullscreen ? 'Alternar para Modo Janela' : 'Entrar em Tela Cheia',
-          style: 'center-btn',
-          onChoose: () => close('fullscreen-toggle')
-        });
-      }
-
-      // 4. Toggles
       addRow({
         id: 'autopause-toggle',
         icon: 'pause',
@@ -1210,49 +1613,6 @@
         sub: guideHk === 'off' ? 'Desativado · Toque para ativar' : 'Abre o Guia em qualquer tela · Toque para alternar',
         badge: guideHk === 'off' ? 'Off' : guideHk,
         onChoose: cycleGuideHotkey
-      });
-
-      addSep();
-
-      // 5. Drill-down System Rows (Audio Out, Network, Bluetooth, Airplane, Gamepad Cursor, Power)
-      addRow({
-        id: 'audio-out-row',
-        icon: 'vol',
-        label: 'Saída de áudio',
-        sub: sys.audio.outputName || 'Padrão do sistema',
-        chevron: true,
-        onChoose: () => openSubView('audioOut')
-      });
-
-      addRow({
-        id: 'mixer-row',
-        icon: 'mixer',
-        label: 'Mídia e Mixer por app',
-        sub: sys.media && sys.media.active
-          ? `${sys.media.appName || 'Mídia'} · ${sys.media.title || (sys.media.playing ? 'Tocando' : 'Pausado')}`
-          : 'Spotify, YouTube Music e volume por aplicativo',
-        chevron: true,
-        onChoose: () => openSubView('mixer')
-      });
-
-      addRow({
-        id: 'net-row',
-        icon: 'wifi',
-        label: 'Rede',
-        sub: sys.network.connected ? `Conectado · ${sys.network.name || sys.network.type}` : 'Desconectado',
-        chevron: true,
-        onChoose: () => openSubView('network')
-      });
-
-      addRow({
-        id: 'bt-row',
-        icon: sys.bluetooth.enabled ? 'bt' : 'btOff',
-        label: 'Bluetooth',
-        sub: sys.bluetooth.enabled
-          ? (btConnCount > 0 ? `Ativado · ${btConnCount} conectado(s)` : 'Ativado')
-          : 'Desativado',
-        chevron: true,
-        onChoose: () => openSubView('bluetooth')
       });
 
       addRow({
@@ -1289,49 +1649,64 @@
 
       if (!info.inGame) {
         addRow({
-          id: 'music-hub-row',
-          icon: 'music',
-          label: 'Música (YouTube Music e Spotify)',
-          sub: 'Player em segundo plano, playlists e Spotify Connect',
-          chevron: true,
-          onChoose: () => close('music-hub')
-        });
-        addRow({
-          id: 'steam-downloads-row',
-          icon: 'download',
-          label: 'Downloads da Steam',
-          sub: 'Fila de downloads, atualizações e jogos não instalados',
-          chevron: true,
-          onChoose: () => close('steam-downloads')
+          id: 'fs-settings-btn',
+          icon: 'desktop',
+          label: sys.isFullscreen ? 'Alternar para Modo Janela' : 'Entrar em Tela Cheia',
+          sub: sys.isFullscreen ? 'Exibindo em tela cheia' : 'Exibindo em janela',
+          style: 'boxed',
+          onChoose: () => close('fullscreen-toggle')
         });
         const up = sys.updateInfo || null;
         const hasUp = !!(up && up.hasUpdate);
+        addMiniGrid([
+          {
+            id: 'music-hub-row',
+            icon: 'music',
+            label: 'Música e Social',
+            sub: 'YT Music, Spotify, Discord',
+            onChoose: () => close('music-hub')
+          },
+          {
+            id: 'steam-downloads-row',
+            icon: 'download',
+            label: 'Downloads Steam',
+            sub: 'Fila e atualizações',
+            onChoose: () => close('steam-downloads')
+          },
+          {
+            id: 'check-updates-row',
+            icon: 'save',
+            label: hasUp ? `Atualizar v${up.latestVersion}` : 'Atualizações',
+            sub: hasUp ? 'Nova versão!' : `v${(up && up.currentVersion) || '1.0.0'}`,
+            active: hasUp,
+            onChoose: () => close('check-updates')
+          },
+          {
+            id: 'power-row',
+            icon: 'power',
+            label: 'Ligar / Desligar',
+            sub: 'Suspender ou sair',
+            onChoose: () => openSubView('power')
+          }
+        ], 2);
+      } else {
+        addSep();
         addRow({
-          id: 'check-updates-row',
-          icon: 'save',
-          label: hasUp ? `Atualizar Orbitals Game (v${up.latestVersion})` : 'Verificar atualizações',
-          sub: hasUp ? `Nova versão disponível · Atual: v${up.currentVersion || '1.0.0'}` : `Versão atual: v${(up && up.currentVersion) || '1.0.0'}`,
-          badge: hasUp ? 'Novo' : '',
-          badgeConn: hasUp,
+          id: 'power-row',
+          icon: 'power',
+          label: 'Ligar / Desligar',
+          sub: 'Suspender, reiniciar ou desligar',
           chevron: true,
-          onChoose: () => close('check-updates')
+          onChoose: () => openSubView('power')
         });
       }
-
-      addSep();
-      addRow({
-        id: 'power-row',
-        icon: 'power',
-        label: 'Ligar / Desligar',
-        sub: 'Suspender, reiniciar ou desligar',
-        chevron: true,
-        onChoose: () => openSubView('power')
-      });
 
     } else if (activeTab === 'pads') {
       // ==================== CONTROLLERS & DEVICES TAB ====================
       $('bladeTitle').textContent = 'Controles';
       $('bladeSub').textContent = `${sys.pads.length} ativo(s)`;
+
+      addSharedTopControls('vol-pads');
 
       addLabel('Controles conectados agora');
       if (!sys.pads.length) {
@@ -1419,12 +1794,15 @@
       });
 
     } else if (activeTab === 'captures') {
-      // ==================== CAPTURES TAB (Compact Armoury Crate grid) ====================
-      $('bladeTitle').textContent = 'Capturas';
-      $('bladeSub').textContent = sys.videoRec && sys.videoRec.recording ? 'Gravando vídeo…' : 'Prints e Gravação';
-
+      // ==================== CAPTURES TAB (Compact Console quick actions) ====================
+      $('bladeTitle').textContent = 'Capturas e Vídeo';
       const rec = sys.videoRec || {};
-      const ac = sys.autoCapture || {};
+      $('bladeSub').textContent = rec.recording
+        ? 'Gravando vídeo em MP4…'
+        : (rec.downloading ? 'Preparando gravador em segundo plano…' : (rec.replayActive ? 'Buffer de replay 30s ativo' : 'Ações rápidas'));
+
+      addSharedTopControls('vol-captures');
+
       addTileGrid([
         {
           id: 'cap-now',
@@ -1449,21 +1827,21 @@
           id: 'cap-rec',
           icon: rec.recording ? 'pause' : 'tabCaptures',
           label: rec.recording ? 'Parar vídeo' : 'Gravar vídeo',
-          stateText: rec.recording ? 'REC' : (rec.available ? 'MP4 60fps' : 'Instalar FFmpeg'),
+          stateText: rec.recording ? 'REC' : (rec.downloading ? 'Preparando…' : 'MP4 60fps'),
           active: !!rec.recording,
           title: 'Gravar vídeo nativo com FFmpeg (NVENC)',
           onChoose: async () => {
             if (!guideApi || !guideApi.toggleRecord) return;
             try {
+              if (!rec.available && !rec.recording) showToast('Preparando gravador em segundo plano…');
               const r = await guideApi.toggleRecord();
               if (r && r.state) sys.videoRec = { ...sys.videoRec, ...r.state };
-              if (r && r.missingFfmpeg) {
-                showToast('FFmpeg não encontrado · abrindo página de download');
-                if (guideApi.openFfmpegDownload) guideApi.openFfmpegDownload().catch(() => {});
+              if (r && r.ok === false) {
+                showToast((r && r.error) || 'Não foi possível iniciar a gravação agora.');
               } else {
                 showToast(sys.videoRec.recording ? 'Gravação iniciada (MP4)' : 'Gravação salva na pasta de capturas!');
+                cue('open');
               }
-              cue('open');
               render();
             } catch {
               showToast('Erro ao acionar gravação de vídeo');
@@ -1471,22 +1849,55 @@
           }
         },
         {
-          id: 'cap-auto',
-          icon: 'clock',
-          label: 'Auto-print',
-          stateText: ac.enabled ? `ON · ${ac.intervalMinutes || 30}m` : 'OFF',
-          active: !!ac.enabled,
-          title: 'Alternar captura automática periódica durante o jogo',
+          id: 'cap-replay-save',
+          icon: 'download',
+          label: 'Salvar últimos 30s',
+          stateText: rec.replayActive ? 'Clipe instantâneo' : 'Ative o buffer',
+          title: 'Salvar os últimos 30 segundos em MP4 sem re-codificar',
           onChoose: async () => {
-            if (!guideApi || !guideApi.toggleAutoCapture) return;
-            const r = await guideApi.toggleAutoCapture();
-            if (r) sys.autoCapture = { enabled: !!r.enabled, intervalMinutes: r.intervalMinutes || 30 };
-            showToast(sys.autoCapture.enabled ? `Auto-print ativado (a cada ${sys.autoCapture.intervalMinutes} min)` : 'Auto-print desativado');
-            cue('tick', { dir: 1 });
-            render();
+            if (!guideApi || !guideApi.saveReplayClip) return;
+            try {
+              const r = await guideApi.saveReplayClip();
+              if (r && r.state) sys.videoRec = { ...sys.videoRec, ...r.state };
+              if (r && Array.isArray(r.recentCaptures)) sys.recentCaptures = r.recentCaptures;
+              if (r && r.ok) {
+                showToast('Clipe dos últimos 30s salvo!');
+                cue('open');
+              } else {
+                showToast((r && r.error) || 'Ative "Buffer 30s" antes de salvar o clipe.');
+              }
+              render();
+            } catch {
+              showToast('Erro ao salvar clipe de 30s');
+            }
+          }
+        },
+        {
+          id: 'cap-replay-buf',
+          icon: 'save',
+          label: 'Buffer 30s',
+          stateText: rec.replayActive ? 'ON · Gravando' : (rec.replayEnabled ? 'Pronto p/ jogo' : 'OFF'),
+          active: !!(rec.replayEnabled || rec.replayActive),
+          title: 'Manter os últimos 30 segundos em buffer rotativo',
+          onChoose: async () => {
+            if (!guideApi || !guideApi.toggleReplayBuffer) return;
+            try {
+              if (!rec.available && !rec.replayEnabled) showToast('Preparando gravador em segundo plano…');
+              const r = await guideApi.toggleReplayBuffer();
+              if (r && r.state) sys.videoRec = { ...sys.videoRec, ...r.state };
+              if (r && r.ok === false) {
+                showToast((r && r.error) || 'Não foi possível iniciar o buffer de 30s.');
+              } else {
+                showToast(sys.videoRec.replayActive ? 'Buffer 30s ativo em segundo plano!' : (sys.videoRec.replayEnabled ? 'Buffer 30s armado para os jogos' : 'Buffer 30s desativado'));
+                cue('tick', { dir: 1 });
+              }
+              render();
+            } catch {
+              showToast('Erro ao alternar buffer de replay');
+            }
           }
         }
-      ], 3);
+      ], 2);
 
       const secondTiles = [
         {
@@ -1523,10 +1934,12 @@
       }
 
     } else if (activeTab === 'perf') {
-      // ==================== PERFORMANCE & FPS TAB (Compact Armoury Crate grid) ====================
+      // ==================== PERFORMANCE & FPS TAB (Compact Console grid) ====================
       const pf = sys.perf || {};
       $('bladeTitle').textContent = 'Desempenho';
       $('bladeSub').textContent = pf.gpuName ? pf.gpuName.replace(/^NVIDIA GeForce /i, '') : 'Monitor do Sistema';
+
+      addSharedTopControls('vol-perf');
 
       const ov = sys.fpsOverlay || {};
       const posShort = { 'top-left': 'Sup. Esq', 'top-right': 'Sup. Dir', 'bottom-left': 'Inf. Esq', 'bottom-right': 'Inf. Dir' };
@@ -1619,52 +2032,6 @@
           </div>
         `).join(''));
       }
-
-    } else if (activeTab === 'appearance') {
-      // ==================== APPEARANCE & LAYOUT TAB (!info.inGame) ====================
-      $('bladeTitle').textContent = 'Visual e Tema';
-      $('bladeSub').textContent = sys.activeTheme === 'console' ? 'Modo Console' : 'Modo Padrão';
-
-      addRow({
-        id: 'theme-jump',
-        icon: 'layout',
-        label: 'Trocar tema',
-        sub: sys.activeTheme === 'console' ? 'Atual: Console' : 'Atual: Padrão',
-        chevron: true,
-        style: 'boxed',
-        onChoose: () => close('theme-toggle')
-      });
-
-      addRow({
-        id: 'layouts-jump',
-        icon: 'layout',
-        label: 'Trocar Layout Visual',
-        sub: sys.activeLayout === 'platform-hub' ? 'Atual: Hub no Topo' : sys.activeLayout === 'recomp-hub' ? 'Atual: Barra Lateral Recomp' : 'Atual: Prateleira 3D',
-        chevron: true,
-        style: 'boxed',
-        onChoose: () => close('layouts')
-      });
-
-      addRow({
-        id: 'fs-appearance-btn',
-        icon: 'desktop',
-        label: sys.isFullscreen ? 'Alternar para Modo Janela' : 'Entrar em Tela Cheia',
-        sub: sys.isFullscreen ? 'Exibindo em tela cheia' : 'Exibindo em janela',
-        style: 'boxed',
-        onChoose: () => close('fullscreen-toggle')
-      });
-
-      addSep();
-      const guideHk = (sys.config && sys.config.guideHotkey) || 'Alt+G';
-      addRow({
-        id: 'guide-hotkey-appearance',
-        icon: 'kbd',
-        label: 'Atalho do Guia no Windows',
-        sub: guideHk === 'off' ? 'Desativado · Toque para escolher atalho' : 'Funciona no Windows e em jogos · Toque para trocar',
-        badge: guideHk === 'off' ? 'Off' : guideHk,
-        style: 'boxed',
-        onChoose: cycleGuideHotkey
-      });
     }
 
     if (sel >= rows.length) sel = Math.max(0, rows.length - 1);

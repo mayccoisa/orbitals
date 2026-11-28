@@ -846,7 +846,7 @@ function Format-MediaAppName($aumid) {
   if (-not $s) { return 'Mídia' }
   $low = $s.ToLowerInvariant()
   if ($low -match 'spotify') { return 'Spotify' }
-  if ($low -match 'youtubemusic|ytmusic|music\.youtube') { return 'YouTube Music' }
+  if ($low -match 'youtubemusic|ytmusic|music\.youtube|th-ch\.youtube|pear-desktop|youtube-music') { return 'YouTube Music' }
   if ($low -match 'chrome') { return 'Chrome' }
   if ($low -match 'msedge|edge') { return 'Edge' }
   if ($low -match 'firefox') { return 'Firefox' }
@@ -1445,19 +1445,25 @@ while ($true) {
         $res = @{ ok = $ok; spec = [string]$req.spec }
       }
       'touchKbd' {
+        $method = 'ITipInvocation'
         $tabTip = 'C:\\Program Files\\Common Files\\microsoft shared\\ink\\TabTip.exe'
-        if (Test-Path -LiteralPath $tabTip) {
+        if ((Test-Path -LiteralPath $tabTip) -and -not (Get-Process -Name 'TabTip' -ErrorAction SilentlyContinue)) {
           try { Start-Process -FilePath $tabTip -ErrorAction SilentlyContinue } catch {}
-          Start-Sleep -Milliseconds 160
+          Start-Sleep -Milliseconds 250
         }
         $ok = [SysGuideNative]::ToggleTouchKeyboard()
+        if (-not $ok -and (Test-Path -LiteralPath $tabTip)) {
+          try { Start-Process -FilePath $tabTip -ErrorAction SilentlyContinue } catch {}
+          Start-Sleep -Milliseconds 220
+          $ok = [SysGuideNative]::ToggleTouchKeyboard()
+        }
         if (-not $ok) {
           $osk = 'C:\\Windows\\System32\\osk.exe'
           if (Test-Path -LiteralPath $osk) {
-            try { Start-Process -FilePath $osk -ErrorAction SilentlyContinue; $ok = $true } catch {}
+            try { Start-Process -FilePath $osk -ErrorAction SilentlyContinue; $ok = $true; $method = 'osk' } catch {}
           }
         }
-        $res = @{ ok = $ok }
+        $res = @{ ok = $ok; method = $method }
       }
       default {
         $res = @{ ok = $false; error = "Unknown command: $cmd" }
@@ -1846,17 +1852,21 @@ function createSystemGuideManager(opts = {}) {
   async function showTouchKeyboard() {
     if (process.platform !== 'win32') return { ok: false };
     try {
-      const r = await sendCmd('touchKbd', {}, 5000);
-      if (r && r.ok) return { ok: true, method: 'ITipInvocation' };
-    } catch {}
+      const r = await callWorker('touchKbd', {}, 5000);
+      if (r && r.ok) return { ok: true, method: r.method || 'ITipInvocation' };
+    } catch (e) {
+      log('touchKbd worker failed:', e.message);
+    }
     const osk = 'C:\\Windows\\System32\\osk.exe';
     if (fs.existsSync(osk)) {
       try {
         const p = spawn('explorer.exe', [osk], { detached: true, stdio: 'ignore', windowsHide: false });
-        p.on('error', () => {});
+        p.on('error', e => log('osk spawn failed:', e.message));
         p.unref();
         return { ok: true, method: 'osk', exe: osk };
-      } catch {}
+      } catch (e) {
+        log('osk launch failed:', e.message);
+      }
     }
     return { ok: false };
   }

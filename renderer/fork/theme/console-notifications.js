@@ -201,47 +201,99 @@
     if (!sessionEl || !sessionData) return;
     const d = sessionData;
     const posterUrl = safeArt(d.cover);
-    const capUrl = Number(d.capturesCount || 0) > 0 ? safeArt(d.lastCaptureThumb) : '';
+    const heroUrl = safeArt(d.hero) || posterUrl;
+    const thumbs = (Array.isArray(d.captureThumbs) ? d.captureThumbs : [])
+      .map(safeArt).filter(Boolean).slice(0, 3);
+    if (!thumbs.length && Number(d.capturesCount || 0) > 0) {
+      const capUrl = safeArt(d.lastCaptureThumb);
+      if (capUrl) thumbs.push(capUrl);
+    }
     const plat = String(d.platformLabel || '').trim();
     const eyebrow = plat ? `Sessão encerrada · ${plat}` : 'Sessão encerrada';
+    const platLogoSrc = (d.platformId && root.FORK_CONSOLE && typeof root.FORK_CONSOLE.platLogo === 'function')
+      ? root.FORK_CONSOLE.platLogo(d.platformId, { source: d.platformId })
+      : '';
+
+    const achTotal = Number(d.achTotal) || 0;
+    const achEarned = Number(d.achEarned) || 0;
+    const achPct = achTotal > 0 ? Math.max(0, Math.min(100, Math.round((achEarned / achTotal) * 100))) : 0;
+    const achSess = d.achUnlockedSession != null ? Number(d.achUnlockedSession) : null;
+    const achMainVal = achSess != null
+      ? (achSess > 0 ? `+${achSess} ${achSess === 1 ? 'nova' : 'novas'}` : (achTotal > 0 ? `${achEarned}/${achTotal}` : '0'))
+      : (d.achievementsText || '—');
+    const achSubHtml = achTotal > 0
+      ? `<div class="fkc-session-prog">
+           <div class="fkc-session-bar${achPct === 100 ? ' is-plat' : ''}"><span style="width:${achPct}%"></span></div>
+           <span class="fkc-session-stat-sub">${achEarned}/${achTotal} · ${achPct}%</span>
+         </div>`
+      : `<span class="fkc-session-stat-sub">${achSess === 0 ? 'Nenhuma nova nesta sessão' : 'Sem conquistas rastreadas'}</span>`;
+
+    const sessionsCount = Number(d.sessionsCount) || 0;
+    const capCount = Number(d.capturesCount || 0);
+    const capsGalleryHtml = thumbs.length
+      ? `<div class="fkc-session-cap-strip">${thumbs.map((u, idx) => `<div class="fkc-session-cap-thumb"><img src="${esc(u)}" alt="Captura ${idx + 1}" loading="lazy"></div>`).join('')}</div>`
+      : `<span class="fkc-session-stat-sub">${capCount > 0 ? `${capCount} registrada${capCount > 1 ? 's' : ''}` : 'Nenhuma nesta sessão'}</span>`;
 
     sessionEl.innerHTML = `
       <div class="fkc-session-backdrop" data-session-close></div>
       <section class="fkc-session-dialog" role="dialog" aria-modal="true" aria-label="Resumo da sessão">
-        <header class="fkc-session-head">
-          <div class="fkc-session-poster">${posterUrl ? `<img src="${esc(posterUrl)}" alt="${esc(d.title || 'Jogo')}">` : MINI_ICONS.game}</div>
-          <div class="fkc-session-meta">
-            <span class="fkc-session-eyebrow">${esc(eyebrow)}</span>
-            <h2 class="fkc-session-title">${esc(d.title || 'Jogo')}</h2>
-            ${d.saveSynced ? `<span class="fkc-session-save">${MINI_ICONS.save}<span>Save sincronizado</span></span>` : ''}
+        <header class="fkc-session-hero">
+          ${heroUrl ? `<div class="fkc-session-hero-bg" style="background-image:url('${esc(heroUrl)}')" aria-hidden="true"></div>` : ''}
+          <div class="fkc-session-head">
+            <div class="fkc-session-poster">${posterUrl ? `<img src="${esc(posterUrl)}" alt="${esc(d.title || 'Jogo')}">` : MINI_ICONS.game}</div>
+            <div class="fkc-session-meta">
+              <div class="fkc-session-kicker">
+                ${platLogoSrc ? `<img class="fkc-plat-inline" src="${esc(platLogoSrc)}" alt="">` : ''}
+                <span class="fkc-session-eyebrow">${esc(eyebrow)}</span>
+              </div>
+              <h2 class="fkc-session-title">${esc(d.title || 'Jogo')}</h2>
+              <div class="fkc-session-chips">
+                ${sessionsCount > 0 ? `<span class="fkc-session-chip">${MINI_ICONS.clock}<span>Sessão #${sessionsCount}</span></span>` : ''}
+                ${d.saveSynced ? `<span class="fkc-session-save">${MINI_ICONS.save}<span>Save sincronizado</span></span>` : ''}
+              </div>
+            </div>
           </div>
         </header>
-        <div class="fkc-session-stats">
-          <div class="fkc-session-stat">
-            <span class="fkc-session-stat-lbl">${MINI_ICONS.clock}<span>Tempo jogado</span></span>
-            <strong class="fkc-session-stat-val">${esc(d.durationText || '0m')}</strong>
-          </div>
-          <div class="fkc-session-stat">
-            <span class="fkc-session-stat-lbl">${MINI_ICONS.trophy}<span>Conquistas</span></span>
-            <strong class="fkc-session-stat-val">${esc(d.achievementsText || '—')}</strong>
-          </div>
-          <div class="fkc-session-stat${capUrl ? ' with-cap' : ''}">
-            <div class="fkc-session-stat-copy">
+        <div class="fkc-session-body">
+          <div class="fkc-session-stats">
+            <div class="fkc-session-stat">
+              <span class="fkc-session-stat-lbl">${MINI_ICONS.clock}<span>Tempo jogado</span></span>
+              <strong class="fkc-session-stat-val">${esc(d.durationText || '0m')}</strong>
+              <span class="fkc-session-stat-sub">${d.totalPlaytimeText ? `Total acumulado · ${esc(d.totalPlaytimeText)}` : 'Duração desta jogatina'}</span>
+            </div>
+            <div class="fkc-session-stat">
+              <span class="fkc-session-stat-lbl">${MINI_ICONS.trophy}<span>Conquistas</span></span>
+              <strong class="fkc-session-stat-val${achPct === 100 && achTotal > 0 ? ' is-plat' : ''}">${esc(achMainVal)}</strong>
+              ${achSubHtml}
+            </div>
+            <div class="fkc-session-stat">
               <span class="fkc-session-stat-lbl">${MINI_ICONS.camera}<span>Capturas</span></span>
               <strong class="fkc-session-stat-val">${esc(d.capturesText || '0')}</strong>
+              ${capsGalleryHtml}
             </div>
-            ${capUrl ? `<div class="fkc-session-cap-thumb"><img src="${esc(capUrl)}" alt="Última captura"></div>` : ''}
           </div>
+          <footer class="fkc-session-actions">
+            ${capCount > 0 ? '<button type="button" class="fkc-btn" data-session-caps data-fx data-fx-group="session-actions" data-fx-id="sess-caps" data-fx-hints="ok:Ver capturas;back:Fechar">Ver capturas</button>' : ''}
+            ${d.gameId ? '<button type="button" class="fkc-btn" data-session-game data-fx data-fx-group="session-actions" data-fx-id="sess-game" data-fx-hints="ok:Ver jogo;back:Fechar">Ver jogo</button>' : ''}
+            <button type="button" class="fkc-btn fkc-session-primary" data-session-ok data-fx data-fx-default data-fx-group="session-actions" data-fx-id="sess-ok" data-fx-hints="ok:Continuar;back:Fechar">Continuar</button>
+          </footer>
         </div>
-        <footer class="fkc-session-actions">
-          ${d.gameId ? '<button type="button" class="fkc-btn" data-session-game data-fx data-fx-group="session-actions" data-fx-id="sess-game" data-fx-hints="ok:Ver jogo;back:Fechar">Ver jogo</button>' : ''}
-          <button type="button" class="fkc-btn fkc-session-primary" data-session-ok data-fx data-fx-default data-fx-group="session-actions" data-fx-id="sess-ok" data-fx-hints="ok:Continuar;back:Fechar">Continuar</button>
-        </footer>
       </section>
     `;
 
     sessionEl.querySelector('[data-session-close]').addEventListener('click', closeSessionSummary);
     sessionEl.querySelector('[data-session-ok]').addEventListener('click', closeSessionSummary);
+    const capsBtn = sessionEl.querySelector('[data-session-caps]');
+    if (capsBtn) {
+      capsBtn.addEventListener('click', () => {
+        closeSessionSummary();
+        if (root.FORK_CONSOLE && typeof root.FORK_CONSOLE.openProfile === 'function') {
+          root.FORK_CONSOLE.openProfile('captures');
+        } else if (root.FORK_HUB && typeof root.FORK_HUB.openTool === 'function') {
+          root.FORK_HUB.openTool('captures');
+        }
+      });
+    }
     const gameBtn = sessionEl.querySelector('[data-session-game]');
     if (gameBtn) {
       gameBtn.addEventListener('click', () => {

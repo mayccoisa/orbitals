@@ -47,7 +47,7 @@ window.FORK_NOTIFICATIONS = (() => {
     if (summary) lastSummary = { ...lastSummary, ...summary };
     const n = Number(lastSummary.unreadCount || 0);
     const label = n > 99 ? '99+' : String(n);
-    document.querySelectorAll('.fk-notif-badge, .fkc-notif-badge').forEach(el => {
+    document.querySelectorAll('.fk-notif-badge:not([data-fk-steam-dl-badge]), .fkc-notif-badge:not([data-fk-steam-dl-badge])').forEach(el => {
       el.textContent = label;
       el.hidden = n <= 0;
     });

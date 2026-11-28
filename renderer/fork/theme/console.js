@@ -305,8 +305,8 @@
         <div class="fkc-tools">
           <button type="button" class="fkc-ico" data-tool="search" title="Buscar" aria-label="Buscar" data-fx data-fx-group="bar" data-fx-id="tool-search" data-fx-hints="ok:Buscar">${ICON.search}</button>
           <button type="button" class="fkc-ico" data-tool="music" data-fk-music-btn title="Música" aria-label="Música" data-fx data-fx-group="bar" data-fx-id="tool-music" data-fx-hints="ok:Abrir Música">${ICON.music}</button>
-          <button type="button" class="fkc-ico" data-tool="downloads" data-fk-steam-dl-btn title="Downloads da Steam" aria-label="Downloads da Steam" data-fx data-fx-group="bar" data-fx-id="tool-downloads" data-fx-hints="ok:Abrir Downloads da Steam">${ICON.download}<span class="fkc-notif-badge" data-fk-steam-dl-badge hidden>0</span></button>
-          <button type="button" class="fkc-ico" data-tool="notif" title="Notificações" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" hidden>0</span></button>
+          <button type="button" class="fkc-ico" data-tool="downloads" data-fk-steam-dl-btn title="Downloads da Steam" aria-label="Downloads da Steam" data-fx data-fx-group="bar" data-fx-id="tool-downloads" data-fx-hints="ok:Abrir Downloads da Steam">${ICON.download}<span class="fkc-tool-badge fkc-dl-badge" data-fk-steam-dl-badge hidden>0</span></button>
+          <button type="button" class="fkc-ico" data-tool="notif" title="Notificações" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" data-fk-notif-badge hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="settings" title="Configurações" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
           <span class="fkc-batt" hidden></span>
           <span class="fkc-clock fk-clock"></span>
@@ -367,7 +367,7 @@
       if (profile()) profile().unmount();
       const req = pendingMusicReq;
       pendingMusicReq = null;
-      music().mount(host, { engine, consoleMode: true, tab: req && req.tab });
+      music().mount(host, { engine, consoleMode: true, tab: req && req.tab, openWeb: !!(req && req.openWeb) });
       return;
     }
     if (section === 'downloads' && downloads()) {

@@ -17,7 +17,47 @@ const OP_PING = 3;
 const OP_PONG = 4;
 
 const DISCORD_CLIENT_ID_RE = /^\d{17,22}$/;
+const DEFAULT_DISCORD_CLIENT_ID = DISCORD_CLIENT_ID_RE.test(String(process.env.ORBITALS_DISCORD_CLIENT_ID || '').trim())
+  ? String(process.env.ORBITALS_DISCORD_CLIENT_ID).trim()
+  : '';
 const DISCORD_DEV_PORTAL_URL = 'https://discord.com/developers/applications';
+const DISCORD_APP_URL = 'https://discord.com/app';
+const DISCORD_WEB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
+const ALLOWED_DISCORD_HOSTS = new Set([
+  'discord.com',
+  'ptb.discord.com',
+  'canary.discord.com',
+  'discordapp.com',
+  'cdn.discordapp.com',
+  'accounts.google.com',
+  'hcaptcha.com',
+  'challenges.cloudflare.com'
+]);
+
+function isAllowedDiscordWebUrl(raw) {
+  try {
+    const u = new URL(String(raw || ''));
+    if (u.protocol !== 'https:') return false;
+    const h = u.hostname.toLowerCase();
+    return ALLOWED_DISCORD_HOSTS.has(h)
+      || h.endsWith('.discord.com')
+      || h.endsWith('.discordapp.com')
+      || h.endsWith('.hcaptcha.com')
+      || h.endsWith('.accounts.google.com');
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeWebBounds(raw) {
+  const b = raw && typeof raw === 'object' ? raw : {};
+  return {
+    x: Math.max(0, Math.round(Number(b.x) || 0)),
+    y: Math.max(0, Math.round(Number(b.y) || 0)),
+    width: Math.max(0, Math.min(4096, Math.round(Number(b.width) || 0))),
+    height: Math.max(0, Math.min(2160, Math.round(Number(b.height) || 0)))
+  };
+}
 
 function encodeIpcFrame(op, payload) {
   const json = typeof payload === 'string' ? payload : JSON.stringify(payload || {});
@@ -98,6 +138,8 @@ function buildPresenceActivity({ game, config, menuStartedAt, gamesCount = 0 } =
 
 function createDiscordHubManager(opts = {}) {
   const dataDir = opts.dataDir || os.tmpdir();
+  const getWin = typeof opts.getWin === 'function' ? opts.getWin : () => null;
+  const WebContentsViewCtor = opts.WebContentsView || null;
   const connectFn = typeof opts.connect === 'function' ? opts.connect : (p => net.createConnection(p));
   const openExternal = typeof opts.openExternal === 'function' ? opts.openExternal : async () => {};
   const log = typeof opts.log === 'function' ? opts.log : () => {};
@@ -124,6 +166,9 @@ function createDiscordHubManager(opts = {}) {
   let menuStartedAt = Date.now();
   let currentGame = null; // { id, title, platform, startedAt }
   let gamesCount = 0;
+  let webView = null;
+  let webAttachedWin = null;
+  let webVisible = false;
 
   function loadSync() {
     try {
@@ -159,15 +204,23 @@ function createDiscordHubManager(opts = {}) {
     };
   }
 
+  function effectiveClientId() {
+    return config.clientId || DEFAULT_DISCORD_CLIENT_ID;
+  }
+
   function getState() {
+    const effId = effectiveClientId();
     return {
       enabled: !!config.enabled,
-      hasClientId: !!config.clientId,
+      hasClientId: !!effId,
+      usingDefaultClientId: !config.clientId && !!DEFAULT_DISCORD_CLIENT_ID,
       clientId: config.clientId,
       showInMenu: !!config.showInMenu,
       showElapsed: !!config.showElapsed,
       connected: !!connected,
       connecting: !!connecting,
+      webRunning: !!(webView && webView.webContents && !webView.webContents.isDestroyed()),
+      webVisible: !!webVisible,
       user: user ? { ...user } : null,
       activity: currentActivitySummary(),
       lastError: lastError || ''
@@ -219,7 +272,7 @@ function createDiscordHubManager(opts = {}) {
   }
 
   function scheduleReconnect(delayMs = 15000) {
-    if (disposed || !config.enabled || !config.clientId || reconnectTimer) return;
+    if (disposed || !config.enabled || !effectiveClientId() || reconnectTimer) return;
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       connect().catch(() => {});
@@ -259,8 +312,9 @@ function createDiscordHubManager(opts = {}) {
   async function connect() {
     if (disposed || connected || connecting) return getState();
     if (!config.enabled) return getState();
-    if (!config.clientId) {
-      lastError = 'Informe o Application ID do Discord para ativar o Rich Presence.';
+    const clientId = effectiveClientId();
+    if (!clientId) {
+      lastError = 'Configure o Discord na aba Música › Discord.';
       emit();
       return getState();
     }
@@ -349,7 +403,7 @@ function createDiscordHubManager(opts = {}) {
       }
     });
 
-    writeFrame(OP_HANDSHAKE, { v: 1, client_id: config.clientId });
+    writeFrame(OP_HANDSHAKE, { v: 1, client_id: clientId });
     return getState();
   }
 
@@ -421,8 +475,115 @@ function createDiscordHubManager(opts = {}) {
     return { ok: true };
   }
 
+  function getViewCtor() {
+    if (WebContentsViewCtor) return WebContentsViewCtor;
+    try { return require('electron').WebContentsView || null; } catch { return null; }
+  }
+
+  function ensureWebView() {
+    if (webView && webView.webContents && !webView.webContents.isDestroyed()) return webView;
+    const Ctor = getViewCtor();
+    if (!Ctor) throw new Error('WebContentsView indisponível neste ambiente.');
+    webView = new Ctor({
+      webPreferences: {
+        partition: 'persist:orbitals-discord',
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true
+      }
+    });
+    const wc = webView.webContents;
+    try { wc.setUserAgent(DISCORD_WEB_UA); } catch (e) { log('[fork:discord] setUserAgent failed:', e.message); }
+    wc.setWindowOpenHandler(({ url }) => {
+      if (isAllowedDiscordWebUrl(url)) {
+        wc.loadURL(url).catch(e => log('[fork:discord] web loadURL failed:', e.message));
+      } else if (/^https:\/\//i.test(String(url || ''))) {
+        openExternal(url).catch(e => log('[fork:discord] openExternal failed:', e.message));
+      }
+      return { action: 'deny' };
+    });
+    wc.on('will-navigate', (ev, url) => {
+      if (!isAllowedDiscordWebUrl(url)) {
+        ev.preventDefault();
+        log('[fork:discord] blocked navigation outside Discord:', url);
+      }
+    });
+    wc.loadURL(DISCORD_APP_URL).catch(e => log('[fork:discord] web initial load failed:', e.message));
+    return webView;
+  }
+
+  function webShow(bounds) {
+    const win = getWin();
+    if (!win || !win.contentView) return { ok: false, error: 'Janela principal indisponível.' };
+    const view = ensureWebView();
+    if (webAttachedWin !== win) {
+      try {
+        if (webAttachedWin && webAttachedWin.contentView) webAttachedWin.contentView.removeChildView(view);
+      } catch (e) {
+        log('[fork:discord] removeChildView failed:', e.message);
+      }
+      win.contentView.addChildView(view);
+      webAttachedWin = win;
+    }
+    view.setBounds(sanitizeWebBounds(bounds));
+    if (typeof view.setVisible === 'function') view.setVisible(true);
+    webVisible = true;
+    emit();
+    return { ok: true, state: getState() };
+  }
+
+  function webBounds(bounds) {
+    if (!webView || !webVisible) return { ok: true };
+    webView.setBounds(sanitizeWebBounds(bounds));
+    return { ok: true };
+  }
+
+  function webHide() {
+    if (webView && webView.webContents && !webView.webContents.isDestroyed()) {
+      try {
+        if (typeof webView.setVisible === 'function') webView.setVisible(false);
+        webView.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+      } catch (e) {
+        log('[fork:discord] webHide failed:', e.message);
+      }
+    }
+    webVisible = false;
+    emit();
+    return { ok: true, state: getState() };
+  }
+
+  function webNav(action) {
+    if (!webView || !webView.webContents || webView.webContents.isDestroyed()) return { ok: false };
+    const wc = webView.webContents;
+    if (action === 'back' && wc.navigationHistory && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+    else if (action === 'back' && wc.canGoBack && wc.canGoBack()) wc.goBack();
+    else if (action === 'reload') wc.reload();
+    else if (action === 'home') wc.loadURL(DISCORD_APP_URL).catch(e => log('[fork:discord] web home failed:', e.message));
+    return { ok: true };
+  }
+
+  function webDestroy() {
+    if (webView) {
+      try {
+        if (webAttachedWin && webAttachedWin.contentView) webAttachedWin.contentView.removeChildView(webView);
+      } catch (e) {
+        log('[fork:discord] removeChildView failed:', e.message);
+      }
+      try {
+        if (webView.webContents && !webView.webContents.isDestroyed()) webView.webContents.close();
+      } catch (e) {
+        log('[fork:discord] webContents close failed:', e.message);
+      }
+    }
+    webView = null;
+    webAttachedWin = null;
+    webVisible = false;
+    emit();
+    return { ok: true, state: getState() };
+  }
+
   function startup() {
-    if (config.enabled && config.clientId) {
+    if (config.enabled && effectiveClientId()) {
       connect().catch(() => {});
     }
   }
@@ -430,6 +591,7 @@ function createDiscordHubManager(opts = {}) {
   function dispose() {
     disposed = true;
     disconnectSocket(false);
+    webDestroy();
   }
 
   return {
@@ -440,6 +602,11 @@ function createDiscordHubManager(opts = {}) {
     onGameStart,
     onGameEnd,
     openDevPortal,
+    webShow,
+    webBounds,
+    webHide,
+    webNav,
+    webDestroy,
     startup,
     dispose
   };
@@ -451,6 +618,8 @@ module.exports = {
   decodeIpcFrames,
   getIpcPipePath,
   buildPresenceActivity,
+  isAllowedDiscordWebUrl,
+  sanitizeWebBounds,
   DISCORD_CLIENT_ID_RE,
   OP_HANDSHAKE,
   OP_FRAME,

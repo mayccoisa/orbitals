@@ -20,9 +20,9 @@ const OVERLAY_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right
 
 const LEVEL_META = {
   0: { id: 0, key: 'off', label: 'Desligado', shortLabel: 'OFF', width: 0, height: 0 },
-  1: { id: 1, key: 'fps', label: 'Só FPS', shortLabel: 'FPS', width: 210, height: 46 },
-  2: { id: 2, key: 'compact', label: 'Compacto', shortLabel: 'COMPACTO', width: 590, height: 46 },
-  3: { id: 3, key: 'full', label: 'Completo', shortLabel: 'COMPLETO', width: 328, height: 222 }
+  1: { id: 1, key: 'fps', label: 'Só FPS', shortLabel: 'FPS', width: 230, height: 46 },
+  2: { id: 2, key: 'compact', label: 'Compacto', shortLabel: 'COMPACTO', width: 640, height: 46 },
+  3: { id: 3, key: 'full', label: 'Completo', shortLabel: 'COMPLETO', width: 332, height: 236 }
 };
 
 const POSITION_LABELS = {
@@ -145,9 +145,10 @@ public static class OrbitalsPerfReader {
           uint appEntrySize = acc.ReadUInt32(8);
           uint appArrOffset = acc.ReadUInt32(12);
           uint appArrSize = acc.ReadUInt32(16);
+          uint lastFgPid = (ver >= 0x00020010u && appArrOffset >= 72) ? acc.ReadUInt32(68) : 0;
           if (appEntrySize >= 312 && appArrSize > 0 && appArrSize <= 256) {
             uint bestTime = 0;
-            bool bestIsFg = false;
+            int bestRank = -1;
             int bestFps = -1;
             double bestFt = -1.0;
             string bestApi = "";
@@ -165,7 +166,7 @@ public static class OrbitalsPerfReader {
               uint frameTimeUs = acc.ReadUInt32(off + 280);
               if (t1 == 0) continue;
               uint age = unchecked(nowTick - t1);
-              if (age > 4000u) continue;
+              if (age > 5000u) continue;
 
               int candFps = -1;
               double candFt = -1.0;
@@ -179,13 +180,16 @@ public static class OrbitalsPerfReader {
               }
               if (candFps <= 0 || candFps > 2000) continue;
 
-              bool isFg = (fgPid != 0 && pid == fgPid);
-              if (isFg || (!bestIsFg && (bestFps < 0 || t1 >= bestTime))) {
-                bestIsFg = isFg;
+              string candApi = DecodeApi(flags);
+              int rank = (fgPid != 0 && pid == fgPid) ? 3
+                : (lastFgPid != 0 && pid == lastFgPid) ? 2
+                : (!string.IsNullOrEmpty(candApi) ? 1 : 0);
+              if (rank > bestRank || (rank == bestRank && (bestFps < 0 || t1 >= bestTime))) {
+                bestRank = rank;
                 bestTime = t1;
                 bestFps = candFps;
                 bestFt = candFt;
-                bestApi = DecodeApi(flags);
+                bestApi = candApi;
               }
             }
 
@@ -200,7 +204,7 @@ public static class OrbitalsPerfReader {
       }
     } catch {}
 
-    // 2) MAHMSharedMemory (MSI Afterburner sensors -> CPU temperature)
+    // 2) MAHMSharedMemory (MSI Afterburner sensors -> CPU temp + fallback FPS/Frametime)
     try {
       using (var mmf = MemoryMappedFile.OpenExisting("MAHMSharedMemory", MemoryMappedFileRights.Read))
       using (var acc = mmf.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read)) {
@@ -211,20 +215,32 @@ public static class OrbitalsPerfReader {
           uint entrySize = acc.ReadUInt32(16);
           if (numEntries > 0 && numEntries <= 512 && entrySize >= 1320) {
             byte[] nameBuf = new byte[260];
+            float mahmFps = -1f;
+            float mahmFt = -1f;
             for (uint i = 0; i < numEntries; i++) {
               long off = (long)headerSize + (long)i * (long)entrySize;
               acc.ReadArray<byte>(off, nameBuf, 0, 260);
               int nul = Array.IndexOf<byte>(nameBuf, 0);
               string nm = Encoding.ASCII.GetString(nameBuf, 0, nul >= 0 ? nul : 260).Trim();
-              if (nm.Equals("CPU temperature", StringComparison.OrdinalIgnoreCase) ||
-                  nm.Equals("CPU package", StringComparison.OrdinalIgnoreCase)) {
+              if (cpuTemp < 0 && (nm.Equals("CPU temperature", StringComparison.OrdinalIgnoreCase) ||
+                  nm.Equals("CPU package", StringComparison.OrdinalIgnoreCase))) {
                 // szSrcName(260) + szSrcUnits(260) + szLocalizedSrcName(260) + szLocalizedSrcUnits(260) + szRecommendedFormat(260) = 1300
                 float val = acc.ReadSingle(off + 1300);
                 if (!float.IsNaN(val) && val > 10f && val < 130f) {
                   cpuTemp = (int)Math.Round(val);
-                  break;
                 }
+              } else if (fps < 0 && nm.Equals("Framerate", StringComparison.OrdinalIgnoreCase)) {
+                float val = acc.ReadSingle(off + 1300);
+                if (!float.IsNaN(val) && val > 0f && val < 2000f) mahmFps = val;
+              } else if (fps < 0 && nm.Equals("Frametime", StringComparison.OrdinalIgnoreCase)) {
+                float val = acc.ReadSingle(off + 1300);
+                if (!float.IsNaN(val) && val > 0.2f && val < 2000f) mahmFt = val;
               }
+            }
+            if (fps < 0 && mahmFps > 0f) {
+              fps = (int)Math.Round(mahmFps);
+              ftMs = mahmFt > 0f ? Math.Round(mahmFt, 1) : Math.Round(1000.0 / fps, 1);
+              src = "mahm";
             }
           }
         }
@@ -240,7 +256,7 @@ public static class OrbitalsPerfReader {
 }
 `;
 
-function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
+function createPerfOverlay({ dataDir, getMainWindow, diagnostics = null, log = () => {} }) {
   const logf = (...a) => { try { log('[fork:perf-overlay]', ...a); } catch {} };
 
   let level = 0;
@@ -359,9 +375,14 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
 
       const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
         windowsHide: true,
-        stdio: ['ignore', 'pipe', 'ignore']
+        stdio: ['ignore', 'pipe', 'pipe']
       });
       rtssProc = p;
+      let errBuf = '';
+      p.stderr.on('data', chunk => {
+        errBuf += chunk.toString('utf8');
+        if (errBuf.length > 512) errBuf = errBuf.slice(-512);
+      });
       let buf = '';
       p.stdout.on('data', chunk => {
         buf += chunk.toString('utf8');
@@ -391,8 +412,16 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
           } catch {}
         }
       });
-      p.on('error', () => { if (rtssProc === p) rtssProc = null; });
-      p.on('exit', () => {
+      p.on('error', err => {
+        logf('rtss reader spawn error:', err.message);
+        if (diagnostics) diagnostics.warn('overlay.rtss.spawn_error', { message: err.message });
+        if (rtssProc === p) rtssProc = null;
+      });
+      p.on('exit', code => {
+        if (errBuf.trim()) {
+          logf('rtss reader stderr:', errBuf.trim());
+          if (diagnostics) diagnostics.warn('overlay.rtss.stderr', { code, stderr: errBuf.trim() });
+        }
         if (rtssProc === p) rtssProc = null;
         if (!disposed && level > 0 && !rtssRestartTimer) {
           rtssRestartTimer = setTimeout(() => { rtssRestartTimer = null; startRtssReader(); }, 10000);
@@ -449,14 +478,27 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
     try { win.webContents.send('perf-overlay:update', buildSnapshot()); } catch {}
   }
 
+  let tickCount = 0;
+
+  function ensureTopmost() {
+    if (!win || win.isDestroyed() || level === 0) return;
+    try {
+      if (!win.isVisible()) win.showInactive();
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.moveTop();
+    } catch (e) { logf('ensureTopmost failed:', e.message); }
+  }
+
   function startTelemetry() {
     if (tickTimer || disposed || level === 0) return;
+    tickCount = 0;
     sampleCpuAndRam();
     startNvidiaStream();
     startRtssReader();
     tickTimer = setInterval(() => {
       sampleCpuAndRam();
       pushToWindow();
+      if (++tickCount % 4 === 0) ensureTopmost();
     }, 500);
     if (tickTimer.unref) tickTimer.unref();
   }
@@ -465,7 +507,8 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
     try {
       const { screen } = require('electron');
       const main = typeof getMainWindow === 'function' ? getMainWindow() : null;
-      const display = main && !main.isDestroyed()
+      const validMain = main && !main.isDestroyed() && !(typeof main.isMinimized === 'function' && main.isMinimized());
+      const display = validMain
         ? screen.getDisplayMatching(main.getBounds())
         : screen.getPrimaryDisplay();
       return display.bounds || display.workArea;
@@ -480,8 +523,8 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
     const b = computeWindowBounds(area, level, position, 18);
     try {
       win.setBounds(b, false);
-      win.setAlwaysOnTop(true, 'screen-saver');
-    } catch {}
+      ensureTopmost();
+    } catch (e) { logf('repositionWindow failed:', e.message); }
   }
 
   async function ensureWindow() {
@@ -502,9 +545,11 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
         height: b.height,
         frame: false,
         transparent: true,
+        backgroundColor: '#00000000',
         resizable: false,
         movable: false,
         focusable: false,
+        fullscreenable: false,
         skipTaskbar: true,
         hasShadow: false,
         show: false,
@@ -512,14 +557,25 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
           preload: path.join(__dirname, '../../preload-perf-overlay.js'),
           contextIsolation: true,
           sandbox: true,
-          nodeIntegration: false
+          nodeIntegration: false,
+          backgroundThrottling: false
         }
       });
       const current = win;
-      current.setIgnoreMouseEvents(true, { forward: true });
+      current.setIgnoreMouseEvents(true);
       current.setAlwaysOnTop(true, 'screen-saver');
+      if (typeof current.setVisibleOnAllWorkspaces === 'function') {
+        try { current.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
+      }
       current.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       current.webContents.on('will-navigate', e => e.preventDefault());
+      current.webContents.on('render-process-gone', (_e, details) => {
+        logf('overlay renderer gone:', details && details.reason);
+        if (diagnostics) diagnostics.warn('overlay.renderer_gone', details || {});
+      });
+      current.webContents.once('did-finish-load', () => {
+        if (!current.isDestroyed() && level > 0) pushToWindow();
+      });
       current.on('closed', () => { if (win === current) win = null; });
       await current.loadFile(path.join(__dirname, '../../renderer/fork/overlay/perf-overlay.html'));
       if (current.isDestroyed() || level === 0) {
@@ -527,9 +583,13 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
         return;
       }
       current.showInactive();
+      current.setAlwaysOnTop(true, 'screen-saver');
+      current.moveTop();
       pushToWindow();
+      if (diagnostics) diagnostics.info('overlay.window.shown', { level, position, bounds: b });
     } catch (e) {
       logf('overlay window creation failed:', e.message);
+      if (diagnostics) diagnostics.error('overlay.window.error', e);
       if (win && !win.isDestroyed()) win.close();
       win = null;
     }
@@ -591,6 +651,22 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
     return setPosition(OVERLAY_POSITIONS[(idx + 1) % OVERLAY_POSITIONS.length]);
   }
 
+  function raise() {
+    if (disposed || level === 0) return;
+    if (!win || win.isDestroyed()) {
+      ensureWindow().catch(() => {});
+      return;
+    }
+    ensureTopmost();
+  }
+
+  function onGameStarted() {
+    if (disposed || level === 0) return;
+    raise();
+    const t = setTimeout(() => { if (!disposed && level > 0) raise(); }, 1600);
+    if (t.unref) t.unref();
+  }
+
   function dispose() {
     disposed = true;
     stopTelemetry();
@@ -604,6 +680,8 @@ function createPerfOverlay({ dataDir, getMainWindow, log = () => {} }) {
     cycleLevel,
     setPosition,
     cyclePosition,
+    raise,
+    onGameStarted,
     dispose,
     _internal: { buildSnapshot, LEVEL_META, POSITION_LABELS }
   };

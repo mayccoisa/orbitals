@@ -124,7 +124,7 @@ function consolesReady(){const on=consoleList().filter(c=>sysCfg(c.id).enabled!=
 /* (beta.14) Melody is the Instrument's Song mode now, and Music box one of its instruments: "melody" = songs are playing */
 const melody=()=>{const v=voiceOf(gp("ui.soundTheme"));return v==="melody"||(v==="instrument"&&(gp("ui.instrument.mode")==="song"))};
 const voiceOf=v=>({arcade:"musicbox",pulse:"musicbox",glass:"aero",wood:"aero",xylo:"melody",jazz:"melody"})[v]||v||"aero";
-const VOICE_OPTS=[["aero","Aero"],["melody","Melody"],["musicbox","Music box"],["disc","Disc-era"],["handheld","Handheld"],["living","Living room"]];
+const VOICE_OPTS=[["xbox","Console (Xbox)"],["aero","Aero"],["melody","Melody"],["musicbox","Music box"],["disc","Disc-era"],["handheld","Handheld"],["living","Living room"]];
 /* (beta.14) the sound list: the built-in sounds, then your custom sounds (main/soundpacks.js, loaded once per visit) */
 const SND={packs:[],loaded:false,busy:false};
 function sndLoad(force){if(!api.soundPacks||(SND.loaded&&!force))return;SND.loaded=true;Promise.resolve(api.soundPacks()).then(p=>{SND.packs=(p||[]).filter(x=>x&&x.id);bump()}).catch(()=>{})}

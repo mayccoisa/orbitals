@@ -11,11 +11,38 @@ const { createCoverResolver } = require('./achievement-covers');
 const text = (v, max = 512) => String(v == null ? '' : v).slice(0, max);
 const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const timestamp = value => { const n = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(n) && n > 0 ? n : null; };
-const defaults = () => ({ revealSecrets: false, highlightCompleted: true, tracking: true, toastEnabled: true, toastSound: true, toastPosition: 'bottom-right', toastSeconds: 6, pollSeconds: 10, providers: [], toastStyle: 'playnite', toastVolume: 70, toastScale: 100, toastDescription: true, toastGameName: true, toastRarity: true, toastAccent: '#35d4b0' });
+const ACHIEVEMENT_TIERS = ['common', 'uncommon', 'rare', 'ultra', 'complete'];
+const TOAST_STYLES = ['playnite', 'xbox', 'glass', 'compact'];
+const defaults = () => ({
+  revealSecrets: false, highlightCompleted: true, tracking: true, toastEnabled: true, toastSound: true,
+  toastPosition: 'bottom-right', toastSeconds: 6, pollSeconds: 10, providers: [], toastStyle: 'playnite',
+  toastSoundPack: 'xbox', toastVolume: 70, toastScale: 100, toastDescription: true, toastGameName: true,
+  toastRarity: true, toastAccent: '#35d4b0', screenshotOnAchievement: false, clipOnAchievement: false,
+  tierStyles: {}
+});
+function cleanTierStyles(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const tier of ACHIEVEMENT_TIERS) {
+    const entry = raw[tier];
+    if (!entry || typeof entry !== 'object') continue;
+    const clean = {};
+    if (/^#[0-9a-f]{6}$/i.test(entry.accent || '')) clean.accent = entry.accent;
+    if (TOAST_STYLES.includes(entry.style)) clean.style = entry.style;
+    if (typeof entry.customSound === 'string' && /^bsfile:\/\/[^\s"<>]+$/i.test(entry.customSound.trim())) {
+      clean.customSound = entry.customSound.trim().slice(0, 512);
+    }
+    if (Object.keys(clean).length) out[tier] = clean;
+  }
+  return out;
+}
 function cleanSettings(raw = {}) {
   const out = defaults();
-  for (const key of ['revealSecrets', 'highlightCompleted', 'tracking', 'toastEnabled', 'toastSound', 'toastDescription', 'toastGameName', 'toastRarity']) if (typeof raw[key] === 'boolean') out[key] = raw[key];
-  if (['playnite', 'xbox', 'compact'].includes(raw.toastStyle)) out.toastStyle = raw.toastStyle;
+  for (const key of ['revealSecrets', 'highlightCompleted', 'tracking', 'toastEnabled', 'toastSound', 'toastDescription', 'toastGameName', 'toastRarity', 'screenshotOnAchievement', 'clipOnAchievement']) {
+    if (typeof raw[key] === 'boolean') out[key] = raw[key];
+  }
+  if (TOAST_STYLES.includes(raw.toastStyle)) out.toastStyle = raw.toastStyle;
+  if (['xbox', 'orbital'].includes(raw.toastSoundPack)) out.toastSoundPack = raw.toastSoundPack;
   out.toastVolume = Math.max(0, Math.min(100, Number.isFinite(Number(raw.toastVolume)) ? Number(raw.toastVolume) : 70));
   out.toastScale = Math.max(75, Math.min(150, Number(raw.toastScale) || 100));
   if (/^#[0-9a-f]{6}$/i.test(raw.toastAccent || '')) out.toastAccent = raw.toastAccent;
@@ -23,6 +50,7 @@ function cleanSettings(raw = {}) {
   out.toastSeconds = Math.max(3, Math.min(15, Number(raw.toastSeconds) || 6));
   out.pollSeconds = Math.max(6, Math.min(120, Number(raw.pollSeconds) || 10));
   out.providers = Array.isArray(raw.providers) ? [...new Set(raw.providers.map(v => text(v, 40)))].slice(0, 32) : [];
+  out.tierStyles = cleanTierStyles(raw.tierStyles);
   return out;
 }
 function normalizeAchievement(raw) {
@@ -460,8 +488,9 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     }
     return { byId, byAppId, byTitle };
   }
+  async function getSettings() { await load(); return cleanSettings(settings); }
   function stop() { clearInterval(pollTimer); pollTimer = null; session = null; }
-  return { list, game, summaryMap, refreshGame, syncLibrary, importPlaynite, saveSettings, startSession, endSession, stop, artDir, load };
+  return { list, game, summaryMap, refreshGame, syncLibrary, importPlaynite, saveSettings, getSettings, startSession, endSession, stop, artDir, load };
 }
 
 module.exports = { createAchievementsManager, stats, cleanSettings, normalizeAchievement, classifyRarity, rarityCounts };

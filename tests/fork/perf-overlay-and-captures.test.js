@@ -131,5 +131,16 @@ describe('Native Performance & FPS Overlay (perf-overlay.js)', () => {
     assert.match(idx, /guide:fpsCycleLevel/);
     assert.match(idx, /guide:fpsCyclePosition/);
     assert.match(idx, /createPerfOverlay/);
+    assert.match(idx, /perfOverlay\.onGameStarted/);
+    assert.match(idx, /perfOverlay\.raise/);
+  });
+
+  it('includes RTSS dwLastForegroundAppProcessID, MAHM Framerate fallback and topmost raise support', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'main/fork/perf-overlay.js'), 'utf8');
+    assert.match(src, /acc\.ReadUInt32\(68\)/, 'Reads dwLastForegroundAppProcessID at RTSS header offset 68');
+    assert.match(src, /nm\.Equals\("Framerate"/, 'Falls back to MAHMSharedMemory Framerate sensor');
+    assert.match(src, /val < 2000f/, 'Ignores FLT_MAX sentinel values in MAHMSharedMemory');
+    assert.match(src, /ensureTopmost/, 'Reasserts alwaysOnTop screen-saver Z-order');
+    assert.match(src, /did-finish-load/, 'Pushes initial snapshot once overlay page finishes loading');
   });
 });

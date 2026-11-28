@@ -81,4 +81,8 @@
 .oa-rarity-meter.is-bronze>span{background:var(--tier-bronze)}
 .oa-rarity-meter.is-platinum>span{background:var(--tier-plat)}
 .oa-check svg{width:18px;height:18px}
+.oa-tier-custom{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.oa-tier-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.oa-tier-row>strong{min-width:130px;font-size:13.5px;font-weight:600}
+.oa-tier-acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:960px){.oa-rarity-cabinet{grid-template-columns:repeat(2,minmax(0,1fr))}}

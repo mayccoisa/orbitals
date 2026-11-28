@@ -354,12 +354,20 @@ function createYtMusicLocalClient({ fetchFn, getConfig, saveConfig, log = () => 
     }
     const { token } = getUrls();
     const authHdr = token ? { Authorization: `Bearer ${token}` } : {};
-    const r = await doFetch(`${p.baseUrl}/api/v1/search`, {
-      method: 'POST',
-      headers: authHdr,
-      body: { query: q },
-      timeoutMs: 6000
-    });
+    let r;
+    try {
+      r = await doFetch(`${p.baseUrl}/api/v1/search`, {
+        method: 'POST',
+        headers: authHdr,
+        body: { query: q },
+        timeoutMs: 15000
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('A busca no YouTube Music demorou demais. Tente novamente.');
+      }
+      throw err;
+    }
     if (!r.ok) throw new Error(`Busca falhou (${r.status}).`);
     return { tracks: normalizePearSearch(r.json) };
   }

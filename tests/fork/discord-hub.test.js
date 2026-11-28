@@ -13,6 +13,8 @@ const {
   decodeIpcFrames,
   getIpcPipePath,
   buildPresenceActivity,
+  isAllowedDiscordWebUrl,
+  sanitizeWebBounds,
   OP_HANDSHAKE,
   OP_FRAME,
   OP_PING,
@@ -131,6 +133,59 @@ describe('Discord Local IPC & Rich Presence (discord-hub.js)', () => {
       mgr.onGameEnd();
       const lastAct = [...sent].reverse().find(f => f.op === OP_FRAME && f.data.cmd === 'SET_ACTIVITY');
       assert.equal(lastAct.data.args.activity.details, 'No Orbitals Game');
+    } finally {
+      mgr.dispose();
+      try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+    }
+  });
+
+  it('validates Discord Web URLs, clamps bounds, and manages WebContentsView lifecycle', () => {
+    assert.equal(isAllowedDiscordWebUrl('https://discord.com/app'), true);
+    assert.equal(isAllowedDiscordWebUrl('https://ptb.discord.com/channels/@me'), true);
+    assert.equal(isAllowedDiscordWebUrl('http://discord.com/app'), false);
+    assert.equal(isAllowedDiscordWebUrl('https://evil.example.com/'), false);
+    assert.deepEqual(sanitizeWebBounds({ x: -5, y: 20.4, width: 99999, height: 600 }), { x: 0, y: 20, width: 4096, height: 600 });
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-discord-web-'));
+    let destroyed = false;
+    let visible = false;
+    let lastBounds = null;
+    const fakeWin = {
+      contentView: {
+        views: [],
+        addChildView(v) { this.views.push(v); },
+        removeChildView(v) { this.views = this.views.filter(x => x !== v); }
+      }
+    };
+    class FakeView {
+      constructor() {
+        this.webContents = {
+          isDestroyed: () => destroyed,
+          setUserAgent: () => {},
+          setWindowOpenHandler: () => {},
+          on: () => {},
+          loadURL: async () => {},
+          reload: () => {},
+          close: () => { destroyed = true; }
+        };
+      }
+      setBounds(b) { lastBounds = b; }
+      setVisible(v) { visible = v; }
+    }
+
+    const mgr = createDiscordHubManager({ dataDir: dir, getWin: () => fakeWin, WebContentsView: FakeView });
+    try {
+      assert.equal(mgr.getState().webRunning, false);
+      mgr.webShow({ x: 40, y: 90, width: 1200, height: 700 });
+      assert.equal(visible, true);
+      assert.deepEqual(lastBounds, { x: 40, y: 90, width: 1200, height: 700 });
+      assert.equal(mgr.getState().webRunning, true);
+      mgr.webHide();
+      assert.equal(visible, false);
+      assert.equal(mgr.getState().webRunning, true);
+      mgr.webDestroy();
+      assert.equal(destroyed, true);
+      assert.equal(mgr.getState().webRunning, false);
     } finally {
       mgr.dispose();
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
