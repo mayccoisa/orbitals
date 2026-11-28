@@ -384,10 +384,12 @@ function createHubSyncManager({
   getHistory = () => ({}),
   isGameRunning = () => false,
   hardwareProbe = null,
-  httpClient = httpRequestRaw,
+  httpClient: rawHttpClient = httpRequestRaw,
+  offline = false,
   onStateChanged = () => {},
   log = () => {}
 }) {
+  const httpClient = offline ? async () => { throw new Error('Ambiente de teste: o Orbitals Cloud não envia nada (ORBITALS_DATA_DIR).'); } : rawHttpClient;
   const cfgPath = path.join(dataDir, 'hub-config.json');
   const hashesPath = path.join(dataDir, 'hub-hashes.json');
   const mirrorStatePath = path.join(dataDir, 'hub-save-mirror.json');

@@ -1278,6 +1278,8 @@ function init(d) {
   });
   hubSync = createHubSyncManager({
     dataDir,
+    autoImportPlaynite: !process.env.ORBITALS_DATA_DIR, // ambiente de teste: não importa a chave real do Hub do Playnite
+    offline: !!process.env.ORBITALS_DATA_DIR, // ambiente de teste: nada sai para o Orbitals Cloud
     currentVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0',
     getShelves: () => (lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : [])),
     getCfg: () => (d.getCfg ? d.getCfg() : {}),
