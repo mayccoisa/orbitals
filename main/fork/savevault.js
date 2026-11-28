@@ -14,11 +14,13 @@ const os = require('os');
 const { execFile } = require('child_process');
 const fsx = require('./util/fsx');
 const { isInside, isSameOrInside, dangerousRootReason } = require('./util/safe-path');
+const { steamIdsForNames } = require('./ludusavi-manifest');
 
 let dataDir = null;
 let vaultFile = null;
 let backupsRoot = null;
 let customLudusaviDir = undefined; // undefined = auto-detect; '' = disabled (for isolated unit tests)
+let customManifestPath = undefined; // Ludusavi manifest: undefined = %APPDATA%\ludusavi\manifest.yaml; '' = disabled
 let log = () => {};
 const logf = (...a) => { try { log('[fork:savevault]', ...a); } catch { /* logger itself failed */ } };
 
@@ -56,6 +58,9 @@ function init(opts = {}) {
   dataDir = opts.userDataDir || dataDir;
   if (Object.prototype.hasOwnProperty.call(opts, 'ludusaviDir')) {
     customLudusaviDir = opts.ludusaviDir;
+  }
+  if (Object.prototype.hasOwnProperty.call(opts, 'ludusaviManifest')) {
+    customManifestPath = opts.ludusaviManifest;
   }
   if (dataDir) {
     vaultFile = path.join(dataDir, 'save-vault.json');
@@ -316,25 +321,45 @@ async function scanLudusaviEntries(libLookup) {
     return [];
   }
 
-  const out = await fsx.mapLimit(dirs, 8, async d => {
+  // 1. read every mapping.yaml
+  const mappings = (await fsx.mapLimit(dirs, 8, async d => {
     const gameBackupDir = path.join(root, d.name);
     const mapFile = path.join(gameBackupDir, 'mapping.yaml');
     if (!(await fsx.isFile(mapFile))) return null;
-
     let txt = '';
-    try { txt = await fsp.readFile(mapFile, 'utf8'); } catch { return null; }
+    try { txt = await fsp.readFile(mapFile, 'utf8'); } catch (e) { logf('mapping.yaml unreadable:', mapFile, e.message); return null; }
     const parsed = parseLudusaviMappingYaml(txt);
     if (!parsed || (!parsed.name && !d.name)) return null;
+    return { d, gameBackupDir, mapFile, parsed, rawTitle: parsed.name || d.name };
+  })).filter(Boolean);
 
-    const rawTitle = parsed.name || d.name;
+  // 2. [FORK] the Steam id of every backup at once, from Ludusavi's own manifest (ludusavi-manifest.js): a Steam game
+  // that saves outside Steam\userdata, or that is not installed right now, is still a Steam game
+  let manifestIds = new Map();
+  if (customManifestPath !== '') {
+    try {
+      manifestIds = await steamIdsForNames(mappings.map(m => m.rawTitle), {
+        manifestPath: customManifestPath || undefined,
+        cacheFile: dataDir ? path.join(dataDir, 'ludusavi-steam-ids.json') : '',
+        log
+      });
+    } catch (e) { logf('steam ids from the Ludusavi manifest failed:', e.message); }
+  }
+
+  // 3. one vault entry per backup
+  const out = await fsx.mapLimit(mappings, 8, async ({ gameBackupDir, mapFile, parsed, rawTitle }) => {
     const fPaths = parsed.files.map(f => f.path);
     const totalMappedBytes = parsed.files.reduce((acc, f) => acc + (f.size || 0), 0);
 
-    // Check if any file path came from Steam userdata/<uid>/<appid>
+    // Check if any file path came from Steam userdata/<uid>/<appid>, else what Ludusavi's manifest says
     let steamAppId = '';
     for (const fp of fPaths) {
       const m = /[\\/]userdata[\\/]\d+[\\/](\d+)(?:[\\/]|$)/i.exec(fp);
       if (m && !IGNORED_STEAM_APPIDS.has(m[1])) { steamAppId = m[1]; break; }
+    }
+    if (!steamAppId) {
+      const fromManifest = manifestIds.get(rawTitle);
+      if (fromManifest && !IGNORED_STEAM_APPIDS.has(fromManifest)) steamAppId = fromManifest;
     }
 
     const matchedLib = (steamAppId && libLookup.bySteamAppId.get(steamAppId))
@@ -363,6 +388,7 @@ async function scanLudusaviEntries(libLookup) {
       id: entryId,
       systemId,
       storeKind,
+      steamAppId,
       title: matchedLib ? matchedLib.title : rawTitle,
       savePath: liveExists ? liveDir : '',
       exists: liveExists || ludusaviSlot.length > 0,
