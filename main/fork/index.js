@@ -33,7 +33,7 @@ const { createAchievementToast } = require('./achievement-toast');
 const { createNotificationsManager, formatSessionDuration } = require('./notifications');
 const { createSteamDownloadsManager } = require('./steam-downloads');
 const { createMusicHubManager } = require('./music-hub');
-const { createCompanionInstaller } = require('./companion-apps');
+const { createCompanionInstaller, pauseAfterBackgroundLaunch } = require('./companion-apps');
 const { createPerfOverlay } = require('./perf-overlay');
 const { createDiscordHubManager } = require('./discord-hub');
 const { createDiagnosticsLogger } = require('./diagnostics');
@@ -1401,6 +1401,10 @@ function startup(globalShortcut) {
   if (companionInstaller && musicHub) {
     const tYt = setTimeout(() => {
       companionInstaller.ensurePearRunning({ probeFn: () => musicHub.ytLocalOverview() })
+        .then(r => {
+          if (!(r && r.launched)) return null; // the user opened Pear: what it plays is theirs
+          return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), log: logf });
+        })
         .catch(e => logf('pear background autostart failed:', e.message));
     }, 4000);
     if (tYt.unref) tYt.unref();
