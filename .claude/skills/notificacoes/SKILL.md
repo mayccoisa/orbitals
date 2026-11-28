@@ -9,7 +9,7 @@ Esta skill fixa **como** notificação funciona no código. **Quais** avisos exi
 
 ## O que já existe e serve de modelo
 
-`main/fork/achievement-toast.js` (com `renderer/fork/achievements/toast.html`, `toast.js`, `toast.css`): janela própria, sem moldura, transparente, `focusable: false`, `setIgnoreMouseEvents(true)`, sempre no topo, fila de no máximo 20, um toast por vez, fecha por tempo, preferências validadas em `main/fork/achievements.js` (`toastEnabled`, `toastPosition`, `toastSeconds`, `toastSound`…). É o único toast de hoje e aparece por cima do jogo em execução. No tema Console, o ícone de sino ainda abre o Guia (decisão provisória da fatia 1).
+`main/fork/achievement-toast.js` (com `renderer/fork/achievements/toast.html`, `toast.js`, `toast.css`): janela própria, sem moldura, transparente, `focusable: false`, `setIgnoreMouseEvents(true)`, sempre no topo, fila de no máximo 20, um toast por vez, fecha por tempo, preferências validadas em `main/fork/achievements.js` (`toastEnabled`, `toastPosition`, `toastSeconds`, `toastSound`…). Aparece por cima do jogo em execução. O módulo central já existe (`main/fork/notifications.js`, com testes em `tests/fork/notifications.test.js`) e a central também: no tema Console, o sino da barra abre a camada `renderer/fork/theme/console-notifications.js` (com selo de não lidas e o resumo de sessão); no tema Padrão, o popover de `renderer/fork/notifications/`. Mudança aqui parte desse código, não do zero.
 
 O sistema novo **generaliza** esse modelo; não cria um segundo mecanismo ao lado. O toast de conquista vira uma fonte do módulo central, com o visual e as preferências que já tem.
 

@@ -33,6 +33,8 @@ Estão por extenso no `MAPA-INTERACOES.md`; os que mais quebram:
 - **A camada do topo é dona do input.** Modal aberta não deixa seta, A ou B chegarem à tela de baixo. B fecha só a camada do topo. Detalhe em `modal-input-isolation`.
 - **Um roteador de input só.** Teclado e controle entram por `app.js` e chegam a `FORK_HUB.key/pad` em `renderer/fork/layouts/manager.js`. Módulo novo recebe ação já traduzida (`handleAction(act)`); não registra `keydown` nem lê `navigator.getGamepads`.
 - **No tema Console, Jogar só existe no perfil do jogo** (D11). A em jogo no Início, na Biblioteca ou na Busca abre o perfil.
+- **Camada por cima ocupa a tela inteira.** Toda camada que vai dentro de `.fkc` (visualizador, janela, editor, toast) entra na lista de exceções da regra `.fkc > :not(...)` em `console.css` e ganha um caso que confere `position: fixed` cobrindo a janela (modelo: `con-capturas-visualizador-tela-cheia`). Sem isso ela cai no fluxo da página: o visualizador de capturas ficou sob a barra e cortado (28/11/2026).
+- **Uma tela, um caminho por modo** (`modos-de-interface`, regra 10): ferramenta aberta pelo Guia no Console abre a tela do Console.
 - **Trocar de tema ou de modo não reinicia o app** e volta para a tela de origem.
 - **O tema Padrão não muda** quando a fatia é do Console ou do Desktop: os três layouts (Hub no topo, Menu lateral, Prateleira 3D) seguem com o mesmo comportamento. O roteiro roda os dois temas justamente para pegar isso.
 

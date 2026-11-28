@@ -6,26 +6,27 @@ description: Como testar e verificar mudanças no fork do Boxshelf antes de dize
 # Testes e verificação
 
 ## Comandos (Windows)
-```powershell
-node --test tests/fork/activity.test.js tests/fork/safety.test.js tests/fork/input.test.js tests/fork/wiring.test.js
-node --check main.js
-```
-(Sem `node` no PATH, use o caminho do Node portátil da sua máquina no lugar de `node`. `--test tests/fork/` como
-pasta não funciona nesta versão: passe os arquivos. Um arquivo de teste novo entra nessa lista.)
 
-| Arquivo | Cobre |
-|---|---|
-| `activity.test.js` | atividade, metadados, notícias, Save Vault, capturas, biblioteca local, Guia/padwatch (abre PowerShell, ~30 s) |
-| `safety.test.js` | caminhos fora da raiz, restauração cancelada, escala (300 arquivos), relink/import recusados |
-| `input.test.js` | `FORK_MODAL` (inert, closeAll, hand-offs) e o clique fantasma do controle |
-| `wiring.test.js` | todo canal `fork:`/`guide:` usado nos preloads tem handler em `main/fork/index.js` |
-| `wiimote-gate.test.js` | o helper do Wii remote só sobe depois que o Windows viu um Wii remote; nova busca a cada 60 s |
-| `ludusavi-manifest.test.js` | cofre: backup de jogo da Steam reconhecido pelo manifesto do Ludusavi (save fora do `userdata`, jogo desinstalado) |
+Rode **todos** os arquivos de `tests/fork/`, não uma lista escolhida: são 33 e cada um cobre um módulo. A pasta como
+argumento (`--test tests/fork/`) não funciona nesta versão do Node; passe os arquivos.
 
-Para checar todos os arquivos do fork:
+Na máquina do dono não há `node` no PATH. O Node que existe é o do Electron do projeto:
+
 ```powershell
-Get-ChildItem main/fork, renderer/fork -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
+$env:ELECTRON_RUN_AS_NODE = '1'; $node = '.\node_modules\electron\dist\electron.exe'
+& $node --test (Get-ChildItem tests\fork\*.test.js).FullName
+Get-ChildItem main/fork, renderer/fork -Recurse -Filter *.js | ForEach-Object { & $node --check $_.FullName }
+Remove-Item Env:\ELECTRON_RUN_AS_NODE
 ```
+
+Com `ELECTRON_RUN_AS_NODE` ligado, qualquer Electron que o script suba também abriria como Node: os roteiros
+(`rodar.mjs`, `medir.mjs`) tiram a variável do app que sobem; script novo que abre o app faz o mesmo.
+
+**Falhas conhecidas nesta máquina** (falham igual na `main` limpa; revise na `revisao-de-versao`):
+- `activity.test.js` › "system-guide & padwatch ... suspends/resumes game process cleanly"
+- `launch-and-guide.test.js` › "real process lifecycle ... pauses via gameDir NtSuspendProcess"
+
+Os dois suspendem um processo de verdade e dependem do que está rodando no PC. Qualquer outra falha é nova.
 
 ## O que todo módulo novo precisa testar
 Não só o caminho feliz:
@@ -39,6 +40,13 @@ Não só o caminho feliz:
 
 Use `fs.mkdtempSync(os.tmpdir())` para cada teste e apague ao final. Nunca use pastas reais do
 usuário nos testes.
+
+## Dados de outro programa: amostra real
+Código que lê arquivo de outro programa (Steam `.acf`/`.vdf`, Playnite, Ludusavi `mapping.yaml` e manifesto, nomes de
+pasta e arquivo de captura) tem teste com uma **amostra real** desse arquivo, copiada da máquina do dono e sem dado
+pessoal, não só com valores montados à mão. O status "baixando" da Steam passou nos testes com flags inventadas e
+quebrou com um `.acf` real de atualização agendada (`StateFlags 6`, bytes pendentes, nada recebido; 28/11/2026).
+Exemplos: `tests/fork/steam-downloads.test.js`, `ludusavi-manifest.test.js`, `game-identity.test.js`.
 
 ## Verificação no app
 Quando a mudança afeta a tela ou o fluxo de jogo, abra o app (`dev-window.bat`) e confira o fluxo

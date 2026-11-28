@@ -20,7 +20,7 @@ description: Convenções do fork do Boxshelf — onde colocar código novo, com
   falha se faltar.
 - Helpers compartilhados já existentes: `main/fork/util/fsx.js` (I/O assíncrono, `walk`,
   `mapLimit`, `moveFile`, `singleFlight`), `main/fork/util/safe-path.js` (`isInside`,
-  `assertInside`, `dangerousRootReason`), `renderer/fork/util/esc.js` (`FORK_ESC`,
+  `assertInside`, `dangerousRootReason`), `main/fork/util/game-identity.js` (`titleKey`, `fileGameKey`: "é o mesmo jogo?" pelo nome), `renderer/fork/util/esc.js` (`FORK_ESC`,
   `FORK_SAFE_URL`, `FORK_DEBOUNCE`), `renderer/fork/util/modal.js` (`FORK_MODAL`).
 
 ## 2. Sem duplicação
@@ -28,6 +28,14 @@ description: Convenções do fork do Boxshelf — onde colocar código novo, com
   `main/fork/` e `renderer/fork/`. Helpers compartilhados vão em `main/fork/util/` ou
   `renderer/fork/util/`.
 - Não copie a mesma função duas vezes no mesmo arquivo (ex.: `forkMetaLookup`).
+- **Reconhecer o mesmo jogo** entre fontes (biblioteca, sessões, pastas de captura, Hub, Cofre) usa
+  `main/fork/util/game-identity.js`. Não crie outro normalizador de título: cada módulo com o seu fez o Hub mostrar as
+  6 h do REANIMAL enquanto a página do jogo mostrava zero e os prints dele não apareciam (28/11/2026). Os antigos
+  (`normalizeName` do `hub-sync`, `norm` do `playnite-import`, `normKey` do `activity`) migram para lá um de cada vez,
+  cada um com teste.
+- **Ligação por id entre módulos** (sessão → jogo, captura → jogo, backup → jogo) precisa de um plano para o que chega
+  sem id da biblioteca: religar pelo nome com `game-identity` quando a biblioteca carrega, ou mostrar na auditoria
+  (`scripts/auditoria/saude-dados.mjs`). Dado importado que fica órfão em silêncio é bug.
 
 ## 3. Sem caminhos fixos
 Proibido: `C:\Users\...`, `F:\Projetos\...`, `J:\...`, letras de drive inventadas.

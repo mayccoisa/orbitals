@@ -25,6 +25,7 @@ Leia este arquivo **antes de qualquer mudança**. Ele vale para qualquer assiste
 | Mudança em `main.js`, `main/`, `renderer/`, CSS ou lista de jogos | `.claude/skills/orcamento-performance/SKILL.md` |
 | Mudança em tela, input, modal, tema ou navegação | `.claude/skills/nao-regressao/SKILL.md` |
 | Antes de dizer "pronto" | `.claude/skills/testing-and-verification/SKILL.md` |
+| Fechar, gerar ou publicar uma versão | `.claude/skills/revisao-de-versao/SKILL.md` |
 
 ## Como uma iniciativa anda
 1. **Iniciativa nova começa por grilling com o dono**: rodadas de perguntas fechadas, com a
