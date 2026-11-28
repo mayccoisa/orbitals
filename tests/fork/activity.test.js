@@ -89,6 +89,37 @@ test('activity: seeds from legacy history, records unlimited sessions, and aggre
   }
 });
 
+test('activity: Playnite sessions of a game added later are re-linked to the library game by title', () => {
+  const dir = mkTempDir();
+  try {
+    activity.init({ userDataDir: dir });
+    const s = (id, title, systemId, startedAt) => ({ id, title, systemId, startedAt, durationSec: 3600, source: 'playnite-ga' });
+    activity.mergeSessions([
+      s('playnite:aaa', 'REANIMAL', 'pc', 1771075289822),
+      s('playnite:aaa', 'REANIMAL', 'pc', 1771263588004),
+      s('playnite:bbb', 'Mortal Kombat', 'pc', 1771300000000),
+      s('playnite:ccc', 'Jogo Desinstalado', 'pc', 1771400000000)
+    ]);
+    const shelves = [
+      { id: 'local', games: [{ id: 'local-e14f601df253', title: 'Reanimal' }] },
+      { id: 'x360', games: [{ id: 'x360:mk', title: 'Mortal Kombat' }] },
+      { id: 'mastersystem', games: [{ id: 'ms:mk', title: 'Mortal Kombat' }] }
+    ];
+    assert.equal(activity.byGame('local-e14f601df253').totalSec, 0);
+    assert.deepEqual(activity.relinkOrphans(shelves), { relinked: 2 });
+    const g = activity.byGame('local-e14f601df253');
+    assert.equal(g.totalSec, 7200);
+    assert.equal(g.title, 'Reanimal');
+    // the PC session titled like two console games is left alone, and so is a game not in the library
+    const left = JSON.parse(fs.readFileSync(path.join(dir, 'activity-sessions.json'), 'utf8')).sessions.filter(x => x.id.startsWith('playnite:'));
+    assert.deepEqual(left.map(x => x.title).sort(), ['Jogo Desinstalado', 'Mortal Kombat']);
+    // a second pass changes nothing
+    assert.deepEqual(activity.relinkOrphans(shelves), { relinked: 0 });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('platform-meta: returns PT-BR defaults and persists custom overrides', () => {
   const dir = mkTempDir();
   try {
