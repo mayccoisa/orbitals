@@ -40,6 +40,7 @@ const { createDiscordHubManager } = require('./discord-hub');
 const { createDiagnosticsLogger } = require('./diagnostics');
 const { createLifecycleTrace } = require('./lifecycle-trace');
 const { createVideoRecorder } = require('./video-recorder');
+const { createAutoArt, createSteamGate } = require('./auto-art');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
@@ -64,6 +65,7 @@ let discordHub = null;
 let diagnostics = null;
 let lifecycle = null;     // how the session started/ended, quit timing, global errors, quit watchdog
 let videoRecorder = null;
+let autoArt = null;        // capas automáticas de PC (auto-art.js)
 let sessionCaptures = { count: 0, files: new Set(), lastThumb: '', thumbs: [] };
 let sessionActive = false;
 let startupTimers = [];
@@ -112,6 +114,7 @@ async function pickFolder(title) {
 
 function onLibraryBuilt(shelves) {
   lastShelves = shelves || [];
+  if (autoArt) autoArt.schedule(lastShelves);
   const idx = new Map();
   const cidx = new Map();
   const hidx = new Map();
@@ -212,6 +215,7 @@ function onGameStart(id) {
   resetSessionCaptures();
   sessionActive = true;
   if (notifications) notifications.setInGame(true);
+  if (autoArt) autoArt.setInGame(true);
   if (diagnostics) diagnostics.info('game.start', { id, ...metaLookup(id) });
   if (achievements) achievements.startSession(id).catch(e => { logf('achievements start:', e.message); if (diagnostics) diagnostics.error('achievement.start_error', e, { id }); });
   writeActiveSession(id);
@@ -236,6 +240,7 @@ function onGameTrack(id) {
   resetSessionCaptures();
   sessionActive = true;
   if (notifications) notifications.setInGame(true);
+  if (autoArt) autoArt.setInGame(true);
   if (diagnostics) diagnostics.info('game.track', { id, ...metaLookup(id) });
   if (achievements) achievements.startSession(id).catch(e => { logf('achievements track:', e.message); if (diagnostics) diagnostics.error('achievement.track_error', e, { id }); });
   writeActiveSession(id);
@@ -264,6 +269,7 @@ function onGameUndo() {
   resetSessionCaptures();
   sessionActive = false;
   if (notifications) notifications.setInGame(false);
+  if (autoArt) autoArt.setInGame(false);
   if (achievements) achievements.stop();
   clearActiveSession();
   try { activity.onUndo(); } catch (e) { logf('activity undo failed:', e.message); }
@@ -378,6 +384,7 @@ function onGameEnd() {
   resetSessionCaptures();
   sessionActive = false;
   if (notifications) notifications.setInGame(false);
+  if (autoArt) autoArt.setInGame(false);
   clearActiveSession();
   try { if (captures) captures.onGameEnded(); } catch (e) { logf('captures end failed:', e.message); }
   try { if (discordHub) discordHub.onGameEnd(); } catch (e) { logf('discord end failed:', e.message); }
@@ -440,6 +447,7 @@ function extraRoots() {
   if (achSoundsDir) out.push(achSoundsDir);
   if (news.imageDir()) out.push(news.imageDir());
   if (collections) out.push(collections.artDir);
+  if (autoArt && autoArt.dir) out.push(autoArt.dir);
   return out;
 }
 // cover.jpg / folder.jpg next to a local game: answered from a cache so buildLibrary never touches the
@@ -487,6 +495,8 @@ async function probeCovers() {
 }
 
 const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
+// capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
+const autoCover = id => (autoArt ? autoArt.coverFor(id) : null);
 const localGamesCount = () => (localLib ? localLib.gamesCount() : 0);
 const guideConfig = () => (guide ? guide.getConfig() : {});
 
@@ -1117,6 +1127,33 @@ async function openSafely(target) {
 
 // ---------- life cycle ----------
 
+// [FORK] capas automáticas (docs/CAPAS-AUTO-PLAN.md). steamgrid/covers usam o net do Electron: carregados aqui,
+// e fora do Electron (testes) a passada fica desligada com um log
+function createAutoArtFor(d, dataDir) {
+  let steamgrid = null, covers = null, fetchFn = null;
+  try { steamgrid = require('../steamgrid'); covers = require('../covers'); fetchFn = require('electron').net.fetch; }
+  catch (e) { logf('auto-art desligado (fora do Electron?):', e.message); return null; }
+  const mgr = createAutoArt({
+    dataDir, log: d.log, steamgrid, match: covers.sgMatch, lookupNames: covers.lookupNames,
+    fetch: fetchFn, isImageBuf: require('../imgcheck').isImageBuf,
+    isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
+    autoEnabled: () => { const c = d.getCfg ? d.getCfg() : null; return !(c && c.ui && c.ui.autoCovers === false); },
+    steamGate: createSteamGate({ dataDir, cleanTitle: d.cleanArtTitle, log: d.log }),
+    onLoaded: () => { if (d.onLocalLibraryChanged) d.onLocalLibraryChanged(); send('library:changed', { covers: 1 }); },
+    onFound: rep => {
+      if (rep.got) { if (d.onLocalLibraryChanged) d.onLocalLibraryChanged(); send('library:changed', { covers: rep.got }); }
+      if (!rep.got || !notifications) return;
+      notifications.push({
+        category: 'system', icon: 'system', showToast: false,
+        title: rep.got === 1 ? '1 capa nova' : `${rep.got} capas novas`,
+        body: rep.missed ? `Do SteamGridDB · ${rep.missed} jogo(s) sem capa para escolher` : 'Do SteamGridDB'
+      });
+    }
+  });
+  mgr.load().catch(e => logf('auto-art load:', e.message));
+  return mgr;
+}
+
 /**
  * deps: { app, handle, shell, openDialog, log, getWin, getCfg, getLastLib, loadHistory, fileUrl,
  *         padwatch, homemenu, pcgames, invalidateRoots, onLocalLibraryChanged }
@@ -1143,6 +1180,7 @@ function init(d) {
     onChanged: summary => send('fork:notificationsChanged', summary),
     onToast: payload => achievementToast && achievementToast.push(payload)
   });
+  autoArt = createAutoArtFor(d, dataDir);
   achievements = createAchievementsManager({ dataDir, getShelves: () => lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []),
     getSteamPath: () => { if (d.getSteamPath) return d.getSteamPath() || ''; const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; },
     getSteamCredentials: () => (steamDownloads ? steamDownloads.getCredentials() : null),
@@ -1438,6 +1476,7 @@ function quitStep(name, fn) {
 }
 function stop() {
   quitStep('stop.achievements', () => { if (achievements) achievements.stop(); });
+  quitStep('stop.autoArt', () => { if (autoArt) autoArt.stop(); });
   clearTimeout(achievementsSyncTimer);
   achievementsSyncTimer = null;
   quitStep('stop.activeSession', () => clearActiveSession());
@@ -1491,6 +1530,7 @@ module.exports = {
   extraRoots,
   localShelfEntries,
   localFolderCover,
+  autoCover,
   localGamesCount,
   guideConfig,
   wiimoteShouldWait,
