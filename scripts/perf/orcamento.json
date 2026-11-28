@@ -8,6 +8,20 @@
     "metaAbaixoDaBase": "métrica cuja base já nasceu acima do teto: teto vira meta e só piorar sobre a base reprova (dono, 23/11/2026)"
   },
   "metricas": {
+    "cpu_parado_pct": {
+      "rotulo": "CPU da árvore inteira, prateleira em foco parada há 30 s (% de um núcleo)",
+      "unidade": "%",
+      "teto": 10,
+      "tolerancia": 0.25,
+      "folgaAbs": 2
+    },
+    "cpu_jogo_pct": {
+      "rotulo": "CPU da árvore inteira durante um jogo (stepAside reproduzido, % de um núcleo)",
+      "unidade": "%",
+      "teto": 5,
+      "tolerancia": 0.25,
+      "folgaAbs": 2
+    },
     "abertura_kb": {
       "rotulo": "JS+CSS carregado pelo index.html na abertura",
       "unidade": "KB",
@@ -154,7 +168,13 @@
       "limpar_busca_ms": 536,
       "longtasks_20_passos": 7,
       "console_secao_ms": 59.9,
-      "renderer_scripts_ms": null
+      "renderer_scripts_ms": null,
+      "cpu_parado_pct": 5.9,
+      "cpu_jogo_pct": 8.1
+    },
+    "parado": {
+      "data": "2026-11-28",
+      "observacao": "cpu_parado_pct e cpu_jogo_pct medidos com medir.mjs --so parado (dev-seed, tema Console, janela em foco, CPU da máquina 4%). cpu_jogo_pct nasceu acima do teto de 5%: o teto vira meta e só piorar sobre 8,1 reprova (dono, 28/11/2026)."
     }
   }
 }

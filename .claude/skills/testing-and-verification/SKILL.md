@@ -19,6 +19,7 @@ pasta não funciona nesta versão: passe os arquivos. Um arquivo de teste novo e
 | `safety.test.js` | caminhos fora da raiz, restauração cancelada, escala (300 arquivos), relink/import recusados |
 | `input.test.js` | `FORK_MODAL` (inert, closeAll, hand-offs) e o clique fantasma do controle |
 | `wiring.test.js` | todo canal `fork:`/`guide:` usado nos preloads tem handler em `main/fork/index.js` |
+| `wiimote-gate.test.js` | o helper do Wii remote só sobe depois que o Windows viu um Wii remote; nova busca a cada 60 s |
 
 Para checar todos os arquivos do fork:
 ```powershell

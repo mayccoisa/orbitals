@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Roteiro de medição de performance do Orbitals Game.
-// Mede três grupos (estático, boot e interação), compara com o orcamento.json e imprime a tabela.
+// Mede quatro grupos (estático, boot, interação e parado), compara com o orcamento.json e imprime a tabela.
 // O app sobe com dados isolados numa pasta temporária (ORBITALS_DATA_DIR) e porta CDP 9333.
 // Nunca lê nem grava em data\ ou dev-data\ do dono, e fecha a janela só pela porta (Browser.close).
 import { spawn, spawnSync, execFile } from 'node:child_process';
@@ -21,7 +21,7 @@ let instancia = null;
 const AJUDA = `Uso: node scripts/perf/medir.mjs [opções]
 
   --rodadas N        rodadas de boot (padrão 5); o valor de boot é a mediana
-  --so GRUPO         só um grupo: estatico | boot | interacao
+  --so GRUPO         só um grupo: estatico | boot | interacao | parado
   --json ARQ         grava o resultado completo em ARQ
   --gravar-base      grava os valores medidos como nova linha de base no orcamento.json.
                      Só rode com pedido explícito do dono: a base é a régua de todo
@@ -48,7 +48,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--obs') opt.obs = argv[++i] || '';
   else { console.error(`opção desconhecida: ${a}\n\n${AJUDA}`); process.exit(2); }
 }
-if (opt.so && !['estatico', 'boot', 'interacao'].includes(opt.so)) { console.error('--so aceita estatico, boot ou interacao'); process.exit(2); }
+if (opt.so && !['estatico', 'boot', 'interacao', 'parado'].includes(opt.so)) { console.error('--so aceita estatico, boot, interacao ou parado'); process.exit(2); }
 const quer = g => !opt.so || opt.so === g;
 
 const mediana = v => { const s = v.filter(x => typeof x === 'number').sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
@@ -275,6 +275,61 @@ async function medirInteracao(dados) {
   return r;
 }
 
+// ---------- parado: CPU da árvore inteira com a prateleira parada e "durante um jogo" ----------
+// O app roda junto com os jogos: o que ele gasta sem ninguém mexer é o custo que o jogo paga (dono, 28/11/2026).
+// Mede o tempo de CPU somado de todos os processos da árvore (main, renderer, GPU, utilitários e os PowerShell
+// filhos), em % de UM núcleo. "Durante um jogo" reproduz o stepAside() do main.js pelo inspetor do processo principal.
+const PORTA_MAIN = 9339; // inspetor do processo principal (9333 é o CDP desta régua, 9334 o da nao-regressao)
+function cpuArvore(raiz, segundos) {
+  const ps = `$ErrorActionPreference='SilentlyContinue'; $all = Get-CimInstance Win32_Process; $ids = @(${raiz}); $a = $true
+while ($a) { $a = $false; foreach ($p in $all) { if ($ids -contains $p.ParentProcessId -and -not ($ids -contains $p.ProcessId)) { $ids += $p.ProcessId; $a = $true } } }
+$t0 = @{}; foreach ($i in $ids) { $q = Get-Process -Id $i; if ($q) { $t0[$i] = $q.TotalProcessorTime.TotalMilliseconds } }
+Start-Sleep -Seconds ${segundos}
+$tipo = @{}; foreach ($p in $all) { if ($ids -contains $p.ProcessId) { $c = [string]$p.CommandLine; $tipo[[int]$p.ProcessId] = if ($c -match '--type=([\\w-]+)') { $Matches[1] } elseif ($p.Name -eq 'electron.exe') { 'main' } elseif ($c -match '-File \\S*\\\\([\\w-]+?)-\\d') { 'ps:' + $Matches[1] } else { $p.Name } } }
+$s = 0; $partes = @{}; foreach ($i in $t0.Keys) { $q = Get-Process -Id $i; if ($q) { $v = ($q.TotalProcessorTime.TotalMilliseconds - $t0[$i]) / (${segundos} * 10); $s += $v; $n = $tipo[[int]$i]; if (-not $n) { $n = $q.ProcessName }; if ($partes.ContainsKey($n)) { $partes[$n] += [math]::Round($v, 1) } else { $partes[$n] = [math]::Round($v, 1) } } }
+@{ total = [math]::Round($s, 1); partes = $partes } | ConvertTo-Json -Compress`;
+  return new Promise(resolve => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: (segundos + 60) * 1000 },
+    (e, out) => { try { resolve(JSON.parse(String(out).trim())); } catch { resolve({ total: null, erro: e ? e.message : 'saída inválida' }); } }));
+}
+async function avaliarMain(expr) {
+  const l = await (await fetch(`http://127.0.0.1:${PORTA_MAIN}/json/list`, { signal: AbortSignal.timeout(1500) })).json();
+  const ws = new WebSocket(l[0].webSocketDebuggerUrl);
+  await new Promise((ok, falha) => { ws.addEventListener('open', ok); ws.addEventListener('error', falha); });
+  try {
+    return await new Promise((ok, falha) => {
+      ws.addEventListener('message', ev => { const m = JSON.parse(ev.data); if (m.id === 1) m.result && m.result.exceptionDetails ? falha(new Error(m.result.exceptionDetails.text)) : ok(m.result && m.result.result && m.result.result.value); });
+      ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, includeCommandLineAPI: true } }));
+    });
+  } finally { ws.close(); }
+}
+async function medirParado(dados) {
+  if (process.platform !== 'win32') return { _avisos: ['parado: só medido no Windows'] };
+  subir(dados, [`--inspect=${PORTA_MAIN}`]);
+  const raiz = instancia.processo.pid;
+  if (!await esperarPintura()) { await fechar(); return { _avisos: ['o app não pintou para a medida parada'] }; }
+  // pior caso e sempre o mesmo: a janela em foco (sem foco, o upstream já pausa o fundo e o halo, body.idle-bg)
+  try { await avaliarMain(`(() => { const { BrowserWindow } = require('electron'); const w = BrowserWindow.getAllWindows().find(x => /index\\.html/.test(x.webContents.getURL())); w.show(); w.focus(); w.webContents.focus(); return w.isFocused(); })()`); }
+  catch (e) { console.warn('  parado: não deu para focar a janela: ' + e.message); }
+  await sleep(30000); // trabalho de início (timers de 4-6 s) + 20 s sem input para os efeitos parados pausarem
+  const r = { _avisos: [] };
+  // o que ainda redesenha a tela parada: é a primeira pergunta quando cpu_parado_pct sobe
+  try {
+    r._parado_tela = await avaliar(`({ tema: window.FORK_HUB && FORK_HUB.getTheme(), idleFx: document.body.classList.contains('fk-idle-fx'), foco: document.hasFocus(), visivel: document.visibilityState, animando: document.getAnimations().filter(a => a.playState === 'running').map(a => { const t = a.effect && a.effect.target; return (a.animationName || a.constructor.name) + ' @' + (t ? (t.id || String((t.className && t.className.baseVal !== undefined) ? t.className.baseVal : t.className).split(' ')[0] || t.tagName) : '?'); }).slice(0, 12), videosTocando: [...document.querySelectorAll('video')].filter(v => !v.paused).length })`, 5000);
+  } catch (e) { r._avisos.push('estado da tela parada: ' + e.message); }
+  const a = await cpuArvore(raiz, 20);
+  r.cpu_parado_pct = a.total; r._parado_partes = a.partes;
+  if (a.erro) r._avisos.push('cpu parado: ' + a.erro);
+  try {
+    await avaliarMain(`(() => { const { BrowserWindow } = require('electron'); const w = BrowserWindow.getAllWindows().find(x => /index\\.html/.test(x.webContents.getURL())); w.setOpacity(0); w.setIgnoreMouseEvents(true); w.setFocusable(false); w.blur(); w.webContents.send('run:aside', true); return true; })()`);
+    await sleep(3000);
+    const b = await cpuArvore(raiz, 20);
+    r.cpu_jogo_pct = b.total; r._jogo_partes = b.partes;
+    if (b.erro) r._avisos.push('cpu jogo: ' + b.erro);
+  } catch (e) { r.cpu_jogo_pct = null; r._avisos.push('stepAside pelo inspetor falhou: ' + e.message); }
+  await fechar();
+  return r;
+}
+
 // ---------- carga da máquina ----------
 async function cargaCpu() {
   const soma = () => os.cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y, 0); return { tot: a.tot + t, ocioso: a.ocioso + c.times.idle }; }, { tot: 0, ocioso: 0 });
@@ -312,7 +367,7 @@ const guardar = (grupo, r) => { for (const [k, v] of Object.entries(r)) { if (k.
 
 if (quer('estatico')) { console.log('estático...'); guardar('estatico', medirEstatico()); }
 
-if (quer('boot') || quer('interacao')) {
+if (quer('boot') || quer('interacao') || quer('parado')) {
   const main = fs.readFileSync(path.join(REPO, 'main.js'), 'utf8');
   if (!/process\.env\.ORBITALS_DATA_DIR/.test(main)) {
     console.error('ABORTADO: o main.js não tem o gancho ORBITALS_DATA_DIR. Sem ele o app abriria o data\\ do dono; meça depois que a frente do tema Console subir o gancho.');
@@ -332,6 +387,7 @@ if (quer('boot') || quer('interacao')) {
   try {
     if (quer('boot')) { console.log(`boot (${opt.rodadas} rodadas)...`); guardar('boot', await medirBoot(dados, opt.rodadas)); }
     if (quer('interacao')) { console.log('interação...'); guardar('interacao', await medirInteracao(dados)); }
+    if (quer('parado')) { console.log('parado (~80 s)...'); guardar('parado', await medirParado(dados)); }
   } finally {
     await fechar();
     try { fs.rmSync(dados, { recursive: true, force: true }); } catch { /* o Electron pode segurar arquivo por instantes */ }
@@ -356,7 +412,8 @@ const amostras = res.extras.boot_amostras;
 if (amostras && Object.entries(amostras).some(([key, count]) => key !== 'pedidas' && count !== amostras.pedidas)) falhou = true;
 const obrigatorias = [
   ...(quer('boot') ? ['boot_navegacao_ms', 'boot_1a_pintura_ms', 'main_js_ms', 'filhos_sync_qtd', 'main_travada_max_ms', 'renderer_scripts_ms'] : []),
-  ...(quer('interacao') ? ['grade_3000_ms', 'dpad_med_ms', 'dpad_p95_ms', 'limpar_busca_ms', 'longtasks_20_passos', 'console_secao_ms'] : [])
+  ...(quer('interacao') ? ['grade_3000_ms', 'dpad_med_ms', 'dpad_p95_ms', 'limpar_busca_ms', 'longtasks_20_passos', 'console_secao_ms'] : []),
+  ...(quer('parado') && process.platform === 'win32' ? ['cpu_parado_pct', 'cpu_jogo_pct'] : [])
 ];
 if (obrigatorias.some(key => !Number.isFinite(res.valores[key]))) falhou = true;
 if (avisos.length) console.log('\navisos:\n  ' + avisos.join('\n  '));

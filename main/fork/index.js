@@ -34,6 +34,7 @@ const { createNotificationsManager, formatSessionDuration } = require('./notific
 const { createSteamDownloadsManager } = require('./steam-downloads');
 const { createMusicHubManager } = require('./music-hub');
 const { createCompanionInstaller, pauseAfterBackgroundLaunch } = require('./companion-apps');
+const { createWiimoteGate } = require('./wiimote-gate');
 const { createPerfOverlay } = require('./perf-overlay');
 const { createDiscordHubManager } = require('./discord-hub');
 const { createDiagnosticsLogger } = require('./diagnostics');
@@ -1453,10 +1454,21 @@ function dispose() {
   quitStep('dispose.musicHub', () => { if (musicHub) musicHub.dispose(); });
   quitStep('dispose.guideHotkey', () => { if (guide) guide.disposeHotkey(); });
   quitStep('dispose.captures', () => { if (captures) captures.dispose(); });
+  quitStep('dispose.wiimoteGate', () => { if (wiimoteGate) wiimoteGate.dispose(); });
 }
 
 function enterDesktopMode(opts) {
   return consoleBoot ? consoleBoot.enterDesktopMode(opts) : Promise.resolve({ ok: true });
+}
+
+// The upstream wmStart() asks this first: true = the Wii remote helper must wait until Windows has seen a remote
+// (the gate starts it by itself then). docs/PERF-PARADO-PLAN.md, D2.
+let wiimoteGate = null;
+function wiimoteShouldWait(start) {
+  try {
+    if (!wiimoteGate) wiimoteGate = createWiimoteGate({ log: logf });
+    return wiimoteGate.shouldWait(start);
+  } catch (e) { logf('wiimote gate failed, helper allowed:', e.message); return false; }
 }
 
 module.exports = {
@@ -1476,6 +1488,7 @@ module.exports = {
   localFolderCover,
   localGamesCount,
   guideConfig,
+  wiimoteShouldWait,
   // (exposed for tests only)
   _internal: { metaLookup }
 };

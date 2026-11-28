@@ -5819,3 +5819,8 @@ body.fk-game-running .fk-bg img {
   color: #b9b4ab;
   flex: none;
 }
+
+/* [FORK] Pausa dos efeitos parados (docs/PERF-PARADO-PLAN.md, D1): 20 s sem input, o halo que "respira" para de
+   redesenhar a tela (~1 núcleo de CPU+GPU na prateleira parada). Volta no primeiro input (renderer/fork/util/idle-fx.js). */
+body.fk-idle-fx .sel-halo,
+body.fk-idle-fx .theme-fx i { animation-play-state: paused !important; }
