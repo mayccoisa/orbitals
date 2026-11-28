@@ -44,9 +44,49 @@ const rows = [...groups.values()].map(g => {
   return { step: g.step, count: g.count, totalMs: g.totalMs, maxMs: g.maxMs, medianMs: s[Math.floor(s.length / 2)], over1s: s.filter(x => x >= 1000).length };
 }).sort((a, b) => b.totalMs - a.totalMs);
 
-if (asJson) { console.log(JSON.stringify({ dataDir, from: first, to: last, total, rows }, null, 2)); process.exit(0); }
+// The fork's freeze tracker (main/fork/freeze-tracker.js) logs the real culprits in the event log:
+// perf.slow = a fork call that held the thread; perf.freeze = what fork work was running when it froze.
+const slowBy = new Map();
+const runningBy = new Map();
+let freezes = 0, freezesNoFork = 0;
+{
+  let text = '';
+  try { text = await fs.readFile(path.join(dataDir, 'logs', 'orbitals-events.jsonl'), 'utf8'); }
+  catch (e) { if (e.code !== 'ENOENT') console.error(`aviso: log de eventos ilegível (${e.message})`); }
+  for (const line of text.split('\n')) {
+    if (!line.includes('"perf.')) continue;
+    let ev; try { ev = JSON.parse(line); } catch { continue; } // partial line at the end of the file
+    if (since && String(ev.ts || '') < since) continue;
+    if (ev.event === 'perf.slow') {
+      const g = slowBy.get(ev.name) || { name: ev.name, count: 0, totalMs: 0, maxMs: 0 };
+      g.count++; g.totalMs += ev.ms || 0; g.maxMs = Math.max(g.maxMs, ev.ms || 0); slowBy.set(ev.name, g);
+    } else if (ev.event === 'perf.freeze') {
+      freezes++;
+      const names = (ev.running || []).map(x => String(x).replace(/ \([\d.]+ s\)$/, ''));
+      if (!names.length && !ev.slowest) freezesNoFork++;
+      for (const n of new Set(names)) {
+        const g = runningBy.get(n) || { name: n, count: 0, totalMs: 0, maxMs: 0 };
+        g.count++; g.totalMs += ev.ms || 0; g.maxMs = Math.max(g.maxMs, ev.ms || 0); runningBy.set(n, g);
+      }
+    }
+  }
+}
+const rank = m => [...m.values()].sort((a, b) => b.totalMs - a.totalMs);
+
+if (asJson) { console.log(JSON.stringify({ dataDir, from: first, to: last, total, rows, fork: { freezes, freezesNoFork, slow: rank(slowBy), running: rank(runningBy) } }, null, 2)); process.exit(0); }
 console.log(`Travadas do processo principal · ${dataDir}\n${total} travadas de ${first || '-'} a ${last || '-'}${since ? ` (desde ${since})` : ''}\n`);
 console.log('vezes  >=1 s   pior     mediana  soma     etapa');
 for (const r of rows.slice(0, 15)) {
   console.log(`${String(r.count).padStart(5)}  ${String(r.over1s).padStart(5)}  ${(r.maxMs / 1000).toFixed(1).padStart(5)} s  ${String(r.medianMs).padStart(5)} ms  ${(r.totalMs / 1000).toFixed(0).padStart(5)} s  ${r.step}`);
+}
+
+if (freezes || slowBy.size) {
+  console.log(`\nRastreador do fork (perf.freeze / perf.slow): ${freezes} travadas vistas, ${freezesNoFork} sem trabalho do fork rodando (upstream ou fora do fork)`);
+  console.log('\nChamadas do fork que seguraram a thread (perf.slow):');
+  console.log('vezes   pior     soma     chamada');
+  for (const r of rank(slowBy).slice(0, 12)) console.log(`${String(r.count).padStart(5)}  ${(r.maxMs / 1000).toFixed(1).padStart(5)} s  ${(r.totalMs / 1000).toFixed(1).padStart(6)} s  ${r.name}`);
+  console.log('\nTrabalho do fork rodando durante as travadas (perf.freeze):');
+  for (const r of rank(runningBy).slice(0, 12)) console.log(`${String(r.count).padStart(5)}  ${(r.maxMs / 1000).toFixed(1).padStart(5)} s  ${(r.totalMs / 1000).toFixed(1).padStart(6)} s  ${r.name}`);
+} else {
+  console.log('\nRastreador do fork: nenhum registro ainda (entra com a fatia 1 do docs/TRAVADAS-PLAN.md; use o app e rode de novo).');
 }

@@ -38,6 +38,7 @@ const { createWiimoteGate } = require('./wiimote-gate');
 const { createPerfOverlay } = require('./perf-overlay');
 const { createDiscordHubManager } = require('./discord-hub');
 const { createDiagnosticsLogger } = require('./diagnostics');
+const { createFreezeTracker } = require('./freeze-tracker');
 const { createLifecycleTrace } = require('./lifecycle-trace');
 const { createVideoRecorder } = require('./video-recorder');
 const { createAutoArt, createSteamGate } = require('./auto-art');
@@ -63,6 +64,17 @@ let companionInstaller = null;
 let perfOverlay = null;
 let discordHub = null;
 let diagnostics = null;
+let freezeTracker = null; // docs/TRAVADAS-PLAN.md slice 1: names the fork work running when the main process freezes
+// Wraps a manager's methods so calls from the fork (game hooks, timers in this file, IPC) are timed by the tracker.
+function trackManager(name, obj) {
+  if (!freezeTracker || !obj || typeof obj !== 'object') return obj;
+  for (const key of Object.keys(obj)) {
+    const fn = obj[key];
+    if (typeof fn !== 'function') continue;
+    obj[key] = freezeTracker.wrap(`${name}.${key}`, function (...args) { return fn.apply(obj, args); });
+  }
+  return obj;
+}
 let lifecycle = null;     // how the session started/ended, quit timing, global errors, quit watchdog
 let videoRecorder = null;
 let autoArt = null;        // capas automáticas de PC (auto-art.js)
@@ -556,7 +568,9 @@ async function guideHubContext() {
 // ---------- IPC ----------
 
 function registerIpc() {
-  const { handle, shell } = deps;
+  const { shell } = deps;
+  // every fork channel is timed by the freeze tracker (docs/TRAVADAS-PLAN.md slice 1)
+  const handle = (channel, fn) => deps.handle(channel, freezeTracker ? freezeTracker.wrap(channel, fn) : fn);
   handle('fork:achievements:list', async o => {
     const res = await achievements.list(obj(o));
     if (!achievementsAutoSynced && res && res.count < 15 && lastShelves.length) {
@@ -1170,6 +1184,9 @@ function init(d) {
   const appVer = typeof d.app.getVersion === 'function' ? d.app.getVersion() : '';
   diagnostics = createDiagnosticsLogger({ dataDir, projectRoot: appRootDir, appVersion: appVer });
   diagnostics.info('app.init', { isPackaged: !!d.app.isPackaged, platform: process.platform });
+  if (freezeTracker) freezeTracker.stop();
+  freezeTracker = createFreezeTracker({ record: (level, event, meta) => { if (diagnostics) diagnostics.record(level, event, meta); } });
+  freezeTracker.start();
   if (lifecycle) lifecycle.dispose();
   lifecycle = createLifecycleTrace({ app: d.app, diagnostics, dataDir, log: logf,
     beforeForceExit: () => { if (d.padwatch && d.padwatch.taskbarSync) d.padwatch.taskbarSync(true); } }); // the watchdog gives the taskbar back
@@ -1411,6 +1428,9 @@ function init(d) {
     log: d.log
   });
   d.invalidateRoots();
+  for (const [name, mgr] of [['achievements', achievements], ['captures', captures], ['store', store], ['guide', guide],
+    ['hubSync', hubSync], ['collections', collections], ['localLib', localLib], ['steamDownloads', steamDownloads],
+    ['musicHub', musicHub], ['discordHub', discordHub], ['notifications', notifications], ['autoArt', autoArt]]) trackManager(name, mgr);
   registerIpc();
 }
 
@@ -1491,6 +1511,7 @@ function stop() {
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
 }
 function dispose() {
+  quitStep('dispose.freezeTracker', () => { if (freezeTracker) freezeTracker.stop(); });
   quitStep('dispose.achievementToast', () => { if (achievementToast) achievementToast.dispose(); });
   quitStep('dispose.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
   quitStep('dispose.videoRecorder', () => { if (videoRecorder) videoRecorder.dispose(); });
