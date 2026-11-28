@@ -422,7 +422,10 @@ function safeRelaunchApp({ dataDir = path.join(ROOT, 'data') } = {}) {
   try {
     const closeScript = `
       $root = [System.IO.Path]::GetFullPath($env:MEUHUB_ROOT).ToLowerInvariant()
+      $self = [int]$env:MEUHUB_SELF
       $targets = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        # never this script itself: run with the repo's own Electron as Node, it matched and killed itself (28/11/2026)
+        ($_.ProcessId -ne $self) -and (-not ([string]$_.CommandLine).ToLowerInvariant().Contains('fork-release.js')) -and
         ($_.Name -match '^(electron|MeuHub|Boxshelf)\\.exe$') -and (
           ([string]$_.ExecutablePath).ToLowerInvariant().StartsWith($root) -or
           ([string]$_.CommandLine).ToLowerInvariant().Contains($root)
@@ -444,15 +447,22 @@ function safeRelaunchApp({ dataDir = path.join(ROOT, 'data') } = {}) {
         foreach ($t in $targets) {
           Stop-Process -Id $t.ProcessId -Force -ErrorAction SilentlyContinue
         }
+        # the new instance quits at once ("Already running") while the old one still holds the single-instance lock
+        $deadline = (Get-Date).AddSeconds(15)
+        while ((Get-Date) -lt $deadline) {
+          $alive = @($targets | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
+          if ($alive.Count -eq 0) { break }
+          Start-Sleep -Milliseconds 250
+        }
         Write-Output ("CLOSED:" + @($targets).Count)
       } else {
         Write-Output "CLOSED:0"
       }
     `;
     const closedOut = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', closeScript], {
-      env: { ...process.env, MEUHUB_ROOT: ROOT },
+      env: { ...process.env, MEUHUB_ROOT: ROOT, MEUHUB_SELF: String(process.pid) },
       encoding: 'utf8',
-      timeout: 10000
+      timeout: 25000
     }).trim();
     console.log(`[release] Instâncias anteriores verificadas (${closedOut}).`);
   } catch (e) {
@@ -494,6 +504,15 @@ function safeRelaunchApp({ dataDir = path.join(ROOT, 'data') } = {}) {
     encoding: 'utf8',
     timeout: 8000
   }).trim()) || 0;
+  // confirm it stayed open: a launch that hits a lingering instance exits within a second or two
+  if (launchedPid > 0) {
+    try { execFileSync('powershell.exe', ['-NoProfile', '-Command', 'Start-Sleep -Seconds 4'], { timeout: 10000 }); }
+    catch (e) { console.warn(`[release] Aviso ao aguardar a reabertura: ${e.message}`); }
+  }
+  if (!isPidAlive(launchedPid)) {
+    console.warn(`[release] O Meu Hub abriu (PID ${launchedPid}) mas fechou em seguida. Abra pelo atalho de sempre.`);
+    return { relaunched: false, reason: 'exited-right-away', pid: launchedPid };
+  }
   console.log(`[release] Meu Hub reaberto automaticamente (PID ${launchedPid}) na nova versão!`);
   return { relaunched: true, pid: launchedPid };
 }

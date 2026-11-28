@@ -84,9 +84,9 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | `con-b-volta-barra` | tela inicial | ArrowDown (D-pad baixo), Escape (B) | B devolve o foco à barra | |
 | `con-d11-inicio-abre-perfil` | ArrowDown (D-pad baixo) | Enter (A) | A abre o perfil do jogo; continua no Início; estatísticas ficam dentro do perfil | D11: A no Início abre o perfil, não inicia o jogo. |
 | `con-guia-abre` | tela inicial | h (Guia) | Guia aberto bloqueia a tela de baixo | O Guia é a janela home.html; com ele aberto as teclas chegam a ela pelo shelf:menuKey. |
-| `con-busca` | ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita) | Enter (A) | foco estava em Buscar e A leva à Biblioteca | Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil. |
+| `con-busca` | ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita) | Enter (A) | foco estava em Buscar e A leva à Biblioteca | Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil. Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): A em Buscar volta ao Início em vez da Biblioteca; investigar o roteamento da barra. |
 | `con-barra-direita-para-buscar` | ArrowRight (D-pad direita) até chegar | ArrowRight (D-pad direita) | da Loja a seta direita fica na barra e chega em Buscar | Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes. |
-| `con-busca-a` | q (LB), ArrowLeft (D-pad esquerda) até chegar | Enter (A) | A em Buscar leva à Biblioteca | Cobre a ação de Buscar enquanto con-busca está em falha conhecida: LB leva ao Perfil (canto direito) e a seta esquerda anda pelos ícones até Buscar. |
+| `con-busca-a` | q (LB), ArrowLeft (D-pad esquerda) até chegar | Enter (A) | A em Buscar leva à Biblioteca | Cobre a ação de Buscar enquanto con-busca está em falha conhecida: LB leva ao Perfil (canto direito) e a seta esquerda anda pelos ícones até Buscar. Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): a seta esquerda a partir do Perfil não chega em Buscar; mesma causa provável de con-busca. |
 | `con-inicio-sem-detalhes` | ArrowDown (D-pad baixo) | ArrowRight (D-pad direita) | detalhes pessoais do jogo só aparecem dentro do perfil; fileira de jogos continua navegável | Pedido do dono: remover horas, conquistas e demais detalhes do jogo da Home; abrir pelo card continua levando ao perfil. |
 
 ### Biblioteca
@@ -103,7 +103,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `con-perfil-b-fecha` | ArrowDown (D-pad baixo), Enter (A) | Escape (B) | B fecha o perfil do jogo | |
-| `con-perfil-editorial` | ArrowDown (D-pad baixo) | Enter (A) | sinopse, ficha e mídia no perfil; trailer antes da descrição, metadados abaixo e Jogar acessível | Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar na coluna esquerda. |
+| `con-perfil-editorial` | ArrowDown (D-pad baixo) | Enter (A) | sinopse, ficha e mídia no perfil; trailer antes da descrição, metadados abaixo e Jogar acessível | Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar na coluna esquerda. Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): a asserção da composição XFSE Compact não bate com o layout atual; revisar com o dono se o caso ou a tela está certo. |
 
 ### Guia
 
@@ -127,13 +127,25 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `con-view-perfil-rt` | tela inicial | v (View), c (RT) | View abre o Perfil; RT troca a aba | |
+| `con-view-perfil-rt` | tela inicial | v (View), c (RT) | View abre o Perfil; RT troca a aba | Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): RT no Perfil vai para Conquistas, não Capturas; conferir a ordem das abas contra o caso. |
 
 ### Loja
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `con-loja-rt-aba` | e (RB), e (RB), e (RB) | c (RT) | seção Loja nativa montada e RT troca para Lista de desejos | Seção Loja nativa no tema Console com quatro abas navegáveis por LT/RT. |
+
+### Perfil › Capturas
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `con-capturas-visualizador-tela-cheia` | preparo por API: `FORK_CONSOLE.openProfile('captures')`, preparo por API: `document.querySelector('.fkcap-card').cl…` | nenhuma | o visualizador cobre a tela inteira (não fica sob a barra nem corta embaixo) | Camada nova dentro de .fkc precisa sair da regra position: relative de console.css (o visualizador ficou sob a barra e cortado, 28/11/2026). |
+
+### Guia › Capturas
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `con-guia-capturas-abre-tela-console` | preparo por API: `FORK_HUB.openTool('captures')` | nenhuma | Capturas pelo Guia/menu rápido abre a tela do Console, não a janela antiga | Uma tela, um caminho por modo: no Console, openTool('captures') vai para Perfil › Capturas (antes abria "Capturas & Organizador"). |
 
 ## Contratos de input que não podem quebrar
 

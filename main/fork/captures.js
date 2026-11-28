@@ -3,6 +3,7 @@
 // Preserves all matching, folder/file naming, alias, session-window, delay, hotkey & auto-capture rules.
 
 const fs = require('fs');
+const { titleKey, fileGameKey: filePrefixKey } = require('./util/game-identity');
 const fsp = require('fs/promises');
 const path = require('path');
 const os = require('os');
@@ -755,8 +756,6 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
   // [FORK] A game's prints, for its game page: the folder name with any case, symbol or "™" (REANIMAL for
   // Reanimal), or a file named after the game in another folder (Playnite saved REANIMAL_2026-02-14 ... .png under
   // "Reanimal The Prisoner"). The Captures screen keeps the exact folder filter (opts.game).
-  const titleKey = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-  const filePrefixKey = name => titleKey(String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[ _-]+\d{4}[-_.]\d{2}[-_.]\d{2}.*$/, ''));
   function matchesTitle(it, key) {
     return titleKey(it.game) === key || filePrefixKey(it.name) === key;
   }

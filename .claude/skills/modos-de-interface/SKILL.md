@@ -9,7 +9,7 @@ O Orbitals segue o modelo do Playnite: a mesma biblioteca, os mesmos dados e as 
 
 | Modo | Para quê | Input | Estado hoje |
 |---|---|---|---|
-| **Console** (tela cheia) | TV, sofá | Controle; teclado como espelho (setas, Enter=A, Esc=B, Q/E=LB/RB, Z/C=LT/RT, V=View, H=Guia) | Em construção, fatias em `docs/TEMA-CONSOLE-PLAN.md` |
+| **Console** (tela cheia) | TV, sofá | Controle; teclado como espelho (setas, Enter=A, Esc=B, Q/E=LB/RB, Z/C=LT/RT, V=View, H=Guia) | Em uso diário pelo dono; decisões e fatias em `docs/TEMA-CONSOLE-PLAN.md` |
 | **Desktop** | Mesa, janela | Mouse e teclado; controle opcional | A construir |
 | **Padrão** | O Orbitals de hoje, três layouts | O de hoje | Intacto até o dono decidir aposentar |
 
@@ -26,6 +26,7 @@ O plano de cada modo (decisões D1 a D11 do Console e as que vierem do Desktop) 
 7. **Troca sem reinício.** Trocar de modo desmonta a casca atual (`unmount` de tudo), monta a outra e volta à seção equivalente (Biblioteca para Biblioteca, jogo aberto para o perfil do mesmo jogo). Pela tela de Configurações, pelo Guia e, no Desktop, por um atalho visível no topo, como o botão de tela cheia do Playnite. Ao entrar no Console pela troca, a janela vai para tela cheia; ao voltar para o Desktop, retorna ao tamanho anterior.
 8. **Jogar.** No Console, só no perfil do jogo (D11). No Desktop, o dono decide no plano do modo (no Playnite o botão Jogar fica no painel de detalhes e duplo clique inicia); até a decisão, siga o Console.
 9. **Upstream intocado.** Gancho em arquivo do upstream é de 1 a 3 linhas com `// [FORK]` (`fork-conventions`). A casca de um modo esconde o cabeçalho do upstream por CSS escopado no modo, como `.fkc-host .fk-top`, nunca editando o upstream.
+10. **Uma tela, um caminho por modo.** Toda entrada que abre uma ferramenta (Guia, menu rápido, notificação, atalho, botão de outra tela) leva à versão do modo ativo. No Console, `openTool` em `renderer/fork/layouts/manager.js` manda Capturas e Atividade para o Perfil, Loja e Notícias para as seções do Console; a janela antiga só abre no tema Padrão. Ferramenta nova com tela no Console entra nesse desvio, e o roteiro ganha um caso que abre a ferramenta pela entrada do Guia e confere que a tela do Console está na frente (modelo: `con-guia-capturas-abre-tela-console`). Já aconteceu de "Capturas" pelo Guia abrir "Capturas & Organizador" por cima do Console (28/11/2026).
 
 ## Passos para uma tela nova num modo
 

@@ -472,6 +472,14 @@ window.FORK_HUB = (() => {
   }
 
   function openTool(toolId, opts = {}) {
+    // [FORK] Console theme: one screen, one way in. The Guide and the quick menu opened the old windows
+    // ("Capturas & Organizador") over the Console (28/11/2026); here each tool opens its Console screen.
+    const con = window.FORK_CONSOLE;
+    if (con && typeof con.isMounted === 'function' && con.isMounted() && !(opts && opts.gameId)) {
+      if (toolId === 'captures' || toolId === 'activity') { con.openProfile(toolId); return; }
+      if (toolId === 'store' && typeof con.openStore === 'function') { con.openStore(opts && opts.tab); return; }
+      if (toolId === 'news' && typeof con.openNews === 'function') { con.openNews(); return; }
+    }
     if (toolId === 'achievements' && window.FORK_ACHIEVEMENTS) { if (opts.gameId) window.FORK_ACHIEVEMENTS.openGame(opts.gameId); else if (activeMode === 'platform-hub') window.FORK_LAYOUT_PLATFORM_HUB.setMod('achievements'); else if (activeMode === 'recomp-hub') window.FORK_LAYOUT_RECOMP_HUB.setTab('achievements'); return; }
     const hubVisible = !!(hubEl() && hubEl().classList.contains('open'));
     if (toolId === 'activity') {

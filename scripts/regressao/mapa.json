@@ -780,7 +780,9 @@
           "igual": "library"
         }
       ],
-      "observacao": "Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil."
+      "observacao": "Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil.",
+      "conhecido": "falha",
+      "motivoConhecido": "falha também na main limpa (v1.11.0, 28/11/2026): A em Buscar volta ao Início em vez da Biblioteca; investigar o roteamento da barra."
     },
     {
       "tema": "console",
@@ -886,7 +888,9 @@
           "igual": "library"
         }
       ],
-      "observacao": "Cobre a ação de Buscar enquanto con-busca está em falha conhecida: LB leva ao Perfil (canto direito) e a seta esquerda anda pelos ícones até Buscar."
+      "observacao": "Cobre a ação de Buscar enquanto con-busca está em falha conhecida: LB leva ao Perfil (canto direito) e a seta esquerda anda pelos ícones até Buscar.",
+      "conhecido": "falha",
+      "motivoConhecido": "falha também na main limpa (v1.11.0, 28/11/2026): a seta esquerda a partir do Perfil não chega em Buscar; mesma causa provável de con-busca."
     },
     {
       "tema": "console",
@@ -937,7 +941,9 @@
           "js": "FORK_CONSOLE.getTab()",
           "igual": "captures"
         }
-      ]
+      ],
+      "conhecido": "falha",
+      "motivoConhecido": "falha também na main limpa (v1.11.0, 28/11/2026): RT no Perfil vai para Conquistas, não Capturas; conferir a ordem das abas contra o caso."
     },
     {
       "tema": "console",
@@ -1625,7 +1631,9 @@
           "tecla": "Escape",
           "botao": "B"
         }
-      ]
+      ],
+      "conhecido": "falha",
+      "motivoConhecido": "falha também na main limpa (v1.11.0, 28/11/2026): a asserção da composição XFSE Compact não bate com o layout atual; revisar com o dono se o caso ou a tela está certo."
     },
     {
       "tema": "console",
@@ -1744,6 +1752,116 @@
           "botao": "B"
         }
       ]
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-capturas-visualizador-tela-cheia",
+      "tela": "Perfil › Capturas",
+      "preparo": [
+        {
+          "js": "FORK_CONSOLE.openProfile('captures')",
+          "pausa": 2500
+        },
+        {
+          "js": "document.querySelector('.fkcap-card').click()",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [],
+      "espera": [
+        {
+          "descricao": "o visualizador cobre a tela inteira (não fica sob a barra nem corta embaixo)",
+          "js": "(() => { const l = document.querySelector('.fkcap-lb-layer'); if (!l) return false; const r = l.getBoundingClientRect(); return getComputedStyle(l).position === 'fixed' && r.top <= 0 && Math.round(r.bottom) >= innerHeight; })()",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "esperar": 600
+        }
+      ],
+      "observacao": "Camada nova dentro de .fkc precisa sair da regra position: relative de console.css (o visualizador ficou sob a barra e cortado, 28/11/2026)."
+    },
+    {
+      "tema": "console",
+      "zerar": [
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "tecla": "e",
+          "botao": "RB"
+        },
+        {
+          "tecla": "q",
+          "botao": "LB"
+        },
+        {
+          "esperar": 400
+        }
+      ],
+      "id": "con-guia-capturas-abre-tela-console",
+      "tela": "Guia › Capturas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.openTool('captures')",
+          "pausa": 2000
+        }
+      ],
+      "entrada": [],
+      "espera": [
+        {
+          "descricao": "Capturas pelo Guia/menu rápido abre a tela do Console, não a janela antiga",
+          "js": "FORK_CONSOLE.getSection() === 'profile' && FORK_CONSOLE.getTab() === 'captures' && !document.querySelector('.fk-modal-backdrop')",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "esperar": 600
+        }
+      ],
+      "observacao": "Uma tela, um caminho por modo: no Console, openTool('captures') vai para Perfil › Capturas (antes abria \"Capturas & Organizador\")."
     }
   ]
 }

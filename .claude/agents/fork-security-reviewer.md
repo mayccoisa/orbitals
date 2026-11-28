@@ -28,7 +28,10 @@ Leia `.claude/skills/ipc-security/SKILL.md` e `.claude/skills/safe-file-operatio
    que mistura em vez de substituir; `unlink` onde caberia `shell.trashItem`; apagar origem antes
    de confirmar cópia.
 6. Rede: `fetch` sem timeout, sem `res.ok`, sem limite de tamanho.
-7. Dados pessoais: nome de usuário, caminhos pessoais ou e-mails no código-fonte.
+7. Dados pessoais: nome de usuário, caminhos pessoais ou e-mails no código-fonte, inclusive em amostras reais de
+   arquivo usadas nos testes (`tests/fork/`) e nos relatórios dos scripts de `scripts/auditoria/`.
+8. Scripts de manutenção (`scripts/`): os de auditoria só leem; script que fecha processos casa só o app desta pasta
+   (nunca a si mesmo nem outro Electron); script que mexe no Hub ou em dados reais tem simulação antes (`--apply`).
 
 ## Formato do relatório
 ```

@@ -36,6 +36,17 @@ Você **não edita arquivos**: só lê, roda comandos de leitura/teste e reporta
      skill que falharia.
    - **Isolamento**: lógica ou tradução dentro de arquivos do upstream além de ganchos `[FORK]`
      de poucas linhas.
+   - **Mesmo jogo**: normalizador de título novo (`toLowerCase().replace(/[^a-z0-9]/g…)` e parecidos) em vez de
+     `main/fork/util/game-identity.js`; comparação exata de nome entre fontes (`it.game === g.title`); ligação por id
+     sem plano para o dado que chega sem id da biblioteca (fica órfão em silêncio).
+   - **Dado de outro programa**: parser de arquivo da Steam, Playnite ou Ludusavi testado só com valores inventados,
+     sem uma amostra real (`testing-and-verification`, "Dados de outro programa").
+   - **CSS de alcance largo**: seletor global ou com `:not(...)` encadeado (especificidade alta) que pega camada nova;
+     camada nova dentro de `.fkc` fora da lista de exceções de `console.css`; `z-index` acima do rodapé de comandos
+     (45) escondendo os comandos.
+   - **Entradas por modo**: ferramenta nova com tela no Console que o Guia ou o menu rápido ainda abre como janela
+     antiga (`modos-de-interface`, regra 10).
+   - **Script que abre o app**: herda `ELECTRON_RUN_AS_NODE` ou casa o próprio processo ao procurar o app para fechar.
 4. Rode os testes e a checagem de sintaxe (comandos na skill `testing-and-verification`).
 
 ## Formato do relatório

@@ -317,6 +317,7 @@ function byPlatform() {
 // on the owner's PC, REANIMAL among them (28/11/2026). Once the library is known, each one is moved to the library
 // game with the same title, preferring the same system, then a store shelf over "Jogos Locais". A title that
 // still matches two different games is left alone.
+const { titleKey } = require('./util/game-identity');
 const PC_SHELF = id => id === 'pc' || id === 'local' || id === 'custom' || /^pc-/.test(id);
 
 function relinkOrphans(shelves = []) {
@@ -326,7 +327,7 @@ function relinkOrphans(shelves = []) {
     if (!shelfId || shelfId === 'home' || shelfId === 'all') continue;
     const systemId = PC_SHELF(shelfId) ? 'pc' : shelfId.toLowerCase();
     for (const g of (sh && sh.games) || []) {
-      const key = g && g.id && normKey(g.title);
+      const key = g && g.id && titleKey(g.title);
       if (!key) continue;
       if (!byKey.has(key)) byKey.set(key, []);
       byKey.get(key).push({ id: String(g.id), title: String(g.title || '').trim(), systemId, local: shelfId === 'local' });
@@ -338,7 +339,7 @@ function relinkOrphans(shelves = []) {
   let relinked = 0;
   for (const x of s.sessions) {
     if (!x.id.startsWith('playnite:')) continue;
-    let cands = byKey.get(normKey(x.title)) || [];
+    let cands = byKey.get(titleKey(x.title)) || [];
     const sameSys = cands.filter(c => c.systemId === x.systemId);
     if (sameSys.length) cands = sameSys;
     if (new Set(cands.map(c => c.id)).size > 1) cands = cands.filter(c => !c.local);
