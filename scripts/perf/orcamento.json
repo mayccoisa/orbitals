@@ -8,7 +8,20 @@
     "metaAbaixoDaBase": "métrica cuja base já nasceu acima do teto: teto vira meta e só piorar sobre a base reprova (dono, 23/11/2026)"
   },
   "metricas": {
-    "abertura_kb": {
+    "cpu_parado_pct": {
+      "rotulo": "CPU da árvore inteira, prateleira em foco parada há 30 s (% de um núcleo)",
+      "unidade": "%",
+      "teto": 10,
+      "tolerancia": 0.25,
+      "folgaAbs": 2
+    },
+    "cpu_jogo_pct": {
+      "rotulo": "CPU da árvore inteira durante um jogo (stepAside reproduzido, % de um núcleo)",
+      "unidade": "%",
+      "teto": 5,
+      "tolerancia": 0.25,
+      "folgaAbs": 2
+    },    "abertura_kb": {
       "rotulo": "JS+CSS carregado pelo index.html na abertura",
       "unidade": "KB",
       "teto": null,
