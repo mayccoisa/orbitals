@@ -1036,7 +1036,7 @@ function wmWatch(buttons) {
   if (lift(B.home)) wmW.homeAt = 0;
 }
 function wmStart() {
-  if (process.platform !== 'win32' || cfg.ui.wiimote === false || wiimote.isRunning()) return;
+  if (process.platform !== 'win32' || cfg.ui.wiimote === false || wiimote.isRunning()) return; if (fork.wiimoteShouldWait && fork.wiimoteShouldWait(wmStart)) return; // [FORK] helper only after Windows has seen a Wii remote (docs/PERF-PARADO-PLAN.md)
   wiimote.start({ cacheDir: path.join(app.getPath('userData'), 'wiimote-cache'), log, onState: wmState, onWatch: wmWatch,
     onConnect: on => { wm.on = on; if (!on) { wm.seen = false; wm.b = 0; if (wm.aMouse && alive()) { wm.aMouse = false; try { win.webContents.sendInputEvent({ type: 'mouseUp', x: wm.px, y: wm.py, button: 'left', clickCount: 1 }); } catch {} } } if (alive()) win.webContents.send('wiimote', { on, seen: false, b: 0 }); } });
 }
