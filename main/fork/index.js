@@ -136,6 +136,7 @@ function onLibraryBuilt(shelves) {
   heroIndex = hidx;
   shelfNameIndex = sidx;
   if (discordHub) discordHub.setGamesCount(idx.size);
+  try { activity.relinkOrphans(lastShelves); } catch (e) { logf('activity: relink failed:', e.message); }
   if (!achievementsAutoSynced && achievements && lastShelves.length) {
     clearTimeout(achievementsSyncTimer);
     achievementsSyncTimer = setTimeout(() => { maybePopulateAchievements().catch(() => {}); }, 2000);

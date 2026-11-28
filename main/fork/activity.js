@@ -312,6 +312,51 @@ function byPlatform() {
   return out;
 }
 
+// [FORK] Sessions imported from Playnite before their game was in the library kept the Playnite id
+// ("playnite:<guid>"), so the game page (which counts by id) showed no time for them: 156 sessions of 34 games
+// on the owner's PC, REANIMAL among them (28/11/2026). Once the library is known, each one is moved to the library
+// game with the same title, preferring the same system, then a store shelf over "Jogos Locais". A title that
+// still matches two different games is left alone.
+const PC_SHELF = id => id === 'pc' || id === 'local' || id === 'custom' || /^pc-/.test(id);
+
+function relinkOrphans(shelves = []) {
+  const byKey = new Map();
+  for (const sh of shelves || []) {
+    const shelfId = String((sh && sh.id) || '');
+    if (!shelfId || shelfId === 'home' || shelfId === 'all') continue;
+    const systemId = PC_SHELF(shelfId) ? 'pc' : shelfId.toLowerCase();
+    for (const g of (sh && sh.games) || []) {
+      const key = g && g.id && normKey(g.title);
+      if (!key) continue;
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push({ id: String(g.id), title: String(g.title || '').trim(), systemId, local: shelfId === 'local' });
+    }
+  }
+  if (!byKey.size) return { relinked: 0 };
+
+  const s = load();
+  let relinked = 0;
+  for (const x of s.sessions) {
+    if (!x.id.startsWith('playnite:')) continue;
+    let cands = byKey.get(normKey(x.title)) || [];
+    const sameSys = cands.filter(c => c.systemId === x.systemId);
+    if (sameSys.length) cands = sameSys;
+    if (new Set(cands.map(c => c.id)).size > 1) cands = cands.filter(c => !c.local);
+    const ids = new Set(cands.map(c => c.id));
+    if (ids.size !== 1) continue;
+    const c = cands[0];
+    x.id = c.id;
+    x.systemId = c.systemId;
+    if (c.title) x.title = c.title;
+    relinked++;
+  }
+  if (relinked) {
+    log('activity: re-linked', relinked, 'Playnite sessions to library games');
+    save();
+  }
+  return { relinked };
+}
+
 function byGame(gameId, limit = 50) {
   const { sessions } = load();
   const target = String(gameId || '');
@@ -579,6 +624,7 @@ module.exports = {
   onUndo,
   onEnd,
   mergeSessions,
+  relinkOrphans,
   clearAll,
   mostPlayed,
   byPlatform,
