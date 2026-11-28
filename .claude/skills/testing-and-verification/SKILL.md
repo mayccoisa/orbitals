@@ -20,6 +20,7 @@ pasta não funciona nesta versão: passe os arquivos. Um arquivo de teste novo e
 | `input.test.js` | `FORK_MODAL` (inert, closeAll, hand-offs) e o clique fantasma do controle |
 | `wiring.test.js` | todo canal `fork:`/`guide:` usado nos preloads tem handler em `main/fork/index.js` |
 | `wiimote-gate.test.js` | o helper do Wii remote só sobe depois que o Windows viu um Wii remote; nova busca a cada 60 s |
+| `ludusavi-manifest.test.js` | cofre: backup de jogo da Steam reconhecido pelo manifesto do Ludusavi (save fora do `userdata`, jogo desinstalado) |
 
 Para checar todos os arquivos do fork:
 ```powershell
