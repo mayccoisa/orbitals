@@ -35,6 +35,7 @@ Cor nova só entra como token novo no mesmo bloco, com comentário do uso. As co
 7. **Ícone:** SVG de traço, `stroke="currentColor"`, padronizado em `FORK_CONSOLE.ICONS` (`renderer/fork/theme/console.js`) e documentado em `guia.md`. Zero emojis Unicode. Contadores de jogos usam `ICONS.game` + número (com `"N jogos"` no `aria-label`). Nada de logotipo de marca de terceiros desenhado à mão; logos de plataforma vêm de `renderer/fork/logos/` via `FORK_CONSOLE.platLogo`.
 8. **Texto de interface** em pt-BR, curto, com verbo no botão ("Abrir jogo", "Matéria completa"). Sem travessão como conectivo. Não traduza nem reescreva texto do upstream: o rótulo do fork mora em `renderer/fork/` (por exemplo `brand/upstream-labels.js`).
 9. **Arte de jogo** sob texto precisa de contraste: use o véu/fundo que o tema já aplica sobre a arte; texto direto sobre capa clara reprova.
+10. **Tela ou aba vazia** usa `FORK_CONSOLE.emptyState({ icon, title, text, action })` (`console.js`, CSS `.fkc-empty` em `console.css`): centralizada no espaço que sobra da tela, ilustração do controle em órbita com o ícone do contexto num selo, título curto, uma linha de texto e até duas ações. Dentro de painel, lista ou seção (notificações, perfil, filtro) use `compact: true`. Carregando não é vazio: mantém o aviso de carregamento. Nunca uma linha solta logo abaixo das abas. Resumo de aba sem conteúdo é ícone (`ICONS.none`) com o texto no `title`/`aria-label`, não frase.
 
 ## Console (tela cheia, TV)
 
@@ -54,4 +55,4 @@ Cor nova só entra como token novo no mesmo bloco, com comentário do uso. As co
 
 1. Leia o trecho do `console.css` (ou do CSS do modo Desktop, quando existir) que cobre a tela. Pronto quando: você sabe quais classes e tokens vai reusar.
 2. Escreva o CSS no arquivo do modo (`renderer/fork/theme/`), com prefixo do modo (`.fkc-` Console, `.fkd-` Desktop, `.fkn-` notificação). Nada em `fork.css` que só sirva a um modo.
-3. Rode `nao-regressao` e olhe os prints das telas tocadas nos dois tamanhos do modo. Pronto quando: o relatório cita os prints olhados e nenhum item fere as regras 1 a 9.
+3. Rode `nao-regressao` e olhe os prints das telas tocadas nos dois tamanhos do modo. Pronto quando: o relatório cita os prints olhados e nenhum item fere as regras 1 a 10.

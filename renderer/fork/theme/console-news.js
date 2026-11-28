@@ -3,6 +3,8 @@
 // Lista à esquerda + leitura rica à direita com imagem hero, parágrafos completos e atalho para o jogo.
 // Não registra keydown nem lê navigator.getGamepads: recebe ações do console.js via handleAction().
 (function (root) {
+  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const FILTERS = [
     { id: 'all', label: 'Todas', icon: 'news' },
     { id: 'mine', label: 'Meus jogos', icon: 'library' },
@@ -157,7 +159,8 @@
             </span>
           </button>`;
         }).join('')
-      : `<div class="fkn-empty-list">${st.loading ? 'Carregando notícias…' : 'Nenhuma novidade encontrada neste filtro.'}</div>`;
+      : (st.loading ? '<div class="fkn-empty-list">Carregando notícias…</div>'
+        : emptyUi({ icon: 'news', title: 'Nenhuma novidade', text: 'Nenhuma notícia encontrada neste filtro.', compact: true }, '<div class="fkn-empty-list">Nenhuma novidade encontrada neste filtro.</div>'));
 
     st.host.innerHTML = `<div class="fkn">
       ${tabsHtml()}

@@ -2,6 +2,8 @@
 // [FORK] Gaveta lateral de Notificações do tema Console.
 // Não registra keydown nem lê navigator.getGamepads: recebe ações via camada do focus-engine.
 (function (root) {
+  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
   const notif = () => root.FORK_NOTIFICATIONS || null;
@@ -85,7 +87,7 @@
             </span>
           </button>
         `).join('')
-      : '<p class="fkc-notif-empty">Nenhuma notificação por aqui.</p>';
+      : emptyUi({ icon: 'bell', title: 'Tudo em dia', text: 'Nenhuma notificação por aqui.', compact: true }, '<p class="fkc-notif-empty">Nenhuma notificação por aqui.</p>');
 
     drawerEl.innerHTML = `
       <div class="fkc-notif-backdrop" data-close-notif></div>

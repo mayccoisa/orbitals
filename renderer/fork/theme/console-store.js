@@ -3,6 +3,8 @@
 // Segue guia.md, D11 (abrir detalhes antes de navegar fora) e isolamento do focus-engine.
 // Não registra keydown nem lê navigator.getGamepads: recebe ações do console.js via handleAction().
 (function (root) {
+  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = s => (root.FORK_ESC
     ? root.FORK_ESC(s)
     : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -209,22 +211,16 @@
       if (st.loading) {
         bodyHtml = `<div class="fks-empty"><h2>Carregando ofertas da Steam</h2><p>Buscando preços em R$, promoções e lançamentos…</p></div>`;
       } else if (st.tab === 'wishlist' && !d.steamId) {
-        bodyHtml = `<div class="fks-empty">
-          <h2>Conecte sua conta Steam para ver sua Lista de desejos</h2>
-          <p>Você pode detectar automaticamente a conta conectada neste PC ou digitar seu SteamID64 pelo controle.</p>
-          <div class="fks-empty-actions">
+        const acts = `<div class="fks-empty-actions">
             <button type="button" class="fkc-btn fks-btn-primary" data-sact="autodetect" data-fx data-fx-group="content" data-fx-id="s-empty-detect" data-fx-default data-fx-hints="ok:Detectar Steam;back:Barra">Detectar deste PC</button>
             <button type="button" class="fkc-btn" data-sact="steamid" data-fx data-fx-group="content" data-fx-id="s-empty-link" data-fx-hints="ok:Digitar SteamID;back:Barra">Digitar SteamID64</button>
-          </div>
-        </div>`;
+          </div>`;
+        bodyHtml = emptyUi({ icon: 'heart', title: 'Conecte sua conta Steam para ver sua Lista de desejos', text: 'Você pode detectar automaticamente a conta conectada neste PC ou digitar seu SteamID64 pelo controle.', action: acts },
+          `<div class="fks-empty"><h2>Conecte sua conta Steam para ver sua Lista de desejos</h2>${acts}</div>`);
       } else {
-        bodyHtml = `<div class="fks-empty">
-          <h2>Nenhum jogo encontrado nesta aba</h2>
-          <p>${st.query ? `Nenhum título corresponde ao filtro "${esc(st.query)}".` : 'Tente atualizar as ofertas ou conferir outra aba da Loja.'}</p>
-          <div class="fks-empty-actions">
-            ${st.query ? `<button type="button" class="fkc-btn fks-btn-primary" data-sact="clearfilter" data-fx data-fx-group="content" data-fx-id="s-empty-clear" data-fx-default data-fx-hints="ok:Limpar filtro;back:Barra">Limpar filtro</button>` : `<button type="button" class="fkc-btn fks-btn-primary" data-sact="refresh" data-fx data-fx-group="content" data-fx-id="s-empty-ref" data-fx-default data-fx-hints="ok:Atualizar;back:Barra">Atualizar ofertas</button>`}
-          </div>
-        </div>`;
+        const act = st.query ? `<button type="button" class="fkc-btn fks-btn-primary" data-sact="clearfilter" data-fx data-fx-group="content" data-fx-id="s-empty-clear" data-fx-default data-fx-hints="ok:Limpar filtro;back:Barra">Limpar filtro</button>` : `<button type="button" class="fkc-btn fks-btn-primary" data-sact="refresh" data-fx data-fx-group="content" data-fx-id="s-empty-ref" data-fx-default data-fx-hints="ok:Atualizar;back:Barra">Atualizar ofertas</button>`;
+        bodyHtml = emptyUi({ icon: 'store', title: 'Nenhum jogo encontrado nesta aba', text: st.query ? `Nenhum título corresponde ao filtro "${st.query}".` : 'Tente atualizar as ofertas ou conferir outra aba da Loja.', action: act },
+          `<div class="fks-empty"><h2>Nenhum jogo encontrado nesta aba</h2>${act}</div>`);
       }
     } else {
       const featHtml = topDeals.length ? `<div class="fks-featured-row" role="list" aria-label="Promoções principais">${topDeals.map((it, idx) => {

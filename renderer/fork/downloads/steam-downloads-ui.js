@@ -4,6 +4,8 @@
 // seguindo guia.md (tokens --fkc-*, pesos até 600, tabular-nums, zero travessão conectivo)
 // e atualizando barras de progresso in-place sem reconstruir o DOM nem perder foco.
 (function (root) {
+  // [FORK] standard empty state of the Console theme; the Padrão theme keeps its own markup
+  const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState && hostEl && hostEl.closest && hostEl.closest('.fkc-root') ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = root.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 
   const ICON_DL = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>';
@@ -80,6 +82,22 @@
       return `${base} · ${fmtBytes(g.bytesDownloaded)} / ${fmtBytes(g.bytesToDownload)}`;
     }
     return base;
+  }
+
+  // [FORK] "Atualização disponível · 3.24 GB · agendada pela Steam para amanhã, 03:33"
+  function updateText(g) {
+    const parts = ['Atualização disponível'];
+    parts.push(g.bytesToDownload > 0 ? `${fmtBytes(g.bytesToDownload)} para baixar` : `Em disco: ${fmtBytes(g.sizeOnDisk)}`);
+    const when = Number(g.scheduledAutoUpdate) * 1000;
+    if (when > Date.now()) {
+      const d = new Date(when);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - today) / 86400000);
+      const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const day = days === 0 ? 'hoje' : days === 1 ? 'amanhã' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      parts.push(`agendada pela Steam para ${day}, ${hm}`);
+    }
+    return parts.join(' · ');
   }
 
   function structureSig() {
@@ -316,7 +334,7 @@
             ${coverImgHtml(g)}
             <div class="fkdl-info">
               <div class="fkdl-title">${esc(g.title)}</div>
-              <div class="fkdl-meta">Atualização disponível · Em disco: ${esc(fmtBytes(g.sizeOnDisk))}</div>
+              <div class="fkdl-meta">${esc(updateText(g))}</div>
             </div>
             <div class="fkdl-acts">
               <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="run" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-upd-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:Atualizar">Atualizar</button>
@@ -328,16 +346,18 @@
     }
 
     if (!active.length && !paused.length && !updates.length) {
-      parts.push(`
-        <div class="fkdl-empty">
-          <h3 class="fkdl-empty-title">Tudo atualizado na Steam</h3>
-          <p>Nenhum download ativo ou atualização pendente nas ${state.librariesCount || 1} biblioteca(s) monitorada(s).</p>
-          <div class="fkdl-empty-acts">
+      const libs = state.librariesCount || 1;
+      const acts = `<div class="fkdl-empty-acts">
             <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-refresh="1" data-fx data-fx-group="content" data-fx-id="dl-check-now" data-fx-default data-fx-hints="ok:Verificar">Verificar agora</button>
             <button type="button" class="fkc-btn" data-dl-act="openDownloads" data-fx data-fx-group="content" data-fx-id="dl-open-steam" data-fx-hints="ok:Abrir Steam">Abrir fila na Steam</button>
-          </div>
+          </div>`;
+      parts.push(emptyUi({ icon: 'download', title: 'Tudo atualizado na Steam', text: `Nenhum download ativo ou atualização pendente nas ${libs} biblioteca(s) monitorada(s).`, action: acts }, `
+        <div class="fkdl-empty">
+          <h3 class="fkdl-empty-title">Tudo atualizado na Steam</h3>
+          <p>Nenhum download ativo ou atualização pendente nas ${libs} biblioteca(s) monitorada(s).</p>
+          ${acts}
         </div>
-      `);
+      `));
     }
 
     return parts.join('');
@@ -377,15 +397,15 @@
     `;
 
     if (!all.length) {
-      return head + `
+      return head + emptyUi({ icon: 'library', title: 'Nenhum jogo não instalado em cache', text: 'Acione Sincronizar para buscar sua biblioteca completa da Steam (incluindo jogos recém-comprados).' }, `
         <div class="fkdl-empty">
           <h3 class="fkdl-empty-title">Nenhum jogo não instalado em cache</h3>
           <p>Acione Sincronizar para buscar sua biblioteca completa da Steam (incluindo jogos recém-comprados).</p>
-        </div>`;
+        </div>`);
     }
 
     if (!list.length) {
-      return head + `<div class="fkdl-empty"><p>Nenhum jogo encontrado para este filtro.</p></div>`;
+      return head + emptyUi({ icon: 'search', title: 'Nenhum jogo encontrado', text: 'Nenhum jogo corresponde a este filtro.', compact: true }, `<div class="fkdl-empty"><p>Nenhum jogo encontrado para este filtro.</p></div>`);
     }
 
     const rows = list.slice(0, 80).map((g, i) => `

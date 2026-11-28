@@ -11,6 +11,7 @@
     { id: 'saves', label: 'Saves', icon: 'save' }
   ];
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
+  const empty = o => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : `<p class="fkg-muted">${esc(o.text || o.title || '')}</p>${o.action || ''}`);
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
   const TIER_LABEL = { platinum: 'Platina', gold: 'Ouro', silver: 'Prata', bronze: 'Bronze' };
   function tierOf(a) {
@@ -289,7 +290,7 @@
     if (tabId === 'achievements') {
       once('ach', () => api.achievementsGame && api.achievementsGame(id)).then(d => {
         if (st !== owner) return;
-        if (!d || !d.total) { setPanel('achievements', '<div class="fkg-ach-wrap"><p class="fkg-muted">Este jogo não tem conquistas nesta fonte.</p></div>'); return; }
+        if (!d || !d.total) { setPanel('achievements', empty({ icon: 'trophy', title: 'Sem conquistas', text: 'Este jogo não tem conquistas nesta fonte.' })); return; }
         const pct = Math.min(100, Math.floor((d.earned || 0) / d.total * 100));
         const list = d.achievements || [];
         const tierCounts = d.tiers || list.reduce((acc, a) => {
@@ -378,7 +379,7 @@
         const recent = (d && Array.isArray(d.recentSessions)) ? d.recentSessions : [];
         const totalSessions = (d && Number(d.sessions)) || recent.length;
         if (!d || (!totalSessions && !recent.length)) {
-          setPanel('activity', '<div class="fkg-act-wrap"><p class="fkg-muted">Nenhuma sessão registrada para este jogo ainda. Jogue pelo Orbitals para acompanhar seu histórico aqui.</p></div>');
+          setPanel('activity', empty({ icon: 'activity', title: 'Nenhuma sessão ainda', text: 'Jogue pelo Orbitals para acompanhar seu histórico aqui.' }));
           return;
         }
         const chart = buildSessionChart(recent, 14);
@@ -423,11 +424,11 @@
         setPanel('activity', `<div class="fkg-act-wrap">${kpis}${chartHtml}${listHtml}</div>`);
       });
     } else if (tabId === 'captures') {
-      once('cap', () => api.capturesGallery && api.capturesGallery({ game: g.title, pageSize: 24 })).then(d => {
+      once('cap', () => api.capturesGallery && api.capturesGallery({ gameTitle: g.title, pageSize: 24 })).then(d => {
         if (st !== owner) return;
         const items = (d && Array.isArray(d.items)) ? d.items : [];
         const total = (d && Number(d.totalFiltered)) || items.length;
-        if (!total) { setPanel('captures', '<p class="fkg-muted">Nenhuma captura deste jogo. Use Capturar no Guia durante o jogo.</p>'); return; }
+        if (!total) { setPanel('captures', empty({ icon: 'camera', title: 'Nenhuma captura', text: 'Use Capturar no Guia durante o jogo.' })); return; }
         const thumbs = items.map((c, i) => `<button type="button" class="fkg-item fkg-shot" data-cshot="${i}" data-fx data-fx-group="game-panel" data-fx-id="cap-${i}" data-fx-hints="ok:Ampliar captura;lbrb:Trocar de aba;back:Fechar"><img src="${esc(c.thumbUrl || c.url)}" alt="Captura ${i + 1}" loading="lazy" decoding="async"></button>`).join('');
         setPanel('captures', `<p class="fkg-muted">${total} ${total === 1 ? 'captura' : 'capturas'}${total > items.length ? `, mostrando as ${items.length} mais recentes` : ''}</p><div class="fkg-shots">${thumbs}</div>`);
         const lbItems = items.map((c, idx) => ({
@@ -447,7 +448,7 @@
         if (st !== owner) return;
         const hit = findVaultEntry(res, g);
         const openBtn = `<button type="button" class="fkc-btn" data-open-saves data-fx data-fx-group="game-panel" data-fx-id="open-saves" data-fx-hints="ok:Abrir o Cofre;lbrb:Trocar de aba;back:Fechar">Abrir o Cofre de saves</button>`;
-        if (!hit) { setPanel('saves', `<p class="fkg-muted">Este jogo ainda não está no Cofre de saves.</p>${openBtn}`); return; }
+        if (!hit) { setPanel('saves', empty({ icon: 'save', title: 'Fora do Cofre de saves', text: 'Este jogo ainda não tem cópias de save guardadas.', action: openBtn })); return; }
         const snaps = (hit.snapshots || []).slice(0, 12);
         const rows = snaps.length
           ? `<ul class="fkg-list">${snaps.map((s, i) => `<li>${item('save-' + i, `<span class="fkg-save-date">${ico('calendar')}${esc(fmtDate(s.createdAt))}</span><span class="fkg-muted">${esc(s.label || s.note || (i === 0 ? 'Cópia mais recente' : 'Cópia'))}</span>`, null, 'fkg-row')}</li>`).join('')}</ul>`

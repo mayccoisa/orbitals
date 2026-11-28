@@ -42,7 +42,9 @@ function classifyStateFlags(flags, bytesDownloaded, bytesToDownload, bytesStaged
     state = 'installed';
   } else if (isRunning && downloadDone && stagingDone && isFullyInstalled) {
     state = 'installed';
-  } else if (isRunning || (bTot > 0 && bDown < bTot && !isPaused)) {
+  // Bytes pending with nothing received and no running flag is an update the Steam only queued or scheduled
+  // (StateFlags 6 + ScheduledAutoUpdate): not a download yet (Phantom Blade Zero, 28/11/2026).
+  } else if (isRunning || (bTot > 0 && bDown < bTot && !isPaused && (bDown > 0 || hasDownloadingDir))) {
     state = (downloadDone && bStgTot > 0 && bStg < bStgTot) ? 'staging' : 'downloading';
   } else if (bStgTot > 0 && bStg < bStgTot && !isPaused) {
     state = 'staging';

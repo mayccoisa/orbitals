@@ -141,6 +141,7 @@ async function subir(tema) {
   if (!(await portaLivre())) throw new Error(`porta ${PORTA} ocupada: feche a instância que está nela`);
   gravarTema(tema);
   const env = { ...process.env, ORBITALS_DATA_DIR: dados };
+  delete env.ELECTRON_RUN_AS_NODE; // the runner itself may run on Electron's Node; the app must not
   spawn(EXE, ['.', '--windowed', `--remote-debugging-port=${PORTA}`], { cwd: REPO, env, stdio: 'ignore', detached: true }).unref();
   const pronto = tema === 'console'
     ? `!!(window.FORK_HUB && FORK_HUB.getTheme()==='console' && window.FORK_CONSOLE && FORK_CONSOLE.isMounted() && document.querySelector('.fx-focus') && document.querySelector('.fkh-tile[data-row]'))`
