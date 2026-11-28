@@ -338,7 +338,7 @@
 .fkmc-modal-layer {
   position: fixed;
   inset: 0;
-  z-index: 55;
+  z-index: 44; /* [FORK] under the command footer (45), like the Search layer */
   display: grid;
   place-items: center;
   padding: calc(32 * var(--fkc-u)) var(--fkc-gutter) calc(84 * var(--fkc-u));

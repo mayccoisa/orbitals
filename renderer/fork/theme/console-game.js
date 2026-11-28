@@ -424,7 +424,7 @@
         setPanel('activity', `<div class="fkg-act-wrap">${kpis}${chartHtml}${listHtml}</div>`);
       });
     } else if (tabId === 'captures') {
-      once('cap', () => api.capturesGallery && api.capturesGallery({ game: g.title, pageSize: 24 })).then(d => {
+      once('cap', () => api.capturesGallery && api.capturesGallery({ gameTitle: g.title, pageSize: 24 })).then(d => {
         if (st !== owner) return;
         const items = (d && Array.isArray(d.items)) ? d.items : [];
         const total = (d && Number(d.totalFiltered)) || items.length;

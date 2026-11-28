@@ -546,6 +546,56 @@
   }
 
   /* ---- Render principal ---- */
+  // [FORK] Video length on the card: read only the video's header (preload="metadata"), two at a time, for the
+  // cards on the current page; remembered per file and date so paging back costs nothing.
+  const durCache = new Map();
+  let durQueue = [];
+  let durRunning = 0;
+  const durKey = it => `${it.path || it.url}|${it.mtimeMs || 0}`;
+  function fmtClock(sec) {
+    const t = Math.round(sec);
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+  }
+  function durLabel(it) {
+    const v = durCache.get(durKey(it));
+    return v > 0 ? fmtClock(v) : '';
+  }
+  function readDuration(url) {
+    return new Promise(resolve => {
+      const v = root.document.createElement('video');
+      let done = false;
+      const end = sec => { if (done) return; done = true; clearTimeout(timer); v.removeAttribute('src'); v.load(); resolve(sec); };
+      const timer = setTimeout(() => end(0), 8000);
+      v.preload = 'metadata';
+      v.muted = true;
+      v.addEventListener('loadedmetadata', () => end(Number.isFinite(v.duration) ? v.duration : 0), { once: true });
+      v.addEventListener('error', () => end(0), { once: true });
+      v.src = url;
+    });
+  }
+  function pumpDurations() {
+    while (durRunning < 2 && durQueue.length) {
+      const { it, i, owner } = durQueue.shift();
+      durRunning++;
+      readDuration(it.url).then(sec => {
+        durRunning--;
+        durCache.set(durKey(it), sec);
+        if (st === owner && sec > 0) {
+          const pill = st.host.querySelector(`[data-cap-dur="${i}"] span`);
+          if (pill && st.visibleItems[i] === it) pill.textContent = fmtClock(sec);
+        }
+        pumpDurations();
+      });
+    }
+  }
+  function fillDurations() {
+    const owner = st;
+    durQueue = (st.visibleItems || []).map((it, i) => ({ it, i, owner }))
+      .filter(x => x.it.kind === 'video' && x.it.url && !durCache.has(durKey(x.it)));
+    pumpDurations();
+  }
+
   function render(restoreFxId) {
     if (!st || !st.host) return;
     const g = st.gallery || { games: [], items: [], totalCount: 0, totalImages: 0, totalVideos: 0, totalFiltered: 0, page: 1, totalPages: 1, pageSize: PAGE_SIZE, pendingCount: 0, root: '' };
@@ -577,7 +627,7 @@
               <div class="fkcap-thumb">
                 <img src="${esc(it.thumbUrl || it.url)}" alt="" loading="lazy" decoding="async">
                 ${it.pending ? '<span class="fkcap-pend-pill">Pendente</span>' : ''}
-                ${it.kind === 'video' ? `<div class="fkcap-play-center"><span class="fkcap-play-circle" aria-hidden="true">${SVG_PLAY}</span></div><span class="fkcap-vid-pill">${SVG_PLAY}Vídeo</span>` : ''}
+                ${it.kind === 'video' ? `<div class="fkcap-play-center"><span class="fkcap-play-circle" aria-hidden="true">${SVG_PLAY}</span></div><span class="fkcap-vid-pill" data-cap-dur="${i}">${SVG_PLAY}<span>${esc(durLabel(it) || 'Vídeo')}</span></span>` : ''}
               </div>
               <div class="fkcap-meta">
                 <div class="fkcap-title-row">
@@ -719,6 +769,8 @@
         render('cap-sort');
       });
     }
+
+    fillDurations();
 
     st.host.querySelectorAll('[data-cap-i]').forEach(card => {
       card.addEventListener('click', () => {

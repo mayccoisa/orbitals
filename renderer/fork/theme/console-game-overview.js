@@ -198,7 +198,7 @@
     Promise.all([
       once('act', () => api && api.activityByGame && api.activityByGame(g.id)),
       once('ach', () => api && api.achievementsGame && api.achievementsGame(g.id)),
-      once('cap', () => api && api.capturesGallery && api.capturesGallery({ game: g.title, pageSize: 24 }))
+      once('cap', () => api && api.capturesGallery && api.capturesGallery({ gameTitle: g.title, pageSize: 24 }))
     ]).then(([activity, achievements, captures]) => {
       if (!valid()) return;
       const stat = (owner.ctx.getGameStats && owner.ctx.getGameStats() || {})[g.id] || {};
