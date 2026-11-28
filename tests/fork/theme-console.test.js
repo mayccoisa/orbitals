@@ -780,3 +780,108 @@ test('Correções v1.9.1: badge de Downloads isolado de Notificações, teclado 
   assert.ok(markup.includes('bsfile://caps/3.png'));
   assert.ok(markup.includes('data-session-caps'));
 });
+
+test('Atividade: clicar em sessão na notificação, no histórico/perfil ou dentro do jogo abre a modal unificada de resumo', () => {
+  // 1. notifications-popover: runAction trata categoria 'session' (nova e legada) e monta modal unificada
+  const openedSummaryReqs = [];
+  const modalCreated = [];
+  const popDoc = {
+    body: { appendChild() {}, children: [] },
+    addEventListener() {},
+    querySelectorAll: () => [],
+    createElement() {
+      let html = '';
+      const btns = {
+        '[data-session-ok]': { addEventListener() {} },
+        '[data-session-caps]': null,
+        '[data-session-game]': null
+      };
+      return {
+        className: '',
+        setAttribute() {},
+        addEventListener() {},
+        querySelector: s => btns[s] || null,
+        set innerHTML(v) { html = String(v || ''); },
+        get innerHTML() { return html; }
+      };
+    }
+  };
+  const popSandbox = { window: {}, document: popDoc };
+  popSandbox.window = popSandbox;
+  popSandbox.window.FORK_HUB = {
+    openSessionSummary: req => openedSummaryReqs.push(req),
+    ensureInitialFocus() {}
+  };
+  popSandbox.window.FORK_MODAL = {
+    open: o => {
+      const m = {
+        ...o,
+        querySelector: s => (s === '[data-session-ok]' ? { addEventListener() {} } : null),
+        addEventListener() {}
+      };
+      modalCreated.push(m);
+      return m;
+    },
+    close() {},
+    closeAll() {}
+  };
+  vm.runInNewContext(read('renderer/fork/notifications/notifications-popover.js'), popSandbox);
+  // Notificação antiga com action: { type: 'open-game' } mas category: 'session'
+  popSandbox.window.FORK_NOTIFICATIONS.runAction(
+    { type: 'open-game', gameId: 'steam-500' },
+    { id: 'n_old', category: 'session', title: 'Sessão encerrada · Hades', gameId: 'steam-500', createdAt: 1795801800000, meta: { durationText: '45m' } }
+  );
+  assert.equal(openedSummaryReqs.length, 1);
+  assert.equal(openedSummaryReqs[0].gameId, 'steam-500');
+  assert.equal(openedSummaryReqs[0].title, 'Hades');
+  assert.equal(openedSummaryReqs[0].endedAt, 1795801800000);
+
+  assert.equal(popSandbox.window.FORK_NOTIFICATIONS.openSessionModal({
+    gameId: 'steam-500',
+    title: 'Hades',
+    durationText: '45m',
+    sessionNumber: 4,
+    startedAt: 1795800000000,
+    endedAt: 1795802700000,
+    hideOpenGame: true
+  }), true);
+  assert.equal(modalCreated.length, 1);
+  assert.ok(modalCreated[0].html.includes('Sessão #4'));
+  assert.ok(!modalCreated[0].html.includes('data-session-game'), 'hideOpenGame oculta botão Ver jogo');
+
+  // 2. console-notifications: exibe sessionNumber + horário e respeita hideOpenGame
+  let cMarkup = '';
+  const cShell = { appendChild() {}, querySelector: () => null };
+  const cRoot = { querySelector: sel => (sel === '.fkc' ? cShell : null) };
+  const cDoc = {
+    createElement: () => ({
+      className: '', hidden: false, isConnected: true, parentElement: null,
+      setAttribute() {},
+      querySelector: () => ({ addEventListener() {}, getAttribute: () => 'sess-ok' }),
+      set innerHTML(v) { cMarkup = String(v || ''); },
+      get innerHTML() { return cMarkup; }
+    })
+  };
+  const cSandbox = { document: cDoc, window: {} };
+  cSandbox.window = cSandbox;
+  vm.runInNewContext(read('renderer/fork/theme/console-notifications.js'), cSandbox);
+  cSandbox.window.FORK_CONSOLE_NOTIFICATIONS.openSessionSummary(cRoot, {
+    focused: () => null, focus() {}, pushLayer() {}, popLayer() {}, top: () => null
+  }, {
+    gameId: 'steam-500',
+    title: 'Hades',
+    durationText: '45m',
+    sessionNumber: 7,
+    startedAt: 1795800000000,
+    endedAt: 1795802700000,
+    hideOpenGame: true
+  });
+  assert.ok(cMarkup.includes('Sessão #7'));
+  assert.ok(!cMarkup.includes('data-session-game'));
+
+  // 3. Presença dos gatilhos nos dashboards e telas de jogo
+  assert.match(read('renderer/fork/activity/dashboard.js'), /data-open-sess=[\s\S]*openSessionSummary/);
+  assert.match(read('renderer/fork/theme/console-profile.js'), /data-psess[\s\S]*openSessionSummary/);
+  assert.match(read('renderer/fork/theme/console-game.js'), /data-act-sess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/);
+  assert.match(read('renderer/fork/details/game-details-ui.js'), /data-fgd-sess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/);
+});

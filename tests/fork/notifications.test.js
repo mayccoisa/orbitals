@@ -160,6 +160,19 @@ test('meta pós-sessão é sanitizado, persistido em disco e descarta campos inv
       lastCaptureThumb: 'bsfile://caps/re4.jpg',
       saveSynced: true
     });
+
+    const withTimes = mgr.push({
+      category: 'session',
+      title: 'Sessão encerrada · Hades',
+      gameId: 'steam-1145360',
+      meta: {
+        durationText: '30m',
+        startedAt: 1795800000123.4,
+        endedAt: 1795801800456.8
+      }
+    });
+    assert.equal(withTimes.item.meta.startedAt, 1795800000123);
+    assert.equal(withTimes.item.meta.endedAt, 1795801800457);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

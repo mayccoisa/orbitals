@@ -291,6 +291,53 @@ function onGameUndo() {
   try { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot undo failed:', e.message)); } catch (e) { logf('consoleBoot undo failed:', e.message); }
   try { if (videoRecorder) videoRecorder.stopReplayBuffer().catch(e => logf('replay undo stop failed:', e.message)); } catch (e) { logf('replay undo stop failed:', e.message); }
 }
+function assembleSessionSummary({
+  rec,
+  totalPlaytimeText,
+  sessionsCount,
+  sessionNumber,
+  achievementsText,
+  achUnlockedSession,
+  achEarned,
+  achTotal,
+  capturesText,
+  capturesCount,
+  lastCaptureThumb,
+  captureThumbs,
+  saveSynced
+}) {
+  const meta = metaLookup(rec.id);
+  const title = rec.title || meta.title || 'Jogo';
+  const platformLabel = resolvePlatformLabel(meta, rec);
+  const platformId = (meta && (meta.source || meta.systemId)) || rec.systemId || '';
+  const cover = coverLookup(rec.id);
+  const hero = heroLookup(rec.id);
+  const dur = rec.durationSec > 0 || !totalPlaytimeText ? formatSessionDuration(rec.durationSec) : '';
+  return {
+    gameId: rec.id || '',
+    title,
+    platformLabel,
+    platformId,
+    cover,
+    hero,
+    startedAt: Number(rec.startedAt) || 0,
+    endedAt: Number(rec.endedAt) || 0,
+    durationText: dur || '0m',
+    totalPlaytimeText: totalPlaytimeText || dur || '0m',
+    sessionsCount: Number(sessionsCount) || 0,
+    sessionNumber: Number(sessionNumber || sessionsCount) || 0,
+    achievementsText: achievementsText || '—',
+    achUnlockedSession: achUnlockedSession != null ? Number(achUnlockedSession) : null,
+    achEarned: achEarned != null ? Number(achEarned) : null,
+    achTotal: achTotal != null ? Number(achTotal) : null,
+    capturesText: String(capturesText != null ? capturesText : (Number(capturesCount) || 0)),
+    capturesCount: Number(capturesCount) || 0,
+    lastCaptureThumb: lastCaptureThumb || (captureThumbs && captureThumbs[0]) || '',
+    captureThumbs: Array.isArray(captureThumbs) ? captureThumbs.slice(0, 3) : [],
+    saveSynced: !!saveSynced
+  };
+}
+
 function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
   if (!notifications || !rec) return;
   const durationText = formatSessionDuration(rec.durationSec);
@@ -311,10 +358,7 @@ function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
   const saveSynced = !!(saveResult && saveResult.backedUp);
   const meta = metaLookup(rec.id);
   const title = rec.title || meta.title || 'Jogo';
-  const platformLabel = resolvePlatformLabel(meta, rec);
-  const platformId = (meta && (meta.source || meta.systemId)) || rec.systemId || '';
   const cover = coverLookup(rec.id);
-  const hero = heroLookup(rec.id);
   let gameStats = null;
   try { gameStats = activity.byGame(rec.id); } catch (e) { logf('session stats lookup:', e.message); }
   const totalPlaytimeText = gameStats && gameStats.totalSec > 0 ? formatSessionDuration(gameStats.totalSec) : durationText;
@@ -332,6 +376,34 @@ function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
     if (u && !thumbSeen.has(u)) { thumbSeen.add(u); captureThumbs.push(u); }
     if (captureThumbs.length >= 3) break;
   }
+
+  try {
+    activity.updateSessionSummary(rec.id, rec.startedAt, {
+      achUnlockedSession,
+      achEarned,
+      achTotal,
+      capturesCount: totalCaptures,
+      captureThumbs: captureThumbs.slice(0, 3),
+      saveSynced
+    });
+  } catch (e) { logf('session summary persist failed:', e.message); }
+
+  const summaryPayload = assembleSessionSummary({
+    rec,
+    totalPlaytimeText,
+    sessionsCount,
+    sessionNumber: sessionsCount,
+    achievementsText,
+    achUnlockedSession,
+    achEarned,
+    achTotal,
+    capturesText,
+    capturesCount: totalCaptures,
+    lastCaptureThumb,
+    captureThumbs: captureThumbs.slice(0, 3),
+    saveSynced
+  });
+
   const cfg = deps && deps.getCfg ? deps.getCfg() : null;
   const isConsole = !!(cfg && cfg.ui && cfg.ui.forkTheme === 'console');
 
@@ -354,36 +426,19 @@ function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
         settings: toastSettings
       },
       meta: {
-        platformLabel,
+        platformLabel: summaryPayload.platformLabel,
         durationText,
         achievementsText,
         capturesText,
         lastCaptureThumb,
-        saveSynced
+        saveSynced,
+        startedAt: rec.startedAt,
+        endedAt: rec.endedAt
       },
-      action: { type: 'open-game', gameId: rec.id }
+      action: { type: 'open-session-summary', gameId: rec.id, startedAt: rec.startedAt, endedAt: rec.endedAt }
     });
     if (isConsole && !(notifications.getSummary().dnd)) {
-      send('fork:sessionSummary', {
-        gameId: rec.id,
-        title,
-        platformLabel,
-        platformId,
-        cover,
-        hero,
-        durationText,
-        totalPlaytimeText,
-        sessionsCount,
-        achievementsText,
-        achUnlockedSession,
-        achEarned,
-        achTotal,
-        capturesText,
-        capturesCount: totalCaptures,
-        lastCaptureThumb,
-        captureThumbs: captureThumbs.slice(0, 3),
-        saveSynced
-      });
+      send('fork:sessionSummary', summaryPayload);
     }
   });
 }
@@ -630,6 +685,102 @@ function registerIpc() {
 
   // activity
   handle('fork:activity:summary', () => activity.summary());
+  handle('fork:activity:sessionSummary', async o => {
+    o = obj(o);
+    const inMeta = obj(o.meta);
+    const gid = str(o.gameId, 1024).trim();
+    const inStart = Math.round(Number(o.startedAt || inMeta.startedAt) || 0);
+    const inEnd = Math.round(Number(o.endedAt || inMeta.endedAt) || 0);
+    const found = activity.findSession({ gameId: gid, startedAt: inStart, endedAt: inEnd });
+    const metaHint = gid ? metaLookup(gid) : {};
+    const rec = found ? { ...found.session } : {
+      id: gid,
+      title: str(o.title, 200).trim() || metaHint.title || (gid ? activity.inferTitleFromId(gid) : 'Jogo'),
+      systemId: str(o.systemId, 32).trim() || metaHint.systemId || (gid ? activity.inferSystemFromId(gid) : 'pc'),
+      startedAt: inStart,
+      endedAt: inEnd || inStart,
+      durationSec: Math.max(0, Math.round(Number(o.durationSec) || 0))
+    };
+
+    const stored = rec.summary || null;
+    const gameStats = rec.id ? activity.byGame(rec.id) : null;
+    const totalSec = (gameStats && gameStats.totalSec) || (found && found.totalSec) || rec.durationSec || 0;
+    const totalPlaytimeText = totalSec > 0 ? formatSessionDuration(totalSec) : formatSessionDuration(rec.durationSec);
+    const sessionsCount = (gameStats && gameStats.sessions) || (found && found.totalSessions) || 1;
+    const sessionNumber = (found && found.sessionNumber) || sessionsCount;
+
+    const startMs = Number(rec.startedAt) || 0;
+    const endMs = Number(rec.endedAt) || (startMs + (Number(rec.durationSec) || 0) * 1000);
+
+    let achUnlockedSession = stored && stored.achUnlockedSession !== undefined ? stored.achUnlockedSession : null;
+    let achEarned = stored && stored.achEarned !== undefined ? stored.achEarned : null;
+    let achTotal = stored && stored.achTotal !== undefined ? stored.achTotal : null;
+    let achievementsText = inMeta.achievementsText ? str(inMeta.achievementsText, 120) : '—';
+
+    if (achievements && rec.id) {
+      const achGame = await achievements.game(rec.id).catch(e => { logf('sessionSummary ach lookup:', e.message); return null; });
+      if (achGame && Number(achGame.total) > 0) {
+        if (achEarned == null) achEarned = Number(achGame.earned || 0);
+        if (achTotal == null) achTotal = Number(achGame.total || 0);
+        if (achUnlockedSession == null && startMs > 0 && Array.isArray(achGame.achievements)) {
+          let unlockedInWindow = 0;
+          for (const a of achGame.achievements) {
+            const ut = Number(a && a.unlockedAt) || 0;
+            if (a && a.unlocked && ut >= startMs - 60000 && ut <= endMs + 120000) unlockedInWindow++;
+          }
+          achUnlockedSession = unlockedInWindow;
+        }
+      }
+    }
+    if (achUnlockedSession != null) achievementsText = String(achUnlockedSession);
+    else if (achTotal != null && achTotal > 0) achievementsText = `${achEarned || 0}/${achTotal}`;
+
+    let capturesCount = stored && stored.capturesCount != null ? Number(stored.capturesCount) : 0;
+    let captureThumbs = stored && Array.isArray(stored.captureThumbs) ? stored.captureThumbs.slice(0, 3) : [];
+    const lookupTitle = rec.title || (metaLookup(rec.id).title) || '';
+
+    if (!stored && captures && captures.listGallery && lookupTitle && startMs > 0) {
+      const gal = await captures.listGallery({ gameTitle: lookupTitle, pageSize: 120 }).catch(e => { logf('sessionSummary caps lookup:', e.message); return null; });
+      const items = (gal && Array.isArray(gal.items)) ? gal.items : [];
+      const inWindow = items.filter(it => {
+        const mt = Number(it && it.mtimeMs) || 0;
+        return mt >= startMs - 120000 && mt <= endMs + 180000;
+      });
+      if (inWindow.length) {
+        capturesCount = inWindow.length;
+        captureThumbs = inWindow.map(it => it.thumbUrl || it.url).filter(Boolean).slice(0, 3);
+      }
+    }
+    if (capturesCount === 0 && inMeta.capturesText != null) {
+      const parsedCount = Number(inMeta.capturesText);
+      if (Number.isFinite(parsedCount) && parsedCount > 0) capturesCount = parsedCount;
+    }
+    const lastCaptureThumb = captureThumbs[0] || (inMeta.lastCaptureThumb ? str(inMeta.lastCaptureThumb, 512) : '');
+    if (!captureThumbs.length && lastCaptureThumb) captureThumbs = [lastCaptureThumb];
+
+    const saveSynced = stored && typeof stored.saveSynced === 'boolean'
+      ? stored.saveSynced
+      : !!(inMeta && inMeta.saveSynced);
+
+    const payload = assembleSessionSummary({
+      rec,
+      totalPlaytimeText,
+      sessionsCount,
+      sessionNumber,
+      achievementsText,
+      achUnlockedSession,
+      achEarned,
+      achTotal,
+      capturesText: inMeta.capturesText && capturesCount === 0 ? str(inMeta.capturesText, 60) : String(capturesCount),
+      capturesCount,
+      lastCaptureThumb,
+      captureThumbs,
+      saveSynced
+    });
+    if (!rec.durationSec && inMeta.durationText) payload.durationText = str(inMeta.durationText, 120);
+    if (!payload.platformLabel && inMeta.platformLabel) payload.platformLabel = str(inMeta.platformLabel, 120);
+    return payload;
+  });
   handle('fork:activity:byPlatform', () => activity.byPlatform());
   handle('fork:activity:byGame', o => activity.byGame(str(obj(o).id)));
   handle('fork:activity:mostPlayed', o => activity.mostPlayed(str(obj(o).systemId, 32) || null));

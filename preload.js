@@ -279,6 +279,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     onAchievementsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:achievementsChanged', h); return () => ipcRenderer.removeListener('fork:achievementsChanged', h); },
     onAchievementsSyncProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:achievementsSyncProgress', h); return () => ipcRenderer.removeListener('fork:achievementsSyncProgress', h); },
     activitySummary: () => call('fork:activity:summary'),
+    activitySessionSummary: o => call('fork:activity:sessionSummary', o || {}),
     activityByPlatform: () => call('fork:activity:byPlatform'),
     activityByGame: id => call('fork:activity:byGame', { id: String(id || '') }),
     activityMostPlayed: systemId => call('fork:activity:mostPlayed', { systemId: systemId ? String(systemId) : '' }),

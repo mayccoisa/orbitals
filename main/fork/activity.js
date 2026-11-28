@@ -53,6 +53,39 @@ function resolveMeta(id, explicit = {}) {
   return { systemId, title, source };
 }
 
+function sanitizeSummary(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out = {};
+  let hasAny = false;
+  for (const key of ['achUnlockedSession', 'achEarned', 'achTotal']) {
+    if (raw[key] === null) {
+      out[key] = null;
+    } else if (raw[key] !== undefined && Number.isFinite(Number(raw[key]))) {
+      out[key] = Math.max(0, Math.round(Number(raw[key])));
+      hasAny = true;
+    }
+  }
+  if (raw.capturesCount !== undefined && Number.isFinite(Number(raw.capturesCount))) {
+    out.capturesCount = Math.max(0, Math.round(Number(raw.capturesCount)));
+    hasAny = true;
+  }
+  if (Array.isArray(raw.captureThumbs)) {
+    const thumbs = raw.captureThumbs
+      .map(u => String(u || '').trim().slice(0, 512))
+      .filter(Boolean)
+      .slice(0, 3);
+    if (thumbs.length) {
+      out.captureThumbs = thumbs;
+      hasAny = true;
+    }
+  }
+  if (typeof raw.saveSynced === 'boolean') {
+    out.saveSynced = raw.saveSynced;
+    hasAny = true;
+  }
+  return hasAny ? out : undefined;
+}
+
 function normalizeSession(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = String(raw.id || '').trim().slice(0, 1024);
@@ -65,7 +98,10 @@ function normalizeSession(raw) {
   const systemId = String(raw.systemId || inferSystemFromId(id)).toLowerCase().slice(0, 32);
   const title = String(raw.title || inferTitleFromId(id)).trim().slice(0, 200);
   const source = String(raw.source || 'boxshelf').slice(0, 32);
-  return { id, systemId, title, startedAt: Math.round(startedAt), endedAt, durationSec, source };
+  const summary = sanitizeSummary(raw.summary);
+  const out = { id, systemId, title, startedAt: Math.round(startedAt), endedAt, durationSec, source };
+  if (summary) out.summary = summary;
+  return out;
 }
 
 function load(legacyHistory = null) {
@@ -212,6 +248,71 @@ function mergeSessions(incoming = []) {
     save();
   }
   return { added, skipped, total: s.sessions.length };
+}
+
+function updateSessionSummary(gameId, startedAt, summaryPatch) {
+  const s = load();
+  const gid = String(gameId || '').trim();
+  const st = Math.round(Number(startedAt) || 0);
+  if (!gid || st <= 0) return null;
+  let match = s.sessions.find(x => x.id === gid && x.startedAt === st);
+  if (!match) {
+    let bestDiff = 60001;
+    for (const x of s.sessions) {
+      if (x.id !== gid) continue;
+      const diff = Math.abs(x.startedAt - st);
+      if (diff < bestDiff) { bestDiff = diff; match = x; }
+    }
+  }
+  if (!match) return null;
+  const clean = sanitizeSummary(summaryPatch);
+  if (clean) match.summary = clean;
+  save();
+  return match;
+}
+
+function findSession({ gameId, startedAt, endedAt } = {}) {
+  const s = load();
+  const gid = String(gameId || '').trim();
+  const st = Math.round(Number(startedAt) || 0);
+  const en = Math.round(Number(endedAt) || 0);
+  let match = null;
+
+  if (gid && st > 0) {
+    match = s.sessions.find(x => x.id === gid && x.startedAt === st) || null;
+  }
+  if (!match && gid && (st > 0 || en > 0)) {
+    let bestDiff = 90001;
+    for (const x of s.sessions) {
+      if (x.id !== gid) continue;
+      const d1 = st > 0 ? Math.abs(x.startedAt - st) : Infinity;
+      const d2 = en > 0 ? Math.abs((x.endedAt || x.startedAt) - en) : Infinity;
+      const d = Math.min(d1, d2);
+      if (d < bestDiff) { bestDiff = d; match = x; }
+    }
+  }
+  if (!match && (st > 0 || en > 0)) {
+    let bestDiff = st > 0 ? 5001 : 15001;
+    for (const x of s.sessions) {
+      const d1 = st > 0 ? Math.abs(x.startedAt - st) : Infinity;
+      const d2 = en > 0 ? Math.abs((x.endedAt || x.startedAt) - en) : Infinity;
+      const d = Math.min(d1, d2);
+      if (d < bestDiff) { bestDiff = d; match = x; }
+    }
+  }
+  if (!match) return null;
+
+  const sameGame = s.sessions.filter(x => x.id === match.id);
+  const ordered = sameGame.slice().sort((a, b) => a.startedAt - b.startedAt);
+  const idx = ordered.indexOf(match);
+  const sessionNumber = idx >= 0 ? idx + 1 : ordered.length;
+  const totalSec = ordered.reduce((acc, x) => acc + (Number(x.durationSec) || 0), 0);
+  return {
+    session: match,
+    sessionNumber,
+    totalSessions: ordered.length,
+    totalSec
+  };
 }
 
 function clearAll() {
@@ -625,6 +726,8 @@ module.exports = {
   onUndo,
   onEnd,
   mergeSessions,
+  updateSessionSummary,
+  findSession,
   relinkOrphans,
   clearAll,
   mostPlayed,

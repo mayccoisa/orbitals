@@ -52,6 +52,12 @@ function createNotificationsManager({ dataDir, log = () => {}, onChanged = () =>
       out.saveSynced = raw.saveSynced;
       hasAny = true;
     }
+    for (const key of ['startedAt', 'endedAt']) {
+      if (raw[key] != null && Number.isFinite(Number(raw[key])) && Number(raw[key]) > 0) {
+        out[key] = Math.round(Number(raw[key]));
+        hasAny = true;
+      }
+    }
     return hasAny ? out : null;
   }
 

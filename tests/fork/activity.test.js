@@ -120,6 +120,55 @@ test('activity: Playnite sessions of a game added later are re-linked to the lib
   }
 });
 
+test('activity: updateSessionSummary e findSession localizam sessao exata, tolerante e calculam sessionNumber', () => {
+  const dir = mkTempDir();
+  try {
+    activity.init({
+      userDataDir: dir,
+      metaLookup: () => ({ systemId: 'pc', title: 'Hades', source: 'steam' })
+    });
+    const t0 = Date.UTC(2026, 10, 25, 18, 0, 0);
+    activity.onStart('steam-1145360', {}, t0);
+    const s1 = activity.onEnd(t0 + 1800 * 1000);
+    activity.onStart('steam-1145360', {}, t0 + 7200 * 1000);
+    const s2 = activity.onEnd(t0 + 10800 * 1000);
+    assert.ok(s1 && s2);
+
+    const updated = activity.updateSessionSummary('steam-1145360', s1.startedAt, {
+      achUnlockedSession: 2,
+      achEarned: 15,
+      achTotal: 49,
+      capturesCount: 3,
+      captureThumbs: ['bsfile://caps/1.png', 'bsfile://caps/2.png'],
+      saveSynced: true
+    });
+    assert.ok(updated && updated.summary);
+    assert.equal(updated.summary.achUnlockedSession, 2);
+
+    const exact = activity.findSession({ gameId: 'steam-1145360', startedAt: s1.startedAt });
+    assert.ok(exact);
+    assert.equal(exact.sessionNumber, 1);
+    assert.equal(exact.totalSessions, 2);
+    assert.equal(exact.totalSec, 5400);
+    assert.equal(exact.session.summary.capturesCount, 3);
+    assert.equal(exact.session.summary.saveSynced, true);
+
+    // Match tolerante por endedAt (ex.: notificação antiga sem startedAt)
+    const approx = activity.findSession({ gameId: 'steam-1145360', endedAt: s2.endedAt + 8000 });
+    assert.ok(approx);
+    assert.equal(approx.session.startedAt, s2.startedAt);
+    assert.equal(approx.sessionNumber, 2);
+
+    // Persiste em disco após reinicialização
+    activity.init({ userDataDir: dir });
+    const reloaded = activity.findSession({ gameId: 'steam-1145360', startedAt: s1.startedAt });
+    assert.equal(reloaded.session.summary.achEarned, 15);
+    assert.deepEqual(reloaded.session.summary.captureThumbs, ['bsfile://caps/1.png', 'bsfile://caps/2.png']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('platform-meta: returns PT-BR defaults and persists custom overrides', () => {
   const dir = mkTempDir();
   try {

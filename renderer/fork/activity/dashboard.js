@@ -271,11 +271,11 @@ window.FORK_ACTIVITY = (() => {
                   <span style="text-align:right">Quando</span>
                   <span style="text-align:center">Aparelho</span>
                 </div>
-                ${r.recentSessions.slice(0, 25).map(s => {
+                ${r.recentSessions.slice(0, 25).map((s, idx) => {
                   const ref = findGame(s.id, s.title);
                   const cov = coverFor(ref, ctx);
                   return `
-                    <div class="fk-sess-tr" data-open-gid="${esc(ref ? ref.g.id : '')}">
+                    <button type="button" class="fk-sess-tr" data-open-sess="${idx}" title="Ver resumo da sessão">
                       <div class="fk-sess-game">
                         ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="fk-sess-dot"></span>`}
                         <span>${esc(s.title)}</span>
@@ -284,7 +284,7 @@ window.FORK_ACTIVITY = (() => {
                       <div class="fk-sess-dur">${esc(fmtDuration(s.durationSec))}</div>
                       <div class="fk-sess-muted" style="text-align:right">${esc(fmtAgo(s.startedAt))}</div>
                       <div class="fk-sess-dev" title="${esc(platName(s.systemId))}">${deviceIco(s.isPc)}</div>
-                    </div>
+                    </button>
                   `;
                 }).join('')}
               </div>
@@ -309,6 +309,29 @@ window.FORK_ACTIVITY = (() => {
       b.addEventListener('click', () => {
         if (isModal) close();
         if (window.FORK_HUB) window.FORK_HUB.openTool('store', { tab: b.dataset.goStore });
+      });
+    });
+    const shownSessions = (r.recentSessions || []).slice(0, 25);
+    container.querySelectorAll('[data-open-sess]').forEach(el => {
+      const s = shownSessions[Number(el.getAttribute('data-open-sess'))];
+      if (!s) return;
+      el.addEventListener('click', () => {
+        if (window.FORK_HUB && typeof window.FORK_HUB.openSessionSummary === 'function') {
+          window.FORK_HUB.openSessionSummary({
+            gameId: s.id,
+            title: s.title,
+            systemId: s.systemId,
+            startedAt: s.startedAt,
+            endedAt: s.endedAt,
+            durationSec: s.durationSec
+          });
+          return;
+        }
+        const ref = findGame(s.id, s.title);
+        if (!ref) return;
+        if (isModal) close();
+        const openFn = (ctx && ctx.openDetails) || (window.BS_FORK_BRIDGE && window.BS_FORK_BRIDGE.openDetails);
+        if (openFn) openFn(ref.g, ref.sh);
       });
     });
     container.querySelectorAll('[data-open-gid]').forEach(el => {

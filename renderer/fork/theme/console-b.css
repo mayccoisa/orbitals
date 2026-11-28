@@ -145,7 +145,7 @@ body.perf-low .fkg-bg { filter: none; opacity: .18; }
 .fkg-act-bar-day { font-size: var(--fkc-caption); color: var(--fkc-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fkg-act-history { display: flex; flex-direction: column; gap: calc(12 * var(--fkc-u)); }
 .fkg-act-list { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(10 * var(--fkc-u)); }
-.fkg-act-row { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--fkc-u)); padding-block: calc(14 * var(--fkc-u)); }
+.fkg-act-row { appearance: none; border: 0; width: 100%; font: inherit; color: inherit; text-align: start; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--fkc-u)); padding-block: calc(14 * var(--fkc-u)); }
 .fkg-act-when { display: flex; align-items: center; gap: calc(14 * var(--fkc-u)); flex-wrap: wrap; min-width: 0; }
 .fkg-act-date { display: inline-flex; align-items: center; gap: calc(8 * var(--fkc-u)); font-weight: 500; color: var(--fkc-ink); }
 .fkg-act-range { font-size: var(--fkc-caption); font-variant-numeric: tabular-nums; }

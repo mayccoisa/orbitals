@@ -1329,6 +1329,47 @@ window.FORK_HUB = (() => {
     openTool(tabId === 'captures' ? 'captures' : 'achievements');
   }
 
+  async function openSessionSummary(req = {}) {
+    if (!req || typeof req !== 'object') return false;
+    let data = req._hydrated ? req : null;
+    const fApi = forkApi();
+    if (!data && fApi && typeof fApi.activitySessionSummary === 'function') {
+      try {
+        data = await fApi.activitySessionSummary(req);
+      } catch (e) {
+        console.warn('[fork:hub] activitySessionSummary failed:', e.message);
+      }
+    }
+    if (!data || typeof data !== 'object') {
+      const sec = Math.max(0, Math.round(Number(req.durationSec) || 0));
+      const m = Math.floor(sec / 60);
+      const durText = (req.meta && req.meta.durationText) || (sec > 0 && sec < 60 ? '< 1m' : (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`));
+      data = {
+        gameId: req.gameId || '',
+        title: req.title || 'Jogo',
+        platformLabel: (req.meta && req.meta.platformLabel) || '',
+        startedAt: Number(req.startedAt) || 0,
+        endedAt: Number(req.endedAt) || 0,
+        durationText: durText,
+        achievementsText: (req.meta && req.meta.achievementsText) || '—',
+        capturesText: (req.meta && req.meta.capturesText) || '0',
+        capturesCount: Number(req.meta && req.meta.capturesText) || 0,
+        lastCaptureThumb: (req.meta && req.meta.lastCaptureThumb) || '',
+        saveSynced: !!(req.meta && req.meta.saveSynced)
+      };
+    }
+    if (req.fromGamePage) data = { ...data, hideOpenGame: true };
+    if (activeTheme === 'console' && window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted && window.FORK_CONSOLE.isMounted() && typeof window.FORK_CONSOLE.openSessionSummary === 'function') {
+      window.FORK_CONSOLE.openSessionSummary(data);
+      return true;
+    }
+    if (window.FORK_NOTIFICATIONS && typeof window.FORK_NOTIFICATIONS.openSessionModal === 'function') {
+      window.FORK_NOTIFICATIONS.openSessionModal(data);
+      return true;
+    }
+    return false;
+  }
+
   return {
     LAYOUTS,
     init,
@@ -1368,6 +1409,7 @@ window.FORK_HUB = (() => {
     },
     openSettings: opts => makeContext().openSettings(opts),
     openActivity: opts => openTool('activity', opts),
+    openSessionSummary,
     onLibraryUpdated,
     onReturnFromGameOrPanel,
     ensureInitialFocus,

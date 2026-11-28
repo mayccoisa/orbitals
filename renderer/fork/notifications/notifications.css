@@ -241,3 +241,103 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(0, 0, 0, 0.22);
 }
+
+/* Modal unificada de Resumo da Sessão (tema Padrão / Desktop) */
+.fk-session-modal-backdrop {
+  --fkc-u: 1px;
+  --fkc-surface: #1b1e26;
+  --fkc-ink: #f3efe8;
+  --fkc-ink-2: #a8b0bf;
+  --fkc-sel-bg: #f3efe8;
+  --fkc-sel-ink: #14151a;
+  --fkc-body: 14px;
+  --fkc-caption: 12px;
+  --fkc-h2: 26px;
+  z-index: 9900;
+}
+.fk-session-modal-backdrop .fkc-session-dialog {
+  width: min(760px, calc(100vw - 32px));
+  background: #14161b;
+  border: 1px solid rgba(243, 239, 232, 0.16);
+  border-radius: 20px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+  display: grid;
+}
+.fk-session-modal-backdrop .fkc-session-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 24px 28px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.fk-session-modal-backdrop .fkc-session-hero-bg {
+  position: absolute;
+  inset: -20px;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.34;
+  filter: blur(20px) saturate(1.15);
+  pointer-events: none;
+}
+.fk-session-modal-backdrop .fkc-session-hero-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(20, 22, 27, 0.25) 0%, rgba(20, 22, 27, 0.85) 70%, #14161b 100%);
+}
+.fk-session-modal-backdrop .fkc-session-head {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+.fk-session-modal-backdrop .fkc-session-poster {
+  width: 88px;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--fkc-surface);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: grid;
+  place-items: center;
+  color: var(--fkc-ink-2);
+}
+.fk-session-modal-backdrop .fkc-session-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fk-session-modal-backdrop .fkc-session-poster svg { width: 42%; height: 42%; }
+.fk-session-modal-backdrop .fkc-session-meta { display: grid; gap: 8px; min-width: 0; }
+.fk-session-modal-backdrop .fkc-session-kicker { display: inline-flex; align-items: center; gap: 8px; }
+.fk-session-modal-backdrop .fkc-plat-inline { width: 16px; height: 16px; object-fit: contain; }
+.fk-session-modal-backdrop .fkc-session-eyebrow { font-size: 13px; font-weight: 500; color: var(--fkc-ink-2); }
+.fk-session-modal-backdrop .fkc-session-title { margin: 0; font-size: 24px; font-weight: 600; color: var(--fkc-ink); line-height: 1.15; }
+.fk-session-modal-backdrop .fkc-session-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fk-session-modal-backdrop .fkc-session-chip,
+.fk-session-modal-backdrop .fkc-session-save {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+  background: rgba(243, 239, 232, 0.08); border: 1px solid rgba(243, 239, 232, 0.12);
+  color: var(--fkc-ink-2); font-size: 12px; font-weight: 500;
+}
+.fk-session-modal-backdrop .fkc-session-save { background: rgba(243, 239, 232, 0.14); color: var(--fkc-ink); }
+.fk-session-modal-backdrop .fkc-session-chip svg,
+.fk-session-modal-backdrop .fkc-session-save svg { width: 13px; height: 13px; flex: none; }
+.fk-session-modal-backdrop .fkc-session-body { padding: 20px 28px 24px; display: grid; gap: 18px; }
+.fk-session-modal-backdrop .fkc-session-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.fk-session-modal-backdrop .fkc-session-stat {
+  background: var(--fkc-surface); border: 1px solid rgba(243, 239, 232, 0.09); border-radius: 14px;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 7px; min-width: 0;
+}
+.fk-session-modal-backdrop .fkc-session-stat-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fkc-ink-2); }
+.fk-session-modal-backdrop .fkc-session-stat-lbl svg { width: 15px; height: 15px; flex: none; }
+.fk-session-modal-backdrop .fkc-session-stat-val { font-size: 24px; font-weight: 600; color: var(--fkc-ink); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.fk-session-modal-backdrop .fkc-session-stat-val.is-plat { color: #7dd3fc; }
+.fk-session-modal-backdrop .fkc-session-stat-sub { font-size: 12px; color: var(--fkc-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: auto; }
+.fk-session-modal-backdrop .fkc-session-prog { display: grid; gap: 5px; margin-top: auto; }
+.fk-session-modal-backdrop .fkc-session-bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.fk-session-modal-backdrop .fkc-session-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--fkc-sel-bg); }
+.fk-session-modal-backdrop .fkc-session-bar.is-plat > span { background: linear-gradient(90deg, #38bdf8, #7dd3fc); }
+.fk-session-modal-backdrop .fkc-session-cap-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: auto; }
+.fk-session-modal-backdrop .fkc-session-cap-thumb { width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.14); background: #0d0e11; }
+.fk-session-modal-backdrop .fkc-session-cap-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fk-session-modal-backdrop .fkc-session-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.fk-session-modal-backdrop .fkc-session-primary { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); font-weight: 600; border-color: var(--fkc-sel-bg); }

@@ -324,7 +324,7 @@
           const cov = g ? realArtOf(g) : '';
           const logo = platLogoOf(sh || s.systemId, g);
           const stamp = fmtSessionStamp(s.startedAt, s.endedAt);
-          return `<button type="button" class="fkp-sess-row" data-psess="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-${i}" data-fx-hints="${g ? 'ok:Abrir jogo;back:Barra' : 'back:Barra'}">
+          return `<button type="button" class="fkp-sess-row" data-psess="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-${i}" data-fx-hints="ok:Ver resumo da sessão;back:Barra">
             <span class="fkp-sess-thumb">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkp-sess-ico">${ico('game')}</span>`}</span>
             <span class="fkp-sess-info">
               <span class="fkp-sess-title">${esc(g ? g.title : s.title)}</span>
@@ -452,7 +452,20 @@
     st.host.querySelectorAll('[data-psess]').forEach(btn => {
       btn.addEventListener('click', () => {
         const s = st && st.recentSessions && st.recentSessions[Number(btn.getAttribute('data-psess'))];
-        if (s && s.ref && ctx && ctx.openDetails) ctx.openDetails(s.ref.game, s.ref.shelf);
+        if (!s) return;
+        const g = s.ref && s.ref.game;
+        if (root.FORK_HUB && typeof root.FORK_HUB.openSessionSummary === 'function') {
+          root.FORK_HUB.openSessionSummary({
+            gameId: (g && g.id) || s.id,
+            title: (g && g.title) || s.title,
+            systemId: s.systemId,
+            startedAt: s.startedAt,
+            endedAt: s.endedAt,
+            durationSec: s.durationSec
+          });
+          return;
+        }
+        if (s.ref && ctx && ctx.openDetails) ctx.openDetails(s.ref.game, s.ref.shelf);
       });
     });
 

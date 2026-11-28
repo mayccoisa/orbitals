@@ -614,9 +614,11 @@ window.FORK_GAME_DETAILS = (() => {
       const ra = st.ra;
       const achList = (ra && Array.isArray(ra.achievements)) ? ra.achievements : [];
       const filteredAch = achList.filter(a => st.achFilter === 'all' || (st.achFilter === 'got' ? a.earned : !a.earned));
-      const sessions = (st.actData && Array.isArray(st.actData.sessions))
-        ? st.actData.sessions
-        : (st.actData && Array.isArray(st.actData.history) ? st.actData.history : []);
+      const sessions = (st.actData && Array.isArray(st.actData.recentSessions))
+        ? st.actData.recentSessions
+        : (st.actData && Array.isArray(st.actData.sessions)
+          ? st.actData.sessions
+          : (st.actData && Array.isArray(st.actData.history) ? st.actData.history : []));
 
       return `
         <div class="fgd-ov-grid">
@@ -664,11 +666,11 @@ window.FORK_GAME_DETAILS = (() => {
               </div>
               ${sessions.length ? `
                 <div class="fgd-sess-list">
-                  ${sessions.slice(0, 15).map(s => `
-                    <div class="fgd-sess-item">
+                  ${sessions.slice(0, 15).map((s, idx) => `
+                    <button type="button" class="fgd-sess-item" data-fgd-sess="${idx}" title="Ver resumo da sessão">
                       <span>${esc(fmtDateTime(s.startedAt || s.at || s.endedAt))}</span>
                       <b>${esc(fmtDuration(s.durationSec || s.sec || 0))}</b>
-                    </div>
+                    </button>
                   `).join('')}
                 </div>
               ` : `<div class="fgd-empty">Nenhuma partida encerrada ainda no Orbitals Game para este título.</div>`}
@@ -1164,6 +1166,22 @@ window.FORK_GAME_DETAILS = (() => {
         b.addEventListener('click', () => {
           st.achFilter = b.dataset.fgdAchf;
           draw();
+        });
+      });
+      const shownFgdSessions = (st.actData && (Array.isArray(st.actData.recentSessions) ? st.actData.recentSessions : (Array.isArray(st.actData.sessions) ? st.actData.sessions : st.actData.history))) || [];
+      modal.querySelectorAll('[data-fgd-sess]').forEach(b => {
+        b.addEventListener('click', () => {
+          const s = shownFgdSessions[Number(b.dataset.fgdSess)];
+          if (!s || !window.FORK_HUB || typeof window.FORK_HUB.openSessionSummary !== 'function') return;
+          window.FORK_HUB.openSessionSummary({
+            gameId: game.id,
+            title: game.title,
+            systemId: s.systemId || (realShelf && realShelf.id) || '',
+            startedAt: s.startedAt || s.at || 0,
+            endedAt: s.endedAt || 0,
+            durationSec: s.durationSec || s.sec || 0,
+            fromGamePage: true
+          });
         });
       });
       const achievementsButton = modal.querySelector('[data-fgd-conquistas]');

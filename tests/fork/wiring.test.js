@@ -66,6 +66,17 @@ test('fork back end: every fork:/guide: channel used by the preloads is register
     fork.onGameStart('ps2:x');
     fork.onGameEnd();
     fork.onGameUndo();
+
+    const sessRes = await handlers.get('fork:activity:sessionSummary')({
+      gameId: 'ps2:x',
+      durationSec: 1200,
+      meta: { platformLabel: 'PlayStation 2', achievementsText: '1', capturesText: '2', saveSynced: true }
+    });
+    assert.equal(sessRes.gameId, 'ps2:x');
+    assert.equal(sessRes.title, 'Jogo X');
+    assert.equal(sessRes.platformLabel, 'ps2');
+    assert.equal(sessRes.capturesCount, 2);
+    assert.equal(sessRes.saveSynced, true);
   } finally {
     fork.stop();
     fork.dispose();

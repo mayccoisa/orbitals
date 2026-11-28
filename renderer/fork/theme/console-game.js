@@ -404,16 +404,17 @@
               </div>
             </section>`
           : '';
-        const sessionRows = recent.slice(0, 30).map((s, i) => {
+        const shownSessions = recent.slice(0, 30);
+        const sessionRows = shownSessions.map((s, i) => {
           const start = Number(s.startedAt) || 0;
           const end = Number(s.endedAt) || (start && s.durationSec ? start + s.durationSec * 1000 : 0);
           const range = start && end ? `${fmtTime(start)} às ${fmtTime(end)}` : (start ? fmtTime(start) : '');
-          return `<li>${item('act-s-' + i, `
+          return `<li><button type="button" class="fkg-item fkg-act-row" data-act-sess="${i}" data-fx data-fx-group="game-panel" data-fx-id="act-s-${i}" data-fx-hints="ok:Ver resumo da sessão;lbrb:Trocar de aba;back:Fechar">
             <span class="fkg-act-when">
               <span class="fkg-act-date">${ico('calendar')}<span>${esc(fmtDate(start || end) || 'Sessão registrada')}</span></span>
               ${range ? `<span class="fkg-muted fkg-act-range">${esc(range)}</span>` : ''}
             </span>
-            <span class="fkg-act-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span>`, null, 'fkg-act-row')}</li>`;
+            <span class="fkg-act-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span></button></li>`;
         }).join('');
         const listHtml = recent.length
           ? `<section class="fkg-act-history" aria-label="Histórico de sessões">
@@ -422,6 +423,24 @@
             </section>`
           : '';
         setPanel('activity', `<div class="fkg-act-wrap">${kpis}${chartHtml}${listHtml}</div>`);
+        const actPanelEl = owner.el.querySelector('.fkg-panel');
+        if (actPanelEl) {
+          actPanelEl.querySelectorAll('[data-act-sess]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const s = shownSessions[Number(btn.getAttribute('data-act-sess'))];
+              if (!s || !root.FORK_HUB || typeof root.FORK_HUB.openSessionSummary !== 'function') return;
+              root.FORK_HUB.openSessionSummary({
+                gameId: g.id,
+                title: g.title,
+                systemId: s.systemId || (owner.shelf && owner.shelf.id) || '',
+                startedAt: s.startedAt,
+                endedAt: s.endedAt,
+                durationSec: s.durationSec,
+                fromGamePage: true
+              });
+            });
+          });
+        }
       });
     } else if (tabId === 'captures') {
       once('cap', () => api.capturesGallery && api.capturesGallery({ gameTitle: g.title, pageSize: 24 })).then(d => {

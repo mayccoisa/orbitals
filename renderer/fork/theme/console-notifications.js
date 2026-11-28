@@ -23,6 +23,18 @@
     game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7h11a4.5 4.5 0 0 1 4.4 3.6l.9 4.8a2.7 2.7 0 0 1-4.7 2.2L16 15.5H8l-2.1 2.1a2.7 2.7 0 0 1-4.7-2.2l.9-4.8A4.5 4.5 0 0 1 6.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.8" r="0.9" fill="currentColor"/><circle cx="17.5" cy="12.2" r="0.9" fill="currentColor"/></svg>'
   };
   const safeArt = url => (/^(bsfile:|fork\/|data:image\/)/i.test(String(url || '').trim()) ? String(url).trim() : '');
+  function fmtSessionStamp(startMs, endMs) {
+    const s = Number(startMs) || 0;
+    if (s <= 0) return '';
+    try {
+      const d = new Date(s);
+      const day = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const t1 = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const e = Number(endMs) || 0;
+      const t2 = e > s ? new Date(e).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+      return t2 && t2 !== t1 ? `${day} · ${t1}–${t2}` : `${day} · ${t1}`;
+    } catch { return ''; }
+  }
 
   let drawerEl = null;
   let activeEngine = null;
@@ -120,7 +132,15 @@
       const item = currentItems.find(x => x.id === id);
       if (f && f.notificationsMarkRead) f.notificationsMarkRead({ id }).catch(() => {});
       close();
-      if (item && item.action && n) n.runAction(item.action);
+      const act = item && (item.category === 'session'
+        ? {
+            type: 'open-session-summary',
+            gameId: item.gameId,
+            startedAt: (item.meta && item.meta.startedAt) || (item.action && item.action.startedAt) || 0,
+            endedAt: (item.meta && item.meta.endedAt) || (item.action && item.action.endedAt) || item.createdAt || 0
+          }
+        : item.action);
+      if (act && n) n.runAction(act, item);
     }));
 
     if (activeEngine) {
@@ -230,7 +250,8 @@
          </div>`
       : `<span class="fkc-session-stat-sub">${achSess === 0 ? 'Nenhuma nova nesta sessão' : 'Sem conquistas rastreadas'}</span>`;
 
-    const sessionsCount = Number(d.sessionsCount) || 0;
+    const sessionsCount = Number(d.sessionNumber || d.sessionsCount) || 0;
+    const whenText = fmtSessionStamp(d.startedAt, d.endedAt);
     const capCount = Number(d.capturesCount || 0);
     const capsGalleryHtml = thumbs.length
       ? `<div class="fkc-session-cap-strip">${thumbs.map((u, idx) => `<div class="fkc-session-cap-thumb"><img src="${esc(u)}" alt="Captura ${idx + 1}" loading="lazy"></div>`).join('')}</div>`
@@ -251,6 +272,7 @@
               <h2 class="fkc-session-title">${esc(d.title || 'Jogo')}</h2>
               <div class="fkc-session-chips">
                 ${sessionsCount > 0 ? `<span class="fkc-session-chip">${MINI_ICONS.clock}<span>Sessão #${sessionsCount}</span></span>` : ''}
+                ${whenText ? `<span class="fkc-session-chip">${calIcon() || MINI_ICONS.clock}<span>${esc(whenText)}</span></span>` : ''}
                 ${d.saveSynced ? `<span class="fkc-session-save">${MINI_ICONS.save}<span>Save sincronizado</span></span>` : ''}
               </div>
             </div>
@@ -276,7 +298,7 @@
           </div>
           <footer class="fkc-session-actions">
             ${capCount > 0 ? '<button type="button" class="fkc-btn" data-session-caps data-fx data-fx-group="session-actions" data-fx-id="sess-caps" data-fx-hints="ok:Ver capturas;back:Fechar">Ver capturas</button>' : ''}
-            ${d.gameId ? '<button type="button" class="fkc-btn" data-session-game data-fx data-fx-group="session-actions" data-fx-id="sess-game" data-fx-hints="ok:Ver jogo;back:Fechar">Ver jogo</button>' : ''}
+            ${d.gameId && !d.hideOpenGame ? '<button type="button" class="fkc-btn" data-session-game data-fx data-fx-group="session-actions" data-fx-id="sess-game" data-fx-hints="ok:Ver jogo;back:Fechar">Ver jogo</button>' : ''}
             <button type="button" class="fkc-btn fkc-session-primary" data-session-ok data-fx data-fx-default data-fx-group="session-actions" data-fx-id="sess-ok" data-fx-hints="ok:Continuar;back:Fechar">Continuar</button>
           </footer>
         </div>
@@ -289,6 +311,9 @@
     if (capsBtn) {
       capsBtn.addEventListener('click', () => {
         closeSessionSummary();
+        if (root.FORK_CONSOLE_GAME && typeof root.FORK_CONSOLE_GAME.isOpen === 'function' && root.FORK_CONSOLE_GAME.isOpen()) {
+          root.FORK_CONSOLE_GAME.close(true);
+        }
         if (root.FORK_CONSOLE && typeof root.FORK_CONSOLE.openProfile === 'function') {
           root.FORK_CONSOLE.openProfile('captures');
         } else if (root.FORK_HUB && typeof root.FORK_HUB.openTool === 'function') {
