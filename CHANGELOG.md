@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.12.0] · 2026-11-28
+
+### Tela vazia nova, capturas em tela cheia com duração dos vídeos, horas e prints do Playnite de volta
+- **Tela vazia padrão no tema Console (`console.js` + `console.css`):** quando uma tela ou aba não tem nada para mostrar, aparece no meio da tela um controle em órbita com o ícone do assunto, um título curto e, quando faz sentido, o botão para resolver. Vale para a página do jogo, Biblioteca, Favoritos, Coleções, Busca, Notícias, Notificações, Perfil, Conquistas, Capturas, Loja e Downloads. Na aba Conquistas, "Sem conquistas nesta fonte" virou um ícone.
+- **Capturas em tela cheia (`console-captures`):** abrir um print ou vídeo agora ocupa a tela inteira, sem cortar a imagem embaixo, com os comandos do controle no rodapé. A mesma correção vale para as janelas do Cofre de saves e para o detalhe de conquistas.
+- **Duração dos vídeos:** os cartões de vídeo da tela Capturas mostram quanto tempo cada vídeo tem.
+- **Capturas pelo Guia abrem a tela do Console:** no tema Console, Capturas, Atividade, Loja e Notícias pelo Guia ou pelo menu rápido abrem a tela do Console, e não mais as janelas antigas.
+- **Horas do Playnite de volta (`activity.js`):** sessões importadas do Playnite antes de o jogo entrar na biblioteca voltam a contar no jogo certo (REANIMAL voltou a mostrar suas 6 horas).
+- **Prints do jogo pelo nome (`captures.js`):** a página do jogo encontra os prints mesmo quando a pasta tem outro nome ou outra caixa (os do REANIMAL estavam em "Reanimal The Prisoner").
+- **Downloads da Steam (`steam-downloads.js`):** uma atualização que a Steam só agendou aparece em "Atualizações pendentes", com o horário e o botão Atualizar, em vez de "Baixando 0%".
+- **Atualização reabre o app:** depois de instalar uma versão, o Orbitals volta a abrir sozinho.
+
 ## [1.11.0] · 2026-11-28
 
 ### Capas automáticas para jogos de PC e Cofre de Saves reconhecendo os jogos da Steam
