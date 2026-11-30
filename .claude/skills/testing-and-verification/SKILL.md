@@ -5,9 +5,30 @@ description: Como testar e verificar mudanças no fork do Boxshelf antes de dize
 
 # Testes e verificação
 
+## Checagem rápida: o caminho padrão
+
+Um comando roda tudo que dá para rodar junto e mostra só o nome do que falhou e o tempo de cada etapa. A verificação
+da 1.13 levou quase 1 hora, quase toda em repetir medida com ruído; o dono disse que assim a versão fica inviável
+(30/11/2026).
+
+```powershell
+$env:ELECTRON_RUN_AS_NODE = '1'; $node = '.\node_modules\electron\dist\electron.exe'
+& $node scripts/checar.mjs            # a cada mudança, ~20 s: sintaxe + testes de unidade + régua estática
+& $node scripts/checar.mjs --tela     # fatia que mexe em tela: + roteiro só no(s) tema(s) tocado(s)
+& $node scripts/checar.mjs --versao   # uma vez por versão: CPU parada, régua completa e roteiro nos dois temas
+Remove-Item Env:\ELECTRON_RUN_AS_NODE
+```
+
+- Falha conhecida dos testes e métrica estática que **já reprovava na main** aparecem, mas não reprovam: o script
+  mede a main junto e só culpa o que a mudança piorou.
+- Falha nova do roteiro é repetida sozinha uma vez; a que passa ao repetir sai como "instável", não como regressão.
+- `--versao` aborta com a CPU acima de 30% e lista quem está usando. Não meça por cima de recompilação, download ou jogo.
+- Na régua parada, mouse ou teclado mexido durante a medida faz o `medir.mjs` esperar e medir de novo sozinho.
+- **Não repita uma etapa que passou.** Repetir só quando falhou e o motivo foi corrigido.
+
 ## Comandos (Windows)
 
-Rode **todos** os arquivos de `tests/fork/`, não uma lista escolhida: são 33 e cada um cobre um módulo. A pasta como
+O `checar.mjs` já faz isto; os comandos soltos ficam para depurar um arquivo. Rode **todos** os arquivos de `tests/fork/`, não uma lista escolhida: são 33 e cada um cobre um módulo. A pasta como
 argumento (`--test tests/fork/`) não funciona nesta versão do Node; passe os arquivos.
 
 Na máquina do dono não há `node` no PATH. O Node que existe é o do Electron do projeto:
@@ -54,9 +75,9 @@ de verdade: abrir a tela, navegar com teclado/controle, executar a ação, ver o
 (`data/` ou o log do app).
 
 ## Regressão e orçamento
-Teste de módulo não basta para tela e input: rode também o roteiro da skill `nao-regressao`
-(`scripts/regressao/rodar.mjs`) e, quando a mudança toca boot, renderer ou lista, a medição da
-`orcamento-performance` (`scripts/perf/medir.mjs`). O resultado dos dois entra no relatório.
+Teste de módulo não basta para tela e input: `checar.mjs --tela` roda o roteiro da `nao-regressao`. Quando a mudança
+toca boot ou lista, meça também o grupo da `orcamento-performance` que ela toca (`medir.mjs --so boot` ou
+`--so interacao`), uma vez, depois. O resultado entra no relatório.
 
 ## Como relatar ao final
 - Liste o que mudou (arquivos) e por quê.

@@ -38,11 +38,11 @@ Métricas e tetos de partida (o `orcamento.json` manda; se divergir deste quadro
 
 ## Passos
 
-1. **Antes de editar**, rode `node scripts/perf/medir.mjs --so <grupo>` no grupo que a mudança toca e guarde a saída. Pronto quando: a tabela "antes" está no rascunho do relatório. Mudança em `main.js` ou `main/` mede `boot`; em tela, lista ou CSS mede `interacao` e `estatico`; arquivo novo carregado sob demanda mede `estatico`.
+1. **Sem medida "antes" por padrão.** A régua estática compara com a main sozinha (`scripts/checar.mjs`), e boot e interação comparam com a linha de base do `orcamento.json`. Meça a main só quando uma métrica reprovar, para saber se já era assim (30/11/2026: medir antes e depois de cada fatia dobrava o tempo). Mudança em `main.js` ou `main/` mede `boot`; em tela, lista ou CSS mede `interacao`; o `estatico` já roda no `checar.mjs`.
 2. **Implemente** seguindo `electron-performance`. Código que só serve ao tema Console ou ao modo Desktop entra pelo carregador sob demanda (`manager.js`, bloco que injeta `fork/theme/*`), nunca no `index.html`: no outro modo ele não pode custar nada.
-3. **Depois**, rode o mesmo comando. Pronto quando: a tabela "depois" mostra cada métrica com situação `ok`.
+3. **Depois**, rode `scripts/checar.mjs` e, se a mudança toca boot ou lista, `medir.mjs --so <grupo>` uma vez, com a CPU parada. Pronto quando: cada métrica está `ok` ou já reprovava na main (diga qual no relatório).
 4. **Estourou?** Volte ao passo 2. Se o estouro for inevitável (recurso pedido pelo dono que custa mais), pare e leve ao dono o número, o motivo e a alternativa; o teto só muda com o ok dele, e quem muda é ele (ou você com o pedido escrito), pelo `--gravar-base`.
-5. **Ruído.** Máquina com CPU ocupada distorce o boot. Se uma métrica de boot estourar por pouco, rode de novo com `--rodadas 9` antes de concluir. Pronto quando: a decisão se apoia na mediana, não numa rodada.
+5. **Ruído.** Máquina com CPU ocupada distorce o boot. Antes de medir, confira a carga (o `medir.mjs` imprime "CPU ocupada antes"); acima de 30% não meça, descubra o que está rodando. Se uma métrica de boot estourar por pouco com a CPU parada, rode de novo uma vez com `--rodadas 9`. Pronto quando: a decisão se apoia na mediana, não numa rodada, e nada foi medido por cima de recompilação, download ou jogo.
 
 ## O que nunca fazer para passar na régua
 
@@ -55,7 +55,7 @@ Métricas e tetos de partida (o `orcamento.json` manda; se divergir deste quadro
 Toda entrega que toca o que esta skill cobre traz a tabela antes e depois:
 
 ```
-| Métrica | Antes | Depois | Teto | Situação |
+| Métrica | Main | Depois | Teto | Situação |
 ```
 
 Mais a máquina e a carga de CPU no momento. Sem a tabela, a fatia não está pronta.
