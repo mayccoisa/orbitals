@@ -1287,6 +1287,10 @@
             sub: 'Conquistas e saves',
             onChoose: () => close('profile')
           },
+          // [FORK] Modo Desktop: Console (tela cheia) <-> Desktop (janela, barra do Windows); nunca com jogo aberto
+          ...(info.inGame ? [] : [sys.activeTheme === 'padrao'
+            ? { id: 'mode-console', icon: 'tabCaptures', label: 'Modo Console', sub: 'Tela cheia', onChoose: () => close('theme-toggle') }
+            : { id: 'mode-desktop', icon: 'desktop', label: 'Modo Desktop', sub: 'Janela com a barra do Windows', onChoose: () => close('theme-toggle') }]),
           // [FORK] Multi conta: an open game belongs to whoever started it, so no switching during one
           ...(info.inGame ? [] : [{ id: 'account-switch', icon: 'user', label: 'Trocar conta', sub: 'Quem vai jogar?', onChoose: () => close('switch-account') }]),
           {

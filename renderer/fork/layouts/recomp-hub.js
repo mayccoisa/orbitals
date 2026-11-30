@@ -259,9 +259,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg>
             <span>Prateleira 3D</span>
           </button>
-          <button type="button" class="rc-nav-item" data-nav="layouts">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
-            <span>Trocar Layout (L)</span>
+          <button type="button" class="rc-nav-item" data-nav="console">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            <span>Modo Console</span>
           </button>
           ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('rc-nav-item fk-notif-btn', true) : ''}
           <button type="button" class="rc-nav-item" data-nav="settings">
@@ -1050,6 +1050,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         if (n === 'guide') return ctx.openGuide && ctx.openGuide();
         if (n === 'shelf3d') return ctx.switchToShelf3D(null, null);
         if (n === 'layouts') return ctx.openLayoutSwitcher();
+        if (n === 'console') return window.FORK_HUB && window.FORK_HUB.setTheme('console'); // [FORK] Modo Desktop -> Console
         if (n === 'settings') return ctx.openSettings();
         state.tab = n;
         if (n === 'saves') await ensureVault();

@@ -270,7 +270,7 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
         platformMetaGet: async () => ({})
       }
     },
-    FORK_LAYOUT_PLATFORM_HUB: {
+    FORK_LAYOUT_RECOMP_HUB: {
       mount(_el, ctx) { mountedCtx = ctx; },
       unmount() {},
       render() {},
@@ -286,7 +286,7 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
   // Exact replica of app.js BS_FORK_BRIDGE.launchGame + showLaunch + launchNow + onExited
   sandbox.BS_FORK_BRIDGE = {
     getShelves: () => rawShelves,
-    getConfig: () => ({ ui: { layoutMode: 'platform-hub', homeMenu: true } }),
+    getConfig: () => ({ ui: { layoutMode: 'recomp-hub', homeMenu: true } }),
     saveLayoutMode() {},
     playSfx() {},
     isGuideBlocked: () => false,
@@ -328,9 +328,9 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
   sandbox.FORK_MODAL.guardHandoffs(sandbox.BS_FORK_BRIDGE, ['launchGame']);
 
   vm.runInNewContext(mgrSrc, sandbox);
-  sandbox.FORK_HUB.setLayout('platform-hub', false);
+  sandbox.FORK_HUB.setLayout('recomp-hub', false);
   await new Promise(r => setImmediate(r));
-  assert.ok(mountedCtx, 'platform-hub mounted with context');
+  assert.ok(mountedCtx, 'recomp-hub mounted with context');
 
   const splitPlatforms = mountedCtx.getStorePlatforms();
   const splitIds = splitPlatforms.map(p => p.id);
@@ -902,13 +902,13 @@ test('Native Hub Game Details (FORK_GAME_DETAILS): opens inside Hub without leav
           info: { overview: 'Enfrente dezesseis colossos.', dev: 'Team Ico', release: '2005-10-18', genres: 'Action;Adventure' }
         }]
       }],
-      getConfig: () => ({ ui: { layoutMode: 'platform-hub', favorites: favs }, games: {} }),
+      getConfig: () => ({ ui: { layoutMode: 'recomp-hub', favorites: favs }, games: {} }),
       saveLayoutMode() {},
       playSfx() {},
       toggleFavorite: id => { const i = favs.indexOf(id); if (i >= 0) favs.splice(i, 1); else favs.push(id); },
       openDetails: () => { legacyShelfDetailsCalled = true; }
     },
-    FORK_LAYOUT_PLATFORM_HUB: {
+    FORK_LAYOUT_RECOMP_HUB: {
       mount: (_el, ctx) => { mountedCtx = ctx; },
       unmount() {}
     }
@@ -920,7 +920,7 @@ test('Native Hub Game Details (FORK_GAME_DETAILS): opens inside Hub without leav
   vm.runInNewContext(detSrc, sandbox);
   vm.runInNewContext(mgrSrc, sandbox);
 
-  sandbox.FORK_HUB.setLayout('platform-hub', false);
+  sandbox.FORK_HUB.setLayout('recomp-hub', false);
   await new Promise(r => setImmediate(r));
   assert.ok(mountedCtx, 'Hub mounted');
 
@@ -1228,38 +1228,11 @@ test('Settings (Start / B / Esc) & Layout Persistence: opening and closing Setti
   assert.equal(sandbox.FORK_HUB.getLayout(), 'shelf3d');
   assert.equal(hubClasses.has('open'), false);
 
+  // the Hub no Topo is gone (dono, 30/11/2026): asking for it lands on the sidebar layout
   sandbox.FORK_HUB.setLayout('platform-hub', true);
   await new Promise(r => setTimeout(r, 15));
-  assert.equal(sandbox.FORK_HUB.getLayout(), 'platform-hub');
-  assert.equal(hubClasses.has('open'), true);
-  assert.ok(platformMountedCount >= 1);
-
-  // Prime idle pad, then press Start (button 9) to open Settings
-  now += 50;
-  sandbox.FORK_HUB.pad(mkPad([]), now);
-  now += 50;
-  sandbox.FORK_HUB.pad(mkPad([9]), now);
-  await new Promise(r => setTimeout(r, 20));
-
-  assert.equal(settingsOpen, true, 'Pressing Start (button 9) in platform-hub opens Settings');
-  assert.equal(hubClasses.has('open'), false, 'Hub hides visually while Settings is open');
-
-  // Even if diskConfig had stale layoutMode before Settings saved, closing Settings via Start keeps platform-hub!
-  diskConfig.ui.layoutMode = 'shelf3d';
-  await sandbox.Settings.close();
-  await new Promise(r => setTimeout(r, 15));
-
-  assert.equal(settingsOpen, false, 'Settings closed');
-  assert.equal(sandbox.FORK_HUB.getLayout(), 'platform-hub', 'Active layout remains platform-hub after closing Settings');
-  assert.equal(hubClasses.has('open'), true, 'platform-hub is immediately open and visible again (never falls back to shelf3d)');
-  assert.equal(diskConfig.ui.layoutMode, 'platform-hub', 'Settings save preserves platform-hub in persisted config');
-
-  // Held Start (button 9) on the very next frame MUST NOT bounce and reopen Settings!
-  now += 16;
-  sandbox.FORK_HUB.pad(mkPad([9]), now);
-  await new Promise(r => setTimeout(r, 15));
-  assert.equal(settingsOpen, false, 'Held Start button on return from Settings does NOT bounce and reopen Settings');
-  assert.equal(hubClasses.has('open'), true);
+  assert.equal(sandbox.FORK_HUB.getLayout(), 'recomp-hub');
+  assert.equal(platformMountedCount, 0, 'the old top hub never mounts');
 
   // Now switch to recomp-hub, open Settings via keyboard "S", and close Settings with B (button 1) held
   sandbox.FORK_HUB.setLayout('recomp-hub', true);

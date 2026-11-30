@@ -1005,197 +1005,6 @@
     },
     {
       "tema": "padrao",
-      "id": "pad-hub-abre",
-      "layout": "platform-hub",
-      "tela": "Hub",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        }
-      ],
-      "entrada": [],
-      "espera": [
-        {
-          "descricao": "layout ativo",
-          "js": "FORK_HUB.getLayout()",
-          "igual": "platform-hub"
-        },
-        {
-          "descricao": "hub aberto",
-          "js": "FORK_HUB.isOpen()",
-          "igual": true
-        }
-      ]
-    },
-    {
-      "tema": "padrao",
-      "id": "pad-hub-modal-isola",
-      "layout": "platform-hub",
-      "tela": "Hub com camada",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        },
-        {
-          "js": "window.__foco=[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')"
-        },
-        {
-          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
-        }
-      ],
-      "entrada": [
-        {
-          "tecla": "ArrowRight",
-          "botao": "D-pad direita"
-        },
-        {
-          "tecla": "ArrowDown",
-          "botao": "D-pad baixo"
-        }
-      ],
-      "espera": [
-        {
-          "descricao": "havia foco de pad antes da camada",
-          "js": "typeof window.__foco==='string' && window.__foco.length>0",
-          "igual": true
-        },
-        {
-          "descricao": "foco de baixo parado",
-          "js": "[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')===window.__foco",
-          "igual": true
-        },
-        {
-          "descricao": "camada aberta",
-          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
-          "igual": 1
-        }
-      ],
-      "depois": [
-        {
-          "js": "FORK_MODAL.closeAll()"
-        }
-      ],
-      "observacao": "O foco do pad no Padrão é a classe selected (card, item) e active (aba); a asserção exige que exista antes da camada, senão compara vazio com vazio. Os pontos do carrossel de destaque ([data-hdot]) giram sozinhos e ficam fora da comparação."
-    },
-    {
-      "tema": "padrao",
-      "id": "pad-hub-b-fecha-so-topo",
-      "layout": "platform-hub",
-      "tela": "Duas camadas",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        },
-        {
-          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
-        },
-        {
-          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
-        }
-      ],
-      "entrada": [
-        {
-          "tecla": "Escape",
-          "botao": "B"
-        }
-      ],
-      "espera": [
-        {
-          "descricao": "sobra uma camada",
-          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
-          "igual": 1
-        },
-        {
-          "descricao": "hub segue aberto",
-          "js": "FORK_HUB.isOpen()",
-          "igual": true
-        }
-      ],
-      "depois": [
-        {
-          "js": "FORK_MODAL.closeAll()"
-        }
-      ]
-    },
-    {
-      "tema": "padrao",
-      "id": "pad-hub-guia",
-      "layout": "platform-hub",
-      "tela": "Hub",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        }
-      ],
-      "entrada": [
-        {
-          "tecla": "Home",
-          "botao": "Guia"
-        }
-      ],
-      "espera": [
-        {
-          "descricao": "Guia aberto",
-          "js": "BS_FORK_BRIDGE.isGuideBlocked()",
-          "igual": true
-        }
-      ],
-      "depois": [
-        {
-          "tecla": "Escape",
-          "botao": "B"
-        },
-        {
-          "esperar": 900
-        }
-      ]
-    },
-    {
-      "tema": "padrao",
-      "id": "pad-hub-tema-ida-volta",
-      "layout": "platform-hub",
-      "tela": "Hub",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        }
-      ],
-      "entrada": [
-        {
-          "js": "FORK_HUB.toggleTheme()",
-          "pausa": 1800
-        },
-        {
-          "js": "FORK_HUB.toggleTheme()",
-          "pausa": 1500
-        }
-      ],
-      "espera": [
-        {
-          "descricao": "volta ao Padrão",
-          "js": "FORK_HUB.getTheme()",
-          "igual": "padrao"
-        },
-        {
-          "descricao": "mesmo layout",
-          "js": "FORK_HUB.getLayout()",
-          "igual": "platform-hub"
-        },
-        {
-          "descricao": "hub reaberto",
-          "js": "FORK_HUB.isOpen()",
-          "igual": true
-        }
-      ],
-      "observacao": "Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar."
-    },
-    {
-      "tema": "padrao",
       "id": "pad-lateral-abre",
       "layout": "recomp-hub",
       "tela": "Hub",
@@ -1392,7 +1201,7 @@
       "tela": "Hub",
       "preparo": [
         {
-          "js": "FORK_HUB.setLayout('platform-hub')",
+          "js": "FORK_HUB.setLayout('recomp-hub')",
           "pausa": 1500
         }
       ],
@@ -1413,7 +1222,8 @@
         {
           "js": "FORK_MODAL.closeAll()"
         }
-      ]
+      ],
+      "observacao": "O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop."
     },
     {
       "tema": "padrao",
@@ -1422,7 +1232,7 @@
       "tela": "Seletor de layout",
       "preparo": [
         {
-          "js": "FORK_HUB.setLayout('platform-hub')",
+          "js": "FORK_HUB.setLayout('recomp-hub')",
           "pausa": 1500
         },
         {
@@ -1447,7 +1257,8 @@
           "js": "FORK_HUB.isOpen()",
           "igual": true
         }
-      ]
+      ],
+      "observacao": "O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop."
     },
     {
       "tema": "padrao",
@@ -1490,7 +1301,7 @@
       "tela": "Troca de tema",
       "preparo": [
         {
-          "js": "FORK_HUB.setLayout('platform-hub')",
+          "js": "FORK_HUB.setLayout('recomp-hub')",
           "pausa": 1500
         }
       ],
@@ -1517,7 +1328,7 @@
           "js": "FORK_HUB.setTheme('padrao', false)"
         }
       ],
-      "observacao": "Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca."
+      "observacao": "Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca. O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop."
     },
     {
       "tema": "console",

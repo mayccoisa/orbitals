@@ -6,21 +6,15 @@
 window.FORK_HUB = (() => {
   const LAYOUTS = [
     {
-      id: 'platform-hub',
-      badge: 'Layout 1',
-      name: 'Hub no Topo (Início + Plataformas)',
-      desc: 'Cabeçalho amplo no topo para alternar entre Início, Plataformas (com Toda a Biblioteca e Locais), Capturas, Atividade, Loja, Notícias e Configurações.'
-    },
-    {
       id: 'recomp-hub',
-      badge: 'Layout 2',
-      name: 'Início (Recomp Hub)',
+      badge: 'Desktop',
+      name: 'Menu lateral',
       desc: 'Menu lateral limpo com Início, Plataformas, Capturas, Atividade, Loja, Notícias e Configurações (com Memory Card integrado).'
     },
     {
       id: 'shelf3d',
-      badge: 'Layout 3',
-      name: 'Prateleira 3D Original',
+      badge: 'Extra',
+      name: 'Prateleira 3D',
       desc: 'Prateleira 3D de caixas físicas, com Museu e inspeção de manuais.'
     }
   ];
@@ -674,6 +668,7 @@ window.FORK_HUB = (() => {
   }
 
   function setLayout(id, persist = true) {
+    if (id === 'platform-hub') id = 'recomp-hub'; // [FORK] o Hub no Topo saiu (dono, 30/11/2026): vira o menu lateral
     if (!LAYOUTS.some(l => l.id === id)) id = 'shelf3d';
     activeMode = id;
     if (persist && bridge() && bridge().saveLayoutMode) {
@@ -1298,8 +1293,11 @@ window.FORK_HUB = (() => {
     if (id === activeTheme) return Promise.resolve(id);
     padRearm = true;
     padCooldownUntil = Math.max(padCooldownUntil, performance.now() + 300);
+    // trocado pela pessoa (persist): Console em tela cheia, Desktop em janela com a barra do Windows
+    if (persist && forkApi() && forkApi().modeWindow) forkApi().modeWindow(id === 'console' ? 'console' : 'desktop').catch(e => console.warn('[fork:modo] janela:', e.message));
     if (id === 'padrao') {
       activeTheme = 'padrao';
+      if (persist && activeMode !== 'recomp-hub') setLayout('recomp-hub'); // o Desktop abre no menu lateral; a Prateleira 3D é extra
       if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setThemeActive(false);
       if (window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.unmount();
       const el = hubEl();

@@ -10,10 +10,9 @@ O Orbitals segue o modelo do Playnite: a mesma biblioteca, os mesmos dados e as 
 | Modo | Para quê | Input | Estado hoje |
 |---|---|---|---|
 | **Console** (tela cheia) | TV, sofá | Controle; teclado como espelho (setas, Enter=A, Esc=B, Q/E=LB/RB, Z/C=LT/RT, V=View, H=Guia) | Em uso diário pelo dono; decisões e fatias em `docs/TEMA-CONSOLE-PLAN.md` |
-| **Desktop** | Mesa, janela | Mouse e teclado; controle opcional | A construir |
-| **Padrão** | O Orbitals de hoje, três layouts | O de hoje | Intacto até o dono decidir aposentar |
+| **Desktop** | Mesa, janela | Mouse e teclado; controle opcional | É o tema `padrao` com o menu lateral (`recomp-hub`), em janela com a barra do Windows; Prateleira 3D como extra; o Hub no Topo saiu (`docs/MODO-DESKTOP-PLAN.md`, 30/11/2026) |
 
-O plano de cada modo (decisões D1 a D11 do Console e as que vierem do Desktop) manda no comportamento; esta skill manda na arquitetura. O visual é da `padrao-visual`.
+O plano de cada modo (`docs/TEMA-CONSOLE-PLAN.md` e `docs/MODO-DESKTOP-PLAN.md`) manda no comportamento; esta skill manda na arquitetura. O visual é da `padrao-visual`.
 
 ## Regras de arquitetura
 
@@ -22,7 +21,7 @@ O plano de cada modo (decisões D1 a D11 do Console e as que vierem do Desktop) 
 3. **Motor de foco só no Console.** `focus-engine.js` (foco espacial, memória por tela, pilha de camadas) é do Console. O Desktop usa foco nativo do DOM (Tab, `:focus-visible`) e setas só dentro de lista e grade. Controle conectado no Desktop navega pela mesma lógica de lista, sem carregar o motor.
 4. **Carregamento sob demanda.** Arquivos de um modo moram numa pasta própria (`renderer/fork/theme/` para o Console; o Desktop ganha a sua, por exemplo `renderer/fork/desktop/`) e são injetados pelo `manager.js` só quando o modo é escolhido, como o bloco que carrega `fork/theme/*` hoje. Custo no outro modo: zero, medido pela `orcamento-performance`.
 5. **Módulo de tela no mesmo molde.** IIFE com `'use strict'`, cabeçalho `// [FORK]` dizendo de qual fatia é e o que não faz, `mount(host, ctx, shell)`, `unmount()` que solta timer, ouvinte e observador, `handleAction(act)`, API exposta em `root.FORK_<MODO>_<TELA>` e as funções puras no mesmo objeto para os testes em `tests/fork/`. Modelo: `renderer/fork/theme/console-home.js`.
-6. **Configuração.** O modo ativo é um valor do config validado como enum (hoje `ui.forkTheme`: `padrao` | `console`; o Desktop entra como valor novo só quando existir de ponta a ponta, sem placeholder). Default de instalação nova e de atualização: o que o dono decidir no plano do modo; até lá, `padrao`.
+6. **Configuração.** O modo ativo é um valor do config validado como enum (hoje `ui.forkTheme`: `padrao` | `console`; o Desktop entra como valor novo só quando existir de ponta a ponta, sem placeholder). O app **sempre abre no Console** (`main.js` grava `console` ao carregar o config; D1 do `MODO-DESKTOP-PLAN`); `padrao` é o Desktop, escolhido na hora.
 7. **Troca sem reinício.** Trocar de modo desmonta a casca atual (`unmount` de tudo), monta a outra e volta à seção equivalente (Biblioteca para Biblioteca, jogo aberto para o perfil do mesmo jogo). Pela tela de Configurações, pelo Guia e, no Desktop, por um atalho visível no topo, como o botão de tela cheia do Playnite. Ao entrar no Console pela troca, a janela vai para tela cheia; ao voltar para o Desktop, retorna ao tamanho anterior.
 8. **Jogar.** No Console, só no perfil do jogo (D11). No Desktop, o dono decide no plano do modo (no Playnite o botão Jogar fica no painel de detalhes e duplo clique inicia); até a decisão, siga o Console.
 9. **Upstream intocado.** Gancho em arquivo do upstream é de 1 a 3 linhas com `// [FORK]` (`fork-conventions`). A casca de um modo esconde o cabeçalho do upstream por CSS escopado no modo, como `.fkc-host .fk-top`, nunca editando o upstream.
