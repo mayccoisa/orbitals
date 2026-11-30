@@ -273,6 +273,7 @@
               <div class="fkc-session-chips">
                 ${sessionsCount > 0 ? `<span class="fkc-session-chip">${MINI_ICONS.clock}<span>Sessão #${sessionsCount}</span></span>` : ''}
                 ${whenText ? `<span class="fkc-session-chip">${calIcon() || MINI_ICONS.clock}<span>${esc(whenText)}</span></span>` : ''}
+                ${d.deviceName ? `<span class="fkc-session-chip fkc-session-device"><span>Jogado em ${esc(d.deviceName)}</span></span>` : ''}
                 ${d.saveSynced ? `<span class="fkc-session-save">${MINI_ICONS.save}<span>Save sincronizado</span></span>` : ''}
               </div>
             </div>

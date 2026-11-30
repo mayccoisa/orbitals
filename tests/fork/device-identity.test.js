@@ -153,3 +153,65 @@ test('hub-sync: pushes only this device\'s sessions and exposes the device in th
     assert.equal(mgr.getDeviceName(), 'PC');
   } finally { rm(dir); }
 });
+
+// ---------- Slice 2: hours per device (D4) ----------
+
+test('device-identity: describe labels this device, a known one, and an unknown one', () => {
+  const dir = tmp();
+  try {
+    fs.writeFileSync(path.join(dir, 'device.json'), JSON.stringify({
+      deviceId: 'dev-pc', known: { 'dev-ally': { name: 'ROG Ally X', kind: 'handheld' }, '../bad': { name: 'x' } }
+    }));
+    const dev = createDeviceIdentity({ dataDir: dir, getHubDeviceName: () => 'PC' });
+    assert.deepEqual(dev.describe(''), { deviceId: 'dev-pc', name: 'PC', kind: '', local: true });
+    assert.deepEqual(dev.describe('dev-pc'), { deviceId: 'dev-pc', name: 'PC', kind: '', local: true });
+    assert.deepEqual(dev.describe('dev-ally'), { deviceId: 'dev-ally', name: 'ROG Ally X', kind: 'handheld', local: false });
+    assert.equal(dev.describe('dev-x').name, 'Outro aparelho');
+    assert.equal(Object.keys(dev.load().known).length, 1, 'invalid ids are dropped');
+  } finally { rm(dir); }
+});
+
+test('activity: byGame, richOverview and deviceNameFor split hours per device only when there is more than one', () => {
+  const dir = tmp();
+  const names = { 'dev-pc': 'PC', 'dev-ally': 'ROG Ally X' };
+  try {
+    const t = Date.UTC(2026, 10, 20, 20, 0, 0);
+    fs.writeFileSync(path.join(dir, 'activity-sessions.json'), JSON.stringify({
+      version: 1,
+      sessions: [
+        { id: 'pc:hades', title: 'Hades', startedAt: t, durationSec: 3600 }, // old, no field = this device
+        { id: 'pc:hades', title: 'Hades', startedAt: t + 86400000, durationSec: 1800, deviceId: 'dev-pc' },
+        { id: 'pc:celeste', title: 'Celeste', startedAt: t + 2 * 86400000, durationSec: 900, deviceId: 'dev-pc' }
+      ]
+    }));
+    activity.init({
+      userDataDir: dir,
+      getDeviceId: () => 'dev-pc',
+      describeDevice: id => ({ deviceId: id || 'dev-pc', name: names[id || 'dev-pc'] || 'Outro aparelho', kind: '', local: !id || id === 'dev-pc' })
+    });
+
+    // one device: one entry, no names on the sessions
+    let g = activity.byGame('pc:hades');
+    assert.equal(g.byDevice.length, 1);
+    assert.equal(g.byDevice[0].totalSec, 5400);
+    assert.equal(g.recentSessions[0].deviceName, undefined);
+    assert.equal(activity.deviceNameFor(g.recentSessions[0]), '');
+
+    activity.mergeSessions([{ id: 'pc:hades', title: 'Hades', startedAt: t + 3 * 86400000, durationSec: 7200, deviceId: 'dev-ally' }]);
+    g = activity.byGame('pc:hades');
+    assert.equal(g.totalSec, 12600, 'total sums every device');
+    assert.deepEqual(g.byDevice.map(d => [d.name, d.totalSec, d.sessions]), [['ROG Ally X', 7200, 1], ['PC', 5400, 2]]);
+    assert.equal(g.recentSessions[0].deviceName, 'ROG Ally X');
+    assert.equal(g.recentSessions[2].deviceName, 'PC', 'old session without field shows this device');
+    assert.equal(activity.byGame('pc:celeste').byDevice.length, 1, 'a game played on one device has no split');
+
+    const rich = activity.richOverview({ days: 30 });
+    assert.deepEqual(rich.devices.map(d => d.name), ['ROG Ally X', 'PC']);
+    assert.equal(rich.recentSessions.find(x => x.durationSec === 7200).deviceName, 'ROG Ally X');
+    assert.equal(activity.deviceNameFor({ id: 'pc:hades', deviceId: 'dev-ally' }), 'ROG Ally X');
+    assert.equal(activity.deviceNameFor({ id: 'pc:hades' }), 'PC');
+  } finally {
+    activity.init({ userDataDir: null, getDeviceId: () => '', describeDevice: id => ({ deviceId: id, name: '', kind: '', local: true }) });
+    rm(dir);
+  }
+});

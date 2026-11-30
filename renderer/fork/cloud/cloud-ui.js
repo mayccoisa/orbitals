@@ -34,15 +34,8 @@
     }
   }
 
-  // [FORK] DISPOSITIVOS-PLAN slice 1: "Este aparelho" (name and kind of this device)
-  const DEVICE_KIND_LABEL = { desktop: 'PC', laptop: 'Notebook', handheld: 'Portátil' };
-  function deviceLine(h) {
-    const dv = h && h.device;
-    if (!dv || !dv.name) return '';
-    const kind = DEVICE_KIND_LABEL[dv.kind] || '';
-    const hint = h.hasKey ? '' : ' · <span style="color:#94a3b8">Entre na sua conta para escolher o nome</span>';
-    return `<div class="fk-device-line" style="font-size:13px;color:#cbd5e1;margin-top:6px">Este aparelho: <b style="color:#f8fafc">${esc(dv.name)}</b>${kind ? ` · ${esc(kind)}` : ''}${hint}</div>`;
-  }
+  // [FORK] DISPOSITIVOS-PLAN
+  const deviceLine = h => { const d = h && h.device, k = { desktop: 'PC', laptop: 'Notebook', handheld: 'Portátil' }[d && d.kind]; return d && d.name ? `<div>Este aparelho: <b>${esc(d.name)}</b>${k ? ' · ' + k : ''}${h.hasKey ? '' : ' · Entre na sua conta para escolher o nome'}</div>` : ''; };
 
   function setBanner(msg, tone = 'info') {
     state.statusMsg = msg;

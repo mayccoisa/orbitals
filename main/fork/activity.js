@@ -14,6 +14,7 @@ let activeSession = null; // { id, systemId, title, startedAt, source }
 let metaLookup = () => ({ systemId: 'unknown', title: '' });
 // [FORK] DISPOSITIVOS-PLAN slice 1: id of this device, stamped on every new session (none = this device, D2)
 let getDeviceId = () => '';
+let describeDevice = id => ({ deviceId: id, name: '', kind: '', local: true });
 
 function init(opts = {}) {
   dataDir = opts.userDataDir || dataDir;
@@ -21,6 +22,7 @@ function init(opts = {}) {
   if (opts.log) log = opts.log;
   if (opts.metaLookup) metaLookup = opts.metaLookup;
   if (typeof opts.getDeviceId === 'function') getDeviceId = opts.getDeviceId;
+  if (typeof opts.describeDevice === 'function') describeDevice = opts.describeDevice;
   store = null;
 }
 
@@ -478,12 +480,58 @@ function relinkOrphans(shelves = []) {
   return { relinked };
 }
 
+// ---------- Hours per device (DISPOSITIVOS-PLAN D4) ----------
+// A session without deviceId is from this device (D2).
+function deviceKeyOf(x) {
+  return (x && x.deviceId) || localDeviceId() || 'local';
+}
+
+function labelDevice(key) {
+  try {
+    const d = describeDevice(key === 'local' ? '' : key) || {};
+    return { deviceId: key, name: String(d.name || ''), kind: String(d.kind || ''), local: !!d.local };
+  } catch (e) {
+    log('activity: device label failed:', e.message);
+    return { deviceId: key, name: '', kind: '', local: key === (localDeviceId() || 'local') };
+  }
+}
+
+// [{ deviceId, name, kind, local, totalSec, sessions }], most played first.
+function devicesOf(list) {
+  const map = new Map();
+  for (const x of list) {
+    const key = deviceKeyOf(x);
+    let d = map.get(key);
+    if (!d) { d = { totalSec: 0, sessions: 0 }; map.set(key, d); }
+    d.totalSec += Number(x.durationSec) || 0;
+    d.sessions += 1;
+  }
+  return [...map.entries()]
+    .map(([key, v]) => ({ ...labelDevice(key), ...v }))
+    .sort((a, b) => b.totalSec - a.totalSec);
+}
+
+// Name of the device a session was played on, only when the store has more than one device (else '').
+function deviceNameFor(session) {
+  const { sessions } = load();
+  const keys = new Set();
+  for (const x of sessions) { keys.add(deviceKeyOf(x)); if (keys.size > 1) break; }
+  if (keys.size < 2) return '';
+  return labelDevice(deviceKeyOf(session)).name;
+}
+
+function withDeviceNames(list, devices) {
+  if (devices.length < 2) return list;
+  const names = new Map(devices.map(d => [d.deviceId, d.name]));
+  return list.map(x => ({ ...x, deviceName: names.get(deviceKeyOf(x)) || '' }));
+}
+
 function byGame(gameId, limit = 50) {
   const { sessions } = load();
   const target = String(gameId || '');
   const list = sessions.filter(x => x.id === target);
   if (!list.length) {
-    return { id: target, totalSec: 0, sessions: 0, longestSec: 0, avgSec: 0, firstMs: 0, lastMs: 0, recentSessions: [] };
+    return { id: target, totalSec: 0, sessions: 0, longestSec: 0, avgSec: 0, firstMs: 0, lastMs: 0, recentSessions: [], byDevice: [] };
   }
   let totalSec = 0;
   let longestSec = 0;
@@ -495,7 +543,8 @@ function byGame(gameId, limit = 50) {
     if (x.startedAt < firstMs) firstMs = x.startedAt;
     if (x.endedAt > lastMs) lastMs = x.endedAt;
   }
-  const recentSessions = list.slice(-limit).reverse();
+  const byDevice = devicesOf(list);
+  const recentSessions = withDeviceNames(list.slice(-limit).reverse(), byDevice);
   return {
     id: target,
     systemId: list[list.length - 1].systemId,
@@ -506,7 +555,8 @@ function byGame(gameId, limit = 50) {
     avgSec: Math.round(totalSec / list.length),
     firstMs,
     lastMs,
-    recentSessions
+    recentSessions,
+    byDevice
   };
 }
 
@@ -699,6 +749,8 @@ function richOverview({ days = 30 } = {}) {
   const avgSecPerDay = Math.round(periodTotalSec / Math.max(1, buckets.length));
   const sortGames = map => [...map.values()].sort((a, b) => b.totalSec - a.totalSec).slice(0, 16);
 
+  const devices = devicesOf(s.sessions);
+  const deviceNames = devices.length > 1 ? new Map(devices.map(d => [d.deviceId, d.name])) : null;
   const recentSessions = s.sessions
     .slice()
     .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
@@ -713,7 +765,8 @@ function richOverview({ days = 30 } = {}) {
         startedAt: x.startedAt,
         endedAt: x.endedAt || (x.startedAt + (x.durationSec || 0) * 1000),
         durationSec: x.durationSec || 0,
-        source: x.source || ''
+        source: x.source || '',
+        ...(deviceNames ? { deviceName: deviceNames.get(deviceKeyOf(x)) || '' } : {})
       };
     });
 
@@ -731,6 +784,7 @@ function richOverview({ days = 30 } = {}) {
     topGamesYear: sortGames(byGameYear),
     topGamesAll: sortGames(byGameAll),
     platforms: [...byPlat.values()].sort((a, b) => b.totalSec - a.totalSec),
+    devices,
     recentSessions
   };
 }
@@ -756,6 +810,7 @@ module.exports = {
   summary,
   timeline,
   richOverview,
+  deviceNameFor,
   inferSystemFromId,
   inferTitleFromId
 };

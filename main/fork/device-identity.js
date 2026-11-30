@@ -19,6 +19,18 @@ function cleanDeviceId(v) {
   return ID_RE.test(s) ? s : '';
 }
 
+// Other devices of the account (name and kind), filled by the cloud sync (slice 6) or by the test seed.
+function cleanKnown(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, v] of Object.entries(raw).slice(0, 32)) {
+    const key = cleanDeviceId(id);
+    if (!key || !v || typeof v !== 'object') continue;
+    out[key] = { name: String(v.name || '').trim().slice(0, 80), kind: KINDS.includes(v.kind) ? v.kind : '' };
+  }
+  return out;
+}
+
 function cleanRecord(raw) {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   return {
@@ -26,7 +38,8 @@ function cleanRecord(raw) {
     name: String(r.name || '').trim().slice(0, 80),
     kind: KINDS.includes(r.kind) ? r.kind : '',
     siteDeviceId: String(r.siteDeviceId || '').trim().slice(0, 128),
-    createdAt: String(r.createdAt || '').slice(0, 40)
+    createdAt: String(r.createdAt || '').slice(0, 40),
+    known: cleanKnown(r.known)
   };
 }
 
@@ -90,6 +103,17 @@ function createDeviceIdentity({
     };
   }
 
+  // Label of any device id: this one, a known one of the account, or a generic name.
+  function describe(id) {
+    const key = cleanDeviceId(id);
+    if (!key || key === deviceId()) {
+      const me = get();
+      return { deviceId: me.deviceId, name: me.name, kind: me.kind, local: true };
+    }
+    const k = load().known[key];
+    return { deviceId: key, name: (k && k.name) || 'Outro aparelho', kind: (k && k.kind) || '', local: false };
+  }
+
   function isLocal(session) {
     if (!session) return false;
     const id = session.deviceId;
@@ -120,7 +144,7 @@ function createDeviceIdentity({
     return probing;
   }
 
-  return { load, deviceId, get, isLocal, ensureKind, flush: () => writing };
+  return { load, deviceId, get, describe, isLocal, ensureKind, flush: () => writing };
 }
 
 module.exports = { createDeviceIdentity, cleanDeviceId, KINDS };

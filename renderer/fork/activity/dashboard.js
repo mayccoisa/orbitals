@@ -260,6 +260,8 @@ window.FORK_ACTIVITY = (() => {
             ` : `<div style="color:#94a3b8;font-size:13px">Jogue um título ou importe do Playnite para preencher seus destaques!</div>`}
           </section>
 
+          ${(r.devices || []).length > 1 ? `<section class="fk-ov-card"><div class="fk-card-head"><h3>Por aparelho</h3></div>${r.devices.map(v => `<p>${esc(v.name)}: <b>${esc(fmtDuration(v.totalSec))}</b></p>`).join('')}</section>` : ''}
+
           <section class="fk-ov-card">
             <div class="fk-card-head"><h3>Sessões recentes</h3></div>
             ${r.recentSessions && r.recentSessions.length ? `

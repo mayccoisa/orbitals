@@ -211,7 +211,8 @@
       const count = (captures && (captures.totalFiltered || (Array.isArray(captures.items) ? captures.items.length : 0))) || 0;
       owner.el.querySelector('[data-journey]').innerHTML =
         `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('clock')}<span>Tempo de jogo</span></span><span class="fkg-big">${esc(fmtDuration(total))}</span></div>` +
-        `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('calendar')}<span>Última sessão</span></span><span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span></div>`;
+        `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('calendar')}<span>Última sessão</span></span><span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span></div>` +
+        devicesRow(activity && activity.byDevice, { esc, fmtDuration, ico });
       const achTab = owner.el.querySelector('[data-gtab="achievements"]');
       if (achTab) {
         achTab.innerHTML = hasAch
@@ -225,6 +226,12 @@
       if (capTab && count > 0) capTab.innerHTML = `${ico('camera')}<span>Capturas</span><span class="fkg-tab-summary">${esc(String(count))}</span>`;
       paintPreviewStrip(buildPreviewMedia(g, captures && captures.items));
     });
+  }
+
+  // [FORK] DISPOSITIVOS-PLAN D4: one row per device (PC 12 h, ROG Ally X 3 h), only when the game was played on more than one device
+  function devicesRow(devs, { esc, fmtDuration, ico }) {
+    if (!Array.isArray(devs) || devs.length < 2) return '';
+    return devs.map(v => `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('activity')}<span>${esc(v.name || 'Aparelho')}</span></span><span class="fkg-value">${esc(fmtDuration(v.totalSec || 0))}</span></div>`).join('');
   }
 
   root.FORK_CONSOLE_GAME_OVERVIEW = { render, buildPreviewMedia, selectPreviewIndex };

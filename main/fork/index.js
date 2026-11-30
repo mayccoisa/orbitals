@@ -818,6 +818,8 @@ function registerIpc() {
     });
     if (!rec.durationSec && inMeta.durationText) payload.durationText = str(inMeta.durationText, 120);
     if (!payload.platformLabel && inMeta.platformLabel) payload.platformLabel = str(inMeta.platformLabel, 120);
+    const deviceName = found ? activity.deviceNameFor(rec) : ''; // DISPOSITIVOS-PLAN D4: "Jogado em"
+    if (deviceName) payload.deviceName = deviceName;
     return payload;
   });
   handle('fork:activity:byPlatform', () => activity.byPlatform());
@@ -1472,7 +1474,7 @@ function init(d) {
     probe: () => probeHardwareSpecs(typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0'),
     log: d.log
   });
-  activity.init({ userDataDir: dataDir, log: d.log, metaLookup, getDeviceId: () => deviceIdentity.deviceId() });
+  activity.init({ userDataDir: dataDir, log: d.log, metaLookup, getDeviceId: () => deviceIdentity.deviceId(), describeDevice: id => deviceIdentity.describe(id) });
   activity.load(d.loadHistory());
 
   captures = createCapturesManager({

@@ -155,6 +155,26 @@ fechamento, com o dono.
   existem na base (não são desta fatia).
 - Não testado: a linha na tela (sem print), o tipo medido num Ally real, roteiro de telas.
 
+Commit da fatia 1: `5ceda81`.
+
+## Fatia 2 · feita (30/11/2026, sem commit)
+
+- `device-identity.js`: `describe(id)` (este aparelho, um conhecido do `known` do `device.json`, ou "Outro aparelho").
+- `activity.js`: `byGame` traz `byDevice` e, com mais de um aparelho, `deviceName` em cada sessão; `richOverview` traz
+  `devices`; `deviceNameFor(sessão)` só devolve nome quando o histórico tem mais de um aparelho.
+- Tela (só aparece com mais de um aparelho): página do jogo, Visão geral (uma linha por aparelho) e aba Atividade
+  (bloco "Por aparelho" e o aparelho em cada sessão); Perfil, últimas sessões; Atividade do Perfil (`dashboard.js`),
+  card "Por aparelho"; resumo da sessão, chip "Jogado em …".
+- Ambiente de teste: `dev-dispositivos.bat` (pasta `dev-dispositivos-data\`, só dados fictícios, Hub offline,
+  `updater-config.json` com `checkOnStartup: false`) + `scripts/dev-seed-dispositivos.js` (12 sessões de um
+  "ROG Ally X" fictício nos 3 jogos mais jogados).
+- Verificado no app de teste por CDP, com prints: resumo, Visão geral e aba Atividade do jogo.
+- Testes: 9 em `device-identity.test.js`; checagem rápida 262/264 (2 conhecidas). Régua estática: abertura 4158,8 KB
+  (teto 4158,9; sobra 0,1 KB para a próxima frente); `console-b.css` 37,9 → 38,6 KB e `console-game.js` 36,3 →
+  37,3 KB (sob demanda, já acima da base na `main`): **aceito pelo dono em 30/11/2026**.
+- Não verificado: Perfil e Atividade do Perfil na tela (só os dados), controle físico, roteiro de telas.
+
 ## Próximo passo
 
-Fatia 2 (horas por aparelho na tela, D4). O dono testa as fatias 1 e 2 juntas.
+O dono testa as fatias 1 e 2 juntas com `dev-dispositivos.bat` (na pasta do worktree). Depois, fatia 3 (site: login
+por código) na branch `feat/login-por-codigo` do `playnite-hub`.

@@ -328,7 +328,7 @@
             <span class="fkp-sess-thumb">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkp-sess-ico">${ico('game')}</span>`}</span>
             <span class="fkp-sess-info">
               <span class="fkp-sess-title">${esc(g ? g.title : s.title)}</span>
-              <span class="fkp-sess-meta">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc((sh && (sh.name || sh.title)) || String(s.systemId || '').toUpperCase())}${stamp ? ` · ${esc(stamp)}` : ''}</span>
+              <span class="fkp-sess-meta">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc((sh && (sh.name || sh.title)) || String(s.systemId || '').toUpperCase())}${stamp ? ` · ${esc(stamp)}` : ''}${s.deviceName ? ` · ${esc(s.deviceName)}` : ''}</span>
             </span>
             <span class="fkp-sess-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span>
           </button>`;
