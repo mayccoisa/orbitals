@@ -5498,6 +5498,8 @@ async function start(){bootMark("fonts");
   else await refresh(false);
   requestAnimationFrame(poll); // the controller works as soon as the shelf is up, not after themes load
   await reloadThemes();bootMark("themes");renderHints();raInit();
+  // [FORK] Onboarding (docs/ONBOARDING-PLAN.md): the fork's first setup takes the place of the wizard; the wizard stays as the fallback
+  if(window.FORK_HUB&&FORK_HUB.startOnboarding&&await FORK_HUB.startOnboarding().catch(e=>{console.warn("[fork:onboarding] não abriu:",e.message);return false}))return;
   if(!cfgInfo||!cfgInfo.config.setupDone)Setup.open({wizard:true});
 }
 // [FORK] Minimal read/action bridge exposed to isolated fork layouts (renderer/fork/*)
