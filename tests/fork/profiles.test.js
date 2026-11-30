@@ -101,3 +101,20 @@ test('profiles: normalize drops bad accounts and timeline entries', () => {
   assert.equal(n.active, 'p1');
   assert.deepEqual(n.timeline, [{ id: 'p1', from: 10 }]);
 });
+
+test('profiles: each account keeps its own favorites and hidden games (slice 2)', async () => {
+  const s = sandbox();
+  try {
+    const p = createProfiles({ dataDir: s.dir, initial: () => ({ name: 'Maycon' }) });
+    await p.add({ name: 'Mari' });
+    await p.update('p1', { favorites: ['steam-1', 'steam-1', 'local-2', 42], hidden: ['ps2-x'] });
+    let l = await p.list();
+    assert.deepEqual([l.accounts[0].favorites, l.accounts[0].hidden], [['steam-1', 'local-2'], ['ps2-x']]);
+    assert.equal(l.accounts[1].favorites, undefined, 'never saved: the screen starts it empty');
+    await p.update('p2', { name: 'Mariana', favorites: undefined });
+    await p.flush();
+    const again = createProfiles({ dataDir: s.dir });
+    l = await again.list();
+    assert.deepEqual(l.accounts.map(a => [a.name, a.favorites || null, a.hidden || null]), [['Maycon', ['steam-1', 'local-2'], ['ps2-x']], ['Mariana', null, null]]);
+  } finally { s.cleanup(); }
+});

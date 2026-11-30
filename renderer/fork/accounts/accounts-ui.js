@@ -34,21 +34,45 @@ window.FORK_ACCOUNTS = (() => {
     document.head.appendChild(st);
   }
 
-  // the Console reads the profile from the config it keeps in memory and from config.json: both get the account
-  async function mirror(acc, getConfig) {
-    const cached = getConfig ? getConfig() : null;
-    if (cached) { cached.ui = cached.ui || {}; cached.ui.profileName = acc.name; cached.ui.profileAvatar = acc.avatar; }
-    const bs = window.boxshelf;
-    if (!bs || !bs.getConfig || !bs.saveConfig) return;
+  // What is per account but lives in the config the whole app already reads: name, avatar, favorites and hidden games.
+  // On a switch the outgoing account keeps its lists and the incoming one's go into the config (in memory and on disk).
+  const bridge = () => window.BS_FORK_BRIDGE || null;
+  const PER_ACCOUNT = acc => ({ profileName: acc.name, profileAvatar: acc.avatar, favorites: (acc.favorites || []).slice(), hidden: (acc.hidden || []).slice() });
+  async function keepLists(fromId) {
+    const f = api(), bs = window.boxshelf;
+    if (!fromId || !f || !f.profilesUpdate || !bs || !bs.getConfig) return;
     const res = await bs.getConfig();
-    if (!res || !res.config) return;
-    res.config.ui = res.config.ui || {};
-    res.config.ui.profileName = acc.name;
-    res.config.ui.profileAvatar = acc.avatar;
-    await bs.saveConfig(res.config);
+    const ui = (res && res.config && res.config.ui) || {};
+    await f.profilesUpdate({ id: fromId, favorites: Array.isArray(ui.favorites) ? ui.favorites : [], hidden: Array.isArray(ui.hidden) ? ui.hidden : [] });
+  }
+  async function mirror(acc, getConfig) {
+    const patch = PER_ACCOUNT(acc);
+    const cached = getConfig ? getConfig() : null;
+    if (cached) { cached.ui = cached.ui || {}; Object.assign(cached.ui, patch); }
+    const bs = window.boxshelf;
+    if (bs && bs.getConfig && bs.saveConfig) {
+      const res = await bs.getConfig();
+      if (res && res.config) { res.config.ui = res.config.ui || {}; Object.assign(res.config.ui, patch); await bs.saveConfig(res.config); }
+    }
+    // the shelves are prepared again with this account's hidden games (no new scan of the disk)
+    const b = bridge();
+    if (b && b.reapplyLibrary) { try { await b.reapplyLibrary(); } catch (e) { console.warn('[fork:contas] biblioteca não refeita:', e.message); } }
+  }
+  async function switchTo(fromId, id, getConfig) {
+    if (fromId !== id) await keepLists(fromId);
+    const v = await api().profilesSwitch(id);
+    const acc = v.accounts.find(a => a.id === v.active);
+    if (acc && fromId !== id) await mirror(acc, getConfig);
+    return acc;
   }
 
   function close() { if (back) back._fkClose(); }
+
+  // who is active, for screens that mix in the house's data (console-home: Steam's own last-played date)
+  function remember(list) {
+    if (list && list.accounts && list.accounts.length) window.FORK_ACCOUNT = { active: list.active, first: list.accounts[0].id, count: list.accounts.length };
+  }
+  { const f = api(); if (f && f.onProfilesChanged) f.onProfilesChanged(remember); }
 
   function render(list, opts) {
     const cards = list.accounts.map(a => `
@@ -71,6 +95,7 @@ window.FORK_ACCOUNTS = (() => {
     if (!f || !f.profilesList || !window.FORK_MODAL) return false;
     let list;
     try { list = await f.profilesList(); } catch (e) { console.warn('[fork:contas] lista de contas falhou:', e.message); return false; }
+    remember(list);
     if (opts.boot && list.accounts.length < 2) return false; // one account: nothing to ask at start
     if (back && back.isConnected) close();
     css();
@@ -85,18 +110,14 @@ window.FORK_ACCOUNTS = (() => {
       finally { busy = false; if (box.isConnected) box.removeAttribute('aria-busy'); }
     };
     back.querySelectorAll('[data-acc]').forEach(b => b.addEventListener('click', () => run(async () => {
-      const id = b.getAttribute('data-acc');
-      const v = await f.profilesSwitch(id);
-      const acc = v.accounts.find(a => a.id === v.active);
-      if (acc) await mirror(acc, opts.getConfig);
+      const acc = await switchTo(list.active, b.getAttribute('data-acc'), opts.getConfig);
       close();
       if (opts.onSwitched) opts.onSwitched(acc);
     })));
     const addBtn = back.querySelector('[data-acc-add]');
     if (addBtn) addBtn.addEventListener('click', () => run(async () => {
-      const acc = await f.profilesAdd({});
-      await f.profilesSwitch(acc.id);
-      await mirror(acc, opts.getConfig);
+      const added = await f.profilesAdd({});
+      const acc = await switchTo(list.active, added.id, opts.getConfig);
       close();
       // the new account is named in Personalizar perfil, where the name and avatar already are edited
       if (opts.onSwitched) opts.onSwitched(acc, { added: true });
@@ -108,5 +129,29 @@ window.FORK_ACCOUNTS = (() => {
     return true;
   }
 
-  return { openPicker, close, _mirror: mirror };
+  // "Esconder desta conta" on the game page (D1): only in a house with two accounts or more; a second press undoes it
+  function hideHtml(g) {
+    const a = window.FORK_ACCOUNT;
+    if (!g || g.id == null || !a || a.count < 2) return '';
+    return `<button type="button" class="fkc-btn fkg-acc-hide" data-acc-hide="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-hide" data-fx-hints="ok:Esconder desta conta;lbrb:Trocar de aba;back:Fechar"><span>Esconder desta conta</span></button>`;
+  }
+  function wireHide(el) {
+    const btn = el && el.querySelector('[data-acc-hide]');
+    if (!btn || btn.dataset.wired) return;
+    btn.dataset.wired = '1';
+    let hidden = false;
+    btn.addEventListener('click', async () => {
+      const b = bridge(), label = btn.querySelector('span');
+      if (!b || !b.setHidden || btn.getAttribute('aria-busy') === 'true') return;
+      btn.setAttribute('aria-busy', 'true');
+      try {
+        await b.setHidden(btn.getAttribute('data-acc-hide'), !hidden);
+        hidden = !hidden;
+        if (label) label.textContent = hidden ? 'Escondido desta conta · apertar mostra de novo' : 'Esconder desta conta';
+      } catch (e) { console.warn('[fork:contas] esconder falhou:', e.message); if (label) label.textContent = 'Não deu para esconder'; }
+      finally { btn.removeAttribute('aria-busy'); }
+    });
+  }
+
+  return { openPicker, close, hideHtml, wireHide, _mirror: mirror };
 })();

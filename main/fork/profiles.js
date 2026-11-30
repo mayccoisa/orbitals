@@ -18,6 +18,10 @@ const AVATAR_RE = /^(fork\/avatars\/[\w-]{1,40}\.png|https:\/\/[^\s"'<>\\]{1,400
 const cleanName = s => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 const cleanAvatar = (a, fallback = DEFAULT_AVATAR) => (typeof a === 'string' && AVATAR_RE.test(a.trim()) ? a.trim() : fallback);
 const num = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
+// slice 2: each account keeps its own favorites and hidden games (game ids); undefined = never saved yet
+const MAX_IDS = 5000;
+const cleanIds = v => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x && x.length <= 1024))].slice(0, MAX_IDS) : undefined);
+const withLists = (acc, a) => { const f = cleanIds(a.favorites), h = cleanIds(a.hidden); if (f) acc.favorites = f; if (h) acc.hidden = h; return acc; };
 
 // whatever is on disk -> a valid state, or null when nothing usable is there
 function normalize(raw) {
@@ -29,7 +33,7 @@ function normalize(raw) {
     const name = cleanName(a.name);
     if (!name) continue;
     seen.add(a.id);
-    accounts.push({ id: a.id, name, avatar: cleanAvatar(a.avatar), createdAt: num(a.createdAt) });
+    accounts.push(withLists({ id: a.id, name, avatar: cleanAvatar(a.avatar), createdAt: num(a.createdAt) }, a));
     if (accounts.length >= MAX_ACCOUNTS) break;
   }
   if (!accounts.length) return null;
@@ -47,7 +51,7 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
   let loading = null;
   let writing = Promise.resolve();
 
-  const view = () => ({ active: state.active, accounts: state.accounts.map(a => ({ ...a })) });
+  const view = () => ({ active: state.active, accounts: state.accounts.map(a => ({ ...a, ...(a.favorites ? { favorites: a.favorites.slice() } : {}), ...(a.hidden ? { hidden: a.hidden.slice() } : {}) })) });
   const save = () => {
     const snap = JSON.parse(JSON.stringify(state));
     writing = writing.then(() => fsx.writeJsonAtomic(file, snap, true)).catch(e => log('[fork:profiles] profiles.json não gravado:', e.message));
@@ -122,6 +126,7 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
       acc.name = n;
     }
     if (patch.avatar != null) acc.avatar = cleanAvatar(patch.avatar, acc.avatar);
+    withLists(acc, patch);
     await save();
     changed();
     return { ...acc };
@@ -152,7 +157,10 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
     return state.accounts[0].id;
   }
 
-  return { load, list, active, add, update, switchTo, whoAt, flush: () => writing, file };
+  // the active account, synchronous, from memory ('' until load() finished)
+  const activeId = () => (state ? state.active : '');
+
+  return { load, list, active, activeId, add, update, switchTo, whoAt, flush: () => writing, file };
 }
 
 module.exports = { createProfiles, normalize, cleanName, MAX_ACCOUNTS };

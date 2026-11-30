@@ -56,6 +56,13 @@ let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
 let profiles = null; // Multi conta (docs/MULTI-CONTA-PLAN.md): the accounts and who is active
+let resumeHooked = false;
+// D3: opening the app again while it runs, or the PC waking up, asks "Quem vai jogar?" (the screen itself skips a
+// house with one account); never over a game, whose session belongs to whoever started it
+function askWhoPlays(why) {
+  if (sessionActive || (deps && deps.isGameRunning && deps.isGameRunning())) return;
+  send('fork:profiles:ask', { why });
+}
 // "new version" notices for both kinds of recomp: one per version, several at once become one
 function recompNotify(ev) {
   if (!notifications) return;
@@ -978,7 +985,10 @@ function registerIpc() {
   // [FORK] Multi conta: accounts and switching (slice 1). Ids and names are checked again in profiles.js.
   handle('fork:profiles:list', () => profiles.list());
   handle('fork:profiles:add', o => profiles.add({ name: str(obj(o).name, 60), avatar: str(obj(o).avatar, 500) }));
-  handle('fork:profiles:update', o => profiles.update(str(obj(o).id, 12), { ...(obj(o).name != null ? { name: str(obj(o).name, 60) } : {}), ...(obj(o).avatar != null ? { avatar: str(obj(o).avatar, 500) } : {}) }));
+  handle('fork:profiles:update', o => {
+    const p = obj(o), ids = v => (Array.isArray(v) ? v.slice(0, 5000).map(x => str(x, 1024)) : undefined);
+    return profiles.update(str(p.id, 12), { ...(p.name != null ? { name: str(p.name, 60) } : {}), ...(p.avatar != null ? { avatar: str(p.avatar, 500) } : {}), favorites: ids(p.favorites), hidden: ids(p.hidden) });
+  });
   handle('fork:profiles:switch', o => {
     // the session being played belongs to whoever started it: no switching with a game open
     if (sessionActive || (deps.isGameRunning && deps.isGameRunning())) throw new Error('Feche o jogo antes de trocar de conta.');
@@ -1485,7 +1495,8 @@ function init(d) {
     probe: () => probeHardwareSpecs(typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0'),
     log: d.log
   });
-  activity.init({ userDataDir: dataDir, log: d.log, metaLookup, getDeviceId: () => deviceIdentity.deviceId(), describeDevice: id => deviceIdentity.describe(id) });
+  activity.init({ userDataDir: dataDir, log: d.log, metaLookup, getDeviceId: () => deviceIdentity.deviceId(), describeDevice: id => deviceIdentity.describe(id),
+    getProfileId: () => (profiles ? profiles.activeId() : ''), profileAt: ts => (profiles ? profiles.whoAt(ts) : '') }); // [FORK] Multi conta fatia 3
   activity.load(d.loadHistory());
 
   captures = createCapturesManager({
@@ -1493,6 +1504,8 @@ function init(d) {
     log: d.log,
     diagnostics,
     getShelves: () => lastShelves,
+    // [FORK] Multi conta fatia 3: a capture is whoever was active when it was taken (the timeline, D4 before it)
+    isMine: ms => { const me = profiles ? profiles.activeId() : ''; return !me || profiles.whoAt(ms) === me; },
     getSessions: () => { try { const s = activity.load(); return (s && s.sessions) || []; } catch (e) { logf('sessions read failed:', e.message); return []; } },
     fileUrl: d.fileUrl,
     trashItem: p => d.shell.trashItem(p),
@@ -1554,7 +1567,7 @@ function init(d) {
       const incoming = [];
       for (const g of list) {
         if (!g.sessions.length) continue;
-        const mine = activity.byGame(g.id, 100000).recentSessions || [];
+        const mine = activity.byGame(g.id, 100000, { all: true }).recentSessions || []; // every account: a session is imported once
         for (const [startedAt, durationSec] of g.sessions) {
           const endedAt = startedAt + durationSec * 1000;
           if (mine.some(x => x.startedAt < endedAt + 120000 && x.endedAt > startedAt - 120000)) continue;
@@ -1571,9 +1584,15 @@ function init(d) {
     dataDir,
     log: d.log,
     initial: () => { const ui = (d.getCfg && d.getCfg() && d.getCfg().ui) || {}; return { name: ui.profileName, avatar: ui.profileAvatar }; },
-    onChanged: v => send('fork:profiles:changed', v)
+    // another account: hours, sessions and Jogados recentemente are read again (slice 3)
+    onChanged: v => { send('fork:profiles:changed', v); send('fork:activityChanged', { profile: v.active }); }
   });
-  profiles.load().catch(e => logf('profiles', 'falhou:', e.message));
+  profiles.load().then(() => send('fork:activityChanged', { profile: profiles.activeId() })).catch(e => logf('profiles', 'falhou:', e.message));
+  if (!resumeHooked) {
+    resumeHooked = true;
+    try { require('electron').powerMonitor.on('resume', () => askWhoPlays('resume')); }
+    catch (e) { logf('profiles', 'aviso de volta da suspensão indisponível:', e.message); }
+  }
   recompManual = createRecompManual({
     dataDir,
     log: d.log,
@@ -1837,6 +1856,7 @@ function wiimoteShouldWait(start) {
 
 module.exports = {
   init,
+  onReopen: () => askWhoPlays('reopen'), // [FORK] Multi conta
   startup,
   stop,
   dispose,

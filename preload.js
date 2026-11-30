@@ -340,6 +340,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     profilesAdd: o => call('fork:profiles:add', o || {}),
     profilesUpdate: o => call('fork:profiles:update', o || {}),
     profilesSwitch: id => call('fork:profiles:switch', { id: String(id || '') }),
+    onProfilesAsk: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:profiles:ask', h); return () => ipcRenderer.removeListener('fork:profiles:ask', h); },
     onProfilesChanged: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:profiles:changed', h); return () => ipcRenderer.removeListener('fork:profiles:changed', h); },
     localOpenFolder: id => call('fork:local:openFolder', { id: String(id || '') }),
     storeGet: o => call('fork:store:get', o || {}),
