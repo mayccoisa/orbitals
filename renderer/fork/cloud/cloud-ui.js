@@ -34,6 +34,9 @@
     }
   }
 
+  // [FORK] DISPOSITIVOS-PLAN
+  const deviceLine = h => { const d = h && h.device, k = { desktop: 'PC', laptop: 'Notebook', handheld: 'Portátil' }[d && d.kind]; return d && d.name ? `<div>Este aparelho: <b>${esc(d.name)}</b>${k ? ' · ' + k : ''}${h.hasKey ? '' : ' · Entre na sua conta para escolher o nome'}</div>` : ''; };
+
   function setBanner(msg, tone = 'info') {
     state.statusMsg = msg;
     state.statusTone = tone;
@@ -137,6 +140,7 @@
               <div style="font-size:12.5px;color:#94a3b8;margin-top:3px">
                 Sincroniza sua biblioteca, tags, conquistas de tempo e saves do Memory Card direto com seu portal na nuvem.
               </div>
+              ${deviceLine(h)}
             </div>
           </div>
 

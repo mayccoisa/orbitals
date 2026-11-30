@@ -381,6 +381,8 @@ function createHubSyncManager({
   getShelves = () => [],
   getCfg = () => ({}),
   getSessions = () => [],
+  isLocalSession = () => true, // [FORK] DISPOSITIVOS-PLAN: only this device's sessions are pushed (D3)
+  getDevice = () => null,
   getHistory = () => ({}),
   isGameRunning = () => false,
   hardwareProbe = null,
@@ -560,10 +562,15 @@ function createHubSyncManager({
       lastSavesSummary: config.lastSavesSummary || null,
       lastSavesError: config.lastSavesError || '',
       importedFromPlaynite: !!config.importedFromPlaynite,
+      device: safeDevice(),
       busyPush,
       busySaves,
       savesPreview
     };
+  }
+
+  function safeDevice() {
+    try { return getDevice() || null; } catch (e) { log('[fork:hub] device read failed:', e.message); return null; }
   }
 
   function emitState() {
@@ -635,7 +642,7 @@ function createHubSyncManager({
     const totalSecById = new Map();
 
     for (const s of rawSessions) {
-      if (!s) continue;
+      if (!s || !isLocalSession(s)) continue;
       const secs = Math.round(Number(s.durationSec || s.seconds || 0));
       if (secs <= 0) continue;
       if (s.id) totalSecById.set(s.id, (totalSecById.get(s.id) || 0) + secs);
@@ -1041,6 +1048,7 @@ function createHubSyncManager({
 
   return {
     getState,
+    getDeviceName: () => String(config.deviceName || ''),
     saveConfig,
     testConnection,
     pushNow,
@@ -1055,6 +1063,7 @@ function createHubSyncManager({
 
 module.exports = {
   createHubSyncManager,
+  probeHardwareSpecs,
   normalizeName,
   fingerprintGame,
   buildDavUrl,

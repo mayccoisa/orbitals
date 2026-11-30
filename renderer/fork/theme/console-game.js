@@ -385,6 +385,18 @@
           return;
         }
         const chart = buildSessionChart(recent, 14);
+        // [FORK] DISPOSITIVOS-PLAN D4: hours per device, only when the game was played on more than one
+        const devs = (d && Array.isArray(d.byDevice)) ? d.byDevice : [];
+        const devicesHtml = devs.length > 1
+          ? `<section class="fkg-act-devices" aria-label="Tempo por aparelho">
+              <h2 class="fkg-act-title">Por aparelho</h2>
+              <div class="fkg-act-dev-list">${devs.map(v => `<span class="fkg-act-dev">
+                <span class="fkg-act-dev-name">${esc(v.name || 'Aparelho')}</span>
+                <span class="fkg-act-dev-val">${esc(fmtDuration(v.totalSec || 0))}</span>
+                <span class="fkg-muted">${esc(String(v.sessions || 0))} ${v.sessions === 1 ? 'sessão' : 'sessões'}</span>
+              </span>`).join('')}</div>
+            </section>`
+          : '';
         const kpis = `<div class="fkg-act-kpis">
           <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('clock')}<span>Tempo total</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.totalSec || 0))}</span></div>
           <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('activity')}<span>Sessões</span></span><span class="fkg-act-kpi-val">${esc(Number(totalSessions).toLocaleString('pt-BR'))}</span></div>
@@ -415,6 +427,7 @@
             <span class="fkg-act-when">
               <span class="fkg-act-date">${ico('calendar')}<span>${esc(fmtDate(start || end) || 'Sessão registrada')}</span></span>
               ${range ? `<span class="fkg-muted fkg-act-range">${esc(range)}</span>` : ''}
+              ${s.deviceName ? `<span class="fkg-muted fkg-act-range">${esc(s.deviceName)}</span>` : ''}
             </span>
             <span class="fkg-act-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span></button></li>`;
         }).join('');
@@ -424,7 +437,7 @@
               <ul class="fkg-act-list">${sessionRows}</ul>
             </section>`
           : '';
-        setPanel('activity', `<div class="fkg-act-wrap">${kpis}${chartHtml}${listHtml}</div>`);
+        setPanel('activity', `<div class="fkg-act-wrap">${kpis}${devicesHtml}${chartHtml}${listHtml}</div>`);
         const actPanelEl = owner.el.querySelector('.fkg-panel');
         if (actPanelEl) {
           actPanelEl.querySelectorAll('[data-act-sess]').forEach(btn => {

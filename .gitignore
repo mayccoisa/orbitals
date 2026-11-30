@@ -64,3 +64,4 @@ title.keys
 # the 3D PC model isn't part of the public source (its origin isn't recorded)
 renderer/models/*.glb
 dev-data/
+dev-dispositivos-data/

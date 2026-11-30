@@ -150,6 +150,12 @@ body.perf-low .fkg-bg { filter: none; opacity: .18; }
 .fkg-act-date { display: inline-flex; align-items: center; gap: calc(8 * var(--fkc-u)); font-weight: 500; color: var(--fkc-ink); }
 .fkg-act-range { font-size: var(--fkc-caption); font-variant-numeric: tabular-nums; }
 .fkg-act-dur { display: inline-flex; align-items: center; gap: calc(6 * var(--fkc-u)); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--fkc-ink); flex: none; }
+/* Tempo por aparelho (DISPOSITIVOS-PLAN D4) */
+.fkg-act-devices { display: flex; flex-direction: column; gap: calc(12 * var(--fkc-u)); }
+.fkg-act-dev-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(220 * var(--fkc-u)), 1fr)); gap: calc(14 * var(--fkc-u)); }
+.fkg-act-dev { background: var(--fkc-surface); border-radius: calc(14 * var(--fkc-u)); padding: calc(16 * var(--fkc-u)) calc(18 * var(--fkc-u)); display: flex; flex-direction: column; gap: calc(4 * var(--fkc-u)); min-width: 0; }
+.fkg-act-dev-name { font-size: var(--fkc-caption); color: var(--fkc-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fkg-act-dev-val { font-size: var(--fkc-h3); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--fkc-ink); }
 .fkg-ach { display: flex; align-items: center; gap: calc(16 * var(--fkc-u)); }
 .fkg-ach-icon { flex: none; width: 56px; height: 56px; border-radius: 10px; background: #23262d; overflow: hidden; display: grid; place-items: center; }
 .fkg-ach-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
