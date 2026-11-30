@@ -43,6 +43,9 @@ function cmpVersion(a, b) {
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
   return 0;
 }
+// the same game under two names: "13.Sentinels.Aegis.Rim-P2P" here, "13-sentinels-aegis-rim-pc" in RecompLauncher
+const KIND_WORD = /^(pc|recomp|recompiled|recompilation|port|native|windows|win64|x64|p2p|xbox|the)$/;
+const gameKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w && !KIND_WORD.test(w)).join('');
 const prettyTitle = base => base.replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim() || base;
 
 // The game's program. A recomp that ships RecompLauncher's own manifest (recomplauncher.json, "start.program") says
@@ -254,10 +257,16 @@ function createRecompManual({ dataDir = '', log = () => {}, onChanged = () => {}
     swaps: () => (swaps || []).map((s, i) => ({ index: i, title: s.title, from: s.fromVersion, to: s.toVersion, at: s.at, undone: !!s.undone, carried: s.carried || [] })).reverse().slice(0, 10),
     entries(existing = []) {
       const taken = new Set((existing || []).map(g => String((g && g.exe) || '').toLowerCase()).filter(Boolean));
-      return games.filter(g => !taken.has(g.exe.toLowerCase())).map(g => ({ ...g }));
+      // a game that RecompLauncher also has shows once, from RecompLauncher (hours, cover and update notice live there)
+      const names = new Set();
+      for (const g of existing || []) {
+        if (!g || g.source !== 'recomp' || g.manual) continue;
+        for (const s of [g.key, g.title, String(g.repo || '').split('/').pop()]) { const k = gameKey(s); if (k.length >= 4) names.add(k); }
+      }
+      return games.filter(g => !taken.has(g.exe.toLowerCase()) && !names.has(gameKey(g.title))).map(g => ({ ...g }));
     },
     info: id => { const g = games.find(x => x.id === id); return g ? { ...g } : null; }
   };
 }
 
-module.exports = { createRecompManual, parseName, cmpVersion, scanRoot, findExe };
+module.exports = { createRecompManual, parseName, cmpVersion, scanRoot, findExe, gameKey };
