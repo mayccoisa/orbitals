@@ -1,0 +1,158 @@
+'use strict';
+// [FORK] Multi conta (docs/MULTI-CONTA-PLAN.md, slice 1): the household's accounts, the active one and the timeline of
+// who was active when. <userData>/profiles.json:
+//   { version: 1, active: 'p1', accounts: [{ id, name, avatar, createdAt }], timeline: [{ id, from, to? }] }
+// The timeline answers "whose is this?" for anything with a time (a capture at 21:10 belongs to whoever was active at
+// 21:10, slice 3). Before the first entry, everything is the first account's (D4: what exists today is the owner's).
+const fsp = require('fs/promises');
+const path = require('path');
+const fsx = require('./util/fsx');
+
+const MAX_ACCOUNTS = 8;
+const MAX_TIMELINE = 5000; // a switch a day for over ten years
+const NAME_MAX = 24;
+const DEFAULT_AVATAR = 'fork/avatars/avatar-01.png';
+// the bundled avatars, or the RetroAchievements picture the profile may already use
+const AVATAR_RE = /^(fork\/avatars\/[\w-]{1,40}\.png|https:\/\/[^\s"'<>\\]{1,400})$/;
+
+const cleanName = s => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+const cleanAvatar = (a, fallback = DEFAULT_AVATAR) => (typeof a === 'string' && AVATAR_RE.test(a.trim()) ? a.trim() : fallback);
+const num = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
+
+// whatever is on disk -> a valid state, or null when nothing usable is there
+function normalize(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.accounts)) return null;
+  const seen = new Set();
+  const accounts = [];
+  for (const a of raw.accounts) {
+    if (!a || typeof a !== 'object' || typeof a.id !== 'string' || !/^p\d{1,4}$/.test(a.id) || seen.has(a.id)) continue;
+    const name = cleanName(a.name);
+    if (!name) continue;
+    seen.add(a.id);
+    accounts.push({ id: a.id, name, avatar: cleanAvatar(a.avatar), createdAt: num(a.createdAt) });
+    if (accounts.length >= MAX_ACCOUNTS) break;
+  }
+  if (!accounts.length) return null;
+  const timeline = (Array.isArray(raw.timeline) ? raw.timeline : [])
+    .filter(t => t && seen.has(t.id) && num(t.from))
+    .map(t => ({ id: t.id, from: num(t.from), ...(num(t.to) ? { to: num(t.to) } : {}) }))
+    .slice(-MAX_TIMELINE);
+  const active = seen.has(raw.active) ? raw.active : accounts[0].id;
+  return { version: 1, active, accounts, timeline };
+}
+
+function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () => ({}), onChanged = () => {} } = {}) {
+  const file = path.join(dataDir, 'profiles.json');
+  let state = null;
+  let loading = null;
+  let writing = Promise.resolve();
+
+  const view = () => ({ active: state.active, accounts: state.accounts.map(a => ({ ...a })) });
+  const save = () => {
+    const snap = JSON.parse(JSON.stringify(state));
+    writing = writing.then(() => fsx.writeJsonAtomic(file, snap, true)).catch(e => log('[fork:profiles] profiles.json não gravado:', e.message));
+    return writing;
+  };
+  const changed = () => { try { onChanged(view()); } catch (e) { log('[fork:profiles] aviso de troca falhou:', e.message); } };
+
+  // D4: the first time, today's name and avatar become account 1
+  function firstState() {
+    let init = {};
+    try { init = initial() || {}; } catch (e) { log('[fork:profiles] perfil atual não lido:', e.message); }
+    const t = now();
+    return { version: 1, active: 'p1', accounts: [{ id: 'p1', name: cleanName(init.name) || 'Jogador 1', avatar: cleanAvatar(init.avatar), createdAt: t }], timeline: [{ id: 'p1', from: t }] };
+  }
+
+  function load() {
+    if (state) return Promise.resolve(state);
+    if (!loading) {
+      loading = (async () => {
+        let text = null;
+        try { text = await fsp.readFile(file, 'utf8'); }
+        catch (e) { if (e.code !== 'ENOENT') log('[fork:profiles] profiles.json não lido:', e.message); }
+        let parsed = null;
+        if (text != null) {
+          try { parsed = normalize(JSON.parse(text)); } catch (e) { log('[fork:profiles] profiles.json ilegível:', e.message); }
+          // a broken file is kept aside, never overwritten in place: the accounts can be recovered by hand
+          if (!parsed) {
+            const aside = `${file}.ilegivel-${now()}`;
+            try { await fsp.rename(file, aside); log('[fork:profiles] arquivo ilegível guardado em', aside); }
+            catch (e) { log('[fork:profiles] não deu para guardar o arquivo ilegível:', e.message); }
+          }
+        }
+        state = parsed || firstState();
+        if (!parsed) await save();
+        return state;
+      })().finally(() => { loading = null; });
+    }
+    return loading;
+  }
+
+  async function list() { await load(); return view(); }
+  async function active() { await load(); return { ...state.accounts.find(a => a.id === state.active) }; }
+
+  async function add({ name, avatar } = {}) {
+    await load();
+    if (state.accounts.length >= MAX_ACCOUNTS) throw new Error(`No máximo ${MAX_ACCOUNTS} contas.`);
+    const taken = new Set(state.accounts.map(a => a.name.toLowerCase()));
+    let n = cleanName(name);
+    // no name given: "Jogador 2", "Jogador 3"... the person renames it in Personalizar perfil
+    if (!n) { let i = state.accounts.length + 1; while (taken.has(`jogador ${i}`)) i++; n = `Jogador ${i}`; }
+    if (taken.has(n.toLowerCase())) throw new Error('Já existe uma conta com esse nome.');
+    const next = Math.max(...state.accounts.map(a => Number(a.id.slice(1)))) + 1;
+    // a different avatar from the others, so the cards don't look alike
+    const used = new Set(state.accounts.map(a => a.avatar));
+    let av = cleanAvatar(avatar, '');
+    for (let i = 2; !av && i <= 62; i++) { const c = `fork/avatars/avatar-${String(i).padStart(2, '0')}.png`; if (!used.has(c)) av = c; }
+    const acc = { id: `p${next}`, name: n, avatar: av || DEFAULT_AVATAR, createdAt: now() };
+    state.accounts.push(acc);
+    await save();
+    changed();
+    return { ...acc };
+  }
+
+  async function update(id, patch = {}) {
+    await load();
+    const acc = state.accounts.find(a => a.id === id);
+    if (!acc) throw new Error('Conta não encontrada.');
+    if (patch.name != null) {
+      const n = cleanName(patch.name);
+      if (!n) throw new Error('O nome não pode ficar vazio.');
+      if (state.accounts.some(a => a !== acc && a.name.toLowerCase() === n.toLowerCase())) throw new Error('Já existe uma conta com esse nome.');
+      acc.name = n;
+    }
+    if (patch.avatar != null) acc.avatar = cleanAvatar(patch.avatar, acc.avatar);
+    await save();
+    changed();
+    return { ...acc };
+  }
+
+  async function switchTo(id) {
+    await load();
+    if (!state.accounts.some(a => a.id === id)) throw new Error('Conta não encontrada.');
+    if (state.active === id) return view();
+    const t = now();
+    const open = state.timeline.length ? state.timeline[state.timeline.length - 1] : null;
+    if (open && !open.to) open.to = t;
+    state.timeline.push({ id, from: t });
+    if (state.timeline.length > MAX_TIMELINE) state.timeline.splice(0, state.timeline.length - MAX_TIMELINE);
+    state.active = id;
+    await save();
+    log('[fork:profiles] conta ativa:', id);
+    changed();
+    return view();
+  }
+
+  // whose was the moment ts (ms): synchronous, from memory, for slice 3; before load() it's the first account's
+  function whoAt(ts) {
+    if (!state) return 'p1';
+    // the last switch at or before ts; a gap with the app closed stays with whoever was active last
+    const t = Number(ts) || 0;
+    for (let i = state.timeline.length - 1; i >= 0; i--) if (t >= state.timeline[i].from) return state.timeline[i].id;
+    return state.accounts[0].id;
+  }
+
+  return { load, list, active, add, update, switchTo, whoAt, flush: () => writing, file };
+}
+
+module.exports = { createProfiles, normalize, cleanName, MAX_ACCOUNTS };

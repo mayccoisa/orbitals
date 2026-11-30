@@ -132,6 +132,16 @@
         }
       }
     } catch {}
+    // [FORK] Multi conta: the name and avatar belong to the active account
+    try {
+      const f = bs && bs.fork;
+      if (f && f.profilesList && f.profilesUpdate) {
+        const l = await f.profilesList();
+        const name = patch.profileName != null && String(patch.profileName).trim() ? { name: patch.profileName } : {};
+        const avatar = patch.profileAvatar != null ? { avatar: patch.profileAvatar } : {};
+        if (name.name || avatar.avatar) await f.profilesUpdate({ id: l.active, ...name, ...avatar });
+      }
+    } catch (e) { console.warn('[fork:contas] conta não atualizada:', e.message); }
     if (patch.profileAvatar != null && st && st.shell && st.shell.syncAvatar) st.shell.syncAvatar();
   }
 

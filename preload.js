@@ -336,6 +336,11 @@ contextBridge.exposeInMainWorld('boxshelf', {
     recompRemoveDir: dir => call('fork:recomp:removeDir', { dir: String(dir || '') }),
     recompApplyManual: id => call('fork:recomp:applyManual', { id: String(id || '') }),
     recompUndoManual: index => call('fork:recomp:undoManual', { index: Number(index) }),
+    profilesList: () => call('fork:profiles:list'), // [FORK] Multi conta
+    profilesAdd: o => call('fork:profiles:add', o || {}),
+    profilesUpdate: o => call('fork:profiles:update', o || {}),
+    profilesSwitch: id => call('fork:profiles:switch', { id: String(id || '') }),
+    onProfilesChanged: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:profiles:changed', h); return () => ipcRenderer.removeListener('fork:profiles:changed', h); },
     localOpenFolder: id => call('fork:local:openFolder', { id: String(id || '') }),
     storeGet: o => call('fork:store:get', o || {}),
     storeSetConfig: patch => call('fork:store:setConfig', patch || {}),
