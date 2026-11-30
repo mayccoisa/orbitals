@@ -418,16 +418,21 @@ function byPlatform() {
 // on the owner's PC, REANIMAL among them (28/11/2026). Once the library is known, each one is moved to the library
 // game with the same title, preferring the same system, then a store shelf over "Jogos Locais". A title that
 // still matches two different games is left alone.
+// (1.13) Also a session whose game moved (a ROM put into a subfolder: its id is the old path, 8 sessions of Mario
+// Party Superstars on 30/11/2026): when its id is no longer in the library, it goes to the one game of the same title
+// on the same system. Stricter than the Playnite case: never across systems.
 const { titleKey } = require('./util/game-identity');
 const PC_SHELF = id => id === 'pc' || id === 'local' || id === 'custom' || id === 'recomp' || /^pc-/.test(id);
 
 function relinkOrphans(shelves = []) {
   const byKey = new Map();
+  const known = new Set();
   for (const sh of shelves || []) {
     const shelfId = String((sh && sh.id) || '');
     if (!shelfId || shelfId === 'home' || shelfId === 'all') continue;
     const systemId = PC_SHELF(shelfId) ? 'pc' : shelfId.toLowerCase();
     for (const g of (sh && sh.games) || []) {
+      if (g && g.id) known.add(String(g.id));
       const key = g && g.id && titleKey(g.title);
       if (!key) continue;
       if (!byKey.has(key)) byKey.set(key, []);
@@ -439,10 +444,11 @@ function relinkOrphans(shelves = []) {
   const s = load();
   let relinked = 0;
   for (const x of s.sessions) {
-    if (!x.id.startsWith('playnite:')) continue;
+    const fromPlaynite = x.id.startsWith('playnite:');
+    if (!fromPlaynite && known.has(x.id)) continue; // its game is in the library: nothing to do
     let cands = byKey.get(titleKey(x.title)) || [];
     const sameSys = cands.filter(c => c.systemId === x.systemId);
-    if (sameSys.length) cands = sameSys;
+    if (sameSys.length || !fromPlaynite) cands = sameSys;
     if (new Set(cands.map(c => c.id)).size > 1) cands = cands.filter(c => !c.local);
     const ids = new Set(cands.map(c => c.id));
     if (ids.size !== 1) continue;
@@ -453,7 +459,7 @@ function relinkOrphans(shelves = []) {
     relinked++;
   }
   if (relinked) {
-    log('activity: re-linked', relinked, 'Playnite sessions to library games');
+    log('activity: re-linked', relinked, 'orphan sessions to library games');
     save();
   }
   return { relinked };

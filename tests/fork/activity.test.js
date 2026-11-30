@@ -89,6 +89,30 @@ test('activity: seeds from legacy history, records unlimited sessions, and aggre
   }
 });
 
+test('activity: a session whose game moved (old path id) goes to the one same-title game on the same system', () => {
+  const dir = mkTempDir();
+  try {
+    activity.init({ userDataDir: dir });
+    const s = (id, title, systemId, startedAt) => ({ id, title, systemId, startedAt, durationSec: 1800, source: 'playnite-ga' });
+    activity.mergeSessions([
+      s('sw:G:\Switch\Games\Mario Party Superstars [01006FE013472000][v0].nsp', 'Mario Party Superstars', 'sw', 1771075289822),
+      s('sw:G:\Switch\Games\Mario Party Superstars [01006FE013472000][v0].nsp', 'Mario Party Superstars', 'sw', 1771263588004),
+      s('pc:old-tetris', 'Tetris', 'pc', 1771300000000), // same title only on another system: left alone
+      s('sw:still-here', 'Zelda', 'sw', 1771400000000)
+    ]);
+    const shelves = [
+      { id: 'sw', games: [{ id: 'sw:G:\Switch\Games\Mario Party Superstars\Mario Party Superstars [01006FE013472000][v0].nsp', title: 'Mario Party Superstars' }, { id: 'sw:still-here', title: 'Zelda' }, { id: 'sw:zelda2', title: 'Zelda' }] },
+      { id: 'gb', games: [{ id: 'gb:tetris', title: 'Tetris' }] }
+    ];
+    assert.deepEqual(activity.relinkOrphans(shelves), { relinked: 2 });
+    assert.equal(activity.byGame(shelves[0].games[0].id).totalSec, 3600);
+    assert.equal(activity.byGame('pc:old-tetris').totalSec, 1800);
+    assert.equal(activity.byGame('sw:still-here').totalSec, 1800); // its game is in the library: untouched
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('activity: Playnite sessions of a game added later are re-linked to the library game by title', () => {
   const dir = mkTempDir();
   try {
