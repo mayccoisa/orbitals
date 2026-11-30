@@ -5591,11 +5591,6 @@ body.fk-game-running .fk-bg img {
   opacity: 0.52;
   cursor: default;
 }
-/* [FORK] Configurações → Recompilações: rows that only inform (full contrast, not a button) */
-.cb-row.rc-info { cursor: default; }
-.cb-row.rc-info:hover { background: #22262e; border-color: rgba(255, 255, 255, 0.05); box-shadow: none; }
-.cb-row.rc-banner.is-ok { border-color: rgba(94, 234, 212, 0.45); }
-.cb-row.rc-banner.is-err { border-color: rgba(248, 113, 113, 0.55); }
 
 .cb-row-txt {
   display: flex;
