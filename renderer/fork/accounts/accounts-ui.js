@@ -97,6 +97,7 @@ window.FORK_ACCOUNTS = (() => {
     try { list = await f.profilesList(); } catch (e) { console.warn('[fork:contas] lista de contas falhou:', e.message); return false; }
     remember(list);
     if (opts.boot && list.accounts.length < 2) return false; // one account: nothing to ask at start
+    if (opts.boot && window.FORK_ACCOUNT_CHOSEN) return false; // [FORK] Onboarding: the person who just set it up is playing
     if (back && back.isConnected) close();
     css();
     back = window.FORK_MODAL.open({ className: 'fk-acc-backdrop', ariaLabel: 'Quem vai jogar?', html: render(list, opts), onClose: () => { back = null; } });

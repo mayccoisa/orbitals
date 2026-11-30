@@ -25,6 +25,7 @@ const { createLocalLibraryManager } = require('./local-library');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createRecompManual } = require('./recomp-manual');
 const { createProfiles } = require('./profiles');
+const { createOnboarding } = require('./onboarding');
 const { createStoreManager } = require('./store');
 const { createSystemGuideManager } = require('./system-guide');
 const { createAutoUpdaterManager } = require('./auto-updater');
@@ -55,6 +56,7 @@ let localLib = null;
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
+let onboarding = null; // Onboarding (docs/ONBOARDING-PLAN.md): the step where the first setup stopped
 let profiles = null; // Multi conta (docs/MULTI-CONTA-PLAN.md): the accounts and who is active
 let resumeHooked = false;
 // D3: opening the app again while it runs, or the PC waking up, asks "Quem vai jogar?" (the screen itself skips a
@@ -1021,6 +1023,10 @@ function registerIpc() {
     if (sessionActive || (deps.isGameRunning && deps.isGameRunning())) throw new Error('Feche o jogo antes de trocar de conta.');
     return profiles.switchTo(str(obj(o).id, 12));
   });
+  // [FORK] Onboarding (docs/ONBOARDING-PLAN.md): whether to show it, the step it is on, and the end
+  handle('fork:onboarding:status', () => { const cfg = deps.getCfg && deps.getCfg(); return onboarding.status({ setupDone: !!(cfg && cfg.setupDone) }); });
+  handle('fork:onboarding:step', o => onboarding.setStep(str(obj(o).step, 20)));
+  handle('fork:onboarding:finish', () => onboarding.finish());
   handle('fork:local:relink', o => localLib.relinkGames(Array.isArray(obj(o).items) ? o.items : []));
   handle('fork:local:openFolder', async o => {
     const g = deps.pcgames.byId(str(obj(o).id));
@@ -1620,6 +1626,7 @@ function init(d) {
     try { require('electron').powerMonitor.on('resume', () => askWhoPlays('resume')); }
     catch (e) { logf('profiles', 'aviso de volta da suspensão indisponível:', e.message); }
   }
+  onboarding = createOnboarding({ dataDir, log: d.log });
   recompManual = createRecompManual({
     dataDir,
     log: d.log,

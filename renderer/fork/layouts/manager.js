@@ -1369,8 +1369,19 @@ window.FORK_HUB = (() => {
     return false;
   }
 
+  // [FORK] Onboarding: loads its screen only when there is one to show; true = it took the screen
+  let onbLoad = null;
+  async function startOnboarding() {
+    const f = forkApi(), st = f && f.onboardingStatus ? await f.onboardingStatus() : null;
+    if (!st || !st.show) return false;
+    onbLoad = onbLoad || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fork/onboarding/onboarding-ui.js'; s.onload = ok; s.onerror = () => { onbLoad = null; no(new Error('onboarding-ui.js não carregou')); }; document.head.appendChild(s); });
+    await onbLoad;
+    return window.FORK_ONBOARDING.open(st);
+  }
+
   return {
     LAYOUTS,
+    startOnboarding,
     init,
     isOpen,
     getLayout: () => activeMode,
