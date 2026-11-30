@@ -1287,6 +1287,8 @@
             sub: 'Conquistas e saves',
             onChoose: () => close('profile')
           },
+          // [FORK] Multi conta: an open game belongs to whoever started it, so no switching during one
+          ...(info.inGame ? [] : [{ id: 'account-switch', icon: 'user', label: 'Trocar conta', sub: 'Quem vai jogar?', onChoose: () => close('switch-account') }]),
           {
             id: 'bt-quick-home',
             icon: sys.bluetooth.enabled ? 'bt' : 'btOff',

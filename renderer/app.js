@@ -4053,6 +4053,7 @@ api.onShelfMenu&&api.onShelfMenu(d=>{
   if(a==="theme-toggle"){if(window.FORK_HUB&&FORK_HUB.toggleTheme)FORK_HUB.toggleTheme();return} // [FORK] tema Padrão/Console pelo Guia
   if(a==="profile"||a==="profile-captures"){if(window.FORK_HUB&&FORK_HUB.openProfile)FORK_HUB.openProfile(a==="profile"?"":"captures");return} // [FORK] Ver perfil / Ver capturas
   if(a==="captures"){if(window.FORK_HUB)FORK_HUB.openTool("captures");return} // [FORK]
+  if(a==="switch-account"){if(window.FORK_ACCOUNTS_OPEN)FORK_ACCOUNTS_OPEN();return} // [FORK] Multi conta
   if(a==="activity"){if(window.FORK_HUB)FORK_HUB.openTool("activity");return} // [FORK]
   if(a==="check-updates"){if(window.FORK_UPDATER)window.FORK_UPDATER.openModal({checkNow:true});return} // [FORK]
   if(a==="steam-downloads"){if(window.FORK_STEAM_DOWNLOADS)window.FORK_STEAM_DOWNLOADS.openModal();return} // [FORK]

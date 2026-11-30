@@ -24,6 +24,7 @@ const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createRecompManual } = require('./recomp-manual');
+const { createProfiles } = require('./profiles');
 const { createStoreManager } = require('./store');
 const { createSystemGuideManager } = require('./system-guide');
 const { createAutoUpdaterManager } = require('./auto-updater');
@@ -53,6 +54,7 @@ let localLib = null;
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
+let profiles = null; // Multi conta (docs/MULTI-CONTA-PLAN.md): the accounts and who is active
 // "new version" notices for both kinds of recomp: one per version, several at once become one
 function recompNotify(ev) {
   if (!notifications) return;
@@ -969,6 +971,15 @@ function registerIpc() {
   // "Extrair e trocar" / "Desfazer": the game by id and the swap by index; every path comes from main's own scan
   handle('fork:recomp:applyManual', o => recompManual.apply(str(obj(o).id, 200)));
   handle('fork:recomp:undoManual', o => recompManual.undo(Number(obj(o).index)));
+  // [FORK] Multi conta: accounts and switching (slice 1). Ids and names are checked again in profiles.js.
+  handle('fork:profiles:list', () => profiles.list());
+  handle('fork:profiles:add', o => profiles.add({ name: str(obj(o).name, 60), avatar: str(obj(o).avatar, 500) }));
+  handle('fork:profiles:update', o => profiles.update(str(obj(o).id, 12), { ...(obj(o).name != null ? { name: str(obj(o).name, 60) } : {}), ...(obj(o).avatar != null ? { avatar: str(obj(o).avatar, 500) } : {}) }));
+  handle('fork:profiles:switch', o => {
+    // the session being played belongs to whoever started it: no switching with a game open
+    if (sessionActive || (deps.isGameRunning && deps.isGameRunning())) throw new Error('Feche o jogo antes de trocar de conta.');
+    return profiles.switchTo(str(obj(o).id, 12));
+  });
   handle('fork:local:relink', o => localLib.relinkGames(Array.isArray(obj(o).items) ? o.items : []));
   handle('fork:local:openFolder', async o => {
     const g = deps.pcgames.byId(str(obj(o).id));
@@ -1546,6 +1557,13 @@ function init(d) {
     },
     notify: recompNotify
   });
+  profiles = createProfiles({
+    dataDir,
+    log: d.log,
+    initial: () => { const ui = (d.getCfg && d.getCfg() && d.getCfg().ui) || {}; return { name: ui.profileName, avatar: ui.profileAvatar }; },
+    onChanged: v => send('fork:profiles:changed', v)
+  });
+  profiles.load().catch(e => logf('profiles', 'falhou:', e.message));
   recompManual = createRecompManual({
     dataDir,
     log: d.log,

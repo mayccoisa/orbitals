@@ -1158,6 +1158,7 @@ window.FORK_HUB = (() => {
       .then(() => add('script', { src: 'fork/theme/console-news.js' }))
       .then(() => add('script', { src: 'fork/theme/console-store.js' }))
       .then(() => add('script', { src: 'fork/theme/console-launch.js' }))
+      .then(() => add('script', { src: 'fork/accounts/accounts-ui.js' })) // [FORK] Multi conta
       .then(() => add('script', { src: 'fork/theme/console.js' }))
       .catch(err => { consoleLoad = null; console.warn('[fork:theme] tema Console não carregou:', err.message); throw err; });
     return consoleLoad;

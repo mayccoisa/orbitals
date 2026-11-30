@@ -26,7 +26,7 @@ test('tema: Configurações, Guia e ponte gravam ui.forkTheme pelo mesmo caminho
   assert.match(read('renderer/settings.js'), /const rows=\[take\("shelf","Tema"\),\.\.\.all\("display"/, 'o seletor fica diretamente em Exibição & Visual');
   assert.match(read('renderer/app.js'), /saveForkTheme:m=>\{[^\n]*cfgInfo\.config\.ui\.forkTheme=m;api\.saveConfig/);
   assert.match(read('renderer/app.js'), /a==="theme-toggle"/);
-  assert.match(read('main.js'), /'theme-toggle', 'profile', 'profile-captures'\]/);
+  assert.match(read('main.js'), /'theme-toggle', 'profile', 'profile-captures', 'switch-account'\]/);
   const home = read('renderer/home.js');
   for (const id of ["close('profile')", "close('profile-captures')", "label: 'Ver perfil'", "label: 'Ver capturas'"]) assert.ok(home.includes(id), id);
 });
@@ -99,7 +99,7 @@ test('Padrão: nada do motor de foco é carregado; Console carrega só os arquiv
 
   const c = loadManager();
   await c.hub.setTheme('console', false);
-  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-notifications.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/theme/console.js']);
+  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-notifications.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/accounts/accounts-ui.js', 'fork/theme/console.js']);
 });
 
 test('Console: nenhum módulo do tema lê o controle ou o teclado por fora do roteador', () => {

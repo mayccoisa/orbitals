@@ -316,6 +316,10 @@
     if (img) img.addEventListener('error', () => { btn.innerHTML = ICON.user; }, { once: true });
   }
 
+  let accountsAsked = false; // [FORK] Multi conta: "Quem vai jogar?" (fork/accounts/accounts-ui.js)
+  const openAccounts = (o = {}) => root.FORK_ACCOUNTS && root.FORK_ACCOUNTS.openPicker({ ...o, getConfig: () => ctx && ctx.getConfig && ctx.getConfig(), onSwitched: (a, r) => { syncAvatar(); if (r && r.added) openProfile(); else setSection(section); } });
+  root.FORK_ACCOUNTS_OPEN = openAccounts;
+
   function tabsHtml() {
     return `<nav class="fkc-tabs" aria-label="Perfil" hidden>${glyph('lt')}${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="bar" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba;lbrb:Trocar de seção;back:Início">${t.icon}<span>${t.label}</span></button>`).join('')}${glyph('rt')}</nav>`;
   }
@@ -764,6 +768,7 @@
     if (root.FORK_NOTIFICATIONS) root.FORK_NOTIFICATIONS.updateBadges();
     if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.syncToolbarButtons();
     if (root.FORK_MUSIC_HUB) root.FORK_MUSIC_HUB.syncToolbarButtons();
+    if (!accountsAsked) { accountsAsked = true; openAccounts({ boot: true }); } // once per run, not on every theme switch
   }
 
   function unmount() {

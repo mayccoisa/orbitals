@@ -1,0 +1,112 @@
+'use strict';
+// [FORK] Multi conta (docs/MULTI-CONTA-PLAN.md, slice 1): "Quem vai jogar?". Loaded on first use by the Console theme
+// (console.js, FORK_ACCOUNTS_OPEN): at start, when the house has two or more accounts, and from Trocar conta in the Guia.
+// The active account's name and avatar are mirrored into ui.profileName / ui.profileAvatar, which the profile page,
+// the avatar in the top bar and the rest of the Console already read.
+window.FORK_ACCOUNTS = (() => {
+  const esc = window.FORK_ESC;
+  const api = () => (window.boxshelf && window.boxshelf.fork) || null;
+  const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  let back = null;
+  let busy = false;
+
+  function css() {
+    if (document.getElementById('fkAccountsCss')) return;
+    const st = document.createElement('style');
+    st.id = 'fkAccountsCss';
+    st.textContent = `
+.fk-acc-backdrop { z-index: 9800; background: rgba(9, 10, 13, .94); display: grid; place-items: center; }
+.fk-acc { font-family: var(--fkc-font, "Segoe UI", system-ui, sans-serif); color: #f3efe8; text-align: center; padding: 24px; max-width: 100vw; }
+.fk-acc h2 { font-size: clamp(28px, 2.6vw, 52px); font-weight: 600; margin: 0 0 8px; letter-spacing: -.01em; }
+.fk-acc p { font-size: clamp(14px, 1.05vw, 20px); color: #b9b4ab; margin: 0 0 clamp(24px, 3vw, 56px); }
+.fk-acc-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(16px, 1.6vw, 32px); }
+.fk-acc-card { width: clamp(150px, 11vw, 220px); padding: clamp(14px, 1.1vw, 22px); border-radius: 18px; border: 1px solid rgba(243, 239, 232, .14);
+  background: #17191e; color: #f3efe8; font: inherit; cursor: pointer; display: grid; justify-items: center; gap: 14px; transition: background .12s, color .12s; }
+.fk-acc-card img, .fk-acc-plus { width: clamp(96px, 7.4vw, 148px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; background: #23262e; }
+.fk-acc-plus { display: grid; place-items: center; color: #b9b4ab; }
+.fk-acc-plus svg { width: 42%; height: 42%; }
+.fk-acc-name { font-size: clamp(15px, 1.15vw, 22px); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fk-acc-tag { font-size: clamp(11px, .8vw, 15px); color: #b9b4ab; min-height: 1.3em; }
+.fk-acc-card:hover, .fk-acc-card.fx-focus, .fk-acc-card.fk-pad-focus { background: #f3efe8; color: #14151a; border-color: transparent; outline: none; }
+.fk-acc-card:hover .fk-acc-tag, .fk-acc-card.fx-focus .fk-acc-tag, .fk-acc-card.fk-pad-focus .fk-acc-tag { color: #4a4a4a; }
+.fk-acc-msg { margin-top: 24px; min-height: 1.4em; font-size: clamp(13px, 1vw, 18px); color: #ffb4a8; }
+.fk-acc[aria-busy="true"] .fk-acc-card { opacity: .6; }`;
+    document.head.appendChild(st);
+  }
+
+  // the Console reads the profile from the config it keeps in memory and from config.json: both get the account
+  async function mirror(acc, getConfig) {
+    const cached = getConfig ? getConfig() : null;
+    if (cached) { cached.ui = cached.ui || {}; cached.ui.profileName = acc.name; cached.ui.profileAvatar = acc.avatar; }
+    const bs = window.boxshelf;
+    if (!bs || !bs.getConfig || !bs.saveConfig) return;
+    const res = await bs.getConfig();
+    if (!res || !res.config) return;
+    res.config.ui = res.config.ui || {};
+    res.config.ui.profileName = acc.name;
+    res.config.ui.profileAvatar = acc.avatar;
+    await bs.saveConfig(res.config);
+  }
+
+  function close() { if (back) back._fkClose(); }
+
+  function render(list, opts) {
+    const cards = list.accounts.map(a => `
+      <button type="button" class="fk-acc-card" data-acc="${esc(a.id)}" data-fx data-fx-group="accounts" data-fx-id="acc-${esc(a.id)}"${a.id === list.active ? ' data-fx-default' : ''} data-fx-hints="ok:Jogar com esta conta;back:${opts.boot ? 'Continuar' : 'Fechar'}">
+        <img src="${esc(a.avatar)}" alt="" decoding="async">
+        <span class="fk-acc-name">${esc(a.name)}</span>
+        <span class="fk-acc-tag">${a.id === list.active ? 'Conta atual' : ''}</span>
+      </button>`).join('');
+    const add = list.accounts.length < 8 ? `
+      <button type="button" class="fk-acc-card" data-acc-add data-fx data-fx-group="accounts" data-fx-id="acc-add" data-fx-hints="ok:Adicionar conta;back:${opts.boot ? 'Continuar' : 'Fechar'}">
+        <span class="fk-acc-plus">${PLUS}</span>
+        <span class="fk-acc-name">Adicionar conta</span>
+        <span class="fk-acc-tag">Nome e avatar no perfil</span>
+      </button>` : '';
+    return `<section class="fk-acc" role="document"><h2>Quem vai jogar?</h2><p>Os jogos são de todos. Horas, capturas, saves e favoritos ficam em cada conta.</p><div class="fk-acc-grid">${cards}${add}</div><div class="fk-acc-msg" role="status"></div></section>`;
+  }
+
+  async function openPicker(opts = {}) {
+    const f = api();
+    if (!f || !f.profilesList || !window.FORK_MODAL) return false;
+    let list;
+    try { list = await f.profilesList(); } catch (e) { console.warn('[fork:contas] lista de contas falhou:', e.message); return false; }
+    if (opts.boot && list.accounts.length < 2) return false; // one account: nothing to ask at start
+    if (back && back.isConnected) close();
+    css();
+    back = window.FORK_MODAL.open({ className: 'fk-acc-backdrop', ariaLabel: 'Quem vai jogar?', html: render(list, opts), onClose: () => { back = null; } });
+    const box = back.querySelector('.fk-acc');
+    const msg = back.querySelector('.fk-acc-msg');
+    const say = t => { if (msg) msg.textContent = t || ''; };
+    const run = async fn => {
+      if (busy) return;
+      busy = true; box.setAttribute('aria-busy', 'true'); say('');
+      try { await fn(); } catch (e) { say(e.message || 'Não deu para trocar de conta.'); console.warn('[fork:contas]', e.message); }
+      finally { busy = false; if (box.isConnected) box.removeAttribute('aria-busy'); }
+    };
+    back.querySelectorAll('[data-acc]').forEach(b => b.addEventListener('click', () => run(async () => {
+      const id = b.getAttribute('data-acc');
+      const v = await f.profilesSwitch(id);
+      const acc = v.accounts.find(a => a.id === v.active);
+      if (acc) await mirror(acc, opts.getConfig);
+      close();
+      if (opts.onSwitched) opts.onSwitched(acc);
+    })));
+    const addBtn = back.querySelector('[data-acc-add]');
+    if (addBtn) addBtn.addEventListener('click', () => run(async () => {
+      const acc = await f.profilesAdd({});
+      await f.profilesSwitch(acc.id);
+      await mirror(acc, opts.getConfig);
+      close();
+      // the new account is named in Personalizar perfil, where the name and avatar already are edited
+      if (opts.onSwitched) opts.onSwitched(acc, { added: true });
+    }));
+    // focus starts on the current account (ensureInitialFocus keeps a card that already has the focus class)
+    const cur = back.querySelector('.fk-acc-card[data-fx-default]');
+    if (cur) cur.classList.add('fk-pad-focus');
+    if (window.FORK_HUB && typeof window.FORK_HUB.ensureInitialFocus === 'function') window.FORK_HUB.ensureInitialFocus(back);
+    return true;
+  }
+
+  return { openPicker, close, _mirror: mirror };
+})();
