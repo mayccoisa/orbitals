@@ -965,6 +965,33 @@ function registerIpc() {
   handle('fork:local:removeGames', o => localLib.removeGames(Array.isArray(obj(o).ids) ? o.ids : []));
   handle('fork:local:searchLost', () => localLib.searchLostGames());
   // Recompilações: "Atualizar" / "Configurar no RecompLauncher" open RecompLauncher itself (found by main, never a path from the screen)
+  // [FORK] Modo Desktop (docs/MODO-DESKTOP-PLAN.md): Console = tela cheia; Desktop = janela com a barra do Windows,
+  // no tamanho e lugar da última vez (<userData>/desktop-window.json), maximizada na primeira
+  handle('fork:mode:window', async o => {
+    const w = deps.getWin();
+    if (!w || w.isDestroyed()) return false;
+    const file = path.join(deps.app.getPath('userData'), 'desktop-window.json');
+    if (str(obj(o).mode, 12) === 'console') {
+      if (!w.isFullScreen()) {
+        if (!w.isMinimized()) await fsx.writeJsonAtomic(file, { bounds: w.getBounds(), maximized: w.isMaximized() }).catch(e => logf('modo: janela não guardada:', e.message));
+        if (w.isMaximized()) w.unmaximize(); // maximized, Windows ignores the full-screen request (as in app:winMode)
+        w.setFullScreen(true);
+      }
+      return w.isFullScreen();
+    }
+    const saved = await fsx.readJson(file, null);
+    if (w.isFullScreen()) {
+      w.setFullScreen(false);
+      await new Promise(r => { const t = setTimeout(r, 800); w.once('leave-full-screen', () => { clearTimeout(t); setTimeout(r, 50); }); });
+    }
+    const b = saved && saved.bounds;
+    let ok = b && [b.x, b.y, b.width, b.height].every(Number.isFinite) && b.width >= 640 && b.height >= 400;
+    // a monitor that is gone: the saved place would be off screen
+    if (ok) { try { const a = require('electron').screen.getDisplayMatching(b).workArea; ok = b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 20 && b.y < a.y + a.height - 80; } catch (e) { logf('modo: tela não conferida:', e.message); } }
+    if (ok && !saved.maximized) { if (w.isMaximized()) w.unmaximize(); w.setBounds(b); } else w.maximize();
+    w.show(); w.focus();
+    return false;
+  });
   handle('fork:recomp:openLauncher', () => (recomp ? recomp.openLauncher() : { ok: false, error: 'indisponível' }));
   // Configurações → Recompilações: RecompLauncher's state, the manual folders, the swaps done
   handle('fork:recomp:state', async () => {

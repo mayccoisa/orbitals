@@ -567,7 +567,7 @@ test('input-isolation: Guide overlay and modals never leak held A/Enter presses 
     getShelves: () => [],
     playSfx: () => {}
   };
-  sandbox.window.FORK_LAYOUT_PLATFORM_HUB = {
+  sandbox.window.FORK_LAYOUT_RECOMP_HUB = {
     mount: () => {},
     unmount: () => {},
     handleAction: act => { layoutActions.push(act); return true; },
@@ -576,7 +576,7 @@ test('input-isolation: Guide overlay and modals never leak held A/Enter presses 
 
   vm.runInNewContext(mgrSrc, sandbox);
   const FORK_HUB = sandbox.window.FORK_HUB;
-  FORK_HUB.setLayout('platform-hub', false);
+  FORK_HUB.setLayout('recomp-hub', false);
 
   const makePad = aPressed => ({
     buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 0 ? !!aPressed : false })),

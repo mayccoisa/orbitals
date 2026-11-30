@@ -11,27 +11,6 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 ## Tema Padrão
 
-### Hub no topo · Hub
-
-| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
-|---|---|---|---|---|
-| `pad-hub-abre` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | nenhuma | layout ativo; hub aberto | |
-| `pad-hub-guia` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | Home (Guia) | Guia aberto | |
-| `pad-hub-tema-ida-volta` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `FORK_HUB.toggleTheme()` | volta ao Padrão; mesmo layout; hub reaberto | Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. |
-| `pad-hub-l-seletor` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | l (L (teclado)) | seletor de layout aberto | |
-
-### Hub no topo · Hub com camada
-
-| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
-|---|---|---|---|---|
-| `pad-hub-modal-isola` | preparo por API: `FORK_HUB.setLayout('platform-hub')`, preparo por API: `window.__foco=[...document.querySelector…`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…` | ArrowRight (D-pad direita), ArrowDown (D-pad baixo) | havia foco de pad antes da camada; foco de baixo parado; camada aberta | O foco do pad no Padrão é a classe selected (card, item) e active (aba); a asserção exige que exista antes da camada, senão compara vazio com vazio. Os pontos do carrossel de destaque ([data-hdot]) giram sozinhos e ficam fora da comparação. |
-
-### Hub no topo · Duas camadas
-
-| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
-|---|---|---|---|---|
-| `pad-hub-b-fecha-so-topo` | preparo por API: `FORK_HUB.setLayout('platform-hub')`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…` | Escape (B) | sobra uma camada; hub segue aberto | |
-
 ### Menu lateral · Hub
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
@@ -52,11 +31,17 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 |---|---|---|---|---|
 | `pad-lateral-b-fecha-so-topo` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…` | Escape (B) | sobra uma camada; hub segue aberto | |
 
+### Hub no topo · Hub
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-hub-l-seletor` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | l (L (teclado)) | seletor de layout aberto | O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop. |
+
 ### Hub no topo · Seletor de layout
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `pad-hub-b-fecha-seletor` | preparo por API: `FORK_HUB.setLayout('platform-hub')`, l (L (teclado)) | Escape (B) | B fecha o seletor; hub continua aberto | |
+| `pad-hub-b-fecha-seletor` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, l (L (teclado)) | Escape (B) | B fecha o seletor; hub continua aberto | O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop. |
 
 ### Prateleira 3D · Prateleira 3D
 
@@ -68,7 +53,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `pad-tema-corrida` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | preparo por API: `(FORK_HUB.setTheme('console', false), FO…` | vale o último tema pedido (Padrão); casca do Console desmontada | Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca. |
+| `pad-tema-corrida` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `(FORK_HUB.setTheme('console', false), FO…` | vale o último tema pedido (Padrão); casca do Console desmontada | Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca. O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop. |
 
 ## Tema Console
 
