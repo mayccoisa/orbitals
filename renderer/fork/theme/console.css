@@ -195,7 +195,7 @@
 .fkh-row { display: flex; align-items: flex-end; gap: calc(20 * var(--fkc-u)); overflow-x: auto; scrollbar-width: none;
   padding: calc(12 * var(--fkc-u)) var(--fkc-gutter); scroll-padding-inline: var(--fkc-gutter); }
 .fkh-row::-webkit-scrollbar { display: none; }
-.fkh-tile { --s: calc(232 * var(--fkc-u)); appearance: none; border: 0; padding: 0; cursor: pointer; flex: 0 0 auto; position: relative;
+.fkh-tile { --s: calc(280 * var(--fkc-u)); /* da altura dos cards de Notícias (dono, 30/11/2026) */ appearance: none; border: 0; padding: 0; cursor: pointer; flex: 0 0 auto; position: relative;
   width: var(--s); height: var(--s); min-width: 96px; min-height: 96px; border-radius: calc(18 * var(--fkc-u)); overflow: hidden;
   background: var(--fkc-surface); color: var(--fkc-ink); font-family: inherit; font-size: var(--fkc-body); font-weight: 500; line-height: 1.2; }
 .fkh-tile > img { width: 100%; height: 100%; object-fit: cover; display: block; }
