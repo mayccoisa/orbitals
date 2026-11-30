@@ -5,6 +5,13 @@
 // focus ring as Modo Console & Boost (.cb-*). Every action names a game by id or a swap by index; main does the rest.
 (() => {
   const esc = window.FORK_ESC;
+  // rows that only inform (full contrast, not a button); here and not in fork.css, which loads at boot
+  if (!document.getElementById('rc-settings-css')) {
+    const st = document.createElement('style');
+    st.id = 'rc-settings-css';
+    st.textContent = '.cb-row.rc-info{cursor:default}.cb-row.rc-info:hover{background:#22262e;border-color:rgba(255,255,255,.05);box-shadow:none}.cb-row.rc-banner.is-ok{border-color:rgba(94,234,212,.45)}.cb-row.rc-banner.is-err{border-color:rgba(248,113,113,.55)}';
+    document.head.appendChild(st);
+  }
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
   let host = null, focused = false, focusKey = '', data = null, busy = false, banner = '', bannerTone = 'info';
 

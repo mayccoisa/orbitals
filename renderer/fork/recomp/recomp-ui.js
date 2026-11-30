@@ -1,22 +1,17 @@
 'use strict';
-// [FORK] Recompilações (docs/RECOMP-LAUNCHER-PLAN.md, slices 2 and 3): the "Atualizar" badge on a recomp's card, the
-// version facts and the update button on its page. Main sends each recomp with `recomp`
-// ({ version, latest, update, manual, platforms, genres, released, blurb }).
-//   - a RecompLauncher game: the button opens RecompLauncher (main finds it, never a path from here);
-//   - a game from a chosen folder (manual): "Extrair e trocar" unpacks the newer .zip found next to it.
+// [FORK] Recompilações (docs/RECOMP-LAUNCHER-PLAN.md): badge, page facts and the update button. Main sends `recomp`.
 window.FORK_RECOMP = (() => {
-  const esc = window.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const esc = window.FORK_ESC; // util/esc.js, loaded first
   const info = g => (g && g.recomp && typeof g.recomp === 'object' ? g.recomp : null);
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
   const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
 
-  // the same badge the Steam downloads use for "update required" (fkdl-card-badge is-upd)
+  // same badge as Steam's "update required"
   function badgeHtml(g) {
     const r = info(g);
     return r && r.update ? `<span class="fkdl-card-badge is-upd" title="Versão ${esc(r.latest)} disponível">Atualizar</span>` : '';
   }
 
-  // extra lines for the page's fact sheet, plus a description and genres when the library has none
   function facts(g) {
     const r = info(g);
     if (!r) return null;
@@ -34,7 +29,7 @@ window.FORK_RECOMP = (() => {
     return `<button type="button" class="fkc-btn fkg-recomp-update" data-recomp-update="${r.manual ? 'manual' : 'launcher'}" data-recomp-id="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-recomp-update" data-fx-hints="${hint};lbrb:Trocar de aba;back:Fechar">${ICON}<span>${label}</span></button>`;
   }
 
-  // -> the text the button shows afterwards (the result is said where the user is looking)
+  // -> the button's text afterwards
   async function openLauncher() {
     const a = api();
     if (!a || !a.recompOpenLauncher) return 'Indisponível nesta versão';
@@ -75,8 +70,7 @@ window.FORK_RECOMP = (() => {
     });
   }
 
-  // Configurações → Biblioteca & Jogos → Recompilações: its page (recomp-settings.js) is loaded the first time it is
-  // opened, not at boot (orcamento-performance: abertura_kb)
+  // the settings page loads on first open, not at boot (abertura_kb)
   let settingsLoading = null;
   function openSettingsPage(open) {
     if (window.BS_SETPAGES && window.BS_SETPAGES.recomp) { open(); return; }
