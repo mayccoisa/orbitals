@@ -68,8 +68,10 @@
   function platLogo(idOrShelf, game) {
     const raw = (typeof idOrShelf === 'object' && idOrShelf) ? (idOrShelf.id || idOrShelf.kind || '') : String(idOrShelf || '');
     let k = raw.toLowerCase().replace(/[^a-z0-9_]/g, '');
-    if ((!k || k === 'pc' || k === 'all') && game && game.source && game.source !== 'emulator') {
-      const sk = String(game.source).toLowerCase().replace(/[^a-z0-9_]/g, '');
+    // PC game: its store (Steam has no source upstream)
+    if ((!k || k === 'pc' || k === 'all') && game && game.source !== 'emulator' && (game.source || game.kind === 'steam')) {
+      let sk = String(game.source || 'steam').toLowerCase().replace(/[^a-z0-9_]/g, '');
+      if (sk === 'xbox') sk = 'xboxpc';
       if (LOGO_MAP[sk]) k = sk;
     }
     return 'fork/logos/' + (LOGO_MAP[k] || 'pc.png');
@@ -768,7 +770,11 @@
     if (root.FORK_NOTIFICATIONS) root.FORK_NOTIFICATIONS.updateBadges();
     if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.syncToolbarButtons();
     if (root.FORK_MUSIC_HUB) root.FORK_MUSIC_HUB.syncToolbarButtons();
-    if (!accountsAsked) { accountsAsked = true; openAccounts({ boot: true }); } // once per run, not on every theme switch
+    if (!accountsAsked) { // once per run; again on reopen or wake
+      accountsAsked = true;
+      openAccounts({ boot: true });
+      if (fApi && fApi.onProfilesAsk) fApi.onProfilesAsk(() => openAccounts({ boot: true }));
+    }
   }
 
   function unmount() {

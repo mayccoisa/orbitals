@@ -126,4 +126,43 @@ Verificado:
   perfil.
 - **Régua:** `console.js` cresceu 0,5 KB (sob demanda, só no tema Console; o arquivo já estava acima da base na main).
 
-**Próximo passo:** o dono testa a fatia 1; depois a fatia 2 (favoritos, escondidos e perfil por conta).
+Fatia 1 commitada (`9ccba59`) e publicada na 1.14.0.
+
+**Teste do dono na 1.14 (30/11/2026)** e o que mudou (branch `feat/multi-conta-3`, sem commit):
+
+- **"Quem vai jogar?" não apareceu.** O Orbitals já estava aberto: abrir de novo só trazia a janela. Agora pergunta
+  também quando o app é aberto de novo (`second-instance`) e quando o PC volta da suspensão (`powerMonitor` `resume`),
+  nunca com jogo aberto. Decisão do dono.
+- **Horas iguais nas duas contas: fatia 3, adiantada a pedido do dono** (antes da 2):
+  - `activity.js` grava `profileId` em cada sessão nova;
+  - sessão sem carimbo é de quem estava ativo na hora (`whoAt`; antes das contas, da conta 1);
+  - horas, sessões, Atividade, perfil do jogo e "Jogados recentemente" leem só as da conta ativa (`visible()`);
+  - o importador do RecompLauncher olha todas as contas (`byGame(..., { all: true })`) para não importar duas vezes;
+  - a data de "jogado por último" da própria Steam é da casa e só conta para a conta 1;
+  - a galeria de capturas mostra só as tiradas enquanto a conta estava ativa (`isMine` pela hora do arquivo);
+  - trocar de conta relê as horas na tela (`fork:activityChanged`).
+- **Capas estranhas no início da Home:** em investigação.
+
+Teste: `tests/fork/profiles-activity.test.js`.
+
+Fora desta fatia: o envio de sessões para o site (`hub-sync`) ainda não sabe de contas; vai tudo para o site do dono.
+
+- **Fileira vazia** (conta nova): o card "Seu histórico aparece aqui" fica ao lado do card da Biblioteca (dono).
+- **Logo "Windows"** no lugar da loja: os jogos da Steam vêm sem `source` do upstream. O `platLogo` do Console usa a
+  loja (Steam por padrão na prateleira PC; Xbox vira `xboxpc`).
+
+**Fatia 2 pronta, sem commit** (mesma branch):
+
+- Cada conta guarda em `profiles.json` as próprias listas de favoritos e de jogos escondidos.
+- Na troca, a conta que sai guarda o que está em `ui.favorites` / `ui.hidden`, e as listas da que entra vão para o
+  config. Todas as telas que já liam essas listas (Biblioteca › Favoritos, esconder do upstream) ficam por conta sem
+  mudar.
+- A biblioteca é refeita com os escondidos da conta (`reapplyLibrary`, sem varrer o disco de novo).
+- **Esconder desta conta** no perfil do jogo, só com duas contas ou mais. Apertar de novo mostra de novo.
+- Nome e avatar por conta já vinham da fatia 1.
+- Verificado no app isolado: a conta 1 favorita e esconde; a conta 2 vê o jogo escondido e não tem favoritos; ao
+  voltar, a conta 1 tem tudo de volta, inclusive no `config.json`.
+
+Ainda não feito: a lista "Jogos escondidos" para reexibir fica em Configurações do upstream (em inglês).
+
+**Próximo passo:** o dono testa as fatias 2 e 3; depois a fatia 4 (saves por conta, a de maior risco).

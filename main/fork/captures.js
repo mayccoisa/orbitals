@@ -267,7 +267,8 @@ async function isStable(full, stat, now) {
 
 const fmtSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, diagnostics = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS }) {
+// isMine(ms): Multi conta (slice 3), whether a capture taken at ms belongs to the active account; the gallery shows only those
+function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, diagnostics = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS, isMine = null }) {
   // Só o ambiente isolado pode expor esta pasta fictícia dentro dos próprios dados.
   // O caminho vem do processo, nunca da tela. As demais raízes mantêm a proteção normal.
   const seededRoot = process.env.ORBITALS_DATA_DIR &&
@@ -771,7 +772,8 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
       (!filterGame || it.game === filterGame) &&
       (!filterTitle || matchesTitle(it, filterTitle)) &&
       (filterKind === 'all' || it.kind === filterKind) &&
-      (!search || it.name.toLowerCase().includes(search) || it.game.toLowerCase().includes(search))
+      (!search || it.name.toLowerCase().includes(search) || it.game.toLowerCase().includes(search)) &&
+      (!isMine || isMine(it.mtimeMs))
     );
 
     const pageSize = Math.max(1, Math.min(120, Number(opts.pageSize) || 36));

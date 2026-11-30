@@ -5525,7 +5525,9 @@ window.BS_FORK_BRIDGE={
   isGuideBlocked:()=>forkGuideOpen||mode==="homemenu"||performance.now()<forkGuideShieldUntil,
   getGlyphStyle:()=>glyphStyle(),
   getConfirmSwap:()=>!!PADMAP.swap,
-  rescanLibrary:()=>refresh(true)
+  rescanLibrary:()=>refresh(true),
+  setHidden:(id,on)=>setHidden(id,on), // [FORK] Multi conta: Esconder desta conta
+  reapplyLibrary:()=>lastLib?refresh(true,lastLib):Promise.resolve() // [FORK] Multi conta: the account's hidden list, without a new scan
 };
 // [FORK] hand-offs to the shelf (Play, Details, Settings, focus a game) close every fork modal first, so the upstream screen gets the input
 if(window.FORK_MODAL)FORK_MODAL.guardHandoffs(window.BS_FORK_BRIDGE,["launchGame","openDetails","openSettings","focusShelfGame"]);
