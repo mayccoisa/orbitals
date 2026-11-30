@@ -4,6 +4,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { cleanDeviceId } = require('./device-identity');
 
 let dataDir = null;
 let sessionsFile = null;
@@ -11,12 +12,15 @@ let log = () => {};
 let store = null; // { version: 1, sessions: [...] }
 let activeSession = null; // { id, systemId, title, startedAt, source }
 let metaLookup = () => ({ systemId: 'unknown', title: '' });
+// [FORK] DISPOSITIVOS-PLAN slice 1: id of this device, stamped on every new session (none = this device, D2)
+let getDeviceId = () => '';
 
 function init(opts = {}) {
   dataDir = opts.userDataDir || dataDir;
   if (dataDir) sessionsFile = path.join(dataDir, 'activity-sessions.json');
   if (opts.log) log = opts.log;
   if (opts.metaLookup) metaLookup = opts.metaLookup;
+  if (typeof opts.getDeviceId === 'function') getDeviceId = opts.getDeviceId;
   store = null;
 }
 
@@ -86,6 +90,10 @@ function sanitizeSummary(raw) {
   return hasAny ? out : undefined;
 }
 
+function localDeviceId() {
+  try { return cleanDeviceId(getDeviceId()); } catch (e) { log('activity: device id read failed:', e.message); return ''; }
+}
+
 function normalizeSession(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = String(raw.id || '').trim().slice(0, 1024);
@@ -100,6 +108,8 @@ function normalizeSession(raw) {
   const source = String(raw.source || 'boxshelf').slice(0, 32);
   const summary = sanitizeSummary(raw.summary);
   const out = { id, systemId, title, startedAt: Math.round(startedAt), endedAt, durationSec, source };
+  const deviceId = cleanDeviceId(raw.deviceId);
+  if (deviceId) out.deviceId = deviceId;
   if (summary) out.summary = summary;
   return out;
 }
@@ -179,7 +189,8 @@ function onStart(id, meta = {}, nowMs = Date.now()) {
     systemId: resolved.systemId,
     title: resolved.title,
     source: resolved.source,
-    startedAt: Math.round(nowMs)
+    startedAt: Math.round(nowMs),
+    deviceId: localDeviceId()
   };
   return activeSession;
 }
@@ -208,7 +219,8 @@ function onEnd(nowMs = Date.now(), minDurationSec = 1) {
     startedAt: cur.startedAt,
     endedAt,
     durationSec,
-    source: cur.source
+    source: cur.source,
+    deviceId: cur.deviceId || localDeviceId()
   });
   if (!rec) return null;
   s.sessions.push(rec);
@@ -231,8 +243,9 @@ function mergeSessions(incoming = []) {
   }
   let added = 0;
   let skipped = 0;
+  const here = localDeviceId();
   for (const raw of incoming) {
-    const rec = normalizeSession(raw);
+    const rec = normalizeSession(raw && !raw.deviceId && here ? { ...raw, deviceId: here } : raw);
     if (!rec || rec.durationSec <= 0) { skipped++; continue; }
     const bucket = Math.floor(rec.startedAt / 60000);
     const k1 = `${rec.id}|${bucket}`;

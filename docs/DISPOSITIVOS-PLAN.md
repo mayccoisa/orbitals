@@ -140,7 +140,21 @@ fechamento, com o dono.
   antiga continua valendo (Playnite e Orbitals enviando juntos) ou é revogada? Recomendação: continua, e o Orbitals
   avisa para desligar o envio do Playnite (D2 do `ORBITALS-CLOUD-PLAN.md`).
 
+## Fatia 1 · feita (30/11/2026, sem commit)
+
+- `main/fork/device-identity.js` (novo): `device.json`, `deviceId`, nome (Hub → nome da máquina), tipo medido uma vez
+  25 s depois da abertura (nunca com jogo aberto), `isLocal`.
+- `main/fork/activity.js`: `onStart`/`onEnd` gravam `deviceId`; `normalizeSession` preserva; `mergeSessions` carimba
+  este aparelho nas importadas sem campo.
+- `main/fork/hub-sync.js`: `isLocalSession` filtra o envio; `getDevice` entra no estado (`device`); `getDeviceName`
+  leve (sem a varredura de saves do `getState`); `probeHardwareSpecs` exportada.
+- `main/fork/index.js`: liga os três. `renderer/fork/cloud/cloud-ui.js`: linha "Este aparelho: nome · tipo" na página
+  Hub Cloud das Configurações (é a mesma página nos dois temas; não existe Configurações própria do Console).
+- Testes: `tests/fork/device-identity.test.js` (7). Checagem rápida: 260/262, 2 falhas conhecidas, 0 nova.
+- Régua de boot (CPU 22%): igual à base 1.13 medida na mesma hora; as 2 chamadas síncronas a processo filho no boot já
+  existem na base (não são desta fatia).
+- Não testado: a linha na tela (sem print), o tipo medido num Ally real, roteiro de telas.
+
 ## Próximo passo
 
-Fatia 1, nesta branch, seguindo `fork-conventions`, `electron-performance`, `orcamento-performance` e
-`nao-regressao` (só tema Console). Commit só com aval do dono.
+Fatia 2 (horas por aparelho na tela, D4). O dono testa as fatias 1 e 2 juntas.

@@ -27,7 +27,8 @@ const { createRecompManual } = require('./recomp-manual');
 const { createStoreManager } = require('./store');
 const { createSystemGuideManager } = require('./system-guide');
 const { createAutoUpdaterManager } = require('./auto-updater');
-const { createHubSyncManager } = require('./hub-sync');
+const { createHubSyncManager, probeHardwareSpecs } = require('./hub-sync');
+const { createDeviceIdentity } = require('./device-identity');
 const { createRepackHubManager } = require('./repack-hub');
 const { createConsoleBootManager } = require('./console-boot');
 const { createAchievementsManager } = require('./achievements');
@@ -81,6 +82,7 @@ let store = null;
 let guide = null;
 let updater = null;
 let hubSync = null;
+let deviceIdentity = null; // DISPOSITIVOS-PLAN slice 1
 let repackHub = null;
 let consoleBoot = null;
 let collections = null;
@@ -1464,7 +1466,13 @@ function init(d) {
     invalidateRoots: d.invalidateRoots,
     log: d.log
   });
-  activity.init({ userDataDir: dataDir, log: d.log, metaLookup });
+  deviceIdentity = createDeviceIdentity({
+    dataDir,
+    getHubDeviceName: () => (hubSync ? hubSync.getDeviceName() : ''),
+    probe: () => probeHardwareSpecs(typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0'),
+    log: d.log
+  });
+  activity.init({ userDataDir: dataDir, log: d.log, metaLookup, getDeviceId: () => deviceIdentity.deviceId() });
   activity.load(d.loadHistory());
 
   captures = createCapturesManager({
@@ -1596,6 +1604,8 @@ function init(d) {
     getShelves: () => (lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : [])),
     getCfg: () => (d.getCfg ? d.getCfg() : {}),
     getSessions: () => { try { const s = activity.load(); return (s && s.sessions) || []; } catch { return []; } },
+    isLocalSession: s => deviceIdentity.isLocal(s),
+    getDevice: () => deviceIdentity.get(),
     getHistory: () => (d.loadHistory ? d.loadHistory() : {}),
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     onStateChanged: st => send('fork:hubState', st),
@@ -1721,6 +1731,15 @@ function startup(globalShortcut) {
   }
   if (hubSync) {
     hubSync.scheduleStartup();
+  }
+  if (deviceIdentity) {
+    // kind of device (PC, notebook, handheld): measured once, well after the boot and never during a game
+    const tDev = setTimeout(() => {
+      if (deps && deps.isGameRunning && deps.isGameRunning()) return;
+      deviceIdentity.ensureKind().catch(e => logf('device kind failed:', e.message));
+    }, 25000);
+    if (tDev.unref) tDev.unref();
+    startupTimers.push(tDev);
   }
   if (discordHub) {
     const tDc = setTimeout(() => { try { discordHub.startup(); } catch (e) { logf('discord startup failed:', e.message); } }, 3500);

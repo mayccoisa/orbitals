@@ -34,6 +34,16 @@
     }
   }
 
+  // [FORK] DISPOSITIVOS-PLAN slice 1: "Este aparelho" (name and kind of this device)
+  const DEVICE_KIND_LABEL = { desktop: 'PC', laptop: 'Notebook', handheld: 'Portátil' };
+  function deviceLine(h) {
+    const dv = h && h.device;
+    if (!dv || !dv.name) return '';
+    const kind = DEVICE_KIND_LABEL[dv.kind] || '';
+    const hint = h.hasKey ? '' : ' · <span style="color:#94a3b8">Entre na sua conta para escolher o nome</span>';
+    return `<div class="fk-device-line" style="font-size:13px;color:#cbd5e1;margin-top:6px">Este aparelho: <b style="color:#f8fafc">${esc(dv.name)}</b>${kind ? ` · ${esc(kind)}` : ''}${hint}</div>`;
+  }
+
   function setBanner(msg, tone = 'info') {
     state.statusMsg = msg;
     state.statusTone = tone;
@@ -137,6 +147,7 @@
               <div style="font-size:12.5px;color:#94a3b8;margin-top:3px">
                 Sincroniza sua biblioteca, tags, conquistas de tempo e saves do Memory Card direto com seu portal na nuvem.
               </div>
+              ${deviceLine(h)}
             </div>
           </div>
 
