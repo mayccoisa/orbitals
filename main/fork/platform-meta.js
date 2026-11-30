@@ -110,6 +110,16 @@ const DEFAULTS = {
     textLight: true,
     brandStyle: 'local'
   },
+  recomp: {
+    name: 'Recompilações',
+    short: 'RECOMP',
+    tagline: 'RecompLauncher · Ports nativos de PC',
+    description: 'Clássicos de console recompilados para rodar nativos no PC, instalados pelo RecompLauncher. O Orbitals lê a biblioteca dele e mostra cada recomp com a versão instalada.',
+    accent: '#f97316',
+    cardBg: 'linear-gradient(160deg, #c2410c 0%, #1c1917 100%)',
+    textLight: true,
+    brandStyle: 'local'
+  },
   ps5: {
     name: 'PlayStation 5',
     short: 'PS5',

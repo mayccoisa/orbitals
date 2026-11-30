@@ -22,6 +22,7 @@ const saveVault = require('./savevault');
 const { createCollectionsManager } = require('./collections');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
+const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createStoreManager } = require('./store');
 const { createSystemGuideManager } = require('./system-guide');
 const { createAutoUpdaterManager } = require('./auto-updater');
@@ -47,6 +48,7 @@ const fsx = require('./util/fsx');
 let deps = null;          // what main.js hands us (see init)
 let captures = null;
 let localLib = null;
+let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let store = null;
 let guide = null;
 let updater = null;
@@ -496,6 +498,8 @@ async function probeCovers() {
 }
 
 const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
+// RecompLauncher's games, minus the ones another source (Quiver, added by hand) already shows: the program is the key
+const recompShelfEntries = (existing = []) => (recomp ? recomp.entries(existing) : []);
 // capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
 const autoCover = id => (autoArt ? autoArt.coverFor(id) : null);
 const localGamesCount = () => (localLib ? localLib.gamesCount() : 0);
@@ -1291,6 +1295,12 @@ function init(d) {
     onLibraryChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); },
     onProgress: info => send('fork:localProgress', info)
   });
+  if (recomp) recomp.stop();
+  recomp = createRecompLauncher({
+    root: recompRoot(d.app.getPath('appData')),
+    log: d.log,
+    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); }
+  });
   store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
   guide = createSystemGuideManager({ dataDir, log: d.log });
   guide.prewarm();
@@ -1423,6 +1433,11 @@ function startup(globalShortcut) {
     if (tDl.unref) tDl.unref();
     startupTimers.push(tDl);
   }
+  if (recomp) {
+    const tRc = setTimeout(() => { recomp.start().catch(e => logf('recomp start failed:', e.message)); }, 2500);
+    if (tRc.unref) tRc.unref();
+    startupTimers.push(tRc);
+  }
   if (guide && globalShortcut) {
     guide.applyHotkey(globalShortcut, () => {
       if (deps && typeof deps.toggleGuide === 'function') deps.toggleGuide();
@@ -1489,6 +1504,7 @@ function stop() {
   quitStep('stop.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
   quitStep('stop.discordHub', () => { if (discordHub) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
+  quitStep('stop.recomp', () => { if (recomp) recomp.stop(); });
 }
 function dispose() {
   quitStep('dispose.achievementToast', () => { if (achievementToast) achievementToast.dispose(); });
@@ -1530,6 +1546,7 @@ module.exports = {
   enterDesktopMode,
   extraRoots,
   localShelfEntries,
+  recompShelfEntries,
   localFolderCover,
   autoCover,
   localGamesCount,

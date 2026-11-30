@@ -318,7 +318,7 @@ function byPlatform() {
 // game with the same title, preferring the same system, then a store shelf over "Jogos Locais". A title that
 // still matches two different games is left alone.
 const { titleKey } = require('./util/game-identity');
-const PC_SHELF = id => id === 'pc' || id === 'local' || id === 'custom' || /^pc-/.test(id);
+const PC_SHELF = id => id === 'pc' || id === 'local' || id === 'custom' || id === 'recomp' || /^pc-/.test(id);
 
 function relinkOrphans(shelves = []) {
   const byKey = new Map();
@@ -505,7 +505,7 @@ function timeline(opts = {}) {
   };
 }
 
-const PC_SYSTEM_IDS = new Set(['pc', 'steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet', 'local', 'custom']);
+const PC_SYSTEM_IDS = new Set(['pc', 'steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet', 'local', 'custom', 'recomp']);
 
 function richOverview({ days = 30 } = {}) {
   const s = load();
