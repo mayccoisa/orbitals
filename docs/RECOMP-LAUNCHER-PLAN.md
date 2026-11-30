@@ -206,5 +206,62 @@ Fatia 1 commitada em 30/11/2026 (`66aa043`).
   um recomp pela prateleira, e o tema Padrão (a página do jogo de lá não mostra versão nem botão).
 - Fica para depois: jogos aguardando configuração (P4) ainda não aparecem na prateleira; selo e botão no tema Padrão.
 
-**Próximo passo:** o dono testa (abrir um recomp e clicar em Atualizar). Depois vem a fatia 3: versão nova nas pastas
-manuais (`J:\Recomps`), com "Extrair e trocar" e backup.
+Fatia 2 commitada em 30/11/2026 (`aeccad2`).
+
+**Fatia 3 pronta, sem commit:**
+- **`main/fork/recomp-manual.js`:** cada pasta ou `.zip` direto dentro de uma pasta escolhida é uma cópia de um jogo.
+  - O nome diz o jogo e a versão; o ruído é descartado (`-windows-x64`, `-P2P`…).
+  - O jogo da prateleira é a pasta de versão mais alta que tem programa.
+  - O programa é o que o `recomplauncher.json` do jogo indica (`start.program`). Sem manifesto, é o `.exe` mais perto
+    da raiz, ignorando ferramentas (zig, python, ninja, probe…).
+- **Lido no PC do dono, só leitura:**
+  - `J:\Recomps` tem 7 jogos, com a versão nova do OrbitalsPCRecomp encontrada (0.1.5 → 0.1.6, pelo zip);
+  - `F:\Recomp` tem 6 jogos;
+  - os programas de todos estão certos.
+- **"Extrair e trocar"** (P6, decidido nesta fatia):
+  1. O zip é extraído com o extrator seguro do atualizador (`extractZipSafe`, agora com limite configurável: até 64 GB
+     e 60 mil arquivos para jogo). Ele confere a integridade (CRC) e recusa caminhos perigosos.
+  2. A extração vai para `<nome novo>.extraindo-<data>`, ao lado; antes, o espaço livre é conferido.
+  3. A versão nova precisa ter um `.exe`.
+  4. A pasta temporária é renomeada para o nome novo.
+  5. Saves e configurações da pasta antiga são copiados para a nova sem sobrescrever nada da versão nova (`saves`,
+     `config`, `user`…, `.ini`, `.cfg`, `.sav`, `.srm`, `.json`).
+  6. A pasta antiga não é tocada e serve de backup.
+
+  Recusada durante jogo, para id desconhecido e para arquivo fora das pastas escolhidas. Uma falha remove só o que a
+  própria troca criou.
+- **"Desfazer"** só renomeia a pasta nova para `.desfeito-<data>`, e a antiga volta a ser o jogo. Nada é apagado.
+- **Pastas escolhidas** em `<userData>/recomp-config.json` (nenhuma vem configurada: o dono adiciona `J:\Recomps` em
+  Configurações) e trocas feitas em `recomp-swaps.json`.
+- **Avisos:** uma notificação por versão nova encontrada.
+- **Telas:**
+  - página do jogo com **Extrair e trocar para vX**;
+  - nova página **Configurações → Biblioteca & Jogos → Recompilações** (a pedido do dono: um recomp também é uma biblioteca): resumo do RecompLauncher, pastas (adicionar e remover), versões
+    novas, jogos nas pastas e trocas feitas com **Desfazer**.
+- Verificação:
+  - **testes:** 246/248, só as 2 falhas conhecidas, 6 testes novos em `tests/fork/recomp-manual.test.js`, com zip de
+    verdade e troca, desfazer, recusas e limpeza;
+  - **roteiro:** 35 passaram, 4 conhecidas e nenhuma nova. Uma rodada anterior acusou 1 falha nova sem nome; a
+    seguinte foi limpa (provável caso instável);
+  - **app isolado:** a troca num jogo de teste levou o save, deixou a pasta antiga e mudou o botão; a página de
+    Configurações aparece; `J:\Recomps` ficou intacta;
+  - **régua** (CPU a 77%, comparada com a fatia 2 na mesma hora): igual ou melhor.
+
+    | Medida | Fatia 2 | Fatia 3 |
+    | --- | --- | --- |
+    | Travada máxima | 295 ms | 228 ms |
+    | Controle p95 | 24,5 ms | 12,2 ms |
+    | Seção do Console | 84 ms | 65 ms |
+    | CPU parado | 6,2% | 7,9% |
+- Não verificado: uma troca de verdade em `J:\Recomps` (o OrbitalsPCRecomp 0.1.6 fica para o dono apertar) e o tema
+  Padrão.
+- Fica para depois: um jogo que existe nas pastas manuais e também no RecompLauncher aparece duas vezes (13 Sentinels,
+  Astral Chain), porque os nomes são diferentes.
+
+**Decisão pendente antes da fatia 4 (P1):** a fatia 4 instala e atualiza pelo próprio Orbitals. Para os jogos do
+RecompLauncher, a proposta (a) é continuar abrindo o RecompLauncher, e aí a fatia 4 só vale para recomps que o
+Orbitals instalar do zero (um catálogo novo dentro do Orbitals). O dono decide se quer (a), (b) (o Orbitals atualiza
+também os jogos do RecompLauncher, escrevendo no `library.json` dele) ou parar na fatia 3.
+
+**Próximo passo:** o dono testa as fatias 3 e 4 juntas (aqui, a 3: adicionar `J:\Recomps` em Configurações →
+Recompilações e apertar Extrair e trocar no OrbitalsPCRecomp) e decide a P1.

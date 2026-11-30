@@ -23,6 +23,7 @@ const { createCollectionsManager } = require('./collections');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
+const { createRecompManual } = require('./recomp-manual');
 const { createStoreManager } = require('./store');
 const { createSystemGuideManager } = require('./system-guide');
 const { createAutoUpdaterManager } = require('./auto-updater');
@@ -49,6 +50,32 @@ let deps = null;          // what main.js hands us (see init)
 let captures = null;
 let localLib = null;
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
+let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
+let recompManualTimer = null;
+// "new version" notices for both kinds of recomp: one per version, several at once become one
+function recompNotify(ev) {
+  if (!notifications) return;
+  if (ev.kind === 'one') {
+    const g = ev.game;
+    notifications.push({
+      category: 'system', icon: 'system', showToast: true,
+      title: ev.manual ? 'Versão nova encontrada' : 'Atualização de recompilação',
+      body: ev.manual ? `${g.title}: a versão ${g.latest} está na pasta (instalada ${g.version || '?'})` : `${g.title}: versão ${g.latest} disponível (instalada ${g.version || g.tag})`,
+      gameId: g.id, thumb: coverLookup(g.id),
+      dedupeKey: `recomp:${g.id}:${g.latest}`, dedupeWindowMs: 30 * 86400000,
+      action: { type: 'open-game', gameId: g.id }
+    });
+    return;
+  }
+  const n = ev.games.length;
+  notifications.push({
+    category: 'system', icon: 'system', showToast: true,
+    title: `${n} recompilações com atualização`,
+    body: ev.games.slice(0, 4).map(g => g.title).join(', ') + (n > 4 ? ` e mais ${n - 4}` : ''),
+    dedupeKey: `recomp:many:${ev.games.map(g => g.id + g.latest).join('|').slice(0, 150)}`, dedupeWindowMs: 86400000,
+    action: { type: 'open-section', section: 'library' }
+  });
+}
 let store = null;
 let guide = null;
 let updater = null;
@@ -500,7 +527,10 @@ async function probeCovers() {
 
 const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
 // RecompLauncher's games, minus the ones another source (Quiver, added by hand) already shows: the program is the key
-const recompShelfEntries = (existing = []) => (recomp ? recomp.entries(existing) : []);
+const recompShelfEntries = (existing = []) => {
+  const fromLauncher = recomp ? recomp.entries(existing) : [];
+  return fromLauncher.concat(recompManual ? recompManual.entries([...existing, ...fromLauncher]) : []);
+};
 // the cover from RecompLauncher's catalog (P5), from memory: buildLibrary asks game by game
 const recompCover = id => (recomp ? recomp.coverFor(id) : null);
 // capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
@@ -758,6 +788,22 @@ function registerIpc() {
   handle('fork:local:searchLost', () => localLib.searchLostGames());
   // Recompilações: "Atualizar" / "Configurar no RecompLauncher" open RecompLauncher itself (found by main, never a path from the screen)
   handle('fork:recomp:openLauncher', () => (recomp ? recomp.openLauncher() : { ok: false, error: 'indisponível' }));
+  // Configurações → Recompilações: RecompLauncher's state, the manual folders, the swaps done
+  handle('fork:recomp:state', async () => {
+    if (recompManual) await recompManual.scan();
+    const launcher = recomp ? { found: !!(await recomp.findLauncher()), libraryDir: recomp.libraryDir(), games: recomp.entries().length, updates: recomp.entries().filter(g => g.update).length, pending: recomp.pending().map(g => g.title) } : null;
+    const manual = recompManual ? recompManual.entries() : [];
+    return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [] };
+  });
+  handle('fork:recomp:addDir', async () => {
+    const dir = await pickFolder('Escolha uma pasta onde você guarda recompilações (cada jogo numa pasta ou .zip)');
+    if (!dir) return { canceled: true };
+    return { dirs: await recompManual.addDir(dir) };
+  });
+  handle('fork:recomp:removeDir', o => recompManual.removeDir(str(obj(o).dir, 1000)).then(dirs => ({ dirs })));
+  // "Extrair e trocar" / "Desfazer": the game by id and the swap by index; every path comes from main's own scan
+  handle('fork:recomp:applyManual', o => recompManual.apply(str(obj(o).id, 200)));
+  handle('fork:recomp:undoManual', o => recompManual.undo(Number(obj(o).index)));
   handle('fork:local:relink', o => localLib.relinkGames(Array.isArray(obj(o).items) ? o.items : []));
   handle('fork:local:openFolder', async o => {
     const g = deps.pcgames.byId(str(obj(o).id));
@@ -1330,29 +1376,15 @@ function init(d) {
       const merged = activity.mergeSessions(incoming);
       if (merged.added) { logf('RecompLauncher: sessões importadas', merged.added); send('fork:activityChanged', { imported: merged.added }); }
     },
-    notify: ev => {
-      if (!notifications) return;
-      if (ev.kind === 'one') {
-        const g = ev.game;
-        notifications.push({
-          category: 'system', icon: 'system', showToast: true,
-          title: 'Atualização de recompilação',
-          body: `${g.title}: versão ${g.latest} disponível (instalada ${g.version || g.tag})`,
-          gameId: g.id, thumb: coverLookup(g.id),
-          dedupeKey: `recomp:${g.id}:${g.latest}`, dedupeWindowMs: 30 * 86400000,
-          action: { type: 'open-game', gameId: g.id }
-        });
-      } else {
-        const n = ev.games.length;
-        notifications.push({
-          category: 'system', icon: 'system', showToast: true,
-          title: `${n} recompilações com atualização`,
-          body: ev.games.slice(0, 4).map(g => g.title).join(', ') + (n > 4 ? ` e mais ${n - 4}` : ''),
-          dedupeKey: `recomp:many:${ev.games.map(g => g.id + g.latest).join('|').slice(0, 150)}`, dedupeWindowMs: 86400000,
-          action: { type: 'open-section', section: 'library' }
-        });
-      }
-    }
+    notify: recompNotify
+  });
+  recompManual = createRecompManual({
+    dataDir,
+    log: d.log,
+    extract: require('./auto-updater').extractZipSafe,
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
+    notify: recompNotify
   });
   store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
   guide = createSystemGuideManager({ dataDir, log: d.log });
@@ -1487,7 +1519,14 @@ function startup(globalShortcut) {
     startupTimers.push(tDl);
   }
   if (recomp) {
-    const tRc = setTimeout(() => { recomp.start().catch(e => logf('recomp start failed:', e.message)); }, 2500);
+    const tRc = setTimeout(() => {
+      recomp.start().catch(e => logf('recomp start failed:', e.message));
+      if (recompManual) {
+        recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message));
+        if (!recompManualTimer) recompManualTimer = setInterval(() => { recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message)); }, 30 * 60 * 1000);
+        if (recompManualTimer.unref) recompManualTimer.unref();
+      }
+    }, 2500);
     if (tRc.unref) tRc.unref();
     startupTimers.push(tRc);
   }
@@ -1557,7 +1596,7 @@ function stop() {
   quitStep('stop.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
   quitStep('stop.discordHub', () => { if (discordHub) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
-  quitStep('stop.recomp', () => { if (recomp) recomp.stop(); });
+  quitStep('stop.recomp', () => { if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
 }
 function dispose() {
   quitStep('dispose.achievementToast', () => { if (achievementToast) achievementToast.dispose(); });

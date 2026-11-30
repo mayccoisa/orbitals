@@ -122,7 +122,7 @@ function safeRelParts(entryName) {
   return parts;
 }
 
-async function readZipCentralDir(file) {
+async function readZipCentralDir(file, maxEntries = MAX_ZIP_ENTRIES) {
   const fh = await fsp.open(file, 'r');
   try {
     const size = (await fh.stat()).size;
@@ -137,7 +137,7 @@ async function readZipCentralDir(file) {
     const count = tail.readUInt16LE(eocd + 10);
     const cdSize = tail.readUInt32LE(eocd + 12);
     const cdOff = tail.readUInt32LE(eocd + 16);
-    if (count === 0xffff || cdOff === 0xffffffff || count > MAX_ZIP_ENTRIES || cdOff + cdSize > size) {
+    if (count === 0xffff || cdOff === 0xffffffff || count > maxEntries || cdOff + cdSize > size) {
       throw new Error('Pacote .zip inválido ou excede o limite de arquivos permitido.');
     }
     const cd = Buffer.alloc(cdSize);
@@ -184,8 +184,10 @@ async function readZipCentralDir(file) {
 
 const crc32Fn = typeof zlib.crc32 === 'function' ? zlib.crc32 : null;
 
-async function extractZipSafe(zipFile, destDir, signal) {
-  const entries = await readZipCentralDir(zipFile);
+// opts.maxBytes / opts.maxEntries: a game update (Recompilações, recomp-manual.js) is bigger than the app's own package
+async function extractZipSafe(zipFile, destDir, signal, opts = {}) {
+  const maxBytes = Number(opts.maxBytes) > 0 ? Number(opts.maxBytes) : MAX_UNPACKED_BYTES;
+  const entries = await readZipCentralDir(zipFile, Number(opts.maxEntries) > 0 ? Number(opts.maxEntries) : MAX_ZIP_ENTRIES);
   let totalUnpacked = 0;
   for (const e of entries) {
     const parts = safeRelParts(e.name);
@@ -194,7 +196,7 @@ async function extractZipSafe(zipFile, destDir, signal) {
     if (e.flags & 1) throw new Error('Pacote .zip protegido por senha não é suportado.');
     if (e.method !== 0 && e.method !== 8) throw new Error('Método de compressão do .zip não suportado.');
     totalUnpacked += e.size;
-    if (totalUnpacked > MAX_UNPACKED_BYTES) throw new Error('Pacote .zip excede o tamanho máximo descompactado.');
+    if (totalUnpacked > maxBytes) throw new Error('Pacote .zip excede o tamanho máximo descompactado.');
   }
 
   const root = path.resolve(destDir);
