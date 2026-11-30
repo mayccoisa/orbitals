@@ -176,5 +176,6 @@ Commit da fatia 1: `5ceda81`.
 
 ## Próximo passo
 
-O dono testa as fatias 1 e 2 juntas com `dev-dispositivos.bat` (na pasta do worktree). Depois, fatia 3 (site: login
-por código) na branch `feat/login-por-codigo` do `playnite-hub`.
+Fatias 1 e 2 publicadas na **1.14.0** (30/11/2026); o dono testa aos poucos depois da versão. O pedido para a IA do
+site está em `docs/DISPOSITIVOS-SITE-PROMPT.md` (fatias 3 e 5: login por código e baixar sessões). Quando o site
+entregar as rotas, seguir com a fatia 4 (tela de entrar no Orbitals) e a fatia 6 (sincronizar), nesta branch.
