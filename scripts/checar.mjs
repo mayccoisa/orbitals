@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+// Checagem rápida do Orbitals: um comando, o nome do que falhou e o tempo de cada etapa.
+// Nasceu porque a verificação da 1.13 levou quase 1 hora, quase toda em repetir medida com ruído (30/11/2026).
+//
+//   checar.mjs            a cada mudança (~30 s): sintaxe, testes de unidade e régua estática, em paralelo
+//   checar.mjs --tela     + roteiro de telas só no(s) tema(s) que a mudança tocou
+//   checar.mjs --versao   uma vez por versão: confere a CPU parada, régua completa e roteiro nos dois temas
+//
+// Opções: --forcar (não aborta com a CPU ocupada), --tema padrao|console|todos (força o tema do roteiro).
+// O log completo de cada etapa fica numa pasta temporária; a tela mostra só o resumo.
+import { spawn, execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const NODE = path.join(REPO, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
+const args = process.argv.slice(2);
+const modo = args.includes('--versao') ? 'versao' : args.includes('--tela') ? 'tela' : 'rapido';
+const forcar = args.includes('--forcar');
+const temaForcado = (() => { const i = args.indexOf('--tema'); return i >= 0 ? args[i + 1] : null; })();
+const LOGS = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-checar-'));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Falham igual na main limpa: suspendem um processo de verdade (testing-and-verification). Qualquer outra é nova.
+const TESTES_CONHECIDOS = [
+  /system-guide & padwatch: .*suspends\/resumes game process cleanly/,
+  /real process lifecycle: .*pauses via gameDir NtSuspendProcess/,
+];
+
+const resumo = [];
+const etapa = async (nome, fn) => {
+  const t0 = Date.now();
+  let r;
+  try { r = await fn(); } catch (e) { r = { ok: false, linha: 'erro: ' + e.message }; }
+  r.tempo = ((Date.now() - t0) / 1000).toFixed(0) + ' s';
+  r.nome = nome;
+  resumo.push(r);
+  console.log(`${r.ok ? 'ok   ' : 'FALHA'}  ${nome} (${r.tempo}): ${r.linha}`);
+  for (const d of r.detalhes || []) console.log(`         - ${d}`);
+  return r;
+};
+
+// roda um processo com o Node do Electron e guarda a saída no log
+function rodar(nome, argv, { node = true } = {}) {
+  const env = { ...process.env };
+  if (node) env.ELECTRON_RUN_AS_NODE = '1'; else delete env.ELECTRON_RUN_AS_NODE;
+  const log = path.join(LOGS, nome + '.log');
+  return new Promise(resolve => {
+    const p = spawn(NODE, argv, { cwd: REPO, env, windowsHide: true });
+    let out = '';
+    p.stdout.on('data', d => { out += d; });
+    p.stderr.on('data', d => { out += d; });
+    p.on('error', e => { out += '\n' + e.message; });
+    p.on('close', code => { fs.writeFileSync(log, out); resolve({ code, out, log }); });
+  });
+}
+
+// ---------- sintaxe: um processo só, sem subir um Node por arquivo ----------
+function sintaxe() {
+  const andar = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? andar(path.join(d, e.name)) : [path.join(d, e.name)]) : [];
+  const arquivos = [...andar(path.join(REPO, 'main', 'fork')), ...andar(path.join(REPO, 'renderer', 'fork')), path.join(REPO, 'main.js'),
+    ...fs.readdirSync(REPO).filter(f => /^preload.*\.js$/.test(f)).map(f => path.join(REPO, f))].filter(f => f.endsWith('.js'));
+  const erros = [];
+  for (const f of arquivos) {
+    const src = fs.readFileSync(f, 'utf8').replace(/^#!.*/, '');
+    const cjs = !f.includes(`${path.sep}renderer${path.sep}`);
+    try { new vm.Script(cjs ? `(function (exports, require, module, __filename, __dirname) {${src}\n})` : src, { filename: f }); }
+    catch (e) { erros.push(`${path.relative(REPO, f)}: ${e.message}`); }
+  }
+  return { ok: !erros.length, linha: erros.length ? `${erros.length} arquivo(s) com erro de sintaxe` : `${arquivos.length} arquivos sem erro`, detalhes: erros };
+}
+
+// ---------- testes de unidade ----------
+async function testes() {
+  const arquivos = fs.readdirSync(path.join(REPO, 'tests', 'fork')).filter(f => f.endsWith('.test.js')).map(f => path.join('tests', 'fork', f));
+  const { out, log } = await rodar('testes', ['--test', '--test-reporter=tap', ...arquivos]);
+  const falhas = [...new Set([...out.matchAll(/^\s*not ok \d+ - (.+)$/gm)].map(m => m[1].trim()))];
+  const novas = falhas.filter(n => !TESTES_CONHECIDOS.some(re => re.test(n)));
+  const num = k => { const m = out.match(new RegExp(`^# ${k} (\\d+)`, 'm')); return m ? +m[1] : 0; };
+  if (!num('tests')) return { ok: false, linha: `não rodou (log: ${log})` };
+  return { ok: !novas.length, linha: `${num('pass')}/${num('tests')} passaram; ${falhas.length - novas.length} falha(s) conhecida(s), ${novas.length} nova(s)`, detalhes: novas.map(n => 'nova: ' + n) };
+}
+
+// ---------- régua ----------
+const git = a => new Promise(res => execFile('git', a, { cwd: REPO, windowsHide: true, maxBuffer: 1 << 24 }, (e, out) => res(e ? '' : out)));
+const mergeBase = (async () => (await git(['merge-base', 'HEAD', 'main'])).trim())();
+function lerTabela(out) {
+  return out.split(/\r?\n/).filter(l => /\s(estourou|piorou|sem medida)\s*$/.test(l)).map(l => { const c = l.trim().split(/\s{2,}/); return { chave: c[0], linha: c.join(' · ') }; });
+}
+// a régua estática da main (tamanho dos arquivos, ~2 s): separa "esta mudança piorou" de "já estava assim na main",
+// porque a linha de base do orcamento.json é antiga e várias métricas já reprovam nela
+async function estaticoDaMain() {
+  const base = await mergeBase;
+  if (!base) return null;
+  const dir = fs.mkdtempSync(path.join(LOGS, 'main-'));
+  const tar = path.join(LOGS, 'main.tar');
+  await git(['archive', '--format=tar', base, 'renderer', 'main.js', 'scripts/perf', '-o', tar]);
+  // caminhos relativos: o tar do Git Bash lê "C:" como nome de máquina
+  await new Promise((res, rej) => execFile('tar', ['-xf', path.basename(tar), '-C', path.basename(dir)], { cwd: LOGS, windowsHide: true }, e => e ? rej(e) : res()));
+  const json = path.join(LOGS, 'regua-main.json');
+  await rodar('regua-main', [path.join(dir, 'scripts', 'perf', 'medir.mjs'), '--so', 'estatico', '--json', json]);
+  return JSON.parse(fs.readFileSync(json, 'utf8')).valores;
+}
+async function regua(grupo) {
+  const json = path.join(LOGS, `regua-${grupo || 'completa'}.json`);
+  const [{ code, out, log }, main] = await Promise.all([
+    rodar(`regua-${grupo || 'completa'}`, ['scripts/perf/medir.mjs', ...(grupo ? ['--so', grupo] : []), '--json', json]),
+    grupo === 'estatico' || !grupo ? estaticoDaMain().catch(e => { console.warn(`         régua da main não rodou: ${e.message}`); return null; }) : null,
+  ]);
+  if (/ABORTADO/.test(out)) return { ok: false, linha: out.split(/\r?\n/).find(l => /ABORTADO/.test(l)) };
+  const avisos = (out.split(/\navisos:\n/)[1] || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 6);
+  let valores;
+  try { valores = JSON.parse(fs.readFileSync(json, 'utf8')).valores; } catch (e) { return { ok: false, linha: `sem resultado (${e.message}; log: ${log})` }; }
+  const ruins = lerTabela(out);
+  // igual ou menor que na main (folga de 0,1 KB do arredondamento) = já era assim
+  const antiga = r => main && typeof main[r.chave] === 'number' && typeof valores[r.chave] === 'number' && valores[r.chave] <= main[r.chave] + 0.1;
+  // só a parte estática dá para medir na main sem subir o app; boot, interação e parado comparam com o orcamento.json
+  const estatica = r => main && r.chave in main;
+  const novas = ruins.filter(r => estatica(r) && !antiga(r)), antigas = ruins.filter(antiga), fora = ruins.filter(r => !estatica(r));
+  const n = Object.keys(valores).length;
+  const ok = code === 0 || (main != null && !novas.length && !fora.length);
+  const partes = [novas.length && `${novas.length} piorou(aram) nesta mudança`, fora.length && `${fora.length} fora do orçamento (compare com o relatório da versão anterior)`, antigas.length && `${antigas.length} já reprovava(m) na main`].filter(Boolean);
+  return {
+    ok,
+    linha: !ruins.length ? `${n} métricas dentro do orçamento` : partes.join('; '),
+    detalhes: [...novas.map(r => 'piorou: ' + r.linha), ...fora.map(r => 'fora: ' + r.linha), ...(antigas.length ? [`já reprovavam na main: ${antigas.map(r => r.chave).join(', ')}`] : []), ...avisos.map(a => 'aviso: ' + a)],
+  };
+}
+
+// ---------- roteiro de telas ----------
+function alterados() {
+  return (async () => {
+    const base = await mergeBase;
+    const listas = await Promise.all([base ? git(['diff', '--name-only', base]) : '', git(['ls-files', '--others', '--exclude-standard'])]);
+    return [...new Set(listas.join('\n').split(/\r?\n/).filter(Boolean))];
+  })();
+}
+async function temaDoRoteiro() {
+  if (temaForcado) return temaForcado;
+  if (modo === 'versao') return 'todos';
+  const tela = (await alterados()).filter(f => /^(renderer\/|main\.js$|preload)/.test(f));
+  if (!tela.length) return null;
+  return tela.every(f => /console/i.test(f)) ? 'console' : 'todos';
+}
+function lerRoteiro(out) {
+  const casos = out.split(/\r?\n/).filter(l => /\s{2}falha nova\s{2}/.test(l));
+  return { novas: casos.map(l => l.split(/\s{2,}/)[0].trim()), linhas: casos.map(l => l.replace(/\s{2,}/g, ' · ').trim()), fim: (out.match(/^\d+ casos · .*$/m) || [''])[0] };
+}
+async function roteiro(tema) {
+  const r1 = await rodar('roteiro', ['scripts/regressao/rodar.mjs', '--tema', tema], { node: true });
+  let a = lerRoteiro(r1.out);
+  if (!a.fim) return { ok: false, linha: `não terminou (log: ${r1.log})` };
+  if (!a.novas.length) return { ok: true, linha: a.fim.replace(/ · telas em .*/, '') };
+  // falha solta que some ao repetir é instabilidade, não regressão: repete só esses casos, uma vez, sozinho
+  console.log(`         ${a.novas.length} falha(s) nova(s): repetindo só esses casos (${a.novas.join(', ')})`);
+  const r2 = await rodar('roteiro-repeticao', ['scripts/regressao/rodar.mjs', '--tema', 'todos', '--caso', a.novas.join(',')]);
+  const b = lerRoteiro(r2.out);
+  const instaveis = a.novas.filter(id => !b.novas.includes(id));
+  return {
+    ok: !b.novas.length && !!b.fim,
+    linha: `${a.fim.replace(/ · telas em .*/, '')}; depois de repetir: ${b.novas.length} falha(s) nova(s)`,
+    detalhes: [...b.linhas.map(l => 'nova: ' + l), ...instaveis.map(id => `instável (passou ao repetir): ${id}`)],
+  };
+}
+
+// ---------- CPU: régua com o PC ocupado só gera ruído e repetição ----------
+async function cpuOcupada() {
+  const soma = () => os.cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y, 0); return { tot: a.tot + t, ocioso: a.ocioso + c.times.idle }; }, { tot: 0, ocioso: 0 });
+  const a = soma(); await sleep(3000); const b = soma();
+  return Math.round(100 * (1 - (b.ocioso - a.ocioso) / (b.tot - a.tot)));
+}
+function quemOcupa() {
+  if (process.platform !== 'win32') return Promise.resolve([]);
+  const ps = `Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.Name -notin '_Total','Idle' } | Sort-Object PercentProcessorTime -Descending | Select-Object -First 5 | ForEach-Object { "$($_.Name) $([math]::Round($_.PercentProcessorTime / ${os.cpus().length}))%" }`;
+  return new Promise(res => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 30000 }, (e, out) => res(e ? ['(não deu para listar: ' + e.message + ')'] : out.split(/\r?\n/).filter(Boolean))));
+}
+
+// ---------- principal ----------
+const t0 = Date.now();
+console.log(`checagem ${modo === 'versao' ? 'de versão' : modo === 'tela' ? 'com telas' : 'rápida'} · logs em ${LOGS}\n`);
+
+if (modo === 'versao') {
+  const cpu = await cpuOcupada();
+  if (cpu > 30) { // 30%: o mesmo limite de "máquina carregada" do medir.mjs; com acesso remoto ligado este PC fica em ~20%
+    console.log(`A CPU está ${cpu}% ocupada. Com o PC ocupado a régua sai com ruído e vira repetição. O que mais usa agora:`);
+    for (const l of await quemOcupa()) console.log('  ' + l);
+    if (!forcar) { console.log('\nFeche o que puder (recompilação, download, jogo) e rode de novo, ou use --forcar.'); process.exit(3); }
+  }
+  console.log(`CPU ${cpu}% ocupada. A régua e o roteiro levam ~10 min: não mexa no mouse nem no teclado até o fim.\n`);
+}
+
+// rápido: as três partes não competem entre si de forma que mude o resultado, então rodam juntas
+await Promise.all([etapa('sintaxe', async () => sintaxe()), etapa('testes de unidade', testes), etapa('régua estática', () => regua('estatico'))]);
+
+if (modo !== 'rapido') {
+  const tema = await temaDoRoteiro();
+  // a régua mede tempo: roda sozinha, nunca junto do roteiro
+  if (modo === 'versao') await etapa('régua completa (boot, interação, parado)', () => regua(null));
+  if (tema) await etapa(`roteiro de telas (${tema})`, () => roteiro(tema));
+  else console.log('—      roteiro de telas: a mudança não toca tela (renderer/, main.js, preload); pulado');
+}
+
+const falhou = resumo.filter(r => !r.ok);
+console.log(`\n${falhou.length ? `FALHOU: ${falhou.map(r => r.nome).join(', ')}` : 'TUDO OK'} · ${((Date.now() - t0) / 1000).toFixed(0)} s no total`);
+process.exit(falhou.length ? 1 : 0);

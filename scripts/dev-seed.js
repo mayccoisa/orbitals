@@ -84,6 +84,9 @@ cfg.ui = Object.assign({}, cfg.ui, {
   favorites: FAVORITES.map(i => all[i] && all[i].id).filter(Boolean)
 });
 writeJson(cfgFile, cfg);
+// a test copy of the app never looks for updates: on 30/11/2026 one found v1.13.0 and installed it over the
+// worktree it ran from (the updater swaps the app's own files, not the data folder)
+writeJson(path.join(dataDir, 'updater-config.json'), { checkOnStartup: false });
 writeJson(path.join(dataDir, 'history.json'), history);
 writeJson(path.join(dataDir, 'activity-sessions.json'), { version: 1, sessions });
 const assets = seedAssets(dataDir, all, now, writeJson);

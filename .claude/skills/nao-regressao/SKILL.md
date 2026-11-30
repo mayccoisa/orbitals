@@ -19,11 +19,11 @@ O mapa e o `.md` dizem a mesma coisa. Mudou um, mude o outro na mesma fatia.
 
 ## Passos
 
-1. **Linha de base antes de editar.** `node scripts/regressao/rodar.mjs --tema todos --telas <pasta>/antes`. Pronto quando: você sabe quais casos passam hoje na sua máquina. Caso que falha aqui e não está marcado como conhecido não é seu para esconder: anote e avise no relatório.
-2. **Testes de módulo.** Rode a lista de `testing-and-verification` (os arquivos de `tests/fork/`, um por um; a pasta como argumento falha no Node 24). Compare com as falhas já conhecidas registradas em `scripts/regressao/mapa.json` e nas retomadas. Pronto quando: nenhuma falha nova.
+1. **Sem rodada "antes" por padrão.** As falhas conhecidas estão marcadas no `mapa.json`; rode o roteiro antes só quando a fatia muda uma tela cujo caso você não conhece. Caso que falha e não está marcado como conhecido não é seu para esconder: anote e avise no relatório.
+2. **Testes de módulo.** `scripts/checar.mjs` (ver `testing-and-verification`). Pronto quando: nenhuma falha nova.
 3. **Implemente.**
 4. **Interação nova vira caso.** Toda tecla, botão, tela ou camada que a fatia cria entra no `mapa.json` e no `MAPA-INTERACOES.md` com asserção verificável no DOM (seletor real, lido do código). Pronto quando: o caso novo passa no roteiro.
-5. **Depois.** `node scripts/regressao/rodar.mjs --tema todos --telas <pasta>/depois`. Pronto quando: zero falha nova e os prints das telas tocadas foram olhados (não só gerados).
+5. **Depois.** `scripts/checar.mjs --tela`: escolhe o tema pelos arquivos mudados (só Console quando só mudou arquivo do Console) e repete sozinho, uma vez, o caso que falhar. Para um caso só, `rodar.mjs --caso <id>`. Pronto quando: zero falha nova e os prints das telas tocadas foram olhados (não só gerados).
 6. **Mudança de comportamento pedida pelo dono** muda o caso, não o esconde: atualize a asserção e cite a decisão (por exemplo D11 do `docs/TEMA-CONSOLE-PLAN.md`) na `observacao` do caso.
 
 ## Contratos que valem em qualquer fatia
