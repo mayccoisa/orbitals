@@ -170,7 +170,6 @@ window.FORK_ACTIVITY = (() => {
         ? `Mais jogados em ${curYear}`
         : `Mais jogados nos últimos ${state.days} dias`;
 
-    const maxPlat = Math.max(1, ...(r.platforms || []).map(p => p.totalSec));
     const deviceIco = isPc => isPc
       ? `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#a855f7" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>`
       : `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#22c55e" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1" fill="#22c55e"/><circle cx="17.5" cy="13" r="1" fill="#22c55e"/></svg>`;
