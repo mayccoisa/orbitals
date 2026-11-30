@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.14.0] · 2026-11-30
+
+### Cada aparelho com nome, horas por aparelho e contas da casa
+- **Este aparelho (`device-identity.js`):** cada Orbitals (o PC, o ROG Ally X…) ganha uma identidade própria, e toda sessão de jogo passa a guardar em qual aparelho foi jogada. As sessões antigas contam como deste aparelho. O nome vem do seu cadastro no site e aparece em **Configurações → Hub Cloud** como "Este aparelho", com o tipo (PC, Notebook ou Portátil).
+- **Horas por aparelho:** quando um jogo tem sessões de mais de um aparelho, a página do jogo mostra quanto foi em cada um (Visão geral e aba Atividade), o histórico mostra o aparelho de cada sessão, o resumo da sessão ganha o selo "Jogado em …" e a Atividade do Perfil ganha o card "Por aparelho". Com um aparelho só, nada muda na tela.
+- **Envio à nuvem só do que é deste aparelho (`hub-sync.js`):** o Orbitals manda ao site apenas as sessões jogadas nele. É a base para, na próxima etapa, as sessões do Ally aparecerem no PC e vice-versa, sem nunca dobrar horas.
+- **Contas da casa (`profiles.js`):** no Guia, **Trocar conta** (fora de jogo) abre a tela **"Quem vai jogar?"**, onde **Adicionar conta** cria a conta de outra pessoa da casa. Com duas contas ou mais, essa tela aparece ao abrir o Orbitals. Nome e avatar já são de cada conta; separar horas, favoritos, capturas e saves por conta vem nas próximas versões.
+
+### Também nesta versão
+- **Recompilações sem jogo repetido (`recomp-manual.js`):** um recomp que está na sua pasta e também no RecompLauncher aparece uma vez só na Biblioteca.
+- **Verificação mais rápida antes de cada versão:** os testes do Orbitals rodam num comando só e dizem na hora o que falhou, para as próximas versões saírem mais depressa.
+
 ## [1.13.0] · 2026-11-30
 
 ### Recompilações: os jogos do RecompLauncher no Orbitals, aviso de versão nova e troca de versão nas suas pastas
