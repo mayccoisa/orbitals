@@ -75,5 +75,22 @@ window.FORK_RECOMP = (() => {
     });
   }
 
-  return { badgeHtml, facts, actionHtml, wire, openLauncher, applyManual };
+  // Configurações → Biblioteca & Jogos → Recompilações: its page (recomp-settings.js) is loaded the first time it is
+  // opened, not at boot (orcamento-performance: abertura_kb)
+  let settingsLoading = null;
+  function openSettingsPage(open) {
+    if (window.BS_SETPAGES && window.BS_SETPAGES.recomp) { open(); return; }
+    if (!settingsLoading) {
+      settingsLoading = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = 'fork/recomp/recomp-settings.js';
+        sc.onload = resolve;
+        sc.onerror = () => { settingsLoading = null; reject(new Error('recomp-settings.js não carregou')); };
+        document.head.appendChild(sc);
+      });
+    }
+    settingsLoading.then(open, e => console.warn('[fork:recomp]', e.message));
+  }
+
+  return { badgeHtml, facts, actionHtml, wire, openLauncher, applyManual, openSettingsPage };
 })();
