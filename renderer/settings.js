@@ -496,6 +496,7 @@ function regroup(S){
   {const pc=secOf("pc"),cu=secOf("custom"),ap=secOf("apps");
     const rows=[{t:"dyn",fn:attnRows},take("consoles",r=>r.t==="consoles"),H("Your games"),take("sys","Rescan games"),
       A("Jogos Locais (Scanner de HDs)","Gerenciar","Adicione pastas monitoradas nos seus HDs, escaneie jogos instalados localmente, verifique integridade e faça relink automático.",()=>{if(window.FORK_LOCAL_LIB&&window.FORK_LOCAL_LIB.openModal)window.FORK_LOCAL_LIB.openModal("scan")},{ns:true,keys:"jogos locais local hd scan pasta biblioteca"}),
+      A("Recompilações","Abrir","Jogos do RecompLauncher e pastas onde você guarda recompilações: versões novas, Extrair e trocar e Desfazer.",()=>openSub({kind:"cpage",id:"recomp"}),{ns:true,keys:"recomp recompilacoes recomplauncher pasta versao atualizar extrair zip"}), // [FORK] Recompilações (a recomp is a library too; page in fork/recomp/recomp-settings.js)
       pc?M("PC games","lib-pc","Steam, Epic, GOG, Ubisoft, EA and Xbox: which stores' games go on the PC shelf.",pc.lead,whole("pc"),{keys:"steam epic gog ubisoft ea xbox game pass store pc",ns:true}):null,
       cu?M("Custom games","lib-custom","Decomps and recomps, PC ports, Playnite and Quiver Launcher games, any program: the Custom shelf.",cu.lead,whole("custom"),{keys:"custom decomp recomp port playnite quiver program exe add games",ns:true}):null,
       ap&&ap.rows.length?M("Media apps","lib-apps","Stremio and Nuvio on the Media shelf.",ap.lead,whole("apps"),{keys:"stremio nuvio media apps",ns:true}):null,

@@ -807,8 +807,9 @@ async function buildLibrary() {
   if (pc.quiver !== false) try { mine.push(...pcgames.quiverGames(pc.quiverPath)); } catch (e) { log('Quiver library', e.message); }
   try { mine.push(...pcgames.customGames(pc.custom)); } catch (e) { log('Custom games', e.message); }
   const localRaw = fork.localShelfEntries(); // [FORK] Jogos Locais platform
-  for (const g of [...epic, ...mine, ...localRaw]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
-  pcgames.remember([...epic, ...mine, ...localRaw]);
+  const recompRaw = fork.recompShelfEntries(mine); // [FORK] RecompLauncher's games: the Recompilações shelf
+  for (const g of [...epic, ...mine, ...localRaw, ...recompRaw]) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } } // (beta.5: renamed in Details)
+  pcgames.remember([...epic, ...mine, ...localRaw, ...recompRaw]); // [FORK] recompRaw
   // (Steam art by title only for Epic's store games: a recomp or a program added by hand often shares its name with an
   // unrelated Steam game, "Quarantine" got a puzzle game's cover; they keep the made-up case)
   const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? steamart.local(sid) : {};
@@ -843,6 +844,10 @@ async function buildLibrary() {
     shelves.push({ id: 'local', kind: 'steam', name: 'Jogos Locais', games: localGames });
     if (missingIconExes.length) setTimeout(() => extractMissingLocalIcons(missingIconExes), 200);
   }
+  // [FORK] the catalog cover beats the generated one (never the one the user chose); `recomp` carries version and update
+  const recompGame = g => { const x = pcGame(g), c = !pccovers.cover(g.id) && fork.recompCover(g.id); if (c) x.art.front = fileUrl(c);
+    x.recomp = { version: g.version || g.tag || '', latest: g.latest || '', update: !!g.update, repo: g.repo || '', manual: !!g.manual, ...(g.catalog ? { platforms: g.catalog.platforms, genres: g.catalog.genres, released: g.catalog.released, blurb: g.catalog.blurb } : {}) }; return x; };
+  if (recompRaw.length) shelves.push({ id: 'recomp', kind: 'steam', name: 'Recompilações', games: recompRaw.map(recompGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) }); // [FORK]
   if (onCustom.length) shelves.push({ id: 'custom', kind: 'steam', name: 'Custom', games: onCustom.map(pcGame).sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })) });
   const apps = [];
   for (const a of APPS) { const c = cfg.apps[a.id]; if (!c || !c.enabled || !c.path) continue; apps.push({ kind: 'app', id: 'app-' + a.id, appId: a.id, title: a.name, path: c.path, art: { icon: fileUrl(await iconQuick(c.path)) } }); }
@@ -2041,6 +2046,7 @@ async function hydratePcGamesOnDemand() {
   if (pc.quiver !== false) try { list.push(...pcgames.quiverGames(pc.quiverPath)); } catch {}
   try { list.push(...pcgames.customGames(pc.custom)); } catch {}
   try { list.push(...fork.localShelfEntries()); } catch {}
+  try { list.push(...fork.recompShelfEntries(list)); } catch (e) { log('Recomp games', e.message); } // [FORK]
   for (const g of list) { const t = ownTitle(g.id); if (t) { g.fileTitle = g.title; g.title = t; } }
   if (list.length) pcgames.remember(list);
 }
@@ -2057,10 +2063,10 @@ handle('launch:pc', async ({ id }) => { coversForGame(); /* (beta.14) */
   // (beta.7) an Xbox / Game Pass game is a Windows app: started as one (its package family and app id, from pcgames.xboxGames)
   if (g.shellApp) { if (!/^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(g.shellApp)) throw new Error("Couldn't start that Xbox game."); busyCheck(); log('PC launch: Xbox,', g.title);
     const p = spawn('explorer.exe', ['shell:AppsFolder\\' + g.shellApp], { detached: true, stdio: 'ignore' }); p.on('error', e => log('Xbox launch', e.message)); p.unref(); return { external: true }; }
-  if (!paths.isFile(g.exe)) throw new Error(`${g.title} isn't at ${g.exe} any more. ${g.source === 'quiver' ? 'Check it in Quiver Launcher.' : g.source === 'gog' ? 'Check it in GOG Galaxy.' : g.source === 'local' ? 'Abra Jogos Locais → Verificar integridade / Relinkar.' : 'Remove it in Settings → Custom games and add it again.'}`);
+  if (!paths.isFile(g.exe)) throw new Error(`${g.title} isn't at ${g.exe} any more. ${g.source === 'quiver' ? 'Check it in Quiver Launcher.' : g.source === 'gog' ? 'Check it in GOG Galaxy.' : g.source === 'local' ? 'Abra Jogos Locais → Verificar integridade / Relinkar.' : g.source === 'recomp' ? 'Confira no RecompLauncher.' /* [FORK] */ : 'Remove it in Settings → Custom games and add it again.'}`);
   busyCheck();
   launching = true; try { await taskbarHide(); } finally { launching = false; } // (beta.6)
-  const gameDir = (g.source === 'local' || g.source === 'gog') ? (g.dir || path.dirname(g.exe || '')) : '';
+  const gameDir = (g.source === 'local' || g.source === 'gog' || g.source === 'recomp' /* [FORK] a recomp's Launcher.exe hands over to the game */) ? (g.dir || path.dirname(g.exe || '')) : '';
   const startedAt = Date.now();
   const handleAppExit = async info => {
     // [FORK] If a Local / GOG bootstrapper .exe spawns a child (e.g. Unreal *-Win64-Shipping.exe) inside gameDir and exits early, keep watching gameDir!
@@ -2086,7 +2092,7 @@ handle('launch:pc', async ({ id }) => { coversForGame(); /* (beta.14) */
     onExit(info);
   };
   let r; try { r = launcher.launchApp(g.exe, handleAppExit, launcher.buildArgs(g.args || '', '')); } catch (e) { taskbarShow('the game did not start'); throw e; } runKind = 'app'; pendingPower = null; launcher.setRunningName(g.title); log('PC launch:', g.source, g.title);
-  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'local' ? 'Jogos Locais' : g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'Custom', title: g.title, hotkeys: {} });
+  if (cfg.ui.homeMenu !== false) homemenu.begin({ systemId: 'pc', exe: g.exe, systemName: g.source === 'local' ? 'Jogos Locais' : g.source === 'recomp' ? 'Recompilações' /* [FORK] */ : g.source === 'quiver' ? 'Quiver' : g.source === 'gog' ? 'GOG' : 'Custom', title: g.title, hotkeys: {} });
   if (seamless.on()) historyTrack(g.id); // (beta.12, Seamless play: its playtime too)
   watchPad({ mouse: false, appPid: r.pid, fullscreenKey: null, home: true, gameDir });
   return { ...r, cover: coverWhileStarting(10) };
@@ -2102,7 +2108,7 @@ const pcCoverBump = id => { const f = id && pccovers.cover(id); if (f) artBump(f
 const pcCoverChanged = id => { pcCoverBump(id); scanCfg = null; clearTimeout(pcCoverT); pcCoverT = setTimeout(() => { if (alive()) win.webContents.send('library:changed', { pcCover: 1 }); }, 700); };
 // (beta.9) the games that never get an automatic cover (Quiver's, and programs added by hand or from Playnite: their
 // names often match an unrelated game) and have none chosen yet: the batch cover finder's list
-handle('pccover:missing', () => pcgames.all().filter(g => (g.source === 'custom' || g.source === 'quiver') && !pccovers.cover(g.id)).map(g => ({ id: g.id, title: g.title, source: g.source })));
+handle('pccover:missing', () => pcgames.all().filter(g => (g.source === 'custom' || g.source === 'quiver' || g.source === 'recomp' /* [FORK] */) && !pccovers.cover(g.id)).map(g => ({ id: g.id, title: g.title, source: g.source })));
 handle('pccover:options', ({ id, term }) => { const g = pcGameOf(id), t = String(term || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   return pccovers.options(t ? { id: g.id, title: t, term: true } : g); }); // (beta.5: term = Search by name, a title instead of the game's own / its Steam app)
 handle('pccover:use', async ({ id, key }) => { pcGameOf(id); await pccovers.use(id, key); pcCoverChanged(id); return { ok: true }; });

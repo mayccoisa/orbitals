@@ -27,6 +27,7 @@ window.FORK_GAME_DETAILS = (() => {
     battlenet: 'Battle.net · PC',
     local: 'Jogos Locais · PC',
     quiver: 'Quiver / Recomp',
+    recomp: 'RecompLauncher · Recompilação',
     custom: 'Jogo Personalizado'
   };
 
