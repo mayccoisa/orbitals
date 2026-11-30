@@ -34,7 +34,7 @@
     }
   }
 
-  // [FORK] DISPOSITIVOS-PLAN
+  // [FORK] dispositivos
   const deviceLine = h => { const d = h && h.device, k = { desktop: 'PC', laptop: 'Notebook', handheld: 'Portátil' }[d && d.kind]; return d && d.name ? `<div>Este aparelho: <b>${esc(d.name)}</b>${k ? ' · ' + k : ''}${h.hasKey ? '' : ' · Entre na sua conta para escolher o nome'}</div>` : ''; };
 
   function setBanner(msg, tone = 'info') {
