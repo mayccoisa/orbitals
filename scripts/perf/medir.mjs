@@ -271,6 +271,7 @@ async function medirInteracao(dados) {
   r._avisos = [...(o.avisos || []), ...(o.erro ? [`erro: ${o.erro}`] : [])];
   if (o.restaurado) r._restaurado = o.restaurado;
   if (o.estado) r._avisos.push(`estado do hub sem grade: ${JSON.stringify(o.estado)}`);
+  if (o._abaTodos) r._avisos.push(`aba Todos os jogos: ${JSON.stringify(o._abaTodos)}`);
   if (o.tema_na_abertura) r._tema_na_abertura = o.tema_na_abertura;
   if (typeof o.cards === 'number') r._cards = o.cards;
   if (o.longtasks_ms && o.longtasks_ms.length) r._longtasks_ms = o.longtasks_ms;

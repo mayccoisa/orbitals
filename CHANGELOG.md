@@ -2,6 +2,20 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.15.0] · 2026-11-30
+
+### Cada conta com suas horas, Modo Desktop em janela e uma primeira configuração nova
+- **Horas e histórico por conta (`activity.js`):** cada sessão de jogo passa a ser da conta que estava ativa quando o jogo abriu. Horas, sessões, Jogados recentemente e a Atividade do perfil mostram só o que é da conta atual. As sessões de antes das contas ficam com a primeira conta.
+- **Favoritos, jogos escondidos e capturas por conta:** cada conta tem seus favoritos. Com duas contas ou mais, a página do jogo ganha **Esconder desta conta**, que esconde o jogo só para quem está jogando. As capturas também seguem a conta.
+- **"Quem vai jogar?" na hora certa:** com duas contas ou mais, a pergunta aparece ao abrir o Orbitals, ao abrir de novo com ele já aberto e quando o PC volta da suspensão. Nunca no meio de um jogo.
+- **Fileira de recentes vazia:** uma conta nova vê o card "Seu histórico aparece aqui", ao lado de toda a biblioteca, em vez de uma fileira vazia.
+- **Logo da loja:** jogos de PC mostram o logo da loja de onde vieram (Steam, Epic, GOG, Xbox…), e não mais "Windows".
+- **Modo Desktop em janela:** o Orbitals sempre abre no Console, em tela cheia. **Modo Desktop**, no Guia ou em Configurações › Modo, abre o menu lateral numa janela com a barra do Windows, do tamanho e no lugar em que você deixou da última vez. **Modo Console**, no menu lateral, volta para a tela cheia. O layout com o hub no topo saiu, e o app abre mais leve.
+- **Primeira configuração nova (`onboarding.js`):** quem instala o Orbitals passa por um passo a passo em português, em janela, com mouse e teclado: seu nome e avatar, as outras contas da casa, os emuladores e pastas de jogos encontrados no PC (com botões para apontar o que faltar) e as lojas de PC. No fim, o Orbitals entra no Console. Quem já usa o Orbitals não vê essa tela.
+
+### Também nesta versão
+- **Cards de jogo maiores no Início:** os cards dos jogos ficaram do tamanho do card de novidade.
+
 ## [1.14.0] · 2026-11-30
 
 ### Cada aparelho com nome, horas por aparelho e contas da casa

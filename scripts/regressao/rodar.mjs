@@ -130,6 +130,10 @@ async function conferir(s, espera) {
 function zerar(tema) {
   return `(async () => {
     if (window.FORK_MODAL) FORK_MODAL.closeAll();
+    // 1.15 (Modo Desktop D1): o app sempre abre no Console; o tema da rodada vai também para a config em memória,
+    // senão quem relê ui.forkTheme no meio de um caso volta para o Console
+    const cfgMem = window.BS_FORK_BRIDGE && BS_FORK_BRIDGE.getConfig && BS_FORK_BRIDGE.getConfig();
+    if (cfgMem && cfgMem.ui) cfgMem.ui.forkTheme = '${tema}';
     if (window.FORK_HUB && FORK_HUB.getTheme() !== '${tema}') await FORK_HUB.setTheme('${tema}', false);
     return true;
   })()`;
