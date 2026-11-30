@@ -258,10 +258,12 @@ Fatia 2 commitada em 30/11/2026 (`aeccad2`).
 - Fica para depois: um jogo que existe nas pastas manuais e também no RecompLauncher aparece duas vezes (13 Sentinels,
   Astral Chain), porque os nomes são diferentes.
 
-**Decisão pendente antes da fatia 4 (P1):** a fatia 4 instala e atualiza pelo próprio Orbitals. Para os jogos do
-RecompLauncher, a proposta (a) é continuar abrindo o RecompLauncher, e aí a fatia 4 só vale para recomps que o
-Orbitals instalar do zero (um catálogo novo dentro do Orbitals). O dono decide se quer (a), (b) (o Orbitals atualiza
-também os jogos do RecompLauncher, escrevendo no `library.json` dele) ou parar na fatia 3.
+**Decisão do dono (30/11/2026): parar na fatia 3.** O Atualizar dos jogos do RecompLauncher continua abrindo o
+RecompLauncher, e as fatias 4 e 5 não serão feitas.
 
-**Próximo passo:** o dono testa as fatias 3 e 4 juntas (aqui, a 3: adicionar `J:\Recomps` em Configurações →
-Recompilações e apertar Extrair e trocar no OrbitalsPCRecomp) e decide a P1.
+**Acabamento, sem commit:** um jogo que está nas pastas manuais e também no RecompLauncher aparece uma vez só, pelo
+RecompLauncher (`gameKey` em `recomp-manual.js` compara os nomes sem "pc", "recomp", "port", "p2p"...). No app isolado
+com `J:\Recomps` e `F:\Recomp`: 13 Sentinels e Metroid Dread deixaram de aparecer duas vezes (60 para 58 jogos). O
+Astral Chain continua pela pasta, porque o do RecompLauncher ainda pede configuração e não abre.
+
+**Iniciativa encerrada** depois do commit deste acabamento.
