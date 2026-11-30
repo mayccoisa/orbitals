@@ -2,6 +2,19 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.13.0] · 2026-11-30
+
+### Recompilações: os jogos do RecompLauncher no Orbitals, aviso de versão nova e troca de versão nas suas pastas
+- **Plataforma Recompilações (`recomp-launcher.js`):** os jogos que o RecompLauncher instalou aparecem numa plataforma própria na Biblioteca, com logo próprio, as capas oficiais do catálogo dele e as horas que você jogou por lá somadas às do Orbitals. O Orbitals só lê os arquivos do RecompLauncher; nunca muda nada neles.
+- **Aviso de atualização (`recomp-remote.js`):** quando sai versão nova de um recomp, o card ganha o selo **Atualizar** e chega um aviso na central (um aviso só quando são várias de uma vez). Na página do jogo, **Atualizar para vX** abre o RecompLauncher, e a ficha mostra a versão instalada e a plataforma original. O Orbitals usa as versões que o RecompLauncher já guardou e só pergunta ao GitHub de 6 em 6 horas, nunca durante um jogo.
+- **Suas pastas de recompilações (`recomp-manual.js`):** em **Configurações → Biblioteca & Jogos → Recompilações**, adicione as pastas onde você guarda recomps (cada jogo numa pasta ou num .zip com a versão no nome). Os jogos entram na mesma plataforma e, quando aparece um .zip mais novo (por exemplo, OrbitalsPCRecomp 0.1.6 ao lado da 0.1.5), o Orbitals avisa.
+- **Extrair e trocar, e Desfazer:** a versão nova é extraída numa pasta nova ao lado, seus saves e configurações vão junto e a pasta antiga fica guardada, sem ser tocada. **Desfazer** volta para a versão anterior. Nada é apagado.
+
+### Também nesta versão
+- **Resumo da sessão de novo:** o resumo que aparece ao fechar um jogo pode ser reaberto pela central de notificações, pela tela de Atividades e pela página do jogo.
+- **Rastreador de travadas (`freeze-tracker.js`):** o log passa a dizer qual parte do Orbitals segurou a tela quando ele trava, para as próximas correções de lentidão irem direto ao culpado.
+- **Horas de jogo que mudou de pasta (`activity.js`):** sessões de um jogo cuja ROM foi movida (8 sessões do Mario Party Superstars) voltam a contar no jogo certo.
+
 ## [1.12.0] · 2026-11-28
 
 ### Tela vazia nova, capturas em tela cheia com duração dos vídeos, horas e prints do Playnite de volta
