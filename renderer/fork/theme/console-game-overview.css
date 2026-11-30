@@ -3,6 +3,8 @@
 .fkg-cover-panel { min-width: 0; display: flex; flex-direction: column; gap: calc(12 * var(--fkc-u)); }
 .fkg-cover-art { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(14 * var(--fkc-u)); }
 .fkg-play-col { width: 100%; padding: calc(14 * var(--fkc-u)) calc(20 * var(--fkc-u)); font-size: var(--fkc-label); border-radius: calc(12 * var(--fkc-u)); }
+.fkg-recomp-update { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: calc(8 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(16 * var(--fkc-u)); font-size: var(--fkc-caption); border-radius: calc(12 * var(--fkc-u)); } /* [FORK] Recompilações */
+.fkg-recomp-update svg { width: calc(18 * var(--fkc-u)); height: calc(18 * var(--fkc-u)); flex: none; }
 .fkg-cover-panel .fkg-journey { margin: 0; }
 .fkg-cover-panel .fkg-stats { display: flex; flex-direction: column; gap: calc(8 * var(--fkc-u)); background: var(--fkc-surface); border-radius: calc(14 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(14 * var(--fkc-u)); }
 .fkg-cover-panel .fkg-stat-loading { padding: calc(4 * var(--fkc-u)) 0; }

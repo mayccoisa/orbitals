@@ -73,7 +73,7 @@ test('recomp: the manager reads again only when the file changes, and hides game
     write({ a: entry({ path: path.dirname(exe) }) });
     let reads = 0, changes = 0;
     const m = createRecompLauncher({ root: s.dir, read: f => { reads++; return readLibrary(f); }, onChanged: () => changes++, setTimer: () => null, clearTimer: () => {} });
-    assert.equal(await m.start(), true);
+    assert.equal(await m.refresh(), true);
     assert.equal(await m.refresh(), false); // same size and date: no second read
     assert.equal(reads, 1);
     assert.equal(m.entries().length, 1);

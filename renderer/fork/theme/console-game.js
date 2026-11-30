@@ -230,7 +230,9 @@
     const score = Number(i.metacritic), rating = Number(i.rating);
     if (score > 0 && score <= 100) facts.push(['Metacritic', `${score} / 100`]);
     else if (rating > 0 && rating <= 5) facts.push(['Avaliação', `${rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} / 5`]);
-    return { description: String(i.overview || i.description || i.summary || i.desc || '').trim(), genres: list(i.genres), tags: list(i.tags), facts: facts.filter(x => x[1]) };
+    const rc = root.FORK_RECOMP ? root.FORK_RECOMP.facts(game) : null; // Recompilações: version and original platform
+    if (rc) facts.splice(1, 0, ...rc.facts);
+    return { description: String(i.overview || i.description || i.summary || i.desc || (rc && rc.blurb) || '').trim(), genres: list(i.genres).length ? list(i.genres) : list(rc && rc.genres), tags: list(i.tags), facts: facts.filter(x => x[1]) };
   }
 
   const heroOf = (ctx, g) => (g.art && (g.art.hero || g.art.front)) || (g.info && (g.info.bg || (g.info.shots && g.info.shots[0]))) || (ctx.getCoverUrl ? ctx.getCoverUrl(g) : '') || '';

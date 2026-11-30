@@ -160,10 +160,51 @@ O dono testa a cada duas fatias (1+2, depois 3+4).
     OrbitalsPCRecomp), e o boot não fechou a medição duas vezes. Rodar `scripts/perf/medir.mjs` com o PC livre.
   - **abrir um recomp pela prateleira:** não testado, para não iniciar um jogo real no meio do teste.
 
-**Notado para a fatia 2:**
-- O card da plataforma usa o logo do Windows (`brandStyle: 'local'`), e o ideal é um logo próprio.
-- As horas aparecem "- h" porque as do RecompLauncher ainda não somam (P3).
-- Os cards dizem APP e as capas são as geradas, sem as do `pc-catalog.json` (P5).
+Fatia 1 commitada em 30/11/2026 (`66aa043`).
 
-**Próximo passo:** o dono testa a prateleira e abre um recomp. Depois vem a fatia 2: aviso de atualização pelo
-`cache\releases`, botão que abre o RecompLauncher, horas somadas, capas do catálogo e logo da plataforma.
+**Fatia 2 pronta, sem commit:**
+- **Versão nova** (`main/fork/recomp-remote.js` + worker):
+  - compara o `tag` instalado com as releases do `cache/releases` do RecompLauncher;
+  - pré-release só conta para quem já está em uma, ou quando o projeto não tem outra;
+  - repositório com resposta mais velha que 6 h é perguntado ao GitHub, com `ETag`, dois por vez, até 30 por rodada,
+    nunca durante jogo, e para no limite da API.
+- **Estado** em `<userData>/recomp-state.json` (ETags, respostas, versões já avisadas, capas).
+- **Avisos:** uma notificação por versão nova; mais de 3 de uma vez viram um aviso só, "N recompilações com
+  atualização", que abre a Biblioteca.
+- **Telas:**
+  - selo **Atualizar** no card;
+  - na página do jogo, botão **Atualizar para vX** (abre o `recomplauncher.exe` achado pelo main) e as linhas
+    **Versão** e **Plataforma original**;
+  - descrição e gêneros do catálogo quando a biblioteca não tem.
+- **Horas (P3):** as sessões do RecompLauncher entram no histórico de atividade (`source: 'recomplauncher'`); uma
+  sessão que se sobrepõe (± 2 min) a outra do Orbitals do mesmo jogo fica de fora.
+- **Capas (P5):** as do catálogo vão para `<userData>/recomp-covers`. Só baixam de hosts permitidos e em https,
+  inclusive depois de redirecionamento, com até 6 MB e 4096 px. Ganham da capa gerada e nunca da escolhida pelo dono.
+  A pasta foi liberada para a tela no `extraRoots`.
+- **Logo** próprio `renderer/fork/logos/recomp.svg` no card da plataforma, nos cards e na página.
+- Verificação:
+  - **testes:** 240/242, só as 2 falhas conhecidas, 9 testes novos em `tests/fork/recomp-updates.test.js`;
+  - **roteiro:** 35 passaram, 4 falhas conhecidas, nenhuma nova;
+  - **biblioteca real** (só leitura, estado numa pasta temporária):
+    - 47 jogos, 12 com atualização (CTR 0.9.4 → 0.9.6, Super Odyssey 1.0.4 → 1.1.0…);
+    - 30 repositórios perguntados ao GitHub e 40 capas baixadas;
+    - atraso máximo de 74 ms na thread principal;
+    - RecompLauncher achado em `<library_dir>\RecompLauncher`;
+  - **app isolado no tema Console:** capas, selos, logo, botão, versão e horas aparecem (Demon's Souls 2,0 h).
+  - **Régua (CPU a 71%), comparada com a 1.12 na mesma hora:**
+
+    | Medida | Antes (1.12) | Depois (fatia 2) |
+    | --- | --- | --- |
+    | 1ª pintura | 1477 ms | 1261 ms |
+    | Travada máxima do main | 234 ms | 218 ms |
+    | CPU parado | 8,4% | 8,1% |
+    | Seção do Console | 131 ms | 110 ms |
+    | Processos filhos síncronos no boot | 2 (245 ms) | 2 (184 ms) |
+
+    Os processos filhos síncronos estouram também na 1.12, então não vêm desta fatia. Nada piorou.
+- Não verificado: clicar no **Atualizar** abrindo o RecompLauncher de verdade (só testado com o exe simulado), abrir
+  um recomp pela prateleira, e o tema Padrão (a página do jogo de lá não mostra versão nem botão).
+- Fica para depois: jogos aguardando configuração (P4) ainda não aparecem na prateleira; selo e botão no tema Padrão.
+
+**Próximo passo:** o dono testa (abrir um recomp e clicar em Atualizar). Depois vem a fatia 3: versão nova nas pastas
+manuais (`J:\Recomps`), com "Extrair e trocar" e backup.

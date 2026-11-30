@@ -451,6 +451,7 @@ function extraRoots() {
   if (news.imageDir()) out.push(news.imageDir());
   if (collections) out.push(collections.artDir);
   if (autoArt && autoArt.dir) out.push(autoArt.dir);
+  if (recomp && recomp.coverDir) out.push(recomp.coverDir); // the RecompLauncher catalog covers
   return out;
 }
 // cover.jpg / folder.jpg next to a local game: answered from a cache so buildLibrary never touches the
@@ -500,6 +501,8 @@ async function probeCovers() {
 const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
 // RecompLauncher's games, minus the ones another source (Quiver, added by hand) already shows: the program is the key
 const recompShelfEntries = (existing = []) => (recomp ? recomp.entries(existing) : []);
+// the cover from RecompLauncher's catalog (P5), from memory: buildLibrary asks game by game
+const recompCover = id => (recomp ? recomp.coverFor(id) : null);
 // capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
 const autoCover = id => (autoArt ? autoArt.coverFor(id) : null);
 const localGamesCount = () => (localLib ? localLib.gamesCount() : 0);
@@ -753,6 +756,8 @@ function registerIpc() {
   handle('fork:local:checkIntegrity', () => localLib.checkIntegrity());
   handle('fork:local:removeGames', o => localLib.removeGames(Array.isArray(obj(o).ids) ? o.ids : []));
   handle('fork:local:searchLost', () => localLib.searchLostGames());
+  // Recompilações: "Atualizar" / "Configurar no RecompLauncher" open RecompLauncher itself (found by main, never a path from the screen)
+  handle('fork:recomp:openLauncher', () => (recomp ? recomp.openLauncher() : { ok: false, error: 'indisponível' }));
   handle('fork:local:relink', o => localLib.relinkGames(Array.isArray(obj(o).items) ? o.items : []));
   handle('fork:local:openFolder', async o => {
     const g = deps.pcgames.byId(str(obj(o).id));
@@ -1298,8 +1303,56 @@ function init(d) {
   if (recomp) recomp.stop();
   recomp = createRecompLauncher({
     root: recompRoot(d.app.getPath('appData')),
+    dataDir,
     log: d.log,
-    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); }
+    fetchFn: (() => { try { return require('electron').net.fetch; } catch (e) { return typeof fetch === 'function' ? fetch : null; } })(),
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    launch: exe => {
+      const p = require('child_process').spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' });
+      p.on('error', e => logf('RecompLauncher não abriu:', e.message));
+      p.unref();
+    },
+    onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
+    // P3: RecompLauncher's own sessions join the activity history; one that overlaps a session Orbitals already has
+    // for the same game (the same play, seen twice) is left out
+    onSessions: list => {
+      const incoming = [];
+      for (const g of list) {
+        if (!g.sessions.length) continue;
+        const mine = activity.byGame(g.id, 100000).recentSessions || [];
+        for (const [startedAt, durationSec] of g.sessions) {
+          const endedAt = startedAt + durationSec * 1000;
+          if (mine.some(x => x.startedAt < endedAt + 120000 && x.endedAt > startedAt - 120000)) continue;
+          incoming.push({ id: g.id, systemId: 'recomp', title: g.title, startedAt, durationSec, source: 'recomplauncher' });
+        }
+      }
+      if (!incoming.length) return;
+      const merged = activity.mergeSessions(incoming);
+      if (merged.added) { logf('RecompLauncher: sessões importadas', merged.added); send('fork:activityChanged', { imported: merged.added }); }
+    },
+    notify: ev => {
+      if (!notifications) return;
+      if (ev.kind === 'one') {
+        const g = ev.game;
+        notifications.push({
+          category: 'system', icon: 'system', showToast: true,
+          title: 'Atualização de recompilação',
+          body: `${g.title}: versão ${g.latest} disponível (instalada ${g.version || g.tag})`,
+          gameId: g.id, thumb: coverLookup(g.id),
+          dedupeKey: `recomp:${g.id}:${g.latest}`, dedupeWindowMs: 30 * 86400000,
+          action: { type: 'open-game', gameId: g.id }
+        });
+      } else {
+        const n = ev.games.length;
+        notifications.push({
+          category: 'system', icon: 'system', showToast: true,
+          title: `${n} recompilações com atualização`,
+          body: ev.games.slice(0, 4).map(g => g.title).join(', ') + (n > 4 ? ` e mais ${n - 4}` : ''),
+          dedupeKey: `recomp:many:${ev.games.map(g => g.id + g.latest).join('|').slice(0, 150)}`, dedupeWindowMs: 86400000,
+          action: { type: 'open-section', section: 'library' }
+        });
+      }
+    }
   });
   store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
   guide = createSystemGuideManager({ dataDir, log: d.log });
@@ -1547,6 +1600,7 @@ module.exports = {
   extraRoots,
   localShelfEntries,
   recompShelfEntries,
+  recompCover,
   localFolderCover,
   autoCover,
   localGamesCount,

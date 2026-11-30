@@ -329,6 +329,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localRemoveGames: ids => call('fork:local:removeGames', { ids: Array.isArray(ids) ? ids : [] }),
     localSearchLost: () => call('fork:local:searchLost'),
     localRelink: items => call('fork:local:relink', { items: Array.isArray(items) ? items : [] }),
+    recompOpenLauncher: () => call('fork:recomp:openLauncher'), // [FORK] Recompilações
     localOpenFolder: id => call('fork:local:openFolder', { id: String(id || '') }),
     storeGet: o => call('fork:store:get', o || {}),
     storeSetConfig: patch => call('fork:store:setConfig', patch || {}),
