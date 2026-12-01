@@ -2,6 +2,11 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.17.1] · 2026-12-01
+
+### Correção na abertura
+- **Abertura direta no Console, sem mostrar a Prateleira 3D antes:** corrige o problema em que, ao abrir o Orbitals logo após uma atualização, a biblioteca em modo capa 3D aparecia por um instante antes de trocar para a tela do Console. Os arquivos do Console agora começam a carregar ainda durante a abertura e a tela já entra coberta no tema correto.
+
 ## [1.17.0] · 2026-12-01
 
 ### Manuais no perfil, aba privada Repacks, Mods para PC, Coleções inteligentes e fila da Steam
