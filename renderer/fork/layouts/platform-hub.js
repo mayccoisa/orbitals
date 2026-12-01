@@ -210,6 +210,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
   let unsubUpdater = null;
   let repackVisible = false;
   let unsubRepackAccess = null;
+  const stopRecomp = () => window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules && window.FORK_LAYOUT_RECOMP_HUB.stopModules();
   function applyRepackAccess(st) {
     repackVisible = !!(st && st.visible);
     const btn = dom && dom.content && dom.content.querySelector('#fkPlatRepacks');
@@ -378,28 +379,16 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       else if (ctx && ctx.openTool) ctx.openTool('local', { tab: 'scan' });
       return;
     }
-    if (nextMod === 'repacks') {
-      if (!repackVisible) return;
-      state.mod = 'repacks';
-      state.builtSig = '';
-      ctx && ctx.playSfx && ctx.playSfx('tick');
-      syncTopNav();
-      render();
-      return;
-    }
-    if (!MODS.some(m => m.id === nextMod && !m.action)) return;
+    if (nextMod === 'repacks') { if (!repackVisible) return; }
+    else if (!MODS.some(m => m.id === nextMod && !m.action)) return;
     if (nextMod === 'store' && subArg) state.storeSubTab = subArg;
     if (nextMod === state.mod && state.builtLevel && !subArg) {
-      if (nextMod === 'platforms' && state.level === 'games') {
-        backToPlatforms();
-      }
+      if (nextMod === 'platforms' && state.level === 'games') backToPlatforms();
       return;
     }
     state.mod = nextMod;
-    if (nextMod === 'platforms') {
-      state.level = 'platforms';
-      state.builtSig = '';
-    }
+    if (nextMod === 'platforms') { state.level = 'platforms'; state.builtSig = ''; }
+    else if (nextMod === 'repacks') state.builtSig = '';
     ctx && ctx.playSfx && ctx.playSfx('tick');
     syncTopNav();
     render();
@@ -1069,90 +1058,57 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     const mainEl = dom.content.querySelector('#fkModMain');
     dom.modMain = mainEl;
     mainEl.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
-    if (modId === 'achievements' && window.FORK_ACHIEVEMENTS) {
-      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-      window.FORK_ACHIEVEMENTS.renderInto(mainEl);
-    } else if (modId === 'local' && window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.renderInto) {
-      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-      window.FORK_LOCAL_LIB.renderInto(mainEl, ctx);
-    } else if (modId === 'captures' && window.FORK_CAPTURES && window.FORK_CAPTURES.renderInto) {
-      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-      window.FORK_CAPTURES.renderInto(mainEl);
-    } else if (modId === 'activity' && window.FORK_ACTIVITY && window.FORK_ACTIVITY.renderInto) {
-      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-      window.FORK_ACTIVITY.renderInto(mainEl, ctx);
-    } else if (modId === 'repacks' && window.FORK_STORE && window.FORK_STORE.renderRepackInto) {
-      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-      window.FORK_STORE.renderRepackInto(mainEl, { onBack: () => setMod('platforms') });
-    } else if (modId === 'store' && window.FORK_STORE && window.FORK_STORE.renderInto) {
-      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-      const sub = state.storeSubTab;
-      state.storeSubTab = '';
-      window.FORK_STORE.renderInto(mainEl, sub);
-    } else if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.renderModuleInto) {
-      window.FORK_LAYOUT_RECOMP_HUB.renderModuleInto(mainEl, modId, ctx, {
-        onNavigateTab: next => setMod(next)
-      });
+    const W = window;
+    const recomp = W.FORK_LAYOUT_RECOMP_HUB;
+    const store = W.FORK_STORE;
+    const handlers = {
+      achievements: () => W.FORK_ACHIEVEMENTS && W.FORK_ACHIEVEMENTS.renderInto(mainEl),
+      local: () => W.FORK_LOCAL_LIB && W.FORK_LOCAL_LIB.renderInto && W.FORK_LOCAL_LIB.renderInto(mainEl, ctx),
+      captures: () => W.FORK_CAPTURES && W.FORK_CAPTURES.renderInto && W.FORK_CAPTURES.renderInto(mainEl),
+      activity: () => W.FORK_ACTIVITY && W.FORK_ACTIVITY.renderInto && W.FORK_ACTIVITY.renderInto(mainEl, ctx),
+      repacks: () => store && store.renderRepackInto && store.renderRepackInto(mainEl, { onBack: () => setMod('platforms') }),
+      store: () => {
+        if (!store || !store.renderInto) return;
+        const sub = state.storeSubTab;
+        state.storeSubTab = '';
+        store.renderInto(mainEl, sub);
+      }
+    };
+    if (handlers[modId]) {
+      stopRecomp();
+      handlers[modId]();
+    } else if (recomp && recomp.renderModuleInto) {
+      recomp.renderModuleInto(mainEl, modId, ctx, { onNavigateTab: next => setMod(next) });
     }
   }
 
-  function openDownloads(opts = {}) {
+  function openSubView(mod, key, val) {
     if (!root || !ctx) return;
-    state.mod = 'downloads';
-    state.downloadsTab = opts && opts.tab ? opts.tab : 'queue';
-    state.builtLevel = '';
-    state.builtSig = '';
-    ctx && ctx.playSfx && ctx.playSfx('open');
+    Object.assign(state, { mod, [key]: val, builtLevel: '', builtSig: '' });
+    ctx.playSfx && ctx.playSfx('open');
     syncTopNav();
     render();
   }
-
-  function openMusic(opts = {}) {
-    if (!root || !ctx) return;
-    state.mod = 'music';
-    state.musicTab = opts && opts.tab ? opts.tab : 'ytmusic';
-    state.builtLevel = '';
-    state.builtSig = '';
-    ctx && ctx.playSfx && ctx.playSfx('open');
-    syncTopNav();
-    render();
-  }
+  const openDownloads = (opts = {}) => openSubView('downloads', 'downloadsTab', (opts && opts.tab) || 'queue');
+  const openMusic = (opts = {}) => openSubView('music', 'musicTab', (opts && opts.tab) || 'ytmusic');
 
   function render() {
     if (!root || !ctx) return;
     ensureShell();
     syncTopNav();
-    if (state.mod !== 'downloads' && window.FORK_STEAM_DOWNLOADS) {
-      window.FORK_STEAM_DOWNLOADS.unmount();
-    }
-    if (state.mod !== 'music' && window.FORK_MUSIC_HUB) {
-      window.FORK_MUSIC_HUB.unmount();
-    }
-    if (state.mod === 'music') {
-      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
-        window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-      }
-      if (window.FORK_MUSIC_HUB && dom && dom.content) {
-        window.FORK_MUSIC_HUB.mount(dom.content, { consoleMode: false, tab: state.musicTab || 'ytmusic' });
-      }
+    const dl = window.FORK_STEAM_DOWNLOADS;
+    const mh = window.FORK_MUSIC_HUB;
+    if (state.mod !== 'downloads' && dl) dl.unmount();
+    if (state.mod !== 'music' && mh) mh.unmount();
+    if (state.mod === 'music' || state.mod === 'downloads') {
+      stopRecomp();
+      const target = state.mod === 'music' ? mh : dl;
+      const tab = state.mod === 'music' ? (state.musicTab || 'ytmusic') : (state.downloadsTab || 'queue');
+      if (target && dom && dom.content) target.mount(dom.content, { consoleMode: false, tab });
       return;
     }
-    if (state.mod === 'downloads') {
-      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
-        window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-      }
-      if (window.FORK_STEAM_DOWNLOADS && dom && dom.content) {
-        window.FORK_STEAM_DOWNLOADS.mount(dom.content, { consoleMode: false, tab: state.downloadsTab || 'queue' });
-      }
-      return;
-    }
-    if (state.mod !== 'platforms') {
-      buildModuleDOM(state.mod);
-      return;
-    }
-    if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
-      window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-    }
+    if (state.mod !== 'platforms') { buildModuleDOM(state.mod); return; }
+    stopRecomp();
     if (state.level === 'games') buildGamesDOM();
     else buildPlatformsDOM();
   }
@@ -1161,12 +1117,8 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     root = container;
     ctx = context;
     const fApi = window.boxshelf && window.boxshelf.fork;
-    if (fApi && fApi.repackAccess) {
-      fApi.repackAccess().then(applyRepackAccess).catch(e => console.warn('[fork:platform-hub] repackAccess:', e && e.message));
-    }
-    if (fApi && fApi.onRepackAccessChanged && !unsubRepackAccess) {
-      unsubRepackAccess = fApi.onRepackAccessChanged(applyRepackAccess);
-    }
+    if (fApi && fApi.repackAccess) fApi.repackAccess().then(applyRepackAccess).catch(e => console.warn('[fork:platform-hub] repackAccess:', e && e.message));
+    if (fApi && fApi.onRepackAccessChanged && !unsubRepackAccess) unsubRepackAccess = fApi.onRepackAccessChanged(applyRepackAccess);
     render();
   }
 
@@ -1177,11 +1129,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     clearTimeout(searchTimer);
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     if (unsubRepackAccess) { unsubRepackAccess(); unsubRepackAccess = null; }
-    if (window.FORK_STEAM_DOWNLOADS) window.FORK_STEAM_DOWNLOADS.unmount();
-    if (window.FORK_MUSIC_HUB) window.FORK_MUSIC_HUB.unmount();
-    if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
-      window.FORK_LAYOUT_RECOMP_HUB.stopModules();
-    }
+    window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.unmount();
+    window.FORK_MUSIC_HUB && window.FORK_MUSIC_HUB.unmount();
+    stopRecomp();
     state.editorOpen = false;
     state.builtLevel = '';
     state.builtSig = '';

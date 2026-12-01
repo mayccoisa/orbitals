@@ -62,11 +62,11 @@ test('horas na lombada e na grade', () => {
 });
 
 test('D10: LB/RB percorre as abas do perfil do jogo em ciclo', () => {
-  assert.deepEqual(gameMod.TABS.map(t => t.label), ['Visão geral', 'Conquistas', 'Atividade', 'Capturas', 'Saves']);
+  assert.deepEqual(gameMod.TABS.map(t => t.label), ['Visão geral', 'Conquistas', 'Atividade', 'Capturas', 'Saves', 'Mods', 'Manual']);
   assert.equal(gameMod.cycleTab('overview', 1), 'achievements');
   assert.equal(gameMod.cycleTab('achievements', 1), 'activity');
-  assert.equal(gameMod.cycleTab('overview', -1), 'saves');
-  assert.equal(gameMod.cycleTab('saves', 1), 'overview');
+  assert.equal(gameMod.cycleTab('overview', -1), 'manual');
+  assert.equal(gameMod.cycleTab('manual', 1), 'overview');
 });
 
 test('Cofre: acha o jogo pelo id ou pelo título sem acento e caixa', () => {
