@@ -573,7 +573,7 @@
       return `<span class="${cls}"></span>`;
     }).join('');
 
-    const blocksHtml = visible.map((c, i) => {
+    const blockHtml = (c, i) => {
       const sysLabel = c.external ? 'EXTERNO' : (SYS_LABEL[c.systemId] || String(c.systemId || 'PC').toUpperCase());
       const cov = resolveCover(c, st.lib);
       const snapCount = (c.snapshots && c.snapshots.length) || 0;
@@ -582,7 +582,7 @@
         : (c.liveBytes > 0 ? `${fmtBytes(c.liveBytes)} no PC` : 'Pronto para gravar');
       const dateTxt = c.lastAt ? fmtDateTime(c.lastAt) : 'Sem backup ainda';
 
-      return `<button type="button" class="fkmc-block" data-mc-id="${esc(c.id)}" data-fx data-fx-group="content" data-fx-id="mc-card-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Abrir bloco;back:Barra">
+      return `<button type="button" class="fkmc-block" data-mi="${i}" data-mc-id="${esc(c.id)}" data-fx data-fx-group="content" data-fx-id="mc-card-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Abrir bloco;back:Barra">
         <div class="fkmc-block-top">
           <span class="fkmc-sys-tag">${esc(sysLabel)}</span>
           <span class="fkmc-auto-dot" title="${c.autoBackup ? 'Auto-Backup ligado' : 'Manual'}">
@@ -597,15 +597,24 @@
         <div class="fkmc-block-size">${esc(sizeTxt)}</div>
         <div class="fkmc-block-date">${esc(dateTxt)}</div>
       </button>`;
-    }).join('');
+    };
 
     const padCount = Math.max(1, Math.min(3, (5 - (visible.length % 5)) % 5 || 2));
-    const emptySlotsHtml = Array.from({ length: padCount }).map((_, i) => `
-      <button type="button" class="fkmc-block is-empty-slot" data-mc-act="link" data-fx data-fx-group="content" data-fx-id="mc-slot-${i}"${visible.length === 0 && i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Vincular jogo;back:Barra">
+    const slotHtml = i => `
+      <button type="button" class="fkmc-block is-empty-slot" data-mi="${visible.length + i}" data-mc-act="link" data-fx data-fx-group="content" data-fx-id="mc-slot-${i}"${visible.length === 0 && i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Vincular jogo;back:Barra">
         <span class="fkmc-empty-plus">+</span>
         <span style="font-size:var(--fkc-caption);font-weight:500">${i === 0 ? 'Vincular jogo' : 'Slot livre'}</span>
       </button>
-    `).join('');
+    `;
+    // muitos jogos: só as linhas na tela (skill listas-grandes, console-vgrid.js); os slots livres vêm no fim, na mesma grade
+    const VG = root.FORK_VGRID;
+    const total = visible.length + padCount;
+    const tileAt = i => (i < visible.length ? blockHtml(visible[i], i) : slotHtml(i - visible.length));
+    st.mvgNeed = !!VG && visible.length >= VG.MIN && !(st.loading && !all.length);
+    st.mTile = tileAt;
+    st.mCount = total;
+    const blocksHtml = st.mvgNeed ? '' : visible.map((c, i) => blockHtml(c, i)).join('');
+    const emptySlotsHtml = st.mvgNeed ? '' : Array.from({ length: padCount }).map((_, i) => slotHtml(i)).join('');
 
     st.host.innerHTML = `<div class="fkmc-scroll"><div class="fkmc-inner">
       <section class="fkmc-header${st.busyId ? ' is-writing' : ''}" aria-label="Status do Memory Card">
@@ -656,7 +665,8 @@
     bindDom();
 
     if (restoreFxId && st.engine) {
-      const target = st.host.querySelector(`[data-fx-id="${restoreFxId}"]`) || st.host.querySelector('[data-fx-default]');
+      const far = /^mc-card-(\d+)$/.exec(restoreFxId); // um bloco fora da janela é desenhado antes de focar
+      const target = st.host.querySelector(`[data-fx-id="${restoreFxId}"]`) || (far && st.mvg && st.mvg.tile(Number(far[1]))) || st.host.querySelector('[data-fx-default]');
       if (target) {
         st.engine.focus(target, 'restore');
         if (target.tagName === 'INPUT') {
@@ -687,12 +697,20 @@
       });
     }
 
-    st.host.querySelectorAll('[data-mc-id]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!st) return;
-        openDetail(btn.getAttribute('data-mc-id'), btn);
-      });
+    if (st.mvg) { st.mvg.destroy(); st.mvg = null; }
+    const grid = st.host.querySelector('.fkmc-grid');
+    // um ouvinte só na grade: com muitos jogos os blocos entram e saem
+    if (grid) grid.addEventListener('click', ev => {
+      if (!st) return;
+      const btn = ev.target.closest('[data-mc-id]');
+      if (btn) { openDetail(btn.getAttribute('data-mc-id'), btn); return; }
+      const slot = ev.target.closest('.is-empty-slot');
+      if (slot && st.mvgNeed) openConfig('link', slot);
     });
+    if (grid && st.mvgNeed) {
+      st.mvg = root.FORK_VGRID.attach({ grid, scroller: st.host.querySelector('.fkmc-scroll'), count: st.mCount, tileHtml: st.mTile, attr: 'data-mi',
+        focusedIndex: () => { const f = st && st.engine && st.engine.focused(); return f && f.hasAttribute('data-mi') ? Number(f.getAttribute('data-mi')) : -1; } });
+    }
 
     st.host.querySelectorAll('[data-mc-act]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -757,6 +775,7 @@
     closeDetail(true);
     closeConfig(true);
     if (st) clearTimeout(st.searchT);
+    if (st && st.mvg) st.mvg.destroy();
     st = null;
   }
 
@@ -771,7 +790,7 @@
         return true;
       }
     }
-    if (engine.handle(act)) return true;
+    if (engine.handle(act)) { if (st.mvg) st.mvg.sync(); return true; }
     if (act === 'up') return 'bar';
     return false;
   }

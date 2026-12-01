@@ -99,11 +99,11 @@ test('Padrão: nada do motor de foco é carregado; Console carrega só os arquiv
 
   const c = loadManager();
   await c.hub.setTheme('console', false);
-  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-notifications.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/accounts/accounts-ui.js', 'fork/theme/console.js']);
+  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-vgrid.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-notifications.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/accounts/accounts-ui.js', 'fork/theme/console.js']);
 });
 
 test('Console: nenhum módulo do tema lê o controle ou o teclado por fora do roteador', () => {
-  for (const f of ['renderer/fork/theme/console.js', 'renderer/fork/theme/focus-engine.js', 'renderer/fork/theme/console-home.js', 'renderer/fork/theme/console-collections.js', 'renderer/fork/theme/console-library.js', 'renderer/fork/theme/console-game.js', 'renderer/fork/theme/console-game-overview.js', 'renderer/fork/theme/console-notifications.js', 'renderer/fork/theme/console-search.js', 'renderer/fork/theme/console-profile.js', 'renderer/fork/theme/console-achievements.js', 'renderer/fork/theme/console-captures.js', 'renderer/fork/theme/console-saves.js', 'renderer/fork/theme/console-news.js', 'renderer/fork/theme/console-store.js', 'renderer/fork/theme/console-launch.js']) {
+  for (const f of ['renderer/fork/theme/console.js', 'renderer/fork/theme/focus-engine.js', 'renderer/fork/theme/console-home.js', 'renderer/fork/theme/console-collections.js', 'renderer/fork/theme/console-vgrid.js', 'renderer/fork/theme/console-lib3d.js', 'renderer/fork/theme/console-library.js', 'renderer/fork/theme/console-game.js', 'renderer/fork/theme/console-game-overview.js', 'renderer/fork/theme/console-notifications.js', 'renderer/fork/theme/console-search.js', 'renderer/fork/theme/console-profile.js', 'renderer/fork/theme/console-achievements.js', 'renderer/fork/theme/console-captures.js', 'renderer/fork/theme/console-saves.js', 'renderer/fork/theme/console-news.js', 'renderer/fork/theme/console-store.js', 'renderer/fork/theme/console-launch.js']) {
     const src = read(f).replace(/\/\/[^\n]*/g, '');
     assert.ok(!/getGamepads|addEventListener\(\s*['"](keydown|keyup|gamepadconnected)/.test(src), f);
   }
@@ -884,4 +884,13 @@ test('Atividade: clicar em sessão na notificação, no histórico/perfil ou den
   assert.match(read('renderer/fork/theme/console-profile.js'), /data-psess[\s\S]*openSessionSummary/);
   assert.match(read('renderer/fork/theme/console-game.js'), /data-act-sess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/);
   assert.match(read('renderer/fork/details/game-details-ui.js'), /data-fgd-sess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/);
+});
+
+test('Guia: Ver perfil e Trocar conta ficam na aba Perfil, não no Início (dono, 01/12/2026)', () => {
+  const home = read('renderer/home.js');
+  assert.match(home, /\{ id: 'perf', title: 'Desempenho', icon: 'tabPerf' \},\r?\n\s+\{ id: 'profile', title: 'Perfil', icon: 'user' \}[^\n]*\r?\n\s+\];/, 'a aba Perfil é a última');
+  const inicio = home.slice(home.indexOf("} else if (activeTab === 'home') {"), home.indexOf("} else if (activeTab === 'profile') {"));
+  assert.ok(inicio.length > 0 && !inicio.includes("close('profile')") && !inicio.includes("close('switch-account')"), 'o Início não tem mais perfil nem troca de conta');
+  const perfil = home.slice(home.indexOf("} else if (activeTab === 'profile') {"), home.indexOf("} else if (activeTab === 'music') {"));
+  assert.ok(perfil.includes("close('profile')") && perfil.includes("close('switch-account')"));
 });

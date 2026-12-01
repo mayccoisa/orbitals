@@ -3238,6 +3238,7 @@ fork.init({
     openShelfMenu(true);
   },
   goDesktop: () => { taskbarShow('Go to desktop'); if (alive()) seamless.goToDesktop(win); },
+  taskbarShow: why => taskbarShow(why), // [FORK] Modo Desktop: a barra de tarefas volta ao sair do Console
   getCfg: () => cfg,
   getLastLib: () => lastLib,
   invalidateRoots: () => { rootsCache = null; },

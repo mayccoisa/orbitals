@@ -23,6 +23,7 @@ Leia este arquivo **antes de qualquer mudança**. Ele vale para qualquer assiste
 | Tela ou navegação do modo Console (tela cheia) ou Desktop | `.claude/skills/modos-de-interface/SKILL.md` |
 | Aviso, toast, selo ou central de notificações | `.claude/skills/notificacoes/SKILL.md` |
 | Mudança em `main.js`, `main/`, `renderer/`, CSS ou lista de jogos | `.claude/skills/orcamento-performance/SKILL.md` |
+| Grade, lista ou carrossel que pode passar de ~120 itens (jogos, capturas, promoções, notícias, conquistas, busca) | `.claude/skills/listas-grandes/SKILL.md` |
 | Mudança em tela, input, modal, tema ou navegação | `.claude/skills/nao-regressao/SKILL.md` |
 | Antes de dizer "pronto" | `.claude/skills/testing-and-verification/SKILL.md` |
 | Fechar, gerar ou publicar uma versão | `.claude/skills/revisao-de-versao/SKILL.md` |

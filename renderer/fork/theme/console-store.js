@@ -167,8 +167,9 @@
 
   function splitFeaturedAndGrid(items, hasQuery) {
     const list = Array.isArray(items) ? items : [];
-    if (hasQuery || !list.length) return { featured: [], grid: list.slice(0, 120) };
-    return { featured: list.slice(0, 3), grid: list.slice(3, 123) };
+    // a grade leva todos (a lista de desejos chega a 240): acima de 120, só as linhas na tela existem (skill listas-grandes)
+    if (hasQuery || !list.length) return { featured: [], grid: list.slice() };
+    return { featured: list.slice(0, 3), grid: list.slice(3) };
   }
 
   function focusGridOrTop() {
@@ -246,7 +247,8 @@
         </button>`;
       }).join('')}</div>` : '';
 
-      const cardsHtml = gridList.map((it, offset) => {
+      const cardHtml = offset => {
+        const it = gridList[offset];
         const idx = topDeals.length + offset;
         const imgUrl = safeImg(it.image);
         const owned = !!matchLibraryByApp(it, st.libIdx);
@@ -265,7 +267,13 @@
               : `<span class="fks-card-prices">${it.discountPct > 0 ? `<span class="fks-off">-${Number(it.discountPct)}%</span>` : ''}${it.discountPct > 0 && it.originalPriceText ? `<span class="fks-price-old">${esc(it.originalPriceText)}</span>` : ''}</span><span class="fks-card-now">${esc(it.priceText || 'Ver na Steam')}</span>`}
           </span>
         </button>`;
-      }).join('');
+      };
+      const VG = root.FORK_VGRID;
+      st.svgNeed = !!VG && gridList.length >= VG.MIN;
+      st.sCard = cardHtml;
+      st.sCount = gridList.length;
+      st.sBase = topDeals.length;
+      const cardsHtml = st.svgNeed ? '' : gridList.map((_, offset) => cardHtml(offset)).join('');
 
       bodyHtml = `${featHtml}${gridList.length ? `<div class="fks-grid">${cardsHtml}</div>` : ''}`;
     }
@@ -282,10 +290,21 @@
       st.tab = b.getAttribute('data-stab') || 'deals';
       paint(`stab-${st.tab}`);
     }));
-    st.host.querySelectorAll('[data-sidx]').forEach(b => b.addEventListener('click', () => {
-      const item = st && st.items[Number(b.getAttribute('data-sidx'))];
+    // um ouvinte só: com muitas ofertas os cartões entram e saem (console-vgrid.js)
+    const fks = st.host.querySelector('.fks');
+    if (fks) fks.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-sidx]');
+      const item = b && st && st.items[Number(b.getAttribute('data-sidx'))];
       if (item) openOfferModal(item, b);
-    }));
+    });
+    if (st.svg) { st.svg.destroy(); st.svg = null; }
+    const sgrid = st.host.querySelector('.fks-grid');
+    if (sgrid && st.svgNeed) {
+      // data-gv: a posição na grade (data-sidx soma os destaques de cima)
+      st.svg = root.FORK_VGRID.attach({ grid: sgrid, scroller: st.host.querySelector('.fks-scroll'), count: st.sCount, attr: 'data-gv',
+        tileHtml: i => st.sCard(i).replace('<button type="button" class="fks-card"', `<button type="button" class="fks-card" data-gv="${i}"`),
+        focusedIndex: () => { const f = st.engine && st.engine.focused(); return f && f.hasAttribute('data-gv') ? Number(f.getAttribute('data-gv')) : -1; } });
+    }
     st.host.querySelectorAll('[data-sact]').forEach(b => b.addEventListener('click', () => onToolAction(b.getAttribute('data-sact'), b)));
 
     if (focusId && st.engine) {
@@ -645,6 +664,7 @@
     if (isLayerOpen()) closeLayer();
     if (!st) return;
     st.token = null;
+    if (st.svg) st.svg.destroy();
     if (st.host) st.host.innerHTML = '';
     st = null;
   }
@@ -669,6 +689,7 @@
     const f = st.engine && st.engine.focused();
     if (act === 'ok') { if (f) f.click(); return true; }
     const moved = st.engine ? st.engine.handle(act) : false;
+    if (st.svg) st.svg.sync();
     const now = st.engine && st.engine.focused();
     if ((!moved && act === 'up') || (now && !st.host.contains(now))) return 'bar';
     return true;

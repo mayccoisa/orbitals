@@ -285,6 +285,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
   let delayTimer = null;
   let hotkeyAccel = '';
   let globalShortcutRef = null;
+  const GALLERY_TTL_MS = 5 * 60e3;
   let galleryIndexCache = null; // { at, sig, root, sources, items, games, totalImages, totalVideos, pendingCount }
   let logChain = Promise.resolve();
 
@@ -666,7 +667,9 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     const rootDir = String(c.destinationFolder || '').trim();
     const sources = parseSourceFolders(c.sourceFolders);
     const sig = `${rootDir}|${sources.join(';')}|${c.imageExtensions}|${c.videoExtensions}|${c.galleryIncludeSubfolders}`;
-    if (!force && galleryIndexCache && galleryIndexCache.sig === sig && (Date.now() - galleryIndexCache.at) < 60000) {
+    // the app's own captures, deletes and organizing drop the cache at once; the TTL only covers files other apps put
+    // in the folders (5 min: paging through a big gallery no longer reads every folder again each minute)
+    if (!force && galleryIndexCache && galleryIndexCache.sig === sig && (Date.now() - galleryIndexCache.at) < GALLERY_TTL_MS) {
       return Promise.resolve(galleryIndexCache);
     }
     return once('gallery:' + sig, () => buildGalleryRun(c, rootDir, sources, sig));

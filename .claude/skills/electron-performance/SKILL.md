@@ -81,8 +81,8 @@ await mapLimit(games, 6, g => iconQuick(g.exe).catch(() => null));
 
 ## Regra 7 — Renderer
 - Busca/filtros: **debounce de 150–250 ms** antes de refazer a lista.
-- Listas grandes (> ~300 itens): virtualize ou pagine; nunca `innerHTML` de milhares de cards a
-  cada tecla.
+- Listas grandes (> ~120 itens): só o que está na tela existe no DOM. O padrão e o código prontos
+  estão na skill `listas-grandes` (`FORK_VGRID`); nunca `innerHTML` de milhares de cards.
 - Mover seleção = trocar classe, não reconstruir DOM (já é feito no hub: mantenha).
 - Imagens: `loading="lazy" decoding="async"` e miniatura via `bsfile://…?t=<altura>`.
 - `setInterval`/listeners criados no `mount` são removidos no `unmount`.

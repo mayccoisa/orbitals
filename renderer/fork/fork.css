@@ -5846,3 +5846,14 @@ body.fk-game-running .fk-bg img {
    redesenhar a tela (~1 núcleo de CPU+GPU na prateleira parada). Volta no primeiro input (renderer/fork/util/idle-fx.js). */
 body.fk-idle-fx .sel-halo,
 body.fk-idle-fx .theme-fx i { animation-play-state: paused !important; }
+
+/* [FORK] Modo Desktop pelo Guia: a confirmação, no visual do Console */
+.fk-mode-confirm { z-index: 9800; background: rgba(8, 9, 12, .78); }
+.fk-mc { width: min(560px, 92vw); box-sizing: border-box; padding: 28px 32px; border-radius: 18px; background: #17191e; border: 1px solid rgba(243, 239, 232, .12);
+  color: #f3efe8; font-family: var(--fkc-font, "Segoe UI", system-ui, sans-serif); }
+.fk-mc h2 { margin: 0 0 12px; font-size: 26px; font-weight: 600; }
+.fk-mc p { margin: 0 0 10px; color: #b9b4ab; font-size: 16px; line-height: 1.5; }
+.fk-mc-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.fk-mc .fk-btn { background: #20232a; color: #f3efe8; border: 0; border-radius: 14px; min-height: 44px; padding: 8px 20px; font-weight: 500; }
+.fk-mc .fk-btn.primary { background: #f3efe8; color: #14151a; }
+.fk-mc .fk-btn.fk-pad-focus, .fk-mc .fk-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

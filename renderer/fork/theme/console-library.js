@@ -130,6 +130,11 @@
   let st = null;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const colsMod = () => root.FORK_CONSOLE_COLLECTIONS || null;
+  // Capas 3D (console-lib3d.js, docs/BIBLIOTECA-3D-PLAN.md): carregado no primeiro Y
+  const L3 = () => root.FORK_LIB3D || null;
+  const y3d = () => (st.ctx.lib3dOn && st.ctx.lib3dOn() && st.groups.length ? ';y:Ver em 3D' : '');
+  let l3Load = null;
+  const VG = () => root.FORK_VGRID || null; // grade que desenha só as linhas na tela (console-vgrid.js)
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const META_ALIAS = { switch: 'sw', switch2: 'sw2', ps1: 'psx', gamecube: 'gc', genesis: 'megadrive', mame: 'arcade', xbox360: 'x360', uplay: 'ubisoft' };
@@ -249,7 +254,7 @@
       const bg = m.cardBg || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
       return `<button type="button" class="fkl-spine${p.id === 'all' ? ' fkl-spine-all' : ''}" role="listitem" data-plat="${esc(p.id)}"
         data-fx data-fx-group="content" data-fx-id="spine-${esc(p.id)}"${p.id === defaultId ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir;ltrt:Aba;back:Ir para a barra" aria-label="${esc(nameOf(p))}, ${esc(ariaSub)}">
+        data-fx-hints="ok:Abrir;ltrt:Aba;back:Ir para a barra${y3d()}" aria-label="${esc(nameOf(p))}, ${esc(ariaSub)}">
         <span class="fkl-plat-cover" style="background:${esc(bg)}">${platCardVisual(p, m)}<span class="fkl-plat-count">${ico('game')}${p.games.length}</span></span>
         <span class="fkl-spine-meta"><span class="fkl-spine-name">${esc(nameOf(p))}</span><span class="fkl-spine-sub">${sub}</span></span>
       </button>`;
@@ -307,7 +312,9 @@
     st.games = entries.map(e => e.game);
     st.gameShelves = entries.map(e => e.shelf);
     const sortObj = GRID_SORTS.find(s => s.id === curSort) || GRID_SORTS[0];
-    const tiles = entries.map((e, i) => {
+    const fl = L3() && L3().active(st) && entries.length > 0;
+    const tileHtml = i => {
+      const e = entries[i];
       const g = e.game;
       const sh = e.shelf || p;
       const h = fmtHours(stats[g.id] && stats[g.id].totalSec);
@@ -315,32 +322,45 @@
       const logo = platLogoOf(sh, g);
       const cov = realArtOf(g);
       return `<button type="button" class="fkl-tile" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir jogo;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
+        data-fx-hints="ok:Abrir jogo;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}${y3d()}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
         <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span><span class="fkl-ach-mini${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ico('trophy')}<span>${a.earned}/${a.total}</span>` : ''}</span></span>
       </button>`;
-    }).join('');
+    };
+    st.vgNeed = !fl && !!VG() && entries.length >= VG().MIN;
+    st.tileHtml = tileHtml;
+    const tiles = fl || st.vgNeed ? '' : entries.map((e, i) => tileHtml(i)).join('');
     const title = isFavView ? 'Favoritos' : nameOf(p);
     const platLogo = !isFavView && p.id !== 'all' ? platLogoOf(p) : '';
     const emptyText = isFavView ? 'Nenhum jogo marcado como favorito ainda.' : 'Nenhum jogo nesta plataforma.';
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:Trocar ordenação;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" title="Mudar ordenação (X)">Ordenar: ${esc(sortObj.label)}</button>`;
     return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${sortBtn}</div>
-      <div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}">${tiles || emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? 'Nenhum favorito ainda' : 'Nenhum jogo aqui', text: emptyText }, `<p class="fkl-lead">${emptyText}</p>`)}</div>`;
+      ${fl ? L3().html(st, isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas', title) : ''}<div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? 'Nenhum favorito ainda' : 'Nenhum jogo aqui', text: emptyText }, `<p class="fkl-lead">${emptyText}</p>`)}</div>`;
   }
 
   // Capas geradas sob demanda só quando não há capa real prévia e o cartaz entra perto da tela.
-  function watchCovers() {
-    if (st.io) { st.io.disconnect(); st.io = null; }
-    const grid = st.host.querySelector('.fkl-grid');
-    if (!grid || !st.ctx.getCoverUrl) return;
-    const fill = el => {
+  function fillCover(el) {
       const box = el.querySelector('.fkl-cover');
       if (!box || box.querySelector('.fkl-cover-img')) return;
       const g = st.games[Number(el.getAttribute('data-gi'))];
       const url = g ? st.ctx.getCoverUrl(g) : '';
       if (url) box.insertAdjacentHTML('afterbegin', `<img class="fkl-cover-img" src="${esc(url)}" alt="" decoding="async" onerror="this.remove()">`);
-    };
+  }
+  function watchCovers() {
+    if (st.io) { st.io.disconnect(); st.io = null; }
+    if (st.vg) { st.vg.destroy(); st.vg = null; }
+    const grid = st.host.querySelector('.fkl-grid');
+    if (grid) grid.addEventListener('click', e => { const b = e.target.closest('[data-gi]'); if (b) openGame(Number(b.getAttribute('data-gi'))); });
+    // muitos jogos: só as linhas na tela existem, e as capas entram com elas
+    if (grid && st.vgNeed) {
+      st.vg = VG().attach({ grid, scroller: st.host.querySelector('.fkl'), count: st.games.length, tileHtml: st.tileHtml,
+        onTiles: els => { if (st.ctx.getCoverUrl) els.forEach(fillCover); },
+        focusedIndex: () => { const f = st.engine && st.engine.focused(); return f && f.hasAttribute('data-gi') ? Number(f.getAttribute('data-gi')) : -1; } });
+      return;
+    }
+    if (!grid || !st.ctx.getCoverUrl) return;
+    const fill = fillCover;
     const need = [...grid.querySelectorAll('[data-gi]')].filter(el => !el.querySelector('.fkl-cover-img'));
     if (!need.length) return;
     if (typeof IntersectionObserver === 'undefined') { need.forEach(fill); return; }
@@ -405,13 +425,11 @@
       colsMod().bind(wrap);
     } else if (st.view === 'favorites') {
       wrap.innerHTML = tabsBar + gridHtml({ id: 'favorites', games: [] }, true);
-      wrap.querySelectorAll('[data-gi]').forEach(b => b.addEventListener('click', () => openGame(Number(b.getAttribute('data-gi')))));
       watchCovers();
     } else if (st.view === 'grid') {
       const p = st.platforms.find(x => x.id === st.platId);
       if (!p) { st.view = 'spines'; return render(); }
       wrap.innerHTML = tabsBar + gridHtml(p, false);
-      wrap.querySelectorAll('[data-gi]').forEach(b => b.addEventListener('click', () => openGame(Number(b.getAttribute('data-gi')))));
       watchCovers();
     } else {
       if (st.io) { st.io.disconnect(); st.io = null; }
@@ -424,6 +442,7 @@
     const sortEl = wrap.querySelector('[data-lib-sort]');
     if (sortEl) sortEl.addEventListener('click', () => cycleSort(true));
     wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections');
+    if (L3()) L3().paint(st);
   }
 
   function cycleSort(keepSortFocus = false) {
@@ -536,6 +555,7 @@
   function unmount() {
     if (!st) return;
     if (st.io) st.io.disconnect();
+    if (st.vg) st.vg.destroy();
     if (colsMod()) colsMod().unmount();
     st.token = null;
     if (st.host) st.host.innerHTML = '';
@@ -561,6 +581,7 @@
       }
       return colsMod().handleAction(act);
     }
+    if (L3() && L3().handle(st, act)) return true;
     if (act === 'x' && (st.view === 'grid' || st.view === 'favorites')) {
       cycleSort(false);
       return true;
@@ -578,6 +599,7 @@
       return true;
     }
     const moved = st.engine ? st.engine.handle(act) : false;
+    if (st.vg) st.vg.sync();
     // o foco espacial alcanca a barra: saiu da Biblioteca, a casca assume a zona da barra
     const now = st.engine && st.engine.focused();
     if ((!moved && act === 'up') || (now && !st.host.contains(now))) return 'bar';
@@ -591,6 +613,15 @@
       st.view = 'collections';
       st.platId = '';
       colsMod().openCollection(id);
+    },
+    // Y na Biblioteca (console.js): false quando não cabe aqui, e o Y busca como em todo lugar
+    toggle3d: () => {
+      const f = st && st.engine && st.engine.focused();
+      if (!st || !st.ctx.lib3dOn || !st.ctx.lib3dOn() || !st.groups.length) return false;
+      if (!(st.view === 'grid' || st.view === 'favorites' || (st.view === 'spines' && f && f.hasAttribute('data-plat')))) return false;
+      l3Load = l3Load || new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'fork/theme/console-lib3d.js'; sc.onload = ok; sc.onerror = () => { l3Load = null; no(new Error('console-lib3d.js não carregou')); }; document.head.appendChild(sc); });
+      l3Load.then(() => { if (st) L3().toggle(st, { render, openPlatform, openGame, realArtOf, fmtHours, tile: i => (st.vg ? st.vg.tile(i) : st.host.querySelector(`[data-gi="${i}"]`)) }); }).catch(e => console.warn('[fork:lib3d]', e.message));
+      return true;
     },
     isMounted: () => !!st,
     getTab: () => currentLibTab(),

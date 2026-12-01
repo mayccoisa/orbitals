@@ -981,6 +981,9 @@ function registerIpc() {
       }
       return w.isFullScreen();
     }
+    // Desktop: o Windows volta inteiro. Se o Iniciar como console deixou o Explorer fechado, ele abre (e a barra de tarefas com ele)
+    if (consoleBoot && consoleBoot.enterDesktopMode) consoleBoot.enterDesktopMode({}).then(r => { if (r && r.explorerStarted) logf('modo: Explorer aberto para o Desktop'); }).catch(e => logf('modo: Explorer não abriu:', e.message));
+    if (deps.taskbarShow) { try { deps.taskbarShow('Modo Desktop'); } catch (e) { logf('modo: barra de tarefas:', e.message); } }
     const saved = await fsx.readJson(file, null);
     if (w.isFullScreen()) {
       w.setFullScreen(false);

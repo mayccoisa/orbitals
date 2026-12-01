@@ -188,7 +188,11 @@
         </div>
       </div>`;
 
-    const tiles = entries.map((e, i) => {
+    // muitos jogos (uma coleção por gênero pode ter a biblioteca inteira): só as linhas na tela (skill listas-grandes)
+    const VG = root.FORK_VGRID;
+    st.cvgNeed = !!VG && entries.length >= VG.MIN;
+    const tileHtml = i => {
+      const e = entries[i];
       const g = e.game;
       const sh = e.shelf;
       const h = fmtHours(stats[g.id] && stats[g.id].totalSec);
@@ -200,23 +204,33 @@
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span>${(() => { const a = root.FORK_CONSOLE_LIBRARY && root.FORK_CONSOLE_LIBRARY.achFor ? root.FORK_CONSOLE_LIBRARY.achFor(g) : null; return a ? `<span class="fkl-ach-mini${a.earned >= a.total ? ' is-done' : ''}">${ico('trophy')}<span>${a.earned}/${a.total}</span></span>` : ''; })()}</span>
       </button>`;
-    }).join('');
+    };
+    st.cTile = tileHtml;
+    const tiles = st.cvgNeed ? '' : entries.map((e, i) => tileHtml(i)).join('');
 
-    return `${hero}<div class="fkl-grid" role="list" aria-label="Jogos de ${esc(col.name)}">${tiles || '<p class="fkl-lead">Nenhum jogo adicionado a esta coleção ainda. Use Gerenciar jogos para incluir títulos da sua biblioteca.</p>'}</div>`;
+    return `${hero}<div class="fkl-grid" role="list" aria-label="Jogos de ${esc(col.name)}">${tiles || st.cvgNeed ? tiles : '<p class="fkl-lead">Nenhum jogo adicionado a esta coleção ainda. Use Gerenciar jogos para incluir títulos da sua biblioteca.</p>'}</div>`;
   }
 
   function watchDetailCovers(wrap) {
-    if (!st || !wrap || !st.ctx || !st.ctx.getCoverUrl) return;
+    if (!st || !wrap) return;
     if (st.io) { st.io.disconnect(); st.io = null; }
+    if (st.cvg) { st.cvg.destroy(); st.cvg = null; }
     const grid = wrap.querySelector('.fkl-grid');
     if (!grid) return;
     const fill = el => {
+      if (!st.ctx || !st.ctx.getCoverUrl) return;
       const box = el.querySelector('.fkl-cover');
       if (!box || box.querySelector('.fkl-cover-img')) return;
       const entry = st.detailEntries && st.detailEntries[Number(el.getAttribute('data-cgi'))];
       const url = entry && entry.game ? st.ctx.getCoverUrl(entry.game) : '';
       if (url) box.insertAdjacentHTML('afterbegin', `<img class="fkl-cover-img" src="${esc(url)}" alt="" decoding="async" onerror="this.remove()">`);
     };
+    if (st.cvgNeed) {
+      st.cvg = root.FORK_VGRID.attach({ grid, scroller: wrap, count: st.detailEntries.length, tileHtml: st.cTile, attr: 'data-cgi', onTiles: els => els.forEach(fill),
+        focusedIndex: () => { const f = st.engine && st.engine.focused(); return f && f.hasAttribute('data-cgi') ? Number(f.getAttribute('data-cgi')) : -1; } });
+      return;
+    }
+    if (!st.ctx || !st.ctx.getCoverUrl) return;
     const need = [...grid.querySelectorAll('[data-cgi]')].filter(el => !el.querySelector('.fkl-cover-img'));
     if (!need.length) return;
     if (typeof IntersectionObserver === 'undefined') { need.forEach(fill); return; }
@@ -245,11 +259,12 @@
     });
     const backBtn = wrap.querySelector('[data-col-back]');
     if (backBtn) backBtn.addEventListener('click', () => backToOverview());
-    wrap.querySelectorAll('[data-cgi]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const entry = st.detailEntries && st.detailEntries[Number(btn.getAttribute('data-cgi'))];
-        if (entry && st.ctx && st.ctx.openDetails) st.ctx.openDetails(entry.game, entry.shelf);
-      });
+    // um ouvinte só na grade: com muitos jogos os quadros entram e saem (console-vgrid.js)
+    const grid = wrap.querySelector('.fkl-grid');
+    if (grid) grid.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-cgi]');
+      const entry = btn && st.detailEntries && st.detailEntries[Number(btn.getAttribute('data-cgi'))];
+      if (entry && st.ctx && st.ctx.openDetails) st.ctx.openDetails(entry.game, entry.shelf);
     });
     watchDetailCovers(wrap);
   }
@@ -673,6 +688,7 @@
   function unmount() {
     if (isEditorOpen()) closeEditor();
     if (st && st.io) { st.io.disconnect(); st.io = null; }
+    if (st && st.cvg) { st.cvg.destroy(); st.cvg = null; }
     if (st) st.token = null;
     st = null;
   }
@@ -704,6 +720,7 @@
       if (f) { f.click(); return true; }
     }
     const moved = st.engine ? st.engine.handle(act) : false;
+    if (st.cvg) st.cvg.sync();
     const now = st.engine && st.engine.focused();
     if ((!moved && act === 'up') || (now && st.host && !st.host.contains(now))) return 'bar';
     return true;

@@ -63,7 +63,8 @@
     { id: 'settings', title: 'Configurações', icon: 'tabSettings' },
     { id: 'pads', title: 'Controles e Dispositivos', icon: 'tabPads' },
     { id: 'captures', title: 'Capturas', icon: 'tabCaptures' },
-    { id: 'perf', title: 'Desempenho', icon: 'tabPerf' }
+    { id: 'perf', title: 'Desempenho', icon: 'tabPerf' },
+    { id: 'profile', title: 'Perfil', icon: 'user' } // [FORK] ver o perfil e trocar de conta saíram do Início; a aba fica por último (dono, 01/12/2026)
   ];
   const visibleTabs = () => TABS;
 
@@ -1280,19 +1281,10 @@
               : (dc.installed ? 'Abrir Discord' : 'Instalar');
 
         addMiniGrid([
-          {
-            id: 'profile-jump',
-            icon: 'tabCaptures',
-            label: 'Ver perfil',
-            sub: 'Conquistas e saves',
-            onChoose: () => close('profile')
-          },
           // [FORK] Modo Desktop: Console (tela cheia) <-> Desktop (janela, barra do Windows); nunca com jogo aberto
           ...(info.inGame ? [] : [sys.activeTheme === 'padrao'
             ? { id: 'mode-console', icon: 'tabCaptures', label: 'Modo Console', sub: 'Tela cheia', onChoose: () => close('theme-toggle') }
             : { id: 'mode-desktop', icon: 'desktop', label: 'Modo Desktop', sub: 'Janela com a barra do Windows', onChoose: () => close('theme-toggle') }]),
-          // [FORK] Multi conta: an open game belongs to whoever started it, so no switching during one
-          ...(info.inGame ? [] : [{ id: 'account-switch', icon: 'user', label: 'Trocar conta', sub: 'Quem vai jogar?', onChoose: () => close('switch-account') }]),
           {
             id: 'bt-quick-home',
             icon: sys.bluetooth.enabled ? 'bt' : 'btOff',
@@ -1337,6 +1329,14 @@
         }
       }
 
+    } else if (activeTab === 'profile') {
+      // [FORK] Perfil: a aba própria para ver o perfil e trocar de conta, que deixavam o Início cheio (dono, 01/12/2026)
+      $('bladeTitle').textContent = 'Perfil';
+      $('bladeSub').textContent = 'Sua conta no Orbitals';
+      addRow({ id: 'profile-jump', icon: 'user', label: 'Ver perfil', sub: 'Conquistas, capturas, atividade e saves', chevron: true, style: 'boxed', onChoose: () => close('profile') });
+      // Multi conta: an open game belongs to whoever started it, so no switching during one
+      if (info.inGame) addRow({ id: 'account-switch', icon: 'user', label: 'Trocar conta', sub: 'Feche o jogo antes: ele é de quem começou', style: 'boxed', onChoose: () => showToast('Feche o jogo antes de trocar de conta') });
+      else addRow({ id: 'account-switch', icon: 'user', label: 'Trocar conta', sub: 'Quem vai jogar?', chevron: true, style: 'boxed', onChoose: () => close('switch-account') });
     } else if (activeTab === 'music') {
       const mg = sys.musicGuide || { connected: false, pearInstalled: false, playback: null, queue: [], recent: [], favorites: [], albums: [] };
       const fmtDur = ms => {

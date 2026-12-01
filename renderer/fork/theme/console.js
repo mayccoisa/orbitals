@@ -567,6 +567,8 @@
       return true;
     }
     if (libraryDirty) refreshLibrary();
+    // Na Biblioteca, com as Capas 3D ligadas em Configurações, o Y troca a grade pela vista 3D; fora dela, o Y busca
+    if (act === 'y' && section === 'library' && lib() && lib().toggle3d && lib().toggle3d()) return true;
     if (act === 'y' || act === 'search') { openSearch(); return true; }
     if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(STOPS, section, act === 'rb' ? 1 : -1)); return true; }
     if (act === 'lt' || act === 'rt') {
@@ -685,8 +687,8 @@
 
     // zona da barra (e abas do Perfil)
     if (act === 'down') {
-      const f = engine.focused();
-      if (section === 'profile' && f && f.getAttribute('data-fx-group') === 'bar') { engine.enterGroup('tabs'); return true; }
+      // no Perfil as abas ficam na própria barra (grupo "bar"): baixo entra no conteúdo da aba, como nas seções (antes ia
+      // para um grupo "tabs" que não existe mais e o foco não saía da aba; dono, 01/12/2026)
       toContent();
       return true;
     }

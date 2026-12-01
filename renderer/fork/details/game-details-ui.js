@@ -63,7 +63,6 @@ window.FORK_GAME_DETAILS = (() => {
     studio: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>',
     folder: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
     gamepad: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg>',
-    cube: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
     grid: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
     chevR: '<svg class="fgd-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
     check: '<svg class="fgd-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
@@ -939,7 +938,6 @@ window.FORK_GAME_DETAILS = (() => {
             ${game.kind === 'rom' && api.artStudio && game.file ? `<button type="button" class="fk-btn small fgd-icon-btn" data-fgd="artstudio">${SVG.studio}<span>Art Studio Completo</span></button>` : ''}
             ${String(game.source || '') === 'local' ? `<button type="button" class="fk-btn small fgd-icon-btn" data-fgd="open-local">${SVG.folder}<span>Abrir Pasta no Explorer</span></button>` : ''}
             ${game.kind === 'rom' && realShelf.hasEmulator && api.launchEmulator ? `<button type="button" class="fk-btn small fgd-icon-btn" data-fgd="open-emu">${SVG.gamepad}<span>Abrir ${esc(realShelf.emulatorName || 'Emulador')}</span></button>` : ''}
-            <button type="button" class="fk-btn small fgd-icon-btn" data-fgd="shelf3d">${SVG.cube}<span>Ver na Prateleira 3D</span></button>
           </div>
         ` : ''}
 
@@ -1132,14 +1130,6 @@ window.FORK_GAME_DETAILS = (() => {
       const openEmu = modal.querySelector('[data-fgd="open-emu"]');
       if (openEmu && api.launchEmulator) {
         openEmu.addEventListener('click', () => api.launchEmulator(realShelf.id).catch(e => console.warn('[fork:details] launchEmulator failed:', e)));
-      }
-
-      const sh3d = modal.querySelector('[data-fgd="shelf3d"]');
-      if (sh3d) {
-        sh3d.addEventListener('click', () => {
-          window.FORK_MODAL.close(back);
-          if (ctx && ctx.switchToShelf3D) ctx.switchToShelf3D(realShelf.id, game.id);
-        });
       }
 
       const actFull = modal.querySelector('[data-fgd="activity"]');

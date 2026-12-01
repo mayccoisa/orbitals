@@ -281,6 +281,7 @@ function build(){
     ]),
   ]},
   {g:"Boxshelf",id:"shelf",name:"Shelf",ic:"shelf",lead:"How the shelf behaves: console order, shuffle and the idle show.",rows:[
+    T("Capas 3D na Biblioteca","ui.lib3d",true,"No Console, o Y na Biblioteca troca a grade de jogos por uma fileira de caixas em 3D. Y de novo volta para a grade.",{keys:"3d prateleira capas caixas biblioteca grade visualizacao"}), // [FORK]
     C("Modo","ui.forkTheme",[["padrao","Desktop"],["console","Console"]],"console","Console é a tela cheia, pelo controle, e é como o Orbitals sempre abre. Desktop é a janela com o menu lateral e a barra do Windows, para mouse e teclado. Vale ao sair de Configurações.",{keys:"modo tema theme console desktop padrao janela tela cheia"}), // [FORK]
     A("Console order","Reorder","The order of the consoles along the top. Home always comes first.",()=>openSub({kind:"order"}),{keys:"shelf order arrange tabs move"}),
     /* (beta.11, Windows and Linux) the first-run tour again (tour.js): Settings closes, then it starts on the shelf */
@@ -508,7 +509,7 @@ function regroup(S){
   {const mc=secOf("memcard");if(mc){out.push({...mc,g:"g1",name:"Memory Card (Saves)"});mc.rows.forEach(r=>used.add(r))}}
   {const hc=secOf("hubcloud");if(hc){out.push({...hc,g:"g1",name:"Nuvem (Hub Cloud)"});hc.rows.forEach(r=>used.add(r))}}
   // ---- Look ----
-  {const rows=[take("shelf","Modo"),...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"), // [FORK] escolha da casca visível em Exibição & Visual
+  {const rows=[take("shelf","Modo"),...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"),take("shelf","Capas 3D na Biblioteca"), // [FORK] escolha da casca visível em Exibição & Visual
       H("Motion & effects"),...all("perf","Performance","Reduce motion","Box shine")];
     /* (beta.14) Video previews live in Look now (they were in Box art & media) */
     const pv=secOf("previews");

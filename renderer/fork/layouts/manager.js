@@ -627,10 +627,7 @@ window.FORK_HUB = (() => {
         closeVisualOnly();
         bridge().openSettings(opts);
       },
-      switchToShelf3D: (shelfId, gameId) => {
-        setLayout('shelf3d', true);
-        if (bridge() && shelfId) bridge().focusShelfGame(shelfId, gameId);
-      },
+      lib3dOn,
       setLayout: id => setLayout(id, true),
       toggleFavorite: gameId => bridge() && bridge().toggleFavorite && bridge().toggleFavorite(gameId),
       openGuide,
@@ -768,6 +765,7 @@ window.FORK_HUB = (() => {
     switcherEl._fkClose = closeLayoutSwitcher;
     switcherEl.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
     switcherEl.addEventListener('click', e => { if (e.target === switcherEl) closeLayoutSwitcher(); });
+    // [FORK] a Prateleira 3D não aparece aqui: o 3D fica só na Biblioteca do Console (dono, 01/12/2026)
     switcherEl.innerHTML = `
       <div class="fk-modal wide" role="dialog" aria-modal="true" aria-label="Escolher Layout">
         <div class="fk-modal-head">
@@ -779,7 +777,7 @@ window.FORK_HUB = (() => {
         </div>
         <div class="fk-modal-body">
           <div class="fk-layout-grid">
-            ${LAYOUTS.map(l => `
+            ${LAYOUTS.filter(l => l.id !== 'shelf3d').map(l => `
               <button type="button" class="fk-layout-opt ${l.id === activeMode ? 'active' : ''}" data-lid="${l.id}">
                 <div class="fk-layout-top">
                   <span class="fk-layout-badge">${l.badge}</span>
@@ -1141,6 +1139,7 @@ window.FORK_HUB = (() => {
       .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-saves.css' }))
       .then(() => add('script', { src: 'fork/theme/console-home.js' }))
       .then(() => add('script', { src: 'fork/theme/console-collections.js' }))
+      .then(() => add('script', { src: 'fork/theme/console-vgrid.js' }))
       .then(() => add('script', { src: 'fork/theme/console-library.js' }))
       .then(() => add('script', { src: 'fork/theme/console-game.js' }))
       .then(() => add('script', { src: 'fork/theme/console-game-overview.js' }))
@@ -1285,6 +1284,33 @@ window.FORK_HUB = (() => {
     if (t - consoleHeld.since > 380 && t - consoleHeld.last > 120) { consoleHeld.last = t; window.FORK_CONSOLE.handle(dir); }
   }
 
+  // [FORK] Capas 3D na Biblioteca (docs/BIBLIOTECA-3D-PLAN.md): liga e desliga em Configurações (ui.lib3d); a vista é do console-library.js
+  function lib3dOn() {
+    const c = bridge() && bridge().getConfig && bridge().getConfig();
+    return !(c && c.ui && c.ui.lib3d === false);
+  }
+
+  // Modo Desktop pelo Guia (dono, 01/12/2026): pede confirmação antes. Confirmado, o Orbitals sai da tela cheia e o Windows
+  // volta com a Área de Trabalho e a barra de tarefas (fork:mode:window abre o Explorer, se o Iniciar como console o deixou fechado)
+  function confirmDesktop() {
+    if (!window.FORK_MODAL) return setTheme('padrao');
+    const back = window.FORK_MODAL.open({
+      className: 'fk-mode-confirm',
+      ariaLabel: 'Ir para o Modo Desktop?',
+      html: `<div class="fk-mc"><h2>Ir para o Modo Desktop?</h2>
+        <p>O Orbitals sai da tela cheia e abre numa janela, com a Área de Trabalho e a barra de tarefas do Windows, para usar com mouse e teclado.</p>
+        <p>Para voltar, abra o Guia e escolha Modo Console.</p>
+        <div class="fk-mc-actions"><button type="button" class="fk-btn" data-mc="stay">Ficar no Console</button>
+        <button type="button" class="fk-btn primary" data-mc="go">Ir para o Desktop</button></div></div>`
+    });
+    back.querySelector('[data-mc="stay"]').addEventListener('click', () => back._fkClose());
+    back.querySelector('[data-mc="go"]').addEventListener('click', () => { back._fkClose(); setTheme('padrao'); });
+    padRearm = true;
+    modalKeyShieldUntil = Math.max(modalKeyShieldUntil, performance.now() + 300);
+    setPadFocus(back, back.querySelector('[data-mc="go"]'));
+    return back;
+  }
+
   // Troca de tema sem reiniciar o app. Padrão volta exatamente ao layout de antes.
   function setTheme(id, persist = true) {
     if (!THEMES.includes(id)) id = 'padrao';
@@ -1389,7 +1415,7 @@ window.FORK_HUB = (() => {
     THEMES,
     getTheme: () => activeTheme,
     setTheme,
-    toggleTheme: () => setTheme(activeTheme === 'console' ? 'padrao' : 'console'),
+    toggleTheme: () => (activeTheme === 'console' ? confirmDesktop() : setTheme('console')),
     openProfile,
     openLayoutSwitcher,
     openGuide,

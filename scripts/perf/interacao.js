@@ -53,9 +53,12 @@
     out._abaTodos = { abas: [...document.querySelectorAll('[data-ltab]')].map(b => b.getAttribute('data-ltab') + (b.classList.contains('sel') ? '*' : '')), estantes: BS_FORK_BRIDGE.getShelves().length, tema: hub.getTheme() };
     out.grade_ms = +(performance.now() - a).toFixed(1);
     await W(1200);
+    // a grade desenha só as linhas na tela (console-vgrid.js): a conta de jogos é a do título, os quadros no DOM vão no relatório
     out.cards = document.querySelectorAll('.fkl-tile').length;
-    const gradeOk = out.cards === 3000;
-    if (!gradeOk) { out.estado = quadroDoHub(); out.avisos.push(`a grade mostrou ${out.cards} jogos, não 3000; grade, D-pad e long tasks ficam sem medida`); out.grade_ms = null; }
+    const cnt = document.querySelector('.fkl-count');
+    out.jogos = cnt ? parseInt(cnt.getAttribute('aria-label'), 10) : 0;
+    const gradeOk = out.jogos === 3000 && out.cards > 0;
+    if (!gradeOk) { out.estado = quadroDoHub(); out.avisos.push(`a grade mostrou ${out.jogos} jogos (${out.cards} quadros), não 3000; grade, D-pad e long tasks ficam sem medida`); out.grade_ms = null; }
     if (gradeOk) {
       // 2. passo do D-pad com long tasks observadas: 20 passos espaçados
       const longas = [];
