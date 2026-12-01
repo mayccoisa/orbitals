@@ -1322,7 +1322,10 @@ window.FORK_HUB = (() => {
     if (!THEMES.includes(id)) id = 'padrao';
     if (persist && bridge() && bridge().saveForkTheme) bridge().saveForkTheme(id);
     const seq = ++themeSeq; // um pedido novo cancela a carga do Console que ainda estiver a caminho
-    if (id === activeTheme) return Promise.resolve(id);
+    if (id === activeTheme) {
+      if (id === 'padrao' && activeMode === 'shelf3d') closeVisualOnly(); // fecha o véu de carregamento se Console foi cancelado antes de terminar
+      return Promise.resolve(id);
+    }
     padRearm = true;
     padCooldownUntil = Math.max(padCooldownUntil, performance.now() + 300);
     // trocado pela pessoa (persist): Console em tela cheia, Desktop em janela com a barra do Windows
@@ -1338,16 +1341,29 @@ window.FORK_HUB = (() => {
       return Promise.resolve(id);
     }
     const stale = () => seq !== themeSeq;
+    const el = hubEl();
+    const openedForLoad = !!(el && !el.classList.contains('open'));
+    if (el && openedForLoad) { el.innerHTML = ''; el.classList.add('open'); el.setAttribute('aria-hidden', 'false'); } // cobre a prateleira 3D enquanto o tema Console carrega
     return loadConsole().then(() => {
       if (stale()) return activeTheme;
       activeTheme = 'console';
       if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setThemeActive(true);
       if (window.FORK_LAYOUT_PLATFORM_HUB) window.FORK_LAYOUT_PLATFORM_HUB.unmount();
       if (window.FORK_LAYOUT_RECOMP_HUB) window.FORK_LAYOUT_RECOMP_HUB.unmount();
-      const el = hubEl();
-      if (el) { el.innerHTML = ''; el.classList.add('open'); el.setAttribute('aria-hidden', 'false'); }
+      const curEl = hubEl();
+      if (curEl) { curEl.innerHTML = ''; curEl.classList.add('open'); curEl.setAttribute('aria-hidden', 'false'); }
       return refreshData().then(() => { if (!stale()) renderActive(); return activeTheme; });
-    }).catch(err => { console.warn('[fork:theme] mantendo o tema Padrão:', err.message); return 'padrao'; });
+    }).catch(err => {
+      if (!stale() && openedForLoad && activeTheme === 'padrao' && activeMode === 'shelf3d') closeVisualOnly();
+      console.warn('[fork:theme] mantendo o tema Padrão:', err.message);
+      return 'padrao';
+    });
+  }
+
+  function preloadConsole() {
+    return loadConsole().catch(err => {
+      console.warn('[fork:theme] preload do tema Console:', err.message);
+    });
   }
 
   function openProfile(tabId) {
@@ -1421,6 +1437,7 @@ window.FORK_HUB = (() => {
     THEMES,
     getTheme: () => activeTheme,
     setTheme,
+    preloadConsole,
     toggleTheme: () => (activeTheme === 'console' ? confirmDesktop() : setTheme('console')),
     openProfile,
     openLayoutSwitcher,

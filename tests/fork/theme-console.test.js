@@ -894,3 +894,65 @@ test('Guia: Ver perfil e Trocar conta ficam na aba Perfil, não no Início (dono
   const perfil = home.slice(home.indexOf("} else if (activeTab === 'profile') {"), home.indexOf("} else if (activeTab === 'music') {"));
   assert.ok(perfil.includes("close('profile')") && perfil.includes("close('switch-account')"));
 });
+
+test('tema Console: abre #forkHub sincronamente antes de loadConsole terminar e fecha em falha/cancelamento', async () => {
+  function deferredLoader() {
+    const pending = [];
+    const hubEl = {
+      classList: { _s: new Set(), contains(c) { return this._s.has(c); }, add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); } },
+      innerHTML: '<p>anterior</p>',
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      querySelector() { return null; }
+    };
+    const sandbox = {
+      console: { log() {}, warn() {}, error() {} }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+      performance: { now: () => 0 },
+      MutationObserver: class { observe() {} disconnect() {} },
+      document: {
+        body: { contains: () => true, appendChild() {} },
+        activeElement: null,
+        head: { appendChild: n => pending.push(n) },
+        createElement: () => ({}),
+        getElementById: id => (id === 'forkHub' ? hubEl : null),
+        querySelectorAll: () => [],
+        addEventListener: () => {}
+      }
+    };
+    sandbox.window = sandbox;
+    sandbox.window.BS_FORK_BRIDGE = { getShelves: () => [], playSfx: () => {} };
+    vm.runInNewContext(read('renderer/fork/layouts/manager.js'), sandbox);
+    return { hub: sandbox.window.FORK_HUB, hubEl, pending, sandbox };
+  }
+
+  // 1. Véu escuro abre sincronamente (sem flash da prateleira 3D) e fecha se loadConsole rejeitar
+  const a = deferredLoader();
+  const pErr = a.hub.setTheme('console', false);
+  assert.equal(a.hubEl.classList.contains('open'), true, '#forkHub precisa abrir sincronamente durante loadConsole');
+  assert.equal(a.hubEl.innerHTML, '');
+  assert.equal(a.hubEl.attrs['aria-hidden'], 'false');
+  assert.equal(a.pending.length, 1);
+  a.pending[0].onerror();
+  const resErr = await pErr;
+  assert.equal(resErr, 'padrao');
+  assert.equal(a.hubEl.classList.contains('open'), false, 'em falha de carga com shelf3d, o véu fecha de volta');
+
+  // 2. Troca para Padrão durante carregamento cancela e fecha o véu; completar a carga depois não reabre
+  const b = deferredLoader();
+  const pCancel = b.hub.setTheme('console', false);
+  assert.equal(b.hubEl.classList.contains('open'), true);
+  await b.hub.setTheme('padrao', false);
+  assert.equal(b.hubEl.classList.contains('open'), false);
+  b.sandbox.window.FORK_FOCUS = {};
+  let mounted = false;
+  b.sandbox.window.FORK_CONSOLE = { isMounted: () => mounted, mount: () => { mounted = true; }, unmount: () => { mounted = false; } };
+  while (b.pending.length) {
+    b.pending.shift().onload();
+    await new Promise(r => setImmediate(r));
+  }
+  await pCancel;
+  assert.equal(b.hub.getTheme(), 'padrao');
+  assert.equal(b.hubEl.classList.contains('open'), false);
+  assert.equal(mounted, false);
+});
+
