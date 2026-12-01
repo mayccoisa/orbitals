@@ -441,6 +441,10 @@ contextBridge.exposeInMainWorld('boxshelf', {
     onDiscordChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:discordChanged', h); return () => ipcRenderer.removeListener('fork:discordChanged', h); },
     onCompanionProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:companionProgress', h); return () => ipcRenderer.removeListener('fork:companionProgress', h); },
     diagnosticsRecent: o => call('fork:diagnostics:recent', o || {}),
-    diagnosticsOpenFolder: () => call('fork:diagnostics:openFolder')
+    diagnosticsOpenFolder: () => call('fork:diagnostics:openFolder'),
+    manualsGet: gameId => call('fork:manuals:get', { gameId: String(gameId || '') }),
+    manualsSetProgress: o => call('fork:manuals:setProgress', o || {}),
+    manualsImport: o => call('fork:manuals:import', o || {}),
+    manualsRemove: gameId => call('fork:manuals:remove', { gameId: String(gameId || '') })
   }
 });

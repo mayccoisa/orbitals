@@ -20,6 +20,7 @@ const platformMeta = require('./platform-meta');
 const news = require('./news');
 const saveVault = require('./savevault');
 const { createCollectionsManager } = require('./collections');
+const { createGameManualsManager } = require('./game-manuals');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
@@ -100,6 +101,7 @@ let deviceIdentity = null; // DISPOSITIVOS-PLAN slice 1
 let repackHub = null;
 let consoleBoot = null;
 let collections = null;
+let gameManuals = null;
 let achievements = null;
 let achievementToast = null;
 let notifications = null;
@@ -580,6 +582,7 @@ function extraRoots() {
   if (achSoundsDir) out.push(achSoundsDir);
   if (news.imageDir()) out.push(news.imageDir());
   if (collections) out.push(collections.artDir);
+  if (gameManuals && gameManuals.dir) out.push(gameManuals.dir);
   if (autoArt && autoArt.dir) out.push(autoArt.dir);
   if (recomp && recomp.coverDir) out.push(recomp.coverDir); // the RecompLauncher catalog covers
   return out;
@@ -1433,6 +1436,16 @@ function registerIpc() {
     const p = obj(o);
     return musicHub.spotifyControl({ action: str(p.action, 24), deviceId: str(p.deviceId, 80), volume: p.volume });
   });
+  handle('fork:manuals:get', o => gameManuals.get(str(obj(o).gameId, 256)));
+  handle('fork:manuals:setProgress', o => {
+    const p = obj(o);
+    return gameManuals.setProgress({ gameId: str(p.gameId, 256), page: p.page, total: p.total });
+  });
+  handle('fork:manuals:import', o => {
+    const p = obj(o);
+    return gameManuals.importLocal({ gameId: str(p.gameId, 256), mode: str(p.mode, 16) });
+  });
+  handle('fork:manuals:remove', o => gameManuals.removeLocal(str(obj(o).gameId, 256)));
 }
 
 // folders open in Explorer; a file is shown selected (never launched)
@@ -1558,6 +1571,14 @@ function init(d) {
   news.init({ userDataDir: dataDir, log: d.log, fileUrl: d.fileUrl });
   saveVault.init({ userDataDir: dataDir, log: d.log });
   collections = createCollectionsManager({
+    dataDir,
+    fileUrl: d.fileUrl,
+    openDialog: d.openDialog,
+    getWin: d.getWin,
+    invalidateRoots: d.invalidateRoots,
+    log: d.log
+  });
+  gameManuals = createGameManualsManager({
     dataDir,
     fileUrl: d.fileUrl,
     openDialog: d.openDialog,
@@ -1808,7 +1829,7 @@ function init(d) {
   });
   d.invalidateRoots();
   for (const [name, mgr] of [['achievements', achievements], ['captures', captures], ['store', store], ['guide', guide],
-    ['hubSync', hubSync], ['collections', collections], ['localLib', localLib], ['steamDownloads', steamDownloads],
+    ['hubSync', hubSync], ['collections', collections], ['gameManuals', gameManuals], ['localLib', localLib], ['steamDownloads', steamDownloads],
     ['musicHub', musicHub], ['discordHub', discordHub], ['notifications', notifications], ['autoArt', autoArt]]) trackManager(name, mgr);
   registerIpc();
 }
