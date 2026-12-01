@@ -303,6 +303,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     collectionsToggleGame: (id, gameId) => call('fork:collections:toggleGame', { id: String(id || ''), gameId: String(gameId || '') }),
     saveVaultList: o => call('fork:savevault:list', o || {}),
     saveVaultPickAndRegister: o => call('fork:savevault:pickAndRegister', o || {}),
+    saveVaultAutoAllDetected: () => call('fork:savevault:autoAllDetected'),
     saveVaultToggleAuto: (id, enabled) => call('fork:savevault:toggleAuto', { id: String(id || ''), enabled: !!enabled }),
     saveVaultBackup: o => call('fork:savevault:backup', o || {}),
     saveVaultRestore: o => call('fork:savevault:restore', o || {}),
@@ -345,6 +346,13 @@ contextBridge.exposeInMainWorld('boxshelf', {
     onboardingStatus: () => call('fork:onboarding:status'), // [FORK] Onboarding (docs/ONBOARDING-PLAN.md)
     onboardingStep: step => call('fork:onboarding:step', { step: String(step || '') }),
     onboardingFinish: () => call('fork:onboarding:finish'),
+    onboardingRestart: () => call('fork:onboarding:restart'),
+    recompDownloadPage: () => call('fork:recomp:downloadPage'),
+    recompPickLauncher: () => call('fork:recomp:pickLauncher'),
+    emuDlList: () => call('fork:emudl:list'), // [FORK] Onboarding slice 3: emulators from their official sources
+    emuDlChooseRoot: () => call('fork:emudl:chooseRoot'),
+    emuDlGet: id => call('fork:emudl:get', { id: String(id || '') }),
+    onEmuDlProgress: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:emudl:progress', h); return () => ipcRenderer.removeListener('fork:emudl:progress', h); },
     onProfilesChanged: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:profiles:changed', h); return () => ipcRenderer.removeListener('fork:profiles:changed', h); },
     localOpenFolder: id => call('fork:local:openFolder', { id: String(id || '') }),
     storeGet: o => call('fork:store:get', o || {}),

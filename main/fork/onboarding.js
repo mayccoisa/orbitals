@@ -1,11 +1,12 @@
 'use strict';
 // [FORK] Onboarding (docs/ONBOARDING-PLAN.md): where the first setup stopped, so a restart comes back to the same step.
 // onboarding.json = { step, done, startedAt, doneAt }. It only exists for a new install (D7): someone who already uses
-// Orbitals has setupDone and no file, and is never shown the onboarding.
+// Orbitals has setupDone and no file, and is never shown the onboarding, unless they ask for it again in Settings
+// ("Refazer configuração inicial": redo, nothing is deleted and every step comes filled in).
 const path = require('path');
 const fsx = require('./util/fsx');
 
-const STEPS = ['welcome', 'you', 'accounts', 'games', 'stores', 'done'];
+const STEPS = ['welcome', 'you', 'accounts', 'games', 'stores', 'recomp', 'features', 'done'];
 
 function clean(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -13,6 +14,7 @@ function clean(raw) {
     step: STEPS.includes(raw.step) ? raw.step : 'welcome',
     done: raw.done === true,
     startedAt: Number.isFinite(raw.startedAt) ? raw.startedAt : 0,
+    ...(raw.redo === true ? { redo: true } : {}),
     ...(Number.isFinite(raw.doneAt) ? { doneAt: raw.doneAt } : {})
   };
 }
@@ -34,7 +36,7 @@ function createOnboarding({ dataDir, log = () => {}, now = Date.now } = {}) {
   async function status({ setupDone }) {
     const s = await load();
     const show = s ? !s.done : !setupDone;
-    return { show, setupDone: !!setupDone, step: s ? s.step : 'welcome', steps: STEPS.slice() };
+    return { show, setupDone: !!setupDone, redo: !!(s && s.redo && show), step: s ? s.step : 'welcome', steps: STEPS.slice() };
   }
   async function setStep(step) {
     if (!STEPS.includes(step)) throw new Error('Etapa desconhecida.');
@@ -45,11 +47,19 @@ function createOnboarding({ dataDir, log = () => {}, now = Date.now } = {}) {
   }
   async function finish() {
     await load();
-    state = { ...(state || { startedAt: now() }), step: 'done', done: true, doneAt: now() };
+    const { redo, ...rest } = state || { startedAt: now() };
+    state = { ...rest, step: 'done', done: true, doneAt: now() };
     await save();
     return { done: true };
   }
-  return { status, setStep, finish, file, STEPS };
+  // Settings → Refazer configuração inicial: back to the first step; nothing is deleted
+  async function restart() {
+    await load();
+    state = { step: 'welcome', done: false, startedAt: now(), redo: true };
+    await save();
+    return { step: 'welcome' };
+  }
+  return { status, setStep, finish, restart, file, STEPS };
 }
 
 module.exports = { createOnboarding, STEPS, clean };

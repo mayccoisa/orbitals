@@ -57,6 +57,9 @@ let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
 let onboarding = null; // Onboarding (docs/ONBOARDING-PLAN.md): the step where the first setup stopped
+let emuDownload = null; // Onboarding slice 3: emulators from their official sources (loaded on first use)
+let recompExe = ''; // Onboarding D6: the RecompLauncher the person pointed to (<userData>/recomp-launcher-path.json)
+const RECOMP_PAGE = 'https://github.com/elripalda/RecompLauncher/releases/latest'; // official download page
 let profiles = null; // Multi conta (docs/MULTI-CONTA-PLAN.md): the accounts and who is active
 let resumeHooked = false;
 // D3: opening the app again while it runs, or the PC waking up, asks "Quem vai jogar?" (the screen itself skips a
@@ -158,6 +161,26 @@ const logf = (...a) => { try { deps && deps.log && deps.log('[fork]', ...a); } c
 const send = (ch, data) => { try { const w = deps.getWin(); if (w) w.webContents.send(ch, data); } catch (e) { logf('send', ch, 'failed:', e.message); } };
 const str = (v, max = 1024) => String(v == null ? '' : v).slice(0, max);
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+
+// Winlogon Shell kept in memory, for test data only (see consoleBoot below)
+function memoryShellRegistry() {
+  let val = '';
+  return { getShellValue: () => val, getShellValueAsync: async () => val, setShellValue: v => { val = String(v); }, clearShellValue: () => { val = ''; } };
+}
+
+function emuDl() {
+  if (emuDownload) return emuDownload;
+  const { createEmuDownload, SOURCES } = require('./emu-download');
+  const own = new Set(SOURCES.flatMap(x => (Array.isArray(x.systems) ? x.systems : [])));
+  const retroSystems = require('../systems').CONSOLES.filter(c => c.raCore && !own.has(c.id)).map(c => c.id);
+  // ORBITALS_EMU_DOCS: tests and the onboarding's isolated runs keep the downloads out of the real Documents
+  emuDownload = createEmuDownload({
+    dataDir: deps.app.getPath('userData'), docsDir: process.env.ORBITALS_EMU_DOCS || deps.app.getPath('documents'), log: deps.log, retroSystems,
+    emit: p => send('fork:emudl:progress', p),
+    pickDir: () => pickFolder('Pasta onde o Orbitals guarda os emuladores')
+  });
+  return emuDownload;
+}
 
 async function pickFolder(title) {
   const r = await deps.openDialog(deps.getWin() || undefined, { title, properties: ['openDirectory'] });
@@ -906,6 +929,7 @@ function registerIpc() {
     const entry = await saveVault.registerEntry({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: dir, autoBackup: !!o.autoBackup });
     return { ok: true, entry, list: await vaultList(false) };
   });
+  handle('fork:savevault:autoAllDetected', async () => ({ enabled: await saveVault.enableAutoForDetected(deps.getCfg(), curShelves()) })); // onboarding D8
   handle('fork:savevault:toggleAuto', async o => ({ ok: await saveVault.toggleAutoBackup(str(obj(o).id), !!obj(o).enabled, deps.getCfg(), curShelves()), list: await vaultList(false) }));
   handle('fork:savevault:backup', async o => {
     o = obj(o);
@@ -1030,6 +1054,22 @@ function registerIpc() {
   handle('fork:onboarding:status', () => { const cfg = deps.getCfg && deps.getCfg(); return onboarding.status({ setupDone: !!(cfg && cfg.setupDone) }); });
   handle('fork:onboarding:step', o => onboarding.setStep(str(obj(o).step, 20)));
   handle('fork:onboarding:finish', () => onboarding.finish());
+  handle('fork:onboarding:restart', () => onboarding.restart());
+  // D6: "Baixar" opens RecompLauncher's official page (a fixed address); "Já tenho" points to its program, which is checked here
+  handle('fork:recomp:downloadPage', async () => { await deps.shell.openExternal(RECOMP_PAGE); return { ok: true }; });
+  handle('fork:recomp:pickLauncher', async () => {
+    const r = await deps.openDialog(deps.getWin() || undefined, { title: 'Onde está o RecompLauncher? (recomplauncher.exe)', properties: ['openFile'], filters: [{ name: 'RecompLauncher', extensions: ['exe'] }] });
+    const exe = r && !r.canceled && r.filePaths && r.filePaths[0];
+    if (!exe) return { canceled: true };
+    if (!/^recomplauncher\.exe$/i.test(path.basename(exe)) || !(await fsx.isFile(exe))) throw new Error('Escolha o recomplauncher.exe.');
+    recompExe = path.resolve(exe);
+    await fsx.writeJsonAtomic(path.join(deps.app.getPath('userData'), 'recomp-launcher-path.json'), { exe: recompExe });
+    return { ok: true, exe: recompExe };
+  });
+  // [FORK] Onboarding slice 3: download an emulator (the renderer only names its id; the folder is asked for here)
+  handle('fork:emudl:list', () => emuDl().list());
+  handle('fork:emudl:chooseRoot', () => emuDl().chooseRoot());
+  handle('fork:emudl:get', o => emuDl().get(str(obj(o).id, 16)));
   handle('fork:local:relink', o => localLib.relinkGames(Array.isArray(obj(o).items) ? o.items : []));
   handle('fork:local:openFolder', async o => {
     const g = deps.pcgames.byId(str(obj(o).id));
@@ -1588,6 +1628,7 @@ function init(d) {
   recomp = createRecompLauncher({
     root: recompRoot(d.app.getPath('appData')),
     dataDir,
+    extraExe: () => recompExe,
     log: d.log,
     fetchFn: (() => { try { return require('electron').net.fetch; } catch (e) { return typeof fetch === 'function' ? fetch : null; } })(),
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
@@ -1630,6 +1671,9 @@ function init(d) {
     catch (e) { logf('profiles', 'aviso de volta da suspensão indisponível:', e.message); }
   }
   onboarding = createOnboarding({ dataDir, log: d.log });
+  fsx.readJson(path.join(dataDir, 'recomp-launcher-path.json'), null)
+    .then(j => { if (j && typeof j.exe === 'string' && /recomplauncher\.exe$/i.test(j.exe)) recompExe = j.exe; })
+    .catch(e => logf('recomp: caminho do RecompLauncher ilegível:', e.message));
   recompManual = createRecompManual({
     dataDir,
     log: d.log,
@@ -1694,6 +1738,9 @@ function init(d) {
   });
   consoleBoot = createConsoleBootManager({
     dataDir,
+    // test data (ORBITALS_DATA_DIR, dev-*.bat and the scripts' isolated apps) never reads or writes the real Windows
+    // sign-in (HKCU Winlogon Shell): an isolated test once turned off the owner's "Iniciar como console" (01/12/2026)
+    ...(process.env.ORBITALS_DATA_DIR ? { registryAdapter: memoryShellRegistry() } : {}),
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
     execPath: process.execPath,
     isPackaged: !!d.app.isPackaged,

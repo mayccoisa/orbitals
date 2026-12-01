@@ -1,7 +1,8 @@
 'use strict';
-// [FORK] Onboarding (docs/ONBOARDING-PLAN.md, slices 1 and 2): the first setup of a new install. It runs in a window, with
+// [FORK] Onboarding (docs/ONBOARDING-PLAN.md, slices 1 to 5): the first setup of a new install. It runs in a window, with
 // mouse and keyboard (D1); the controller works too. Steps: Boas-vindas, Você, Outras contas, Jogos e emuladores (what this
-// PC has, found by main's detect, the same search the classic wizard ran), Lojas de PC and Pronto, which saves setupDone
+// PC has, found by main's detect, the same search the classic wizard ran, and the missing emulators downloaded from their
+// official source by main/fork/emu-download.js), Lojas de PC and Pronto, which saves setupDone
 // and goes into the Console in full screen (D2). Loaded on demand by
 // FORK_HUB.startOnboarding (layouts/manager.js); the step it is on is saved in onboarding.json (main/fork/onboarding.js).
 window.FORK_ONBOARDING = (() => {
@@ -15,6 +16,8 @@ window.FORK_ONBOARDING = (() => {
     ['accounts', 'Outras contas'],
     ['games', 'Jogos e emuladores'],
     ['stores', 'Lojas de PC'],
+    ['recomp', 'Recompilações'],
+    ['features', 'Funcionalidades'],
     ['done', 'Pronto']
   ];
   const ICON = {
@@ -27,6 +30,19 @@ window.FORK_ONBOARDING = (() => {
   let me = { id: '', name: '', avatar: AVATARS[0] };
   // the consoles as this onboarding left them: { [id]: { enabled, emulator, romDirs, touched } }, and the stores
   let games = null, consoles = [], showAll = false, stores = null;
+  // slice 3 (D4): emulators downloaded from their official source. dl = main's list ({ supported, root, items }),
+  // bySys = console id → emulator to download, jobs = emulator id → { stage, pct, err }, queue = what waits its turn
+  let dl = null, bySys = {}, jobs = {}, queue = [], offProgress = null, gotRetro = false;
+  // slice 4: RecompLauncher (D6) and what Orbitals does by itself (D8, D9). bootAsk = "Iniciar como console" waiting for
+  // its confirmation; feats.bootWas = how it was, so only a real change touches Windows' sign-in
+  let recompSt = null, feats = null, bootAsk = false;
+  const FEATS = [
+    ['vault', 'Backup automático de saves', 'Ao fechar um jogo, guarda uma cópia dos saves dele no Cofre. Cada cópia ocupa o tamanho dos saves, em geral poucos MB.'],
+    ['ach', 'Conquistas com aviso', 'Acompanha suas conquistas e mostra um aviso quando você ganha uma. Quase não ocupa espaço.'],
+    ['cap', 'Captura automática', 'Tira um print a cada 30 minutos de jogo e guarda na galeria de Capturas. Cada print ocupa uns 2 MB.'],
+    ['discord', 'Status no Discord', 'Mostra no Discord o jogo que você está jogando, com o Discord aberto no PC.'],
+    ['boost', 'Desempenho durante o jogo', 'Liga o plano de energia de alto desempenho enquanto você joga e volta ao normal quando o jogo fecha.']
+  ];
   const STORES = [['steam', 'Steam'], ['epic', 'Epic Games'], ['gog', 'GOG'], ['xbox', 'Xbox (PC)'], ['ea', 'EA app'], ['ubisoft', 'Ubisoft Connect']];
 
   function css() {
@@ -107,6 +123,13 @@ window.FORK_ONBOARDING = (() => {
 .fko .fko-tg[aria-checked="true"]:hover { background: #fff; }
 .fko .fko-tg.fx-focus, .fko .fko-tg.fk-pad-focus, .fko .fko-tg:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .fko-wait { color: var(--ink2); padding: 24px 0; }
+.fko-cons .st.err { color: var(--warn); }
+.fko-dl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin: 0 0 16px; }
+.fko-dl .grow { flex: 1; min-width: 220px; }
+.fko-dl .st { color: var(--ink2); font-size: 13px; overflow-wrap: anywhere; }
+.fko-boot { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 8px 0 0; }
+.fko-boot .fko-row { margin-top: 12px; }
+.fko-sec { font-weight: 600; margin: 24px 0 8px; }
 .fko-link { background: none; border: 0; color: var(--ink); text-decoration: underline; font: inherit; cursor: pointer; padding: 6px 0; }
 @media (max-width: 860px) { .fko { grid-template-columns: 1fr; } .fko-side { display: none; } .fko-body { padding: 32px 24px; } .fko-foot { padding: 14px 24px; } }`;
     document.head.appendChild(st);
@@ -138,6 +161,7 @@ window.FORK_ONBOARDING = (() => {
           <li><span class="n">1</span>Seu nome e seu avatar</li>
           <li><span class="n">2</span>Quem mais joga na casa (se quiser)</li>
           <li><span class="n">3</span>Onde estão seus jogos e emuladores</li>
+          <li><span class="n">4</span>O que o Orbitals faz por você enquanto joga</li>
         </ol>`,
       foot: foot({ noBack: true, next: 'Começar' })
     }),
@@ -167,16 +191,24 @@ window.FORK_ONBOARDING = (() => {
     }),
     games: () => {
       const found = consoles.filter(c => hasSomething(c.id));
-      const rest = consoles.filter(c => !hasSomething(c.id));
-      const list = showAll ? found.concat(rest) : found;
+      // the consoles with an emulator of their own to download are always listed (D4); the retro ones wait for "Mostrar todos"
+      const main = consoles.filter(c => !hasSomething(c.id) && canGet(c.id) && bySys[c.id] !== 'retroarch');
+      const rest = consoles.filter(c => !hasSomething(c.id) && !main.includes(c));
+      const list = showAll ? found.concat(main, rest) : found.concat(main);
+      const can = dl && dl.supported;
       const lead = found.length
-        ? `Encontramos ${found.length === 1 ? '1 console' : found.length + ' consoles'} neste PC. Ligue os que você quer na biblioteca e aponte o que faltar.`
-        : 'Não encontramos emuladores neste PC. Aponte o emulador e a pasta de jogos de cada console que você tem.';
-      const toggle = showAll ? 'Mostrar só os encontrados' : `Mostrar todos os consoles (${consoles.length})`;
+        ? `Encontramos ${found.length === 1 ? '1 console' : found.length + ' consoles'} neste PC. Ligue os que você quer${can ? ' e baixe o emulador dos que faltam' : ' e aponte o que faltar'}.`
+        : can ? 'Ligue os consoles que você tem e o Orbitals baixa os emuladores para você.' : 'Não encontramos emuladores neste PC. Aponte o emulador e a pasta de jogos de cada console que você tem.';
+      const toggle = showAll ? 'Mostrar menos consoles' : `Mostrar todos os consoles (${consoles.length})`;
+      const missing = wanted().length;
       return {
         body: `<h1>Seus jogos e emuladores</h1>
           <p class="lead">${lead}</p>
-          <div class="fko-note">${ICON.mouse}<div><b>Ainda não tem um emulador?</b><span>Em breve o Orbitals baixa os emuladores para você, da fonte oficial. Por enquanto, aponte os que já estão no PC. Dá para mudar tudo depois em Configurações.</span></div></div>
+          ${can ? `<div class="fko-dl"><div class="grow"><b>Baixar para mim</b><div class="st">Da fonte oficial de cada emulador, para <span data-onb-root>${esc(dl.root)}</span></div></div>
+            <button type="button" class="fko-btn" data-onb="root" ${fx('onb-dl', 'onb-root', 'ok:Trocar pasta')}>Trocar pasta</button>
+            <button type="button" class="fko-btn primary" data-onb="getall" ${missing ? '' : 'disabled'} ${fx('onb-dl', 'onb-getall', 'ok:Baixar emuladores')}>${missing ? `Baixar ${missing === 1 ? '1 emulador' : missing + ' emuladores'}` : 'Nada para baixar'}</button></div>
+          <p class="lead" style="font-size:14px">PS2, PS3 e Switch também pedem arquivos do seu próprio console (BIOS e firmware). O Orbitals não baixa esses arquivos.</p>`
+          : `<div class="fko-note">${ICON.mouse}<div><b>Aponte os emuladores que já estão no PC</b><span>Dá para mudar tudo depois em Configurações.</span></div></div>`}
           <ul class="fko-cons">${list.map(conRow).join('')}</ul>
           ${rest.length ? `<button type="button" class="fko-link" data-onb="all" ${fx('onb-form', 'onb-all', 'ok:' + toggle)}>${toggle}</button>` : ''}
           <p class="fko-msg" role="status"></p>`,
@@ -188,6 +220,33 @@ window.FORK_ONBOARDING = (() => {
         <p class="lead">Os jogos instalados por estas lojas entram na biblioteca sozinhos. Desligue as que você não usa.</p>
         <ul class="fko-cons">${STORES.map(([id, label]) => `<li><button type="button" class="fko-tg" role="switch" aria-checked="${!!stores[id]}" aria-label="${esc(label)}" data-store="${id}" ${fx('onb-stores', 'onb-st-' + id, 'ok:Ligar ou desligar')}></button>
           <div><div class="nm">${esc(label)}</div>${id === 'steam' ? `<div class="st${stores.steamPath ? ' ok' : ''}">${stores.steamPath ? 'Encontrada em ' + esc(stores.steamPath) : 'Não encontrada neste PC'}</div>` : ''}</div><span></span></li>`).join('')}</ul>
+        <p class="fko-msg" role="status"></p>`,
+      foot: foot()
+    }),
+    recomp: () => {
+      const found = !!(recompSt && recompSt.launcher && recompSt.launcher.found);
+      return {
+        body: `<h1>Recompilações</h1>
+          <p class="lead">Recompilações são jogos antigos refeitos para rodar direto no PC, sem emulador. O RecompLauncher instala e atualiza esses jogos, e o Orbitals mostra todos na biblioteca.</p>
+          <ul class="fko-cons"><li><span></span><div><div class="nm">RecompLauncher</div><div class="st${found ? ' ok' : ''}">${found ? `Encontrado neste PC${recompSt.launcher.games ? ` · ${recompSt.launcher.games} ${recompSt.launcher.games === 1 ? 'jogo' : 'jogos'}` : ''}` : 'Ainda não está neste PC'}</div></div>
+            <div class="acts">${found ? '' : `<button type="button" class="fko-btn" data-onb="recomp-get" ${fx('onb-recomp', 'onb-recomp-get', 'ok:Abrir a página oficial')}>Baixar</button>`}
+            <button type="button" class="fko-btn" data-onb="recomp-have" ${fx('onb-recomp', 'onb-recomp-have', 'ok:Apontar o RecompLauncher')}>${found ? 'Trocar' : 'Já tenho'}</button></div></li></ul>
+          <p class="lead" style="font-size:14px">${found ? 'Os jogos dele já entram na biblioteca.' : 'Baixar abre a página oficial dele no GitHub. Depois de instalado, o Orbitals encontra sozinho. Se você não usa, é só continuar.'}</p>
+          <p class="fko-msg" role="status"></p>`,
+        foot: foot({ next: found ? 'Continuar' : 'Continuar sem ele' })
+      };
+    },
+    features: () => ({
+      body: `<h1>O que o Orbitals faz por você</h1>
+        <p class="lead">Já vem tudo ligado. Desligue o que não quiser. Dá para mudar depois em Configurações.</p>
+        <ul class="fko-cons">${FEATS.map(([id, label, text]) => `<li><button type="button" class="fko-tg" role="switch" aria-checked="${!!feats[id]}" aria-label="${esc(label)}" data-feat="${id}" ${fx('onb-feats', 'onb-ft-' + id, 'ok:Ligar ou desligar')}></button>
+          <div style="min-width:0"><div class="nm">${esc(label)}</div><div class="st">${esc(text)}</div></div><span></span></li>`).join('')}</ul>
+        <div class="fko-sec">Iniciar como console</div>
+        <ul class="fko-cons"><li><button type="button" class="fko-tg" role="switch" aria-checked="${!!feats.boot}" aria-label="Iniciar como console" data-feat="boot" ${fx('onb-feats', 'onb-ft-boot', 'ok:Ligar ou desligar')}></button>
+          <div style="min-width:0"><div class="nm">Ligar o PC direto no Orbitals</div><div class="st">O Windows abre no Orbitals em vez da Área de Trabalho, como um console. Para entrar na Área de Trabalho, segure Shift ao entrar no Windows ou escolha Modo Desktop no Guia.</div></div><span></span></li></ul>
+        ${bootAsk ? `<div class="fko-boot" role="alertdialog" aria-label="Confirmar Iniciar como console"><b>Ligar o PC direto no Orbitals?</b>
+          <div class="st">Vale a partir da próxima vez que você entrar no Windows. Para desfazer, desligue aqui ou em Configurações.</div>
+          <div class="fko-row"><button type="button" class="fko-btn primary" data-onb="boot-yes" ${fx('onb-boot', 'onb-boot-yes', 'ok:Confirmar')}>Sim, ligar</button><button type="button" class="fko-btn" data-onb="boot-no" ${fx('onb-boot', 'onb-boot-no', 'ok:Cancelar')}>Agora não</button></div></div>` : ''}
         <p class="fko-msg" role="status"></p>`,
       foot: foot()
     }),
@@ -207,14 +266,106 @@ window.FORK_ONBOARDING = (() => {
 
   const hasSomething = id => { const g = games[id]; return !!(g && (g.emulator || g.romDirs.length)); };
   const shortPath = p => { const parts = String(p || '').split(/[\\/]/).filter(Boolean); return parts.length > 3 ? '…\\' + parts.slice(-2).join('\\') : String(p || ''); };
+  const canGet = id => !!(dl && dl.supported && bySys[id]);
+  const srcName = src => ((dl && dl.items.find(i => i.id === src)) || {}).name || 'emulador';
+  const STAGE = { resolve: 'Procurando a versão mais nova…', extract: 'Extraindo…', wait: 'Na fila para baixar' };
+  function rowStatus(c) {
+    const g = games[c.id], emu = esc(c.emulatorName || 'emulador');
+    const dirs = g.romDirs.length ? ` · ${g.romDirs.length === 1 ? '1 pasta de jogos' : g.romDirs.length + ' pastas de jogos'}` : ' · sem pasta de jogos';
+    const job = bySys[c.id] && jobs[bySys[c.id]];
+    if (!g.emulator && job) {
+      if (job.err) return { cls: ' err', text: esc(job.err) };
+      return { cls: '', text: job.stage === 'download' ? `Baixando ${esc(srcName(bySys[c.id]))}${job.pct ? ` · ${job.pct}%` : '…'}` : STAGE[job.stage] || 'Baixando…' };
+    }
+    return { cls: g.emulator ? ' ok' : '', text: (g.emulator ? `${emu} em ${esc(shortPath(g.emulator))}` : `Sem emulador (${emu})`) + dirs };
+  }
+  // the consoles switched on with no emulator yet that can get one: one download per emulator (Dolphin serves GameCube and Wii)
+  function wanted() {
+    const out = [];
+    for (const c of consoles) {
+      const g = games[c.id], src = bySys[c.id];
+      if (g && g.enabled && !g.emulator && canGet(c.id) && !(jobs[src] && !jobs[src].err) && !out.includes(src)) out.push(src);
+    }
+    return out;
+  }
+  function paintRows(src) {
+    for (const c of consoles) {
+      if (bySys[c.id] !== src) continue;
+      const el = $(`[data-st="${c.id}"]`);
+      if (!el) continue;
+      const st = rowStatus(c);
+      el.className = 'st' + st.cls;
+      el.innerHTML = st.text;
+    }
+  }
+  async function loadDl() {
+    if (dl) return;
+    const f = api();
+    if (!f || !f.emuDlList) { dl = { supported: false, root: '', items: [] }; return; }
+    dl = await f.emuDlList().catch(e => { console.warn('[fork:onboarding] lista de emuladores falhou:', e.message); return { supported: false, root: '', items: [] }; });
+    bySys = {};
+    for (const it of dl.items) for (const id of it.systems) bySys[id] = it.id;
+    if (f.onEmuDlProgress && !offProgress) offProgress = f.onEmuDlProgress(p => {
+      if (!p || !jobs[p.id] || jobs[p.id].err || p.stage === 'error' || p.stage === 'done') return;
+      Object.assign(jobs[p.id], { stage: p.stage, pct: p.pct || 0 });
+      paintRows(p.id);
+    });
+  }
+  // one download at a time; the page stays usable meanwhile and each row shows how its emulator is doing
+  function enqueue(src, sysId) {
+    if (jobs[src] && !jobs[src].err) return;
+    jobs[src] = { stage: 'wait', pct: 0, err: '', want: new Set([...(jobs[src] && jobs[src].want) || [], sysId].filter(Boolean)) };
+    queue.push(src);
+    if (queue.length === 1) pump();
+  }
+  async function pump() {
+    while (queue.length) {
+      const src = queue[0];
+      try {
+        const r = await api().emuDlGet(src);
+        // the downloaded program goes to every console it serves that has none yet; the ones asked for are switched on
+        for (const id of r.systems) {
+          const g = games[id];
+          if (!g || g.emulator) continue;
+          if (src !== 'retroarch' || jobs[src].want.has(id) || g.enabled) g.emulator = r.exe;
+          if (jobs[src].want.has(id)) Object.assign(g, { enabled: true, touched: true });
+        }
+        if (src === 'retroarch') gotRetro = true;
+        delete jobs[src];
+      } catch (e) {
+        jobs[src].err = (e && e.message ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'O download falhou.');
+        console.warn('[fork:onboarding] download', src, 'falhou:', e && e.message);
+      }
+      queue.shift();
+      if (step === 'games' && !busy) await show('games').catch(e => console.warn('[fork:onboarding] tela não atualizou:', e.message));
+      else if (step === 'games') paintRows(src);
+    }
+  }
+  function getOne(id) {
+    const g = games[id];
+    Object.assign(g, { enabled: true, touched: true });
+    enqueue(bySys[id], id);
+    return show('games');
+  }
+  function getAll() {
+    for (const src of wanted()) enqueue(src, '');
+    // the consoles that asked for it count as asked for (RetroArch only takes the switched-on retro consoles)
+    for (const c of consoles) { const src = bySys[c.id]; if (jobs[src] && games[c.id].enabled && !games[c.id].emulator) jobs[src].want.add(c.id); }
+    return show('games');
+  }
+  async function chooseRoot() {
+    const r = await api().emuDlChooseRoot();
+    if (r && !r.canceled) { dl.root = r.root; const el = $('[data-onb-root]'); if (el) el.textContent = r.root; }
+  }
   function conRow(c) {
     const g = games[c.id];
     const emu = esc(c.emulatorName || 'emulador');
-    const st = g.emulator ? `${emu} em ${esc(shortPath(g.emulator))}` : `Sem emulador (${emu})`;
-    const dirs = g.romDirs.length ? ` · ${g.romDirs.length === 1 ? '1 pasta de jogos' : g.romDirs.length + ' pastas de jogos'}` : ' · sem pasta de jogos';
+    const st = rowStatus(c);
+    const src = bySys[c.id], job = src && jobs[src];
+    const get = !g.emulator && canGet(c.id) ? `<button type="button" class="fko-btn" data-get="${esc(c.id)}" ${job && !job.err ? 'disabled' : ''} ${fx('onb-cons', 'onb-get-' + c.id, 'ok:Baixar emulador')}>${job && job.err ? 'Tentar de novo' : 'Baixar ' + esc(srcName(src))}</button>` : '';
     return `<li class="${g.enabled ? '' : 'off'}"><button type="button" class="fko-tg" role="switch" aria-checked="${g.enabled}" aria-label="${esc(c.name)} na biblioteca" data-con="${esc(c.id)}" ${fx('onb-cons', 'onb-con-' + c.id, 'ok:Ligar ou desligar')}></button>
-      <div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="st${g.emulator ? ' ok' : ''}" title="${esc(g.emulator || '')}">${st}${dirs}</div></div>
-      <div class="acts"><button type="button" class="fko-btn" data-emu="${esc(c.id)}" ${fx('onb-cons', 'onb-emu-' + c.id, 'ok:Apontar emulador')}>${g.emulator ? 'Trocar emulador' : 'Apontar emulador'}</button>
+      <div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="st${st.cls}" data-st="${esc(c.id)}" title="${esc(g.emulator || '')}">${st.text}</div></div>
+      <div class="acts">${get}<button type="button" class="fko-btn" data-emu="${esc(c.id)}" ${fx('onb-cons', 'onb-emu-' + c.id, 'ok:Apontar emulador')}>${g.emulator ? 'Trocar emulador' : get ? 'Já tenho' : 'Apontar emulador'}</button>
       <button type="button" class="fko-btn" data-dir="${esc(c.id)}" ${fx('onb-cons', 'onb-dir-' + c.id, 'ok:Adicionar pasta')}>Pasta de jogos</button></div></li>`;
   }
   // what this PC has: main's detect (emulators, game folders, Steam, media apps), applied only where nothing is set yet
@@ -242,6 +393,7 @@ window.FORK_ONBOARDING = (() => {
     stores.apps = (det && det.apps) || {};
   }
   async function saveGames() {
+    if (queue.length) throw new Error('Espere os downloads terminarem para continuar.');
     const b = bs();
     const cfg = (await b.getConfig()).config;
     for (const [id, g] of Object.entries(games)) {
@@ -252,6 +404,28 @@ window.FORK_ONBOARDING = (() => {
       sc.romDirs = g.romDirs.slice();
     }
     await b.saveConfig(cfg);
+    await afterDownloads();
+  }
+  // RetroArch needs each retro console's core (main/racores.js, the same Settings uses), and "Configurar para mim" runs
+  // on the emulators (main/emusetup.js: a freshly downloaded one is set up the first time it opens)
+  async function afterDownloads() {
+    const b = bs(), took = Object.values(games).some(g => dl && dl.root && g.enabled && g.emulator && g.emulator.toLowerCase().startsWith(dl.root.toLowerCase()));
+    if (!took) return;
+    const fails = [];
+    if (gotRetro && b.getCore) {
+      for (const c of consoles) {
+        const g = games[c.id];
+        if (bySys[c.id] !== 'retroarch' || !g.enabled || !/retroarch\.exe$/i.test(g.emulator || '')) continue;
+        busyView(`Baixando o núcleo do RetroArch para ${c.name}…`);
+        await b.getCore(c.id).catch(e => { fails.push(c.name); console.warn('[fork:onboarding] núcleo', c.id, 'falhou:', e.message); });
+      }
+    }
+    if (b.emuSetupAuto) {
+      busyView('Configurando os emuladores…');
+      const r = await b.emuSetupAuto().catch(e => { console.warn('[fork:onboarding] configurar para mim falhou:', e.message); return null; });
+      if (r) console.log('[fork:onboarding] configurar para mim:', JSON.stringify({ agora: r.done, depois: r.later, mantidos: r.left }));
+    }
+    if (fails.length) console.warn('[fork:onboarding] sem núcleo:', fails.join(', '));
   }
   // the stores, the media apps found, box art downloads (on, as the classic wizard suggests) and setupDone
   async function saveStores() {
@@ -272,6 +446,45 @@ window.FORK_ONBOARDING = (() => {
     const t0 = performance.now();
     if (window.Shelf && window.Shelf.refresh) await window.Shelf.refresh(true);
     console.log(`[fork:onboarding] biblioteca montada em ${Math.round(performance.now() - t0)} ms`);
+  }
+
+  async function loadRecomp() {
+    recompSt = await api().recompState().catch(e => { console.warn('[fork:onboarding] recompilações:', e.message); return null; });
+  }
+  async function pickRecomp() {
+    const r = await api().recompPickLauncher();
+    if (r && !r.canceled) { await loadRecomp(); await show('recomp'); }
+  }
+  // D8: new installs come with everything on; "Refazer" starts from how things are now. Iniciar como console starts off (D9)
+  async function loadFeats() {
+    if (feats) return;
+    const f = api();
+    const safe = p => (p ? p.catch(e => { console.warn('[fork:onboarding] estado:', e.message); return null; }) : Promise.resolve(null));
+    const [cap, dc, cb] = await Promise.all([safe(f.capturesGetConfig && f.capturesGetConfig()), safe(f.discordState && f.discordState()), safe(f.consoleBootState && f.consoleBootState())]);
+    const cbc = (cb && cb.config) || {};
+    const st = await f.onboardingStatus().catch(() => ({}));
+    feats = st && st.redo
+      ? { vault: true, ach: true, cap: !!(cap && cap.autoCaptureEnabled), discord: !!(dc && dc.enabled), boost: cbc.gameBoostEnabled !== false, boot: !!cbc.shellBootEnabled }
+      : { vault: true, ach: true, cap: true, discord: true, boost: true, boot: !!cbc.shellBootEnabled };
+    feats.bootWas = feats.boot;
+  }
+  async function saveFeats() {
+    const f = api(), fails = [];
+    const tryIt = (name, p) => (p ? p.catch(e => { fails.push(name); console.warn('[fork:onboarding]', name, e.message); }) : null);
+    const cb = { gameBoostEnabled: !!feats.boost, highPerfPowerPlan: !!feats.boost };
+    if (feats.boot !== feats.bootWas) cb.shellBootEnabled = !!feats.boot; // only a real change touches Windows' sign-in
+    await Promise.all([
+      tryIt('conquistas', f.achievementsSaveSettings && f.achievementsSaveSettings({ tracking: !!feats.ach, toastEnabled: !!feats.ach })),
+      tryIt('captura automática', f.capturesSaveConfig && f.capturesSaveConfig({ autoCaptureEnabled: !!feats.cap })),
+      tryIt('Discord', f.discordSetConfig && f.discordSetConfig({ enabled: !!feats.discord })),
+      tryIt('desempenho e início', f.consoleBootSaveConfig && f.consoleBootSaveConfig(cb))
+    ]);
+    if (fails.length) throw new Error(`Não deu para salvar: ${fails.join(', ')}. Tente de novo.`);
+    feats.bootWas = feats.boot;
+    // the save backup scans every game's saves: it runs behind, the onboarding does not wait for it
+    if (feats.vault && f.saveVaultAutoAllDetected) f.saveVaultAutoAllDetected()
+      .then(r => console.log('[fork:onboarding] backup automático ligado em', r && r.enabled, 'jogos'))
+      .catch(e => console.warn('[fork:onboarding] backup automático:', e.message));
   }
 
   // ---------- data ----------
@@ -322,8 +535,11 @@ window.FORK_ONBOARDING = (() => {
     else if (id === 'accounts') page = pages.accounts(await f.profilesList());
     else if (id === 'games' || id === 'stores') {
       if (!games) { busyView('Procurando emuladores e jogos neste PC…'); await detectGames(); }
+      await loadDl();
       page = pages[id]();
     }
+    else if (id === 'recomp') { if (!recompSt) { busyView('Procurando o RecompLauncher…'); await loadRecomp(); } page = pages.recomp(); }
+    else if (id === 'features') { await loadFeats(); page = pages.features(); }
     else if (id === 'done') { if (!me.id) await loadMe(); page = pages.done(await summary()); }
     else page = pages[id]();
     const box = $('.fko');
@@ -359,7 +575,9 @@ window.FORK_ONBOARDING = (() => {
     if (step === 'you') { await saveMe(); return show('accounts'); }
     if (step === 'accounts') return show('games');
     if (step === 'games') { await saveGames(); return show('stores'); }
-    if (step === 'stores') { await saveStores(); return show('done'); }
+    if (step === 'stores') { await saveStores(); return show('recomp'); }
+    if (step === 'recomp') return show('features');
+    if (step === 'features') { if (bootAsk) throw new Error('Confirme ou cancele o Iniciar como console.'); await saveFeats(); return show('done'); }
   }
   async function pickEmu(id) {
     const c = consoles.find(x => x.id === id);
@@ -404,6 +622,12 @@ window.FORK_ONBOARDING = (() => {
       else if (act === 'all') { showAll = !showAll; run(() => show('games')); }
       else if (act === 'redetect') run(async () => { busyView('Procurando de novo…'); await detectGames(); await show('games'); });
       else if (act === 'finish') run(finish);
+      else if (act === 'recomp-get') run(() => api().recompDownloadPage());
+      else if (act === 'recomp-have') run(pickRecomp);
+      else if (act === 'boot-yes') { feats.boot = true; bootAsk = false; run(() => show('features')); }
+      else if (act === 'boot-no') { bootAsk = false; run(() => show('features')); }
+      else if (act === 'root') run(chooseRoot);
+      else if (act === 'getall') run(getAll);
     }));
     back.querySelectorAll('[data-con]').forEach(btn => btn.addEventListener('click', () => {
       const g = games[btn.getAttribute('data-con')];
@@ -411,12 +635,23 @@ window.FORK_ONBOARDING = (() => {
       g.touched = true;
       btn.setAttribute('aria-checked', String(g.enabled));
       btn.closest('li').classList.toggle('off', !g.enabled);
+      const all = $('[data-onb="getall"]'), n = wanted().length;
+      if (all) { all.disabled = !n; all.textContent = n ? `Baixar ${n === 1 ? '1 emulador' : n + ' emuladores'}` : 'Nada para baixar'; }
+    }));
+    back.querySelectorAll('[data-feat]').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-feat');
+      // D9: turning "Iniciar como console" on asks first; off is at once
+      if (id === 'boot' && !feats.boot) { bootAsk = true; run(() => show('features')); return; }
+      feats[id] = !feats[id];
+      if (id === 'boot') bootAsk = false;
+      btn.setAttribute('aria-checked', String(!!feats[id]));
     }));
     back.querySelectorAll('[data-store]').forEach(btn => btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-store');
       stores[id] = !stores[id];
       btn.setAttribute('aria-checked', String(stores[id]));
     }));
+    back.querySelectorAll('[data-get]').forEach(btn => btn.addEventListener('click', () => run(() => getOne(btn.getAttribute('data-get')))));
     back.querySelectorAll('[data-emu]').forEach(btn => btn.addEventListener('click', () => run(() => pickEmu(btn.getAttribute('data-emu')))));
     back.querySelectorAll('[data-dir]').forEach(btn => btn.addEventListener('click', () => run(() => pickDir(btn.getAttribute('data-dir')))));
     back.querySelectorAll('[data-av]').forEach(btn => btn.addEventListener('click', () => {
@@ -431,7 +666,7 @@ window.FORK_ONBOARDING = (() => {
     enter('#fkoAcc', addAccount);
   }
 
-  function close() { if (back) back._fkClose(); }
+  function close() { if (back) back._fkClose(); if (offProgress) { offProgress(); offProgress = null; } }
 
   async function reopen(id) {
     if (back && back.isConnected) return show(id);
@@ -450,7 +685,9 @@ window.FORK_ONBOARDING = (() => {
     if (!window.FORK_MODAL || !api() || !api().profilesList) return false;
     window.FORK_ACCOUNT_CHOSEN = true; // whoever sets Orbitals up is the one playing now: no "Quem vai jogar?" in this run
     let id = st && STEPS.some(s => s[0] === st.step) ? st.step : 'welcome';
-    if (st && st.setupDone && id !== 'done') id = 'done'; // the games were saved already (setupDone comes with Lojas de PC)
+    // the games were saved already (setupDone comes with Lojas de PC): a restart midway goes on from Recompilações. "Refazer"
+    // (st.redo) walks every step again, filled in
+    if (st && st.setupDone && !st.redo && idx(id) < idx('recomp')) id = 'recomp';
     await reopen(id);
     return true;
   }

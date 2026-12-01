@@ -285,7 +285,8 @@ function build(){
     C("Modo","ui.forkTheme",[["padrao","Desktop"],["console","Console"]],"console","Console é a tela cheia, pelo controle, e é como o Orbitals sempre abre. Desktop é a janela com o menu lateral e a barra do Windows, para mouse e teclado. Vale ao sair de Configurações.",{keys:"modo tema theme console desktop padrao janela tela cheia"}), // [FORK]
     A("Console order","Reorder","The order of the consoles along the top. Home always comes first.",()=>openSub({kind:"order"}),{keys:"shelf order arrange tabs move"}),
     /* (beta.11, Windows and Linux) the first-run tour again (tour.js): Settings closes, then it starts on the shelf */
-    ...(window.bsPlatform&&bsPlatform.os==="android"?[]:[A("Show the tour","Start","A one-minute look at the basics: consoles, Details, Inspect, the quick menu, the Art Studio and where to add games.",()=>{Promise.resolve(close(true)).then(()=>setTimeout(()=>{if(window.BS_TOUR)BS_TOUR.start()},450))},{keys:"tour tutorial intro help guide basics how learn"})]),
+    ...(window.bsPlatform&&bsPlatform.os==="android"?[]:[A("Show the tour","Start","A one-minute look at the basics: consoles, Details, Inspect, the quick menu, the Art Studio and where to add games.",()=>{Promise.resolve(close(true)).then(()=>setTimeout(()=>{if(window.BS_TOUR)BS_TOUR.start()},450))},{keys:"tour tutorial intro help guide basics how learn"}),
+      A("Refazer configuração inicial","Começar","Volta ao assistente do começo com tudo preenchido: nome, contas, jogos, lojas e funcionalidades. Nada é apagado.",()=>{Promise.resolve(close(true)).then(async()=>{const f=window.boxshelf&&boxshelf.fork;try{if(f&&f.onboardingRestart)await f.onboardingRestart();if(window.FORK_HUB&&FORK_HUB.startOnboarding)await FORK_HUB.startOnboarding()}catch(e){console.warn("[fork:onboarding] refazer:",e.message)}})},{keys:"onboarding configuracao inicial assistente refazer comecar setup wizard"})]), // [FORK] Onboarding (docs/ONBOARDING-PLAN.md D7)
     // (beta.7) your own shelves (Details → Collections adds games to them): renamed and deleted here
     M("My shelves","shelf-cols","Shelves you make yourself, mixing games from any console: make one, name it, search for games to put on it.","Each one is a shelf beside Home. Make one here (a name, then search your games), or press My shelves in any game's Details.",[{t:"dyn",fn:colManageRows}],{keys:"my shelves collections lists playlists own custom shelf make new",was:"Collections",btn:()=>{const n=colList().length;return n?`${n}`:"Make one"}}),
     // (beta.11) one row: where Surprise me picks from, or Off (no Surprise me case on the shelves); it was "Shuffle from every shelf"
@@ -542,7 +543,7 @@ function regroup(S){
       lead:"Capas, contracapas, manuais digitais e revistas.",rows:[...rows,mo].filter(Boolean)})}
   // ---- Shelf & museum ----
   {const att=all("shelf","Attract mode","Attract mode starts after","Attract mode pace","Attract mode visits other consoles","Try attract mode");
-    const rows=[H("Shelf"),openInto,...all("shelf","Surprise me","Emulator case"),
+    const rows=[H("Shelf"),openInto,take("shelf","Refazer configuração inicial"),...all("shelf","Surprise me","Emulator case"),
       att.length?M("Attract mode","shelf-attract","After a few idle minutes the shelf browses by itself, like a store display.","When nobody has touched anything for a while, the shelf drifts through your games on its own. Any button stops it.",att,
         {keys:"attract idle screensaver demo",ns:true,btn:()=>gp("ui.attract")===false?"Off":`After ${gp("ui.attractMinutes")||3} min`}):null,
       take("shelf","Dim the screen after"),

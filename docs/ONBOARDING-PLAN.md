@@ -57,7 +57,7 @@ O passo atual fica salvo em `onboarding.json`. Se o app fechar no meio, volta pa
 | Xbox | xemu | GitHub `xemu-project/xemu` Releases |
 | Xbox 360 | Xenia Canary | GitHub `xenia-canary/xenia-canary-releases` Releases |
 | 3DS | Azahar | GitHub `azahar-emu/azahar` Releases |
-| Switch | Eden | fonte oficial a confirmar na fatia 3 |
+| Switch | Eden | git.eden-emu.dev (API Forgejo), arquivos em stable.eden-emu.dev |
 | Retrô (vários) | RetroArch + núcleos | buildbot.libretro.com (oficial) |
 
 Os endereços e o nome de cada arquivo são conferidos na fatia 3, antes de entrarem no código. Emulador sem fonte oficial estável (Kyty, Eglantine) fica de fora e só aceita "Já tenho".
@@ -196,6 +196,119 @@ O assistente clássico saiu do caminho. O onboarding faz tudo, e o clássico só
 - PC sem nenhum emulador;
 - "Pasta raiz das ROMs" ainda não existe: por enquanto, uma pasta por console.
 
+## Fatia 3 · feita, sem commit (01/12/2026)
+
+**Fontes conferidas em 01/12/2026**, todas com arquivo para Windows:
+
+- PCSX2, RPCS3, shadPS4, PPSSPP, Cemu, xemu, Xenia Canary e Azahar: GitHub Releases (`/releases/latest`). A maioria publica o SHA-256 (`digest`), e o app confere. O Xenia às vezes chama o arquivo `xenia_canary_windows_.zip`.
+- Dolphin: `dolphin-emu.org/update/latest/beta` (a API do próprio updater do Dolphin). O arquivo é `dl.dolphin-emu.org/.../dolphin-<versão>-x64.7z`.
+- Eden: API do Forgejo em `git.eden-emu.dev`, arquivo `Eden-Windows-v<versão>-amd64-msvc-standard.zip` em `stable.eden-emu.dev`.
+- RetroArch: a versão estável mais nova em `buildbot.libretro.com/stable/`, arquivo `windows/x86_64/RetroArch.7z` (cerca de 200 MB). Os núcleos vêm depois, pelo `racore:get` que já existe.
+
+**O que mudou:**
+
+- **`main/fork/emu-download.js`** (novo):
+  - lista fixa de fontes, com hosts permitidos por fonte; no github.com, só o repositório daquele emulador;
+  - redirecionamentos seguidos à mão (no máximo 5), com cada salto checado;
+  - confere tamanho e SHA-256 quando a fonte publica;
+  - `.zip` pelo `extractZipSafe` do updater; `.7z` pelo `tar.exe` do Windows, com os nomes checados antes de extrair;
+  - extrai numa pasta temporária, recusa atalhos e move para uma pasta nova (`Dolphin`, `Dolphin (2)`…). Nunca sobrescreve;
+  - acha o programa pelos nomes que `main/systems.js` já conhece;
+  - a pasta padrão é `<Documentos>\Orbitals\Emuladores`, com "Trocar pasta" pelo diálogo do próprio main. A pasta passa por `dangerousRootReason`, resolvida pelo pai que já existe (nomes 8.3);
+  - quando o GitHub limita as consultas (60 por hora por IP), avisa quantos minutos esperar.
+- **`main/fork/index.js`:** IPC `fork:emudl:list`, `:chooseRoot` e `:get`, e o evento `fork:emudl:progress`. O módulo só carrega no primeiro uso. `ORBITALS_EMU_DOCS` troca a pasta de Documentos nos testes.
+- **`main/fork/auto-updater.js`:** exporta `safeRelParts`.
+- **`preload.js`:** `emuDlList`, `emuDlChooseRoot`, `emuDlGet` e `onEmuDlProgress`.
+- **`renderer/fork/onboarding/onboarding-ui.js`**, etapa Jogos:
+  - painel "Baixar para mim" com a pasta, "Trocar pasta" e "Baixar N emuladores" (os consoles ligados que não têm emulador);
+  - cada console sem emulador ganha "Baixar <emulador>" e "Já tenho";
+  - os consoles com emulador próprio para baixar aparecem sempre; os retrô ficam em "Mostrar todos";
+  - um download por vez, com o progresso na linha. A falha aparece na linha, com "Tentar de novo";
+  - o Dolphin serve GameCube e Wii, e o RetroArch serve os retrô ligados;
+  - "Continuar" espera os downloads. Depois baixa os núcleos do RetroArch e roda "Configurar para mim" (`emusetup:auto`: um emulador recém-baixado é configurado na primeira vez que abre);
+  - aviso de BIOS e firmware (PS2, PS3, Switch).
+- **`tests/fork/emu-download.test.js`** (novo, 7 testes, sem rede).
+
+**Verificado:**
+
+- Download real numa pasta temporária: PCSX2, RPCS3, shadPS4, PPSSPP, Cemu, Dolphin, xemu, Eden e RetroArch. Cada um foi baixado, extraído, e o programa foi achado (de 1 a 7 s cada; o RetroArch levou 23 s).
+- Azahar e Xenia: não foram baixados de verdade, porque o GitHub limitou as consultas desta máquina. O nome do arquivo foi conferido pela API.
+- No app isolado:
+  - "Baixar Dolphin" mostrou "Procurando…", "Baixando · 41%" e "Extraindo…";
+  - GameCube e Wii ficaram apontados, e só o GameCube foi ligado;
+  - o PSP mostrou "O GitHub limitou as consultas deste PC. Tente de novo em 44 min." com "Tentar de novo";
+  - a config gravou o caminho do Dolphin.
+- `checar.mjs`: sintaxe ok; testes 278 de 280 (as 2 falhas são conhecidas); régua estática sem nada novo. `onboarding-ui.js` tem 39 KB, abaixo do teto de 60 KB.
+
+**Não testado:**
+
+- controle de verdade. Quando um download termina, a tela redesenha e o foco do controle volta ao botão padrão;
+- os núcleos do RetroArch pelo onboarding, porque o PC de teste já tinha RetroArch;
+- um PC sem nenhum emulador;
+- "Trocar pasta", porque o roteiro não clica no diálogo nativo.
+
+**Decisões provisórias:**
+
+- Dolphin pela trilha `beta`, que hoje entrega as versões numeradas (2609b).
+- Os emuladores não ficam em modo portátil: cada um usa a pasta de configuração padrão dele. Se já existe uma configuração, o "Configurar para mim" não mexe nela.
+
+## Fatias 4 e 5 · feitas, sem commit (01/12/2026)
+
+**Conferência que faltava da fatia 3:** Azahar e Xenia Canary. A API sem login do GitHub estava limitada, então os arquivos oficiais vieram pelo `gh`. O módulo conferiu o SHA-256 (Azahar), extraiu e achou o programa (`azahar.exe`, `xenia_canary.exe`). Os 11 emuladores da lista estão conferidos.
+
+**Etapas novas:** Recompilações e Funcionalidades, entre Lojas de PC e Pronto. "Iniciar como console" ficou dentro de Funcionalidades, e não numa etapa própria (provisório).
+
+**`main/fork/onboarding.js`:**
+- etapas `recomp` e `features`;
+- `restart()` para "Refazer configuração inicial": `redo: true`, nada é apagado, e `finish` tira o `redo`.
+
+**`main/fork/index.js`:**
+- `fork:onboarding:restart`;
+- `fork:recomp:downloadPage` abre a página oficial, endereço fixo: `github.com/elripalda/RecompLauncher/releases/latest`;
+- `fork:recomp:pickLauncher` aceita só `recomplauncher.exe` e grava `recomp-launcher-path.json`, que o `findLauncher` procura primeiro;
+- `fork:savevault:autoAllDetected`;
+- **proteção:** com `ORBITALS_DATA_DIR` (dados de teste), o "Iniciar como console" fica só na memória e nunca lê nem grava o registro real.
+
+**Outros arquivos:**
+- **`main/fork/recomp-launcher.js`:** `extraExe` entra na lista de lugares do `findLauncher`.
+- **`main/fork/savevault.js`:** `enableAutoForDetected` liga o backup automático em todo jogo com saves encontrados, numa gravação só. Jogo já configurado fica como está.
+- **`preload.js`:** `onboardingRestart`, `recompDownloadPage`, `recompPickLauncher` e `saveVaultAutoAllDetected`.
+- **`renderer/settings.js`:** "Refazer configuração inicial" na seção da prateleira (`// [FORK]`).
+
+**`renderer/fork/onboarding/onboarding-ui.js`:**
+- **Recompilações:** "Encontrado neste PC · N jogos", ou "Baixar" (página oficial) e "Já tenho".
+- **Funcionalidades:** cinco chaves, cada uma com o que faz e quanto ocupa.
+  - Numa instalação nova, todas vêm ligadas (D8). No "Refazer", partem de como está hoje.
+  - As cinco: backup de saves, conquistas com aviso, captura automática a cada 30 min, Discord e desempenho durante o jogo.
+- **Iniciar como console:** pergunta antes de ligar ("Ligar o PC direto no Orbitals?", com "Sim, ligar" e "Agora não"). Desligar é na hora. Só uma mudança de verdade é gravada.
+- **Retomada:** um reinício depois de Lojas de PC volta em Recompilações. "Refazer" passa por todas as etapas, preenchidas.
+
+**Verificado no app isolado:**
+- a etapa Recompilações apareceu;
+- fechar e abrir de novo voltou em Recompilações;
+- as chaves vieram ligadas e o "Iniciar como console" desligado;
+- a pergunta apareceu; "Agora não" manteve desligado e "Sim, ligar" ligou (no registro de memória);
+- foi gravado: captura `true`, Discord `false` (desligado no teste), conquistas `true/true`, desempenho `true/true`;
+- terminou no Console;
+- "Refazer" abriu em Boas-vindas com o nome preenchido.
+
+**Testes:** `checar.mjs` passou em 280 de 282 (2 falhas conhecidas), sem nada novo na régua.
+
+**Incidente (01/12/2026):**
+- O primeiro teste da fatia 4 rodou antes da proteção acima. O app isolado leu o "Iniciar como console" real deste PC, que estava ligado.
+- O roteiro clicou na chave e desligou o registro real: o valor `Shell` de `HKCU\...\Winlogon` foi apagado.
+- O `data\console-boot.json` do dono continua com `shellBootEnabled: true`.
+- **Ação do dono:** religar em Configurações → Iniciar como console, ou deixar o Orbitals do dono corrigir (ele sincroniza com o registro e vai mostrar desligado).
+
+**Não testado:**
+- o `autoAllDetected` com jogos de verdade, porque o roteiro não conferiu o `save-vault.json`;
+- "Já tenho" do RecompLauncher, porque o roteiro não clica no diálogo nativo;
+- controle de verdade;
+- ROG Ally;
+- PC sem nenhum emulador.
+
+**Ficou de fora:** o Hub de músicas não tem chave de ligar ou desligar. Ele só funciona quando é usado, então não entrou na lista.
+
 ## Próximo passo
 
-Fatia 3: download dos emuladores. Antes, conferir as fontes da tabela.
+O onboarding está completo nas cinco fatias. Falta o dono testar (fatias 3, 4 e 5) e dar o aval para o commit. Depois, só o ROG Ally e o controle de verdade.
