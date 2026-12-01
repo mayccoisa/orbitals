@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.17.0] · 2026-12-01
+
+### Manuais no perfil, aba privada de Repacks, gerenciador de Mods e fila da Steam
+- **Manual do jogo no perfil (Console e Padrão):** o perfil do jogo no Console ganha a aba **Manual**, com leitor em tela cheia pelo controle e teclado (página simples ou dupla no botão **X**, zoom com deslocamento no **Y**, continuação de onde você parou, importação de **PDF** ou pasta de imagens para qualquer jogo — inclusive de PC — e busca automática para ROMs compatíveis). No tema Padrão, o leitor passa a carregar os manuais importados e a lembrar a última página lida.
+- **Aba privada Repacks na Biblioteca:** o catálogo de repacks saiu da Loja e agora fica em uma aba **Repacks** exclusiva da Biblioteca (acessível apenas na conta principal), com filtros por fonte, busca pelo teclado virtual, selo **Na biblioteca**, detalhes com capturas e envio para o qBittorrent. Você pode mostrar ou esconder a aba rapidamente pelo Guia ou em **Configurações › Biblioteca & Jogos**.
+- **Gerenciador de Mods por jogo (PC):** nova aba **Mods** no perfil do jogo (Console e Padrão) para adicionar pacotes (`.zip`, `.7z`, `.rar`) ou pastas de mod, ativar, desativar, reordenar prioridades com detecção de conflitos e escolher a pasta do jogo ou a pasta de staging nas Configurações. Todo arquivo original do jogo que for substituído recebe backup obrigatório antes da ativação e é restaurado ao desativar ou remover o mod.
+- **Fila de downloads da Steam sem iniciar o jogo sozinho:** clicar em **Atualizar** ou **Retomar** nos Downloads da Steam abre a fila de downloads na Steam sem iniciar o jogo automaticamente quando o download termina.
+
 ## [1.16.0] · 2026-12-01
 
 ### Capas 3D na Biblioteca, biblioteca grande sem travar e a primeira configuração completa
