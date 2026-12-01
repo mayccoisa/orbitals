@@ -165,3 +165,25 @@ test('steamDownloads mantém barra de progresso durante escrita atômica vazia e
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
   }
 });
+
+test('botões Atualizar e Retomar da UI não disparam steam://run/ e abrem a fila da Steam', () => {
+  const uiPath = path.join(__dirname, '..', '..', 'renderer', 'fork', 'downloads', 'steam-downloads-ui.js');
+  const src = fs.readFileSync(uiPath, 'utf8');
+
+  const resumeBtns = src.match(/<button\b[^>]*data-fx-id="dl-resume-[^>]*>/g) || [];
+  const updateBtns = src.match(/<button\b[^>]*data-fx-id="dl-upd-[^>]*>/g) || [];
+  const validateBtns = src.match(/<button\b[^>]*data-fx-id="dl-val-[^>]*>/g) || [];
+
+  assert.equal(resumeBtns.length, 1);
+  assert.equal(updateBtns.length, 1);
+  assert.equal(validateBtns.length, 1);
+
+  assert.ok(resumeBtns[0].includes('data-dl-act="openDownloads"'));
+  assert.ok(!resumeBtns[0].includes('data-dl-act="run"'));
+
+  assert.ok(updateBtns[0].includes('data-dl-act="openDownloads"'));
+  assert.ok(!updateBtns[0].includes('data-dl-act="run"'));
+
+  assert.ok(validateBtns[0].includes('data-dl-act="validate"'));
+  assert.equal(buildSteamUri('openDownloads'), 'steam://open/downloads');
+});
