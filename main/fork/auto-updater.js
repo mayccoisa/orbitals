@@ -1092,5 +1092,6 @@ module.exports = {
   compareSemver,
   parseReleaseNotes,
   extractZipSafe,
+  safeRelParts,
   buildWindowsSwapScript
 };

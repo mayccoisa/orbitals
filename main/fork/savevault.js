@@ -755,6 +755,22 @@ async function toggleAutoBackup(id, enabled, cfg = null, shelves = []) {
   });
 }
 
+// Onboarding (D8): backup automático para todo jogo com saves encontrados agora, numa gravação só. Um jogo que a pessoa já
+// configurou (está em entries) fica como está. Devolve quantos foram ligados.
+async function enableAutoForDetected(cfg = null, shelves = []) {
+  const det = (await detectAllAutoEntries(cfg, shelves)).filter(d => d && d.id && d.savePath);
+  let n = 0;
+  await updateStore(st => {
+    for (const d of det) {
+      if (st.entries[d.id]) continue;
+      st.entries[d.id] = makeEntry({}, { id: d.id, systemId: d.systemId, title: d.title, savePath: d.savePath, autoBackup: true });
+      n++;
+    }
+    return n > 0;
+  });
+  return n;
+}
+
 async function resolveEntryForBackup({ id, systemId, title, savePath, cfg, shelves = [] }) {
   const st = await loadStore();
   if (st.entries[id]) return st.entries[id];
@@ -991,6 +1007,7 @@ module.exports = {
   listAll,
   registerEntry,
   toggleAutoBackup,
+  enableAutoForDetected,
   backupNow,
   restoreSnapshot,
   deleteSnapshot,
