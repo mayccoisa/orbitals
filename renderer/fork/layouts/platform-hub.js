@@ -208,6 +208,14 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
   }
 
   let unsubUpdater = null;
+  let repackVisible = false;
+  let unsubRepackAccess = null;
+  function applyRepackAccess(st) {
+    repackVisible = !!(st && st.visible);
+    const btn = dom && dom.content && dom.content.querySelector('#fkPlatRepacks');
+    if (btn) btn.hidden = !repackVisible;
+    if (!repackVisible && state.mod === 'repacks') setMod('platforms');
+  }
 
   function ensureShell() {
     if (dom && root.contains(dom.top)) return;
@@ -368,6 +376,15 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       const list = getPlatforms();
       if (list.some(p => p && p.id === 'local')) openPlatform('local');
       else if (ctx && ctx.openTool) ctx.openTool('local', { tab: 'scan' });
+      return;
+    }
+    if (nextMod === 'repacks') {
+      if (!repackVisible) return;
+      state.mod = 'repacks';
+      state.builtSig = '';
+      ctx && ctx.playSfx && ctx.playSfx('tick');
+      syncTopNav();
+      render();
       return;
     }
     if (!MODS.some(m => m.id === nextMod && !m.action)) return;
@@ -602,6 +619,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
               <button type="button" class="fk-btn" id="fkPlatEdit">Trocar capa / info (E)</button>
               <button type="button" class="fk-btn" id="fkPlatActivity">Estatísticas da plataforma</button>
               <button type="button" class="fk-btn" id="fkPlatLocalLib">Jogos Locais (Pastas / Scan)</button>
+              <button type="button" class="fk-btn" id="fkPlatRepacks"${repackVisible ? '' : ' hidden'}>Repacks</button>
             </div>
           </div>
           <div class="fk-plat-hardware" id="fkPlatHardware"></div>
@@ -648,6 +666,8 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     });
     const locBtn = dom.content.querySelector('#fkPlatLocalLib');
     if (locBtn) locBtn.addEventListener('click', () => ctx.openTool('local', { tab: 'scan' }));
+    const repBtn = dom.content.querySelector('#fkPlatRepacks');
+    if (repBtn) repBtn.addEventListener('click', () => setMod('repacks'));
 
     syncPlatformSelection(false);
   }
@@ -1061,6 +1081,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     } else if (modId === 'activity' && window.FORK_ACTIVITY && window.FORK_ACTIVITY.renderInto) {
       if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
       window.FORK_ACTIVITY.renderInto(mainEl, ctx);
+    } else if (modId === 'repacks' && window.FORK_STORE && window.FORK_STORE.renderRepackInto) {
+      if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
+      window.FORK_STORE.renderRepackInto(mainEl, { onBack: () => setMod('platforms') });
     } else if (modId === 'store' && window.FORK_STORE && window.FORK_STORE.renderInto) {
       if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) window.FORK_LAYOUT_RECOMP_HUB.stopModules();
       const sub = state.storeSubTab;
@@ -1137,6 +1160,13 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
   function mount(container, context) {
     root = container;
     ctx = context;
+    const fApi = window.boxshelf && window.boxshelf.fork;
+    if (fApi && fApi.repackAccess) {
+      fApi.repackAccess().then(applyRepackAccess).catch(e => console.warn('[fork:platform-hub] repackAccess:', e && e.message));
+    }
+    if (fApi && fApi.onRepackAccessChanged && !unsubRepackAccess) {
+      unsubRepackAccess = fApi.onRepackAccessChanged(applyRepackAccess);
+    }
     render();
   }
 
@@ -1146,6 +1176,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     clearTimeout(bgTimer);
     clearTimeout(searchTimer);
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
+    if (unsubRepackAccess) { unsubRepackAccess(); unsubRepackAccess = null; }
     if (window.FORK_STEAM_DOWNLOADS) window.FORK_STEAM_DOWNLOADS.unmount();
     if (window.FORK_MUSIC_HUB) window.FORK_MUSIC_HUB.unmount();
     if (window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.stopModules) {
@@ -1186,7 +1217,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         return true;
       }
       if (action === 'back' && state.mod !== 'home') {
-        setMod('home');
+        setMod(state.mod === 'repacks' ? 'platforms' : 'home');
         return true;
       }
       if (action === 'left' || action === 'right' || action === 'up' || action === 'down') {

@@ -1,0 +1,47 @@
+/* [FORK] Aba privada Repacks na Biblioteca do Tema Console. */
+.fkr-wrap { display: flex; flex-direction: column; gap: calc(18 * var(--fkc-u)); }
+.fkr-toolbar { display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--fkc-u)); flex-wrap: wrap; }
+.fkr-sources, .fkr-tools { display: flex; align-items: center; gap: calc(8 * var(--fkc-u)); flex-wrap: wrap; }
+.fkr-pill.is-sel, .fkr-tools .fkc-btn.is-sel { background: rgba(243, 239, 232, 0.18); border-color: rgba(243, 239, 232, 0.45); color: var(--fkc-ink); }
+.fkr-status { margin: 0; padding: calc(10 * var(--fkc-u)) calc(14 * var(--fkc-u)); border-radius: calc(10 * var(--fkc-u)); background: var(--fkc-surface); color: var(--fkc-ink-2); font-size: var(--fkc-caption); }
+
+.fkr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(196 * var(--fkc-u)), 1fr)); gap: calc(16 * var(--fkc-u)); }
+.fkr-card { appearance: none; border: 1px solid rgba(255, 255, 255, 0.08); background: var(--fkc-surface); color: var(--fkc-ink); border-radius: calc(14 * var(--fkc-u)); padding: calc(10 * var(--fkc-u)); display: flex; flex-direction: column; gap: calc(8 * var(--fkc-u)); text-align: left; cursor: pointer; }
+.fkr-thumb { position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: calc(10 * var(--fkc-u)); overflow: hidden; background: rgba(11, 14, 20, 0.85); display: grid; place-items: center; }
+.fkr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fkr-ph { font-size: var(--fkc-label); font-weight: 600; color: var(--fkc-ink-2); }
+.fkr-badges { position: absolute; left: calc(8 * var(--fkc-u)); top: calc(8 * var(--fkc-u)); right: calc(8 * var(--fkc-u)); display: flex; flex-wrap: wrap; gap: calc(6 * var(--fkc-u)); pointer-events: none; }
+.fkr-badge { padding: calc(3 * var(--fkc-u)) calc(8 * var(--fkc-u)); border-radius: 999px; font-size: calc(11 * var(--fkc-u)); font-weight: 600; background: rgba(13, 14, 17, 0.82); color: var(--fkc-ink-2); backdrop-filter: blur(4px); }
+.fkr-badge.is-fg { background: rgba(255, 61, 129, 0.9); color: #fff; }
+.fkr-badge.is-sr { background: rgba(126, 217, 87, 0.9); color: #081018; }
+.fkr-badge.is-mag { background: rgba(14, 165, 233, 0.9); color: #fff; }
+.fkr-badge.is-lib { background: rgba(243, 239, 232, 0.92); color: #111318; }
+.fkr-title { font-size: var(--fkc-body); font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.fkr-meta { display: flex; justify-content: space-between; gap: calc(8 * var(--fkc-u)); font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
+.fkr-more { display: flex; justify-content: center; padding: calc(8 * var(--fkc-u)) 0; }
+
+/* Modais do Repacks no Console */
+.fkr-layer { position: fixed; inset: 0; z-index: 42; display: grid; place-items: center; }
+.fkr-backdrop { position: absolute; inset: 0; background: rgba(7, 9, 13, 0.88); backdrop-filter: blur(8px); }
+.fkr-dialog { position: relative; z-index: 1; width: min(calc(1040 * var(--fkc-u)), 92vw); max-height: 86vh; overflow-y: auto; display: grid; grid-template-columns: calc(400 * var(--fkc-u)) minmax(0, 1fr); gap: calc(24 * var(--fkc-u)); background: #14171f; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: calc(18 * var(--fkc-u)); padding: calc(24 * var(--fkc-u)); box-sizing: border-box; }
+.fkr-dialog-media { display: flex; flex-direction: column; gap: calc(10 * var(--fkc-u)); }
+.fkr-dialog-stage { width: 100%; aspect-ratio: 16 / 10; border-radius: calc(12 * var(--fkc-u)); overflow: hidden; background: rgba(10, 12, 16, 0.8); display: grid; place-items: center; }
+.fkr-dialog-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fkr-dialog-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(8 * var(--fkc-u)); }
+.fkr-shot { appearance: none; padding: 0; border: 2px solid transparent; border-radius: calc(8 * var(--fkc-u)); overflow: hidden; aspect-ratio: 16 / 9; background: rgba(10, 12, 16, 0.7); cursor: pointer; }
+.fkr-shot.is-sel { border-color: var(--fkc-ink); }
+.fkr-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fkr-dialog-copy { min-width: 0; display: flex; flex-direction: column; gap: calc(12 * var(--fkc-u)); }
+.fkr-dialog-pills { display: flex; flex-wrap: wrap; gap: calc(8 * var(--fkc-u)); }
+.fkr-dialog-title { margin: 0; font-size: var(--fkc-h2); font-weight: 600; line-height: 1.2; }
+.fkr-dialog-facts { margin: 0; font-size: var(--fkc-caption); color: var(--fkc-ink-2); line-height: 1.45; }
+.fkr-dialog-desc { margin: 0; font-size: var(--fkc-body); color: var(--fkc-ink); line-height: 1.5; max-height: calc(180 * var(--fkc-u)); overflow-y: auto; }
+.fkr-dialog-feedback { margin: 0; padding: calc(10 * var(--fkc-u)) calc(12 * var(--fkc-u)); border-radius: calc(10 * var(--fkc-u)); background: rgba(56, 189, 248, 0.14); color: #bae6fd; font-size: var(--fkc-caption); }
+.fkr-dialog-actions { display: flex; flex-wrap: wrap; gap: calc(10 * var(--fkc-u)); margin-top: auto; }
+.fkr-dialog-actions .fkc-btn { display: inline-flex; align-items: center; gap: calc(8 * var(--fkc-u)); }
+.fkr-btn-primary { background: var(--fkc-ink); color: #111318; font-weight: 600; }
+
+.fkr-kb-dialog { position: relative; z-index: 1; width: min(calc(700 * var(--fkc-u)), 92vw); display: flex; flex-direction: column; gap: calc(14 * var(--fkc-u)); background: #14171f; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: calc(18 * var(--fkc-u)); padding: calc(24 * var(--fkc-u)); box-sizing: border-box; }
+.fkr-input { width: 100%; box-sizing: border-box; padding: calc(12 * var(--fkc-u)) calc(14 * var(--fkc-u)); border-radius: calc(10 * var(--fkc-u)); border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(10, 12, 16, 0.85); color: var(--fkc-ink); font: inherit; font-size: var(--fkc-body); }
+.fkr-qbt-fields { display: flex; flex-direction: column; gap: calc(10 * var(--fkc-u)); }
+.fkr-field { display: flex; flex-direction: column; gap: calc(6 * var(--fkc-u)); font-size: var(--fkc-caption); color: var(--fkc-ink-2); }

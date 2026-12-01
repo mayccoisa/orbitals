@@ -79,6 +79,10 @@
     { id: 'all', label: 'Todos os jogos', icon: 'library' }
   ];
 
+  function visibleLibTabs(showRepacks) {
+    return showRepacks ? [...LIB_TABS, { id: 'repacks', label: 'Repacks', icon: 'download' }] : LIB_TABS;
+  }
+
   const GRID_SORTS = [
     { id: 'name', label: 'Nome (A–Z)' },
     { id: 'recent', label: 'Última vez jogado' },
@@ -130,6 +134,7 @@
   let st = null;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const colsMod = () => root.FORK_CONSOLE_COLLECTIONS || null;
+  const repackMod = () => root.FORK_CONSOLE_REPACK || null;
   // Capas 3D (console-lib3d.js, docs/BIBLIOTECA-3D-PLAN.md): carregado no primeiro Y
   const L3 = () => root.FORK_LIB3D || null;
   const y3d = () => (st.ctx.lib3dOn && st.ctx.lib3dOn() && st.groups.length ? ';y:Ver em 3D' : '');
@@ -160,6 +165,7 @@
       const all = st.platforms.find(p => p.id === 'all' || p.isVirtualAll);
       return all && all.games ? all.games.length : 0;
     }
+    if (id === 'repacks') return repackMod() ? repackMod().count() : 0;
     return 0;
   }
 
@@ -167,7 +173,7 @@
     const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
     const lt = g('lt');
     const rt = g('rt');
-    const btns = LIB_TABS.map(t => {
+    const btns = visibleLibTabs(st && st.repacksVisible).map(t => {
       const cnt = libTabCount(t.id);
       return `<button type="button" class="fkl-tab${activeId === t.id ? ' sel' : ''}" data-ltab="${t.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
     }).join('');
@@ -371,6 +377,7 @@
   function currentLibTab() {
     if (!st) return 'spines';
     if (st.view === 'collections') return 'collections';
+    if (st.view === 'repacks') return 'repacks';
     if (st.view === 'favorites') return 'favorites';
     if (st.view === 'grid' && st.platId === 'all') return 'all';
     return 'spines';
@@ -381,6 +388,13 @@
     if (tabId !== 'collections' && colsMod() && colsMod().isDeep()) {
       st.view = 'spines';
       colsMod().backToOverview();
+    }
+    if (tabId === 'repacks' && st.repacksVisible && repackMod()) {
+      st.view = 'repacks';
+      st.platId = '';
+      render();
+      if (st.engine) st.engine.enterGroup('content');
+      return;
     }
     if (tabId === 'collections') {
       st.view = 'collections';
@@ -423,6 +437,11 @@
       if (st.io) { st.io.disconnect(); st.io = null; }
       wrap.innerHTML = colsMod().renderHtml(tabsBar);
       colsMod().bind(wrap);
+    } else if (st.view === 'repacks' && st.repacksVisible && repackMod()) {
+      if (st.io) { st.io.disconnect(); st.io = null; }
+      if (st.vg) { st.vg.destroy(); st.vg = null; }
+      wrap.innerHTML = repackMod().renderHtml(tabsBar);
+      repackMod().bind(wrap);
     } else if (st.view === 'favorites') {
       wrap.innerHTML = tabsBar + gridHtml({ id: 'favorites', games: [] }, true);
       watchCovers();
@@ -441,7 +460,7 @@
     wrap.querySelectorAll('[data-ltab]').forEach(b => b.addEventListener('click', () => setLibTab(b.getAttribute('data-ltab'))));
     const sortEl = wrap.querySelector('[data-lib-sort]');
     if (sortEl) sortEl.addEventListener('click', () => cycleSort(true));
-    wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections');
+    wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections' || st.view === 'repacks');
     if (L3()) L3().paint(st);
   }
 
@@ -498,9 +517,67 @@
     const platforms = platformsOf(ctx);
     const cfg = ctx.getConfig && ctx.getConfig();
     const favs = (cfg && cfg.ui && cfg.ui.favorites) || [];
-    st = { host, ctx, engine, view: 'spines', platId: '', sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, token: {} };
-    loadAchMap(st.token);
+    st = { host, ctx, engine, view: 'spines', platId: '', sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, repacksVisible: false, unsubRepack: null, token: {} };
+    const token = st.token;
+    loadAchMap(token);
     host.innerHTML = '<div class="fkl"></div>';
+    if (repackMod()) {
+      repackMod().setup({
+        host,
+        ctx,
+        engine,
+        platforms,
+        onRender: () => {
+          if (!st) return;
+          if (st.view === 'repacks') {
+            const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
+            render();
+            if (st.engine && focusedId) {
+              const target = st.host && [...st.host.querySelectorAll('[data-fx-id]')].find(el => el.getAttribute('data-fx-id') === focusedId);
+              if (target) st.engine.focus(target, 'restore');
+            }
+          } else if (st.host) {
+            const tabEl = st.host.querySelector('[data-ltab="repacks"]');
+            if (tabEl) {
+              const cnt = repackMod().count();
+              let badge = tabEl.querySelector('.fkl-tab-count');
+              if (cnt) {
+                if (!badge) { badge = document.createElement('span'); badge.className = 'fkl-tab-count'; tabEl.appendChild(badge); }
+                badge.textContent = String(cnt);
+              } else if (badge) {
+                badge.remove();
+              }
+            }
+          }
+        }
+      });
+    }
+    const fApi = forkApi();
+    const applyRepackAccess = acc => {
+      if (!st || st.token !== token) return;
+      const vis = !!(acc && acc.visible);
+      if (vis === st.repacksVisible) return;
+      st.repacksVisible = vis;
+      const wasRepacks = st.view === 'repacks';
+      if (!vis && wasRepacks) {
+        st.view = 'spines';
+        st.platId = '';
+      }
+      const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
+      render();
+      if (!vis && (wasRepacks || focusedId === 'ltab-repacks') && st.engine) {
+        st.engine.enterGroup('content');
+      } else if (st.engine && focusedId) {
+        const target = st.host && [...st.host.querySelectorAll('[data-fx-id]')].find(el => el.getAttribute('data-fx-id') === focusedId);
+        if (target) st.engine.focus(target, 'restore');
+      }
+    };
+    if (fApi && fApi.repackAccess) {
+      fApi.repackAccess().then(applyRepackAccess).catch(err => console.warn('[fork:console-library] repackAccess:', err && err.message));
+    }
+    if (fApi && fApi.onRepackAccessChanged) {
+      st.unsubRepack = fApi.onRepackAccessChanged(applyRepackAccess);
+    }
     if (colsMod()) {
       colsMod().setup({
         host,
@@ -535,7 +612,6 @@
     computeGroups();
     render();
     // As horas de 30 dias chegam depois: reordena só se o usuário ainda está nas lombadas.
-    const token = st.token;
     const all = st.platforms.find(p => p.id === 'all') || { games: st.platforms.flatMap(p => p.games || []) };
     loadSec30(all.games, ctx.getGameStats() || {}).then(map => {
       if (!st || st.token !== token) return;
@@ -556,7 +632,9 @@
     if (!st) return;
     if (st.io) st.io.disconnect();
     if (st.vg) st.vg.destroy();
+    if (st.unsubRepack) { st.unsubRepack(); st.unsubRepack = null; }
     if (colsMod()) colsMod().unmount();
+    if (repackMod()) repackMod().unmount();
     st.token = null;
     if (st.host) st.host.innerHTML = '';
     st = null;
@@ -567,7 +645,7 @@
     if (!st) return false;
     if (engine) st.engine = engine;
     if (act === 'lt' || act === 'rt') {
-      const ids = LIB_TABS.map(t => t.id);
+      const ids = visibleLibTabs(st.repacksVisible).map(t => t.id);
       const cur = currentLibTab();
       const next = ids[(ids.indexOf(cur) + (act === 'rt' ? 1 : -1) + ids.length) % ids.length];
       setLibTab(next);
@@ -580,6 +658,14 @@
         return true;
       }
       return colsMod().handleAction(act);
+    }
+    if (st.view === 'repacks' && st.repacksVisible && repackMod()) {
+      const f = st.engine && st.engine.focused();
+      if (act === 'ok' && f && f.hasAttribute('data-ltab')) {
+        setLibTab(f.getAttribute('data-ltab'));
+        return true;
+      }
+      return repackMod().handleAction(act);
     }
     if (L3() && L3().handle(st, act)) return true;
     if (act === 'x' && (st.view === 'grid' || st.view === 'favorites')) {
@@ -607,7 +693,7 @@
   }
 
   const api = {
-    mount, unmount, openPlatform, handleAction, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours, favoriteGames, LIB_TABS, achFor,
+    mount, unmount, openPlatform, handleAction, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours, favoriteGames, LIB_TABS, visibleLibTabs, achFor,
     openCollection: id => {
       if (!st || !colsMod()) return;
       st.view = 'collections';

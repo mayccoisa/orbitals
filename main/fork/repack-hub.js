@@ -13,6 +13,7 @@ const dns = require('dns');
 const http = require('http');
 const https = require('https');
 const zlib = require('zlib');
+const fsx = require('./util/fsx');
 
 const PLAYNITE_REPACKHUB_ID = '482d4fda-1507-46f5-a304-c300b1924f86';
 const FITGIRL_BASE = 'https://fitgirl-repacks.site/';
@@ -859,6 +860,7 @@ function createRepackHubManager({
 
   const defaultConfig = {
     autoRefreshMinutes: 20,
+    showTab: true,
     qbtEnabled: false,
     qbtUrl: 'http://127.0.0.1:8080',
     qbtUsername: 'admin',
@@ -868,6 +870,16 @@ function createRepackHubManager({
   let config = { ...defaultConfig, ...readJsonSafe(cfgPath, {}) };
   let cookieMap = readJsonSafe(cookiePath, {});
   const inFlight = new Map();
+  const cacheMemo = new Map();
+  let writing = Promise.resolve();
+
+  function queueWrite(filePath, data) {
+    const snap = JSON.parse(JSON.stringify(data));
+    writing = writing
+      .then(() => fsx.writeJsonAtomic(filePath, snap, true))
+      .catch(e => log('[fork:repack-hub] escrita falhou:', e.message));
+    return writing;
+  }
 
   // Seed cache & qBittorrent settings from Playnite RepackHub if available on first run
   if (autoSeedPlaynite && !fs.existsSync(cfgPath)) {
@@ -891,7 +903,7 @@ function createRepackHubManager({
           if (pCfg.QbtUrl) config.qbtUrl = String(pCfg.QbtUrl);
           if (pCfg.QbtUsername) config.qbtUsername = String(pCfg.QbtUsername);
           if (pCfg.QbtPassword) config.qbtPassword = String(pCfg.QbtPassword);
-          writeJsonAtomic(cfgPath, config);
+          queueWrite(cfgPath, config);
         }
         for (const srcId of ['fitgirl', 'skidrow']) {
           const pCache = path.join(extDir, 'cache', `${srcId}.json`);
@@ -901,11 +913,13 @@ function createRepackHubManager({
             if (raw && Array.isArray(raw.Items || raw.items)) {
               const items = (raw.Items || raw.items).map(normalizeImportedItem).filter(Boolean);
               if (items.length) {
-                writeJsonAtomic(destCache, {
+                const payload = {
                   items,
                   fetchedAt: raw.FetchedAt || raw.fetchedAt || new Date().toISOString(),
                   pages: raw.Pages || raw.pages || [1]
-                });
+                };
+                cacheMemo.set(srcId, payload);
+                queueWrite(destCache, payload);
               }
             }
           }
@@ -913,7 +927,7 @@ function createRepackHubManager({
         break;
       }
     } catch (e) {
-      log('[repack-hub] seed failed:', e.message);
+      log('[fork:repack-hub] seed failed:', e.message);
     }
   }
 
@@ -949,13 +963,17 @@ function createRepackHubManager({
     };
   }
 
-  function readSourceCache(sourceId) {
-    return readJsonSafe(path.join(cacheDir, `${sourceId}.json`), null);
+  async function readSourceCache(sourceId) {
+    if (cacheMemo.has(sourceId)) return cacheMemo.get(sourceId);
+    const data = await fsx.readJson(path.join(cacheDir, `${sourceId}.json`), null);
+    if (data) cacheMemo.set(sourceId, data);
+    return data;
   }
 
-  function writeSourceCache(sourceId, data) {
-    writeJsonAtomic(path.join(cacheDir, `${sourceId}.json`), data);
-    try { writeJsonAtomic(cookiePath, cookieMap); } catch { /* ignore */ }
+  async function writeSourceCache(sourceId, data) {
+    cacheMemo.set(sourceId, data);
+    await queueWrite(path.join(cacheDir, `${sourceId}.json`), data);
+    await queueWrite(cookiePath, cookieMap);
     return data;
   }
 
@@ -975,10 +993,10 @@ function createRepackHubManager({
           err.code = 'LAYOUT_CHANGED';
           throw err;
         }
-        const prev = readSourceCache(sourceId);
+        const prev = await readSourceCache(sourceId);
         const merged = mergeFeedItems(prev ? prev.items : [], parsed, page);
         const pages = [...new Set([...(prev && Array.isArray(prev.pages) ? prev.pages : []), page])].sort((a, b) => a - b);
-        return writeSourceCache(sourceId, {
+        return await writeSourceCache(sourceId, {
           items: merged,
           fetchedAt: new Date().toISOString(),
           pages
@@ -999,7 +1017,7 @@ function createRepackHubManager({
     const ttlMs = Math.max(0, Number(config.autoRefreshMinutes || 20)) * 60 * 1000;
 
     await Promise.all(targetSources.map(async srcId => {
-      const cached = readSourceCache(srcId);
+      const cached = await readSourceCache(srcId);
       const fetchedMs = cached && cached.fetchedAt ? new Date(cached.fetchedAt).getTime() : 0;
       const isFresh = cached && cached.items && cached.items.length > 0 && ttlMs > 0 && (Date.now() - fetchedMs < ttlMs);
 
@@ -1010,7 +1028,7 @@ function createRepackHubManager({
 
       if (!force && cached && cached.items && cached.items.length > 0) {
         // Stale-while-revalidate: return cached immediately and refresh in background
-        refreshSourcePage(srcId, 1).catch(e => log('[repack-hub] bg refresh failed:', srcId, e.message));
+        refreshSourcePage(srcId, 1).catch(e => log('[fork:repack-hub] bg refresh failed:', srcId, e.message));
         results[srcId] = { ...cached, fromCache: true, stale: true };
         return;
       }
@@ -1038,7 +1056,7 @@ function createRepackHubManager({
     let addedCount = 0;
 
     await Promise.all(targetSources.map(async srcId => {
-      const prev = readSourceCache(srcId) || { items: [], pages: [1] };
+      const prev = (await readSourceCache(srcId)) || { items: [], pages: [1] };
       const prevLen = (prev.items || []).length;
       const maxPage = Math.max(1, ...(prev.pages || [1]));
       try {
@@ -1048,16 +1066,18 @@ function createRepackHubManager({
         results[srcId] = { ...afterSecond, fromCache: false };
       } catch (err) {
         errors[srcId] = { message: err.message || String(err), code: err.code || 'ERROR', url: SOURCES[srcId].base };
-        results[srcId] = readSourceCache(srcId) || prev;
+        results[srcId] = (await readSourceCache(srcId)) || prev;
       }
     }));
 
     return { ...buildFeedResponse(results, errors), addedCount };
   }
 
-  function buildFeedResponse(resultsBySource, errors) {
-    const fg = (resultsBySource.fitgirl && resultsBySource.fitgirl.items) || (readSourceCache('fitgirl') || {}).items || [];
-    const sr = (resultsBySource.skidrow && resultsBySource.skidrow.items) || (readSourceCache('skidrow') || {}).items || [];
+  async function buildFeedResponse(resultsBySource, errors) {
+    const fgCache = resultsBySource.fitgirl || (await readSourceCache('fitgirl')) || {};
+    const srCache = resultsBySource.skidrow || (await readSourceCache('skidrow')) || {};
+    const fg = fgCache.items || [];
+    const sr = srCache.items || [];
 
     // Interleave FitGirl & SkidRow preserving each site's editorial order for "all"
     const combined = [];
@@ -1072,8 +1092,8 @@ function createRepackHubManager({
       items: combined,
       counts: { all: combined.length, fitgirl: fg.length, skidrow: sr.length },
       fetchedAt: {
-        fitgirl: ((resultsBySource.fitgirl || readSourceCache('fitgirl')) || {}).fetchedAt || null,
-        skidrow: ((resultsBySource.skidrow || readSourceCache('skidrow')) || {}).fetchedAt || null
+        fitgirl: fgCache.fetchedAt || null,
+        skidrow: srCache.fetchedAt || null
       },
       errors,
       config: getPublicConfig()
@@ -1083,7 +1103,7 @@ function createRepackHubManager({
   async function getItemDetail({ id, url, source } = {}) {
     const srcId = String(source || (String(id || '').startsWith('skidrow:') ? 'skidrow' : 'fitgirl')).toLowerCase();
     const src = SOURCES[srcId];
-    const cached = readSourceCache(srcId);
+    const cached = await readSourceCache(srcId);
     const existing = (cached && cached.items || []).find(i => i.id === id || i.url === url) || { id, url, source: srcId, title: '' };
 
     if (!src || !src.parsePost || !existing.url) {
@@ -1103,7 +1123,7 @@ function createRepackHubManager({
 
     if (cached && Array.isArray(cached.items)) {
       cached.items = cached.items.map(it => (it.id === merged.id ? merged : it));
-      writeSourceCache(srcId, cached);
+      await writeSourceCache(srcId, cached);
     }
     return { ok: true, item: merged };
   }
@@ -1111,6 +1131,7 @@ function createRepackHubManager({
   function getPublicConfig() {
     return {
       autoRefreshMinutes: Number(config.autoRefreshMinutes || 20),
+      showTab: config.showTab !== false,
       qbtEnabled: !!config.qbtEnabled,
       qbtUrl: config.qbtUrl || 'http://127.0.0.1:8080',
       qbtUsername: config.qbtUsername || 'admin',
@@ -1121,13 +1142,14 @@ function createRepackHubManager({
   function saveConfig(patch = {}) {
     if (!patch || typeof patch !== 'object') return getPublicConfig();
     if (patch.autoRefreshMinutes !== undefined) config.autoRefreshMinutes = Math.max(0, Math.min(240, Number(patch.autoRefreshMinutes) || 20));
+    if (typeof patch.showTab === 'boolean') config.showTab = patch.showTab;
     if (typeof patch.qbtEnabled === 'boolean') config.qbtEnabled = patch.qbtEnabled;
     if (typeof patch.qbtUrl === 'string') config.qbtUrl = patch.qbtUrl.trim();
     if (typeof patch.qbtUsername === 'string') config.qbtUsername = patch.qbtUsername.trim();
     if (typeof patch.qbtPassword === 'string' && !patch.qbtPassword.includes('••••')) {
       config.qbtPassword = patch.qbtPassword;
     }
-    writeJsonAtomic(cfgPath, config);
+    queueWrite(cfgPath, config);
     return getPublicConfig();
   }
 
@@ -1178,7 +1200,8 @@ function createRepackHubManager({
     getConfig: getPublicConfig,
     saveConfig,
     testQbt,
-    startMagnet
+    startMagnet,
+    flush: () => writing
   };
 }
 
