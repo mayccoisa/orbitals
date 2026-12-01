@@ -1110,14 +1110,38 @@ function registerIpc() {
   });
   handle('fork:hub:logs', () => ({ ok: true, lines: hubSync.readRecentLogs(80) }));
 
-  // repack hub (FitGirl + SkidRow + qBittorrent)
-  handle('fork:repack:feed', o => repackHub.getFeed(obj(o)));
-  handle('fork:repack:loadMore', o => repackHub.loadMore(obj(o)));
-  handle('fork:repack:detail', o => repackHub.getItemDetail(obj(o)));
-  handle('fork:repack:getConfig', () => ({ ok: true, config: repackHub.getConfig() }));
-  handle('fork:repack:saveConfig', patch => ({ ok: true, config: repackHub.saveConfig(obj(patch)) }));
-  handle('fork:repack:testQbt', o => repackHub.testQbt(obj(o)));
-  handle('fork:repack:magnet', o => repackHub.startMagnet(obj(o)));
+  // repack hub (FitGirl + SkidRow + qBittorrent — exclusivo da conta principal p1)
+  const isOwnerProfile = async () => {
+    if (!profiles) return true;
+    if (profiles.load) await profiles.load();
+    const id = profiles.activeId();
+    return !id || id === 'p1';
+  };
+  const repackAccessState = async () => {
+    const isOwner = await isOwnerProfile();
+    const showTab = !!(repackHub && repackHub.getConfig().showTab !== false);
+    return { ok: true, isOwner, showTab, visible: isOwner && showTab };
+  };
+  const requireOwnerProfile = async () => {
+    if (!(await isOwnerProfile())) throw new Error('Recurso disponível apenas para a conta principal.');
+  };
+  const emitRepackAccess = () => repackAccessState()
+    .then(st => send('fork:repackAccessChanged', st))
+    .catch(e => logf('repackAccess emit failed:', e.message));
+
+  handle('fork:repack:access', () => repackAccessState());
+  handle('fork:repack:feed', async o => { await requireOwnerProfile(); return repackHub.getFeed(obj(o)); });
+  handle('fork:repack:loadMore', async o => { await requireOwnerProfile(); return repackHub.loadMore(obj(o)); });
+  handle('fork:repack:detail', async o => { await requireOwnerProfile(); return repackHub.getItemDetail(obj(o)); });
+  handle('fork:repack:getConfig', async () => { await requireOwnerProfile(); return { ok: true, config: repackHub.getConfig() }; });
+  handle('fork:repack:saveConfig', async patch => {
+    await requireOwnerProfile();
+    const config = repackHub.saveConfig(obj(patch));
+    await emitRepackAccess();
+    return { ok: true, config };
+  });
+  handle('fork:repack:testQbt', async o => { await requireOwnerProfile(); return repackHub.testQbt(obj(o)); });
+  handle('fork:repack:magnet', async o => { await requireOwnerProfile(); return repackHub.startMagnet(obj(o)); });
 
   // auto-updater (exclusively mayccoisa/meu-hub releases)
   handle('fork:updater:state', () => updater.getState());
@@ -1164,6 +1188,7 @@ function registerIpc() {
         enabled: !!capCfg.autoCaptureEnabled,
         intervalMinutes: Number(capCfg.screenshotIntervalMinutes) || 30
       },
+      repackAccess: await repackAccessState(),
       ...(await guideHubContext())
     };
   });
@@ -1287,11 +1312,22 @@ function registerIpc() {
     if (target) await deps.shell.openPath(target);
     return { ok: !!target, dir: target };
   });
-  handle('guide:setConfig', patch => {
+  handle('guide:setConfig', async patch => {
     patch = obj(patch);
+    let access = null;
+    if (Object.prototype.hasOwnProperty.call(patch, 'repackShowTab')) {
+      if (await isOwnerProfile() && repackHub) {
+        repackHub.saveConfig({ showTab: !!patch.repackShowTab });
+        access = await repackAccessState();
+        send('fork:repackAccessChanged', access);
+      }
+      const rest = { ...patch };
+      delete rest.repackShowTab;
+      patch = rest;
+    }
     const next = guide.setConfig(patch);
     if (Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) padwatch.setMouseMode(!!next.gamepadCursor);
-    return { ok: true, config: next };
+    return { ok: true, config: next, ...(access ? { repackAccess: access } : {}) };
   });
   handle('guide:captureNow', async () => {
     const sess = homemenu.getSession && homemenu.getSession();
@@ -1683,7 +1719,11 @@ function init(d) {
     log: d.log,
     initial: () => { const ui = (d.getCfg && d.getCfg() && d.getCfg().ui) || {}; return { name: ui.profileName, avatar: ui.profileAvatar }; },
     // another account: hours, sessions and Jogados recentemente are read again (slice 3)
-    onChanged: v => { send('fork:profiles:changed', v); send('fork:activityChanged', { profile: v.active }); }
+    onChanged: v => {
+      send('fork:profiles:changed', v);
+      send('fork:activityChanged', { profile: v.active });
+      repackAccessState().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
+    }
   });
   profiles.load().then(() => send('fork:activityChanged', { profile: profiles.activeId() })).catch(e => logf('profiles', 'falhou:', e.message));
   if (!resumeHooked) {

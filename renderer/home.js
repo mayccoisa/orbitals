@@ -1653,6 +1653,27 @@
         }
       });
 
+      // [FORK] Interruptor privado da aba Repacks (visível apenas para a conta principal p1)
+      if (sys.repackAccess && sys.repackAccess.isOwner) {
+        const repVis = sys.repackAccess.showTab !== false;
+        addRow({
+          id: 'repack-tab-row',
+          icon: 'download',
+          label: 'Aba Repacks na Biblioteca',
+          sub: repVis ? 'Visível para a sua conta' : 'Oculta da Biblioteca',
+          toggle: repVis,
+          onChoose: async () => {
+            if (!guideApi) return;
+            const next = !(sys.repackAccess && sys.repackAccess.showTab !== false);
+            const r = await guideApi.setConfig({ repackShowTab: next });
+            if (r && r.repackAccess) sys.repackAccess = r.repackAccess;
+            else sys.repackAccess = { ...(sys.repackAccess || { isOwner: true }), showTab: next, visible: next };
+            showToast(next ? 'Aba Repacks visível' : 'Aba Repacks oculta');
+            render();
+          }
+        });
+      }
+
       if (!info.inGame) {
         addRow({
           id: 'fs-settings-btn',

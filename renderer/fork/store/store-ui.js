@@ -33,7 +33,9 @@ window.FORK_STORE = (() => {
   };
 
   let hostEl = null;
+  let repackHostEl = null;
   let modalEl = null;
+  let repackBackCb = null;
 
   function openExternal(url) {
     if (window.boxshelf && window.boxshelf.openExternal && url) {
@@ -113,6 +115,9 @@ window.FORK_STORE = (() => {
     }
     if (hostEl && document.body.contains(hostEl)) {
       drawInto(hostEl);
+    }
+    if (repackHostEl && document.body.contains(repackHostEl)) {
+      drawRepackInto(repackHostEl);
     }
   }
 
@@ -380,33 +385,22 @@ window.FORK_STORE = (() => {
     }
   }
 
-  function renderModeSwitchBar() {
-    return `
-      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
-        <button type="button" class="fk-sort-pill ${state.mode === 'steam' ? 'active' : ''}" style="padding:8px 16px;font-size:13.5px;font-weight:800" data-smode="steam">
-          Loja Steam & Wishlist
-        </button>
-        <button type="button" class="fk-sort-pill ${state.mode === 'repack' ? 'active' : ''}" style="padding:8px 16px;font-size:13.5px;font-weight:800" data-smode="repack">
-          Repack Hub · FitGirl & SkidRow
-        </button>
-      </div>
-    `;
-  }
-
   function drawRepackInto(container) {
+    repackHostEl = container;
     const rd = state.repackData || { items: [], counts: { all: 0, fitgirl: 0, skidrow: 0 }, errors: {}, config: {} };
     const cfg = rd.config || { qbtEnabled: false, qbtUrl: 'http://127.0.0.1:8080', qbtUsername: 'admin' };
     const list = currentRepackList();
     const errs = Object.entries(rd.errors || {});
 
     container.innerHTML = `
-      ${renderModeSwitchBar()}
-
       <div class="rc-row-head" style="flex-wrap:wrap">
-        <div>
-          <h2 style="font-size:24px;margin:0">Repack Hub · FitGirl & SkidRow</h2>
-          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">
-            Catálogo unificado com cache instantâneo, DNS-over-HTTPS e envio direto para a fila do qBittorrent.
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          ${repackBackCb ? `<button type="button" class="fk-btn small" data-rp="backPlats">← Plataformas (Esc)</button>` : ''}
+          <div>
+            <h2 style="font-size:24px;margin:0">Repacks · FitGirl & SkidRow</h2>
+            <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">
+              Aba privada da Biblioteca com cache instantâneo, DNS-over-HTTPS e envio direto para o qBittorrent.
+            </div>
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -499,7 +493,7 @@ window.FORK_STORE = (() => {
     bindCommonEvents(container);
 
     container.querySelectorAll('[data-rpsrc]').forEach(b => {
-      b.addEventListener('click', () => { state.repackSource = b.dataset.rpsrc; drawInto(container); });
+      b.addEventListener('click', () => { state.repackSource = b.dataset.rpsrc; drawRepackInto(container); });
     });
 
     container.querySelectorAll('[data-rpopen]').forEach(b => {
@@ -517,7 +511,7 @@ window.FORK_STORE = (() => {
         } catch (err) {
           state.repackStatus = err.message || String(err);
         }
-        drawInto(container);
+        drawRepackInto(container);
       });
     });
 
@@ -526,27 +520,28 @@ window.FORK_STORE = (() => {
       srch.addEventListener('input', () => {
         const pos = srch.selectionStart;
         state.repackSearch = srch.value;
-        drawInto(container);
+        drawRepackInto(container);
         const next = container.querySelector('#fkRepackSearch');
         if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch { /* ignore */ } }
       });
     }
 
     const srt = container.querySelector('#fkRepackSort');
-    if (srt) srt.addEventListener('change', () => { state.repackSort = srt.value; drawInto(container); });
+    if (srt) srt.addEventListener('change', () => { state.repackSort = srt.value; drawRepackInto(container); });
 
     container.querySelectorAll('[data-rp]').forEach(b => {
       b.addEventListener('click', async () => {
         const a = b.dataset.rp;
+        if (a === 'backPlats' && repackBackCb) return repackBackCb();
         if (a === 'refresh') return refreshRepacks(true);
         if (a === 'loadMore') return loadMoreRepacks();
-        if (a === 'onlyTorrent') { state.repackOnlyTorrent = !state.repackOnlyTorrent; return drawInto(container); }
-        if (a === 'viewToggle') { state.repackView = state.repackView === 'grid' ? 'list' : 'grid'; return drawInto(container); }
-        if (a === 'toggleQbt') { state.repackQbtOpen = !state.repackQbtOpen; return drawInto(container); }
+        if (a === 'onlyTorrent') { state.repackOnlyTorrent = !state.repackOnlyTorrent; return drawRepackInto(container); }
+        if (a === 'viewToggle') { state.repackView = state.repackView === 'grid' ? 'list' : 'grid'; return drawRepackInto(container); }
+        if (a === 'toggleQbt') { state.repackQbtOpen = !state.repackQbtOpen; return drawRepackInto(container); }
         if (a === 'toggleQbtEnable') {
           const res = await api().repackSaveConfig({ qbtEnabled: !cfg.qbtEnabled });
           if (state.repackData && res && res.config) state.repackData.config = res.config;
-          return drawInto(container);
+          return drawRepackInto(container);
         }
         if (a === 'saveQbt' || a === 'testQbt') {
           const qbtUrl = (container.querySelector('#fkQbtUrl') || {}).value || 'http://127.0.0.1:8080';
@@ -566,21 +561,13 @@ window.FORK_STORE = (() => {
           } else {
             state.repackStatus = 'Configurações do qBittorrent salvas!';
           }
-          return drawInto(container);
+          return drawRepackInto(container);
         }
       });
     });
   }
 
   function bindCommonEvents(container) {
-    container.querySelectorAll('[data-smode]').forEach(b => {
-      b.addEventListener('click', () => {
-        state.mode = b.dataset.smode;
-        drawInto(container);
-        if (state.mode === 'repack' && !state.repackData && !state.repackLoading) refreshRepacks(false);
-        if (state.mode === 'steam' && !state.data && !state.loading) refreshSteam(false);
-      });
-    });
     container.querySelectorAll('[data-surl]').forEach(b => {
       b.addEventListener('click', () => openExternal(b.dataset.surl));
     });
@@ -588,15 +575,11 @@ window.FORK_STORE = (() => {
 
   function drawInto(container) {
     if (!container) return;
-    if (state.mode === 'repack') {
-      return drawRepackInto(container);
-    }
 
     const d = state.data || { wishlist: [], wishlistDeals: [], wishlistUpcoming: [], featuredDeals: [], featuredUpcoming: [], steamId: '', accountName: '' };
     const list = currentSteamList();
 
     container.innerHTML = `
-      ${renderModeSwitchBar()}
 
       <div class="rc-row-head" style="flex-wrap:wrap">
         <div>
@@ -690,14 +673,31 @@ window.FORK_STORE = (() => {
 
   function renderInto(container, initialTab) {
     hostEl = container;
-    if (initialTab === 'repack') state.mode = 'repack';
-    else if (initialTab) { state.mode = 'steam'; state.tab = initialTab; }
+    state.mode = 'steam';
+    if (initialTab && initialTab !== 'repack') state.tab = initialTab;
     drawInto(container);
-    if (state.mode === 'repack') {
-      if (!state.repackData && !state.repackLoading) refreshRepacks(false);
-    } else if (!state.data && !state.loading) {
-      refreshSteam(false);
+    if (!state.data && !state.loading) refreshSteam(false);
+  }
+
+  async function renderRepackInto(container, opts = {}) {
+    if (!container) return;
+    repackHostEl = container;
+    repackBackCb = typeof opts.onBack === 'function' ? opts.onBack : null;
+    const f = api();
+    if (f && f.repackAccess) {
+      try {
+        const acc = await f.repackAccess();
+        if (!acc || !acc.visible) {
+          container.innerHTML = `<div class="fk-info-banner">Aba Repacks disponível apenas na conta principal quando visível nas Configurações.</div>`;
+          return;
+        }
+      } catch (err) {
+        container.innerHTML = `<div class="fk-info-banner">${esc(err && err.message ? err.message : 'Acesso restrito.')}</div>`;
+        return;
+      }
     }
+    drawRepackInto(container);
+    if (!state.repackData && !state.repackLoading) refreshRepacks(false);
   }
 
   function closeModal() {
@@ -710,8 +710,8 @@ window.FORK_STORE = (() => {
 
   function openModal(initialTab) {
     if (modalEl) closeModal();
-    if (initialTab === 'repack') state.mode = 'repack';
-    else if (initialTab) { state.mode = 'steam'; state.tab = initialTab; }
+    state.mode = 'steam';
+    if (initialTab && initialTab !== 'repack') state.tab = initialTab;
 
     if (window.FORK_MODAL) {
       modalEl = window.FORK_MODAL.open({
@@ -719,13 +719,13 @@ window.FORK_STORE = (() => {
         html: `
           <div class="fk-modal wide">
             <div class="fk-modal-head">
-              <h2>Loja · Promoções, Wishlist & Repack Hub</h2>
+              <h2>Loja · Promoções & Wishlist</h2>
               <button type="button" class="fk-btn" data-stm="close">Fechar (Esc / B)</button>
             </div>
             <div class="fk-modal-body" id="fkStoreModalBody"></div>
           </div>
         `,
-        ariaLabel: 'Loja e Repack Hub',
+        ariaLabel: 'Loja Steam e Wishlist',
         onClose: () => { modalEl = null; }
       });
       modalEl.querySelector('[data-stm="close"]').addEventListener('click', closeModal);
@@ -733,5 +733,5 @@ window.FORK_STORE = (() => {
     }
   }
 
-  return { renderInto, openModal, closeModal, refresh: refreshSteam, refreshRepacks };
+  return { renderInto, renderRepackInto, openModal, closeModal, refresh: refreshSteam, refreshRepacks };
 })();
