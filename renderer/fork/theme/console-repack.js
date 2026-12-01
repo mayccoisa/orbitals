@@ -110,7 +110,7 @@
       ctx: opts.ctx,
       engine: opts.engine,
       platforms: opts.platforms || [],
-      libTitles: indexLibraryTitles(opts.platforms || []),
+      libTitles: null,
       onRender: opts.onRender || (() => {}),
       source: 'all',
       onlyTorrent: false,
@@ -124,6 +124,12 @@
       vg: null,
       token: {}
     };
+  }
+
+  function getLibTitles() {
+    if (!st) return null;
+    if (!st.libTitles) st.libTitles = indexLibraryTitles(st.platforms || []);
+    return st.libTitles;
   }
 
   function unmount() {
@@ -226,7 +232,7 @@
     const tileHtml = i => {
       const it = list[i];
       const isFg = it.source === 'fitgirl';
-      const inLib = matchLibraryTitle(it.title, st.libTitles);
+      const inLib = matchLibraryTitle(it.title, getLibTitles());
       const dt = fmtDateShort(it.date);
       const cov = safeHttps(it.cover);
       return `<button type="button" class="fkr-card" data-rpidx="${i}" data-fx data-fx-group="content" data-fx-id="rp-${esc(it.id)}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Ver detalhes;x:Ordenar;ltrt:Aba;back:Barra">
@@ -361,7 +367,7 @@
     if (!isLayerOpen() || layerMode !== 'detail' || !layerData) return;
     const { item, loading, downloading, feedback, activeShot } = layerData;
     const isFg = item.source === 'fitgirl';
-    const inLib = st && matchLibraryTitle(item.title, st.libTitles);
+    const inLib = st && matchLibraryTitle(item.title, getLibTitles());
     const shots = Array.isArray(item.screenshots) ? item.screenshots.map(safeHttps).filter(Boolean) : [];
     const stageImg = shots[activeShot] || safeHttps(item.cover);
     const extUrl = safeHttps(item.url);

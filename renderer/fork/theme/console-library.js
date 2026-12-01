@@ -132,6 +132,8 @@
 
   // ---- tela ----
   let st = null;
+  let lastRepacksVisible = false;
+  let repackAccessInited = false;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const colsMod = () => root.FORK_CONSOLE_COLLECTIONS || null;
   const repackMod = () => root.FORK_CONSOLE_REPACK || null;
@@ -169,14 +171,16 @@
     return 0;
   }
 
+  function libTabBtnHtml(t, activeId) {
+    const cnt = libTabCount(t.id);
+    return `<button type="button" class="fkl-tab${activeId === t.id ? ' sel' : ''}" data-ltab="${t.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
+  }
+
   function libTabsHtml(activeId) {
     const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
     const lt = g('lt');
     const rt = g('rt');
-    const btns = visibleLibTabs(st && st.repacksVisible).map(t => {
-      const cnt = libTabCount(t.id);
-      return `<button type="button" class="fkl-tab${activeId === t.id ? ' sel' : ''}" data-ltab="${t.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
-    }).join('');
+    const btns = visibleLibTabs(st && st.repacksVisible).map(t => libTabBtnHtml(t, activeId)).join('');
     return `<nav class="fkl-tabs" aria-label="Visões da Biblioteca">${lt}${btns}${rt}</nav>`;
   }
 
@@ -269,6 +273,7 @@
 
   const normAchKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   let achCache = null;
+  let achCacheAt = 0;
   let achPromise = null;
   function achFor(g) {
     if (!g || !achCache) return null;
@@ -294,16 +299,22 @@
   function loadAchMap(token) {
     const api = root.boxshelf && root.boxshelf.fork;
     if (!api || !api.achievementsSummaryMap) return;
-    if (achCache) return;
-    if (!achPromise) {
-      achPromise = api.achievementsSummaryMap().then(res => {
-        achCache = res || { byId: {}, byTitle: {} };
-        return achCache;
-      }).catch(() => { achCache = { byId: {}, byTitle: {} }; return achCache; });
-    }
-    achPromise.then(() => {
-      if (st && st.token === token && st.host) paintAchBadges(st.host);
-    });
+    if (achCache && Date.now() - achCacheAt < 30000) return;
+    if (!st) return;
+    st.achTimer = setTimeout(() => {
+      if (!st || st.token !== token) return;
+      st.achTimer = null;
+      if (!achPromise || Date.now() - achCacheAt >= 30000) {
+        achPromise = api.achievementsSummaryMap().then(res => {
+          achCache = res || { byId: {}, byTitle: {} };
+          achCacheAt = Date.now();
+          return achCache;
+        }).catch(() => { achCache = { byId: {}, byTitle: {} }; achCacheAt = Date.now(); return achCache; });
+      }
+      achPromise.then(() => {
+        if (st && st.token === token && st.host) paintAchBadges(st.host);
+      });
+    }, 400);
   }
 
   function gridHtml(p, isFavView) {
@@ -390,6 +401,7 @@
       colsMod().backToOverview();
     }
     if (tabId === 'repacks' && st.repacksVisible && repackMod()) {
+      ensureRepackSetup();
       st.view = 'repacks';
       st.platId = '';
       render();
@@ -512,71 +524,91 @@
     st.firstId = first ? first.id : '';
   }
 
+  function ensureRepackSetup() {
+    if (!st || st.repackReady || !repackMod()) return;
+    st.repackReady = true;
+    repackMod().setup({
+      host: st.host,
+      ctx: st.ctx,
+      engine: st.engine,
+      platforms: st.platforms,
+      onRender: () => {
+        if (!st) return;
+        if (st.view === 'repacks') {
+          const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
+          render();
+          if (st.engine && focusedId) {
+            const target = st.host && [...st.host.querySelectorAll('[data-fx-id]')].find(el => el.getAttribute('data-fx-id') === focusedId);
+            if (target) st.engine.focus(target, 'restore');
+          }
+        } else if (st.host) {
+          const tabEl = st.host.querySelector('[data-ltab="repacks"]');
+          if (tabEl) {
+            const cnt = repackMod().count();
+            let badge = tabEl.querySelector('.fkl-tab-count');
+            if (cnt) {
+              if (!badge) { badge = document.createElement('span'); badge.className = 'fkl-tab-count'; tabEl.appendChild(badge); }
+              badge.textContent = String(cnt);
+            } else if (badge) {
+              badge.remove();
+            }
+          }
+        }
+      }
+    });
+  }
+
   function mount(host, ctx, engine) {
     unmount();
     const platforms = platformsOf(ctx);
     const cfg = ctx.getConfig && ctx.getConfig();
     const favs = (cfg && cfg.ui && cfg.ui.favorites) || [];
-    st = { host, ctx, engine, view: 'spines', platId: '', sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, repacksVisible: false, unsubRepack: null, token: {} };
+    st = { host, ctx, engine, view: 'spines', platId: '', sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, repacksVisible: lastRepacksVisible, repackReady: false, unsubRepack: null, token: {} };
     const token = st.token;
     loadAchMap(token);
     host.innerHTML = '<div class="fkl"></div>';
-    if (repackMod()) {
-      repackMod().setup({
-        host,
-        ctx,
-        engine,
-        platforms,
-        onRender: () => {
-          if (!st) return;
-          if (st.view === 'repacks') {
-            const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
-            render();
-            if (st.engine && focusedId) {
-              const target = st.host && [...st.host.querySelectorAll('[data-fx-id]')].find(el => el.getAttribute('data-fx-id') === focusedId);
-              if (target) st.engine.focus(target, 'restore');
-            }
-          } else if (st.host) {
-            const tabEl = st.host.querySelector('[data-ltab="repacks"]');
-            if (tabEl) {
-              const cnt = repackMod().count();
-              let badge = tabEl.querySelector('.fkl-tab-count');
-              if (cnt) {
-                if (!badge) { badge = document.createElement('span'); badge.className = 'fkl-tab-count'; tabEl.appendChild(badge); }
-                badge.textContent = String(cnt);
-              } else if (badge) {
-                badge.remove();
-              }
-            }
-          }
-        }
-      });
-    }
-    const fApi = forkApi();
     const applyRepackAccess = acc => {
-      if (!st || st.token !== token) return;
       const vis = !!(acc && acc.visible);
-      if (vis === st.repacksVisible) return;
+      lastRepacksVisible = vis;
+      if (!st || vis === st.repacksVisible) return;
       st.repacksVisible = vis;
       const wasRepacks = st.view === 'repacks';
+      const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
       if (!vis && wasRepacks) {
         st.view = 'spines';
         st.platId = '';
+        render();
+        if (st.engine) st.engine.enterGroup('content');
+        return;
       }
-      const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
-      render();
-      if (!vis && (wasRepacks || focusedId === 'ltab-repacks') && st.engine) {
-        st.engine.enterGroup('content');
-      } else if (st.engine && focusedId) {
-        const target = st.host && [...st.host.querySelectorAll('[data-fx-id]')].find(el => el.getAttribute('data-fx-id') === focusedId);
-        if (target) st.engine.focus(target, 'restore');
+      const tabsNav = st.host && st.host.querySelector('.fkl-tabs');
+      if (!tabsNav) return;
+      const curBtn = tabsNav.querySelector('[data-ltab="repacks"]');
+      if (vis && !curBtn) {
+        const doc = st.host.ownerDocument;
+        const tpl = doc.createElement('div');
+        tpl.innerHTML = libTabBtnHtml({ id: 'repacks', label: 'Repacks', icon: 'download' }, currentLibTab());
+        const btn = tpl.firstElementChild;
+        if (btn) {
+          btn.addEventListener('click', () => setLibTab('repacks'));
+          const rtEl = tabsNav.querySelector('[data-fkc-glyph="rt"]');
+          if (rtEl) tabsNav.insertBefore(btn, rtEl);
+          else tabsNav.appendChild(btn);
+        }
+      } else if (!vis && curBtn) {
+        curBtn.remove();
+        if (focusedId === 'ltab-repacks' && st.engine) st.engine.enterGroup('content');
       }
     };
-    if (fApi && fApi.repackAccess) {
-      fApi.repackAccess().then(applyRepackAccess).catch(err => console.warn('[fork:console-library] repackAccess:', err && err.message));
-    }
-    if (fApi && fApi.onRepackAccessChanged) {
-      st.unsubRepack = fApi.onRepackAccessChanged(applyRepackAccess);
+    const fApi = forkApi();
+    if (!repackAccessInited && fApi) {
+      repackAccessInited = true;
+      if (fApi.repackAccess) {
+        fApi.repackAccess().then(applyRepackAccess).catch(err => console.warn('[fork:console-library] repackAccess:', err && err.message));
+      }
+      if (fApi.onRepackAccessChanged) {
+        fApi.onRepackAccessChanged(applyRepackAccess);
+      }
     }
     if (colsMod()) {
       colsMod().setup({
@@ -611,30 +643,36 @@
     }
     computeGroups();
     render();
-    // As horas de 30 dias chegam depois: reordena só se o usuário ainda está nas lombadas.
-    const all = st.platforms.find(p => p.id === 'all') || { games: st.platforms.flatMap(p => p.games || []) };
-    loadSec30(all.games, ctx.getGameStats() || {}).then(map => {
+    // As horas de 30 dias chegam depois sem disputar o primeiro quadro da transição de seção.
+    st.sec30Timer = setTimeout(() => {
       if (!st || st.token !== token) return;
-      st.secByGame = map;
-      const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-plat');
-      computeGroups();
-      if (st.view !== 'spines') return;
-      const inside = st.engine && st.engine.focused() && st.host.contains(st.engine.focused());
-      render();
-      if (inside) {
-        const el = st.host.querySelector(`[data-plat="${CSS.escape(focusedId || st.firstId)}"]`);
-        if (el) st.engine.focus(el, 'restore');
-      }
-    });
+      st.sec30Timer = null;
+      const all = st.platforms.find(p => p.id === 'all') || { games: st.platforms.flatMap(p => p.games || []) };
+      loadSec30(all.games, ctx.getGameStats() || {}).then(map => {
+        if (!st || st.token !== token) return;
+        st.secByGame = map;
+        const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-plat');
+        computeGroups();
+        if (st.view !== 'spines') return;
+        const inside = st.engine && st.engine.focused() && st.host.contains(st.engine.focused());
+        render();
+        if (inside) {
+          const el = st.host.querySelector(`[data-plat="${CSS.escape(focusedId || st.firstId)}"]`);
+          if (el) st.engine.focus(el, 'restore');
+        }
+      });
+    }, 80);
   }
 
   function unmount() {
     if (!st) return;
+    if (st.achTimer) { clearTimeout(st.achTimer); st.achTimer = null; }
+    if (st.sec30Timer) { clearTimeout(st.sec30Timer); st.sec30Timer = null; }
     if (st.io) st.io.disconnect();
     if (st.vg) st.vg.destroy();
     if (st.unsubRepack) { st.unsubRepack(); st.unsubRepack = null; }
     if (colsMod()) colsMod().unmount();
-    if (repackMod()) repackMod().unmount();
+    if (st.repackReady && repackMod()) repackMod().unmount();
     st.token = null;
     if (st.host) st.host.innerHTML = '';
     st = null;
