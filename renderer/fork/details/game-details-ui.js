@@ -249,16 +249,20 @@ window.FORK_GAME_DETAILS = (() => {
     drawLb();
   }
 
-  function openManualReader(title, pages) {
+  function openManualReader(title, pages, opts = {}) {
     if (!window.FORK_MODAL || !Array.isArray(pages) || !pages.length) return;
-    let idx = 0;
+    let idx = Math.max(0, Math.min(pages.length - 1, Math.floor(Number(opts.initialPage) || 0)));
     let spread = pages.length > 2 && (window.innerWidth || 1280) >= 1100;
     let zoomed = false;
+    const notifyPage = () => {
+      if (typeof opts.onPageChange === 'function') opts.onPageChange(idx, pages.length);
+    };
 
     const mr = window.FORK_MODAL.open({
       className: 'fgd-submodal',
       ariaLabel: `Manual · ${title}`,
       html: '',
+      onClose: () => notifyPage(),
       onAction: act => {
         if (act === 'left') { stepPage(-1); return true; }
         if (act === 'right') { stepPage(1); return true; }
@@ -277,10 +281,11 @@ window.FORK_GAME_DETAILS = (() => {
       const step = (!spread || idx === 0) ? 1 : 2;
       if (dir > 0) {
         const next = idx === 0 ? 1 : idx + step;
-        if (next < pages.length) { idx = next; drawManual(); }
+        if (next < pages.length) { idx = next; notifyPage(); drawManual(); }
       } else if (idx > 0) {
         idx = Math.max(0, idx - step);
         if (spread && idx > 0 && idx % 2 === 0) idx = Math.max(1, idx - 1);
+        notifyPage();
         drawManual();
       }
     }
@@ -358,6 +363,8 @@ window.FORK_GAME_DETAILS = (() => {
       achFilter: 'all',
       previewUrl: '',
       previewMuted: true,
+      customManualPages: null,
+      manualPage: 0,
       notice: ''
     };
 
@@ -574,7 +581,9 @@ window.FORK_GAME_DETAILS = (() => {
 
     function buildMediaPane() {
       const a = game.art || {};
-      const manualPages = Array.isArray(a.manual) ? a.manual : [];
+      const manualPages = (st.customManualPages && st.customManualPages.length)
+        ? st.customManualPages
+        : (Array.isArray(a.manual) ? a.manual : []);
       const parts = [
         ['Capa Frontal', a.front || coverOf(game, ctx)],
         ['Contracapa', a.back || ''],
@@ -873,7 +882,9 @@ window.FORK_GAME_DETAILS = (() => {
           : frontCov;
       const heroBg = heroBackdropOf(game, frontCov);
       const canFlipArt = !!(a.back || a.disc);
-      const manualPages = Array.isArray(a.manual) ? a.manual : [];
+      const manualPages = (st.customManualPages && st.customManualPages.length)
+        ? st.customManualPages
+        : (Array.isArray(a.manual) ? a.manual : []);
       const desc = defaultDescription(game, realShelf);
 
       const platBadge = resolvePlatformBadge(game, realShelf);
@@ -1027,15 +1038,25 @@ window.FORK_GAME_DETAILS = (() => {
         });
       }
 
+      const openManualWithProgress = () => openManualReader(game.title, manualPages, {
+        initialPage: st.manualPage,
+        onPageChange: (page, total) => {
+          st.manualPage = page;
+          if (fApi && fApi.manualsSetProgress) {
+            fApi.manualsSetProgress({ gameId: game.id, page, total }).catch(e => console.warn('[fork:details] manualsSetProgress:', e.message));
+          }
+        }
+      });
+
       modal.querySelectorAll('[data-fgd="manual"]').forEach(b => {
-        b.addEventListener('click', () => openManualReader(game.title, manualPages));
+        b.addEventListener('click', openManualWithProgress);
       });
 
       const mediaCardBtn = modal.querySelector('[data-fgd-card="media"]');
       if (mediaCardBtn) {
         mediaCardBtn.addEventListener('click', () => {
           if (manualPages.length) {
-            openManualReader(game.title, manualPages);
+            openManualWithProgress();
           } else {
             st.tab = 'media';
             draw();
@@ -1186,6 +1207,20 @@ window.FORK_GAME_DETAILS = (() => {
     draw();
 
     // Async enrichments (non-blocking — refreshes UI smoothly if still open)
+    if (fApi && fApi.manualsGet) {
+      fApi.manualsGet(game.id).then(res => {
+        if (!back.isConnected || !res) return;
+        let changed = false;
+        if (res.custom && res.custom.kind === 'images' && Array.isArray(res.custom.pages) && res.custom.pages.length) {
+          st.customManualPages = res.custom.pages;
+          changed = true;
+        }
+        if (res.progress && Number.isFinite(Number(res.progress.page))) {
+          st.manualPage = Number(res.progress.page) || 0;
+        }
+        if (changed) draw();
+      }).catch(e => console.warn('[fork:details] manualsGet:', e.message));
+    }
     if (fApi && fApi.achievementsGame) fApi.achievementsGame(game.id).then(data => {
       if (!back.isConnected || !data) return;
       st.ra = { total: data.total, earned: data.earned, achievements: data.achievements.map(a => ({ ...a, title: a.name, desc: a.description, earned: a.unlocked, badge: a.icon })) }; draw();
