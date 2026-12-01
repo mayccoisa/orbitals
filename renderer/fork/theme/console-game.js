@@ -8,7 +8,8 @@
     { id: 'achievements', label: 'Conquistas', icon: 'trophy' },
     { id: 'activity', label: 'Atividade', icon: 'activity' },
     { id: 'captures', label: 'Capturas', icon: 'camera' },
-    { id: 'saves', label: 'Saves', icon: 'save' }
+    { id: 'saves', label: 'Saves', icon: 'save' },
+    { id: 'mods', label: 'Mods', icon: 'mods' }
   ];
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const empty = o => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : `<p class="fkg-muted">${esc(o.text || o.title || '')}</p>${o.action || ''}`);
@@ -286,6 +287,12 @@
     setPanel(tabId, '<p class="fkg-muted">Carregando</p>');
     if (tabId === 'overview') {
       root.FORK_CONSOLE_GAME_OVERVIEW.render(owner, { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, ico, platLogoOf, isCurrent: () => st === owner, openLightbox });
+      return;
+    }
+    if (tabId === 'mods') {
+      const modApi = root.FORK_CONSOLE_MODS;
+      if (!modApi || !modApi.renderTab) { setPanel(tabId, empty({ icon: 'mods', title: 'Mods indisponíveis', text: 'Recurso indisponível nesta versão do app.' })); return; }
+      modApi.renderTab(owner, { esc, ico, empty, setPanel, isCurrent: () => st === owner });
       return;
     }
     if (!api) { setPanel(tabId, '<p class="fkg-muted">Indisponível nesta versão do app.</p>'); return; }

@@ -64,6 +64,7 @@ window.FORK_GAME_DETAILS = (() => {
     folder: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
     gamepad: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg>',
     grid: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    mods: '<svg class="fgd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4.5a3 3 0 0 0-3.7 3.7l-6.3 6.3a1.8 1.8 0 0 0 2.5 2.5l6.3-6.3a3 3 0 0 0 3.7-3.7l-1.9 1.9-2.5-.4-.4-2.5z"/><path d="M16 14l4 4"/></svg>',
     chevR: '<svg class="fgd-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
     check: '<svg class="fgd-ico sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
   };
@@ -358,7 +359,10 @@ window.FORK_GAME_DETAILS = (() => {
       achFilter: 'all',
       previewUrl: '',
       previewMuted: true,
-      notice: ''
+      notice: '',
+      modsState: null,
+      modsFeedback: '',
+      modsConfirmId: ''
     };
 
     const stopVideo = () => {
@@ -382,7 +386,7 @@ window.FORK_GAME_DETAILS = (() => {
       },
       onAction: act => {
         if (act === 'lb' || act === 'rb') {
-          const tabs = ['deck', 'media', 'ach', 'shots'];
+          const tabs = ['deck', 'media', 'ach', 'shots', 'mods'];
           const i = Math.max(0, tabs.indexOf(st.tab));
           st.tab = tabs[((i + (act === 'rb' ? 1 : -1)) + tabs.length) % tabs.length];
           stopVideo();
@@ -680,6 +684,63 @@ window.FORK_GAME_DETAILS = (() => {
       `;
     }
 
+    function buildModsPane() {
+      const ms = st.modsState;
+      if (!ms) return `<div class="fgd-card"><div class="fgd-empty">Carregando mods…</div></div>`;
+      const isOwner = ms.isOwner !== false;
+      const mods = Array.isArray(ms.mods) ? ms.mods : [];
+      const gameDir = ms.gameDir || '';
+      const conflictNote = (m) => {
+        const list = Array.isArray(m.conflicts) ? m.conflicts : [];
+        if (!list.length) return '';
+        const lost = list.filter(c => !c.isWinner);
+        if (lost.length) return ` · ${lost.length} sobrescrito(s) por "${lost[0].winnerName || 'outro mod'}"`;
+        return ` · Vence ${list.length} conflito(s)`;
+      };
+
+      return `
+        <div class="fgd-card">
+          <div class="fgd-sec-head" style="flex-wrap:wrap;gap:10px">
+            <div class="fgd-sec-title" style="margin:0">${SVG.mods}<span>Gerenciador de Mods (${mods.length})</span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              ${isOwner ? `
+                <button type="button" class="fk-btn small primary" data-fgd-mod="add-zip">Adicionar .zip/.7z/.rar</button>
+                <button type="button" class="fk-btn small" data-fgd-mod="add-dir">Adicionar pasta</button>
+                <button type="button" class="fk-btn small" data-fgd-mod="pick-dir">${gameDir ? 'Trocar pasta' : 'Escolher pasta'}</button>
+              ` : `<span style="opacity:.75;font-size:12px">Disponível apenas na conta principal</span>`}
+            </div>
+          </div>
+          <div style="font-size:12px;opacity:.78;margin-bottom:10px;word-break:break-all">Pasta do jogo: <code>${esc(gameDir || 'Não detectada automaticamente')}</code></div>
+          ${st.modsFeedback ? `<div class="fgd-empty" role="status" style="padding:10px 12px;margin-bottom:10px">${esc(st.modsFeedback)}</div>` : ''}
+          ${!mods.length ? `
+            <div class="fgd-empty">Nenhum mod adicionado ainda para este jogo. Adicione um pacote (.zip, .7z, .rar) ou uma pasta para ativar e desativar quando quiser.</div>
+          ` : `
+            <div class="fgd-ach-list">
+              ${mods.map((m, idx) => {
+                const confirming = st.modsConfirmId === m.id;
+                return `
+                  <div class="fgd-ach-row ${m.enabled ? 'got' : 'locked'}" style="align-items:center;gap:10px">
+                    <div class="fgd-ach-txt" style="min-width:0;flex:1">
+                      <b>#${idx + 1} · ${esc(m.name)} <span style="opacity:.75;font-weight:500">[${m.enabled ? 'Ativo' : 'Inativo'}]</span></b>
+                      <small>${m.fileCount} ${m.fileCount === 1 ? 'arquivo' : 'arquivos'}${esc(conflictNote(m))}</small>
+                    </div>
+                    ${isOwner ? `
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button type="button" class="fk-btn small ${m.enabled ? '' : 'primary'}" data-fgd-mod="toggle" data-mid="${esc(m.id)}">${m.enabled ? 'Desativar' : 'Ativar'}</button>
+                        <button type="button" class="fk-btn small" data-fgd-mod="up" data-mid="${esc(m.id)}"${idx === 0 ? ' disabled' : ''}>Subir</button>
+                        <button type="button" class="fk-btn small" data-fgd-mod="down" data-mid="${esc(m.id)}"${idx === mods.length - 1 ? ' disabled' : ''}>Descer</button>
+                        <button type="button" class="fk-btn small danger" data-fgd-mod="remove" data-mid="${esc(m.id)}">${confirming ? 'Confirmar?' : 'Remover'}</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
     function buildDeckView(ctxData) {
       const {
         inf, a, shownArt, canFlipArt, manualPages, desc,
@@ -967,6 +1028,7 @@ window.FORK_GAME_DETAILS = (() => {
                 <button type="button" role="tab" aria-selected="${st.tab === 'media'}" class="fgd-tab ${st.tab === 'media' ? 'active' : ''}" data-fgd-tab="media">${SVG.manual}<span>Manual & Encartes</span></button>
                 <button type="button" role="tab" aria-selected="${st.tab === 'ach'}" class="fgd-tab ${st.tab === 'ach' ? 'active' : ''}" data-fgd-tab="ach">${SVG.trophy}<span>Conquistas & Sessões</span></button>
                 <button type="button" role="tab" aria-selected="${st.tab === 'shots'}" class="fgd-tab ${st.tab === 'shots' ? 'active' : ''}" data-fgd-tab="shots">${SVG.camera}<span>Capturas & Ficha</span></button>
+                <button type="button" role="tab" aria-selected="${st.tab === 'mods'}" class="fgd-tab ${st.tab === 'mods' ? 'active' : ''}" data-fgd-tab="mods">${SVG.mods}<span>Mods</span></button>
                 <span class="fgd-tab-hint">RB</span>
               </nav>
             </div>
@@ -975,7 +1037,9 @@ window.FORK_GAME_DETAILS = (() => {
                 ? buildMediaPane()
                 : st.tab === 'ach'
                   ? buildAchPane()
-                  : buildShotsAndFichaDrawer(inf, platName, allMediaUrls)}
+                  : st.tab === 'mods'
+                    ? buildModsPane()
+                    : buildShotsAndFichaDrawer(inf, platName, allMediaUrls)}
             </div>
           </div>
         `}
@@ -1178,12 +1242,58 @@ window.FORK_GAME_DETAILS = (() => {
       const achievementsButton = modal.querySelector('[data-fgd-conquistas]');
       if (achievementsButton) achievementsButton.onclick = () => window.FORK_ACHIEVEMENTS && window.FORK_ACHIEVEMENTS.openGame(game.id);
 
+      modal.querySelectorAll('[data-fgd-mod]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!fApi) return;
+          const act = btn.getAttribute('data-fgd-mod');
+          const mid = btn.getAttribute('data-mid') || '';
+          if (act === 'remove' && st.modsConfirmId !== mid) {
+            st.modsConfirmId = mid;
+            st.modsFeedback = 'Clique em "Confirmar?" novamente para remover o mod do staging.';
+            draw();
+            return;
+          }
+          st.modsConfirmId = '';
+          st.modsFeedback = '';
+          try {
+            let res = null;
+            if (act === 'add-zip') res = await fApi.modsAdd({ gameId: game.id, mode: 'archive' });
+            else if (act === 'add-dir') res = await fApi.modsAdd({ gameId: game.id, mode: 'folder' });
+            else if (act === 'pick-dir') res = await fApi.modsPickGameDir(game.id);
+            else if (act === 'toggle') res = await fApi.modsToggle({ gameId: game.id, modId: mid });
+            else if (act === 'up' || act === 'down') res = await fApi.modsReorder({ gameId: game.id, modId: mid, direction: act });
+            else if (act === 'remove') res = await fApi.modsRemove({ gameId: game.id, modId: mid });
+            if (res && res.ok) {
+              st.modsState = res;
+              draw();
+            }
+          } catch (err) {
+            st.modsFeedback = err && err.message ? err.message : 'Operação falhou.';
+            draw();
+          }
+        });
+      });
+
       if (!back.querySelector('.fk-pad-focus') && window.FORK_HUB && window.FORK_HUB.ensureInitialFocus) {
         window.FORK_HUB.ensureInitialFocus(back);
       }
     }
 
     draw();
+
+    if (fApi && fApi.modsState) {
+      fApi.modsState(game.id).then(res => {
+        if (!back.isConnected || !res) return;
+        st.modsState = res;
+        if (st.tab === 'mods') draw();
+      }).catch(e => {
+        console.warn('[fork:details] modsState failed:', e && e.message ? e.message : e);
+        if (!back.isConnected) return;
+        st.modsState = { ok: false, isOwner: false, gameDir: '', mods: [] };
+        st.modsFeedback = e && e.message ? e.message : 'Não foi possível carregar os mods.';
+        if (st.tab === 'mods') draw();
+      });
+    }
 
     // Async enrichments (non-blocking — refreshes UI smoothly if still open)
     if (fApi && fApi.achievementsGame) fApi.achievementsGame(game.id).then(data => {

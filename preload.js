@@ -441,6 +441,15 @@ contextBridge.exposeInMainWorld('boxshelf', {
     onDiscordChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:discordChanged', h); return () => ipcRenderer.removeListener('fork:discordChanged', h); },
     onCompanionProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:companionProgress', h); return () => ipcRenderer.removeListener('fork:companionProgress', h); },
     diagnosticsRecent: o => call('fork:diagnostics:recent', o || {}),
-    diagnosticsOpenFolder: () => call('fork:diagnostics:openFolder')
+    diagnosticsOpenFolder: () => call('fork:diagnostics:openFolder'),
+    modsState: gameId => call('fork:mods:state', { gameId: String(gameId || '') }),
+    modsConfig: () => call('fork:mods:config'),
+    modsSetConfig: o => call('fork:mods:setConfig', o || {}),
+    modsPickStaging: () => call('fork:mods:pickStaging'),
+    modsPickGameDir: gameId => call('fork:mods:pickGameDir', { gameId: String(gameId || '') }),
+    modsAdd: o => call('fork:mods:add', o || {}),
+    modsToggle: o => call('fork:mods:toggle', o || {}),
+    modsReorder: o => call('fork:mods:reorder', o || {}),
+    modsRemove: o => call('fork:mods:remove', o || {})
   }
 });
