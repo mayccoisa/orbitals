@@ -447,6 +447,15 @@ contextBridge.exposeInMainWorld('boxshelf', {
     manualsGet: gameId => call('fork:manuals:get', { gameId: String(gameId || '') }),
     manualsSetProgress: o => call('fork:manuals:setProgress', o || {}),
     manualsImport: o => call('fork:manuals:import', o || {}),
-    manualsRemove: gameId => call('fork:manuals:remove', { gameId: String(gameId || '') })
+    manualsRemove: gameId => call('fork:manuals:remove', { gameId: String(gameId || '') }),
+    modsState: gameId => call('fork:mods:state', { gameId: String(gameId || '') }),
+    modsConfig: () => call('fork:mods:config'),
+    modsSetConfig: o => call('fork:mods:setConfig', o || {}),
+    modsPickStaging: () => call('fork:mods:pickStaging'),
+    modsPickGameDir: gameId => call('fork:mods:pickGameDir', { gameId: String(gameId || '') }),
+    modsAdd: o => call('fork:mods:add', o || {}),
+    modsToggle: o => call('fork:mods:toggle', o || {}),
+    modsReorder: o => call('fork:mods:reorder', o || {}),
+    modsRemove: o => call('fork:mods:remove', o || {})
   }
 });

@@ -21,6 +21,7 @@ const news = require('./news');
 const saveVault = require('./savevault');
 const { createCollectionsManager } = require('./collections');
 const { createGameManualsManager } = require('./game-manuals');
+const { createModsManager } = require('./mods');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
@@ -102,6 +103,7 @@ let repackHub = null;
 let consoleBoot = null;
 let collections = null;
 let gameManuals = null;
+let mods = null;
 let achievements = null;
 let achievementToast = null;
 let notifications = null;
@@ -1482,6 +1484,27 @@ function registerIpc() {
     return gameManuals.importLocal({ gameId: str(p.gameId, 256), mode: str(p.mode, 16) });
   });
   handle('fork:manuals:remove', o => gameManuals.removeLocal(str(obj(o).gameId, 256)));
+  handle('fork:mods:state', o => mods.getState(str(obj(o).gameId, 256)));
+  handle('fork:mods:config', () => mods.getConfig());
+  handle('fork:mods:setConfig', o => mods.setConfig({ stagingDir: str(obj(o).stagingDir, 1000) }));
+  handle('fork:mods:pickStaging', () => mods.pickStagingDir());
+  handle('fork:mods:pickGameDir', o => mods.pickGameDir({ gameId: str(obj(o).gameId, 256) }));
+  handle('fork:mods:add', o => {
+    const p = obj(o);
+    return mods.addMod({ gameId: str(p.gameId, 256), mode: str(p.mode, 16), name: str(p.name, 80), targetSubdir: str(p.targetSubdir, 120) });
+  });
+  handle('fork:mods:toggle', o => {
+    const p = obj(o);
+    return mods.toggleMod({ gameId: str(p.gameId, 256), modId: str(p.modId, 80), enabled: typeof p.enabled === 'boolean' ? p.enabled : undefined });
+  });
+  handle('fork:mods:reorder', o => {
+    const p = obj(o);
+    return mods.reorderMod({ gameId: str(p.gameId, 256), modId: str(p.modId, 80), direction: str(p.direction, 12) });
+  });
+  handle('fork:mods:remove', o => {
+    const p = obj(o);
+    return mods.removeMod({ gameId: str(p.gameId, 256), modId: str(p.modId, 80) });
+  });
 }
 
 // folders open in Explorer; a file is shown selected (never launched)
@@ -1743,6 +1766,58 @@ function init(d) {
     onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
     notify: recompNotify
   });
+  const resolveGameInstallDir = async gameId => {
+    const id = String(gameId || '').trim();
+    const rawId = id.replace(/^pc:/i, '');
+    if (localLib) {
+      const loc = localLib.getShelfEntries().find(g => g.id === id || g.id === rawId);
+      if (loc && loc.dir) return loc.dir;
+    }
+    const rList = [...(recomp ? recomp.entries() : []), ...(recompManual ? recompManual.entries() : [])];
+    const rc = rList.find(g => g.id === id || g.id === rawId);
+    if (rc && (rc.dir || rc.exe)) return rc.dir || path.dirname(rc.exe);
+    if (d.pcgames && d.pcgames.byId) {
+      const pg = d.pcgames.byId(rawId) || d.pcgames.byId(id);
+      if (pg && (pg.dir || pg.exe)) return pg.dir || path.dirname(pg.exe);
+    }
+    const sm = /^steam[-_:](\d+)$/i.exec(rawId);
+    if (sm) {
+      const appid = sm[1];
+      const cfg = d.getCfg ? d.getCfg() : null;
+      const sp = (d.getSteamPath && d.getSteamPath()) || (cfg && cfg.steam && cfg.steam.path) || '';
+      const steam = require('../steam');
+      const vdf = require('../vdf');
+      const rootDir = steam.steamRoot(sp);
+      if (rootDir) {
+        const libs = await steam.probeLibraries(rootDir, { log: d.log, timeout: 4000 });
+        for (const lib of libs) {
+          const acf = path.join(lib, 'steamapps', `appmanifest_${appid}.acf`);
+          try {
+            const txt = await fsp.readFile(acf, 'utf8');
+            const parsed = vdf.parse(txt.replace(/^\uFEFF/, ''));
+            const installdir = parsed && vdf.get(parsed, 'AppState', 'installdir');
+            if (installdir) return path.join(lib, 'steamapps', 'common', String(installdir));
+          } catch (e) { logf('mods acf read:', e.message); }
+        }
+      }
+    }
+    return '';
+  };
+  mods = createModsManager({
+    dataDir,
+    getGameDir: resolveGameInstallDir,
+    isGameRunning: () => !!(sessionActive || (d.isGameRunning && d.isGameRunning())),
+    isOwner: async () => {
+      if (!profiles) return true;
+      if (profiles.load) await profiles.load();
+      const aid = profiles.activeId();
+      return !aid || aid === 'p1';
+    },
+    openDialog: d.openDialog,
+    getWin: d.getWin,
+    extractZip: require('./auto-updater').extractZipSafe,
+    log: d.log
+  });
   store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
   guide = createSystemGuideManager({ dataDir, log: d.log });
   guide.prewarm();
@@ -1869,7 +1944,7 @@ function init(d) {
   });
   d.invalidateRoots();
   for (const [name, mgr] of [['achievements', achievements], ['captures', captures], ['store', store], ['guide', guide],
-    ['hubSync', hubSync], ['collections', collections], ['gameManuals', gameManuals], ['localLib', localLib], ['steamDownloads', steamDownloads],
+    ['hubSync', hubSync], ['collections', collections], ['gameManuals', gameManuals], ['mods', mods], ['localLib', localLib], ['steamDownloads', steamDownloads],
     ['musicHub', musicHub], ['discordHub', discordHub], ['notifications', notifications], ['autoArt', autoArt]]) trackManager(name, mgr);
   registerIpc();
 }
