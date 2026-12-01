@@ -17,7 +17,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 |---|---|---|---|---|
 | `pad-lateral-abre` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | nenhuma | layout ativo; hub aberto | |
 | `pad-lateral-guia` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | Home (Guia) | Guia aberto | |
-| `pad-lateral-tema-ida-volta` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `FORK_HUB.toggleTheme()` | volta ao Padrão; mesmo layout; hub reaberto | Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. |
+| `pad-lateral-tema-ida-volta` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `(() => { const b = document.querySelecto…` | volta ao Padrão; mesmo layout; hub reaberto | Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. Desde a 1.16 a ida para o Desktop pede confirmação; o caso aperta Ir para o Desktop (dono, 01/12/2026). |
 
 ### Menu lateral · Hub com camada
 

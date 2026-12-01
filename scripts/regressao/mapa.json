@@ -1172,6 +1172,10 @@
         },
         {
           "js": "FORK_HUB.toggleTheme()",
+          "pausa": 600
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fk-mode-confirm [data-mc=\"go\"]'); if (b) b.click(); return !!b; })()",
           "pausa": 1500
         }
       ],
@@ -1192,7 +1196,7 @@
           "igual": true
         }
       ],
-      "observacao": "Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar."
+      "observacao": "Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. Desde a 1.16 a ida para o Desktop pede confirmação; o caso aperta Ir para o Desktop (dono, 01/12/2026)."
     },
     {
       "tema": "padrao",

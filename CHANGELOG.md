@@ -2,6 +2,26 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.16.0] · 2026-12-01
+
+### Capas 3D na Biblioteca, biblioteca grande sem travar e a primeira configuração completa
+- **Capas 3D na Biblioteca:** no Console, o **Y** na Biblioteca troca a grade por uma fileira de caixas em 3D, com a do meio de frente. As barras de cima e de baixo continuam iguais. **Y** de novo volta para a grade, no mesmo jogo. Dá para desligar em **Configurações › Exibição › Capas 3D na Biblioteca**. A Prateleira 3D antiga saiu do Modo Desktop.
+- **Biblioteca grande sem travar:** a grade de jogos agora desenha só o que está na tela. Com 3000 jogos, ela abre em cerca de 0,3 s (antes 1,3 s), e o controle anda sem engasgar. Vale também para uma coleção grande, para o Cofre de saves e para a lista de desejos da Loja, que agora mostra todos os jogos, e não só os primeiros 123.
+- **Primeira configuração completa:**
+  - **Emuladores:** o Orbitals baixa e configura os emuladores que faltam (PCSX2, RPCS3, shadPS4, PPSSPP, Cemu, Dolphin, xemu, Xenia, Azahar, Eden e RetroArch), sempre do site ou do GitHub oficial de cada um.
+  - **Recompilações:** ajuda a achar ou baixar o RecompLauncher.
+  - **Funcionalidades:** liga o backup automático de saves, as conquistas com aviso, a captura automática, o status no Discord e o desempenho durante o jogo.
+  - **Iniciar como console:** oferece a opção, desligada, e pergunta antes de ligar.
+  - **Refazer configuração inicial:** em Configurações, refaz tudo, com o que já estava preenchido.
+- **Modo Desktop com confirmação:** escolher **Modo Desktop** no Guia agora pergunta antes. Ao confirmar, o Windows volta inteiro, com a Área de Trabalho e a barra de tarefas, mesmo se o PC abriu direto no Orbitals.
+- **Guia mais limpo:** **Ver perfil** e **Trocar conta** saíram do Início do Guia e ficam numa aba **Perfil**, a última.
+
+### Também nesta versão
+- **Contorno de seleção só na capa:** navegando na Biblioteca, o contorno branco fica em volta da capa, e não mais do nome, das horas e das conquistas.
+- **Conquistas de um jogo:** no Perfil, o detalhe de um jogo mostra **Mostrar mais** quando ele tem mais de 40 conquistas.
+- **Perfil pelo controle:** a seta para baixo numa aba do Perfil (Conquistas, Capturas, Cofre…) agora entra no conteúdo da aba.
+- **Galeria de capturas mais leve:** a pasta de prints é lida menos vezes enquanto você passa as páginas.
+
 ## [1.15.0] · 2026-11-30
 
 ### Cada conta com suas horas, Modo Desktop em janela e uma primeira configuração nova
