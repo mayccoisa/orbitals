@@ -301,6 +301,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     collectionsPickCover: id => call('fork:collections:pickCover', { id: String(id || '') }),
     collectionsClearCover: id => call('fork:collections:clearCover', { id: String(id || '') }),
     collectionsToggleGame: (id, gameId) => call('fork:collections:toggleGame', { id: String(id || ''), gameId: String(gameId || '') }),
+    collectionsDismissSuggestion: key => call('fork:collections:dismissSuggestion', { key: String(key || '') }),
     saveVaultList: o => call('fork:savevault:list', o || {}),
     saveVaultPickAndRegister: o => call('fork:savevault:pickAndRegister', o || {}),
     saveVaultAutoAllDetected: () => call('fork:savevault:autoAllDetected'),

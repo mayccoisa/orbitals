@@ -25,13 +25,33 @@
   const DEFAULT_PRESETS = [
     { key: 'fighting', name: 'Jogos de luta', kind: 'genre', kindLabel: 'Gênero', description: 'Combates arcade, torneios 2D e arenas 3D mano a mano.', cardBg: 'linear-gradient(155deg, #7f1d1d 0%, #1c1917 65%, #0d0e11 100%)', presetArt: 'fork/collections/presets/fighting.jpg' },
     { key: 'rpg', name: 'RPGs', kind: 'genre', kindLabel: 'Gênero', description: 'Mundos vastos, progressão de personagem, narrativas densas e combates táticos.', cardBg: 'linear-gradient(155deg, #312e81 0%, #1e1b4b 60%, #0d0e11 100%)', presetArt: 'fork/collections/presets/rpg.jpg' },
-    { key: 'racing', name: 'Corridas', kind: 'genre', kindLabel: 'Gênero', description: 'Velocidade máxima em circuitos, ralis, ruas noturnas e karts.', cardBg: 'linear-gradient(155deg, #0f766e 0%, #0f172a 60%, #0d0e11 100%)', presetArt: 'fork/collections/presets/racing.jpg' },
-    { key: 'resident-evil', name: 'Resident Evil', kind: 'franchise', kindLabel: 'Franquia', description: 'A franquia clássica de survival horror: mansões, Raccoon City e pesadelos biológicos.', cardBg: 'linear-gradient(155deg, #7f1d1d 0%, #271217 58%, #0d0e11 100%)', presetArt: 'fork/collections/presets/resident-evil.jpg' }
+    { key: 'racing', name: 'Corridas', kind: 'genre', kindLabel: 'Gênero', description: 'Velocidade máxima em circuitos, ralis, ruas noturnas e karts.', cardBg: 'linear-gradient(155deg, #0f766e 0%, #0f172a 60%, #0d0e11 100%)', presetArt: '' },
+    { key: 'resident-evil', name: 'Resident Evil', kind: 'franchise', kindLabel: 'Franquia', description: 'A franquia clássica de survival horror: mansões, Raccoon City e pesadelos biológicos.', cardBg: 'linear-gradient(155deg, #7f1d1d 0%, #271217 58%, #0d0e11 100%)', presetArt: '' },
+    { key: 'action-adventure', name: 'Ação e Aventura', kind: 'genre', kindLabel: 'Gênero', description: 'Jornadas cinematográficas, exploração de ruínas e combates épicos.', cardBg: 'linear-gradient(155deg, #92400e 0%, #1c1917 62%, #0d0e11 100%)', presetArt: 'fork/collections/presets/action-adventure.jpg' },
+    { key: 'platformer', name: 'Plataforma', kind: 'genre', kindLabel: 'Gênero', description: 'Saltos precisos, mundos criativos e clássicos 2D e 3D.', cardBg: 'linear-gradient(155deg, #1d4ed8 0%, #172554 62%, #0d0e11 100%)', presetArt: '' },
+    { key: 'horror', name: 'Terror', kind: 'genre', kindLabel: 'Gênero', description: 'Atmosfera opressiva, mistérios sombrios e sobrevivência no limite.', cardBg: 'linear-gradient(155deg, #4c1d95 0%, #18181b 64%, #0d0e11 100%)', presetArt: '' },
+    { key: 'shooter', name: 'Tiro e Ação Tática', kind: 'genre', kindLabel: 'Gênero', description: 'Ação em primeira e terceira pessoa, tiroteios intensos e ficção militar.', cardBg: 'linear-gradient(155deg, #0e7490 0%, #0f172a 64%, #0d0e11 100%)', presetArt: '' }
   ];
 
   let st = null;
   let editorLayer = null;
   let ed = null;
+  let cachedList = null;
+  let refreshTimer = null;
+
+  function syncCache() {
+    if (st) cachedList = { collections: st.collections, suggestions: st.suggestions, presets: st.presets };
+  }
+
+  function ensureLookup() {
+    if (!st) return { map: new Map(), list: [] };
+    if (!st.gameMap || !st.gameList) {
+      const built = buildGameLookup(st.platforms);
+      st.gameMap = built.map;
+      st.gameList = built.list;
+    }
+    return { map: st.gameMap, list: st.gameList };
+  }
 
   function realArtOf(g) {
     if (!g) return '';
@@ -112,9 +132,19 @@
     if (col.coverUrl) {
       artHtml = `<img class="fkcol-cover-img${coverFitCls}" src="${esc(col.coverUrl)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`;
     } else {
-      const arts = (entries || []).map(e => realArtOf(e.game)).filter(Boolean).slice(0, 4);
+      const arts = [];
+      for (const e of entries || []) {
+        const u = realArtOf(e && e.game ? e.game : e);
+        if (u && !arts.includes(u)) arts.push(u);
+        if (arts.length >= 3) break;
+      }
       if (arts.length) {
-        artHtml = `<span class="fkcol-mosaic" aria-hidden="true">${arts.map(u => `<span class="fkcol-mosaic-cell"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></span>`).join('')}</span>`;
+        const fan = arts.length === 1
+          ? [arts[0]]
+          : arts.length === 2
+            ? [arts[1], arts[0]]
+            : [arts[1], arts[0], arts[2]];
+        artHtml = `<span class="fkcol-fan is-n${fan.length}" aria-hidden="true">${fan.map((u, idx) => `<span class="fkcol-fan-c c${idx}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async" onerror="this.parentElement.remove()"></span>`).join('')}</span>`;
       } else {
         artHtml = `<span class="fkcol-fallback-ico" aria-hidden="true">${ico('collections')}</span>`;
       }
@@ -124,25 +154,59 @@
     return `<span class="fkcol-cover" style="background:${esc(col.cardBg || 'linear-gradient(155deg, #1f2937 0%, #111318 100%)')}">${artHtml}<span class="fkcol-cover-scrim" aria-hidden="true"></span>${showBadges ? `<span class="fkcol-kind-pill">${esc(kindLabel)}</span><span class="fkl-plat-count">${ico('game')}${count}</span>` : ''}</span>`;
   }
 
+  function renderSuggestionsHtml(gameMap) {
+    const sugs = (st && Array.isArray(st.suggestions)) ? st.suggestions : [];
+    if (!sugs.length) return '';
+    const cards = sugs.map(s => {
+      const entries = (s.gameIds || []).map(id => gameMap.get(id)).filter(Boolean);
+      const count = entries.length || (s.gameIds ? s.gameIds.length : 0);
+      return `<article class="fkcol-sug-card" aria-label="${esc(s.name)}">
+        <div class="fkcol-sug-art">${renderCoverVisual({ ...s, gameIds: s.gameIds }, entries, true)}</div>
+        <div class="fkcol-sug-body">
+          <p class="fkcol-sug-name">${esc(s.name)}</p>
+          <p class="fkcol-sug-desc">${esc(s.description || `${count} jogos detectados na biblioteca.`)}</p>
+          <div class="fkcol-sug-acts">
+            <button type="button" class="fkcol-btn-primary fkcol-sug-btn" data-col-apply="${esc(s.key)}" data-fx data-fx-group="content" data-fx-id="col-apply-${esc(s.key)}" data-fx-hints="ok:Criar coleção;ltrt:Aba;back:Barra">Aplicar</button>
+            <button type="button" class="fkcol-btn-ghost fkcol-sug-btn" data-col-dismiss="${esc(s.key)}" data-fx data-fx-group="content" data-fx-id="col-dis-${esc(s.key)}" data-fx-hints="ok:Dispensar sugestão;ltrt:Aba;back:Barra">Ignorar</button>
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+    return `
+      <section class="fkcol-sug-sec" aria-label="Sugestões para sua biblioteca">
+        <div class="fkcol-sug-head">
+          <h2 class="fkcol-sug-title">Sugestões para sua biblioteca</h2>
+          <span class="fkcol-sug-sub">Franquias e gêneros encontrados automaticamente nos seus jogos. Aplique em 1 clique.</span>
+        </div>
+        <div class="fkcol-sug-grid">${cards}</div>
+      </section>`;
+  }
+
   function renderOverviewHtml(tabsBar) {
+    if (st && !cachedList && !st.loading) {
+      if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+      refresh();
+    }
+    const { map } = ensureLookup();
     const cols = st.collections || [];
+    const sugsHtml = renderSuggestionsHtml(map);
     const toolbar = `
       <div class="fkcol-bar">
         <div class="fkcol-bar-copy">
           <p class="fkcol-bar-title">Suas coleções de jogos</p>
-          <p class="fkcol-bar-sub">Crie coleções por gênero, franquia ou estilo com capas customizadas 1:1</p>
+          <p class="fkcol-bar-sub">Agrupe franquias e gêneros com detecção automática ou crie coleções personalizadas</p>
         </div>
-        <button type="button" class="fkcol-btn-primary" data-col-new data-fx data-fx-group="content" data-fx-id="col-new"${!cols.length ? ' data-fx-default' : ''} data-fx-hints="ok:Criar coleção;ltrt:Aba;back:Ir para a barra">
+        <button type="button" class="fkcol-btn-primary" data-col-new data-fx data-fx-group="content" data-fx-id="col-new"${!cols.length && !sugsHtml ? ' data-fx-default' : ''} data-fx-hints="ok:Criar coleção;ltrt:Aba;back:Ir para a barra">
           <span>+ Nova coleção</span>
         </button>
       </div>`;
 
-    if (!cols.length) {
+    if (!cols.length && !sugsHtml) {
       return `${tabsBar}${toolbar}${emptyUi({ icon: 'library', title: 'Nenhuma coleção ainda', text: 'Selecione Nova coleção para começar ou escolha um modelo pronto.' }, '<p class="fkl-lead">Nenhuma coleção criada ainda. Selecione Nova coleção para começar ou escolha um modelo pronto.</p>')}`;
     }
 
     const cards = cols.map((col, idx) => {
-      const entries = resolveCollectionGames(col, st.gameMap);
+      const entries = resolveCollectionGames(col, map);
       const count = entries.length;
       return `<button type="button" class="fkcol-card" role="listitem" data-col-id="${esc(col.id)}"
         data-fx data-fx-group="content" data-fx-id="col-${esc(col.id)}"${idx === 0 ? ' data-fx-default' : ''}
@@ -156,27 +220,39 @@
       </button>`;
     }).join('');
 
-    return `${tabsBar}${toolbar}<div class="fkcol-grid" role="list" aria-label="Coleções">${cards}</div>`;
+    const gridHtml = cols.length ? `<div class="fkcol-grid" role="list" aria-label="Coleções">${cards}</div>` : '';
+    return `${tabsBar}${toolbar}${sugsHtml}${gridHtml}`;
   }
 
   function renderDetailHtml(tabsBar) {
+    if (st && !cachedList && !st.loading) {
+      if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+      refresh();
+    }
     const col = (st.collections || []).find(c => c.id === st.activeColId);
     if (!col) {
       st.activeColId = '';
       return tabsBar ? renderOverviewHtml(tabsBar) : '';
     }
-    const entries = resolveCollectionGames(col, st.gameMap);
+    const { map } = ensureLookup();
+    const entries = resolveCollectionGames(col, map);
     st.detailEntries = entries;
     const stats = (st.ctx && st.ctx.getGameStats && st.ctx.getGameStats()) || {};
+    const totalSec = entries.reduce((acc, e) => acc + (Number(stats[e.game.id] && stats[e.game.id].totalSec) || 0), 0);
+    const totalHoursTxt = fmtHours(totalSec);
     const kindLabel = col.kind === 'franchise' ? 'Coleção por franquia' : col.kind === 'genre' ? 'Coleção por gênero' : 'Coleção personalizada';
+    const heroBgUrl = col.coverUrl || (entries[0] && realArtOf(entries[0].game)) || '';
 
     const hero = `
       <div class="fkcol-hero">
+        ${heroBgUrl ? `<img class="fkcol-hero-bg" src="${esc(heroBgUrl)}" alt="" aria-hidden="true">` : ''}
+        <div class="fkcol-hero-scrim" aria-hidden="true"></div>
         <div class="fkcol-hero-art">${renderCoverVisual(col, entries, false)}</div>
         <div class="fkcol-hero-copy">
           <div class="fkcol-hero-badges">
             <span class="fkcol-hero-badge">${esc(kindLabel)}</span>
             <span class="fkcol-hero-badge">${ico('game')}${entries.length}</span>
+            ${totalHoursTxt ? `<span class="fkcol-hero-badge">${ico('clock')}${esc(totalHoursTxt)}</span>` : ''}
           </div>
           <h1 class="fkl-title">${esc(col.name)}</h1>
           ${col.description ? `<p class="fkcol-hero-desc">${esc(col.description)}</p>` : ''}
@@ -243,6 +319,53 @@
     if (newBtn) newBtn.addEventListener('click', () => openEditor(null));
     wrap.querySelectorAll('[data-col-id]').forEach(btn => {
       btn.addEventListener('click', () => openCollection(btn.getAttribute('data-col-id')));
+    });
+    const syncAndRender = res => {
+      if (!st || !res) return;
+      if (Array.isArray(res.collections)) st.collections = res.collections;
+      if (Array.isArray(res.suggestions)) st.suggestions = res.suggestions;
+      syncCache();
+      if (st.onRender) st.onRender();
+      if (st.engine) st.engine.enterGroup('content');
+    };
+    wrap.querySelectorAll('[data-col-apply]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const key = btn.getAttribute('data-col-apply');
+        const sug = (st && st.suggestions || []).find(s => s.key === key);
+        const api = forkApi();
+        if (!sug || !api || !api.collectionsSave) return;
+        btn.disabled = true;
+        try {
+          const res = await api.collectionsSave({
+            name: sug.name,
+            kind: sug.kind,
+            presetKey: sug.presetKey || '',
+            description: sug.description || '',
+            cardBg: sug.cardBg || '',
+            coverFit: sug.coverFit || 'cover',
+            gameIds: sug.gameIds || []
+          });
+          syncAndRender(res);
+        } catch (err) {
+          btn.disabled = false;
+          console.warn('[fork:console-collections] aplicar sugestão:', err && err.message);
+        }
+      });
+    });
+    wrap.querySelectorAll('[data-col-dismiss]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const key = btn.getAttribute('data-col-dismiss');
+        const api = forkApi();
+        if (!key || !api || !api.collectionsDismissSuggestion) return;
+        btn.disabled = true;
+        try {
+          const res = await api.collectionsDismissSuggestion(key);
+          syncAndRender(res);
+        } catch (err) {
+          btn.disabled = false;
+          console.warn('[fork:console-collections] ignorar sugestão:', err && err.message);
+        }
+      });
     });
   }
 
@@ -391,7 +514,7 @@
               <div class="fkcol-presets">
                 ${presets.map(p => `<button type="button" class="fkcol-preset${ed.presetKey === p.key ? ' sel' : ''}" data-ed-preset="${esc(p.key)}"
                   data-fx data-fx-group="col-ed-form" data-fx-id="ed-pre-${esc(p.key)}" data-fx-hints="ok:Aplicar modelo">
-                  <span class="fkcol-preset-img"><img src="${esc(p.presetArt)}" alt="" loading="lazy"></span>
+                  <span class="fkcol-preset-img">${p.presetArt ? `<img src="${esc(p.presetArt)}" alt="" loading="lazy">` : `<span class="fkcol-preset-ph" style="background:${esc(p.cardBg)}">${ico('collections')}</span>`}</span>
                   <span class="fkcol-preset-name">${esc(p.name)}</span>
                 </button>`).join('')}
               </div>
@@ -545,6 +668,8 @@
       if (api && api.collectionsDelete) {
         const res = await api.collectionsDelete(ed.id);
         if (res && res.collections) st.collections = res.collections;
+        if (res && Array.isArray(res.suggestions)) st.suggestions = res.suggestions;
+        syncCache();
       } else {
         st.collections = st.collections.filter(c => c.id !== ed.id);
       }
@@ -579,6 +704,8 @@
       if (api && api.collectionsSave) {
         const res = await api.collectionsSave(payload);
         if (res && res.collections) st.collections = res.collections;
+        if (res && Array.isArray(res.suggestions)) st.suggestions = res.suggestions;
+        syncCache();
         if (st.activeColId && res.collection) st.activeColId = res.collection.id;
       }
       closeEditor();
@@ -593,6 +720,7 @@
 
   function openEditor(colOrNull, focusGames = false) {
     if (!st || !st.host || !st.engine) return;
+    ensureLookup();
     const shell = st.host.closest('.fkc') || st.host;
     if (!editorLayer || !editorLayer.isConnected) {
       editorLayer = document.createElement('div');
@@ -629,63 +757,65 @@
   }
 
   async function refresh() {
-    if (!st) return;
+    if (!st || st.loading) return;
     const token = st.token;
     const api = forkApi();
     if (!api || !api.collectionsList) {
       st.presets = DEFAULT_PRESETS;
-      if (!st.collections.length) {
-        st.collections = DEFAULT_PRESETS.map(p => ({
-          id: p.key,
-          name: p.name,
-          kind: p.kind,
-          kindLabel: p.kindLabel,
-          presetKey: p.key,
-          description: p.description,
-          cardBg: p.cardBg,
-          coverFit: 'cover',
-          coverUrl: p.presetArt,
-          hasCustomCover: false,
-          gameIds: suggestByPresetOrName(st.gameList, p.key, p.name)
-        }));
-      }
       if (st.onRender) st.onRender();
       return;
     }
+    st.loading = true;
     try {
       const res = await api.collectionsList();
       if (!st || st.token !== token) return;
       st.collections = (res && Array.isArray(res.collections)) ? res.collections : [];
+      st.suggestions = (res && Array.isArray(res.suggestions)) ? res.suggestions : [];
       st.presets = (res && Array.isArray(res.presets) && res.presets.length) ? res.presets : DEFAULT_PRESETS;
+      syncCache();
       if (st.onRender) st.onRender();
     } catch (err) {
       console.warn('[fork:console-collections] falha ao carregar coleções:', err && err.message);
+    } finally {
+      if (st && st.token === token) st.loading = false;
     }
   }
 
   function setup({ host, ctx, engine, platforms, onRender }) {
-    const { map, list } = buildGameLookup(platforms);
     if (!st) {
+      if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
       st = {
         host, ctx, engine, platforms, onRender,
-        gameMap: map, gameList: list,
-        collections: [], presets: DEFAULT_PRESETS,
-        activeColId: '', detailEntries: [], io: null, token: {}
+        gameMap: null, gameList: null,
+        collections: cachedList ? cachedList.collections : [],
+        suggestions: cachedList ? cachedList.suggestions : [],
+        presets: (cachedList && cachedList.presets) || DEFAULT_PRESETS,
+        activeColId: '', detailEntries: [], io: null, loading: false, token: {}
       };
-      refresh();
+      const api = forkApi();
+      if (!cachedList && api && api.collectionsList) {
+        const token = st.token;
+        refreshTimer = setTimeout(() => {
+          refreshTimer = null;
+          if (st && st.token === token) refresh();
+        }, 500);
+      }
     } else {
       st.host = host;
       st.ctx = ctx;
       st.engine = engine;
-      st.platforms = platforms;
+      if (st.platforms !== platforms) {
+        st.platforms = platforms;
+        st.gameMap = null;
+        st.gameList = null;
+      }
       st.onRender = onRender;
-      st.gameMap = map;
-      st.gameList = list;
     }
     return st;
   }
 
   function unmount() {
+    if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
     if (isEditorOpen()) closeEditor();
     if (st && st.io) { st.io.disconnect(); st.io = null; }
     if (st && st.cvg) { st.cvg.destroy(); st.cvg = null; }

@@ -11,8 +11,11 @@ const path = require('node:path');
 const {
   COLLECTION_PRESETS,
   suggestGamesForPreset,
+  extractFranchiseRoot,
+  discoverSuggestedCollections,
   createCollectionsManager
 } = require('../../main/fork/collections');
+const consoleCollections = require('../../renderer/fork/theme/console-collections');
 
 function sampleShelves() {
   return [
@@ -51,7 +54,7 @@ function sampleShelves() {
 test('collections: presets obrigatórios e sugestão automática por gênero e franquia', () => {
   assert.deepEqual(
     COLLECTION_PRESETS.map(p => p.name),
-    ['Jogos de luta', 'RPGs', 'Corridas', 'Resident Evil']
+    ['Jogos de luta', 'RPGs', 'Corridas', 'Resident Evil', 'Ação e Aventura', 'Plataforma', 'Terror', 'Tiro e Ação Tática']
   );
   const shelves = sampleShelves();
   assert.deepEqual(suggestGamesForPreset('fighting', shelves), ['pc:sf6', 'pc:tekken8', 'ps2:kof']);
@@ -145,4 +148,88 @@ test('collections: salvar, alternar jogos, copiar capa customizada para artDir e
   } finally {
     await fsp.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('collections: extractFranchiseRoot e discoverSuggestedCollections agrupam franquias (2+) e gêneros (3+) e respeitam ignoradas', async () => {
+  assert.equal(extractFranchiseRoot('Resident Evil 4 Remake (USA)'), 'Resident Evil');
+  assert.equal(extractFranchiseRoot('Final Fantasy VII: Rebirth'), 'Final Fantasy');
+  assert.equal(extractFranchiseRoot('Dark'), '');
+
+  const shelves = [
+    {
+      id: 'pc',
+      name: 'PC',
+      games: [
+        { id: 'pc:ff7', title: 'Final Fantasy VII Remake', art: { front: 'bsfile://ff7.jpg' }, info: { genres: 'RPG' } },
+        { id: 'pc:ff16', title: 'Final Fantasy XVI', art: { front: 'bsfile://ff16.jpg' }, info: { genres: 'RPG' } },
+        { id: 'pc:re2', title: 'Resident Evil 2 Remake', art: { front: 'bsfile://re2.jpg' }, info: { genres: 'Survival Horror' } },
+        { id: 'pc:re4', title: 'Resident Evil 4', art: { front: 'bsfile://re4.jpg' }, info: { genres: 'Survival Horror' } },
+        { id: 'pc:sh2', title: 'Silent Hill 2', info: { genres: 'Horror' } },
+        { id: 'pc:halo1', title: 'Halo Infinite', info: { genres: 'Shooter' } },
+        { id: 'pc:doom', title: 'DOOM Eternal', info: { genres: 'FPS' } },
+        { id: 'pc:cod', title: 'Call of Duty: Black Ops 6', info: { genres: 'FPS' } }
+      ]
+    }
+  ];
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-col-sug-'));
+  try {
+    const mgr = createCollectionsManager({ dataDir: dir, fileUrl: p => p, invalidateRoots: () => {}, log: () => {} });
+    const list1 = await mgr.list({ shelves });
+    const sugKeys = list1.suggestions.map(s => s.key);
+    assert.ok(sugKeys.includes('franchise:final-fantasy'), 'deve sugerir franquia Final Fantasy (2 jogos)');
+    assert.ok(sugKeys.includes('preset:shooter'), 'deve sugerir gênero Tiro e Ação Tática (3 jogos)');
+    assert.ok(!sugKeys.includes('preset:resident-evil'), 'não sugere Resident Evil pois já veio no seed');
+
+    // Dispensar Final Fantasy persiste entre instâncias
+    const dis = await mgr.dismissSuggestion({ key: 'franchise:final-fantasy', shelves });
+    assert.equal(dis.ok, true);
+    assert.ok(!dis.suggestions.some(s => s.key === 'franchise:final-fantasy'));
+
+    const mgr2 = createCollectionsManager({ dataDir: dir, fileUrl: p => p, invalidateRoots: () => {}, log: () => {} });
+    const list2 = await mgr2.list({ shelves });
+    assert.ok(!list2.suggestions.some(s => s.key === 'franchise:final-fantasy'));
+
+    // Standalone discoverSuggestedCollections quando todas estão vazias
+    const freshSugs = discoverSuggestedCollections(shelves, [], []);
+    assert.ok(freshSugs.some(s => s.key === 'preset:resident-evil' && s.gameIds.length === 2));
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('console-collections: setup é preguiçoso e renderHtml gera leque (.fkcol-fan) e faixa de sugestões', () => {
+  const platforms = [
+    {
+      id: 'pc',
+      name: 'PC',
+      games: [
+        { id: 'g1', title: 'Resident Evil 2', art: { front: 'bsfile://re2.jpg' } },
+        { id: 'g2', title: 'Resident Evil 4', art: { front: 'bsfile://re4.jpg' } }
+      ]
+    }
+  ];
+  const st = consoleCollections.setup({
+    host: null,
+    ctx: { getGameStats: () => ({}) },
+    engine: null,
+    platforms,
+    onRender: () => {}
+  });
+  assert.equal(st.gameMap, null, 'setup não pode indexar nem ordenar a biblioteca antes da aba abrir');
+  assert.equal(st.gameList, null);
+
+  st.collections = [
+    { id: 're', name: 'Resident Evil', kind: 'franchise', kindLabel: 'Franquia', cardBg: '#111', coverUrl: '', gameIds: ['g1', 'g2'] }
+  ];
+  st.suggestions = [
+    { key: 'preset:horror', name: 'Terror', kind: 'genre', kindLabel: 'Gênero', description: 'Jogos sombrios.', cardBg: '#211', coverUrl: '', gameIds: ['g1', 'g2'] }
+  ];
+  const html = consoleCollections.renderHtml('<nav></nav>');
+  assert.ok(st.gameMap instanceof Map, 'renderHtml dispara lookup sob demanda');
+  assert.match(html, /fkcol-fan/, 'coleção sem capa dedicada exibe colagem em leque');
+  assert.match(html, /Sugestões para sua biblioteca/, 'faixa de sugestões aparece na aba Coleções');
+  assert.match(html, /data-col-apply="preset:horror"/);
+  assert.match(html, /data-col-dismiss="preset:horror"/);
+  consoleCollections.unmount();
 });

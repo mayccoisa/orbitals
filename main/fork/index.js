@@ -923,6 +923,7 @@ function registerIpc() {
   handle('fork:collections:pickCover', o => collections.pickCover({ id: str(obj(o).id, 64), shelves: curShelves() }));
   handle('fork:collections:clearCover', o => collections.clearCover({ id: str(obj(o).id, 64), shelves: curShelves() }));
   handle('fork:collections:toggleGame', o => collections.toggleGame({ id: str(obj(o).id, 64), gameId: str(obj(o).gameId, 300), shelves: curShelves() }));
+  handle('fork:collections:dismissSuggestion', o => collections.dismissSuggestion({ key: str(obj(o).key, 120), shelves: curShelves() }));
 
   // save vault
   handle('fork:savevault:list', o => vaultList(!!obj(o).force));
