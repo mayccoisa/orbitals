@@ -141,7 +141,16 @@ por baixo (D4/D5) precisam ser combinados com ela antes de mexer no `app.js`.
   boot travado, fica para o dono confirmar.
 - **Não testado:** a fluidez a olho na TV e o som na sala.
 
+## Fatia 3 · fechada sem código (02/12)
+
+- **O que já acontece nos 3 s:** o `FORK_HUB.preloadConsole()` (app.js:4789) já carrega o tema
+  Console durante a abertura. O ganho que sobra é montar o Console ou o "Quem vai jogar?" atrás do
+  splash, o que mexe na ordem do boot, terreno da `feat/boot-fluidez`.
+- **Passado para a boot-fluidez:** a nota foi acrescentada ao fim de `docs/BOOT-FLUIDEZ-PLAN.md`,
+  no worktree dela, a pedido do dono. Ela cobre a duração, os ganchos, a janela [play, play+3000], o
+  main thread ocupado e o controle que não pula a abertura.
+- **Lacuna conhecida:** o controle não pula a abertura, só teclado e clique, como já era antes.
+
 ## Próximo passo
 
-O dono testa o par 1+2 no app (`dev-tema.bat` no worktree, tema Console). Depois, fatia 3: com a
-`feat/boot-fluidez`, decidir o que adiantar durante os 3 s (D5) e medir com a `orcamento-performance`.
+Esta frente entra na release 1.18.0 junto com a `feat/pagina-jogo-desktop`.
