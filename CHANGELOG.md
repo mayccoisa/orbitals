@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.18.0] · 2026-12-02
+
+### Logo novo, abertura fluida, página do jogo no Modo Desktop e Recompilações de cara nova
+- **Logo novo do Orbitals:** o símbolo (os 4 botões, a órbita e o D-pad) foi redesenhado em vetor. Agora fica nítido em qualquer tamanho, do ícone da barra de tarefas à TV. O ícone do app, o atalho e a marca do topo usam o logo novo.
+- **Abertura mais fluida:** em cerca de 3 segundos o próprio logo se monta. As estrelas se juntam, a órbita gira e encaixa, os botões entram pela órbita com efeito de mola, um brilho atravessa a marca e o nome aparece letra a letra. O movimento não engasga mesmo com o app carregando por trás. Qualquer tecla pula a abertura, e o som acompanha o encaixe dos botões.
+- **Página do jogo no Modo Desktop:** clicar num jogo no Modo Desktop agora abre uma página inteira no lugar da janelinha antiga:
+  - capa, arte de fundo, etiquetas de estado e o botão **Jogar** com Favorito e o menu **…**;
+  - abas **Visão geral**, **Conquistas**, **Capturas**, **Dados salvos**, **Mods** e **Manual & encartes**;
+  - na Visão geral, o seu tempo de jogo dos últimos 14 dias e os dados da sua cópia;
+  - **Voltar**, **Esc**, o botão voltar do mouse ou **B** no controle levam de volta para a lista, no mesmo lugar.
+- **Recompilações de cara nova:** o ícone e o card das Recompilações na Biblioteca trocaram o laranja por um cartucho de console que vira circuito, nas cores do Orbitals, sobre um fundo roxo-escuro.
+
 ## [1.17.1] · 2026-12-01
 
 ### Correção na abertura
