@@ -736,6 +736,7 @@
     clampPage,
     stepPage,
     mergeManualSources,
+    openPdfDocument, // [FORK] também usado pela página do jogo do Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN, fatia 3)
     isReaderOpen: () => !!reader,
     isSearchOpen: () => !!searchModal
   };

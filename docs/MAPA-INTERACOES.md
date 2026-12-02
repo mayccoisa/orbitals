@@ -35,7 +35,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `pad-lateral-jogo-abre-pagina` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `(() => { const c = document.querySelecto…` | página do jogo dentro do menu lateral; nenhuma modal aberta; Visão geral com 4 números e 14 barras; abas não feitas desativadas; barras dentro da trilha e com alturas proporcionais | PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal. Desde a fatia 2, Conquistas e Capturas ficam ativas. |
+| `pad-lateral-jogo-abre-pagina` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `(() => { const c = document.querySelecto…` | página do jogo dentro do menu lateral; nenhuma modal aberta; Visão geral com 4 números e 14 barras; as seis abas ativas; barras dentro da trilha e com alturas proporcionais | PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal. Desde a fatia 3 as seis abas ficam ativas. |
 | `pad-lateral-jogo-esc-volta` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | Escape (B) | página fechada; de volta à lista do menu lateral; hub segue aberto | PAGINA-JOGO-DESKTOP-PLAN D3: Esc e B voltam para a lista de origem; o botão Voltar e o botão Voltar do mouse fazem o mesmo. |
 | `pad-lateral-jogo-rb-abas` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | PageDown (RB), PageDown (RB) | RB anda nas abas prontas até Capturas; a seção do menu lateral não mudou | PAGINA-JOGO-DESKTOP-PLAN D5, D10: na página do jogo LB/RB trocam de aba (só as prontas) e não de seção do menu. |
 
@@ -52,6 +52,24 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 |---|---|---|---|---|
 | `pad-lateral-jogo-redesenho-mantem-aba` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…`, preparo por API: `(() => { const m = document.querySelecto…`, preparo por API: `window.__rolagem = document.querySelecto…` | preparo por API: `FORK_LAYOUT_RECOMP_HUB.render()` | segue na aba Conquistas; lista de conquistas na tela; rolagem mantida | Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: o menu lateral redesenha #rcMain sozinho (notícias que chegam); a página volta na mesma aba e na mesma rolagem. Antes da correção voltava à Visão geral do topo. |
 | `pad-lateral-jogo-conquistas-filtro` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | só conquistas bloqueadas na lista; chip Bloqueadas marcado | Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: filtro e ordem vão para o main (achievements.game, páginas de 40, listas-grandes). |
+
+### Menu lateral · Página do jogo · Dados salvos
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-saves-confirma` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | aba Dados salvos com as cópias do Cofre; o primeiro toque em Restaurar só arma a confirmação | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem dois toques; o main guarda cópia antes e manda para a Lixeira. |
+
+### Menu lateral · Página do jogo · Mods
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-mods` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | aba Mods com a pasta do jogo e as ações | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN: mods pelas mesmas pontes do Console (modsState, modsAdd, modsToggle, modsReorder, modsRemove). |
+
+### Menu lateral · Página do jogo · Manual & encartes
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-manual-encartes` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | quatro encartes (capa, contracapa, lombada, mídia); manual com ação (ler ou importar) | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN: encartes da cópia e manual (imagens ou PDF importado) com leitor na camada de páginas. |
 
 ### Hub no topo · Hub
 

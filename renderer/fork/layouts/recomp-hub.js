@@ -1061,6 +1061,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         if (n === 'saves') await ensureVault();
         if (n === 'news' || n === 'home') ensureNews(false);
         render();
+        if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.forget();
       });
     });
 
@@ -1115,6 +1116,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (tabId === 'saves') ensureVault().then(() => render());
     else if (tabId === 'news') { render(); ensureNews(false); }
     else render();
+    if (tabId !== 'game' && window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.forget(); // [FORK] solta o PDF do jogo que saiu
   }
 
   let unsubUpdater = null;
@@ -1141,7 +1143,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function unmount() {
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     if (coverWatch) { coverWatch.stop(); coverWatch = null; }
-    if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.unmount();
+    if (window.FORK_DESKTOP_GAME) { window.FORK_DESKTOP_GAME.unmount(); window.FORK_DESKTOP_GAME.forget(); }
     stopModules();
   }
 

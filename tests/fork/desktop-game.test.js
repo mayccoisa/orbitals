@@ -98,13 +98,13 @@ test('findVaultEntry: pelo id, senão pelo título sem acento; nada quando não 
   assert.equal(R.findVaultEntry(null, { id: 'a' }), null);
 });
 
-test('cycleTab: LB/RB dão a volta só nas abas prontas (D10)', () => {
+test('cycleTab: LB/RB dão a volta nas seis abas (D5), todas prontas desde a fatia 3', () => {
   const ready = R.TABS.filter(t => t.ready).map(t => t.id);
-  assert.deepEqual(ready, ['overview', 'achievements', 'captures']);
+  assert.deepEqual(ready, ['overview', 'achievements', 'captures', 'saves', 'mods', 'manual']);
   assert.equal(R.cycleTab('overview', 1), 'achievements');
-  assert.equal(R.cycleTab('captures', 1), 'overview');
-  assert.equal(R.cycleTab('overview', -1), 'captures');
-  assert.equal(R.cycleTab('saves', 1), 'achievements', 'aba desconhecida conta como a primeira');
+  assert.equal(R.cycleTab('manual', 1), 'overview');
+  assert.equal(R.cycleTab('overview', -1), 'manual');
+  assert.equal(R.cycleTab('nada', 1), 'achievements', 'aba desconhecida conta como a primeira');
 });
 
 test('groupCapturesByDay: Hoje, Ontem e data por extenso, sem quebrar a ordem do visualizador', () => {
@@ -157,6 +157,9 @@ test('carga: página do Desktop só sob demanda pelo manager, nunca na abertura 
   assert.match(mgr, /href: 'fork\/desktop\/desktop-game\.css'/);
   assert.match(mgr, /src: 'fork\/util\/achievement-rules\.js'/);
   assert.doesNotMatch(html, /achievement-rules\.js/, 'regras de conquista também só sob demanda');
+  assert.match(mgr, /src: 'fork\/desktop\/desktop-game-tabs\.js'/);
+  assert.match(mgr, /window\.FORK_CONSOLE_MANUAL \? null : add\('script', \{ src: 'fork\/theme\/console-manual\.js' \}\)/, 'não recarrega o módulo do Console se ele já está na página');
+  assert.match(read('renderer/fork/theme/console-manual.js'), /openPdfDocument, \/\/ \[FORK\]/, 'o Desktop abre PDF pelo mesmo código do Console');
   assert.match(mgr, /activeTheme !== 'console' && activeMode === 'recomp-hub'[^\n]*FORK_LAYOUT_RECOMP_HUB\.openGame/, 'só no Desktop (menu lateral) a página substitui a modal');
   const hub = read('renderer/fork/layouts/recomp-hub.js');
   assert.match(hub, /function openGame\(g, sh\)/);
@@ -173,4 +176,13 @@ test('visual: peso de fonte até 600, sem keydown nem leitura de controle no mó
   assert.doesNotMatch(js, /catch\s*\{\s*\}/);
   assert.doesNotMatch(js, /(back|modal\w*)\.remove\(\)/i, 'camada fecha por _fkClose, nunca remove() direto');
   assert.match(js, /FORK_MODAL\.open\(\{[\s\S]*?className: 'fkd-viewer-back'/, 'visualizador é camada do FORK_MODAL');
+  const tabs = read('renderer/fork/desktop/desktop-game-tabs.js');
+  assert.doesNotMatch(tabs, /addEventListener\(['"]key(down|up)/);
+  assert.doesNotMatch(tabs, /getGamepads/);
+  assert.doesNotMatch(tabs, /catch\s*\{\s*\}/);
+  assert.doesNotMatch(tabs, /readFileSync|statSync|execSync/);
+  // ações destrutivas em dois toques: o primeiro só arma a confirmação
+  assert.match(tabs, /if \(st\.ui\.confirm !== key\) \{ st\.ui\.confirm = key;/);
+  assert.match(tabs, /if \(st\.ui\.confirm !== 'mod:' \+ mid\)/);
+  assert.match(tabs, /if \(st\.ui\.confirm !== 'manual'\)/);
 });

@@ -90,4 +90,18 @@ para o Modo Desktop pelo menu do Guia. Para o agente: `node scripts/checar.mjs -
     é congelada, sem como trocar a resposta no caso).
   - A busca online de manual do Console não entra no Desktop nesta iniciativa.
 
-**Próximo passo:** fatia 3 (Dados salvos, Mods e Manual & encartes).
+- **Fatia 2:** commitada em `90c48a5`.
+- **Fatia 3:** abas Dados salvos, Mods e Manual & encartes, em `renderer/fork/desktop/desktop-game-tabs.js`.
+  - Dados salvos: pasta do save, "Fazer cópia agora", "Abrir pasta", cópia automática, lista de cópias com Restaurar e
+    Excluir em dois toques (o main guarda cópia antes de restaurar e manda a excluída para a Lixeira). Jogo sem save
+    vinculado ganha "Escolher pasta do save".
+  - Mods: pasta do jogo, adicionar arquivo ou pasta, ligar e desligar, subir e descer prioridade, remover em dois toques;
+    conflito pelo `conflictSummary` do Console; só a conta principal muda mods.
+  - Manual & encartes: capa, contracapa, lombada e mídia (abrem na camada de páginas), "Trocar capa", manual de imagens
+    (páginas de 60) ou PDF importado (desenhado página a página com o PDF.js do Console), "Continuar na pág. N" com o
+    progresso salvo, importar PDF ou pasta, remover importado em dois toques.
+  - O visualizador de capturas virou a camada de páginas genérica (`openPager`) que o leitor do manual usa.
+  - `console-manual.js` passou a exportar `openPdfDocument` (uma linha; o Console não muda).
+- **Decisão provisória da fatia 3:** a busca online de manual (acervo) fica só no Console.
+
+**Próximo passo:** fatia 4 (menu "…" próprio com as ações de D7, Jogos Locais abrindo a página, modal antiga apagada).

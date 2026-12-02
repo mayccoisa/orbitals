@@ -34,7 +34,10 @@
     video: I('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><polygon points="10 9 15.5 12 10 15" fill="currentColor" stroke="none"/>'),
     prev: I('<path d="M15 18l-6-6 6-6"/>'),
     next: I('<path d="M9 18l6-6-6-6"/>'),
-    close: I('<path d="M6 6l12 12M18 6L6 18"/>')
+    close: I('<path d="M6 6l12 12M18 6L6 18"/>'),
+    save: I('<path d="M6 3h9l4 4v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4.5A1.5 1.5 0 0 1 6.5 3z"/><path d="M9 3v5h6V3"/><path d="M8.5 13.5h7M8.5 17h4.5"/>'),
+    mods: I('<path d="M14.5 4.5a3 3 0 0 0-3.7 3.7l-6.3 6.3a1.8 1.8 0 0 0 2.5 2.5l6.3-6.3a3 3 0 0 0 3.7-3.7l-1.9 1.9-2.5-.4-.4-2.5z"/><path d="M16 14l4 4"/>'),
+    manual: I('<path d="M12 6c-2.2-1.5-5.2-2-8.5-1.4v14c3.3-.6 6.3-.1 8.5 1.4 2.2-1.5 5.2-2 8.5-1.4v-14C17.2 4 14.2 4.5 12 6z"/><path d="M12 6v14"/>')
   };
   const STRIP_ICON = { time: 'time', last: 'last', ach: 'ach', disk: 'disk' };
   const SOURCE_LABEL = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft Connect', ea: 'EA App', xbox: 'Xbox', battlenet: 'Battle.net', local: 'Jogo local' };
@@ -226,7 +229,18 @@
   function panelHtml() {
     if (st.tab === 'achievements') return achievementsHtml();
     if (st.tab === 'captures') return capturesHtml();
+    if (T() && T().handles(st.tab)) return T().html(st.tab, helpers());
     return overviewHtml();
+  }
+
+  // Abas Dados salvos, Mods e Manual & encartes moram em desktop-game-tabs.js (fatia 3) e recebem este ajudante.
+  const T = () => root.FORK_DESKTOP_GAME_TABS;
+  function helpers() {
+    return {
+      get st() { return st; }, // sempre o da página montada agora (o leitor pode fechar depois de uma remontagem)
+      esc, I, ICONS, emptyHtml, cover: g => coverOf(g, st && st.ctx), forkApi, openPager, drawPanel, scheduleDraw, setVaultEntry, setMods,
+      live: seq => !!(st && st.seq === seq && st.host && st.host.isConnected)
+    };
   }
 
   function hasManual() {
@@ -383,6 +397,7 @@
     panel.querySelectorAll('[data-cap]').forEach(b => { b.dataset.wired = '1'; b.addEventListener('click', () => openViewer(Number(b.dataset.cap) || 0)); });
     const more = panel.querySelector('[data-dg="caps-more"]');
     if (more) more.addEventListener('click', () => loadCaptures(true));
+    if (T() && T().handles(st.tab)) T().wire(st.tab, panel, helpers());
   }
 
   function setTab(id) {
@@ -391,6 +406,7 @@
     st.tab = id;
     if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('tick');
     if (id === 'captures' && (!st.caps || (!st.caps.items.length && !st.caps.loading))) loadCaptures(false);
+    if (T() && T().handles(id)) T().enter(id, helpers());
     drawPanel();
   }
 
@@ -455,24 +471,26 @@
     });
   }
 
-  function openViewer(start) {
-    const items = (st.caps && st.caps.items) || [];
-    if (!items.length || !root.FORK_MODAL) return;
-    let i = Math.max(0, Math.min(items.length - 1, start));
+  // Camada de páginas do FORK_MODAL (visualizador de capturas, leitor do manual): setas e LB/RB viram a página, A aciona
+  // o botão em foco (ou toca/pausa o vídeo), B fecha só ela. render(stage, i) desenha a página e devolve o rótulo.
+  function openPager({ count, start = 0, ariaLabel, render, onChange, onClose }) {
+    if (!count || !root.FORK_MODAL) return null;
+    let i = Math.max(0, Math.min(count - 1, start));
     const back = root.FORK_MODAL.open({
       className: 'fkd-viewer-back',
-      ariaLabel: 'Visualizador de capturas',
+      ariaLabel,
       html: `<div class="fk-modal fkd-viewer">
         <div class="fkd-viewer-stage" data-v="stage"></div>
         <div class="fkd-viewer-bar">
           <span data-v="label"></span>
           <div class="fkd-viewer-btns">
-            ${items.length > 1 ? `<button type="button" class="fkd-sq" data-v="prev" aria-label="Anterior">${ICONS.prev}</button>
+            ${count > 1 ? `<button type="button" class="fkd-sq" data-v="prev" aria-label="Anterior">${ICONS.prev}</button>
             <button type="button" class="fkd-sq" data-v="next" aria-label="Próxima">${ICONS.next}</button>` : ''}
             <button type="button" class="fkd-sq" data-v="close" aria-label="Fechar">${ICONS.close}</button>
           </div>
         </div>
       </div>`,
+      onClose: () => { if (onClose) onClose(i); },
       onAction: act => {
         if (act === 'left' || act === 'lb') { show(i - 1); return true; }
         if (act === 'right' || act === 'rb') { show(i + 1); return true; }
@@ -488,15 +506,12 @@
     });
     function show(n) {
       if (!back.isConnected) return;
-      i = (n + items.length) % items.length;
-      const it = items[i];
-      const stage = back.querySelector('[data-v="stage"]');
-      const url = it.url || it.thumbUrl;
-      stage.innerHTML = it.kind === 'video'
-        ? `<video src="${esc(url)}" controls autoplay playsinline></video>`
-        : `<img src="${esc(url)}" alt="${esc(it.name || 'Captura')}">`;
+      i = (n + count) % count;
       const label = back.querySelector('[data-v="label"]');
-      label.textContent = `${i + 1} de ${items.length}${it.name ? ` · ${it.name}` : ''}`;
+      Promise.resolve(render(back.querySelector('[data-v="stage"]'), i)).then(text => {
+        if (back.isConnected && typeof text === 'string') label.textContent = text;
+      }).catch(e => { console.warn('[fork:desktop-game] página:', e && e.message); label.textContent = 'Não foi possível mostrar esta página.'; });
+      if (onChange) onChange(i);
     }
     const prevBtn = back.querySelector('[data-v="prev"]');
     const nextBtn = back.querySelector('[data-v="next"]');
@@ -504,6 +519,22 @@
     if (nextBtn) nextBtn.addEventListener('click', () => show(i + 1));
     back.querySelector('[data-v="close"]').addEventListener('click', () => back._fkClose());
     show(i);
+    return back;
+  }
+
+  function openViewer(start) {
+    const items = (st.caps && st.caps.items) || [];
+    openPager({
+      count: items.length, start, ariaLabel: 'Visualizador de capturas',
+      render: (stage, i) => {
+        const it = items[i];
+        const url = it.url || it.thumbUrl;
+        stage.innerHTML = it.kind === 'video'
+          ? `<video src="${esc(url)}" controls autoplay playsinline></video>`
+          : `<img src="${esc(url)}" alt="${esc(it.name || 'Captura')}">`;
+        return `${i + 1} de ${items.length}${it.name ? ` · ${it.name}` : ''}`;
+      }
+    });
   }
 
   function toggleFav() {
@@ -540,17 +571,26 @@
     if (api.saveVaultList) {
       api.saveVaultList({ force: false }).then(res => {
         if (!live()) return;
-        const hit = R().findVaultEntry(res, game);
-        st.vault = hit && Array.isArray(hit.snapshots) && hit.snapshots.length ? hit : null; // só conta com cópia de fato
+        setVaultEntry(R().findVaultEntry(res, game));
         scheduleDraw();
-      }).catch(e => { console.warn('[fork:desktop-game] cofre:', e && e.message); if (live()) { st.vault = null; scheduleDraw(); } });
+      }).catch(e => { console.warn('[fork:desktop-game] cofre:', e && e.message); if (live()) { st.vaultEntry = null; st.vault = null; scheduleDraw(); } });
     } else st.vault = null;
-    if (api.manualsGet) api.manualsGet(game.id).then(res => { if (live() && res && res.custom) { st.manual = true; scheduleDraw(); } }).catch(e => console.warn('[fork:desktop-game] manual:', e && e.message));
+    if (api.manualsGet) api.manualsGet(game.id).then(res => { if (live() && res) { st.manualRes = res; if (res.custom) st.manual = true; scheduleDraw(); } }).catch(e => { console.warn('[fork:desktop-game] manual:', e && e.message); if (live()) st.manualRes = {}; });
     if (api.modsState) api.modsState(game.id).then(res => {
       if (!live() || !res) return;
-      st.modsActive = (Array.isArray(res.mods) ? res.mods : []).filter(m => m && m.enabled).length;
-      if (st.modsActive) scheduleDraw();
-    }).catch(e => console.warn('[fork:desktop-game] mods:', e && e.message));
+      setMods(res);
+      scheduleDraw();
+    }).catch(e => { console.warn('[fork:desktop-game] mods:', e && e.message); if (live()) { st.mods = { ok: false, isOwner: false, gameDir: '', mods: [], error: e && e.message ? e.message : 'Não foi possível ler os mods.' }; scheduleDraw(); } });
+  }
+
+  // Cofre: a entrada inteira fica para a aba Dados salvos; "pronto" (etiqueta e check) só com cópia de fato.
+  function setVaultEntry(hit) {
+    st.vaultEntry = hit || null;
+    st.vault = hit && Array.isArray(hit.snapshots) && hit.snapshots.length ? hit : null;
+  }
+  function setMods(res) {
+    st.mods = res;
+    st.modsActive = (Array.isArray(res && res.mods) ? res.mods : []).filter(m => m && m.enabled).length;
   }
 
   // ---------- ciclo de vida ----------
@@ -558,7 +598,7 @@
   let seqCounter = 0;
   // O menu lateral redesenha #rcMain sozinho (notícias que chegam, biblioteca atualizada). Remontar o mesmo jogo
   // devolve a aba, os filtros, os dados já lidos e a rolagem, em vez de voltar à Visão geral do topo.
-  const KEEP = ['tab', 'achFilter', 'achSort', 'act', 'ach', 'achData', 'achList', 'vault', 'manual', 'modsActive', 'caps'];
+  const KEEP = ['tab', 'achFilter', 'achSort', 'act', 'ach', 'achData', 'achList', 'vault', 'vaultEntry', 'manual', 'manualRes', 'mods', 'modsActive', 'caps', 'ui'];
   let kept = null;
   function onMouseUp(e) { if (e.button === 3) { e.preventDefault(); goBack(); } } // botão Voltar do mouse (D3)
   // a rolagem é anotada enquanto acontece: no unmount o #rcMain antigo pode já ter saído da página e lê 0
@@ -570,12 +610,14 @@
     const cfg = configOf(ctx);
     const favs = (cfg.ui && Array.isArray(cfg.ui.favorites)) ? cfg.ui.favorites : [];
     const again = kept && kept.gameId === opts.game.id ? kept : null;
+    if (kept && !again) forget(); // outro jogo: solta o que o anterior guardava (PDF aberto)
     kept = null;
     st = {
       seq: ++seqCounter, host, ctx, game: opts.game, shelf: opts.shelf || null, onBack: opts.onBack || null,
       tab: 'overview', fav: favs.includes(opts.game.id), status: (cfg.games && cfg.games[opts.game.id] && cfg.games[opts.game.id].status) || '',
       act: null, ach: null, vault: undefined, manual: false, modsActive: 0, // vault: undefined = consultando
-      achData: null, achList: null, achFilter: 'all', achSort: 'default', caps: null
+      achData: null, achList: null, achFilter: 'all', achSort: 'default', caps: null,
+      vaultEntry: undefined, manualRes: null, mods: null, ui: {} // ui: estado das abas da fatia 3 (confirmações, ocupado, aviso)
     };
     if (again) {
       for (const k of KEEP) st[k] = again[k];
@@ -614,7 +656,10 @@
   }
 
   // Voltar para a lista esquece o estado guardado: abrir o jogo de novo começa na Visão geral.
-  function forget() { kept = null; }
+  function forget() {
+    if (kept && kept.ui && T()) T().disposeUi(kept.ui);
+    kept = null;
+  }
 
   const api = { mount, unmount, forget, handleAction, isMounted: () => !!st, currentGameId: () => (st ? st.game.id : null) };
   root.FORK_DESKTOP_GAME = api;

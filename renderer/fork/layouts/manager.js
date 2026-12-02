@@ -1174,7 +1174,7 @@ window.FORK_HUB = (() => {
   // [FORK] Modo Desktop: página do jogo (PAGINA-JOGO-DESKTOP-PLAN), carregada na primeira vez que um jogo abre.
   let desktopGameLoad = null;
   function loadDesktopGame() {
-    if (window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME_RULES && window.FORK_ACHIEVEMENT_RULES) return Promise.resolve();
+    if (window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME_RULES && window.FORK_ACHIEVEMENT_RULES && window.FORK_DESKTOP_GAME_TABS) return Promise.resolve();
     if (desktopGameLoad) return desktopGameLoad;
     const add = (tag, attrs) => new Promise((resolve, reject) => {
       const n = document.createElement(tag);
@@ -1186,6 +1186,9 @@ window.FORK_HUB = (() => {
     desktopGameLoad = add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-game.css' })
       .then(() => add('script', { src: 'fork/util/achievement-rules.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game-rules.js' }))
+      .then(() => (window.FORK_CONSOLE_MANUAL ? null : add('script', { src: 'fork/theme/console-manual.js' }))) // mergeManualSources e PDF
+      .then(() => (window.FORK_CONSOLE_MODS ? null : add('script', { src: 'fork/theme/console-mods.js' }))) // conflictSummary
+      .then(() => add('script', { src: 'fork/desktop/desktop-game-tabs.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game.js' }))
       .catch(err => { desktopGameLoad = null; console.warn('[fork:desktop] página do jogo não carregou:', err.message); throw err; });
     return desktopGameLoad;

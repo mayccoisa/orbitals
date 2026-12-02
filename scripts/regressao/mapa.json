@@ -1232,9 +1232,9 @@
           "igual": "4,14"
         },
         {
-          "descricao": "abas não feitas desativadas",
+          "descricao": "as seis abas ativas",
           "js": "[...document.querySelectorAll('.fkd-tab')].map(b => b.disabled ? 0 : 1).join('')",
-          "igual": "111000"
+          "igual": "111111"
         },
         {
           "descricao": "barras dentro da trilha e com alturas proporcionais",
@@ -1247,7 +1247,7 @@
           "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
         }
       ],
-      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal. Desde a fatia 2, Conquistas e Capturas ficam ativas."
+      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal. Desde a fatia 3 as seis abas ficam ativas."
     },
     {
       "tema": "padrao",
@@ -1527,6 +1527,125 @@
         }
       ],
       "observacao": "Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: filtro e ordem vão para o main (achievements.game, páginas de 40, listas-grandes)."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-saves-confirma",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Dados salvos",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"saves\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 4000
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const b = document.querySelector('[data-sv=\"restore\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 400
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "aba Dados salvos com as cópias do Cofre",
+          "js": "((document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : '') + '|' + (document.querySelectorAll('.fkd-rows .fkd-row').length > 0)",
+          "igual": "saves|true"
+        },
+        {
+          "descricao": "o primeiro toque em Restaurar só arma a confirmação",
+          "js": "(document.querySelector('[data-sv=\"restore\"]') || {}).textContent",
+          "igual": "Confirmar restauração"
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem dois toques; o main guarda cópia antes e manda para a Lixeira."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-mods",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Mods",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"mods\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 1200
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "aba Mods com a pasta do jogo e as ações",
+          "js": "((document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : '') + '|' + !!document.querySelector('.fkd-panel .fkd-sv-head')",
+          "igual": "mods|true"
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN: mods pelas mesmas pontes do Console (modsState, modsAdd, modsToggle, modsReorder, modsRemove)."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-manual-encartes",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Manual & encartes",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"manual\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 1500
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "quatro encartes (capa, contracapa, lombada, mídia)",
+          "js": "document.querySelectorAll('.fkd-art-grid .fkd-art').length",
+          "igual": 4
+        },
+        {
+          "descricao": "manual com ação (ler ou importar)",
+          "js": "!!document.querySelector('[data-mn=\"read\"], [data-mn=\"import-pdf\"]')",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN: encartes da cópia e manual (imagens ou PDF importado) com leitor na camada de páginas."
     },
     {
       "tema": "padrao",

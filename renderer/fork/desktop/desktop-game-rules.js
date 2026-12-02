@@ -9,9 +9,9 @@
     { id: 'overview', label: 'Visão geral', ready: true },
     { id: 'achievements', label: 'Conquistas', ready: true },
     { id: 'captures', label: 'Capturas', ready: true },
-    { id: 'saves', label: 'Dados salvos', ready: false },
-    { id: 'mods', label: 'Mods', ready: false },
-    { id: 'manual', label: 'Manual & encartes', ready: false }
+    { id: 'saves', label: 'Dados salvos', ready: true },
+    { id: 'mods', label: 'Mods', ready: true },
+    { id: 'manual', label: 'Manual & encartes', ready: true }
   ];
   const STATUS_LABEL = { playing: 'Jogando', finished: 'Zerado', abandoned: 'Pausado' };
   const WEEKDAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
