@@ -1200,6 +1200,97 @@
     },
     {
       "tema": "padrao",
+      "id": "pad-lateral-jogo-abre-pagina",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "página do jogo dentro do menu lateral",
+          "js": "!!document.querySelector('.rc-shell .rc-side') && !!document.querySelector('#rcMain > .fkd-game')",
+          "igual": true
+        },
+        {
+          "descricao": "nenhuma modal aberta",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 0
+        },
+        {
+          "descricao": "Visão geral com 4 números e 14 barras",
+          "js": "document.querySelectorAll('.fkd-strip .fkd-stat').length + ',' + document.querySelectorAll('.fkd-bars .fkd-bar').length",
+          "igual": "4,14"
+        },
+        {
+          "descricao": "abas não feitas desativadas",
+          "js": "[...document.querySelectorAll('.fkd-tab')].map(b => b.disabled ? 0 : 1).join('')",
+          "igual": "100000"
+        },
+        {
+          "descricao": "barras dentro da trilha e com alturas proporcionais",
+          "js": "(() => { const t = [...document.querySelectorAll('.fkd-bar-track')]; const ok = t.every(x => x.firstElementChild.getBoundingClientRect().height <= x.getBoundingClientRect().height + 1); const alts = new Set(t.map(x => Math.round(x.firstElementChild.getBoundingClientRect().height))); return ok && alts.size > 1; })()",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-esc-volta",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "página fechada",
+          "js": "!!document.querySelector('.fkd-game')",
+          "igual": false
+        },
+        {
+          "descricao": "de volta à lista do menu lateral",
+          "js": "!!document.querySelector('#rcMain .rc-card[data-gid]')",
+          "igual": true
+        },
+        {
+          "descricao": "hub segue aberto",
+          "js": "FORK_HUB.isOpen()",
+          "igual": true
+        }
+      ],
+      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D3: Esc e B voltam para a lista de origem; o botão Voltar e o botão Voltar do mouse fazem o mesmo."
+    },
+    {
+      "tema": "padrao",
       "id": "pad-hub-l-seletor",
       "layout": "platform-hub",
       "tela": "Hub",

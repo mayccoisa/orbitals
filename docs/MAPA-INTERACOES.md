@@ -31,6 +31,13 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 |---|---|---|---|---|
 | `pad-lateral-b-fecha-so-topo` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…` | Escape (B) | sobra uma camada; hub segue aberto | |
 
+### Menu lateral · Página do jogo
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-abre-pagina` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `(() => { const c = document.querySelecto…` | página do jogo dentro do menu lateral; nenhuma modal aberta; Visão geral com 4 números e 14 barras; abas não feitas desativadas; barras dentro da trilha e com alturas proporcionais | PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal. |
+| `pad-lateral-jogo-esc-volta` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | Escape (B) | página fechada; de volta à lista do menu lateral; hub segue aberto | PAGINA-JOGO-DESKTOP-PLAN D3: Esc e B voltam para a lista de origem; o botão Voltar e o botão Voltar do mouse fazem o mesmo. |
+
 ### Hub no topo · Hub
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |

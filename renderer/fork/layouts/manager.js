@@ -613,6 +613,13 @@ window.FORK_HUB = (() => {
       openDetails: (game, shelf) => {
         if (!game) return;
         const realShelf = (game && game._realShelf) || (shelf && shelf._realShelf) || shelf;
+        // Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1): página do jogo dentro do menu lateral, no lugar da modal
+        if (activeTheme !== 'console' && activeMode === 'recomp-hub' && hubEl() && hubEl().classList.contains('open') && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openGame) {
+          bridge() && bridge().playSfx && bridge().playSfx('open');
+          loadDesktopGame().then(() => window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf))
+            .catch(() => window.FORK_GAME_DETAILS && window.FORK_GAME_DETAILS.open(game, realShelf, makeContext()));
+          return;
+        }
         if (window.FORK_GAME_DETAILS && window.FORK_GAME_DETAILS.open) {
           bridge() && bridge().playSfx && bridge().playSfx('open');
           window.FORK_GAME_DETAILS.open(game, realShelf, makeContext());
@@ -1162,6 +1169,25 @@ window.FORK_HUB = (() => {
       .then(() => add('script', { src: 'fork/theme/console.js' }))
       .catch(err => { consoleLoad = null; console.warn('[fork:theme] tema Console não carregou:', err.message); throw err; });
     return consoleLoad;
+  }
+
+  // [FORK] Modo Desktop: página do jogo (PAGINA-JOGO-DESKTOP-PLAN), carregada na primeira vez que um jogo abre.
+  let desktopGameLoad = null;
+  function loadDesktopGame() {
+    if (window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME_RULES) return Promise.resolve();
+    if (desktopGameLoad) return desktopGameLoad;
+    const add = (tag, attrs) => new Promise((resolve, reject) => {
+      const n = document.createElement(tag);
+      Object.assign(n, attrs);
+      n.onload = () => resolve();
+      n.onerror = () => reject(new Error('não carregou ' + (attrs.src || attrs.href)));
+      document.head.appendChild(n);
+    });
+    desktopGameLoad = add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-game.css' })
+      .then(() => add('script', { src: 'fork/desktop/desktop-game-rules.js' }))
+      .then(() => add('script', { src: 'fork/desktop/desktop-game.js' }))
+      .catch(err => { desktopGameLoad = null; console.warn('[fork:desktop] página do jogo não carregou:', err.message); throw err; });
+    return desktopGameLoad;
   }
 
   function consoleOwnsInput() {
