@@ -13,7 +13,7 @@ Antes de escrever qualquer linha de CSS ou HTML, identifique em qual contexto vo
 | Contexto | Onde mora | Escopo e regra |
 | --- | --- | --- |
 | **Tema Console (Principal)** | `renderer/fork/theme/console*.css`, `renderer/fork/theme/console*.js`, `renderer/fork/theme/focus-engine.js` | Experiência de tela cheia para TV e controle (`#forkHub.fkc-root` e `body.fkc-console-theme`). **Toda tela nova na linha Console (ex.: Loja, Configurações Console) segue estritamente este guia e os tokens `--fkc-*`.** |
-| **Tema Padrão (Legado/Desktop)** | `renderer/fork/fork.css`, `renderer/fork/layouts/platform-hub.js`, `recomp-hub.js`, `store-ui.js`, `game-details-ui.js`, `achievements/achievements.css`, `notifications/notifications.css` | Mantém o visual atual. **Não aplicar** tokens `--fkc-*` nem redesign do Tema Console de carona aqui. |
+| **Tema Padrão (Legado/Desktop)** | `renderer/fork/fork.css`, `renderer/fork/layouts/platform-hub.js`, `recomp-hub.js`, `store-ui.js`, `achievements/achievements.css`, `notifications/notifications.css` | Mantém o visual atual. **Não aplicar** tokens `--fkc-*` nem redesign do Tema Console de carona aqui. |
 | **Upstream (Boxshelf original)** | `renderer/style.css`, `renderer/fonts/fonts.css`, `renderer/index.html`, etc. | Código original da Prateleira 3D. **Nunca** reescrever estilos nem traduzir textos diretamente aqui; ganchos mínimos apenas com `// [FORK]`. |
 
 ---
@@ -119,7 +119,7 @@ Por isso:
   - Grid base: `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`.
   - **`stroke-width="1.9"`**: ícones inline de navegação, abas, cards, chips, subtítulos e modais do Tema Console (`FORK_CONSOLE.ICONS` e `MINI_ICONS`).
   - **`stroke-width="2.1"` a `"2.2"`**: botões circulares da barra superior (`ICON` em `console.js`: `guide`, `search`, `bell`, `gear`, `user`) e glifos de controle do rodapé (`SHAPE`).
-  - **`stroke-width="1.8"` a `"2.0"`** (opcionalmente com `stroke-linecap="round" stroke-linejoin="round"`): ícones dos módulos compartilhados/Padrão (`notifications-popover.js`, `game-details-ui.js`).
+  - **`stroke-width="1.8"` a `"2.0"`** (opcionalmente com `stroke-linecap="round" stroke-linejoin="round"`): ícones dos módulos compartilhados/Padrão (`notifications-popover.js`, `renderer/fork/desktop/*`).
 
 - **Quando usar preenchimento sólido (`fill="currentColor"`):**
   Apenas nestes 5 casos consolidados:
@@ -260,7 +260,7 @@ Critérios de classificação (`tierOf` em `console-game.js` e `achievements-ui.
 ### 3.9. Referência Rápida dos Conjuntos do Tema Padrão (Não Misturar)
 
 O Tema Padrão e módulos independentes possuem seus próprios conjuntos de ícones:
-- `game-details-ui.js` (`.fgd-ico`, `stroke-linecap="round" stroke-linejoin="round"`): usado no modal clássico do tema Padrão.
+- `renderer/fork/desktop/desktop-game.js` (`ICONS`, `.fkd-ico`, traço 2): página do jogo do Modo Desktop (`docs/PAGINA-JOGO-DESKTOP-PLAN.md`), que substituiu a modal clássico de detalhes. `.fgd-ico` e `.fgd-icon-btn` ficaram só para a tela de boot do Console.
 - `notifications-popover.js` (`ICONS` de categorias `bell`, `achievement`, `session`, `capture`, `save`, `store`, `system`).
 - `platform-hub.js` / `recomp-hub.js` / `activity/dashboard.js`: SVGs locais do tema Padrão.
 

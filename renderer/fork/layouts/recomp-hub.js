@@ -67,7 +67,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     libFromPlatforms: false,
     libSearch: '',
     libSort: 'az',
-    newsFilter: 'all' // 'all' | 'game' | 'rss'
+    newsFilter: 'all', // 'all' | 'game' | 'rss'
+    game: null, // [FORK] { g, sh } da página do jogo aberta (aba 'game')
+    gameFrom: null // [FORK] { tab, scroll } para o Voltar
   };
 
   function allGamesFlat() {
@@ -204,7 +206,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const localShelf = (ctx.getShelves && ctx.getShelves() || []).find(s => s && s.id === 'local');
     const localCount = localShelf && Array.isArray(localShelf.games) ? localShelf.games.length : 0;
     const navBtn = (id, label, iconSvg, badge = '') => {
-      const isAct = state.tab === id || (id === 'platforms' && state.tab === 'library');
+      const tabNow = state.tab === 'game' && state.gameFrom ? state.gameFrom.tab : state.tab; // [FORK] página do jogo mantém a seção de origem acesa
+      const isAct = tabNow === id || (id === 'platforms' && tabNow === 'library');
       return `
         <button type="button" class="rc-nav-item ${isAct ? 'active' : ''}" data-nav="${id}">
           ${iconSvg}<span>${label}</span>${badge ? `<span class="rc-nav-badge">${badge}</span>` : ''}
@@ -843,6 +846,11 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function renderInto(mainEl, tabName, rerender, onNavigateTab) {
     if (!mainEl || !ctx) return;
+    if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.unmount();
+    if (tabName === 'game' && state.game && window.FORK_DESKTOP_GAME) { // [FORK] página do jogo (PAGINA-JOGO-DESKTOP-PLAN)
+      window.FORK_DESKTOP_GAME.mount(mainEl, ctx, { game: state.game.g, shelf: state.game.sh, onBack: closeGame });
+      return;
+    }
     if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
     if (tabName === 'achievements' && window.FORK_ACHIEVEMENTS) { window.FORK_ACHIEVEMENTS.renderInto(mainEl); return; }
     const all = allGamesFlat();
@@ -1047,10 +1055,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         if (n === 'layouts') return ctx.openLayoutSwitcher();
         if (n === 'console') return window.FORK_HUB && window.FORK_HUB.setTheme('console'); // [FORK] Modo Desktop -> Console
         if (n === 'settings') return ctx.openSettings();
+        state.game = null; // [FORK] sair da página do jogo pelo menu
+        state.gameFrom = null;
         state.tab = n;
         if (n === 'saves') await ensureVault();
         if (n === 'news' || n === 'home') ensureNews(false);
         render();
+        if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.forget();
       });
     });
 
@@ -1065,7 +1076,37 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (!newsCache.loaded && !newsCache.loading) ensureNews(false);
   }
 
+  // [FORK] Página do jogo no Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1, D3): aba interna 'game' em #rcMain, com o menu
+  // lateral visível. Voltar devolve a aba e a rolagem de onde a pessoa veio.
+  function openGame(g, sh) {
+    if (!g || !root || !window.FORK_DESKTOP_GAME) return false;
+    const mainEl = root.querySelector('#rcMain');
+    if (state.tab !== 'game') state.gameFrom = { tab: state.tab, scroll: mainEl ? mainEl.scrollTop : 0 };
+    state.game = { g, sh };
+    state.tab = 'game';
+    window.FORK_DESKTOP_GAME.unmount(); // jogo aberto agora começa na Visão geral, no topo
+    window.FORK_DESKTOP_GAME.forget();
+    renderMain();
+    if (mainEl && mainEl.isConnected) mainEl.scrollTop = 0;
+    return true;
+  }
+
+  function closeGame() {
+    const from = state.gameFrom || { tab: 'home', scroll: 0 };
+    if (window.FORK_DESKTOP_GAME) { window.FORK_DESKTOP_GAME.unmount(); window.FORK_DESKTOP_GAME.forget(); }
+    state.game = null;
+    state.gameFrom = null;
+    state.tab = from.tab || 'home';
+    renderMain();
+    const mainEl = root && root.querySelector('#rcMain');
+    if (mainEl) {
+      mainEl.scrollTop = from.scroll || 0;
+      requestAnimationFrame(() => { if (mainEl.isConnected) mainEl.scrollTop = from.scroll || 0; });
+    }
+  }
+
   function setTab(tabId, subArg = '') {
+    if (tabId !== 'game') { state.game = null; state.gameFrom = null; }
     state.tab = tabId;
     if (tabId === 'store' && subArg) state.storeSubTab = subArg;
     if (tabId === 'library' && subArg) {
@@ -1075,6 +1116,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (tabId === 'saves') ensureVault().then(() => render());
     else if (tabId === 'news') { render(); ensureNews(false); }
     else render();
+    if (tabId !== 'game' && window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.forget(); // [FORK] solta o PDF do jogo que saiu
   }
 
   let unsubUpdater = null;
@@ -1101,10 +1143,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function unmount() {
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     if (coverWatch) { coverWatch.stop(); coverWatch = null; }
+    if (window.FORK_DESKTOP_GAME) { window.FORK_DESKTOP_GAME.unmount(); window.FORK_DESKTOP_GAME.forget(); }
     stopModules();
   }
 
   function handleAction(action) {
+    // [FORK] página do jogo aberta: ela decide primeiro (Esc/B voltam, LB/RB não trocam a seção do menu)
+    if (state.tab === 'game' && window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME.isMounted() && window.FORK_DESKTOP_GAME.handleAction(action)) return true;
     const tabs = ['home', 'platforms', 'captures', 'activity', 'store', 'news'];
     if (action === 'lb' || action === 'rb') {
       const curTab = state.tab === 'library' ? 'platforms' : state.tab;
@@ -1194,6 +1239,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     unmount,
     render,
     setTab,
+    openGame,
     renderModuleInto,
     stopModules,
     openNewsModal,

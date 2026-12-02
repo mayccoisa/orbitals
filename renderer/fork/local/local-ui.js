@@ -248,8 +248,8 @@ window.FORK_LOCAL_LIB = (() => {
       const g = byId.get(id);
       if (!g) return;
       if (isModal) closeModal();
-      if (ctx && ctx.openDetails) ctx.openDetails(g, shelf);
-      else if (window.FORK_GAME_DETAILS && window.FORK_GAME_DETAILS.open) window.FORK_GAME_DETAILS.open(g, shelf);
+      if (ctx && ctx.openDetails) ctx.openDetails(g, shelf); // [FORK] no Desktop vira a página do jogo (PAGINA-JOGO-DESKTOP-PLAN)
+      else if (window.FORK_HUB && window.FORK_HUB.openGameById) window.FORK_HUB.openGameById(g.id); // janela aberta pela Prateleira 3D, sem ctx
       else if (bridge() && bridge().openDetails) bridge().openDetails(g, shelf);
     };
 
