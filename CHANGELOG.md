@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.19.0] · 2026-12-02
+
+### Abertura mais rápida, navegação fluida no Console, Música estilo YouTube Music e ajustes no Perfil e Desktop
+- **Abertura em estágios e controle pronto ao ligar:** o Orbitals agora abre primeiro o que importa na hora (janela, escolha de perfil e Início pelo cache) e deixa varreduras pesadas, capas, downloads e aplicativos de fundo para rodarem em fila só depois de o perfil estar escolhido e o app ficar 15 segundos parado — pausando automaticamente se você voltar a navegar ou abrir um jogo. Ao ligar o controle depois de o app já estar aberto, o foco volta sozinho para o Orbitals e o primeiro clique já funciona em **Quem vai jogar?**.
+- **Uma interação por vez na abertura:** quando há atualização disponível ao iniciar o app, o aviso só aparece depois que você escolher o perfil e fechar qualquer outra janela aberta, evitando duas telas empilhadas.
+- **Navegação bem mais fluida no tema Console:** a prateleira 3D escondida embaixo do Console agora fica totalmente pausada (sem animações de fundo nem reconstruções desnecessárias), o movimento do foco espacial ficou mais leve, o rodapé não redesenha a cada passo e segurar o direcional responde mais rápido.
+- **Aba de Música no estilo YouTube Music:** nova organização em **Início**, **Biblioteca**, **Fila** e **Buscar**, com chips de humor (*Para jogar*, *Foco*, *Energia*, *Trilhas*, *Relax*), carrosséis de capas quadradas (**Ouvir de novo**, **Suas playlists e álbuns** e **Recomendados**), importação e salvamento de playlists por link ou pela busca, teclado virtual na busca para o controle e barra de player fixa na base.
+- **Perfil no Console mais fácil de editar:** **Editar nome** agora abre uma tela própria com teclado virtual para o controle (além do teclado físico) e **Trocar avatar** abre uma galeria ampla com prévia grande em destaque e rolagem sem cortes para ver todos os avatares — incluindo **Donkey Kong** e **Gustave** (*Expedition 33*).
+- **Notificações no canto superior direito do Modo Desktop e Onboarding centralizado:** o sino de notificações saiu da barra lateral esquerda no Desktop e agora fica fixo no canto superior direito; os textos da configuração inicial (Onboarding) agora ficam centralizados no meio da tela.
+
 ## [1.18.0] · 2026-12-02
 
 ### Logo novo, abertura fluida, página do jogo no Modo Desktop e Recompilações de cara nova
