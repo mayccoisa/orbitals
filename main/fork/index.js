@@ -49,10 +49,14 @@ const { createFreezeTracker } = require('./freeze-tracker');
 const { createLifecycleTrace } = require('./lifecycle-trace');
 const { createVideoRecorder } = require('./video-recorder');
 const { createAutoArt, createSteamGate } = require('./auto-art');
+const { createStartupFocusGuard } = require('./startup-focus');
+const { createBootCoordinator } = require('./boot-coordinator');
 const { isSameOrInside } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
 let deps = null;          // what main.js hands us (see init)
+let startupFocus = null;  // D2: foco da janela na abertura, após apps de fundo e ao ligar controle
+let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-breaker do moreShotsBg
 let captures = null;
 let localLib = null;
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
@@ -195,7 +199,10 @@ async function pickFolder(title) {
 
 function onLibraryBuilt(shelves) {
   lastShelves = shelves || [];
-  if (autoArt) autoArt.schedule(lastShelves);
+  if (autoArt) {
+    if (bootCoord) bootCoord.enqueue('auto-art', () => { if (autoArt) autoArt.schedule(lastShelves); });
+    else autoArt.schedule(lastShelves);
+  }
   const idx = new Map();
   const cidx = new Map();
   const hidx = new Map();
@@ -219,9 +226,13 @@ function onLibraryBuilt(shelves) {
   if (discordHub) discordHub.setGamesCount(idx.size);
   try { activity.relinkOrphans(lastShelves); } catch (e) { logf('activity: relink failed:', e.message); }
   if (!achievementsAutoSynced && achievements && lastShelves.length) {
-    clearTimeout(achievementsSyncTimer);
-    achievementsSyncTimer = setTimeout(() => { maybePopulateAchievements().catch(() => {}); }, 2000);
-    if (achievementsSyncTimer.unref) achievementsSyncTimer.unref();
+    if (bootCoord) {
+      bootCoord.enqueue('achievements-auto-sync', () => maybePopulateAchievements().catch(() => {}));
+    } else {
+      clearTimeout(achievementsSyncTimer);
+      achievementsSyncTimer = setTimeout(() => { maybePopulateAchievements().catch(() => {}); }, 2000);
+      if (achievementsSyncTimer.unref) achievementsSyncTimer.unref();
+    }
   }
 }
 const metaLookup = id => gameIndex.get(id) || {};
@@ -296,6 +307,7 @@ function raceTimeout(promise, ms) {
 function onGameStart(id) {
   resetSessionCaptures();
   sessionActive = true;
+  if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
   if (autoArt) autoArt.setInGame(true);
   if (diagnostics) diagnostics.info('game.start', { id, ...metaLookup(id) });
@@ -321,6 +333,7 @@ function onGameStart(id) {
 function onGameTrack(id) {
   resetSessionCaptures();
   sessionActive = true;
+  if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
   if (autoArt) autoArt.setInGame(true);
   if (diagnostics) diagnostics.info('game.track', { id, ...metaLookup(id) });
@@ -350,6 +363,7 @@ function onGamePid(pid) {
 function onGameUndo() {
   resetSessionCaptures();
   sessionActive = false;
+  if (bootCoord) bootCoord.setInGame(false);
   if (notifications) notifications.setInGame(false);
   if (autoArt) autoArt.setInGame(false);
   if (achievements) achievements.stop();
@@ -520,6 +534,7 @@ function onGameEnd() {
   };
   resetSessionCaptures();
   sessionActive = false;
+  if (bootCoord) bootCoord.setInGame(false);
   if (notifications) notifications.setInGame(false);
   if (autoArt) autoArt.setInGame(false);
   clearActiveSession();
@@ -1051,15 +1066,25 @@ function registerIpc() {
     const p = obj(o), ids = v => (Array.isArray(v) ? v.slice(0, 5000).map(x => str(x, 1024)) : undefined);
     return profiles.update(str(p.id, 12), { ...(p.name != null ? { name: str(p.name, 60) } : {}), ...(p.avatar != null ? { avatar: str(p.avatar, 500) } : {}), favorites: ids(p.favorites), hidden: ids(p.hidden) });
   });
-  handle('fork:profiles:switch', o => {
+  handle('fork:profiles:switch', async o => {
     // the session being played belongs to whoever started it: no switching with a game open
     if (sessionActive || (deps.isGameRunning && deps.isGameRunning())) throw new Error('Feche o jogo antes de trocar de conta.');
-    return profiles.switchTo(str(obj(o).id, 12));
+    const res = await profiles.switchTo(str(obj(o).id, 12));
+    if (bootCoord) bootCoord.markProfileReady('switch');
+    return res;
+  });
+  handle('fork:boot:profileReady', () => {
+    if (bootCoord) bootCoord.markProfileReady('picker');
+    return { ok: true };
   });
   // [FORK] Onboarding (docs/ONBOARDING-PLAN.md): whether to show it, the step it is on, and the end
   handle('fork:onboarding:status', () => { const cfg = deps.getCfg && deps.getCfg(); return onboarding.status({ setupDone: !!(cfg && cfg.setupDone) }); });
   handle('fork:onboarding:step', o => onboarding.setStep(str(obj(o).step, 20)));
-  handle('fork:onboarding:finish', () => onboarding.finish());
+  handle('fork:onboarding:finish', async () => {
+    const r = await onboarding.finish();
+    if (bootCoord) bootCoord.markProfileReady('onboarding');
+    return r;
+  });
   handle('fork:onboarding:restart', () => onboarding.restart());
   // D6: "Baixar" opens RecompLauncher's official page (a fixed address); "Já tenho" points to its program, which is checked here
   handle('fork:recomp:downloadPage', async () => { await deps.shell.openExternal(RECOMP_PAGE); return { ok: true }; });
@@ -1586,6 +1611,27 @@ function init(d) {
   lifecycle = createLifecycleTrace({ app: d.app, diagnostics, dataDir, log: logf,
     beforeForceExit: () => { if (d.padwatch && d.padwatch.taskbarSync) d.padwatch.taskbarSync(true); } }); // the watchdog gives the taskbar back
   lifecycle.install();
+  if (bootCoord) bootCoord.dispose();
+  bootCoord = createBootCoordinator({
+    idleMs: 15000,
+    bgQuietMs: 4000,
+    stepGapMs: 350,
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    log: d.log
+  });
+  if (startupFocus) startupFocus.dispose();
+  startupFocus = createStartupFocusGuard({
+    getWin: d.getWin,
+    padwatch: d.padwatch,
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    isGuideOpen: () => !!(d.homemenu && d.homemenu.isOpen && d.homemenu.isOpen()),
+    ensurePadwatch: () => { if (typeof d.ensurePadwatch === 'function') d.ensurePadwatch(); },
+    getFocusedWindow: () => {
+      try { const { BrowserWindow } = require('electron'); return BrowserWindow && BrowserWindow.getFocusedWindow ? BrowserWindow.getFocusedWindow() : null; }
+      catch { return null; }
+    },
+    log: d.log
+  });
   achievementToast = createAchievementToast({ getWindow: d.getWin, log: d.log });
   notifications = createNotificationsManager({
     dataDir,
@@ -1764,7 +1810,14 @@ function init(d) {
       repackAccessState().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
     }
   });
-  profiles.load().then(() => send('fork:activityChanged', { profile: profiles.activeId() })).catch(e => logf('profiles', 'falhou:', e.message));
+  profiles.load().then(() => {
+    const list = profiles.list();
+    if (bootCoord) bootCoord.setProfileGate({ required: !!(list && Array.isArray(list.accounts) && list.accounts.length >= 2) });
+    send('fork:activityChanged', { profile: profiles.activeId() });
+  }).catch(e => {
+    if (bootCoord) bootCoord.setProfileGate({ required: false });
+    logf('profiles', 'falhou:', e.message);
+  });
   if (!resumeHooked) {
     resumeHooked = true;
     try { require('electron').powerMonitor.on('resume', () => askWhoPlays('resume')); }
@@ -1836,7 +1889,6 @@ function init(d) {
   });
   store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
   guide = createSystemGuideManager({ dataDir, log: d.log });
-  guide.prewarm();
   perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, diagnostics, log: d.log });
   try {
     const savedPos = guide.getConfig().fpsOverlayPosition;
@@ -1965,26 +2017,26 @@ function init(d) {
   registerIpc();
 }
 
+function scheduleLibraryBgJobs(jobs = {}) {
+  if (!bootCoord) {
+    if (jobs.autoCovers) setTimeout(jobs.autoCovers, 1500);
+    if (jobs.steamFill) setTimeout(jobs.steamFill, 2500);
+    if (jobs.wiiuManuals) setTimeout(jobs.wiiuManuals, 3500);
+    if (jobs.autoManuals) setTimeout(jobs.autoManuals, 6000);
+    if (jobs.moreShotsBg) setTimeout(jobs.moreShotsBg, 12000);
+    return;
+  }
+  if (jobs.steamFill) bootCoord.enqueue('lib-steamFill', () => Promise.resolve(jobs.steamFill()));
+  if (jobs.autoCovers) bootCoord.enqueue('lib-autoCovers', () => Promise.resolve(jobs.autoCovers()));
+  if (jobs.wiiuManuals) bootCoord.enqueue('lib-wiiuManuals', () => Promise.resolve(jobs.wiiuManuals()));
+  if (jobs.autoManuals) bootCoord.enqueue('lib-autoManuals', () => Promise.resolve(jobs.autoManuals()));
+  if (jobs.moreShotsBg) bootCoord.enqueue('lib-moreShotsBg', () => Promise.resolve(jobs.moreShotsBg()));
+}
+
 function startup(globalShortcut) {
   if (consoleBoot) {
+    if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'console-boot', durationMs: 6000 });
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
-  }
-  if (steamDownloads) {
-    const tDl = setTimeout(() => { steamDownloads.startWatching().catch(e => logf('steamDownloads watch failed:', e.message)); }, 3000);
-    if (tDl.unref) tDl.unref();
-    startupTimers.push(tDl);
-  }
-  if (recomp) {
-    const tRc = setTimeout(() => {
-      recomp.start().catch(e => logf('recomp start failed:', e.message));
-      if (recompManual) {
-        recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message));
-        if (!recompManualTimer) recompManualTimer = setInterval(() => { recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message)); }, 30 * 60 * 1000);
-        if (recompManualTimer.unref) recompManualTimer.unref();
-      }
-    }, 2500);
-    if (tRc.unref) tRc.unref();
-    startupTimers.push(tRc);
   }
   if (guide && globalShortcut) {
     guide.applyHotkey(globalShortcut, () => {
@@ -1993,52 +2045,63 @@ function startup(globalShortcut) {
   }
   if (captures) {
     captures.applyHotkey(globalShortcut);
-    if (captures.getConfig().organizeOnStartup) {
-      const t1 = setTimeout(() => { captures.organizeNow().catch(e => logf('startup organize failed:', e.message)); }, 12000);
-      if (t1.unref) t1.unref();
-      startupTimers.push(t1);
-    }
+  }
+  const runStage3 = (name, fn) => {
+    if (bootCoord) bootCoord.enqueue(name, fn);
+    else Promise.resolve().then(fn).catch(e => logf(name, 'failed:', e.message));
+  };
+  if (recomp) {
+    runStage3('recomp-start', async () => {
+      await recomp.start().catch(e => logf('recomp start failed:', e.message));
+      if (recompManual) {
+        await recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message));
+        if (!recompManualTimer) recompManualTimer = setInterval(() => { recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message)); }, 30 * 60 * 1000);
+        if (recompManualTimer.unref) recompManualTimer.unref();
+      }
+    });
+  }
+  if (steamDownloads) {
+    runStage3('steam-downloads', () => steamDownloads.startWatching().catch(e => logf('steamDownloads watch failed:', e.message)));
   }
   if (updater && updater.getConfig().checkOnStartup !== false) {
-    const t2 = setTimeout(() => { updater.checkForUpdates({ force: false }).catch(e => logf('startup update check failed:', e.message)); }, 4500);
-    if (t2.unref) t2.unref();
-    startupTimers.push(t2);
-  }
-  if (hubSync) {
-    hubSync.scheduleStartup();
-  }
-  if (deviceIdentity) {
-    // kind of device (PC, notebook, handheld): measured once, well after the boot and never during a game
-    const tDev = setTimeout(() => {
-      if (deps && deps.isGameRunning && deps.isGameRunning()) return;
-      deviceIdentity.ensureKind().catch(e => logf('device kind failed:', e.message));
-    }, 25000);
-    if (tDev.unref) tDev.unref();
-    startupTimers.push(tDev);
+    runStage3('updater-check', () => updater.checkForUpdates({ force: false }).catch(e => logf('startup update check failed:', e.message)));
   }
   if (discordHub) {
-    const tDc = setTimeout(() => { try { discordHub.startup(); } catch (e) { logf('discord startup failed:', e.message); } }, 3500);
-    if (tDc.unref) tDc.unref();
-    startupTimers.push(tDc);
+    runStage3('discord-startup', () => { try { discordHub.startup(); } catch (e) { logf('discord startup failed:', e.message); } });
   }
   if (companionInstaller && musicHub) {
-    const tYt = setTimeout(() => {
-      companionInstaller.ensurePearRunning({ probeFn: () => musicHub.ytLocalOverview() })
+    runStage3('pear-autostart', () => {
+      if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'pear', procNames: ['pear desktop', 'youtube music'], durationMs: 10000 });
+      return companionInstaller.ensurePearRunning({ probeFn: () => musicHub.ytLocalOverview() })
         .then(r => {
           if (!(r && r.launched)) return null; // the user opened Pear: what it plays is theirs
           return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), log: logf });
         })
         .catch(e => logf('pear background autostart failed:', e.message));
-    }, 4000);
-    if (tYt.unref) tYt.unref();
-    startupTimers.push(tYt);
+    });
   }
-  if (videoRecorder && !videoRecorder.getState().available) {
-    const tFf = setTimeout(() => {
-      videoRecorder.ensureFfmpeg().catch(e => logf('ffmpeg background ensure failed:', e.message));
-    }, 6000);
-    if (tFf.unref) tFf.unref();
-    startupTimers.push(tFf);
+  if (guide) {
+    runStage3('guide-prewarm', () => { try { guide.prewarm(); } catch (e) { logf('guide prewarm failed:', e.message); } });
+  }
+  if (hubSync) {
+    runStage3('hub-sync', () => { hubSync.scheduleStartup(); });
+  }
+  if (videoRecorder) {
+    runStage3('ffmpeg-ensure', () => {
+      if (!videoRecorder.getState().available) {
+        return videoRecorder.ensureFfmpeg().catch(e => logf('ffmpeg background ensure failed:', e.message));
+      }
+      return null;
+    });
+  }
+  if (captures && captures.getConfig().organizeOnStartup) {
+    runStage3('captures-organize', () => captures.organizeNow().catch(e => logf('startup organize failed:', e.message)));
+  }
+  if (deviceIdentity) {
+    runStage3('device-kind', () => {
+      if (deps && deps.isGameRunning && deps.isGameRunning()) return null;
+      return deviceIdentity.ensureKind().catch(e => logf('device kind failed:', e.message));
+    });
   }
 }
 
@@ -2048,6 +2111,7 @@ function quitStep(name, fn) {
   try { fn(); return true; } catch (e) { logf(name, 'failed:', e.message); return false; }
 }
 function stop() {
+  quitStep('stop.bootCoord', () => { if (bootCoord) bootCoord.dispose(); });
   quitStep('stop.achievements', () => { if (achievements) achievements.stop(); });
   quitStep('stop.autoArt', () => { if (autoArt) autoArt.stop(); });
   clearTimeout(achievementsSyncTimer);
@@ -2064,6 +2128,8 @@ function stop() {
   quitStep('stop.recomp', () => { if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
 }
 function dispose() {
+  quitStep('dispose.bootCoord', () => { if (bootCoord) bootCoord.dispose(); });
+  quitStep('dispose.startupFocus', () => { if (startupFocus) startupFocus.dispose(); });
   quitStep('dispose.freezeTracker', () => { if (freezeTracker) freezeTracker.stop(); });
   quitStep('dispose.achievementToast', () => { if (achievementToast) achievementToast.dispose(); });
   quitStep('dispose.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
@@ -2093,6 +2159,15 @@ function wiimoteShouldWait(start) {
 module.exports = {
   init,
   onReopen: () => askWhoPlays('reopen'), // [FORK] Multi conta
+  onWindowShown: w => (startupFocus ? startupFocus.onWindowShown(w) : false),
+  onDidFinishLoad: w => (startupFocus ? startupFocus.onDidFinishLoad(w) : false),
+  onPadsChanged: (m, p) => (startupFocus ? startupFocus.onPadsChanged(m, p) : false),
+  onUserActivity: () => { if (bootCoord) bootCoord.onUserActivity(); },
+  waitStage3: () => (bootCoord ? bootCoord.waitStage3() : Promise.resolve()),
+  waitBackgroundIdle: () => (bootCoord ? bootCoord.waitBackgroundIdle() : Promise.resolve()),
+  scheduleLibraryBgJobs,
+  wrapShotSources: sources => (bootCoord ? bootCoord.wrapShotSources(sources) : sources),
+  withManualShotLookup: fn => (bootCoord ? bootCoord.withManualShotLookup(fn) : fn()),
   startup,
   stop,
   dispose,

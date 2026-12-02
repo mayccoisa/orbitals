@@ -4942,7 +4942,9 @@ body.fk-game-running .fk-bg img {
 /* [FORK] Pausa dos efeitos parados (docs/PERF-PARADO-PLAN.md, D1): 20 s sem input, o halo que "respira" para de
    redesenhar a tela (~1 núcleo de CPU+GPU na prateleira parada). Volta no primeiro input (renderer/fork/util/idle-fx.js). */
 body.fk-idle-fx .sel-halo,
-body.fk-idle-fx .theme-fx i { animation-play-state: paused !important; }
+body.fk-idle-fx .theme-fx i,
+body.fkc-console-theme .sel-halo,
+body.fkc-console-theme .theme-fx i { animation-play-state: paused !important; }
 
 /* [FORK] Modo Desktop pelo Guia: a confirmação, no visual do Console */
 .fk-mode-confirm { z-index: 9800; background: rgba(8, 9, 12, .78); }

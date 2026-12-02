@@ -331,13 +331,45 @@ window.FORK_UPDATER = (() => {
     return modalBack;
   }
 
+  let autoPromptTimer = null;
+  const bootStartedAt = performance.now();
+
+  function waitingForBootProfile() {
+    if (window.FORK_BOOT_PROFILE_READY === true) return false;
+    const cfg = bridge() && bridge().getConfig && bridge().getConfig();
+    const consoleBoot = (cfg && cfg.ui && cfg.ui.forkTheme === 'console')
+      || (window.FORK_HUB && window.FORK_HUB.getTheme && window.FORK_HUB.getTheme() === 'console')
+      || (!cfg && (performance.now() - bootStartedAt < 4000));
+    return !!consoleBoot;
+  }
+
   function canAutoPromptNow() {
     if (modalBack && modalBack.isConnected) return false;
+    if (waitingForBootProfile()) return false; // D5: uma interação por vez — perfil primeiro
     if (bridge() && bridge().isGuideBlocked && bridge().isGuideBlocked()) return false;
     if (window.FORK_MODAL && window.FORK_MODAL.top()) return false;
     if (document.querySelector('#setup.on, #settings.on, #launch.on')) return false;
     return true;
   }
+
+  function scheduleAutoPrompt(delayMs = 1200) {
+    clearTimeout(autoPromptTimer);
+    autoPromptTimer = setTimeout(() => {
+      autoPromptTimer = null;
+      if (!(lastState.hasUpdate && lastState.state === 'available' && lastState.latestVersion !== dismissedSessionVersion)) return;
+      if (canAutoPromptNow()) {
+        openModal({ checkNow: false });
+      } else {
+        scheduleAutoPrompt(3000);
+      }
+    }, delayMs);
+  }
+
+  window.addEventListener('fk:profile-ready', () => {
+    if (lastState.hasUpdate && lastState.state === 'available' && lastState.latestVersion !== dismissedSessionVersion) {
+      scheduleAutoPrompt(600);
+    }
+  });
 
   function handleIncomingState(st) {
     if (!st) return;
@@ -353,12 +385,8 @@ window.FORK_UPDATER = (() => {
       if (canAutoPromptNow()) {
         openModal({ checkNow: false });
       } else {
-        // Retry subtly once current modal/screen clears
-        setTimeout(() => {
-          if (lastState.hasUpdate && lastState.latestVersion !== dismissedSessionVersion && canAutoPromptNow()) {
-            openModal({ checkNow: false });
-          }
-        }, 5000);
+        // D5: aguarda o perfil / modal atual fechar antes de abrir o aviso de atualização
+        scheduleAutoPrompt(2500);
       }
     }
   }
