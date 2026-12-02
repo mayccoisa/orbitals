@@ -3786,7 +3786,7 @@ function attractCheck(){
   if(attract||!attractOn())return;
   const mins=(cfgInfo&&+cfgInfo.config.ui.attractMinutes)||3;if(performance.now()-lastInputAt<=mins*60000)return;
   // (beta.12) idle long enough but held back: the log says why, once per idle spell (beta.11: never under the shelf tour)
-  const why=dimOn?"the screen is dimmed":qm.open?"the quick menu is open":mode!=="browse"?"not on the shelf ("+mode+")":slots.length<2?"fewer than two boxes":document.hidden?"the window is hidden":window.BS_TOUR&&BS_TOUR.on()?"the tour is on":"";
+  const why=dimOn?"the screen is dimmed":qm.open?"the quick menu is open":mode!=="browse"?"not on the shelf ("+mode+")":slots.length<2?"fewer than two boxes":document.hidden?"the window is hidden":window.BS_TOUR&&BS_TOUR.on()?"the tour is on":(window.FORK_HUB&&FORK_HUB.isOpen())?"fork hub is open":""; /* [FORK] D3 */
   if(why){if(attractHeld!==lastInputAt){attractHeld=lastInputAt;try{api.log&&api.log(`attract mode: waiting, ${why}`)}catch{}}return}
   {attract=true;app.classList.add("attract");attractT=setTimeout(attractStep,2200);try{api.log&&api.log(`attract mode: started after ${mins} min idle (pace ${attractPace()}, ${attractWander()?"wanders":"stays on this shelf"}${document.hasFocus()?"":", window not focused"})`)}catch{}}
 }
@@ -3812,7 +3812,7 @@ setInterval(attractCheck,5000);
 // warm the museum's shaders a few seconds after start, while nothing is happening, so its first open doesn't stutter
 // warm the museum's shaders once you've been idle a few seconds (it's one long task; never mid-scroll)
 const warmStart=performance.now();
-(function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return;if(mode!=="browse")return warmLater();if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); /* never while the shelf is still filling in */if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); /* while you're browsing it waits for a pause (up to 30 s), so any small hitch lands when nothing is moving */const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})(); // the first quiet moment after startup (a controller that never rests used to hold this back for good) // sooner than before (was 6 s): a first visit right after startup used to pay for setting up the 3D room
+(function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return;if(mode!=="browse"||document.body.classList.contains("fkc-console-theme"))return warmLater(); /* [FORK] D3 */if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); /* never while the shelf is still filling in */if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); /* while you're browsing it waits for a pause (up to 30 s), so any small hitch lands when nothing is moving */const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})(); // the first quiet moment after startup (a controller that never rests used to hold this back for good) // sooner than before (was 6 s): a first visit right after startup used to pay for setting up the 3D room
 // Heavy 3D models (a 50 MB console, say) are made into a light copy once, in a background worker, so the museum never
 // has to chew through millions of triangles. Your file stays as it is; Boxshelf keeps the copy in themes\<system>\.optimized.
 const idleNow=()=>mode==="browse"&&performance.now()-lastInputAt>1200&&!document.hidden;
@@ -4818,7 +4818,8 @@ async function refresh(keepPlace,lib){
       if(a[2]!==b[2]&&s.back){s.back.innerHTML="";s.backDrawn=false;if(i===sel)ensureBack(true)}
       if(a[0]!==b[0]){coverQ=coverQ.filter(q=>q.s!==s);if(ANDROID)artSwapQueue(s);else setFront(s,g,g.art.front);if(i===sel)selNew=true}});
     renderTabs();updateInfo();if(selNew){updateBg();landSel()}bootMark("art-swapped")}
-  else{flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;build()}preloadModel();iconCovers();raShelfLoad();tuneTo(cur());ambient(true);loadHistory();
+  else if(keepPlace&&document.body.classList.contains("fkc-console-theme")){loadHistory()} /* [FORK] D3: não reconstrói a prateleira 3D escondida sob o Console */
+  else{flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;build()}if(!(keepPlace&&document.body.classList.contains("fkc-console-theme"))){preloadModel();iconCovers();raShelfLoad();tuneTo(cur());ambient(true);loadHistory();}
   if(qm.open)qsSoft(); // the start-up background rescan landed under an open quick menu: its game card and rows follow (and a theme preview comes back)
 }
 

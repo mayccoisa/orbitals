@@ -363,24 +363,31 @@
     if (tabs) tabs.hidden = section !== 'profile';
   }
 
+  let lastFootSig = '';
   function paintFooter(c) {
     const foot = $('.fkc-foot');
     if (!foot) return;
     const hints = (c && c.hints ? c.hints.slice() : []);
     const add = (btn, label) => { if (!hints.some(h => h.btn === btn)) hints.push({ btn, label }); };
-    if (layerOpen()) { add('home', 'Guia'); foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join(''); return; }
-    if (section === 'library' && lib()) libDeep = lib().isDeep();
-    if (zone === 'content') {
-      const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || 'Plataformas') : 'Ir para a barra';
-      add('ok', 'Selecionar');
-      add('back', backWord);
+    if (layerOpen()) {
+      add('home', 'Guia');
+    } else {
+      if (section === 'library' && lib()) libDeep = lib().isDeep();
+      if (zone === 'content') {
+        const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || 'Plataformas') : 'Ir para a barra';
+        add('ok', 'Selecionar');
+        add('back', backWord);
+      } else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
+      add('lbrb', 'Seções');
+      if (section === 'profile' || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', 'Aba');
+      add('view', 'Perfil');
+      add('y', 'Buscar');
+      add('home', 'Guia');
     }
-    else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
-    add('lbrb', 'Seções');
-    if (section === 'profile' || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', 'Aba');
-    add('view', 'Perfil');
-    add('y', 'Buscar');
-    add('home', 'Guia');
+    let sig = inputMode + '|' + padStyle + '|';
+    for (let i = 0; i < hints.length; i++) sig += hints[i].btn + ':' + hints[i].label + ';';
+    if (sig === lastFootSig) return;
+    lastFootSig = sig;
     foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join('');
   }
 
@@ -750,6 +757,7 @@
   }
 
   function mount(el, context) {
+    lastFootSig = '';
     rootEl = el;
     ctx = wrapCtx(context);
     el.classList.add('fkc-root');
@@ -782,6 +790,7 @@
   }
 
   function unmount() {
+    lastFootSig = '';
     libraryDirty = false;
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (offChange) { offChange(); offChange = null; }
