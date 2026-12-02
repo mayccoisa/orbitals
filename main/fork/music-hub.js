@@ -8,7 +8,7 @@ const fsp = require('fs/promises');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-const { createYtMusicLocalClient, normalizeLocalApiUrl, DEFAULT_PEAR_URL, DEFAULT_YTMD_URL } = require('./ytmusic-local');
+const { createYtMusicLocalClient, normalizeLocalApiUrl, parseYtPlaylistInput, safeYtThumb, DEFAULT_PEAR_URL, DEFAULT_YTMD_URL } = require('./ytmusic-local');
 
 const YT_CLIENT_DOWNLOAD_URLS = {
   pear: 'https://github.com/pear-devs/pear-desktop/releases/latest',
@@ -92,7 +92,7 @@ function createMusicHubManager(opts = {}) {
   const configFile = path.join(dataDir, 'music-hub.json');
   const historyFile = path.join(dataDir, 'music-history.json');
 
-  let history = { recent: [], favorites: [] };
+  let history = { recent: [], favorites: [], playlists: [] };
   let lastHistKey = '';
   let store = {
     spotifyClientId: '',
@@ -114,8 +114,9 @@ function createMusicHubManager(opts = {}) {
     try {
       const h = JSON.parse(fs.readFileSync(historyFile, 'utf8'));
       if (h && typeof h === 'object') {
-        if (Array.isArray(h.recent)) history.recent = h.recent.slice(0, 24);
-        if (Array.isArray(h.favorites)) history.favorites = h.favorites.slice(0, 40);
+        if (Array.isArray(h.recent)) history.recent = h.recent.slice(0, 40);
+        if (Array.isArray(h.favorites)) history.favorites = h.favorites.slice(0, 60);
+        if (Array.isArray(h.playlists)) history.playlists = h.playlists.slice(0, 40);
       }
     } catch (e) {
       if (e && e.code !== 'ENOENT') log('[fork:music] history load failed:', e.message);
@@ -184,7 +185,64 @@ function createMusicHubManager(opts = {}) {
   async function ytLocalOverviewWrapped() {
     const ov = await ytLocal.getOverview();
     if (ov && ov.connected && ov.playback) recordPlayback(ov.playback);
-    return ov;
+    const queue = Array.isArray(ov && ov.queue) ? ov.queue : [];
+    return {
+      ...ov,
+      recent: history.recent.slice(0, 24),
+      favorites: history.favorites.slice(0, 40),
+      albums: buildAlbumsList(queue),
+      playlists: history.playlists.slice(0, 40)
+    };
+  }
+
+  function topArtistsFromHistory() {
+    const counts = new Map();
+    for (const item of [...history.recent, ...history.favorites]) {
+      const a = String((item && item.artist) || '').split(/[,&•]/)[0].trim();
+      if (!a || /youtube music/i.test(a)) continue;
+      counts.set(a, (counts.get(a) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 5);
+  }
+
+  async function ytLocalRecommendations({ mood = 'all' } = {}) {
+    return ytLocal.getRecommendations({ mood, topArtists: topArtistsFromHistory() });
+  }
+
+  async function ytLocalSavePlaylist(raw = {}) {
+    const parsed = parseYtPlaylistInput(raw.url || raw.playlistId);
+    if (!parsed) throw new Error('Cole um link válido de playlist do YouTube Music (music.youtube.com/playlist?list=…).');
+    const title = String(raw.title || '').trim().slice(0, 120) || `Playlist ${parsed.playlistId.slice(0, 10)}`;
+    const author = String(raw.author || 'YouTube Music').trim().slice(0, 80);
+    const cover = safeYtThumb(raw.cover);
+    const videoId = String(raw.videoId || parsed.videoId || '').trim().slice(0, 20);
+    const entry = {
+      playlistId: parsed.playlistId,
+      title,
+      author,
+      cover,
+      videoId,
+      savedAt: Date.now()
+    };
+    history.playlists = [entry, ...history.playlists.filter(x => x && x.playlistId !== entry.playlistId)].slice(0, 40);
+    await persistHistoryAsync();
+    return { ok: true, playlist: entry, playlists: history.playlists.slice(0, 40) };
+  }
+
+  async function ytLocalRemovePlaylist(playlistId) {
+    const id = String(playlistId || '').trim();
+    if (!id) return { ok: false, playlists: history.playlists.slice(0, 40) };
+    history.playlists = history.playlists.filter(x => x && x.playlistId !== id);
+    await persistHistoryAsync();
+    return { ok: true, playlists: history.playlists.slice(0, 40) };
+  }
+
+  async function ytLocalPlayPlaylist(raw = {}) {
+    return ytLocal.playPlaylist({
+      playlistId: String(raw.playlistId || '').trim(),
+      title: String(raw.title || '').trim(),
+      videoId: String(raw.videoId || '').trim()
+    });
   }
 
   async function getGuideMusicData({ pearInstalled = false } = {}) {
@@ -756,6 +814,10 @@ function createMusicHubManager(opts = {}) {
     getGuideMusicData,
     ytLocalPair: () => ytLocal.pair(),
     ytLocalSearch: q => ytLocal.search(q),
+    ytLocalRecommendations,
+    ytLocalSavePlaylist,
+    ytLocalRemovePlaylist,
+    ytLocalPlayPlaylist,
     ytLocalControl: o => ytLocal.control(o),
     ytLocalPlayIndex: idx => ytLocal.playQueueIndex(idx),
     ytLocalPlayVideo: vid => ytLocal.playVideo(vid),

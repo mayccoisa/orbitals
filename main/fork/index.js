@@ -1417,6 +1417,21 @@ function registerIpc() {
   handle('fork:music:ytLocalOverview', () => musicHub.ytLocalOverview());
   handle('fork:music:ytLocalPair', () => musicHub.ytLocalPair());
   handle('fork:music:ytLocalSearch', o => musicHub.ytLocalSearch(str(obj(o).query, 120)));
+  handle('fork:music:ytLocalRecommendations', o => musicHub.ytLocalRecommendations({ mood: str(obj(o).mood, 24) }));
+  handle('fork:music:ytLocalSavePlaylist', o => musicHub.ytLocalSavePlaylist({
+    playlistId: str(obj(o).playlistId, 96),
+    url: str(obj(o).url, 320),
+    title: str(obj(o).title, 120),
+    author: str(obj(o).author, 80),
+    cover: str(obj(o).cover, 400),
+    videoId: str(obj(o).videoId, 32)
+  }));
+  handle('fork:music:ytLocalRemovePlaylist', o => musicHub.ytLocalRemovePlaylist(str(obj(o).playlistId, 96)));
+  handle('fork:music:ytLocalPlayPlaylist', o => musicHub.ytLocalPlayPlaylist({
+    playlistId: str(obj(o).playlistId, 96),
+    title: str(obj(o).title, 120),
+    videoId: str(obj(o).videoId, 32)
+  }));
   handle('fork:music:ytLocalControl', o => musicHub.ytLocalControl({
     action: str(obj(o).action, 20),
     volume: obj(o).volume

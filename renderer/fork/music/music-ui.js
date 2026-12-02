@@ -42,6 +42,28 @@
     },
     spotify: { hasClientId: false, clientId: '', connected: false, authPending: false, redirectUri: 'http://127.0.0.1:43821/callback', profile: null }
   };
+  const ICO_PLUS = ico('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>');
+  const ICO_TRASH = ico('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>');
+  const YT_SUBTABS = [
+    { id: 'home', label: 'Início' },
+    { id: 'library', label: 'Biblioteca' },
+    { id: 'queue', label: 'Fila' },
+    { id: 'search', label: 'Buscar' }
+  ];
+  const YT_MOODS = [
+    { id: 'all', label: 'Para você' },
+    { id: 'gaming', label: 'Para jogar' },
+    { id: 'focus', label: 'Foco' },
+    { id: 'energy', label: 'Energia' },
+    { id: 'soundtrack', label: 'Trilhas' },
+    { id: 'chill', label: 'Relax' }
+  ];
+  const YT_OSK_ROWS = [
+    ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'],
+    ['K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'],
+    ['U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3']
+  ];
+
   let ytData = {
     connected: false,
     provider: 'none',
@@ -51,9 +73,16 @@
     canSearch: false,
     playback: null,
     queue: [],
+    recent: [],
+    favorites: [],
+    albums: [],
+    playlists: [],
     checked: false
   };
-  let ytSearch = { query: '', tracks: [], loading: false };
+  let ytSubTab = 'home';
+  let ytMood = 'all';
+  let ytRecs = { mood: '', tracks: [], playlists: [], loading: false };
+  let ytSearch = { query: '', tracks: [], playlists: [], loading: false };
   let spData = { connected: false, playback: null, devices: [], playlists: [], savedTracks: [], profile: null };
   let spSearch = { query: '', tracks: [], playlists: [], loading: false };
   let dcState = { enabled: true, hasClientId: false, clientId: '', showInMenu: true, showElapsed: true, connected: false, user: null, activity: null, lastError: '' };
@@ -87,7 +116,7 @@
 
   function isTypingInSearch() {
     const el = document.activeElement;
-    return !!(el && (el.id === 'fkmYtSearch' || el.id === 'fkmSpSearch' || el.id === 'fkmClientId' || el.id === 'fkmYtLocalUrl' || el.id === 'fkmDiscordClientId'));
+    return !!(el && (el.id === 'fkmYtSearch' || el.id === 'fkmYtPlUrl' || el.id === 'fkmYtPlTitle' || el.id === 'fkmSpSearch' || el.id === 'fkmClientId' || el.id === 'fkmYtLocalUrl' || el.id === 'fkmDiscordClientId'));
   }
 
   async function loadCompanionStatuses() {
@@ -116,15 +145,40 @@
     `;
   }
 
+  async function loadYtRecommendations(mood = ytMood) {
+    const a = api();
+    if (!a || !a.musicYtLocalRecommendations || !ytData.connected || !ytData.canSearch) return;
+    ytRecs = { ...ytRecs, mood, loading: true };
+    try {
+      const r = await a.musicYtLocalRecommendations(mood);
+      if (ytMood === mood) {
+        ytRecs = {
+          mood,
+          tracks: (r && r.tracks) || [],
+          playlists: (r && r.playlists) || [],
+          loading: false
+        };
+        if (hostEl && activeTab === 'ytmusic' && ytSubTab === 'home' && !isTypingInSearch()) renderPage();
+      }
+    } catch (e) {
+      ytRecs = { ...ytRecs, loading: false };
+      console.warn('[fork:music] recomendações falharam:', (e && e.message) || e);
+    }
+  }
+
   async function loadYtOverview({ silent = false } = {}) {
     const a = api();
     if (!a || !a.musicYtLocalOverview) return;
     try {
+      const wasConnected = !!ytData.connected;
       const res = await a.musicYtLocalOverview();
       if (res && typeof res === 'object') {
         ytData = { ...ytData, ...res, checked: true };
       }
       syncToolbarButtons();
+      if (ytData.connected && ytData.canSearch && (!wasConnected || (ytRecs.mood !== ytMood && !ytRecs.loading))) {
+        loadYtRecommendations(ytMood);
+      }
       if (hostEl && activeTab === 'ytmusic' && !isTypingInSearch()) renderPage();
     } catch (e) {
       if (!silent) {
@@ -226,7 +280,13 @@
     const pb = ytData.playback;
     const pct = pb && pb.durationMs > 0 ? Math.max(0, Math.min(100, Math.round((pb.progressMs / pb.durationMs) * 100))) : 0;
     const queue = Array.isArray(ytData.queue) ? ytData.queue : [];
+    const recent = Array.isArray(ytData.recent) ? ytData.recent : [];
+    const favorites = Array.isArray(ytData.favorites) ? ytData.favorites : [];
+    const albums = Array.isArray(ytData.albums) ? ytData.albums : [];
+    const playlists = Array.isArray(ytData.playlists) ? ytData.playlists : [];
+    const savedPlIds = new Set(playlists.map(p => p && p.playlistId).filter(Boolean));
     const searchTracks = ytSearch.query.trim() ? (ytSearch.tracks || []) : [];
+    const searchPlaylists = ytSearch.query.trim() ? (ytSearch.playlists || []) : [];
 
     const trackRow = (item, idxAttr, idKey, active) => `
       <button type="button" class="fkm-track-row${active ? ' is-current' : ''}" ${idxAttr} data-fx data-fx-group="content" data-fx-id="${idKey}" data-fx-hints="ok:${active ? 'Tocando' : 'Tocar faixa'}">
@@ -241,66 +301,233 @@
       </button>
     `;
 
-    return `
-      <div class="fkm-stage">
-        <aside class="fkm-hero-player${pb && pb.playing ? ' is-playing' : ''}">
-          ${pb && pb.cover ? `<div class="fkm-hero-bg" style="background-image:url('${esc(pb.cover)}')"></div>` : ''}
-          <div class="fkm-hero-inner">
-            <div class="fkm-hero-art-wrap">
-              ${pb && pb.cover ? `<img class="fkm-hero-art" src="${esc(pb.cover)}" alt="" referrerpolicy="no-referrer" decoding="async">` : `<div class="fkm-hero-art fkm-now-empty">${ICON_MUSIC}</div>`}
-            </div>
-            <div class="fkm-hero-meta">
-              <div class="fkm-hero-kicker"><i class="fkm-dot${pb && pb.playing ? ' on' : ''}"></i><span>${pb ? `${pb.playing ? 'Tocando agora' : 'Pausado'} · ${esc(ytData.providerLabel || 'YouTube Music')}` : `Conectado · ${esc(ytData.providerLabel || 'YouTube Music')}`}</span></div>
-              <div class="fkm-hero-title">${esc((pb && pb.title) || 'Nenhuma faixa tocando')}</div>
-              <div class="fkm-hero-artist">${esc((pb && pb.artist) || 'Escolha uma música na fila ou busque abaixo')}${pb && pb.album ? ` · ${esc(pb.album)}` : ''}</div>
-              ${pb && pb.durationMs > 0 ? `<div class="fkm-now-bar-row"><span>${fmtMs(pb.progressMs)}</span><div class="fkm-bar"><i style="width:${pct}%"></i></div><span>${fmtMs(pb.durationMs)}</span></div>` : ''}
-            </div>
-            <div class="fkm-hero-ctrls">
-              <button type="button" class="fkc-btn fkm-ctrl-btn" title="Anterior" data-m-ytctrl="previous" data-fx data-fx-group="content" data-fx-id="m-yt-prev" data-fx-hints="ok:Anterior">${ICO_PREV}</button>
-              <button type="button" class="fkc-btn fkm-ctrl-main" title="${pb && pb.playing ? 'Pausar' : 'Tocar'}" data-m-ytctrl="toggle" data-fx data-fx-group="content" data-fx-id="m-yt-pp" data-fx-default data-fx-hints="ok:${pb && pb.playing ? 'Pausar' : 'Tocar'}">${pb && pb.playing ? ICO_PAUSE : ICO_PLAY}<span>${pb && pb.playing ? 'Pausar' : 'Tocar'}</span></button>
-              <button type="button" class="fkc-btn fkm-ctrl-btn" title="Próxima" data-m-ytctrl="next" data-fx data-fx-group="content" data-fx-id="m-yt-next" data-fx-hints="ok:Próxima">${ICO_NEXT}</button>
-            </div>
-            <div class="fkm-hero-subctrls">
-              <button type="button" class="fkc-btn fkm-sub-btn${pb && pb.liked ? ' is-liked' : ''}" data-m-ytctrl="like" data-fx data-fx-group="content" data-fx-id="m-yt-like" data-fx-hints="ok:Curtir">${pb && pb.liked ? ICO_HEART_ON : ICO_HEART}<span>${pb && pb.liked ? 'Curtida' : 'Curtir'}</span></button>
-              <button type="button" class="fkc-btn fkm-sub-btn" data-m-ytctrl="shuffle" data-fx data-fx-group="content" data-fx-id="m-yt-shuf" data-fx-hints="ok:Aleatório">${ICO_SHUFFLE}<span>Aleatório</span></button>
-            </div>
-          </div>
-        </aside>
+    const mediaCard = ({ cover, title, sub, attrs, idKey, hint = 'Tocar', isDefault = false }) => `
+      <button type="button" class="fkm-media-card" ${attrs} data-fx data-fx-group="content" data-fx-id="${idKey}"${isDefault ? ' data-fx-default' : ''} data-fx-hints="ok:${esc(hint)}">
+        <span class="fkm-mc-art-wrap">
+          ${cover ? `<img class="fkm-mc-art" src="${esc(cover)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : `<span class="fkm-mc-art fkm-mc-empty">${ICON_MUSIC}</span>`}
+          <span class="fkm-mc-play" aria-hidden="true">${ICO_PLAY}</span>
+        </span>
+        <span class="fkm-mc-title">${esc(title)}</span>
+        <span class="fkm-mc-sub">${esc(sub || 'YouTube Music')}</span>
+      </button>
+    `;
 
-        <div class="fkm-queue-col">
-          ${ytData.canSearch ? `
+    let bodyHtml = '';
+    if (ytSubTab === 'home') {
+      const moodsHtml = ytData.canSearch ? `
+        <div class="fkm-mood-row" role="tablist" aria-label="Humor e estilo">
+          ${YT_MOODS.map(m => `<button type="button" class="fkm-mood-chip${ytMood === m.id ? ' active' : ''}" data-m-yt-mood="${m.id}" data-fx data-fx-group="content" data-fx-id="m-yt-mood-${m.id}" data-fx-hints="ok:Filtrar ${esc(m.label)}">${esc(m.label)}</button>`).join('')}
+        </div>` : '';
+
+      const listenAgain = recent.length ? recent : queue.slice(0, 10);
+      const listenAgainHtml = listenAgain.length ? `
+        <section class="fkm-sec">
+          <h2>${recent.length ? 'Ouvir de novo' : 'Na sua fila agora'}</h2>
+          <div class="fkm-shelf-row">
+            ${listenAgain.slice(0, 12).map((t, i) => mediaCard({
+              cover: t.cover,
+              title: t.title,
+              sub: t.artist || t.album,
+              attrs: t.videoId ? `data-m-yt-vid="${esc(t.videoId)}"` : `data-m-yt-idx="${t.index || 0}"`,
+              idKey: `m-yt-rec-${i}`,
+              hint: 'Tocar faixa',
+              isDefault: i === 0
+            })).join('')}
+          </div>
+        </section>` : '';
+
+      const plAndAlb = [
+        ...playlists.map(p => ({ kind: 'pl', id: p.playlistId, title: p.title, sub: p.author || 'Playlist salva', cover: p.cover, videoId: p.videoId })),
+        ...albums.map(a => ({ kind: 'alb', id: a.videoId, title: a.title, sub: a.artist || 'Álbum', cover: a.cover, videoId: a.videoId }))
+      ];
+      const plRowHtml = plAndAlb.length ? `
+        <section class="fkm-sec">
+          <div class="fkm-sec-head">
+            <h2>Suas playlists e álbuns</h2>
+            <button type="button" class="fkc-btn fkm-btn-sm" data-m-ytsub="library" data-fx data-fx-group="content" data-fx-id="m-yt-see-lib" data-fx-hints="ok:Abrir Biblioteca">Ver biblioteca</button>
+          </div>
+          <div class="fkm-shelf-row">
+            ${plAndAlb.slice(0, 12).map((p, i) => mediaCard({
+              cover: p.cover,
+              title: p.title,
+              sub: p.sub,
+              attrs: p.kind === 'pl'
+                ? `data-m-yt-pl-play="${esc(p.id)}" data-pl-title="${esc(p.title)}" data-pl-vid="${esc(p.videoId || '')}"`
+                : `data-m-yt-vid="${esc(p.videoId)}"`,
+              idKey: `m-yt-plh-${i}`,
+              hint: p.kind === 'pl' ? 'Tocar playlist' : 'Tocar álbum'
+            })).join('')}
+          </div>
+        </section>` : '';
+
+      const recPlaylists = (ytRecs.playlists || []).slice(0, 8);
+      const recTracks = (ytRecs.tracks || []).slice(0, 12);
+      const moodLabel = (YT_MOODS.find(m => m.id === ytMood) || YT_MOODS[0]).label;
+      const recHtml = ytData.canSearch ? `
+        <section class="fkm-sec">
+          <div class="fkm-sec-head">
+            <h2>Recomendados · ${esc(moodLabel)}</h2>
+            ${ytRecs.loading ? '<span class="fkm-muted-tag">Carregando sugestões…</span>' : ''}
+          </div>
+          ${recPlaylists.length ? `
+            <div class="fkm-shelf-row">
+              ${recPlaylists.map((p, i) => mediaCard({
+                cover: p.cover,
+                title: p.title,
+                sub: p.author || 'Mix YouTube Music',
+                attrs: `data-m-yt-pl-play="${esc(p.playlistId)}" data-pl-title="${esc(p.title)}" data-pl-vid="${esc(p.videoId || '')}"`,
+                idKey: `m-yt-rpl-${i}`,
+                hint: 'Tocar playlist'
+              })).join('')}
+            </div>` : ''}
+          ${recTracks.length ? `
+            <div class="fkm-shelf-row">
+              ${recTracks.map((t, i) => mediaCard({
+                cover: t.cover,
+                title: t.title,
+                sub: t.artist,
+                attrs: `data-m-yt-vid="${esc(t.videoId)}"`,
+                idKey: `m-yt-rtr-${i}`,
+                hint: 'Tocar faixa'
+              })).join('')}
+            </div>` : (!ytRecs.loading ? '<div class="fkm-hint-box">Toque uma faixa ou escolha um humor acima para gerar recomendações pelo YouTube Music.</div>' : '')}
+        </section>` : '';
+
+      bodyHtml = `${moodsHtml}${listenAgainHtml}${plRowHtml}${recHtml}`;
+    } else if (ytSubTab === 'library') {
+      bodyHtml = `
+        <section class="fkm-sec">
+          <h2>Adicionar playlist do YouTube Music</h2>
+          <div class="fkm-search-row fkm-pl-import-row">
+            <input type="text" class="fkm-search" id="fkmYtPlUrl" placeholder="Cole o link da playlist (https://music.youtube.com/playlist?list=…)">
+            <input type="text" class="fkm-search fkm-search-short" id="fkmYtPlTitle" placeholder="Nome da playlist (opcional)">
+            <button type="button" class="fkc-btn fkm-btn-primary" data-m-ytl="importPl" data-fx data-fx-group="content" data-fx-id="m-yt-imp-pl" data-fx-hints="ok:Salvar playlist">${ICO_PLUS}<span>Salvar</span></button>
+          </div>
+        </section>
+
+        <section class="fkm-sec">
+          <h2>Minhas playlists · ${playlists.length}</h2>
+          ${playlists.length ? `
+            <div class="fkm-pl-grid">
+              ${playlists.map((p, i) => `
+                <div class="fkm-pl-card-wrap">
+                  ${mediaCard({
+                    cover: p.cover,
+                    title: p.title,
+                    sub: p.author || 'Playlist salva',
+                    attrs: `data-m-yt-pl-play="${esc(p.playlistId)}" data-pl-title="${esc(p.title)}" data-pl-vid="${esc(p.videoId || '')}"`,
+                    idKey: `m-yt-libpl-${i}`,
+                    hint: 'Tocar playlist',
+                    isDefault: i === 0
+                  })}
+                  <button type="button" class="fkm-pl-del" title="Remover playlist" aria-label="Remover ${esc(p.title)}" data-m-yt-pl-del="${esc(p.playlistId)}" data-fx data-fx-group="content" data-fx-id="m-yt-delpl-${i}" data-fx-hints="ok:Remover playlist">${ICO_TRASH}</button>
+                </div>`).join('')}
+            </div>` : '<div class="fkm-hint-box">Nenhuma playlist salva ainda. Busque playlists na aba <strong>Buscar</strong> ou cole o link de uma playlist acima.</div>'}
+        </section>
+
+        <section class="fkm-sec">
+          <h2>Músicas curtidas · ${favorites.length}</h2>
+          ${favorites.length ? `
+            <div class="fkm-track-list">
+              ${favorites.slice(0, 24).map((t, i) => trackRow(t, `data-m-yt-vid="${esc(t.videoId)}"`, `m-yt-fav-${i}`, !!(pb && pb.videoId === t.videoId))).join('')}
+            </div>` : '<div class="fkm-hint-box">Curta músicas no player abaixo para montar sua lista de favoritas aqui.</div>'}
+        </section>
+      `;
+    } else if (ytSubTab === 'queue') {
+      bodyHtml = `
+        <section class="fkm-sec">
+          <h2>Fila de reprodução · ${queue.length}</h2>
+          ${queue.length ? `
+            <div class="fkm-track-list">
+              ${queue.slice(0, 40).map(item => trackRow(item, `data-m-yt-idx="${item.index}"`, `m-ytq-${item.index}`, !!item.selected)).join('')}
+            </div>` : '<div class="fkm-hint-box">Inicie uma música ou playlist para ver e navegar na fila por aqui.</div>'}
+        </section>
+      `;
+    } else {
+      // Buscar + Teclado virtual (D4)
+      const oskHtml = YT_OSK_ROWS.map((row, ri) => row.map((ch, ci) =>
+        `<button type="button" class="fkc-skey" data-m-osk="${ch}" data-fx data-fx-group="content" data-fx-id="m-osk-${ri}-${ci}"${ri === 0 && ci === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Digitar ${ch};x:Apagar;y:Espaço">${ch}</button>`
+      ).join('')).join('');
+
+      bodyHtml = `
+        <div class="fkm-search-stage">
+          <div class="fkm-search-osk-col">
             <div class="fkm-search-row">
               <span class="fkm-search-ico">${ICO_SEARCH}</span>
-              <input type="search" class="fkm-search" id="fkmYtSearch" placeholder="Buscar músicas ou artistas no YouTube Music…" value="${esc(ytSearch.query)}">
+              <input type="search" class="fkm-search" id="fkmYtSearch" placeholder="Buscar músicas, artistas ou playlists…" value="${esc(ytSearch.query)}">
               <button type="button" class="fkc-btn fkm-btn-primary" data-m-ytl="search" data-fx data-fx-group="content" data-fx-id="m-yt-search-btn" data-fx-hints="ok:Buscar">Buscar</button>
-              <button type="button" class="fkc-btn fkm-icon-sq" title="Atualizar" data-m-ytl="refresh" data-fx data-fx-group="content" data-fx-id="m-yt-refresh" data-fx-hints="ok:Atualizar">${ICO_REFRESH}</button>
             </div>
-          ` : `
-            <div class="fkm-search-row">
-              <button type="button" class="fkc-btn" data-m-ytl="refresh" data-fx data-fx-group="content" data-fx-id="m-yt-refresh" data-fx-hints="ok:Atualizar fila">${ICO_REFRESH}<span>Atualizar fila</span></button>
-            </div>
-          `}
-
-          <div class="fkm-sp-scroll">
+            ${ytData.canSearch ? `
+              <div class="fkc-search-keys fkm-osk-grid" role="group" aria-label="Teclado de busca musical">
+                ${oskHtml}
+                <button type="button" class="fkc-skey fkc-skey-wide" data-m-osk=" " data-fx data-fx-group="content" data-fx-id="m-osk-sp" data-fx-hints="ok:Espaço">Espaço</button>
+                <button type="button" class="fkc-skey fkc-skey-wide" data-m-osk="BACK" data-fx data-fx-group="content" data-fx-id="m-osk-bk" data-fx-hints="ok:Apagar">Apagar</button>
+                <button type="button" class="fkc-skey fkc-skey-wide" data-m-osk="CLEAR" data-fx data-fx-group="content" data-fx-id="m-osk-cl" data-fx-hints="ok:Limpar">Limpar</button>
+                <button type="button" class="fkc-skey fkc-skey-wide fkm-osk-go" data-m-osk="GO" data-fx data-fx-group="content" data-fx-id="m-osk-go" data-fx-hints="ok:Buscar agora">Buscar</button>
+              </div>` : '<div class="fkm-hint-box">A busca direta requer o Pear Desktop (YouTube Music).</div>'}
+          </div>
+          <div class="fkm-search-res-col">
+            ${searchPlaylists.length ? `
+              <section class="fkm-sec">
+                <h2>Playlists encontradas · ${searchPlaylists.length}</h2>
+                <div class="fkm-pl-search-list">
+                  ${searchPlaylists.slice(0, 8).map((p, i) => {
+                    const isSaved = savedPlIds.has(p.playlistId);
+                    return `
+                      <div class="fkm-pl-search-row">
+                        <button type="button" class="fkm-track-row" data-m-yt-pl-play="${esc(p.playlistId)}" data-pl-title="${esc(p.title)}" data-pl-vid="${esc(p.videoId || '')}" data-fx data-fx-group="content" data-fx-id="m-ytsp-${i}" data-fx-hints="ok:Tocar playlist">
+                          <span class="fkm-tr-cover-wrap">${p.cover ? `<img class="fkm-tr-cover" src="${esc(p.cover)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : ICON_MUSIC}</span>
+                          <span class="fkm-tr-txt"><span class="fkm-tr-title">${esc(p.title)}</span><span class="fkm-tr-artist">Playlist · ${esc(p.author || 'YouTube Music')}</span></span>
+                        </button>
+                        <button type="button" class="fkc-btn fkm-btn-sm${isSaved ? ' is-saved' : ''}" data-m-yt-pl-save="${esc(p.playlistId)}" data-pl-title="${esc(p.title)}" data-pl-author="${esc(p.author || '')}" data-pl-cover="${esc(p.cover || '')}" data-pl-vid="${esc(p.videoId || '')}" data-fx data-fx-group="content" data-fx-id="m-ytsps-${i}" data-fx-hints="ok:${isSaved ? 'Salva na Biblioteca' : 'Salvar na Biblioteca'}">${isSaved ? 'Salva' : 'Salvar'}</button>
+                      </div>`;
+                  }).join('')}
+                </div>
+              </section>` : ''}
             ${searchTracks.length ? `
-              <div class="fkm-sec">
-                <h2>Resultados para "${esc(ytSearch.query)}" · ${searchTracks.length}</h2>
+              <section class="fkm-sec">
+                <h2>Músicas · ${searchTracks.length}</h2>
                 <div class="fkm-track-list">
                   ${searchTracks.slice(0, 16).map((t, i) => trackRow(t, `data-m-yt-vid="${esc(t.videoId)}"`, `m-yts-${i}`, false)).join('')}
                 </div>
-              </div>
-            ` : ''}
-
-            ${queue.length ? `
-              <div class="fkm-sec">
-                <h2>Fila de reprodução · ${queue.length}</h2>
-                <div class="fkm-track-list">
-                  ${queue.slice(0, 30).map(item => trackRow(item, `data-m-yt-idx="${item.index}"`, `m-ytq-${item.index}`, !!item.selected)).join('')}
-                </div>
-              </div>
-            ` : '<div class="fkm-hint-box">Inicie uma playlist ou música no YouTube Music Desktop para ver e navegar na fila por aqui.</div>'}
+              </section>` : (!searchPlaylists.length ? '<div class="fkm-hint-box">Digite pelo controle ou teclado para buscar músicas, artistas e playlists no YouTube Music.</div>' : '')}
           </div>
         </div>
+      `;
+    }
+
+    return `
+      <div class="fkm-ytm-shell">
+        <div class="fkm-ytm-topbar">
+          <div class="fkm-ytm-nav" role="tablist" aria-label="Navegação YouTube Music">
+            ${YT_SUBTABS.map(st => `<button type="button" class="fkm-subtab${ytSubTab === st.id ? ' active' : ''}" data-m-ytsub="${st.id}" data-fx data-fx-group="content" data-fx-id="m-ytsub-${st.id}" data-fx-hints="ok:Abrir ${esc(st.label)}">${esc(st.label)}${st.id === 'queue' && queue.length ? ` <span class="fkm-cnt">${queue.length}</span>` : ''}${st.id === 'library' && playlists.length ? ` <span class="fkm-cnt">${playlists.length}</span>` : ''}</button>`).join('')}
+          </div>
+          <button type="button" class="fkc-btn fkm-icon-sq" title="Atualizar" data-m-ytl="refresh" data-fx data-fx-group="content" data-fx-id="m-yt-refresh" data-fx-hints="ok:Atualizar">${ICO_REFRESH}</button>
+        </div>
+
+        <div class="fkm-ytm-scroll">${bodyHtml}</div>
+
+        <footer class="fkm-player-bar${pb && pb.playing ? ' is-playing' : ''}" aria-label="Player em reprodução">
+          <div class="fkm-pbar-prog"><i style="width:${pct}%"></i></div>
+          <div class="fkm-pbar-inner">
+            <div class="fkm-pbar-now">
+              ${pb && pb.cover ? `<img class="fkm-pbar-art" src="${esc(pb.cover)}" alt="" referrerpolicy="no-referrer" decoding="async">` : `<span class="fkm-pbar-art fkm-now-empty">${ICON_MUSIC}</span>`}
+              <div class="fkm-pbar-meta">
+                <div class="fkm-pbar-title">${esc((pb && pb.title) || 'Nenhuma faixa tocando')}</div>
+                <div class="fkm-pbar-artist">${esc((pb && pb.artist) || 'Escolha uma música ou playlist acima')}${pb && pb.durationMs > 0 ? ` · ${fmtMs(pb.progressMs)} / ${fmtMs(pb.durationMs)}` : ''}</div>
+              </div>
+            </div>
+            <div class="fkm-pbar-ctrls">
+              <button type="button" class="fkc-btn fkm-ctrl-btn" title="Anterior" data-m-ytctrl="previous" data-fx data-fx-group="content" data-fx-id="m-yt-prev" data-fx-hints="ok:Anterior">${ICO_PREV}</button>
+              <button type="button" class="fkc-btn fkm-ctrl-main" title="${pb && pb.playing ? 'Pausar' : 'Tocar'}" data-m-ytctrl="toggle" data-fx data-fx-group="content" data-fx-id="m-yt-pp" data-fx-hints="ok:${pb && pb.playing ? 'Pausar' : 'Tocar'}">${pb && pb.playing ? ICO_PAUSE : ICO_PLAY}</button>
+              <button type="button" class="fkc-btn fkm-ctrl-btn" title="Próxima" data-m-ytctrl="next" data-fx data-fx-group="content" data-fx-id="m-yt-next" data-fx-hints="ok:Próxima">${ICO_NEXT}</button>
+            </div>
+            <div class="fkm-pbar-extra">
+              <button type="button" class="fkc-btn fkm-sub-btn${pb && pb.liked ? ' is-liked' : ''}" title="Curtir" data-m-ytctrl="like" data-fx data-fx-group="content" data-fx-id="m-yt-like" data-fx-hints="ok:Curtir">${pb && pb.liked ? ICO_HEART_ON : ICO_HEART}</button>
+              <button type="button" class="fkc-btn fkm-sub-btn" title="Aleatório" data-m-ytctrl="shuffle" data-fx data-fx-group="content" data-fx-id="m-yt-shuf" data-fx-hints="ok:Aleatório">${ICO_SHUFFLE}</button>
+            </div>
+          </div>
+        </footer>
       </div>
     `;
   }
@@ -669,13 +896,14 @@
     const a = api();
     if (!a || !a.musicYtLocalSearch) return;
     ytSearch.query = String(q || '').trim();
-    if (!ytSearch.query) { ytSearch.tracks = []; renderPage(); return; }
+    if (!ytSearch.query) { ytSearch.tracks = []; ytSearch.playlists = []; renderPage(); return; }
     statusMsg = `Buscando "${ytSearch.query}" no YouTube Music…`;
     updateBanner();
     try {
       const r = await a.musicYtLocalSearch(ytSearch.query);
       ytSearch.tracks = (r && r.tracks) || [];
-      statusMsg = ytSearch.tracks.length ? '' : `Nenhum resultado para "${ytSearch.query}".`;
+      ytSearch.playlists = (r && r.playlists) || [];
+      statusMsg = (ytSearch.tracks.length || ytSearch.playlists.length) ? '' : `Nenhum resultado para "${ytSearch.query}".`;
       renderPage();
     } catch (e) {
       statusMsg = 'Falha na busca: ' + (e.message || e);
@@ -850,6 +1078,91 @@
       return;
     }
 
+    const ytSubBtn = e.target.closest('[data-m-ytsub]');
+    if (ytSubBtn) {
+      ytSubTab = ytSubBtn.getAttribute('data-m-ytsub') || 'home';
+      statusMsg = '';
+      renderPage();
+      if (ytSubTab === 'home' && ytData.connected && ytData.canSearch && ytRecs.mood !== ytMood) loadYtRecommendations(ytMood);
+      if (pageEngine) pageEngine.enterGroup('content');
+      return;
+    }
+
+    const ytMoodBtn = e.target.closest('[data-m-yt-mood]');
+    if (ytMoodBtn) {
+      ytMood = ytMoodBtn.getAttribute('data-m-yt-mood') || 'all';
+      renderPage();
+      loadYtRecommendations(ytMood);
+      return;
+    }
+
+    const oskBtn = e.target.closest('[data-m-osk]');
+    if (oskBtn) {
+      const k = oskBtn.getAttribute('data-m-osk');
+      const inp = hostEl.querySelector('#fkmYtSearch');
+      let cur = inp ? inp.value : ytSearch.query;
+      if (k === 'BACK') cur = cur.slice(0, -1);
+      else if (k === 'CLEAR') cur = '';
+      else if (k === 'GO') { runYtSearch(cur); return; }
+      else if (cur.length < 80) cur += (k === ' ' && (!cur || cur.endsWith(' ')) ? '' : k.toLowerCase());
+      ytSearch.query = cur;
+      if (inp) inp.value = cur;
+      return;
+    }
+
+    const ytPlPlayBtn = e.target.closest('[data-m-yt-pl-play]');
+    if (ytPlPlayBtn && a && a.musicYtLocalPlayPlaylist) {
+      try {
+        statusMsg = 'Iniciando playlist no YouTube Music…';
+        updateBanner();
+        await a.musicYtLocalPlayPlaylist({
+          playlistId: ytPlPlayBtn.getAttribute('data-m-yt-pl-play'),
+          title: ytPlPlayBtn.getAttribute('data-pl-title') || '',
+          videoId: ytPlPlayBtn.getAttribute('data-pl-vid') || ''
+        });
+        statusMsg = '';
+        setTimeout(() => loadYtOverview({ silent: true }), 500);
+      } catch (err) {
+        statusMsg = err.message || 'Não foi possível iniciar a playlist.';
+        updateBanner();
+      }
+      return;
+    }
+
+    const ytPlSaveBtn = e.target.closest('[data-m-yt-pl-save]');
+    if (ytPlSaveBtn && a && a.musicYtLocalSavePlaylist) {
+      try {
+        const r = await a.musicYtLocalSavePlaylist({
+          playlistId: ytPlSaveBtn.getAttribute('data-m-yt-pl-save'),
+          title: ytPlSaveBtn.getAttribute('data-pl-title') || '',
+          author: ytPlSaveBtn.getAttribute('data-pl-author') || '',
+          cover: ytPlSaveBtn.getAttribute('data-pl-cover') || '',
+          videoId: ytPlSaveBtn.getAttribute('data-pl-vid') || ''
+        });
+        if (r && Array.isArray(r.playlists)) ytData.playlists = r.playlists;
+        statusMsg = 'Playlist salva na sua Biblioteca!';
+        renderPage();
+      } catch (err) {
+        statusMsg = err.message || 'Não foi possível salvar a playlist.';
+        updateBanner();
+      }
+      return;
+    }
+
+    const ytPlDelBtn = e.target.closest('[data-m-yt-pl-del]');
+    if (ytPlDelBtn && a && a.musicYtLocalRemovePlaylist) {
+      try {
+        const r = await a.musicYtLocalRemovePlaylist(ytPlDelBtn.getAttribute('data-m-yt-pl-del'));
+        if (r && Array.isArray(r.playlists)) ytData.playlists = r.playlists;
+        statusMsg = 'Playlist removida da Biblioteca.';
+        renderPage();
+      } catch (err) {
+        statusMsg = err.message || 'Não foi possível remover a playlist.';
+        updateBanner();
+      }
+      return;
+    }
+
     const ytlBtn = e.target.closest('[data-m-ytl]');
     if (ytlBtn && a) {
       const act = ytlBtn.getAttribute('data-m-ytl');
@@ -877,6 +1190,20 @@
       if (act === 'search') {
         const inp = hostEl.querySelector('#fkmYtSearch');
         runYtSearch(inp ? inp.value : '');
+        return;
+      }
+      if (act === 'importPl' && a.musicYtLocalSavePlaylist) {
+        try {
+          const urlVal = (hostEl.querySelector('#fkmYtPlUrl') || {}).value || '';
+          const titleVal = (hostEl.querySelector('#fkmYtPlTitle') || {}).value || '';
+          const r = await a.musicYtLocalSavePlaylist({ url: urlVal, title: titleVal });
+          if (r && Array.isArray(r.playlists)) ytData.playlists = r.playlists;
+          statusMsg = 'Playlist adicionada à Biblioteca!';
+          renderPage();
+        } catch (err) {
+          statusMsg = err.message || 'Link de playlist inválido.';
+          updateBanner();
+        }
         return;
       }
       if (act === 'saveUrl') {
@@ -1081,6 +1408,21 @@
       else if (activeTab === 'spotify') loadSpotifyOverview();
       else if (activeTab === 'discord') loadCompanionStatuses();
       if (engine) engine.enterGroup('content');
+      return true;
+    }
+    if (act === 'x' && activeTab === 'ytmusic' && ytSubTab === 'search' && hostEl) {
+      const inp = hostEl.querySelector('#fkmYtSearch');
+      ytSearch.query = (inp ? inp.value : ytSearch.query).slice(0, -1);
+      if (inp) inp.value = ytSearch.query;
+      return true;
+    }
+    if (act === 'y' && activeTab === 'ytmusic' && ytSubTab === 'search' && hostEl) {
+      const inp = hostEl.querySelector('#fkmYtSearch');
+      const cur = inp ? inp.value : ytSearch.query;
+      if (cur && !cur.endsWith(' ') && cur.length < 80) {
+        ytSearch.query = cur + ' ';
+        if (inp) inp.value = ytSearch.query;
+      }
       return true;
     }
     if (act === 'back') return 'bar';
