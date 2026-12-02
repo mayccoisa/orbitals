@@ -8,21 +8,23 @@ const vm = require('node:vm');
 
 const read = file => fs.readFileSync(path.join(__dirname, '../../renderer/fork/brand', file), 'utf8');
 
-function boot({ off = false, reduced = false, failAnimation = false } = {}) {
+function boot({ off = false, reduced = false, failAnimation = false, withMark = true } = {}) {
   const classes = new Set();
   const timers = new Map();
   const winListeners = new Map();
   let nextTimer = 0;
   let canceled = 0;
+  let animated = 0;
   let disconnected = 0;
   let bootSoundCalls = 0;
   const element = { animate() {
     if (failAnimation) throw new Error('Animation unavailable');
+    animated++;
     return { cancel() { canceled++; } };
   } };
   const splash = {
     innerHTML: 'BOXSHELF', isConnected: true,
-    classList: { add: value => classes.add(value), contains: value => classes.has(value) },
+    classList: { add: value => classes.add(value), remove: value => classes.delete(value), contains: value => classes.has(value) },
     querySelector: () => element,
     querySelectorAll: () => [element, element, element, element],
     addEventListener() {},
@@ -48,11 +50,13 @@ function boot({ off = false, reduced = false, failAnimation = false } = {}) {
   };
   sandbox.window = sandbox;
   vm.runInNewContext(read('brand.js'), sandbox);
+  if (withMark) vm.runInNewContext(read('mark.js'), sandbox);
   vm.runInNewContext(read('intro.js'), sandbox);
   sandbox.ORBITALS_INTRO.start();
   return {
     sandbox, splash, classes, timers, winListeners,
     canceled: () => canceled,
+    animated: () => animated,
     disconnected: () => disconnected,
     bootSoundCalls: () => bootSoundCalls
   };
@@ -71,6 +75,34 @@ test('Orbitals opening: disabled intro stays disabled; reduced motion completes 
   assert.ok(reduced.classes.has('orbitals-intro-complete'));
 });
 
+test('Orbitals opening: builds the symbol from mark.js layers and exposes the [FORK] reveal timings', () => {
+  const state = boot();
+  assert.ok(state.splash.innerHTML.includes('data-l="ring"'), 'ring layer');
+  for (const k of ['plate', 'btn-top', 'btn-left', 'btn-right', 'btn-bottom', 'dpad']) assert.ok(state.splash.innerHTML.includes(`data-l="${k}"`), k);
+  assert.ok(!state.splash.innerHTML.includes('<img'), 'no raster swap when mark.js is available');
+  const intro = state.sandbox.ORBITALS_INTRO;
+  assert.ok(intro.maxMs > 2960 && intro.maxMs <= 3500, 'upstream fallback just after the ~3 s piece');
+  assert.ok(intro.safetyMs >= 6000, 'app-start safety leaves room for loading + 3 s');
+  const app = fs.readFileSync(path.join(__dirname, '../../renderer/app.js'), 'utf8');
+  assert.ok(app.includes('ORBITALS_INTRO.maxMs)||2200/*[FORK]*/'), 'app.js reveal fallback reads maxMs');
+  assert.ok(app.includes('ORBITALS_INTRO.safetyMs)||5000/*[FORK]*/'), 'app.js safety reads safetyMs');
+  const html = fs.readFileSync(path.join(__dirname, '../../renderer/index.html'), 'utf8');
+  assert.ok(html.indexOf('fork/brand/mark.js') > 0 && html.indexOf('fork/brand/mark.js') < html.indexOf('fork/brand/intro.js'), 'mark.js loads before intro.js');
+});
+
+test('Orbitals opening: without mark.js it fades the static svg in and still completes', () => {
+  const state = boot({ withMark: false });
+  assert.ok(state.splash.innerHTML.includes('orbitals-intro-static'));
+  assert.ok(state.splash.innerHTML.includes('constelacao-aurora.svg'));
+  let calls = 0;
+  state.sandbox.__splash.onDone = () => calls++;
+  state.sandbox.__splash.worker.postMessage({ play: true });
+  assert.ok(state.animated() > 0);
+  [...state.timers.values()][0].fn();
+  assert.equal(calls, 1);
+  assert.ok(state.classes.has('orbitals-intro-complete') && !state.classes.has('orbitals-intro-playing'));
+});
+
 test('Orbitals opening: completes once within the upstream deadline and cancels all animation resources', () => {
   const state = boot();
   let calls = 0;
@@ -80,11 +112,13 @@ test('Orbitals opening: completes once within the upstream deadline and cancels 
   assert.equal(state.timers.size, 1, 'replaces the fallback timer when animation starts');
   assert.equal(state.bootSoundCalls(), 1, 'plays boot chime once');
   const timer = [...state.timers.values()][0];
-  assert.ok(timer.delay < 2200, 'finishes before the upstream reveal timeout');
+  assert.ok(timer.delay < state.sandbox.ORBITALS_INTRO.maxMs, 'finishes before the upstream reveal timeout');
+  assert.ok(timer.delay >= 2800, 'about 3 s, as decided (D4)');
   timer.fn();
   timer.fn();
   assert.equal(calls, 1);
-  assert.equal(state.canceled(), 12);
+  assert.ok(state.animated() > 12);
+  assert.equal(state.canceled(), state.animated(), 'every animation is cancelled on finish');
   assert.ok(state.disconnected() > 0);
   assert.equal(state.timers.size, 0);
   assert.equal(state.winListeners.size, 0, 'detaches skip key listener on finish');

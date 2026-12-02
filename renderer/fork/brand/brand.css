@@ -36,7 +36,8 @@
 .orbitals-brand-game { display: none; }
 
 /* =========================================================================
-   Abertura (Boot · Constelação Aurora viva)
+   Abertura (LOGO-INTRO-PLAN fatia 2): o símbolo de mark.js se monta em camadas.
+   Só transform e opacity são animados (intro.js), para rodar no compositor.
    ========================================================================= */
 #splash.orbitals-splash {
   background: #090c14;
@@ -51,26 +52,14 @@
 
 .orbitals-boot-aurora {
   position: absolute;
-  width: min(820px, 85vw);
-  height: min(820px, 85vw);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 46% 42%, rgba(53, 212, 176, 0.18) 0%, transparent 45%),
-    radial-gradient(circle at 60% 54%, rgba(139, 123, 239, 0.14) 0%, transparent 48%),
-    radial-gradient(circle at 44% 62%, rgba(241, 109, 131, 0.11) 0%, transparent 46%);
-  opacity: 0;
-  transform: scale(0.76);
-  pointer-events: none;
-}
-
-.orbitals-boot-pulse {
-  position: absolute;
-  width: clamp(190px, 24vw, 320px);
+  width: min(1100px, 70vw);
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 1.5px solid rgba(53, 212, 176, 0.55);
+  background:
+    radial-gradient(circle at 46% 42%, rgba(53, 212, 176, 0.20) 0%, transparent 46%),
+    radial-gradient(circle at 60% 55%, rgba(139, 123, 239, 0.15) 0%, transparent 48%),
+    radial-gradient(circle at 42% 62%, rgba(241, 109, 131, 0.11) 0%, transparent 46%);
   opacity: 0;
-  transform: scale(0.72);
   pointer-events: none;
 }
 
@@ -79,75 +68,119 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(14px, 2vw, 28px);
-  width: min(720px, 90vw);
+  gap: 2.2vw;
 }
 
 .orbitals-intro-symbol {
   position: relative;
-  width: clamp(160px, 21vw, 268px);
-  flex: 0 0 clamp(160px, 21vw, 268px);
+  width: clamp(160px, 17vw, 330px);
+  flex: 0 0 clamp(160px, 17vw, 330px);
   aspect-ratio: 1;
-  transform: translateX(clamp(56px, 8vw, 108px));
 }
-
-.orbitals-boot-svg {
+.orbitals-intro-pulse,
+.orbitals-intro-layer,
+.orbitals-intro-shine {
   position: absolute;
   inset: 0;
+}
+.orbitals-intro-layer { opacity: 0; }
+.orbitals-intro-layer svg,
+.orbitals-intro-static {
+  display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-
-.orbitals-intro-symbol img {
+.orbitals-intro-static { opacity: 0; }
+.orbitals-intro-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.orbitals-intro-shine {
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.orbitals-intro-shine i {
   position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  inset: -10% -60%;
+  transform: translateX(-130%);
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.55) 50%, transparent 58%);
+  opacity: 0.55;
+}
+.orbitals-boot-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 124%;
+  aspect-ratio: 1;
+  translate: -50% -50%; /* separate from transform, which intro.js animates */
+  border-radius: 50%;
+  border: 2px solid rgba(53, 212, 176, 0.6);
   opacity: 0;
-  mask-image: radial-gradient(ellipse at center, #000 66%, transparent 78%);
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 66%, transparent 78%);
+  pointer-events: none;
+}
+.orbitals-boot-stars {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.orbitals-boot-stars i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: #dff9f2;
+  box-shadow: 0 0 10px rgba(120, 240, 214, 0.8);
+  opacity: 0;
+}
+.orbitals-intro-playing .orbitals-intro-layer,
+.orbitals-intro-playing .orbitals-boot-halo,
+.orbitals-intro-playing .orbitals-intro-ch,
+.orbitals-intro-playing .orbitals-intro-game,
+.orbitals-intro-playing .orbitals-intro-symbol,
+.orbitals-intro-playing .orbitals-intro-pulse {
+  will-change: transform, opacity;
 }
 
-.orbitals-intro-name {
-  color: #f5f2ee;
-  font: 700 clamp(34px, 5.2vw, 68px)/1.04 'Mona Sans', system-ui, sans-serif;
-  letter-spacing: -0.035em;
-  opacity: 0;
-  clip-path: inset(0 100% 0 0);
-}
-
-.orbitals-intro-name span {
+.orbitals-intro-name { color: #f5f2ee; }
+.orbitals-intro-word {
   display: block;
-  margin-top: clamp(8px, 1vw, 14px);
+  font: 600 clamp(34px, 4.8vw, 92px)/1 'Mona Sans', system-ui, sans-serif;
+  font-stretch: 104%;
+  letter-spacing: -0.032em;
+  white-space: nowrap;
+}
+.orbitals-intro-ch { display: inline-block; opacity: 0; }
+.orbitals-intro-game {
+  display: block;
+  margin: 0.24em 0 0 0.12em;
   color: #b2becd;
-  font-size: .22em;
-  font-weight: 500;
-  letter-spacing: .34em;
+  font: 500 clamp(10px, 1.15vw, 22px)/1 'Mona Sans', system-ui, sans-serif;
+  letter-spacing: 0.42em;
   text-transform: uppercase;
+  opacity: 0;
 }
 
-.orbitals-intro-complete .orbitals-intro-symbol {
+/* Estado final (fim, pulo ou movimento reduzido): o logo parado, idêntico ao último quadro */
+.orbitals-intro-complete .orbitals-intro-layer,
+.orbitals-intro-complete .orbitals-intro-static,
+.orbitals-intro-complete .orbitals-intro-ch,
+.orbitals-intro-complete .orbitals-intro-game {
+  opacity: 1;
   transform: none;
 }
-.orbitals-intro-complete .orbitals-intro-symbol img {
-  opacity: 1;
-}
-.orbitals-intro-complete .orbitals-boot-svg {
-  opacity: 0;
-}
-.orbitals-intro-complete .orbitals-intro-name {
-  opacity: 1;
-  clip-path: inset(0 0 0 0);
-}
+.orbitals-intro-complete .orbitals-boot-aurora { opacity: 0.72; transform: none; }
 
 /* Fallbacks de performance e movimento reduzido */
 body.perf-low .orbitals-boot-aurora,
-body.perf-low .orbitals-boot-pulse,
+body.perf-low .orbitals-boot-stars,
+body.perf-low .orbitals-boot-halo,
 body.perf-handheld .orbitals-boot-aurora,
-body.perf-handheld .orbitals-boot-pulse {
+body.perf-handheld .orbitals-boot-stars,
+body.perf-handheld .orbitals-boot-halo {
   display: none;
 }
 

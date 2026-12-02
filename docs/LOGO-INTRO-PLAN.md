@@ -87,7 +87,7 @@ Branch da iniciativa: `feat/logo-intro`, em worktree própria. O checkout princi
   com o logo parado; com o boot pesado ligado não aparece erro no console. Não foi conferido: a
   fluidez a olho na TV, que fica com o dono.
 
-## Fatia 1 · logo mestre e ícones (feita, sem commit, aguardando aval)
+## Fatia 1 · logo mestre e ícones (commit 6a12ec0)
 
 - **`renderer/fork/brand/mark.js` (novo):** é o gerador da variante A, a única que entrou. Funciona
   no navegador (`window.ORBITALS_MARK`) e no Node (`module.exports`). Por enquanto só o script e os
@@ -117,9 +117,31 @@ A iniciativa `feat/boot-fluidez` (`.claude/worktrees/boot-fluidez`, `docs/BOOT-F
 está mudando a ordem do boot (estágios e "Quem vai jogar?" pelo cache). Os 3 s da abertura e a carga
 por baixo (D4/D5) precisam ser combinados com ela antes de mexer no `app.js`.
 
+## Fatia 2 · abertura nova (feita, sem commit)
+
+- **`intro.js` reescrito:** monta o símbolo com as camadas de `ORBITALS_MARK.pieces()` e anima
+  só `transform`/`opacity` (WAAPI), com a coreografia da fatia 0 (letras do nome a cada 30 ms). Termina aos 3000 ms; o upstream
+  tira o splash com a transição `.out`. Se o `mark.js` não carregar, mostra o `.svg` estático com um
+  fade. O contrato `window.__splash`, o pulo por tecla e os fallbacks continuam iguais.
+- **Gancho dos 3 s (D4) já entrou nesta fatia,** para o par 1+2 ser testável: em `renderer/app.js`,
+  dois trechos inline `/*[FORK]*/` leem `ORBITALS_INTRO.maxMs` (3300, no lugar de 2200) e
+  `ORBITALS_INTRO.safetyMs` (8000, no lugar de 5000). O `index.html` carrega `fork/brand/mark.js`
+  antes do `intro.js`.
+- **Som:** os tempos do `motion-sound.js` (`playBoot`) foram ressincronizados com a entrada dos
+  botões e o encaixe.
+- **Medido:** no harness `dev-data/intro-harness.html` (fora do git), a Home aparece em 3640 ms com
+  0,6 s de espera do app, e em 3686 ms com o main thread bloqueado 70 de cada 90 ms; sem erro no
+  console. `checar.mjs --tela`: tudo ok (312/314, roteiro sem falha nova). `medir.mjs --so boot`:
+  1ª pintura 1091 ms (teto 1900), scripts do renderer 45 ms, `main.js` 244 ms.
+  `filhos_sync_maior_ms` deu 120,8 ms (base 82,7), mas mede chamadas síncronas do processo principal,
+  que esta fatia não toca.
+- **Revisor (fork-code-reviewer):** corrigido o fallback sem `mark.js`, que ficava invisível;
+  a última letra agora termina dentro dos 3000 ms; os `<defs>` saem uma vez só num `<svg>` oculto
+  (sem ids repetidos); o `will-change` desliga no fim. A trava de 8 s em vez de 5 s, no pior caso de
+  boot travado, fica para o dono confirmar.
+- **Não testado:** a fluidez a olho na TV e o som na sala.
+
 ## Próximo passo
 
-Fatia 2: reescrever `intro.js` e `brand.css` usando as camadas de `ORBITALS_MARK.pieces()`. A
-coreografia e os tempos estão em "Fatia 0" e em `dev-data/prototipo-logo/index.html`
-(`choreograph()`). Carregar `fork/brand/mark.js` no `index.html` antes do `intro.js`, com um gancho
-`[FORK]` de 1 linha. Atualizar `brand.test.js`, que hoje espera 12 animações e fim antes de 2200 ms.
+O dono testa o par 1+2 no app (`dev-tema.bat` no worktree, tema Console). Depois, fatia 3: com a
+`feat/boot-fluidez`, decidir o que adiantar durante os 3 s (D5) e medir com a `orcamento-performance`.
