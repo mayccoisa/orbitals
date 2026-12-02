@@ -1,4 +1,4 @@
-/* [FORK] Constelação, paleta Aurora. Source art is preserved without editing. */
+/* [FORK] Constelação, paleta Aurora. O símbolo vem de mark.js (scripts/fork/gerar-logo.js gera svg/png/ico). */
 .orbitals-brand {
   display: inline-flex;
   align-items: center;
@@ -19,9 +19,10 @@
   flex-direction: column;
   gap: 3px;
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 600;
+  font-stretch: 104%;
   line-height: 1;
-  letter-spacing: -.5px;
+  letter-spacing: -.03em;
 }
 .orbitals-brand-game {
   color: #b2becd;

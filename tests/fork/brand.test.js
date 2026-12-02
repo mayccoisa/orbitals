@@ -144,3 +144,28 @@ test('Orbitals motion sound: respects localStorage toggle and muted volume butto
   muted = true;
   assert.equal(sandbox.ORBITALS_MOTION_SOUND.isEnabled(), false);
 });
+
+test('Orbitals symbol: mark.js draws the static logo from one geometry, flat version has no blur', () => {
+  const mark = require('../../renderer/fork/brand/mark.js');
+  const full = mark.pieces();
+  assert.deepEqual(full.order.map(o => o.name), ['ring', 'plate', 'btn-top', 'btn-left', 'btn-right', 'btn-bottom', 'dpad']);
+  for (const o of full.order) {
+    assert.ok(o.origin.every(n => Number.isFinite(n) && n >= 0 && n <= mark.VB), `${o.name} origin inside the viewBox`);
+  }
+  const svg = mark.markSVG();
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 240 240"/);
+  assert.ok(svg.includes('feGaussianBlur'));
+  const flat = mark.markSVG({ flat: true });
+  assert.ok(!flat.includes('feGaussianBlur') && !flat.includes('filter='), 'flat (<=32 px) has no shadow filter');
+  const a = mark.markSVG(), b = mark.markSVG();
+  assert.notEqual(a.match(/id="([^"]+)ring"/)[1], b.match(/id="([^"]+)ring"/)[1], 'each copy gets its own gradient ids');
+  assert.ok(!mark.markSVG({ mono: '#fff' }).includes('url(#'), 'mono silhouette uses no gradients');
+});
+
+test('Orbitals symbol: committed svg matches the generator and the top mark uses it', () => {
+  const mark = require('../../renderer/fork/brand/mark.js');
+  const strip = s => s.replace(/\r\n/g, '\n').trim().replace(/\b(ca|om)\d+-/g, 'X-');
+  assert.equal(strip(read('constelacao-aurora.svg')), strip(mark.markSVG({ idPrefix: 'ca' })),
+    'rode scripts/fork/gerar-logo.js depois de mudar mark.js');
+  assert.ok(read('brand.js').includes("'constelacao-aurora.svg'"));
+});
