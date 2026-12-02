@@ -262,7 +262,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
             <span>Modo Console</span>
           </button>
-          ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('rc-nav-item fk-notif-btn', true) : ''}
           <button type="button" class="rc-nav-item" data-nav="settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <span>Configurações</span>
@@ -1028,8 +1027,12 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       <div class="rc-shell">
         ${renderSidebar(all)}
         <main class="rc-main" id="rcMain"></main>
+        ${window.FORK_NOTIFICATIONS ? `<div class="rc-top-notif">${window.FORK_NOTIFICATIONS.bellHtml('rc-notif-bell fk-notif-btn', false)}</div>` : ''}
       </div>
     `;
+    if (window.FORK_NOTIFICATIONS && typeof window.FORK_NOTIFICATIONS.updateBadges === 'function') {
+      window.FORK_NOTIFICATIONS.updateBadges();
+    }
 
     const shell = root.querySelector('.rc-shell');
     if (shell) shell.addEventListener('wheel', e => e.stopPropagation(), { passive: true });

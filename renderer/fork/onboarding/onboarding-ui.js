@@ -9,7 +9,7 @@ window.FORK_ONBOARDING = (() => {
   const esc = window.FORK_ESC;
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
   const bs = () => window.boxshelf || null;
-  const AVATARS = Array.from({ length: 62 }, (_, i) => `fork/avatars/avatar-${String(i + 1).padStart(2, '0')}.png`);
+  const AVATARS = Array.from({ length: 64 }, (_, i) => `fork/avatars/avatar-${String(i + 1).padStart(2, '0')}.png`);
   const STEPS = [
     ['welcome', 'Boas-vindas'],
     ['you', 'Você'],
@@ -64,8 +64,8 @@ window.FORK_ONBOARDING = (() => {
 .fko-steps li.on { background: var(--surface2); color: var(--ink); }
 .fko-steps li.ok .n { background: var(--sel-bg); color: var(--sel-ink); }
 .fko-main { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
-.fko-body { overflow: auto; padding: 56px 64px 32px; }
-.fko-inner { max-width: 760px; }
+.fko-body { overflow: auto; padding: 56px 48px 32px; display: flex; flex-direction: column; align-items: center; }
+.fko-inner { width: 100%; max-width: 760px; margin: 0 auto; }
 .fko h1 { font-size: 32px; font-weight: 600; margin: 0 0 8px; letter-spacing: -.01em; }
 .fko .lead { color: var(--ink2); font-size: 16px; margin: 0 0 28px; }
 .fko-note { display: flex; gap: 14px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 0 0 28px; }
@@ -99,7 +99,7 @@ window.FORK_ONBOARDING = (() => {
 .fko-btn.primary:hover { background: #fff; }
 .fko-btn[disabled] { opacity: .5; cursor: default; }
 .fko-btn.fx-focus, .fko-btn.fk-pad-focus, .fko-av button.fx-focus, .fko-av button.fk-pad-focus, .fko-btn:focus-visible, .fko-av button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.fko-foot { display: flex; align-items: center; gap: 12px; padding: 18px 64px; border-top: 1px solid var(--line); background: #0e0f14; }
+.fko-foot { display: flex; align-items: center; gap: 12px; padding: 18px max(48px, calc((100% - 760px) / 2)); border-top: 1px solid var(--line); background: #0e0f14; }
 .fko-foot .grow { flex: 1; }
 .fko-msg { color: var(--warn); min-height: 1.5em; margin: 12px 0 0; }
 .fko-sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 0 0 28px; }

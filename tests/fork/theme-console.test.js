@@ -663,10 +663,10 @@ test('Motor de foco: voltar à primeira linha da grade detecta topo para não co
   assert.ok(guiaSrc.includes('Rolagem, Cabeçalhos e Grades no Modo Console'), 'guia.md deve documentar o aviso de rolagem/cabeçalho');
 });
 
-test('Perfil: avatares Aniki ReMake (62), Mais jogados do ano, Últimas sessões e filtro Todos os tempos em Atividade', () => {
+test('Perfil: avatares (64), Mais jogados do ano, Últimas sessões e filtro Todos os tempos em Atividade', () => {
   const profMod = require(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console-profile.js'));
-  assert.equal(profMod.AVATAR_COUNT, 62);
-  assert.equal(profMod.avatarList().length, 62);
+  assert.equal(profMod.AVATAR_COUNT, 64);
+  assert.equal(profMod.avatarList().length, 64);
   assert.equal(profMod.resolveAvatar({}, null), 'fork/avatars/avatar-01.png');
   assert.equal(profMod.resolveAvatar({ ui: { profileAvatar: 'fork/avatars/avatar-12.png' } }, { pic: 'https://x/y.png' }), 'fork/avatars/avatar-12.png');
   assert.equal(profMod.resolveDisplayName({}, null), 'Seu Perfil');
@@ -674,7 +674,7 @@ test('Perfil: avatares Aniki ReMake (62), Mais jogados do ano, Últimas sessões
 
   const avatarsDir = path.join(__dirname, '..', '..', 'renderer', 'fork', 'avatars');
   assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-01.png')));
-  assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-62.png')));
+  assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-64.png')));
 
   const profSrc = read('renderer/fork/theme/console-profile.js');
   assert.ok(profSrc.includes('Mais jogados em ${curYear}') && profSrc.includes('Últimas sessões') && profSrc.includes('openAvatarPicker'));
