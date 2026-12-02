@@ -343,6 +343,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     profilesAdd: o => call('fork:profiles:add', o || {}),
     profilesUpdate: o => call('fork:profiles:update', o || {}),
     profilesSwitch: id => call('fork:profiles:switch', { id: String(id || '') }),
+    bootProfileReady: () => call('fork:boot:profileReady'), // [FORK] D1: libera o 3º estágio do boot após escolha de perfil
     onProfilesAsk: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:profiles:ask', h); return () => ipcRenderer.removeListener('fork:profiles:ask', h); },
     onboardingStatus: () => call('fork:onboarding:status'), // [FORK] Onboarding (docs/ONBOARDING-PLAN.md)
     onboardingStep: step => call('fork:onboarding:step', { step: String(step || '') }),

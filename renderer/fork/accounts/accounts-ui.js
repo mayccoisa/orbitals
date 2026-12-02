@@ -96,11 +96,26 @@ window.FORK_ACCOUNTS = (() => {
     let list;
     try { list = await f.profilesList(); } catch (e) { console.warn('[fork:contas] lista de contas falhou:', e.message); return false; }
     remember(list);
-    if (opts.boot && list.accounts.length < 2) return false; // one account: nothing to ask at start
-    if (opts.boot && window.FORK_ACCOUNT_CHOSEN) return false; // [FORK] Onboarding: the person who just set it up is playing
+    const notifyReady = () => {
+      window.FORK_BOOT_PROFILE_READY = true;
+      try { window.dispatchEvent(new CustomEvent('fk:profile-ready')); } catch { /* fora do browser */ }
+      try { if (f.bootProfileReady) f.bootProfileReady().catch(() => {}); } catch (e) { console.warn('[fork:contas] bootProfileReady:', e.message); }
+    };
+    if (opts.boot && list.accounts.length < 2) { notifyReady(); return false; } // one account: nothing to ask at start
+    if (opts.boot && window.FORK_ACCOUNT_CHOSEN) { notifyReady(); return false; } // [FORK] Onboarding: the person who just set it up is playing
     if (back && back.isConnected) close();
+    // D5: uma interação por vez — se outra modal já estiver aberta no boot, aguarda ela fechar antes de abrir "Quem vai jogar?"
+    if (opts.boot && window.FORK_MODAL.top()) {
+      await new Promise(resolve => {
+        const waitClear = () => {
+          if (!window.FORK_MODAL.top()) return resolve();
+          setTimeout(waitClear, 250);
+        };
+        setTimeout(waitClear, 250);
+      });
+    }
     css();
-    back = window.FORK_MODAL.open({ className: 'fk-acc-backdrop', ariaLabel: 'Quem vai jogar?', html: render(list, opts), onClose: () => { back = null; } });
+    back = window.FORK_MODAL.open({ className: 'fk-acc-backdrop', ariaLabel: 'Quem vai jogar?', html: render(list, opts), onClose: () => { back = null; notifyReady(); } });
     const box = back.querySelector('.fk-acc');
     const msg = back.querySelector('.fk-acc-msg');
     const say = t => { if (msg) msg.textContent = t || ''; };

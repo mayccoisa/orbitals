@@ -55,11 +55,14 @@ function findFfmpegExecutable(dataDir = '', appRoot = '') {
   for (const p of candidates) {
     if (p && fs.existsSync(p)) return p;
   }
-  try {
-    const out = execFileSync('where.exe', ['ffmpeg.exe'], { windowsHide: true, timeout: 2500, encoding: 'utf8' });
-    const first = String(out || '').split(/\r?\n/).map(s => s.trim()).find(Boolean);
-    if (first && fs.existsSync(first)) return first;
-  } catch {}
+  const pathDirs = String(process.env.PATH || '').split(path.delimiter);
+  const exeName = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+  for (const rawDir of pathDirs) {
+    const d = rawDir.trim().replace(/^"+|"+$/g, '');
+    if (!d) continue;
+    const full = path.join(d, exeName);
+    try { if (fs.existsSync(full)) return full; } catch { /* pasta inacessível no PATH */ }
+  }
   return '';
 }
 

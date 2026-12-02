@@ -720,7 +720,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
         continue;
       }
       if (proc !== me) continue; // output from a helper that has since been replaced must not act on the new session
-      if (line.startsWith('PADS ')) { livePadMask = parseInt(line.slice(5).trim(), 10) || 0; continue; }
+      if (line.startsWith('PADS ')) { const prev = livePadMask; livePadMask = parseInt(line.slice(5).trim(), 10) || 0; if (opts.onPads) { try { opts.onPads(livePadMask, prev); } catch (e) { log('padwatch onPads', e.message); } } continue; } // [FORK]
       if (line.startsWith('SUSPEND-DONE ')) {
         const [, id, cnt] = line.split(' ');
         const f = pendingSusp.get(id); if (f) { pendingSusp.delete(id); try { f((parseInt(cnt, 10) || 0) > 0); } catch {} }
