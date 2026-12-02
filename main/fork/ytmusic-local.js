@@ -5,7 +5,35 @@
 const DEFAULT_PEAR_URL = 'http://127.0.0.1:26538';
 const DEFAULT_YTMD_URL = 'http://127.0.0.1:9863';
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{6,20}$/;
+const PLAYLIST_ID_RE = /^(?:PL|RDCLAK|OLAK|UU|LL|LM|FL)[A-Za-z0-9_-]{6,80}$/;
 const ALLOWED_CONTROLS = new Set(['play', 'pause', 'toggle', 'next', 'previous', 'like', 'shuffle', 'repeat', 'volume']);
+
+const MOOD_QUERIES = {
+  all: '',
+  gaming: 'gaming mix synthwave soundtrack',
+  focus: 'lofi hip hop focus beats',
+  energy: 'electronic rock workout energy',
+  soundtrack: 'video game ost orchestral',
+  chill: 'chillwave ambient relax'
+};
+
+function parseYtPlaylistInput(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (PLAYLIST_ID_RE.test(s)) return { playlistId: s };
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    const h = u.hostname.toLowerCase();
+    if (h !== 'music.youtube.com' && h !== 'www.youtube.com' && h !== 'youtube.com') return null;
+    const list = String(u.searchParams.get('list') || '').trim();
+    const v = String(u.searchParams.get('v') || '').trim();
+    if (!PLAYLIST_ID_RE.test(list)) return null;
+    return { playlistId: list, videoId: VIDEO_ID_RE.test(v) ? v : '' };
+  } catch {
+    return null;
+  }
+}
 
 function isSafeLocalApiUrl(raw) {
   try {
@@ -91,9 +119,25 @@ function normalizePearQueue(raw) {
   return out;
 }
 
-function normalizePearSearch(raw) {
+function normalizePearSearchRich(raw) {
   const tracks = [];
-  const seen = new Set();
+  const playlists = [];
+  const seenTracks = new Set();
+  const seenPl = new Set();
+
+  function addPl(playlistId, title, author, cover, videoId = '') {
+    const cleanId = String(playlistId || '').replace(/^VL/, '').trim();
+    if (!cleanId || !PLAYLIST_ID_RE.test(cleanId) || seenPl.has(cleanId) || !title) return;
+    seenPl.add(cleanId);
+    playlists.push({
+      playlistId: cleanId,
+      title: String(title).trim().slice(0, 120),
+      author: String(author || 'YouTube Music').trim().slice(0, 80),
+      cover: safeYtThumb(cover),
+      videoId: VIDEO_ID_RE.test(String(videoId || '')) ? String(videoId) : ''
+    });
+  }
+
   function walk(node) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
@@ -102,19 +146,23 @@ function normalizePearSearch(raw) {
     }
     const r = node.musicResponsiveListItemRenderer;
     if (r && typeof r === 'object') {
-      const videoId = (r.playlistItemData && r.playlistItemData.videoId)
-        || (r.overlay && r.overlay.musicItemThumbnailOverlayRenderer && r.overlay.musicItemThumbnailOverlayRenderer.content &&
-            r.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer &&
-            r.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint &&
-            r.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint &&
-            r.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint.videoId)
-        || '';
-      if (videoId && VIDEO_ID_RE.test(videoId) && !seen.has(videoId)) {
-        seen.add(videoId);
-        const cols = Array.isArray(r.flexColumns) ? r.flexColumns : [];
-        const title = extractText(cols[0] && cols[0].musicResponsiveListItemFlexColumnRenderer && cols[0].musicResponsiveListItemFlexColumnRenderer.text);
-        const sub = extractText(cols[1] && cols[1].musicResponsiveListItemFlexColumnRenderer && cols[1].musicResponsiveListItemFlexColumnRenderer.text);
-        const thumbs = r.thumbnail && r.thumbnail.musicThumbnailRenderer && r.thumbnail.musicThumbnailRenderer.thumbnail && r.thumbnail.musicThumbnailRenderer.thumbnail.thumbnails;
+      const watchEp = r.overlay && r.overlay.musicItemThumbnailOverlayRenderer && r.overlay.musicItemThumbnailOverlayRenderer.content &&
+        r.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer &&
+        r.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint &&
+        (r.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint ||
+         r.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchPlaylistEndpoint);
+      const navBrowse = r.navigationEndpoint && r.navigationEndpoint.browseEndpoint && r.navigationEndpoint.browseEndpoint.browseId;
+      const videoId = (r.playlistItemData && r.playlistItemData.videoId) || (watchEp && watchEp.videoId) || '';
+      const plId = (watchEp && watchEp.playlistId) || (navBrowse && /^VL/.test(navBrowse) ? navBrowse : '') || '';
+      const cols = Array.isArray(r.flexColumns) ? r.flexColumns : [];
+      const title = extractText(cols[0] && cols[0].musicResponsiveListItemFlexColumnRenderer && cols[0].musicResponsiveListItemFlexColumnRenderer.text);
+      const sub = extractText(cols[1] && cols[1].musicResponsiveListItemFlexColumnRenderer && cols[1].musicResponsiveListItemFlexColumnRenderer.text);
+      const thumbs = r.thumbnail && r.thumbnail.musicThumbnailRenderer && r.thumbnail.musicThumbnailRenderer.thumbnail && r.thumbnail.musicThumbnailRenderer.thumbnail.thumbnails;
+
+      if (plId && !videoId && playlists.length < 16) {
+        addPl(plId, title, sub.replace(/^Playlist\s*•\s*/i, ''), thumbs);
+      } else if (videoId && VIDEO_ID_RE.test(videoId) && !seenTracks.has(videoId) && tracks.length < 24) {
+        seenTracks.add(videoId);
         if (title) {
           tracks.push({
             videoId,
@@ -126,13 +174,32 @@ function normalizePearSearch(raw) {
       }
       return;
     }
+
+    const two = node.musicTwoRowItemRenderer;
+    if (two && typeof two === 'object' && playlists.length < 16) {
+      const nav = two.navigationEndpoint || {};
+      const browseId = nav.browseEndpoint && nav.browseEndpoint.browseId;
+      const watchPl = nav.watchPlaylistEndpoint && nav.watchPlaylistEndpoint.playlistId;
+      const title = extractText(two.title);
+      const sub = extractText(two.subtitle);
+      const thumbs = two.thumbnailRenderer && two.thumbnailRenderer.musicThumbnailRenderer && two.thumbnailRenderer.musicThumbnailRenderer.thumbnail && two.thumbnailRenderer.musicThumbnailRenderer.thumbnail.thumbnails;
+      if (watchPl || (browseId && /^VL/.test(browseId))) {
+        addPl(watchPl || browseId, title, sub, thumbs);
+      }
+      return;
+    }
+
     for (const k of Object.keys(node)) {
-      if (tracks.length >= 20) return;
+      if (tracks.length >= 24 && playlists.length >= 16) return;
       walk(node[k]);
     }
   }
   walk(raw);
-  return tracks;
+  return { tracks, playlists };
+}
+
+function normalizePearSearch(raw) {
+  return normalizePearSearchRich(raw).tracks;
 }
 
 function normalizeYtmdState(raw) {
@@ -369,7 +436,44 @@ function createYtMusicLocalClient({ fetchFn, getConfig, saveConfig, log = () => 
       throw err;
     }
     if (!r.ok) throw new Error(`Busca falhou (${r.status}).`);
-    return { tracks: normalizePearSearch(r.json) };
+    return normalizePearSearchRich(r.json);
+  }
+
+  const recCache = new Map();
+  async function getRecommendations({ mood = 'all', topArtists = [] } = {}) {
+    const m = Object.prototype.hasOwnProperty.call(MOOD_QUERIES, mood) ? mood : 'all';
+    const seedArtist = Array.isArray(topArtists) && topArtists.length ? String(topArtists[0] || '').trim().slice(0, 60) : '';
+    const query = MOOD_QUERIES[m] || (seedArtist ? `${seedArtist} mix` : 'gaming mix soundtrack');
+    const cacheKey = `${m}|${query.toLowerCase()}`;
+    const hit = recCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < 600000) return hit.data;
+
+    try {
+      const res = await search(query);
+      const data = {
+        mood: m,
+        query,
+        tracks: (res.tracks || []).slice(0, 12),
+        playlists: (res.playlists || []).slice(0, 8)
+      };
+      recCache.set(cacheKey, { at: Date.now(), data });
+      return data;
+    } catch (e) {
+      log('[fork:ytm-local] recommendations failed:', e.message);
+      return { mood: m, query, tracks: [], playlists: [] };
+    }
+  }
+
+  async function playPlaylist({ playlistId = '', title = '', videoId = '' } = {}) {
+    if (videoId && VIDEO_ID_RE.test(String(videoId))) {
+      return playVideo(String(videoId));
+    }
+    const q = String(title || '').trim() || String(playlistId || '').trim();
+    if (!q) throw new Error('Playlist sem título ou faixa para tocar.');
+    const res = await search(q);
+    const first = res.tracks && res.tracks[0];
+    if (!first || !first.videoId) throw new Error('Nenhuma faixa encontrada para iniciar esta playlist.');
+    return playVideo(first.videoId);
   }
 
   async function control({ action, volume } = {}) {
@@ -473,9 +577,11 @@ function createYtMusicLocalClient({ fetchFn, getConfig, saveConfig, log = () => 
     pair,
     getOverview,
     search,
+    getRecommendations,
     control,
     playQueueIndex,
-    playVideo
+    playVideo,
+    playPlaylist
   };
 }
 
@@ -483,12 +589,16 @@ module.exports = {
   createYtMusicLocalClient,
   isSafeLocalApiUrl,
   normalizeLocalApiUrl,
+  parseYtPlaylistInput,
   safeYtThumb,
   normalizePearSong,
   normalizePearQueue,
   normalizePearSearch,
+  normalizePearSearchRich,
   normalizeYtmdState,
+  MOOD_QUERIES,
   DEFAULT_PEAR_URL,
   DEFAULT_YTMD_URL,
-  VIDEO_ID_RE
+  VIDEO_ID_RE,
+  PLAYLIST_ID_RE
 };
