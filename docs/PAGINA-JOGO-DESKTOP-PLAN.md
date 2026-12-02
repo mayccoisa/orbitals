@@ -73,4 +73,21 @@ para o Modo Desktop pelo menu do Guia. Para o agente: `node scripts/checar.mjs -
   - `findVaultEntry` está copiado em `console-game.js`, `game-details-ui.js` e nas regras do Desktop. A cópia da modal sai
     na F4; juntar com a do Console fica para depois.
 
-**Próximo passo:** o dono testa a fatia 1 no ambiente de teste; depois, fatia 2 (abas Conquistas e Capturas).
+- **Fatia 1:** commitada em `f0f1796`.
+- **Fatia 2:** abas Conquistas e Capturas.
+  - Conquistas: resumo (%, barra, contagem por categoria com os `tiers` do main), filtro (Todas, Desbloqueadas,
+    Bloqueadas) e ordem (Recentes, Raridade, Nome) pedidos ao main (`achievementsGame(id, { status, sort, page })`,
+    páginas de 40) e "Mostrar mais" que só acrescenta a página nova.
+  - Capturas: `capturesGallery({ gameTitle })` em páginas de 36, agrupadas por dia, "Mostrar mais" sem repetir item, e
+    visualizador como camada do `FORK_MODAL` (setas, LB/RB, A, B fecha só ele).
+  - Redesenho do menu lateral (notícias chegando) não tira a pessoa da aba, do filtro nem da rolagem.
+  - `renderer/fork/util/achievement-rules.js` é o lar de `tierOf` e do resumo, alinhado ao `classifyRarity` do main.
+- **Pendências registradas:**
+  - Migrar as cópias de `tierOf` de `console-game.js`, `console-achievements.js` e `achievements/achievements-ui.js` para
+    `achievement-rules.js`, uma por vez e com teste. Elas ainda tratam `categoryType: 'Platinum'` como platina; o main
+    e a página do Desktop não.
+  - O roteiro não cobre o "Mostrar mais" (a semente tem 20 conquistas e até 4 capturas por jogo, e a ponte do preload
+    é congelada, sem como trocar a resposta no caso).
+  - A busca online de manual do Console não entra no Desktop nesta iniciativa.
+
+**Próximo passo:** fatia 3 (Dados salvos, Mods e Manual & encartes).

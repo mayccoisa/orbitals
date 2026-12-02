@@ -1234,7 +1234,7 @@
         {
           "descricao": "abas não feitas desativadas",
           "js": "[...document.querySelectorAll('.fkd-tab')].map(b => b.disabled ? 0 : 1).join('')",
-          "igual": "100000"
+          "igual": "111000"
         },
         {
           "descricao": "barras dentro da trilha e com alturas proporcionais",
@@ -1247,7 +1247,7 @@
           "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
         }
       ],
-      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal."
+      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal. Desde a fatia 2, Conquistas e Capturas ficam ativas."
     },
     {
       "tema": "padrao",
@@ -1288,6 +1288,245 @@
         }
       ],
       "observacao": "PAGINA-JOGO-DESKTOP-PLAN D3: Esc e B voltam para a lista de origem; o botão Voltar e o botão Voltar do mouse fazem o mesmo."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-rb-abas",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "PageDown",
+          "botao": "RB"
+        },
+        {
+          "tecla": "PageDown",
+          "botao": "RB"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "RB anda nas abas prontas até Capturas",
+          "js": "(document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : ''",
+          "igual": "captures"
+        },
+        {
+          "descricao": "a seção do menu lateral não mudou",
+          "js": "!!document.querySelector('#rcMain > .fkd-game')",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D5, D10: na página do jogo LB/RB trocam de aba (só as prontas) e não de seção do menu."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-captura-camada",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Capturas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"captures\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 2500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const c = document.querySelector('.fkd-cap'); if (c) c.click(); return !!c; })()",
+          "pausa": 800
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "visualizador é camada que cobre a janela",
+          "js": "(() => { const b = document.querySelector('.fkd-viewer-back'); if (!b) return false; const r = b.getBoundingClientRect(); return getComputedStyle(b).position === 'fixed' && r.width >= innerWidth - 1 && r.height >= innerHeight - 1 && !!b.querySelector('.fkd-viewer-stage img'); })()",
+          "igual": true
+        },
+        {
+          "descricao": "uma camada só",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 1
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_MODAL.closeAll()"
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: a captura abre num visualizador do FORK_MODAL em tela cheia (modal-input-isolation)."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-captura-b-fecha-so-topo",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Capturas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"captures\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 2500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('.fkd-cap'); if (c) c.click(); return !!c; })()",
+          "pausa": 800
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "visualizador fechado",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 0
+        },
+        {
+          "descricao": "página do jogo segue aberta em Capturas",
+          "js": "(document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : ''",
+          "igual": "captures"
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "B/Esc fecham só a camada do topo: o visualizador sai e a página do jogo fica (modal-input-isolation)."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-redesenho-mantem-aba",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Conquistas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"achievements\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 800
+        },
+        {
+          "js": "(() => { const m = document.querySelector('#rcMain'); const t = document.querySelector('.fkd-tabs'); if (m && t) m.scrollTop = t.offsetTop - 20; return m ? m.scrollTop : -1; })()",
+          "pausa": 300
+        },
+        {
+          "js": "window.__rolagem = document.querySelector('#rcMain').scrollTop"
+        }
+      ],
+      "entrada": [
+        {
+          "js": "FORK_LAYOUT_RECOMP_HUB.render()",
+          "pausa": 800
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "segue na aba Conquistas",
+          "js": "(document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : ''",
+          "igual": "achievements"
+        },
+        {
+          "descricao": "lista de conquistas na tela",
+          "js": "document.querySelectorAll('.fkd-ach-list .fkd-ach').length > 0",
+          "igual": true
+        },
+        {
+          "descricao": "rolagem mantida",
+          "js": "window.__rolagem > 0 && Math.abs(document.querySelector('#rcMain').scrollTop - window.__rolagem) < 2",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: o menu lateral redesenha #rcMain sozinho (notícias que chegam); a página volta na mesma aba e na mesma rolagem. Antes da correção voltava à Visão geral do topo."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-conquistas-filtro",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Conquistas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"achievements\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 800
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const b = document.querySelector('[data-achf=\"locked\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 1000
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "só conquistas bloqueadas na lista",
+          "js": "(() => { const all = document.querySelectorAll('.fkd-ach-list .fkd-ach').length; return all > 0 && all === document.querySelectorAll('.fkd-ach-list .fkd-ach.off').length; })()",
+          "igual": true
+        },
+        {
+          "descricao": "chip Bloqueadas marcado",
+          "js": "(document.querySelector('[data-achf=\"locked\"]') || {}).getAttribute ? document.querySelector('[data-achf=\"locked\"]').getAttribute('aria-pressed') : ''",
+          "igual": "true"
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: filtro e ordem vão para o main (achievements.game, páginas de 40, listas-grandes)."
     },
     {
       "tema": "padrao",

@@ -2,10 +2,13 @@
 // [FORK] Página do jogo no Modo Desktop (fatia 1 do PAGINA-JOGO-DESKTOP-PLAN). Monta dentro de #rcMain do recomp-hub,
 // com o menu lateral visível (D1): hero, capa, título, etiquetas de estado (D8), bloco Jogar com Favorito e "…" (D4),
 // abas (D5; as não feitas ficam desativadas, D10) e a Visão geral (D6, D9). Voltar por botão, Esc, B e botão Voltar do
-// mouse (D3). Não faz: as outras abas e o menu "…" próprio (fatias 2 a 4); o "…" abre a modal antiga (D11).
+// mouse (D3). Fatia 2: abas Conquistas (filtro e ordem) e Capturas (por dia, visualizador como camada do FORK_MODAL).
+// Não faz: Dados salvos, Mods, Manual e o menu "…" próprio (fatias 3 e 4); o "…" abre a modal antiga (D11).
 // Não registra keydown nem lê o controle: recebe a ação traduzida pelo recomp-hub (handleAction).
 (function (root) {
   const R = () => root.FORK_DESKTOP_GAME_RULES;
+  const AR = () => root.FORK_ACHIEVEMENT_RULES;
+  const CAP_PAGE = 36;
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const fmtDur = s => (root.FORK_ACTIVITY && root.FORK_ACTIVITY.fmtDuration ? root.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((Number(s) || 0) / 60)}m`);
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
@@ -25,7 +28,13 @@
     dash: I('<line x1="7" y1="12" x2="17" y2="12"/>', ' stroke-width="2.6"'),
     sessions: I('<polygon points="7 5 18 12 7 19 7 5"/>'),
     week: I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
-    longest: I('<path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3"/><circle cx="12" cy="13" r="7"/><path d="M12 13l3-3"/>')
+    longest: I('<path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3"/><circle cx="12" cy="13" r="7"/><path d="M12 13l3-3"/>'),
+    lock: I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+    camera: I('<path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/>'),
+    video: I('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><polygon points="10 9 15.5 12 10 15" fill="currentColor" stroke="none"/>'),
+    prev: I('<path d="M15 18l-6-6 6-6"/>'),
+    next: I('<path d="M9 18l6-6-6-6"/>'),
+    close: I('<path d="M6 6l12 12M18 6L6 18"/>')
   };
   const STRIP_ICON = { time: 'time', last: 'last', ach: 'ach', disk: 'disk' };
   const SOURCE_LABEL = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft Connect', ea: 'EA App', xbox: 'Xbox', battlenet: 'Battle.net', local: 'Jogo local' };
@@ -99,7 +108,7 @@
             ${checks.map(c => `
               <li class="${c.ok ? 'ok' : 'miss'}">
                 <div><b>${esc(c.label)}</b><small>${esc(c.sub)}</small></div>
-                <span class="fkd-check" aria-label="${c.ok ? 'Pronto' : 'Pendente'}">${c.ok ? ICONS.check : ICONS.dash}</span>
+                <span class="fkd-check" aria-label="${c.ok ? 'Pronto' : c.pending ? 'Verificando' : 'Pendente'}">${c.ok ? ICONS.check : ICONS.dash}</span>
               </li>`).join('')}
           </ul>
         </section>
@@ -124,7 +133,7 @@
     const stats = rules.playStats(act.recentSessions, Date.now());
     const strip = rules.statStrip({ totalSec, sessions, lastMs, ach: st.ach, sizeBytes: game.sizeBytes }, fmtDur, Date.now());
     const checks = rules.copyChecks({
-      isRom: game.kind === 'rom', hasCover: !!coverOf(game, ctx), vault: !!st.vault, manual: hasManual(),
+      isRom: game.kind === 'rom', hasCover: !!coverOf(game, ctx), vault: st.vault === undefined ? null : !!st.vault, manual: hasManual(),
       emulatorName: shelf && shelf.emulatorName, hasEmulator: !!(shelf && shelf.hasEmulator)
     });
     return `
@@ -133,6 +142,91 @@
         ${timeCardHtml({ totalSec, sessions, longestSec: Number(act.longestSec) || 0 }, stats)}
         ${sideHtml(checks, rules.techFacts(game, shelf))}
       </div>`;
+  }
+
+  function emptyHtml(icon, title, text) {
+    return `<div class="fkd-empty"><span class="fkd-empty-ico">${ICONS[icon] || ''}</span><b>${esc(title)}</b><p>${esc(text)}</p></div>`;
+  }
+
+  const ACH_FILTERS = [['all', 'Todas'], ['unlocked', 'Desbloqueadas'], ['locked', 'Bloqueadas']];
+  const ACH_SORTS = [['default', 'Recentes'], ['rarity', 'Raridade'], ['name', 'Nome']];
+
+  const fmtDay = ms => new Date(ms).toLocaleDateString('pt-BR');
+  function achRowHtml(a) {
+    const ar = AR();
+    const t = ar.tierOf(a);
+    return `<li class="fkd-ach ${a.unlocked ? 'on' : 'off'}">
+          <span class="fkd-ach-ico">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : (a.unlocked ? ICONS.ach : ICONS.lock)}</span>
+          <div class="fkd-ach-txt"><b>${esc(a.name || 'Conquista')}</b><small>${esc(a.description || '')}</small></div>
+          <div class="fkd-ach-meta"><span class="fkd-tier t-${t}">${esc(ar.TIER_LABEL[t])}${a.rarity != null && Number.isFinite(Number(a.rarity)) ? ` · ${Number(a.rarity).toLocaleString('pt-BR')}%` : ''}</span>
+          <small>${a.unlocked ? esc(a.unlockedAt ? fmtDay(a.unlockedAt) : 'Desbloqueada') : 'Bloqueada'}</small></div>
+        </li>`;
+  }
+  function achCountText(L) {
+    const count = L.count || L.items.length;
+    if (L.loading && !L.items.length) return 'Carregando…';
+    return L.items.length >= count ? `${count} ${count === 1 ? 'conquista' : 'conquistas'}` : `Mostrando ${L.items.length} de ${count}`;
+  }
+  // "Mostrar mais" fica no DOM durante a carga (aria-busy, não disabled) para o foco do controle não cair
+  const moreBtnHtml = (dg, loading) => `<div class="fkd-more-row"><button type="button" class="fkd-btn" data-dg="${dg}" aria-busy="${loading}">${loading ? 'Carregando…' : 'Mostrar mais'}</button></div>`;
+
+  function achievementsHtml() {
+    const ar = AR();
+    const d = st.achData;
+    if (d === null) return `<div class="fkd-card">${emptyHtml('ach', 'Carregando conquistas', 'Consultando as fontes conectadas.')}</div>`;
+    if (!d || !Number(d.total) || !ar) return `<div class="fkd-card">${emptyHtml('ach', 'Sem conquistas', 'Este jogo não tem conquistas nas fontes conectadas.')}</div>`;
+    const sum = ar.summary(d);
+    // a lista vem do main já filtrada e ordenada, 40 por página (listas-grandes)
+    const L = st.achList || { items: Array.isArray(d.achievements) ? d.achievements : [], count: Number(d.count) || 0, page: 0, loading: false };
+    const shown = L.items;
+    const count = L.count || shown.length;
+    const pill = (attr, [k, l], cur) => `<button type="button" class="fkd-chip ${cur === k ? 'active' : ''}" ${attr}="${k}" aria-pressed="${cur === k}">${esc(l)}</button>`;
+    const tierCount = ['gold', 'silver', 'bronze'].map(t => `<span class="fkd-tier t-${t}">${ICONS.ach}<span>${ar.TIER_LABEL[t]} ${sum.tiers[t]}</span></span>`).join('');
+    return `
+      <section class="fkd-card fkd-ach-sum" aria-label="Resumo das conquistas">
+        <div class="fkd-ach-pct"><b>${sum.pct}%</b><span>${sum.earned} de ${sum.total} desbloqueadas</span></div>
+        <div class="fkd-progress" role="progressbar" aria-valuenow="${sum.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Conquistas"><i style="width:${sum.pct}%"></i></div>
+        <div class="fkd-tiers">${sum.platinum ? `<span class="fkd-tier t-platinum">${ICONS.ach}<span>Platina</span></span>` : ''}${tierCount}</div>
+      </section>
+      <div class="fkd-toolbar" role="toolbar" aria-label="Filtrar e ordenar conquistas">
+        <div class="fkd-chips" role="group" aria-label="Filtrar">${ACH_FILTERS.map(o => pill('data-achf', o, st.achFilter)).join('')}</div>
+        <div class="fkd-chips" role="group" aria-label="Ordenar"><span class="fkd-chips-label">Ordenar</span>${ACH_SORTS.map(o => pill('data-achs', o, st.achSort)).join('')}</div>
+      </div>
+      <p class="fkd-count-line" data-count>${achCountText(L)}</p>
+      ${L.error ? `<div class="fkd-card">${emptyHtml('ach', 'Conquistas indisponíveis', L.error)}</div>` : shown.length ? `<ul class="fkd-ach-list">${shown.map(achRowHtml).join('')}</ul>
+      ${count > shown.length ? moreBtnHtml('ach-more', L.loading) : ''}` : (L.loading ? '' : `<div class="fkd-card">${emptyHtml('ach', 'Nada neste filtro', 'Troque o filtro para ver as outras conquistas.')}</div>`)}`;
+  }
+
+  function capItemHtml(it) {
+    return `
+            <button type="button" class="fkd-cap" data-cap="${it.idx}" aria-label="Ampliar ${esc(it.name || 'captura')}">
+              <img src="${esc(it.thumbUrl || it.url)}" alt="" loading="lazy" decoding="async">
+              ${it.kind === 'video' ? `<span class="fkd-cap-badge">${ICONS.video}</span>` : ''}
+            </button>`;
+  }
+  const capDayHtml = g => `
+        <section class="fkd-cap-day" data-day="${g.day}" aria-label="${esc(g.label)}">
+          <h3>${esc(g.label)}</h3>
+          <div class="fkd-cap-grid">${g.items.map(capItemHtml).join('')}</div>
+        </section>`;
+  const capCountText = c => `${c.total} ${c.total === 1 ? 'captura' : 'capturas'}${c.total > c.items.length ? `, mostrando as ${c.items.length} mais recentes` : ''}`;
+
+  function capturesHtml() {
+    const c = st.caps;
+    if (!c || (c.loading && !c.items.length)) return `<div class="fkd-card">${emptyHtml('camera', 'Carregando capturas', 'Procurando as capturas deste jogo.')}</div>`;
+    if (c.error) return `<div class="fkd-card">${emptyHtml('camera', 'Capturas indisponíveis', c.error)}</div>`;
+    if (!c.items.length) return `<div class="fkd-card">${emptyHtml('camera', 'Nenhuma captura', 'Use Capturar no Guia durante o jogo e ela aparece aqui.')}</div>`;
+    const groups = R().groupCapturesByDay(c.items, Date.now());
+    return `
+      <p class="fkd-count-line" data-count>${capCountText(c)}</p>
+      <div class="fkd-cap-days">${groups.map(capDayHtml).join('')}</div>
+      ${c.total > c.items.length ? moreBtnHtml('caps-more', c.loading) : ''}`;
+  }
+
+  function panelHtml() {
+    if (st.tab === 'achievements') return achievementsHtml();
+    if (st.tab === 'captures') return capturesHtml();
+    return overviewHtml();
   }
 
   function hasManual() {
@@ -179,7 +273,7 @@
         <nav class="fkd-tabs" role="tablist" aria-label="Seções do jogo">
           ${rules.TABS.map(t => `<button type="button" role="tab" class="fkd-tab ${st.tab === t.id ? 'active' : ''}" data-dtab="${t.id}" aria-selected="${st.tab === t.id}"${t.ready ? '' : ' disabled aria-disabled="true" title="Em breve"'}>${esc(t.label)}</button>`).join('')}
         </nav>
-        <div class="fkd-panel" role="tabpanel">${overviewHtml()}</div>
+        <div class="fkd-panel" role="tabpanel" data-panel="${st.tab}">${panelHtml()}</div>
       </div>`;
     wire();
   }
@@ -200,6 +294,216 @@
       // D11: até a fatia 4 o "…" abre a modal antiga com as ações de hoje.
       if (root.FORK_GAME_DETAILS && root.FORK_GAME_DETAILS.open) root.FORK_GAME_DETAILS.open(st.game, st.shelf, st.ctx);
     });
+    h.querySelectorAll('[data-dtab]').forEach(b => b.addEventListener('click', () => { if (!b.disabled) setTab(b.dataset.dtab); }));
+    wirePanel();
+  }
+
+  // Só o painel muda ao trocar de aba ou de filtro: o hero e as imagens de cima não são redesenhados.
+  function drawPanel() {
+    if (!st || !st.host || !st.host.isConnected) return;
+    const panel = st.host.querySelector('.fkd-panel');
+    if (!panel) return draw();
+    st.host.querySelectorAll('[data-dtab]').forEach(b => {
+      const on = b.dataset.dtab === st.tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    // o chip ou botão em foco (controle ou teclado) volta ao equivalente depois de redesenhar
+    const was = panel.querySelector('.fk-pad-focus') || (panel.contains(document.activeElement) ? document.activeElement : null);
+    const attr = was && ['data-achf', 'data-achs', 'data-dg'].find(a => was.hasAttribute(a));
+    const sel = attr ? `[${attr}="${was.getAttribute(attr)}"]` : '';
+    const padFocus = !!(was && was.classList.contains('fk-pad-focus'));
+    const domFocus = was === document.activeElement;
+    panel.dataset.panel = st.tab;
+    panel.innerHTML = panelHtml();
+    wirePanel();
+    const again = sel && panel.querySelector(sel);
+    if (again) {
+      if (padFocus) again.classList.add('fk-pad-focus');
+      if (domFocus) again.focus({ preventScroll: true });
+    }
+  }
+
+  // Página nova de "Mostrar mais": só os itens novos entram; o que já está na tela não é recriado (listas-grandes).
+  function updateMore(panel, dg, show, loading) {
+    const row = panel.querySelector(`[data-dg="${dg}"]`);
+    if (!show) {
+      if (row) {
+        const hadPad = row.classList.contains('fk-pad-focus');
+        const hadDom = row === document.activeElement;
+        const prev = row.closest('.fkd-more-row').previousElementSibling;
+        row.closest('.fkd-more-row').remove();
+        const target = prev && (prev.matches('button') ? prev : [...prev.querySelectorAll('button')].pop());
+        if (target && hadPad) target.classList.add('fk-pad-focus');
+        if (target && hadDom) target.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (row) { row.setAttribute('aria-busy', String(loading)); row.textContent = loading ? 'Carregando…' : 'Mostrar mais'; }
+  }
+
+  function appendAchievements(newItems) {
+    const panel = st.host && st.host.querySelector('.fkd-panel[data-panel="achievements"]');
+    const list = panel && panel.querySelector('.fkd-ach-list');
+    if (!list) return drawPanel();
+    list.insertAdjacentHTML('beforeend', newItems.map(achRowHtml).join(''));
+    const cnt = panel.querySelector('[data-count]');
+    if (cnt) cnt.textContent = achCountText(st.achList);
+    updateMore(panel, 'ach-more', (st.achList.count || 0) > st.achList.items.length, false);
+  }
+
+  function appendCaptures(startIdx) {
+    const panel = st.host && st.host.querySelector('.fkd-panel[data-panel="captures"]');
+    const days = panel && panel.querySelector('.fkd-cap-days');
+    if (!days) return drawPanel();
+    const groups = R().groupCapturesByDay(st.caps.items, Date.now());
+    for (const g of groups) {
+      const fresh = g.items.filter(it => it.idx >= startIdx);
+      if (!fresh.length) continue;
+      const last = days.lastElementChild;
+      if (fresh.length < g.items.length && last && last.dataset.day === String(g.day)) {
+        last.querySelector('.fkd-cap-grid').insertAdjacentHTML('beforeend', fresh.map(capItemHtml).join(''));
+      } else {
+        days.insertAdjacentHTML('beforeend', capDayHtml({ ...g, items: fresh }));
+      }
+    }
+    days.querySelectorAll('[data-cap]:not([data-wired])').forEach(b => { b.dataset.wired = '1'; b.addEventListener('click', () => openViewer(Number(b.dataset.cap) || 0)); });
+    const cnt = panel.querySelector('[data-count]');
+    if (cnt) cnt.textContent = capCountText(st.caps);
+    updateMore(panel, 'caps-more', st.caps.total > st.caps.items.length, false);
+  }
+
+  function wirePanel() {
+    const panel = st.host.querySelector('.fkd-panel');
+    if (!panel) return;
+    panel.querySelectorAll('[data-achf]').forEach(b => b.addEventListener('click', () => { if (st.achFilter !== b.dataset.achf) { st.achFilter = b.dataset.achf; loadAchievements(false); } }));
+    panel.querySelectorAll('[data-achs]').forEach(b => b.addEventListener('click', () => { if (st.achSort !== b.dataset.achs) { st.achSort = b.dataset.achs; loadAchievements(false); } }));
+    const achMore = panel.querySelector('[data-dg="ach-more"]');
+    if (achMore) achMore.addEventListener('click', () => loadAchievements(true));
+    panel.querySelectorAll('[data-cap]').forEach(b => { b.dataset.wired = '1'; b.addEventListener('click', () => openViewer(Number(b.dataset.cap) || 0)); });
+    const more = panel.querySelector('[data-dg="caps-more"]');
+    if (more) more.addEventListener('click', () => loadCaptures(true));
+  }
+
+  function setTab(id) {
+    const tab = R().TABS.find(t => t.id === id && t.ready);
+    if (!tab || !st || st.tab === id) return;
+    st.tab = id;
+    if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('tick');
+    if (id === 'captures' && (!st.caps || (!st.caps.items.length && !st.caps.loading))) loadCaptures(false);
+    drawPanel();
+  }
+
+  // ---------- conquistas: filtro, ordem e páginas de 40 vêm do main ----------
+
+  const ACH_STATUS = { all: '', unlocked: 'unlocked', locked: 'locked' };
+  const ACH_SORT = { default: '', rarity: 'rarity', name: 'name' };
+  function loadAchievements(more) {
+    const api = forkApi();
+    if (!api || !api.achievementsGame) return;
+    const prev = st.achList || { items: (st.achData && st.achData.achievements) || [], count: (st.achData && Number(st.achData.count)) || 0, page: 0 };
+    if (more && prev.loading) return;
+    const page = more ? prev.page + 1 : 0;
+    const key = `${st.achFilter}|${st.achSort}`;
+    st.achList = { ...(more ? prev : { items: [], count: 0, page: 0 }), loading: true, key, error: '' };
+    const seq = st.seq;
+    const panel = st.host.querySelector('.fkd-panel[data-panel="achievements"]');
+    if (more && panel) updateMore(panel, 'ach-more', true, true); else drawPanel();
+    const stale = () => !st || st.seq !== seq || !st.achList || st.achList.key !== key; // trocou de jogo ou de filtro no meio
+    api.achievementsGame(st.game.id, { status: ACH_STATUS[st.achFilter] || '', sort: ACH_SORT[st.achSort] || '', page }).then(res => {
+      if (stale()) return;
+      const items = res && Array.isArray(res.achievements) ? res.achievements : [];
+      st.achList = { items: more ? prev.items.concat(items) : items, count: (res && Number(res.count)) || items.length, page, loading: false, key, error: '' };
+      if (st.tab !== 'achievements') return;
+      if (more) appendAchievements(items); else drawPanel();
+    }).catch(e => {
+      console.warn('[fork:desktop-game] conquistas (página):', e && e.message);
+      if (stale()) return;
+      st.achList = more ? { ...prev, loading: false, key, error: '' } : { items: [], count: 0, page: 0, loading: false, key, error: 'Não foi possível ler as conquistas agora.' };
+      if (st.tab === 'achievements') drawPanel();
+    });
+  }
+
+  // ---------- capturas: lista sob demanda e visualizador (camada do topo pelo FORK_MODAL) ----------
+
+  function loadCaptures(more) {
+    const api = forkApi();
+    if (!api || !api.capturesGallery) { st.caps = { items: [], total: 0, page: 0, loading: false, error: 'Indisponível nesta versão do app.' }; return; }
+    const prev = st.caps || { items: [], total: 0, page: 0 };
+    if (prev.loading) return;
+    const page = more ? prev.page + 1 : 1;
+    st.caps = { ...prev, loading: true, error: '' };
+    const seq = st.seq;
+    const panel = st.host.querySelector('.fkd-panel[data-panel="captures"]');
+    if (more && panel) updateMore(panel, 'caps-more', true, true); else if (st.tab === 'captures') drawPanel();
+    api.capturesGallery({ gameTitle: st.game.title, page, pageSize: CAP_PAGE }).then(res => {
+      if (!st || st.seq !== seq) return;
+      const got = res && Array.isArray(res.items) ? res.items : [];
+      // a galeria pode mudar entre as páginas (print novo): sem repetir o que já está na tela
+      const seen = new Set(more ? prev.items.map(x => x.url || x.thumbUrl) : []);
+      const items = got.filter(x => { const k = x && (x.url || x.thumbUrl); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+      const startIdx = more ? prev.items.length : 0;
+      st.caps = { items: more ? prev.items.concat(items) : items, total: (res && Number(res.totalFiltered)) || items.length, page, loading: false, error: '' };
+      if (st.tab !== 'captures') return;
+      if (more) appendCaptures(startIdx); else drawPanel();
+    }).catch(e => {
+      console.warn('[fork:desktop-game] capturas:', e && e.message);
+      if (!st || st.seq !== seq) return;
+      st.caps = { ...prev, loading: false, error: more ? '' : 'Não foi possível ler as capturas agora.' };
+      if (st.tab !== 'captures') return;
+      if (more && panel) updateMore(panel, 'caps-more', true, false); else drawPanel();
+    });
+  }
+
+  function openViewer(start) {
+    const items = (st.caps && st.caps.items) || [];
+    if (!items.length || !root.FORK_MODAL) return;
+    let i = Math.max(0, Math.min(items.length - 1, start));
+    const back = root.FORK_MODAL.open({
+      className: 'fkd-viewer-back',
+      ariaLabel: 'Visualizador de capturas',
+      html: `<div class="fk-modal fkd-viewer">
+        <div class="fkd-viewer-stage" data-v="stage"></div>
+        <div class="fkd-viewer-bar">
+          <span data-v="label"></span>
+          <div class="fkd-viewer-btns">
+            ${items.length > 1 ? `<button type="button" class="fkd-sq" data-v="prev" aria-label="Anterior">${ICONS.prev}</button>
+            <button type="button" class="fkd-sq" data-v="next" aria-label="Próxima">${ICONS.next}</button>` : ''}
+            <button type="button" class="fkd-sq" data-v="close" aria-label="Fechar">${ICONS.close}</button>
+          </div>
+        </div>
+      </div>`,
+      onAction: act => {
+        if (act === 'left' || act === 'lb') { show(i - 1); return true; }
+        if (act === 'right' || act === 'rb') { show(i + 1); return true; }
+        if (act === 'ok') { // A: o botão em foco; sem foco, toca ou pausa o vídeo
+          const cur = back.querySelector('.fk-pad-focus');
+          if (cur) { cur.click(); return true; }
+          const v = back.querySelector('video');
+          if (v) { if (v.paused) v.play().catch(e => console.warn('[fork:desktop-game] vídeo:', e && e.message)); else v.pause(); return true; }
+          return false;
+        }
+        return false; // back fecha pelo contrato do FORK_MODAL
+      }
+    });
+    function show(n) {
+      if (!back.isConnected) return;
+      i = (n + items.length) % items.length;
+      const it = items[i];
+      const stage = back.querySelector('[data-v="stage"]');
+      const url = it.url || it.thumbUrl;
+      stage.innerHTML = it.kind === 'video'
+        ? `<video src="${esc(url)}" controls autoplay playsinline></video>`
+        : `<img src="${esc(url)}" alt="${esc(it.name || 'Captura')}">`;
+      const label = back.querySelector('[data-v="label"]');
+      label.textContent = `${i + 1} de ${items.length}${it.name ? ` · ${it.name}` : ''}`;
+    }
+    const prevBtn = back.querySelector('[data-v="prev"]');
+    const nextBtn = back.querySelector('[data-v="next"]');
+    if (prevBtn) prevBtn.addEventListener('click', () => show(i - 1));
+    if (nextBtn) nextBtn.addEventListener('click', () => show(i + 1));
+    back.querySelector('[data-v="close"]').addEventListener('click', () => back._fkClose());
+    show(i);
   }
 
   function toggleFav() {
@@ -225,8 +529,22 @@
     const { game } = st;
     if (!api) return;
     if (api.activityByGame) api.activityByGame(game.id).then(res => { if (live() && res) { st.act = res; scheduleDraw(); } }).catch(e => console.warn('[fork:desktop-game] atividade:', e && e.message));
-    if (api.achievementsGame) api.achievementsGame(game.id).then(res => { if (live() && res && Number(res.total) > 0) { st.ach = { total: res.total, earned: res.earned }; scheduleDraw(); } }).catch(e => console.warn('[fork:desktop-game] conquistas:', e && e.message));
-    if (api.saveVaultList) api.saveVaultList({ force: false }).then(res => { if (live()) { st.vault = R().findVaultEntry(res, game); if (st.vault) scheduleDraw(); } }).catch(e => console.warn('[fork:desktop-game] cofre:', e && e.message));
+    if (api.achievementsGame) {
+      api.achievementsGame(game.id).then(res => {
+        if (!live()) return;
+        st.achData = res || false;
+        if (res && Number(res.total) > 0) st.ach = { total: res.total, earned: res.earned };
+        scheduleDraw();
+      }).catch(e => { console.warn('[fork:desktop-game] conquistas:', e && e.message); if (live()) { st.achData = false; scheduleDraw(); } });
+    } else st.achData = false;
+    if (api.saveVaultList) {
+      api.saveVaultList({ force: false }).then(res => {
+        if (!live()) return;
+        const hit = R().findVaultEntry(res, game);
+        st.vault = hit && Array.isArray(hit.snapshots) && hit.snapshots.length ? hit : null; // só conta com cópia de fato
+        scheduleDraw();
+      }).catch(e => { console.warn('[fork:desktop-game] cofre:', e && e.message); if (live()) { st.vault = null; scheduleDraw(); } });
+    } else st.vault = null;
     if (api.manualsGet) api.manualsGet(game.id).then(res => { if (live() && res && res.custom) { st.manual = true; scheduleDraw(); } }).catch(e => console.warn('[fork:desktop-game] manual:', e && e.message));
     if (api.modsState) api.modsState(game.id).then(res => {
       if (!live() || !res) return;
@@ -238,27 +556,51 @@
   // ---------- ciclo de vida ----------
 
   let seqCounter = 0;
+  // O menu lateral redesenha #rcMain sozinho (notícias que chegam, biblioteca atualizada). Remontar o mesmo jogo
+  // devolve a aba, os filtros, os dados já lidos e a rolagem, em vez de voltar à Visão geral do topo.
+  const KEEP = ['tab', 'achFilter', 'achSort', 'act', 'ach', 'achData', 'achList', 'vault', 'manual', 'modsActive', 'caps'];
+  let kept = null;
   function onMouseUp(e) { if (e.button === 3) { e.preventDefault(); goBack(); } } // botão Voltar do mouse (D3)
+  // a rolagem é anotada enquanto acontece: no unmount o #rcMain antigo pode já ter saído da página e lê 0
+  function onScroll() { if (st && st.host) st.scroll = st.host.scrollTop; }
 
   function mount(host, ctx, opts = {}) {
     unmount();
     if (!host || !opts.game || !R()) return false;
     const cfg = configOf(ctx);
     const favs = (cfg.ui && Array.isArray(cfg.ui.favorites)) ? cfg.ui.favorites : [];
+    const again = kept && kept.gameId === opts.game.id ? kept : null;
+    kept = null;
     st = {
       seq: ++seqCounter, host, ctx, game: opts.game, shelf: opts.shelf || null, onBack: opts.onBack || null,
       tab: 'overview', fav: favs.includes(opts.game.id), status: (cfg.games && cfg.games[opts.game.id] && cfg.games[opts.game.id].status) || '',
-      act: null, ach: null, vault: null, manual: false, modsActive: 0
+      act: null, ach: null, vault: undefined, manual: false, modsActive: 0, // vault: undefined = consultando
+      achData: null, achList: null, achFilter: 'all', achSort: 'default', caps: null
     };
+    if (again) {
+      for (const k of KEEP) st[k] = again[k];
+      if (st.caps && st.caps.loading) st.caps = st.caps.items.length ? { ...st.caps, loading: false } : null; // a resposta pendente era do st antigo
+      if (st.achList && st.achList.loading) st.achList = null; // idem: volta à primeira página
+    }
     host.addEventListener('mouseup', onMouseUp);
+    host.addEventListener('scroll', onScroll, { passive: true });
     draw();
+    st.scroll = again ? again.scroll || 0 : 0;
+    if (again) host.scrollTop = st.scroll;
     load();
+    if (st.tab === 'captures' && (!st.caps || !st.caps.items.length)) loadCaptures(false);
+    if (!st.achList && (st.achFilter !== 'all' || st.achSort !== 'default')) loadAchievements(false); // remontou no meio de um filtro
     return true;
   }
 
   function unmount() {
     if (drawQueued) { cancelAnimationFrame(drawQueued); drawQueued = 0; }
-    if (st && st.host) st.host.removeEventListener('mouseup', onMouseUp);
+    if (st && st.host) {
+      st.host.removeEventListener('mouseup', onMouseUp);
+      st.host.removeEventListener('scroll', onScroll);
+      kept = { gameId: st.game.id, scroll: st.scroll || 0 };
+      for (const k of KEEP) kept[k] = st[k];
+    }
     st = null;
   }
 
@@ -266,11 +608,14 @@
   function handleAction(act) {
     if (!st) return false;
     if (act === 'back') { goBack(); return true; }
-    if (act === 'lb' || act === 'rb') return true; // só a Visão geral existe na fatia 1; não deixa trocar a seção do menu
+    if (act === 'lb' || act === 'rb') { setTab(R().cycleTab(st.tab, act === 'rb' ? 1 : -1)); return true; } // não troca a seção do menu
     if (act === 'x') { toggleFav(); return true; }
     return false;
   }
 
-  const api = { mount, unmount, handleAction, isMounted: () => !!st, currentGameId: () => (st ? st.game.id : null) };
+  // Voltar para a lista esquece o estado guardado: abrir o jogo de novo começa na Visão geral.
+  function forget() { kept = null; }
+
+  const api = { mount, unmount, forget, handleAction, isMounted: () => !!st, currentGameId: () => (st ? st.game.id : null) };
   root.FORK_DESKTOP_GAME = api;
 })(window);

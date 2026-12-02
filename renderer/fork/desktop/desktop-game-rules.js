@@ -1,13 +1,14 @@
 'use strict';
 // [FORK] Página do jogo no Modo Desktop (fatia 1 do PAGINA-JOGO-DESKTOP-PLAN): regras puras, sem DOM.
 // Barras dos últimos 14 dias, somas da semana e do mês, faixa de 4 números (D6, D9), etiquetas de estado (D8),
-// checks de "Sua cópia" e ficha técnica. A tela (desktop-game.js) só desenha o que sai daqui.
+// checks de "Sua cópia" e ficha técnica. Fatia 2: ciclo das abas prontas e capturas agrupadas por dia.
+// A tela (desktop-game.js) só desenha o que sai daqui.
 (function (root) {
   const DAY = 86400e3;
   const TABS = [
     { id: 'overview', label: 'Visão geral', ready: true },
-    { id: 'achievements', label: 'Conquistas', ready: false },
-    { id: 'captures', label: 'Capturas', ready: false },
+    { id: 'achievements', label: 'Conquistas', ready: true },
+    { id: 'captures', label: 'Capturas', ready: true },
     { id: 'saves', label: 'Dados salvos', ready: false },
     { id: 'mods', label: 'Mods', ready: false },
     { id: 'manual', label: 'Manual & encartes', ready: false }
@@ -95,10 +96,11 @@
   }
 
   // "Sua cópia": o que já está pronto para este jogo. Emulador só entra para ROM.
+  // vault: true | false | null (ainda consultando o Cofre, que pode levar alguns segundos).
   function copyChecks({ isRom = false, hasCover = false, vault = false, manual = false, emulatorName = '', hasEmulator = false } = {}) {
     const out = [
       { id: 'cover', label: 'Capa', ok: hasCover, sub: hasCover ? 'Capa definida' : 'Sem capa' },
-      { id: 'vault', label: 'Save no Cofre', ok: vault, sub: vault ? 'Com cópia de segurança' : 'Sem cópia ainda' },
+      { id: 'vault', label: 'Save no Cofre', ok: vault === true, pending: vault === null, sub: vault === null ? 'Verificando…' : vault ? 'Com cópia de segurança' : 'Sem cópia ainda' },
       { id: 'manual', label: 'Manual', ok: manual, sub: manual ? 'Disponível para ler' : 'Sem manual' }
     ];
     if (isRom) out.push({ id: 'emu', label: 'Emulador', ok: !!hasEmulator, sub: hasEmulator ? (emulatorName || 'Configurado') : 'Não configurado' });
@@ -128,7 +130,41 @@
     return all.find(x => x && x.id === (game && game.id)) || (want ? all.find(x => x && normKey(x.title) === want) : null) || null;
   }
 
-  const api = { TABS, playStats, relDay, fmtBytes, statStrip, stateTags, copyChecks, techFacts, findVaultEntry };
+  // LB/RB dão a volta só nas abas prontas (D10: as desativadas ficam de fora).
+  function cycleTab(current, delta) {
+    const ids = TABS.filter(t => t.ready).map(t => t.id);
+    const i = Math.max(0, ids.indexOf(current));
+    return ids[(i + (delta < 0 ? -1 : 1) + ids.length) % ids.length];
+  }
+
+  // Capturas da página (mais recentes primeiro) em grupos por dia: Hoje, Ontem, "12 de novembro" (com o ano se não for
+  // o atual). idx é a posição na lista original, para o visualizador andar na mesma ordem.
+  function groupCapturesByDay(items, nowMs) {
+    const now = Number(nowMs) || Date.now();
+    const today = startOfDay(now);
+    const groups = [];
+    (Array.isArray(items) ? items : []).forEach((it, idx) => {
+      if (!it || !(it.url || it.thumbUrl)) return;
+      const t = Number(it.mtimeMs) || 0;
+      const day = t ? startOfDay(t) : 0;
+      let label = 'Sem data';
+      if (day) {
+        const diff = Math.round((today - day) / DAY);
+        if (diff === 0) label = 'Hoje';
+        else if (diff === 1) label = 'Ontem';
+        else {
+          const d = new Date(day);
+          label = d.toLocaleDateString('pt-BR', d.getFullYear() === new Date(now).getFullYear() ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' });
+        }
+      }
+      const last = groups[groups.length - 1];
+      if (last && last.day === day) last.items.push({ ...it, idx });
+      else groups.push({ day, label, items: [{ ...it, idx }] });
+    });
+    return groups;
+  }
+
+  const api = { TABS, cycleTab, groupCapturesByDay, playStats, relDay, fmtBytes, statStrip, stateTags, copyChecks, techFacts, findVaultEntry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_DESKTOP_GAME_RULES = api;
 })(typeof window !== 'undefined' ? window : globalThis);

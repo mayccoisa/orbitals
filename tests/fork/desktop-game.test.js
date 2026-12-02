@@ -81,6 +81,10 @@ test('copyChecks: emulador só para ROM; techFacts lê a ficha sem inventar', ()
   assert.equal(rom.length, 4);
   assert.deepEqual(rom.map(c => c.ok), [true, false, false, true]);
   assert.equal(rom[3].sub, 'PCSX2');
+  const pend = R.copyChecks({ vault: null })[1];
+  assert.equal(pend.ok, false);
+  assert.equal(pend.pending, true);
+  assert.equal(pend.sub, 'Verificando…');
   assert.deepEqual(R.techFacts({}, null), []);
   const facts = R.techFacts({ kind: 'rom', info: { dev: 'Nintendo', pub: 'Nintendo', release: '2025-06-05', genres: 'Corrida; Ação' } }, { emulatorName: 'Ryujinx' });
   assert.deepEqual(facts, [['Desenvolvedora', 'Nintendo'], ['Lançamento', '2025'], ['Gêneros', 'Corrida, Ação'], ['Emulador', 'Ryujinx']]);
@@ -94,12 +98,65 @@ test('findVaultEntry: pelo id, senão pelo título sem acento; nada quando não 
   assert.equal(R.findVaultEntry(null, { id: 'a' }), null);
 });
 
+test('cycleTab: LB/RB dão a volta só nas abas prontas (D10)', () => {
+  const ready = R.TABS.filter(t => t.ready).map(t => t.id);
+  assert.deepEqual(ready, ['overview', 'achievements', 'captures']);
+  assert.equal(R.cycleTab('overview', 1), 'achievements');
+  assert.equal(R.cycleTab('captures', 1), 'overview');
+  assert.equal(R.cycleTab('overview', -1), 'captures');
+  assert.equal(R.cycleTab('saves', 1), 'achievements', 'aba desconhecida conta como a primeira');
+});
+
+test('groupCapturesByDay: Hoje, Ontem e data por extenso, sem quebrar a ordem do visualizador', () => {
+  const now = at(2026, 12, 2, 20);
+  const items = [
+    { url: 'a', mtimeMs: at(2026, 12, 2, 9) },
+    { url: 'b', mtimeMs: at(2026, 12, 2, 8) },
+    { url: 'c', mtimeMs: at(2026, 12, 1, 22) },
+    { thumbUrl: 'd', mtimeMs: at(2026, 11, 12) },
+    { url: 'e', mtimeMs: at(2025, 3, 4) },
+    { name: 'sem url' },
+    { url: 'f' }
+  ];
+  const g = R.groupCapturesByDay(items, now);
+  assert.deepEqual(g.map(x => x.items.map(i => i.idx)), [[0, 1], [2], [3], [4], [6]]);
+  assert.equal(g[0].label, 'Hoje');
+  assert.equal(g[1].label, 'Ontem');
+  assert.match(g[2].label, /^12 de novembro$/);
+  assert.match(g[3].label, /2025/, 'ano aparece quando não é o atual');
+  assert.equal(g[4].label, 'Sem data');
+  assert.deepEqual(R.groupCapturesByDay(null, now), []);
+});
+
+test('achievement-rules: categoria e resumo (tiers do main valem sobre a página)', () => {
+  const AR = require('../../renderer/fork/util/achievement-rules.js');
+  assert.equal(AR.tierOf({ rarity: 5 }), 'gold');
+  assert.equal(AR.tierOf({ rarity: 20 }), 'silver');
+  assert.equal(AR.tierOf({ rarity: 70 }), 'bronze');
+  assert.equal(AR.tierOf({ points: 50 }), 'gold');
+  assert.equal(AR.tierOf({ categoryType: 'Platinum', rarity: 90 }), 'bronze', 'como o classifyRarity do main');
+  assert.equal(AR.tierOf(null), 'bronze');
+  const achs = [
+    { name: 'Zebra', unlocked: false, rarity: 2 },
+    { name: 'Alfa', unlocked: true, unlockedAt: 100, rarity: 50 },
+    { name: 'Beta', unlocked: true, unlockedAt: 200, rarity: 15 }
+  ];
+  const sum = AR.summary({ total: 3, earned: 2, achievements: achs });
+  assert.deepEqual(sum, { total: 3, earned: 2, pct: 66, platinum: false, tiers: { gold: 0, silver: 1, bronze: 1 } });
+  assert.equal(AR.summary({ total: 2, earned: 2, achievements: [] }).platinum, true);
+  assert.equal(AR.summary(null).pct, 0);
+  const fromMain = AR.summary({ total: 100, earned: 50, achievements: achs, tiers: { gold: 7, silver: 20, bronze: 23, platinum: 0 } });
+  assert.deepEqual(fromMain.tiers, { gold: 7, silver: 20, bronze: 23 }, 'conta a lista inteira, não só as 40 da página');
+});
+
 test('carga: página do Desktop só sob demanda pelo manager, nunca na abertura nem no Console', () => {
   const html = read('renderer/index.html');
   assert.doesNotMatch(html, /fork\/desktop\//, 'nada do Desktop no index.html');
   const mgr = read('renderer/fork/layouts/manager.js');
   assert.match(mgr, /function loadDesktopGame\(\)/);
   assert.match(mgr, /href: 'fork\/desktop\/desktop-game\.css'/);
+  assert.match(mgr, /src: 'fork\/util\/achievement-rules\.js'/);
+  assert.doesNotMatch(html, /achievement-rules\.js/, 'regras de conquista também só sob demanda');
   assert.match(mgr, /activeTheme !== 'console' && activeMode === 'recomp-hub'[^\n]*FORK_LAYOUT_RECOMP_HUB\.openGame/, 'só no Desktop (menu lateral) a página substitui a modal');
   const hub = read('renderer/fork/layouts/recomp-hub.js');
   assert.match(hub, /function openGame\(g, sh\)/);
@@ -114,4 +171,6 @@ test('visual: peso de fonte até 600, sem keydown nem leitura de controle no mó
   assert.doesNotMatch(js, /addEventListener\(['"]key(down|up)/);
   assert.doesNotMatch(js, /getGamepads/);
   assert.doesNotMatch(js, /catch\s*\{\s*\}/);
+  assert.doesNotMatch(js, /(back|modal\w*)\.remove\(\)/i, 'camada fecha por _fkClose, nunca remove() direto');
+  assert.match(js, /FORK_MODAL\.open\(\{[\s\S]*?className: 'fkd-viewer-back'/, 'visualizador é camada do FORK_MODAL');
 });

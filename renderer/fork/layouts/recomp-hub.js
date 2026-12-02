@@ -848,7 +848,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (!mainEl || !ctx) return;
     if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.unmount();
     if (tabName === 'game' && state.game && window.FORK_DESKTOP_GAME) { // [FORK] página do jogo (PAGINA-JOGO-DESKTOP-PLAN)
-      mainEl.scrollTop = 0;
       window.FORK_DESKTOP_GAME.mount(mainEl, ctx, { game: state.game.g, shelf: state.game.sh, onBack: closeGame });
       return;
     }
@@ -1084,12 +1083,16 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (state.tab !== 'game') state.gameFrom = { tab: state.tab, scroll: mainEl ? mainEl.scrollTop : 0 };
     state.game = { g, sh };
     state.tab = 'game';
+    window.FORK_DESKTOP_GAME.unmount(); // jogo aberto agora começa na Visão geral, no topo
+    window.FORK_DESKTOP_GAME.forget();
     renderMain();
+    if (mainEl && mainEl.isConnected) mainEl.scrollTop = 0;
     return true;
   }
 
   function closeGame() {
     const from = state.gameFrom || { tab: 'home', scroll: 0 };
+    if (window.FORK_DESKTOP_GAME) { window.FORK_DESKTOP_GAME.unmount(); window.FORK_DESKTOP_GAME.forget(); }
     state.game = null;
     state.gameFrom = null;
     state.tab = from.tab || 'home';

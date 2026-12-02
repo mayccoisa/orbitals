@@ -78,5 +78,7 @@ Mantenha esta tabela atualizada ao mexer numa tela de lista.
 | Conquistas › lista de jogos | biblioteca inteira | página de 18 no main |
 | Conquistas › detalhe de um jogo | 100+ conquistas | página de 40 no main; "Mostrar mais" acrescenta a próxima |
 | Busca | biblioteca inteira | 48 resultados |
+| Desktop › página do jogo › Conquistas | 1000+ conquistas de um jogo | página de 40 no main (filtro e ordem lá); "Mostrar mais" acrescenta a próxima |
+| Desktop › página do jogo › Capturas | todos os prints do jogo | página de 36 no main; "Mostrar mais" acrescenta a próxima |
 | Notificações | 100 | limite no main |
 | Início | trilhos | 10 por trilho |

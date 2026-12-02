@@ -1174,7 +1174,7 @@ window.FORK_HUB = (() => {
   // [FORK] Modo Desktop: página do jogo (PAGINA-JOGO-DESKTOP-PLAN), carregada na primeira vez que um jogo abre.
   let desktopGameLoad = null;
   function loadDesktopGame() {
-    if (window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME_RULES) return Promise.resolve();
+    if (window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME_RULES && window.FORK_ACHIEVEMENT_RULES) return Promise.resolve();
     if (desktopGameLoad) return desktopGameLoad;
     const add = (tag, attrs) => new Promise((resolve, reject) => {
       const n = document.createElement(tag);
@@ -1184,6 +1184,7 @@ window.FORK_HUB = (() => {
       document.head.appendChild(n);
     });
     desktopGameLoad = add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-game.css' })
+      .then(() => add('script', { src: 'fork/util/achievement-rules.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game-rules.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game.js' }))
       .catch(err => { desktopGameLoad = null; console.warn('[fork:desktop] página do jogo não carregou:', err.message); throw err; });
