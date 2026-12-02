@@ -1,21 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 96" fill="none">
-  <!-- [FORK] Recompilações: a console cartridge turning into a PC chip, beside the word RECOMP -->
-  <defs>
-    <linearGradient id="rcGrad" x1="8" y1="8" x2="88" y2="88" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fdba74"/>
-      <stop offset="1" stop-color="#f97316"/>
-    </linearGradient>
-  </defs>
-  <!-- chip pins -->
-  <g stroke="#ffffff" stroke-width="5" stroke-linecap="round">
-    <path d="M30 10v10M48 10v10M66 10v10M30 76v10M48 76v10M66 76v10M10 30h10M10 48h10M10 66h10M76 30h10M76 48h10M76 66h10"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 343 96" fill="none">
+  <!-- [FORK] Recompilações (docs/RECOMP-VISUAL-PLAN.md): cartucho de console cujos contatos viram trilhas de PC,
+       nas 4 cores dos botões do logo Orbitals, e a palavra RECOMP em traço próprio (não depende de fonte instalada). -->
+  <path d="M18 14h40a8 8 0 0 1 8 8v30h-56v-30a8 8 0 0 1 8-8z" fill="#f5f2ee"/>
+  <rect x="22" y="21" width="32" height="20" rx="4" fill="#1b1d2b"/>
+  <path d="M28 31l6-5M28 31l6 5M48 31l-6-5M48 31l-6 5" stroke="#35d4b0" stroke-width="3" stroke-linecap="round"/>
+  <path d="M10 52h56v6a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4z" fill="#d8d1c6"/>
+  <g stroke-width="3.2" stroke-linecap="round">
+    <path d="M20 62v8l-6 6v6" stroke="#35d4b0"/>
+    <path d="M32 62v20" stroke="#f5f2ee"/>
+    <path d="M44 62v20" stroke="#8b7bef"/>
+    <path d="M56 62v8l6 6v6" stroke="#f16d83"/>
   </g>
-  <!-- chip body -->
-  <rect x="20" y="20" width="56" height="56" rx="12" fill="url(#rcGrad)"/>
-  <!-- recompile arrows -->
-  <path d="M36 44a13 13 0 0 1 22-7l3 3" stroke="#1c1917" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M62 31v10H52" stroke="#1c1917" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M60 52a13 13 0 0 1-22 7l-3-3" stroke="#1c1917" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M34 65V55h10" stroke="#1c1917" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="104" y="66" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="46" font-weight="700" letter-spacing="4">RECOMP</text>
+  <circle cx="14" cy="84" r="3.4" fill="#35d4b0"/>
+  <circle cx="32" cy="84" r="3.4" fill="#f5f2ee"/>
+  <circle cx="44" cy="84" r="3.4" fill="#8b7bef"/>
+  <circle cx="62" cy="84" r="3.4" fill="#f16d83"/>
+  <g stroke="#f5f2ee" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M96 68V28h15a10 10 0 0 1 0 20H96M108 48l12 20"/>
+    <path d="M155 28H134v40h21M134 48h16"/>
+    <path d="M202 34a20 20 0 1 0 0 28"/>
+    <circle cx="237" cy="48" r="20"/>
+    <path d="M270 68V28l15 22 15-22v40"/>
+    <path d="M313 68V28h14a10 10 0 0 1 0 20H313"/>
+  </g>
 </svg>
