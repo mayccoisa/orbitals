@@ -104,4 +104,21 @@ para o Modo Desktop pelo menu do Guia. Para o agente: `node scripts/checar.mjs -
   - `console-manual.js` passou a exportar `openPdfDocument` (uma linha; o Console não muda).
 - **Decisão provisória da fatia 3:** a busca online de manual (acervo) fica só no Console.
 
-**Próximo passo:** fatia 4 (menu "…" próprio com as ações de D7, Jogos Locais abrindo a página, modal antiga apagada).
+- **Fatia 3:** commitada em `b9e6dd3`.
+- **Fatia 4:** menu "…" próprio e a modal antiga apagada (D11).
+  - `renderer/fork/desktop/desktop-game-menu.js`: status (Não iniciado, Jogando, Zerado, Pausado), renomear (janela
+    própria), trocar capa, abrir pasta (jogo local), abrir o emulador e Art Studio, só as que valem para o jogo. Menu e
+    janela são camadas do `FORK_MODAL`.
+  - "Sessões recentes" no cartão "Seu tempo de jogo": cada uma reabre o resumo da sessão (`openSessionSummary` com
+    `fromGamePage: true`), que a modal antiga fazia.
+  - Todo jogo aberto fora do Console vira a página: Jogos Locais pelo `ctx.openDetails`, a Prateleira 3D volta ao menu
+    lateral sem gravar o layout, notificações pelo `openGameById`. Se a página não carregar, o Details do upstream.
+  - Apagados: `renderer/fork/details/game-details-ui.js`, a linha dele no `index.html` e ~980 linhas `.fgd-*` do
+    `fork.css` (ficam `.fgd-ico`, `.fgd-icon-btn` e `.fgd-empty`, que a tela de boot do Console usa).
+  - Corrigido de passagem: `FORK_HUB.openGameById` chamava `getShelves()`, que não existe no `manager.js`; abrir jogo
+    por notificação dava erro desde a 1.6.0.
+- **Atenção para quem juntar as frentes:** o checkout principal (`feat/resumo-sessao`) tem mudanças não commitadas em
+  `game-details-ui.js`, que esta fatia apaga. Elas repetem o que já está na `main` (aba de mods e progresso do manual),
+  mas o merge vai acusar conflito de arquivo apagado.
+
+**Próximo passo:** o dono testa as quatro fatias no ambiente de teste (dev-tema.bat, Modo Desktop pelo Guia).

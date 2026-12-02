@@ -883,7 +883,7 @@ test('Atividade: clicar em sessão na notificação, no histórico/perfil ou den
   assert.match(read('renderer/fork/activity/dashboard.js'), /data-open-sess=[\s\S]*openSessionSummary/);
   assert.match(read('renderer/fork/theme/console-profile.js'), /data-psess[\s\S]*openSessionSummary/);
   assert.match(read('renderer/fork/theme/console-game.js'), /data-act-sess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/);
-  assert.match(read('renderer/fork/details/game-details-ui.js'), /data-fgd-sess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/);
+  assert.match(read('renderer/fork/desktop/desktop-game.js'), /data-dsess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/); // página do jogo do Desktop (a modal antiga saiu)
 });
 
 test('Guia: Ver perfil e Trocar conta ficam na aba Perfil, não no Início (dono, 01/12/2026)', () => {

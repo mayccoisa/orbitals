@@ -391,5 +391,5 @@
     ui.pdfDoc = null; ui.pdfUrl = '';
   }
 
-  root.FORK_DESKTOP_GAME_TABS = { handles: t => TABS.has(t), html, wire, enter, disposeUi };
+  root.FORK_DESKTOP_GAME_TABS = { handles: t => TABS.has(t), html, wire, enter, disposeUi, changeCover }; // changeCover: também no menu "…"
 })(window);

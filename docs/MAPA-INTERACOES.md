@@ -71,6 +71,20 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 |---|---|---|---|---|
 | `pad-lateral-jogo-manual-encartes` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | quatro encartes (capa, contracapa, lombada, mídia); manual com ação (ler ou importar) | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN: encartes da cópia e manual (imagens ou PDF importado) com leitor na camada de páginas. |
 
+### Menu lateral · Página do jogo · menu …
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-menu-camada` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | Escape (B) | menu fechado; página do jogo segue aberta | Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D7): o menu "…" é camada do FORK_MODAL; B/Esc fecham só ele. |
+| `pad-lateral-jogo-menu-status` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | menu fechou e a etiqueta Zerado apareceu | Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D7, D8): status pelo menu "…" grava pelo gameStatus e vira etiqueta. |
+
+### Prateleira 3D · Prateleira 3D
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-prateleira-jogo-abre-pagina` | preparo por API: `FORK_HUB.setLayout('shelf3d')` | preparo por API: `(() => { const sh = (BS_FORK_BRIDGE.getS…` | volta ao menu lateral com a página do jogo; nenhuma modal antiga | Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D11): todo jogo aberto no Desktop vira a página; da Prateleira 3D o menu lateral volta sem gravar o layout. |
+| `pad-prateleira-guia` | preparo por API: `FORK_HUB.setLayout('shelf3d')` | Home (Guia) | Guia aberto | |
+
 ### Hub no topo · Hub
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
@@ -82,12 +96,6 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `pad-hub-b-fecha-seletor` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, l (L (teclado)) | Escape (B) | B fecha o seletor; hub continua aberto | O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop. |
-
-### Prateleira 3D · Prateleira 3D
-
-| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
-|---|---|---|---|---|
-| `pad-prateleira-guia` | preparo por API: `FORK_HUB.setLayout('shelf3d')` | Home (Guia) | Guia aberto | |
 
 ### Hub no topo · Troca de tema
 

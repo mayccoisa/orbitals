@@ -3,7 +3,8 @@
 // com o menu lateral visível (D1): hero, capa, título, etiquetas de estado (D8), bloco Jogar com Favorito e "…" (D4),
 // abas (D5; as não feitas ficam desativadas, D10) e a Visão geral (D6, D9). Voltar por botão, Esc, B e botão Voltar do
 // mouse (D3). Fatia 2: abas Conquistas (filtro e ordem) e Capturas (por dia, visualizador como camada do FORK_MODAL).
-// Não faz: Dados salvos, Mods, Manual e o menu "…" próprio (fatias 3 e 4); o "…" abre a modal antiga (D11).
+// Fatia 3: Dados salvos, Mods e Manual & encartes (desktop-game-tabs.js). Fatia 4: menu "…" próprio
+// (desktop-game-menu.js, D7) e sessões recentes que reabrem o resumo da sessão; a modal antiga foi apagada (D11).
 // Não registra keydown nem lê o controle: recebe a ação traduzida pelo recomp-hub (handleAction).
 (function (root) {
   const R = () => root.FORK_DESKTOP_GAME_RULES;
@@ -74,6 +75,38 @@
       </div>`).join('')}</div>`;
   }
 
+  // Sessões recentes: um clique reabre o resumo da sessão (FORK_HUB.openSessionSummary), como fazia a modal antiga.
+  const SESS_SHOWN = 5;
+  function recentSessions() {
+    const list = st.act && Array.isArray(st.act.recentSessions) ? st.act.recentSessions : [];
+    return list.filter(x => x && Number(x.durationSec) > 0).slice(0, SESS_SHOWN);
+  }
+  function sessionsHtml() {
+    const list = recentSessions();
+    if (!list.length) return '';
+    const when = ms => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return `<div class="fkd-sess">
+      <h3>Sessões recentes</h3>
+      <div class="fkd-sess-list">${list.map((x, i) => `
+        <button type="button" class="fkd-sess-item" data-dsess="${i}" title="Ver resumo da sessão">
+          <span>${esc(when(x.startedAt || x.endedAt))}${x.deviceName ? ` · ${esc(x.deviceName)}` : ''}</span><b>${esc(fmtDur(x.durationSec))}</b>
+        </button>`).join('')}</div>
+    </div>`;
+  }
+  function openSession(i) {
+    const x = recentSessions()[i];
+    if (!x || !root.FORK_HUB || typeof root.FORK_HUB.openSessionSummary !== 'function') return;
+    root.FORK_HUB.openSessionSummary({
+      gameId: st.game.id,
+      title: st.game.title,
+      systemId: x.systemId || (st.shelf && st.shelf.id) || '',
+      startedAt: x.startedAt || 0,
+      endedAt: x.endedAt || 0,
+      durationSec: x.durationSec || 0,
+      fromGamePage: true
+    });
+  }
+
   function timeCardHtml(act, stats) {
     const fmtDay = ms => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     const rows = [
@@ -98,6 +131,7 @@
             ${rows.map(([ic, k, v]) => `<div><dt>${ICONS[ic]}<span>${esc(k)}</span></dt><dd>${esc(v)}</dd></div>`).join('')}
           </dl>
         </div>
+        ${sessionsHtml()}
       </section>`;
   }
 
@@ -304,10 +338,8 @@
     on('[data-dg="back"]', () => goBack());
     on('[data-dg="play"]', () => { const { game, shelf, ctx } = st; if (ctx && ctx.launchGame) ctx.launchGame(game, shelf); });
     on('[data-dg="fav"]', () => toggleFav());
-    on('[data-dg="more"]', () => {
-      // D11: até a fatia 4 o "…" abre a modal antiga com as ações de hoje.
-      if (root.FORK_GAME_DETAILS && root.FORK_GAME_DETAILS.open) root.FORK_GAME_DETAILS.open(st.game, st.shelf, st.ctx);
-    });
+    on('[data-dg="more"]', e => { if (root.FORK_DESKTOP_GAME_MENU) root.FORK_DESKTOP_GAME_MENU.open(helpers(), e.currentTarget); });
+    h.querySelectorAll('[data-dsess]').forEach(b => b.addEventListener('click', () => openSession(Number(b.dataset.dsess) || 0)));
     h.querySelectorAll('[data-dtab]').forEach(b => b.addEventListener('click', () => { if (!b.disabled) setTab(b.dataset.dtab); }));
     wirePanel();
   }

@@ -613,16 +613,24 @@ window.FORK_HUB = (() => {
       openDetails: (game, shelf) => {
         if (!game) return;
         const realShelf = (game && game._realShelf) || (shelf && shelf._realShelf) || shelf;
-        // Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1): página do jogo dentro do menu lateral, no lugar da modal
-        if (activeTheme !== 'console' && activeMode === 'recomp-hub' && hubEl() && hubEl().classList.contains('open') && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openGame) {
+        // Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1, D11): todo jogo aberto vira a página do jogo dentro do menu lateral.
+        // Da Prateleira 3D (extra do Desktop) o menu lateral volta sem gravar o layout. Sem a página, o Details do upstream.
+        if (activeTheme !== 'console' && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openGame) {
           bridge() && bridge().playSfx && bridge().playSfx('open');
-          loadDesktopGame().then(() => window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf))
-            .catch(() => window.FORK_GAME_DETAILS && window.FORK_GAME_DETAILS.open(game, realShelf, makeContext()));
-          return;
-        }
-        if (window.FORK_GAME_DETAILS && window.FORK_GAME_DETAILS.open) {
-          bridge() && bridge().playSfx && bridge().playSfx('open');
-          window.FORK_GAME_DETAILS.open(game, realShelf, makeContext());
+          if (window.FORK_MODAL) window.FORK_MODAL.closeAll();
+          loadDesktopGame().then(() => {
+            if (activeTheme === 'console') return null; // trocou para o Console durante a carga
+            if (activeMode === 'recomp-hub' && hubEl() && hubEl().classList.contains('open')) return window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf);
+            // monta o menu lateral sem gravar o layout e abre o jogo depois do único refreshData do setLayout
+            return Promise.resolve(setLayout('recomp-hub', false)).then(() => {
+              if (activeTheme !== 'console' && activeMode === 'recomp-hub') window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf);
+            });
+          }).catch(err => {
+            console.warn('[fork:desktop] página do jogo indisponível, abrindo o Details:', err && err.message);
+            if (!bridge()) return;
+            closeVisualOnly();
+            bridge().openDetails(game, realShelf);
+          });
           return;
         }
         if (!bridge()) return;
@@ -688,13 +696,14 @@ window.FORK_HUB = (() => {
       el.classList.add('open');
       el.setAttribute('aria-hidden', 'false');
     }
-    refreshData().then(() => renderActive());
+    const ready = refreshData().then(() => renderActive()); // [FORK] devolvida para quem precisa abrir algo no layout montado
     if (!clockTimer) {
       clockTimer = setInterval(() => {
         const c = el && el.querySelector('.fk-clock');
         if (c) c.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       }, 15000);
     }
+    return ready;
   }
 
   // ---------- Side-by-Side Layout Switcher with Live Visual Previews ----------
@@ -1174,7 +1183,7 @@ window.FORK_HUB = (() => {
   // [FORK] Modo Desktop: página do jogo (PAGINA-JOGO-DESKTOP-PLAN), carregada na primeira vez que um jogo abre.
   let desktopGameLoad = null;
   function loadDesktopGame() {
-    if (window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME_RULES && window.FORK_ACHIEVEMENT_RULES && window.FORK_DESKTOP_GAME_TABS) return Promise.resolve();
+    if (window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME_RULES && window.FORK_ACHIEVEMENT_RULES && window.FORK_DESKTOP_GAME_TABS && window.FORK_DESKTOP_GAME_MENU) return Promise.resolve();
     if (desktopGameLoad) return desktopGameLoad;
     const add = (tag, attrs) => new Promise((resolve, reject) => {
       const n = document.createElement(tag);
@@ -1189,6 +1198,7 @@ window.FORK_HUB = (() => {
       .then(() => (window.FORK_CONSOLE_MANUAL ? null : add('script', { src: 'fork/theme/console-manual.js' }))) // mergeManualSources e PDF
       .then(() => (window.FORK_CONSOLE_MODS ? null : add('script', { src: 'fork/theme/console-mods.js' }))) // conflictSummary
       .then(() => add('script', { src: 'fork/desktop/desktop-game-tabs.js' }))
+      .then(() => add('script', { src: 'fork/desktop/desktop-game-menu.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game.js' }))
       .catch(err => { desktopGameLoad = null; console.warn('[fork:desktop] página do jogo não carregou:', err.message); throw err; });
     return desktopGameLoad;
@@ -1475,7 +1485,7 @@ window.FORK_HUB = (() => {
     launchById,
     openTool,
     openGameById: (gameId, _tab) => {
-      const shelves = getShelves();
+      const shelves = (bridge() && bridge().getShelves ? bridge().getShelves() : []) || []; // [FORK] getShelves() não existia aqui: abrir jogo pela notificação dava ReferenceError
       for (const sh of shelves) {
         const found = ((sh && sh.games) || []).find(g => g && g.id === gameId);
         if (found) {

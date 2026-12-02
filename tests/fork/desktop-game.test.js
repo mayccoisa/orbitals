@@ -149,6 +149,22 @@ test('achievement-rules: categoria e resumo (tiers do main valem sobre a página
   assert.deepEqual(fromMain.tiers, { gold: 7, silver: 20, bronze: 23 }, 'conta a lista inteira, não só as 40 da página');
 });
 
+test('menu "…": as ações da modal antiga, só as que valem para o jogo (D7)', () => {
+  const M = require('../../renderer/fork/desktop/desktop-game-menu.js');
+  const all = { localOpenFolder: true, launchEmulator: true, artStudio: true };
+  assert.deepEqual(M.actionsFor({ kind: 'steam', source: 'steam' }, null, all).map(a => a.id), ['rename', 'cover']);
+  assert.deepEqual(M.actionsFor({ kind: 'steam', source: 'local' }, null, all).map(a => a.id), ['rename', 'cover', 'folder']);
+  const rom = M.actionsFor({ kind: 'rom', file: 'x.iso' }, { hasEmulator: true, emulatorName: 'PCSX2' }, all);
+  assert.deepEqual(rom.map(a => a.id), ['rename', 'cover', 'emu', 'studio']);
+  assert.equal(rom[2].label, 'Abrir PCSX2');
+  assert.deepEqual(M.actionsFor({ kind: 'rom', file: 'x.iso' }, { hasEmulator: false }, {}).map(a => a.id), ['rename', 'cover'], 'sem a ponte, sem a ação');
+  assert.deepEqual(M.STATUS.map(x => x[0]), ['', 'playing', 'finished', 'abandoned']);
+  const src = read('renderer/fork/desktop/desktop-game-menu.js');
+  assert.match(src, /FORK_MODAL\.closeAll\(\); \/\/ camadas fora antes do upstream/, 'Art Studio fecha as camadas antes das Configurações');
+  assert.doesNotMatch(src, /addEventListener\(['"]key(down|up)/);
+  assert.doesNotMatch(src, /catch\s*\{\s*\}/);
+});
+
 test('carga: página do Desktop só sob demanda pelo manager, nunca na abertura nem no Console', () => {
   const html = read('renderer/index.html');
   assert.doesNotMatch(html, /fork\/desktop\//, 'nada do Desktop no index.html');
@@ -158,9 +174,12 @@ test('carga: página do Desktop só sob demanda pelo manager, nunca na abertura 
   assert.match(mgr, /src: 'fork\/util\/achievement-rules\.js'/);
   assert.doesNotMatch(html, /achievement-rules\.js/, 'regras de conquista também só sob demanda');
   assert.match(mgr, /src: 'fork\/desktop\/desktop-game-tabs\.js'/);
+  assert.match(mgr, /src: 'fork\/desktop\/desktop-game-menu\.js'/);
+  assert.doesNotMatch(read('renderer/fork/local/local-ui.js'), /FORK_GAME_DETAILS/, 'Jogos Locais abre a página pelo ctx.openDetails');
   assert.match(mgr, /window\.FORK_CONSOLE_MANUAL \? null : add\('script', \{ src: 'fork\/theme\/console-manual\.js' \}\)/, 'não recarrega o módulo do Console se ele já está na página');
   assert.match(read('renderer/fork/theme/console-manual.js'), /openPdfDocument, \/\/ \[FORK\]/, 'o Desktop abre PDF pelo mesmo código do Console');
-  assert.match(mgr, /activeTheme !== 'console' && activeMode === 'recomp-hub'[^\n]*FORK_LAYOUT_RECOMP_HUB\.openGame/, 'só no Desktop (menu lateral) a página substitui a modal');
+  assert.match(mgr, /if \(activeTheme !== 'console' && window\.FORK_LAYOUT_RECOMP_HUB && window\.FORK_LAYOUT_RECOMP_HUB\.openGame\)/, 'fora do Console todo jogo aberto vira a página (D11)');
+  assert.match(mgr, /openGameById: \(gameId, _tab\) => \{\s*const shelves = \(bridge\(\) && bridge\(\)\.getShelves/, 'notificação abre o jogo sem ReferenceError');
   const hub = read('renderer/fork/layouts/recomp-hub.js');
   assert.match(hub, /function openGame\(g, sh\)/);
   assert.match(hub, /state\.tab === 'game' && window\.FORK_DESKTOP_GAME[^\n]*handleAction\(action\)/, 'Esc e B chegam primeiro à página');
