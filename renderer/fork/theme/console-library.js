@@ -44,7 +44,8 @@
     const cmp = (a, b) => s30(b.id) - s30(a.id) || tot(b.id) - tot(a.id) || byName(a.name || a.id, b.name || b.id);
     const groups = [];
     if (all) groups.push({ id: 'all', label: '', items: [all] });
-    const pc = rest.filter(p => groupOf(p) === 'pc').sort(cmp);
+    // (a Jogos Locais with no game yet goes last: it's an entry point, not a library)
+    const pc = rest.filter(p => groupOf(p) === 'pc').sort((a, b) => (!a.games.length) - (!b.games.length) || cmp(a, b));
     const emu = rest.filter(p => groupOf(p) === 'emu').sort(cmp);
     if (pc.length) groups.push({ id: 'pc', label: 'No PC', items: pc });
     if (emu.length) groups.push({ id: 'emu', label: 'Emuladores', items: emu });
@@ -255,8 +256,11 @@
         else if (p) flat.push(p);
       }
     }
+    // an empty Jogos Locais goes after every platform with games: the first spine the pad reaches is a library
+    const empty = flat.filter(p => !p.games.length);
+    if (empty.length) { for (const p of empty) flat.splice(flat.indexOf(p), 1); flat.push(...empty); }
     if (allItem) flat.push(allItem);
-    const defaultId = (flat[0] && flat[0].id) || st.firstId;
+    const defaultId = (flat[0] && flat[0].games.length && flat[0].id) || st.firstId || (flat[0] && flat[0].id);
     return `<div class="fkl-spines" role="list" aria-label="Plataformas"><div class="fkl-group-row fkl-spines-unified">${flat.map(p => {
       const s30 = st.sec30[p.id] || 0;
       const ariaSub = s30 ? `${fmtHours(s30)} em 30 dias` : `${p.games.length} ${p.games.length === 1 ? 'jogo' : 'jogos'}`;
