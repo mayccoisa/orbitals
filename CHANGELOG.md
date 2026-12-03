@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.19.1] · 2026-12-02
+
+### Visual renovado, modais corrigidas e fim dos cortes no Modo Desktop
+- **Central de Notificações corrigida e de cara nova:** a barra de filtros (*Tudo*, *Jogos*, *Conquistas*, *Loja*, *Sistema*) não fica mais esmagada nem cortada quando há muitas notificações; o painel agora segue o visual escuro e creme do Orbitals, com rolagem discreta, caixas de seleção limpas e sem bolinha azul sobre os ícones.
+- **Sino de notificações sem atropelar botões:** o sino agora fica integrado ao topo da barra lateral esquerda (ao lado da marca e versão), abrindo o painel ao lado dela sem ficar por cima de *Atualizar agora*, *Gerenciar Jogos Locais*, *Atualizar ofertas* ou das engrenagens.
+- **Barra lateral pronta para janelas 720p:** em janelas `1280×720`, o menu lateral ficou mais compacto e com barra de rolagem discreta, mantendo **Configurações** visível sem precisar rolar.
+- **Modais e telas internas unificadas:** cabeçalhos de modais não encolhem mais e a rolagem interna não vaza para a tela de trás; **Resumo da Sessão**, **Jogos Locais**, **Atualizador**, **Notícias**, **Loja**, **Capturas** e **Atividade** agora usam a mesma linguagem visual do Orbitals (sem botões azuis antigos nem brilho neon), e o rótulo de média no gráfico de **Atividade** foi movido para a legenda para não ficar ilegível por cima das barras.
+
 ## [1.19.0] · 2026-12-02
 
 ### Abertura mais rápida, navegação fluida no Console, Música estilo YouTube Music e ajustes no Perfil e Desktop
