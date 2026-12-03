@@ -24,6 +24,7 @@ const { createGameManualsManager } = require('./game-manuals');
 const { createModsManager } = require('./mods');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
+const { createLocalWatcher } = require('./local-watch');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createRecompManual } = require('./recomp-manual');
 const { createProfiles } = require('./profiles');
@@ -51,7 +52,7 @@ const { createVideoRecorder } = require('./video-recorder');
 const { createAutoArt, createSteamGate } = require('./auto-art');
 const { createStartupFocusGuard } = require('./startup-focus');
 const { createBootCoordinator } = require('./boot-coordinator');
-const { isSameOrInside } = require('./util/safe-path');
+const { isSameOrInside, dangerousRootReason } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
 let deps = null;          // what main.js hands us (see init)
@@ -59,6 +60,7 @@ let startupFocus = null;  // D2: foco da janela na abertura, após apps de fundo
 let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-breaker do moreShotsBg
 let captures = null;
 let localLib = null;
+let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
@@ -1000,9 +1002,21 @@ function registerIpc() {
   handle('fork:local:addFolder', async () => {
     const dir = await pickFolder('Adicionar pasta monitorada de Jogos Locais');
     if (!dir) return { ok: false, canceled: true };
-    return { ok: true, state: await localLib.addFolder(dir) };
+    try {
+      const state = await localLib.addFolder(dir);
+      if (localWatch) localWatch.refresh();
+      return { ok: true, state };
+    } catch (e) {
+      // a dangerous folder (whole disk, Windows, Program Files...): the reason goes back to the screen
+      if (e && e.code === 'DANGEROUS_FOLDER') return { ok: false, error: e.message };
+      throw e;
+    }
   });
-  handle('fork:local:removeFolder', async o => ({ ok: true, state: await localLib.removeFolder(str(obj(o).folder)) }));
+  handle('fork:local:removeFolder', async o => {
+    const state = await localLib.removeFolder(str(obj(o).folder));
+    if (localWatch) localWatch.refresh();
+    return { ok: true, state };
+  });
   handle('fork:local:setConfig', async patch => ({ ok: true, state: await localLib.setConfig(obj(patch)) }));
   handle('fork:local:applyDriveTags', () => localLib.applyDriveTagsToAll());
   handle('fork:local:scan', () => localLib.scanNow());
@@ -1355,6 +1369,7 @@ function registerIpc() {
     }
     const next = guide.setConfig(patch);
     if (Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) padwatch.setMouseMode(!!next.gamepadCursor);
+    if (Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') && padwatch.setR3Home) padwatch.setR3Home(next.guidePadHold === 'off' ? 0 : (d.isGameRunning && d.isGameRunning()) ? 1500 : 800);
     return { ok: true, config: next, ...(access ? { repackAccess: access } : {}) };
   });
   handle('guide:captureNow', async () => {
@@ -1766,6 +1781,30 @@ function init(d) {
     onLibraryChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); },
     onProgress: info => send('fork:localProgress', info)
   });
+  if (localWatch) localWatch.stop();
+  localWatch = createLocalWatcher({
+    // a folder saved before D4 (a whole disk, Program Files...) is not watched: a recursive watch would see the whole drive
+    getFolders: () => localLib.getFolders().filter(p => {
+      const why = dangerousRootReason(p, { appDataDir: dataDir, kind: 'save' });
+      if (why) logf('local-watch: not watching', p, '-', why);
+      return !why;
+    }),
+    scan: () => localLib.scanNow(),
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    log: d.log,
+    onNewGames: list => {
+      if (!notifications) return;
+      const n = list.length;
+      const names = list.slice(0, 3).map(g => g.nome).join(', ') + (n > 3 ? ` e mais ${n - 3}` : '');
+      notifications.push({
+        category: 'system', icon: 'system', showToast: true,
+        title: n === 1 ? 'Jogo novo nas suas pastas' : `${n} jogos novos nas suas pastas`,
+        body: `${names}. Abra para escolher o que entra na biblioteca.`,
+        dedupeKey: `local-new:${list.map(g => g.pastaRaiz).sort().join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
+        action: { type: 'open-tool', tool: 'local-scan' }
+      });
+    }
+  });
   if (recomp) recomp.stop();
   recomp = createRecompLauncher({
     root: recompRoot(d.app.getPath('appData')),
@@ -2035,6 +2074,7 @@ function scheduleLibraryBgJobs(jobs = {}) {
 }
 
 function startup(globalShortcut) {
+  if (localWatch) localWatch.start(); // [FORK] first scan only a minute later (unref'd timer)
   if (consoleBoot) {
     if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'console-boot', durationMs: 6000 });
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
@@ -2141,6 +2181,7 @@ function dispose() {
   quitStep('dispose.guideHotkey', () => { if (guide) guide.disposeHotkey(); });
   quitStep('dispose.captures', () => { if (captures) captures.dispose(); });
   quitStep('dispose.wiimoteGate', () => { if (wiimoteGate) wiimoteGate.dispose(); });
+  quitStep('dispose.localWatch', () => { if (localWatch) localWatch.stop(); });
 }
 
 function enterDesktopMode(opts) {

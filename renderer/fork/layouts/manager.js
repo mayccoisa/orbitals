@@ -570,9 +570,10 @@ window.FORK_HUB = (() => {
       }
       return;
     }
-    if (toolId === 'local') {
+    if (toolId === 'local' || toolId === 'local-scan') {
       if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) {
-        window.FORK_LOCAL_LIB.openModal((opts && opts.tab) || 'scan');
+        // [FORK] 'local-scan' (the "new games in your folders" notification): opens on the list, already scanned
+        window.FORK_LOCAL_LIB.openModal(toolId === 'local-scan' ? 'scan' : ((opts && opts.tab) || 'scan'), { autoScan: toolId === 'local-scan' });
       }
       return;
     }

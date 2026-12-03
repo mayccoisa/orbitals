@@ -1611,6 +1611,23 @@
         }
       });
 
+      // [FORK] Guide from the controller on a handheld without a Guide button (ROG Ally, Legion Go)
+      const r3On = !(sys.config && sys.config.guidePadHold === 'off');
+      addRow({
+        id: 'guide-r3-hold',
+        icon: 'cursor',
+        label: 'Abrir o Guia segurando R3',
+        sub: r3On ? 'Segure o analógico direito afundado (no jogo, um pouco mais) · Para portáteis sem botão Xbox' : 'Desativado',
+        toggle: r3On,
+        onChoose: async () => {
+          if (!guideApi) return;
+          const r = await guideApi.setConfig({ guidePadHold: r3On ? 'off' : 'r3' });
+          if (r && r.config) sys.config = r.config;
+          showToast(r3On ? 'Segurar R3 não abre mais o Guia' : 'Segure R3 para abrir o Guia');
+          render();
+        }
+      });
+
       const guideHk = (sys.config && sys.config.guideHotkey) || 'Alt+G';
       addRow({
         id: 'guide-hotkey-settings',

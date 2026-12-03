@@ -35,7 +35,8 @@
   // D5: Todos os jogos primeiro; depois No PC e Emuladores, cada grupo por horas nos últimos 30 dias,
   // desempate por horas totais e então pelo nome.
   function orderSpines(platforms, sec30, totals) {
-    const list = (platforms || []).filter(p => p && Array.isArray(p.games) && p.games.length);
+    // Jogos Locais stays even with no game: it's where folders are added (D1)
+    const list = (platforms || []).filter(p => p && Array.isArray(p.games) && (p.games.length || p.id === 'local'));
     const all = list.find(p => p.id === 'all' || p.isVirtualAll) || null;
     const rest = list.filter(p => p !== all);
     const s30 = id => (sec30 && sec30[id]) || 0;
@@ -350,10 +351,21 @@
     const tiles = fl || st.vgNeed ? '' : entries.map((e, i) => tileHtml(i)).join('');
     const title = isFavView ? 'Favoritos' : nameOf(p);
     const platLogo = !isFavView && p.id !== 'all' ? platLogoOf(p) : '';
-    const emptyText = isFavView ? 'Nenhum jogo marcado como favorito ainda.' : 'Nenhum jogo nesta plataforma.';
+    const isLocal = !isFavView && p.id === 'local';
+    const emptyText = isFavView ? 'Nenhum jogo marcado como favorito ainda.'
+      : isLocal ? 'Escolha as pastas onde ficam seus jogos de PC. O Orbitals procura os jogos nelas e avisa quando aparecer um novo.'
+        : 'Nenhum jogo nesta plataforma.';
+    // [FORK] Jogos Locais (D1): folders and "find new games" right in the platform
+    const backHint = isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas';
+    const localBtns = isLocal
+      ? `<button type="button" class="fkc-btn" data-local-act="scan" data-fx data-fx-group="content" data-fx-id="local-scan" data-fx-hints="ok:Buscar novos jogos;back:${backHint}">Buscar novos jogos</button><button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-folders" data-fx-hints="ok:Pastas;back:${backHint}">Pastas</button>`
+      : '';
+    const emptyAction = isLocal && !entries.length
+      ? `<button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-add" data-fx-default data-fx-hints="ok:Adicionar pasta;back:${backHint}">Adicionar pasta</button>`
+      : '';
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:Trocar ordenação;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" title="Mudar ordenação (X)">Ordenar: ${esc(sortObj.label)}</button>`;
-    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${sortBtn}</div>
-      ${fl ? L3().html(st, isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas', title) : ''}<div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? 'Nenhum favorito ainda' : 'Nenhum jogo aqui', text: emptyText }, `<p class="fkl-lead">${emptyText}</p>`)}</div>`;
+    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${localBtns}${sortBtn}</div>
+      ${fl ? L3().html(st, isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas', title) : ''}<div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? 'Nenhum favorito ainda' : isLocal ? 'Nenhuma pasta de jogos ainda' : 'Nenhum jogo aqui', text: emptyText, action: emptyAction || undefined }, `<p class="fkl-lead">${emptyText}</p>${emptyAction}`)}</div>`;
   }
 
   // Capas geradas sob demanda só quando não há capa real prévia e o cartaz entra perto da tela.
@@ -472,6 +484,10 @@
     wrap.querySelectorAll('[data-ltab]').forEach(b => b.addEventListener('click', () => setLibTab(b.getAttribute('data-ltab'))));
     const sortEl = wrap.querySelector('[data-lib-sort]');
     if (sortEl) sortEl.addEventListener('click', () => cycleSort(true));
+    wrap.querySelectorAll('[data-local-act]').forEach(b => b.addEventListener('click', () => {
+      const act = b.getAttribute('data-local-act');
+      if (root.FORK_LOCAL_LIB && root.FORK_LOCAL_LIB.openModal) root.FORK_LOCAL_LIB.openModal(act, { autoScan: act === 'scan' });
+    }));
     wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections' || st.view === 'repacks');
     if (L3()) L3().paint(st);
   }
@@ -561,6 +577,8 @@
   function mount(host, ctx, engine) {
     unmount();
     const platforms = platformsOf(ctx);
+    // [FORK] Jogos Locais (D1): the platform is offered before it has any game, so folders can be added from here
+    if (root.FORK_LOCAL_LIB && !platforms.some(p => p && p.id === 'local')) platforms.push({ id: 'local', name: 'Jogos Locais', games: [] });
     const cfg = ctx.getConfig && ctx.getConfig();
     const favs = (cfg && cfg.ui && cfg.ui.favorites) || [];
     st = { host, ctx, engine, view: 'spines', platId: '', sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, repacksVisible: lastRepacksVisible, repackReady: false, unsubRepack: null, token: {} };

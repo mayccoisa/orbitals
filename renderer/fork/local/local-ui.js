@@ -646,9 +646,19 @@ window.FORK_LOCAL_LIB = (() => {
         const f = api();
         if (!f) return;
         if (a === 'close') return closeModal();
+        // [FORK] an IPC that fails no longer leaves the screen stuck on "busy" (JOGOS-LOCAIS-CONSOLE-PLAN, slice 1)
+        try {
         if (a === 'addFolder') {
           const r = await f.localAddFolder();
-          if (r && r.ok && r.state) { state.data = r.state; state.statusMsg = 'Nova pasta adicionada ao monitoramento!'; draw(); }
+          if (r && r.ok && r.state) {
+            // the folder goes straight to a scan: the person sees its games ready to import
+            state.data = r.state;
+            state.tab = 'scan';
+            await runScan('Pasta adicionada. Procurando jogos nela…');
+          } else if (r && r.error) {
+            state.statusMsg = `Essa pasta não pode ser monitorada: ${r.error}`;
+            draw();
+          }
         } else if (a === 'applyDrive') {
           const r = await f.localApplyDriveTags();
           if (r && r.state) state.data = r.state;
@@ -656,16 +666,7 @@ window.FORK_LOCAL_LIB = (() => {
           state.statusMsg = `${r.updated || 0} jogo(s) atualizado(s) com a característica do HD.`;
           draw();
         } else if (a === 'scan') {
-          state.busy = true;
-          state.statusMsg = 'Escaneando executáveis nas pastas monitoradas…';
-          draw();
-          const r = await f.localScan();
-          state.busy = false;
-          state.scanned = (r && r.found) || [];
-          if (state.data && r && r.stats) state.data.stats = r.stats;
-          const novos = state.scanned.filter(x => !x.jaExiste).length;
-          state.statusMsg = `Varredura concluída: ${state.scanned.length} jogo(s) encontrado(s) (${novos} novo(s) prontos para importar).`;
-          draw();
+          await runScan();
         } else if (a === 'selAllNew') {
           state.scanned.forEach(g => { if (!g.jaExiste) g.selecionado = true; });
           draw();
@@ -723,11 +724,40 @@ window.FORK_LOCAL_LIB = (() => {
           state.statusMsg = `${r.relinked || 0} jogo(s) relinkado(s) com sucesso!`;
           draw();
         }
+        } catch (e) {
+          console.warn('[fork:local] action failed:', a, e);
+          state.busy = false;
+          state.statusMsg = `Não deu certo: ${(e && e.message) || e}`;
+          if (modalEl) draw();
+        }
       });
     });
   }
 
-  function openModal(initialTab = 'library') {
+  // [FORK] one scan for the button, a folder just added and the "new games" notification
+  async function runScan(msg) {
+    const f = api();
+    if (!f || !f.localScan || state.busy) return;
+    state.busy = true;
+    state.statusMsg = msg || 'Procurando jogos nas pastas monitoradas…';
+    if (modalEl) draw();
+    try {
+      const r = await f.localScan();
+      state.scanned = (r && r.found) || [];
+      if (state.data && r && r.stats) state.data.stats = r.stats;
+      const novos = state.scanned.filter(x => !x.jaExiste).length;
+      state.statusMsg = novos
+        ? `${novos} jogo(s) novo(s) encontrado(s). Marque os que quer na biblioteca e importe.`
+        : `Nenhum jogo novo. ${state.scanned.length} jogo(s) nas pastas já estão na biblioteca.`;
+    } catch (e) {
+      state.statusMsg = `A busca falhou: ${(e && e.message) || e}`;
+    } finally {
+      state.busy = false;
+    }
+    if (modalEl) draw();
+  }
+
+  function openModal(initialTab = 'library', { autoScan = false } = {}) {
     if (modalEl) closeModal();
     state.tab = initialTab || 'library';
     state.statusMsg = '';
@@ -739,7 +769,9 @@ window.FORK_LOCAL_LIB = (() => {
     modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModal(); });
     document.body.appendChild(modalEl);
     draw();
-    loadState(false);
+    // opened on "Buscar novos jogos" (notification, Console library): the list comes already scanned; any other
+    // opening reads nothing from the disk
+    Promise.resolve(loadState(false)).then(() => { if (autoScan && modalEl && state.tab === 'scan' && !state.busy) runScan(); });
   }
 
   return {

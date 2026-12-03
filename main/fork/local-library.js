@@ -10,7 +10,7 @@ const os = require('os');
 const crypto = require('crypto');
 const fsp = require('fs/promises');
 const fsx = require('./util/fsx');
-const { isInside } = require('./util/safe-path');
+const { isInside, dangerousRootReason } = require('./util/safe-path');
 
 function resolvePlayniteLocalConfig() {
   const rel = path.join('ExtensionsData', '186d9374-4173-420d-b17a-e2ace45bb317', 'config.json');
@@ -44,10 +44,27 @@ function normalizePath(p) {
   }
 }
 
+// Only the exe's own name is checked: testing the whole path dropped every game under a folder named
+// "Tools", "Media", "Updates"... (e.g. D:\Jogos\Media Fan Game\Game.exe)
 function isExplosiveFile(filePath) {
   const p = String(filePath || '').toLowerCase();
   if (!p.endsWith('.exe')) return true;
-  return EXE_BLACKLIST.some(b => p.includes(b));
+  const base = path.basename(p, '.exe');
+  return EXE_BLACKLIST.some(b => base.includes(b));
+}
+
+// Letters and digits only, no accents: "Hollow Knight" and "hollow_knight.exe" compare equal.
+function looseName(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+// 2 = the exe is named like the game's folder, 1 = one contains the other, 0 = unrelated (launchers, ports…)
+function nameMatchScore(exePath, gameRoot) {
+  const e = looseName(path.basename(exePath, path.extname(exePath)));
+  const d = looseName(path.basename(gameRoot));
+  if (!e || !d) return 0;
+  if (e === d) return 2;
+  return (e.length >= 3 && d.includes(e)) || (d.length >= 3 && e.includes(d)) ? 1 : 0;
 }
 
 function driveTagOf(dirPath) {
@@ -217,10 +234,18 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     };
   }
 
-  // the path comes from the OS folder picker in main.js, never from the page
+  // the path comes from the OS folder picker in main.js, never from the page.
+  // A whole disk, Windows, the whole Program Files, the whole user folder (D4) is refused: the scan and the
+  // folder watcher would go through all of it. Program Files\Some Games or D:\Jogos are fine.
   async function addFolder(folderPath) {
     const p = String(folderPath || '').trim();
     if (!p) return getSummaryState();
+    const why = dangerousRootReason(p, { appDataDir: dataDir, kind: 'save' });
+    if (why) {
+      const err = new Error(why);
+      err.code = 'DANGEROUS_FOLDER';
+      throw err;
+    }
     const s = getState();
     const norm = normalizePath(p);
     if (!s.pastas.some(x => normalizePath(x) === norm)) {
@@ -295,9 +320,12 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
         const rootNorm = normalizePath(resolved.gameRoot);
         const depth = path.relative(resolved.gameRoot, file).split(path.sep).length;
         const size = sizes[i];
+        const score = nameMatchScore(file, resolved.gameRoot);
         const prev = foundMap.get(rootNorm);
-        // Prefer shallower exe or larger exe when a game folder has multiple non-blacklisted exes
-        if (!prev || depth < prev._depth || (depth === prev._depth && size > prev._size)) {
+        // Several exes in one game folder: the one named like the folder wins, then the shallower, then the larger
+        const better = !prev || score > prev._score
+          || (score === prev._score && (depth < prev._depth || (depth === prev._depth && size > prev._size)));
+        if (better) {
           const jaExiste = existingRoots.has(rootNorm);
           foundMap.set(rootNorm, {
             nome: path.basename(resolved.gameRoot),
@@ -308,7 +336,8 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
             jaExiste,
             selecionado: !jaExiste,
             _depth: depth,
-            _size: size
+            _size: size,
+            _score: score
           });
         }
       });
@@ -316,7 +345,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     progress({ phase: 'done', index: s.pastas.length, total: s.pastas.length });
 
     const found = [...foundMap.values()]
-      .map(({ _depth, _size, ...clean }) => clean)
+      .map(({ _depth, _size, _score, ...clean }) => clean)
       .sort((a, b) => a.nome.localeCompare(b.nome, undefined, { sensitivity: 'base' }));
 
     return { ok: true, found, stats: await getFolderStats() };
@@ -539,8 +568,9 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     searchLostGames,
     relinkGames,
     getShelfEntries,
+    getFolders: () => getState().pastas.slice(),
     flush: () => writeChain,
-    _internal: { isExplosiveFile, normalizePath, driveTagOf, getGameRootInternal }
+    _internal: { isExplosiveFile, nameMatchScore, normalizePath, driveTagOf, getGameRootInternal }
   };
 }
 
