@@ -301,6 +301,7 @@ window.FORK_NOTIFICATIONS = (() => {
     const rect = anchor ? anchor.getBoundingClientRect() : null;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const popW = Math.min(410, vw - 24);
     if (!rect || (rect.width === 0 && rect.height === 0)) {
       el.style.top = '58px';
       el.style.right = '18px';
@@ -308,15 +309,26 @@ window.FORK_NOTIFICATIONS = (() => {
       el.style.bottom = 'auto';
       return;
     }
-    const leftSide = rect.left < vw / 2 && rect.bottom > vh * 0.6;
-    if (leftSide) {
-      el.style.left = `${Math.max(12, rect.right + 10)}px`;
-      el.style.bottom = `${Math.max(12, vh - rect.bottom)}px`;
-      el.style.top = 'auto';
+    const inLeftHalf = rect.left < vw / 2;
+    if (inLeftHalf) {
+      // Sino na sidebar: abre ao lado direito da sidebar, alinhado ao topo do sino
+      const side = anchor.closest && anchor.closest('.rc-side');
+      const baseLeft = side ? side.getBoundingClientRect().right + 12 : rect.right + 12;
+      const left = Math.max(12, Math.min(vw - popW - 12, baseLeft));
+      el.style.left = `${left}px`;
       el.style.right = 'auto';
+      if (rect.bottom > vh * 0.6) {
+        el.style.bottom = `${Math.max(12, vh - rect.bottom)}px`;
+        el.style.top = 'auto';
+      } else {
+        el.style.top = `${Math.max(12, Math.min(vh - 220, rect.top))}px`;
+        el.style.bottom = 'auto';
+      }
     } else {
-      el.style.top = `${Math.min(vh - 120, rect.bottom + 8)}px`;
-      el.style.right = `${Math.max(12, vw - rect.right)}px`;
+      const top = Math.max(12, Math.min(vh - 220, rect.bottom + 8));
+      const right = Math.max(12, Math.min(vw - popW - 12, vw - rect.right));
+      el.style.top = `${top}px`;
+      el.style.right = `${right}px`;
       el.style.left = 'auto';
       el.style.bottom = 'auto';
     }

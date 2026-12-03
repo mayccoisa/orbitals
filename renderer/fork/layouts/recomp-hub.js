@@ -223,7 +223,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       <aside class="rc-side">
         <div class="rc-brand">
           ${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}
-          ${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Orbitals Game v${esc(curVer)} — clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}
+          ${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Orbitals Game v${esc(curVer)} · clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}
+          ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('rc-notif-bell fk-notif-btn', false) : ''}
         </div>
         <nav class="rc-nav">
           ${navBtn('home', 'Início', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
@@ -1027,7 +1028,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       <div class="rc-shell">
         ${renderSidebar(all)}
         <main class="rc-main" id="rcMain"></main>
-        ${window.FORK_NOTIFICATIONS ? `<div class="rc-top-notif">${window.FORK_NOTIFICATIONS.bellHtml('rc-notif-bell fk-notif-btn', false)}</div>` : ''}
       </div>
     `;
     if (window.FORK_NOTIFICATIONS && typeof window.FORK_NOTIFICATIONS.updateBadges === 'function') {

@@ -552,11 +552,11 @@ window.FORK_LOCAL_LIB = (() => {
           <div style="display:flex;align-items:center;gap:12px">
             <img src="${LOCAL_ICON_URL}" alt="" style="width:32px;height:32px">
             <div>
-              <h2>Jogos Locais — Biblioteca e Pastas Monitoradas</h2>
-              <div style="font-size:12px;color:#94a3b8;margin-top:2px">Sua plataforma dedicada para jogos instalados localmente nos HDs</div>
+              <h2>Jogos Locais · Biblioteca e Pastas Monitoradas</h2>
+              <div style="font-size:12px;color:rgba(245,242,238,0.62);margin-top:2px">Sua plataforma dedicada para jogos instalados localmente nos HDs</div>
             </div>
           </div>
-          <button type="button" class="fk-btn" data-loc="close">Fechar (Esc / B)</button>
+          <button type="button" class="fk-btn small" data-loc="close">Fechar</button>
         </div>
         <div class="fk-modal-body">
           <div style="display:flex;gap:8px;flex-wrap:wrap">

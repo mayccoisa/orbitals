@@ -128,7 +128,7 @@ window.FORK_UPDATER = (() => {
               <div class="fk-upd-kicker">ATUALIZAÇÕES DO ORBITALS GAME</div>
               <h2>Verificando novas versões…</h2>
             </div>
-            <button type="button" class="fk-btn" data-upd="close">Fechar (Esc / B)</button>
+            <button type="button" class="fk-btn small" data-upd="close">Fechar</button>
           </div>
           <div class="fk-modal-body" style="padding:32px 24px;text-align:center">
             <div class="fk-upd-progress-wrap">
@@ -148,19 +148,18 @@ window.FORK_UPDATER = (() => {
               <div class="fk-upd-kicker">ATUALIZAÇÕES DO ORBITALS GAME</div>
               <h2>Você já está atualizado!</h2>
             </div>
-            <button type="button" class="fk-btn" data-upd="close">Fechar (Esc / B)</button>
           </div>
           <div class="fk-modal-body" style="gap:16px">
             <div class="fk-upd-ver-banner up-to-date">
               <div>
-                <div style="font-size:12px;color:#94a3b8">Versão instalada</div>
-                <div style="font-size:20px;font-weight:800;color:#f8fafc">Orbitals Game v${esc(st.currentVersion || '1.0.0')}</div>
+                <div style="font-size:12px;color:rgba(245,242,238,0.62)">Versão instalada</div>
+                <div style="font-size:19px;font-weight:600;color:#f5f2ee">Orbitals Game v${esc(st.currentVersion || '1.0.0')}</div>
               </div>
               <span class="fk-upd-pill ok">✓ Versão mais recente</span>
             </div>
             <div style="display:flex;justify-content:flex-end;gap:10px">
               <button type="button" class="fk-btn" data-upd="recheck">Verificar novamente</button>
-              <button type="button" class="rc-cta-primary" data-upd="close">Concluir</button>
+              <button type="button" class="fk-btn primary" data-upd="close">Concluir</button>
             </div>
           </div>
         </div>
