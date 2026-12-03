@@ -11,13 +11,17 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('D1: Desktop notifications bell is in top-right (.rc-top-notif), not inside left sidebar footer', () => {
+test('D5 (DESKTOP-VISUAL-MODAIS-PLAN): Desktop notifications bell is in sidebar header (.rc-brand), not floating over main or in sidebar footer', () => {
   const src = read('renderer/fork/layouts/recomp-hub.js');
   const sideFootIdx = src.indexOf('class="rc-side-foot"');
   const asideEndIdx = src.indexOf('</aside>', sideFootIdx);
   const sideFoot = src.slice(sideFootIdx, asideEndIdx);
   assert.ok(!sideFoot.includes('bellHtml'), 'sidebar footer must not render the notifications bell');
-  assert.ok(src.includes('class="rc-top-notif"') && src.includes("bellHtml('rc-notif-bell fk-notif-btn', false)"), 'Desktop shell must render compact bell in .rc-top-notif');
+  const brandIdx = src.indexOf('class="rc-brand"');
+  const navIdx = src.indexOf('<nav class="rc-nav"', brandIdx);
+  const brandBlock = src.slice(brandIdx, navIdx);
+  assert.ok(brandBlock.includes("bellHtml('rc-notif-bell fk-notif-btn', false)"), 'Desktop sidebar header (.rc-brand) must render compact bell');
+  assert.ok(!src.includes('class="rc-top-notif"'), 'floating .rc-top-notif overlay must stay removed to avoid overlapping screen buttons');
 });
 
 test('D3: Console Profile and Onboarding expose all 64 avatars and all files exist on disk', () => {
