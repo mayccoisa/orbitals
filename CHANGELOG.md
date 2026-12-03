@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.20.0] · 2026-12-03
+
+### Pronto para portáteis: Guia pelo R3, atualização pelo site, Console no boot e Jogos Locais com pastas monitoradas
+- **Guia sem botão Xbox (ROG Ally, Legion Go):** segure o analógico direito afundado para abrir o Guia: quase 1 segundo na prateleira e um pouco mais dentro do jogo, para não abrir por engano. L3+R3 continua fechando o jogo. Dá para desligar no próprio Guia, em **Abrir o Guia segurando R3**.
+- **Atualização funcionando em qualquer máquina:** o Orbitals agora procura versão nova pelo site oficial, sem precisar de conta do GitHub. Antes, num portátil ou num PC novo, a tela dizia "Atualizado" mesmo com versão nova disponível; agora, se não der para verificar, ela avisa **Não deu para verificar**.
+- **Iniciar como console de novo no boot:** no Orbitals baixado do site (exe portátil), ligar **Iniciar como console** fazia o Windows abrir normal no boot seguinte e a opção se desligava sozinha. Agora o Orbitals abre direto antes da área de trabalho.
+- **Jogos Locais no Modo Console:** a plataforma **Jogos Locais** aparece em **No PC** mesmo antes de ter jogos, com **Pastas** e **Buscar novos jogos**. Ao adicionar uma pasta, o Orbitals já procura os jogos nela e mostra a lista para você escolher o que entra na biblioteca.
+- **Pastas monitoradas:** jogo novo copiado ou instalado numa pasta monitorada vira uma notificação **Jogos novos nas suas pastas**, que abre a lista para importar. Nada entra sozinho, nada é procurado durante uma partida, e um HD desconectado volta a ser monitorado quando reaparece.
+- **Jogos Locais mais certeiros:** o executável escolhido é o que tem o nome do jogo (não mais o launcher ou o maior arquivo), e jogos dentro de pastas chamadas "Tools", "Media" ou "Update" não somem mais. Um disco inteiro, o Windows ou Arquivos de Programas inteiro não podem ser monitorados, com o motivo na tela.
+
 ## [1.19.1] · 2026-12-02
 
 ### Visual renovado, modais corrigidas e fim dos cortes no Modo Desktop
