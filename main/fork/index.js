@@ -1947,6 +1947,7 @@ function init(d) {
     ...(process.env.ORBITALS_DATA_DIR ? { registryAdapter: memoryShellRegistry() } : {}),
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
     execPath: process.execPath,
+    portableExePath: process.env.PORTABLE_EXECUTABLE_FILE || '',
     isPackaged: !!d.app.isPackaged,
     getRepackConfig: () => (repackHub ? repackHub.getConfig() : null),
     onStateChanged: st => send('fork:consoleBootState', st),

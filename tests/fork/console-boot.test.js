@@ -80,6 +80,38 @@ test('console-boot: Winlogon Shell toggle writes target manifest, registers guar
   }
 });
 
+test('console-boot: portable exe: manifest points to PORTABLE_EXECUTABLE_FILE, not the copy unpacked in TEMP', async () => {
+  const dir = mkTempDir();
+  try {
+    const fakeHostExe = path.join(dir, 'bin', 'MeuHubShellHost.exe');
+    fs.mkdirSync(path.dirname(fakeHostExe), { recursive: true });
+    fs.writeFileSync(fakeHostExe, 'MZ');
+    const realExe = path.join(dir, 'Orbitals', 'MeuHub.exe');
+    fs.mkdirSync(path.dirname(realExe), { recursive: true });
+    fs.writeFileSync(realExe, 'MZ');
+    let regShell = '';
+    const mgr = createConsoleBootManager({
+      dataDir: dir,
+      appRoot: path.dirname(realExe),
+      execPath: path.join(os.tmpdir(), '2vRzTmp', 'MeuHub.exe'),
+      portableExePath: realExe,
+      isPackaged: true,
+      platform: 'win32',
+      compilerAdapter: () => fakeHostExe,
+      registryAdapter: { getShellValue: () => regShell, setShellValue: v => { regShell = v; }, clearShellValue: () => { regShell = ''; } },
+      explorerAdapter: { isShellRunning: async () => true },
+      powerAdapter: { getActiveScheme: async () => ({ guid: '381b4222-f694-41f0-9685-ff5bb260df2e', name: 'Equilibrado' }), listSchemes: async () => [], setActiveScheme: async () => true }
+    });
+    await mgr.setShellBootEnabled(true);
+    const targetJson = JSON.parse(fs.readFileSync(path.join(dir, 'shell-host-target.json'), 'utf8'));
+    assert.equal(targetJson.exe, realExe);
+    assert.equal(targetJson.cwd, path.dirname(realExe));
+    assert.equal(targetJson.args, '');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('console-boot: Game Boost applies High/Ultimate power plan, EcoQoS off, services & qBittorrent pause, then restores everything on game exit', async () => {
   const dir = mkTempDir();
   try {

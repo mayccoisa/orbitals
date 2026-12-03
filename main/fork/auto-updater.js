@@ -25,7 +25,12 @@ const MAX_ZIP_ENTRIES = 6000;
 const SAFE_VER_RE = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
 const REPO_RE = /^[A-Za-z0-9_.-]{1,64}\/[A-Za-z0-9_.-]{1,100}$/;
 
+// Public channel: the releases repo is private, so a machine without a GitHub token (a ROG Ally, anyone who
+// downloaded from the site) reads the site's latest.json, published with the same zip and SHA-256 as the release.
+const DEFAULT_SITE_MANIFEST = 'https://orbitals.maykcoisa.com.br/download/latest.json';
+
 const ALLOWED_GITHUB_HOSTS = [
+  /^orbitals\.maykcoisa\.com\.br$/i,
   /^api\.github\.com$/i,
   /^github\.com$/i,
   /^([a-z0-9-]+\.)*githubusercontent\.com$/i
@@ -380,6 +385,7 @@ function createAutoUpdaterManager(opts = {}) {
     quitApp = () => {},
     onStateChanged = () => {},
     apiBaseUrl = 'https://api.github.com',
+    siteManifestUrl = DEFAULT_SITE_MANIFEST,
     allowedHosts = ALLOWED_GITHUB_HOSTS,
     allowHttpForTests = false,
     spawnHelper = true,
@@ -570,16 +576,71 @@ function createAutoUpdaterManager(opts = {}) {
       return { list: JSON.parse(body), usedToken: authTok };
     };
 
+    // No token: the GitHub API answers 404 for the private repo, so go straight to the site.
+    if (!tok && siteManifestUrl) return fetchSiteRelease();
     try {
       return await attempt(tok);
     } catch (err) {
       // If a stale token caused 401 on a repo that was switched to Public, retry unauthenticated!
       if (tok && (err.statusCode === 401 || err.statusCode === 403)) {
         cachedGhCliToken = '';
-        return attempt('');
+        try { return await attempt(''); } catch (e2) { if (!siteManifestUrl) throw e2; }
+      } else if (!siteManifestUrl) {
+        throw err;
       }
+      log('[fork:updater] GitHub check failed (' + err.message + '), using the site channel');
+      return fetchSiteRelease();
+    }
+  }
+
+  // latest.json from the site, shaped as a one-item GitHub releases list so the rest of the flow stays the same.
+  async function fetchSiteRelease() {
+    const res = await httpGetFollow(siteManifestUrl, { headers: { Accept: 'application/json' }, timeout: 15000 });
+    let body = '';
+    res.setEncoding('utf8');
+    for await (const chunk of res) {
+      body += chunk;
+      if (body.length > 512 * 1024) { res.destroy(); throw new Error('Resposta do site de atualizações excedeu o limite.'); }
+    }
+    if (res.statusCode !== 200) {
+      const err = new Error(`Site de atualizações respondeu HTTP ${res.statusCode}`);
+      err.statusCode = res.statusCode;
+      err.site = true;
       throw err;
     }
+    const m = JSON.parse(body);
+    const ver = String((m && m.versao) || '').replace(/^v/i, '');
+    if (!SAFE_VER_RE.test(ver)) throw new Error('Manifesto de atualização do site inválido.');
+    // The manifest is the only anchor of this channel: a package is accepted only from the site itself, never from
+    // another host on the allow list (any public GitHub repo would pass it).
+    const siteOrigin = new URL(siteManifestUrl).origin;
+    const sameOrigin = u => { try { return new URL(u).origin === siteOrigin; } catch { return false; } };
+    const assets = [];
+    for (const k of ['windows', 'fonte']) {
+      const a = m[k];
+      if (!a || typeof a.url !== 'string' || !sameOrigin(a.url) || typeof a.arquivo !== 'string' || !/^[0-9a-f]{64}$/i.test(String(a.sha256 || ''))) continue;
+      assets.push({
+        name: a.arquivo,
+        size: Number(a.tamanho),
+        url: a.url,
+        browser_download_url: a.url,
+        digest: 'sha256:' + String(a.sha256).toLowerCase(),
+        state: 'uploaded'
+      });
+    }
+    return {
+      list: [{
+        tag_name: 'v' + ver,
+        name: `Orbitals Game v${ver}`,
+        body: String(m.notas || ''),
+        published_at: String(m.publicadaEm || ''),
+        html_url: new URL(siteManifestUrl).origin,
+        draft: false,
+        prerelease: false,
+        assets
+      }],
+      usedToken: ''
+    };
   }
 
   function selectReleaseAsset(release) {
@@ -591,7 +652,9 @@ function createAutoUpdaterManager(opts = {}) {
 
     const winRe = /^(?:OrbitalsGame|MeuHub|Boxshelf)-(.+)-windows\.zip$/i;
     const srcRe = /^(?:OrbitalsGame|MeuHub|Boxshelf)-(.+)-source\.zip$/i;
-    const order = isPackaged ? [winRe, srcRe] : [srcRe, winRe];
+    // The packaged app runs from its asar: a source package unpacked next to the exe changes nothing and the same
+    // update would come back forever. So the portable app only takes the windows package.
+    const order = isPackaged ? [winRe] : [srcRe, winRe];
 
     for (const rx of order) {
       for (const a of release.assets) {
@@ -681,7 +744,8 @@ function createAutoUpdaterManager(opts = {}) {
         log('[fork:updater] check failed:', err.message);
         return emitStatus({
           state: 'error',
-          error: err.statusCode === 404
+          hasUpdate: false,
+          error: err.statusCode === 404 && !err.site
             ? 'Repositório de releases ainda sem acesso público ou sem permissão nesta máquina.'
             : `Não foi possível verificar atualizações: ${err.message}`,
           checkedAt: Date.now()
