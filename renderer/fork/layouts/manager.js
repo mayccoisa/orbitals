@@ -1070,58 +1070,65 @@ window.FORK_HUB = (() => {
 
     const topModal = getTopModal();
     if (topModal) {
-      if (typeof topModal._fkHandleAction === 'function') {
-        if (!cooling) {
-          if (h) {
-            if (h !== padState.h) { padState.h = h; padState.hT = t + 220; topModal._fkHandleAction(h > 0 ? 'right' : 'left'); bridge() && bridge().playSfx && bridge().playSfx('tick'); }
-            else if (t > padState.hT) { padState.hT = t + 115; topModal._fkHandleAction(h > 0 ? 'right' : 'left'); bridge() && bridge().playSfx && bridge().playSfx('tick'); }
-          } else padState.h = 0;
+      const custom = typeof topModal._fkHandleAction === 'function' ? topModal._fkHandleAction : null;
+      if (!custom) ensureInitialFocus(topModal);
+
+      const handleDir = dir => {
+        if (custom && custom(dir)) {
+          bridge() && bridge().playSfx && bridge().playSfx('tick');
+          return;
         }
-        if (!cooling) {
-          if (v) {
-            if (v !== padState.v) { padState.v = v; padState.vT = t + 220; topModal._fkHandleAction(v > 0 ? 'down' : 'up'); }
-            else if (t > padState.vT) { padState.vT = t + 115; topModal._fkHandleAction(v > 0 ? 'down' : 'up'); }
-          } else padState.v = 0;
-          if (ry && !topModal._fkHandleAction(ry > 0 ? 'scroll-down' : 'scroll-up')) scrollModalBy(topModal, ry * 22);
-        }
-        edge(0, () => topModal._fkHandleAction('ok'));
-        edge(1, () => { if (!topModal._fkHandleAction('back')) closeModal(topModal); });
-        edge(2, () => topModal._fkHandleAction('x'));
-        edge(3, () => topModal._fkHandleAction('y'));
-        edge(4, () => topModal._fkHandleAction('lb'));
-        edge(5, () => topModal._fkHandleAction('rb'));
-        edge(9, () => closeModal(topModal));
-        edge(16, () => openGuide());
-        return;
-      }
-      ensureInitialFocus(topModal);
+        ensureInitialFocus(topModal);
+        if (moveFocusIn(topModal, dir)) bridge() && bridge().playSfx && bridge().playSfx('tick');
+      };
 
       if (!cooling) {
         if (h) {
-          if (h !== padState.h) { padState.h = h; padState.hT = t + 230; if (moveFocusIn(topModal, h > 0 ? 'right' : 'left')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
-          else if (t > padState.hT) { padState.hT = t + 115; if (moveFocusIn(topModal, h > 0 ? 'right' : 'left')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+          const dir = h > 0 ? 'right' : 'left';
+          if (h !== padState.h) { padState.h = h; padState.hT = t + 230; handleDir(dir); }
+          else if (t > padState.hT) { padState.hT = t + 115; handleDir(dir); }
         } else padState.h = 0;
 
         if (v) {
-          if (v !== padState.v) { padState.v = v; padState.vT = t + 230; if (moveFocusIn(topModal, v > 0 ? 'down' : 'up')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
-          else if (t > padState.vT) { padState.vT = t + 115; if (moveFocusIn(topModal, v > 0 ? 'down' : 'up')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+          const dir = v > 0 ? 'down' : 'up';
+          if (v !== padState.v) { padState.v = v; padState.vT = t + 230; handleDir(dir); }
+          else if (t > padState.vT) { padState.vT = t + 115; handleDir(dir); }
         } else padState.v = 0;
 
-        if (ry) scrollModalBy(topModal, ry * 22);
+        if (ry) {
+          if (!(custom && custom(ry > 0 ? 'scroll-down' : 'scroll-up'))) scrollModalBy(topModal, ry * 22);
+        }
       }
 
-      edge(0, () => activateFocused(topModal));
-      edge(1, () => closeModal(topModal));
+      edge(0, () => {
+        if (custom && custom('ok')) return;
+        activateFocused(topModal);
+      });
+      edge(1, () => {
+        if (custom && custom('back')) return;
+        closeModal(topModal);
+      });
       edge(2, () => {
+        if (custom && custom('x')) return;
         const cur = topModal.querySelector('.fk-pad-focus');
         if (cur && cur.classList.contains('fk-loc-card')) {
           const detBtn = cur.querySelector('[data-loc-details]');
           if (detBtn) detBtn.click();
         }
       });
-      edge(9, () => closeModal(topModal));
-      edge(4, () => scrollModalBy(topModal, -260));
-      edge(5, () => scrollModalBy(topModal, 260));
+      edge(3, () => { if (custom) custom('y'); });
+      edge(4, () => {
+        if (custom && custom('lb')) return;
+        scrollModalBy(topModal, -260);
+      });
+      edge(5, () => {
+        if (custom && custom('rb')) return;
+        scrollModalBy(topModal, 260);
+      });
+      edge(9, () => {
+        if (custom && custom('back')) return;
+        closeModal(topModal);
+      });
       edge(16, () => openGuide());
       return;
     }

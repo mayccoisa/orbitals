@@ -13,6 +13,25 @@
 //   FORK_LAZY_COVERS.norm(text)                 -> lower case without accents, cached ("Pokémon" -> "pokemon")
 window.FORK_LAZY_COVERS = (() => {
   const esc = window.FORK_ESC;
+  let iconMap = Object.create(null);
+
+  function loadLocalIcons() {
+    const f = window.boxshelf && window.boxshelf.fork;
+    if (!f || typeof f.localIconsGet !== 'function') return;
+    f.localIconsGet().then(map => {
+      if (map && typeof map === 'object') iconMap = map;
+    }).catch(() => {});
+  }
+  if (typeof window !== 'undefined') {
+    const f = window.boxshelf && window.boxshelf.fork;
+    if (f && typeof f.onLocalIconsUpdated === 'function') f.onLocalIconsUpdated(() => loadLocalIcons());
+    setTimeout(loadLocalIcons, 120);
+  }
+
+  function iconOf(gameOrId) {
+    const id = (gameOrId && typeof gameOrId === 'object') ? gameOrId.id : gameOrId;
+    return (id && iconMap[String(id)]) || null;
+  }
 
   function realArtOf(g) {
     if (!g) return '';
@@ -20,7 +39,11 @@ window.FORK_LAZY_COVERS = (() => {
     return a.front || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || a.icon || '';
   }
 
-  function fallbackHtml(title) {
+  function fallbackHtml(title, game) {
+    const ic = game ? iconOf(game) : null;
+    if (ic && ic.url) {
+      return `<div class="fk-cover-icon-card" style="--fk-icon-accent:${esc(ic.accent || '#1d3344')}"><img class="fk-cover-icon-img" src="${esc(ic.url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="fk-cover-icon-title">${esc(title)}</span></div>`;
+    }
     return `<div class="fk-game-cover-fallback" data-gen="1">${esc(title)}</div>`;
   }
 
@@ -75,5 +98,5 @@ window.FORK_LAZY_COVERS = (() => {
     return v;
   }
 
-  return { realArtOf, fallbackHtml, watch, norm };
+  return { realArtOf, fallbackHtml, iconOf, refreshLocalIcons: loadLocalIcons, watch, norm };
 })();

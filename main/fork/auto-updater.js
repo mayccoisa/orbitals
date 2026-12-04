@@ -119,6 +119,45 @@ function parseReleaseNotes(markdown) {
   return { raw: raw.slice(0, 12000), highlights, sections };
 }
 
+function parseAllChangelogEntries(markdown) {
+  const raw = String(markdown || '').replace(/\r\n/g, '\n');
+  const lines = raw.split('\n');
+  const entries = [];
+  let cur = null;
+  let buf = [];
+  const flush = () => {
+    if (!cur) return;
+    const body = buf.join('\n').trim();
+    const parsed = parseReleaseNotes(body);
+    const firstSec = parsed.sections[0];
+    entries.push({
+      version: cur.version,
+      date: cur.date,
+      title: cur.title || (firstSec && firstSec.heading) || `Orbitals Game v${cur.version}`,
+      sections: parsed.sections
+    });
+    cur = null;
+    buf = [];
+  };
+  for (const line of lines) {
+    const m = /^##\s+\[?v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\]?(?:\s*[·\-–—]\s*(.+))?$/.exec(line.trim());
+    if (m) {
+      flush();
+      const tail = String(m[2] || '').trim();
+      const dateMatch = /^(\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})(?:\s*[·\-–—]\s*(.+))?$/.exec(tail);
+      cur = {
+        version: m[1],
+        date: dateMatch ? dateMatch[1] : tail,
+        title: dateMatch && dateMatch[2] ? dateMatch[2].trim() : ''
+      };
+      continue;
+    }
+    if (cur) buf.push(line);
+  }
+  flush();
+  return entries;
+}
+
 function safeRelParts(entryName) {
   const s = String(entryName || '').replace(/\\/g, '/');
   if (!s || s.length > 400 || s.startsWith('/') || /^[a-z]:/i.test(s) || /[\x00-\x1f:*?"<>|]/.test(s)) return null;
@@ -1140,6 +1179,23 @@ function createAutoUpdaterManager(opts = {}) {
     return res;
   }
 
+  async function getChangelog() {
+    const changelogFile = path.join(appRoot, 'CHANGELOG.md');
+    let entries = [];
+    try {
+      const md = await fsp.readFile(changelogFile, 'utf8');
+      entries = parseAllChangelogEntries(md);
+    } catch (e) {
+      if (e && e.code !== 'ENOENT') log('[fork:updater] changelog read failed:', e.message);
+    }
+    return {
+      currentVersion: status.currentVersion || currentVersion || '1.0.0',
+      latestVersion: status.latestVersion || (entries[0] && entries[0].version) || status.currentVersion || '',
+      hasUpdate: !!status.hasUpdate,
+      entries
+    };
+  }
+
   return {
     getState: () => ({ ...status, config: getPublicConfig() }),
     getConfig: getPublicConfig,
@@ -1147,7 +1203,8 @@ function createAutoUpdaterManager(opts = {}) {
     checkForUpdates,
     downloadAndInstall,
     cancelDownload,
-    consumeLastUpdateResult
+    consumeLastUpdateResult,
+    getChangelog
   };
 }
 
@@ -1155,6 +1212,7 @@ module.exports = {
   createAutoUpdaterManager,
   compareSemver,
   parseReleaseNotes,
+  parseAllChangelogEntries,
   extractZipSafe,
   safeRelParts,
   buildWindowsSwapScript

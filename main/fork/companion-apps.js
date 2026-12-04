@@ -434,7 +434,7 @@ function createCompanionInstaller(opts = {}) {
     }
   }
 
-  async function ensurePearRunning({ probeFn } = {}) {
+  async function ensurePearRunning({ probeFn, onBeforeLaunch } = {}) {
     const info = detectPearDesktop({ env, fsMod, log });
     if (!info.installed || info.kind !== 'pear') {
       return { ok: false, reason: 'not-installed' };
@@ -448,6 +448,9 @@ function createCompanionInstaller(opts = {}) {
       } catch (e) {
         log('[fork:companion] ensurePearRunning probe warning:', e.message);
       }
+    }
+    if (typeof onBeforeLaunch === 'function') {
+      try { onBeforeLaunch(); } catch (e) { log('[fork:companion] onBeforeLaunch warning:', e.message); }
     }
     await launchPearDesktop({ env, fsMod, fspMod, spawnFn, log, background: true });
     return { ok: true, launched: true };

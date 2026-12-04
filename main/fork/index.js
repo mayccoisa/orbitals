@@ -24,6 +24,7 @@ const { createGameManualsManager } = require('./game-manuals');
 const { createModsManager } = require('./mods');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
+const { createExeIconManager } = require('./exe-icon');
 const { createLocalWatcher } = require('./local-watch');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createRecompManual } = require('./recomp-manual');
@@ -60,6 +61,8 @@ let startupFocus = null;  // D2: foco da janela na abertura, após apps de fundo
 let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-breaker do moreShotsBg
 let captures = null;
 let localLib = null;
+let exeIcons = null; // [FORK] Ícones extraídos de .exe + cor dominante para Jogos Locais sem capa
+let lastScannedLocalFolder = ''; // última pasta escolhida via dialog.showOpenDialog para importação com revisão
 let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
@@ -603,6 +606,7 @@ function extraRoots() {
   if (collections) out.push(collections.artDir);
   if (gameManuals && gameManuals.dir) out.push(gameManuals.dir);
   if (autoArt && autoArt.dir) out.push(autoArt.dir);
+  if (exeIcons && exeIcons.dir) out.push(exeIcons.dir);
   if (recomp && recomp.coverDir) out.push(recomp.coverDir); // the RecompLauncher catalog covers
   return out;
 }
@@ -1020,7 +1024,59 @@ function registerIpc() {
   handle('fork:local:setConfig', async patch => ({ ok: true, state: await localLib.setConfig(obj(patch)) }));
   handle('fork:local:applyDriveTags', () => localLib.applyDriveTagsToAll());
   handle('fork:local:scan', () => localLib.scanNow());
-  handle('fork:local:import', o => localLib.importGames(Array.isArray(obj(o).items) ? o.items : []));
+  handle('fork:local:import', async o => {
+    const r = await localLib.importGames(Array.isArray(obj(o).items) ? o.items : []);
+    if (exeIcons && localLib) {
+      exeIcons.ensureIconsForGames(localLib.getShelfEntries())
+        .then(res => { if (res && res.extracted) send('fork:local:iconsUpdated', {}); })
+        .catch(e => logf('local import icons failed:', e.message));
+    }
+    return r;
+  });
+  handle('fork:local:pickAndAddExe', async () => {
+    const w = deps.getWin();
+    const pick = await deps.dialog.showOpenDialog(w && !w.isDestroyed() ? w : undefined, {
+      title: 'Selecionar executável do jogo (.exe)',
+      properties: ['openFile'],
+      filters: [{ name: 'Executáveis do Windows', extensions: ['exe'] }]
+    });
+    if (pick.canceled || !pick.filePaths || !pick.filePaths.length) return { ok: false, canceled: true };
+    const r = await localLib.addManualExe({ exePath: pick.filePaths[0] });
+    if (r && r.ok && r.game && exeIcons) {
+      await exeIcons.extractForGame(r.game.id, r.game.exePath).catch(e => logf('manual exe icon failed:', e.message));
+      send('fork:local:iconsUpdated', {});
+    }
+    return r;
+  });
+  handle('fork:local:pickFolderToScan', async () => {
+    const dir = await pickFolder('Selecionar pasta de jogo para localizar executáveis');
+    if (!dir) return { ok: false, canceled: true };
+    const r = await localLib.scanFolderCandidates(dir);
+    if (r && r.ok) lastScannedLocalFolder = r.folderPath;
+    return r;
+  });
+  handle('fork:local:importScanned', async o => {
+    const p = obj(o);
+    if (!lastScannedLocalFolder) return { ok: false, error: 'Nenhuma pasta escaneada nesta sessão.' };
+    const r = await localLib.importFolderCandidates(lastScannedLocalFolder, Array.isArray(p.items) ? p.items : []);
+    if (r && r.ok && Array.isArray(r.games) && r.games.length && exeIcons) {
+      exeIcons.ensureIconsForGames(r.games.map(g => ({ id: g.id, exe: g.exePath })))
+        .then(res => { if (res && res.extracted) send('fork:local:iconsUpdated', {}); })
+        .catch(e => logf('scanned import icons failed:', e.message));
+    }
+    return r;
+  });
+  handle('fork:local:iconsGet', () => {
+    const out = {};
+    if (!exeIcons || !localLib) return out;
+    for (const g of localLib.getShelfEntries()) {
+      const info = exeIcons.iconFor(g.id);
+      if (info && info.filePath) {
+        out[g.id] = { url: 'bsfile://local/' + encodeURIComponent(info.filePath), accent: info.accent };
+      }
+    }
+    return out;
+  });
   handle('fork:local:clearHistory', async () => ({ ok: true, state: await localLib.clearHistory() }));
   handle('fork:local:checkIntegrity', () => localLib.checkIntegrity());
   handle('fork:local:removeGames', o => localLib.removeGames(Array.isArray(obj(o).ids) ? o.ids : []));
@@ -1192,6 +1248,7 @@ function registerIpc() {
   handle('fork:updater:cancel', () => updater.cancelDownload());
   handle('fork:updater:saveConfig', async patch => ({ ok: true, config: await updater.saveConfig(obj(patch)) }));
   handle('fork:updater:consumeResult', () => updater.consumeLastUpdateResult());
+  handle('fork:updater:changelog', () => updater.getChangelog());
 
   // in-game Guide
   const { homemenu, padwatch } = deps;
@@ -1281,7 +1338,28 @@ function registerIpc() {
   handle('guide:musicPlayIndex', o => musicHub.ytLocalPlayIndex(Number(obj(o).index)));
   handle('guide:musicPlayVideo', o => musicHub.ytLocalPlayVideo(str(obj(o).videoId, 32)));
   handle('guide:musicPair', () => musicHub.ytLocalPair());
-  handle('guide:musicLaunch', () => (companionInstaller ? companionInstaller.launchPear() : { ok: false }));
+  async function launchPearPaused() {
+    if (!companionInstaller) return { ok: false };
+    let wasConnected = false;
+    if (musicHub) {
+      try {
+        const ov = await musicHub.ytLocalOverview();
+        wasConnected = !!(ov && (ov.connected || ov.needsAuth));
+      } catch (e) {
+        logf('pear pre-launch probe failed:', e.message);
+      }
+    }
+    const res = await companionInstaller.launchPear();
+    if (!wasConnected && musicHub && res && res.ok) {
+      pauseAfterBackgroundLaunch({
+        probeFn: () => musicHub.ytLocalOverview(),
+        pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }),
+        log: logf
+      }).catch(e => logf('pear post-launch pause failed:', e.message));
+    }
+    return res;
+  }
+  handle('guide:musicLaunch', () => launchPearPaused());
   handle('guide:discordLaunch', async () => {
     if (!companionInstaller) return { ok: false };
     const r = companionInstaller.launchDiscord();
@@ -1486,7 +1564,7 @@ function registerIpc() {
   handle('fork:music:openClientSite', o => musicHub.openYtClientSite(str(obj(o).kind, 16)));
   handle('fork:music:companionStatus', () => (companionInstaller ? companionInstaller.getPearStatus() : { installed: false }));
   handle('fork:music:companionInstall', () => (companionInstaller ? companionInstaller.installPear() : { ok: false }));
-  handle('fork:music:companionLaunch', () => (companionInstaller ? companionInstaller.launchPear() : { ok: false }));
+  handle('fork:music:companionLaunch', () => launchPearPaused());
   handle('fork:discord:state', () => discordHub.getState());
   handle('fork:discord:setConfig', o => discordHub.setConfig(obj(o)));
   handle('fork:discord:reconnect', () => discordHub.connect());
@@ -1780,6 +1858,13 @@ function init(d) {
     log: d.log,
     onLibraryChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); },
     onProgress: info => send('fork:localProgress', info)
+  });
+  exeIcons = createExeIconManager({
+    dataDir,
+    getFileIcon: (d && d.app && typeof d.app.getFileIcon === 'function')
+      ? (p, opts2) => d.app.getFileIcon(p, opts2)
+      : null,
+    log: d.log
   });
   if (localWatch) localWatch.stop();
   localWatch = createLocalWatcher({
@@ -2111,15 +2196,17 @@ function startup(globalShortcut) {
     runStage3('discord-startup', () => { try { discordHub.startup(); } catch (e) { logf('discord startup failed:', e.message); } });
   }
   if (companionInstaller && musicHub) {
-    runStage3('pear-autostart', () => {
-      if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'pear', procNames: ['pear desktop', 'youtube music'], durationMs: 10000 });
-      return companionInstaller.ensurePearRunning({ probeFn: () => musicHub.ytLocalOverview() })
-        .then(r => {
-          if (!(r && r.launched)) return null; // the user opened Pear: what it plays is theirs
-          return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), log: logf });
-        })
-        .catch(e => logf('pear background autostart failed:', e.message));
-    });
+    runStage3('pear-autostart', () => companionInstaller.ensurePearRunning({
+      probeFn: () => musicHub.ytLocalOverview(),
+      onBeforeLaunch: () => {
+        if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'pear', procNames: ['pear desktop', 'youtube music'], durationMs: 10000 });
+      }
+    })
+      .then(r => {
+        if (!(r && r.launched)) return null; // the user opened Pear: what it plays is theirs
+        return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), log: logf });
+      })
+      .catch(e => logf('pear background autostart failed:', e.message)));
   }
   if (guide) {
     runStage3('guide-prewarm', () => { try { guide.prewarm(); } catch (e) { logf('guide prewarm failed:', e.message); } });
@@ -2142,6 +2229,14 @@ function startup(globalShortcut) {
     runStage3('device-kind', () => {
       if (deps && deps.isGameRunning && deps.isGameRunning()) return null;
       return deviceIdentity.ensureKind().catch(e => logf('device kind failed:', e.message));
+    });
+  }
+  if (exeIcons && localLib) {
+    runStage3('local-exe-icons', () => {
+      if (deps && deps.isGameRunning && deps.isGameRunning()) return null;
+      return exeIcons.ensureIconsForGames(localLib.getShelfEntries())
+        .then(res => { if (res && res.extracted) send('fork:local:iconsUpdated', {}); })
+        .catch(e => logf('startup local icons failed:', e.message));
     });
   }
 }

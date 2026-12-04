@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.20.1] · 2026-12-03
+
+### Nova tela de Configurações no Desktop, Jogos Locais em tela inteira, modal de atualização renovada e correções de controle e música
+- **Modal de atualização e barra de progresso de cara nova:** cabeçalho com gradiente Aurora e logo do Orbitals, notas mais legíveis, barra de atualização fixa no rodapé com botão **Atualizar agora** e barra de progresso contínua (e pill flutuante na base da tela quando ocultada durante o download ou extração).
+- **Controle funcionando 100% na modal de novidades:** corrigido o bug em que o direcional, **A** e **LB/RB** eram engolidos na modal de atualização quando ela abria após o carregamento.
+- **YouTube Music sem sair tocando sozinho:** clicar em **Abrir YouTube Music** (na página de Música ou no Guia) agora pausa automaticamente a reprodução inicial do Pear Desktop quando o app estava fechado.
+- **Configurações nativas no Modo Desktop:** nova tela integrada de 2 colunas com 8 seções (*Geral*, *Jogos e pastas*, *Atualizações e downloads*, *Enquanto joga*, *Aparência*, *Contas e integrações*, *Registro de alterações* com acordeão de todas as versões e *Sobre*).
+- **Gestão de Jogos Locais em tela inteira + importação estilo Playnite:** saiu a janelinha apertada e entrou uma tela cheia espaçosa e fácil de usar, já filtrando **Só novos** na busca, com botões **+ Adicionar .exe** e **Escanear pasta…** (com revisão de executáveis) e extração automática do ícone do `.exe` para montar cards bonitos com cor dominante quando o jogo não tiver capa.
+- **Tela de bibliotecas mais limpa (Desktop e Console):** botões de **Atualizar**, **Downloads Steam**, **Adicionar .exe** e **Pastas** viraram ícones compactos sem excesso de texto; no Desktop, os filtros de outras bibliotecas agora aparecem apenas em **Todas**, e os cards de plataformas passaram a exibir os logos oficiais em proporção correta.
+
 ## [1.20.0] · 2026-12-03
 
 ### Pronto para portáteis: Guia pelo R3, atualização pelo site, Console no boot e Jogos Locais com pastas monitoradas

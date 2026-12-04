@@ -343,9 +343,13 @@
       const a = achFor(g);
       const logo = platLogoOf(sh, g);
       const cov = realArtOf(g);
+      const ic = !cov && root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.iconOf ? root.FORK_LAZY_COVERS.iconOf(g) : null;
+      const fallbackInner = ic && ic.url
+        ? `<span class="fk-cover-icon-card" style="--fk-icon-accent:${esc(ic.accent || '#1d3344')}"><img class="fk-cover-icon-img" src="${esc(ic.url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="fk-cover-icon-title">${esc(g.title)}</span></span>`
+        : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
       return `<button type="button" class="fkl-tile" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
         data-fx-hints="ok:Abrir jogo;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}${y3d()}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
-        <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
+        <span class="fkl-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span><span class="fkl-ach-mini${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ico('trophy')}<span>${a.earned}/${a.total}</span>` : ''}</span></span>
       </button>`;
@@ -356,26 +360,34 @@
     const title = isFavView ? 'Favoritos' : nameOf(p);
     const platLogo = !isFavView && p.id !== 'all' ? platLogoOf(p) : '';
     const isLocal = !isFavView && p.id === 'local';
+    const isSteam = !isFavView && p.id === 'steam';
+    const steamBusy = !!(root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing());
     const emptyText = isFavView ? 'Nenhum jogo marcado como favorito ainda.'
       : isLocal ? 'Escolha as pastas onde ficam seus jogos de PC. O Orbitals procura os jogos nelas e avisa quando aparecer um novo.'
         : 'Nenhum jogo nesta plataforma.';
     // [FORK] Jogos Locais (D1): folders and "find new games" right in the platform
     const backHint = isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas';
+    const ICO_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+    const ICO_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
+    const ICO_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
     const localBtns = isLocal
-      ? `<button type="button" class="fkc-btn" data-local-act="scan" data-fx data-fx-group="content" data-fx-id="local-scan" data-fx-hints="ok:Buscar novos jogos;back:${backHint}">Buscar novos jogos</button><button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-folders" data-fx-hints="ok:Pastas;back:${backHint}">Pastas</button>`
+      ? `<button type="button" class="fkc-btn fkc-ico-act" data-local-act="scan" data-fx data-fx-group="content" data-fx-id="local-scan" title="Buscar novos jogos" aria-label="Buscar novos jogos" data-fx-hints="ok:Buscar novos jogos;back:${backHint}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-folders" title="Pastas monitoradas" aria-label="Pastas monitoradas" data-fx-hints="ok:Pastas;back:${backHint}">${ICO_FOLDER}</button>`
+      : '';
+    const steamBtns = isSteam
+      ? `<button type="button" class="fkc-btn fkc-ico-act${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh" data-fx data-fx-group="content" data-fx-id="steam-refresh"${steamBusy ? ' disabled' : ''} title="Atualizar jogos da Steam" aria-label="Atualizar jogos da Steam" data-fx-hints="ok:Atualizar jogos;back:${backHint}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-steam-act="downloads" data-fx data-fx-group="content" data-fx-id="steam-downloads" title="Downloads Steam" aria-label="Downloads Steam" data-fx-hints="ok:Abrir Downloads Steam;back:${backHint}">${ICO_DOWNLOAD}</button>`
       : '';
     const emptyAction = isLocal && !entries.length
       ? `<button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-add" data-fx-default data-fx-hints="ok:Adicionar pasta;back:${backHint}">Adicionar pasta</button>`
       : '';
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:Trocar ordenação;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" title="Mudar ordenação (X)">Ordenar: ${esc(sortObj.label)}</button>`;
-    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${localBtns}${sortBtn}</div>
+    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${sortBtn}</div>
       ${fl ? L3().html(st, isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas', title) : ''}<div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? 'Nenhum favorito ainda' : isLocal ? 'Nenhuma pasta de jogos ainda' : 'Nenhum jogo aqui', text: emptyText, action: emptyAction || undefined }, `<p class="fkl-lead">${emptyText}</p>${emptyAction}`)}</div>`;
   }
 
   // Capas geradas sob demanda só quando não há capa real prévia e o cartaz entra perto da tela.
   function fillCover(el) {
       const box = el.querySelector('.fkl-cover');
-      if (!box || box.querySelector('.fkl-cover-img')) return;
+      if (!box || box.querySelector('.fkl-cover-img') || box.querySelector('.fk-cover-icon-card')) return;
       const g = st.games[Number(el.getAttribute('data-gi'))];
       const url = g ? st.ctx.getCoverUrl(g) : '';
       if (url) box.insertAdjacentHTML('afterbegin', `<img class="fkl-cover-img" src="${esc(url)}" alt="" decoding="async" onerror="this.remove()">`);
@@ -491,6 +503,33 @@
     wrap.querySelectorAll('[data-local-act]').forEach(b => b.addEventListener('click', () => {
       const act = b.getAttribute('data-local-act');
       if (root.FORK_LOCAL_LIB && root.FORK_LOCAL_LIB.openModal) root.FORK_LOCAL_LIB.openModal(act, { autoScan: act === 'scan' });
+    }));
+    wrap.querySelectorAll('[data-steam-act]').forEach(b => b.addEventListener('click', async () => {
+      const act = b.getAttribute('data-steam-act');
+      if (act === 'downloads') {
+        if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.openPage) root.FORK_STEAM_DOWNLOADS.openPage();
+        return;
+      }
+      if (act === 'refresh') {
+        b.disabled = true;
+        b.classList.add('is-spinning');
+        try {
+          if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
+            await root.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
+          } else if (root.BS_FORK_BRIDGE && root.BS_FORK_BRIDGE.rescanLibrary) {
+            await root.BS_FORK_BRIDGE.rescanLibrary();
+          }
+        } finally {
+          if (st) {
+            st.platforms = (st.ctx && st.ctx.getPlatforms && st.ctx.getPlatforms()) || st.platforms;
+            render();
+            if (st.engine) {
+              const target = st.host && st.host.querySelector('[data-fx-id="steam-refresh"]');
+              if (target) st.engine.focus(target, 'restore');
+            }
+          }
+        }
+      }
     }));
     wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections' || st.view === 'repacks');
     if (L3()) L3().paint(st);

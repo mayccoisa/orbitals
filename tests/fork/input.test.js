@@ -118,4 +118,70 @@ test('manager: a modal opened while A is still held (from the 3D shelf) is not c
   // up/down reach a layer with its own handler
   now += 500; H.pad({ buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 13 })), axes: [0, 0, 0, 0] }, now);
   assert.ok(acts.includes('down'), 'd-pad down is forwarded to _fkHandleAction');
+  // when _fkHandleAction returns false (e.g. updater modal only handles back), gamepad falls back to default focus/click
+  now += 500; H.pad(pad(false), now);
+  now += 16; H.pad(pad(true), now);
+  assert.ok(acts.includes('ok'), 'A is forwarded to _fkHandleAction first');
+  assert.equal(btn._clicks, 2, 'when _fkHandleAction returns false for ok, A clicks the focused button');
+});
+
+test('manager: modal with back-only _fkHandleAction (like updater) navigates buttons and clicks with gamepad', () => {
+  let now = 20000;
+  const hub = { classList: { contains: () => true, add() {}, remove() {} }, setAttribute() {}, querySelector: () => null };
+  const { sandbox, body, mk } = load(['util/modal.js', 'layouts/manager.js'], {
+    now: () => now,
+    globals: { BS_FORK_BRIDGE: { getShelves: () => [], playSfx() {} } }
+  });
+  sandbox.document.getElementById = id => (id === 'forkHub' ? hub : null);
+  const H = sandbox.FORK_HUB;
+  const padBtns = (pressedIdx = -1) => ({
+    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === pressedIdx })),
+    axes: [0, 0, 0, 0]
+  });
+
+  const makeBtn = (left, top) => {
+    const b = mk('BUTTON');
+    b.offsetParent = {};
+    b.getBoundingClientRect = () => ({ left, top, width: 120, height: 40 });
+    b.scrollIntoView = () => {};
+    b.click = () => { b._clicks++; };
+    b.classList = {
+      _set: new Set(),
+      contains: c => b.classList._set.has(c),
+      add: c => b.classList._set.add(c),
+      remove: c => b.classList._set.delete(c)
+    };
+    return b;
+  };
+  const laterBtn = makeBtn(100, 400);
+  const installBtn = makeBtn(260, 400);
+  installBtn.classList.add('fk-pad-focus');
+
+  let backCalls = 0;
+  const modal = body.appendChild(mk('DIV', 'fk-modal-backdrop'));
+  modal._kids = [laterBtn, installBtn];
+  modal.querySelector = sel => (sel === '.fk-pad-focus' ? modal._kids.find(k => k.classList.contains('fk-pad-focus')) || null : null);
+  modal.querySelectorAll = sel => (sel === '.fk-pad-focus' ? modal._kids.filter(k => k.classList.contains('fk-pad-focus')) : modal._kids);
+  modal._fkHandleAction = act => {
+    if (act === 'back') { backCalls++; return true; }
+    return false;
+  };
+
+  // prime gamepad with idle frame
+  H.pad(padBtns(-1), now);
+  now += 400;
+  // D-pad left moves focus from installBtn -> laterBtn
+  H.pad(padBtns(14), now);
+  assert.equal(laterBtn.classList.contains('fk-pad-focus'), true, 'left moves focus to Later button');
+  assert.equal(installBtn.classList.contains('fk-pad-focus'), false);
+  // Release & press A clicks laterBtn
+  now += 50; H.pad(padBtns(-1), now);
+  now += 50; H.pad(padBtns(0), now);
+  assert.equal(laterBtn._clicks, 1, 'A activates the focused button via fallback');
+  assert.equal(installBtn._clicks, 0);
+  // B is consumed by _fkHandleAction('back')
+  now += 50; H.pad(padBtns(-1), now);
+  now += 50; H.pad(padBtns(1), now);
+  assert.equal(backCalls, 1);
+  assert.equal(modal.isConnected, true);
 });

@@ -28,11 +28,30 @@ window.FORK_UPDATER = (() => {
   };
   const listeners = new Set();
 
+  const ICO_DOWNLOAD = '<svg class="fk-upd-btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
+  const ICO_CHECK = '<svg class="fk-upd-btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
   function fmtSizeMb(bytes) {
     const n = Number(bytes) || 0;
     if (n <= 0) return '';
     if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
-    return `${(n / 1048576).toFixed(1)} MB`;
+    return `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
+  }
+
+  function countChanges(st) {
+    const secs = Array.isArray(st.sections) ? st.sections : [];
+    if (secs.length) {
+      return secs.reduce((acc, s) => acc + (Array.isArray(s.items) ? s.items.length : 0), 0);
+    }
+    const hl = Array.isArray(st.highlights) ? st.highlights : [];
+    return hl.length;
+  }
+
+  function brandMarkHtml() {
+    if (window.FORK_MARK && typeof window.FORK_MARK.markSVG === 'function') {
+      return window.FORK_MARK.markSVG({ idPrefix: 'fkupd', attrs: 'class="fk-upd-brand-svg" aria-hidden="true"' });
+    }
+    return '<img class="fk-upd-brand-svg" src="fork/brand/constelacao-aurora.svg" alt="" aria-hidden="true">';
   }
 
   function fmtDateBr(iso) {
@@ -105,35 +124,37 @@ window.FORK_UPDATER = (() => {
     const isBackingUp = st.state === 'backing-up';
     const isRestarting = st.state === 'restarting';
     const inProgress = isDownloading || isUnpacking || isBackingUp || isRestarting;
-
-    let stageLabel = '';
-    if (isDownloading) {
-      const dl = fmtSizeMb(st.downloadedBytes);
-      stageLabel = `Baixando nova versão… ${st.pct || 0}%${dl && sizeStr ? ` (${dl} de ${sizeStr})` : ''}`;
-    } else if (isUnpacking) {
-      stageLabel = 'Verificando integridade SHA-256 e preparando arquivos…';
-    } else if (isBackingUp) {
-      stageLabel = 'Salvando cópia de segurança das suas configurações…';
-    } else if (isRestarting) {
-      stageLabel = 'Instalando e reabrindo o Orbitals Game automaticamente…';
-    }
-
-    const barPct = isDownloading ? Math.max(3, Number(st.pct) || 0) : 100;
+    const curVer = st.currentVersion || '1.0.0';
+    const nextVer = st.latestVersion || '';
+    const changes = countChanges(st);
+    const barPct = isDownloading ? Math.max(2, Math.min(100, Number(st.pct) || 0)) : 100;
 
     if (st.state === 'checking') {
       return `
         <div class="fk-modal fk-upd-modal">
-          <div class="fk-modal-head">
-            <div>
-              <div class="fk-upd-kicker">ATUALIZAÇÕES DO ORBITALS GAME</div>
-              <h2>Verificando novas versões…</h2>
+          <div class="fk-upd-hero">
+            <div class="fk-upd-hero-main">
+              <div class="fk-upd-ver-row">
+                <span class="fk-upd-ver-old">v${esc(curVer)}</span>
+                <span class="fk-upd-ver-meta-txt">Verificando atualizações</span>
+              </div>
+              <h2 class="fk-upd-title">Procurando novas versões…</h2>
             </div>
-            <button type="button" class="fk-btn small" data-upd="close">Fechar</button>
+            <div class="fk-upd-brand" aria-hidden="true">${brandMarkHtml()}</div>
           </div>
-          <div class="fk-modal-body" style="padding:32px 24px;text-align:center">
-            <div class="fk-upd-progress-wrap">
-              <div class="fk-upd-bar indeterminate"><i></i></div>
-              <div class="fk-upd-stage">Consultando releases oficiais do Orbitals Game no GitHub…</div>
+          <div class="fk-modal-body fk-upd-body fk-upd-body-center">
+            <p class="fk-upd-checking-txt">Consultando releases oficiais do Orbitals Game no GitHub…</p>
+          </div>
+          <div class="fk-upd-footer is-progress">
+            <div class="fk-upd-foot-bar indeterminate"><i class="fk-upd-bar-fill"></i></div>
+            <div class="fk-upd-foot-row">
+              <div class="fk-upd-foot-info">
+                <div class="fk-upd-foot-title">Verificando atualizações…</div>
+                <div class="fk-upd-foot-sub">Orbitals Game v${esc(curVer)}</div>
+              </div>
+              <div class="fk-upd-foot-actions">
+                <button type="button" class="fk-upd-btn-later" data-upd="close">Fechar</button>
+              </div>
             </div>
           </div>
         </div>
@@ -143,78 +164,124 @@ window.FORK_UPDATER = (() => {
     if (!st.hasUpdate && st.state !== 'error' && !inProgress) {
       return `
         <div class="fk-modal fk-upd-modal">
-          <div class="fk-modal-head">
-            <div>
-              <div class="fk-upd-kicker">ATUALIZAÇÕES DO ORBITALS GAME</div>
-              <h2>Você já está atualizado!</h2>
+          <div class="fk-upd-hero">
+            <div class="fk-upd-hero-main">
+              <div class="fk-upd-ver-row">
+                <span class="fk-upd-ver-new">${ICO_CHECK} v${esc(curVer)}</span>
+                <span class="fk-upd-ver-meta-txt">Versão mais recente</span>
+              </div>
+              <h2 class="fk-upd-title">Você já está atualizado</h2>
+            </div>
+            <div class="fk-upd-brand" aria-hidden="true">${brandMarkHtml()}</div>
+          </div>
+          <div class="fk-modal-body fk-upd-body">
+            <div class="fk-upd-notice">
+              <div class="fk-upd-notice-label">TUDO EM DIA</div>
+              <p>O Orbitals Game v${esc(curVer)} já é a versão mais recente disponível. Nenhuma ação necessária.</p>
             </div>
           </div>
-          <div class="fk-modal-body" style="gap:16px">
-            <div class="fk-upd-ver-banner up-to-date">
-              <div>
-                <div style="font-size:12px;color:rgba(245,242,238,0.62)">Versão instalada</div>
-                <div style="font-size:19px;font-weight:600;color:#f5f2ee">Orbitals Game v${esc(st.currentVersion || '1.0.0')}</div>
+          <div class="fk-upd-footer">
+            <div class="fk-upd-foot-row">
+              <div class="fk-upd-foot-info">
+                <div class="fk-upd-foot-title">Orbitals Game v${esc(curVer)}</div>
+                <div class="fk-upd-foot-sub">Suas configurações e biblioteca estão atualizadas</div>
               </div>
-              <span class="fk-upd-pill ok">✓ Versão mais recente</span>
-            </div>
-            <div style="display:flex;justify-content:flex-end;gap:10px">
-              <button type="button" class="fk-btn" data-upd="recheck">Verificar novamente</button>
-              <button type="button" class="fk-btn primary" data-upd="close">Concluir</button>
+              <div class="fk-upd-foot-actions">
+                <button type="button" class="fk-upd-btn-later" data-upd="recheck">Verificar novamente</button>
+                <button type="button" class="fk-upd-btn-install" data-upd="close">Concluir</button>
+              </div>
             </div>
           </div>
         </div>
       `;
     }
 
+    let footTitle = nextVer ? `Atualizar para v${nextVer}` : 'Atualizar Orbitals Game';
+    let footSubParts = [];
+    if (isDownloading) {
+      const dl = fmtSizeMb(st.downloadedBytes);
+      footTitle = `Baixando v${nextVer || ''}… ${st.pct || 0}%`;
+      if (dl && sizeStr) footSubParts.push(`${dl} de ${sizeStr}`);
+      else if (sizeStr) footSubParts.push(sizeStr);
+      footSubParts.push('O Orbitals Game abre de novo sozinho');
+    } else if (isUnpacking) {
+      footTitle = 'Verificando integridade e extraindo…';
+      footSubParts.push('Conferindo SHA-256 do pacote');
+    } else if (isBackingUp) {
+      footTitle = 'Salvando cópia de segurança…';
+      footSubParts.push('Suas configurações e biblioteca estão protegidas');
+    } else if (isRestarting) {
+      footTitle = 'Instalando e reiniciando…';
+      footSubParts.push('O Orbitals Game abre de novo sozinho');
+    } else {
+      if (sizeStr) footSubParts.push(sizeStr);
+      footSubParts.push('O Orbitals Game abre de novo sozinho');
+    }
+    const footSub = footSubParts.join(' · ');
+
+    const metaBits = [];
+    if (changes > 0) metaBits.push(`${changes} ${changes === 1 ? 'novidade' : 'novidades'}`);
+    if (dateStr) metaBits.push(dateStr);
+
+    const heroTitle = st.releaseTitle
+      ? st.releaseTitle
+      : (nextVer ? `O Orbitals Game v${nextVer} está pronto` : 'Nova versão do Orbitals Game');
+
     return `
       <div class="fk-modal fk-upd-modal">
-        <div class="fk-modal-head">
-          <div>
-            <div class="fk-upd-kicker">${inProgress ? 'ATUALIZAÇÃO AUTOMÁTICA EM ANDAMENTO' : 'NOVA VERSÃO DISPONÍVEL'}</div>
-            <h2>${esc(st.releaseTitle || `Orbitals Game v${st.latestVersion}`)}</h2>
+        <div class="fk-upd-hero">
+          <div class="fk-upd-hero-main">
+            <div class="fk-upd-ver-row">
+              <span class="fk-upd-ver-old">v${esc(curVer)}</span>
+              <span class="fk-upd-ver-arrow" aria-hidden="true">→</span>
+              <span class="fk-upd-ver-new">v${esc(nextVer)}</span>
+              ${metaBits.length ? `<span class="fk-upd-ver-meta-txt">${esc(metaBits.join(' · '))}</span>` : ''}
+            </div>
+            <h2 class="fk-upd-title">${esc(heroTitle)}</h2>
           </div>
-          ${!isBusyInstalling(st) ? `<button type="button" class="fk-btn" data-upd="later">${isDownloading ? 'Ocultar' : 'Depois (Esc / B)'}</button>` : ''}
+          <div class="fk-upd-brand" aria-hidden="true">${brandMarkHtml()}</div>
         </div>
 
-        <div class="fk-modal-body" style="gap:16px">
-          <div class="fk-upd-ver-banner">
-            <div class="fk-upd-ver-flow">
-              <span class="ver-old">v${esc(st.currentVersion || '1.0.0')}</span>
-              <span class="ver-arrow">→</span>
-              <span class="ver-new">v${esc(st.latestVersion || '')}</span>
+        <div class="fk-modal-body fk-upd-body">
+          ${st.error ? `
+            <div class="fk-upd-notice is-err">
+              <div class="fk-upd-notice-label">FALHA NA ATUALIZAÇÃO</div>
+              <p>${esc(st.error)}</p>
             </div>
-            <div class="fk-upd-ver-meta">
-              ${dateStr ? `<span>Publicado em ${esc(dateStr)}</span>` : ''}
-              ${sizeStr ? `<span>Pacote: ${esc(sizeStr)}</span>` : ''}
-              <span>Suas configurações e biblioteca são mantidas</span>
+          ` : `
+            <div class="fk-upd-notice">
+              <div class="fk-upd-notice-label">OBSERVAÇÃO</div>
+              <p>Suas configurações, biblioteca e saves são mantidos automaticamente durante a atualização.</p>
             </div>
-          </div>
+          `}
 
-          ${st.error ? `<div class="fk-upd-err">${esc(st.error)}</div>` : ''}
-
-          ${inProgress ? `
-            <div class="fk-upd-progress-card">
-              <div class="fk-upd-stage">${esc(stageLabel)}</div>
-              <div class="fk-upd-bar ${isDownloading ? '' : 'indeterminate'}">
-                <i style="${isDownloading ? `width:${barPct}%` : ''}"></i>
-              </div>
-              <div class="fk-upd-subnote">O Orbitals Game irá se atualizar e abrir novamente sozinho assim que concluir.</div>
-            </div>
-          ` : ''}
-
-          <div class="fk-upd-notes-box">
+          <div class="fk-upd-notes">
             ${buildNotesHtml(st)}
           </div>
+        </div>
 
-          <div class="fk-upd-actions">
-            ${isDownloading ? `
-              <button type="button" class="fk-btn" data-upd="cancel">Cancelar download</button>
-            ` : isBusyInstalling(st) ? `
-              <button type="button" class="rc-cta-primary" disabled>Atualizando e reiniciando…</button>
-            ` : `
-              <button type="button" class="fk-btn" data-upd="later">Depois</button>
-              <button type="button" class="rc-cta-primary fk-upd-primary" data-upd="install">Atualizar agora</button>
-            `}
+        <div class="fk-upd-footer${inProgress ? ' is-progress' : ''}">
+          ${inProgress ? `
+            <div class="fk-upd-foot-bar${isDownloading ? '' : ' indeterminate'}">
+              <i class="fk-upd-bar-fill" style="${isDownloading ? `width:${barPct}%` : ''}"></i>
+            </div>
+          ` : ''}
+          <div class="fk-upd-foot-row">
+            <div class="fk-upd-foot-info">
+              <div class="fk-upd-foot-title">${esc(footTitle)}</div>
+              <div class="fk-upd-foot-sub">${esc(footSub)}</div>
+            </div>
+            <div class="fk-upd-foot-actions">
+              ${isDownloading ? `
+                <button type="button" class="fk-upd-btn-later" data-upd="later">Ocultar</button>
+                <button type="button" class="fk-upd-btn-cancel" data-upd="cancel">Cancelar</button>
+              ` : isBusyInstalling(st) ? `
+                <button type="button" class="fk-upd-btn-install" disabled>Instalando…</button>
+              ` : `
+                <button type="button" class="fk-upd-btn-later" data-upd="later">Mais tarde</button>
+                <button type="button" class="fk-upd-btn-install" data-upd="install">${ICO_DOWNLOAD} Atualizar agora</button>
+              `}
+            </div>
           </div>
         </div>
       </div>
@@ -263,7 +330,7 @@ window.FORK_UPDATER = (() => {
     }
 
     if (window.FORK_HUB && window.FORK_HUB.ensureInitialFocus) {
-      const prefer = back.querySelector('[data-upd="install"]') || back.querySelector('.rc-cta-primary:not(:disabled)') || back.querySelector('button:not(:disabled)');
+      const prefer = back.querySelector('[data-upd="install"]') || back.querySelector('.fk-upd-btn-install:not(:disabled)') || back.querySelector('button:not(:disabled)');
       if (prefer) {
         back.querySelectorAll('.fk-pad-focus').forEach(n => n.classList.remove('fk-pad-focus'));
         prefer.classList.add('fk-pad-focus');
@@ -275,14 +342,23 @@ window.FORK_UPDATER = (() => {
 
   function refreshModalDom() {
     if (!modalBack || !modalBack.isConnected) return;
-    // Fast-path: during download ticks, update only bar width & label without rebuilding buttons/focus!
+    // Fast-path: during download ticks, update only bar width & labels without rebuilding buttons/focus!
     if (lastState.state === 'downloading' && modalBack.dataset.renderedState === 'downloading') {
-      const stageEl = modalBack.querySelector('.fk-upd-stage');
-      const barFill = modalBack.querySelector('.fk-upd-bar i');
+      const titleEl = modalBack.querySelector('.fk-upd-foot-title');
+      const subEl = modalBack.querySelector('.fk-upd-foot-sub');
+      const barFill = modalBack.querySelector('.fk-upd-bar-fill');
       const sizeStr = fmtSizeMb(lastState.assetSize);
       const dl = fmtSizeMb(lastState.downloadedBytes);
-      if (stageEl) stageEl.textContent = `Baixando nova versão… ${lastState.pct || 0}%${dl && sizeStr ? ` (${dl} de ${sizeStr})` : ''}`;
-      if (barFill) barFill.style.width = `${Math.max(3, Number(lastState.pct) || 0)}%`;
+      const pct = Math.max(2, Math.min(100, Number(lastState.pct) || 0));
+      if (titleEl) titleEl.textContent = `Baixando v${lastState.latestVersion || ''}… ${lastState.pct || 0}%`;
+      if (subEl) {
+        const parts = [];
+        if (dl && sizeStr) parts.push(`${dl} de ${sizeStr}`);
+        else if (sizeStr) parts.push(sizeStr);
+        parts.push('O Orbitals Game abre de novo sozinho');
+        subEl.textContent = parts.join(' · ');
+      }
+      if (barFill) barFill.style.width = `${pct}%`;
       return;
     }
 
@@ -318,10 +394,12 @@ window.FORK_UPDATER = (() => {
       },
       onClose: () => {
         modalBack = null;
+        syncFloatingProgressPill();
       }
     });
     modalBack.dataset.renderedState = lastState.state;
     wireModalButtons(modalBack);
+    syncFloatingProgressPill();
     if (bridge() && bridge().playSfx) bridge().playSfx('open');
 
     if (checkNow && api() && api().updaterCheck) {
@@ -370,6 +448,55 @@ window.FORK_UPDATER = (() => {
     }
   });
 
+  function syncFloatingProgressPill() {
+    const inProgress = ['downloading', 'unpacking', 'backing-up', 'restarting'].includes(lastState.state);
+    const modalOpen = !!(modalBack && modalBack.isConnected);
+    let el = document.getElementById('fkUpdaterProgressPill');
+    if (!inProgress || modalOpen) {
+      if (el) el.remove();
+      return;
+    }
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button';
+      el.id = 'fkUpdaterProgressPill';
+      el.className = 'fk-upd-float-pill';
+      el.setAttribute('aria-label', 'Abrir progresso da atualização');
+      el.innerHTML = `
+        <span class="fk-upd-fp-ico" aria-hidden="true">${brandMarkHtml()}</span>
+        <span class="fk-upd-fp-txt">
+          <span class="fk-upd-fp-title"></span>
+          <span class="fk-upd-fp-sub"></span>
+        </span>
+        <span class="fk-upd-fp-bar"><i class="fk-upd-fp-fill"></i></span>
+      `;
+      el.addEventListener('click', () => openModal({ checkNow: false }));
+      document.body.appendChild(el);
+    }
+    const isDl = lastState.state === 'downloading';
+    const ver = lastState.latestVersion ? ` v${lastState.latestVersion}` : '';
+    const title = `Atualizando Orbitals Game${ver}`;
+    let sub = 'Preparando…';
+    if (isDl) {
+      const pct = Math.max(0, Math.min(100, Number(lastState.pct) || 0));
+      sub = `Baixando · ${pct}%`;
+    } else if (lastState.state === 'unpacking') {
+      sub = 'Extraindo e verificando';
+    } else if (lastState.state === 'backing-up') {
+      sub = 'Salvando cópia de segurança';
+    } else if (lastState.state === 'restarting') {
+      sub = 'Reiniciando…';
+    }
+    const tEl = el.querySelector('.fk-upd-fp-title');
+    const sEl = el.querySelector('.fk-upd-fp-sub');
+    const bar = el.querySelector('.fk-upd-fp-bar');
+    const fill = el.querySelector('.fk-upd-fp-fill');
+    if (tEl) tEl.textContent = title;
+    if (sEl) sEl.textContent = sub;
+    if (bar) bar.classList.toggle('indeterminate', !isDl);
+    if (fill) fill.style.width = isDl ? `${Math.max(2, Math.min(100, Number(lastState.pct) || 0))}%` : '';
+  }
+
   function handleIncomingState(st) {
     if (!st) return;
     lastState = { ...lastState, ...st };
@@ -377,8 +504,11 @@ window.FORK_UPDATER = (() => {
 
     if (modalBack && modalBack.isConnected) {
       refreshModalDom();
+      syncFloatingProgressPill();
       return;
     }
+
+    syncFloatingProgressPill();
 
     if (lastState.hasUpdate && lastState.state === 'available' && lastState.latestVersion !== dismissedSessionVersion) {
       if (canAutoPromptNow()) {
