@@ -38,3 +38,21 @@ test('capa padrão: o mesmo nome cai sempre na mesma arte, e são 4', () => {
   const seen = new Set(['A', 'Bb', 'Celeste', 'Doom', 'Hades', 'Portal 2', 'Tetris', 'Zelda'].map(n => dc.pick(n).id));
   assert.ok(seen.size >= 3);
 });
+
+test('ícone e fundo escolhidos saem do índice em memória, sem consultar o disco por jogo', async () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orb-art-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'fork-game-art', 'hero'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'fork-game-art', 'hero', 'local_celeste.png'), 'x');
+    fs.writeFileSync(path.join(dir, 'fork-game-art', 'hero', 'leia-me.txt'), 'x');
+    assert.strictEqual(await s.loadGameArtIndex(dir), 1);
+    assert.strictEqual(s.gameArtFile(dir, 'local:celeste', 'hero'), path.join(dir, 'fork-game-art', 'hero', 'local_celeste.png'));
+    assert.strictEqual(s.gameArtFile(dir, 'local:celeste', 'icon'), null);
+    assert.strictEqual(s.gameArtFile(dir, 'outro', 'hero'), null);
+    // depois de indexado, apagar o arquivo não faz o buildLibrary tocar o disco: a resposta vem da memória
+    const orig = fs.statSync; let chamadas = 0; fs.statSync = (...a) => { chamadas++; return orig(...a); };
+    try { s.gameArtFile(dir, 'local:celeste', 'hero'); } finally { fs.statSync = orig; }
+    assert.strictEqual(chamadas, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

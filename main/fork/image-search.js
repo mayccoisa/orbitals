@@ -177,17 +177,33 @@ function createImageSearch({ dataDir, log, saveCover, onArt, electron }) {
     for (const e of ['jpg', 'png', 'webp']) if (e !== img.ext) await fs.promises.unlink(base + '.' + e).catch(x => { if (x.code !== 'ENOENT') say('trocar arte:', x.message); });
     await fs.promises.writeFile(base + '.' + img.ext + '.tmp', img.buf);
     await fs.promises.rename(base + '.' + img.ext + '.tmp', base + '.' + img.ext);
+    artIndex.set(kind + '/' + safe(gameId), base + '.' + img.ext);
   }
   return { search, page, choose, lastSearch: () => last };
 }
 
-// [FORK] CONSOLE-AJUSTES 4: o ícone ou fundo escolhido para um jogo, ou null (leitura síncrona, jogo a jogo no buildLibrary)
+// [FORK] CONSOLE-AJUSTES 4: o ícone ou fundo escolhido para um jogo, ou null.
+// O buildLibrary pergunta jogo a jogo, então a resposta vem de um índice em memória: nada de stat síncrono
+// por jogo (AGENTS.md regra 1; custava ~200 ms na abertura, medido em 04/12/2026). O índice é lido uma vez,
+// assíncrono, por loadGameArtIndex, e atualizado pelo saveArt.
 const safe = id => String(id).replace(/[^a-z0-9_.-]/gi, '_').slice(0, 120);
+const artIndex = new Map(); // 'icon/<id>' | 'hero/<id>' → caminho do arquivo
+async function loadGameArtIndex(dataDir, log = () => {}) {
+  if (!dataDir) return 0;
+  for (const kind of ['icon', 'hero']) {
+    const dir = path.join(dataDir, 'fork-game-art', kind);
+    let names = [];
+    try { names = await fs.promises.readdir(dir); } catch (e) { if (e.code !== 'ENOENT') log('[fork:image-search] índice de arte:', e.message); continue; }
+    for (const n of names) {
+      const m = /^(.+)\.(jpg|png|webp)$/i.exec(n);
+      if (m) artIndex.set(kind + '/' + m[1], path.join(dir, n));
+    }
+  }
+  return artIndex.size;
+}
 function gameArtFile(dataDir, gameId, kind) {
   if (!dataDir || !gameId || (kind !== 'icon' && kind !== 'hero')) return null;
-  const base = path.join(dataDir, 'fork-game-art', kind, safe(gameId));
-  for (const e of ['jpg', 'png', 'webp']) { try { if (fs.statSync(base + '.' + e).isFile()) return base + '.' + e; } catch { /* não tem nesta extensão */ } }
-  return null;
+  return artIndex.get(kind + '/' + safe(gameId)) || null;
 }
 
-module.exports = { createImageSearch, gameArtFile, parseGoogle, parseDdg, googleUrl, ddgTerm, sniff, validId, KINDS, PAGE };
+module.exports = { createImageSearch, gameArtFile, loadGameArtIndex, parseGoogle, parseDdg, googleUrl, ddgTerm, sniff, validId, KINDS, PAGE };

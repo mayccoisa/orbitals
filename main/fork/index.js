@@ -52,7 +52,7 @@ const { createLifecycleTrace } = require('./lifecycle-trace');
 const { createVideoRecorder } = require('./video-recorder');
 const { createAutoArt, createSteamGate } = require('./auto-art');
 const { createNewsReader } = require('./news-reader');
-const { createImageSearch, gameArtFile } = require('./image-search');
+const { createImageSearch, gameArtFile, loadGameArtIndex } = require('./image-search');
 const { createStartupFocusGuard } = require('./startup-focus');
 const { createBootCoordinator } = require('./boot-coordinator');
 const { isSameOrInside, dangerousRootReason } = require('./util/safe-path');
@@ -1819,6 +1819,10 @@ function init(d) {
   newsReader = createNewsReader({ dataDir, lookupUrl: news.urlOf, localizeImage: news.localizeImage, readCapped: news.readCapped, strip: news.stripMarkup, log: d.log });
   newsReader.clear().catch(e => d.log('[fork:news-reader] limpeza inicial:', e.message));
   artDataDir = dataDir;
+  // índice dos ícones e fundos escolhidos: lido uma vez, assíncrono; se a biblioteca já montou sem ele, refaz uma vez
+  loadGameArtIndex(dataDir, d.log)
+    .then(n => { if (n && d.gameArtChanged) d.gameArtChanged('', 'hero'); })
+    .catch(e => d.log('[fork:image-search] índice de arte:', e.message));
   imageSearch = d.setCoverFile ? createImageSearch({ dataDir, log: d.log, saveCover: d.setCoverFile, onArt: d.gameArtChanged }) : null;
   saveVault.init({ userDataDir: dataDir, log: d.log });
   collections = createCollectionsManager({
