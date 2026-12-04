@@ -240,7 +240,7 @@ function packRelease({ buildExe = false } = {}) {
     execFileSync(npmBin, ['run', 'dist'], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
   }
 
-  // 1. Always build MeuHub-<ver>-source.zip (used by folder / dev-full.bat installations)
+  // 1. Always build OrbitalsGame-<ver>-source.zip (used by folder / dev-full.bat installations)
   const srcEntries = [];
   for (const f of SOURCE_ALLOW_FILES) {
     const full = path.join(ROOT, f);
@@ -251,24 +251,24 @@ function packRelease({ buildExe = false } = {}) {
   for (const d of SOURCE_ALLOW_DIRS) {
     srcEntries.push(...collectDirEntries(ROOT, d));
   }
-  const srcZipName = `MeuHub-${ver}-source.zip`;
+  const srcZipName = `OrbitalsGame-${ver}-source.zip`;
   const srcZipPath = path.join(OUT_DIR, srcZipName);
   createZipFromEntries(srcEntries, srcZipPath);
   console.log(`[release] Packed ${srcZipName} (${srcEntries.length} files, ${(fs.statSync(srcZipPath).size / 1048576).toFixed(2)} MB)`);
 
   const artifacts = [srcZipPath];
 
-  // 2. If a built portable .exe matching this version is present in dist/, also pack MeuHub-<ver>-windows.zip
+  // 2. If a built portable .exe matching this version is present in dist/, also pack OrbitalsGame-<ver>-windows.zip
   const builtExe = findBuiltPortableExe(ver);
   if (builtExe) {
     const winEntries = [
-      { arcPath: 'MeuHub/MeuHub.exe', fullPath: builtExe }
+      { arcPath: 'OrbitalsGame/OrbitalsGame.exe', fullPath: builtExe }
     ];
     for (const doc of ['README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md']) {
       const full = path.join(ROOT, doc);
-      if (fs.existsSync(full)) winEntries.push({ arcPath: `MeuHub/${doc}`, fullPath: full });
+      if (fs.existsSync(full)) winEntries.push({ arcPath: `OrbitalsGame/${doc}`, fullPath: full });
     }
-    const winZipName = `MeuHub-${ver}-windows.zip`;
+    const winZipName = `OrbitalsGame-${ver}-windows.zip`;
     const winZipPath = path.join(OUT_DIR, winZipName);
     createZipFromEntries(winEntries, winZipPath);
     console.log(`[release] Packed ${winZipName} (${(fs.statSync(winZipPath).size / 1048576).toFixed(2)} MB)`);
@@ -369,7 +369,7 @@ function detectActiveGameSession({ dataDir = path.join(ROOT, 'data'), checkProce
         foreach ($p in $procs) {
           $exe = [string]$p.ExecutablePath
           $cmd = [string]$p.CommandLine
-          if (($p.Name -match '^(electron|MeuHub|Boxshelf)\\.exe$') -and ($exe.ToLowerInvariant().StartsWith($root) -or $cmd.ToLowerInvariant().Contains($root))) {
+          if (($p.Name -match '^(electron|OrbitalsGame|Orbitals Game|MeuHub|Boxshelf)\\.exe$') -and ($exe.ToLowerInvariant().StartsWith($root) -or $cmd.ToLowerInvariant().Contains($root))) {
             $hubPids += [int]$p.ProcessId
           }
         }
@@ -379,7 +379,7 @@ function detectActiveGameSession({ dataDir = path.join(ROOT, 'data'), checkProce
             Write-Output ("EMU:" + $p.Name + ":" + $p.ProcessId)
             exit 0
           }
-          if (($hubPids -contains [int]$p.ParentProcessId) -and ($p.Name -notmatch '^(electron|MeuHub|Boxshelf|cmd|conhost|powershell|pwsh)\\.exe$')) {
+          if (($hubPids -contains [int]$p.ParentProcessId) -and ($p.Name -notmatch '^(electron|OrbitalsGame|Orbitals Game|MeuHub|Boxshelf|cmd|conhost|powershell|pwsh)\\.exe$')) {
             Write-Output ("CHILD:" + $p.Name + ":" + $p.ProcessId)
             exit 0
           }
@@ -426,7 +426,7 @@ function safeRelaunchApp({ dataDir = path.join(ROOT, 'data') } = {}) {
       $targets = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
         # never this script itself: run with the repo's own Electron as Node, it matched and killed itself (28/11/2026)
         ($_.ProcessId -ne $self) -and (-not ([string]$_.CommandLine).ToLowerInvariant().Contains('fork-release.js')) -and
-        ($_.Name -match '^(electron|MeuHub|Boxshelf)\\.exe$') -and (
+        ($_.Name -match '^(electron|OrbitalsGame|Orbitals Game|MeuHub|Boxshelf)\\.exe$') -and (
           ([string]$_.ExecutablePath).ToLowerInvariant().StartsWith($root) -or
           ([string]$_.CommandLine).ToLowerInvariant().Contains($root)
         )
@@ -536,13 +536,13 @@ function publishRelease({ targetVersion = '', buildExe = false, relaunch = true 
   const statusOut = execFileSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf8' }).trim();
   if (statusOut) {
     execFileSync('git', ['add', '-A'], { cwd: ROOT, stdio: 'inherit' });
-    execFileSync('git', ['commit', '-m', `chore(release): Meu Hub v${ver}`], { cwd: ROOT, stdio: 'inherit' });
+    execFileSync('git', ['commit', '-m', `chore(release): Orbitals Game v${ver}`], { cwd: ROOT, stdio: 'inherit' });
   }
 
   const tag = `v${ver}`;
   const existingTags = execFileSync('git', ['tag', '-l', tag], { cwd: ROOT, encoding: 'utf8' }).trim();
   if (!existingTags) {
-    execFileSync('git', ['tag', '-a', tag, '-m', `Meu Hub ${tag}`], { cwd: ROOT, stdio: 'inherit' });
+    execFileSync('git', ['tag', '-a', tag, '-m', `Orbitals Game ${tag}`], { cwd: ROOT, stdio: 'inherit' });
   }
   const curBranch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
   execFileSync('git', ['branch', '-f', 'main', 'HEAD'], { cwd: ROOT, stdio: 'inherit' });
@@ -565,13 +565,13 @@ function publishRelease({ targetVersion = '', buildExe = false, relaunch = true 
 
   if (exists) {
     execFileSync(gh, ['release', 'upload', tag, ...packed.artifacts, '--clobber', '--repo', REPO], { cwd: ROOT, stdio: 'inherit' });
-    execFileSync(gh, ['release', 'edit', tag, '--title', `Meu Hub v${ver}`, '--notes-file', packed.notesPath, '--repo', REPO], { cwd: ROOT, stdio: 'inherit' });
+    execFileSync(gh, ['release', 'edit', tag, '--title', `Orbitals Game v${ver}`, '--notes-file', packed.notesPath, '--repo', REPO], { cwd: ROOT, stdio: 'inherit' });
   } else {
     execFileSync(gh, [
       'release', 'create', tag,
       ...packed.artifacts,
       '--repo', REPO,
-      '--title', `Meu Hub v${ver}`,
+      '--title', `Orbitals Game v${ver}`,
       '--notes-file', packed.notesPath
     ], { cwd: ROOT, stdio: 'inherit' });
   }

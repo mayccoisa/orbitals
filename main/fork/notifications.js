@@ -193,7 +193,16 @@ function createNotificationsManager({ dataDir, log = () => {}, onChanged = () =>
         suppressedCount++;
         emitChanged();
       } else {
-        try { onToast(input.toastPayload || { type: 'notification', item }); } catch (e) { log('[fork:notifications] onToast:', e.message); }
+        try {
+          onToast(input.toastPayload || {
+            type: 'notification',
+            item,
+            title: 'Orbitals',
+            name: item.title || 'Notificação',
+            description: item.body || '',
+            icon: item.thumb || ''
+          });
+        } catch (e) { log('[fork:notifications] onToast:', e.message); }
       }
     }
     return { skipped: false, item };

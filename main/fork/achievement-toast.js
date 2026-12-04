@@ -2,6 +2,44 @@
 
 const path = require('path');
 
+function buildToastPayload(event) {
+  if (!event || typeof event !== 'object') return { generic: true, title: 'Orbitals', name: 'Notificação', description: '', icon: '' };
+  if (event.type === 'session-summary') {
+    return {
+      sessionSummary: true,
+      title: (event.game && event.game.title) || 'Sessão encerrada',
+      durationText: event.durationText || '0m',
+      achievementsText: event.achievementsText || '0',
+      capturesText: event.capturesText || '0',
+      icon: (event.game && event.game.icon) || '',
+      settings: event.settings
+    };
+  }
+  if (event.type === 'notification') {
+    const it = event.item && typeof event.item === 'object' ? event.item : null;
+    const heading = event.name || (it && it.title) || event.title || 'Notificação';
+    const kicker = (event.title && event.title !== heading) ? event.title : 'Orbitals';
+    return {
+      generic: true,
+      title: kicker,
+      name: heading,
+      description: event.description || (it && it.body) || '',
+      icon: event.icon || (it && it.thumb) || '',
+      settings: event.settings
+    };
+  }
+  return {
+    complete: event.type === 'complete',
+    title: event.game && event.game.title,
+    name: event.achievement && event.achievement.name,
+    description: event.achievement && event.achievement.description,
+    icon: event.achievement && event.achievement.icon,
+    rarity: event.achievement && event.achievement.rarity,
+    provider: (event.game && event.game.provider) || 'Orbitals Game',
+    settings: event.settings
+  };
+}
+
 function createAchievementToast({ getWindow, log = () => {} }) {
   let win = null, timer = null, topTimer = null, queue = [], disposed = false;
   function clearTimers() {
@@ -48,29 +86,7 @@ function createAchievementToast({ getWindow, log = () => {} }) {
       current.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       current.webContents.on('will-navigate', ev => ev.preventDefault());
       current.on('closed', () => { clearTimers(); if (win === current) win = null; if (!disposed) next(); });
-      const payload = event.type === 'session-summary'
-        ? {
-            sessionSummary: true,
-            title: event.game && event.game.title || 'Sessão encerrada',
-            durationText: event.durationText || '0m',
-            achievementsText: event.achievementsText || '0',
-            capturesText: event.capturesText || '0',
-            icon: event.game && event.game.icon || '',
-            settings: event.settings
-          }
-        : event.type === 'notification'
-          ? {
-              generic: true,
-              title: event.title || 'Orbitals',
-              name: event.name || event.title || 'Notificação',
-              description: event.description || '',
-              icon: event.icon || '',
-              settings: event.settings
-            }
-          : { complete: event.type === 'complete', title: event.game.title, name: event.achievement && event.achievement.name,
-              description: event.achievement && event.achievement.description,
-              icon: event.achievement && event.achievement.icon, rarity: event.achievement && event.achievement.rarity,
-              provider: event.game.provider || 'Orbitals Game', settings: event.settings };
+      const payload = buildToastPayload(event);
       await current.loadFile(path.join(__dirname, '../../renderer/fork/achievements/toast.html'), { hash: encodeURIComponent(JSON.stringify(payload)) });
       if (current.isDestroyed()) return;
       current.setAlwaysOnTop(true, 'screen-saver');
@@ -99,4 +115,4 @@ function createAchievementToast({ getWindow, log = () => {} }) {
   function dispose() { disposed = true; queue = []; clearTimers(); if (win && !win.isDestroyed()) win.destroy(); win = null; }
   return { push, dispose };
 }
-module.exports = { createAchievementToast };
+module.exports = { createAchievementToast, buildToastPayload };
