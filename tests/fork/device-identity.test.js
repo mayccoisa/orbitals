@@ -215,3 +215,250 @@ test('activity: byGame, richOverview and deviceNameFor split hours per device on
     rm(dir);
   }
 });
+
+// ---------- Slice 4: login by short code & email/password (D5, D6, D7) ----------
+
+test('device-identity: linkSiteDevice keeps local deviceId, updates official name/kind, upsertKnown discovers new devices', async () => {
+  const dir = tmp();
+  try {
+    const dev = createDeviceIdentity({ dataDir: dir });
+    const originalId = dev.deviceId();
+    dev.linkSiteDevice({ siteDeviceId: 'site-ally-1', name: 'ROG Ally X', kind: 'handheld' });
+    await dev.flush();
+    assert.equal(dev.deviceId(), originalId, 'local deviceId never changes');
+    assert.equal(dev.get().name, 'ROG Ally X');
+    assert.equal(dev.get().kind, 'handheld');
+    assert.equal(dev.get().siteDeviceId, 'site-ally-1');
+    assert.equal(dev.get().linked, true);
+    assert.equal(dev.isLocal({ deviceId: 'site-ally-1' }), true);
+    assert.equal(dev.isLocal({ deviceId: 'site-ally-1', origin: 'cloud' }), false, 'cloud-origin sessions are never local');
+
+    const r1 = dev.upsertKnown([
+      { id: 'site-ally-1', nome: 'ROG Ally X', tipo: 'handheld' }, // self: ignored
+      { id: 'site-pc-1', nome: 'PC Sala', tipo: 'desktop' }
+    ]);
+    assert.equal(r1.added.length, 1);
+    assert.equal(r1.added[0].name, 'PC Sala');
+    assert.equal(dev.describe('site-pc-1').name, 'PC Sala');
+    const r2 = dev.upsertKnown([{ id: 'site-pc-1', nome: 'PC Sala', tipo: 'desktop' }]);
+    assert.equal(r2.added.length, 0, 'already known device is not reported as new');
+  } finally { rm(dir); }
+});
+
+test('hub-sync: short code login links device, saves key, and never leaks secrets into logs', async () => {
+  const dir = tmp();
+  try {
+    const dev = createDeviceIdentity({ dataDir: dir });
+    let pollCalls = 0;
+    const mgr = createHubSyncManager({
+      dataDir: dir,
+      autoImportPlaynite: false,
+      onDeviceLinked: info => dev.linkSiteDevice(info),
+      getDevice: () => dev.get(),
+      hardwareProbe: async () => ({ maquina: 'ALLY-X', modelo: 'RC72LA', fabricante: 'ASUS', tipoSugerido: 'handheld', versao: '1.20.1' }),
+      httpClient: async (url) => {
+        if (url.endsWith('/api/device/code')) {
+          return { status: 200, text: JSON.stringify({ codigo: 'ABC-DEF', espera: 'secret-wait-token', expiraEm: '2026-12-03T22:00:00Z', intervalo: 3 }) };
+        }
+        if (url.endsWith('/api/device/code/poll')) {
+          pollCalls++;
+          if (pollCalls === 1) return { status: 200, text: JSON.stringify({ status: 'aguardando' }) };
+          return { status: 200, text: JSON.stringify({ status: 'pronto', chave: 'pnh_secret_ally_key_999', aparelhoId: 'site-ally-1', nome: 'ROG Ally X', tipo: 'handheld' }) };
+        }
+        return { status: 404, text: '{}' };
+      }
+    });
+    mgr.saveConfig({ hubUrl: 'https://hub.invalid' });
+
+    const started = await mgr.requestLoginCode();
+    assert.equal(started.ok, true);
+    assert.equal(started.codigo, 'ABC-DEF');
+    assert.equal(started.intervalo, 3);
+
+    const p1 = await mgr.pollLoginCode({ codigo: started.codigo, espera: started.espera });
+    assert.equal(p1.status, 'aguardando');
+    assert.equal(mgr.getState().hasKey, false);
+
+    const p2 = await mgr.pollLoginCode({ codigo: started.codigo, espera: started.espera });
+    assert.equal(p2.ok, true);
+    assert.equal(p2.status, 'pronto');
+    assert.equal(p2.nome, 'ROG Ally X');
+    assert.equal(mgr.getState().hasKey, true);
+    assert.equal(dev.get().siteDeviceId, 'site-ally-1');
+    assert.equal(dev.get().name, 'ROG Ally X');
+    assert.equal(dev.get().kind, 'handheld');
+
+    const logsText = mgr.readRecentLogs(50).join('\n');
+    assert.ok(!logsText.includes('pnh_secret_ally_key_999'), 'key never logged');
+    assert.ok(!logsText.includes('secret-wait-token'), 'wait secret never logged');
+  } finally { rm(dir); }
+});
+
+test('hub-sync: email/password login handles device choice and never persists or logs the password', async () => {
+  const dir = tmp();
+  try {
+    const dev = createDeviceIdentity({ dataDir: dir });
+    const mgr = createHubSyncManager({
+      dataDir: dir,
+      autoImportPlaynite: false,
+      firebaseApiKey: 'AIzaTestKey123',
+      onDeviceLinked: info => dev.linkSiteDevice(info),
+      getDevice: () => dev.get(),
+      hardwareProbe: async () => ({ maquina: 'ALLY-X', modelo: 'RC72LA', tipoSugerido: 'handheld', versao: '1.20.1' }),
+      httpClient: async (url, opts) => {
+        if (url.includes('identitytoolkit.googleapis.com')) {
+          return { status: 200, text: JSON.stringify({ idToken: 'fb-id-token-xyz' }) };
+        }
+        if (url.endsWith('/api/device/login')) {
+          assert.equal(opts.headers.Authorization, 'Bearer fb-id-token-xyz');
+          const body = JSON.parse(opts.bodyBuffer.toString('utf8'));
+          if (!body.aparelhoId && !body.novo) {
+            return {
+              status: 200,
+              text: JSON.stringify({
+                aparelhos: [{ id: 'dev-existing', nome: 'ROG Ally X', tipo: 'handheld' }],
+                parecido: 'dev-existing'
+              })
+            };
+          }
+          return {
+            status: 200,
+            text: JSON.stringify({ chave: 'pnh_email_key_456', aparelhoId: body.aparelhoId || 'dev-new', nome: 'ROG Ally X', tipo: 'handheld' })
+          };
+        }
+        return { status: 404, text: '{}' };
+      }
+    });
+    mgr.saveConfig({ hubUrl: 'https://hub.invalid' });
+
+    const step1 = await mgr.startEmailLogin({ email: 'user@example.com', password: 'SuperSecretPassword!99' });
+    assert.equal(step1.ok, true);
+    assert.equal(step1.needsChoice, true);
+    assert.equal(step1.parecido, 'dev-existing');
+
+    const step2 = await mgr.confirmEmailLogin({ aparelhoId: 'dev-existing' });
+    assert.equal(step2.ok, true);
+    assert.equal(step2.linked, true);
+    assert.equal(mgr.getState().hasKey, true);
+    assert.equal(dev.get().siteDeviceId, 'dev-existing');
+
+    const cfgRaw = fs.readFileSync(path.join(dir, 'hub-config.json'), 'utf8');
+    const logsText = mgr.readRecentLogs(50).join('\n');
+    assert.ok(!cfgRaw.includes('SuperSecretPassword!99'), 'password never saved');
+    assert.ok(!logsText.includes('SuperSecretPassword!99'), 'password never logged');
+    assert.ok(!cfgRaw.includes('fb-id-token-xyz'), 'Firebase token never saved');
+  } finally { rm(dir); }
+});
+
+test('hub-sync: rejects insecure non-HTTPS remote URLs', async () => {
+  const dir = tmp();
+  try {
+    const mgr = createHubSyncManager({
+      dataDir: dir,
+      autoImportPlaynite: false,
+      hardwareProbe: async () => ({ tipoSugerido: 'desktop' }),
+      httpClient: async () => ({ status: 200, text: '{}' })
+    });
+    mgr.saveConfig({ hubUrl: 'http://evil.example.com', hubKey: 'pnh_abc' });
+    await assert.rejects(() => mgr.requestLoginCode(), /HTTPS/);
+  } finally { rm(dir); }
+});
+
+// ---------- Slice 6: pull sessions from other devices & never re-push (D3, D9, D12) ----------
+
+test('hub-sync + activity: pullNow paginates, matches local games, handles unknown games, notifies new devices, and never re-pushes cloud sessions', async () => {
+  const dir = tmp();
+  try {
+    const dev = createDeviceIdentity({ dataDir: dir });
+    dev.linkSiteDevice({ siteDeviceId: 'site-pc-1', name: 'PC', kind: 'desktop' });
+    activity.init({
+      userDataDir: dir,
+      getDeviceId: () => dev.deviceId(),
+      describeDevice: id => dev.describe(id)
+    });
+
+    const newDeviceEvents = [];
+    const pushedBodies = [];
+    let pullPage = 0;
+
+    const mgr = createHubSyncManager({
+      dataDir: dir,
+      autoImportPlaynite: false,
+      getShelves: () => [{ id: 'pc', name: 'Steam', games: [{ id: 'pc:steam_1145360', title: 'Hades™', source: 'steam' }] }],
+      getSessions: () => activity.load().sessions,
+      isLocalSession: s => dev.isLocal(s),
+      getDevice: () => dev.get(),
+      onKnownDevices: list => dev.upsertKnown(list),
+      onCloudSessions: list => activity.mergeCloudSessions(list),
+      onNewDevices: list => newDeviceEvents.push(...list),
+      hardwareProbe: async () => ({ tipoSugerido: 'desktop' }),
+      httpClient: async (url, opts) => {
+        const body = JSON.parse(opts.bodyBuffer.toString('utf8'));
+        if (url.endsWith('/api/device/pull')) {
+          pullPage++;
+          if (pullPage === 1) {
+            return {
+              status: 200,
+              text: JSON.stringify({
+                sessoes: [
+                  { id: 'r1', jogo: 'Hades', chaveJogo: 'hades', inicio: '2026-12-01T18:00:00Z', segundos: 3600, aparelhoId: 'site-ally-1', aparelhoNome: 'ROG Ally X', aparelhoTipo: 'handheld' },
+                  { id: 'r-self', jogo: 'Hades', chaveJogo: 'hades', inicio: '2026-12-01T19:00:00Z', segundos: 1800, aparelhoId: 'site-pc-1', aparelhoNome: 'PC', aparelhoTipo: 'desktop' }
+                ],
+                aparelhos: [{ id: 'site-ally-1', nome: 'ROG Ally X', tipo: 'handheld' }],
+                cursor: 'c1',
+                temMais: true
+              })
+            };
+          }
+          return {
+            status: 200,
+            text: JSON.stringify({
+              sessoes: [
+                { id: 'r2', jogo: 'Balatro', chaveJogo: 'balatro', inicio: '2026-12-02T20:00:00Z', segundos: 2400, aparelhoId: 'site-ally-1', aparelhoNome: 'ROG Ally X', aparelhoTipo: 'handheld' }
+              ],
+              aparelhos: [{ id: 'site-ally-1', nome: 'ROG Ally X', tipo: 'handheld' }],
+              cursor: 'c2',
+              temMais: false
+            })
+          };
+        }
+        if (url.endsWith('/api/device/push')) {
+          pushedBodies.push(body);
+          return { status: 200, text: JSON.stringify({ ok: true, aparelho: 'PC' }) };
+        }
+        return { status: 404, text: '{}' };
+      }
+    });
+    mgr.saveConfig({ hubUrl: 'https://hub.invalid', hubKey: 'pnh_pc_key_123' });
+
+    const pullRes = await mgr.pullNow({ origin: 'manual' });
+    assert.equal(pullRes.ok, true);
+    assert.equal(pullRes.pages, 2);
+    assert.equal(pullRes.added, 2, 'own-device session filtered, 2 remote sessions added');
+    assert.equal(newDeviceEvents.length, 1);
+    assert.equal(newDeviceEvents[0].name, 'ROG Ally X');
+
+    const sessions = activity.load().sessions;
+    const hades = sessions.find(s => s.remoteId === 'r1');
+    const balatro = sessions.find(s => s.remoteId === 'r2');
+    assert.equal(hades.id, 'pc:steam_1145360', 'matched local library game via titleKey');
+    assert.equal(hades.origin, 'cloud');
+    assert.equal(hades.deviceId, 'site-ally-1');
+    assert.equal(balatro.id, 'cloud:balatro', 'unknown game gets cloud: id without fake card');
+    assert.equal(balatro.systemId, 'cloud');
+
+    // Re-pulling same sessions does not duplicate
+    const dupRes = activity.mergeCloudSessions([hades]);
+    assert.equal(dupRes.added, 0);
+    assert.equal(dupRes.skipped, 1);
+
+    // Pushing after pull NEVER re-sends cloud sessions as local (D3)
+    const pushRes = await mgr.pushNow({ full: true });
+    assert.equal(pushRes.ok, true);
+    const pushedHades = pushedBodies.flatMap(b => b.jogos || []).find(j => j.pid === 'pc:steam_1145360');
+    assert.equal(pushedHades.sessoes.length, 0, 'cloud session is never re-pushed');
+  } finally {
+    activity.init({ userDataDir: null, getDeviceId: () => '', describeDevice: id => ({ deviceId: id, name: '', kind: '', local: true }) });
+    rm(dir);
+  }
+});

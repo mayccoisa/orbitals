@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { cleanDeviceId } = require('./device-identity');
+const { titleKey } = require('./util/game-identity');
 
 let dataDir = null;
 let sessionsFile = null;
@@ -136,6 +137,9 @@ function normalizeSession(raw) {
   if (deviceId) out.deviceId = deviceId;
   const profileId = cleanProfileId(raw.profileId);
   if (profileId) out.profileId = profileId;
+  if (raw.origin === 'cloud') out.origin = 'cloud';
+  const remoteId = String(raw.remoteId || '').trim().slice(0, 128);
+  if (remoteId) out.remoteId = remoteId;
   if (summary) out.summary = summary;
   return out;
 }
@@ -281,6 +285,57 @@ function mergeSessions(incoming = []) {
     if (seen.has(k1) || seen.has(k2)) { skipped++; continue; }
     seen.add(k1);
     seen.add(k2);
+    s.sessions.push(rec);
+    added++;
+  }
+  if (added > 0) {
+    s.sessions.sort((a, b) => a.startedAt - b.startedAt);
+    save();
+  }
+  return { added, skipped, total: s.sessions.length };
+}
+
+// Cloud-pulled sessions from other devices (DISPOSITIVOS-PLAN slice 6, D3/D12).
+// Always stamped origin: 'cloud' and requires a non-local deviceId so it is never re-pushed.
+function mergeCloudSessions(incoming = []) {
+  const s = load();
+  const seenRemote = new Set();
+  const seenSlot = new Set();
+  for (const x of s.sessions) {
+    if (x.remoteId) seenRemote.add(x.remoteId);
+    const bucket = Math.floor(x.startedAt / 60000);
+    const tk = titleKey(x.title);
+    seenSlot.add(`${x.id}|${bucket}`);
+    if (tk) seenSlot.add(`${x.deviceId || ''}|${tk}|${bucket}`);
+    if (tk) seenSlot.add(`${tk}|${bucket}|${x.durationSec}`);
+  }
+  let added = 0;
+  let skipped = 0;
+  const here = localDeviceId();
+  for (const raw of Array.isArray(incoming) ? incoming : []) {
+    if (!raw || typeof raw !== 'object') { skipped++; continue; }
+    const devId = cleanDeviceId(raw.deviceId);
+    if (!devId || (here && devId === here)) { skipped++; continue; }
+    const rec = normalizeSession({
+      ...raw,
+      deviceId: devId,
+      origin: 'cloud',
+      source: 'hub-cloud'
+    });
+    if (!rec || rec.durationSec <= 0) { skipped++; continue; }
+    const bucket = Math.floor(rec.startedAt / 60000);
+    const tk = titleKey(rec.title);
+    const k1 = `${rec.id}|${bucket}`;
+    const k2 = tk ? `${rec.deviceId}|${tk}|${bucket}` : '';
+    const k3 = tk ? `${tk}|${bucket}|${rec.durationSec}` : '';
+    if ((rec.remoteId && seenRemote.has(rec.remoteId)) || seenSlot.has(k1) || (k2 && seenSlot.has(k2)) || (k3 && seenSlot.has(k3))) {
+      skipped++;
+      continue;
+    }
+    if (rec.remoteId) seenRemote.add(rec.remoteId);
+    seenSlot.add(k1);
+    if (k2) seenSlot.add(k2);
+    if (k3) seenSlot.add(k3);
     s.sessions.push(rec);
     added++;
   }
@@ -462,7 +517,6 @@ function byPlatform() {
 // (1.13) Also a session whose game moved (a ROM put into a subfolder: its id is the old path, 8 sessions of Mario
 // Party Superstars on 30/11/2026): when its id is no longer in the library, it goes to the one game of the same title
 // on the same system. Stricter than the Playnite case: never across systems.
-const { titleKey } = require('./util/game-identity');
 const PC_SHELF = id => id === 'pc' || id === 'local' || id === 'custom' || id === 'recomp' || /^pc-/.test(id);
 
 function relinkOrphans(shelves = []) {
@@ -825,6 +879,7 @@ module.exports = {
   onUndo,
   onEnd,
   mergeSessions,
+  mergeCloudSessions,
   updateSessionSummary,
   findSession,
   relinkOrphans,

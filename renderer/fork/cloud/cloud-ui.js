@@ -118,6 +118,7 @@
       savesPreview: { games: 0, files: 0, totalMb: 0 }
     };
     const ps = h.lastPushSummary || null;
+    const pl = h.lastPullSummary || null;
     const ss = h.lastSavesSummary || null;
     const prev = h.savesPreview || { games: 0, files: 0, totalMb: 0 };
 
@@ -167,11 +168,14 @@
               <div style="font-size:12.5px;color:#94a3b8;line-height:1.5">
                 Último envio: <b style="color:#e2e8f0">${esc(fmtDt(h.lastPushAt))}</b><br>
                 ${ps ? ` Biblioteca: <b>${ps.libraryTotal || 0}</b> jogos · <b>${ps.sentGames || 0}</b> enviados · <b>${ps.skipped || 0}</b> sem mudança · <b>${ps.sentSessions || 0}</b> sessões` : 'Envio incremental por impressão digital (poupa a cota diária do banco).'}
+                ${pl ? `<br>Outros aparelhos: <b>${pl.added || 0}</b> novas sessões (${pl.devices || 0} aparelhos)` : ''}
               </div>
               ${h.lastPushError ? `<div style="font-size:12px;color:#fca5a5;background:rgba(127,29,29,0.28);padding:8px 10px;border-radius:8px">Último erro: ${esc(h.lastPushError)}</div>` : ''}
+              ${h.lastPullError ? `<div style="font-size:12px;color:#fca5a5;background:rgba(127,29,29,0.28);padding:8px 10px;border-radius:8px">Erro ao baixar sessões: ${esc(h.lastPullError)}</div>` : ''}
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
-                <button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" data-fkey="act:pushInc" data-hcact="pushInc" ${h.busyPush ? 'disabled' : ''}>
-                  ${h.busyPush ? 'Enviando ao Hub…' : 'Sincronizar Agora'}
+                ${!h.hasKey ? `<button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" data-fkey="act:login" data-hcact="openLogin">Entrar na conta</button>` : ''}
+                <button type="button" class="${h.hasKey ? 'rc-cta-primary' : 'fk-btn'}" style="${h.hasKey ? 'padding:9px 15px;font-size:13px' : ''}" data-fkey="act:pushInc" data-hcact="pushInc" ${h.busyPush || h.busyPull ? 'disabled' : ''}>
+                  ${h.busyPush || h.busyPull ? 'Sincronizando…' : 'Sincronizar Agora'}
                 </button>
                 <button type="button" class="fk-btn" data-fkey="act:pushFull" data-hcact="pushFull" ${h.busyPush ? 'disabled' : ''}>
                   Enviar Tudo de Novo
@@ -206,6 +210,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
               <b style="font-size:15.5px;color:#f1f5f9">Conexão com o Servidor do Hub</b>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="fk-btn small" data-fkey="cfg:login" data-hcact="openLogin">Entrar na conta</button>
                 <button type="button" class="fk-btn small" data-fkey="cfg:importPn" data-hcact="importPlaynite">Importar Vínculo do Playnite</button>
                 <button type="button" class="fk-btn small" data-fkey="cfg:test" data-hcact="testKey">Testar Chave</button>
               </div>
@@ -291,14 +296,24 @@
         if (!f) return;
 
         try {
-          if (act === 'pushInc' || act === 'pushFull') {
-            setBanner(act === 'pushFull' ? 'Enviando biblioteca completa ao Hub Cloud…' : 'Sincronizando alterações com o Hub Cloud…', 'info');
-            const r = await f.hubPush({ full: act === 'pushFull' });
+          if (act === 'openLogin') {
+            openLogin();
+          } else if (act === 'pushInc' || act === 'pushFull') {
+            setBanner(act === 'pushFull' ? 'Enviando biblioteca completa ao Hub Cloud…' : 'Sincronizando com o Hub Cloud…', 'info');
+            const r = act === 'pushFull' ? await f.hubPush({ full: true }) : await f.hubSync({ full: false });
             await refresh(false);
-            if (r && r.ok) {
-              setBanner(`Sincronizado como "${r.deviceName}": ${r.sentGames} jogos enviados, ${r.skipped} sem mudança e ${r.sentSessions} sessões.`, 'ok');
+            if (act === 'pushFull') {
+              if (r && r.ok) setBanner(`Enviado como "${r.deviceName}": ${r.sentGames} jogos enviados, ${r.skipped} sem mudança e ${r.sentSessions} sessões.`, 'ok');
+              else setBanner((r && r.error) || 'Falha ao enviar ao Hub Cloud.', 'err');
             } else {
-              setBanner((r && r.error) || 'Falha ao sincronizar com o Hub Cloud.', 'err');
+              const p = r && r.push, l = r && r.pull;
+              if (r && r.ok) {
+                const pTxt = p && p.ok ? `${p.sentGames} jogos e ${p.sentSessions} sessões enviadas` : ((p && p.error) || 'envio adiado');
+                const lTxt = l && l.ok ? `${l.added} novas sessões recebidas` : ((l && l.error) || 'sem retorno');
+                setBanner(`Sincronizado: ${pTxt}; ${lTxt}.`, 'ok');
+              } else {
+                setBanner((p && p.error) || (l && l.error) || 'Falha ao sincronizar com o Hub Cloud.', 'err');
+              }
             }
           } else if (act === 'mirrorSaves') {
             setBanner('Espelhando saves para o Cofre na nuvem…', 'info');
@@ -348,6 +363,32 @@
     });
 
     applyFocusHighlight(false);
+  }
+
+  let loginLoadPromise = null;
+  function openLogin() {
+    const launch = () => {
+      if (!window.FORK_HUB_LOGIN || !window.FORK_HUB_LOGIN.open) return;
+      window.FORK_HUB_LOGIN.open({
+        onLinked: async res => {
+          await refresh(false);
+          const nome = (res && res.nome) || (state.hub && state.hub.deviceName) || 'este aparelho';
+          const tip = res && res.playniteDetected ? ' Dica: se o Playnite também estiver enviando neste aparelho, desligue o envio lá para evitar duplicidade.' : '';
+          setBanner(`Aparelho vinculado como "${nome}"!${tip}`, 'ok');
+        }
+      });
+    };
+    if (window.FORK_HUB_LOGIN) { launch(); return; }
+    if (!loginLoadPromise) {
+      loginLoadPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'fork/cloud/cloud-login.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Não foi possível carregar a tela de login.'));
+        document.head.appendChild(s);
+      });
+    }
+    loginLoadPromise.then(launch).catch(e => { loginLoadPromise = null; setBanner(e.message, 'err'); });
   }
 
   async function saveInputsIfPresent() {

@@ -97,27 +97,84 @@ function createDeviceIdentity({
     try { hubName = String(getHubDeviceName() || '').trim(); } catch (e) { log('[fork:device] hub name read failed:', e.message); }
     return {
       deviceId: r.deviceId,
+      siteDeviceId: r.siteDeviceId || '',
       name: r.name || hubName || os.hostname(),
       kind: r.kind || '',
       linked: !!(r.siteDeviceId || hubName)
     };
   }
 
+  // Updates official identity from the site login (D1). Never changes local deviceId.
+  function linkSiteDevice({ siteDeviceId = '', name = '', kind = '' } = {}) {
+    const r = load();
+    const sid = String(siteDeviceId || '').trim().slice(0, 128);
+    const nm = String(name || '').trim().slice(0, 80);
+    const kd = KINDS.includes(kind) ? kind : '';
+    let changed = false;
+    if (sid && r.siteDeviceId !== sid) { r.siteDeviceId = sid; changed = true; }
+    if (nm && r.name !== nm) { r.name = nm; changed = true; }
+    if (kd && r.kind !== kd) { r.kind = kd; changed = true; }
+    if (sid && r.known[sid]) { delete r.known[sid]; changed = true; }
+    if (changed) persist();
+    return get();
+  }
+
+  // Keeps local name/kind synced when Hub push/test returns an updated device name.
+  function updateFromHub({ name = '', kind = '' } = {}) {
+    const r = load();
+    const nm = String(name || '').trim().slice(0, 80);
+    const kd = KINDS.includes(kind) ? kind : '';
+    let changed = false;
+    if (nm && r.name !== nm) { r.name = nm; changed = true; }
+    if (kd && r.kind !== kd) { r.kind = kd; changed = true; }
+    if (changed) persist();
+    return get();
+  }
+
+  // Registers other devices returned by cloud pull; returns newly discovered ones.
+  function upsertKnown(devices = []) {
+    const r = load();
+    const added = [];
+    let changed = false;
+    for (const d of Array.isArray(devices) ? devices : []) {
+      if (!d || typeof d !== 'object') continue;
+      const key = cleanDeviceId(d.id || d.aparelhoId || d.deviceId);
+      if (!key || key === r.deviceId || (r.siteDeviceId && key === r.siteDeviceId)) continue;
+      const name = String(d.nome || d.name || '').trim().slice(0, 80);
+      const kind = KINDS.includes(d.tipo || d.kind) ? (d.tipo || d.kind) : '';
+      const prev = r.known[key];
+      if (!prev) {
+        if (Object.keys(r.known).length >= 32) continue;
+        r.known[key] = { name: name || 'Outro aparelho', kind };
+        added.push({ deviceId: key, name: r.known[key].name, kind });
+        changed = true;
+      } else if ((name && prev.name !== name) || (kind && prev.kind !== kind)) {
+        r.known[key] = { name: name || prev.name, kind: kind || prev.kind };
+        changed = true;
+      }
+    }
+    if (changed) persist();
+    return { added, known: { ...r.known } };
+  }
+
   // Label of any device id: this one, a known one of the account, or a generic name.
   function describe(id) {
     const key = cleanDeviceId(id);
-    if (!key || key === deviceId()) {
+    const r = load();
+    if (!key || key === r.deviceId || (r.siteDeviceId && key === r.siteDeviceId)) {
       const me = get();
       return { deviceId: me.deviceId, name: me.name, kind: me.kind, local: true };
     }
-    const k = load().known[key];
+    const k = r.known[key];
     return { deviceId: key, name: (k && k.name) || 'Outro aparelho', kind: (k && k.kind) || '', local: false };
   }
 
   function isLocal(session) {
     if (!session) return false;
+    if (session.origin === 'cloud') return false;
     const id = session.deviceId;
-    return !id || id === deviceId();
+    const r = load();
+    return !id || id === r.deviceId || (!!r.siteDeviceId && id === r.siteDeviceId);
   }
 
   // Measures the kind once (PowerShell, up to ~4.5 s): called after the boot, never while a game runs.
@@ -144,7 +201,18 @@ function createDeviceIdentity({
     return probing;
   }
 
-  return { load, deviceId, get, describe, isLocal, ensureKind, flush: () => writing };
+  return {
+    load,
+    deviceId,
+    get,
+    describe,
+    isLocal,
+    ensureKind,
+    linkSiteDevice,
+    updateFromHub,
+    upsertKnown,
+    flush: () => writing
+  };
 }
 
 module.exports = { createDeviceIdentity, cleanDeviceId, KINDS };

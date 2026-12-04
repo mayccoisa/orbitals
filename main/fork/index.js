@@ -1190,6 +1190,23 @@ function registerIpc() {
   handle('fork:hub:saveConfig', patch => ({ ok: true, state: hubSync.saveConfig(obj(patch)) }));
   handle('fork:hub:test', () => hubSync.testConnection());
   handle('fork:hub:push', o => hubSync.pushNow({ full: !!obj(o).full, origin: 'manual' }));
+  handle('fork:hub:pull', () => hubSync.pullNow({ origin: 'manual' }));
+  handle('fork:hub:sync', o => hubSync.syncNow({ full: !!obj(o).full, origin: 'manual' }));
+  handle('fork:hub:loginCodeStart', () => hubSync.requestLoginCode());
+  handle('fork:hub:loginCodePoll', o => {
+    const a = obj(o);
+    return hubSync.pollLoginCode({ codigo: str(a.codigo, 32), espera: str(a.espera, 256) });
+  });
+  handle('fork:hub:loginEmailStart', o => {
+    const a = obj(o);
+    return hubSync.startEmailLogin({ email: str(a.email, 200), password: str(a.password, 256) });
+  });
+  handle('fork:hub:loginEmailConfirm', o => {
+    const a = obj(o);
+    const novo = a.novo && typeof a.novo === 'object' ? { nome: str(a.novo.nome, 80), tipo: str(a.novo.tipo, 24) } : null;
+    return hubSync.confirmEmailLogin({ aparelhoId: str(a.aparelhoId, 128), novo });
+  });
+  handle('fork:hub:loginCancel', () => hubSync.cancelPendingLogin());
   handle('fork:hub:mirrorSaves', () => hubSync.mirrorSavesNow({ origin: 'manual' }));
   handle('fork:hub:pickSavesFolder', async () => {
     const dir = await pickFolder('Selecionar pasta raiz de backups (Ludusavi / SaveVault)');
@@ -2054,6 +2071,21 @@ function init(d) {
     getSessions: () => { try { const s = activity.load(); return (s && s.sessions) || []; } catch { return []; } },
     isLocalSession: s => deviceIdentity.isLocal(s),
     getDevice: () => deviceIdentity.get(),
+    onDeviceLinked: info => deviceIdentity.linkSiteDevice(info),
+    onHubDeviceUpdated: info => deviceIdentity.updateFromHub(info),
+    onKnownDevices: list => deviceIdentity.upsertKnown(list),
+    onCloudSessions: list => activity.mergeCloudSessions(list),
+    onNewDevices: added => {
+      if (!notifications || !Array.isArray(added) || !added.length) return;
+      const names = added.map(a => a.name).filter(Boolean).slice(0, 3).join(', ');
+      notifications.push({
+        category: 'system', icon: 'system', showToast: true,
+        title: added.length === 1 ? 'Novo aparelho conectado' : `${added.length} novos aparelhos conectados`,
+        body: names ? `Sessões recebidas de ${names}.` : 'Sessões recebidas de outro aparelho da sua conta.',
+        dedupeKey: `device:new:${added.map(a => a.deviceId).join(',')}`,
+        dedupeWindowMs: 30 * 86400000
+      });
+    },
     getHistory: () => (d.loadHistory ? d.loadHistory() : {}),
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     onStateChanged: st => send('fork:hubState', st),
@@ -2229,6 +2261,18 @@ function startup(globalShortcut) {
     runStage3('device-kind', () => {
       if (deps && deps.isGameRunning && deps.isGameRunning()) return null;
       return deviceIdentity.ensureKind().catch(e => logf('device kind failed:', e.message));
+    });
+  }
+  if (deps && deps.app && deps.shell && deps.shell.writeShortcutLink) {
+    runStage3('desktop-shortcut', () => {
+      const { ensureDesktopShortcut } = require('./desktop-shortcut');
+      return ensureDesktopShortcut({
+        dataDir,
+        desktopDir: typeof deps.app.getPath === 'function' ? deps.app.getPath('desktop') : '',
+        isPackaged: !!deps.app.isPackaged,
+        writeShortcutLink: (p, op, opts) => deps.shell.writeShortcutLink(p, op, opts),
+        log: logf
+      }).catch(e => logf('desktop shortcut failed:', e.message));
     });
   }
   if (exeIcons && localLib) {

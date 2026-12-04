@@ -12,12 +12,16 @@ const os = require('os');
 const http = require('http');
 const https = require('https');
 const { execFile } = require('child_process');
+const { titleKey } = require('./util/game-identity');
 
 const CROSS_ACTIVITY_EXT_ID = 'e2fa5575-d92f-4faf-bc31-7dc37cc99f42';
 const GAMES_PER_BATCH = 120;
 const MIN_SESSION_SECONDS = 300; // < 5 min = quick launch check, filtered on export just like Playnite Hub
 const MAX_FILE_BYTES = 100 * 1024 * 1024; // 100 MB Worker body limit
 const BYTES_PER_ROUND = 300 * 1024 * 1024; // 300 MB per mirror round
+const MAX_PULL_PAGES = 20;
+const FIREBASE_SIGN_IN_URL = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword';
+const VALID_DEVICE_KINDS = ['desktop', 'laptop', 'handheld'];
 
 const SOURCE_LABELS = {
   steam: 'Steam',
@@ -374,15 +378,43 @@ function scanSaveMirrorFiles(ludusaviRoot, memoryCardVaultDir, includeMemoryCard
   return pending;
 }
 
+function assertAllowedHubUrl(urlStr) {
+  let parsed;
+  try { parsed = new URL(urlStr); } catch { throw new Error('Endereço do Hub inválido.'); }
+  const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+    throw new Error('O endereço do Hub precisa usar HTTPS.');
+  }
+  return parsed.toString().replace(/\/+$/, '');
+}
+
+function mapFirebaseAuthError(code) {
+  const map = {
+    INVALID_LOGIN_CREDENTIALS: 'E-mail ou senha incorretos.',
+    EMAIL_NOT_FOUND: 'E-mail ou senha incorretos.',
+    INVALID_PASSWORD: 'E-mail ou senha incorretos.',
+    INVALID_EMAIL: 'E-mail inválido.',
+    USER_DISABLED: 'Esta conta está desativada.',
+    TOO_MANY_ATTEMPTS_TRY_LATER: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'
+  };
+  return map[code] || 'Não foi possível entrar com e-mail e senha.';
+}
+
 function createHubSyncManager({
   dataDir,
   currentVersion = '1.2.0',
   autoImportPlaynite = true,
+  firebaseApiKey = '',
   getShelves = () => [],
   getCfg = () => ({}),
   getSessions = () => [],
   isLocalSession = () => true, // [FORK] DISPOSITIVOS-PLAN: only this device's sessions are pushed (D3)
   getDevice = () => null,
+  onDeviceLinked = () => {},
+  onHubDeviceUpdated = () => {},
+  onKnownDevices = () => ({ added: [] }),
+  onCloudSessions = () => ({ added: 0, skipped: 0 }),
+  onNewDevices = () => {},
   getHistory = () => ({}),
   isGameRunning = () => false,
   hardwareProbe = null,
@@ -392,8 +424,8 @@ function createHubSyncManager({
   log = () => {}
 }) {
   // [FORK] offline (test environment, ORBITALS_DATA_DIR): nothing ever leaves this PC, whatever key the config holds
-  // (dev-tema.bat / dev-capas.bat copy data\*.json, hub-config.json and its real key included). Every request of this
-  // module (the push and the WebDAV save mirror) goes through httpClient, so this is the one gate. (28/11/2026)
+  // (dev-tema.bat / dev-capas.bat copy data\hub-config.json with the real key). Every request of this
+  // module (the push, pull, login and the WebDAV save mirror) goes through httpClient, so this is the one gate. (28/11/2026)
   const httpClient = offline
     ? async () => { throw new Error('Ambiente de teste: o Orbitals Cloud não envia nada (ORBITALS_DATA_DIR).'); }
     : rawHttpClient;
@@ -405,14 +437,18 @@ function createHubSyncManager({
 
   let specsCache = null;
   let busyPush = false;
+  let busyPull = false;
   let busySaves = false;
   let pushGeneration = 0;
   let savesGeneration = 0;
   let pendingTimers = [];
+  let pendingEmailLogin = null; // in-memory only (idToken + info + expiresAt); never written to disk
 
   const defaultConfig = {
     hubEnabled: true,
     hubUrl: 'https://playnite-hub.mayconvsrocha.workers.dev',
+    siteUrl: '',
+    firebaseApiKey: '',
     hubKey: '',
     deviceName: '',
     hubOnStartup: true,
@@ -428,6 +464,10 @@ function createHubSyncManager({
     lastPushAt: '',
     lastPushSummary: null,
     lastPushError: '',
+    pullCursor: '',
+    lastPullAt: '',
+    lastPullSummary: null,
+    lastPullError: '',
     lastSavesAt: '',
     lastSavesSummary: null,
     lastSavesError: '',
@@ -541,6 +581,8 @@ function createHubSyncManager({
     return {
       hubEnabled: !!config.hubEnabled,
       hubUrl: config.hubUrl || '',
+      siteUrl: config.siteUrl || '',
+      hasFirebaseApiKey: Boolean(String(config.firebaseApiKey || firebaseApiKey || '').trim()),
       hasKey: Boolean(config.hubKey && String(config.hubKey).trim()),
       maskedKey: maskSecret(config.hubKey),
       deviceName: config.deviceName || '',
@@ -558,12 +600,16 @@ function createHubSyncManager({
       lastPushAt: config.lastPushAt || '',
       lastPushSummary: config.lastPushSummary || null,
       lastPushError: config.lastPushError || '',
+      lastPullAt: config.lastPullAt || '',
+      lastPullSummary: config.lastPullSummary || null,
+      lastPullError: config.lastPullError || '',
       lastSavesAt: config.lastSavesAt || '',
       lastSavesSummary: config.lastSavesSummary || null,
       lastSavesError: config.lastSavesError || '',
       importedFromPlaynite: !!config.importedFromPlaynite,
       device: safeDevice(),
       busyPush,
+      busyPull,
       busySaves,
       savesPreview
     };
@@ -581,6 +627,8 @@ function createHubSyncManager({
     if (!patch || typeof patch !== 'object') return getState();
     if (typeof patch.hubEnabled === 'boolean') config.hubEnabled = patch.hubEnabled;
     if (typeof patch.hubUrl === 'string') config.hubUrl = patch.hubUrl.trim().replace(/\/+$/, '');
+    if (typeof patch.siteUrl === 'string') config.siteUrl = patch.siteUrl.trim().replace(/\/+$/, '');
+    if (typeof patch.firebaseApiKey === 'string') config.firebaseApiKey = patch.firebaseApiKey.trim().slice(0, 128);
     if (typeof patch.hubKey === 'string' && !patch.hubKey.includes('••••')) {
       config.hubKey = patch.hubKey.trim();
     }
@@ -601,8 +649,29 @@ function createHubSyncManager({
     return getState();
   }
 
+  async function postJsonUnauth(apiPath, bodyObj, { extraHeaders = {}, timeoutMs = 20000 } = {}) {
+    const baseUrl = assertAllowedHubUrl(String(config.hubUrl || '').trim());
+    const payload = Buffer.from(JSON.stringify(bodyObj || {}), 'utf8');
+    const res = await httpClient(`${baseUrl}${apiPath}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'User-Agent': `MeuHub/${currentVersion}`,
+        ...extraHeaders
+      },
+      bodyBuffer: payload,
+      timeoutMs
+    });
+    if (res.status < 200 || res.status >= 300) {
+      const err = new Error(parseServerError(res.text, res.status));
+      err.statusCode = res.status;
+      throw err;
+    }
+    return res.text;
+  }
+
   async function postJson(apiPath, bodyObj) {
-    const baseUrl = String(config.hubUrl || '').trim().replace(/\/+$/, '');
+    const baseUrl = assertAllowedHubUrl(String(config.hubUrl || '').trim());
     const key = String(config.hubKey || '').trim();
     if (!baseUrl || !key) throw new Error('Cole a chave do aparelho e a URL do Hub antes de sincronizar.');
 
@@ -760,6 +829,7 @@ function createHubSyncManager({
     if (deviceName) {
       config.deviceName = deviceName;
       persistConfig();
+      try { onHubDeviceUpdated({ name: deviceName }); } catch (e) { log('[fork:hub] device name sync failed:', e.message); }
       emitState();
     }
     const msg = deviceName
@@ -868,6 +938,9 @@ function createHubSyncManager({
       config.lastPushSummary = summary;
       config.lastPushError = '';
       persistConfig();
+      if (deviceName) {
+        try { onHubDeviceUpdated({ name: deviceName }); } catch (e) { log('[fork:hub] device name sync failed:', e.message); }
+      }
 
       appendOpLog('HUB', [
         `Envio ${full ? 'cheio' : 'incremental'} (${origin}) como "${summary.deviceName}".`,
@@ -999,10 +1072,354 @@ function createHubSyncManager({
     }
   }
 
+  function shortDeviceInfo(specs) {
+    const s = specs || {};
+    const out = {};
+    for (const k of ['maquina', 'modelo', 'fabricante', 'tipoSugerido', 'versao']) {
+      if (s[k]) out[k] = String(s[k]).trim().slice(0, 120);
+    }
+    if (!out.maquina) out.maquina = String(os.hostname() || '').slice(0, 120);
+    if (!out.versao) out.versao = String(currentVersion || '1.0.0').slice(0, 32);
+    return out;
+  }
+
+  function applyLinkedDevice({ chave, aparelhoId = '', nome = '', tipo = '', method = 'código' }) {
+    const cleanKey = String(chave || '').trim();
+    if (!cleanKey) throw new Error('O servidor não devolveu a chave do aparelho.');
+    const cleanName = String(nome || '').trim().slice(0, 80);
+    const cleanId = String(aparelhoId || '').trim().slice(0, 128);
+    const cleanKind = VALID_DEVICE_KINDS.includes(tipo) ? tipo : '';
+
+    config.hubKey = cleanKey;
+    config.hubEnabled = true;
+    if (cleanName) config.deviceName = cleanName;
+    config.lastPushError = '';
+    config.lastPullError = '';
+    persistConfig();
+
+    try {
+      onDeviceLinked({ siteDeviceId: cleanId, name: cleanName, kind: cleanKind });
+    } catch (e) {
+      log('[fork:hub] onDeviceLinked failed:', e.message);
+    }
+
+    let playniteDetected = false;
+    try { playniteDetected = findPlayniteCrossActivityDirs().length > 0; } catch (e) { log('[fork:hub] playnite detect failed:', e.message); }
+
+    appendOpLog('LOGIN', `Aparelho vinculado via ${method}${cleanName ? ` como "${cleanName}"` : ''}.`);
+    emitState();
+    return {
+      aparelhoId: cleanId,
+      nome: cleanName || config.deviceName || os.hostname(),
+      tipo: cleanKind,
+      playniteDetected,
+      state: getState()
+    };
+  }
+
+  // [FORK] DISPOSITIVOS-PLAN slice 4 (D6): short code device login
+  async function requestLoginCode() {
+    const specs = await getHardwareInfo();
+    const info = shortDeviceInfo(specs);
+    const raw = await postJsonUnauth('/api/device/code', info, { timeoutMs: 20000 });
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida do servidor ao gerar código.'); }
+    const codigo = String(parsed && parsed.codigo || '').trim().slice(0, 32);
+    const espera = String(parsed && parsed.espera || '').trim().slice(0, 256);
+    if (!codigo || !espera) throw new Error('O servidor não retornou um código válido.');
+    const intervalo = Math.max(2, Math.min(30, Number(parsed.intervalo) || 3));
+    const expiraEm = String(parsed.expiraEm || '').slice(0, 40);
+    const baseSite = String(parsed.siteUrl || config.siteUrl || config.hubUrl || '').trim().replace(/\/+$/, '');
+    const enterUrl = baseSite ? `${baseSite}/entrar-aparelho` : '';
+    appendOpLog('LOGIN', 'Código do aparelho gerado para vínculo.');
+    return { ok: true, codigo, espera, expiraEm, intervalo, enterUrl };
+  }
+
+  async function pollLoginCode({ codigo = '', espera = '' } = {}) {
+    const cleanCode = String(codigo || '').trim().slice(0, 32);
+    const cleanWait = String(espera || '').trim().slice(0, 256);
+    if (!cleanCode || !cleanWait) return { ok: false, error: 'Código de espera inválido.' };
+    const raw = await postJsonUnauth('/api/device/code/poll', { codigo: cleanCode, espera: cleanWait }, { timeoutMs: 20000 });
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida ao consultar confirmação.'); }
+    const status = String(parsed && parsed.status || 'aguardando');
+    if (status === 'pronto' && parsed.chave) {
+      const linked = applyLinkedDevice({
+        chave: parsed.chave,
+        aparelhoId: parsed.aparelhoId,
+        nome: parsed.nome,
+        tipo: parsed.tipo,
+        method: 'código'
+      });
+      return { ok: true, status: 'pronto', ...linked };
+    }
+    return { ok: true, status };
+  }
+
+  // [FORK] DISPOSITIVOS-PLAN slice 4 (D6): email/password fallback via Firebase REST Auth.
+  // Password is NEVER logged, persisted or retained after the Firebase sign-in call.
+  async function startEmailLogin({ email = '', password = '', firebaseApiKey: overrideKey = '' } = {}) {
+    const cleanEmail = String(email || '').trim().slice(0, 200);
+    const rawPassword = String(password || '');
+    if (!cleanEmail || !rawPassword) {
+      return { ok: false, error: 'Informe e-mail e senha.' };
+    }
+    const apiKey = String(overrideKey || config.firebaseApiKey || firebaseApiKey || '').trim();
+    if (!apiKey) {
+      return { ok: false, error: 'Login por e-mail ainda não está configurado neste app (use o Código do aparelho).' };
+    }
+
+    const authBody = Buffer.from(JSON.stringify({
+      email: cleanEmail,
+      password: rawPassword,
+      returnSecureToken: true
+    }), 'utf8');
+    const authRes = await httpClient(`${FIREBASE_SIGN_IN_URL}?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      bodyBuffer: authBody,
+      timeoutMs: 20000
+    });
+
+    let authJson = null;
+    try { authJson = JSON.parse(authRes.text); } catch { /* handled below */ }
+    if (authRes.status < 200 || authRes.status >= 300 || !authJson || !authJson.idToken) {
+      const code = authJson && authJson.error && authJson.error.message ? String(authJson.error.message).split(':')[0].trim() : '';
+      return { ok: false, error: mapFirebaseAuthError(code) };
+    }
+
+    const idToken = String(authJson.idToken);
+    const specs = await getHardwareInfo();
+    const info = shortDeviceInfo(specs);
+
+    const raw = await postJsonUnauth('/api/device/login', { info }, {
+      extraHeaders: { Authorization: `Bearer ${idToken}` },
+      timeoutMs: 20000
+    });
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida do servidor no login.'); }
+
+    if (parsed && parsed.chave) {
+      pendingEmailLogin = null;
+      const linked = applyLinkedDevice({
+        chave: parsed.chave,
+        aparelhoId: parsed.aparelhoId,
+        nome: parsed.nome,
+        tipo: parsed.tipo,
+        method: 'e-mail'
+      });
+      return { ok: true, linked: true, ...linked };
+    }
+
+    pendingEmailLogin = { idToken, info, expiresAt: Date.now() + 10 * 60 * 1000 };
+    const aparelhos = Array.isArray(parsed && parsed.aparelhos) ? parsed.aparelhos.slice(0, 32) : [];
+    const parecido = parsed && parsed.parecido ? String(parsed.parecido) : '';
+    return { ok: true, needsChoice: true, aparelhos, parecido };
+  }
+
+  async function confirmEmailLogin({ aparelhoId = '', novo = null } = {}) {
+    if (!pendingEmailLogin || Date.now() > pendingEmailLogin.expiresAt) {
+      pendingEmailLogin = null;
+      return { ok: false, error: 'Sessão de login expirada. Entre novamente.' };
+    }
+    const body = { info: pendingEmailLogin.info };
+    if (novo && typeof novo === 'object') {
+      const nome = String(novo.nome || '').trim().slice(0, 80);
+      const tipo = VALID_DEVICE_KINDS.includes(novo.tipo) ? novo.tipo : 'desktop';
+      if (!nome) return { ok: false, error: 'Informe um nome para o novo aparelho.' };
+      body.novo = { nome, tipo };
+    } else {
+      const aid = String(aparelhoId || '').trim().slice(0, 128);
+      if (!aid) return { ok: false, error: 'Escolha um aparelho ou crie um novo.' };
+      body.aparelhoId = aid;
+    }
+
+    const { idToken } = pendingEmailLogin;
+    try {
+      const raw = await postJsonUnauth('/api/device/login', body, {
+        extraHeaders: { Authorization: `Bearer ${idToken}` },
+        timeoutMs: 20000
+      });
+      let parsed;
+      try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida ao confirmar aparelho.'); }
+      const linked = applyLinkedDevice({
+        chave: parsed && parsed.chave,
+        aparelhoId: parsed && parsed.aparelhoId,
+        nome: parsed && parsed.nome,
+        tipo: parsed && parsed.tipo,
+        method: 'e-mail'
+      });
+      pendingEmailLogin = null;
+      return { ok: true, linked: true, ...linked };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  function cancelPendingLogin() {
+    pendingEmailLogin = null;
+    return { ok: true };
+  }
+
+  // [FORK] DISPOSITIVOS-PLAN slice 6 (D3, D9, D12): pull sessions from other devices of the same account.
+  function buildLocalLibraryIndex() {
+    const byKey = new Map();
+    const shelves = getShelves() || [];
+    for (const sh of shelves) {
+      if (!sh || sh.id === 'home' || sh.id === 'all') continue;
+      for (const g of sh.games || []) {
+        if (!g || !g.id) continue;
+        const title = String(g.title || g.name || '').trim();
+        if (!title) continue;
+        const k = titleKey(title);
+        if (k && !byKey.has(k)) {
+          byKey.set(k, { id: String(g.id), systemId: String(sh.id || 'pc'), title });
+        }
+      }
+    }
+    return byKey;
+  }
+
+  async function pullNow({ origin = 'manual' } = {}) {
+    if (busyPull) return { ok: false, busy: true, error: 'Já existe uma sincronização de entrada em andamento.' };
+    if (!config.hubUrl || !config.hubKey) {
+      return { ok: false, error: 'Conecte este aparelho à sua conta antes de baixar sessões.' };
+    }
+
+    busyPull = true;
+    emitState();
+
+    try {
+      let cursor = String(config.pullCursor || '');
+      let pages = 0;
+      let temMais = true;
+      const allRemote = [];
+      const deviceMap = new Map();
+
+      while (temMais && pages < MAX_PULL_PAGES) {
+        pages++;
+        const raw = await postJson('/api/device/pull', { desde: cursor, limite: 500 });
+        let parsed;
+        try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida do Hub ao baixar sessões.'); }
+        const sessoes = Array.isArray(parsed && parsed.sessoes) ? parsed.sessoes : [];
+        const aparelhos = Array.isArray(parsed && parsed.aparelhos) ? parsed.aparelhos : [];
+        for (const a of aparelhos) {
+          if (a && a.id) deviceMap.set(String(a.id), a);
+        }
+        for (const s of sessoes) {
+          if (!s || typeof s !== 'object') continue;
+          allRemote.push(s);
+          if (s.aparelhoId && !deviceMap.has(String(s.aparelhoId))) {
+            deviceMap.set(String(s.aparelhoId), {
+              id: String(s.aparelhoId),
+              nome: String(s.aparelhoNome || '').trim(),
+              tipo: String(s.aparelhoTipo || '').trim()
+            });
+          }
+        }
+        const nextCursor = typeof (parsed && parsed.cursor) === 'string' ? parsed.cursor : cursor;
+        temMais = Boolean(parsed && parsed.temMais && nextCursor && nextCursor !== cursor);
+        if (nextCursor) cursor = nextCursor;
+      }
+
+      const me = safeDevice() || {};
+      const myIds = new Set([me.deviceId, me.siteDeviceId].filter(Boolean));
+      const libIndex = buildLocalLibraryIndex();
+      const mapped = [];
+
+      for (const s of allRemote) {
+        const devId = String(s.aparelhoId || '').trim();
+        if (!devId || myIds.has(devId)) continue;
+        const startedAt = Date.parse(s.inicio);
+        const durationSec = Math.round(Number(s.segundos) || 0);
+        if (!Number.isFinite(startedAt) || startedAt <= 0 || durationSec <= 0) continue;
+
+        const rawTitle = String(s.jogo || s.chaveJogo || '').trim();
+        const k = titleKey(rawTitle) || titleKey(s.chaveJogo || '');
+        const match = k ? libIndex.get(k) : null;
+        const id = match ? match.id : `cloud:${k || 'desconhecido'}`;
+        const systemId = match ? match.systemId : 'cloud';
+        const title = match ? match.title : (rawTitle || 'Jogo na nuvem');
+
+        mapped.push({
+          id,
+          systemId,
+          title,
+          startedAt,
+          endedAt: startedAt + durationSec * 1000,
+          durationSec,
+          deviceId: devId,
+          origin: 'cloud',
+          source: 'hub-cloud',
+          remoteId: s.id ? String(s.id).slice(0, 128) : ''
+        });
+      }
+
+      let newDevices = [];
+      try {
+        const knownRes = onKnownDevices([...deviceMap.values()]);
+        if (knownRes && Array.isArray(knownRes.added)) newDevices = knownRes.added;
+      } catch (e) {
+        log('[fork:hub] onKnownDevices failed:', e.message);
+      }
+
+      let mergeRes = { added: 0, skipped: 0 };
+      try {
+        mergeRes = onCloudSessions(mapped) || mergeRes;
+      } catch (e) {
+        log('[fork:hub] onCloudSessions failed:', e.message);
+      }
+
+      if (newDevices.length > 0) {
+        try { onNewDevices(newDevices); } catch (e) { log('[fork:hub] onNewDevices failed:', e.message); }
+      }
+
+      const summary = {
+        origin,
+        received: allRemote.length,
+        added: Number(mergeRes.added) || 0,
+        skipped: Number(mergeRes.skipped) || 0,
+        devices: deviceMap.size,
+        newDevices: newDevices.length,
+        pages
+      };
+
+      config.pullCursor = cursor;
+      config.lastPullAt = new Date().toISOString();
+      config.lastPullSummary = summary;
+      config.lastPullError = '';
+      persistConfig();
+
+      appendOpLog('PULL', `Recebidas (${origin}): ${summary.added} novas sessões, ${summary.skipped} já existentes (${summary.devices} aparelhos).`);
+      busyPull = false;
+      emitState();
+      return { ok: true, ...summary };
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      config.lastPullError = msg;
+      persistConfig();
+      appendOpLog('PULL', `FALHOU (${origin}): ${msg}`);
+      busyPull = false;
+      emitState();
+      return { ok: false, error: msg };
+    }
+  }
+
+  async function syncNow({ full = false, origin = 'manual' } = {}) {
+    const push = await pushNow({ full, origin });
+    const pull = await pullNow({ origin });
+    return { ok: Boolean((push && push.ok) || (pull && pull.ok)), push, pull };
+  }
+
   function scheduleStartup() {
     if (config.hubEnabled && config.hubOnStartup && config.hubKey) {
       const t1 = setTimeout(() => {
-        if (!isGameRunning()) pushNow({ full: false, origin: 'abertura' }).catch(() => {});
+        if (isGameRunning()) return;
+        pushNow({ full: false, origin: 'abertura' })
+          .catch(e => log('[fork:hub] startup push failed:', e.message))
+          .finally(() => {
+            if (!isGameRunning()) pullNow({ origin: 'abertura' }).catch(e => log('[fork:hub] startup pull failed:', e.message));
+          });
       }, 9000);
       if (t1.unref) t1.unref();
       pendingTimers.push(t1);
@@ -1023,7 +1440,13 @@ function createHubSyncManager({
       const gen = ++pushGeneration;
       const t = setTimeout(() => {
         if (gen !== pushGeneration || isGameRunning()) return;
-        pushNow({ full: false, origin: 'pós-jogo' }).catch(() => {});
+        pushNow({ full: false, origin: 'pós-jogo' })
+          .catch(e => log('[fork:hub] post-game push failed:', e.message))
+          .finally(() => {
+            if (gen === pushGeneration && !isGameRunning()) {
+              pullNow({ origin: 'pós-jogo' }).catch(e => log('[fork:hub] post-game pull failed:', e.message));
+            }
+          });
       }, delayMs);
       if (t.unref) t.unref();
       pendingTimers.push(t);
@@ -1044,6 +1467,7 @@ function createHubSyncManager({
   function stop() {
     for (const t of pendingTimers) clearTimeout(t);
     pendingTimers = [];
+    pendingEmailLogin = null;
   }
 
   return {
@@ -1052,6 +1476,13 @@ function createHubSyncManager({
     saveConfig,
     testConnection,
     pushNow,
+    pullNow,
+    syncNow,
+    requestLoginCode,
+    pollLoginCode,
+    startEmailLogin,
+    confirmEmailLogin,
+    cancelPendingLogin,
     mirrorSavesNow,
     readRecentLogs,
     importFromPlaynite: opts => importFromPlayniteInternal({ ...(opts || {}), silent: false }),

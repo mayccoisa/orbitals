@@ -174,8 +174,24 @@ Commit da fatia 1: `5ceda81`.
   37,3 KB (sob demanda, já acima da base na `main`): **aceito pelo dono em 30/11/2026**.
 - Não verificado: Perfil e Atividade do Perfil na tela (só os dados), controle físico, roteiro de telas.
 
+## Fatias 4 e 6 · feitas no Orbitals (03/12/2026, sem commit)
+
+Decisões confirmadas pelo dono em 03/12/2026:
+- Botão **"Entrar na conta"** e rótulo **"Código do aparelho"** confirmados.
+- Ao escolher "é este" para um aparelho que já tinha chave (Playnite), manter a chave antiga funcionando e exibir dica no Orbitals para desligar o envio do Playnite.
+
+Implementado nesta worktree (`feat/dispositivos`, sincronizada com a `main` v1.20.1):
+- `main/fork/device-identity.js`: `linkSiteDevice` (atualiza `siteDeviceId`/`name`/`kind` sem trocar o `deviceId` local), `updateFromHub`, `upsertKnown` (retorna aparelhos recém-descobertos), `isLocal` recusa `origin: 'cloud'`.
+- `main/fork/activity.js`: `normalizeSession` preserva `origin: 'cloud'` e `remoteId`; `mergeCloudSessions` grava sessões de outros aparelhos em lote com deduplicação por `remoteId`, janela de 1 min e `titleKey` (nunca aceita sessão sem `deviceId` ou do próprio aparelho).
+- `main/fork/hub-sync.js`:
+  - Fatia 4: `requestLoginCode`, `pollLoginCode` (`/api/device/code` e `/api/device/code/poll`), `startEmailLogin`, `confirmEmailLogin`, `cancelPendingLogin` (Firebase Auth REST + `/api/device/login`; senha nunca salva nem logada; token só em memória por 10 min); validação HTTPS (`assertAllowedHubUrl`).
+  - Fatia 6: `pullNow` (`/api/device/pull` paginado com cursor, casa jogos pela biblioteca via `titleKey`, jogos ausentes entram como `cloud:<chave>` só nas horas, ignora próprio aparelho, notifica novos aparelhos), `syncNow` (push + pull), gatilhos automáticos na abertura e 15 s após fechar jogo (nunca durante jogo).
+- `main/fork/index.js` e `preload.js`: novos canais IPC (`fork:hub:pull`, `fork:hub:sync`, `fork:hub:loginCodeStart`, `fork:hub:loginCodePoll`, `fork:hub:loginEmailStart`, `fork:hub:loginEmailConfirm`, `fork:hub:loginCancel`) + notificação de novo aparelho conectado.
+- `renderer/fork/cloud/cloud-login.js` (novo, carregado sob demanda — 0 KB na abertura) e `renderer/fork/cloud/cloud-ui.js`: modal "Entrar na conta" via `FORK_MODAL.open` com abas "Código do aparelho" e "E-mail e senha", mais resumo de sessões recebidas e botão "Sincronizar Agora" executando envio + recebimento.
+- Testes: 14 testes em `tests/fork/device-identity.test.js` + `tests/fork/wiring.test.js` passando; `scripts/checar.mjs` sintaxe 113/113 OK, régua estática OK (`abertura_kb` 4115.4 KB / teto 4158.9 KB; `cloud-login.js` 14.2 KB / teto 60 KB), unidade 365/367 (2 falhas conhecidas de suspensão de processo).
+
 ## Próximo passo
 
-Fatias 1 e 2 publicadas na **1.14.0** (30/11/2026); o dono testa aos poucos depois da versão. O pedido para a IA do
-site está em `docs/DISPOSITIVOS-SITE-PROMPT.md` (fatias 3 e 5: login por código e baixar sessões). Quando o site
-entregar as rotas, seguir com a fatia 4 (tela de entrar no Orbitals) e a fatia 6 (sincronizar), nesta branch.
+1. Confirmar com o dono para fazer o commit das fatias 4 e 6 na branch `feat/dispositivos`.
+2. Executar as fatias 3 e 5 no repositório `playnite-hub` usando `docs/DISPOSITIVOS-SITE-PROMPT.md` (se ainda não estiverem no ar).
+3. Fatia 7 (fechamento): teste ponta a ponta entre o PC e o ROG Ally X reais, com o aval do dono.
