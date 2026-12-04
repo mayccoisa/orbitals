@@ -4051,6 +4051,7 @@ api.onShelfMenu&&api.onShelfMenu(d=>{
   const a=d&&d.action;
   if(a==="layouts"){if(window.FORK_HUB)FORK_HUB.openLayoutSwitcher();return} // [FORK]
   if(a==="theme-toggle"){if(window.FORK_HUB&&FORK_HUB.toggleTheme)FORK_HUB.toggleTheme();return} // [FORK] tema Padrão/Console pelo Guia
+  if(a==="quitapp"){if(window.FORK_HUB&&FORK_HUB.confirmQuit)FORK_HUB.confirmQuit();return} // [FORK] escolher Modo Desktop ou Encerrar
   if(a==="profile"||a==="profile-captures"){if(window.FORK_HUB&&FORK_HUB.openProfile)FORK_HUB.openProfile(a==="profile"?"":"captures");return} // [FORK] Ver perfil / Ver capturas
   if(a==="captures"){if(window.FORK_HUB)FORK_HUB.openTool("captures");return} // [FORK]
   if(a==="switch-account"){if(window.FORK_ACCOUNTS_OPEN)FORK_ACCOUNTS_OPEN();return} // [FORK] Multi conta
@@ -4737,7 +4738,7 @@ let openInto=null,musBootSplash=null;
 function startIntoMuseum(){return openInto==="museum"&&!!(cfgInfo&&cfgInfo.config.setupDone)&&!!(window.Museum&&Museum.available())}
 function prewarmSettings(){setTimeout(()=>{const go=()=>{if((mode==="browse")&&cfgInfo&&cfgInfo.config.setupDone&&window.Settings&&Settings.prewarm&&!document.hidden){Settings.prewarm(cfgInfo);setTimeout(()=>window.requestIdleCallback?requestIdleCallback(()=>qmPrewarm(),{timeout:4000}):qmPrewarm(),1200) /* (beta.10) the quick menu too, a moment later */;if(window.Sound&&Sound.warm)setTimeout(()=>window.requestIdleCallback?requestIdleCallback(()=>Sound.warm(),{timeout:5000}):Sound.warm(),400) /* building the sound buffers waits for a quiet moment (not mid-scroll) */}else if(!prewarmSettings.n||prewarmSettings.n<5){prewarmSettings.n=(prewarmSettings.n||0)+1;prewarmSettings()}};
   if(window.requestIdleCallback)requestIdleCallback(go,{timeout:3000});else go()},2500)} // a few seconds after start-up, when nothing else is going on
-function afterReveal(){prewarmSettings();if(window.FORK_HUB&&!afterReveal.forkInit){afterReveal.forkInit=1;FORK_HUB.init(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.layoutMode||"shelf3d",cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.forkTheme||"padrao")}if(!startIntoMuseum())return;openInto="done";if(mode==="browse"&&!sysBusy())openMuseum()}
+function afterReveal(){prewarmSettings();if(window.FORK_HUB&&!afterReveal.forkInit){afterReveal.forkInit=1;const ui=cfgInfo&&cfgInfo.config&&cfgInfo.config.ui||{};const startTheme=ui.startMode==="desktop"?"padrao":(ui.startMode==="console"?"console":(ui.forkTheme||"padrao"));const startLay=startTheme==="padrao"&&ui.startMode==="desktop"&&(!ui.layoutMode||ui.layoutMode==="shelf3d")?"recomp-hub":(ui.layoutMode||"shelf3d");FORK_HUB.init(startLay,startTheme)}if(!startIntoMuseum())return;openInto="done";if(mode==="browse"&&!sysBusy())openMuseum()}
 function revealShelf(){
   const st=introStyle(),sp=document.getElementById("splash"),S=window.__splash;
   try{localStorage.setItem("bootIntro",st)}catch{}
@@ -5509,6 +5510,7 @@ window.BS_FORK_BRIDGE={
   getConfig:()=>cfgInfo&&cfgInfo.config||null,
   saveLayoutMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.layoutMode=m;api.saveConfig(cfgInfo.config).catch(()=>{})}},
   saveForkTheme:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.forkTheme=m;api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:theme] tema não salvo:",err&&err.message))}}, // [FORK]
+  saveStartMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.startMode=m==="desktop"?"desktop":"console";cfgInfo.config.ui.startFullscreen=m!=="desktop";api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:startMode] modo inicial não salvo:",err&&err.message))}}, // [FORK]
   playSfx:n=>{try{play_(n)}catch{}},
   focusShelfGame:(shelfId,gameId)=>{const si=shelves.findIndex(s=>s&&s.id===shelfId);if(si>=0){sysIdx=si;let items=(cur()&&cur().items)||[];let gi=gameId?items.findIndex(g=>g&&g.id===gameId):0;if(gameId&&gi<0&&filterBy&&filterBy!=="all"){filterBy="all";arrange();items=(cur()&&cur().items)||[];gi=items.findIndex(g=>g&&g.id===gameId)}sel=gi>=0?gi:0;flipped=false;spin=0;spinT=0;build();tuneTo(cur());updateInfo()}},
   launchGame:(g,s)=>{

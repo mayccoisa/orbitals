@@ -165,6 +165,7 @@ let cfg = null;
 // Keep settings next to the app so the whole folder can move between PCs.
 // [FORK] ambiente de teste (dev-tema.bat): ORBITALS_DATA_DIR aponta config, caches e saves para outra pasta, sem tocar o data\ real
 const forkDataDir = process.env.ORBITALS_DATA_DIR ? path.resolve(process.env.ORBITALS_DATA_DIR) : path.join(paths.appRoot(), 'data');
+if (require('./main/fork/quit-guard').shouldSuppressStartupRelaunch(forkDataDir)) { app.exit(0); } // [FORK] impede reabertura pelo Startup/Run logo após fechar
 app.setPath('userData', forkDataDir);
 // (beta.9) crash details, kept on this PC only (never uploaded): a crash of the screen or a helper leaves a small dump in
 // data\Crashpad (the newest 10 are kept), so a crash can be looked into afterwards
@@ -375,10 +376,11 @@ function gameFile(systemId, file) {
 
 function createWindow() {
   const wantFullscreen = !WINDOWED && (CONSOLE_SHELL_BOOT || seamless.startFullscreen(cfg.ui.startFullscreen));
+  const startFs = wantFullscreen && require('./main/fork/quit-guard').resolveStartupMode(cfg && cfg.ui, { consoleShellBoot: CONSOLE_SHELL_BOOT, windowed: WINDOWED }).wantFullscreen; // [FORK]
   const appIconPath = path.join(__dirname, 'renderer', 'fork', 'brand', 'constelacao-aurora.ico');
   win = new BrowserWindow({
-    width: 1600, height: 900, ...(wantFullscreen ? startBounds() : (seamless.savedBounds() || startBounds())), // Settings → Display: opens on the TV chosen there (the main display when it isn't connected); (beta.12) in Seamless play's Window mode, where it was left
-    fullscreen: wantFullscreen, // [FORK] Console Boot & Big Picture fullscreen: occupies 100% of the screen cleanly
+    width: 1600, height: 900, ...(startFs ? startBounds() : (seamless.savedBounds() || startBounds())), // Settings → Display: opens on the TV chosen there (the main display when it isn't connected); (beta.12) in Seamless play's Window mode, where it was left
+    fullscreen: startFs, // [FORK] Console Boot & Big Picture fullscreen: occupies 100% of the screen cleanly
     backgroundColor: '#07070c',
     show: false, // shown once its first frame (the logo) is painted: no empty or half-drawn window while it starts
     autoHideMenuBar: true,
@@ -388,11 +390,11 @@ function createWindow() {
   });
   const showMainWindow = () => {
     if (!alive() || win.isVisible()) return;
-    if (wantFullscreen) {
+    if (startFs) {
       try { win.setMenuBarVisibility(false); } catch {}
     }
     win.show();
-    if (wantFullscreen) {
+    if (startFs) {
       try {
         if (!win.isFullScreen()) win.setFullScreen(true);
         win.focus();
@@ -875,7 +877,10 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
   onShelf: action => {
     // power actions: hand the shelf back first, so after waking (or a cancelled shutdown) it takes input again
     if (['sleep', 'restart', 'shutdown'].includes(action)) { if (alive()) win.webContents.send('shelf:menu', { open: false, action: 'resume' }); return powerAction(action); }
-    if (action === 'quitapp') { log('Quit: Exit Boxshelf chosen in the Home menu'); return app.quit(); }
+    if (action === 'quitapp') {
+      if (alive() && cfg && cfg.ui && cfg.ui.forkTheme === 'console') { win.webContents.send('shelf:menu', { open: false, action: 'quitapp' }); bringBack(); return; } // [FORK] escolhe entre Modo Desktop ou Encerrar
+      log('Quit: Exit Boxshelf chosen in the Home menu'); require('./main/fork/quit-guard').markUserQuit(forkDataDir); return Promise.resolve(fork.enterDesktopMode && fork.enterDesktopMode({ restoreStartupApps: false })).catch(() => {}).finally(() => app.quit());
+    }
     // (beta.12, Seamless play) Go to desktop: Boxshelf minimised (Guide or the taskbar brings it back, see openShelfMenu)
     if (action === 'desktop') { Promise.resolve(fork.enterDesktopMode && fork.enterDesktopMode()).catch(() => {}).finally(() => { taskbarShow('Go to desktop'); if (alive()) win.webContents.send('shelf:menu', { open: false, action }); if (!(alive() && seamless.goToDesktop(win))) bringBack(); }); return; }
     if (action === 'fullscreen-toggle') {
@@ -2950,7 +2955,7 @@ handle('fs:check', async list => {
   await Promise.all([0, 1].map(async () => { while (i < ps.length) { const k = i++; out[k] = await one(ps[k]); } }));
   return out;
 });
-handle('app:quit', o => { log('Quit: asked by the shelf (' + String((o && o.why) || 'no reason given').slice(0, 60) + ')'); app.quit(); }); // (why: the quick menu's Exit, or the quit combo held on the shelf)
+handle('app:quit', o => { log('Quit: asked by the shelf (' + String((o && o.why) || 'no reason given').slice(0, 60) + ')'); require('./main/fork/quit-guard').markUserQuit(forkDataDir); Promise.resolve(fork.enterDesktopMode && fork.enterDesktopMode({ restoreStartupApps: false })).catch(() => {}).finally(() => app.quit()); }); // [FORK] (why: the quick menu's Exit, or the quit combo held on the shelf)
 handle('app:power', kind => { if (['sleep', 'restart', 'shutdown'].includes(kind)) powerAction(kind); return true; }); // the Quick Shelf's Power card
 // Box art (quick menu → Box art): an image you pick becomes this game's front cover. It's copied into the game's art
 // folder under the name the scanner looks for; the cover it replaces is moved to a "replaced" folder there, not deleted.

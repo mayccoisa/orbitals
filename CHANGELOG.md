@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.21.1] · 2026-12-03
+
+### Fechamento sem reabrir sozinho, escolha de modo inicial nas Configurações e Jogos Locais muito mais rápido no Console
+- **Configurações do Modo Console com arquitetura estilo PlayStation 5:** nova tela nativa em 2 níveis (índice vertical limpo de categorias com resumo ao vivo → drill-down com cartão de contexto à direita), 100% navegável no controle e no padrão visual Orbitals, mantendo acesso às opções avançadas do sistema.
+- **Fechar o Orbitals sem reabrir sozinho:** ao escolher **Fechar o Orbitals Game** no Modo Console, agora o app pergunta se você quer **Ir para o Modo Desktop** ou **Encerrar o Orbitals** por completo — e bloqueia a reabertura acidental pelo Startup do Windows logo depois de fechar.
+- **Escolher em qual modo o Orbitals abre:** nova opção **Abrir o Orbitals em (Modo Console / Modo Desktop)** em **Configurações Gerais** (disponível tanto no Desktop quanto no Console).
+- **Jogos Locais instantâneo após importar:** jogos recém-importados agora aparecem **na hora** na listagem de Jogos Locais e na Biblioteca sem travar esperando a varredura completa do PC (que agora roda em segundo plano buscando capas).
+- **Gestão de Jogos Locais no padrão do Modo Console:** tela unificada ao visual escuro e creme do Orbitals, isolamento completo de input via `FORK_MODAL`, preservação do foco do controle ao marcar jogos, atalhos de controle (**LB/RB** abas, **X** buscar/importar, **Y** marcar novos) e barra de comandos no rodapé.
+
 ## [1.21.0] · 2026-12-03
 
 ### Entrar na conta pelo app, sincronização entre aparelhos, atalho na Área de Trabalho e correção das notificações

@@ -56,6 +56,7 @@ function defaults() {
       // 1.55 Settings
       layoutMode: 'shelf3d', // [FORK] active layout: shelf3d | platform-hub | recomp-hub
       forkTheme: 'padrao', // [FORK] casca: padrao (Orbitals de hoje) | console (tema Console). ui.theme já é do upstream
+      startMode: 'console', // [FORK] modo ao abrir: console (tela cheia) | desktop (janela)
       updateCheck: true, // (1.82) Settings → System → Check for new betas
       openInto: 'last', display: '', safeArea: 100, clock: 'full', clock24: false, reduceMotion: false, dimMinutes: 0, confirmButton: 'auto', scrollSpeed: 'normal', artRegion: 'auto', audioOut: '', hidden: [], museumStyle: { walkIn: true } }
   };
@@ -205,7 +206,7 @@ function flush() {
 const ONE_OF = { openInto: ['last', 'home', 'museum'], clock: ['full', 'time', 'off'], confirmButton: ['auto', 'a', 'b'], scrollSpeed: ['relaxed', 'normal', 'fast'], artRegion: ['auto', 'usa', 'eur', 'jpn'],
   // also the ones the shelf, the quit combo (padwatch COMBOS / Dolphin's Hotkeys.ini) and the Home menu read: a value none of
   // them knows lit no choice in Settings and, for the combo, armed L3+R3 for the pad while Dolphin got no hotkey at all
-  buttons: ['auto', 'xbox', 'ps', 'nintendo'], quitComboKeys: ['l3+r3', 'lb+rb+start', 'back+b', 'start+back'], performance: ['auto', 'high', 'balanced', 'low'], background: ['blur', 'art'], homeLayout: ['side', 'center'], layoutMode: ['shelf3d', 'platform-hub', 'recomp-hub'], forkTheme: ['padrao', 'console'] }; // [FORK] layoutMode
+  buttons: ['auto', 'xbox', 'ps', 'nintendo'], quitComboKeys: ['l3+r3', 'lb+rb+start', 'back+b', 'start+back'], performance: ['auto', 'high', 'balanced', 'low'], background: ['blur', 'art'], homeLayout: ['side', 'center'], layoutMode: ['shelf3d', 'platform-hub', 'recomp-hub'], forkTheme: ['padrao', 'console'], startMode: ['console', 'desktop'] }; // [FORK] layoutMode
 function sanitize(cfg) {
   if (!isObj(cfg) || !isObj(cfg.ui)) return cfg;
   const ui = cfg.ui, d = defaults().ui;

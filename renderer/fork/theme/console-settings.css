@@ -1,0 +1,379 @@
+/* [FORK] Configurações do Modo Console · Arquitetura PlayStation 5 (console-settings.css)
+   Carregado sob demanda pelo manager.js (0 KB na abertura).
+   Padrão visual Orbitals: carvão escuro, seleção creme (#f5efe6 / #141418), anel branco 2px, pesos 400/500/600. */
+
+.fkcs-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--fk-z-modal, 1200);
+  background: rgba(10, 10, 14, 0.96);
+  display: flex;
+  flex-direction: column;
+  color: #f5efe6;
+  font-family: inherit;
+}
+
+.fkcs-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 18% 0%, rgba(245, 239, 230, 0.05), transparent 52%), #0e0e13;
+}
+
+/* Header */
+.fkcs-head {
+  flex-shrink: 0;
+  padding: 36px clamp(40px, 5vw, 96px) 22px;
+  border-bottom: 1px solid rgba(245, 239, 230, 0.08);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.fkcs-crumb {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9e988e;
+  margin-bottom: 6px;
+}
+
+.fkcs-title {
+  margin: 0;
+  font-size: clamp(26px, 2.2vw, 38px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #f5efe6;
+  line-height: 1.15;
+}
+
+.fkcs-head-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13.5px;
+  color: #9e988e;
+}
+
+.fkcs-ver-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(245, 239, 230, 0.07);
+  border: 1px solid rgba(245, 239, 230, 0.1);
+  color: #dcd4c8;
+  font-weight: 500;
+}
+
+/* Main scroll body */
+.fkcs-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px clamp(40px, 5vw, 96px) 40px;
+}
+
+.fkcs-banner {
+  max-width: 1080px;
+  margin: 0 auto 18px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: rgba(245, 239, 230, 0.09);
+  border: 1px solid rgba(245, 239, 230, 0.18);
+  color: #f5efe6;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+/* Level 1: PS5 Single Vertical Index */
+.fkcs-index {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fkcs-cat {
+  appearance: none;
+  width: 100%;
+  min-height: 76px;
+  padding: 16px 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(245, 239, 230, 0.06);
+  background: #16161f;
+  color: #f5efe6;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
+}
+
+.fkcs-cat-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(245, 239, 230, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #e6dfd5;
+}
+
+.fkcs-cat-ico svg {
+  width: 22px;
+  height: 22px;
+}
+
+.fkcs-cat-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.fkcs-cat-name {
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.fkcs-cat-sub {
+  font-size: 14px;
+  font-weight: 400;
+  color: #9e988e;
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fkcs-cat-chev {
+  font-size: 22px;
+  color: #78736b;
+  flex-shrink: 0;
+}
+
+.fkcs-cat:hover {
+  background: #1e1e29;
+  border-color: rgba(245, 239, 230, 0.14);
+}
+
+.fkcs-cat.fk-pad-focus,
+.fkcs-cat:focus-visible {
+  background: #f5efe6;
+  color: #141418;
+  border-color: #f5efe6;
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.fkcs-cat.fk-pad-focus .fkcs-cat-ico,
+.fkcs-cat:focus-visible .fkcs-cat-ico {
+  background: rgba(20, 20, 24, 0.1);
+  color: #141418;
+}
+
+.fkcs-cat.fk-pad-focus .fkcs-cat-sub,
+.fkcs-cat:focus-visible .fkcs-cat-sub,
+.fkcs-cat.fk-pad-focus .fkcs-cat-chev,
+.fkcs-cat:focus-visible .fkcs-cat-chev {
+  color: rgba(20, 20, 24, 0.72);
+}
+
+/* Level 2: PS5 Drill-Down Detail View (List + Contextual Help Card) */
+.fkcs-detail-grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 28px;
+  align-items: start;
+}
+
+.fkcs-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fkcs-sec-label {
+  margin: 18px 4px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #9e988e;
+}
+
+.fkcs-sec-label:first-child {
+  margin-top: 0;
+}
+
+.fkcs-row {
+  appearance: none;
+  width: 100%;
+  min-height: 68px;
+  padding: 14px 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(245, 239, 230, 0.06);
+  background: #16161f;
+  color: #f5efe6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.fkcs-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.fkcs-row-title {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.fkcs-row-sub {
+  font-size: 13.5px;
+  font-weight: 400;
+  color: #9e988e;
+  margin-top: 2px;
+}
+
+.fkcs-val-pill {
+  flex-shrink: 0;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(245, 239, 230, 0.09);
+  color: #f5efe6;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.fkcs-val-pill.is-on {
+  background: rgba(245, 239, 230, 0.18);
+  color: #f5efe6;
+  font-weight: 600;
+}
+
+.fkcs-row:hover {
+  background: #1f1f2b;
+  border-color: rgba(245, 239, 230, 0.14);
+}
+
+.fkcs-row.fk-pad-focus,
+.fkcs-row:focus-visible {
+  background: #f5efe6;
+  color: #141418;
+  border-color: #f5efe6;
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.fkcs-row.fk-pad-focus .fkcs-row-sub,
+.fkcs-row:focus-visible .fkcs-row-sub {
+  color: rgba(20, 20, 24, 0.72);
+}
+
+.fkcs-row.fk-pad-focus .fkcs-val-pill,
+.fkcs-row:focus-visible .fkcs-val-pill {
+  background: #141418;
+  color: #f5efe6;
+}
+
+/* Right Help Card */
+.fkcs-help {
+  position: sticky;
+  top: 0;
+  padding: 24px 26px;
+  border-radius: 16px;
+  background: #14141c;
+  border: 1px solid rgba(245, 239, 230, 0.08);
+}
+
+.fkcs-help h3 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #f5efe6;
+}
+
+.fkcs-help p {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: #b8b2a8;
+}
+
+/* Footer Command Bar */
+.fkcs-foot {
+  flex-shrink: 0;
+  padding: 14px clamp(40px, 5vw, 96px);
+  border-top: 1px solid rgba(245, 239, 230, 0.08);
+  background: #0b0b10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13.5px;
+  color: #b8b2a8;
+}
+
+.fkcs-hints {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.fkcs-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fkcs-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(245, 239, 230, 0.12);
+  color: #f5efe6;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fkcs-key.k-a { background: #22c55e; color: #052e16; }
+.fkcs-key.k-b { background: #ef4444; color: #450a0a; }
+
+@media (max-width: 1020px) {
+  .fkcs-detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .fkcs-help {
+    position: static;
+  }
+}
+
+body.perf-low .fkcs-cat,
+body.perf-low .fkcs-row,
+body.perf-handheld .fkcs-cat,
+body.perf-handheld .fkcs-row,
+body.reduce-motion .fkcs-cat,
+body.reduce-motion .fkcs-row {
+  transition: none !important;
+}

@@ -95,6 +95,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     const cb = snap.consoleBoot || {};
     const cfg = (bridge() && bridge().getConfig && bridge().getConfig()) || {};
     const ui = cfg.ui || {};
+    const startMode = ui.startMode === 'desktop' ? 'desktop' : 'console';
     return `
       <div class="fkds-sec">
         <div class="fkds-sec-head">
@@ -104,6 +105,16 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           </div>
         </div>
         <div class="fkds-card">
+          <div class="fkds-row">
+            <div class="fkds-row-main">
+              <div class="fkds-row-title">Abrir o Orbitals em</div>
+              <div class="fkds-row-sub">Define se o aplicativo abre em <b>Modo Console</b> (tela cheia para controle) ou <b>Modo Desktop</b> (janela para mouse e teclado).</div>
+            </div>
+            <div class="fkds-row-acts" style="gap:6px">
+              <button type="button" class="fkds-btn${startMode === 'console' ? ' primary' : ''}" data-ds-startmode="console">Modo Console</button>
+              <button type="button" class="fkds-btn${startMode === 'desktop' ? ' primary' : ''}" data-ds-startmode="desktop">Modo Desktop</button>
+            </div>
+          </div>
           <div class="fkds-row">
             <div class="fkds-row-main">
               <div class="fkds-row-title">Modo Console (tela cheia para TV e controle)</div>
@@ -595,6 +606,17 @@ window.FORK_DESKTOP_SETTINGS = (() => {
         } finally {
           render();
         }
+      });
+    });
+
+    hostEl.querySelectorAll('[data-ds-startmode]').forEach(b => {
+      b.addEventListener('click', () => {
+        const next = b.dataset.dsStartmode === 'desktop' ? 'desktop' : 'console';
+        if (bridge() && bridge().saveStartMode) bridge().saveStartMode(next);
+        statusMsg = next === 'desktop'
+          ? 'Na próxima abertura, o Orbitals vai iniciar em Modo Desktop.'
+          : 'Na próxima abertura, o Orbitals vai iniciar em Modo Console.';
+        render();
       });
     });
 

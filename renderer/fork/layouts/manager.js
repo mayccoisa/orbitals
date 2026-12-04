@@ -672,6 +672,10 @@ window.FORK_HUB = (() => {
         bridge().openDetails(game, realShelf);
       },
       openSettings: opts => {
+        if (activeTheme === 'console' && !(opts && (opts.forceUpstream || opts.page)) && window.FORK_CONSOLE_SETTINGS && window.FORK_CONSOLE_SETTINGS.open) {
+          window.FORK_CONSOLE_SETTINGS.open(opts || {});
+          return;
+        }
         if (!bridge()) return;
         closeVisualOnly();
         bridge().openSettings(opts);
@@ -1203,7 +1207,8 @@ window.FORK_HUB = (() => {
     'fork/theme/console-mods.css',
     'fork/theme/console-store.css',
     'fork/theme/console-captures.css',
-    'fork/theme/console-saves.css'
+    'fork/theme/console-saves.css',
+    'fork/theme/console-settings.css'
   ];
   const CONSOLE_JS = [
     'fork/theme/focus-engine.js',
@@ -1225,6 +1230,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-news.js',
     'fork/theme/console-store.js',
     'fork/theme/console-launch.js',
+    'fork/theme/console-settings.js',
     'fork/accounts/accounts-ui.js',
     'fork/theme/console.js'
   ];
@@ -1416,6 +1422,35 @@ window.FORK_HUB = (() => {
     return !(c && c.ui && c.ui.lib3d === false);
   }
 
+  // [FORK] Fechar no Modo Console: pergunta se quer ir para o Modo Desktop ou encerrar o Orbitals por completo
+  function confirmQuit() {
+    if (!window.FORK_MODAL) {
+      if (window.boxshelf && window.boxshelf.quit) window.boxshelf.quit('Fechar Orbitals');
+      return null;
+    }
+    const back = window.FORK_MODAL.open({
+      className: 'fk-mode-confirm',
+      ariaLabel: 'Fechar o Orbitals?',
+      html: `<div class="fk-mc"><h2>O que você quer fazer?</h2>
+        <p>Você pode ir para o <b>Modo Desktop</b> (janela com a barra do Windows) ou <b>encerrar o Orbitals</b> por completo.</p>
+        <div class="fk-mc-actions">
+          <button type="button" class="fk-btn" data-mq="cancel">Cancelar</button>
+          <button type="button" class="fk-btn primary" data-mq="desktop">Ir para o Modo Desktop</button>
+          <button type="button" class="fk-btn" data-mq="quit" style="border-color:rgba(248,113,113,0.45);color:#fca5a5">Encerrar o Orbitals</button>
+        </div></div>`
+    });
+    back.querySelector('[data-mq="cancel"]').addEventListener('click', () => back._fkClose());
+    back.querySelector('[data-mq="desktop"]').addEventListener('click', () => { back._fkClose(); setTheme('padrao'); });
+    back.querySelector('[data-mq="quit"]').addEventListener('click', () => {
+      back._fkClose();
+      if (window.boxshelf && window.boxshelf.quit) window.boxshelf.quit('Encerrar escolhido pelo usuário');
+    });
+    padRearm = true;
+    modalKeyShieldUntil = Math.max(modalKeyShieldUntil, performance.now() + 300);
+    setPadFocus(back, back.querySelector('[data-mq="desktop"]'));
+    return back;
+  }
+
   // Modo Desktop pelo Guia (dono, 01/12/2026): pede confirmação antes. Confirmado, o Orbitals sai da tela cheia e o Windows
   // volta com a Área de Trabalho e a barra de tarefas (fork:mode:window abre o Explorer, se o Iniciar como console o deixou fechado)
   function confirmDesktop() {
@@ -1561,6 +1596,7 @@ window.FORK_HUB = (() => {
     setTheme,
     preloadConsole,
     toggleTheme: () => (activeTheme === 'console' ? confirmDesktop() : setTheme('console')),
+    confirmQuit,
     openProfile,
     openLayoutSwitcher,
     openGuide,

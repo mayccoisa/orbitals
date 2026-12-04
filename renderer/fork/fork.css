@@ -4615,25 +4615,26 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
 
 
 /* ==========================================================================
-   Steam Big Picture / SteamOS Settings Theme (#bss)
-   Matches SteamOS console settings layout: flat #23262e sidebar with #1a9fff
-   left bar + gradient highlight, #161920 main surface, and crisp #22262e row cards.
+   Orbitals Console Settings Theme (#bss)
+   Segue o padrão visual Orbitals: carvão escuro (#0e0e13 / #181820), seleção
+   creme (#f5efe6 / #141418), anel de foco branco 2px, pesos 400/500/600 e
+   cartões arredondados (14–16px) com pílulas, sem barra lateral azul.
    ========================================================================== */
 #bss {
-  --acc: #1a9fff;
-  --acc2: #66c0f4;
-  --ink: #f3f6fa;
-  --ink2: #e3e7ef;
-  --dim: #9aa3b2;
-  --faint: #6c7584;
-  --line: rgba(255, 255, 255, 0.06);
-  --hl: linear-gradient(90deg, rgba(26, 159, 255, 0.22), rgba(26, 159, 255, 0.06));
-  --hlRing: inset 0 0 0 2px #1a9fff;
-  --hlGlow: 0 6px 20px -8px rgba(26, 159, 255, 0.45);
+  --acc: #f5efe6;
+  --acc2: #dcd4c8;
+  --ink: #f5efe6;
+  --ink2: #e6dfd5;
+  --dim: #a8a298;
+  --faint: #78736b;
+  --line: rgba(245, 239, 230, 0.08);
+  --hl: rgba(245, 239, 230, 0.08);
+  --hlRing: inset 0 0 0 2px #ffffff;
+  --hlGlow: none;
 }
 
 #bss .bss-bg {
-  background: #161920 !important;
+  background: #0e0e13 !important;
 }
 #bss .bss-bg::before,
 #bss .bss-bg::after {
@@ -4641,177 +4642,197 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
 }
 
 #bss .bss-root {
-  grid-template-columns: 356px 1fr 410px;
+  grid-template-columns: 336px 1fr 390px;
 }
 #bss .bss-root.narrow {
-  grid-template-columns: 320px 1fr 350px;
+  grid-template-columns: 300px 1fr 340px;
 }
 #bss .bss-root.cpage {
-  grid-template-columns: 356px 1fr !important;
+  grid-template-columns: 336px 1fr !important;
 }
 
-/* Left Sidebar — SteamOS style */
+/* Left Sidebar — Orbitals Console style */
 #bss .bss-side {
-  padding: 28px 0 110px 0 !important;
-  gap: 2px !important;
-  background: #23262e !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
+  padding: 26px 14px 110px 14px !important;
+  gap: 4px !important;
+  background: #13131a !important;
+  border-right: 1px solid rgba(245, 239, 230, 0.08) !important;
 }
 #bss .bss-brand {
-  margin: 0 24px 14px 28px !important;
-  font-size: 13px !important;
+  margin: 0 12px 10px 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
   letter-spacing: 0.16em !important;
-  color: #8b94a4 !important;
+  color: #9e988e !important;
 }
 #bss .bss-search {
-  margin: 0 18px 14px 18px !important;
-  height: 46px !important;
-  border-radius: 6px !important;
-  background: #181b21 !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07) !important;
-  font-size: 17px !important;
+  margin: 0 6px 14px 6px !important;
+  height: 44px !important;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  background: #1b1b24 !important;
+  color: #f5efe6 !important;
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.12) !important;
+  font-size: 15.5px !important;
 }
 #bss .bss-grp.bss-sep {
   height: 1px;
-  margin: 10px 24px !important;
-  background: rgba(255, 255, 255, 0.08);
+  margin: 10px 12px !important;
+  background: rgba(245, 239, 230, 0.08);
   padding: 0;
   font-size: 0;
 }
 #bss .bss-nav {
   margin: 0 !important;
-  height: 52px !important;
-  padding: 0 24px 0 28px !important;
-  border-radius: 0 !important;
-  font-size: 19.5px !important;
+  height: 48px !important;
+  padding: 0 16px !important;
+  border-radius: 14px !important;
+  font-size: 16.5px !important;
   font-weight: 500 !important;
-  color: #b8c0cc !important;
-  gap: 16px !important;
+  color: #b8b2a8 !important;
+  gap: 14px !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 #bss .bss-nav svg {
-  width: 22px !important;
-  height: 22px !important;
+  width: 20px !important;
+  height: 20px !important;
   opacity: 0.85;
 }
 #bss .bss-nav:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: #ffffff !important;
+  background: rgba(245, 239, 230, 0.06);
+  color: #f5efe6 !important;
 }
 #bss .bss-nav.on {
-  color: #ffffff !important;
+  color: #f5efe6 !important;
   font-weight: 600 !important;
-  background: linear-gradient(90deg, rgba(26, 159, 255, 0.34) 0%, rgba(26, 159, 255, 0.08) 78%, rgba(26, 159, 255, 0) 100%) !important;
+  background: rgba(245, 239, 230, 0.11) !important;
 }
 #bss .bss-nav.on::before {
-  left: 0 !important;
-  top: 0 !important;
-  bottom: 0 !important;
-  width: 4px !important;
-  border-radius: 0 !important;
-  background: #1a9fff !important;
+  display: none !important;
 }
 #bss .bss-nav.cur {
-  color: #ffffff !important;
+  color: #141418 !important;
   font-weight: 600 !important;
-  background: linear-gradient(90deg, rgba(26, 159, 255, 0.48) 0%, rgba(26, 159, 255, 0.14) 85%, rgba(26, 159, 255, 0.02) 100%) !important;
-  box-shadow: inset 4px 0 0 #66c0f4 !important;
+  background: #f5efe6 !important;
+  box-shadow: none !important;
+  outline: 2px solid #ffffff !important;
+  outline-offset: 2px !important;
+}
+#bss .bss-nav.cur svg {
+  opacity: 1;
 }
 #bss .bss-ver {
-  margin: auto 24px 0 28px !important;
-  font-size: 13.5px !important;
-  color: #7b8494 !important;
+  margin: auto 12px 0 14px !important;
+  font-size: 13px !important;
+  color: #78736b !important;
 }
 
-/* Main Page & SteamOS Rectangular Setting Cards */
+/* Main Page & Orbitals Setting Cards */
 #bss .bss-page {
-  padding: 38px 48px 116px 52px !important;
+  padding: 36px 44px 116px 48px !important;
 }
 #bss .bss-crumb:empty {
   display: none;
 }
 #bss .bss-title {
-  font-size: 34px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.01em !important;
+  font-size: 30px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em !important;
   margin: 0 0 6px 0 !important;
-  color: #ffffff !important;
+  color: #f5efe6 !important;
 }
 #bss .bss-lead {
-  font-size: 16.5px !important;
-  color: #8f98a6 !important;
+  font-size: 15.5px !important;
+  font-weight: 400 !important;
+  color: #9e988e !important;
 }
 #bss .bss-head {
-  margin: 26px 2px 10px 2px !important;
-  font-size: 17.5px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-  color: #dde3ec !important;
+  margin: 26px 4px 10px 4px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase !important;
+  color: #9e988e !important;
 }
 #bss .bss-head::after {
   display: none !important;
 }
 #bss .bss-row {
-  background: #22262e !important;
-  border-radius: 5px !important;
-  margin-bottom: 6px !important;
-  min-height: 70px !important;
-  padding: 12px 22px !important;
+  background: #171720 !important;
+  border: 1px solid rgba(245, 239, 230, 0.06) !important;
+  border-radius: 14px !important;
+  margin-bottom: 8px !important;
+  min-height: 68px !important;
+  padding: 14px 22px !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 #bss .bss-row::after {
   display: none !important;
 }
 #bss .bss-row:hover {
-  background: #282d37 !important;
+  background: #1f1f2b !important;
+  border-color: rgba(245, 239, 230, 0.12) !important;
 }
 #bss .bss-row.cur {
-  background: #2a313d !important;
+  background: #232330 !important;
+  border-color: rgba(245, 239, 230, 0.2) !important;
 }
 #bss .bss-row .nm {
-  font-size: 20.5px !important;
-  font-weight: 500 !important;
-  color: #eef2f7 !important;
-}
-#bss .bss-row .sub {
-  font-size: 14.5px !important;
-  color: #8f98a6 !important;
-}
-#bss .bss-hl {
-  border-radius: 5px !important;
-  background: rgba(26, 159, 255, 0.1) !important;
-  box-shadow: inset 0 0 0 2px #1a9fff !important;
-}
-
-/* Right-side SteamOS Control Buttons & Dropdowns */
-#bss .bss-val .vt:not(:empty),
-#bss .bss-val .txt {
-  background: #363c47;
-  padding: 8px 18px;
-  border-radius: 4px;
-  color: #e8ecf2 !important;
   font-size: 17.5px !important;
   font-weight: 500 !important;
+  color: #f5efe6 !important;
+}
+#bss .bss-row .sub {
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  color: #9e988e !important;
+}
+#bss .bss-hl {
+  border-radius: 14px !important;
+  background: rgba(245, 239, 230, 0.06) !important;
+  box-shadow: inset 0 0 0 2px #ffffff !important;
+}
+
+/* Right-side Value Pills & Controls */
+#bss .bss-val .vt:not(:empty),
+#bss .bss-val .txt {
+  background: rgba(245, 239, 230, 0.09);
+  padding: 7px 16px;
+  border-radius: 999px;
+  color: #f5efe6 !important;
+  font-size: 14.5px !important;
+  font-weight: 500 !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 #bss .bss-row.cur .bss-val .vt:not(:empty),
 #bss .bss-row.cur .bss-val .txt {
-  background: #424957;
-  color: #ffffff !important;
+  background: #f5efe6;
+  color: #141418 !important;
+  font-weight: 600 !important;
 }
 #bss .bss-info {
-  padding: 122px 44px 120px 12px !important;
+  padding: 112px 40px 116px 10px !important;
 }
 #bss .bss-card {
-  border-radius: 8px !important;
-  background: #1e222a !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06) !important;
+  border-radius: 16px !important;
+  background: #15151d !important;
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.08) !important;
   padding: 24px 26px !important;
 }
 #bss .bss-card h3 {
-  font-size: 23px !important;
+  font-size: 20px !important;
+  font-weight: 600 !important;
+  color: #f5efe6 !important;
 }
 #bss .bss-card p {
-  font-size: 17px !important;
-  color: #b4bcc9 !important;
+  font-size: 15px !important;
+  font-weight: 400 !important;
+  line-height: 1.55 !important;
+  color: #b8b2a8 !important;
+}
+#bss .bss-foot {
+  background: rgba(14, 14, 19, 0.94) !important;
+  border-top: 1px solid rgba(245, 239, 230, 0.08) !important;
 }
 
 /* Settings sidebar back button & Recomp Hub native Platforms grid */
@@ -4820,7 +4841,7 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 22px 14px;
+  padding: 0 8px 12px;
 }
 #bss .bss-brand-row .bss-brand {
   padding: 0 !important;
@@ -4828,21 +4849,21 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
 }
 #bss .bss-back-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #2f3540;
-  color: #e8ecf2;
+  border: 1px solid rgba(245, 239, 230, 0.14);
+  background: rgba(245, 239, 230, 0.08);
+  color: #f5efe6;
   font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 #bss .bss-back-btn:hover {
-  background: #1a9fff;
-  border-color: #1a9fff;
-  color: #ffffff;
+  background: #f5efe6;
+  border-color: #f5efe6;
+  color: #141418;
 }
 
 .rc-plat-grid {
