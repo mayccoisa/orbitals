@@ -20,11 +20,13 @@
   const collator = typeof Intl !== 'undefined' ? new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }) : null;
   const byName = (a, b) => (collator ? collator.compare(String(a || ''), String(b || '')) : String(a || '').localeCompare(String(b || '')));
 
+  // [FORK] CONSOLE-AJUSTES 4: capa do tile sem ícone do .exe e sem fundo escolhido (default-covers.js)
+  const coverOf = (g, ctx) => (root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.coverOf(g, ctx) : realArtOf(g));
   function realArtOf(g) {
     if (!g) return '';
     if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.realArtOf) return root.FORK_LAZY_COVERS.realArtOf(g) || '';
     const a = g.art || {}, inf = g.info || {};
-    return a.front || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || a.icon || '';
+    return (a.madeFromIcon ? '' : a.front) || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || ''; // [FORK] ícone do .exe nunca é capa (CONSOLE-AJUSTES 4)
   }
 
   function flattenShelves(shelves) {
@@ -150,10 +152,10 @@
       const sh = e.shelf;
       const h = fmtHours(stats[g.id] && stats[g.id].totalSec);
       const logo = platLogoOf(sh, g);
-      const cov = realArtOf(g);
+      const cov = coverOf(g);
       return `<button type="button" class="fkl-tile" data-sgi="${i}" data-fx data-fx-group="search-results" data-fx-id="sres-${esc(g.id)}"
         data-fx-hints="ok:Abrir jogo;lb:Teclado;back:Fechar" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
-        <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
+        <span class="fkl-cover">${root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span>
       </button>`;
@@ -176,7 +178,7 @@
           const box = el.querySelector('.fkl-cover');
           if (!box || box.querySelector('.fkl-cover-img')) return;
           const entry = st && st.results[Number(el.getAttribute('data-sgi'))];
-          const url = entry && entry.game ? ctx.getCoverUrl(entry.game) : '';
+          const url = entry && entry.game && entry.game.kind !== 'steam' ? coverOf(entry.game, ctx) : ''; // [FORK] PC sem capa: nunca o ícone do .exe
           if (url) box.insertAdjacentHTML('afterbegin', `<img class="fkl-cover-img" src="${esc(url)}" alt="" decoding="async" onerror="this.remove()">`);
         };
         if (typeof IntersectionObserver === 'undefined') need.forEach(fill);

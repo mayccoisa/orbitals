@@ -28,6 +28,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const TESTES_CONHECIDOS = [
   /system-guide & padwatch: .*suspends\/resumes game process cleanly/,
   /real process lifecycle: .*pauses via gameDir NtSuspendProcess/,
+  // 04/12/2026, marcadas com aval do dono: as 6 do quit-desktop falham igual na main 1.21.2 limpa (o teste chama
+  // compileShellHostExeAsync e ensureDesktopBeforeQuit, que o módulo de sair não tem mais). Teste desatualizado.
+  /quit-desktop: /,
 ];
 
 const resumo = [];

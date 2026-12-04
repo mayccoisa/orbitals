@@ -237,7 +237,9 @@
     return { description: String(i.overview || i.description || i.summary || i.desc || (rc && rc.blurb) || '').trim(), genres: list(i.genres).length ? list(i.genres) : list(rc && rc.genres), tags: list(i.tags), facts: facts.filter(x => x[1]) };
   }
 
-  const heroOf = (ctx, g) => (g.art && (g.art.hero || g.art.front)) || (g.info && (g.info.bg || (g.info.shots && g.info.shots[0]))) || (ctx.getCoverUrl ? ctx.getCoverUrl(g) : '') || '';
+  // [FORK] CONSOLE-AJUSTES 4: fundo do perfil, regra em default-covers.js (backdropOf)
+  const D = () => root.FORK_DEFAULT_COVERS || null;
+  const heroOf = (ctx, g) => (D() ? D().backdropOf(g, ctx) : '');
   const platName = sh => (sh && (sh.name || sh.title || sh.id)) || '';
 
   const once = (key, fn) => {
@@ -282,9 +284,9 @@
       (g.info || {}).dev ? `<span class="fkg-meta-part">${esc((g.info || {}).dev)}</span>` : '',
       (g.info || {}).year ? `<span class="fkg-meta-part">${ico('calendar')}${esc((g.info || {}).year)}</span>` : ''
     ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
-    const tabs = TABS.map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}" data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;y:Favoritar;back:Fechar">${ico(t.icon)}<span>${t.label}</span></button>`).join('');
+    const tabs = TABS.map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}" data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;y:Favoritar;x:Opções;back:Fechar">${ico(t.icon)}<span>${t.label}</span></button>`).join('');
     return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
-      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts" style="display:flex;align-items:center;gap:10px;flex-shrink:0"><button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'};lbrb:Trocar de aba;back:Fechar">${ico('star')}<span>${fav ? 'Favorito' : 'Favoritar'}</span></button><button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:Jogar;y:Favoritar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button></div></header>
+      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts" style="display:flex;align-items:center;gap:10px;flex-shrink:0"><button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'};lbrb:Trocar de aba;back:Fechar">${ico('star')}<span>${fav ? 'Favorito' : 'Favoritar'}</span></button>${gmenu() ? gmenu().buttonHtml() : ''}<button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:Jogar;y:Favoritar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button></div></header>
       <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="Seções do jogo">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="lb">LB</span>'}${tabs}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="rb">RB</span>'}</nav></div>
       <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
     </div>`;
@@ -554,6 +556,10 @@
     st.el.querySelector('.fkg-scroll').scrollTop = 0;
   }
 
+  // X ou o botão Opções: status, nome e capa (console-game-menu.js, CONSOLE-AJUSTES-PLAN ajuste 1)
+  const gmenu = () => root.FORK_CONSOLE_GAME_MENU || null;
+  const openMenu = () => gmenu() && gmenu().openFor(st);
+
   function play() {
     if (!st) return;
     const { game, shelf, ctx } = st;
@@ -572,13 +578,15 @@
     if (act === 'lb' || act === 'rb' || act === 'lt' || act === 'rt') { setTab(cycleTab(st.tab, (act === 'rb' || act === 'rt') ? 1 : -1)); return true; }
     if (act === 'back') { close(); return true; }
     if (act === 'y') { toggleFav(); return true; }
-    if (act === 'x' || act === 'view') return true;
+    if (act === 'x') { openMenu(); return true; }
+    if (act === 'view') return true;
     return false;
   }
 
   function open(game, shelf, ctx, engine, mountEl, initialTab) {
     if (!game || !engine || !mountEl) return false;
     if (st) close(true);
+    if (gmenu()) gmenu().close(true);
     const el = root.document.createElement('section');
     el.className = 'fkg';
     el.setAttribute('role', 'dialog');
@@ -602,6 +610,7 @@
     el.addEventListener('click', e => {
       if (e.target && e.target.closest && e.target.closest('[data-play]')) play();
       else if (e.target && e.target.closest && e.target.closest('[data-fav]')) toggleFav();
+      else if (e.target && e.target.closest && e.target.closest('[data-gmenu]')) openMenu();
     });
     el.querySelectorAll('[data-gtab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-gtab'))));
     mountEl.appendChild(el);
@@ -619,6 +628,7 @@
   function close(silent) {
     if (!st) return;
     if (lb) closeLightbox(true);
+    if (gmenu()) gmenu().close(true);
     if (root.FORK_CONSOLE_MANUAL && root.FORK_CONSOLE_MANUAL.disposeOwner) {
       root.FORK_CONSOLE_MANUAL.disposeOwner(st);
     }
@@ -629,10 +639,13 @@
     engine.popLayer(el);
     el.remove();
     if (opener && opener.isConnected) engine.focus(opener, 'restore');
+    if (!silent && gmenu()) gmenu().profileClosed(); // [FORK] arte escolhida no perfil aparece na grade ao fechar
     if (!silent && ctx.playSfx) ctx.playSfx('back');
   }
 
-  const api = { open, close, onAction, cycleTab, findVaultEntry, gameInfo, filterAndSortAchievements, buildSessionChart, TABS, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null) };
+  // [FORK] CONSOLE-AJUSTES 4: arte nova troca com o perfil aberto (default-covers.js)
+  const refreshArt = () => !!(D() && D().refreshProfileArt(st, heroOf, cssUrl));
+  const api = { open, close, onAction, refreshArt, cycleTab, findVaultEntry, gameInfo, filterAndSortAchievements, buildSessionChart, TABS, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_GAME = api;
 })(typeof window !== 'undefined' ? window : globalThis);

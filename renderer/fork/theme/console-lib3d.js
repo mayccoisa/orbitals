@@ -15,7 +15,7 @@
     st.id = 'fkLib3dCss';
     st.textContent = `
 .fkl-flow { position: relative; height: calc(600 * var(--fkc-u)); margin-top: calc(16 * var(--fkc-u)); perspective: calc(1500 * var(--fkc-u)); overflow: hidden; }
-.fkc .fkl-flow.fx-focus, .fkc .fkl-flow:focus { outline: none; }
+.fkc .fkl-flow.fx-focus, .fkc .fkl-flow:focus, .fkc .fkl-flow[data-fx].fx-focus:focus, .fkc .fkl-flow:focus-visible { outline: none; }
 .fkl-flow-stage { position: absolute; inset: 0 0 calc(120 * var(--fkc-u)); transform-style: preserve-3d; }
 .fkl-case { position: absolute; left: 50%; top: calc(24 * var(--fkc-u)); width: calc(300 * var(--fkc-u)); aspect-ratio: 3 / 4; cursor: pointer; transform-style: preserve-3d;
   transition: transform .24s ease, filter .24s ease; filter: brightness(.58); }
@@ -27,7 +27,6 @@
 .fkl-flow-cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--fkc-u)); text-align: center; }
 .fkl-flow-t { font-size: var(--fkc-h3); font-weight: 600; color: var(--fkc-ink); }
 .fkl-flow-m { font-size: var(--fkc-body); color: var(--fkc-ink-2); }
-.fkl-flow.fx-focus .fkl-case.is-front .fkl-case-front, .fkl-flow:focus-visible .fkl-case.is-front .fkl-case-front { outline: 4px solid #fff; outline-offset: 4px; }
 body.reduce-motion .fkl-case { transition: none; }`;
     document.head.appendChild(st);
   }
@@ -57,11 +56,11 @@ body.reduce-motion .fkl-case { transition: none; }`;
       let el = have.get(k);
       if (!el) {
         const g = st.games[k];
-        const cov = (st.ctx.getCoverUrl && st.ctx.getCoverUrl(g)) || h.realArtOf(g);
+        const cov = root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.coverOf(g, st.ctx) : g.kind === 'steam' ? h.realArtOf(g) : ((st.ctx.getCoverUrl && st.ctx.getCoverUrl(g)) || h.realArtOf(g)); // [FORK] ícone do .exe e fundo escolhido nunca são capa
         el = document.createElement('div');
         el.className = 'fkl-case';
         el.setAttribute('data-fi', String(k));
-        el.innerHTML = `<span class="fkl-case-front"><span class="fkl-case-fb">${esc(g.title)}</span>${cov ? `<img src="${esc(cov)}" alt="" decoding="async" onerror="this.remove()">` : ''}</span><span class="fkl-case-spine"></span>`;
+        el.innerHTML = `<span class="fkl-case-front">${root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) /* [FORK] CONSOLE-AJUSTES 4: capa padrão no 3D */ : `<span class="fkl-case-fb">${esc(g.title)}</span>`}${cov ? `<img src="${esc(cov)}" alt="" decoding="async" onerror="this.remove()">` : ''}</span><span class="fkl-case-spine"></span>`;
         el.addEventListener('click', () => { const fi = Number(el.getAttribute('data-fi')); if (fi === st.flowIdx) h.openGame(fi); else go(st, fi); });
         stage.appendChild(el);
       }

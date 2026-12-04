@@ -51,6 +51,8 @@ const { createFreezeTracker } = require('./freeze-tracker');
 const { createLifecycleTrace } = require('./lifecycle-trace');
 const { createVideoRecorder } = require('./video-recorder');
 const { createAutoArt, createSteamGate } = require('./auto-art');
+const { createNewsReader } = require('./news-reader');
+const { createImageSearch, gameArtFile } = require('./image-search');
 const { createStartupFocusGuard } = require('./startup-focus');
 const { createBootCoordinator } = require('./boot-coordinator');
 const { isSameOrInside, dangerousRootReason } = require('./util/safe-path');
@@ -135,6 +137,8 @@ function trackManager(name, obj) {
 }
 let lifecycle = null;     // how the session started/ended, quit timing, global errors, quit watchdog
 let videoRecorder = null;
+let imageSearch = null;   // busca de imagens pelo nome do jogo (image-search.js, CONSOLE-AJUSTES D10)
+let newsReader = null;     // matéria completa das Notícias (news-reader.js)
 let autoArt = null;        // capas automáticas de PC (auto-art.js)
 let sessionCaptures = { count: 0, files: new Set(), lastThumb: '', thumbs: [] };
 let sessionActive = false;
@@ -604,6 +608,7 @@ function extraRoots() {
   if (coverDir) out.push(coverDir);
   if (achSoundsDir) out.push(achSoundsDir);
   if (news.imageDir()) out.push(news.imageDir());
+  if (newsReader && newsReader.dir) out.push(newsReader.dir);
   if (collections) out.push(collections.artDir);
   if (gameManuals && gameManuals.dir) out.push(gameManuals.dir);
   if (autoArt && autoArt.dir) out.push(autoArt.dir);
@@ -665,6 +670,9 @@ const recompShelfEntries = (existing = []) => {
 const recompCover = id => (recomp ? recomp.coverFor(id) : null);
 // capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
 const autoCover = id => (autoArt ? autoArt.coverFor(id) : null);
+// [FORK] CONSOLE-AJUSTES 4: ícone ou fundo escolhido na busca de imagens (<userData>/fork-game-art), jogo a jogo no buildLibrary
+let artDataDir = null;
+const gameArt = (id, kind) => gameArtFile(artDataDir, id, kind);
 const localGamesCount = () => (localLib ? localLib.gamesCount() : 0);
 const guideConfig = () => (guide ? guide.getConfig() : {});
 
@@ -933,6 +941,12 @@ function registerIpc() {
   });
 
   // news
+  // busca de imagens: só a pedido da pessoa; a escolha volta por id de resultado, nunca URL nem caminho
+  const imgOff = { ok: false, error: 'Busca de imagens indisponível.' };
+  handle('fork:imgsearch:search', o => (imageSearch ? imageSearch.search(String(obj(o).id || '').slice(0, 300), String(obj(o).term || '').slice(0, 200), String(obj(o).kind || '')) : imgOff));
+  handle('fork:imgsearch:page', o => (imageSearch ? imageSearch.page(Math.max(0, Math.min(5, Math.floor(+obj(o).page || 0)))) : imgOff));
+  handle('fork:imgsearch:choose', o => (imageSearch ? imageSearch.choose(String(obj(o).id || '').slice(0, 40)) : imgOff));
+  handle('fork:news:article', o => (newsReader ? newsReader.read(String(obj(o).id || '').slice(0, 600)) : { ok: false, reason: 'off', error: 'Leitura indisponível.' }));
   handle('fork:news:get', o => {
     const cfg = deps.getCfg();
     return news.getNews({ force: !!obj(o).force, shelves: lastShelves, activityStats: activity.allGamesStats(), favorites: (cfg && cfg.ui && cfg.ui.favorites) || [] });
@@ -1801,6 +1815,11 @@ function init(d) {
   achSoundsDir = path.join(dataDir, 'achievement-sounds');
   platformMeta.init(dataDir);
   news.init({ userDataDir: dataDir, log: d.log, fileUrl: d.fileUrl });
+  // matéria completa dentro do app (CONSOLE-AJUSTES-PLAN 2b): imagens numa pasta temporária, limpa agora e ao sair
+  newsReader = createNewsReader({ dataDir, lookupUrl: news.urlOf, localizeImage: news.localizeImage, readCapped: news.readCapped, strip: news.stripMarkup, log: d.log });
+  newsReader.clear().catch(e => d.log('[fork:news-reader] limpeza inicial:', e.message));
+  artDataDir = dataDir;
+  imageSearch = d.setCoverFile ? createImageSearch({ dataDir, log: d.log, saveCover: d.setCoverFile, onArt: d.gameArtChanged }) : null;
   saveVault.init({ userDataDir: dataDir, log: d.log });
   collections = createCollectionsManager({
     dataDir,
@@ -2296,6 +2315,7 @@ function quitStep(name, fn) {
   try { fn(); return true; } catch (e) { logf(name, 'failed:', e.message); return false; }
 }
 function stop() {
+  if (newsReader) newsReader.clear().catch(e => logf('news-reader ao sair:', e.message));
   quitStep('stop.bootCoord', () => { if (bootCoord) bootCoord.dispose(); });
   quitStep('stop.achievements', () => { if (achievements) achievements.stop(); });
   quitStep('stop.autoArt', () => { if (autoArt) autoArt.stop(); });
@@ -2370,6 +2390,7 @@ module.exports = {
   recompCover,
   localFolderCover,
   autoCover,
+  gameArt,
   localGamesCount,
   guideConfig,
   wiimoteShouldWait,

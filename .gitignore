@@ -65,3 +65,4 @@ title.keys
 renderer/models/*.glb
 dev-data/
 dev-dispositivos-data/
+dev-console-ajustes-data/
