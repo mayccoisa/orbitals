@@ -9,11 +9,15 @@ antes. Tudo em português do Brasil.
 
 ## Contexto
 
-O Orbitals (app de jogos no PC e no ROG Ally X) já envia as sessões de jogo ao Worker por `POST /api/device/push`,
-autenticado pela chave do aparelho (`x-device-key`, `pnh_…`, ver `worker/src/dispositivos.js` e `worker/src/push.js`).
+O Orbitals (app de jogos no PC e no ROG Ally X, **v1.21.0 já publicada com as fatias 4 e 6 prontas no app**) já envia
+as sessões de jogo ao Worker por `POST /api/device/push`, autenticado pela chave do aparelho (`x-device-key`, `pnh_…`,
+ver `worker/src/dispositivos.js` e `worker/src/push.js`), e o lado do app já implementa as chamadas para as rotas abaixo.
 Cada sessão já fica em `users/{uid}/games/{jogo}/sessions/{id}` com `device` (nome) e `installId` (id do aparelho).
-O dono quer duas coisas novas, com o **mínimo de dados na nuvem** (só sessões: jogo, início, duração, aparelho;
-nunca capturas, nunca saves por este caminho):
+O dono confirmou todas as decisões em 03/12/2026 (incluindo manter a chave antiga funcionando ao escolher "é este", com
+aviso no Orbitals para desligar o envio do Playnite).
+
+O dono quer três entregas no site/Worker, mantendo o **mínimo de dados na nuvem** (só sessões: jogo, início, duração,
+aparelho; nunca capturas, nunca saves por este caminho):
 
 1. **Entrar no Orbitals sem colar chave**: login opcional dentro do app, por **código curto** (principal) e por
    **e-mail e senha** (alternativa). O aparelho recebe a chave dele no fim.
@@ -94,8 +98,44 @@ chave antiga funcionando e revogar derruba as duas; "aparelho novo" aparece em D
 - **Testes:** não devolve sessão do próprio aparelho; paginação com empate de `recebidaEm`; sessão reenviada não volta
   a aparecer; chave revogada recebe 401 com a mensagem certa; outra conta nunca aparece.
 
+## Parte 3 · Canal de download e atualizações (`orbitals.maykcoisa.com.br/download/latest.json`)
+
+Como o repositório `mayccoisa/meu-hub` é privado, máquinas sem login no GitHub (ex.: ROG Ally) baixam e atualizam o
+Orbitals pelo canal público do site (`https://orbitals.maykcoisa.com.br/download/latest.json`, ver
+`main/fork/auto-updater.js`).
+
+- **Formato exato esperado pelo `auto-updater.js`:**
+  ```json
+  {
+    "versao": "1.21.0",
+    "publicadaEm": "2026-12-03T22:27:00Z",
+    "notas": "Texto das notas da versão",
+    "windows": {
+      "arquivo": "OrbitalsGame-1.21.0-windows.zip",
+      "url": "https://orbitals.maykcoisa.com.br/download/OrbitalsGame-1.21.0-windows.zip",
+      "tamanho": 95800000,
+      "sha256": "4db09cc60035e6b2b649c38f0ceeec6fa61d87f6a1314925245cd32425b03b83"
+    },
+    "fonte": {
+      "arquivo": "OrbitalsGame-1.21.0-source.zip",
+      "url": "https://orbitals.maykcoisa.com.br/download/OrbitalsGame-1.21.0-source.zip",
+      "tamanho": 12000000,
+      "sha256": "a778db445990ca626bc8cd9365486441dd289fbf57a88960bc24b1a2a9af2c94"
+    }
+  }
+  ```
+- **Regras do `auto-updater.js`:**
+  - `url` precisa ser do **mesmo origin** (`https://orbitals.maykcoisa.com.br`), `sha256` com 64 hex, `tamanho` em bytes
+    exatos do arquivo.
+  - O padrão de nome aceito é `OrbitalsGame-<versao>-windows.zip` e `OrbitalsGame-<versao>-source.zip` (a partir da
+    `1.21.0`, o pacote do Windows extrai `OrbitalsGame/OrbitalsGame.exe`).
+- **Objetivo no site:** atualizar o download da página inicial e o `latest.json` para sempre apontar para a última
+  release publicada em `mayccoisa/meu-hub` (ou automatizar a sincronização/espelho dos zips + `latest.json` a partir da
+  release privada do GitHub usando token no Worker/workflow, para não ficar defasado a cada nova versão).
+
 ## Entrega
 
-Uma branch por parte (`feat/login-por-codigo`, depois `feat/baixar-sessoes`), PR para a `main`, testes e build
-passando, `CHANGELOG.md` atualizado. **Não publique no ar nem rode o script de migração sem o aval do dono.** No fim,
-mande ao dono a lista das rotas com exemplos de corpo e resposta: o Orbitals vai ser ligado nelas depois.
+Uma branch por parte (`feat/login-por-codigo`, depois `feat/baixar-sessoes`, e canal de download/latest.json), PR para a
+`main`, testes e build passando, `CHANGELOG.md` atualizado. **Não publique no ar nem rode o script de migração sem o aval
+do dono.** No fim, mande ao dono a lista das rotas com exemplos de corpo e resposta: o Orbitals v1.21.0 já está pronto
+para falar com elas assim que subirem.
