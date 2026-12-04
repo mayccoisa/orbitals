@@ -90,14 +90,17 @@ window.FORK_ACTIVITY = (() => {
     const avgY = avgSecPerDay > 0 ? Math.max(padT + 6, padT + chartH - (avgSecPerDay / maxSec) * chartH) : -1;
     const avgLine = avgY > 0 ? `
       <line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="rgba(243,239,232,0.45)" stroke-width="1.2" stroke-dasharray="4 4"/>
-      <text x="${W - padR - 2}" y="${(avgY - 5).toFixed(1)}" text-anchor="end" fill="#cbd5e1" font-size="10.5" font-weight="600">média ${esc(fmtDuration(avgSecPerDay))}/dia</text>
     ` : '';
+    const avgLegend = avgSecPerDay > 0
+      ? `<span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;color:rgba(245,242,238,0.82);font-weight:500"><i style="width:14px;height:0;border-top:1.5px dashed rgba(243,239,232,0.55);display:inline-block"></i>Média ${esc(fmtDuration(avgSecPerDay))}/dia</span>`
+      : '';
 
     return `
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:205px;display:block">${gridLines}${bars}${avgLine}</svg>
-      <div style="display:flex;gap:16px;align-items:center;margin-top:6px;font-size:12px;color:#94a3b8">
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px;font-size:12px;color:rgba(245,242,238,0.62)">
         <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:9px;height:9px;border-radius:50%;background:#f3efe8;display:inline-block"></i>PC / Lojas</span>
         <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:9px;height:9px;border-radius:50%;background:#7dd3fc;display:inline-block"></i>Consoles / Emuladores</span>
+        ${avgLegend}
       </div>
     `;
   }

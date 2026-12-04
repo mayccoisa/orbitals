@@ -30,6 +30,8 @@
 
   ICONS.bell = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
   ICONS.download = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>';
+  ICONS.manual = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2.2-1.5-5.2-2-8.5-1.4v14c3.3-.6 6.3-.1 8.5 1.4 2.2-1.5 5.2-2 8.5-1.4v-14C17.2 4 14.2 4.5 12 6z"/><path d="M12 6v14"/></svg>';
+  ICONS.mods = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5a3 3 0 0 0-3.7 3.7l-6.3 6.3a1.8 1.8 0 0 0 2.5 2.5l6.3-6.3a3 3 0 0 0 3.7-3.7l-1.9 1.9-2.5-.4-.4-2.5z"/><path d="M16 14l4 4m-2-5 3 3"/></svg>';
   ICONS.none = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>';
 
   // [FORK] Standard empty state of the Console theme: centered in the space left on the screen, a gamepad on an
@@ -68,8 +70,10 @@
   function platLogo(idOrShelf, game) {
     const raw = (typeof idOrShelf === 'object' && idOrShelf) ? (idOrShelf.id || idOrShelf.kind || '') : String(idOrShelf || '');
     let k = raw.toLowerCase().replace(/[^a-z0-9_]/g, '');
-    if ((!k || k === 'pc' || k === 'all') && game && game.source && game.source !== 'emulator') {
-      const sk = String(game.source).toLowerCase().replace(/[^a-z0-9_]/g, '');
+    // PC game: its store (Steam has no source upstream)
+    if ((!k || k === 'pc' || k === 'all') && game && game.source !== 'emulator' && (game.source || game.kind === 'steam')) {
+      let sk = String(game.source || 'steam').toLowerCase().replace(/[^a-z0-9_]/g, '');
+      if (sk === 'xbox') sk = 'xboxpc';
       if (LOGO_MAP[sk]) k = sk;
     }
     return 'fork/logos/' + (LOGO_MAP[k] || 'pc.png');
@@ -316,6 +320,10 @@
     if (img) img.addEventListener('error', () => { btn.innerHTML = ICON.user; }, { once: true });
   }
 
+  let accountsAsked = false; // [FORK] Multi conta: "Quem vai jogar?" (fork/accounts/accounts-ui.js)
+  const openAccounts = (o = {}) => root.FORK_ACCOUNTS && root.FORK_ACCOUNTS.openPicker({ ...o, getConfig: () => ctx && ctx.getConfig && ctx.getConfig(), onSwitched: (a, r) => { syncAvatar(); if (r && r.added) openProfile(); else setSection(section); } });
+  root.FORK_ACCOUNTS_OPEN = openAccounts;
+
   function tabsHtml() {
     return `<nav class="fkc-tabs" aria-label="Perfil" hidden>${glyph('lt')}${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="bar" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba;lbrb:Trocar de seção;back:Início">${t.icon}<span>${t.label}</span></button>`).join('')}${glyph('rt')}</nav>`;
   }
@@ -355,24 +363,31 @@
     if (tabs) tabs.hidden = section !== 'profile';
   }
 
+  let lastFootSig = '';
   function paintFooter(c) {
     const foot = $('.fkc-foot');
     if (!foot) return;
     const hints = (c && c.hints ? c.hints.slice() : []);
     const add = (btn, label) => { if (!hints.some(h => h.btn === btn)) hints.push({ btn, label }); };
-    if (layerOpen()) { add('home', 'Guia'); foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join(''); return; }
-    if (section === 'library' && lib()) libDeep = lib().isDeep();
-    if (zone === 'content') {
-      const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || 'Plataformas') : 'Ir para a barra';
-      add('ok', 'Selecionar');
-      add('back', backWord);
+    if (layerOpen()) {
+      add('home', 'Guia');
+    } else {
+      if (section === 'library' && lib()) libDeep = lib().isDeep();
+      if (zone === 'content') {
+        const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || 'Plataformas') : 'Ir para a barra';
+        add('ok', 'Selecionar');
+        add('back', backWord);
+      } else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
+      add('lbrb', 'Seções');
+      if (section === 'profile' || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', 'Aba');
+      add('view', 'Perfil');
+      add('y', 'Buscar');
+      add('home', 'Guia');
     }
-    else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
-    add('lbrb', 'Seções');
-    if (section === 'profile' || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', 'Aba');
-    add('view', 'Perfil');
-    add('y', 'Buscar');
-    add('home', 'Guia');
+    let sig = inputMode + '|' + padStyle + '|';
+    for (let i = 0; i < hints.length; i++) sig += hints[i].btn + ':' + hints[i].label + ';';
+    if (sig === lastFootSig) return;
+    lastFootSig = sig;
     foot.innerHTML = hints.map(h => `<span class="fkc-hint"><span class="fkc-glyphs">${glyph(h.btn)}</span>${root.FORK_ESC ? root.FORK_ESC(h.label) : h.label}</span>`).join('');
   }
 
@@ -561,6 +576,8 @@
       return true;
     }
     if (libraryDirty) refreshLibrary();
+    // Na Biblioteca, com as Capas 3D ligadas em Configurações, o Y troca a grade pela vista 3D; fora dela, o Y busca
+    if (act === 'y' && section === 'library' && lib() && lib().toggle3d && lib().toggle3d()) return true;
     if (act === 'y' || act === 'search') { openSearch(); return true; }
     if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(STOPS, section, act === 'rb' ? 1 : -1)); return true; }
     if (act === 'lt' || act === 'rt') {
@@ -679,8 +696,8 @@
 
     // zona da barra (e abas do Perfil)
     if (act === 'down') {
-      const f = engine.focused();
-      if (section === 'profile' && f && f.getAttribute('data-fx-group') === 'bar') { engine.enterGroup('tabs'); return true; }
+      // no Perfil as abas ficam na própria barra (grupo "bar"): baixo entra no conteúdo da aba, como nas seções (antes ia
+      // para um grupo "tabs" que não existe mais e o foco não saía da aba; dono, 01/12/2026)
       toContent();
       return true;
     }
@@ -740,6 +757,7 @@
   }
 
   function mount(el, context) {
+    lastFootSig = '';
     rootEl = el;
     ctx = wrapCtx(context);
     el.classList.add('fkc-root');
@@ -764,9 +782,15 @@
     if (root.FORK_NOTIFICATIONS) root.FORK_NOTIFICATIONS.updateBadges();
     if (root.FORK_STEAM_DOWNLOADS) root.FORK_STEAM_DOWNLOADS.syncToolbarButtons();
     if (root.FORK_MUSIC_HUB) root.FORK_MUSIC_HUB.syncToolbarButtons();
+    if (!accountsAsked) { // once per run; again on reopen or wake
+      accountsAsked = true;
+      openAccounts({ boot: true });
+      if (fApi && fApi.onProfilesAsk) fApi.onProfilesAsk(() => openAccounts({ boot: true }));
+    }
   }
 
   function unmount() {
+    lastFootSig = '';
     libraryDirty = false;
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (offChange) { offChange(); offChange = null; }

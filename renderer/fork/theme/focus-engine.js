@@ -1,14 +1,8 @@
 'use strict';
-// [FORK] Motor de foco do tema Console. Só é carregado quando o tema Console está ativo
-// (manager.js injeta este arquivo sob demanda). NÃO lê teclado nem controle: recebe ações já
-// traduzidas pelo roteador único (FORK_HUB.key / FORK_HUB.pad em layouts/manager.js).
-// Partes puras (pickSpatial, cycle) ficam exportadas para os testes em tests/fork/.
+// [FORK] Motor de foco do tema Console (carregado sob demanda por manager.js).
 (function (root) {
   const DIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 
-  // Escolhe o vizinho na direção pedida pela geometria: só quem está à frente no eixo principal,
-  // pesando o desvio no eixo cruzado (estilo TV). `keep(i)` opcional restringe os candidatos.
-  // Devolve o índice em `rects` ou -1.
   function pickSpatial(from, rects, dir, keep) {
     const d = DIRS[dir];
     if (!d || !from) return -1;
@@ -29,9 +23,6 @@
     return best;
   }
 
-  // Grupo travado na horizontal (ex.: a barra do Console): esquerda e direita só andam dentro dele,
-  // e só cima ou baixo saem para outro grupo. Na vertical, prioriza vizinhos do mesmo grupo antes
-  // de saltar para a barra (evita pular para o menu superior quando a grade está rolada).
   function pickMove(from, rects, groups, dir, fromGroup, lockX) {
     const locked = (dir === 'left' || dir === 'right') && lockX && lockX.includes(fromGroup);
     if (locked) return pickSpatial(from, rects, dir, i => groups[i] === fromGroup);
@@ -42,7 +33,6 @@
     return pickSpatial(from, rects, dir, null);
   }
 
-  // LB/RB: anda em ciclo pela lista de paradas.
   function cycle(stops, current, delta) {
     if (!stops || !stops.length) return null;
     const i = stops.indexOf(current);
@@ -50,9 +40,6 @@
     return stops[(((i < 0 ? 0 : i) + delta) % n + n) % n];
   }
 
-  // Verifica se o item focado está na primeira linha focável do container scrollável
-  // (nenhum outro [data-fx] acima dele). Quando verdadeiro, rolar de volta ao topo
-  // revela cabeçalhos não-focáveis (ex.: título da plataforma, resumo, filtros) sem cortar.
   function isTopRowInContainer(targetRect, siblingRects) {
     if (!targetRect || !Array.isArray(siblingRects)) return false;
     for (let i = 0; i < siblingRects.length; i++) {
@@ -71,9 +58,7 @@
         if (typeof win.getComputedStyle === 'function') {
           const ov = win.getComputedStyle(cur).overflowY;
           if (ov === 'auto' || ov === 'scroll' || ov === 'overlay') return cur;
-        } else {
-          return cur;
-        }
+        } else return cur;
       }
       cur = cur.parentElement;
     }
@@ -82,8 +67,8 @@
 
   function createEngine(opts) {
     const o = opts || {};
-    const memory = new Map();       // `${tela}|${grupo}` -> data-fx-id
-    const layers = [];              // { el, id, onAction }
+    const memory = new Map();
+    const layers = [];
     const listeners = new Set();
     let screen = 'home';
     let focused = null;
@@ -94,12 +79,19 @@
       if (modal) return { el: modal, id: 'modal', modal: true };
       return layers.length ? layers[layers.length - 1] : null;
     };
-    const visible = el => {
-      if (!el || !el.isConnected) return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0;
+    const scopeOf = scope => scope || (top() && top().el) || o.root();
+    const itemsWithRects = scope => {
+      const nodes = scopeOf(scope).querySelectorAll('[data-fx]');
+      const list = [], rects = [];
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        if (!el || !el.isConnected) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) { list.push(el); rects.push(r); }
+      }
+      return { list, rects };
     };
-    const items = scope => [...(scope || (top() && top().el) || o.root()).querySelectorAll('[data-fx]')].filter(visible);
+    const items = scope => itemsWithRects(scope).list;
     const groupOf = el => (el && el.getAttribute('data-fx-group')) || 'default';
     const emit = () => listeners.forEach(fn => { try { fn(context()); } catch (e) { log('[fork:focus] ouvinte falhou', e.message); } });
 
@@ -108,15 +100,19 @@
       const scope = (top() && top().el) || (o.root && o.root()) || null;
       const sc = findScrollContainer(el, scope);
       if (!sc || !(sc.scrollTop > 0)) return;
-      const scItems = items(sc);
       const elRect = el.getBoundingClientRect();
-      const rects = scItems.map(n => (n === el ? elRect : n.getBoundingClientRect()));
-      if (isTopRowInContainer(elRect, rects)) {
-        sc.scrollTop = 0;
-        return;
+      const topGap = elRect.top - sc.getBoundingClientRect().top;
+      if (topGap < Math.max(180, elRect.height * 1.5)) {
+        const nodes = sc.querySelectorAll('[data-fx]');
+        let hasAbove = false;
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          if (!n || n === el || !n.isConnected) continue;
+          const r = n.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && r.top < elRect.top - 4 && r.bottom <= elRect.top + 6) { hasAbove = true; break; }
+        }
+        if (!hasAbove) { sc.scrollTop = 0; return; }
       }
-      const scRect = sc.getBoundingClientRect();
-      const topGap = elRect.top - scRect.top;
       if (topGap < 24) sc.scrollTop = Math.max(0, sc.scrollTop - (24 - topGap));
     }
 
@@ -141,11 +137,11 @@
     }
 
     function move(dir) {
-      const list = items();
+      const { list, rects } = itemsWithRects();
       if (!list.length) return false;
-      if (!focused || !list.includes(focused)) return enterGroup(groupOf(list[0])) || focus(list[0]);
-      const rects = list.map(el => el.getBoundingClientRect());
-      const idx = pickMove(focused.getBoundingClientRect(), rects, list.map(groupOf), dir, groupOf(focused), o.lockX);
+      const curIdx = focused ? list.indexOf(focused) : -1;
+      if (curIdx < 0) return enterGroup(groupOf(list[0])) || focus(list[0]);
+      const idx = pickMove(rects[curIdx], rects, list.map(groupOf), dir, groupOf(focused), o.lockX);
       if (idx < 0) return false;
       const target = list[idx];
       // mudar de grupo devolve o foco que o usuário deixou lá

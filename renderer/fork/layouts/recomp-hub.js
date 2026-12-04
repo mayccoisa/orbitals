@@ -67,7 +67,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     libFromPlatforms: false,
     libSearch: '',
     libSort: 'az',
-    newsFilter: 'all' // 'all' | 'game' | 'rss'
+    newsFilter: 'all', // 'all' | 'game' | 'rss'
+    game: null, // [FORK] { g, sh } da página do jogo aberta (aba 'game')
+    gameFrom: null // [FORK] { tab, scroll } para o Voltar
   };
 
   function allGamesFlat() {
@@ -204,7 +206,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const localShelf = (ctx.getShelves && ctx.getShelves() || []).find(s => s && s.id === 'local');
     const localCount = localShelf && Array.isArray(localShelf.games) ? localShelf.games.length : 0;
     const navBtn = (id, label, iconSvg, badge = '') => {
-      const isAct = state.tab === id || (id === 'platforms' && state.tab === 'library');
+      const tabNow = state.tab === 'game' && state.gameFrom ? state.gameFrom.tab : state.tab; // [FORK] página do jogo mantém a seção de origem acesa
+      const isAct = tabNow === id || (id === 'platforms' && tabNow === 'library');
       return `
         <button type="button" class="rc-nav-item ${isAct ? 'active' : ''}" data-nav="${id}">
           ${iconSvg}<span>${label}</span>${badge ? `<span class="rc-nav-badge">${badge}</span>` : ''}
@@ -220,7 +223,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       <aside class="rc-side">
         <div class="rc-brand">
           ${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}
-          ${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Orbitals Game v${esc(curVer)} — clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}
+          ${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Orbitals Game v${esc(curVer)} · clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}
+          ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('rc-notif-bell fk-notif-btn', false) : ''}
         </div>
         <nav class="rc-nav">
           ${navBtn('home', 'Início', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
@@ -255,16 +259,11 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
             <span>Guia Rápido (Home)</span>
           </button>
-          <button type="button" class="rc-nav-item" data-nav="shelf3d">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg>
-            <span>Prateleira 3D</span>
+          <button type="button" class="rc-nav-item" data-nav="console">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            <span>Modo Console</span>
           </button>
-          <button type="button" class="rc-nav-item" data-nav="layouts">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
-            <span>Trocar Layout (L)</span>
-          </button>
-          ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('rc-nav-item fk-notif-btn', true) : ''}
-          <button type="button" class="rc-nav-item" data-nav="settings">
+          <button type="button" class="rc-nav-item ${state.tab === 'settings' ? 'active' : ''}" data-nav="settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <span>Configurações</span>
           </button>
@@ -369,7 +368,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${items.map(x => `
             <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
               <div class="rc-card-art">
-                ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title)}
+                ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title, x.g)}
                 <span class="rc-card-plat">${esc(x.sysShort)}</span>
               </div>
               <div class="rc-card-body">
@@ -448,6 +447,31 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     `;
   }
 
+  const PLAT_LOGO_MAP = {
+    switch: 'sw.png', sw: 'sw.png', nintendo_switch: 'sw.png',
+    switch2: 'sw2.png', sw2: 'sw2.png',
+    ps1: 'psx.png', psx: 'psx.png', ps2: 'ps2.png', ps3: 'ps3.png', ps4: 'ps4.png', ps5: 'ps5.png', psp: 'psp.png',
+    '3ds': 'n3ds.png', n3ds: 'n3ds.png', nds: 'nds.png', n64: 'n64.png', snes: 'snes.png', nes: 'nes.png',
+    gba: 'gba.png', gbc: 'gbc.png', gb: 'gb.png', gc: 'gc.png', gamecube: 'gc.png', wii: 'wii.png', wiiu: 'wiiu.png',
+    megadrive: 'megadrive.png', genesis: 'megadrive.png', mastersystem: 'mastersystem.png', saturn: 'saturn.png', dreamcast: 'dreamcast.png',
+    arcade: 'arcade.png', mame: 'arcade.png', xbox: 'xbox.png', x360: 'x360.png', xbox360: 'x360.png', xboxpc: 'xboxpc.png',
+    steam: 'steam.png', epic: 'epic.png', gog: 'gog.png', ea: 'ea.png', ubisoft: 'ubisoft.png', uplay: 'ubisoft.png', battlenet: 'battlenet.png',
+    local: 'local.svg', recomp: 'recomp.svg', pc: 'pc.png', all: 'media.png'
+  };
+  function platLogoOf(idOrShelf, game) {
+    if (window.FORK_CONSOLE && typeof window.FORK_CONSOLE.platLogo === 'function') {
+      return window.FORK_CONSOLE.platLogo(idOrShelf, game);
+    }
+    const raw = (typeof idOrShelf === 'object' && idOrShelf) ? (idOrShelf.id || idOrShelf.kind || '') : String(idOrShelf || '');
+    let k = raw.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    if ((!k || k === 'pc' || k === 'all') && game && game.source !== 'emulator' && (game.source || game.kind === 'steam')) {
+      let sk = String(game.source || 'steam').toLowerCase().replace(/[^a-z0-9_]/g, '');
+      if (sk === 'xbox') sk = 'xboxpc';
+      if (PLAT_LOGO_MAP[sk]) k = sk;
+    }
+    return 'fork/logos/' + (PLAT_LOGO_MAP[k] || 'pc.png');
+  }
+
   function renderPlatformsTab(all) {
     const platforms = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length));
     const meta = ctx.getPlatformMeta() || {};
@@ -469,19 +493,24 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
       <div class="rc-plat-grid">
         ${platforms.map(s => {
-          const m = meta[s.id] || { name: s.name, short: s.name, accent: '#38bdf8', cardBg: 'linear-gradient(155deg,#1e293b,#0f172a)' };
+          const m = meta[s.id] || { name: s.name, short: s.name, accent: '#3ddbb6' };
           const cnt = s.id === 'all' ? all.length : ((s.games && s.games.length) || 0);
           const sec = s.id === 'all'
             ? totalAllSec
             : ((pStats[s.id] && pStats[s.id].totalSec) || (s.games || []).reduce((a, g) => a + ((g && gStats[g.id] && gStats[g.id].totalSec) || 0), 0));
+          const logo = platLogoOf(s);
           return `
-            <button type="button" class="rc-plat-card" data-rcplat="${esc(s.id)}" style="--rc-plat-bg:${esc(m.cardBg || 'linear-gradient(155deg,#1e293b,#0f172a)')};--rc-plat-accent:${esc(m.accent || '#38bdf8')}">
+            <button type="button" class="rc-plat-card" data-rcplat="${esc(s.id)}">
               <div class="rc-plat-top">
-                <span class="rc-plat-short">${esc(m.short || s.name)}</span>
+                <div class="rc-plat-logo-wrap">
+                  <img class="rc-plat-logo" src="${esc(logo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
+                </div>
                 <span class="rc-plat-count">${cnt} ${cnt === 1 ? 'jogo' : 'jogos'}</span>
               </div>
-              <div class="rc-plat-name">${esc(m.name || s.name)}</div>
-              <div class="rc-plat-foot">${sec > 0 ? `${esc(fmt(sec))} jogados` : 'Explorar catálogo →'}</div>
+              <div class="rc-plat-info">
+                <div class="rc-plat-name">${esc(m.name || s.name)}</div>
+                <div class="rc-plat-foot">${sec > 0 ? `${esc(fmt(sec))} jogados` : 'Abrir biblioteca'}</div>
+              </div>
             </button>
           `;
         }).join('')}
@@ -493,45 +522,69 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const stats = ctx.getGameStats() || {};
     const shelves = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length)).filter(s => s && s.id !== 'all');
     const meta = ctx.getPlatformMeta() || {};
-    const activePlat = state.libFilterSys !== 'all' ? shelves.find(s => s.id === state.libFilterSys) : null;
+    const isAll = state.libFilterSys === 'all';
+    const activePlat = !isAll ? shelves.find(s => s.id === state.libFilterSys) : null;
     const activeTitle = activePlat ? ((meta[activePlat.id] && meta[activePlat.id].name) || activePlat.name) : 'Toda a Biblioteca';
+    const activeLogo = activePlat ? platLogoOf(activePlat) : platLogoOf('all');
     const q = LAZY.norm(state.libSearch.trim()); // [perf] ignores accents and case (util/lazy-covers.js)
-    let list = all.filter(x => (state.libFilterSys === 'all' || (x.platId || x.sh.id) === state.libFilterSys) && (!q || LAZY.norm(x.g.title).includes(q)));
+    let list = all.filter(x => (isAll || (x.platId || x.sh.id) === state.libFilterSys) && (!q || LAZY.norm(x.g.title).includes(q)));
     if (state.libSort === 'played') list.sort((a, b) => ((stats[b.g.id] && stats[b.g.id].totalSec) || 0) - ((stats[a.g.id] && stats[a.g.id].totalSec) || 0));
     else if (state.libSort === 'recent') list.sort((a, b) => ((stats[b.g.id] && stats[b.g.id].lastMs) || 0) - ((stats[a.g.id] && stats[a.g.id].lastMs) || 0));
     else list.sort((a, b) => String(a.g.title).localeCompare(String(b.g.title), undefined, { sensitivity: 'base' }));
+
+    const platCount = activePlat ? ((activePlat.games && activePlat.games.length) || list.length) : all.length;
+    const countLabel = q ? `${list.length} de ${platCount} jogos` : `${list.length} ${list.length === 1 ? 'jogo' : 'jogos'}`;
+    const steamBusy = !!(window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.isLibraryRefreshing && window.FORK_STEAM_DOWNLOADS.isLibraryRefreshing());
+    const ICO_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+    const ICO_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
+    const ICO_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
+    const ICO_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 
     return `
       <div class="rc-row-head" style="flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
           <button type="button" class="fk-btn small" data-rcback="platforms">← Plataformas</button>
-          <div>
-            <h2 style="font-size:24px;margin:0">${esc(activeTitle)}</h2>
-            <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">${list.length} de ${all.length} jogos</div>
+          <div class="rc-lib-head-brand">
+            ${activeLogo ? `<img class="rc-lib-head-logo" src="${esc(activeLogo)}" alt="" onerror="this.remove()">` : ''}
+            <div>
+              <h2 style="font-size:24px;margin:0">${esc(activeTitle)}</h2>
+              <div style="font-size:12.5px;color:#94a3b8;margin-top:2px;font-variant-numeric:tabular-nums">${esc(countLabel)}</div>
+            </div>
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input class="fk-search" id="rcLibSearch" type="search" placeholder="Buscar em toda biblioteca…" value="${esc(state.libSearch)}">
+          <input class="fk-search" id="rcLibSearch" type="search" placeholder="${esc(isAll ? 'Buscar em toda biblioteca…' : `Buscar em ${activeTitle}…`)}" value="${esc(state.libSearch)}">
           ${[['az', 'A–Z'], ['played', 'Mais jogados'], ['recent', 'Recentes']].map(([k, l]) =>
             `<button type="button" class="fk-sort-pill ${state.libSort === k ? 'active' : ''}" data-lsort="${k}">${l}</button>`
           ).join('')}
-          <button type="button" class="fk-btn small" data-open-local="1">Gerenciar Jogos Locais</button>
+          ${state.libFilterSys === 'steam' ? `
+            <button type="button" class="fk-ico-btn${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh"${steamBusy ? ' disabled' : ''} title="Atualizar jogos da Steam" aria-label="Atualizar jogos da Steam">${ICO_REFRESH}</button>
+            <button type="button" class="fk-ico-btn" data-steam-act="downloads" title="Downloads Steam" aria-label="Downloads Steam">${ICO_DOWNLOAD}</button>
+          ` : (isAll || state.libFilterSys === 'local') ? `
+            <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="Adicionar jogo (.exe)" aria-label="Adicionar jogo (.exe)">${ICO_PLUS}</button>
+            <button type="button" class="fk-ico-btn" data-local-quick="scan" title="Buscar novos jogos locais" aria-label="Buscar novos jogos locais">${ICO_REFRESH}</button>
+            <button type="button" class="fk-ico-btn" data-open-local="1" title="Pastas e gestão de Jogos Locais" aria-label="Pastas e gestão de Jogos Locais">${ICO_FOLDER}</button>
+          ` : ''}
         </div>
       </div>
 
-      <div style="display:flex;gap:7px;flex-wrap:wrap">
-        <button type="button" class="fk-sort-pill ${state.libFilterSys === 'all' ? 'active' : ''}" data-lsys="all">Todas (${all.length})</button>
-        ${shelves.map(s => `<button type="button" class="fk-sort-pill ${state.libFilterSys === s.id ? 'active' : ''}" data-lsys="${esc(s.id)}">${esc((meta[s.id] && meta[s.id].short) || s.name)} (${s.games.length})</button>`).join('')}
-      </div>
+      ${isAll ? `
+        <div style="display:flex;gap:7px;flex-wrap:wrap">
+          <button type="button" class="fk-sort-pill active" data-lsys="all">Todas (${all.length})</button>
+          ${shelves.map(s => `<button type="button" class="fk-sort-pill" data-lsys="${esc(s.id)}">${esc((meta[s.id] && meta[s.id].short) || s.name)} (${s.games.length})</button>`).join('')}
+        </div>
+      ` : ''}
 
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));grid-auto-rows:max-content;gap:16px">
         ${list.slice(0, 240).map(x => {
           const st = stats[x.g.id];
+          const logo = platLogoOf(x.platId || x.sh.id, x.g);
           return `
             <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
               <div class="rc-card-art">
-                ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title)}
-                <span class="rc-card-plat">${esc(x.sysShort)}</span>
+                ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title, x.g)}
+                ${isAll && logo ? `<span class="rc-card-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy" decoding="async"></span>` : ''}
+                ${window.FORK_STEAM_DOWNLOADS ? window.FORK_STEAM_DOWNLOADS.badgeHtml(x.g.id) : ''}
                 ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
               </div>
               <div class="rc-card-body">
@@ -845,8 +898,42 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     }
   }
 
+  let desktopSettingsLoad = null;
+  function ensureDesktopSettingsLoaded() {
+    if (window.FORK_DESKTOP_SETTINGS) return Promise.resolve();
+    if (desktopSettingsLoad) return desktopSettingsLoad;
+    const add = (tag, attrs) => new Promise((ok, no) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      n.onload = ok;
+      n.onerror = () => no(new Error('Falha ao carregar ' + (attrs.src || attrs.href)));
+      document.head.appendChild(n);
+    });
+    desktopSettingsLoad = add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-settings.css' })
+      .then(() => add('script', { src: 'fork/desktop/desktop-settings.js' }))
+      .catch(e => { desktopSettingsLoad = null; console.warn('[fork:desktop-settings] load failed:', e.message); throw e; });
+    return desktopSettingsLoad;
+  }
+
   function renderInto(mainEl, tabName, rerender, onNavigateTab) {
     if (!mainEl || !ctx) return;
+    if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.unmount();
+    if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
+    if (tabName === 'settings') {
+      mainEl.innerHTML = '<div style="padding:32px;color:#94a3b8;font-size:14px">Carregando Configurações…</div>';
+      ensureDesktopSettingsLoaded().then(() => {
+        if (state.tab === 'settings' && mainEl.isConnected && window.FORK_DESKTOP_SETTINGS) {
+          window.FORK_DESKTOP_SETTINGS.mount(mainEl, ctx);
+        }
+      }).catch(() => {
+        if (ctx && ctx.openSettings) ctx.openSettings();
+      });
+      return;
+    }
+    if (tabName === 'game' && state.game && window.FORK_DESKTOP_GAME) { // [FORK] página do jogo (PAGINA-JOGO-DESKTOP-PLAN)
+      window.FORK_DESKTOP_GAME.mount(mainEl, ctx, { game: state.game.g, shelf: state.game.sh, onBack: closeGame });
+      return;
+    }
     if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
     if (tabName === 'achievements' && window.FORK_ACHIEVEMENTS) { window.FORK_ACHIEVEMENTS.renderInto(mainEl); return; }
     const all = allGamesFlat();
@@ -975,7 +1062,51 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       b.addEventListener('click', () => { state.libFilterSys = b.dataset.lsys; rerender(); });
     });
     mainEl.querySelectorAll('[data-open-local]').forEach(b => {
-      b.addEventListener('click', () => ctx && ctx.openTool && ctx.openTool('local'));
+      b.addEventListener('click', () => {
+        if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('folders');
+        else if (ctx && ctx.openTool) ctx.openTool('local');
+      });
+    });
+    mainEl.querySelectorAll('[data-local-quick]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const act = b.getAttribute('data-local-quick');
+        if (act === 'scan') {
+          if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('scan', { autoScan: true });
+          return;
+        }
+        if (act === 'addExe') {
+          const f = window.boxshelf && window.boxshelf.fork;
+          if (!f || !f.localPickAndAddExe) return;
+          const r = await f.localPickAndAddExe();
+          if (r && r.ok) {
+            if (window.FORK_LAZY_COVERS && window.FORK_LAZY_COVERS.refreshLocalIcons) window.FORK_LAZY_COVERS.refreshLocalIcons();
+            if (window.BS_FORK_BRIDGE && window.BS_FORK_BRIDGE.rescanLibrary) await window.BS_FORK_BRIDGE.rescanLibrary();
+            rerender();
+          }
+        }
+      });
+    });
+    mainEl.querySelectorAll('[data-steam-act]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const act = b.getAttribute('data-steam-act');
+        if (act === 'downloads') {
+          if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.openPage) window.FORK_STEAM_DOWNLOADS.openPage();
+          return;
+        }
+        if (act === 'refresh') {
+          b.disabled = true;
+          b.classList.add('is-spinning');
+          try {
+            if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
+              await window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
+            } else if (window.BS_FORK_BRIDGE && window.BS_FORK_BRIDGE.rescanLibrary) {
+              await window.BS_FORK_BRIDGE.rescanLibrary();
+            }
+          } finally {
+            rerender();
+          }
+        }
+      });
     });
 
     bindSavesEvents(mainEl, all, rerender);
@@ -1008,6 +1139,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function stopModules() {
     if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
+    if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
     clearInterval(heroTimer);
     heroTimer = 0;
     activeHostEl = null;
@@ -1026,6 +1158,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         <main class="rc-main" id="rcMain"></main>
       </div>
     `;
+    if (window.FORK_NOTIFICATIONS && typeof window.FORK_NOTIFICATIONS.updateBadges === 'function') {
+      window.FORK_NOTIFICATIONS.updateBadges();
+    }
 
     const shell = root.querySelector('.rc-shell');
     if (shell) shell.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
@@ -1048,13 +1183,15 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           return;
         }
         if (n === 'guide') return ctx.openGuide && ctx.openGuide();
-        if (n === 'shelf3d') return ctx.switchToShelf3D(null, null);
         if (n === 'layouts') return ctx.openLayoutSwitcher();
-        if (n === 'settings') return ctx.openSettings();
+        if (n === 'console') return window.FORK_HUB && window.FORK_HUB.setTheme('console'); // [FORK] Modo Desktop -> Console
+        state.game = null; // [FORK] sair da página do jogo pelo menu
+        state.gameFrom = null;
         state.tab = n;
         if (n === 'saves') await ensureVault();
         if (n === 'news' || n === 'home') ensureNews(false);
         render();
+        if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.forget();
       });
     });
 
@@ -1069,7 +1206,37 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (!newsCache.loaded && !newsCache.loading) ensureNews(false);
   }
 
+  // [FORK] Página do jogo no Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1, D3): aba interna 'game' em #rcMain, com o menu
+  // lateral visível. Voltar devolve a aba e a rolagem de onde a pessoa veio.
+  function openGame(g, sh) {
+    if (!g || !root || !window.FORK_DESKTOP_GAME) return false;
+    const mainEl = root.querySelector('#rcMain');
+    if (state.tab !== 'game') state.gameFrom = { tab: state.tab, scroll: mainEl ? mainEl.scrollTop : 0 };
+    state.game = { g, sh };
+    state.tab = 'game';
+    window.FORK_DESKTOP_GAME.unmount(); // jogo aberto agora começa na Visão geral, no topo
+    window.FORK_DESKTOP_GAME.forget();
+    renderMain();
+    if (mainEl && mainEl.isConnected) mainEl.scrollTop = 0;
+    return true;
+  }
+
+  function closeGame() {
+    const from = state.gameFrom || { tab: 'home', scroll: 0 };
+    if (window.FORK_DESKTOP_GAME) { window.FORK_DESKTOP_GAME.unmount(); window.FORK_DESKTOP_GAME.forget(); }
+    state.game = null;
+    state.gameFrom = null;
+    state.tab = from.tab || 'home';
+    renderMain();
+    const mainEl = root && root.querySelector('#rcMain');
+    if (mainEl) {
+      mainEl.scrollTop = from.scroll || 0;
+      requestAnimationFrame(() => { if (mainEl.isConnected) mainEl.scrollTop = from.scroll || 0; });
+    }
+  }
+
   function setTab(tabId, subArg = '') {
+    if (tabId !== 'game') { state.game = null; state.gameFrom = null; }
     state.tab = tabId;
     if (tabId === 'store' && subArg) state.storeSubTab = subArg;
     if (tabId === 'library' && subArg) {
@@ -1079,6 +1246,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (tabId === 'saves') ensureVault().then(() => render());
     else if (tabId === 'news') { render(); ensureNews(false); }
     else render();
+    if (tabId !== 'game' && window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.forget(); // [FORK] solta o PDF do jogo que saiu
   }
 
   let unsubUpdater = null;
@@ -1105,10 +1273,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function unmount() {
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     if (coverWatch) { coverWatch.stop(); coverWatch = null; }
+    if (window.FORK_DESKTOP_GAME) { window.FORK_DESKTOP_GAME.unmount(); window.FORK_DESKTOP_GAME.forget(); }
     stopModules();
   }
 
   function handleAction(action) {
+    // [FORK] página do jogo aberta: ela decide primeiro (Esc/B voltam, LB/RB não trocam a seção do menu)
+    if (state.tab === 'game' && window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME.isMounted() && window.FORK_DESKTOP_GAME.handleAction(action)) return true;
     const tabs = ['home', 'platforms', 'captures', 'activity', 'store', 'news'];
     if (action === 'lb' || action === 'rb') {
       const curTab = state.tab === 'library' ? 'platforms' : state.tab;
@@ -1198,6 +1369,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     unmount,
     render,
     setTab,
+    openGame,
     renderModuleInto,
     stopModules,
     openNewsModal,

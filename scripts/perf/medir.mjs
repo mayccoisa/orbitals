@@ -271,6 +271,7 @@ async function medirInteracao(dados) {
   r._avisos = [...(o.avisos || []), ...(o.erro ? [`erro: ${o.erro}`] : [])];
   if (o.restaurado) r._restaurado = o.restaurado;
   if (o.estado) r._avisos.push(`estado do hub sem grade: ${JSON.stringify(o.estado)}`);
+  if (o._abaTodos) r._avisos.push(`aba Todos os jogos: ${JSON.stringify(o._abaTodos)}`);
   if (o.tema_na_abertura) r._tema_na_abertura = o.tema_na_abertura;
   if (typeof o.cards === 'number') r._cards = o.cards;
   if (o.longtasks_ms && o.longtasks_ms.length) r._longtasks_ms = o.longtasks_ms;
@@ -312,14 +313,29 @@ async function medirParado(dados) {
   // pior caso e sempre o mesmo: a janela em foco (sem foco, o upstream já pausa o fundo e o halo, body.idle-bg)
   try { await avaliarMain(`(() => { const { BrowserWindow } = require('electron'); const w = BrowserWindow.getAllWindows().find(x => /index\\.html/.test(x.webContents.getURL())); w.show(); w.focus(); w.webContents.focus(); return w.isFocused(); })()`); }
   catch (e) { console.warn('  parado: não deu para focar a janela: ' + e.message); }
+  // mouse ou teclado de verdade durante a medida acorda os efeitos parados (30/11/2026: 100-138% com o dono mexendo
+  // o mouse). Conta só eventos isTrusted; a régua não envia input neste grupo.
+  try { await avaliar(`(() => { window.__fkPerfInput = 0; for (const t of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(t, e => { if (e.isTrusted) window.__fkPerfInput++; }, { capture: true, passive: true }); return true; })()`, 5000); }
+  catch (e) { console.warn('  parado: contador de input não instalado: ' + e.message); }
+  const inputDesde = async () => { try { return await avaliar(`(() => { const n = window.__fkPerfInput || 0; window.__fkPerfInput = 0; return n; })()`, 5000); } catch (e) { console.warn('  parado: contador de input: ' + e.message); return 0; } };
   await sleep(30000); // trabalho de início (timers de 4-6 s) + 20 s sem input para os efeitos parados pausarem
   const r = { _avisos: [] };
+  // input antes da medida: espera de novo os 20 s sem input, senão a tela ainda está acordada
+  if (await inputDesde()) { console.warn('  parado: houve mouse/teclado na espera; esperando mais 25 s sem mexer'); await sleep(25000); await inputDesde(); }
   // o que ainda redesenha a tela parada: é a primeira pergunta quando cpu_parado_pct sobe
   try {
     r._parado_tela = await avaliar(`({ tema: window.FORK_HUB && FORK_HUB.getTheme(), idleFx: document.body.classList.contains('fk-idle-fx'), foco: document.hasFocus(), visivel: document.visibilityState, animando: document.getAnimations().filter(a => a.playState === 'running').map(a => { const t = a.effect && a.effect.target; return (a.animationName || a.constructor.name) + ' @' + (t ? (t.id || String((t.className && t.className.baseVal !== undefined) ? t.className.baseVal : t.className).split(' ')[0] || t.tagName) : '?'); }).slice(0, 12), videosTocando: [...document.querySelectorAll('video')].filter(v => !v.paused).length })`, 5000);
   } catch (e) { r._avisos.push('estado da tela parada: ' + e.message); }
-  const a = await cpuArvore(raiz, 20);
-  r.cpu_parado_pct = a.total; r._parado_partes = a.partes;
+  let a = await cpuArvore(raiz, 20);
+  let mexeu = await inputDesde();
+  if (mexeu) {
+    console.warn(`  parado: ${mexeu} eventos de mouse/teclado durante a medida; medindo de novo em 25 s (não mexa no PC)`);
+    await sleep(25000); await inputDesde();
+    a = await cpuArvore(raiz, 20);
+    mexeu = await inputDesde();
+    if (mexeu) r._avisos.push(`cpu parado: ${mexeu} eventos de mouse/teclado também na segunda medida; ficou sem medida`);
+  }
+  r.cpu_parado_pct = mexeu ? null : a.total; r._parado_partes = a.partes;
   if (a.erro) r._avisos.push('cpu parado: ' + a.erro);
   try {
     await avaliarMain(`(() => { const { BrowserWindow } = require('electron'); const w = BrowserWindow.getAllWindows().find(x => /index\\.html/.test(x.webContents.getURL())); w.setOpacity(0); w.setIgnoreMouseEvents(true); w.setFocusable(false); w.blur(); w.webContents.send('run:aside', true); return true; })()`);

@@ -4,7 +4,7 @@
 (() => {
   const name = 'Orbitals Game';
   const scriptUrl = document.currentScript.src;
-  const symbolUrl = new URL('constelacao-aurora.png', scriptUrl).href;
+  const symbolUrl = new URL('constelacao-aurora.svg', scriptUrl).href;
 
   function mark() {
     return `<span class="orbitals-brand"><img class="orbitals-brand-symbol" src="${symbolUrl}" alt="" decoding="async"><span class="orbitals-brand-name">Orbitals<span class="orbitals-brand-game">Game</span></span></span>`;

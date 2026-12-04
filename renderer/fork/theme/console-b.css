@@ -65,6 +65,9 @@
 .fkl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, calc(200 * var(--fkc-u))), 1fr)); gap: calc(28 * var(--fkc-u)) calc(22 * var(--fkc-u)); }
 .fkl-tile { appearance: none; border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; color: var(--fkc-ink); text-align: start; display: flex; flex-direction: column; gap: calc(8 * var(--fkc-u)); border-radius: calc(14 * var(--fkc-u)); }
 .fkl-cover { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: calc(12 * var(--fkc-u)); overflow: hidden; background: var(--fkc-surface); }
+/* o anel de foco vai só na capa, não no nome, nas horas e nas conquistas embaixo (dono, 01/12/2026) */
+.fkc .fkl-tile.fx-focus, .fkc .fkl-tile[data-fx].fx-focus:focus { outline: none; }
+.fkc .fkl-tile.fx-focus .fkl-cover { outline: 2px solid #fff; outline-offset: 3px; }
 .fkl-cover > img.fkl-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: block; }
 .fkl-cover-fallback { position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-size: var(--fkc-body); color: var(--fkc-ink-2); }
 .fkl-name { font-size: var(--fkc-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

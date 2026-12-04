@@ -450,6 +450,9 @@ function createConsoleBootManager(options = {}) {
     dataDir,
     appRoot = '',
     execPath = process.execPath,
+    // electron-builder portable: execPath is the copy unpacked in %TEMP%<id>, deleted when the app closes;
+    // the exe the person actually runs is PORTABLE_EXECUTABLE_FILE. The shell host must start that one.
+    portableExePath = '',
     isPackaged = false,
     platform = process.platform,
     argv = process.argv,
@@ -527,12 +530,18 @@ function createConsoleBootManager(options = {}) {
     return `"${hostExePath}" shell`;
   }
 
+  // PORTABLE_EXECUTABLE_FILE comes from the environment (another portable app may pass its own down): only an
+  // absolute .exe that exists is taken; otherwise the running exe stands.
+  const portableOk = !!portableExePath && path.isAbsolute(portableExePath) && /\.exe$/i.test(portableExePath)
+    && (() => { try { return fs.statSync(portableExePath).isFile(); } catch { return false; } })();
+  const launchExe = isPackaged && portableOk ? portableExePath : execPath;
+
   function writeShellTargetManifest() {
     const resolvedRoot = appRoot || path.resolve(__dirname, '..', '..');
     const payload = {
-      exe: execPath,
+      exe: launchExe,
       args: isPackaged ? '' : `"${resolvedRoot}"`,
-      cwd: isPackaged ? path.dirname(execPath) : resolvedRoot,
+      cwd: isPackaged ? path.dirname(launchExe) : resolvedRoot,
       updatedAt: Date.now()
     };
     fs.mkdirSync(path.dirname(targetJsonPath), { recursive: true });

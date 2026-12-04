@@ -133,6 +133,7 @@ test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data
       execPath: process.execPath,
       argv: [process.execPath, '.', '-e', `require("fs").writeFileSync(${JSON.stringify(markerFile)}, "OK")`],
       apiBaseUrl: `http://127.0.0.1:${port}`,
+      siteManifestUrl: '',
       allowedHosts: ['127.0.0.1'],
       allowHttpForTests: true,
       spawnHelper: false,
@@ -188,6 +189,64 @@ test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+test('updater: no GitHub access falls back to the site latest.json; the portable app only takes the windows package', async () => {
+  const tmp = mkTemp();
+  let manifest = null;
+  const server = http.createServer((req, res) => {
+    if (req.url === '/download/latest.json' && manifest) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(manifest));
+      return;
+    }
+    res.writeHead(404); // GitHub API of a private repo, seen without a token
+    res.end();
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const pkg = (arquivo, n) => ({ url: `${base}/download/${arquivo}`, arquivo, sha256: String(n).repeat(64), tamanho: 1000 });
+  try {
+    const mgr = createAutoUpdaterManager({
+      dataDir: path.join(tmp, 'data'),
+      appRoot: tmp,
+      currentVersion: '1.19.0',
+      isPackaged: true,
+      apiBaseUrl: base,
+      siteManifestUrl: `${base}/download/latest.json`,
+      allowedHosts: ['127.0.0.1'],
+      allowHttpForTests: true,
+      spawnHelper: false
+    });
+
+    manifest = { versao: '1.19.1', notas: '### Destaques\n- Guia pelo R3', windows: pkg('MeuHub-1.19.1-windows.zip', 'a'), fonte: pkg('MeuHub-1.19.1-source.zip', 'b') };
+    const st = await mgr.checkForUpdates({ force: true });
+    assert.equal(st.state, 'available');
+    assert.equal(st.latestVersion, '1.19.1');
+    assert.equal(st.assetName, 'MeuHub-1.19.1-windows.zip');
+    assert.equal(st.canAutoUpdate, true);
+    assert.deepEqual(st.highlights, ['Guia pelo R3']);
+
+    // A release with only the source package is not offered as an automatic update to the portable app.
+    manifest = { versao: '1.19.1', fonte: pkg('MeuHub-1.19.1-source.zip', 'b') };
+    const onlySrc = await mgr.checkForUpdates({ force: true });
+    assert.equal(onlySrc.canAutoUpdate, false);
+
+    // A package on another host (even an allowed one, like github.com) is ignored: only the site itself counts.
+    manifest = { versao: '1.19.1', windows: { ...pkg('MeuHub-1.19.1-windows.zip', 'a'), url: 'https://github.com/outro/repo/releases/download/v1.19.1/MeuHub-1.19.1-windows.zip' } };
+    const foreign = await mgr.checkForUpdates({ force: true });
+    assert.equal(foreign.canAutoUpdate, false);
+
+    // Site down: state is error, and hasUpdate is false (the screen shows it could not check, not "up to date").
+    manifest = null;
+    const down = await mgr.checkForUpdates({ force: true });
+    assert.equal(down.state, 'error');
+    assert.equal(down.hasUpdate, false);
+    assert.match(down.error, /Não foi possível verificar/);
+  } finally {
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
 
 test('Active game session marker protects live gameplay tracking from release auto-relaunch', () => {
   const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'meuhub-sess-'));

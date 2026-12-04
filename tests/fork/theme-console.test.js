@@ -22,11 +22,11 @@ test('tema: config novo e atualização começam no Padrão; Console persiste; v
 });
 
 test('tema: Configurações, Guia e ponte gravam ui.forkTheme pelo mesmo caminho do layout', () => {
-  assert.match(read('renderer/settings.js'), /C\("Tema","ui\.forkTheme",\[\["padrao","Padrão"\],\["console","Console"\]\]/);
-  assert.match(read('renderer/settings.js'), /const rows=\[take\("shelf","Tema"\),\.\.\.all\("display"/, 'o seletor fica diretamente em Exibição & Visual');
+  assert.match(read('renderer/settings.js'), /C\("Modo","ui\.forkTheme",\[\["padrao","Desktop"\],\["console","Console"\]\]/);
+  assert.match(read('renderer/settings.js'), /const rows=\[take\("shelf","Modo"\),\.\.\.all\("display"/, 'o seletor fica diretamente em Exibição & Visual');
   assert.match(read('renderer/app.js'), /saveForkTheme:m=>\{[^\n]*cfgInfo\.config\.ui\.forkTheme=m;api\.saveConfig/);
   assert.match(read('renderer/app.js'), /a==="theme-toggle"/);
-  assert.match(read('main.js'), /'theme-toggle', 'profile', 'profile-captures'\]/);
+  assert.match(read('main.js'), /'theme-toggle', 'profile', 'profile-captures', 'switch-account'\]/);
   const home = read('renderer/home.js');
   for (const id of ["close('profile')", "close('profile-captures')", "label: 'Ver perfil'", "label: 'Ver capturas'"]) assert.ok(home.includes(id), id);
 });
@@ -99,11 +99,11 @@ test('Padrão: nada do motor de foco é carregado; Console carrega só os arquiv
 
   const c = loadManager();
   await c.hub.setTheme('console', false);
-  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-notifications.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/theme/console.js']);
+  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-repack.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-manual.css', 'fork/theme/console-mods.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-repack.js', 'fork/theme/console-vgrid.js', 'fork/theme/console-library.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-manual.js', 'fork/theme/console-mods.js', 'fork/theme/console-notifications.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/accounts/accounts-ui.js', 'fork/theme/console.js']);
 });
 
 test('Console: nenhum módulo do tema lê o controle ou o teclado por fora do roteador', () => {
-  for (const f of ['renderer/fork/theme/console.js', 'renderer/fork/theme/focus-engine.js', 'renderer/fork/theme/console-home.js', 'renderer/fork/theme/console-collections.js', 'renderer/fork/theme/console-library.js', 'renderer/fork/theme/console-game.js', 'renderer/fork/theme/console-game-overview.js', 'renderer/fork/theme/console-notifications.js', 'renderer/fork/theme/console-search.js', 'renderer/fork/theme/console-profile.js', 'renderer/fork/theme/console-achievements.js', 'renderer/fork/theme/console-captures.js', 'renderer/fork/theme/console-saves.js', 'renderer/fork/theme/console-news.js', 'renderer/fork/theme/console-store.js', 'renderer/fork/theme/console-launch.js']) {
+  for (const f of ['renderer/fork/theme/console.js', 'renderer/fork/theme/focus-engine.js', 'renderer/fork/theme/console-home.js', 'renderer/fork/theme/console-collections.js', 'renderer/fork/theme/console-repack.js', 'renderer/fork/theme/console-vgrid.js', 'renderer/fork/theme/console-lib3d.js', 'renderer/fork/theme/console-library.js', 'renderer/fork/theme/console-game.js', 'renderer/fork/theme/console-game-overview.js', 'renderer/fork/theme/console-manual.js', 'renderer/fork/theme/console-mods.js', 'renderer/fork/theme/console-notifications.js', 'renderer/fork/theme/console-search.js', 'renderer/fork/theme/console-profile.js', 'renderer/fork/theme/console-achievements.js', 'renderer/fork/theme/console-captures.js', 'renderer/fork/theme/console-saves.js', 'renderer/fork/theme/console-news.js', 'renderer/fork/theme/console-store.js', 'renderer/fork/theme/console-launch.js']) {
     const src = read(f).replace(/\/\/[^\n]*/g, '');
     assert.ok(!/getGamepads|addEventListener\(\s*['"](keydown|keyup|gamepadconnected)/.test(src), f);
   }
@@ -663,10 +663,10 @@ test('Motor de foco: voltar à primeira linha da grade detecta topo para não co
   assert.ok(guiaSrc.includes('Rolagem, Cabeçalhos e Grades no Modo Console'), 'guia.md deve documentar o aviso de rolagem/cabeçalho');
 });
 
-test('Perfil: avatares Aniki ReMake (62), Mais jogados do ano, Últimas sessões e filtro Todos os tempos em Atividade', () => {
+test('Perfil: avatares (64), Mais jogados do ano, Últimas sessões e filtro Todos os tempos em Atividade', () => {
   const profMod = require(path.join(__dirname, '..', '..', 'renderer', 'fork', 'theme', 'console-profile.js'));
-  assert.equal(profMod.AVATAR_COUNT, 62);
-  assert.equal(profMod.avatarList().length, 62);
+  assert.equal(profMod.AVATAR_COUNT, 64);
+  assert.equal(profMod.avatarList().length, 64);
   assert.equal(profMod.resolveAvatar({}, null), 'fork/avatars/avatar-01.png');
   assert.equal(profMod.resolveAvatar({ ui: { profileAvatar: 'fork/avatars/avatar-12.png' } }, { pic: 'https://x/y.png' }), 'fork/avatars/avatar-12.png');
   assert.equal(profMod.resolveDisplayName({}, null), 'Seu Perfil');
@@ -674,7 +674,7 @@ test('Perfil: avatares Aniki ReMake (62), Mais jogados do ano, Últimas sessões
 
   const avatarsDir = path.join(__dirname, '..', '..', 'renderer', 'fork', 'avatars');
   assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-01.png')));
-  assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-62.png')));
+  assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-64.png')));
 
   const profSrc = read('renderer/fork/theme/console-profile.js');
   assert.ok(profSrc.includes('Mais jogados em ${curYear}') && profSrc.includes('Últimas sessões') && profSrc.includes('openAvatarPicker'));
@@ -883,5 +883,76 @@ test('Atividade: clicar em sessão na notificação, no histórico/perfil ou den
   assert.match(read('renderer/fork/activity/dashboard.js'), /data-open-sess=[\s\S]*openSessionSummary/);
   assert.match(read('renderer/fork/theme/console-profile.js'), /data-psess[\s\S]*openSessionSummary/);
   assert.match(read('renderer/fork/theme/console-game.js'), /data-act-sess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/);
-  assert.match(read('renderer/fork/details/game-details-ui.js'), /data-fgd-sess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/);
+  assert.match(read('renderer/fork/desktop/desktop-game.js'), /data-dsess=[\s\S]*openSessionSummary[\s\S]*fromGamePage:\s*true/); // página do jogo do Desktop (a modal antiga saiu)
 });
+
+test('Guia: Ver perfil e Trocar conta ficam na aba Perfil, não no Início (dono, 01/12/2026)', () => {
+  const home = read('renderer/home.js');
+  assert.match(home, /\{ id: 'perf', title: 'Desempenho', icon: 'tabPerf' \},\r?\n\s+\{ id: 'profile', title: 'Perfil', icon: 'user' \}[^\n]*\r?\n\s+\];/, 'a aba Perfil é a última');
+  const inicio = home.slice(home.indexOf("} else if (activeTab === 'home') {"), home.indexOf("} else if (activeTab === 'profile') {"));
+  assert.ok(inicio.length > 0 && !inicio.includes("close('profile')") && !inicio.includes("close('switch-account')"), 'o Início não tem mais perfil nem troca de conta');
+  const perfil = home.slice(home.indexOf("} else if (activeTab === 'profile') {"), home.indexOf("} else if (activeTab === 'music') {"));
+  assert.ok(perfil.includes("close('profile')") && perfil.includes("close('switch-account')"));
+});
+
+test('tema Console: abre #forkHub sincronamente antes de loadConsole terminar e fecha em falha/cancelamento', async () => {
+  function deferredLoader() {
+    const pending = [];
+    const hubEl = {
+      classList: { _s: new Set(), contains(c) { return this._s.has(c); }, add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); } },
+      innerHTML: '<p>anterior</p>',
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      querySelector() { return null; }
+    };
+    const sandbox = {
+      console: { log() {}, warn() {}, error() {} }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+      performance: { now: () => 0 },
+      MutationObserver: class { observe() {} disconnect() {} },
+      document: {
+        body: { contains: () => true, appendChild() {} },
+        activeElement: null,
+        head: { appendChild: n => pending.push(n) },
+        createElement: () => ({}),
+        getElementById: id => (id === 'forkHub' ? hubEl : null),
+        querySelectorAll: () => [],
+        addEventListener: () => {}
+      }
+    };
+    sandbox.window = sandbox;
+    sandbox.window.BS_FORK_BRIDGE = { getShelves: () => [], playSfx: () => {} };
+    vm.runInNewContext(read('renderer/fork/layouts/manager.js'), sandbox);
+    return { hub: sandbox.window.FORK_HUB, hubEl, pending, sandbox };
+  }
+
+  // 1. Véu escuro abre sincronamente (sem flash da prateleira 3D) e fecha se loadConsole rejeitar
+  const a = deferredLoader();
+  const pErr = a.hub.setTheme('console', false);
+  assert.equal(a.hubEl.classList.contains('open'), true, '#forkHub precisa abrir sincronamente durante loadConsole');
+  assert.equal(a.hubEl.innerHTML, '');
+  assert.equal(a.hubEl.attrs['aria-hidden'], 'false');
+  assert.equal(a.pending.length, 1);
+  a.pending[0].onerror();
+  const resErr = await pErr;
+  assert.equal(resErr, 'padrao');
+  assert.equal(a.hubEl.classList.contains('open'), false, 'em falha de carga com shelf3d, o véu fecha de volta');
+
+  // 2. Troca para Padrão durante carregamento cancela e fecha o véu; completar a carga depois não reabre
+  const b = deferredLoader();
+  const pCancel = b.hub.setTheme('console', false);
+  assert.equal(b.hubEl.classList.contains('open'), true);
+  await b.hub.setTheme('padrao', false);
+  assert.equal(b.hubEl.classList.contains('open'), false);
+  b.sandbox.window.FORK_FOCUS = {};
+  let mounted = false;
+  b.sandbox.window.FORK_CONSOLE = { isMounted: () => mounted, mount: () => { mounted = true; }, unmount: () => { mounted = false; } };
+  while (b.pending.length) {
+    b.pending.shift().onload();
+    await new Promise(r => setImmediate(r));
+  }
+  await pCancel;
+  assert.equal(b.hub.getTheme(), 'padrao');
+  assert.equal(b.hubEl.classList.contains('open'), false);
+  assert.equal(mounted, false);
+});
+

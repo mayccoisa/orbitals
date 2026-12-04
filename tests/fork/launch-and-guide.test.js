@@ -270,7 +270,7 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
         platformMetaGet: async () => ({})
       }
     },
-    FORK_LAYOUT_PLATFORM_HUB: {
+    FORK_LAYOUT_RECOMP_HUB: {
       mount(_el, ctx) { mountedCtx = ctx; },
       unmount() {},
       render() {},
@@ -286,7 +286,7 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
   // Exact replica of app.js BS_FORK_BRIDGE.launchGame + showLaunch + launchNow + onExited
   sandbox.BS_FORK_BRIDGE = {
     getShelves: () => rawShelves,
-    getConfig: () => ({ ui: { layoutMode: 'platform-hub', homeMenu: true } }),
+    getConfig: () => ({ ui: { layoutMode: 'recomp-hub', homeMenu: true } }),
     saveLayoutMode() {},
     playSfx() {},
     isGuideBlocked: () => false,
@@ -328,9 +328,9 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
   sandbox.FORK_MODAL.guardHandoffs(sandbox.BS_FORK_BRIDGE, ['launchGame']);
 
   vm.runInNewContext(mgrSrc, sandbox);
-  sandbox.FORK_HUB.setLayout('platform-hub', false);
+  sandbox.FORK_HUB.setLayout('recomp-hub', false);
   await new Promise(r => setImmediate(r));
-  assert.ok(mountedCtx, 'platform-hub mounted with context');
+  assert.ok(mountedCtx, 'recomp-hub mounted with context');
 
   const splitPlatforms = mountedCtx.getStorePlatforms();
   const splitIds = splitPlatforms.map(p => p.id);
@@ -785,194 +785,17 @@ test('Menu cleanup & PS2 Memory Card inside Configurações: 8-item main nav and
   assert.equal(backRes, 'out', 'B button cleanly steps focus back to Settings sidebar');
 });
 
-test('Native Hub Game Details (FORK_GAME_DETAILS): opens inside Hub without leaving active layout or switching to 3D shelf', async () => {
-  const escSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'util', 'esc.js'), 'utf8');
-  const modalSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'util', 'modal.js'), 'utf8');
-  const detSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'details', 'game-details-ui.js'), 'utf8');
+test('Página do jogo do Modo Desktop: abre dentro do menu lateral, nunca a modal antiga nem o Details da Prateleira 3D (PAGINA-JOGO-DESKTOP-PLAN D1, D11)', () => {
   const mgrSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'layouts', 'manager.js'), 'utf8');
-
-  const bodyChildren = [];
-  const mkNode = (tag = 'DIV', cls = '') => {
-    let inner = '';
-    const el = {
-      tagName: tag,
-      className: cls,
-      dataset: {},
-      inert: false,
-      parentElement: null,
-      get innerHTML() { return inner; },
-      set innerHTML(v) { inner = String(v || ''); },
-      classList: {
-        contains: c => el.className.split(/\s+/).includes(c),
-        add: c => { if (!el.className.split(/\s+/).includes(c)) el.className = (el.className + ' ' + c).trim(); },
-        remove: c => { el.className = el.className.split(/\s+/).filter(x => x && x !== c).join(' '); }
-      },
-      get isConnected() { return bodyChildren.includes(el); },
-      remove() {
-        const i = bodyChildren.indexOf(el);
-        if (i >= 0) bodyChildren.splice(i, 1);
-        el.parentElement = null;
-      },
-      contains: n => n === el,
-      querySelector: sel => (sel === '.fgd-modal' ? modalInner : null),
-      querySelectorAll: () => [],
-      addEventListener() {},
-      setAttribute() {}
-    };
-    return el;
-  };
-
-  let modalInnerHtml = '';
-  const mkBtn = () => ({ addEventListener() {} });
-  const modalInner = {
-    get innerHTML() { return modalInnerHtml; },
-    set innerHTML(v) { modalInnerHtml = String(v || ''); },
-    querySelector: () => mkBtn(),
-    querySelectorAll: () => []
-  };
-
-  const hubClasses = new Set(['open']);
-  const hubEl = {
-    classList: {
-      add: c => hubClasses.add(c),
-      remove: c => hubClasses.delete(c),
-      contains: c => hubClasses.has(c)
-    },
-    setAttribute() {},
-    querySelector: () => null
-  };
-
-  let legacyShelfDetailsCalled = false;
-  let mountedCtx = null;
-  const favs = [];
-
-  const sandbox = {
-    console,
-    setTimeout,
-    clearTimeout,
-    setInterval: () => 0,
-    clearInterval() {},
-    performance: { now: () => 5000 },
-    MutationObserver: class { observe() {} },
-    document: {
-      body: {
-        children: bodyChildren,
-        appendChild: el => { bodyChildren.push(el); el.parentElement = sandbox.document.body; return el; },
-        contains: el => bodyChildren.includes(el)
-      },
-      activeElement: null,
-      createElement: tag => mkNode(tag.toUpperCase()),
-      getElementById: id => (id === 'forkHub' ? hubEl : null),
-      querySelectorAll: sel => (sel === '.fk-modal-backdrop' ? bodyChildren.filter(e => e.classList.contains('fk-modal-backdrop')) : []),
-      addEventListener() {}
-    },
-    boxshelf: {
-      gameStatus: async () => ({ ok: true }),
-      raProgress: async () => ({ earned: 8, total: 20, points: 120, achievements: [{ title: 'Primeira Vitória', desc: 'Venceu o chefe', earned: true, points: 15 }] }),
-      fork: {
-        activitySummary: async () => ({}),
-        activityByPlatform: async () => ({}),
-        activityAllGames: async () => ({}),
-        platformMetaGet: async () => ({ meta: {} }),
-        activityByGame: async () => ({ totalSec: 5400, sessions: 4, lastMs: 1700000000000, sessionsList: [] }),
-        capturesGallery: async () => ({ items: [] }),
-        saveVaultList: async () => ({
-          entries: [{
-            id: 'ps2-sotc',
-            title: 'Shadow of the Colossus',
-            autoBackup: true,
-            snapshots: [{ file: 's1.zip', sizeBytes: 1048576, createdAt: Date.now() }, { file: 's2.zip', sizeBytes: 1048576, createdAt: Date.now() }, { file: 's3.zip', sizeBytes: 1048576, createdAt: Date.now() }]
-          }],
-          external: []
-        })
-      }
-    },
-    BS_FORK_BRIDGE: {
-      getShelves: () => [{
-        id: 'ps2',
-        kind: 'console',
-        name: 'PlayStation 2',
-        emulatorName: 'PCSX2',
-        games: [{
-          id: 'ps2-sotc',
-          kind: 'rom',
-          file: 'F:\\Roms\\PS2\\SOTC.iso',
-          title: 'Shadow of the Colossus',
-          art: { front: 'bsfile://cov/sotc.png', manual: ['bsfile://man/1.jpg', 'bsfile://man/2.jpg'] },
-          info: { overview: 'Enfrente dezesseis colossos.', dev: 'Team Ico', release: '2005-10-18', genres: 'Action;Adventure' }
-        }]
-      }],
-      getConfig: () => ({ ui: { layoutMode: 'platform-hub', favorites: favs }, games: {} }),
-      saveLayoutMode() {},
-      playSfx() {},
-      toggleFavorite: id => { const i = favs.indexOf(id); if (i >= 0) favs.splice(i, 1); else favs.push(id); },
-      openDetails: () => { legacyShelfDetailsCalled = true; }
-    },
-    FORK_LAYOUT_PLATFORM_HUB: {
-      mount: (_el, ctx) => { mountedCtx = ctx; },
-      unmount() {}
-    }
-  };
-  sandbox.window = sandbox;
-
-  vm.runInNewContext(escSrc, sandbox);
-  vm.runInNewContext(modalSrc, sandbox);
-  vm.runInNewContext(detSrc, sandbox);
-  vm.runInNewContext(mgrSrc, sandbox);
-
-  sandbox.FORK_HUB.setLayout('platform-hub', false);
-  await new Promise(r => setImmediate(r));
-  assert.ok(mountedCtx, 'Hub mounted');
-
-  const allPlat = mountedCtx.getStorePlatforms()[0];
-  assert.equal(allPlat.id, 'all');
-  const game = allPlat.games[0];
-
-  // Open game details from inside Toda a Biblioteca
-  mountedCtx.openDetails(game, allPlat);
-  await new Promise(r => setTimeout(r, 25));
-
-  assert.equal(legacyShelfDetailsCalled, false, 'Legacy 3D shelf openDetails is NEVER called from custom Hub');
-  assert.equal(hubClasses.has('open'), true, 'Custom Hub (#forkHub) remains open underneath native Details modal');
-
-  const topModal = sandbox.FORK_MODAL.top();
-  assert.ok(topModal, 'Native Hub Details modal is mounted on top');
-
-  // Verify ZERO generic emojis in game-details-ui.js — 100% custom Meu Hub SVG vector icons
-  assert.equal(
-    /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(detSrc),
-    false,
-    'game-details-ui.js uses bespoke Meu Hub SVG icons with zero generic Unicode emojis/dingbats'
-  );
-  assert.ok(modalInnerHtml.includes('class="fgd-ico"'), 'Renders custom Meu Hub vector SVG icons');
-  assert.ok(modalInnerHtml.includes('fork/logos/ps2.png'), 'Renders authentic platform logo in top bar');
-  assert.ok(modalInnerHtml.includes('Shadow of the Colossus'), 'Renders game title');
-  assert.ok(modalInnerHtml.includes('Team Ico'), 'Renders developer fact in spotlight metadata');
-  assert.ok(modalInnerHtml.includes('fgd-deck-cards'), 'Renders Proposta 3 bottom 4 Console Deck widgets');
-  assert.ok(modalInnerHtml.includes('AUTO ON') && modalInnerHtml.includes('3 blocos gravados'), 'Memory Card widget reflects live SaveVault / Memory Card state');
-  assert.ok(modalInnerHtml.includes('Livreto Digital HD') && modalInnerHtml.includes('2 pág.'), 'Manual & Encartes widget shows live booklet page count');
-
-  // Switch tab via RB -> Manual & Encartes, then RB -> Conquistas & Sessões, then RB -> Capturas & Ficha
-  topModal._fkHandleAction('rb');
-  assert.ok(modalInnerHtml.includes('Manual & Encartes da Sua Cópia') && modalInnerHtml.includes('Ler Manual (2 pág.)'), 'RB switches to Manual & Encartes drawer');
-  topModal._fkHandleAction('rb');
-  assert.ok(modalInnerHtml.includes('Primeira Vitória'), 'Second RB switches to Conquistas & Sessões drawer with loaded achievements');
-  topModal._fkHandleAction('rb');
-  assert.ok(modalInnerHtml.includes('Ficha Técnica'), 'Third RB switches to Capturas & Ficha Técnica drawer');
-
-  // B from sub-drawer returns to Proposta 3 Console Deck view first (without closing modal)
-  const steppedBackToDeck = topModal._fkHandleAction('back');
-  assert.equal(steppedBackToDeck, true, 'Pressing B in sub-drawer steps back to Console Deck view');
-  assert.ok(modalInnerHtml.includes('fgd-deck-cards'), 'Returned to Console Deck view');
-
-  // Press X to favorite without leaving Details
-  topModal._fkHandleAction('x');
-  assert.ok(favs.includes('ps2-sotc'), 'X toggles favorite directly inside native Perfil do Jogo');
-
-  // Close Details -> Hub remains open!
-  sandbox.FORK_MODAL.close(topModal);
-  assert.equal(sandbox.FORK_MODAL.top(), null, 'Details modal closed cleanly');
-  assert.equal(hubClasses.has('open'), true, 'Custom Hub remains open in the exact same state after closing Details');
+  const hubSrc = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'layouts', 'recomp-hub.js'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
+  assert.equal(fs.existsSync(path.join(ROOT, 'renderer', 'fork', 'details', 'game-details-ui.js')), false, 'a modal antiga saiu (D11)');
+  assert.doesNotMatch(html, /game-details-ui\.js/);
+  assert.doesNotMatch(mgrSrc, /FORK_GAME_DETAILS/);
+  // fora do Console, ctx.openDetails sempre leva à página dentro do menu lateral; o Details do upstream é só a reserva
+  assert.match(mgrSrc, /if \(activeTheme !== 'console' && window\.FORK_LAYOUT_RECOMP_HUB && window\.FORK_LAYOUT_RECOMP_HUB\.openGame\)/);
+  assert.match(mgrSrc, /Promise\.resolve\(setLayout\('recomp-hub', false\)\)\.then\(/, 'da Prateleira 3D volta ao menu lateral sem gravar o layout e espera ele montar');
+  assert.match(hubSrc, /function openGame\(g, sh\)/);
 });
 
 test('Home (Voltar a jogar): never duplicates games from virtual "all" (TODOS) shelf and opens Perfil instead of direct launch misclick', () => {
@@ -1228,38 +1051,11 @@ test('Settings (Start / B / Esc) & Layout Persistence: opening and closing Setti
   assert.equal(sandbox.FORK_HUB.getLayout(), 'shelf3d');
   assert.equal(hubClasses.has('open'), false);
 
+  // the Hub no Topo is gone (dono, 30/11/2026): asking for it lands on the sidebar layout
   sandbox.FORK_HUB.setLayout('platform-hub', true);
   await new Promise(r => setTimeout(r, 15));
-  assert.equal(sandbox.FORK_HUB.getLayout(), 'platform-hub');
-  assert.equal(hubClasses.has('open'), true);
-  assert.ok(platformMountedCount >= 1);
-
-  // Prime idle pad, then press Start (button 9) to open Settings
-  now += 50;
-  sandbox.FORK_HUB.pad(mkPad([]), now);
-  now += 50;
-  sandbox.FORK_HUB.pad(mkPad([9]), now);
-  await new Promise(r => setTimeout(r, 20));
-
-  assert.equal(settingsOpen, true, 'Pressing Start (button 9) in platform-hub opens Settings');
-  assert.equal(hubClasses.has('open'), false, 'Hub hides visually while Settings is open');
-
-  // Even if diskConfig had stale layoutMode before Settings saved, closing Settings via Start keeps platform-hub!
-  diskConfig.ui.layoutMode = 'shelf3d';
-  await sandbox.Settings.close();
-  await new Promise(r => setTimeout(r, 15));
-
-  assert.equal(settingsOpen, false, 'Settings closed');
-  assert.equal(sandbox.FORK_HUB.getLayout(), 'platform-hub', 'Active layout remains platform-hub after closing Settings');
-  assert.equal(hubClasses.has('open'), true, 'platform-hub is immediately open and visible again (never falls back to shelf3d)');
-  assert.equal(diskConfig.ui.layoutMode, 'platform-hub', 'Settings save preserves platform-hub in persisted config');
-
-  // Held Start (button 9) on the very next frame MUST NOT bounce and reopen Settings!
-  now += 16;
-  sandbox.FORK_HUB.pad(mkPad([9]), now);
-  await new Promise(r => setTimeout(r, 15));
-  assert.equal(settingsOpen, false, 'Held Start button on return from Settings does NOT bounce and reopen Settings');
-  assert.equal(hubClasses.has('open'), true);
+  assert.equal(sandbox.FORK_HUB.getLayout(), 'recomp-hub');
+  assert.equal(platformMountedCount, 0, 'the old top hub never mounts');
 
   // Now switch to recomp-hub, open Settings via keyboard "S", and close Settings with B (button 1) held
   sandbox.FORK_HUB.setLayout('recomp-hub', true);

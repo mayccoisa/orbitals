@@ -24,13 +24,14 @@ window.FORK_LOCAL_LIB = (() => {
   };
 
   let state = {
-    tab: 'library', // 'library' | 'folders' | 'scan' | 'history' | 'repair'
+    tab: 'scan', // 'scan' | 'folders' | 'repair' | 'history' | 'library'
     data: null,
     scanned: [],
     filterFolder: 'ALL',
-    onlyNew: false,
+    onlyNew: true,
     integrity: null,
     relinkItems: [],
+    manualScan: null, // { folderPath, candidates: [{ exePath, relPath, installDir, suggestedTitle, title, selected, alreadyAdded, recommended }] }
     statusMsg: '',
     busy: false
   };
@@ -248,8 +249,8 @@ window.FORK_LOCAL_LIB = (() => {
       const g = byId.get(id);
       if (!g) return;
       if (isModal) closeModal();
-      if (ctx && ctx.openDetails) ctx.openDetails(g, shelf);
-      else if (window.FORK_GAME_DETAILS && window.FORK_GAME_DETAILS.open) window.FORK_GAME_DETAILS.open(g, shelf);
+      if (ctx && ctx.openDetails) ctx.openDetails(g, shelf); // [FORK] no Desktop vira a página do jogo (PAGINA-JOGO-DESKTOP-PLAN)
+      else if (window.FORK_HUB && window.FORK_HUB.openGameById) window.FORK_HUB.openGameById(g.id); // janela aberta pela Prateleira 3D, sem ctx
       else if (bridge() && bridge().openDetails) bridge().openDetails(g, shelf);
     };
 
@@ -396,6 +397,7 @@ window.FORK_LOCAL_LIB = (() => {
 
   function renderScanTab() {
     const opts = folderOptions();
+    const totalNew = state.scanned.filter(g => !g.jaExiste).length;
     const list = state.scanned.filter(g => {
       if (state.onlyNew && g.jaExiste) return false;
       if (state.filterFolder !== 'ALL' && g.pastaMonitoradaPai !== state.filterFolder) return false;
@@ -404,46 +406,41 @@ window.FORK_LOCAL_LIB = (() => {
     const selectedNewCount = state.scanned.filter(g => g.selecionado && !g.jaExiste).length;
 
     return `
-      <div class="fk-cap-bar">
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <button type="button" class="rc-cta-primary" style="padding:8px 16px;font-size:13px" data-loc="scan" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Escaneando…' : 'Escanear Agora'}</button>
-          <select id="locScanFilter" class="fk-select-inline">
-            ${opts.map(p => `<option value="${esc(p)}" ${state.filterFolder === p ? 'selected' : ''}>${p === 'ALL' ? 'Todas as Pastas' : esc(p)}</option>`).join('')}
+      <div class="fk-loc-toolbar">
+        <div class="fk-loc-toolbar-left">
+          <button type="button" class="fk-loc-btn-aurora" data-loc="scan" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Procurando…' : 'Procurar novos jogos'}</button>
+          <select id="locScanFilter" class="fk-select-inline" aria-label="Filtrar por pasta">
+            ${opts.map(p => `<option value="${esc(p)}" ${state.filterFolder === p ? 'selected' : ''}>${p === 'ALL' ? 'Todas as pastas' : esc(p)}</option>`).join('')}
           </select>
-          <label class="fk-chk-row" style="margin:0">
-            <input type="checkbox" id="locOnlyNew" ${state.onlyNew ? 'checked' : ''}>
-            <span>Ocultar jogos já importados</span>
-          </label>
+          <button type="button" class="fk-sort-pill ${state.onlyNew ? 'active' : ''}" data-loc="toggleOnlyNew">Só novos (${totalNew})</button>
         </div>
-        <div style="display:flex;gap:8px;align-items:center">
-          ${list.length ? `<button type="button" class="fk-btn small" data-loc="selAllNew">Marcar novos</button>` : ''}
-          <button type="button" class="fk-btn primary" data-loc="importSel" ${selectedNewCount === 0 ? 'disabled' : ''}>Importar Selecionados (${selectedNewCount})</button>
+        <div class="fk-loc-toolbar-right">
+          ${totalNew > 0 ? `<button type="button" class="fk-btn small" data-loc="selAllNew">Marcar novos</button>` : ''}
+          <button type="button" class="fk-loc-btn-aurora" data-loc="importSel" ${selectedNewCount === 0 ? 'disabled' : ''}>Importar (${selectedNewCount})</button>
         </div>
       </div>
 
       ${list.length ? `
-        <div class="fk-loc-list" style="max-height:52vh;overflow-y:auto">
+        <div class="fk-loc-list fk-loc-list-full">
           ${list.map(g => {
             const rawIdx = state.scanned.indexOf(g);
             return `
-              <div class="fk-loc-row">
-                <label class="fk-chk-row" style="flex:1;min-width:0">
-                  <input type="checkbox" data-scan-idx="${rawIdx}" ${g.selecionado ? 'checked' : ''} ${g.jaExiste ? 'disabled' : ''}>
-                  <div style="min-width:0">
-                    <div style="font-weight:700;color:#f8fafc">
-                      ${esc(g.nome)}
-                      ${g.driveTag ? `<span class="rc-nav-badge" style="margin-left:6px">${esc(g.driveTag)}</span>` : ''}
-                      <span class="rc-nav-badge" style="margin-left:6px;${g.jaExiste ? 'color:#94a3b8' : 'color:#2dd4bf;border:1px solid rgba(45,212,191,.35)'}">${g.jaExiste ? 'Já na Biblioteca' : 'Pendente'}</span>
-                    </div>
-                    <div style="font-size:11.5px;color:#94a3b8;word-break:break-all;margin-top:2px">${esc(g.caminhoExe)}</div>
+              <label class="fk-loc-item${g.selecionado && !g.jaExiste ? ' is-selected' : ''}${g.jaExiste ? ' is-existing' : ''}">
+                <input type="checkbox" data-scan-idx="${rawIdx}" ${g.selecionado ? 'checked' : ''} ${g.jaExiste ? 'disabled' : ''}>
+                <div class="fk-loc-item-main">
+                  <div class="fk-loc-item-title">
+                    <span>${esc(g.nome)}</span>
+                    ${g.driveTag ? `<span class="fk-loc-tag">${esc(g.driveTag)}</span>` : ''}
+                    <span class="fk-loc-tag ${g.jaExiste ? 'is-muted' : 'is-new'}">${g.jaExiste ? 'Na biblioteca' : 'Novo'}</span>
                   </div>
-                </label>
-                <span style="font-size:11.5px;color:#64748b;flex-shrink:0">${esc(g.pastaMonitoradaPai)}</span>
-              </div>
+                  <div class="fk-loc-item-path">${esc(g.caminhoExe)}</div>
+                </div>
+                <span class="fk-loc-item-parent">${esc(g.pastaMonitoradaPai)}</span>
+              </label>
             `;
           }).join('')}
         </div>
-      ` : `<div class="fk-info-banner">${state.scanned.length ? 'Nenhum jogo corresponde aos filtros atuais.' : 'Clique em "Escanear Agora" para buscar executáveis válidos nas suas pastas monitoradas (aplicando a blacklist de installers/crash/redist).'}</div>`}
+      ` : `<div class="fk-loc-empty-card">${state.scanned.length ? (state.onlyNew ? 'Todos os jogos encontrados já estão na sua biblioteca. Clique em "Só novos" para ver a lista completa.' : 'Nenhum jogo encontrado com os filtros atuais.') : 'Clique em "Procurar novos jogos" para verificar suas pastas monitoradas, ou use "Adicionar .exe" / "Escanear pasta…" no topo.'}</div>`}
     `;
   }
 
@@ -543,40 +540,83 @@ window.FORK_LOCAL_LIB = (() => {
     `;
   }
 
+  function renderManualReviewHtml() {
+    const ms = state.manualScan;
+    if (!ms) return '';
+    const cands = Array.isArray(ms.candidates) ? ms.candidates : [];
+    const selCount = cands.filter(c => c.selected && !c.alreadyAdded).length;
+    return `
+      <div style="margin:12px 0;padding:14px 16px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid rgba(122,242,214,0.28);display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:14px;font-weight:600;color:#f8fafc">Revisar executáveis encontrados</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:2px">${esc(ms.folderPath)} · ${cands.length} ${cands.length === 1 ? 'executável encontrado' : 'executáveis encontrados'}</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="button" class="fk-btn small" data-loc="cancelManualScan">Cancelar</button>
+            <button type="button" class="fk-btn primary small" data-loc="importManualScan"${selCount === 0 || state.busy ? ' disabled' : ''}>Importar selecionados (${selCount})</button>
+          </div>
+        </div>
+        ${cands.length ? `
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto">
+            ${cands.map((c, idx) => `
+              <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)">
+                <input type="checkbox" data-mscan-chk="${idx}" ${c.selected && !c.alreadyAdded ? 'checked' : ''} ${c.alreadyAdded ? 'disabled' : ''}>
+                <input type="text" class="fk-search" data-mscan-title="${idx}" value="${esc(c.title || c.suggestedTitle)}" ${c.alreadyAdded ? 'disabled' : ''} style="flex:0 1 260px;min-width:150px">
+                <div style="flex:1;min-width:0;font-size:12px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.relPath)}">${esc(c.relPath)}</div>
+                ${c.alreadyAdded ? '<span style="font-size:11.5px;color:#6ee7b7">Já na biblioteca</span>' : (c.recommended ? '<span style="font-size:11.5px;color:#7af2d6">Recomendado</span>' : '')}
+              </div>
+            `).join('')}
+          </div>
+        ` : '<div style="font-size:13px;color:#94a3b8">Nenhum executável de jogo encontrado nesta pasta (instaladores e utilitários foram filtrados).</div>'}
+      </div>
+    `;
+  }
+
   function draw() {
     if (!modalEl) return;
     const count = (state.data && state.data.gamesCount) || getLocalGamesMerged(activeInlineCtx).games.length || 0;
+    const totalNew = state.scanned.filter(g => !g.jaExiste).length;
+    modalEl.classList.add('fk-loc-screen-back');
     modalEl.innerHTML = `
-      <div class="fk-modal" role="dialog" aria-modal="true" style="width:min(1180px,95vw)">
-        <div class="fk-modal-head">
-          <div style="display:flex;align-items:center;gap:12px">
-            <img src="${LOCAL_ICON_URL}" alt="" style="width:32px;height:32px">
-            <div>
-              <h2>Jogos Locais — Biblioteca e Pastas Monitoradas</h2>
-              <div style="font-size:12px;color:#94a3b8;margin-top:2px">Sua plataforma dedicada para jogos instalados localmente nos HDs</div>
+      <div class="fk-modal fk-loc-screen" role="dialog" aria-modal="true" aria-label="Jogos Locais">
+        <div class="fk-loc-top">
+          <div class="fk-loc-top-inner">
+            <div class="fk-loc-top-left">
+              <button type="button" class="fk-btn small" data-loc="close">← Voltar</button>
+              <img src="${LOCAL_ICON_URL}" alt="" class="fk-loc-top-ico">
+              <div>
+                <div class="fk-loc-top-title">Jogos Locais <span class="fk-loc-count-pill">${count} ${count === 1 ? 'jogo' : 'jogos'}</span></div>
+                <div class="fk-loc-top-sub">Importe executáveis, monitore pastas dos seus HDs e mantenha sua biblioteca organizada</div>
+              </div>
+            </div>
+            <div class="fk-loc-top-acts">
+              <button type="button" class="fk-loc-btn-aurora" data-loc="addManualExe"${state.busy ? ' disabled' : ''}>+ Adicionar .exe</button>
+              <button type="button" class="fk-btn small" data-loc="scanFolderManual"${state.busy ? ' disabled' : ''}>Escanear pasta…</button>
             </div>
           </div>
-          <button type="button" class="fk-btn" data-loc="close">Fechar (Esc / B)</button>
-        </div>
-        <div class="fk-modal-body">
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div class="fk-loc-tabs-wrap">
             ${[
-              ['library', `Biblioteca (${count})`],
-              ['folders', 'Pastas Monitoradas'],
-              ['scan', 'Busca e Importação'],
+              ['scan', totalNew > 0 ? `Novos jogos (${totalNew})` : 'Novos jogos'],
+              ['folders', 'Pastas monitoradas'],
+              ['repair', 'Integridade'],
               ['history', 'Histórico'],
-              ['repair', 'Integridade & Reparar']
+              ['library', `Biblioteca (${count})`]
             ].map(([k, l]) => `<button type="button" class="fk-sort-pill ${state.tab === k ? 'active' : ''}" data-ltab="${k}">${l}</button>`).join('')}
           </div>
+        </div>
+        <div class="fk-modal-body fk-loc-body">
+          <div class="fk-loc-body-inner">
+            ${state.statusMsg ? `<div class="fk-info-banner">${esc(state.statusMsg)}</div>` : ''}
+            ${renderManualReviewHtml()}
 
-          ${state.statusMsg ? `<div class="fk-info-banner">${esc(state.statusMsg)}</div>` : ''}
-
-          <div id="fkLocModalTabHost">
-            ${state.tab === 'library' ? buildLibraryHtml(activeInlineCtx, true)
-              : state.tab === 'folders' ? renderFoldersTab()
-              : state.tab === 'scan' ? renderScanTab()
-              : state.tab === 'history' ? renderHistoryTab()
-              : renderRepairTab()}
+            <div id="fkLocModalTabHost">
+              ${state.tab === 'library' ? buildLibraryHtml(activeInlineCtx, true)
+                : state.tab === 'folders' ? renderFoldersTab()
+                : state.tab === 'scan' ? renderScanTab()
+                : state.tab === 'history' ? renderHistoryTab()
+                : renderRepairTab()}
+            </div>
           </div>
         </div>
       </div>
@@ -640,15 +680,101 @@ window.FORK_LOCAL_LIB = (() => {
       });
     });
 
+    modalEl.querySelectorAll('[data-mscan-chk]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const it = state.manualScan && state.manualScan.candidates[Number(cb.dataset.mscanChk)];
+        if (it) it.selected = !!cb.checked;
+        draw();
+      });
+    });
+    modalEl.querySelectorAll('[data-mscan-title]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const it = state.manualScan && state.manualScan.candidates[Number(inp.dataset.mscanTitle)];
+        if (it) it.title = inp.value;
+      });
+    });
+
     modalEl.querySelectorAll('[data-loc]').forEach(b => {
       b.addEventListener('click', async () => {
         const a = b.dataset.loc;
         const f = api();
         if (!f) return;
         if (a === 'close') return closeModal();
-        if (a === 'addFolder') {
+        // [FORK] an IPC that fails no longer leaves the screen stuck on "busy" (JOGOS-LOCAIS-CONSOLE-PLAN, slice 1)
+        try {
+        if (a === 'toggleOnlyNew') {
+          state.onlyNew = !state.onlyNew;
+          draw();
+        } else if (a === 'addManualExe') {
+          if (!f.localPickAndAddExe) return;
+          state.busy = true;
+          draw();
+          const r = await f.localPickAndAddExe();
+          state.busy = false;
+          if (r && r.canceled) { draw(); return; }
+          if (r && r.ok) {
+            if (r.state) state.data = r.state;
+            state.statusMsg = r.alreadyExists
+              ? `"${r.game.title}" já estava na sua biblioteca de Jogos Locais.`
+              : `"${r.game.title}" adicionado a Jogos Locais com ícone extraído!`;
+            if (window.FORK_LAZY_COVERS && window.FORK_LAZY_COVERS.refreshLocalIcons) window.FORK_LAZY_COVERS.refreshLocalIcons();
+            await triggerFullRescan();
+          } else {
+            state.statusMsg = (r && r.error) || 'Não foi possível adicionar o executável.';
+          }
+          draw();
+        } else if (a === 'scanFolderManual') {
+          if (!f.localPickFolderToScan) return;
+          state.busy = true;
+          state.statusMsg = 'Procurando executáveis na pasta selecionada…';
+          draw();
+          const r = await f.localPickFolderToScan();
+          state.busy = false;
+          if (r && r.canceled) { state.statusMsg = ''; draw(); return; }
+          if (r && r.ok) {
+            state.manualScan = {
+              folderPath: r.folderPath,
+              candidates: (r.candidates || []).map(c => ({ ...c, title: c.suggestedTitle, selected: !!c.recommended && !c.alreadyAdded }))
+            };
+            state.statusMsg = '';
+          } else {
+            state.statusMsg = (r && r.error) || 'Não foi possível escanear a pasta.';
+          }
+          draw();
+        } else if (a === 'cancelManualScan') {
+          state.manualScan = null;
+          draw();
+        } else if (a === 'importManualScan') {
+          if (!f.localImportScanned || !state.manualScan) return;
+          const picked = state.manualScan.candidates
+            .filter(c => c.selected && !c.alreadyAdded)
+            .map(c => ({ exePath: c.exePath, installDir: c.installDir, title: c.title || c.suggestedTitle }));
+          if (!picked.length) return;
+          state.busy = true;
+          draw();
+          const r = await f.localImportScanned(picked);
+          state.busy = false;
+          if (r && r.ok) {
+            if (r.state) state.data = r.state;
+            state.manualScan = null;
+            state.statusMsg = `${r.imported} ${r.imported === 1 ? 'jogo importado' : 'jogos importados'} para Jogos Locais!`;
+            if (window.FORK_LAZY_COVERS && window.FORK_LAZY_COVERS.refreshLocalIcons) window.FORK_LAZY_COVERS.refreshLocalIcons();
+            await triggerFullRescan();
+          } else {
+            state.statusMsg = (r && r.error) || 'Falha ao importar jogos selecionados.';
+          }
+          draw();
+        } else if (a === 'addFolder') {
           const r = await f.localAddFolder();
-          if (r && r.ok && r.state) { state.data = r.state; state.statusMsg = 'Nova pasta adicionada ao monitoramento!'; draw(); }
+          if (r && r.ok && r.state) {
+            // the folder goes straight to a scan: the person sees its games ready to import
+            state.data = r.state;
+            state.tab = 'scan';
+            await runScan('Pasta adicionada. Procurando jogos nela…');
+          } else if (r && r.error) {
+            state.statusMsg = `Essa pasta não pode ser monitorada: ${r.error}`;
+            draw();
+          }
         } else if (a === 'applyDrive') {
           const r = await f.localApplyDriveTags();
           if (r && r.state) state.data = r.state;
@@ -656,16 +782,7 @@ window.FORK_LOCAL_LIB = (() => {
           state.statusMsg = `${r.updated || 0} jogo(s) atualizado(s) com a característica do HD.`;
           draw();
         } else if (a === 'scan') {
-          state.busy = true;
-          state.statusMsg = 'Escaneando executáveis nas pastas monitoradas…';
-          draw();
-          const r = await f.localScan();
-          state.busy = false;
-          state.scanned = (r && r.found) || [];
-          if (state.data && r && r.stats) state.data.stats = r.stats;
-          const novos = state.scanned.filter(x => !x.jaExiste).length;
-          state.statusMsg = `Varredura concluída: ${state.scanned.length} jogo(s) encontrado(s) (${novos} novo(s) prontos para importar).`;
-          draw();
+          await runScan();
         } else if (a === 'selAllNew') {
           state.scanned.forEach(g => { if (!g.jaExiste) g.selecionado = true; });
           draw();
@@ -723,11 +840,40 @@ window.FORK_LOCAL_LIB = (() => {
           state.statusMsg = `${r.relinked || 0} jogo(s) relinkado(s) com sucesso!`;
           draw();
         }
+        } catch (e) {
+          console.warn('[fork:local] action failed:', a, e);
+          state.busy = false;
+          state.statusMsg = `Não deu certo: ${(e && e.message) || e}`;
+          if (modalEl) draw();
+        }
       });
     });
   }
 
-  function openModal(initialTab = 'library') {
+  // [FORK] one scan for the button, a folder just added and the "new games" notification
+  async function runScan(msg) {
+    const f = api();
+    if (!f || !f.localScan || state.busy) return;
+    state.busy = true;
+    state.statusMsg = msg || 'Procurando jogos nas pastas monitoradas…';
+    if (modalEl) draw();
+    try {
+      const r = await f.localScan();
+      state.scanned = (r && r.found) || [];
+      if (state.data && r && r.stats) state.data.stats = r.stats;
+      const novos = state.scanned.filter(x => !x.jaExiste).length;
+      state.statusMsg = novos
+        ? `${novos} jogo(s) novo(s) encontrado(s). Marque os que quer na biblioteca e importe.`
+        : `Nenhum jogo novo. ${state.scanned.length} jogo(s) nas pastas já estão na biblioteca.`;
+    } catch (e) {
+      state.statusMsg = `A busca falhou: ${(e && e.message) || e}`;
+    } finally {
+      state.busy = false;
+    }
+    if (modalEl) draw();
+  }
+
+  function openModal(initialTab = 'library', { autoScan = false } = {}) {
     if (modalEl) closeModal();
     state.tab = initialTab || 'library';
     state.statusMsg = '';
@@ -739,7 +885,9 @@ window.FORK_LOCAL_LIB = (() => {
     modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModal(); });
     document.body.appendChild(modalEl);
     draw();
-    loadState(false);
+    // opened on "Buscar novos jogos" (notification, Console library): the list comes already scanned; any other
+    // opening reads nothing from the disk
+    Promise.resolve(loadState(false)).then(() => { if (autoScan && modalEl && state.tab === 'scan' && !state.busy) runScan(); });
   }
 
   return {

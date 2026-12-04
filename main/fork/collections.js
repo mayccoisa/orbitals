@@ -25,6 +25,7 @@ const COLLECTION_PRESETS = Object.freeze([
     name: 'Jogos de luta',
     kind: 'genre',
     kindLabel: 'Gênero',
+    seed: true,
     description: 'Combates arcade, torneios 2D e arenas 3D mano a mano.',
     cardBg: 'linear-gradient(155deg, #7f1d1d 0%, #1c1917 65%, #0d0e11 100%)',
     presetArt: 'fork/collections/presets/fighting.jpg',
@@ -42,6 +43,7 @@ const COLLECTION_PRESETS = Object.freeze([
     name: 'RPGs',
     kind: 'genre',
     kindLabel: 'Gênero',
+    seed: true,
     description: 'Mundos vastos, progressão de personagem, narrativas densas e combates táticos.',
     cardBg: 'linear-gradient(155deg, #312e81 0%, #1e1b4b 60%, #0d0e11 100%)',
     presetArt: 'fork/collections/presets/rpg.jpg',
@@ -61,9 +63,10 @@ const COLLECTION_PRESETS = Object.freeze([
     name: 'Corridas',
     kind: 'genre',
     kindLabel: 'Gênero',
+    seed: true,
     description: 'Velocidade máxima em circuitos, ralis, ruas noturnas e karts.',
     cardBg: 'linear-gradient(155deg, #0f766e 0%, #0f172a 60%, #0d0e11 100%)',
-    presetArt: 'fork/collections/presets/racing.jpg',
+    presetArt: '',
     matchGenres: Object.freeze(['racing', 'corrida', 'driving', 'simulador de corrida', 'automobile']),
     matchTitle: Object.freeze([
       'forza', 'gran turismo', 'need for speed', 'mario kart', 'burnout',
@@ -78,11 +81,76 @@ const COLLECTION_PRESETS = Object.freeze([
     name: 'Resident Evil',
     kind: 'franchise',
     kindLabel: 'Franquia',
+    seed: true,
     description: 'A franquia clássica de survival horror: mansões, Raccoon City e pesadelos biológicos.',
     cardBg: 'linear-gradient(155deg, #7f1d1d 0%, #271217 58%, #0d0e11 100%)',
-    presetArt: 'fork/collections/presets/resident-evil.jpg',
+    presetArt: '',
     matchGenres: Object.freeze([]),
     matchTitle: Object.freeze(['resident evil', 'biohazard'])
+  }),
+  Object.freeze({
+    key: 'action-adventure',
+    name: 'Ação e Aventura',
+    kind: 'genre',
+    kindLabel: 'Gênero',
+    seed: false,
+    description: 'Jornadas cinematográficas, exploração de ruínas e combates épicos.',
+    cardBg: 'linear-gradient(155deg, #92400e 0%, #1c1917 62%, #0d0e11 100%)',
+    presetArt: 'fork/collections/presets/action-adventure.jpg',
+    matchGenres: Object.freeze(['adventure', 'action-adventure', 'action adventure', 'aventura', 'acao e aventura', 'metroidvania']),
+    matchTitle: Object.freeze([
+      'zelda', 'uncharted', 'tomb raider', 'god of war', 'horizon',
+      'ghost of tsushima', 'assassin', 'red dead', 'metal gear',
+      'hollow knight', 'ori ', 'sekiro', 'last of us', 'devil may cry'
+    ])
+  }),
+  Object.freeze({
+    key: 'platformer',
+    name: 'Plataforma',
+    kind: 'genre',
+    kindLabel: 'Gênero',
+    seed: false,
+    description: 'Saltos precisos, mundos criativos e clássicos 2D e 3D.',
+    cardBg: 'linear-gradient(155deg, #1d4ed8 0%, #172554 62%, #0d0e11 100%)',
+    presetArt: '',
+    matchGenres: Object.freeze(['platform', 'platformer', 'plataforma']),
+    matchTitle: Object.freeze([
+      'mario', 'sonic', 'crash bandicoot', 'spyro', 'rayman',
+      'celeste', 'donkey kong', 'kirby', 'mega man', 'megaman',
+      'astro bot', 'ratchet', 'banjo'
+    ])
+  }),
+  Object.freeze({
+    key: 'horror',
+    name: 'Terror',
+    kind: 'genre',
+    kindLabel: 'Gênero',
+    seed: false,
+    description: 'Atmosfera opressiva, mistérios sombrios e sobrevivência no limite.',
+    cardBg: 'linear-gradient(155deg, #4c1d95 0%, #18181b 64%, #0d0e11 100%)',
+    presetArt: '',
+    matchGenres: Object.freeze(['horror', 'survival horror', 'terror', 'psychological horror']),
+    matchTitle: Object.freeze([
+      'resident evil', 'biohazard', 'silent hill', 'dead space', 'outlast',
+      'amnesia', 'fatal frame', 'evil within', 'alan wake', 'signalis',
+      'tormented souls', 'cronos'
+    ])
+  }),
+  Object.freeze({
+    key: 'shooter',
+    name: 'Tiro e Ação Tática',
+    kind: 'genre',
+    kindLabel: 'Gênero',
+    seed: false,
+    description: 'Ação em primeira e terceira pessoa, tiroteios intensos e ficção militar.',
+    cardBg: 'linear-gradient(155deg, #0e7490 0%, #0f172a 64%, #0d0e11 100%)',
+    presetArt: '',
+    matchGenres: Object.freeze(['shooter', 'fps', 'first-person shooter', 'third-person shooter', 'tiro', 'tps']),
+    matchTitle: Object.freeze([
+      'call of duty', 'halo', 'doom', 'counter-strike', 'half-life',
+      'bioshock', 'borderlands', 'gears of war', 'titanfall', 'wolfenstein',
+      'metro ', 'crysis', 'max payne', 'left 4 dead'
+    ])
   })
 ]);
 
@@ -160,6 +228,121 @@ function suggestGamesForPreset(presetKey, shelves) {
     }
   }
   return out;
+}
+
+const GENERIC_FRANCHISE_ROOTS = new Set([
+  'the', 'game', 'games', 'super', 'ultra', 'mega', 'dark', 'star',
+  'world', 'war', 'wars', 'age', 'new', 'pro', 'mini', 'best', 'real',
+  'dead', 'last', 'lost', 'final', 'black', 'white', 'legend', 'chronicles'
+]);
+const SUGGESTION_GRADIENTS = [
+  'linear-gradient(155deg, #7f1d1d 0%, #1c1917 62%, #0d0e11 100%)',
+  'linear-gradient(155deg, #1d4ed8 0%, #172554 62%, #0d0e11 100%)',
+  'linear-gradient(155deg, #0f766e 0%, #0f172a 62%, #0d0e11 100%)',
+  'linear-gradient(155deg, #6d28d9 0%, #18181b 62%, #0d0e11 100%)',
+  'linear-gradient(155deg, #92400e 0%, #1c1917 62%, #0d0e11 100%)',
+  'linear-gradient(155deg, #be185d 0%, #1f1624 62%, #0d0e11 100%)'
+];
+const SUFFIX_STRIP_RE = /(?:\s+(?:definitive|deluxe|complete|ultimate|special|anniversary|collector'?s|game of the year|director'?s)\s+edition|\s+director'?s\s+cut|\s+(?:remake|remastered|reborn|goty|hd|collection|trilogy|anthology|edition|remix|dx)|\s+(?:part|vol\.?|volume|episode|chapter)\s*(?:\d+|[ivx]+)|\s+(?:\d{1,4}|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv|xvi|xvii|xviii|xix|xx))$/i;
+
+function extractFranchiseRoot(title) {
+  let s = String(title || '').trim();
+  if (!s) return '';
+  s = s.replace(/\s*[\[\(][^\]\)]*[\]\)]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const sub = s.match(/^(.{3,}?)(?:\s*:\s*|\s+[-\u2013\u2014]\s+).+$/);
+  if (sub && sub[1]) s = sub[1].trim();
+  s = s.replace(/[™®©]/g, '').trim();
+  for (let i = 0; i < 4; i++) {
+    const next = s.replace(SUFFIX_STRIP_RE, '').trim();
+    if (next === s || next.length < 3) break;
+    s = next;
+  }
+  s = s.replace(/[:\-\u2013\u2014]+$/, '').trim();
+  const n = norm(s);
+  if (n.length < 4 || GENERIC_FRANCHISE_ROOTS.has(n)) return '';
+  return s;
+}
+
+function discoverSuggestedCollections(shelves, existingCollections = [], dismissedKeys = []) {
+  const games = iterUniqueGames(shelves);
+  if (!games.length) return [];
+
+  const existingNames = new Set((existingCollections || []).map(c => norm(c && c.name)).filter(Boolean));
+  const existingPresetKeys = new Set((existingCollections || []).map(c => c && c.presetKey).filter(Boolean));
+  const dismissedSet = new Set((Array.isArray(dismissedKeys) ? dismissedKeys : []).map(x => String(x || '').trim()).filter(Boolean));
+  const presetByNormName = new Map(COLLECTION_PRESETS.map(p => [norm(p.name), p]));
+
+  const out = [];
+  const addedNormNames = new Set();
+
+  // 1. Franquias detectadas localmente pelo nome/prefixo comum (>= 2 jogos)
+  const franchiseBuckets = new Map();
+  for (const g of games) {
+    const rootRaw = extractFranchiseRoot(g.title);
+    if (!rootRaw) continue;
+    const nRoot = norm(rootRaw);
+    if (!nRoot) continue;
+    let b = franchiseBuckets.get(nRoot);
+    if (!b) {
+      b = { nRoot, names: [], gameIds: [] };
+      franchiseBuckets.set(nRoot, b);
+    }
+    b.names.push(rootRaw);
+    b.gameIds.push(g.id);
+  }
+
+  for (const b of franchiseBuckets.values()) {
+    if (b.gameIds.length < 2) continue;
+    const preset = presetByNormName.get(b.nRoot) || null;
+    if (preset && existingPresetKeys.has(preset.key)) continue;
+    const name = preset ? preset.name : b.names.slice().sort((x, y) => x.length - y.length)[0];
+    const nName = norm(name);
+    if (!nName || existingNames.has(nName) || addedNormNames.has(nName)) continue;
+    const key = preset ? `preset:${preset.key}` : `franchise:${slugFromName(nName)}`;
+    if (dismissedSet.has(key)) continue;
+
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) hash = ((hash << 5) - hash + key.charCodeAt(i)) | 0;
+    addedNormNames.add(nName);
+    out.push({
+      key,
+      name,
+      kind: 'franchise',
+      kindLabel: KIND_LABELS.franchise,
+      description: preset ? preset.description : `${b.gameIds.length} jogos de ${name} detectados na sua biblioteca.`,
+      presetKey: preset ? preset.key : '',
+      cardBg: preset ? preset.cardBg : SUGGESTION_GRADIENTS[Math.abs(hash) % SUGGESTION_GRADIENTS.length],
+      coverUrl: (preset && preset.presetArt) || '',
+      coverFit: 'cover',
+      gameIds: cleanGameIds(b.gameIds)
+    });
+  }
+
+  // 2. Presets de gênero ainda não criados com >= 3 jogos na biblioteca
+  for (const p of COLLECTION_PRESETS) {
+    if (p.kind !== 'genre') continue;
+    const nName = norm(p.name);
+    const key = `preset:${p.key}`;
+    if (existingPresetKeys.has(p.key) || existingNames.has(nName) || addedNormNames.has(nName) || dismissedSet.has(key)) continue;
+    const ids = suggestGamesForPreset(p.key, shelves);
+    if (ids.length < 3) continue;
+    addedNormNames.add(nName);
+    out.push({
+      key,
+      name: p.name,
+      kind: p.kind,
+      kindLabel: KIND_LABELS[p.kind] || KIND_LABELS.custom,
+      description: p.description,
+      presetKey: p.key,
+      cardBg: p.cardBg,
+      coverUrl: p.presetArt || '',
+      coverFit: 'cover',
+      gameIds: ids
+    });
+  }
+
+  out.sort((a, b) => (b.gameIds.length - a.gameIds.length) || a.name.localeCompare(b.name));
+  return out.slice(0, 12);
 }
 
 function cleanGameIds(list) {
@@ -255,10 +438,13 @@ function createCollectionsManager({ dataDir, fileUrl, openDialog, getWin, invali
         stateCache = {
           version: 1,
           seededPresets: !!disk.seededPresets,
+          dismissedSuggestions: Array.isArray(disk.dismissedSuggestions)
+            ? [...new Set(disk.dismissedSuggestions.map(x => String(x || '').trim().slice(0, 120)).filter(Boolean))]
+            : [],
           collections: cols
         };
       } else {
-        stateCache = { version: 1, seededPresets: false, collections: [] };
+        stateCache = { version: 1, seededPresets: false, dismissedSuggestions: [], collections: [] };
       }
     }
 
@@ -269,7 +455,7 @@ function createCollectionsManager({ dataDir, fileUrl, openDialog, getWin, invali
       const existingIds = new Set(stateCache.collections.map(c => c.id));
       const now = Date.now();
       for (const preset of COLLECTION_PRESETS) {
-        if (existingIds.has(preset.key)) continue;
+        if (preset.seed === false || existingIds.has(preset.key)) continue;
         const suggested = hasGames ? suggestGamesForPreset(preset.key, shelves) : [];
         stateCache.collections.push({
           id: preset.key,
@@ -341,6 +527,7 @@ function createCollectionsManager({ dataDir, fileUrl, openDialog, getWin, invali
     const collections = await Promise.all(state.collections.map(hydrateCollection));
     return {
       collections,
+      suggestions: discoverSuggestedCollections(shelves, collections, state.dismissedSuggestions),
       presets: COLLECTION_PRESETS,
       artDir
     };
@@ -565,6 +752,20 @@ function createCollectionsManager({ dataDir, fileUrl, openDialog, getWin, invali
           ...data
         };
       });
+    },
+
+    dismissSuggestion({ key, shelves = [] } = {}) {
+      return enqueue(async () => {
+        const state = await loadState(shelves);
+        const k = String(key || '').trim().slice(0, 120);
+        if (!k) return { ok: false, ...(await hydrateList(shelves)) };
+        if (!Array.isArray(state.dismissedSuggestions)) state.dismissedSuggestions = [];
+        if (!state.dismissedSuggestions.includes(k)) {
+          state.dismissedSuggestions.push(k);
+          await persist();
+        }
+        return { ok: true, ...(await hydrateList(shelves)) };
+      });
     }
   };
 }
@@ -573,5 +774,7 @@ module.exports = {
   COLLECTION_PRESETS,
   KIND_LABELS,
   suggestGamesForPreset,
+  extractFranchiseRoot,
+  discoverSuggestedCollections,
   createCollectionsManager
 };

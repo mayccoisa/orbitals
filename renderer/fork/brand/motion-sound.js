@@ -88,13 +88,15 @@
     const scale = currentGainScale();
     if (scale <= 0) return;
     try {
-      tone(c, scale, 196.00, 0.04, 0.65, 0.052, 'sine');     // G3 ignition
-      tone(c, scale, 392.00, 0.38, 0.52, 0.046, 'triangle'); // G4 top
-      tone(c, scale, 493.88, 0.46, 0.52, 0.046, 'triangle'); // B4 left
-      tone(c, scale, 587.33, 0.54, 0.56, 0.050, 'triangle'); // D5 right
-      tone(c, scale, 783.99, 0.62, 0.90, 0.060, 'sine');     // G5 bottom lock
-      tone(c, scale, 293.66, 0.62, 0.98, 0.038, 'sine');     // D4 warmth
-      scheduleSuspend(1850);
+      // Synced to intro.js: orbit spins in at 0.16 s, buttons land ~0.33 s after entering, lock at 1.7 s
+      tone(c, scale, 196.00, 0.16, 0.80, 0.052, 'sine');     // G3 orbit ignition
+      tone(c, scale, 392.00, 0.96, 0.52, 0.046, 'triangle'); // G4 top
+      tone(c, scale, 493.88, 1.08, 0.52, 0.046, 'triangle'); // B4 right
+      tone(c, scale, 587.33, 1.19, 0.56, 0.050, 'triangle'); // D5 bottom
+      tone(c, scale, 659.25, 1.31, 0.56, 0.046, 'triangle'); // E5 left
+      tone(c, scale, 783.99, 1.70, 0.95, 0.060, 'sine');     // G5 lock
+      tone(c, scale, 293.66, 1.70, 1.05, 0.038, 'sine');     // D4 warmth
+      scheduleSuspend(3000);
     } catch (e) {
       console.warn('[fork:motion-sound] playBoot failed:', e.message);
     }

@@ -1005,197 +1005,6 @@
     },
     {
       "tema": "padrao",
-      "id": "pad-hub-abre",
-      "layout": "platform-hub",
-      "tela": "Hub",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        }
-      ],
-      "entrada": [],
-      "espera": [
-        {
-          "descricao": "layout ativo",
-          "js": "FORK_HUB.getLayout()",
-          "igual": "platform-hub"
-        },
-        {
-          "descricao": "hub aberto",
-          "js": "FORK_HUB.isOpen()",
-          "igual": true
-        }
-      ]
-    },
-    {
-      "tema": "padrao",
-      "id": "pad-hub-modal-isola",
-      "layout": "platform-hub",
-      "tela": "Hub com camada",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        },
-        {
-          "js": "window.__foco=[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')"
-        },
-        {
-          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
-        }
-      ],
-      "entrada": [
-        {
-          "tecla": "ArrowRight",
-          "botao": "D-pad direita"
-        },
-        {
-          "tecla": "ArrowDown",
-          "botao": "D-pad baixo"
-        }
-      ],
-      "espera": [
-        {
-          "descricao": "havia foco de pad antes da camada",
-          "js": "typeof window.__foco==='string' && window.__foco.length>0",
-          "igual": true
-        },
-        {
-          "descricao": "foco de baixo parado",
-          "js": "[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')===window.__foco",
-          "igual": true
-        },
-        {
-          "descricao": "camada aberta",
-          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
-          "igual": 1
-        }
-      ],
-      "depois": [
-        {
-          "js": "FORK_MODAL.closeAll()"
-        }
-      ],
-      "observacao": "O foco do pad no Padrão é a classe selected (card, item) e active (aba); a asserção exige que exista antes da camada, senão compara vazio com vazio. Os pontos do carrossel de destaque ([data-hdot]) giram sozinhos e ficam fora da comparação."
-    },
-    {
-      "tema": "padrao",
-      "id": "pad-hub-b-fecha-so-topo",
-      "layout": "platform-hub",
-      "tela": "Duas camadas",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        },
-        {
-          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
-        },
-        {
-          "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
-        }
-      ],
-      "entrada": [
-        {
-          "tecla": "Escape",
-          "botao": "B"
-        }
-      ],
-      "espera": [
-        {
-          "descricao": "sobra uma camada",
-          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
-          "igual": 1
-        },
-        {
-          "descricao": "hub segue aberto",
-          "js": "FORK_HUB.isOpen()",
-          "igual": true
-        }
-      ],
-      "depois": [
-        {
-          "js": "FORK_MODAL.closeAll()"
-        }
-      ]
-    },
-    {
-      "tema": "padrao",
-      "id": "pad-hub-guia",
-      "layout": "platform-hub",
-      "tela": "Hub",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        }
-      ],
-      "entrada": [
-        {
-          "tecla": "Home",
-          "botao": "Guia"
-        }
-      ],
-      "espera": [
-        {
-          "descricao": "Guia aberto",
-          "js": "BS_FORK_BRIDGE.isGuideBlocked()",
-          "igual": true
-        }
-      ],
-      "depois": [
-        {
-          "tecla": "Escape",
-          "botao": "B"
-        },
-        {
-          "esperar": 900
-        }
-      ]
-    },
-    {
-      "tema": "padrao",
-      "id": "pad-hub-tema-ida-volta",
-      "layout": "platform-hub",
-      "tela": "Hub",
-      "preparo": [
-        {
-          "js": "FORK_HUB.setLayout('platform-hub')",
-          "pausa": 1500
-        }
-      ],
-      "entrada": [
-        {
-          "js": "FORK_HUB.toggleTheme()",
-          "pausa": 1800
-        },
-        {
-          "js": "FORK_HUB.toggleTheme()",
-          "pausa": 1500
-        }
-      ],
-      "espera": [
-        {
-          "descricao": "volta ao Padrão",
-          "js": "FORK_HUB.getTheme()",
-          "igual": "padrao"
-        },
-        {
-          "descricao": "mesmo layout",
-          "js": "FORK_HUB.getLayout()",
-          "igual": "platform-hub"
-        },
-        {
-          "descricao": "hub reaberto",
-          "js": "FORK_HUB.isOpen()",
-          "igual": true
-        }
-      ],
-      "observacao": "Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar."
-    },
-    {
-      "tema": "padrao",
       "id": "pad-lateral-abre",
       "layout": "recomp-hub",
       "tela": "Hub",
@@ -1363,6 +1172,10 @@
         },
         {
           "js": "FORK_HUB.toggleTheme()",
+          "pausa": 600
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fk-mode-confirm [data-mc=\"go\"]'); if (b) b.click(); return !!b; })()",
           "pausa": 1500
         }
       ],
@@ -1383,7 +1196,578 @@
           "igual": true
         }
       ],
-      "observacao": "Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar."
+      "observacao": "Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. Desde a 1.16 a ida para o Desktop pede confirmação; o caso aperta Ir para o Desktop (dono, 01/12/2026)."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-abre-pagina",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "página do jogo dentro do menu lateral",
+          "js": "!!document.querySelector('.rc-shell .rc-side') && !!document.querySelector('#rcMain > .fkd-game')",
+          "igual": true
+        },
+        {
+          "descricao": "nenhuma modal aberta",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 0
+        },
+        {
+          "descricao": "Visão geral com 4 números e 14 barras",
+          "js": "document.querySelectorAll('.fkd-strip .fkd-stat').length + ',' + document.querySelectorAll('.fkd-bars .fkd-bar').length",
+          "igual": "4,14"
+        },
+        {
+          "descricao": "as seis abas ativas",
+          "js": "[...document.querySelectorAll('.fkd-tab')].map(b => b.disabled ? 0 : 1).join('')",
+          "igual": "111111"
+        },
+        {
+          "descricao": "barras dentro da trilha e com alturas proporcionais",
+          "js": "(() => { const t = [...document.querySelectorAll('.fkd-bar-track')]; const ok = t.every(x => x.firstElementChild.getBoundingClientRect().height <= x.getBoundingClientRect().height + 1); const alts = new Set(t.map(x => Math.round(x.firstElementChild.getBoundingClientRect().height))); return ok && alts.size > 1; })()",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal. Desde a fatia 3 as seis abas ficam ativas."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-esc-volta",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "página fechada",
+          "js": "!!document.querySelector('.fkd-game')",
+          "igual": false
+        },
+        {
+          "descricao": "de volta à lista do menu lateral",
+          "js": "!!document.querySelector('#rcMain .rc-card[data-gid]')",
+          "igual": true
+        },
+        {
+          "descricao": "hub segue aberto",
+          "js": "FORK_HUB.isOpen()",
+          "igual": true
+        }
+      ],
+      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D3: Esc e B voltam para a lista de origem; o botão Voltar e o botão Voltar do mouse fazem o mesmo."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-rb-abas",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "PageDown",
+          "botao": "RB"
+        },
+        {
+          "tecla": "PageDown",
+          "botao": "RB"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "RB anda nas abas prontas até Capturas",
+          "js": "(document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : ''",
+          "igual": "captures"
+        },
+        {
+          "descricao": "a seção do menu lateral não mudou",
+          "js": "!!document.querySelector('#rcMain > .fkd-game')",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "PAGINA-JOGO-DESKTOP-PLAN D5, D10: na página do jogo LB/RB trocam de aba (só as prontas) e não de seção do menu."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-captura-camada",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Capturas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"captures\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 2500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const c = document.querySelector('.fkd-cap'); if (c) c.click(); return !!c; })()",
+          "pausa": 800
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "visualizador é camada que cobre a janela",
+          "js": "(() => { const b = document.querySelector('.fkd-viewer-back'); if (!b) return false; const r = b.getBoundingClientRect(); return getComputedStyle(b).position === 'fixed' && r.width >= innerWidth - 1 && r.height >= innerHeight - 1 && !!b.querySelector('.fkd-viewer-stage img'); })()",
+          "igual": true
+        },
+        {
+          "descricao": "uma camada só",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 1
+        }
+      ],
+      "depois": [
+        {
+          "js": "FORK_MODAL.closeAll()"
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: a captura abre num visualizador do FORK_MODAL em tela cheia (modal-input-isolation)."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-captura-b-fecha-so-topo",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Capturas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1200
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"captures\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 2500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('.fkd-cap'); if (c) c.click(); return !!c; })()",
+          "pausa": 800
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "visualizador fechado",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 0
+        },
+        {
+          "descricao": "página do jogo segue aberta em Capturas",
+          "js": "(document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : ''",
+          "igual": "captures"
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "B/Esc fecham só a camada do topo: o visualizador sai e a página do jogo fica (modal-input-isolation)."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-redesenho-mantem-aba",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Conquistas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"achievements\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 800
+        },
+        {
+          "js": "(() => { const m = document.querySelector('#rcMain'); const t = document.querySelector('.fkd-tabs'); if (m && t) m.scrollTop = t.offsetTop - 20; return m ? m.scrollTop : -1; })()",
+          "pausa": 300
+        },
+        {
+          "js": "window.__rolagem = document.querySelector('#rcMain').scrollTop"
+        }
+      ],
+      "entrada": [
+        {
+          "js": "FORK_LAYOUT_RECOMP_HUB.render()",
+          "pausa": 800
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "segue na aba Conquistas",
+          "js": "(document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : ''",
+          "igual": "achievements"
+        },
+        {
+          "descricao": "lista de conquistas na tela",
+          "js": "document.querySelectorAll('.fkd-ach-list .fkd-ach').length > 0",
+          "igual": true
+        },
+        {
+          "descricao": "rolagem mantida",
+          "js": "window.__rolagem > 0 && Math.abs(document.querySelector('#rcMain').scrollTop - window.__rolagem) < 2",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: o menu lateral redesenha #rcMain sozinho (notícias que chegam); a página volta na mesma aba e na mesma rolagem. Antes da correção voltava à Visão geral do topo."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-conquistas-filtro",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Conquistas",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"achievements\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 800
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const b = document.querySelector('[data-achf=\"locked\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 1000
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "só conquistas bloqueadas na lista",
+          "js": "(() => { const all = document.querySelectorAll('.fkd-ach-list .fkd-ach').length; return all > 0 && all === document.querySelectorAll('.fkd-ach-list .fkd-ach.off').length; })()",
+          "igual": true
+        },
+        {
+          "descricao": "chip Bloqueadas marcado",
+          "js": "(document.querySelector('[data-achf=\"locked\"]') || {}).getAttribute ? document.querySelector('[data-achf=\"locked\"]').getAttribute('aria-pressed') : ''",
+          "igual": "true"
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: filtro e ordem vão para o main (achievements.game, páginas de 40, listas-grandes)."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-saves-confirma",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Dados salvos",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"saves\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 4000
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const b = document.querySelector('[data-sv=\"restore\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 400
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "aba Dados salvos com as cópias do Cofre",
+          "js": "((document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : '') + '|' + (document.querySelectorAll('.fkd-rows .fkd-row').length > 0)",
+          "igual": "saves|true"
+        },
+        {
+          "descricao": "o primeiro toque em Restaurar só arma a confirmação",
+          "js": "(document.querySelector('[data-sv=\"restore\"]') || {}).textContent",
+          "igual": "Confirmar restauração"
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem dois toques; o main guarda cópia antes e manda para a Lixeira."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-mods",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Mods",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"mods\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 1200
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "aba Mods com a pasta do jogo e as ações",
+          "js": "((document.querySelector('.fkd-panel') || {}).dataset ? document.querySelector('.fkd-panel').dataset.panel : '') + '|' + !!document.querySelector('.fkd-panel .fkd-sv-head')",
+          "igual": "mods|true"
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN: mods pelas mesmas pontes do Console (modsState, modsAdd, modsToggle, modsReorder, modsRemove)."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-manual-encartes",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · Manual & encartes",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-tab[data-dtab=\"manual\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 1500
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "quatro encartes (capa, contracapa, lombada, mídia)",
+          "js": "document.querySelectorAll('.fkd-art-grid .fkd-art').length",
+          "igual": 4
+        },
+        {
+          "descricao": "manual com ação (ler ou importar)",
+          "js": "!!document.querySelector('[data-mn=\"read\"], [data-mn=\"import-pdf\"]')",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN: encartes da cópia e manual (imagens ou PDF importado) com leitor na camada de páginas."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-menu-camada",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · menu …",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const b = document.querySelector('[data-dg=\"more\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 500
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "menu fechado",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 0
+        },
+        {
+          "descricao": "página do jogo segue aberta",
+          "js": "!!document.querySelector('#rcMain > .fkd-game')",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { FORK_MODAL.closeAll(); const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D7): o menu \"…\" é camada do FORK_MODAL; B/Esc fecham só ele."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-lateral-jogo-menu-status",
+      "layout": "recomp-hub",
+      "tela": "Página do jogo · menu …",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const c = document.querySelector('#rcMain .rc-card[data-gid]'); if (c) c.click(); return !!c; })()",
+          "pausa": 1500
+        },
+        {
+          "js": "(() => { const b = document.querySelector('[data-dg=\"more\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const b = document.querySelector('.fkd-menu [data-st=\"finished\"]'); if (b) b.click(); return !!b; })()",
+          "pausa": 800
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "menu fechou e a etiqueta Zerado apareceu",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length + '|' + !!document.querySelector('.fkd-tag[data-tag=\"status\"]') + '|' + ((document.querySelector('.fkd-tag[data-tag=\"status\"]') || {}).textContent || '')",
+          "igual": "0|true|Zerado"
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { FORK_MODAL.closeAll(); const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        }
+      ],
+      "observacao": "Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D7, D8): status pelo menu \"…\" grava pelo gameStatus e vira etiqueta."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-prateleira-jogo-abre-pagina",
+      "layout": "shelf3d",
+      "tela": "Prateleira 3D",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('shelf3d')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "js": "(() => { const sh = (BS_FORK_BRIDGE.getShelves() || []).find(s => s && s.id !== 'home' && s.id !== 'all' && (s.games || []).some(g => g && g.kind !== 'random')); const g = sh && sh.games.find(x => x && x.kind !== 'random'); if (g) FORK_HUB.openGameById(g.id); return !!g; })()",
+          "pausa": 2500
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "volta ao menu lateral com a página do jogo",
+          "js": "FORK_HUB.getLayout() + '|' + !!document.querySelector('#rcMain > .fkd-game')",
+          "igual": "recomp-hub|true"
+        },
+        {
+          "descricao": "nenhuma modal antiga",
+          "js": "document.querySelectorAll('.fk-modal-backdrop').length",
+          "igual": 0
+        }
+      ],
+      "depois": [
+        {
+          "js": "(() => { FORK_MODAL.closeAll(); const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+        },
+        {
+          "js": "FORK_HUB.setLayout('recomp-hub')"
+        }
+      ],
+      "observacao": "Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D11): todo jogo aberto no Desktop vira a página; da Prateleira 3D o menu lateral volta sem gravar o layout."
     },
     {
       "tema": "padrao",
@@ -1392,7 +1776,7 @@
       "tela": "Hub",
       "preparo": [
         {
-          "js": "FORK_HUB.setLayout('platform-hub')",
+          "js": "FORK_HUB.setLayout('recomp-hub')",
           "pausa": 1500
         }
       ],
@@ -1413,7 +1797,8 @@
         {
           "js": "FORK_MODAL.closeAll()"
         }
-      ]
+      ],
+      "observacao": "O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop."
     },
     {
       "tema": "padrao",
@@ -1422,7 +1807,7 @@
       "tela": "Seletor de layout",
       "preparo": [
         {
-          "js": "FORK_HUB.setLayout('platform-hub')",
+          "js": "FORK_HUB.setLayout('recomp-hub')",
           "pausa": 1500
         },
         {
@@ -1447,7 +1832,8 @@
           "js": "FORK_HUB.isOpen()",
           "igual": true
         }
-      ]
+      ],
+      "observacao": "O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop."
     },
     {
       "tema": "padrao",
@@ -1490,7 +1876,7 @@
       "tela": "Troca de tema",
       "preparo": [
         {
-          "js": "FORK_HUB.setLayout('platform-hub')",
+          "js": "FORK_HUB.setLayout('recomp-hub')",
           "pausa": 1500
         }
       ],
@@ -1517,7 +1903,7 @@
           "js": "FORK_HUB.setTheme('padrao', false)"
         }
       ],
-      "observacao": "Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca."
+      "observacao": "Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca. O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop."
     },
     {
       "tema": "console",

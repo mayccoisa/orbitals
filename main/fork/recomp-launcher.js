@@ -127,7 +127,7 @@ function runWorker(file, timeoutMs = 30000) {
 function createRecompLauncher({
   root = '', dataDir = '', log = () => {}, onChanged = () => {}, onSessions = () => {}, notify = () => {},
   read = runWorker, fetchFn = null, isGameRunning = () => false, launch = null, now = Date.now,
-  setTimer = setInterval, clearTimer = clearInterval, env = process.env
+  setTimer = setInterval, clearTimer = clearInterval, env = process.env, extraExe = () => ''
 } = {}) {
   const remote = require('./recomp-remote');
   const fsx = require('./util/fsx');
@@ -288,6 +288,7 @@ function createRecompLauncher({
   async function findLauncher() {
     const L = env.LOCALAPPDATA || '';
     const cands = [
+      extraExe(), // [FORK] o que a pessoa apontou no onboarding (D6)
       libraryDir && path.join(libraryDir, 'RecompLauncher', 'recomplauncher.exe'),
       libraryDir && path.join(libraryDir, 'recomplauncher.exe'),
       L && path.join(L, 'Programs', 'RecompLauncher', 'recomplauncher.exe'),

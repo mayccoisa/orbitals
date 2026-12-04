@@ -54,6 +54,8 @@ const DEFAULT_CONFIG = {
   guideHotkey: 'Alt+G',
   autoPauseOnGuide: true,
   gamepadCursor: false,
+  // [FORK] Guide from the controller without a Guide button (ROG Ally, Legion Go): 'r3' = hold R3 alone ~0.8 s; 'off'
+  guidePadHold: 'r3',
   compactMode: true
 };
 
@@ -1521,6 +1523,7 @@ function createSystemGuideManager(opts = {}) {
       guideHotkey: normalizeGuideHotkey(src.guideHotkey),
       autoPauseOnGuide: src.autoPauseOnGuide !== false,
       gamepadCursor: !!src.gamepadCursor,
+      guidePadHold: src.guidePadHold === 'off' ? 'off' : 'r3',
       compactMode: src.compactMode !== false
     };
   }

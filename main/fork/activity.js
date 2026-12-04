@@ -15,6 +15,11 @@ let metaLookup = () => ({ systemId: 'unknown', title: '' });
 // [FORK] DISPOSITIVOS-PLAN slice 1: id of this device, stamped on every new session (none = this device, D2)
 let getDeviceId = () => '';
 let describeDevice = id => ({ deviceId: id, name: '', kind: '', local: true });
+// [FORK] MULTI-CONTA-PLAN slice 3: the account active now (stamped on new sessions) and whose a moment was (for
+// sessions without a stamp: before the accounts existed everything is the first account's, D4)
+let getProfileId = () => '';
+let profileAt = () => '';
+const cleanProfileId = v => (typeof v === 'string' && /^p\d{1,4}$/.test(v) ? v : '');
 
 function init(opts = {}) {
   dataDir = opts.userDataDir || dataDir;
@@ -23,6 +28,8 @@ function init(opts = {}) {
   if (opts.metaLookup) metaLookup = opts.metaLookup;
   if (typeof opts.getDeviceId === 'function') getDeviceId = opts.getDeviceId;
   if (typeof opts.describeDevice === 'function') describeDevice = opts.describeDevice;
+  if (typeof opts.getProfileId === 'function') getProfileId = opts.getProfileId;
+  if (typeof opts.profileAt === 'function') profileAt = opts.profileAt;
   store = null;
 }
 
@@ -92,6 +99,21 @@ function sanitizeSummary(raw) {
   return hasAny ? out : undefined;
 }
 
+function activeProfile() {
+  try { return cleanProfileId(getProfileId()); } catch (e) { log('activity: active account read failed:', e.message); return ''; }
+}
+function ownerOf(x) {
+  if (x.profileId) return x.profileId;
+  try { return cleanProfileId(profileAt(x.startedAt)); } catch (e) { log('activity: account lookup failed:', e.message); return ''; }
+}
+// the sessions the active account sees; with no accounts module every session is shown
+function visible() {
+  const all = load().sessions;
+  const me = activeProfile();
+  if (!me) return all;
+  return all.filter(x => (ownerOf(x) || me) === me);
+}
+
 function localDeviceId() {
   try { return cleanDeviceId(getDeviceId()); } catch (e) { log('activity: device id read failed:', e.message); return ''; }
 }
@@ -112,6 +134,8 @@ function normalizeSession(raw) {
   const out = { id, systemId, title, startedAt: Math.round(startedAt), endedAt, durationSec, source };
   const deviceId = cleanDeviceId(raw.deviceId);
   if (deviceId) out.deviceId = deviceId;
+  const profileId = cleanProfileId(raw.profileId);
+  if (profileId) out.profileId = profileId;
   if (summary) out.summary = summary;
   return out;
 }
@@ -192,7 +216,8 @@ function onStart(id, meta = {}, nowMs = Date.now()) {
     title: resolved.title,
     source: resolved.source,
     startedAt: Math.round(nowMs),
-    deviceId: localDeviceId()
+    deviceId: localDeviceId(),
+    profileId: activeProfile()
   };
   return activeSession;
 }
@@ -222,7 +247,8 @@ function onEnd(nowMs = Date.now(), minDurationSec = 1) {
     endedAt,
     durationSec,
     source: cur.source,
-    deviceId: cur.deviceId || localDeviceId()
+    deviceId: cur.deviceId || localDeviceId(),
+    profileId: cur.profileId || activeProfile()
   });
   if (!rec) return null;
   s.sessions.push(rec);
@@ -381,7 +407,7 @@ function computeGamesMap(sessions, filterSystemId = null) {
 }
 
 function mostPlayed(systemId = null) {
-  const { sessions } = load();
+  const sessions = visible(); // [FORK] the active account's
   const map = computeGamesMap(sessions, systemId ? String(systemId).toLowerCase() : null);
   let best = null;
   for (const g of map.values()) {
@@ -393,7 +419,7 @@ function mostPlayed(systemId = null) {
 }
 
 function byPlatform() {
-  const { sessions } = load();
+  const sessions = visible(); // [FORK] the active account's
   const out = {};
   const perPlatGames = new Map();
   for (const x of sessions) {
@@ -526,8 +552,8 @@ function withDeviceNames(list, devices) {
   return list.map(x => ({ ...x, deviceName: names.get(deviceKeyOf(x)) || '' }));
 }
 
-function byGame(gameId, limit = 50) {
-  const { sessions } = load();
+function byGame(gameId, limit = 50, { all = false } = {}) {
+  const sessions = all ? load().sessions : visible(); // [FORK] all: every account (importers)
   const target = String(gameId || '');
   const list = sessions.filter(x => x.id === target);
   if (!list.length) {
@@ -561,7 +587,7 @@ function byGame(gameId, limit = 50) {
 }
 
 function allGamesStats() {
-  const { sessions } = load();
+  const sessions = visible(); // [FORK] the active account's
   const map = computeGamesMap(sessions, null);
   const out = {};
   for (const [k, v] of map.entries()) out[k] = v;
@@ -585,7 +611,7 @@ function computeStreakDays(daySet, nowMs = Date.now()) {
 }
 
 function summary(nowMs = Date.now()) {
-  const { sessions } = load();
+  const sessions = visible(); // [FORK] the active account's
   const day7 = nowMs - 7 * 86400e3;
   const day30 = nowMs - 30 * 86400e3;
   let totalSec = 0;
@@ -623,7 +649,7 @@ function timeline(opts = {}) {
   const systemId = opts.systemId ? String(opts.systemId).toLowerCase() : null;
   const gameId = opts.gameId ? String(opts.gameId) : null;
   const nowMs = opts.nowMs || Date.now();
-  const { sessions } = load();
+  const sessions = visible(); // [FORK] the active account's
 
   const filtered = sessions.filter(x => {
     if (systemId && x.systemId !== systemId) return false;
@@ -678,7 +704,7 @@ function timeline(opts = {}) {
 const PC_SYSTEM_IDS = new Set(['pc', 'steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet', 'local', 'custom', 'recomp']);
 
 function richOverview({ days = 30 } = {}) {
-  const s = load();
+  const s = { sessions: visible() }; // [FORK] the active account's
   const nowMs = Date.now();
   const winDays = days === 90 ? 90 : 30;
   const cut30 = nowMs - 30 * 86400e3;

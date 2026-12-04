@@ -115,8 +115,8 @@ const DEFAULTS = {
     short: 'RECOMP',
     tagline: 'RecompLauncher · Ports nativos de PC',
     description: 'Clássicos de console recompilados para rodar nativos no PC, instalados pelo RecompLauncher. O Orbitals lê a biblioteca dele e mostra cada recomp com a versão instalada.',
-    accent: '#f97316',
-    cardBg: 'linear-gradient(160deg, #c2410c 0%, #1c1917 100%)',
+    accent: '#8b7bef',
+    cardBg: 'linear-gradient(160deg, #2a2160 0%, #121426 60%, #0b0d14 100%)',
     textLight: true,
     brandStyle: 'local'
   },

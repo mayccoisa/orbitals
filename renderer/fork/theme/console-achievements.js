@@ -182,7 +182,7 @@
         return;
       }
       if (sub) sub.textContent = `${data.provider || ''} · ${data.earned} de ${data.total} conquistas (${data.percent}%)`;
-      const rows = data.achievements.map((a, i) => {
+      const rowHtml = (a, i) => {
         const t = tierOf(a);
         const ic = safeUrl(a.icon);
         const pctTxt = a.rarity != null ? `${Number(a.rarity).toLocaleString('pt-BR')}%` : '';
@@ -197,8 +197,35 @@
             ${a.unlocked && a.unlockedAt ? `<small>${esc(fmtDateShort(a.unlockedAt))}</small>` : ''}
           </span>
         </div>`;
-      }).join('');
-      if (body) body.innerHTML = `<div class="fka-det-list">${rows}</div>`;
+      };
+      // a lista vem em páginas de 40 do main: "Mostrar mais" busca a próxima e acrescenta no fim (skill listas-grandes)
+      let shown = data.achievements.length, page = 0;
+      const moreBtn = () => (data.count > shown ? `<button type="button" class="fkc-btn fka-det-more" data-det-more data-fx data-fx-group="detail" data-fx-id="det-more" data-fx-hints="ok:Mostrar mais;back:Fechar">Mostrar mais (${data.count - shown})</button>` : '');
+      if (body) body.innerHTML = `<div class="fka-det-list">${data.achievements.map(rowHtml).join('')}</div>${moreBtn()}`;
+      const wireMore = () => {
+        const b = body && body.querySelector('[data-det-more]');
+        if (!b) return;
+        b.addEventListener('click', async () => {
+          if (b.disabled) return;
+          b.disabled = true;
+          try {
+            const next = await api.achievementsGame(item.key, { page: page + 1 });
+            if (!detailLayer || detailLayer.el !== el || !next || !Array.isArray(next.achievements)) return;
+            page++;
+            const list = body.querySelector('.fka-det-list');
+            list.insertAdjacentHTML('beforeend', next.achievements.map((a, k) => rowHtml(a, shown + k)).join(''));
+            const first = list.querySelector(`[data-fx-id="det-row-${shown}"]`);
+            shown += next.achievements.length;
+            b.remove();
+            if (moreBtn()) { body.insertAdjacentHTML('beforeend', moreBtn()); wireMore(); }
+            if (first && st && st.engine) st.engine.focus(first, 'restore');
+          } catch (e) {
+            b.disabled = false;
+            if (root.console && root.console.warn) root.console.warn('[fork:console-achievements] mais conquistas:', e && e.message);
+          }
+        });
+      };
+      wireMore();
     } catch (error) {
       if (root.console && root.console.warn) root.console.warn('[fork:console-achievements] detail failed:', error && error.message);
       const body = el.querySelector('.fka-detail-body');

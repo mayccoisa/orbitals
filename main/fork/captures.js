@@ -267,7 +267,8 @@ async function isStable(full, stat, now) {
 
 const fmtSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, diagnostics = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS }) {
+// isMine(ms): Multi conta (slice 3), whether a capture taken at ms belongs to the active account; the gallery shows only those
+function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl, onChanged, trashItem = null, diagnostics = null, playniteConfigPath = PLAYNITE_GCO_CONFIG, playniteSessionsPath = PLAYNITE_GCO_SESSIONS, isMine = null }) {
   // Só o ambiente isolado pode expor esta pasta fictícia dentro dos próprios dados.
   // O caminho vem do processo, nunca da tela. As demais raízes mantêm a proteção normal.
   const seededRoot = process.env.ORBITALS_DATA_DIR &&
@@ -284,6 +285,7 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
   let delayTimer = null;
   let hotkeyAccel = '';
   let globalShortcutRef = null;
+  const GALLERY_TTL_MS = 5 * 60e3;
   let galleryIndexCache = null; // { at, sig, root, sources, items, games, totalImages, totalVideos, pendingCount }
   let logChain = Promise.resolve();
 
@@ -665,7 +667,9 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
     const rootDir = String(c.destinationFolder || '').trim();
     const sources = parseSourceFolders(c.sourceFolders);
     const sig = `${rootDir}|${sources.join(';')}|${c.imageExtensions}|${c.videoExtensions}|${c.galleryIncludeSubfolders}`;
-    if (!force && galleryIndexCache && galleryIndexCache.sig === sig && (Date.now() - galleryIndexCache.at) < 60000) {
+    // the app's own captures, deletes and organizing drop the cache at once; the TTL only covers files other apps put
+    // in the folders (5 min: paging through a big gallery no longer reads every folder again each minute)
+    if (!force && galleryIndexCache && galleryIndexCache.sig === sig && (Date.now() - galleryIndexCache.at) < GALLERY_TTL_MS) {
       return Promise.resolve(galleryIndexCache);
     }
     return once('gallery:' + sig, () => buildGalleryRun(c, rootDir, sources, sig));
@@ -771,7 +775,8 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
       (!filterGame || it.game === filterGame) &&
       (!filterTitle || matchesTitle(it, filterTitle)) &&
       (filterKind === 'all' || it.kind === filterKind) &&
-      (!search || it.name.toLowerCase().includes(search) || it.game.toLowerCase().includes(search))
+      (!search || it.name.toLowerCase().includes(search) || it.game.toLowerCase().includes(search)) &&
+      (!isMine || isMine(it.mtimeMs))
     );
 
     const pageSize = Math.max(1, Math.min(120, Number(opts.pageSize) || 36));

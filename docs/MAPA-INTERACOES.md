@@ -11,34 +11,13 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 ## Tema Padrão
 
-### Hub no topo · Hub
-
-| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
-|---|---|---|---|---|
-| `pad-hub-abre` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | nenhuma | layout ativo; hub aberto | |
-| `pad-hub-guia` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | Home (Guia) | Guia aberto | |
-| `pad-hub-tema-ida-volta` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `FORK_HUB.toggleTheme()` | volta ao Padrão; mesmo layout; hub reaberto | Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. |
-| `pad-hub-l-seletor` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | l (L (teclado)) | seletor de layout aberto | |
-
-### Hub no topo · Hub com camada
-
-| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
-|---|---|---|---|---|
-| `pad-hub-modal-isola` | preparo por API: `FORK_HUB.setLayout('platform-hub')`, preparo por API: `window.__foco=[...document.querySelector…`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…` | ArrowRight (D-pad direita), ArrowDown (D-pad baixo) | havia foco de pad antes da camada; foco de baixo parado; camada aberta | O foco do pad no Padrão é a classe selected (card, item) e active (aba); a asserção exige que exista antes da camada, senão compara vazio com vazio. Os pontos do carrossel de destaque ([data-hdot]) giram sozinhos e ficam fora da comparação. |
-
-### Hub no topo · Duas camadas
-
-| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
-|---|---|---|---|---|
-| `pad-hub-b-fecha-so-topo` | preparo por API: `FORK_HUB.setLayout('platform-hub')`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…` | Escape (B) | sobra uma camada; hub segue aberto | |
-
 ### Menu lateral · Hub
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `pad-lateral-abre` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | nenhuma | layout ativo; hub aberto | |
 | `pad-lateral-guia` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | Home (Guia) | Guia aberto | |
-| `pad-lateral-tema-ida-volta` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `FORK_HUB.toggleTheme()` | volta ao Padrão; mesmo layout; hub reaberto | Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. |
+| `pad-lateral-tema-ida-volta` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `FORK_HUB.toggleTheme()`, preparo por API: `(() => { const b = document.querySelecto…` | volta ao Padrão; mesmo layout; hub reaberto | Mesmo caminho da ação theme-toggle do Guia (app.js), sem reiniciar. Desde a 1.16 a ida para o Desktop pede confirmação; o caso aperta Ir para o Desktop (dono, 01/12/2026). |
 
 ### Menu lateral · Hub com camada
 
@@ -52,23 +31,77 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 |---|---|---|---|---|
 | `pad-lateral-b-fecha-so-topo` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…`, preparo por API: `FORK_MODAL.open({html:'<div class="fk-mo…` | Escape (B) | sobra uma camada; hub segue aberto | |
 
-### Hub no topo · Seletor de layout
+### Menu lateral · Página do jogo
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `pad-hub-b-fecha-seletor` | preparo por API: `FORK_HUB.setLayout('platform-hub')`, l (L (teclado)) | Escape (B) | B fecha o seletor; hub continua aberto | |
+| `pad-lateral-jogo-abre-pagina` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `(() => { const c = document.querySelecto…` | página do jogo dentro do menu lateral; nenhuma modal aberta; Visão geral com 4 números e 14 barras; as seis abas ativas; barras dentro da trilha e com alturas proporcionais | PAGINA-JOGO-DESKTOP-PLAN D1, D5, D6, D10: no Desktop o clique no jogo abre a página em #rcMain, não a modal. Desde a fatia 3 as seis abas ficam ativas. |
+| `pad-lateral-jogo-esc-volta` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | Escape (B) | página fechada; de volta à lista do menu lateral; hub segue aberto | PAGINA-JOGO-DESKTOP-PLAN D3: Esc e B voltam para a lista de origem; o botão Voltar e o botão Voltar do mouse fazem o mesmo. |
+| `pad-lateral-jogo-rb-abas` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | PageDown (RB), PageDown (RB) | RB anda nas abas prontas até Capturas; a seção do menu lateral não mudou | PAGINA-JOGO-DESKTOP-PLAN D5, D10: na página do jogo LB/RB trocam de aba (só as prontas) e não de seção do menu. |
+
+### Menu lateral · Página do jogo · Capturas
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-captura-camada` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const c = document.querySelecto…` | visualizador é camada que cobre a janela; uma camada só | Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: a captura abre num visualizador do FORK_MODAL em tela cheia (modal-input-isolation). |
+| `pad-lateral-jogo-captura-b-fecha-so-topo` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…`, preparo por API: `(() => { const c = document.querySelecto…` | Escape (B) | visualizador fechado; página do jogo segue aberta em Capturas | B/Esc fecham só a camada do topo: o visualizador sai e a página do jogo fica (modal-input-isolation). |
+
+### Menu lateral · Página do jogo · Conquistas
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-redesenho-mantem-aba` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…`, preparo por API: `(() => { const m = document.querySelecto…`, preparo por API: `window.__rolagem = document.querySelecto…` | preparo por API: `FORK_LAYOUT_RECOMP_HUB.render()` | segue na aba Conquistas; lista de conquistas na tela; rolagem mantida | Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: o menu lateral redesenha #rcMain sozinho (notícias que chegam); a página volta na mesma aba e na mesma rolagem. Antes da correção voltava à Visão geral do topo. |
+| `pad-lateral-jogo-conquistas-filtro` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | só conquistas bloqueadas na lista; chip Bloqueadas marcado | Fatia 2 do PAGINA-JOGO-DESKTOP-PLAN: filtro e ordem vão para o main (achievements.game, páginas de 40, listas-grandes). |
+
+### Menu lateral · Página do jogo · Dados salvos
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-saves-confirma` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | aba Dados salvos com as cópias do Cofre; o primeiro toque em Restaurar só arma a confirmação | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem dois toques; o main guarda cópia antes e manda para a Lixeira. |
+
+### Menu lateral · Página do jogo · Mods
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-mods` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | aba Mods com a pasta do jogo e as ações | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN: mods pelas mesmas pontes do Console (modsState, modsAdd, modsToggle, modsReorder, modsRemove). |
+
+### Menu lateral · Página do jogo · Manual & encartes
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-manual-encartes` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | quatro encartes (capa, contracapa, lombada, mídia); manual com ação (ler ou importar) | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN: encartes da cópia e manual (imagens ou PDF importado) com leitor na camada de páginas. |
+
+### Menu lateral · Página do jogo · menu …
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-lateral-jogo-menu-camada` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | Escape (B) | menu fechado; página do jogo segue aberta | Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D7): o menu "…" é camada do FORK_MODAL; B/Esc fecham só ele. |
+| `pad-lateral-jogo-menu-status` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | menu fechou e a etiqueta Zerado apareceu | Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D7, D8): status pelo menu "…" grava pelo gameStatus e vira etiqueta. |
 
 ### Prateleira 3D · Prateleira 3D
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
+| `pad-prateleira-jogo-abre-pagina` | preparo por API: `FORK_HUB.setLayout('shelf3d')` | preparo por API: `(() => { const sh = (BS_FORK_BRIDGE.getS…` | volta ao menu lateral com a página do jogo; nenhuma modal antiga | Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D11): todo jogo aberto no Desktop vira a página; da Prateleira 3D o menu lateral volta sem gravar o layout. |
 | `pad-prateleira-guia` | preparo por API: `FORK_HUB.setLayout('shelf3d')` | Home (Guia) | Guia aberto | |
+
+### Hub no topo · Hub
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-hub-l-seletor` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | l (L (teclado)) | seletor de layout aberto | O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop. |
+
+### Hub no topo · Seletor de layout
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-hub-b-fecha-seletor` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, l (L (teclado)) | Escape (B) | B fecha o seletor; hub continua aberto | O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop. |
 
 ### Hub no topo · Troca de tema
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `pad-tema-corrida` | preparo por API: `FORK_HUB.setLayout('platform-hub')` | preparo por API: `(FORK_HUB.setTheme('console', false), FO…` | vale o último tema pedido (Padrão); casca do Console desmontada | Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca. |
+| `pad-tema-corrida` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `(FORK_HUB.setTheme('console', false), FO…` | vale o último tema pedido (Padrão); casca do Console desmontada | Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca. O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop. |
 
 ## Tema Console
 

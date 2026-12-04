@@ -20,10 +20,16 @@ const platformMeta = require('./platform-meta');
 const news = require('./news');
 const saveVault = require('./savevault');
 const { createCollectionsManager } = require('./collections');
+const { createGameManualsManager } = require('./game-manuals');
+const { createModsManager } = require('./mods');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
+const { createExeIconManager } = require('./exe-icon');
+const { createLocalWatcher } = require('./local-watch');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createRecompManual } = require('./recomp-manual');
+const { createProfiles } = require('./profiles');
+const { createOnboarding } = require('./onboarding');
 const { createStoreManager } = require('./store');
 const { createSystemGuideManager } = require('./system-guide');
 const { createAutoUpdaterManager } = require('./auto-updater');
@@ -45,15 +51,34 @@ const { createFreezeTracker } = require('./freeze-tracker');
 const { createLifecycleTrace } = require('./lifecycle-trace');
 const { createVideoRecorder } = require('./video-recorder');
 const { createAutoArt, createSteamGate } = require('./auto-art');
-const { isSameOrInside } = require('./util/safe-path');
+const { createStartupFocusGuard } = require('./startup-focus');
+const { createBootCoordinator } = require('./boot-coordinator');
+const { isSameOrInside, dangerousRootReason } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
 let deps = null;          // what main.js hands us (see init)
+let startupFocus = null;  // D2: foco da janela na abertura, após apps de fundo e ao ligar controle
+let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-breaker do moreShotsBg
 let captures = null;
 let localLib = null;
+let exeIcons = null; // [FORK] Ícones extraídos de .exe + cor dominante para Jogos Locais sem capa
+let lastScannedLocalFolder = ''; // última pasta escolhida via dialog.showOpenDialog para importação com revisão
+let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
+let onboarding = null; // Onboarding (docs/ONBOARDING-PLAN.md): the step where the first setup stopped
+let emuDownload = null; // Onboarding slice 3: emulators from their official sources (loaded on first use)
+let recompExe = ''; // Onboarding D6: the RecompLauncher the person pointed to (<userData>/recomp-launcher-path.json)
+const RECOMP_PAGE = 'https://github.com/elripalda/RecompLauncher/releases/latest'; // official download page
+let profiles = null; // Multi conta (docs/MULTI-CONTA-PLAN.md): the accounts and who is active
+let resumeHooked = false;
+// D3: opening the app again while it runs, or the PC waking up, asks "Quem vai jogar?" (the screen itself skips a
+// house with one account); never over a game, whose session belongs to whoever started it
+function askWhoPlays(why) {
+  if (sessionActive || (deps && deps.isGameRunning && deps.isGameRunning())) return;
+  send('fork:profiles:ask', { why });
+}
 // "new version" notices for both kinds of recomp: one per version, several at once become one
 function recompNotify(ev) {
   if (!notifications) return;
@@ -86,6 +111,8 @@ let deviceIdentity = null; // DISPOSITIVOS-PLAN slice 1
 let repackHub = null;
 let consoleBoot = null;
 let collections = null;
+let gameManuals = null;
+let mods = null;
 let achievements = null;
 let achievementToast = null;
 let notifications = null;
@@ -148,6 +175,26 @@ const send = (ch, data) => { try { const w = deps.getWin(); if (w) w.webContents
 const str = (v, max = 1024) => String(v == null ? '' : v).slice(0, max);
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
+// Winlogon Shell kept in memory, for test data only (see consoleBoot below)
+function memoryShellRegistry() {
+  let val = '';
+  return { getShellValue: () => val, getShellValueAsync: async () => val, setShellValue: v => { val = String(v); }, clearShellValue: () => { val = ''; } };
+}
+
+function emuDl() {
+  if (emuDownload) return emuDownload;
+  const { createEmuDownload, SOURCES } = require('./emu-download');
+  const own = new Set(SOURCES.flatMap(x => (Array.isArray(x.systems) ? x.systems : [])));
+  const retroSystems = require('../systems').CONSOLES.filter(c => c.raCore && !own.has(c.id)).map(c => c.id);
+  // ORBITALS_EMU_DOCS: tests and the onboarding's isolated runs keep the downloads out of the real Documents
+  emuDownload = createEmuDownload({
+    dataDir: deps.app.getPath('userData'), docsDir: process.env.ORBITALS_EMU_DOCS || deps.app.getPath('documents'), log: deps.log, retroSystems,
+    emit: p => send('fork:emudl:progress', p),
+    pickDir: () => pickFolder('Pasta onde o Orbitals guarda os emuladores')
+  });
+  return emuDownload;
+}
+
 async function pickFolder(title) {
   const r = await deps.openDialog(deps.getWin() || undefined, { title, properties: ['openDirectory'] });
   return r && !r.canceled && r.filePaths && r.filePaths[0] ? r.filePaths[0] : '';
@@ -157,7 +204,10 @@ async function pickFolder(title) {
 
 function onLibraryBuilt(shelves) {
   lastShelves = shelves || [];
-  if (autoArt) autoArt.schedule(lastShelves);
+  if (autoArt) {
+    if (bootCoord) bootCoord.enqueue('auto-art', () => { if (autoArt) autoArt.schedule(lastShelves); });
+    else autoArt.schedule(lastShelves);
+  }
   const idx = new Map();
   const cidx = new Map();
   const hidx = new Map();
@@ -181,9 +231,13 @@ function onLibraryBuilt(shelves) {
   if (discordHub) discordHub.setGamesCount(idx.size);
   try { activity.relinkOrphans(lastShelves); } catch (e) { logf('activity: relink failed:', e.message); }
   if (!achievementsAutoSynced && achievements && lastShelves.length) {
-    clearTimeout(achievementsSyncTimer);
-    achievementsSyncTimer = setTimeout(() => { maybePopulateAchievements().catch(() => {}); }, 2000);
-    if (achievementsSyncTimer.unref) achievementsSyncTimer.unref();
+    if (bootCoord) {
+      bootCoord.enqueue('achievements-auto-sync', () => maybePopulateAchievements().catch(() => {}));
+    } else {
+      clearTimeout(achievementsSyncTimer);
+      achievementsSyncTimer = setTimeout(() => { maybePopulateAchievements().catch(() => {}); }, 2000);
+      if (achievementsSyncTimer.unref) achievementsSyncTimer.unref();
+    }
   }
 }
 const metaLookup = id => gameIndex.get(id) || {};
@@ -258,6 +312,7 @@ function raceTimeout(promise, ms) {
 function onGameStart(id) {
   resetSessionCaptures();
   sessionActive = true;
+  if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
   if (autoArt) autoArt.setInGame(true);
   if (diagnostics) diagnostics.info('game.start', { id, ...metaLookup(id) });
@@ -283,6 +338,7 @@ function onGameStart(id) {
 function onGameTrack(id) {
   resetSessionCaptures();
   sessionActive = true;
+  if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
   if (autoArt) autoArt.setInGame(true);
   if (diagnostics) diagnostics.info('game.track', { id, ...metaLookup(id) });
@@ -312,6 +368,7 @@ function onGamePid(pid) {
 function onGameUndo() {
   resetSessionCaptures();
   sessionActive = false;
+  if (bootCoord) bootCoord.setInGame(false);
   if (notifications) notifications.setInGame(false);
   if (autoArt) autoArt.setInGame(false);
   if (achievements) achievements.stop();
@@ -482,6 +539,7 @@ function onGameEnd() {
   };
   resetSessionCaptures();
   sessionActive = false;
+  if (bootCoord) bootCoord.setInGame(false);
   if (notifications) notifications.setInGame(false);
   if (autoArt) autoArt.setInGame(false);
   clearActiveSession();
@@ -546,7 +604,9 @@ function extraRoots() {
   if (achSoundsDir) out.push(achSoundsDir);
   if (news.imageDir()) out.push(news.imageDir());
   if (collections) out.push(collections.artDir);
+  if (gameManuals && gameManuals.dir) out.push(gameManuals.dir);
   if (autoArt && autoArt.dir) out.push(autoArt.dir);
+  if (exeIcons && exeIcons.dir) out.push(exeIcons.dir);
   if (recomp && recomp.coverDir) out.push(recomp.coverDir); // the RecompLauncher catalog covers
   return out;
 }
@@ -884,6 +944,7 @@ function registerIpc() {
   handle('fork:collections:pickCover', o => collections.pickCover({ id: str(obj(o).id, 64), shelves: curShelves() }));
   handle('fork:collections:clearCover', o => collections.clearCover({ id: str(obj(o).id, 64), shelves: curShelves() }));
   handle('fork:collections:toggleGame', o => collections.toggleGame({ id: str(obj(o).id, 64), gameId: str(obj(o).gameId, 300), shelves: curShelves() }));
+  handle('fork:collections:dismissSuggestion', o => collections.dismissSuggestion({ key: str(obj(o).key, 120), shelves: curShelves() }));
 
   // save vault
   handle('fork:savevault:list', o => vaultList(!!obj(o).force));
@@ -895,6 +956,7 @@ function registerIpc() {
     const entry = await saveVault.registerEntry({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: dir, autoBackup: !!o.autoBackup });
     return { ok: true, entry, list: await vaultList(false) };
   });
+  handle('fork:savevault:autoAllDetected', async () => ({ enabled: await saveVault.enableAutoForDetected(deps.getCfg(), curShelves()) })); // onboarding D8
   handle('fork:savevault:toggleAuto', async o => ({ ok: await saveVault.toggleAutoBackup(str(obj(o).id), !!obj(o).enabled, deps.getCfg(), curShelves()), list: await vaultList(false) }));
   handle('fork:savevault:backup', async o => {
     o = obj(o);
@@ -944,18 +1006,112 @@ function registerIpc() {
   handle('fork:local:addFolder', async () => {
     const dir = await pickFolder('Adicionar pasta monitorada de Jogos Locais');
     if (!dir) return { ok: false, canceled: true };
-    return { ok: true, state: await localLib.addFolder(dir) };
+    try {
+      const state = await localLib.addFolder(dir);
+      if (localWatch) localWatch.refresh();
+      return { ok: true, state };
+    } catch (e) {
+      // a dangerous folder (whole disk, Windows, Program Files...): the reason goes back to the screen
+      if (e && e.code === 'DANGEROUS_FOLDER') return { ok: false, error: e.message };
+      throw e;
+    }
   });
-  handle('fork:local:removeFolder', async o => ({ ok: true, state: await localLib.removeFolder(str(obj(o).folder)) }));
+  handle('fork:local:removeFolder', async o => {
+    const state = await localLib.removeFolder(str(obj(o).folder));
+    if (localWatch) localWatch.refresh();
+    return { ok: true, state };
+  });
   handle('fork:local:setConfig', async patch => ({ ok: true, state: await localLib.setConfig(obj(patch)) }));
   handle('fork:local:applyDriveTags', () => localLib.applyDriveTagsToAll());
   handle('fork:local:scan', () => localLib.scanNow());
-  handle('fork:local:import', o => localLib.importGames(Array.isArray(obj(o).items) ? o.items : []));
+  handle('fork:local:import', async o => {
+    const r = await localLib.importGames(Array.isArray(obj(o).items) ? o.items : []);
+    if (exeIcons && localLib) {
+      exeIcons.ensureIconsForGames(localLib.getShelfEntries())
+        .then(res => { if (res && res.extracted) send('fork:local:iconsUpdated', {}); })
+        .catch(e => logf('local import icons failed:', e.message));
+    }
+    return r;
+  });
+  handle('fork:local:pickAndAddExe', async () => {
+    const w = deps.getWin();
+    const pick = await deps.dialog.showOpenDialog(w && !w.isDestroyed() ? w : undefined, {
+      title: 'Selecionar executável do jogo (.exe)',
+      properties: ['openFile'],
+      filters: [{ name: 'Executáveis do Windows', extensions: ['exe'] }]
+    });
+    if (pick.canceled || !pick.filePaths || !pick.filePaths.length) return { ok: false, canceled: true };
+    const r = await localLib.addManualExe({ exePath: pick.filePaths[0] });
+    if (r && r.ok && r.game && exeIcons) {
+      await exeIcons.extractForGame(r.game.id, r.game.exePath).catch(e => logf('manual exe icon failed:', e.message));
+      send('fork:local:iconsUpdated', {});
+    }
+    return r;
+  });
+  handle('fork:local:pickFolderToScan', async () => {
+    const dir = await pickFolder('Selecionar pasta de jogo para localizar executáveis');
+    if (!dir) return { ok: false, canceled: true };
+    const r = await localLib.scanFolderCandidates(dir);
+    if (r && r.ok) lastScannedLocalFolder = r.folderPath;
+    return r;
+  });
+  handle('fork:local:importScanned', async o => {
+    const p = obj(o);
+    if (!lastScannedLocalFolder) return { ok: false, error: 'Nenhuma pasta escaneada nesta sessão.' };
+    const r = await localLib.importFolderCandidates(lastScannedLocalFolder, Array.isArray(p.items) ? p.items : []);
+    if (r && r.ok && Array.isArray(r.games) && r.games.length && exeIcons) {
+      exeIcons.ensureIconsForGames(r.games.map(g => ({ id: g.id, exe: g.exePath })))
+        .then(res => { if (res && res.extracted) send('fork:local:iconsUpdated', {}); })
+        .catch(e => logf('scanned import icons failed:', e.message));
+    }
+    return r;
+  });
+  handle('fork:local:iconsGet', () => {
+    const out = {};
+    if (!exeIcons || !localLib) return out;
+    for (const g of localLib.getShelfEntries()) {
+      const info = exeIcons.iconFor(g.id);
+      if (info && info.filePath) {
+        out[g.id] = { url: 'bsfile://local/' + encodeURIComponent(info.filePath), accent: info.accent };
+      }
+    }
+    return out;
+  });
   handle('fork:local:clearHistory', async () => ({ ok: true, state: await localLib.clearHistory() }));
   handle('fork:local:checkIntegrity', () => localLib.checkIntegrity());
   handle('fork:local:removeGames', o => localLib.removeGames(Array.isArray(obj(o).ids) ? o.ids : []));
   handle('fork:local:searchLost', () => localLib.searchLostGames());
   // Recompilações: "Atualizar" / "Configurar no RecompLauncher" open RecompLauncher itself (found by main, never a path from the screen)
+  // [FORK] Modo Desktop (docs/MODO-DESKTOP-PLAN.md): Console = tela cheia; Desktop = janela com a barra do Windows,
+  // no tamanho e lugar da última vez (<userData>/desktop-window.json), maximizada na primeira
+  handle('fork:mode:window', async o => {
+    const w = deps.getWin();
+    if (!w || w.isDestroyed()) return false;
+    const file = path.join(deps.app.getPath('userData'), 'desktop-window.json');
+    if (str(obj(o).mode, 12) === 'console') {
+      if (!w.isFullScreen()) {
+        if (!w.isMinimized()) await fsx.writeJsonAtomic(file, { bounds: w.getBounds(), maximized: w.isMaximized() }).catch(e => logf('modo: janela não guardada:', e.message));
+        if (w.isMaximized()) w.unmaximize(); // maximized, Windows ignores the full-screen request (as in app:winMode)
+        w.setFullScreen(true);
+      }
+      return w.isFullScreen();
+    }
+    // Desktop: o Windows volta inteiro. Se o Iniciar como console deixou o Explorer fechado, ele abre (e a barra de tarefas com ele)
+    if (consoleBoot && consoleBoot.enterDesktopMode) consoleBoot.enterDesktopMode({}).then(r => { if (r && r.explorerStarted) logf('modo: Explorer aberto para o Desktop'); }).catch(e => logf('modo: Explorer não abriu:', e.message));
+    if (deps.taskbarShow) { try { deps.taskbarShow('Modo Desktop'); } catch (e) { logf('modo: barra de tarefas:', e.message); } }
+    const saved = await fsx.readJson(file, null);
+    if (w.isFullScreen()) {
+      w.setFullScreen(false);
+      await new Promise(r => { const t = setTimeout(r, 800); w.once('leave-full-screen', () => { clearTimeout(t); setTimeout(r, 50); }); });
+    }
+    const b = saved && saved.bounds;
+    let ok = b && [b.x, b.y, b.width, b.height].every(Number.isFinite) && b.width >= 640 && b.height >= 400;
+    // a monitor that is gone: the saved place would be off screen
+    if (ok) { try { const a = require('electron').screen.getDisplayMatching(b).workArea; ok = b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 20 && b.y < a.y + a.height - 80; } catch (e) { logf('modo: tela não conferida:', e.message); } }
+    if (ok && !saved.maximized) { if (w.isMaximized()) w.unmaximize(); w.setBounds(b); } else w.maximize();
+    w.show(); w.focus();
+    return false;
+  });
   handle('fork:recomp:openLauncher', () => (recomp ? recomp.openLauncher() : { ok: false, error: 'indisponível' }));
   // Configurações → Recompilações: RecompLauncher's state, the manual folders, the swaps done
   handle('fork:recomp:state', async () => {
@@ -973,6 +1129,48 @@ function registerIpc() {
   // "Extrair e trocar" / "Desfazer": the game by id and the swap by index; every path comes from main's own scan
   handle('fork:recomp:applyManual', o => recompManual.apply(str(obj(o).id, 200)));
   handle('fork:recomp:undoManual', o => recompManual.undo(Number(obj(o).index)));
+  // [FORK] Multi conta: accounts and switching (slice 1). Ids and names are checked again in profiles.js.
+  handle('fork:profiles:list', () => profiles.list());
+  handle('fork:profiles:add', o => profiles.add({ name: str(obj(o).name, 60), avatar: str(obj(o).avatar, 500) }));
+  handle('fork:profiles:update', o => {
+    const p = obj(o), ids = v => (Array.isArray(v) ? v.slice(0, 5000).map(x => str(x, 1024)) : undefined);
+    return profiles.update(str(p.id, 12), { ...(p.name != null ? { name: str(p.name, 60) } : {}), ...(p.avatar != null ? { avatar: str(p.avatar, 500) } : {}), favorites: ids(p.favorites), hidden: ids(p.hidden) });
+  });
+  handle('fork:profiles:switch', async o => {
+    // the session being played belongs to whoever started it: no switching with a game open
+    if (sessionActive || (deps.isGameRunning && deps.isGameRunning())) throw new Error('Feche o jogo antes de trocar de conta.');
+    const res = await profiles.switchTo(str(obj(o).id, 12));
+    if (bootCoord) bootCoord.markProfileReady('switch');
+    return res;
+  });
+  handle('fork:boot:profileReady', () => {
+    if (bootCoord) bootCoord.markProfileReady('picker');
+    return { ok: true };
+  });
+  // [FORK] Onboarding (docs/ONBOARDING-PLAN.md): whether to show it, the step it is on, and the end
+  handle('fork:onboarding:status', () => { const cfg = deps.getCfg && deps.getCfg(); return onboarding.status({ setupDone: !!(cfg && cfg.setupDone) }); });
+  handle('fork:onboarding:step', o => onboarding.setStep(str(obj(o).step, 20)));
+  handle('fork:onboarding:finish', async () => {
+    const r = await onboarding.finish();
+    if (bootCoord) bootCoord.markProfileReady('onboarding');
+    return r;
+  });
+  handle('fork:onboarding:restart', () => onboarding.restart());
+  // D6: "Baixar" opens RecompLauncher's official page (a fixed address); "Já tenho" points to its program, which is checked here
+  handle('fork:recomp:downloadPage', async () => { await deps.shell.openExternal(RECOMP_PAGE); return { ok: true }; });
+  handle('fork:recomp:pickLauncher', async () => {
+    const r = await deps.openDialog(deps.getWin() || undefined, { title: 'Onde está o RecompLauncher? (recomplauncher.exe)', properties: ['openFile'], filters: [{ name: 'RecompLauncher', extensions: ['exe'] }] });
+    const exe = r && !r.canceled && r.filePaths && r.filePaths[0];
+    if (!exe) return { canceled: true };
+    if (!/^recomplauncher\.exe$/i.test(path.basename(exe)) || !(await fsx.isFile(exe))) throw new Error('Escolha o recomplauncher.exe.');
+    recompExe = path.resolve(exe);
+    await fsx.writeJsonAtomic(path.join(deps.app.getPath('userData'), 'recomp-launcher-path.json'), { exe: recompExe });
+    return { ok: true, exe: recompExe };
+  });
+  // [FORK] Onboarding slice 3: download an emulator (the renderer only names its id; the folder is asked for here)
+  handle('fork:emudl:list', () => emuDl().list());
+  handle('fork:emudl:chooseRoot', () => emuDl().chooseRoot());
+  handle('fork:emudl:get', o => emuDl().get(str(obj(o).id, 16)));
   handle('fork:local:relink', o => localLib.relinkGames(Array.isArray(obj(o).items) ? o.items : []));
   handle('fork:local:openFolder', async o => {
     const g = deps.pcgames.byId(str(obj(o).id));
@@ -1010,14 +1208,38 @@ function registerIpc() {
   });
   handle('fork:hub:logs', () => ({ ok: true, lines: hubSync.readRecentLogs(80) }));
 
-  // repack hub (FitGirl + SkidRow + qBittorrent)
-  handle('fork:repack:feed', o => repackHub.getFeed(obj(o)));
-  handle('fork:repack:loadMore', o => repackHub.loadMore(obj(o)));
-  handle('fork:repack:detail', o => repackHub.getItemDetail(obj(o)));
-  handle('fork:repack:getConfig', () => ({ ok: true, config: repackHub.getConfig() }));
-  handle('fork:repack:saveConfig', patch => ({ ok: true, config: repackHub.saveConfig(obj(patch)) }));
-  handle('fork:repack:testQbt', o => repackHub.testQbt(obj(o)));
-  handle('fork:repack:magnet', o => repackHub.startMagnet(obj(o)));
+  // repack hub (FitGirl + SkidRow + qBittorrent — exclusivo da conta principal p1)
+  const isOwnerProfile = async () => {
+    if (!profiles) return true;
+    if (profiles.load) await profiles.load();
+    const id = profiles.activeId();
+    return !id || id === 'p1';
+  };
+  const repackAccessState = async () => {
+    const isOwner = await isOwnerProfile();
+    const showTab = !!(repackHub && repackHub.getConfig().showTab !== false);
+    return { ok: true, isOwner, showTab, visible: isOwner && showTab };
+  };
+  const requireOwnerProfile = async () => {
+    if (!(await isOwnerProfile())) throw new Error('Recurso disponível apenas para a conta principal.');
+  };
+  const emitRepackAccess = () => repackAccessState()
+    .then(st => send('fork:repackAccessChanged', st))
+    .catch(e => logf('repackAccess emit failed:', e.message));
+
+  handle('fork:repack:access', () => repackAccessState());
+  handle('fork:repack:feed', async o => { await requireOwnerProfile(); return repackHub.getFeed(obj(o)); });
+  handle('fork:repack:loadMore', async o => { await requireOwnerProfile(); return repackHub.loadMore(obj(o)); });
+  handle('fork:repack:detail', async o => { await requireOwnerProfile(); return repackHub.getItemDetail(obj(o)); });
+  handle('fork:repack:getConfig', async () => { await requireOwnerProfile(); return { ok: true, config: repackHub.getConfig() }; });
+  handle('fork:repack:saveConfig', async patch => {
+    await requireOwnerProfile();
+    const config = repackHub.saveConfig(obj(patch));
+    await emitRepackAccess();
+    return { ok: true, config };
+  });
+  handle('fork:repack:testQbt', async o => { await requireOwnerProfile(); return repackHub.testQbt(obj(o)); });
+  handle('fork:repack:magnet', async o => { await requireOwnerProfile(); return repackHub.startMagnet(obj(o)); });
 
   // auto-updater (exclusively mayccoisa/meu-hub releases)
   handle('fork:updater:state', () => updater.getState());
@@ -1026,6 +1248,7 @@ function registerIpc() {
   handle('fork:updater:cancel', () => updater.cancelDownload());
   handle('fork:updater:saveConfig', async patch => ({ ok: true, config: await updater.saveConfig(obj(patch)) }));
   handle('fork:updater:consumeResult', () => updater.consumeLastUpdateResult());
+  handle('fork:updater:changelog', () => updater.getChangelog());
 
   // in-game Guide
   const { homemenu, padwatch } = deps;
@@ -1064,6 +1287,7 @@ function registerIpc() {
         enabled: !!capCfg.autoCaptureEnabled,
         intervalMinutes: Number(capCfg.screenshotIntervalMinutes) || 30
       },
+      repackAccess: await repackAccessState(),
       ...(await guideHubContext())
     };
   });
@@ -1114,7 +1338,28 @@ function registerIpc() {
   handle('guide:musicPlayIndex', o => musicHub.ytLocalPlayIndex(Number(obj(o).index)));
   handle('guide:musicPlayVideo', o => musicHub.ytLocalPlayVideo(str(obj(o).videoId, 32)));
   handle('guide:musicPair', () => musicHub.ytLocalPair());
-  handle('guide:musicLaunch', () => (companionInstaller ? companionInstaller.launchPear() : { ok: false }));
+  async function launchPearPaused() {
+    if (!companionInstaller) return { ok: false };
+    let wasConnected = false;
+    if (musicHub) {
+      try {
+        const ov = await musicHub.ytLocalOverview();
+        wasConnected = !!(ov && (ov.connected || ov.needsAuth));
+      } catch (e) {
+        logf('pear pre-launch probe failed:', e.message);
+      }
+    }
+    const res = await companionInstaller.launchPear();
+    if (!wasConnected && musicHub && res && res.ok) {
+      pauseAfterBackgroundLaunch({
+        probeFn: () => musicHub.ytLocalOverview(),
+        pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }),
+        log: logf
+      }).catch(e => logf('pear post-launch pause failed:', e.message));
+    }
+    return res;
+  }
+  handle('guide:musicLaunch', () => launchPearPaused());
   handle('guide:discordLaunch', async () => {
     if (!companionInstaller) return { ok: false };
     const r = companionInstaller.launchDiscord();
@@ -1187,11 +1432,23 @@ function registerIpc() {
     if (target) await deps.shell.openPath(target);
     return { ok: !!target, dir: target };
   });
-  handle('guide:setConfig', patch => {
+  handle('guide:setConfig', async patch => {
     patch = obj(patch);
+    let access = null;
+    if (Object.prototype.hasOwnProperty.call(patch, 'repackShowTab')) {
+      if (await isOwnerProfile() && repackHub) {
+        repackHub.saveConfig({ showTab: !!patch.repackShowTab });
+        access = await repackAccessState();
+        send('fork:repackAccessChanged', access);
+      }
+      const rest = { ...patch };
+      delete rest.repackShowTab;
+      patch = rest;
+    }
     const next = guide.setConfig(patch);
     if (Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) padwatch.setMouseMode(!!next.gamepadCursor);
-    return { ok: true, config: next };
+    if (Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') && padwatch.setR3Home) padwatch.setR3Home(next.guidePadHold === 'off' ? 0 : (d.isGameRunning && d.isGameRunning()) ? 1500 : 800);
+    return { ok: true, config: next, ...(access ? { repackAccess: access } : {}) };
   });
   handle('guide:captureNow', async () => {
     const sess = homemenu.getSession && homemenu.getSession();
@@ -1278,6 +1535,21 @@ function registerIpc() {
   handle('fork:music:ytLocalOverview', () => musicHub.ytLocalOverview());
   handle('fork:music:ytLocalPair', () => musicHub.ytLocalPair());
   handle('fork:music:ytLocalSearch', o => musicHub.ytLocalSearch(str(obj(o).query, 120)));
+  handle('fork:music:ytLocalRecommendations', o => musicHub.ytLocalRecommendations({ mood: str(obj(o).mood, 24) }));
+  handle('fork:music:ytLocalSavePlaylist', o => musicHub.ytLocalSavePlaylist({
+    playlistId: str(obj(o).playlistId, 96),
+    url: str(obj(o).url, 320),
+    title: str(obj(o).title, 120),
+    author: str(obj(o).author, 80),
+    cover: str(obj(o).cover, 400),
+    videoId: str(obj(o).videoId, 32)
+  }));
+  handle('fork:music:ytLocalRemovePlaylist', o => musicHub.ytLocalRemovePlaylist(str(obj(o).playlistId, 96)));
+  handle('fork:music:ytLocalPlayPlaylist', o => musicHub.ytLocalPlayPlaylist({
+    playlistId: str(obj(o).playlistId, 96),
+    title: str(obj(o).title, 120),
+    videoId: str(obj(o).videoId, 32)
+  }));
   handle('fork:music:ytLocalControl', o => musicHub.ytLocalControl({
     action: str(obj(o).action, 20),
     volume: obj(o).volume
@@ -1292,7 +1564,7 @@ function registerIpc() {
   handle('fork:music:openClientSite', o => musicHub.openYtClientSite(str(obj(o).kind, 16)));
   handle('fork:music:companionStatus', () => (companionInstaller ? companionInstaller.getPearStatus() : { installed: false }));
   handle('fork:music:companionInstall', () => (companionInstaller ? companionInstaller.installPear() : { ok: false }));
-  handle('fork:music:companionLaunch', () => (companionInstaller ? companionInstaller.launchPear() : { ok: false }));
+  handle('fork:music:companionLaunch', () => launchPearPaused());
   handle('fork:discord:state', () => discordHub.getState());
   handle('fork:discord:setConfig', o => discordHub.setConfig(obj(o)));
   handle('fork:discord:reconnect', () => discordHub.connect());
@@ -1335,6 +1607,37 @@ function registerIpc() {
   handle('fork:music:spotifyControl', o => {
     const p = obj(o);
     return musicHub.spotifyControl({ action: str(p.action, 24), deviceId: str(p.deviceId, 80), volume: p.volume });
+  });
+  handle('fork:manuals:get', o => gameManuals.get(str(obj(o).gameId, 256)));
+  handle('fork:manuals:setProgress', o => {
+    const p = obj(o);
+    return gameManuals.setProgress({ gameId: str(p.gameId, 256), page: p.page, total: p.total });
+  });
+  handle('fork:manuals:import', o => {
+    const p = obj(o);
+    return gameManuals.importLocal({ gameId: str(p.gameId, 256), mode: str(p.mode, 16) });
+  });
+  handle('fork:manuals:remove', o => gameManuals.removeLocal(str(obj(o).gameId, 256)));
+  handle('fork:mods:state', o => mods.getState(str(obj(o).gameId, 256)));
+  handle('fork:mods:config', () => mods.getConfig());
+  handle('fork:mods:setConfig', o => mods.setConfig({ stagingDir: str(obj(o).stagingDir, 1000) }));
+  handle('fork:mods:pickStaging', () => mods.pickStagingDir());
+  handle('fork:mods:pickGameDir', o => mods.pickGameDir({ gameId: str(obj(o).gameId, 256) }));
+  handle('fork:mods:add', o => {
+    const p = obj(o);
+    return mods.addMod({ gameId: str(p.gameId, 256), mode: str(p.mode, 16), name: str(p.name, 80), targetSubdir: str(p.targetSubdir, 120) });
+  });
+  handle('fork:mods:toggle', o => {
+    const p = obj(o);
+    return mods.toggleMod({ gameId: str(p.gameId, 256), modId: str(p.modId, 80), enabled: typeof p.enabled === 'boolean' ? p.enabled : undefined });
+  });
+  handle('fork:mods:reorder', o => {
+    const p = obj(o);
+    return mods.reorderMod({ gameId: str(p.gameId, 256), modId: str(p.modId, 80), direction: str(p.direction, 12) });
+  });
+  handle('fork:mods:remove', o => {
+    const p = obj(o);
+    return mods.removeMod({ gameId: str(p.gameId, 256), modId: str(p.modId, 80) });
   });
 }
 
@@ -1401,6 +1704,27 @@ function init(d) {
   lifecycle = createLifecycleTrace({ app: d.app, diagnostics, dataDir, log: logf,
     beforeForceExit: () => { if (d.padwatch && d.padwatch.taskbarSync) d.padwatch.taskbarSync(true); } }); // the watchdog gives the taskbar back
   lifecycle.install();
+  if (bootCoord) bootCoord.dispose();
+  bootCoord = createBootCoordinator({
+    idleMs: 15000,
+    bgQuietMs: 4000,
+    stepGapMs: 350,
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    log: d.log
+  });
+  if (startupFocus) startupFocus.dispose();
+  startupFocus = createStartupFocusGuard({
+    getWin: d.getWin,
+    padwatch: d.padwatch,
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    isGuideOpen: () => !!(d.homemenu && d.homemenu.isOpen && d.homemenu.isOpen()),
+    ensurePadwatch: () => { if (typeof d.ensurePadwatch === 'function') d.ensurePadwatch(); },
+    getFocusedWindow: () => {
+      try { const { BrowserWindow } = require('electron'); return BrowserWindow && BrowserWindow.getFocusedWindow ? BrowserWindow.getFocusedWindow() : null; }
+      catch { return null; }
+    },
+    log: d.log
+  });
   achievementToast = createAchievementToast({ getWindow: d.getWin, log: d.log });
   notifications = createNotificationsManager({
     dataDir,
@@ -1468,13 +1792,22 @@ function init(d) {
     invalidateRoots: d.invalidateRoots,
     log: d.log
   });
+  gameManuals = createGameManualsManager({
+    dataDir,
+    fileUrl: d.fileUrl,
+    openDialog: d.openDialog,
+    getWin: d.getWin,
+    invalidateRoots: d.invalidateRoots,
+    log: d.log
+  });
   deviceIdentity = createDeviceIdentity({
     dataDir,
     getHubDeviceName: () => (hubSync ? hubSync.getDeviceName() : ''),
     probe: () => probeHardwareSpecs(typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0'),
     log: d.log
   });
-  activity.init({ userDataDir: dataDir, log: d.log, metaLookup, getDeviceId: () => deviceIdentity.deviceId(), describeDevice: id => deviceIdentity.describe(id) });
+  activity.init({ userDataDir: dataDir, log: d.log, metaLookup, getDeviceId: () => deviceIdentity.deviceId(), describeDevice: id => deviceIdentity.describe(id),
+    getProfileId: () => (profiles ? profiles.activeId() : ''), profileAt: ts => (profiles ? profiles.whoAt(ts) : '') }); // [FORK] Multi conta fatia 3
   activity.load(d.loadHistory());
 
   captures = createCapturesManager({
@@ -1482,6 +1815,8 @@ function init(d) {
     log: d.log,
     diagnostics,
     getShelves: () => lastShelves,
+    // [FORK] Multi conta fatia 3: a capture is whoever was active when it was taken (the timeline, D4 before it)
+    isMine: ms => { const me = profiles ? profiles.activeId() : ''; return !me || profiles.whoAt(ms) === me; },
     getSessions: () => { try { const s = activity.load(); return (s && s.sessions) || []; } catch (e) { logf('sessions read failed:', e.message); return []; } },
     fileUrl: d.fileUrl,
     trashItem: p => d.shell.trashItem(p),
@@ -1524,10 +1859,42 @@ function init(d) {
     onLibraryChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1 }); },
     onProgress: info => send('fork:localProgress', info)
   });
+  exeIcons = createExeIconManager({
+    dataDir,
+    getFileIcon: (d && d.app && typeof d.app.getFileIcon === 'function')
+      ? (p, opts2) => d.app.getFileIcon(p, opts2)
+      : null,
+    log: d.log
+  });
+  if (localWatch) localWatch.stop();
+  localWatch = createLocalWatcher({
+    // a folder saved before D4 (a whole disk, Program Files...) is not watched: a recursive watch would see the whole drive
+    getFolders: () => localLib.getFolders().filter(p => {
+      const why = dangerousRootReason(p, { appDataDir: dataDir, kind: 'save' });
+      if (why) logf('local-watch: not watching', p, '-', why);
+      return !why;
+    }),
+    scan: () => localLib.scanNow(),
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    log: d.log,
+    onNewGames: list => {
+      if (!notifications) return;
+      const n = list.length;
+      const names = list.slice(0, 3).map(g => g.nome).join(', ') + (n > 3 ? ` e mais ${n - 3}` : '');
+      notifications.push({
+        category: 'system', icon: 'system', showToast: true,
+        title: n === 1 ? 'Jogo novo nas suas pastas' : `${n} jogos novos nas suas pastas`,
+        body: `${names}. Abra para escolher o que entra na biblioteca.`,
+        dedupeKey: `local-new:${list.map(g => g.pastaRaiz).sort().join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
+        action: { type: 'open-tool', tool: 'local-scan' }
+      });
+    }
+  });
   if (recomp) recomp.stop();
   recomp = createRecompLauncher({
     root: recompRoot(d.app.getPath('appData')),
     dataDir,
+    extraExe: () => recompExe,
     log: d.log,
     fetchFn: (() => { try { return require('electron').net.fetch; } catch (e) { return typeof fetch === 'function' ? fetch : null; } })(),
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
@@ -1543,7 +1910,7 @@ function init(d) {
       const incoming = [];
       for (const g of list) {
         if (!g.sessions.length) continue;
-        const mine = activity.byGame(g.id, 100000).recentSessions || [];
+        const mine = activity.byGame(g.id, 100000, { all: true }).recentSessions || []; // every account: a session is imported once
         for (const [startedAt, durationSec] of g.sessions) {
           const endedAt = startedAt + durationSec * 1000;
           if (mine.some(x => x.startedAt < endedAt + 120000 && x.endedAt > startedAt - 120000)) continue;
@@ -1556,6 +1923,34 @@ function init(d) {
     },
     notify: recompNotify
   });
+  profiles = createProfiles({
+    dataDir,
+    log: d.log,
+    initial: () => { const ui = (d.getCfg && d.getCfg() && d.getCfg().ui) || {}; return { name: ui.profileName, avatar: ui.profileAvatar }; },
+    // another account: hours, sessions and Jogados recentemente are read again (slice 3)
+    onChanged: v => {
+      send('fork:profiles:changed', v);
+      send('fork:activityChanged', { profile: v.active });
+      repackAccessState().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
+    }
+  });
+  profiles.load().then(() => {
+    const list = profiles.list();
+    if (bootCoord) bootCoord.setProfileGate({ required: !!(list && Array.isArray(list.accounts) && list.accounts.length >= 2) });
+    send('fork:activityChanged', { profile: profiles.activeId() });
+  }).catch(e => {
+    if (bootCoord) bootCoord.setProfileGate({ required: false });
+    logf('profiles', 'falhou:', e.message);
+  });
+  if (!resumeHooked) {
+    resumeHooked = true;
+    try { require('electron').powerMonitor.on('resume', () => askWhoPlays('resume')); }
+    catch (e) { logf('profiles', 'aviso de volta da suspensão indisponível:', e.message); }
+  }
+  onboarding = createOnboarding({ dataDir, log: d.log });
+  fsx.readJson(path.join(dataDir, 'recomp-launcher-path.json'), null)
+    .then(j => { if (j && typeof j.exe === 'string' && /recomplauncher\.exe$/i.test(j.exe)) recompExe = j.exe; })
+    .catch(e => logf('recomp: caminho do RecompLauncher ilegível:', e.message));
   recompManual = createRecompManual({
     dataDir,
     log: d.log,
@@ -1564,9 +1959,60 @@ function init(d) {
     onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
     notify: recompNotify
   });
+  const resolveGameInstallDir = async gameId => {
+    const id = String(gameId || '').trim();
+    const rawId = id.replace(/^pc:/i, '');
+    if (localLib) {
+      const loc = localLib.getShelfEntries().find(g => g.id === id || g.id === rawId);
+      if (loc && loc.dir) return loc.dir;
+    }
+    const rList = [...(recomp ? recomp.entries() : []), ...(recompManual ? recompManual.entries() : [])];
+    const rc = rList.find(g => g.id === id || g.id === rawId);
+    if (rc && (rc.dir || rc.exe)) return rc.dir || path.dirname(rc.exe);
+    if (d.pcgames && d.pcgames.byId) {
+      const pg = d.pcgames.byId(rawId) || d.pcgames.byId(id);
+      if (pg && (pg.dir || pg.exe)) return pg.dir || path.dirname(pg.exe);
+    }
+    const sm = /^steam[-_:](\d+)$/i.exec(rawId);
+    if (sm) {
+      const appid = sm[1];
+      const cfg = d.getCfg ? d.getCfg() : null;
+      const sp = (d.getSteamPath && d.getSteamPath()) || (cfg && cfg.steam && cfg.steam.path) || '';
+      const steam = require('../steam');
+      const vdf = require('../vdf');
+      const rootDir = steam.steamRoot(sp);
+      if (rootDir) {
+        const libs = await steam.probeLibraries(rootDir, { log: d.log, timeout: 4000 });
+        for (const lib of libs) {
+          const acf = path.join(lib, 'steamapps', `appmanifest_${appid}.acf`);
+          try {
+            const txt = await fsp.readFile(acf, 'utf8');
+            const parsed = vdf.parse(txt.replace(/^\uFEFF/, ''));
+            const installdir = parsed && vdf.get(parsed, 'AppState', 'installdir');
+            if (installdir) return path.join(lib, 'steamapps', 'common', String(installdir));
+          } catch (e) { logf('mods acf read:', e.message); }
+        }
+      }
+    }
+    return '';
+  };
+  mods = createModsManager({
+    dataDir,
+    getGameDir: resolveGameInstallDir,
+    isGameRunning: () => !!(sessionActive || (d.isGameRunning && d.isGameRunning())),
+    isOwner: async () => {
+      if (!profiles) return true;
+      if (profiles.load) await profiles.load();
+      const aid = profiles.activeId();
+      return !aid || aid === 'p1';
+    },
+    openDialog: d.openDialog,
+    getWin: d.getWin,
+    extractZip: require('./auto-updater').extractZipSafe,
+    log: d.log
+  });
   store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
   guide = createSystemGuideManager({ dataDir, log: d.log });
-  guide.prewarm();
   perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, diagnostics, log: d.log });
   try {
     const savedPos = guide.getConfig().fpsOverlayPosition;
@@ -1620,8 +2066,12 @@ function init(d) {
   });
   consoleBoot = createConsoleBootManager({
     dataDir,
+    // test data (ORBITALS_DATA_DIR, dev-*.bat and the scripts' isolated apps) never reads or writes the real Windows
+    // sign-in (HKCU Winlogon Shell): an isolated test once turned off the owner's "Iniciar como console" (01/12/2026)
+    ...(process.env.ORBITALS_DATA_DIR ? { registryAdapter: memoryShellRegistry() } : {}),
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
     execPath: process.execPath,
+    portableExePath: process.env.PORTABLE_EXECUTABLE_FILE || '',
     isPackaged: !!d.app.isPackaged,
     getRepackConfig: () => (repackHub ? repackHub.getConfig() : null),
     onStateChanged: st => send('fork:consoleBootState', st),
@@ -1687,31 +2137,32 @@ function init(d) {
   });
   d.invalidateRoots();
   for (const [name, mgr] of [['achievements', achievements], ['captures', captures], ['store', store], ['guide', guide],
-    ['hubSync', hubSync], ['collections', collections], ['localLib', localLib], ['steamDownloads', steamDownloads],
+    ['hubSync', hubSync], ['collections', collections], ['gameManuals', gameManuals], ['mods', mods], ['localLib', localLib], ['steamDownloads', steamDownloads],
     ['musicHub', musicHub], ['discordHub', discordHub], ['notifications', notifications], ['autoArt', autoArt]]) trackManager(name, mgr);
   registerIpc();
 }
 
+function scheduleLibraryBgJobs(jobs = {}) {
+  if (!bootCoord) {
+    if (jobs.autoCovers) setTimeout(jobs.autoCovers, 1500);
+    if (jobs.steamFill) setTimeout(jobs.steamFill, 2500);
+    if (jobs.wiiuManuals) setTimeout(jobs.wiiuManuals, 3500);
+    if (jobs.autoManuals) setTimeout(jobs.autoManuals, 6000);
+    if (jobs.moreShotsBg) setTimeout(jobs.moreShotsBg, 12000);
+    return;
+  }
+  if (jobs.steamFill) bootCoord.enqueue('lib-steamFill', () => Promise.resolve(jobs.steamFill()));
+  if (jobs.autoCovers) bootCoord.enqueue('lib-autoCovers', () => Promise.resolve(jobs.autoCovers()));
+  if (jobs.wiiuManuals) bootCoord.enqueue('lib-wiiuManuals', () => Promise.resolve(jobs.wiiuManuals()));
+  if (jobs.autoManuals) bootCoord.enqueue('lib-autoManuals', () => Promise.resolve(jobs.autoManuals()));
+  if (jobs.moreShotsBg) bootCoord.enqueue('lib-moreShotsBg', () => Promise.resolve(jobs.moreShotsBg()));
+}
+
 function startup(globalShortcut) {
+  if (localWatch) localWatch.start(); // [FORK] first scan only a minute later (unref'd timer)
   if (consoleBoot) {
+    if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'console-boot', durationMs: 6000 });
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
-  }
-  if (steamDownloads) {
-    const tDl = setTimeout(() => { steamDownloads.startWatching().catch(e => logf('steamDownloads watch failed:', e.message)); }, 3000);
-    if (tDl.unref) tDl.unref();
-    startupTimers.push(tDl);
-  }
-  if (recomp) {
-    const tRc = setTimeout(() => {
-      recomp.start().catch(e => logf('recomp start failed:', e.message));
-      if (recompManual) {
-        recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message));
-        if (!recompManualTimer) recompManualTimer = setInterval(() => { recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message)); }, 30 * 60 * 1000);
-        if (recompManualTimer.unref) recompManualTimer.unref();
-      }
-    }, 2500);
-    if (tRc.unref) tRc.unref();
-    startupTimers.push(tRc);
   }
   if (guide && globalShortcut) {
     guide.applyHotkey(globalShortcut, () => {
@@ -1720,52 +2171,73 @@ function startup(globalShortcut) {
   }
   if (captures) {
     captures.applyHotkey(globalShortcut);
-    if (captures.getConfig().organizeOnStartup) {
-      const t1 = setTimeout(() => { captures.organizeNow().catch(e => logf('startup organize failed:', e.message)); }, 12000);
-      if (t1.unref) t1.unref();
-      startupTimers.push(t1);
-    }
+  }
+  const runStage3 = (name, fn) => {
+    if (bootCoord) bootCoord.enqueue(name, fn);
+    else Promise.resolve().then(fn).catch(e => logf(name, 'failed:', e.message));
+  };
+  if (recomp) {
+    runStage3('recomp-start', async () => {
+      await recomp.start().catch(e => logf('recomp start failed:', e.message));
+      if (recompManual) {
+        await recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message));
+        if (!recompManualTimer) recompManualTimer = setInterval(() => { recompManual.scan().catch(e => logf('recomp manual scan failed:', e.message)); }, 30 * 60 * 1000);
+        if (recompManualTimer.unref) recompManualTimer.unref();
+      }
+    });
+  }
+  if (steamDownloads) {
+    runStage3('steam-downloads', () => steamDownloads.startWatching().catch(e => logf('steamDownloads watch failed:', e.message)));
   }
   if (updater && updater.getConfig().checkOnStartup !== false) {
-    const t2 = setTimeout(() => { updater.checkForUpdates({ force: false }).catch(e => logf('startup update check failed:', e.message)); }, 4500);
-    if (t2.unref) t2.unref();
-    startupTimers.push(t2);
-  }
-  if (hubSync) {
-    hubSync.scheduleStartup();
-  }
-  if (deviceIdentity) {
-    // kind of device (PC, notebook, handheld): measured once, well after the boot and never during a game
-    const tDev = setTimeout(() => {
-      if (deps && deps.isGameRunning && deps.isGameRunning()) return;
-      deviceIdentity.ensureKind().catch(e => logf('device kind failed:', e.message));
-    }, 25000);
-    if (tDev.unref) tDev.unref();
-    startupTimers.push(tDev);
+    runStage3('updater-check', () => updater.checkForUpdates({ force: false }).catch(e => logf('startup update check failed:', e.message)));
   }
   if (discordHub) {
-    const tDc = setTimeout(() => { try { discordHub.startup(); } catch (e) { logf('discord startup failed:', e.message); } }, 3500);
-    if (tDc.unref) tDc.unref();
-    startupTimers.push(tDc);
+    runStage3('discord-startup', () => { try { discordHub.startup(); } catch (e) { logf('discord startup failed:', e.message); } });
   }
   if (companionInstaller && musicHub) {
-    const tYt = setTimeout(() => {
-      companionInstaller.ensurePearRunning({ probeFn: () => musicHub.ytLocalOverview() })
-        .then(r => {
-          if (!(r && r.launched)) return null; // the user opened Pear: what it plays is theirs
-          return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), log: logf });
-        })
-        .catch(e => logf('pear background autostart failed:', e.message));
-    }, 4000);
-    if (tYt.unref) tYt.unref();
-    startupTimers.push(tYt);
+    runStage3('pear-autostart', () => companionInstaller.ensurePearRunning({
+      probeFn: () => musicHub.ytLocalOverview(),
+      onBeforeLaunch: () => {
+        if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'pear', procNames: ['pear desktop', 'youtube music'], durationMs: 10000 });
+      }
+    })
+      .then(r => {
+        if (!(r && r.launched)) return null; // the user opened Pear: what it plays is theirs
+        return pauseAfterBackgroundLaunch({ probeFn: () => musicHub.ytLocalOverview(), pauseFn: () => musicHub.ytLocalControl({ action: 'pause' }), log: logf });
+      })
+      .catch(e => logf('pear background autostart failed:', e.message)));
   }
-  if (videoRecorder && !videoRecorder.getState().available) {
-    const tFf = setTimeout(() => {
-      videoRecorder.ensureFfmpeg().catch(e => logf('ffmpeg background ensure failed:', e.message));
-    }, 6000);
-    if (tFf.unref) tFf.unref();
-    startupTimers.push(tFf);
+  if (guide) {
+    runStage3('guide-prewarm', () => { try { guide.prewarm(); } catch (e) { logf('guide prewarm failed:', e.message); } });
+  }
+  if (hubSync) {
+    runStage3('hub-sync', () => { hubSync.scheduleStartup(); });
+  }
+  if (videoRecorder) {
+    runStage3('ffmpeg-ensure', () => {
+      if (!videoRecorder.getState().available) {
+        return videoRecorder.ensureFfmpeg().catch(e => logf('ffmpeg background ensure failed:', e.message));
+      }
+      return null;
+    });
+  }
+  if (captures && captures.getConfig().organizeOnStartup) {
+    runStage3('captures-organize', () => captures.organizeNow().catch(e => logf('startup organize failed:', e.message)));
+  }
+  if (deviceIdentity) {
+    runStage3('device-kind', () => {
+      if (deps && deps.isGameRunning && deps.isGameRunning()) return null;
+      return deviceIdentity.ensureKind().catch(e => logf('device kind failed:', e.message));
+    });
+  }
+  if (exeIcons && localLib) {
+    runStage3('local-exe-icons', () => {
+      if (deps && deps.isGameRunning && deps.isGameRunning()) return null;
+      return exeIcons.ensureIconsForGames(localLib.getShelfEntries())
+        .then(res => { if (res && res.extracted) send('fork:local:iconsUpdated', {}); })
+        .catch(e => logf('startup local icons failed:', e.message));
+    });
   }
 }
 
@@ -1775,6 +2247,7 @@ function quitStep(name, fn) {
   try { fn(); return true; } catch (e) { logf(name, 'failed:', e.message); return false; }
 }
 function stop() {
+  quitStep('stop.bootCoord', () => { if (bootCoord) bootCoord.dispose(); });
   quitStep('stop.achievements', () => { if (achievements) achievements.stop(); });
   quitStep('stop.autoArt', () => { if (autoArt) autoArt.stop(); });
   clearTimeout(achievementsSyncTimer);
@@ -1791,6 +2264,8 @@ function stop() {
   quitStep('stop.recomp', () => { if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
 }
 function dispose() {
+  quitStep('dispose.bootCoord', () => { if (bootCoord) bootCoord.dispose(); });
+  quitStep('dispose.startupFocus', () => { if (startupFocus) startupFocus.dispose(); });
   quitStep('dispose.freezeTracker', () => { if (freezeTracker) freezeTracker.stop(); });
   quitStep('dispose.achievementToast', () => { if (achievementToast) achievementToast.dispose(); });
   quitStep('dispose.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
@@ -1801,6 +2276,7 @@ function dispose() {
   quitStep('dispose.guideHotkey', () => { if (guide) guide.disposeHotkey(); });
   quitStep('dispose.captures', () => { if (captures) captures.dispose(); });
   quitStep('dispose.wiimoteGate', () => { if (wiimoteGate) wiimoteGate.dispose(); });
+  quitStep('dispose.localWatch', () => { if (localWatch) localWatch.stop(); });
 }
 
 function enterDesktopMode(opts) {
@@ -1819,6 +2295,16 @@ function wiimoteShouldWait(start) {
 
 module.exports = {
   init,
+  onReopen: () => askWhoPlays('reopen'), // [FORK] Multi conta
+  onWindowShown: w => (startupFocus ? startupFocus.onWindowShown(w) : false),
+  onDidFinishLoad: w => (startupFocus ? startupFocus.onDidFinishLoad(w) : false),
+  onPadsChanged: (m, p) => (startupFocus ? startupFocus.onPadsChanged(m, p) : false),
+  onUserActivity: () => { if (bootCoord) bootCoord.onUserActivity(); },
+  waitStage3: () => (bootCoord ? bootCoord.waitStage3() : Promise.resolve()),
+  waitBackgroundIdle: () => (bootCoord ? bootCoord.waitBackgroundIdle() : Promise.resolve()),
+  scheduleLibraryBgJobs,
+  wrapShotSources: sources => (bootCoord ? bootCoord.wrapShotSources(sources) : sources),
+  withManualShotLookup: fn => (bootCoord ? bootCoord.withManualShotLookup(fn) : fn()),
   startup,
   stop,
   dispose,

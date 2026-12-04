@@ -346,14 +346,14 @@ if (-not $xiOk -and $dll) {
   try { Add-Type -TypeDefinition $xiSrc -OutputAssembly $own -OutputType Library; if (-not ('XI' -as [type])) { Add-Type -Path $own }; $xiOk = [bool]('XI' -as [type])
     if ($xiOk) { Copy-Item -LiteralPath $own -Destination $dll -Force -ErrorAction SilentlyContinue } } catch {} }
 if (-not $xiOk) { Add-Type -TypeDefinition $xiSrc }
-$mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $fsPid = __FSPID__; $fsKey = __FSKEY__; $appPid = __APPPID__; $homeOn = __HOME__; $backHome = __BACKHOME__; $cmd = '__CMD__'; $waitFs = __WAITFS__; $wfAt = Get-Date; $parentPid = __PARENT__; $self = [IntPtr][long]__SELF__; $inGame = __INGAME__; $gameDir = '__GAMEDIR__'
+$mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $fsPid = __FSPID__; $fsKey = __FSKEY__; $appPid = __APPPID__; $homeOn = __HOME__; $backHome = __BACKHOME__; $r3Home = __R3HOME__; $cmd = '__CMD__'; $waitFs = __WAITFS__; $wfAt = Get-Date; $parentPid = __PARENT__; $self = [IntPtr][long]__SELF__; $inGame = __INGAME__; $gameDir = '__GAMEDIR__'
 # (beta.6) $tbHid: this helper has the taskbar hidden (it's shown again if Boxshelf goes away); $coverOn: Boxshelf's black
 # cover is up (kept over the game's windows); $everFs / $goneAt / $goneSent: the game's window was up fullscreen, and
 # since when it has had none (the game closed from its own menu: Boxshelf covers the screen until the emulator exits)
 $tbHid = __TBHIDE__; $coverOn = $false; $everFs = $false; $goneAt = 0; $goneSent = $false
 if ($tbHid) { [XI]::Taskbar($false) | Out-Null }
 function TbBack() { if ($script:tbHid) { [XI]::Taskbar($true) | Out-Null; $script:tbHid = $false } }
-$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
+$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $r3Held = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
 $seenAt = @(0,0,0,0,0,0); $bootMask = @(0,0,0,0,0,0); $connWait = @(0,0,0,0,0,0); $hkPrev = $false; $hkBoot = $false
 # HID pads (slots 4-5) are read during a game; on the shelf only while the Home menu is open (the shelf reads them itself
 # otherwise, but the menu's buttons come from here: a DualSense or Switch pad couldn't move or close it). $hidLive / $hidMask:
@@ -530,6 +530,8 @@ while ($true) {
       # TASKBAR 0/1: hide / show the taskbar now (answered, so a launch can wait for it); COVER 1/0: Boxshelf's black cover is up / lifted
       elseif ($w[0] -eq 'TASKBAR') { if ($w[1] -eq '1') { [XI]::Taskbar($true) | Out-Null; $tbHid = $false } else { [XI]::Taskbar($false) | Out-Null; $tbHid = $true }; Write-Output ("TASKBAR-DONE " + $w[1]) }
       elseif ($w[0] -eq 'COVER') { $coverOn = ($w[1] -eq '1'); $goneAt = 0; if ($coverOn) { $goneSent = $false } }
+      # [FORK] R3HOME <ms>: hold-R3-for-the-Guide turned on/off from the Guide's settings (0 = off; only a helper that opens the Guide)
+      elseif ($w[0] -eq 'R3HOME') { if ($homeOn) { $r3Home = [int]$w[1]; $r3Held = @(0,0,0,0,0,0) } }
       elseif ($w[0] -eq 'MOUSE') { $mouse = ($w[1] -eq '1'); if (-not $mouse) { ReleaseClick } }
       elseif ($w[0] -eq 'SUSPEND') { $tag = $w[1]; $cnt = SuspendGame; Write-Output ("SUSPEND-DONE " + $tag + " " + $cnt) }
       elseif ($w[0] -eq 'RESUME') { $tag = $w[1]; ResumeGame; Write-Output ("RESUME-DONE " + $tag) }
@@ -568,12 +570,16 @@ while ($true) {
       # Home: tap Guide, or hold View/Back on its own for ~0.75 s (HOME <slot>: 4 = a Nintendo pad, for its A/B layout)
       if ((($b -bor $tapped) -band 0x0400) -and -not ($pb0 -band 0x0400)) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now } }
       # (every slot waits for its own release after: the same pad in two slots must not open it a second time)
+      # [FORK] hold R3 on its own (no Guide button on a ROG Ally / Legion Go: their extra keys aren't XInput); L3+R3 stays the quit combo
+      if ($r3Home -gt 0 -and $b -eq 0x0080) { if ($r3Held[$i] -eq 0) { $r3Held[$i] = $ms } elseif ($r3Held[$i] -gt 0 -and $ms - $r3Held[$i] -ge $r3Home) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $r3Held = @(-1,-1,-1,-1,-1,-1) } } }
       if ($backHome -and $b -eq 0x0020) { if ($backHeld[$i] -eq 0) { $backHeld[$i] = $ms } elseif ($backHeld[$i] -gt 0 -and $ms - $backHeld[$i] -ge 750) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $backHeld = @(-1,-1,-1,-1,-1,-1) } } }
     }
-    elseif ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 } # menu open / just after a Home: a hold only counts from when it can open the menu
+    elseif ($backHeld[$i] -gt 0 -or $r3Held[$i] -gt 0) { $backHeld[$i] = 0; $r3Held[$i] = 0 } # menu open / just after a Home: a hold only counts from when it can open the menu
     # counted only while Back is held alone; reset when it's let go (not just when every button is up, or separate short
     # presses of Back made while holding something else added up to a Home)
     if (-not ($b -band 0x0020) -or ($b -ne 0x0020 -and $backHeld[$i] -gt 0)) { $backHeld[$i] = 0 }
+    # (R3 with anything else, L3+R3 included, never counts: and after L3+R3 the hold only starts again once R3 is let go)
+    if (-not ($b -band 0x0080)) { $r3Held[$i] = 0 } elseif ($b -ne 0x0080) { $r3Held[$i] = -1 }
     $prev[$i] = $b
     $mb = $mb -bor $b; $mt = $mt -bor $tapped; if ($g.bLeftTrigger -gt $mlt) { $mlt = [int]$g.bLeftTrigger }; if ($g.bRightTrigger -gt $mrt) { $mrt = [int]$g.bRightTrigger }
     if ([Math]::Abs([int]$g.sThumbLX) -gt [Math]::Abs($mlx)) { $mlx = [int]$g.sThumbLX }; if ([Math]::Abs([int]$g.sThumbLY) -gt [Math]::Abs($mly)) { $mly = [int]$g.sThumbLY }
@@ -693,7 +699,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
   // (replacement functions: a plain string would treat $& $' $$ in a path as patterns)
   const script = SCRIPT.replace('__MASK__', () => num(mask)).replace('__NEED__', () => num(hold)).replace('__MOUSE__', () => psb(opts.mouse))
     .replace('__FSPID__', () => num(fsKey && opts.appPid)).replace('__FSKEY__', () => num(fsKey)).replace('__APPPID__', () => num(opts.appPid)).replace('__WAITFS__', () => psb(opts.onFullscreen && opts.appPid))
-    .replace('__HOME__', () => psb(opts.home)).replace('__NIN__', () => psb(opts.nin)).replace('__BACKHOME__', () => psb(opts.home && opts.backHome !== false)).replace('__PARENT__', () => num(process.pid)).replace('__SELF__', () => /^\d+$/.test(selfHwnd) ? selfHwnd : '0')
+    .replace('__HOME__', () => psb(opts.home)).replace('__NIN__', () => psb(opts.nin)).replace('__BACKHOME__', () => psb(opts.home && opts.backHome !== false)).replace('__R3HOME__', () => num(opts.home ? Math.max(0, Math.min(3000, Math.round(Number(opts.r3Home) || 0))) : 0)).replace('__PARENT__', () => num(process.pid)).replace('__SELF__', () => /^\d+$/.test(selfHwnd) ? selfHwnd : '0')
     .replace('__INGAME__', () => psb(!opts.shelf)).replace('__GAMEDIR__', () => psq(opts.gameDir || ''))
     .replace('__CMD__', () => psq(opts.cmdFile || '')).replace('__DLL__', () => psq(dllPath())).replace('__TBHIDE__', () => psb(opts.taskbarHidden));
   cmdFile = opts.cmdFile || null; if (cmdFile) { try { require('fs').unlinkSync(cmdFile); } catch {} }
@@ -720,7 +726,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
         continue;
       }
       if (proc !== me) continue; // output from a helper that has since been replaced must not act on the new session
-      if (line.startsWith('PADS ')) { livePadMask = parseInt(line.slice(5).trim(), 10) || 0; continue; }
+      if (line.startsWith('PADS ')) { const prev = livePadMask; livePadMask = parseInt(line.slice(5).trim(), 10) || 0; if (opts.onPads) { try { opts.onPads(livePadMask, prev); } catch (e) { log('padwatch onPads', e.message); } } continue; } // [FORK]
       if (line.startsWith('SUSPEND-DONE ')) {
         const [, id, cnt] = line.split(' ');
         const f = pendingSusp.get(id); if (f) { pendingSusp.delete(id); try { f((parseInt(cnt, 10) || 0) > 0); } catch {} }
@@ -815,6 +821,8 @@ let menuOn = false, shelfPad = false;
 function setMenu(on) { menuOn = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
 function setShelfPad(on) { shelfPad = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
 function setMouseMode(on) { return command('MOUSE ' + (on ? 1 : 0)); }
+// [FORK] hold R3 for the Guide: applied to the running helper at once (the next helper gets it from start())
+function setR3Home(ms) { return command('R3HOME ' + num(Math.max(0, Math.min(3000, Math.round(Number(ms) || 0))))); }
 function rumblePad(slot = -1, ms = 280) { return command('RUMBLE ' + num(slot) + ' ' + num(ms)); }
 function suspendGame() {
   return new Promise(res => {
@@ -917,4 +925,4 @@ const isRunning = () => !!proc;
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, rumblePad, suspendGame, resumeGame, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, rumblePad, suspendGame, resumeGame, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

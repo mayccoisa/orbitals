@@ -281,10 +281,13 @@ function build(){
     ]),
   ]},
   {g:"Boxshelf",id:"shelf",name:"Shelf",ic:"shelf",lead:"How the shelf behaves: console order, shuffle and the idle show.",rows:[
-    C("Tema","ui.forkTheme",[["padrao","Padrão"],["console","Console"]],"padrao","Padrão é o Orbitals de hoje, com os três layouts. Console troca a casca e a navegação pelo controle. Vale ao sair de Configurações.",{keys:"tema theme console padrao visual"}), // [FORK]
+    T("Capas 3D na Biblioteca","ui.lib3d",true,"No Console, o Y na Biblioteca troca a grade de jogos por uma fileira de caixas em 3D. Y de novo volta para a grade.",{keys:"3d prateleira capas caixas biblioteca grade visualizacao"}), // [FORK]
+    A("Aba Repacks na Biblioteca",()=>forkRepackAccess.showTab?"Visível":"Oculta","Mostra ou oculta a aba privada Repacks dentro da Biblioteca (apenas na sua conta principal).",async()=>{const f=window.boxshelf&&boxshelf.fork;if(!f||!f.repackSaveConfig)return;const next=!forkRepackAccess.showTab;try{const r=await f.repackSaveConfig({showTab:next});forkRepackAccess={...forkRepackAccess,showTab:!!(r&&r.config?r.config.showTab:next),visible:forkRepackAccess.isOwner&&next};toast(next?"Aba Repacks visível na Biblioteca":"Aba Repacks oculta da Biblioteca");bump()}catch(e){toast(errMsg(e))}},{when:()=>!!forkRepackAccess.isOwner,keys:"repack repacks biblioteca privada fitgirl skidrow ocultar mostrar"}), // [FORK]
+    C("Modo","ui.forkTheme",[["padrao","Desktop"],["console","Console"]],"console","Console é a tela cheia, pelo controle, e é como o Orbitals sempre abre. Desktop é a janela com o menu lateral e a barra do Windows, para mouse e teclado. Vale ao sair de Configurações.",{keys:"modo tema theme console desktop padrao janela tela cheia"}), // [FORK]
     A("Console order","Reorder","The order of the consoles along the top. Home always comes first.",()=>openSub({kind:"order"}),{keys:"shelf order arrange tabs move"}),
     /* (beta.11, Windows and Linux) the first-run tour again (tour.js): Settings closes, then it starts on the shelf */
-    ...(window.bsPlatform&&bsPlatform.os==="android"?[]:[A("Show the tour","Start","A one-minute look at the basics: consoles, Details, Inspect, the quick menu, the Art Studio and where to add games.",()=>{Promise.resolve(close(true)).then(()=>setTimeout(()=>{if(window.BS_TOUR)BS_TOUR.start()},450))},{keys:"tour tutorial intro help guide basics how learn"})]),
+    ...(window.bsPlatform&&bsPlatform.os==="android"?[]:[A("Show the tour","Start","A one-minute look at the basics: consoles, Details, Inspect, the quick menu, the Art Studio and where to add games.",()=>{Promise.resolve(close(true)).then(()=>setTimeout(()=>{if(window.BS_TOUR)BS_TOUR.start()},450))},{keys:"tour tutorial intro help guide basics how learn"}),
+      A("Refazer configuração inicial","Começar","Volta ao assistente do começo com tudo preenchido: nome, contas, jogos, lojas e funcionalidades. Nada é apagado.",()=>{Promise.resolve(close(true)).then(async()=>{const f=window.boxshelf&&boxshelf.fork;try{if(f&&f.onboardingRestart)await f.onboardingRestart();if(window.FORK_HUB&&FORK_HUB.startOnboarding)await FORK_HUB.startOnboarding()}catch(e){console.warn("[fork:onboarding] refazer:",e.message)}})},{keys:"onboarding configuracao inicial assistente refazer comecar setup wizard"})]), // [FORK] Onboarding (docs/ONBOARDING-PLAN.md D7)
     // (beta.7) your own shelves (Details → Collections adds games to them): renamed and deleted here
     M("My shelves","shelf-cols","Shelves you make yourself, mixing games from any console: make one, name it, search for games to put on it.","Each one is a shelf beside Home. Make one here (a name, then search your games), or press My shelves in any game's Details.",[{t:"dyn",fn:colManageRows}],{keys:"my shelves collections lists playlists own custom shelf make new",was:"Collections",btn:()=>{const n=colList().length;return n?`${n}`:"Make one"}}),
     // (beta.11) one row: where Surprise me picks from, or Off (no Surprise me case on the shelves); it was "Shuffle from every shelf"
@@ -497,6 +500,7 @@ function regroup(S){
     const rows=[{t:"dyn",fn:attnRows},take("consoles",r=>r.t==="consoles"),H("Your games"),take("sys","Rescan games"),
       A("Jogos Locais (Scanner de HDs)","Gerenciar","Adicione pastas monitoradas nos seus HDs, escaneie jogos instalados localmente, verifique integridade e faça relink automático.",()=>{if(window.FORK_LOCAL_LIB&&window.FORK_LOCAL_LIB.openModal)window.FORK_LOCAL_LIB.openModal("scan")},{ns:true,keys:"jogos locais local hd scan pasta biblioteca"}),
       A("Recompilações","Abrir","Jogos do RecompLauncher e pastas onde você guarda recompilações: versões novas, Extrair e trocar e Desfazer.",()=>{const go=()=>openSub({kind:"cpage",id:"recomp"});if(window.FORK_RECOMP&&FORK_RECOMP.openSettingsPage)FORK_RECOMP.openSettingsPage(go);else go()},{ns:true,keys:"recomp recompilacoes recomplauncher pasta versao atualizar extrair zip"}), // [FORK] Recompilações (a recomp is a library too; page in fork/recomp/recomp-settings.js)
+      A("Pasta de staging de Mods","Escolher","Define onde os arquivos dos mods ficam guardados antes de serem ligados ao jogo. Usar o mesmo HD dos jogos ativa hardlink instantâneo sem duplicar espaço.",async()=>{const f=window.boxshelf&&boxshelf.fork;if(!f||!f.modsPickStaging)return;try{const r=await f.modsPickStaging();if(r&&r.ok)toast("Pasta de staging de Mods atualizada.")}catch(e){toast(errMsg(e))}},{ns:true,keys:"mods mod staging pasta hardlink"}), // [FORK]
       pc?M("PC games","lib-pc","Steam, Epic, GOG, Ubisoft, EA and Xbox: which stores' games go on the PC shelf.",pc.lead,whole("pc"),{keys:"steam epic gog ubisoft ea xbox game pass store pc",ns:true}):null,
       cu?M("Custom games","lib-custom","Decomps and recomps, PC ports, Playnite and Quiver Launcher games, any program: the Custom shelf.",cu.lead,whole("custom"),{keys:"custom decomp recomp port playnite quiver program exe add games",ns:true}):null,
       ap&&ap.rows.length?M("Media apps","lib-apps","Stremio and Nuvio on the Media shelf.",ap.lead,whole("apps"),{keys:"stremio nuvio media apps",ns:true}):null,
@@ -508,7 +512,7 @@ function regroup(S){
   {const mc=secOf("memcard");if(mc){out.push({...mc,g:"g1",name:"Memory Card (Saves)"});mc.rows.forEach(r=>used.add(r))}}
   {const hc=secOf("hubcloud");if(hc){out.push({...hc,g:"g1",name:"Nuvem (Hub Cloud)"});hc.rows.forEach(r=>used.add(r))}}
   // ---- Look ----
-  {const rows=[take("shelf","Tema"),...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"), // [FORK] escolha da casca visível em Exibição & Visual
+  {const rows=[take("shelf","Modo"),...all("display","Theme","Keep themes moving while you scroll","Custom themes","Interface size","Clock","Startup animation","Bottom screen","Text size"),take("shelf","Capas 3D na Biblioteca"),take("shelf","Aba Repacks na Biblioteca"), // [FORK] escolha da casca visível em Exibição & Visual
       H("Motion & effects"),...all("perf","Performance","Reduce motion","Box shine")];
     /* (beta.14) Video previews live in Look now (they were in Box art & media) */
     const pv=secOf("previews");
@@ -541,7 +545,7 @@ function regroup(S){
       lead:"Capas, contracapas, manuais digitais e revistas.",rows:[...rows,mo].filter(Boolean)})}
   // ---- Shelf & museum ----
   {const att=all("shelf","Attract mode","Attract mode starts after","Attract mode pace","Attract mode visits other consoles","Try attract mode");
-    const rows=[H("Shelf"),openInto,...all("shelf","Surprise me","Emulator case"),
+    const rows=[H("Shelf"),openInto,take("shelf","Refazer configuração inicial"),...all("shelf","Surprise me","Emulator case"),
       att.length?M("Attract mode","shelf-attract","After a few idle minutes the shelf browses by itself, like a store display.","When nobody has touched anything for a while, the shelf drifts through your games on its own. Any button stops it.",att,
         {keys:"attract idle screensaver demo",ns:true,btn:()=>gp("ui.attract")===false?"Off":`After ${gp("ui.attractMinutes")||3} min`}):null,
       take("shelf","Dim the screen after"),
@@ -555,7 +559,7 @@ function regroup(S){
       M("Kid mode","sys-kid","A PIN for Settings, and only the shelves you choose.","Kid mode keeps Settings, hiding, renaming, box art and Exit behind a PIN, and shows only the shelves you tick. Playing, Details, manuals and the museum work as usual.",[{t:"dyn",fn:kidRows}],
         {ns:true,keys:"kid mode child children parental lock pin guest family",btn:()=>{const k=cfg.ui&&cfg.ui.kid;return k&&k.on?"On":"Off"}}),
       H("Atualizações"),
-      A("Atualizações do Meu Hub",()=>{const st=window.FORK_UPDATER&&window.FORK_UPDATER.getState();return st&&st.hasUpdate?`Atualizar v${st.latestVersion}`:"Verificar atualizações"},"Verifica novas releases oficiais no repositório do Meu Hub, exibe as novidades e atualiza automaticamente.",()=>{if(window.FORK_UPDATER){const cur=window.FORK_UPDATER.getState();window.FORK_UPDATER.openModal({checkNow:!(cur&&cur.hasUpdate)})}},{ns:true,keys:"atualizar update versao release meu hub",sub:()=>{const st=window.FORK_UPDATER&&window.FORK_UPDATER.getState();return {text:st&&st.hasUpdate?`Nova versão v${st.latestVersion} disponível`:`Atualizado (versão atual v${(st&&st.currentVersion)||info.version||"1.3.0"})`,cls:st&&st.hasUpdate?"warn":"ok"}}}),
+      A("Atualizações do Meu Hub",()=>{const st=window.FORK_UPDATER&&window.FORK_UPDATER.getState();return st&&st.hasUpdate?`Atualizar v${st.latestVersion}`:"Verificar atualizações"},"Verifica novas releases oficiais no repositório do Meu Hub, exibe as novidades e atualiza automaticamente.",()=>{if(window.FORK_UPDATER){const cur=window.FORK_UPDATER.getState();window.FORK_UPDATER.openModal({checkNow:!(cur&&cur.hasUpdate)})}},{ns:true,keys:"atualizar update versao release meu hub",sub:()=>{const st=window.FORK_UPDATER&&window.FORK_UPDATER.getState();if(st&&st.state==="error")return {text:`Não deu para verificar (v${st.currentVersion||info.version||""})`,cls:"warn"};if(st&&st.state==="checking")return {text:"Verificando…",cls:""};return {text:st&&st.hasUpdate?`Nova versão v${st.latestVersion} disponível`:`Atualizado (versão atual v${(st&&st.currentVersion)||info.version||"1.3.0"})`,cls:st&&st.hasUpdate?"warn":"ok"}}}),
       H("Ajuda & Diagnóstico"),...all("sys","Report a problem","Report a bug online","Smoothness test"),
       H("Backup de Configurações"),...all("sys","Back up settings","Include keys and passwords","Restore settings")];
     const quit=take("sys","Quit Boxshelf");
@@ -1730,7 +1734,10 @@ function route(page,o){if(!page)return;o=o||{};if(RG_SUB&&RG_SUB[page]&&MORE[RG_
 // a deep link into one of the current section's sub-pages: B comes back to the row that opens it
 function inMore(id){const at=rowsOf(sec()).findIndex(r=>r.pg===id);if(at<0)return;subRet=at;sub={kind:"more",id};rowI=0}
 let openOpts=null;
+let forkRepackAccess={isOwner:false,showTab:true,visible:false}; // [FORK]
 function prep(inf,opts){opts=opts||{};openOpts=opts;ensureDom();openId++;info=inf;cfg=clone(inf.config);ensureCfg();colRowsBy.clear();ADD.rows=null;COV.n=null;sw2Rm=false;sDirect=0;
+  forkRepackAccess={isOwner:false,showTab:true,visible:false}; // [FORK]
+  if(window.boxshelf&&boxshelf.fork&&boxshelf.fork.repackAccess){boxshelf.fork.repackAccess().then(r=>{if(r){forkRepackAccess=r;bump()}}).catch(e=>console.warn("[fork:settings] repackAccess:",e&&e.message))}
   /* (beta.12) a RomM pairing left showing when Settings closed: its poll stopped with that visit, so it's cancelled, not shown stale */if(RM.pair&&RM.pair.on){RM.pair=null;try{api.rommPairCancel().catch(()=>{})}catch{}} /* (beta.8) rows built for the last visit held that visit's copy of the settings */
   studioClear();sRet=0;sInfo=null;sInfoBusy=false;sGames={};sCands={};sSets={};sBusy={};needRescan=false;raChanged=false;pending=false;raEmu=null;emuAsk=null;listSig="";edit=null;grab=null;results=null;query="";preSearch=null;sub=null;secI=0;rowI=0;ci=0;focus="side";infoOpen=false;det=null;ipl=null;pathOk={};status={};askT={};displays=null;outputs=null;hidden=null;readWhere=null;readOld=null;mInfo=null;mInfoBusy=false;mGames={};mCands={};mBusy={};mMsg={};
   device=document.body.classList.contains("pad-input")?"pad":"key";

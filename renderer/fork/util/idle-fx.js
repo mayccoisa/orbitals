@@ -14,6 +14,22 @@
   // The theme backdrop (upstream themefx.js) is a canvas drawn every frame while nothing "covers" it: ~0.5 to 1.2 of
   // a core with the shelf still. Its own pause list already holds body.bs-still (used by the smoothness test), and a
   // MutationObserver there restarts the loop when the class goes. bs-still is only removed if this file added it.
+  const coveredByHub = () => {
+    const b = body();
+    if (!b) return false;
+    if (b.classList.contains('fkc-console-theme')) return true;
+    const hub = document.getElementById('forkHub');
+    return !!(hub && hub.classList.contains('open'));
+  };
+  function syncCover() {
+    const b = body(); if (!b) return;
+    if (coveredByHub()) {
+      if (!b.classList.contains('bs-still')) { b.classList.add('bs-still'); ownStill = true; }
+    } else if (ownStill && !b.classList.contains('fk-idle-fx')) {
+      b.classList.remove('bs-still');
+      ownStill = false;
+    }
+  }
   function goIdle() {
     timer = 0;
     const b = body(); if (!b) return;
@@ -25,8 +41,9 @@
     const b = body();
     if (b && b.classList.contains('fk-idle-fx')) {
       b.classList.remove('fk-idle-fx');
-      if (ownStill) { b.classList.remove('bs-still'); ownStill = false; }
+      if (ownStill && !coveredByHub()) { b.classList.remove('bs-still'); ownStill = false; }
     } else if (now - lastPoke < 250) return; // pointermove can fire hundreds of times a second
+    if (coveredByHub() && b && !b.classList.contains('bs-still')) { b.classList.add('bs-still'); ownStill = true; }
     lastPoke = now;
     clearTimeout(timer);
     timer = setTimeout(goIdle, IDLE_MS);
@@ -54,5 +71,5 @@
   setInterval(checkPads, PAD_CHECK_MS);
   poke();
 
-  window.FORK_IDLE_FX = { poke, isIdle: () => !!(body() && body().classList.contains('fk-idle-fx')), IDLE_MS };
+  window.FORK_IDLE_FX = { poke, syncCover, isIdle: () => !!(body() && body().classList.contains('fk-idle-fx')), IDLE_MS };
 })();

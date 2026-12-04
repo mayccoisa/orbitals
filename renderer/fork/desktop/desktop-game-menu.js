@@ -1,0 +1,120 @@
+'use strict';
+// [FORK] Página do jogo no Modo Desktop (fatia 4 do PAGINA-JOGO-DESKTOP-PLAN): menu "…" próprio com as ações que a
+// modal antiga tinha (D7): status, renomear, trocar capa, abrir pasta (jogo local), abrir o emulador e Art Studio.
+// Nenhuma ação nova e nenhum IPC novo. O menu e a janela de renomear são camadas do FORK_MODAL (modal-input-isolation):
+// fecham por _fkClose, B fecha só a de cima, e o menu fecha antes de chamar o upstream (Configurações).
+(function (root) {
+  const STATUS = [['', 'Não iniciado'], ['playing', 'Jogando'], ['finished', 'Zerado'], ['abandoned', 'Pausado']];
+  const app = () => root.boxshelf || {};
+  const bridge = () => root.BS_FORK_BRIDGE || null;
+
+  // Ações que valem para este jogo (pura: recebe o que a página sabe do jogo e das pontes).
+  function actionsFor(game, shelf, has) {
+    const g = game || {};
+    const out = [{ id: 'rename', label: 'Renomear jogo' }, { id: 'cover', label: 'Trocar capa' }];
+    if (String(g.source || '') === 'local' && has.localOpenFolder) out.push({ id: 'folder', label: 'Abrir pasta do jogo' });
+    if (g.kind === 'rom' && shelf && shelf.hasEmulator && has.launchEmulator) out.push({ id: 'emu', label: `Abrir ${shelf.emulatorName || 'emulador'}` });
+    if (g.kind === 'rom' && g.file && has.artStudio) out.push({ id: 'studio', label: 'Art Studio' });
+    return out;
+  }
+
+  function open(h, anchor) {
+    const { st, esc } = h;
+    if (!root.FORK_MODAL || !st) return;
+    const fork = h.forkApi() || {};
+    const acts = actionsFor(st.game, st.shelf, { localOpenFolder: !!fork.localOpenFolder, launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio });
+    const r = anchor ? anchor.getBoundingClientRect() : { right: innerWidth - 32, bottom: 120 };
+    const back = root.FORK_MODAL.open({
+      className: 'fkd-menu-back',
+      ariaLabel: 'Mais opções do jogo',
+      html: `<div class="fk-modal fkd-menu" role="menu" style="top:${Math.round(r.bottom + 8)}px;right:${Math.max(16, Math.round(innerWidth - r.right))}px">
+        <div class="fkd-menu-sec">Status</div>
+        ${STATUS.map(([id, label]) => `<button type="button" role="menuitemradio" class="fkd-menu-item ${st.status === id ? 'on' : ''}" aria-checked="${st.status === id}" data-st="${id}">${esc(label)}</button>`).join('')}
+        <div class="fkd-menu-line" role="separator"></div>
+        ${acts.map(a => `<button type="button" role="menuitem" class="fkd-menu-item" data-act="${a.id}">${esc(a.label)}</button>`).join('')}
+      </div>`
+    });
+    // sem espaço embaixo do "…" (página rolada), o menu sobe para caber na janela
+    const menu = back.querySelector('.fkd-menu');
+    if (menu) {
+      const mh = menu.offsetHeight;
+      const below = r.bottom + 8;
+      const top = below + mh + 16 <= innerHeight ? below : Math.max(16, Math.min(innerHeight - mh - 16, r.top - mh - 8));
+      menu.style.top = `${Math.round(top)}px`;
+    }
+    back.querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', () => { back._fkClose(); setStatus(h, b.dataset.st); }));
+    back.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => { back._fkClose(); run(h, b.dataset.act); }));
+  }
+
+  async function setStatus(h, id) {
+    const { st } = h;
+    st.status = id;
+    const cfg = st.ctx && st.ctx.getConfig ? st.ctx.getConfig() : null;
+    if (cfg) { cfg.games = cfg.games || {}; cfg.games[st.game.id] = Object.assign({}, cfg.games[st.game.id], { status: id }); }
+    h.scheduleDraw();
+    if (app().gameStatus) {
+      try { await app().gameStatus(st.game.id, id); } catch (e) { console.warn('[fork:desktop-menu] status:', e && e.message); }
+    }
+  }
+
+  function run(h, act) {
+    const { st } = h;
+    const fork = h.forkApi() || {};
+    if (act === 'rename') return openRename(h);
+    if (act === 'cover') return root.FORK_DESKTOP_GAME_TABS && root.FORK_DESKTOP_GAME_TABS.changeCover(h);
+    if (act === 'folder' && fork.localOpenFolder) return fork.localOpenFolder(st.game.id).catch(e => console.warn('[fork:desktop-menu] abrir pasta:', e && e.message));
+    if (act === 'emu' && app().launchEmulator) return app().launchEmulator(st.shelf.id).catch(e => console.warn('[fork:desktop-menu] emulador:', e && e.message));
+    if (act === 'studio' && st.ctx && st.ctx.openSettings) {
+      if (root.FORK_MODAL) root.FORK_MODAL.closeAll(); // camadas fora antes do upstream (modal-input-isolation §5)
+      return st.ctx.openSettings({ page: 'artgame', systemId: st.shelf && st.shelf.id, file: st.game.file, title: st.game.title });
+    }
+    return null;
+  }
+
+  function openRename(h) {
+    const { st, esc } = h;
+    const game = st.game;
+    const back = root.FORK_MODAL.open({
+      className: 'fkd-dialog-back',
+      ariaLabel: 'Renomear jogo',
+      html: `<form class="fk-modal fkd-dialog" data-rn="form">
+        <h2>Renomear jogo</h2>
+        <p class="fkd-count-line">O nome muda só no Orbitals. Deixe vazio para voltar ao original.</p>
+        <input type="text" class="fkd-input" data-rn="input" value="${esc(game.title || '')}" maxlength="160" aria-label="Nome do jogo" autocomplete="off">
+        <p class="fkd-status" data-rn="msg" role="status" hidden></p>
+        <div class="fkd-actions fkd-dialog-acts">
+          <button type="button" class="fkd-btn quiet" data-rn="cancel">Cancelar</button>
+          <button type="button" class="fkd-btn" data-rn="reset">Nome original</button>
+          <button type="submit" class="fkd-btn primary">Salvar</button>
+        </div>
+      </form>`
+    });
+    const input = back.querySelector('[data-rn="input"]');
+    const msg = back.querySelector('[data-rn="msg"]');
+    const save = async title => {
+      if (!app().renameGame) return;
+      const clean = String(title || '').replace(/\s+/g, ' ').trim();
+      const ref = game.kind === 'rom' ? { systemId: st.shelf && st.shelf.id, file: game.file } : { id: game.id };
+      try {
+        await app().renameGame({ ...ref, title: clean });
+        game.title = clean || game.fileTitle || game.title;
+        back._fkClose();
+        const b = bridge();
+        if (b && b.rescanLibrary) b.rescanLibrary().catch(e => console.warn('[fork:desktop-menu] reler biblioteca:', e && e.message));
+        h.scheduleDraw();
+      } catch (e) {
+        console.warn('[fork:desktop-menu] renomear:', e && e.message);
+        msg.hidden = false;
+        msg.textContent = 'Não foi possível renomear: ' + ((e && e.message) || 'erro');
+      }
+    };
+    back.querySelector('[data-rn="form"]').addEventListener('submit', e => { e.preventDefault(); save(input.value); });
+    back.querySelector('[data-rn="reset"]').addEventListener('click', () => save(''));
+    back.querySelector('[data-rn="cancel"]').addEventListener('click', () => back._fkClose());
+    setTimeout(() => { if (back.isConnected) { input.focus(); input.select(); } }, 0);
+  }
+
+  const api = { open, actionsFor, STATUS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.FORK_DESKTOP_GAME_MENU = api;
+})(typeof window !== 'undefined' ? window : globalThis);

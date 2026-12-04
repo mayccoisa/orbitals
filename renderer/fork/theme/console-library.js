@@ -35,7 +35,8 @@
   // D5: Todos os jogos primeiro; depois No PC e Emuladores, cada grupo por horas nos últimos 30 dias,
   // desempate por horas totais e então pelo nome.
   function orderSpines(platforms, sec30, totals) {
-    const list = (platforms || []).filter(p => p && Array.isArray(p.games) && p.games.length);
+    // Jogos Locais stays even with no game: it's where folders are added (D1)
+    const list = (platforms || []).filter(p => p && Array.isArray(p.games) && (p.games.length || p.id === 'local'));
     const all = list.find(p => p.id === 'all' || p.isVirtualAll) || null;
     const rest = list.filter(p => p !== all);
     const s30 = id => (sec30 && sec30[id]) || 0;
@@ -43,7 +44,8 @@
     const cmp = (a, b) => s30(b.id) - s30(a.id) || tot(b.id) - tot(a.id) || byName(a.name || a.id, b.name || b.id);
     const groups = [];
     if (all) groups.push({ id: 'all', label: '', items: [all] });
-    const pc = rest.filter(p => groupOf(p) === 'pc').sort(cmp);
+    // (a Jogos Locais with no game yet goes last: it's an entry point, not a library)
+    const pc = rest.filter(p => groupOf(p) === 'pc').sort((a, b) => (!a.games.length) - (!b.games.length) || cmp(a, b));
     const emu = rest.filter(p => groupOf(p) === 'emu').sort(cmp);
     if (pc.length) groups.push({ id: 'pc', label: 'No PC', items: pc });
     if (emu.length) groups.push({ id: 'emu', label: 'Emuladores', items: emu });
@@ -78,6 +80,10 @@
     { id: 'favorites', label: 'Favoritos', icon: 'star' },
     { id: 'all', label: 'Todos os jogos', icon: 'library' }
   ];
+
+  function visibleLibTabs(showRepacks) {
+    return showRepacks ? [...LIB_TABS, { id: 'repacks', label: 'Repacks', icon: 'download' }] : LIB_TABS;
+  }
 
   const GRID_SORTS = [
     { id: 'name', label: 'Nome (A–Z)' },
@@ -128,8 +134,16 @@
 
   // ---- tela ----
   let st = null;
+  let lastRepacksVisible = false;
+  let repackAccessInited = false;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const colsMod = () => root.FORK_CONSOLE_COLLECTIONS || null;
+  const repackMod = () => root.FORK_CONSOLE_REPACK || null;
+  // Capas 3D (console-lib3d.js, docs/BIBLIOTECA-3D-PLAN.md): carregado no primeiro Y
+  const L3 = () => root.FORK_LIB3D || null;
+  const y3d = () => (st.ctx.lib3dOn && st.ctx.lib3dOn() && st.groups.length ? ';y:Ver em 3D' : '');
+  let l3Load = null;
+  const VG = () => root.FORK_VGRID || null; // grade que desenha só as linhas na tela (console-vgrid.js)
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const META_ALIAS = { switch: 'sw', switch2: 'sw2', ps1: 'psx', gamecube: 'gc', genesis: 'megadrive', mame: 'arcade', xbox360: 'x360', uplay: 'ubisoft' };
@@ -155,17 +169,20 @@
       const all = st.platforms.find(p => p.id === 'all' || p.isVirtualAll);
       return all && all.games ? all.games.length : 0;
     }
+    if (id === 'repacks') return repackMod() ? repackMod().count() : 0;
     return 0;
+  }
+
+  function libTabBtnHtml(t, activeId) {
+    const cnt = libTabCount(t.id);
+    return `<button type="button" class="fkl-tab${activeId === t.id ? ' sel' : ''}" data-ltab="${t.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
   }
 
   function libTabsHtml(activeId) {
     const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
     const lt = g('lt');
     const rt = g('rt');
-    const btns = LIB_TABS.map(t => {
-      const cnt = libTabCount(t.id);
-      return `<button type="button" class="fkl-tab${activeId === t.id ? ' sel' : ''}" data-ltab="${t.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
-    }).join('');
+    const btns = visibleLibTabs(st && st.repacksVisible).map(t => libTabBtnHtml(t, activeId)).join('');
     return `<nav class="fkl-tabs" aria-label="Visões da Biblioteca">${lt}${btns}${rt}</nav>`;
   }
 
@@ -239,8 +256,11 @@
         else if (p) flat.push(p);
       }
     }
+    // an empty Jogos Locais goes after every platform with games: the first spine the pad reaches is a library
+    const empty = flat.filter(p => !p.games.length);
+    if (empty.length) { for (const p of empty) flat.splice(flat.indexOf(p), 1); flat.push(...empty); }
     if (allItem) flat.push(allItem);
-    const defaultId = (flat[0] && flat[0].id) || st.firstId;
+    const defaultId = (flat[0] && flat[0].games.length && flat[0].id) || st.firstId || (flat[0] && flat[0].id);
     return `<div class="fkl-spines" role="list" aria-label="Plataformas"><div class="fkl-group-row fkl-spines-unified">${flat.map(p => {
       const s30 = st.sec30[p.id] || 0;
       const ariaSub = s30 ? `${fmtHours(s30)} em 30 dias` : `${p.games.length} ${p.games.length === 1 ? 'jogo' : 'jogos'}`;
@@ -249,7 +269,7 @@
       const bg = m.cardBg || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
       return `<button type="button" class="fkl-spine${p.id === 'all' ? ' fkl-spine-all' : ''}" role="listitem" data-plat="${esc(p.id)}"
         data-fx data-fx-group="content" data-fx-id="spine-${esc(p.id)}"${p.id === defaultId ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir;ltrt:Aba;back:Ir para a barra" aria-label="${esc(nameOf(p))}, ${esc(ariaSub)}">
+        data-fx-hints="ok:Abrir;ltrt:Aba;back:Ir para a barra${y3d()}" aria-label="${esc(nameOf(p))}, ${esc(ariaSub)}">
         <span class="fkl-plat-cover" style="background:${esc(bg)}">${platCardVisual(p, m)}<span class="fkl-plat-count">${ico('game')}${p.games.length}</span></span>
         <span class="fkl-spine-meta"><span class="fkl-spine-name">${esc(nameOf(p))}</span><span class="fkl-spine-sub">${sub}</span></span>
       </button>`;
@@ -258,6 +278,7 @@
 
   const normAchKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   let achCache = null;
+  let achCacheAt = 0;
   let achPromise = null;
   function achFor(g) {
     if (!g || !achCache) return null;
@@ -283,16 +304,22 @@
   function loadAchMap(token) {
     const api = root.boxshelf && root.boxshelf.fork;
     if (!api || !api.achievementsSummaryMap) return;
-    if (achCache) return;
-    if (!achPromise) {
-      achPromise = api.achievementsSummaryMap().then(res => {
-        achCache = res || { byId: {}, byTitle: {} };
-        return achCache;
-      }).catch(() => { achCache = { byId: {}, byTitle: {} }; return achCache; });
-    }
-    achPromise.then(() => {
-      if (st && st.token === token && st.host) paintAchBadges(st.host);
-    });
+    if (achCache && Date.now() - achCacheAt < 30000) return;
+    if (!st) return;
+    st.achTimer = setTimeout(() => {
+      if (!st || st.token !== token) return;
+      st.achTimer = null;
+      if (!achPromise || Date.now() - achCacheAt >= 30000) {
+        achPromise = api.achievementsSummaryMap().then(res => {
+          achCache = res || { byId: {}, byTitle: {} };
+          achCacheAt = Date.now();
+          return achCache;
+        }).catch(() => { achCache = { byId: {}, byTitle: {} }; achCacheAt = Date.now(); return achCache; });
+      }
+      achPromise.then(() => {
+        if (st && st.token === token && st.host) paintAchBadges(st.host);
+      });
+    }, 400);
   }
 
   function gridHtml(p, isFavView) {
@@ -307,40 +334,78 @@
     st.games = entries.map(e => e.game);
     st.gameShelves = entries.map(e => e.shelf);
     const sortObj = GRID_SORTS.find(s => s.id === curSort) || GRID_SORTS[0];
-    const tiles = entries.map((e, i) => {
+    const fl = L3() && L3().active(st) && entries.length > 0;
+    const tileHtml = i => {
+      const e = entries[i];
       const g = e.game;
       const sh = e.shelf || p;
       const h = fmtHours(stats[g.id] && stats[g.id].totalSec);
       const a = achFor(g);
       const logo = platLogoOf(sh, g);
       const cov = realArtOf(g);
+      const ic = !cov && root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.iconOf ? root.FORK_LAZY_COVERS.iconOf(g) : null;
+      const fallbackInner = ic && ic.url
+        ? `<span class="fk-cover-icon-card" style="--fk-icon-accent:${esc(ic.accent || '#1d3344')}"><img class="fk-cover-icon-img" src="${esc(ic.url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="fk-cover-icon-title">${esc(g.title)}</span></span>`
+        : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
       return `<button type="button" class="fkl-tile" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir jogo;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
-        <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
+        data-fx-hints="ok:Abrir jogo;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}${y3d()}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
+        <span class="fkl-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span><span class="fkl-ach-mini${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ico('trophy')}<span>${a.earned}/${a.total}</span>` : ''}</span></span>
       </button>`;
-    }).join('');
+    };
+    st.vgNeed = !fl && !!VG() && entries.length >= VG().MIN;
+    st.tileHtml = tileHtml;
+    const tiles = fl || st.vgNeed ? '' : entries.map((e, i) => tileHtml(i)).join('');
     const title = isFavView ? 'Favoritos' : nameOf(p);
     const platLogo = !isFavView && p.id !== 'all' ? platLogoOf(p) : '';
-    const emptyText = isFavView ? 'Nenhum jogo marcado como favorito ainda.' : 'Nenhum jogo nesta plataforma.';
+    const isLocal = !isFavView && p.id === 'local';
+    const isSteam = !isFavView && p.id === 'steam';
+    const steamBusy = !!(root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing());
+    const emptyText = isFavView ? 'Nenhum jogo marcado como favorito ainda.'
+      : isLocal ? 'Escolha as pastas onde ficam seus jogos de PC. O Orbitals procura os jogos nelas e avisa quando aparecer um novo.'
+        : 'Nenhum jogo nesta plataforma.';
+    // [FORK] Jogos Locais (D1): folders and "find new games" right in the platform
+    const backHint = isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas';
+    const ICO_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+    const ICO_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
+    const ICO_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
+    const localBtns = isLocal
+      ? `<button type="button" class="fkc-btn fkc-ico-act" data-local-act="scan" data-fx data-fx-group="content" data-fx-id="local-scan" title="Buscar novos jogos" aria-label="Buscar novos jogos" data-fx-hints="ok:Buscar novos jogos;back:${backHint}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-folders" title="Pastas monitoradas" aria-label="Pastas monitoradas" data-fx-hints="ok:Pastas;back:${backHint}">${ICO_FOLDER}</button>`
+      : '';
+    const steamBtns = isSteam
+      ? `<button type="button" class="fkc-btn fkc-ico-act${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh" data-fx data-fx-group="content" data-fx-id="steam-refresh"${steamBusy ? ' disabled' : ''} title="Atualizar jogos da Steam" aria-label="Atualizar jogos da Steam" data-fx-hints="ok:Atualizar jogos;back:${backHint}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-steam-act="downloads" data-fx data-fx-group="content" data-fx-id="steam-downloads" title="Downloads Steam" aria-label="Downloads Steam" data-fx-hints="ok:Abrir Downloads Steam;back:${backHint}">${ICO_DOWNLOAD}</button>`
+      : '';
+    const emptyAction = isLocal && !entries.length
+      ? `<button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-add" data-fx-default data-fx-hints="ok:Adicionar pasta;back:${backHint}">Adicionar pasta</button>`
+      : '';
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:Trocar ordenação;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" title="Mudar ordenação (X)">Ordenar: ${esc(sortObj.label)}</button>`;
-    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${sortBtn}</div>
-      <div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}">${tiles || emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? 'Nenhum favorito ainda' : 'Nenhum jogo aqui', text: emptyText }, `<p class="fkl-lead">${emptyText}</p>`)}</div>`;
+    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${sortBtn}</div>
+      ${fl ? L3().html(st, isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas', title) : ''}<div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? 'Nenhum favorito ainda' : isLocal ? 'Nenhuma pasta de jogos ainda' : 'Nenhum jogo aqui', text: emptyText, action: emptyAction || undefined }, `<p class="fkl-lead">${emptyText}</p>${emptyAction}`)}</div>`;
   }
 
   // Capas geradas sob demanda só quando não há capa real prévia e o cartaz entra perto da tela.
-  function watchCovers() {
-    if (st.io) { st.io.disconnect(); st.io = null; }
-    const grid = st.host.querySelector('.fkl-grid');
-    if (!grid || !st.ctx.getCoverUrl) return;
-    const fill = el => {
+  function fillCover(el) {
       const box = el.querySelector('.fkl-cover');
-      if (!box || box.querySelector('.fkl-cover-img')) return;
+      if (!box || box.querySelector('.fkl-cover-img') || box.querySelector('.fk-cover-icon-card')) return;
       const g = st.games[Number(el.getAttribute('data-gi'))];
       const url = g ? st.ctx.getCoverUrl(g) : '';
       if (url) box.insertAdjacentHTML('afterbegin', `<img class="fkl-cover-img" src="${esc(url)}" alt="" decoding="async" onerror="this.remove()">`);
-    };
+  }
+  function watchCovers() {
+    if (st.io) { st.io.disconnect(); st.io = null; }
+    if (st.vg) { st.vg.destroy(); st.vg = null; }
+    const grid = st.host.querySelector('.fkl-grid');
+    if (grid) grid.addEventListener('click', e => { const b = e.target.closest('[data-gi]'); if (b) openGame(Number(b.getAttribute('data-gi'))); });
+    // muitos jogos: só as linhas na tela existem, e as capas entram com elas
+    if (grid && st.vgNeed) {
+      st.vg = VG().attach({ grid, scroller: st.host.querySelector('.fkl'), count: st.games.length, tileHtml: st.tileHtml,
+        onTiles: els => { if (st.ctx.getCoverUrl) els.forEach(fillCover); },
+        focusedIndex: () => { const f = st.engine && st.engine.focused(); return f && f.hasAttribute('data-gi') ? Number(f.getAttribute('data-gi')) : -1; } });
+      return;
+    }
+    if (!grid || !st.ctx.getCoverUrl) return;
+    const fill = fillCover;
     const need = [...grid.querySelectorAll('[data-gi]')].filter(el => !el.querySelector('.fkl-cover-img'));
     if (!need.length) return;
     if (typeof IntersectionObserver === 'undefined') { need.forEach(fill); return; }
@@ -351,6 +416,7 @@
   function currentLibTab() {
     if (!st) return 'spines';
     if (st.view === 'collections') return 'collections';
+    if (st.view === 'repacks') return 'repacks';
     if (st.view === 'favorites') return 'favorites';
     if (st.view === 'grid' && st.platId === 'all') return 'all';
     return 'spines';
@@ -361,6 +427,14 @@
     if (tabId !== 'collections' && colsMod() && colsMod().isDeep()) {
       st.view = 'spines';
       colsMod().backToOverview();
+    }
+    if (tabId === 'repacks' && st.repacksVisible && repackMod()) {
+      ensureRepackSetup();
+      st.view = 'repacks';
+      st.platId = '';
+      render();
+      if (st.engine) st.engine.enterGroup('content');
+      return;
     }
     if (tabId === 'collections') {
       st.view = 'collections';
@@ -403,15 +477,18 @@
       if (st.io) { st.io.disconnect(); st.io = null; }
       wrap.innerHTML = colsMod().renderHtml(tabsBar);
       colsMod().bind(wrap);
+    } else if (st.view === 'repacks' && st.repacksVisible && repackMod()) {
+      if (st.io) { st.io.disconnect(); st.io = null; }
+      if (st.vg) { st.vg.destroy(); st.vg = null; }
+      wrap.innerHTML = repackMod().renderHtml(tabsBar);
+      repackMod().bind(wrap);
     } else if (st.view === 'favorites') {
       wrap.innerHTML = tabsBar + gridHtml({ id: 'favorites', games: [] }, true);
-      wrap.querySelectorAll('[data-gi]').forEach(b => b.addEventListener('click', () => openGame(Number(b.getAttribute('data-gi')))));
       watchCovers();
     } else if (st.view === 'grid') {
       const p = st.platforms.find(x => x.id === st.platId);
       if (!p) { st.view = 'spines'; return render(); }
       wrap.innerHTML = tabsBar + gridHtml(p, false);
-      wrap.querySelectorAll('[data-gi]').forEach(b => b.addEventListener('click', () => openGame(Number(b.getAttribute('data-gi')))));
       watchCovers();
     } else {
       if (st.io) { st.io.disconnect(); st.io = null; }
@@ -423,7 +500,39 @@
     wrap.querySelectorAll('[data-ltab]').forEach(b => b.addEventListener('click', () => setLibTab(b.getAttribute('data-ltab'))));
     const sortEl = wrap.querySelector('[data-lib-sort]');
     if (sortEl) sortEl.addEventListener('click', () => cycleSort(true));
-    wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections');
+    wrap.querySelectorAll('[data-local-act]').forEach(b => b.addEventListener('click', () => {
+      const act = b.getAttribute('data-local-act');
+      if (root.FORK_LOCAL_LIB && root.FORK_LOCAL_LIB.openModal) root.FORK_LOCAL_LIB.openModal(act, { autoScan: act === 'scan' });
+    }));
+    wrap.querySelectorAll('[data-steam-act]').forEach(b => b.addEventListener('click', async () => {
+      const act = b.getAttribute('data-steam-act');
+      if (act === 'downloads') {
+        if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.openPage) root.FORK_STEAM_DOWNLOADS.openPage();
+        return;
+      }
+      if (act === 'refresh') {
+        b.disabled = true;
+        b.classList.add('is-spinning');
+        try {
+          if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
+            await root.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
+          } else if (root.BS_FORK_BRIDGE && root.BS_FORK_BRIDGE.rescanLibrary) {
+            await root.BS_FORK_BRIDGE.rescanLibrary();
+          }
+        } finally {
+          if (st) {
+            st.platforms = (st.ctx && st.ctx.getPlatforms && st.ctx.getPlatforms()) || st.platforms;
+            render();
+            if (st.engine) {
+              const target = st.host && st.host.querySelector('[data-fx-id="steam-refresh"]');
+              if (target) st.engine.focus(target, 'restore');
+            }
+          }
+        }
+      }
+    }));
+    wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections' || st.view === 'repacks');
+    if (L3()) L3().paint(st);
   }
 
   function cycleSort(keepSortFocus = false) {
@@ -474,14 +583,94 @@
     st.firstId = first ? first.id : '';
   }
 
+  function ensureRepackSetup() {
+    if (!st || st.repackReady || !repackMod()) return;
+    st.repackReady = true;
+    repackMod().setup({
+      host: st.host,
+      ctx: st.ctx,
+      engine: st.engine,
+      platforms: st.platforms,
+      onRender: () => {
+        if (!st) return;
+        if (st.view === 'repacks') {
+          const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
+          render();
+          if (st.engine && focusedId) {
+            const target = st.host && [...st.host.querySelectorAll('[data-fx-id]')].find(el => el.getAttribute('data-fx-id') === focusedId);
+            if (target) st.engine.focus(target, 'restore');
+          }
+        } else if (st.host) {
+          const tabEl = st.host.querySelector('[data-ltab="repacks"]');
+          if (tabEl) {
+            const cnt = repackMod().count();
+            let badge = tabEl.querySelector('.fkl-tab-count');
+            if (cnt) {
+              if (!badge) { badge = document.createElement('span'); badge.className = 'fkl-tab-count'; tabEl.appendChild(badge); }
+              badge.textContent = String(cnt);
+            } else if (badge) {
+              badge.remove();
+            }
+          }
+        }
+      }
+    });
+  }
+
   function mount(host, ctx, engine) {
     unmount();
     const platforms = platformsOf(ctx);
+    // [FORK] Jogos Locais (D1): the platform is offered before it has any game, so folders can be added from here
+    if (root.FORK_LOCAL_LIB && !platforms.some(p => p && p.id === 'local')) platforms.push({ id: 'local', name: 'Jogos Locais', games: [] });
     const cfg = ctx.getConfig && ctx.getConfig();
     const favs = (cfg && cfg.ui && cfg.ui.favorites) || [];
-    st = { host, ctx, engine, view: 'spines', platId: '', sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, token: {} };
-    loadAchMap(st.token);
+    st = { host, ctx, engine, view: 'spines', platId: '', sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, repacksVisible: lastRepacksVisible, repackReady: false, unsubRepack: null, token: {} };
+    const token = st.token;
+    loadAchMap(token);
     host.innerHTML = '<div class="fkl"></div>';
+    const applyRepackAccess = acc => {
+      const vis = !!(acc && acc.visible);
+      lastRepacksVisible = vis;
+      if (!st || vis === st.repacksVisible) return;
+      st.repacksVisible = vis;
+      const wasRepacks = st.view === 'repacks';
+      const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-fx-id');
+      if (!vis && wasRepacks) {
+        st.view = 'spines';
+        st.platId = '';
+        render();
+        if (st.engine) st.engine.enterGroup('content');
+        return;
+      }
+      const tabsNav = st.host && st.host.querySelector('.fkl-tabs');
+      if (!tabsNav) return;
+      const curBtn = tabsNav.querySelector('[data-ltab="repacks"]');
+      if (vis && !curBtn) {
+        const doc = st.host.ownerDocument;
+        const tpl = doc.createElement('div');
+        tpl.innerHTML = libTabBtnHtml({ id: 'repacks', label: 'Repacks', icon: 'download' }, currentLibTab());
+        const btn = tpl.firstElementChild;
+        if (btn) {
+          btn.addEventListener('click', () => setLibTab('repacks'));
+          const rtEl = tabsNav.querySelector('[data-fkc-glyph="rt"]');
+          if (rtEl) tabsNav.insertBefore(btn, rtEl);
+          else tabsNav.appendChild(btn);
+        }
+      } else if (!vis && curBtn) {
+        curBtn.remove();
+        if (focusedId === 'ltab-repacks' && st.engine) st.engine.enterGroup('content');
+      }
+    };
+    const fApi = forkApi();
+    if (!repackAccessInited && fApi) {
+      repackAccessInited = true;
+      if (fApi.repackAccess) {
+        fApi.repackAccess().then(applyRepackAccess).catch(err => console.warn('[fork:console-library] repackAccess:', err && err.message));
+      }
+      if (fApi.onRepackAccessChanged) {
+        fApi.onRepackAccessChanged(applyRepackAccess);
+      }
+    }
     if (colsMod()) {
       colsMod().setup({
         host,
@@ -515,28 +704,36 @@
     }
     computeGroups();
     render();
-    // As horas de 30 dias chegam depois: reordena só se o usuário ainda está nas lombadas.
-    const token = st.token;
-    const all = st.platforms.find(p => p.id === 'all') || { games: st.platforms.flatMap(p => p.games || []) };
-    loadSec30(all.games, ctx.getGameStats() || {}).then(map => {
+    // As horas de 30 dias chegam depois sem disputar o primeiro quadro da transição de seção.
+    st.sec30Timer = setTimeout(() => {
       if (!st || st.token !== token) return;
-      st.secByGame = map;
-      const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-plat');
-      computeGroups();
-      if (st.view !== 'spines') return;
-      const inside = st.engine && st.engine.focused() && st.host.contains(st.engine.focused());
-      render();
-      if (inside) {
-        const el = st.host.querySelector(`[data-plat="${CSS.escape(focusedId || st.firstId)}"]`);
-        if (el) st.engine.focus(el, 'restore');
-      }
-    });
+      st.sec30Timer = null;
+      const all = st.platforms.find(p => p.id === 'all') || { games: st.platforms.flatMap(p => p.games || []) };
+      loadSec30(all.games, ctx.getGameStats() || {}).then(map => {
+        if (!st || st.token !== token) return;
+        st.secByGame = map;
+        const focusedId = st.engine && st.engine.focused() && st.engine.focused().getAttribute('data-plat');
+        computeGroups();
+        if (st.view !== 'spines') return;
+        const inside = st.engine && st.engine.focused() && st.host.contains(st.engine.focused());
+        render();
+        if (inside) {
+          const el = st.host.querySelector(`[data-plat="${CSS.escape(focusedId || st.firstId)}"]`);
+          if (el) st.engine.focus(el, 'restore');
+        }
+      });
+    }, 80);
   }
 
   function unmount() {
     if (!st) return;
+    if (st.achTimer) { clearTimeout(st.achTimer); st.achTimer = null; }
+    if (st.sec30Timer) { clearTimeout(st.sec30Timer); st.sec30Timer = null; }
     if (st.io) st.io.disconnect();
+    if (st.vg) st.vg.destroy();
+    if (st.unsubRepack) { st.unsubRepack(); st.unsubRepack = null; }
     if (colsMod()) colsMod().unmount();
+    if (st.repackReady && repackMod()) repackMod().unmount();
     st.token = null;
     if (st.host) st.host.innerHTML = '';
     st = null;
@@ -547,7 +744,7 @@
     if (!st) return false;
     if (engine) st.engine = engine;
     if (act === 'lt' || act === 'rt') {
-      const ids = LIB_TABS.map(t => t.id);
+      const ids = visibleLibTabs(st.repacksVisible).map(t => t.id);
       const cur = currentLibTab();
       const next = ids[(ids.indexOf(cur) + (act === 'rt' ? 1 : -1) + ids.length) % ids.length];
       setLibTab(next);
@@ -561,6 +758,15 @@
       }
       return colsMod().handleAction(act);
     }
+    if (st.view === 'repacks' && st.repacksVisible && repackMod()) {
+      const f = st.engine && st.engine.focused();
+      if (act === 'ok' && f && f.hasAttribute('data-ltab')) {
+        setLibTab(f.getAttribute('data-ltab'));
+        return true;
+      }
+      return repackMod().handleAction(act);
+    }
+    if (L3() && L3().handle(st, act)) return true;
     if (act === 'x' && (st.view === 'grid' || st.view === 'favorites')) {
       cycleSort(false);
       return true;
@@ -578,6 +784,7 @@
       return true;
     }
     const moved = st.engine ? st.engine.handle(act) : false;
+    if (st.vg) st.vg.sync();
     // o foco espacial alcanca a barra: saiu da Biblioteca, a casca assume a zona da barra
     const now = st.engine && st.engine.focused();
     if ((!moved && act === 'up') || (now && !st.host.contains(now))) return 'bar';
@@ -585,12 +792,21 @@
   }
 
   const api = {
-    mount, unmount, openPlatform, handleAction, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours, favoriteGames, LIB_TABS, achFor,
+    mount, unmount, openPlatform, handleAction, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours, favoriteGames, LIB_TABS, visibleLibTabs, achFor,
     openCollection: id => {
       if (!st || !colsMod()) return;
       st.view = 'collections';
       st.platId = '';
       colsMod().openCollection(id);
+    },
+    // Y na Biblioteca (console.js): false quando não cabe aqui, e o Y busca como em todo lugar
+    toggle3d: () => {
+      const f = st && st.engine && st.engine.focused();
+      if (!st || !st.ctx.lib3dOn || !st.ctx.lib3dOn() || !st.groups.length) return false;
+      if (!(st.view === 'grid' || st.view === 'favorites' || (st.view === 'spines' && f && f.hasAttribute('data-plat')))) return false;
+      l3Load = l3Load || new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'fork/theme/console-lib3d.js'; sc.onload = ok; sc.onerror = () => { l3Load = null; no(new Error('console-lib3d.js não carregou')); }; document.head.appendChild(sc); });
+      l3Load.then(() => { if (st) L3().toggle(st, { render, openPlatform, openGame, realArtOf, fmtHours, tile: i => (st.vg ? st.vg.tile(i) : st.host.querySelector(`[data-gi="${i}"]`)) }); }).catch(e => console.warn('[fork:lib3d]', e.message));
+      return true;
     },
     isMounted: () => !!st,
     getTab: () => currentLibTab(),

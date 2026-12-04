@@ -62,11 +62,11 @@ test('horas na lombada e na grade', () => {
 });
 
 test('D10: LB/RB percorre as abas do perfil do jogo em ciclo', () => {
-  assert.deepEqual(gameMod.TABS.map(t => t.label), ['Visão geral', 'Conquistas', 'Atividade', 'Capturas', 'Saves']);
+  assert.deepEqual(gameMod.TABS.map(t => t.label), ['Visão geral', 'Conquistas', 'Atividade', 'Capturas', 'Saves', 'Mods', 'Manual']);
   assert.equal(gameMod.cycleTab('overview', 1), 'achievements');
   assert.equal(gameMod.cycleTab('achievements', 1), 'activity');
-  assert.equal(gameMod.cycleTab('overview', -1), 'saves');
-  assert.equal(gameMod.cycleTab('saves', 1), 'overview');
+  assert.equal(gameMod.cycleTab('overview', -1), 'manual');
+  assert.equal(gameMod.cycleTab('manual', 1), 'overview');
 });
 
 test('Cofre: acha o jogo pelo id ou pelo título sem acento e caixa', () => {
@@ -124,7 +124,7 @@ test('Biblioteca: abas incluem Coleções e Favoritos filtram jogos favoritos na
     { game: { id: 'pc:re2', title: 'Resident Evil 2', info: { genres: 'Horror' } }, shelf: pcShelf },
     { game: { id: 'ps2:gt4', title: 'Gran Turismo 4', info: { genres: 'Racing' } }, shelf: { id: 'ps2', name: 'PS2' } }
   ];
-  assert.deepEqual(colsMod.DEFAULT_PRESETS.map(p => p.name), ['Jogos de luta', 'RPGs', 'Corridas', 'Resident Evil']);
+  assert.deepEqual(colsMod.DEFAULT_PRESETS.map(p => p.name), ['Jogos de luta', 'RPGs', 'Corridas', 'Resident Evil', 'Ação e Aventura', 'Plataforma', 'Terror', 'Tiro e Ação Tática']);
   assert.deepEqual(colsMod.suggestByPresetOrName(entries, '', 'Resident Evil'), ['pc:re2']);
   const gameMap = new Map(entries.map(e => [e.game.id, e]));
   assert.equal(colsMod.resolveCollectionGames({ gameIds: ['ps2:gt4', 'pc:sf6', 'ausente'] }, gameMap).length, 2);

@@ -6,21 +6,15 @@
 window.FORK_HUB = (() => {
   const LAYOUTS = [
     {
-      id: 'platform-hub',
-      badge: 'Layout 1',
-      name: 'Hub no Topo (Início + Plataformas)',
-      desc: 'Cabeçalho amplo no topo para alternar entre Início, Plataformas (com Toda a Biblioteca e Locais), Capturas, Atividade, Loja, Notícias e Configurações.'
-    },
-    {
       id: 'recomp-hub',
-      badge: 'Layout 2',
-      name: 'Início (Recomp Hub)',
+      badge: 'Desktop',
+      name: 'Menu lateral',
       desc: 'Menu lateral limpo com Início, Plataformas, Capturas, Atividade, Loja, Notícias e Configurações (com Memory Card integrado).'
     },
     {
       id: 'shelf3d',
-      badge: 'Layout 3',
-      name: 'Prateleira 3D Original',
+      badge: 'Extra',
+      name: 'Prateleira 3D',
       desc: 'Prateleira 3D de caixas físicas, com Museu e inspeção de manuais.'
     }
   ];
@@ -49,7 +43,39 @@ window.FORK_HUB = (() => {
   };
   let padState = { h: 0, v: 0, hT: 0, vT: 0, btns: {} };
   let padRearm = true;   // next pad() frame: buttons already held count as held (no edge), see pad()
+  let hadPadAtRearm = false; // false when a modal opened with no controller connected yet (D2: 1st press wakes & clicks)
+  const seenPads = new Set();
+  const newlyConnectedPads = new Set();
   let lastPadT = -1e9;   // last time pad() ran: a gap means our button snapshot is stale
+  let lastBusySentAt = 0;
+
+  const padKeyOf = gp => String((gp && gp.index) || 0) + ':' + String((gp && gp.id) || '');
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('gamepadconnected', e => {
+      const gp = e && e.gamepad;
+      if (gp && !hadPadAtRearm) newlyConnectedPads.add(padKeyOf(gp));
+    });
+  }
+  function hasConnectedPad() {
+    if (seenPads.size > 0) return true;
+    try {
+      const list = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null;
+      if (!list) return false;
+      for (let i = 0; i < list.length; i++) if (list[i] && list[i].connected) return true;
+    } catch { /* sem API de gamepad */ }
+    return false;
+  }
+  function armPad() {
+    padRearm = true;
+    hadPadAtRearm = hasConnectedPad();
+  }
+  function touchUiBusy(now) {
+    const t = now || performance.now();
+    if (t - lastBusySentAt < 400) return;
+    lastBusySentAt = t;
+    try { if (window.boxshelf && typeof window.boxshelf.uiBusy === 'function') window.boxshelf.uiBusy(); }
+    catch { /* ponte indisponível nos testes */ }
+  }
 
   const hubEl = () => document.getElementById('forkHub');
   const bridge = () => window.BS_FORK_BRIDGE || null;
@@ -68,6 +94,7 @@ window.FORK_HUB = (() => {
   }
 
   function syncPadState(gp, cooldownUntil) {
+    if (gp) seenPads.add(padKeyOf(gp));
     if (gp && gp.buttons) {
       for (let i = 0; i < gp.buttons.length; i++) {
         padState.btns[i] = !!(gp.buttons[i] && gp.buttons[i].pressed);
@@ -251,7 +278,7 @@ window.FORK_HUB = (() => {
       const now = performance.now();
       if (addedModal || removedModal) {
         if (window.FORK_MODAL) window.FORK_MODAL.syncInert();
-        padRearm = true;
+        armPad();
       }
       if (addedModal) {
         if (document.activeElement && !addedModal.contains(document.activeElement) && document.activeElement.blur) {
@@ -543,9 +570,10 @@ window.FORK_HUB = (() => {
       }
       return;
     }
-    if (toolId === 'local') {
+    if (toolId === 'local' || toolId === 'local-scan') {
       if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) {
-        window.FORK_LOCAL_LIB.openModal((opts && opts.tab) || 'scan');
+        // [FORK] 'local-scan' (the "new games in your folders" notification): opens on the list, already scanned
+        window.FORK_LOCAL_LIB.openModal(toolId === 'local-scan' ? 'scan' : ((opts && opts.tab) || 'scan'), { autoScan: toolId === 'local-scan' });
       }
       return;
     }
@@ -619,9 +647,24 @@ window.FORK_HUB = (() => {
       openDetails: (game, shelf) => {
         if (!game) return;
         const realShelf = (game && game._realShelf) || (shelf && shelf._realShelf) || shelf;
-        if (window.FORK_GAME_DETAILS && window.FORK_GAME_DETAILS.open) {
+        // Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1, D11): todo jogo aberto vira a página do jogo dentro do menu lateral.
+        // Da Prateleira 3D (extra do Desktop) o menu lateral volta sem gravar o layout. Sem a página, o Details do upstream.
+        if (activeTheme !== 'console' && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openGame) {
           bridge() && bridge().playSfx && bridge().playSfx('open');
-          window.FORK_GAME_DETAILS.open(game, realShelf, makeContext());
+          if (window.FORK_MODAL) window.FORK_MODAL.closeAll();
+          loadDesktopGame().then(() => {
+            if (activeTheme === 'console') return null; // trocou para o Console durante a carga
+            if (activeMode === 'recomp-hub' && hubEl() && hubEl().classList.contains('open')) return window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf);
+            // monta o menu lateral sem gravar o layout e abre o jogo depois do único refreshData do setLayout
+            return Promise.resolve(setLayout('recomp-hub', false)).then(() => {
+              if (activeTheme !== 'console' && activeMode === 'recomp-hub') window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf);
+            });
+          }).catch(err => {
+            console.warn('[fork:desktop] página do jogo indisponível, abrindo o Details:', err && err.message);
+            if (!bridge()) return;
+            closeVisualOnly();
+            bridge().openDetails(game, realShelf);
+          });
           return;
         }
         if (!bridge()) return;
@@ -633,10 +676,7 @@ window.FORK_HUB = (() => {
         closeVisualOnly();
         bridge().openSettings(opts);
       },
-      switchToShelf3D: (shelfId, gameId) => {
-        setLayout('shelf3d', true);
-        if (bridge() && shelfId) bridge().focusShelfGame(shelfId, gameId);
-      },
+      lib3dOn,
       setLayout: id => setLayout(id, true),
       toggleFavorite: gameId => bridge() && bridge().toggleFavorite && bridge().toggleFavorite(gameId),
       openGuide,
@@ -674,6 +714,7 @@ window.FORK_HUB = (() => {
   }
 
   function setLayout(id, persist = true) {
+    if (id === 'platform-hub') id = 'recomp-hub'; // [FORK] o Hub no Topo saiu (dono, 30/11/2026): vira o menu lateral
     if (!LAYOUTS.some(l => l.id === id)) id = 'shelf3d';
     activeMode = id;
     if (persist && bridge() && bridge().saveLayoutMode) {
@@ -689,13 +730,14 @@ window.FORK_HUB = (() => {
       el.classList.add('open');
       el.setAttribute('aria-hidden', 'false');
     }
-    refreshData().then(() => renderActive());
+    const ready = refreshData().then(() => renderActive()); // [FORK] devolvida para quem precisa abrir algo no layout montado
     if (!clockTimer) {
       clockTimer = setInterval(() => {
         const c = el && el.querySelector('.fk-clock');
         if (c) c.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       }, 15000);
     }
+    return ready;
   }
 
   // ---------- Side-by-Side Layout Switcher with Live Visual Previews ----------
@@ -773,6 +815,7 @@ window.FORK_HUB = (() => {
     switcherEl._fkClose = closeLayoutSwitcher;
     switcherEl.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
     switcherEl.addEventListener('click', e => { if (e.target === switcherEl) closeLayoutSwitcher(); });
+    // [FORK] a Prateleira 3D não aparece aqui: o 3D fica só na Biblioteca do Console (dono, 01/12/2026)
     switcherEl.innerHTML = `
       <div class="fk-modal wide" role="dialog" aria-modal="true" aria-label="Escolher Layout">
         <div class="fk-modal-head">
@@ -784,7 +827,7 @@ window.FORK_HUB = (() => {
         </div>
         <div class="fk-modal-body">
           <div class="fk-layout-grid">
-            ${LAYOUTS.map(l => `
+            ${LAYOUTS.filter(l => l.id !== 'shelf3d').map(l => `
               <button type="button" class="fk-layout-opt ${l.id === activeMode ? 'active' : ''}" data-lid="${l.id}">
                 <div class="fk-layout-top">
                   <span class="fk-layout-badge">${l.badge}</span>
@@ -826,7 +869,7 @@ window.FORK_HUB = (() => {
   }
 
   function onReturnFromGameOrPanel() {
-    padRearm = true;
+    armPad();
     const now = performance.now();
     padCooldownUntil = Math.max(padCooldownUntil, now + 400);
     modalKeyShieldUntil = Math.max(modalKeyShieldUntil, now + 340);
@@ -853,6 +896,7 @@ window.FORK_HUB = (() => {
   // ---------- Keyboard Routing (Strict Top-Modal & Active-Screen Isolation) ----------
 
   function key(e) {
+    touchUiBusy();
     if (isGuideBlocked() || performance.now() < modalKeyShieldUntil) {
       e.preventDefault();
       return true;
@@ -980,16 +1024,32 @@ window.FORK_HUB = (() => {
 
     // Snapshot & commit ALL button states up-front so early returns NEVER leave stale button edges!
     // a layer just opened/closed, or we weren't polled (hub closed, window unfocused): what is held now
-    // was pressed for the previous screen, so it only counts again after a release
-    const stale = padRearm || t - lastPadT > 1000;
+    // was pressed for the previous screen, so it only counts again after a release — EXCEPT when a brand-new
+    // controller just woke up on a screen opened before any controller was connected (D2: Chromium only exposes
+    // a newly turned-on pad on its first button press, so eating that press broke "Quem vai jogar?").
+    const pKey = padKeyOf(gp);
+    const freshPad = !seenPads.has(pKey);
+    if (freshPad) seenPads.add(pKey);
+    const wakeFirstPress = newlyConnectedPads.delete(pKey) && !hadPadAtRearm;
+    const stale = (padRearm || t - lastPadT > 1000) && !wakeFirstPress;
     padRearm = false;
+    hadPadAtRearm = true;
     lastPadT = t;
     const wasDown = {};
+    let anyInput = false;
     for (let i = 0; i < gp.buttons.length; i++) {
-      wasDown[i] = stale ? B(i) : !!padState.btns[i];
-      padState.btns[i] = B(i);
+      const pressed = B(i);
+      if (pressed) anyInput = true;
+      // Menu/Guide buttons (8, 9, 16) can pulse on XInput/Steam connect: keep them guarded on freshPad too
+      const guardMenu = wakeFirstPress && (i === 8 || i === 9 || i === 16);
+      wasDown[i] = (stale || guardMenu) ? pressed : !!padState.btns[i];
+      padState.btns[i] = pressed;
     }
-    if (stale) { padState.h = 0; padState.v = 0; }
+    if (!anyInput) {
+      for (let i = 0; i < Math.min(4, ax.length); i++) if (Math.abs(ax[i] || 0) > 0.45) { anyInput = true; break; }
+    }
+    if (anyInput) touchUiBusy(t);
+    if (stale || wakeFirstPress) { padState.h = 0; padState.v = 0; }
 
     if (isGuideBlocked()) {
       padState.h = 0;
@@ -1010,58 +1070,65 @@ window.FORK_HUB = (() => {
 
     const topModal = getTopModal();
     if (topModal) {
-      if (typeof topModal._fkHandleAction === 'function') {
-        if (!cooling) {
-          if (h) {
-            if (h !== padState.h) { padState.h = h; padState.hT = t + 220; topModal._fkHandleAction(h > 0 ? 'right' : 'left'); bridge() && bridge().playSfx && bridge().playSfx('tick'); }
-            else if (t > padState.hT) { padState.hT = t + 115; topModal._fkHandleAction(h > 0 ? 'right' : 'left'); bridge() && bridge().playSfx && bridge().playSfx('tick'); }
-          } else padState.h = 0;
+      const custom = typeof topModal._fkHandleAction === 'function' ? topModal._fkHandleAction : null;
+      if (!custom) ensureInitialFocus(topModal);
+
+      const handleDir = dir => {
+        if (custom && custom(dir)) {
+          bridge() && bridge().playSfx && bridge().playSfx('tick');
+          return;
         }
-        if (!cooling) {
-          if (v) {
-            if (v !== padState.v) { padState.v = v; padState.vT = t + 220; topModal._fkHandleAction(v > 0 ? 'down' : 'up'); }
-            else if (t > padState.vT) { padState.vT = t + 115; topModal._fkHandleAction(v > 0 ? 'down' : 'up'); }
-          } else padState.v = 0;
-          if (ry && !topModal._fkHandleAction(ry > 0 ? 'scroll-down' : 'scroll-up')) scrollModalBy(topModal, ry * 22);
-        }
-        edge(0, () => topModal._fkHandleAction('ok'));
-        edge(1, () => { if (!topModal._fkHandleAction('back')) closeModal(topModal); });
-        edge(2, () => topModal._fkHandleAction('x'));
-        edge(3, () => topModal._fkHandleAction('y'));
-        edge(4, () => topModal._fkHandleAction('lb'));
-        edge(5, () => topModal._fkHandleAction('rb'));
-        edge(9, () => closeModal(topModal));
-        edge(16, () => openGuide());
-        return;
-      }
-      ensureInitialFocus(topModal);
+        ensureInitialFocus(topModal);
+        if (moveFocusIn(topModal, dir)) bridge() && bridge().playSfx && bridge().playSfx('tick');
+      };
 
       if (!cooling) {
         if (h) {
-          if (h !== padState.h) { padState.h = h; padState.hT = t + 230; if (moveFocusIn(topModal, h > 0 ? 'right' : 'left')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
-          else if (t > padState.hT) { padState.hT = t + 115; if (moveFocusIn(topModal, h > 0 ? 'right' : 'left')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+          const dir = h > 0 ? 'right' : 'left';
+          if (h !== padState.h) { padState.h = h; padState.hT = t + 230; handleDir(dir); }
+          else if (t > padState.hT) { padState.hT = t + 115; handleDir(dir); }
         } else padState.h = 0;
 
         if (v) {
-          if (v !== padState.v) { padState.v = v; padState.vT = t + 230; if (moveFocusIn(topModal, v > 0 ? 'down' : 'up')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
-          else if (t > padState.vT) { padState.vT = t + 115; if (moveFocusIn(topModal, v > 0 ? 'down' : 'up')) bridge() && bridge().playSfx && bridge().playSfx('tick'); }
+          const dir = v > 0 ? 'down' : 'up';
+          if (v !== padState.v) { padState.v = v; padState.vT = t + 230; handleDir(dir); }
+          else if (t > padState.vT) { padState.vT = t + 115; handleDir(dir); }
         } else padState.v = 0;
 
-        if (ry) scrollModalBy(topModal, ry * 22);
+        if (ry) {
+          if (!(custom && custom(ry > 0 ? 'scroll-down' : 'scroll-up'))) scrollModalBy(topModal, ry * 22);
+        }
       }
 
-      edge(0, () => activateFocused(topModal));
-      edge(1, () => closeModal(topModal));
+      edge(0, () => {
+        if (custom && custom('ok')) return;
+        activateFocused(topModal);
+      });
+      edge(1, () => {
+        if (custom && custom('back')) return;
+        closeModal(topModal);
+      });
       edge(2, () => {
+        if (custom && custom('x')) return;
         const cur = topModal.querySelector('.fk-pad-focus');
         if (cur && cur.classList.contains('fk-loc-card')) {
           const detBtn = cur.querySelector('[data-loc-details]');
           if (detBtn) detBtn.click();
         }
       });
-      edge(9, () => closeModal(topModal));
-      edge(4, () => scrollModalBy(topModal, -260));
-      edge(5, () => scrollModalBy(topModal, 260));
+      edge(3, () => { if (custom) custom('y'); });
+      edge(4, () => {
+        if (custom && custom('lb')) return;
+        scrollModalBy(topModal, -260);
+      });
+      edge(5, () => {
+        if (custom && custom('rb')) return;
+        scrollModalBy(topModal, 260);
+      });
+      edge(9, () => {
+        if (custom && custom('back')) return;
+        closeModal(topModal);
+      });
       edge(16, () => openGuide());
       return;
     }
@@ -1125,9 +1192,79 @@ window.FORK_HUB = (() => {
 
   // ---------- [FORK] Tema Console: carga sob demanda e tradução de input em ações ----------
 
+  const CONSOLE_CSS = [
+    'fork/theme/console.css',
+    'fork/theme/console-b.css',
+    'fork/theme/console-collections.css',
+    'fork/theme/console-repack.css',
+    'fork/theme/console-launch.css',
+    'fork/theme/console-game-overview.css',
+    'fork/theme/console-manual.css',
+    'fork/theme/console-mods.css',
+    'fork/theme/console-store.css',
+    'fork/theme/console-captures.css',
+    'fork/theme/console-saves.css'
+  ];
+  const CONSOLE_JS = [
+    'fork/theme/focus-engine.js',
+    'fork/theme/console-home.js',
+    'fork/theme/console-collections.js',
+    'fork/theme/console-repack.js',
+    'fork/theme/console-vgrid.js',
+    'fork/theme/console-library.js',
+    'fork/theme/console-game.js',
+    'fork/theme/console-game-overview.js',
+    'fork/theme/console-manual.js',
+    'fork/theme/console-mods.js',
+    'fork/theme/console-notifications.js',
+    'fork/theme/console-search.js',
+    'fork/theme/console-profile.js',
+    'fork/theme/console-achievements.js',
+    'fork/theme/console-captures.js',
+    'fork/theme/console-saves.js',
+    'fork/theme/console-news.js',
+    'fork/theme/console-store.js',
+    'fork/theme/console-launch.js',
+    'fork/accounts/accounts-ui.js',
+    'fork/theme/console.js'
+  ];
+
   function loadConsole() {
     if (window.FORK_CONSOLE && window.FORK_FOCUS) return Promise.resolve();
     if (consoleLoad) return consoleLoad;
+    const addCss = href => new Promise((resolve, reject) => {
+      const n = document.createElement('link');
+      n.rel = 'stylesheet';
+      n.href = href;
+      n.onload = () => resolve();
+      n.onerror = () => reject(new Error('não carregou ' + href));
+      document.head.appendChild(n);
+    });
+    const addOrderedJs = src => new Promise((resolve, reject) => {
+      const n = document.createElement('script');
+      n.src = src;
+      n.async = false; // busca todos em paralelo e executa na ordem exata de inserção
+      n.onload = () => resolve();
+      n.onerror = () => reject(new Error('não carregou ' + src));
+      document.head.appendChild(n);
+    });
+    consoleLoad = addCss(CONSOLE_CSS[0]).then(() => Promise.all([
+      addOrderedJs(CONSOLE_JS[0]),
+      ...CONSOLE_CSS.slice(1).map(addCss),
+      ...CONSOLE_JS.slice(1).map(addOrderedJs)
+    ])).then(() => undefined).catch(err => {
+      consoleLoad = null;
+      console.warn('[fork:theme] tema Console não carregou:', err.message);
+      throw err;
+    });
+    return consoleLoad;
+  }
+
+  // [FORK] Modo Desktop: página do jogo (PAGINA-JOGO-DESKTOP-PLAN), carregada na primeira vez que um jogo abre.
+  let desktopGameLoad = null;
+  function loadDesktopGame() {
+    if (window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME_RULES && window.FORK_ACHIEVEMENT_RULES && window.FORK_DESKTOP_GAME_TABS && window.FORK_DESKTOP_GAME_MENU) return Promise.resolve();
+    if (desktopGameLoad) return desktopGameLoad;
     const add = (tag, attrs) => new Promise((resolve, reject) => {
       const n = document.createElement(tag);
       Object.assign(n, attrs);
@@ -1135,32 +1272,16 @@ window.FORK_HUB = (() => {
       n.onerror = () => reject(new Error('não carregou ' + (attrs.src || attrs.href)));
       document.head.appendChild(n);
     });
-    consoleLoad = add('link', { rel: 'stylesheet', href: 'fork/theme/console.css' })
-      .then(() => add('script', { src: 'fork/theme/focus-engine.js' }))
-      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-b.css' }))
-      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-collections.css' }))
-      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-launch.css' }))
-      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-game-overview.css' }))
-      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-store.css' }))
-      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-captures.css' }))
-      .then(() => add('link', { rel: 'stylesheet', href: 'fork/theme/console-saves.css' }))
-      .then(() => add('script', { src: 'fork/theme/console-home.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-collections.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-library.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-game.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-game-overview.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-notifications.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-search.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-profile.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-achievements.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-captures.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-saves.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-news.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-store.js' }))
-      .then(() => add('script', { src: 'fork/theme/console-launch.js' }))
-      .then(() => add('script', { src: 'fork/theme/console.js' }))
-      .catch(err => { consoleLoad = null; console.warn('[fork:theme] tema Console não carregou:', err.message); throw err; });
-    return consoleLoad;
+    desktopGameLoad = add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-game.css' })
+      .then(() => add('script', { src: 'fork/util/achievement-rules.js' }))
+      .then(() => add('script', { src: 'fork/desktop/desktop-game-rules.js' }))
+      .then(() => (window.FORK_CONSOLE_MANUAL ? null : add('script', { src: 'fork/theme/console-manual.js' }))) // mergeManualSources e PDF
+      .then(() => (window.FORK_CONSOLE_MODS ? null : add('script', { src: 'fork/theme/console-mods.js' }))) // conflictSummary
+      .then(() => add('script', { src: 'fork/desktop/desktop-game-tabs.js' }))
+      .then(() => add('script', { src: 'fork/desktop/desktop-game-menu.js' }))
+      .then(() => add('script', { src: 'fork/desktop/desktop-game.js' }))
+      .catch(err => { desktopGameLoad = null; console.warn('[fork:desktop] página do jogo não carregou:', err.message); throw err; });
+    return desktopGameLoad;
   }
 
   function consoleOwnsInput() {
@@ -1286,7 +1407,34 @@ window.FORK_HUB = (() => {
     if (!dir) { consoleHeld.dir = ''; return; }
     if (window.FORK_CONSOLE && window.FORK_CONSOLE.setInputMode) window.FORK_CONSOLE.setInputMode('gamepad', gp && gp.id);
     if (dir !== consoleHeld.dir) { consoleHeld.dir = dir; consoleHeld.since = t; consoleHeld.last = t; window.FORK_CONSOLE.handle(dir); return; }
-    if (t - consoleHeld.since > 380 && t - consoleHeld.last > 120) { consoleHeld.last = t; window.FORK_CONSOLE.handle(dir); }
+    if (t - consoleHeld.since > 220 && t - consoleHeld.last > 85) { consoleHeld.last = t; window.FORK_CONSOLE.handle(dir); }
+  }
+
+  // [FORK] Capas 3D na Biblioteca (docs/BIBLIOTECA-3D-PLAN.md): liga e desliga em Configurações (ui.lib3d); a vista é do console-library.js
+  function lib3dOn() {
+    const c = bridge() && bridge().getConfig && bridge().getConfig();
+    return !(c && c.ui && c.ui.lib3d === false);
+  }
+
+  // Modo Desktop pelo Guia (dono, 01/12/2026): pede confirmação antes. Confirmado, o Orbitals sai da tela cheia e o Windows
+  // volta com a Área de Trabalho e a barra de tarefas (fork:mode:window abre o Explorer, se o Iniciar como console o deixou fechado)
+  function confirmDesktop() {
+    if (!window.FORK_MODAL) return setTheme('padrao');
+    const back = window.FORK_MODAL.open({
+      className: 'fk-mode-confirm',
+      ariaLabel: 'Ir para o Modo Desktop?',
+      html: `<div class="fk-mc"><h2>Ir para o Modo Desktop?</h2>
+        <p>O Orbitals sai da tela cheia e abre numa janela, com a Área de Trabalho e a barra de tarefas do Windows, para usar com mouse e teclado.</p>
+        <p>Para voltar, abra o Guia e escolha Modo Console.</p>
+        <div class="fk-mc-actions"><button type="button" class="fk-btn" data-mc="stay">Ficar no Console</button>
+        <button type="button" class="fk-btn primary" data-mc="go">Ir para o Desktop</button></div></div>`
+    });
+    back.querySelector('[data-mc="stay"]').addEventListener('click', () => back._fkClose());
+    back.querySelector('[data-mc="go"]').addEventListener('click', () => { back._fkClose(); setTheme('padrao'); });
+    padRearm = true;
+    modalKeyShieldUntil = Math.max(modalKeyShieldUntil, performance.now() + 300);
+    setPadFocus(back, back.querySelector('[data-mc="go"]'));
+    return back;
   }
 
   // Troca de tema sem reiniciar o app. Padrão volta exatamente ao layout de antes.
@@ -1294,12 +1442,19 @@ window.FORK_HUB = (() => {
     if (!THEMES.includes(id)) id = 'padrao';
     if (persist && bridge() && bridge().saveForkTheme) bridge().saveForkTheme(id);
     const seq = ++themeSeq; // um pedido novo cancela a carga do Console que ainda estiver a caminho
-    if (id === activeTheme) return Promise.resolve(id);
+    if (id === activeTheme) {
+      if (id === 'padrao' && activeMode === 'shelf3d') closeVisualOnly(); // fecha o véu de carregamento se Console foi cancelado antes de terminar
+      return Promise.resolve(id);
+    }
     padRearm = true;
     padCooldownUntil = Math.max(padCooldownUntil, performance.now() + 300);
+    // trocado pela pessoa (persist): Console em tela cheia, Desktop em janela com a barra do Windows
+    if (persist && forkApi() && forkApi().modeWindow) forkApi().modeWindow(id === 'console' ? 'console' : 'desktop').catch(e => console.warn('[fork:modo] janela:', e.message));
     if (id === 'padrao') {
       activeTheme = 'padrao';
+      if (persist && activeMode !== 'recomp-hub') setLayout('recomp-hub'); // o Desktop abre no menu lateral; a Prateleira 3D é extra
       if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setThemeActive(false);
+      if (window.FORK_IDLE_FX && window.FORK_IDLE_FX.syncCover) window.FORK_IDLE_FX.syncCover();
       if (window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.unmount();
       const el = hubEl();
       if (activeMode === 'shelf3d') closeVisualOnly();
@@ -1307,16 +1462,30 @@ window.FORK_HUB = (() => {
       return Promise.resolve(id);
     }
     const stale = () => seq !== themeSeq;
+    const el = hubEl();
+    const openedForLoad = !!(el && !el.classList.contains('open'));
+    if (el && openedForLoad) { el.innerHTML = ''; el.classList.add('open'); el.setAttribute('aria-hidden', 'false'); } // cobre a prateleira 3D enquanto o tema Console carrega
     return loadConsole().then(() => {
       if (stale()) return activeTheme;
       activeTheme = 'console';
       if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setThemeActive(true);
+      if (window.FORK_IDLE_FX && window.FORK_IDLE_FX.syncCover) window.FORK_IDLE_FX.syncCover();
       if (window.FORK_LAYOUT_PLATFORM_HUB) window.FORK_LAYOUT_PLATFORM_HUB.unmount();
       if (window.FORK_LAYOUT_RECOMP_HUB) window.FORK_LAYOUT_RECOMP_HUB.unmount();
-      const el = hubEl();
-      if (el) { el.innerHTML = ''; el.classList.add('open'); el.setAttribute('aria-hidden', 'false'); }
+      const curEl = hubEl();
+      if (curEl) { curEl.innerHTML = ''; curEl.classList.add('open'); curEl.setAttribute('aria-hidden', 'false'); }
       return refreshData().then(() => { if (!stale()) renderActive(); return activeTheme; });
-    }).catch(err => { console.warn('[fork:theme] mantendo o tema Padrão:', err.message); return 'padrao'; });
+    }).catch(err => {
+      if (!stale() && openedForLoad && activeTheme === 'padrao' && activeMode === 'shelf3d') closeVisualOnly();
+      console.warn('[fork:theme] mantendo o tema Padrão:', err.message);
+      return 'padrao';
+    });
+  }
+
+  function preloadConsole() {
+    return loadConsole().catch(err => {
+      console.warn('[fork:theme] preload do tema Console:', err.message);
+    });
   }
 
   function openProfile(tabId) {
@@ -1370,8 +1539,19 @@ window.FORK_HUB = (() => {
     return false;
   }
 
+  // [FORK] Onboarding: loads its screen only when there is one to show; true = it took the screen
+  let onbLoad = null;
+  async function startOnboarding() {
+    const f = forkApi(), st = f && f.onboardingStatus ? await f.onboardingStatus() : null;
+    if (!st || !st.show) return false;
+    onbLoad = onbLoad || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fork/onboarding/onboarding-ui.js'; s.onload = ok; s.onerror = () => { onbLoad = null; no(new Error('onboarding-ui.js não carregou')); }; document.head.appendChild(s); });
+    await onbLoad;
+    return window.FORK_ONBOARDING.open(st);
+  }
+
   return {
     LAYOUTS,
+    startOnboarding,
     init,
     isOpen,
     getLayout: () => activeMode,
@@ -1379,14 +1559,15 @@ window.FORK_HUB = (() => {
     THEMES,
     getTheme: () => activeTheme,
     setTheme,
-    toggleTheme: () => setTheme(activeTheme === 'console' ? 'padrao' : 'console'),
+    preloadConsole,
+    toggleTheme: () => (activeTheme === 'console' ? confirmDesktop() : setTheme('console')),
     openProfile,
     openLayoutSwitcher,
     openGuide,
     launchById,
     openTool,
     openGameById: (gameId, _tab) => {
-      const shelves = getShelves();
+      const shelves = (bridge() && bridge().getShelves ? bridge().getShelves() : []) || []; // [FORK] getShelves() não existia aqui: abrir jogo pela notificação dava ReferenceError
       for (const sh of shelves) {
         const found = ((sh && sh.games) || []).find(g => g && g.id === gameId);
         if (found) {

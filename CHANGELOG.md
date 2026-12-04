@@ -2,6 +2,116 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.20.1] · 2026-12-03
+
+### Nova tela de Configurações no Desktop, Jogos Locais em tela inteira, modal de atualização renovada e correções de controle e música
+- **Modal de atualização e barra de progresso de cara nova:** cabeçalho com gradiente Aurora e logo do Orbitals, notas mais legíveis, barra de atualização fixa no rodapé com botão **Atualizar agora** e barra de progresso contínua (e pill flutuante na base da tela quando ocultada durante o download ou extração).
+- **Controle funcionando 100% na modal de novidades:** corrigido o bug em que o direcional, **A** e **LB/RB** eram engolidos na modal de atualização quando ela abria após o carregamento.
+- **YouTube Music sem sair tocando sozinho:** clicar em **Abrir YouTube Music** (na página de Música ou no Guia) agora pausa automaticamente a reprodução inicial do Pear Desktop quando o app estava fechado.
+- **Configurações nativas no Modo Desktop:** nova tela integrada de 2 colunas com 8 seções (*Geral*, *Jogos e pastas*, *Atualizações e downloads*, *Enquanto joga*, *Aparência*, *Contas e integrações*, *Registro de alterações* com acordeão de todas as versões e *Sobre*).
+- **Gestão de Jogos Locais em tela inteira + importação estilo Playnite:** saiu a janelinha apertada e entrou uma tela cheia espaçosa e fácil de usar, já filtrando **Só novos** na busca, com botões **+ Adicionar .exe** e **Escanear pasta…** (com revisão de executáveis) e extração automática do ícone do `.exe` para montar cards bonitos com cor dominante quando o jogo não tiver capa.
+- **Tela de bibliotecas mais limpa (Desktop e Console):** botões de **Atualizar**, **Downloads Steam**, **Adicionar .exe** e **Pastas** viraram ícones compactos sem excesso de texto; no Desktop, os filtros de outras bibliotecas agora aparecem apenas em **Todas**, e os cards de plataformas passaram a exibir os logos oficiais em proporção correta.
+
+## [1.20.0] · 2026-12-03
+
+### Pronto para portáteis: Guia pelo R3, atualização pelo site, Console no boot e Jogos Locais com pastas monitoradas
+- **Guia sem botão Xbox (ROG Ally, Legion Go):** segure o analógico direito afundado para abrir o Guia: quase 1 segundo na prateleira e um pouco mais dentro do jogo, para não abrir por engano. L3+R3 continua fechando o jogo. Dá para desligar no próprio Guia, em **Abrir o Guia segurando R3**.
+- **Atualização funcionando em qualquer máquina:** o Orbitals agora procura versão nova pelo site oficial, sem precisar de conta do GitHub. Antes, num portátil ou num PC novo, a tela dizia "Atualizado" mesmo com versão nova disponível; agora, se não der para verificar, ela avisa **Não deu para verificar**.
+- **Iniciar como console de novo no boot:** no Orbitals baixado do site (exe portátil), ligar **Iniciar como console** fazia o Windows abrir normal no boot seguinte e a opção se desligava sozinha. Agora o Orbitals abre direto antes da área de trabalho.
+- **Jogos Locais no Modo Console:** a plataforma **Jogos Locais** aparece em **No PC** mesmo antes de ter jogos, com **Pastas** e **Buscar novos jogos**. Ao adicionar uma pasta, o Orbitals já procura os jogos nela e mostra a lista para você escolher o que entra na biblioteca.
+- **Pastas monitoradas:** jogo novo copiado ou instalado numa pasta monitorada vira uma notificação **Jogos novos nas suas pastas**, que abre a lista para importar. Nada entra sozinho, nada é procurado durante uma partida, e um HD desconectado volta a ser monitorado quando reaparece.
+- **Jogos Locais mais certeiros:** o executável escolhido é o que tem o nome do jogo (não mais o launcher ou o maior arquivo), e jogos dentro de pastas chamadas "Tools", "Media" ou "Update" não somem mais. Um disco inteiro, o Windows ou Arquivos de Programas inteiro não podem ser monitorados, com o motivo na tela.
+
+## [1.19.1] · 2026-12-02
+
+### Visual renovado, modais corrigidas e fim dos cortes no Modo Desktop
+- **Central de Notificações corrigida e de cara nova:** a barra de filtros (*Tudo*, *Jogos*, *Conquistas*, *Loja*, *Sistema*) não fica mais esmagada nem cortada quando há muitas notificações; o painel agora segue o visual escuro e creme do Orbitals, com rolagem discreta, caixas de seleção limpas e sem bolinha azul sobre os ícones.
+- **Sino de notificações sem atropelar botões:** o sino agora fica integrado ao topo da barra lateral esquerda (ao lado da marca e versão), abrindo o painel ao lado dela sem ficar por cima de *Atualizar agora*, *Gerenciar Jogos Locais*, *Atualizar ofertas* ou das engrenagens.
+- **Barra lateral pronta para janelas 720p:** em janelas `1280×720`, o menu lateral ficou mais compacto e com barra de rolagem discreta, mantendo **Configurações** visível sem precisar rolar.
+- **Modais e telas internas unificadas:** cabeçalhos de modais não encolhem mais e a rolagem interna não vaza para a tela de trás; **Resumo da Sessão**, **Jogos Locais**, **Atualizador**, **Notícias**, **Loja**, **Capturas** e **Atividade** agora usam a mesma linguagem visual do Orbitals (sem botões azuis antigos nem brilho neon), e o rótulo de média no gráfico de **Atividade** foi movido para a legenda para não ficar ilegível por cima das barras.
+
+## [1.19.0] · 2026-12-02
+
+### Abertura mais rápida, navegação fluida no Console, Música estilo YouTube Music e ajustes no Perfil e Desktop
+- **Abertura em estágios e controle pronto ao ligar:** o Orbitals agora abre primeiro o que importa na hora (janela, escolha de perfil e Início pelo cache) e deixa varreduras pesadas, capas, downloads e aplicativos de fundo para rodarem em fila só depois de o perfil estar escolhido e o app ficar 15 segundos parado — pausando automaticamente se você voltar a navegar ou abrir um jogo. Ao ligar o controle depois de o app já estar aberto, o foco volta sozinho para o Orbitals e o primeiro clique já funciona em **Quem vai jogar?**.
+- **Uma interação por vez na abertura:** quando há atualização disponível ao iniciar o app, o aviso só aparece depois que você escolher o perfil e fechar qualquer outra janela aberta, evitando duas telas empilhadas.
+- **Navegação bem mais fluida no tema Console:** a prateleira 3D escondida embaixo do Console agora fica totalmente pausada (sem animações de fundo nem reconstruções desnecessárias), o movimento do foco espacial ficou mais leve, o rodapé não redesenha a cada passo e segurar o direcional responde mais rápido.
+- **Aba de Música no estilo YouTube Music:** nova organização em **Início**, **Biblioteca**, **Fila** e **Buscar**, com chips de humor (*Para jogar*, *Foco*, *Energia*, *Trilhas*, *Relax*), carrosséis de capas quadradas (**Ouvir de novo**, **Suas playlists e álbuns** e **Recomendados**), importação e salvamento de playlists por link ou pela busca, teclado virtual na busca para o controle e barra de player fixa na base.
+- **Perfil no Console mais fácil de editar:** **Editar nome** agora abre uma tela própria com teclado virtual para o controle (além do teclado físico) e **Trocar avatar** abre uma galeria ampla com prévia grande em destaque e rolagem sem cortes para ver todos os avatares — incluindo **Donkey Kong** e **Gustave** (*Expedition 33*).
+- **Notificações no canto superior direito do Modo Desktop e Onboarding centralizado:** o sino de notificações saiu da barra lateral esquerda no Desktop e agora fica fixo no canto superior direito; os textos da configuração inicial (Onboarding) agora ficam centralizados no meio da tela.
+
+## [1.18.0] · 2026-12-02
+
+### Logo novo, abertura fluida, página do jogo no Modo Desktop e Recompilações de cara nova
+- **Logo novo do Orbitals:** o símbolo (os 4 botões, a órbita e o D-pad) foi redesenhado em vetor. Agora fica nítido em qualquer tamanho, do ícone da barra de tarefas à TV. O ícone do app, o atalho e a marca do topo usam o logo novo.
+- **Abertura mais fluida:** em cerca de 3 segundos o próprio logo se monta. As estrelas se juntam, a órbita gira e encaixa, os botões entram pela órbita com efeito de mola, um brilho atravessa a marca e o nome aparece letra a letra. O movimento não engasga mesmo com o app carregando por trás. Qualquer tecla pula a abertura, e o som acompanha o encaixe dos botões.
+- **Página do jogo no Modo Desktop:** clicar num jogo no Modo Desktop agora abre uma página inteira no lugar da janelinha antiga:
+  - capa, arte de fundo, etiquetas de estado e o botão **Jogar** com Favorito e o menu **…**;
+  - abas **Visão geral**, **Conquistas**, **Capturas**, **Dados salvos**, **Mods** e **Manual & encartes**;
+  - na Visão geral, o seu tempo de jogo dos últimos 14 dias e os dados da sua cópia;
+  - **Voltar**, **Esc**, o botão voltar do mouse ou **B** no controle levam de volta para a lista, no mesmo lugar.
+- **Recompilações de cara nova:** o ícone e o card das Recompilações na Biblioteca trocaram o laranja por um cartucho de console que vira circuito, nas cores do Orbitals, sobre um fundo roxo-escuro.
+
+## [1.17.1] · 2026-12-01
+
+### Correção na abertura
+- **Abertura direta no Console, sem mostrar a Prateleira 3D antes:** corrige o problema em que, ao abrir o Orbitals logo após uma atualização, a biblioteca em modo capa 3D aparecia por um instante antes de trocar para a tela do Console. Os arquivos do Console agora começam a carregar ainda durante a abertura e a tela já entra coberta no tema correto.
+
+## [1.17.0] · 2026-12-01
+
+### Manuais no perfil, aba privada Repacks, Mods para PC, Coleções inteligentes e fila da Steam
+- **Coleções inteligentes e visual renovado:** a aba **Coleções** no Console passa a detectar automaticamente possíveis coleções na sua biblioteca por franquia (2+ jogos com o mesmo prefixo, como *Resident Evil* e *Final Fantasy*) e por gênero (3+ jogos), permitindo **Aplicar** em 1 clique ou **Ignorar**. As coleções ganham colagem estilizada em leque com as capas reais dos jogos, resumo panorâmico com horas totais jogadas e novas capas cinematográficas `1:1` para **Jogos de luta**, **RPGs** e **Ação e Aventura**.
+- **Manual do jogo no perfil (Console e Padrão):** o perfil do jogo no Console ganha a aba **Manual**, com leitor em tela cheia pelo controle e teclado (página simples ou dupla no botão **X**, zoom com deslocamento no **Y**, continuação de onde você parou, importação de **PDF** ou pasta de imagens para qualquer jogo — inclusive de PC — e busca automática para ROMs compatíveis). No tema Padrão, o leitor passa a carregar os manuais importados e a lembrar a última página lida.
+- **Aba privada Repacks na Biblioteca:** o catálogo de repacks saiu da Loja e agora fica em uma aba **Repacks** exclusiva da Biblioteca (acessível apenas na conta principal), com filtros por fonte, busca pelo teclado virtual, selo **Na biblioteca**, detalhes com capturas e envio para o qBittorrent. Você pode mostrar ou esconder a aba rapidamente pelo Guia ou em **Configurações › Biblioteca & Jogos**.
+- **Gerenciador de Mods por jogo (PC):** nova aba **Mods** no perfil do jogo (Console e Padrão) para adicionar pacotes (`.zip`, `.7z`, `.rar`) ou pastas de mod, ativar, desativar, reordenar prioridades com detecção de conflitos e escolher a pasta do jogo ou a pasta de staging nas Configurações. Todo arquivo original do jogo que for substituído recebe backup obrigatório antes da ativação e é restaurado ao desativar ou remover o mod.
+- **Fila de downloads da Steam sem iniciar o jogo sozinho:** clicar em **Atualizar** ou **Retomar** nos Downloads da Steam abre a fila de downloads na Steam sem iniciar o jogo automaticamente quando o download termina.
+
+## [1.16.0] · 2026-12-01
+
+### Capas 3D na Biblioteca, biblioteca grande sem travar e a primeira configuração completa
+- **Capas 3D na Biblioteca:** no Console, o **Y** na Biblioteca troca a grade por uma fileira de caixas em 3D, com a do meio de frente. As barras de cima e de baixo continuam iguais. **Y** de novo volta para a grade, no mesmo jogo. Dá para desligar em **Configurações › Exibição › Capas 3D na Biblioteca**. A Prateleira 3D antiga saiu do Modo Desktop.
+- **Biblioteca grande sem travar:** a grade de jogos agora desenha só o que está na tela. Com 3000 jogos, ela abre em cerca de 0,3 s (antes 1,3 s), e o controle anda sem engasgar. Vale também para uma coleção grande, para o Cofre de saves e para a lista de desejos da Loja, que agora mostra todos os jogos, e não só os primeiros 123.
+- **Primeira configuração completa:**
+  - **Emuladores:** o Orbitals baixa e configura os emuladores que faltam (PCSX2, RPCS3, shadPS4, PPSSPP, Cemu, Dolphin, xemu, Xenia, Azahar, Eden e RetroArch), sempre do site ou do GitHub oficial de cada um.
+  - **Recompilações:** ajuda a achar ou baixar o RecompLauncher.
+  - **Funcionalidades:** liga o backup automático de saves, as conquistas com aviso, a captura automática, o status no Discord e o desempenho durante o jogo.
+  - **Iniciar como console:** oferece a opção, desligada, e pergunta antes de ligar.
+  - **Refazer configuração inicial:** em Configurações, refaz tudo, com o que já estava preenchido.
+- **Modo Desktop com confirmação:** escolher **Modo Desktop** no Guia agora pergunta antes. Ao confirmar, o Windows volta inteiro, com a Área de Trabalho e a barra de tarefas, mesmo se o PC abriu direto no Orbitals.
+- **Guia mais limpo:** **Ver perfil** e **Trocar conta** saíram do Início do Guia e ficam numa aba **Perfil**, a última.
+
+### Também nesta versão
+- **Contorno de seleção só na capa:** navegando na Biblioteca, o contorno branco fica em volta da capa, e não mais do nome, das horas e das conquistas.
+- **Conquistas de um jogo:** no Perfil, o detalhe de um jogo mostra **Mostrar mais** quando ele tem mais de 40 conquistas.
+- **Perfil pelo controle:** a seta para baixo numa aba do Perfil (Conquistas, Capturas, Cofre…) agora entra no conteúdo da aba.
+- **Galeria de capturas mais leve:** a pasta de prints é lida menos vezes enquanto você passa as páginas.
+
+## [1.15.0] · 2026-11-30
+
+### Cada conta com suas horas, Modo Desktop em janela e uma primeira configuração nova
+- **Horas e histórico por conta (`activity.js`):** cada sessão de jogo passa a ser da conta que estava ativa quando o jogo abriu. Horas, sessões, Jogados recentemente e a Atividade do perfil mostram só o que é da conta atual. As sessões de antes das contas ficam com a primeira conta.
+- **Favoritos, jogos escondidos e capturas por conta:** cada conta tem seus favoritos. Com duas contas ou mais, a página do jogo ganha **Esconder desta conta**, que esconde o jogo só para quem está jogando. As capturas também seguem a conta.
+- **"Quem vai jogar?" na hora certa:** com duas contas ou mais, a pergunta aparece ao abrir o Orbitals, ao abrir de novo com ele já aberto e quando o PC volta da suspensão. Nunca no meio de um jogo.
+- **Fileira de recentes vazia:** uma conta nova vê o card "Seu histórico aparece aqui", ao lado de toda a biblioteca, em vez de uma fileira vazia.
+- **Logo da loja:** jogos de PC mostram o logo da loja de onde vieram (Steam, Epic, GOG, Xbox…), e não mais "Windows".
+- **Modo Desktop em janela:** o Orbitals sempre abre no Console, em tela cheia. **Modo Desktop**, no Guia ou em Configurações › Modo, abre o menu lateral numa janela com a barra do Windows, do tamanho e no lugar em que você deixou da última vez. **Modo Console**, no menu lateral, volta para a tela cheia. O layout com o hub no topo saiu, e o app abre mais leve.
+- **Primeira configuração nova (`onboarding.js`):** quem instala o Orbitals passa por um passo a passo em português, em janela, com mouse e teclado: seu nome e avatar, as outras contas da casa, os emuladores e pastas de jogos encontrados no PC (com botões para apontar o que faltar) e as lojas de PC. No fim, o Orbitals entra no Console. Quem já usa o Orbitals não vê essa tela.
+
+### Também nesta versão
+- **Cards de jogo maiores no Início:** os cards dos jogos ficaram do tamanho do card de novidade.
+
+## [1.14.0] · 2026-11-30
+
+### Cada aparelho com nome, horas por aparelho e contas da casa
+- **Este aparelho (`device-identity.js`):** cada Orbitals (o PC, o ROG Ally X…) ganha uma identidade própria, e toda sessão de jogo passa a guardar em qual aparelho foi jogada. As sessões antigas contam como deste aparelho. O nome vem do seu cadastro no site e aparece em **Configurações → Hub Cloud** como "Este aparelho", com o tipo (PC, Notebook ou Portátil).
+- **Horas por aparelho:** quando um jogo tem sessões de mais de um aparelho, a página do jogo mostra quanto foi em cada um (Visão geral e aba Atividade), o histórico mostra o aparelho de cada sessão, o resumo da sessão ganha o selo "Jogado em …" e a Atividade do Perfil ganha o card "Por aparelho". Com um aparelho só, nada muda na tela.
+- **Envio à nuvem só do que é deste aparelho (`hub-sync.js`):** o Orbitals manda ao site apenas as sessões jogadas nele. É a base para, na próxima etapa, as sessões do Ally aparecerem no PC e vice-versa, sem nunca dobrar horas.
+- **Contas da casa (`profiles.js`):** no Guia, **Trocar conta** (fora de jogo) abre a tela **"Quem vai jogar?"**, onde **Adicionar conta** cria a conta de outra pessoa da casa. Com duas contas ou mais, essa tela aparece ao abrir o Orbitals. Nome e avatar já são de cada conta; separar horas, favoritos, capturas e saves por conta vem nas próximas versões.
+
+### Também nesta versão
+- **Recompilações sem jogo repetido (`recomp-manual.js`):** um recomp que está na sua pasta e também no RecompLauncher aparece uma vez só na Biblioteca.
+- **Verificação mais rápida antes de cada versão:** os testes do Orbitals rodam num comando só e dizem na hora o que falhou, para as próximas versões saírem mais depressa.
+
 ## [1.13.0] · 2026-11-30
 
 ### Recompilações: os jogos do RecompLauncher no Orbitals, aviso de versão nova e troca de versão nas suas pastas

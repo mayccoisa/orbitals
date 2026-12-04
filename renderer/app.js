@@ -3786,7 +3786,7 @@ function attractCheck(){
   if(attract||!attractOn())return;
   const mins=(cfgInfo&&+cfgInfo.config.ui.attractMinutes)||3;if(performance.now()-lastInputAt<=mins*60000)return;
   // (beta.12) idle long enough but held back: the log says why, once per idle spell (beta.11: never under the shelf tour)
-  const why=dimOn?"the screen is dimmed":qm.open?"the quick menu is open":mode!=="browse"?"not on the shelf ("+mode+")":slots.length<2?"fewer than two boxes":document.hidden?"the window is hidden":window.BS_TOUR&&BS_TOUR.on()?"the tour is on":"";
+  const why=dimOn?"the screen is dimmed":qm.open?"the quick menu is open":mode!=="browse"?"not on the shelf ("+mode+")":slots.length<2?"fewer than two boxes":document.hidden?"the window is hidden":window.BS_TOUR&&BS_TOUR.on()?"the tour is on":(window.FORK_HUB&&FORK_HUB.isOpen())?"fork hub is open":""; /* [FORK] D3 */
   if(why){if(attractHeld!==lastInputAt){attractHeld=lastInputAt;try{api.log&&api.log(`attract mode: waiting, ${why}`)}catch{}}return}
   {attract=true;app.classList.add("attract");attractT=setTimeout(attractStep,2200);try{api.log&&api.log(`attract mode: started after ${mins} min idle (pace ${attractPace()}, ${attractWander()?"wanders":"stays on this shelf"}${document.hasFocus()?"":", window not focused"})`)}catch{}}
 }
@@ -3812,7 +3812,7 @@ setInterval(attractCheck,5000);
 // warm the museum's shaders a few seconds after start, while nothing is happening, so its first open doesn't stutter
 // warm the museum's shaders once you've been idle a few seconds (it's one long task; never mid-scroll)
 const warmStart=performance.now();
-(function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return;if(mode!=="browse")return warmLater();if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); /* never while the shelf is still filling in */if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); /* while you're browsing it waits for a pause (up to 30 s), so any small hitch lands when nothing is moving */const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})(); // the first quiet moment after startup (a controller that never rests used to hold this back for good) // sooner than before (was 6 s): a first visit right after startup used to pay for setting up the 3D room
+(function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return;if(mode!=="browse"||document.body.classList.contains("fkc-console-theme"))return warmLater(); /* [FORK] D3 */if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); /* never while the shelf is still filling in */if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); /* while you're browsing it waits for a pause (up to 30 s), so any small hitch lands when nothing is moving */const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})(); // the first quiet moment after startup (a controller that never rests used to hold this back for good) // sooner than before (was 6 s): a first visit right after startup used to pay for setting up the 3D room
 // Heavy 3D models (a 50 MB console, say) are made into a light copy once, in a background worker, so the museum never
 // has to chew through millions of triangles. Your file stays as it is; Boxshelf keeps the copy in themes\<system>\.optimized.
 const idleNow=()=>mode==="browse"&&performance.now()-lastInputAt>1200&&!document.hidden;
@@ -4053,6 +4053,7 @@ api.onShelfMenu&&api.onShelfMenu(d=>{
   if(a==="theme-toggle"){if(window.FORK_HUB&&FORK_HUB.toggleTheme)FORK_HUB.toggleTheme();return} // [FORK] tema Padrão/Console pelo Guia
   if(a==="profile"||a==="profile-captures"){if(window.FORK_HUB&&FORK_HUB.openProfile)FORK_HUB.openProfile(a==="profile"?"":"captures");return} // [FORK] Ver perfil / Ver capturas
   if(a==="captures"){if(window.FORK_HUB)FORK_HUB.openTool("captures");return} // [FORK]
+  if(a==="switch-account"){if(window.FORK_ACCOUNTS_OPEN)FORK_ACCOUNTS_OPEN();return} // [FORK] Multi conta
   if(a==="activity"){if(window.FORK_HUB)FORK_HUB.openTool("activity");return} // [FORK]
   if(a==="check-updates"){if(window.FORK_UPDATER)window.FORK_UPDATER.openModal({checkNow:true});return} // [FORK]
   if(a==="steam-downloads"){if(window.FORK_STEAM_DOWNLOADS)window.FORK_STEAM_DOWNLOADS.openModal();return} // [FORK]
@@ -4728,7 +4729,7 @@ let coversShownOnce=false;
 // the whole shelf fading up ("fade"), or straight in with no logo ("off").
 const SPLASH_T0=performance.now();let revealedAt=0;
 let shelfShown=false,revealDone=false;
-setTimeout(()=>{if(!revealDone){revealDone=true;shelfShown=true;revealedAt=revealedAt||performance.now();app.classList.remove("covers-wait");afterReveal()}const sp=document.getElementById("splash");if(sp&&!sp.classList.contains("out")){app.classList.remove("covers-wait");sp.classList.add("out");setTimeout(()=>{sp.remove();try{window.__splash&&window.__splash.worker.terminate()}catch{}},900)}},5000); // never stuck on the logo (and its drawing thread goes with it, as in revealShelf)
+setTimeout(()=>{if(!revealDone){revealDone=true;shelfShown=true;revealedAt=revealedAt||performance.now();app.classList.remove("covers-wait");afterReveal()}const sp=document.getElementById("splash");if(sp&&!sp.classList.contains("out")){app.classList.remove("covers-wait");sp.classList.add("out");setTimeout(()=>{sp.remove();try{window.__splash&&window.__splash.worker.terminate()}catch{}},900)}},(window.ORBITALS_INTRO&&ORBITALS_INTRO.safetyMs)||5000/*[FORK]*/); // never stuck on the logo (and its drawing thread goes with it, as in revealShelf)
 function introStyle(){const v=cfgInfo&&cfgInfo.config.ui.bootIntro||(document.documentElement.dataset.intro)||"ripple";const s=["ripple","fade","off"].includes(v)?v:"ripple";return s==="ripple"&&reduced()?"fade":s} // Reduce motion: the cases fade up instead of rippling in
 // Settings → Display → Open into: "last" (where you left off), "home" (the Home shelf) or "museum" (the museum opens
 // right after the start-up logo; B from it lands on the shelf as usual). Read once, at the first start-up build.
@@ -4752,13 +4753,13 @@ function revealShelf(){
     // (it used to fade out to the shelf first, then the museum faded in over it)
     if(sp&&startIntoMuseum()&&mode==="browse"&&!sysBusy()){openInto="done";const m=$("museum");m.classList.add("instant");musBootSplash=()=>{musBootSplash=null;m.classList.remove("instant");splashOut()};openMuseum();
       if(mode!=="museum"){m.classList.remove("instant");musBootSplash=null;splashOut()}else setTimeout(()=>{if(musBootSplash)musBootSplash()},4500);prewarmSettings();return} // safety: never leave the logo up
-    splashOut();afterReveal()};
+    afterReveal();splashOut()}; // [FORK] monta/abre o véu do Console antes do splash sair para não expor a prateleira 3D
   if(st==="off"||!sp){reveal();return}
   // The shelf is built, its covers decoded and drawn (hidden): only now does the light sweep across the logo, with the
   // busy part of the launch over, then the shelf comes in. A short pause first lets the last of the loading settle.
   let fired=false;const fire=d=>{if(fired)return;fired=true;if(d&&d.frames)bootMark(`logo ${d.frames}f avg${d.avg}ms max${d.max}ms slow${d.slow}`);reveal()};
   setTimeout(()=>{
-    if(S&&S.ready){S.onDone=fire;S.worker.postMessage({play:true});setTimeout(()=>fire(null),2200)}
+    if(S&&S.ready){S.onDone=fire;S.worker.postMessage({play:true});setTimeout(()=>fire(null),(window.ORBITALS_INTRO&&ORBITALS_INTRO.maxMs)||2200/*[FORK]*/)}
     else fire(null)},Math.max(150,600-(performance.now()-SPLASH_T0)))}
 function holdForCovers(){
   coversShownOnce=true;app.classList.add("covers-wait");const t0=performance.now();
@@ -4785,7 +4786,7 @@ async function refresh(keepPlace,lib){
   // (1.82) the settings file was locked when Boxshelf started (antivirus, a sync tool): running on defaults, nothing saved
   if(cfgInfo&&cfgInfo.settingsBlocked&&!refresh.blockedSaid){refresh.blockedSaid=1;pendingNote="Boxshelf couldn't read your settings (another program had the file open). Restart Boxshelf to load them; changes made now aren't saved."}
   // (1.76) the old Background → Game artwork choice is now the Artwork theme (Windows' config.js does the same on load)
-  if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.background==="art"){cfgInfo.config.ui.theme="artwork";cfgInfo.config.ui.background="blur";api.saveConfig(cfgInfo.config).catch(()=>{})} /* a setting changed while the config was being re-read: keep it (its save is still on the way) */soundOn=cfgInfo.config.ui.sound!==false;if(window.Sound)Sound.set({enabled:soundOn,boot:cfgInfo.config.ui.bootSound||"chime",theme:cfgInfo.config.ui.soundTheme||"aero",volume:cfgInfo.config.ui.volume==null?.7:cfgInfo.config.ui.volume,byShelf:cfgInfo.config.ui.soundByShelf||{},...(cfgInfo.config.ui.instrument&&typeof cfgInfo.config.ui.instrument==="object"?{instrument:cfgInfo.config.ui.instrument}:{})});sndPacksInit();if(window.Sound&&Sound.loadSongs&&!songsLoaded){songsLoaded=true;Sound.loadSongs(api,cfgInfo.config.ui.builtInSongs)}(window.Perf&&Perf.set(cfgInfo.config.ui.performance||"auto"),applyEffects());paintVol();themeOverride=null;themeCls();if(api.customThemes&&!loadCustomThemes.done){loadCustomThemes.done=1;loadCustomThemes()}buttonsPref=cfgInfo.config.ui.buttons||"auto";applyUiAll();updateSkipText();fresh=lib||await api.scan()}catch(err){toast(err.message);fresh=[]}
+  if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.background==="art"){cfgInfo.config.ui.theme="artwork";cfgInfo.config.ui.background="blur";api.saveConfig(cfgInfo.config).catch(()=>{})} /* a setting changed while the config was being re-read: keep it (its save is still on the way) */soundOn=cfgInfo.config.ui.sound!==false;if(window.Sound)Sound.set({enabled:soundOn,boot:cfgInfo.config.ui.bootSound||"chime",theme:cfgInfo.config.ui.soundTheme||"aero",volume:cfgInfo.config.ui.volume==null?.7:cfgInfo.config.ui.volume,byShelf:cfgInfo.config.ui.soundByShelf||{},...(cfgInfo.config.ui.instrument&&typeof cfgInfo.config.ui.instrument==="object"?{instrument:cfgInfo.config.ui.instrument}:{})});sndPacksInit();if(window.Sound&&Sound.loadSongs&&!songsLoaded){songsLoaded=true;Sound.loadSongs(api,cfgInfo.config.ui.builtInSongs)}(window.Perf&&Perf.set(cfgInfo.config.ui.performance||"auto"),applyEffects());paintVol();themeOverride=null;themeCls();if(api.customThemes&&!loadCustomThemes.done){loadCustomThemes.done=1;loadCustomThemes()}buttonsPref=cfgInfo.config.ui.buttons||"auto";applyUiAll();updateSkipText();if(cfgInfo.config.ui.forkTheme==="console"&&window.FORK_HUB&&FORK_HUB.preloadConsole)FORK_HUB.preloadConsole();/* [FORK] */fresh=lib||await api.scan()}catch(err){toast(err.message);fresh=[]}
   if(Array.isArray(fresh))lastLib=fresh;
   // a scan can take a few seconds: if you've moved on meanwhile (playing, museum, Inspect, mid-switch), apply it later
   if(keepPlace&&((mode!=="browse"&&mode!=="details")||sysBusy()||(window.BS_BUSY&&BS_BUSY()))){pendingLib=fresh;return} // (beta.10) mid-slide too: never rebuilt under a scroll
@@ -4817,7 +4818,8 @@ async function refresh(keepPlace,lib){
       if(a[2]!==b[2]&&s.back){s.back.innerHTML="";s.backDrawn=false;if(i===sel)ensureBack(true)}
       if(a[0]!==b[0]){coverQ=coverQ.filter(q=>q.s!==s);if(ANDROID)artSwapQueue(s);else setFront(s,g,g.art.front);if(i===sel)selNew=true}});
     renderTabs();updateInfo();if(selNew){updateBg();landSel()}bootMark("art-swapped")}
-  else{flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;build()}preloadModel();iconCovers();raShelfLoad();tuneTo(cur());ambient(true);loadHistory();
+  else if(keepPlace&&document.body.classList.contains("fkc-console-theme")){loadHistory()} /* [FORK] D3: não reconstrói a prateleira 3D escondida sob o Console */
+  else{flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;build()}if(!(keepPlace&&document.body.classList.contains("fkc-console-theme"))){preloadModel();iconCovers();raShelfLoad();tuneTo(cur());ambient(true);loadHistory();}
   if(qm.open)qsSoft(); // the start-up background rescan landed under an open quick menu: its game card and rows follow (and a theme preview comes back)
 }
 
@@ -5497,6 +5499,8 @@ async function start(){bootMark("fonts");
   else await refresh(false);
   requestAnimationFrame(poll); // the controller works as soon as the shelf is up, not after themes load
   await reloadThemes();bootMark("themes");renderHints();raInit();
+  // [FORK] Onboarding (docs/ONBOARDING-PLAN.md): the fork's first setup takes the place of the wizard; the wizard stays as the fallback
+  if(window.FORK_HUB&&FORK_HUB.startOnboarding&&await FORK_HUB.startOnboarding().catch(e=>{console.warn("[fork:onboarding] não abriu:",e.message);return false}))return;
   if(!cfgInfo||!cfgInfo.config.setupDone)Setup.open({wizard:true});
 }
 // [FORK] Minimal read/action bridge exposed to isolated fork layouts (renderer/fork/*)
@@ -5524,7 +5528,9 @@ window.BS_FORK_BRIDGE={
   isGuideBlocked:()=>forkGuideOpen||mode==="homemenu"||performance.now()<forkGuideShieldUntil,
   getGlyphStyle:()=>glyphStyle(),
   getConfirmSwap:()=>!!PADMAP.swap,
-  rescanLibrary:()=>refresh(true)
+  rescanLibrary:()=>refresh(true),
+  setHidden:(id,on)=>setHidden(id,on), // [FORK] Multi conta: Esconder desta conta
+  reapplyLibrary:()=>lastLib?refresh(true,lastLib):Promise.resolve() // [FORK] Multi conta: the account's hidden list, without a new scan
 };
 // [FORK] hand-offs to the shelf (Play, Details, Settings, focus a game) close every fork modal first, so the upstream screen gets the input
 if(window.FORK_MODAL)FORK_MODAL.guardHandoffs(window.BS_FORK_BRIDGE,["launchGame","openDetails","openSettings","focusShelfGame"]);

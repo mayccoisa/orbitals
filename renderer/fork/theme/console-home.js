@@ -30,7 +30,10 @@
 
   const lastPlayedMs = (g, stats) => {
     const st = stats && stats[g.id];
-    return (st && Number(st.lastMs)) || (g.lastPlayed ? Number(g.lastPlayed) * 1000 : 0) || 0;
+    // the date Steam itself keeps is the house's: it counts only for the first account (Multi conta, D4)
+    const acc = root.FORK_ACCOUNT;
+    const house = !acc || acc.active === acc.first;
+    return (st && Number(st.lastMs)) || (house && g.lastPlayed ? Number(g.lastPlayed) * 1000 : 0) || 0;
   };
 
   // Fileira do Início: os `limit` jogos jogados mais recentemente (favoritos moram na aba própria da Biblioteca).
@@ -129,11 +132,13 @@
     const tiles = st.row.map(tileHtml).join('');
     const libTile = `<button type="button" class="fkh-tile fkh-tile-lib" data-lib data-fx data-fx-group="content" data-fx-id="row-library"
       data-fx-hints="ok:Abrir a Biblioteca;y:Buscar" aria-label="Biblioteca, ${st.total} jogos"><span>Biblioteca</span><small>${ico('game')}${st.total}</small></button>`;
+    // nothing played yet (a new account): say where the history will be, next to the whole library (dono, 30/11/2026)
+    const emptyTile = `<div class="fkh-tile fkh-tile-lib" role="note" style="width:calc(var(--s) * 2);cursor:default"><span>Seu histórico aparece aqui</span><small>Abra um jogo e ele fica nesta fileira</small></div>`;
     return `
       <div class="fkh-scroll">
         <section class="fkh-top">
           <h2 class="fkh-rail-title">Jogados recentemente</h2>
-          <div class="fkh-row" role="list" aria-label="Jogos recentes">${tiles}${libTile}</div>
+          <div class="fkh-row" role="list" aria-label="Jogos recentes">${tiles || emptyTile}${libTile}</div>
         </section>
         <div class="fkh-rails"></div>
       </div>`;

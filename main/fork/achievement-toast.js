@@ -85,7 +85,8 @@ function createAchievementToast({ getWindow, log = () => {} }) {
         }
       }, 1200);
       if (topTimer.unref) topTimer.unref();
-      const secs = event.type === 'session-summary' ? Math.max(Number(event.settings.toastSeconds) || 5, 6) : (Number(event.settings.toastSeconds) || 5);
+      const cfg = event.settings || {};
+      const secs = event.type === 'session-summary' ? Math.max(Number(cfg.toastSeconds) || 5, 6) : (Number(cfg.toastSeconds) || 5);
       timer = setTimeout(() => { if (!current.isDestroyed()) current.close(); }, secs * 1000);
     } catch (error) { log('[fork:achievement-toast]', error.message); clearTimers(); if (win && !win.isDestroyed()) win.close(); win = null; }
   }

@@ -33,53 +33,58 @@
 
   try {
     BS_FORK_BRIDGE.getShelves = () => falsa;
-    if (temaOrig && temaOrig !== 'padrao') { await hub.setTheme('padrao', false); await W(800); }
-    hub.setLayout('platform-hub', false);
-    await W(1200);
-    const home = document.querySelector('[data-mod=home]'); if (home) { home.click(); await W(500); }
-    const plats = document.querySelector('[data-mod=platforms]');
-    const quadroDoHub = () => ({ tema: hub.getTheme(), layout: hub.getLayout(), consoleMontado: !!(window.FORK_CONSOLE && FORK_CONSOLE.isMounted && FORK_CONSOLE.isMounted()), cardsPlataforma: document.querySelectorAll('.fk-plat-card').length, foco: document.activeElement ? (document.activeElement.className || document.activeElement.tagName) : null });
-    if (!plats) { out.erro = 'aba Plataformas não apareceu no layout platform-hub'; out.estado = quadroDoHub(); return out; }
-    plats.click(); await W(1500);
+    // 1.15: o layout platform-hub saiu (docs/MODO-DESKTOP-PLAN.md); grade, D-pad e busca agora são medidos no tema
+    // em uso, o Console: Biblioteca › Todos os jogos com 3000 jogos, e a Busca do Console.
+    if (hub.getTheme() !== 'console') await hub.setTheme('console', false);
+    const montou0 = await esperar(() => window.FORK_CONSOLE && FORK_CONSOLE.isMounted && FORK_CONSOLE.isMounted(), 8000);
+    const quadroDoHub = () => ({ tema: hub.getTheme(), consoleMontado: !!(window.FORK_CONSOLE && FORK_CONSOLE.isMounted && FORK_CONSOLE.isMounted()), secao: window.FORK_CONSOLE && FORK_CONSOLE.getSection && FORK_CONSOLE.getSection(), tiles: document.querySelectorAll('.fkl-tile').length });
+    if (!montou0) { out.erro = 'tema Console não montou em 8 s'; out.estado = quadroDoHub(); return out; }
+    await W(800);
+    if (FORK_CONSOLE.refreshLibrary) FORK_CONSOLE.refreshLibrary();
+    await W(600);
 
-    // volta para "Toda a Biblioteca" (primeiro card)
-    for (let i = 0; i < 8; i++) { const c = document.querySelectorAll('.fk-plat-card')[0]; if (!c || c.className.includes('sel')) break; tecla('ArrowRight'); await W(60); }
-
-    // 1. abrir a grade de 3000: do Enter até o segundo quadro
-    let a = performance.now(); tecla('Enter'); await quadro();
+    // 1. abrir a grade de 3000 (Todos os jogos): da chamada até o segundo quadro
+    // a varredura de fundo do boot (afterReveal) redesenha a Biblioteca: a grade só é medida depois dela
+    await W(8000);
+    FORK_CONSOLE.goSection('library'); await W(800);
+    const abaTodos = document.querySelector('[data-ltab="all"]');
+    if (!abaTodos) { out.erro = 'aba Todos os jogos não apareceu na Biblioteca do Console'; out.estado = quadroDoHub(); return out; }
+    let a = performance.now(); abaTodos.click(); await quadro();
+    out._abaTodos = { abas: [...document.querySelectorAll('[data-ltab]')].map(b => b.getAttribute('data-ltab') + (b.classList.contains('sel') ? '*' : '')), estantes: BS_FORK_BRIDGE.getShelves().length, tema: hub.getTheme() };
     out.grade_ms = +(performance.now() - a).toFixed(1);
     await W(1200);
-    out.cards = document.querySelectorAll('.fk-game-card').length;
-    // sem a grade cheia, os números de grade, D-pad e busca mediriam outra coisa: ficam sem medida
-    const gradeOk = out.cards === 3000;
-    if (!gradeOk) { out.estado = quadroDoHub(); out.avisos.push(`a grade mostrou ${out.cards} cards, não 3000; grade, D-pad, long tasks e busca ficam sem medida`); out.grade_ms = null; }
+    // a grade desenha só as linhas na tela (console-vgrid.js): a conta de jogos é a do título, os quadros no DOM vão no relatório
+    out.cards = document.querySelectorAll('.fkl-tile').length;
+    const cnt = document.querySelector('.fkl-count');
+    out.jogos = cnt ? parseInt(cnt.getAttribute('aria-label'), 10) : 0;
+    const gradeOk = out.jogos === 3000 && out.cards > 0;
+    if (!gradeOk) { out.estado = quadroDoHub(); out.avisos.push(`a grade mostrou ${out.jogos} jogos (${out.cards} quadros), não 3000; grade, D-pad e long tasks ficam sem medida`); out.grade_ms = null; }
     if (gradeOk) {
-
-    // 2. passo do D-pad com long tasks observadas: 20 passos espaçados
-    const longas = [];
-    let obs = null;
-    try { obs = new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > 50) longas.push(+e.duration.toFixed(0)); })); obs.observe({ type: 'longtask', buffered: false }); }
-    catch { out.avisos.push('PerformanceObserver longtask indisponível'); }
-    const t = [];
-    for (let i = 0; i < 20; i++) { a = performance.now(); tecla(i % 5 === 4 ? 'ArrowDown' : 'ArrowRight'); t.push(performance.now() - a); await W(120); }
-    await W(300);
-    if (obs) obs.disconnect();
-    const p = est(t); out.dpad_med_ms = p.med; out.dpad_p95_ms = p.p95;
-    out.longtasks_qtd = obs ? longas.length : null; out.longtasks_ms = longas;
-
-    // 3. limpar busca: do input vazio até a grade cheia de novo
-    const inp = document.getElementById('fkSearchInput');
-    if (inp) {
-      inp.focus(); inp.value = 'pokemon'; inp.dispatchEvent(new Event('input', { bubbles: true })); await W(600);
-      const inp2 = document.getElementById('fkSearchInput');
-      inp2.value = ''; a = performance.now(); inp2.dispatchEvent(new Event('input', { bubbles: true }));
-      const ok = await esperar(() => document.querySelectorAll('.fk-game-card').length === 3000, 8000);
-      out.limpar_busca_ms = ok ? +(performance.now() - a).toFixed(0) : null;
-      if (!ok) out.avisos.push('a grade não voltou a 3000 cards em 8 s depois de limpar a busca');
-      inp2.blur();
-    } else out.avisos.push('campo de busca #fkSearchInput não encontrado');
-    tecla('Escape'); await W(400);
+      // 2. passo do D-pad com long tasks observadas: 20 passos espaçados
+      const longas = [];
+      let obs = null;
+      try { obs = new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > 50) longas.push(+e.duration.toFixed(0)); })); obs.observe({ type: 'longtask', buffered: false }); }
+      catch { out.avisos.push('PerformanceObserver longtask indisponível'); }
+      const t = [];
+      for (let i = 0; i < 20; i++) { a = performance.now(); tecla(i % 5 === 4 ? 'ArrowDown' : 'ArrowRight', document.body); t.push(performance.now() - a); await W(120); }
+      await W(300);
+      if (obs) obs.disconnect();
+      const p = est(t); out.dpad_med_ms = p.med; out.dpad_p95_ms = p.p95;
+      out.longtasks_qtd = obs ? longas.length : null; out.longtasks_ms = longas;
     }
+
+    // 3. limpar a busca do Console: com "pokemon" digitado, do campo vazio até o segundo quadro (resultados redesenhados)
+    if (FORK_CONSOLE.openSearch) {
+      FORK_CONSOLE.openSearch('pokemon'); await W(600);
+      const inp = document.querySelector('.fkc-search-input');
+      if (inp) {
+        inp.value = ''; a = performance.now(); inp.dispatchEvent(new Event('input', { bubbles: true })); await quadro();
+        out.limpar_busca_ms = +(performance.now() - a).toFixed(0);
+      } else out.avisos.push('campo da Busca do Console não encontrado');
+      FORK_CONSOLE.openSearch(); await W(400); // abrir de novo com a busca aberta fecha
+    } else out.avisos.push('FORK_CONSOLE.openSearch indisponível');
+    if (FORK_CONSOLE.goSection) FORK_CONSOLE.goSection('home');
+    await W(400);
 
     // 4. troca de seção no tema Console (tecla E = RB), do keydown ao segundo quadro
     const temas = (hub.THEMES || []).map(x => (x && x.id) || x);

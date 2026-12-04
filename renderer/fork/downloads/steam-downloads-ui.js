@@ -319,7 +319,7 @@
               <div class="fkdl-bar"><i data-dl-fill style="width:${pct}%"></i></div>
             </div>
             <div class="fkdl-acts">
-              <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="run" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-resume-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:Retomar">Retomar</button>
+              <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="openDownloads" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-resume-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:Abrir fila na Steam">Retomar na Steam</button>
             </div>
           </div>
         `);
@@ -337,7 +337,7 @@
               <div class="fkdl-meta">${esc(updateText(g))}</div>
             </div>
             <div class="fkdl-acts">
-              <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="run" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-upd-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:Atualizar">Atualizar</button>
+              <button type="button" class="fkc-btn fkdl-btn-primary" data-dl-act="openDownloads" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-upd-${esc(g.appid)}"${defAttr()} data-fx-hints="ok:Abrir fila na Steam">Atualizar na Steam</button>
               <button type="button" class="fkc-btn" data-dl-act="validate" data-appid="${esc(g.appid)}" data-fx data-fx-group="content" data-fx-id="dl-val-${esc(g.appid)}" data-fx-hints="ok:Validar">Validar</button>
             </div>
           </div>
@@ -558,10 +558,10 @@
       const appid = actBtn.getAttribute('data-appid') || '';
       const msgMap = {
         install: 'Solicitação de instalação enviada à Steam.',
-        run: 'Atualização ou retomada solicitada à Steam.',
+        run: 'Iniciando jogo pela Steam.',
         validate: 'Verificação de integridade solicitada à Steam.',
         uninstall: 'Solicitação de desinstalação enviada à Steam.',
-        openDownloads: 'Abrindo fila de downloads na Steam.'
+        openDownloads: 'Abrindo fila de downloads na Steam (sem iniciar o jogo).'
       };
       await trigger(action, appid, msgMap[action]);
       return;
@@ -644,13 +644,61 @@
     return false;
   }
 
+  let modalHostBack = null;
+  let libraryRefreshBusy = false;
+
+  async function refreshLibraryAndDownloads() {
+    if (libraryRefreshBusy) return { ok: false, busy: true };
+    libraryRefreshBusy = true;
+    const bridge = root.BS_FORK_BRIDGE || null;
+    try {
+      const tasks = [refresh(true).catch(e => console.warn('[fork:steam-dl] refresh failed:', e && e.message))];
+      if (bridge && typeof bridge.rescanLibrary === 'function') {
+        tasks.push(bridge.rescanLibrary().catch(e => console.warn('[fork:steam-dl] rescanLibrary failed:', e && e.message)));
+      }
+      if (state && state.config && state.config.hasApiKey) {
+        tasks.push(syncOwned(true).catch(e => console.warn('[fork:steam-dl] syncOwned failed:', e && e.message)));
+      }
+      await Promise.all(tasks);
+      if (bridge && typeof bridge.toast === 'function') {
+        bridge.toast('Biblioteca Steam atualizada');
+      }
+      return { ok: true };
+    } finally {
+      libraryRefreshBusy = false;
+    }
+  }
+
   function openPage(opts = {}) {
     if (root.FORK_CONSOLE && typeof root.FORK_CONSOLE.openDownloads === 'function' && document.querySelector('#forkHub.fkc-root')) {
       root.FORK_CONSOLE.openDownloads(opts);
       return;
     }
-    if (root.FORK_LAYOUT_PLATFORM_HUB && typeof root.FORK_LAYOUT_PLATFORM_HUB.openDownloads === 'function') {
+    if (root.FORK_LAYOUT_PLATFORM_HUB && typeof root.FORK_LAYOUT_PLATFORM_HUB.openDownloads === 'function' && root.FORK_HUB && root.FORK_HUB.getLayout && root.FORK_HUB.getLayout() === 'platform-hub') {
       root.FORK_LAYOUT_PLATFORM_HUB.openDownloads(opts);
+      return;
+    }
+    if (root.FORK_MODAL && typeof root.FORK_MODAL.open === 'function') {
+      if (modalHostBack && modalHostBack.isConnected) return;
+      modalHostBack = root.FORK_MODAL.open({
+        ariaLabel: 'Downloads e atualizações da Steam',
+        className: 'fkdl-modal-back',
+        html: `<div class="fk-modal" style="width:min(960px,94vw);max-height:88vh;display:flex;flex-direction:column">
+          <div class="fk-modal-head">
+            <h2 style="margin:0;font-size:18px;font-weight:600">Downloads Steam</h2>
+            <button type="button" class="fk-btn small" data-fkdl-close="1">Fechar</button>
+          </div>
+          <div class="fk-modal-body" data-fkdl-host="1" style="flex:1;min-height:0;overflow-y:auto"></div>
+        </div>`,
+        onClose: () => {
+          unmount();
+          modalHostBack = null;
+        }
+      });
+      const closeBtn = modalHostBack.querySelector('[data-fkdl-close]');
+      if (closeBtn) closeBtn.addEventListener('click', () => modalHostBack && modalHostBack._fkClose());
+      const bodyHost = modalHostBack.querySelector('[data-fkdl-host]');
+      if (bodyHost) mount(bodyHost, { isConsole: false, initialTab: opts && opts.tab });
     }
   }
 
@@ -703,6 +751,8 @@
     openPage,
     openModal: openPage,
     refresh,
+    refreshLibraryAndDownloads,
+    isLibraryRefreshing: () => libraryRefreshBusy,
     syncOwned,
     trigger,
     getState: () => state,

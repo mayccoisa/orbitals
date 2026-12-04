@@ -1,0 +1,24 @@
+/* [FORK] Aba Mods no perfil do jogo do Tema Console. */
+.fkmd-wrap { display: flex; flex-direction: column; gap: calc(18 * var(--fkc-u)); }
+.fkmd-head { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--fkc-u)); flex-wrap: wrap; background: var(--fkc-surface); border-radius: calc(14 * var(--fkc-u)); padding: calc(16 * var(--fkc-u)) calc(18 * var(--fkc-u)); }
+.fkmd-dir { min-width: 0; display: flex; flex-direction: column; gap: calc(4 * var(--fkc-u)); flex: 1; }
+.fkmd-dir-label { font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
+.fkmd-dir-val { font-size: var(--fkc-body); color: var(--fkc-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fkmd-head-acts { display: flex; flex-wrap: wrap; gap: calc(8 * var(--fkc-u)); }
+.fkmd-readonly { margin: 0; font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
+.fkmd-feedback { margin: 0; padding: calc(10 * var(--fkc-u)) calc(14 * var(--fkc-u)); border-radius: calc(10 * var(--fkc-u)); background: rgba(56, 189, 248, 0.14); color: #bae6fd; font-size: var(--fkc-caption); }
+.fkmd-btn-primary { background: var(--fkc-ink); color: #111318; font-weight: 600; }
+.fkmd-btn-danger { color: #fca5a5; }
+
+.fkmd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(10 * var(--fkc-u)); }
+.fkmd-row { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--fkc-u)); flex-wrap: wrap; background: var(--fkc-surface); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: calc(14 * var(--fkc-u)); padding: calc(14 * var(--fkc-u)) calc(18 * var(--fkc-u)); }
+.fkmd-row.is-on { border-color: rgba(45, 212, 191, 0.42); }
+.fkmd-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: calc(6 * var(--fkc-u)); }
+.fkmd-title-row { display: flex; align-items: center; gap: calc(8 * var(--fkc-u)); flex-wrap: wrap; }
+.fkmd-order { font-size: var(--fkc-caption); color: var(--fkc-ink-2); font-variant-numeric: tabular-nums; }
+.fkmd-name { font-size: var(--fkc-body); font-weight: 600; color: var(--fkc-ink); }
+.fkmd-badge { padding: calc(3 * var(--fkc-u)) calc(10 * var(--fkc-u)); border-radius: 999px; font-size: var(--fkc-caption); background: rgba(255, 255, 255, 0.08); color: var(--fkc-ink-2); }
+.fkmd-badge.is-on { background: rgba(45, 212, 191, 0.2); color: #5eead4; }
+.fkmd-badge.is-warn { background: rgba(251, 191, 36, 0.2); color: #fde68a; }
+.fkmd-meta { font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
+.fkmd-row-acts { display: flex; flex-wrap: wrap; gap: calc(8 * var(--fkc-u)); }

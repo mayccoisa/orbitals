@@ -228,7 +228,7 @@ setTimeout(() => { try { const root = app.getPath('crashDumps'), all = []; const
   walk(root); all.sort((a, b) => b.t - a.t).slice(10).forEach(x => { try { fs.unlinkSync(x.f); } catch {} }); } catch {} }, 60000).unref();
 app.on('child-process-gone', (e, d) => log('Helper process stopped:', d.type, d.reason, d.exitCode));
 process.on('exit', code => log('Exiting with code', code));
-app.on('second-instance', () => { if (alive() && launcher.isRunning()) { padwatch.front(runKind === 'app'); return; } /* (a media app: leave the pad-driven pointer where it is) */ /* a game is on: keep it in front, don't half-show the shelf */ if (alive()) { if (win.isMinimized()) win.restore(); stepIn(); try { win.setOpacity(1); } catch {} win.show(); win.focus(); } });
+app.on('second-instance', () => { if (alive() && launcher.isRunning()) { padwatch.front(runKind === 'app'); return; } /* (a media app: leave the pad-driven pointer where it is) */ /* a game is on: keep it in front, don't half-show the shelf */ if (alive()) { if (win.isMinimized()) win.restore(); stepIn(); try { win.setOpacity(1); } catch {} win.show(); win.focus(); fork.onReopen(); /* [FORK] Multi conta: Quem vai jogar? */ } });
 
 // bsfile:// serves local images and videos (covers, Steam art, logos, boot videos).
 // Chromium's web cache: downloads are saved by Boxshelf itself, so a small cache is plenty (it had grown to 360 MB)
@@ -398,6 +398,7 @@ function createWindow() {
         win.focus();
       } catch {}
     }
+    fork.onWindowShown(win); // [FORK] D2: garante foco para o controle na abertura
   };
   win.once('ready-to-show', showMainWindow);
   setTimeout(showMainWindow, 4000); // never left hidden
@@ -405,7 +406,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // (beta.9) the screen busy for several seconds without answering (Windows' "not responding"), and when it's back
   try { let hungAt = 0; win.on('unresponsive', () => { hungAt = Date.now(); log('The screen stopped answering (last:', lastWhat() + ')'); }); win.on('responsive', () => { if (hungAt) log('The screen answers again after', Date.now() - hungAt, 'ms'); hungAt = 0; }); } catch {}
-  win.webContents.on('did-finish-load', () => { scaleSent = ''; applyScale(); });
+  win.webContents.on('did-finish-load', () => { scaleSent = ''; applyScale(); fork.onDidFinishLoad(win); /* [FORK] D2 */ });
   // (beta.9) right-click in a text box: Cut / Copy / Paste / Select all, as anywhere else on the PC (an Electron app has no
   // menu of its own, so pasting a key with the mouse did nothing). Only on boxes you can type in; the rest of the screen is unchanged.
   win.webContents.on('context-menu', (e, p) => { if (!p || !p.isEditable) return;
@@ -637,6 +638,10 @@ function coverWhileStarting(seconds) {
   return seconds;
 }
 
+// [FORK] hold R3 for the Guide (pads without a Guide button); 0 = off
+// (longer in a game: some games use a held R3 themselves, and the Guide must not open over them by accident)
+const guideR3HoldMs = inGame => (fork.guideConfig().guidePadHold === 'off' ? 0 : inGame ? 1500 : 800);
+
 function watchPad(opts) {
   opts = opts || {}; lastPadOpts = opts;
   // (the helper keeps Boxshelf's see-through window below the running game: above it, the taskbar showed over the game)
@@ -646,7 +651,7 @@ function watchPad(opts) {
   // with the quit combo turned off, use a mask no pad can press so only the other duties remain
   const combo = cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3');
   padwatch.start(combo || 'none', 900, () => { log('Quit combo: closing', launcher.isRunning() ? 'emulator' : 'nothing'); if (launcher.isRunning()) coverForQuit(); closeGame(); },
-    { ...opts, home, nin: true, taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? liftCover : undefined,
+    { ...opts, home, nin: true, r3Home: guideR3HoldMs(true), /* [FORK] */ taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? liftCover : undefined,
       keepUp: () => launcher.isRunning() && !quitCover }); // (beta.10: a helper that dies mid-game is started again, not during a Quit)
 }
 // (beta.12, Linux) a Flatpak emulator that closed at once on a game outside your home folder (an SD card, a USB drive):
@@ -951,7 +956,7 @@ function watchShelf() {
   // (beta.12) a Guide "press" in the helper's first moment is a stale state (a pad coming up through Steam, the echo of the
   // Guide that ended a game): it opened the Home menu over the shelf, which then closed again at once
   const t0 = Date.now();
-  padwatch.start('none', 900, () => {}, { home: true, backHome: false, shelf: true, mouse: !!fork.guideConfig().gamepadCursor, /* [FORK] */ taskbarHidden: tbHidden /* (beta.6: kept hidden until you leave the shelf) */, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`),
+  padwatch.start('none', 900, () => {}, { home: true, backHome: false, r3Home: guideR3HoldMs(false), /* [FORK] */ shelf: true, mouse: !!fork.guideConfig().gamepadCursor, /* [FORK] */ onPads: (m, p) => fork.onPadsChanged(m, p), /* [FORK] D2 */ taskbarHidden: tbHidden /* (beta.6: kept hidden until you leave the shelf) */, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`),
     onHome: () => { if (Date.now() - t0 < 1500) { log('Guide: ignored just after the controller helper started'); return; } if (!closeTrailer()) openShelfMenu(); },
     onButton: (b, d) => { if (d && (b === 'b' || b === 'back') && !homemenu.isOpen() && closeTrailer()) return;
       if (shelfPadFallback && !homemenu.isOpen()) { fallbackButton(b, d); return; } /* (beta.14, #1) */
@@ -1068,7 +1073,7 @@ ipcMain.on('shelf:menuKey', (e, k) => {
   if (b) homemenu.button(b, !!k.down);
 });
 // the overlay reports the chosen action; the shelf adds what it knows about the game (title, cover, colour, prompts)
-const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop', 'layouts', 'captures', 'activity', 'fullscreen-toggle', 'check-updates', 'theme-toggle', 'profile', 'profile-captures']; // [FORK] extended Guide actions
+const HOME_ACTIONS = ['resume', 'save', 'load', 'shot', 'quit', 'sleep', 'restart', 'shutdown', 'quitapp', 'shelfhome', 'museum', 'settings', 'desktop', 'layouts', 'captures', 'activity', 'fullscreen-toggle', 'check-updates', 'theme-toggle', 'profile', 'profile-captures', 'switch-account']; // [FORK] extended Guide actions
 ipcMain.on('home:act', (e, a) => { const s = String(a || ''); homemenu.act((HOME_ACTIONS.includes(s) || /^play:[^\r\n]{1,220}$/.test(s)) ? s : 'resume'); }); // anything unexpected still closes the menu properly
 ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; const str = v => typeof v === 'string' ? v.slice(0, 4000000) : undefined;
   homemenu.setMeta({ title: str(m.title), cover: str(m.cover), accent: /^#[0-9a-f]{3,8}$/i.test(m.accent || '') ? m.accent : undefined, glyphs: glyphsOf(m.glyphs), layout: cfg.ui.homeLayout === 'center' ? 'center' : 'side' }); });
@@ -1148,11 +1153,11 @@ const scanOnce = () => {
   scanning = run.finally(() => { if (scanning === mine) scanning = null; }); const mine = scanning; scanCfg = scanSig(); scanWaits = true;
   return scanning;
 };
-handle('library:scan', async (arg) => { const lib = await scanOnce(), json = JSON.stringify(lib); lastLib = lib; artstudio.forget();
+handle('library:scan', async (arg) => { if (arg && arg.ifChanged) await fork.waitStage3(); /* [FORK] D1 */ const lib = await scanOnce(), json = JSON.stringify(lib); lastLib = lib; artstudio.forget();
   // ifChanged: the shelf already shows last session's library; when nothing changed, say so instead of sending the
   // whole library (about a megabyte) back for the screen to unpack and compare, which stalled the shelf as it appeared
   let same = false; if (arg && arg.ifChanged) { try { same = (await fs.promises.readFile(libCacheFile(), 'utf8')) === json; } catch {} }
-  if (!same) writeAtomic(libCacheFile(), json).catch(() => {}); setTimeout(() => autoCovers(lib), 1500); setTimeout(() => steamFill(lib), 2500); setTimeout(() => wiiuManuals(lib), 3500); setTimeout(() => autoManuals(lib), 6000); setTimeout(() => moreShotsBg(lib), 12000); return same ? { unchanged: true } : lib; });
+  if (!same) writeAtomic(libCacheFile(), json).catch(() => {}); fork.scheduleLibraryBgJobs({ autoCovers: () => autoCovers(lib), steamFill: () => steamFill(lib), wiiuManuals: () => wiiuManuals(lib), autoManuals: () => autoManuals(lib), moreShotsBg: () => moreShotsBg(lib) }); /* [FORK] D1 */ return same ? { unchanged: true } : lib; });
 // Wii U e-manuals: turn each game's built-in manual into reader pages (once per game, in a hidden window)
 let wiiuBusy = false;
 async function wiiuManuals(lib) {
@@ -1174,7 +1179,7 @@ async function renderWiiuManual(model) { // on the shared background helper (one
 // reused job after job and closed after a quiet half minute. (Opening a fresh window for every scan started a new
 // process and graphics context each time, and the shelf stuttered while manuals came in.) Background jobs also wait
 // while you're pressing buttons, and carry on once you stop.
-let uiBusyAt = 0; ipcMain.on('ui:busy', () => { uiBusyAt = Date.now(); });
+let uiBusyAt = 0; ipcMain.on('ui:busy', () => { uiBusyAt = Date.now(); fork.onUserActivity(); /* [FORK] D1 */ });
 async function uiQuiet() { const t0 = Date.now(); while (alive() && Date.now() - uiBusyAt < 1500 && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 300)); }
 const helpers = {};
 function helperJob(page, makeMsg, ms, bg, key) { // key: a queue (and window) of its own for the same page
@@ -2560,9 +2565,9 @@ function moreShotsInit() {
   if (moreShotsMod) return moreShotsMod; const M = require('./main/moreshots'), ss = require('./main/screenscraper'), dl = (u, dest) => covers.downloadEx(u, dest);
   const match = (list, game) => covers.matchName(list.map(x => ({ ...x, n: covers.norm(x.name) })), game.title);
   M.init({ dataDir: app.getPath('userData'), log, fileUrl,
-    sources: [M.ssSource(ss, { match, discId: covers.discId }),
+    sources: fork.wrapShotSources([M.ssSource(ss, { match, discId: covers.discId }), /* [FORK] D4 */
       M.lrSource({ systems: covers.LIBRETRO || {}, index: id => covers.libretroIndex(id), match: (names, g, region) => covers.libretroMatch(names, g, region), region: () => cfg.ui.artRegion, download: dl }),
-      M.igdbSource({ client: igdbInit().client, onFound: (s, g, r) => igdbInit().put(s, g, r.hit), download: dl })],
+      M.igdbSource({ client: igdbInit().client, onFound: (s, g, r) => igdbInit().put(s, g, r.hit), download: dl })]),
     // a 9x8 copy of the picture, for telling the same screenshot from two sources apart (WebP can't be read here: compared by its bytes only)
     decode: async buf => { const im = nativeImage.createFromBuffer(buf); return im.isEmpty() ? null : im.resize({ width: 9, height: 8, quality: 'good' }).toBitmap(); },
     fetchBuf: u => /^https:\/\/images\.launchbox-app\.com\//.test(String(u)) ? fetchImage(u) : null });
@@ -2576,7 +2581,7 @@ function moreShotsBg(lib) {
   if (!(auto && shotsOn) && !ig) return; const M = moreShotsInit(), items = [];
   for (const sh of lib || []) if (sh && sh.kind === 'console') for (const g of sh.games || []) if (g && g.kind === 'rom' && g.file) items.push({ sysId: sh.id, game: g, base: (g.info && g.info.shots) || [] });
   if (!items.length) return;
-  const wait = async () => { await gameIdle(); for (let i = 0; i < 120 && alive() && (coversBusy || artstudio.busy()); i++) await new Promise(r => setTimeout(r, 5000)); await uiQuiet(); await gameIdle(); }; // (the box art run and a restyle go first: they share ScreenScraper's limit)
+  const wait = async () => { await fork.waitBackgroundIdle(); /* [FORK] D4 */ await gameIdle(); for (let i = 0; i < 120 && alive() && (coversBusy || artstudio.busy()); i++) await new Promise(r => setTimeout(r, 5000)); await uiQuiet(); await gameIdle(); }; // (the box art run and a restyle go first: they share ScreenScraper's limit)
   const shots = shotsOn ? M.background(items, { stop: () => !alive(), wait, ...(auto ? {} : { only: ['igdb'] }) }) : Promise.resolve();
   shots.then(() => { if (ig) return igdbInfoBg(lib, wait); }).catch(e => log('IGDB info:', e && e.message));
 }
@@ -2621,7 +2626,7 @@ handle('info:more', async ({ systemId, file, title } = {}) => {
 handle('shots:more', async ({ systemId, file, title, shots } = {}) => {
   const f = gameFile(systemId, file).file, lf = f.toLowerCase(); const M = moreShotsInit();
   const sh = (lastLib || []).find(s => s && s.id === systemId), g = (sh && (sh.games || []).find(x => x && typeof x.file === 'string' && x.file.toLowerCase() === lf)) || { file: f, title: String(title || '') };
-  return M.topUp(systemId, g, (Array.isArray(shots) ? shots : []).filter(u => typeof u === 'string' && /^(https|bsfile):/.test(u)).slice(0, 8));
+  return fork.withManualShotLookup(() => M.topUp(systemId, g, (Array.isArray(shots) ? shots : []).filter(u => typeof u === 'string' && /^(https|bsfile):/.test(u)).slice(0, 8))); /* [FORK] D4 */
 });
 // ---------- (beta.7) Video previews (main/previews.js) ----------
 // what a game's preview is: a video file you have, Steam's trailer (joined into a small clip, kept), or YouTube's
@@ -3217,6 +3222,7 @@ fork.init({
   getRaShelfProgress: (systemId, titles) => ra.shelfProgress(systemId, titles), // [FORK]
   getSteamPath: () => (cfg && cfg.steam ? (steamMain || steamRoot(cfg.steam.path) || cfg.steam.path || '') : ''), // [FORK]
   app, handle, shell, openDialog, log, fileUrl, loadHistory, padwatch, homemenu, pcgames,
+  ensurePadwatch: () => watchShelf(), // [FORK] D2: sobe o helper se a janela abrir sem foco
   appRoot: () => paths.appRoot(),
   isGameRunning: () => launcher.isRunning(),
   flushConfig: () => config.flush(),
@@ -3238,6 +3244,7 @@ fork.init({
     openShelfMenu(true);
   },
   goDesktop: () => { taskbarShow('Go to desktop'); if (alive()) seamless.goToDesktop(win); },
+  taskbarShow: why => taskbarShow(why), // [FORK] Modo Desktop: a barra de tarefas volta ao sair do Console
   getCfg: () => cfg,
   getLastLib: () => lastLib,
   invalidateRoots: () => { rootsCache = null; },
@@ -3404,6 +3411,7 @@ function startUp() {
   arcadenames.init(app.getPath('userData'), log); // (beta.7) arcade game names, main/arcadenames.js
   emusetup.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); racores.init({ log }); previews.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); ytclips.init({ log, dataDir: app.getPath('userData') }); addgames.init({ log });
   cfg = unsealed(config.load()); { const fx = fixXenia(cfg); if (fx !== cfg) { cfg = fx; try { persistCfg(cfg); } catch {} } } applyArtLibrary();
+  if (cfg.ui) cfg.ui.forkTheme = 'console'; // [FORK] Modo Desktop: sempre abre no Console (dono, 30/11/2026)
   // (beta.12) a Steam Deck's 7" 1280x800 screen: TV-sized labels came out ~1.4 mm, and the automatic scale (by height, 800)
   // stays at 1. Once (deckScaled), Interface size starts at 115%; a size chosen in Settings later is never changed again
   if (linux.isLinux && steamdeck.info().deck && !cfg.ui.deckScaled) { cfg = { ...cfg, ui: { ...cfg.ui, uiScale: Math.max(1.15, +cfg.ui.uiScale || 1), deckScaled: true } }; try { persistCfg(cfg); log('Steam Deck: Interface size starts at', cfg.ui.uiScale); } catch {} }
@@ -3438,7 +3446,7 @@ function startUp() {
   protocol.handle('bsfile', serveFile);
   createWindow();
   initCompanion(); // (after the window: what it reports goes to Settings there)
-  setTimeout(watchShelf, 4000);
+  setTimeout(watchShelf, 1500); // [FORK] D2: pronto cedo para acordar foco ao ligar o controle
   setTimeout(() => { wmReady = true; wmStart(); }, 3000); // the Wii remote (Settings → Controller → Wii remote)
   nx2.setMemoFile(path.join(app.getPath('userData'), 'sw2-builds.json'));
   setTimeout(() => makeBacks(CONSOLES.map(c => c.id)).then(() => makeSpines(CONSOLES.map(c => c.id))), 90000); // backs and spines for games the art checks found none for (a few at most, after the busy start)

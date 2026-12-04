@@ -10,7 +10,7 @@ const os = require('os');
 const crypto = require('crypto');
 const fsp = require('fs/promises');
 const fsx = require('./util/fsx');
-const { isInside } = require('./util/safe-path');
+const { isInside, dangerousRootReason } = require('./util/safe-path');
 
 function resolvePlayniteLocalConfig() {
   const rel = path.join('ExtensionsData', '186d9374-4173-420d-b17a-e2ace45bb317', 'config.json');
@@ -32,8 +32,38 @@ const EXE_BLACKLIST = [
 const SKIP_DIRS = new Set([
   '$recycle.bin', 'system volume information', 'windows', 'recovery',
   'programdata', 'msocache', 'perflogs', 'config.msi', '$windows.~bt',
-  'node_modules', '.git', '__pycache__'
+  'node_modules', '.git', '__pycache__',
+  '_commonredist', 'redist', 'directx', 'vcredist', 'dotnet', 'support',
+  'crashreportclient', 'crashpad', 'prereq', 'prerequisites', 'installers'
 ]);
+
+const GENERIC_EXE_NAMES = new Set([
+  'game', 'launcher', 'start', 'play', 'client', 'main', 'app', 'bin',
+  'shipping', 'win64', 'win32', 'x64', 'x86', 'loader', 'run', 'bootstrap'
+]);
+
+function cleanTitleSegment(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s.replace(/\.(exe|lnk|bat)$/i, '');
+  s = s.replace(/[-_.\s]+(win64|win32|shipping|x64|x86|dx11|dx12|vulkan|gog|steam|repack|portable|build\d*)$/gi, '');
+  s = s.replace(/[-_.\s]+(win64|win32|shipping|x64|x86)$/gi, '');
+  s = s.replace(/\s*[\[(](?:v?\d+(?:\.\d+)*|win64|x64|repack|fitgirl|dodi|gog|portable|elamigos)[^\]\)]*[\])]/gi, '');
+  s = s.replace(/[_]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  return s;
+}
+
+function cleanExeTitle(exePath, installDir) {
+  const exeBase = cleanTitleSegment(path.basename(String(exePath || ''), '.exe'));
+  const dirBase = cleanTitleSegment(path.basename(String(installDir || path.dirname(String(exePath || '')))));
+  const exeLow = looseName(exeBase);
+  if (exeBase && !GENERIC_EXE_NAMES.has(exeLow) && exeBase.length >= 3) {
+    // Se a pasta tem um nome mais legível que contém o exe (ex: "Hollow Knight" vs "hollow_knight"), prefere a pasta
+    if (dirBase && dirBase.length > exeBase.length && looseName(dirBase).includes(exeLow)) return dirBase;
+    return exeBase;
+  }
+  return dirBase || exeBase || 'Jogo Local';
+}
 
 function normalizePath(p) {
   if (!p) return '';
@@ -44,10 +74,27 @@ function normalizePath(p) {
   }
 }
 
+// Only the exe's own name is checked: testing the whole path dropped every game under a folder named
+// "Tools", "Media", "Updates"... (e.g. D:\Jogos\Media Fan Game\Game.exe)
 function isExplosiveFile(filePath) {
   const p = String(filePath || '').toLowerCase();
   if (!p.endsWith('.exe')) return true;
-  return EXE_BLACKLIST.some(b => p.includes(b));
+  const base = path.basename(p, '.exe');
+  return EXE_BLACKLIST.some(b => base.includes(b));
+}
+
+// Letters and digits only, no accents: "Hollow Knight" and "hollow_knight.exe" compare equal.
+function looseName(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+// 2 = the exe is named like the game's folder, 1 = one contains the other, 0 = unrelated (launchers, ports…)
+function nameMatchScore(exePath, gameRoot) {
+  const e = looseName(path.basename(exePath, path.extname(exePath)));
+  const d = looseName(path.basename(gameRoot));
+  if (!e || !d) return 0;
+  if (e === d) return 2;
+  return (e.length >= 3 && d.includes(e)) || (d.length >= 3 && e.includes(d)) ? 1 : 0;
 }
 
 function driveTagOf(dirPath) {
@@ -217,10 +264,18 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     };
   }
 
-  // the path comes from the OS folder picker in main.js, never from the page
+  // the path comes from the OS folder picker in main.js, never from the page.
+  // A whole disk, Windows, the whole Program Files, the whole user folder (D4) is refused: the scan and the
+  // folder watcher would go through all of it. Program Files\Some Games or D:\Jogos are fine.
   async function addFolder(folderPath) {
     const p = String(folderPath || '').trim();
     if (!p) return getSummaryState();
+    const why = dangerousRootReason(p, { appDataDir: dataDir, kind: 'save' });
+    if (why) {
+      const err = new Error(why);
+      err.code = 'DANGEROUS_FOLDER';
+      throw err;
+    }
     const s = getState();
     const norm = normalizePath(p);
     if (!s.pastas.some(x => normalizePath(x) === norm)) {
@@ -295,9 +350,12 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
         const rootNorm = normalizePath(resolved.gameRoot);
         const depth = path.relative(resolved.gameRoot, file).split(path.sep).length;
         const size = sizes[i];
+        const score = nameMatchScore(file, resolved.gameRoot);
         const prev = foundMap.get(rootNorm);
-        // Prefer shallower exe or larger exe when a game folder has multiple non-blacklisted exes
-        if (!prev || depth < prev._depth || (depth === prev._depth && size > prev._size)) {
+        // Several exes in one game folder: the one named like the folder wins, then the shallower, then the larger
+        const better = !prev || score > prev._score
+          || (score === prev._score && (depth < prev._depth || (depth === prev._depth && size > prev._size)));
+        if (better) {
           const jaExiste = existingRoots.has(rootNorm);
           foundMap.set(rootNorm, {
             nome: path.basename(resolved.gameRoot),
@@ -308,7 +366,8 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
             jaExiste,
             selecionado: !jaExiste,
             _depth: depth,
-            _size: size
+            _size: size,
+            _score: score
           });
         }
       });
@@ -316,7 +375,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     progress({ phase: 'done', index: s.pastas.length, total: s.pastas.length });
 
     const found = [...foundMap.values()]
-      .map(({ _depth, _size, ...clean }) => clean)
+      .map(({ _depth, _size, _score, ...clean }) => clean)
       .sort((a, b) => a.nome.localeCompare(b.nome, undefined, { sensitivity: 'base' }));
 
     return { ok: true, found, stats: await getFolderStats() };
@@ -508,6 +567,170 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     return { ok: true, relinked, rejected, state: await getSummaryState() };
   }
 
+  async function addManualExe({ exePath, title } = {}) {
+    const rawExe = String(exePath || '').trim();
+    if (!rawExe || !rawExe.toLowerCase().endsWith('.exe')) {
+      return { ok: false, error: 'Selecione um arquivo executável (.exe) válido.' };
+    }
+    const resolvedExe = path.resolve(rawExe);
+    if (!(await fsx.isFile(resolvedExe))) {
+      return { ok: false, error: 'O arquivo .exe selecionado não foi encontrado.' };
+    }
+    const installDir = path.dirname(resolvedExe);
+    const badRoot = dangerousRootReason(installDir);
+    if (badRoot) {
+      return { ok: false, error: `Pasta não permitida (${badRoot}).` };
+    }
+
+    const s = getState();
+    const normExe = normalizePath(resolvedExe);
+    const existing = s.games.find(g => normalizePath(g.exePath) === normExe);
+    if (existing) {
+      return { ok: true, alreadyExists: true, game: existing, state: await getSummaryState() };
+    }
+
+    const finalTitle = String(title || '').trim().slice(0, 140) || cleanExeTitle(resolvedExe, installDir);
+    let id = makeGameId(resolvedExe);
+    if (s.games.some(g => g.id === id)) {
+      id = `local-${crypto.createHash('sha1').update(`${normExe}|${Date.now()}`).digest('hex').slice(0, 12)}`;
+    }
+    const game = {
+      id,
+      title: finalTitle,
+      exePath: resolvedExe,
+      installDir,
+      monitoredParent: '',
+      driveTag: s.tagDriveAsFeature ? driveTagOf(installDir) : '',
+      addedAt: Date.now()
+    };
+    s.games.push(game);
+    s.historicoImportacoes.push({
+      dataImportacao: fmtDateBr(),
+      nomeJogo: finalTitle,
+      origem: 'Executável manual',
+      pastaMonitoradaPai: installDir
+    });
+    if (s.historicoImportacoes.length > 500) {
+      s.historicoImportacoes = s.historicoImportacoes.slice(-500);
+    }
+    await persist();
+    if (onLibraryChanged) onLibraryChanged();
+    return { ok: true, alreadyExists: false, game, state: await getSummaryState() };
+  }
+
+  async function scanFolderCandidates(folderPath) {
+    const rawFolder = String(folderPath || '').trim();
+    if (!rawFolder) return { ok: false, error: 'Pasta inválida.' };
+    const resolvedFolder = path.resolve(rawFolder);
+    const badRoot = dangerousRootReason(resolvedFolder);
+    if (badRoot) return { ok: false, error: `Pasta recusada (${badRoot}).` };
+    if (!(await fsx.isDir(resolvedFolder))) {
+      return { ok: false, error: 'A pasta selecionada não existe.' };
+    }
+
+    const s = getState();
+    const existingExes = new Set(s.games.map(g => normalizePath(g.exePath)));
+    const exes = await safeEnumerateExes(resolvedFolder, 5);
+    const filtered = exes.filter(f => !isExplosiveFile(f));
+
+    // Agrupa por subpasta imediata (ou a própria pasta se o exe estiver direto na raiz dela)
+    const groups = new Map();
+    for (const exe of filtered) {
+      const rel = path.relative(resolvedFolder, exe);
+      const parts = rel.split(/[\\/]/).filter(Boolean);
+      const gameRoot = parts.length > 1 ? path.join(resolvedFolder, parts[0]) : resolvedFolder;
+      const rootKey = normalizePath(gameRoot);
+      const depth = Math.max(0, parts.length - 1);
+      const score = nameMatchScore(exe, gameRoot);
+      const item = {
+        exePath: exe,
+        relPath: rel,
+        installDir: gameRoot,
+        suggestedTitle: cleanExeTitle(exe, gameRoot),
+        depth,
+        score,
+        alreadyAdded: existingExes.has(normalizePath(exe))
+      };
+      if (!groups.has(rootKey)) groups.set(rootKey, []);
+      groups.get(rootKey).push(item);
+    }
+
+    const candidates = [];
+    for (const list of groups.values()) {
+      list.sort((a, b) => (b.score - a.score) || (a.depth - b.depth) || a.relPath.localeCompare(b.relPath));
+      list.forEach((it, idx) => {
+        candidates.push({
+          ...it,
+          recommended: idx === 0 && !it.alreadyAdded
+        });
+      });
+    }
+    candidates.sort((a, b) => Number(b.recommended) - Number(a.recommended) || a.suggestedTitle.localeCompare(b.suggestedTitle, 'pt-BR', { sensitivity: 'base' }));
+
+    return { ok: true, folderPath: resolvedFolder, candidates };
+  }
+
+  async function importFolderCandidates(folderPath, selectedItems) {
+    const resolvedFolder = path.resolve(String(folderPath || '').trim());
+    const badRoot = dangerousRootReason(resolvedFolder);
+    if (badRoot) return { ok: false, error: `Pasta recusada (${badRoot}).` };
+    if (!(await fsx.isDir(resolvedFolder))) {
+      return { ok: false, error: 'A pasta de origem não existe mais.' };
+    }
+
+    const s = getState();
+    const existingExes = new Set(s.games.map(g => normalizePath(g.exePath)));
+    const added = [];
+    let rejected = 0;
+
+    for (const raw of (Array.isArray(selectedItems) ? selectedItems : [])) {
+      if (!raw || !raw.exePath) continue;
+      const exe = path.resolve(String(raw.exePath));
+      if (!exe.toLowerCase().endsWith('.exe') || !isInside(exe, resolvedFolder) || !(await fsx.isFile(exe))) {
+        rejected++;
+        continue;
+      }
+      const normExe = normalizePath(exe);
+      if (existingExes.has(normExe)) continue;
+
+      const installDir = raw.installDir && isInside(exe, String(raw.installDir)) && (isInside(String(raw.installDir), resolvedFolder) || normalizePath(String(raw.installDir)) === normalizePath(resolvedFolder))
+        ? path.resolve(String(raw.installDir))
+        : path.dirname(exe);
+      const title = String(raw.title || '').trim().slice(0, 140) || cleanExeTitle(exe, installDir);
+      let id = makeGameId(exe);
+      if (s.games.some(g => g.id === id)) {
+        id = `local-${crypto.createHash('sha1').update(`${normExe}|${Date.now()}|${added.length}`).digest('hex').slice(0, 12)}`;
+      }
+      const game = {
+        id,
+        title,
+        exePath: exe,
+        installDir,
+        monitoredParent: '',
+        driveTag: s.tagDriveAsFeature ? driveTagOf(installDir) : '',
+        addedAt: Date.now()
+      };
+      s.games.push(game);
+      existingExes.add(normExe);
+      added.push(game);
+      s.historicoImportacoes.push({
+        dataImportacao: fmtDateBr(),
+        nomeJogo: title,
+        origem: 'Pasta escaneada',
+        pastaMonitoradaPai: resolvedFolder
+      });
+    }
+
+    if (added.length > 0) {
+      if (s.historicoImportacoes.length > 500) {
+        s.historicoImportacoes = s.historicoImportacoes.slice(-500);
+      }
+      await persist();
+      if (onLibraryChanged) onLibraryChanged();
+    }
+    return { ok: true, imported: added.length, rejected, games: added, state: await getSummaryState() };
+  }
+
   function getShelfEntries() {
     const s = getState();
     return s.games.map(g => ({
@@ -538,9 +761,13 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     removeGames,
     searchLostGames,
     relinkGames,
+    addManualExe,
+    scanFolderCandidates,
+    importFolderCandidates,
     getShelfEntries,
+    getFolders: () => getState().pastas.slice(),
     flush: () => writeChain,
-    _internal: { isExplosiveFile, normalizePath, driveTagOf, getGameRootInternal }
+    _internal: { isExplosiveFile, nameMatchScore, normalizePath, driveTagOf, getGameRootInternal, cleanExeTitle }
   };
 }
 

@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { createRecompManual, parseName, cmpVersion, scanRoot, findExe } = require('../../main/fork/recomp-manual');
+const { createRecompManual, parseName, cmpVersion, scanRoot, findExe, gameKey } = require('../../main/fork/recomp-manual');
 const { extractZipSafe } = require('../../main/fork/auto-updater');
 
 // a stored (uncompressed) zip, enough for extractZipSafe
@@ -151,5 +151,29 @@ test('recomp manual: a folder that is not there is refused; removing a folder on
     await m.removeDir(s.root);
     assert.equal(m.entries().length, 0);
     assert.ok(fs.existsSync(path.join(s.root, 'Jogo-1.0', 'Jogo.exe')));
+  } finally { s.cleanup(); }
+});
+
+test('recomp manual: a game RecompLauncher also has shows once, from RecompLauncher', async () => {
+  // real names from the owner's PC (30/11/2026): the folder names here, the ids and titles in RecompLauncher
+  assert.equal(gameKey('13 Sentinels Aegis Rim'), gameKey('13-sentinels-aegis-rim-pc'));
+  assert.equal(gameKey('Astral Chain'), gameKey('astral-chain-pc-recomp'));
+  assert.equal(gameKey('Metroid Dread'), gameKey('Metroid Dread Recomp'));
+  assert.notEqual(gameKey('Super Mario Bros Wonder'), gameKey('Donkey Kong Bananza PC Recomp'));
+  const s = sandbox();
+  try {
+    s.put('13.Sentinels.Aegis.Rim-P2P/13Sentinels.exe');
+    s.put('Astral.Chain/AstralChain.exe');
+    s.put('Super.Mario.Bros.Wonder-P2P/Wonder.exe');
+    const m = createRecompManual({ dataDir: s.data, extract: extractZipSafe });
+    await m.addDir(s.root);
+    await m.scan();
+    const launcher = [
+      { source: 'recomp', key: '13-sentinels-aegis-rim-pc', title: '13 Sentinels PC', repo: 'saulob/13-sentinels-aegis-rim-pc', exe: 'J:/RL/13/game.exe' },
+      { source: 'recomp', key: 'astral-chain-pc-recomp', title: 'Astral Chain Recomp', repo: 'captainj-sparrow/astral-chain-pc-recomp', exe: 'J:/RL/ac/game.exe' },
+      { source: 'steam', key: 'wonder', title: 'Super Mario Bros Wonder', exe: 'C:/Steam/w.exe' }, // only RecompLauncher names hide a game
+    ];
+    assert.deepEqual(m.entries(launcher).map(g => g.title), ['Super Mario Bros Wonder']);
+    assert.equal(m.entries([]).length, 3);
   } finally { s.cleanup(); }
 });
