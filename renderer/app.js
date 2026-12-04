@@ -2506,7 +2506,7 @@ setInterval(()=>{if(pendingNote&&mode==="browse"&&!sysBusy()){toast(pendingNote)
 // (1.82) a newer beta on the public page (main asks once per start): said once per version, when the shelf is idle
 api.onUpdate&&api.onUpdate(r=>noteUpdate(r)); // (beta.7: a card with the release's highlights, not a one-line note)
 api.onLibraryChanged&&api.onLibraryChanged(info=>{
-  if(info&&info.localLib&&!sysBusy()){Promise.resolve(refresh(true)).catch(()=>{});return} // [FORK] instant refresh on Jogos Locais import/change
+  if(info&&(info.localLib||info.pcCover||info.gameArt)&&!sysBusy()){Promise.resolve(refresh(true)).then(()=>{if((info.pcCover||info.gameArt)&&window.FORK_HUB&&window.FORK_CONSOLE&&FORK_CONSOLE.isMounted())FORK_HUB.onLibraryUpdated()}).catch(()=>{});return} // [FORK] instant refresh on Jogos Locais import/change and on a cover, icon or background chosen (CONSOLE-AJUSTES 4)
   const note=info&&manualNote(info.manualUpdates);
   // (beta.9) the background manual re-check set some aside and looked them up again: said plainly, once it's all done
   const rk=info&&info.rechecked&&info.rechecked.moved?`✓ Manuals checked: ${info.rechecked.moved} set aside and looked up again`:"";

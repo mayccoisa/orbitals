@@ -150,11 +150,14 @@
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const META_ALIAS = { switch: 'sw', switch2: 'sw2', ps1: 'psx', gamecube: 'gc', genesis: 'megadrive', mame: 'arcade', xbox360: 'x360', uplay: 'ubisoft' };
 
+  // [FORK] CONSOLE-AJUSTES 4: capa do tile (sem ícone do .exe e sem o fundo escolhido), regra em default-covers.js
+  const DC = () => root.FORK_DEFAULT_COVERS || null;
+  const coverOf = (g, ctx) => (DC() ? DC().coverOf(g, ctx) : realArtOf(g));
   function realArtOf(g) {
     if (!g) return '';
     if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.realArtOf) return root.FORK_LAZY_COVERS.realArtOf(g) || '';
     const a = g.art || {}, inf = g.info || {};
-    return a.front || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || a.icon || '';
+    return (a.madeFromIcon ? '' : a.front) || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || ''; // [FORK] ícone do .exe nunca é capa (CONSOLE-AJUSTES 4)
   }
 
   function metaOf(p) {
@@ -344,13 +347,13 @@
       const h = fmtHours(stats[g.id] && stats[g.id].totalSec);
       const a = achFor(g);
       const logo = platLogoOf(sh, g);
-      const cov = realArtOf(g);
+      const cov = coverOf(g);
       const ic = !cov && root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.iconOf ? root.FORK_LAZY_COVERS.iconOf(g) : null;
-      const fallbackInner = ic && ic.url
+      const fallbackInner = root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : ic && ic.url
         ? `<span class="fk-cover-icon-card" style="--fk-icon-accent:${esc(ic.accent || '#1d3344')}"><img class="fk-cover-icon-img" src="${esc(ic.url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="fk-cover-icon-title">${esc(g.title)}</span></span>`
         : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
       return `<button type="button" class="fkl-tile" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir jogo;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}${y3d()}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
+        data-fx-hints="ok:Ver detalhes;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}${y3d()}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
         <span class="fkl-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span><span class="fkl-ach-mini${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ico('trophy')}<span>${a.earned}/${a.total}</span>` : ''}</span></span>
@@ -391,7 +394,7 @@
       const box = el.querySelector('.fkl-cover');
       if (!box || box.querySelector('.fkl-cover-img') || box.querySelector('.fk-cover-icon-card')) return;
       const g = st.games[Number(el.getAttribute('data-gi'))];
-      const url = g ? st.ctx.getCoverUrl(g) : '';
+      const url = g && g.kind !== 'steam' ? coverOf(g, st.ctx) : ''; // [FORK] jogo de PC sem capa fica com a capa padrão, nunca o ícone do .exe
       if (url) box.insertAdjacentHTML('afterbegin', `<img class="fkl-cover-img" src="${esc(url)}" alt="" decoding="async" onerror="this.remove()">`);
   }
   function watchCovers() {
@@ -847,6 +850,9 @@
       return true;
     },
     isMounted: () => !!st,
+    // [FORK] CONSOLE-AJUSTES 4: a biblioteca mudou (capa, ícone ou fundo escolhidos) com a grade de uma plataforma
+    // aberta: redesenha com os jogos novos mantendo o foco e a rolagem
+    refreshGrid: () => !!(st && st.view === 'grid' && st.host && DC() && DC().redraw(st, () => { st.platforms = platformsOf(st.ctx) || st.platforms; render(); })),
     getTab: () => currentLibTab(),
     isDeep: () => !!(st && ((st.view === 'grid' && st.platId !== 'all') || (st.view === 'collections' && colsMod() && colsMod().isDeep()))),
     backLabel: () => (st && st.view === 'collections' ? 'Coleções' : 'Plataformas')

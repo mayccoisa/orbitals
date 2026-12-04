@@ -102,9 +102,55 @@
       </div>
       <div class="fkn-body" tabindex="-1" data-fx data-fx-group="news-detail" data-fx-id="n-body" data-fx-default data-fx-hints="left:Lista;back:Lista">${paras}</div>
       <div class="fkn-detail-actions">
-        <button type="button" class="fkc-btn fkn-btn-primary" data-nopen data-fx data-fx-group="news-detail" data-fx-id="n-open" data-fx-hints="ok:Abrir no navegador;left:Lista;back:Lista">Ler matéria completa no navegador</button>
+        ${canRead(item) ? `<button type="button" class="fkc-btn fkn-btn-primary" data-nread data-fx data-fx-group="news-detail" data-fx-id="n-read" data-fx-hints="ok:Ler matéria completa;left:Lista;back:Lista">Ler matéria completa</button>` : ''}
+        <button type="button" class="fkc-btn${canRead(item) ? '' : ' fkn-btn-primary'}" data-nopen data-fx data-fx-group="news-detail" data-fx-id="n-open" data-fx-hints="ok:Abrir no navegador;left:Lista;back:Lista">Abrir no navegador</button>
         ${matched ? `<button type="button" class="fkc-btn" data-ngame data-fx data-fx-group="news-detail" data-fx-id="n-game" data-fx-hints="ok:Ver perfil do jogo;left:Lista;back:Lista">Ver perfil do jogo</button>` : ''}
       </div>`;
+  }
+
+  // Matéria de site (não é o texto completo da Steam): o main baixa e devolve em blocos (news-reader.js, ajuste 2b)
+  function canRead(item) { return !!(item && item.id && item.kind !== 'game' && /^https:/i.test(String(item.url || '')) && forkApi() && forkApi().newsArticle); }
+  function articleHtml(r) {
+    const blocks = (r.blocks || []).map(b => {
+      if (b.t === 'img') return /^bsfile:/i.test(String(b.src || '')) ? `<figure class="fkn-read-img"><img src="${esc(b.src)}" alt="${esc(b.alt || '')}" loading="lazy" decoding="async"></figure>` : '';
+      if (b.t === 'h') return `<h2 class="fkn-read-h">${esc(b.text)}</h2>`;
+      if (b.t === 'li') return `<p class="fkn-read-li">${esc(b.text)}</p>`;
+      if (b.t === 'quote') return `<blockquote>${esc(b.text)}</blockquote>`;
+      return `<p>${esc(b.text)}</p>`;
+    }).join('');
+    return `<p class="fkn-read-src">Matéria completa de ${esc(r.site || 'site')}, carregada só para esta leitura</p>${blocks}`;
+  }
+  // estilo da leitura: entra só na primeira matéria aberta (orcamento-performance)
+  const READ_CSS = ".fkn-body .fkn-read-src, .fkn-read-err { margin: 0; color: var(--fkc-muted, rgba(255,255,255,.66)); font-size: var(--fkc-label); }.fkn-read-err { color: var(--fkc-ink); }.fkn-body .fkn-read-h { margin: calc(8 * var(--fkc-u)) 0 0; font-size: var(--fkc-h3, 1.25rem); font-weight: 600; line-height: 1.3; }.fkn-body .fkn-read-li { padding-inline-start: calc(16 * var(--fkc-u)); }.fkn-body blockquote { margin: 0; padding-inline-start: calc(16 * var(--fkc-u)); color: var(--fkc-muted, rgba(255,255,255,.75)); font-style: italic; }.fkn-read-img { margin: 0; }.fkn-read-img img { display: block; max-width: 100%; max-height: calc(420 * var(--fkc-u)); border-radius: calc(10 * var(--fkc-u)); object-fit: contain; }";
+  function ensureReadCss() {
+    if (root.document.getElementById('fkn-read-css')) return;
+    const s = root.document.createElement('style');
+    s.id = 'fkn-read-css';
+    s.textContent = READ_CSS;
+    root.document.head.appendChild(s);
+  }
+  async function readArticle(item, pane) {
+    ensureReadCss();
+    const body = pane.querySelector('.fkn-body');
+    const btn = pane.querySelector('[data-nread]');
+    if (!body || !btn || btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Carregando matéria…';
+    let r;
+    try { r = await forkApi().newsArticle(item.id); } catch (e) { r = { ok: false, error: 'Não foi possível carregar a matéria.' }; console.warn('[fork:console-news] matéria:', e && e.message); }
+    if (!st || pane.dataset.itemId !== String(item.id)) return;
+    if (r && r.ok) {
+      body.innerHTML = articleHtml(r);
+      btn.remove();
+      pane.scrollTop = 0;
+      if (st.engine) st.engine.focus(body, 'restore');
+      return;
+    }
+    btn.disabled = false;
+    btn.textContent = 'Tentar de novo';
+    let msg = pane.querySelector('.fkn-read-err');
+    if (!msg) { msg = root.document.createElement('p'); msg.className = 'fkn-read-err'; msg.setAttribute('role', 'status'); pane.querySelector('.fkn-detail-actions').before(msg); }
+    msg.textContent = `${(r && r.error) || 'Não foi possível ler a matéria.'} Use "Abrir no navegador" para ler no site.`;
   }
 
   function renderDetail(index) {
@@ -118,7 +164,10 @@
     if (!pane) return;
     const item = safeIdx >= 0 ? list[safeIdx] : null;
     pane.innerHTML = detailHtml(item);
+    pane.dataset.itemId = item ? String(item.id || '') : '';
     pane.scrollTop = 0;
+    const readBtn = pane.querySelector('[data-nread]');
+    if (readBtn && item) readBtn.addEventListener('click', () => readArticle(item, pane));
 
     const openBtn = pane.querySelector('[data-nopen]');
     if (openBtn && item && item.url) {

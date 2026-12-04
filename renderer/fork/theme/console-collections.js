@@ -53,11 +53,13 @@
     return { map: st.gameMap, list: st.gameList };
   }
 
+  // [FORK] CONSOLE-AJUSTES 4: capa do tile sem ícone do .exe e sem fundo escolhido (default-covers.js)
+  const coverOf = (g, ctx) => (root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.coverOf(g, ctx) : realArtOf(g));
   function realArtOf(g) {
     if (!g) return '';
     if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.realArtOf) return root.FORK_LAZY_COVERS.realArtOf(g) || '';
     const a = g.art || {}, inf = g.info || {};
-    return a.front || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || a.icon || '';
+    return (a.madeFromIcon ? '' : a.front) || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || ''; // [FORK] ícone do .exe nunca é capa (CONSOLE-AJUSTES 4)
   }
 
   function fmtHours(sec) {
@@ -273,10 +275,10 @@
       const sh = e.shelf;
       const h = fmtHours(stats[g.id] && stats[g.id].totalSec);
       const logo = platLogoOf(sh, g);
-      const cov = realArtOf(g);
+      const cov = coverOf(g);
       return `<button type="button" class="fkl-tile" data-cgi="${i}" data-fx data-fx-group="content" data-fx-id="colgame-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
         data-fx-hints="ok:Abrir jogo;x:Editar coleção;back:Coleções" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
-        <span class="fkl-cover"><span class="fkl-cover-fallback">${esc(g.title)}</span>${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
+        <span class="fkl-cover">${root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span>${(() => { const a = root.FORK_CONSOLE_LIBRARY && root.FORK_CONSOLE_LIBRARY.achFor ? root.FORK_CONSOLE_LIBRARY.achFor(g) : null; return a ? `<span class="fkl-ach-mini${a.earned >= a.total ? ' is-done' : ''}">${ico('trophy')}<span>${a.earned}/${a.total}</span></span>` : ''; })()}</span>
       </button>`;
@@ -298,7 +300,7 @@
       const box = el.querySelector('.fkl-cover');
       if (!box || box.querySelector('.fkl-cover-img')) return;
       const entry = st.detailEntries && st.detailEntries[Number(el.getAttribute('data-cgi'))];
-      const url = entry && entry.game ? st.ctx.getCoverUrl(entry.game) : '';
+      const url = entry && entry.game && entry.game.kind !== 'steam' ? coverOf(entry.game, st.ctx) : ''; // [FORK] PC sem capa: nunca o ícone do .exe
       if (url) box.insertAdjacentHTML('afterbegin', `<img class="fkl-cover-img" src="${esc(url)}" alt="" decoding="async" onerror="this.remove()">`);
     };
     if (st.cvgNeed) {

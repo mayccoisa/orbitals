@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.22.0] · 2026-12-04
+
+### Busca de capas pelo nome do jogo, capas padrão bonitas, opções do jogo no Console e notícias completas
+- **Buscar capa, ícone e fundo pelo nome do jogo:** em **Opções do jogo**, escolha **Buscar capa**, **Buscar ícone** ou **Buscar fundo** e o Orbitals procura imagens na internet (Google, com DuckDuckGo de reserva), mostra uma grade com 20 resultados por vez e salva a que você escolher. Dá para editar o termo da busca antes. Nada é buscado sem você pedir.
+- **Fim das capas feias:** jogo sem capa agora ganha uma de quatro capas padrão do Orbitals (Órbita, Horizonte, Constelação e Eclipse) com o nome do jogo, na grade, no perfil do jogo e na visualização 3D. O ícone do executável nunca mais vira capa.
+- **Opções do jogo no Modo Console:** na página do jogo, o botão **Opções** (ou **X**) traz **Status**, **Renomear**, **Buscar capa**, **Trocar capa**, **Buscar ícone** e **Buscar fundo**. Na Biblioteca, o **A** agora diz **Ver detalhes**. A capa escolhida aparece sem precisar reabrir a tela.
+- **Notícias só em português, inglês e espanhol:** notícias em russo e em outros idiomas deixam de aparecer na aba Notícias.
+- **Ler a matéria completa:** notícias de sites ganharam o botão **Ler matéria completa**, que carrega o texto e as imagens da matéria dentro do Orbitals, só para aquela leitura. Se o site não deixar, aparece **Abrir no navegador**.
+- **Visualização 3D sem borda branca:** a capa da frente na vista 3D da Biblioteca não tem mais o contorno branco em volta.
+- **Entrar na conta:** o link mostrado na tela do **Código do aparelho** agora leva à página certa do site, e o login por **E-mail e senha** funciona sem configuração extra e já sugere o aparelho certo.
+
 ## [1.21.2] · 2026-12-04
 
 ### Favoritos no Console, Guia por Start+Select (3s), status de sincronização nas sessões e barra do topo mais limpa

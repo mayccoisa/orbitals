@@ -22,6 +22,11 @@ const BYTES_PER_ROUND = 300 * 1024 * 1024; // 300 MB per mirror round
 const MAX_PULL_PAGES = 20;
 const FIREBASE_SIGN_IN_URL = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword';
 const VALID_DEVICE_KINDS = ['desktop', 'laptop', 'handheld'];
+// [FORK] public site where the person confirms the device code (the Worker URL serves no pages: /entrar-aparelho there is 404)
+const DEFAULT_SITE_URL = 'https://orbitals.maykcoisa.com.br';
+// [FORK] Firebase Web API key of the Orbitals Hub site. Not a secret: it only identifies the Firebase project and
+// is already public in the site bundle (playnite-hub README, "Login por e-mail"). Without it the e-mail login never worked.
+const DEFAULT_FIREBASE_API_KEY = 'AIzaSyAplKJAg9fliXqZPTrswGcpWM1BuR1pAyo';
 
 const SOURCE_LABELS = {
   steam: 'Steam',
@@ -404,7 +409,7 @@ function createHubSyncManager({
   dataDir,
   currentVersion = '1.2.0',
   autoImportPlaynite = true,
-  firebaseApiKey = '',
+  firebaseApiKey = DEFAULT_FIREBASE_API_KEY,
   getShelves = () => [],
   getCfg = () => ({}),
   getSessions = () => [],
@@ -1131,7 +1136,7 @@ function createHubSyncManager({
     if (!codigo || !espera) throw new Error('O servidor não retornou um código válido.');
     const intervalo = Math.max(2, Math.min(30, Number(parsed.intervalo) || 3));
     const expiraEm = String(parsed.expiraEm || '').slice(0, 40);
-    const baseSite = String(parsed.siteUrl || config.siteUrl || config.hubUrl || '').trim().replace(/\/+$/, '');
+    const baseSite = String(parsed.siteUrl || config.siteUrl || DEFAULT_SITE_URL).trim().replace(/\/+$/, '');
     const enterUrl = baseSite ? `${baseSite}/entrar-aparelho` : '';
     appendOpLog('LOGIN', 'Código do aparelho gerado para vínculo.');
     return { ok: true, codigo, espera, expiraEm, intervalo, enterUrl };
@@ -1215,7 +1220,9 @@ function createHubSyncManager({
 
     pendingEmailLogin = { idToken, info, expiresAt: Date.now() + 10 * 60 * 1000 };
     const aparelhos = Array.isArray(parsed && parsed.aparelhos) ? parsed.aparelhos.slice(0, 32) : [];
-    const parecido = parsed && parsed.parecido ? String(parsed.parecido) : '';
+    // the Worker marks the likely device per item ({ id, parecido: true }); a top-level id is still accepted
+    const marcado = aparelhos.find(a => a && a.parecido === true);
+    const parecido = marcado ? String(marcado.id) : (parsed && typeof parsed.parecido === 'string' ? parsed.parecido : '');
     return { ok: true, needsChoice: true, aparelhos, parecido };
   }
 

@@ -10,6 +10,7 @@ const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 const fsx = require('./util/fsx');
+const { isAllowedNews } = require('./news-lang'); // [FORK] CONSOLE-AJUSTES-PLAN 2a: só pt, en, es
 
 let cacheFile = null;
 let imgDir = null;
@@ -54,13 +55,13 @@ async function readCapped(res, max) {
 }
 
 // https image -> { url: bsfile url, name: file name } (url '' when it can't be fetched safely)
-async function localizeImage(url) {
+async function localizeImage(url, dir = imgDir) { // (dir: the article reader keeps its images apart)
   const u = String(url || '');
   const none = { url: '', name: '' };
-  if (!/^https:\/\//i.test(u) || !imgDir || !fileUrl) return none;
+  if (!/^https:\/\//i.test(u) || !dir || !fileUrl) return none;
   const key = crypto.createHash('sha1').update(u).digest('hex').slice(0, 24);
   for (const ext of Object.values(IMG_TYPES)) {
-    const p = path.join(imgDir, key + ext);
+    const p = path.join(dir, key + ext);
     if (await fsx.exists(p)) return { url: fileUrl(p), name: key + ext };
   }
   try {
@@ -73,8 +74,8 @@ async function localizeImage(url) {
     if (!ext || len > IMG_MAX_BYTES) return none;
     const buf = await readCapped(res, IMG_MAX_BYTES);
     if (!buf || !buf.length) return none;
-    await fsp.mkdir(imgDir, { recursive: true });
-    const out = path.join(imgDir, key + ext);
+    await fsp.mkdir(dir, { recursive: true });
+    const out = path.join(dir, key + ext);
     const tmp = `${out}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
     await fsp.writeFile(tmp, buf);
     await fsp.rename(tmp, out).catch(async e => { await fsp.unlink(tmp).catch(() => {}); if (!(await fsx.exists(out))) throw e; });
@@ -293,11 +294,18 @@ function pickRelevantSteamGames(shelves = [], activityStats = {}, favorites = []
   return candidates.map(x => x.g);
 }
 
+// id -> url of every item the page was given: the reader only opens what the main already listed
+const knownUrls = new Map();
+function remember(items) { for (const it of items || []) if (it && it.id && it.url) knownUrls.set(String(it.id), String(it.url)); if (knownUrls.size > 400) { const keys = [...knownUrls.keys()]; for (const k of keys.slice(0, keys.length - 400)) knownUrls.delete(k); } }
+const urlOf = id => knownUrls.get(String(id)) || '';
+
 async function getNews(opts = {}) {
   const force = !!opts.force;
   const cached = await readCache();
   // (a cache written before images were served locally: remote images would be blocked by the CSP)
   if (cached) for (const it of cached.items) if (it && it.image && !/^bsfile:/i.test(it.image)) it.image = '';
+  if (cached) cached.items = cached.items.filter(isAllowedNews); // (a cache from before the language filter)
+  if (cached) remember(cached.items);
   if (!force && cached && (Date.now() - Number(cached.fetchedAt || 0)) < CACHE_TTL_MS && cached.items.length > 0) {
     return { ok: true, cached: true, fetchedAt: cached.fetchedAt, items: cached.items };
   }
@@ -311,7 +319,7 @@ async function getNews(opts = {}) {
   const seen = new Set();
   const merged = [...gameNews, ...rssNews]
     .filter(x => {
-      if (!x || !x.url || seen.has(x.url)) return false;
+      if (!x || !x.url || seen.has(x.url) || !isAllowedNews(x)) return false;
       seen.add(x.url);
       return true;
     })
@@ -327,6 +335,7 @@ async function getNews(opts = {}) {
     if (loc.name) usedImages.push(loc.name);
   });
 
+  remember(merged);
   if (merged.length > 0) {
     const payload = { fetchedAt: Date.now(), items: merged };
     await writeCache(payload);
@@ -344,6 +353,9 @@ module.exports = {
   init,
   getNews,
   imageDir,
+  urlOf,
+  localizeImage,
+  readCapped,
   parseRssXml,
   stripMarkup,
   formatArticleBody

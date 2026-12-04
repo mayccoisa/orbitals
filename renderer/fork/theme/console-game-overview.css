@@ -55,3 +55,9 @@
 .fkg[data-game-tab="overview"] .fkg-play-hdr { display: none; }
 .fkg-play-hdr { font: inherit; font-size: var(--fkc-label); border: 0; cursor: pointer; min-width: calc(190 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(24 * var(--fkc-u)); border-radius: calc(12 * var(--fkc-u)); }
 .fkg-tab-summary { display: inline-block; font-size: var(--fkc-caption); color: var(--fkc-ink-2); opacity: 0.8; margin: 0; }
+/* [FORK] CONSOLE-AJUSTES-PLAN 4: capa padrão por baixo da capa e da imagem do jogo (a de cima some se quebrar) */
+.fkg-cover-box { position: relative; display: block; overflow: hidden; background: var(--fkc-surface); }
+.fkg-cover-box > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: block; }
+.fkg-media-image { position: relative; }
+.fkg-media-image > img { position: absolute; inset: 0; z-index: 1; }
+.fkg-media-image .fk-defcover-t { display: none; }

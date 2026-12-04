@@ -295,6 +295,10 @@ contextBridge.exposeInMainWorld('boxshelf', {
     platformMetaClearImage: (systemId, slot) => call('fork:platformMeta:clearImage', { systemId: String(systemId || ''), slot: String(slot || 'card') }),
     openPlatformArtDir: () => call('fork:platformMeta:openArtDir'),
     newsGet: o => call('fork:news:get', o || {}),
+    newsArticle: id => call('fork:news:article', { id: String(id || '') }), // [FORK] matéria completa no app
+    imageSearch: (id, term, kind) => call('fork:imgsearch:search', { id: String(id || ''), term: String(term || ''), kind: String(kind || '') }), // [FORK] busca de imagens
+    imageSearchPage: page => call('fork:imgsearch:page', { page: +page || 0 }),
+    imageSearchChoose: id => call('fork:imgsearch:choose', { id: String(id || '') }),
     collectionsList: () => call('fork:collections:list'),
     collectionsSave: o => call('fork:collections:save', o || {}),
     collectionsDelete: id => call('fork:collections:delete', { id: String(id || '') }),

@@ -269,6 +269,7 @@ function computeRoots() {
   if (manualstudio.cacheDir()) roots.push(manualstudio.cacheDir()); // Manual Studio's first-page previews and PDFs (also read by the PDF helper by address)
   if (cfg.steam.path) roots.push(path.join(steamMain || steamRoot(cfg.steam.path) || cfg.steam.path, 'appcache', 'librarycache'), path.join(app.getPath('userData'), 'steam-art')); // Steam's art cache only, not its config files
   roots.push(path.join(app.getPath('userData'), 'steam-art'), path.join(app.getPath('userData'), 'pc-covers'), path.join(app.getPath('userData'), 'pc-cover-cache'), path.join(app.getPath('userData'), 'platform-art'), ...fork.extraRoots()); // [FORK] platform-art + captures + local library roots
+  roots.push(path.join(app.getPath('userData'), 'fork-game-art')); // [FORK] CONSOLE-AJUSTES 4: ícone e fundo da busca de imagens
   return roots.filter(Boolean).map(r => { r = path.resolve(r).toLowerCase(); return r.endsWith(path.sep) ? r : r + path.sep; });
 }
 
@@ -802,7 +803,7 @@ async function buildLibrary() {
   if (steamGiven && !isMainSteam(steamGiven) && steamMain === undefined) { steamMain = null; try { const p = await findSteam(); if (p && steamRoot(p) && isMainSteam(steamRoot(p))) { steamMain = p; log('Steam: the folder set is a library; using Steam\'s own folder for the list of libraries'); } } catch {} }
   if (steamUp && cfg.steam.enabled && cfg.steam.path) {
     // Steam's own cached art first, then anything Boxshelf fetched from the Steam store for games Steam has no cover for
-    pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '' })).map(g => { const l = steamart.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(pccovers.cover(g.id) || g.art.front || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(g.art.hero || l.hero) } }; }); // (beta.5: a cover chosen in the picker wins)
+    pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '' })).map(g => { const l = steamart.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(pccovers.cover(g.id) || g.art.front || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || g.art.hero || l.hero) /* [FORK] fundo escolhido */ } }; }); // (beta.5: a cover chosen in the picker wins)
   }
   // (beta.4) Epic's installs join the PC shelf; Quiver Launcher's apps and games added by hand get the Custom shelf. They
   // are PC games with a source (kind 'steam' keeps every shelf feature); covers come from the Steam app their title
@@ -820,7 +821,7 @@ async function buildLibrary() {
   // (Steam art by title only for Epic's store games: a recomp or a program added by hand often shares its name with an
   // unrelated Steam game, "Quarantine" got a puzzle game's cover; they keep the made-up case)
   const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? steamart.local(sid) : {};
-    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(sid ? { info: steamart.gameInfo(sid) } : {}), art: { front: fileUrl(pccovers.cover(g.id) || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(l.hero), icon: g.icon || undefined } }; };
+    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(sid ? { info: steamart.gameInfo(sid) } : {}), art: { front: fileUrl(pccovers.cover(g.id) || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || l.hero), icon: fileUrl(fork.gameArt(g.id, 'icon')) || g.icon || undefined } }; }; // [FORK] CONSOLE-AJUSTES 4: fundo e ícone escolhidos
   // (beta.10) a game added by hand can be moved to the PC shelf (Settings → Custom games → the game → Shelf); (beta.14) or
   // to any console's shelf (one is made for it if that console has none); an id that isn't a console stays on Custom
   const { toPc, onCustom } = pcgames.placeCustom(shelves, mine, CONSOLES, pcGame);
@@ -842,8 +843,8 @@ async function buildLibrary() {
         ...(sid ? { info: steamart.gameInfo(sid) } : {}),
         art: {
           front: fileUrl(pccovers.cover(g.id) || folderCover || l.front || fork.autoCover(g.id)), // [FORK] auto-art
-          hero: fileUrl(l.hero),
-          icon: fileUrl(ico) || undefined
+          hero: fileUrl(fork.gameArt(g.id, 'hero') || l.hero), // [FORK] CONSOLE-AJUSTES 4: fundo e ícone da busca de imagens
+          icon: fileUrl(fork.gameArt(g.id, 'icon') || ico) || undefined
         }
       });
     }
@@ -3222,6 +3223,8 @@ handle('history:clear', () => { const h = loadHistory(); for (const k of Object.
 // [FORK] ---------- the fork's IPC handlers live in main/fork/index.js ----------
 fork.init({
   getCoverOptions: game => pccovers.options(game), // [FORK] Shared Orbitals cover bank
+  setCoverFile: async (id, file) => { pcGameOf(id); await pccovers.own(id, file); pcCoverChanged(id); }, // [FORK] capa da busca de imagens
+  gameArtChanged: (id, kind) => { const f = fork.gameArt(id, kind); if (f) artBump(f); scanCfg = null; clearTimeout(pcCoverT); pcCoverT = setTimeout(() => { if (alive()) win.webContents.send('library:changed', { gameArt: 1 }); }, 700); }, // [FORK] ícone e fundo da busca de imagens
   cleanArtTitle: cleanLocalArtTitle, // [FORK] auto-art: o mesmo título limpo que a Steam usou
   getAchievements: queryGameAchievements, // [FORK]
   getRaShelfProgress: (systemId, titles) => ra.shelfProgress(systemId, titles), // [FORK]

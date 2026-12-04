@@ -274,6 +274,8 @@ test('hub-sync: short code login links device, saves key, and never leaks secret
     assert.equal(started.ok, true);
     assert.equal(started.codigo, 'ABC-DEF');
     assert.equal(started.intervalo, 3);
+    // the Worker URL serves no pages: the link must point to the public site
+    assert.equal(started.enterUrl, 'https://orbitals.maykcoisa.com.br/entrar-aparelho');
 
     const p1 = await mgr.pollLoginCode({ codigo: started.codigo, espera: started.espera });
     assert.equal(p1.status, 'aguardando');
@@ -316,8 +318,9 @@ test('hub-sync: email/password login handles device choice and never persists or
             return {
               status: 200,
               text: JSON.stringify({
-                aparelhos: [{ id: 'dev-existing', nome: 'ROG Ally X', tipo: 'handheld' }],
-                parecido: 'dev-existing'
+                // same shape as the Worker (vinculoDeAparelho.listarParaVinculo): parecido flagged per item
+                info: { modelo: 'RC72LA' },
+                aparelhos: [{ id: 'dev-pc', nome: 'PC', tipo: 'desktop', parecido: false }, { id: 'dev-existing', nome: 'ROG Ally X', tipo: 'handheld', parecido: true }]
               })
             };
           }
@@ -347,6 +350,26 @@ test('hub-sync: email/password login handles device choice and never persists or
     assert.ok(!cfgRaw.includes('SuperSecretPassword!99'), 'password never saved');
     assert.ok(!logsText.includes('SuperSecretPassword!99'), 'password never logged');
     assert.ok(!cfgRaw.includes('fb-id-token-xyz'), 'Firebase token never saved');
+  } finally { rm(dir); }
+});
+
+test('hub-sync: email login uses the site public Firebase key by default', async () => {
+  const dir = tmp();
+  try {
+    let authUrl = '';
+    const mgr = createHubSyncManager({
+      dataDir: dir,
+      autoImportPlaynite: false,
+      hardwareProbe: async () => ({ tipoSugerido: 'desktop' }),
+      httpClient: async (url) => {
+        if (url.includes('identitytoolkit.googleapis.com')) { authUrl = url; return { status: 400, text: JSON.stringify({ error: { message: 'INVALID_LOGIN_CREDENTIALS' } }) }; }
+        return { status: 404, text: '{}' };
+      }
+    });
+    const res = await mgr.startEmailLogin({ email: 'user@example.com', password: 'x' });
+    assert.equal(res.ok, false);
+    assert.ok(authUrl.includes('key=AIza'), 'Firebase sign-in called with the default public key');
+    assert.equal(mgr.getState().hasFirebaseApiKey, true);
   } finally { rm(dir); }
 });
 

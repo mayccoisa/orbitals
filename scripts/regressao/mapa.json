@@ -828,12 +828,12 @@
       ],
       "espera": [
         {
-          "descricao": "da Loja a seta direita fica na barra e chega em Buscar",
+          "descricao": "da Loja a seta direita fica na barra e chega na primeira ferramenta (Música)",
           "js": "document.querySelector('.fx-focus') && document.querySelector('.fx-focus').getAttribute('data-fx-id')",
-          "igual": "tool-search"
+          "igual": "tool-music"
         }
       ],
-      "observacao": "Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes."
+      "observacao": "Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes. 04/12/2026: desde a 1.21.2 a Busca saiu da barra (abre pelo Y); a primeira ferramenta à direita da Loja passou a ser a Música, o que o caso continua provando é que a seta direita fica na barra."
     },
     {
       "tema": "console",

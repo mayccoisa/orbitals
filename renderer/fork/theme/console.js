@@ -735,8 +735,15 @@
   // A varredura pode terminar depois da primeira montagem da casca.
   function refreshLibrary() {
     if (!rootEl || !engine) return;
-    if (gameOpen()) { libraryDirty = true; return; }
+    // [FORK] CONSOLE-AJUSTES 4: perfil aberto troca a arte na hora; a grade por baixo é redesenhada ao fechar
+    const G = root.FORK_CONSOLE_GAME;
+    if (gameOpen() || (G && G.isOpen && G.isOpen())) {
+      libraryDirty = true;
+      if (G && G.refreshArt) G.refreshArt();
+      return;
+    }
     libraryDirty = false;
+    if (section === 'library' && lib() && lib().isDeep() && lib().refreshGrid) { lib().refreshGrid(); return; }
     if (section !== 'home' && (section !== 'library' || (lib() && lib().isDeep()))) return;
     const focused = engine.focused();
     const id = focused && focused.getAttribute('data-fx-id');
@@ -749,6 +756,7 @@
     if (next) next.scrollTop = top;
   }
 
+  // [FORK] CONSOLE-AJUSTES-PLAN 4: o onerror das capas que a CSP bloqueia é tratado em default-covers.js
   function mount(el, context) {
     lastFootSig = '';
     rootEl = el;
@@ -816,6 +824,7 @@
     STOPS, PROFILE_TABS, ICONS, emptyState, platLogo, glyph, setInputMode, detectPadStyle,
     getInputMode: () => inputMode,
     mount, unmount, handle, openProfile, refreshLibrary,
+    refreshIfDirty: () => { if (libraryDirty) refreshLibrary(); }, // [FORK] CONSOLE-AJUSTES 4: o perfil fechou depois de uma arte nova
     openSearch, openNews, openStore, openDownloads, openMusic, openLibraryPlatform, openSessionSummary,
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
