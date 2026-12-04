@@ -422,7 +422,8 @@ function assembleSessionSummary({
     capturesCount: Number(capturesCount) || 0,
     lastCaptureThumb: lastCaptureThumb || (captureThumbs && captureThumbs[0]) || '',
     captureThumbs: Array.isArray(captureThumbs) ? captureThumbs.slice(0, 3) : [],
-    saveSynced: !!saveSynced
+    saveSynced: !!saveSynced,
+    cloudSync: activity.cloudSyncStatus(rec, { hubLinked: !!(hubSync && hubSync.hasKey && hubSync.hasKey()) })
   };
 }
 
@@ -2075,6 +2076,10 @@ function init(d) {
     onHubDeviceUpdated: info => deviceIdentity.updateFromHub(info),
     onKnownDevices: list => deviceIdentity.upsertKnown(list),
     onCloudSessions: list => activity.mergeCloudSessions(list),
+    onSessionsPushed: ts => {
+      const n = activity.markSessionsSynced(ts);
+      if (n > 0) send('fork:activityChanged', { synced: n });
+    },
     onNewDevices: added => {
       if (!notifications || !Array.isArray(added) || !added.length) return;
       const names = added.map(a => a.name).filter(Boolean).slice(0, 3).join(', ');

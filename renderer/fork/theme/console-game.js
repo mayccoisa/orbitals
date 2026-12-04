@@ -245,17 +245,46 @@
     return st.cache.get(key);
   };
 
+  function isFavorite(game) {
+    const cfg = st && st.ctx && st.ctx.getConfig ? st.ctx.getConfig() : null;
+    const favs = (cfg && cfg.ui && Array.isArray(cfg.ui.favorites)) ? cfg.ui.favorites : [];
+    return !!(game && favs.includes(game.id));
+  }
+
+  function updateFavButton() {
+    if (!st || !st.el) return;
+    const btn = st.el.querySelector('[data-fav]');
+    if (!btn) return;
+    const fav = isFavorite(st.game);
+    btn.classList.toggle('sel', fav);
+    btn.setAttribute('aria-pressed', fav ? 'true' : 'false');
+    btn.setAttribute('data-fx-hints', `ok:${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'};lbrb:Trocar de aba;back:Fechar`);
+    const sp = btn.querySelector('span');
+    if (sp) sp.textContent = fav ? 'Favorito' : 'Favoritar';
+  }
+
+  function toggleFav() {
+    if (!st || !st.game || !st.ctx || !st.ctx.toggleFavorite) return;
+    st.ctx.toggleFavorite(st.game.id);
+    updateFavButton();
+    if (st.ctx.playSfx) st.ctx.playSfx('tick');
+    if (root.FORK_HUB && root.FORK_HUB.onLibraryUpdated) {
+      try { root.FORK_HUB.onLibraryUpdated(); } catch (e) { console.warn('[fork:game] fav refresh:', e && e.message); }
+    }
+  }
+
   function shellHtml() {
     const g = st.game;
+    const fav = isFavorite(g);
     const logo = platLogoOf(st.shelf, st.game);
     const metaParts = [
       platName(st.shelf) ? `<span class="fkg-meta-part">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc(platName(st.shelf))}</span>` : '',
       (g.info || {}).dev ? `<span class="fkg-meta-part">${esc((g.info || {}).dev)}</span>` : '',
       (g.info || {}).year ? `<span class="fkg-meta-part">${ico('calendar')}${esc((g.info || {}).year)}</span>` : ''
     ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
-    const tabs = TABS.map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}" data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;back:Fechar">${ico(t.icon)}<span>${t.label}</span></button>`).join('');
+    const tabs = TABS.map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}" data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;y:Favoritar;back:Fechar">${ico(t.icon)}<span>${t.label}</span></button>`).join('');
     return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
-      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button></header>
+      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts" style="display:flex;align-items:center;gap:10px;flex-shrink:0"><button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'};lbrb:Trocar de aba;back:Fechar">${ico('star')}<span>${fav ? 'Favorito' : 'Favoritar'}</span></button><button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:Jogar;y:Favoritar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button></div></header>
       <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="Seções do jogo">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="lb">LB</span>'}${tabs}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="rb">RB</span>'}</nav></div>
       <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
     </div>`;
@@ -444,6 +473,7 @@
               <span class="fkg-act-date">${ico('calendar')}<span>${esc(fmtDate(start || end) || 'Sessão registrada')}</span></span>
               ${range ? `<span class="fkg-muted fkg-act-range">${esc(range)}</span>` : ''}
               ${s.deviceName ? `<span class="fkg-muted fkg-act-range">${esc(s.deviceName)}</span>` : ''}
+              ${(s.origin === 'cloud' || s.syncedAt) ? '<span class="fkg-muted fkg-act-range" style="color:#a7f3d0">Sincronizada na conta</span>' : ((s.durationSec || 0) >= 300 ? '<span class="fkg-muted fkg-act-range">Aguardando nuvem</span>' : '')}
             </span>
             <span class="fkg-act-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span></button></li>`;
         }).join('');
@@ -541,7 +571,8 @@
     }
     if (act === 'lb' || act === 'rb' || act === 'lt' || act === 'rt') { setTab(cycleTab(st.tab, (act === 'rb' || act === 'rt') ? 1 : -1)); return true; }
     if (act === 'back') { close(); return true; }
-    if (act === 'x' || act === 'y' || act === 'view') return true;
+    if (act === 'y') { toggleFav(); return true; }
+    if (act === 'x' || act === 'view') return true;
     return false;
   }
 
@@ -570,6 +601,7 @@
     if (hero) el.querySelector('.fkg-bg').style.backgroundImage = cssUrl(hero);
     el.addEventListener('click', e => {
       if (e.target && e.target.closest && e.target.closest('[data-play]')) play();
+      else if (e.target && e.target.closest && e.target.closest('[data-fav]')) toggleFav();
     });
     el.querySelectorAll('[data-gtab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-gtab'))));
     mountEl.appendChild(el);

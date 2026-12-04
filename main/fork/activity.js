@@ -140,6 +140,8 @@ function normalizeSession(raw) {
   if (raw.origin === 'cloud') out.origin = 'cloud';
   const remoteId = String(raw.remoteId || '').trim().slice(0, 128);
   if (remoteId) out.remoteId = remoteId;
+  const syncedAt = Number(raw.syncedAt);
+  if (Number.isFinite(syncedAt) && syncedAt > 0) out.syncedAt = Math.round(syncedAt);
   if (summary) out.summary = summary;
   return out;
 }
@@ -344,6 +346,37 @@ function mergeCloudSessions(incoming = []) {
     save();
   }
   return { added, skipped, total: s.sessions.length };
+}
+
+function markSessionsSynced(upToMs = Date.now(), minDurationSec = 300) {
+  const s = load();
+  const limit = Number(upToMs) || Date.now();
+  const minSec = Math.max(0, Number(minDurationSec) || 0);
+  let marked = 0;
+  for (const x of s.sessions) {
+    if (!x || x.origin === 'cloud' || x.syncedAt) continue;
+    if ((x.durationSec || 0) < minSec) continue;
+    if (x.startedAt <= limit) {
+      x.syncedAt = limit;
+      marked++;
+    }
+  }
+  if (marked > 0) save();
+  return marked;
+}
+
+function cloudSyncStatus(session, { hubLinked = false, minDurationSec = 300 } = {}) {
+  if (!session) return { status: 'local', label: 'Apenas local' };
+  if (session.origin === 'cloud' || (Number(session.syncedAt) || 0) > 0) {
+    return { status: 'synced', label: 'Sincronizada na conta' };
+  }
+  if ((Number(session.durationSec) || 0) < minDurationSec) {
+    return { status: 'short', label: 'Apenas local (< 5 min)' };
+  }
+  if (hubLinked) {
+    return { status: 'pending', label: 'Aguardando sincronização' };
+  }
+  return { status: 'local', label: 'Conta não vinculada' };
 }
 
 function updateSessionSummary(gameId, startedAt, summaryPatch) {
@@ -880,6 +913,8 @@ module.exports = {
   onEnd,
   mergeSessions,
   mergeCloudSessions,
+  markSessionsSynced,
+  cloudSyncStatus,
   updateSessionSummary,
   findSession,
   relinkOrphans,

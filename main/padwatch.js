@@ -353,7 +353,7 @@ $mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $
 $tbHid = __TBHIDE__; $coverOn = $false; $everFs = $false; $goneAt = 0; $goneSent = $false
 if ($tbHid) { [XI]::Taskbar($false) | Out-Null }
 function TbBack() { if ($script:tbHid) { [XI]::Taskbar($true) | Out-Null; $script:tbHid = $false } }
-$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $r3Held = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
+$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $r3Held = @(0,0,0,0,0,0); $ssHeld = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
 $seenAt = @(0,0,0,0,0,0); $bootMask = @(0,0,0,0,0,0); $connWait = @(0,0,0,0,0,0); $hkPrev = $false; $hkBoot = $false
 # HID pads (slots 4-5) are read during a game; on the shelf only while the Home menu is open (the shelf reads them itself
 # otherwise, but the menu's buttons come from here: a DualSense or Switch pad couldn't move or close it). $hidLive / $hidMask:
@@ -572,14 +572,17 @@ while ($true) {
       # (every slot waits for its own release after: the same pad in two slots must not open it a second time)
       # [FORK] hold R3 on its own (no Guide button on a ROG Ally / Legion Go: their extra keys aren't XInput); L3+R3 stays the quit combo
       if ($r3Home -gt 0 -and $b -eq 0x0080) { if ($r3Held[$i] -eq 0) { $r3Held[$i] = $ms } elseif ($r3Held[$i] -gt 0 -and $ms - $r3Held[$i] -ge $r3Home) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $r3Held = @(-1,-1,-1,-1,-1,-1) } } }
+      # [FORK] hold Start+Select (0x0030) for 3s to open Guide (ROG Ally fallback when quit combo is not start+back)
+      if ($mask -ne 0x0030 -and ($b -band 0x0030) -eq 0x0030) { if ($ssHeld[$i] -eq 0) { $ssHeld[$i] = $ms } elseif ($ssHeld[$i] -gt 0 -and $ms - $ssHeld[$i] -ge 3000) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $ssHeld = @(-1,-1,-1,-1,-1,-1) } } }
       if ($backHome -and $b -eq 0x0020) { if ($backHeld[$i] -eq 0) { $backHeld[$i] = $ms } elseif ($backHeld[$i] -gt 0 -and $ms - $backHeld[$i] -ge 750) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $backHeld = @(-1,-1,-1,-1,-1,-1) } } }
     }
-    elseif ($backHeld[$i] -gt 0 -or $r3Held[$i] -gt 0) { $backHeld[$i] = 0; $r3Held[$i] = 0 } # menu open / just after a Home: a hold only counts from when it can open the menu
+    elseif ($backHeld[$i] -gt 0 -or $r3Held[$i] -gt 0 -or $ssHeld[$i] -gt 0) { $backHeld[$i] = 0; $r3Held[$i] = 0; $ssHeld[$i] = 0 } # menu open / just after a Home: a hold only counts from when it can open the menu
     # counted only while Back is held alone; reset when it's let go (not just when every button is up, or separate short
     # presses of Back made while holding something else added up to a Home)
     if (-not ($b -band 0x0020) -or ($b -ne 0x0020 -and $backHeld[$i] -gt 0)) { $backHeld[$i] = 0 }
     # (R3 with anything else, L3+R3 included, never counts: and after L3+R3 the hold only starts again once R3 is let go)
     if (-not ($b -band 0x0080)) { $r3Held[$i] = 0 } elseif ($b -ne 0x0080) { $r3Held[$i] = -1 }
+    if (($b -band 0x0030) -ne 0x0030) { $ssHeld[$i] = 0 }
     $prev[$i] = $b
     $mb = $mb -bor $b; $mt = $mt -bor $tapped; if ($g.bLeftTrigger -gt $mlt) { $mlt = [int]$g.bLeftTrigger }; if ($g.bRightTrigger -gt $mrt) { $mrt = [int]$g.bRightTrigger }
     if ([Math]::Abs([int]$g.sThumbLX) -gt [Math]::Abs($mlx)) { $mlx = [int]$g.sThumbLX }; if ([Math]::Abs([int]$g.sThumbLY) -gt [Math]::Abs($mly)) { $mly = [int]$g.sThumbLY }

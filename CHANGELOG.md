@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.21.2] · 2026-12-04
+
+### Favoritos no Console, Guia por Start+Select (3s), status de sincronização nas sessões e barra do topo mais limpa
+- **Favoritar jogos no Modo Console:** novo botão **Favoritar / Favorito** ao lado de **Jogar** na página do jogo + atalho rápido no botão **Y** do controle, atualizando a aba **Favoritos** na hora.
+- **Abrir o Guia segurando Start + Select por 3 segundos:** novo atalho universal (ideal para ROG Ally e portáteis) que funciona tanto **dentro de qualquer jogo** quanto na prateleira do Console/Desktop.
+- **Status de sincronização na conta:** a **Modal de final de sessão** e o **Histórico de atividades** (página do jogo e Perfil) agora mostram se a sessão foi **Sincronizada na conta**, está **Aguardando sincronização** ou ficou **Apenas local (< 5 min)**.
+- **Barra do topo do Modo Console mais limpa:** o botão de **Downloads** foi movido para dentro da **Biblioteca** (última aba, logo após **Repacks**), e a **Busca** agora abre direto pelo botão **Y** (ou `Ctrl+F` / `/`) sem ocupar ícone no topo.
+
 ## [1.21.1] · 2026-12-03
 
 ### Fechamento sem reabrir sozinho, escolha de modo inicial nas Configurações e Jogos Locais muito mais rápido no Console

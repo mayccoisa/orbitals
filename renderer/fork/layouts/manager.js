@@ -1021,6 +1021,8 @@ window.FORK_HUB = (() => {
 
   // ---------- Gamepad Routing (Universal Modal Nav + Active Layout Isolation) ----------
 
+  let startSelectHeldSince = 0; // [FORK] Start (9) + Select (8) segurando por 3s abre o Guia (ROG Ally)
+
   function pad(gp, t) {
     const B = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
     const ax = gp.axes || [];
@@ -1058,8 +1060,20 @@ window.FORK_HUB = (() => {
     if (isGuideBlocked()) {
       padState.h = 0;
       padState.v = 0;
+      startSelectHeldSince = 0;
       padCooldownUntil = Math.max(padCooldownUntil, t + 280);
       return;
+    }
+    // [FORK] Start (9) + Select (8) segurando por 3s abre o Guia no Console e no Desktop
+    if (B(8) && B(9)) {
+      if (startSelectHeldSince === 0) startSelectHeldSince = t;
+      else if (startSelectHeldSince > 0 && t - startSelectHeldSince >= 3000) {
+        startSelectHeldSince = -1;
+        openGuide();
+        return;
+      }
+    } else {
+      startSelectHeldSince = 0;
     }
     if (consoleOwnsInput()) { consolePad(gp, wasDown, cooling, t); return; }
 

@@ -715,8 +715,9 @@ test('Correções v1.9.1: badge de Downloads isolado de Notificações, teclado 
   assert.equal(dlBadge.hidden, true);
 
   const conSrc = read('renderer/fork/theme/console.js');
-  assert.ok(!conSrc.includes('class="fkc-notif-badge" data-fk-steam-dl-badge'), 'botão de Downloads no Console usa classe própria (.fkc-tool-badge)');
-  assert.ok(conSrc.includes('class="fkc-tool-badge fkc-dl-badge" data-fk-steam-dl-badge'));
+  assert.ok(!conSrc.includes('class="fkc-notif-badge" data-fk-steam-dl-badge'), 'notificações e downloads nunca compartilham badge');
+  assert.ok(!conSrc.includes('data-tool="search"'), 'busca fica apenas no botão Y/Ctrl+F, sem ícone no topo');
+  assert.ok(!conSrc.includes('data-tool="downloads"'), 'Downloads movido para aba dentro da Biblioteca');
 
   // 2. Teclado virtual no Guia usa showKeyboard (preload) e callWorker (system-guide)
   const homeSrc = read('renderer/home.js');

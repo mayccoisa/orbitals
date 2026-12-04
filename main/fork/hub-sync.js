@@ -414,6 +414,7 @@ function createHubSyncManager({
   onHubDeviceUpdated = () => {},
   onKnownDevices = () => ({ added: [] }),
   onCloudSessions = () => ({ added: 0, skipped: 0 }),
+  onSessionsPushed = () => {},
   onNewDevices = () => {},
   getHistory = () => ({}),
   isGameRunning = () => false,
@@ -912,6 +913,7 @@ function createHubSyncManager({
 
       // Save hashes ONLY after receiving HTTP 200 on final packet
       writeJsonAtomic(hashesPath, nextHashes);
+      try { onSessionsPushed(Date.now()); } catch (e) { log('[fork:hub] onSessionsPushed failed:', e.message); }
 
       let deviceName = config.deviceName || '';
       try {
@@ -1472,6 +1474,7 @@ function createHubSyncManager({
 
   return {
     getState,
+    hasKey: () => Boolean(config.hubKey && String(config.hubKey).trim()),
     getDeviceName: () => String(config.deviceName || ''),
     saveConfig,
     testConnection,

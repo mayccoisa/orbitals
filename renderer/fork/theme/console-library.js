@@ -82,8 +82,10 @@
   ];
 
   function visibleLibTabs(showRepacks) {
-    return showRepacks ? [...LIB_TABS, { id: 'repacks', label: 'Repacks', icon: 'download' }] : LIB_TABS;
+    const base = showRepacks ? [...LIB_TABS, { id: 'repacks', label: 'Repacks', icon: 'download' }] : [...LIB_TABS];
+    return [...base, { id: 'downloads', label: 'Downloads', icon: 'download' }];
   }
+  const downloadsMod = () => root.FORK_STEAM_DOWNLOADS || null;
 
   const GRID_SORTS = [
     { id: 'name', label: 'Nome (A–Z)' },
@@ -417,6 +419,7 @@
     if (!st) return 'spines';
     if (st.view === 'collections') return 'collections';
     if (st.view === 'repacks') return 'repacks';
+    if (st.view === 'downloads') return 'downloads';
     if (st.view === 'favorites') return 'favorites';
     if (st.view === 'grid' && st.platId === 'all') return 'all';
     return 'spines';
@@ -424,9 +427,19 @@
 
   function setLibTab(tabId) {
     if (!st) return;
+    if (tabId !== 'downloads' && st.view === 'downloads' && downloadsMod() && downloadsMod().unmount) {
+      downloadsMod().unmount();
+    }
     if (tabId !== 'collections' && colsMod() && colsMod().isDeep()) {
       st.view = 'spines';
       colsMod().backToOverview();
+    }
+    if (tabId === 'downloads') {
+      st.view = 'downloads';
+      st.platId = '';
+      render();
+      if (st.engine) st.engine.enterGroup('content');
+      return;
     }
     if (tabId === 'repacks' && st.repacksVisible && repackMod()) {
       ensureRepackSetup();
@@ -482,6 +495,14 @@
       if (st.vg) { st.vg.destroy(); st.vg = null; }
       wrap.innerHTML = repackMod().renderHtml(tabsBar);
       repackMod().bind(wrap);
+    } else if (st.view === 'downloads') {
+      if (st.io) { st.io.disconnect(); st.io = null; }
+      if (st.vg) { st.vg.destroy(); st.vg = null; }
+      wrap.innerHTML = tabsBar + '<div class="fkl-dl-host"></div>';
+      const dlHost = wrap.querySelector('.fkl-dl-host');
+      if (dlHost && downloadsMod() && downloadsMod().mount) {
+        downloadsMod().mount(dlHost, { engine: st.engine, consoleMode: true, tab: st.dlTab });
+      }
     } else if (st.view === 'favorites') {
       wrap.innerHTML = tabsBar + gridHtml({ id: 'favorites', games: [] }, true);
       watchCovers();
@@ -531,7 +552,7 @@
         }
       }
     }));
-    wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections' || st.view === 'repacks');
+    wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections' || st.view === 'repacks' || st.view === 'downloads');
     if (L3()) L3().paint(st);
   }
 
@@ -734,6 +755,7 @@
     if (st.unsubRepack) { st.unsubRepack(); st.unsubRepack = null; }
     if (colsMod()) colsMod().unmount();
     if (st.repackReady && repackMod()) repackMod().unmount();
+    if (st.view === 'downloads' && downloadsMod() && downloadsMod().unmount) downloadsMod().unmount();
     st.token = null;
     if (st.host) st.host.innerHTML = '';
     st = null;
@@ -765,6 +787,17 @@
         return true;
       }
       return repackMod().handleAction(act);
+    }
+    if (st.view === 'downloads' && downloadsMod()) {
+      const f = st.engine && st.engine.focused();
+      if (act === 'ok' && f && f.hasAttribute('data-ltab')) {
+        setLibTab(f.getAttribute('data-ltab'));
+        return true;
+      }
+      if (act === 'back') return 'bar';
+      const r = downloadsMod().handleAction ? downloadsMod().handleAction(act, st.engine) : false;
+      if (r === 'bar') return 'bar';
+      if (r) return true;
     }
     if (L3() && L3().handle(st, act)) return true;
     if (act === 'x' && (st.view === 'grid' || st.view === 'favorites')) {
@@ -798,6 +831,11 @@
       st.view = 'collections';
       st.platId = '';
       colsMod().openCollection(id);
+    },
+    openDownloads: req => {
+      if (!st) return;
+      st.dlTab = req && req.tab;
+      setLibTab('downloads');
     },
     // Y na Biblioteca (console.js): false quando não cabe aqui, e o Y busca como em todo lugar
     toggle3d: () => {

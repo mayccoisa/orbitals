@@ -274,6 +274,7 @@
                 ${sessionsCount > 0 ? `<span class="fkc-session-chip">${MINI_ICONS.clock}<span>Sessão #${sessionsCount}</span></span>` : ''}
                 ${whenText ? `<span class="fkc-session-chip">${calIcon() || MINI_ICONS.clock}<span>${esc(whenText)}</span></span>` : ''}
                 ${d.deviceName ? `<span class="fkc-session-chip fkc-session-device"><span>Jogado em ${esc(d.deviceName)}</span></span>` : ''}
+                ${d.cloudSync && d.cloudSync.label ? `<span class="fkc-session-chip" style="${d.cloudSync.status === 'synced' ? 'border-color:rgba(52,211,153,0.45);color:#a7f3d0' : ''}"><span>${esc(d.cloudSync.label)}</span></span>` : ''}
                 ${d.saveSynced ? `<span class="fkc-session-save">${MINI_ICONS.save}<span>Save sincronizado</span></span>` : ''}
               </div>
             </div>
