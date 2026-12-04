@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.21.0] · 2026-12-03
+
+### Entrar na conta pelo app, sincronização entre aparelhos, atalho na Área de Trabalho e correção das notificações
+- **Entrar na conta sem colar chave:** em **Configurações → Nuvem (Hub Cloud)** agora existe o botão **Entrar na conta**, com login por **Código do aparelho** (padrão, ideal para controle/TV) e opção de **E-mail e senha** (a senha nunca é salva nem gravada em log).
+- **Sincronização de sessões nos dois sentidos:** além de enviar suas jogatinas para a nuvem, o Orbitals agora também baixa automaticamente as sessões jogadas nos seus outros aparelhos (como PC e ROG Ally) na abertura, 15 segundos após fechar um jogo e pelo botão **Sincronizar Agora** — somando as horas sem nunca duplicar nem reenviar sessões de outro aparelho.
+- **Notificações flutuantes com título e descrição reais:** corrigido o bug em que avisos do sistema apareciam na tela apenas como *"Orbitals · Notificação"* sem texto. Agora cada toast mostra o título e a mensagem completos.
+- **Pacote oficial como OrbitalsGame:** o download portátil do Windows agora extrai a pasta **`OrbitalsGame/`** e o executável **`OrbitalsGame.exe`** (no lugar do nome antigo `MeuHub`).
+- **Atalho automático na Área de Trabalho:** na primeira abertura da versão portátil no Windows, o Orbitals cria o atalho **Orbitals Game** na Área de Trabalho automaticamente (uma única vez — se você apagar depois, ele não recria).
+
 ## [1.20.1] · 2026-12-03
 
 ### Nova tela de Configurações no Desktop, Jogos Locais em tela inteira, modal de atualização renovada e correções de controle e música
