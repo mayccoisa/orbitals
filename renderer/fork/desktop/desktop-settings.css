@@ -406,3 +406,70 @@
   background: rgba(16, 185, 129, 0.14);
   border: 1px solid rgba(52, 211, 153, 0.3);
 }
+
+/* ---------- Desktop repaginado, fatia 3: paleta creme da casca ----------
+   Sobrescreve as cores acima com os tokens do rascunho (tela 6). Sem cor de destaque:
+   estado por fundo e cor de texto; segmentado Console/Desktop; switch creme. */
+.fkds-wrap {
+  --fkds-ink: #f3efe8;
+  --fkds-ink2: #b9b4ab;
+  --fkds-ink3: #7f7b74;
+  --fkds-on-ink: #14151a;
+  --fkds-card: #16181d;
+  --fkds-card2: #1c1f25;
+  --fkds-hov: #22252c;
+  --fkds-line: rgba(243, 239, 232, 0.08);
+  color: var(--fkds-ink2);
+}
+.fkds-wrap .fkds-page-title,
+.fkds-wrap .fkds-sec-head h2,
+.fkds-wrap .fkds-row-title,
+.fkds-wrap .fkds-cl-ver,
+.fkds-wrap .fkds-cl-head { color: var(--fkds-ink); }
+.fkds-wrap .fkds-sec-desc,
+.fkds-wrap .fkds-row-sub,
+.fkds-wrap .fkds-cl-right,
+.fkds-wrap .fkds-cl-body li { color: var(--fkds-ink2); }
+
+.fkds-wrap .fkds-nav-btn { color: var(--fkds-ink2); }
+.fkds-wrap .fkds-nav-btn svg { display: none; }
+.fkds-wrap .fkds-nav-btn:hover { background: var(--fkds-card); color: var(--fkds-ink); }
+.fkds-wrap .fkds-nav-btn.active { background: var(--fkds-ink); color: var(--fkds-on-ink); font-weight: 500; }
+
+.fkds-wrap .fkds-card { background: var(--fkds-card); border-color: var(--fkds-line); }
+.fkds-wrap .fkds-row + .fkds-row,
+.fkds-wrap .fkds-dashed-row,
+.fkds-wrap .fkds-cl-item + .fkds-cl-item { border-top-color: var(--fkds-line); }
+
+.fkds-wrap .fkds-btn { background: var(--fkds-card2); border-color: transparent; color: var(--fkds-ink); gap: 8px; }
+.fkds-wrap .fkds-btn:hover:not(:disabled) { background: var(--fkds-hov); border-color: transparent; }
+.fkds-wrap .fkds-btn.primary { background: var(--fkds-ink); border-color: var(--fkds-ink); color: var(--fkds-on-ink); }
+.fkds-wrap .fkds-btn.primary:hover:not(:disabled) { background: #fff; border-color: #fff; }
+.fkds-wrap .fkds-dashed-btn { color: var(--fkds-ink2); }
+.fkds-wrap .fkds-dashed-btn:hover { border-color: rgba(243, 239, 232, 0.32); color: var(--fkds-ink); }
+
+/* controle segmentado: um trilho escuro e o item ativo em creme */
+.fkds-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #0d0e11; }
+.fkds-seg-btn {
+  appearance: none; border: 0; min-height: 32px; padding: 0 14px; border-radius: 8px;
+  background: transparent; color: var(--fkds-ink2); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer;
+  transition-property: background-color, color; transition-duration: .14s;
+}
+.fkds-seg-btn:hover:not(.active) { color: var(--fkds-ink); }
+.fkds-seg-btn.active { background: var(--fkds-ink); color: var(--fkds-on-ink); }
+
+.fkds-wrap .fkds-switch { background: #2a2d33; }
+.fkds-wrap .fkds-switch::after { background: var(--fkds-ink2); }
+.fkds-wrap .fkds-switch[aria-checked="true"] { background: var(--fkds-ink); }
+.fkds-wrap .fkds-switch[aria-checked="true"]::after { background: var(--fkds-on-ink); }
+
+.fkds-wrap .fkds-pill.latest,
+.fkds-wrap .fkds-pill.installed { background: var(--fkds-card2); border-color: transparent; color: var(--fkds-ink); }
+.fkds-wrap .fkds-cl-body h4 { color: var(--fkds-ink); }
+
+.fkds-wrap .fkds-nav-btn:focus-visible,
+.fkds-wrap .fkds-btn:focus-visible,
+.fkds-wrap .fkds-dashed-btn:focus-visible,
+.fkds-wrap .fkds-switch:focus-visible,
+.fkds-wrap .fkds-cl-head:focus-visible,
+.fkds-seg-btn:focus-visible { outline: 2px solid #f3efe8; outline-offset: 2px; }

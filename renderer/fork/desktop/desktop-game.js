@@ -145,7 +145,7 @@
             ${checks.map(c => `
               <li class="${c.ok ? 'ok' : 'miss'}">
                 <div><b>${esc(c.label)}</b><small>${esc(c.sub)}</small></div>
-                <span class="fkd-check" aria-label="${c.ok ? 'Pronto' : c.pending ? 'Verificando' : 'Pendente'}">${c.ok ? ICONS.check : ICONS.dash}</span>
+                <span class="fkd-check">${c.ok ? 'Tenho' : c.pending ? 'Verificando' : 'Falta'}</span>
               </li>`).join('')}
           </ul>
         </section>

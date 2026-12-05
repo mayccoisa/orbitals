@@ -18,7 +18,8 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     accounts: ico('<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
     changelog: ico('<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h4"/>'),
     about: ico('<circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/>'),
-    chev: ico('<polyline points="6 9 12 15 18 9"/>')
+    chev: ico('<polyline points="6 9 12 15 18 9"/>'),
+    tv: ico('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')
   };
 
   const SECTIONS = [
@@ -110,9 +111,11 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               <div class="fkds-row-title">Abrir o Orbitals em</div>
               <div class="fkds-row-sub">Define se o aplicativo abre em <b>Modo Console</b> (tela cheia para controle) ou <b>Modo Desktop</b> (janela para mouse e teclado).</div>
             </div>
-            <div class="fkds-row-acts" style="gap:6px">
-              <button type="button" class="fkds-btn${startMode === 'console' ? ' primary' : ''}" data-ds-startmode="console">Modo Console</button>
-              <button type="button" class="fkds-btn${startMode === 'desktop' ? ' primary' : ''}" data-ds-startmode="desktop">Modo Desktop</button>
+            <div class="fkds-row-acts">
+              <div class="fkds-seg" role="group" aria-label="Abrir o Orbitals em">
+                <button type="button" class="fkds-seg-btn${startMode === 'console' ? ' active' : ''}" aria-pressed="${startMode === 'console'}" data-ds-startmode="console">Console</button>
+                <button type="button" class="fkds-seg-btn${startMode === 'desktop' ? ' active' : ''}" aria-pressed="${startMode === 'desktop'}" data-ds-startmode="desktop">Desktop</button>
+              </div>
             </div>
           </div>
           <div class="fkds-row">
@@ -121,7 +124,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               <div class="fkds-row-sub">Alterna a interface para navegação em tela cheia 100% pelo controle.</div>
             </div>
             <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn primary" data-ds-act="enterConsole">Abrir Modo Console</button>
+              <button type="button" class="fkds-btn" data-ds-act="enterConsole">${ICONS.tv}Abrir Modo Console</button>
             </div>
           </div>
           <div class="fkds-row">
