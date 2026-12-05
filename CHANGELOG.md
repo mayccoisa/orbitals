@@ -10,6 +10,9 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Aviso quando um amigo entra:** um aviso aparece quando um amigo fica online ou começa a jogar, também por cima do jogo.
 - **Avisos de amigos em Notificações:** cada aviso liga e desliga, e dá para avisar só dos amigos favoritos.
 - **Chave da Steam em um passo:** sem a chave da Web API, o card da lista leva direto ao campo onde ela se digita.
+- **Como funciona nas novidades:** ao abrir um tópico das novidades da versão, aparece um print mostrando a função.
+- **Fechar Orbitals de verdade:** no Modo Console, fechar o Orbitals leva ao Windows e o app não abre sozinho de novo.
+- **Só Orbitals na tela:** a abertura não pisca mais o nome antigo do app, e os textos que ainda o usavam agora dizem Orbitals Game.
 
 ## [1.23.0] · 2026-12-05
 
