@@ -165,7 +165,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       <div class="fk-modal narrow" role="dialog" aria-modal="true">
         <div class="fk-modal-head">
           <div>
-            <div style="font-size:11.5px;color:#2dd4bf;font-weight:800;text-transform:uppercase;letter-spacing:.08em">${esc(item.gameTitle || item.source)}</div>
+            <div style="font-size:11.5px;color:#b9b4ab;font-weight:500">${esc(item.gameTitle || item.source)}</div>
             <h2 style="margin-top:4px">${esc(item.title)}</h2>
           </div>
           <button type="button" class="fk-btn" data-nr="close">Fechar</button>
@@ -257,7 +257,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ` : ''}
           <button type="button" class="rc-nav-item" data-nav="guide">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
-            <span>Guia Rápido (Home)</span>
+            <span>Guia rápido</span>
           </button>
           <button type="button" class="rc-nav-item" data-nav="console">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
@@ -283,10 +283,10 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const cov = coverOf(g);
     const logo = g.info && g.info.logo;
     const kicker = h.st.lastMs
-      ? `VOLTAR A JOGAR · ${h.sysName.toUpperCase()}`
+      ? `Voltar a jogar · ${h.sysName}`
       : h.isFav
-        ? `FAVORITO · ${h.sysName.toUpperCase()}`
-        : `EM DESTAQUE · ${h.sysName.toUpperCase()}`;
+        ? `Favorito · ${h.sysName}`
+        : `Em destaque · ${h.sysName}`;
     const playLineHtml = h.st.totalSec
       ? `<span>${esc(fmt(h.st.totalSec))} jogados</span><span>·</span><span>${h.st.sessions} ${h.st.sessions === 1 ? 'sessão' : 'sessões'}</span>${h.st.lastMs ? `<span>·</span><span class="rc-meta-last" title="Última vez: ${esc(fmtRel(h.st.lastMs))}">${ICON_LAST_PLAYED}<span>${esc(fmtRel(h.st.lastMs))}</span></span>` : ''}`
       : `<span>${esc(h.sysName)}${g.info && g.info.release ? ' · ' + esc(String(g.info.release).slice(0, 4)) : ''}</span>`;
@@ -310,7 +310,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           <div class="rc-hero-sub">${playLineHtml}</div>
           <p class="rc-hero-desc">${esc((g.info && g.info.overview) || `Pronto para jogar no ${h.sysName} diretamente do seu Hub.`)}</p>
           <div class="rc-hero-actions">
-            <button type="button" class="rc-cta-primary" data-hact="details">Ver Perfil do Jogo</button>
+            <button type="button" class="rc-cta-primary" data-hact="details">Ver página do jogo</button>
           </div>
         </div>
 
@@ -601,22 +601,28 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const ICO_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 
     return `
-      <div class="rc-row-head" style="flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <button type="button" class="fk-back" data-rcback="platforms" aria-label="Voltar para Plataformas" title="Voltar para Plataformas (Esc)">${ICO_BACK}<span>Voltar</span></button>
-          <div class="rc-lib-head-brand">
-            ${activeLogo ? `<img class="rc-lib-head-logo" src="${esc(activeLogo)}" alt="" onerror="this.remove()">` : ''}
-            <div>
-              <h2 style="font-size:24px;margin:0">${esc(activeTitle)}</h2>
-              <div style="font-size:12.5px;color:#94a3b8;margin-top:2px;font-variant-numeric:tabular-nums">${esc(countLabel)}</div>
-            </div>
+      <div class="rcd-lib-top">
+        <button type="button" class="fk-back" data-rcback="platforms" aria-label="Voltar para Plataformas" title="Voltar para Plataformas (Esc)">${ICO_BACK}<span>Voltar</span></button>
+      </div>
+      <div class="rcd-head rcd-lib-head">
+        <div class="rc-lib-head-brand">
+          ${activePlat && PLAT_LOGO_MAP[platKeyOf(activePlat)] && activeLogo ? `<span class="rcd-lib-mark" style="--logo:url('${esc(absUrl(activeLogo))}')" aria-hidden="true"></span>` : ''}
+          <div>
+            <h1 class="rcd-title">${esc(activeTitle)}</h1>
+            <p class="rcd-sub" style="font-variant-numeric:tabular-nums">${esc(countLabel)}</p>
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input class="fk-search" id="rcLibSearch" type="search" placeholder="${esc(isAll ? 'Buscar em toda biblioteca…' : `Buscar em ${activeTitle}…`)}" value="${esc(state.libSearch)}">
-          ${[['az', 'A–Z'], ['played', 'Mais jogados'], ['recent', 'Recentes']].map(([k, l]) =>
-            `<button type="button" class="fk-sort-pill ${state.libSort === k ? 'active' : ''}" data-lsort="${k}">${l}</button>`
+        <span class="rcd-sp"></span>
+        <label class="rcd-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input class="fk-search" id="rcLibSearch" type="search" aria-label="${esc(isAll ? 'Buscar na biblioteca' : `Buscar em ${activeTitle}`)}" placeholder="${esc(isAll ? 'Buscar na biblioteca' : `Buscar em ${activeTitle}`)}" value="${esc(state.libSearch)}">
+        </label>
+        <div class="rcd-seg" role="group" aria-label="Ordenar jogos">
+          ${[['az', 'A a Z'], ['played', 'Mais jogados'], ['recent', 'Recentes']].map(([k, l]) =>
+            `<button type="button" class="fk-sort-pill ${state.libSort === k ? 'active' : ''}" data-lsort="${k}" aria-pressed="${state.libSort === k}">${l}</button>`
           ).join('')}
+        </div>
+        <div class="rcd-ic-row">
           ${state.libFilterSys === 'steam' ? `
             <button type="button" class="fk-ico-btn${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh"${steamBusy ? ' disabled' : ''} title="Atualizar jogos da Steam" aria-label="Atualizar jogos da Steam">${ICO_REFRESH}</button>
             <button type="button" class="fk-ico-btn" data-steam-act="downloads" title="Downloads Steam" aria-label="Downloads Steam">${ICO_DOWNLOAD}</button>
@@ -629,13 +635,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       </div>
 
       ${isAll ? `
-        <div style="display:flex;gap:7px;flex-wrap:wrap">
-          <button type="button" class="fk-sort-pill active" data-lsys="all">Todas (${all.length})</button>
-          ${shelves.map(s => `<button type="button" class="fk-sort-pill" data-lsys="${esc(s.id)}">${esc((meta[s.id] && meta[s.id].short) || s.name)} (${s.games.length})</button>`).join('')}
+        <div class="rcd-chips" role="group" aria-label="Filtrar por plataforma">
+          <button type="button" class="fk-sort-pill rcd-chip active" data-lsys="all" aria-pressed="true">Todas <span class="rcd-chip-n">${all.length}</span></button>
+          ${shelves.map(s => `<button type="button" class="fk-sort-pill rcd-chip" data-lsys="${esc(s.id)}" aria-pressed="false">${esc((meta[s.id] && meta[s.id].short) || s.name)} <span class="rcd-chip-n">${s.games.length}</span></button>`).join('')}
         </div>
       ` : ''}
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));grid-auto-rows:max-content;gap:16px">
+      <div class="rcd-lib-grid">
         ${list.slice(0, 240).map(x => {
           const st = stats[x.g.id];
           const logo = platLogoOf(x.platId || x.sh.id, x.g);
@@ -661,21 +667,22 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function renderNewsTab() {
     const filtered = newsCache.items.filter(n => state.newsFilter === 'all' || n.kind === state.newsFilter);
     return `
-      <div class="rc-row-head" style="flex-wrap:wrap">
+      <div class="rcd-head">
         <div>
-          <h2 style="font-size:24px;margin:0">Notícias & Atualizações</h2>
-          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">Notícias oficiais dos seus jogos (Steam) + portais de games</div>
+          <h1 class="rcd-title">Notícias</h1>
+          <p class="rcd-sub">${filtered.length} ${filtered.length === 1 ? 'notícia' : 'notícias'}${(srcs => srcs.length ? ' · ' + esc(srcs.slice(0, 3).join(', ')) : '')([...new Set(filtered.map(n => n.source).filter(Boolean))])}</p>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          ${[['all', 'Todas'], ['game', 'Meus Jogos (Steam)'], ['rss', 'Portais Gamer']].map(([k, l]) =>
-            `<button type="button" class="fk-sort-pill ${state.newsFilter === k ? 'active' : ''}" data-nfilt="${k}">${l}</button>`
+        <span class="rcd-sp"></span>
+        <div class="rcd-seg" role="group" aria-label="Filtrar notícias">
+          ${[['all', 'Todas'], ['game', 'Meus jogos (Steam)'], ['rss', 'Portais de games']].map(([k, l]) =>
+            `<button type="button" class="fk-sort-pill ${state.newsFilter === k ? 'active' : ''}" data-nfilt="${k}" aria-pressed="${state.newsFilter === k}">${l}</button>`
           ).join('')}
-          <button type="button" class="rc-cta-primary" style="padding:8px 14px;font-size:12.5px" data-news-refresh="1">Atualizar agora</button>
         </div>
+        <button type="button" class="rcd-btn" data-news-refresh="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Atualizar</button>
       </div>
 
       ${filtered.length ? `
-        <div class="rc-news-grid">
+        <div class="rc-news-grid rcd-news" style="--rcd-news-n:${filtered.length}">
           ${filtered.map(n => {
             const idx = newsCache.items.indexOf(n);
             return `
@@ -718,7 +725,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           <div class="rc-sv-card">
             <div class="rc-sv-head">
               <div>
-                <div style="font-size:16px;font-weight:800;color:#f8fafc">${esc(e.title)} ${e.autoDetected ? '<span class="rc-nav-badge" style="margin-left:6px">Auto-detectado</span>' : ''}</div>
+                <div style="font-size:16px;font-weight:600;color:#f8fafc">${esc(e.title)} ${e.autoDetected ? '<span class="rc-nav-badge" style="margin-left:6px">Auto-detectado</span>' : ''}</div>
                 <div class="rc-sv-path">${esc(e.savePath)}</div>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -753,7 +760,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <div class="rc-sv-card">
               <div class="rc-sv-head">
                 <div>
-                  <div style="font-size:15px;font-weight:800;color:#f8fafc">${esc(e.title)} <span class="rc-nav-badge" style="margin-left:6px">RecompLauncher</span></div>
+                  <div style="font-size:15px;font-weight:600;color:#f8fafc">${esc(e.title)} <span class="rc-nav-badge" style="margin-left:6px">RecompLauncher</span></div>
                   <div class="rc-sv-path">${esc(e.backupDir)}</div>
                 </div>
                 <button type="button" class="fk-btn small" data-sv-open="${esc(e.backupDir)}">Abrir backups</button>

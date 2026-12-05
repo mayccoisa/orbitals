@@ -867,11 +867,11 @@ test('Home (Voltar a jogar): never duplicates games from virtual "all" (TODOS) s
   assert.equal(goldenEyeOccurrences, 1, '007 - GoldenEye appears exactly once in Voltar a jogar');
   assert.equal(dressmakerOccurrences, 1, 'Dressmaker appears exactly once in Voltar a jogar');
 
-  // 3. Hero banner only offers "Ver Perfil do Jogo" (no direct play misclick, no Memory Card or Fixar clutter)
+  // 3. Hero banner only offers "Ver página do jogo" (no direct play misclick, no Memory Card or Fixar clutter)
   assert.equal(renderedHtml.includes('data-hact="play"'), false, 'No direct Play CTA on Home Hero');
   assert.equal(renderedHtml.includes('data-hact="save"'), false, 'Memory Card action moved exclusively inside Perfil do Jogo');
   assert.equal(renderedHtml.includes('data-hact="fav"'), false, 'Favorite action moved exclusively inside Perfil do Jogo');
-  assert.equal(renderedHtml.includes('Ver Perfil do Jogo'), true, 'Single clean CTA opens Perfil do Jogo');
+  assert.equal(renderedHtml.includes('Ver página do jogo'), true, 'Single clean CTA opens Perfil do Jogo');
   assert.equal(launchedCount, 0);
   assert.equal(detailsOpenedFor, '');
 });
