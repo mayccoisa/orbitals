@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
   onUpdateState: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('update:state', h); return () => ipcRenderer.removeListener('update:state', h); },
   // (beta.14) the safety copy made before the last update ({ safety: { version, at, files } | null, problems }) and its Undo (restarts)
   keepInfo: () => call('keep:info'), keepUndo: () => call('keep:undo'),
-  // (beta.14) first run: another Boxshelf's setup on this PC ({ version, dataDir, lastRun } | null), its extras' size, copy it (restarts) or not
+  // (beta.14) first run: another Orbitals Game's setup on this PC ({ version, dataDir, lastRun } | null), its extras' size, copy it (restarts) or not
   bringFind: () => call('bring:find'), bringSize: () => call('bring:size'), bringCopy: extras => call('bring:copy', { extras: !!extras }), bringSkip: () => call('bring:skip'), bringChoose: () => call('bring:choose'),
   onBringProgress: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('bring:progress', h); return () => ipcRenderer.removeListener('bring:progress', h); },
   restoreEmuSettings: () => call('emucfg:restore'),
@@ -180,12 +180,12 @@ contextBridge.exposeInMainWorld('boxshelf', {
   onPreviewYt: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('preview:yt', h); return () => ipcRenderer.removeListener('preview:yt', h); },
   // (beta.8) console trailers: a clip became ready; the helper's status, download and progress; clearing the clips
   onPreviewClip: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('preview:clip', h); return () => ipcRenderer.removeListener('preview:clip', h); },
-  // (beta.12, Linux Game Mode) Boxshelf's own file / folder browser instead of the desktop's dialog (renderer/picker.js)
+  // (beta.12, Linux Game Mode) Orbitals Game's own file / folder browser instead of the desktop's dialog (renderer/picker.js)
   onPickOpen: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('pick:open', h); return () => ipcRenderer.removeListener('pick:open', h); },
   pickDone: (id, p) => ipcRenderer.send('pick:done', { id: +id || 0, path: p ? String(p) : '' }),
   fsList: (dir, o) => call('fs:list', { dir: String(dir || ''), folder: !!(o && o.folder), exts: o && Array.isArray(o.exts) ? o.exts.map(String).slice(0, 40) : [] }), fsPlaces: () => call('fs:places'),
   onNotice: (fn) => { const h = (_e, d) => fn(String(d || '')); ipcRenderer.on('app:notice', h); return () => ipcRenderer.removeListener('app:notice', h); }, /* (beta.12) a message from main for the screen (Linux: Power refused) */
-  // (beta.8) Steam Deck: where Boxshelf runs ({ deck, steam, gameMode, canAdd, inSteam }) and Add Boxshelf to Steam
+  // (beta.8) Steam Deck: where Orbitals Game runs ({ deck, steam, gameMode, canAdd, inSteam }) and Add Orbitals Game to Steam
   deckInfo: () => call('deck:info'), addToSteam: (closeSteam) => call('deck:addToSteam', { closeSteam: !!closeSteam }),
   clipStatus: () => call('ytclip:status'), clipHelper: () => call('ytclip:helper'), clipClear: () => call('ytclip:clear'),
   onClipProgress: (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on('ytclip:progress', h); return () => ipcRenderer.removeListener('ytclip:progress', h); },

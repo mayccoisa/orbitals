@@ -87,11 +87,11 @@
       skip: () => !hasArt(), cardAt: 'bottomLeft',
       enter: async () => { await toShelf(); T().artStudio(); await until(() => settingsOn() && !!document.querySelector('#bss .bsa-parts'), 4000); await until(() => document.querySelectorAll('#bss .bsa-card').length > 0, 2500); }, target: artTop,
       keys: [[{ pad: ['←', '→'], kbd: ['←', '→'] }, 'Front, back, spine, disc'], [{ pad: ['x'], kbd: ['Enter'] }, 'Use this version'], [{ pad: ['o'], kbd: ['Esc'] }, 'Back to the shelf']] },
-    { k: 'Adding games', t: 'Add more games', p: 'Consoles: point Boxshelf at a games folder. PC games and Custom games: add anything else, one at a time or a whole folder.',
+    { k: 'Adding games', t: 'Add more games', p: 'Consoles: point Orbitals Game at a games folder. PC games and Custom games: add anything else, one at a time or a whole folder.',
       enter: async () => { await toShelf(); if (window.Setup && Setup.open) Setup.open({ page: 'games' }); await until(() => settingsOn() && !!addRows(), 3000); }, target: addRows,
       keys: [[{ pad: ['☰'], kbd: ['S'] }, { pad: 'Menu, then Settings', kbd: 'Settings' }]] },
     // (beta.12, Linux / Steam Deck only) there's no Home menu during a game there: how to get back, and Steam's layout
-    { k: 'Leaving a game', t: 'Back to the shelf', p: 'Hold View and Menu together for a second and a half: the game closes and the shelf comes back. (In Steam’s Game Mode, the Steam button’s Exit game closes Boxshelf too.) If the controller acts oddly, set Boxshelf’s controller layout in Steam to Gamepad with mouse trackpad.',
+    { k: 'Leaving a game', t: 'Back to the shelf', p: 'Hold View and Menu together for a second and a half: the game closes and the shelf comes back. (In Steam’s Game Mode, the Steam button’s Exit game closes Orbitals Game too.) If the controller acts oddly, set Orbitals Game’s controller layout in Steam to Gamepad with mouse trackpad.',
       skip: () => !(window.bsPlatform && bsPlatform.os === 'linux'), enter: toShelf,
       keys: [[{ pad: ['⧉', '☰'], kbd: null, kbdText: 'In the game: its own quit key', padText: 'Hold' }, 'Close the game']] },
     { k: 'Done', t: 'That’s the basics', p: 'The museum has a short tour of its own the first time you go in. Watch this one again from Settings · ' + (window.bsPlatform && bsPlatform.os === 'android' ? 'Shelf' : 'Shelf & museum · More options') + ' · Show the tour.', enter: toShelf, last: true,
@@ -223,9 +223,9 @@
   }
 
   // ---------- the first time, on its own ----------
-  // A new install (setup not done when Boxshelf started) gets the tour once the shelf is up after setup and still for a
+  // A new install (setup not done when Orbitals Game started) gets the tour once the shelf is up after setup and still for a
   // moment; an install that was set up before this version never gets it on its own (Settings → Shelf → Show the tour).
-  // It's owed from the first start, so closing Boxshelf right after setup brings it on the next start. That's kept in
+  // It's owed from the first start, so closing Orbitals Game right after setup brings it on the next start. That's kept in
   // the page's own storage (bs-tour-pending), not the settings: setup saves its own copy of the settings as it finishes.
   // Checked every 2 s until then, never once it has shown or isn't wanted.
   let fresh = null, tries = 0;

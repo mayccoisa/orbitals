@@ -1,4 +1,4 @@
-// (beta.9) Linux / Steam Deck: hold Select + Start for 1.5 s during a game and Boxshelf closes it (closeGame), whatever
+// (beta.9) Linux / Steam Deck: hold Select + Start for 1.5 s during a game and Orbitals Game closes it (closeGame), whatever
 // the emulator, configured or not. Windows has the Home menu on the Guide button (padwatch.js, XInput); in Steam's Game
 // Mode the Steam button belongs to Steam, so Linux gets this instead.
 // It reads the joystick devices (/dev/input/js*: Steam's virtual gamepad shows up as one, with the Xbox layout) only while

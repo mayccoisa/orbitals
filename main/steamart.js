@@ -1,5 +1,5 @@
 // Steam art and game info. Steam only keeps a portrait cover in its librarycache for games you've looked at in its
-// library grid (and some older games never get one), so Boxshelf fills the gaps from Steam's own public store CDN —
+// library grid (and some older games never get one), so Orbitals Game fills the gaps from Steam's own public store CDN —
 // no account or key. Release date, developer, publisher, genres, Metacritic score and screenshots come from the public
 // store API (store.steampowered.com/api/appdetails), cached for a month in data\steam-info.json.
 const fs = require('fs');
@@ -21,7 +21,7 @@ const asset = (id, name) => [
 ];
 const coverFile = id => path.join(dir, `${id}_cover.jpg`), heroFile = id => path.join(dir, `${id}_hero.jpg`), missFile = id => path.join(dir, `${id}.missing`);
 
-// Art Boxshelf has already downloaded for this game (used when Steam's own cache has none)
+// Art Orbitals Game has already downloaded for this game (used when Steam's own cache has none)
 function local(appid) { return { front: isFile(coverFile(appid)) ? coverFile(appid) : null, hero: isFile(heroFile(appid)) ? heroFile(appid) : null }; }
 
 // null = the CDN answered "not here" (404/403 or a stub); throws on network trouble / server errors

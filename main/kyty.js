@@ -2,7 +2,7 @@
 // launcher does, so a game boots with the settings chosen there.
 //   - the launcher's settings: the shared settings file %ProgramData%\Kyty\Kyty.ini ([GlobalConfiguration], and the
 //     add-ons folder in [Launcher]) turned into kyty_emulator's command-line options. Fullscreen and the hidden cursor
-//     are always on here (Boxshelf is a TV front end).
+//     are always on here (Orbitals Game is a TV front end).
 //   - the build's preset: a u59-preset.json beside the emulator (KytyJets) is applied as environment variables, after
 //     clearing inherited KYTY_* / TRACY_* ones, as its launcher does.
 //   - the game's patch file: _Patches\<title id>.json beside the emulator (its fixes carry their own on / off flags).

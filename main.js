@@ -1,4 +1,4 @@
-// Boxshelf — TV-style launcher for emulators, Steam and media apps.
+// Orbitals Game — TV-style launcher for emulators, Steam and media apps.
 const { app, BrowserWindow, ipcMain, dialog, protocol, shell, net, nativeImage, session, safeStorage, screen, globalShortcut } = require('electron');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
@@ -12,7 +12,7 @@ const commercials = require('./main/commercials');
 // Portable: the app's own folder holds Dolphin\, Eden\, PPSPP\, ROMS\ and themes\.
 // A portable exe unpacks itself into TEMP; PORTABLE_EXECUTABLE_DIR is where the real Boxshelf.exe sits
 const linux = require('./main/linux'); // (Linux / Steam Deck only)
-const steamdeck = require('./main/steamdeck'); // (beta.8) Steam Deck: where Boxshelf runs, Add Boxshelf to Steam
+const steamdeck = require('./main/steamdeck'); // (beta.8) Steam Deck: where Orbitals Game runs, Add Orbitals Game to Steam
 const linuxpad = require('./main/linuxpad'); // (beta.9) Linux: hold Select + Start to close the game
 paths.setAppRoot(linux.isLinux ? linux.appRoot(app.isPackaged, __dirname) : app.isPackaged ? (process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath)) : __dirname);
 
@@ -113,7 +113,7 @@ function openTrailer(url) {
   if (!id || !/^[\w-]{6,20}$/.test(id)) { shell.openExternal(url).catch(e => log('trailer open', e.message)); return { external: true }; }
   if (trailerWin) { try { trailerWin.close(); } catch {} }
   const b = win ? win.getBounds() : { x: 0, y: 0, width: 1280, height: 720 };
-  trailerWin = new BrowserWindow({ parent: win || undefined, modal: false, fullscreen: !!(win && win.isFullScreen()), x: b.x, y: b.y, width: b.width, height: b.height, backgroundColor: '#000000', autoHideMenuBar: true, title: 'Trailer', webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'trailer' } }); // its own session: YouTube's page can't reach Boxshelf's bsfile:// files
+  trailerWin = new BrowserWindow({ parent: win || undefined, modal: false, fullscreen: !!(win && win.isFullScreen()), x: b.x, y: b.y, width: b.width, height: b.height, backgroundColor: '#000000', autoHideMenuBar: true, title: 'Trailer', webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'trailer' } }); // its own session: YouTube's page can't reach Orbitals Game's bsfile:// files
   trailerWin.setMenuBarVisibility(false);
   ytLoad(trailerWin.webContents, id, { muted: false }).catch(e => log('trailer load', e.message)); // (beta.7: inside a page of its own; a bare embed no longer plays)
   trailerWin.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && (input.key === 'Escape' || input.key === 'Backspace')) { e.preventDefault(); try { trailerWin.close(); } catch {} } });
@@ -206,10 +206,10 @@ function log(...a) {
 }
 process.on('uncaughtException', e => log('ERROR', e && e.stack || e));
 process.on('unhandledRejection', e => log('ERROR', e && e.stack || e));
-log('Starting Boxshelf', app.getVersion());
+log('Starting Orbitals Game', app.getVersion());
 if (linux.isLinux) { steamdeck.init({ log }); linuxpad.init({ log }); const d = steamdeck.info(); log('Linux start:', d.deck ? 'Steam Deck' : 'PC', '| started by Steam:', d.steam, '| Game Mode:', d.gameMode, '| options:', d.flags.join(' ') || 'none'); }
 
-// Only one Boxshelf at a time: a second launch brings the first one forward.
+// Only one Orbitals Game at a time: a second launch brings the first one forward.
 const firstInstance = app.requestSingleInstanceLock();
 if (!firstInstance) { log('Already running, focusing the open window'); app.quit(); }
 // (beta.9) which page crashed (the shelf, the Home menu overlay, a helper page), the shelf's last steps (app.js uiCrumb: what
@@ -232,14 +232,14 @@ process.on('exit', code => log('Exiting with code', code));
 app.on('second-instance', () => { if (alive() && launcher.isRunning()) { padwatch.front(runKind === 'app'); return; } /* (a media app: leave the pad-driven pointer where it is) */ /* a game is on: keep it in front, don't half-show the shelf */ if (alive()) { if (win.isMinimized()) win.restore(); stepIn(); try { win.setOpacity(1); } catch {} win.show(); win.focus(); fork.onReopen(); /* [FORK] Multi conta: Quem vai jogar? */ } });
 
 // bsfile:// serves local images and videos (covers, Steam art, logos, boot videos).
-// Chromium's web cache: downloads are saved by Boxshelf itself, so a small cache is plenty (it had grown to 360 MB)
+// Chromium's web cache: downloads are saved by Orbitals Game itself, so a small cache is plenty (it had grown to 360 MB)
 app.commandLine.appendSwitch('disk-cache-size', String(64 * 1024 * 1024));
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 // (beta.12) a laptop with two graphics chips (Intel + NVIDIA / AMD): Chromium drew on the Intel one, so Automatic picked Low
-// and the shelf lost its effects. Boxshelf is a TV front end; it asks for the strong one, as games do
+// and the shelf lost its effects. Orbitals Game is a TV front end; it asks for the strong one, as games do
 if (process.platform === 'win32') app.commandLine.appendSwitch('force_high_performance_gpu');
-// Windows: Chromium stops drawing a window it believes is covered ("native window occlusion"). Boxshelf sits invisible
+// Windows: Chromium stops drawing a window it believes is covered ("native window occlusion"). Orbitals Game sits invisible
 // under the fullscreen game while one runs, and after quick open/close runs Chromium sometimes missed it being uncovered
 // again: the screen stayed black until a key was pressed. The shelf pauses its own loops while a game runs (run:aside:
 // controller polling, the theme layer, music), so it doesn't need Chromium's guess.
@@ -427,13 +427,13 @@ function createWindow() {
     const w0 = win, again = () => { if (win !== w0 || !alive()) return; if (launcher.isRunning()) { setTimeout(again, 2000); return; } log('Reloading the screen after a crash'); win.reload(); };
     setTimeout(again, 600);
   });
-  win.on('closed', () => { log('Quit: the Boxshelf window was closed'); win = null; app.quit(); }); // hidden helper windows (Home overlay, manual renderer) must not keep Boxshelf alive
+  win.on('closed', () => { log('Quit: the Orbitals Game window was closed'); win = null; app.quit(); }); // hidden helper windows (Home overlay, manual renderer) must not keep Orbitals Game alive
   // (beta.6) the taskbar hidden for a game comes back the moment you leave the fullscreen shelf: another app, the Start
   // menu, minimized, windowed (see taskbarBack)
   for (const ev of ['blur', 'leave-full-screen', 'minimize', 'hide']) win.on(ev, () => taskbarLeave(ev));
   seamless.trackWindow(win); // (beta.12) Window mode remembers the window's place and size
 }
-// (a blur that only went to one of Boxshelf's own windows, a trailer, isn't leaving: that window is watched instead)
+// (a blur that only went to one of Orbitals Game's own windows, a trailer, isn't leaving: that window is watched instead)
 function taskbarLeave(ev) {
   if (!tbHidden || launcher.isRunning() || launching) return;
   if (ev !== 'blur') { taskbarShow('left the shelf: ' + ev); return; }
@@ -445,19 +445,19 @@ function taskbarLeave(ev) {
   }, 60);
 }
 
-const alive = () => win && !win.isDestroyed(); // the window can be gone already when Boxshelf quits while a game still runs
-// Quitting a game: put Boxshelf's (black) screen in front *before* the emulator closes, so the Windows desktop never
+const alive = () => win && !win.isDestroyed(); // the window can be gone already when Orbitals Game quits while a game still runs
+// Quitting a game: put Orbitals Game's (black) screen in front *before* the emulator closes, so the Windows desktop never
 // shows in between; the shelf then fades in as usual once the emulator has exited (onExit → bringBack).
 function coverForQuit() {
   markEvent('coverForQuit'); quitAt = Date.now(); quitSeq++; seamless.mark('quit: cover up');
   if (!alive()) return;
   taskbarHide(); // (beta.14) hidden again while the game closes (it was back during play), until the shelf is in front
-  // quit while the loading screen was still up: its pending lift must not step Boxshelf aside in the middle of the quit
+  // quit while the loading screen was still up: its pending lift must not step Orbitals Game aside in the middle of the quit
   if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   try { win.webContents.send('run:quitting'); } catch {} // the shelf gets ready under a black cover while the game closes
   try {
     if (win.isMinimized()) win.restore();
-    // Boxshelf never left the screen (see lift): it only turns opaque and comes to the front. No show() — Windows
+    // Orbitals Game never left the screen (see lift): it only turns opaque and comes to the front. No show() — Windows
     // animates a window that is shown, and the closing game's windows showed through that animation
     try { win.setOpacity(1); } catch {}
     win.setAlwaysOnTop(true, 'screen-saver'); if (!win.isVisible()) win.showInactive(); win.moveTop();
@@ -469,7 +469,7 @@ function coverForQuit() {
     quitCover = setInterval(() => {
       try {
         // (1.82) a Quit that came after the game had already exited: nothing will call onExit now, so let go of
-        // always-on-top here too, or file pickers and browser windows open behind Boxshelf until the next launch
+        // always-on-top here too, or file pickers and browser windows open behind Orbitals Game until the next launch
         if (!alive() || !launcher.isRunning()) { clearQuitCover(); if (alive() && !launcher.isRunning()) { try { win.setAlwaysOnTop(false); } catch {} } return; }
         if (Date.now() - started > 11000) { // still running well past the force-close: give the game the screen back, controller included
           clearQuitCover(); log('Quit: the game is still running, returning to it'); pendingPower = null; quitAt = 0; /* its exit later isn't "N ms after Quit" */
@@ -481,7 +481,7 @@ function coverForQuit() {
     }, 100);
   } catch {}
 }
-let quitCover = null, quitAt = 0, quitSeq = 0; // quitSeq: a timer set before a Quit must not step Boxshelf aside during it
+let quitCover = null, quitAt = 0, quitSeq = 0; // quitSeq: a timer set before a Quit must not step Orbitals Game aside during it
 // (beta.6) Chromium shrinks a fullscreen window that isn't the active one by a pixel (2560x1439 on a 1440p screen, while
 // the emulator has the focus): the game showed through that row as a sliver at the bottom of the black cover, starting
 // and quitting. While the cover is up it's stretched back (only that 1-2 px shrink; the helper does it too, every pass).
@@ -490,12 +490,12 @@ function coverFullSize() {
     if ((b.width !== d.width || b.height !== d.height || b.x !== d.x || b.y !== d.y) && Math.abs(b.width - d.width) <= 2 && Math.abs(b.height - d.height) <= 2) win.setBounds(d); } catch {}
 }
 function clearQuitCover() { if (quitCover) { clearInterval(quitCover); quitCover = null; } goneCover = false; }
-// (beta.6) Nothing but Boxshelf and the game on screen: the taskbar is hidden from just before an emulator starts until
+// (beta.6) Nothing but Orbitals Game and the game on screen: the taskbar is hidden from just before an emulator starts until
 // the shelf is back (an emulator's window that wasn't fullscreen yet, or any more, made Windows raise it over the black
 // cover for a moment, starting and closing). (beta.14) Only while the cover is up: it's shown again as the cover lifts, so
 // the Windows key and alt-tab bring it up during play (Windows keeps it behind a fullscreen game by itself), and hidden
 // again when the quit cover goes up. A file marks it hidden: a watchdog process (padwatch.taskbarGuard) puts it
-// back if Boxshelf crashes or is ended, and the next start does too. Settings → Display → Screen & motion turns it off.
+// back if Orbitals Game crashes or is ended, and the next start does too. Settings → Display → Screen & motion turns it off.
 let tbHidden = false;
 const tbMark = () => path.join(app.getPath('userData'), 'taskbar-hidden');
 const tbWanted = () => process.platform === 'win32' && cfg.ui.hideTaskbar !== false && !seamless.windowMode(); // (beta.12: never in Seamless play's Window mode)
@@ -503,13 +503,13 @@ async function taskbarHide() {
   if (!tbWanted()) return;
   // (beta.14) still hidden, but the cover's lift had already let the watchdog go (a Quit in its last 300 ms): armed again
   if (tbHidden) { try { if (!fs.existsSync(tbMark())) { fs.writeFileSync(tbMark(), String(Date.now())); padwatch.taskbarGuard(process.pid, tbMark()); } } catch {} return; }
-  tbHidden = true; try { fs.writeFileSync(tbMark(), String(Date.now())); padwatch.taskbarGuard(process.pid, tbMark()); } catch {} // (the guard: back even if Boxshelf crashes)
+  tbHidden = true; try { fs.writeFileSync(tbMark(), String(Date.now())); padwatch.taskbarGuard(process.pid, tbMark()); } catch {} // (the guard: back even if Orbitals Game crashes)
   const t0 = Date.now(); const ok = await padwatch.taskbar(false); log('Taskbar hidden for the game', ok ? `(${Date.now() - t0} ms)` : '(no answer)');
 }
-// Back on the shelf after a game. Fullscreen and in front, Boxshelf would have the taskbar hidden by Windows anyway, so
+// Back on the shelf after a game. Fullscreen and in front, Orbitals Game would have the taskbar hidden by Windows anyway, so
 // it stays hidden until you leave the shelf (the window's blur / leave-full-screen / minimize / hide, set up with the
 // window). Showing it here instead left it over the fullscreen shelf until a mouse click: Windows only re-checks for a
-// fullscreen app when the active window changes, and Boxshelf already was the active one. A windowed or unfocused shelf
+// fullscreen app when the active window changes, and Orbitals Game already was the active one. A windowed or unfocused shelf
 // gets it back at once.
 function taskbarBack(focused) {
   if (!tbHidden || launcher.isRunning() || launching) return;
@@ -535,11 +535,11 @@ function onGameWindow(back) {
   log('Game window back: stepping aside again'); clearQuitCover(); quitAt = 0;
   try { win.setAlwaysOnTop(false); } catch {} padwatch.cover(false); stepAside(); padwatch.front();
 }
-// While a game runs Boxshelf stays on screen, behind it, fully transparent: it can't be clicked or activated (so it
+// While a game runs Orbitals Game stays on screen, behind it, fully transparent: it can't be clicked or activated (so it
 // never takes the focus from the game) and the page is told to stop drawing. Hiding the window instead meant Windows
 // played its show animation when we came back, and the closing game's windows were visible through it.
 function stepAside() {
-  // (Linux: a see-through window isn't possible there, so Boxshelf hides while the game runs; bringBack shows it again)
+  // (Linux: a see-through window isn't possible there, so Orbitals Game hides while the game runs; bringBack shows it again)
   if (linux.isLinux) { try { win.webContents.send('run:aside', true); } catch {} try { win.hide(); } catch {} return; }
   try { win.setOpacity(0); } catch {}
   try { win.setIgnoreMouseEvents(true); } catch {}
@@ -570,7 +570,7 @@ function bringBack() {
   win.focus();
   // Windows often won't let a background app take the focus back: ask the controller helper to hand it over
   try { const b = win.getNativeWindowHandle(); padwatch.focusWindow(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0))); } catch (e) { log('focus handoff', e.message); }
-  // (beta.6) Stay on top until Windows has really given Boxshelf the focus (the helper's handoff comes when the shelf's
+  // (beta.6) Stay on top until Windows has really given Orbitals Game the focus (the helper's handoff comes when the shelf's
   // helper starts, ~1.5 s), at most 5 s. Letting go after 0.4 s left a gap: the closing game's focus went to the next
   // window in line (Discord, Explorer…), which then came up over the whole shelf. The taskbar returns after that.
   clearInterval(backKeep); const t0 = Date.now();
@@ -589,7 +589,7 @@ function bringBack() {
   paint(); setTimeout(paint, 300); setTimeout(paint, 1200);
 }
 
-// While an emulator boots, keep Boxshelf's black loading screen above it so its
+// While an emulator boots, keep Orbitals Game's black loading screen above it so its
 // windowed start-up never shows. Then step aside so the game is in front.
 let coverTimer = null;
 function coverWhileStarting(seconds) {
@@ -610,10 +610,10 @@ function coverWhileStarting(seconds) {
     if (!coverTimer) return; clearTimeout(coverTimer);
     coverTimer = null; clearInterval(keep);
     if (!alive()) return;
-    // (a windowed Boxshelf stays fullscreen while hidden: switching back to a window here showed it popping up as a
+    // (a windowed Orbitals Game stays fullscreen while hidden: switching back to a window here showed it popping up as a
     //  window for a moment before it hid. It goes back to a window when the game ends: see onExit)
     if (!launcher.isRunning()) { if (wasWindowed) { try { win.setFullScreen(false); } catch {} coverWindowed = false; } return; }
-    win.webContents.send('run:ready'); // the loading screen fades to black (.28 s), then Boxshelf steps aside
+    win.webContents.send('run:ready'); // the loading screen fades to black (.28 s), then Orbitals Game steps aside
     // (beta.14) the taskbar is only hidden while a game starts and closes: its watchdog stops now (marker gone), so it
     // can't hide it again after it's shown below
     if (tbHidden) { try { fs.unlinkSync(tbMark()); } catch {} }
@@ -647,7 +647,7 @@ const guideR3HoldMs = inGame => (fork.guideConfig().guidePadHold === 'off' ? 0 :
 
 function watchPad(opts) {
   opts = opts || {}; lastPadOpts = opts;
-  // (the helper keeps Boxshelf's see-through window below the running game: above it, the taskbar showed over the game)
+  // (the helper keeps Orbitals Game's see-through window below the running game: above it, the taskbar showed over the game)
   try { if (alive()) { const b = win.getNativeWindowHandle(); padwatch.setSelf(b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0))); } } catch {}
   const home = cfg.ui.homeMenu !== false && !!opts.home;
   if (cfg.ui.quitCombo === false && !(opts.mouse || opts.fullscreenKey || home)) return;
@@ -802,7 +802,7 @@ async function buildLibrary() {
   const steamGiven = steamUp && cfg.steam.enabled && steamRoot(cfg.steam.path);
   if (steamGiven && !isMainSteam(steamGiven) && steamMain === undefined) { steamMain = null; try { const p = await findSteam(); if (p && steamRoot(p) && isMainSteam(steamRoot(p))) { steamMain = p; log('Steam: the folder set is a library; using Steam\'s own folder for the list of libraries'); } } catch {} }
   if (steamUp && cfg.steam.enabled && cfg.steam.path) {
-    // Steam's own cached art first, then anything Boxshelf fetched from the Steam store for games Steam has no cover for
+    // Steam's own cached art first, then anything Orbitals Game fetched from the Steam store for games Steam has no cover for
     pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '' })).map(g => { const l = steamart.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(pccovers.cover(g.id) || g.art.front || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || g.art.hero || l.hero) /* [FORK] fundo escolhido */ } }; }); // (beta.5: a cover chosen in the picker wins)
   }
   // (beta.4) Epic's installs join the PC shelf; Quiver Launcher's apps and games added by hand get the Custom shelf. They
@@ -868,7 +868,7 @@ async function buildLibrary() {
 // ---------- IPC ----------
 ipcMain.on('renderer:log', (e, msg) => log('[ui]', msg));
 padwatch.init(log, app.getPath('userData'));
-// (beta.6) the last Boxshelf ended with the taskbar hidden (a crash, a power cut, ended from Task Manager): put it back
+// (beta.6) the last Orbitals Game ended with the taskbar hidden (a crash, a power cut, ended from Task Manager): put it back
 try { if (fs.existsSync(tbMark())) { fs.unlinkSync(tbMark()); padwatch.taskbar(true).then(() => log('Taskbar back (left hidden by the last session)')); } } catch {}
 customThemes.init({ root: path.join(paths.appRoot(), 'Custom themes'), cache: path.join(app.getPath('userData'), 'custom-theme-cache'), nativeImage, systems: CONSOLES.map(c => c.id).concat('home', 'media'), log });
 homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => cfg.ui, shouldAutoPause: () => fork.guideConfig().autoPauseOnGuide !== false, /* [FORK] */ getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
@@ -880,7 +880,7 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
     if (['sleep', 'restart', 'shutdown'].includes(action)) { if (alive()) win.webContents.send('shelf:menu', { open: false, action: 'resume' }); return powerAction(action); }
     if (action === 'quitapp' && alive() && cfg && cfg.ui && cfg.ui.forkTheme === 'console') { win.webContents.send('shelf:menu', { open: false, action: 'quitapp' }); bringBack(); return; } // [FORK] escolhe entre Modo Desktop ou Encerrar (Encerrar volta por app:quit)
     if (action === 'quitapp') return quitToWindows('Exit chosen in the Home menu'); // [FORK]
-    // (beta.12, Seamless play) Go to desktop: Boxshelf minimised (Guide or the taskbar brings it back, see openShelfMenu)
+    // (beta.12, Seamless play) Go to desktop: Orbitals Game minimised (Guide or the taskbar brings it back, see openShelfMenu)
     if (action === 'desktop') { Promise.resolve(fork.enterDesktopMode && fork.enterDesktopMode()).catch(() => {}).finally(() => { taskbarShow('Go to desktop'); if (alive()) win.webContents.send('shelf:menu', { open: false, action }); if (!(alive() && seamless.goToDesktop(win))) bringBack(); }); return; }
     if (action === 'fullscreen-toggle') {
       if (alive()) {
@@ -984,7 +984,7 @@ handle('pads:fallback', ({ on }) => {
   else { padwatch.setShelfPad(false); if (cfg.ui.homeMenu === false && process.platform === 'win32' && !padwatch.focusPending()) padwatch.stop(); } // (the helper ran only for this: with the Home menu off nothing else needs it on the shelf)
   return { ok: true, on };
 });
-// With the Home menu off no shelf helper follows the game's, and Windows won't let Boxshelf take the focus back by
+// With the Home menu off no shelf helper follows the game's, and Windows won't let Orbitals Game take the focus back by
 // itself: run a short-lived helper just to hand it over (bringBack's request is repeated by a new helper)
 let focusOnlyT = null;
 function focusOnlyHelper() {
@@ -995,7 +995,7 @@ function focusOnlyHelper() {
   if (shelfPadFallback) padwatch.setShelfPad(true);
   clearTimeout(focusOnlyT); focusOnlyT = setTimeout(() => { if (!launcher.isRunning() && cfg.ui.homeMenu === false && !shelfPadFallback) padwatch.stop(); }, 10000);
 }
-// from Guide: only when Boxshelf itself is what you're looking at; from the shelf's Home key: always
+// from Guide: only when Orbitals Game itself is what you're looking at; from the shelf's Home key: always
 function openShelfMenu(fromKey) {
   if (alive() && !launcher.isRunning() && seamless.backFromDesktop(win)) { log('Guide: back from the desktop'); bringBack(); return; } // (beta.12, Seamless play: after Go to desktop)
   if (!alive() || homemenu.isOpen() || launcher.isRunning() || (!fromKey && (!win.isFocused() || cfg.ui.homeMenu === false))) return;
@@ -1016,7 +1016,7 @@ function wmState(s) {
   if (!alive()) return;
   const B = wiimote.BTN, prevB = wm.b, now = Date.now(); wm.b = s.buttons;
   const press = k => (s.buttons & k) && !(prevB & k), lift = k => !(s.buttons & k) && (prevB & k);
-  // a game owns the screen: Home opens Boxshelf's Home menu over it (the remote then drives the menu: Resume, Quit…).
+  // a game owns the screen: Home opens Orbitals Game's Home menu over it (the remote then drives the menu: Resume, Quit…).
   // (Dolphin's games have the remote themselves: there it's a held Home, from wmWatch)
   if (launcher.isRunning() || launching) { wm.aMouse = false; if (homemenu.isOpen()) wmMenu(press, lift); else if (press(B.home) && !launching) Promise.resolve((homemenu.setMeta({ glyphs: 'nintendo' }), homemenu.open())).catch(e => log('home menu', e && e.message)); return; }
   // the pointer: a central part of the camera's view covers the screen (wmSpeed), smoothed, a little still zone
@@ -1046,8 +1046,8 @@ function wmMenu(press, lift) {
     if (press(B[k])) homemenu.button(name, true); else if (lift(B[k])) homemenu.button(name, false);
   }
 }
-// During a Dolphin game the remote is Dolphin's: Boxshelf only listens (never sends it anything) for Home held about a
-// second, which opens Boxshelf's Home menu (a tap stays the game's own Wii HOME menu); while that menu is open the
+// During a Dolphin game the remote is Dolphin's: Orbitals Game only listens (never sends it anything) for Home held about a
+// second, which opens Orbitals Game's Home menu (a tap stays the game's own Wii HOME menu); while that menu is open the
 // remote drives it. buttons: the remote's bits as the game's own reports carry them
 const wmW = { b: 0, homeAt: 0, fired: false };
 function wmWatch(buttons) {
@@ -1093,7 +1093,7 @@ ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; con
 emucfg.init(log);
 modelfind.init(log);
 app.on('will-quit', () => { try { config.flush(); } catch {} }); // (beta.9: settings still waiting to be written go to disk now)
-app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Boxshelf quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); fork.ensureDesktopDetachedIfNeeded({ isPowerAction: poweringOff }); /* [FORK] rede de segurança: nunca tela preta */ fork.stop(); /* [FORK] */ wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
+app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Orbitals Game quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); fork.ensureDesktopDetachedIfNeeded({ isPowerAction: poweringOff }); /* [FORK] rede de segurança: nunca tela preta */ fork.stop(); /* [FORK] */ wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   romWatchers.forEach(w => { try { w.close(); } catch {} }); romWatchers = []; clearTimeout(romWatchT); clearTimeout(iconLateT); Object.values(retestT).forEach(clearTimeout); if (moving) clearTimeout(moving.t); });
 function handle(name, fn) {
   ipcMain.handle(name, async (e, ...args) => {
@@ -1140,7 +1140,7 @@ function manualMiss(sysId, g) {
 function withCover(sysId, g, pages) { return sysId === 'wiiu' && pages.length && g.art.front && (wiiumanual.generated(g.title) || emanualPages(g)) && !manualstudio.chosen(sysId, g.file) /* a scanned manual picked in Manual Studio opens on its own cover */ ? [fileUrl(g.art.front), ...pages] : pages; }
 // (beta.9) pages made from a Wii U e-manual, known by their shape: exactly 688 px wide (or twice / three times that) and
 // tall. The marker generated() looks for lives in the data folder that made them, so the same games folder used from
-// another copy of Boxshelf (the exe in another folder) opened on the e-manual's contents page instead of the box front.
+// another copy of Orbitals Game (the exe in another folder) opened on the e-manual's contents page instead of the box front.
 function emanualPages(g) { try { const f = (g.art.manual || [])[0]; if (!f) return false; const z = require('./main/spreads').sizeOf(f); return !!z && z[0] % 688 === 0 && z[0] <= 2064 && z[1] > z[0] * 1.2; } catch { return false; } }
 // (beta.10) the same for the library scan, with fs.promises (a games folder on a NAS held the scan up, a read per Wii U
 // game), the answer kept by file + date + size
@@ -1402,7 +1402,7 @@ async function steamFill(lib) {
 }
 let autoManualsDone = false, autoManualJob = null, manualSeen = null, manualAgain = false;
 /* After covers: look up manuals for games that have none and take only confident English matches. Once per session,
-   and again whenever games turn up that weren't there last time (added while Boxshelf is open), just for those:
+   and again whenever games turn up that weren't there last time (added while Orbitals Game is open), just for those:
    games already looked at are remembered by the collections / search memos, so a re-run only costs the new ones */
 const libGameIds = lib => { const ids = new Set(); (lib || []).forEach(s => (s.games || []).forEach(g => { if (g && (g.kind === 'rom' || !g.kind)) ids.add(s.id + '|' + (g.file || g.id)); })); return ids; };
 // ---- the art library (Settings → Box art, or at setup): one folder holding every console's box art and manuals ----
@@ -1484,7 +1484,7 @@ function backDue(id) {
 function saveBackMemo() { if (backMemo) writeAtomic(backFile(), JSON.stringify(backMemo)).catch(() => {});
 }
 // Games missing a front, back or spine get art fetched in the background (each game at most weekly, see backDue), then the shelf refreshes
-// (beta.14: Boxshelf mustn't cost a game anything) the background box art run pauses while a game runs and carries on
+// (beta.14: Orbitals Game mustn't cost a game anything) the background box art run pauses while a game runs and carries on
 // once it has ended (checked every 3 s only while paused this way); a run you paused yourself stays paused
 let coversGamePaused = false, coversGameT = 0;
 function coversForGame() {
@@ -1620,7 +1620,7 @@ async function renderSpine(id, title, front) {
 }
 artstudio.setMaker({ back: renderBack, spine: renderSpine });
 // (beta.12, Linux Game Mode) the desktop's file dialog can't be driven with a controller there (and may not show at all):
-// every pick opens Boxshelf's own browser on the screen instead (renderer/picker.js). Same answer as showOpenDialog
+// every pick opens Orbitals Game's own browser on the screen instead (renderer/picker.js). Same answer as showOpenDialog
 const pickWaits = new Map(); let pickSeq = 0;
 ipcMain.on('pick:done', (e, d) => { if (!alive() || e.sender !== win.webContents) return; const id = d && d.id, f = pickWaits.get(id); if (!f) return; pickWaits.delete(id); f(d || {}); });
 // (the page reloaded or went while a pick was open: it can't answer any more, so it counts as cancelled)
@@ -1641,7 +1641,7 @@ const fsCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'b
 handle('fs:list', async ({ dir, folder, exts } = {}) => {
   if (!linux.isLinux) throw new Error('Only on Linux.');
   const d = path.resolve(String(dir || require('os').homedir())), parent = path.dirname(d) !== d ? path.dirname(d) : '';
-  let ents; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) { return { dir: d, parent, entries: [], error: e.code === 'EACCES' ? "Boxshelf isn't allowed to look in this folder." : "Couldn't open this folder." }; }
+  let ents; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) { return { dir: d, parent, entries: [], error: e.code === 'EACCES' ? "Orbitals Game isn't allowed to look in this folder." : "Couldn't open this folder." }; }
   const want = Array.isArray(exts) ? exts.map(x => String(x).toLowerCase()).filter(x => x && x !== 'exe') : [], keep = n => { if (folder) return false; if (!want.length) return true; const m = /\.([^.]+)$/.exec(n); return !!m && want.includes(m[1].toLowerCase()); };
   const out = [];
   for (const en of ents) { if (en.name.startsWith('.')) continue; let isDir = en.isDirectory(); if (en.isSymbolicLink()) { try { isDir = (await fs.promises.stat(path.join(d, en.name))).isDirectory(); } catch { continue; } } if (isDir || keep(en.name)) out.push({ n: en.name, d: isDir }); }
@@ -1751,7 +1751,7 @@ const sw2Added = k => { const v = (cfg.systems.sw2 || {})[k]; return Array.isArr
 function sw2Roots() {
   const r = [path.join(paths.appRoot(), 'Switch 2 emu'), ...sw2Added('buildDirs')], e = emuPath((cfg.systems.sw2 || {}).emulator || '');
   // (beta.3) from the shelf's build up to the TOP folder that looks like a builds folder ("Switch 2 emu" above
-  // "Selvet Forks\…\eglantine.exe"), six levels at most: three levels stopped one short, so a copy of Boxshelf kept away from
+  // "Selvet Forks\…\eglantine.exe"), six levels at most: three levels stopped one short, so a copy of Orbitals Game kept away from
   // its builds found only the shelf's own fork. The widest folders come first, so builds are named from the top.
   if (e) { let d = path.dirname(e), top = null; for (let i = 0; i < 6 && path.dirname(d) !== d; i++) { if (/switch ?2|eglantine|forks?/i.test(path.basename(d))) top = d; d = path.dirname(d); } if (top) r.push(top); }
   const u = [...new Set(r.map(p => path.resolve(p).toLowerCase()))].map(k => r.find(p => path.resolve(p).toLowerCase() === k));
@@ -1881,7 +1881,7 @@ async function launchGameNow(systemId, file, sc) {
   if (systemId === 'gc' || systemId === 'wii' || /dolphin/i.test(path.basename(sc.emulator || ''))) await wiimote.pause();
   await taskbarHide(); // (beta.6) gone before the emulator's first window can show
   let r; try { r = launcher.launchGame(sc, rom, onExit, extra, env); } catch (e) { wiimote.resume(); taskbarShow('the game did not start'); throw e; } runKind = 'game'; pendingPower = null; launcher.setRunningName(gameTitleOf(systemId, file)); if (linux.isLinux) linuxpad.begin(() => closeGame()); // (beta.9: hold Select + Start to close it)
-  // (Dolphin: once it has the remote, Boxshelf listens alongside for a held Home; listening only, nothing is sent)
+  // (Dolphin: once it has the remote, Orbitals Game listens alongside for a held Home; listening only, nothing is sent)
   if (systemId === 'gc' || systemId === 'wii' || /dolphin/i.test(path.basename(sc.emulator || ''))) setTimeout(() => { if (launcher.isRunning()) wiimote.watch(); }, 4000);
   lastLaunch = { systemId, at: Date.now(), rom: String(rom || ''), exe: String(sc.emulator || '') }; historyStart(systemId + ':' + file); // (beta.12: the game and emulator, for the Linux Flatpak hint)
   const def = CONSOLES.find(c => c.id === systemId);
@@ -1906,8 +1906,8 @@ async function launchGameNow(systemId, file, sc) {
   return { ...r, cover };
 }
 // (beta.12, Windows) Play through RocketLauncher (docs/ROCKETLAUNCHER-PLAN.md): it brings its fade, bezels and pause menu
-// and starts the emulator set up in RocketLauncherUI; Boxshelf waits on it like on any game (Home menu, playtime, the
-// return). Boxshelf's own cover lifts at once (RocketLauncher's fade takes over) and it's never named as -f, so
+// and starts the emulator set up in RocketLauncherUI; Orbitals Game waits on it like on any game (Home menu, playtime, the
+// return). Orbitals Game's own cover lifts at once (RocketLauncher's fade takes over) and it's never named as -f, so
 // RocketLauncher leaves its window alone. "Every console": a console RocketLauncher has no system for keeps its
 // emulator (null back: the usual launch)
 async function launchViaRocket(systemId, file, sc) {
@@ -1933,7 +1933,7 @@ async function launchViaRocket(systemId, file, sc) {
 // Its games join their console's shelf at the place they'll have once downloaded (<the console's first games folder>\
 // <RomM's file name>, so favourites and playtime carry over), with a cloud badge until then. Play downloads one first,
 // its progress on the boot slide, B cancels (the part kept for a resume). The library is the saved copy at once and a
-// background sync once the shelf is up; covers are RomM's until Boxshelf's own art arrives.
+// background sync once the shelf is up; covers are RomM's until Orbitals Game's own art arrives.
 let rommLib = null, rommSyncing = null, rommDl = null, rommLocal = null, rommSyncedOnce = false;
 // (beta.12) RomM's sign-in token belongs to the server it was paired with (keys.rommTokenServer, its origin): it's never
 // sent anywhere else. A token saved before this (no origin with it) is taken as the saved server's, once.
@@ -1959,7 +1959,7 @@ function rommGames(sysId, local) {
   for (const r of L) {
     const file = path.join(dir, rommSafe(r.file || r.title)), got = done[r.rommId];
     if (have.has(file.toLowerCase()) || (got && have.has(String(got).toLowerCase())) || titles.has(String(r.title || '').toLowerCase())) continue;
-    // downloaded already, somewhere the scan doesn't look (a console with no games folder: Boxshelf's own RomM folder):
+    // downloaded already, somewhere the scan doesn't look (a console with no games folder: Orbitals Game's own RomM folder):
     // shown as the game on this PC, not with the cloud
     const here = got && paths.isFile(got) ? got : null, f = here || file;
     out.push({ kind: 'rom', id: sysId + ':' + f, title: r.title, file: f, ext: path.extname(f).slice(1).toLowerCase(), sizeBytes: r.size || null, added: Date.parse(r.updatedAt || '') || 0,
@@ -1975,7 +1975,7 @@ function rommSync(delayMs = 0) {
     const before = rommLib ? rommLib.count : -1, lib = await romm.library({}); if (!lib || !lib.consoles) return lib; rommLib = lib;
     const cv = await romm.covers(Object.values(lib.consoles).flat(), { max: 500 }).catch(() => null); if (cv && cv.downloaded) rommLib = await romm.cached().catch(() => rommLib);
     if (alive() && (lib.fetched || lib.removed || (cv && cv.downloaded) || before !== lib.count)) win.webContents.send('library:changed', { romm: 1 });
-    log('RomM sync:', lib.count, 'games', lib.offline ? '(offline: the saved copy)' : '', lib.skipped && lib.skipped.platforms ? `(${lib.skipped.platforms} platforms Boxshelf has no shelf for)` : ''); return lib;
+    log('RomM sync:', lib.count, 'games', lib.offline ? '(offline: the saved copy)' : '', lib.skipped && lib.skipped.platforms ? `(${lib.skipped.platforms} platforms Orbitals Game has no shelf for)` : ''); return lib;
   }).catch(e => { log('RomM sync', e.message); return null; }).finally(() => { rommSyncing = null; });
   return rommSyncing;
 }
@@ -1991,10 +1991,10 @@ async function rommFetch(sysId, file) {
     await fs.promises.mkdir(dir, { recursive: true });
     const res = await romm.download(r, dir, { signal: ctl.signal, onProgress: p => { if (p && p.phase === 'download' && p.total) say(`Getting it from RomM… ${Math.floor(100 * p.received / p.total)}% of ${mb(p.total)}`); else if (p && p.phase === 'extract') say('Unpacking it…'); } });
     const f = res && (res.file || res.zip); if (!f || !paths.isFile(f)) throw new Error("RomM's download didn't give a game file.");
-    if (res.zip && res.extracted === false) throw new Error(`${r.title} came as a zip Boxshelf couldn't unpack. It's in ${dir}.`);
+    if (res.zip && res.extracted === false) throw new Error(`${r.title} came as a zip Orbitals Game couldn't unpack. It's in ${dir}.`);
     rommLocalSet(r.rommId, f); log('RomM download:', r.title, res.resumed ? '(resumed)' : '', res.verified ? '(checked)' : ''); return f;
   } catch (e) {
-    const why = { aborted: 'Download stopped. Press Play again to carry on from where it was.', 'hash-mismatch': "The download didn't match RomM's copy (checked and removed). Press Play to try again.", auth: 'RomM turned Boxshelf away: pair it again in Settings → Accounts & services → RomM.', 'not-found': "RomM doesn't have that game any more.", 'no-space': 'Not enough free space for it on this drive.', offline: "RomM can't be reached right now." }[e && e.code];
+    const why = { aborted: 'Download stopped. Press Play again to carry on from where it was.', 'hash-mismatch': "The download didn't match RomM's copy (checked and removed). Press Play to try again.", auth: 'RomM turned Orbitals Game away: pair it again in Settings → Accounts & services → RomM.', 'not-found': "RomM doesn't have that game any more.", 'no-space': 'Not enough free space for it on this drive.', offline: "RomM can't be reached right now." }[e && e.code];
     throw new Error(why || ('RomM: ' + (e && e.message || e)));
   } finally { if (rommDl === ctl) rommDl = null; }
 }
@@ -2009,7 +2009,7 @@ handle('romm:test', async () => { rommApply(); return romm.test(); });
 handle('romm:sync', async () => { const r = await rommSync(0); return r ? { ok: !r.error, count: r.count, offline: !!r.offline, error: r.error || null } : { ok: false, error: rommOn() ? 'busy' : 'not paired' }; });
 handle('romm:forget', async () => { await romm.forget().catch(() => {}); rommLib = null; rommSaveToken(''); if (alive()) win.webContents.send('library:changed', { romm: 1 }); return true; });
 // (beta.12) Close Steam, from the card after a Steam game when Steam still holds the controller: Steam's own exit link,
-// so it closes the way its menu would (not while a game Boxshelf watches is still running)
+// so it closes the way its menu would (not while a game Orbitals Game watches is still running)
 handle('steam:exit', async () => { if (launcher.isRunning()) throw new Error('A game is still running.'); await shell.openExternal('steam://exit'); log('Steam: asked to close (it was holding the controller)'); return true; });
 // Settings → Consoles: RocketLauncher found on this PC (its path, or ''), and its systems with the name each console
 // would use (no ROM paths go to the page: a count only)
@@ -2189,7 +2189,7 @@ handle('tv:scan', async () => { if (tvScanning) return false; tvScanning = true;
   catch (e) { log('TV ads scan', e.message); return false; } finally { tvScanning = false; } });
 handle('tv:list', () => commercials.list());
 handle('tv:adFor', ({ systemId, file }) => commercials.adFor(String(systemId || ''), String(file || '')));
-// only an ad Boxshelf itself found (matched by its key), never an id / file the page made up
+// only an ad Orbitals Game itself found (matched by its key), never an id / file the page made up
 handle('tv:local', async ({ ad }) => { const k = ad && typeof ad.key === 'string' ? ad.key : ''; const real = k && commercials.list().find(a => a.key === k); const f = real ? await commercials.local(real) : null; return f ? fileUrl(f) : null; });
 handle('library:pages', async ({ id }) => { const p = await library.pages(id); return p.type === 'pdf' ? { type: 'pdf', url: fileUrl(p.file) } : { type: 'images', urls: p.files.map(fileUrl) }; });
 handle('archive:search', ({ text, kind, page, plain }) => archive.search(text, kind === 'guide' ? 'guide' : 'magazine', page, !!plain));
@@ -2202,13 +2202,13 @@ handle('archive:download', async ({ id, kind, title, series }) => {
   return { existed: r.existed, name: path.basename(r.file), count: r.count || 0 };
 });
 handle('archive:cancel', ({ id }) => archive.cancel(String(id || ''))); // the download rejects with "Cancelled." and removes its half file
-// Settings → Magazines & guides: the full paths, and magazines left in an earlier Boxshelf folder (copied, never moved)
+// Settings → Magazines & guides: the full paths, and magazines left in an earlier Orbitals Game folder (copied, never moved)
 handle('reading:where', () => ({ root: paths.readingRoot(), custom: !!cfg.ui.readingLibrary, magazines: library.folder('magazine'), guides: library.folder('guide') }));
 const oldReading = () => paths.findOldReading({ current: paths.readingRoot(), logFile: LOG, known: (cfg.ui.installs || []).filter(x => typeof x === 'string'), home: require('os').homedir() });
 handle('reading:old', () => oldReading());
 let readingCopy = null;
 handle('reading:import', async ({ root }) => {
-  const offer = oldReading().find(o => o.root.toLowerCase() === String(root || '').toLowerCase()); // only a folder Boxshelf itself offered
+  const offer = oldReading().find(o => o.root.toLowerCase() === String(root || '').toLowerCase()); // only a folder Orbitals Game itself offered
   if (!offer) throw new Error('That folder has no magazines or guides to bring over.');
   if (readingCopy) throw new Error('Already copying.');
   readingCopy = { stop: false }; log('Reading: copying', offer.files, 'files from', offer.root, 'to', paths.readingRoot());
@@ -2229,7 +2229,7 @@ handle('themes:list', () => {
   const vurl = p => { const u = fileUrl(p); if (!u) return null; try { return u + '?v=' + Math.floor(fs.statSync(p).mtimeMs); } catch { return u; } };
   for (const [id, t] of Object.entries(raw)) {
     out[id] = { logoPrev: !!themes.prevLogo(id), logo: vurl(t.logo), boot: vurl(t.boot), console: vurl(t.console), model: vurl(t.model), modelOpts: t.modelOpts || null, controller: vurl(t.controller), media: vurl(t.media), mediaOpts: t.mediaOpts || null };
-    // a heavy 3D model is shown from its light copy once Boxshelf has made one (see models:saveOptimized); until then the
+    // a heavy 3D model is shown from its light copy once Orbitals Game has made one (see models:saveOptimized); until then the
     // original is used and the screen is told it's worth optimizing
     for (const k of ['model', 'controller', 'media']) { const p = t[k]; if (!p || !/\.glb$/i.test(p)) continue; let st; try { st = fs.statSync(p); } catch { continue; } if (st.size < MODEL_HEAVY) continue;
       const op = optimizedPath(p, st); if (fs.existsSync(op)) out[id][k] = vurl(op); else (out[id].heavy = out[id].heavy || []).push(k); }
@@ -2261,7 +2261,7 @@ handle('themes:set', ({ systemId, kind, file }) => { if (['model', 'controller',
 handle('themes:fit', ({ systemId, patch }) => themes.saveFit(systemId, patch));
 handle('themes:remove', ({ systemId, kind }) => { if (['model', 'controller', 'media'].includes(kind)) dropOptimized(systemId, kind); themes.remove(systemId, kind); return true; });
 // Customize → Logo → Find a logo (main/logofind.js: a hand-picked list of official logos on Wikimedia Commons, no account). The
-// console id must be one of Boxshelf's own, the key one this console's own cached list offered (logofind.file looks it up); the
+// console id must be one of Orbitals Game's own, the key one this console's own cached list offered (logofind.file looks it up); the
 // picture goes in through the same theme path and extension check as a logo you pick yourself, and the one it replaces is moved
 // aside (Restore brings it back). Errors come back as words for the screen: never a credential, never an address.
 const logoDir = () => path.join(app.getPath('userData'), 'logo-find');
@@ -2300,7 +2300,7 @@ handle('customThemes:export', ({ id }) => { let desk; try { desk = app.getPath('
   const file = customThemes.exportZip(id, desk); try { shell.showItemInFolder(file); } catch {} return file; });
 handle('customThemes:import', ({ file }) => customThemes.importZip(file));
 // Make a theme's live preview of a picture or video just chosen (not saved yet): that one file let through bsfile
-handle('customThemes:previewUrl', ({ file }) => { const k = path.resolve(String(file || '')).toLowerCase(); if (!/\.(jpe?g|png|webp|svg|mp4|webm)$/i.test(k) || !pickedFiles.has(k) || !fs.existsSync(file)) return null; previewOk.add(k); return fileUrl(file); }); // (only a file just chosen in Boxshelf's own picker)
+handle('customThemes:previewUrl', ({ file }) => { const k = path.resolve(String(file || '')).toLowerCase(); if (!/\.(jpe?g|png|webp|svg|mp4|webm)$/i.test(k) || !pickedFiles.has(k) || !fs.existsSync(file)) return null; previewOk.add(k); return fileUrl(file); }); // (only a file just chosen in Orbitals Game's own picker)
 handle('customThemes:open', () => { customThemes.ensureExamples(); fs.mkdirSync(customThemes.root(), { recursive: true }); return shell.openPath(customThemes.root()); });
 handle('themes:open', ({ systemId }) => { fs.mkdirSync(themes.dir(systemId), { recursive: true }); return shell.openPath(themes.dir(systemId)); });
 handle('dolphin:ipl', ({ systemId }) => dolphin.findIpl(emuPath((cfg.systems[systemId || 'gc'] || {}).emulator)));
@@ -2322,7 +2322,7 @@ handle('covers:download', async ({ systemIds, types, hd }) => {
       .map(def => ({ def, cfg: cfg.systems[def.id] }));
     if (!list.length) throw new Error('Add a games folder first.');
     log('Download covers for', list.map(x => x.def.id).join(','));
-    await artstudio.ready(); // the record of which pictures Boxshelf wrote (first start of 1.68): an HD upgrade asks it
+    await artstudio.ready(); // the record of which pictures Orbitals Game wrote (first start of 1.68): an HD upgrade asks it
     const rep = await covers.downloadCovers(list, info => { if (alive()) win.webContents.send('covers:progress', info); }, types, { hd: !!hd, region: cfg.ui.artRegion, ...artOpts(true) });
     const got = (rep.systems || []).reduce((a, r) => a + r.front + r.back + r.spine + r.disc + (r.upgraded || 0), 0);
     if (got && alive()) win.webContents.send('library:changed', { covers: 0 }); // the shelf picks the new pictures up
@@ -2334,7 +2334,7 @@ let coversUserCancel = false;
 handle('covers:cancel', (a) => { if (a && a.auto) { const st = autoState; if (st) { st.stopped = true; st.paused = false; clearInterval(st.t); } covers.cancel('auto'); return true; } // (beta.10) the art card: only the background run
   coversUserCancel = true; covers.cancel(); return true; });
 handle('covers:coverage', async () => { const out = []; for (const s of sysList(CONSOLES.map(c => c.id))) { await yieldNow(); out.push(...(await covers.coverage([s]))); } return out; }); // (beta.9: a console at a time, with a breath between: every console's pictures in one go froze Settings' Box art page; beta.10: coverage is async)
-// New games while Boxshelf is open: watch the game folders, and once nothing has changed in them for 8 s (a big copy is
+// New games while Orbitals Game is open: watch the game folders, and once nothing has changed in them for 8 s (a big copy is
 // finished) tell the shelf to look again. A new game then shows up on the shelf, and in the museum it arrives as a parcel.
 // Never during a game (it waits), and at most one rescan per quiet spell.
 let romWatchers = [], romWatchT = 0, romWatchKey = null, romMissing = new Set(), romRetryT = 0; // (beta.9: romMissing: games folders not there yet, a USB or network drive)
@@ -2453,12 +2453,12 @@ async function writeWindowsStartupShortcut(lnkPath) {
 }
 const loginItem = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: WINDOWED ? ['--windowed'] : [] });
 // (beta.12) Linux: start at login through the desktop's autostart folder (~/.config/autostart, the XDG way KDE's Desktop
-// Mode and GNOME read), pointing at the AppImage. Game Mode on a Steam Deck starts Steam, not this: there Boxshelf is
+// Mode and GNOME read), pointing at the AppImage. Game Mode on a Steam Deck starts Steam, not this: there Orbitals Game is
 // started from the Library (Add to Steam)
 const LINUX_AUTOSTART = () => path.join(process.env.XDG_CONFIG_HOME || path.join(require('os').homedir(), '.config'), 'autostart', 'boxshelf.desktop');
 // (a .desktop Exec value: inside the quotes ", `, $ and \ take a backslash, then backslashes are doubled again and % doubled)
 const desktopQuote = s => '"' + String(s).replace(/(["`$\\])/g, '\\$1').replace(/\\/g, '\\\\').replace(/%/g, '%%') + '"';
-const linuxAutostartText = exe => ['[Desktop Entry]', 'Type=Application', 'Name=Boxshelf', 'Comment=Your games on a shelf', 'Exec=' + desktopQuote(exe), 'Terminal=false', 'X-GNOME-Autostart-enabled=true', ''].join('\n');
+const linuxAutostartText = exe => ['[Desktop Entry]', 'Type=Application', 'Name=Orbitals Game', 'Comment=Your games on a shelf', 'Exec=' + desktopQuote(exe), 'Terminal=false', 'X-GNOME-Autostart-enabled=true', ''].join('\n');
 // (beta.12) at start: the fixed link follows this AppImage, and a Start at login entry from an older version (its own
 // file name) is pointed at the link
 if (process.platform === 'linux') app.whenReady().then(() => { try { const exe = linux.stableAppImage(); const f = LINUX_AUTOSTART(); if (exe && fs.existsSync(f)) { const want = linuxAutostartText(exe); if (fs.readFileSync(f, 'utf8') !== want) { fs.writeFileSync(f + '.tmp', want); fs.renameSync(f + '.tmp', f); log('Start at login: pointed at', exe === process.env.APPIMAGE ? 'this AppImage' : 'Boxshelf.AppImage'); } } } catch (e) { log('Start at login: not refreshed:', e.message); } });
@@ -2501,7 +2501,7 @@ handle('autostart:set', async ({ enabled }) => {
   if (process.platform === 'linux') {
     const f = LINUX_AUTOSTART();
     if (!enabled) { try { fs.unlinkSync(f); } catch {} return { enabled: false, how: 'desktop' }; }
-    const exe = linux.stableAppImage() || process.env.APPIMAGE; if (!exe) throw new Error('Start at login needs the AppImage version of Boxshelf.');
+    const exe = linux.stableAppImage() || process.env.APPIMAGE; if (!exe) throw new Error('Start at login needs the AppImage version of Orbitals Game.');
     fs.mkdirSync(path.dirname(f), { recursive: true });
     const text = linuxAutostartText(exe);
     fs.writeFileSync(f + '.tmp', text); fs.renameSync(f + '.tmp', f);
@@ -2567,7 +2567,7 @@ handle('songs:findOnline', () => shell.openExternal('https://www.google.com/sear
 // (beta.14) a QR code for an https address Settings shows (IGDB's page: Twitch's developer console), drawn as the phone companion's
 handle('app:qr', ({ text } = {}) => { let x; try { x = new URL(String(text || '')); } catch { throw new Error('Bad link.'); } if (x.protocol !== 'https:' || x.toString().length > 200) throw new Error('Only short https links.'); return companion.qrSvg(x.toString()); });
 handle('app:openExternal', ({ url: u }) => { let x; try { x = new URL(String(u)); } catch { throw new Error('Bad link.'); } if (x.protocol !== 'https:') throw new Error('Only https links open.'); return shell.openExternal(x.toString()); });
-// put back the emulator settings files Boxshelf changed (each was backed up once as <file>.boxshelf-bak)
+// put back the emulator settings files Orbitals Game changed (each was backed up once as <file>.boxshelf-bak)
 // ---------- (beta.14) More screenshots for Details (main/moreshots.js) ----------
 // A console game with fewer than 6 screenshots (LaunchBox's) gets more: ScreenScraper's (only with the account), libretro's
 // snap and title screen, IGDB's (only with a Twitch Client ID + Secret in the settings' keys). They're saved under
@@ -2758,12 +2758,12 @@ handle('trailer:set', ({ systemId, file, choice } = {}) => {
 handle('ytclip:status', () => ytclips.status());
 handle('ytclip:helper', async () => { const ok = await ytclips.getHelper(p => { if (alive()) win.webContents.send('ytclip:progress', { pct: p }); }); if (alive()) win.webContents.send('ytclip:progress', { done: true, ok }); return ok; });
 handle('ytclip:clear', () => { ytclips.clear(); return true; });
-// (beta.8) Steam Deck: where Boxshelf runs (the shelf's Desktop Mode card, Settings), and Add Boxshelf to Steam
+// (beta.8) Steam Deck: where Orbitals Game runs (the shelf's Desktop Mode card, Settings), and Add Orbitals Game to Steam
 handle('deck:info', () => ({ ...steamdeck.info(), inSteam: linux.isLinux && process.env.APPIMAGE ? steamdeck.inSteam(linux.stableAppImage() || process.env.APPIMAGE) : false }));
 // (beta.12) the shortcut points at the fixed Boxshelf.AppImage link, so it keeps working after an update
 handle('deck:addToSteam', ({ closeSteam } = {}) => steamdeck.addToSteam({ exe: linux.stableAppImage() || process.env.APPIMAGE || '', iconSrc: path.join(__dirname, 'renderer', 'app-icon.png'), dataDir: app.getPath('userData'), closeSteam: !!closeSteam }));
 // (beta.12) Details' box: the sound of the clip that's playing, by the clip's own address: { clip: false } for anything but
-// Boxshelf's own YouTube clips (their sound is in the video), else { clip: true, url } (url null: it couldn't be had).
+// Orbitals Game's own YouTube clips (their sound is in the video), else { clip: true, url } (url null: it couldn't be had).
 // Kept the first time, so it plays at once after that
 handle('preview:clipAudio', async ({ url } = {}) => {
   const u = String(url || ''); if (!u.startsWith('bsfile://local/')) return null;
@@ -2841,7 +2841,7 @@ handle('bios:open', async ({ systemId }) => {
 });
 handle('emusetup:plan', async ({ systemId }) => {
   if (!setupOn()) return { ok: false, why: 'Windows only for now', changes: [] };
-  const exe = setupExe(systemId), k = emusetup.kindOf(exe); if (!k) return { ok: false, why: 'not one Boxshelf can set up yet', changes: [] };
+  const exe = setupExe(systemId), k = emusetup.kindOf(exe); if (!k) return { ok: false, why: 'not one Orbitals Game can set up yet', changes: [] };
   const p = emusetup.plan(k, exe, await setupOpts());
   return { ...p, changes: (p.changes || []).map(c => ({ group: c.group, file: c.file, key: (c.section ? `[${c.section}] ` : '') + c.key, value: c.value })) };
 });
@@ -3000,7 +3000,7 @@ function saveArt(art) { cfg = persistCfg(config.normalize({ ...cfg, art })); }
 // what every cover download hands covers.js: the console's style, and the parts locked per game
 // A console nobody has given a style keeps the old auto-fetch exactly (styleFor → null: the old Box art region / Prefer HD
 // order); its derived default style is only what the Studio shows and what its own Shelf-style picks use.
-// mayReplace: an HD upgrade replaces only a picture Boxshelf wrote (explicit = "Download box art now", which may also upgrade
+// mayReplace: an HD upgrade replaces only a picture Orbitals Game wrote (explicit = "Download box art now", which may also upgrade
 // pictures from before 1.68); a locked game or part is never touched (lockedFor)
 const artOpts = explicit => ({ styleFor: id => (cfg.art && cfg.art.styles && cfg.art.styles[id] ? artstudio.styleFor(cfg, id) : null), lockedFor: (id, file) => artstudio.lockedFor(id, file), serial: (id, file, fn) => artstudio.serial(id, file, fn), mayReplace: f => artstudio.mayReplace(f, !!explicit), isPoster: f => artstudio.isPoster(f) });
 let artChangedT = null;
@@ -3071,7 +3071,7 @@ handle('seamless:screenMode', ({ mode } = {}) => seamless.setScreenMode(alive() 
 handle('seamless:cancel', () => seamless.cancel(launcher));
 
 // The RetroAchievements key is kept encrypted for this Windows user (DPAPI via safeStorage), not as plain text in
-// config.json: a copied or shared Boxshelf folder doesn't carry a usable key
+// config.json: a copied or shared Orbitals Game folder doesn't carry a usable key
 // personal API keys (Settings → Connections) are kept encrypted too, the same way
 let sealWarned = false; // (beta.10: once a session, when keys can only be kept unencrypted (Linux with no keyring); the file is then owner-only)
 function sealKeys(c) { if (!c || !c.keys || !Object.values(c.keys).some(Boolean)) return c; try { if (!safeStorage.isEncryptionAvailable()) { if (!sealWarned) { sealWarned = true; log('API keys: no system keyring, so they are kept unencrypted in the settings file (readable by this user only)'); } return c; } const enc = {}; for (const [k, v] of Object.entries(c.keys)) enc[k] = v ? safeStorage.encryptString(String(v)).toString('base64') : ''; return { ...c, keys: Object.fromEntries(Object.keys(c.keys).map(k => [k, ''])), keysEnc: enc }; } catch (e) { log('API keys: encryption failed, kept as before', e.message); return c; } }
@@ -3179,7 +3179,7 @@ function freeName(dir, name, ext) { for (let i = 1; i < 100; i++) { const f = pa
 const BACKUP_V = 1;
 handle('settings:backup', async ({ keys } = {}) => { /* (beta.14) keys: "Include keys and passwords" ticked (they go in as plain text) */
   let dir; try { dir = app.getPath('documents'); } catch { dir = require('os').homedir(); }
-  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: 'Back up Boxshelf settings', defaultPath: freeName(dir, `Boxshelf settings ${keys ? 'with keys ' : ''}${stamp()}`, '.json'), filters: [{ name: 'Boxshelf settings', extensions: ['json'] }] });
+  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: 'Back up Orbitals Game settings', defaultPath: freeName(dir, `Orbitals Game settings ${keys ? 'with keys ' : ''}${stamp()}`, '.json'), filters: [{ name: 'Orbitals Game settings', extensions: ['json'] }] });
   if (!r || r.canceled || !r.filePath) return { ok: false, canceled: true };
   const h = loadHistory(), hist = {}; for (const [k, v] of Object.entries(h)) hist[k] = { count: v.count, ms: v.ms, last: v.last, ...(v.first ? { first: v.first } : {}), ...(v.long ? { long: v.long } : {}) };
   const data = { app: 'Boxshelf', version: app.getVersion(), backup: BACKUP_V, at: new Date().toISOString(), config: stripSecrets(cfg), history: hist, ...updateflow.backupExtra(cfg, !!keys) };
@@ -3189,8 +3189,8 @@ handle('settings:backup', async ({ keys } = {}) => { /* (beta.14) keys: "Include
 });
 // checks a parsed backup; returns the reason it can't be used, or ''
 function badBackup(b) {
-  if (!isPlain(b) || b.app !== 'Boxshelf') return 'That isn\'t a Boxshelf settings backup.';
-  if (typeof b.version !== 'string' || !/^\d+(\.\d+)*/.test(b.version)) return 'That backup has no Boxshelf version.';
+  if (!isPlain(b) || b.app !== 'Boxshelf') return 'That isn\'t an Orbitals Game settings backup.';
+  if (typeof b.version !== 'string' || !/^\d+(\.\d+)*/.test(b.version)) return 'That backup has no Orbitals Game version.';
   if (!isPlain(b.config) || !isPlain(b.config.ui) || !isPlain(b.config.systems)) return 'That backup has no settings in it.';
   if (b.history != null && !isPlain(b.history)) return 'The play history in that backup is damaged.';
   return '';
@@ -3211,7 +3211,7 @@ function mergeHistory(h, add) {
   return n;
 }
 handle('settings:restore', async () => {
-  const r = await openDialog(alive() ? win : undefined, { title: 'Restore Boxshelf settings', properties: ['openFile'], filters: [{ name: 'Boxshelf settings', extensions: ['json'] }] });
+  const r = await openDialog(alive() ? win : undefined, { title: 'Restore Orbitals Game settings', properties: ['openFile'], filters: [{ name: 'Orbitals Game settings', extensions: ['json'] }] });
   if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
   let b; try { const st = await fs.promises.stat(r.filePaths[0]); if (st.size > 32 * 1024 * 1024) return { ok: false, error: 'That file is too big to be a settings backup.' }; b = JSON.parse(await fs.promises.readFile(r.filePaths[0], 'utf8')); }
   catch (e) { return { ok: false, error: 'That file couldn\'t be read as a settings backup.' }; }
@@ -3279,15 +3279,15 @@ function zipFolder(src, dest) {
 function execFileQ(cmd, args, opts, cb) { try { require('child_process').execFile(cmd, args, { windowsHide: true, timeout: 60000, ...opts }, err => cb(!err)); } catch { cb(false); } }
 async function reportInfo() {
   const os = require('os'), L = [];
-  L.push(`Boxshelf ${app.getVersion()}`, `Electron ${process.versions.electron}  Chrome ${process.versions.chrome}  Node ${process.versions.node}`);
+  L.push(`Orbitals Game ${app.getVersion()}`, `Electron ${process.versions.electron}  Chrome ${process.versions.chrome}  Node ${process.versions.node}`);
   L.push(`OS: ${os.type()} ${os.release()} ${os.arch()}${typeof os.version === 'function' ? ' (' + os.version() + ')' : ''}`, `CPU: ${(os.cpus()[0] || {}).model || '?'} × ${os.cpus().length}`, `Memory: ${Math.round(os.totalmem() / 1073741824)} GB (${Math.round(os.freemem() / 1073741824)} GB free)`);
   L.push(`Packaged: ${app.isPackaged ? 'yes' : 'no'}  Windowed: ${WINDOWED ? 'yes' : 'no'}  Fullscreen now: ${alive() && win.isFullScreen() ? 'yes' : 'no'}`);
-  // (1.82) how much memory Boxshelf itself uses, per process (the shelf, the GPU, helpers), to tell from a report whether
-  // Boxshelf is what fills a PC's RAM
-  L.push('', 'Boxshelf memory (working set):');
+  // (1.82) how much memory Orbitals Game itself uses, per process (the shelf, the GPU, helpers), to tell from a report whether
+  // Orbitals Game is what fills a PC's RAM
+  L.push('', 'Orbitals Game memory (working set):');
   try { let total = 0; for (const m of app.getAppMetrics()) { const mb = Math.round(((m.memory && m.memory.workingSetSize) || 0) / 1024); total += mb; L.push(`  ${m.type}${m.serviceName ? ' ' + m.serviceName : ''}: ${mb} MB`); }
     L.push(`  total: ${total} MB${launcher.isRunning() ? ' (a game is running)' : ''}`); } catch (e) { L.push('  ' + e.message); }
-  L.push('', 'Displays:'); try { for (const d of displaysList()) L.push(`  ${d.label}${d.current ? ' ← Boxshelf' : ''}`); } catch {}
+  L.push('', 'Displays:'); try { for (const d of displaysList()) L.push(`  ${d.label}${d.current ? ' ← Orbitals Game' : ''}`); } catch {}
   L.push('', 'Graphics:');
   try { let t; const gpu = await Promise.race([app.getGPUInfo('basic'), new Promise(r => { t = setTimeout(() => r(null), 5000); })]); clearTimeout(t);
     if (gpu) { for (const g of (gpu.gpuDevice || [])) L.push(`  ${g.active ? '* ' : '  '}vendor ${g.vendorId} device ${g.deviceId}${g.driverVersion ? ' driver ' + g.driverVersion : ''}${g.description ? ' ' + g.description : ''}`); if (gpu.auxAttributes) L.push('  ' + JSON.stringify(gpu.auxAttributes).slice(0, 2000)); } else L.push('  (no answer)'); } catch (e) { L.push('  ' + e.message); }
@@ -3298,7 +3298,7 @@ let reporting = null;
 handle('app:reportProblem', () => reporting || (reporting = makeReport().finally(() => { reporting = null; })));
 async function makeReport() {
   let desk; try { desk = app.getPath('desktop'); } catch {} if (!desk || !fs.existsSync(desk)) desk = require('os').homedir();
-  const name = `Boxshelf problem report ${stamp()}`, tmp = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'boxshelf-report-'));
+  const name = `Orbitals Game problem report ${stamp()}`, tmp = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'boxshelf-report-'));
   try {
     for (const [f, n] of [[LOG, 'boxshelf.log'], [LOG + '.old', 'boxshelf.log.old']]) { try { await fs.promises.writeFile(path.join(tmp, n), scrubText(await fs.promises.readFile(f, 'utf8'))); } catch {} }
     const c = stripSecrets(cfg); if (c.ra) delete c.ra.user; // the account name isn't needed to help
@@ -3411,13 +3411,13 @@ handle('companion:state', () => companion.state());
 handle('companion:set', o => companion.set(o && typeof o === 'object' ? { enabled: o.enabled, port: o.port } : {}));
 handle('companion:forget', ({ id } = {}) => companion.forget(String(id || '')));
 handle('companion:pin', () => companion.renewPin());
-// No page Boxshelf shows ever needs the camera, microphone, location, notifications…: refuse them all, everywhere
+// No page Orbitals Game shows ever needs the camera, microphone, location, notifications…: refuse them all, everywhere
 function denyPermissions(ses) { try { ses.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'fullscreen')); ses.setPermissionCheckHandler((wc, perm) => perm === 'fullscreen'); } catch {} }
 app.on('session-created', denyPermissions);
 if (firstInstance) app.whenReady().then(() => { try { startUp(); } catch (e) {
-  // something on this PC stops Boxshelf from starting (a read-only folder, a damaged file): say so, don't hang invisibly
+  // something on this PC stops Orbitals Game from starting (a read-only folder, a damaged file): say so, don't hang invisibly
   log('ERROR starting', e && e.stack || e);
-  try { dialog.showErrorBox('Boxshelf could not start', `${e && e.message || e}\n\nDetails are in data\\boxshelf.log. Boxshelf needs to be able to write to its own folder.`); } catch {}
+  try { dialog.showErrorBox('Orbitals Game could not start', `${e && e.message || e}\n\nDetails are in data\\boxshelf.log. Orbitals Game needs to be able to write to its own folder.`); } catch {}
   try { app.exit(1); } catch { process.exit(1); }
 } });
 function startUp() {
@@ -3432,7 +3432,7 @@ function startUp() {
   // stays at 1. Once (deckScaled), Interface size starts at 115%; a size chosen in Settings later is never changed again
   if (linux.isLinux && steamdeck.info().deck && !cfg.ui.deckScaled) { cfg = { ...cfg, ui: { ...cfg.ui, uiScale: Math.max(1.15, +cfg.ui.uiScale || 1), deckScaled: true } }; try { persistCfg(cfg); log('Steam Deck: Interface size starts at', cfg.ui.uiScale); } catch {} }
   romm.init({ dataDir: app.getPath('userData'), log: (...a) => log(...a) }); rommApply(); // (beta.12) RomM: its saved library and covers live in the data folder
-  { const here = paths.appRoot(), L = Array.isArray(cfg.ui.installs) ? cfg.ui.installs.filter(x => typeof x === 'string') : []; if (!L.some(x => x.toLowerCase() === here.toLowerCase())) { cfg.ui.installs = [here, ...L].slice(0, 6); try { persistCfg(cfg); } catch {} } } // where Boxshelf has run from: a later move can offer the magazines left here
+  { const here = paths.appRoot(), L = Array.isArray(cfg.ui.installs) ? cfg.ui.installs.filter(x => typeof x === 'string') : []; if (!L.some(x => x.toLowerCase() === here.toLowerCase())) { cfg.ui.installs = [here, ...L].slice(0, 6); try { persistCfg(cfg); } catch {} } } // where Orbitals Game has run from: a later move can offer the magazines left here
   // consoles added in an update (PS5): found once, as setup would have (an emulator or games folder set by hand is kept)
   { const known = Array.isArray(cfg.ui.knownSystems) ? cfg.ui.knownSystems : [], add = ['ps5', 'sw2'].filter(id => !known.includes(id) && cfg.systems[id]);
     if (add.length) { for (const id of add) { const c = cfg.systems[id]; if (cfg.setupDone && !c.emulator && !(c.romDirs || []).length) { const d = detectSystem(id); if (d) { if (d.emulator) c.emulator = d.emulator; if (d.romDirs.length) c.romDirs = d.romDirs; log('New console', id, d.emulator ? 'emulator found' : 'no emulator', d.romDirs.length + ' games folder(s)'); } } }

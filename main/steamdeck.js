@@ -1,9 +1,9 @@
-// (beta.8) Linux / Steam Deck: where Boxshelf is running (a Steam Deck? started by Steam? Game Mode?) and "Add Boxshelf
+// (beta.8) Linux / Steam Deck: where Orbitals Game is running (a Steam Deck? started by Steam? Game Mode?) and "Add Orbitals Game
 // to Steam", the way Steam ROM Manager adds ES-DE and Pegasus: an entry in Steam's own list of non-Steam games
-// (userdata/<user>/config/shortcuts.vdf, binary KeyValues), so Boxshelf starts from Steam and Game Mode, and Steam gives
+// (userdata/<user>/config/shortcuts.vdf, binary KeyValues), so Orbitals Game starts from Steam and Game Mode, and Steam gives
 // it (and every emulator it starts) a real gamepad. In Desktop Mode, outside Steam, the Deck's controller is a keyboard
 // and mouse: B is Esc, which quits most emulators' games.
-// Steam rewrites shortcuts.vdf when it exits, so it's only written while Steam is closed (Boxshelf can close Steam and
+// Steam rewrites shortcuts.vdf when it exits, so it's only written while Steam is closed (Orbitals Game can close Steam and
 // start it again). The old file is kept as shortcuts.vdf.boxshelf-bak; adding again updates the same entry.
 'use strict';
 const fs = require('fs');
@@ -17,7 +17,7 @@ function init(o) { log = o.log || log; }
 const isLinux = process.platform === 'linux';
 const read = f => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
 
-// ---------- where Boxshelf runs ----------
+// ---------- where Orbitals Game runs ----------
 // a Steam Deck (Valve's board; LCD "Jupiter", OLED "Galileo"). BS_FAKE_DECK=1: the tests' pretend Deck
 function isDeck() {
   if (process.env.BS_FAKE_DECK === '1') return true;
@@ -74,14 +74,14 @@ function crc32(b) { if (zlib.crc32) return zlib.crc32(b) >>> 0; let c = ~0; for 
 const shortcutId = (exe, name) => (crc32(Buffer.from(exe + name, 'utf8')) | 0x80000000) >>> 0;
 const get = (L, k) => (L.find(e => e.k.toLowerCase() === k.toLowerCase()) || {}).v;
 
-// the entry for Boxshelf (exe: the AppImage). Returns the new list and whether one was already there.
+// the entry for Orbitals Game (exe: the AppImage). Returns the new list and whether one was already there.
 function withBoxshelf(root, o) {
   const top = root.find(e => e.t === 0 && e.k.toLowerCase() === 'shortcuts') || (root.push({ k: 'shortcuts', t: 0, v: [] }), root[root.length - 1]);
   const L = top.v, q = s => '"' + s + '"', exe = q(o.exe), id = shortcutId(exe, o.name);
   const fields = [['appid', 2, id | 0], ['AppName', 1, o.name], ['Exe', 1, exe], ['StartDir', 1, q(path.dirname(o.exe))], ['icon', 1, o.icon || ''], ['ShortcutPath', 1, ''],
     ['LaunchOptions', 1, o.launch || ''], ['IsHidden', 2, 0], ['AllowDesktopConfig', 2, 1], ['AllowOverlay', 2, 1], ['OpenVR', 2, 0], ['Devkit', 2, 0], ['DevkitGameID', 1, ''],
     ['DevkitOverrideAppID', 2, 0], ['LastPlayTime', 2, 0], ['FlatpakAppID', 1, '']];
-  // (an entry that's ours: the same program, or a Boxshelf AppImage of another version / place)
+  // (an entry that's ours: the same program, or an Orbitals Game AppImage of another version / place)
   const mine = e => { const x = String(get(e.v, 'Exe') || ''); return x === exe || /boxshelf[^/]*\.appimage"?$/i.test(x) || get(e.v, 'AppName') === o.name; };
   let ent = L.find(e => e.t === 0 && mine(e)), had = !!ent;
   if (!ent) { ent = { k: String(L.length), t: 0, v: [] }; L.push(ent); }
@@ -112,8 +112,8 @@ async function closeSteam() {
 }
 function startSteam() { try { const [c, pre] = steamCmd(); const p = spawn(c, pre, { detached: true, stdio: 'ignore' }); p.on('error', () => {}); p.unref(); } catch (e) { log('Steam: could not start it again:', e.message); } }
 
-// ---------- Add Boxshelf to Steam ----------
-// o: { exe (the AppImage), iconSrc (Boxshelf's icon, copied beside the data), dataDir, closeSteam (true: close it first and
+// ---------- Add Orbitals Game to Steam ----------
+// o: { exe (the AppImage), iconSrc (Orbitals Game's icon, copied beside the data), dataDir, closeSteam (true: close it first and
 // start it again after) }. Answers { ok, users, updated } or { ok: false, why: 'steam-running' | 'no-steam' | … }
 async function addToSteam(o) {
   if (!isLinux && process.env.BS_FAKE_DECK !== '1') return { ok: false, why: 'not-linux' };
@@ -140,7 +140,7 @@ async function addToSteam(o) {
         put(path.join(art, 'boxshelf-hero.png'), r.id + '_hero.png'); put(path.join(art, 'boxshelf-logo.png'), r.id + '_logo.png'); } catch {}
       done.push(u.id); if (r.had) updated++;
       // (beta.10: the account number stays out of the log, which goes into problem reports: "Steam user 1 of 2")
-      log('Steam: Boxshelf', r.had ? 'updated in' : 'added to', 'the shortcuts of Steam user', (users.indexOf(u) + 1) + ' of ' + users.length);
+      log('Steam: Orbitals Game', r.had ? 'updated in' : 'added to', 'the shortcuts of Steam user', (users.indexOf(u) + 1) + ' of ' + users.length);
     } catch (e) { log('Steam: shortcuts for user', (users.indexOf(u) + 1) + ' of ' + users.length, 'not changed:', e.code || 'error'); } // (e.code only: the message holds the path, with the account number in it)
   }
   if (reopened) startSteam();

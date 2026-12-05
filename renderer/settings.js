@@ -55,7 +55,7 @@ const OFFICIAL={gc:"https://dolphin-emu.org/download/",wii:"https://dolphin-emu.
 const HELP={gc:"Dolphin runs GameCube games. Point to Dolphin.exe.",wii:"Dolphin also runs Wii games. It can be the same Dolphin.exe as GameCube.",
   wiiu:"Cemu runs Wii U games: .wua, .wud / .wux or extracted game folders. Disc images need your keys.txt set up in Cemu.",sw:"Eden runs Switch games. Point to eden.exe.",sw2:"Eglantine (an Eden fork) runs Switch 2 games. Point to eglantine.exe (forks like Orchid or Lichii are found too; Build picks which one plays). Unpacked game folders work (exefs + romfs, or base + updates: the newest update is started), and .nsp / .xci.",
   psp:"PPSSPP runs PSP games. Point to PPSSPPWindows64.exe.",ps2:"PCSX2 runs PS2 games (.iso, .chd, .cso, .zso). It needs a PS2 BIOS of its own.",
-  ps3:"RPCS3 runs PS3 games. Install the PS3 system software in RPCS3 first.",ps4:"shadPS4 runs PS4 games: folders with an eboot.bin inside.",ps5:"Kyty (KytyJets) runs PS5 games: folders with an eboot.bin inside. Boxshelf starts them with your Kyty launcher's settings (resolution, controller, add-ons folder) and the build's own preset.",
+  ps3:"RPCS3 runs PS3 games. Install the PS3 system software in RPCS3 first.",ps4:"shadPS4 runs PS4 games: folders with an eboot.bin inside.",ps5:"Kyty (KytyJets) runs PS5 games: folders with an eboot.bin inside. Orbitals Game starts them with your Kyty launcher's settings (resolution, controller, add-ons folder) and the build's own preset.",
   x360:"Xenia runs Xbox 360 games: .iso discs, extracted folders, XBLA .xex files or .zar archives.",xbox:"xemu runs original Xbox games: .iso discs in XISO format. Set its BIOS, boot ROM and hard disk image in xemu once.",n3ds:"Azahar runs 3DS games: decrypted .3ds / .cci / .cxi, or decrypted .cia files (installed into Azahar the first time you play)."};
 const MUS_DEF={tv:false,mail:true,bright:1,warmth:0,spot:1,wall:"plaster",floor:"stone",shelf:"walnut",bench:false,plinths:false,ropes:false,posters:false,dust:1,timeOfDay:false,walkIn:true,tvStand:"cart",tvSize:"m",tvPos:"right",tvCh:"ads",tvVol:1,tvMute:false,tvNear:false,tvCrt:.6,tvAnim:true};
 const MUS_OPTS={light:[["gallery","Classic"],["daylight","Daylight"],["night","Evening"],["neon","Neon night"],["spotlit","Spotlit gallery"],["lightsout","Lights out"]],
@@ -155,7 +155,7 @@ const svcSet=s=>s==="ra"?!!(gp("ra.user")&&gp("ra.key")):s==="screenscraper"?!!(
 function svcState(s){const st=status[s]||{};if(!svcSet(s))return {state:"none"};return st.state&&st.state!=="none"?st:{state:"unknown"}} // set up but never checked: main says "none" (Not checked yet)
 function acctDot(){const L=["ra",...ART_SVC].map(svcState).filter(x=>x.state!=="none"&&x.state!=="unknown");if(!L.length)return null;return L.some(x=>x.state==="fail")?"warn":"ok"}
 function pathSub(p,want){if(!p)return null;const ok=pathOk[p];if(ok==null){if(ok===undefined)pathAsk.add(p);return null}const good=want==="file"?ok.file:ok.dir;return good?{text:want==="file"?"Found":"Folder found",cls:"ok"}:{text:"Can't find it",cls:"bad"}}
-function openLink(url){if(api.openExternal)Promise.resolve(api.openExternal(url)).then(()=>toast("Opened in your browser")).catch(e=>toast(errMsg(e)));else toast("Opening links needs a newer Boxshelf")}
+function openLink(url){if(api.openExternal)Promise.resolve(api.openExternal(url)).then(()=>toast("Opened in your browser")).catch(e=>toast(errMsg(e)));else toast("Opening links needs a newer Orbitals Game")}
 function twice(key,run,msg){const t=Date.now();if(askT[key]&&t-askT[key]<4000){askT[key]=0;run()}else{askT[key]=t;toast(msg||"Press again to confirm");setTimeout(()=>{if(askT[key]===t){askT[key]=0;bump()}},4100)}bump()}
 const asking=key=>askT[key]&&Date.now()-askT[key]<4000;
 
@@ -174,15 +174,15 @@ function build(){
   const musC=(label,key,info,x={})=>C(label,"ui.museumStyle."+key,()=>musOpts(key),musDef(key),info,{preview:"mus",...x});
   const musT=(label,key,info,x={})=>T(label,"ui.museumStyle."+key,musDef(key)!==undefined?!!musDef(key):true,info,{...x});
   SECTIONS=[
-  {g:"Games",id:"consoles",name:"Consoles",ic:"games",badge:consolesReady,lead:"Every console Boxshelf can run. Pick one to set its emulator, games folders and how it starts.",rows:[
+  {g:"Games",id:"consoles",name:"Consoles",ic:"games",badge:consolesReady,lead:"Every console Orbitals Game can run. Pick one to set its emulator, games folders and how it starts.",rows:[
     {t:"consoles",label:"Consoles",info:""},
     H("For every console"),
-    A("Find emulators again",()=>detecting?"Searching…":"Search","Looks in the usual install places and your Boxshelf folder for emulators and games folders you haven't set up yet, and fills in any console that has nothing set.",runDetect,{keys:"detect scan auto find"}),
+    A("Find emulators again",()=>detecting?"Searching…":"Search","Looks in the usual install places and your Orbitals Game folder for emulators and games folders you haven't set up yet, and fills in any console that has nothing set.",runDetect,{keys:"detect scan auto find"}),
     // (beta.12, Windows) RocketLauncher, HyperSpin's launcher (docs/ROCKETLAUNCHER-PLAN.md): found, then on for every console or
     // the consoles chosen on their own pages, and the front end it's told
-    A("RocketLauncher",()=>RL.busy?"…":cfg.rocket&&cfg.rocket.exe?"Found":"Find","Starts your games through RocketLauncher, the launcher HyperSpin uses: its fade screens, bezels, pause menu and the emulator you picked in RocketLauncherUI. Boxshelf waits while you play, counts the time and comes back when RocketLauncher closes. Off unless you turn it on below; your emulators stay set up.",rlFind,
+    A("RocketLauncher",()=>RL.busy?"…":cfg.rocket&&cfg.rocket.exe?"Found":"Find","Starts your games through RocketLauncher, the launcher HyperSpin uses: its fade screens, bezels, pause menu and the emulator you picked in RocketLauncherUI. Orbitals Game waits while you play, counts the time and comes back when RocketLauncher closes. Off unless you turn it on below; your emulators stay set up.",rlFind,
       {when:rlCan,ns:true,keys:"rocketlauncher rocket launcher hyperspin fade bezel pause",sub:rlSub}),
-    C("Start games through RocketLauncher","rocket.mode",[["off","Off"],["all","Every console"],["some","Only the consoles I choose"]],"off","Every console: each console RocketLauncher has a system for starts through it, the rest keep their emulator. Only the consoles I choose: pick on each console's page. Off: Boxshelf starts your emulators itself.",{when:()=>rlCan()&&rlHave(),keys:"rocketlauncher hyperspin start games"}),
+    C("Start games through RocketLauncher","rocket.mode",[["off","Off"],["all","Every console"],["some","Only the consoles I choose"]],"off","Every console: each console RocketLauncher has a system for starts through it, the rest keep their emulator. Only the consoles I choose: pick on each console's page. Off: Orbitals Game starts your emulators itself.",{when:()=>rlCan()&&rlHave(),keys:"rocketlauncher hyperspin start games"}),
     C("Front end RocketLauncher is told","rocket.frontend",[["","Its default"],["HyperSpin","HyperSpin"],["LaunchBox","LaunchBox"],["Playnite","Playnite"],["RocketLauncherUI","RocketLauncherUI"]],"","Whose settings and media RocketLauncher uses for its fade and pause screens. Its default: the front end set in RocketLauncherUI.",{when:rlOn,keys:"rocketlauncher plugin frontend hyperspin launchbox"}),
   ]},
   {g:"Games",id:"pc",name:"PC games",ic:"pc",lead:"The games your stores have installed (Steam, Epic, GOG and more), on a shelf of their own. Playnite, decomps and ports: Custom games.",rows:[
@@ -193,7 +193,7 @@ function build(){
     // (beta.4) Epic's installs join the PC shelf (main/pcgames.js reads its install list; Play goes through its launcher)
     T("Show installed Epic Games","pc.epic",true,"Adds the games the Epic Games Launcher has installed to the PC shelf. They start through the Epic launcher, so its sign-in and cloud saves work as usual.",{rescan:true,keys:"epic games store fortnite launcher",sub:()=>pcCount("epic")}),
     // (beta.7) more stores: each one's installs join the PC shelf (main/pcgames.js storeGames)
-    T("Show installed GOG games","pc.gog",true,"Adds the games GOG Galaxy has installed to the PC shelf. GOG games have no copy protection, so Boxshelf starts them itself, with the Home menu and quit combo like any game.",{rescan:true,keys:"gog galaxy store",sub:()=>pcCount("gog")}),
+    T("Show installed GOG games","pc.gog",true,"Adds the games GOG Galaxy has installed to the PC shelf. GOG games have no copy protection, so Orbitals Game starts them itself, with the Home menu and quit combo like any game.",{rescan:true,keys:"gog galaxy store",sub:()=>pcCount("gog")}),
     T("Show installed Ubisoft games","pc.ubisoft",true,"Adds the games Ubisoft Connect has installed to the PC shelf. They start through Ubisoft Connect, so its sign-in and cloud saves work as usual.",{rescan:true,keys:"ubisoft connect uplay store",sub:()=>pcCount("ubisoft")}),
     T("Show installed EA games","pc.ea",true,"Adds the games the EA app has installed to the PC shelf. They start through the EA app, so its sign-in and cloud saves work as usual.",{rescan:true,keys:"ea app origin electronic arts store",sub:()=>pcCount("ea")}),
     T("Show installed Xbox games","pc.xbox",true,"Adds the games the Xbox app has installed (Game Pass included) to the PC shelf. They start like any Xbox app game, signed in with your Microsoft account.",{rescan:true,keys:"xbox game pass microsoft store",sub:()=>pcCount("xbox")}),
@@ -215,7 +215,7 @@ function build(){
       {keys:"theme animation moving motion pause scroll scrolling keep animated",live:v=>applyUi({themeKeepMoving:v})}),
     // (1.76, Windows) custom themes: a picture becomes a theme (a folder in Custom themes\ with the picture and a theme.json); (1.78) on a page of their own
     M("Custom themes","custom-themes","Make a theme from any picture, or open the folder your themes live in.","A picture becomes a theme behind your shelves.",[
-    A("Make a theme from a picture","Choose","Pick any picture (JPG, PNG, WebP or SVG). Boxshelf makes a theme from it and shows it behind your shelves. Change its name, shade or glow later in its theme.json.",async()=>{
+    A("Make a theme from a picture","Choose","Pick any picture (JPG, PNG, WebP or SVG). Orbitals Game makes a theme from it and shows it behind your shelves. Change its name, shade or glow later in its theme.json.",async()=>{
       const f=await pick({kind:"file",title:"Choose a picture for your theme",filters:[{name:"Pictures",extensions:["jpg","jpeg","png","webp","svg"]}]}),file=typeof f==="string"?f:f&&f.path;if(!file)return;
       try{const id=await api.customThemeCreate(file);await shelf("reloadCustomThemes");if(id&&(window.BS_CUSTOM_THEMES||[]).some(t=>t.id===id)){sp("ui.theme",id);shelf("setTheme",id);applyTint();changed(null);const t=window.BS_CUSTOM_THEMES.find(x=>x.id===id);toast(`New theme: ${t?t.name:"your picture"}`)}else toast("Theme made. Find themes again to see it")}catch(e){toast(errMsg(e))}},
       {when:()=>!!api.customThemeCreate,keys:"custom own theme picture wallpaper photo image background make create",ns:true}),
@@ -232,8 +232,8 @@ function build(){
       get:()=>{const s=api.bottomScreen&&api.bottomScreen.status();return s&&typeof s.enabled==="boolean"?(s.enabled?"on":"off"):(gp("ui.bottomScreen")||"on")},
       sub:()=>{const s=api.bottomScreen&&api.bottomScreen.status();return s&&s.builtIn===false?{text:`A second display was found${s.name?` (${s.name})`:""}. On this device (${s.device||"not a Thor"}) it stays off unless you turn it on.`}:null}}),
     H("Starting up"),
-    C("Startup animation","ui.bootIntro",[["ripple","Logo + ripple"],["fade","Logo + fade"],["off","Off"]],"ripple","The Boxshelf logo shows while your shelf loads, then the games come in: the one you were on first, rippling out to each side, or the whole shelf fading up together. Off starts straight on the shelf.",{keys:"boot intro",live:v=>{try{localStorage.setItem("bootIntro",v)}catch{}}}),
-    C("Open into","ui.openInto",[["last","Last shelf"],["home","Home shelf"],["museum","Museum"]],"last","Where Boxshelf goes when it starts: the console shelf you were on last time, Home (continue playing and favourites), or straight into the museum.",{more:"Museum: after the Boxshelf logo the lights come up in the museum overview (a little slower to start than the shelf). B still takes you to the shelf any time.",keys:"start startup boot launch open first home museum shelf",live:v=>applyUi({openInto:v})}),
+    C("Startup animation","ui.bootIntro",[["ripple","Logo + ripple"],["fade","Logo + fade"],["off","Off"]],"ripple","The Orbitals Game logo shows while your shelf loads, then the games come in: the one you were on first, rippling out to each side, or the whole shelf fading up together. Off starts straight on the shelf.",{keys:"boot intro",live:v=>{try{localStorage.setItem("bootIntro",v)}catch{}}}),
+    C("Open into","ui.openInto",[["last","Last shelf"],["home","Home shelf"],["museum","Museum"]],"last","Where Orbitals Game goes when it starts: the console shelf you were on last time, Home (continue playing and favourites), or straight into the museum.",{more:"Museum: after the Orbitals Game logo the lights come up in the museum overview (a little slower to start than the shelf). B still takes you to the shelf any time.",keys:"start startup boot launch open first home museum shelf",live:v=>applyUi({openInto:v})}),
     // (beta.11, Android) how big everything is: the page's layout width (android-early.js). Automatic: by the screen's
     // size and Android's font size. A change redraws the page (settings saved first)
     ...(window.bsPlatform&&bsPlatform.os==="android"?[C("Text size","ui.textSize",[["auto","Automatic"],["normal","Normal"],["large","Large"],["larger","Larger"],["largest","Largest"]],"auto","How big the text and everything else is. Automatic goes by your screen's size and Android's font size.",{keys:"text size font bigger larger small read zoom scale accessibility",live:v=>{try{localStorage.setItem("bs-textsize",v)}catch{}const cur=window.__bsLayoutW||1440;toast("Resizing…");Promise.resolve(save()).catch(()=>{}).then(()=>setTimeout(()=>{if(({normal:1440,large:1280,larger:1152,largest:1024})[v]!==cur||v==="auto")location.reload()},350))}})]:[]),
@@ -243,39 +243,39 @@ function build(){
     H("More"),
     M("Screen & TV","display-more","Which screen, fullscreen and fitting the picture to your TV.","Set these once for your TV.",[
       {t:"choice",label:"Screen mode",opts:[["full","Full screen"],["window","Window"]],path:"ui.screenMode",d:"full",get:()=>smMode(),set:v=>sp("ui.screenMode",v),
-        info:"Full screen: like a console; a fullscreen game keeps the taskbar out of sight, and the Windows key or alt-tab bring it up. Window: Boxshelf in a window you can move and size (it opens where you left it) and the taskbar always there, so you can click away any time. F11, or the quick menu, switches too.",
+        info:"Full screen: like a console; a fullscreen game keeps the taskbar out of sight, and the Windows key or alt-tab bring it up. Window: Orbitals Game in a window you can move and size (it opens where you left it) and the taskbar always there, so you can click away any time. F11, or the quick menu, switches too.",
         keys:"screen mode full screen fullscreen window windowed taskbar f11 desktop",when:smOn,live:v=>{if(api.setScreenMode)Promise.resolve(api.setScreenMode(v)).catch(e=>toast(errMsg(e)))}},
-      T("Start in fullscreen","ui.startFullscreen",true,"Opens Boxshelf fullscreen. Press F11 any time to switch.",{keys:"full screen window",when:()=>!smOn()}),
+      T("Start in fullscreen","ui.startFullscreen",true,"Opens Orbitals Game fullscreen. Press F11 any time to switch.",{keys:"full screen window",when:()=>!smOn()}),
       T("Hide the taskbar while games start and close","ui.hideTaskbar",true,"No taskbar flashing over the loading screen: it's hidden while a game starts and closes. While you play, a fullscreen game keeps it out of sight, and the Windows key or alt-tab bring it up.",{was:"Hide the taskbar during games",keys:"taskbar windows bar immersion flash desktop start menu alt tab",when:()=>!(smOn()&&smMode()==="window")}),
-      C("Screen","ui.display",()=>displays,"","Which screen Boxshelf opens on, for a PC with both a monitor and a TV. Games open on the same screen.",{when:()=>!!(displays&&displays.length),keys:"monitor tv hdmi output display second",live:v=>{if(api.moveToDisplay){const d=(displays||[]).find(x=>x[0]===v);Promise.resolve(api.moveToDisplay(v||(d&&d[2])||"")).catch(e=>toast(errMsg(e)))}}}),
+      C("Screen","ui.display",()=>displays,"","Which screen Orbitals Game opens on, for a PC with both a monitor and a TV. Games open on the same screen.",{when:()=>!!(displays&&displays.length),keys:"monitor tv hdmi output display second",live:v=>{if(api.moveToDisplay){const d=(displays||[]).find(x=>x[0]===v);Promise.resolve(api.moveToDisplay(v||(d&&d[2])||"")).catch(e=>toast(errMsg(e)))}}}),
       S("Fit to TV","ui.safeArea",100,90,100,1,v=>v+"%","Shrinks everything slightly if your TV cuts off the edges of the picture (overscan). Watch the corners of the screen while you change it.",{keys:"overscan safe area edges cut off zoom",live:v=>{applyUi({safeArea:v});fit()}}),
     ]),
   ]},
-  {g:"Look & sound",id:"perf",name:"Performance",ic:"perf",lead:"How much Boxshelf asks of your graphics card, and how much moves.",rows:[
+  {g:"Look & sound",id:"perf",name:"Performance",ic:"perf",lead:"How much Orbitals Game asks of your graphics card, and how much moves.",rows:[
     C("Performance","ui.performance",[["auto","Automatic"],["high","High"],["balanced","Balanced"],...(window.bsPlatform&&bsPlatform.os==="android"?[["handheld","Handheld"]]:[]),["low","Low"]],"auto",perfWhy+", and lets the museum render a touch softer whenever frames run slow.",{more:"High: everything on (reflections, glow, shadows, full resolution).\nBalanced: lighter shadows, background at 30 fps.\nLow: still background, no blur or shadows, museum at 0.8×.\nHandheld (Android): no reflections or glow pulse, no museum shadows, background at 30 fps.\nVisual effects and museum shadows follow this level.",keys:"fps lag slow graphics smooth effects reflections glow shadows",live:v=>shelf("setPerformance",v)}),
     /* (beta.12) the motion settings, here with the effects (they were in Display → Screen & motion) */
-    C("Reduce motion","ui.reduceMotion",[[false,"Off"],["system","Follow "+rmSys()],[true,"On"]],false,"On tones down the startup ripple, the museum walk-in and the moving theme backgrounds (the shelf still slides)."+(rmSysOff()?` ${rmSys().replace(/^t/,"T")}'s animation effects are off: Follow ${rmSys()} would tone Boxshelf down too.`:""),{keys:"animation accessibility motion sickness effects windows",live:v=>{applyUi({reduceMotion:v});document.body.classList.toggle("bss-reduce",rmOn())}}),
+    C("Reduce motion","ui.reduceMotion",[[false,"Off"],["system","Follow "+rmSys()],[true,"On"]],false,"On tones down the startup ripple, the museum walk-in and the moving theme backgrounds (the shelf still slides)."+(rmSysOff()?` ${rmSys().replace(/^t/,"T")}'s animation effects are off: Follow ${rmSys()} would tone Orbitals Game down too.`:""),{keys:"animation accessibility motion sickness effects windows",live:v=>{applyUi({reduceMotion:v});document.body.classList.toggle("bss-reduce",rmOn())}}),
     C("Box shine","ui.boxShine",[["on","On"],["less","Less often"],["off","Off"]],"on","The light that sweeps across a box when you stop on it. Less often: only once you stay on a box for a moment.",{keys:"shine glance gleam sheen sweep light shimmer animation box",live:v=>applyUi({boxShine:v})}),
   ]},
   {g:"Look & sound",id:"sound",name:"Sound",ic:"sound",lead:"Interface sounds, menu music, songs and the museum's room tone.",rows:[
     T("Interface sounds","ui.sound",true,"Ticks, whooshes and chimes as you move around.",{live:v=>shelf("sound",{enabled:v,preview:v?"open":null})}),
-    S("Volume","ui.volume",.7,0,1,.05,v=>Math.round(v*100)+"%","How loud Boxshelf's own sounds are. Games and apps aren't affected.",{keys:"loud quiet",live:v=>{shelf("sound",{volume:v});soundSoon("open")}}),
+    S("Volume","ui.volume",.7,0,1,.05,v=>Math.round(v*100)+"%","How loud Orbitals Game's own sounds are. Games and apps aren't affected.",{keys:"loud quiet",live:v=>{shelf("sound",{volume:v});soundSoon("open")}}),
     /* (beta.14, simple again) one list of sounds: the built-in ones and any custom sound you added; a console can have its own */
     {t:"choice",label:"Sound",was:"Voice",opts:()=>sndOpts(),path:"ui.soundTheme",d:"aero",get:()=>sndCur(gp("ui.soundTheme")),set:v=>sp("ui.soundTheme",v),info:"Aero: soft, pure and airy; each console's shelf plays in its own key.\nMelody: a soft piano; moving along the shelf plays the next note of a song.\nMusic box: small steel tines.\nDisc-era: glassy, late-90s. Handheld: small and chirpy. Living room: warm and round.\nYour custom sounds are at the end of the list.",keys:"sound theme voice piano melody music box disc handheld living custom",live:v=>shelf("sound",{theme:v,preview:"open"})},
     M("Sound per console","sound-consoles","Give a console its own sound.","Each console can play its own sound; the rest use the one above.",[{t:"dyn",fn:sndConsoleRows}],{keys:"sound per console shelf own different",sub:()=>{const m=gp("ui.soundByShelf")||{},n=Object.keys(m).filter(k=>m[k]).length;return {text:n?`${n} console${n===1?"":"s"} with their own`:"All the same"}}}),
-    M("Custom sounds","sound-custom","Add sounds from a game's files to the list.","Sound files you've taken from a game (WAV, OGG, MP3 or FLAC). Name them for what they do (move or cursor, select or open, back or cancel, error) and Boxshelf plays each at its moment; anything missing plays Aero's.",[{t:"dyn",fn:sndCustomRows}],{when:()=>!!api.soundPackPick,keys:"custom sound add own game files wav ogg mp3 import",sub:()=>({text:SND.packs.length?`${SND.packs.length} added`:"None yet"})}),
+    M("Custom sounds","sound-custom","Add sounds from a game's files to the list.","Sound files you've taken from a game (WAV, OGG, MP3 or FLAC). Name them for what they do (move or cursor, select or open, back or cancel, error) and Orbitals Game plays each at its moment; anything missing plays Aero's.",[{t:"dyn",fn:sndCustomRows}],{when:()=>!!api.soundPackPick,keys:"custom sound add own game files wav ogg mp3 import",sub:()=>({text:SND.packs.length?`${SND.packs.length} added`:"None yet"})}),
     C("Menu music","ui.music",()=>[["drift","Drift"],["night","Night"],["glow","Glow"],...(api.musicList?[["mine","Your music"]]:[]),["off","Off"]],"off","Quiet ambient music under the shelf, like a console's home screen. Drift: airy and warm. Night: darker and slower. Glow: a slow music-box lullaby. It fades out when a game starts.",{get:()=>{const v=gp("ui.music");return ({calm:"drift",lounge:"night",chime:"glow"})[v]||v||"drift"} /* (1.75's names) */,keys:"ambient background music bgm soundtrack",live:v=>shelf("sound",{music:v})}),
-    S("Music volume","ui.musicLevel",.4,0,1,.05,v=>Math.round(v*100)+"%","How loud the menu music plays, under Boxshelf's other sounds.",{keys:"ambient background music bgm quiet loud",when:()=>gp("ui.music")!=="off",live:v=>shelf("sound",{musicLevel:v})}),
+    S("Music volume","ui.musicLevel",.4,0,1,.05,v=>Math.round(v*100)+"%","How loud the menu music plays, under Orbitals Game's other sounds.",{keys:"ambient background music bgm quiet loud",when:()=>gp("ui.music")!=="off",live:v=>shelf("sound",{musicLevel:v})}),
     C("Boot sound","ui.bootSound",[["chime","Chime"],["crystal","Crystal"],["pulse","Pulse"],["horizon","Horizon"],["keys","Keys"]],"chime","The sting that plays with a console's boot animation.",{live:v=>{shelf("sound",{boot:v});soundSoon("boot")}}),
     C("Boot screen length","ui.bootLen",[["short","Short"],["normal","Normal"],["long","Long"]],"normal","How long a console's boot screen stays up before the game starts (the built-in one; a console's own boot video plays to its end).",{keys:"boot animation intro launch time longer",when:()=>!!(window.bsPlatform&&bsPlatform.os==="android")}), // (Android only: the PC keeps its short one)
-    C("Output device","ui.audioOut",()=>outputs,"","Where Boxshelf's sounds play. Games use their own emulator's audio setting.",{when:()=>!!(outputs&&outputs.length),keys:"audio hdmi speakers headphones",live:v=>applyUi({audioOut:v})}),
+    C("Output device","ui.audioOut",()=>outputs,"","Where Orbitals Game's sounds play. Games use their own emulator's audio setting.",{when:()=>!!(outputs&&outputs.length),keys:"audio hdmi speakers headphones",live:v=>applyUi({audioOut:v})}),
     A("Next song","Skip","Moves on to the next song.",()=>{if(window.Sound&&Sound.nextSong){Sound.nextSong("pick");if(Sound.play)Sound.play("shelf");const s=Sound.song&&Sound.song();if(s)toast("Now playing: "+s.name)}},{when:melody,sub:()=>{const s=window.Sound&&Sound.song&&Sound.song();return s?{text:"Now playing: "+s.name}:null}}),
     H("More"),
     M("Room tone & songs","sound-more","The museum's room tone, and (with Melody) your own songs.","The quiet room sound in the museum, and the songs Melody plays.",[
       H("Museum"),
       T("Room tone in the museum","ui.museumRoom",true,"A quiet room sound while you walk the museum."),
       H("Songs",{when:melody}),
-      T("Include the built-in songs","ui.builtInSongs",true,"With Melody, Boxshelf's own songs play along with any MIDI files in your Songs folder.",{when:melody,live:v=>{if(window.Sound&&Sound.set)Sound.set({builtInSongs:v})}}),
+      T("Include the built-in songs","ui.builtInSongs",true,"With Melody, Orbitals Game's own songs play along with any MIDI files in your Songs folder.",{when:melody,live:v=>{if(window.Sound&&Sound.set)Sound.set({builtInSongs:v})}}),
       A("Songs folder","Open","Drop .mid files here (piano versions of game themes work great), then press Reload.",()=>api.openSongsFolder&&api.openSongsFolder(),{when:melody,keys:"midi"}),
       A("Reload songs","Reload","Reads your Songs folder again.",async()=>{const r=await shelf("reloadSongs");if(r)toast(`${r.songs} song${r.songs===1?"":"s"} loaded`+(r.skipped&&r.skipped.length?` · ${r.skipped.length} couldn't be read`:""))},{when:melody}),
     ]),
@@ -325,7 +325,7 @@ function build(){
         musC("Size","tvSize","Small, medium or large.",{when:on}),
         musC("Position","tvPos","Left or right of the room, or in the middle between the shelves and the reading corner (which moves along to make room).",{when:on,keys:"left right centre center"}),
         musC("Channel","tvCh","What's on when you switch it on. At the TV, up and down change the channel too; Shuffle all mixes the other three.",{when:on,keys:"commercials trailers recently played",preview:null}),
-        musS("TV volume","tvVol",0,1,.1,pct,"On top of Boxshelf's own volume.",{when:on,preview:null,keys:"sound loud"}),
+        musS("TV volume","tvVol",0,1,.1,pct,"On top of Orbitals Game's own volume.",{when:on,preview:null,keys:"sound loud"}),
         musT("Mute the TV","tvMute","Pictures only.",{when:on,keys:"sound silent"}),
         musT("Sound only when I'm looking at it","tvNear","The sound fades in as you face the TV or walk up to it, and away as you leave.",{when:on,keys:"sound fade near"}),
         musS("CRT effect","tvCrt",0,1,.1,pct,"Scanlines, curved glass and glow on the TV's picture.",{when:on,keys:"scanlines curvature glow"}),
@@ -344,7 +344,7 @@ function build(){
     ]),
   ]},
   {g:"Boxshelf",id:"pad",name:"Controller",ic:"pad",lead:"Pads, button prompts and the in-game Home menu.",rows:[
-    {t:"dyn",fn:()=>{const n=window.BS_padName?BS_padName():"";return [A(n?`In use: ${n}`:"No controller in use yet","Refresh",n?"The controller Boxshelf last saw you press, and the buttons it shows for it. Press a button on another one to switch.":"Press a button on a controller and Boxshelf shows what it is here.",()=>{try{listSig="";render()}catch{}},{keys:"detected controller which pad model dualsense xbox switch",ns:true})]}},
+    {t:"dyn",fn:()=>{const n=window.BS_padName?BS_padName():"";return [A(n?`In use: ${n}`:"No controller in use yet","Refresh",n?"The controller Orbitals Game last saw you press, and the buttons it shows for it. Press a button on another one to switch.":"Press a button on a controller and Orbitals Game shows what it is here.",()=>{try{listSig="";render()}catch{}},{keys:"detected controller which pad model dualsense xbox switch",ns:true})]}},
     C("Button prompts","ui.buttons",[["auto","Match my controller"],["xbox","Xbox (A B X Y)"],["ps","PlayStation (shapes)"],["nintendo","Nintendo (B A Y X)"]],"auto","Changes the button pictures on screen.",{keys:"glyphs icons playstation xbox",live:v=>shelf("setButtons",v)}),
     C("Confirm button","ui.confirmButton",()=>{const st=padStyle(),L=st==="ps"?["Cross","Circle"]:st==="nintendo"?["B","A"]:["A","B"];return [["auto","Match my controller"],["a",`${L[0]} (bottom)`],["b",`${L[1]} (right)`]]},"auto","Which button selects. Match my controller: A on the right with a Switch pad, as on a Switch; the bottom button with Xbox and PlayStation pads.",{keys:"swap a b nintendo",live:v=>applyUi({confirmButton:v})}),
     C("Scroll speed","ui.scrollSpeed",[["relaxed","Relaxed"],["normal","Normal"],["fast","Fast"]],"normal","How quickly the shelf moves when you hold the stick or d-pad.",{keys:"repeat hold speed",live:v=>applyUi({scrollSpeed:v})}),
@@ -361,7 +361,7 @@ function build(){
     T("Home menu","ui.homeMenu",true,"In a game: press Guide (or hold View / Back for a second) to pause, save, load, take a screenshot or quit. On the shelf: the same button opens Home shelf, Museum, Settings and Power. Keyboard: Home or P.",{more:"If Guide opens the Xbox Game Bar instead, turn off 'Open Game Bar using this button on a controller' in Windows Settings → Gaming."}),
     C("Home menu layout","ui.homeLayout",[["side","Side guide"],["center","Centred card"]],"side","Where the Home menu appears.",{when:()=>gp("ui.homeMenu")!==false}),
     H("Quit combo"),
-    T("Quit combo","ui.quitCombo",true,"Hold these buttons about a second while a game runs to close the emulator and come back; hold them on the shelf to quit Boxshelf."),
+    T("Quit combo","ui.quitCombo",true,"Hold these buttons about a second while a game runs to close the emulator and come back; hold them on the shelf to quit Orbitals Game."),
     {t:"choice",label:"Buttons to hold",when:()=>gp("ui.quitCombo")!==false,opts:comboOpts,...bindv("ui.quitComboKeys","l3+r3"),set:v=>{sp("ui.quitComboKeys",v);sp("ui.quitComboChosen",true)},info:"The buttons for the quit combo. They're the same buttons by position on every pad.",keys:"quit combo exit close game hold l3 r3 lb rb start back select plus minus options share"},
   ]},
   // (1.80) Box art first: the summary in the heading, Art Studio as the page's first row (with the games that have no cover)
@@ -371,7 +371,7 @@ function build(){
       H("Consoles",{em:()=>{const L=Object.values(sJobs).filter(j=>j.state==="run");return L.length?`${L.length} re-fetch${L.length===1?"":"es"} running`:"Box art per console and per game"}}),
       {t:"dyn",fn:studioRows},
       H(""),
-      A("Refresh art database",()=>lbRef?"Cancel":"Refresh","Downloads the LaunchBox game database again (about 110 MB) and rebuilds Boxshelf's index of it, so newer picture types (reconstructed fronts and backs, new scans) show up in Art Studio. Your box art isn't touched; the old index keeps working until the new one is ready.",refreshIndex,{when:()=>!!api.artRefreshIndex,warnBtn:()=>!!lbRef,keys:"launchbox index database rebuild update metadata refresh reconstructed",sub:()=>({text:refText(),cls:lbRef?"warn":""})}),
+      A("Refresh art database",()=>lbRef?"Cancel":"Refresh","Downloads the LaunchBox game database again (about 110 MB) and rebuilds Orbitals Game's index of it, so newer picture types (reconstructed fronts and backs, new scans) show up in Art Studio. Your box art isn't touched; the old index keeps working until the new one is ready.",refreshIndex,{when:()=>!!api.artRefreshIndex,warnBtn:()=>!!lbRef,keys:"launchbox index database rebuild update metadata refresh reconstructed",sub:()=>({text:refText(),cls:lbRef?"warn":""})}),
     ],{when:()=>!!api.artStudio,keys:"art studio box art covers style look region hd special edition missing no cover",btn:()=>{const n=artNoCover();return n?`${n} without a cover`:""},warnBtn:()=>artNoCover()>0,
       sub:()=>{const L=Object.values(sJobs).filter(j=>j.state==="run"&&!j.man);return L.length?{text:`${L.length} re-fetch${L.length===1?"":"es"} running`,cls:"warn"}:{text:"Choose how each console's box art looks, and fix any game"}}}),
     T("Fetch box art for new games","ui.autoCovers",false,api.artStudio?"Covers, backs, spines and discs for new games, in the background, the way each console's shelf style asks. Searching sends game titles to LaunchBox, libretro, GameTDB and GamesDatabase.org; no accounts needed.":"Covers, backs, spines and discs for new games, in the background. Searching sends game titles to LaunchBox, libretro, GameTDB and GamesDatabase.org; no accounts needed.",{keys:"covers scrape download"}),
@@ -380,7 +380,7 @@ function build(){
     M(window.bsPlatform&&bsPlatform.os==="android"?"Download box art now":"Download missing art now","art-get","Pick the consoles and what to get (covers, backs, spines, discs), then download with progress and Cancel.","Pick the consoles and what to get. Pictures you already have are kept, and each console follows its Art Studio style.",[{t:"dyn",fn:artGetRows}],{when:()=>!!api.artCoverage&&!!api.downloadCovers,keys:"download box art now covers scrape",sub:()=>AG.busy?{text:"Downloading…",cls:"warn"}:null}),
     H("Manuals"),
     T("Fetch manuals for new games","ui.autoManuals",false,"Finds the game's manual (archive.org and GamesDatabase.org) and turns it into pages you can read in Inspect.",{keys:"booklet"}),
-    T("Only sure English manuals","ui.manualSure",true,"Skips manuals Boxshelf isn't sure about when you download them below. Off takes the best match for every game.",{keys:"language unsure"}),
+    T("Only sure English manuals","ui.manualSure",true,"Skips manuals Orbitals Game isn't sure about when you download them below. Off takes the best match for every game.",{keys:"language unsure"}),
     M(window.bsPlatform&&bsPlatform.os==="android"?"Download manuals now":"Get manuals","man-get","Pick the consoles, then download their manuals with progress and Cancel.","Pick the consoles to look for manuals on. Manuals you already have are kept.",[{t:"dyn",fn:manGetRows}],{when:()=>!!api.manualCoverage&&!!api.findManuals,keys:"download manuals now booklet",sub:()=>MG.busy?{text:"Downloading…",cls:"warn"}:null}),
     M("Manuals by console","art-manuals","Every manual found for each game, per console: another language, region or sharper scan, or a PDF of your own.","Pick a console, then any game to see every manual found for it.",[
       {t:"dyn",fn:manualRows}, // Manual Studio: one row per console → its games → every manual for a game
@@ -395,7 +395,7 @@ function build(){
     C("Play previews","ui.previews",()=>window.bsPlatform&&bsPlatform.os==="android"?[["off","Off"],["details","In Details"]]:[["off","Off"],["details","In Details"],["shelf","Details and shelf"]],"off",
       "In Details: under the game's art, or in its Media tab. Details and shelf: softly behind the cases too while you rest on a game.",{keys:"video preview trailer snap movie playnite"}),
     // (beta.8) console trailers (main/ytclips.js): the switch, then the helper (fetched once) or what's kept
-    T("Console trailers","ui.previewClips",true,"Saves the first 20 seconds of a console game's YouTube trailer as a small clip, so it plays behind the shelf and in Details just like a Steam trailer. Made the first time you rest on a game, never in bulk, and kept in Boxshelf's data folder (the Steam and console clips share 400 MB; the oldest go first). With a ScreenScraper account, a real gameplay clip comes first; with an IGDB key, the game's official trailer next. Videos that look like another game's (a demo disc, a top 10) are skipped, and Change trailer in a game's Details picks one yourself.",{when:()=>gp("ui.previews")!=="off"&&clipOk(),keys:"console trailers youtube clips download playnite video preview shelf"}),
+    T("Console trailers","ui.previewClips",true,"Saves the first 20 seconds of a console game's YouTube trailer as a small clip, so it plays behind the shelf and in Details just like a Steam trailer. Made the first time you rest on a game, never in bulk, and kept in Orbitals Game's data folder (the Steam and console clips share 400 MB; the oldest go first). With a ScreenScraper account, a real gameplay clip comes first; with an IGDB key, the game's official trailer next. Videos that look like another game's (a demo disc, a top 10) are skipped, and Change trailer in a game's Details picks one yourself.",{when:()=>gp("ui.previews")!=="off"&&clipOk(),keys:"console trailers youtube clips download playnite video preview shelf"}),
     {t:"dyn",fn:clipRows},
     T("Play previews with sound","ui.previewSound",false,"Off: previews play silently (Steam's trailer clips are always silent).",{when:()=>gp("ui.previews")!=="off",keys:"video preview sound audio mute"}),
     C("Start a preview after","ui.previewDelay",[[0.5,"Half a second"],[1,"1 second"],[1.5,"1.5 seconds"],[2,"2 seconds"],[3,"3 seconds"],[5,"5 seconds"],[8,"8 seconds"],[10,"10 seconds"],[15,"15 seconds"]],5,"How long you rest on a game before its preview starts (on the shelf, half a second more, so browsing quickly stays calm).",{when:()=>gp("ui.previews")!=="off",keys:"video preview delay wait"}),
@@ -409,7 +409,7 @@ function build(){
     H("Find more"),
     A("Find on the Internet Archive","Browse","Search and download classic magazines and strategy guides. Only scans anyone may download are shown.",()=>legacy("reading"),{keys:"nintendo power game informer magazines guides archive.org download"}),
     H("Folders"),
-    F("Magazines & guides folder","ui.readingLibrary","folder","Magazines\\ and Guides\\ are kept in this folder. Changing it doesn't move anything already downloaded: copy the two folders across yourself.",{ph:"Beside Boxshelf",d:"",want:"dir",pickTitle:"Choose a folder for your magazines and guides",keys:"reading corner folder path location",sub:()=>({text:readFolder("Magazines").replace(/[\\/]Magazines$/,"")})}),
+    F("Magazines & guides folder","ui.readingLibrary","folder","Magazines\\ and Guides\\ are kept in this folder. Changing it doesn't move anything already downloaded: copy the two folders across yourself.",{ph:"Beside Orbitals Game",d:"",want:"dir",pickTitle:"Choose a folder for your magazines and guides",keys:"reading corner folder path location",sub:()=>({text:readFolder("Magazines").replace(/[\\/]Magazines$/,"")})}),
     A("Magazines folder","Open","PDF, CBZ / CBR, or a folder of page images per issue. Sub-folders become series (Magazines\\Nintendo Power\\Issue 12.pdf).",()=>api.openLibraryFolder&&api.openLibraryFolder("magazine"),{keys:"reading corner",sub:()=>({text:readFolder("Magazines")})}),
     A("Guides folder","Open","Strategy guides for the reading corner, in the same formats.",()=>api.openLibraryFolder&&api.openLibraryFolder("guide"),{keys:"reading corner strategy",sub:()=>({text:readFolder("Guides")})}),
     {t:"dyn",fn:readingOldRows}, // last: rows that turn up later must not move the ones a deep link counted
@@ -422,46 +422,46 @@ function build(){
     svcRow("steamgriddb","Community-made posters, offered in Art Studio next to the real box scans.","api key steamgriddb steam grid posters art studio"),
     svcRow("screenscraper","Box fronts, backs, full wraps (for spines) and disc / cartridge art by region, offered in Art Studio.","screenscraper screen scraper account art studio box back spine disc"),
     {...svcRow("igdb","More screenshots, missing game info and official trailers in each game's Details. Free with a Twitch developer account: the page walks you through it.","igdb twitch screenshots game info description genres developer trailers api key client id secret"),when:()=>!(window.bsPlatform&&bsPlatform.os==="android")}, /* (beta.14; Android has no screenshots to top up yet) */
-    {...svcRow("romm","Your RomM server's games on your shelves: Boxshelf's full box art and manuals for them, and a game not on this device yet is downloaded when you press Play.","romm rom manager server self hosted library download nas"),when:()=>!!api.rommStatus,sub:rommSub},
+    {...svcRow("romm","Your RomM server's games on your shelves: Orbitals Game's full box art and manuals for them, and a game not on this device yet is downloaded when you press Play.","romm rom manager server self hosted library download nas"),when:()=>!!api.rommStatus,sub:rommSub},
   ]},
   {g:"System",id:"phone",name:"Phone companion",ic:"phone",dot:()=>phone&&phone.on?"ok":phone&&phone.enabled&&phone.error?"warn":null,lead:"Browse your games on your phone, start one on the TV, read its manual, and use the phone as a remote and keyboard. The phone has to be on the same Wi-Fi as this PC.",rows:[
-    {t:"toggle",label:"Phone companion",info:"Runs a small web page on your home network for paired phones. Only phones that scanned the code (or typed the PIN) can use it; nothing is reachable from the internet. Windows may ask the first time whether to allow Boxshelf on your network: choose Private networks.",get:()=>!!(phone&&phone.enabled),set:setPhone,nosave:true,keys:"phone mobile remote companion qr pair wifi app",when:()=>!!api.companionSet},
+    {t:"toggle",label:"Phone companion",info:"Runs a small web page on your home network for paired phones. Only phones that scanned the code (or typed the PIN) can use it; nothing is reachable from the internet. Windows may ask the first time whether to allow Orbitals Game on your network: choose Private networks.",get:()=>!!(phone&&phone.enabled),set:setPhone,nosave:true,keys:"phone mobile remote companion qr pair wifi app",when:()=>!!api.companionSet},
     H("",{pair:true,when:()=>!!(phone&&phone.enabled)}),
     A("New PIN","New PIN","Makes a new PIN and code. Phones already paired stay paired.",newPhonePin,{when:()=>!!(phone&&phone.on),keys:"phone pin code"}),
-    {t:"choice",label:"Port",opts:[8730,8731,8732,8733,8734,8080,8888,9000,9730].map(p=>[p,String(p)]),d:8730,get:()=>phone&&phone.wantPort||8730,set:setPhonePort,nosave:true,info:"The network port the phone page uses. Change it only if another program already uses this one (Boxshelf moves to the next free one by itself and says so above).",when:()=>!!(api.companionSet&&phone&&phone.enabled),keys:"phone port network"},
+    {t:"choice",label:"Port",opts:[8730,8731,8732,8733,8734,8080,8888,9000,9730].map(p=>[p,String(p)]),d:8730,get:()=>phone&&phone.wantPort||8730,set:setPhonePort,nosave:true,info:"The network port the phone page uses. Change it only if another program already uses this one (Orbitals Game moves to the next free one by itself and says so above).",when:()=>!!(api.companionSet&&phone&&phone.enabled),keys:"phone port network"},
     H("Paired phones",{em:()=>{const n=phone&&phone.phones?phone.phones.length:0;return n?`${n} phone${n===1?"":"s"}`:""},when:()=>!!api.companionSet}),
     {t:"dyn",fn:phoneRows},
-    A("Forget all phones",()=>asking("phones")?"Press again":"Forget all","Unpairs every phone. Each one has to scan the code again to use Boxshelf.",()=>twice("phones",()=>forgetPhone("all"),"Press again to forget every paired phone"),{when:()=>!!(phone&&phone.phones&&phone.phones.length),warnBtn:()=>asking("phones"),keys:"phone unpair forget"}),
+    A("Forget all phones",()=>asking("phones")?"Press again":"Forget all","Unpairs every phone. Each one has to scan the code again to use Orbitals Game.",()=>twice("phones",()=>forgetPhone("all"),"Press again to forget every paired phone"),{when:()=>!!(phone&&phone.phones&&phone.phones.length),warnBtn:()=>asking("phones"),keys:"phone unpair forget"}),
   ]},
   {g:"System",id:"sys",name:"System",ic:"sys",lead:"Startup, folders and housekeeping.",rows:[
-    {t:"dyn",fn:deckRows}, // (beta.8) Linux / Steam Deck: Add Boxshelf to Steam
+    {t:"dyn",fn:deckRows}, // (beta.8) Linux / Steam Deck: Add Orbitals Game to Steam
     /* (beta.12) Linux: the desktop's autostart (Desktop Mode on a Steam Deck; Game Mode starts it from the Library) */
-    {t:"toggle",label:window.bsPlatform&&bsPlatform.os==="linux"?"Start Boxshelf at login":"Start Boxshelf with Windows",info:window.bsPlatform&&bsPlatform.os==="linux"?"Opens the shelf when you sign in to your desktop (on a Steam Deck: Desktop Mode; in Game Mode start it from your Library).":"Boots straight into the shelf when you sign in. Pair it with Start in fullscreen for a console-style setup.",get:()=>!!(autostart&&autostart.enabled),set:setAutostart,nosave:true,keys:"autostart boot login startup",when:()=>!!api.setAutostart},
-    A("Use Boxshelf as the Home screen",()=>homeApp&&homeApp.isDefault?"On · change":"Off · set up","Makes the Home button open Boxshelf, like a console. Android asks you to pick the Home app on its own screen; pick Boxshelf there (or your old launcher to undo it).",async()=>{try{await api.openHomeSettings()}catch(e){toast(errMsg(e))}},{when:()=>!!api.openHomeSettings,keys:"home launcher default cocoon"}),
-    A("Exit to the device's home screen",()=>homeApp&&homeApp.previousLabel?"Open "+homeApp.previousLabel:"Exit","Opens the launcher you used before Boxshelf. Boxshelf stays ready in the background.",async()=>{try{await api.power("exitHome")}catch(e){toast(errMsg(e))}},{when:()=>!!api.openHomeSettings,keys:"exit launcher home cocoon stock"}),
+    {t:"toggle",label:window.bsPlatform&&bsPlatform.os==="linux"?"Start Orbitals Game at login":"Start Orbitals Game with Windows",info:window.bsPlatform&&bsPlatform.os==="linux"?"Opens the shelf when you sign in to your desktop (on a Steam Deck: Desktop Mode; in Game Mode start it from your Library).":"Boots straight into the shelf when you sign in. Pair it with Start in fullscreen for a console-style setup.",get:()=>!!(autostart&&autostart.enabled),set:setAutostart,nosave:true,keys:"autostart boot login startup",when:()=>!!api.setAutostart},
+    A("Use Orbitals Game as the Home screen",()=>homeApp&&homeApp.isDefault?"On · change":"Off · set up","Makes the Home button open Orbitals Game, like a console. Android asks you to pick the Home app on its own screen; pick Orbitals Game there (or your old launcher to undo it).",async()=>{try{await api.openHomeSettings()}catch(e){toast(errMsg(e))}},{when:()=>!!api.openHomeSettings,keys:"home launcher default cocoon"}),
+    A("Exit to the device's home screen",()=>homeApp&&homeApp.previousLabel?"Open "+homeApp.previousLabel:"Exit","Opens the launcher you used before Orbitals Game. Orbitals Game stays ready in the background.",async()=>{try{await api.power("exitHome")}catch(e){toast(errMsg(e))}},{when:()=>!!api.openHomeSettings,keys:"exit launcher home cocoon stock"}),
     A("Rescan games","Rescan","Looks for new games in every folder now.",async()=>{await save();needRescan=false;toast("Rescanning…");try{await shelf("refresh",true);toast("Library rescanned")}catch(e){toast(errMsg(e))}},{keys:"refresh library scan"}),
     H("Backup & help"),
     A("Back up settings","Save",window.bsPlatform&&bsPlatform.os==="android"?"Saves your settings, favourites and play history to a file you can restore later or on a new device. Keys and passwords aren't included.":"Saves your settings, favourites, play history, Art Studio and manual picks, and your sound and theme choices to a file you can restore later or on a new PC.",backup,{when:()=>!!api.backupSettings,keys:"backup export"}),
     /* (beta.14) keys go in only when ticked, as plain text (sealed ones open only for this user on this PC) */
     {t:"toggle",label:"Include keys and passwords",info:"Puts your API keys and passwords in the next backup as plain text, so they work on another PC too. Anyone with that file can use them: keep it private. Off, they stay locked to your account on this PC and have to be entered again elsewhere.",get:()=>bkKeys,set:v=>{bkKeys=!!v;if(bkKeys)toast("Your next backup includes your keys and passwords as plain text. Keep that file private.")},nosave:true,keys:"backup keys passwords include export secret",when:()=>!!(api.backupSettings&&api.updateInfo)},
-    A("Restore settings","Open","Loads a backup file. Keys and passwords in it are used; otherwise your current ones stay. Picks come back the next time Boxshelf starts.",restoreBackup,{when:()=>!!api.restoreSettings,keys:"backup import restore"}),
+    A("Restore settings","Open","Loads a backup file. Keys and passwords in it are used; otherwise your current ones stay. Picks come back the next time Orbitals Game starts.",restoreBackup,{when:()=>!!api.restoreSettings,keys:"backup import restore"}),
     A("Smoothness test","Run","Scrolls the shelf by itself for about 45 seconds, switching effects off one at a time, and writes how smooth each was to the log. Leave the controller alone while it runs; Esc stops it.",async()=>{await close(true);setTimeout(()=>{if(window.Shelf&&Shelf.smoothTest)Shelf.smoothTest()},900)},{when:()=>!!(window.Shelf&&Shelf.smoothTest),keys:"performance fps frame rate lag stutter smooth benchmark"}),
     A("Report a problem","Create","Bundles the log and settings (keys removed) into one file on your Desktop, ready to send.",report,{when:()=>!!api.reportProblem,keys:"bug log help support"}),
     A("Report a bug online","Open","Opens the beta's bug form on GitHub in your browser. Attach the file Report a problem makes, and say what you were doing.",reportOnline,{when:()=>!!api.updateCheck,keys:"bug issue github feedback beta tester"}),
-    A("About",()=>"Boxshelf "+(info.version||""),"Boxshelf "+(info.version||"")+". A console-style front end for your emulators, Steam and media apps.",()=>{infoOpen=!infoOpen;renderInfo()},{keys:"version",keepInfo:true,more:"Box art: LaunchBox Games Database, libretro thumbnails, GameTDB, GamesDatabase.org. Manuals, magazines and commercials: the Internet Archive. Achievements: RetroAchievements."}),
-    M("What's new","whatsnew","Each version's changes: the newest one out, and the one you have.","What changed in each version of Boxshelf. Choose a version to see its changes.",[{t:"dyn",fn:wnRows}],{keys:"what's new whats new release notes patch notes changelog changes version update",sub:()=>{const e=wnFor(info.version);return {text:upd&&upd.newer?`${upd.latest} is out`:e?e.title:"Release notes"}}}),
-    A("Beta updates",updBtn,api.updateStart?"Looks on the beta page for a newer Boxshelf. Update now downloads it, keeps a safety copy of your settings and restarts into it; your settings, games and data folder stay as they are. Press again while it downloads to cancel.":"Looks on the beta page for a newer Boxshelf. When there is one, this opens its download page: unzip it over this folder and your settings are kept.",checkUpdates,{when:()=>!!api.updateCheck,keys:"update new version beta download upgrade install restart"}),
-    T("Check for new betas","ui.updateCheck",true,"Once each time Boxshelf starts, it asks the beta page on GitHub whether a newer beta is out, and says so on the shelf. Nothing downloads by itself.",{when:()=>!!api.updateCheck,keys:"update check online automatic"}),
-    /* (beta.14) the safety copy made just before Boxshelf updated to this version: put it back (Boxshelf restarts) */
-    A("Undo the update's settings changes",()=>asking("keepundo")?"Press again":"Restore","Puts back your settings, favourites, play history and picks from the safety copy made just before Boxshelf updated to this version. Boxshelf restarts to do it.",()=>twice("keepundo",keepUndo,"Press again: Boxshelf restarts with your settings from before the update"),{when:()=>keepCan(),warnBtn:()=>asking("keepundo"),keys:"undo update restore safety copy settings rollback before"}),
+    A("About",()=>"Orbitals Game "+(info.version||""),"Orbitals Game "+(info.version||"")+". A console-style front end for your emulators, Steam and media apps.",()=>{infoOpen=!infoOpen;renderInfo()},{keys:"version",keepInfo:true,more:"Box art: LaunchBox Games Database, libretro thumbnails, GameTDB, GamesDatabase.org. Manuals, magazines and commercials: the Internet Archive. Achievements: RetroAchievements."}),
+    M("What's new","whatsnew","Each version's changes: the newest one out, and the one you have.","What changed in each version of Orbitals Game. Choose a version to see its changes.",[{t:"dyn",fn:wnRows}],{keys:"what's new whats new release notes patch notes changelog changes version update",sub:()=>{const e=wnFor(info.version);return {text:upd&&upd.newer?`${upd.latest} is out`:e?e.title:"Release notes"}}}),
+    A("Beta updates",updBtn,api.updateStart?"Looks on the beta page for a newer Orbitals Game. Update now downloads it, keeps a safety copy of your settings and restarts into it; your settings, games and data folder stay as they are. Press again while it downloads to cancel.":"Looks on the beta page for a newer Orbitals Game. When there is one, this opens its download page: unzip it over this folder and your settings are kept.",checkUpdates,{when:()=>!!api.updateCheck,keys:"update new version beta download upgrade install restart"}),
+    T("Check for new betas","ui.updateCheck",true,"Once each time Orbitals Game starts, it asks the beta page on GitHub whether a newer beta is out, and says so on the shelf. Nothing downloads by itself.",{when:()=>!!api.updateCheck,keys:"update check online automatic"}),
+    /* (beta.14) the safety copy made just before Orbitals Game updated to this version: put it back (Orbitals Game restarts) */
+    A("Undo the update's settings changes",()=>asking("keepundo")?"Press again":"Restore","Puts back your settings, favourites, play history and picks from the safety copy made just before Orbitals Game updated to this version. Orbitals Game restarts to do it.",()=>twice("keepundo",keepUndo,"Press again: Orbitals Game restarts with your settings from before the update"),{when:()=>keepCan(),warnBtn:()=>asking("keepundo"),keys:"undo update restore safety copy settings rollback before"}),
     H("More"),
     M("Advanced","sys-more","Run setup again, the app folder, clearing the play history and restoring emulator settings.","Setup, folders and resets you rarely need.",[
       A("Run setup again","Start","Walks through the first-time setup.",()=>legacy("welcome",{wizard:true}),{keys:"wizard first"}),
       A("App folder","Open","Settings, covers and the log that records launches, downloads and errors.",()=>api.openAppFolder&&api.openAppFolder(),{keys:"logs data"}),
       A("Clear play history",()=>asking("hist")?"Press again":"Clear","Forgets last played and play time for every game (Recently played and Most played start over).",()=>twice("hist",clearHistory,"Press again to clear the play history"),{when:()=>!!api.clearHistory,warnBtn:()=>asking("hist"),keys:"privacy history reset recently played"}),
-      A("Restore emulator settings","Restore","Puts back Eden's, PCSX2's and RPCS3's own settings from before Boxshelf first changed them.",async()=>{try{const r=await api.restoreEmuSettings();toast(r&&r.length?`Restored ${r.length} emulator settings file${r.length>1?"s":""}`:"Nothing to restore")}catch(e){toast(errMsg(e))}},{when:()=>!!api.restoreEmuSettings,keys:"backup eden pcsx2 rpcs3"}),
+      A("Restore emulator settings","Restore","Puts back Eden's, PCSX2's and RPCS3's own settings from before Orbitals Game first changed them.",async()=>{try{const r=await api.restoreEmuSettings();toast(r&&r.length?`Restored ${r.length} emulator settings file${r.length>1?"s":""}`:"Nothing to restore")}catch(e){toast(errMsg(e))}},{when:()=>!!api.restoreEmuSettings,keys:"backup eden pcsx2 rpcs3"}),
     ]),
-    A("Quit Boxshelf","Quit","Closes Boxshelf completely. Sleep, Restart and Shut down are in the Home menu.",async()=>{await save();api.quit&&api.quit()},{keys:"exit close"}),
+    A("Quit Orbitals Game","Quit","Closes Orbitals Game completely. Sleep, Restart and Shut down are in the Home menu.",async()=>{await save();api.quit&&api.quit()},{keys:"exit close"}),
   ]},
   {g:"System",id:"achievements",name:"Conquistas",ic:"acct",cpage:"achievements",alias:["conquistas"],lead:"Fontes, conquistas secretas, jogos concluídos e notificações durante o jogo.",rows:[]}, // [FORK]
   {g:"System",id:"memcard",name:"Memory Card",ic:"memcard",cpage:"memcard",alias:["saves","savevault","memorycard"],lead:"Visualize seus blocos de jogos salvos no estilo PS2, restaure versões com 1 clique e configure o auto-backup.",rows:[
@@ -530,7 +530,7 @@ function regroup(S){
   // ---- Controls ----
   {const ph=secOf("phone");
     const rows=[dynOf("pad",0),...all("pad","Button prompts","Confirm button"),
-      M("Emulator setup","pad-emusetup","Your controller, the Home menu's hotkeys and a BIOS folder set up in each emulator, all at once.","Boxshelf sets each emulator up the way the shelf works best: your controller as player 1, the Home menu's hotkeys, one BIOS folder. Everything is backed up first; each console's own page has Undo.",[{t:"dyn",fn:emuAllRows}],
+      M("Emulator setup","pad-emusetup","Your controller, the Home menu's hotkeys and a BIOS folder set up in each emulator, all at once.","Orbitals Game sets each emulator up the way the shelf works best: your controller as player 1, the Home menu's hotkeys, one BIOS folder. Everything is backed up first; each console's own page has Undo.",[{t:"dyn",fn:emuAllRows}],
         {keys:"emulator setup set up configure controller pad mapping hotkeys bios automatic easy",ns:true,when:()=>!!api.emuSetupStatus,sub:()=>emuAllSub()}),
       H("Leaving a game"),...all("pad","Quit combo","Buttons to hold","Home menu")];
     const mo=more("pad",[...all("pad","Scroll speed","Controller rumble","Wii remote","Home menu layout"),...rest("pad")]);
@@ -556,14 +556,14 @@ function regroup(S){
   // ---- Accounts (as it was) ----
   {const a=secOf("acct");if(a)out.push({...a,g:"g3",name:"Contas & Integrações"});if(a)a.rows.forEach(r=>used.add(r))}
   // ---- System (put at the very top of g1 just like Steam Big Picture!) ----
-  {const rows=[dynOf("sys",0),...all("sys",r=>r.t==="toggle"&&/^Start Boxshelf/.test(r.label||""),"Use Boxshelf as the Home screen","Exit to the device's home screen"),
+  {const rows=[dynOf("sys",0),...all("sys",r=>r.t==="toggle"&&/^Start Boxshelf/.test(r.label||""),"Use Orbitals Game as the Home screen","Exit to the device's home screen"),
       M("Kid mode","sys-kid","A PIN for Settings, and only the shelves you choose.","Kid mode keeps Settings, hiding, renaming, box art and Exit behind a PIN, and shows only the shelves you tick. Playing, Details, manuals and the museum work as usual.",[{t:"dyn",fn:kidRows}],
         {ns:true,keys:"kid mode child children parental lock pin guest family",btn:()=>{const k=cfg.ui&&cfg.ui.kid;return k&&k.on?"On":"Off"}}),
       H("Atualizações"),
       A("Atualizações do Meu Hub",()=>{const st=window.FORK_UPDATER&&window.FORK_UPDATER.getState();return st&&st.hasUpdate?`Atualizar v${st.latestVersion}`:"Verificar atualizações"},"Verifica novas releases oficiais no repositório do Meu Hub, exibe as novidades e atualiza automaticamente.",()=>{if(window.FORK_UPDATER){const cur=window.FORK_UPDATER.getState();window.FORK_UPDATER.openModal({checkNow:!(cur&&cur.hasUpdate)})}},{ns:true,keys:"atualizar update versao release meu hub",sub:()=>{const st=window.FORK_UPDATER&&window.FORK_UPDATER.getState();if(st&&st.state==="error")return {text:`Não deu para verificar (v${st.currentVersion||info.version||""})`,cls:"warn"};if(st&&st.state==="checking")return {text:"Verificando…",cls:""};return {text:st&&st.hasUpdate?`Nova versão v${st.latestVersion} disponível`:`Atualizado (versão atual v${(st&&st.currentVersion)||info.version||"1.3.0"})`,cls:st&&st.hasUpdate?"warn":"ok"}}}),
       H("Ajuda & Diagnóstico"),...all("sys","Report a problem","Report a bug online","Smoothness test"),
       H("Backup de Configurações"),...all("sys","Back up settings","Include keys and passwords","Restore settings")];
-    const quit=take("sys","Quit Boxshelf");
+    const quit=take("sys","Quit Orbitals Game");
     const mo=more("sys",[...all("sys","Advanced","About"),...rest("sys")]);
     const cb=secOf("consoleboot");if(cb){out.unshift({...cb,g:"g1",name:"Modo Console & Boost"});cb.rows.forEach(r=>used.add(r))}
     out.unshift({g:"g1",id:"sys",name:"Sistema",ic:"sys",alias:["system","startup"],lead:"Inicialização com o Windows, atualizações do Meu Hub e configurações do sistema.",rows:[...rows,mo,quit?H(""):null,quit].filter(Boolean)})}
@@ -591,14 +591,14 @@ function attnList(){const L=[];
   return L}
 function attnRows(){const L=attnList();if(!L.length)return [];
   return [H("Needs attention",{em:()=>String(attnList().length)}),...L.map(x=>A(x.label,x.btn,x.sub+".",x.run,{ns:true,sub:()=>({text:x.sub,cls:x.tip?"":"warn"}),keys:"needs attention problem fix"}))]}
-/* (beta.14) Controls → Emulator setup: every console whose emulator Boxshelf can set up, how each stands, and Set up all */
+/* (beta.14) Controls → Emulator setup: every console whose emulator Orbitals Game can set up, how each stands, and Set up all */
 function emuAllList(){return consoleList().filter(c=>{const s=sysCfg(c.id);return s.enabled!==false&&esCan(s)})}
 function emuAllState(){let todo=0,done=0,wait=0;for(const c of emuAllList()){const st=esGet(c.id).st;if(!st||!st.supported)continue;if(st.done)done++;else if(!st.ready)wait++;else if(!st.used)todo++}return {todo,done,wait}}
 function emuAllSub(){const L=emuAllList();if(!L.length)return {text:"RetroArch, Dolphin, DuckStation, PCSX2 and PPSSPP"};const s=emuAllState();
   return s.todo?{text:`${s.todo} not set up yet`,cls:"warn"}:{text:`${s.done} of ${L.length} set up`}}
 let emuAllBusy=false;
 function emuAllRows(){const L=emuAllList(),R=[];
-  if(!L.length)return [infoRow("No emulator here can be set up yet","",{text:"Boxshelf sets up RetroArch, Dolphin, DuckStation, PCSX2 and PPSSPP. Choose one for a console in Library first."})];
+  if(!L.length)return [infoRow("No emulator here can be set up yet","",{text:"Orbitals Game sets up RetroArch, Dolphin, DuckStation, PCSX2 and PPSSPP. Choose one for a console in Library first."})];
   const s=emuAllState();
   R.push(A("Set up all",emuAllBusy?"Setting up…":s.todo?`Set up ${s.todo}`:"All set","Sets up every emulator below that isn't set up yet, with each console's usual switches. Your files are backed up first; each console's own page has Undo.",async()=>{
     if(emuAllBusy)return;emuAllBusy=true;bump();let n=0,bad=0;try{await save();for(const c of emuAllList()){const st=esGet(c.id).st;if(!st||!st.supported||st.done||!st.ready||st.used)continue;
@@ -617,7 +617,7 @@ const kidHash=p=>{let h=2166136261;for(const c of "bs-kid|"+String(p)){h^=c.char
 const kidLocked=()=>{const k=cfg&&cfg.ui&&cfg.ui.kid;return !!(k&&k.on&&k.pin)&&!kidOpen};
 function kidLockSection(){return {g:"",id:"kidlock",name:"Kid mode",ic:"sys",lead:"Kid mode is on. Enter the PIN to change settings.",rows:[
   kidLockRow||(kidLockRow=X("PIN","","The PIN chosen when Kid mode was turned on.",{secret:true,get:()=>"",set:v=>kidTry(v),nosave:true,ns:true,ph:"Enter the PIN",keys:"kid mode pin unlock"})),
-  infoRow("Forgot the PIN?","",{text:"Close Boxshelf, open config.json in its data folder and delete the \"kid\" part; Kid mode is off when it starts again"})]}}
+  infoRow("Forgot the PIN?","",{text:"Close Orbitals Game, open config.json in its data folder and delete the \"kid\" part; Kid mode is off when it starts again"})]}}
 function kidTry(v){const k=cfg.ui&&cfg.ui.kid;if(!k||!k.pin)return;
   if(kidHash(String(v||"").trim())!==k.pin){play("error");toast("That's not the PIN");return}
   kidOpen=true;play("open",1);toast("Unlocked until Settings closes");
@@ -628,12 +628,12 @@ function kidRows(){const k=kidCfg(),sig=kidShelfList().map(s=>s.id).join();if(ki
 function kidRows0(k){const R=[];
   R.push({t:"toggle",label:"Kid mode",info:"Only the shelves ticked below show, and Settings, hiding, renaming, box art and Exit need the PIN. Playing, Details, manuals and the museum work as usual.",
     get:()=>!!k.on,set:v=>{if(v&&!k.pin){toast("Choose a PIN first, just below");return}k.on=!!v;if(!v)kidOpen=false},live:()=>shelf("reshelf"),keys:"kid mode child children parental lock pin guest family"});
-  R.push(X("PIN","","4 to 8 digits. Boxshelf keeps only a scrambled copy, never the PIN itself.",{secret:true,get:()=>"",nosave:true,ns:true,ph:"Type it",sub:()=>({text:k.pin?"Set · press to change it":"Choose one before turning Kid mode on"}),
+  R.push(X("PIN","","4 to 8 digits. Orbitals Game keeps only a scrambled copy, never the PIN itself.",{secret:true,get:()=>"",nosave:true,ns:true,ph:"Type it",sub:()=>({text:k.pin?"Set · press to change it":"Choose one before turning Kid mode on"}),
     set:v=>{const t=String(v||"").trim();if(!/^\d{4,8}$/.test(t)){toast("A PIN is 4 to 8 digits");return}k.pin=kidHash(t);kidOpen=true;scheduleSave();toast(k.on?"PIN changed":"PIN set: now turn Kid mode on");bump()},keys:"kid pin password code"}));
   R.push(H("Shelves kids can see",{em:()=>{const n=kidShelfList().filter(s=>!k.hidden.includes(s.id)).length;return `${n} of ${kidShelfList().length}`}}));
   for(const s of kidShelfList())R.push({t:"toggle",label:s.name,info:`On: the ${s.name} shelf shows while Kid mode is on.`,ns:true,get:()=>!k.hidden.includes(s.id),
     set:v=>{const i=k.hidden.indexOf(s.id);if(v&&i>=0)k.hidden.splice(i,1);if(!v&&i<0)k.hidden.push(s.id)},live:()=>shelf("reshelf"),keys:"kid shelf console show hide"});
-  R.push(H(""),infoRow("Forgot the PIN?","",{text:"Close Boxshelf, open config.json in its data folder and delete the \"kid\" part"}));
+  R.push(H(""),infoRow("Forgot the PIN?","",{text:"Close Orbitals Game, open config.json in its data folder and delete the \"kid\" part"}));
   return R}
 function kidShelfList(){const L=consoleList().filter(c=>sysCfg(c.id).enabled!==false).map(c=>({id:c.id,name:c.name}));
   if(cfg.steam&&cfg.steam.enabled!==false)L.push({id:"pc",name:"PC"});L.push({id:"custom",name:"Custom"});
@@ -649,7 +649,7 @@ function svcPage0(id){const n=SVC_N[id]||id,P=(lead,rows)=>({g:"Library",id:"acc
     H("Your emulators",{em:raSummary,when:()=>!!api.raEmulators}),
     {t:"dyn",fn:emuRows},
     A("Check again",()=>raEmuBusy?"Checking…":"Check","Looks at each emulator's achievements sign-in again.",()=>loadRaEmu(true),{when:()=>!!api.raEmulators,keys:"retroachievements emulator sign in"}),
-    H("Your progress in Boxshelf (optional)"),
+    H("Your progress in Orbitals Game (optional)"),
     T("Show achievements","ra.enabled",true,"Progress on each game's details, and a summary after you play. Needs your username and web API key below; the pop-ups in your games don't.",{keys:"retroachievements trophies",ra:true}),
     X("Username","ra.user","Your RetroAchievements username.",{ph:"Not set",ra:true,keys:"retroachievements account"}),
     X("Web API key","ra.key","On retroachievements.org → Settings → Keys. It only reads your public profile and progress. Stored encrypted.",{secret:true,ph:"Not set",ra:true,keys:"retroachievements"}),
@@ -658,13 +658,13 @@ function svcPage0(id){const n=SVC_N[id]||id,P=(lead,rows)=>({g:"Library",id:"acc
   ]);
   // (beta.12) RomM (main/romm.js): the address, pairing (a QR on your phone, or an 8-digit code), Test, Sync, games not on
   // this device on or off, Sign out
-  if(id==="romm")return P("Your own RomM server's games join your shelves, with Boxshelf's full box art, manuals and achievements. A game that isn't on this device yet has a cloud on its case and is downloaded into its console's games folder when you press Play.",[
+  if(id==="romm")return P("Your own RomM server's games join your shelves, with Orbitals Game's full box art, manuals and achievements. A game that isn't on this device yet has a cloud on its case and is downloaded into its console's games folder when you press Play.",[
     X("Server address","romm.server","Your RomM server's address as you open it in a browser, like http://192.168.1.20:8080.",{ph:"Not set",keys:"romm server address url"}),
-    A("Pair Boxshelf with RomM",()=>RM.pair&&RM.pair.on?"Cancel":rommPaired()?"Pair again":"Pair","Shows a QR code: scan it with your phone, sign in to RomM there and approve Boxshelf. No password is typed here, and RomM keeps Boxshelf signed in. Needs RomM 5.0 or newer (older: Pair with a code, below).",rommPairToggle,{when:()=>!!gp("romm.server"),keys:"romm pair qr sign in login"}),
+    A("Pair Orbitals Game with RomM",()=>RM.pair&&RM.pair.on?"Cancel":rommPaired()?"Pair again":"Pair","Shows a QR code: scan it with your phone, sign in to RomM there and approve Orbitals Game. No password is typed here, and RomM keeps Orbitals Game signed in. Needs RomM 5.0 or newer (older: Pair with a code, below).",rommPairToggle,{when:()=>!!gp("romm.server"),keys:"romm pair qr sign in login"}),
     H("",{pair:rommPairHtml,when:()=>!!(RM.pair&&(RM.pair.on||RM.pair.msg))}),
     {t:"text",label:"Pair with a code",info:"In RomM: your profile → Client API tokens → Pair, then type the 8-digit code here (RomM 4.8 and newer).",get:()=>RM.code||"",set:v=>{RM.code=String(v||"").replace(/\D/g,"").slice(0,12);rommPairCodeTry()},ph:"8-digit code",nosave:true,ns:true,when:()=>!!gp("romm.server"),keys:"romm pair code token"},
     A("Test the connection",()=>RM.busy?"Checking…":"Test","Checks the address and the pairing.",rommTestNow,{when:()=>!!gp("romm.server"),keys:"romm test",sub:()=>RM.test}),
-    A("Look for new games now",()=>RM.syncing?"Looking…":"Sync","Boxshelf checks RomM for new and changed games by itself a little after it starts; this does it now.",rommSyncNow,{when:rommPaired,keys:"romm sync refresh update"}),
+    A("Look for new games now",()=>RM.syncing?"Looking…":"Sync","Orbitals Game checks RomM for new and changed games by itself a little after it starts; this does it now.",rommSyncNow,{when:rommPaired,keys:"romm sync refresh update"}),
     T("Show games that aren't on this device","romm.cloud",true,"Off: only RomM games you've already downloaded show on the shelves.",{rescan:true,when:rommPaired,keys:"romm cloud download show"}),
     T("Skip the HTTPS certificate check","romm.skipTls",false,"Only for a home server with its own (self-signed) certificate. Leave off otherwise.",{when:()=>/^https:/i.test(gp("romm.server")||""),keys:"romm https certificate self signed"}),
     A("Sign out of RomM","Sign out","Forgets the pairing and RomM's list of games on this device. Games you downloaded stay where they are.",()=>twice("romm-out",async()=>{await api.rommForget().catch(()=>{});RM.st=null;toast("Signed out of RomM");rommStatusLoad(true)}),{when:rommPaired,keys:"romm sign out forget"})]);
@@ -677,7 +677,7 @@ function svcPage0(id){const n=SVC_N[id]||id,P=(lead,rows)=>({g:"Library",id:"acc
      LaunchBox lacks, official trailers. Once Test works, the page says Connected and what happens now. */
   if(id==="igdb"){const on=()=>svcState("igdb").state==="ok";
     return P("The big game database behind many launchers makes each game's Details fuller. Optional and free: everything works without it.",[
-    infoRow("Connected","",{text:"Looking for screenshots and game info for your games",cls:"ok"},{when:on,info:"Boxshelf now looks your console games up on IGDB in the background, one at a time and never while you play: a game with fewer than 10 screenshots is topped up, and a missing description, genres, developer or release date is filled in (what LaunchBox already has stays). Opening a game's Details looks it up straight away. Each game is looked up once and kept.",keys:"igdb connected"}),
+    infoRow("Connected","",{text:"Looking for screenshots and game info for your games",cls:"ok"},{when:on,info:"Orbitals Game now looks your console games up on IGDB in the background, one at a time and never while you play: a game with fewer than 10 screenshots is topped up, and a missing description, genres, developer or release date is filled in (what LaunchBox already has stays). Opening a game's Details looks it up straight away. Each game is looked up once and kept.",keys:"igdb connected"}),
     H("What you get",{em:()=>on()?"Connected":"Free"}),
     infoRow("More screenshots","",{text:"Up to 10 a game"},{info:"A game with only a few screenshots in Details' Media gets more from IGDB, downloaded once and kept.",keys:"igdb screenshots"}),
     infoRow("Game info filled in where it's missing","",{text:"Description, genres, developer, release date"},{info:"Only what LaunchBox's database doesn't have for a game: nothing it has is replaced.",keys:"igdb game info description genres developer publisher release"}),
@@ -687,8 +687,8 @@ function svcPage0(id){const n=SVC_N[id]||id,P=(lead,rows)=>({g:"Library",id:"acc
     A("1. Open Twitch's developer console","Open site","Opens dev.twitch.tv/console in your browser. Sign in with your Twitch account, or make a free one. Twitch asks you to turn on two-step sign-in (Two-Factor Authentication) the first time.",()=>openLink("https://dev.twitch.tv/console"),{sub:()=>({text:"dev.twitch.tv/console"}),keys:"igdb twitch developer console"}),
     H("",{pair:igdbQrHtml,when:()=>!on()&&igdbQr()}),
     infoRow("2. Register your application","",{text:"Applications → Register Your Application"},{info:"In the console, open Applications and press Register Your Application, then fill it in as below and press Create.",keys:"igdb twitch register application"}),
-    infoRow("Name","Anything, like Boxshelf",null,{info:"Any name Twitch accepts. Only you see it."}),
-    infoRow("OAuth Redirect URL","http://localhost",null,{info:"Type http://localhost and press Add. Boxshelf never uses it, but Twitch needs one.",keys:"igdb oauth redirect url localhost"}),
+    infoRow("Name","Anything, like Orbitals Game",null,{info:"Any name Twitch accepts. Only you see it."}),
+    infoRow("OAuth Redirect URL","http://localhost",null,{info:"Type http://localhost and press Add. Orbitals Game never uses it, but Twitch needs one.",keys:"igdb oauth redirect url localhost"}),
     infoRow("Category","Application Integration",null,{info:"Pick Application Integration from the list."}),
     infoRow("Client type","Confidential",null,{info:"Choose Confidential."}),
     infoRow("3. Copy the Client ID and a New Secret","",{text:"Manage your application"},{info:"Back in Applications, press Manage beside it. Copy the Client ID, then press New Secret and copy the secret too (Twitch shows it only once).",keys:"igdb twitch client id new secret"}),
@@ -696,15 +696,15 @@ function svcPage0(id){const n=SVC_N[id]||id,P=(lead,rows)=>({g:"Library",id:"acc
     X("Client ID","keys.igdbId","Your Twitch app's Client ID. Stored encrypted.",{ph:"Not set",fan:true,keys:"igdb twitch client id"}),
     X("Client Secret","keys.igdbSecret","Your Twitch app's Client Secret. Stored encrypted, sent only to Twitch.",{secret:true,ph:"Not set",fan:true,keys:"igdb twitch client secret"}),
     H("5. Test"),
-    test("Test the key","Asks Twitch for an IGDB token with these. Once it works, Boxshelf starts looking for screenshots and game info for your games.")])}
+    test("Test the key","Asks Twitch for an IGDB token with these. Once it works, Orbitals Game starts looking for screenshots and game info for your games.")])}
   if(id==="steamgriddb")return P("Community-made posters for your games, offered in Art Studio next to the real box scans (Pick exact on the Front; the HD shelf style may use them). Optional.",[
     X("Key","keys.steamgriddb","Your SteamGridDB API key. Stored encrypted.",{secret:true,ph:"Not set",fan:true,keys:"api key steamgriddb steam grid posters"}),
     test("Test the key","Checks the key."),
     A("Get a free key","Open site","Sign in at steamgriddb.com (a free Steam sign-in), then Preferences → API → copy the key and paste it above.",()=>openLink("https://www.steamgriddb.com/profile/preferences/api"),{keys:"steamgriddb"})]);
-  return P("Box fronts, backs, full wraps (Boxshelf cuts the spine from them) and disc or cartridge art, by region, in Art Studio. Optional, and needs a free ScreenScraper account. ScreenScraper only answers apps registered with it: until Boxshelf's registration is done, the test says \"Not available yet\" and no account can sign in (unless you have your own developer login, below). Box art still comes from libretro, LaunchBox and SteamGridDB meanwhile.",[
+  return P("Box fronts, backs, full wraps (Orbitals Game cuts the spine from them) and disc or cartridge art, by region, in Art Studio. Optional, and needs a free ScreenScraper account. ScreenScraper only answers apps registered with it: until Orbitals Game's registration is done, the test says \"Not available yet\" and no account can sign in (unless you have your own developer login, below). Box art still comes from libretro, LaunchBox and SteamGridDB meanwhile.",[
     X("Username","keys.ssUser","Your screenscraper.fr username. Stored encrypted.",{ph:"Not set",fan:true,keys:"screenscraper account user login"}),
     X("Password","keys.ssPass","Your screenscraper.fr password. Stored encrypted, sent only to ScreenScraper.",{secret:true,ph:"Not set",fan:true,keys:"screenscraper password"}),
-    X("Developer ID","keys.ssDevId","Only if ScreenScraper gave you a developer login of your own (devid). Boxshelf uses its own registration otherwise, once it has one.",{ph:"Only if you have one",fan:true,keys:"screenscraper devid developer"}),
+    X("Developer ID","keys.ssDevId","Only if ScreenScraper gave you a developer login of your own (devid). Orbitals Game uses its own registration otherwise, once it has one.",{ph:"Only if you have one",fan:true,keys:"screenscraper devid developer"}),
     X("Developer password","keys.ssDevPass","The developer password (devpassword) that goes with your developer ID. Stored encrypted.",{secret:true,ph:"Only if you have one",fan:true,keys:"screenscraper devpassword developer"}),
     test("Test the account","Signs in and shows how many lookups the account has left today."),
     A("Get a free account","Open site","Opens ScreenScraper's sign-up page. A free account allows a set number of lookups a day; a donation raises it.",()=>openLink("https://www.screenscraper.fr/membreinscription.php"),{keys:"screenscraper sign up register"}),
@@ -724,30 +724,30 @@ async function forgetPhone(id){try{phone=await api.companionForget(id);toast(id=
 function phoneRows(){if(!api.companionSet)return [];const L=phone&&phone.phones||[];
   if(!L.length)return [{t:"action",label:"No phones paired yet",btn:"—",info:"Switch the phone companion on and scan the code with your phone's camera.",run:()=>{},ns:true,dim:true}];
   return L.map(p=>({t:"action",label:p.name||"Phone",btn:()=>asking("ph"+p.id)?"Press again":"Forget",warnBtn:()=>asking("ph"+p.id),ns:true,keys:"phone paired",
-    info:"Forget unpairs this phone: it has to scan the code again to use Boxshelf.",sub:()=>({text:`Paired ${when(p.added)}${p.seen?` · last used ${when(p.seen)}`:""}`}),
+    info:"Forget unpairs this phone: it has to scan the code again to use Orbitals Game.",sub:()=>({text:`Paired ${when(p.added)}${p.seen?` · last used ${when(p.seen)}`:""}`}),
     run:()=>twice("ph"+p.id,()=>forgetPhone(p.id),`Press again to forget ${p.name||"this phone"}`)}))}
 function pairHtml(){const p=phone;
   if(!p||(!p.on&&!p.error))return `<div class="bss-pairmsg">Starting…</div>`;
   if(!p.on)return `<div class="bss-pairmsg bad">${esc(p.error)}</div>`;
   return `<div class="bss-pair"><div class="qr">${p.qr||""}</div><div class="pt"><div class="lbl">Scan with your phone's camera, or open</div><div class="url">${esc(p.url)}</div><div class="lbl">and enter the PIN</div><div class="pin">${esc(String(p.pin).slice(0,3))} ${esc(String(p.pin).slice(3))}</div>`+
     (p.locked?`<div class="warn">Pairing is locked for ${p.locked} min after 5 wrong PINs</div>`:"")+(p.note?`<div class="note">${esc(p.note)}</div>`:"")+
-    `<div class="note">The first time, Windows may ask whether to allow Boxshelf on your network: choose Private networks, then Allow.</div></div></div>`}
+    `<div class="note">The first time, Windows may ask whether to allow Orbitals Game on your network: choose Private networks, then Allow.</div></div></div>`}
 /* RetroAchievements in each emulator: signed in, as whom, switched on */
 let raEmu=null,raEmuBusy=false,emuAsk=null;
 const RA_SYS={gc:"GameCube",wii:"Wii",psp:"PSP",ps2:"PS2"};
-const RA_STEPS={Dolphin:"1. Open Dolphin.\n2. Config → Achievements.\n3. Log in with your RetroAchievements username and password, then tick Enable.\n4. Close Dolphin. Boxshelf checks again when you come back.",
-  PPSSPP:"1. Open PPSSPP.\n2. Settings → Tools → RetroAchievements.\n3. Log in with your RetroAchievements account.\n4. Close PPSSPP. Boxshelf checks again when you come back.",
-  PCSX2:"1. Open PCSX2.\n2. Settings → Achievements.\n3. Tick Enable Achievements, then press Login.\n4. Close PCSX2. Boxshelf checks again when you come back.",
-  DuckStation:"1. Open DuckStation.\n2. Settings → Achievements.\n3. Tick Enable Achievements, then press Login.\n4. Close DuckStation. Boxshelf checks again when you come back.",
-  RetroArch:"1. Open RetroArch.\n2. Settings → Achievements: turn Achievements on.\n3. Enter your RetroAchievements username and password there.\n4. Close RetroArch. Boxshelf checks again when you come back.\n\nOne sign-in covers every console you play in RetroArch.",
+const RA_STEPS={Dolphin:"1. Open Dolphin.\n2. Config → Achievements.\n3. Log in with your RetroAchievements username and password, then tick Enable.\n4. Close Dolphin. Orbitals Game checks again when you come back.",
+  PPSSPP:"1. Open PPSSPP.\n2. Settings → Tools → RetroAchievements.\n3. Log in with your RetroAchievements account.\n4. Close PPSSPP. Orbitals Game checks again when you come back.",
+  PCSX2:"1. Open PCSX2.\n2. Settings → Achievements.\n3. Tick Enable Achievements, then press Login.\n4. Close PCSX2. Orbitals Game checks again when you come back.",
+  DuckStation:"1. Open DuckStation.\n2. Settings → Achievements.\n3. Tick Enable Achievements, then press Login.\n4. Close DuckStation. Orbitals Game checks again when you come back.",
+  RetroArch:"1. Open RetroArch.\n2. Settings → Achievements: turn Achievements on.\n3. Enter your RetroAchievements username and password there.\n4. Close RetroArch. Orbitals Game checks again when you come back.\n\nOne sign-in covers every console you play in RetroArch.",
   RPCS3:"PS3 trophies are the games' own, saved by RPCS3 on this PC: there's nothing to sign in to. They show on a game's details once you've played it in RPCS3.",
-  Xenia:"Xbox 360 achievements are the games' own, saved by Xenia for its profile (no RetroAchievements account).\n\n1. Open Xenia.\n2. Profiles: create a profile (it stays on this PC) and sign in with it.\n3. Close Xenia. Boxshelf checks again when you come back."};
+  Xenia:"Xbox 360 achievements are the games' own, saved by Xenia for its profile (no RetroAchievements account).\n\n1. Open Xenia.\n2. Profiles: create a profile (it stays on this PC) and sign in with it.\n3. Close Xenia. Orbitals Game checks again when you come back."};
 function loadRaEmu(manual){if(!api.raEmulators||raEmuBusy)return;raEmuBusy=true;if(isOpen)bump();
   Promise.resolve(api.raEmulators()).then(l=>{raEmu=Array.isArray(l)?l:[];if(manual)toast(raSummary()||"Checked")}).catch(e=>{raEmu=raEmu||[];if(manual)toast(errMsg(e))}).finally(()=>{raEmuBusy=false;if(isOpen)bump()})}
 const emuOf=sys=>(raEmu||[]).find(x=>x.system===sys);
 const RA_NAMES={x360:"Xbox 360",ps3:"PS3",psx:"PlayStation",nes:"NES",snes:"SNES",n64:"Nintendo 64",gb:"Game Boy",gbc:"Game Boy Color",gba:"Game Boy Advance",nds:"DS",megadrive:"Genesis",mastersystem:"Master System",gamegear:"Game Gear",dreamcast:"Dreamcast",saturn:"Saturn",pcengine:"TurboGrafx-16",neogeo:"Neo Geo",arcade:"Arcade",segacd:"Sega CD",sega32x:"32X",atari2600:"Atari 2600",atarilynx:"Lynx",wonderswan:"WonderSwan"};
 const conName=sys=>(consoleList().find(c=>c.id===sys)||{}).name||RA_SYS[sys]||RA_NAMES[sys]||sys;
-const RA_POPS={Xenia:"Press it again and Boxshelf switches Xenia's pop-ups on for you (close Xenia first).",RPCS3:"Press it again and Boxshelf switches RPCS3's trophy pop-ups on for you (close RPCS3 first).",RetroArch:"In RetroArch: Settings → Achievements → Visibility → turn Unlock Notifications on.",PCSX2:"In PCSX2: Settings → Achievements → tick Show Notifications.",DuckStation:"In DuckStation: Settings → Achievements → tick Show Notifications."};
+const RA_POPS={Xenia:"Press it again and Orbitals Game switches Xenia's pop-ups on for you (close Xenia first).",RPCS3:"Press it again and Orbitals Game switches RPCS3's trophy pop-ups on for you (close RPCS3 first).",RetroArch:"In RetroArch: Settings → Achievements → Visibility → turn Unlock Notifications on.",PCSX2:"In PCSX2: Settings → Achievements → tick Show Notifications.",DuckStation:"In DuckStation: Settings → Achievements → tick Show Notifications."};
 function emuText(e){const em=e.emulator||"the emulator";switch(e.state){case "ok":return e.popups===false?["warn","Signed in · pop-ups off"]:["ok",em==="Xenia"?"Profile signed in":em==="RPCS3"?"Ready · no sign-in needed":`Signed in as ${e.user||gp("ra.user")||"you"}`];case "other-user":return ["warn","Signed in as someone else"];
   case "off":return ["warn",`Turned off in ${em}`];case "signed-out":return ["warn","Not signed in yet"];case "no-emulator":return ["none","No emulator set"];case "unsupported":return ["none","No achievement sets yet"];case "no-ra":return ["none","No achievements in this emulator"];default:return ["none","Open the emulator once first"]}}
 function emuChip(sys){const e=emuOf(sys);if(!e)return stHtml(raEmuBusy?"busy":"none",raEmuBusy?"Checking…":"Not checked yet");const [c,t]=emuText(e);return stHtml(c,t)}
@@ -763,7 +763,7 @@ function emuSteps(sys){const e=emuOf(sys)||{},em=e.emulator||"the emulator",me=g
   if(e.state==="no-ra")return `${em} doesn't support RetroAchievements. To earn them for ${conName(sys)}, choose RetroArch as its emulator (Consoles → ${conName(sys)} → Emulator) and sign in there once.`;
   if(e.state==="ok"&&e.popups===false)return `${em} is signed in, so achievements unlock, but its pop-ups are switched off: you won't see them as you play.\n\n${RA_POPS[em]||`Turn its achievement notifications on in ${em}'s settings.`}`;
   if(e.state==="ok")return `All set: ${em} is signed in, so achievements unlock as you play and its pop-up shows each one.`;
-  const pre=e.state==="other-user"?`${em} is signed in as ${e.user||"another account"}${me?`, but Boxshelf uses ${me}. Log out there first, then log in as ${me}.`:"."}\n\n`:e.state==="unknown"||!e.state?`${em} hasn't saved its settings yet: open it once, then come back.\n\n`:"";
+  const pre=e.state==="other-user"?`${em} is signed in as ${e.user||"another account"}${me?`, but Orbitals Game uses ${me}. Log out there first, then log in as ${me}.`:"."}\n\n`:e.state==="unknown"||!e.state?`${em} hasn't saved its settings yet: open it once, then come back.\n\n`:"";
   return pre+(RA_STEPS[e.emulator]||`Sign in to RetroAchievements in ${em}'s settings.`)+(e.detail?`\n\n${e.detail}`:"")}
 const emuRowMemo=new Map(); // (rows keep their identity between draws)
 function emuRows(){if(!api.raEmulators)return [];
@@ -775,7 +775,7 @@ function emuRows(){if(!api.raEmulators)return [];
       more:()=>emuSteps(sys),run:()=>emuAct(sys)};
     emuRowMemo.set(mk,r);return r})}
 async function emuAct(sys){const e=emuOf(sys);if(!e||e.state==="unsupported"||e.state==="no-ra"){infoOpen=true;renderInfo();return}
-  /* (beta.14) Xenia's pop-ups: one setting Boxshelf can switch on itself (second press, after the steps showed) */
+  /* (beta.14) Xenia's pop-ups: one setting Orbitals Game can switch on itself (second press, after the steps showed) */
   if((e.emulator==="Xenia"||e.emulator==="RPCS3")&&e.state==="ok"&&e.popups===false&&api.emuPopups){if(emuAsk!==sys){emuAsk=sys;infoOpen=true;play("open");render();return}
     emuAsk=null;try{await api.emuPopups(e.emulator==="RPCS3"?"rpcs3":"xenia",true);toast(`${e.emulator}'s ${e.emulator==="RPCS3"?"trophy":"achievement"} pop-ups are on`);play("open")}catch(err){toast(errMsg(err))}loadRaEmu();return}
   if(e.emulator==="RPCS3"&&e.state==="ok"){infoOpen=true;renderInfo();return} /* (nothing to sign in to) */
@@ -802,7 +802,7 @@ function igdbQr(){if(!IGQR.asked&&api.qrCode){IGQR.asked=true;Promise.resolve(ap
 function igdbQrHtml(){return IGQR.svg?`<div class="bss-pair"><div class="qr">${IGQR.svg}</div><div class="pt"><div class="lbl">Easier on your phone or another computer? Scan, or open</div><div class="url">dev.twitch.tv/console</div><div class="note">Then type the Client ID and Secret into step 4 below.</div></div></div>`:""}
 function rommPairHtml(){const p=RM.pair;if(!p)return "";if(p.msg&&!p.on)return `<div class="bss-pairmsg ${p.bad?"bad":""}">${esc(p.msg)}</div>`;
   if(!p.code)return `<div class="bss-pairmsg">Asking RomM for a code…</div>`;
-  return `<div class="bss-pair"><div class="qr">${p.qr||""}</div><div class="pt"><div class="lbl">Scan with your phone's camera, or open</div><div class="url">${esc(p.url||"")}</div><div class="lbl">and enter</div><div class="pin">${esc(String(p.code))}</div><div class="note">Sign in to RomM there and approve Boxshelf.</div></div></div>`}
+  return `<div class="bss-pair"><div class="qr">${p.qr||""}</div><div class="pt"><div class="lbl">Scan with your phone's camera, or open</div><div class="url">${esc(p.url||"")}</div><div class="lbl">and enter</div><div class="pin">${esc(String(p.code))}</div><div class="note">Sign in to RomM there and approve Orbitals Game.</div></div></div>`}
 async function rommPairToggle(){if(RM.pair&&RM.pair.on){RM.pair={msg:"Pairing stopped"};api.rommPairCancel().catch(()=>{});bump();return}
   await save();const my=openId;RM.pair={on:true};bump();let r=null;try{r=await api.rommPairStart()}catch(e){r={error:errMsg(e)}}
   if(!isOpen||openId!==my||!RM.pair||!RM.pair.on)return;
@@ -845,7 +845,7 @@ function conPages(id){
   // the shelf on / off first, with where it stands ("Ready · 13 games", "Needs Dolphin"); then the emulator and games
   // folders by name (the whole path is in the explanation on the right)
   const rows=[T("Show this shelf",p+"enabled",true,"Turn a console off without losing its settings.",{rescan:true,keys:"hide shelf console off",sub:()=>{const st=conState(def);return {text:conStatus(def),cls:st==="ok"?"ok":st==="warn"?"warn":""}}}),
-    F("Emulator",p+"emulator","file",id==="sw"?"The Switch emulator this shelf uses: Eden, Citron or Ryujinx. One game can use a different one: Details → Emulator.":`The ${emu} program this shelf uses.`,{rescan:true,want:"file",short:v=>{const b=progName(v).toLowerCase();return ({citron:"Citron",ryujinx:"Ryujinx"})[b]||((def.exeNames||[]).some(x=>progName(x).toLowerCase()===b)?emu:progName(v))} /* the usual program: its proper name (PPSSPP, not PPSSPPWindows64); (beta.10) the Switch's other emulators by their own names */,filters:[{name:emu,extensions:["exe"]}],pickTitle:`Find ${exe}`,ph:`Point to ${exe}`,more:()=>c.emulator?c.emulator:"Found automatically when it's in your Boxshelf folder or a usual install place. Find emulators again (Consoles) looks once more."})];
+    F("Emulator",p+"emulator","file",id==="sw"?"The Switch emulator this shelf uses: Eden, Citron or Ryujinx. One game can use a different one: Details → Emulator.":`The ${emu} program this shelf uses.`,{rescan:true,want:"file",short:v=>{const b=progName(v).toLowerCase();return ({citron:"Citron",ryujinx:"Ryujinx"})[b]||((def.exeNames||[]).some(x=>progName(x).toLowerCase()===b)?emu:progName(v))} /* the usual program: its proper name (PPSSPP, not PPSSPPWindows64); (beta.10) the Switch's other emulators by their own names */,filters:[{name:emu,extensions:["exe"]}],pickTitle:`Find ${exe}`,ph:`Point to ${exe}`,more:()=>c.emulator?c.emulator:"Found automatically when it's in your Orbitals Game folder or a usual install place. Find emulators again (Consoles) looks once more."})];
   // Switch 2 (Windows): which Eglantine build Play starts. "Ask each time" (the default) shows the list at Play; a build
   // picked here becomes the shelf's emulator and Play starts in it straight away. A game's own Details → Emulator wins.
   // (beta.3) a page of its own: every build (the list Play shows), Ask each time, and builds or folders kept elsewhere
@@ -857,19 +857,19 @@ function conPages(id){
   // (beta.12, Windows) RocketLauncher on: this console's choice above its emulator, the name RocketLauncher knows it by,
   // and whether its games folder is one RocketLauncher uses (else it's sent the game's full path)
   if(rlOn())rows.splice(1,0,
-    C("Start games with",p+"viaRocket",[[false,"Emulator"],[true,"RocketLauncher"]],gp("rocket.mode")==="all","RocketLauncher: Play hands the game to RocketLauncher, which brings its fade screen, bezel and pause menu and starts the emulator set up for this system in RocketLauncherUI. Emulator: Boxshelf starts "+emu+" itself, as before.",{keys:"rocketlauncher hyperspin launcher start with"}),
+    C("Start games with",p+"viaRocket",[[false,"Emulator"],[true,"RocketLauncher"]],gp("rocket.mode")==="all","RocketLauncher: Play hands the game to RocketLauncher, which brings its fade screen, bezel and pause menu and starts the emulator set up for this system in RocketLauncherUI. Emulator: Orbitals Game starts "+emu+" itself, as before.",{keys:"rocketlauncher hyperspin launcher start with"}),
     X("RocketLauncher system name",p+"rocketSystem","The system's name in RocketLauncher, read from its own settings. Change it if yours is named differently.",{ph:rlName(id)||"Looking…",when:()=>rlUse(id),keys:"rocketlauncher system name hyperspin"}),
     infoRow("Games folder for RocketLauncher","",null,{sub:()=>rlFolder(id),when:()=>rlUse(id),info:"RocketLauncher finds a game in its own ROM folders for this system. When this console's games folder is one of them, the game goes by its name (its 7z and multi-disc handling work); otherwise it's sent the game's full path."}));
   const d=det&&det.systems&&det.systems[id];
-  if(d&&d.emulator&&d.emulator!==c.emulator)rows.push(A("Use the emulator found","Use","Boxshelf found this copy. Use it for this shelf.",()=>{c.emulator=d.emulator;changed({rescan:true})},{sub:()=>({text:d.emulator}),ns:true}));
+  if(d&&d.emulator&&d.emulator!==c.emulator)rows.push(A("Use the emulator found","Use","Orbitals Game found this copy. Use it for this shelf.",()=>{c.emulator=d.emulator;changed({rescan:true})},{sub:()=>({text:d.emulator}),ns:true}));
   const twin=id==="wii"?"gc":id==="gc"?"wii":null;
   if(twin&&!c.emulator&&sysCfg(twin).emulator)rows.push(A(`Use ${twin==="gc"?"GameCube":"Wii"}'s Dolphin`,"Use","The same Dolphin.exe runs both.",()=>{c.emulator=sysCfg(twin).emulator;changed({rescan:true})},{ns:true}));
   c.romDirs.forEach((dir,i)=>rows.push({t:"folder",label:c.romDirs.length>1?`Games folder ${i+1}`:"Games folder",info:"Where this console's games are. Subfolders are searched too. Select it twice to remove it from this shelf (nothing is deleted).",more:dir,short:folderName,get:()=>dir,ns:true,
     // (beta.10) the confirmation is keyed by the folder itself, not its place in the list (removing another one moved it onto this one)
     run:()=>twice("rd:"+id+":"+dir,()=>{const k=c.romDirs.indexOf(dir);if(k>=0)c.romDirs.splice(k,1);if(window.bsPlatform&&bsPlatform.os==="android")rdGone().add(dir);changed({rescan:true});toast("Folder removed from this shelf (nothing was deleted)")},"Press again to remove this folder"),ask:"rd:"+id+":"+dir,sub:()=>pathSub(dir,"dir")}));
-  (d&&d.romDirs||[]).filter(x=>!c.romDirs.includes(x)&&!rdGone().has(x)).forEach(x=>rows.push(A("Add the folder found","Add","Boxshelf found games for this console here.",()=>{if(!c.romDirs.includes(x))c.romDirs.push(x);changed({rescan:true})},{sub:()=>({text:x}),ns:true})));
+  (d&&d.romDirs||[]).filter(x=>!c.romDirs.includes(x)&&!rdGone().has(x)).forEach(x=>rows.push(A("Add the folder found","Add","Orbitals Game found games for this console here.",()=>{if(!c.romDirs.includes(x))c.romDirs.push(x);changed({rescan:true})},{sub:()=>({text:x}),ns:true})));
   // (beta.7) Set up for me: the emulator set up the way the shelf expects, on a page of its own
-  if(esCan(c))rows.push(M(`Set up ${emu} for me`,"emusetup-"+id,`Controller, the Home menu's hotkeys, one BIOS folder and a graphics preset for ${emu}: backed up first, and Undo puts it back.`,`Boxshelf sets ${emu} up the way the shelf works best. Each switch is one kind of change; your files are backed up first, and Undo puts them back.`,[{t:"dyn",fn:()=>emuSetupRows(id)}],{keys:"setup set up configure configuration automatic easy controller pad hotkeys bios graphics resolution preset",sub:()=>(esGet(id),esSub(id)),ns:true}));
+  if(esCan(c))rows.push(M(`Set up ${emu} for me`,"emusetup-"+id,`Controller, the Home menu's hotkeys, one BIOS folder and a graphics preset for ${emu}: backed up first, and Undo puts it back.`,`Orbitals Game sets ${emu} up the way the shelf works best. Each switch is one kind of change; your files are backed up first, and Undo puts them back.`,[{t:"dyn",fn:()=>emuSetupRows(id)}],{keys:"setup set up configure configuration automatic easy controller pad hotkeys bios graphics resolution preset",sub:()=>(esGet(id),esSub(id)),ns:true}));
   rows.push(A(c.romDirs.length?"Add another games folder":"Add a games folder","Add",`Another folder to look in for this console's games${def.hint?` (${def.hint})`:def.extensions?` (${def.extensions.slice(0,4).map(e=>"."+e).join(", ")}…)`:""}.` /* def.hint: a console whose games aren't plain files (PS3 / PS4 game folders) says so in systems.js */,async()=>{const r=await pick({kind:"folder",title:`Choose a ${def.name} games folder`});if(r)rdGone().delete(r);if(r&&!c.romDirs.includes(r)){c.romDirs.push(r);changed({rescan:true})}},{keys:"roms games folder"}),
     H("When you press Play"),
     // what the two switches do (app.js play()): your boot video, when this console has one, plays first; otherwise the boot
@@ -882,7 +882,7 @@ function conPages(id){
   const adv=[H(emu),
     A("Open the emulator on its own","Open","Starts the emulator without a game so you can change its graphics or controls.",async()=>{await save();try{await api.launchEmulator(id)}catch(e){toast(errMsg(e))}},{when:()=>!!c.emulator&&!!api.launchEmulator,ns:true}),
     A("Get "+emu,"Open site",`Opens ${emu}'s official download page.`,()=>openLink(OFFICIAL[id]),{when:()=>!!OFFICIAL[id],ns:true}),
-    X("Emulator options",p+"emulatorArgs","What Boxshelf passes when it opens the emulator on its own.",{ph:"(none)",d:def.emulatorArgs||"",mono:true})];
+    X("Emulator options",p+"emulatorArgs","What Orbitals Game passes when it opens the emulator on its own.",{ph:"(none)",d:def.emulatorArgs||"",mono:true})];
   // the real GameCube startup as a short checklist: the switch says whether your IPL.bin is there; "Add your IPL.bin"
   // shows only while it isn't; its two fine-tunings only while the startup is on
   const iplOk=()=>!!(ipl&&ipl.found&&ipl.found.length);
@@ -895,16 +895,16 @@ function conPages(id){
     T("Start games through Kyty's launcher",p+"viaLauncher",false,"Off: Play starts the game straight away, with the settings you chose in Kyty's launcher (and the KytyJets preset). On: Play opens Kyty's launcher and you start the game there (it can't be told which game to open)."));
   adv.push(H("Launching"),
     S("Longest loading screen",p+"coverSeconds",def.coverSeconds!=null?def.coverSeconds:4,0,30,.5,v=>v===0?"Off":v+" s","The black loading screen hides the emulator's windows while it starts. It lifts as soon as the game is fullscreen; this is only the longest it waits. 0 turns it off."),
-    X("Game launch options",p+"gameArgs","What Boxshelf passes to the emulator when you play. {rom} is the game file.",{d:def.gameArgs,mono:true,more:"Default: "+(def.gameArgs||"(none)")}),
-    A("Restore default launch options","Restore","Puts the launch options back to Boxshelf's defaults.",()=>{c.gameArgs=def.gameArgs||"";c.emulatorArgs=def.emulatorArgs||"";changed(null);toast("Launch options back to the defaults")},{ns:true}),
+    X("Game launch options",p+"gameArgs","What Orbitals Game passes to the emulator when you play. {rom} is the game file.",{d:def.gameArgs,mono:true,more:"Default: "+(def.gameArgs||"(none)")}),
+    A("Restore default launch options","Restore","Puts the launch options back to Orbitals Game's defaults.",()=>{c.gameArgs=def.gameArgs||"";c.emulatorArgs=def.emulatorArgs||"";changed(null);toast("Launch options back to the defaults")},{ns:true}),
     H("More"),
-    F("Own art folder",p+"artDir","folder","A folder with this console's covers, if you keep them separately. Name images after the game file, like Pikmin (USA).png; add -back for the back cover.",{ph:"(uses the art library)",d:"",want:"dir",short:folderName,rescan:true,pickTitle:"Choose a cover art folder",when:()=>!(window.bsPlatform&&bsPlatform.os==="android")})); // Android: art lives in "Boxshelf Art" beside the games, there is no art library
+    F("Own art folder",p+"artDir","folder","A folder with this console's covers, if you keep them separately. Name images after the game file, like Pikmin (USA).png; add -back for the back cover.",{ph:"(uses the art library)",d:"",want:"dir",short:folderName,rescan:true,pickTitle:"Choose a cover art folder",when:()=>!(window.bsPlatform&&bsPlatform.os==="android")})); // Android: art lives in "Orbitals Game Art" beside the games, there is no art library
   rows.push(H("More"),
     A("Box art (Art Studio)","Open",`Jumps to ${def.name}'s games in the Art Studio: its shelf style, and every version of any game's art (manuals are a row away).`,()=>{route("artstudio",{systemId:id});render()},{ns:true}),
     A("Customize (3D, logo, boot video)","Open","Its logo, 3D console, controller and disc models and boot video (the Customize screen).",()=>customize(id),{ns:true}),
     {t:"action",label:"Emulator & advanced",btn:"",open:true,ns:true,info:`Open ${emu} on its own, launch options, the longest loading screen${id==="gc"&&iplCap()?" and the real GameCube startup":""}.`,run:()=>openSub({kind:"conadv",id})});
   return {main:{g:"Games",id:"console",sys:id,name:def.name,ic:"games",lead:HELP[id]||`${emu} runs ${def.name} games.`,rows},
-    adv:{g:"Games",id:"console",sys:id,name:"Emulator & advanced",lead:`${emu}'s own tools, how Boxshelf starts it, and the rarely-needed settings for ${def.name}.`,rows:adv}};
+    adv:{g:"Games",id:"console",sys:id,name:"Emulator & advanced",lead:`${emu}'s own tools, how Orbitals Game starts it, and the rarely-needed settings for ${def.name}.`,rows:adv}};
 }
 const consolePage=id=>conPages(id).main,conAdvPage=id=>conPages(id).adv;
 // the console order: A picks a shelf up, up / down moves it, A (or B) puts it down
@@ -912,7 +912,7 @@ function orderList(){const known=[...consoleList().filter(c=>sysCfg(c.id).enable
   const saved=(cfg.ui.shelfOrder||[]).filter(id=>known.some(k=>k[0]===id));return {known,order:[...saved,...known.map(k=>k[0]).filter(id=>!saved.includes(id))]}}
 function orderPage(){const {known,order}=orderList(),nm=id=>(known.find(k=>k[0]===id)||[id,id])[1];
   return {g:"Boxshelf",id:"order",name:"Console order",ic:"shelf",lead:"The order of the shelves along the top. Home always comes first. Pick one up, move it, put it down.",
-    rows:[...order.map((id,i)=>({t:"order",label:nm(id),id,n:i+1,info:"Pick it up, then move it up or down the list.",ns:true})),H(""),A("Reset to default order",()=>asking("ordreset")?"Press again":"Reset","Puts the shelves back in Boxshelf's own order.",()=>twice("ordreset",()=>{delete cfg.ui.shelfOrder;changed({rescan:true});toast("Default order")},"Press again to reset the shelf order"),{ns:true,warnBtn:()=>asking("ordreset"),ask:"ordreset"})]}} // (beta.10) pressed twice, like the other resets
+    rows:[...order.map((id,i)=>({t:"order",label:nm(id),id,n:i+1,info:"Pick it up, then move it up or down the list.",ns:true})),H(""),A("Reset to default order",()=>asking("ordreset")?"Press again":"Reset","Puts the shelves back in Orbitals Game's own order.",()=>twice("ordreset",()=>{delete cfg.ui.shelfOrder;changed({rescan:true});toast("Default order")},"Press again to reset the shelf order"),{ns:true,warnBtn:()=>asking("ordreset"),ask:"ordreset"})]}} // (beta.10) pressed twice, like the other resets
 function moveOrder(d){const {order}=orderList(),i=rowI,j=i+d;if(!grab||j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];cfg.ui.shelfOrder=order.slice();rowI=j;changed({rescan:true})}
 
 /* ---------- Get box art / Get manuals (1.75): Settings pages, replacing the classic panel's grids ----------
@@ -1008,7 +1008,7 @@ function manGetRows(){dlHook();
       L.push(H("All done",{em:()=>"took "+took(MG.started)}),infoRow(`${added} manual${added===1?"":"s"} added`,"",{text:miss?`${miss} game${miss===1?"":"s"} still without one`:"Every game you picked has one",cls:miss?"warn":"ok"},{info:"They show up when you close Settings."}));
       MG.rep.systems.forEach(x=>{const noPrint=["sw","sw2","ps4","ps5"].includes(x.id);L.push(infoRow(x.name,x.added.length?`${x.added.length} added`:"Nothing new",
         {text:[x.had?`${x.had} already had one`:"",x.unsure.length?`${x.unsure.length} unsure skipped`:"",x.none.length?`${x.none.length} ${noPrint?"with no printed manual":"not found"}`:"",x.failed.length?`${x.failed.length} failed`:""].filter(Boolean).join(" · ")||"Complete",cls:x.none.length||x.unsure.length||x.failed.length?"warn":"ok"},
-        {info:noPrint&&x.none.length?"These games keep their guide inside the game; Boxshelf makes a booklet instead.":""}))})}
+        {info:noPrint&&x.none.length?"These games keep their guide inside the game; Orbitals Game makes a booklet instead.":""}))})}
     L.push(H(""),A("Back to the list","Back","Your consoles and what they still need.",()=>{MG.rep=null;MG.err=null;MG.cov=null;mgLoad()},{ns:true}));return L}
   if(!MG.cov){mgLoad();return [infoRow("Checking what you have…","")]}
   const sys=MG.cov.filter(c=>c.total>0);if(!sys.length)return [infoRow("No games yet","",{text:"Add a games folder for a console first (Consoles)"})];
@@ -1120,8 +1120,8 @@ function customRows(){if(!pcSt)setTimeout(pcStatus,0);cfg.pc=cfg.pc||{epic:true,
     viaAdd(addSeveral),{ns:true,keys:"add program programs exe decomp decomps recomp recomps port ports harkinian 2ship sm64 zelda64 one several many bulk multiple game",sub:()=>({text:"Decomps, recomps, ports, any program"})}));
   rows.push(A("Scan a folder of games","Choose folder…","Point at the folder your PC games, decomps or ports are in (like D:\\Games). Each game folder in it becomes one game, its main program picked for you; you tick which ones to add.",
     viaAdd(addScan),{ns:true,keys:"scan folder games bulk find decomp recomp port"}));
-  rows.push(T("Show Quiver Launcher's games","pc.quiver",true,"Every app Quiver Launcher has installed (recomps, PC ports) gets a case on the Custom shelf. Boxshelf starts them from their own folders; updates stay in Quiver.",{rescan:true,keys:"quiver recomp recomps ports launcher"}));
-  rows.push(A("Quiver Launcher",()=>pcSt&&pcSt.quiver?"Found":"Find","Boxshelf looks where Quiver usually keeps its library. A portable copy (unzipped anywhere) is found with Find, or choose its folder.",async()=>{
+  rows.push(T("Show Quiver Launcher's games","pc.quiver",true,"Every app Quiver Launcher has installed (recomps, PC ports) gets a case on the Custom shelf. Orbitals Game starts them from their own folders; updates stay in Quiver.",{rescan:true,keys:"quiver recomp recomps ports launcher"}));
+  rows.push(A("Quiver Launcher",()=>pcSt&&pcSt.quiver?"Found":"Find","Orbitals Game looks where Quiver usually keeps its library. A portable copy (unzipped anywhere) is found with Find, or choose its folder.",async()=>{
     toast("Looking for Quiver Launcher…");const my=openId,d=await Promise.resolve(api.findQuiver&&api.findQuiver()).catch(()=>"");
     if(!isOpen||openId!==my)return; /* Settings closed while it looked: saving this visit's old copy now would undo the shelf's changes since */
     if(d){pc.quiverPath=d;again();toast("Found Quiver Launcher in "+folderName(d))}
@@ -1179,7 +1179,7 @@ function sw2BuildRows(){sw2Want();const c=sysCfg("sw2"),fx=sw2Fixed(),L=sw2b||[]
   if(L.length)rows.push(A("Remove an emulator",()=>sw2Rm?"Done":"Choose…","Switches the list above to Remove: press an emulator twice to take it off the list. Nothing is deleted.",()=>{sw2Rm=!sw2Rm;play("tick",1);bump()},{ns:true,keys:"remove delete hide emulator fork"}));
   if(arr("buildHidden").length)rows.push(A(`Show removed emulators (${arr("buildHidden").length})`,"Show","Puts every emulator you removed back on the list.",()=>{c.buildHidden=[];changed(null);sw2Reload();toast("Removed emulators are back on the list")},{ns:true}));
   rows.push({t:"head",text:"Folders of emulators"});
-  rows.push(A("Add a folder of emulators","Browse…","A folder holding several emulators (your forks): every one inside it is listed. Boxshelf looks four folders deep.",async()=>{const f=await pick({kind:"folder",title:"Choose a folder of Switch 2 emulators"}),d=typeof f==="string"?f:f&&f.path;if(!d)return;
+  rows.push(A("Add a folder of emulators","Browse…","A folder holding several emulators (your forks): every one inside it is listed. Orbitals Game looks four folders deep.",async()=>{const f=await pick({kind:"folder",title:"Choose a folder of Switch 2 emulators"}),d=typeof f==="string"?f:f&&f.path;if(!d)return;
     if(has(arr("buildDirs"),d))return toast("That folder is already in the list");c.buildDirs=[...arr("buildDirs"),d].slice(0,20);changed(null);sw2Reload();toast("Looking for emulators in "+folderName(d))}));
   arr("buildDirs").forEach(d=>rows.push(A("Folder · "+folderName(d),"Remove",`Emulators in this folder are listed. Remove takes the folder off the list; nothing is deleted.\n${d}`,()=>twice("sw2d:"+d,()=>{c.buildDirs=arr("buildDirs").filter(y=>y!==d);changed(null);sw2Reload();toast("Folder removed from the list (nothing was deleted)")},"Press again to remove this folder"),{ns:true,ask:"sw2d:"+d})));
   return rows}
@@ -1253,7 +1253,7 @@ function oskMove(a){const K=keysNow(),pos=[];K.forEach((row,ri)=>row.forEach((k,
     const frac=(c+.5)/K[ri].length,nc=Math.min(K[nr].length-1,Math.floor(frac*K[nr].length));oskI=pos.findIndex(p=>p[0]===nr&&p[1]===nc)}}
 
 /* ---------- editing a text setting ---------- */
-/* (beta.13) On Android a finger opens Boxshelf's own keyboard too: Android's, over a fullscreen app, didn't come up on the
+/* (beta.13) On Android a finger opens Orbitals Game's own keyboard too: Android's, over a fullscreen app, didn't come up on the
    Thor, and the box it typed into had only Enter / Esc to save or cancel. A real keyboard's keys still switch to typing */
 const oskTouch=()=>!!(window.bsPlatform&&bsPlatform.os==="android");
 function startEdit(r,first,val){edit={row:r,value:(val!=null?String(val):first!=null?String(r.get()||"")+first:String(r.get()||"")),idx:rowI}; /* val: text already typed (on-screen keyboard to a real one): the input is built with it */
@@ -1321,7 +1321,7 @@ async function testSvc(s){await save();svcBusy[s]=true;bump();
     else status[s]={state:"fail",msg:"Testing isn't available here",at:Date.now()}}
   catch(e){status[s]={state:"fail",msg:errMsg(e),at:Date.now()}}
   svcBusy[s]=false;const st=svcState(s);toast(st.state==="ok"?(s==="ra"?"RetroAchievements connected":s==="igdb"?"IGDB connected":`${SVC_N[s]||s} works`+(st.left!=null?` · ${st.left} lookups left today`:"")):st.state==="none"?"Fill in the account first":"That didn't work: "+(st.msg||""));if(s==="ra")raChanged=true;bump()}
-async function setAutostart(v){try{const r=await api.setAutostart(v);autostart={enabled:!!(r&&r.enabled!==undefined?r.enabled:v),how:r&&r.how};toast(v?"Boxshelf starts with Windows":"Removed from startup")}catch(e){toast(errMsg(e))}bump()}
+async function setAutostart(v){try{const r=await api.setAutostart(v);autostart={enabled:!!(r&&r.enabled!==undefined?r.enabled:v),how:r&&r.how};toast(v?"Orbitals Game starts with Windows":"Removed from startup")}catch(e){toast(errMsg(e))}bump()}
 // (1.82) the public beta page: newest release (asked once when the row first shows, if checks are on) and the bug form
 let upd=null,updAsked=false;
 /* (beta.14) Update now (main/updateflow.js): the download's state, kept current while Settings is open; the safety copy from
@@ -1340,22 +1340,22 @@ async function checkUpdates(){const s=updSt&&updSt.state;
   if(s==="ready"){try{await api.updateInstall()}catch(e){toast(errMsg(e))}return}
   if(s==="unpacking"||s==="installing")return;
   if(upd&&upd.newer){if(updCan()){try{const r=await api.updateStart();if(r){updSt=r;if(r.state==="error")toast(r.error||"Couldn't start the update")}}catch(e){toast(errMsg(e))}bump();return}openLink(upd.url);return}toast("Checking for a newer beta…");
-  try{upd=await api.updateCheck(true);toast(upd.error?"Couldn't reach the beta page. Try again later":upd.newer?`Boxshelf ${upd.latest} is out: press again to get it`:upd.latest?"You have the newest beta":"No betas published yet");if(isOpen)renderPage()}catch(e){toast(errMsg(e))}}
+  try{upd=await api.updateCheck(true);toast(upd.error?"Couldn't reach the beta page. Try again later":upd.newer?`Orbitals Game ${upd.latest} is out: press again to get it`:upd.latest?"You have the newest beta":"No betas published yet");if(isOpen)renderPage()}catch(e){toast(errMsg(e))}}
 async function reportOnline(){try{const r=await api.updateCheck(false);openLink(r&&r.links&&r.links.issues)}catch(e){toast(errMsg(e))}}
 async function backup(){await save();try{const r=await api.backupSettings({keys:bkKeys});if(r&&r.ok)toast((bkKeys?"Saved with your keys (keep it private): ":"Saved: ")+String(r.file||"").split(/[\\/]/).pop());else if(r&&r.error)toast(r.error)}catch(e){toast(errMsg(e))}}
 async function restoreBackup(){await save();try{const r=await api.restoreSettings();if(r&&r.ok){const fresh=await api.getConfig();info=fresh;cfg=clone(fresh.config);pending=false;colRowsBy.clear();ADD.rows=null;clearTimeout(saveT);{const ci2=shelf("config");if(ci2&&typeof ci2==="object")ci2.config=clone(fresh.config)}listSig="";ensureCfg();build();needRescan=true;raChanged=true;applyTint();fit();document.body.classList.toggle("bss-reduce",rmOn());{const u=cfg.ui;applyUi({safeArea:u.safeArea,clock:u.clock,clock24:u.clock24,reduceMotion:u.reduceMotion,confirmButton:u.confirmButton,scrollSpeed:u.scrollSpeed,audioOut:u.audioOut,dimMinutes:u.dimMinutes,attractMinutes:u.attractMinutes});
       // the theme / background previews set an override on the shelf that outlives the config: point them at the restored values
-      shelf("setTheme",u.theme||"spectrum");shelf("setBackground",u.background||"blur");shelf("setButtons",u.buttons||"auto");shelf("setPerformance",u.performance||"auto")}toast(r.later?"Settings restored. Art Studio and manual picks come back the next time Boxshelf starts":"Settings restored");bump()}else if(r&&r.error)toast(r.error)}catch(e){toast(errMsg(e))}}
+      shelf("setTheme",u.theme||"spectrum");shelf("setBackground",u.background||"blur");shelf("setButtons",u.buttons||"auto");shelf("setPerformance",u.performance||"auto")}toast(r.later?"Settings restored. Art Studio and manual picks come back the next time Orbitals Game starts":"Settings restored");bump()}else if(r&&r.error)toast(r.error)}catch(e){toast(errMsg(e))}}
 async function report(){await save();toast("Bundling the log…");try{const r=await api.reportProblem();toast(r&&r.ok?"Saved to your Desktop: "+String(r.file||"").split(/[\\/]/).pop():"Couldn't create it"+(r&&r.error?": "+r.error:""))}catch(e){toast(errMsg(e))}}
 async function clearHistory(){try{const r=await api.clearHistory();toast(r&&r.ok===false?"Couldn't clear it":"Play history cleared");needRescan=true}catch(e){toast(errMsg(e))}}
 async function customize(id){await close(true);const S=window.Shelf;
   if(S&&S.openCustomize){let ok=false;try{ok=S.openCustomize(id)}catch{}if(ok===false){if(window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel();if(S.toast)S.toast("Customize opens from that console's shelf")}return}
   try{dispatchEvent(new KeyboardEvent("keydown",{key:"t",bubbles:true}))}catch{}}
 let readWhere=null,readOld=null,readCopy=null;
-// the full path shown under each folder row: the folder you picked (saved or not yet), else where Boxshelf keeps them
+// the full path shown under each folder row: the folder you picked (saved or not yet), else where Orbitals Game keeps them
 function readFolder(k){const v=gp("ui.readingLibrary");if(v)return String(v).replace(/[\\/]+$/,"")+"\\"+k;if(readWhere)return k==="Magazines"?readWhere.magazines:readWhere.guides;return info&&info.appRoot?info.appRoot+"\\"+k:k}
-// magazines left in an earlier Boxshelf folder (the owner moved his install): one row per folder, copy only
-function readingOldRows(){if(!readOld||!readOld.length)return [];return [H("From an earlier Boxshelf folder"),...readOld.slice(0,3).map(o=>A(`Bring them over from ${o.root}`,readCopy&&readCopy.root===o.root?(readCopy.total?`${readCopy.done} / ${readCopy.total} · Stop`:"Copying… · Stop"):"Copy",`${o.magazines.files} magazine file${o.magazines.files===1?"":"s"} and ${o.guides.files} guide file${o.guides.files===1?"":"s"} (${Math.round(o.bytes/1048576)} MB) are in that folder. They're copied into your current Magazines and Guides folders; the old ones stay where they are, and nothing you already have is overwritten.`,()=>readingImport(o),{keys:"old install move migrate copy previous bring over"}))]}
+// magazines left in an earlier Orbitals Game folder (the owner moved his install): one row per folder, copy only
+function readingOldRows(){if(!readOld||!readOld.length)return [];return [H("From an earlier Orbitals Game folder"),...readOld.slice(0,3).map(o=>A(`Bring them over from ${o.root}`,readCopy&&readCopy.root===o.root?(readCopy.total?`${readCopy.done} / ${readCopy.total} · Stop`:"Copying… · Stop"):"Copy",`${o.magazines.files} magazine file${o.magazines.files===1?"":"s"} and ${o.guides.files} guide file${o.guides.files===1?"":"s"} (${Math.round(o.bytes/1048576)} MB) are in that folder. They're copied into your current Magazines and Guides folders; the old ones stay where they are, and nothing you already have is overwritten.`,()=>readingImport(o),{keys:"old install move migrate copy previous bring over"}))]}
 // pressed again while it copies: stop (main finishes the file in hand; what was copied stays)
 async function readingImport(o){if(readCopy){if(readCopy.root===o.root&&api.readingImportStop&&!readCopy.stop){readCopy.stop=true;toast("Stopping the copy…");try{await api.readingImportStop()}catch{}}return}if(!api.readingImport)return;readCopy={root:o.root,done:0,total:0};bump();
   try{const r=await api.readingImport(o.root)||{};toast(`${r.cancelled?"Stopped · c":"C"}opied ${r.copied||0} file${r.copied===1?"":"s"}${r.skipped?`, ${r.skipped} already there`:""}${r.failed?`, ${r.failed} couldn't be copied`:""}`);try{readOld=await api.readingOld()}catch{}}
@@ -1463,7 +1463,7 @@ const addWin=()=>!window.bsPlatform||!bsPlatform.os||bsPlatform.os==="windows"||
 function pnLook(){if(ADD.pnFound===undefined&&api.playniteFind&&addWin()){ADD.pnFound=null;Promise.resolve(api.playniteFind()).then(f=>{ADD.pnFound=f||false;addReset()}).catch(()=>{ADD.pnFound=false;addReset()})}}
 const pnBtn=()=>ADD.pnFound?"Import…":ADD.pnFound===false?"Find…":"…";
 const pnSub=()=>ADD.pnFound?{text:"Found in "+folderName(ADD.pnFound.app)}:ADD.pnFound===false?{text:"Not found · choose its folder"}:{text:"Looking for Playnite…"};
-const PN_INFO="Brings your Playnite library over in one go: games you added there by hand, with their covers, onto the Custom shelf, and your emulated games' folders onto their console's shelf. Steam, Epic, GOG Galaxy and other store games are left out: Boxshelf reads those stores itself. Experimental: it couldn't be tried with every Playnite version, so tell us if something's missing.";
+const PN_INFO="Brings your Playnite library over in one go: games you added there by hand, with their covers, onto the Custom shelf, and your emulated games' folders onto their console's shelf. Steam, Epic, GOG Galaxy and other store games are left out: Orbitals Game reads those stores itself. Experimental: it couldn't be tried with every Playnite version, so tell us if something's missing.";
 async function pnRun(){if(ADD.pnFound)return addPlaynite();const p=await pick({kind:"folder",title:"Choose Playnite's folder (the one with Playnite.DesktopApp.exe)"}),d=typeof p==="string"?p:p&&p.path;if(d)return addPlaynite(d)}
 // a way in started from the Custom games page: the Add games page opens as soon as it's looking or has found something
 // (not while the file window is still up, and not at all when nothing was picked)
@@ -1484,7 +1484,7 @@ function addRows(){if(ADD.rows)return ADD.rows;const R=[],win=addWin();pnLook();
   if(ADD.pn){const P=ADD.pn,name=id=>((consoleList().find(c=>c.id===id)||{}).name||id);R.push(H("From Playnite",{em:()=>`${P.total} games in Playnite`}));
     R.push({t:"toggle",label:"PC games",info:"Games you added to Playnite by hand: each gets a case on the Custom shelf with its program, launch options and cover.",ns:true,nosave:true,get:()=>!!ADD.pnOn.pc,set:v=>{ADD.pnOn.pc=!!v;addReset()},sub:()=>({text:`${P.pc.length} game${P.pc.length===1?"":"s"}`})});
     for(const [sys,c] of Object.entries(P.consoles||{}))R.push({t:"toggle",label:`${name(sys)} games`,info:`Adds ${c.dirs.join(", ")} as ${name(sys)} games folders${c.emulatorDir?`, and Playnite's emulator if ${name(sys)} has none yet`:""}.`,ns:true,nosave:true,get:()=>!!ADD.pnOn[sys],set:v=>{ADD.pnOn[sys]=!!v},sub:()=>({text:`${c.count} game${c.count===1?"":"s"} · ${c.dirs.length} folder${c.dirs.length===1?"":"s"}`})});
-    const s=P.skipped||{},left=[s.store?`${s.store} store game${s.store===1?"":"s"} (Boxshelf reads those stores itself)`:"",s.hidden?`${s.hidden} hidden`:"",s.link?`${s.link} started by a link`:"",s.nothing?`${s.nothing} with nothing to start`:""].filter(Boolean);
+    const s=P.skipped||{},left=[s.store?`${s.store} store game${s.store===1?"":"s"} (Orbitals Game reads those stores itself)`:"",s.hidden?`${s.hidden} hidden`:"",s.link?`${s.link} started by a link`:"",s.nothing?`${s.nothing} with nothing to start`:""].filter(Boolean);
     if(left.length)R.push(infoRow("Left out","",{text:left.join(" · ")}));
     R.push(A("Import",()=>`Import`,"Adds what's ticked above. Remove what was imported (below) takes it all away again.",pnImport,{ns:true}));
     if(ADD.pnOn.pc&&P.pc.length){R.push(H("Its PC games"));P.pc.forEach(g=>R.push({t:"toggle",label:g.title,info:g.exe,ns:true,nosave:true,get:()=>ADD.pnPick.has(g.key),set:v=>{v?ADD.pnPick.add(g.key):ADD.pnPick.delete(g.key)},sub:()=>({text:g.there===false?"Its program isn't on this PC":g.exe.split(/[\\/]/).pop(),cls:g.there===false?"warn":""})}))}}
@@ -1497,9 +1497,9 @@ const wnFor=v=>{v=String(v||"").replace(/[-.]test\.?\d+$/i,"");return wnList().f
 function wnPlain(md){return String(md||"").split(/\r?\n/).map(l=>/^\s*[-*•]\s+(.+)$/.exec(l)).filter(Boolean).map(m=>m[1].replace(/\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/\*\*|__|`/g,"").replace(/<[^>]*>/g,"").trim()).filter(Boolean)}
 let wnRowsKept=null,wnSig="";
 function wnRows(){updBtn();const sig=(upd&&upd.latest||"")+"|"+(info.version||"");if(wnRowsKept&&wnSig===sig)return wnRowsKept;wnSig=sig;const R=[],android=window.bsPlatform&&bsPlatform.os==="android";
-  if(upd&&upd.newer&&upd.latest){R.push(H(`New: Boxshelf ${upd.latest}`,{em:()=>"not installed yet"}));
+  if(upd&&upd.newer&&upd.latest){R.push(H(`New: Orbitals Game ${upd.latest}`,{em:()=>"not installed yet"}));
     const items=wnPlain(upd.notes);items.slice(0,12).forEach(s=>R.push(infoRow(s.length>70?s.slice(0,67)+"…":s,"",{text:""},{info:s})));
-    R.push(A("Get Boxshelf "+upd.latest,()=>updCan()||(updSt&&updSt.state&&updSt.state!=="idle"&&updSt.state!=="error")?updBtn():"Download",updCan()?"Update now downloads it and restarts into it. Your settings, games and data folder stay as they are.":"Opens its download page. Unzip it over this folder: your settings are kept.",checkUpdates,{ns:true}))}
+    R.push(A("Get Orbitals Game "+upd.latest,()=>updCan()||(updSt&&updSt.state&&updSt.state!=="idle"&&updSt.state!=="error")?updBtn():"Download",updCan()?"Update now downloads it and restarts into it. Your settings, games and data folder stay as they are.":"Opens its download page. Unzip it over this folder: your settings are kept.",checkUpdates,{ns:true}))}
   /* (beta.14) one row per version, newest first (yours marked "This version", a test build counting as its release); each
      opens a page of its own: its headline, then its changes under Everywhere, this platform, then the other platforms */
   const cur=info.version||"",curBase=cur.replace(/[-.]test\.?\d+$/i,""),os=window.bsPlatform&&bsPlatform.os||"windows",mine=android?/^android|\bandroid\b/i:os==="linux"?/^linux|\blinux\b/i:/^windows/i; /* (beta.14: a "Windows and Linux" heading is Linux's too) */
@@ -1509,7 +1509,7 @@ function wnRows(){updBtn();const sig=(upd&&upd.latest||"")+"|"+(info.version||""
     const order=[...secs.filter(s=>!plat(s)),...secs.filter(s=>plat(s)&&mine.test(s.h)),...secs.filter(s=>!forMe(s))],rows=[];
     for(const s of order){rows.push(H(forMe(s)?s.h:s.h+" (not this device)"));for(const [h,more] of s.items)rows.push(infoRow(h,"",{text:""},{info:more||h}))}
     const n=secs.filter(forMe).reduce((a,s)=>a+s.items.length,0);
-    R.push(M(`Boxshelf ${v}`,"wn-"+v.replace(/[^\w]+/g,"-"),e.title,`${e.title}${e.date?" · "+e.date:""}. Select a change to read more about it.`,rows,
+    R.push(M(`Orbitals Game ${v}`,"wn-"+v.replace(/[^\w]+/g,"-"),e.title,`${e.title}${e.date?" · "+e.date:""}. Select a change to read more about it.`,rows,
       {keys:"version "+v,sub:()=>({text:[me?"This version":"",e.date||"",n?`${n} changes`:""].filter(Boolean).join(" · "),cls:me?"ok":""})}))}
   if(!R.length)R.push(infoRow("No notes yet","",{text:""}));
   return wnRowsKept=R}
@@ -1528,23 +1528,23 @@ async function clipGet(){if(CLIP.pct!=null)return;CLIP.pct=0;CLIP.err=false;bump
   toast(ok?"Console trailers are ready: rest on a console game to see its trailer":"Couldn't get the trailer helper. Check the internet connection and try again.")}
 function clipRows(){if(gp("ui.previews")==="off"||gp("ui.previewClips")===false||!clipOk())return [];const s=CLIP.s;
   if(!s.helper)return [A(CLIP.pct!=null?`Getting the trailer helper… ${CLIP.pct}%`:"Get the trailer helper (needed)",CLIP.pct!=null?"":"Get",
-    "Console trailers don't play until you get this. It's a free helper, yt-dlp (about 25 MB), that finds each trailer's video. It's fetched once from yt-dlp's own GitHub page, checked, and kept in Boxshelf's data folder; it updates itself when YouTube changes.",
+    "Console trailers don't play until you get this. It's a free helper, yt-dlp (about 25 MB), that finds each trailer's video. It's fetched once from yt-dlp's own GitHub page, checked, and kept in Orbitals Game's data folder; it updates itself when YouTube changes.",
     ()=>clipGet(),{ns:true,keys:"yt-dlp helper console trailers download",sub:()=>CLIP.err?{text:"Couldn't get it last time: try again",warn:true}:{text:"Not installed yet: console trailers are waiting for it",warn:true}})];
   return [A("Console trailer clips","Clear",`The trailer helper is ready. ${s.n?`${s.n} clip${s.n===1?"":"s"} kept (${mb(s.bytes||0)} MB).`:"No clips kept yet: rest on a console game."} Cleared clips are made again when you next rest on a game.`,
     async()=>{await api.clipClear();clipLoad(true);toast("Console trailer clips cleared")},{ns:true,keys:"console trailers clips clear",sub:()=>({text:s.n?`${s.n} clip${s.n===1?"":"s"} · ${mb(s.bytes||0)} MB`:"Ready"})})]}
-// (beta.8) Linux / Steam Deck: Add Boxshelf to Steam (main/steamdeck.js), so it starts from Steam and Game Mode and its
+// (beta.8) Linux / Steam Deck: Add Orbitals Game to Steam (main/steamdeck.js), so it starts from Steam and Game Mode and its
 // games get the controller as a gamepad. Shown where it can work: the AppImage, outside Game Mode (it's in Steam there)
 const DECK={d:null,loading:false,busy:false};
 function deckLoad(force){if(!api.deckInfo||DECK.loading||(DECK.d&&!force))return;DECK.loading=true;
   Promise.resolve(api.deckInfo()).then(d=>{DECK.d=d||{}}).catch(()=>{DECK.d={}}).finally(()=>{DECK.loading=false;bump()})}
 /* (beta.12) started from Steam (Game Mode, or Desktop Mode through Steam): which controller layout Steam should use for it */
-const deckPadTip=()=>infoRow("Steam's controller layout for Boxshelf","",{text:"Gamepad with mouse trackpad"},{info:"In Steam, Boxshelf's controller layout (the controller icon on its page, or the Steam button → Controller settings) should be \"Gamepad with mouse trackpad\": Boxshelf then sees a normal gamepad. Layouts that send keyboard keys or the mouse instead make the controller act oddly in the shelf and in your games.",keys:"steam input controller layout gamepad trackpad deck"});
+const deckPadTip=()=>infoRow("Steam's controller layout for Orbitals Game","",{text:"Gamepad with mouse trackpad"},{info:"In Steam, Orbitals Game's controller layout (the controller icon on its page, or the Steam button → Controller settings) should be \"Gamepad with mouse trackpad\": Orbitals Game then sees a normal gamepad. Layouts that send keyboard keys or the mouse instead make the controller act oddly in the shelf and in your games.",keys:"steam input controller layout gamepad trackpad deck"});
 function deckRows(){deckLoad();const d=DECK.d;if(!d)return [];if(d.gameMode||d.steam)return window.bsPlatform&&bsPlatform.os==="linux"?[deckPadTip()]:[];if(!d.canAdd)return [];
-  return [A(DECK.busy?"Adding Boxshelf to Steam…":"Add Boxshelf to Steam",DECK.busy?"":d.inSteam?"Update":"Add",
-    "Adds Boxshelf to Steam's Library as a non-Steam game, so you can start it from Steam and Game Mode. Started from Steam, the controller works as a gamepad in your games (outside Steam on a Steam Deck, B is the Esc key, and most emulators quit their game on it). Steam closes and opens again while it's added; its old list is backed up first.",
+  return [A(DECK.busy?"Adding Orbitals Game to Steam…":"Add Orbitals Game to Steam",DECK.busy?"":d.inSteam?"Update":"Add",
+    "Adds Orbitals Game to Steam's Library as a non-Steam game, so you can start it from Steam and Game Mode. Started from Steam, the controller works as a gamepad in your games (outside Steam on a Steam Deck, B is the Esc key, and most emulators quit their game on it). Steam closes and opens again while it's added; its old list is backed up first.",
     async()=>{if(DECK.busy)return;DECK.busy=true;bump();let r=null;try{r=await api.addToSteam(true)}catch{}DECK.busy=false;deckLoad(true);
-      const why={"no-steam":"Steam hasn't been set up here yet","not-appimage":"Boxshelf isn't running from its AppImage","steam-would-not-close":"Steam didn't close: close it yourself and try again","write-failed":"Steam's list couldn't be written"};
-      toast(r&&r.ok?"Boxshelf is in Steam: start it from your Library (Non-Steam), in Game Mode on a Steam Deck":"Couldn't add Boxshelf to Steam"+(r&&why[r.why]?": "+why[r.why]:""))},
+      const why={"no-steam":"Steam hasn't been set up here yet","not-appimage":"Orbitals Game isn't running from its AppImage","steam-would-not-close":"Steam didn't close: close it yourself and try again","write-failed":"Steam's list couldn't be written"};
+      toast(r&&r.ok?"Orbitals Game is in Steam: start it from your Library (Non-Steam), in Game Mode on a Steam Deck":"Couldn't add Orbitals Game to Steam"+(r&&why[r.why]?": "+why[r.why]:""))},
     {ns:true,keys:"steam deck game mode non-steam shortcut add to steam library controller",sub:()=>({text:d.inSteam?"In Steam already":d.deck?"Recommended on a Steam Deck":"Not in Steam yet"})})]}const PVS={c:null,loading:false,rows:null};
 function pvLoad(force){if(force){PVS.c=null;PVS.rows=null}if(PVS.c||PVS.loading||!api.previewCount)return;PVS.loading=true;
   Promise.resolve(api.previewCount()).then(c=>{PVS.c=c||{total:0,systems:[]}}).catch(()=>{PVS.c={total:0,systems:[]}}).finally(()=>{PVS.loading=false;PVS.rows=null;bump()})}
@@ -1585,7 +1585,7 @@ function esSub(id){const s=esS[id],st=s&&s.st;if(!st)return {text:"Checking…"}
   return st.done?{text:"✓ Set up"}:!st.ready?{text:st.pending?"Sets up after you play once":`Open ${st.name} once first`,cls:"warn"}:{text:"Not set up yet"}}
 function emuSetupRows(id){const s=esGet(id);if(s.rows)return s.rows;const st=s.st,R=[];
   if(!st)return [infoRow("Checking the emulator…","")]; // (not kept: replaced when the answer comes)
-  if(!st.supported){R.push(infoRow(st.none?"Choose this console's emulator first":"Boxshelf can't set this emulator up yet","",{text:st.why||"RetroArch, Dolphin, DuckStation, PCSX2 and PPSSPP for now."}));return s.rows=R}
+  if(!st.supported){R.push(infoRow(st.none?"Choose this console's emulator first":"Orbitals Game can't set this emulator up yet","",{text:st.why||"RetroArch, Dolphin, DuckStation, PCSX2 and PPSSPP for now."}));return s.rows=R}
   R.push(infoRow(!st.ready?`Open ${st.name} once first`:st.done?`${st.name} is set up`:st.used?`You've set ${st.name} up yourself`:`${st.name} isn't set up yet`,"",
     {text:!st.ready?(st.pending?"It's set up the next time you play.":`${st.name} makes its settings file the first time it runs; set it up after that.`)
       :st.done?`Since ${new Date(st.done.at).toLocaleDateString()}: ${st.done.groups.map(g=>ES_NAME[g]||g).join(", ")}.`
@@ -1608,7 +1608,7 @@ function emuSetupRows(id){const s=esGet(id);if(s.rows)return s.rows;const st=s.s
         toast(r&&r.ok?((r.applied||[]).length?`${st.name} set up: ${r.applied.map(g=>ES_NAME[g]||g).join(", ")}`:`${st.name} already matches`):`Couldn't set up ${st.name}: ${(r&&r.why)||"unknown problem"}`)}
       catch(e){toast(errMsg(e))}finally{s.busy=false;esReset(id);bump()}},{when:()=>!!st.ready,ns:true}),
     A("Show what will change","Show","Lists every setting it would write, file by file, before you set anything up.",async()=>{try{s.plan=await api.emuSetupPlan(id)}catch(e){toast(errMsg(e));return}s.rows=null;bump()},{when:()=>!!st.ready&&!s.plan,ns:true}),
-    A("Undo","Undo",`Puts ${st.name}'s settings back exactly as they were before Boxshelf set it up.`,()=>twice("esundo:"+id,async()=>{try{const r=await api.emuSetupUndo(id);toast(r&&r.restored&&r.restored.length?`${st.name}'s settings are back as they were`:"Nothing to undo")}catch(e){toast(errMsg(e))}esReset(id);bump()},"Press again to undo"),{when:()=>!!st.done,ns:true,ask:"esundo:"+id}));
+    A("Undo","Undo",`Puts ${st.name}'s settings back exactly as they were before Orbitals Game set it up.`,()=>twice("esundo:"+id,async()=>{try{const r=await api.emuSetupUndo(id);toast(r&&r.restored&&r.restored.length?`${st.name}'s settings are back as they were`:"Nothing to undo")}catch(e){toast(errMsg(e))}esReset(id);bump()},"Press again to undo"),{when:()=>!!st.done,ns:true,ask:"esundo:"+id}));
   // (beta.7) RetroArch's core for this console: there or not, Get it (it's also fetched by itself the first time you play)
   if(st.core)R.push(H("RetroArch core"),A(`${st.core.name} core`,st.core.installed?"":"Get it",
     st.core.installed?`RetroArch has the ${st.core.name} core it uses for this console.`:`Downloads the ${st.core.name} core from libretro, the same place RetroArch's Online Updater uses. It's also fetched by itself the first time you play.`,
@@ -1802,7 +1802,7 @@ const REGS=[["usa","USA"],["eur","Europe"],["jpn","Japan"]],REG_S={usa:"USA",eur
 const PRESETS=[["authentic","Authentic","Real scans of the original box and disc for every game"],["hd","Sharpest HD","The highest-resolution art for every game, clean and crisp"],["region","Region","Every game in one region's version"],["special","Special editions","Collector's and limited cases where a game had one, else authentic"],["sets","Complete sets","Front, back, spine and disc from one release, where a game has them"],["mix","Your mix","Choose a look per part below, or per game"]];
 const SREGS=[["usa","USA"],["eur","Europe"],["jpn","Japan"],["hd","HD"]],SET_I=()=>PRESETS.findIndex(p=>p[0]==="sets"); // the Complete sets card's choices
 const PP_LOOKS=["authentic","hd","region:usa","region:eur","region:jpn","special"];
-const SRC_N={made:"Boxshelf, from the cover",launchbox:"LaunchBox",libretro:"libretro",gametdb:"GameTDB",steam:"Steam",steamgriddb:"SteamGridDB",screenscraper:"ScreenScraper",current:"your current file",earlier:"an earlier pick"},KIND_N={scan:"scan",clean:"clean",hd:"HQ"};
+const SRC_N={made:"Orbitals Game, from the cover",launchbox:"LaunchBox",libretro:"libretro",gametdb:"GameTDB",steam:"Steam",steamgriddb:"SteamGridDB",screenscraper:"ScreenScraper",current:"your current file",earlier:"an earlier pick"},KIND_N={scan:"scan",clean:"clean",hd:"HQ"};
 const FILTERS=[["all","All"],["nocover","No cover"],["missing","Missing a part"],["low","Low-res"],["locked","Your picks"]];
 // (1.80) a part as a little picture of itself (cover, back, spine, disc or cartridge) with a mark for its state, so the grid
 // reads without letters or colour alone: ✓ have it · ! low-res · × missing · • your pick
@@ -1847,7 +1847,7 @@ function loadStudio(){if(!api.artStudio||sInfoBusy)return;sInfoBusy=true;
 // (beta.3) a first load always redraws (a quiet re-read started by a finished download used to leave "Loading…" up), gives
 // up after 20 s with a message, and an error is shown (it used to leave an empty grid); the page asks again 5 s later
 function loadGames(sys,quiet){let e=sGames[sys];if(e&&e.busy)return e.busy;if(!e)e=sGames[sys]={list:null};const first=!e.list;if(first)quiet=false;
-  const late=new Promise((_,no)=>setTimeout(()=>no(new Error("Boxshelf took too long to list them")),20000));
+  const late=new Promise((_,no)=>setTimeout(()=>no(new Error("Orbitals Game took too long to list them")),20000));
   e.busy=Promise.race([Promise.resolve(api.artGames({systemId:sys})),late]).then(l=>{e.list=Array.isArray(l)?l:[];e.err=null;e.errAt=0;e.stale=false;e.ver=(e.ver||0)+1}).catch(x=>{e.err=errMsg(x);e.errAt=Date.now();if(!first)e.list=e.list||[];else setTimeout(()=>{if(isOpen&&studio&&studio.sys===sys&&sGames[sys]===e&&!e.list)loadGames(sys)},5000)})
     // a quiet re-read (after a change, a finished job) patches what's on screen in place: the games grid swaps only the
     // tiles that changed (gamesFill) and the mix / pick views read the list live; nothing is rebuilt, nothing re-animates
@@ -2249,7 +2249,7 @@ const PK_MAN=PARTS.length,PK_LOCK=()=>PARTS.length+(api.manualStudio?1:0);
 const ACT_L={own:"My picture…",cut:"Cut from a full box…",undo:"Undo",retry:"Try again",index:"Get LaunchBox art",clearf:"Clear filters",undoset:"Undo set",sgdb:"Add SteamGridDB",sgdbfix:"Fix your SteamGridDB key",ss:"Connect ScreenScraper"};
 const ACT_S={own:"A picture of your own · copied, never moved",cut:"The box opened flat: back, spine and front",undo:"The picture before this one",retry:"Look for versions again",index:"Fronts, backs, full boxes, discs · one-time download, about 110 MB",clearf:"Show every version again",undoset:"All four parts as they were before the set",sgdb:"More front posters, many in HD · free key",sgdbfix:"The key wasn't accepted · no posters until it's fixed",ss:"Every part for most consoles · free account"};
 // (beta.9) an empty "add an account" slot on the Front: SteamGridDB posters show only with the player's own key (Windows only;
-// Android has its own studio). "" = nothing to suggest. ScreenScraper waits for Boxshelf's developer registration
+// Android has its own studio). "" = nothing to suggest. ScreenScraper waits for Orbitals Game's developer registration
 const ACCT_KEY_SVG='<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>';
 const sgAsk=()=>window.bsPlatform&&bsPlatform.os==="android"?"":!svcSet("steamgriddb")?"sgdb":svcState("steamgriddb").state==="fail"?"sgdbfix":"";
 /* (beta.12) ScreenScraper, like SteamGridDB: a card at the end of every part's row until an account is set up (its
@@ -2555,7 +2555,7 @@ function mgInput(a,rep){const st=studio,L=mgList(st),gg=L.length?gGeo():null;
   else if(a==="a"){if(g){studioOpen({v:"mpick",sys:st.sys,file:g.file,title:g.title});return}}
   else if(a==="y"){if(g){mgLock(st.sys,g.file,!g.locked);return}}
   render()}
-/* the console's choice: one card per option, A uses it (a background job re-picks what Boxshelf fetched itself) */
+/* the console's choice: one card per option, A uses it (a background job re-picks what Orbitals Game fetched itself) */
 function mprefBuild(st){const P=(mInfo&&mInfo.prefs)||[];if(st.i==null||st.zone==null){st.zone="pre";st.i=Math.max(0,P.findIndex(p=>p.id===((mCon(st.sys)||{}).pref||"best")))}
   E.bsa.innerHTML=`<div class="bsa-presets bsm-prefs">${P.map((p,j)=>`<div class="bsa-pre" data-j="${j}"><div class="use">IN USE</div><div class="im"><div class="bsm-flag">${esc(M_FLAG[p.id]||p.id)}</div></div><b>${esc(p.label)}</b><span>${esc(p.sub||"")}</span></div>`).join("")}</div>
     <p class="bsm-note">Automatic downloads follow this for every ${esc(mName(st.sys))} game that isn't locked. Changing it swaps the manual of every unlocked game for one that fits, your picks and PDFs of your own too (the old one is kept, and Undo or Earlier brings it back); locked games and built-in manuals stay as they are. No copy that fits: the best English one.</p>`;
@@ -2648,7 +2648,7 @@ function mpInput(a,rep){const st=studio,c=mCands[mk(st.sys,st.file)],L=msList(c)
 /* the header, the hints, input: the same frame as the art views */
 function msRender(st){const nm=mName(st.sys),c=mCon(st.sys),g=st.file?mgGame(st.sys,st.file):null,full=g?g.title:st.title||"",e=mGames[st.sys];
   const H0={mgames:[`Box art & manuals  ›  ${nm} manuals`,`${nm} manuals`,()=>{const L=e&&e.list||[],n=L.length||(c?c.total:0),have=e&&e.list?L.filter(x=>x.status!=="missing").length:c?c.have:0,lk=e&&e.list?L.filter(x=>x.locked).length:c?c.locked:0;return `${have} of ${n} game${n===1?"":"s"} have a manual · ${prefName(c&&c.pref)}${lk?` · ${lk} locked`:""}`}],
-    mpref:[`Box art & manuals  ›  ${nm} manuals  ›  Choice`,`Which manuals for ${nm}?`,()=>"One tap. Boxshelf's automatic downloads follow it, now and for new games."],
+    mpref:[`Box art & manuals  ›  ${nm} manuals  ›  Choice`,`Which manuals for ${nm}?`,()=>"One tap. Orbitals Game's automatic downloads follow it, now and for new games."],
     mpick:[`Box art & manuals  ›  ${nm}  ›  ${truncEnd(full,40)}  ›  Manual`,full,()=>{const cc=mCands[mk(st.sys,st.file)];return !cc||!cc.list?"Looking for every manual of this game…":cc.searching?"Every manual found for this game, side by side. Still looking online…":"A uses one as your pick and sets the old one aside (Undo brings it back)."}]}[st.v];
   if(E.crumb.textContent!==H0[0])E.crumb.textContent=H0[0];if(E.title.textContent!==H0[1])E.title.textContent=H0[1];const ld=H0[2]();if(E.lead.textContent!==ld)E.lead.textContent=ld;
   const sig=[st.v,st.sys,st.file||"",st.filter||"",e&&e.list?"L":"-",st.v==="mpref"&&mInfo?"P":"-"].join("|");
@@ -3101,7 +3101,7 @@ function padInput(a,rep){if(a==="p0")a=swapAB()?"b":"a";else if(a==="p1")a=swapA
   if(device!=="pad"){device="pad";oskSig="";if(focus==="edit"&&edit){const r=edit.row,v=(E.list.querySelector(".bss-edit")||{}).value;edit.value=v!=null?v:edit.value;focus="page";openOsk("edit")}}
   try{if(window.Shelf&&Shelf._wake)Shelf._wake()}catch{}input(a,rep)}
 
-// Built and drawn once, invisibly, while Boxshelf is idle after starting: the first real open then has nothing left to
+// Built and drawn once, invisibly, while Orbitals Game is idle after starting: the first real open then has nothing left to
 // prepare (building the page and drawing it the first time landed on the fade's first frame, a small hitch)
 let warmed=false;
 function prewarm(inf){if(warmed||isOpen||!inf||!inf.config)return;warmed=true;

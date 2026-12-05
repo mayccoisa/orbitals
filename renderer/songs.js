@@ -1,5 +1,5 @@
 /* Songs for the Melody sound. Every move along the shelf plays the next note of the current song, so a song is just
-   its tune (one note per step) plus the chord under each bar. The built-in set is original, written for Boxshelf in the
+   its tune (one note per step) plus the chord under each bar. The built-in set is original, written for Orbitals Game in the
    style of old console soundtracks. MIDI files in the Songs folder are read here too: the busiest melodic part becomes
    the tune and the bass under it becomes the chords. */
 window.Songs = (() => {

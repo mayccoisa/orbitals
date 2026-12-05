@@ -1,4 +1,4 @@
-// (beta.12, Linux Game Mode) Boxshelf's own file and folder browser. In Steam's Game Mode the desktop's file dialog can't be
+// (beta.12, Linux Game Mode) Orbitals Game's own file and folder browser. In Steam's Game Mode the desktop's file dialog can't be
 // used with a controller (and may not appear at all), so main.js (openDialog) sends 'pick:open' and this answers with the
 // chosen path, or nothing when cancelled. Controller, keyboard, mouse and touch:
 //   up / down (d-pad, stick, arrows) move · A / Enter opens a folder or picks a file · B / Backspace goes up a folder

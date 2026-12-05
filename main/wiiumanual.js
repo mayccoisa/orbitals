@@ -286,7 +286,7 @@ async function collect(games, opts = {}) {
       // already has one (or the user picked one). A .bfma kept from before is only a copy of the game's own manual (up to
       // 27 MB): a tiny marker remembers that the pages were made here, and the copy goes
       if (ls.names(artDir).some(f => { const l = f.toLowerCase(); return l.startsWith(pre) && /\.(jpe?g|png|webp)$/.test(l); })) { if (fs.existsSync(cache)) { try { fs.writeFileSync(mark, VERSION); fs.unlinkSync(cache); } catch {} } continue; }
-      // a manual that couldn't be converted isn't retried on every launch (only after a Boxshelf update)
+      // a manual that couldn't be converted isn't retried on every launch (only after an Orbitals Game update)
       try { if (fs.readFileSync(failed, 'utf8') === VERSION) { try { fs.unlinkSync(cache); } catch {} continue; } } catch {} // not retried: the copy isn't needed (it's read from the game again after an update)
       let buf = null; try { buf = fs.readFileSync(cache); } catch {}
       if (!buf) { buf = readBfma(g); if (!buf) { if (/\.(wua|rpx)$/i.test(g.file)) { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(failed, VERSION); } catch {} } continue; } /* no e-manual in this game: don't re-read the .wua every launch */ try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(cache + '.part', buf); fs.renameSync(cache + '.part', cache); } catch {} }

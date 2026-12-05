@@ -1,11 +1,11 @@
 // (beta.12) Seamless play (Windows): starting and closing any game feels like a console. This module holds what main.js
 // needs for it, so main.js only has small hooks:
 //   - Steam and store games (Epic, Ubisoft Connect, the EA app, Xbox) are watched (main/gamewatch.js) and get what a game
-//     Boxshelf starts itself gets: the loading cover until the game's window shows, the Home menu, playtime, the quit
+//     Orbitals Game starts itself gets: the loading cover until the game's window shows, the Home menu, playtime, the quit
 //     cover and the return to the shelf (launchWatched).
 //   - Screen mode (Settings → Display → Screen & TV): Full screen (today's behaviour) or Window (the taskbar is never
 //     hidden; the window's place and size are remembered). F11 switches and the choice is kept.
-//   - Home menu → Go to desktop (Boxshelf minimised; Guide or the taskbar brings it back).
+//   - Home menu → Go to desktop (Orbitals Game minimised; Guide or the taskbar brings it back).
 //   - A launch timeline in the log for each launch (cover up, process, window, cover down, game ended, shelf back).
 // Settings → Display → Seamless play (cfg.ui.seamless, on by default) off: none of this, exactly the earlier behaviour.
 'use strict';
@@ -66,11 +66,11 @@ function shelfActionsFor(u, platform, base) { const b = (base || ['shelfhome', '
 const shelfActions = base => shelfActionsFor(ui(), ctx.platform || process.platform, base);
 function goToDesktop(win) {
   if (!on() || !win || win.isDestroyed()) return false;
-  fromDesktop = true; ctx.log('Home menu: Go to desktop (Boxshelf minimised, the taskbar back)');
+  fromDesktop = true; ctx.log('Home menu: Go to desktop (Orbitals Game minimised, the taskbar back)');
   try { win.minimize(); } catch {}
   return true;
 }
-// Guide pressed while Boxshelf sits minimised after Go to desktop: true = bring it back (the caller does)
+// Guide pressed while Orbitals Game sits minimised after Go to desktop: true = bring it back (the caller does)
 function backFromDesktop(win) { if (!fromDesktop) return false; fromDesktop = false; try { return !!win && !win.isDestroyed() && win.isMinimized(); } catch { return false; } }
 
 // ---------- the launch timeline ----------

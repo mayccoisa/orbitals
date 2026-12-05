@@ -266,7 +266,7 @@ async function downloadOne(id, kind, opts, onProgress, signal) {
   if (meta.is_dark || String(meta.metadata['access-restricted-item']) === 'true') throw new Error('This one is borrow-only on the Internet Archive, so it can\'t be downloaded.');
   const had = ownedPath(id); if (had && !opts.again) return { file: had, existed: true };
   const p = plan(meta);
-  if (!p) throw new Error('This item has no PDF or page scans Boxshelf can use. Press View to see what it has.');
+  if (!p) throw new Error('This item has no PDF or page scans Orbitals Game can use. Press View to see what it has.');
   const title = opts.title || (Array.isArray(meta.metadata.title) ? meta.metadata.title[0] : meta.metadata.title) || id;
   const dir = path.join(library.folder(kind), opts.series ? safeName(opts.series) : '');
   fs.mkdirSync(dir, { recursive: true });

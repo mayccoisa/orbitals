@@ -1,5 +1,5 @@
 // (beta.14) "Updates keep your setup": Update now / Restart to update (main/updater.js), the safety copy before every
-// update and its Undo, "Bring my setup over" for a fresh Boxshelf folder, and the extra parts of Back up / Restore
+// update and its Undo, "Bring my setup over" for a fresh Orbitals Game folder, and the extra parts of Back up / Restore
 // settings (main/keepsetup.js). main.js calls init() once, early() at the very start of startUp() (before anything reads
 // the data folder), and backupExtra / withKeys / restoreExtra from its backup handlers.
 // The screen: update:* and keep:* rows in Settings → System, the update card (app.js), the first-run card (setup.js).
@@ -12,20 +12,20 @@ const log = (...a) => { try { D.log(...a); } catch {} };
 const dataDir = () => D.app.getPath('userData');
 const env = () => D.env || process.env;
 const regFile = () => keep.registryFile(D.app.getPath('appData'));
-// where an earlier Boxshelf folder usually is: beside this one (or this one's zip folder, Boxshelf-<version>-windows\Boxshelf),
+// where an earlier Orbitals Game folder usually is: beside this one (or this one's zip folder, Boxshelf-<version>-windows\Boxshelf),
 // Downloads, Desktop, Documents
 function nearRoots() { const up = path.dirname(D.appRoot()), up2 = path.dirname(up), L = [up]; if (up2 !== up) L.push(up2); for (const k of ['downloads', 'desktop', 'documents']) { try { L.push(D.app.getPath(k)); } catch {} } return L; }
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const send = (ch, x) => { try { D.send(ch, x); } catch {} };
-// a Steam Deck's Game Mode: Steam starts Boxshelf, so a Boxshelf the helper started wouldn't be Steam's; you start it again
+// a Steam Deck's Game Mode: Steam starts Orbitals Game, so an Orbitals Game the helper started wouldn't be Steam's; you start it again
 const gameMode = () => { const e = env(); return process.platform === 'linux' && !!(e.SteamGamepadUI || e.GAMESCOPE_WAYLAND_DISPLAY || e.XDG_CURRENT_DESKTOP === 'gamescope'); };
 function writable(dir) { const f = path.join(dir, `.boxshelf-write-test-${process.pid}`); try { fs.writeFileSync(f, ''); fs.unlinkSync(f); return true; } catch { return false; } }
 const WHY = {
-  dev: 'Update now works in the downloaded Boxshelf. Get the new one from its page instead.',
-  'not-portable': 'This Boxshelf isn\'t the downloaded one, so it can\'t update itself. Get the new one from its page instead.',
-  'not-appimage': 'Update now works when Boxshelf runs from its AppImage. Get the new one from its page instead.',
+  dev: 'Update now works in the downloaded Orbitals Game. Get the new one from its page instead.',
+  'not-portable': 'This Orbitals Game isn\'t the downloaded one, so it can\'t update itself. Get the new one from its page instead.',
+  'not-appimage': 'Update now works when Orbitals Game runs from its AppImage. Get the new one from its page instead.',
   arch: 'There\'s no AppImage for this kind of computer yet.',
-  'read-only': 'Boxshelf can\'t write to its own folder, so it can\'t update itself. Get the new one from its page instead.',
+  'read-only': 'Orbitals Game can\'t write to its own folder, so it can\'t update itself. Get the new one from its page instead.',
   platform: 'Update now isn\'t on this device.'
 };
 let supMemo = null, supAt = 0;
@@ -58,7 +58,7 @@ async function start() {
   if (!r || r.error) return set({ state: 'error', error: 'Couldn\'t reach the beta page. Try again later.' });
   if (!r.newer) return set({ state: 'idle' });
   let asset = null; for (const rel of D.updates.releases(r.latest)) { asset = updater.pickAsset(rel, { repos: D.updates.REPOS }); if (asset) break; }
-  if (!asset) return set({ state: 'error', version: r.latest, error: `Boxshelf ${r.latest} has no download for this computer yet. Try again later, or get it from its page.` });
+  if (!asset) return set({ state: 'error', version: r.latest, error: `Orbitals Game ${r.latest} has no download for this computer yet. Try again later, or get it from its page.` });
   ctrl = new AbortController(); const signal = ctrl.signal, v = asset.version;
   set({ state: 'downloading', version: v, pct: 0 });
   log('Update now:', asset.name, `(${(asset.size / 1048576).toFixed(1)} MB${asset.sha256 ? ', SHA-256 from GitHub' : asset.sumsUrl ? ', SHA256SUMS' : ', size check only'})`);
@@ -100,7 +100,7 @@ function cancel() { if (ctrl) ctrl.abort(); return view(); }
 function helperPaths() { return { resultFile: path.join(updateDir(), 'result.json'), logFile: path.join(updateDir(), 'helper.log') }; }
 function launchHelper(script) { fs.mkdirSync(updateDir(), { recursive: true }); return updater.launch(script, { tempDir: D.app.getPath('temp'), env: env() }); }
 function install() {
-  if (D.isGameRunning()) throw new Error('Close your game first: Boxshelf never updates during a game.');
+  if (D.isGameRunning()) throw new Error('Close your game first: Orbitals Game never updates during a game.');
   if (st.state !== 'ready' || !staged) throw new Error('The update isn\'t downloaded yet.');
   const s = support(); if (!s.ok) throw new Error(WHY[s.why]);
   try { D.flushConfig(); } catch {}
@@ -136,14 +136,14 @@ function early() {
   const dd = dataDir(), app = D.appRoot(), notices = [];
   try {
     const p = keep.applyPending({ dataDir: dd, appRoot: app, log });
-    if (p && p.kind === 'bring') notices.push(`Your setup from Boxshelf ${p.from || 'your other folder'} is here.`);
-    else if (p && p.kind === 'undo') notices.push(`Your settings from before the update (Boxshelf ${p.from}) are back.`);
+    if (p && p.kind === 'bring') notices.push(`Your setup from Orbitals Game ${p.from || 'your other folder'} is here.`);
+    else if (p && p.kind === 'undo') notices.push(`Your settings from before the update (Orbitals Game ${p.from}) are back.`);
     else if (p && p.kind === 'restore') notices.push('The rest of your backup is in: Art Studio and manual picks, sound and theme choices.');
   } catch (e) { log('Waiting change:', e.message); }
   try {
     const rf = path.join(dd, 'update', 'result.json'), r = readJson(rf);
     if (r) { fs.rmSync(rf, { force: true });
-      if (r.kind === 'update') { if (r.ok) log('Updated from', r.from, 'to', r.to); else { log('The update to', r.to, 'failed:', r.error); notices.push(`The update to Boxshelf ${r.to} didn't finish, so you're still on ${D.version}. Nothing else changed.${r.error ? ' (' + String(r.error).slice(0, 160) + ')' : ''}`); } }
+      if (r.kind === 'update') { if (r.ok) log('Updated from', r.from, 'to', r.to); else { log('The update to', r.to, 'failed:', r.error); notices.push(`The update to Orbitals Game ${r.to} didn't finish, so you're still on ${D.version}. Nothing else changed.${r.error ? ' (' + String(r.error).slice(0, 160) + ')' : ''}`); } }
       else if (!r.ok) { log('Restart helper failed:', r.error); notices.push('Your keys and passwords couldn\'t be brought over. Enter them again in Settings → Accounts & services.'); } }
     // nothing downloaded survives a restart (it's fetched again when asked)
     let ents = []; try { ents = fs.readdirSync(path.join(dd, 'update'), { withFileTypes: true }); } catch {}
@@ -192,24 +192,24 @@ function init(deps) {
     try { D.flushConfig(); } catch {}
     const r = keep.stageUndo({ dataDir: dataDir() }); log('Undo the update\'s settings changes:', r.n, 'file(s) from', r.version); restart(); return { ok: true, version: r.version };
   });
-  // Bring my setup over: only for a Boxshelf whose setup isn't done, and only a folder found here or chosen in the system's
-  // folder picker (never a path from the screen). installs.json first, then (a Boxshelf from before it) the folders nearby
+  // Bring my setup over: only for an Orbitals Game whose setup isn't done, and only a folder found here or chosen in the system's
+  // folder picker (never a path from the screen). installs.json first, then (an Orbitals Game from before it) the folders nearby
   const shown = x => (x ? { version: x.version, dataDir: x.dataDir, lastRun: x.lastRun } : null);
   h('bring:find', () => {
     const c = D.getCfg(); if (!c || c.setupDone) return null;
     if (fs.existsSync(path.join(dataDir(), 'bring-skipped'))) return null;
     found = keep.findOther(regFile(), { dataDir: dataDir() });
-    if (!found) { try { found = keep.findNearby({ dataDir: dataDir(), roots: nearRoots() }); if (found) log('Bring my setup over: found an earlier Boxshelf beside this one or in a usual folder'); } catch (e) { log('Looking for an earlier Boxshelf:', e.message); } }
+    if (!found) { try { found = keep.findNearby({ dataDir: dataDir(), roots: nearRoots() }); if (found) log('Bring my setup over: found an earlier Orbitals Game beside this one or in a usual folder'); } catch (e) { log('Looking for an earlier Orbitals Game:', e.message); } }
     return shown(found);
   });
   h('bring:choose', async () => {
     const c = D.getCfg(); if (!c || c.setupDone) return null;
     if (bringBusy || !D.pickFolder) return null;
-    const dir = await D.pickFolder('Choose your old Boxshelf folder');
+    const dir = await D.pickFolder('Choose your old Orbitals Game folder');
     if (!dir) return null;
     const x = keep.setupAt(dir);
-    if (!x) throw new Error('That folder has no finished Boxshelf setup. Choose the folder your old Boxshelf ran from (it has a "data" folder in it).');
-    if (keep.samePath(x.dataDir, dataDir())) throw new Error('That\'s this Boxshelf\'s own folder. Choose the old one.');
+    if (!x) throw new Error('That folder has no finished Orbitals Game setup. Choose the folder your old Orbitals Game ran from (it has a "data" folder in it).');
+    if (keep.samePath(x.dataDir, dataDir())) throw new Error('That\'s this Orbitals Game\'s own folder. Choose the old one.');
     found = x; log('Bring my setup over: a folder was chosen'); return shown(found);
   });
   h('bring:size', async () => (found ? keep.extrasSize({ from: found, to: { dataDir: dataDir(), appRoot: D.appRoot() } }) : 0));

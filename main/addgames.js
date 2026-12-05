@@ -6,8 +6,8 @@
 //     holding Playnite.DesktopApp.exe and library\). read() copies the library's database files to a temp folder (Playnite
 //     may be running, and its files are never touched) and reads the copies with Playnite's own LiteDB.dll through
 //     PowerShell (paths passed in the environment, never spliced into the script); plan() turns the games into what
-//     Boxshelf adds: PC games (a program to start) for the Custom shelf, emulated games as games folders for their
-//     console, with counts of what's left out (store games Boxshelf reads itself, hidden ones, ones started by a link).
+//     Orbitals Game adds: PC games (a program to start) for the Custom shelf, emulated games as games folders for their
+//     console, with counts of what's left out (store games Orbitals Game reads itself, hidden ones, ones started by a link).
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -99,7 +99,7 @@ function read(found) {
     });
   });
 }
-// Playnite's platform ids (SpecificationId) to Boxshelf's consoles; a platform without one is matched by its name
+// Playnite's platform ids (SpecificationId) to Orbitals Game's consoles; a platform without one is matched by its name
 const SPEC = { nintendo_gamecube: 'gc', nintendo_wii: 'wii', nintendo_wiiu: 'wiiu', nintendo_switch: 'sw', sony_psp: 'psp', sony_playstation: 'psx', sony_playstation2: 'ps2', sony_playstation3: 'ps3', sony_playstation4: 'ps4', sony_playstation5: 'ps5',
   xbox360: 'x360', xbox: 'xbox', nintendo_3ds: 'n3ds', nintendo_nes: 'nes', nintendo_super_nes: 'snes', nintendo_64: 'n64', nintendo_gameboy: 'gb', nintendo_gameboycolor: 'gbc', nintendo_gameboyadvance: 'gba', nintendo_ds: 'nds',
   sega_genesis: 'megadrive', sega_mastersystem: 'mastersystem', sega_gamegear: 'gamegear', sega_dreamcast: 'dreamcast', sega_saturn: 'saturn', nec_turbografx_16: 'pcengine', nec_pcengine: 'pcengine', snk_neogeo_aes: 'neogeo', snk_neogeo: 'neogeo',
@@ -129,7 +129,7 @@ function plan(lib, found) {
       continue;
     }
     if (file && file.Path) {
-      if (store) { out.skipped.store++; continue; } // (Steam, GOG Galaxy, Epic…: Boxshelf reads those stores itself)
+      if (store) { out.skipped.store++; continue; } // (Steam, GOG Galaxy, Epic…: Orbitals Game reads those stores itself)
       const exe = vars(file.Path, g), abs = path.win32.isAbsolute(exe) ? exe : path.win32.join(g.InstallDirectory || '', exe);
       out.pc.push({ key: String(g.Id || g._id || g.Name), title: String(g.Name).slice(0, 120), exe: abs, args: vars(file.Arguments, g).slice(0, 1000), cover: media(g.CoverImage), bg: media(g.BackgroundImage), favorite: !!g.Favorite, there: isFile(abs) });
       continue;

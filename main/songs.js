@@ -1,4 +1,4 @@
-// Your own songs for the Melody sound: MIDI files in <Boxshelf folder>\Songs\ (sub-folders too).
+// Your own songs for the Melody sound: MIDI files in <Orbitals Game folder>\Songs\ (sub-folders too).
 // The renderer reads each file's notes itself; this side only lists the folder and hands over the bytes.
 const path = require('path');
 const fs = require('fs');

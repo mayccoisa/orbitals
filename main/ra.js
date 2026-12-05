@@ -28,7 +28,7 @@ function getJson(u) {
     const req = https.get(u, { headers: { 'User-Agent': UA } }, res => {
       if (res.statusCode === 429) { res.resume(); return reject(new Error('RetroAchievements is busy (too many requests). Try again in a minute.')); }
       if (res.statusCode !== 200) { res.resume(); return reject(new Error(res.statusCode === 401 || res.statusCode === 403 ? 'RetroAchievements didn\'t accept your web API key. Check it in Settings → Accounts.' : `RetroAchievements didn't answer (HTTP ${res.statusCode}). Try again in a moment.`)); } // never the URL: it carries the API key
-      let b = ''; res.setEncoding('utf8'); res.on('data', c => b += c); res.on('end', () => { try { resolve(JSON.parse(b)); } catch { reject(new Error('RetroAchievements sent an answer Boxshelf couldn\'t read. Try again in a moment.')); } }); /* a maintenance or proxy page in HTML, not "Unexpected token <" */ res.on('error', reject);
+      let b = ''; res.setEncoding('utf8'); res.on('data', c => b += c); res.on('end', () => { try { resolve(JSON.parse(b)); } catch { reject(new Error('RetroAchievements sent an answer Orbitals Game couldn\'t read. Try again in a moment.')); } }); /* a maintenance or proxy page in HTML, not "Unexpected token <" */ res.on('error', reject);
     });
     req.on('error', reject); req.setTimeout(20000, () => req.destroy(new Error('timed out')));
   });

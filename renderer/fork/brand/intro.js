@@ -270,4 +270,6 @@
   }
 
   window.ORBITALS_INTRO = Object.freeze({ start, maxMs: MAX_MS, safetyMs: SAFETY_MS });
+  // Marca o boot do Orbitals antes do <body>: o brand.css esconde a cópia estática do splash do upstream até start()
+  try { document.documentElement.classList.add('orbitals-boot'); } catch (e) { /* sem DOM (teste) */ }
 })();

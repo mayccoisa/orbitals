@@ -1,4 +1,4 @@
-// (beta.7) "Set up for me": Boxshelf sets an emulator up the way the shelf expects, one switch per kind of change.
+// (beta.7) "Set up for me": Orbitals Game sets an emulator up the way the shelf expects, one switch per kind of change.
 //   controller  the first pad mapped (only when the emulator is still on keyboard-only controls: a mapping you made is kept)
 //   hotkeys     save / load / pause / screenshot on the keys the Home menu presses (main/homemenu.js HOTKEYS)
 //   bios        one shared BIOS folder (Boxshelf\BIOS), only when the emulator's own BIOS folder has nothing in it
@@ -61,7 +61,7 @@ function duckIni(exe) { const dir = path.dirname(exe); return firstFile([...(isF
 function pcsx2Ini(exe) { return firstFile(emucfg.pcsx2Inis(exe)); }
 function ppssppIni(exe) { const dir = path.dirname(exe); return firstFile([path.join(dir, 'memstick', 'PSP', 'SYSTEM', 'ppsspp.ini'), ...emucfg.docsDirs().map(d => path.join(d, 'PPSSPP', 'PSP', 'SYSTEM', 'ppsspp.ini'))]); }
 // The settings file this emulator has (null: it hasn't been opened yet, so there's nothing to set up; RetroArch is the
-// exception, it reads a file Boxshelf starts for it)
+// exception, it reads a file Orbitals Game starts for it)
 function mainFile(kind, exe) {
   if (kind === 'retroarch') return raCfg(exe);
   if (kind === 'dolphin') { const d = dolphinDir(exe); return d ? path.join(d, 'Config', 'Dolphin.ini') : null; }
@@ -235,7 +235,7 @@ function plan(kind, exe, opts = {}) {
     add('graphics', f, 'ini', 'EmuCore/GS', { upscale_multiplier: RES.pcsx2[preset] });  } else if (kind === 'ppsspp') {
     const f = ppssppIni(exe); if (!f) return { ok: false, why: 'open PPSSPP once first', changes: [] };
     add('graphics', f, 'ini', 'Graphics', { InternalResolution: RES.ppsspp[preset] });
-  } else return { ok: false, why: 'not one Boxshelf can set up yet', changes: [] };
+  } else return { ok: false, why: 'not one Orbitals Game can set up yet', changes: [] };
   // (beta.14) Picture: the choices in Settings (opts.shape / sharp / crt); anything this emulator hasn't got is listed as skipped
   const pic = pictureOf(kind, exe);
   for (const k of ['shape', 'wide', 'sharp', 'crt']) if (pic.why[k]) skipped.push({ group: 'picture', what: PIC_WHAT[k], why: pic.why[k] });
@@ -261,8 +261,8 @@ function setCfg(f, want) {
   const tmp = f + '.tmp'; try { fs.writeFileSync(tmp, lines.join(nl) + nl); fs.renameSync(tmp, f); } catch (e) { try { fs.unlinkSync(tmp); } catch {} throw e; }
   return true;
 }
-// (beta.14) RetroArch's global shader preset: a small file Boxshelf starts (one `#reference "path"` line). Only made when it
-// isn't there, never written over (Undo takes it away again while it's still Boxshelf's)
+// (beta.14) RetroArch's global shader preset: a small file Orbitals Game starts (one `#reference "path"` line). Only made when it
+// isn't there, never written over (Undo takes it away again while it's still Orbitals Game's)
 function setPreset(f, want) {
   const ref = want['#reference']; if (ref == null || fs.existsSync(f)) return false;
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -278,7 +278,7 @@ const keyOf = (kind, exe) => kind + '|' + path.resolve(exe).toLowerCase();
 
 // Applies the switched-on groups. on: { controller: true, ... } (missing = the default). Returns { ok, applied, skipped, files }.
 function apply(exe, on = {}, opts = {}) {
-  const kind = kindOf(exe); if (!kind) return { ok: false, why: 'not one Boxshelf can set up yet' };
+  const kind = kindOf(exe); if (!kind) return { ok: false, why: 'not one Orbitals Game can set up yet' };
   if (!isFile(exe)) return { ok: false, why: 'the emulator isn\'t there any more' };
   const p = plan(kind, exe, opts); if (!p.ok) return p;
   const want = g => on[g] !== undefined ? !!on[g] : DEFAULT_ON[g];
@@ -286,7 +286,7 @@ function apply(exe, on = {}, opts = {}) {
   if (opts.biosDir !== '' && use.some(c => c.group === 'bios')) { try { fs.mkdirSync(opts.biosDir || sharedBiosDir(), { recursive: true }); } catch {} }
   const byFile = new Map(); for (const c of use) { const k = c.file + '\0' + (c.section || ''); if (!byFile.has(k)) byFile.set(k, { file: c.file, fmt: c.fmt, section: c.section, want: {} }); byFile.get(k).want[c.key] = c.value; }
   const m = manifest(), key = keyOf(kind, exe), rec = m[key] || { kind, exe, files: [], created: [], groups: [] };
-  // (beta.12) each key's value before Boxshelf first changed it (null: it wasn't there), so Undo puts back just those keys
+  // (beta.12) each key's value before Orbitals Game first changed it (null: it wasn't there), so Undo puts back just those keys
   // and leaves everything the user (or the emulator) changed since alone
   // A file setup touches first is also copied as it is now (<file>.boxshelf-setup) and the text setup leaves in it is
   // fingerprinted (hash): if it's still that text at Undo, the copy goes back exactly (or a file setup started goes)
@@ -329,7 +329,7 @@ function undo(exe) {
         if (same && rec.created.includes(f)) { fs.unlinkSync(f); restored.push(f); }
         else if (same && isFile(snap)) { const tmp = f + '.tmp'; fs.copyFileSync(snap, tmp); fs.renameSync(tmp, f); restored.push(f); }
         else { // changed since the setup (the emulator saved its settings into it): only setup's own keys go back
-          // (a shader preset Boxshelf started that's different now was saved over by you in RetroArch: it's yours, so it stays)
+          // (a shader preset Orbitals Game started that's different now was saved over by you in RetroArch: it's yours, so it stays)
           for (const e of Object.values(rec.prev)) if (e.file === f && e.fmt !== 'preset') { const ch = e.fmt === 'cfg' ? setCfg(f, e.keys) : emucfg.setIni(f, e.section, e.keys, EMU_NAME[kind] + ' setup undo:'); if (ch && !restored.includes(f)) restored.push(f); }
           if (isFile(f)) kept.push(f); }
         try { fs.unlinkSync(snap); } catch {}

@@ -3,7 +3,7 @@
 // dev_hdd0\home\<user>\trophy\<NP communication id>\ beside the program: TROP.SFM (the list: names, details, grades;
 // TROP_xx.SFM in other languages), TROPUSR.DAT (which ones are earned, and when) and TROPnnn.PNG (each trophy's picture).
 // A game finds its folder by its own TROPDIR (<game>\PS3_GAME\TROPDIR\<id>\, or <title id>\TROPDIR\ for a digital one);
-// an .iso, whose files can't be read, by the game's name. Boxshelf only reads. Also: RPCS3's own trophy pop-up
+// an .iso, whose files can't be read, by the game's name. Orbitals Game only reads. Also: RPCS3's own trophy pop-up
 // (config\config.yml → Miscellaneous → "Show trophy popups", on unless switched off) and a switch for it.
 const fs = require('fs');
 const fsp = fs.promises;

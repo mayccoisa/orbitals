@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 
-// HyperSpin's usual system names for Boxshelf's consoles (then matched against RocketLauncher's own folder names, which
+// HyperSpin's usual system names for Orbitals Game's consoles (then matched against RocketLauncher's own folder names, which
 // win: a setup can name a system its own way). Several names: the first is the usual one.
 const NAMES = {
   nes: ['Nintendo Entertainment System'], snes: ['Super Nintendo Entertainment System'], n64: ['Nintendo 64'],
@@ -74,7 +74,7 @@ const usualName = consoleId => (NAMES[consoleId] || [''])[0];
 
 // -s system, -r the game: its name without the extension when it sits in one of the system's ROM folders (what
 // RocketLauncher's 7z extraction and MultiGame need), else its full path (RocketLauncher takes that too); -p the front
-// end's plugin when one is set. Never -f: RocketLauncher would hide, move or restore that window (Boxshelf's)
+// end's plugin when one is set. Never -f: RocketLauncher would hide, move or restore that window (Orbitals Game's)
 function argsFor({ system, file, list, plugin }) {
   const sys = (list || []).find(s => key(s.name) === key(system));
   const dir = path.resolve(path.dirname(String(file))).toLowerCase();

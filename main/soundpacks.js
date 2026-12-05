@@ -1,5 +1,5 @@
 // Sound packs, real instruments and Your music (Settings > Sound).
-// - A pack is a folder <Boxshelf data>/sounds/<id>/ holding the sound files and a pack.json:
+// - A pack is a folder <Orbitals Game data>/sounds/<id>/ holding the sound files and a pack.json:
 //   { name, matches: { move, open, back, play, problem, music }, where: 'all' | [console ids], files, unsupported, kenney }
 //   Packs come in as a ZIP, a folder or loose files. Files are matched to moments by name (matchName), and any match can
 //   be changed by hand later. Only WAV, OGG, MP3 and FLAC are copied; anything else is listed as unsupported.
@@ -11,7 +11,7 @@
 //   the Downloads folder is watched for its ZIP (as modelfind.js does for models), which is then imported as a pack.
 // - Real instruments: a few notes per instrument from VSCO 2 Community Edition (CC0, its GitHub repository, pinned to
 //   one commit), fetched with ranged requests (only the first seconds of each note), turned into small mono WAVs.
-// - Your music: <Boxshelf data>/Music (MP3, OGG, FLAC, WAV, MIDI), played under the shelf.
+// - Your music: <Orbitals Game data>/Music (MP3, OGG, FLAC, WAV, MIDI), played under the shelf.
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -208,7 +208,7 @@ async function importFrom(sources, opts = {}) {
       if (names.has(name.toLowerCase())) { const dir = path.basename(path.dirname(c.rel)); name = safeFile((dir && dir !== '.' ? dir + '-' : 'x-') + base); let k = 2; while (names.has(name.toLowerCase())) name = safeFile(k++ + '-' + base); }
       names.add(name.toLowerCase()); keep.push({ abs: c.abs, name });
     }
-    if (!keep.length) throw new Error(unsupported.length ? `No sounds Boxshelf can play: ${unsupported.slice(0, 3).join(', ')}${unsupported.length > 3 ? '…' : ''} ${unsupported.length === 1 ? 'is' : 'are'} not WAV, OGG, MP3 or FLAC.` : 'No sound files in there (WAV, OGG, MP3 or FLAC).');
+    if (!keep.length) throw new Error(unsupported.length ? `No sounds Orbitals Game can play: ${unsupported.slice(0, 3).join(', ')}${unsupported.length > 3 ? '…' : ''} ${unsupported.length === 1 ? 'is' : 'are'} not WAV, OGG, MP3 or FLAC.` : 'No sound files in there (WAV, OGG, MP3 or FLAC).');
     const name = cleanName(guessName);
     let id = opts.id && /^[a-z0-9-]{1,48}$/.test(opts.id) ? opts.id : slug(name);
     if (!opts.id) { let k = 2; const b = id; while (fs.existsSync(path.join(root, id))) id = b + '-' + k++; }
@@ -269,7 +269,7 @@ function exportZip(id, dest) {
 }
 
 // ---------- Kenney's free packs ----------
-// (the ids are Boxshelf's; defaults: the file for each moment when the pack is first added)
+// (the ids are Orbitals Game's; defaults: the file for each moment when the pack is first added)
 const KENNEY = {
   'kenney-clicky': { slug: 'ui-audio', name: 'Clicky', size: '0.4 MB', only: /(^|\/)Audio\/[^/]+\.ogg$/i,
     defaults: { move: 'click3.ogg', open: 'switch2.ogg', back: 'switch3.ogg', play: 'switch30.ogg', problem: '' } },

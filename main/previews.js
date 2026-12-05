@@ -34,7 +34,7 @@ function index(dir) {
 }
 function forget() { listing.clear(); dirsMemo.clear(); }
 
-// ES-DE's own console folder names where they differ from Boxshelf's
+// ES-DE's own console folder names where they differ from Orbitals Game's
 const ESDE = { sw: 'switch', sw2: 'switch2', x360: 'xbox360', megadrive: 'genesis', segacd: 'megacd', pcengine: 'tg16' };
 function homes() { const h = process.env.USERPROFILE || process.env.HOME || os.homedir(); return h ? [h] : []; }
 // every folder that may hold this console's videos

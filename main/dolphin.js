@@ -1,7 +1,7 @@
 // Finds Dolphin's user folder and any GameCube startup files (IPL.bin) in it.
 // Dolphin plays the GameCube startup sequence when it finds
 //   <Dolphin user folder>\GC\<USA|EUR|JAP>\IPL.bin
-// and "Skip Main Menu" is off (Boxshelf turns that off per launch).
+// and "Skip Main Menu" is off (Orbitals Game turns that off per launch).
 const path = require('path');
 const fs = require('fs');
 const { isFile, isDir } = require('./paths');

@@ -10,12 +10,12 @@ const api=window.boxshelf;if(!api||!api.onCompanionInput||!navigator.getGamepads
 const IDX={a:0,b:1,x:2,y:3,lb:4,rb:5,view:8,start:9,up:12,down:13,left:14,right:15,home:16};
 const MIN_MS=90,HOLD_MS=1300; // a tap lasts long enough for a frame to see it; a hold lets go if the phone stops saying "still down"
 const buttons=[...Array(17)].map(()=>({pressed:false,touched:false,value:0}));
-const pad={id:"Boxshelf phone remote",index:7,connected:true,mapping:"standard",timestamp:0,axes:[0,0,0,0],buttons,vibrationActuator:null};
+const pad={id:"Orbitals Game phone remote",index:7,connected:true,mapping:"standard",timestamp:0,axes:[0,0,0,0],buttons,vibrationActuator:null};
 let live=false;const held={};
 const real=Navigator.prototype.getGamepads;
 // listed only once the phone has been used; it carries the real pad's name when there is one, so the shelf's prompts
 // and "controller connected" note don't change just because you picked up the phone
-try{Object.defineProperty(navigator,"getGamepads",{configurable:true,value:function(){const L=Array.from(real.call(navigator)||[]);if(!live)return L;const r=L.find(p=>p&&p.connected&&p!==pad);pad.id=r?r.id:"Boxshelf phone remote";L.push(pad);return L}})}catch(e){return}
+try{Object.defineProperty(navigator,"getGamepads",{configurable:true,value:function(){const L=Array.from(real.call(navigator)||[]);if(!live)return L;const r=L.find(p=>p&&p.connected&&p!==pad);pad.id=r?r.id:"Orbitals Game phone remote";L.push(pad);return L}})}catch(e){return}
 function set(i,on){buttons[i].pressed=on;buttons[i].touched=on;buttons[i].value=on?1:0;pad.timestamp=performance.now()}
 function press(b,down){const i=IDX[b];if(i==null)return;live=true;const now=performance.now();
   if(down){let h=held[b];if(!h||!buttons[i].pressed){h=held[b]={at:now,seq:(h?h.seq:0)+1};set(i,true)}h.until=now+HOLD_MS;return}

@@ -39,6 +39,10 @@
    Abertura (LOGO-INTRO-PLAN fatia 2): o símbolo de mark.js se monta em camadas.
    Só transform e opacity são animados (intro.js), para rodar no compositor.
    ========================================================================= */
+/* Até o intro.js trocar o conteúdo, o splash herdado do upstream (palavra e linha estáticas) não aparece:
+   o parser pode pintar o #splash antes de rodar splash-start.js, e era isso que piscava no boot. */
+html.orbitals-boot #splash:not(.orbitals-splash) { background: #090c14; }
+html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
 #splash.orbitals-splash {
   background: #090c14;
   gap: 0;

@@ -8,7 +8,7 @@
 //     keeps library.json / installs.json / apps-folder.json in %APPDATA%\com.quiverlauncher.app. Read only, never written.
 //   - Covers: an Epic game's title is matched once to a Steam app (the store's search) and Steam's own art is used
 //     (steamart.js); only while box art downloads are on. Quiver's and hand-added games aren't matched (a recomp often
-//     shares its name with an unrelated Steam game) and keep Boxshelf's made-up case, as does a title with no match.
+//     shares its name with an unrelated Steam game) and keep Orbitals Game's made-up case, as does a title with no match.
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
@@ -44,7 +44,7 @@ function epicGames(dir = EPIC_DIR()) {
 // ---------- (beta.7) more stores on the PC shelf: GOG Galaxy, Ubisoft Connect, EA app, Xbox / Game Pass ----------
 // Windows only; read only. Each store's install list, the way the store itself leaves it:
 //   - GOG: HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\<id> (gameName, path, exe / launchCommand, dependsOn = a DLC). GOG games
-//     have no copy protection: Boxshelf starts the game's own program (Home menu and quit work as for any app).
+//     have no copy protection: Orbitals Game starts the game's own program (Home menu and quit work as for any app).
 //   - Ubisoft Connect: HKLM\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs\<id>\InstallDir; started through Connect's
 //     link uplay://launch/<id>/0 (its sign-in and cloud saves).
 //   - EA app: every EA game folder has __Installer\installerdata.xml (its content ids and title); found from the

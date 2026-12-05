@@ -1,6 +1,6 @@
-// The museum's retro TV: vintage TV commercials from the Internet Archive. For each game on your shelves Boxshelf looks
+// The museum's retro TV: vintage TV commercials from the Internet Archive. For each game on your shelves Orbitals Game looks
 // for an ad uploaded there (once; a miss is looked at again after a month), plus a few ads for each console as the
-// fallback. Nothing is bundled with Boxshelf: an ad is fetched only when the TV plays it, kept in data\commercials
+// fallback. Nothing is bundled with Orbitals Game: an ad is fetched only when the TV plays it, kept in data\commercials
 // (up to a set size, oldest first out) and played from there. Off unless you turn the TV on in the museum's Room menu.
 const fs = require('fs');
 const path = require('path');

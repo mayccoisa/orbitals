@@ -44,7 +44,7 @@ function defaults() {
     // the consoles whose systems.<id>.viaRocket is on) and the front end name it's told (-p; '' leaves -p out)
     rocket: { exe: '', mode: 'off', frontend: '' },
     // autoCovers / autoManuals: downloads from the Internet are opt-in for new installs; load() keeps them on for a config
-    // saved before the keys existed, so nothing changes for people already using Boxshelf
+    // saved before the keys existed, so nothing changes for people already using Orbitals Game
     // (beta.12) RomM (main/romm.js): the server's address, its HTTPS check skipped for a home server's own certificate,
     // and whether games not on this device show (with a cloud badge). Its sign-in token is keys.rommToken (kept by main)
     romm: { server: '', skipTls: false, cloud: true },
@@ -185,7 +185,7 @@ async function writeLater(json) {
 }
 // (beta.9) save(): checked and turned into text at once (so a bad object or a blocked file is said straight away, as
 // before), then written in the background: one write at a time, the newest settings always the ones written. flush()
-// (Boxshelf quitting) writes anything still waiting, the old way, so nothing is lost.
+// (Orbitals Game quitting) writes anything still waiting, the old way, so nothing is lost.
 let waiting = null, writing = false, lastJson = null;
 async function pump() {
   if (writing) return; writing = true;
@@ -194,7 +194,7 @@ async function pump() {
 }
 function save(cfg) {
   if (!isObj(cfg)) throw new Error('Not a settings object.');
-  if (readBlocked) throw new Error('Your settings file couldn\'t be read when Boxshelf started (another program had it locked), so it won\'t be overwritten. Restart Boxshelf to load it.');
+  if (readBlocked) throw new Error('Your settings file couldn\'t be read when Orbitals Game started (another program had it locked), so it won\'t be overwritten. Restart Orbitals Game to load it.');
   lastJson = waiting = JSON.stringify(cfg, null, 2);
   pump();
   return cfg;

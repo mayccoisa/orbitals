@@ -101,5 +101,5 @@ body.perf-low .qm{background:rgba(10,12,20,.94)!important;backdrop-filter:none;-
 .hud-top>.right{transition:opacity .3s}
 #app.qm-open .hud-top>.right{opacity:0;pointer-events:none}
 
-/* Windows' own "show animations" switch off: the same quick fades as Boxshelf's Reduce motion */
+/* Windows' own "show animations" switch off: the same quick fades as Orbitals Game's Reduce motion */
 body.reduce-motion .qm,body.reduce-motion .qm-hl,body.reduce-motion .qm-sub,body.reduce-motion .qm-act,body.reduce-motion .qm-opt,body.reduce-motion #app.qm-open #scene{transition-duration:.12s!important}

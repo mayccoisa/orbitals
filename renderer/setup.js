@@ -11,7 +11,7 @@ const dirsGone=new Set(); // (beta.10) Android: games folders removed this sessi
 
 const CONSOLE_HELP={
   // (beta.7) wave 2: RetroArch runs these; only the ones with something to know get a note
-  arcade:"RetroArch's FinalBurn Neo core runs arcade games. Games are zips named by their ROM set (sf2.zip): keep them zipped and named as they are, and Boxshelf shows each game's real name. BIOS zips (like neogeo.zip, pgm.zip) go in the same folder and stay off the shelf.",
+  arcade:"RetroArch's FinalBurn Neo core runs arcade games. Games are zips named by their ROM set (sf2.zip): keep them zipped and named as they are, and Orbitals Game shows each game's real name. BIOS zips (like neogeo.zip, pgm.zip) go in the same folder and stay off the shelf.",
   neogeo:"RetroArch's FinalBurn Neo core runs Neo Geo games. Games are zips named by their ROM set (mslug.zip); keep neogeo.zip (the BIOS) in the same folder. It stays off the shelf.",
   saturn:"RetroArch's Beetle Saturn core runs Saturn games (.cue, .chd, .m3u for several discs). It needs the Saturn BIOS files in RetroArch's system folder.",
   segacd:"RetroArch's Genesis Plus GX core runs Sega CD games (.cue, .chd). It needs the Sega CD BIOS files (bios_CD_U.bin and friends) in RetroArch's system folder.",
@@ -24,11 +24,11 @@ const CONSOLE_HELP={
   wiiu:"Cemu runs Wii U games. Point to Cemu.exe. Games can be .wua files (Cemu's one-file format, best), .wud / .wux disc images, or extracted game folders (the shelf finds code\\*.rpx and reads the title from meta\\meta.xml). Disc images need your keys.txt set up in Cemu. Install updates and DLC inside Cemu (File → Install game title).",
   ps2:"PCSX2 runs PS2 games. Point to pcsx2-qt.exe. Games are .iso, .chd, .cso or .zso images. PCSX2 needs a PS2 BIOS of its own (set it up in PCSX2 once). RetroAchievements works here too: log in inside PCSX2 (Settings → Achievements).",
   xbox:"xemu runs original Xbox games. Point to xemu.exe; set its BIOS, boot ROM and hard disk image in xemu once. Games are .iso discs in XISO format (a plain Redump .iso won't start: convert it with extract-xiso).",
-  x360:"Xenia runs Xbox 360 games. Point to xenia_canary.exe (or xenia.exe; if you pick Xenia Manager, Boxshelf finds the Canary build inside its Emulators folder). Titles, art and info come from the title ID inside each game, so file names don't have to be exact. Games can be .iso discs, extracted folders with a default.xex inside (the folder name is the title), XBLA .xex files or .zar archives.",
+  x360:"Xenia runs Xbox 360 games. Point to xenia_canary.exe (or xenia.exe; if you pick Xenia Manager, Orbitals Game finds the Canary build inside its Emulators folder). Titles, art and info come from the title ID inside each game, so file names don't have to be exact. Games can be .iso discs, extracted folders with a default.xex inside (the folder name is the title), XBLA .xex files or .zar archives.",
   ps3:"RPCS3 runs PS3 games. Point to rpcs3.exe (install the PS3 system software in RPCS3 first: File → Install Firmware). Disc games are folders (Game\\PS3_GAME\\USRDIR\\EBOOT.BIN); digital games live in RPCS3's dev_hdd0\\game folder — add that as a games folder too. Titles come from each game's PARAM.SFO; installed patches are left off the shelf.",
-  n3ds:"Azahar runs 3DS games. Point to azahar.exe. Games are decrypted .3ds / .cci / .cxi images, Azahar's compressed .zcci, or decrypted .cia files (Boxshelf installs a .cia into Azahar the first time you play it). Encrypted copies won't start.",
+  n3ds:"Azahar runs 3DS games. Point to azahar.exe. Games are decrypted .3ds / .cci / .cxi images, Azahar's compressed .zcci, or decrypted .cia files (Orbitals Game installs a .cia into Azahar the first time you play it). Encrypted copies won't start.",
   ps4:"shadPS4 runs PS4 games. Point to shadPS4.exe. Games are folders with an eboot.bin inside (CUSAxxxxx\\eboot.bin); the shelf reads each game's title from its param.sfo.",
-  ps5:"Kyty runs PS5 games. Point to kyty_emulator.exe (the KytyJets build is the one Boxshelf looks for first). Games are folders with an eboot.bin inside; the shelf reads each game's title from sce_sys\\param.json, and starts it with your Kyty launcher's settings."
+  ps5:"Kyty runs PS5 games. Point to kyty_emulator.exe (the KytyJets build is the one Orbitals Game looks for first). Games are folders with an eboot.bin inside; the shelf reads each game's title from sce_sys\\param.json, and starts it with your Kyty launcher's settings."
 };
 
 // Android's wizard (the Thor's small screen, 23 consoles): one Consoles page instead of a step per console. It shows the
@@ -65,7 +65,7 @@ function dotFor(sec){
   return "";
 }
 
-function openLink(url){if(!url||!/^https?:\/\//i.test(url))return;if(api.openExternal)Promise.resolve(api.openExternal(url)).catch(e=>Shelf.toast(e.message||String(e)));else Shelf.toast("Opening links needs a newer Boxshelf")}
+function openLink(url){if(!url||!/^https?:\/\//i.test(url))return;if(api.openExternal)Promise.resolve(api.openExternal(url)).catch(e=>Shelf.toast(e.message||String(e)));else Shelf.toast("Opening links needs a newer Orbitals Game")}
 
 /* ---------- open / close ---------- */
 let openOpts=null;
@@ -136,8 +136,8 @@ const ICON={consoles:'<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><rect x="2" y
 const NAV_GROUPS=[["Systems",["consoles"]],["Library",["art","library","reading"]]];
 const ico=k=>{const sp=document.createElement("span");sp.className="su-ico";sp.innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON[k]||""}</svg>`;return sp};
 function renderNav(){
-  const nav=$("suNav");nav.innerHTML="";nav.append(el("div",{class:"su-brand",text:wizard?"Boxshelf setup":"Settings"}));
-  const ver=el("div",{class:"su-ver",text:info.version?"Boxshelf "+info.version:"Boxshelf"});
+  const nav=$("suNav");nav.innerHTML="";nav.append(el("div",{class:"su-brand",text:wizard?"Orbitals Game setup":"Settings"}));
+  const ver=el("div",{class:"su-ver",text:info.version?"Orbitals Game "+info.version:"Boxshelf"});
   if(winWizard()){const curId=(steps[step]||{}).id; // (beta.11) Settings' sidebar: a line icon per step and, where the wizard knows it, a status word (drawn from data-st, so the step's text stays its name)
     steps.forEach((s,i)=>{const [st,tone]=wzStatus(s.id),b=el("button",{type:"button",class:"su-step"+(s.id===curId?" on":""),"data-st":st||null,"data-tone":tone||null,onclick:()=>{step=i;render()}},el("span",{class:"wz-sico","aria-hidden":"true"}),el("span",{class:"su-label",text:s.label}));
       b.firstChild.innerHTML=wzSvg(WZ_STEP_IC[s.id]||"");nav.append(b)});nav.append(ver);return}
@@ -154,7 +154,7 @@ function consolesReady(){const on=info.consoles.filter(c=>cfg.systems[c.id]&&cfg
 /* ---------- the Consoles page: a card per console; pick one to open its page ---------- */
 function consolesSection(b){
   if(hubWizard())return consolesHub(b);
-  head(b,"Systems","Consoles","Every console Boxshelf can run. Pick one to set its emulator and game folders.");
+  head(b,"Systems","Consoles","Every console Orbitals Game can run. Pick one to set its emulator and game folders.");
   const grid=el("div",{class:"con-grid"});
   info.consoles.forEach(c=>{const sc=cfg.systems[c.id]||{},d=dotFor({console:c,id:c.id}),i=steps.findIndex(x=>x.id===c.id);
     const st=d==="off"?"Shelf hidden":d==="ok"?`${(sc.romDirs||[]).length} folder${(sc.romDirs||[]).length===1?"":"s"} · ready`:d==="warn"?(sc.emulator?"Add a games folder":"Point to the emulator"):"Not set up";
@@ -196,7 +196,7 @@ function renderFoot(){
     // run again from Settings (setup already done): the first step's Back leaves, so the wizard can't trap you
     const out=step===0&&!!(cfg&&cfg.setupDone);f.append(el("button",{type:"button",class:"btn",disabled:step===0&&!out,onclick:()=>{if(out)close();else stepBy(-1)}},out?"Cancel":"Back"),el("div",{class:"grow"}));
     if(winWizard())f.append(wzHints()); // (beta.11) Settings' hint pill, centred under the page
-    if(sec.id==="done")f.append(el("button",{type:"button",class:"btn primary",onclick:finish},"Open Boxshelf"));
+    if(sec.id==="done")f.append(el("button",{type:"button",class:"btn primary",onclick:finish},"Open Orbitals Game"));
     else if(sec.parent)f.append(el("button",{type:"button",class:"btn primary",onclick:()=>{persist();stepBy(-1)}},"Done")); // a console page from the Consoles page: back to it
     else if(sec.id!=="welcome"){if(sec.id==="consoles"||sec.id==="pick")f.append(el("button",{type:"button",class:"btn",onclick:()=>runDetect(true)},detecting?"Searching…":"Search again"));
       // (beta.9) Accounts: "Skip for now" until something is filled in
@@ -237,7 +237,7 @@ function renderBody0(b){
   if(sec.id==="library")return librarySection(b);if(sec.id==="art")return artSection(b);if(sec.id==="reading")return readingSection(b);
   if(sec.id==="done")return doneSection(b);
 }
-// Official download pages, one press away while setting up (opened in your browser; nothing is downloaded by Boxshelf)
+// Official download pages, one press away while setting up (opened in your browser; nothing is downloaded by Orbitals Game)
 // (beta.4) download pages rather than home pages, checked against each project's own GitHub; Switch 2 added. Eden lives
 // only at eden-emu.dev (look-alike sites serve fakes)
 const OFFICIAL={gc:[["Dolphin","https://dolphin-emu.org/download/"]],wii:[["Dolphin","https://dolphin-emu.org/download/"]],wiiu:[["Cemu","https://cemu.info/"]],sw:[["Eden","https://eden-emu.dev/downloads"]],sw2:[["Eglantine","https://github.com/Djihads80/Eglantine/releases"]],
@@ -280,11 +280,11 @@ function toggle(label,checked,onchange,id){
 }
 
 function welcome(b){
-  if(winWizard()&&bringPage(b))return; /* (beta.14) another Boxshelf's setup on this PC: offered first */
-  if(onAndroid())head(b,"Welcome","Let's connect your emulators and games","Boxshelf looks for the emulator apps on this device and the game folders you've already let it see. Next you'll see the consoles it found first; every other console is one tap away under More consoles.");
-  else head(b,"Welcome to Boxshelf","Let's find your games","Boxshelf looks for your emulators, games, Steam library and streaming apps. Next you pick which consoles you play, and it's ready in a minute.");
+  if(winWizard()&&bringPage(b))return; /* (beta.14) another Orbitals Game's setup on this PC: offered first */
+  if(onAndroid())head(b,"Welcome","Let's connect your emulators and games","Orbitals Game looks for the emulator apps on this device and the game folders you've already let it see. Next you'll see the consoles it found first; every other console is one tap away under More consoles.");
+  else head(b,"Welcome to Orbitals Game","Let's find your games","Orbitals Game looks for your emulators, games, Steam library and streaming apps. Next you pick which consoles you play, and it's ready in a minute.");
   if(winWizard())return welcomeWin(b);
-  if(onAndroid()){const root=info.appRoot;b.append(el("div",{class:"field"},el("div",{class:"lbl"},"Boxshelf folder"),el("div",{class:"d-cmd",text:root})))}
+  if(onAndroid()){const root=info.appRoot;b.append(el("div",{class:"field"},el("div",{class:"lbl"},"Orbitals Game folder"),el("div",{class:"d-cmd",text:root})))}
   b.append(el("div",{class:"d-actions"},
     el("button",{type:"button",class:"btn primary",onclick:async()=>{if(detecting)return;await runDetect(true);searched=true;pickInit();if(step===0)step=1;render()}} /* (beta.10) only moves on if you're still on Welcome */,detecting?el("span",{class:"scanning"}):null,detecting?" Looking…":winWizard()?"Find my emulators and games":"Find automatically"),
     el("button",{type:"button",class:"btn",onclick:()=>{pickInit();step=1;render()}},winWizard()?"I'll pick them myself":"Set up by hand")));
@@ -297,21 +297,21 @@ function welcomeWin(b){
       onclick:async()=>{if(detecting)return;await runDetect(true);searched=true;pickInit();if(step===0)step=1;render()}}), /* (beta.10) only moves on if you're still on Welcome */
     wzRow({icon:"list",title:"I'll pick them myself",info:"self",attrs:{"data-choice":"self"},desc:"Tick the consoles you play, then point to each one's emulator and games folder.",
       onclick:()=>{pickInit();step=1;render()}}),
-    api.bringChoose&&!(info.config&&info.config.setupDone)?wzRow({icon:"download",busy:bringPicking,title:"I've used Boxshelf before",info:"old",attrs:{"data-choice":"old"},
-      desc:"Choose your old Boxshelf folder to bring its settings, favourites and play history over.",onclick:bringChoose}):null));
+    api.bringChoose&&!(info.config&&info.config.setupDone)?wzRow({icon:"download",busy:bringPicking,title:"I've used Orbitals Game before",info:"old",attrs:{"data-choice":"old"},
+      desc:"Choose your old Orbitals Game folder to bring its settings, favourites and play history over.",onclick:bringChoose}):null));
   wzInfo={fn:welcomeInfo,def:"find"};
 }
 /* ---------- (beta.14) Bring my setup over ----------
-   A fresh Boxshelf folder on a PC where another Boxshelf has a finished setup (main/updateflow.js, installs.json): the first
+   A fresh Orbitals Game folder on a PC where another Orbitals Game has a finished setup (main/updateflow.js, installs.json): the first
    page offers it. Copy it over brings its settings, favourites, history, picks, sounds and themes (and, ticked, the
-   downloaded extras), then Boxshelf restarts straight into the shelf. Start fresh goes on to the usual first run */
+   downloaded extras), then Orbitals Game restarts straight into the shelf. Start fresh goes on to the usual first run */
 let bring,bringPicking=false;
 function bringLoad(){if(bring!==undefined||!api.bringFind)return;bring=null;
   Promise.resolve(api.bringFind()).then(f=>{if(!f||bring)return;bring={found:f,extras:false,mb:null,busy:false,pct:0};
     if(steps[step]&&steps[step].id==="welcome"&&$("setup").classList.contains("on"))render();
     bringSizeLoad()}).catch(()=>{})}
 function bringSizeLoad(){if(api.bringSize)Promise.resolve(api.bringSize()).then(n=>{if(!bring)return;bring.mb=Math.max(1,Math.round((+n||0)/1048576));const l=$("suBody").querySelector("[data-bring-mb]");if(l)l.textContent=bringExtrasLabel()}).catch(()=>{})}
-/* (beta.14) "I've used Boxshelf before": nothing was found (a Boxshelf from before installs.json somewhere unusual), so
+/* (beta.14) "I've used Orbitals Game before": nothing was found (an Orbitals Game from before installs.json somewhere unusual), so
    the old folder is chosen in the system's folder picker; a folder with a finished setup opens the same Welcome back page */
 async function bringChoose(){if(bringPicking||(bring&&bring.busy))return;bringPicking=true;render();
   try{const f=await api.bringChoose();if(f){bring={found:f,chosen:true,extras:false,mb:null,busy:false,pct:0};bringSizeLoad()}}
@@ -319,14 +319,14 @@ async function bringChoose(){if(bringPicking||(bring&&bring.busy))return;bringPi
   finally{bringPicking=false;if(steps[step]&&steps[step].id==="welcome"&&$("setup").classList.contains("on"))render()}}
 const bringExtrasLabel=()=>`Also copy downloaded extras${bring&&bring.mb!=null?` (${bring.mb} MB)`:""}`;
 function bringPage(b){bringLoad();if(!bring||!bring.found)return false;const f=bring.found;
-  head(b,"Welcome back",`Use your setup from Boxshelf ${f.version||""}`.trim(),bring.chosen?"That folder has a Boxshelf that's already set up. Copy it over to start with its settings, favourites, play history and picks. Your games and emulators stay where they are.":"Boxshelf found another copy of itself on this PC, already set up. Copy it over to start with its settings, favourites, play history and picks. Your games and emulators stay where they are.");
+  head(b,"Welcome back",`Use your setup from Orbitals Game ${f.version||""}`.trim(),bring.chosen?"That folder has an Orbitals Game that's already set up. Copy it over to start with its settings, favourites, play history and picks. Your games and emulators stay where they are.":"Orbitals Game found another copy of itself on this PC, already set up. Copy it over to start with its settings, favourites, play history and picks. Your games and emulators stay where they are.");
   b.append(el("div",{class:"field"},el("div",{class:"lbl"},bring.chosen?"Your old folder":"Found in"),el("div",{class:"d-cmd",text:f.dataDir})));
   const inp=el("input",{type:"checkbox",id:"bringExtras",disabled:bring.busy});inp.checked=!!bring.extras;inp.addEventListener("change",()=>{if(bring)bring.extras=inp.checked});
   b.append(el("div",{class:"wz-rows",style:"margin-top:18px"},
-    wzRow({icon:"download",busy:bring.busy,title:"Copy it over",chip:"Recommended",info:"bring",attrs:{"data-choice":"bring"},desc:bring.busy?`Copying… ${bring.pct}%`:"Boxshelf restarts with your setup and opens straight to the shelf.",onclick:bringGo}),
-    wzRow({icon:"later",title:"Start fresh",info:"fresh",attrs:{"data-choice":"fresh"},desc:"Set up Boxshelf from the beginning. The other copy keeps its own setup.",onclick:bringNo})),
+    wzRow({icon:"download",busy:bring.busy,title:"Copy it over",chip:"Recommended",info:"bring",attrs:{"data-choice":"bring"},desc:bring.busy?`Copying… ${bring.pct}%`:"Orbitals Game restarts with your setup and opens straight to the shelf.",onclick:bringGo}),
+    wzRow({icon:"later",title:"Start fresh",info:"fresh",attrs:{"data-choice":"fresh"},desc:"Set up Orbitals Game from the beginning. The other copy keeps its own setup.",onclick:bringNo})),
     el("label",{class:"switch wz-bring-x",style:"margin-top:16px"},inp,el("span",{"data-bring-mb":"",text:bringExtrasLabel()})),
-    el("p",{class:"hint-text",text:"Extras are thumbnails, video previews, screenshots and other downloads Boxshelf can fetch again."}));
+    el("p",{class:"hint-text",text:"Extras are thumbnails, video previews, screenshots and other downloads Orbitals Game can fetch again."}));
   wzInfo={fn:welcomeInfo,def:"bring"};return true}
 async function bringGo(){if(!bring||bring.busy)return;bring.busy=true;bring.pct=0;render();
   const say=t=>{const d=$("suBody").querySelector('[data-choice="bring"] small');if(d)d.textContent=t};
@@ -337,14 +337,14 @@ function bringNo(){if(bring&&bring.busy)return;Promise.resolve(api.bringSkip&&ap
 function welcomeInfo(key){
   if(key==="bring")return {h:"What comes over",p:"Everything you set up, copied into this folder. The other copy isn't changed.",
     li:["Settings, favourites and play history","Your shelves, Art Studio and manual picks","Sound packs, custom themes and console looks","Keys and passwords (on this same PC)","Ticked: thumbnails, previews and other downloads"]};
-  if(key==="old")return {h:"Used Boxshelf before?",p:"Point to the folder your old Boxshelf ran from, and its setup comes over here. The old folder isn't changed.",
+  if(key==="old")return {h:"Used Orbitals Game before?",p:"Point to the folder your old Orbitals Game ran from, and its setup comes over here. The old folder isn't changed.",
     li:["It's the folder with a \"data\" folder inside it","Usually in Downloads or on the Desktop","From now on, Update now (Settings › System) updates in place and keeps everything"]};
-  if(key==="fresh")return {h:"Start fresh",p:"Nothing is copied. You set Boxshelf up as if it were new, and the other copy keeps its own setup.",
+  if(key==="fresh")return {h:"Start fresh",p:"Nothing is copied. You set Orbitals Game up as if it were new, and the other copy keeps its own setup.",
     li:["Back up settings and Restore settings can still bring your settings over later."]};
-  if(key==="self")return {h:"Set it up yourself",p:"Nothing is searched. Your consoles lists every console Boxshelf can run, and you tick the ones you play.",
+  if(key==="self")return {h:"Set it up yourself",p:"Nothing is searched. Your consoles lists every console Orbitals Game can run, and you tick the ones you play.",
     li:["Finish setting up asks only for what those still need: the emulator program and a games folder.","Search again on Your consoles can still look for them."]};
   const emus=[...new Set(info.consoles.map(c=>c.emulatorName).filter(Boolean))],apps=(info.apps||[]).map(a=>a.name);
-  return {h:"What Boxshelf looks for",p:"Only what it needs to put your games on the shelf.",
+  return {h:"What Orbitals Game looks for",p:"Only what it needs to put your games on the shelf.",
     li:[emus.length?`Emulators: ${emus.slice(0,6).join(", ")}${emus.length>6?" and more":""}`:"Emulators",`Folders with your games in them`,
       (!window.bsPlatform||bsPlatform.has("steam"))?"Steam and the games installed with it":null,apps.length?`Streaming apps (${apps.join(", ")}) for the Media shelf`:null,"What you've already set up stays as it is."]};
 }
@@ -448,7 +448,7 @@ function pickSection(b){
   pickInit();
   const L=pickItems();if(!pickMain)pickMain=new Set(L.filter(x=>x.found()||x.on()).map(x=>x.id));
   const main=L.filter(x=>pickMain.has(x.id)),rest=L.filter(x=>!pickMain.has(x.id)),n=L.filter(x=>x.on()).length;
-  head(b,"Step 1 of 3","Which consoles do you play?",main.length?"Ticked ones get a shelf. Boxshelf found these on your PC; tick any others you play. You can change this any time in Settings.":searched?"Boxshelf didn't find any emulators yet. Tick the consoles you play and you'll point to their emulator and games next.":"Tick the consoles you play. Next you'll point to each one's emulator and games.");
+  head(b,"Step 1 of 3","Which consoles do you play?",main.length?"Ticked ones get a shelf. Orbitals Game found these on your PC; tick any others you play. You can change this any time in Settings.":searched?"Orbitals Game didn't find any emulators yet. Tick the consoles you play and you'll point to their emulator and games next.":"Tick the consoles you play. Next you'll point to each one's emulator and games.");
   if(main.length)b.append(el("div",{class:"wz2-grid"},main.map(x=>pickCard(x,true))));
   if(rest.length){const open=pickMore||!main.length;
     b.append(el("button",{type:"button",class:"con-more","aria-expanded":String(open),"data-info":winWizard()?"more":null,onclick:()=>{pickMore=!open;render()}},el("span",{text:`More consoles and apps (${rest.length})`}),el("span",{class:"con-more-ch","aria-hidden":"true"})));
@@ -464,7 +464,7 @@ function pickSection(b){
   // through it (Settings → Consoles has the rest). Nothing shows when it isn't there
   if(winWizard()&&api.rocketFind){if(wzRl===undefined){wzRl=null;Promise.resolve(api.rocketFind()).then(f=>{wzRl=f||false;if(f)render()}).catch(()=>{wzRl=false})}
     if(wzRl)b.append(card("","",toggle("Start games through RocketLauncher",!!(cfg.rocket&&cfg.rocket.exe&&cfg.rocket.mode==="all"),v=>{cfg.rocket=cfg.rocket||{exe:"",mode:"off",frontend:""};cfg.rocket.exe=wzRl;cfg.rocket.mode=v?"all":"off";persist()},"wz-rl"),
-      el("div",{class:"hint-text",text:"Found RocketLauncher, HyperSpin's launcher. On: your games start through it, with its fade screens, bezels and pause menu. Off: Boxshelf starts your emulators itself. You can change this any time in Settings → Consoles."})))}
+      el("div",{class:"hint-text",text:"Found RocketLauncher, HyperSpin's launcher. On: your games start through it, with its fade screens, bezels and pause menu. Off: Orbitals Game starts your emulators itself. You can change this any time in Settings → Consoles."})))}
   b.append(el("p",{class:"wz2-foot",text:n?`${n} shel${n===1?"f":"ves"} picked.`:"Nothing picked yet."}));
   if(winWizard())wzInfo={fn:pickInfo,def:main.length?"pick:"+main[0].id:"more"};
 }
@@ -472,7 +472,7 @@ function pickSection(b){
 function pickInfo(key){
   const L=pickItems();
   if(key==="more"){const rest=pickMain?L.filter(x=>!pickMain.has(x.id)):[];
-    return {h:"More consoles and apps",p:"Every other console Boxshelf can run, grouped by maker. Tick only the ones you play.",li:[rest.some(x=>x.ra&&x.ra())?"RetroArch is installed, so it can run any of the retro consoles here.":null,"A ticked console gets a shelf."]}}
+    return {h:"More consoles and apps",p:"Every other console Orbitals Game can run, grouped by maker. Tick only the ones you play.",li:[rest.some(x=>x.ra&&x.ra())?"RetroArch is installed, so it can run any of the retro consoles here.":null,"A ticked console gets a shelf."]}}
   const id=String(key).replace(/^pick:/,""),x=L.find(i=>i.id===id);if(!x)return null;
   const p=x.on()?"Ticked, so it gets a shelf.":"Not ticked, so it gets no shelf.",miss=x.on()&&!x.ready()?"Finish setting up asks for what's still missing.":null;
   if(id==="steam")return {h:"Steam",p,li:[cfg.steam.path?`Steam folder: ${shortPath(cfg.steam.path)}`:"Steam not found yet","The Steam games installed on this PC, with their real covers.",miss]};
@@ -519,7 +519,7 @@ function fixSection(b){
     }
     b.append(box);
   }
-  // (beta.7) Set up for me: one switch for every emulator Boxshelf knows how to set up (main/emusetup.js)
+  // (beta.7) Set up for me: one switch for every emulator Orbitals Game knows how to set up (main/emusetup.js)
   if(winWizard()&&api.emuSetupAuto&&setupKinds().length){if(!cfg.emuSetup)cfg.emuSetup={auto:true,graphics:"auto",resume:false,pending:[]};
     b.append(el("section",{class:"wz2-fix wz2-auto"},
       el("div",{class:"wz2-fh"},el("span",{class:"wz2-fname",text:"Set up my emulators for me"}),el("span",{class:"wz2-rec",text:"Recommended"})),
@@ -541,7 +541,7 @@ function setLook(v){wizLook=v;if(v==="region"){if(!["usa","eur","jpn"].includes(
 let artChosen=null;
 function artLookSection(b){
   if(artChosen===null&&!(info.config&&info.config.setupDone)&&cfg.ui.autoCovers!==true){
-    head(b,"Step 3 of 3","Download box art?","Boxshelf can find the covers, backs, spines, discs and manuals for your games online. To find them it sends your game titles (and GameCube / Wii disc IDs) to LaunchBox, libretro, GameTDB and the Super Mario Wiki. Nothing else about you or your PC is sent.");
+    head(b,"Step 3 of 3","Download box art?","Orbitals Game can find the covers, backs, spines, discs and manuals for your games online. To find them it sends your game titles (and GameCube / Wii disc IDs) to LaunchBox, libretro, GameTDB and the Super Mario Wiki. Nothing else about you or your PC is sent.");
     const yes=()=>{artChosen=true;cfg.ui.autoCovers=true;cfg.ui.autoManuals=true; /* (beta.12: "Turns on box art and manuals" did: a new install's manuals are false, not unset, so they stayed off) */if(!pvTouched&&api.previewFind&&!(window.bsPlatform&&bsPlatform.os==="android"))cfg.ui.previews="shelf"; /* (beta.9: Android previews stay off until chosen) */changed();render()};
     const no=()=>{artChosen=false;cfg.ui.autoCovers=false;cfg.ui.autoManuals=false;changed();stepBy(1)};
     // (beta.11) Windows: the same two answers as Settings rows, the info card says what each one does
@@ -560,13 +560,13 @@ function artLookSection(b){
 function artAskInfo(key){
   if(key==="art:no")return {h:"Not now",p:"Nothing is sent online, and no box art or manuals are downloaded.",
     li:["Games without art get a generated cover.",api.previewFind?"Video previews are offered on the Done page.":null]};
-  return {h:"Download box art",p:"It runs in the background: you can open Boxshelf while the covers fill in.",
+  return {h:"Download box art",p:"It runs in the background: you can open Orbitals Game while the covers fill in.",
     li:["Covers, backs, spines and discs for your games",cfg.ui.autoManuals!==false?"Manuals, where they're available, to read from the game's case":null,
       api.previewFind&&!pvTouched?"Video previews come on too (a switch on the page that follows)":null,`Then pick a look: ${LOOKS.map(l=>l[1]).join(", ")}`]};
 }
 function artLookPage(b){
   const on=cfg.ui.autoCovers===true,look=lookNow();
-  head(b,"Step 3 of 3","How should your boxes look?","Boxshelf finds the covers, backs, spines and discs for your games online.");
+  head(b,"Step 3 of 3","How should your boxes look?","Orbitals Game finds the covers, backs, spines and discs for your games online.");
   b.append(card("","",toggle("Download box art automatically",on,v=>{cfg.ui.autoCovers=v;render()},"wz2-ac"),
     el("div",{class:"hint-text",text:"Sends your game titles (and GameCube / Wii disc IDs) to LaunchBox, libretro, GameTDB and the Super Mario Wiki to find pictures (SteamGridDB too, if you add a key later). Nothing else about you or your PC is sent."})));
   const g=el("div",{class:"wz2-looks"+(on?"":" off")});
@@ -574,7 +574,7 @@ function artLookPage(b){
     el("span",{class:"wz2-art "+id,"aria-hidden":"true"}),el("span",{class:"wz2-name",text:t}),el("span",{class:"wz2-st",text:d}),tag?el("span",{class:"wz2-tag",text:tag}):null)));
   b.append(g);
   if(on&&look==="region"){const r=el("div",{class:"wz2-regions"});[["usa","USA"],["eur","Europe"],["jpn","Japan"]].forEach(([k,n])=>r.append(el("button",{type:"button",class:"btn small"+(cfg.ui.artRegion===k?" primary":""),onclick:()=>{cfg.ui.artRegion=k;changed();render()}},n)));b.append(r)}
-  b.append(card("","",toggle("Complete the cases",cfg.ui.makeBacks!==false,v=>{cfg.ui.makeBacks=v},"wz2-mb"),el("div",{class:"hint-text",text:"Backs, spines and discs too. Boxshelf makes any that no source has, and swaps in a real scan when one turns up."}),
+  b.append(card("","",toggle("Complete the cases",cfg.ui.makeBacks!==false,v=>{cfg.ui.makeBacks=v},"wz2-mb"),el("div",{class:"hint-text",text:"Backs, spines and discs too. Orbitals Game makes any that no source has, and swaps in a real scan when one turns up."}),
     toggle("Download manuals",cfg.ui.autoManuals===true,v=>{cfg.ui.autoManuals=v},"wz2-am"),el("div",{class:"hint-text",text:"Game manuals, where they're available, to read from the game's case."})));
   if(api.previewFind)b.append(pvCard());
   const more=el("details",{class:"adv"},el("summary",{},"More options"));more.append(artLibCard("Where to keep box art & manuals"));b.append(more);
@@ -602,7 +602,7 @@ const onAcct=()=>!!(steps[step]&&steps[step].id==="accounts");
 function acctOkText(s,st){if(s.id==="ra")return st.points?`Connected · ${Number(st.points).toLocaleString()} pts`:"Connected";
   if(s.id==="screenscraper")return st.left!=null?`Working · ${st.left} look-ups left today`:"Working";return "Key works"}
 function acctSection(b){
-  head(b,"Optional","Connect your accounts","Free sign-ins that add more to Boxshelf. Fill in any you like, or skip this page: they're all in Settings → Accounts & services later.");
+  head(b,"Optional","Connect your accounts","Free sign-ins that add more to Orbitals Game. Fill in any you like, or skip this page: they're all in Settings → Accounts & services later.");
   // run again from Settings: what was tested before shows on its card
   if(!acctAsked&&api.apiStatus){acctAsked=true;Promise.resolve(api.apiStatus()).then(st=>{if(!st)return;let any=false;
     for(const s of ACCTS){const x=st[s.id];if(x&&(x.state==="ok"||x.state==="fail")&&!acctSt[s.id]){acctSt[s.id]=x;any=true}}if(any&&onAcct())render()}).catch(()=>{})}
@@ -723,7 +723,7 @@ function consoleSection(b,def){
   adv.append(
     el("div",{class:"field"},el("div",{class:"lbl"},"Game launch options"),el("div",{class:"row"},ga,el("button",{type:"button",class:"btn small",onclick:()=>{ga.value=c.gameArgs=def.gameArgs;changed()}},"Reset")),el("div",{class:"hint-text",text:`{rom} is replaced with the game file. Default: ${def.gameArgs}`})),
     el("div",{class:"field"},el("div",{class:"lbl"},"Options when opening the emulator on its own"),el("div",{class:"row"},ea)),
-    el("div",{class:"field"},el("div",{class:"lbl"},"Hide the emulator while it starts"),el("div",{class:"row"},cs,el("span",{class:"hint-text",text:"seconds"})),el("div",{class:"hint-text",text:`Boxshelf's loading screen stays in front this long so you don't see ${def.emulatorName}'s window before the game goes fullscreen. Raise it if you still see a flash, 0 turns it off. Default: ${def.coverSeconds}.`})),
+    el("div",{class:"field"},el("div",{class:"lbl"},"Hide the emulator while it starts"),el("div",{class:"row"},cs,el("span",{class:"hint-text",text:"seconds"})),el("div",{class:"hint-text",text:`Orbitals Game's loading screen stays in front this long so you don't see ${def.emulatorName}'s window before the game goes fullscreen. Raise it if you still see a flash, 0 turns it off. Default: ${def.coverSeconds}.`})),
     el("div",{class:"d-actions"},el("button",{type:"button",class:"btn small",disabled:!c.emulator,onclick:()=>api.launchEmulator(def.id).catch(e=>Shelf.toast(e.message))},`Test: open ${def.emulatorName}`)));
   b.append(card("Advanced","",adv));
 }
@@ -791,7 +791,7 @@ function librarySection(b){
   manPaint();
   // which manuals were added or swapped for sharper English copies lately (from the manual collections)
   if(api.recentManuals){const box=el("details",{class:"field man-recent-box"},el("summary",{class:"lbl",text:"Recent manual updates"}),el("div",{class:"hint-text",text:"Loading…"}));b.append(box);
-    api.recentManuals().then(list=>{box.lastChild.remove();if(!list||!list.length){box.append(el("div",{class:"hint-text",text:"None yet. Manuals are checked in the background a minute after Boxshelf starts; older or non-English ones are swapped for sharp English copies when one is found (the old pages are kept in covers\\.manual-originals)."}));return}
+    api.recentManuals().then(list=>{box.lastChild.remove();if(!list||!list.length){box.append(el("div",{class:"hint-text",text:"None yet. Manuals are checked in the background a minute after Orbitals Game starts; older or non-English ones are swapped for sharp English copies when one is found (the old pages are kept in covers\\.manual-originals)."}));return}
       const ul=el("div",{class:"man-recent"});list.forEach(x=>{const d=new Date(x.at);ul.append(el("div",{class:"man-recent-row"},el("b",{text:x.title}),` ${x.system?"· "+x.system+" ":""}· ${x.upgraded?(x.w>=x.oldW?`sharper copy (${x.oldW} → ${x.w} px wide)`:`English edition (was ${x.oldW} px, now ${x.w} px)`):"added"} · ${x.pages} pages · ${d.toLocaleDateString()}`))});box.append(ul)}).catch(()=>{box.lastChild.textContent="Couldn't read the list."})}
 }
 // repainting a panel (after a tick, a toggle…) replaced the button you were on, so the controller fell back to the
@@ -856,7 +856,7 @@ function manPaintDone(){
     manBox.append(el("div",{class:"art-finish"},el("div",{class:"art-finish-icon",text:"✓"}),el("div",{},el("div",{class:"art-finish-title",text:"All done"}),el("div",{class:"hint-text",text:`${added} manual${added===1?"":"s"} added${miss?`, ${miss} game${miss===1?"":"s"} still without one`:""} · took ${fmtSecs((Date.now()-S.started)/1000)}. They show up when you close Settings.`}))));
     const lst=(row,arr,label,cls)=>{if(!arr.length)return;row.append(el("details",{class:"art-miss "+cls},el("summary",{text:label}),el("div",{class:"art-glist"},...arr.map(x=>Array.isArray(x)?el("div",{class:"art-gl"},el("span",{text:x[0]}),el("small",{text:x[1]})):el("div",{class:"art-gl"},el("span",{text:x}))))))};
     r.systems.forEach(x=>{const row=el("div",{class:"art-res"},el("div",{class:"art-res-top"},el("b",{text:x.name}),el("span",{text:(x.added.length?`${x.added.length} added`:"nothing new")+(x.had?` · ${x.had} already had one`:"")})));
-      lst(row,x.added,`${x.added.length} manual${x.added.length===1?"":"s"} added`,"new");lst(row,x.unsure,`${x.unsure.length} unsure match${x.unsure.length===1?"":"es"} skipped`,"up");if(["sw","ps4","ps5"].includes(x.id))lst(row,x.none,`${x.none.length} with no printed manual (the guide is inside the game; Boxshelf makes a booklet instead)`,"");else lst(row,x.none,`${x.none.length} not found`,"");lst(row,x.failed,`${x.failed.length} failed to download`,"");manBox.append(row)});}
+      lst(row,x.added,`${x.added.length} manual${x.added.length===1?"":"s"} added`,"new");lst(row,x.unsure,`${x.unsure.length} unsure match${x.unsure.length===1?"":"es"} skipped`,"up");if(["sw","ps4","ps5"].includes(x.id))lst(row,x.none,`${x.none.length} with no printed manual (the guide is inside the game; Orbitals Game makes a booklet instead)`,"");else lst(row,x.none,`${x.none.length} not found`,"");lst(row,x.failed,`${x.failed.length} failed to download`,"");manBox.append(row)});}
   manBox.append(el("div",{class:"row"},el("button",{type:"button",class:"btn primary",onclick:()=>{manState.screen="plan";manState.rep=null;manState.err=null;manState.cov=null;api.manualCoverage&&api.manualCoverage().then(l=>{manState.cov=l||[];manPaint()}).catch(()=>{manState.cov=[];manPaint()});manPaint()}},"Back to the manuals list")));
 }
 /* ---------- Settings → Box art: pick per console which pictures to fetch, then three clear screens (start, progress, finish) ---------- */
@@ -1129,7 +1129,7 @@ async function doneSection(b){
   // Windows: the art was chosen on the Box art page; here its first download shows its progress (covers:auto from
   // main.js autoCovers, which the scan below starts), then points to the Art Studio
   if(winWizard()&&cfg.ui.autoCovers===true){const line=el("div",{class:"wz2-prog"},el("span",{class:"scanning"}),el("span",{class:"wz2-pt",text:" Getting box art starts in a moment…"}));
-    const box=el("section",{class:"card grp wz2-artdone"},line,el("div",{class:"hint-text",text:"You can open Boxshelf now; covers fill in as they arrive."}));b.append(box);watchArt(line,box)}
+    const box=el("section",{class:"card grp wz2-artdone"},line,el("div",{class:"hint-text",text:"You can open Orbitals Game now; covers fill in as they arrive."}));b.append(box);watchArt(line,box)}
   // online look-ups are off until you say yes here (or later in Settings → Art & manuals); Android asked already
   if(!window.BS_WIZARD_EXTRA&&!winWizard())b.append(card("Box art & manuals from the internet","Looking art and manuals up sends your game titles (and GameCube/Wii disc IDs) to the libretro thumbnails, the LaunchBox Games Database, GameTDB, GamesDatabase.org and the Internet Archive. Nothing else about you or your PC is sent.",
     toggle("Fetch box art for new games automatically",cfg.ui.autoCovers===true,v=>{cfg.ui.autoCovers=v;persist()},"done-ac"),
@@ -1163,7 +1163,7 @@ async function biosDone(b,shelves){if(!api.emuSetupStatus)return;const miss=[];
     try{const st=await api.emuSetupStatus(s.id),x=st&&st.supported&&st.bios;if(x&&!x.ok&&x.need!=="opt")miss.push({id:s.id,name:def.name,emu:st.name||def.emulatorName||"its emulator"})}catch{}}
   if(!miss.length||!b.isConnected)return;
   b.append(el("section",{class:"card grp wz2-bios"},el("div",{class:"wz2-fh"},el("span",{class:"wz2-fname",text:"Still needed: BIOS files"})),
-    el("p",{class:"hint-text",text:"These consoles need a BIOS from your own console before their games start. Boxshelf reminds you before you play, and Settings → Library lists them under Needs attention."}),
+    el("p",{class:"hint-text",text:"These consoles need a BIOS from your own console before their games start. Orbitals Game reminds you before you play, and Settings → Library lists them under Needs attention."}),
     ...miss.map(m=>fixRow(m.name,`${m.emu} needs a BIOS`,false,api.openBiosFolder?el("button",{type:"button",class:"btn small",onclick:()=>Promise.resolve(api.openBiosFolder(m.id)).catch(e=>Shelf.toast(e.message||String(e)))},"Open the BIOS folder"):null))))}
 async function finish(){if(finishing)return;finishing=true;try{await finishNow()}finally{finishing=false}}
 async function finishNow(){pickInit();const hd=applyLook();cfg.setupDone=true;wizard=false;
@@ -1184,8 +1184,8 @@ function watchArt(line,box){artLine=line;artDoneBox=box;artToast=true;artHeard=f
     t.textContent=" "+(i.total?`Getting box art · ${i.system||"games"}: ${i.done} of ${i.total}`:(i.stage||"Getting box art…"))});
 }
 function artDone(failed){const artBox=artDoneBox;if(!artBox)return;artBox.innerHTML="";
-  artBox.append(el("div",{class:"wz2-prog"},el("span",{class:"wz2-ok","aria-hidden":"true",text:failed?"!":"✓"}),el("span",{text:failed?" Couldn't reach the art databases just now. Boxshelf tries again next time it starts.":" Box art is ready."})),
-    el("div",{class:"hint-text",text:"Want a different look for a console, or a single game? The Art Studio has every version Boxshelf found."}),
+  artBox.append(el("div",{class:"wz2-prog"},el("span",{class:"wz2-ok","aria-hidden":"true",text:failed?"!":"✓"}),el("span",{text:failed?" Couldn't reach the art databases just now. Orbitals Game tries again next time it starts.":" Box art is ready."})),
+    el("div",{class:"hint-text",text:"Want a different look for a console, or a single game? The Art Studio has every version Orbitals Game found."}),
     el("div",{class:"d-actions"},el("button",{type:"button",class:"btn",onclick:async()=>{await finish();open({page:"artstudio"})}},"Open the Art Studio")))}
 
 /* ---------- keyboard & controller ---------- */

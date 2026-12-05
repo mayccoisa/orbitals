@@ -4,7 +4,7 @@
 // quiet and the next start tries again.
 const https = require('https');
 
-const REPO = 'mayccoisa/meu-hub'; // [FORK] check exclusively our Meu Hub repository, never upstream Boxshelf
+const REPO = 'mayccoisa/meu-hub'; // [FORK] check exclusively our Meu Hub repository, never upstream Orbitals Game
 const REPOS = [REPO]; // [FORK]
 const PAGE = `https://github.com/${REPO}`;
 const LINKS = { page: PAGE, releases: `${PAGE}/releases`, issues: `${PAGE}/issues/new/choose` };

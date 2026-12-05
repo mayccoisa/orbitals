@@ -54,7 +54,7 @@ function libraryPaths(steamPath) {
   return [...out.values()];
 }
 // (beta.14) a library on a drive that doesn't answer (asleep, unplugged, a network share that's gone) froze the whole app while
-// Boxshelf read it, because those reads wait in the main process (issue #34). probeLibraries() asks each drive without waiting
+// Orbitals Game read it, because those reads wait in the main process (issue #34). probeLibraries() asks each drive without waiting
 // on it; one that hasn't answered within a few seconds is left out (and remembered for 5 minutes, so it doesn't cost the wait
 // again on every shelf refresh); libraryFolders() then never touches it.
 const DEAD = new Map(), DEAD_FOR = 5 * 60e3;

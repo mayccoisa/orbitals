@@ -1,4 +1,4 @@
-/* (beta.12, Linux Game Mode) Boxshelf's own file and folder browser (picker.js): Settings' look, sized for a TV or the Deck */
+/* (beta.12, Linux Game Mode) Orbitals Game's own file and folder browser (picker.js): Settings' look, sized for a TV or the Deck */
 .bsp{position:fixed;inset:0;z-index:2147482000;display:none;background:rgba(5,6,12,.86);font-family:var(--ui,inherit);color:#f3f5fb}
 .bsp.on{display:grid;place-items:center}
 .bsp-box{width:min(1100px,92vw);height:min(720px,86vh);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:22px 24px;border-radius:20px;background:#121521;box-shadow:0 30px 80px rgba(0,0,0,.6)}

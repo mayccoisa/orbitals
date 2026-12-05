@@ -1,4 +1,4 @@
-/* Boxshelf UI sound, second pass. Still fully synthesised (nothing to download, always in tune with itself),
+/* Orbitals Game UI sound, second pass. Still fully synthesised (nothing to download, always in tune with itself),
    but built like a small instrument rather than a beeper:
    - every voice is a struck/plucked tone: a fast pitch drop at the onset (the "thump" that makes a tick feel
      physical), inharmonic partials for the glass/bell voices, a touch of noise for the transient
@@ -225,7 +225,7 @@ window.Sound = (() => {
   };
   let bootPick = 'chime'; // until one of the new ones is picked
   BOOTS.chime = () => bootChime();
-  // The Boxshelf boot: one signature you'll know from the first note, the same on every console but played in that
+  // The Orbitals Game boot: one signature you'll know from the first note, the same on every console but played in that
   // console's own key (so a GameCube boot and a Wii boot are related, not identical). A soft power-on thump, a breath of
   // air sweeping up, four clear bell notes rising (root, fifth, sixth, octave) and a bright open chord that rings out
   // over a warm pad, with two tiny sparkles at the top. Crisp attacks, short room, everything done by ~3 s.
@@ -1051,7 +1051,7 @@ window.Sound = (() => {
   // fade everything out over ms, then suspend; the next sound brings the level straight back
   let fadeT = 0;
   function fadeOut(ms = 900) { if (!ctx || ctx.state !== 'running' || !master) return suspend(); const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + ms / 1000); clearTimeout(fadeT); fadeT = setTimeout(() => { suspend(); }, ms + 60); }
-  // made once while Boxshelf is idle after start-up: the audio engine and the 'air' noise buffers cost ~50 ms the first time
+  // made once while Orbitals Game is idle after start-up: the audio engine and the 'air' noise buffers cost ~50 ms the first time
   function warm() { try { const c = ensure(); if (c) { airNoise(c); if (BAKE) primeTicks(); } } catch {} }
   return { warm, setSink, play, set, render, renderDemo, renderMusic, ambientStart, ambientStop, music: () => ext ? { track: ext.kind === 'pack' ? 'pack:' + ext.id : 'mine', level: ext.level, playing: !!(ext.el && !ext.el.paused) } : amb ? { track: amb.id, level: amb.level / MUS_GAIN, step: amb.step } : null,
     // (beta.14) Settings > Sound and the quick menu

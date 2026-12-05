@@ -349,7 +349,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           <div class="fkds-row">
             <div class="fkds-row-main">
               <div class="fkds-row-title">Prateleira 3D física</div>
-              <div class="fkds-row-sub">Abre a prateleira 3D de caixas físicas do Boxshelf com museu e manuais.</div>
+              <div class="fkds-row-sub">Abre a prateleira 3D de caixas físicas do Orbitals Game com museu e manuais.</div>
             </div>
             <div class="fkds-row-acts">
               <button type="button" class="fkds-btn" data-ds-act="openShelf3d">Abrir Prateleira 3D</button>
@@ -493,7 +493,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           </div>
           <div class="fkds-row">
             <div class="fkds-row-main">
-              <div class="fkds-row-title">Configurações avançadas do sistema (emuladores e Boxshelf)</div>
+              <div class="fkds-row-title">Configurações avançadas do sistema (emuladores e Orbitals Game)</div>
               <div class="fkds-row-sub">Acesso direto ao painel completo de emuladores, ROMs, RetroAchievements e controles do sistema.</div>
             </div>
             <div class="fkds-row-acts">

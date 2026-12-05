@@ -1,5 +1,5 @@
 // Custom themes (1.76, Windows): a picture behind the shelf, made by the user. Each one is a folder in "Custom themes"
-// beside Boxshelf:
+// beside Orbitals Game:
 //   background.jpg / .png / .webp / .svg   the picture (required; a folder with a single picture uses that one)
 //   gc.jpg, ps2.png, …                     optional: a picture for one console's shelf (named after its id)
 //   theme.json                             optional: { "name", "accent": "#rrggbb", "shade": 0-0.9, "blur": true/false,
@@ -181,7 +181,7 @@ function exportZip(id, destDir) {
     if (n.toLowerCase() === 'theme.json' || PIC_OR_VIDEO.test(n)) entries.push({ name: n, data: fs.readFileSync(f) }); }
   if (!entries.length) throw new Error('That theme has no files to share.');
   const base = path.basename(dir).replace(/[<>:"/\\|?*\x00-\x1f]/g, '') || 'Theme';
-  let file = path.join(destDir, `${base} (Boxshelf theme).zip`); for (let k = 2; fs.existsSync(file); k++) file = path.join(destDir, `${base} (Boxshelf theme) ${k}.zip`);
+  let file = path.join(destDir, `${base} (Orbitals Game theme).zip`); for (let k = 2; fs.existsSync(file); k++) file = path.join(destDir, `${base} (Orbitals Game theme) ${k}.zip`);
   fs.mkdirSync(destDir, { recursive: true }); fs.writeFileSync(file, zipWrite(entries)); log('Custom theme shared:', path.basename(file));
   return file;
 }
@@ -195,9 +195,9 @@ function importZip(file) {
     const n = en.name.split(/[\\/]/).pop(), low = n.toLowerCase(), stem = low.replace(/\.[^.]+$/, '');
     if (low === 'theme.json' || (PIC_OR_VIDEO.test(n) && (stem === 'background' || stem === 'night' || sysIds.has(stem)))) { if (!got[low]) got[low] = en; }
   }
-  if (!Object.keys(got).some(n => /^background\./.test(n))) throw new Error("That zip doesn't hold a Boxshelf theme (no background picture in it).");
+  if (!Object.keys(got).some(n => /^background\./.test(n))) throw new Error("That zip doesn't hold an Orbitals Game theme (no background picture in it).");
   let j = {}; if (got['theme.json']) { try { const o = JSON.parse(String(got['theme.json'].get() || '').replace(/^﻿/, '')); if (o && typeof o === 'object' && !Array.isArray(o)) j = o; } catch {} }
-  const nm = (typeof j.name === 'string' && j.name.trim() ? j.name.trim() : path.basename(file).replace(/\.zip$/i, '').replace(/\s*\(Boxshelf theme\)(\s*\d+)?$/i, '')).slice(0, 40) || 'Shared theme';
+  const nm = (typeof j.name === 'string' && j.name.trim() ? j.name.trim() : path.basename(file).replace(/\.zip$/i, '').replace(/\s*\((?:Orbitals Game|Boxshelf) theme\)(\s*\d+)?$/i, '')).slice(0, 40) || 'Shared theme';
   const base = nm.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim() || 'Shared theme';
   fs.mkdirSync(ROOT, { recursive: true }); let folder = base; for (let k = 2; fs.existsSync(path.join(ROOT, folder)); k++) folder = `${base} ${k}`;
   const dir = path.join(ROOT, folder); fs.mkdirSync(dir);
@@ -267,7 +267,7 @@ function ensureExamples() {
       'theme.json (optional): {"name": "My theme", "accent": "#6b8cff", "shade": 0.35, "blur": false, "glow": 0.35}',
       '  shade: how much darker the picture is made (0 to 0.9), so the shelf stays easy to read.',
       '  blur: true softens the picture.   glow: how bright the light under the shelf is (0 to 1).',
-      'Then in Boxshelf: Settings > Display > Find themes again. Themes are only pictures and settings, never programs.', ''].join('\r\n'));
+      'Then in Orbitals Game: Settings > Display > Find themes again. Themes are only pictures and settings, never programs.', ''].join('\r\n'));
     log('Custom themes: made the folder with three examples');
   } catch (e) { log('Custom themes: could not make the folder', e.message); }
 }

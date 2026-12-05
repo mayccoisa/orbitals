@@ -1,6 +1,6 @@
 // ScreenScraper (screenscraper.fr, API v2): box fronts, backs, spines, full wraps and disc / cartridge art by region, for the
 // Art Studio. Optional: nothing happens without the user's own ScreenScraper account (Settings → Accounts & services).
-// ScreenScraper also wants a developer login (devid / devpassword) on every call; Boxshelf has none of its own to ship, so the
+// ScreenScraper also wants a developer login (devid / devpassword) on every call; Orbitals Game has none of its own to ship, so the
 // user may enter one, and without it the calls are tried as they are (the Test says plainly when the developer login is what's missing).
 // Credentials: read only through creds(), put into the address at the moment of the request and never stored with it. The media
 // addresses ScreenScraper answers with carry every credential in their query: they're kept and cached WITHOUT them (clean()),
@@ -20,7 +20,7 @@ const BASE = 'https://api.screenscraper.fr/api2';
 const SOFT = 'Boxshelf';
 const UA = `Boxshelf/${(() => { try { return require('../package.json').version; } catch { return '0'; } })()}`;
 const HIT_TTL = 7 * 864e5, MISS_TTL = 864e5, HASH_MAX = 64 * 1048576, TIMEOUT = 15000, DL_TIMEOUT = 45000, MAX_GAMES = 20000, MAX_HASH = 20000;
-// ScreenScraper's console numbers (systemesListe.php) for the shelves Boxshelf has; PS4 and Steam aren't covered
+// ScreenScraper's console numbers (systemesListe.php) for the shelves Orbitals Game has; PS4 and Steam aren't covered
 const SYS = { gc: 13, wii: 16, wiiu: 18, sw: 225, n3ds: 17, psp: 61, ps2: 58, ps3: 59, x360: 33, xbox: 32, megadrive: 1, mastersystem: 2, nes: 3, snes: 4, gb: 9, gbc: 10, gba: 12, n64: 14, nds: 15, gamegear: 21, dreamcast: 23, saturn: 22, pcengine: 31, neogeo: 142, arcade: 75, segacd: 20, sega32x: 19, atari2600: 26, atarilynx: 28, wonderswan: 45, dos: 135, psx: 57 }; // (beta.6: the retro shelves)
 // media type → Art Studio part. box-texture is the whole wrap (back | spine | front): the spine is cut from it. (box-3D is a
 // rendered 3D box, not flat art: not offered, the same as LaunchBox's "Box - 3D")
@@ -40,7 +40,7 @@ const CRED_PARAM = /^(devid|devpassword|softname|ssid|sspassword|output)$/i;
 let creds = () => ({}), log = () => {}, cacheFile = null, cache = null, saveT = null, fetchFn = null, matchFn = null, discIdFn = null;
 let pausedUntil = 0, pauseWhy = '', badSig = '', maxThreads = 1, spacing = 0, lastAt = 0, active = 0; const queue = [];
 function init(o = {}) { creds = o.creds || creds; log = o.log || log; cacheFile = o.dataDir ? path.join(o.dataDir, 'ss-cache.json') : null; cache = null; fetchFn = o.fetch || null; matchFn = o.match || null; discIdFn = o.discId || null; pausedUntil = 0; pauseWhy = ''; badSig = ''; maxThreads = 1; spacing = 0; }
-// (beta.7) Boxshelf's own developer login, when this build has one: main/ss-dev.json { "devId", "devPass" }, put there for the
+// (beta.7) Orbitals Game's own developer login, when this build has one: main/ss-dev.json { "devId", "devPass" }, put there for the
 // app builds only. It's never in git (the .gitignore lists it) and so never in the public source. One the player enters wins.
 // (beta.12: the file's placeholders, "YOUR-…", count as no login: a file not filled in yet must not look like a wrong one)
 // (read as text, tabs and line breaks typed into a value taken out first: they made the file unreadable JSON)
@@ -86,7 +86,7 @@ function cacheSave() {
 class SsError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 function pause(ms, why) { pausedUntil = Math.max(pausedUntil, Date.now() + ms); pauseWhy = why; }
 const nextUtcDay = () => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - Date.now() + 60e3; };
-const PAUSE_MSG = { rate: 'ScreenScraper asked us to slow down', quota: "Today's ScreenScraper lookups are used up", closed: 'ScreenScraper is closed to apps right now', auth: 'The ScreenScraper login was not accepted', blocked: 'ScreenScraper has blocked this version of Boxshelf' };
+const PAUSE_MSG = { rate: 'ScreenScraper asked us to slow down', quota: "Today's ScreenScraper lookups are used up", closed: 'ScreenScraper is closed to apps right now', auth: 'The ScreenScraper login was not accepted', blocked: 'ScreenScraper has blocked this version of Orbitals Game' };
 // (beta.14) stale(): checked once the turn comes; true = given up without a request (and without using up the spacing):
 // the Art Studio's previews of a part no longer on screen, which used to keep a new game's lookup waiting behind them
 const STALE = Symbol('stale');
@@ -295,7 +295,7 @@ async function download(url, dest, opts = {}) {
 async function test() {
   const c = C(); if (!c.user || !c.pass) return { ok: false, error: 'no account' };
   if (pauseWhy !== 'quota' && pauseWhy !== 'blocked') { pausedUntil = 0; pauseWhy = ''; } // a test is a fresh try (a used-up day stays used up)
-  // (beta.7) refused with no developer login at all (the usual case until Boxshelf has its own): say that, not "not accepted"
+  // (beta.7) refused with no developer login at all (the usual case until Orbitals Game has its own): say that, not "not accepted"
   const noDev = !hasDevLogin();
   try { const r = await api('ssuserInfos.php', {}, c); if (!r || !r.ssuser) return { ok: false, error: noDev ? 'no developer login' : 'not accepted' }; if (sigOf(c) === badSig) badSig = ''; return { ok: true, left: r.limits ? r.limits.left : null }; }
   catch (e) { return { ok: false, error: e.code === 'auth' ? (noDev ? 'no developer login' : /developer/.test(e.message) ? 'developer login not accepted' : 'not accepted') : e.message }; }

@@ -212,7 +212,7 @@ const manualFiles = (dir, base, ls) => { const pre = (base + '-manual').toLowerC
 function moveFile(a, b) { try { fs.renameSync(a, b); } catch { fs.copyFileSync(a, b); fs.unlinkSync(a); } }
 
 // systems: [{def, cfg}]. opts: { renderPdf(pdfPath) -> [dataURL], crop(file, side) -> Buffer, cancelled() }
-// a manual's pages as Boxshelf sees them: how many are real pages, how sharp they are, whether some are junk
+// a manual's pages as Orbitals Game sees them: how many are real pages, how sharp they are, whether some are junk
 function inspect(dir, base) {
   const files = manualFiles(dir, base).filter(f => !/\.pdf$/i.test(f));
   const w = files.map(f => (spreads.sizeOf(path.join(dir, f)) || [0])[0]);

@@ -1,4 +1,4 @@
-// Hidden window: cuts a two-page scan into its left and right halves (off Boxshelf's main thread, which a large
+// Hidden window: cuts a two-page scan into its left and right halves (off Orbitals Game's main thread, which a large
 // scan used to freeze for up to a couple of seconds). The image arrives as bytes: a canvas holding a file:// image
 // is "tainted" and can't be exported.
 /* global wum */

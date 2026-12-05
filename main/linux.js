@@ -6,7 +6,7 @@ const { spawnSync } = require('child_process');
 
 const isLinux = process.platform === 'linux';
 
-// Boxshelf's own folder (data\, Custom themes\, Songs\ …). An AppImage runs from a read-only mount that's gone after it
+// Orbitals Game's own folder (data\, Custom themes\, Songs\ …). An AppImage runs from a read-only mount that's gone after it
 // closes, so the folder beside the .AppImage is used only when it already has a "data" folder (a portable setup);
 // otherwise ~/Boxshelf. A plain `electron .` (development) keeps its project folder.
 function appRoot(isPackaged, devDir) {
@@ -25,7 +25,7 @@ const isRetroArch = exe => /^(retroarch|org\.libretro\.retroarch|retroarch.*\.ap
 function retroCore(exe, core) {
   const home = os.homedir(), dir = path.dirname(String(exe || ''));
   // (beta.14) an AppImage can keep its own portable home or config beside it (<name>.AppImage.home / .config): RetroArch's
-  // settings and downloaded cores are there then, not in ~/.config (a player had to symlink them for Boxshelf to see them)
+  // settings and downloaded cores are there then, not in ~/.config (a player had to symlink them for Orbitals Game to see them)
   const img = /\.appimage$/i.test(String(exe || '')) ? String(exe) : '';
   // [config folder, the home "~" means in its retroarch.cfg]
   const cfgs = [...(img ? [[path.join(img + '.config', 'retroarch'), home], [path.join(img + '.home', '.config', 'retroarch'), img + '.home']] : []),
@@ -69,7 +69,7 @@ function zipList(file) {
   return null;
 }
 
-// (beta.12) one fixed name for Boxshelf's AppImage, ~/.local/share/boxshelf/Boxshelf.AppImage: a link pointed at the
+// (beta.12) one fixed name for Orbitals Game's AppImage, ~/.local/share/boxshelf/Boxshelf.AppImage: a link pointed at the
 // AppImage that's running, each time it starts. Steam's shortcut and Start at login use it, so a new version (a new file
 // name: Boxshelf-<version>-linux.AppImage) doesn't leave them pointing at a file that's gone. '' outside an AppImage
 function stableAppImage(env = process.env, home = os.homedir()) {

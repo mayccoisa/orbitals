@@ -115,7 +115,7 @@ window.boxshelf={
       fsPlaces:async()=>[{label:"Home",path:"/home/deck"},{label:"SD card",path:"/run/media/mmcblk0p1"},{label:"Emulation (EmuDeck)",path:"/home/deck/Emulation"}],
       fsList:async dir=>{const T={"/home/deck":[{n:"Applications",d:true},{n:"Emulation",d:true},{n:"notes.txt",d:false}],"/home/deck/Emulation":[{n:"roms",d:true},{n:"bios",d:true}],"/home/deck/Emulation/roms":[{n:"gc",d:true},{n:"snes",d:true}],"/home/deck/Emulation/roms/snes":[{n:"Game.sfc",d:false},{n:"Other.zip",d:false}],"/home/deck/Applications":[{n:"Dolphin.AppImage",d:false}],"/run/media/mmcblk0p1":[{n:"Emulation",d:true}]};
         const d=dir||"/home/deck",up=d.replace(/\/[^/]+$/,"")||"/";return {dir:d,parent:d==="/"?"":up,entries:T[d]||[]}},
-      // (beta.8) ?deck=desktop: a Steam Deck in Desktop Mode, Boxshelf not started by Steam (?deck=steam: started by Steam)
+      // (beta.8) ?deck=desktop: a Steam Deck in Desktop Mode, Orbitals Game not started by Steam (?deck=steam: started by Steam)
       deckInfo:async()=>{const m=(location.search.match(/[?&]deck=(\w+)/)||[])[1];return m?{linux:true,deck:true,steam:m==="steam",gameMode:false,canAdd:true,inSteam:!!window.__inSteam,flags:[]}:{linux:false,deck:false,steam:false,gameMode:false,canAdd:false}},
       addToSteam:async()=>{await wait(200);window.__added=(window.__added||0)+1;window.__inSteam=true;return {ok:true,users:1,updated:false,reopened:true}},
       clipStatus:async()=>({supported:true,helper,getting:false,n:kept.size,bytes:kept.size*4e6}),
@@ -215,7 +215,7 @@ window.boxshelf={
     Object.assign(t,{name:String(j.name||"My theme").slice(0,40),accent:j.accent||"#d66a3a",shade:+j.shade||0,glow:j.glow!=null?+j.glow:.35,soften:+j.soften||0,blur:+j.soften>0,vignette:+j.vignette||0,focus:j.focus||"center",floor:j.floor||"glow",
       motion:j.motion||"none",particles:j.particles||"none",scanlines:!!j.scanlines,sound:j.sound||"",music:j.music||"",when:j.when||"always",shelves:j.shelves||[]});window.__mockSaved=(window.__mockSaved||0)+1;return t.id},
   customThemeRemove:async id=>{const l=window.__mockCustom||[];const i=l.findIndex(x=>x.id===id);if(i>=0)l.splice(i,1);return true},
-  customThemeExport:async id=>{window.__mockShared=(window.__mockShared||0)+1;return root+"\\Desktop\\"+id+" (Boxshelf theme).zip"},
+  customThemeExport:async id=>{window.__mockShared=(window.__mockShared||0)+1;return root+"\\Desktop\\"+id+" (Orbitals Game theme).zip"},
   customThemePreviewUrl:async file=>(window.__mockCustom&&window.__mockCustom[0]&&window.__mockCustom[0].bg)||null,
   customThemeImport:async file=>{const l=window.__mockCustom||(window.__mockCustom=[]);const id="custom-shared-"+(l.length+1);l.push({id,name:"Shared "+(l.length+1),accent:"#3ad1a0",shade:.3,blur:false,glow:.35,sys:{},bg:l[0]?l[0].bg:""});return id},
   setTheme:async()=>{throw new Error("Preview mode: logos work in the desktop app")},
@@ -251,9 +251,9 @@ window.boxshelf={
   // (1.82) the beta page: a newer beta is out (tests check the Settings rows and the shelf's notice)
   updateCheck:async()=>({current:"1.82.0-beta.1",latest:"1.82.0-beta.2",newer:true,url:"https://example.com/releases/beta.2",notes:"## What's new\n- **Video previews** in Details\n- A new [Details](https://example.com) page\n- <b>Ten</b> more consoles",links:{page:"https://example.com/",releases:"https://example.com/releases",issues:"https://example.com/issues/new/choose"},checkedAt:Date.now()}),
   onUpdate:cb=>{if(/[?&]update=1/.test(location.search))setTimeout(()=>cb({current:"1.82.0-beta.1",latest:"1.82.0-beta.2",newer:true,url:"https://example.com/releases/beta.2",notes:"## What's new\n- **Video previews** in Details\n- A new [Details](https://example.com) page\n- <b>Ten</b> more consoles\n- Fourth item"}),4000)}, // only on a test page that asks for it
-  // (beta.14) Update now: ?updnow=1 makes this a Boxshelf that can update itself (else the download page, as before);
+  // (beta.14) Update now: ?updnow=1 makes this an Orbitals Game that can update itself (else the download page, as before);
   // ?updslow=1 keeps the download at 40%. window.__upd counts the presses. ?keepundo=1: a safety copy from the last update
-  ...(()=>{const q=location.search,can=/[?&]updnow=1/.test(q),L=[];let s={state:"idle"},t=0;const view=()=>Object.assign({},s,{support:can,why:can?"":"Update now works in the downloaded Boxshelf. Get the new one from its page instead.",selfRestart:true});
+  ...(()=>{const q=location.search,can=/[?&]updnow=1/.test(q),L=[];let s={state:"idle"},t=0;const view=()=>Object.assign({},s,{support:can,why:can?"":"Update now works in the downloaded Orbitals Game. Get the new one from its page instead.",selfRestart:true});
     const set=x=>{s=x;L.forEach(f=>{try{f(view())}catch{}});return view()};const U=()=>window.__upd=window.__upd||{starts:0,cancels:0,installs:0};
     return {updateInfo:async()=>view(),onUpdateState:fn=>{L.push(fn);return ()=>{const i=L.indexOf(fn);if(i>=0)L.splice(i,1)}},
       updateStart:async()=>{U().starts++;if(!can)return set({state:"error",error:view().why});if(s.state==="downloading"||s.state==="ready")return view();set({state:"downloading",version:"1.82.0-beta.2",pct:0});
@@ -262,11 +262,11 @@ window.boxshelf={
       updateInstall:async()=>{if(s.state!=="ready")throw new Error("The update isn't downloaded yet.");U().installs++;return set({state:"installing",version:s.version})},
       keepInfo:async()=>({safety:/[?&]keepundo=1/.test(q)?{version:"1.82.0-beta.13",at:Date.now()-864e5,files:7}:null,problems:[],current:"1.82.0-beta.14"}),
       keepUndo:async()=>{window.__keepUndo=(window.__keepUndo||0)+1;return {ok:true,version:"1.82.0-beta.13"}}}})(),
-  // (beta.14) first run: ?bring=1 has another Boxshelf's finished setup on this PC; Copy it over "restarts" into the shelf
+  // (beta.14) first run: ?bring=1 has another Orbitals Game's finished setup on this PC; Copy it over "restarts" into the shelf
   ...(()=>{const L=[];return {
     bringFind:async()=>(/[?&]bring=1/.test(location.search)&&!config.setupDone?{version:"1.82.0-beta.13",dataDir:"D:\\Games\\Boxshelf\\data",lastRun:Date.now()-3600e3}:null),
     // ?bringpick=1: nothing found, and choosing the old folder finds a beta.12 setup (?bringpick=bad: a folder without one)
-    bringChoose:async()=>{if(config.setupDone)return null;window.__bringChose=(window.__bringChose||0)+1;if(/[?&]bringpick=bad/.test(location.search))throw new Error("That folder has no finished Boxshelf setup. Choose the folder your old Boxshelf ran from (it has a \"data\" folder in it).");
+    bringChoose:async()=>{if(config.setupDone)return null;window.__bringChose=(window.__bringChose||0)+1;if(/[?&]bringpick=bad/.test(location.search))throw new Error("That folder has no finished Orbitals Game setup. Choose the folder your old Orbitals Game ran from (it has a \"data\" folder in it).");
       return /[?&]bringpick=1/.test(location.search)?{version:"1.82.0-beta.12",dataDir:"C:\\Games\\Boxshelf-1.82.0-beta.12-windows\\data",lastRun:Date.now()-86400e3}:null},
     bringSize:async()=>734003200,bringSkip:async()=>{window.__bringSkip=(window.__bringSkip||0)+1;return true},
     onBringProgress:fn=>{L.push(fn);return ()=>{}},
@@ -366,7 +366,7 @@ window.boxshelf={
   archiveDownload:(id,kind,title)=>new Promise((res,rej)=>{mockDl[id]={rej,t:setTimeout(()=>{delete mockDl[id];res({existed:false,name:`${title}.pdf`,count:0})},4000)}}),
   archiveCancel:async id=>{const j=mockDl[id];if(!j)return false;clearTimeout(j.t);delete mockDl[id];setTimeout(()=>j.rej(new Error("Cancelled.")),50);return true},
   readingWhere:async()=>({root,custom:false,magazines:root+"\\Magazines",guides:root+"\\Guides"}),
-  readingOld:async()=>[{root:"C:\\Users\\you\\Desktop\\Old Boxshelf",why:"log",magazines:{files:12,bytes:9.6e8},guides:{files:3,bytes:2.1e8},files:15,bytes:1.17e9}],
+  readingOld:async()=>[{root:"C:\\Users\\you\\Desktop\\Old Orbitals Game",why:"log",magazines:{files:12,bytes:9.6e8},guides:{files:3,bytes:2.1e8},files:15,bytes:1.17e9}],
   readingImport:async()=>{await wait(600);return {copied:15,skipped:0,failed:0,bytes:1.17e9,total:15}},readingImportStop:async()=>true,onReadingImport:()=>{}
 };
 artStudioMock(window.boxshelf,{consoles,titles,config:()=>config,root,folder,ext,wait});
@@ -413,7 +413,7 @@ const DRAW={front:cover,back,spine,disc};
 const SRC={launchbox:"LaunchBox",libretro:"libretro",gametdb:"GameTDB",steam:"Steam",steamgriddb:"SteamGridDB",screenscraper:"ScreenScraper",current:"In use",earlier:"Earlier"};
 const RG={usa:"USA",eur:"EUR",jpn:"JPN",world:"World"};
 const TDB=new Set(["gc","wii","wiiu"]);
-// every version Boxshelf "found" for one game + part; deterministic per game, so lists are stable between visits
+// every version Orbitals Game "found" for one game + part; deterministic per game, so lists are stable between visits
 function versions(sys,g,part){const n=hash(g.title+part),L=[],add=(key,source,reg,ed,kind,w,h,x={})=>L.push({key,source,region:reg,edition:ed,kind,w,h,...x});
   if(g.noCands&&g.noCands.includes(part)&&!(part==="disc"&&indexBuilt))return L;
   if(g.only){add("cur-"+part,"current",g.region,"original","scan",600,860);return L}
@@ -477,7 +477,7 @@ o.consoles.forEach(c=>{styles[c.id]={preset:"authentic",region:"usa",parts:{}};
     if(c.id==="gc"&&(i===0||i===3)){g.lock.front={look:"hd"};const L=versions(c.id,g,"front"),hd=L.find(x=>x.kind==="hd");if(hd)g.sel.front=hd.key}
     if(c.id==="wii"&&i===1){g.lock.disc={look:"region:jpn"};g.sel.disc="lb-jpn-d"}
     if(c.id==="gc"&&i===4)g.frozen=true; // a game locked as it is (1.68)
-    // pictures from before 1.68 that Boxshelf can't vouch for: kept (locked) at the console's first style change
+    // pictures from before 1.68 that Orbitals Game can't vouch for: kept (locked) at the console's first style change
     g.legacy=PARTS.filter(p=>g.sel[p]&&(hash(t+p)%5===1));
     return g})});
 const keptOnce={};
@@ -590,7 +590,7 @@ const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=M
 const xe=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const url=s=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);
 const LN={en:"English",fr:"French",de:"German",ja:"Japanese",es:"Spanish",it:"Italian"},RN={usa:"USA",eur:"Europe",jpn:"Japan"};
-const PREFS=[{id:"best",label:"Best English manual",sub:"The sharpest complete English manual (how Boxshelf always chose)"},{id:"region:eur",label:"English · Europe",sub:"PAL booklets in English"},{id:"region:jpn",label:"Japanese",sub:"Japanese booklets"},{id:"lang:fr",label:"French",sub:"Manuals in French"},{id:"lang:de",label:"German",sub:"Manuals in German"},{id:"lang:es",label:"Spanish",sub:"Manuals in Spanish"},{id:"lang:it",label:"Italian",sub:"Manuals in Italian"}];
+const PREFS=[{id:"best",label:"Best English manual",sub:"The sharpest complete English manual (how Orbitals Game always chose)"},{id:"region:eur",label:"English · Europe",sub:"PAL booklets in English"},{id:"region:jpn",label:"Japanese",sub:"Japanese booklets"},{id:"lang:fr",label:"French",sub:"Manuals in French"},{id:"lang:de",label:"German",sub:"Manuals in German"},{id:"lang:es",label:"Spanish",sub:"Manuals in Spanish"},{id:"lang:it",label:"Italian",sub:"Manuals in Italian"}];
 // a booklet's first page: the game's colour, its title, the language's word for "instruction booklet", blurred when low-res
 function page(title,lang,w,v){const h=(hash(title)+v*37)%360,blur=w&&w<700?2.2:w&&w<1000?.9:0,word={en:"INSTRUCTION BOOKLET",fr:"MODE D'EMPLOI",de:"SPIELANLEITUNG",ja:"取扱説明書",es:"MANUAL DE INSTRUCCIONES",it:"ISTRUZIONI"}[lang]||"INSTRUCTION BOOKLET";
   return url(`<svg xmlns="http://www.w3.org/2000/svg" width="260" height="360" viewBox="0 0 260 360"><g ${blur?`filter="url(#b)"`:""}><defs><filter id="b"><feGaussianBlur stdDeviation="${blur}"/></filter></defs><rect width="260" height="360" fill="#f3efe4"/><rect x="0" y="0" width="260" height="120" fill="hsl(${h},55%,38%)"/><circle cx="200" cy="70" r="70" fill="hsl(${(h+40)%360},70%,60%)" opacity=".5"/><text x="18" y="160" font-family="Arial" font-weight="800" font-size="20" fill="#222">${xe(title.slice(0,22))}</text><text x="18" y="186" font-family="Arial" font-size="11" letter-spacing="1.5" fill="#555">${xe(word)}</text>${[0,1,2,3,4,5].map(i=>`<rect x="18" y="${214+i*18}" width="${150+((v+i)*29)%70}" height="6" fill="#bbb"/>`).join("")}</g></svg>`)}

@@ -3,7 +3,7 @@
 // - Sign-in: QR pairing with the device flow (RomM 5.0+, /api/auth/device/*), or an 8-digit code (RomM 4.8-4.9,
 //   /api/client-tokens/exchange). The token only lives in memory here: the caller keeps it (encrypted) and hands it
 //   back with setToken() on the next start.
-// - Library: every platform RomM has that matches a Boxshelf console. Incremental: only ROMs updated after the last
+// - Library: every platform RomM has that matches an Orbitals Game console. Incremental: only ROMs updated after the last
 //   sync are fetched (updated_after), deletions are found with a light id sweep, and a saved copy (romm-library.json
 //   in dataDir) answers when the server can't be reached.
 // - Covers: downloaded once into dataDir/romm-covers/<romId>.<ext> and never again.
@@ -262,7 +262,7 @@ async function test() {
   } catch (e) { return { ok: false, version, error: e.code || 'offline' }; }
 }
 
-// ---------- RomM platform -> Boxshelf console
+// ---------- RomM platform -> Orbitals Game console
 // RomM's own slugs (IGDB-style) and the usual folder names. Anything not here is matched against the consoles' ROM
 // folder names in systems.js; no match = skipped.
 const SLUGS = {

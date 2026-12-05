@@ -1,7 +1,7 @@
 'use strict';
 // (beta.14) Xbox 360 achievements from Xenia Canary. Xenia keeps each game's achievements for the signed-in profile in a
 // file named after the game's title id (<content>\<XUID>\FFFE07D1\00010000\<XUID>\<TITLEID>.gpd, an "XDBF" database):
-// every achievement's name, both descriptions, gamerscore and, once earned, when. Boxshelf only reads it. The achievement
+// every achievement's name, both descriptions, gamerscore and, once earned, when. Orbitals Game only reads it. The achievement
 // pictures aren't in it (they live inside the game), so the list draws its own badges; the game's icon is.
 // Also: whether a profile is signed in (achievements are only recorded for one) and whether Xenia's own pop-up is on, and
 // a switch for that pop-up (one setting in xenia-canary.config.toml, a copy of the file kept the first time).

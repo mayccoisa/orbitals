@@ -1,4 +1,4 @@
-// Boxshelf shelf screen: 3D box carousel, controller input, details, boot and launch.
+// Orbitals Game shelf screen: 3D box carousel, controller input, details, boot and launch.
 (function(){
 "use strict";
 const api=window.boxshelf;
@@ -110,7 +110,7 @@ function orderShelves(list){
   const pos=s=>{const i=ord.indexOf(s.id);return i<0?1000+list.indexOf(s):i};
   return list.slice().sort((a,b)=>pos(a)-pos(b));
 }
-// Home shelf: the games you played most recently (Boxshelf's own history), then your favorites — across every shelf.
+// Home shelf: the games you played most recently (Orbitals Game's own history), then your favorites — across every shelf.
 // Items are the real game objects borrowed from their shelves, so Details, Inspect and art all just work.
 const HOME={id:"home",kind:"home",name:"Home",games:[],items:[],hasEmulator:false};
 const COLS=new Map(); // (beta.7) the collection shelves, kept by id so a rebuild doesn't lose your place on one
@@ -744,7 +744,7 @@ function customVideo(c){let v=$("bgVideo");
   const vd=v.querySelector("video");vd.muted=true;if(vd.dataset.src!==c.video){vd.dataset.src=c.video;vd.src=c.video}
   vd.style.objectPosition=c.focus==="top"?"50% 0":c.focus==="bottom"?"50% 100%":"50% 50%";v.querySelector("b").style.background=customShade(c);customVideoRun()}
 // the video plays only while it's seen and wanted: not at Handheld / Low or with Reduce motion, not while the shelf slides,
-// nor with Boxshelf in the background (a game running)
+// nor with Orbitals Game in the background (a game running)
 function customVideoRun(){const v=$("bgVideo"),vd=v&&v.querySelector("video");if(!vd)return;const B=document.body.classList;
   if(B.contains("fx")&&!B.contains("reduce-motion")&&!document.hidden&&!B.contains("idle-bg")&&!fxHold.on){const p=vd.play();if(p&&p.catch)p.catch(()=>{})}else vd.pause()}
 addEventListener("focus",()=>setTimeout(customVideoRun,0));addEventListener("blur",()=>setTimeout(customVideoRun,0));document.addEventListener("visibilitychange",customVideoRun);
@@ -852,7 +852,7 @@ function cleanLogoHere(url){ // the same clean-up on this thread: only if the wo
         for(let k=0;k<W*Hh;k++){if(!band[k])continue;const i=k*4,c=[px[i]-r,px[i+1]-g,px[i+2]-b],t=(c[0]*v[0]+c[1]*v[1]+c[2]*v[2])/vv;
           const e0=c[0]-t*v[0],e1=c[1]-t*v[1],e2=c[2]-t*v[2];if(e0*e0+e1*e1+e2*e2>40*40)continue;
           const al=Math.max(0,Math.min(1,t));px[i]=ink[0];px[i+1]=ink[1];px[i+2]=ink[2];px[i+3]=Math.round((A[k]?255:px[i+3])*al)}}} /* cut pixels on the rim get their share back too, so the edge is smooth, not stepped */
-    // Black or dark-grey lettering would vanish on Boxshelf's dark screens, and the white glow it used to get round it
+    // Black or dark-grey lettering would vanish on Orbitals Game's dark screens, and the white glow it used to get round it
     // looked fuzzy. Use the logo's reversed (light) version instead, the way consoles print it on dark packaging: the
     // dark lettering turns near-white, coloured parts (the GameCube cube) stay as they are.
     if(INK){const [ir,ig,ib]=INK.ink,lum=ir*.3+ig*.59+ib*.11,sat=Math.max(ir,ig,ib)-Math.min(ir,ig,ib);
@@ -919,7 +919,7 @@ function renderTabs(){
 let shelfMovedAt=-1e9;window.BS_BUSY=()=>performance.now()-shelfMovedAt<1500;
 window.BS_SLIDING=()=>performance.now()-shelfMovedAt<650; // (beta.12) just the slide itself (.55 s) and a frame or two: what the moving backdrop waits out on Android and Linux
 function go(i){const n=slots.length;i=Math.max(0,Math.min(n-1,i));if(i===sel)return false;shelfMovedAt=performance.now();fxHold();const dir=i>sel?1:-1;const prev=slots[sel];if(prev)prev.box.classList.remove("free");sel=i;flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;layout();sfx.tick(dir);if(ANDROID){clearTimeout(go.saveT);go.saveT=setTimeout(save,700)}else save();return true} /* Android: the place is written once you stop, not on every step of a held stick */
-if(ANDROID)addEventListener("visibilitychange",()=>{if(document.hidden&&go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}}); // a game launched straight after a step: written as Boxshelf goes to the back
+if(ANDROID)addEventListener("visibilitychange",()=>{if(document.hidden&&go.saveT){clearTimeout(go.saveT);go.saveT=0;save()}}); // a game launched straight after a step: written as Orbitals Game goes to the back
 const move=d=>{if(mode!=="browse"&&mode!=="details")return;if(!go(sel+d)&&d)bump(d)};
 function bump(d){const s=slots[sel];if(!s)return;s.box.style.transform=`translateX(${d*10}px) rotateY(${(flipped?180:0)+spin}deg)`;setTimeout(applyRotation,120)} /* +spin: a box turned to its spine stays turned during the nudge */
 const skip=d=>{if(mode==="browse")go(sel+d*5)};
@@ -1061,7 +1061,7 @@ function fillDetails(){
   if(g.kind==="rom"){chip(i.release?String(i.release).slice(0,4):i.year);chip(i.genres&&i.genres.split(";")[0].trim());chip(i.players?(i.players==="1"?"1 player":`${i.players} players`):null);chip(i.esrb?i.esrb.replace(/ - .*$/,""):null,"esrb");chip(i.rating?`★ ${(+i.rating).toFixed(1)}`:null,"score");chip(i.metacritic?`Metacritic ${i.metacritic}`:null,"score");if(g.compat)chip(`Xenia: ${g.compat}`,/playable|gameplay/i.test(g.compat)?"score":"esrb")}
   else if(g.kind==="steam"){chip(PC_SRC[g.source]||"Steam");chip(yearOf(g));chip(genreOf(g));chip(i.metacritic?`Metacritic ${i.metacritic}`:null,"score");chip(g.minutes?`${(g.minutes/60).toFixed(1)} h played`:"Not played yet")}
   else if(g.kind==="app")chip("Streaming app");else if(g.kind==="emulator")chip("Emulator");else if(g.kind==="random")chip("Shuffle");
-  // your history with this game (launches / time / last played), kept by Boxshelf
+  // your history with this game (launches / time / last played), kept by Orbitals Game
   // (beta.7) as tiles under the header: time played, last played, launches (Steam's own hours for a Steam game)
   {const hs=HIST[g.id],st=$("dStats");st.innerHTML="";const show=g.kind==="rom"||g.kind==="steam";st.hidden=!show;
     if(show){const mins=g.kind==="steam"&&g.minutes?g.minutes:0;const tiles=[["Played",hs&&hs.ms?fmtPlay(hs.ms):mins?`${(mins/60).toFixed(1)} h`:"Not yet"],["Last played",hs&&hs.last?fmtDay(hs.last/1000):"Never"],["Launches",String(hs&&hs.count||0)]];
@@ -1102,7 +1102,7 @@ function fillDetails(){
   {const pc=g.kind==="steam"&&!!api.pcCoverOptions,b=$("dBoxArt"),p=$("dBoxArtPc");if(b)b.hidden=!(g.kind==="rom"&&api.artStudio&&g.file);if(p)p.hidden=!pc;} /* (beta.9) a PC game's Box art sits beside Play (it has no manual or Inspect), not in More */{const b=$("dRename");if(b)b.hidden=!(api.renameGame&&((g.kind==="rom"&&g.file)||g.kind==="steam"));} /* (beta.5: PC games too, through the cover picker) */
   {const b=$("dCols");if(b)b.hidden=!isGame(g)||g.kind==="app";}
   {const b=$("dAddTo");if(b)b.hidden=!addCan(g);if(b&&!b.hidden){const c=$("dCols");if(c)c.hidden=true}} /* (beta.14) Add to… (Windows / Linux, not in Kid mode); it covers My shelves, so the older My shelves button steps aside */
-  {const b=$("dChooseManual");if(b){b.hidden=!(g.kind==="rom"&&api.manualStudio&&g.file);b.textContent=hasManual(g)?"Choose manual…":"Find a manual…";b.title=!hasManual(g)&&g.manualMiss?`Boxshelf looked online on ${new Date(g.manualMiss).toLocaleDateString()} and found no manual for this game. Search or add one here.`:""}}
+  {const b=$("dChooseManual");if(b){b.hidden=!(g.kind==="rom"&&api.manualStudio&&g.file);b.textContent=hasManual(g)?"Choose manual…":"Find a manual…";b.title=!hasManual(g)&&g.manualMiss?`Orbitals Game looked online on ${new Date(g.manualMiss).toLocaleDateString()} and found no manual for this game. Search or add one here.`:""}}
   {const b=$("dGameEmu");if(b){const own=g.kind==="rom"?gameEmu(g):"";b.hidden=!(g.kind==="rom"&&api.gameEmulator);b.textContent=own?(emuLabel(own).length>16?emuLabel(own).slice(0,15)+"…":emuLabel(own)):"Emulator";b.title=own?`Runs in ${own} (just this game). Press to change.`:`Runs in the shelf's ${s.emulatorName||"emulator"}. Press to pick a different build for just this game.`;b.classList.toggle("own",!!own)}}
   if(DV2)dvFill(g); // (beta.12) the sections only the Windows Details has: Your play, Status, Favourite, Your copy, the placard
   renderHints(); // Y's prompt follows this game's trailer / achievements row (updateInfo drew the bar before this fill)
@@ -1193,7 +1193,7 @@ async function pvStart(g,k){
 function pvBoxWait(k){clearTimeout(PV.lt);if(ANDROID||PV.key!==k||dTabNow()!==MEDIA_TAB)return;if(!DV2)$("dMediaIn").style.backgroundImage=$("dHeroBg").style.backgroundImage;$("dMedia").classList.add("on"); /* (beta.12: the box keeps the poster dvFill gave it) */
   PV.lt=setTimeout(()=>{if(PV.key===k&&!$("dMedia").classList.contains("ready"))pvBoxStop()},45000)} // (a clip that never comes: the box closes again)
 /* (beta.12, Details' trailer box, Windows / Linux) Sound where it plays: A / Enter (or the speaker) turns it on and off, LT / RT
-   (or - and +, or the bar) set its volume, Y is full screen. Boxshelf's own YouTube clips are video only (small, quick):
+   (or - and +, or the bar) set its volume, Y is full screen. Orbitals Game's own YouTube clips are video only (small, quick):
    their sound is a file of its own (main: preview:clipAudio, <id>.m4a), played in step with the picture; a Steam trailer
    or your own video has its sound in it. On until Details closes; the volume is kept (ui.trailerVol) */
 const BOX={on:false,busy:false,gen:0,a:null,own:false,saveT:0,user:null}; /* (user: on / off chosen in this Details visit; null: Settings → Video previews' sound decides) */
@@ -1227,7 +1227,7 @@ function boxSync(){const v=$("dVideo");if(!v||v._boxSync)return;v._boxSync=true;
   v.addEventListener("timeupdate",()=>{const x=a();if(x&&x.readyState>=2&&Math.abs(x.currentTime-v.currentTime)>.3){try{x.currentTime=v.currentTime}catch{}}});
   v.addEventListener("emptied",()=>{if(BOX.a)BOX.a.pause()});
   v.addEventListener("loadeddata",()=>{if(BOX.on||(BOX.user==null&&pvUi("previewSound")))boxSoundOn();else boxSoundAhead()})} /* (the next game's clip: its sound too, while sound is on; previews set to play with sound start with it) */
-/* (beta.14: the sound took a moment after turning it on) a clip whose sound is a file of its own (Boxshelf's YouTube
+/* (beta.14: the sound took a moment after turning it on) a clip whose sound is a file of its own (Orbitals Game's YouTube
    clips): that file is asked for and loaded, paused, as soon as the clip is in, so turning the sound on is instant */
 function boxSoundAhead(){const v=$("dVideo"),src=v&&v.getAttribute("src");if(!src||!api.previewClipAudio||(BOX.pre&&BOX.pre.src===src))return;
   if(PV.r&&PV.r.steam)return; /* (a Steam trailer, like your own videos, has its sound in it: nothing to fetch) */const pre=BOX.pre={src,r:null};
@@ -1335,7 +1335,7 @@ async function pvBackStart(g,k){
   pvBackPlay(k,r.url)}
 function pvBackPlay(k,url){if(PV.bkey!==k||mode!=="browse")return;if(window.BS_BUSY&&BS_BUSY()){PV.bt=setTimeout(()=>pvBackPlay(k,url),300);return}
   uiCrumb("Shelf video: "+String(url).split(/[\\/]/).pop().slice(0,60));const v=$("pvBack");v.muted=true;v.onplaying=()=>{if(PV.bkey===k)app.classList.add("pv-on")};v.src=url;v.play().catch(()=>{})}
-// people who set Boxshelf up before previews existed: told once, on the shelf, where to turn them on
+// people who set Orbitals Game up before previews existed: told once, on the shelf, where to turn them on
 // one UI setting saved on top of the settings as they are now (the shelf's own copy may be older than what Settings or a
 // test saved since: saving that whole copy would undo them)
 async function uiSet(k,v){if(cfgInfo&&cfgInfo.config)cfgInfo.config.ui[k]=v;try{const c=(await api.getConfig()).config;c.ui[k]=v;await api.saveConfig(c)}catch{}}
@@ -1349,23 +1349,23 @@ async function clipHint(){const ui=cfgInfo&&cfgInfo.config&&cfgInfo.config.ui;if
   if(ui.clipHint||(ui.previews||"off")==="off"||ui.previewClips===false)return;
   let s=null;try{s=await api.clipStatus()}catch{}if(!s||!s.supported||s.helper||s.getting)return;
   noteShow({seen:()=>uiSet("clipHint",true),kick:"Video previews",title:"Console games can play their trailers too",
-    sub:"Boxshelf needs a free helper (yt-dlp, about 25 MB) to save a short clip of each console game's trailer, so it plays on the shelf and in Details like Steam games do. It's fetched once.",
+    sub:"Orbitals Game needs a free helper (yt-dlp, about 25 MB) to save a short clip of each console game's trailer, so it plays on the shelf and in Details like Steam games do. It's fetched once.",
     primary:["Get the helper",()=>{toast("Getting the trailer helper…");api.clipHelper().then(ok=>toast(ok?"Console trailers are ready: rest on a console game to see its trailer":"Couldn't get the trailer helper. Try again in Settings → Video previews.")).catch(()=>{})}],
     secondary:["Not now",()=>toast("You can get it any time in Settings → Video previews.")]})}
 setTimeout(()=>clipHint(),14000);
-// (beta.8) Steam Deck in Desktop Mode, Boxshelf not started by Steam: the Deck's controller is a keyboard and mouse there,
-// so B is Esc and most emulators quit their game on it. Said once, with the way out: start Boxshelf from Steam (Game Mode)
-async function deckAdd(){toast("Adding Boxshelf to Steam (Steam closes and opens again)…");let r=null;try{r=await api.addToSteam(true)}catch{}
-  const why={"no-steam":"Steam hasn't been set up on this Deck yet","not-appimage":"Boxshelf isn't running from its AppImage","steam-would-not-close":"Steam didn't close: close it and try again in Settings → System","game-mode":"it's already in Steam"};
-  toast(r&&r.ok?(r.updated?"Boxshelf's Steam entry is up to date. Start it from Steam (Game Mode)":"Boxshelf is in Steam now: start it from your Library in Game Mode (Non-Steam)"):"Couldn't add Boxshelf to Steam"+(r&&why[r.why]?": "+why[r.why]:"")+".");return r}
+// (beta.8) Steam Deck in Desktop Mode, Orbitals Game not started by Steam: the Deck's controller is a keyboard and mouse there,
+// so B is Esc and most emulators quit their game on it. Said once, with the way out: start Orbitals Game from Steam (Game Mode)
+async function deckAdd(){toast("Adding Orbitals Game to Steam (Steam closes and opens again)…");let r=null;try{r=await api.addToSteam(true)}catch{}
+  const why={"no-steam":"Steam hasn't been set up on this Deck yet","not-appimage":"Orbitals Game isn't running from its AppImage","steam-would-not-close":"Steam didn't close: close it and try again in Settings → System","game-mode":"it's already in Steam"};
+  toast(r&&r.ok?(r.updated?"Orbitals Game's Steam entry is up to date. Start it from Steam (Game Mode)":"Orbitals Game is in Steam now: start it from your Library in Game Mode (Non-Steam)"):"Couldn't add Orbitals Game to Steam"+(r&&why[r.why]?": "+why[r.why]:"")+".");return r}
 async function deckHint(){const ui=cfgInfo&&cfgInfo.config&&cfgInfo.config.ui;if(!ui||ANDROID||!api.deckInfo||!cfgInfo.config.setupDone||ui.deckHint)return;
   let d=null;try{d=await api.deckInfo()}catch{}if(!d||!d.deck||d.steam||d.gameMode)return;
   const leave=`To leave a game, hold ${padWord("view")} + ${padWord("menu")} for a moment`; /* (beta.12: the Deck's own names, View and Menu) */
-  const steps=d.inSteam?["Switch to Game Mode and start Boxshelf from your Library (Non-Steam)",leave]
-    :["Add Boxshelf to Steam (the button below does it for you)","Switch to Game Mode and start it from your Library (Non-Steam)",leave];
-  noteShow({seen:()=>{uiSet("deckHint",true);uiSet("leaveHint",true)},wide:true,kick:"Steam Deck",title:"Start Boxshelf from Steam for your games' controls",
+  const steps=d.inSteam?["Switch to Game Mode and start Orbitals Game from your Library (Non-Steam)",leave]
+    :["Add Orbitals Game to Steam (the button below does it for you)","Switch to Game Mode and start it from your Library (Non-Steam)",leave];
+  noteShow({seen:()=>{uiSet("deckHint",true);uiSet("leaveHint",true)},wide:true,kick:"Steam Deck",title:"Start Orbitals Game from Steam for your games' controls",
     sub:"Started outside Steam, the Deck's controller works as a keyboard and mouse here, so B is the Esc key and most emulators quit their game on it. Started from Steam, B is just B.",items:steps,
-    primary:d.inSteam||!d.canAdd?["Got it",null]:["Add Boxshelf to Steam",()=>deckAdd()],secondary:d.inSteam||!d.canAdd?null:["Not now",()=>toast("You can add it any time in Settings → System.")]})}
+    primary:d.inSteam||!d.canAdd?["Got it",null]:["Add Orbitals Game to Steam",()=>deckAdd()],secondary:d.inSteam||!d.canAdd?null:["Not now",()=>toast("You can add it any time in Settings → System.")]})}
 setTimeout(()=>deckHint(),11000);
 // (beta.12) Linux / Steam Deck, once after setup: how to leave a game, since there's no Home menu there (the Steam button is
 // Steam's). Not when the Steam Deck card above is about to say it
@@ -1410,12 +1410,12 @@ function noteShow(o){
   NOTE.btns=[o.primary,o.secondary].filter(Boolean).map(([label,run,key],i)=>{const b=document.createElement("button");b.type="button";b.className="btn"+(i===0?" primary":"")+(key==="back"?" nc-close":"");
     if(key){b.innerHTML=`<span class="nc-k" data-key="${key}"></span><span class="nc-bl"></span>`;b.querySelector(".nc-bl").textContent=label}else b.textContent=label;b.addEventListener("click",()=>noteClose(run));row.append(b);return b});
   /* o.seen: the note is remembered as shown only now that it is (callers used to mark it first, so a note that waited
-     too long, or a Boxshelf closed meanwhile, never showed at all) */
+     too long, or an Orbitals Game closed meanwhile, never showed at all) */
   if(typeof o.seen==="function")try{o.seen()}catch{}
   NOTE.el=el;NOTE.title=o.title;NOTE.i=0;mode="note";app.classList.add("note-open");app.append(el);noteKeys();noteLight();play_("panel");renderHints();requestAnimationFrame(()=>el.classList.add("on"))}
 // the card's keys, for what you're holding: a controller's A / B (its own style), the keyboard's Enter / Esc, nothing for a
 // mouse or a finger (the buttons say it); again whenever you switch (renderHints)
-function noteKeys(){const el=NOTE.el;if(!el)return;const pad=showPad(),kb=!pad&&inputMode==="kbd"&&kbdEver; /* (keys only once one was pressed: Boxshelf starts out assuming a keyboard) */
+function noteKeys(){const el=NOTE.el;if(!el)return;const pad=showPad(),kb=!pad&&inputMode==="kbd"&&kbdEver; /* (keys only once one was pressed: Orbitals Game starts out assuming a keyboard) */
   el.querySelectorAll(".nc-k[data-key]").forEach(s=>{const k=s.dataset.key;s.innerHTML=pad?(k==="scroll"?'<span class="g">↑↓</span>':glyph(k==="ok"?"x":"o")):kb?`<span class="g">${k==="ok"?"Enter":k==="back"?"Esc":"↑ ↓"}</span>`:""});
   const hl=el.querySelector(".nc-hl");if(hl)hl.textContent=pad||kb?"Scroll":"Scroll or swipe for more"}
 function noteNext(){if(NOTE.el)return;const o=NOTE.queue.shift();if(o)noteShow(o)}
@@ -1426,16 +1426,16 @@ function noteScroll(dy,smooth){const b=NOTE.body;if(!b)return;try{b.scrollBy({to
 function noteClose(run){const el=NOTE.el;if(!el)return;NOTE.el=null;NOTE.btns=[];NOTE.body=null;el.classList.remove("on");setTimeout(()=>el.remove(),260);if(forkGuideOpen)preMenuMode="browse";else mode="browse";app.classList.remove("note-open");renderHints();if(typeof run==="function")setTimeout(run,60);else sfx.back();
   if(NOTE.queue.length){clearTimeout(NOTE.t);NOTE.t=setTimeout(noteNext,900)}}
 // a newer version on GitHub (main/updates.js): its highlights and the way to its notes, once per version
-/* (beta.14) a Boxshelf that can update itself (main/updateflow.js) offers Update now first, then What's new */
+/* (beta.14) an Orbitals Game that can update itself (main/updateflow.js) offers Update now first, then What's new */
 async function noteUpdate(r){if(window.FORK_UPDATER)return; /* [FORK] Meu Hub checks & installs its own releases exclusively via FORK_UPDATER */if(!r||!r.newer||!r.latest)return;let seen="";try{seen=localStorage.getItem("updateSeen")||""}catch{}if(seen===r.latest)return;
   const hl=mdBullets(r.notes).slice(0,3),notes=()=>{if(window.Setup)Setup.open({page:"whatsnew"})};let can=false;try{const i=api.updateInfo&&!ANDROID?await api.updateInfo():null;can=!!(i&&i.support)}catch{}
-  noteShow({seen:()=>{try{localStorage.setItem("updateSeen",r.latest)}catch{}},kick:"Update available",title:`Boxshelf ${r.latest} is out`,sub:hl.length?"":can?"Update now downloads it and restarts into it. Your setup stays as it is.":"A new version is ready to download.",items:hl,
+  noteShow({seen:()=>{try{localStorage.setItem("updateSeen",r.latest)}catch{}},kick:"Update available",title:`Orbitals Game ${r.latest} is out`,sub:hl.length?"":can?"Update now downloads it and restarts into it. Your setup stays as it is.":"A new version is ready to download.",items:hl,
     primary:can?["Update now",()=>updNow()]:["See what's new",notes],secondary:can?["What's new",notes]:["Later",null]})}
 /* (beta.14) Update now from the card: it downloads in the background (Settings → System shows how far); once it's in, a card
    offers Restart to update (main refuses during a game) */
-function updNow(){Promise.resolve(api.updateStart()).then(s=>{if(s&&s.state==="error")toast(s.error||"Couldn't start the update");else if(s&&s.state==="downloading")toast(`Downloading Boxshelf ${s.version}… Settings → System shows how far it is.`)}).catch(e=>toast(e.message||String(e)))}
+function updNow(){Promise.resolve(api.updateStart()).then(s=>{if(s&&s.state==="error")toast(s.error||"Couldn't start the update");else if(s&&s.state==="downloading")toast(`Downloading Orbitals Game ${s.version}… Settings → System shows how far it is.`)}).catch(e=>toast(e.message||String(e)))}
 if(api&&api.onUpdateState&&!ANDROID)api.onUpdateState(s=>{if(!s)return;
-  if(s.state==="ready")noteShow({kick:"Update ready",title:`Boxshelf ${s.version} is ready`,sub:s.selfRestart===false?"Boxshelf closes and updates itself. Start it again from Steam afterwards. Your settings and games stay as they are.":"Boxshelf closes, updates itself and opens again. Your settings and games stay as they are.",
+  if(s.state==="ready")noteShow({kick:"Update ready",title:`Orbitals Game ${s.version} is ready`,sub:s.selfRestart===false?"Orbitals Game closes and updates itself. Start it again from Steam afterwards. Your settings and games stay as they are.":"Orbitals Game closes, updates itself and opens again. Your settings and games stay as they are.",
     primary:[s.selfRestart===false?"Close to update":"Restart to update",()=>Promise.resolve(api.updateInstall()).catch(e=>toast(e.message||String(e)))],secondary:["Later",null]});
   else if(s.state==="error"&&s.error&&!(window.Settings&&Settings.isOpen&&Settings.isOpen()))toast(s.error)});
 // the first start of a new version: its highlights, once (a fresh install just remembers the version)
@@ -1446,12 +1446,12 @@ function wnCheck(n=0){if(window.FORK_UPDATER)return; /* [FORK] Meu Hub manages i
   if(!L.length){uiSet("lastSeenVersion",v);return}
   /* (beta.14) a small card with one button, Read the patch notes (B / Esc / Back just closes it); the notes open in the same
      card, sized to any screen (TV, laptop, the Thor, a phone) */
-  noteShow({seen:()=>uiSet("lastSeenVersion",v),wide:true,kick:"Updated",title:`Boxshelf ${wnBase(v)}`,primary:["Read the patch notes",()=>wnRead(L),"ok"],secondary:["Close",null,"back"]})}
+  noteShow({seen:()=>uiSet("lastSeenVersion",v),wide:true,kick:"Updated",title:`Orbitals Game ${wnBase(v)}`,primary:["Read the patch notes",()=>wnRead(L),"ok"],secondary:["Close",null,"back"]})}
 // the patch notes: each version since the last one seen (newest first), its headline, then what changed everywhere and on
 // this platform (the other platforms' sections left out); scrolls with up / down, the right stick, the wheel or a finger
 function wnRead(L){if(!L||!L.length)return;const os=window.bsPlatform&&bsPlatform.os||"windows",mine=os==="android"?/^android|\bandroid\b/i:os==="linux"?/^linux|\blinux\b/i:/^windows/i; /* (beta.14: a "Windows and Linux" heading is Linux's too) */
-  noteShow({wide:true,cls:"pnotes",kick:"Patch notes",title:`Boxshelf ${wnVer(L[0])}`+(L.length>1?` and ${L.length-1} earlier`:""),primary:["Close",null,"back"],scrollHint:true,body:bd=>{let h="";
-    for(const e of L){if(L.length>1)h+=`<div class="pn-ver">Boxshelf ${qsEsc(wnVer(e))}${e.date?" · "+qsEsc(e.date):""}</div>`;h+=`<div class="pn-lead">${qsEsc(e.title||"")}</div>`;
+  noteShow({wide:true,cls:"pnotes",kick:"Patch notes",title:`Orbitals Game ${wnVer(L[0])}`+(L.length>1?` and ${L.length-1} earlier`:""),primary:["Close",null,"back"],scrollHint:true,body:bd=>{let h="";
+    for(const e of L){if(L.length>1)h+=`<div class="pn-ver">Orbitals Game ${qsEsc(wnVer(e))}${e.date?" · "+qsEsc(e.date):""}</div>`;h+=`<div class="pn-lead">${qsEsc(e.title||"")}</div>`;
       for(const s of e.sections||[]){const all=!/^(windows|android|linux)/i.test(s.h); /* (Everywhere, or an older version's New / Better / Fixed) */if(!(all||mine.test(s.h))||!(s.items||[]).length)continue;
         if(!/^everywhere/i.test(s.h))h+=`<div class="pn-h">${qsEsc(s.h)}</div>`;h+=`<ul class="pn-list">${s.items.map(([t,m])=>`<li><b>${qsEsc(t)}</b>${m?`<span>${qsEsc(m)}</span>`:""}</li>`).join("")}</ul>`}}
     bd.innerHTML=h}})}
@@ -1732,8 +1732,8 @@ function hasManual(g){return !!(g&&g.art&&g.art.manual&&g.art.manual.length)}
 // (beta.10) the booklet's cover in the open case: page 1, except a Wii U e-manual, whose first page is a wide screen shot
 // (it showed cropped and off-centre in the upright booklet): the box front, as the reader opens on
 function manualCover(g){const m=g&&g.art&&g.art.manual;if(!m||!m.length)return null;return /^wiiu:/.test(String(g.id||""))&&g.art.front?g.art.front:m[0]}
-// Games with no manual (most Switch and PS4 games never had a printed one) get a small booklet made from what Boxshelf
-// knows: the cover, the description, the details, the back cover. Clearly marked as made by Boxshelf. Made on demand,
+// Games with no manual (most Switch and PS4 games never had a printed one) get a small booklet made from what Orbitals Game
+// knows: the cover, the description, the details, the back cover. Clearly marked as made by Orbitals Game. Made on demand,
 // kept for the session.
 const NO_PRINTED=new Set(["sw","sw2","ps4","ps5"]);
 const bookletCache=new Map();
@@ -1760,14 +1760,14 @@ function makeBooklet(g){
     const sh=shelfFor(g)||cur(),st=STYLE[sh&&sh.id]||STYLE.media,i=g.info||{},W=900,H=1200,urls=[];
     const load=u=>new Promise(r=>{if(!u||typeof u!=="string")return r(null);const im=new Image();im.crossOrigin="anonymous";const t=setTimeout(()=>r(null),4000);im.onload=()=>{clearTimeout(t);r(im)};im.onerror=()=>{clearTimeout(t);r(null)};im.src=u});
     const page=async(draw,cover)=>{const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#f4efe4";x.fillRect(0,0,W,H);await draw(x);
-      if(!cover){x.fillStyle="rgba(60,50,30,.55)";x.font="500 20px Lexend, sans-serif";x.textAlign="center";x.fillText("Booklet made by Boxshelf · not an original manual",W/2,H-34);x.textAlign="left"}
+      if(!cover){x.fillStyle="rgba(60,50,30,.55)";x.font="500 20px Lexend, sans-serif";x.textAlign="center";x.fillText("Booklet made by Orbitals Game · not an original manual",W/2,H-34);x.textAlign="left"}
       const b=await bookletJpeg(c);c.width=c.height=0;urls.push(URL.createObjectURL(b))};
     const wrap=(x,text,X,Y,maxW,lh,maxLines)=>{const words=String(text||"").split(/\s+/);let line="",y=Y,n=0;for(const w of words){const t=line?line+" "+w:w;if(x.measureText(t).width>maxW&&line){x.fillText(line,X,y);y+=lh;line=w;if(++n>=maxLines-1)break}else line=t}if(line&&n<maxLines){x.fillText(n>=maxLines-1&&words.length>0?line+"…":line,X,y);y+=lh}return y};
     const band=x=>{x.fillStyle=st.caseColor||"#222";x.fillRect(0,0,W,90);x.fillStyle=(st.band&&st.band.fg)||"#fff";x.font="700 34px Lexend, sans-serif";x.fillText((sh&&sh.name||"").toUpperCase(),48,58)};
     const front=await load((g.art&&g.art.front)||await Covers.frontAsync(stOf(g),g)),back=await load(g.art&&g.art.back); /* a generated cover: the worker-encoded one (the synchronous one finished its encode here, on the main thread) */
     // the front, laid out like an original instruction booklet: the box art full-bleed under a thin console band,
     // and a footer strip with "INSTRUCTION BOOKLET" and the console's name, the way the real ones are printed. A small
-    // Boxshelf mark in the strip says it's ours, not a scan.
+    // Orbitals Game mark in the strip says it's ours, not a scan.
     await page(async x=>{const bg=st.caseColor||"#222",fg=(st.band&&st.band.fg)||"#fff",bb=(st.band&&st.band.bg)||bg,lab=(st.band&&st.band.label)||(sh&&sh.name||"").toUpperCase();
       x.fillStyle=bg;x.fillRect(0,0,W,H);
       const top=70,bot=H-120;
@@ -1777,10 +1777,10 @@ function makeBooklet(g){
       x.font="500 18px Lexend, sans-serif";x.textAlign="right";x.globalAlpha=.75;x.fillText((g.region||"").toUpperCase(),W-40,top/2+7);x.globalAlpha=1;
       x.fillStyle=bb;x.fillRect(0,bot,W,H-bot);x.fillStyle="rgba(255,255,255,.12)";x.fillRect(0,bot,W,2);
       x.fillStyle=fg;x.textAlign="left";x.font="700 26px Lexend, sans-serif";x.fillText("INSTRUCTION BOOKLET",40,bot+50);
-      x.font="500 18px Lexend, sans-serif";x.globalAlpha=.7;x.fillText("Boxshelf edition · not an original manual",40,bot+82);x.globalAlpha=1;
-      // the Boxshelf mark: a little stack of cases in a rounded badge, where the console's logo would sit
+      x.font="500 18px Lexend, sans-serif";x.globalAlpha=.7;x.fillText("Orbitals Game edition · not an original manual",40,bot+82);x.globalAlpha=1;
+      // the Orbitals Game mark: a little stack of cases in a rounded badge, where the console's logo would sit
       {const bx=W-40-64,by=bot+22;x.strokeStyle=fg;x.lineWidth=3;x.beginPath();x.roundRect(bx,by,64,64,12);x.stroke();x.fillStyle=fg;[0,1,2].forEach(k=>{x.fillRect(bx+14+k*13,by+16,9,32)});x.fillRect(bx+12,by+50,40,3);
-        x.font="600 14px Lexend, sans-serif";x.textAlign="right";x.fillText("BOXSHELF",bx-12,by+38)}
+        x.font="600 14px Lexend, sans-serif";x.textAlign="right";x.fillText("ORBITALS",bx-12,by+38)}
       x.textAlign="left"},true);
     await page(async x=>{band(x);x.fillStyle="#1d1810";x.font="700 40px Lexend, sans-serif";x.fillText("About this game",60,170);x.font="400 27px Lexend, sans-serif";x.fillStyle="#2b2418";
       wrap(x,i.overview||"No description yet. Download box art and info in Settings to fill this page.",60,230,W-120,40,22)});
@@ -1842,7 +1842,7 @@ const insertCache=new Map();
 function movieInsert(d){if(insertCache.has(d.id))return pagesTouch(insertCache,d.id);const p=(async()=>{
   const m=await movieDetails(d)||{},W=900,H=1200,urls=[],bg=await imgLoad(m.files&&m.files.background),logo=await imgLoad(m.files&&m.files.logo),post=await libCover(d).then(imgLoad);
   const page=async draw=>{const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle="#f4f1ea";x.fillRect(0,0,W,H);await draw(x);
-    x.fillStyle="rgba(40,50,70,.5)";x.font="500 18px Lexend, sans-serif";x.textAlign="center";x.fillText("Insert made by Boxshelf from the title's catalogue details",W/2,H-30);x.textAlign="left";
+    x.fillStyle="rgba(40,50,70,.5)";x.font="500 18px Lexend, sans-serif";x.textAlign="center";x.fillText("Insert made by Orbitals Game from the title's catalogue details",W/2,H-30);x.textAlign="left";
     const b=await bookletJpeg(c);c.width=c.height=0;urls.push(URL.createObjectURL(b))};
   const head=(x,t)=>{const g=x.createLinearGradient(0,0,0,110);g.addColorStop(0,"#2f7fe0");g.addColorStop(1,"#1a4fa8");x.fillStyle=g;x.fillRect(0,0,W,110);x.fillStyle="#fff";x.font="800 40px Lexend, sans-serif";x.fillText(t,56,70);x.font="600 18px Lexend, sans-serif";x.textAlign="right";x.globalAlpha=.8;let n=(m.name||d.title).toUpperCase();while(x.measureText(n).width>W*.42&&n.length>3)n=n.slice(0,-2);x.fillText(n,W-56,68);x.globalAlpha=1;x.textAlign="left"};
   const label=(x,k,y)=>{x.font="700 20px Lexend, sans-serif";x.fillStyle="#2a62c0";x.fillText(k.toUpperCase(),56,y)};
@@ -2103,7 +2103,7 @@ function runSlide(s,g,done,hideAfter){
   lastGoAt=performance.now();play_("go");setTimeout(()=>play_("boot"),700);rumble(.4,.25,90);
   slideEndAt=performance.now()+(reduced()?600:4000); // the line is full here: the boot sound fades out with it
   clearTimeout(insertT);insertT=setTimeout(()=>{if(hideAfter)hideInsert();if(done)done()},reduced()?300:2200);
-  insertSeatAt=performance.now()+(reduced()||ANDROID?250:500); // the emulator starts right away under the slide; Boxshelf keeps the slide up a fixed ~4 s so the line fills
+  insertSeatAt=performance.now()+(reduced()||ANDROID?250:500); // the emulator starts right away under the slide; Orbitals Game keeps the slide up a fixed ~4 s so the line fills
 }
 function runInsert(s,g,done,hideAfter){
   if(!INSERT_3D){runSlide(s,g,done,hideAfter);return}
@@ -2219,7 +2219,7 @@ let lastGoAt=-1e9,soundOffT=0;
 function soundOff(){clearTimeout(soundOffT);if(mode!=="launch"||!window.Sound)return;if(Sound.fadeOut)Sound.fadeOut(900);else if(Sound.suspend)Sound.suspend()}
 // parts: plain strings (inserted as text, never HTML: they carry error messages from the emulator / OS), {b:"…"} for a bold key, {br:1}
 function note(parts,err){const n=$("lNote");n.textContent="";(Array.isArray(parts)?parts:[parts]).forEach(p=>{if(p&&p.b!=null){const b=document.createElement("b");b.textContent=p.b;n.append(b)}else if(p&&p.br)n.append(document.createElement("br"));else n.append(String(p))});n.classList.toggle("l-err",!!err);n.classList.add("on");if(err)$("launch").classList.add("err")}
-// the game's window is up: the loading screen fades to black just before Boxshelf steps aside
+// the game's window is up: the loading screen fades to black just before Orbitals Game steps aside
 api.onRunReady&&api.onRunReady(()=>{if(mode==="launch"){$("launch").classList.add("ready");hideInsert()}});
 function insProgress(sec){const el0=$("insert");if(el0.classList.contains("slide")||!el0.classList.contains("on"))return; /* the slide's line runs on its own fixed time */const el=$("insert");let b=el.querySelector(".ins-bar");if(!b){b=document.createElement("div");b.className="l-bar ins-bar";b.innerHTML="<i></i>";el.querySelector(".ins-text").appendChild(b)}const i=b.querySelector("i");i.style.animation="none";void i.offsetWidth;i.style.animation=`load ${Math.max(2,+sec||6)}s cubic-bezier(.3,0,.2,1) forwards`;b.classList.add("on")}
 async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the Steam launch below sets it: an unwatched Steam game's flag must not fire after a later Epic / EA game */if(PV){pvStop();pvBackStop()} /* (beta.7: no preview over a starting game) */try{api.log&&api.log(`launch: ${g&&g.title} (last input: ${typeof inputMode!=="undefined"?inputMode:"?"}, screen: ${mode}${smoothTest.on?", during the smoothness test":""})`)}catch{}
@@ -2230,7 +2230,7 @@ async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the 
   const s=g._sh||shelfFor(g);launchCtx={g,s};mode="launch";runningKind=g.kind;ambient(false);rumble(.6,.3,140);clearTimeout(soundOffT);soundOffT=setTimeout(soundOff,underInsert?Math.max(2500,slideEndAt-performance.now()):2500); // the boot sound plays out with the slide, then fades as the line completes
   try{
     // (beta.4) PC games that aren't Steam's: Epic's are handed to its launcher (like Steam's: Back returns to the shelf);
-    // Quiver's and the ones added by hand are started by Boxshelf (like an app: the Home menu, and Back waits for them)
+    // Quiver's and the ones added by hand are started by Orbitals Game (like an app: the Home menu, and Back waits for them)
     // (beta.7) Ubisoft Connect, the EA app and the Xbox app too (PC_EXT): handed over the same way
     if(g.kind==="steam"&&PC_EXT[g.source]){const L=PC_EXT[g.source];showLaunch("Starting through "+L,g.title,L);await wait(650);if(mode!=="launch"||!launchCtx||launchCtx.g!==g)return;const r=await api.launchPc(g.id);if(api.historyTouch)api.historyTouch(g.id).catch(()=>{});if(r&&r.watching){watchStarted(g,r,"the "+L);return} /* (beta.12: Seamless play watches it) */
       clearTimeout(launchTimer);launchTimer=setTimeout(()=>note(["Running through the "+L+". Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to return to the shelf."]),1800);return}
@@ -2246,7 +2246,7 @@ async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the 
     clearTimeout(launchTimer);launchTimer=setTimeout(()=>note(window.bsPlatform&&bsPlatform.os==="linux"?`Playing · to come back here, hold ${padWord("view")} + ${padWord("menu")} for a moment`:cfgInfo&&cfgInfo.config.ui.homeMenu===false?"Playing · close the game to come back here":`Playing · press ${padWord("guide")} for the Home menu`),1800);
   }catch(err){api.log&&api.log("launch failed ("+(g&&g.title||"?")+"): "+(err&&err.stack||err));clearTimeout(insertT);clearTimeout(launchTimer);hideInsert();app.classList.add("launching");note([String(err&&err.message||err)," ",{br:1},"Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back."],true);runningKind="error"}
 }
-// (beta.12) Seamless play: a Steam or store game that Boxshelf watches (main/gamewatch.js). The starting screen stays up
+// (beta.12) Seamless play: a Steam or store game that Orbitals Game watches (main/gamewatch.js). The starting screen stays up
 // until the game's window shows, then it plays like any other game (the Home menu, the shelf back when it ends). Before it
 // shows up, B / Esc / a click goes back (watchBack). It never showed up: the old "Running through …" note (onWatchGaveUp).
 let watchVia="";
@@ -2254,7 +2254,7 @@ function watchStarted(g,r,via){runningKind="watch";watchVia=via;sendHomeMeta(g);
   if(r.cover){const bar=$("launch").querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation=`load ${Math.min(r.cover,8)}s cubic-bezier(.5,0,.2,1) forwards`}
   clearTimeout(launchTimer);launchTimer=setTimeout(()=>{if(mode==="launch"&&runningKind==="watch")note(["Starting through "+via+". Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to go back to the shelf."])},4000)}
 /* (beta.12) twice to stop waiting: Steam turns a controller it has taken over into keys (B is Esc), so one press while it
-   was still preparing the game took Boxshelf back to the shelf with the game on its way. The first press only asks */
+   was still preparing the game took Orbitals Game back to the shelf with the game on its way. The first press only asks */
 let watchAskAt=0;
 function watchBack(){const t=performance.now();if(t-watchAskAt>4000){watchAskAt=t;toast("Still starting. Press again to stop waiting for it");return}watchAskAt=0;
   if(!api.watchCancel){endLaunch();sfx.back();return}
@@ -2295,12 +2295,12 @@ api.onRunAside&&api.onRunAside(on=>{document.body.classList.toggle("aside",on);i
 // cover still up 3 s after the game ended, and an exit outside "launch" mode still takes the black layers away
 let returnWatch=0;
 function clearReturnCover(why){const was=["launching","returning"].filter(c=>app.classList.contains(c));document.body.classList.remove("aside");app.classList.remove("returning","launching");returnPrep=false;$("launch").style.background="";if(was.length&&api.log)api.log(`return: cleared the black cover (${why}; was ${was.join("+")}, mode ${mode}, page ${document.visibilityState})`)}
-/* (beta.12, Windows) back from a Steam game played on a controller that Boxshelf no longer sees: Steam keeps a Switch or
-   PlayStation pad it took over (Steam Input) after its game, so Boxshelf can't read it. A card says so, with Close Steam
+/* (beta.12, Windows) back from a Steam game played on a controller that Orbitals Game no longer sees: Steam keeps a Switch or
+   PlayStation pad it took over (Steam Input) after its game, so Orbitals Game can't read it. A card says so, with Close Steam
    (which lets it go) and the lasting fix in Steam's settings; keyboard, mouse or touch work it */
 let padAtSteam=false;
 function steamPadCheck(){if(ANDROID||!padAtSteam)return;padAtSteam=false;setTimeout(()=>{const L=safe(()=>navigator.getGamepads())||[];if([...L].some(p=>p&&p.connected))return;
-  noteShow({kick:"Controller",title:"Steam is still holding your controller",sub:"Steam took over your controller for its game and keeps it while Steam is open, so Boxshelf can't read it. Closing Steam gives it back. For good: in Steam, Settings → Controller, turn off Steam Input for Switch and PlayStation controllers.",
+  noteShow({kick:"Controller",title:"Steam is still holding your controller",sub:"Steam took over your controller for its game and keeps it while Steam is open, so Orbitals Game can't read it. Closing Steam gives it back. For good: in Steam, Settings → Controller, turn off Steam Input for Switch and PlayStation controllers.",
     primary:["Close Steam",()=>{if(api.steamExit)api.steamExit().then(()=>toast("Closing Steam: your controller comes back in a moment")).catch(()=>toast("Couldn't close Steam: close it from the taskbar"))}],secondary:["Not now",null]})},6000)}
 api.onExited(async info=>{uiCrumb("Back from the game");if(info&&info.watched)steamPadCheck();if(window.Sound&&Sound.nextSong)Sound.nextSong("game");
   clearTimeout(returnWatch);returnWatch=setTimeout(()=>{if(mode!=="launch"&&(app.classList.contains("returning")||app.classList.contains("launching")||document.body.classList.contains("aside")))clearReturnCover("watchdog, 3 s after the game ended")},3000);
@@ -2521,7 +2521,7 @@ function libGames(){return allShelves.reduce((a,sh)=>a+((sh.games||[]).filter(g=
 function libAfter(n0,watch){if(qm.open)qsSoft();const n=libGames()-n0;if(watch&&n>0)toast(`${n} new game${n===1?"":"s"} found`+(musStyle().mail!==false?(n===1?" · it's":" · they're")+" waiting for you in the museum mail":""))}
 // console.json options with per-system defaults: front-slot consoles load the disc upright through the front; GameCube is top-loading
 const FRONT_SLOT=new Set(["wii","wiiu","ps2","ps3","ps4","ps5","x360"]);
-// 3D models that come with Boxshelf: the PC shelf's gaming PC (an original model, made for Boxshelf), turned so its glass side shows
+// 3D models that come with Orbitals Game: the PC shelf's gaming PC (an original model, made for Orbitals Game), turned so its glass side shows
 const BUILTIN_MODEL={pc:"models/pc.glb"},BUILTIN_OPTS={pc:{museumYaw:30}};
 function modelOpts(id){const t=themes[id]||{};return Object.assign({slot:FRONT_SLOT.has(id)?"front":"top"},!t.model&&BUILTIN_OPTS[id]||{},t.modelOpts||{})}
 // The shelf's 3D console (for the insert animation when a game starts) sets up its own 3D view and reads the model:
@@ -2611,11 +2611,11 @@ function renderCustomize(){
         else if(act==="findlogo"){czFindLogo(id,name)}
         else if(act==="uselogo"){czUseLogo(id,name,a.dataset.k)}
         else if(act==="closepick"){czClosePick()}
-        else if(act==="weblogo"){const r=await api.findLogoWeb(id);toast(r&&r.ok?`Save a ${name} logo to Downloads (a PNG with a see-through background looks best). Boxshelf uses the first picture that lands there in the next 15 minutes.`:(r&&r.error)||"Couldn't start")}
+        else if(act==="weblogo"){const r=await api.findLogoWeb(id);toast(r&&r.ok?`Save a ${name} logo to Downloads (a PNG with a see-through background looks best). Orbitals Game uses the first picture that lands there in the next 15 minutes.`:(r&&r.error)||"Couldn't start")}
         else if(act==="restorelogo"){await api.restoreLogo(id);play_("open");toast(`Earlier logo back for ${name}`);await reloadThemes();czPickFocus('[data-a="restorelogo"],[data-a="logo"]')}
         else if(act==="ctl"){const f=await api.pick({kind:"file",title:`Choose a ${name} controller model (.glb)`,filters:[{name:"3D models",extensions:["glb","gltf"]}]});if(f){await api.setTheme(id,"controller",f);await api.saveConsoleFit(id,{controller:"file"}).catch(()=>{});toast(`Controller set for ${name}. It lies on the museum shelf in front of the name plate`);reloadThemes()}}
         else if(act==="testmodel"){testModel(id)}
-        else if(act==="findmodel"){const r=await api.findModel(id,name,"sketchfab");toast(r&&r.ok?`Pick a free, downloadable ${name} model in your browser — check its licence — and save the .glb (or .zip) to Downloads. Boxshelf installs it as soon as it lands.`:(r&&r.error)||"Couldn't start")}
+        else if(act==="findmodel"){const r=await api.findModel(id,name,"sketchfab");toast(r&&r.ok?`Pick a free, downloadable ${name} model in your browser — check its licence — and save the .glb (or .zip) to Downloads. Orbitals Game installs it as soon as it lands.`:(r&&r.error)||"Couldn't start")}
         else if(act==="media"){const f=await api.pick({kind:"file",title:`Choose a ${name} ${id==="sw"||id==="sw2"?"cartridge":"disc"} model (.glb)`,filters:[{name:"3D models",extensions:["glb","gltf"]}]});if(f){await api.setTheme(id,"media",f);toast(`Model set for ${name}. Inspect a game to see it.`);reloadThemes()}}
         else if(act==="rmlogo"||act==="rmboot"||act==="rmconsole"||act==="rmmodel"||act==="rmmedia"||act==="rmcontroller"){await api.removeTheme(id,act.slice(2));if(act==="rmcontroller"&&themes[id]&&themes[id].modelOpts&&themes[id].modelOpts.controller==="file")await api.saveConsoleFit(id,{controller:null}).catch(()=>{});reloadThemes()}
         else if(act==="preview"){closeCustomize();runBoot({id,name},null)}
@@ -2731,7 +2731,7 @@ function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
   out.push({id:"cz3d",icon:QS_I.cube,lbl:"3D & logos",val:qsCzVal,go:1});
   out.push({id:"sort",icon:QS_I.sort,lbl:"Sort & filter",val:()=>qsName(SORTS,sortBy)+(filterBy!=="all"?" · "+filterName(filterBy):""),lines:()=>[{k:"sort",l:"Sort by",opts:SORTS,cur:sortBy},{k:"filter",l:"Show",opts:filterList(),cur:filterBy}]});
   out.push({id:"ach",icon:QS_I.trophy,lbl:"Trophies",val:()=>!RA.on?"Not connected":r&&r.total?`${r.earned} / ${r.total}`+(RA.profile?` · ${RA.profile.points.toLocaleString()} pts`:""):RA.profile?`${RA.profile.points.toLocaleString()} points`:"",
-    lines:()=>!RA.on?[{k:"note",note:"Sign in once and Boxshelf tracks every unlock."},{k:"go",opts:[["rasetup","Connect RetroAchievements ›"]],big:1}]:[{k:"achinfo",info:1},...(r&&r.total?[{k:"go",opts:[["achg","See this game's achievements ›"]],big:1}]:[])]});
+    lines:()=>!RA.on?[{k:"note",note:"Sign in once and Orbitals Game tracks every unlock."},{k:"go",opts:[["rasetup","Connect RetroAchievements ›"]],big:1}]:[{k:"achinfo",info:1},...(r&&r.total?[{k:"go",opts:[["achg","See this game's achievements ›"]],big:1}]:[])]});
   out.push({id:"mus",icon:QS_I.museum,lbl:"Museum",val:()=>"Walk your collection",go:1});
   // [FORK] Quick menu shortcuts for custom layouts, GameActivity, Save Vault, News, Captures & Local Library (available from 3D shelf too!)
   if(window.FORK_HUB){out.push({id:"fklayout",icon:QS_I.brush,lbl:"Layouts",val:()=>{const L=FORK_HUB.LAYOUTS.find(x=>x.id===FORK_HUB.getLayout());return L?L.short||L.name:"Prateleira 3D"},go:1});out.push({id:"fkact",icon:QS_I.info,lbl:"Atividade de Jogos",val:()=>"Tempo jogado e sessões",go:1});out.push({id:"fkstore",icon:QS_I.brush,lbl:"Loja & Wishlist",val:()=>"Promoções e Lista de Desejos",go:1});out.push({id:"fkcap",icon:QS_I.brush,lbl:"Capturas & Prints",val:()=>"Galeria, captura e organizador",go:1});out.push({id:"fkloc",icon:QS_I.cube,lbl:"Biblioteca Local",val:()=>"Gerenciar pastas e Jogos Locais",go:1});out.push({id:"fksv",icon:QS_I.cube,lbl:"Dados Salvos (Save Vault)",val:()=>"Backups .zip e restauração",go:1});out.push({id:"fknews",icon:QS_I.info,lbl:"Notícias de Jogos",val:()=>"Steam News e portais gamer",go:1})}
@@ -2745,7 +2745,7 @@ function qsRows(){const ui=qsUi(),r=qsAch(),g=qsGame(),out=[];
   if(qsScrOn())out.push({id:"scr",icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12" rx="1.8"/><path d="M9 20h6M12 16.5V20"/></svg>',lbl:"Screen",val:()=>qsScr()==="window"?"Window":"Full screen",
     lines:()=>[{k:"scr",l:"Screen mode · F11 switches too",opts:[["full","Full screen"],["window","Window"]],cur:qsScr()}]});
   out.push({id:"set",icon:QS_I.gear,lbl:"Settings",val:()=>"",go:1});
-  out.push({id:"pow",icon:QS_I.power,lbl:"Power",val:()=>"",lines:()=>[{k:"pow",opts:(api.powerOptions&&api.powerOptions())||[["quit","Exit Boxshelf"],["sleep","Sleep"],["restart","Restart PC",1],["shutdown","Shut down",1]],big:1}]});
+  out.push({id:"pow",icon:QS_I.power,lbl:"Power",val:()=>"",lines:()=>[{k:"pow",opts:(api.powerOptions&&api.powerOptions())||[["quit","Exit Orbitals Game"],["sleep","Sleep"],["restart","Restart PC",1],["shutdown","Shut down",1]],big:1}]});
   /* (beta.14) Kid mode: no Art Studio, looks, 3D & logos or updates, and Power only sleeps (Settings stays: it asks for the PIN) */
   if(kidOn())return out.filter(x=>!x.id||!/^(studio|cust|cz3d|upd|scr)$/.test(x.id)).map(x=>x.id==="pow"?{...x,lines:()=>[{k:"pow",opts:[["sleep","Sleep"]],big:1}]}:x);
   return out}
@@ -2940,7 +2940,7 @@ function qsChoose(){const f=qsFocusEl();if(!f)return;const k=f.dataset.k,v=f.dat
   else if(k==="mvol"){ui.musicLevel=+v;mmLevel=null;ambient(mmWant);play_("tick",{dir:1})}
   else if(k==="boot"){ui.bootSound=v;if(window.Sound){Sound.set({boot:v});Sound.play("boot")}}
   else if(k==="fxkeep"){ui.themeKeepMoving=v==="on";play_("tick",{dir:1})} /* (beta.14, Windows) Settings → Look → Keep themes moving while you scroll */
-  else if(k==="intro"){ui.bootIntro=v;try{localStorage.setItem("bootIntro",v)}catch{}play_("tick",{dir:1});toast(v==="off"?"Boxshelf will start without the logo":"Shows the next time Boxshelf starts")}
+  else if(k==="intro"){ui.bootIntro=v;try{localStorage.setItem("bootIntro",v)}catch{}play_("tick",{dir:1});toast(v==="off"?"Orbitals Game will start without the logo":"Shows the next time Orbitals Game starts")}
   else if(k==="sort"||k==="filter"){pickSort(k==="sort"?0:1,v);qsSoft();return}
   if(k!=="sort"&&k!=="filter")qmSave();qsSoft()}
 function qsAct(k){const g=qsGame();if(!g)return;
@@ -3000,7 +3000,7 @@ function qsHoldStart(b){if(qsHr)return;const t0=performance.now(),bar=b.querySel
   const step=t=>{const k=Math.min(1,Math.max(0,(t-t0)/1000));if(bar)bar.style.width=k*100+"%";if(k>=1){qsHr=0;const kind=b.dataset.v;qmClose(true);toast(kind==="shutdown"?"Shutting down…":"Restarting…");if(api.power)api.power(kind);return}qsHr=requestAnimationFrame(step)};qsHr=requestAnimationFrame(step)}
 function qsHoldStop(){if(qsHr){cancelAnimationFrame(qsHr);qsHr=0}if(qsEl)qsEl.querySelectorAll(".qm-hb").forEach(b=>b.style.width="0%")}
 // (beta.8) every hold (A on the disc in Inspect, a held Restart / Shut down, the museum's hold) ends, unfinished, when the
-// touch is cancelled (a system gesture, the notification shade) or Boxshelf loses focus or is hidden: the release never
+// touch is cancelled (a system gesture, the notification shade) or Orbitals Game loses focus or is hidden: the release never
 // arrives then, and the hold used to finish on its own (a game started, the PC restarted)
 function holdsCancel(){try{holdEnd(false)}catch{}try{if(qsHr)qsHoldStop()}catch{}try{if(musHoldT)musHoldEnd()}catch{}}
 addEventListener("pointercancel",holdsCancel,true);addEventListener("blur",holdsCancel);document.addEventListener("visibilitychange",()=>{if(document.hidden)holdsCancel()});
@@ -3047,8 +3047,8 @@ let shuffling=false;
 const shuffleAll=()=>!(cfgInfo&&cfgInfo.config.ui.shuffleAll===false);
 const isGame=g=>g.kind==="rom"||g.kind==="steam";
 // (beta.4) PC games carry their source: Steam, Epic, Quiver or added by hand (main/pcgames.js)
-const PC_SRC={epic:"Epic Games",quiver:"Quiver",custom:"Custom",gog:"GOG",ubisoft:"Ubisoft",ea:"EA",xbox:"Xbox"},PC_HOW={epic:"Starts through the Epic Games Launcher, so its sign-in, cloud saves and overlay work as usual.",quiver:"Installed with Quiver Launcher. Boxshelf starts it from its own folder; updates stay in Quiver.",custom:"Added by you in Settings → Custom games. Boxshelf starts it from its own folder.",
-  gog:"Installed with GOG Galaxy. GOG games have no copy protection: Boxshelf starts it itself; updates stay in GOG Galaxy.",ubisoft:"Starts through Ubisoft Connect, so its sign-in and cloud saves work as usual.",ea:"Starts through the EA app, so its sign-in and cloud saves work as usual.",xbox:"An Xbox app game (Game Pass included). It starts like any Xbox app game, signed in with your Microsoft account."};
+const PC_SRC={epic:"Epic Games",quiver:"Quiver",custom:"Custom",gog:"GOG",ubisoft:"Ubisoft",ea:"EA",xbox:"Xbox"},PC_HOW={epic:"Starts through the Epic Games Launcher, so its sign-in, cloud saves and overlay work as usual.",quiver:"Installed with Quiver Launcher. Orbitals Game starts it from its own folder; updates stay in Quiver.",custom:"Added by you in Settings → Custom games. Orbitals Game starts it from its own folder.",
+  gog:"Installed with GOG Galaxy. GOG games have no copy protection: Orbitals Game starts it itself; updates stay in GOG Galaxy.",ubisoft:"Starts through Ubisoft Connect, so its sign-in and cloud saves work as usual.",ea:"Starts through the EA app, so its sign-in and cloud saves work as usual.",xbox:"An Xbox app game (Game Pass included). It starts like any Xbox app game, signed in with your Microsoft account."};
 // (beta.7) the stores whose games are handed to their own launcher (Back returns to the shelf while they run)
 const PC_EXT={epic:"Epic Games Launcher",ubisoft:"Ubisoft Connect",ea:"EA app",xbox:"Xbox app"};
 // a quick rainbow lick over the tile as each cover flips past
@@ -3130,7 +3130,7 @@ async function playPick(tileG){
 // the museum, Inspect…); a game that is still closing (the phone's "Quit and play") is waited for.
 let compPlay=null;
 function companionPlay(p){if(!p||typeof p!=="object")return;compPlay={p,until:performance.now()+20000};companionStep()}
-function companionStep(){const c=compPlay;if(!c)return;if(performance.now()>c.until){compPlay=null;toast("Couldn't start the game from the phone: Boxshelf was busy");return}
+function companionStep(){const c=compPlay;if(!c)return;if(performance.now()>c.until){compPlay=null;toast("Couldn't start the game from the phone: Orbitals Game was busy");return}
   const again=ms=>setTimeout(()=>{if(compPlay===c)companionStep()},ms);
   if(mode==="launch"&&(runningKind==="steam"||runningKind==="error")&&!returnPrep){endLaunch();return again(300)} // "Running through Steam" / an error note: nothing to wait for
   if(mode==="launch"||mode==="boot"||mode==="homemenu"||sysBusy()||returnPrep||app.classList.contains("returning"))return again(300);
@@ -3167,7 +3167,7 @@ const MUS_ROOM=[
   {key:"tvSize",label:"Size",type:"choice",opts:[["s","Small"],["m","Medium"],["l","Large"]],tv:true},
   {key:"tvPos",label:"Position",type:"choice",opts:[["left","Left"],["centre","Centre"],["right","Right"]],tv:true,note:"Centre: between the shelves and the reading corner, which moves along to make room"},
   {key:"tvCh",label:"Channel",type:"choice",opts:[["ads","Vintage commercials"],["trailers","Game trailers"],["recent","Recently played"],["mix","Shuffle all"]],tv:true,note:"At the TV, up and down change the channel too. Shuffle all mixes the other three"},
-  {key:"tvVol",label:"Volume",type:"range",min:0,max:1,step:.1,fmt:v=>v<=0?"Off":Math.round(v*100)+"%",tv:true,note:"On top of Boxshelf's own volume"},
+  {key:"tvVol",label:"Volume",type:"range",min:0,max:1,step:.1,fmt:v=>v<=0?"Off":Math.round(v*100)+"%",tv:true,note:"On top of Orbitals Game's own volume"},
   {key:"tvMute",label:"Mute",type:"bool",tv:true},
   {key:"tvNear",label:"Sound only when I'm looking at it",type:"bool",tv:true,note:"Fades in as you face the TV or walk up to it, and away as you leave"},
   {key:"tvCrt",label:"CRT effect",type:"range",min:0,max:1,step:.1,fmt:v=>v<=0?"Off":Math.round(v*100)+"%",tv:true,note:"Scanlines, curved glass and glow"},
@@ -3275,10 +3275,10 @@ function musFitKey(k){const f=Museum.consoleFit&&Museum.consoleFit();if(!f){musF
 // Settings → Customize → Fit on shelf: open the museum on that console's shelf with the panel up
 function musFitAt(id){if(mode==="customize")closeCustomize();openMuseum(id);if(mode!=="museum")return;setTimeout(()=>{if(mode!=="museum")return;if(Museum.skipFill)Museum.skipFill();if(Museum.skipDelivery)Museum.skipDelivery(true);Museum.toConsole();if(!musFitOpen())toast("No 3D model on that shelf yet")},700)}
 /* (beta.11) a console with no 3D model of its own: A opens "Add a 3D model": a model file from this PC, or one found on a
-   free model site (the browser opens; Boxshelf installs the first .glb / .gltf / .zip that lands in Downloads). Once
+   free model site (the browser opens; Orbitals Game installs the first .glb / .gltf / .zip that lands in Downloads). Once
    it's in, the museum opens again on that console with Fit on shelf, to set it in place. Same look and controls as Room. */
 const musAdd={open:false,i:0,id:"",name:"",wait:""};
-const MUS_ADD=[{k:"file",label:"Choose a model file on this PC…",note:"A .glb or .gltf file you have"},{k:"sketchfab",label:"Find one on Sketchfab",note:"Free downloadable models. Check each one's licence; save it to Downloads and Boxshelf puts it in"},{k:"polypizza",label:"Find one on Poly Pizza",note:"Free low-poly models. Save it to Downloads and Boxshelf puts it in"},{k:"close",label:"Not now",note:""}];
+const MUS_ADD=[{k:"file",label:"Choose a model file on this PC…",note:"A .glb or .gltf file you have"},{k:"sketchfab",label:"Find one on Sketchfab",note:"Free downloadable models. Check each one's licence; save it to Downloads and Orbitals Game puts it in"},{k:"polypizza",label:"Find one on Poly Pizza",note:"Free low-poly models. Save it to Downloads and Orbitals Game puts it in"},{k:"close",label:"Not now",note:""}];
 function musAddEl(){let el=document.getElementById("musAdd");if(!el){el=document.createElement("aside");el.id="musAdd";el.className="mus-room";el.setAttribute("aria-label","Add a 3D model");$("museum").appendChild(el)}return el}
 function musAddRender(){const el=musAddEl();el.innerHTML="";const h=document.createElement("div");h.className="mr-head";h.textContent="Add a 3D model";el.appendChild(h);
   const g=document.createElement("div");g.className="mr-group";g.textContent=musAdd.name;el.appendChild(g);
@@ -3301,11 +3301,11 @@ async function musAddKey(k){if(!musAdd.open)return;const L=MUS_ADD;
     try{await api.setTheme(id,"model",f)}catch(e){toast(String(e&&e.message||e));play_("error");return}
     musAddClose(true);play_("open");toast(`3D model set for ${name}. Now fit it on the shelf`);await reloadThemes();musAfterModel(id);return}
   if(api.findModel){const r=await api.findModel(id,name,o.k).catch(e=>({error:String(e&&e.message||e)}));
-    if(r&&r.ok){musAdd.wait=id;musAddClose(true);toast(`Pick a free, downloadable ${name} model in your browser (check its licence) and save the .glb or .zip to Downloads. Boxshelf puts it in as soon as it lands.`)}
+    if(r&&r.ok){musAdd.wait=id;musAddClose(true);toast(`Pick a free, downloadable ${name} model in your browser (check its licence) and save the .glb or .zip to Downloads. Orbitals Game puts it in as soon as it lands.`)}
     else{toast((r&&r.error)||"Couldn't open the site");play_("error")}}}
 /* ---------- the reading corner: your Magazines\ and Guides\ (main/library.js) and a full-screen reader ---------- */
 let libItems=[],libSig="",libCovers=new Map();
-// the museum's movie shelves: your Stremio library (Boxshelf reads it from Stremio's own storage on this PC)
+// the museum's movie shelves: your Stremio library (Orbitals Game reads it from Stremio's own storage on this PC)
 let movieItems=[],movieSig="";
 const musLib=()=>libItems.concat(movieItems);
 function movieRefresh(){if(!api.stremioLibrary)return Promise.resolve(movieItems);return api.stremioLibrary().then(l=>{const items=(Array.isArray(l)?l:[]).map(m=>({id:"stremio:"+m.id,sid:m.id,kind:"movie",type:m.type==="series"?"series":"movie",title:m.name,poster:m.poster||""})),sig=items.map(i=>i.id).join(",");if(sig!==movieSig){movieSig=sig;movieItems=items;if(mode==="museum"&&Museum.setLibrary)Museum.setLibrary(musLib())}return movieItems}).catch(()=>movieItems)}
@@ -3524,7 +3524,7 @@ function museumSelect(c){
   else if(c.lib){const d=c.lib;$("musRow").textContent=d.kind==="guide"?"Strategy guide":"Magazine";$("musTitle").textContent=d.title;$("musMeta").textContent=[d.series,d.type==="pdf"?"PDF":d.pages?d.pages+" pages":""].filter(Boolean).join(" · ")}
   else if(c.tv){const m=c.tv.meta,ch=TV_BANDS.includes(c.tv.ch)?c.tv.ch:"ads",card=m?!!(m.trailer||m.recent):(ch==="trailers"||ch==="recent");$("musRow").textContent="Retro TV · "+TV_NAMES[ch];
     if(card){const tr=m?!!m.trailer:ch==="trailers";$("musTitle").textContent=m?m.game:tr?"No trailers yet":"Nothing played yet";$("musMeta").textContent=m?[c.tv.card&&c.tv.card.sub,tr?`${okWord()} to watch the trailer`:`${okWord()} to play it`].filter(Boolean).join(" · "):tr?"Trailers come with your games' LaunchBox details":"The games you play turn up here"}
-    else{const none=tvS.loaded&&!tvS.list.length,m=none?null:c.tv.meta; /* (an ad that failed leaves its name behind) */$("musTitle").textContent=m?(m.game||m.title):(none?"Nothing on yet":"Tuning in…");$("musMeta").textContent=m?[m.game&&m.title!==m.game?m.title:"",m.year,"from the Internet Archive"].filter(Boolean).join(" · "):(none?"No ads found yet: Boxshelf is still looking in the background (the first time takes a while)":"")}
+    else{const none=tvS.loaded&&!tvS.list.length,m=none?null:c.tv.meta; /* (an ad that failed leaves its name behind) */$("musTitle").textContent=m?(m.game||m.title):(none?"Nothing on yet":"Tuning in…");$("musMeta").textContent=m?[m.game&&m.title!==m.game?m.title:"",m.year,"from the Internet Archive"].filter(Boolean).join(" · "):(none?"No ads found yet: Orbitals Game is still looking in the background (the first time takes a while)":"")}
     museumSelect.first=false;renderMusHints();return}
   else if(c.delivery){if(musRoom.open)musRoomClose();const v=c.delivery,many=v.n>1,where=/ shelves$/.test(v.shelf)?`across ${v.shelf}`:`for your ${v.shelf} shelf`;$("musRow").textContent=many?"New arrivals":"New arrival";
     if(v.waiting){$("musTitle").textContent="Mail call";$("musMeta").textContent="Something has arrived for the collection…"}
@@ -3586,7 +3586,7 @@ function museumX(){const s=musHand();if(s.delivery)return;if(s.tv){tvS.tok++;cle
 // tvS.list is the playlist of the channel that's on: ads (a video each, from the Internet Archive) and title cards (a
 // game's trailer, or a game you played lately, shown for a few seconds). Shuffle all deals the three out in turn.
 const tvS={list:[],i:0,tok:0,ch:"ads",heldAd:null,heldFor:null,guide:null,gi:0,loaded:false,ads:[],bad:new Set(),want:null,dirty:false,saveT:0};
-// the TV's sound: Boxshelf's volume (shelf, quick menu, Settings) × the Room menu's TV volume, nothing when muted
+// the TV's sound: Orbitals Game's volume (shelf, quick menu, Settings) × the Room menu's TV volume, nothing when muted
 const tvVol=()=>{const st=musStyle();return soundOn&&!st.tvMute?Math.max(0,Math.min(1,((cfgInfo&&cfgInfo.config.ui.volume)!=null?cfgInfo.config.ui.volume:.7)*.9*Math.max(0,Math.min(1,st.tvVol==null?1:+st.tvVol)))):0};
 const tvOwned=a=>{if(!a||a.console||!a.rom)return null;const sh=allShelves.find(x=>x.id===a.sysId);const g=sh&&(sh.items||[]).find(x=>x.kind==="rom"&&String(x.file||"").toLowerCase()===a.rom);return g?{sh,g}:null};
 async function tvLoad(){let l=[];try{l=await api.tvList()||[]}catch{}tvS.loaded=true;tvS.ads=Array.isArray(l)?l:[];return tvS.ads}
@@ -3678,7 +3678,7 @@ function tvGuideRender(toNow){const G=tvS.guide;if(!G)return;const el=G.el,keep=
       r.querySelector("b").textContent=it.title||"";r.querySelector("i").textContent=it.sub||"";if(it.key==="__mix")r.querySelector(".tg-star").remove();
       r.addEventListener("click",ev=>{setInput("pointer");tvS.gi=k;G.moved=true;if(ev.target.closest(".tg-star")){tvGuidePaint();tvGuideFav();return}tvGuidePick()});
       L.appendChild(r);G.items.push(it)})});
-  if(!G.items.length){const e=document.createElement("div");e.className="tg-empty";e.textContent=G.tab==="ads"?(tvS.loaded?"No commercials found yet. Boxshelf is still looking for them in the background (the first time takes a while).":"Looking for commercials…"):G.tab==="trailers"?"No trailers yet. They come with your games' LaunchBox details.":"Nothing played yet. The games you play turn up here.";L.appendChild(e)}
+  if(!G.items.length){const e=document.createElement("div");e.className="tg-empty";e.textContent=G.tab==="ads"?(tvS.loaded?"No commercials found yet. Orbitals Game is still looking for them in the background (the first time takes a while).":"Looking for commercials…"):G.tab==="trailers"?"No trailers yet. They come with your games' LaunchBox details.":"Nothing played yet. The games you play turn up here.";L.appendChild(e)}
   // where the guide opens: on what's on now (when it's in this tab), else the top; a refresh keeps your place
   const now=(Museum.tvMeta()||{}).key;let i=keep?G.items.findIndex(x=>x.key===keep):-1;if(i<0&&now)i=G.items.findIndex(x=>x.key===now);tvS.gi=Math.max(0,i);
   if(toNow)L.scrollTop=0;tvGuideMarks();tvGuidePaint()}
@@ -3814,7 +3814,7 @@ setInterval(attractCheck,5000);
 const warmStart=performance.now();
 (function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return;if(mode!=="browse"||document.body.classList.contains("fkc-console-theme"))return warmLater(); /* [FORK] D3 */if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); /* never while the shelf is still filling in */if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); /* while you're browsing it waits for a pause (up to 30 s), so any small hitch lands when nothing is moving */const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})(); // the first quiet moment after startup (a controller that never rests used to hold this back for good) // sooner than before (was 6 s): a first visit right after startup used to pay for setting up the 3D room
 // Heavy 3D models (a 50 MB console, say) are made into a light copy once, in a background worker, so the museum never
-// has to chew through millions of triangles. Your file stays as it is; Boxshelf keeps the copy in themes\<system>\.optimized.
+// has to chew through millions of triangles. Your file stays as it is; Orbitals Game keeps the copy in themes\<system>\.optimized.
 const idleNow=()=>mode==="browse"&&performance.now()-lastInputAt>1200&&!document.hidden;
 const notInGame=()=>mode!=="launch"&&mode!=="boot"&&!document.hidden; // the optimizer runs in its own thread: anywhere but in a game
 let modelOptBusy=false;const modelOptTried=new Set(); /* each model at most once per run, so a copy that doesn't take can't loop */
@@ -4249,7 +4249,7 @@ function trig(gp){let lt=0,rt=0;const b6=gp.buttons[6],b7=gp.buttons[7];
   if(!lt&&!rt&&gp.mapping!=="standard"&&gp.axes.length>=6){const ax=gp.axes;for(let i=2;i<ax.length;i++){const k=gp.index+":"+i;if(trigRest[k]==null)trigRest[k]=ax[i];if(trigRest[k]<-.9){const v=(ax[i]+1)/2;if(v>.05){if(i%2===0&&!lt)lt=v;else if(!rt)rt=v}}}}
   return{lt,rt}}
 function edge(gp,i,fn){const p=!!(gp.buttons[i]&&gp.buttons[i].pressed);if(p&&!prevBtn[i]){setInput("pad");fn()}prevBtn[i]=p}
-// Input polling: every frame while Boxshelf is in front; ~30 Hz when it isn't (a game is running, or another window
+// Input polling: every frame while Orbitals Game is in front; ~30 Hz when it isn't (a game is running, or another window
 // has focus), where a full-rate loop would only burn CPU next to the emulator.
 // While a game runs and has the focus (or the window is stepped aside), polling stops entirely: the in-game combo and
 // Home menu come from the main process, and focus / endLaunch / un-aside start it again.
@@ -4432,7 +4432,7 @@ function pollBody(t){
     if(padSwitch){for(let i=0;i<gp.buttons.length;i++)prevBtn[i]=B(i);for(const k in tapAt)tapAt[k]=0;prevBtn.v=prevBtn.h=true;prevBtn.b8At=B(8)?Infinity:0;prevBtn.b9At=B(9)?Infinity:0;held.dir=0}
     const h=(B(15)||ax[0]>.55)?1:(B(14)||ax[0]<-.55)?-1:0;
     const v=(B(13)||ax[1]>.7)?1:(B(12)||ax[1]<-.7)?-1:0;
-    // Hold the quit combo (Settings → Controller; off there = off here too) on the shelf for a moment to quit Boxshelf (a bar shows the progress)
+    // Hold the quit combo (Settings → Controller; off there = off here too) on the shelf for a moment to quit Orbitals Game (a bar shows the progress)
     const combo0=COMBO_BTNS[(cfgInfo&&cfgInfo.config.ui.quitComboKeys)||"l3+r3"]||COMBO_BTNS["l3+r3"];
     // the combo names physical buttons ("back+b"): the same buttons whichever one confirms (worked out once, not per frame)
     if(comboMemo.src!==combo0||comboMemo.sw!==PADMAP.swap){comboMemo.src=combo0;comboMemo.sw=PADMAP.swap;comboMemo.out=PADMAP.swap?combo0.map(i=>i===0?1:i===1?0:i):combo0}
@@ -4725,7 +4725,7 @@ let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!cu
 // First start: the shelf stays hidden for a moment (at most ~0.9 s) until the covers around the selected game are
 // loaded and decoded, then fades in, instead of showing a row of blank cases that fill in one by one.
 let coversShownOnce=false;
-// The start-up reveal: the Boxshelf logo (shown from the very first paint, see splash.js) stays at least ~1 s so it never
+// The start-up reveal: the Orbitals Game logo (shown from the very first paint, see splash.js) stays at least ~1 s so it never
 // just flashes, then fades as the shelf comes in: the chosen case first and the rest rippling outward ("ripple"), or
 // the whole shelf fading up ("fade"), or straight in with no logo ("off").
 const SPLASH_T0=performance.now();let revealedAt=0;
@@ -4784,8 +4784,8 @@ async function flushSaves(){
 async function refresh(keepPlace,lib){
   let fresh=null;
   try{await flushSaves();const was=cfgInfo;cfgInfo=await api.getConfig();if(was&&was.config&&cfgInfo&&cfgInfo.config&&(spSaveT||volSaveT||qmSaveT||musStyleSaveT))cfgInfo.config.ui=Object.assign({},cfgInfo.config.ui,was.config.ui);
-  // (1.82) the settings file was locked when Boxshelf started (antivirus, a sync tool): running on defaults, nothing saved
-  if(cfgInfo&&cfgInfo.settingsBlocked&&!refresh.blockedSaid){refresh.blockedSaid=1;pendingNote="Boxshelf couldn't read your settings (another program had the file open). Restart Boxshelf to load them; changes made now aren't saved."}
+  // (1.82) the settings file was locked when Orbitals Game started (antivirus, a sync tool): running on defaults, nothing saved
+  if(cfgInfo&&cfgInfo.settingsBlocked&&!refresh.blockedSaid){refresh.blockedSaid=1;pendingNote="Orbitals Game couldn't read your settings (another program had the file open). Restart Orbitals Game to load them; changes made now aren't saved."}
   // (1.76) the old Background → Game artwork choice is now the Artwork theme (Windows' config.js does the same on load)
   if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.background==="art"){cfgInfo.config.ui.theme="artwork";cfgInfo.config.ui.background="blur";api.saveConfig(cfgInfo.config).catch(()=>{})} /* a setting changed while the config was being re-read: keep it (its save is still on the way) */soundOn=cfgInfo.config.ui.sound!==false;if(window.Sound)Sound.set({enabled:soundOn,boot:cfgInfo.config.ui.bootSound||"chime",theme:cfgInfo.config.ui.soundTheme||"aero",volume:cfgInfo.config.ui.volume==null?.7:cfgInfo.config.ui.volume,byShelf:cfgInfo.config.ui.soundByShelf||{},...(cfgInfo.config.ui.instrument&&typeof cfgInfo.config.ui.instrument==="object"?{instrument:cfgInfo.config.ui.instrument}:{})});sndPacksInit();if(window.Sound&&Sound.loadSongs&&!songsLoaded){songsLoaded=true;Sound.loadSongs(api,cfgInfo.config.ui.builtInSongs)}(window.Perf&&Perf.set(cfgInfo.config.ui.performance||"auto"),applyEffects());paintVol();themeOverride=null;themeCls();if(api.customThemes&&!loadCustomThemes.done){loadCustomThemes.done=1;loadCustomThemes()}buttonsPref=cfgInfo.config.ui.buttons||"auto";applyUiAll();updateSkipText();if(cfgInfo.config.ui.forkTheme==="console"&&window.FORK_HUB&&FORK_HUB.preloadConsole)FORK_HUB.preloadConsole();/* [FORK] */fresh=lib||await api.scan()}catch(err){toast(err.message);fresh=[]}
   if(Array.isArray(fresh))lastLib=fresh;
@@ -4848,7 +4848,7 @@ function applySafeArea(p){p=+p;if(!(p>=90&&p<=100))p=100;const s=Math.round(p)/1
   const r=document.documentElement.style;r.setProperty("--safe",String(s));r.setProperty("--safe-inv",(1/s).toFixed(5));document.body.classList.toggle("safe-area",s<1)}
 function applyReduceMotion(v){rmPref=v===true?true:v==="system"?"system":false;const on=rmPref===true||(rmPref==="system"&&reducedMQ.matches);
   if(on===reduceMotion&&document.body.classList.contains("reduce-motion")===on)return;reduceMotion=on;document.body.classList.toggle("reduce-motion",on);document.body.classList.toggle("bss-reduce",on);if(window.ThemeFx&&ThemeFx.refresh)ThemeFx.refresh()}
-reducedMQ.addEventListener("change",()=>{if(rmPref==="system")applyReduceMotion("system")}); /* (Follow Windows: turned on or off there while Boxshelf runs) */
+reducedMQ.addEventListener("change",()=>{if(rmPref==="system")applyReduceMotion("system")}); /* (Follow Windows: turned on or off there while Orbitals Game runs) */
 setTimeout(()=>{try{api.log&&api.log(`motion: the system's animation effects ${reducedMQ.matches?"off (reduce)":"on"} · Reduce motion ${rmPref==="system"?"Follow the system":rmPref?"On":"Off"} · ${reduceMotion?"toned down":"full effects"}`)}catch{}},4000); /* (once, for reports: "the shelf doesn't slide") */
 // Confirm button: "a" (Xbox / PlayStation style: bottom button confirms) or "b" (Nintendo style: the right button
 // confirms). Swapped once, where the controller is read (padView), so every screen (shelf, Details, Inspect, reader,
@@ -4864,7 +4864,7 @@ function applyConfirm(v){confirmPref=v||"auto";const sw=confirmPref==="b"||(conf
 const padView={buttons:[],axes:[],id:"",index:0,mapping:"",connected:true,vibrationActuator:null}; // reused every frame: no allocation
 function viewOf(gp){if(!PADMAP.swap||!gp)return gp;const b=padView.buttons,src=gp.buttons,n=src.length;b.length=n;for(let i=0;i<n;i++)b[i]=src[i];if(n>1){b[0]=src[1];b[1]=src[0]}
   padView.axes=gp.axes;padView.id=gp.id;padView.index=gp.index;padView.mapping=gp.mapping;padView.connected=gp.connected;padView.vibrationActuator=gp.vibrationActuator;return padView}
-// Audio output: the cue/music context and every <video> Boxshelf plays (boot videos, the museum's retro TV). A device
+// Audio output: the cue/music context and every <video> Orbitals Game plays (boot videos, the museum's retro TV). A device
 // that has gone (unplugged) falls back to the default output. Trailers open in their own window and use the default.
 let sinkId="";
 function sinkFor(){return sinkId==="default"?"":sinkId}
@@ -4873,7 +4873,7 @@ function applyAudioOut(id){id=typeof id==="string"?id:"";if(id===sinkId)return;s
 async function audioOutputs(){let list=[];try{list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audiooutput"&&d.deviceId&&d.deviceId!=="communications")}catch{}
   let n=0;const out=[{id:"default",label:"Default"}];list.forEach(d=>{if(d.deviceId==="default"||out.some(o=>o.id===d.deviceId))return;out.push({id:d.deviceId,label:d.label||("Audio output "+(++n))})});return out}
 /* Dim the screen after a quiet spell (ui.dimMinutes; 0 = never): a black veil fades over everything. Not while a game,
-   a boot video or the museum's TV plays, nor while Boxshelf isn't the window in front (a trailer, another app). Any
+   a boot video or the museum's TV plays, nor while Orbitals Game isn't the window in front (a trailer, another app). Any
    input lifts it, and that input is used up by the waking (it doesn't also move or press anything). */
 let keySwallow=false,dimOn=false,dimAt=performance.now(),dimEl=null,dimSwallowPad=false,dimClickUntil=0,dimPausedMuseum=false;
 function dimTouch(){dimAt=performance.now()}
@@ -5230,7 +5230,7 @@ window.Shelf={
   previewStop:()=>{if(PV){pvStop();pvBackStop()}},setCollections:list=>{if(!cfgInfo||!Array.isArray(list))return;cfgInfo.config.ui.collections=list;reHome()},
   // (beta.14) Settings → My shelves → Automatic shelves switched (ui.autoShelves), and the genres / consoles a shelf can fill itself from
   setAutoShelves:o=>{if(!cfgInfo||!o||typeof o!=="object")return;cfgInfo.config.ui.autoShelves=Object.assign({},o);reHome()},autoChoices:()=>autoChoices(),
-  homeButton:()=>{if(qm.open){qmClose();return "closed"}qmOpen();return qm.open?"opened":"busy"},quickMenuOpen:()=>!!qm.open, // the Thor's Home key while Boxshelf is the Home app
+  homeButton:()=>{if(qm.open){qmClose();return "closed"}qmOpen();return qm.open?"opened":"busy"},quickMenuOpen:()=>!!qm.open, // the Thor's Home key while Orbitals Game is the Home app
   _mus:{set:(k,v)=>musSetOpt(k,v),style:()=>musStyle(),hist:h=>{HIST=Object.assign({},HIST,h||{})},tv:()=>({ch:tvS.ch,n:tvS.list.length,list:tvS.list.slice(0,4).map(e=>String(e.key).slice(0,12)),i:tvS.i,ads:tvS.ads.length,bad:[...tvS.bad],guide:!!tvS.guide}),games:()=>allShelves.filter(sh=>sh.kind==="console").flatMap(sh=>ownItems(sh).filter(isGame).map(g=>({id:g.id,title:g.title,sys:sh.id})))}, // museum test hooks (the harness can't see these names)
   refresh,flushSaves,toast,shuffle,cleanLogo,attractNow:()=>{lastInputAt=-1e9;attractCheck()},sound:(o)=>{if(o&&o.enabled!=null){soundOn=!!o.enabled;musTvVol()}if(o&&o.volume!=null&&cfgInfo){cfgInfo.config.ui.volume=+o.volume;paintVol()}if(window.Sound){Sound.set(o);if(o.preview)Sound.play(o.preview);if(o.music!=null||o.musicLevel!=null){if(o.music!=null)mmTrack=String(o.music);if(o.musicLevel!=null)mmLevel=+o.musicLevel;ambient(mmWant)}else if(o.enabled===true)ambient(mmWant)}},raReload:()=>{RA.shelf={};RA.game.clear();raInit()},
   // Settings closed without a rescan: pick up what refresh() used to re-read (sound on/off, the volume icon, prompts)
@@ -5488,7 +5488,7 @@ window.Shelf._booklet=()=>makeBooklet(curGame());window.Shelf._rd=()=>({open:rd.
 
 addEventListener("blur",()=>document.body.classList.add("idle-bg"));addEventListener("focus",()=>{document.body.classList.remove("idle-bg");syncPadEdgesOnly(320)});
 // Startup trace: the moments that matter (shelf built, covers shown, scan back, background jobs) and every frame that
-// came in late during the first 20 s, written as one line to the Boxshelf log so a stutter can be pinned down on any PC
+// came in late during the first 20 s, written as one line to the Orbitals Game log so a stutter can be pinned down on any PC
 const BOOT={t0:performance.now(),marks:[],gaps:[],last:"start"};
 function bootMark(n){if(!BOOT.done){const t=Math.round(performance.now()-BOOT.t0);BOOT.marks.push(n+"@"+t);BOOT.last=n}}
 (function bootWatch(){let prev=performance.now();const f=now=>{const gap=now-prev;prev=now;if(gap>40&&!document.hidden)BOOT.gaps.push(Math.round(now-BOOT.t0)+":"+Math.round(gap)+"("+BOOT.last+")");if(now-BOOT.t0<20000)requestAnimationFrame(f);else{BOOT.done=true;api.log&&api.log(`startup: ${BOOT.marks.join(" ")} | late frames (at:ms(after)): ${BOOT.gaps.slice(0,40).join(" ")||"none"}`)}};requestAnimationFrame(f)})();

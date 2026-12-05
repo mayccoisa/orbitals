@@ -105,7 +105,7 @@ async function search(id) {
     const u = `${API}?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch=${encodeURIComponent(q)}&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=960&iiextmetadatafilter=LicenseShortName|Artist&origin=*`;
     let r; try { r = await limited(() => doFetch(u)); } catch { const e = new Error("Couldn't reach Wikimedia Commons. Check the internet connection and try again."); e.code = 'offline'; throw e; }
     if (!r.ok) throw new Error('Wikimedia Commons answered ' + r.status);
-    let j; try { j = await r.json(); } catch { throw new Error("Wikimedia Commons sent something Boxshelf couldn't read."); }
+    let j; try { j = await r.json(); } catch { throw new Error("Wikimedia Commons sent something Orbitals Game couldn't read."); }
     const got = ((j && j.query && j.query.pages) || []).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
     for (const p of got) if (p && !pages.some(x => x.title === p.title)) pages.push(p);
   }

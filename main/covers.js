@@ -101,7 +101,7 @@ async function gametdbSpine(sysId, file, dir, base, old, region) {
 const REPLACED = 'replaced';
 const artStamp = () => new Date().toISOString().slice(0, 23).replace(/[:T.]/g, '-');
 const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
-// every picture Boxshelf puts in place is reported here (main/artstudio.js keeps the record): what Boxshelf wrote vs a picture
+// every picture Orbitals Game puts in place is reported here (main/artstudio.js keeps the record): what Orbitals Game wrote vs a picture
 // the user put in the folder by hand, which nothing automatic may replace. origin: 'auto' (a cover download), 'studio',
 // 'own' (a picture the user chose), 'restored' (Undo / an earlier one)
 let onPlaced = null;
@@ -726,7 +726,7 @@ async function coversRun(systems, progress, plan, opts, tok) {
           const sharp = hd || look === 'hd' || !!(style && style.sharper && look !== 'special' && !/^region:/.test(look || ''));
           const reg = look ? require('./artstudio').regionForLook(style, look, game) : region;
           const old = await artFileA(tok.ls, dir, base, suffix); // (beta.10: the run's folder listing, not up to 4 file checks)
-          // an HD upgrade replaces only a picture Boxshelf may replace (opts.mayReplace: one it downloaded itself, never one the
+          // an HD upgrade replaces only a picture Orbitals Game may replace (opts.mayReplace: one it downloaded itself, never one the
           // user put there by hand); a redo is the user's own request for that part
           const upgrade = !!old && !redo(key) && sharp && await isLowA(old, key) && (!opts.mayReplace || !!opts.mayReplace(old));
           // a SteamGridDB poster standing in for a front no source had: a real scan replaces it whenever one is found

@@ -1,8 +1,8 @@
 // (beta.14) Keeping your setup: the safety copy before an update, the "Undo" after one, "Bring my setup over" from
-// another Boxshelf folder, and the extra parts of Back up / Restore settings. Plain files only; main/updateflow.js wires
+// another Orbitals Game folder, and the extra parts of Back up / Restore settings. Plain files only; main/updateflow.js wires
 // it to the screen. Box art beside your games is never touched by any of it.
 //
-// What "your setup" is (data\ is Boxshelf's own data folder; app\ the Boxshelf folder itself):
+// What "your setup" is (data\ is Orbitals Game's own data folder; app\ the Orbitals Game folder itself):
 //   STATE (small, made by you; in every safety copy, brought over, and in a backup file):
 //     data\config.json        settings, favourites, your shelves, Art Studio styles and locks, per-game emulators, keys (sealed)
 //     data\history.json       play history
@@ -67,7 +67,7 @@ function rotate(dataDir, keep = KEEP) { for (const m of safetyList(dataDir).slic
 const latestSafety = dataDir => safetyList(dataDir)[0] || null;
 
 // the first start after an update: is everything from the safety copy still there and readable? A missing or damaged
-// config.json is put back at once (otherwise Boxshelf would start over); anything else is only listed (Settings offers
+// config.json is put back at once (otherwise Orbitals Game would start over); anything else is only listed (Settings offers
 // Undo). Each safety copy is checked once per version
 function checkAfterUpdate({ dataDir, appRoot, version, log = () => {} }) {
   const m = latestSafety(dataDir); if (!m || m.version === String(version) || m.checked === String(version)) return null;
@@ -87,8 +87,8 @@ function checkAfterUpdate({ dataDir, appRoot, version, log = () => {} }) {
 }
 
 // ---------- changes applied at the next start (data\.pending) ----------
-// .pending\data\… goes into data\, .pending\app\… into the Boxshelf folder, .pending\chromium\… is the helper's (Local
-// State, copied while Boxshelf is closed). ready.json is written last: a half-made .pending is never applied
+// .pending\data\… goes into data\, .pending\app\… into the Orbitals Game folder, .pending\chromium\… is the helper's (Local
+// State, copied while Orbitals Game is closed). ready.json is written last: a half-made .pending is never applied
 const pendingDir = dataDir => path.join(dataDir, '.pending');
 function pendingBegin(dataDir) { const d = pendingDir(dataDir); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); return d; }
 function pendingCommit(dataDir, meta) { writeAtomic(path.join(pendingDir(dataDir), 'ready.json'), JSON.stringify({ ...meta, at: Date.now() })); }
@@ -123,7 +123,7 @@ function stageUndo({ dataDir }) {
   pendingCommit(dataDir, { kind: 'undo', from: m.version }); return { n, version: m.version };
 }
 
-// ---------- installs.json: where each Boxshelf has run from ----------
+// ---------- installs.json: where each Orbitals Game has run from ----------
 // Windows %APPDATA%\Boxshelf\installs.json, Linux ~/.config/boxshelf/installs.json:
 // { installs: [{ dataDir, appRoot, version, lastRun, setupDone }] }, newest first, at most 8. Only paths on this PC
 const registryFile = (appDataDir, platform = process.platform) => path.join(appDataDir, platform === 'linux' ? 'boxshelf' : 'Boxshelf', 'installs.json');
@@ -137,7 +137,7 @@ function noteRun(file, { dataDir, appRoot, version, setupDone, now = Date.now() 
   L.unshift({ dataDir, appRoot, version: String(version || ''), lastRun: now, setupDone: !!setupDone });
   writeAtomic(file, JSON.stringify({ installs: L.sort((a, b) => b.lastRun - a.lastRun).slice(0, 8) }, null, 1));
 }
-// another Boxshelf's setup this one could start from: the most recently run one whose data folder still has a finished
+// another Orbitals Game's setup this one could start from: the most recently run one whose data folder still has a finished
 // setup (its config.json says so). null when there is none
 function findOther(file, { dataDir }) {
   for (const x of readRegistry(file).sort((a, b) => b.lastRun - a.lastRun)) {
@@ -147,7 +147,7 @@ function findOther(file, { dataDir }) {
   }
   return null;
 }
-// a Boxshelf folder (or its data folder) with a finished setup in it: an installs.json-style line, else null. The version
+// an Orbitals Game folder (or its data folder) with a finished setup in it: an installs.json-style line, else null. The version
 // is the one whose What's new it last showed, else the one in the folder's name or its zip folder's
 // (Boxshelf-1.82.0-beta.12-windows\Boxshelf)
 function setupAt(dir) {
@@ -164,9 +164,9 @@ function setupAt(dir) {
   }
   return null;
 }
-// (beta.14) for a Boxshelf from before installs.json (beta.13 and older): the newest finished setup in a folder inside one of
-// roots (the folder this Boxshelf is in, Downloads, Desktop, Documents), or one level further down in a folder whose name
-// says Boxshelf (a zip unpacked into a folder of its own). A few hundred folder checks at most
+// (beta.14) for an Orbitals Game from before installs.json (beta.13 and older): the newest finished setup in a folder inside one of
+// roots (the folder this Orbitals Game is in, Downloads, Desktop, Documents), or one level further down in a folder whose name
+// says Orbitals Game (a zip unpacked into a folder of its own). A few hundred folder checks at most
 function findNearby({ dataDir, roots = [], maxPerRoot = 400, maxInner = 40 }) {
   let best = null; const seen = new Set();
   const consider = d => { const k = process.platform === 'win32' ? path.resolve(d).toLowerCase() : path.resolve(d); if (seen.has(k)) return; seen.add(k);

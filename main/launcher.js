@@ -18,9 +18,9 @@ function buildArgs(template, rom) {
   return out.filter(a => a !== '');
 }
 
-// (beta.12, Linux) Boxshelf's own AppImage sets variables that are its own (APPDIR, APPIMAGE, ARGV0, OWD) and can put its
-// folders in PATH / LD_LIBRARY_PATH: an emulator started with them could load Boxshelf's libraries, or an AppImage emulator
-// think it was Boxshelf. They're taken out (and Chromium's own) before an emulator starts
+// (beta.12, Linux) Orbitals Game's own AppImage sets variables that are its own (APPDIR, APPIMAGE, ARGV0, OWD) and can put its
+// folders in PATH / LD_LIBRARY_PATH: an emulator started with them could load Orbitals Game's libraries, or an AppImage emulator
+// think it was Orbitals Game. They're taken out (and Chromium's own) before an emulator starts
 function cleanEnv(src) {
   const e = { ...src }, dir = e.APPDIR || '';
   if (e.ORIGINAL_XDG_CURRENT_DESKTOP) e.XDG_CURRENT_DESKTOP = e.ORIGINAL_XDG_CURRENT_DESKTOP; // (Electron changes it for itself; the emulator gets the desktop's own)
@@ -29,11 +29,11 @@ function cleanEnv(src) {
     if (!e[k]) continue; const v = e[k].split(':').filter(p => p && !p.startsWith(dir)).join(':'); if (v) e[k] = v; else delete e[k]; }
   return e;
 }
-function start(exe, args, onExit, env) { // env: the emulator's own environment (PS5: the KytyJets preset); else Boxshelf's
+function start(exe, args, onExit, env) { // env: the emulator's own environment (PS5: the KytyJets preset); else Orbitals Game's
   exe = exe && expand(String(exe).trim().replace(/^"(.*)"$/, '$1')); // same rules as the Settings check: %VAR%, {app}, pasted "quotes"
   if (!exe || !isFile(exe)) throw new Error(`Can't find ${exe || 'the program'}. Check its path in Settings.`);
   if (running) throw new Error(busyMessage());
-  // detached: on Windows a normal child sits in Node's kill-on-close job object, so a Boxshelf crash or update restart
+  // detached: on Windows a normal child sits in Node's kill-on-close job object, so an Orbitals Game crash or update restart
   // would take the emulator (and its unsaved game) with it. Not unref'd: the 'exit' event must still reach us.
   const opts = Object.assign({ cwd: path.dirname(exe), windowsHide: false, stdio: 'ignore', detached: true }, env ? { env } : process.platform === 'linux' ? { env: cleanEnv(process.env) } : {});
   // a .bat / .cmd can't be spawned directly (Node refuses them with EINVAL since its 2024 security fix): run it through
@@ -138,8 +138,8 @@ function closeRunning(forceAfterMs = 8000, onForce) {
   return true;
 }
 
-// (beta.12, Seamless play) A game Boxshelf didn't start itself but watches (main/gamewatch.js: a Steam or store game). It
-// counts as the running game like one Boxshelf started, so the busy check, the Home menu's Quit, the quit cover and the
+// (beta.12, Seamless play) A game Orbitals Game didn't start itself but watches (main/gamewatch.js: a Steam or store game). It
+// counts as the running game like one Orbitals Game started, so the busy check, the Home menu's Quit, the quit cover and the
 // return to the shelf all work the same. watcher: { close(forceAfterMs, onForce) }. Returns { setPid(pid), finish(info):
 // it ended (onExit runs, as for a started game), release(): let go without onExit (watching gave up) }.
 function adopt(name, watcher, onExit) {

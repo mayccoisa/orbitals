@@ -95,15 +95,15 @@ function artDirFor(cfg, file) { if (cfg && cfg.artDir) return expand(cfg.artDir)
 function manualDirFor(cfg, file) { if (cfg && cfg.artDir) return expand(cfg.artDir); const root = romRoot(cfg, file); return artLib ? path.join(libFolder(root), 'manuals') : path.join(root, 'covers'); }
 // every folder a console's art may be in, the library first (art left beside the games is still found)
 function artDirsFor(cfg) { const roms = (cfg && cfg.romDirs) || []; return [cfg && cfg.artDir && expand(cfg.artDir), ...(artLib ? roms.flatMap(d => [path.join(libFolder(d), 'covers'), path.join(libFolder(d), 'manuals'), ...(clashes(d) ? [path.join(plainLib(d), 'covers'), path.join(plainLib(d), 'manuals')] : [])]) : []), ...roms.flatMap(d => [path.join(d, 'covers'), path.join(d, 'media', 'covers'), path.join(d, 'boxart')])].filter(Boolean); }
-// ---- the reading corner's folder (Settings → Magazines & guides): Magazines\ and Guides\ live in it. Empty = beside Boxshelf ----
+// ---- the reading corner's folder (Settings → Magazines & guides): Magazines\ and Guides\ live in it. Empty = beside Orbitals Game ----
 let readLib = '';
 function setReadingLibrary(dir) { readLib = dir ? path.resolve(expand(String(dir))) : ''; }
 function readingRoot() { return readLib || APP_ROOT; }
-// Magazines left behind in an earlier Boxshelf folder (e.g. the Boxshelf folder was renamed or moved and
+// Magazines left behind in an earlier Orbitals Game folder (e.g. the Orbitals Game folder was renamed or moved and
 // the reading corner came up empty). Found three ways, none of them a fixed name:
-//  - folders the settings remember Boxshelf running from (known)
-//  - folders the log mentions as Boxshelf's own (…\<install>\data\…, …\<install>\Magazines\…): the log moves with the data
-//  - Boxshelf-looking folders next to this one (a data\config.json, a Boxshelf .exe or start .bat inside)
+//  - folders the settings remember Orbitals Game running from (known)
+//  - folders the log mentions as Orbitals Game's own (…\<install>\data\…, …\<install>\Magazines\…): the log moves with the data
+//  - Boxshelf-looking folders next to this one (a data\config.json, an Orbitals Game .exe or start .bat inside)
 // Only folders whose Magazines\ or Guides\ hold something are offered, with a count; this one never is.
 const READ_KINDS = ['Magazines', 'Guides'], READ_FILE = /\.(pdf|cbz|cbr|cb7|zip|7z|rar|jpe?g|png|webp|gif)$/i;
 function tally(dir) { const r = { files: 0, bytes: 0 }; const walk = (d, depth) => { for (const e of readDir(d)) { if (r.files >= 20000 || e.name.startsWith('.')) continue; const f = path.join(d, e.name);

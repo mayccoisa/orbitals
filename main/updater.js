@@ -1,15 +1,15 @@
-// (beta.14) Update now (Windows and Linux). Downloads this platform's file of a newer Boxshelf from its official GitHub
-// release, checks it, and leaves the swap to a small helper that runs after Boxshelf has closed, then starts the new one.
+// (beta.14) Update now (Windows and Linux). Downloads this platform's file of a newer Orbitals Game from its official GitHub
+// release, checks it, and leaves the swap to a small helper that runs after Orbitals Game has closed, then starts the new one.
 // Nothing here runs by itself: main/updateflow.js calls it when Update now / Restart to update is pressed.
 //   The file: Boxshelf-<version>-windows.zip or Boxshelf-<version>-linux.AppImage (scripts/pack-windows.js, release.yml),
 //   only from https://github.com/<one of updates.js's repos>/releases/download/..., redirects only to GitHub's own
 //   download hosts. Its size must match the release's (and the server's Content-Length), and its SHA-256 the release's
 //   digest or SHA256SUMS.txt when GitHub gives one. Anything else is refused and deleted.
 //   Windows: the zip (a Boxshelf\ folder: Boxshelf.exe, Start here.txt, licences) is unpacked by the reader below (no
-//   "..", no absolute names, sizes capped) into data\update\<version>\files. The helper (PowerShell) waits for Boxshelf to
+//   "..", no absolute names, sizes capped) into data\update\<version>\files. The helper (PowerShell) waits for Orbitals Game to
 //   close, copies only the files that are in the zip over the app folder (its Boxshelf.exe onto the real exe,
 //   PORTABLE_EXECUTABLE_FILE), never anything under data\, never deletes; each file it replaces is kept first and put
-//   back if any copy fails. Then it starts Boxshelf.
+//   back if any copy fails. Then it starts Orbitals Game.
 //   Linux: the AppImage is downloaded beside the running one (same folder, so the swap is one rename) and made executable;
 //   the helper (sh) renames it over the old one and starts it.
 //   Either way the helper writes data\update\result.json, which the next start reads (and says if it failed).
@@ -134,7 +134,7 @@ async function zipEntries(file) {
     let e = -1; for (let i = tl - 22; i >= 0; i--) if (tail.readUInt32LE(i) === 0x06054b50) { e = i; break; }
     if (e < 0) throw failure('zip', 'The download isn\'t a zip file.');
     const n = tail.readUInt16LE(e + 10), cdSize = tail.readUInt32LE(e + 12), cdOff = tail.readUInt32LE(e + 16);
-    if (n === 0xffff || cdOff === 0xffffffff || n > MAX_ENTRIES || cdOff + cdSize > size) throw failure('zip', 'The zip has more in it than Boxshelf\'s download ever has.');
+    if (n === 0xffff || cdOff === 0xffffffff || n > MAX_ENTRIES || cdOff + cdSize > size) throw failure('zip', 'The zip has more in it than Orbitals Game\'s download ever has.');
     const cd = Buffer.alloc(cdSize); await fh.read(cd, 0, cdSize, cdOff);
     const out = []; let p = 0;
     for (let i = 0; i < n; i++) {
@@ -166,11 +166,11 @@ const crc32 = typeof zlib.crc32 === 'function' ? zlib.crc32 : null;
 async function unzip(file, dest, o = {}) {
   const entries = await zipEntries(file), rel = []; let total = 0;
   for (const e of entries) {
-    const parts = safeParts(e.name); if (!parts) throw failure('zip', 'The zip has a file with a name Boxshelf won\'t unpack.');
+    const parts = safeParts(e.name); if (!parts) throw failure('zip', 'The zip has a file with a name Orbitals Game won\'t unpack.');
     if (e.dir) continue;
     if (e.flags & 1) throw failure('zip', 'The zip is password-protected.');
-    if (e.method !== 0 && e.method !== 8) throw failure('zip', 'The zip uses a kind of compression Boxshelf doesn\'t unpack.');
-    total += e.size; if (total > MAX_UNPACKED) throw failure('zip', 'The zip unpacks to more than Boxshelf\'s download ever does.');
+    if (e.method !== 0 && e.method !== 8) throw failure('zip', 'The zip uses a kind of compression Orbitals Game doesn\'t unpack.');
+    total += e.size; if (total > MAX_UNPACKED) throw failure('zip', 'The zip unpacks to more than Orbitals Game\'s download ever does.');
   }
   const root = path.resolve(dest); await fsp.mkdir(root, { recursive: true });
   const fh = await fsp.open(file, 'r');
@@ -178,7 +178,7 @@ async function unzip(file, dest, o = {}) {
     for (const e of entries) {
       if (e.dir) continue; if (o.signal && o.signal.aborted) throw failure('canceled', 'Canceled.');
       const parts = safeParts(e.name), to = path.join(root, ...parts);
-      if (!to.startsWith(root + path.sep)) throw failure('zip', 'The zip has a file with a name Boxshelf won\'t unpack.');
+      if (!to.startsWith(root + path.sep)) throw failure('zip', 'The zip has a file with a name Orbitals Game won\'t unpack.');
       const lh = Buffer.alloc(30); await fh.read(lh, 0, 30, e.off);
       if (lh.readUInt32LE(0) !== 0x04034b50) throw failure('zip', 'The zip is damaged.');
       const start = e.off + 30 + lh.readUInt16LE(26) + lh.readUInt16LE(28);
@@ -207,12 +207,12 @@ const isELF = f => { try { const b = Buffer.alloc(4), fd = fs.openSync(f, 'r'); 
 function planWindows({ root, files, appRoot, realExe, exeName = 'Boxshelf.exe' }) {
   const app = path.resolve(appRoot), pairs = []; let exe = false;
   for (const r of files) {
-    const parts = safeParts(r); if (!parts) throw failure('zip', 'The zip has a file with a name Boxshelf won\'t unpack.');
-    if (parts[0].toLowerCase() === 'data') continue; // (your settings and everything Boxshelf keeps)
+    const parts = safeParts(r); if (!parts) throw failure('zip', 'The zip has a file with a name Orbitals Game won\'t unpack.');
+    if (parts[0].toLowerCase() === 'data') continue; // (your settings and everything Orbitals Game keeps)
     const src = path.join(root, ...parts);
     if (parts.length === 1 && parts[0].toLowerCase() === exeName.toLowerCase()) { if (!isPE(src)) throw failure('zip', 'The Boxshelf.exe in that download isn\'t a Windows program.'); pairs.push([src, path.resolve(realExe)]); exe = true; continue; }
     const dst = path.resolve(app, ...parts);
-    if (!dst.toLowerCase().startsWith(app.toLowerCase() + path.sep)) throw failure('zip', 'The zip has a file that would land outside the Boxshelf folder.');
+    if (!dst.toLowerCase().startsWith(app.toLowerCase() + path.sep)) throw failure('zip', 'The zip has a file that would land outside the Orbitals Game folder.');
     pairs.push([src, dst]);
   }
   if (!exe) throw failure('zip', 'That download doesn\'t have Boxshelf.exe in it.');
@@ -222,11 +222,11 @@ function planWindows({ root, files, appRoot, realExe, exeName = 'Boxshelf.exe' }
 // ---------- the helpers ----------
 const psq = s => "'" + String(s).replace(/'/g, "''") + "'";
 // PowerShell (Windows): o = { kind, from, to, pairs: [[src, dst]], keepDir, waitPid, stubPid, stubExe, start: { exe, cwd } | null,
-// resultFile, logFile, retries (per copy, half a second apart; 40 by default) }. Waits for Boxshelf (and its portable launcher) to close, copies each pair (the file it replaces
-// first kept in keepDir), puts every one back if any copy fails, writes the result, starts Boxshelf
+// resultFile, logFile, retries (per copy, half a second apart; 40 by default) }. Waits for Orbitals Game (and its portable launcher) to close, copies each pair (the file it replaces
+// first kept in keepDir), puts every one back if any copy fails, writes the result, starts Orbitals Game
 function windowsScript(o) {
   const L = [];
-  L.push(`# Boxshelf ${o.kind || 'update'} helper, written by Boxshelf. It runs once, after Boxshelf has closed, and deletes nothing of yours.`);
+  L.push(`# Orbitals Game ${o.kind || 'update'} helper, written by Orbitals Game. It runs once, after Orbitals Game has closed, and deletes nothing of yours.`);
   L.push("$ErrorActionPreference = 'Stop'");
   L.push(`$log = ${psq(o.logFile)}`);
   L.push('function Say([string]$m) { try { [IO.File]::AppendAllText($log, ((Get-Date).ToString("s") + " " + $m + "`r`n")) } catch {} }');
@@ -247,7 +247,7 @@ function windowsScript(o) {
   L.push('}');
   L.push(`$res = '{"ok":' + $(if ($ok) { 'true' } else { 'false' }) + ',"kind":${JSON.stringify(String(o.kind || 'update')).replace(/'/g, "''")},"from":${JSON.stringify(String(o.from || '')).replace(/'/g, "''")},"to":${JSON.stringify(String(o.to || '')).replace(/'/g, "''")},"error":' + (ConvertTo-Json ([string]$err)) + ',"at":' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + '}'`);
   L.push(`try { [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName(${psq(o.resultFile)})); [IO.File]::WriteAllText(${psq(o.resultFile)}, $res) } catch { Say ("could not write the result: " + $_.Exception.Message) }`);
-  if (o.start && o.start.exe) L.push(`try { Start-Process -FilePath ${psq(o.start.exe)} -WorkingDirectory ${psq(o.start.cwd || path.dirname(o.start.exe))} } catch { Say ("could not start Boxshelf: " + $_.Exception.Message) }`);
+  if (o.start && o.start.exe) L.push(`try { Start-Process -FilePath ${psq(o.start.exe)} -WorkingDirectory ${psq(o.start.cwd || path.dirname(o.start.exe))} } catch { Say ("could not start Orbitals Game: " + $_.Exception.Message) }`);
   L.push('Say "helper done"');
   L.push('if ($PSCommandPath) { try { [IO.File]::Delete($PSCommandPath) } catch {} }');
   return L.join('\r\n') + '\r\n';
@@ -258,7 +258,7 @@ function linuxScript(o) {
   const v = s => (SAFE_VER.test(String(s || '')) ? String(s) : '');
   return [
     '#!/bin/sh',
-    `# Boxshelf ${o.kind || 'update'} helper, written by Boxshelf. It runs once, after Boxshelf has closed, and deletes nothing of yours.`,
+    `# Orbitals Game ${o.kind || 'update'} helper, written by Orbitals Game. It runs once, after Orbitals Game has closed, and deletes nothing of yours.`,
     `log=${shq(o.logFile)}; result=${shq(o.resultFile)}; staged=${shq(o.staged || '')}; target=${shq(o.target || '')}`,
     'say() { printf \'%s %s\\n\' "$(date \'+%Y-%m-%dT%H:%M:%S\')" "$1" >> "$log" 2>/dev/null; }',
     `say ${shq(`${o.kind || 'update'} helper started: ${v(o.from)} -> ${v(o.to)}`)}`,
@@ -271,12 +271,12 @@ function linuxScript(o) {
     `printf '{"ok":%s,"kind":"%s","from":"%s","to":"%s","error":"%s","at":%s000}\\n' "$ok" ${shq(String(o.kind || 'update').replace(/[^a-z-]/g, ''))} ${shq(v(o.from))} ${shq(v(o.to))} "$err" "$(date +%s)" > "$result.tmp" 2>/dev/null && mv -f "$result.tmp" "$result"`,
     'case "${LD_LIBRARY_PATH}" in *"${APPDIR:-/nonexistent-appdir}"*) unset LD_LIBRARY_PATH ;; esac',
     'unset APPDIR APPIMAGE ARGV0 OWD',
-    o.relaunch && o.target ? 'cd "$(dirname "$target")" 2>/dev/null; nohup "$target" >/dev/null 2>&1 &' : 'say "not starting Boxshelf (start it again yourself)"',
+    o.relaunch && o.target ? 'cd "$(dirname "$target")" 2>/dev/null; nohup "$target" >/dev/null 2>&1 &' : 'say "not starting Orbitals Game (start it again yourself)"',
     'say "helper done"',
     'rm -f "$0"',
     ''].join('\n');
 }
-// writes the helper next to the temp folder and starts it on its own (it outlives Boxshelf). Returns the script's path
+// writes the helper next to the temp folder and starts it on its own (it outlives Orbitals Game). Returns the script's path
 function launch(script, { platform = process.platform, tempDir, spawn = require('child_process').spawn, env = process.env } = {}) {
   const dir = path.join(tempDir || require('os').tmpdir(), 'boxshelf-helper'); fs.mkdirSync(dir, { recursive: true });
   const stamp = Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex');
@@ -284,7 +284,7 @@ function launch(script, { platform = process.platform, tempDir, spawn = require(
     const file = path.join(dir, `boxshelf-helper-${stamp}.ps1`);
     fs.writeFileSync(file, '\ufeff' + script, 'utf8'); // (BOM: Windows PowerShell reads non-ASCII paths right)
     // Windows PowerShell started as a detached process (no console) quits at once without running anything, and a plain
-    // child can go with its parent; "cmd /c start /b" started detached runs it on its own, hidden, and it outlives Boxshelf.
+    // child can go with its parent; "cmd /c start /b" started detached runs it on its own, hidden, and it outlives Orbitals Game.
     // Only for paths cmd reads literally inside quotes (no % " ^ & | < > !); otherwise a plain hidden child
     let ps = path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'); if (!fs.existsSync(ps)) ps = 'powershell.exe';
     const args = ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File'];
