@@ -2369,6 +2369,16 @@ function dispose() {
 function enterDesktopMode(opts) {
   return consoleBoot ? consoleBoot.enterDesktopMode(opts) : Promise.resolve({ ok: true });
 }
+// "Fechar Orbitals" no Modo Console: área de trabalho de pé antes de fechar, e o guardião não reabre o Orbitals
+function ensureDesktopBeforeQuit(opts) {
+  return consoleBoot ? consoleBoot.ensureDesktopBeforeQuit(opts) : Promise.resolve({ ok: true, skipped: true, explorerStarted: false });
+}
+function markUpdaterRestart() {
+  return consoleBoot ? consoleBoot.markUpdaterRestart() : false;
+}
+function ensureDesktopDetachedIfNeeded(opts) {
+  try { return consoleBoot ? consoleBoot.ensureDesktopDetachedIfNeeded(opts) : false; } catch { return false; }
+}
 
 // The upstream wmStart() asks this first: true = the Wii remote helper must wait until Windows has seen a remote
 // (the gate starts it by itself then). docs/PERF-PARADO-PLAN.md, D2.
@@ -2402,6 +2412,9 @@ module.exports = {
   onGameUndo,
   onGameEnd,
   enterDesktopMode,
+  ensureDesktopBeforeQuit,
+  markUpdaterRestart,
+  ensureDesktopDetachedIfNeeded,
   extraRoots,
   localShelfEntries,
   recompShelfEntries,

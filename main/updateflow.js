@@ -111,6 +111,7 @@ function install() {
     ? updater.windowsScript({ kind: 'update', from: D.version, to: staged.version, pairs: staged.pairs, keepDir: path.join(staged.dir, 'replaced'), waitPid: process.pid, stubPid: process.ppid, stubExe: s.exe, start: { exe: s.exe, cwd: D.appRoot() }, ...hp })
     : updater.linuxScript({ kind: 'update', from: D.version, to: staged.version, waitPid: process.pid, staged: staged.file, target: s.appImage, relaunch: !gameMode(), ...hp });
   launchHelper(script); log('Update now: closing for the update to', staged.version);
+  try { if (D.beforeRestart) D.beforeRestart(); } catch {} // [FORK] Modo Console: o guardião espera a versão nova
   set({ state: 'installing', version: staged.version });
   setTimeout(() => D.app.quit(), 400);
   return view();
@@ -126,6 +127,7 @@ function restart({ localState = '' } = {}) {
   } else if (process.platform === 'linux' && D.app.isPackaged && e.APPIMAGE) {
     launchHelper(updater.linuxScript({ kind: 'restart', from: D.version, to: D.version, waitPid: process.pid, staged: '', target: e.APPIMAGE, relaunch: !gameMode(), ...hp }));
   } else { try { D.app.relaunch(); } catch {} }
+  try { if (D.beforeRestart) D.beforeRestart(); } catch {} // [FORK] Modo Console: o guardião espera o Orbitals voltar
   setTimeout(() => D.app.quit(), 400);
 }
 

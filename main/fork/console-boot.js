@@ -80,6 +80,98 @@ internal static class MeuHubShellHost {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)]
   private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
 
+  private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+  private const string PENDING_RESTART_FLAG = "pending-restart.flag";
+  private const string USER_QUIT_FLAG = "user-quit.flag";
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  private static extern bool CloseHandle(IntPtr h);
+
+  [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+  private static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
+
+  private static string ImagePathOf(int pid) {
+    IntPtr h = IntPtr.Zero;
+    try {
+      h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+      if (h == IntPtr.Zero) return "";
+      StringBuilder sb = new StringBuilder(1024);
+      int size = sb.Capacity;
+      if (!QueryFullProcessImageName(h, 0, sb, ref size)) return "";
+      return sb.ToString(0, size);
+    } catch {
+      return "";
+    } finally {
+      if (h != IntPtr.Zero) CloseHandle(h);
+    }
+  }
+
+  // Exact match only: the same full exe path as the shell target and never the process that just exited.
+  // (The old match took ANY process with the same name, so an Electron child still closing kept the guardian waiting.)
+  private static Process FindRelaunchedOrbitals(string exe, int exitedPid) {
+    string want;
+    try { want = Path.GetFullPath(exe); } catch { want = exe; }
+    Process[] list;
+    try { list = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)); } catch { return null; }
+    if (list == null) return null;
+    foreach (Process p in list) {
+      try {
+        if (p.Id == exitedPid) continue;
+        string img = ImagePathOf(p.Id);
+        if (img.Length > 0 && string.Equals(img, want, StringComparison.OrdinalIgnoreCase)) return p;
+      } catch { }
+    }
+    return null;
+  }
+
+  private static bool IsFreshFlag(string file, int maxSeconds) {
+    try {
+      if (!File.Exists(file)) return false;
+      double age = (DateTime.UtcNow - File.GetLastWriteTimeUtc(file)).TotalSeconds;
+      return age >= -5 && age <= maxSeconds;
+    } catch {
+      return false;
+    }
+  }
+
+  // One-shot: reads and deletes the flag.
+  private static bool TakeFlag(string file, int maxSeconds) {
+    bool fresh = IsFreshFlag(file, maxSeconds);
+    try { if (File.Exists(file)) File.Delete(file); } catch { }
+    return fresh;
+  }
+
+  private static void WaitForShell(int ms) {
+    for (int t = 0; t < ms; t += 250) {
+      if (IsExplorerShellRunning() || IsShuttingDown()) return;
+      Thread.Sleep(250);
+    }
+  }
+
+  // Starts Explorer and waits for the taskbar, so a shell restart right after this finds the desktop already up.
+  private static void EnsureExplorer() {
+    if (IsShuttingDown() || IsExplorerShellRunning()) return;
+    StartExplorerShell();
+    WaitForShell(15000);
+  }
+
+  private static Process LaunchHub(string exe, string appArgs, string cwd) {
+    try {
+      ProcessStartInfo psi = new ProcessStartInfo {
+        FileName = exe,
+        Arguments = string.IsNullOrEmpty(appArgs) ? "--console-shell-boot" : (appArgs + " --console-shell-boot"),
+        WorkingDirectory = (!string.IsNullOrEmpty(cwd) && Directory.Exists(cwd)) ? cwd : Path.GetDirectoryName(exe),
+        UseShellExecute = false
+      };
+      return Process.Start(psi);
+    } catch {
+      return null;
+    }
+  }
+
   private static bool IsShiftHeld() {
     return ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
         || ((GetAsyncKeyState(VK_LSHIFT) & 0x8000) != 0)
@@ -145,15 +237,31 @@ internal static class MeuHubShellHost {
 
   [STAThread]
   private static int Main(string[] args) {
-    if (args != null && args.Length > 0 && args[0] == "--self-test") {
+    string cmd = (args != null && args.Length > 0) ? args[0] : "";
+    if (cmd == "--self-test") {
       try { Console.WriteLine("SELF_TEST_OK"); } catch { }
       return 0;
+    }
+    // 0 = the Explorer desktop is up, 1 = it isn't (Orbitals asks this without spawning PowerShell)
+    if (cmd == "--check-shell") {
+      return IsExplorerShellRunning() ? 0 : 1;
     }
 
     string baseDir = AppDomain.CurrentDomain.BaseDirectory;
     string dataDir = Path.GetFullPath(Path.Combine(baseDir, ".."));
     string forceFlag = Path.Combine(dataDir, "force-desktop.flag");
     string targetFile = Path.Combine(dataDir, "shell-host-target.json");
+    string pendingFlag = Path.Combine(dataDir, PENDING_RESTART_FLAG);
+    string userQuitFlag = Path.Combine(dataDir, USER_QUIT_FLAG);
+
+    // Detached safety net started by Orbitals while it quits: a few seconds later, if Windows isn't shutting down,
+    // no update restart is pending and there's still no desktop, Explorer comes up (never a black screen).
+    if (cmd == "--ensure-explorer") {
+      Thread.Sleep(2500);
+      if (IsFreshFlag(pendingFlag, 120)) return 0;
+      EnsureExplorer();
+      return 0;
+    }
 
     // 1. Hardware Shift Safe-Mode or force-desktop.flag bypass -> instant Desktop recovery!
     if (IsShiftHeld() || File.Exists(forceFlag)) {
@@ -162,6 +270,16 @@ internal static class MeuHubShellHost {
       StartExplorerShell();
       return 0;
     }
+
+    // 2. Started while the desktop is already up (Windows restarting the shell after the person closed Orbitals,
+    // or someone running it by hand): this isn't a sign-in, so Orbitals is NOT opened again.
+    if (IsExplorerShellRunning()) return 0;
+    // The person just chose to close Orbitals: go to Windows instead of reopening it.
+    if (IsFreshFlag(userQuitFlag, 30)) {
+      EnsureExplorer();
+      return 0;
+    }
+    try { if (File.Exists(pendingFlag)) File.Delete(pendingFlag); } catch { } // stale, from an earlier session
 
     if (!File.Exists(targetFile)) {
       RestoreWinlogonExplorer();
@@ -181,54 +299,37 @@ internal static class MeuHubShellHost {
       return 0;
     }
 
-    Process hub = null;
-    try {
-      ProcessStartInfo psi = new ProcessStartInfo {
-        FileName = exe,
-        Arguments = string.IsNullOrEmpty(appArgs) ? "--console-shell-boot" : (appArgs + " --console-shell-boot"),
-        WorkingDirectory = (!string.IsNullOrEmpty(cwd) && Directory.Exists(cwd)) ? cwd : Path.GetDirectoryName(exe),
-        UseShellExecute = false
-      };
-      hub = Process.Start(psi);
-    } catch {
-      StartExplorerShell();
-      return 0;
-    }
-
+    Process hub = LaunchHub(exe, appArgs, cwd);
     if (hub == null) {
-      StartExplorerShell();
+      EnsureExplorer();
       return 0;
     }
 
-    // 2. Safety Watchdog: while Meu Hub is running in Console Mode without Explorer, watch its lifecycle.
-    // If Meu Hub exits for ANY reason (quit, crash, update) and Explorer isn't up (and PC isn't shutting down),
-    // wait briefly for a self-restart/relaunch and otherwise start Explorer so the user NEVER sees a black screen!
+    // 3. Watchdog: while Orbitals runs as the console without Explorer, watch it. When it exits, only a restart the
+    // updater announced (pending-restart.flag) keeps the console: the new version is found by its exact path, or
+    // started again here. Anything else (the person closed it, a crash) goes to Windows and Orbitals stays closed.
     try {
-      while (!hub.WaitForExit(2500)) {
-        if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
-      }
-      if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
-
-      // Allow 4.5s grace period in case Meu Hub's auto-updater is restarting Meu Hub
-      for (int i = 0; i < 9; i++) {
-        Thread.Sleep(500);
-        if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
-        string procName = Path.GetFileNameWithoutExtension(exe);
-        Process[] again = Process.GetProcessesByName(procName);
-        if (again != null && again.Length > 0) {
-          hub = again[0];
-          while (!hub.WaitForExit(2500)) {
-            if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
-          }
-          break;
+      while (true) {
+        int hubPid = hub.Id;
+        while (!hub.WaitForExit(2500)) {
+          if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
         }
-      }
+        if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
+        if (!TakeFlag(pendingFlag, 120)) break;
 
-      if (!IsShuttingDown() && !IsExplorerShellRunning()) {
-        StartExplorerShell();
+        Process next = null;
+        for (int i = 0; i < 120 && next == null; i++) { // up to 60s for the update helper to start the new version
+          if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
+          next = FindRelaunchedOrbitals(exe, hubPid);
+          if (next == null) Thread.Sleep(500);
+        }
+        if (next == null) next = LaunchHub(exe, appArgs, cwd);
+        if (next == null) break;
+        hub = next;
       }
+      EnsureExplorer();
     } catch {
-      if (!IsShuttingDown() && !IsExplorerShellRunning()) StartExplorerShell();
+      EnsureExplorer();
     }
     return 0;
   }
@@ -367,29 +468,60 @@ function execAsync(file, args, opts = {}) {
   });
 }
 
-function compileShellHostExe(binDir) {
+// The guardian is rebuilt when it's missing or its source changed (an older Orbitals compiled it). It compiles to a
+// side file first and then swaps: the running guardian (it IS the Windows shell in Console Boot) can be renamed but
+// not overwritten, and a failed build never leaves a half-written exe or a .cs that claims to be current.
+function shellHostPaths(binDir) {
+  return {
+    csPath: path.join(binDir, 'MeuHubShellHost.cs'),
+    exePath: path.join(binDir, 'MeuHubShellHost.exe'),
+    newCs: path.join(binDir, 'MeuHubShellHost.new.cs'),
+    newExe: path.join(binDir, 'MeuHubShellHost.new.exe')
+  };
+}
+
+function shellHostIsCurrent(p) {
+  const prevSrc = fs.existsSync(p.csPath) ? fs.readFileSync(p.csPath, 'utf8').replace(/^﻿/, '') : '';
+  return fs.existsSync(p.exePath) && prevSrc === SHELL_HOST_CS;
+}
+
+function prepareShellHostBuild(binDir) {
   const csc = findCscExe();
   if (!csc) throw new Error('Compilador nativo .NET (csc.exe) não encontrado no Windows.');
   fs.mkdirSync(binDir, { recursive: true });
-  const csPath = path.join(binDir, 'MeuHubShellHost.cs');
-  const exePath = path.join(binDir, 'MeuHubShellHost.exe');
+  const p = shellHostPaths(binDir);
+  if (shellHostIsCurrent(p)) return { p, csc: '', args: [] };
+  fs.writeFileSync(p.newCs, '﻿' + SHELL_HOST_CS, 'utf8');
+  try { fs.rmSync(p.newExe, { force: true }); } catch { /* ignore */ }
+  return { p, csc, args: ['/nologo', '/target:winexe', '/optimize+', `/out:${p.newExe}`, p.newCs] };
+}
 
-  // Recompile if missing or source updated (strip UTF-8 BOM before comparing)
-  const prevSrc = fs.existsSync(csPath) ? fs.readFileSync(csPath, 'utf8').replace(/^\ufeff/, '') : '';
-  if (!fs.existsSync(exePath) || prevSrc !== SHELL_HOST_CS) {
-    fs.writeFileSync(csPath, '\ufeff' + SHELL_HOST_CS, 'utf8');
-    execFileSync(csc, [
-      '/nologo',
-      '/target:winexe',
-      '/optimize+',
-      `/out:${exePath}`,
-      csPath
-    ], { windowsHide: true, timeout: 15000 });
+function swapShellHost(p) {
+  if (!fs.existsSync(p.newExe)) throw new Error('Falha ao gerar o guardião MeuHubShellHost.exe.');
+  if (fs.existsSync(p.exePath)) {
+    const old = p.exePath + '.old';
+    try { fs.rmSync(old, { force: true }); } catch { /* an older guardian may still be running */ }
+    try { fs.renameSync(p.exePath, fs.existsSync(old) ? `${old}-${Date.now()}` : old); } catch { fs.rmSync(p.exePath, { force: true }); }
   }
-  if (!fs.existsSync(exePath)) {
-    throw new Error('Falha ao gerar o guardião MeuHubShellHost.exe.');
-  }
-  return exePath;
+  fs.renameSync(p.newExe, p.exePath);
+  fs.renameSync(p.newCs, p.csPath);
+  return p.exePath;
+}
+
+function compileShellHostExe(binDir) {
+  const b = prepareShellHostBuild(binDir);
+  if (!b.csc) return b.p.exePath;
+  execFileSync(b.csc, b.args, { windowsHide: true, timeout: 30000 });
+  return swapShellHost(b.p);
+}
+
+// Same as compileShellHostExe, off the main process (start-up never waits on csc).
+async function compileShellHostExeAsync(binDir) {
+  const b = prepareShellHostBuild(binDir);
+  if (!b.csc) return b.p.exePath;
+  const r = await execAsync(b.csc, b.args, { timeout: 30000 });
+  if (!r.ok) throw new Error('Falha ao compilar o guardião: ' + String(r.stdout || r.stderr || r.error).slice(0, 400));
+  return swapShellHost(b.p);
 }
 
 function createDefaultRegistryAdapter() {
@@ -469,6 +601,11 @@ function createConsoleBootManager(options = {}) {
   const regAdapter = options.registryAdapter || createDefaultRegistryAdapter();
   const powerAdapter = options.powerAdapter || createDefaultPowerAdapter();
   const compiler = options.compilerAdapter || (() => compileShellHostExe(binDir));
+  const compilerAsync = options.compilerAdapter ? (async () => options.compilerAdapter()) : (() => compileShellHostExeAsync(binDir));
+  const pendingRestartPath = path.join(dataDir, 'pending-restart.flag');
+  let updaterRestart = false; // the updater is closing Orbitals to start the new version: no Explorer, the guardian relaunches
+  let desktopEnsured = false; // ensureDesktopBeforeQuit already saw (or brought up) the desktop
+  let detachedNetRan = false;
 
   let cfg = { ...DEFAULT_CONFIG };
   let activeBoost = {
@@ -934,6 +1071,80 @@ function createConsoleBootManager(options = {}) {
     return count;
   }
 
+  async function startExplorerAndWait() {
+    if (options.explorerAdapter && options.explorerAdapter.startExplorer) {
+      await options.explorerAdapter.startExplorer();
+      return;
+    }
+    const exp = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', '..', 'explorer.exe');
+    const targetExp = fs.existsSync(exp) ? path.resolve(exp) : 'explorer.exe';
+    const c = spawn(targetExp, [], { detached: true, stdio: 'ignore' });
+    c.on('error', e => logc('explorer start failed:', e.message));
+    c.unref();
+    // Wait up to 4s for Shell_TrayWnd so minimizing Meu Hub lands on a live taskbar/desktop
+    for (let i = 0; i < 16; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (await isExplorerShellRunning()) break;
+    }
+  }
+
+  // "Fechar Orbitals" in Console Boot: the desktop comes up BEFORE Orbitals closes, so the guardian finds Explorer
+  // running and steps aside (no black screen, no relaunch). An update restart skips it: the console must come back.
+  async function ensureDesktopBeforeQuit({ reason = '' } = {}) {
+    if (updaterRestart) {
+      logc(`quit (${reason}): update restart, Explorer stays off`);
+      return { ok: true, skipped: true, explorerStarted: false };
+    }
+    if (platform !== 'win32') return { ok: true, skipped: true, explorerStarted: false };
+    try {
+      if (await isExplorerShellRunning()) {
+        desktopEnsured = true;
+        return { ok: true, skipped: false, explorerStarted: false };
+      }
+      await startExplorerAndWait();
+      desktopEnsured = true;
+      logc(`quit (${reason}): Explorer started before closing`);
+      return { ok: true, skipped: false, explorerStarted: true };
+    } catch (e) {
+      logc(`quit (${reason}): Explorer did not start:`, e.message);
+      return { ok: false, skipped: false, explorerStarted: false, error: e.message };
+    }
+  }
+
+  // The updater is about to close Orbitals and start the new version: tell the guardian (pending-restart.flag) to wait
+  // for it, or start it again, instead of going to Windows.
+  function markUpdaterRestart() {
+    updaterRestart = true;
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(pendingRestartPath, JSON.stringify({ at: Date.now() }), 'utf8');
+    } catch (e) {
+      logc('pending-restart flag not written:', e.message);
+    }
+    return true;
+  }
+
+  // Safety net for every other way out (window closed, quit combo) while booted as the shell: a detached guardian
+  // brings Explorer up a few seconds after Orbitals is gone. Never for power actions or an update restart; once only.
+  function ensureDesktopDetachedIfNeeded({ isPowerAction = false } = {}) {
+    if (updaterRestart || isPowerAction || detachedNetRan || desktopEnsured) return false;
+    if (platform !== 'win32') return false;
+    if (!(Array.isArray(argv) && argv.includes('--console-shell-boot'))) return false;
+    detachedNetRan = true;
+    try {
+      if (options.explorerAdapter && options.explorerAdapter.ensureDetached) return !!options.explorerAdapter.ensureDetached();
+      const hostExe = path.join(binDir, 'MeuHubShellHost.exe');
+      if (!fs.existsSync(hostExe)) return false;
+      const c = spawn(hostExe, ['--ensure-explorer'], { detached: true, stdio: 'ignore', windowsHide: true });
+      c.on('error', e => logc('desktop safety net failed:', e.message));
+      c.unref();
+      return true;
+    } catch (e) {
+      logc('desktop safety net failed:', e.message);
+      return false;
+    }
+  }
+
   async function enterDesktopMode(opts = {}) {
     let explorerStarted = false;
     let restoredApps = 0;
@@ -941,19 +1152,7 @@ function createConsoleBootManager(options = {}) {
     if (platform === 'win32') {
       const running = await isExplorerShellRunning();
       if (!running) {
-        if (options.explorerAdapter && options.explorerAdapter.startExplorer) {
-          await options.explorerAdapter.startExplorer();
-        } else {
-          const exp = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', '..', 'explorer.exe');
-          const targetExp = fs.existsSync(exp) ? path.resolve(exp) : 'explorer.exe';
-          const c = spawn(targetExp, [], { detached: true, stdio: 'ignore' });
-          c.unref();
-          // Wait up to 4s for Shell_TrayWnd so minimizing Meu Hub lands on a live taskbar/desktop
-          for (let i = 0; i < 16; i++) {
-            await new Promise(r => setTimeout(r, 250));
-            if (await isExplorerShellRunning()) break;
-          }
-        }
+        await startExplorerAndWait();
         explorerStarted = true;
         logc('Explorer desktop shell started on demand.');
       }
@@ -976,13 +1175,12 @@ function createConsoleBootManager(options = {}) {
     syncShellStateFromRegistry().then(() => {
       if (!(cfg.shellBootEnabled && platform === 'win32')) return;
       try {
-        // Refresh target manifest fast (pure JSON write); only compile if host exe is missing
-        const hostExePath = path.join(binDir, 'MeuHubShellHost.exe');
-        if (!fs.existsSync(hostExePath)) compiler();
-        writeShellTargetManifest();
+        writeShellTargetManifest(); // fast (pure JSON write)
       } catch (e) {
         logc('shell host refresh skipped:', e.message);
       }
+      // A guardian compiled by an older Orbitals is rebuilt off the main process (it takes effect at the next sign-in)
+      compilerAsync().catch(e => logc('shell host rebuild skipped:', e.message));
     });
     // Defer background service checks & custom gaming startup apps slightly so they never block first paint
     const t = setTimeout(() => {
@@ -1024,6 +1222,9 @@ function createConsoleBootManager(options = {}) {
     removeCustomStartupApp,
     startCustomGamingApps,
     enterDesktopMode,
+    ensureDesktopBeforeQuit,
+    markUpdaterRestart,
+    ensureDesktopDetachedIfNeeded,
     startup,
     onGameStart,
     onGamePid,
@@ -1035,6 +1236,7 @@ function createConsoleBootManager(options = {}) {
 module.exports = {
   createConsoleBootManager,
   compileShellHostExe,
+  compileShellHostExeAsync,
   SHELL_HOST_CS,
   HIGH_PERF_GUID,
   ULTIMATE_PERF_GUID
