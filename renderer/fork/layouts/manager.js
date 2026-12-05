@@ -1232,8 +1232,12 @@ window.FORK_HUB = (() => {
     'fork/theme/console-vgrid.js',
     'fork/theme/default-covers.js',
     'fork/theme/console-library.js',
+    'fork/theme/game-status.js',
     'fork/theme/console-game.js',
     'fork/theme/console-game-overview.js',
+    'fork/theme/console-status-menu.js',
+    'fork/theme/game-title-clean.js',
+    'fork/theme/console-osk.js',
     'fork/theme/console-game-menu.js',
     'fork/theme/console-image-search.js',
     'fork/theme/console-manual.js',
@@ -1414,7 +1418,7 @@ window.FORK_HUB = (() => {
   }
 
   // Controle no tema Console: usa o mesmo instantâneo de bordas do pad() (padRearm, cooldown).
-  const CONSOLE_BTNS = [[0, 'ok'], [1, 'back'], [2, 'x'], [3, 'y'], [4, 'lb'], [5, 'rb'], [6, 'lt'], [7, 'rt'], [8, 'view'], [16, 'home']];
+  const CONSOLE_BTNS = [[0, 'ok'], [1, 'back'], [2, 'x'], [3, 'y'], [4, 'lb'], [5, 'rb'], [6, 'lt'], [7, 'rt'], [8, 'view'], [9, 'menu'], [16, 'home']];
   function consolePad(gp, wasDown, cooling, t) {
     const B = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
     const ax = gp.axes || [];

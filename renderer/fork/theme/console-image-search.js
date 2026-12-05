@@ -1,81 +1,147 @@
 // [FORK] Busca de imagens pelo nome do jogo no Console (CONSOLE-AJUSTES-PLAN D10 a D14).
-// Entra pelo ponto de extensão do menu (FORK_CONSOLE_GAME_MENU.setCoverPicker) e desenha dentro do painel dele:
-// termo editável no teclado na tela, grade de 20 por vez com "Carregar mais", escolha por id de resultado.
+// Entra pelo ponto de extensão do menu (FORK_CONSOLE_GAME_MENU.setCoverPicker) e desenha dentro do painel dele, em tela
+// cheia: termo no teclado na tela (console-osk.js), depois "Escolher imagem" com abas Capa, Ícone e Fundo (LB/RB),
+// grade de 3 colunas, prévia à direita com resolução e origem e "Carregar mais". A escolha vai por id de resultado.
 (function (root) {
   const KIND = { search: 'cover', cover: 'cover', icon: 'icon', hero: 'hero' };
-  const LABEL = { cover: 'capa', icon: 'ícone', hero: 'fundo' };
+  const ORDER = ['cover', 'icon', 'hero'];
+  const TAB = { cover: 'Capa', icon: 'Ícone', hero: 'Fundo' };
+  const WHERE = { cover: 'Aparece na grade da biblioteca e no perfil do jogo', icon: 'Aparece nas listas e ao lado do nome do jogo', hero: 'Fica atrás da tela do jogo, escurecida e desfocada' };
   const SAVED = { cover: 'Capa salva.', icon: 'Ícone salvo.', hero: 'Fundo salvo.' };
+  const SOURCE = { google: 'Google Imagens', duckduckgo: 'DuckDuckGo Imagens' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
-  const CSS = `.fkis-term{display:flex;gap:12px;align-items:center}.fkis-term .fkgm-input{flex:1}
-.fkis-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-height:56vh;overflow:auto;padding:4px;grid-auto-rows:max-content;align-content:start}
-.fkis-grid.is-hero{grid-template-columns:repeat(3,minmax(0,1fr))}
-.fkis-item{position:relative;padding:0;border-radius:12px;overflow:hidden;background:#151a22;aspect-ratio:2/3;height:auto;min-height:0}
-.fkis-grid.is-icon .fkis-item{aspect-ratio:1/1}.fkis-grid.is-hero .fkis-item{aspect-ratio:16/9}
+  const glyph = b => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph(b) : `<span class="fkc-g">${esc(b.toUpperCase())}</span>`;
+  // proporção por nome quando bate com uma comum; senão largura por altura com duas casas (pura, testada)
+  function ratio(w, h) {
+    if (!(w > 0 && h > 0)) return '';
+    const known = [[16, 9], [16, 10], [4, 3], [3, 2], [21, 9], [2, 3], [3, 4], [1, 1], [9, 16]];
+    for (const [a, b] of known) if (Math.abs(w / h - a / b) < 0.02) return `${a}:${b}`;
+    return (w / h).toFixed(2).replace('.', ',') + ':1';
+  }
+  const size = o => (o && o.w ? `${o.w} x ${o.h}` : '');
+  const CSS = `.fkgm-view:has(> .fkis){display:flex;flex-direction:column}
+.fkis{flex:1;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:max(14px,calc(24 * var(--fku)));color:var(--fkc-ink)}
+.fkis-top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
+.fkis-title{margin:0;font-size:max(28px,calc(44 * var(--fku)));font-weight:600;line-height:1.15}
+.fkis-sub{margin:max(4px,calc(6 * var(--fku))) 0 0;font-size:max(15px,calc(19 * var(--fku)));color:var(--fkc-ink-2)}
+.fkis-tabs{display:flex;align-items:center;gap:max(6px,calc(10 * var(--fku)))}
+.fkis-tab{appearance:none;border:0;font:inherit;display:flex;align-items:center;gap:8px;padding:max(7px,calc(10 * var(--fku))) max(12px,calc(18 * var(--fku)));border-radius:999px;background:transparent;color:var(--fkc-ink-2);font-size:max(16px,calc(22 * var(--fku)));font-weight:500;cursor:pointer;transition-property:background-color,color;transition-duration:.12s}
+.fkis-tab:hover{color:var(--fkc-ink)}.fkis-tab.is-on{background:rgba(243,239,232,.12);color:var(--fkc-ink)}
+.fkis-term{display:flex;align-items:center;gap:max(14px,calc(24 * var(--fku)))}
+.fkis-q{flex:1;min-width:0;display:flex;align-items:center;gap:max(10px,calc(16 * var(--fku)));min-height:max(46px,calc(72 * var(--fku)));padding:0 max(14px,calc(24 * var(--fku)));box-sizing:border-box;border-radius:max(10px,calc(14 * var(--fku)));background:rgba(12,12,16,.6);border:1px solid rgba(243,239,232,.09);font-size:max(15px,calc(21 * var(--fku)))}
+.fkis-q svg{width:1.1em;height:1.1em;flex:none;color:var(--fkc-ink-2)}.fkis-q b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fkis-q .fkis-n{margin-inline-start:auto;flex:none;color:var(--fkc-ink-2)}
+.fkis-change{appearance:none;border:0;background:transparent;color:var(--fkc-ink);font:inherit;display:flex;align-items:center;gap:10px;font-size:max(15px,calc(21 * var(--fku)));font-weight:500;cursor:pointer;white-space:nowrap}
+.fkis-body{display:grid;grid-template-columns:minmax(0,1fr) max(300px,calc(560 * var(--fku)));gap:max(18px,calc(36 * var(--fku)));min-height:0}
+.fkis-scroll{overflow:auto;min-height:0;padding:6px;display:grid;align-content:start;gap:max(10px,calc(16 * var(--fku)))}
+.fkis-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:max(10px,calc(16 * var(--fku)))}
+.fkis-item{appearance:none;border:0;position:relative;padding:0;border-radius:max(10px,calc(14 * var(--fku)));overflow:hidden;background:#151a22;aspect-ratio:16/9;cursor:pointer}
+.fkis-grid.is-cover .fkis-item{aspect-ratio:2/3}.fkis-grid.is-icon .fkis-item{aspect-ratio:1/1}
 .fkis-item img{width:100%;height:100%;object-fit:cover;display:block}.fkis-grid.is-icon .fkis-item img{object-fit:contain}
-.fkis-size{position:absolute;inset-inline-end:6px;inset-block-end:6px;font-size:12px;font-weight:500;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.66);color:#f3efe8}`;
-  let st = null; // { game, kind, h, items, page, more, busy }
+.fkis-item:hover{outline:2px solid rgba(255,255,255,.45);outline-offset:2px}
+.fkis-item.fx-focus{outline:3px solid #fff;outline-offset:3px}
+.fkis-size{position:absolute;inset-inline-end:max(6px,calc(10 * var(--fku)));inset-block-end:max(6px,calc(10 * var(--fku)));font-size:max(13px,calc(17 * var(--fku)));font-weight:500;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.66);color:#f3efe8}
+.fkis-more{appearance:none;font:inherit;width:100%;min-height:max(48px,calc(64 * var(--fku)));border-radius:max(10px,calc(14 * var(--fku)));background:rgba(243,239,232,.05);border:1px solid rgba(243,239,232,.09);color:var(--fkc-ink);display:flex;align-items:center;justify-content:center;gap:12px;font-size:max(16px,calc(21 * var(--fku)));font-weight:500;cursor:pointer}
+.fkis-more span{color:var(--fkc-ink-2);font-weight:400}.fkis-more.fx-focus{background:var(--fkc-sel-bg);color:var(--fkc-sel-ink);outline:2px solid #fff;outline-offset:3px}.fkis-more.fx-focus span{color:inherit}
+.fkis-prev{display:flex;flex-direction:column;gap:max(8px,calc(12 * var(--fku)));padding:max(16px,calc(24 * var(--fku)));border-radius:max(12px,calc(16 * var(--fku)));background:rgba(20,21,26,.82);border:1px solid rgba(243,239,232,.09);min-height:0;overflow:hidden}
+.fkis-cap{margin:0;font-size:max(14px,calc(18 * var(--fku)));color:var(--fkc-ink-2)}
+.fkis-pimg{height:max(150px,34vh);display:grid;place-items:center;border-radius:max(8px,calc(10 * var(--fku)));background:rgba(0,0,0,.25);overflow:hidden}
+.fkis-pimg img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.fkis-pt{margin:max(4px,calc(8 * var(--fku))) 0 0;font-size:max(16px,calc(22 * var(--fku)));font-weight:600}
+.fkis-pl{margin:0;font-size:max(14px,calc(18 * var(--fku)));color:var(--fkc-ink-2);line-height:1.35}
+.fkis-use{appearance:none;font:inherit;margin-top:auto;min-height:max(46px,calc(64 * var(--fku)));border-radius:max(10px,calc(14 * var(--fku)));background:rgba(243,239,232,.06);border:1px solid rgba(243,239,232,.12);color:var(--fkc-ink);display:flex;align-items:center;justify-content:center;gap:12px;font-size:max(16px,calc(21 * var(--fku)));font-weight:500;cursor:pointer}
+.fkis-use:hover{background:rgba(243,239,232,.12)}`;
+  const SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  let st = null; // { game, kind, h, term, items, page, more, total, source, sel, busy, view, osk }
 
   function ensureCss() {
     if (root.document.getElementById('fkis-css')) return;
     const s = root.document.createElement('style'); s.id = 'fkis-css'; s.textContent = CSS; root.document.head.appendChild(s);
   }
-  const keyBtn = (k, label, hint, id, wide) => `<button type="button" class="fkc-skey${wide ? ' fkc-skey-wide' : ''}" data-is-key="${esc(k)}" data-fx data-fx-group="game-menu" data-fx-id="is-k-${id}" data-fx-hints="ok:${esc(hint)};x:Apagar;y:Espaço;back:Voltar">${esc(label)}</button>`;
+  const osk = () => root.FORK_CONSOLE_OSK;
+  const suggestion = g => { const t = root.FORK_GAME_TITLE; return t ? t.cleanTitle(g.fileTitle || g.title) : ''; };
   function termHtml() {
-    const keys = st.h.keys.map((row, ri) => row.split('').map((ch, ci) => keyBtn(ch, ch, ch, ri + '-' + ci)).join('')).join('');
-    return `<header class="fkgm-head"><h2 class="fkgm-title">Buscar ${LABEL[st.kind]}</h2><p class="fkgm-sub">Busca no Google Imagens pelo nome. Você escolhe a imagem na próxima tela.</p></header>
-      <div class="fkis-term"><input type="text" class="fkgm-input" data-is-input maxlength="120" value="${esc(st.term)}" aria-label="Termo da busca" autocomplete="off" spellcheck="false"></div>
-      <div class="fkc-search-keys fkgm-osk" role="group" aria-label="Teclado na tela">${keys}
-        ${keyBtn(' ', 'Espaço', 'Espaço', 'space', 1)}${keyBtn('BACK', 'Apagar', 'Apagar', 'back', 1)}${keyBtn('CLEAR', 'Limpar', 'Limpar', 'clear', 1)}
-        <button type="button" class="fkc-skey fkc-skey-wide fkgm-save" data-is-key="GO" data-fx data-fx-group="game-menu" data-fx-id="is-go" data-fx-default data-fx-hints="ok:Buscar;back:Voltar">Buscar</button>
-      </div><p class="fkgm-msg" data-gm-msg role="status" hidden></p>`;
+    return osk().html({ idp: 'is-k', title: 'Buscar imagens', sub: `${TAB[st.kind]} de ${st.game.title || 'jogo'} · a busca usa o Google Imagens`, label: 'Termo da busca', action: 'Buscar imagens' })
+      + '<p class="fkgm-msg" data-gm-msg role="status" hidden></p>';
+  }
+  function previewHtml() {
+    const o = st.items[st.sel] || st.items[0];
+    if (!o) return '';
+    const r = ratio(o.w, o.h);
+    return `<p class="fkis-cap">Prévia · imagem ${st.items.indexOf(o) + 1} de ${st.total || st.items.length}</p>
+      <div class="fkis-pimg"><img src="${esc(o.thumb)}" alt=""></div>
+      <p class="fkis-pt">${esc([size(o), SOURCE[st.source] || 'Busca online'].filter(Boolean).join(' · '))}</p>
+      ${r ? `<p class="fkis-pl">Proporção ${esc(r)}</p>` : ''}<p class="fkis-pl">${esc(WHERE[st.kind])}</p>
+      <button type="button" class="fkis-use" data-is-use>${glyph('ok')}<span>Usar esta imagem</span></button>`;
   }
   function gridHtml() {
-    const items = st.items.map((o, i) => `<button type="button" class="fkis-item" data-is-pick="${esc(o.id)}" data-fx data-fx-group="game-menu" data-fx-id="is-r-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Usar esta imagem;x:Mudar a busca;back:Voltar" aria-label="Imagem ${i + 1}${o.w ? `, ${o.w} por ${o.h}` : ''}"><img src="${esc(o.thumb)}" alt="" decoding="async">${o.w ? `<span class="fkis-size">${o.w}×${o.h}</span>` : ''}</button>`).join('');
-    const more = st.more ? `<button type="button" class="fkc-btn fkgm-row" data-is-more data-fx data-fx-group="game-menu" data-fx-id="is-more" data-fx-hints="ok:Carregar mais;back:Voltar">Carregar mais</button>` : '';
-    return `<header class="fkgm-head"><h2 class="fkgm-title">Escolher ${LABEL[st.kind]}</h2><p class="fkgm-sub">${st.items.length} ${st.items.length === 1 ? 'imagem' : 'imagens'} para "${esc(st.term)}". X muda a busca.</p></header>
-      <div class="fkis-grid is-${st.kind}" role="listbox" aria-label="Resultados">${items}</div>${more}<p class="fkgm-msg" data-gm-msg role="status" hidden></p>`;
+    const items = st.items.map((o, i) => `<button type="button" class="fkis-item" data-is-pick="${esc(o.id)}" data-is-i="${i}" data-fx data-fx-group="game-menu" data-fx-id="is-r-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Usar esta imagem;x:Mudar a busca;back:Voltar" aria-label="Imagem ${i + 1}${o.w ? `, ${o.w} por ${o.h}` : ''}"><img src="${esc(o.thumb)}" alt="" decoding="async">${o.w ? `<span class="fkis-size">${esc(size(o))}</span>` : ''}</button>`).join('');
+    const left = st.total ? Math.max(0, st.total - st.items.length) : 0;
+    const more = st.more ? `<button type="button" class="fkis-more" data-is-more data-fx data-fx-group="game-menu" data-fx-id="is-more" data-fx-hints="ok:Carregar mais;back:Voltar">+ Carregar mais${left ? ` <span>${left} ${left === 1 ? 'imagem' : 'imagens'}</span>` : ''}</button>` : '';
+    const tabs = ORDER.map(k => `<button type="button" class="fkis-tab${k === st.kind ? ' is-on' : ''}" data-is-tab="${k}" aria-pressed="${k === st.kind}">${TAB[k]}</button>`).join('');
+    const n = st.total || st.items.length;
+    return `<div class="fkis"><div class="fkis-top"><div><h2 class="fkis-title">Escolher imagem</h2><p class="fkis-sub">${esc(st.game.title || '')}</p></div>
+        <nav class="fkis-tabs" aria-label="Tipo de imagem">${glyph('lb')}${tabs}${glyph('rb')}</nav></div>
+      <div class="fkis-term"><div class="fkis-q">${SEARCH}<b>${esc(st.term)}</b><span class="fkis-n">${n} ${n === 1 ? 'resultado' : 'resultados'}</span></div>
+        <button type="button" class="fkis-change" data-is-change>${glyph('x')}<span>Mudar a busca</span></button></div>
+      <div class="fkis-body"><div class="fkis-scroll"><div class="fkis-grid is-${st.kind}" role="listbox" aria-label="Resultados">${items}</div>${more}<p class="fkgm-msg" data-gm-msg role="status" hidden></p></div>
+        <aside class="fkis-prev" data-is-prev aria-label="Prévia">${previewHtml()}</aside></div></div>`;
   }
-  function wireTerm() {
-    const p = st.h.panel(); if (!p) return;
-    p.querySelectorAll('[data-is-key]').forEach(b => b.addEventListener('click', () => key(b.getAttribute('data-is-key'))));
-    const inp = p.querySelector('[data-is-input]');
-    if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+  function paintPreview() {
+    const p = st && st.h.panel(), box = p && p.querySelector('[data-is-prev]');
+    if (!box) return;
+    box.innerHTML = previewHtml();
+    const u = box.querySelector('[data-is-use]');
+    if (u) u.addEventListener('click', () => { const o = st && st.items[st.sel]; if (o) pick(o.id); });
   }
   function wireGrid(focusIdx) {
     const p = st.h.panel(); if (!p) return;
     p.querySelectorAll('[data-is-pick]').forEach(b => b.addEventListener('click', () => pick(b.getAttribute('data-is-pick'))));
+    p.querySelectorAll('[data-is-tab]').forEach(b => b.addEventListener('click', () => setKind(b.getAttribute('data-is-tab'))));
     const mb = p.querySelector('[data-is-more]'); if (mb) mb.addEventListener('click', loadMore);
+    const ch = p.querySelector('[data-is-change]'); if (ch) ch.addEventListener('click', showTerm);
+    // a prévia acompanha o item em foco (controle, teclado ou mouse)
+    const follow = e => { const b = e.target && e.target.closest && e.target.closest('[data-is-i]'); if (b && st && st.view === 'grid') { st.sel = +b.getAttribute('data-is-i'); paintPreview(); } };
+    const grid = p.querySelector('.fkis-grid');
+    if (grid) grid.addEventListener('mouseover', follow);
+    // foco pelo controle: o focus-engine avisa a troca; a escuta se desfaz quando a grade sai da tela
+    const eng = st.h.engine;
+    if (grid && eng && eng.onChange && eng.focused) {
+      const off = eng.onChange(() => {
+        if (!grid.isConnected) { off(); return; }
+        const f = eng.focused();
+        if (f && grid.contains(f)) follow({ target: f });
+      });
+    }
+    paintPreview();
     if (focusIdx != null) { const el = p.querySelector(`[data-fx-id="is-r-${focusIdx}"]`); if (el && st.h.engine) st.h.engine.focus(el, 'restore'); }
   }
-  function showTerm() { st.view = 'term'; st.h.show(termHtml()); wireTerm(); }
-  function showGrid(focusIdx) { st.view = 'grid'; st.h.show(gridHtml()); wireGrid(focusIdx); }
-  function key(k) {
-    const inp = st && st.h.panel() && st.h.panel().querySelector('[data-is-input]');
-    if (!inp) return;
-    if (k === 'GO') return run();
-    if (k === 'BACK') inp.value = inp.value.slice(0, -1);
-    else if (k === 'CLEAR') inp.value = '';
-    else if (inp.value.length < 120) inp.value += k;
-    st.term = inp.value;
-    return null;
+  const FOOT_GRID = [['ok', 'Usar esta imagem'], ['x', 'Mudar a busca'], ['lbrb', 'Trocar tipo'], ['back', 'Voltar']];
+  function showTerm() {
+    st.view = 'term'; st.h.show(termHtml(), osk().FOOT('Buscar'));
+    const box = st.h.panel() && st.h.panel().querySelector('[data-osk]');
+    st.osk = box ? osk().mount(box, { value: st.term, suggestion: suggestion(st.game), onSubmit: v => { st.term = v; run(); }, onChange: v => { if (st) st.term = v; } }) : null;
+  }
+  function showGrid(focusIdx) { st.view = 'grid'; st.osk = null; st.sel = focusIdx || 0; st.h.show(gridHtml(), FOOT_GRID); wireGrid(focusIdx); }
+  function setKind(k) {
+    if (!st || st.busy || !TAB[k] || k === st.kind) return;
+    st.kind = k; run();
   }
   async function run() {
-    const inp = st.h.panel() && st.h.panel().querySelector('[data-is-input]');
-    if (inp) st.term = inp.value;
     if (st.busy) return;
     if (!String(st.term).trim()) { st.h.say('Escreva o nome do jogo para buscar.'); return; }
-    st.busy = true; st.h.say(`Buscando ${LABEL[st.kind]}…`);
+    st.busy = true; st.h.say(`Buscando ${TAB[st.kind].toLowerCase()}…`);
     try {
       const r = await api().imageSearch(st.game.id, st.term, st.kind);
       if (!r || !r.ok) { st.h.say((r && r.error) || 'A busca falhou. Confira a internet e tente de novo.'); return; }
       const pg = await api().imageSearchPage(0);
-      st.items = (pg && pg.items) || []; st.page = 0; st.more = !!(pg && pg.more);
+      st.items = (pg && pg.items) || []; st.page = 0; st.more = !!(pg && pg.more); st.total = +r.total || 0; st.source = r.source || '';
       if (!st.items.length) { st.h.say('Nenhuma imagem pôde ser carregada. Tente outro termo.'); return; }
       showGrid();
     } catch (e) {
       console.warn('[fork:console-image-search] busca:', e && e.message);
-      st.h.say('A busca falhou. Confira a internet e tente de novo.');
+      if (st) st.h.say('A busca falhou. Confira a internet e tente de novo.');
     } finally { if (st) st.busy = false; }
   }
   async function loadMore() {
@@ -87,7 +153,7 @@
       showGrid(Math.min(at, st.items.length - 1));
     } catch (e) {
       console.warn('[fork:console-image-search] mais:', e && e.message);
-      st.h.say('Não foi possível carregar mais imagens.');
+      if (st) st.h.say('Não foi possível carregar mais imagens.');
     } finally { if (st) st.busy = false; }
   }
   async function pick(id) {
@@ -99,26 +165,28 @@
       const h = st.h, kind = st.kind; st = null; h.setAction(null); h.back(); h.done(SAVED[kind]);
     } catch (e) {
       console.warn('[fork:console-image-search] escolher:', e && e.message);
-      st.h.say('Não foi possível usar esta imagem. Escolha outra.');
+      if (st) st.h.say('Não foi possível usar esta imagem. Escolha outra.');
     } finally { if (st) st.busy = false; }
   }
-  // X e Y: no termo apagam e dão espaço; na grade, X volta ao termo
+  // no termo, o teclado trata X, Y, LT, LB/RB e Menu; na grade, X volta ao termo e LB/RB trocam o tipo
   function onAction(act) {
     if (!st) return false;
-    if (st.view === 'term' && (act === 'x' || act === 'y')) { key(act === 'x' ? 'BACK' : ' '); return true; }
-    if (st.view === 'grid' && act === 'x') { showTerm(); return true; }
+    if (st.view === 'term') return !!(st.osk && st.osk.onAction(act));
+    if (act === 'x') { showTerm(); return true; }
+    if (act === 'lb' || act === 'rb') { const i = ORDER.indexOf(st.kind); setKind(ORDER[(i + (act === 'rb' ? 1 : ORDER.length - 1)) % ORDER.length]); return true; }
     return false;
   }
   function picker(game, kind, h) {
     const k = KIND[kind];
-    if (!k || !api() || !api().imageSearch || !h || !h.show) return false; // 'own' fica com o seletor de arquivo do menu
+    if (!k || !api() || !api().imageSearch || !h || !h.show || !osk()) return false; // 'own' fica com o seletor de arquivo do menu
     ensureCss();
-    st = { game, kind: k, h, term: String(game.title || ''), items: [], page: 0, more: false, busy: false, view: 'term' };
+    const term = suggestion(game) || String(game.title || '');
+    st = { game, kind: k, h, term, items: [], page: 0, more: false, total: 0, source: '', sel: 0, busy: false, view: 'term', osk: null };
     h.setAction(onAction);
     showTerm();
     return true;
   }
-  const out = { picker, KIND };
+  const out = { picker, KIND, ratio };
   if (typeof module !== 'undefined' && module.exports) module.exports = out;
   else {
     root.FORK_CONSOLE_IMAGE_SEARCH = out;

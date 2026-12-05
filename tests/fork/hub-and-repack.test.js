@@ -106,7 +106,7 @@ test('hub-sync: pushes incremental batches to /api/device/push, filters <5min no
     assert.equal(batchGame.pid, 'pc:steam_1091500');
     assert.equal(batchGame.fonte, 'Steam');
     assert.equal(batchGame.lojaId, '1091500');
-    assert.equal(batchGame.status, 'Jogando');
+    assert.equal(batchGame.status, 'Playing', 'status sobe em inglês, migrado do legado');
     assert.equal(batchGame.favorito, true);
     assert.equal(batchGame.segundosPlaynite, 7200);
     assert.equal(batchGame.sessoes.length, 1);

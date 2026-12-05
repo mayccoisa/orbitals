@@ -152,25 +152,31 @@
 .fkc-hint { display: inline-flex; align-items: center; gap: 0.5em; white-space: nowrap; }
 .fkc-glyphs { display: inline-flex; align-items: center; gap: 0.25em; }
 .fkc-g {
-  display: inline-grid; place-items: center; height: 1.75em; min-width: 1.75em; box-sizing: border-box;
-  border: 0.1em solid rgba(243,239,232,.55); color: var(--fkc-ink); background: rgba(243,239,232,.06);
-  font-weight: 600; font-size: var(--fkc-caption); letter-spacing: .02em;
+  /* Glifo do controle cheio (docs/CONSOLE-ESCALA-TIPOGRAFIA.md): A B X Y em círculo na cor do botão,
+     LB RB LT RT Menu Guia em pílula cinza. Tamanho --fkc-glyph: max(25px, 34u). */
+  --fkc-glyph: max(25px, calc(34 * min(100vw / 1920, 100vh / 1080)));
+  display: inline-grid; place-items: center; height: var(--fkc-glyph); min-width: var(--fkc-glyph); box-sizing: border-box;
+  border: 0; color: #fff; background: #4a4d55; border-radius: 999px; padding: 0 0.55em;
+  font-weight: 600; font-size: calc(var(--fkc-glyph) * 0.5); line-height: 1; letter-spacing: .02em; flex: none;
 }
-/* A, B, X e Y: redondos, letra na cor do botão do controle */
-.fkc-g-face { border-radius: 50%; width: 1.75em; font-size: var(--fkc-caption); }
-.fkc-g-a { color: #7ccf5a; }
-.fkc-g-b { color: #f0746c; }
-.fkc-g-x { color: #6aa8f0; }
-.fkc-g-y { color: #f2cc4d; }
-.fkc-g-ps-x { color: #8ab4f8; }
-.fkc-g-ps-o { color: #f28b82; }
-.fkc-g-ps-sq { color: #e29fd8; }
-.fkc-g-ps-tr { color: #7cd4a6; }
-/* LB/RB: bumper (pílula achatada); LT/RT: gatilho (topo arredondado); Teclado: keycap */
-.fkc-g-bump { border-radius: 0.45em 0.45em 0.3em 0.3em; padding: 0 0.5em; height: 1.45em; }
-.fkc-g-trig { border-radius: 0.8em 0.8em 0.25em 0.25em; padding: 0 0.45em; }
-.fkc-g-key { border-radius: 0.35em; padding: 0 0.5em; height: 1.6em; min-width: 1.75em; border-color: rgba(243,239,232,.48); background: rgba(243,239,232,.1); box-shadow: inset 0 -0.12em 0 rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
-.fkc-g-ico { border-radius: 50%; width: 1.75em; padding: 0.2em; }
+/* A, B, X e Y: círculo cheio na cor do botão; letra escura em A e Y, branca em B e X */
+.fkc-g-face { width: var(--fkc-glyph); padding: 0; font-size: calc(var(--fkc-glyph) * 0.56); }
+.fkc-g-a { background: #3fa34d; color: #14151a; }
+.fkc-g-b { background: #d04a3c; color: #fff; }
+.fkc-g-x { background: #3a7bd5; color: #fff; }
+.fkc-g-y { background: #e0b030; color: #14151a; }
+.fkc-g-ps-x { background: #3a7bd5; color: #fff; }
+.fkc-g-ps-o { background: #d04a3c; color: #fff; }
+.fkc-g-ps-sq { background: #b0569f; color: #fff; }
+.fkc-g-ps-tr { background: #2f9e72; color: #fff; }
+.fkc-g-nt-a { background: #d04a3c; color: #fff; }
+.fkc-g-nt-b { background: #e0b030; color: #14151a; }
+.fkc-g-nt-x { background: #3a7bd5; color: #fff; }
+.fkc-g-nt-y { background: #3fa34d; color: #14151a; }
+/* LB/RB e LT/RT: pílula cinza; Teclado: keycap */
+.fkc-g-bump, .fkc-g-trig { border-radius: 999px; }
+.fkc-g-key { border-radius: 0.35em; min-width: var(--fkc-glyph); font-variant-numeric: tabular-nums; }
+.fkc-g-ico { width: var(--fkc-glyph); padding: 0.28em; }
 .fkc-g-ico svg { width: 100%; height: 100%; }
 .fkc-g-home svg circle { fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .fkc * { transition: none !important; } }

@@ -1,45 +1,66 @@
 /* [FORK] Composição editorial do perfil Console, com tokens da casca. */
-.fkg-editorial { display: grid; grid-template-columns: calc(280 * var(--fkc-u)) minmax(0, 1fr) calc(420 * var(--fkc-u)); gap: calc(16 * var(--fkc-u)); min-height: calc(460 * var(--fkc-u)); align-items: stretch; }
-.fkg-cover-panel { min-width: 0; display: flex; flex-direction: column; gap: calc(12 * var(--fkc-u)); }
-.fkg-cover-art { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(14 * var(--fkc-u)); }
-.fkg-play-col { width: 100%; padding: calc(14 * var(--fkc-u)) calc(20 * var(--fkc-u)); font-size: var(--fkc-label); border-radius: calc(12 * var(--fkc-u)); }
-.fkg-recomp-update, .fkg-acc-hide { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: calc(8 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(16 * var(--fkc-u)); font-size: var(--fkc-caption); border-radius: calc(12 * var(--fkc-u)); } /* [FORK] Recompilações */
-.fkg-recomp-update svg { width: calc(18 * var(--fkc-u)); height: calc(18 * var(--fkc-u)); flex: none; }
-.fkg-cover-panel .fkg-journey { margin: 0; }
-.fkg-cover-panel .fkg-stats { display: flex; flex-direction: column; gap: calc(8 * var(--fkc-u)); background: var(--fkc-surface); border-radius: calc(14 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(14 * var(--fkc-u)); }
-.fkg-cover-panel .fkg-stat-loading { padding: calc(4 * var(--fkc-u)) 0; }
-.fkg-cover-panel .fkg-stat-row { display: flex; justify-content: space-between; align-items: center; gap: calc(10 * var(--fkc-u)); }
-.fkg-cover-panel .fkg-stat-row + .fkg-stat-row { padding-top: calc(8 * var(--fkc-u)); border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.fkg-cover-panel .fkg-stat-label { display: inline-flex; align-items: center; gap: calc(6 * var(--fkc-u)); color: var(--fkc-ink-2); font-size: var(--fkc-caption); white-space: nowrap; }
-.fkg-cover-panel .fkg-stats .fkg-big, .fkg-cover-panel .fkg-stats .fkg-value { font-size: var(--fkc-body); font-weight: 500; font-variant-numeric: tabular-nums; text-align: end; }
-.fkg-about { background: var(--fkc-surface); padding: calc(24 * var(--fkc-u)); border-radius: calc(14 * var(--fkc-u)); overflow-y: auto; min-height: 0; box-sizing: border-box; scrollbar-width: none; -ms-overflow-style: none; }
-.fkg-about::-webkit-scrollbar { display: none; }
-.fkg-section-title { margin: 0 0 calc(16 * var(--fkc-u)); font-size: var(--fkc-h3); font-weight: 600; }
-.fkg-tags { display: flex; flex-wrap: wrap; gap: calc(8 * var(--fkc-u)); }
-.fkg-tags:empty { display: none; }
-.fkg-tags span { padding: calc(4 * var(--fkc-u)) calc(12 * var(--fkc-u)); background: var(--fkc-surface); border-radius: 999px; color: var(--fkc-ink-2); font-size: var(--fkc-body); }
-.fkg-about > .fkg-tags { margin-top: calc(20 * var(--fkc-u)); }
-.fkg-about > .fkg-genres { margin: 0 0 calc(16 * var(--fkc-u)); }
-.fkg-facts { margin: 0; padding: calc(12 * var(--fkc-u)) calc(14 * var(--fkc-u)); background: var(--fkc-surface); border-radius: calc(14 * var(--fkc-u)); display: flex; flex-direction: column; gap: calc(10 * var(--fkc-u)); }
-.fkg-facts > div { display: flex; flex-direction: column; gap: calc(2 * var(--fkc-u)); }
-.fkg-facts > div + div { padding-top: calc(8 * var(--fkc-u)); border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.fkg-facts dt { font-size: var(--fkc-caption); color: var(--fkc-ink-2); margin: 0; }
-.fkg-facts dd { margin: 0; font-size: var(--fkc-body); font-weight: 500; overflow-wrap: anywhere; line-height: 1.35; display: inline-flex; align-items: center; gap: 6px; }
-.fkg-media { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.fkg-media-stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.fkg-media-image { flex: 1; min-height: 0; border-radius: calc(14 * var(--fkc-u)); overflow: hidden; background: var(--fkc-surface); display: grid; place-items: center; }
+/* Visão geral (rascunho orbitals-opcoes, tela 6): capa e Jogar | hero com trailer e números | Descrição e Ficha.
+   Escala do docs/CONSOLE-ESCALA-TIPOGRAFIA.md: --gu = min(largura/1920, altura/1080), toda medida max(piso, base*gu). */
+.fkg { --gu: min(100vw / 1920, 100vh / 1080); }
+.fkg-editorial {
+  display: grid; grid-template-columns: max(230px, calc(380 * var(--gu))) minmax(0, 1fr) max(300px, calc(468 * var(--gu)));
+  gap: max(16px, calc(26 * var(--gu)));
+  height: max(420px, calc(100vh - max(300px, calc(352 * var(--gu)))));
+  align-items: stretch;
+}
+.fkg-cover-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: max(12px, calc(16 * var(--gu))); }
+.fkg-cover-art { flex: 1 1 auto; min-height: 0; width: 100%; border-radius: max(11px, calc(15 * var(--gu))); }
+.fkg-editorial .fkg-play-col {
+  flex: none; width: 100%; height: max(54px, calc(74 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu)));
+  display: inline-flex; align-items: center; justify-content: center; gap: max(10px, calc(14 * var(--gu)));
+  font: inherit; font-size: max(17px, calc(24 * var(--gu))); font-weight: 600; border-radius: max(11px, calc(15 * var(--gu))); box-sizing: border-box;
+}
+.fkg-editorial .fkg-play-col > svg { width: max(20px, calc(28 * var(--gu))); height: max(20px, calc(28 * var(--gu))); flex: none; }
+.fkg-recomp-update, .fkg-acc-hide { flex: none; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: max(8px, calc(10 * var(--gu))); min-height: max(48px, calc(64 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu))); font-size: max(15px, calc(19 * var(--gu))); font-weight: 500; border-radius: max(11px, calc(15 * var(--gu))); box-sizing: border-box; }
+.fkg-recomp-update svg { width: max(18px, calc(22 * var(--gu))); height: max(18px, calc(22 * var(--gu))); flex: none; }
+
+.fkg-media { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: max(12px, calc(16 * var(--gu))); }
+.fkg-media-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.fkg-media-image { flex: 1; min-height: 0; border-radius: max(11px, calc(15 * var(--gu))); overflow: hidden; background: var(--fkc-surface); display: grid; place-items: center; }
 .fkg-media-image img, .fkg-media-image video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fkg-media-image video { object-fit: contain; }
-.fkg-media-bar { position: absolute; left: calc(16 * var(--fkc-u)); bottom: calc(16 * var(--fkc-u)); z-index: 2; display: flex; align-items: center; gap: calc(12 * var(--fkc-u)); }
-.fkg-panel .fkg-media-bar .fkc-btn { margin: 0; padding: calc(10 * var(--fkc-u)) calc(18 * var(--fkc-u)); font: inherit; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(13, 14, 17, 0.82); backdrop-filter: blur(8px); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
-.fkg-media-bar .fkg-media-status { padding: calc(6 * var(--fkc-u)) calc(12 * var(--fkc-u)); border-radius: 999px; background: rgba(13, 14, 17, 0.78); backdrop-filter: blur(8px); }
+.fkg-media-bar { position: absolute; left: max(16px, calc(28 * var(--gu))); bottom: max(16px, calc(28 * var(--gu))); z-index: 2; display: flex; align-items: center; gap: max(10px, calc(12 * var(--gu))); }
+.fkg-panel .fkg-media-bar .fkc-btn {
+  margin: 0; height: max(48px, calc(64 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu))); box-sizing: border-box;
+  display: inline-flex; align-items: center; gap: max(10px, calc(14 * var(--gu))); font: inherit; font-size: max(17px, calc(24 * var(--gu))); font-weight: 500;
+  border: 1px solid rgba(243, 239, 232, 0.12); border-radius: max(11px, calc(15 * var(--gu))); background: rgba(13, 14, 17, 0.82); backdrop-filter: blur(8px); cursor: pointer;
+}
+.fkg-panel .fkg-media-bar .fkc-btn svg { width: max(20px, calc(28 * var(--gu))); height: max(20px, calc(28 * var(--gu))); flex: none; }
+.fkg-panel .fkg-media-bar .fkc-btn.fx-focus { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); border-color: transparent; }
+.fkg-media-bar .fkg-media-status { padding: max(6px, calc(8 * var(--gu))) max(12px, calc(14 * var(--gu))); border-radius: 999px; background: rgba(13, 14, 17, 0.78); backdrop-filter: blur(8px); font-size: max(15px, calc(17 * var(--gu))); }
 .fkg-media-bar .fkg-media-status:empty { display: none; }
-.fkg-preview-shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(10 * var(--fkc-u)); margin-top: calc(12 * var(--fkc-u)); flex: none; }
-.fkg-preview-shots:empty { display: none; }
-.fkg-preview-thumb { position: relative; appearance: none; border: 1px solid rgba(255, 255, 255, 0.1); padding: 0; background: var(--fkc-surface); border-radius: calc(10 * var(--fkc-u)); overflow: hidden; aspect-ratio: 16 / 9; cursor: pointer; display: block; }
-.fkg-preview-thumb.sel { border-color: rgba(243, 239, 232, 0.48); }
-.fkg-preview-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.fkg-preview-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(13, 14, 17, 0.72); color: var(--fkc-ink); font-size: var(--fkc-label); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* faixa de números: Tempo de jogo, Última sessão, Conquistas (só com conquistas), Adicionado */
+.fkg-stat-cards { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: max(12px, calc(16 * var(--gu))); }
+.fkg-stat-card {
+  min-width: 0; display: grid; align-content: center; gap: max(4px, calc(8 * var(--gu)));
+  min-height: max(76px, calc(106 * var(--gu))); padding: 0 max(16px, calc(22 * var(--gu))); box-sizing: border-box;
+  background: rgba(20, 22, 27, 0.72); border: 1px solid rgba(243, 239, 232, 0.09); border-radius: max(11px, calc(15 * var(--gu)));
+}
+.fkg-stat-label { font-size: max(15px, calc(19 * var(--gu))); font-weight: 500; color: var(--fkc-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fkg-stat-value { font-size: max(16px, calc(22 * var(--gu))); font-weight: 600; color: var(--fkc-ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.fkg-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: max(12px, calc(16 * var(--gu))); }
+.fkg-about, .fkg-sheet {
+  background: rgba(20, 22, 27, 0.72); border: 1px solid rgba(243, 239, 232, 0.09); border-radius: max(11px, calc(15 * var(--gu)));
+  padding: max(18px, calc(28 * var(--gu))); box-sizing: border-box;
+}
+.fkg-about { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.fkg-about::-webkit-scrollbar { display: none; }
+.fkg-about.fx-focus { outline: 2px solid #fff; outline-offset: 3px; }
+.fkg-sheet { flex: none; }
+.fkg-card-title { margin: 0 0 max(10px, calc(16 * var(--gu))); font-size: max(21px, calc(30 * var(--gu))); font-weight: 600; line-height: 1.2; }
+.fkg-about .fkg-desc { margin: 0; font-size: max(16px, calc(22 * var(--gu))); font-weight: 400; line-height: 1.5; color: var(--fkc-ink-2); }
+.fkg-sheet dl { margin: 0; display: grid; }
+.fkg-sheet dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: max(12px, calc(16 * var(--gu))); padding: max(8px, calc(12 * var(--gu))) 0; }
+.fkg-sheet dl > div + div { border-top: 1px solid rgba(243, 239, 232, 0.09); }
+.fkg-sheet dt { margin: 0; flex: none; font-size: max(15px, calc(19 * var(--gu))); font-weight: 500; color: var(--fkc-ink-2); }
+.fkg-sheet dd { margin: 0; min-width: 0; text-align: end; font-size: max(16px, calc(22 * var(--gu))); font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
 .fkg-journey, .fkg-history { margin-top: calc(40 * var(--fkc-u)); }
 .fkg-stats .fkg-item { display: grid; align-content: center; gap: calc(8 * var(--fkc-u)); }
 .fkg-stats .fkg-big, .fkg-value { font-size: var(--fkc-label); font-weight: 500; }
@@ -61,3 +82,17 @@
 .fkg-media-image { position: relative; }
 .fkg-media-image > img { position: absolute; inset: 0; z-index: 1; }
 .fkg-media-image .fk-defcover-t { display: none; }
+
+/* [FORK] Topo do perfil (rascunho orbitals-opcoes, tela 6): botões de 64px em 1080 (piso 48), Status com ícone,
+   rótulo e chevron espaçados; glifo Y e X dentro de Favoritar e Opções. Ícones lucide herdam a cor do texto. */
+.fkg-hero-acts { display: flex; align-items: center; gap: max(12px, calc(16 * var(--gu))); flex-shrink: 0; }
+.fkg-hero-acts .fksm-anchor { position: relative; display: inline-flex; }
+.fkg-hero-acts .fkc-btn {
+  height: max(48px, calc(64 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu))); box-sizing: border-box; margin: 0;
+  display: inline-flex; align-items: center; gap: max(10px, calc(14 * var(--gu)));
+  font-size: max(17px, calc(24 * var(--gu))); font-weight: 500; border-radius: max(11px, calc(15 * var(--gu))); white-space: nowrap;
+}
+.fkg-hero-acts .fkc-btn .fk-ico,
+.fkg-hero-acts .fkc-btn > svg { width: max(20px, calc(28 * var(--gu))); height: max(20px, calc(28 * var(--gu))); flex: none; }
+.fkg-hero-acts .fkg-status > svg:last-child { width: max(16px, calc(22 * var(--gu))); height: max(16px, calc(22 * var(--gu))); margin-inline-start: max(2px, calc(4 * var(--gu))); }
+.fkg-btn-g { display: inline-flex; align-items: center; flex: none; }

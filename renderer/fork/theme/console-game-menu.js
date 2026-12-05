@@ -1,14 +1,13 @@
 'use strict';
-// [FORK] Opções do jogo no perfil do Console (docs/CONSOLE-AJUSTES-PLAN.md, ajuste 1): X no perfil abre uma camada com
-// status, renomear, buscar capa online e escolher imagem. Reaproveita as pontes que o Details e o Desktop já usam
-// (game:status, game:rename, pccover:options/use/own): nenhum IPC novo, nada escrito na pasta do jogo.
-// Não faz: abrir pasta, emulador nem Art Studio (ficam no Desktop). A camada é do focus-engine do perfil (pushLayer),
-// B fecha só ela e devolve o foco a quem a abriu.
+// [FORK] Opções do jogo no perfil do Console (docs/CONSOLE-AJUSTES-PLAN.md, ajuste 1): X no perfil abre um painel
+// lateral à direita com status, renomear, capa, ícone e imagem de fundo. Reaproveita as pontes que o Details e o
+// Desktop já usam (game:status, game:rename, pccover:options/use/own): nenhum IPC novo, nada escrito na pasta do jogo.
+// Não faz: abrir pasta, emulador nem Art Studio (ficam no Desktop). O painel é uma camada do focus-engine do perfil
+// (pushLayer); B fecha só ele e devolve o foco a quem o abriu. O status abre o dropdown de console-status-menu.js.
+// Medidas: docs/CONSOLE-ESCALA-TIPOGRAFIA.md, unidade min(largura/1920, altura/1080) com piso, só neste painel.
 (function (root) {
-  const STATUS = [['', 'Não iniciado'], ['playing', 'Jogando'], ['finished', 'Zerado'], ['abandoned', 'Pausado']];
   const app = () => root.boxshelf || {};
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const KEYS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL-', 'ZXCVBNM:.\''];
 
   // Ações que valem para o jogo (pura, testada): capa e nome só para jogos de PC (Jogos Locais, PC, Custom, Recomp),
   // que o main reconhece por id; status vale para todo jogo com id.
@@ -29,8 +28,59 @@
     return (o && typeof o.status === 'string') ? o.status : '';
   }
 
+  // lucide 0.4x, viewBox 24, stroke 2; os ícones de status vêm de game-status.js
+  const PATHS = {
+    'pencil-line': '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/><path d="m15 5 3 3"/>',
+    'book-image': '<path d="m20 13.7-2.1-2.1a2 2 0 0 0-2.8 0L9.7 17"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><circle cx="10" cy="8" r="2"/>',
+    'app-window': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/>',
+    wallpaper: '<circle cx="8" cy="9" r="2"/><path d="m9 17 6.1-6.1a2 2 0 0 1 2.81.01L22 15V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h8"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+    'hard-drive': '<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/>',
+    'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    'folder-open': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'
+  };
+  const icon = name => {
+    if (PATHS[name]) return `<svg class="fkgm-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name]}</svg>`;
+    return root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg(name, 'fkgm-ic') : '';
+  };
+  const glyph = b => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph(b) : `<span class="fkgm-gl">${b === 'ok' ? 'A' : b === 'back' ? 'B' : b.toUpperCase()}</span>`;
+
   // o estilo mora aqui e entra no primeiro open: custo zero para quem nunca abre as opções (orcamento-performance)
-  const CSS = ".fkgm { position: fixed; inset: 0; z-index: 61; display: grid; place-items: center; padding: calc(36 * var(--fkc-u)) var(--fkc-gutter) calc(84 * var(--fkc-u)); box-sizing: border-box; }.fkgm-backdrop { position: absolute; inset: 0; background: rgba(7, 8, 11, 0.9); }.fkgm-panel { position: relative; width: min(100%, calc(760 * var(--fkc-u))); max-height: 100%; overflow: auto; background: var(--fkc-surface, #16181d); border-radius: calc(16 * var(--fkc-u)); padding: calc(28 * var(--fkc-u)); display: grid; gap: calc(16 * var(--fkc-u)); box-sizing: border-box; }.fkgm-head { display: grid; gap: calc(4 * var(--fkc-u)); }.fkgm-title { margin: 0; font-size: var(--fkc-h2, 1.5rem); font-weight: 600; color: var(--fkc-ink); }.fkgm-sub, .fkgm-sec, .fkgm-msg { margin: 0; color: var(--fkc-muted, rgba(255,255,255,.66)); font-size: var(--fkc-body); }.fkgm-sec { font-size: var(--fkc-label); font-weight: 500; margin-top: calc(8 * var(--fkc-u)); }.fkgm-msg { color: var(--fkc-ink); }.fkgm-body { display: grid; gap: calc(8 * var(--fkc-u)); }.fkgm-status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(8 * var(--fkc-u)); }.fkgm-row { justify-content: flex-start; }.fkgm-status .fkgm-row { justify-content: center; }.fkgm-input { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fkc-body); color: var(--fkc-ink); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: calc(10 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(16 * var(--fkc-u)); }.fkgm-osk { grid-template-columns: repeat(10, minmax(0, 1fr)); }.fkgm-save { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); }.fkgm-covers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(12 * var(--fkc-u)); }.fkgm-cover { appearance: none; border: 0; padding: calc(6 * var(--fkc-u)); border-radius: calc(12 * var(--fkc-u)); background: rgba(255,255,255,.04); color: var(--fkc-ink); font: inherit; font-size: var(--fkc-label); display: grid; gap: calc(6 * var(--fkc-u)); cursor: pointer; text-align: start; }.fkgm-cover img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: calc(8 * var(--fkc-u)); }.fkgm-cover span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.fkgm-cover.fx-focus, .fkgm-cover:hover { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); }";
+  const CSS = ".fkgm { --fku: min(calc(100vw / 1920), calc(100vh / 1080)); --fkgm-r: max(11px, calc(15 * var(--fku))); --fkgm-line: rgba(243,239,232,.09); position: fixed; inset: 0; z-index: 61; }"
+    + ".fkc:has(.fkgm) > .fkc-foot { visibility: hidden; }" // o painel tem rodapé próprio; o global fica por cima (z 45) e é escondido
+    + ".fkgm-backdrop { position: absolute; inset: 0; background: rgba(6,7,9,.7); backdrop-filter: blur(4px); }"
+    + ".fkgm-panel { position: absolute; top: 0; right: 0; bottom: 0; width: max(420px, calc(620 * var(--fku))); max-width: 100%; display: flex; flex-direction: column; background: rgba(19,20,25,.95); border-left: 1px solid var(--fkgm-line); backdrop-filter: blur(30px); box-sizing: border-box; color: var(--fkc-ink); }"
+    + ".fkgm-panel.full { left: 0; width: 100%; border-left: 0; background: rgba(12,12,16,.8); }"
+    + ".fkgm-panel.full .fkgm-view { padding: max(28px, calc(96 * var(--fku))) max(24px, calc(48 * var(--fku))) max(16px, calc(24 * var(--fku))); gap: max(12px, calc(16 * var(--fku))); }"
+    + ".fkgm-panel.full .fkgm-foot { justify-content: flex-end; }"
+    + ".fkgm-panel.full .fkgm-msg { text-align: center; }"
+    + ".fkgm-panel.wide { width: min(100%, max(720px, calc(1000 * var(--fku)))); }"
+    + ".fkgm-sh { display: flex; gap: max(14px, calc(20 * var(--fku))); align-items: center; padding: max(26px, calc(40 * var(--fku))) max(22px, calc(36 * var(--fku))) max(20px, calc(28 * var(--fku))); border-bottom: 1px solid var(--fkgm-line); }"
+    + ".fkgm-thumb { position: relative; overflow: hidden; flex: none; width: max(64px, calc(92 * var(--fku))); aspect-ratio: 3 / 4; border-radius: calc(var(--fkgm-r) * .7); background: var(--fkc-surface); }"
+    + ".fkgm-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }.fkgm-thumb .fk-defcover-t { display: none; }"
+    + ".fkgm-name { margin: 0; font-size: max(21px, calc(30 * var(--fku))); font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: normal; word-break: normal; }"
+    + ".fkgm-plat { display: flex; align-items: center; gap: 10px; margin: max(6px, calc(8 * var(--fku))) 0 0; font-size: max(15px, calc(19 * var(--fku))); font-weight: 500; color: var(--fkc-ink-2); }"
+    + ".fkgm-scroll { flex: 1; min-height: 0; overflow: visible; padding: max(14px, calc(22 * var(--fku))) max(14px, calc(24 * var(--fku))); display: flex; flex-direction: column; gap: max(6px, calc(8 * var(--fku))); }"
+    + ".fkgm-sec { margin: 0; padding: max(12px, calc(18 * var(--fku))) max(10px, calc(14 * var(--fku))) max(6px, calc(8 * var(--fku))); font-size: max(15px, calc(19 * var(--fku))); font-weight: 500; color: var(--fkc-ink-2); }"
+    + ".fkgm-anchor { position: relative; display: block; }.fkgm-anchor .fksm { top: 0; }" // o dropdown abre sobre a linha e cabe na altura até 1280x800
+    + ".fkgm-oi { appearance: none; border: 0; background: transparent; color: var(--fkc-ink); font: inherit; width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: max(14px, calc(18 * var(--fku))); min-height: max(62px, calc(88 * var(--fku))); padding: max(8px, calc(12 * var(--fku))) max(14px, calc(18 * var(--fku))); border-radius: var(--fkgm-r); text-align: start; cursor: pointer; }"
+    + ".fkgm-oi:hover { background: rgba(243,239,232,.08); }"
+    + ".fkgm-oi.fx-focus { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); outline: 2px solid #fff; outline-offset: 3px; }"
+    + ".fkgm-ib { display: flex; align-items: center; justify-content: center; flex: none; width: max(42px, calc(56 * var(--fku))); aspect-ratio: 1; border-radius: calc(var(--fkgm-r) * .8); background: rgba(243,239,232,.08); }"
+    + ".fkgm-oi.fx-focus .fkgm-ib { background: rgba(20,21,26,.1); }"
+    + ".fkgm-ic { width: max(20px, calc(28 * var(--fku))); height: max(20px, calc(28 * var(--fku))); flex: none; }"
+    + ".fkgm-tx { min-width: 0; display: grid; }"
+    + ".fkgm-t { font-size: max(17px, calc(24 * var(--fku))); font-weight: 500; line-height: 1.2; }"
+    + ".fkgm-s { font-size: max(15px, calc(17 * var(--fku))); font-weight: 400; color: var(--fkc-ink-2); margin-top: 3px; line-height: 1.3; }"
+    + ".fkgm-oi.fx-focus .fkgm-s, .fkgm-oi.fx-focus .fkgm-end { color: #4a4a50; }"
+    + ".fkgm-end { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; font-size: max(15px, calc(19 * var(--fku))); font-weight: 500; color: var(--fkc-ink-2); white-space: nowrap; }"
+    + ".fkgm-end .fkgm-ic { width: max(18px, calc(24 * var(--fku))); height: max(18px, calc(24 * var(--fku))); }"
+    + ".fkgm-foot { display: flex; align-items: center; gap: max(22px, calc(40 * var(--fku))); height: max(62px, calc(88 * var(--fku))); padding: 0 max(22px, calc(36 * var(--fku))); border-top: 1px solid var(--fkgm-line); flex: none; }"
+    + ".fkgm-h { display: flex; align-items: center; gap: max(8px, calc(12 * var(--fku))); font-size: max(16px, calc(22 * var(--fku))); font-weight: 500; white-space: nowrap; }"
+    + ".fkgm-msg { margin: 0; padding: 0 max(10px, calc(14 * var(--fku))); color: var(--fkc-ink); font-size: max(15px, calc(19 * var(--fku))); }"
+    // telas internas (renomear, capas, picker): mesmo estilo de antes, dentro do painel; a próxima rodada redesenha
+    + ".fkgm-view { flex: 1; min-height: 0; overflow: auto; padding: calc(28 * var(--fkc-u)); display: grid; align-content: start; gap: calc(16 * var(--fkc-u)); box-sizing: border-box; }"
+    + ".fkgm-head { display: grid; gap: calc(4 * var(--fkc-u)); }.fkgm-title { margin: 0; font-size: var(--fkc-h2, 1.5rem); font-weight: 600; color: var(--fkc-ink); }.fkgm-sub { margin: 0; color: var(--fkc-ink-2); font-size: var(--fkc-body); }.fkgm-row { justify-content: flex-start; }.fkgm-input { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fkc-body); color: var(--fkc-ink); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: calc(10 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(16 * var(--fkc-u)); }.fkgm-osk { grid-template-columns: repeat(10, minmax(0, 1fr)); }.fkgm-save { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); }.fkgm-covers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(12 * var(--fkc-u)); }.fkgm-cover { appearance: none; border: 0; padding: calc(6 * var(--fkc-u)); border-radius: calc(12 * var(--fkc-u)); background: rgba(255,255,255,.04); color: var(--fkc-ink); font: inherit; font-size: var(--fkc-label); display: grid; gap: calc(6 * var(--fkc-u)); cursor: pointer; text-align: start; }.fkgm-cover img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: calc(8 * var(--fkc-u)); }.fkgm-cover span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.fkgm-cover.fx-focus, .fkgm-cover:hover { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); }";
   function ensureCss() {
     if (root.document.getElementById('fkgm-css')) return;
     const s = root.document.createElement('style');
@@ -39,47 +89,72 @@
     root.document.head.appendChild(s);
   }
 
-  let m = null; // { el, h, opener, view, upper }
+  let m = null; // { el, h, opener, view }
 
   const btn = (attrs, label, hints, cls) => `<button type="button" class="fkc-btn fkgm-row${cls ? ' ' + cls : ''}" ${attrs} data-fx data-fx-group="game-menu" data-fx-hints="${esc(hints)}">${label}</button>`;
+  // linha do painel: ícone, título, linha de apoio e, quando houver, o valor à direita
+  const row = (act, ico, title, sub, end, extra) => `<button type="button" class="fkgm-oi" data-gm-act="${act}" data-fx data-fx-group="game-menu" data-fx-id="gm-${act}"${extra || ''} data-fx-hints="ok:Abrir;back:Fechar"><span class="fkgm-ib">${icon(ico)}</span><span class="fkgm-tx"><span class="fkgm-t">${esc(title)}</span><span class="fkgm-s">${esc(sub)}</span></span>${end || ''}</button>`;
+  const foot = pairs => `<footer class="fkgm-foot" aria-hidden="true">${pairs.map(([b, t]) => `<span class="fkgm-h">${glyph(b)}${esc(t)}</span>`).join('')}</footer>`;
+  const msg = () => '<p class="fkgm-msg" data-gm-msg role="status" hidden></p>';
 
-  function mainHtml(h) {
-    const has = { status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker };
-    const acts = actionsFor(h.game, has);
-    const cur = statusOf(h.ctx.getConfig && h.ctx.getConfig(), h.game.id);
-    const rows = [];
-    if (acts.includes('status')) {
-      rows.push('<p class="fkgm-sec">Status</p><div class="fkgm-status" role="radiogroup" aria-label="Status do jogo">');
-      STATUS.forEach(([id, label], i) => rows.push(`<button type="button" role="radio" aria-checked="${cur === id}" class="fkc-btn fkgm-row${cur === id ? ' sel' : ''}" data-gm-st="${id}" data-fx data-fx-group="game-menu" data-fx-id="gm-st-${i}"${cur === id ? ' data-fx-default' : ''} data-fx-hints="ok:Marcar status;back:Fechar">${esc(label)}</button>`));
-      rows.push('</div>');
-    }
-    if (acts.some(a => a !== 'status')) rows.push('<p class="fkgm-sec">Jogo</p>');
-    if (acts.includes('rename')) rows.push(btn('data-gm-act="rename" data-fx-id="gm-rename"', 'Renomear jogo', 'ok:Renomear;back:Fechar'));
-    if (acts.includes('cover-search')) rows.push(btn('data-gm-act="cover-search" data-fx-id="gm-cover-search"', 'Buscar capa', 'ok:Buscar capa;back:Fechar'));
-    if (acts.includes('cover-own')) rows.push(btn('data-gm-act="cover-own" data-fx-id="gm-cover-own"', 'Trocar capa', 'ok:Trocar capa;back:Fechar'));
-    if (acts.includes('icon-search')) rows.push(btn('data-gm-act="icon-search" data-fx-id="gm-icon-search"', 'Buscar ícone', 'ok:Buscar ícone;back:Fechar'));
-    if (acts.includes('hero-search')) rows.push(btn('data-gm-act="hero-search" data-fx-id="gm-hero-search"', 'Buscar fundo', 'ok:Buscar fundo;back:Fechar'));
-    return `<header class="fkgm-head"><h2 class="fkgm-title">Opções do jogo</h2><p class="fkgm-sub">${esc(h.game.title)}</p></header>
-      <div class="fkgm-body">${rows.join('')}</div><p class="fkgm-msg" data-gm-msg role="status" hidden></p>`;
+  function has() {
+    return { status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker };
+  }
+  function statusEnd(h) {
+    const S = root.FORK_GAME_STATUS;
+    const v = S ? S.normalize(statusOf(h.ctx.getConfig && h.ctx.getConfig(), h.game.id)) : '';
+    return `<span class="fkgm-end" data-gm-stv>${esc(S ? S.label(v) : '')}${icon('chevron-right')}</span>`;
+  }
+  function headHtml(h) {
+    const g = h.game;
+    const D = root.FORK_DEFAULT_COVERS;
+    const cover = D && D.coverOf ? D.coverOf(g, h.ctx) : '';
+    const thumb = `<span class="fkgm-thumb" aria-hidden="true">${D ? D.html(g.title) : ''}${cover ? `<img src="${esc(cover)}" alt="" onerror="this.remove()">` : ''}</span>`;
+    const name = esc(g.title).split('.').join('.<wbr>'); // nome de pasta quebra nos pontos, nunca no meio da palavra
+    return `<header class="fkgm-sh">${thumb}<div style="min-width:0"><h2 class="fkgm-name" id="fkgm-name">${name}</h2>${h.plat ? `<p class="fkgm-plat">${icon('hard-drive')}${esc(h.plat)}</p>` : ''}</div></header>`;
   }
 
+  function mainHtml(h) {
+    const acts = actionsFor(h.game, has());
+    const rows = [];
+    if (acts.includes('status') && root.FORK_CONSOLE_STATUS_MENU) {
+      rows.push('<p class="fkgm-sec">Status</p>');
+      rows.push(`<span class="fkgm-anchor" data-gm-anchor>${row('status', 'list-checks', 'Status do jogo', 'Como está a sua relação com este jogo', statusEnd(h), ' aria-haspopup="menu"')}</span>`);
+    }
+    if (acts.some(a => a !== 'status')) rows.push('<p class="fkgm-sec">Personalizar</p>');
+    if (acts.includes('rename')) rows.push(row('rename', 'pencil-line', 'Renomear jogo', 'Trocar o nome que aparece na biblioteca'));
+    const coverSub = acts.includes('cover-search') && acts.includes('cover-own') ? 'Buscar na internet ou escolher um arquivo' : (acts.includes('cover-search') ? 'Buscar na internet' : 'Escolher um arquivo');
+    if (acts.includes('cover-search') || acts.includes('cover-own')) rows.push(row('cover', 'book-image', 'Capa', coverSub));
+    if (acts.includes('icon-search')) rows.push(row('icon-search', 'app-window', 'Ícone', 'Imagem pequena usada nas listas'));
+    if (acts.includes('hero-search')) rows.push(row('hero-search', 'wallpaper', 'Imagem de fundo', 'A arte que fica atrás desta tela'));
+    if (!rows.length) rows.push('<p class="fkgm-sec">Este jogo não tem opções aqui.</p>');
+    return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', 'Abrir'], ['back', 'Fechar']])}`;
+  }
+
+  // Capa: as duas escolhas que antes eram Buscar capa e Trocar capa
+  function coverMenuHtml(h) {
+    const acts = actionsFor(h.game, has());
+    const rows = ['<p class="fkgm-sec">Capa</p>'];
+    if (acts.includes('cover-search')) rows.push(row('cover-search', 'search', 'Buscar na internet', 'Ver capas encontradas para este jogo'));
+    if (acts.includes('cover-own')) rows.push(row('cover-own', 'folder-open', 'Escolher um arquivo', 'Usar uma imagem JPG, PNG ou WebP do computador'));
+    return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', 'Abrir'], ['back', 'Voltar']])}`;
+  }
+
+  // Renomear: teclado na tela em tela cheia (console-osk.js), com a sugestão do nome limpo do arquivo
   function renameHtml(h) {
-    const keys = KEYS.map((row, ri) => row.split('').map((ch, ci) => `<button type="button" class="fkc-skey" data-gm-key="${esc(ch)}" data-fx data-fx-group="game-menu" data-fx-id="gm-k-${ri}-${ci}"${ri === 1 && ci === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Digitar;x:Apagar;y:Espaço;back:Voltar">${esc(ch)}</button>`).join('')).join('');
-    return `<header class="fkgm-head"><h2 class="fkgm-title">Renomear jogo</h2><p class="fkgm-sub">O nome muda só no Orbitals. Vazio volta ao nome original.</p></header>
-      <input type="text" class="fkgm-input" data-gm-input maxlength="120" value="${esc(h.game.title)}" aria-label="Nome do jogo" autocomplete="off" spellcheck="false">
-      <div class="fkc-search-keys fkgm-osk" role="group" aria-label="Teclado na tela">${keys}
-        <button type="button" class="fkc-skey fkc-skey-wide" data-gm-key=" " data-fx data-fx-group="game-menu" data-fx-id="gm-k-space" data-fx-hints="ok:Espaço;back:Voltar">Espaço</button>
-        <button type="button" class="fkc-skey fkc-skey-wide" data-gm-key="BACK" data-fx data-fx-group="game-menu" data-fx-id="gm-k-back" data-fx-hints="ok:Apagar;back:Voltar">Apagar</button>
-        <button type="button" class="fkc-skey fkc-skey-wide" data-gm-key="CLEAR" data-fx data-fx-group="game-menu" data-fx-id="gm-k-clear" data-fx-hints="ok:Limpar;back:Voltar">Limpar</button>
-        <button type="button" class="fkc-skey fkc-skey-wide" data-gm-key="RESET" data-fx data-fx-group="game-menu" data-fx-id="gm-k-reset" data-fx-hints="ok:Voltar ao nome original;back:Voltar">Nome original</button>
-        <button type="button" class="fkc-skey fkc-skey-wide fkgm-save" data-gm-key="SAVE" data-fx data-fx-group="game-menu" data-fx-id="gm-k-save" data-fx-hints="ok:Salvar nome;back:Voltar">Salvar</button>
-      </div><p class="fkgm-msg" data-gm-msg role="status" hidden></p>`;
+    const osk = root.FORK_CONSOLE_OSK;
+    const plat = h.plat ? h.plat + ' · ' : '';
+    return `<div class="fkgm-view">${osk.html({ idp: 'gm-k', title: 'Renomear jogo', sub: plat + 'o nome muda só no Orbitals, o arquivo continua igual', label: 'Nome do jogo', action: 'Salvar nome' })}${msg()}</div>${foot(osk.FOOT('Salvar'))}`;
+  }
+  function renameSuggestion(g) {
+    const t = root.FORK_GAME_TITLE;
+    return t ? t.cleanTitle(g.fileTitle || g.title) : '';
   }
 
   function coversHtml(h, list) {
     const items = list.map((o, i) => `<button type="button" class="fkgm-cover" data-gm-cover="${esc(o.key)}" data-fx data-fx-group="game-menu" data-fx-id="gm-c-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Usar esta capa;back:Voltar" aria-label="${esc(o.label || 'Capa')}"><img src="${esc(o.thumb)}" alt="" loading="lazy" decoding="async"><span>${esc(o.label || '')}</span></button>`).join('');
-    return `<header class="fkgm-head"><h2 class="fkgm-title">Escolher capa</h2><p class="fkgm-sub">${list.length} ${list.length === 1 ? 'opção encontrada' : 'opções encontradas'} para ${esc(h.game.title)}</p></header>
-      <div class="fkgm-covers">${items}</div><p class="fkgm-msg" data-gm-msg role="status" hidden></p>`;
+    return `<div class="fkgm-view"><header class="fkgm-head"><h2 class="fkgm-title">Escolher capa</h2><p class="fkgm-sub">${list.length} ${list.length === 1 ? 'opção encontrada' : 'opções encontradas'} para ${esc(h.game.title)}</p></header>
+      <div class="fkgm-covers">${items}</div>${msg()}</div>`;
   }
 
   function say(text) {
@@ -89,33 +164,38 @@
     p.textContent = text || '';
   }
 
-  function show(view, html) {
+  // focusId: o item que recebe o foco ao voltar (ex.: Capa ao sair do submenu)
+  function show(view, html, focusId) {
     if (!m) return;
     m.view = view;
-    m.el.querySelector('.fkgm-panel').innerHTML = html;
+    const panel = m.el.querySelector('.fkgm-panel');
+    const full = view === 'rename' || view === 'picker'; // teclado e escolha de imagem ocupam a tela
+    panel.classList.toggle('wide', view !== 'main' && view !== 'cover' && !full);
+    panel.classList.toggle('full', full);
+    m.osk = null;
+    panel.innerHTML = html;
     wire();
-    const first = m.el.querySelector('.fkgm-panel [data-fx-default]') || m.el.querySelector('.fkgm-panel [data-fx]');
+    const first = (focusId && panel.querySelector(`[data-fx-id="${focusId}"]`)) || panel.querySelector('[data-fx-default]') || panel.querySelector('[data-fx]');
     if (first) m.h.engine.focus(first, 'restore');
   }
+  const showMain = focusId => show('main', mainHtml(m.h), focusId);
 
   function refreshLibrary() {
     const b = root.BS_FORK_BRIDGE;
     if (b && b.rescanLibrary) b.rescanLibrary().catch(e => console.warn('[fork:console-game-menu] reler biblioteca:', e && e.message));
   }
 
-  async function setStatus(id) {
+  // status: o dropdown ancorado na linha; ao escolher, a linha e o botão do topo do perfil mostram o valor novo
+  function openStatus(rowEl) {
+    const sm = root.FORK_CONSOLE_STATUS_MENU;
+    const anchor = rowEl && rowEl.closest('[data-gm-anchor]');
+    if (!sm || !anchor || !m) return;
     const h = m.h;
-    const cfg = h.ctx.getConfig ? h.ctx.getConfig() : null;
-    try {
-      await app().gameStatus(h.game.id, id);
-      if (cfg) { cfg.games = cfg.games || {}; cfg.games[h.game.id] = Object.assign({}, cfg.games[h.game.id], { status: id }); if (!id) delete cfg.games[h.game.id].status; }
-      if (!m) return;
-      m.el.querySelectorAll('[data-gm-st]').forEach(b => { const on = b.getAttribute('data-gm-st') === id; b.classList.toggle('sel', on); b.setAttribute('aria-checked', String(on)); });
-      say('Status salvo.');
-    } catch (e) {
-      console.warn('[fork:console-game-menu] status:', e && e.message);
-      say('Não foi possível salvar o status. Tente de novo.');
-    }
+    sm.open({ anchor, game: h.game, ctx: h.ctx, engine: h.engine, opener: rowEl, onChange: v => {
+      const end = m && m.el.querySelector('[data-gm-stv]');
+      if (end) end.outerHTML = statusEnd(h);
+      if (h.onStatus) h.onStatus(v);
+    } });
   }
 
   async function saveName(raw) {
@@ -126,7 +206,7 @@
       h.game.title = clean || h.game.fileTitle || h.game.title;
       if (h.onRenamed) h.onRenamed(h.game.title);
       refreshLibrary();
-      show('main', mainHtml(h));
+      showMain('gm-rename');
       say('Nome salvo.');
     } catch (e) {
       console.warn('[fork:console-game-menu] renomear:', e && e.message);
@@ -141,7 +221,7 @@
       const r = await app().pcCoverOptions(h.game.id);
       if (!m) return;
       const list = (r && Array.isArray(r.list) ? r.list : []).filter(o => o && o.key && o.key !== 'current' && /^(bsfile|https):/i.test(String(o.thumb || ''))).slice(0, 24);
-      if (!list.length) { say('Nenhuma capa encontrada online. Use "Trocar capa".'); return; }
+      if (!list.length) { say('Nenhuma capa encontrada online. Escolha um arquivo.'); return; }
       show('covers', coversHtml(h, list));
     } catch (e) {
       console.warn('[fork:console-game-menu] buscar capa:', e && e.message);
@@ -154,7 +234,7 @@
     try {
       await app().pcCoverUse(h.game.id, key);
       refreshLibrary();
-      show('main', mainHtml(h));
+      showMain('gm-cover');
       say('Capa trocada.');
     } catch (e) {
       console.warn('[fork:console-game-menu] usar capa:', e && e.message);
@@ -181,57 +261,59 @@
   let coverPicker = null;
   function setCoverPicker(fn) { coverPicker = typeof fn === 'function' ? fn : null; }
   function openCoverPicker(game, kind) {
-    // o picker desenha dentro do painel do menu (view 'picker'); B volta às opções; setAction recebe X e Y
+    // o picker desenha dentro do painel (view 'picker'); B volta às opções; setAction recebe X e Y
     if (coverPicker) {
-      const r = coverPicker(game, kind, { done: (msg) => { refreshLibrary(); say(msg || 'Capa trocada.'); }, say,
-        show: html => show('picker', html), panel: () => m && m.el.querySelector('.fkgm-panel'), engine: m && m.h.engine,
-        setAction: fn => { if (m) m.pickerAction = typeof fn === 'function' ? fn : null; }, keys: KEYS, back: () => m && show('main', mainHtml(m.h)) });
+      const r = coverPicker(game, kind, { done: (text) => { refreshLibrary(); say(text || 'Capa trocada.'); }, say,
+        show: (html, pairs) => show('picker', `<div class="fkgm-view">${html}</div>${pairs ? foot(pairs) : ''}`), foot, panel: () => m && m.el.querySelector('.fkgm-panel'), engine: m && m.h.engine,
+        setAction: fn => { if (m) m.pickerAction = typeof fn === 'function' ? fn : null; }, back: () => m && showMain() });
       if (r !== false) return r;
     }
     return kind === 'own' ? ownCover() : searchCovers();
   }
 
-  function typeKey(k) {
-    const inp = m && m.el.querySelector('[data-gm-input]');
-    if (!inp) return;
-    if (k === 'SAVE') return saveName(inp.value);
-    if (k === 'RESET') return saveName('');
-    if (k === 'BACK') inp.value = inp.value.slice(0, -1);
-    else if (k === 'CLEAR') inp.value = '';
-    else if (inp.value.length < 120) inp.value += k;
-    return null;
+  function openRename() {
+    const g = m.h.game;
+    show('rename', renameHtml(m.h));
+    const box = m.el.querySelector('[data-osk]');
+    if (box) m.osk = root.FORK_CONSOLE_OSK.mount(box, { value: g.title, suggestion: renameSuggestion(g), placeholder: g.fileTitle || '', onSubmit: v => saveName(v) });
+  }
+
+  function onRow(b) {
+    const a = b.getAttribute('data-gm-act');
+    const acts = actionsFor(m.h.game, has());
+    if (a === 'status') openStatus(b);
+    else if (a === 'rename') openRename();
+    else if (a === 'cover') {
+      // com uma escolha só, vai direto; com as duas, abre o submenu
+      if (acts.includes('cover-search') && acts.includes('cover-own')) show('cover', coverMenuHtml(m.h));
+      else openCoverPicker(m.h.game, acts.includes('cover-search') ? 'search' : 'own');
+    }
+    else if (a === 'cover-search') openCoverPicker(m.h.game, 'search');
+    else if (a === 'cover-own') openCoverPicker(m.h.game, 'own');
+    else if (a === 'icon-search') openCoverPicker(m.h.game, 'icon');
+    else if (a === 'hero-search') openCoverPicker(m.h.game, 'hero');
   }
 
   function wire() {
     const p = m.el.querySelector('.fkgm-panel');
-    p.querySelectorAll('[data-gm-st]').forEach(b => b.addEventListener('click', () => setStatus(b.getAttribute('data-gm-st'))));
-    p.querySelectorAll('[data-gm-act]').forEach(b => b.addEventListener('click', () => {
-      const a = b.getAttribute('data-gm-act');
-      if (a === 'rename') show('rename', renameHtml(m.h));
-      else if (a === 'cover-search') openCoverPicker(m.h.game, 'search');
-      else if (a === 'cover-own') openCoverPicker(m.h.game, 'own');
-      else if (a === 'icon-search') openCoverPicker(m.h.game, 'icon');
-      else if (a === 'hero-search') openCoverPicker(m.h.game, 'hero');
-    }));
-    p.querySelectorAll('[data-gm-key]').forEach(b => b.addEventListener('click', () => typeKey(b.getAttribute('data-gm-key'))));
+    p.querySelectorAll('[data-gm-act]').forEach(b => b.addEventListener('click', () => onRow(b)));
     p.querySelectorAll('[data-gm-cover]').forEach(b => b.addEventListener('click', () => useCover(b.getAttribute('data-gm-cover'))));
-    const form = p.querySelector('[data-gm-input]');
-    if (form) form.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveName(form.value); } });
   }
 
+  const BACK_FOCUS = { rename: 'gm-rename', cover: 'gm-cover', covers: 'gm-cover' };
   function onAction(act) {
     if (!m) return false;
     if (act === 'back') {
-      if (m.view !== 'main') { m.pickerAction = null; show('main', mainHtml(m.h)); return true; }
+      if (m.view !== 'main') { m.pickerAction = null; showMain(BACK_FOCUS[m.view]); return true; }
       close(); return true;
     }
     if (m.view === 'picker' && m.pickerAction && m.pickerAction(act)) return true;
-    if (m.view === 'rename' && (act === 'x' || act === 'y')) { typeKey(act === 'x' ? 'BACK' : ' '); return true; }
-    if (act === 'lb' || act === 'rb' || act === 'lt' || act === 'rt' || act === 'x' || act === 'y' || act === 'view') return true;
+    if (m.view === 'rename' && m.osk && m.osk.onAction(act)) return true;
+    if (act === 'lb' || act === 'rb' || act === 'lt' || act === 'rt' || act === 'x' || act === 'y' || act === 'view' || act === 'menu') return true;
     return false;
   }
 
-  // h: { game, ctx, engine, mountEl, onRenamed }
+  // h: { game, ctx, engine, mountEl, plat, onRenamed, onStatus }
   function open(h) {
     if (!h || !h.game || !h.engine || !h.mountEl) return false;
     if (m) close(true);
@@ -240,14 +322,14 @@
     el.className = 'fkgm';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', 'Opções do jogo');
+    el.setAttribute('aria-labelledby', 'fkgm-name');
     el.setAttribute('data-fx-hints', 'back:Fechar');
-    el.innerHTML = '<div class="fkgm-backdrop" data-gm-close></div><div class="fkgm-panel"></div>';
+    el.innerHTML = '<div class="fkgm-backdrop" data-gm-close></div><aside class="fkgm-panel" aria-label="Opções do jogo"></aside>';
     m = { el, h, opener: h.engine.focused(), view: 'main' };
     el.querySelector('[data-gm-close]').addEventListener('click', () => close());
     h.mountEl.appendChild(el);
     h.engine.pushLayer(el, onAction, 'game-menu');
-    show('main', mainHtml(h));
+    showMain();
     if (h.ctx.playSfx) h.ctx.playSfx('open');
     return true;
   }
@@ -256,6 +338,7 @@
     if (!m) return;
     const cur = m;
     m = null;
+    if (root.FORK_CONSOLE_STATUS_MENU && root.FORK_CONSOLE_STATUS_MENU.isOpen()) root.FORK_CONSOLE_STATUS_MENU.close(true);
     cur.h.engine.popLayer(cur.el);
     cur.el.remove();
     if (cur.opener && cur.opener.isConnected) cur.h.engine.focus(cur.opener, 'restore');
@@ -263,16 +346,24 @@
   }
 
   // o botão Opções do cabeçalho do perfil (console-game.js só o posiciona)
-  const buttonHtml = (icon = (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS.tag) || '') => `<button type="button" class="fkc-btn" data-gmenu aria-label="Opções do jogo" data-fx data-fx-group="game-actions" data-fx-id="game-menu-hdr" data-fx-hints="ok:Opções do jogo;lbrb:Trocar de aba;back:Fechar">${icon || ''}<span>Opções</span></button>`;
+  const buttonHtml = (ic = (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS.tag) || '') => `<button type="button" class="fkc-btn" data-gmenu aria-label="Opções do jogo" aria-haspopup="dialog" data-fx data-fx-group="game-actions" data-fx-id="game-menu-hdr" data-fx-hints="ok:Opções do jogo;lbrb:Trocar de aba;back:Fechar">${ic || ''}<span>Opções</span></button>`;
   // ligações do perfil do jogo (console-game.js), aqui para o perfil ficar dentro do orçamento de tamanho:
-  // openFor abre o menu sobre o perfil aberto (st = { game, ctx, engine, el }) e mantém o título em dia ao renomear;
-  // profileClosed redesenha a grade por baixo quando o perfil fecha depois de uma arte nova (CONSOLE-AJUSTES 4)
+  // openFor abre o painel sobre o perfil aberto (st = { game, ctx, engine, el, shelf }), mantém o título em dia ao
+  // renomear e o botão Status do topo em dia ao trocar o status; profileClosed redesenha a grade por baixo quando o
+  // perfil fecha depois de uma arte nova (CONSOLE-AJUSTES 4)
   function openFor(st) {
     if (!st || !st.game || !st.game.id) return false;
-    return open({ game: st.game, ctx: st.ctx, engine: st.engine, mountEl: st.el, onRenamed: t => { const h = st.el.querySelector('#fkg-title'); if (h) h.textContent = t; } });
+    const sh = st.shelf;
+    return open({ game: st.game, ctx: st.ctx, engine: st.engine, mountEl: st.el, plat: (sh && (sh.name || sh.title || sh.id)) || '',
+      onRenamed: t => { const h = st.el.querySelector('#fkg-title'); if (h) h.textContent = t; },
+      onStatus: v => {
+        const b = st.el.querySelector('[data-gstatus]');
+        const sm = root.FORK_CONSOLE_STATUS_MENU, S = root.FORK_GAME_STATUS;
+        if (b && sm && S) { b.innerHTML = sm.buttonInner(v); b.setAttribute('aria-label', 'Status do jogo: ' + S.label(v)); }
+      } });
   }
   function profileClosed() { if (root.FORK_CONSOLE && root.FORK_CONSOLE.refreshIfDirty) root.FORK_CONSOLE.refreshIfDirty(); }
-  const api = { buttonHtml, open, openFor, profileClosed, close, actionsFor, statusOf, STATUS, openCoverPicker, setCoverPicker, isOpen: () => !!m };
+  const api = { buttonHtml, open, openFor, profileClosed, close, actionsFor, statusOf, openCoverPicker, setCoverPicker, isOpen: () => !!m };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_GAME_MENU = api;
 })(typeof window !== 'undefined' ? window : globalThis);

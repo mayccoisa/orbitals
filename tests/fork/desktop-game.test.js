@@ -158,7 +158,7 @@ test('menu "…": as ações da modal antiga, só as que valem para o jogo (D7)'
   assert.deepEqual(rom.map(a => a.id), ['rename', 'cover', 'emu', 'studio']);
   assert.equal(rom[2].label, 'Abrir PCSX2');
   assert.deepEqual(M.actionsFor({ kind: 'rom', file: 'x.iso' }, { hasEmulator: false }, {}).map(a => a.id), ['rename', 'cover'], 'sem a ponte, sem a ação');
-  assert.deepEqual(M.STATUS.map(x => x[0]), ['', 'playing', 'finished', 'abandoned']);
+  assert.deepEqual(M.STATUS.map(x => x[0]), ['', 'Not Played', 'Plan to Play', 'Playing', 'On Hold', 'Played', 'Beaten', 'Completed', 'Abandoned'], 'os 8 status do Playnite, em inglês');
   const src = read('renderer/fork/desktop/desktop-game-menu.js');
   assert.match(src, /FORK_MODAL\.closeAll\(\); \/\/ camadas fora antes do upstream/, 'Art Studio fecha as camadas antes das Configurações');
   assert.doesNotMatch(src, /addEventListener\(['"]key(down|up)/);

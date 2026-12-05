@@ -66,8 +66,10 @@ function defaults() {
 // ui, or one system) or an array (favorites, romDirs), a saved value of another shape ("ui": null, a hand-edited string)
 // is dropped for the default: the app reads cfg.ui.x everywhere and would crash on startup.
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
-// (beta.12) Details' Status per game (cfg.games[id].status): the words the shelf can sort and filter by later
-const GAME_STATUS = ['playing', 'finished', 'notstarted', 'abandoned'];
+// Status por jogo (cfg.games[id].status): os 8 valores do Playnite e da web, em inglês (renderer/fork/theme/game-status.js).
+// Valores antigos (playing, finished, abandoned) migram na normalização ao carregar.
+const STATUS = require('../renderer/fork/theme/game-status.js');
+const GAME_STATUS = STATUS.VALUES;
 function merge(base, saved) {
   if (!isObj(saved)) return saved === undefined ? base : saved;
   const out = Array.isArray(base) ? [] : { ...base };
@@ -213,7 +215,7 @@ function sanitize(cfg) {
   // per-game emulator overrides: plain paths only, a sane number of them
   // (beta.5: title = the name the player gave it) (beta.12: status = Details' Status, one of GAME_STATUS)
   // (beta.14: trailer = Details' Change trailer: 'ss', 'none' or 'yt:<YouTube id>')
-  const games = {}; if (isObj(cfg.games)) for (const [id, v] of Object.entries(cfg.games).slice(0, 5000)) { if (typeof id !== 'string' || id.length > 2048 || !isObj(v)) continue; const e = typeof v.emulator === 'string' ? v.emulator.trim().slice(0, 1024) : '', t = typeof v.title === 'string' ? v.title.replace(/\s+/g, ' ').trim().slice(0, 120) : '', st = GAME_STATUS.includes(v.status) ? v.status : '', tr = typeof v.trailer === 'string' && /^(ss|none|yt:[\w-]{6,20})$/.test(v.trailer) ? v.trailer : ''; if (e || t || st || tr) games[id] = { ...(e ? { emulator: e } : {}), ...(t ? { title: t } : {}), ...(st ? { status: st } : {}), ...(tr ? { trailer: tr } : {}) }; }
+  const games = {}; if (isObj(cfg.games)) for (const [id, v] of Object.entries(cfg.games).slice(0, 5000)) { if (typeof id !== 'string' || id.length > 2048 || !isObj(v)) continue; const e = typeof v.emulator === 'string' ? v.emulator.trim().slice(0, 1024) : '', t = typeof v.title === 'string' ? v.title.replace(/\s+/g, ' ').trim().slice(0, 120) : '', st = STATUS.normalize(v.status), tr = typeof v.trailer === 'string' && /^(ss|none|yt:[\w-]{6,20})$/.test(v.trailer) ? v.trailer : ''; if (e || t || st || tr) games[id] = { ...(e ? { emulator: e } : {}), ...(t ? { title: t } : {}), ...(st ? { status: st } : {}), ...(tr ? { trailer: tr } : {}) }; }
   cfg.games = games;
   // (beta.7) your collections (shelves of your own): [{ id, name, ids: [game ids] }], a sane number and size
   ui.lastSeenVersion = typeof ui.lastSeenVersion === 'string' ? ui.lastSeenVersion.slice(0, 40) : '';
@@ -227,7 +229,7 @@ function sanitize(cfg) {
   ui.collections = (Array.isArray(ui.collections) ? ui.collections : []).filter(c => isObj(c) && typeof c.id === 'string' && c.id && typeof c.name === 'string').slice(0, 50)
     .map(c => ({ id: c.id.slice(0, 40), name: c.name.replace(/\s+/g, ' ').trim().slice(0, 40) || 'Collection', ids: [...new Set((Array.isArray(c.ids) ? c.ids : []).filter(x => typeof x === 'string' && x && x.length <= 1024))].slice(0, 5000),
       // (beta.14) a shelf that fills itself (Settings → My shelves → Fill it automatically; app.js autoRuleGames): { kind, value }
-      ...(isObj(c.rule) && ['genre', 'status', 'never', 'console'].includes(c.rule.kind) ? { rule: { kind: c.rule.kind, value: c.rule.kind === 'never' ? '' : String(typeof c.rule.value === 'string' || typeof c.rule.value === 'number' ? c.rule.value : '').slice(0, 80) } } : {}) }));
+      ...(isObj(c.rule) && ['genre', 'status', 'never', 'console'].includes(c.rule.kind) ? { rule: { kind: c.rule.kind, value: c.rule.kind === 'never' ? '' : c.rule.kind === 'status' ? STATUS.normalize(String(c.rule.value || '')) : String(typeof c.rule.value === 'string' || typeof c.rule.value === 'number' ? c.rule.value : '').slice(0, 80) } } : {}) }));
   // (beta.14) + Add to…: games shown on another shelf as well as their own, { "<shelf id>": ["<game id>", ...] }. Shelf ids
   // as main's (short, lower case), game ids plain strings, up to 100 shelves of 2000 games; an empty list is dropped
   { const a = isObj(ui.shelfAdds) ? ui.shelfAdds : {}, out = {};

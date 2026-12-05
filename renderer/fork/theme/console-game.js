@@ -261,7 +261,7 @@
     btn.classList.toggle('sel', fav);
     btn.setAttribute('aria-pressed', fav ? 'true' : 'false');
     btn.setAttribute('data-fx-hints', `ok:${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'};lbrb:Trocar de aba;back:Fechar`);
-    const sp = btn.querySelector('span');
+    const sp = btn.querySelector(':scope > span:last-child');
     if (sp) sp.textContent = fav ? 'Favorito' : 'Favoritar';
   }
 
@@ -280,13 +280,11 @@
     const fav = isFavorite(g);
     const logo = platLogoOf(st.shelf, st.game);
     const metaParts = [
-      platName(st.shelf) ? `<span class="fkg-meta-part">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc(platName(st.shelf))}</span>` : '',
-      (g.info || {}).dev ? `<span class="fkg-meta-part">${esc((g.info || {}).dev)}</span>` : '',
-      (g.info || {}).year ? `<span class="fkg-meta-part">${ico('calendar')}${esc((g.info || {}).year)}</span>` : ''
+      platName(st.shelf) ? `<span class="fkg-meta-part">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc(platName(st.shelf))}</span>` : '' // só a biblioteca: desenvolvedora e ano ficam na Ficha
     ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
     const tabs = TABS.map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}" data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;y:Favoritar;x:Opções;back:Fechar">${ico(t.icon)}<span>${t.label}</span></button>`).join('');
     return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
-      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts" style="display:flex;align-items:center;gap:10px;flex-shrink:0"><button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'};lbrb:Trocar de aba;back:Fechar">${ico('star')}<span>${fav ? 'Favorito' : 'Favoritar'}</span></button>${gmenu() ? gmenu().buttonHtml() : ''}<button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:Jogar;y:Favoritar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button></div></header>
+      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts">${statusBtnHtml()}<button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'};lbrb:Trocar de aba;back:Fechar">${gl('y')}${ico('star')}<span>${fav ? 'Favorito' : 'Favoritar'}</span></button>${gmenu() ? gmenu().buttonHtml(gl('x') + (root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ico('tag'))) : ''}<button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:Jogar;y:Favoritar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button></div></header>
       <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="Seções do jogo">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="lb">LB</span>'}${tabs}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="rb">RB</span>'}</nav></div>
       <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
     </div>`;
@@ -559,6 +557,18 @@
   // X ou o botão Opções: status, nome e capa (console-game-menu.js, CONSOLE-AJUSTES-PLAN ajuste 1)
   const gmenu = () => root.FORK_CONSOLE_GAME_MENU || null;
   const openMenu = () => gmenu() && gmenu().openFor(st);
+  const smenu = () => root.FORK_CONSOLE_STATUS_MENU || null;
+  const gl = b => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? `<span class="fkg-btn-g" aria-hidden="true">${root.FORK_CONSOLE.glyph(b)}</span>` : '';
+  function statusBtnHtml() {
+    if (!smenu() || !root.FORK_GAME_STATUS) return '';
+    const v = smenu().statusOf(st ? st.ctx : null, st ? st.game.id : '');
+    return `<span class="fksm-anchor"><button type="button" class="fkc-btn fkg-status" data-gstatus aria-haspopup="menu" aria-label="Status do jogo: ${esc(root.FORK_GAME_STATUS.label(v))}" data-fx data-fx-group="game-actions" data-fx-id="game-status-hdr" data-fx-hints="ok:Mudar status">${smenu().buttonInner(v)}</button></span>`;
+  }
+  function openStatus() {
+    if (!st || !smenu()) return;
+    const btn = st.el.querySelector('[data-gstatus]'); if (!btn) return;
+    smenu().open({ anchor: btn.parentElement, game: st.game, ctx: st.ctx, engine: st.engine, opener: btn, onChange: v => { const b = st && st.el.querySelector('[data-gstatus]'); if (b) { b.innerHTML = smenu().buttonInner(v); b.setAttribute('aria-label', 'Status do jogo: ' + root.FORK_GAME_STATUS.label(v)); } } });
+  }
 
   function play() {
     if (!st) return;
@@ -592,7 +602,8 @@
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-labelledby', 'fkg-title');
-    el.setAttribute('data-fx-hints', 'lbrb:Trocar de aba;back:Fechar');
+    el.setAttribute('data-fx-hints', 'x:Opções;y:Favoritar;lbrb:Trocar de aba;back:Fechar');
+    el.setAttribute('data-fx-hints-order', 'ok,x,y,lbrb,back');
     st = { game, shelf, ctx, engine, el, mountEl, tab: 'overview', cache: new Map(), opener: engine.focused(), offFocus: null };
     if (typeof engine.onChange === 'function') {
       st.offFocus = engine.onChange(() => {
@@ -611,6 +622,7 @@
       if (e.target && e.target.closest && e.target.closest('[data-play]')) play();
       else if (e.target && e.target.closest && e.target.closest('[data-fav]')) toggleFav();
       else if (e.target && e.target.closest && e.target.closest('[data-gmenu]')) openMenu();
+      else if (e.target && e.target.closest && e.target.closest('[data-gstatus]')) openStatus();
     });
     el.querySelectorAll('[data-gtab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-gtab'))));
     mountEl.appendChild(el);

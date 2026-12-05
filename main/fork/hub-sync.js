@@ -43,19 +43,8 @@ const SOURCE_LABELS = {
   custom: 'PC'
 };
 
-const STATUS_LABELS = {
-  playing: 'Jogando',
-  completed: 'Zerado',
-  beaten: 'Zerado',
-  mastered: 'Platinado',
-  '100%': 'Platinado',
-  backlog: 'Na fila',
-  plan: 'Na fila',
-  planned: 'Na fila',
-  dropped: 'Abandonado',
-  shelved: 'Pausado',
-  paused: 'Pausado'
-};
+// Status vai ao Worker em inglês (os nomes que a web aceita em statusConhecido), com a mesma normalização do app.
+const GAME_STATUS = require('../../renderer/fork/theme/game-status.js');
 
 function readJsonSafe(filePath, fallback) {
   try {
@@ -783,8 +772,9 @@ function createHubSyncManager({
           ? g.developers
           : (g.developer ? [String(g.developer).trim()].filter(Boolean) : []);
 
-        const rawStatus = String(statusMap[g.id] || g.status || '').trim();
-        const status = STATUS_LABELS[rawStatus.toLowerCase()] || rawStatus || null;
+        // fonte única: cfg.games[id].status (IPC game:status); ui.gameStatus e g.status (importação) ficam de reserva
+        const own = cfg.games && cfg.games[g.id] && cfg.games[g.id].status;
+        const status = GAME_STATUS.normalize(own || statusMap[g.id] || g.status || '') || null;
 
         const histEntry = history[g.id] || {};
         const histSecs = Math.round(Number(histEntry.seconds || histEntry.playtimeSec || (histEntry.ms ? histEntry.ms / 1000 : 0) || 0));

@@ -2149,7 +2149,7 @@ handle('game:rename', ({ systemId, file, id, title }) => {
 // own emulator and name, so the shelf can sort and filter by it later). '' clears it.
 handle('game:status', ({ id, status }) => {
   const key = String(id == null ? '' : id).slice(0, 2048); if (!key) throw new Error('No game.');
-  const s = config.GAME_STATUS.includes(status) ? status : '';
+  const s = require('./renderer/fork/theme/game-status.js').normalize(status);
   const games = { ...(cfg.games || {}) }, cur = { ...(games[key] || {}) };
   if (s) cur.status = s; else delete cur.status;
   if (Object.keys(cur).length) games[key] = cur; else delete games[key];

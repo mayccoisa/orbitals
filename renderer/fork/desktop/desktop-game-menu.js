@@ -4,7 +4,7 @@
 // Nenhuma ação nova e nenhum IPC novo. O menu e a janela de renomear são camadas do FORK_MODAL (modal-input-isolation):
 // fecham por _fkClose, B fecha só a de cima, e o menu fecha antes de chamar o upstream (Configurações).
 (function (root) {
-  const STATUS = [['', 'Não iniciado'], ['playing', 'Jogando'], ['finished', 'Zerado'], ['abandoned', 'Pausado']];
+  const STATUS = [['', 'Sem status'], ['Not Played', 'Não joguei'], ['Plan to Play', 'Na fila'], ['Playing', 'Jogando'], ['On Hold', 'Em espera'], ['Played', 'Jogado'], ['Beaten', 'Zerado'], ['Completed', '100%'], ['Abandoned', 'Abandonado']];
   const app = () => root.boxshelf || {};
   const bridge = () => root.BS_FORK_BRIDGE || null;
 

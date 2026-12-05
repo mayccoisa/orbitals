@@ -293,8 +293,8 @@ function autoBuilt(U,ctx){const a=autoOpts(),out=[],st=autoStatus(),add=sh=>{if(
   for(const [k,name,sub] of AUTO_SHELVES){if(a[k]!==true)continue;let its=[];
     if(k==="recent")its=U.filter(g=>cnt(g)&&last(g)).sort((x,y)=>last(y)-last(x)).slice(0,30);
     else if(k==="most")its=U.filter(g=>ms(g)>0).sort((x,y)=>ms(y)-ms(x)||cnt(y)-cnt(x)).slice(0,30);
-    else if(k==="playing")its=U.filter(g=>st(g)==="playing").sort((x,y)=>last(y)-last(x)||autoCmp(x,y));
-    else if(k==="finished")its=U.filter(g=>st(g)==="finished").sort(autoCmp);
+    else if(k==="playing")its=U.filter(g=>st(g)==="Playing").sort((x,y)=>last(y)-last(x)||autoCmp(x,y));
+    else if(k==="finished")its=U.filter(g=>st(g)==="Beaten"||st(g)==="Completed").sort(autoCmp);
     else if(k==="never")its=U.filter(g=>!cnt(g)).sort(autoCmp).slice(0,60);
     add(autoShelf("auto-"+k,name,sub,its,ctx))}
   // By genre: a shelf for each genre with 4 games or more, the 8 biggest, each A to Z (up to 100)
@@ -4989,7 +4989,7 @@ async function chooseGameEmu(g){if(!g||g.kind!=="rom"||!api.gameEmulator)return;
    art, rename, My shelves, hide, the launch command). The panel's own elements (their ids) are moved into place, so
    fillDetails, the previews and every button work as before. The Thor keeps its own Details. */
 const DV_SECS=[["overview","Overview"],["ach","Achievements"],["media","Media"],["copy","Your copy"]];
-const DV_STATUS=[["notstarted","Not started"],["playing","Playing"],["finished","Finished"],["abandoned","Abandoned"]];
+const DV_STATUS=[["notstarted","Not started"],["Not Played","Not played"],["Plan to Play","Plan to play"],["Playing","Playing"],["On Hold","On hold"],["Played","Played"],["Beaten","Beaten"],["Completed","Completed"],["Abandoned","Abandoned"]];
 const DV_ICO={heart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
   trophy:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M10.5 14h3v3h-3zM8.5 20h7"/></svg>'};
 const dv={secs:{},nav:null,cur:"overview",back:null,poster:null,obj:{},crow:{},gid:"",fg:"",achF:"all",es:new Map(),st:null,achChip:null};

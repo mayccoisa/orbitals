@@ -193,6 +193,9 @@
       if (focused) add(focused.getAttribute('data-fx-hints'));
       const t = top();
       if (t && t.el && t.el.getAttribute) add(t.el.getAttribute('data-fx-hints'));
+      // camada que fixa a ordem do rodapé (data-fx-hints-order="ok,x,y,lbrb,back"): botões fora da lista vêm depois
+      const order = t && t.el && t.el.getAttribute && t.el.getAttribute('data-fx-hints-order');
+      if (order) { const o = order.split(','), rank = b => { const i = o.indexOf(b); return i < 0 ? o.length : i; }; hints.sort((a, b) => rank(a.btn) - rank(b.btn)); }
       return { screen, group: groupOf(focused), focusedId: focused && focused.getAttribute('data-fx-id'), hints };
     }
 

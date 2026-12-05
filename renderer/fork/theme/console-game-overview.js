@@ -131,22 +131,23 @@
     const g = owner.game, info = gameInfo(g, owner.shelf), api = (root.boxshelf || {}).fork;
     const initialMedia = buildPreviewMedia(g, []);
     const poster = (initialMedia[0] && initialMedia[0].url) || heroOf(owner.ctx, g);
-    const platLogo = platLogoOf(owner.shelf, g);
-    const factVal = (label, value) => {
-      if (label === 'Plataforma' && platLogo) return `<img class="fkc-plat-inline" src="${esc(platLogo)}" alt="">${esc(value)}`;
-      if (label === 'Lançamento') return `${ico('calendar')}${esc(value)}`;
-      if (label === 'Avaliação' || label === 'Metacritic') return `${ico('star')}${esc(value)}`;
-      return esc(value);
-    };
-    const facts = info.facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${factVal(label, value)}</dd></div>`).join('');
+    const g0 = g.info || {};
+    const rc = root.FORK_RECOMP ? root.FORK_RECOMP.facts(g) : null;
+    // Ficha: só o que não aparece em outro lugar da tela (plataforma fica abaixo do título, status no botão do topo)
+    const sheet = [['Desenvolvedora', g0.dev], ['Distribuidora', g0.pub], ['Lançamento', longDate(g0.release, g0.year)], ['Gêneros', info.genres.join(', ')]]
+      .concat(rc ? rc.facts : []).filter(x => x[1]);
+    const sheetHtml = sheet.length ? `<section class="fkg-sheet" aria-label="Ficha"><h2 class="fkg-card-title">Ficha</h2><dl>${sheet.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>` : '';
     // [FORK] CONSOLE-AJUSTES 4: jogo de PC usa só capa de verdade; o ícone do .exe nunca vira capa
     const cover = g.kind === 'steam' ? ((g.art && !g.art.madeFromIcon && g.art.front) || '') : (owner.ctx.getCoverUrl ? owner.ctx.getCoverUrl(g) : '');
     // [FORK] CONSOLE-AJUSTES-PLAN 4: capa padrão por baixo da capa e da imagem; se faltar ou quebrar, ela aparece
     const defCover = root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : '';
+    const card = (label, value, key) => `<div class="fkg-stat-card"${key ? ` data-stat="${key}"` : ''}><span class="fkg-stat-label">${esc(label)}</span><span class="fkg-stat-value">${esc(value)}</span></div>`;
+    // Visão geral (rascunho orbitals-opcoes, tela 6): capa e Jogar | hero, trailer e números | Descrição e Ficha
     const summary = `<section class="fkg-editorial" aria-label="Sobre o jogo">
-      <aside class="fkg-cover-panel"><span class="fkg-cover-art fkg-cover-box">${defCover}${cover ? `<img src="${esc(cover)}" alt="Capa de ${esc(g.title)}" onerror="this.remove()">` : ''}</span><button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button>${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}<section class="fkg-journey" aria-label="Seu progresso"><div class="fkg-stats" data-journey><p class="fkg-muted fkg-stat-loading">Carregando seu progresso…</p></div></section>${facts ? `<dl class="fkg-facts" aria-label="Ficha técnica">${facts}</dl>` : ''}</aside>
-      <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-stage"><div class="fkg-media-image">${defCover || '<span>Prévia do jogo</span>'}${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo" onerror="this.remove()">` : ''}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Assistir trailer</span></button><button type="button" class="fkc-btn" data-expand-shot hidden data-fx data-fx-group="game-panel" data-fx-id="game-expand-shot" data-fx-hints="ok:Ver print em tela cheia;lbrb:Trocar de aba;back:Fechar">${ico('camera')}<span>Ver prints</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div></div><div class="fkg-preview-shots"></div></section>
-      <article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:Ler descrição;lbrb:Trocar de aba;back:Fechar"><h2 class="fkg-section-title">Descrição</h2><p class="fkg-desc">${info.description ? esc(info.description) : 'A descrição deste jogo ainda não está disponível na biblioteca.'}</p>${info.genres.length ? `<div class="fkg-tags" aria-label="Gêneros">${info.genres.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${info.tags.length ? `<div class="fkg-tags" aria-label="Tags">${info.tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</article>
+      <aside class="fkg-cover-panel"><span class="fkg-cover-art fkg-cover-box">${defCover}${cover ? `<img src="${esc(cover)}" alt="Capa de ${esc(g.title)}" onerror="this.remove()">` : ''}</span><button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;x:Opções;y:Favoritar;lbrb:Trocar de aba;back:Fechar">${glyphOf('ok')}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Jogar</span></button>${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}</aside>
+      <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-stage"><div class="fkg-media-image">${defCover || '<span>Prévia do jogo</span>'}${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo" onerror="this.remove()">` : ''}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg><span>Assistir trailer</span></button><button type="button" class="fkc-btn" data-expand-shot hidden data-fx data-fx-group="game-panel" data-fx-id="game-expand-shot" data-fx-hints="ok:Ver print em tela cheia;lbrb:Trocar de aba;back:Fechar">${ico('camera')}<span>Ver prints</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div></div>
+        <div class="fkg-stat-cards" data-journey aria-label="Seu progresso">${card('Tempo de jogo', '…', 'time')}${card('Última sessão', '…', 'last')}${(g.added || g.addedAt) ? card('Adicionado', relDay(g.added || g.addedAt), 'added') : ''}</div></section>
+      <aside class="fkg-side"><article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:Ler descrição;lbrb:Trocar de aba;back:Fechar"><h2 class="fkg-card-title">Descrição</h2><p class="fkg-desc">${info.description ? esc(info.description) : 'A descrição deste jogo ainda não está disponível na biblioteca.'}</p></article>${sheetHtml}</aside>
     </section>`;
     setPanel('overview', summary, owner);
     if (root.FORK_RECOMP) root.FORK_RECOMP.wire(owner.el); // the "Atualizar" button of a recomp
@@ -156,11 +157,8 @@
       if (!isCurrent() || owner.tab !== 'overview') return;
       owner.previewMedia = mediaList;
       owner.previewIdx = 0;
-      const preview = owner.el.querySelector('.fkg-preview-shots');
       const expandBtn = owner.el.querySelector('[data-expand-shot]');
-      if (!preview) return;
       if (!mediaList.length) {
-        preview.innerHTML = '';
         if (expandBtn) expandBtn.hidden = true;
         return;
       }
@@ -170,21 +168,6 @@
         const lbl = expandBtn.querySelector('span');
         if (lbl) lbl.textContent = mediaList.length > 1 ? `Ver prints (${mediaList.length})` : 'Ampliar print';
       }
-      const strip = mediaList.slice(0, 4);
-      preview.innerHTML = strip.map((m, i) => `
-        <button type="button" class="fkg-preview-thumb${i === 0 ? ' sel' : ''}" data-pshot="${i}" data-fx data-fx-group="game-panel" data-fx-id="pshot-${i}" data-fx-hints="ok:Ampliar captura;lbrb:Trocar de aba;back:Fechar" aria-label="Captura ${i + 1} de ${mediaList.length}">
-          <img src="${esc(m.thumbUrl || m.url)}" alt="Captura ${i + 1}" loading="lazy" decoding="async">
-          ${i === 3 && mediaList.length > 4 ? `<span class="fkg-preview-more">+${mediaList.length - 3}</span>` : ''}
-        </button>`).join('');
-      preview.querySelectorAll('[data-pshot]').forEach(btn => {
-        const idx = Number(btn.getAttribute('data-pshot')) || 0;
-        btn.addEventListener('mouseenter', () => selectPreviewIndex(owner, idx, esc, stopVideo));
-        btn.addEventListener('focus', () => selectPreviewIndex(owner, idx, esc, stopVideo));
-        btn.addEventListener('click', () => {
-          selectPreviewIndex(owner, idx, esc, stopVideo);
-          if (openLightbox) openLightbox(owner.previewMedia, idx);
-        });
-      });
     }
 
     paintPreviewStrip(initialMedia);
@@ -213,14 +196,15 @@
       const hasAch = !!(achievements && achievements.total);
       const ach = hasAch ? `${achievements.earned || 0} de ${achievements.total}` : 'Sem conquistas nesta fonte';
       const count = (captures && (captures.totalFiltered || (Array.isArray(captures.items) ? captures.items.length : 0))) || 0;
-      owner.el.querySelector('[data-journey]').innerHTML =
-        `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('clock')}<span>Tempo de jogo</span></span><span class="fkg-big">${esc(fmtDuration(total))}</span></div>` +
-        `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('calendar')}<span>Última sessão</span></span><span class="fkg-value">${esc(fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0))}</span></div>` +
-        devicesRow(activity && activity.byDevice, { esc, fmtDuration, ico });
+      const box = owner.el.querySelector('[data-journey]');
+      if (box) box.innerHTML = card('Tempo de jogo', total ? fmtDuration(total) : '0 min', 'time')
+        + card('Última sessão', fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0), 'last')
+        + (hasAch ? card('Conquistas', ach, 'ach') : '')
+        + ((g.added || g.addedAt) ? card('Adicionado', relDay(g.added || g.addedAt), 'added') : '');
       const achTab = owner.el.querySelector('[data-gtab="achievements"]');
       if (achTab) {
         achTab.innerHTML = hasAch
-          ? `${ico('trophy')}<span>Conquistas</span><span class="fkg-tab-summary">${esc(ach)}</span>`
+          ? `${ico('trophy')}<span>Conquistas</span>`
           : `${ico('trophy')}<span>Conquistas</span><span class="fkg-tab-summary fkg-tab-none" title="${esc(ach)}">${ico('none')}</span>`;
         achTab.setAttribute("aria-label", `Conquistas, ${ach}`);
       }
@@ -232,12 +216,21 @@
     });
   }
 
-  // [FORK] DISPOSITIVOS-PLAN D4: one row per device (PC 12 h, ROG Ally X 3 h), only when the game was played on more than one device
-  function devicesRow(devs, { esc, fmtDuration, ico }) {
-    if (!Array.isArray(devs) || devs.length < 2) return '';
-    return devs.map(v => `<div class="fkg-stat-row"><span class="fkg-stat-label">${ico('activity')}<span>${esc(v.name || 'Aparelho')}</span></span><span class="fkg-value">${esc(fmtDuration(v.totalSec || 0))}</span></div>`).join('');
+  const glyphOf = b => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? `<span class="fkg-btn-g" aria-hidden="true">${root.FORK_CONSOLE.glyph(b)}</span>` : '';
+  // data de adição relativa: Hoje, Ontem ou a data por extenso
+  function relDay(ms, now) {
+    const d = new Date(Number(ms) || ms); if (isNaN(d)) return '';
+    const day = x => { const t = new Date(x); t.setHours(0, 0, 0, 0); return t.getTime(); };
+    const diff = Math.round((day(now || Date.now()) - day(d)) / 864e5);
+    if (diff === 0) return 'Hoje';
+    if (diff === 1) return 'Ontem';
+    return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  function longDate(release, year) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(release || '')) return new Date(release + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+    return String(release || year || '').trim();
   }
 
   root.FORK_CONSOLE_GAME_OVERVIEW = { render, buildPreviewMedia, selectPreviewIndex };
-  if (typeof module !== 'undefined' && module.exports) module.exports = { trailerLink, buildPreviewMedia };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { trailerLink, buildPreviewMedia, relDay, longDate };
 })(typeof window !== 'undefined' ? window : globalThis);
