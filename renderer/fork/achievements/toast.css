@@ -63,9 +63,13 @@ body.pos-center{align-items:center}
 @keyframes drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}.tbar i{animation:none}}
 
-/* [FORK] Amigos da Steam (fatia B): avatar redondo no lugar do ícone; à direita, a capa do jogo ou o ícone da Steam. */
-body.friend-notif .pic { border-radius: 50%; overflow: hidden; }
-body.friend-notif .pic img { border-radius: 50%; }
+/* [FORK] Amigos da Steam (fatia B): avatar no lugar do ícone (quadrado de 6px, como no rascunho); à direita, a capa do jogo ou o ícone da Steam. */
+body.friend-notif .pic.friend-ini { font-size: 30px; font-weight: 600; color: #fff; letter-spacing: 0.01em; }
+body.compact.friend-notif .pic.friend-ini { font-size: 20px; }
+.pic.fkf-g1 { background: linear-gradient(135deg, #7b4bd1, #d0568f); } .pic.fkf-g2 { background: linear-gradient(135deg, #2f8f7a, #3a7bd5); }
+.pic.fkf-g3 { background: linear-gradient(135deg, #c97a2b, #b8433a); } .pic.fkf-g4 { background: linear-gradient(135deg, #40506b, #6c87b0); }
+.pic.fkf-g5 { background: linear-gradient(135deg, #2c6e8f, #55b1a0); } .pic.fkf-g6 { background: linear-gradient(135deg, #8f3f6e, #c88a4a); }
+.pic.fkf-g7 { background: linear-gradient(135deg, #4a5a2e, #8aa04a); } .pic.fkf-g8 { background: linear-gradient(135deg, #5a3f8f, #3a5fb8); }
 body.friend-notif .under { display: none; }
 body.friend-notif .tro { display: flex; align-items: center; justify-content: center; flex: none; }
 body.friend-notif .tro .friend-cover { width: 52px; height: 72px; border-radius: 6px; object-fit: cover; display: block; }

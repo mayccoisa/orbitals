@@ -19,7 +19,7 @@ function buildToastPayload(event) {
   // [FORK] Amigos da Steam (fatia B): mesmo overlay e mesma fila dos troféus.
   if (event.type === 'friend') {
     const f = event.friend || {};
-    return { friend: event.kind === 'jogando' ? 'jogando' : 'online', name: f.nome || '', avatar: f.avatar || '', game: (f.jogo && f.jogo.nome) || '', cover: (f.jogo && f.jogo.capa) || '', settings: event.settings };
+    return { friend: event.kind === 'jogando' ? 'jogando' : 'online', id: String(f.steamid || ''), name: f.nome || '', avatar: f.avatar || '', game: (f.jogo && f.jogo.nome) || '', cover: (f.jogo && f.jogo.capa) || '', settings: event.settings };
   }
   if (event.type === 'notification') {
     const it = event.item && typeof event.item === 'object' ? event.item : null;

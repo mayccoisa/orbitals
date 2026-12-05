@@ -54,6 +54,7 @@
     mixer: P('M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'),
     download: P('M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'),
     user: P('M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'),
+    users: P('M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'),
     discord: P('M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z', true)
   };
 
@@ -174,6 +175,13 @@
     Promise.resolve(guideApi.steamFriends({ title: info && info.title, gameId: info && info.gameId }))
       .then(b => { guideFriends = b || { show: false, friends: [] }; if (open && activeTab === 'home' && !subView && guideFriends.show) render(); },
         () => { guideFriends = { show: false, friends: [] }; });
+  }
+  // Iniciais e gradiente iguais aos do painel de amigos (console-friends.js): sem foto, o avatar não vira ícone genérico.
+  function friendInitials(f) {
+    const parts = String((f && f.nome) || '').trim().split(/\s+/).filter(Boolean);
+    let h = 0;
+    for (const c of String((f && f.steamid) || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return { text: ((parts[0] || '?')[0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase(), grad: (h % 8) + 1 };
   }
   function openFriendsPanel() {
     close('resume');
@@ -579,7 +587,7 @@
 
       htmlParts.push(`
         <div class="${cls}" data-idx="${idx}" role="menuitem">
-          ${cfg.thumb ? `<img class="rec-thumb${cfg.thumbSq ? ' rec-thumb-sq' : ''}" src="${esc(cfg.thumb)}" referrerpolicy="no-referrer" alt="">` : (cfg.icon ? `<svg class="g-ico" viewBox="0 0 24 24">${ICON[cfg.icon] || ''}</svg>` : '')}
+          ${cfg.initials ? `<span class="rec-thumb friend-av fkf-g${cfg.initials.grad}" aria-hidden="true">${cfg.thumb ? `<img src="${esc(cfg.thumb)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}${esc(cfg.initials.text)}</span>` : cfg.thumb ? `<img class="rec-thumb${cfg.thumbSq ? ' rec-thumb-sq' : ''}" src="${esc(cfg.thumb)}" referrerpolicy="no-referrer" alt="">` : (cfg.icon ? `<svg class="g-ico" viewBox="0 0 24 24">${ICON[cfg.icon] || ''}</svg>` : '')}
           <div class="g-txt" style="${cfg.style && cfg.style.includes('center-btn') || cfg.style && cfg.style.includes('hero-pill') ? 'flex:initial;text-align:center' : ''}">
             <div class="g-lbl">${esc(cfg.label)}</div>
             ${cfg.sub ? `<div class="g-sub">${esc(cfg.sub)}</div>` : ''}
@@ -1263,11 +1271,11 @@
         if (gf && gf.show && gf.friends.length) {
           htmlParts.push(`<div class="g-sec-label g-sec-split"><span>Amigos jogando</span><span class="g-sec-count">${esc(gf.label)}</span></div>`);
           gf.friends.forEach((f, i) => addRow({
-            id: 'friend-' + i, icon: 'user', thumb: f.avatar || '', label: f.nome, sub: (f.jogo && f.jogo.nome) || 'Jogando',
+            id: 'friend-' + i, icon: 'user', thumb: f.avatar || '', initials: friendInitials(f), label: f.nome, sub: (f.jogo && f.jogo.nome) || 'Jogando',
             badge: f.noSeuJogo ? 'No seu jogo' : '', chevron: false, style: 'boxed friend-row',
             onChoose: openFriendsPanel
           }));
-          addRow({ id: 'friends-all', icon: 'user', label: 'Ver todos os amigos', chevron: true, style: 'boxed', onChoose: openFriendsPanel });
+          addRow({ id: 'friends-all', icon: 'users', label: 'Ver todos os amigos', chevron: true, style: 'boxed', onChoose: openFriendsPanel });
         }
         if (info.ach) {
           loadNextAch();

@@ -160,9 +160,11 @@
 
   function openAccountSettings() {
     close();
-    // Fatia B: direto à página onde se digita a chave da Web API (Fontes de conquistas), como o openAchievements do console-settings.
+    // A chave da Web API se digita em Biblioteca → Downloads Steam → Configurações (steam-downloads-ui.js, campo fkdlApiKey).
     if (root.FORK_MODAL && root.FORK_MODAL.closeAll) root.FORK_MODAL.closeAll();
-    if (root.FORK_HUB && root.FORK_HUB.openSettings) root.FORK_HUB.openSettings({ page: 'achievements', forceUpstream: true });
+    if (root.FORK_CONSOLE && root.FORK_CONSOLE.openDownloads) root.FORK_CONSOLE.openDownloads({ tab: 'config' });
+    else if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.openPage) root.FORK_STEAM_DOWNLOADS.openPage({ tab: 'config' });
+    else if (root.FORK_HUB && root.FORK_HUB.openSettings) root.FORK_HUB.openSettings({ page: 'achievements', forceUpstream: true });
     else if (root.FORK_CONSOLE_SETTINGS && root.FORK_CONSOLE_SETTINGS.open) root.FORK_CONSOLE_SETTINGS.open({ category: 'cloud' });
   }
 

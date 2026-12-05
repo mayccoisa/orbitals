@@ -1,0 +1,10 @@
+{
+  "_como_acrescentar": "Uma versão nova (ex.: 1.25.0): crie como-funciona/1.25.0.json igual a este e ponha as imagens em como-funciona/1.25.0/. A chave de 'topicos' é o título do tópico no CHANGELOG (o negrito antes dos dois pontos; maiúscula não importa). Imagem .webp ou .jpg, largura até 960, até ~120 KB, print do app real. 'legenda' é opcional. Tópico fora da lista fica sem imagem.",
+  "topicos": {
+    "Amigos da Steam no topo": { "imagem": "amigos-no-topo.webp", "legenda": "Quem está jogando primeiro, com a capa do jogo ao lado." },
+    "Amigos jogando no Guia": { "imagem": "amigos-no-guia.webp", "legenda": "Até três amigos no Guia, com quem joga o mesmo jogo à frente." },
+    "Aviso quando um amigo entra": { "imagem": "aviso-de-amigo.webp", "legenda": "O aviso por cima do jogo, com a capa do que o amigo abriu." },
+    "Avisos de amigos em Notificações": { "imagem": "avisos-em-notificacoes.webp", "legenda": "Cada aviso liga e desliga, e dá para restringir aos favoritos." },
+    "Chave da Steam em um passo": { "imagem": "chave-da-steam.webp", "legenda": "Sem a chave, o painel leva direto ao campo da chave em Downloads Steam." }
+  }
+}
