@@ -1317,7 +1317,7 @@ window.FORK_HUB = (() => {
 
   // Teclado no tema Console: Q/E = LB/RB, Z/C = LT/RT, V = View (Perfil), Home/G/F1/H/P = Guia, X e Y = X e Y.
   const CONSOLE_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'ok', ' ': 'ok', Escape: 'back', Backspace: 'back',
-    q: 'lb', e: 'rb', z: 'lt', c: 'rt', v: 'view', h: 'home', g: 'home', p: 'home', Home: 'home', F1: 'home', x: 'x', y: 'y', '/': 'search' };
+    q: 'lb', e: 'rb', z: 'lt', c: 'rt', v: 'view', h: 'home', g: 'home', p: 'home', Home: 'home', F1: 'home', x: 'x', y: 'y', '/': 'search', r: 'rs' };
   function consoleKey(e) {
     if (window.FORK_CONSOLE && window.FORK_CONSOLE.setInputMode) window.FORK_CONSOLE.setInputMode('keyboard');
     const typing = isEditableControl(document.activeElement);
@@ -1423,6 +1423,8 @@ window.FORK_HUB = (() => {
     const B = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
     const ax = gp.axes || [];
     if (cooling) { consoleHeld.dir = ''; return; }
+    // Capas 3D: o analógico direito gira a caixa da frente enquanto está inclinado (só ela; a fileira não se mexe)
+    if (Math.abs(ax[2] || 0) > 0.3 && window.FORK_LIB3D && window.FORK_LIB3D.spin) window.FORK_LIB3D.spin(ax[2] * 6);
     for (const [i, act] of CONSOLE_BTNS) {
       if (B(i) && !wasDown[i]) {
         if (window.FORK_CONSOLE && window.FORK_CONSOLE.setInputMode) window.FORK_CONSOLE.setInputMode('gamepad', gp && gp.id);

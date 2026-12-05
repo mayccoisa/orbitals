@@ -94,8 +94,8 @@
     { id: 'activity', label: 'Atividade', mod: 'activity', icon: ICONS.activity },
     { id: 'saves', label: 'Cofre de saves', mod: null, icon: ICONS.save }
   ];
-  const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', left: '←', right: '→', up: '↑', down: '↓', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View' };
-  const KEY_LABEL = { ok: 'Enter', back: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: 'Z', rt: 'C', view: 'V', menu: 'M', home: 'Alt+G', left: '←', right: '→', up: '↑', down: '↓' };
+  const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', left: '←', right: '→', up: '↑', down: '↓', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View', rs: 'RS' };
+  const KEY_LABEL = { ok: 'Enter', back: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: 'Z', rt: 'C', view: 'V', menu: 'M', rs: 'R', home: 'Alt+G', left: '←', right: '→', up: '↑', down: '↓' };
   const PAD_STYLE_MAP = {
     xbox: {
       face: { ok: ['A', 'a'], back: ['B', 'b'], x: ['X', 'x'], y: ['Y', 'y'] },
@@ -570,6 +570,8 @@
     }
     if (libraryDirty) refreshLibrary();
     // Na Biblioteca, com as Capas 3D ligadas em Configurações, o Y troca a grade pela vista 3D; fora dela, o Y busca
+    // Capas 3D: a tecla R gira a caixa da frente em passos de 90 graus (o analógico direito gira direto, no manager)
+    if (act === 'rs') { if (section === 'library' && root.FORK_LIB3D) root.FORK_LIB3D.spin(90, true); return true; }
     if (act === 'y' && section === 'library' && lib() && lib().toggle3d && lib().toggle3d()) return true;
     if (act === 'y' || act === 'search') { openSearch(); return true; }
     if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(STOPS, section, act === 'rb' ? 1 : -1)); return true; }

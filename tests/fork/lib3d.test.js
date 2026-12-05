@@ -33,14 +33,19 @@ test('lib3d: com a fileira em foco, setas andam e A abre; cima, X e B seguem par
   assert.equal(L3.handle(st, 'ok'), true);
   assert.deepEqual(opened, [3]);
   assert.equal(L3.handle(st, 'down'), true);
-  for (const a of ['up', 'x', 'back', 'lt']) assert.equal(L3.handle(st, a), false, a);
+  // X abre a caixa da frente (disco à mostra); X ou B fecham; com ela fechada, B segue para a Biblioteca
+  assert.equal(L3.handle(st, 'x'), true);
+  assert.equal(st.flowOpen, true);
+  assert.equal(L3.handle(st, 'back'), true);
+  assert.equal(st.flowOpen, false);
+  for (const a of ['up', 'back', 'lt']) assert.equal(L3.handle(st, a), false, a);
   assert.equal(L3.handle({ ...st, engine: { focused: () => focused('fkl-tile') } }, 'right'), false, 'fora da fileira, nada');
 });
 
 test('lib3d: o título do jogo entra escapado e o B diz para onde volta', () => {
   const html = L3.html({}, 'Plataformas', '<b>PS2</b>');
   assert.ok(html.includes('&lt;b&gt;PS2&lt;/b&gt;'));
-  assert.ok(html.includes('back:Plataformas;y:Ver em grade'));
+  assert.ok(html.includes('x:Abrir caixa;rs:Girar;y:Ver em grade;back:Plataformas'));
 });
 
 test('lib3d: o Y da Biblioteca só vira 3D com a opção ligada; fora dela, busca', () => {
