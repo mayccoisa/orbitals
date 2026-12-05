@@ -658,7 +658,7 @@ window.FORK_LOCAL_LIB = (() => {
         <div class="fk-loc-top" style="background:rgba(17,17,22,0.96);border-bottom:1px solid rgba(245,239,230,0.1)">
           <div class="fk-loc-top-inner">
             <div class="fk-loc-top-left">
-              <button type="button" class="fk-btn small" data-loc="close">← Voltar</button>
+              <button type="button" class="fk-btn small fk-back" data-loc="close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Voltar</span></button>
               <img src="${LOCAL_ICON_URL}" alt="" class="fk-loc-top-ico">
               <div>
                 <div class="fk-loc-top-title" style="color:#f5efe6">Jogos Locais <span class="fk-loc-count-pill">${count} ${count === 1 ? 'jogo' : 'jogos'}</span></div>

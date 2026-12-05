@@ -1191,7 +1191,7 @@ test('Recomp Hub Navigation Isolation: clicking Plataformas or Ver tudo stays in
   assert.ok(navHandlers.has('platforms'), 'Sidebar has Plataformas nav button');
   navHandlers.get('platforms')();
   assert.equal(layoutChangeAttempted, null, 'Clicking Plataformas NEVER switches layout to platform-hub');
-  assert.ok(mainHtml.includes('Plataformas & Sistemas'), 'Renders native Plataformas & Sistemas grid inside recomp-hub');
+  assert.ok(mainHtml.includes('class="rcd-title">Plataformas<'), 'Renders native Plataformas grid inside recomp-hub');
   assert.ok(mainHtml.includes('Nintendo Switch'), 'Shows Nintendo Switch platform card');
 
   // 3. Click Nintendo Switch card -> filters games to Switch inside recomp-hub; pressing B (back) steps back to Plataformas -> Início!
@@ -1203,7 +1203,7 @@ test('Recomp Hub Navigation Isolation: clicking Plataformas or Ver tudo stays in
 
   const back1 = sandbox.FORK_LAYOUT_RECOMP_HUB.handleAction('back');
   assert.equal(back1, true, 'First B press steps back from platform games to Plataformas grid');
-  assert.ok(mainHtml.includes('Plataformas & Sistemas'));
+  assert.ok(mainHtml.includes('class="rcd-title">Plataformas<'));
 
   const back2 = sandbox.FORK_LAYOUT_RECOMP_HUB.handleAction('back');
   assert.equal(back2, true, 'Second B press steps back from Plataformas grid to Início');

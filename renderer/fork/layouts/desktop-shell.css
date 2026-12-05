@@ -1,0 +1,222 @@
+/* Desktop repaginado · casca do modo Desktop (tema padrao, layout recomp-hub).
+ * Regra de escopo: todo seletor começa por .rc-shell, .fk-platform-hub ou
+ * body:not(.fkc-console-theme). O Console nunca herda nada deste arquivo.
+ * Fonte: output/orbitals-desktop-rascunho (tela 2) e docs/DESKTOP-REPAGINADA-PLAN.md. */
+
+/* Tokens da casca */
+.rc-shell {
+  --rcd-bg: #0d0e11;
+  --rcd-side: #111216;
+  --rcd-card: #16181d;
+  --rcd-card2: #1c1f25;
+  --rcd-hov: #22252c;
+  --rcd-line: rgba(243, 239, 232, 0.08);
+  --rcd-ink: #f3efe8;
+  --rcd-ink2: #b9b4ab;
+  --rcd-ink3: #7f7b74;
+  --rcd-on-ink: #14151a;
+  --rcd-u: calc(100vw / 1920);
+  --rcd-fs-title: max(26px, calc(34 * var(--rcd-u)));
+  --rcd-fs-panel: max(17px, calc(22 * var(--rcd-u)));
+  --rcd-fs-item: max(14px, calc(17 * var(--rcd-u)));
+  --rcd-fs-body: max(14px, calc(16 * var(--rcd-u)));
+  --rcd-fs-cap: max(12.5px, calc(14 * var(--rcd-u)));
+  --rcd-gx: max(28px, calc(48 * var(--rcd-u)));
+  --rcd-r: max(10px, calc(12 * var(--rcd-u)));
+  --rcd-h: max(36px, calc(42 * var(--rcd-u)));
+  /* Escala linear da marca de plataforma: área 3600px² em 1366 até 4800px² em 1920. */
+  --rcd-mk: clamp(1px, calc(1px + (100vw - 1366px) * 0.00028), 1.155px);
+}
+
+/* Foco único (teclado e motor de controle) */
+.rc-shell :focus-visible,
+.rc-shell .fk-pad-focus {
+  outline: 2px solid var(--rcd-ink) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+
+/* Cabeçalho de página */
+.rc-shell .rcd-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.rc-shell .rcd-title {
+  margin: 0;
+  font-size: var(--rcd-fs-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: var(--rcd-ink);
+}
+.rc-shell .rcd-sub {
+  margin: 4px 0 0;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 400;
+  color: var(--rcd-ink2);
+}
+.rc-shell .rcd-sp { flex: 1; }
+
+/* Botão neutro */
+.rc-shell .rcd-btn {
+  height: var(--rcd-h);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--rcd-card2);
+  color: var(--rcd-ink);
+  font-family: inherit;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition-property: background-color, color;
+  transition-duration: 0.14s;
+}
+.rc-shell .rcd-btn svg { width: 18px; height: 18px; flex: none; }
+.rc-shell .rcd-btn:hover { background: var(--rcd-hov); }
+.rc-shell .rcd-btn:focus-visible,
+.rc-shell .rcd-btn.fk-pad-focus {
+  background: var(--rcd-ink);
+  color: var(--rcd-on-ink);
+}
+.rc-shell .rcd-btn:active { transform: scale(0.96); }
+
+/* Grade de Plataformas */
+.rc-shell .rcd-plat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: max(14px, calc(20 * var(--rcd-u)));
+}
+.rc-shell .rcd-plat {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--rcd-line);
+  border-radius: var(--rcd-r);
+  background: var(--rcd-card);
+  color: var(--rcd-ink);
+  font-family: inherit;
+  cursor: pointer;
+  transition-property: background-color;
+  transition-duration: 0.14s;
+}
+.rc-shell .rcd-plat:hover { background: var(--rcd-hov); }
+.rc-shell .rcd-plat:focus-visible,
+.rc-shell .rcd-plat.fk-pad-focus {
+  outline: 2px solid var(--rcd-ink) !important;
+  outline-offset: 3px !important;
+}
+.rc-shell .rcd-plat-art {
+  height: max(120px, calc(150 * var(--rcd-u)));
+  display: grid;
+  place-items: center;
+  background: #1b1d23;
+  border-bottom: 1px solid var(--rcd-line);
+  color: var(--rcd-ink2);
+}
+.rc-shell .rcd-plat-ico { width: 40px; height: 40px; }
+.rc-shell .rcd-plat-text {
+  font-size: max(20px, calc(26 * var(--rcd-u)));
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rcd-ink2);
+}
+/* Marca: o alfa do PNG é a máscara, a cor é só do token. */
+.rc-shell .rcd-plat-mark {
+  display: block;
+  width: 150px;
+  height: 40px;
+  background: var(--rcd-ink2);
+  -webkit-mask: var(--logo) center / contain no-repeat;
+  mask: var(--logo) center / contain no-repeat;
+}
+/* Área igual: h = clamp(sqrt(A / r), 16px, 48px); w = min(h * r, 190px). */
+.rc-shell .rcd-plat-mark.is-sized {
+  --mh: clamp(16px, calc(var(--k) * var(--rcd-mk)), 48px);
+  height: var(--mh);
+  width: min(calc(var(--mh) * var(--r)), 190px);
+}
+.rc-shell .rcd-plat:hover .rcd-plat-art,
+.rc-shell .rcd-plat:focus-visible .rcd-plat-art,
+.rc-shell .rcd-plat.fk-pad-focus .rcd-plat-art { color: var(--rcd-ink); }
+.rc-shell .rcd-plat:hover .rcd-plat-mark,
+.rc-shell .rcd-plat:focus-visible .rcd-plat-mark,
+.rc-shell .rcd-plat.fk-pad-focus .rcd-plat-mark { background: var(--rcd-ink); }
+.rc-shell .rcd-plat:hover .rcd-plat-text,
+.rc-shell .rcd-plat:focus-visible .rcd-plat-text,
+.rc-shell .rcd-plat.fk-pad-focus .rcd-plat-text { color: var(--rcd-ink); }
+.rc-shell .rcd-plat-info {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 18px 16px;
+}
+.rc-shell .rcd-plat-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.rc-shell .rcd-plat-name {
+  font-size: var(--rcd-fs-item);
+  font-weight: 600;
+  color: var(--rcd-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rc-shell .rcd-plat-foot {
+  margin-top: 2px;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 400;
+  color: var(--rcd-ink3);
+}
+.rc-shell .rcd-plat-count {
+  flex: none;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 400;
+  color: var(--rcd-ink2);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+  .rc-shell .rcd-plat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Voltar: seta + "Voltar". Fora do Console; no Console, o botão de Jogos Locais
+ * e o de Conquistas seguem com o .fk-btn de sempre. */
+body:not(.fkc-console-theme) .fk-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rcd-ink2, #b9b4ab);
+  font-family: inherit;
+  font-size: var(--rcd-fs-cap, 13px);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition-property: background-color, color;
+  transition-duration: 0.14s;
+}
+body:not(.fkc-console-theme) .fk-back svg { width: 16px; height: 16px; flex: none; }
+body:not(.fkc-console-theme) .fk-back:hover {
+  background: var(--rcd-hov, #22252c);
+  color: var(--rcd-ink, #f3efe8);
+}
+body:not(.fkc-console-theme) .fk-back:focus-visible,
+body:not(.fkc-console-theme) .fk-back.fk-pad-focus {
+  background: var(--rcd-ink, #f3efe8);
+  color: var(--rcd-on-ink, #14151a);
+  outline: 2px solid var(--rcd-ink, #f3efe8) !important;
+  outline-offset: 2px !important;
+}
+body:not(.fkc-console-theme) .fk-back:active { transform: scale(0.96); }

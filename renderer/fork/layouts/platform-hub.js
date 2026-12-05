@@ -788,7 +788,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       <section class="fk-games-view">
         <div class="fk-games-head">
           <div class="fk-games-title-wrap">
-            <button type="button" class="fk-btn" id="fkBackToPlats">← Plataformas (Esc)</button>
+            <button type="button" class="fk-back" id="fkBackToPlats" aria-label="Voltar para Plataformas" title="Voltar para Plataformas (Esc)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Voltar</span></button>
             <div>
               <h1 class="fk-games-title">${esc(curMeta.name)}</h1>
               <div class="fk-games-sub">${subHtml}</div>

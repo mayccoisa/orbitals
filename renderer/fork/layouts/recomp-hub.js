@@ -472,45 +472,105 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return 'fork/logos/' + (PLAT_LOGO_MAP[k] || 'pc.png');
   }
 
+  // [Desktop repaginado] Marca de plataforma monocromática: o alfa do PNG vira máscara e a cor
+  // vem do token. Tamanho por área igual (proporção natural, cache de módulo por URL).
+  const PLAT_MARK_RATIO = new Map(); // src -> proporção (w/h) ou 'err'
+  const ICO_GRID = '<svg class="rcd-plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>';
+  const ICO_FOLDER_BTN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg>';
+  const ICO_BACK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+  // url() dentro de custom property resolve pelo CSS que a consome (layouts/); por isso vai absoluta.
+  function absUrl(src) { try { return new URL(src, document.baseURI).href; } catch (_) { return src; } }
+  function platKeyOf(shelf) {
+    const raw = (typeof shelf === 'object' && shelf) ? (shelf.id || shelf.kind || '') : String(shelf || '');
+    return raw.toLowerCase().replace(/[^a-z0-9_]/g, '');
+  }
+  function markSizeStyle(r) {
+    // h = sqrt(A / r) com A ≈ 3600px² (1366) a 4800px² (1920): --k = sqrt(3600 / r), escala no CSS.
+    return `--r:${r.toFixed(3)};--k:${Math.sqrt(3600 / r).toFixed(2)}`;
+  }
+  function platMarkHtml(shelf, shortName) {
+    const k = platKeyOf(shelf);
+    if (k === 'all') return ICO_GRID;
+    const text = `<span class="rcd-plat-text">${esc(shortName || '')}</span>`;
+    if (!PLAT_LOGO_MAP[k]) return text;
+    const src = platLogoOf(shelf);
+    const r = PLAT_MARK_RATIO.get(src);
+    if (r === 'err') return text;
+    const sized = typeof r === 'number';
+    return `<span class="rcd-plat-mark${sized ? ' is-sized' : ''}" data-mark-src="${esc(src)}" data-short="${esc(shortName || '')}" style="--logo:url('${esc(absUrl(src))}');${sized ? markSizeStyle(r) : ''}" aria-hidden="true"></span>`;
+  }
+  function applyMark(el, r) {
+    if (r === 'err') {
+      const t = document.createElement('span');
+      t.className = 'rcd-plat-text';
+      t.textContent = el.dataset.short || '';
+      el.replaceWith(t);
+      return;
+    }
+    el.classList.add('is-sized');
+    el.style.setProperty('--r', r.toFixed(3));
+    el.style.setProperty('--k', Math.sqrt(3600 / r).toFixed(2));
+  }
+  function sizePlatMarks(root) {
+    if (!root) return;
+    root.querySelectorAll('.rcd-plat-mark:not(.is-sized)').forEach(el => {
+      const src = el.dataset.markSrc;
+      if (!src) return;
+      const known = PLAT_MARK_RATIO.get(src);
+      if (known !== undefined && typeof known !== 'object') { applyMark(el, known); return; }
+      let pending = known;
+      if (!pending) {
+        const img = new Image();
+        pending = img.decode ? (img.src = src, img.decode().then(() => img)) : new Promise((ok, no) => { img.onload = () => ok(img); img.onerror = no; img.src = src; });
+        pending = pending.then(im => {
+          const r = im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 'err';
+          PLAT_MARK_RATIO.set(src, r); return r;
+        }, () => { PLAT_MARK_RATIO.set(src, 'err'); return 'err'; });
+        PLAT_MARK_RATIO.set(src, pending);
+      }
+      pending.then(r => { if (el.isConnected) applyMark(el, r); });
+    });
+  }
+
   function renderPlatformsTab(all) {
     const platforms = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length));
     const meta = ctx.getPlatformMeta() || {};
     const pStats = ctx.getPlatformStats() || {};
     const gStats = ctx.getGameStats() || {};
     const totalAllSec = all.reduce((acc, x) => acc + ((gStats[x.g.id] && gStats[x.g.id].totalSec) || 0), 0);
+    // "Toda a Biblioteca" é sempre o primeiro card (decisão do dono, rascunho tela 2).
+    const rest = platforms.filter(s => s && s.id !== 'all');
+    const cards = [{ id: 'all', name: 'Toda a Biblioteca' }].concat(rest);
+    const nPlat = rest.length;
 
     return `
-      <div class="rc-row-head" style="flex-wrap:wrap">
+      <div class="rcd-head">
         <div>
-          <h2 style="font-size:24px;margin:0">Plataformas & Sistemas</h2>
-          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">${platforms.filter(s => s.id !== 'all').length} plataformas ativas · ${all.length} jogos na biblioteca</div>
+          <h1 class="rcd-title">Plataformas</h1>
+          <p class="rcd-sub">${nPlat} ${nPlat === 1 ? 'plataforma ativa' : 'plataformas ativas'} · ${all.length} ${all.length === 1 ? 'jogo' : 'jogos'} na biblioteca</p>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="fk-btn small" data-rcplat="all">Toda a Biblioteca (${all.length})</button>
-          <button type="button" class="fk-btn small" data-open-local="1">Gerenciar Jogos Locais</button>
-        </div>
+        <span class="rcd-sp"></span>
+        <button type="button" class="rcd-btn" data-open-local="1">${ICO_FOLDER_BTN}<span>Gerenciar jogos locais</span></button>
       </div>
 
-      <div class="rc-plat-grid">
-        ${platforms.map(s => {
-          const m = meta[s.id] || { name: s.name, short: s.name, accent: '#3ddbb6' };
-          const cnt = s.id === 'all' ? all.length : ((s.games && s.games.length) || 0);
-          const sec = s.id === 'all'
+      <div class="rcd-plat-grid">
+        ${cards.map(s => {
+          const isAll = s.id === 'all';
+          const m = isAll ? { name: 'Toda a Biblioteca', short: 'Tudo' } : (meta[s.id] || { name: s.name, short: s.name });
+          const cnt = isAll ? all.length : ((s.games && s.games.length) || 0);
+          const sec = isAll
             ? totalAllSec
             : ((pStats[s.id] && pStats[s.id].totalSec) || (s.games || []).reduce((a, g) => a + ((g && gStats[g.id] && gStats[g.id].totalSec) || 0), 0));
-          const logo = platLogoOf(s);
           return `
-            <button type="button" class="rc-plat-card" data-rcplat="${esc(s.id)}">
-              <div class="rc-plat-top">
-                <div class="rc-plat-logo-wrap">
-                  <img class="rc-plat-logo" src="${esc(logo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
-                </div>
-                <span class="rc-plat-count">${cnt} ${cnt === 1 ? 'jogo' : 'jogos'}</span>
-              </div>
-              <div class="rc-plat-info">
-                <div class="rc-plat-name">${esc(m.name || s.name)}</div>
-                <div class="rc-plat-foot">${sec > 0 ? `${esc(fmt(sec))} jogados` : 'Abrir biblioteca'}</div>
-              </div>
+            <button type="button" class="rcd-plat" data-rcplat="${esc(s.id)}">
+              <span class="rcd-plat-art">${platMarkHtml(s, m.short || m.name || s.name)}</span>
+              <span class="rcd-plat-info">
+                <span class="rcd-plat-txt">
+                  <span class="rcd-plat-name">${esc(m.name || s.name)}</span>
+                  <span class="rcd-plat-foot">${sec > 0 ? `${esc(fmt(sec))} jogados` : 'Abrir biblioteca'}</span>
+                </span>
+                <span class="rcd-plat-count">${cnt} ${cnt === 1 ? 'jogo' : 'jogos'}</span>
+              </span>
             </button>
           `;
         }).join('')}
@@ -543,7 +603,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return `
       <div class="rc-row-head" style="flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <button type="button" class="fk-btn small" data-rcback="platforms">← Plataformas</button>
+          <button type="button" class="fk-back" data-rcback="platforms" aria-label="Voltar para Plataformas" title="Voltar para Plataformas (Esc)">${ICO_BACK}<span>Voltar</span></button>
           <div class="rc-lib-head-brand">
             ${activeLogo ? `<img class="rc-lib-head-logo" src="${esc(activeLogo)}" alt="" onerror="this.remove()">` : ''}
             <div>
@@ -982,6 +1042,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const heroEl = mainEl.querySelector('#rcHero');
     if (heroEl) bindHeroEvents(heroEl, rerender, onNavigateTab);
 
+    sizePlatMarks(mainEl);
     mainEl.querySelectorAll('[data-rcplat]').forEach(b => {
       b.addEventListener('click', () => {
         state.libFilterSys = b.dataset.rcplat || 'all';
