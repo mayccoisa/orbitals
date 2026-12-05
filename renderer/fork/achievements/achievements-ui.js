@@ -68,43 +68,34 @@
         ['screenshotOnAchievement', 'Print automático ao desbloquear conquista', 'Salva uma captura de tela na hora que uma conquista abrir.'],
         ['clipOnAchievement', 'Clipe dos últimos 30s ao desbloquear conquista', 'Ativa o Replay Buffer e salva os 30s anteriores à conquista em MP4.']
       ];
-      const visibility = [['toastDescription', 'Mostrar descrição'], ['toastGameName', 'Mostrar nome do jogo'], ['toastRarity', 'Mostrar raridade']];
-      const preview = { title: 'DRAGON BALL: Sparking! ZERO', name: 'Um novo desafio', description: 'Vença uma batalha e avance na sua jornada.', rarity: 4.8, settings: { ...settings, toastSound: false } };
+      const visibility = [['toastHeader', 'Linha de cabeçalho'], ['toastGameName', 'Nome do jogo no cabeçalho'], ['toastDescription', 'Descrição'], ['toastTierColor', 'Nome na cor do troféu'], ['toastTimeBar', 'Barra de tempo']];
+      const preview = { trophy: 'gold', title: 'DRAGON BALL: Sparking! ZERO', name: 'Um novo desafio', description: 'Vença uma batalha e avance na sua jornada.', rarity: 4.8, settings: { ...settings, toastSound: false } };
       const previewUrl = new URL('fork/achievements/toast.html', document.baseURI).href + '#' + encodeURIComponent(JSON.stringify(preview));
-      const ts = settings.tierStyles || {};
-      const tiers = [
-        ['common', 'Comum', 'unlock'],
-        ['uncommon', 'Incomum', 'uncommon'],
-        ['rare', 'Rara (<10%)', 'rare'],
-        ['ultra', 'Ultrarrara (<5%)', 'ultra'],
-        ['complete', 'Platina (100%)', 'complete']
-      ];
+      const sounds = settings.trophySounds || {};
+      const trophies = [['bronze', 'Bronze', '30% ou mais dos jogadores'], ['silver', 'Prata', 'De 10% a 30%'], ['gold', 'Ouro', 'Menos de 10%'], ['platinum', 'Platina', 'Todas as conquistas do jogo']];
+      const compact = settings.toastStyle === 'compact';
       return `<div class="oa-settings">
-        <section><div class="oa-settings-title"><div><h2>Aparência e som</h2><p>Personalize a notificação sobre o jogo, com suporte estilo Playnite Achievements por raridade.</p></div></div>
-          <div class="oa-toast-preview"><iframe style="height:${Math.round(184 * settings.toastScale / 100)}px;max-width:${Math.round(658 * settings.toastScale / 100)}px" src="${esc(previewUrl)}" title="Prévia da notificação de conquista" tabindex="-1" inert></iframe></div>
-          <div class="oa-filters">${select('toastStyle', 'Layout padrão', [['playnite', 'Playnite Detalhado'], ['xbox', 'Xbox'], ['glass', 'Console Glass'], ['compact', 'Compacto']], settings.toastStyle)}
+        <section><div class="oa-settings-title"><div><h2>Aparência e som</h2><p>O aviso aparece por cima do jogo sem tirar o foco. Bronze, prata e ouro seguem a raridade; platina é o jogo completo.</p></div></div>
+          <div class="oa-toast-preview"><iframe style="height:${Math.round((compact ? 124 : 172) * settings.toastScale / 100)}px;max-width:${Math.round((compact ? 500 : 680) * settings.toastScale / 100)}px" src="${esc(previewUrl)}" title="Prévia da notificação de conquista" tabindex="-1" inert></iframe></div>
+          <div class="oa-filters">${select('toastStyle', 'Estilo', [['card', 'Cartão'], ['xbox', 'Xbox'], ['glass', 'Vidro'], ['compact', 'Compacto']], settings.toastStyle)}
+            ${select('toastRarityPos', 'Raridade', [['right', 'Troféu à direita'], ['under', 'Abaixo do texto'], ['hidden', 'Esconder']], settings.toastRarityPos || 'right')}
             ${select('toastSoundPack', 'Tema sonoro', [['xbox', 'Estilo Xbox'], ['orbital', 'Orbitals Clássico']], settings.toastSoundPack || 'xbox')}
-            ${select('toastPosition', 'Posição', [['bottom-right', 'Inferior direita'], ['bottom-left', 'Inferior esquerda'], ['top-right', 'Superior direita'], ['top-left', 'Superior esquerda']], settings.toastPosition)}
+            ${select('toastPosition', 'Posição', [['bottom-right', 'Inferior direita'], ['bottom-center', 'Inferior central'], ['bottom-left', 'Inferior esquerda'], ['top-right', 'Superior direita'], ['top-center', 'Superior central'], ['top-left', 'Superior esquerda']], settings.toastPosition)}
             <label class="oa-field"><span>Volume (%)</span><input type="range" min="0" max="100" step="5" data-setting="toastVolume" value="${settings.toastVolume}"></label>
             <label class="oa-field"><span>Tamanho (%)</span><input type="number" min="75" max="150" step="5" data-setting="toastScale" value="${settings.toastScale}"></label>
-            <label class="oa-field"><span>Cor padrão</span><input type="color" data-setting="toastAccent" value="${esc(settings.toastAccent)}"></label>
+            ${settings.toastStyle === 'xbox' ? `<label class="oa-field"><span>Cor de destaque</span><input type="color" data-setting="toastAccent" value="${esc(settings.toastAccent)}"></label>` : ''}
             <label class="oa-field"><span>Duração (segundos)</span><input type="number" min="3" max="15" data-setting="toastSeconds" value="${settings.toastSeconds}"></label>
-          </div><div class="oa-provider-list">${visibility.map(([key,label]) => `<label><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}>${label}</label>`).join('')}</div>
-          <h3>Personalização por raridade (Playnite style)</h3>
+          </div><div class="oa-provider-list">${visibility.map(([key,label]) => `<label><input type="checkbox" data-setting="${key}" ${settings[key] !== false ? 'checked' : ''}>${label}</label>`).join('')}</div>
+          <h3>Som por troféu</h3>
           <div class="oa-tier-custom">
-            ${tiers.map(([tk, lbl, prevType]) => {
-              const tc = ts[tk] || {};
-              return `<div class="oa-tier-row">
-                <strong>${lbl}</strong>
-                <label class="oa-field"><span>Cor</span><input type="color" data-tier-key="${tk}" data-tier-prop="accent" value="${esc(tc.accent || settings.toastAccent || '#35d4b0')}"></label>
-                <label class="oa-field"><span>Layout</span><select data-tier-key="${tk}" data-tier-prop="style"><option value="">Padrão</option><option value="playnite"${tc.style === 'playnite' ? ' selected' : ''}>Playnite</option><option value="xbox"${tc.style === 'xbox' ? ' selected' : ''}>Xbox</option><option value="glass"${tc.style === 'glass' ? ' selected' : ''}>Glass</option><option value="compact"${tc.style === 'compact' ? ' selected' : ''}>Compacto</option></select></label>
+            ${trophies.map(([tk, lbl, sub]) => `<div class="oa-tier-row">
+                <strong>${tierIcon(tk)} ${lbl}</strong><span class="oa-muted">${sub}</span>
                 <div class="oa-tier-acts">
-                  <button type="button" class="fk-btn" data-pick-sound="${tk}">${tc.customSound ? 'Som customizado ✓' : 'Escolher som (.wav/.mp3)'}</button>
-                  ${tc.customSound ? `<button type="button" class="fk-btn" data-clear-sound="${tk}">Limpar</button>` : ''}
-                  <button type="button" class="fk-btn" data-preview="${prevType}">Testar</button>
+                  <button type="button" class="fk-btn" data-pick-sound="${tk}">${sounds[tk] ? 'Som personalizado' : 'Escolher som (.wav/.mp3)'}</button>
+                  ${sounds[tk] ? `<button type="button" class="fk-btn" data-clear-sound="${tk}">Usar o do tema</button>` : ''}
+                  <button type="button" class="fk-btn" data-preview="${tk}">Testar</button>
                 </div>
-              </div>`;
-            }).join('')}
+              </div>`).join('')}
           </div>
         </section>
         <section><h2>Exibição, capturas automáticas e acompanhamento</h2>${toggles.map(([key,title,description]) => `<label class="oa-setting"><span><b>${title}</b><small>${description}</small></span><input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}></label>`).join('')}<label class="oa-field"><span>Intervalo de consulta (segundos)</span><input type="number" min="10" max="120" data-setting="pollSeconds" value="${settings.pollSeconds}"></label></section>
@@ -167,21 +158,12 @@
         const key = control.dataset.filter;
         const event = control.type === 'search' ? 'input' : 'change';
         control.addEventListener(event, () => {
-          if (['toastPosition','toastStyle'].includes(key)) { action(() => api().achievementsSaveSettings({ [key]: control.value }), 'Salvando…'); return; }
+          if (['toastPosition', 'toastStyle', 'toastSoundPack', 'toastRarityPos'].includes(key)) { action(() => api().achievementsSaveSettings({ [key]: control.value }), 'Salvando…'); return; }
           state[key] = control.type === 'checkbox' ? control.checked : control.value; state.page = 0;
           clearTimeout(debounce); debounce = setTimeout(() => refresh(key), event === 'input' ? 220 : 0);
         });
       });
       host.querySelectorAll('[data-setting]').forEach(control => { control.onchange = () => action(() => api().achievementsSaveSettings({ [control.dataset.setting]: control.type === 'checkbox' ? control.checked : ['number','range'].includes(control.type) ? Number(control.value) : control.value }), 'Salvando…'); });
-      host.querySelectorAll('[data-tier-key]').forEach(control => {
-        control.onchange = () => {
-          const tk = control.dataset.tierKey;
-          const prop = control.dataset.tierProp;
-          const cur = (lastData && lastData.settings && lastData.settings.tierStyles) || {};
-          const next = { ...cur, [tk]: { ...(cur[tk] || {}), [prop]: control.value } };
-          action(() => api().achievementsSaveSettings({ tierStyles: next }), 'Salvando estilo…');
-        };
-      });
       host.querySelectorAll('[data-pick-sound]').forEach(btn => {
         btn.onclick = () => {
           const tk = btn.dataset.pickSound;
@@ -191,11 +173,9 @@
       });
       host.querySelectorAll('[data-clear-sound]').forEach(btn => {
         btn.onclick = () => {
-          const tk = btn.dataset.clearSound;
-          const cur = (lastData && lastData.settings && lastData.settings.tierStyles) || {};
-          const entry = { ...(cur[tk] || {}) };
-          delete entry.customSound;
-          action(() => api().achievementsSaveSettings({ tierStyles: { ...cur, [tk]: entry } }), 'Removendo som…');
+          const next = { ...((lastData && lastData.settings && lastData.settings.trophySounds) || {}) };
+          delete next[btn.dataset.clearSound];
+          action(() => api().achievementsSaveSettings({ trophySounds: next }), 'Removendo som…');
         };
       });
       host.querySelectorAll('[data-provider]').forEach(control => { control.onchange = () => {

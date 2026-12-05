@@ -43,6 +43,27 @@
     }
   }
 
+  // [FORK] Notificações de conquista (docs/GUIA-NOTIFICACOES-PLAN.md): tela nativa carregada só quando abre.
+  let achNotifyLoad = null;
+  function openAchNotify() {
+    const show = () => { if (window.FORK_CONSOLE_ACH_NOTIFY) window.FORK_CONSOLE_ACH_NOTIFY.open(); };
+    if (window.FORK_CONSOLE_ACH_NOTIFY) { show(); return; }
+    if (!achNotifyLoad) {
+      achNotifyLoad = new Promise((resolve, reject) => {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'fork/theme/console-ach-notify.css';
+        document.head.appendChild(css);
+        const js = document.createElement('script');
+        js.src = 'fork/theme/console-ach-notify.js';
+        js.onload = resolve;
+        js.onerror = () => { achNotifyLoad = null; reject(new Error('console-ach-notify.js')); };
+        document.head.appendChild(js);
+      });
+    }
+    achNotifyLoad.then(show).catch(e => console.warn('[fork:console-settings] falha ao carregar', e.message));
+  }
+
   function openCloudLogin(onDone) {
     const launch = () => {
       if (window.FORK_HUB_LOGIN && window.FORK_HUB_LOGIN.open) {
@@ -174,7 +195,8 @@
           { id: 'cloudSyncNow', type: 'action', title: 'Sincronizar agora', sub: 'Envia suas sessões e baixa as dos outros aparelhos', btn: busy ? 'Sincronizando…' : 'Sincronizar' },
           { id: 'cloudLogin', type: 'link', title: hub.hasKey ? 'Trocar conta ou aparelho' : 'Entrar na conta', sub: 'Entre com o código do aparelho ou e-mail' },
           { id: 'switchAccount', type: 'link', title: 'Perfis neste aparelho', sub: 'Escolha quem está jogando agora', val: profCount ? `${profCount} ${profCount === 1 ? 'perfil' : 'perfis'}` : '' },
-          { id: 'openAchievements', type: 'link', title: 'Conquistas', sub: 'Fontes, avisos e estilo do aviso', val: 'Steam e RetroAchievements' },
+          { id: 'openAchNotify', type: 'link', title: 'Notificações de conquista', sub: 'Estilo, posição, conteúdo e som do aviso, com prévia', val: '' },
+          { id: 'openAchievements', type: 'link', title: 'Fontes de conquistas', sub: 'Steam, RetroAchievements e importação de histórico', val: '' },
           { id: 'toggleDiscord', type: 'toggle', title: 'Mostrar o jogo no Discord', sub: 'Seu perfil exibe o que você está jogando', on: !!(snap.discord && snap.discord.enabled) },
           { id: 'openHubCloud', type: 'link', title: 'Servidor e Cofre WebDAV', sub: 'Endereço, chave manual, espelho de saves e histórico' }
         ];
@@ -307,6 +329,7 @@
           if (window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.open) window.FORK_ACCOUNTS.open();
           return;
         } else if (rowId === 'openAchievements') { openUpstreamPage('achievements'); return; }
+        else if (rowId === 'openAchNotify') { openAchNotify(); return; }
         else if (rowId === 'toggleDiscord' && f && f.discordSetConfig) {
           const r = await f.discordSetConfig({ enabled: !(snap.discord && snap.discord.enabled) });
           if (r) snap.discord = r;

@@ -66,36 +66,73 @@ test('video-recorder: saveReplayClip falha graciosamente quando buffer está vaz
   }
 });
 
-test('achievements: cleanSettings valida toastSoundPack, capturas automáticas e tierStyles por raridade', () => {
+test('achievements: cleanSettings valida toastSoundPack, capturas automáticas e som por troféu', () => {
   const def = cleanSettings({});
   assert.equal(def.toastSoundPack, 'xbox');
+  assert.equal(def.toastStyle, 'card');
+  assert.equal(def.toastRarityPos, 'right');
+  assert.equal(def.toastHeader, true);
+  assert.equal(def.toastTimeBar, true);
   assert.equal(def.screenshotOnAchievement, false);
   assert.equal(def.clipOnAchievement, false);
-  assert.deepEqual(def.tierStyles, {});
+  assert.deepEqual(def.trophySounds, {});
+  assert.equal('tierStyles' in def, false);
 
   const cleaned = cleanSettings({
     toastStyle: 'glass',
     toastSoundPack: 'orbital',
+    toastRarityPos: 'under',
+    toastTimeBar: false,
     screenshotOnAchievement: true,
     clipOnAchievement: true,
-    tierStyles: {
-      rare: { accent: '#38BDF8', style: 'xbox', customSound: 'bsfile:///C:/sounds/rare.wav' },
-      ultra: { accent: 'invalid', style: 'neon', customSound: 'https://evil.test/a.mp3' },
-      unknownTier: { accent: '#ffffff' }
-    }
+    trophySounds: { gold: 'bsfile:///C:/sounds/ouro.wav', silver: 'https://evil.test/a.mp3', unknown: 'bsfile:///x.wav' }
   });
-
   assert.equal(cleaned.toastStyle, 'glass');
   assert.equal(cleaned.toastSoundPack, 'orbital');
+  assert.equal(cleaned.toastRarityPos, 'under');
+  assert.equal(cleaned.toastTimeBar, false);
   assert.equal(cleaned.screenshotOnAchievement, true);
   assert.equal(cleaned.clipOnAchievement, true);
-  assert.deepEqual(cleaned.tierStyles.rare, {
-    accent: '#38BDF8',
-    style: 'xbox',
-    customSound: 'bsfile:///C:/sounds/rare.wav'
+  assert.deepEqual(cleaned.trophySounds, { gold: 'bsfile:///C:/sounds/ouro.wav' });
+});
+
+test('achievements: cleanSettings migra o estilo playnite, toastRarity e os sons das cinco faixas antigas', () => {
+  const migrated = cleanSettings({
+    toastStyle: 'playnite',
+    toastRarity: false,
+    tierStyles: {
+      common: { customSound: 'bsfile:///C:/s/comum.wav' },
+      uncommon: { accent: '#38BDF8', style: 'xbox', customSound: 'bsfile:///C:/s/incomum.wav' },
+      rare: { customSound: 'bsfile:///C:/s/rara.wav' },
+      ultra: { customSound: 'bsfile:///C:/s/ultra.wav' },
+      complete: { customSound: 'https://evil.test/a.mp3' }
+    }
   });
-  assert.equal(cleaned.tierStyles.ultra, undefined);
-  assert.equal(cleaned.tierStyles.unknownTier, undefined);
+  assert.equal(migrated.toastStyle, 'card');
+  assert.equal(migrated.toastRarityPos, 'hidden');
+  assert.deepEqual(migrated.trophySounds, {
+    bronze: 'bsfile:///C:/s/comum.wav',
+    silver: 'bsfile:///C:/s/incomum.wav',
+    gold: 'bsfile:///C:/s/rara.wav'
+  });
+  // O som novo ganha do migrado; e o salvo já limpo não volta a migrar.
+  const both = cleanSettings({ trophySounds: { gold: 'bsfile:///C:/s/novo.wav' }, tierStyles: { rare: { customSound: 'bsfile:///C:/s/rara.wav' } } });
+  assert.equal(both.trophySounds.gold, 'bsfile:///C:/s/novo.wav');
+  assert.equal(cleanSettings({ ...migrated }).toastRarityPos, 'hidden');
+});
+
+test('achievement-toast: payload leva o troféu pela regra do app e a platina usa o jogo', () => {
+  const { buildToastPayload, toastWindowSize } = require('../../main/fork/achievement-toast.js');
+  const unlock = r => buildToastPayload({ type: 'unlock', game: { title: 'Jogo' }, achievement: { name: 'A', rarity: r }, settings: {} });
+  assert.equal(unlock(61).trophy, 'bronze');
+  assert.equal(unlock(24.7).trophy, 'silver');
+  assert.equal(unlock(8.4).trophy, 'gold');
+  assert.equal(buildToastPayload({ type: 'unlock', game: {}, achievement: { name: 'B', points: 50 }, settings: {} }).trophy, 'gold');
+  const plat = buildToastPayload({ type: 'complete', game: { title: 'Jogo', total: 48, cover: 'bsfile:///c.jpg' }, settings: {} });
+  assert.equal(plat.trophy, 'platinum');
+  assert.equal(plat.total, 48);
+  assert.equal(plat.icon, 'bsfile:///c.jpg');
+  assert.ok(toastWindowSize('compact').width < toastWindowSize('card').width);
 });
 
 test('toast AlwaysOnTop & Xbox navigation voice wiring', () => {

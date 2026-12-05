@@ -811,7 +811,8 @@ function createCapturesManager({ dataDir, log, getShelves, getSessions, fileUrl,
       gameName: it.game || 'Sem jogo',
       type: it.kind,
       thumbUrl: it.thumbUrl || it.url || '',
-      sizeLabel: fmtSize(it.sizeBytes || 0)
+      sizeLabel: fmtSize(it.sizeBytes || 0),
+      at: Math.round(it.mtimeMs || 0) // [FORK] o Guia separa as capturas desta sessão (docs/GUIA-NOTIFICACOES-PLAN.md)
     }));
   }
 

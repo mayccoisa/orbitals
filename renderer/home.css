@@ -1029,3 +1029,10 @@ body.reduce-motion .guide-shell, body.reduce-motion .dim, body.reduce-motion .to
 }
 .dc-guide-ico svg { width: 22px; height: 22px; }
 .dc-guide-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+
+/* [FORK] Guia: relógio grande e linha da sessão legível (docs/GUIA-NOTIFICACOES-PLAN.md, fatia 4) */
+.clock { font-size: 24px; letter-spacing: .2px; }
+.now-time { font-size: 15px; color: #d8d3ca; }
+.cap-card span { font-size: 15px; }
+/* [FORK] Pedido do dono (05/12/2026): o Guia sai sem o rodapé de botões; o espaço volta para o conteúdo. */
+.foot { display: none !important; }

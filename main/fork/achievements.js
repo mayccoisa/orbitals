@@ -11,47 +11,71 @@ const { createCoverResolver } = require('./achievement-covers');
 const text = (v, max = 512) => String(v == null ? '' : v).slice(0, max);
 const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const timestamp = value => { const n = typeof value === 'number' ? value : Date.parse(value); return Number.isFinite(n) && n > 0 ? n : null; };
-const ACHIEVEMENT_TIERS = ['common', 'uncommon', 'rare', 'ultra', 'complete'];
-const TOAST_STYLES = ['playnite', 'xbox', 'glass', 'compact'];
+// [FORK] Aviso de conquista (docs/GUIA-NOTIFICACOES-PLAN.md): estilos e troféus. 'playnite' e as cinco faixas antigas
+// (comum, incomum, rara, ultrarrara, completo) só existem para migrar configurações salvas.
+const TOAST_STYLES = ['card', 'xbox', 'glass', 'compact'];
+const TROPHIES = ['bronze', 'silver', 'gold', 'platinum'];
+const LEGACY_TIER_TROPHY = { common: 'bronze', uncommon: 'silver', rare: 'gold', ultra: 'gold', complete: 'platinum' };
 const defaults = () => ({
   revealSecrets: false, highlightCompleted: true, tracking: true, toastEnabled: true, toastSound: true,
-  toastPosition: 'bottom-right', toastSeconds: 6, pollSeconds: 10, providers: [], toastStyle: 'playnite',
+  toastPosition: 'bottom-right', toastSeconds: 6, pollSeconds: 10, providers: [], toastStyle: 'card',
   toastSoundPack: 'xbox', toastVolume: 70, toastScale: 100, toastDescription: true, toastGameName: true,
-  toastRarity: true, toastAccent: '#35d4b0', screenshotOnAchievement: false, clipOnAchievement: false,
-  tierStyles: {}
+  toastHeader: true, toastTierColor: true, toastTimeBar: true, toastRarityPos: 'right',
+  toastAccent: '#35d4b0', screenshotOnAchievement: false, clipOnAchievement: false, trophySounds: {},
+  toastVibrate: true, toastVibrateStrength: 60, toastMaxVisible: 1, toastSecretSound: '',
+  screenshotKind: 'toast', screenshotTrophies: 'all'
 });
-function cleanTierStyles(raw) {
+// Sons que vêm com o app (renderer/fork/achievements/sounds): escolhidos pelo controle, sem abrir arquivo.
+const BUILTIN_SOUNDS = ['Common', 'Uncommon', 'Rare', 'Ultra-Rare', 'Capstone'];
+const soundUrl = v => {
+  if (typeof v !== 'string') return '';
+  const t = v.trim();
+  if (/^builtin:/.test(t)) return BUILTIN_SOUNDS.includes(t.slice(8)) ? t : '';
+  return /^bsfile:\/\/[^\s"<>]+$/i.test(t) ? t.slice(0, 512) : '';
+};
+function cleanTrophySounds(raw, legacyTiers) {
   const out = {};
-  if (!raw || typeof raw !== 'object') return out;
-  for (const tier of ACHIEVEMENT_TIERS) {
-    const entry = raw[tier];
-    if (!entry || typeof entry !== 'object') continue;
-    const clean = {};
-    if (/^#[0-9a-f]{6}$/i.test(entry.accent || '')) clean.accent = entry.accent;
-    if (TOAST_STYLES.includes(entry.style)) clean.style = entry.style;
-    if (typeof entry.customSound === 'string' && /^bsfile:\/\/[^\s"<>]+$/i.test(entry.customSound.trim())) {
-      clean.customSound = entry.customSound.trim().slice(0, 512);
+  if (raw && typeof raw === 'object') for (const t of TROPHIES) { const u = soundUrl(raw[t]); if (u) out[t] = u; }
+  if (legacyTiers && typeof legacyTiers === 'object') {
+    for (const [tier, trophy] of Object.entries(LEGACY_TIER_TROPHY)) {
+      const u = legacyTiers[tier] && soundUrl(legacyTiers[tier].customSound);
+      if (u && !out[trophy]) out[trophy] = u;
     }
-    if (Object.keys(clean).length) out[tier] = clean;
   }
   return out;
 }
 function cleanSettings(raw = {}) {
   const out = defaults();
-  for (const key of ['revealSecrets', 'highlightCompleted', 'tracking', 'toastEnabled', 'toastSound', 'toastDescription', 'toastGameName', 'toastRarity', 'screenshotOnAchievement', 'clipOnAchievement']) {
+  for (const key of ['revealSecrets', 'highlightCompleted', 'tracking', 'toastEnabled', 'toastSound', 'toastDescription', 'toastGameName', 'toastHeader', 'toastTierColor', 'toastTimeBar', 'toastVibrate', 'screenshotOnAchievement', 'clipOnAchievement']) {
     if (typeof raw[key] === 'boolean') out[key] = raw[key];
   }
-  if (TOAST_STYLES.includes(raw.toastStyle)) out.toastStyle = raw.toastStyle;
+  const style = raw.toastStyle === 'playnite' ? 'card' : raw.toastStyle;
+  if (TOAST_STYLES.includes(style)) out.toastStyle = style;
   if (['xbox', 'orbital'].includes(raw.toastSoundPack)) out.toastSoundPack = raw.toastSoundPack;
+  if (['right', 'under', 'hidden'].includes(raw.toastRarityPos)) out.toastRarityPos = raw.toastRarityPos;
+  else if (raw.toastRarity === false) out.toastRarityPos = 'hidden';
   out.toastVolume = Math.max(0, Math.min(100, Number.isFinite(Number(raw.toastVolume)) ? Number(raw.toastVolume) : 70));
   out.toastScale = Math.max(75, Math.min(150, Number(raw.toastScale) || 100));
   if (/^#[0-9a-f]{6}$/i.test(raw.toastAccent || '')) out.toastAccent = raw.toastAccent;
-  if (['bottom-right', 'bottom-left', 'top-right', 'top-left'].includes(raw.toastPosition)) out.toastPosition = raw.toastPosition;
+  if (['bottom-right', 'bottom-left', 'bottom-center', 'top-right', 'top-left', 'top-center'].includes(raw.toastPosition)) out.toastPosition = raw.toastPosition;
   out.toastSeconds = Math.max(3, Math.min(15, Number(raw.toastSeconds) || 6));
   out.pollSeconds = Math.max(6, Math.min(120, Number(raw.pollSeconds) || 10));
   out.providers = Array.isArray(raw.providers) ? [...new Set(raw.providers.map(v => text(v, 40)))].slice(0, 32) : [];
-  out.tierStyles = cleanTierStyles(raw.tierStyles);
+  out.trophySounds = cleanTrophySounds(raw.trophySounds, raw.tierStyles);
+  out.toastSecretSound = soundUrl(raw.toastSecretSound);
+  const strength = Number(raw.toastVibrateStrength);
+  out.toastVibrateStrength = Number.isFinite(strength) ? Math.max(10, Math.min(100, Math.round(strength / 10) * 10)) : 60;
+  out.toastMaxVisible = Math.max(1, Math.min(3, Math.round(Number(raw.toastMaxVisible)) || 1));
+  if (['clean', 'toast'].includes(raw.screenshotKind)) out.screenshotKind = raw.screenshotKind;
+  if (['all', 'silver', 'gold', 'platinum'].includes(raw.screenshotTrophies)) out.screenshotTrophies = raw.screenshotTrophies;
   return out;
+}
+// Print ao desbloquear: só a partir do troféu escolhido; a platina sempre gera.
+function shouldScreenshot(settings, trophy) {
+  if (!settings || !settings.screenshotOnAchievement) return false;
+  if (trophy === 'platinum') return true;
+  const min = TROPHIES.indexOf(settings.screenshotTrophies === 'all' ? 'bronze' : settings.screenshotTrophies);
+  return TROPHIES.indexOf(trophy) >= Math.max(0, min);
 }
 function normalizeAchievement(raw) {
   const percent = raw.rarity == null ? null : Number(raw.rarity);
@@ -493,4 +517,4 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   return { list, game, summaryMap, refreshGame, syncLibrary, importPlaynite, saveSettings, getSettings, startSession, endSession, stop, artDir, load };
 }
 
-module.exports = { createAchievementsManager, stats, cleanSettings, normalizeAchievement, classifyRarity, rarityCounts };
+module.exports = { createAchievementsManager, stats, cleanSettings, TROPHIES, BUILTIN_SOUNDS, shouldScreenshot, normalizeAchievement, classifyRarity, rarityCounts };
