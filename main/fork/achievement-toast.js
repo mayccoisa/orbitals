@@ -16,6 +16,11 @@ function buildToastPayload(event) {
       settings: event.settings
     };
   }
+  // [FORK] Amigos da Steam (fatia B): mesmo overlay e mesma fila dos troféus.
+  if (event.type === 'friend') {
+    const f = event.friend || {};
+    return { friend: event.kind === 'jogando' ? 'jogando' : 'online', name: f.nome || '', avatar: f.avatar || '', game: (f.jogo && f.jogo.nome) || '', cover: (f.jogo && f.jogo.capa) || '', settings: event.settings };
+  }
   if (event.type === 'notification') {
     const it = event.item && typeof event.item === 'object' ? event.item : null;
     const heading = event.name || (it && it.title) || event.title || 'Notificação';
@@ -138,7 +143,7 @@ function createAchievementToast({ getWindow, log = () => {} }) {
   }
   function push(event) {
     if (disposed) return;
-    if (event.type !== 'session-summary' && event.type !== 'notification' && !event.settings.toastEnabled) return;
+    if (event.type !== 'session-summary' && event.type !== 'notification' && event.type !== 'friend' && !event.settings.toastEnabled) return;
     if (queue.length < 20) queue.push(event);
     next();
   }

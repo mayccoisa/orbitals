@@ -23,7 +23,9 @@ const defaults = () => ({
   toastHeader: true, toastTierColor: true, toastTimeBar: true, toastRarityPos: 'right',
   toastAccent: '#35d4b0', screenshotOnAchievement: false, clipOnAchievement: false, trophySounds: {},
   toastVibrate: true, toastVibrateStrength: 60, toastMaxVisible: 1, toastSecretSound: '',
-  screenshotKind: 'toast', screenshotTrophies: 'all'
+  screenshotKind: 'toast', screenshotTrophies: 'all',
+  // [FORK] Amigos da Steam (docs/AMIGOS-STEAM-PLAN.md): avisos e favoritos
+  friendsOnline: true, friendsPlaying: true, friendsFavoritesOnly: false, friendsFavorites: []
 });
 // Sons que vêm com o app (renderer/fork/achievements/sounds): escolhidos pelo controle, sem abrir arquivo.
 const BUILTIN_SOUNDS = ['Common', 'Uncommon', 'Rare', 'Ultra-Rare', 'Capstone'];
@@ -68,6 +70,8 @@ function cleanSettings(raw = {}) {
   out.toastMaxVisible = Math.max(1, Math.min(3, Math.round(Number(raw.toastMaxVisible)) || 1));
   if (['clean', 'toast'].includes(raw.screenshotKind)) out.screenshotKind = raw.screenshotKind;
   if (['all', 'silver', 'gold', 'platinum'].includes(raw.screenshotTrophies)) out.screenshotTrophies = raw.screenshotTrophies;
+  for (const key of ['friendsOnline', 'friendsPlaying', 'friendsFavoritesOnly']) if (typeof raw[key] === 'boolean') out[key] = raw[key];
+  out.friendsFavorites = Array.isArray(raw.friendsFavorites) ? [...new Set(raw.friendsFavorites.map(v => String(v || '').replace(/\D+/g, '')).filter(Boolean))].slice(0, 500) : [];
   return out;
 }
 // Print ao desbloquear: só a partir do troféu escolhido; a platina sempre gera.

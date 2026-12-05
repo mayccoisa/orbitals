@@ -100,7 +100,7 @@
 
   function bodyHtml() {
     if (state.status === 'sem-chave') {
-      return `<button type="button" class="fkf-keycard" data-fkf-key data-fx data-fx-default data-fx-group="friends-list" data-fx-id="fr-key" data-fx-hints="ok:Abrir Conta e nuvem">
+      return `<button type="button" class="fkf-keycard" data-fkf-key data-fx data-fx-default data-fx-group="friends-list" data-fx-id="fr-key" data-fx-hints="ok:Informar a chave">
         <span class="fkf-keycard-ico">${ICON.key}</span><span class="fkf-keycard-tx">Falta a chave da Web API da Steam</span><span class="fkf-keycard-chev">${ICON.chev}</span>
       </button>`;
     }
@@ -160,7 +160,10 @@
 
   function openAccountSettings() {
     close();
-    if (root.FORK_CONSOLE_SETTINGS && root.FORK_CONSOLE_SETTINGS.open) root.FORK_CONSOLE_SETTINGS.open({ category: 'cloud' });
+    // Fatia B: direto à página onde se digita a chave da Web API (Fontes de conquistas), como o openAchievements do console-settings.
+    if (root.FORK_MODAL && root.FORK_MODAL.closeAll) root.FORK_MODAL.closeAll();
+    if (root.FORK_HUB && root.FORK_HUB.openSettings) root.FORK_HUB.openSettings({ page: 'achievements', forceUpstream: true });
+    else if (root.FORK_CONSOLE_SETTINGS && root.FORK_CONSOLE_SETTINGS.open) root.FORK_CONSOLE_SETTINGS.open({ category: 'cloud' });
   }
 
   function onAction(act) {
@@ -204,14 +207,21 @@
     el.innerHTML = '';
     if (activeEngine) {
       activeEngine.popLayer(el);
-      const fallback = (scope && scope.querySelector('[data-tool="friends"]')) || null;
-      const target = (prev && prev.isConnected) ? prev : fallback;
+      // Fatia B: ao fechar, o foco volta ao ícone de amigos do topo (o abridor só se o ícone sumiu).
+      const icon = (scope && scope.querySelector('[data-tool="friends"]')) || document.querySelector('[data-tool="friends"]');
+      const target = icon || ((prev && prev.isConnected) ? prev : null);
       if (target) activeEngine.focus(target, 'restore');
     }
   }
 
   // Só para teste e verificação visual: injeta um estado sem passar pelo main.
   function _setStateForTest(next) { testLock = !!next; if (next) setState(next); }
+
+  // Fatia B: "Ver todos os amigos" no Guia pede ao main para abrir o painel aqui.
+  function openFromGuide() {
+    if (root.FORK_CONSOLE && root.FORK_CONSOLE.openFriends) root.FORK_CONSOLE.openFriends();
+  }
+  try { const f = api(); if (f && f.onOpenFriendsPanel) f.onOpenFriendsPanel(openFromGuide); } catch { /* sem preload */ }
 
   root.FORK_CONSOLE_FRIENDS = { open, close, isOpen, syncCount, _setStateForTest };
   subscribe();

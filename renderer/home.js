@@ -166,7 +166,20 @@
     nextAch = 'load';
     Promise.resolve(api.achList(false)).then(p => { nextAch = pickNextAch(p); if (open && activeTab === 'home' && !subView) render(); }, () => { nextAch = { list: [], total: 0, earned: 0 }; });
   }
-  const capGrid = list => '<div class="cap-grid">' + list.map(c => `
+  // [FORK] Amigos jogando no Guia: o main devolve o bloco pronto (guideBlock em main/fork/steam-friends.js).
+  let guideFriends = null; // null: não pedido; 'load'; { show, label, friends }
+  function loadGuideFriends() {
+    if (guideFriends !== null || !guideApi || !guideApi.steamFriends) return;
+    guideFriends = 'load';
+    Promise.resolve(guideApi.steamFriends({ title: info && info.title, gameId: info && info.gameId }))
+      .then(b => { guideFriends = b || { show: false, friends: [] }; if (open && activeTab === 'home' && !subView && guideFriends.show) render(); },
+        () => { guideFriends = { show: false, friends: [] }; });
+  }
+  function openFriendsPanel() {
+    close('resume');
+    if (guideApi && guideApi.openFriends) Promise.resolve(guideApi.openFriends()).catch(() => {});
+  }
+  const capGrid = list =>'<div class="cap-grid">' + list.map(c => `
           <div class="cap-card${c.type === 'video' ? ' is-video' : ''}">
             <img src="${esc(c.thumbUrl)}" alt="" loading="lazy">
             <span>${esc(c.at ? hhmm(c.at) : c.gameName)}${c.type === 'video' ? ' · Clipe' : ''}</span>
@@ -1244,6 +1257,18 @@
         if (acts.includes('save')) saveTiles.push({ id: 'save', icon: 'save', label: 'Salvar estado', sub: info.slot ? `Slot ${info.slot}` : 'Save State', onChoose: () => close('save') });
         if (acts.includes('load')) saveTiles.push({ id: 'load', icon: 'load', label: 'Carregar estado', sub: info.slot ? `Slot ${info.slot}` : 'Load State', onChoose: () => close('load') });
         if (saveTiles.length) addMiniGrid(saveTiles, saveTiles.length);
+        // [FORK] Amigos jogando (docs/AMIGOS-STEAM-PLAN.md, fatia B): some sem chave ou sem ninguém jogando.
+        loadGuideFriends();
+        const gf = guideFriends && guideFriends !== 'load' ? guideFriends : null;
+        if (gf && gf.show && gf.friends.length) {
+          htmlParts.push(`<div class="g-sec-label g-sec-split"><span>Amigos jogando</span><span class="g-sec-count">${esc(gf.label)}</span></div>`);
+          gf.friends.forEach((f, i) => addRow({
+            id: 'friend-' + i, icon: 'user', thumb: f.avatar || '', label: f.nome, sub: (f.jogo && f.jogo.nome) || 'Jogando',
+            badge: f.noSeuJogo ? 'No seu jogo' : '', chevron: false, style: 'boxed friend-row',
+            onChoose: openFriendsPanel
+          }));
+          addRow({ id: 'friends-all', icon: 'user', label: 'Ver todos os amigos', chevron: true, style: 'boxed', onChoose: openFriendsPanel });
+        }
         if (info.ach) {
           loadNextAch();
           const na = nextAch && nextAch !== 'load' ? nextAch : null;
@@ -2432,6 +2457,7 @@
     stopRepeat();
     achReset();
     nextAch = null;
+    guideFriends = null;
 
     if (window.Sound && Sound.configure && info.sound) Sound.configure(info.sound);
     document.body.classList.remove('pointer');

@@ -418,6 +418,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     onNotificationsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:notificationsChanged', h); return () => ipcRenderer.removeListener('fork:notificationsChanged', h); },
     onSessionSummary: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:sessionSummary', h); return () => ipcRenderer.removeListener('fork:sessionSummary', h); },
     steamFriendsState: o => call('fork:steamFriends:state', o || {}),
+    onOpenFriendsPanel: fn => { const h = () => fn(); ipcRenderer.on('fork:openFriendsPanel', h); return () => ipcRenderer.removeListener('fork:openFriendsPanel', h); },
     onSteamFriendsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:steamFriendsChanged', h); return () => ipcRenderer.removeListener('fork:steamFriendsChanged', h); },
     steamDownloadsState: o => call('fork:steamDownloads:state', o || {}),
     steamDownloadsRefreshOwned: o => call('fork:steamDownloads:refreshOwned', o || {}),

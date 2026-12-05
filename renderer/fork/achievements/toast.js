@@ -15,7 +15,7 @@ try {
     ? `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#24477f"/><circle cx="24" cy="24" r="21" fill="none" stroke="url(#gPlatinum)" stroke-width="2.5"/><path d="M24 7l4.6 9.4 10.4 1.5-7.5 7.3 1.8 10.3L24 30.6l-9.3 4.9 1.8-10.3L9 17.9l10.4-1.5z" fill="url(#gPlatinum)"/><g transform="translate(17 15) scale(.58)" fill="#24477f">${CUP}</g></svg>`
     : `<svg viewBox="0 0 24 24" aria-hidden="true" fill="url(#g${t[0].toUpperCase()}${t.slice(1)})">${CUP}</svg>`;
   const pctText = r => (r == null || !Number.isFinite(Number(r)) ? '' : `${Number(r).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
-  const okIcon = src => /^(bsfile:|https:\/\/(?:shared\.cloudflare\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|media\.retroachievements\.org)\/)/.test(src || '');
+  const okIcon = src => /^(bsfile:|https:\/\/(?:shared\.cloudflare\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|avatars\.(?:cloudflare\.|akamai\.|fastly\.)?steamstatic\.com|media\.retroachievements\.org)\/)/.test(src || '');
 
   function layout() {
     const style = settings.toastStyle === 'playnite' ? 'card' : (STYLES.includes(settings.toastStyle) ? settings.toastStyle : 'card');
@@ -91,7 +91,24 @@ try {
   }
 
   layout();
-  if (data.sessionSummary || data.generic) {
+  // [FORK] Amigos da Steam (fatia B): avatar no lugar do ícone; ao lado, a capa do jogo (começou a jogar) ou o ícone da Steam (ficou online).
+  const STEAM_SVG = '<svg class="friend-steam" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-9.96 9.04l5.35 2.21a2.83 2.83 0 0 1 1.6-.49l2.39-3.46v-.05a3.78 3.78 0 1 1 3.78 3.78h-.09l-3.4 2.43a2.84 2.84 0 0 1-5.62.56L2.3 14.4A10 10 0 1 0 12 2Zm-4.24 15.17-1.22-.5a2.13 2.13 0 1 0 1.17-2.9l1.26.52a1.57 1.57 0 1 1-1.2 2.9Zm9.5-7.4a2.52 2.52 0 1 0-2.52 2.52 2.52 2.52 0 0 0 2.52-2.52Zm-4.4 0a1.89 1.89 0 1 1 1.89 1.89 1.89 1.89 0 0 1-1.9-1.89Z"/></svg>';
+  if (data.friend) {
+    body.classList.add('friend-notif', data.friend === 'jogando' ? 'friend-playing' : 'friend-online');
+    $('label').textContent = data.friend === 'jogando' ? 'Amigo começou a jogar' : 'Amigo ficou online';
+    $('name').textContent = String(data.name || 'Amigo da Steam');
+    $('description').textContent = data.friend === 'jogando' ? String(data.game || 'Jogando') : 'Online na Steam';
+    showIcon(data.avatar || '', '<circle cx="12" cy="8" r="4" fill="currentColor" stroke="none"/><path d="M4 21a8 8 0 0 1 16 0z" fill="currentColor" stroke="none"/>');
+    const side = $('tro');
+    if (data.friend === 'jogando' && okIcon(data.cover)) {
+      const img = document.createElement('img');
+      img.className = 'friend-cover';
+      img.alt = '';
+      img.onerror = () => { side.innerHTML = STEAM_SVG; };
+      img.src = data.cover;
+      side.appendChild(img);
+    } else side.innerHTML = STEAM_SVG;
+  } else if (data.sessionSummary || data.generic) {
     body.classList.add(data.sessionSummary ? 'session-summary' : 'generic-notif');
     $('label').textContent = data.sessionSummary ? 'Sessão encerrada' : String(data.title || 'Orbitals');
     $('name').textContent = data.sessionSummary ? String(data.title || 'Jogo') : String(data.name || 'Notificação');

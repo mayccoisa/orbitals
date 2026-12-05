@@ -296,6 +296,8 @@
 
   const homeShell = {
     goSection: id => setSection(id),
+    // [FORK] Amigos da Steam (fatia B): o Guia pede o painel; o foco passa pelo ícone do topo para voltar a ele no B.
+    openFriends: () => { if (!rootEl || !engine || !root.FORK_CONSOLE_FRIENDS || root.FORK_CONSOLE_FRIENDS.isOpen()) return; const icon = rootEl.querySelector('[data-tool="friends"]'); if (icon) engine.focus(icon, 'restore'); root.FORK_CONSOLE_FRIENDS.open(rootEl, engine); },
     openProfile: tabId => openProfile(tabId),
     openSearch: q => openSearch(q),
     openNews: item => openNews(item),

@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.24.0] · 2026-12-05
+
+### Amigos da Steam no Modo Console
+- **Amigos da Steam no topo:** um ícone ao lado do sino mostra quantos amigos estão online e abre a lista com quem joga o quê.
+- **Amigos jogando no Guia:** até três amigos em jogo, com quem está no seu jogo primeiro.
+- **Aviso quando um amigo entra:** um aviso aparece quando um amigo fica online ou começa a jogar, também por cima do jogo.
+- **Avisos de amigos em Notificações:** cada aviso liga e desliga, e dá para avisar só dos amigos favoritos.
+- **Chave da Steam em um passo:** sem a chave da Web API, o card da lista leva direto ao campo onde ela se digita.
+
 ## [1.23.0] · 2026-12-05
 
 ### Status igual ao da web, opções do jogo repaginadas, teclado novo e Configurações mais claras

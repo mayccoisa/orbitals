@@ -133,9 +133,10 @@ function findLocalSteamCover(appid, d) {
   try {
     const shelves = lastShelves.length ? lastShelves : (d && d.getLastLib ? d.getLastLib() : []);
     for (const shelf of shelves || []) for (const item of (shelf && shelf.games) || []) {
-      const id = String(item.appid || ((item.id || '').match(/steam[-_:](d+)/i) || [])[1] || '');
+      // Jogo Steam da biblioteca: { id: 'steam-<appid>', appid, art: { front, hero, icon } } (main/steam.js).
+      const id = String(item.appid || ((item.id || '').match(/^steam[-_:](\d+)$/i) || [])[1] || '');
       if (id !== String(appid)) continue;
-      const c = item.coverUrl || item.cover || item.img || '';
+      const c = (item.art && (item.art.front || item.art.icon)) || '';
       if (!c) return '';
       if (/^(https?|file|data|boxshelf):/i.test(c)) return c;
       return d && typeof d.fileUrl === 'function' ? d.fileUrl(c) : '';
@@ -1482,6 +1483,19 @@ function registerIpc() {
     if (diagnostics) diagnostics.info('capture.auto.toggle', { enabled: !!saved.autoCaptureEnabled, intervalMinutes: saved.screenshotIntervalMinutes });
     return { ok: true, enabled: !!saved.autoCaptureEnabled, intervalMinutes: saved.screenshotIntervalMinutes };
   });
+  // [FORK] Amigos da Steam no Guia (fatia B): o bloco "Amigos jogando" já vem pronto (até 3, "No seu jogo" primeiro).
+  handle('guide:steamFriends', async o => {
+    const st = steamFriends ? await steamFriends.getState() : null;
+    return require('./steam-friends').guideBlock(st, obj(o));
+  });
+  handle('guide:openFriends', async () => {
+    const w = d.getWin && d.getWin();
+    if (w && !w.isDestroyed()) {
+      try { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } catch { /* janela fechando */ }
+      send('fork:openFriendsPanel', {});
+    }
+    return true;
+  });
   handle('guide:openLogsFolder', async () => {
     if (!diagnostics) return { ok: false };
     const p = diagnostics.getPaths();
@@ -2232,6 +2246,28 @@ function init(d) {
     getCredentials: () => (steamDownloads ? steamDownloads.getCredentials() : null),
     findLocalCover: appid => findLocalSteamCover(appid, d),
     onChanged: st => send('fork:steamFriendsChanged', st),
+    // [FORK] Fatia B: aviso quando um amigo fica online ou começa a jogar, na fila dos troféus.
+    onEvents: async events => {
+      if (!notifications) return;
+      const cfg = achievements ? await achievements.getSettings().catch(() => ({})) : {};
+      const { filterFriendEvents } = require('./steam-friends');
+      for (const ev of filterFriendEvents(events, cfg)) {
+        const f = ev.friend || {};
+        const playing = ev.type === 'jogando';
+        notifications.push({
+          category: 'system',
+          title: playing ? 'Amigo começou a jogar' : 'Amigo ficou online',
+          body: playing ? `${f.nome} · ${(f.jogo && f.jogo.nome) || 'Jogando'}` : `${f.nome} · Online na Steam`,
+          icon: 'system',
+          thumb: f.avatar || '',
+          showToast: true,
+          toastPayload: {
+            type: 'friend', kind: ev.type, friend: f,
+            settings: { toastPosition: cfg.toastPosition || 'bottom-right', toastStyle: cfg.toastStyle === 'compact' ? 'compact' : 'card', toastScale: cfg.toastScale || 100, toastSeconds: Math.min(Number(cfg.toastSeconds) || 5, 6), toastSound: false, toastTimeBar: cfg.toastTimeBar, toastMaxVisible: 1 }
+          }
+        });
+      }
+    },
     log: d.log
   });
   d.invalidateRoots();

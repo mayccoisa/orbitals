@@ -55,20 +55,39 @@
     { key: 'screenshotOnAchievement', type: 'toggle', label: 'Salvar print', sub: 'Vai para Capturas, junto dos prints do jogo' },
     { key: 'screenshotKind', type: 'cycle', label: 'Tipo de print', sub: 'Só o jogo ou com o aviso na imagem', options: [['toast', 'Com o aviso'], ['clean', 'Limpo']], when: s => !!s.screenshotOnAchievement },
     { key: 'screenshotTrophies', type: 'cycle', label: 'Troféus que geram print', sub: 'A platina sempre gera', options: [['all', 'Todos'], ['silver', 'Prata para cima'], ['gold', 'Ouro e platina'], ['platinum', 'Só platina']], when: s => !!s.screenshotOnAchievement },
-    { key: 'clipOnAchievement', type: 'toggle', label: 'Clipe dos últimos 30 s', sub: 'Grava em MP4 junto com o print' }
+    { key: 'clipOnAchievement', type: 'toggle', label: 'Clipe dos últimos 30 s', sub: 'Grava em MP4 junto com o print' },
+    // [FORK] Amigos da Steam (docs/AMIGOS-STEAM-PLAN.md, fatia B). Os favoritos entram depois, vindos da lista de amigos.
+    { section: 'Amigos' },
+    { key: 'friendsOnline', type: 'toggle', label: 'Quando um amigo fica online', sub: 'Avatar e nome por cima do jogo, com o ícone da Steam' },
+    { key: 'friendsPlaying', type: 'toggle', label: 'Quando um amigo começa a jogar', sub: 'Com a capa do jogo ao lado' },
+    { key: 'friendsFavoritesOnly', type: 'toggle', label: 'Avisar só de favoritos', sub: 'Marque os favoritos na lista logo abaixo' }
   ];
+  const ESTADO = { jogando: 'Jogando', online: 'Online', ocupado: 'Ocupado', ausente: 'Ausente', offline: 'Offline' };
+  // Uma linha por amigo, visível só com "Avisar só de favoritos" ligado.
+  function favoriteRows(friends) {
+    const list = (friends || []).filter(fr => fr && fr.steamid);
+    if (!list.length) return [];
+    return [{ section: 'Favoritos', when: s => !!s.friendsFavoritesOnly }, ...list.map(fr => ({
+      key: 'fav:' + fr.steamid, saveKey: 'friendsFavorites', steamid: String(fr.steamid), type: 'fav',
+      label: fr.nome || 'Amigo da Steam',
+      sub: fr.estado === 'jogando' && fr.jogo && fr.jogo.nome ? 'Jogando ' + fr.jogo.nome : (ESTADO[fr.estado] || 'Offline'),
+      when: s => !!s.friendsFavoritesOnly
+    }))];
+  }
 
   const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   const glyph = btn => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph ? root.FORK_CONSOLE.glyph(btn) : `<span class="fkan-key">${esc(btn.toUpperCase())}</span>`);
 
   function valueOf(row, s) {
     const v = getKey(s, row.key);
+    if (row.type === 'fav') return (s.friendsFavorites || []).includes(row.steamid);
     if (row.type === 'toggle') return v !== false;
     if (row.type === 'range') return Number.isFinite(Number(v)) ? Number(v) : row.min;
     return v;
   }
   function labelOf(row, s) {
     const v = valueOf(row, s);
+    if (row.type === 'fav') return v ? 'Favorito' : 'Não favorito';
     if (row.type === 'toggle') return v ? 'Ligado' : 'Desligado';
     if (row.type === 'range') return row.fmt(v);
     const opts = optionsOf(row, s);
@@ -78,6 +97,7 @@
   // Próximo valor da linha: dir +1/-1. Toggle inverte; cycle dá a volta; range para nas pontas.
   function stepValue(row, s, dir) {
     const v = valueOf(row, s);
+    if (row.type === 'fav') { const cur = (s.friendsFavorites || []).filter(id => id !== row.steamid); return v ? cur : [...cur, row.steamid]; }
     if (row.type === 'toggle') return !v;
     if (row.type === 'range') return Math.max(row.min, Math.min(row.max, v + dir * row.step));
     const opts = optionsOf(row, s);
@@ -96,7 +116,9 @@
     let pending = {};
     let status = '';
 
-    const visibleRows = () => ROWS.filter(r => r.key && (!r.when || r.when(settings)));
+    let friendRows = [];
+    const allRows = () => ROWS.concat(friendRows);
+    const visibleRows = () => allRows().filter(r => r.key && (!r.when || r.when(settings)));
 
     function flushSave() {
       clearTimeout(saveTimer);
@@ -145,7 +167,7 @@
     function rowHtml(row) {
       const sel = row.key === focusKey;
       let ctl;
-      if (row.type === 'toggle') ctl = `<span class="fkan-sw${valueOf(row, settings) ? ' is-on' : ''}" aria-hidden="true"><i></i></span>`;
+      if (row.type === 'toggle' || row.type === 'fav') ctl = `<span class="fkan-sw${valueOf(row, settings) ? ' is-on' : ''}" aria-hidden="true"><i></i></span>`;
       else if (row.type === 'range') {
         const v = valueOf(row, settings);
         const pct = Math.round(((v - row.min) / (row.max - row.min)) * 100);
@@ -166,8 +188,8 @@
       const keep = list.scrollTop;
       let html = '';
       let lastSection = '';
-      for (const r of ROWS) {
-        if (r.section) { lastSection = r.section; continue; }
+      for (const r of allRows()) {
+        if (r.section) { lastSection = (!r.when || r.when(settings)) ? r.section : ''; continue; }
         if (r.when && !r.when(settings)) continue;
         if (lastSection) { html += `<div class="fkan-sec">${esc(lastSection)}</div>`; lastSection = ''; }
         html += rowHtml(r);
@@ -240,7 +262,7 @@
         return true;
       }
       if ((a === 'left' || a === 'right' || a === 'ok') && row) {
-        setValue(row.key, stepValue(row, settings, a === 'left' ? -1 : 1));
+        setValue(row.saveKey || row.key, stepValue(row, settings, a === 'left' ? -1 : 1));
         return true;
       }
       if (a === 'lb' || a === 'rb') {
@@ -302,6 +324,7 @@
     Promise.resolve(api().achievementsList({ page: 0 })).then(r => {
       if (!back) return;
       settings = (r && r.settings) || {};
+      if (api().steamFriendsState) Promise.resolve(api().steamFriendsState({})).then(st => { friendRows = favoriteRows(st && st.friends); if (back) paintList(); }).catch(() => {});
       paintList();
       paintPreview();
     }).catch(e => {
@@ -312,7 +335,7 @@
     return back;
   }
 
-  const exported = { open, ROWS, stepValue, labelOf };
+  const exported = { open, ROWS, stepValue, labelOf, favoriteRows };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   else root.FORK_CONSOLE_ACH_NOTIFY = exported;
 })(typeof window !== 'undefined' ? window : globalThis);

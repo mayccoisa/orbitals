@@ -1036,3 +1036,9 @@ body.reduce-motion .guide-shell, body.reduce-motion .dim, body.reduce-motion .to
 .cap-card span { font-size: 15px; }
 /* [FORK] Pedido do dono (05/12/2026): o Guia sai sem o rodapé de botões; o espaço volta para o conteúdo. */
 .foot { display: none !important; }
+
+/* [FORK] Amigos jogando no Guia (docs/AMIGOS-STEAM-PLAN.md, fatia B) */
+.g-sec-label.g-sec-split { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.g-sec-label .g-sec-count { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.g-item.friend-row .rec-thumb { border-radius: 50%; width: 40px; height: 40px; object-fit: cover; }
+.g-item.friend-row .g-badge { font-weight: 500; }

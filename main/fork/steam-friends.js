@@ -50,10 +50,57 @@ function buildState(friends, extra = {}) {
   return { status: 'ok', friends: sorted, online, total: sorted.length, updatedAt: Date.now(), ...extra };
 }
 
+// [FORK] Fatia B: transições que viram aviso. A primeira leitura (prev sem lista ok) não gera nada.
+// "online": estava offline (ou não aparecia) e agora está online, ocupado ou ausente sem jogo.
+// "jogando": não estava jogando e agora está (de offline direto para jogando vale só este).
+function diffFriends(prev, next) {
+  if (!prev || prev.status !== 'ok' || !next || next.status !== 'ok') return [];
+  const before = new Map((prev.friends || []).map(f => [f.steamid, f]));
+  const out = [];
+  for (const f of next.friends || []) {
+    const was = before.get(f.steamid);
+    const wasEstado = was ? was.estado : 'offline';
+    if (f.estado === 'jogando' && wasEstado !== 'jogando') out.push({ type: 'jogando', friend: f });
+    else if (f.estado !== 'offline' && f.estado !== 'jogando' && wasEstado === 'offline') out.push({ type: 'online', friend: f });
+  }
+  return out;
+}
+
+// Filtro das Configurações (Notificações > Amigos): cada tipo liga e desliga; "só favoritos" restringe.
+function filterFriendEvents(events, settings = {}) {
+  const favs = new Set((settings.friendsFavorites || []).map(String));
+  return (events || []).filter(ev => {
+    if (ev.type === 'online' && settings.friendsOnline === false) return false;
+    if (ev.type === 'jogando' && settings.friendsPlaying === false) return false;
+    if (settings.friendsFavoritesOnly && !favs.has(String(ev.friend && ev.friend.steamid))) return false;
+    return true;
+  });
+}
+
+const normTitle = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+// Bloco "Amigos jogando" do Guia: até 3, quem joga o jogo aberto primeiro (chip "No seu jogo").
+// Sem chave, sem lista ou sem ninguém jogando: show false e o bloco não aparece.
+function guideBlock(state, game = {}) {
+  const none = { show: false, label: '', friends: [] };
+  if (!state || state.status !== 'ok') return none;
+  const playing = (state.friends || []).filter(f => f.estado === 'jogando' && f.jogo);
+  if (!playing.length) return none;
+  const appid = String(game.appid || ((String(game.gameId || '').match(/^steam[-_:](\d+)$/i) || [])[1]) || '');
+  const title = normTitle(game.title);
+  const same = f => !!((appid && f.jogo.appid === appid) || (title && normTitle(f.jogo.nome) === title));
+  const list = playing.map((f, i) => ({ ...f, noSeuJogo: same(f), _i: i }))
+    .sort((a, b) => (b.noSeuJogo - a.noSeuJogo) || (a._i - b._i))
+    .slice(0, 3)
+    .map(({ _i, ...f }) => f);
+  return { show: true, label: `${state.online} de ${state.total} online`, friends: list };
+}
+
 function createSteamFriendsManager(opts = {}) {
   const getCredentials = typeof opts.getCredentials === 'function' ? opts.getCredentials : async () => null;
   const fetchImpl = opts.fetch || (typeof fetch === 'function' ? fetch : null);
   const onChanged = typeof opts.onChanged === 'function' ? opts.onChanged : () => {};
+  const onEvents = typeof opts.onEvents === 'function' ? opts.onEvents : () => {};
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   const intervalMs = Math.max(15000, Number(opts.intervalMs) || DEFAULT_INTERVAL);
   const findLocalCover = opts.findLocalCover;
@@ -74,7 +121,11 @@ function createSteamFriendsManager(opts = {}) {
   }
 
   function publish(next) {
+    const prev = state;
     state = next;
+    // Avisos só a partir da segunda leitura ok; erro de rede no meio mantém o último ok (não publica).
+    const events = diffFriends(prev, next);
+    if (events.length) { try { onEvents(events, state); } catch (e) { log('[fork:steam-friends] onEvents falhou:', e.message); } }
     const sig = JSON.stringify([next.status, next.friends.map(f => [f.steamid, f.estado, f.jogo && f.jogo.appid, f.nome, f.avatar])]);
     if (sig === lastSig) return;
     lastSig = sig;
@@ -133,4 +184,4 @@ function createSteamFriendsManager(opts = {}) {
   return { start, stop, refresh, getState, dispose: stop };
 }
 
-module.exports = { createSteamFriendsManager, normalizeFriend, sortFriends, buildState, steamCapsule };
+module.exports = { createSteamFriendsManager, normalizeFriend, sortFriends, buildState, steamCapsule, diffFriends, filterFriendEvents, guideBlock };

@@ -62,3 +62,12 @@ body.pos-center{align-items:center}
 @keyframes arrive-top{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
 @keyframes drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}.tbar i{animation:none}}
+
+/* [FORK] Amigos da Steam (fatia B): avatar redondo no lugar do ícone; à direita, a capa do jogo ou o ícone da Steam. */
+body.friend-notif .pic { border-radius: 50%; overflow: hidden; }
+body.friend-notif .pic img { border-radius: 50%; }
+body.friend-notif .under { display: none; }
+body.friend-notif .tro { display: flex; align-items: center; justify-content: center; flex: none; }
+body.friend-notif .tro .friend-cover { width: 52px; height: 72px; border-radius: 6px; object-fit: cover; display: block; }
+body.friend-notif .tro .friend-steam { width: 40px; height: 40px; color: #c9c4bb; }
+body.compact.friend-notif .tro .friend-cover { width: 40px; height: 56px; }
