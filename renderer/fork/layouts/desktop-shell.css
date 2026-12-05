@@ -507,11 +507,6 @@ body:not(.fkc-console-theme) .fk-back:active { transform: scale(0.96); }
   grid-auto-rows: max-content;
   gap: max(18px, calc(24 * var(--rcd-u))) max(14px, calc(18 * var(--rcd-u)));
 }
-.rc-shell .rc-card-plat-chip {
-  background: rgba(13, 14, 17, 0.82);
-  border: 0;
-  box-shadow: none;
-}
 .rc-shell .rc-card-art .fk-game-play-badge {
   background: rgba(13, 14, 17, 0.82);
   color: var(--rcd-ink);
@@ -632,3 +627,123 @@ body:not(.fkc-console-theme) .fk-back:active { transform: scale(0.96); }
   text-transform: none;
 }
 .rc-shell .rcd-head:has(+ .rcd-news) { margin-bottom: -8px; }
+
+/* Loja (rascunho tela 9): faixa da Steam, abas em chips com contagem e cards sem moldura */
+.rc-shell .rcd-store-head { margin: 0; }
+.rc-shell .rcd-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: var(--rcd-r);
+  background: var(--rcd-card);
+  border: 1px solid var(--rcd-line);
+}
+.rc-shell .rcd-strip-text {
+  flex: 1;
+  margin: 0;
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink2);
+}
+.rc-shell .rcd-strip-field { flex: 1; min-width: 220px; margin: 0; }
+.rc-shell .rcd-strip-field label { color: var(--rcd-ink2); font-weight: 500; }
+.rc-shell .rcd-strip-field input {
+  height: var(--rcd-h);
+  border-radius: 9px;
+  border: 1px solid var(--rcd-line);
+  background: var(--rcd-card2);
+  color: var(--rcd-ink);
+  box-shadow: none;
+}
+.rc-shell .rcd-strip .rc-cta-primary { height: var(--rcd-h); padding: 0 16px; }
+.rc-shell .rcd-store-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: -6px 0 -6px;
+}
+.rc-shell .rcd-store-bar .rcd-chips { margin: 0; }
+.rc-shell .rcd-store-search .fk-search { width: max(200px, calc(280 * var(--rcd-u))); }
+.rc-shell .rcd-btn[disabled] { opacity: 0.6; cursor: default; }
+.rc-shell .fk-store-grid {
+  grid-template-columns: repeat(auto-fill, minmax(max(220px, calc(280 * var(--rcd-u))), 1fr));
+  gap: max(18px, calc(24 * var(--rcd-u))) max(14px, calc(18 * var(--rcd-u)));
+}
+.rc-shell .fk-store-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  color: var(--rcd-ink);
+  transition: none;
+}
+.rc-shell .fk-store-card:hover { transform: none; }
+.rc-shell .fk-store-thumb {
+  border-radius: var(--rcd-r);
+  background: var(--rcd-card);
+}
+.rc-shell .fk-store-card:hover .fk-store-thumb { background: var(--rcd-hov); }
+.rc-shell .fk-store-card:focus-visible { outline: none !important; }
+.rc-shell .fk-store-card:focus-visible .fk-store-thumb,
+.rc-shell .fk-store-card.fk-pad-focus .fk-store-thumb {
+  outline: 2px solid var(--rcd-ink);
+  outline-offset: 3px;
+}
+.rc-shell .fk-store-card.fk-pad-focus { outline: none !important; }
+.rc-shell .fk-deal-badge,
+.rc-shell .fk-wl-badge {
+  background: rgba(13, 14, 17, 0.82);
+  color: var(--rcd-ink);
+  border: 0;
+  box-shadow: none;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.rc-shell .fk-store-body { padding: 10px 2px 0; gap: 4px; }
+.rc-shell .fk-store-title { font-size: var(--rcd-fs-cap); font-weight: 500; color: var(--rcd-ink); }
+.rc-shell .fk-price-orig { color: var(--rcd-ink3); }
+.rc-shell .fk-price-now { font-size: var(--rcd-fs-cap); font-weight: 600; color: var(--rcd-ink); }
+.rc-shell .fk-rel-date { color: var(--rcd-ink3); }
+.rc-shell .fk-rel-chip { background: var(--rcd-card2); color: var(--rcd-ink2); font-weight: 500; }
+
+/* Varredura do Desktop: peso máximo 600 e nada de sombra colorida.
+ * :where() mantém a especificidade baixa, para não subir o que já foi baixado acima.
+ * Conquistas, Atividade e Capturas ficam com desktop-pages.css. */
+body:not(.fkc-console-theme) :where(
+  .fk-info-ico, .fk-nav-tab, .fk-brand-subbadge, .fk-brand-txt,
+  .fk-plat-count-tag, .fk-plat-start, .fk-plat-title, .fk-games-title,
+  .fk-game-cover-fallback, .fk-game-plat-badge, .fk-game-play-badge, .fk-hint-k,
+  .fk-layout-badge, .fk-layout-cur, .fk-lp-tile, .fk-field label,
+  .rc-brand-badge, .rc-side-sec, .rc-row-head h2, .rc-link-btn, .rc-card-plat,
+  .rc-card-title, .rc-news-tag, .rc-news-title,
+  .fk-deal-badge, .fk-deal-mini, .fk-wl-badge, .fk-store-title, .fk-price-now, .fk-rel-chip,
+  .fk-loc-kicker, .fk-loc-title, .fk-loc-drive-badge, .fk-loc-card-name,
+  .fk-ver-pill-btn, .fk-upd-toast,
+  .mc-kicker, .mc-active-pill, .mc-tab, .mc-pane-kicker, .mc-plat-chip, .mc-auto-chip,
+  .mc-cnt-chip, .mc-block-title, .mc-block-size, .mc-insp-title, .mc-slots-head,
+  .mc-slot-num, .mc-slot-date, .mc-path-state,
+  .cb-banner, .cb-sec-head, .cb-pill
+) { font-weight: 600; }
+body:not(.fkc-console-theme) .fk-side h3,
+body:not(.fkc-console-theme) .fk-card-head h3,
+body:not(.fkc-console-theme) .fk-lp-tile.sel em,
+body:not(.fkc-console-theme) .fk-loc-fallback span,
+body:not(.fkc-console-theme) .mc-capacity-line b,
+body:not(.fkc-console-theme) .cb-stat-card small,
+body:not(.fkc-console-theme) .cb-stat-card b { font-weight: 600; }
+/* Pesos inline do Repack Hub e do detalhe (store-ui.js), só fora do Console */
+body:not(.fkc-console-theme) :is(#fkRepackDetailBody, .rc-main) [style*="font-weight:800"],
+body:not(.fkc-console-theme) :is(#fkRepackDetailBody, .rc-main) [style*="font-weight:700"] { font-weight: 600 !important; }
+
+/* Sombras coloridas viram nada; estado selecionado vira contorno creme */
+body:not(.fkc-console-theme) :is(
+  .fk-nav-tab.active, .fk-layout-opt.active, .fk-lp-3dcases .c.mid, .rc-brand-badge,
+  .fk-loc-emblem, .mc-gauge i, .mc-tab.active, .mc-jewel
+) { box-shadow: none; }
+body:not(.fkc-console-theme) :is(
+  .fk-lb-thumb.active, .fk-loc-card:hover, .fk-loc-card.fk-pad-focus, .fk-loc-card.selected,
+  .mc-block.selected, .cb-row:hover, .cb-row.fk-pad-focus
+) { box-shadow: 0 0 0 2px #f3efe8; }
+body:not(.fkc-console-theme) .mc-shell.mc-focused .mc-cur { box-shadow: 0 0 0 2px #f3efe8 !important; }
+body:not(.fkc-console-theme) .fk-game-card.selected { box-shadow: 0 0 0 2px #f3efe8; }

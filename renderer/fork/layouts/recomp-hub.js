@@ -369,7 +369,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
               <div class="rc-card-art">
                 ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title, x.g)}
-                <span class="rc-card-plat">${esc(x.sysShort)}</span>
+                <span class="rc-card-plat">${esc(libPlatTag(x.platId, x.sysShort))}</span>
               </div>
               <div class="rc-card-body">
                 <div class="rc-card-title" title="${esc(x.g.title)}">${esc(x.g.title)}</div>
@@ -637,19 +637,19 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       ${isAll ? `
         <div class="rcd-chips" role="group" aria-label="Filtrar por plataforma">
           <button type="button" class="fk-sort-pill rcd-chip active" data-lsys="all" aria-pressed="true">Todas <span class="rcd-chip-n">${all.length}</span></button>
-          ${shelves.map(s => `<button type="button" class="fk-sort-pill rcd-chip" data-lsys="${esc(s.id)}" aria-pressed="false">${esc((meta[s.id] && meta[s.id].short) || s.name)} <span class="rcd-chip-n">${s.games.length}</span></button>`).join('')}
+          ${shelves.map(s => `<button type="button" class="fk-sort-pill rcd-chip" data-lsys="${esc(s.id)}" aria-pressed="false">${esc(s.id === 'local' ? 'Locais' : ((meta[s.id] && meta[s.id].short) || s.name))} <span class="rcd-chip-n">${s.games.length}</span></button>`).join('')}
         </div>
       ` : ''}
 
       <div class="rcd-lib-grid">
         ${list.slice(0, 240).map(x => {
           const st = stats[x.g.id];
-          const logo = platLogoOf(x.platId || x.sh.id, x.g);
+          const platTag = isAll ? libPlatTag(x.platId || x.sh.id, x.sysShort) : '';
           return `
             <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
               <div class="rc-card-art">
                 ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title, x.g)}
-                ${isAll && logo ? `<span class="rc-card-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy" decoding="async"></span>` : ''}
+                ${platTag ? `<span class="rc-card-plat">${esc(platTag)}</span>` : ''}
                 ${window.FORK_STEAM_DOWNLOADS ? window.FORK_STEAM_DOWNLOADS.badgeHtml(x.g.id) : ''}
                 ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
               </div>
@@ -662,6 +662,12 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         }).join('')}
       </div>
     `;
+  }
+
+  // Etiqueta de texto curta e neutra no canto da capa (Switch, PSP, PS2, 3DS, Local).
+  function libPlatTag(id, short) {
+    if (id === 'local') return 'Local';
+    return String(short || '').trim();
   }
 
   function renderNewsTab() {
