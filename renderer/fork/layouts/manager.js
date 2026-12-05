@@ -1222,7 +1222,8 @@ window.FORK_HUB = (() => {
     'fork/theme/console-store.css',
     'fork/theme/console-captures.css',
     'fork/theme/console-saves.css',
-    'fork/theme/console-settings.css'
+    'fork/theme/console-settings.css',
+    'fork/theme/console-friends.css'
   ];
   const CONSOLE_JS = [
     'fork/theme/focus-engine.js',
@@ -1243,6 +1244,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-manual.js',
     'fork/theme/console-mods.js',
     'fork/theme/console-notifications.js',
+    'fork/theme/console-friends.js',
     'fork/theme/console-search.js',
     'fork/theme/console-profile.js',
     'fork/theme/console-achievements.js',

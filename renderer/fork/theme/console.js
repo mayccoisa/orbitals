@@ -94,8 +94,8 @@
     { id: 'activity', label: 'Atividade', mod: 'activity', icon: ICONS.activity },
     { id: 'saves', label: 'Cofre de saves', mod: null, icon: ICONS.save }
   ];
-  const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', left: '←', right: '→', up: '↑', down: '↓', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View', rs: 'RS' };
-  const KEY_LABEL = { ok: 'Enter', back: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: 'Z', rt: 'C', view: 'V', menu: 'M', rs: 'R', home: 'Alt+G', left: '←', right: '→', up: '↑', down: '↓' };
+  const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', left: '←', right: '→', up: '↑', down: '↓', ud: '↕', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View', rs: 'RS' };
+  const KEY_LABEL = { ok: 'Enter', back: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: 'Z', rt: 'C', view: 'V', menu: 'M', rs: 'R', home: 'Alt+G', left: '←', right: '→', up: '↑', down: '↓', ud: '↑↓' };
   const PAD_STYLE_MAP = {
     xbox: {
       face: { ok: ['A', 'a'], back: ['B', 'b'], x: ['X', 'x'], y: ['Y', 'y'] },
@@ -170,6 +170,7 @@
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+    users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
     music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="9" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'
@@ -333,6 +334,7 @@
         </div>
         <div class="fkc-tools">
           <button type="button" class="fkc-ico" data-tool="music" data-fk-music-btn title="Música" aria-label="Música" data-fx data-fx-group="bar" data-fx-id="tool-music" data-fx-hints="ok:Abrir Música">${ICON.music}</button>
+          <button type="button" class="fkc-ico fkc-friends-btn" data-tool="friends" title="Amigos" aria-label="Amigos" data-fx data-fx-group="bar" data-fx-id="tool-friends" data-fx-hints="ok:Ver amigos">${ICON.users}<span class="fkc-friends-count" data-fk-friends-count hidden></span></button>
           <button type="button" class="fkc-ico" data-tool="notif" title="Notificações" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" data-fk-notif-badge hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="settings" title="Configurações" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
           <span class="fkc-batt" hidden></span>
@@ -711,6 +713,10 @@
   function onTool(id) {
     if (id === 'guide') { if (root.FORK_HUB) root.FORK_HUB.openGuide(); return; }
     if (id === 'search') { openSearch(); return; }
+    if (id === 'friends') {
+      if (root.FORK_CONSOLE_FRIENDS && engine && rootEl) root.FORK_CONSOLE_FRIENDS.open(rootEl, engine);
+      return;
+    }
     if (id === 'notif') {
       if (root.FORK_CONSOLE_NOTIFICATIONS && engine && rootEl) { root.FORK_CONSOLE_NOTIFICATIONS.open(rootEl, engine); return; }
       if (root.FORK_HUB) root.FORK_HUB.openGuide();
@@ -765,6 +771,7 @@
     ctx = wrapCtx(context);
     el.classList.add('fkc-root');
     el.innerHTML = `<div class="fkc"><div class="fkc-backdrop" aria-hidden="true"><div class="fkh-bg-layer"></div><div class="fkh-bg-layer"></div></div>${barHtml()}<main class="fkc-content"><div class="fkc-host"></div></main><footer class="fkc-foot" aria-label="Comandos"></footer></div>`;
+    if (root.FORK_CONSOLE_FRIENDS) root.FORK_CONSOLE_FRIENDS.syncCount();
     engine = root.FORK_FOCUS.createEngine({
       root: () => rootEl,
       topModal: () => (root.FORK_MODAL ? root.FORK_MODAL.top() : null),

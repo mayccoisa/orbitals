@@ -41,6 +41,7 @@ const { createAchievementsManager, TROPHIES: ACH_TROPHIES, cleanSettings: cleanA
 const { createAchievementToast } = require('./achievement-toast');
 const { createNotificationsManager, formatSessionDuration } = require('./notifications');
 const { createSteamDownloadsManager } = require('./steam-downloads');
+const { createSteamFriendsManager } = require('./steam-friends');
 const { createMusicHubManager } = require('./music-hub');
 const { createCompanionInstaller, pauseAfterBackgroundLaunch } = require('./companion-apps');
 const { createWiimoteGate } = require('./wiimote-gate');
@@ -119,6 +120,7 @@ let achievements = null;
 let achievementToast = null;
 let notifications = null;
 let steamDownloads = null;
+let steamFriends = null;
 let musicHub = null;
 let companionInstaller = null;
 let perfOverlay = null;
@@ -126,6 +128,22 @@ let discordHub = null;
 let diagnostics = null;
 let freezeTracker = null; // docs/TRAVADAS-PLAN.md slice 1: names the fork work running when the main process freezes
 // Wraps a manager's methods so calls from the fork (game hooks, timers in this file, IPC) are timed by the tracker.
+// [FORK] Capa local de um jogo da Steam na biblioteca (usada pelo painel de amigos).
+function findLocalSteamCover(appid, d) {
+  try {
+    const shelves = lastShelves.length ? lastShelves : (d && d.getLastLib ? d.getLastLib() : []);
+    for (const shelf of shelves || []) for (const item of (shelf && shelf.games) || []) {
+      const id = String(item.appid || ((item.id || '').match(/steam[-_:](d+)/i) || [])[1] || '');
+      if (id !== String(appid)) continue;
+      const c = item.coverUrl || item.cover || item.img || '';
+      if (!c) return '';
+      if (/^(https?|file|data|boxshelf):/i.test(c)) return c;
+      return d && typeof d.fileUrl === 'function' ? d.fileUrl(c) : '';
+    }
+  } catch { /* biblioteca ainda não carregada */ }
+  return '';
+}
+
 function trackManager(name, obj) {
   if (!freezeTracker || !obj || typeof obj !== 'object') return obj;
   for (const key of Object.keys(obj)) {
@@ -1550,6 +1568,7 @@ function registerIpc() {
   handle('fork:notifications:setDnd', o => notifications.setDnd(obj(o)));
 
   // Steam Downloads & Updates
+  handle('fork:steamFriends:state', o => (steamFriends ? steamFriends.getState({ force: !!obj(o).force }) : { status: 'sem-chave', friends: [], online: 0, total: 0 }));
   handle('fork:steamDownloads:state', o => steamDownloads.getState({ force: !!obj(o).force }));
   handle('fork:steamDownloads:refreshOwned', o => steamDownloads.refreshOwned({ force: !!obj(o).force }));
   handle('fork:steamDownloads:setConfig', o => {
@@ -2209,9 +2228,15 @@ function init(d) {
     diagnostics,
     log: d.log
   });
+  steamFriends = createSteamFriendsManager({
+    getCredentials: () => (steamDownloads ? steamDownloads.getCredentials() : null),
+    findLocalCover: appid => findLocalSteamCover(appid, d),
+    onChanged: st => send('fork:steamFriendsChanged', st),
+    log: d.log
+  });
   d.invalidateRoots();
   for (const [name, mgr] of [['achievements', achievements], ['captures', captures], ['store', store], ['guide', guide],
-    ['hubSync', hubSync], ['collections', collections], ['gameManuals', gameManuals], ['mods', mods], ['localLib', localLib], ['steamDownloads', steamDownloads],
+    ['hubSync', hubSync], ['collections', collections], ['gameManuals', gameManuals], ['mods', mods], ['localLib', localLib], ['steamDownloads', steamDownloads], ['steamFriends', steamFriends],
     ['musicHub', musicHub], ['discordHub', discordHub], ['notifications', notifications], ['autoArt', autoArt]]) trackManager(name, mgr);
   registerIpc();
 }
@@ -2261,6 +2286,7 @@ function startup(globalShortcut) {
     });
   }
   if (steamDownloads) {
+    if (steamFriends) runStage3('steam-friends', () => steamFriends.start());
     runStage3('steam-downloads', () => steamDownloads.startWatching().catch(e => logf('steamDownloads watch failed:', e.message)));
   }
   if (updater && updater.getConfig().checkOnStartup !== false) {
@@ -2344,6 +2370,7 @@ function stop() {
   startupTimers = [];
   quitStep('stop.consoleBoot', () => { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot end failed:', e.message)); });
   quitStep('stop.hubSync', () => { if (hubSync) hubSync.stop(); });
+  quitStep('stop.steamFriends', () => { if (steamFriends) steamFriends.stop(); });
   quitStep('stop.steamDownloads', () => { if (steamDownloads) steamDownloads.stopWatching(); });
   quitStep('stop.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
   quitStep('stop.discordHub', () => { if (discordHub) discordHub.dispose(); });

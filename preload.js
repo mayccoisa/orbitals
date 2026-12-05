@@ -417,6 +417,8 @@ contextBridge.exposeInMainWorld('boxshelf', {
     notificationsSetDnd: o => call('fork:notifications:setDnd', o || {}),
     onNotificationsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:notificationsChanged', h); return () => ipcRenderer.removeListener('fork:notificationsChanged', h); },
     onSessionSummary: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:sessionSummary', h); return () => ipcRenderer.removeListener('fork:sessionSummary', h); },
+    steamFriendsState: o => call('fork:steamFriends:state', o || {}),
+    onSteamFriendsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:steamFriendsChanged', h); return () => ipcRenderer.removeListener('fork:steamFriendsChanged', h); },
     steamDownloadsState: o => call('fork:steamDownloads:state', o || {}),
     steamDownloadsRefreshOwned: o => call('fork:steamDownloads:refreshOwned', o || {}),
     steamDownloadsSetConfig: patch => call('fork:steamDownloads:setConfig', patch || {}),
