@@ -50,3 +50,40 @@ test('HTML: título 600 em span próprio, explicação escapada e cabeçalho igu
   const withHead = RN.buildSectionsHtml([{ heading: 'Correções', items: ['**A:** b.'] }]);
   assert.ok(withHead.includes('<h4 class="fk-rn-head">Correções</h4>'));
 });
+
+// Como funciona: o print do app liga ao tópico pelo título, pelo manifesto como-funciona/<versão>.json.
+test('Como funciona: tópico com imagem ganha a figura; tópico sem imagem segue como antes', () => {
+  const figures = RN.resolveFigures({ topicos: { 'Teclado novo:': { imagem: 'teclado.webp', legenda: 'Cursor visível.' } } }, '1.23.0');
+  assert.deepStrictEqual(RN.figureForTitle(figures, 'TECLADO NOVO'), { src: 'fork/updater/como-funciona/1.23.0/teclado.webp', caption: 'Cursor visível.' });
+  const html = RN.buildSectionsHtml([{ heading: '', items: ['**Teclado novo:** cursor visível.', '**Som da interface:** o padrão é o do Xbox.'] }], { figures });
+  const [withFig, without] = html.split('</li>');
+  assert.ok(withFig.includes('class="fk-rn-item has-fig"'));
+  assert.ok(withFig.includes('</button><figure class="fk-rn-fig"><img class="fk-rn-img" src="fork/updater/como-funciona/1.23.0/teclado.webp" alt="Cursor visível."'));
+  assert.ok(withFig.includes('<figcaption class="fk-rn-cap">Cursor visível.</figcaption>'));
+  assert.ok(!without.includes('fk-rn-fig') && !without.includes('has-fig'));
+});
+
+test('Como funciona: manifesto inválido, arquivo estranho ou versão estranha não viram imagem', () => {
+  assert.deepStrictEqual(RN.resolveFigures(null, '1.23.0'), {});
+  assert.deepStrictEqual(RN.resolveFigures({ topicos: { A: { imagem: '../x.webp' }, B: { imagem: 'x.exe' } } }, '1.23.0'), {});
+  assert.deepStrictEqual(RN.resolveFigures({ topicos: { A: 'a.webp' } }, '../1'), {});
+  const html = RN.buildSectionsHtml([{ heading: '', items: ['**A:** b.'] }], { figures: {} });
+  assert.ok(!html.includes('fk-rn-fig'));
+});
+
+test('Como funciona: o manifesto da 1.23.0 aponta para títulos do CHANGELOG e imagens que existem e são leves', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = path.join(__dirname, '../../renderer/fork/updater/como-funciona');
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, '1.23.0.json'), 'utf8'));
+  const log = fs.readFileSync(path.join(__dirname, '../../CHANGELOG.md'), 'utf8');
+  const sec = log.slice(log.indexOf('1.23.0'));
+  const titles = [...sec.slice(0, sec.indexOf('\n## ') > 0 ? sec.indexOf('\n## ') : undefined).matchAll(/^- \*\*([^*]+)\*\*/gm)].map(m => RN.parseNoteItem(m[0].slice(2)).title.toLowerCase());
+  const figs = RN.resolveFigures(manifest, '1.23.0');
+  assert.ok(Object.keys(figs).length >= 5);
+  for (const [key, fig] of Object.entries(figs)) {
+    assert.ok(titles.includes(key), `título sem tópico no CHANGELOG: ${key}`);
+    const file = path.join(dir, '1.23.0', path.basename(fig.src));
+    assert.ok(fs.statSync(file).size <= 120 * 1024, `imagem pesada: ${file}`);
+  }
+});

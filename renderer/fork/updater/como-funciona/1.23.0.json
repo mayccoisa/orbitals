@@ -1,0 +1,10 @@
+{
+  "_como_acrescentar": "Uma versão nova (ex.: 1.24.0): crie como-funciona/1.24.0.json igual a este e ponha as imagens em como-funciona/1.24.0/. A chave de 'topicos' é o título do tópico no CHANGELOG (o negrito antes dos dois pontos; maiúscula não importa). Imagem .webp ou .jpg, largura até 960, até ~120 KB, print do app real. 'legenda' é opcional. Tópico fora da lista fica sem imagem.",
+  "topicos": {
+    "Status do jogo igual ao da web": { "imagem": "status-do-jogo.webp", "legenda": "O menu de status aberto na página do jogo." },
+    "Opções do jogo em painel lateral": { "imagem": "opcoes-do-jogo.webp", "legenda": "Status, nome e imagens do jogo num painel só." },
+    "Teclado novo": { "imagem": "teclado.webp", "legenda": "Cursor visível e sugestão de nome limpo acima das teclas." },
+    "Configurações reorganizadas": { "imagem": "configuracoes.webp", "legenda": "Categorias à esquerda, trocadas com LB e RB." },
+    "Capas 3D": { "imagem": "capas-3d.webp", "legenda": "A caixa aberta, com o disco à mostra." }
+  }
+}

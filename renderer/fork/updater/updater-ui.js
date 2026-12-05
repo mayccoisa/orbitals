@@ -101,12 +101,12 @@ window.FORK_UPDATER = (() => {
     if (btn) btn.classList.add('fk-pad-focus');
   }
 
-  function buildNotesHtml(st, hideHeading = '') {
+  function buildNotesHtml(st, hideHeading = '', version = '') {
     const RN = window.FORK_RELEASE_NOTES;
     const secs = Array.isArray(st.sections) ? st.sections : [];
     const hl = Array.isArray(st.highlights) ? st.highlights : [];
     if (RN && (secs.length || hl.length)) {
-      return RN.buildSectionsHtml(secs.length ? secs : [{ heading: '', items: hl }], { esc, hideHeading });
+      return RN.buildSectionsHtml(secs.length ? secs : [{ heading: '', items: hl }], { esc, hideHeading, version });
     }
     if (secs.length) {
       return secs.map(sec => `
@@ -459,7 +459,7 @@ window.FORK_UPDATER = (() => {
           <div class="fk-upd-brand" aria-hidden="true">${brandMarkHtml()}</div>
         </div>
         <div class="fk-modal-body fk-upd-body">
-          <div class="fk-upd-notes">${buildNotesHtml({ sections: secs }, title)}</div>
+          <div class="fk-upd-notes">${buildNotesHtml({ sections: secs }, title, curVer)}</div>
         </div>
         <div class="fk-upd-footer">
           <div class="fk-upd-foot-row">

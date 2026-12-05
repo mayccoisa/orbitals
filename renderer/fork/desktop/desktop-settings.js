@@ -444,7 +444,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
                 </button>
                 ${isOpen ? `
                   <div class="fkds-cl-body${window.FORK_RELEASE_NOTES ? ' fk-rn-host' : ''}">
-                    ${window.FORK_RELEASE_NOTES ? window.FORK_RELEASE_NOTES.buildSectionsHtml(e.sections, { esc }) : (e.sections || []).map(sec => `
+                    ${window.FORK_RELEASE_NOTES ? window.FORK_RELEASE_NOTES.buildSectionsHtml(e.sections, { esc, version: e.version }) : (e.sections || []).map(sec => `
                       <div>
                         ${sec.heading ? `<h4>${esc(sec.heading)}</h4>` : ''}
                         <ul>${(sec.items || []).map(it => `<li>${fmtNote(it)}</li>`).join('')}</ul>

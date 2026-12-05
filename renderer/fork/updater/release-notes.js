@@ -4,6 +4,7 @@
 // numa linha só (cortada com reticências) que abre por inteiro com A, Enter ou clique. Serve o aviso de
 // atualização, o aviso depois de atualizar e o Registro de alterações do desktop. Funciona com as seções
 // antigas (parágrafos longos) e com as novas (frase curta). Também exportado para os testes em node.
+// Como funciona: o tópico que tem print no manifesto como-funciona/<versão>.json mostra a imagem ao abrir.
 
 (function (root) {
   const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -63,7 +64,80 @@
     return out;
   }
 
-  function itemHtml(raw, heading, esc) {
+  // ---------- Como funciona: print do app ligado ao tópico pelo título ----------
+  // Manifesto em renderer/fork/updater/como-funciona/<versão>.json: { "topicos": { "<título>": { "imagem", "legenda" } } }.
+  // O título casa sem diferença de maiúscula, espaço ou dois pontos finais. Imagem em como-funciona/<versão>/<arquivo>.
+  const FIG_BASE = 'fork/updater/como-funciona';
+  const RX_VERSION = /^[0-9A-Za-z.+-]+$/;
+  const RX_FILE = /^[0-9A-Za-z._-]+\.(webp|jpe?g|png)$/i;
+  const normTitle = t => String(t || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim().replace(/[:.]\s*$/, '').trim().toLowerCase();
+
+  // manifesto -> { títuloNormalizado: { src, caption } }. Entrada inválida some sem erro.
+  function resolveFigures(manifest, version, base = FIG_BASE) {
+    const out = {};
+    const v = String(version || '').replace(/^v/i, '');
+    const topics = manifest && typeof manifest === 'object' && manifest.topicos;
+    if (!RX_VERSION.test(v) || !topics || typeof topics !== 'object') return out;
+    for (const [title, val] of Object.entries(topics)) {
+      const file = val && typeof val === 'object' ? val.imagem : val;
+      if (!normTitle(title) || !RX_FILE.test(String(file || ''))) continue;
+      out[normTitle(title)] = { src: `${base}/${v}/${file}`, caption: val && typeof val.legenda === 'string' ? val.legenda.trim() : '' };
+    }
+    return out;
+  }
+
+  function figureForTitle(figures, title) {
+    return (figures && title && figures[normTitle(title)]) || null;
+  }
+
+  function figureHtml(fig, title, esc) {
+    if (!fig) return '';
+    const alt = fig.caption || `Como funciona: ${title}`;
+    return `<figure class="fk-rn-fig"><img class="fk-rn-img" src="${esc(fig.src)}" alt="${esc(alt)}" loading="lazy" decoding="async">${fig.caption ? `<figcaption class="fk-rn-cap">${esc(fig.caption)}</figcaption>` : ''}</figure>`;
+  }
+
+  // Cache por versão. null = não tem manifesto (ou falhou): o tópico segue sem imagem.
+  const figCache = Object.create(null);
+  const figPending = Object.create(null);
+  function readJson(url) {
+    return new Promise(resolve => {
+      try {
+        const xhr = new XMLHttpRequest(); // XHR e não fetch: o renderer abre por file://
+        xhr.open('GET', url, true);
+        xhr.onload = () => { try { resolve(xhr.status === 0 || (xhr.status >= 200 && xhr.status < 300) ? JSON.parse(xhr.responseText) : null); } catch { resolve(null); } };
+        xhr.onerror = () => resolve(null);
+        xhr.send();
+      } catch { resolve(null); }
+    });
+  }
+  function loadFigures(version) {
+    const v = String(version || '').replace(/^v/i, '');
+    if (!RX_VERSION.test(v) || typeof XMLHttpRequest === 'undefined') return Promise.resolve({});
+    if (v in figCache) return Promise.resolve(figCache[v] || {});
+    if (!figPending[v]) {
+      figPending[v] = readJson(`${FIG_BASE}/${v}.json`).then(m => {
+        const figs = resolveFigures(m, v);
+        figCache[v] = Object.keys(figs).length ? figs : null;
+        delete figPending[v];
+        hydrate(v);
+        return figs;
+      });
+    }
+    return figPending[v];
+  }
+  // Lista já desenhada antes do manifesto chegar: acrescenta a figura nos tópicos que têm print.
+  function hydrate(v) {
+    const figs = figCache[v];
+    if (!figs || typeof document === 'undefined') return;
+    document.querySelectorAll(`.fk-rn-list[data-rn-ver="${v}"] > .fk-rn-item[data-rn-key]`).forEach(li => {
+      if (li.querySelector('.fk-rn-fig')) return;
+      const fig = figs[li.getAttribute('data-rn-key')];
+      const t = li.querySelector('.fk-rn-title');
+      if (fig) li.insertAdjacentHTML('beforeend', figureHtml(fig, t ? t.textContent : '', escDefault));
+    });
+  }
+
+  function itemHtml(raw, heading, esc, figures) {
     const it = parseNoteItem(raw, heading);
     const ico = `<span class="fk-rn-ico" data-kind="${it.kind}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[it.kind]}</svg></span>`;
     const sr = `<span class="fk-rn-sr">${KIND_LABEL[it.kind]}: </span>`;
@@ -71,11 +145,20 @@
     if (!it.body) {
       return `<li class="fk-rn-item"><div class="fk-rn-row">${ico}<span class="fk-rn-txt">${sr}${titleHtml}</span></div></li>`;
     }
-    return `<li class="fk-rn-item"><button type="button" class="fk-rn-row fk-rn-btn${it.title ? '' : ' no-title'}" data-rn-toggle aria-expanded="false">${ico}<span class="fk-rn-txt">${sr}${titleHtml}<span class="fk-rn-desc">${inlineHtml(it.body, esc)}</span></span></button></li>`;
+    const key = it.title ? ` data-rn-key="${esc(normTitle(it.title))}"` : '';
+    const fig = figureHtml(figureForTitle(figures, it.title), it.title, esc);
+    return `<li class="fk-rn-item${fig ? ' has-fig' : ''}"${key}><button type="button" class="fk-rn-row fk-rn-btn${it.title ? '' : ' no-title'}" data-rn-toggle aria-expanded="false">${ico}<span class="fk-rn-txt">${sr}${titleHtml}<span class="fk-rn-desc">${inlineHtml(it.body, esc)}</span></span></button>${fig}</li>`;
   }
 
   // sections: [{ heading, items: [string] }]. hideHeading: título da seção que já está no topo (o da versão).
-  function buildSectionsHtml(sections, { esc = escDefault, hideHeading = '' } = {}) {
+  // version: liga os prints do Como funciona. figures: mapa pronto (testes); sem ele, vem do cache e carrega depois.
+  function buildSectionsHtml(sections, { esc = escDefault, hideHeading = '', version = '', figures = null } = {}) {
+    const ver = RX_VERSION.test(String(version || '').replace(/^v/i, '')) ? String(version).replace(/^v/i, '') : '';
+    let figs = figures;
+    if (!figs && ver) {
+      figs = figCache[ver] || null;
+      if (!(ver in figCache)) loadFigures(ver);
+    }
     const secs = (Array.isArray(sections) ? sections : []).filter(s => s && Array.isArray(s.items) && s.items.length);
     const norm = t => String(t || '').trim().toLowerCase();
     return secs.map(sec => {
@@ -83,7 +166,7 @@
       return `
         <section class="fk-rn-sec">
           ${showHeading ? `<h4 class="fk-rn-head">${esc(sec.heading)}</h4>` : ''}
-          <ul class="fk-rn-list">${sec.items.map(item => itemHtml(item, sec.heading, esc)).join('')}</ul>
+          <ul class="fk-rn-list"${ver ? ` data-rn-ver="${ver}"` : ''}>${sec.items.map(item => itemHtml(item, sec.heading, esc, figs)).join('')}</ul>
         </section>`;
     }).join('');
   }
@@ -104,7 +187,7 @@
   }
   wire();
 
-  const api = { parseNoteItem, inferKind, buildSectionsHtml, wire, KIND_LABEL };
+  const api = { parseNoteItem, inferKind, buildSectionsHtml, resolveFigures, figureForTitle, loadFigures, wire, KIND_LABEL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.FORK_RELEASE_NOTES = api;
 })(typeof window !== 'undefined' ? window : null);
