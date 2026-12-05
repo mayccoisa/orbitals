@@ -43,6 +43,27 @@
     }
   }
 
+  // [FORK] Notificações de conquista (docs/GUIA-NOTIFICACOES-PLAN.md): tela nativa carregada só quando abre.
+  let achNotifyLoad = null;
+  function openAchNotify() {
+    const show = () => { if (window.FORK_CONSOLE_ACH_NOTIFY) window.FORK_CONSOLE_ACH_NOTIFY.open(); };
+    if (window.FORK_CONSOLE_ACH_NOTIFY) { show(); return; }
+    if (!achNotifyLoad) {
+      achNotifyLoad = new Promise((resolve, reject) => {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'fork/theme/console-ach-notify.css';
+        document.head.appendChild(css);
+        const js = document.createElement('script');
+        js.src = 'fork/theme/console-ach-notify.js';
+        js.onload = resolve;
+        js.onerror = () => { achNotifyLoad = null; reject(new Error('console-ach-notify.js')); };
+        document.head.appendChild(js);
+      });
+    }
+    achNotifyLoad.then(show).catch(e => console.warn('[fork:console-settings] falha ao carregar', e.message));
+  }
+
   function openCloudLogin(onDone) {
     const launch = () => {
       if (window.FORK_HUB_LOGIN && window.FORK_HUB_LOGIN.open) {
@@ -317,11 +338,19 @@
             help: 'Exibe o nome do jogo e tempo da sessão atual no Discord automaticamente enquanto você joga.'
           },
           {
-            id: 'openAchievements',
-            title: 'Conquistas (Steam & RetroAchievements)',
-            sub: 'Fontes de conquistas, notificações e estilo de toast',
+            section: 'Conquistas',
+            id: 'openAchNotify',
+            title: 'Notificações de conquista',
+            sub: 'Estilo, posição, conteúdo e som do aviso, com prévia',
             val: 'Configurar',
-            help: 'Configure sua conta do RetroAchievements, posição e som dos avisos de conquista.'
+            help: 'Ajuste o aviso que aparece por cima do jogo ao desbloquear uma conquista e teste no jogo com Y.'
+          },
+          {
+            id: 'openAchievements',
+            title: 'Fontes de conquistas',
+            sub: 'Steam, RetroAchievements e importação de histórico',
+            val: 'Abrir',
+            help: 'Configure sua conta do RetroAchievements e as fontes que o Orbitals consulta.'
           }
         ];
       }
@@ -488,6 +517,7 @@
           if (r) snap.discord = r;
           statusMsg = next ? 'Discord Rich Presence ligado.' : 'Discord Rich Presence desligado.';
         } else if (rowId === 'openAchievements') { openUpstreamPage('achievements'); return; }
+        else if (rowId === 'openAchNotify') { openAchNotify(); return; }
         else if (rowId === 'switchToDesktop') {
           back._fkClose();
           if (window.FORK_HUB && window.FORK_HUB.toggleTheme) window.FORK_HUB.toggleTheme();

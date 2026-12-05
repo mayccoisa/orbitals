@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const { classifyRarity } = require('./achievements');
 
 function buildToastPayload(event) {
   if (!event || typeof event !== 'object') return { generic: true, title: 'Orbitals', name: 'Notificação', description: '', icon: '' };
@@ -28,29 +29,46 @@ function buildToastPayload(event) {
       settings: event.settings
     };
   }
+  const complete = event.type === 'complete';
+  const a = event.achievement || {};
   return {
-    complete: event.type === 'complete',
+    complete,
+    trophy: complete ? 'platinum' : classifyRarity(a),
+    hidden: !!a.hidden,
+    total: Number(event.game && event.game.total) || 0,
     title: event.game && event.game.title,
-    name: event.achievement && event.achievement.name,
-    description: event.achievement && event.achievement.description,
-    icon: event.achievement && event.achievement.icon,
-    rarity: event.achievement && event.achievement.rarity,
+    name: a.name,
+    description: a.description,
+    icon: complete ? (a.icon || (event.game && event.game.cover)) : a.icon,
+    rarity: a.rarity,
     provider: (event.game && event.game.provider) || 'Orbitals Game',
     settings: event.settings
   };
 }
 
+// [FORK] Janela do aviso: um pouco maior que o cartão, para a sombra neutra caber. O cartão encosta na borda do lado
+// da posição escolhida (toast.css). Medidas antes do toastScale.
+function toastWindowSize(style) {
+  return style === 'compact' ? { width: 500, height: 124 } : { width: 680, height: 172 };
+}
+
+// [FORK] Até toastMaxVisible avisos ao mesmo tempo (1 a 3), empilhados a partir do canto escolhido. Cada um tem a
+// sua janela e o seu tempo; quem chega com todas as vagas ocupadas espera na fila (até 20).
+function slotOffset(slot, height) { return slot * (height + 8); }
+
 function createAchievementToast({ getWindow, log = () => {} }) {
-  let win = null, timer = null, topTimer = null, queue = [], disposed = false;
-  function clearTimers() {
-    clearTimeout(timer);
-    timer = null;
-    clearInterval(topTimer);
-    topTimer = null;
+  const slots = [];
+  let queue = [], disposed = false;
+  const maxOf = ev => Math.max(1, Math.min(3, Number(ev && ev.settings && ev.settings.toastMaxVisible) || 1));
+  function freeSlot(max) { for (let i = 0; i < max; i++) if (!slots[i]) return i; return -1; }
+  function clearSlot(entry) {
+    clearTimeout(entry.timer);
+    clearInterval(entry.topTimer);
+    if (slots[entry.slot] === entry) slots[entry.slot] = null;
   }
-  async function next() {
-    if (win || !queue.length || disposed) return;
-    const event = queue.shift();
+  async function open(event, slot) {
+    const entry = { slot, win: null, timer: null, topTimer: null };
+    slots[slot] = entry;
     try {
       const { BrowserWindow, screen } = require('electron');
       const main = typeof getWindow === 'function' ? getWindow() : null;
@@ -59,14 +77,15 @@ function createAchievementToast({ getWindow, log = () => {} }) {
       const area = display.workArea;
       const position = (event.settings && event.settings.toastPosition) || 'bottom-right';
       const scale = ((event.settings && event.settings.toastScale) || 100) / 100;
-      const baseStyle = (event.settings && event.settings.toastStyle) || 'playnite';
-      const width = Math.min(Math.round((baseStyle === 'compact' ? 460 : 658) * scale), area.width - 48);
-      const height = Math.round((baseStyle === 'compact' ? 124 : 168) * scale);
-      win = new BrowserWindow({
+      const size = toastWindowSize(event.settings && event.settings.toastStyle);
+      const width = Math.min(Math.round(size.width * scale), area.width - 48);
+      const height = Math.round(size.height * scale);
+      const shift = slotOffset(slot, Math.round(height * 0.78));
+      const win = new BrowserWindow({
         width,
         height,
-        x: position.endsWith('left') ? area.x + 24 : area.x + area.width - width - 24,
-        y: position.startsWith('top') ? area.y + 24 : area.y + area.height - height - 24,
+        x: position.endsWith('left') ? area.x + 12 : position.endsWith('center') ? area.x + Math.round((area.width - width) / 2) : area.x + area.width - width - 12,
+        y: position.startsWith('top') ? area.y + 12 + shift : area.y + area.height - height - 12 - shift,
         frame: false,
         transparent: true,
         backgroundColor: '#00000000',
@@ -77,34 +96,45 @@ function createAchievementToast({ getWindow, log = () => {} }) {
         show: false,
         webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' }
       });
-      const current = win;
-      current.setIgnoreMouseEvents(true);
-      if (typeof current.setVisibleOnAllWorkspaces === 'function') {
-        current.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      entry.win = win;
+      win.setIgnoreMouseEvents(true);
+      if (typeof win.setVisibleOnAllWorkspaces === 'function') {
+        win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
       }
-      current.setAlwaysOnTop(true, 'screen-saver');
-      current.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-      current.webContents.on('will-navigate', ev => ev.preventDefault());
-      current.on('closed', () => { clearTimers(); if (win === current) win = null; if (!disposed) next(); });
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      win.webContents.on('will-navigate', ev => ev.preventDefault());
+      win.on('closed', () => { clearSlot(entry); if (!disposed) next(); });
       const payload = buildToastPayload(event);
-      await current.loadFile(path.join(__dirname, '../../renderer/fork/achievements/toast.html'), { hash: encodeURIComponent(JSON.stringify(payload)) });
-      if (current.isDestroyed()) return;
-      current.setAlwaysOnTop(true, 'screen-saver');
-      current.showInactive();
-      if (typeof current.moveTop === 'function') current.moveTop();
-      topTimer = setInterval(() => {
-        if (!current.isDestroyed()) {
+      await win.loadFile(path.join(__dirname, '../../renderer/fork/achievements/toast.html'), { hash: encodeURIComponent(JSON.stringify(payload)) });
+      if (win.isDestroyed()) return;
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.showInactive();
+      if (typeof win.moveTop === 'function') win.moveTop();
+      entry.topTimer = setInterval(() => {
+        if (!win.isDestroyed()) {
           try {
-            current.setAlwaysOnTop(true, 'screen-saver');
-            if (typeof current.moveTop === 'function') current.moveTop();
+            win.setAlwaysOnTop(true, 'screen-saver');
+            if (typeof win.moveTop === 'function') win.moveTop();
           } catch (e) { log('[fork:achievement-toast] reinforce failed:', e.message); }
         }
       }, 1200);
-      if (topTimer.unref) topTimer.unref();
+      if (entry.topTimer.unref) entry.topTimer.unref();
       const cfg = event.settings || {};
       const secs = event.type === 'session-summary' ? Math.max(Number(cfg.toastSeconds) || 5, 6) : (Number(cfg.toastSeconds) || 5);
-      timer = setTimeout(() => { if (!current.isDestroyed()) current.close(); }, secs * 1000);
-    } catch (error) { log('[fork:achievement-toast]', error.message); clearTimers(); if (win && !win.isDestroyed()) win.close(); win = null; }
+      entry.timer = setTimeout(() => { if (!win.isDestroyed()) win.close(); }, secs * 1000);
+    } catch (error) {
+      log('[fork:achievement-toast]', error.message);
+      clearSlot(entry);
+      if (entry.win && !entry.win.isDestroyed()) entry.win.close();
+    }
+  }
+  function next() {
+    while (!disposed && queue.length) {
+      const slot = freeSlot(maxOf(queue[0]));
+      if (slot < 0) return;
+      open(queue.shift(), slot);
+    }
   }
   function push(event) {
     if (disposed) return;
@@ -112,7 +142,11 @@ function createAchievementToast({ getWindow, log = () => {} }) {
     if (queue.length < 20) queue.push(event);
     next();
   }
-  function dispose() { disposed = true; queue = []; clearTimers(); if (win && !win.isDestroyed()) win.destroy(); win = null; }
+  function dispose() {
+    disposed = true;
+    queue = [];
+    for (const entry of slots) if (entry) { clearSlot(entry); if (entry.win && !entry.win.isDestroyed()) entry.win.destroy(); }
+  }
   return { push, dispose };
 }
-module.exports = { createAchievementToast, buildToastPayload };
+module.exports = { createAchievementToast, buildToastPayload, toastWindowSize, slotOffset };

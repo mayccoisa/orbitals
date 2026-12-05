@@ -146,8 +146,8 @@
     "observacao": "Base regravada em 2026-11-23 com a máquina livre: nenhuma instância do Orbitals aberta (portas 9333 e 9334 livres), roteiro de regressão parado, 5 rodadas de boot, sonda e trace. Em 2026-11-30 (1.15) o layout platform-hub saiu: grade, D-pad, busca, long tasks e seção passaram a ser medidos na Biblioteca e na Busca do Console (scripts/perf/interacao.js) e a base delas é a 1.14 medida assim; filhos_sync é o que a 1.13 e a 1.14 já tinham (video-recorder.js procura o ffmpeg com where.exe). Os tetos ficam como meta.",
     "valores": {
       "abertura_kb": 3960.9,
-      "sob_demanda:fork/achievements/toast.css": 2.3,
-      "sob_demanda:fork/achievements/toast.js": 2.4,
+      "sob_demanda:fork/achievements/toast.css": 4.4,
+      "sob_demanda:fork/achievements/toast.js": 7.8,
       "sob_demanda:fork/theme/console-b.css": 8,
       "sob_demanda:fork/theme/console-game.js": 12.7,
       "sob_demanda:fork/theme/console-home.js": 23.9,

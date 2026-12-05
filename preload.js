@@ -274,7 +274,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     achievementsRefresh: id => call('fork:achievements:refresh', { id: String(id || '') }),
     achievementsSyncLibrary: () => call('fork:achievements:sync'),
     achievementsImport: o => call('fork:achievements:import', o || {}),
-    achievementsPreview: type => call('fork:achievements:preview', { type: String(type || '') }),
+    achievementsPreview: (type, settings) => call('fork:achievements:preview', { type: String(type || ''), settings: settings && typeof settings === 'object' ? settings : undefined }),
     achievementsPickSound: tier => call('fork:achievements:pickSound', { tier: String(tier || '') }),
     onAchievementsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:achievementsChanged', h); return () => ipcRenderer.removeListener('fork:achievementsChanged', h); },
     onAchievementsSyncProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:achievementsSyncProgress', h); return () => ipcRenderer.removeListener('fork:achievementsSyncProgress', h); },

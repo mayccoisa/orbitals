@@ -1,11 +1,41 @@
 'use strict';
+// [FORK] Aviso de conquista (docs/GUIA-NOTIFICACOES-PLAN.md). O conteúdo chega no hash da URL (achievement-toast.js
+// buildToastPayload) e as opções vêm de settings: estilo, troféu, posição da raridade, cabeçalho, descrição, nome na
+// cor do troféu, barra de tempo e som por troféu.
 try {
   const data = JSON.parse(decodeURIComponent(location.hash.slice(1)));
   const settings = data.settings || {};
   const body = document.body;
-  const ALLOWED_STYLES = ['playnite', 'xbox', 'glass', 'compact'];
+  const $ = id => document.getElementById(id);
+  const STYLES = ['card', 'xbox', 'glass', 'compact'];
+  const TROPHIES = ['bronze', 'silver', 'gold', 'platinum'];
+  const TROPHY_LABEL = { bronze: 'Bronze', silver: 'Prata', gold: 'Ouro', platinum: 'Platina' };
+  const CUP = '<path d="M6 3h12v5a6 6 0 0 1-12 0V3zm12 2h3v2.5A3.5 3.5 0 0 1 17.5 11H17V5zM6 5H3v2.5A3.5 3.5 0 0 0 6.5 11H7V5h-1zm5 10h2v4h3v2H8v-2h3v-4z"/>';
+  const trophySvg = t => t === 'platinum'
+    ? `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#24477f"/><circle cx="24" cy="24" r="21" fill="none" stroke="url(#gPlatinum)" stroke-width="2.5"/><path d="M24 7l4.6 9.4 10.4 1.5-7.5 7.3 1.8 10.3L24 30.6l-9.3 4.9 1.8-10.3L9 17.9l10.4-1.5z" fill="url(#gPlatinum)"/><g transform="translate(17 15) scale(.58)" fill="#24477f">${CUP}</g></svg>`
+    : `<svg viewBox="0 0 24 24" aria-hidden="true" fill="url(#g${t[0].toUpperCase()}${t.slice(1)})">${CUP}</svg>`;
+  const pctText = r => (r == null || !Number.isFinite(Number(r)) ? '' : `${Number(r).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
+  const okIcon = src => /^(bsfile:|https:\/\/(?:shared\.cloudflare\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|media\.retroachievements\.org)\/)/.test(src || '');
 
-  function playXboxChime(tier, volPct) {
+  function layout() {
+    const style = settings.toastStyle === 'playnite' ? 'card' : (STYLES.includes(settings.toastStyle) ? settings.toastStyle : 'card');
+    const pos = String(settings.toastPosition || 'bottom-right');
+    body.classList.add(style, pos.startsWith('top') ? 'pos-top' : 'pos-bottom', pos.endsWith('left') ? 'pos-left' : pos.endsWith('center') ? 'pos-center' : 'pos-right');
+    if (style === 'xbox' && /^#[0-9a-f]{6}$/i.test(settings.toastAccent || '')) body.style.setProperty('--accent', settings.toastAccent);
+    body.classList.toggle('no-timebar', settings.toastTimeBar === false);
+    body.style.setProperty('--dur', `${Math.max(3, Math.min(15, Number(settings.toastSeconds) || 6))}s`);
+    document.documentElement.style.zoom = String(Math.max(0.75, Math.min(1.5, Number(settings.toastScale || 100) / 100)));
+  }
+  function showIcon(src, symbolSvg) {
+    const sym = $('symbol');
+    if (symbolSvg && sym) sym.innerHTML = symbolSvg;
+    if (!okIcon(src)) return;
+    const icon = $('icon');
+    icon.onload = () => { icon.style.display = 'block'; if (sym) sym.style.display = 'none'; };
+    icon.src = src;
+  }
+
+  function playChime(trophy, volPct) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const v = Math.max(0, Math.min(1, Number(volPct || 0) / 100));
@@ -25,17 +55,21 @@ try {
       o.start(t);
       o.stop(t + dur + 0.04);
     };
-    if (tier === 'complete') {
+    if (trophy === 'platinum') {
       note(523.25, 0.02, 0.28, 0.14);
       note(659.25, 0.11, 0.30, 0.15);
       note(783.99, 0.20, 0.34, 0.16);
       note(1046.50, 0.30, 0.72, 0.18, 'triangle');
       note(523.25, 0.30, 0.72, 0.08);
-    } else if (tier === 'rare' || tier === 'ultra') {
+    } else if (trophy === 'gold') {
       note(587.33, 0.02, 0.30, 0.14);
       note(880.00, 0.11, 0.34, 0.16);
       note(1174.66, 0.21, 0.68, 0.16, 'triangle');
       note(1760.00, 0.28, 0.58, 0.09);
+    } else if (trophy === 'silver') {
+      note(523.25, 0.02, 0.24, 0.15);
+      note(783.99, 0.11, 0.46, 0.16);
+      note(1046.50, 0.15, 0.38, 0.07);
     } else {
       note(493.88, 0.02, 0.22, 0.15);
       note(739.99, 0.11, 0.44, 0.16);
@@ -43,75 +77,48 @@ try {
     }
     setTimeout(() => { try { ctx.close(); } catch {} }, 1600);
   }
+  // Som: o da conquista secreta (se ligado) ganha do som do troféu; som próprio (arquivo ou embutido) ganha do tema.
+  function playSound(trophy, hidden) {
+    if (!settings.toastSound) return;
+    const vol = Math.max(0, Math.min(1, Number(settings.toastVolume || 0) / 100));
+    const play = (url, delay) => { const audio = new Audio(url); audio.volume = vol; setTimeout(() => audio.play().catch(e => console.warn('[fork:achievement-toast] Áudio:', e.message)), delay); };
+    const builtin = name => new URL('sounds/' + name + '.wav', location.href).href;
+    const pick = (hidden && settings.toastSecretSound) || (settings.trophySounds && settings.trophySounds[trophy]) || '';
+    if (/^bsfile:/.test(pick)) play(pick, 250);
+    else if (/^builtin:(Common|Uncommon|Rare|Ultra-Rare|Capstone)$/.test(pick)) play(builtin(pick.slice(8)), 250);
+    else if (settings.toastSoundPack === 'orbital') play(builtin({ platinum: 'Capstone', gold: 'Ultra-Rare', silver: 'Rare', bronze: 'Common' }[trophy]), 350);
+    else setTimeout(() => { try { playChime(trophy, settings.toastVolume); } catch (e) { console.warn('[fork:achievement-toast] Chime:', e.message); } }, 180);
+  }
 
-  if (data.sessionSummary) {
-    body.classList.add(ALLOWED_STYLES.includes(settings.toastStyle) ? settings.toastStyle : 'playnite', 'session-summary');
-    if (/^#[0-9a-f]{6}$/i.test(settings.toastAccent || '')) body.style.setProperty('--accent', settings.toastAccent);
-    document.documentElement.style.zoom = String(Math.max(0.75, Math.min(1.5, Number(settings.toastScale || 100) / 100)));
-    document.getElementById('label').textContent = 'Sessão encerrada';
-    document.getElementById('name').textContent = String(data.title || 'Jogo');
-    document.getElementById('description').textContent = `Tempo: ${data.durationText || '0m'}  ·  Conquistas: ${data.achievementsText || '0'}  ·  Capturas: ${data.capturesText || '0'}`;
-    document.getElementById('game').textContent = 'Resumo salvo na Central de Notificações';
-    document.getElementById('rarity').textContent = '';
-    const sym = document.getElementById('symbol');
-    if (sym) sym.innerHTML = '<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M8 10v4M6 12h4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/>';
-    if (/^bsfile:/.test(data.icon || '')) {
-      const icon = document.getElementById('icon'); icon.onload = () => { icon.style.display = 'block'; if (sym) sym.style.display = 'none'; }; icon.src = data.icon;
-    }
-  } else if (data.generic) {
-    body.classList.add(ALLOWED_STYLES.includes(settings.toastStyle) ? settings.toastStyle : 'playnite', 'generic-notif');
-    if (/^#[0-9a-f]{6}$/i.test(settings.toastAccent || '')) body.style.setProperty('--accent', settings.toastAccent);
-    document.documentElement.style.zoom = String(Math.max(0.75, Math.min(1.5, Number(settings.toastScale || 100) / 100)));
-    document.getElementById('label').textContent = String(data.title || 'Orbitals');
-    document.getElementById('name').textContent = String(data.name || 'Notificação');
-    document.getElementById('description').textContent = String(data.description || '');
-    document.getElementById('game').textContent = '';
-    document.getElementById('rarity').textContent = '';
-    const sym = document.getElementById('symbol');
-    if (sym) sym.innerHTML = '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>';
-    if (/^bsfile:/.test(data.icon || '')) {
-      const icon = document.getElementById('icon'); icon.onload = () => { icon.style.display = 'block'; if (sym) sym.style.display = 'none'; }; icon.src = data.icon;
-    }
+  layout();
+  if (data.sessionSummary || data.generic) {
+    body.classList.add(data.sessionSummary ? 'session-summary' : 'generic-notif');
+    $('label').textContent = data.sessionSummary ? 'Sessão encerrada' : String(data.title || 'Orbitals');
+    $('name').textContent = data.sessionSummary ? String(data.title || 'Jogo') : String(data.name || 'Notificação');
+    $('description').textContent = data.sessionSummary
+      ? `Tempo: ${data.durationText || '0m'}  ·  Conquistas: ${data.achievementsText || '0'}  ·  Capturas: ${data.capturesText || '0'}`
+      : String(data.description || '');
+    showIcon(/^bsfile:/.test(data.icon || '') ? data.icon : '', data.sessionSummary
+      ? '<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M8 10v4M6 12h4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/>'
+      : '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>');
   } else {
-    const rare = data.rarity != null && data.rarity < 10;
-    const ultra = data.rarity != null && data.rarity < 5;
-    const uncommon = data.rarity != null && data.rarity < 50;
-    const tierKey = data.complete ? 'complete' : ultra ? 'ultra' : rare ? 'rare' : uncommon ? 'uncommon' : 'common';
-    const tierCfg = (settings.tierStyles && settings.tierStyles[tierKey]) || {};
-    const styleCls = ALLOWED_STYLES.includes(tierCfg.style) ? tierCfg.style : (ALLOWED_STYLES.includes(settings.toastStyle) ? settings.toastStyle : 'playnite');
-    const accent = /^#[0-9a-f]{6}$/i.test(tierCfg.accent || '') ? tierCfg.accent : (/^#[0-9a-f]{6}$/i.test(settings.toastAccent || '') ? settings.toastAccent : '');
-
-    body.classList.add(styleCls);
-    body.classList.toggle('complete', !!data.complete);
-    body.classList.toggle('rare', !data.complete && rare);
-    body.classList.toggle('ultra', !data.complete && ultra);
-    body.classList.toggle('hide-game', settings.toastGameName === false);
-    body.classList.toggle('hide-description', settings.toastDescription === false);
-    body.classList.toggle('hide-rarity', settings.toastRarity === false);
-    if (accent) body.style.setProperty('--accent', accent);
-    document.documentElement.style.zoom = String(Math.max(0.75, Math.min(1.5, Number(settings.toastScale || 100) / 100)));
-    document.getElementById('name').textContent = data.complete ? 'Todas as conquistas desbloqueadas' : String(data.name || 'Conquista');
-    document.getElementById('description').textContent = data.complete ? 'Você conquistou tudo. Parabéns por essa jornada.' : String(data.description || '');
-    document.getElementById('game').textContent = String(data.title || '');
-    document.getElementById('rarity').textContent = data.rarity == null ? '' : `${Number(data.rarity).toLocaleString('pt-BR')}%`;
-    document.getElementById('label').textContent = data.complete ? 'Jogo 100% concluído' : ultra ? 'Conquista ultrarrara desbloqueada' : rare ? 'Conquista rara desbloqueada' : 'Conquista desbloqueada';
-    if (/^(bsfile:|https:\/\/(?:shared\.cloudflare\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|media\.retroachievements\.org)\/)/.test(data.icon || '')) {
-      const icon = document.getElementById('icon'); icon.onload = () => { icon.style.display = 'block'; document.getElementById('symbol').style.display = 'none'; }; icon.src = data.icon;
-    }
-    if (settings.toastSound) {
-      const vol = Math.max(0, Math.min(1, Number(settings.toastVolume || 0) / 100));
-      if (tierCfg.customSound && /^bsfile:/.test(tierCfg.customSound)) {
-        const audio = new Audio(tierCfg.customSound);
-        audio.volume = vol;
-        setTimeout(() => audio.play().catch(error => console.warn('[fork:achievement-toast] Custom audio:', error.message)), 250);
-      } else if (settings.toastSoundPack === 'orbital') {
-        const wavName = { complete: 'Capstone', ultra: 'Ultra-Rare', rare: 'Rare', uncommon: 'Uncommon', common: 'Common' }[tierKey];
-        const audio = new Audio(new URL('sounds/' + wavName + '.wav', location.href).href);
-        audio.volume = vol;
-        setTimeout(() => audio.play().catch(error => console.warn('[fork:achievement-toast] Audio:', error.message)), 350);
-      } else {
-        setTimeout(() => { try { playXboxChime(tierKey, settings.toastVolume); } catch (error) { console.warn('[fork:achievement-toast] Chime:', error.message); } }, 180);
-      }
-    }
+    const trophy = TROPHIES.includes(data.trophy) ? data.trophy : (data.complete ? 'platinum' : 'bronze');
+    const rarityPos = ['right', 'under', 'hidden'].includes(settings.toastRarityPos) ? settings.toastRarityPos : (settings.toastRarity === false ? 'hidden' : 'right');
+    body.classList.add(`t-${trophy}`, `rar-${rarityPos}`);
+    if (data.complete) body.classList.add('complete');
+    body.classList.toggle('no-tiercolor', settings.toastTierColor === false);
+    body.classList.toggle('no-desc', settings.toastDescription === false);
+    const head = [settings.toastHeader === false ? '' : (data.complete ? 'Platina desbloqueada' : 'Conquista desbloqueada'), settings.toastGameName === false || data.complete || body.classList.contains('compact') ? '' : String(data.title || '')].filter(Boolean).join(' · ');
+    body.classList.toggle('no-header', !head);
+    $('label').textContent = head;
+    $('name').textContent = data.complete ? String(data.title || 'Jogo completo') : String(data.name || 'Conquista');
+    $('description').textContent = data.complete
+      ? (data.total > 0 ? `Você desbloqueou as ${data.total} conquistas do jogo.` : 'Você desbloqueou todas as conquistas do jogo.')
+      : String(data.description || '');
+    const pct = data.complete ? '' : pctText(data.rarity);
+    $('tro').innerHTML = trophySvg(trophy) + (pct ? `<span class="pc">${pct}</span>` : '');
+    $('under').innerHTML = trophySvg(trophy) + `<span>${TROPHY_LABEL[trophy]}${pct ? ` · ${pct} dos jogadores` : ''}</span>`;
+    showIcon(data.icon);
+    playSound(trophy, !!data.hidden);
   }
 } catch (error) { console.warn('[fork:achievement-toast]', error.message); }

@@ -148,6 +148,30 @@
       .replace(/"/g, '&quot;');
   }
 
+  // [FORK] Guia: sessão, próximas conquistas e capturas da sessão (docs/GUIA-NOTIFICACOES-PLAN.md, fatia 4)
+  let nextAch = null; // null: não pedido; 'load'; { list, total } quando chegou
+  const hhmm = ms => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const sessionText = () => (info && info.startedAt ? `Esta sessão ${fmtElapsed(Date.now() - info.startedAt)} · Começou às ${hhmm(info.startedAt)}` : '');
+  const normName = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const sessionCaptures = () => (info && info.startedAt ? (sys.recentCaptures || []).filter(c => Number(c.at) >= info.startedAt - 2000) : []);
+  const gameCaptures = () => { const k = normName(info && info.title); return k ? (sys.recentCaptures || []).filter(c => normName(c.gameName) === k) : []; };
+  // Próximas: bloqueadas, das mais comuns para as mais raras (as mais fáceis de pegar primeiro).
+  function pickNextAch(p) {
+    const list = (p && Array.isArray(p.achievements) ? p.achievements : []).filter(a => !a.earned);
+    list.sort((a, b) => (b.rarity == null ? -1 : b.rarity) - (a.rarity == null ? -1 : a.rarity));
+    return { list: list.slice(0, 3), total: Number(p && p.total) || (p && p.achievements ? p.achievements.length : 0), earned: Number(p && p.earned) || 0 };
+  }
+  function loadNextAch() {
+    if (nextAch !== null || !api.achList) return;
+    nextAch = 'load';
+    Promise.resolve(api.achList(false)).then(p => { nextAch = pickNextAch(p); if (open && activeTab === 'home' && !subView) render(); }, () => { nextAch = { list: [], total: 0, earned: 0 }; });
+  }
+  const capGrid = list => '<div class="cap-grid">' + list.map(c => `
+          <div class="cap-card${c.type === 'video' ? ' is-video' : ''}">
+            <img src="${esc(c.thumbUrl)}" alt="" loading="lazy">
+            <span>${esc(c.at ? hhmm(c.at) : c.gameName)}${c.type === 'video' ? ' · Clipe' : ''}</span>
+          </div>`).join('') + '</div>';
+
   function updateClockAndStatus() {
     $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     const dot = $('topBtBadge');
@@ -160,7 +184,7 @@
     }
     const timeEl = document.getElementById('livePlayTime');
     if (timeEl && info && info.startedAt) {
-      timeEl.textContent = `Jogando há ${fmtElapsed(Date.now() - info.startedAt)}`;
+      timeEl.textContent = sessionText();
     }
   }
 
@@ -1159,7 +1183,7 @@
               <div class="now-title">${esc(info.title || 'Em execução')}</div>
               <div class="now-foot">
                 <span class="pause-pill${info.paused ? '' : ' running'}">${info.paused ? '⏸ Jogo pausado' : '▶ Em execução'}</span>
-                <span class="now-time" id="livePlayTime">${info.startedAt ? 'Jogando há ' + fmtElapsed(Date.now() - info.startedAt) : ''}</span>
+                <span class="now-time" id="livePlayTime">${esc(sessionText())}</span>
               </div>
             </div>
           </div>
@@ -1221,7 +1245,23 @@
         if (acts.includes('load')) saveTiles.push({ id: 'load', icon: 'load', label: 'Carregar estado', sub: info.slot ? `Slot ${info.slot}` : 'Load State', onChoose: () => close('load') });
         if (saveTiles.length) addMiniGrid(saveTiles, saveTiles.length);
         if (info.ach) {
-          addRow({ id: 'ach', icon: 'ach', label: achLabel(), sub: achSrc(), chevron: true, style: 'boxed', onChoose: () => openSubView('ach') });
+          loadNextAch();
+          const na = nextAch && nextAch !== 'load' ? nextAch : null;
+          if (na && na.list.length) {
+            addLabel('Próximas conquistas');
+            na.list.forEach((a, i) => addRow({
+              id: 'nextach-' + i, icon: 'ach', label: a.title || 'Conquista', chevron: false, style: 'boxed',
+              sub: [a.desc, a.rarity != null ? `${Number(a.rarity).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% dos jogadores` : ''].filter(Boolean).join(' · '),
+              onChoose: () => openSubView('ach')
+            }));
+          }
+          addRow({ id: 'ach', icon: 'ach', label: na && na.total ? `Ver as ${na.total} conquistas` : achLabel(), sub: na && na.total ? `${na.earned} de ${na.total} desbloqueadas · ${achSrc()}` : achSrc(), chevron: true, style: 'boxed', onChoose: () => openSubView('ach') });
+        }
+        const sessCaps = sessionCaptures();
+        if (sessCaps.length) {
+          addLabel(`Capturas desta sessão (${sessCaps.length})`);
+          htmlParts.push(capGrid(sessCaps.slice(0, 3)));
+          addRow({ id: 'caps-go', icon: 'shot', label: 'Ver capturas do jogo', chevron: true, style: 'boxed', onChoose: () => { activeTab = 'captures'; sel = 0; render(); } });
         }
 
         addSep();
@@ -1967,7 +2007,11 @@
       }
       addTileGrid(secondTiles, secondTiles.length);
 
-      if (sys.recentCaptures && sys.recentCaptures.length) {
+      const sessCaps = info.inGame ? sessionCaptures() : [];
+      const gameCaps = info.inGame ? gameCaptures().filter(c => !sessCaps.includes(c)) : [];
+      if (sessCaps.length) { addLabel(`Nesta sessão (${sessCaps.length})`); htmlParts.push(capGrid(sessCaps.slice(0, 6))); }
+      if (gameCaps.length) { addLabel(`Deste jogo (${gameCaps.length})`); htmlParts.push(capGrid(gameCaps.slice(0, 6))); }
+      if (!sessCaps.length && !gameCaps.length && sys.recentCaptures && sys.recentCaptures.length) {
         addLabel('Últimas capturas salvas');
         htmlParts.push('<div class="cap-grid">' + sys.recentCaptures.slice(0, 6).map(c => `
           <div class="cap-card">
@@ -2387,6 +2431,7 @@
     cancelHold();
     stopRepeat();
     achReset();
+    nextAch = null;
 
     if (window.Sound && Sound.configure && info.sound) Sound.configure(info.sound);
     document.body.classList.remove('pointer');

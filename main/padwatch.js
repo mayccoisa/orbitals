@@ -537,7 +537,9 @@ while ($true) {
       elseif ($w[0] -eq 'RESUME') { $tag = $w[1]; ResumeGame; Write-Output ("RESUME-DONE " + $tag) }
       elseif ($w[0] -eq 'RUMBLE') {
         $rslot = [int]$w[1]; $rms = [int]$w[2]; if ($rms -le 0) { $rms = 280 }
-        for ($ri = 0; $ri -lt 4; $ri++) { if ($rslot -lt 0 -or $rslot -eq $ri) { [XI]::Rumble([uint32]$ri, 38000, 26000) | Out-Null } }
+        # [FORK] 4º campo opcional: força em % (aviso de conquista, docs/GUIA-NOTIFICACOES-PLAN.md); sem ele, a força de sempre
+        $rlo = 38000; $rhi = 26000; if ($w.Length -gt 3) { $rp = [Math]::Max(1, [Math]::Min(100, [int]$w[3])); $rlo = [int](65535 * $rp / 100); $rhi = [int]($rlo * 0.68) }
+        for ($ri = 0; $ri -lt 4; $ri++) { if ($rslot -lt 0 -or $rslot -eq $ri) { [XI]::Rumble([uint32]$ri, [uint16]$rlo, [uint16]$rhi) | Out-Null } }
         $rumbleOffAt = $ms + $rms
       }
       elseif ($w[0] -eq 'KEYS') { $tag = $w[1]
@@ -826,7 +828,7 @@ function setShelfPad(on) { shelfPad = !!on; return command('MENU ' + ((menuOn ||
 function setMouseMode(on) { return command('MOUSE ' + (on ? 1 : 0)); }
 // [FORK] hold R3 for the Guide: applied to the running helper at once (the next helper gets it from start())
 function setR3Home(ms) { return command('R3HOME ' + num(Math.max(0, Math.min(3000, Math.round(Number(ms) || 0))))); }
-function rumblePad(slot = -1, ms = 280) { return command('RUMBLE ' + num(slot) + ' ' + num(ms)); }
+function rumblePad(slot = -1, ms = 280, strength = 0) { return command('RUMBLE ' + num(slot) + ' ' + num(ms) + (strength > 0 ? ' ' + num(Math.min(100, Math.round(strength))) : '')); } // [FORK] strength em %
 function suspendGame() {
   return new Promise(res => {
     const id = String(++keySeq);

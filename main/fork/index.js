@@ -37,7 +37,7 @@ const { createHubSyncManager, probeHardwareSpecs } = require('./hub-sync');
 const { createDeviceIdentity } = require('./device-identity');
 const { createRepackHubManager } = require('./repack-hub');
 const { createConsoleBootManager } = require('./console-boot');
-const { createAchievementsManager } = require('./achievements');
+const { createAchievementsManager, TROPHIES: ACH_TROPHIES, cleanSettings: cleanAchievementSettings, classifyRarity: achTrophyOf, shouldScreenshot: achShouldShot } = require('./achievements');
 const { createAchievementToast } = require('./achievement-toast');
 const { createNotificationsManager, formatSessionDuration } = require('./notifications');
 const { createSteamDownloadsManager } = require('./steam-downloads');
@@ -501,7 +501,7 @@ function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
   const isConsole = !!(cfg && cfg.ui && cfg.ui.forkTheme === 'console');
 
   Promise.resolve(achievements ? achievements.list().then(r => r && r.settings).catch(() => null) : null).then(achSettings => {
-    const toastSettings = achSettings || { toastPosition: 'bottom-right', toastStyle: 'playnite', toastScale: 100, toastSeconds: 6, toastSound: false };
+    const toastSettings = achSettings || { toastPosition: 'bottom-right', toastStyle: 'card', toastScale: 100, toastSeconds: 6, toastSound: false };
     notifications.push({
       category: 'session',
       title: `Sessão encerrada · ${title}`,
@@ -709,7 +709,7 @@ async function guideHubContext() {
   candidates.sort((a, b) => (b.last || 0) - (a.last || 0));
 
   let recentCaptures = [];
-  try { if (captures) recentCaptures = await captures.recentForGuide(6); } catch (e) { logf('guide captures failed:', e.message); }
+  try { if (captures) recentCaptures = await captures.recentForGuide(24); } catch (e) { logf('guide captures failed:', e.message); }
   const cfg = deps.getCfg();
   const w = deps.getWin();
   const updSt = updater ? updater.getState() : null;
@@ -752,22 +752,32 @@ function registerIpc() {
     if (!choice || choice.canceled || !choice.filePaths || !choice.filePaths[0]) return { canceled: true };
     return achievements.importPlaynite(choice.filePaths[0]);
   });
+  // [FORK] Prévia e som por troféu (docs/GUIA-NOTIFICACOES-PLAN.md). Aceita as faixas antigas por compatibilidade.
+  const LEGACY_PREVIEW = { common: 'bronze', uncommon: 'silver', rare: 'gold', ultra: 'gold', complete: 'platinum' };
+  const PREVIEW_ACH = {
+    bronze: { name: 'Primeiro voo', description: 'Conclua a missão de treinamento.', rarity: 61.2 },
+    silver: { name: 'Esquadrão completo', description: 'Recrute os quatro pilotos antes do capítulo 5.', rarity: 24.7 },
+    gold: { name: 'Ás dos céus', description: 'Derrube 50 inimigos em uma única missão sem sofrer dano.', rarity: 8.4 }
+  };
   handle('fork:achievements:preview', async o => {
+    o = obj(o);
     const { settings } = await achievements.list();
-    const type = str(obj(o).type, 20);
-    const rarity = type === 'ultra' ? 1 : type === 'rare' ? 5 : type === 'uncommon' ? 25 : 65;
+    const raw = str(o.type, 20);
+    const trophy = ACH_TROPHIES.includes(raw) ? raw : (LEGACY_PREVIEW[raw] || 'bronze');
+    // A tela do console manda as opções que ainda estão sendo ajustadas; passam pelo mesmo cleanSettings do disco.
+    const merged = o.settings && typeof o.settings === 'object' ? cleanAchievementSettings({ ...settings, ...o.settings }) : settings;
     achievementToast.push({
-      type: type === 'complete' ? 'complete' : 'unlock',
-      game: { title: 'Prévia de conquistas' },
-      achievement: { name: 'Seu próximo desafio', description: 'Conclua um desafio e celebre sua próxima conquista.', rarity },
-      settings: { ...settings, toastEnabled: true }
+      type: trophy === 'platinum' ? 'complete' : 'unlock',
+      game: { title: 'Prévia de conquistas', total: 48 },
+      achievement: trophy === 'platinum' ? {} : PREVIEW_ACH[trophy],
+      settings: { ...merged, toastEnabled: true }
     });
     return { ok: true };
   });
   handle('fork:achievements:pickSound', async o => {
-    const tier = str(obj(o).tier, 24);
-    const validTiers = new Set(['common', 'uncommon', 'rare', 'ultra', 'complete']);
-    if (!validTiers.has(tier)) return { ok: false, error: 'Categoria inválida.' };
+    const raw = str(obj(o).tier, 24);
+    const trophy = ACH_TROPHIES.includes(raw) ? raw : LEGACY_PREVIEW[raw];
+    if (!trophy) return { ok: false, error: 'Troféu inválido.' };
     const choice = await deps.openDialog(deps.getWin() || undefined, {
       title: 'Selecionar som da conquista',
       properties: ['openFile'],
@@ -779,14 +789,11 @@ function registerIpc() {
     if (!['.wav', '.mp3', '.ogg', '.flac', '.m4a'].includes(ext)) return { ok: false, error: 'Formato de áudio não suportado.' };
     if (!achSoundsDir) return { ok: false, error: 'Pasta de sons não inicializada.' };
     await fsp.mkdir(achSoundsDir, { recursive: true });
-    const dest = path.join(achSoundsDir, `${tier}_${Date.now()}${ext}`);
+    const dest = path.join(achSoundsDir, `${trophy}_${Date.now()}${ext}`);
     await fsp.copyFile(src, dest);
     deps.invalidateRoots();
-    const soundUrl = deps.fileUrl(dest);
     const cur = await achievements.getSettings();
-    const curTiers = (cur && cur.tierStyles) || {};
-    const nextTiers = { ...curTiers, [tier]: { ...(curTiers[tier] || {}), customSound: soundUrl } };
-    return achievements.saveSettings({ tierStyles: nextTiers });
+    return achievements.saveSettings({ trophySounds: { ...((cur && cur.trophySounds) || {}), [trophy]: deps.fileUrl(dest) } });
   });
   const curShelves = () => (lastShelves.length ? lastShelves : ((deps.getLastLib && deps.getLastLib()) || []));
   const vaultList = force => saveVault.listAll(deps.getCfg(), curShelves(), { force: !!force });
@@ -1419,7 +1426,7 @@ function registerIpc() {
     const r = await videoRecorder.saveReplayClip({ gameName });
     if (r && r.ok && r.file && captures) {
       try { await captures.organizeNow({ onlyFiles: [r.file], suppressEvent: true }); } catch (e) { logf('replay organize failed:', e.message); }
-      return { ...r, recentCaptures: await captures.recentForGuide(6) };
+      return { ...r, recentCaptures: await captures.recentForGuide(24) };
     }
     return r;
   });
@@ -1486,11 +1493,11 @@ function registerIpc() {
     const sess = homemenu.getSession && homemenu.getSession();
     const gameName = (sess && sess.meta && sess.meta.title) || '';
     const r = await homemenu.temporarilyHide(() => captures.captureNow({ reason: 'guia', gameName }));
-    return { ...r, recentCaptures: await captures.recentForGuide(6) };
+    return { ...r, recentCaptures: await captures.recentForGuide(24) };
   });
   handle('guide:organizeCaptures', async () => {
     const r = await captures.organizeNow();
-    return { ...r, recentCaptures: await captures.recentForGuide(6) };
+    return { ...r, recentCaptures: await captures.recentForGuide(24) };
   });
   handle('guide:rumble', o => {
     const slot = Number.isInteger(obj(o).slot) ? obj(o).slot : -1;
@@ -1791,11 +1798,18 @@ function init(d) {
           toastPayload: event,
           action: event.game && event.game.id ? { type: 'open-game-tab', gameId: event.game.id, tab: 'achievements' } : null
         });
-        if (achSettings.screenshotOnAchievement && captures) {
+        // [FORK] troféu, vibração e print por troféu (docs/GUIA-NOTIFICACOES-PLAN.md, fatia 3)
+        const trophy = event.type === 'complete' ? 'platinum' : achTrophyOf(event.achievement || {});
+        if (achSettings.toastVibrate !== false && d.padwatch && d.padwatch.rumblePad) {
+          const strength = Number(achSettings.toastVibrateStrength) || 60;
+          try { d.padwatch.rumblePad(-1, trophy === 'platinum' ? 650 : 320, trophy === 'platinum' ? Math.min(100, strength + 30) : strength); } catch (e) { logf('achievement rumble failed:', e.message); }
+        }
+        if (achShouldShot(achSettings, trophy) && captures) {
+          // limpo: antes do aviso abrir; com o aviso: quando ele já está na tela
           const capTimer = setTimeout(() => {
             captures.captureNow({ reason: 'conquista', gameName: gameTitle })
               .catch(e => logf('achievement screenshot failed:', e.message));
-          }, 450);
+          }, achSettings.screenshotKind === 'clean' ? 0 : 1100);
           if (capTimer.unref) capTimer.unref();
         }
         if (achSettings.clipOnAchievement && videoRecorder) {
