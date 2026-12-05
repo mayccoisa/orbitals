@@ -2,6 +2,19 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.25.0] · 2026-12-05
+
+### Modo Desktop repaginado
+- **Plataformas mais bonitas:** grade em três colunas com os logos das plataformas no mesmo tamanho, e Toda a Biblioteca em primeiro.
+- **Voltar sem rodeio:** os botões de voltar mostram só a seta e Voltar, sem o nome da tela de destino.
+- **Menu lateral e Início:** o item aberto fica em destaque claro e o Início abre com o jogo da vez em evidência.
+- **Biblioteca mais limpa:** ordenação em botões lado a lado, filtros em chips e o nome curto da plataforma no canto da capa, sem cortar.
+- **Notícias em destaque:** a notícia mais recente abre grande e as outras seguem em lista.
+- **Página do jogo:** abas, números do jogo numa faixa só e Sua cópia com Tenho e Falta.
+- **Configurações mais claras:** escolha entre Console e Desktop em botões lado a lado e um botão neutro para abrir o Modo Console.
+- **Conquistas, Atividade e Capturas:** o mesmo cabeçalho do resto do Desktop, filtros em chips e capturas agrupadas por dia.
+- **Loja:** conectar a Steam virou uma faixa com a ação e as abas mostram quantos itens cada uma tem.
+
 ## [1.24.0] · 2026-12-05
 
 ### Amigos da Steam no Modo Console

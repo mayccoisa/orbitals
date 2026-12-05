@@ -1,0 +1,12 @@
+{
+  "topicos": {
+    "Plataformas mais bonitas": { "imagem": "plataformas.webp", "legenda": "Três colunas, logos no mesmo tamanho e Toda a Biblioteca em primeiro." },
+    "Menu lateral e Início": { "imagem": "inicio.webp", "legenda": "O item aberto fica em destaque claro no menu lateral." },
+    "Biblioteca mais limpa": { "imagem": "biblioteca.webp", "legenda": "Ordenação em botões, filtros em chips e a plataforma no canto da capa." },
+    "Notícias em destaque": { "imagem": "noticias.webp", "legenda": "A notícia mais recente abre grande, as outras seguem em lista." },
+    "Página do jogo": { "imagem": "pagina-do-jogo.webp", "legenda": "Abas, números numa faixa só e Sua cópia com Tenho e Falta." },
+    "Configurações mais claras": { "imagem": "configuracoes.webp", "legenda": "Console ou Desktop em botões lado a lado." },
+    "Conquistas, Atividade e Capturas": { "imagem": "conquistas.webp", "legenda": "Totais no subtítulo, troféus num painel só e filtros em chips." },
+    "Loja": { "imagem": "loja.webp", "legenda": "Conectar a Steam numa faixa e abas com a quantidade de itens." }
+  }
+}
