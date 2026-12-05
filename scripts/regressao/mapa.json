@@ -373,7 +373,7 @@
         },
         {
           "descricao": "estatísticas ficam dentro do perfil",
-          "js": "!!document.querySelector(\".fkg .fkg-stats\")",
+          "js": "!!document.querySelector(\".fkg .fkg-stat-cards\")",
           "igual": true
         }
       ],
@@ -1712,7 +1712,7 @@
       ],
       "entrada": [
         {
-          "js": "(() => { const b = document.querySelector('.fkd-menu [data-st=\"finished\"]'); if (b) b.click(); return !!b; })()",
+          "js": "(() => { const b = document.querySelector('.fkd-menu [data-st=\"Beaten\"]'); if (b) b.click(); return !!b; })()",
           "pausa": 800
         }
       ],

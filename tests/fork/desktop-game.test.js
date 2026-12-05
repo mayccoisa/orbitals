@@ -70,7 +70,7 @@ test('statStrip: sempre 4 cartões; sem dado fica com texto curto e muted (D9)',
 test('stateTags: só a etiqueta que for verdade, na ordem do plano (D8)', () => {
   assert.deepEqual(R.stateTags({}), []);
   assert.deepEqual(R.stateTags({ status: 'nada' }), []);
-  assert.deepEqual(R.stateTags({ status: 'finished', fav: true, vault: true, manual: true, modsActive: 2 }).map(t => t.label),
+  assert.deepEqual(R.stateTags({ status: 'Beaten', fav: true, vault: true, manual: true, modsActive: 2 }).map(t => t.label),
     ['Zerado', 'Favorito', 'Save no Cofre', 'Manual', '2 mods ativos']);
   assert.equal(R.stateTags({ modsActive: 1 })[0].label, '1 mod ativo');
 });

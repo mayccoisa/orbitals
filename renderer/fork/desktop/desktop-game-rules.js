@@ -13,7 +13,7 @@
     { id: 'mods', label: 'Mods', ready: true },
     { id: 'manual', label: 'Manual & encartes', ready: true }
   ];
-  const STATUS_LABEL = { playing: 'Jogando', finished: 'Zerado', abandoned: 'Pausado' };
+  const STATUS_LABEL = { 'Not Played': 'Não joguei', 'Plan to Play': 'Na fila', Playing: 'Jogando', 'On Hold': 'Em espera', Played: 'Jogado', Beaten: 'Zerado', Completed: '100%', Abandoned: 'Abandonado' };
   const WEEKDAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
   const startOfDay = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
