@@ -318,7 +318,17 @@ window.FORK_CAPTURES = (() => {
     `;
   }
 
+  // [FORK] Desktop repaginado: "4 de dezembro" (com o ano quando não é o ano corrente)
+  function dayLabel(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const opts = d.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' };
+    return d.toLocaleDateString('pt-BR', opts);
+  }
+
   function renderGalleryHtml(g) {
+    const byDay = !!document.querySelector('.rc-shell #rcMain');
+    let lastDay = '';
     if (!g.items || !g.items.length) {
       return `<div class="fk-info-banner">${state.loading ? 'Indexando suas pastas de capturas…' : 'Nenhuma captura encontrada com esses filtros.'}</div>`;
     }
@@ -326,7 +336,11 @@ window.FORK_CAPTURES = (() => {
       <div class="fk-cap-grid">
         ${g.items.map((it, i) => {
           const plat = resolvePlatformForGame(it.game);
-          return `
+          // [FORK] Desktop repaginado: título de dia quando a data muda (a ordem já é da mais nova para a mais antiga)
+          const day = byDay ? dayLabel(it.mtimeMs) : '';
+          const dayHead = day && day !== lastDay ? `<h2 class="fk-cap-day">${esc(day)}</h2>` : '';
+          if (byDay) lastDay = day;
+          return `${dayHead}
             <button type="button" class="fk-cap-card" data-cidx="${i}">
               <div class="fk-cap-thumb">
                 <img src="${esc(it.thumbUrl || it.url)}" alt="" loading="lazy" decoding="async">
@@ -488,7 +502,11 @@ window.FORK_CAPTURES = (() => {
     const page = g.page || 1;
     const totalPages = g.totalPages || 1;
 
-    container.innerHTML = `
+    // [FORK] Desktop repaginado: cabeçalho de página igual ao resto do modo Desktop (só dentro do .rc-shell)
+    const rcHead = container.closest && container.closest('.rc-shell')
+      ? `<div class="rcd-head rcd-cap-head"><div><h1 class="rcd-title">Capturas</h1><p class="rcd-sub">${Number(g.totalCount || 0).toLocaleString('pt-BR')} ${g.totalCount === 1 ? 'captura' : 'capturas'}${(g.games || []).length ? ` · ${g.games.length} ${g.games.length === 1 ? 'jogo' : 'jogos'}` : ''}</p></div></div>`
+      : '';
+    container.innerHTML = `${rcHead}
       <div class="fk-cap-toolbar">
         <div class="fk-cap-tb-group">
           <div class="fk-seg-group">

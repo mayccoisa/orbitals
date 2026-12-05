@@ -182,7 +182,7 @@ window.FORK_ACTIVITY = (() => {
         <div class="fk-act-main">
           <div class="rc-row-head" style="flex-wrap:wrap">
             <div>
-              <h2 style="font-size:20px;margin:0;font-weight:800;color:#f8fafc">Visão geral</h2>
+              ${container.closest && container.closest('.rc-shell') ? '<h1 class="rcd-title">Atividade</h1>' : '<h2 style="font-size:20px;margin:0;font-weight:800;color:#f8fafc">Visão geral</h2>'}
               ${state.statusMsg ? `<div style="font-size:12.5px;color:#93c5fd;margin-top:4px">${esc(state.statusMsg)}</div>` : ''}
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
