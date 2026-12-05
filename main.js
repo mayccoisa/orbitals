@@ -878,10 +878,8 @@ homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () =
   onShelf: action => {
     // power actions: hand the shelf back first, so after waking (or a cancelled shutdown) it takes input again
     if (['sleep', 'restart', 'shutdown'].includes(action)) { if (alive()) win.webContents.send('shelf:menu', { open: false, action: 'resume' }); return powerAction(action); }
-    if (action === 'quitapp') {
-      if (alive() && cfg && cfg.ui && cfg.ui.forkTheme === 'console') { win.webContents.send('shelf:menu', { open: false, action: 'quitapp' }); bringBack(); return; } // [FORK] escolhe entre Modo Desktop ou Encerrar
-      log('Quit: Exit Boxshelf chosen in the Home menu'); require('./main/fork/quit-guard').markUserQuit(forkDataDir); return Promise.resolve(fork.enterDesktopMode && fork.enterDesktopMode({ restoreStartupApps: false })).catch(() => {}).finally(() => app.quit());
-    }
+    if (action === 'quitapp' && alive() && cfg && cfg.ui && cfg.ui.forkTheme === 'console') { win.webContents.send('shelf:menu', { open: false, action: 'quitapp' }); bringBack(); return; } // [FORK] escolhe entre Modo Desktop ou Encerrar (Encerrar volta por app:quit)
+    if (action === 'quitapp') return quitToWindows('Exit chosen in the Home menu'); // [FORK]
     // (beta.12, Seamless play) Go to desktop: Boxshelf minimised (Guide or the taskbar brings it back, see openShelfMenu)
     if (action === 'desktop') { Promise.resolve(fork.enterDesktopMode && fork.enterDesktopMode()).catch(() => {}).finally(() => { taskbarShow('Go to desktop'); if (alive()) win.webContents.send('shelf:menu', { open: false, action }); if (!(alive() && seamless.goToDesktop(win))) bringBack(); }); return; }
     if (action === 'fullscreen-toggle') {
@@ -926,8 +924,17 @@ function applyScale() {
   const sig = auto + '|' + z; if (sig !== scaleSent) { scaleSent = sig; try { win.webContents.send('ui:scale', { auto, zoom: z }); } catch {} }
 }
 let scaleT = null; const applyScaleSoon = () => { clearTimeout(scaleT); scaleT = setTimeout(applyScale, 150); };
+// [FORK] "Fechar Orbitals" (Guia e app:quit): o usuário escolheu sair, então a área de trabalho sobe antes de fechar e
+// o guardião do Modo Console não reabre o Orbitals (user-quit.flag + Explorer já de pé quando ele sai).
+function quitToWindows(why) {
+  log('Quit: ' + why);
+  require('./main/fork/quit-guard').markUserQuit(forkDataDir);
+  return Promise.resolve().then(() => fork.ensureDesktopBeforeQuit({ reason: why })).then(r => { if (r && r.explorerStarted) log('Quit: Windows desktop started before closing'); }).catch(e => log('Quit: desktop check failed', e && e.message)).finally(() => app.quit());
+}
+let poweringOff = false; // [FORK] restart/shutdown chosen here: the desktop safety net stays off
 function powerAction(kind) {
   log('Power:', kind);
+  if (kind === 'restart' || kind === 'shutdown') poweringOff = true; // [FORK]
   // (beta.12) Linux / Steam Deck: systemd's own (SteamOS lets the Deck's user suspend, reboot and power off without a password)
   if (process.platform === 'linux') {
     const cmd = kind === 'sleep' ? 'suspend' : kind === 'restart' ? 'reboot' : kind === 'shutdown' ? 'poweroff' : '';
@@ -1086,7 +1093,7 @@ ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; con
 emucfg.init(log);
 modelfind.init(log);
 app.on('will-quit', () => { try { config.flush(); } catch {} }); // (beta.9: settings still waiting to be written go to disk now)
-app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Boxshelf quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); fork.stop(); /* [FORK] */ wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
+app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Boxshelf quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); fork.ensureDesktopDetachedIfNeeded({ isPowerAction: poweringOff }); /* [FORK] rede de segurança: nunca tela preta */ fork.stop(); /* [FORK] */ wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   romWatchers.forEach(w => { try { w.close(); } catch {} }); romWatchers = []; clearTimeout(romWatchT); clearTimeout(iconLateT); Object.values(retestT).forEach(clearTimeout); if (moving) clearTimeout(moving.t); });
 function handle(name, fn) {
   ipcMain.handle(name, async (e, ...args) => {
@@ -1103,7 +1110,8 @@ handle('config:get', () => ({ config: cfg, consoles: CONSOLES, apps: APPS, appRo
 // (1.82) Settings → About: the newest beta (force: ask GitHub now, not the answer from this start) and the page's links
 handle('app:updateCheck', ({ force } = {}) => updates.check(app.getVersion(), !!force).then(r => ({ ...r, links: updates.LINKS })));
 updateflow.init({ app, handle, log, updates, version: app.getVersion(), appRoot: () => paths.appRoot(), getCfg: () => cfg, isGameRunning: () => launcher.isRunning(), flushConfig: () => config.flush(), send: (ch, x) => { if (alive()) win.webContents.send(ch, x); },
-  pickFolder: async title => { const r = await openDialog(alive() ? win : undefined, { title, properties: ['openDirectory'] }); return r && !r.canceled && r.filePaths[0] ? String(r.filePaths[0]) : ''; } });
+  pickFolder: async title => { const r = await openDialog(alive() ? win : undefined, { title, properties: ['openDirectory'] }); return r && !r.canceled && r.filePaths[0] ? String(r.filePaths[0]) : ''; },
+  beforeRestart: () => fork.markUpdaterRestart() }); // [FORK] o guardião do Modo Console espera a versão nova em vez de ir para o Windows
 // (beta.12) the screen mode and the window's place are main's own (F11, Settings → Screen mode): a screen's older copy saved later doesn't undo them
 handle('config:save', next => { if (!next || typeof next !== 'object' || !next.systems || !next.ui) throw new Error('Bad settings.'); scanForget(); return applyCfg({ ...next, art: cfg.art, games: cfg.games, emuSetup: { ...(next.emuSetup || {}), pending: (cfg.emuSetup || {}).pending || [] }, ui: { ...next.ui, sw2Last: cfg.ui.sw2Last, screenMode: cfg.ui.screenMode, windowBounds: cfg.ui.windowBounds }, ...(next.steam && !next.steam.path && steamAuto && cfg.steam && cfg.steam.path === steamAuto ? { steam: { ...next.steam, path: steamAuto } } : {}),
   keys: { ...(next.keys || {}), ...rommKeysFor(next) } }); }); // (beta.12: RomM's sign-in is main's: set by pairing, cleared by Sign out, or by the server address changing)
@@ -2956,7 +2964,7 @@ handle('fs:check', async list => {
   await Promise.all([0, 1].map(async () => { while (i < ps.length) { const k = i++; out[k] = await one(ps[k]); } }));
   return out;
 });
-handle('app:quit', o => { log('Quit: asked by the shelf (' + String((o && o.why) || 'no reason given').slice(0, 60) + ')'); require('./main/fork/quit-guard').markUserQuit(forkDataDir); Promise.resolve(fork.enterDesktopMode && fork.enterDesktopMode({ restoreStartupApps: false })).catch(() => {}).finally(() => app.quit()); }); // [FORK] (why: the quick menu's Exit, or the quit combo held on the shelf)
+handle('app:quit', o => { quitToWindows('asked by the shelf (' + String((o && o.why) || 'no reason given').slice(0, 60) + ')'); }); // [FORK] (why: the quick menu's Exit, or the quit combo held on the shelf)
 handle('app:power', kind => { if (['sleep', 'restart', 'shutdown'].includes(kind)) powerAction(kind); return true; }); // the Quick Shelf's Power card
 // Box art (quick menu → Box art): an image you pick becomes this game's front cover. It's copied into the game's art
 // folder under the name the scanner looks for; the cover it replaces is moved to a "replaced" folder there, not deleted.
