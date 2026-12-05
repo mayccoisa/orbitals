@@ -2,6 +2,25 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.23.0] · 2026-12-05
+
+### Status igual ao da web, opções do jogo repaginadas, teclado novo e Configurações mais claras
+- **Status do jogo igual ao da web:** oito status com ícone (Na fila, Jogando, Zerado, 100% e outros), sincronizados com o site.
+- **Botão Status na página do jogo:** abre a lista e marca o status sem sair da tela.
+- **Atalhos sempre visíveis:** X Opções e Y Favoritar aparecem no rodapé, com os botões coloridos do controle.
+- **Opções do jogo em painel lateral:** Status, Renomear, Capa, Ícone e Imagem de fundo num lugar só.
+- **Teclado novo:** cursor visível, LB e RB movem o cursor, LT liga as maiúsculas e o teclado do PC também funciona.
+- **Sugestão de nome limpo:** "Jogo.Nome.Build.123" vira "Jogo Nome" com um botão.
+- **Escolher imagem:** capa, ícone e fundo em abas, com grade grande e prévia.
+- **Página do jogo sem repetição:** tempo e conquistas abaixo do trailer, ficha com desenvolvedora e distribuidora à direita.
+- **Configurações reorganizadas:** seis categorias trocadas com LB e RB, com as opções direto na tela.
+- **Guia mais útil:** relógio maior, tempo da sessão, próximas conquistas e as capturas da sessão e do jogo.
+- **Avisos de conquista por troféu:** quatro estilos, posição central, até três ao mesmo tempo, som e vibração por troféu.
+- **Tela Notificações de conquista:** todos esses ajustes num lugar só no Modo Console.
+- **Capas 3D:** a caixa volta a girar e a abrir para mostrar o disco.
+- **Novidades em tópicos:** esta tela agora mostra cada novidade como um tópico curto.
+- **Som da interface:** o som padrão passa a ser o do Xbox.
+
 ## [1.22.0] · 2026-12-04
 
 ### Busca de capas pelo nome do jogo, capas padrão bonitas, opções do jogo no Console e notícias completas
