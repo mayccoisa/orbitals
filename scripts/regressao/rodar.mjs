@@ -34,6 +34,7 @@ if (!fs.existsSync(EXE)) { console.error('Electron não encontrado em', EXE); pr
 const { FLUXOS } = fs.existsSync(path.join(AQUI, 'fluxos.mjs')) ? await import('./fluxos.mjs') : { FLUXOS: [] };
 // core 1 (Biblioteca) e a semente dos Jogos Locais falsos (local-library.json + executável criado pelo teste)
 const { FLUXOS_BIBLIOTECA } = await import('./fluxos-biblioteca.mjs');
+const { FLUXOS_JOGAR } = await import('./fluxos-jogar.mjs'); // core 2: abrir e jogar
 const { semearLocais, limparCompilado } = await import('./semente-local.mjs');
 const mapa = JSON.parse(fs.readFileSync(path.join(AQUI, 'mapa.json'), 'utf8'));
 const docDesatualizado = !docEmDia();
@@ -41,7 +42,7 @@ if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md está desatua
 const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) : [];
 const diag = args.includes('--diag');
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
-const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA])];
+const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR])];
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)));
 if (!casos.length) { console.error('Nenhum caso para esse filtro.'); process.exit(2); }
 fs.mkdirSync(telas, { recursive: true });
