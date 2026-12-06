@@ -1,7 +1,10 @@
 'use strict';
 // [FORK] English. Chave = o texto em português do t() (renderer/fork/util/i18n.js); a régua tests/fork/i18n.test.js
 // acusa o texto que faltar aqui. Carregado só quando o idioma do aparelho é en.
-(window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = {
+// Partes por área em fork/i18n/en/<parte>.js, carregadas logo depois desta (cada lote da tradução mexe só na sua).
+(function (D) {
+  const PARTES = ['desktop', 'console', 'onboarding'];
+  D.en = Object.assign(D.en || {}, {
   // Barra lateral do Modo Desktop
   'Início': 'Home',
   'Biblioteca': 'Library',
@@ -90,4 +93,6 @@
   'Quem mais joga na casa (se quiser)': 'Who else plays at home (if you like)',
   'Onde estão seus jogos e emuladores': 'Where your games and emulators are',
   'O que o Orbitals faz por você enquanto joga': 'What Orbitals does for you while you play'
-};
+  });
+  if (typeof document !== 'undefined' && document.readyState === 'loading') for (const p of PARTES) document.write(`<script src="fork/i18n/en/${p}.js"><\/script>`);
+})(window.FORK_I18N_DICT = window.FORK_I18N_DICT || {});

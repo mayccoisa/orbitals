@@ -109,6 +109,8 @@ test('régua: todo t() literal tem tradução em cada dicionário registrado', (
   for (const id of ids) {
     const w = { FORK_I18N_DICT: {} };
     vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'i18n', id + '.js'), 'utf8'), { window: w });
+    const dir = path.join(ROOT, 'renderer', 'fork', 'i18n', id);
+    if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) vm.runInNewContext(fs.readFileSync(path.join(dir, f), 'utf8'), { window: w });
     const d = w.FORK_I18N_DICT[id] || {};
     const faltam = [...out].filter(([k]) => typeof d[k] !== 'string' || !d[k].trim()).map(([k, f]) => `${f}: ${k}`);
     assert.deepStrictEqual(faltam, [], `${id}: ${faltam.length} texto(s) sem tradução`);
