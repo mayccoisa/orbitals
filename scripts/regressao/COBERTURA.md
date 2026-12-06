@@ -59,3 +59,10 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 | Discord, amigos Steam, Wiimote | `discord-hub.js`, `steam-friends.js`, `wiimote-gate.js` | sem caso | aparelho real (serviço ou hardware) |
 | Boot e Console boot | `console-boot.js`, `boot-coordinator.js`, `renderer/splash*.js` | todos os casos sobem o app (boot no Console e no Padrão) | coberto de tabela |
 | Idioma | `main/fork/i18n*.js`, `renderer/fork/i18n/` | `fluxo-desk-idioma-en` | parcial; Console sem caso |
+
+## Pendências achadas pela suíte
+
+- **O app troca sozinho do Padrão para o Console na rodada completa** (rodada 2, 06/12/2026). Uns 2 min depois do
+  boot, no meio dos casos da Biblioteca do Desktop, a tela vira o Início do Console sem ninguém pedir; rodando os casos
+  sozinhos (`--caso`) não acontece. Os cinco `fluxo-desk-bib-*` ficam como falha conhecida até a causa sair.
+  Conferir em aparelho real: deixar o app no Padrão parado alguns minutos e ver se ele muda para o Console.

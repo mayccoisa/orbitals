@@ -36,7 +36,11 @@ export async function inicio(page, layout) {
     await Promise.all([page.waitForEvent('load', { timeout: 20000 }).catch(() => {}), page.evaluate(`FORK_I18N.set('pt')`).catch(() => {})]);
     if (!(await pronto(page))) return 'o app não voltou depois de trocar o idioma para pt';
   }
-  await page.evaluate(`(async () => { if (FORK_HUB.getLayout() !== '${layout}' || '${layout}' === 'recomp-hub') await FORK_HUB.setLayout('${layout}', false); })()`);
+  // a promessa do setLayout às vezes se perde (página redesenhada no meio: 'Resulting promise was garbage collected'): tenta de novo
+  for (let i = 0; ; i++) {
+    try { await page.evaluate(`(async () => { if (FORK_HUB.getLayout() !== '${layout}' || '${layout}' === 'recomp-hub') await FORK_HUB.setLayout('${layout}', false); })()`); break; }
+    catch (e) { if (i >= 2) throw e; if (!(await pronto(page))) return 'o app não ficou pronto ao trocar o layout'; }
+  }
   if (layout !== 'recomp-hub') return null;
   if (!(await ate(page, `!!${visivel('#forkHub [data-nav="home"]')}`))) return 'menu lateral não montou';
   return clicar(page, '#forkHub [data-nav="home"]');
