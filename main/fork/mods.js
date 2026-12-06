@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n');
 // [FORK] Gerenciador de Mods por jogo — V1 PC (docs/MODS-PLAN.md).
 // Staging isolado + hardlink NTFS (fallback para cópia assíncrona) + backup obrigatório
 // antes de sobrescrever qualquer arquivo original do jogo.
@@ -368,7 +369,7 @@ function createModsManager({
     if (typeof openDialog !== 'function') throw new Error('Seletor de pastas indisponível.');
     const win = typeof getWin === 'function' ? getWin() : null;
     const r = await openDialog(win || undefined, {
-      title: 'Escolha a pasta de instalação do jogo para instalar mods',
+      title: t('Escolha a pasta de instalação do jogo para instalar mods'),
       properties: ['openDirectory']
     });
     if (!r || r.canceled || !Array.isArray(r.filePaths) || !r.filePaths[0]) return { ok: false, canceled: true };

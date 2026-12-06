@@ -1,10 +1,6 @@
 'use strict';
-// [FORK] Novidades da versão em tópicos (renderer/fork/updater/release-notes.js)
-// Lê cada item do CHANGELOG ("**Título:** explicação") e devolve um tópico: título em negrito, explicação
-// numa linha só (cortada com reticências) que abre por inteiro com A, Enter ou clique. Serve o aviso de
-// atualização, o aviso depois de atualizar e o Registro de alterações do desktop. Funciona com as seções
-// antigas (parágrafos longos) e com as novas (frase curta). Também exportado para os testes em node.
-// Como funciona: o tópico que tem print no manifesto como-funciona/<versão>.json mostra a imagem ao abrir.
+// [FORK] Novidades em tópicos: cada item do CHANGELOG ("**Título:** explicação") vira título e explicação de
+// uma linha que abre com A, Enter ou clique, com o print do como-funciona/<versão>.json. Bilíngue: ver FIG_BASE.
 
 (function (root) {
   const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -66,19 +62,23 @@
 
   // ---------- Como funciona: print do app ligado ao tópico pelo título ----------
   // Manifesto em renderer/fork/updater/como-funciona/<versão>.json: { "topicos": { "<título>": { "imagem", "legenda" } } }.
-  // O título casa sem diferença de maiúscula, espaço ou dois pontos finais. Imagem em como-funciona/<versão>/<arquivo>.
+  // Título casa sem caixa, espaço ou dois pontos finais; imagem em como-funciona/<versão>/.
+  // Inglês (M8): "en": { "topicos": {...} } com os títulos do CHANGELOG.en.md; em en valem os dois mapas. Sem en, pt.
   const FIG_BASE = 'fork/updater/como-funciona';
   const RX_VERSION = /^[0-9A-Za-z.+-]+$/;
   const RX_FILE = /^[0-9A-Za-z._-]+\.(webp|jpe?g|png)$/i;
   const normTitle = t => String(t || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim().replace(/[:.]\s*$/, '').trim().toLowerCase();
+  const curLang = () => { try { return root && root.FORK_I18N ? root.FORK_I18N.current() : 'pt'; } catch { return 'pt'; } };
 
   // manifesto -> { títuloNormalizado: { src, caption } }. Entrada inválida some sem erro.
-  function resolveFigures(manifest, version, base = FIG_BASE) {
+  function resolveFigures(manifest, version, base = FIG_BASE, lang = curLang()) {
     const out = {};
     const v = String(version || '').replace(/^v/i, '');
-    const topics = manifest && typeof manifest === 'object' && manifest.topicos;
-    if (!RX_VERSION.test(v) || !topics || typeof topics !== 'object') return out;
-    for (const [title, val] of Object.entries(topics)) {
+    const ok = o => o && typeof o === 'object';
+    const pt = ok(manifest) && ok(manifest.topicos) ? manifest.topicos : null;
+    const en = lang === 'en' && ok(manifest) && ok(manifest.en) && ok(manifest.en.topicos) ? manifest.en.topicos : null;
+    if (!RX_VERSION.test(v) || !(pt || en)) return out;
+    for (const [title, val] of [...Object.entries(pt || {}), ...Object.entries(en || {})]) {
       const file = val && typeof val === 'object' ? val.imagem : val;
       if (!normTitle(title) || !RX_FILE.test(String(file || ''))) continue;
       out[normTitle(title)] = { src: `${base}/${v}/${file}`, caption: val && typeof val.legenda === 'string' ? val.legenda.trim() : '' };
@@ -150,8 +150,7 @@
     return `<li class="fk-rn-item${fig ? ' has-fig' : ''}"${key}><button type="button" class="fk-rn-row fk-rn-btn${it.title ? '' : ' no-title'}" data-rn-toggle aria-expanded="false">${ico}<span class="fk-rn-txt">${sr}${titleHtml}<span class="fk-rn-desc">${inlineHtml(it.body, esc)}</span></span></button>${fig}</li>`;
   }
 
-  // sections: [{ heading, items: [string] }]. hideHeading: título da seção que já está no topo (o da versão).
-  // version: liga os prints do Como funciona. figures: mapa pronto (testes); sem ele, vem do cache e carrega depois.
+  // sections: [{ heading, items }]; hideHeading: o da versão; version liga os prints; figures: mapa pronto (testes).
   function buildSectionsHtml(sections, { esc = escDefault, hideHeading = '', version = '', figures = null } = {}) {
     const ver = RX_VERSION.test(String(version || '').replace(/^v/i, '')) ? String(version).replace(/^v/i, '') : '';
     let figs = figures;

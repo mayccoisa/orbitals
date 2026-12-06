@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n');
 // [FORK] Coleções personalizadas da Biblioteca (por gênero, franquia ou livres) e capas customizadas.
 // 100% assíncrono no I/O (fs/promises + util/fsx) e caminhos sempre validados com safe-path.isInside.
 
@@ -654,7 +655,7 @@ function createCollectionsManager({ dataDir, fileUrl, openDialog, getWin, invali
           if (typeof openDialog !== 'function') throw new Error('Seletor de arquivos indisponível.');
           const win = typeof getWin === 'function' ? getWin() : null;
           const choice = await openDialog(win || undefined, {
-            title: 'Escolher capa da coleção (proporção recomendada 1:1)',
+            title: t('Escolher capa da coleção (proporção recomendada 1:1)'),
             properties: ['openFile'],
             filters: [{ name: 'Imagens', extensions: COVER_EXTS }]
           });

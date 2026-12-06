@@ -72,6 +72,7 @@ const updates = require('./main/updates'); // (1.82) beta update notice: the pub
 const updateflow = require('./main/updateflow'); // (beta.14) Update now, the safety copy, Bring my setup over, fuller backups
 // [FORK] the fork's back end (main/fork/index.js): IPC, activity, captures, local library, store, save vault, Guide
 const fork = require('./main/fork');
+const { t } = require('./main/fork/i18n'); // [FORK] textos do main em pt e en (M4)
 
 const WINDOWED = process.argv.includes('--windowed');
 const CONSOLE_SHELL_BOOT = process.argv.includes('--console-shell-boot');
@@ -1665,7 +1666,7 @@ handle('dialog:pick', async ({ kind, title, defaultPath, filters, multi }) => {
     title, defaultPath,
     properties: kind === 'folder' ? ['openDirectory'] : multi ? ['openFile', 'multiSelections'] : ['openFile'], // (beta.7) multi: Add games → Add several programs
     // (Linux: programs have no .exe, so a "Programs" filter would hide every emulator: there it shows all files)
-    filters: kind === 'folder' ? undefined : linux.isLinux && (!filters || filters.some(f => f && Array.isArray(f.extensions) && f.extensions.includes('exe'))) ? undefined : (filters || [{ name: 'Programs', extensions: ['exe'] }])
+    filters: kind === 'folder' ? undefined : linux.isLinux && (!filters || filters.some(f => f && Array.isArray(f.extensions) && f.extensions.includes('exe'))) ? undefined : (filters || [{ name: t('Programas'), extensions: ['exe'] }])
   });
   if (!r.canceled) for (const f of r.filePaths || []) { pickedFiles.add(path.resolve(f).toLowerCase()); if (pickedFiles.size > 200) pickedFiles.delete(pickedFiles.values().next().value); }
   return r.canceled ? null : multi ? r.filePaths : r.filePaths[0];
@@ -1728,15 +1729,15 @@ handle('game:emulator', async ({ id }) => {
   const shelfExe = paths.expand(sc.emulator || ''), name = p => path.basename(path.dirname(p)) || path.basename(p);
   const made = [...new Set([shelfExe, ...(cfg.emuSeen || []).map(paths.expand)])].filter(p => p && p !== cur && emuMadeFor(p, tid) && paths.isFile(p));
   const sugg = made.find(p => p !== shelfExe) || '';
-  const buttons = ['Choose an emulator…'], acts = ['pick'];
-  if (sugg) { buttons.push(`Use ${name(sugg)} (made for this game)`); acts.push('sugg'); }
-  if (cur) { buttons.push(`Use the shelf's ${def.emulatorName}`); acts.push('default'); }
-  buttons.push('Cancel'); acts.push('cancel');
-  const detail = (cur ? `This game runs in:\n${cur}` : `This game runs in the shelf's ${def.emulatorName}:\n${shelfExe || '(not set up)'}`) + '\n\nPick a different build just for this game, e.g. a fork tuned for it.';
-  const r = await dialog.showMessageBox(alive() ? win : undefined, { type: 'question', title: 'Emulator for this game', message: 'Which emulator should this game use?', detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true });
+  const buttons = [t('Escolher um emulador…')], acts = ['pick'];
+  if (sugg) { buttons.push(t('Usar {nome} (feito para este jogo)', { nome: name(sugg) })); acts.push('sugg'); }
+  if (cur) { buttons.push(t('Usar o {emu} da estante', { emu: def.emulatorName })); acts.push('default'); }
+  buttons.push(t('Cancelar')); acts.push('cancel');
+  const detail = (cur ? t('Este jogo roda em:') + `\n${cur}` : t('Este jogo roda no {emu} da estante:', { emu: def.emulatorName }) + `\n${shelfExe || t('(não configurado)')}`) + '\n\n' + t('Escolha outra versão só para este jogo, por exemplo um fork ajustado para ele.');
+  const r = await dialog.showMessageBox(alive() ? win : undefined, { type: 'question', title: t('Emulador deste jogo'), message: t('Qual emulador este jogo deve usar?'), detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true });
   const act = acts[r.response] || 'cancel'; let exe = '';
   if (act === 'cancel') return { ok: false, canceled: true, games: cfg.games };
-  if (act === 'pick') { const f = await openDialog(alive() ? win : undefined, { title: `Emulator for this game (${def.emulatorName} or a build of it)`, defaultPath: cur || shelfExe || undefined, properties: ['openFile'], filters: linux.isLinux ? undefined : [{ name: 'Programs', extensions: ['exe'] }, { name: 'All files', extensions: ['*'] }] }); if (f.canceled || !f.filePaths || !f.filePaths[0]) return { ok: false, canceled: true, games: cfg.games }; exe = f.filePaths[0]; }
+  if (act === 'pick') { const f = await openDialog(alive() ? win : undefined, { title: t('Emulador deste jogo ({emu} ou uma versão dele)', { emu: def.emulatorName }), defaultPath: cur || shelfExe || undefined, properties: ['openFile'], filters: linux.isLinux ? undefined : [{ name: t('Programas'), extensions: ['exe'] }, { name: t('Todos os arquivos'), extensions: ['*'] }] }); if (f.canceled || !f.filePaths || !f.filePaths[0]) return { ok: false, canceled: true, games: cfg.games }; exe = f.filePaths[0]; }
   if (act === 'sugg') exe = sugg;
   const games = { ...(cfg.games || {}) };
   if (act === 'default' || (exe && path.resolve(exe).toLowerCase() === path.resolve(shelfExe || '.').toLowerCase())) { const o = { ...(games[id] || {}) }; delete o.emulator; if (Object.keys(o).length) games[id] = o; else delete games[id]; } else games[id] = { ...(games[id] || {}), emulator: exe }; // (beta.8: the game's own name stays)
@@ -2133,7 +2134,7 @@ handle('pccover:options', ({ id, term }) => { const g = pcGameOf(id), t = String
 handle('pccover:use', async ({ id, key }) => { pcGameOf(id); await pccovers.use(id, key); pcCoverChanged(id); return { ok: true }; });
 handle('pccover:own', async ({ id }) => {
   pcGameOf(id);
-  const r = await openDialog(alive() ? win : undefined, { title: 'Choose a cover', properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+  const r = await openDialog(alive() ? win : undefined, { title: t('Escolher uma capa'), properties: ['openFile'], filters: [{ name: t('Imagens'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
   if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
   await pccovers.own(id, r.filePaths[0]); pcCoverChanged(id); return { ok: true };
 });
@@ -2536,15 +2537,15 @@ handle('sounds:read', ({ id, file }) => new Uint8Array(soundpacks.read(String(id
 handle('sounds:import', async ({ paths: P }) => { const p = await soundpacks.importFrom(Array.isArray(P) ? P.map(String).slice(0, 400) : []); sndSend('sounds:changed', { id: p.id }); return p; });
 // pick what to add: kind 'zip' | 'folder' | 'files'; then imports it (cancelled: null)
 handle('sounds:pick', async ({ kind }) => {
-  const o = kind === 'folder' ? { title: 'Choose a folder of sounds', properties: ['openDirectory'] } : kind === 'zip' ? { title: 'Choose a ZIP of sounds', properties: ['openFile'], filters: [{ name: 'ZIP', extensions: ['zip'] }] }
-    : { title: 'Choose sound files', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Sounds', extensions: ['wav', 'ogg', 'mp3', 'flac'] }, { name: 'All files', extensions: ['*'] }] };
+  const o = kind === 'folder' ? { title: t('Escolher uma pasta de sons'), properties: ['openDirectory'] } : kind === 'zip' ? { title: t('Escolher um ZIP de sons'), properties: ['openFile'], filters: [{ name: 'ZIP', extensions: ['zip'] }] }
+    : { title: t('Escolher arquivos de som'), properties: ['openFile', 'multiSelections'], filters: [{ name: t('Sons'), extensions: ['wav', 'ogg', 'mp3', 'flac'] }, { name: t('Todos os arquivos'), extensions: ['*'] }] };
   const r = await openDialog(alive() ? win : undefined, o); if (!r || r.canceled || !r.filePaths || !r.filePaths.length) return null;
   const p = await soundpacks.importFrom(r.filePaths); sndSend('sounds:changed', { id: p.id }); return p; });
 handle('sounds:update', ({ id, patch }) => { const p = soundpacks.update(String(id || ''), patch || {}); sndSend('sounds:changed', { id: p.id }); return p; });
 handle('sounds:remove', ({ id }) => { const ok = soundpacks.remove(String(id || '')); sndSend('sounds:changed', { id, removed: true }); return ok; });
 handle('sounds:export', async ({ id }) => {
   const p = soundpacks.list().find(x => x.id === id); if (!p) throw new Error('That pack is gone.');
-  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: 'Share a sound pack', defaultPath: path.join(app.getPath('documents'), p.name.replace(/[<>:"/\\|?*]/g, '_') + '.zip'), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
+  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: t('Compartilhar um pacote de sons'), defaultPath: path.join(app.getPath('documents'), p.name.replace(/[<>:"/\\|?*]/g, '_') + '.zip'), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
   if (!r || r.canceled || !r.filePath) return null; soundpacks.exportZip(id, r.filePath); shell.showItemInFolder(r.filePath); return r.filePath; });
 handle('sounds:openFolder', ({ id }) => { const d = id && /^[a-z0-9-]{1,48}$/.test(id) ? path.join(soundpacks.packsDir(), id) : soundpacks.packsDir(); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
 handle('sounds:kenney', ({ id }) => soundpacks.kenneyStart(String(id || ''), (err, p) => sndSend('sounds:kenney', err ? { id, error: err.message === 'timeout' ? 'No download arrived. Press Download to try again.' : err.message } : { id, done: true, pack: p })));
@@ -2972,7 +2973,7 @@ handle('art:choose', async ({ id }) => {
   const m = /^([a-z0-9]+):(.+)$/i.exec(String(id || '')), def = m && CONSOLES.find(c => c.id === m[1]), sc = def && cfg.systems[def.id];
   if (!def || !sc) throw new Error('Box art can only be changed for console games.');
   const file = gameFile(def.id, m[2]).file; // a game the scanner could have found: the art can't be written (or old art moved) anywhere else
-  const r = await openDialog(alive() ? win : undefined, { title: 'Choose box art', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+  const r = await openDialog(alive() ? win : undefined, { title: t('Escolher a arte da caixa'), properties: ['openFile'], filters: [{ name: t('Imagens'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
   if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
   const src = r.filePaths[0], ext = path.extname(src).slice(1).toLowerCase();
   if (!['jpg', 'jpeg', 'png', 'webp'].includes(ext)) throw new Error('Pick a JPG, PNG or WebP image.');
@@ -3013,7 +3014,7 @@ function initArtStudio() {
     changed: info => { clearTimeout(artChangedT); artChangedT = setTimeout(() => { if (alive()) win.webContents.send('library:changed', { artStudio: 1, ...info }); }, 300); },
     idle: gameIdle, coversBusy: () => { if (coversBusy && autoState && autoState.paused) autoPause(false); return coversBusy; }, // (beta.10: the Studio waiting on a paused background run carries it on)
     // "Use my own picture…": main opens the picker; the screen never sends a path
-    pickImage: async ({ title }) => { const r = await openDialog(alive() ? win : undefined, { title, properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp'] }] }); return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0]; } });
+    pickImage: async ({ title }) => { const r = await openDialog(alive() ? win : undefined, { title, properties: ['openFile'], filters: [{ name: t('Imagens'), extensions: ['png', 'jpg', 'jpeg', 'webp'] }] }); return r.canceled || !r.filePaths || !r.filePaths[0] ? null : r.filePaths[0]; } });
 }
 handle('art:studio', () => artstudio.studio());
 handle('art:games', async a => { const t0 = Date.now(), r = await artstudio.games(a), ms = Date.now() - t0; if (ms > 3000) log('Art games list slow:', a && a.systemId, ms, 'ms'); return r; }); // (beta.3: a report of the page stuck on "Loading…")
@@ -3122,7 +3123,7 @@ function displaysList() {
   const all = S.getAllDisplays(), prim = S.getPrimaryDisplay();
   let cur = null; try { if (alive()) cur = S.getDisplayMatching(win.getBounds()); } catch {}
   return all.map((d, i) => { const sf = d.scaleFactor || 1, w = Math.round(d.size.width * sf), h = Math.round(d.size.height * sf), primary = !!prim && d.id === prim.id;
-    return { id: String(d.id), label: `Display ${i + 1} — ${w}×${h}` + (primary ? ' (main)' : ''), primary, current: cur ? d.id === cur.id : primary, width: w, height: h }; });
+    return { id: String(d.id), label: t('Tela {n} · {w}×{h}', { n: i + 1, w, h }) + (primary ? ' ' + t('(principal)') : ''), primary, current: cur ? d.id === cur.id : primary, width: w, height: h }; });
 }
 function displayById(id) { const S = scr(); if (!S || id == null || id === '') return null; return S.getAllDisplays().find(d => String(d.id) === String(id)) || null; }
 // where the window opens: centred in the chosen display's work area (the OS picks the main display when nothing is chosen)
@@ -3179,7 +3180,7 @@ function freeName(dir, name, ext) { for (let i = 1; i < 100; i++) { const f = pa
 const BACKUP_V = 1;
 handle('settings:backup', async ({ keys } = {}) => { /* (beta.14) keys: "Include keys and passwords" ticked (they go in as plain text) */
   let dir; try { dir = app.getPath('documents'); } catch { dir = require('os').homedir(); }
-  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: 'Back up Orbitals Game settings', defaultPath: freeName(dir, `Orbitals Game settings ${keys ? 'with keys ' : ''}${stamp()}`, '.json'), filters: [{ name: 'Orbitals Game settings', extensions: ['json'] }] });
+  const r = await dialog.showSaveDialog(alive() ? win : undefined, { title: t('Fazer backup das configurações do Orbitals Game'), defaultPath: freeName(dir, `Orbitals Game settings ${keys ? 'with keys ' : ''}${stamp()}`, '.json'), filters: [{ name: t('Configurações do Orbitals Game'), extensions: ['json'] }] });
   if (!r || r.canceled || !r.filePath) return { ok: false, canceled: true };
   const h = loadHistory(), hist = {}; for (const [k, v] of Object.entries(h)) hist[k] = { count: v.count, ms: v.ms, last: v.last, ...(v.first ? { first: v.first } : {}), ...(v.long ? { long: v.long } : {}) };
   const data = { app: 'Boxshelf', version: app.getVersion(), backup: BACKUP_V, at: new Date().toISOString(), config: stripSecrets(cfg), history: hist, ...updateflow.backupExtra(cfg, !!keys) };
@@ -3211,7 +3212,7 @@ function mergeHistory(h, add) {
   return n;
 }
 handle('settings:restore', async () => {
-  const r = await openDialog(alive() ? win : undefined, { title: 'Restore Orbitals Game settings', properties: ['openFile'], filters: [{ name: 'Orbitals Game settings', extensions: ['json'] }] });
+  const r = await openDialog(alive() ? win : undefined, { title: t('Restaurar as configurações do Orbitals Game'), properties: ['openFile'], filters: [{ name: t('Configurações do Orbitals Game'), extensions: ['json'] }] });
   if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
   let b; try { const st = await fs.promises.stat(r.filePaths[0]); if (st.size > 32 * 1024 * 1024) return { ok: false, error: 'That file is too big to be a settings backup.' }; b = JSON.parse(await fs.promises.readFile(r.filePaths[0], 'utf8')); }
   catch (e) { return { ok: false, error: 'That file couldn\'t be read as a settings backup.' }; }
@@ -3363,8 +3364,8 @@ function retestSoon(s) {
 handle('api:status', () => apiStatusView());
 // per console: are achievements on and signed in inside its emulator? (reads the emulators' own settings; never tokens)
 handle('ra:emulators', async () => { const L = await require('./main/raemu').check({ ...cfg, systems: Object.fromEntries(Object.entries(cfg.systems).map(([k, v]) => [k, v ? { ...v, emulator: emuPath(v.emulator) } : v])) }, ra.CONSOLE_ID); // real paths ({app}, %VAR%, quotes), as a launch uses
-  const x = xeniaExe(); if (x && process.platform === 'win32') { let s; try { s = await xeniaach.status(x); } catch { s = { state: 'unknown', user: '', detail: 'Could not read Xenia settings' }; } L.push({ system: 'x360', emulator: 'Xenia', exeKey: path.resolve(x).toLowerCase(), xbox: true, ...s }); } // (beta.14) Xbox 360 achievements: Xenia's profile
-  const r = rpcs3Exe(); if (r) { let s; try { s = await rpcs3troph.status(r); } catch { s = { state: 'unknown', user: '', detail: 'Could not read RPCS3 settings' }; } L.push({ system: 'ps3', emulator: 'RPCS3', exeKey: path.resolve(r).toLowerCase(), ...s }); } // (PS3 trophies)
+  const x = xeniaExe(); if (x && process.platform === 'win32') { let s; try { s = await xeniaach.status(x); } catch { s = { state: 'unknown', user: '', detail: t('Não foi possível ler as configurações do Xenia') }; } L.push({ system: 'x360', emulator: 'Xenia', exeKey: path.resolve(x).toLowerCase(), xbox: true, ...s }); } // (beta.14) Xbox 360 achievements: Xenia's profile
+  const r = rpcs3Exe(); if (r) { let s; try { s = await rpcs3troph.status(r); } catch { s = { state: 'unknown', user: '', detail: t('Não foi possível ler as configurações do RPCS3') }; } L.push({ system: 'ps3', emulator: 'RPCS3', exeKey: path.resolve(r).toLowerCase(), ...s }); } // (PS3 trophies)
   return L; });
 handle('api:test', async ({ service } = {}) => { const s = String(service || ''); if (retestT[s]) { clearTimeout(retestT[s]); retestT[s] = null; } /* tested now: the re-test the save queued isn't needed */ await testApi(s); const v = apiStatusView()[s]; if (alive()) win.webContents.send('api:status', apiStatusView()); return v; });
 // temp folders a crash or power cut left behind (manual downloads, e-book unpacking)

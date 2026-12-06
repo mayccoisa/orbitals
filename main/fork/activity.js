@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n');
 // [FORK] Unlimited GameActivity-style session store & analytics engine.
 // Persists sessions in <userData>/activity-sessions.json using atomic temp+rename writes.
 
@@ -374,9 +375,9 @@ function cloudSyncStatus(session, { hubLinked = false, minDurationSec = 300 } = 
     return { status: 'short', label: 'Apenas local (< 5 min)' };
   }
   if (hubLinked) {
-    return { status: 'pending', label: 'Aguardando sincronização' };
+    return { status: 'pending', label: t('Aguardando sincronização') };
   }
-  return { status: 'local', label: 'Conta não vinculada' };
+  return { status: 'local', label: t('Conta não vinculada') };
 }
 
 function updateSessionSummary(gameId, startedAt, summaryPatch) {

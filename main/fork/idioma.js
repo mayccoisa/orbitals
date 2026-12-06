@@ -21,6 +21,7 @@ function doSistema(app) {
 
 // Liga o canal síncrono que o preload lê uma vez ao abrir a janela.
 function ligar(ipcMain, getCfg, app, log) {
+  require('./i18n').configurar(getCfg); // t() do main lê o mesmo ui.language
   const cfg = getCfg();
   if (cfg && cfg.ui && !cfg.ui.language) { cfg.ui.language = doSistema(app); if (log) log('Idioma da primeira abertura:', cfg.ui.language); }
   ipcMain.on('fork:idioma:recarregar', e => { try { e.sender.reload(); } catch (err) { if (log) log('Idioma: recarregar falhou:', err.message); } });

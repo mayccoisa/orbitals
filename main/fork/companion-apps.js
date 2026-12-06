@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n');
 // [FORK] Detecção, configuração automática e instalador 1-clique para apps companheiros (Pear Desktop / YouTube Music e Discord Desktop).
 
 const fs = require('fs');
@@ -354,7 +355,7 @@ function createCompanionInstaller(opts = {}) {
 
   async function installPear() {
     if (state.pear.installing) return { ok: true, alreadyRunning: true, status: getPearStatus() };
-    emit('pear', { installing: true, stage: 'checking', pct: 0, message: 'Buscando versão mais recente do YouTube Music Desktop…', error: '' });
+    emit('pear', { installing: true, stage: 'checking', pct: 0, message: t('Buscando versão mais recente do YouTube Music Desktop…'), error: '' });
     try {
       if (!fetchFn) throw new Error('Cliente HTTP indisponível.');
       const relRes = await fetchFn(PEAR_LATEST_API, {
@@ -391,7 +392,7 @@ function createCompanionInstaller(opts = {}) {
       if (!silentOk || !detected.installed) {
         const manualChild = spawnFn(installerPath, [], { detached: true, stdio: 'ignore', windowsHide: false });
         if (manualChild && typeof manualChild.unref === 'function') manualChild.unref();
-        emit('pear', { installing: false, stage: 'done', pct: 100, message: 'Instalador aberto na tela para concluir a instalação.' });
+        emit('pear', { installing: false, stage: 'done', pct: 100, message: t('Instalador aberto na tela para concluir a instalação.') });
         return { ok: true, manualInstall: true, status: getPearStatus() };
       }
 

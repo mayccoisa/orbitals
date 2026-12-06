@@ -68,7 +68,7 @@ Cada fatia fecha sozinha, com teste e verificação no app nos dois modos. A pub
    - (a) Desktop;
    - (b) Console;
    - (c) onboarding, mensagens e avisos do main;
-   - (d) Novidades da versão bilíngues (M8).
+   - (d) Novidades da versão bilíngues (M8). Formato: notas em inglês no `CHANGELOG.en.md` (mesmo formato do `CHANGELOG.md`; o release leva as duas partes separadas por `<!-- en -->`) e bloco `"en": { "topicos": {...} }` no `como-funciona/<versão>.json`; sem inglês, a versão aparece em pt. Leitor documentado em `renderer/fork/updater/release-notes.js`.
 3. **Telemetria.**
    - Endpoint diário no Worker (`produtos/playnite-hub/worker`).
    - Coleta e envio uma vez por dia no app, com o id aleatório (M2, M7).

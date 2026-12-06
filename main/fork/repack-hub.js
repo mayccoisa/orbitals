@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n');
 // [FORK] Repack Hub Backend (main/fork/repack-hub.js)
 // Zero-dependency Node/Electron port of Repack Hub (FitGirl + SkidRow + DNS-over-HTTPS + qBittorrent Web UI):
 //   - Pure-Node HTML parsers (no cheerio dependency needed -> 100% compatible with Meu Hub source.zip self-updater)
@@ -1184,13 +1185,13 @@ function createRepackHubManager({
           ok: true,
           via: 'magnet-fallback',
           warning: err.message,
-          message: `qBittorrent indisponível (${err.message}). O link magnet foi aberto no cliente padrão do Windows.`
+          message: t('qBittorrent indisponível ({erro}). O link magnet foi aberto no cliente padrão do Windows.', { erro: err.message })
         };
       }
     }
 
     await openExternal(cleanMag);
-    return { ok: true, via: 'magnet', message: 'Link magnet aberto no seu cliente de torrent padrão.' };
+    return { ok: true, via: 'magnet', message: t('Link magnet aberto no seu cliente de torrent padrão.') };
   }
 
   return {

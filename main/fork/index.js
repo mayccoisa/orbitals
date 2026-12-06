@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n'); // textos do main em pt e en (M4)
 // [FORK] Single entry point of the fork's back end. main.js (upstream) only calls the hooks below, so an
 // upstream update touches as few lines of main.js as possible.
 //
@@ -100,8 +101,8 @@ function recompNotify(ev) {
   const n = ev.games.length;
   notifications.push({
     category: 'system', icon: 'system', showToast: true,
-    title: `${n} recompilações com atualização`,
-    body: ev.games.slice(0, 4).map(g => g.title).join(', ') + (n > 4 ? ` e mais ${n - 4}` : ''),
+    title: t({ one: '1 recompilação com atualização', other: '{n} recompilações com atualização' }, { n }),
+    body: ev.games.slice(0, 4).map(g => g.title).join(', ') + (n > 4 ? ' ' + t('e mais {n}', { n: n - 4 }) : ''),
     dedupeKey: `recomp:many:${ev.games.map(g => g.id + g.latest).join('|').slice(0, 150)}`, dedupeWindowMs: 86400000,
     action: { type: 'open-section', section: 'library' }
   });
@@ -523,8 +524,8 @@ function emitSessionSummary(rec, achResult, capSnap, peekResult, saveResult) {
     const toastSettings = achSettings || { toastPosition: 'bottom-right', toastStyle: 'card', toastScale: 100, toastSeconds: 6, toastSound: false };
     notifications.push({
       category: 'session',
-      title: `Sessão encerrada · ${title}`,
-      body: `Tempo: ${durationText} · Conquistas: ${achievementsText} · Capturas: ${capturesText}`,
+      title: t('Sessão encerrada · {jogo}', { jogo: title }),
+      body: t('Tempo: {tempo} · Conquistas: {conquistas} · Capturas: {capturas}', { tempo: durationText, conquistas: achievementsText, capturas: capturesText }),
       gameId: rec.id,
       icon: 'session',
       thumb: cover,
@@ -595,8 +596,8 @@ function onGameEnd() {
         const title = rec.title || meta.title || 'Jogo';
         notifications.push({
           category: 'save',
-          title: 'Cofre de saves sincronizado',
-          body: `Backup automático de ${title} concluído`,
+          title: t('Cofre de saves sincronizado'),
+          body: t('Backup automático de {jogo} concluído', { jogo: title }),
           gameId: rec.id,
           icon: 'save',
           thumb: coverLookup(rec.id),
@@ -798,7 +799,7 @@ function registerIpc() {
     const trophy = ACH_TROPHIES.includes(raw) ? raw : LEGACY_PREVIEW[raw];
     if (!trophy) return { ok: false, error: 'Troféu inválido.' };
     const choice = await deps.openDialog(deps.getWin() || undefined, {
-      title: 'Selecionar som da conquista',
+      title: t('Selecionar som da conquista'),
       properties: ['openFile'],
       filters: [{ name: 'Áudio', extensions: ['wav', 'mp3', 'ogg', 'flac', 'm4a'] }]
     });
@@ -950,9 +951,9 @@ function registerIpc() {
   handle('fork:platformMeta:pickImage', async o => {
     const systemId = str(obj(o).systemId, 32);
     const slot = str(obj(o).slot, 16);
-    const labels = { card: 'Capa da plataforma', hardware: 'Imagem do console/hardware', bg: 'Imagem de fundo da plataforma' };
+    const labels = { card: t('Capa da plataforma'), hardware: t('Imagem do console/hardware'), bg: t('Imagem de fundo da plataforma') };
     const r = await deps.openDialog(deps.getWin() || undefined, {
-      title: `Escolher ${labels[slot] || 'imagem'} (${systemId})`,
+      title: t('Escolher {o_que} ({sistema})', { o_que: labels[slot] || t('imagem'), sistema: systemId }),
       properties: ['openFile'],
       filters: [{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }]
     });
@@ -991,7 +992,7 @@ function registerIpc() {
   handle('fork:savevault:list', o => vaultList(!!obj(o).force));
   handle('fork:savevault:pickAndRegister', async o => {
     o = obj(o);
-    if (!o.id) throw new Error('Jogo não informado.');
+    if (!o.id) throw new Error(t('Jogo não informado.'));
     const dir = await pickFolder(`Selecione a pasta de saves de ${str(o.title, 160) || 'seu jogo'}`);
     if (!dir) return { ok: false, canceled: true };
     const entry = await saveVault.registerEntry({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: dir, autoBackup: !!o.autoBackup });
@@ -1014,7 +1015,7 @@ function registerIpc() {
   });
   handle('fork:savevault:openPath', async o => {
     const target = str(obj(o).target);
-    if (!(await saveVault.isOpenable(target, deps.getCfg(), curShelves()))) throw new Error('Pasta não permitida.');
+    if (!(await saveVault.isOpenable(target, deps.getCfg(), curShelves()))) throw new Error(t('Pasta não permitida.'));
     await openSafely(target);
     return { ok: true };
   });
@@ -1037,7 +1038,7 @@ function registerIpc() {
   handle('fork:captures:logs', async () => ({ ok: true, lines: await captures.readRecentLogs(80) }));
   handle('fork:captures:openPath', async o => {
     const target = str(obj(o).target);
-    if (!captures.getAllowedRoots().some(r => isSameOrInside(target, r))) throw new Error('Pasta fora das pastas de capturas.');
+    if (!captures.getAllowedRoots().some(r => isSameOrInside(target, r))) throw new Error(t('Pasta fora das pastas de capturas.'));
     await openSafely(target);
     return { ok: true };
   });
@@ -1077,7 +1078,7 @@ function registerIpc() {
   handle('fork:local:pickAndAddExe', async () => {
     const w = deps.getWin();
     const pick = await deps.dialog.showOpenDialog(w && !w.isDestroyed() ? w : undefined, {
-      title: 'Selecionar executável do jogo (.exe)',
+      title: t('Selecionar executável do jogo (.exe)'),
       properties: ['openFile'],
       filters: [{ name: 'Executáveis do Windows', extensions: ['exe'] }]
     });
@@ -1179,7 +1180,7 @@ function registerIpc() {
   });
   handle('fork:profiles:switch', async o => {
     // the session being played belongs to whoever started it: no switching with a game open
-    if (sessionActive || (deps.isGameRunning && deps.isGameRunning())) throw new Error('Feche o jogo antes de trocar de conta.');
+    if (sessionActive || (deps.isGameRunning && deps.isGameRunning())) throw new Error(t('Feche o jogo antes de trocar de conta.'));
     const res = await profiles.switchTo(str(obj(o).id, 12));
     if (bootCoord) bootCoord.markProfileReady('switch');
     return res;
@@ -1200,10 +1201,10 @@ function registerIpc() {
   // D6: "Baixar" opens RecompLauncher's official page (a fixed address); "Já tenho" points to its program, which is checked here
   handle('fork:recomp:downloadPage', async () => { await deps.shell.openExternal(RECOMP_PAGE); return { ok: true }; });
   handle('fork:recomp:pickLauncher', async () => {
-    const r = await deps.openDialog(deps.getWin() || undefined, { title: 'Onde está o RecompLauncher? (recomplauncher.exe)', properties: ['openFile'], filters: [{ name: 'RecompLauncher', extensions: ['exe'] }] });
+    const r = await deps.openDialog(deps.getWin() || undefined, { title: t('Onde está o RecompLauncher? (recomplauncher.exe)'), properties: ['openFile'], filters: [{ name: 'RecompLauncher', extensions: ['exe'] }] });
     const exe = r && !r.canceled && r.filePaths && r.filePaths[0];
     if (!exe) return { canceled: true };
-    if (!/^recomplauncher\.exe$/i.test(path.basename(exe)) || !(await fsx.isFile(exe))) throw new Error('Escolha o recomplauncher.exe.');
+    if (!/^recomplauncher\.exe$/i.test(path.basename(exe)) || !(await fsx.isFile(exe))) throw new Error(t('Escolha o recomplauncher.exe.'));
     recompExe = path.resolve(exe);
     await fsx.writeJsonAtomic(path.join(deps.app.getPath('userData'), 'recomp-launcher-path.json'), { exe: recompExe });
     return { ok: true, exe: recompExe };
@@ -1279,7 +1280,7 @@ function registerIpc() {
     return { ok: true, isOwner, showTab, visible: isOwner && showTab };
   };
   const requireOwnerProfile = async () => {
-    if (!(await isOwnerProfile())) throw new Error('Recurso disponível apenas para a conta principal.');
+    if (!(await isOwnerProfile())) throw new Error(t('Recurso disponível apenas para a conta principal.'));
   };
   const emitRepackAccess = () => repackAccessState()
     .then(st => send('fork:repackAccessChanged', st))
@@ -1548,7 +1549,7 @@ function registerIpc() {
   handle('fork:console:saveConfig', o => consoleBoot.updateConfig(obj(o)));
   handle('fork:console:pickStartupApp', async () => {
     const r = await deps.openDialog(deps.getWin() || undefined, {
-      title: 'Selecionar aplicativo para iniciar junto com o Meu Hub',
+      title: t('Selecionar aplicativo para iniciar junto com o Meu Hub'),
       properties: ['openFile'],
       filters: [{ name: 'Executáveis e Scripts', extensions: ['exe', 'bat', 'cmd'] }]
     });
@@ -1716,7 +1717,7 @@ function registerIpc() {
 // folders open in Explorer; a file is shown selected (never launched)
 async function openSafely(target) {
   const st = await fsx.statOrNull(target);
-  if (!st) throw new Error('Caminho não encontrado.');
+  if (!st) throw new Error(t('Caminho não encontrado.'));
   if (st.isDirectory()) {
     const err = await deps.shell.openPath(target);
     if (err) throw new Error(err);
@@ -1922,16 +1923,16 @@ function init(d) {
         const capThumb = info.thumb || (info.gameId ? coverLookup(info.gameId) : '') || '';
         notifications.push({
           category: 'capture',
-          title: 'Captura salva',
-          body: info.gameTitle ? `Nova captura em ${info.gameTitle}` : 'Nova captura adicionada à galeria',
+          title: t('Captura salva'),
+          body: info.gameTitle ? t('Nova captura em {jogo}', { jogo: info.gameTitle }) : t('Nova captura adicionada à galeria'),
           gameId: info.gameId || '',
           icon: 'capture',
           thumb: capThumb,
           showToast: true,
           toastPayload: {
             type: 'notification',
-            title: 'Captura salva',
-            name: info.gameTitle || 'Galeria de Capturas',
+            title: t('Captura salva'),
+            name: info.gameTitle || t('Galeria de Capturas'),
             description: 'Nova captura registrada com sucesso.',
             icon: capThumb,
             settings: { toastPosition: 'bottom-right', toastStyle: 'compact', toastScale: 100, toastSeconds: 4, toastSound: false }
@@ -1971,8 +1972,8 @@ function init(d) {
       const names = list.slice(0, 3).map(g => g.nome).join(', ') + (n > 3 ? ` e mais ${n - 3}` : '');
       notifications.push({
         category: 'system', icon: 'system', showToast: true,
-        title: n === 1 ? 'Jogo novo nas suas pastas' : `${n} jogos novos nas suas pastas`,
-        body: `${names}. Abra para escolher o que entra na biblioteca.`,
+        title: t({ one: 'Jogo novo nas suas pastas', other: '{n} jogos novos nas suas pastas' }, { n }),
+        body: `${names}. ` + t('Abra para escolher o que entra na biblioteca.'),
         dedupeKey: `local-new:${list.map(g => g.pastaRaiz).sort().join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
         action: { type: 'open-tool', tool: 'local-scan' }
       });
@@ -2119,8 +2120,8 @@ function init(d) {
       if (st && st.hasUpdate && st.latestVersion && notifications) {
         notifications.push({
           category: 'system',
-          title: `Orbitals v${st.latestVersion} disponível`,
-          body: st.readyToInstall ? 'Atualização pronta para instalar ao reiniciar.' : 'Nova versão encontrada.',
+          title: t('Orbitals v{versao} disponível', { versao: st.latestVersion }),
+          body: st.readyToInstall ? t('Atualização pronta para instalar ao reiniciar.') : t('Nova versão encontrada.'),
           icon: 'system',
           dedupeKey: `updater:${st.latestVersion}:${st.readyToInstall ? 'ready' : 'avail'}`,
           action: { type: 'open-settings', page: 'updates' }
@@ -2200,8 +2201,8 @@ function init(d) {
       if (notifications && item) {
         notifications.push({
           category: 'system',
-          title: `Download concluído · ${item.title}`,
-          body: 'Jogo da Steam pronto para jogar.',
+          title: t('Download concluído · {jogo}', { jogo: item.title }),
+          body: t('Jogo da Steam pronto para jogar.'),
           gameId: item.gameId,
           thumb: item.coverUrl || '',
           icon: 'system',

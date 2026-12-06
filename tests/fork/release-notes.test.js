@@ -87,3 +87,36 @@ test('Como funciona: o manifesto da 1.23.0 aponta para títulos do CHANGELOG e i
     assert.ok(fs.statSync(file).size <= 120 * 1024, `imagem pesada: ${file}`);
   }
 });
+
+// [FORK] Novidades bilíngues (M8): bloco "en" no manifesto do Como funciona e notas en no release e no CHANGELOG.en.md.
+test('Como funciona bilíngue: em inglês usa o bloco en e mantém o pt; sem bloco en, fica o pt', () => {
+  const m = {
+    topicos: { 'Teclado novo': { imagem: 'teclado.webp', legenda: 'Cursor visível.' } },
+    en: { topicos: { 'New keyboard': { imagem: 'teclado.webp', legenda: 'Visible cursor.' } } }
+  };
+  const en = RN.resolveFigures(m, '1.28.0', undefined, 'en');
+  assert.strictEqual(en['new keyboard'].caption, 'Visible cursor.');
+  assert.strictEqual(en['teclado novo'].caption, 'Cursor visível.', 'tópico que caiu no pt ainda acha o print');
+  const pt = RN.resolveFigures(m, '1.28.0', undefined, 'pt');
+  assert.strictEqual(pt['new keyboard'], undefined, 'pt não usa o bloco en');
+  assert.strictEqual(pt['teclado novo'].caption, 'Cursor visível.');
+  const semEn = RN.resolveFigures({ topicos: m.topicos }, '1.28.0', undefined, 'en');
+  assert.deepStrictEqual(Object.keys(semEn), ['teclado novo'], 'sem en, inglês cai no pt');
+  assert.strictEqual(RN.resolveFigures({ en: m.en }, '1.28.0', undefined, 'en')['new keyboard'].src, 'fork/updater/como-funciona/1.28.0/teclado.webp');
+});
+
+test('notas bilíngues: release escolhe a parte pelo idioma e o CHANGELOG.en.md cobre a versão que tem', () => {
+  const AU = require('../../main/fork/auto-updater.js');
+  const body = `## Orbitals Game v1.28.0\n\n- **Novo:** texto\n\n${AU.EN_MARKER}\n\n## Orbitals Game v1.28.0\n\n- **New:** text\n`;
+  assert.match(AU.notesForLang(body, 'en'), /New:/);
+  assert.doesNotMatch(AU.notesForLang(body, 'en'), /Novo:/);
+  assert.match(AU.notesForLang(body, 'pt'), /Novo:/);
+  assert.doesNotMatch(AU.notesForLang(body, 'pt'), /New:|<!--/);
+  assert.match(AU.notesForLang('## v1.27.0\n\n- **Antigo:** só pt', 'en'), /Antigo/, 'release antigo sem en mostra o pt');
+  const pt = AU.parseAllChangelogEntries('## [1.28.0] - 2026-12-06\n\n### Novidades\n- **Novo:** texto\n\n## [1.27.0] - 2026-12-01\n\n### Novidades\n- **Antigo:** só pt\n');
+  const en = AU.parseAllChangelogEntries('## [1.28.0] - 2026-12-06\n\n### New\n- **New:** text\n');
+  const out = AU.mergeChangelogEntries(pt, en);
+  assert.strictEqual(out.length, 2);
+  assert.match(JSON.stringify(out[0].sections), /New:|"New"/);
+  assert.match(JSON.stringify(out[1].sections), /Antigo/, 'versão antiga fica em pt');
+});

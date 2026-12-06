@@ -118,3 +118,29 @@ test('régua: todo t() literal tem tradução em cada dicionário registrado', (
   const novas = variaveis.filter(v => !Object.keys(VARIAVEIS).some(k => v.startsWith(k)));
   assert.deepStrictEqual(novas, [], 't() com variável: traduza com literal ou registre em VARIAVEIS com o motivo');
 });
+
+// [FORK] Régua do main (M4, lote 2c): o mesmo padrão de t() literal em main.js e main/**, contra main/fork/i18n/en.js.
+// Também prova o t() do main: pt devolve a chave, en traduz e cai no pt quando falta, plural escolhe pelo n.
+test('régua do main: todo t() literal de main.js e main/** tem tradução em main/fork/i18n/en.js', () => {
+  const en = require(path.join(ROOT, 'main', 'fork', 'i18n', 'en.js'));
+  const andarMain = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'i18n' ? [] : andarMain(path.join(d, e.name))) : [path.join(d, e.name)]);
+  const faltando = [];
+  for (const f of [path.join(ROOT, 'main.js'), ...andarMain(path.join(ROOT, 'main')).filter(f => f.endsWith('.js'))]) {
+    const src = fs.readFileSync(f, 'utf8'), rel = path.relative(ROOT, f).split(path.sep).join('/');
+    if (!/require\('\.\/(main\/fork\/)?i18n'\)/.test(src)) continue;
+    const ver = k => { if (!Object.prototype.hasOwnProperty.call(en, k)) faltando.push(`${rel}: ${k}`); };
+    for (const m of src.matchAll(/(?<![\w.$])t\(\s*(?:'((?:[^'\\\n]|\\.)*)'|\{\s*one:\s*'((?:[^'\\]|\\.)*)',\s*other:\s*'((?:[^'\\]|\\.)*)'\s*\})/g)) {
+      if (m[1] != null) ver(unq("'", m[1])); else { ver(unq("'", m[2])); ver(unq("'", m[3])); }
+    }
+  }
+  assert.deepStrictEqual(faltando, [], 'texto do main sem inglês');
+  const i18n = require(path.join(ROOT, 'main', 'fork', 'i18n.js'));
+  const cfg = { ui: { language: 'pt' } };
+  i18n.configurar(() => cfg);
+  assert.strictEqual(i18n.t('Escolher uma capa'), 'Escolher uma capa');
+  cfg.ui.language = 'en';
+  assert.strictEqual(i18n.t('Escolher uma capa'), en['Escolher uma capa']);
+  assert.strictEqual(i18n.t('Texto que ninguém traduziu {x}', { x: 1 }), 'Texto que ninguém traduziu 1');
+  assert.strictEqual(i18n.t({ one: 'Jogo novo nas suas pastas', other: '{n} jogos novos nas suas pastas' }, { n: 3 }), '3 new games in your folders');
+  i18n.configurar(null);
+});

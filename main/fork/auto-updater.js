@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const https = require('https');
 const http = require('http');
+const i18n = require('./i18n');
 const { execFile, spawn } = require('child_process');
 const { Transform, Readable } = require('stream');
 const { pipeline } = require('stream/promises');
@@ -117,6 +118,22 @@ function parseReleaseNotes(markdown) {
   }
   if (current.items.length) sections.push(current);
   return { raw: raw.slice(0, 12000), highlights, sections };
+}
+
+// [FORK] Novidades bilíngues (M8). O release leva as notas em pt e, depois da linha EN_MARKER, as em inglês
+// (scripts/fork-release.js monta a partir do CHANGELOG.en.md). Cada idioma pega a sua parte; sem parte en, vale o pt.
+const EN_MARKER = '<!-- en -->';
+function notesForLang(body, lang) {
+  const raw = String(body || '');
+  const i = raw.indexOf(EN_MARKER);
+  if (i < 0) return raw;
+  const en = raw.slice(i + EN_MARKER.length).trim();
+  return lang === 'en' && en ? en : raw.slice(0, i).trim();
+}
+// Entradas do CHANGELOG.md com a versão em inglês por cima, quando o CHANGELOG.en.md tem aquela versão.
+function mergeChangelogEntries(ptEntries, enEntries) {
+  const en = new Map((enEntries || []).map(e => [e.version, e]));
+  return (ptEntries || []).map(e => (en.get(e.version) && en.get(e.version).sections.length ? { ...en.get(e.version), date: e.date || en.get(e.version).date } : e));
 }
 
 function parseAllChangelogEntries(markdown) {
@@ -757,7 +774,7 @@ function createAutoUpdaterManager(opts = {}) {
         const latestVer = String(best.tag_name || '').replace(/^v/i, '');
         const hasUpdate = compareSemver(latestVer, currentVersion) > 0;
         const asset = selectReleaseAsset(best);
-        const parsedNotes = parseReleaseNotes(best.body || '');
+        const parsedNotes = parseReleaseNotes(notesForLang(best.body, i18n.atual()));
 
         lastCheck = { checkedAt: now, release: best, asset, token: usedToken };
         log('[fork:updater] check ok: current', currentVersion, 'latest', latestVer, hasUpdate ? '(update available)' : '(up to date)');
@@ -1185,6 +1202,10 @@ function createAutoUpdaterManager(opts = {}) {
     try {
       const md = await fsp.readFile(changelogFile, 'utf8');
       entries = parseAllChangelogEntries(md);
+      if (i18n.atual() === 'en') {
+        const mdEn = await fsp.readFile(path.join(appRoot, 'CHANGELOG.en.md'), 'utf8').catch(() => '');
+        if (mdEn) entries = mergeChangelogEntries(entries, parseAllChangelogEntries(mdEn));
+      }
     } catch (e) {
       if (e && e.code !== 'ENOENT') log('[fork:updater] changelog read failed:', e.message);
     }
@@ -1213,6 +1234,9 @@ module.exports = {
   compareSemver,
   parseReleaseNotes,
   parseAllChangelogEntries,
+  notesForLang,
+  mergeChangelogEntries,
+  EN_MARKER,
   extractZipSafe,
   safeRelParts,
   buildWindowsSwapScript

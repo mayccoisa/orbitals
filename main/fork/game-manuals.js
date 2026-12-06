@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n');
 // [FORK] Manuais locais e memória de leitura por jogo (docs/MANUAL-PERFIL-PLAN.md).
 // Cobre qualquer jogo (Emuladores + PC Steam/Epic/GOG/Locais/Recomp) armazenando PDF ou páginas
 // de imagem em <userData>/manuals/<gameFolderKey>/ e progresso em manuals-progress.json.
@@ -139,7 +140,7 @@ function createGameManualsManager({ dataDir, fileUrl = p => p, openDialog = null
     if (typeof openDialog !== 'function') throw new Error('Seletor de arquivos indisponível.');
     const win = typeof getWin === 'function' ? getWin() : null;
     const opts = mode === 'folder'
-      ? { title: 'Escolha a pasta com as páginas do manual', properties: ['openDirectory'] }
+      ? { title: t('Escolha a pasta com as páginas do manual'), properties: ['openDirectory'] }
       : { title: 'Escolha o PDF do manual do jogo', properties: ['openFile'], filters: [{ name: 'Manual em PDF', extensions: ['pdf'] }] };
     const r = await openDialog(win || undefined, opts);
     if (!r || r.canceled || !Array.isArray(r.filePaths) || !r.filePaths[0]) return '';

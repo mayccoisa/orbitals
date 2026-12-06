@@ -31,6 +31,7 @@ const SOURCE_ALLOW_FILES = [
   'package-lock.json',
   'README.md',
   'CHANGELOG.md',
+  'CHANGELOG.en.md',
   'guia.md',
   'LICENSE',
   'THIRD-PARTY-NOTICES.md',
@@ -169,6 +170,22 @@ function collectDirEntries(rootDir, relPrefix) {
   return out;
 }
 
+// [FORK] Notas em inglês da versão (M8): a seção do CHANGELOG.en.md, no mesmo formato do CHANGELOG.md.
+// Vazio quando a versão não tem inglês; aí o app mostra o português para todo mundo.
+function extractChangelogSectionEn(version) {
+  const ver = String(version || '').replace(/^v/i, '').trim();
+  const p = path.join(ROOT, 'CHANGELOG.en.md');
+  if (!fs.existsSync(p)) return '';
+  const lines = fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const head = l => (/^##\s+\[?v?([0-9A-Za-z.+-]+)\]?/.exec(l.trim()) || [])[1];
+  const start = lines.findIndex(l => head(l) === ver);
+  if (start < 0) return '';
+  let end = lines.findIndex((l, i) => i > start && head(l));
+  if (end < 0) end = lines.length;
+  const body = lines.slice(start + 1, end).join('\n').trim();
+  return body ? `## Orbitals Game v${ver}\n\n${body}\n` : '';
+}
+
 function extractChangelogSection(version) {
   const ver = String(version || '').replace(/^v/i, '').trim();
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -264,7 +281,7 @@ function packRelease({ buildExe = false } = {}) {
     const winEntries = [
       { arcPath: 'OrbitalsGame/OrbitalsGame.exe', fullPath: builtExe }
     ];
-    for (const doc of ['README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md']) {
+    for (const doc of ['README.md', 'CHANGELOG.md', 'CHANGELOG.en.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md']) {
       const full = path.join(ROOT, doc);
       if (fs.existsSync(full)) winEntries.push({ arcPath: `OrbitalsGame/${doc}`, fullPath: full });
     }
@@ -282,7 +299,9 @@ function packRelease({ buildExe = false } = {}) {
   artifacts.push(sumsPath);
 
   // 4. Write RELEASE-NOTES.md
-  const notes = extractChangelogSection(ver);
+  // O app escolhe a parte pelo idioma (main/fork/auto-updater.js notesForLang); o marcador não aparece no GitHub.
+  const notesEn = extractChangelogSectionEn(ver);
+  const notes = extractChangelogSection(ver) + (notesEn ? `\n<!-- en -->\n\n${notesEn}` : '');
   const notesPath = path.join(OUT_DIR, 'RELEASE-NOTES.md');
   fs.writeFileSync(notesPath, notes, 'utf8');
 

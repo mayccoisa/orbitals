@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n');
 // [FORK] Integração nativa com Discord Desktop via IPC local (\\.\pipe\discord-ipc-0..9).
 // Zero dependências externas, zero login Google/Discord no Orbitals (usa a conta já aberta no PC).
 // Suporta Rich Presence automático (jogo atual + plataforma + tempo de sessão, ou menu Orbitals).
@@ -396,7 +397,7 @@ function createDiscordHubManager(opts = {}) {
 
     sock.on('error', err => {
       if (sock === found) {
-        lastError = err && err.message ? err.message : 'Erro de comunicação com o Discord.';
+        lastError = err && err.message ? err.message : t('Erro de comunicação com o Discord.');
         disconnectSocket(true);
         emit();
         scheduleReconnect(15000);
