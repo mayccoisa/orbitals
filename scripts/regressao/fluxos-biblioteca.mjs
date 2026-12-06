@@ -8,16 +8,12 @@ const CON = ['renderer/fork/theme/console-library', 'renderer/fork/theme/console
 // Pendente (06/12/2026): na rodada completa o app troca sozinho do Padrão para o Console no meio dos casos do Desktop
 // (print: Início do Console no lugar da Biblioteca), sempre depois de uns 2 min de sessão; rodando os casos sozinhos
 // não acontece. Causa não investigada nesta rodada: os casos da Biblioteca do Desktop ficam como falha conhecida.
-const PENDENTE = { conhecido: 'falha', motivoConhecido: 'o app troca sozinho para o Console na rodada completa (pendente, ver COBERTURA.md)' };
 const nomesLocais = LOCAIS.map(g => g.title);
 const cartas = `[...document.querySelectorAll('#forkHub .rc-card')].filter(e => e.getClientRects().length)`;
 const titulosCartas = `${cartas}.map(e => (e.querySelector('.rc-card-body') || e).textContent.trim())`;
 
 // Desktop: Biblioteca na grade de plataformas
-// Na rodada completa o app foi visto trocando sozinho para o Console logo depois do zerar (06/12/2026, depois dos
-// casos de tema do mapa.json): devolve o Padrão como o zerar faz, para o caso medir a Biblioteca e não essa corrida.
 async function plataformasDesk(page) {
-  await page.evaluate(`(async () => { if (window.FORK_HUB && FORK_HUB.getTheme() !== 'padrao') await FORK_HUB.setTheme('padrao', false); })()`).catch(() => {});
   return (await inicio(page, 'recomp-hub')) || (await nav(page, 'platforms'))
     || ((await ate(page, `!!document.querySelector('#forkHub [data-rcplat="all"]')`)) ? null : 'grade de plataformas não montou');
 }
@@ -52,7 +48,7 @@ const nomesTiles = `${tiles}.map(e => (e.querySelector('.fkl-name') || e).textCo
 
 export const FLUXOS_BIBLIOTECA = [
   {
-    id: 'fluxo-desk-bib-plataformas', tema: 'padrao', ...PENDENTE, toca: DESK,
+    id: 'fluxo-desk-bib-plataformas', tema: 'padrao', toca: DESK,
     descricao: 'Desktop: grade de plataformas com Toda a Biblioteca e Jogos Locais; uma plataforma abre com a contagem do cartão',
     rodar: async page => {
       const m = await plataformasDesk(page); if (m) return m;
@@ -69,7 +65,7 @@ export const FLUXOS_BIBLIOTECA = [
     }
   },
   {
-    id: 'fluxo-desk-bib-toda', tema: 'padrao', ...PENDENTE, toca: DESK,
+    id: 'fluxo-desk-bib-toda', tema: 'padrao', toca: DESK,
     descricao: 'Desktop: Toda a Biblioteca lista todos os jogos, filtra pelo chip da plataforma e ordena',
     rodar: async page => {
       const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'all')); if (m) return m;
@@ -84,7 +80,7 @@ export const FLUXOS_BIBLIOTECA = [
     }
   },
   {
-    id: 'fluxo-desk-bib-locais', tema: 'padrao', ...PENDENTE, toca: [...DESK, 'main/fork/local-library'],
+    id: 'fluxo-desk-bib-locais', tema: 'padrao', toca: [...DESK, 'main/fork/local-library'],
     descricao: 'Desktop: Jogos Locais lista os três jogos da local-library.json semeada',
     rodar: async page => {
       const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'local')); if (m) return m;
@@ -94,7 +90,7 @@ export const FLUXOS_BIBLIOTECA = [
     }
   },
   {
-    id: 'fluxo-desk-bib-busca', tema: 'padrao', ...PENDENTE, toca: DESK,
+    id: 'fluxo-desk-bib-busca', tema: 'padrao', toca: DESK,
     descricao: 'Desktop: busca da Biblioteca filtra sem acento, zera com termo sem jogo e volta ao limpar',
     rodar: async page => {
       const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'all')); if (m) return m;
@@ -113,7 +109,7 @@ export const FLUXOS_BIBLIOTECA = [
     }
   },
   {
-    id: 'fluxo-desk-bib-favorito', tema: 'padrao', ...PENDENTE, toca: [...DESK, 'renderer/fork/desktop/desktop-game'],
+    id: 'fluxo-desk-bib-favorito', tema: 'padrao', toca: [...DESK, 'renderer/fork/desktop/desktop-game'],
     descricao: 'Desktop: a estrela da página do jogo marca e desmarca o favorito',
     rodar: async page => {
       const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'local')); if (m) return m;

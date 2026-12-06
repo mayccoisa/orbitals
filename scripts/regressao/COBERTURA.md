@@ -62,7 +62,9 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 
 ## Pendências achadas pela suíte
 
-- **O app troca sozinho do Padrão para o Console na rodada completa** (rodada 2, 06/12/2026). Uns 2 min depois do
-  boot, no meio dos casos da Biblioteca do Desktop, a tela vira o Início do Console sem ninguém pedir; rodando os casos
-  sozinhos (`--caso`) não acontece. Os cinco `fluxo-desk-bib-*` ficam como falha conhecida até a causa sair.
-  Conferir em aparelho real: deixar o app no Padrão parado alguns minutos e ver se ele muda para o Console.
+- ~~O app troca sozinho do Padrão para o Console na rodada completa~~ (rodada 2, resolvida em 06/12/2026). Não era
+  tempo nem ociosidade: o `fluxo-desk-idioma-en` recarrega a janela e o init da página nova seguia o `startMode`
+  (padrão Console), uns 4 s depois, já dentro dos casos da Biblioteca. Pegava usuário real: trocar o idioma no Desktop
+  levava ao Console. Conserto em `renderer/fork/util/modo-sessao.js` (recarga mantém o modo em uso) e o caso do idioma
+  confere o tema depois da recarga. A semente grava `startMode` do tema da rodada, então o boot não precisa mais do
+  contorno dos 8 s.

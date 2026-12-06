@@ -66,7 +66,8 @@ function gravarTema(tema) {
   try { cfg = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {}
   cfg.setupDone = true;
   // estado conhecido: idioma pt, Novidades da versão e dicas já vistas (senão a camada abre sozinha alguns segundos depois do boot)
-  cfg.ui = Object.assign({}, cfg.ui, { forkTheme: tema, startFullscreen: false, autoCovers: false, autoManuals: false, language: 'pt', lastSeenVersion: VERSAO,
+  // startMode do tema da rodada: com o padrão (Console) o app abria no Console mesmo com o Padrão gravado
+  cfg.ui = Object.assign({}, cfg.ui, { forkTheme: tema, startMode: tema === 'console' ? 'console' : 'desktop', startFullscreen: false, autoCovers: false, autoManuals: false, language: 'pt', lastSeenVersion: VERSAO,
     clipHint: true, previewHint: true, deckHint: true, leaveHint: true }); // dicas da Prateleira já vistas: o aviso do yt-dlp roubava o input no meio do caso
   fs.writeFileSync(f, JSON.stringify(cfg, null, 2));
 }
@@ -169,8 +170,6 @@ async function subir(tema) {
   const t0 = Date.now();
   while (Date.now() - t0 < 45000) {
     const p = app.windows().find(w => /index\.html/.test(w.url()));
-    // o app às vezes abre e fica no Console mesmo com o Padrão na config: depois de 8 s, pede o tema da rodada
-    if (p && Date.now() - t0 > 8000) await avaliar(p, `window.FORK_HUB && FORK_HUB.getTheme && FORK_HUB.getTheme() !== '${tema}' && document.readyState === 'complete' && FORK_HUB.setTheme('${tema}', false)`);
     if (p && (await avaliar(p, pronto)).valor === true) { await p.setViewportSize({ width: 1366, height: 768 }).catch(() => {}); await assentar(p, 1500); return p; }
     await sleep(300);
   }
