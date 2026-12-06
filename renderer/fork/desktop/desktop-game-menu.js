@@ -59,11 +59,34 @@
     }
   }
 
+  // Busca de capa na web (desktop-cover-search.js): carrega na primeira vez que alguém pede, nada na abertura.
+  const COVER_SRC = 'fork/desktop/desktop-cover-search.js';
+  let coverLoad = null;
+  function loadCoverSearch() {
+    if (root.FORK_DESKTOP_COVER_SEARCH) return Promise.resolve(true);
+    if (!coverLoad) coverLoad = new Promise(resolve => {
+      const n = root.document.createElement('script');
+      n.src = COVER_SRC;
+      n.onload = () => resolve(true);
+      n.onerror = () => { coverLoad = null; resolve(false); };
+      root.document.head.appendChild(n);
+    });
+    return coverLoad;
+  }
+  async function openCoverSearch(h) {
+    const ok = await loadCoverSearch();
+    const cs = root.FORK_DESKTOP_COVER_SEARCH;
+    if (ok && cs && cs.open) return cs.open(h);
+    console.warn('[fork:desktop-menu] busca de capa não carregou; segue o seletor de arquivo');
+    const tabs = root.FORK_DESKTOP_GAME_TABS;
+    return tabs && tabs.chooseCoverFile ? tabs.chooseCoverFile(h) : null;
+  }
+
   function run(h, act) {
     const { st } = h;
     const fork = h.forkApi() || {};
     if (act === 'rename') return openRename(h);
-    if (act === 'cover') return root.FORK_DESKTOP_GAME_TABS && root.FORK_DESKTOP_GAME_TABS.changeCover(h);
+    if (act === 'cover') return openCoverSearch(h);
     if (act === 'folder' && fork.localOpenFolder) return fork.localOpenFolder(st.game.id).catch(e => console.warn('[fork:desktop-menu] abrir pasta:', e && e.message));
     if (act === 'emu' && app().launchEmulator) return app().launchEmulator(st.shelf.id).catch(e => console.warn('[fork:desktop-menu] emulador:', e && e.message));
     if (act === 'studio' && st.ctx && st.ctx.openSettings) {
@@ -116,7 +139,7 @@
     setTimeout(() => { if (back.isConnected) { input.focus(); input.select(); } }, 0);
   }
 
-  const api = { open, actionsFor, STATUS };
+  const api = { open, run, openCoverSearch, actionsFor, STATUS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_DESKTOP_GAME_MENU = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -319,7 +319,14 @@
     });
   }
 
-  async function changeCover(h) {
+  // Trocar capa (botão da aba Manual e menu "…"): abre a busca na web; o arquivo do PC é a ação secundária de lá.
+  function changeCover(h) {
+    const menu = root.FORK_DESKTOP_GAME_MENU;
+    if (menu && menu.openCoverSearch) return menu.openCoverSearch(h);
+    return chooseCoverFile(h);
+  }
+
+  async function chooseCoverFile(h) {
     const { st } = h;
     const app = root.boxshelf || {};
     const seq = st.seq;
@@ -392,5 +399,5 @@
     ui.pdfDoc = null; ui.pdfUrl = '';
   }
 
-  root.FORK_DESKTOP_GAME_TABS = { handles: id => TABS.has(id), html, wire, enter, disposeUi, changeCover }; // changeCover: também no menu "…"
+  root.FORK_DESKTOP_GAME_TABS = { handles: id => TABS.has(id), html, wire, enter, disposeUi, changeCover, chooseCoverFile }; // changeCover: também no menu "…"
 })(window);

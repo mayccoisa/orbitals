@@ -426,4 +426,14 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "✓ Orbitals Game atualizado com sucesso para a versão v{v}!": "✓ Orbitals Game updated to version v{v}!",
   "Não foi possível concluir a atualização ({e}).": "Couldn't finish the update ({e}).",
   "arquivos restaurados com segurança": "files safely restored",
+  // Busca de capa na web (desktop-cover-search.js)
+  "Trocar imagem de {jogo}": "Change artwork for {jogo}",
+  "Busque na web pelo nome do jogo ou use um arquivo do seu PC.": "Search the web by the game's name or use a file from your PC.",
+  "Usar arquivo do PC": "Use a file from your PC",
+  "Não deu para buscar agora": "Couldn't search right now",
+  "Nenhuma imagem encontrada": "No images found",
+  "Tente um termo mais curto, só com o nome do jogo, ou outra aba.": "Try a shorter term with just the game's name, or another tab.",
+  "Imagem {i} de {total}": "Image {i} of {total}",
+  "Escolha uma imagem para ver a prévia.": "Pick an image to see the preview.",
+  "Salvando…": "Saving…",
 });
