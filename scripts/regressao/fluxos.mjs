@@ -1,0 +1,201 @@
+// Fluxos de tela do Orbitals Game em Playwright: o roteiro que os agentes faziam à mão pelo CDP na conferência da 1.28.0.
+// Roda dentro do scripts/regressao/rodar.mjs (mesmo app, mesmo perfil semeado, mesmo print por caso).
+// Caso: { id, tema, toca: [prefixos de arquivo que o afetam], descricao, rodar(page, h) -> null (passou) | motivo }.
+// O campo toca é o que o checar.mjs --versao usa para escolher os casos pelo diff desde a última tag.
+
+const visivel = sel => `[...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.getClientRects().length)`;
+const ESTADO_JOGO = `({ fkd: [...document.querySelectorAll('.fkd-game')].some(e => e.getClientRects().length), det: document.getElementById('app').classList.contains('details-open') })`;
+
+// espera até a expressão ficar verdadeira (auto-wait do Playwright sobre o DOM do app)
+async function ate(page, expr, ms = 5000) {
+  try { await page.waitForFunction(expr, null, { timeout: ms }); return true; } catch { return false; }
+}
+async function clicar(page, sel) {
+  try { await page.locator(sel).filter({ visible: true }).first().click({ timeout: 5000 }); return null; }
+  catch { return `não achei ${sel} visível`; }
+}
+// Pronto = tema Padrão montado e as estantes carregadas (chegam uns 3 s depois do resto do boot).
+// O app recarrega a janela ao trocar idioma: depois da troca, espera tudo isso de novo.
+async function pronto(page) {
+  await page.waitForLoadState('domcontentloaded');
+  return ate(page, `!!(window.FORK_HUB && FORK_HUB.getTheme() === 'padrao' && window.BS_FORK_BRIDGE && BS_FORK_BRIDGE.getConfig && BS_FORK_BRIDGE.getConfig() && document.readyState === 'complete' && (BS_FORK_BRIDGE.getShelves() || []).some(x => x.games && x.games.length))`, 20000);
+}
+// Estado conhecido no começo de todo fluxo do Desktop: sem camada, idioma pt (a semente já grava pt; trocar recarrega)
+// e o layout pedido montado. No recomp-hub volta também para o Início.
+async function inicio(page, layout) {
+  if (!(await pronto(page))) return 'o app não ficou pronto';
+  const lang = await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); return FORK_I18N.current(); })()`);
+  if (lang !== 'pt') {
+    await Promise.all([page.waitForEvent('load', { timeout: 20000 }).catch(() => {}), page.evaluate(`FORK_I18N.set('pt')`).catch(() => {})]);
+    if (!(await pronto(page))) return 'o app não voltou depois de trocar o idioma para pt';
+  }
+  await page.evaluate(`(async () => { if (FORK_HUB.getLayout() !== '${layout}' || '${layout}' === 'recomp-hub') await FORK_HUB.setLayout('${layout}', false); })()`);
+  if (layout !== 'recomp-hub') return null;
+  if (!(await ate(page, `!!${visivel('#forkHub [data-nav="home"]')}`))) return 'menu lateral não montou';
+  return clicar(page, '#forkHub [data-nav="home"]');
+}
+async function nav(page, n) {
+  const m = await clicar(page, `#forkHub [data-nav="${n}"]`); if (m) return m;
+  return (await ate(page, `!!document.querySelector('#forkHub [data-nav="${n}"].active, #forkHub .rc-nav-item.active[data-nav="${n}"]')`, 3000)) || n === 'profile' ? null : `a seção ${n} não acendeu`;
+}
+// toda entrada de jogo do Desktop termina na página .fkd-game, nunca no painel antigo (#app.details-open)
+async function abriuPagina(page) {
+  await ate(page, `${ESTADO_JOGO}.fkd || ${ESTADO_JOGO}.det`);
+  const e = await page.evaluate(ESTADO_JOGO);
+  const r = e.fkd && !e.det ? null : `esperava .fkd-game sem details-open, veio ${JSON.stringify(e)}`;
+  await page.evaluate(`document.querySelector('.fkd-back') && document.querySelector('.fkd-back').click()`);
+  await ate(page, `!${ESTADO_JOGO}.fkd`, 2000);
+  return r;
+}
+function entrada(id, descricao, toca, layout, abrir) {
+  return { id, tema: 'padrao', descricao, toca: ['renderer/fork/desktop/', 'renderer/fork/hub', ...toca],
+    rodar: async page => (await inicio(page, layout)) || (await abrir(page)) || abriuPagina(page) };
+}
+
+const PT_SOLTO = /[ãõçáéíóúâêô]|\b(não|jogo|jogos|para|com|sem|mais|você|hoje|nenhum|nenhuma|abrir|salvar|voltar)\b/i;
+// notícias e promoções vêm de feed externo (IGN, Mercado Livre...) na língua da fonte: são dado, não interface
+const FORA = '[translate=no],[data-no-i18n],.rc-news-card,.rc-deal-card,.rc-promo-card';
+// visível = tem caixa e não está coberto por outra camada (o HUD da Prateleira fica por baixo do menu lateral)
+const textosVisiveis = `(() => { const out = [], FORA = ${JSON.stringify(FORA)};
+  const visto = el => { if (!el.getClientRects().length) return false; const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return true; const top = document.elementFromPoint(x, y); return !top || el.contains(top) || top.contains(el); };
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { const t = n.textContent.trim(); const el = n.parentElement; if (t && el && !el.closest(FORA) && visto(el)) out.push(t); }
+  for (const el of document.querySelectorAll('[title],[aria-label],[placeholder]')) if (!el.closest(FORA) && visto(el)) for (const a of ['title', 'aria-label', 'placeholder']) { const v = el.getAttribute(a); if (v) out.push(v); }
+  return out; })()`;
+// títulos de jogo da semente são nomes próprios em português: não contam como texto solto; também não contam
+// o provedor fictício das conquistas da semente (Demonstração) e o nome nativo do idioma no seletor
+const TITULOS = ['Demonstração', 'Português (Brasil)', 'Lâmina', 'Corrida', 'Guardiões', 'Cidade', 'Ecos', 'Torneio', 'Pirata', 'Nevasca', 'Golems', 'Arena', 'Contos', 'Rally', 'Sombra', 'Jardim', 'Raposa', 'Fábrica', 'Ilha', 'Duelo', 'Monte', 'Correio', 'Aventura', 'Pescador', 'Labirinto', 'Feira'];
+
+export const FLUXOS = [
+  entrada('fluxo-desk-menu-rapido', 'Menu rápido da Prateleira abre a página do jogo', ['renderer/shelf', 'renderer/fork/shelf'], 'shelf3d', async page => {
+    // Detalhes só abre com a Prateleira em navegação (mode browse); logo depois de trocar o layout ela ainda está entrando
+    if (!(await ate(page, `!!(window.Shelf && Shelf._qs && Shelf._qs().g && Shelf._qs().mode === 'browse')`, 10000))) return 'Prateleira sem jogo em foco';
+    await page.evaluate(`Shelf.quickMenu()`);
+    if (!(await ate(page, `Shelf._qs().open`))) return 'menu rápido não abriu';
+    // o menu entra animado e só arma os itens no fim da entrada: espera a animação acabar antes do clique
+    await ate(page, `!!document.querySelector('#quickMenu [data-k=det]') && !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getTiming().iterations !== Infinity && a.effect.target && a.effect.target.closest && a.effect.target.closest('#quickMenu'))`);
+    return clicar(page, '#quickMenu [data-k=det]');
+  }),
+  entrada('fluxo-desk-tecla-i', 'Tecla I na Prateleira 3D abre a página do jogo', ['renderer/shelf', 'renderer/fork/shelf', 'renderer/input'], 'shelf3d', async page => {
+    if (!(await ate(page, `!!(window.Shelf && Shelf._qs && Shelf._qs().g && Shelf._qs().mode === 'browse') && !FORK_HUB.isOpen()`, 10000))) return 'Prateleira sem jogo em foco';
+    await page.keyboard.press('i');
+    return null;
+  }),
+  entrada('fluxo-desk-busca-biblioteca', 'Busca da Biblioteca abre a página do jogo', ['renderer/fork/desktop/desktop-library'], 'recomp-hub', async page => {
+    // Biblioteca abre na grade de plataformas; a busca mora dentro de Toda a Biblioteca
+    const m = (await nav(page, 'platforms')) || (await clicar(page, '#forkHub [data-rcplat="all"]')); if (m) return m;
+    await page.locator('#rcLibSearch').fill('Duelo', { timeout: 5000 });
+    await page.locator('#forkHub .rc-card', { hasText: 'Duelo' }).first().click({ timeout: 5000 });
+    return null;
+  }),
+  entrada('fluxo-desk-atividade', 'Atividade abre a página do jogo', ['renderer/fork/desktop/desktop-activity', 'renderer/fork/activity'], 'recomp-hub', async page => {
+    return (await nav(page, 'activity')) || clicar(page, '#forkHub [data-open-gid]');
+  }),
+  entrada('fluxo-desk-perfil', 'Perfil abre a página do jogo', ['renderer/fork/desktop/desktop-profile', 'renderer/fork/profile'], 'recomp-hub', async page => {
+    return (await nav(page, 'profile')) || clicar(page, '#forkHub [data-dpf-game]');
+  }),
+  {
+    id: 'fluxo-desk-config-secoes', tema: 'padrao', toca: ['renderer/fork/desktop/desktop-settings', 'renderer/fork/cloud/', 'renderer/fork/consoleboot/'],
+    descricao: 'Configurações: nenhuma seção abre em branco nem lança erro (Nuvem, Conquistas, Memory Card, Modo Console...)',
+    rodar: async page => {
+      const erros = [];
+      page.on('pageerror', e => erros.push(e.message));
+      const m = (await inicio(page, 'recomp-hub')) || (await nav(page, 'settings')); if (m) return m;
+      if (!(await ate(page, `!!document.querySelector('.fkds-nav-btn')`))) return 'Configurações sem menu de seções';
+      const secoes = await page.evaluate(`[...document.querySelectorAll('.fkds-nav-btn')].map(b => b.dataset.dsSec || b.textContent.trim())`);
+      const vazias = [];
+      for (let i = 0; i < secoes.length; i++) {
+        await page.locator('.fkds-nav-btn').nth(i).click();
+        await ate(page, `(() => { const b = document.querySelectorAll('.fkds-nav-btn')[${i}]; return !!b && b.classList.contains('active'); })()`, 3000);
+        const n = await page.evaluate(`(() => { const p = document.querySelector('.fkds-body, .fkds-content, .fkds-main') || document.querySelector('#forkHub'); return p ? p.innerText.trim().length : 0; })()`);
+        if (n < 40) vazias.push(secoes[i]);
+      }
+      if (vazias.length) return 'seção em branco: ' + vazias.join(', ');
+      return erros.length ? 'erro na página: ' + erros[0] : null;
+    }
+  },
+  {
+    id: 'fluxo-desk-idioma-en', tema: 'padrao', toca: ['renderer/fork/i18n', 'renderer/i18n', 'renderer/fork/desktop/', 'renderer/fork/hub'],
+    descricao: 'Trocar o idioma pela tela em Configurações deixa o fork sem português solto',
+    rodar: async page => {
+      let m = (await inicio(page, 'recomp-hub')) || (await nav(page, 'settings')); if (m) return m;
+      if (!(await ate(page, `!!document.querySelector('[data-ds-lang="en"]')`, 2000))) await clicar(page, '.fkds-nav-btn[data-ds-sec=general]');
+      // trocar o idioma recarrega a janela; o layout volta ao da config, então o roteiro remonta o menu lateral
+      const recarregou = page.waitForEvent('load', { timeout: 20000 }).catch(() => null);
+      m = await clicar(page, '[data-ds-lang="en"]'); if (m) return m;
+      await recarregou;
+      if (!(await pronto(page)) || !(await ate(page, `document.documentElement.lang.startsWith('en')`))) return 'html lang não virou en';
+      await page.evaluate(`(async () => { if (FORK_HUB.getTheme() !== 'padrao') await FORK_HUB.setTheme('padrao', false); await FORK_HUB.setLayout('recomp-hub', false); })()`);
+      const achados = [];
+      for (const tela of ['home', 'platforms', 'activity', 'achievements', 'profile', 'settings']) {
+        if (await nav(page, tela)) { achados.push(`${tela}: não abriu`); continue; }
+        await page.waitForLoadState('domcontentloaded');
+        for (const t of await page.evaluate(textosVisiveis.replace('out.push(t);', 'out.push(t + " <" + el.tagName + "." + el.className + ">");'))) if (PT_SOLTO.test(t) && !TITULOS.some(x => t.includes(x))) achados.push(`${tela}: "${t.slice(0, 40)}"`);
+      }
+      // devolve o idioma pt (recarrega de novo) para os casos seguintes
+      await Promise.all([page.waitForEvent('load', { timeout: 20000 }).catch(() => null), page.evaluate(`FORK_I18N.set('pt')`).catch(() => null)]);
+      await pronto(page);
+      return achados.length ? `${achados.length} texto(s) em português: ${[...new Set(achados)].slice(0, 4).join(' | ')}` : null;
+    }
+  },
+  {
+    id: 'fluxo-console-glifos', tema: 'console', toca: ['renderer/fork/console/'],
+    descricao: 'Console: nenhum glifo do controle (A, B, X, Y...) dentro de <button> fora do rodapé',
+    rodar: async page => {
+      const achados = [];
+      for (const sec of ['home', 'library', 'settings']) {
+        await page.evaluate(`FORK_CONSOLE.goSection('${sec}')`);
+        await ate(page, `FORK_CONSOLE.getSection() === '${sec}' && !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getTiming().iterations !== Infinity)`, 3000);
+        achados.push(...await page.evaluate(`[...document.querySelectorAll('button')].filter(b => b.getClientRects().length && !b.closest('.fkc-foot,[class*=hint],[class*=footer],[class*=legend]'))
+          .filter(b => [...b.querySelectorAll('*')].some(e => !e.children.length && /^(A|B|X|Y|LB|RB|LT|RT)$/.test(e.textContent.trim())))
+          .map(b => '${sec}: ' + b.textContent.trim().slice(0, 30))`));
+      }
+      return achados.length ? 'glifo em botão: ' + achados.slice(0, 4).join(' | ') : null;
+    }
+  },
+  {
+    id: 'fluxo-console-vitrine', tema: 'console', toca: ['renderer/fork/console/'],
+    descricao: 'Console: o botão Visão alterna para Vitrine e volta',
+    rodar: async page => {
+      await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('library'); })()`);
+      const botao = () => page.locator('button', { hasText: /^(Visão|View):/ }).first();
+      const texto = async () => (await botao().textContent({ timeout: 4000 })).trim();
+      const mudou = de => ate(page, `[...document.querySelectorAll('button')].some(b => /^(Visão|View):/.test(b.textContent.trim()) && b.textContent.trim() !== ${JSON.stringify(de)})`, 3000);
+      if (!(await botao().count())) return 'sem o botão Visão na Biblioteca';
+      const antes = await texto();
+      await botao().click();
+      await mudou(antes);
+      const depois = await texto();
+      if (depois === antes) return `o botão não alternou (${antes})`;
+      if (!/Vitrine|Showcase/.test(antes + depois)) return `sem a opção Vitrine (${antes} / ${depois})`;
+      // volta para a visão do começo (pode haver mais de duas), senão o caso seguinte acha outra Biblioteca
+      for (let i = 0; i < 4; i++) {
+        const agora = await texto();
+        if (agora === antes) return null;
+        await botao().click();
+        await mudou(agora);
+      }
+      return `não voltou para a visão ${antes}`;
+    }
+  },
+  {
+    id: 'fluxo-console-colecoes-sugestoes', tema: 'console', toca: ['renderer/fork/console/', 'renderer/fork/collections', 'main/fork/collections'],
+    descricao: 'Console: Coleções abre Sugestões com Aplicar e Ignorar',
+    rodar: async page => {
+      await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('library'); })()`);
+      await page.locator('button, [role=tab]', { hasText: /^(Coleções|Collections)/ }).first().click({ timeout: 5000 });
+      // o botão só nasce quando as sugestões chegam do processo principal (refresh assíncrono depois de abrir Coleções)
+      try { await page.locator('[data-col-sugs]').filter({ visible: true }).first().click({ timeout: 15000 }); }
+      catch { return 'Coleções sem o botão Ver sugestões depois de 15 s'; }
+      // Sugestões abre como camada do motor de foco do Console (.fkcol-layer, pushLayer), não pelo FORK_MODAL
+      const CAMADA = '.fkcol-layer:not([hidden])';
+      if (!(await ate(page, `!!document.querySelector('${CAMADA}')`))) return 'Sugestões não abriu a camada';
+      const botoes = await page.evaluate(`[...document.querySelectorAll('${CAMADA} button')].map(b => b.title || b.getAttribute('aria-label') || b.textContent.trim())`);
+      const falta = ['Aplicar|Apply', 'Ignorar|Ignore|Dispensar'].filter(r => !botoes.some(t => new RegExp(r).test(t)));
+      await page.keyboard.press('Escape'); // B fecha a camada
+      if (!(await ate(page, `!document.querySelector('${CAMADA}')`, 3000))) return 'B não fechou Sugestões';
+      return falta.length ? `faltou ${falta.join(' e ')} em ${JSON.stringify(botoes.slice(0, 8))}` : null;
+    }
+  },
+];
