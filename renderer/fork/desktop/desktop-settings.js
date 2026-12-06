@@ -159,6 +159,15 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               ${swHtml('consoleBoot', !!(cb && cb.enabled), 'Iniciar o Windows como console')}
             </div>
           </div>
+          <div class="fkds-row">
+            <div class="fkds-row-main">
+              <div class="fkds-row-title">Refazer a configuração inicial</div>
+              <div class="fkds-row-sub">Abre o assistente de novo, sem apagar nada.</div>
+            </div>
+            <div class="fkds-row-acts">
+              <button type="button" class="fkds-btn" data-ds-act="redoOnboarding">Refazer</button>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -498,6 +507,10 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           if (window.FORK_HUB && window.FORK_HUB.setTheme) window.FORK_HUB.setTheme('console');
         } else if (act === 'openUpstream') {
           if (ctx && ctx.openSettings) ctx.openSettings();
+        } else if (act === 'redoOnboarding') {
+          const f = window.boxshelf && window.boxshelf.fork;
+          if (f && f.onboardingRestart) await f.onboardingRestart();
+          if (window.FORK_HUB && window.FORK_HUB.startOnboarding) window.FORK_HUB.startOnboarding();
         } else if (act === 'openShelf3d') {
           if (window.FORK_HUB && window.FORK_HUB.setLayout) window.FORK_HUB.setLayout('shelf3d');
         } else if (act === 'openGuide') {
