@@ -46,6 +46,8 @@ Decisões com o dono em 06/12/2026, depois da 1.26.0 (grelha de 3 rodadas).
 
 Cada fatia fecha sozinha, com teste, verificação no app nos dois modos e print no "Como funciona".
 
+**Situação em 06/12/2026:** a fatia 1 saiu na 1.27.0. As fatias 2 a 5 estão no backlog, seguradas pelo dono até depois da próxima grande atualização.
+
 1. **Base de não instalados com a Steam.** Campo `installed` no item de jogo, selo e capa apagada, "Mostrar não instalados" em cada biblioteca, lembrado por biblioteca (D1, D2), Início sem não instalados, e os possuídos da Steam entrando na Biblioteca (D5). Instalar da Steam pelo `steam://install`. Prova a base sem login novo.
 2. **Card único por jogo.** Junta o mesmo jogo de lojas diferentes (D9), com a regra de casar títulos num arquivo puro com teste.
 3. **Login e biblioteca da Epic.** Janela de login oficial, token cifrado por perfil (D4, D11), lista de possuídos com cache diário (D8), Instalar abrindo o Epic Launcher no jogo (D3), Configurações nos dois modos e onboarding (D6, D7), expiração e Desconectar (D12, D13).
