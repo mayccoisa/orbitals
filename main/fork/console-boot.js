@@ -83,6 +83,18 @@ internal static class MeuHubShellHost {
   private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
   private const string PENDING_RESTART_FLAG = "pending-restart.flag";
   private const string USER_QUIT_FLAG = "user-quit.flag";
+  private const string UPDATE_RESULT = "result.json"; // data/update/result.json, written by the update helper when it is done
+  private static string logPath = "";
+
+  // data/bin/shell-host.log: every decision of the guardian (as the Windows shell it leaves no other trace)
+  private static void Log(string msg) {
+    try {
+      if (string.IsNullOrEmpty(logPath)) return;
+      FileInfo fi = new FileInfo(logPath);
+      if (fi.Exists && fi.Length > 262144) File.Delete(logPath);
+      File.AppendAllText(logPath, DateTime.Now.ToString("s") + " " + msg + Environment.NewLine);
+    } catch { }
+  }
 
   [DllImport("kernel32.dll", SetLastError = true)]
   private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
@@ -253,12 +265,15 @@ internal static class MeuHubShellHost {
     string targetFile = Path.Combine(dataDir, "shell-host-target.json");
     string pendingFlag = Path.Combine(dataDir, PENDING_RESTART_FLAG);
     string userQuitFlag = Path.Combine(dataDir, USER_QUIT_FLAG);
+    string updateResult = Path.Combine(Path.Combine(dataDir, "update"), UPDATE_RESULT);
+    logPath = Path.Combine(baseDir, "shell-host.log");
 
     // Detached safety net started by Orbitals while it quits: a few seconds later, if Windows isn't shutting down,
     // no update restart is pending and there's still no desktop, Explorer comes up (never a black screen).
     if (cmd == "--ensure-explorer") {
       Thread.Sleep(2500);
       if (IsFreshFlag(pendingFlag, 120)) return 0;
+      if (!IsShuttingDown() && !IsExplorerShellRunning()) Log("safety net: Orbitals closed without the desktop, going to Windows: Explorer");
       EnsureExplorer();
       return 0;
     }
@@ -308,27 +323,64 @@ internal static class MeuHubShellHost {
     // 3. Watchdog: while Orbitals runs as the console without Explorer, watch it. When it exits, only a restart the
     // updater announced (pending-restart.flag) keeps the console: the new version is found by its exact path, or
     // started again here. Anything else (the person closed it, a crash) goes to Windows and Orbitals stays closed.
+    Log("sign-in: Orbitals started as the console (pid " + hub.Id + ")");
+    bool launchedHere = false; // the running copy was started by this guardian after an update, not found already open
     try {
       while (true) {
         int hubPid = hub.Id;
+        DateTime since = DateTime.UtcNow;
         while (!hub.WaitForExit(2500)) {
           if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
         }
         if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
-        if (!TakeFlag(pendingFlag, 120)) break;
+        // The copy started here after an update closed at once: the Orbitals the update helper started holds the single
+        // instance, so that one is adopted instead of going to Windows.
+        if (launchedHere && (DateTime.UtcNow - since).TotalSeconds < 15) {
+          Process other = null;
+          for (int i = 0; i < 20 && other == null; i++) {
+            other = FindRelaunchedOrbitals(exe, hubPid);
+            if (other == null) Thread.Sleep(500);
+          }
+          if (other != null) {
+            Log("the copy started here closed at once, adopting the Orbitals already open (pid " + other.Id + ")");
+            hub = other;
+            launchedHere = false;
+            continue;
+          }
+        }
+        if (!TakeFlag(pendingFlag, 120)) {
+          Log("Orbitals exited (pid " + hubPid + ") with no fresh pending-restart.flag");
+          break;
+        }
+        Log("update restart announced by Orbitals (pid " + hubPid + "): waiting for the new version");
 
+        // The update helper waits for Orbitals to close, copies the new version and only then starts it: up to 3 min
+        // for that, and once data/update/result.json says the helper is done, 10s more before starting it here.
         Process next = null;
-        for (int i = 0; i < 120 && next == null; i++) { // up to 60s for the update helper to start the new version
+        int afterResult = -1;
+        for (int i = 0; i < 360 && next == null; i++) {
           if (IsShuttingDown() || IsExplorerShellRunning()) return 0;
           next = FindRelaunchedOrbitals(exe, hubPid);
-          if (next == null) Thread.Sleep(500);
+          if (next != null) break;
+          if (afterResult < 0 && IsFreshFlag(updateResult, 600)) afterResult = 0;
+          if (afterResult >= 0 && ++afterResult > 20) break;
+          Thread.Sleep(500);
         }
-        if (next == null) next = LaunchHub(exe, appArgs, cwd);
+        launchedHere = false;
+        if (next != null) {
+          Log("new version found, started by the update helper (pid " + next.Id + ")");
+        } else {
+          next = LaunchHub(exe, appArgs, cwd);
+          launchedHere = next != null;
+          Log(next != null ? "new version started here (pid " + next.Id + ")" : "could not start the new version");
+        }
         if (next == null) break;
         hub = next;
       }
+      Log("going to Windows: Explorer");
       EnsureExplorer();
-    } catch {
+    } catch (Exception e) {
+      Log("going to Windows after an error: " + e.Message);
       EnsureExplorer();
     }
     return 0;

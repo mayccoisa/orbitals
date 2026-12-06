@@ -108,7 +108,7 @@ function install() {
   catch (e) { log('Safety copy failed:', e.message); throw new Error('Couldn\'t make the safety copy of your settings, so nothing was changed. ' + e.message); }
   const hp = helperPaths(); try { fs.rmSync(hp.resultFile, { force: true }); } catch {}
   const script = process.platform === 'win32'
-    ? updater.windowsScript({ kind: 'update', from: D.version, to: staged.version, pairs: staged.pairs, keepDir: path.join(staged.dir, 'replaced'), waitPid: process.pid, stubPid: process.ppid, stubExe: s.exe, start: { exe: s.exe, cwd: D.appRoot() }, ...hp })
+    ? updater.windowsScript({ kind: 'update', from: D.version, to: staged.version, pairs: staged.pairs, keepDir: path.join(staged.dir, 'replaced'), waitPid: process.pid, stubPid: process.ppid, stubExe: s.exe, start: { exe: s.exe, cwd: D.appRoot(), args: relaunchArgs() }, ...hp })
     : updater.linuxScript({ kind: 'update', from: D.version, to: staged.version, waitPid: process.pid, staged: staged.file, target: s.appImage, relaunch: !gameMode(), ...hp });
   launchHelper(script); log('Update now: closing for the update to', staged.version);
   try { if (D.beforeRestart) D.beforeRestart(); } catch {} // [FORK] Modo Console: o guardião espera a versão nova
@@ -118,12 +118,14 @@ function install() {
 }
 // close and start again (a setup brought over, Undo): through the helper, so the new start waits for this one to be gone
 // (and, Windows, puts the old folder's "Local State" in place, which its sealed keys need)
+// [FORK] Iniciar como console: a versão nova volta com --console-shell-boot, senão abre fora do console (06/12/2026)
+function relaunchArgs(argv = process.argv) { return Array.isArray(argv) && argv.includes('--console-shell-boot') ? ['--console-shell-boot'] : []; }
 function restart({ localState = '' } = {}) {
   const e = env(), hp = helperPaths();
   if (process.platform === 'win32' && D.app.isPackaged) {
     const exe = e.PORTABLE_EXECUTABLE_FILE || process.execPath;
     launchHelper(updater.windowsScript({ kind: 'restart', from: D.version, to: D.version, pairs: localState ? [[localState, path.join(dataDir(), 'Local State')]] : [], keepDir: path.join(updateDir(), 'replaced-restart'),
-      waitPid: process.pid, stubPid: e.PORTABLE_EXECUTABLE_FILE ? process.ppid : 0, stubExe: exe, start: { exe, cwd: D.appRoot() }, ...hp }));
+      waitPid: process.pid, stubPid: e.PORTABLE_EXECUTABLE_FILE ? process.ppid : 0, stubExe: exe, start: { exe, cwd: D.appRoot(), args: relaunchArgs() }, ...hp }));
   } else if (process.platform === 'linux' && D.app.isPackaged && e.APPIMAGE) {
     launchHelper(updater.linuxScript({ kind: 'restart', from: D.version, to: D.version, waitPid: process.pid, staged: '', target: e.APPIMAGE, relaunch: !gameMode(), ...hp }));
   } else { try { D.app.relaunch(); } catch {} }
@@ -226,4 +228,4 @@ function init(deps) {
   });
 }
 
-module.exports = { init, early, backupExtra, withKeys, restoreExtra, support, _state: () => st };
+module.exports = { init, relaunchArgs, early, backupExtra, withKeys, restoreExtra, support, _state: () => st };

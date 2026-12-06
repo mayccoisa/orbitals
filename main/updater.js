@@ -247,7 +247,9 @@ function windowsScript(o) {
   L.push('}');
   L.push(`$res = '{"ok":' + $(if ($ok) { 'true' } else { 'false' }) + ',"kind":${JSON.stringify(String(o.kind || 'update')).replace(/'/g, "''")},"from":${JSON.stringify(String(o.from || '')).replace(/'/g, "''")},"to":${JSON.stringify(String(o.to || '')).replace(/'/g, "''")},"error":' + (ConvertTo-Json ([string]$err)) + ',"at":' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + '}'`);
   L.push(`try { [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName(${psq(o.resultFile)})); [IO.File]::WriteAllText(${psq(o.resultFile)}, $res) } catch { Say ("could not write the result: " + $_.Exception.Message) }`);
-  if (o.start && o.start.exe) L.push(`try { Start-Process -FilePath ${psq(o.start.exe)} -WorkingDirectory ${psq(o.start.cwd || path.dirname(o.start.exe))} } catch { Say ("could not start Orbitals Game: " + $_.Exception.Message) }`);
+  // [FORK] start.args: o Orbitals que subiu como console (--console-shell-boot) volta como console depois da atualização
+  const startArgs = o.start && Array.isArray(o.start.args) && o.start.args.length ? ` -ArgumentList ${o.start.args.map(a => psq(a)).join(',')}` : '';
+  if (o.start && o.start.exe) L.push(`try { Start-Process -FilePath ${psq(o.start.exe)}${startArgs} -WorkingDirectory ${psq(o.start.cwd || path.dirname(o.start.exe))} } catch { Say ("could not start Orbitals Game: " + $_.Exception.Message) }`);
   L.push('Say "helper done"');
   L.push('if ($PSCommandPath) { try { [IO.File]::Delete($PSCommandPath) } catch {} }');
   return L.join('\r\n') + '\r\n';
