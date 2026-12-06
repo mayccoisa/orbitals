@@ -198,7 +198,7 @@ test('collections: extractFranchiseRoot e discoverSuggestedCollections agrupam f
   }
 });
 
-test('console-collections: setup é preguiçoso e renderHtml gera leque (.fkcol-fan) e faixa de sugestões', () => {
+test('console-collections: setup é preguiçoso, renderHtml gera leque (.fkcol-fan) e isola sugestões em botão dedicado', () => {
   const platforms = [
     {
       id: 'pc',
@@ -228,8 +228,9 @@ test('console-collections: setup é preguiçoso e renderHtml gera leque (.fkcol-
   const html = consoleCollections.renderHtml('<nav></nav>');
   assert.ok(st.gameMap instanceof Map, 'renderHtml dispara lookup sob demanda');
   assert.match(html, /fkcol-fan/, 'coleção sem capa dedicada exibe colagem em leque');
-  assert.match(html, /Sugestões para sua biblioteca/, 'faixa de sugestões aparece na aba Coleções');
-  assert.match(html, /data-col-apply="preset:horror"/);
-  assert.match(html, /data-col-dismiss="preset:horror"/);
+  assert.match(html, /data-col-sugs/, 'botão dedicado de sugestões aparece no topo');
+  assert.match(html, /fkcol-sug-badge">1</, 'badge exibe a contagem de sugestões');
+  assert.doesNotMatch(html, /data-col-apply="preset:horror"/, 'cards de sugestão não dividem atenção na grade principal');
+  assert.equal(typeof consoleCollections.openSuggestionsModal, 'function');
   consoleCollections.unmount();
 });

@@ -6,6 +6,12 @@
   margin-bottom: calc(22 * var(--fkc-u)); flex-wrap: wrap;
 }
 .fkcol-bar-copy { display: flex; flex-direction: column; gap: calc(4 * var(--fkc-u)); min-width: 0; }
+.fkcol-bar-actions { display: flex; align-items: center; gap: calc(10 * var(--fkc-u)); flex-wrap: wrap; }
+.fkcol-sug-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px;
+  padding: 0 7px; border-radius: 999px; font-size: var(--fkc-caption); font-weight: 600;
+  background: rgba(243, 239, 232, 0.14); color: var(--fkc-ink);
+}
 .fkcol-bar-title { margin: 0; font-size: var(--fkc-label); font-weight: 500; color: var(--fkc-ink); }
 .fkcol-bar-sub { margin: 0; font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
 
@@ -96,17 +102,14 @@
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35;
 }
 
-/* ---- Faixa de Sugestões automáticas ---- */
-.fkcol-sug-sec {
-  margin-bottom: calc(26 * var(--fkc-u)); padding: calc(16 * var(--fkc-u)) calc(18 * var(--fkc-u));
-  border-radius: calc(16 * var(--fkc-u)); background: rgba(23, 25, 30, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+/* ---- Modal de Sugestões automáticas ---- */
+.fkcol-modal-sug { width: min(100%, calc(1220 * var(--fkc-u))); height: min(100%, calc(820 * var(--fkc-u))); }
+.fkcol-sug-mbody {
+  overflow-y: auto; min-height: 0; padding: calc(20 * var(--fkc-u)) calc(26 * var(--fkc-u));
+  scrollbar-width: thin;
 }
-.fkcol-sug-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: calc(14 * var(--fkc-u)); }
-.fkcol-sug-title { margin: 0; font-size: var(--fkc-label); font-weight: 500; color: var(--fkc-ink); }
-.fkcol-sug-sub { font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
 .fkcol-sug-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(max(290px, calc(360 * var(--fkc-u))), 1fr));
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(max(310px, calc(360 * var(--fkc-u))), 1fr));
   gap: calc(14 * var(--fkc-u));
 }
 .fkcol-sug-card {
