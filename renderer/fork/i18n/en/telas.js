@@ -209,4 +209,12 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Alternar / Selecionar": "Toggle / Select",
   "Melhoria": "Improvement",
   "Correção": "Fix",
+  // atalhos do app (docs/APP-INSTALADO-PLAN.md)
+  "Atalhos": "Shortcuts",
+  "Atalhos do Orbitals": "Orbitals shortcuts",
+  "Criar atalhos": "Create shortcuts",
+  "Criando os atalhos…": "Creating the shortcuts…",
+  "Já estão na Área de Trabalho e no Menu Iniciar": "Already on the Desktop and in the Start menu",
+  "Cria na Área de Trabalho e no Menu Iniciar, com o nome e o ícone do Orbitals": "Creates them on the Desktop and in the Start menu, with the Orbitals name and icon",
+  "Disponível no app instalado": "Available in the installed app",
 });

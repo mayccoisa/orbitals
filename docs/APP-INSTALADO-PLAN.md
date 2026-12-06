@@ -1,0 +1,55 @@
+# App instalado e atalhos — plano
+
+Branch: `feat/app-instalado` · worktree `.claude/worktrees/app-instalado` · aberto em 06/12/2026.
+
+## Problema
+O dono usa o Orbitals pela pasta do código (`electron.exe .` em `node_modules`). Por isso:
+- o Gerenciador de Tarefas mostra "Electron", sem o nome nem o ícone do app;
+- a abertura é lenta (código solto, sem asar). O build portátil, que é a alternativa de hoje, descompacta uns 95 MB
+  a cada abertura e também demora;
+- a atualização automática em modo código despeja o zip-fonte por cima do checkout (05/12: ~180 arquivos
+  "modificados" na pasta do projeto);
+- o atalho da Área de Trabalho criado na 3ª etapa do boot falha: `dataDir is not defined`.
+
+## Decisões (grilling com o dono, 06/12/2026)
+1. **Formato:** app em pasta (build `dir` do electron-builder), instalado em
+   `%LOCALAPPDATA%\Programs\Orbitals Game`. O portátil continua saindo para quem já usa.
+2. **Dados:** copiar o `data\` atual para junto do app instalado, com a origem intacta. A pasta do projeto volta a ser
+   só desenvolvimento.
+3. **Opção nas Configurações:** botão "Criar atalhos" nos dois modos (Console e Desktop), na seção Atualizações/Sistema.
+   Recria mesmo que o dono tenha apagado.
+4. **Onde:** Área de Trabalho **e** Menu Iniciar (pelo Menu Iniciar o dono fixa na barra com nome e ícone certos).
+
+Decisões provisórias desta implementação (o dono confirma no teste):
+- P1. Rodando pelo código (não empacotado) o botão aparece desligado com "Disponível no app instalado": um atalho para
+  o `electron.exe` traria de volta o "Electron".
+- P2. A release ganha um terceiro pacote, `OrbitalsGame-<ver>-windows-pasta.zip`. O app em pasta só aceita esse
+  pacote; o portátil continua com o `-windows.zip`; o modo código com o `-source.zip`.
+- P3. O canal do site (`latest.json`, repositório orbitals-hub) ainda não leva o pacote em pasta. O app em pasta do
+  dono acha a versão pelo GitHub (token do gh). Levar o `pasta` ao site é tarefa à parte.
+- P4. A instalação no PC é um script (`scripts/instalar-pasta.mjs`), não um instalador: copia o app, copia os dados
+  sem tocar na origem e recusa sobrescrever dados que já estejam no destino.
+
+## Fatias
+1. **Atalhos** — corrige o `dataDir` da 3ª etapa; `createShortcuts` (Área de Trabalho + Menu Iniciar, sobrescreve);
+   IPC `fork:shortcuts:state` / `fork:shortcuts:create` sem argumento da tela; linha nas Configurações dos dois modos;
+   textos em inglês; testes.
+2. **Build em pasta + atualizador** — `dist` gera portátil e pasta; `fork-release.js` empacota o `-windows-pasta.zip`
+   e o põe no SHA256SUMS; o atualizador reconhece o modo `pasta` e escolhe só esse pacote; testes.
+3. **Instalar no PC** — `scripts/instalar-pasta.mjs` (copia app + dados, com conferência de tamanho, sem apagar nada
+   da origem) e `instalar-pasta.bat`.
+
+## Ambiente de teste
+- Testes de unidade com pastas temporárias (`fs.mkdtempSync`), nunca as pastas reais.
+- O script de instalação aceita `--destino <pasta>` e `--dados <pasta>` para ensaiar numa pasta temporária antes do
+  `%LOCALAPPDATA%` real.
+
+## Como instalar no PC do dono (depois do merge e do build)
+1. Fechar o Orbitals.
+2. `build-exe.bat` (gera `dist\win-unpacked`).
+3. `instalar-pasta.bat` (copia o app e o `data\` do projeto para `%LOCALAPPDATA%\Programs\Orbitals Game`).
+4. Abrir `Orbitals Game.exe` dessa pasta → Configurações → Atualizações → **Criar atalhos**.
+5. Desafixar o atalho antigo da barra de tarefas e fixar o novo pelo Menu Iniciar.
+
+## Próximo passo
+Ver o estado das fatias no PR. Pendência fora deste PR: canal do site com o pacote em pasta (P3).

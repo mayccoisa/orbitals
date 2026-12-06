@@ -1315,6 +1315,15 @@ function registerIpc() {
   handle('fork:updater:consumeResult', () => updater.consumeLastUpdateResult());
   handle('fork:updater:changelog', () => updater.getChangelog());
 
+  // [FORK] atalhos do app (docs/APP-INSTALADO-PLAN.md): sem argumento da tela, o alvo é sempre o exe do próprio app
+  const shortcutEnv = () => ({ isPackaged: !!(deps && deps.app && deps.app.isPackaged), desktopDir: deps && deps.app ? deps.app.getPath('desktop') : '' });
+  handle('fork:shortcuts:state', () => require('./desktop-shortcut').shortcutsState(shortcutEnv()));
+  handle('fork:shortcuts:create', () => require('./desktop-shortcut').createShortcuts({
+    ...shortcutEnv(),
+    writeShortcutLink: deps && deps.shell && deps.shell.writeShortcutLink ? (p, op, o) => deps.shell.writeShortcutLink(p, op, o) : null,
+    log: logf
+  }));
+
   // in-game Guide
   const { homemenu, padwatch } = deps;
   async function enrichMediaArtwork(media) {
@@ -2378,7 +2387,7 @@ function startup(globalShortcut) {
     runStage3('desktop-shortcut', () => {
       const { ensureDesktopShortcut } = require('./desktop-shortcut');
       return ensureDesktopShortcut({
-        dataDir,
+        dataDir: deps.app.getPath('userData'), // (APP-INSTALADO-PLAN: "dataDir is not defined" aqui desde a 1.21)
         desktopDir: typeof deps.app.getPath === 'function' ? deps.app.getPath('desktop') : '',
         isPackaged: !!deps.app.isPackaged,
         writeShortcutLink: (p, op, opts) => deps.shell.writeShortcutLink(p, op, opts),

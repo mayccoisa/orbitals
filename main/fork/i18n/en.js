@@ -176,4 +176,10 @@ module.exports = {
   "Já existe uma sincronização de entrada em andamento.": "An incoming sync is already in progress.",
   "Conecte este aparelho à sua conta antes de baixar sessões.": "Connect this device to your account before downloading sessions.",
   "Resposta inválida do Hub ao baixar sessões.": "Invalid Hub response while downloading sessions.",
+  // atalhos do app (docs/APP-INSTALADO-PLAN.md)
+  "Disponível no app instalado. Pelo código o atalho abriria o Electron.": "Available in the installed app. From the source code the shortcut would open Electron.",
+  "Atalhos criados na Área de Trabalho e no Menu Iniciar.": "Shortcuts created on the Desktop and in the Start menu.",
+  "Atalho criado na Área de Trabalho. O do Menu Iniciar não deu certo.": "Shortcut created on the Desktop. The Start menu one failed.",
+  "Atalho criado no Menu Iniciar. O da Área de Trabalho não deu certo.": "Shortcut created in the Start menu. The Desktop one failed.",
+  "Não deu para criar os atalhos. Veja o log do app.": "Could not create the shortcuts. Check the app log.",
 };

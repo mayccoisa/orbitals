@@ -144,7 +144,7 @@
       const f = forkApi();
       if (!f) return;
       const safe = p => (p ? p.catch(() => null) : Promise.resolve(null));
-      const [hub, cb, upd, loc, cap, gui, disc, prof] = await Promise.all([
+      const [hub, cb, upd, loc, cap, gui, disc, prof, sc] = await Promise.all([
         safe(f.hubState && f.hubState()),
         safe(f.consoleBootState && f.consoleBootState()),
         safe(f.updaterState && f.updaterState()),
@@ -152,9 +152,10 @@
         safe(f.capturesGetConfig && f.capturesGetConfig()),
         safe(f.guideGetConfig && f.guideGetConfig()),
         safe(f.discordGetConfig && f.discordGetConfig()),
-        safe(f.profilesList && f.profilesList())
+        safe(f.profilesList && f.profilesList()),
+        safe(f.shortcutsState && f.shortcutsState())
       ]);
-      snap = { hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof };
+      snap = { hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof, shortcuts: sc };
       if (back) paint();
       if (window.FORK_CONSOLE_SETTINGS_NATIVE) { await window.FORK_CONSOLE_SETTINGS_NATIVE.load().catch(() => {}); if (back) paint(); }
     }
@@ -162,6 +163,14 @@
     function activeProfile() {
       const list = (snap.profiles && snap.profiles.accounts) || [];
       return list.find(a => a.id === (snap.profiles && snap.profiles.activeId)) || list[0] || null;
+    }
+
+    // [FORK] Criar atalhos (docs/APP-INSTALADO-PLAN.md): só no app empacotado; pelo código fica como aviso
+    function shortcutsRow(sc) {
+      const base = { section: t('Atalhos'), id: 'createShortcuts', cfg: 'app.shortcuts', title: t('Atalhos do Orbitals') };
+      if (!sc || !sc.available) return { ...base, type: 'note', sub: t('Disponível no app instalado') };
+      const both = !!(sc.has && sc.has.desktop && sc.has.startMenu);
+      return { ...base, type: 'action', sub: both ? t('Já estão na Área de Trabalho e no Menu Iniciar') : t('Cria na Área de Trabalho e no Menu Iniciar, com o nome e o ícone do Orbitals'), btn: t('Criar atalhos') };
     }
 
     function buildRows(catId) {
@@ -179,6 +188,7 @@
           { id: 'switchToDesktop', type: 'link', title: t('Ir para o Modo Desktop'), sub: t('Sai da tela cheia e usa mouse e teclado') },
           { section: t('Atualizações'), id: 'checkOnStartup', type: 'toggle', title: t('Procurar atualizações ao abrir'), sub: t('Avisa quando sair uma versão nova'), on: updCfg.checkOnStartup !== false },
           { id: 'checkUpdateNow', type: 'action', title: t('Procurar agora'), sub: ver ? t('Você está na v{v}', { v: ver }) : t('Procura uma versão nova no canal oficial'), btn: t('Procurar') },
+          shortcutsRow(snap.shortcuts),
           { section: t('Steam'), id: 'steamDlRefresh', cfg: 'steam.downloads.refresh', type: 'action', title: t('Atualizar jogos da Steam'), sub: t('Confere atualizações e downloads pendentes'), btn: t('Atualizar') },
           { id: 'steamDlOpen', cfg: 'steam.downloads.open', type: 'link', title: t('Abrir Downloads da Steam'), sub: t('Fila de downloads e atualizações') },
           { section: t('Sobre'), id: 'releaseNotes', cfg: 'about.releaseNotes', type: 'link', title: t('Registro de alterações'), sub: t('O que mudou em cada versão'), val: ver ? `v${ver}` : '' },
@@ -315,6 +325,12 @@
           statusMsg = (r && r.hasUpdate)
             ? t('Versão nova disponível: v{v}.', { v: r.latestVersion })
             : ((r && r.error) ? t('Não deu para procurar: {erro}', { erro: r.error }) : t('Você já está na última versão.'));
+        } else if (rowId === 'createShortcuts' && f && f.shortcutsCreate) {
+          statusMsg = t('Criando os atalhos…');
+          paint();
+          const r = await f.shortcutsCreate();
+          statusMsg = (r && r.msg) || '';
+          if (f.shortcutsState) snap.shortcuts = await f.shortcutsState();
         } else if (rowId === 'redoOnboarding' && f && f.onboardingRestart) {
           await f.onboardingRestart();
           back._fkClose();

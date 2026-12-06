@@ -99,7 +99,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     if (!f) return;
     await loadNative().then(() => nat() && nat().load()).catch(e => console.warn('[fork:desktop-settings]', e.message));
     const safe = p => Promise.resolve(p).catch(() => null);
-    const [local, updater, changelog, consoleBoot, captures, discord, hubSync, steamDl] = await Promise.all([
+    const [local, updater, changelog, consoleBoot, captures, discord, hubSync, steamDl, shortcuts] = await Promise.all([
       f.localState ? safe(f.localState()) : null,
       f.updaterState ? safe(f.updaterState()) : null,
       f.updaterChangelog ? safe(f.updaterChangelog()) : null,
@@ -107,9 +107,10 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       f.capturesGetConfig ? safe(f.capturesGetConfig()) : null,
       f.discordState ? safe(f.discordState()) : null,
       f.hubSyncStatus ? safe(f.hubSyncStatus()) : null,
-      f.steamDownloadsState ? safe(f.steamDownloadsState({ force: true })) : null
+      f.steamDownloadsState ? safe(f.steamDownloadsState({ force: true })) : null,
+      f.shortcutsState ? safe(f.shortcutsState()) : null
     ]);
-    snap = { loaded: true, local, updater, changelog, consoleBoot, captures, discord, hubSync, steamDl };
+    snap = { loaded: true, local, updater, changelog, consoleBoot, captures, discord, hubSync, steamDl, shortcuts };
     if (changelog && Array.isArray(changelog.entries) && changelog.entries.length && !openVersions.size) {
       openVersions.add(changelog.entries[0].version);
     }
@@ -196,6 +197,15 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     return `<div class="fkds-adv"><button type="button" class="fkds-adv-link" data-ds-act="openUpstream">${t('Ajustes avançados')}</button><span>${t('Núcleos e argumentos dos emuladores, BIOS, serviços de capas e ajustes técnicos, no painel completo.')}</span></div>`;
   }
 
+  // [FORK] Criar atalhos (docs/APP-INSTALADO-PLAN.md): mesma linha do Console (cfg app.shortcuts)
+  function shortcutsRowHtml(sc) {
+    const on = !!(sc && sc.available);
+    const both = on && !!(sc.has && sc.has.desktop && sc.has.startMenu);
+    const sub = !on ? t('Disponível no app instalado') : both ? t('Já estão na Área de Trabalho e no Menu Iniciar') : t('Cria na Área de Trabalho e no Menu Iniciar, com o nome e o ícone do Orbitals');
+    return `<div class="fkds-row"><div class="fkds-row-main"><div class="fkds-row-title">${t('Atalhos do Orbitals')}</div><div class="fkds-row-sub">${sub}</div></div>
+      <div class="fkds-row-acts"><button type="button" class="fkds-btn" data-ds-act="createShortcuts" data-cfg="app.shortcuts"${on ? '' : ' disabled'}>${t('Criar atalhos')}</button></div></div>`;
+  }
+
   function renderUpdates() {
     const u = snap.updater || (window.FORK_UPDATER && window.FORK_UPDATER.getState()) || {};
     const uCfg = u.config || {};
@@ -227,6 +237,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               ${swHtml('checkOnStartup', uCfg.checkOnStartup !== false, t('Verificar atualizações ao abrir'))}
             </div>
           </div>
+          ${shortcutsRowHtml(snap.shortcuts)}
         </div>
       </div>
 
@@ -564,6 +575,16 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           if (window.FORK_UPDATER) {
             const cur = window.FORK_UPDATER.getState();
             window.FORK_UPDATER.openModal({ checkNow: !(cur && cur.hasUpdate) });
+          }
+        } else if (act === 'createShortcuts' && f && f.shortcutsCreate) {
+          b.disabled = true;
+          b.textContent = t('Criando os atalhos…');
+          try {
+            const r = await f.shortcutsCreate();
+            statusMsg = (r && r.msg) || '';
+            if (f.shortcutsState) snap.shortcuts = await f.shortcutsState();
+          } finally {
+            render();
           }
         } else if (act === 'refreshSteam') {
           b.disabled = true;
