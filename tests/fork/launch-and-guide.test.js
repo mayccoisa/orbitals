@@ -827,7 +827,8 @@ test('Home (Voltar a jogar): never duplicates games from virtual "all" (TODOS) s
     clearTimeout,
     setInterval: () => 0,
     clearInterval: () => {},
-    document: { body: { contains: () => true } },
+    // o CSS do Desktop entra sob demanda (ensureDesktopCss): aqui conta como já carregado
+    document: { body: { contains: () => true }, querySelector: () => ({}) },
     boxshelf: { fork: {} }
   };
   sandbox.window = sandbox;
@@ -1157,7 +1158,8 @@ test('Recomp Hub Navigation Isolation: clicking Plataformas or Ver tudo stays in
     clearTimeout,
     setInterval: () => 0,
     clearInterval: () => {},
-    document: { body: { contains: () => true } },
+    // o CSS do Desktop entra sob demanda (ensureDesktopCss): aqui conta como já carregado
+    document: { body: { contains: () => true }, querySelector: () => ({}) },
     boxshelf: { fork: {} }
   };
   sandbox.window = sandbox;
