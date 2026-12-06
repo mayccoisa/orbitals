@@ -45,6 +45,14 @@ Leia este arquivo **antes de qualquer mudança**. Ele vale para qualquer assiste
 6. Ao parar no meio, deixe o próximo passo escrito no plano da iniciativa, para outra IA continuar
    sem reexplorar o repositório.
 
+## Modelo por tipo de trabalho
+Pedido do dono em 06/12/2026, para poupar token: **todo teste roda em Sonnet, nunca em Opus.**
+- Rodar a suíte (`node --test`), a régua (`scripts/perf/medir.mjs`), o `scripts/checar.mjs`, a conferência no
+  app pelo CDP com prints, o papel `eng-teste` e qualquer verificação de entrega vão para um subagente
+  ou sessão com `model: "sonnet"`.
+- Implementação continua em Opus, mas quem implementa não roda a conferência longa no app: ele roda os
+  testes do que mexeu e entrega. A conferência completa sai em Sonnet.
+
 ## Agentes revisores
 Depois de terminar uma mudança, rode (ou siga manualmente o checklist de):
 - `.claude/agents/fork-code-reviewer.md` — qualidade, performance, convenções do fork.
