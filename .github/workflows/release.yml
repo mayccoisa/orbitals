@@ -1,9 +1,8 @@
 name: Release Orbitals Game
 
+# Só manual. A release oficial sai do publish-release.bat local; disparado por tag, este build da nuvem
+# subia o SHA256SUMS.txt dele por cima do certo e o atualizador recusava o pacote (v1.25.0, 06/12/2026).
 on:
-  push:
-    tags:
-      - 'v*.*.*'
   workflow_dispatch:
     inputs:
       tag:

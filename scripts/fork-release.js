@@ -517,7 +517,40 @@ function safeRelaunchApp({ dataDir = path.join(ROOT, 'data') } = {}) {
   return { relaunched: true, pid: launchedPid };
 }
 
-function publishRelease({ targetVersion = '', buildExe = false, relaunch = true } = {}) {
+// O SHA256SUMS.txt da release tem de bater com os zips que subiram: o atualizador recusa o pacote se não bater.
+function verifyReleaseSums(gh, tag, artifacts) {
+  const local = fs.readFileSync(artifacts.find(p => /SHA256SUMS\.txt$/i.test(p)), 'utf8').trim();
+  const remote = execFileSync(gh, ['release', 'download', tag, '--repo', REPO, '-p', 'SHA256SUMS.txt', '-O', '-'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  if (local.replace(/\r/g, '') !== remote.replace(/\r/g, '')) {
+    console.error('[release] ERRO: o SHA256SUMS.txt da release não é o deste build. Reenviando o certo.');
+    execFileSync(gh, ['release', 'upload', tag, artifacts.find(p => /SHA256SUMS\.txt$/i.test(p)), '--clobber', '--repo', REPO], { cwd: ROOT, stdio: 'inherit' });
+  } else {
+    console.log('[release] SHA256SUMS.txt da release confere com os zips.');
+  }
+}
+
+// Canal do site (orbitals.maykcoisa.com.br/download/latest.json): é por ele que aparelhos sem login no GitHub
+// (o ROG Ally) acham a versão nova, porque o repositório é privado. Sem este passo o canal parou na 1.22.0.
+// O site mora no repositório mayccoisa/orbitals-hub; publica a partir do main dele, num checkout só para isso.
+function deploySiteChannel(ver) {
+  const dir = process.env.ORBITALS_SITE_DIR || path.resolve(ROOT, '..', '_orbitals-deploy-main');
+  const fail = msg => { console.error(`[release] ATENÇÃO: canal do site NÃO atualizado (${msg}). Rode "npm run deploy:site" em ${dir}.`); process.exitCode = 1; };
+  if (!fs.existsSync(path.join(dir, 'package.json'))) return fail('checkout do site não encontrado');
+  const git = a => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8' }).trim();
+  try {
+    if (git(['status', '--porcelain', '--untracked-files=no'])) return fail('o checkout do site tem mudanças locais');
+    git(['fetch', '-q', 'origin']);
+    git(['checkout', '-q', '--detach', 'origin/main']);
+    console.log(`[release] Publicando o canal do site (${git(['log', '--oneline', '-1'])})...`);
+    execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'deploy:site'], { cwd: dir, stdio: 'inherit', shell: process.platform === 'win32' });
+    const m = JSON.parse(fs.readFileSync(path.join(dir, 'dist', 'download', 'latest.json'), 'utf8'));
+    if (String(m.versao) !== ver) return fail(`latest.json ficou em ${m.versao}`);
+    console.log(`[release] Canal do site na v${ver}.`);
+  } catch (e) {
+    fail(e.message.split('\n')[0]);
+  }
+}
+function publishRelease({ targetVersion = '', buildExe = false, relaunch = true, site = true } = {}) {
   const pkgPath = path.join(ROOT, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
   const ver = (targetVersion || pkg.version || '').replace(/^v/i, '').trim();
@@ -577,6 +610,8 @@ function publishRelease({ targetVersion = '', buildExe = false, relaunch = true 
   }
 
   console.log(`\n[release] Publicada com sucesso: https://github.com/${REPO}/releases/tag/${tag}`);
+  verifyReleaseSums(gh, tag, packed.artifacts);
+  if (site) deploySiteChannel(ver);
   if (relaunch) {
     safeRelaunchApp();
   }
@@ -595,7 +630,7 @@ if (require.main === module) {
   } else if (cmd === 'pack') {
     packRelease({ buildExe });
   } else if (cmd === 'publish') {
-    publishRelease({ targetVersion: posArgs[0] || '', buildExe, relaunch: !noRelaunch });
+    publishRelease({ targetVersion: posArgs[0] || '', buildExe, relaunch: !noRelaunch, site: !args.includes('--sem-site') });
   } else if (cmd === 'relaunch') {
     safeRelaunchApp();
   } else {
