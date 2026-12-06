@@ -1071,6 +1071,8 @@ function subPage(s){if(s.kind==="cpage"){const P=cpOf(s.id),o=SECTIONS[secI]||{}
 // a sub-page's own name, and where B goes from it (the hint and the crumb name it): the page it was opened from
 function subName(s){const c=()=>(consoleList().find(x=>x.id===s.id)||{name:s.id}).name;if(s.kind==="cpage")return (cpOf(s.id)||{}).title||"";return s.kind==="console"?c():s.kind==="conadv"?"Emulator & advanced":s.kind==="svc"?SVC_N[s.id]||s.id:s.kind==="more"?(MORE[s.id]||{}).name||"":"Console order"}
 function subUpName(s){if(!s)return "";if(artAcct&&s===artAcct.page)return "Art Studio";if(s.up)return subName(s.up);if(s.kind==="console"||s.kind==="conadv")return RG_SUB?"Library":"Consoles"; /* (beta.14: the tab is Library on Windows / Linux) */if(s.kind==="svc")return "Accounts";if(s.kind==="order")return "Shelf";return (SECTIONS[secI]||{}).name||""}
+// [FORK] s.g é a chave do separador da barra lateral (g1, g2, g3), não um nome: virava o crumb "G1" na Nuvem
+function grpName(g){return /^g[0-9]+$/.test(g||"")?"":(g||"")}
 function crumbOf(s){const L=[];let x=s;for(;x.up;x=x.up)L.unshift(subName(x.up));L.unshift(x.kind==="svc"?"Accounts & services":subUpName(x));L.push(subName(s));return L.join("  ›  ")}
 function expand(s){const rows=[];s.rows.forEach(r=>{if(r.t==="dyn")rows.push(...r.fn());else rows.push(r)});if(s.extra)rows.push(...s.extra());return {...s,rows}}
 const rowsOf=s=>s.rows.filter(r=>r.t!=="head"&&shown(r));
@@ -1192,7 +1194,7 @@ function sw2BuildRows(){sw2Want();const c=sysCfg("sw2"),fx=sw2Fixed(),L=sw2b||[]
 function allSettings(){const out=[];
   SECTIONS.forEach((s,si)=>{let k=0,grp="";const rs=expand(s).rows;rs.forEach(r=>{if(r.t==="head"){grp=r.text;return}if(!shown(r))return;const i=k++;
     if(r.t==="consoles"){consoleList().forEach(c=>out.push({sec:si,console:c.id,label:c.name,where:"Games › Consoles",text:`${c.name} ${c.emulatorName||""} emulator console`}));return}
-    if(r.ns&&!r.keys)return;out.push({sec:si,i,row:r,label:r.label,where:`${s.g?s.g+" › ":""}${s.name}${grp?" › "+grp:""}`,text:[r.label,r.info,r.keys,s.name,grp,r.opts&&typeof r.opts!=="function"?r.opts.map(o=>o[1]).join(" "):""].join(" ")})})});
+    if(r.ns&&!r.keys)return;out.push({sec:si,i,row:r,label:r.label,where:`${grpName(s.g)?grpName(s.g)+" › ":""}${s.name}${grp?" › "+grp:""}`,text:[r.label,r.info,r.keys,s.name,grp,r.opts&&typeof r.opts!=="function"?r.opts.map(o=>o[1]).join(" "):""].join(" ")})})});
   // the sections' own sub-pages (Screen & TV, Art Studio, Advanced…): found here, opened on the row inside
   SECTIONS.forEach((s,si)=>{const top=rowsOf(expand(s));top.forEach((m,at)=>{const pg=m.pg&&MORE[m.pg];if(!pg)return;let k=0,grp="";expand(pg).rows.forEach(r=>{if(r.t==="head"){grp=r.text;return}if(!shown(r))return;const i=k++;if(r.ns&&!r.keys)return;
     out.push({sec:si,more:pg.id,at,i,row:r,label:r.label,where:`${s.name} › ${pg.name}${grp?" › "+grp:""}`,text:[r.label,r.info,r.keys,s.name,pg.name,grp,r.opts&&typeof r.opts!=="function"?r.opts.map(o=>o[1]).join(" "):""].join(" ")})})})});
@@ -2960,7 +2962,7 @@ function renderHints(){const r=curRow(),L=[],R2=[];const H=(ks,label,a,cls)=>`<d
   if(E.hints._h!==html){E.hints._h=html;E.hints.innerHTML=html;E.hints.querySelectorAll(".h[data-a]").forEach(e=>e.onclick=ev=>{ev.stopPropagation();device="mouse";input(e.dataset.a)})}}
 function render(){secDrop();if(!root||!isOpen)return;E.root.classList.toggle("studio",!!studio);
   E.root.classList.toggle("tgrid",tgrid); /* (beta.14) the open theme grid's highlight (settings.css) */
-  {const cp=cpNow();E.root.classList.toggle("cpage",!!cp);if(cp){renderSide();const s=sec();E.crumb.textContent=sub?crumbOf(sub):s.g||"Settings";if(E.title.textContent!==s.name)E.title.textContent=s.name;E.lead.textContent="";
+  {const cp=cpNow();E.root.classList.toggle("cpage",!!cp);if(cp){renderSide();const s=sec();E.crumb.textContent=sub?crumbOf(sub):grpName(s.g)||t("Configurações");if(E.title.textContent!==s.name)E.title.textContent=s.name;E.lead.textContent="";
     cpSwap(cp);try{cp.render(E.cp,CP_CTX,focus==="page")}catch(e){console.warn("settings page",e)}renderOsk();renderHints();E.mus.classList.remove("on");return}else if(E.cp&&E.cp._cpk)cpClear()}
   if(focus==="page"&&!studio){const n=rowsOf(sec()).length;if(rowI>n-1)rowI=Math.max(0,n-1)} // (beta.8) the focused row went (the last hidden game shown again, the last collection deleted): focus the row now last, never nothing
   if(studio){renderSide();renderStudio();renderOsk();renderHints();E.mus.classList.remove("on");return}
