@@ -385,6 +385,10 @@ function onGameTrack(id) {
     }
   } catch (e) { logf('replay track start failed:', e.message); }
 }
+// a janela do jogo ficou em tela cheia pela primeira vez: a partir daqui é tempo jogado (atualização e loader antes não)
+function onGamePlaying() {
+  try { activity.onPlaying(); } catch (e) { logf('activity playing failed:', e.message); }
+}
 function onGamePid(pid) {
   try { if (consoleBoot) consoleBoot.onGamePid(pid).catch(e => logf('consoleBoot pid failed:', e.message)); } catch (e) { logf('consoleBoot pid failed:', e.message); }
   try { if (perfOverlay) perfOverlay.raise(); } catch (e) { logf('perfOverlay pid failed:', e.message); }
@@ -2473,6 +2477,7 @@ module.exports = {
   onGameStart,
   onGameTrack,
   onGamePid,
+  onGamePlaying,
   onGameUndo,
   onGameEnd,
   enterDesktopMode,

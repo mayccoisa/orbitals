@@ -646,3 +646,31 @@ test('input-isolation: Guide overlay and modals never leak held A/Enter presses 
   FORK_HUB.key({ key: 'Enter', repeat: true, preventDefault() {} });
   assert.deepEqual(layoutActions, [], 'Closing a modal must NEVER leak held A or Enter repeat to layout underneath');
 });
+
+// Bug (06/12/2026): Mario Kart World no emulador de Switch precisou aplicar uma atualização antes de rodar, e esse tempo
+// entrou nas horas jogadas. A sessão contava do clique em Jogar; agora conta do primeiro quadro do jogo (onPlaying).
+test('activity: tempo antes do jogo aparecer (atualização, loader) não entra na sessão', () => {
+  const dir = mkTempDir();
+  try {
+    activity.init({ userDataDir: dir, metaLookup: () => ({ systemId: 'switch2', title: 'Mario Kart World', source: 'emulator' }) });
+    activity.load();
+    const t0 = Date.UTC(2026, 11, 6, 20, 0, 0);
+    activity.onStart('switch2:D:\Switch2\Mario Kart World.xci', {}, t0);
+    activity.onPlaying(t0 + 300 * 1000); // 5 min aplicando a atualização
+    activity.onPlaying(t0 + 400 * 1000); // segundo aviso (janela recriada) não move o início de novo
+    const rec = activity.onEnd(t0 + 900 * 1000);
+    assert.equal(rec.startedAt, t0 + 300 * 1000);
+    assert.equal(rec.durationSec, 600);
+
+    // sem o sinal (modo janela, jogo que nunca vai a tela cheia) a contagem segue do lançamento, como antes
+    activity.onStart('switch2:D:\Switch2\Mario Kart World.xci', {}, t0 + 2000 * 1000);
+    const rec2 = activity.onEnd(t0 + 2600 * 1000);
+    assert.equal(rec2.startedAt, t0 + 2000 * 1000);
+    assert.equal(rec2.durationSec, 600);
+
+    // aviso sem sessão aberta não faz nada
+    assert.equal(activity.onPlaying(t0 + 3000 * 1000), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

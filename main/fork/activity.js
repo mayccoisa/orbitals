@@ -238,11 +238,22 @@ function onUndo() {
   activeSession = null;
 }
 
+// O jogo apareceu de fato (a janela dele ficou em tela cheia pela primeira vez). O que veio antes, desde o clique em
+// Jogar, era o emulador ou o launcher preparando: atualização, instalação, loader. Esse tempo não é tempo jogado, então
+// a sessão passa a começar aqui. Só o primeiro aviso conta; sem aviso nenhum, a sessão segue contando do lançamento.
+function onPlaying(nowMs = Date.now()) {
+  if (!activeSession) return null;
+  if (activeSession.playingAt) return activeSession;
+  activeSession.playingAt = Math.max(activeSession.startedAt, Math.round(nowMs));
+  return activeSession;
+}
+
 function onEnd(nowMs = Date.now(), minDurationSec = 1) {
   if (!activeSession) return null;
   const s = load();
   const cur = activeSession;
   activeSession = null;
+  if (cur.playingAt) cur.startedAt = cur.playingAt;
   const endedAt = Math.max(cur.startedAt, Math.round(nowMs));
   const durationSec = Math.max(0, Math.round((endedAt - cur.startedAt) / 1000));
   if (durationSec < minDurationSec) return null;
@@ -911,6 +922,7 @@ module.exports = {
   onStart,
   onTrack,
   onUndo,
+  onPlaying,
   onEnd,
   mergeSessions,
   mergeCloudSessions,
