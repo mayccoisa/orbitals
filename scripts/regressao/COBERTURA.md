@@ -1,7 +1,7 @@
 # Cobertura da suíte de tela do Orbitals Game
 
 Mapa das áreas do produto contra os casos de `scripts/regressao/` (input em `mapa.json`, fluxos em `fluxos*.mjs`).
-Áreas tiradas dos módulos de `renderer/`, `renderer/fork/` e `main/fork/`. Atualizado em 06/12/2026 (rodada 3).
+Áreas tiradas dos módulos de `renderer/`, `renderer/fork/` e `main/fork/`. Atualizado em 06/12/2026 (rodada 4).
 
 Legenda: **core** é o que a suíte tem que cobrir primeiro; "sem caso" é lacuna conhecida; "aparelho real" vai para a
 lista de conferência do dono, com o motivo de não dar para automatizar.
@@ -20,8 +20,16 @@ lista de conferência do dono, com o motivo de não dar para automatizar.
 | 2 | Jogar: tela cheia, padwatch, menu Home no jogo | `main/padwatch`, `main/homemenu`, `main/fork/freeze-tracker.js` | sem caso | aparelho real: precisa de jogo com janela em tela cheia e controle físico |
 | 3 | Página do jogo, Desktop: abas e ações | `renderer/fork/desktop/desktop-game*.js` | `fluxo-desk-jogo-abas` (Visão geral com as sessões, Conquistas, Capturas, Dados salvos, Mods, Manual & encartes), `fluxo-desk-jogo-acoes` (Jogar presente, Favoritar marca e desmarca, Mais opções abre e B fecha), `fluxo-desk-menu-rapido`, `fluxo-desk-tecla-i`, `fluxo-desk-atividade`, `pad-lateral-jogo-*` | coberto; o Desktop não tem aba Atividade, a atividade fica na Visão geral |
 | 3 | Página do jogo, Console: abas e ações | `renderer/fork/theme/console-game*.js` | `fluxo-console-jogo-abas` (Visão geral, Conquistas, Atividade, Capturas, Saves, Mods, Manual), `fluxo-console-jogo-acoes` (Jogar presente, Favoritar marca e desmarca, Opções abre a camada .fkgm e B fecha) | coberto; Jogar de verdade é o core 2 |
-| 4 | Teclado e controle simulado, input só na camada do topo | `renderer/input*`, `renderer/fork/theme/console.js`, `FORK_MODAL` | `con-*` e `pad-*` do `mapa.json` (modal isola seta, B fecha só o topo, guia, LB/RB) | parcial: rodada 3 cobre todos os overlays |
+| 4 | Navegação por controle simulado | `renderer/fork/layouts/manager.js`, `renderer/fork/theme/console.js`, `desktop-game*.js`, `console-game*.js` | `con-*` e `pad-*` do `mapa.json` (seta na barra, LB/RB de seção, B volta, RB nas abas do jogo no Desktop); `fluxo-console-nav-a-secao` (seta, A entra na seção, B volta à barra), `fluxo-console-nav-jogo-lb-rb`, `fluxo-desk-nav-jogo-lb-rb` (RB e LB nas abas do jogo) | coberto nos dois temas; no Padrão, setas e A no menu lateral sem caso próprio |
+| 4 | Input só na camada do topo | `FORK_MODAL` (`util/modal.js`), `manager.js`, `.fkcol-layer`, `.fkgm`, `desktop-cover-search.js`, `#quickMenu`, Guia (`home.html`) | `fluxos-input.mjs`: `fluxo-*-isola-modal-a` (A só no botão da camada, nenhum clique fora), `fluxo-console-isola-colecoes` e `fluxo-console-isola-opcoes-jogo` (setas presas, B fecha só a camada, com FORK_MODAL por cima B fecha uma por vez), `fluxo-desk-isola-capa` (menu "…" e busca de capa: setas e A presos, B uma por vez), `fluxo-desk-isola-menu-rapido`, `fluxo-*-isola-guia`; mais `con-modal-isola-seta`, `con-b-fecha-so-topo`, `pad-lateral-*` | coberto nos dois temas onde a camada existe; nenhum vazamento achado. Limites abaixo |
 | 5 | Configurações nos dois modos | `renderer/settings.js`, `renderer/fork/desktop/desktop-settings*.js`, `theme/console-settings*` | `fluxo-desk-config-secoes`, `fluxo-desk-idioma-en` | parcial: Console sem caso, rodada 3 |
+
+### Limites do core 4
+
+- Busca de capa: só jogo Steam abre a busca pela interface e a semente não tem Steam (emulador cai no seletor de arquivo nativo). O caso carrega o módulo e abre a busca com um jogo Steam fictício por cima do menu "…".
+- Teclado no campo de busca: o primeiro Esc só sai do campo (`manager.key`, ramo de digitação); o caso confere isso e depois B fecha uma camada por vez. O B do controle real não passa por esse ramo.
+- A nas camadas reais (Sugestões, Opções, menu rápido) não é apertado: cada item executa ação de verdade (aplicar coleção, renomear, abrir a página). O A isolado se prova na camada de teste do `FORK_MODAL`.
+- Guia por cima de uma camada do fork não entra: com `FORK_MODAL` no topo, H e Home pertencem ao topo e não abrem o Guia. Menu rápido só existe na Prateleira 3D do Padrão; o Console não tem.
 
 ### Semente do core 3
 

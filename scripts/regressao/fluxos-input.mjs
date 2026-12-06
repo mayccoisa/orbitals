@@ -1,0 +1,256 @@
+// Core 4 da suíte: navegação por controle simulado e isolamento de input em cada camada do fork, nos dois temas.
+// Controle por tecla (mapa.json, "teclas"): Enter=A, Esc=B, setas=D-pad; Console Q/E=LB/RB e H=Guia; Padrão PageUp/PageDown=LB/RB e Home=Guia.
+// Isolamento (skill modal-input-isolation): setas e A agem só na camada do topo e a tela de baixo não muda de foco nem de
+// estado; B fecha só a camada do topo; com duas camadas, B fecha uma por vez.
+// Cada caso compara um retrato da tela de baixo antes e depois do input; o retrato é JSON para comparar por igualdade.
+import { ate, inicio, clicar } from './fluxos.mjs';
+import { paginaDesk, paginaCon } from './fluxos-pagina.mjs';
+
+const espera = ms => new Promise(r => setTimeout(r, ms));
+async function aperta(page, k, ms = 450) { await page.keyboard.press(k); await espera(ms); }
+const ler = (page, expr) => page.evaluate(`(() => { try { return JSON.stringify(${expr}); } catch (e) { return 'erro: ' + e.message; } })()`);
+const conta = sel => `document.querySelectorAll('${sel}').length`;
+const MODAL = '.fk-modal-backdrop';
+// camada de teste com um botão que marca window.__fkA quando A o aciona
+// (o handler entra por addEventListener: a CSP do app barra onclick inline)
+const ABRE_TESTE = `(b => { b.querySelector('[data-e2e-a]').addEventListener('click', () => { window.__fkA = (window.__fkA || 0) + 1; }); return true; })(FORK_MODAL.open({ html: '<div class="fk-modal"><button type="button" data-e2e-a>ok</button></div>', ariaLabel: 'teste' }))`;
+const FOCO_C = `(document.querySelector('.fx-focus') || { getAttribute: () => null }).getAttribute('data-fx-id')`;
+
+// confere que o retrato da tela de baixo não mudou depois das teclas, com a camada do topo ainda aberta
+async function setasIsoladas(page, { baixo, topo, teclas = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'] }) {
+  const antes = await ler(page, baixo);
+  for (const k of teclas) await aperta(page, k, 300);
+  if (!(await page.evaluate(topo))) return `a camada do topo fechou com as setas (${teclas.join(', ')})`;
+  const depois = await ler(page, baixo);
+  return depois === antes ? null : `as setas mexeram na tela de baixo: ${antes.slice(0, 120)} -> ${depois.slice(0, 120)}`;
+}
+// B fecha uma camada por vez: depois de cada B, a contagem cai um e a tela de baixo segue igual
+async function bUmaPorVez(page, { baixo, contagem, n }) {
+  const antes = await ler(page, baixo);
+  for (let i = n; i > 0; i--) {
+    await page.keyboard.press('Escape');
+    if (!(await ate(page, `(${contagem}) === ${i - 1}`, 2500))) return `B ${n - i + 1}: esperava ${i - 1} camada(s), veio ${await page.evaluate(contagem)}`;
+    await espera(350);
+    if ((await page.evaluate(contagem)) !== i - 1) return `B ${n - i + 1} fechou mais de uma camada`;
+  }
+  const depois = await ler(page, baixo);
+  return depois === antes ? null : `fechar as camadas mexeu na tela de baixo: ${antes.slice(0, 120)} -> ${depois.slice(0, 120)}`;
+}
+// A na camada de teste aciona o botão dela e nada fora dela recebe clique
+async function aIsolado(page, baixo) {
+  await page.evaluate(`(() => { window.__fkA = 0; window.__fkFora = []; if (!window.__fkEsc) { window.__fkEsc = true;
+    document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('${MODAL}')) window.__fkFora.push((e.target.className || e.target.tagName) + ''); }, true); } })()`);
+  const m = await page.evaluate(`(() => { ${ABRE_TESTE}; return null; })()`); if (m) return m;
+  await espera(500); // a camada arma na soltura: o A precisa vir depois de ela assentar
+  const antes = await ler(page, baixo);
+  await aperta(page, 'Enter', 500);
+  const r = await page.evaluate(`({ a: window.__fkA, fora: window.__fkFora, n: ${conta(MODAL)} })`);
+  if (r.a !== 1) return `A não acionou o botão da camada do topo (cliques: ${r.a})`;
+  if (r.fora.length) return `A chegou à tela de baixo: ${r.fora.join(', ')}`;
+  if ((await ler(page, baixo)) !== antes) return 'A mexeu na tela de baixo';
+  return bUmaPorVez(page, { baixo, contagem: conta(MODAL), n: 1 });
+}
+
+// O Guia é a janela home.html (as teclas chegam a ela pelo shelf:menuKey): B fecha só ele e a tela de baixo fica igual.
+// Guia por cima de uma camada do fork não entra: com FORK_MODAL no topo, H/Home são do topo e não abrem o Guia.
+async function guiaB(page, baixo) {
+  const antes = await ler(page, baixo);
+  await aperta(page, 'Escape', 900);
+  if (await page.evaluate(`BS_FORK_BRIDGE.isGuideBlocked()`)) return 'B não fechou o Guia';
+  const depois = await ler(page, baixo);
+  return depois === antes ? null : `B no Guia mexeu na tela de baixo: ${antes.slice(0, 100)} -> ${depois.slice(0, 100)}`;
+}
+
+// ---------- Console ----------
+const SECAO = `FORK_CONSOLE.getSection()`;
+async function homeCon(page) {
+  await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); })()`);
+  for (let i = 0; i < 3 && (await page.evaluate(`!!document.querySelector('.fkg, .fkcol-layer:not([hidden]), .fkgm')`)); i++) await aperta(page, 'Escape', 500);
+  for (const k of ['Escape', 'Escape', 'e', 'q']) await aperta(page, k, 380);
+  return (await ate(page, `${SECAO} === 'home' && ${FOCO_C} === 'sec-home'`, 3000)) ? null : `não voltei ao Início (${await ler(page, `[${SECAO}, ${FOCO_C}]`)})`;
+}
+const TABS_C = `[...document.querySelectorAll('.fkg .fkg-tab[data-gtab]')].filter(b => /active|on|sel/.test(b.className) || b.getAttribute('aria-selected') === 'true').map(b => b.dataset.gtab)`;
+const PAINEL_C = `[${TABS_C}, !!document.querySelector('.fkg'), ${SECAO}]`;
+const COL = '.fkcol-layer:not([hidden])';
+async function sugestoes(page) {
+  const m = await homeCon(page); if (m) return m;
+  await page.evaluate(`FORK_CONSOLE.goSection('library')`);
+  try { await page.locator('button, [role=tab]', { hasText: /^(Coleções|Collections)/ }).first().click({ timeout: 5000 }); } catch { return 'não achei a aba Coleções'; }
+  try { await page.locator('[data-col-sugs]').filter({ visible: true }).first().click({ timeout: 15000 }); } catch { return 'Coleções sem o botão Ver sugestões depois de 15 s'; }
+  if (!(await ate(page, `!!document.querySelector('${COL}')`))) return 'Sugestões não abriu a camada';
+  await espera(500);
+  return null;
+}
+const BAIXO_COL = `[${SECAO}, [...document.querySelectorAll('[data-col-sugs]')].length, (document.querySelector('.fkl-tabs .active, [role=tab][aria-selected=true]') || {}).textContent]`;
+async function opcoesCon(page) {
+  const m = await paginaCon(page); if (m) return m;
+  const c = await clicar(page, '.fkg [data-gmenu]'); if (c) return c;
+  if (!(await ate(page, `!!document.querySelector('.fkgm')`, 3000))) return 'Opções não abriu a camada .fkgm';
+  await espera(500);
+  return null;
+}
+
+const TOCA_C = ['renderer/fork/theme/console', 'renderer/fork/layouts/manager', 'renderer/fork/util/modal', 'renderer/fork/console/', 'renderer/app.js'];
+const TOCA_D = ['renderer/fork/layouts/', 'renderer/fork/util/modal', 'renderer/fork/desktop/', 'renderer/fork/hub', 'renderer/app.js'];
+
+export const FLUXOS_INPUT = [
+  // ----- navegação -----
+  {
+    id: 'fluxo-console-nav-a-secao', tema: 'console', toca: TOCA_C,
+    descricao: 'Console: seta anda na barra sem trocar de seção, A entra na seção focada e B volta à barra',
+    rodar: async page => {
+      const m = await homeCon(page); if (m) return m;
+      await aperta(page, 'ArrowRight');
+      if ((await page.evaluate(`[${SECAO}, ${FOCO_C}].join()`)) !== 'home,sec-library') return `seta: ${await ler(page, `[${SECAO}, ${FOCO_C}]`)}`;
+      await aperta(page, 'Enter', 700);
+      if ((await page.evaluate(SECAO)) !== 'library') return `A não entrou na Biblioteca: ${await page.evaluate(SECAO)}`;
+      await aperta(page, 'ArrowDown');
+      if (String(await page.evaluate(FOCO_C)).startsWith('sec-')) return 'seta para baixo não entrou no conteúdo da Biblioteca';
+      await aperta(page, 'Escape');
+      return (await ate(page, `${FOCO_C} === 'sec-library' && ${SECAO} === 'library'`, 2000)) ? null : `B não voltou à barra: ${await ler(page, `[${SECAO}, ${FOCO_C}]`)}`;
+    }
+  },
+  {
+    id: 'fluxo-console-nav-jogo-lb-rb', tema: 'console', toca: [...TOCA_C, 'renderer/fork/theme/console-game'],
+    descricao: 'Console: na página do jogo RB vai para a aba seguinte e LB volta, sem sair da página',
+    rodar: async page => {
+      const m = await paginaCon(page); if (m) return m;
+      const a0 = await ler(page, TABS_C);
+      await aperta(page, 'e', 600);
+      const a1 = await ler(page, TABS_C);
+      if (a1 === a0) return `RB não trocou a aba (${a0})`;
+      await aperta(page, 'q', 600);
+      const a2 = await ler(page, TABS_C);
+      if (a2 !== a0) return `LB não voltou à aba de antes: ${a0} -> ${a1} -> ${a2}`;
+      return (await page.evaluate(`!!document.querySelector('.fkg') && ${SECAO} === 'library'`)) ? null : 'LB/RB saíram da página do jogo';
+    }
+  },
+  // ----- isolamento: FORK_MODAL -----
+  {
+    id: 'fluxo-console-isola-modal-a', tema: 'console', toca: TOCA_C,
+    descricao: 'Console: A numa camada FORK_MODAL aciona só o botão dela; B fecha só ela',
+    rodar: async page => (await homeCon(page)) || aIsolado(page, `[${SECAO}, ${FOCO_C}]`)
+  },
+  // ----- isolamento: Sugestões de coleção -----
+  {
+    id: 'fluxo-console-isola-colecoes', tema: 'console', toca: [...TOCA_C, 'renderer/fork/collections'],
+    descricao: 'Console: setas em Sugestões de coleção ficam na camada; B fecha só ela; com um FORK_MODAL por cima, B fecha um por vez',
+    rodar: async page => {
+      let m = await sugestoes(page); if (m) return m;
+      if (!(await page.evaluate(`!!document.querySelector('${COL} .fx-focus') || !!(document.activeElement && document.activeElement.closest('${COL}'))`))) return 'o foco não entrou na camada de Sugestões';
+      m = await setasIsoladas(page, { baixo: BAIXO_COL, topo: `!!document.querySelector('${COL}')`, teclas: ['ArrowDown', 'ArrowUp'] }); if (m) return m;
+      m = await bUmaPorVez(page, { baixo: BAIXO_COL, contagem: conta(COL), n: 1 }); if (m) return m;
+      m = await sugestoes(page); if (m) return m;
+      await page.evaluate(ABRE_TESTE); await espera(500);
+      return bUmaPorVez(page, { baixo: BAIXO_COL, contagem: `${conta(COL)} + ${conta(MODAL)}`, n: 2 });
+    }
+  },
+  // ----- isolamento: Opções do jogo (.fkgm) -----
+  {
+    id: 'fluxo-console-isola-opcoes-jogo', tema: 'console', toca: [...TOCA_C, 'renderer/fork/theme/console-game'],
+    descricao: 'Console: setas nas Opções do jogo (.fkgm) não mexem na página; B fecha só o menu; com FORK_MODAL por cima, B fecha um por vez',
+    rodar: async page => {
+      let m = await opcoesCon(page); if (m) return m;
+      m = await setasIsoladas(page, { baixo: PAINEL_C, topo: `!!document.querySelector('.fkgm')`, teclas: ['ArrowDown', 'ArrowDown', 'ArrowUp'] }); if (m) return m;
+      if (!(await page.evaluate(`!!document.querySelector('.fkgm .fx-focus') || !!(document.activeElement && document.activeElement.closest('.fkgm'))`))) return 'o foco não está dentro das Opções';
+      m = await bUmaPorVez(page, { baixo: PAINEL_C, contagem: conta('.fkgm'), n: 1 }); if (m) return m;
+      const c = await clicar(page, '.fkg [data-gmenu]'); if (c) return c;
+      if (!(await ate(page, `!!document.querySelector('.fkgm')`, 3000))) return 'Opções não reabriu';
+      await espera(400); await page.evaluate(ABRE_TESTE); await espera(500);
+      return bUmaPorVez(page, { baixo: PAINEL_C, contagem: `${conta('.fkgm')} + ${conta(MODAL)}`, n: 2 });
+    }
+  },
+  // ----- isolamento: Guia -----
+  {
+    id: 'fluxo-console-isola-guia', tema: 'console', toca: [...TOCA_C, 'renderer/home', 'main/homemenu'],
+    descricao: 'Console: com o Guia aberto, setas não mexem na tela de baixo e B fecha só o Guia',
+    rodar: async page => {
+      let m = await homeCon(page); if (m) return m;
+      await aperta(page, 'h', 900);
+      if (!(await page.evaluate(`BS_FORK_BRIDGE.isGuideBlocked()`))) return 'H não abriu o Guia';
+      const baixo = `[${SECAO}, ${FOCO_C}]`;
+      m = await setasIsoladas(page, { baixo, topo: `BS_FORK_BRIDGE.isGuideBlocked()`, teclas: ['ArrowRight', 'ArrowDown'] }); if (m) return m;
+      return guiaB(page, baixo);
+    }
+  },
+  // ----- Padrão -----
+  {
+    id: 'fluxo-desk-nav-jogo-lb-rb', tema: 'padrao', toca: [...TOCA_D, 'renderer/fork/desktop/desktop-game'],
+    descricao: 'Desktop: na página do jogo RB vai para a aba seguinte e LB volta',
+    rodar: async page => {
+      const m = await paginaDesk(page); if (m) return m;
+      const P = `(document.querySelector('.fkd-panel') || { dataset: {} }).dataset.panel`;
+      const p0 = await page.evaluate(P);
+      await aperta(page, 'PageDown', 600);
+      const p1 = await page.evaluate(P);
+      if (p1 === p0) return `RB não trocou a aba (${p0})`;
+      await aperta(page, 'PageUp', 600);
+      const p2 = await page.evaluate(P);
+      if (p2 !== p0) return `LB não voltou: ${p0} -> ${p1} -> ${p2}`;
+      return (await page.evaluate(`!!document.querySelector('#rcMain > .fkd-game')`)) ? null : 'LB/RB saíram da página do jogo';
+    }
+  },
+  {
+    id: 'fluxo-desk-isola-modal-a', tema: 'padrao', toca: TOCA_D,
+    descricao: 'Desktop: A numa camada FORK_MODAL aciona só o botão dela; B fecha só ela e o hub segue aberto',
+    rodar: async page => (await inicio(page, 'recomp-hub')) || aIsolado(page, `[FORK_HUB.isOpen(), (document.querySelector('#forkHub .active[data-nav]') || {}).dataset, (document.activeElement || {}).id]`)
+  },
+  {
+    id: 'fluxo-desk-isola-capa', tema: 'padrao', toca: [...TOCA_D, 'renderer/fork/desktop/desktop-cover-search', 'renderer/fork/desktop/desktop-game-menu'],
+    descricao: 'Desktop: menu "…" com a busca de capa por cima; setas e A ficam na busca, a página não muda; B fecha uma camada por vez',
+    rodar: async page => {
+      let m = await paginaDesk(page); if (m) return m;
+      m = await clicar(page, '.fkd-game [data-dg="more"]'); if (m) return m;
+      if (!(await ate(page, `${conta(MODAL)} === 1`, 3000))) return 'o menu "…" não abriu';
+      // a semente não tem jogo Steam e só jogo Steam abre a busca pela interface (emulador cai no seletor de arquivo
+      // nativo): carrega o módulo como o menu faz e abre a busca com um jogo Steam fictício
+      const ok = await page.evaluate(`new Promise(res => { if (window.FORK_DESKTOP_COVER_SEARCH) return res(true);
+        const n = document.createElement('script'); n.src = 'fork/desktop/desktop-cover-search.js'; n.onload = () => res(true); n.onerror = () => res(false); document.head.appendChild(n); })`);
+      if (!ok) return 'não carreguei desktop-cover-search.js';
+      await page.evaluate(`FORK_DESKTOP_COVER_SEARCH.open({ st: { game: { id: 'e2e-steam-0', kind: 'steam', title: 'Jogo E2E' } } })`);
+      if (!(await ate(page, `${conta(MODAL)} === 2 && !!document.querySelector('.dcs-back')`, 3000))) return 'a busca de capa não abriu por cima do menu';
+      await espera(600);
+      const baixo = `[(document.querySelector('.fkd-panel') || { dataset: {} }).dataset.panel, !!document.querySelector('#rcMain > .fkd-game'), document.querySelectorAll('.fkd-game .fkd-tab').length]`;
+      m = await setasIsoladas(page, { baixo, topo: `!!document.querySelector('.dcs-back')`, teclas: ['ArrowDown', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'Enter'] }); if (m) return m;
+      if (!(await page.evaluate(`!!(document.activeElement && document.activeElement.closest('.dcs-back'))`))) return 'o foco saiu da busca de capa';
+      // no teclado, o primeiro Esc com o foco no campo de busca só sai do campo (manager.key, typing); o B do controle não digita
+      await aperta(page, 'Escape', 400);
+      if ((await page.evaluate(conta(MODAL))) !== 2) return 'Esc no campo de busca fechou camada em vez de só sair do campo';
+      const r = await bUmaPorVez(page, { baixo, contagem: conta(MODAL), n: 2 });
+      if (r) return r;
+      return (await page.evaluate(`!!document.querySelector('.dcs-back')`)) ? 'a busca de capa ficou aberta' : null;
+    }
+  },
+  {
+    id: 'fluxo-desk-isola-menu-rapido', tema: 'padrao', toca: [...TOCA_D, 'renderer/shelf', 'renderer/fork/shelf'],
+    descricao: 'Desktop: setas no menu rápido da Prateleira não mexem na estante; B fecha só o menu e a Prateleira segue navegável',
+    rodar: async page => {
+      const m0 = await inicio(page, 'shelf3d'); if (m0) return m0;
+      await ate(page, `!(window.Shelf && Shelf._qs) || Shelf._qs().mode === 'browse'`, 8000);
+      await espera(800);
+      const baixo = `(q => q && [q.mode, q.shelfIndex, q.gameIndex, q.index, q.sel])(window.Shelf && Shelf._qs && Shelf._qs())`;
+      const antes = await ler(page, `(window.Shelf && Shelf._qs && Shelf._qs())`);
+      await page.evaluate(`Shelf.quickMenu()`);
+      const MENU = `!!document.querySelector('#quickMenu') && [...document.querySelectorAll('#quickMenu')].some(e => e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && !e.hidden && !e.classList.contains('hidden'))`;
+      if (!(await ate(page, MENU, 3000))) return 'o menu rápido não abriu';
+      await espera(700);
+      const m = await setasIsoladas(page, { baixo, topo: MENU, teclas: ['ArrowLeft', 'ArrowRight'] }); if (m) return m;
+      await aperta(page, 'Escape', 900);
+      if (await page.evaluate(MENU)) return 'B não fechou o menu rápido: ' + await ler(page, `[...document.querySelectorAll('#quickMenu')].map(e => [e.className, e.hidden, getComputedStyle(e).display, getComputedStyle(e).opacity, getComputedStyle(e).visibility]), Shelf._qs().mode`);
+      const r = await page.evaluate(`({ layout: FORK_HUB.getLayout(), modo: window.Shelf && Shelf._qs ? Shelf._qs().mode : null })`);
+      return r.layout === 'shelf3d' && r.modo === 'browse' ? null : `B saiu da Prateleira junto: ${JSON.stringify(r)} (antes ${antes.slice(0, 80)})`;
+    }
+  },
+  {
+    id: 'fluxo-desk-isola-guia', tema: 'padrao', toca: [...TOCA_D, 'renderer/home', 'main/homemenu'],
+    descricao: 'Desktop: com o Guia aberto, setas não mexem na tela de baixo e B fecha só o Guia',
+    rodar: async page => {
+      let m = await inicio(page, 'recomp-hub'); if (m) return m;
+      await aperta(page, 'Home', 900);
+      if (!(await page.evaluate(`BS_FORK_BRIDGE.isGuideBlocked()`))) return 'Home não abriu o Guia';
+      const baixo = `[FORK_HUB.isOpen(), (document.querySelector('#forkHub .active[data-nav]') || {}).dataset]`;
+      m = await setasIsoladas(page, { baixo, topo: `BS_FORK_BRIDGE.isGuideBlocked()`, teclas: ['ArrowRight', 'ArrowDown'] }); if (m) return m;
+      return guiaB(page, baixo);
+    }
+  },
+];
