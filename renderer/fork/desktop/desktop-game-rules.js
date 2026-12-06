@@ -72,7 +72,7 @@
   }
 
   // Faixa de 4 números (D6). Sem dado: o cartão fica, com texto curto e muted (D9).
-  function statStrip({ totalSec = 0, sessions = 0, lastMs = 0, ach = null, sizeBytes = 0 } = {}, fmtDuration, nowMs) {
+  function statStrip({ totalSec = 0, sessions = 0, lastMs = 0, ach = null, sizeBytes = 0, notInstalled = false } = {}, fmtDuration, nowMs) {
     const fmt = typeof fmtDuration === 'function' ? fmtDuration : s => `${Math.round((s || 0) / 60)} min`;
     const hasAch = !!(ach && Number(ach.total) > 0);
     const size = fmtBytes(sizeBytes);
@@ -80,7 +80,7 @@
       { id: 'time', label: 'Tempo de jogo', value: totalSec > 0 ? fmt(totalSec) : 'Nunca jogado', sub: sessions > 0 ? `${sessions} ${sessions === 1 ? 'sessão' : 'sessões'}` : '', muted: !(totalSec > 0) },
       { id: 'last', label: 'Última vez', value: lastMs ? relDay(lastMs, nowMs) : 'Nunca jogado', sub: '', muted: !lastMs },
       { id: 'ach', label: 'Conquistas', value: hasAch ? `${Number(ach.earned) || 0} de ${Number(ach.total)}` : 'Sem conquistas', sub: hasAch ? `${Math.round(((Number(ach.earned) || 0) / Number(ach.total)) * 100)}%` : '', muted: !hasAch },
-      { id: 'disk', label: 'No disco', value: size || 'Sem tamanho', sub: '', muted: !size }
+      { id: 'disk', label: 'No disco', value: notInstalled ? 'Não instalado' : (size || 'Sem tamanho'), sub: '', muted: notInstalled || !size }
     ];
   }
 
@@ -97,7 +97,15 @@
 
   // "Sua cópia": o que já está pronto para este jogo. Emulador só entra para ROM.
   // vault: true | false | null (ainda consultando o Cofre, que pode levar alguns segundos).
-  function copyChecks({ isRom = false, hasCover = false, vault = false, manual = false, emulatorName = '', hasEmulator = false } = {}) {
+  // Não instalado (IMPORTAR-LOJAS-PLAN D3): o que existe é a posse na conta; instalação e Cofre ficam para depois.
+  function copyChecks({ isRom = false, hasCover = false, vault = false, manual = false, emulatorName = '', hasEmulator = false, notInstalled = false, store = '' } = {}) {
+    if (notInstalled) {
+      return [
+        { id: 'owned', label: 'Na conta', ok: true, sub: store || 'Steam' },
+        { id: 'install', label: 'Instalação', ok: false, sub: `Abre a ${store || 'Steam'} para instalar` },
+        { id: 'vault', label: 'Save no Cofre', ok: false, sub: 'Depois de instalar' }
+      ];
+    }
     const out = [
       { id: 'cover', label: 'Capa', ok: hasCover, sub: hasCover ? 'Capa definida' : 'Sem capa' },
       { id: 'vault', label: 'Save no Cofre', ok: vault === true, pending: vault === null, sub: vault === null ? 'Verificando…' : vault ? 'Com cópia de segurança' : 'Sem cópia ainda' },

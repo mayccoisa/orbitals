@@ -74,7 +74,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function allGamesFlat() {
     const rawShelves = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []));
-    // Exclude virtual aggregate shelves ('all' = TODOS, 'home') so games never appear duplicated in Voltar a jogar / Hero
     const shelves = (rawShelves || []).filter(s => s && s.id !== 'home' && s.id !== 'all' && Array.isArray(s.games));
     const meta = ctx.getPlatformMeta() || {};
     const seenIds = new Set();
@@ -459,8 +458,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return 'fork/logos/' + (PLAT_LOGO_MAP[k] || 'pc.png');
   }
 
-  // [Desktop repaginado] Marca de plataforma monocromática: o alfa do PNG vira máscara e a cor
-  // vem do token. Tamanho por área igual (proporção natural, cache de módulo por URL).
+  // [Desktop repaginado] Marca de plataforma: alfa do PNG vira máscara, cor do token.
   const PLAT_MARK_RATIO = new Map(); // src -> proporção (w/h) ou 'err'
   const ICO_GRID = '<svg class="rcd-plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>';
   const ICO_FOLDER_BTN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg>';
@@ -472,7 +470,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return raw.toLowerCase().replace(/[^a-z0-9_]/g, '');
   }
   function markSizeStyle(r) {
-    // h = sqrt(A / r) com A ≈ 3600px² (1366) a 4800px² (1920): --k = sqrt(3600 / r), escala no CSS.
     return `--r:${r.toFixed(3)};--k:${Math.sqrt(3600 / r).toFixed(2)}`;
   }
   function platMarkHtml(shelf, shortName) {
@@ -525,7 +522,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const pStats = ctx.getPlatformStats() || {};
     const gStats = ctx.getGameStats() || {};
     const totalAllSec = all.reduce((acc, x) => acc + ((gStats[x.g.id] && gStats[x.g.id].totalSec) || 0), 0);
-    // "Toda a Biblioteca" é sempre o primeiro card (decisão do dono, rascunho tela 2).
     const rest = platforms.filter(s => s && s.id !== 'all');
     const cards = [{ id: 'all', name: 'Toda a Biblioteca' }].concat(rest);
     const nPlat = rest.length;
@@ -651,7 +647,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     `;
   }
 
-  // Etiqueta de texto curta e neutra no canto da capa (Switch, PSP, PS2, 3DS, Local).
   function libPlatTag(id, short) {
     if (id === 'local') return 'Local';
     return String(short || '').trim();
@@ -1012,7 +1007,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     }
     if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
     if (tabName === 'achievements' && window.FORK_ACHIEVEMENTS) { window.FORK_ACHIEVEMENTS.renderInto(mainEl); return; }
-    const all = allGamesFlat();
+    const LJ = window.FORK_DESKTOP_LOJAS; // não instalados das lojas (desktop/desktop-lojas.js)
+    const all = tabName === 'library' && LJ ? LJ.libAll(ctx, state.libFilterSys, allGamesFlat()) : allGamesFlat();
     const byId = new Map(all.map(x => [x.g.id, x]));
 
     if (tabName === 'local') {
@@ -1047,7 +1043,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     else if (tabName === 'news') mainEl.innerHTML = renderNewsTab();
     else if (tabName === 'saves') mainEl.innerHTML = renderSavesTab(all);
 
-    // [perf] placeholder covers only for the cards that come on screen
     if (coverWatch) coverWatch.stop();
     coverWatch = LAZY.watch(mainEl, el => {
       const card = el.closest('.rc-card');
@@ -1059,6 +1054,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (heroEl) bindHeroEvents(heroEl, rerender, onNavigateTab);
 
     sizePlatMarks(mainEl);
+    if (LJ) LJ.decorate(mainEl, tabName, ctx, state);
     mainEl.querySelectorAll('[data-rcplat]').forEach(b => {
       b.addEventListener('click', () => {
         state.libFilterSys = b.dataset.rcplat || 'all';
@@ -1323,15 +1319,15 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   let unsubUpdater = null;
 
   // CSS do Desktop repaginado sob demanda, fora da abertura: esconde o shell até carregar (no máximo 400 ms).
-  const DESKTOP_CSS = ['fork/layouts/desktop-shell.css', 'fork/layouts/desktop-pages.css'];
+  const DESKTOP_CSS = ['fork/layouts/desktop-shell.css', 'fork/layouts/desktop-pages.css', 'fork/desktop/desktop-lojas.css', 'fork/desktop/desktop-lojas.js'];
   let desktopCss = null;
   function ensureDesktopCss() {
     if (desktopCss) return desktopCss;
     desktopCss = Promise.all(DESKTOP_CSS.map(href => new Promise(resolve => {
-      if (document.querySelector(`link[href="${href}"]`)) return resolve();
-      const n = document.createElement('link');
-      n.rel = 'stylesheet';
-      n.href = href;
+      const js = href.endsWith('.js');
+      if (document.querySelector(`[href="${href}"],[src="${href}"]`)) return resolve();
+      const n = document.createElement(js ? 'script' : 'link');
+      if (js) n.src = href; else { n.rel = 'stylesheet'; n.href = href; }
       n.onload = n.onerror = () => resolve();
       document.head.appendChild(n);
     })));
@@ -1347,6 +1343,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       const show = () => { container.style.visibility = ''; };
       Promise.race([ensureDesktopCss(), new Promise(r => setTimeout(r, 400))]).then(show);
     }
+    ensureDesktopCss().then(() => window.FORK_DESKTOP_LOJAS && window.FORK_DESKTOP_LOJAS.ensure(ctx)).then(() => { if (root && root.isConnected) render(); });
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     let prevSig = '';
     if (window.FORK_UPDATER) {

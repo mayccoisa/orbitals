@@ -17,6 +17,7 @@
   const I = (d, extra = '') => `<svg class="fkd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
   const ICONS = {
     back: I('<path d="M15 18l-6-6 6-6"/>'),
+    dl: I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
     play: '<svg class="fkd-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.4c0-1 1.1-1.6 1.9-1.1l9.6 6.2c.8.5.8 1.6 0 2.1l-9.6 6.2c-.8.5-1.9-.1-1.9-1.1z"/></svg>',
     star: I('<polygon points="12 3 14.8 8.7 21 9.6 16.5 14 17.6 20.2 12 17.3 6.4 20.2 7.5 14 3 9.6 9.2 8.7 12 3"/>'),
     starOn: '<svg class="fkd-ico" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 14.8 8.7 21 9.6 16.5 14 17.6 20.2 12 17.3 6.4 20.2 7.5 14 3 9.6 9.2 8.7 12 3"/></svg>',
@@ -168,8 +169,10 @@
     const sessions = Number(act.sessions) || Number(cached.sessions) || 0;
     const lastMs = Number(act.lastMs) || Number(cached.lastMs) || (game.lastPlayed ? game.lastPlayed * 1000 : 0);
     const stats = rules.playStats(act.recentSessions, Date.now());
-    const strip = rules.statStrip({ totalSec, sessions, lastMs, ach: st.ach, sizeBytes: game.sizeBytes }, fmtDur, Date.now());
+    const ni = game.installed === false; // IMPORTAR-LOJAS-PLAN D3: na conta da loja, fora do disco
+    const strip = rules.statStrip({ totalSec, sessions, lastMs, ach: st.ach, sizeBytes: game.sizeBytes, notInstalled: ni }, fmtDur, Date.now());
     const checks = rules.copyChecks({
+      notInstalled: ni, store: shelf && shelf.name,
       isRom: game.kind === 'rom', hasCover: !!coverOf(game, ctx), vault: st.vault === undefined ? null : !!st.vault, manual: hasManual(),
       emulatorName: shelf && shelf.emulatorName, hasEmulator: !!(shelf && shelf.hasEmulator)
     });
@@ -293,6 +296,7 @@
     const tags = rules.stateTags({ status: st.status, fav: st.fav, vault: !!st.vault, manual: hasManual(), modsActive: st.modsActive });
     const stats0 = (ctx && ctx.getGameStats && ctx.getGameStats()) || {};
     const lastMs = Number(st.act && st.act.lastMs) || Number((stats0[game.id] || {}).lastMs) || (game.lastPlayed ? game.lastPlayed * 1000 : 0);
+    const ni = game.installed === false, store = (shelf && shelf.name) || 'Steam';
 
     st.host.innerHTML = `
       <div class="fkd-game" data-game-id="${esc(game.id)}">
@@ -304,22 +308,22 @@
         <section class="fkd-head">
           <div class="fkd-cover">${cover ? `<img src="${esc(cover)}" alt="" decoding="async">` : `<span>${esc(game.title)}</span>`}</div>
           <div class="fkd-id">
-            <div class="fkd-plat">${esc(platformLabel(game, shelf, ctx))}</div>
+            <div class="fkd-plat">${esc(platformLabel(game, shelf, ctx))}${ni ? ' · Não instalado' : ''}</div>
             <h1 class="fkd-title">${esc(game.title)}</h1>
             ${meta ? `<div class="fkd-meta">${esc(meta)}</div>` : ''}
             ${tags.length ? `<div class="fkd-tags">${tags.map(t => `<span class="fkd-tag" data-tag="${t.id}">${esc(t.label)}</span>`).join('')}</div>` : ''}
           </div>
           <div class="fkd-act">
-            <div class="fkd-act-top">${lastMs ? `Jogado ${esc(rules.relDay(lastMs, Date.now()).toLowerCase())}` : 'Ainda não jogado'}</div>
+            <div class="fkd-act-top">${ni ? `Você tem este jogo na ${esc(store)}.<br>Instalar abre a ${esc(store)}.` : lastMs ? `Jogado ${esc(rules.relDay(lastMs, Date.now()).toLowerCase())}` : 'Ainda não jogado'}</div>
             <div class="fkd-act-row">
-              <button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>Jogar</span></button>
+              ${ni ? `<button type="button" class="fkd-play" data-dg="install">${ICONS.dl}<span>Instalar</span></button>` : `<button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>Jogar</span></button>`}
               <button type="button" class="fkd-sq ${st.fav ? 'on' : ''}" data-dg="fav" aria-pressed="${st.fav}" title="${st.fav ? 'Tirar dos favoritos' : 'Favoritar'}" aria-label="${st.fav ? 'Tirar dos favoritos' : 'Favoritar'}">${st.fav ? ICONS.starOn : ICONS.star}</button>
               <button type="button" class="fkd-sq" data-dg="more" title="Mais opções" aria-label="Mais opções">${ICONS.more}</button>
             </div>
           </div>
         </section>
         <nav class="fkd-tabs" role="tablist" aria-label="Seções do jogo">
-          ${rules.TABS.map(t => `<button type="button" role="tab" class="fkd-tab ${st.tab === t.id ? 'active' : ''}" data-dtab="${t.id}" aria-selected="${st.tab === t.id}"${t.ready ? '' : ' disabled aria-disabled="true" title="Em breve"'}>${esc(t.label)}</button>`).join('')}
+          ${rules.TABS.filter(t => !(ni && t.id === 'mods')).map(t => `<button type="button" role="tab" class="fkd-tab ${st.tab === t.id ? 'active' : ''}" data-dtab="${t.id}" aria-selected="${st.tab === t.id}"${t.ready ? '' : ' disabled aria-disabled="true" title="Em breve"'}>${esc(t.label)}</button>`).join('')}
         </nav>
         <div class="fkd-panel" role="tabpanel" data-panel="${st.tab}">${panelHtml()}</div>
       </div>`;
@@ -337,6 +341,7 @@
     const on = (sel, fn) => { const el = h.querySelector(sel); if (el) el.addEventListener('click', fn); };
     on('[data-dg="back"]', () => goBack());
     on('[data-dg="play"]', () => { const { game, shelf, ctx } = st; if (ctx && ctx.launchGame) ctx.launchGame(game, shelf); });
+    on('[data-dg="install"]', () => { const { game, ctx } = st; if (ctx && ctx.installGame) ctx.installGame(game); });
     on('[data-dg="fav"]', () => toggleFav());
     on('[data-dg="more"]', e => { if (root.FORK_DESKTOP_GAME_MENU) root.FORK_DESKTOP_GAME_MENU.open(helpers(), e.currentTarget); });
     h.querySelectorAll('[data-dsess]').forEach(b => b.addEventListener('click', () => openSession(Number(b.dataset.dsess) || 0)));
@@ -656,6 +661,7 @@
       if (st.caps && st.caps.loading) st.caps = st.caps.items.length ? { ...st.caps, loading: false } : null; // a resposta pendente era do st antigo
       if (st.achList && st.achList.loading) st.achList = null; // idem: volta à primeira página
     }
+    if (ctx && ctx.markGameOpened) ctx.markGameOpened(opts.game); // tira o selo Novo (IMPORTAR-LOJAS-PLAN D16)
     host.addEventListener('mouseup', onMouseUp);
     host.addEventListener('scroll', onScroll, { passive: true });
     draw();

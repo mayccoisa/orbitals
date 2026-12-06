@@ -1,0 +1,26 @@
+/* [FORK] IMPORTAR-LOJAS-PLAN rodada B: não instalados no Desktop (rascunho telas 1, 2, 6 e 9). Sob demanda. */
+.dkl-row { display: flex; align-items: center; gap: 8px; margin: -10px 0 18px; }
+.dkl-tg { height: 34px; padding: 0 14px 0 10px; border: 0; border-radius: 999px; display: inline-flex; align-items: center; gap: 9px; font: inherit; font-size: 12.5px; font-weight: 500; background: #1c1f25; color: #b9b4ab; cursor: pointer; }
+.dkl-tg:hover { background: #22252c; color: #f3efe8; }
+.dkl-sw { width: 26px; height: 16px; border-radius: 999px; background: #33363f; position: relative; flex: none; }
+.dkl-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #b9b4ab; transition: left .15s; }
+.dkl-n { font-weight: 400; color: #7f7b74; font-variant-numeric: tabular-nums; }
+.dkl-tg.on, .dkl-tg.on:hover { background: #f3efe8; color: #14151a; }
+.dkl-tg.on .dkl-sw { background: #14151a; }
+.dkl-tg.on .dkl-sw::after { left: 12px; background: #f3efe8; }
+.dkl-tg.on .dkl-n { color: rgba(20, 21, 26, .6); }
+.dkl-tg:focus-visible { outline: 2px solid #f3efe8; outline-offset: 2px; }
+.dkl-hint { color: #7f7b74; font-size: 12.5px; margin-left: 6px; }
+.rcd-chips .dkl-sep { width: 1px; height: 22px; background: rgba(243, 239, 232, .08); margin: 0 6px; flex: none; }
+
+.rc-card.is-ni .rc-card-art > :not(span):not(button) { filter: grayscale(.85) brightness(.5); transition: filter .15s; }
+.rc-card.is-ni:hover .rc-card-art > :not(span):not(button) { filter: grayscale(.3) brightness(.8); }
+.rc-card.is-ni .rc-card-title { color: #b9b4ab; }
+.rc-card .dkl-badge { position: absolute; left: 10px; bottom: 10px; z-index: 2; height: 23px; padding: 0 9px; border: 0; border-radius: 999px; background: rgba(13, 14, 17, .82); color: #f3efe8; font: inherit; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.rc-card .dkl-badge svg { width: 12px; height: 12px; flex: none; }
+.rc-card .dkl-badge .dkl-h { display: none; }
+.rc-card.is-ni:hover .dkl-badge { background: #f3efe8; color: #14151a; }
+.rc-card.is-ni:hover .dkl-badge .dkl-h { display: inline; }
+.rc-card.is-ni:hover .dkl-badge .dkl-d { display: none; }
+.rc-card .dkl-nv { position: absolute; top: 10px; right: 10px; z-index: 2; height: 23px; padding: 0 9px; border-radius: 999px; background: #f3efe8; color: #14151a; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; }
+.rcd-plat-count em { font-style: normal; color: #f3efe8; }
