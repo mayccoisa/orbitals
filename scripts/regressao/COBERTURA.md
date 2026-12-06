@@ -1,0 +1,61 @@
+# Cobertura da suíte de tela do Orbitals Game
+
+Mapa das áreas do produto contra os casos de `scripts/regressao/` (input em `mapa.json`, fluxos em `fluxos*.mjs`).
+Áreas tiradas dos módulos de `renderer/`, `renderer/fork/` e `main/fork/`. Atualizado em 06/12/2026 (rodada 2).
+
+Legenda: **core** é o que a suíte tem que cobrir primeiro; "sem caso" é lacuna conhecida; "aparelho real" vai para a
+lista de conferência do dono, com o motivo de não dar para automatizar.
+
+## Core, em ordem
+
+| # | Área | Módulos | Casos | Situação |
+| --- | --- | --- | --- | --- |
+| 1 | Biblioteca: plataformas | `renderer/fork/layouts/recomp-hub.js`, `renderer/fork/theme/console-library.js` | `fluxo-desk-bib-plataformas`, `fluxo-console-bib-plataformas` | coberto nos dois temas |
+| 1 | Biblioteca: Toda a Biblioteca, chip e ordem | idem | `fluxo-desk-bib-toda`, `fluxo-console-bib-todos` | coberto nos dois temas |
+| 1 | Biblioteca: Jogos Locais | idem + `main/fork/local-library.js` | `fluxo-desk-bib-locais`, `fluxo-console-bib-plataformas` | coberto (local-library.json falso da `semente-local.mjs`) |
+| 1 | Biblioteca: busca | idem | `fluxo-desk-bib-busca`, `fluxo-desk-busca-biblioteca`; Console: `con-busca`, `con-busca-a` | Desktop coberto; Console são as 2 falhas conhecidas |
+| 1 | Biblioteca: favoritos (aba, marcar e desmarcar) | idem + `desktop-game.js`, `theme/console-game.js` | `fluxo-desk-bib-favorito`, `fluxo-console-bib-favoritos`, `fluxo-console-bib-favorito` | coberto nos dois temas |
+| 1 | Biblioteca: não instalados | `renderer/fork/downloads/steam-downloads-ui.js`, `console-library.js` (`installed === false`) | sem caso | aparelho real: o filtro só existe para jogo da Steam com conta e biblioteca reais; a semente não tem Steam |
+| 2 | Abrir e jogar | `main.js` (`launch:pc`), `main/launcher.js`, `main/fork/index.js`, `main/fork/activity.js`, `renderer/app.js` (`#launch`) | `fluxo-desk-jogar-local`, `fluxo-console-jogar-local` | coberto até onde o exe falso alcança (abaixo) |
+| 2 | Jogar: tela cheia, padwatch, menu Home no jogo | `main/padwatch`, `main/homemenu`, `main/fork/freeze-tracker.js` | sem caso | aparelho real: precisa de jogo com janela em tela cheia e controle físico |
+| 3 | Página do jogo, Desktop, abas | `renderer/fork/desktop/desktop-game*.js` | `fluxo-desk-menu-rapido`, `fluxo-desk-tecla-i`, `fluxo-desk-atividade`, `fluxo-desk-perfil` (só abre) | parcial: rodada 3 |
+| 3 | Página do jogo, Console, abas | `renderer/fork/theme/console-game*.js` | `pad-lateral-jogo-*` (abas, capturas, conquistas, saves, mods, manual, menu, status) | parcial: rodada 3 |
+| 4 | Teclado e controle simulado, input só na camada do topo | `renderer/input*`, `renderer/fork/theme/console.js`, `FORK_MODAL` | `con-*` e `pad-*` do `mapa.json` (modal isola seta, B fecha só o topo, guia, LB/RB) | parcial: rodada 3 cobre todos os overlays |
+| 5 | Configurações nos dois modos | `renderer/settings.js`, `renderer/fork/desktop/desktop-settings*.js`, `theme/console-settings*` | `fluxo-desk-config-secoes`, `fluxo-desk-idioma-en` | parcial: Console sem caso, rodada 3 |
+
+### Até onde o core 2 prova
+
+O E2E Alfa aponta para um `JogoFalso.exe` que o teste compila com o `csc` do .NET Framework do Windows, dentro da pasta
+isolada: abre sem janela, espera 4 s e sai. O caso prova que Jogar chama `launch:pc`, que a tela de lançamento
+(`#launch`) sobe, que a sessão entra em `activity-sessions.json` com a duração certa, que `history.json` soma o tempo e a
+contagem, e que a Atividade mostra o jogo (Desktop) ou que sobe o resumo Sessão encerrada e a página do jogo deixa de
+dizer Nunca jogado (Console). Sem janela, a sessão conta desde o lançamento.
+
+Fica para o dono em aparelho real: o desconto do preparo quando o jogo entra em tela cheia (`onPlaying`, GAMEFS), a
+contagem de input em janela do padwatch, o menu Home e as capturas dentro do jogo, o foco que volta ao app ao sair, e
+jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
+
+## Depois do core
+
+| Área | Módulos | Casos | Situação |
+| --- | --- | --- | --- |
+| Onboarding | `renderer/fork/onboarding/`, `main/fork/onboarding.js`, `renderer/setup.js` | sem caso | a semente já marca `setupDone`; caso próprio numa pasta sem semente |
+| Troca de perfil e contas | `renderer/fork/accounts/`, `main/fork/profiles.js` | `con-d11-*`, `con-perfil-*`, `con-view-perfil-rt` (falha conhecida), `con-perfil-editorial` (falha conhecida) | parcial; trocar de conta sem caso |
+| Coleções | `renderer/fork/collections/`, `main/fork/collections.js` | `fluxo-console-colecoes-sugestoes`, `con-biblioteca-rt-aba` | parcial; Desktop sem caso |
+| Capturas | `renderer/fork/captures/`, `main/fork/captures.js`, `video-recorder.js` | `con-capturas-visualizador-tela-cheia`, `con-guia-capturas-abre-tela-console`, `pad-lateral-jogo-captura-*` | parcial; gravar captura é aparelho real (atalho global durante o jogo) |
+| Conquistas | `renderer/fork/achievements/`, `main/fork/achievements*.js`, `achievement-toast.js` | `pad-lateral-jogo-conquistas-filtro` | parcial; desbloqueio real é aparelho real (emulador com RetroAchievements) |
+| Loja e Wishlist | `renderer/fork/store/`, `desktop-lojas.js` | `con-loja-rt-aba` | parcial; ofertas vêm de feed externo, precisam de dado falso |
+| Notícias | `main/fork/news*.js` | `fluxo-desk-idioma-en` (só idioma) | sem caso de leitura; feed externo, precisa de dado falso |
+| Repacks | `main/fork/repack-hub.js` | sem caso | depende de fonte externa |
+| Memory Card e Cloud (SaveVault, Hub Sync) | `renderer/fork/memorycard/`, `renderer/fork/cloud/`, `main/fork/savevault.js`, `hub-sync.js` | `pad-lateral-jogo-saves-confirma`, `fluxo-desk-config-secoes` | parcial; sincronizar é aparelho real (conta e rede) |
+| Atualização | `renderer/fork/updater/`, `main/fork/auto-updater.js` | sem caso | próximo: release falsa servida em localhost; a semente hoje desliga a busca |
+| Prateleira 3D e temas | `renderer/shelf*`, `renderer/fork/theme/`, `themefx.js` | `pad-prateleira-*`, `pad-tema-corrida`, `con-tema-ida-volta`, `fluxo-desk-menu-rapido` | coberto no input |
+| Notificações | `renderer/fork/notifications/`, `main/fork/notifications.js` | sem caso | |
+| Música | `renderer/fork/music/`, `main/fork/music-hub.js`, `ytmusic-local.js` | sem caso | depende de YouTube Music, aparelho real |
+| Mods, manuais e encartes | `main/fork/mods.js`, `game-manuals.js` | `pad-lateral-jogo-mods`, `pad-lateral-jogo-manual-encartes` | parcial |
+| Recompilações | `renderer/fork/recomp/`, `main/fork/recomp-*.js` | sem caso | precisa de recomp instalada |
+| Downloads Steam e emuladores | `renderer/fork/downloads/`, `main/fork/steam-downloads.js`, `emu-download.js` | sem caso | aparelho real (Steam e rede) |
+| Overlay em jogo e desempenho | `renderer/fork/overlay/`, `perf-overlay.js` | sem caso | aparelho real (jogo em tela cheia) |
+| Discord, amigos Steam, Wiimote | `discord-hub.js`, `steam-friends.js`, `wiimote-gate.js` | sem caso | aparelho real (serviço ou hardware) |
+| Boot e Console boot | `console-boot.js`, `boot-coordinator.js`, `renderer/splash*.js` | todos os casos sobem o app (boot no Console e no Padrão) | coberto de tabela |
+| Idioma | `main/fork/i18n*.js`, `renderer/fork/i18n/` | `fluxo-desk-idioma-en` | parcial; Console sem caso |
