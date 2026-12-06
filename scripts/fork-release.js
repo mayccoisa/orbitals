@@ -3,6 +3,7 @@
 // Builds official Meu Hub release artifacts exclusively for mayccoisa/meu-hub:
 //   - MeuHub-<version>-source.zip   (fast self-update bundle for folder / dev-full.bat installs)
 //   - MeuHub-<version>-windows.zip  (standalone portable MeuHub.exe bundle when built with --exe)
+//   - OrbitalsGame-<version>-windows-pasta.zip  (the folder build, dist/win-unpacked, for the installed app)
 //   - SHA256SUMS.txt                (cryptographic SHA-256 verification hashes)
 //   - RELEASE-NOTES.md              (extracted from CHANGELOG.md for the GitHub Release & in-app modal)
 //
@@ -11,7 +12,8 @@
 //   node scripts/fork-release.js pack [--exe]
 //   node scripts/fork-release.js publish [newVersion] [--exe]
 
-const fs = require('fs');
+// (o Node do dono é o Electron do projeto: o original-fs lê o app.asar do pacote em pasta como arquivo, não como pasta)
+const fs = process.versions.electron ? require('original-fs') : require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
@@ -243,6 +245,28 @@ function findBuiltPortableExe(expectedVer = '') {
   return files[0] ? files[0].full : '';
 }
 
+// [FORK] App em pasta (docs/APP-INSTALADO-PLAN.md): dist/win-unpacked do mesmo build, só se a versão dentro do
+// app.asar for a desta release (uma pasta velha de outro build não sai com o número novo). Devolve as entradas do zip.
+function folderBuildEntries(expectedVer, distDir = path.join(ROOT, 'dist')) {
+  const dir = path.join(distDir, 'win-unpacked');
+  const asarFile = path.join(dir, 'resources', 'app.asar');
+  if (!fs.existsSync(path.join(dir, 'Orbitals Game.exe')) || !fs.existsSync(asarFile)) return null;
+  let ver = '';
+  try { ver = String(JSON.parse(require('@electron/asar').extractFile(asarFile, 'package.json').toString('utf8')).version || ''); }
+  catch (e) { console.warn(`[release] Aviso: não deu para ler a versão do app em pasta (${e.message}); o pacote em pasta fica de fora.`); return null; }
+  if (ver !== String(expectedVer).replace(/^v/i, '')) { console.warn(`[release] Aviso: dist/win-unpacked é da v${ver}, não da v${expectedVer}; o pacote em pasta fica de fora.`); return null; }
+  const out = [];
+  const walk = rel => {
+    for (const ent of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const r = rel ? `${rel}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) { if (!(rel === '' && /^(data|update-fork)$/i.test(ent.name))) walk(r); } // nunca leva dados de um teste
+      else out.push({ arcPath: `OrbitalsGame/${r}`, fullPath: path.join(dir, ...r.split('/')) });
+    }
+  };
+  walk('');
+  return out;
+}
+
 // [FORK] Notas da release por idioma (R3, revisão de 06/12/2026). O corpo bilíngue com <!-- en --> aparecia duplicado
 // nos clientes até a v1.27.0, que mostram o corpo inteiro; por isso o corpo é só pt e o inglês sai num asset à parte.
 function releaseNotesFiles(pt, en) {
@@ -298,6 +322,16 @@ function packRelease({ buildExe = false } = {}) {
     createZipFromEntries(winEntries, winZipPath);
     console.log(`[release] Packed ${winZipName} (${(fs.statSync(winZipPath).size / 1048576).toFixed(2)} MB)`);
     artifacts.push(winZipPath);
+  }
+
+  // 2b. App em pasta (APP-INSTALADO-PLAN): OrbitalsGame-<ver>-windows-pasta.zip, o pacote que o app instalado aceita
+  const pastaEntries = folderBuildEntries(ver);
+  if (pastaEntries) {
+    const pastaZipName = `OrbitalsGame-${ver}-windows-pasta.zip`;
+    const pastaZipPath = path.join(OUT_DIR, pastaZipName);
+    createZipFromEntries(pastaEntries, pastaZipPath);
+    console.log(`[release] Packed ${pastaZipName} (${pastaEntries.length} files, ${(fs.statSync(pastaZipPath).size / 1048576).toFixed(2)} MB)`);
+    artifacts.push(pastaZipPath);
   }
 
   // 3. Write SHA256SUMS.txt
@@ -669,4 +703,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { createZipFromEntries, extractChangelogSection, releaseNotesFiles, packRelease, detectActiveGameSession, safeRelaunchApp };
+module.exports = { createZipFromEntries, extractChangelogSection, releaseNotesFiles, packRelease, detectActiveGameSession, safeRelaunchApp, folderBuildEntries };

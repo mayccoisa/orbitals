@@ -2127,6 +2127,7 @@ function init(d) {
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
     currentVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0',
     isPackaged: !!d.app.isPackaged,
+    installKind: d.app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE ? 'pasta' : '', // [FORK] APP-INSTALADO-PLAN
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     flushConfig: () => { if (d.flushConfig) d.flushConfig(); },
     quitApp: () => { if (d.app && typeof d.app.quit === 'function') d.app.quit(); },
