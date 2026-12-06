@@ -1,11 +1,11 @@
 'use strict';
-// [FORK] Layout 1 — Platform Hub (Carrossel de Plataformas -> Biblioteca da Plataforma)
-// Persistent DOM architecture: zero DOM destruction on left/right/up/down navigation,
-// GPU-composited 60fps sliding track, debounced 2-layer backdrop crossfade, and authentic brand logos.
+// [FORK] Layout 1, Platform Hub (carrossel de plataformas e biblioteca). DOM persistente: navegar não
+// destrói nada; trilho na GPU e fundo em 2 camadas com crossfade.
 
 window.FORK_LAYOUT_PLATFORM_HUB = (() => {
-  const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
-  let searchTimer = null; // the grid is rebuilt once the user stops typing, not on every key
+  const esc = window.FORK_ESC;
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
+  let searchTimer = null; // grade refeita quando a digitação pausa
   const fmt = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((s || 0) / 60)} min`;
 
   const KNOWN_LOGOS = new Set([
@@ -65,23 +65,23 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
 
   let root = null;
   let ctx = null;
-  let dom = null; // persistent DOM refs
+  let dom = null;
   let bgTimer = 0;
   let bgCurUrl = '';
-  let bgSlot = 0; // alternates 0 (bgA) / 1 (bgB)
+  let bgSlot = 0; // 0 bgA, 1 bgB
   let wheelLockAt = 0;
   let lastMoveAt = 0;
-  let sideTimer = null; // [perf] side panel drawn when D-pad moves pause
+  let sideTimer = null; // painel lateral só na pausa do D-pad
 
   const MODS = [
-    { id: 'home', label: 'Início', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
-    { id: 'platforms', label: 'Plataformas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>' },
-    { id: 'captures', label: 'Capturas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>' },
-    { id: 'activity', label: 'Atividade', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>' },
-    { id: 'achievements', label: 'Conquistas', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>' },
-    { id: 'store', label: 'Loja', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>' },
-    { id: 'news', label: 'Notícias', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>' },
-    { id: 'settings', label: 'Configurações', action: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
+    { id: 'home', label: () => t('Início'), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
+    { id: 'platforms', label: () => t('Plataformas'), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>' },
+    { id: 'captures', label: () => t('Capturas'), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>' },
+    { id: 'activity', label: () => t('Atividade'), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>' },
+    { id: 'achievements', label: () => t('Conquistas'), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>' },
+    { id: 'store', label: () => t('Loja'), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>' },
+    { id: 'news', label: () => t('Notícias'), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>' },
+    { id: 'settings', label: () => t('Configurações'), action: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
   ];
 
   let state = {
@@ -120,7 +120,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     return fallbackTitle || gameId;
   }
 
-  // [perf] Search ignores accents and case; titles normalized once (util/lazy-covers.js).
+  // Busca sem acento e caixa; títulos normalizados uma vez.
   const normTitle = s => window.FORK_LAZY_COVERS.norm(s);
   const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
   const byTitle = (a, b) => titleCollator.compare(String(a.title || ''), String(b.title || ''));
@@ -143,7 +143,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     return copy;
   }
 
-  // [perf] Grid covers: existing art only; placeholders drawn on screen (util/lazy-covers.js).
+  // Capas da grade: só arte existente (util/lazy-covers.js).
   const LAZY = window.FORK_LAZY_COVERS;
   const realArtOf = g => LAZY.realArtOf(g);
   let genWatch = null;
@@ -177,7 +177,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     return '';
   }
 
-  // Smooth 2-layer debounced crossfade so rapid scrolling never stalls image decode
+  // Crossfade em 2 camadas com espera: rolar rápido não trava o decode
   function scheduleBackdrop(url, immediate = false) {
     clearTimeout(bgTimer);
     const apply = () => {
@@ -229,32 +229,32 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         <div class="fk-bg-grad"></div>
       </div>
       <header class="fk-top" id="fkTop">
-        <div class="fk-brand-mark" id="fkBrandHome" title="Voltar ao Início">
+        <div class="fk-brand-mark" id="fkBrandHome" title="${t('Voltar ao Início')}">
           ${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}
         </div>
-        <nav class="fk-top-nav" id="fkTopNav" aria-label="Menu Principal">
-          ${MODS.map(m => `<button type="button" class="fk-nav-tab ${state.mod === m.id ? 'active' : ''}" data-mod="${m.id}">${m.icon}<span>${m.label}</span></button>`).join('')}
+        <nav class="fk-top-nav" id="fkTopNav" aria-label="${t('Menu principal')}">
+          ${MODS.map(m => `<button type="button" class="fk-nav-tab ${state.mod === m.id ? 'active' : ''}" data-mod="${m.id}">${m.icon}<span>${m.label()}</span></button>`).join('')}
         </nav>
         <div class="fk-top-right">
           ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('fk-pill fk-notif-btn') : ''}
-          <button type="button" class="fk-pill" data-top="music" data-fk-music-btn title="Música · YouTube Music e Spotify">
+          <button type="button" class="fk-pill" data-top="music" data-fk-music-btn title="${t('Música · YouTube Music e Spotify')}">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-            <span>Música</span>
+            <span>${t('Música')}</span>
           </button>
-          <button type="button" class="fk-pill" data-top="steam-downloads" data-fk-steam-dl-btn title="Downloads e atualizações da Steam">
+          <button type="button" class="fk-pill" data-top="steam-downloads" data-fk-steam-dl-btn title="${t('Downloads e atualizações da Steam')}">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
             <span>Downloads</span>
             <span class="fk-notif-badge" data-fk-steam-dl-badge hidden>0</span>
           </button>
-          <button type="button" class="fk-pill fk-ver-pill-btn" id="fkTopUpdateBtn" data-top="update" hidden title="Verificar atualizações do Orbitals Game">
+          <button type="button" class="fk-pill fk-ver-pill-btn" id="fkTopUpdateBtn" data-top="update" hidden title="${t('Verificar atualizações do Orbitals Game')}">
             <svg id="fkTopUpdateIco" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/></svg>
             <span id="fkTopUpdateTxt">v1.0.0</span>
           </button>
-          <button type="button" class="fk-pill" data-top="guide" title="Abrir Guia Rápido: Bluetooth, Volume, FPS (Home)">
+          <button type="button" class="fk-pill" data-top="guide" title="${t('Abrir Guia Rápido: Bluetooth, Volume, FPS (Home)')}">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
-            <span>Guia</span>
+            <span>${t('Guia')}</span>
           </button>
-          <button type="button" class="fk-pill" data-top="layouts" title="Trocar Layout (L)">
+          <button type="button" class="fk-pill" data-top="layouts" title="${t('Trocar layout (L)')}">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
             <span>Layouts</span>
           </button>
@@ -295,9 +295,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
 
     const syncUpdBtn = st => {
       const b = root && root.querySelector('#fkTopUpdateBtn');
-      const t = root && root.querySelector('#fkTopUpdateTxt');
+      const tx = root && root.querySelector('#fkTopUpdateTxt');
       const ico = root && root.querySelector('#fkTopUpdateIco');
-      if (!b || !t) return;
+      if (!b || !tx) return;
       const hasUpd = !!(st && st.hasUpdate && st.latestVersion);
       const curVer = st && st.currentVersion ? String(st.currentVersion) : '';
       b.hidden = !hasUpd && !curVer;
@@ -305,11 +305,11 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       b.classList.toggle('fk-ver-pill-btn', !hasUpd);
       if (ico) ico.style.display = hasUpd ? '' : 'none';
       if (hasUpd) {
-        t.textContent = `Atualizar v${st.latestVersion}`;
-        b.title = `Nova versão v${st.latestVersion} disponível — clique para ver as novidades`;
+        tx.textContent = t('Atualizar v{v}', { v: st.latestVersion });
+        b.title = t('Nova versão v{v} disponível: clique para ver as novidades', { v: st.latestVersion });
       } else if (curVer) {
-        t.textContent = `v${curVer}`;
-        b.title = `Orbitals Game v${curVer} — clique para verificar atualizações`;
+        tx.textContent = `v${curVer}`;
+        b.title = t('Orbitals Game v{v}: clique para verificar atualizações', { v: curVer });
       }
     };
     if (window.FORK_UPDATER) {
@@ -323,7 +323,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       window.FORK_MUSIC_HUB.syncToolbarButtons();
     }
 
-    // Smooth mouse-wheel horizontal browsing ONLY on Platform Carousel (never leaks to other modules/modals)
+    // Roda do mouse horizontal só no carrossel (não vaza para módulos e modais)
     root.addEventListener('wheel', e => {
       if (document.querySelector('.fk-modal-backdrop')) return;
       if (state.mod !== 'platforms' || state.level !== 'platforms' || state.editorOpen) return;
@@ -420,11 +420,11 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         <div class="fk-art-slot">
           <div style="font-size:12px;font-weight:700;color:#e2e8f0">${title}</div>
           <div class="fk-art-preview">
-            ${imgUrl ? `<img src="${esc(imgUrl)}" alt="">` : '<span>Logo oficial padrão</span>'}
+            ${imgUrl ? `<img src="${esc(imgUrl)}" alt="">` : `<span>${t('Logo oficial padrão')}</span>`}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="fk-btn primary small" data-pick="${slot}" style="flex:1">Escolher imagem…</button>
-            ${imgUrl ? `<button type="button" class="fk-btn small" data-clear="${slot}">Padrão</button>` : ''}
+            <button type="button" class="fk-btn primary small" data-pick="${slot}" style="flex:1">${t('Escolher imagem…')}</button>
+            ${imgUrl ? `<button type="button" class="fk-btn small" data-clear="${slot}">${t('Padrão')}</button>` : ''}
           </div>
         </div>
       `;
@@ -432,44 +432,44 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       back.innerHTML = `
         <div class="fk-modal narrow" role="dialog" aria-modal="true">
           <div class="fk-modal-head">
-            <h2>Personalizar plataforma · ${esc(meta.name)}</h2>
-            <button type="button" class="fk-btn" data-ed="close">Fechar</button>
+            <h2>${t('Personalizar plataforma')} · ${esc(meta.name)}</h2>
+            <button type="button" class="fk-btn" data-ed="close">${t('Fechar')}</button>
           </div>
           <div class="fk-modal-body">
             <div class="fk-art-slots">
-              ${slotCard('card', 'Capa do console (Carrossel)', meta.cardArt)}
-              ${slotCard('hardware', 'Hardware (Canto inferior)', meta.hardwareArt)}
-              ${slotCard('bg', 'Papel de parede (Fundo)', meta.bgArt)}
+              ${slotCard('card', t('Capa do console (Carrossel)'), meta.cardArt)}
+              ${slotCard('hardware', t('Hardware (Canto inferior)'), meta.hardwareArt)}
+              ${slotCard('bg', t('Papel de parede (Fundo)'), meta.bgArt)}
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 180px 140px;gap:12px">
               <div class="fk-field">
-                <label>Nome exibido</label>
+                <label>${t('Nome exibido')}</label>
                 <input id="fkEdName" type="text" value="${esc(meta.name)}">
               </div>
               <div class="fk-field">
-                <label>Ajuste da capa</label>
+                <label>${t('Ajuste da capa')}</label>
                 <select id="fkEdFit">
-                  <option value="cover" ${meta.cardFit !== 'contain' ? 'selected' : ''}>Preencher quadrado</option>
-                  <option value="contain" ${meta.cardFit === 'contain' ? 'selected' : ''}>Mostrar logo inteiro</option>
+                  <option value="cover" ${meta.cardFit !== 'contain' ? 'selected' : ''}>${t('Preencher quadrado')}</option>
+                  <option value="contain" ${meta.cardFit === 'contain' ? 'selected' : ''}>${t('Mostrar logo inteiro')}</option>
                 </select>
               </div>
               <div class="fk-field">
-                <label>Cor (Hex)</label>
+                <label>${t('Cor (Hex)')}</label>
                 <input id="fkEdAccent" type="text" value="${esc(meta.accent || '#2563eb')}">
               </div>
             </div>
 
             <div class="fk-field">
-              <label>Descrição em destaque</label>
+              <label>${t('Descrição em destaque')}</label>
               <textarea id="fkEdDesc">${esc(meta.description || '')}</textarea>
             </div>
 
             <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-              <button type="button" class="fk-btn" data-ed="openArt">Abrir pasta platform-art</button>
+              <button type="button" class="fk-btn" data-ed="openArt">${t('Abrir pasta platform-art')}</button>
               <div style="display:flex;gap:8px">
-                <button type="button" class="fk-btn" data-ed="close">Cancelar</button>
-                <button type="button" class="fk-btn primary" data-ed="save">Salvar alterações</button>
+                <button type="button" class="fk-btn" data-ed="close">${t('Cancelar')}</button>
+                <button type="button" class="fk-btn primary" data-ed="save">${t('Salvar alterações')}</button>
               </div>
             </div>
           </div>
@@ -512,7 +512,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     document.body.appendChild(back);
   }
 
-  // ---------- LEVEL 1: Persistent Platform Carousel (ZERO DOM rebuild on move!) ----------
+  // ---- Nível 1: carrossel persistente ----
 
   function buildPlatformsDOM() {
     ensureShell();
@@ -532,9 +532,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       dom.content.innerHTML = `
         <div style="display:grid;place-items:center;flex:1;text-align:center;padding:30px">
           <div>
-            <h1 style="font-size:30px;margin:0 0 10px">Carregando sua biblioteca…</h1>
-            <p style="color:#94a3b8;margin:0 0 20px">Se nenhuma pasta estiver configurada, abra Config para conectar seus emuladores.</p>
-            <button type="button" class="fk-btn primary" id="fkEmptySettings">Abrir Configurações</button>
+            <h1 style="font-size:30px;margin:0 0 10px">${t('Carregando sua biblioteca…')}</h1>
+            <p style="color:#94a3b8;margin:0 0 20px">${t('Se nenhuma pasta estiver configurada, abra Config para conectar seus emuladores.')}</p>
+            <button type="button" class="fk-btn primary" id="fkEmptySettings">${t('Abrir Configurações')}</button>
           </div>
         </div>
       `;
@@ -585,7 +585,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
               <span class="fk-plat-count-tag">${s.games.length}</span>
             </div>
           </div>
-          <div class="fk-plat-start" data-start="${idx}">Iniciar</div>
+          <div class="fk-plat-start" data-start="${idx}">${t('Iniciar')}</div>
         </div>
       `;
     }).join('');
@@ -604,10 +604,10 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
             </div>
             <p class="fk-plat-desc" id="fkPlatDesc"></p>
             <div class="fk-plat-actions">
-              <button type="button" class="fk-btn primary" id="fkEnterPlatform">Iniciar · Abrir jogos</button>
-              <button type="button" class="fk-btn" id="fkPlatEdit">Trocar capa / info (E)</button>
-              <button type="button" class="fk-btn" id="fkPlatActivity">Estatísticas da plataforma</button>
-              <button type="button" class="fk-btn" id="fkPlatLocalLib">Jogos Locais (Pastas / Scan)</button>
+              <button type="button" class="fk-btn primary" id="fkEnterPlatform">${t('Iniciar · Abrir jogos')}</button>
+              <button type="button" class="fk-btn" id="fkPlatEdit">${t('Trocar capa / info (E)')}</button>
+              <button type="button" class="fk-btn" id="fkPlatActivity">${t('Estatísticas da plataforma')}</button>
+              <button type="button" class="fk-btn" id="fkPlatLocalLib">${t('Jogos Locais (Pastas / Scan)')}</button>
               <button type="button" class="fk-btn" id="fkPlatRepacks"${repackVisible ? '' : ' hidden'}>Repacks</button>
             </div>
           </div>
@@ -615,11 +615,11 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         </section>
 
         <footer class="fk-hints">
-          <span><span class="fk-hint-k">← →</span>Trocar plataforma</span>
-          <span><span class="fk-hint-k">Enter / A</span>Iniciar</span>
-          <span><span class="fk-hint-k">LB / RB</span>Trocar módulo</span>
-          <span><span class="fk-hint-k">E</span>Editar plataforma</span>
-          <span><span class="fk-hint-k">Start</span>Config</span>
+          <span><span class="fk-hint-k">← →</span>${t('Trocar plataforma')}</span>
+          <span><span class="fk-hint-k">Enter / A</span>${t('Iniciar')}</span>
+          <span><span class="fk-hint-k">LB / RB</span>${t('Trocar módulo')}</span>
+          <span><span class="fk-hint-k">E</span>${t('Editar plataforma')}</span>
+          <span><span class="fk-hint-k">Start</span>${t('Config')}</span>
           <span><span class="fk-hint-k">Select / L</span>Layouts</span>
         </footer>
       </main>
@@ -674,7 +674,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     const selCard = dom.platCards[state.platIdx];
     if (selCard) selCard.classList.add('selected');
 
-    // Slide track with pure GPU translate3d — constant card stride = 212 + 16 = 228px
+    // Trilho com translate3d; passo do card 212 + 16 = 228px
     if (dom.track && selCard) {
       if (!animate) dom.track.style.transition = 'none';
       const targetLeft = Math.max(84, Math.round(window.innerWidth * 0.14));
@@ -699,9 +699,9 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     dom.platTitle.textContent = curMeta.name;
     dom.platDesc.textContent = curMeta.description || '';
     dom.platStats.innerHTML = `
-      <span>${shelf.games.length} ${shelf.games.length === 1 ? 'jogo' : 'jogos'}</span>
-      <span>${pStats && pStats.totalSec ? esc(fmt(pStats.totalSec)) + ' jogados' : 'Sem horas registradas'}</span>
-      ${pStats && pStats.sessions ? `<span>${pStats.sessions} sessões</span>` : ''}
+      <span>${t({ one: '1 jogo', other: '{n} jogos' }, { n: shelf.games.length })}</span>
+      <span>${pStats && pStats.totalSec ? t('{tempo} jogados', { tempo: esc(fmt(pStats.totalSec)) }) : t('Sem horas registradas')}</span>
+      ${pStats && pStats.sessions ? `<span>${t({ one: '1 sessão', other: '{n} sessões' }, { n: pStats.sessions })}</span>` : ''}
     `;
     dom.platHardware.innerHTML = curMeta.hardwareArt
       ? `<img src="${esc(curMeta.hardwareArt)}" alt="${esc(curMeta.name)}">`
@@ -711,7 +711,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     scheduleBackdrop(pickBackdrop(shelf, null, curMeta), !animate);
   }
 
-  // ---------- LEVEL 2: Persistent Platform Games Grid (ZERO DOM rebuild on move!) ----------
+  // ---- Nível 2: grade persistente ----
 
   function buildGamesDOM() {
     ensureShell();
@@ -734,22 +734,20 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       return;
     }
 
-    // [perf] Renderização incremental para grades grandes (3000+ jogos): pinta os primeiros 180 cards no
-    // primeiro quadro e completa o restante em lotes via rAF sem travar a thread principal.
+    // Grade grande (3000+): 180 cards no 1º quadro, o resto em lotes via rAF.
     state.gridRenderSeq = (state.gridRenderSeq || 0) + 1;
     const renderSeq = state.gridRenderSeq;
     const INITIAL_BATCH = 180;
     const CHUNK_SIZE = 700;
     const initialGames = games.length > INITIAL_BATCH ? games.slice(0, INITIAL_BATCH) : games;
 
-    // [perf] Same platform already on screen (search typed, sort or stats changed): only the grid, the counter and the
-    // sort pills change. The header, the search field (and its focus/caret) and the delegated listeners stay.
+    // Mesma plataforma na tela: muda só grade, contador e pílulas; cabeçalho, busca e ouvintes ficam.
     const sameShell = state.builtLevel === 'games' && state.builtShelfId === shelf.id && dom.gamesGrid && dom.gamesGrid.isConnected;
     state.builtLevel = 'games';
     state.builtSig = sig;
     state.builtShelfId = shelf.id;
     const gridHtml = gameGridHtml(shelf, initialGames, stats, metaAll, favs, 0);
-    const subHtml = `${games.length} de ${shelf.games.length} jogos ${pStats && pStats.totalSec ? '· ' + esc(fmt(pStats.totalSec)) + ' jogados' : ''}`;
+    const subHtml = `${t('{n} de {total} jogos', { n: games.length, total: shelf.games.length })} ${pStats && pStats.totalSec ? '· ' + t('{tempo} jogados', { tempo: esc(fmt(pStats.totalSec)) }) : ''}`;
     function scheduleRemainingChunks() {
       if (games.length <= INITIAL_BATCH) return;
       let offset = INITIAL_BATCH;
@@ -788,16 +786,16 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       <section class="fk-games-view">
         <div class="fk-games-head">
           <div class="fk-games-title-wrap">
-            <button type="button" class="fk-back" id="fkBackToPlats" aria-label="Voltar para Plataformas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Voltar</span></button>
+            <button type="button" class="fk-back" id="fkBackToPlats" aria-label="${t('Voltar para Plataformas')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Voltar</span></button>
             <div>
               <h1 class="fk-games-title">${esc(curMeta.name)}</h1>
               <div class="fk-games-sub">${subHtml}</div>
             </div>
           </div>
           <div class="fk-games-tools">
-            ${shelf.id === 'local' ? `<button type="button" class="fk-btn primary small" id="fkManageLocalBtn">📂 Pastas / Escanear HDs</button>` : ''}
-            <input class="fk-search" id="fkSearchInput" type="search" placeholder="Buscar em ${esc(curMeta.name)}…" value="${esc(state.search)}">
-            ${[['az', 'A–Z'], ['played', 'Mais jogados'], ['recent', 'Recentes'], ['fav', 'Favoritos']].map(([k, l]) =>
+            ${shelf.id === 'local' ? `<button type="button" class="fk-btn primary small" id="fkManageLocalBtn">📂 ${t('Pastas / Escanear HDs')}</button>` : ''}
+            <input class="fk-search" id="fkSearchInput" type="search" placeholder="${t('Buscar em {nome}…', { nome: esc(curMeta.name) })}" value="${esc(state.search)}">
+            ${[['az', 'A–Z'], ['played', t('Mais jogados')], ['recent', t('Recentes')], ['fav', t('Favoritos')]].map(([k, l]) =>
               `<button type="button" class="fk-sort-pill ${state.sort === k ? 'active' : ''}" data-sort="${k}">${l}</button>`
             ).join('')}
           </div>
@@ -809,10 +807,10 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         </div>
 
         <footer class="fk-hints" style="padding:0">
-          <span><span class="fk-hint-k">Setas / D-Pad</span>Navegar</span>
-          <span><span class="fk-hint-k">Enter / A</span>Abrir Perfil do Jogo</span>
-          <span><span class="fk-hint-k">G / Y</span>Atividade do jogo</span>
-          <span><span class="fk-hint-k">Esc / B</span>Voltar às plataformas</span>
+          <span><span class="fk-hint-k">Setas / D-Pad</span>${t('Navegar')}</span>
+          <span><span class="fk-hint-k">Enter / A</span>${t('Abrir Perfil do Jogo')}</span>
+          <span><span class="fk-hint-k">G / Y</span>${t('Atividade do jogo')}</span>
+          <span><span class="fk-hint-k">Esc / B</span>${t('Voltar às plataformas')}</span>
         </footer>
       </section>
     `;
@@ -852,7 +850,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       });
     });
 
-    // [perf] One pair of listeners on the grid instead of two per card (the grid is rebuilt on every search).
+    // Um par de ouvintes na grade, não dois por card.
     const cardIdx = e => {
       const card = e.target && e.target.closest ? e.target.closest('.fk-game-card') : null;
       return card && dom.gamesGrid.contains(card) ? Number(card.dataset.gidx) : -1;
@@ -902,7 +900,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
             </div>
           `;
         }).join('')
-      : `<div style="grid-column:1/-1;padding:48px 16px;text-align:center;color:#94a3b8">Nenhum jogo encontrado com esse filtro.</div>`;
+      : `<div style="grid-column:1/-1;padding:48px 16px;text-align:center;color:#94a3b8">${t('Nenhum jogo encontrado com esse filtro.')}</div>`;
   }
 
   function syncGameSelection(prevIdx, nextIdx, animate = true) {
@@ -925,8 +923,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       selCard.scrollIntoView({ behavior: (!animate || fast) ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' });
     }
 
-    // [perf] With the D-pad held, the card highlight moves at once but the side panel (big hero image, text, two
-    // buttons), the top bar and the backdrop are drawn only when the moves pause, not on every step.
+    // D-pad segurado: o destaque anda já; painel, barra e fundo só na pausa.
     clearTimeout(sideTimer);
     if (animate && fast) {
       sideTimer = setTimeout(() => {
@@ -951,7 +948,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     updateTopBar(shelf, topBanner);
 
     if (!selGame) {
-      dom.side.innerHTML = `<div style="color:#94a3b8;font-size:14px">Selecione um jogo para ver detalhes e tempo jogado.</div>`;
+      dom.side.innerHTML = `<div style="color:#94a3b8;font-size:14px">${t('Selecione um jogo para ver detalhes e tempo jogado.')}</div>`;
       return;
     }
 
@@ -972,14 +969,14 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         ${selInfo.genres ? `<span>${esc(String(selInfo.genres).split(';')[0])}</span>` : ''}
       </div>
       <div class="fk-side-act-box">
-        <div>Tempo jogado<b>${esc(selStat && selStat.totalSec ? fmt(selStat.totalSec) : '0 min')}</b></div>
-        <div>Sessões<b>${selStat ? selStat.sessions : 0}</b></div>
-        <div style="grid-column:1/-1;color:#cbd5e1">Última vez: ${esc(selStat && selStat.lastMs ? window.FORK_ACTIVITY.fmtDateTime(selStat.lastMs) : 'Nunca jogado')}</div>
+        <div>${t('Tempo jogado')}<b>${esc(selStat && selStat.totalSec ? fmt(selStat.totalSec) : '0 min')}</b></div>
+        <div>${t('Sessões')}<b>${selStat ? selStat.sessions : 0}</b></div>
+        <div style="grid-column:1/-1;color:#cbd5e1">${t('Última vez: {quando}', { quando: esc(selStat && selStat.lastMs ? window.FORK_ACTIVITY.fmtDateTime(selStat.lastMs) : t('Nunca jogado')) })}</div>
       </div>
       ${selInfo.overview ? `<div class="fk-side-desc">${esc(selInfo.overview)}</div>` : ''}
       <div class="fk-side-actions">
-        <button type="button" class="fk-btn primary" id="fkDetailsBtn" style="grid-column:1/-1">Ver Perfil do Jogo</button>
-        <button type="button" class="fk-btn" id="fkGameActBtn" style="grid-column:1/-1">Atividade do jogo</button>
+        <button type="button" class="fk-btn primary" id="fkDetailsBtn" style="grid-column:1/-1">${t('Ver Perfil do Jogo')}</button>
+        <button type="button" class="fk-btn" id="fkGameActBtn" style="grid-column:1/-1">${t('Atividade do jogo')}</button>
       </div>
     `;
 
@@ -990,7 +987,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     scheduleBackdrop(pickBackdrop(shelf, selGame, curMeta), !animate);
   }
 
-  // ---------- Navigation ----------
+  // ---- Navegação ----
 
   function enterPlatform() {
     const shelf = currentPlatform();
@@ -1022,7 +1019,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
 
   function gridColumns() {
     if (!dom || !dom.gameCards || dom.gameCards.length < 2) return 1;
-    // [perf] Counted once per grid (and after resize), not on every D-pad step.
+    // Contado por grade (e no resize), não a cada passo.
     if (dom.gridCols && dom.gridColsW === window.innerWidth) return dom.gridCols;
     const top0 = dom.gameCards[0].offsetTop;
     let cols = 0;
@@ -1150,7 +1147,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       return true;
     }
 
-    // LB / RB switches top header modules everywhere except inside Platform Games Grid
+    // LB / RB troca módulo, menos dentro da grade
     const inGamesGrid = state.mod === 'platforms' && state.level === 'games';
     if (!inGamesGrid && (action === 'lb' || action === 'rb')) {
       const navMods = MODS.filter(m => !m.action);
@@ -1160,7 +1157,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       return true;
     }
 
-    // Non-platforms modules (Início, Biblioteca, Notícias, Save Vault)
+    // Módulos fora de Plataformas
     if (state.mod !== 'platforms') {
       if (action === 'y' || action === 'activity') {
         window.FORK_ACTIVITY && window.FORK_ACTIVITY.open();
@@ -1188,7 +1185,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
           }
           return true;
         }
-        // Highlight primary action/card first instead of blind-launching an unfocused game
+        // Destaca a ação antes de abrir jogo sem foco
         if (window.FORK_HUB && window.FORK_HUB.ensureInitialFocus) {
           const targetHost = (dom && dom.modMain) || (dom && dom.content) || root;
           if (window.FORK_HUB.ensureInitialFocus(targetHost)) {
@@ -1218,7 +1215,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       return false;
     }
 
-    // Platforms module (Level 1 Carousel -> Level 2 Games Grid)
+    // Plataformas (carrossel e grade)
     const shelf = currentPlatform();
     if (state.level === 'platforms') {
       if (action === 'left') { movePlatform(-1); return true; }
@@ -1261,5 +1258,5 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     }
   }
 
-  return { id: 'platform-hub', name: 'Hub Unificado (Início + Plataformas)', mount, unmount, render, setMod, openPlatform, openDownloads, openMusic, handleAction, handleStick };
+  return { id: 'platform-hub', get name() { return t('Hub Unificado (Início + Plataformas)'); }, mount, unmount, render, setMod, openPlatform, openDownloads, openMusic, handleAction, handleStick };
 })();

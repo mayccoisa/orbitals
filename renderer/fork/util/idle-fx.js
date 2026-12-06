@@ -1,9 +1,4 @@
-// [FORK] Idle effects pause (docs/PERF-PARADO-PLAN.md, D1).
-// The shelf's "breathing" selection halo (.sel-halo, upstream style.css) and the theme backdrop canvas
-// (themefx.js) redraw the screen every frame forever: ~1 CPU core with the shelf left open on the TV. After
-// IDLE_MS without any input, body gets .fk-idle-fx (fork.css pauses the halo) and .bs-still (themefx holds its
-// frame); the first input (pad, keyboard, mouse, touch, wheel) resumes them. Input is observed without touching the upstream: DOM events, plus a 1 s snapshot of
-// the controllers (the upstream reads pads with getGamepads, which fires no event).
+// [FORK] parado por IDLE_MS (PERF-PARADO-PLAN D1): .fk-idle-fx e .bs-still param halo e themefx.
 (function () {
   'use strict';
   const IDLE_MS = 20000;
@@ -11,9 +6,7 @@
   let timer = 0, lastPoke = 0, padSig = '', ownStill = false;
   const body = () => document.body;
 
-  // The theme backdrop (upstream themefx.js) is a canvas drawn every frame while nothing "covers" it: ~0.5 to 1.2 of
-  // a core with the shelf still. Its own pause list already holds body.bs-still (used by the smoothness test), and a
-  // MutationObserver there restarts the loop when the class goes. bs-still is only removed if this file added it.
+  // só tira bs-still se foi este arquivo que pôs
   const coveredByHub = () => {
     const b = body();
     if (!b) return false;
@@ -42,7 +35,7 @@
     if (b && b.classList.contains('fk-idle-fx')) {
       b.classList.remove('fk-idle-fx');
       if (ownStill && !coveredByHub()) { b.classList.remove('bs-still'); ownStill = false; }
-    } else if (now - lastPoke < 250) return; // pointermove can fire hundreds of times a second
+    } else if (now - lastPoke < 250) return;
     if (coveredByHub() && b && !b.classList.contains('bs-still')) { b.classList.add('bs-still'); ownStill = true; }
     lastPoke = now;
     clearTimeout(timer);

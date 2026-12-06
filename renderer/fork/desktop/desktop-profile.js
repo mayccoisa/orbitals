@@ -22,8 +22,11 @@
     vault: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'
   };
   const ico = n => `<svg class="dpf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
-  const num = n => Number(n || 0).toLocaleString('pt-BR');
-  const DAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  // [FORK] idioma (util/i18n.js); sem o núcleo (testes no node), devolve o pt com os {param} preenchidos
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && +p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => p && p[x] != null ? p[x] : m);
+  const loc = () => (window.FORK_I18N && window.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR');
+  const num = n => Number(n || 0).toLocaleString(loc());
+  const dayLetter = d => d.toLocaleDateString(loc(), { weekday: 'narrow' });
 
   let me = null; // { name, avatar, lvl } do perfil atual, para o topo do menu
   let rerender = null;
@@ -58,7 +61,7 @@
   }
 
   function setMe(m) {
-    me = { name: m.displayName, avatar: m.avatarSrc, lvl: `Nível ${m.rank.level} · ${m.rank.title}` };
+    me = { name: m.displayName, avatar: m.avatarSrc, lvl: t('Nível {n} · {titulo}', { n: m.rank.level, titulo: m.rank.title }) };
   }
 
   // Topo do menu: só nome e nível, a partir do mesmo modelo da página.
@@ -85,8 +88,8 @@
   }
 
   function topHtml(active) {
-    if (!me) return '<button type="button" class="rc-me" data-nav="profile"><span class="rc-me-t"><span class="rc-me-n">Perfil</span></span></button>';
-    return `<button type="button" class="rc-me ${active ? 'active' : ''}" data-nav="profile" aria-label="Abrir perfil de ${esc(me.name)}">
+    if (!me) return `<button type="button" class="rc-me" data-nav="profile"><span class="rc-me-t"><span class="rc-me-n">${t('Perfil')}</span></span></button>`;
+    return `<button type="button" class="rc-me ${active ? 'active' : ''}" data-nav="profile" aria-label="${esc(t('Abrir perfil de {nome}', { nome: me.name }))}">
       <img class="rc-me-av" src="${esc(me.avatar)}" alt="" onerror="this.style.visibility='hidden'">
       <span class="rc-me-t"><span class="rc-me-n">${esc(me.name)}</span><span class="rc-me-l">${esc(me.lvl)}</span></span>
     </button>`;
@@ -96,9 +99,9 @@
   function paintTop() {
     const b = document.querySelector('.rc-side .rc-me');
     if (!b) return;
-    const t = document.createElement('div');
-    t.innerHTML = topHtml(b.classList.contains('active'));
-    const n = t.firstElementChild;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = topHtml(b.classList.contains('active'));
+    const n = tmp.firstElementChild;
     b.innerHTML = n.innerHTML;
     if (n.hasAttribute('aria-label')) b.setAttribute('aria-label', n.getAttribute('aria-label'));
   }
@@ -112,11 +115,11 @@
       return `<li class="dpf-acc">
         <img src="${esc(a.avatar)}" alt="" onerror="this.style.visibility='hidden'">
         <span class="dpf-acc-t"><span class="dpf-acc-n">${esc(a.name)}</span>${cur && me ? `<span class="dpf-acc-s">${esc(me.lvl.split(' · ')[0])}</span>` : ''}</span>
-        ${cur ? '<span class="dpf-acc-tag">Conta atual</span>' : `<button type="button" class="dpf-btn" data-dpf="switch">${ico('swap')}Trocar</button>`}
+        ${cur ? `<span class="dpf-acc-tag">${t('Conta atual')}</span>` : `<button type="button" class="dpf-btn" data-dpf="switch">${ico('swap')}${t('Trocar')}</button>`}
       </li>`;
     }).join('');
-    const addRow = acc.accounts.length < 8 ? `<li><button type="button" class="dpf-acc-add" data-dpf="add"><span class="dpf-acc-plus">${ico('plus')}</span>Adicionar conta</button></li>` : '';
-    return `<section class="dpf-card dpf-accs"><h2 class="dpf-cap">Perfis neste aparelho</h2><ul>${rows}${addRow}</ul></section>`;
+    const addRow = acc.accounts.length < 8 ? `<li><button type="button" class="dpf-acc-add" data-dpf="add"><span class="dpf-acc-plus">${ico('plus')}</span>${t('Adicionar conta')}</button></li>` : '';
+    return `<section class="dpf-card dpf-accs"><h2 class="dpf-cap">${t('Perfis neste aparelho')}</h2><ul>${rows}${addRow}</ul></section>`;
   }
 
   function render(data) {
@@ -128,10 +131,10 @@
     setMe(m);
     const fmt = p.fmtDuration;
     const s = m.summary;
-    const sub = [m.ra && m.ra.points ? `${num(m.ra.points)} pts no RetroAchievements` : '', `${num(idx.totalGames)} ${idx.totalGames === 1 ? 'jogo' : 'jogos'}`, `${num(idx.totalPlatforms)} ${idx.totalPlatforms === 1 ? 'plataforma' : 'plataformas'}`].filter(Boolean).join(' · ');
+    const sub = [m.ra && m.ra.points ? t('{pts} pts no RetroAchievements', { pts: num(m.ra.points) }) : '', t({ one: '{qtd} jogo', other: '{qtd} jogos' }, { n: idx.totalGames, qtd: num(idx.totalGames) }), t({ one: '{qtd} plataforma', other: '{qtd} plataformas' }, { n: idx.totalPlatforms, qtd: num(idx.totalPlatforms) })].filter(Boolean).join(' · ');
     const kpi = (icon, label, val, foot) => `<div class="dpf-kpi">${ico(icon)}<span><span class="dpf-cap">${label}</span><span class="dpf-kpi-v">${esc(val)}</span><span class="dpf-foot">${esc(foot)}</span></span></div>`;
-    const tiers = [['platinum', m.platCount, 'Platina'], ['gold', m.goldCount, 'Ouro'], ['silver', m.silverCount, 'Prata'], ['bronze', m.bronzeCount, 'Bronze']]
-      .map(([t, n, l]) => `<span class="dpf-tier">${p.tierTrophy(t)}<span class="dpf-tier-n">${num(n)}</span><span class="dpf-foot">${l}</span></span>`).join('');
+    const tiers = [['platinum', m.platCount, t('Platina')], ['gold', m.goldCount, t('Ouro')], ['silver', m.silverCount, t('Prata')], ['bronze', m.bronzeCount, t('Bronze')]]
+      .map(([tier, n, l]) => `<span class="dpf-tier">${p.tierTrophy(tier)}<span class="dpf-tier-n">${num(n)}</span><span class="dpf-foot">${l}</span></span>`).join('');
     const capN = Number(m.caps.totalFiltered || (m.caps.items && m.caps.items.length) || 0);
     const thumbs = (m.caps.items || []).slice(0, 3).filter(c => c && (c.thumbUrl || c.url))
       .map(c => `<img src="${esc(c.thumbUrl || c.url)}" alt="" loading="lazy" onerror="this.remove()">`).join('');
@@ -139,7 +142,7 @@
     const bars = tl.length ? `<div class="dpf-bars" aria-hidden="true">${tl.map((b, i) => {
       const pct = Math.max(8, Math.round(((b.totalSec || 0) / m.maxBucket) * 100));
       const d = b.key ? new Date(`${b.key}T12:00:00`) : null;
-      return `<span class="dpf-bar"><span class="dpf-bar-f${i === tl.length - 1 ? ' is-today' : ''}" style="height:${pct}%"></span><span class="dpf-foot">${d && !isNaN(d) ? DAY[d.getDay()] : ''}</span></span>`;
+      return `<span class="dpf-bar"><span class="dpf-bar-f${i === tl.length - 1 ? ' is-today' : ''}" style="height:${pct}%"></span><span class="dpf-foot">${d && !isNaN(d) ? dayLetter(d) : ''}</span></span>`;
     }).join('')}</div>` : '';
     const open = [];
     const tops = m.topStats.slice(0, 6).map(e => {
@@ -165,31 +168,31 @@
         <section class="dpf-card dpf-id">
           <img class="dpf-av" src="${esc(m.avatarSrc)}" alt="" onerror="this.style.visibility='hidden'">
           <div class="dpf-id-t">
-            <div class="dpf-badges"><span class="dpf-badge">${ico('star')}Nível ${m.rank.level} · ${esc(m.rank.title)}</span>${s.streakDays > 0 ? `<span class="dpf-badge">${ico('flame')}${s.streakDays} ${s.streakDays === 1 ? 'dia seguido' : 'dias seguidos'}</span>` : ''}</div>
+            <div class="dpf-badges"><span class="dpf-badge">${ico('star')}${esc(t('Nível {n} · {titulo}', { n: m.rank.level, titulo: m.rank.title }))}</span>${s.streakDays > 0 ? `<span class="dpf-badge">${ico('flame')}${t({ one: '{n} dia seguido', other: '{n} dias seguidos' }, { n: s.streakDays })}</span>` : ''}</div>
             <h1 class="dpf-name">${esc(m.displayName)}</h1>
             <p class="dpf-sub">${esc(sub)}</p>
-            <div class="dpf-actions"><button type="button" class="dpf-btn" data-dpf="name">${ico('pen')}Editar nome</button><button type="button" class="dpf-btn" data-dpf="avatar">${ico('image')}Trocar avatar</button></div>
+            <div class="dpf-actions"><button type="button" class="dpf-btn" data-dpf="name">${ico('pen')}${t('Editar nome')}</button><button type="button" class="dpf-btn" data-dpf="avatar">${ico('image')}${t('Trocar avatar')}</button></div>
           </div>
         </section>
         ${accountsHtml(data.accounts)}
       </div>
       <section class="dpf-card dpf-kpis">
-        ${kpi('clock', 'Tempo jogado', fmt(s.totalSec || 0), s.last30Sec ? `${fmt(s.last30Sec)} nos últimos 30 dias` : 'Histórico acumulado')}
-        ${kpi('pulse', 'Sessões', num(s.totalSessions), `${num(s.activeDays)} dias ativos`)}
-        ${kpi('pad', 'Plataforma favorita', m.favPlatName, m.favPlat ? `${fmt(m.favPlat.totalSec || 0)} jogados` : 'Baseado em horas jogadas')}
-        ${kpi('star', 'Jogo favorito', m.favGameName, m.favGameHours ? `${m.favGameHours} jogados` : 'Baseado em horas jogadas')}
+        ${kpi('clock', t('Tempo jogado'), fmt(s.totalSec || 0), s.last30Sec ? t('{tempo} nos últimos 30 dias', { tempo: fmt(s.last30Sec) }) : t('Histórico acumulado'))}
+        ${kpi('pulse', t('Sessões'), num(s.totalSessions), t({ one: '{qtd} dia ativo', other: '{qtd} dias ativos' }, { n: s.activeDays, qtd: num(s.activeDays) }))}
+        ${kpi('pad', t('Plataforma favorita'), m.favPlatName, m.favPlat ? t('{tempo} jogados', { tempo: fmt(m.favPlat.totalSec || 0) }) : t('Baseado em horas jogadas'))}
+        ${kpi('star', t('Jogo favorito'), m.favGameName, m.favGameHours ? t('{tempo} jogados', { tempo: m.favGameHours }) : t('Baseado em horas jogadas'))}
       </section>
       <div class="dpf-row3">
-        <button type="button" class="dpf-card dpf-tile" data-dpf-go="achievements"><span class="dpf-tile-h">${ico('trophy')}Conquistas</span><span class="dpf-big">${num(m.achSum.earned)} <span>${m.achSum.earned === 1 ? 'desbloqueada' : 'desbloqueadas'}</span></span><span class="dpf-tiers">${tiers}</span></button>
-        <button type="button" class="dpf-card dpf-tile" data-dpf-go="captures"><span class="dpf-tile-h">${ico('camera')}Capturas</span><span class="dpf-big">${num(capN)} <span>${capN === 1 ? 'registro' : 'registros'}</span></span>${thumbs ? `<span class="dpf-thumbs">${thumbs}</span>` : ''}</button>
-        <button type="button" class="dpf-card dpf-tile" data-dpf-go="activity"><span class="dpf-tile-h">${ico('bars')}Últimos 7 dias</span><span class="dpf-big">${esc(fmt(m.weekTotal || s.last7Sec || 0))}</span>${bars}</button>
-        <div class="dpf-card dpf-tile"><span class="dpf-tile-h">${ico('vault')}Cofre de saves</span><span class="dpf-big">${num(m.vaultCount)} <span>${m.vaultCount === 1 ? 'jogo protegido' : 'jogos protegidos'}</span></span>${m.vaultSnaps ? `<span class="dpf-foot">${num(m.vaultSnaps)} ${m.vaultSnaps === 1 ? 'cópia guardada' : 'cópias guardadas'}</span>` : ''}</div>
+        <button type="button" class="dpf-card dpf-tile" data-dpf-go="achievements"><span class="dpf-tile-h">${ico('trophy')}${t('Conquistas')}</span><span class="dpf-big">${num(m.achSum.earned)} <span>${t({ one: 'desbloqueada', other: 'desbloqueadas' }, { n: m.achSum.earned })}</span></span><span class="dpf-tiers">${tiers}</span></button>
+        <button type="button" class="dpf-card dpf-tile" data-dpf-go="captures"><span class="dpf-tile-h">${ico('camera')}${t('Capturas')}</span><span class="dpf-big">${num(capN)} <span>${t({ one: 'registro', other: 'registros' }, { n: capN })}</span></span>${thumbs ? `<span class="dpf-thumbs">${thumbs}</span>` : ''}</button>
+        <button type="button" class="dpf-card dpf-tile" data-dpf-go="activity"><span class="dpf-tile-h">${ico('bars')}${t('Últimos 7 dias')}</span><span class="dpf-big">${esc(fmt(m.weekTotal || s.last7Sec || 0))}</span>${bars}</button>
+        <div class="dpf-card dpf-tile"><span class="dpf-tile-h">${ico('vault')}${t('Cofre de saves')}</span><span class="dpf-big">${num(m.vaultCount)} <span>${t({ one: 'jogo protegido', other: 'jogos protegidos' }, { n: m.vaultCount })}</span></span>${m.vaultSnaps ? `<span class="dpf-foot">${t({ one: '{qtd} cópia guardada', other: '{qtd} cópias guardadas' }, { n: m.vaultSnaps, qtd: num(m.vaultSnaps) })}</span>` : ''}</div>
       </div>
       <div class="dpf-row4">
-        <section><div class="dpf-h2"><h2>Mais jogados em ${esc(m.curYear)}</h2><button type="button" class="dpf-link" data-dpf-go="activity">Ver atividade</button></div>
-          ${tops ? `<ul class="dpf-tops">${tops}</ul>` : `<p class="dpf-empty">${data.rich ? `Nada jogado em ${esc(m.curYear)} ainda.` : 'Carregando…'}</p>`}</section>
-        <section><div class="dpf-h2"><h2>Últimas sessões</h2><button type="button" class="dpf-link" data-dpf-go="activity">Ver todas</button></div>
-          ${sess ? `<ul class="dpf-card dpf-sesss">${sess}</ul>` : `<p class="dpf-empty">${data.rich ? 'Nenhuma sessão recente. Jogue pelo Orbitals para ver suas sessões aqui.' : 'Carregando…'}</p>`}</section>
+        <section><div class="dpf-h2"><h2>${t('Mais jogados em {ano}', { ano: esc(m.curYear) })}</h2><button type="button" class="dpf-link" data-dpf-go="activity">${t('Ver atividade')}</button></div>
+          ${tops ? `<ul class="dpf-tops">${tops}</ul>` : `<p class="dpf-empty">${data.rich ? t('Nada jogado em {ano} ainda.', { ano: esc(m.curYear) }) : t('Carregando…')}</p>`}</section>
+        <section><div class="dpf-h2"><h2>${t('Últimas sessões')}</h2><button type="button" class="dpf-link" data-dpf-go="activity">${t('Ver todas')}</button></div>
+          ${sess ? `<ul class="dpf-card dpf-sesss">${sess}</ul>` : `<p class="dpf-empty">${data.rich ? t('Nenhuma sessão recente. Jogue pelo Orbitals para ver suas sessões aqui.') : t('Carregando…')}</p>`}</section>
       </div>
     </div>`;
     // capa e sessão abrem a página do jogo; o Voltar dela traz de volta ao Perfil (state.gameFrom)
@@ -233,22 +236,22 @@
     let back = null;
     const done = () => { // foco volta ao gatilho (ou ao mesmo botão, se a página remontou)
       if (back) back._fkClose();
-      const t = trigger && trigger.isConnected ? trigger : document.querySelector(`.dpf [data-dpf="${a}"]`);
-      if (t) t.focus();
+      const el = trigger && trigger.isConnected ? trigger : document.querySelector(`.dpf [data-dpf="${a}"]`);
+      if (el) el.focus();
     };
     if (a === 'name') {
       const cur = P().resolveDisplayName(cfg, ra);
-      back = window.FORK_MODAL.open({ className: 'dpf-modal-back', ariaLabel: 'Editar nome', html: `<form class="dpf-modal" role="document">
-        <h2>Editar nome</h2><label class="dpf-cap" for="dpfName">Nome do perfil</label>
+      back = window.FORK_MODAL.open({ className: 'dpf-modal-back', ariaLabel: t('Editar nome'), html: `<form class="dpf-modal" role="document">
+        <h2>${t('Editar nome')}</h2><label class="dpf-cap" for="dpfName">${t('Nome do perfil')}</label>
         <input id="dpfName" class="dpf-input" maxlength="24" autocomplete="off" value="${esc(cur === 'Seu Perfil' ? '' : cur)}">
         <p class="dpf-err" role="alert"></p>
-        <div class="dpf-modal-a"><button type="button" class="dpf-btn" data-x>Cancelar</button><button type="submit" class="dpf-btn dpf-pri">Salvar nome</button></div></form>` });
+        <div class="dpf-modal-a"><button type="button" class="dpf-btn" data-x>${t('Cancelar')}</button><button type="submit" class="dpf-btn dpf-pri">${t('Salvar nome')}</button></div></form>` });
       const inp = back.querySelector('#dpfName');
       back.querySelector('[data-x]').addEventListener('click', done);
       back.querySelector('form').addEventListener('submit', async e => {
         e.preventDefault();
         const v = inp.value.trim();
-        if (!v) { back.querySelector('.dpf-err').textContent = 'Digite um nome com pelo menos 1 letra.'; inp.focus(); return; }
+        if (!v) { back.querySelector('.dpf-err').textContent = t('Digite um nome com pelo menos 1 letra.'); inp.focus(); return; }
         await save({ profileName: v.slice(0, 24) });
         done();
       });
@@ -257,10 +260,10 @@
     }
     if (a === 'avatar') {
       const cur = P().resolveAvatar(cfg, ra);
-      const grid = P().avatarList().map((src, i) => `<button type="button" class="dpf-av-opt${src === cur ? ' is-cur' : ''}" data-av="${esc(src)}" aria-label="Avatar ${i + 1}"${src === cur ? ' aria-current="true"' : ''}><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('');
-      back = window.FORK_MODAL.open({ className: 'dpf-modal-back', ariaLabel: 'Trocar avatar', html: `<section class="dpf-modal dpf-modal-av" role="document">
-        <h2>Trocar avatar</h2><div class="dpf-av-grid">${grid}</div>
-        <div class="dpf-modal-a"><button type="button" class="dpf-btn" data-x>Cancelar</button></div></section>` });
+      const grid = P().avatarList().map((src, i) => `<button type="button" class="dpf-av-opt${src === cur ? ' is-cur' : ''}" data-av="${esc(src)}" aria-label="${t('Avatar {n}', { n: i + 1 })}"${src === cur ? ' aria-current="true"' : ''}><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('');
+      back = window.FORK_MODAL.open({ className: 'dpf-modal-back', ariaLabel: t('Trocar avatar'), html: `<section class="dpf-modal dpf-modal-av" role="document">
+        <h2>${t('Trocar avatar')}</h2><div class="dpf-av-grid">${grid}</div>
+        <div class="dpf-modal-a"><button type="button" class="dpf-btn" data-x>${t('Cancelar')}</button></div></section>` });
       back.querySelector('[data-x]').addEventListener('click', done);
       back.querySelectorAll('[data-av]').forEach(b => b.addEventListener('click', async () => { await save({ profileAvatar: b.getAttribute('data-av') }); done(); }));
       const first = back.querySelector('.dpf-av-opt.is-cur') || back.querySelector('.dpf-av-opt');

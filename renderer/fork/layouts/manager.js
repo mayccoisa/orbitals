@@ -1,26 +1,27 @@
 'use strict';
-// [FORK] Layout Manager: layouts, prateleira 3D, ferramentas, seletor de layout, modal e navegação por controle/teclado
+// [FORK] Layouts, ferramentas, seletor, modais e navegação por controle e teclado
 
 window.FORK_HUB = (() => {
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
   const LAYOUTS = [
     {
       id: 'recomp-hub',
       badge: 'Desktop',
-      name: 'Menu lateral',
-      desc: 'Menu lateral limpo com Início, Plataformas, Capturas, Atividade, Loja, Notícias e Configurações (com Memory Card integrado).'
+      name: () => t('Menu lateral'),
+      desc: () => t('Menu lateral limpo com Início, Plataformas, Capturas, Atividade, Loja, Notícias e Configurações (com Memory Card integrado).')
     },
     {
       id: 'shelf3d',
       badge: 'Extra',
-      name: 'Prateleira 3D',
-      desc: 'Prateleira 3D de caixas físicas, com Museu e inspeção de manuais.'
+      name: () => t('Prateleira 3D'),
+      desc: () => t('Prateleira 3D de caixas físicas, com Museu e inspeção de manuais.')
     }
   ];
 
   const FOCUSABLE_SEL = 'button:not(:disabled), [data-lid], [data-plat], [data-game], [data-nidx], .rc-card, .fk-loc-card, input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
 
   let activeMode = 'shelf3d';
-  // [FORK] tema: 'padrao' = Orbitals intocado; 'console' = casca e foco do tema Console, sob demanda (fork/theme/)
+  // [FORK] tema: 'padrao' = Orbitals intocado; 'console' = casca Console sob demanda
   const THEMES = ['padrao', 'console'];
   let activeTheme = 'padrao';
   let consoleLoad = null;
@@ -127,7 +128,7 @@ window.FORK_HUB = (() => {
       || !!getTopModal();
   }
 
-  // ---------- Universal Spatial Focus Navigation (for all modals & Recomp Hub) ----------
+  // Foco espacial (modais e Recomp Hub)
 
   function getFocusable(container) {
     if (!container) return [];
@@ -257,7 +258,7 @@ window.FORK_HUB = (() => {
     bridge() && bridge().playSfx && bridge().playSfx('back');
   }
 
-  // Watch modal mount/unmount so ANY modal close (even internal buttons) arms input shields & blurs stale DOM focus
+  // Todo fechamento de modal arma o escudo de input e tira o foco velho
   function installModalIsolation() {
     if (!document.body || installModalIsolation._done) return;
     installModalIsolation._done = true;
@@ -304,7 +305,7 @@ window.FORK_HUB = (() => {
   if (document.body) installModalIsolation();
   else document.addEventListener('DOMContentLoaded', installModalIsolation, { once: true });
 
-  // Strict scroll & pointer isolation: when Guide or any modal is open, nothing leaks to screens underneath
+  // Guia ou modal aberto: rolagem e ponteiro não vazam para a tela de baixo
   document.addEventListener('wheel', e => {
     if (isGuideBlocked()) {
       e.preventDefault();
@@ -356,7 +357,7 @@ window.FORK_HUB = (() => {
     }
   }, true);
 
-  // ---------- Data Refresh & Shared Context ----------
+  // Dados e contexto compartilhado
 
   async function refreshData() {
     const api = forkApi();
@@ -379,7 +380,7 @@ window.FORK_HUB = (() => {
     if (activeMode !== 'shelf3d') renderActive();
   }
 
-  // Sessões gravadas por prateleira (PC = 'pc'); o hub soma por loja (Steam, Epic, GOG…) a partir do total de cada jogo
+  // Sessões por prateleira (PC = 'pc'); o hub soma por loja pelo total de cada jogo
   function withStoreStats(byPlatform, gameStats) {
     const out = { ...byPlatform };
     for (const b of buildSplitPlatforms()) {
@@ -399,7 +400,7 @@ window.FORK_HUB = (() => {
     return out;
   }
 
-  // [perf] Chamado a cada passo do D-pad: a lista fica guardada até as prateleiras mudarem (array, lista ou tamanho)
+  // [perf] Roda a cada passo do D-pad: memoriza até as prateleiras mudarem
   let splitMemo = null;
   function shelvesSignature(raw) {
     const refs = [raw];
@@ -492,7 +493,7 @@ window.FORK_HUB = (() => {
       for (const g of p.games || []) {
         if (!g || g.kind === 'random' || seenIds.has(g.id)) continue;
         seenIds.add(g.id);
-        // Invólucro do original: arte, info e título seguem vivos, então a lista memorizada não mostra capa velha
+        // Invólucro do original: arte e título seguem vivos, sem capa velha na memória
         const w = Object.create(g);
         w._realShelf = realShelf;
         w._platId = p.id;
@@ -505,7 +506,7 @@ window.FORK_HUB = (() => {
       out.unshift({
         id: 'all',
         kind: 'all',
-        name: 'Toda a Biblioteca',
+        name: t('Toda a Biblioteca'),
         games: allGames,
         isVirtualAll: true
       });
@@ -515,7 +516,7 @@ window.FORK_HUB = (() => {
   }
 
   function openTool(toolId, opts = {}) {
-    // [FORK] Tema Console: cada ferramenta do Guia e do menu rápido abre a tela Console dela (28/11/2026)
+    // [FORK] Tema Console: cada ferramenta abre a tela Console dela
     const con = window.FORK_CONSOLE;
     if (con && typeof con.isMounted === 'function' && con.isMounted() && !(opts && opts.gameId)) {
       if (toolId === 'captures' || toolId === 'activity') { con.openProfile(toolId); return; }
@@ -587,7 +588,7 @@ window.FORK_HUB = (() => {
     }
     if (toolId === 'local' || toolId === 'local-scan') {
       if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) {
-        // [FORK] 'local-scan' (the "new games in your folders" notification): opens on the list, already scanned
+        // [FORK] 'local-scan' (aviso de jogos novos): abre na lista já varrida
         window.FORK_LOCAL_LIB.openModal(toolId === 'local-scan' ? 'scan' : ((opts && opts.tab) || 'scan'), { autoScan: toolId === 'local-scan' });
       }
       return;
@@ -669,14 +670,14 @@ window.FORK_HUB = (() => {
       openDetails: (game, shelf) => {
         if (!game) return;
         const realShelf = (game && game._realShelf) || (shelf && shelf._realShelf) || shelf;
-        // Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1, D11): jogo abre como página no menu lateral; da Prateleira 3D volta sem gravar o layout
+        // Modo Desktop (D1, D11): jogo abre como página no menu lateral, sem gravar o layout
         if (activeTheme !== 'console' && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openGame) {
           bridge() && bridge().playSfx && bridge().playSfx('open');
           if (window.FORK_MODAL) window.FORK_MODAL.closeAll();
           loadDesktopGame().then(() => {
             if (activeTheme === 'console') return null; // trocou para o Console durante a carga
             if (activeMode === 'recomp-hub' && hubEl() && hubEl().classList.contains('open')) return window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf);
-            // monta o menu lateral sem gravar o layout e abre o jogo depois do único refreshData do setLayout
+            // abre o jogo depois do único refreshData do setLayout
             return Promise.resolve(setLayout('recomp-hub', false)).then(() => {
               if (activeTheme !== 'console' && activeMode === 'recomp-hub') window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf);
             });
@@ -766,7 +767,7 @@ window.FORK_HUB = (() => {
     return ready;
   }
 
-  // ---------- Side-by-Side Layout Switcher with Live Visual Previews ----------
+  // Seletor de layout com prévia
 
   function previewMarkup(id) {
     if (id === 'platform-hub') {
@@ -779,7 +780,7 @@ window.FORK_HUB = (() => {
           </div>
           <div class="fk-lp-tiles">
             <div class="fk-lp-tile" style="background:linear-gradient(150deg,#111827,#030712)"><span>PS2</span></div>
-            <div class="fk-lp-tile sel" style="background:linear-gradient(150deg,#e60012,#99000c)"><span>NSW</span><em>Iniciar</em></div>
+            <div class="fk-lp-tile sel" style="background:linear-gradient(150deg,#e60012,#99000c)"><span>NSW</span><em>${t('Iniciar')}</em></div>
             <div class="fk-lp-tile" style="background:linear-gradient(150deg,#0066cc,#002b6b)"><span>PS4</span></div>
             <div class="fk-lp-tile" style="background:linear-gradient(150deg,#1e3a8a,#0f172a)"><span>PC</span></div>
           </div>
@@ -841,15 +842,15 @@ window.FORK_HUB = (() => {
     switcherEl._fkClose = closeLayoutSwitcher;
     switcherEl.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
     switcherEl.addEventListener('click', e => { if (e.target === switcherEl) closeLayoutSwitcher(); });
-    // [FORK] a Prateleira 3D não aparece aqui: o 3D fica só na Biblioteca do Console (dono, 01/12/2026)
+    // [FORK] sem Prateleira 3D aqui: o 3D é só da Biblioteca do Console
     switcherEl.innerHTML = `
-      <div class="fk-modal wide" role="dialog" aria-modal="true" aria-label="Escolher Layout">
+      <div class="fk-modal wide" role="dialog" aria-modal="true" aria-label="${t('Escolher Layout')}">
         <div class="fk-modal-head">
           <div>
-            <h2>Escolher Layout Visual</h2>
-            <div style="font-size:12.5px;color:#94a3b8;margin-top:3px">Todas as ferramentas (Toda a Biblioteca, Atividade, Loja, Notícias e Memory Card em Configurações) ficam disponíveis em todos os layouts.</div>
+            <h2>${t('Escolher Layout Visual')}</h2>
+            <div style="font-size:12.5px;color:#94a3b8;margin-top:3px">${t('Todas as ferramentas (Toda a Biblioteca, Atividade, Loja, Notícias e Memory Card em Configurações) ficam disponíveis em todos os layouts.')}</div>
           </div>
-          <button type="button" class="fk-btn" data-sw="close">Fechar (Esc / B)</button>
+          <button type="button" class="fk-btn" data-sw="close">${t('Fechar (Esc / B)')}</button>
         </div>
         <div class="fk-modal-body">
           <div class="fk-layout-grid">
@@ -857,18 +858,18 @@ window.FORK_HUB = (() => {
               <button type="button" class="fk-layout-opt ${l.id === activeMode ? 'active' : ''}" data-lid="${l.id}">
                 <div class="fk-layout-top">
                   <span class="fk-layout-badge">${l.badge}</span>
-                  ${l.id === activeMode ? '<span class="fk-layout-cur">Ativo agora</span>' : ''}
+                  ${l.id === activeMode ? `<span class="fk-layout-cur">${t('Ativo agora')}</span>` : ''}
                 </div>
                 ${previewMarkup(l.id)}
-                <b>${l.name}</b>
-                <p>${l.desc}</p>
+                <b>${l.name()}</b>
+                <p>${l.desc()}</p>
               </button>
             `).join('')}
           </div>
           <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:12px;color:#94a3b8;padding-top:4px">
-            <span><span class="fk-hint-k">← →</span>Escolher layout</span>
-            <span><span class="fk-hint-k">Enter / A</span>Aplicar</span>
-            <span><span class="fk-hint-k">Esc / B</span>Fechar</span>
+            <span><span class="fk-hint-k">← →</span>${t('Escolher layout')}</span>
+            <span><span class="fk-hint-k">Enter / A</span>${t('Aplicar')}</span>
+            <span><span class="fk-hint-k">Esc / B</span>${t('Fechar')}</span>
           </div>
         </div>
       </div>
@@ -919,7 +920,7 @@ window.FORK_HUB = (() => {
     }
   }
 
-  // ---------- Keyboard Routing (Strict Top-Modal & Active-Screen Isolation) ----------
+  // Teclado: modal do topo, depois a tela ativa
 
   function key(e) {
     touchUiBusy();
@@ -1041,7 +1042,7 @@ window.FORK_HUB = (() => {
     return true;
   }
 
-  // ---------- Gamepad Routing (Universal Modal Nav + Active Layout Isolation) ----------
+  // Controle: modal do topo, depois o layout ativo
 
   let startSelectHeldSince = 0; // [FORK] Start (9) + Select (8) segurando por 3s abre o Guia (ROG Ally)
 
@@ -1050,7 +1051,7 @@ window.FORK_HUB = (() => {
     const ax = gp.axes || [];
     const cooling = t < padCooldownUntil || t < modalKeyShieldUntil;
 
-    // Grava todos os botões já: retorno cedo nunca deixa borda velha. Botão segurado de uma tela anterior só conta após soltar, menos o controle recém-ligado (D2: Chromium só o expõe no 1º aperto)
+    // Grava os botões já (sem borda velha). Segurado de outra tela só conta após soltar, menos pad recém-ligado (D2: Chromium só o expõe no 1º aperto)
     const pKey = padKeyOf(gp);
     const freshPad = !seenPads.has(pKey);
     if (freshPad) seenPads.add(pKey);
@@ -1064,7 +1065,7 @@ window.FORK_HUB = (() => {
     for (let i = 0; i < gp.buttons.length; i++) {
       const pressed = B(i);
       if (pressed) anyInput = true;
-      // Menu/Guide buttons (8, 9, 16) can pulse on XInput/Steam connect: keep them guarded on freshPad too
+      // 8, 9 e 16 pulsam ao conectar (XInput/Steam): guarda também no freshPad
       const guardMenu = wakeFirstPress && (i === 8 || i === 9 || i === 16);
       wasDown[i] = (stale || guardMenu) ? pressed : !!padState.btns[i];
       padState.btns[i] = pressed;
@@ -1227,7 +1228,7 @@ window.FORK_HUB = (() => {
     if (initialTheme === 'console') setTheme('console', false);
   }
 
-  // ---------- [FORK] Tema Console: carga sob demanda e tradução de input em ações ----------
+  // [FORK] Tema Console: carga sob demanda e input em ações
 
   const CONSOLE_CSS = [
     'fork/theme/console.css',
@@ -1310,7 +1311,7 @@ window.FORK_HUB = (() => {
     return consoleLoad;
   }
 
-  // [FORK] Modo Desktop: página do jogo (PAGINA-JOGO-DESKTOP-PLAN), carregada na primeira vez que um jogo abre.
+  // [FORK] Página do jogo do Desktop, carregada no primeiro jogo aberto
   let desktopGameLoad = null;
   function loadDesktopGame() {
     if (window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME_RULES && window.FORK_ACHIEVEMENT_RULES && window.FORK_DESKTOP_GAME_TABS && window.FORK_DESKTOP_GAME_MENU) return Promise.resolve();
@@ -1447,7 +1448,7 @@ window.FORK_HUB = (() => {
     const B = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
     const ax = gp.axes || [];
     if (cooling) { consoleHeld.dir = ''; return; }
-    // Capas 3D: o analógico direito gira a caixa da frente enquanto está inclinado (só ela; a fileira não se mexe)
+    // Capas 3D: analógico direito gira só a caixa da frente
     if (Math.abs(ax[2] || 0) > 0.3 && window.FORK_LIB3D && window.FORK_LIB3D.spin) window.FORK_LIB3D.spin(ax[2] * 6);
     for (const [i, act] of CONSOLE_BTNS) {
       if (B(i) && !wasDown[i]) {
@@ -1469,7 +1470,7 @@ window.FORK_HUB = (() => {
     return !(c && c.ui && c.ui.lib3d === false);
   }
 
-  // [FORK] Fechar no Modo Console: pergunta se quer ir para o Modo Desktop ou encerrar o Orbitals por completo
+  // [FORK] Fechar no Console: ir para o Desktop ou encerrar
   function confirmQuit() {
     if (!window.FORK_MODAL) {
       if (window.boxshelf && window.boxshelf.quit) window.boxshelf.quit('Fechar Orbitals');
@@ -1498,7 +1499,7 @@ window.FORK_HUB = (() => {
     return back;
   }
 
-  // Modo Desktop pelo Guia (dono, 01/12/2026): confirma, sai da tela cheia e devolve a Área de Trabalho (fork:mode:window)
+  // Desktop pelo Guia: confirma e sai da tela cheia (fork:mode:window)
   function confirmDesktop() {
     if (!window.FORK_MODAL) return setTheme('padrao');
     const back = window.FORK_MODAL.open({
@@ -1597,7 +1598,7 @@ window.FORK_HUB = (() => {
       const durText = (req.meta && req.meta.durationText) || (sec > 0 && sec < 60 ? '< 1m' : (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`));
       data = {
         gameId: req.gameId || '',
-        title: req.title || 'Jogo',
+        title: req.title || t('Jogo'),
         platformLabel: (req.meta && req.meta.platformLabel) || '',
         startedAt: Number(req.startedAt) || 0,
         endedAt: Number(req.endedAt) || 0,
@@ -1621,7 +1622,7 @@ window.FORK_HUB = (() => {
     return false;
   }
 
-  // [FORK] Onboarding: loads its screen only when there is one to show; true = it took the screen
+  // [FORK] Onboarding: carrega só se houver o que mostrar; true = tomou a tela
   let onbLoad = null;
   async function startOnboarding() {
     const f = forkApi(), st = f && f.onboardingStatus ? await f.onboardingStatus() : null;

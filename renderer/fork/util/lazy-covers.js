@@ -1,16 +1,5 @@
 'use strict';
-// [FORK] Box art for big game grids without freezing the screen.
-//
-// The upstream's getCoverUrl draws a placeholder box on a canvas (toDataURL) for every game that has no cover yet,
-// synchronously, and keeps only 240 of them. A grid of a few hundred covers-less games took seconds to build, and every
-// search rebuilt them all. Grids here use only art the game already has (realArtOf) and mark the rest with a fallback
-// carrying data-gen; watch() then draws the placeholder for those cards as they come on screen, a few per frame.
-//
-//   FORK_LAZY_COVERS.realArtOf(game)            -> image URL the game already has, or ''
-//   FORK_LAZY_COVERS.fallbackHtml(title)        -> the fallback <div> to put where the <img> would be
-//   const w = FORK_LAZY_COVERS.watch(container, el => gameFor(el), getCoverUrl);   // after filling the grid
-//   w.stop();                                   // before replacing the grid or unmounting
-//   FORK_LAZY_COVERS.norm(text)                 -> lower case without accents, cached ("Pokémon" -> "pokemon")
+// [FORK] capa provisória (canvas, cara) só quando o card aparece: watch(); realArtOf/fallbackHtml/norm.
 window.FORK_LAZY_COVERS = (() => {
   const esc = window.FORK_ESC;
   let iconMap = Object.create(null);
@@ -36,7 +25,7 @@ window.FORK_LAZY_COVERS = (() => {
   function realArtOf(g) {
     if (!g) return '';
     const a = g.art || {}, inf = g.info || {};
-    return (a.madeFromIcon ? '' : a.front) || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || ''; // [FORK] ícone do .exe nunca é capa (CONSOLE-AJUSTES 4)
+    return (a.madeFromIcon ? '' : a.front) || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || ''; // .exe não é capa
   }
 
   function fallbackHtml(title, game) {

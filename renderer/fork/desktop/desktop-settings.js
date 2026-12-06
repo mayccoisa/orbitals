@@ -7,7 +7,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
   const esc = window.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
   const bridge = () => window.BS_FORK_BRIDGE || null;
-  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k).replace(/\{(\w+)\}/g, (m, x) => p && p[x] != null ? p[x] : m); // [FORK] idioma: util/i18n.js
 
   const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICONS = {
@@ -28,16 +28,16 @@ window.FORK_DESKTOP_SETTINGS = (() => {
 
   const SECTIONS = [
     { id: 'general', label: t('Geral'), icon: ICONS.general },
-    { id: 'library', label: 'Biblioteca', icon: ICONS.folders },
-    { id: 'achievements', label: 'Conquistas', icon: ICONS.trophy },
-    { id: 'profiles', label: 'Perfis e conta', icon: ICONS.accounts },
-    { id: 'appearance', label: 'Aparência e som', icon: ICONS.appearance },
-    { id: 'pad', label: 'Controle', icon: ICONS.pad },
-    { id: 'ingame', label: 'Enquanto joga', icon: ICONS.ingame },
-    { id: 'saves', label: 'Saves e capturas', icon: ICONS.saves },
-    { id: 'updates', label: 'Atualizações e downloads', icon: ICONS.updates },
-    { id: 'changelog', label: 'Registro de alterações', icon: ICONS.changelog, divider: true },
-    { id: 'about', label: 'Sobre', icon: ICONS.about }
+    { id: 'library', label: t('Biblioteca'), icon: ICONS.folders },
+    { id: 'achievements', label: t('Conquistas'), icon: ICONS.trophy },
+    { id: 'profiles', label: t('Perfis e conta'), icon: ICONS.accounts },
+    { id: 'appearance', label: t('Aparência e som'), icon: ICONS.appearance },
+    { id: 'pad', label: t('Controle'), icon: ICONS.pad },
+    { id: 'ingame', label: t('Enquanto joga'), icon: ICONS.ingame },
+    { id: 'saves', label: t('Saves e capturas'), icon: ICONS.saves },
+    { id: 'updates', label: t('Atualizações e downloads'), icon: ICONS.updates },
+    { id: 'changelog', label: t('Registro de alterações'), icon: ICONS.changelog, divider: true },
+    { id: 'about', label: t('Sobre'), icon: ICONS.about }
   ];
 
   let hostEl = null;
@@ -65,7 +65,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
     const d = iso ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])) : new Date(s);
     if (Number.isNaN(d.getTime())) return s;
-    return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString(window.FORK_I18N && window.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   function fmtNote(raw) {
@@ -206,25 +206,25 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       <div class="fkds-sec">
         <div class="fkds-sec-head">
           <div>
-            <h2>Atualizações do Orbitals Game</h2>
-            <p class="fkds-sec-desc">Receba correções e novos recursos com backup automático das suas configurações.</p>
+            <h2>${t('Atualizações do Orbitals Game')}</h2>
+            <p class="fkds-sec-desc">${t('Receba correções e novos recursos com backup automático das suas configurações.')}</p>
           </div>
-          <button type="button" class="fkds-btn ${hasUpd ? 'primary' : ''}" data-ds-act="checkUpdates">${hasUpd ? `Atualizar para v${esc(u.latestVersion)}` : 'Procurar atualizações'}</button>
+          <button type="button" class="fkds-btn ${hasUpd ? 'primary' : ''}" data-ds-act="checkUpdates">${hasUpd ? t('Atualizar para v{v}', { v: esc(u.latestVersion) }) : t('Procurar atualizações')}</button>
         </div>
         <div class="fkds-card">
           <div class="fkds-row">
             <div class="fkds-row-main">
-              <div class="fkds-row-title">Versão atual <span class="fkds-pill installed">v${esc(curVer)}</span></div>
-              <div class="fkds-row-sub">${hasUpd ? `Nova versão v${esc(u.latestVersion)} disponível para instalação.` : 'Você está usando a versão mais recente verificada.'}</div>
+              <div class="fkds-row-title">${t('Versão atual')} <span class="fkds-pill installed">v${esc(curVer)}</span></div>
+              <div class="fkds-row-sub">${hasUpd ? t('Nova versão v{v} disponível para instalação.', { v: esc(u.latestVersion) }) : t('Você está usando a versão mais recente verificada.')}</div>
             </div>
           </div>
           <div class="fkds-row">
             <div class="fkds-row-main">
-              <div class="fkds-row-title">Verificar atualizações ao abrir o Orbitals</div>
-              <div class="fkds-row-sub">Consulta novas releases em segundo plano logo após carregar sua biblioteca.</div>
+              <div class="fkds-row-title">${t('Verificar atualizações ao abrir o Orbitals')}</div>
+              <div class="fkds-row-sub">${t('Consulta novas releases em segundo plano logo após carregar sua biblioteca.')}</div>
             </div>
             <div class="fkds-row-acts">
-              ${swHtml('checkOnStartup', uCfg.checkOnStartup !== false, 'Verificar atualizações ao abrir')}
+              ${swHtml('checkOnStartup', uCfg.checkOnStartup !== false, t('Verificar atualizações ao abrir'))}
             </div>
           </div>
         </div>
@@ -233,19 +233,19 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       <div class="fkds-sec">
         <div class="fkds-sec-head">
           <div>
-            <h2>Downloads da Steam</h2>
-            <p class="fkds-sec-desc">Acompanhe atualizações pendentes, fila de downloads e sincronize novos jogos da sua conta Steam.</p>
+            <h2>${t('Downloads da Steam')}</h2>
+            <p class="fkds-sec-desc">${t('Acompanhe atualizações pendentes, fila de downloads e sincronize novos jogos da sua conta Steam.')}</p>
           </div>
         </div>
         <div class="fkds-card">
           <div class="fkds-row">
             <div class="fkds-row-main">
-              <div class="fkds-row-title">Gerenciador de Downloads Steam</div>
-              <div class="fkds-row-sub">Veja a fila em tempo real, atualize manifests e sincronize sua biblioteca Steam.</div>
+              <div class="fkds-row-title">${t('Gerenciador de Downloads Steam')}</div>
+              <div class="fkds-row-sub">${t('Veja a fila em tempo real, atualize manifests e sincronize sua biblioteca Steam.')}</div>
             </div>
             <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="refreshSteam" data-cfg="steam.downloads.refresh">Atualizar jogos</button>
-              <button type="button" class="fkds-btn" data-ds-act="openSteamDownloads" data-cfg="steam.downloads.open">Abrir Downloads</button>
+              <button type="button" class="fkds-btn" data-ds-act="refreshSteam" data-cfg="steam.downloads.refresh">${t('Atualizar jogos')}</button>
+              <button type="button" class="fkds-btn" data-ds-act="openSteamDownloads" data-cfg="steam.downloads.open">${t('Abrir Downloads')}</button>
             </div>
           </div>
         </div>
@@ -258,18 +258,18 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       <div class="fkds-sec">
         <div class="fkds-sec-head">
           <div>
-            <h2>Enquanto joga</h2>
-            <p class="fkds-sec-desc">O Guia que abre por cima do jogo. Capturas ficam em Saves e capturas.</p>
+            <h2>${t('Enquanto joga')}</h2>
+            <p class="fkds-sec-desc">${t('O Guia que abre por cima do jogo. Capturas ficam em Saves e capturas.')}</p>
           </div>
         </div>
         <div class="fkds-card">
           <div class="fkds-row">
             <div class="fkds-row-main">
-              <div class="fkds-row-title">Guia Rápido (Home / G)</div>
-              <div class="fkds-row-sub">Overlay por cima do jogo com pausar, música, capturas, volume e sair com segurança.</div>
+              <div class="fkds-row-title">${t('Guia Rápido (Home / G)')}</div>
+              <div class="fkds-row-sub">${t('Overlay por cima do jogo com pausar, música, capturas, volume e sair com segurança.')}</div>
             </div>
             <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="openGuide">Testar Guia</button>
+              <button type="button" class="fkds-btn" data-ds-act="openGuide">${t('Testar Guia')}</button>
             </div>
           </div>
         </div>
@@ -288,10 +288,10 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       <div class="fkds-sec">
         <div class="fkds-sec-head">
           <div>
-            <h2>Registro de alterações</h2>
-            <p class="fkds-sec-desc">Cada versão do Orbitals Game e o que mudou nela.</p>
+            <h2>${t('Registro de alterações')}</h2>
+            <p class="fkds-sec-desc">${t('Cada versão do Orbitals Game e o que mudou nela.')}</p>
           </div>
-          <button type="button" class="fkds-btn" data-ds-act="checkUpdates">Procurar atualizações</button>
+          <button type="button" class="fkds-btn" data-ds-act="checkUpdates">${t('Procurar atualizações')}</button>
         </div>
         <div class="fkds-card">
           ${shown.length ? shown.map(e => {
@@ -304,8 +304,8 @@ window.FORK_DESKTOP_SETTINGS = (() => {
                   <span class="fkds-cl-left">
                     ${(isLatest || isInstalled) ? `
                       <span class="fkds-cl-badges">
-                        ${isLatest ? '<span class="fkds-pill latest">Última versão</span>' : ''}
-                        ${isInstalled ? '<span class="fkds-pill installed">Instalado</span>' : ''}
+                        ${isLatest ? `<span class="fkds-pill latest">${t('Última versão')}</span>` : ''}
+                        ${isInstalled ? `<span class="fkds-pill installed">${t('Instalado')}</span>` : ''}
                       </span>
                     ` : ''}
                     <span class="fkds-cl-ver">Orbitals Game v${esc(e.version)}</span>
@@ -330,14 +330,14 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           }).join('') : `
             <div class="fkds-row">
               <div class="fkds-row-main">
-                <div class="fkds-row-title">Carregando histórico de versões…</div>
+                <div class="fkds-row-title">${t('Carregando histórico de versões…')}</div>
               </div>
             </div>
           `}
         </div>
         ${entries.length > changelogLimit ? `
           <div class="fkds-cl-more-wrap">
-            <button type="button" class="fkds-btn" data-ds-act="moreChangelog">Mostrar mais</button>
+            <button type="button" class="fkds-btn" data-ds-act="moreChangelog">${t('Mostrar mais')}</button>
           </div>
         ` : ''}
       </div>
@@ -350,18 +350,18 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       <div class="fkds-sec">
         <div class="fkds-sec-head">
           <div>
-            <h2>Sobre o Orbitals Game</h2>
-            <p class="fkds-sec-desc">Central unificada para jogos de PC, emuladores, conquistas, capturas e saves.</p>
+            <h2>${t('Sobre o Orbitals Game')}</h2>
+            <p class="fkds-sec-desc">${t('Central unificada para jogos de PC, emuladores, conquistas, capturas e saves.')}</p>
           </div>
         </div>
         <div class="fkds-card">
           <div class="fkds-row">
             <div class="fkds-row-main">
               <div class="fkds-row-title">Orbitals Game <span class="fkds-pill installed">v${esc(curVer)}</span></div>
-              <div class="fkds-row-sub">Interface Desktop e Modo Console com foco nativo para controle.</div>
+              <div class="fkds-row-sub">${t('Interface Desktop e Modo Console com foco nativo para controle.')}</div>
             </div>
             <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="checkUpdates">Verificar atualização</button>
+              <button type="button" class="fkds-btn" data-ds-act="checkUpdates">${t('Verificar atualização')}</button>
             </div>
           </div>
         </div>
@@ -371,7 +371,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
 
   function renderPane() {
     if (nat() && nat().has(activeSec)) return nat().render(activeSec, Object.assign({}, snap, { lojas: ctx }));
-    if (!['general', 'updates', 'ingame', 'changelog', 'about'].includes(activeSec)) return '<div class="fkds-sec"><p class="fkds-sec-desc">Carregando…</p></div>';
+    if (!['general', 'updates', 'ingame', 'changelog', 'about'].includes(activeSec)) return `<div class="fkds-sec"><p class="fkds-sec-desc">${t('Carregando…')}</p></div>`;
     switch (activeSec) {
       case 'general': return renderGeneral() + renderAdvancedLink();
       case 'updates': return renderUpdates();
@@ -388,7 +388,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       <div class="fkds-wrap">
         <h1 class="fkds-page-title">${t('Configurações')}</h1>
         <div class="fkds-grid">
-          <nav class="fkds-nav" aria-label="Categorias de configurações">
+          <nav class="fkds-nav" aria-label="${t('Categorias de configurações')}">
             ${SECTIONS.map(s => (s.divider ? '<div class="fkds-nav-sep" role="separator"></div>' : '') + `
               <button type="button" class="fkds-nav-btn${activeSec === s.id ? ' active' : ''}" data-ds-sec="${s.id}">
                 ${s.icon}
@@ -468,7 +468,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
         if (!f || !f.localRemoveFolder) return;
         const r = await f.localRemoveFolder(b.dataset.dsRmFolder);
         if (r && r.state) snap.local = r.state;
-        statusMsg = 'Pasta removida do monitoramento.';
+        statusMsg = t('Pasta removida do monitoramento.');
         render();
       });
     });
@@ -483,26 +483,26 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           if (id === 'consoleBoot' && f.consoleBootSaveConfig) {
             const r = await f.consoleBootSaveConfig({ shellBootEnabled: next });
             if (r) snap.consoleBoot = r;
-            statusMsg = next ? 'Iniciar como console ativado.' : 'Iniciar como console desativado.';
+            statusMsg = next ? t('Iniciar como console ativado.') : t('Iniciar como console desativado.');
           } else if (id === 'tagDrive' && f.localSetConfig) {
             const r = await f.localSetConfig({ tagDriveAsFeature: next });
             if (r && r.state) snap.local = r.state;
-            statusMsg = 'Preferência de marcação de HD salva.';
+            statusMsg = t('Preferência de marcação de HD salva.');
           } else if (id === 'checkOnStartup' && f.updaterSaveConfig) {
             const r = await f.updaterSaveConfig({ checkOnStartup: next });
             if (snap.updater && r && r.config) snap.updater.config = r.config;
-            statusMsg = 'Preferência de verificação automática salva.';
+            statusMsg = t('Preferência de verificação automática salva.');
           } else if (id === 'organizeOnStartup' && f.capturesSaveConfig) {
             const r = await f.capturesSaveConfig({ organizeOnStartup: next });
             if (r) snap.captures = r;
-            statusMsg = 'Preferência de capturas salva.';
+            statusMsg = t('Preferência de capturas salva.');
           } else if (id === 'discordEnabled' && f.discordSetConfig) {
             const r = await f.discordSetConfig({ enabled: next });
             if (r) snap.discord = r;
-            statusMsg = 'Configuração do Discord salva.';
+            statusMsg = t('Configuração do Discord salva.');
           }
         } catch (e) {
-          statusMsg = (e && e.message) || 'Não foi possível salvar a alteração.';
+          statusMsg = (e && e.message) || t('Não foi possível salvar a alteração.');
         } finally {
           render();
         }
@@ -543,7 +543,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           const r = await f.localAddFolder();
           if (r && r.ok && r.state) {
             snap.local = r.state;
-            statusMsg = 'Pasta adicionada ao monitoramento.';
+            statusMsg = t('Pasta adicionada ao monitoramento.');
           } else if (r && r.error) {
             statusMsg = r.error;
           }
@@ -552,7 +552,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           const r = await f.localPickAndAddExe();
           if (r && r.ok) {
             if (r.state) snap.local = r.state;
-            statusMsg = r.alreadyExists ? `"${r.game.title}" já estava na biblioteca.` : `"${r.game.title}" adicionado a Jogos Locais!`;
+            statusMsg = r.alreadyExists ? t('"{titulo}" já estava na biblioteca.', { titulo: r.game.title }) : t('"{titulo}" adicionado a Jogos Locais!', { titulo: r.game.title });
             if (bridge() && bridge().rescanLibrary) bridge().rescanLibrary().catch(() => {});
           } else if (r && r.error) {
             statusMsg = r.error;
@@ -567,12 +567,12 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           }
         } else if (act === 'refreshSteam') {
           b.disabled = true;
-          b.textContent = 'Atualizando…';
+          b.textContent = t('Atualizando…');
           try {
             if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
               await window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
             }
-            statusMsg = 'Biblioteca Steam atualizada.';
+            statusMsg = t('Biblioteca Steam atualizada.');
           } finally {
             render();
           }

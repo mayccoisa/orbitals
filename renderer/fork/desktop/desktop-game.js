@@ -13,6 +13,8 @@
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const fmtDur = s => (root.FORK_ACTIVITY && root.FORK_ACTIVITY.fmtDuration ? root.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((Number(s) || 0) / 60)}m`);
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k;
+  const loc = () => root.FORK_I18N && root.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR';
 
   const I = (d, extra = '') => `<svg class="fkd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
   const ICONS = {
@@ -42,7 +44,7 @@
     manual: I('<path d="M12 6c-2.2-1.5-5.2-2-8.5-1.4v14c3.3-.6 6.3-.1 8.5 1.4 2.2-1.5 5.2-2 8.5-1.4v-14C17.2 4 14.2 4.5 12 6z"/><path d="M12 6v14"/>')
   };
   const STRIP_ICON = { time: 'time', last: 'last', ach: 'ach', disk: 'disk' };
-  const SOURCE_LABEL = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft Connect', ea: 'EA App', xbox: 'Xbox', battlenet: 'Battle.net', local: 'Jogo local' };
+  const SOURCE_LABEL = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft Connect', ea: 'EA App', xbox: 'Xbox', battlenet: 'Battle.net', get local() { return t('Jogo local'); } };
 
   let st = null;
 
@@ -60,7 +62,7 @@
   function platformLabel(game, shelf, ctx) {
     const meta = (ctx && ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
     const m = shelf && meta[shelf.id];
-    const base = (m && m.name) || (shelf && shelf.name) || 'Biblioteca';
+    const base = (m && m.name) || (shelf && shelf.name) || t('Biblioteca');
     const src = String(game.source || '').toLowerCase();
     if (game.kind === 'steam' && SOURCE_LABEL[src || 'steam'] && !base.toLowerCase().includes((SOURCE_LABEL[src || 'steam']).toLowerCase())) return `${base} · ${SOURCE_LABEL[src || 'steam']}`;
     return base;
@@ -85,11 +87,11 @@
   function sessionsHtml() {
     const list = recentSessions();
     if (!list.length) return '';
-    const when = ms => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const when = ms => new Date(ms).toLocaleString(loc(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     return `<div class="fkd-sess">
-      <h3>Sessões recentes</h3>
+      <h3>${t('Sessões recentes')}</h3>
       <div class="fkd-sess-list">${list.map((x, i) => `
-        <button type="button" class="fkd-sess-item" data-dsess="${i}" title="Ver resumo da sessão">
+        <button type="button" class="fkd-sess-item" data-dsess="${i}" title="${t('Ver resumo da sessão')}">
           <span>${esc(when(x.startedAt || x.endedAt))}${x.deviceName ? ` · ${esc(x.deviceName)}` : ''}</span><b>${esc(fmtDur(x.durationSec))}</b>
         </button>`).join('')}</div>
     </div>`;
@@ -109,21 +111,21 @@
   }
 
   function timeCardHtml(act, stats) {
-    const fmtDay = ms => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    const fmtDay = ms => new Date(ms).toLocaleDateString(loc(), { day: '2-digit', month: '2-digit' });
     const rows = [
-      ['time', 'Tempo total', act.totalSec > 0 ? fmtDur(act.totalSec) : '—'],
-      ['week', 'Esta semana', stats.weekSec > 0 ? fmtDur(stats.weekSec) : '—'],
-      ['week', 'Este mês', stats.monthSec > 0 ? fmtDur(stats.monthSec) : '—'],
-      ['sessions', 'Sessões', act.sessions > 0 ? String(act.sessions) : '—'],
-      ['longest', 'Mais longa', act.longestSec > 0 ? fmtDur(act.longestSec) : '—']
+      ['time', t('Tempo total'), act.totalSec > 0 ? fmtDur(act.totalSec) : '—'],
+      ['week', t('Esta semana'), stats.weekSec > 0 ? fmtDur(stats.weekSec) : '—'],
+      ['week', t('Este mês'), stats.monthSec > 0 ? fmtDur(stats.monthSec) : '—'],
+      ['sessions', t('Sessões'), act.sessions > 0 ? String(act.sessions) : '—'],
+      ['longest', t('Mais longa'), act.longestSec > 0 ? fmtDur(act.longestSec) : '—']
     ];
     return `
-      <section class="fkd-card fkd-time" aria-label="Seu tempo de jogo">
-        <header class="fkd-card-head"><h2>Seu tempo de jogo</h2><span>Últimos 14 dias</span></header>
+      <section class="fkd-card fkd-time" aria-label="${t('Seu tempo de jogo')}">
+        <header class="fkd-card-head"><h2>${t('Seu tempo de jogo')}</h2><span>${t('Últimos 14 dias')}</span></header>
         <div class="fkd-time-body">
-          <div class="fkd-bars" role="img" aria-label="Tempo jogado por dia nos últimos 14 dias">
+          <div class="fkd-bars" role="img" aria-label="${t('Tempo jogado por dia nos últimos 14 dias')}">
             ${stats.days.map(d => `
-              <div class="fkd-bar ${d.isToday ? 'today' : ''}" title="${esc(fmtDay(d.dayMs))}: ${esc(d.sec > 0 ? fmtDur(d.sec) : 'não jogou')}">
+              <div class="fkd-bar ${d.isToday ? 'today' : ''}" title="${esc(fmtDay(d.dayMs))}: ${esc(d.sec > 0 ? fmtDur(d.sec) : t('não jogou'))}">
                 <div class="fkd-bar-track"><i style="height:${d.pct}%"></i></div>
                 <span>${esc(d.label)}</span>
               </div>`).join('')}
@@ -140,19 +142,19 @@
     const okCount = checks.filter(c => c.ok).length;
     return `
       <aside class="fkd-side">
-        <section class="fkd-card" aria-label="Sua cópia">
-          <header class="fkd-card-head"><h2>Sua cópia</h2><span class="fkd-count">${okCount} de ${checks.length}</span></header>
+        <section class="fkd-card" aria-label="${t('Sua cópia')}">
+          <header class="fkd-card-head"><h2>${t('Sua cópia')}</h2><span class="fkd-count">${t('{n} de {total}', { n: okCount, total: checks.length })}</span></header>
           <ul class="fkd-checks">
             ${checks.map(c => `
               <li class="${c.ok ? 'ok' : 'miss'}">
                 <div><b>${esc(c.label)}</b><small>${esc(c.sub)}</small></div>
-                <span class="fkd-check">${c.ok ? 'Tenho' : c.pending ? 'Verificando' : 'Falta'}</span>
+                <span class="fkd-check">${c.ok ? t('Tenho') : c.pending ? t('Verificando') : t('Falta')}</span>
               </li>`).join('')}
           </ul>
         </section>
         ${facts.length ? `
-          <section class="fkd-card" aria-label="Ficha técnica">
-            <header class="fkd-card-head"><h2>Ficha técnica</h2></header>
+          <section class="fkd-card" aria-label="${t('Ficha técnica')}">
+            <header class="fkd-card-head"><h2>${t('Ficha técnica')}</h2></header>
             <dl class="fkd-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
           </section>` : ''}
       </aside>`;
@@ -188,58 +190,58 @@
     return `<div class="fkd-empty"><span class="fkd-empty-ico">${ICONS[icon] || ''}</span><b>${esc(title)}</b><p>${esc(text)}</p></div>`;
   }
 
-  const ACH_FILTERS = [['all', 'Todas'], ['unlocked', 'Desbloqueadas'], ['locked', 'Bloqueadas']];
-  const ACH_SORTS = [['default', 'Recentes'], ['rarity', 'Raridade'], ['name', 'Nome']];
+  const ACH_FILTERS = () => [['all', t('Todas')], ['unlocked', t('Desbloqueadas')], ['locked', t('Bloqueadas')]];
+  const ACH_SORTS = () => [['default', t('Recentes')], ['rarity', t('Raridade')], ['name', t('Nome')]];
 
-  const fmtDay = ms => new Date(ms).toLocaleDateString('pt-BR');
+  const fmtDay = ms => new Date(ms).toLocaleDateString(loc());
   function achRowHtml(a) {
     const ar = AR();
-    const t = ar.tierOf(a);
+    const tier = ar.tierOf(a);
     return `<li class="fkd-ach ${a.unlocked ? 'on' : 'off'}">
           <span class="fkd-ach-ico">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : (a.unlocked ? ICONS.ach : ICONS.lock)}</span>
-          <div class="fkd-ach-txt"><b>${esc(a.name || 'Conquista')}</b><small>${esc(a.description || '')}</small></div>
-          <div class="fkd-ach-meta"><span class="fkd-tier t-${t}">${esc(ar.TIER_LABEL[t])}${a.rarity != null && Number.isFinite(Number(a.rarity)) ? ` · ${Number(a.rarity).toLocaleString('pt-BR')}%` : ''}</span>
-          <small>${a.unlocked ? esc(a.unlockedAt ? fmtDay(a.unlockedAt) : 'Desbloqueada') : 'Bloqueada'}</small></div>
+          <div class="fkd-ach-txt"><b>${esc(a.name || t('Conquista'))}</b><small>${esc(a.description || '')}</small></div>
+          <div class="fkd-ach-meta"><span class="fkd-tier t-${tier}">${esc(ar.TIER_LABEL[tier])}${a.rarity != null && Number.isFinite(Number(a.rarity)) ? ` · ${Number(a.rarity).toLocaleString(loc())}%` : ''}</span>
+          <small>${a.unlocked ? esc(a.unlockedAt ? fmtDay(a.unlockedAt) : t('Desbloqueada')) : t('Bloqueada')}</small></div>
         </li>`;
   }
   function achCountText(L) {
     const count = L.count || L.items.length;
-    if (L.loading && !L.items.length) return 'Carregando…';
-    return L.items.length >= count ? `${count} ${count === 1 ? 'conquista' : 'conquistas'}` : `Mostrando ${L.items.length} de ${count}`;
+    if (L.loading && !L.items.length) return t('Carregando…');
+    return L.items.length >= count ? t({ one: '1 conquista', other: '{n} conquistas' }, { n: count }) : t('Mostrando {n} de {total}', { n: L.items.length, total: count });
   }
   // "Mostrar mais" fica no DOM durante a carga (aria-busy, não disabled) para o foco do controle não cair
-  const moreBtnHtml = (dg, loading) => `<div class="fkd-more-row"><button type="button" class="fkd-btn" data-dg="${dg}" aria-busy="${loading}">${loading ? 'Carregando…' : 'Mostrar mais'}</button></div>`;
+  const moreBtnHtml = (dg, loading) => `<div class="fkd-more-row"><button type="button" class="fkd-btn" data-dg="${dg}" aria-busy="${loading}">${loading ? t('Carregando…') : t('Mostrar mais')}</button></div>`;
 
   function achievementsHtml() {
     const ar = AR();
     const d = st.achData;
-    if (d === null) return `<div class="fkd-card">${emptyHtml('ach', 'Carregando conquistas', 'Consultando as fontes conectadas.')}</div>`;
-    if (!d || !Number(d.total) || !ar) return `<div class="fkd-card">${emptyHtml('ach', 'Sem conquistas', 'Este jogo não tem conquistas nas fontes conectadas.')}</div>`;
+    if (d === null) return `<div class="fkd-card">${emptyHtml('ach', t('Carregando conquistas'), t('Consultando as fontes conectadas.'))}</div>`;
+    if (!d || !Number(d.total) || !ar) return `<div class="fkd-card">${emptyHtml('ach', t('Sem conquistas'), t('Este jogo não tem conquistas nas fontes conectadas.'))}</div>`;
     const sum = ar.summary(d);
     // a lista vem do main já filtrada e ordenada, 40 por página (listas-grandes)
     const L = st.achList || { items: Array.isArray(d.achievements) ? d.achievements : [], count: Number(d.count) || 0, page: 0, loading: false };
     const shown = L.items;
     const count = L.count || shown.length;
     const pill = (attr, [k, l], cur) => `<button type="button" class="fkd-chip ${cur === k ? 'active' : ''}" ${attr}="${k}" aria-pressed="${cur === k}">${esc(l)}</button>`;
-    const tierCount = ['gold', 'silver', 'bronze'].map(t => `<span class="fkd-tier t-${t}">${ICONS.ach}<span>${ar.TIER_LABEL[t]} ${sum.tiers[t]}</span></span>`).join('');
+    const tierCount = ['gold', 'silver', 'bronze'].map(k => `<span class="fkd-tier t-${k}">${ICONS.ach}<span>${ar.TIER_LABEL[k]} ${sum.tiers[k]}</span></span>`).join('');
     return `
-      <section class="fkd-card fkd-ach-sum" aria-label="Resumo das conquistas">
+      <section class="fkd-card fkd-ach-sum" aria-label="${t('Resumo das conquistas')}">
         <div class="fkd-ach-pct"><b>${sum.pct}%</b><span>${sum.earned} de ${sum.total} desbloqueadas</span></div>
-        <div class="fkd-progress" role="progressbar" aria-valuenow="${sum.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Conquistas"><i style="width:${sum.pct}%"></i></div>
-        <div class="fkd-tiers">${sum.platinum ? `<span class="fkd-tier t-platinum">${ICONS.ach}<span>Platina</span></span>` : ''}${tierCount}</div>
+        <div class="fkd-progress" role="progressbar" aria-valuenow="${sum.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Conquistas')}"><i style="width:${sum.pct}%"></i></div>
+        <div class="fkd-tiers">${sum.platinum ? `<span class="fkd-tier t-platinum">${ICONS.ach}<span>${t('Platina')}</span></span>` : ''}${tierCount}</div>
       </section>
-      <div class="fkd-toolbar" role="toolbar" aria-label="Filtrar e ordenar conquistas">
-        <div class="fkd-chips" role="group" aria-label="Filtrar">${ACH_FILTERS.map(o => pill('data-achf', o, st.achFilter)).join('')}</div>
-        <div class="fkd-chips" role="group" aria-label="Ordenar"><span class="fkd-chips-label">Ordenar</span>${ACH_SORTS.map(o => pill('data-achs', o, st.achSort)).join('')}</div>
+      <div class="fkd-toolbar" role="toolbar" aria-label="${t('Filtrar e ordenar conquistas')}">
+        <div class="fkd-chips" role="group" aria-label="${t('Filtrar')}">${ACH_FILTERS().map(o => pill('data-achf', o, st.achFilter)).join('')}</div>
+        <div class="fkd-chips" role="group" aria-label="${t('Ordenar')}"><span class="fkd-chips-label">${t('Ordenar')}</span>${ACH_SORTS().map(o => pill('data-achs', o, st.achSort)).join('')}</div>
       </div>
       <p class="fkd-count-line" data-count>${achCountText(L)}</p>
-      ${L.error ? `<div class="fkd-card">${emptyHtml('ach', 'Conquistas indisponíveis', L.error)}</div>` : shown.length ? `<ul class="fkd-ach-list">${shown.map(achRowHtml).join('')}</ul>
-      ${count > shown.length ? moreBtnHtml('ach-more', L.loading) : ''}` : (L.loading ? '' : `<div class="fkd-card">${emptyHtml('ach', 'Nada neste filtro', 'Troque o filtro para ver as outras conquistas.')}</div>`)}`;
+      ${L.error ? `<div class="fkd-card">${emptyHtml('ach', t('Conquistas indisponíveis'), L.error)}</div>` : shown.length ? `<ul class="fkd-ach-list">${shown.map(achRowHtml).join('')}</ul>
+      ${count > shown.length ? moreBtnHtml('ach-more', L.loading) : ''}` : (L.loading ? '' : `<div class="fkd-card">${emptyHtml('ach', t('Nada neste filtro'), t('Troque o filtro para ver as outras conquistas.'))}</div>`)}`;
   }
 
   function capItemHtml(it) {
     return `
-            <button type="button" class="fkd-cap" data-cap="${it.idx}" aria-label="Ampliar ${esc(it.name || 'captura')}">
+            <button type="button" class="fkd-cap" data-cap="${it.idx}" aria-label="${esc(it.name ? t('Ampliar {nome}', { nome: it.name }) : t('Ampliar captura'))}">
               <img src="${esc(it.thumbUrl || it.url)}" alt="" loading="lazy" decoding="async">
               ${it.kind === 'video' ? `<span class="fkd-cap-badge">${ICONS.video}</span>` : ''}
             </button>`;
@@ -249,13 +251,13 @@
           <h3>${esc(g.label)}</h3>
           <div class="fkd-cap-grid">${g.items.map(capItemHtml).join('')}</div>
         </section>`;
-  const capCountText = c => `${c.total} ${c.total === 1 ? 'captura' : 'capturas'}${c.total > c.items.length ? `, mostrando as ${c.items.length} mais recentes` : ''}`;
+  const capCountText = c => c.total > c.items.length ? t('{total} capturas, mostrando as {n} mais recentes', { total: c.total, n: c.items.length }) : t({ one: '1 captura', other: '{n} capturas' }, { n: c.total });
 
   function capturesHtml() {
     const c = st.caps;
-    if (!c || (c.loading && !c.items.length)) return `<div class="fkd-card">${emptyHtml('camera', 'Carregando capturas', 'Procurando as capturas deste jogo.')}</div>`;
-    if (c.error) return `<div class="fkd-card">${emptyHtml('camera', 'Capturas indisponíveis', c.error)}</div>`;
-    if (!c.items.length) return `<div class="fkd-card">${emptyHtml('camera', 'Nenhuma captura', 'Use Capturar no Guia durante o jogo e ela aparece aqui.')}</div>`;
+    if (!c || (c.loading && !c.items.length)) return `<div class="fkd-card">${emptyHtml('camera', t('Carregando capturas'), t('Procurando as capturas deste jogo.'))}</div>`;
+    if (c.error) return `<div class="fkd-card">${emptyHtml('camera', t('Capturas indisponíveis'), c.error)}</div>`;
+    if (!c.items.length) return `<div class="fkd-card">${emptyHtml('camera', t('Nenhuma captura'), t('Use Capturar no Guia durante o jogo e ela aparece aqui.'))}</div>`;
     const groups = R().groupCapturesByDay(c.items, Date.now());
     return `
       <p class="fkd-count-line" data-count>${capCountText(c)}</p>
@@ -304,26 +306,26 @@
           ${hero ? `<div class="fkd-hero-art${hero === cover ? ' from-cover' : ''}" style="background-image:url('${esc(hero)}')"></div>` : ''}
           <div class="fkd-hero-veil"></div>
         </div>
-        <button type="button" class="fkd-back" data-dg="back" title="Voltar (Esc)">${ICONS.back}<span>Voltar</span></button>
+        <button type="button" class="fkd-back" data-dg="back" title="${t('Voltar (Esc)')}">${ICONS.back}<span>${t('Voltar')}</span></button>
         <section class="fkd-head">
           <div class="fkd-cover">${cover ? `<img src="${esc(cover)}" alt="" decoding="async">` : `<span>${esc(game.title)}</span>`}</div>
           <div class="fkd-id">
-            <div class="fkd-plat">${esc(platformLabel(game, shelf, ctx))}${ni ? ' · Não instalado' : ''}</div>
+            <div class="fkd-plat">${esc(platformLabel(game, shelf, ctx))}${ni ? ` · ${t('Não instalado')}` : ''}</div>
             <h1 class="fkd-title">${esc(game.title)}</h1>
             ${meta ? `<div class="fkd-meta">${esc(meta)}</div>` : ''}
-            ${tags.length ? `<div class="fkd-tags">${tags.map(t => `<span class="fkd-tag" data-tag="${t.id}">${esc(t.label)}</span>`).join('')}</div>` : ''}
+            ${tags.length ? `<div class="fkd-tags">${tags.map(x => `<span class="fkd-tag" data-tag="${x.id}">${esc(x.label)}</span>`).join('')}</div>` : ''}
           </div>
           <div class="fkd-act">
-            <div class="fkd-act-top">${ni ? `Você tem este jogo na ${esc(store)}.<br>Instalar abre a ${esc(store)}.` : lastMs ? `Jogado ${esc(rules.relDay(lastMs, Date.now()).toLowerCase())}` : 'Ainda não jogado'}</div>
+            <div class="fkd-act-top">${ni ? t('Você tem este jogo na {loja}.<br>Instalar abre a {loja}.', { loja: esc(store) }) : lastMs ? esc(t('Jogado {quando}', { quando: rules.relDay(lastMs, Date.now()).toLowerCase() })) : t('Ainda não jogado')}</div>
             <div class="fkd-act-row">
-              ${ni ? `<button type="button" class="fkd-play" data-dg="install">${ICONS.dl}<span>Instalar</span></button>` : `<button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>Jogar</span></button>`}
-              <button type="button" class="fkd-sq ${st.fav ? 'on' : ''}" data-dg="fav" aria-pressed="${st.fav}" title="${st.fav ? 'Tirar dos favoritos' : 'Favoritar'}" aria-label="${st.fav ? 'Tirar dos favoritos' : 'Favoritar'}">${st.fav ? ICONS.starOn : ICONS.star}</button>
-              <button type="button" class="fkd-sq" data-dg="more" title="Mais opções" aria-label="Mais opções">${ICONS.more}</button>
+              ${ni ? `<button type="button" class="fkd-play" data-dg="install">${ICONS.dl}<span>${t('Instalar')}</span></button>` : `<button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>${t('Jogar')}</span></button>`}
+              <button type="button" class="fkd-sq ${st.fav ? 'on' : ''}" data-dg="fav" aria-pressed="${st.fav}" title="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}" aria-label="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}">${st.fav ? ICONS.starOn : ICONS.star}</button>
+              <button type="button" class="fkd-sq" data-dg="more" title="${t('Mais opções')}" aria-label="${t('Mais opções')}">${ICONS.more}</button>
             </div>
           </div>
         </section>
-        <nav class="fkd-tabs" role="tablist" aria-label="Seções do jogo">
-          ${rules.TABS.filter(t => !(ni && (t.id === 'mods' || t.id === 'saves'))).map(t => `<button type="button" role="tab" class="fkd-tab ${st.tab === t.id ? 'active' : ''}" data-dtab="${t.id}" aria-selected="${st.tab === t.id}"${t.ready ? '' : ' disabled aria-disabled="true" title="Em breve"'}>${esc(t.label)}</button>`).join('')}
+        <nav class="fkd-tabs" role="tablist" aria-label="${t('Seções do jogo')}">
+          ${rules.TABS.filter(x => !(ni && (x.id === 'mods' || x.id === 'saves'))).map(x => `<button type="button" role="tab" class="fkd-tab ${st.tab === x.id ? 'active' : ''}" data-dtab="${x.id}" aria-selected="${st.tab === x.id}"${x.ready ? '' : ` disabled aria-disabled="true" title="${t('Em breve')}"`}>${esc(x.label)}</button>`).join('')}
         </nav>
         <div class="fkd-panel" role="tabpanel" data-panel="${st.tab}">${panelHtml()}</div>
       </div>`;
@@ -390,7 +392,7 @@
       }
       return;
     }
-    if (row) { row.setAttribute('aria-busy', String(loading)); row.textContent = loading ? 'Carregando…' : 'Mostrar mais'; }
+    if (row) { row.setAttribute('aria-busy', String(loading)); row.textContent = loading ? t('Carregando…') : t('Mostrar mais'); }
   }
 
   function appendAchievements(newItems) {
@@ -438,7 +440,7 @@
   }
 
   function setTab(id) {
-    const tab = R().TABS.find(t => t.id === id && t.ready);
+    const tab = R().TABS.find(x => x.id === id && x.ready);
     if (!tab || !st || st.tab === id) return;
     st.tab = id;
     if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('tick');
@@ -472,7 +474,7 @@
     }).catch(e => {
       console.warn('[fork:desktop-game] conquistas (página):', e && e.message);
       if (stale()) return;
-      st.achList = more ? { ...prev, loading: false, key, error: '' } : { items: [], count: 0, page: 0, loading: false, key, error: 'Não foi possível ler as conquistas agora.' };
+      st.achList = more ? { ...prev, loading: false, key, error: '' } : { items: [], count: 0, page: 0, loading: false, key, error: t('Não foi possível ler as conquistas agora.') };
       if (st.tab === 'achievements') drawPanel();
     });
   }
@@ -481,7 +483,7 @@
 
   function loadCaptures(more) {
     const api = forkApi();
-    if (!api || !api.capturesGallery) { st.caps = { items: [], total: 0, page: 0, loading: false, error: 'Indisponível nesta versão do app.' }; return; }
+    if (!api || !api.capturesGallery) { st.caps = { items: [], total: 0, page: 0, loading: false, error: t('Indisponível nesta versão do app.') }; return; }
     const prev = st.caps || { items: [], total: 0, page: 0 };
     if (prev.loading) return;
     const page = more ? prev.page + 1 : 1;
@@ -502,7 +504,7 @@
     }).catch(e => {
       console.warn('[fork:desktop-game] capturas:', e && e.message);
       if (!st || st.seq !== seq) return;
-      st.caps = { ...prev, loading: false, error: more ? '' : 'Não foi possível ler as capturas agora.' };
+      st.caps = { ...prev, loading: false, error: more ? '' : t('Não foi possível ler as capturas agora.') };
       if (st.tab !== 'captures') return;
       if (more && panel) updateMore(panel, 'caps-more', true, false); else drawPanel();
     });
@@ -521,9 +523,9 @@
         <div class="fkd-viewer-bar">
           <span data-v="label"></span>
           <div class="fkd-viewer-btns">
-            ${count > 1 ? `<button type="button" class="fkd-sq" data-v="prev" aria-label="Anterior">${ICONS.prev}</button>
-            <button type="button" class="fkd-sq" data-v="next" aria-label="Próxima">${ICONS.next}</button>` : ''}
-            <button type="button" class="fkd-sq" data-v="close" aria-label="Fechar">${ICONS.close}</button>
+            ${count > 1 ? `<button type="button" class="fkd-sq" data-v="prev" aria-label="${t('Anterior')}">${ICONS.prev}</button>
+            <button type="button" class="fkd-sq" data-v="next" aria-label="${t('Próxima')}">${ICONS.next}</button>` : ''}
+            <button type="button" class="fkd-sq" data-v="close" aria-label="${t('Fechar')}">${ICONS.close}</button>
           </div>
         </div>
       </div>`,
@@ -547,7 +549,7 @@
       const label = back.querySelector('[data-v="label"]');
       Promise.resolve(render(back.querySelector('[data-v="stage"]'), i)).then(text => {
         if (back.isConnected && typeof text === 'string') label.textContent = text;
-      }).catch(e => { console.warn('[fork:desktop-game] página:', e && e.message); label.textContent = 'Não foi possível mostrar esta página.'; });
+      }).catch(e => { console.warn('[fork:desktop-game] página:', e && e.message); label.textContent = t('Não foi possível mostrar esta página.'); });
       if (onChange) onChange(i);
     }
     const prevBtn = back.querySelector('[data-v="prev"]');
@@ -562,14 +564,14 @@
   function openViewer(start) {
     const items = (st.caps && st.caps.items) || [];
     openPager({
-      count: items.length, start, ariaLabel: 'Visualizador de capturas',
+      count: items.length, start, ariaLabel: t('Visualizador de capturas'),
       render: (stage, i) => {
         const it = items[i];
         const url = it.url || it.thumbUrl;
         stage.innerHTML = it.kind === 'video'
           ? `<video src="${esc(url)}" controls autoplay playsinline></video>`
-          : `<img src="${esc(url)}" alt="${esc(it.name || 'Captura')}">`;
-        return `${i + 1} de ${items.length}${it.name ? ` · ${it.name}` : ''}`;
+          : `<img src="${esc(url)}" alt="${esc(it.name || t('Captura'))}">`;
+        return t('{n} de {total}', { n: i + 1, total: items.length }) + (it.name ? ` · ${it.name}` : '');
       }
     });
   }

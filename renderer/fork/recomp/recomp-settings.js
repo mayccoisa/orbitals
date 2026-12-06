@@ -5,6 +5,7 @@
 // focus ring as Modo Console & Boost (.cb-*). Every action names a game by id or a swap by index; main does the rest.
 (() => {
   const esc = window.FORK_ESC;
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
   // rows that only inform (full contrast, not a button); here and not in fork.css, which loads at boot
   if (!document.getElementById('rc-settings-css')) {
     const st = document.createElement('style');
@@ -17,33 +18,33 @@
 
   const row = (key, title, text, extra = '') => `<button type="button" class="cb-row" data-fkey="${esc(key)}"${extra}><div class="cb-row-txt"><b>${esc(title)}</b><span>${esc(text)}</span></div></button>`;
   const info = (title, text) => `<div class="cb-row rc-info"><div class="cb-row-txt"><b>${esc(title)}</b><span>${esc(text)}</span></div></div>`;
-  const when = ms => { try { return new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+  const when = ms => { try { return new Date(ms).toLocaleString(window.FORK_I18N && FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 
   function paint() {
     if (!host) return;
     const d = data;
-    if (!d) { host.innerHTML = '<div class="cb-section"><div class="cb-sec-head">Recompilações</div><p class="cb-row-txt"><span>Carregando…</span></p></div>'; return; }
+    if (!d) { host.innerHTML = '<div class="cb-section"><div class="cb-sec-head">' + t('Recompilações') + '</div><p class="cb-row-txt"><span>' + t('Carregando…') + '</span></p></div>'; return; }
     const L = d.launcher;
-    const launcher = !L ? info('RecompLauncher', 'Indisponível nesta versão.')
-      : !L.games && !L.found ? info('RecompLauncher não encontrado', 'Instale o RecompLauncher para os jogos dele aparecerem em Recompilações com aviso de atualização.')
-        : info(`RecompLauncher: ${L.games} jogos`, `${L.updates ? `${L.updates} com atualização · ` : ''}biblioteca em ${L.libraryDir || '?'}${L.pending.length ? ` · aguardando configuração lá: ${L.pending.slice(0, 4).join(', ')}${L.pending.length > 4 ? '…' : ''}` : ''}`);
-    const dirs = d.dirs.map(p => row(`dir:${p}`, p, 'Pasta acompanhada. A remove das Recompilações (nada é apagado).', ` data-rc-remove="${esc(p)}"`)).join('');
+    const launcher = !L ? info('RecompLauncher', t('Indisponível nesta versão.'))
+      : !L.games && !L.found ? info(t('RecompLauncher não encontrado'), t('Instale o RecompLauncher para os jogos dele aparecerem em Recompilações com aviso de atualização.'))
+        : info(t('RecompLauncher: {n} jogos', { n: L.games }), `${L.updates ? t('{n} com atualização', { n: L.updates }) + ' · ' : ''}${t('biblioteca em {pasta}', { pasta: L.libraryDir || '?' })}${L.pending.length ? ' · ' + t('aguardando configuração lá: {jogos}', { jogos: L.pending.slice(0, 4).join(', ') + (L.pending.length > 4 ? '…' : '') }) : ''}`);
+    const dirs = d.dirs.map(p => row(`dir:${p}`, p, t('Pasta acompanhada. A remove das Recompilações (nada é apagado).'), ` data-rc-remove="${esc(p)}"`)).join('');
     const updates = d.manual.filter(g => g.update);
-    const ups = updates.map(g => row(`up:${g.id}`, `${g.title}: ${g.version || '?'} → ${g.latest}`, 'Extrair e trocar: a versão nova vai para uma pasta nova ao lado, saves e configurações vão junto, a pasta antiga fica guardada.', ` data-rc-apply="${esc(g.id)}"`)).join('');
-    const games = d.manual.filter(g => !g.update).map(g => info(g.title, `${g.version ? 'versão ' + g.version + ' · ' : ''}${g.root}`)).join('');
-    const swaps = d.swaps.map(s => s.undone ? info(`${s.title}: ${s.from} → ${s.to} (desfeita)`, when(s.at))
-      : row(`undo:${s.index}`, `${s.title}: ${s.from} → ${s.to}`, `${when(s.at)}${s.carried.length ? ' · levados: ' + s.carried.join(', ') : ''} · A desfaz (volta para a pasta antiga).`, ` data-rc-undo="${s.index}"`)).join('');
+    const ups = updates.map(g => row(`up:${g.id}`, `${g.title}: ${g.version || '?'} → ${g.latest}`, t('Extrair e trocar: a versão nova vai para uma pasta nova ao lado, saves e configurações vão junto, a pasta antiga fica guardada.'), ` data-rc-apply="${esc(g.id)}"`)).join('');
+    const games = d.manual.filter(g => !g.update).map(g => info(g.title, `${g.version ? t('versão {v}', { v: g.version }) + ' · ' : ''}${g.root}`)).join('');
+    const swaps = d.swaps.map(s => s.undone ? info(`${s.title}: ${s.from} → ${s.to} (${t('desfeita')})`, when(s.at))
+      : row(`undo:${s.index}`, `${s.title}: ${s.from} → ${s.to}`, `${when(s.at)}${s.carried.length ? ' · ' + t('levados: {itens}', { itens: s.carried.join(', ') }) : ''} · ${t('A desfaz (volta para a pasta antiga).')}`, ` data-rc-undo="${s.index}"`)).join('');
     host.innerHTML = `<div class="cb-wrap">
-      ${banner ? `<div class="cb-row rc-info rc-banner is-${bannerTone}" role="status"><div class="cb-row-txt"><b>${bannerTone === 'err' ? 'Não deu certo' : 'Pronto'}</b><span>${esc(banner)}</span></div></div>` : ''}
+      ${banner ? `<div class="cb-row rc-info rc-banner is-${bannerTone}" role="status"><div class="cb-row-txt"><b>${bannerTone === 'err' ? t('Não deu certo') : t('Pronto')}</b><span>${esc(banner)}</span></div></div>` : ''}
       <div class="cb-section"><div class="cb-sec-head">RecompLauncher</div>${launcher}</div>
-      <div class="cb-section"><div class="cb-sec-head">Pastas de recompilações</div>${dirs}${row('add', 'Adicionar pasta', 'Escolha uma pasta onde cada jogo fica numa pasta ou num .zip com a versão no nome (ex.: Jogo-0.1.6.zip).', ' data-rc-add="1"')}</div>
-      ${ups ? `<div class="cb-section"><div class="cb-sec-head">Versões novas encontradas</div>${ups}</div>` : ''}
-      ${games ? `<div class="cb-section"><div class="cb-sec-head">Jogos nas pastas</div>${games}</div>` : ''}
-      ${swaps ? `<div class="cb-section"><div class="cb-sec-head">Trocas feitas</div>${swaps}</div>` : ''}</div>`;
-    host.querySelectorAll('[data-rc-add]').forEach(b => b.addEventListener('click', () => act(a => a.recompAddDir(), r => (r && r.canceled ? '' : 'Pasta adicionada.'))));
-    host.querySelectorAll('[data-rc-remove]').forEach(b => b.addEventListener('click', () => act(a => a.recompRemoveDir(b.dataset.rcRemove), () => 'Pasta removida das Recompilações.')));
-    host.querySelectorAll('[data-rc-apply]').forEach(b => b.addEventListener('click', () => act(a => a.recompApplyManual(b.dataset.rcApply), r => `${r.title} agora está na versão ${r.version}. A pasta antiga ficou guardada.`, 'Extraindo a versão nova…')));
-    host.querySelectorAll('[data-rc-undo]').forEach(b => b.addEventListener('click', () => act(a => a.recompUndoManual(b.dataset.rcUndo), r => `${r.title} voltou para a versão ${r.version}.`)));
+      <div class="cb-section"><div class="cb-sec-head">${t('Pastas de recompilações')}</div>${dirs}${row('add', t('Adicionar pasta'), t('Escolha uma pasta onde cada jogo fica numa pasta ou num .zip com a versão no nome (ex.: Jogo-0.1.6.zip).'), ' data-rc-add="1"')}</div>
+      ${ups ? `<div class="cb-section"><div class="cb-sec-head">${t('Versões novas encontradas')}</div>${ups}</div>` : ''}
+      ${games ? `<div class="cb-section"><div class="cb-sec-head">${t('Jogos nas pastas')}</div>${games}</div>` : ''}
+      ${swaps ? `<div class="cb-section"><div class="cb-sec-head">${t('Trocas feitas')}</div>${swaps}</div>` : ''}</div>`;
+    host.querySelectorAll('[data-rc-add]').forEach(b => b.addEventListener('click', () => act(a => a.recompAddDir(), r => (r && r.canceled ? '' : t('Pasta adicionada.')))));
+    host.querySelectorAll('[data-rc-remove]').forEach(b => b.addEventListener('click', () => act(a => a.recompRemoveDir(b.dataset.rcRemove), () => t('Pasta removida das Recompilações.'))));
+    host.querySelectorAll('[data-rc-apply]').forEach(b => b.addEventListener('click', () => act(a => a.recompApplyManual(b.dataset.rcApply), r => t('{jogo} agora está na versão {v}. A pasta antiga ficou guardada.', { jogo: r.title, v: r.version }), t('Extraindo a versão nova…'))));
+    host.querySelectorAll('[data-rc-undo]').forEach(b => b.addEventListener('click', () => act(a => a.recompUndoManual(b.dataset.rcUndo), r => t('{jogo} voltou para a versão {v}.', { jogo: r.title, v: r.version }))));
     focusRing(false);
   }
 
@@ -62,7 +63,7 @@
     const a = api();
     if (!a || !a.recompState) return;
     try { data = await a.recompState(); }
-    catch (e) { banner = 'Não deu para ler as Recompilações: ' + e.message; bannerTone = 'err'; data = data || { launcher: null, dirs: [], manual: [], swaps: [] }; }
+    catch (e) { banner = t('Não deu para ler as Recompilações: {erro}', { erro: e.message }); bannerTone = 'err'; data = data || { launcher: null, dirs: [], manual: [], swaps: [] }; }
     paint();
   }
 
@@ -97,7 +98,7 @@
       if (a === 'left' && !rep) return 'out';
       if (a === 'a' && list[i]) list[i].click();
     },
-    hints: () => [['lr', '↑ ↓', 'Navegar'], ['a', 'Enter', 'Selecionar', 'a']], // Settings adds its own Voltar
+    hints: () => [['lr', '↑ ↓', t('Navegar')], ['a', 'Enter', t('Selecionar'), 'a']], // Settings adds its own Voltar
     hide() { focused = false; if (host) host._rcOn = false; }
   };
 })();

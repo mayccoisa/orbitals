@@ -6,7 +6,14 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ICO_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
   const isInst = g => !g || g.installed !== false;
-  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  // t() do núcleo; no node (testes) cai no texto pt com os parâmetros e o plural resolvidos
+  const t = (k, p) => {
+    if (root.FORK_I18N) return root.FORK_I18N.t(k, p);
+    if (k && typeof k === 'object') k = p && +p.n === 1 ? k.one : k.other;
+    return p ? String(k).replace(/\{(\w+)\}/g, (m, x) => p[x] != null ? p[x] : m) : k;
+  };
+  const jogos = n => t({ one: '1 jogo', other: '{n} jogos' }, { n });
+  const novos = n => t({ one: '1 novo', other: '{n} novos' }, { n });
 
   // Mesma forma do allGamesFlat do recomp-hub, a partir das plataformas completas (com não instalados).
   function flatten(platforms, meta) {
@@ -31,23 +38,23 @@
 
   // Subtítulo da biblioteca aberta (telas 1, 2 e 9).
   function subLabel(c, show) {
-    if (!c.hidden) return [plural(c.total, 'jogo', 'jogos')].concat(c.nNew ? [plural(c.nNew, 'novo', 'novos')] : []).join(' · ');
-    if (!show) return plural(c.installed, 'jogo instalado', 'jogos instalados');
-    return [plural(c.total, 'jogo', 'jogos'), `${c.installed} instalados`, c.nNew ? plural(c.nNew, 'novo', 'novos') : `${c.hidden} não instalados`].join(' · ');
+    if (!c.hidden) return [jogos(c.total)].concat(c.nNew ? [novos(c.nNew)] : []).join(' · ');
+    if (!show) return t({ one: '1 jogo instalado', other: '{n} jogos instalados' }, { n: c.installed });
+    return [jogos(c.total), t('{n} instalados', { n: c.installed }), c.nNew ? novos(c.nNew) : t('{n} não instalados', { n: c.hidden })].join(' · ');
   }
 
   // Contagem do card na tela Biblioteca (tela 6).
   function platCountHtml(c) {
-    if (c.hidden) return `<em>${c.installed}</em> de ${c.total} instalados`;
-    return esc(plural(c.total, 'jogo', 'jogos')) + (c.nNew ? ` · <em>${esc(plural(c.nNew, 'novo', 'novos'))}</em>` : '');
+    if (c.hidden) return t('<em>{n}</em> de {total} instalados', { n: c.installed, total: c.total });
+    return esc(jogos(c.total)) + (c.nNew ? ` · <em>${esc(novos(c.nNew))}</em>` : '');
   }
 
   function toggleHtml(on, n) {
-    return `<button type="button" class="dkl-tg${on ? ' on' : ''}" data-dkl-show="${on ? 0 : 1}" aria-pressed="${on}"><span class="dkl-sw" aria-hidden="true"></span>Mostrar não instalados<span class="dkl-n">${n}</span></button>`;
+    return `<button type="button" class="dkl-tg${on ? ' on' : ''}" data-dkl-show="${on ? 0 : 1}" aria-pressed="${on}"><span class="dkl-sw" aria-hidden="true"></span>${t('Mostrar não instalados')}<span class="dkl-n">${n}</span></button>`;
   }
 
   function badgeHtml() {
-    return `<button type="button" class="dkl-badge" data-dkl-install="1" title="Instalar pela Steam">${ICO_DL}<span class="dkl-d">Não instalado</span><span class="dkl-h">Instalar</span></button>`;
+    return `<button type="button" class="dkl-badge" data-dkl-install="1" title="${t('Instalar pela Steam')}">${ICO_DL}<span class="dkl-d">${t('Não instalado')}</span><span class="dkl-h">${t('Instalar')}</span></button>`;
   }
 
   const show = (ctx, id) => !!(ctx && ctx.getShowNotInstalled && ctx.getShowNotInstalled(id));
@@ -81,7 +88,7 @@
         chips.insertAdjacentHTML('beforeend', `<span class="dkl-sep" aria-hidden="true"></span>${toggleHtml(on, c.hidden)}`);
       } else {
         const head = mainEl.querySelector('.rcd-lib-head');
-        if (head) head.insertAdjacentHTML('afterend', `<div class="dkl-row">${toggleHtml(on, c.hidden)}${on ? '<span class="dkl-hint">Instalar abre a Steam no jogo escolhido.</span>' : ''}</div>`);
+        if (head) head.insertAdjacentHTML('afterend', `<div class="dkl-row">${toggleHtml(on, c.hidden)}${on ? `<span class="dkl-hint">${t('Instalar abre a Steam no jogo escolhido.')}</span>` : ''}</div>`);
       }
       const tg = mainEl.querySelector('[data-dkl-show]');
       if (tg) tg.addEventListener('click', () => ctx.setShowNotInstalled(libId, tg.dataset.dklShow === '1'));
@@ -91,12 +98,12 @@
       const g = byId.get(card.dataset.gid);
       if (!g) return;
       const art = card.querySelector('.rc-card-art');
-      if (isNew && isNew(g) && art) art.insertAdjacentHTML('beforeend', '<span class="dkl-nv">Novo</span>');
+      if (isNew && isNew(g) && art) art.insertAdjacentHTML('beforeend', `<span class="dkl-nv">${t('Novo')}</span>`);
       if (isInst(g)) return;
       card.classList.add('is-ni');
       if (art) art.insertAdjacentHTML('beforeend', badgeHtml());
       const s = card.querySelector('.rc-card-sub');
-      if (s) s.innerHTML = `<span>Na sua conta ${esc(card.dataset.sid === 'steam' || g.kind === 'steam' ? 'Steam' : 'loja')}</span>`;
+      if (s) s.innerHTML = `<span>${esc(card.dataset.sid === 'steam' || g.kind === 'steam' ? t('Na sua conta Steam') : t('Na sua conta da loja'))}</span>`;
       const b = card.querySelector('[data-dkl-install]');
       if (b) b.addEventListener('click', e => { e.stopPropagation(); if (ctx.installGame) ctx.installGame(g); });
     });
@@ -112,7 +119,7 @@
       if (n && items.length) n.innerHTML = platCountHtml(counts(items, isNew));
     });
     const sub = mainEl.querySelector('.rcd-head .rcd-sub');
-    if (sub && tot.hidden) sub.textContent = sub.textContent.replace(/·.*$/, `· ${plural(tot.total, 'jogo', 'jogos')}, ${tot.installed} instalados`);
+    if (sub && tot.hidden) sub.textContent = sub.textContent.replace(/·.*$/, `· ${t({ one: '1 jogo, {i} instalados', other: '{n} jogos, {i} instalados' }, { n: tot.total, i: tot.installed })}`);
   }
 
   // Chamado pelo recomp-hub depois de cada desenho da área principal.

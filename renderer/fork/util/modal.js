@@ -1,17 +1,9 @@
 'use strict';
-// [FORK] The fork's modal layer registry (see .claude/skills/modal-input-isolation).
-// Every fork modal is a `.fk-modal-backdrop` appended to <body>, with `_fkClose` (and optionally
-// `_fkHandleAction`). This module is the single source of truth for "which layer is on top":
-//   - top(): the layer that owns the controller / keyboard / pointer
-//   - syncInert(): everything that is not the top layer becomes `inert` (no focus, click, Tab)
-//   - closeAll(): closes every layer through its own close function (module state stays right)
-//   - guardHandoffs(bridge, names): hand-offs to the upstream (Play, Details, Settings…) close the
-//     fork's layers first, so the upstream screen gets the input
-//   - open(opts): the helper new modals should use
+// [FORK] camadas modais (modal-input-isolation): top, syncInert, closeAll, guardHandoffs, open.
 
 window.FORK_MODAL = (() => {
   const SEL = '.fk-modal-backdrop';
-  const MARK = 'fkInert'; // data-fk-inert: this module set the inert flag (so it only clears its own)
+  const MARK = 'fkInert';
 
   function all() {
     return [...document.querySelectorAll(SEL)].filter(el => el.isConnected && el.parentElement === document.body);
@@ -48,13 +40,13 @@ window.FORK_MODAL = (() => {
     let t = top();
     while (t && guard-- > 0) {
       close(t);
-      if (t.isConnected) t.remove(); // a close function that didn't remove its element
+      if (t.isConnected) t.remove(); // close que não removeu
       t = top();
     }
     syncInert();
   }
 
-  // Wraps bridge functions so they close every fork layer before the upstream takes over.
+  // fecha as camadas do fork antes de o upstream assumir
   function guardHandoffs(bridge, names) {
     if (!bridge) return;
     for (const n of names) {
@@ -66,7 +58,7 @@ window.FORK_MODAL = (() => {
     }
   }
 
-  // Helper for new modals: returns the backdrop; `html` is trusted markup built with FORK_ESC.
+  // modal novo: devolve o backdrop; html confiável (FORK_ESC)
   function open({ html, className = '', ariaLabel = '', onAction = null, onClose = null }) {
     const back = document.createElement('div');
     back.className = ('fk-modal-backdrop ' + className).trim();

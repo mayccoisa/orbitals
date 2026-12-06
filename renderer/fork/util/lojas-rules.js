@@ -4,6 +4,13 @@
 // contagens dos cards (D16) e selo Novo (D17). Não lança nem instala nada: Instalar usa a ação steam://install do main.
 // Desktop e Console chamam as mesmas funções (modos-de-interface, regra 1).
 (function (root) {
+  // Sem FORK_I18N (testes em node) devolve o pt com os {params} trocados.
+  const t = (k, p) => {
+    const I = typeof window !== 'undefined' && window.FORK_I18N;
+    if (I) return I.t(k, p);
+    const s = typeof k === 'string' ? k : (p && p.n === 1 ? k.one : k.other);
+    return s.replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m));
+  };
   const NEW_DAYS = 14;
   const DAY_MS = 86400000;
 
@@ -52,8 +59,8 @@
     return { installed, total, hidden: total - installed };
   }
   function countLabel(c) {
-    if (c.hidden > 0) return `${c.installed} de ${c.total} instalados`;
-    return c.total === 1 ? '1 jogo' : `${c.total} jogos`;
+    if (c.hidden > 0) return t('{n} de {total} instalados', { n: c.installed, total: c.total });
+    return t({ one: '1 jogo', other: '{n} jogos' }, { n: c.total });
   }
   function hiddenLabel(n) { return n === 1 ? '1 não instalado escondido' : `${n} não instalados escondidos`; }
   function newLabel(n) { return n > 0 ? (n === 1 ? '1 novo' : `${n} novos`) : ''; }
@@ -65,7 +72,7 @@
     const acc = new Set(accountStores || []);
     const rows = (platforms || []).filter(p => p && acc.has(p.id)).map(p => ({ id: p.id, name: STORE_NAMES[p.id] || p.name || p.id }));
     if (!rows.length) return [];
-    return [{ id: 'all', name: 'Toda a Biblioteca' }].concat(rows);
+    return [{ id: 'all', name: t('Toda a Biblioteca') }].concat(rows);
   }
   // Lojas com conta ligada. Na fatia 1 só a Steam: SteamID e chave salvos permitem listar os possuídos.
   function accountStores(steamCfg) { return steamCfg && steamCfg.steamId && (steamCfg.hasApiKey || steamCfg.apiKey) ? ['steam'] : []; }

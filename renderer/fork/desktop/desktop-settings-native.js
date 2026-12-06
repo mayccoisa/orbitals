@@ -12,13 +12,16 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   const bridge = () => window.BS_FORK_BRIDGE || null;
   const getCfg = () => (bridge() && bridge().getConfig && bridge().getConfig()) || {};
 
-  const PAD_BUTTONS = [['auto', 'Do meu controle'], ['xbox', 'Xbox (A B X Y)'], ['ps', 'PlayStation (formas)'], ['nintendo', 'Nintendo (B A Y X)']];
-  const PAD_CONFIRM = [['auto', 'Do meu controle'], ['a', 'Botão de baixo'], ['b', 'Botão da direita']];
-  const PAD_SCROLL = [['relaxed', 'Tranquila'], ['normal', 'Normal'], ['fast', 'Rápida']];
-  const TOAST_STYLE = [['card', 'Cartão'], ['xbox', 'Xbox'], ['glass', 'Vidro'], ['compact', 'Compacto']];
-  const TOAST_POS = [['bottom-right', 'Inferior direita'], ['bottom-center', 'Inferior central'], ['bottom-left', 'Inferior esquerda'], ['top-left', 'Superior esquerda'], ['top-center', 'Superior central'], ['top-right', 'Superior direita']];
+  // [FORK] idioma (util/i18n.js); sem o núcleo (testes no node), devolve o pt com os {param} preenchidos
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && +p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => p && p[x] != null ? p[x] : m);
+
+  const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', t('PlayStation (formas)')], ['nintendo', 'Nintendo (B A Y X)']];
+  const PAD_CONFIRM = [['auto', t('Do meu controle')], ['a', t('Botão de baixo')], ['b', t('Botão da direita')]];
+  const PAD_SCROLL = [['relaxed', t('Tranquila')], ['normal', t('Normal')], ['fast', t('Rápida')]];
+  const TOAST_STYLE = [['card', t('Cartão')], ['xbox', 'Xbox'], ['glass', t('Vidro')], ['compact', t('Compacto')]];
+  const TOAST_POS = [['bottom-right', t('Inferior direita')], ['bottom-center', t('Inferior central')], ['bottom-left', t('Inferior esquerda')], ['top-left', t('Superior esquerda')], ['top-center', t('Superior central')], ['top-right', t('Superior direita')]];
   const PC_STORES = [['epic', 'Epic Games'], ['gog', 'GOG Galaxy'], ['xbox', 'Xbox (Microsoft Store)'], ['ubisoft', 'Ubisoft Connect'], ['ea', 'EA app']];
-  const RA_STATE = { ok: 'Conectado', 'signed-out': 'Sem login', off: 'Conquistas desligadas', 'other-user': 'Outra conta', unknown: 'Não verificado' };
+  const RA_STATE = { ok: t('Conectado'), 'signed-out': t('Sem login'), off: t('Conquistas desligadas'), 'other-user': t('Outra conta'), unknown: t('Não verificado') };
 
   let snap = {};
   let busy = {};
@@ -82,9 +85,9 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const sd = (env.steamDl && env.steamDl.config) || {};
     const libs = LR ? LR.settingsRows(env.lojas, LR.accountStores(sd)) : [];
     const swNi = (l, label) => sw('ni:' + l.id, l.on, label).replace('<button ', '<button data-cfg="lojas.notInstalled" ');
-    return sec('Jogos não instalados', 'Jogos que você tem na loja e não instalou neste PC.', card(libs.length
-      ? libs.map(l => row(esc(l.name), esc(l.sub), `<span class="fkds-row-sub">Mostrar não instalados</span>${swNi(l, `Mostrar não instalados em ${l.name}`)}`)).join('')
-      : row('Nenhuma loja com conta ainda', 'Aparece aqui quando você liga a conta da Steam em Conquistas.', '')));
+    return sec(t('Jogos não instalados'), t('Jogos que você tem na loja e não instalou neste PC.'), card(libs.length
+      ? libs.map(l => row(esc(l.name), esc(l.sub), `<span class="fkds-row-sub">${t('Mostrar não instalados')}</span>${swNi(l, t('Mostrar não instalados em {loja}', { loja: l.name }))}`)).join('')
+      : row(t('Nenhuma loja com conta ainda'), t('Aparece aqui quando você liga a conta da Steam em Conquistas.'), '')));
   }
 
   // ---------- Biblioteca ----------
@@ -102,56 +105,56 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const rest = all.filter(x => !x.shown).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
     const table = `
-      <div class="fkdn-table" role="table" aria-label="Consoles e emuladores">
-        <div class="fkdn-tr fkdn-th" role="row"><span role="columnheader">Console</span><span role="columnheader">Emulador</span><span role="columnheader">Pasta de jogos</span><span role="columnheader"><span class="fkdn-sr">Ações</span></span></div>
+      <div class="fkdn-table" role="table" aria-label="${t('Consoles e emuladores')}">
+        <div class="fkdn-tr fkdn-th" role="row"><span role="columnheader">${t('Console')}</span><span role="columnheader">${t('Emulador')}</span><span role="columnheader">${t('Pasta de jogos')}</span><span role="columnheader"><span class="fkdn-sr">${t('Ações')}</span></span></div>
         ${list.length ? list.map(s => {
           const dir = (s.c.romDirs || [])[0] || '';
           const more = (s.c.romDirs || []).length > 1 ? ` <span class="fkdn-more">+${s.c.romDirs.length - 1}</span>` : '';
           const emu = s.c.emulator || '';
           return `<div class="fkdn-tr" role="row">
-            <span role="cell" class="fkdn-sys"><b>${esc(s.name)}</b><small>${s.games} ${s.games === 1 ? 'jogo' : 'jogos'}</small></span>
-            <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-dn-emu="${esc(s.id)}" aria-label="Trocar o emulador de ${esc(s.name)}"><b>${esc(emu ? base(emu) : (s.emuName || 'Emulador'))}</b><small title="${esc(emu)}">${esc(emu || 'Encontrado sozinho')}</small></button></span>
-            <span role="cell" class="fkdn-path">${dir ? `<span title="${esc(dir)}">${esc(dir)}</span>${more}` : `<button type="button" class="fkdn-warn" data-dn-rom="${esc(s.id)}">Escolher pasta</button>`}</span>
-            <span role="cell" class="fkdn-acts"><button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="Alterar a pasta de jogos de ${esc(s.name)}">Alterar pasta</button></span>
+            <span role="cell" class="fkdn-sys"><b>${esc(s.name)}</b><small>${t({ one: '{n} jogo', other: '{n} jogos' }, { n: s.games })}</small></span>
+            <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-dn-emu="${esc(s.id)}" aria-label="${esc(t('Trocar o emulador de {console}', { console: s.name }))}"><b>${esc(emu ? base(emu) : (s.emuName || t('Emulador')))}</b><small title="${esc(emu)}">${esc(emu || t('Encontrado sozinho'))}</small></button></span>
+            <span role="cell" class="fkdn-path">${dir ? `<span title="${esc(dir)}">${esc(dir)}</span>${more}` : `<button type="button" class="fkdn-warn" data-dn-rom="${esc(s.id)}">${t('Escolher pasta')}</button>`}</span>
+            <span role="cell" class="fkdn-acts"><button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="${esc(t('Alterar a pasta de jogos de {console}', { console: s.name }))}">${t('Alterar pasta')}</button></span>
           </div>`;
-        }).join('') : '<div class="fkdn-tr fkdn-empty" role="row"><span role="cell">Nenhum console ativo ainda. Use Adicionar console para escolher os sistemas que você joga.</span></div>'}
+        }).join('') : `<div class="fkdn-tr fkdn-empty" role="row"><span role="cell">${t('Nenhum console ativo ainda. Use Adicionar console para escolher os sistemas que você joga.')}</span></div>`}
       </div>`;
 
-    return sec('Consoles e emuladores', 'Qual programa abre cada console e onde ficam os jogos dele.',
-      card(table + (rest.length ? `<div class="fkds-dashed-row"><select class="fkds-select" data-dn-addsys aria-label="Adicionar console"><option value="">+ Adicionar console</option>${rest.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></div>` : '')))
-      + sec('Lojas de PC', 'Jogos instalados pelas lojas entram sozinhos na Biblioteca.', card(
-        row('Steam', steam.path ? esc(steam.path) : 'Pasta encontrada automaticamente', `${btn('steamPath', 'Alterar pasta')}${sw('steam.enabled', steam.enabled !== false, 'Steam')}`)
-        + row('Esconder ferramentas da Steam', 'Some com Proton, redistribuíveis e servidores dedicados.', sw('steam.hideTools', steam.hideTools !== false, 'Esconder ferramentas da Steam'))
+    return sec(t('Consoles e emuladores'), t('Qual programa abre cada console e onde ficam os jogos dele.'),
+      card(table + (rest.length ? `<div class="fkds-dashed-row"><select class="fkds-select" data-dn-addsys aria-label="${t('Adicionar console')}"><option value="">+ ${t('Adicionar console')}</option>${rest.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></div>` : '')))
+      + sec(t('Lojas de PC'), t('Jogos instalados pelas lojas entram sozinhos na Biblioteca.'), card(
+        row('Steam', steam.path ? esc(steam.path) : t('Pasta encontrada automaticamente'), `${btn('steamPath', t('Alterar pasta'))}${sw('steam.enabled', steam.enabled !== false, 'Steam')}`)
+        + row(t('Esconder ferramentas da Steam'), t('Some com Proton, redistribuíveis e servidores dedicados.'), sw('steam.hideTools', steam.hideTools !== false, t('Esconder ferramentas da Steam')))
         + PC_STORES.map(([k, n]) => row(esc(n), '', sw('pc.' + k, pc[k] !== false, n))).join('')))
       + niSection(env)
-      + sec('Jogos locais', 'Pastas de jogos de PC fora das lojas. Jogo novo copiado nelas aparece sozinho.', card(
-        (pastas.length ? pastas.map(p => row(esc(p), 'Monitorada', `<button type="button" class="fkds-btn danger" data-dn-rmlocal="${esc(p)}">Remover</button>`)).join('')
-          : row('Nenhuma pasta monitorada ainda', 'Adicione a pasta onde ficam seus jogos de PC.', ''))
-        + row('Marcar a letra do HD nos jogos', 'Selo da unidade (HD D:, HD F:) para filtrar por disco.', sw('local.tagDrive', !!loc.tagDriveAsFeature, 'Marcar a letra do HD nos jogos'))
-        + `<div class="fkds-dashed-row">${btn('addLocal', '+ Adicionar pasta', ' fkds-dashed-btn')}${btn('scanLocal', busy.scanLocal ? 'Procurando…' : 'Procurar agora')}${btn('addExe', 'Adicionar .exe')}</div>`),
-        btn('openLocalModal', 'Gerenciar jogos locais'))
-      + sec('Recompilações', 'Jogos recompilados para PC e as pastas que o Orbitals acompanha.', card(
-        row('RecompLauncher', launcher.found ? `${Number(launcher.games) || 0} jogos${launcher.libraryDir ? ` em ${esc(launcher.libraryDir)}` : ''}` : 'Não encontrado neste PC', launcher.found ? btn('recompOpen', 'Abrir') : btn('recompPick', 'Localizar'))
-        + (rc.dirs || []).map(d => row(esc(d), 'Pasta monitorada', `<button type="button" class="fkds-btn danger" data-dn-rmrecomp="${esc(d)}">Remover</button>`)).join('')
-        + `<div class="fkds-dashed-row">${btn('recompAdd', '+ Adicionar pasta', ' fkds-dashed-btn')}</div>`))
-      + sec('Na biblioteca', '', card(
-        row('Capas 3D', 'Caixinhas em 3D ao navegar pela Biblioteca.', sw('ui.lib3d', ui.lib3d !== false, 'Capas 3D'))
-        + row('Aba Repacks', 'Mostra a aba de repacks na Biblioteca.', sw('ui.repackTab', ui.repackTab !== false, 'Aba Repacks'))));
+      + sec(t('Jogos locais'), t('Pastas de jogos de PC fora das lojas. Jogo novo copiado nelas aparece sozinho.'), card(
+        (pastas.length ? pastas.map(p => row(esc(p), t('Monitorada'), `<button type="button" class="fkds-btn danger" data-dn-rmlocal="${esc(p)}">${t('Remover')}</button>`)).join('')
+          : row(t('Nenhuma pasta monitorada ainda'), t('Adicione a pasta onde ficam seus jogos de PC.'), ''))
+        + row(t('Marcar a letra do HD nos jogos'), t('Selo da unidade (HD D:, HD F:) para filtrar por disco.'), sw('local.tagDrive', !!loc.tagDriveAsFeature, t('Marcar a letra do HD nos jogos')))
+        + `<div class="fkds-dashed-row">${btn('addLocal', '+ ' + t('Adicionar pasta'), ' fkds-dashed-btn')}${btn('scanLocal', busy.scanLocal ? t('Procurando…') : t('Procurar agora'))}${btn('addExe', t('Adicionar .exe'))}</div>`),
+        btn('openLocalModal', t('Gerenciar jogos locais')))
+      + sec(t('Recompilações'), t('Jogos recompilados para PC e as pastas que o Orbitals acompanha.'), card(
+        row('RecompLauncher', launcher.found ? (launcher.libraryDir ? t({ one: '{n} jogo em {pasta}', other: '{n} jogos em {pasta}' }, { n: Number(launcher.games) || 0, pasta: esc(launcher.libraryDir) }) : t({ one: '{n} jogo', other: '{n} jogos' }, { n: Number(launcher.games) || 0 })) : t('Não encontrado neste PC'), launcher.found ? btn('recompOpen', t('Abrir')) : btn('recompPick', t('Localizar')))
+        + (rc.dirs || []).map(d => row(esc(d), t('Pasta monitorada'), `<button type="button" class="fkds-btn danger" data-dn-rmrecomp="${esc(d)}">${t('Remover')}</button>`)).join('')
+        + `<div class="fkds-dashed-row">${btn('recompAdd', '+ ' + t('Adicionar pasta'), ' fkds-dashed-btn')}</div>`))
+      + sec(t('Na biblioteca'), '', card(
+        row(t('Capas 3D'), t('Caixinhas em 3D ao navegar pela Biblioteca.'), sw('ui.lib3d', ui.lib3d !== false, t('Capas 3D')))
+        + row(t('Aba Repacks'), t('Mostra a aba de repacks na Biblioteca.'), sw('ui.repackTab', ui.repackTab !== false, t('Aba Repacks')))));
   }
 
   // ---------- Conquistas ----------
   function raEmuRows() {
     const l = snap.raEmu;
-    if (!l) return row('Login nos emuladores', busy.raEmu ? 'Verificando…' : 'Ainda não verificado', btn('raEmu', 'Verificar de novo'));
+    if (!l) return row(t('Login nos emuladores'), busy.raEmu ? t('Verificando…') : t('Ainda não verificado'), btn('raEmu', t('Verificar de novo')));
     const groups = new Map();
     l.filter(x => x && !['unsupported', 'no-emulator', 'no-ra'].includes(x.state)).forEach(x => {
       const k = x.emulator || x.emu || x.name || x.system;
       if (!groups.has(k)) groups.set(k, x);
     });
-    if (!groups.size) return row('Login nos emuladores', 'Nenhum emulador com conquistas configurado.', btn('raEmu', busy.raEmu ? 'Verificando…' : 'Verificar de novo'));
-    return [...groups.entries()].map(([k, x]) => row(esc(base(k) || k), esc(x.user ? `Conta ${x.user}` : (x.detail || '')),
-      pill(RA_STATE[x.state] || 'Não verificado', x.state === 'ok' ? 'latest' : 'warn'))).join('')
-      + `<div class="fkds-dashed-row">${btn('raEmu', busy.raEmu ? 'Verificando…' : 'Verificar de novo')}</div>`;
+    if (!groups.size) return row(t('Login nos emuladores'), t('Nenhum emulador com conquistas configurado.'), btn('raEmu', busy.raEmu ? t('Verificando…') : t('Verificar de novo')));
+    return [...groups.entries()].map(([k, x]) => row(esc(base(k) || k), esc(x.user ? t('Conta {conta}', { conta: x.user }) : (x.detail || '')),
+      pill(RA_STATE[x.state] || t('Não verificado'), x.state === 'ok' ? 'latest' : 'warn'))).join('')
+      + `<div class="fkds-dashed-row">${btn('raEmu', busy.raEmu ? t('Verificando…') : t('Verificar de novo'))}</div>`;
   }
 
   function renderAchievements(env) {
@@ -160,28 +163,29 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const sd = (env.steamDl && env.steamDl.config) || {};
     const s = snap.achSettings || {};
     const on = k => s[k] !== false;
-    const raStatus = busy.raMsg || (ra.user && ra.key ? 'Conta salva' : 'Sem conta');
-    return sec('RetroAchievements', 'Progresso dos jogos de console nos detalhes de cada jogo.', card(
-      row('Mostrar conquistas', esc(raStatus), sw('ra.enabled', ra.enabled !== false, 'Mostrar conquistas do RetroAchievements'))
-      + row('Usuário', '', `<input class="fkds-input" data-dn-in="ra.user" value="${esc(ra.user || '')}" placeholder="Seu usuário" aria-label="Usuário do RetroAchievements">`)
-      + row('Chave da Web API', 'Em retroachievements.org, Configurações, Chaves. Fica criptografada.', `<input class="fkds-input" type="password" data-dn-in="ra.key" value="" placeholder="${ra.key ? '••••••••  salva' : 'Cole a chave'}" aria-label="Chave da Web API do RetroAchievements">`)
-      + `<div class="fkds-dashed-row">${btn('raSave', 'Salvar conta')}${btn('raTest', busy.raTest ? 'Testando…' : 'Testar conexão')}</div>`))
-      + sec('Steam', 'Conquistas e lista de jogos da sua conta Steam.', card(
-        row('SteamID64', sd.accountName ? `Conta ${esc(sd.accountName)}` : 'Preenchido sozinho quando a Steam é encontrada', `<input class="fkds-input" data-dn-in="steam.id" value="${esc(sd.steamId || '')}" placeholder="76561198000000000" aria-label="SteamID64">`)
-        + row('Chave da Web API', sd.hasApiKey ? 'Salva e criptografada' : 'Opcional, lista também os jogos não instalados', `<input class="fkds-input" type="password" data-dn-in="steam.key" value="" placeholder="${sd.hasApiKey ? '••••••••  salva' : 'Cole a chave'}" aria-label="Chave da Web API da Steam">`)
-        + `<div class="fkds-dashed-row">${btn('steamSave', 'Salvar conta')}${btn('steamTest', busy.steamTest ? 'Testando…' : 'Testar conexão')}${btn('achImport', busy.achImport ? 'Importando…' : 'Importar histórico')}</div>`))
-      + sec('Login nos emuladores', 'O aviso dentro do jogo depende do login no próprio emulador.', card(raEmuRows()))
-      + sec('Avisos de conquista', '', card(
-        row('Avisar ao desbloquear', 'Aparece por cima do jogo.', sw('ach.toastEnabled', on('toastEnabled'), 'Avisar ao desbloquear'))
-        + row('Estilo', '', sel('ach.toastStyle', TOAST_STYLE, s.toastStyle || 'card', 'Estilo do aviso'))
-        + row('Posição', '', sel('ach.toastPosition', TOAST_POS, s.toastPosition || 'bottom-right', 'Posição do aviso'))
-        + row('Tocar som', 'Um som diferente para cada troféu.', `${btn('achPreview', 'Prévia')}${sw('ach.toastSound', on('toastSound'), 'Tocar som')}`)
-        + row('Salvar print', 'Vai para Capturas, junto dos prints do jogo.', sw('ach.screenshotOnAchievement', on('screenshotOnAchievement'), 'Salvar print ao desbloquear'))
-        + `<div class="fkds-dashed-row">${btn('achMore', 'Mais opções do aviso')}</div>`))
-      + sec('Avisos de amigos', 'Amigos da Steam, por cima do jogo.', card(
-        row('Quando um amigo fica online', '', sw('ach.friendsOnline', on('friendsOnline'), 'Quando um amigo fica online'))
-        + row('Quando um amigo começa a jogar', '', sw('ach.friendsPlaying', on('friendsPlaying'), 'Quando um amigo começa a jogar'))
-        + row('Avisar só de favoritos', 'Os favoritos se marcam em Mais opções do aviso.', sw('ach.friendsFavoritesOnly', on('friendsFavoritesOnly'), 'Avisar só de favoritos'))));
+    const raStatus = busy.raMsg || (ra.user && ra.key ? t('Conta salva') : t('Sem conta'));
+    const keyPh = saved => (saved ? '••••••••  ' + t('salva') : t('Cole a chave'));
+    return sec('RetroAchievements', t('Progresso dos jogos de console nos detalhes de cada jogo.'), card(
+      row(t('Mostrar conquistas'), esc(raStatus), sw('ra.enabled', ra.enabled !== false, t('Mostrar conquistas do RetroAchievements')))
+      + row(t('Usuário'), '', `<input class="fkds-input" data-dn-in="ra.user" value="${esc(ra.user || '')}" placeholder="${t('Seu usuário')}" aria-label="${t('Usuário do RetroAchievements')}">`)
+      + row(t('Chave da Web API'), t('Em retroachievements.org, Configurações, Chaves. Fica criptografada.'), `<input class="fkds-input" type="password" data-dn-in="ra.key" value="" placeholder="${keyPh(ra.key)}" aria-label="${t('Chave da Web API do RetroAchievements')}">`)
+      + `<div class="fkds-dashed-row">${btn('raSave', t('Salvar conta'))}${btn('raTest', busy.raTest ? t('Testando…') : t('Testar conexão'))}</div>`))
+      + sec('Steam', t('Conquistas e lista de jogos da sua conta Steam.'), card(
+        row('SteamID64', sd.accountName ? esc(t('Conta {conta}', { conta: sd.accountName })) : t('Preenchido sozinho quando a Steam é encontrada'), `<input class="fkds-input" data-dn-in="steam.id" value="${esc(sd.steamId || '')}" placeholder="76561198000000000" aria-label="SteamID64">`)
+        + row(t('Chave da Web API'), sd.hasApiKey ? t('Salva e criptografada') : t('Opcional, lista também os jogos não instalados'), `<input class="fkds-input" type="password" data-dn-in="steam.key" value="" placeholder="${keyPh(sd.hasApiKey)}" aria-label="${t('Chave da Web API da Steam')}">`)
+        + `<div class="fkds-dashed-row">${btn('steamSave', t('Salvar conta'))}${btn('steamTest', busy.steamTest ? t('Testando…') : t('Testar conexão'))}${btn('achImport', busy.achImport ? t('Importando…') : t('Importar histórico'))}</div>`))
+      + sec(t('Login nos emuladores'), t('O aviso dentro do jogo depende do login no próprio emulador.'), card(raEmuRows()))
+      + sec(t('Avisos de conquista'), '', card(
+        row(t('Avisar ao desbloquear'), t('Aparece por cima do jogo.'), sw('ach.toastEnabled', on('toastEnabled'), t('Avisar ao desbloquear')))
+        + row(t('Estilo'), '', sel('ach.toastStyle', TOAST_STYLE, s.toastStyle || 'card', t('Estilo do aviso')))
+        + row(t('Posição'), '', sel('ach.toastPosition', TOAST_POS, s.toastPosition || 'bottom-right', t('Posição do aviso')))
+        + row(t('Tocar som'), t('Um som diferente para cada troféu.'), `${btn('achPreview', t('Prévia'))}${sw('ach.toastSound', on('toastSound'), t('Tocar som'))}`)
+        + row(t('Salvar print'), t('Vai para Capturas, junto dos prints do jogo.'), sw('ach.screenshotOnAchievement', on('screenshotOnAchievement'), t('Salvar print ao desbloquear')))
+        + `<div class="fkds-dashed-row">${btn('achMore', t('Mais opções do aviso'))}</div>`))
+      + sec(t('Avisos de amigos'), t('Amigos da Steam, por cima do jogo.'), card(
+        row(t('Quando um amigo fica online'), '', sw('ach.friendsOnline', on('friendsOnline'), t('Quando um amigo fica online')))
+        + row(t('Quando um amigo começa a jogar'), '', sw('ach.friendsPlaying', on('friendsPlaying'), t('Quando um amigo começa a jogar')))
+        + row(t('Avisar só de favoritos'), t('Os favoritos se marcam em Mais opções do aviso.'), sw('ach.friendsFavoritesOnly', on('friendsFavoritesOnly'), t('Avisar só de favoritos')))));
   }
 
   // ---------- Perfis e conta ----------
@@ -190,24 +194,24 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const hub = env.hubSync || {};
     const accs = (snap.profiles && snap.profiles.accounts) || [];
     const active = accs.find(a => a.id === (snap.profiles && snap.profiles.activeId)) || accs[0];
-    return sec('Perfis', 'Quem está jogando neste aparelho.', card(
-      row('Perfis neste aparelho', active ? `Jogando agora: ${esc(active.name || '')}` : '', `${accs.length ? pill(`${accs.length} ${accs.length === 1 ? 'perfil' : 'perfis'}`) : ''}${btn('profiles', 'Trocar perfil')}`)))
-      + sec('Conta e nuvem', 'Sessões, saves e progresso sincronizados entre aparelhos.', card(
-        row(`Nuvem e sincronização ${hub.connected ? pill('Conectado', 'latest') : ''}`, 'Conta, aparelho vinculado, servidor e cofre WebDAV.', btn('openCloud', 'Configurar nuvem'))
-        + row('Sincronizar agora', 'Envia suas sessões e baixa as dos outros aparelhos.', btn('cloudSync', busy.cloudSync ? 'Sincronizando…' : 'Sincronizar'))))
-      + sec('Integrações', '', card(
-        row('Mostrar o jogo no Discord', 'Seu perfil exibe o que você está jogando.', sw('discord', !!(dc.enabled || dc.connected), 'Mostrar o jogo no Discord'))
-        + row('YouTube Music e Spotify', 'Música enquanto navega.', btn('openMusic', 'Abrir Música'))));
+    return sec(t('Perfis'), t('Quem está jogando neste aparelho.'), card(
+      row(t('Perfis neste aparelho'), active ? esc(t('Jogando agora: {nome}', { nome: active.name || '' })) : '', `${accs.length ? pill(t({ one: '{n} perfil', other: '{n} perfis' }, { n: accs.length })) : ''}${btn('profiles', t('Trocar perfil'))}`)))
+      + sec(t('Conta e nuvem'), t('Sessões, saves e progresso sincronizados entre aparelhos.'), card(
+        row(`${t('Nuvem e sincronização')} ${hub.connected ? pill(t('Conectado'), 'latest') : ''}`, t('Conta, aparelho vinculado, servidor e cofre WebDAV.'), btn('openCloud', t('Configurar nuvem')))
+        + row(t('Sincronizar agora'), t('Envia suas sessões e baixa as dos outros aparelhos.'), btn('cloudSync', busy.cloudSync ? t('Sincronizando…') : t('Sincronizar')))))
+      + sec(t('Integrações'), '', card(
+        row(t('Mostrar o jogo no Discord'), t('Seu perfil exibe o que você está jogando.'), sw('discord', !!(dc.enabled || dc.connected), t('Mostrar o jogo no Discord')))
+        + row(t('YouTube Music e Spotify'), t('Música enquanto navega.'), btn('openMusic', t('Abrir Música')))));
   }
 
   // ---------- Aparência e som ----------
   function renderAppearance() {
     const ui = getCfg().ui || {};
-    return sec('Aparência', '', card(
-      row(`Modo atual ${pill('Desktop', 'installed')}`, 'A interface para mouse e teclado.', btn('enterConsole', 'Ir para o Modo Console'))
-      + row('Prateleira 3D', 'Seus jogos numa estante física em 3D.', btn('openShelf3d', 'Abrir Prateleira 3D'))))
-      + sec('Som', '', card(
-        row('Efeitos sonoros', 'Sons ao navegar, abrir telas e confirmar.', sw('ui.sound', ui.sound !== false, 'Efeitos sonoros'))));
+    return sec(t('Aparência'), '', card(
+      row(`${t('Modo atual')} ${pill('Desktop', 'installed')}`, t('A interface para mouse e teclado.'), btn('enterConsole', t('Ir para o Modo Console')))
+      + row(t('Prateleira 3D'), t('Seus jogos numa estante física em 3D.'), btn('openShelf3d', t('Abrir Prateleira 3D')))))
+      + sec(t('Som'), '', card(
+        row(t('Efeitos sonoros'), t('Sons ao navegar, abrir telas e confirmar.'), sw('ui.sound', ui.sound !== false, t('Efeitos sonoros')))));
   }
 
   // ---------- Controle ----------
@@ -215,28 +219,28 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const ui = getCfg().ui || {};
     const g = snap.guide || {};
     const cb = (env.consoleBoot && env.consoleBoot.config) || {};
-    return sec('Botões', 'Vale para o Modo Console e para os atalhos do controle no Desktop.', card(
-      row('Desenho dos botões', 'Os botões que aparecem nas dicas da tela.', sel('ui.buttons', PAD_BUTTONS, ui.buttons || 'auto', 'Desenho dos botões'))
-      + row('Botão de confirmar', 'Qual botão seleciona.', sel('ui.confirmButton', PAD_CONFIRM, ui.confirmButton || 'auto', 'Botão de confirmar'))
-      + row('Velocidade de rolagem', 'Ao segurar o analógico ou o direcional.', sel('ui.scrollSpeed', PAD_SCROLL, ui.scrollSpeed || 'normal', 'Velocidade de rolagem'))
-      + row('Vibração do controle', 'Pulsos curtos ao abrir jogo, favoritar e trocar de prateleira.', sw('ui.rumble', ui.rumble !== false, 'Vibração do controle'))))
-      + sec('Durante o jogo', '', card(
-        row('Abrir o Guia segurando R3', 'Bom para portáteis.', sw('guide.holdR3ToOpen', g.holdR3ToOpen !== false, 'Abrir o Guia segurando R3'))
-        + row('Menu do Guia no jogo', 'Pausar, salvar, carregar, capturar a tela ou sair.', sw('ui.homeMenu', ui.homeMenu !== false, 'Menu do Guia no jogo'))
-        + row('Combo para fechar o jogo', 'Segure os botões do combo por um segundo para voltar.', sw('ui.quitCombo', ui.quitCombo !== false, 'Combo para fechar o jogo'))
-        + row('Game Boost ao jogar', 'Energia em alto desempenho enquanto o jogo está aberto.', sw('boost', cb.gameBoostEnabled !== false, 'Game Boost ao jogar'))))
-      + sec('Emuladores', '', card(
-        row('Ajuste automático dos emuladores', 'O Orbitals configura controle, tela cheia e gráficos de cada emulador ao abrir o jogo.', sw('emuSetup.auto', (getCfg().emuSetup || {}).auto !== false, 'Ajuste automático dos emuladores'))));
+    return sec(t('Botões'), t('Vale para o Modo Console e para os atalhos do controle no Desktop.'), card(
+      row(t('Desenho dos botões'), t('Os botões que aparecem nas dicas da tela.'), sel('ui.buttons', PAD_BUTTONS, ui.buttons || 'auto', t('Desenho dos botões')))
+      + row(t('Botão de confirmar'), t('Qual botão seleciona.'), sel('ui.confirmButton', PAD_CONFIRM, ui.confirmButton || 'auto', t('Botão de confirmar')))
+      + row(t('Velocidade de rolagem'), t('Ao segurar o analógico ou o direcional.'), sel('ui.scrollSpeed', PAD_SCROLL, ui.scrollSpeed || 'normal', t('Velocidade de rolagem')))
+      + row(t('Vibração do controle'), t('Pulsos curtos ao abrir jogo, favoritar e trocar de prateleira.'), sw('ui.rumble', ui.rumble !== false, t('Vibração do controle')))))
+      + sec(t('Durante o jogo'), '', card(
+        row(t('Abrir o Guia segurando R3'), t('Bom para portáteis.'), sw('guide.holdR3ToOpen', g.holdR3ToOpen !== false, t('Abrir o Guia segurando R3')))
+        + row(t('Menu do Guia no jogo'), t('Pausar, salvar, carregar, capturar a tela ou sair.'), sw('ui.homeMenu', ui.homeMenu !== false, t('Menu do Guia no jogo')))
+        + row(t('Combo para fechar o jogo'), t('Segure os botões do combo por um segundo para voltar.'), sw('ui.quitCombo', ui.quitCombo !== false, t('Combo para fechar o jogo')))
+        + row(t('Game Boost ao jogar'), t('Energia em alto desempenho enquanto o jogo está aberto.'), sw('boost', cb.gameBoostEnabled !== false, t('Game Boost ao jogar')))))
+      + sec(t('Emuladores'), '', card(
+        row(t('Ajuste automático dos emuladores'), t('O Orbitals configura controle, tela cheia e gráficos de cada emulador ao abrir o jogo.'), sw('emuSetup.auto', (getCfg().emuSetup || {}).auto !== false, t('Ajuste automático dos emuladores')))));
   }
 
   // ---------- Saves e capturas ----------
   function renderSaves() {
     const c = snap.caps || {};
-    return sec('Saves', '', card(
-      row('Memory Card', 'Blocos de saves, versões e backup automático.', btn('openMemcard', 'Abrir Memory Card'))))
-      + sec('Capturas', '', card(
-        row('Pasta das capturas', c.destinationFolder ? esc(c.destinationFolder) : 'Ainda não escolhida', btn('capDest', 'Alterar'))
-        + row('Organizar capturas ao abrir', 'Agrupa prints e vídeos novos por jogo.', sw('caps.organizeOnStartup', c.organizeOnStartup !== false, 'Organizar capturas ao abrir'))));
+    return sec(t('Saves'), '', card(
+      row('Memory Card', t('Blocos de saves, versões e backup automático.'), btn('openMemcard', t('Abrir Memory Card')))))
+      + sec(t('Capturas'), '', card(
+        row(t('Pasta das capturas'), c.destinationFolder ? esc(c.destinationFolder) : t('Ainda não escolhida'), btn('capDest', t('Alterar')))
+        + row(t('Organizar capturas ao abrir'), t('Agrupa prints e vídeos novos por jogo.'), sw('caps.organizeOnStartup', c.organizeOnStartup !== false, t('Organizar capturas ao abrir')))));
   }
 
   const RENDER = { library: renderLibrary, achievements: renderAchievements, profiles: renderProfiles, appearance: renderAppearance, pad: renderPad, saves: renderSaves };
@@ -256,35 +260,35 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     if (id.startsWith('ni:')) {
       if (!env.lojas || !env.lojas.setShowNotInstalled) return '';
       env.lojas.setShowNotInstalled(id.slice(3), next);
-      return next ? 'Jogos não instalados à mostra.' : 'Jogos não instalados escondidos.';
+      return next ? t('Jogos não instalados à mostra.') : t('Jogos não instalados escondidos.');
     }
     const [ns, key] = id.split('.');
-    if (ns === 'ui') { await saveUiPatch({ [key]: next }); return 'Preferência salva.'; }
+    if (ns === 'ui') { await saveUiPatch({ [key]: next }); return t('Preferência salva.'); }
     if (ns === 'steam' || ns === 'pc' || ns === 'emuSetup' || (ns === 'ra' && key === 'enabled')) {
       cfg[ns] = cfg[ns] || {}; cfg[ns][key] = next; await saveCfg();
       if (ns !== 'emuSetup' && ns !== 'ra') rescan();
-      return 'Preferência salva.';
+      return t('Preferência salva.');
     }
     if (ns === 'ach' && f.achievementsSaveSettings) {
       await f.achievementsSaveSettings({ [key]: next });
       snap.achSettings = Object.assign({}, snap.achSettings, { [key]: next });
-      return 'Aviso de conquista salvo.';
+      return t('Aviso de conquista salvo.');
     }
-    if (ns === 'guide' && f.guideSetConfig) { const r = await f.guideSetConfig({ holdR3ToOpen: next }); if (r && r.config) snap.guide = r.config; return 'Preferência salva.'; }
-    if (id === 'boost' && f.consoleBootSaveConfig) { const r = await f.consoleBootSaveConfig({ gameBoostEnabled: next }); if (r) env.set('consoleBoot', r); return 'Preferência salva.'; }
-    if (id === 'discord' && f.discordSetConfig) { const r = await f.discordSetConfig({ enabled: next }); if (r) env.set('discord', Object.assign({}, env.discord, r)); return next ? 'Discord ligado.' : 'Discord desligado.'; }
-    if (ns === 'local' && f.localSetConfig) { const r = await f.localSetConfig({ tagDriveAsFeature: next }); if (r && r.state) env.set('local', r.state); return 'Preferência salva.'; }
-    if (ns === 'caps' && f.capturesSaveConfig) { const r = await f.capturesSaveConfig({ organizeOnStartup: next }); snap.caps = (r && r.config) || Object.assign({}, snap.caps, { organizeOnStartup: next }); return 'Preferência salva.'; }
+    if (ns === 'guide' && f.guideSetConfig) { const r = await f.guideSetConfig({ holdR3ToOpen: next }); if (r && r.config) snap.guide = r.config; return t('Preferência salva.'); }
+    if (id === 'boost' && f.consoleBootSaveConfig) { const r = await f.consoleBootSaveConfig({ gameBoostEnabled: next }); if (r) env.set('consoleBoot', r); return t('Preferência salva.'); }
+    if (id === 'discord' && f.discordSetConfig) { const r = await f.discordSetConfig({ enabled: next }); if (r) env.set('discord', Object.assign({}, env.discord, r)); return next ? t('Discord ligado.') : t('Discord desligado.'); }
+    if (ns === 'local' && f.localSetConfig) { const r = await f.localSetConfig({ tagDriveAsFeature: next }); if (r && r.state) env.set('local', r.state); return t('Preferência salva.'); }
+    if (ns === 'caps' && f.capturesSaveConfig) { const r = await f.capturesSaveConfig({ organizeOnStartup: next }); snap.caps = (r && r.config) || Object.assign({}, snap.caps, { organizeOnStartup: next }); return t('Preferência salva.'); }
     return '';
   }
 
   async function onSelect(id, v) {
     const [ns, key] = id.split('.');
-    if (ns === 'ui') { await saveUiPatch({ [key]: v }); return 'Preferência salva.'; }
+    if (ns === 'ui') { await saveUiPatch({ [key]: v }); return t('Preferência salva.'); }
     if (ns === 'ach' && api() && api().achievementsSaveSettings) {
       await api().achievementsSaveSettings({ [key]: v });
       snap.achSettings = Object.assign({}, snap.achSettings, { [key]: v });
-      return 'Aviso de conquista salvo.';
+      return t('Aviso de conquista salvo.');
     }
     return '';
   }
@@ -294,23 +298,23 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const cfg = getCfg();
     const step = async (k, fn) => { busy[k] = true; rerender(); try { return await fn(); } finally { busy[k] = false; } };
     switch (act) {
-      case 'steamPath': { const p = await pickPath('folder', 'Escolha a pasta da Steam'); if (!p) return ''; cfg.steam = cfg.steam || {}; cfg.steam.path = p; await saveCfg(); rescan(); return 'Pasta da Steam salva.'; }
-      case 'addLocal': { if (!f.localAddFolder) return ''; const r = await f.localAddFolder(); if (r && r.state) env.set('local', r.state); return r && r.canceled ? '' : 'Pasta adicionada.'; }
-      case 'scanLocal': { if (!f.localScan) return ''; await step('scanLocal', () => f.localScan()); if (f.localState) env.set('local', await f.localState()); return 'Procura concluída.'; }
-      case 'addExe': { if (!f.localPickAndAddExe) return ''; const r = await f.localPickAndAddExe(); if (r && r.state) env.set('local', r.state); return r && r.canceled ? '' : 'Jogo adicionado.'; }
+      case 'steamPath': { const p = await pickPath('folder', t('Escolha a pasta da Steam')); if (!p) return ''; cfg.steam = cfg.steam || {}; cfg.steam.path = p; await saveCfg(); rescan(); return t('Pasta da Steam salva.'); }
+      case 'addLocal': { if (!f.localAddFolder) return ''; const r = await f.localAddFolder(); if (r && r.state) env.set('local', r.state); return r && r.canceled ? '' : t('Pasta adicionada.'); }
+      case 'scanLocal': { if (!f.localScan) return ''; await step('scanLocal', () => f.localScan()); if (f.localState) env.set('local', await f.localState()); return t('Procura concluída.'); }
+      case 'addExe': { if (!f.localPickAndAddExe) return ''; const r = await f.localPickAndAddExe(); if (r && r.state) env.set('local', r.state); return r && r.canceled ? '' : t('Jogo adicionado.'); }
       case 'openLocalModal': env.openTool('local'); return '';
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); snap.recomp = f.recompState ? await f.recompState() : snap.recomp; return '';
-      case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : 'Pasta adicionada.'; }
+      case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : t('Pasta adicionada.'); }
       case 'raSave': case 'raTest': {
         cfg.ra = cfg.ra || { user: '', key: '', enabled: true };
         cfg.ra.user = val(host, 'ra.user');
         const k = val(host, 'ra.key'); if (k) cfg.ra.key = k;
         await saveCfg();
-        if (act === 'raSave') return 'Conta do RetroAchievements salva.';
-        if (!bs() || !bs().testApi) return 'O teste não está disponível aqui.';
+        if (act === 'raSave') return t('Conta do RetroAchievements salva.');
+        if (!bs() || !bs().testApi) return t('O teste não está disponível aqui.');
         const r = await step('raTest', () => bs().testApi('ra').catch(e => ({ state: 'fail', msg: e && e.message })));
-        busy.raMsg = r && r.state === 'ok' ? 'Conectado' : r && r.state === 'none' ? 'Preencha usuário e chave primeiro' : `Não conectou${r && r.msg ? `: ${r.msg}` : ''}`;
+        busy.raMsg = r && r.state === 'ok' ? t('Conectado') : r && r.state === 'none' ? t('Preencha usuário e chave primeiro') : (r && r.msg ? t('Não conectou: {erro}', { erro: r.msg }) : t('Não conectou'));
         return busy.raMsg;
       }
       case 'steamSave': case 'steamTest': {
@@ -321,21 +325,21 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         const saved = await f.steamDownloadsSetConfig(patch);
         const st = f.steamDownloadsState ? await f.steamDownloadsState({ force: true }).catch(() => null) : null;
         env.set('steamDl', saved && typeof saved === 'object' ? Object.assign({}, st, { config: saved }) : st);
-        if (act === 'steamSave') return 'Conta da Steam salva.';
+        if (act === 'steamSave') return t('Conta da Steam salva.');
         if (!f.steamDownloadsRefreshOwned) return '';
         const r = await step('steamTest', () => f.steamDownloadsRefreshOwned({ force: true }).catch(e => ({ error: e && e.message })));
-        return r && r.error ? `Não conectou: ${r.error}` : 'Steam conectada.';
+        return r && r.error ? t('Não conectou: {erro}', { erro: r.error }) : t('Steam conectada.');
       }
       case 'achImport': {
         if (!f.achievementsImport) return '';
         const r = await step('achImport', () => f.achievementsImport({ pickFile: false }).catch(e => ({ error: e && e.message })));
-        return r && r.error ? `Não deu para importar: ${r.error}` : 'Histórico importado.';
+        return r && r.error ? t('Não deu para importar: {erro}', { erro: r.error }) : t('Histórico importado.');
       }
       case 'raEmu': {
         if (!bs() || !bs().raEmulators) return '';
         const l = await step('raEmu', () => bs().raEmulators().catch(() => null));
         snap.raEmu = Array.isArray(l) ? l : snap.raEmu || [];
-        return 'Login nos emuladores verificado.';
+        return t('Login nos emuladores verificado.');
       }
       case 'achPreview': if (f.achievementsPreview) await f.achievementsPreview('gold', snap.achSettings || {}); return '';
       case 'achMore': env.openAchNotify(); return '';
@@ -344,7 +348,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       case 'cloudSync': {
         if (!f.hubSync) return '';
         const r = await step('cloudSync', () => f.hubSync({ full: false }).catch(e => ({ error: e && e.message })));
-        return r && r.ok ? 'Sincronizado.' : 'Não deu para sincronizar. Confira a conexão e tente de novo.';
+        return r && r.ok ? t('Sincronizado.') : t('Não deu para sincronizar. Confira a conexão e tente de novo.');
       }
       case 'openMusic': if (window.FORK_MUSIC_HUB && window.FORK_MUSIC_HUB.openPage) window.FORK_MUSIC_HUB.openPage(); return '';
       case 'enterConsole': if (window.FORK_HUB && window.FORK_HUB.setTheme) window.FORK_HUB.setTheme('console'); return '';
@@ -352,12 +356,12 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       case 'openMemcard': env.openTool('memcard'); return '';
       case 'capDest': {
         if (!f.capturesPickFolder || !f.capturesSaveConfig) return '';
-        const p = await f.capturesPickFolder('Escolher a pasta das capturas');
+        const p = await f.capturesPickFolder(t('Escolher a pasta das capturas'));
         const dir = typeof p === 'string' ? p : p && (p.path || p.folder);
         if (!dir) return '';
         const r = await f.capturesSaveConfig({ destinationFolder: dir });
         snap.caps = (r && r.config) || Object.assign({}, snap.caps, { destinationFolder: dir });
-        return 'Pasta das capturas salva.';
+        return t('Pasta das capturas salva.');
       }
       default: return '';
     }
@@ -367,29 +371,29 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const cfg = getCfg();
     const c = cfg.systems && cfg.systems[id];
     if (!c) return '';
-    const p = await pickPath('folder', 'Escolha a pasta de jogos deste console');
+    const p = await pickPath('folder', t('Escolha a pasta de jogos deste console'));
     if (!p) return '';
     c.romDirs = Array.isArray(c.romDirs) ? c.romDirs : [];
     if (c.romDirs.length) c.romDirs[0] = p; else c.romDirs.push(p);
     await saveCfg(); rescan();
-    return 'Pasta de jogos salva. Buscando os jogos.';
+    return t('Pasta de jogos salva. Buscando os jogos.');
   }
 
   async function onEmu(id) {
     const cfg = getCfg();
     const c = cfg.systems && cfg.systems[id];
     if (!c) return '';
-    const p = await pickPath('file', 'Escolha o programa do emulador');
+    const p = await pickPath('file', t('Escolha o programa do emulador'));
     if (!p) return '';
     c.emulator = p;
     // Emulador primeiro, jogos depois: sem pasta de jogos, já pede a pasta para puxar os jogos.
     let dir = '';
     if (!(c.romDirs || []).length) {
-      dir = await pickPath('folder', 'Agora escolha a pasta de jogos deste console');
+      dir = await pickPath('folder', t('Agora escolha a pasta de jogos deste console'));
       if (dir) c.romDirs = [dir];
     }
     await saveCfg(); rescan();
-    return dir ? 'Emulador e pasta de jogos salvos. Buscando os jogos.' : 'Emulador salvo.';
+    return dir ? t('Emulador e pasta de jogos salvos. Buscando os jogos.') : t('Emulador salvo.');
   }
 
   // env: { local, steamDl, discord, hubSync, consoleBoot, set(k,v), openTool(id), openAdvanced(page), openAchNotify() }
@@ -397,7 +401,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const run = async (el, fn) => {
       el.disabled = true;
       let msg = '';
-      try { msg = await fn(); } catch (e) { msg = `Não deu certo: ${(e && e.message) || e}`; }
+      try { msg = await fn(); } catch (e) { msg = t('Não deu certo: {erro}', { erro: (e && e.message) || e }); }
       done(msg);
     };
     const rerender = () => done(null);
@@ -407,17 +411,17 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     host.querySelectorAll('[data-dn-addsys]').forEach(el => el.addEventListener('change', () => {
       if (!el.value) return;
       shownExtra.add(el.value);
-      done('Console adicionado. Escolha o emulador e, em seguida, a pasta de jogos.');
+      done(t('Console adicionado. Escolha o emulador e, em seguida, a pasta de jogos.'));
     }));
     host.querySelectorAll('[data-dn-rom]').forEach(el => el.addEventListener('click', () => run(el, () => onRom(el.dataset.dnRom))));
     host.querySelectorAll('[data-dn-emu]').forEach(el => el.addEventListener('click', () => run(el, () => onEmu(el.dataset.dnEmu))));
     host.querySelectorAll('[data-dn-rmlocal]').forEach(el => el.addEventListener('click', () => run(el, async () => {
       const f = api(); if (!f || !f.localRemoveFolder) return '';
-      const r = await f.localRemoveFolder(el.dataset.dnRmlocal); if (r && r.state) env.set('local', r.state); return 'Pasta removida.';
+      const r = await f.localRemoveFolder(el.dataset.dnRmlocal); if (r && r.state) env.set('local', r.state); return t('Pasta removida.');
     })));
     host.querySelectorAll('[data-dn-rmrecomp]').forEach(el => el.addEventListener('click', () => run(el, async () => {
       const f = api(); if (!f || !f.recompRemoveDir) return '';
-      const r = await f.recompRemoveDir(el.dataset.dnRmrecomp); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return 'Pasta removida.';
+      const r = await f.recompRemoveDir(el.dataset.dnRmrecomp); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return t('Pasta removida.');
     })));
   }
 

@@ -1,10 +1,10 @@
 'use strict';
-// [FORK] Capturas & Organizador UI — Ultra-clean single-toolbar paginated gallery,
-// real video thumbnails, platform logo per game, auto-dismissing toast feedback,
-// cinematic Lightbox with filmstrip & controller nav, and Config + Logs inside Configurações.
+// [FORK] Capturas: galeria, lightbox, config e log.
 
 window.FORK_CAPTURES = (() => {
   const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
+  const loc = () => window.FORK_I18N && window.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR';
   const fmtDt = ms => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDateTime(ms) : '';
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
 
@@ -63,7 +63,7 @@ window.FORK_CAPTURES = (() => {
     const key = normTitle(gameName);
     if (!key) return { id: 'pc', label: 'PC' };
     if (platLookupCache.map.has(key)) return platLookupCache.map.get(key);
-    // Fuzzy prefix match for truncated folder names
+    // prefixo aproximado p/ pasta truncada
     for (const [k, v] of platLookupCache.map.entries()) {
       if (k.length >= 4 && (key.includes(k) || k.includes(key))) return v;
     }
@@ -75,7 +75,7 @@ window.FORK_CAPTURES = (() => {
       return `<img class="fk-cap-plogo" src="fork/logos/${esc(plat.id)}.png" alt="${esc(plat.label)}" title="${esc(plat.label)}">`;
     }
     if (plat && plat.id === 'local') {
-      return `<img class="fk-cap-plogo" src="fork/logos/local.svg" alt="Jogos Locais" title="Jogos Locais">`;
+      return `<img class="fk-cap-plogo" src="fork/logos/local.svg" alt="${t('Jogos Locais')}" title="${t('Jogos Locais')}">`;
     }
     return `<span class="fk-cap-pbadge" title="${esc((plat && plat.label) || 'PC')}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>`;
   }
@@ -141,7 +141,7 @@ window.FORK_CAPTURES = (() => {
         state.page = gal.page || 1;
       }
       if (logsRes && Array.isArray(logsRes.lines)) state.logs = logsRes.lines;
-    } catch (e) { console.warn('[fork:captures] gallery load failed:', e); showToast((e && e.message) || 'Falha ao carregar a galeria.'); }
+    } catch (e) { console.warn('[fork:captures] gallery load failed:', e); showToast((e && e.message) || t('Falha ao carregar a galeria.')); }
     state.loading = false;
     rerenderCurrent();
   }
@@ -213,7 +213,7 @@ window.FORK_CAPTURES = (() => {
       const stripItems = items.slice(winStart, winEnd);
 
       back.innerHTML = `
-        <div class="fk-modal lb-full fk-lb-cinema" role="dialog" aria-modal="true" aria-label="Visualizar Captura">
+        <div class="fk-modal lb-full fk-lb-cinema" role="dialog" aria-modal="true" aria-label="${t('Visualizar Captura')}">
           <div class="fk-lb-top">
             <div class="fk-lb-title-wrap">
               ${platformIconHtml(plat)}
@@ -223,24 +223,24 @@ window.FORK_CAPTURES = (() => {
               </div>
             </div>
             <div class="fk-lb-top-acts">
-              <button type="button" class="fk-lb-icon-btn" data-lb="open" title="Abrir pasta" aria-label="Abrir pasta">
+              <button type="button" class="fk-lb-icon-btn" data-lb="open" title="${t('Abrir pasta')}" aria-label="${t('Abrir pasta')}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
               </button>
-              <button type="button" class="fk-lb-icon-btn danger" data-lb="del" title="Excluir captura" aria-label="Excluir captura">
+              <button type="button" class="fk-lb-icon-btn danger" data-lb="del" title="${t('Excluir captura')}" aria-label="${t('Excluir captura')}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
               </button>
-              <button type="button" class="fk-lb-icon-btn primary" data-lb="close" title="Fechar (Esc / B)" aria-label="Fechar">
+              <button type="button" class="fk-lb-icon-btn primary" data-lb="close" title="${t('Fechar (Esc / B)')}" aria-label="${t('Fechar')}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
           </div>
           <div class="fk-lb-main">
             <div class="fk-lb-stage">
-              ${items.length > 1 ? `<button type="button" class="fk-lb-arrow left" data-lb="prev" aria-label="Anterior">‹</button>` : ''}
+              ${items.length > 1 ? `<button type="button" class="fk-lb-arrow left" data-lb="prev" aria-label="${t('Anterior')}">‹</button>` : ''}
               ${it.kind === 'video'
                 ? `<video class="fk-lb-media" src="${esc(it.url)}" controls autoplay></video>`
                 : `<img class="fk-lb-media" src="${esc(it.url)}" alt="${esc(it.game)}">`}
-              ${items.length > 1 ? `<button type="button" class="fk-lb-arrow right" data-lb="next" aria-label="Próximo">›</button>` : ''}
+              ${items.length > 1 ? `<button type="button" class="fk-lb-arrow right" data-lb="next" aria-label="${t('Próximo')}">›</button>` : ''}
             </div>
 
             <div class="fk-lb-strip" id="fkLbStrip">
@@ -257,9 +257,9 @@ window.FORK_CAPTURES = (() => {
             </div>
 
             <div class="fk-lb-foot">
-              <span><span class="fk-hint-k">← →</span>Anterior / Próxima</span>
-              <span><span class="fk-hint-k">LB / RB</span>Pular 5</span>
-              <span><span class="fk-hint-k">Esc / B</span>Fechar</span>
+              <span><span class="fk-hint-k">← →</span>${t('Anterior / Próxima')}</span>
+              <span><span class="fk-hint-k">LB / RB</span>${t('Pular 5')}</span>
+              <span><span class="fk-hint-k">Esc / B</span>${t('Fechar')}</span>
             </div>
           </div>
         </div>
@@ -271,18 +271,18 @@ window.FORK_CAPTURES = (() => {
         b.addEventListener('click', () => { idx = Number(b.dataset.lbJump); drawLb(); });
       });
       back.querySelector('[data-lb="open"]').addEventListener('click', () => {
-        // the file is shown selected in Explorer (never opened/launched)
-        if (api()) api().capturesOpenPath(it.path).catch(e => showToast((e && e.message) || 'Não foi possível abrir a pasta.'));
+        // só seleciona no Explorer, nunca abre
+        if (api()) api().capturesOpenPath(it.path).catch(e => showToast((e && e.message) || t('Não foi possível abrir a pasta.')));
       });
       back.querySelector('[data-lb="del"]').addEventListener('click', async () => {
         try {
           await api().capturesDelete(it.path);
           items.splice(idx, 1);
-          showToast(`Captura de ${it.game} removida.`);
+          showToast(t('Captura de {jogo} removida.', { jogo: it.game }));
           if (!items.length) { closeLb(); refreshAll(true); }
           else { idx = Math.min(idx, items.length - 1); drawLb(); refreshAll(true); }
         } catch (err) {
-          showToast(`Erro ao excluir: ${err.message || err}`);
+          showToast(t('Erro ao excluir: {erro}', { erro: err.message || err }));
         }
       });
 
@@ -303,40 +303,40 @@ window.FORK_CAPTURES = (() => {
     const endIdx = Math.min(totalFiltered, startIdx + (g.items ? g.items.length : 0) - 1);
     return `
       <div class="fk-pager">
-        <div class="fk-pager-info">Exibindo <b>${startIdx}–${endIdx}</b> de <b>${totalFiltered}</b> capturas</div>
+        <div class="fk-pager-info">${t('Exibindo <b>{de}–{ate}</b> de <b>{total}</b> capturas', { de: startIdx, ate: endIdx, total: totalFiltered })}</div>
         <div class="fk-pager-btns">
-          <button type="button" class="fk-btn small" data-cpage="1" ${page <= 1 ? 'disabled' : ''}>« Primeira</button>
-          <button type="button" class="fk-btn small" data-cpage="${page - 1}" ${page <= 1 ? 'disabled' : ''}>‹ Anterior</button>
-          <span class="fk-pager-num">Página ${page} / ${totalPages}</span>
-          <button type="button" class="fk-btn small" data-cpage="${page + 1}" ${page >= totalPages ? 'disabled' : ''}>Próxima ›</button>
-          <button type="button" class="fk-btn small" data-cpage="${totalPages}" ${page >= totalPages ? 'disabled' : ''}>Última »</button>
-          <select class="fk-select-inline" data-cpsize="1" aria-label="Itens por página">
-            ${[24, 36, 60].map(n => `<option value="${n}" ${state.pageSize === n ? 'selected' : ''}>${n}/pág</option>`).join('')}
+          <button type="button" class="fk-btn small" data-cpage="1" ${page <= 1 ? 'disabled' : ''}>${t('« Primeira')}</button>
+          <button type="button" class="fk-btn small" data-cpage="${page - 1}" ${page <= 1 ? 'disabled' : ''}>${t('‹ Anterior')}</button>
+          <span class="fk-pager-num">${t('Página {p} / {total}', { p: page, total: totalPages })}</span>
+          <button type="button" class="fk-btn small" data-cpage="${page + 1}" ${page >= totalPages ? 'disabled' : ''}>${t('Próxima ›')}</button>
+          <button type="button" class="fk-btn small" data-cpage="${totalPages}" ${page >= totalPages ? 'disabled' : ''}>${t('Última »')}</button>
+          <select class="fk-select-inline" data-cpsize="1" aria-label="${t('Itens por página')}">
+            ${[24, 36, 60].map(n => `<option value="${n}" ${state.pageSize === n ? 'selected' : ''}>${t('{n}/pág', { n })}</option>`).join('')}
           </select>
         </div>
       </div>
     `;
   }
 
-  // [FORK] Desktop repaginado: "4 de dezembro" (com o ano quando não é o ano corrente)
+  // [FORK] Desktop: "4 de dezembro" (ano só se não for o corrente)
   function dayLabel(ms) {
     if (!ms) return '';
     const d = new Date(ms);
     const opts = d.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' };
-    return d.toLocaleDateString('pt-BR', opts);
+    return d.toLocaleDateString(loc(), opts);
   }
 
   function renderGalleryHtml(g) {
     const byDay = !!document.querySelector('.rc-shell #rcMain');
     let lastDay = '';
     if (!g.items || !g.items.length) {
-      return `<div class="fk-info-banner">${state.loading ? 'Indexando suas pastas de capturas…' : 'Nenhuma captura encontrada com esses filtros.'}</div>`;
+      return `<div class="fk-info-banner">${state.loading ? t('Indexando suas pastas de capturas…') : t('Nenhuma captura encontrada com esses filtros.')}</div>`;
     }
     return `
       <div class="fk-cap-grid">
         ${g.items.map((it, i) => {
           const plat = resolvePlatformForGame(it.game);
-          // [FORK] Desktop repaginado: título de dia quando a data muda (a ordem já é da mais nova para a mais antiga)
+          // título de dia ao mudar a data
           const day = byDay ? dayLabel(it.mtimeMs) : '';
           const dayHead = day && day !== lastDay ? `<h2 class="fk-cap-day">${esc(day)}</h2>` : '';
           if (byDay) lastDay = day;
@@ -344,8 +344,8 @@ window.FORK_CAPTURES = (() => {
             <button type="button" class="fk-cap-card" data-cidx="${i}">
               <div class="fk-cap-thumb">
                 <img src="${esc(it.thumbUrl || it.url)}" alt="" loading="lazy" decoding="async">
-                ${it.kind === 'video' ? `<span class="fk-cap-play-ico" aria-hidden="true">▶</span><span class="fk-cap-vid-badge">VÍDEO</span>` : ''}
-                ${it.pending ? `<span class="fk-cap-pend-tag">Pendente</span>` : ''}
+                ${it.kind === 'video' ? `<span class="fk-cap-play-ico" aria-hidden="true">▶</span><span class="fk-cap-vid-badge">${t('VÍDEO')}</span>` : ''}
+                ${it.pending ? `<span class="fk-cap-pend-tag">${t('Pendente')}</span>` : ''}
               </div>
               <div class="fk-cap-meta">
                 <div class="fk-cap-title-row">
@@ -374,10 +374,10 @@ window.FORK_CAPTURES = (() => {
     const subBar = `
       <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">
         <div class="fk-seg-group">
-          <button type="button" class="fk-seg-btn ${state.cfgView === 'rules' ? 'active' : ''}" data-cfgview="rules">Regras & Pastas</button>
-          <button type="button" class="fk-seg-btn ${state.cfgView === 'logs' ? 'active' : ''}" data-cfgview="logs">Histórico / Log</button>
+          <button type="button" class="fk-seg-btn ${state.cfgView === 'rules' ? 'active' : ''}" data-cfgview="rules">${t('Regras & Pastas')}</button>
+          <button type="button" class="fk-seg-btn ${state.cfgView === 'logs' ? 'active' : ''}" data-cfgview="logs">${t('Histórico / Log')}</button>
         </div>
-        ${state.cfgView === 'logs' ? `<button type="button" class="fk-btn small" data-cap="reloadLogs">Atualizar log</button>` : ''}
+        ${state.cfgView === 'logs' ? `<button type="button" class="fk-btn small" data-cap="reloadLogs">${t('Atualizar log')}</button>` : ''}
       </div>
     `;
 
@@ -385,9 +385,9 @@ window.FORK_CAPTURES = (() => {
       return `
         ${subBar}
         <div class="fk-card">
-          <div class="fk-card-head"><h3>Log de Organização e Capturas (últimos 80 registros)</h3></div>
+          <div class="fk-card-head"><h3>${t('Log de Organização e Capturas (últimos 80 registros)')}</h3></div>
           <div class="fk-log-box">
-            ${state.logs.length ? state.logs.map(l => `<div>${esc(l)}</div>`).join('') : '<div style="color:#64748b">Nenhum registro ainda.</div>'}
+            ${state.logs.length ? state.logs.map(l => `<div>${esc(l)}</div>`).join('') : '<div style="color:#64748b">' + t('Nenhum registro ainda.') + '</div>'}
           </div>
         </div>
       `;
@@ -397,42 +397,42 @@ window.FORK_CAPTURES = (() => {
       ${subBar}
       <div class="fk-cfg-grid">
         <div class="fk-card" style="display:flex;flex-direction:column;gap:12px">
-          <div class="fk-card-head" style="margin:0"><h3>Pastas e Padrões de Organização</h3></div>
+          <div class="fk-card-head" style="margin:0"><h3>${t('Pastas e Padrões de Organização')}</h3></div>
 
           <div class="fk-field">
             <label>Pastas de Origem (uma por linha ou separadas por ;)</label>
             <div style="display:flex;gap:8px;align-items:flex-start">
               <textarea id="capSrc" style="flex:1;min-height:62px">${esc(c.sourceFolders || '')}</textarea>
-              <button type="button" class="fk-btn small" data-cpick="src">+ Pasta…</button>
+              <button type="button" class="fk-btn small" data-cpick="src">${t('+ Pasta…')}</button>
             </div>
           </div>
 
           <div class="fk-field">
-            <label>Pasta de Destino Organizada</label>
+            <label>${t('Pasta de Destino Organizada')}</label>
             <div style="display:flex;gap:8px">
               <input id="capDest" type="text" value="${esc(c.destinationFolder || '')}" style="flex:1">
-              <button type="button" class="fk-btn small" data-cpick="dest">Escolher…</button>
+              <button type="button" class="fk-btn small" data-cpick="dest">${t('Escolher…')}</button>
             </div>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="fk-field">
-              <label>Padrão de Subpasta ({Jogo}, {Tipo}, {Ano}, {Mes})</label>
+              <label>${t('Padrão de subpasta')} ({Jogo}, {Tipo}, {Ano}, {Mes})</label>
               <input id="capFolderPat" type="text" value="${esc(c.folderPattern || '{Jogo}\\{Tipo}')}">
             </div>
             <div class="fk-field">
-              <label>Padrão de Arquivo ({Jogo}, {Data}, {Hora}, {Original})</label>
+              <label>${t('Padrão de arquivo')} ({Jogo}, {Data}, {Hora}, {Original})</label>
               <input id="capFilePat" type="text" value="${esc(c.filePattern || '{Jogo}_{Data}_{Hora}')}">
             </div>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="fk-field">
-              <label>Extensões de Imagens</label>
+              <label>${t('Extensões de Imagens')}</label>
               <input id="capImgExt" type="text" value="${esc(c.imageExtensions || '.png,.jpg,.jpeg,.bmp,.webp')}">
             </div>
             <div class="fk-field">
-              <label>Extensões de Vídeos</label>
+              <label>${t('Extensões de Vídeos')}</label>
               <input id="capVidExt" type="text" value="${esc(c.videoExtensions || '.mp4,.mkv,.wmv,.mov')}">
             </div>
           </div>
@@ -444,27 +444,27 @@ window.FORK_CAPTURES = (() => {
         </div>
 
         <div class="fk-card" style="display:flex;flex-direction:column;gap:12px">
-          <div class="fk-card-head" style="margin:0"><h3>Regras de Associação, Atalho e Automação</h3></div>
+          <div class="fk-card-head" style="margin:0"><h3>${t('Regras de Associação, Atalho e Automação')}</h3></div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
             <div class="fk-field">
-              <label>Delay pós-jogo (seg)</label>
+              <label>${t('Delay pós-jogo (seg)')}</label>
               <input id="capDelay" type="number" min="0" max="300" value="${Number(c.delaySeconds ?? 15)}">
             </div>
             <div class="fk-field">
-              <label>Tolerância sessão (min)</label>
+              <label>${t('Tolerância sessão (min)')}</label>
               <input id="capTol" type="number" min="0" max="180" value="${Number(c.toleranceMinutes ?? 10)}">
             </div>
             <div class="fk-field">
-              <label>Auto-print (min)</label>
+              <label>${t('Auto-print (min)')}</label>
               <input id="capAutoInt" type="number" min="1" max="240" value="${Number(c.screenshotIntervalMinutes ?? 30)}">
             </div>
           </div>
 
           <div class="fk-field">
-            <label>Atalho Global de Captura</label>
+            <label>${t('Atalho Global de Captura')}</label>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-              ${chk('capHkEn', 'Ativo', c.hotkeyEnabled !== false)}
+              ${chk('capHkEn', t('Ativo'), c.hotkeyEnabled !== false)}
               ${chk('capHkCtrl', 'Ctrl', c.hotkeyCtrl !== false)}
               ${chk('capHkAlt', 'Alt', !!c.hotkeyAlt)}
               ${chk('capHkShift', 'Shift', c.hotkeyShift !== false)}
@@ -474,21 +474,21 @@ window.FORK_CAPTURES = (() => {
 
           <div class="fk-chk-list">
             ${chk('capMove', 'Mover arquivos (desmarcado = copiar mantendo originais)', c.moveFiles !== false)}
-            ${chk('capOrgAfter', 'Organizar automaticamente após fechar um jogo', c.organizeAfterGame !== false)}
-            ${chk('capOrgStart', 'Organizar automaticamente ao iniciar o Hub', c.organizeOnStartup !== false)}
-            ${chk('capMatchSess', 'Associar por janela de sessão (Hub + Playnite)', c.matchBySession !== false)}
-            ${chk('capMatchPref', 'Associar pelo prefixo do arquivo + apelidos', c.matchByPrefix !== false)}
-            ${chk('capMatchLib', 'Associar por título na biblioteca', c.matchByLibrary !== false)}
-            ${chk('capFallback', 'Usar prefixo limpo do arquivo como fallback', c.fallbackToFileName !== false)}
-            ${chk('capAutoCap', 'Auto-print periódico enquanto joga', !!c.autoCaptureEnabled)}
-            ${chk('capAchShot', 'Print automático ao desbloquear conquista', !!(state.achSettings && state.achSettings.screenshotOnAchievement))}
-            ${chk('capAchClip', 'Clipe dos últimos 30s ao desbloquear conquista', !!(state.achSettings && state.achSettings.clipOnAchievement))}
-            ${chk('capSub', 'Incluir subpastas na galeria', c.galleryIncludeSubfolders !== false)}
-            ${chk('capLog', 'Gravar histórico em captures.log', c.writeLog !== false)}
+            ${chk('capOrgAfter', t('Organizar automaticamente após fechar um jogo'), c.organizeAfterGame !== false)}
+            ${chk('capOrgStart', t('Organizar automaticamente ao iniciar o Hub'), c.organizeOnStartup !== false)}
+            ${chk('capMatchSess', t('Associar por janela de sessão (Hub + Playnite)'), c.matchBySession !== false)}
+            ${chk('capMatchPref', t('Associar pelo prefixo do arquivo + apelidos'), c.matchByPrefix !== false)}
+            ${chk('capMatchLib', t('Associar por título na biblioteca'), c.matchByLibrary !== false)}
+            ${chk('capFallback', t('Usar prefixo limpo do arquivo como fallback'), c.fallbackToFileName !== false)}
+            ${chk('capAutoCap', t('Auto-print periódico enquanto joga'), !!c.autoCaptureEnabled)}
+            ${chk('capAchShot', t('Print automático ao desbloquear conquista'), !!(state.achSettings && state.achSettings.screenshotOnAchievement))}
+            ${chk('capAchClip', t('Clipe dos últimos 30s ao desbloquear conquista'), !!(state.achSettings && state.achSettings.clipOnAchievement))}
+            ${chk('capSub', t('Incluir subpastas na galeria'), c.galleryIncludeSubfolders !== false)}
+            ${chk('capLog', t('Gravar histórico em captures.log'), c.writeLog !== false)}
           </div>
 
           <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:auto">
-            <button type="button" class="rc-cta-primary" data-cap="saveCfg">Salvar configurações</button>
+            <button type="button" class="rc-cta-primary" data-cap="saveCfg">${t('Salvar configurações')}</button>
           </div>
         </div>
       </div>
@@ -502,42 +502,42 @@ window.FORK_CAPTURES = (() => {
     const page = g.page || 1;
     const totalPages = g.totalPages || 1;
 
-    // [FORK] Desktop repaginado: cabeçalho de página igual ao resto do modo Desktop (só dentro do .rc-shell)
+    // cabeçalho do Desktop (.rc-shell)
     const rcHead = container.closest && container.closest('.rc-shell')
-      ? `<div class="rcd-head rcd-cap-head"><div><h1 class="rcd-title">Capturas</h1><p class="rcd-sub">${Number(g.totalCount || 0).toLocaleString('pt-BR')} ${g.totalCount === 1 ? 'captura' : 'capturas'}${(g.games || []).length ? ` · ${g.games.length} ${g.games.length === 1 ? 'jogo' : 'jogos'}` : ''}</p></div></div>`
+      ? `<div class="rcd-head rcd-cap-head"><div><h1 class="rcd-title">${t('Capturas')}</h1><p class="rcd-sub">${t({ one: '1 captura', other: '{n} capturas' }, { n: Number(g.totalCount || 0).toLocaleString(loc()) })}${(g.games || []).length ? ` · ${t({ one: '1 jogo', other: '{n} jogos' }, { n: g.games.length })}` : ''}</p></div></div>`
       : '';
     container.innerHTML = `${rcHead}
       <div class="fk-cap-toolbar">
         <div class="fk-cap-tb-group">
           <div class="fk-seg-group">
-            <button type="button" class="fk-seg-btn ${state.subTab === 'gallery' ? 'active' : ''}" data-ctab="gallery">Galeria</button>
-            <button type="button" class="fk-seg-btn ${state.subTab === 'config' ? 'active' : ''}" data-ctab="config">Configurações</button>
+            <button type="button" class="fk-seg-btn ${state.subTab === 'gallery' ? 'active' : ''}" data-ctab="gallery">${t('Galeria')}</button>
+            <button type="button" class="fk-seg-btn ${state.subTab === 'config' ? 'active' : ''}" data-ctab="config">${t('Configurações')}</button>
           </div>
           ${state.subTab === 'gallery' ? `
             <span class="fk-tb-sep"></span>
-            <button type="button" class="fk-sort-pill ${state.filterKind === 'all' ? 'active' : ''}" data-ckind="all">Tudo (${g.totalCount || 0})</button>
-            <button type="button" class="fk-sort-pill ${state.filterKind === 'image' ? 'active' : ''}" data-ckind="image">Prints (${g.totalImages || 0})</button>
-            <button type="button" class="fk-sort-pill ${state.filterKind === 'video' ? 'active' : ''}" data-ckind="video">Vídeos (${g.totalVideos || 0})</button>
+            <button type="button" class="fk-sort-pill ${state.filterKind === 'all' ? 'active' : ''}" data-ckind="all">${t('Tudo ({n})', { n: g.totalCount || 0 })}</button>
+            <button type="button" class="fk-sort-pill ${state.filterKind === 'image' ? 'active' : ''}" data-ckind="image">${t('Prints ({n})', { n: g.totalImages || 0 })}</button>
+            <button type="button" class="fk-sort-pill ${state.filterKind === 'video' ? 'active' : ''}" data-ckind="video">${t('Vídeos ({n})', { n: g.totalVideos || 0 })}</button>
             <select class="fk-select-inline" id="fkCapGameSel" style="max-width:210px">
-              <option value="">Todos os jogos (${(g.games || []).length})</option>
+              <option value="">${t('Todos os jogos ({n})', { n: (g.games || []).length })}</option>
               ${(g.games || []).map(gm => `<option value="${esc(gm.name)}" ${state.filterGame === gm.name ? 'selected' : ''}>${esc(gm.name)} (${gm.count})</option>`).join('')}
             </select>
-            <input class="fk-search" id="fkCapSearch" type="search" placeholder="Filtrar jogo…" value="${esc(state.search)}" style="width:145px;padding:6px 10px;font-size:12.5px">
+            <input class="fk-search" id="fkCapSearch" type="search" placeholder="${t('Filtrar jogo…')}" value="${esc(state.search)}" style="width:145px;padding:6px 10px;font-size:12.5px">
           ` : ''}
         </div>
 
         <div class="fk-cap-tb-group">
           ${state.subTab === 'gallery' && totalPages > 1 ? `
             <div class="fk-mini-pager">
-              <button type="button" class="fk-btn small" data-cpage="${page - 1}" ${page <= 1 ? 'disabled' : ''} title="Página anterior">‹</button>
+              <button type="button" class="fk-btn small" data-cpage="${page - 1}" ${page <= 1 ? 'disabled' : ''} title="${t('Página anterior')}">‹</button>
               <span>${page}/${totalPages}</span>
-              <button type="button" class="fk-btn small" data-cpage="${page + 1}" ${page >= totalPages ? 'disabled' : ''} title="Próxima página">›</button>
+              <button type="button" class="fk-btn small" data-cpage="${page + 1}" ${page >= totalPages ? 'disabled' : ''} title="${t('Próxima página')}">›</button>
             </div>
           ` : ''}
-          <button type="button" class="rc-cta-primary" style="padding:6px 12px;font-size:12px" data-cap="capture">Capturar</button>
+          <button type="button" class="rc-cta-primary" style="padding:6px 12px;font-size:12px" data-cap="capture">${t('Capturar')}</button>
           <button type="button" class="fk-btn primary small" data-cap="organize">Organizar${pend ? ` (${pend})` : ''}</button>
-          <button type="button" class="fk-btn small" data-cap="openDest" title="Abrir pasta organizada">Pasta</button>
-          <button type="button" class="fk-btn small" data-cap="refresh" title="Atualizar galeria">↻</button>
+          <button type="button" class="fk-btn small" data-cap="openDest" title="${t('Abrir pasta organizada')}">${t('Pasta')}</button>
+          <button type="button" class="fk-btn small" data-cap="refresh" title="${t('Atualizar galeria')}">↻</button>
         </div>
       </div>
 
@@ -614,30 +614,30 @@ window.FORK_CAPTURES = (() => {
         const f = api();
         if (!f) return;
         if (a === 'refresh' || a === 'reloadLogs') {
-          showToast('Galeria atualizada.');
+          showToast(t('Galeria atualizada.'));
           return refreshAll(true);
         }
         if (a === 'openDest') {
           const dest = (state.config && state.config.destinationFolder) || (state.gallery && state.gallery.root);
-          if (dest) f.capturesOpenPath(dest).catch(e => showToast((e && e.message) || 'Não foi possível abrir a pasta.'));
+          if (dest) f.capturesOpenPath(dest).catch(e => showToast((e && e.message) || t('Não foi possível abrir a pasta.')));
           return;
         }
         if (a === 'capture') {
-          showToast('Capturando tela…');
+          showToast(t('Capturando tela…'));
           try {
             const r = await f.capturesCaptureNow();
-            showToast(r && r.ok ? 'Captura salva na galeria!' : 'Não foi possível capturar.');
+            showToast(r && r.ok ? t('Captura salva na galeria!') : t('Não foi possível capturar.'));
           } catch (err) {
-            showToast(`Erro na captura: ${err.message || err}`);
+            showToast(t('Erro na captura: {erro}', { erro: err.message || err }));
           }
           return refreshAll(true);
         }
         if (a === 'organize') {
-          showToast('Organizando capturas…');
+          showToast(t('Organizando capturas…'));
           const r = await f.capturesOrganizeNow();
           showToast(r && r.ok
-            ? `Organização concluída: ${r.moved} movido(s), ${r.skipped} ignorado(s).`
-            : (r && r.error) || 'Erro ao organizar.');
+            ? t('Organização concluída: {m} movido(s), {i} ignorado(s).', { m: r.moved, i: r.skipped })
+            : (r && r.error) || t('Erro ao organizar.'));
           return refreshAll(true);
         }
         if (a === 'saveCfg') {
@@ -680,11 +680,11 @@ window.FORK_CAPTURES = (() => {
               if (savedAch) state.achSettings = savedAch;
             }
           } catch (e) {
-            showToast((e && e.message) || 'Não foi possível salvar as configurações.'); // e.g. a drive root as destination
+            showToast((e && e.message) || t('Não foi possível salvar as configurações.')); // ex.: raiz de disco
             return undefined;
           }
           state.config = (res && res.config) || patch;
-          showToast('Configurações de captura salvas!');
+          showToast(t('Configurações de captura salvas!'));
           return refreshAll(true);
         }
       });
@@ -695,7 +695,7 @@ window.FORK_CAPTURES = (() => {
         const f = api();
         if (!f) return;
         const kind = b.dataset.cpick;
-        const r = await f.capturesPickFolder(kind === 'dest' ? 'Escolher pasta de destino organizada' : 'Adicionar pasta de origem de capturas');
+        const r = await f.capturesPickFolder(kind === 'dest' ? t('Escolher pasta de destino organizada') : t('Adicionar pasta de origem de capturas'));
         if (!r || !r.ok || !r.path) return;
         if (kind === 'dest') {
           container.querySelector('#capDest').value = r.path;
@@ -727,10 +727,10 @@ window.FORK_CAPTURES = (() => {
     modalEl.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
     modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModal(); });
     modalEl.innerHTML = `
-      <div class="fk-modal wide" role="dialog" aria-modal="true" aria-label="Capturas">
+      <div class="fk-modal wide" role="dialog" aria-modal="true" aria-label="${t('Capturas')}">
         <div class="fk-modal-head">
-          <h2>Capturas & Organizador</h2>
-          <button type="button" class="fk-btn" data-cm="close">Fechar (Esc / B)</button>
+          <h2>${t('Capturas & Organizador')}</h2>
+          <button type="button" class="fk-btn" data-cm="close">${t('Fechar (Esc / B)')}</button>
         </div>
         <div class="fk-modal-body" id="fkCapModalBody"></div>
       </div>

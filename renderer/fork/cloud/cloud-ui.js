@@ -1,10 +1,9 @@
 'use strict';
-// [FORK] Hub Cloud UI (renderer/fork/cloud/cloud-ui.js)
-// Integrated inside Configurações -> Hub Cloud (window.BS_SETPAGES.hubcloud) and callable via window.FORK_HUB_CLOUD.
-// Manages cloud sync of library & sessions (POST /api/device/push) and additive save vault mirroring (PUT /dav/...).
+// [FORK] Hub Cloud (Configurações): envio de biblioteca e sessões e espelho do cofre.
 
 (() => {
   const esc = window.FORK_ESC;
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
   const forkApi = () => (window.boxshelf && window.boxshelf.fork) || null;
 
   let state = {
@@ -23,9 +22,9 @@
   let unsub = null;
 
   function fmtDt(iso) {
-    if (!iso) return 'Nunca sincronizado';
+    if (!iso) return t('Nunca sincronizado');
     try {
-      return new Date(iso).toLocaleString('pt-BR', {
+      return new Date(iso).toLocaleString(window.FORK_I18N && window.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR', {
         day: '2-digit', month: '2-digit', year: 'numeric',
         hour: '2-digit', minute: '2-digit'
       });
@@ -34,8 +33,7 @@
     }
   }
 
-  // [FORK] dispositivos
-  const deviceLine = h => { const d = h && h.device, k = { desktop: 'PC', laptop: 'Notebook', handheld: 'Portátil' }[d && d.kind]; return d && d.name ? `<div>Este aparelho: <b>${esc(d.name)}</b>${k ? ' · ' + k : ''}${h.hasKey ? '' : ' · Entre na sua conta para escolher o nome'}</div>` : ''; };
+  const deviceLine = h => { const d = h && h.device, k = { desktop: 'PC', laptop: t('Notebook'), handheld: t('Portátil') }[d && d.kind]; return d && d.name ? `<div>${t('Este aparelho:')} <b>${esc(d.name)}</b>${k ? ' · ' + k : ''}${h.hasKey ? '' : ' · ' + t('Entre na sua conta para escolher o nome')}</div>` : ''; };
 
   function setBanner(msg, tone = 'info') {
     state.statusMsg = msg;
@@ -55,7 +53,7 @@
         state.logs = (lg && lg.lines) || [];
       }
     } catch (err) {
-      state.statusMsg = `Erro ao ler estado do Hub Cloud: ${err.message || err}`;
+      state.statusMsg = t('Erro ao ler estado do Hub Cloud: {erro}', { erro: err.message || err });
       state.statusTone = 'err';
     }
     state.loading = false;
@@ -124,7 +122,7 @@
 
     const connectedBadge = h.hasKey
       ? `<span class="fk-wl-badge" style="position:static;background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.5);color:#6ee7b7">Vinculado${h.deviceName ? ` · "${esc(h.deviceName)}"` : ''}</span>`
-      : `<span class="fk-wl-badge" style="position:static;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.45);color:#fcd34d">Chave pendente</span>`;
+      : `<span class="fk-wl-badge" style="position:static;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.45);color:#fcd34d">${t('Chave pendente')}</span>`;
 
     hostEl.innerHTML = `
       <div class="mc-shell ${pageFocused ? 'mc-focused' : ''}" style="display:flex;flex-direction:column;gap:14px;padding:6px 4px">
@@ -135,20 +133,20 @@
             </div>
             <div>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                <h2 style="margin:0;font-size:21px;color:#f8fafc">Hub Cloud · Biblioteca, Sessões & Cofre</h2>
+                <h2 style="margin:0;font-size:21px;color:#f8fafc">${t('Hub Cloud · Biblioteca, Sessões & Cofre')}</h2>
                 ${connectedBadge}
               </div>
               <div style="font-size:12.5px;color:#94a3b8;margin-top:3px">
-                Sincroniza sua biblioteca, tags, conquistas de tempo e saves do Memory Card direto com seu portal na nuvem.
+                ${t('Sincroniza sua biblioteca, tags, conquistas de tempo e saves do Memory Card direto com seu portal na nuvem.')}
               </div>
               ${deviceLine(h)}
             </div>
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="fk-sort-pill ${state.tab === 'overview' ? 'active' : ''}" data-fkey="tab:overview" data-hctab="overview">Visão Geral</button>
-            <button type="button" class="fk-sort-pill ${state.tab === 'config' ? 'active' : ''}" data-fkey="tab:config" data-hctab="config">Vínculo & Opções</button>
-            <button type="button" class="fk-sort-pill ${state.tab === 'logs' ? 'active' : ''}" data-fkey="tab:logs" data-hctab="logs">Histórico / Logs</button>
+            <button type="button" class="fk-sort-pill ${state.tab === 'overview' ? 'active' : ''}" data-fkey="tab:overview" data-hctab="overview">${t('Visão Geral')}</button>
+            <button type="button" class="fk-sort-pill ${state.tab === 'config' ? 'active' : ''}" data-fkey="tab:config" data-hctab="config">${t('Vínculo & Opções')}</button>
+            <button type="button" class="fk-sort-pill ${state.tab === 'logs' ? 'active' : ''}" data-fkey="tab:logs" data-hctab="logs">${t('Histórico / Logs')}</button>
           </div>
         </div>
 
@@ -162,44 +160,44 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
             <div class="fk-card" style="display:flex;flex-direction:column;gap:12px">
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <b style="font-size:15.5px;color:#f1f5f9">Biblioteca & Sessões de Jogo</b>
-                <span style="font-size:12px;color:${h.hubEnabled ? '#34d399' : '#94a3b8'}">${h.hubEnabled ? 'Ativo' : 'Pausado'}</span>
+                <b style="font-size:15.5px;color:#f1f5f9">${t('Biblioteca & Sessões de Jogo')}</b>
+                <span style="font-size:12px;color:${h.hubEnabled ? '#34d399' : '#94a3b8'}">${h.hubEnabled ? t('Ativo') : t('Pausado')}</span>
               </div>
               <div style="font-size:12.5px;color:#94a3b8;line-height:1.5">
-                Último envio: <b style="color:#e2e8f0">${esc(fmtDt(h.lastPushAt))}</b><br>
-                ${ps ? ` Biblioteca: <b>${ps.libraryTotal || 0}</b> jogos · <b>${ps.sentGames || 0}</b> enviados · <b>${ps.skipped || 0}</b> sem mudança · <b>${ps.sentSessions || 0}</b> sessões` : 'Envio incremental por impressão digital (poupa a cota diária do banco).'}
-                ${pl ? `<br>Outros aparelhos: <b>${pl.added || 0}</b> novas sessões (${pl.devices || 0} aparelhos)` : ''}
+                ${t('Último envio:')} <b style="color:#e2e8f0">${esc(fmtDt(h.lastPushAt))}</b><br>
+                ${ps ? ' ' + t('Biblioteca: <b>{n}</b> jogos · <b>{env}</b> enviados · <b>{sem}</b> sem mudança · <b>{s}</b> sessões', { n: ps.libraryTotal || 0, env: ps.sentGames || 0, sem: ps.skipped || 0, s: ps.sentSessions || 0 }) : t('Envio incremental por impressão digital (poupa a cota diária do banco).')}
+                ${pl ? `<br>${t('Outros aparelhos:')} ${t('<b>{n}</b> novas sessões ({a} aparelhos)', { n: pl.added || 0, a: pl.devices || 0 })}` : ''}
               </div>
-              ${h.lastPushError ? `<div style="font-size:12px;color:#fca5a5;background:rgba(127,29,29,0.28);padding:8px 10px;border-radius:8px">Último erro: ${esc(h.lastPushError)}</div>` : ''}
-              ${h.lastPullError ? `<div style="font-size:12px;color:#fca5a5;background:rgba(127,29,29,0.28);padding:8px 10px;border-radius:8px">Erro ao baixar sessões: ${esc(h.lastPullError)}</div>` : ''}
+              ${h.lastPushError ? `<div style="font-size:12px;color:#fca5a5;background:rgba(127,29,29,0.28);padding:8px 10px;border-radius:8px">${t('Último erro: {erro}', { erro: esc(h.lastPushError) })}</div>` : ''}
+              ${h.lastPullError ? `<div style="font-size:12px;color:#fca5a5;background:rgba(127,29,29,0.28);padding:8px 10px;border-radius:8px">${t('Erro ao baixar sessões: {erro}', { erro: esc(h.lastPullError) })}</div>` : ''}
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
-                ${!h.hasKey ? `<button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" data-fkey="act:login" data-hcact="openLogin">Entrar na conta</button>` : ''}
+                ${!h.hasKey ? `<button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" data-fkey="act:login" data-hcact="openLogin">${t('Entrar na conta')}</button>` : ''}
                 <button type="button" class="${h.hasKey ? 'rc-cta-primary' : 'fk-btn'}" style="${h.hasKey ? 'padding:9px 15px;font-size:13px' : ''}" data-fkey="act:pushInc" data-hcact="pushInc" ${h.busyPush || h.busyPull ? 'disabled' : ''}>
-                  ${h.busyPush || h.busyPull ? 'Sincronizando…' : 'Sincronizar Agora'}
+                  ${h.busyPush || h.busyPull ? 'Sincronizando…' : t('Sincronizar Agora')}
                 </button>
                 <button type="button" class="fk-btn" data-fkey="act:pushFull" data-hcact="pushFull" ${h.busyPush ? 'disabled' : ''}>
-                  Enviar Tudo de Novo
+                  ${t('Enviar Tudo de Novo')}
                 </button>
-                ${!h.hasKey ? `<button type="button" class="fk-btn" data-fkey="act:importPn" data-hcact="importPlaynite">Importar do Playnite</button>` : ''}
+                ${!h.hasKey ? `<button type="button" class="fk-btn" data-fkey="act:importPn" data-hcact="importPlaynite">${t('Importar do Playnite')}</button>` : ''}
               </div>
             </div>
 
             <div class="fk-card" style="display:flex;flex-direction:column;gap:12px">
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <b style="font-size:15.5px;color:#f1f5f9">Cofre de Saves na Nuvem (WebDAV)</b>
-                <span style="font-size:12px;color:${h.savesEnabled ? '#38bdf8' : '#94a3b8'}">${h.savesEnabled ? 'Espelho Ativo' : 'Desativado'}</span>
+                <b style="font-size:15.5px;color:#f1f5f9">${t('Cofre de Saves na Nuvem (WebDAV)')}</b>
+                <span style="font-size:12px;color:${h.savesEnabled ? '#38bdf8' : '#94a3b8'}">${h.savesEnabled ? t('Espelho Ativo') : t('Desativado')}</span>
               </div>
               <div style="font-size:12.5px;color:#94a3b8;line-height:1.5">
-                Último espelho: <b style="color:#e2e8f0">${esc(fmtDt(h.lastSavesAt))}</b><br>
-                Acervo local pronto: <b>${prev.games || 0}</b> jogos · <b>${prev.files || 0}</b> arquivos (<b>${prev.totalMb || 0} MB</b>)
-                ${ss ? `<br>Última rodada: <b>${ss.sent || 0}</b> enviados (${ss.mb || 0} MB), <b>${ss.unchanged || 0}</b> sem mudança` : ''}
+                ${t('Último espelho:')} <b style="color:#e2e8f0">${esc(fmtDt(h.lastSavesAt))}</b><br>
+                ${t('Acervo local pronto: <b>{n}</b> jogos · <b>{f}</b> arquivos (<b>{mb} MB</b>)', { n: prev.games || 0, f: prev.files || 0, mb: prev.totalMb || 0 })}
+                ${ss ? `<br>${t('Última rodada: <b>{n}</b> enviados ({mb} MB), <b>{sem}</b> sem mudança', { n: ss.sent || 0, mb: ss.mb || 0, sem: ss.unchanged || 0 })}` : ''}
               </div>
-              ${h.lastSavesError ? `<div style="font-size:12px;color:#fca5a5;background:rgba(127,29,29,0.28);padding:8px 10px;border-radius:8px">Último aviso: ${esc(h.lastSavesError)}</div>` : ''}
+              ${h.lastSavesError ? `<div style="font-size:12px;color:#fca5a5;background:rgba(127,29,29,0.28);padding:8px 10px;border-radius:8px">${t('Último aviso: {erro}', { erro: esc(h.lastSavesError) })}</div>` : ''}
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
                 <button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" data-fkey="act:mirrorSaves" data-hcact="mirrorSaves" ${h.busySaves ? 'disabled' : ''}>
-                  ${h.busySaves ? 'Espelhando Saves…' : 'Espelhar Saves Agora'}
+                  ${h.busySaves ? t('Espelhando Saves…') : t('Espelhar Saves Agora')}
                 </button>
-                <button type="button" class="fk-btn" data-fkey="act:goCfg" data-hctab="config">Ajustar Pastas</button>
+                <button type="button" class="fk-btn" data-fkey="act:goCfg" data-hctab="config">${t('Ajustar Pastas')}</button>
               </div>
             </div>
           </div>
@@ -208,40 +206,40 @@
         ${state.tab === 'config' ? `
           <div class="fk-card" style="display:flex;flex-direction:column;gap:14px">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-              <b style="font-size:15.5px;color:#f1f5f9">Conexão com o Servidor do Hub</b>
+              <b style="font-size:15.5px;color:#f1f5f9">${t('Conexão com o Servidor do Hub')}</b>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button type="button" class="fk-btn small" data-fkey="cfg:login" data-hcact="openLogin">Entrar na conta</button>
-                <button type="button" class="fk-btn small" data-fkey="cfg:importPn" data-hcact="importPlaynite">Importar Vínculo do Playnite</button>
-                <button type="button" class="fk-btn small" data-fkey="cfg:test" data-hcact="testKey">Testar Chave</button>
+                <button type="button" class="fk-btn small" data-fkey="cfg:login" data-hcact="openLogin">${t('Entrar na conta')}</button>
+                <button type="button" class="fk-btn small" data-fkey="cfg:importPn" data-hcact="importPlaynite">${t('Importar Vínculo do Playnite')}</button>
+                <button type="button" class="fk-btn small" data-fkey="cfg:test" data-hcact="testKey">${t('Testar Chave')}</button>
               </div>
             </div>
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
               <div class="fk-field">
-                <label>URL da API (Worker Cloudflare)</label>
+                <label>${t('URL da API (Worker Cloudflare)')}</label>
                 <input id="hcInputUrl" type="text" data-fkey="cfg:url" value="${esc(h.hubUrl || '')}" placeholder="https://playnite-hub.mayconvsrocha.workers.dev">
               </div>
               <div class="fk-field">
-                <label>Chave deste Aparelho (x-device-key)</label>
-                <input id="hcInputKey" type="password" data-fkey="cfg:key" value="" placeholder="${h.hasKey ? `Configurada (${esc(h.maskedKey)}) — digite para substituir` : 'Cole a chave gerada em Dispositivos no site'}">
+                <label>${t('Chave deste Aparelho (x-device-key)')}</label>
+                <input id="hcInputKey" type="password" data-fkey="cfg:key" value="" placeholder="${h.hasKey ? t('Configurada ({chave}), digite para substituir', { chave: esc(h.maskedKey) }) : t('Cole a chave gerada em Dispositivos no site')}">
               </div>
             </div>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button type="button" class="rc-cta-primary" style="padding:8px 16px;font-size:13px" data-fkey="cfg:saveConn" data-hcact="saveConn">Salvar Endereço & Chave</button>
+              <button type="button" class="rc-cta-primary" style="padding:8px 16px;font-size:13px" data-fkey="cfg:saveConn" data-hcact="saveConn">${t('Salvar Endereço & Chave')}</button>
             </div>
 
             <hr style="border:none;border-top:1px solid rgba(148,163,184,0.15);margin:2px 0">
 
-            <b style="font-size:15px;color:#f1f5f9">Gatilhos Automáticos (Silenciosos em Tela Cheia)</b>
+            <b style="font-size:15px;color:#f1f5f9">${t('Gatilhos Automáticos (Silenciosos em Tela Cheia)')}</b>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px">
               ${[
-                ['hubEnabled', 'Ativar envio para o Hub Cloud', h.hubEnabled],
-                ['hubOnStartup', 'Enviar biblioteca ao abrir o Orbitals Game', h.hubOnStartup],
-                ['hubOnGameStopped', 'Enviar sessão 15s após fechar um jogo', h.hubOnGameStopped],
-                ['savesEnabled', 'Ativar espelho aditivo do Cofre de Saves', h.savesEnabled],
-                ['mirrorMemoryCard', 'Espelhar blocos do Memory Card (.zip)', h.mirrorMemoryCard],
-                ['savesOnGameStopped', 'Espelhar saves após fechar um jogo', h.savesOnGameStopped]
+                ['hubEnabled', t('Ativar envio para o Hub Cloud'), h.hubEnabled],
+                ['hubOnStartup', t('Enviar biblioteca ao abrir o Orbitals Game'), h.hubOnStartup],
+                ['hubOnGameStopped', t('Enviar sessão 15s após fechar um jogo'), h.hubOnGameStopped],
+                ['savesEnabled', t('Ativar espelho aditivo do Cofre de Saves'), h.savesEnabled],
+                ['mirrorMemoryCard', t('Espelhar blocos do Memory Card (.zip)'), h.mirrorMemoryCard],
+                ['savesOnGameStopped', t('Espelhar saves após fechar um jogo'), h.savesOnGameStopped]
               ].map(([k, lbl, val]) => `
                 <button type="button" class="fk-btn" style="display:flex;justify-content:space-between;align-items:center;text-align:left;padding:10px 12px" data-fkey="tog:${k}" data-hctoggle="${k}">
                   <span>${esc(lbl)}</span>
@@ -252,9 +250,9 @@
 
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px">
               <div style="font-size:12.5px;color:#94a3b8">
-                Pasta SaveVault / Ludusavi: <b style="color:#e2e8f0">${esc(h.resolvedSavesFolder || 'Não configurada')}</b>
+                ${t('Pasta SaveVault / Ludusavi:')} <b style="color:#e2e8f0">${esc(h.resolvedSavesFolder || t('Não configurada'))}</b>
               </div>
-              <button type="button" class="fk-btn small" data-fkey="cfg:pickSaves" data-hcact="pickSaves">Escolher Pasta Ludusavi</button>
+              <button type="button" class="fk-btn small" data-fkey="cfg:pickSaves" data-hcact="pickSaves">${t('Escolher Pasta Ludusavi')}</button>
             </div>
           </div>
         ` : ''}
@@ -262,10 +260,10 @@
         ${state.tab === 'logs' ? `
           <div class="fk-card" style="display:flex;flex-direction:column;gap:10px">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <b style="font-size:15px;color:#f1f5f9">Registro de Operações (hub-operations.log)</b>
-              <button type="button" class="fk-btn small" data-fkey="logs:refresh" data-hcact="refreshLogs">Atualizar Log</button>
+              <b style="font-size:15px;color:#f1f5f9">${t('Registro de Operações (hub-operations.log)')}</b>
+              <button type="button" class="fk-btn small" data-fkey="logs:refresh" data-hcact="refreshLogs">${t('Atualizar Log')}</button>
             </div>
-            <pre style="margin:0;padding:12px;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid rgba(148,163,184,0.16);color:#cbd5e1;font-size:12px;max-height:320px;overflow:auto;white-space:pre-wrap">${state.logs.length ? esc(state.logs.join('\n')) : 'Nenhuma operação registrada ainda.'}</pre>
+            <pre style="margin:0;padding:12px;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid rgba(148,163,184,0.16);color:#cbd5e1;font-size:12px;max-height:320px;overflow:auto;white-space:pre-wrap">${state.logs.length ? esc(state.logs.join('\n')) : t('Nenhuma operação registrada ainda.')}</pre>
           </div>
         ` : ''}
       </div>
@@ -299,59 +297,59 @@
           if (act === 'openLogin') {
             openLogin();
           } else if (act === 'pushInc' || act === 'pushFull') {
-            setBanner(act === 'pushFull' ? 'Enviando biblioteca completa ao Hub Cloud…' : 'Sincronizando com o Hub Cloud…', 'info');
+            setBanner(act === 'pushFull' ? t('Enviando biblioteca completa ao Hub Cloud…') : t('Sincronizando com o Hub Cloud…'), 'info');
             const r = act === 'pushFull' ? await f.hubPush({ full: true }) : await f.hubSync({ full: false });
             await refresh(false);
             if (act === 'pushFull') {
-              if (r && r.ok) setBanner(`Enviado como "${r.deviceName}": ${r.sentGames} jogos enviados, ${r.skipped} sem mudança e ${r.sentSessions} sessões.`, 'ok');
-              else setBanner((r && r.error) || 'Falha ao enviar ao Hub Cloud.', 'err');
+              if (r && r.ok) setBanner(t('Enviado como "{aparelho}": {n} jogos enviados, {sem} sem mudança e {s} sessões.', { aparelho: r.deviceName, n: r.sentGames, sem: r.skipped, s: r.sentSessions }), 'ok');
+              else setBanner((r && r.error) || t('Falha ao enviar ao Hub Cloud.'), 'err');
             } else {
               const p = r && r.push, l = r && r.pull;
               if (r && r.ok) {
-                const pTxt = p && p.ok ? `${p.sentGames} jogos e ${p.sentSessions} sessões enviadas` : ((p && p.error) || 'envio adiado');
-                const lTxt = l && l.ok ? `${l.added} novas sessões recebidas` : ((l && l.error) || 'sem retorno');
-                setBanner(`Sincronizado: ${pTxt}; ${lTxt}.`, 'ok');
+                const pTxt = p && p.ok ? t('{n} jogos e {s} sessões enviadas', { n: p.sentGames, s: p.sentSessions }) : ((p && p.error) || t('envio adiado'));
+                const lTxt = l && l.ok ? t('{n} novas sessões recebidas', { n: l.added }) : ((l && l.error) || t('sem retorno'));
+                setBanner(t('Sincronizado: {envio}; {recebido}.', { envio: pTxt, recebido: lTxt }), 'ok');
               } else {
-                setBanner((p && p.error) || (l && l.error) || 'Falha ao sincronizar com o Hub Cloud.', 'err');
+                setBanner((p && p.error) || (l && l.error) || t('Falha ao sincronizar com o Hub Cloud.'), 'err');
               }
             }
           } else if (act === 'mirrorSaves') {
-            setBanner('Espelhando saves para o Cofre na nuvem…', 'info');
+            setBanner(t('Espelhando saves para o Cofre na nuvem…'), 'info');
             const r = await f.hubMirrorSaves();
             await refresh(false);
             if (r && r.ok) {
-              setBanner(`Cofre atualizado: ${r.sent} arquivos enviados, ${r.unchanged} sem mudança${r.partial ? ' (continua na próxima rodada)' : ''}.`, 'ok');
+              setBanner((r.partial ? t('Cofre atualizado: {n} arquivos enviados, {sem} sem mudança (continua na próxima rodada).', { n: r.sent, sem: r.unchanged }) : t('Cofre atualizado: {n} arquivos enviados, {sem} sem mudança.', { n: r.sent, sem: r.unchanged })), 'ok');
             } else {
-              setBanner((r && r.error) || 'Falha ao espelhar saves.', 'err');
+              setBanner((r && r.error) || t('Falha ao espelhar saves.'), 'err');
             }
           } else if (act === 'testKey') {
             await saveInputsIfPresent();
-            setBanner('Verificando chave do aparelho no servidor…', 'info');
+            setBanner(t('Verificando chave do aparelho no servidor…'), 'info');
             const r = await f.hubTest();
             await refresh(false);
-            setBanner((r && r.message) || 'Chave válida!', 'ok');
+            setBanner((r && r.message) || t('Chave válida!'), 'ok');
           } else if (act === 'saveConn') {
             await saveInputsIfPresent();
-            setBanner('Configurações de conexão salvas!', 'ok');
+            setBanner(t('Configurações de conexão salvas!'), 'ok');
           } else if (act === 'importPlaynite') {
             const r = await f.hubImportPlaynite({});
             if (r && r.ok) {
               state.hub = r.state;
-              setBanner(`Vínculo importado do Playnite com sucesso (${r.hubUrl})!`, 'ok');
+              setBanner(t('Vínculo importado do Playnite com sucesso ({url})!', { url: r.hubUrl }), 'ok');
             } else {
               const r2 = await f.hubImportPlaynite({ pickFolder: true });
               if (r2 && r2.ok) {
                 state.hub = r2.state;
-                setBanner('Vínculo importado da pasta selecionada!', 'ok');
+                setBanner(t('Vínculo importado da pasta selecionada!'), 'ok');
               } else if (!r2 || !r2.canceled) {
-                setBanner((r2 && r2.error) || (r && r.error) || 'Não encontrei dados do Playnite Hub.', 'err');
+                setBanner((r2 && r2.error) || (r && r.error) || t('Não encontrei dados do Playnite Hub.'), 'err');
               }
             }
           } else if (act === 'pickSaves') {
             const r = await f.hubPickSavesFolder();
             if (r && r.ok && r.state) {
               state.hub = r.state;
-              setBanner(`Pasta de saves atualizada: ${r.path}`, 'ok');
+              setBanner(t('Pasta de saves atualizada: {pasta}', { pasta: r.path }), 'ok');
             }
           } else if (act === 'refreshLogs') {
             await refresh(true);
@@ -373,8 +371,8 @@
         onLinked: async res => {
           await refresh(false);
           const nome = (res && res.nome) || (state.hub && state.hub.deviceName) || 'este aparelho';
-          const tip = res && res.playniteDetected ? ' Dica: se o Playnite também estiver enviando neste aparelho, desligue o envio lá para evitar duplicidade.' : '';
-          setBanner(`Aparelho vinculado como "${nome}"!${tip}`, 'ok');
+          const tip = res && res.playniteDetected ? ' ' + t('Dica: se o Playnite também estiver enviando neste aparelho, desligue o envio lá para evitar duplicidade.') : '';
+          setBanner(t('Aparelho vinculado como "{nome}"!', { nome }) + tip, 'ok');
         }
       });
     };
@@ -384,7 +382,7 @@
         const s = document.createElement('script');
         s.src = 'fork/cloud/cloud-login.js';
         s.onload = resolve;
-        s.onerror = () => reject(new Error('Não foi possível carregar a tela de login.'));
+        s.onerror = () => reject(new Error(t('Não foi possível carregar a tela de login.')));
         document.head.appendChild(s);
       });
     }
@@ -490,10 +488,10 @@
 
   function settingsHints() {
     return [
-      ['lr', '← → ↑ ↓', 'Navegar'],
-      ['a', 'Enter', 'Selecionar', 'a'],
-      ['x', 'F1', 'Sincronizar Agora', 'x'],
-      ['y', 'Tab', 'Alternar Aba', 'y']
+      ['lr', '← → ↑ ↓', t('Navegar')],
+      ['a', 'Enter', t('Selecionar'), 'a'],
+      ['x', 'F1', t('Sincronizar Agora'), 'x'],
+      ['y', 'Tab', t('Alternar Aba'), 'y']
     ];
   }
 

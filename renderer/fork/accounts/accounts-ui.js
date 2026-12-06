@@ -5,6 +5,7 @@
 // the avatar in the top bar and the rest of the Console already read.
 window.FORK_ACCOUNTS = (() => {
   const esc = window.FORK_ESC;
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
   const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   let back = null;
@@ -76,18 +77,18 @@ window.FORK_ACCOUNTS = (() => {
 
   function render(list, opts) {
     const cards = list.accounts.map(a => `
-      <button type="button" class="fk-acc-card" data-acc="${esc(a.id)}" data-fx data-fx-group="accounts" data-fx-id="acc-${esc(a.id)}"${a.id === list.active ? ' data-fx-default' : ''} data-fx-hints="ok:Jogar com esta conta;back:${opts.boot ? 'Continuar' : 'Fechar'}">
+      <button type="button" class="fk-acc-card" data-acc="${esc(a.id)}" data-fx data-fx-group="accounts" data-fx-id="acc-${esc(a.id)}"${a.id === list.active ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Jogar com esta conta')};back:${opts.boot ? t('Continuar') : t('Fechar')}">
         <img src="${esc(a.avatar)}" alt="" decoding="async">
         <span class="fk-acc-name">${esc(a.name)}</span>
-        <span class="fk-acc-tag">${a.id === list.active ? 'Conta atual' : ''}</span>
+        <span class="fk-acc-tag">${a.id === list.active ? t('Conta atual') : ''}</span>
       </button>`).join('');
     const add = list.accounts.length < 8 ? `
-      <button type="button" class="fk-acc-card" data-acc-add data-fx data-fx-group="accounts" data-fx-id="acc-add" data-fx-hints="ok:Adicionar conta;back:${opts.boot ? 'Continuar' : 'Fechar'}">
+      <button type="button" class="fk-acc-card" data-acc-add data-fx data-fx-group="accounts" data-fx-id="acc-add" data-fx-hints="ok:${t('Adicionar conta')};back:${opts.boot ? t('Continuar') : t('Fechar')}">
         <span class="fk-acc-plus">${PLUS}</span>
-        <span class="fk-acc-name">Adicionar conta</span>
-        <span class="fk-acc-tag">Nome e avatar no perfil</span>
+        <span class="fk-acc-name">${t('Adicionar conta')}</span>
+        <span class="fk-acc-tag">${t('Nome e avatar no perfil')}</span>
       </button>` : '';
-    return `<section class="fk-acc" role="document"><h2>Quem vai jogar?</h2><p>Os jogos são de todos. Horas, capturas, saves e favoritos ficam em cada conta.</p><div class="fk-acc-grid">${cards}${add}</div><div class="fk-acc-msg" role="status"></div></section>`;
+    return `<section class="fk-acc" role="document"><h2>${t('Quem vai jogar?')}</h2><p>${t('Os jogos são de todos. Horas, capturas, saves e favoritos ficam em cada conta.')}</p><div class="fk-acc-grid">${cards}${add}</div><div class="fk-acc-msg" role="status"></div></section>`;
   }
 
   async function openPicker(opts = {}) {
@@ -115,14 +116,14 @@ window.FORK_ACCOUNTS = (() => {
       });
     }
     css();
-    back = window.FORK_MODAL.open({ className: 'fk-acc-backdrop', ariaLabel: 'Quem vai jogar?', html: render(list, opts), onClose: () => { back = null; notifyReady(); } });
+    back = window.FORK_MODAL.open({ className: 'fk-acc-backdrop', ariaLabel: t('Quem vai jogar?'), html: render(list, opts), onClose: () => { back = null; notifyReady(); } });
     const box = back.querySelector('.fk-acc');
     const msg = back.querySelector('.fk-acc-msg');
-    const say = t => { if (msg) msg.textContent = t || ''; };
+    const say = x => { if (msg) msg.textContent = x || ''; };
     const run = async fn => {
       if (busy) return;
       busy = true; box.setAttribute('aria-busy', 'true'); say('');
-      try { await fn(); } catch (e) { say(e.message || 'Não deu para trocar de conta.'); console.warn('[fork:contas]', e.message); }
+      try { await fn(); } catch (e) { say(e.message || t('Não deu para trocar de conta.')); console.warn('[fork:contas]', e.message); }
       finally { busy = false; if (box.isConnected) box.removeAttribute('aria-busy'); }
     };
     back.querySelectorAll('[data-acc]').forEach(b => b.addEventListener('click', () => run(async () => {
@@ -149,7 +150,7 @@ window.FORK_ACCOUNTS = (() => {
   function hideHtml(g) {
     const a = window.FORK_ACCOUNT;
     if (!g || g.id == null || !a || a.count < 2) return '';
-    return `<button type="button" class="fkc-btn fkg-acc-hide" data-acc-hide="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-hide" data-fx-hints="ok:Esconder desta conta;lbrb:Trocar de aba;back:Fechar"><span>Esconder desta conta</span></button>`;
+    return `<button type="button" class="fkc-btn fkg-acc-hide" data-acc-hide="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-hide" data-fx-hints="ok:${t('Esconder desta conta')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><span>${t('Esconder desta conta')}</span></button>`;
   }
   function wireHide(el) {
     const btn = el && el.querySelector('[data-acc-hide]');
@@ -163,8 +164,8 @@ window.FORK_ACCOUNTS = (() => {
       try {
         await b.setHidden(btn.getAttribute('data-acc-hide'), !hidden);
         hidden = !hidden;
-        if (label) label.textContent = hidden ? 'Escondido desta conta · apertar mostra de novo' : 'Esconder desta conta';
-      } catch (e) { console.warn('[fork:contas] esconder falhou:', e.message); if (label) label.textContent = 'Não deu para esconder'; }
+        if (label) label.textContent = hidden ? t('Escondido desta conta · apertar mostra de novo') : t('Esconder desta conta');
+      } catch (e) { console.warn('[fork:contas] esconder falhou:', e.message); if (label) label.textContent = t('Não deu para esconder'); }
       finally { btn.removeAttribute('aria-busy'); }
     });
   }

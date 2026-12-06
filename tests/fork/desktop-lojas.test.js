@@ -118,9 +118,9 @@ test('página do jogo não instalado: faixa e "Sua cópia" (tela 3)', () => {
 
 test('página do jogo: Instalar no lugar de Jogar, sem glifo do controle (D18), e marca como aberto', () => {
   const g = read('renderer/fork/desktop/desktop-game.js');
-  assert.match(g, /data-dg="install">\$\{ICONS\.dl\}<span>Instalar<\/span>/);
+  assert.match(g, /data-dg="install">\$\{ICONS\.dl\}<span>\$\{t\('Instalar'\)\}<\/span>/);
   assert.match(g, /ctx\.installGame\(game\)/);
-  assert.match(g, /Você tem este jogo na \$\{esc\(store\)\}\.<br>Instalar abre a \$\{esc\(store\)\}\./);
+  assert.match(g, /t\('Você tem este jogo na \{loja\}\.<br>Instalar abre a \{loja\}\.', \{ loja: esc\(store\) \}\)/);
   assert.match(g, /ctx\.markGameOpened\(opts\.game\)/);
-  assert.match(g, /!\(ni && \(t\.id === 'mods' \|\| t\.id === 'saves'\)\)/);
+  assert.match(g, /!\(ni && \(x\.id === 'mods' \|\| x\.id === 'saves'\)\)/);
 });

@@ -4,16 +4,18 @@
 // Nenhuma ação nova e nenhum IPC novo. O menu e a janela de renomear são camadas do FORK_MODAL (modal-input-isolation):
 // fecham por _fkClose, B fecha só a de cima, e o menu fecha antes de chamar o upstream (Configurações).
 (function (root) {
-  const STATUS = [['', 'Sem status'], ['Not Played', 'Não joguei'], ['Plan to Play', 'Na fila'], ['Playing', 'Jogando'], ['On Hold', 'Em espera'], ['Played', 'Jogado'], ['Beaten', 'Zerado'], ['Completed', '100%'], ['Abandoned', 'Abandonado']];
+  // t() do núcleo; no node (testes) cai no texto pt com os parâmetros resolvidos
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : (p ? String(k).replace(/\{(\w+)\}/g, (m, x) => p[x] != null ? p[x] : m) : k);
+  const STATUS = [['', () => t('Sem status')], ['Not Played', () => t('Não joguei')], ['Plan to Play', () => t('Na fila')], ['Playing', () => t('Jogando')], ['On Hold', () => t('Em espera')], ['Played', () => t('Jogado')], ['Beaten', () => t('Zerado')], ['Completed', () => '100%'], ['Abandoned', () => t('Abandonado')]];
   const app = () => root.boxshelf || {};
   const bridge = () => root.BS_FORK_BRIDGE || null;
 
   // Ações que valem para este jogo (pura: recebe o que a página sabe do jogo e das pontes).
   function actionsFor(game, shelf, has) {
     const g = game || {};
-    const out = [{ id: 'rename', label: 'Renomear jogo' }, { id: 'cover', label: 'Trocar capa' }];
-    if (String(g.source || '') === 'local' && has.localOpenFolder) out.push({ id: 'folder', label: 'Abrir pasta do jogo' });
-    if (g.kind === 'rom' && shelf && shelf.hasEmulator && has.launchEmulator) out.push({ id: 'emu', label: `Abrir ${shelf.emulatorName || 'emulador'}` });
+    const out = [{ id: 'rename', label: t('Renomear jogo') }, { id: 'cover', label: t('Trocar capa') }];
+    if (String(g.source || '') === 'local' && has.localOpenFolder) out.push({ id: 'folder', label: t('Abrir pasta do jogo') });
+    if (g.kind === 'rom' && shelf && shelf.hasEmulator && has.launchEmulator) out.push({ id: 'emu', label: shelf.emulatorName ? t('Abrir {emulador}', { emulador: shelf.emulatorName }) : t('Abrir emulador') });
     if (g.kind === 'rom' && g.file && has.artStudio) out.push({ id: 'studio', label: 'Art Studio' });
     return out;
   }
@@ -26,10 +28,10 @@
     const r = anchor ? anchor.getBoundingClientRect() : { right: innerWidth - 32, bottom: 120 };
     const back = root.FORK_MODAL.open({
       className: 'fkd-menu-back',
-      ariaLabel: 'Mais opções do jogo',
+      ariaLabel: t('Mais opções do jogo'),
       html: `<div class="fk-modal fkd-menu" role="menu" style="top:${Math.round(r.bottom + 8)}px;right:${Math.max(16, Math.round(innerWidth - r.right))}px">
-        <div class="fkd-menu-sec">Status</div>
-        ${STATUS.map(([id, label]) => `<button type="button" role="menuitemradio" class="fkd-menu-item ${st.status === id ? 'on' : ''}" aria-checked="${st.status === id}" data-st="${id}">${esc(label)}</button>`).join('')}
+        <div class="fkd-menu-sec">${t('Status')}</div>
+        ${STATUS.map(([id, label]) => `<button type="button" role="menuitemradio" class="fkd-menu-item ${st.status === id ? 'on' : ''}" aria-checked="${st.status === id}" data-st="${id}">${esc(label())}</button>`).join('')}
         <div class="fkd-menu-line" role="separator"></div>
         ${acts.map(a => `<button type="button" role="menuitem" class="fkd-menu-item" data-act="${a.id}">${esc(a.label)}</button>`).join('')}
       </div>`
@@ -76,16 +78,16 @@
     const game = st.game;
     const back = root.FORK_MODAL.open({
       className: 'fkd-dialog-back',
-      ariaLabel: 'Renomear jogo',
+      ariaLabel: t('Renomear jogo'),
       html: `<form class="fk-modal fkd-dialog" data-rn="form">
-        <h2>Renomear jogo</h2>
-        <p class="fkd-count-line">O nome muda só no Orbitals. Deixe vazio para voltar ao original.</p>
-        <input type="text" class="fkd-input" data-rn="input" value="${esc(game.title || '')}" maxlength="160" aria-label="Nome do jogo" autocomplete="off">
+        <h2>${t('Renomear jogo')}</h2>
+        <p class="fkd-count-line">${t('O nome muda só no Orbitals. Deixe vazio para voltar ao original.')}</p>
+        <input type="text" class="fkd-input" data-rn="input" value="${esc(game.title || '')}" maxlength="160" aria-label="${t('Nome do jogo')}" autocomplete="off">
         <p class="fkd-status" data-rn="msg" role="status" hidden></p>
         <div class="fkd-actions fkd-dialog-acts">
-          <button type="button" class="fkd-btn quiet" data-rn="cancel">Cancelar</button>
-          <button type="button" class="fkd-btn" data-rn="reset">Nome original</button>
-          <button type="submit" class="fkd-btn primary">Salvar</button>
+          <button type="button" class="fkd-btn quiet" data-rn="cancel">${t('Cancelar')}</button>
+          <button type="button" class="fkd-btn" data-rn="reset">${t('Nome original')}</button>
+          <button type="submit" class="fkd-btn primary">${t('Salvar')}</button>
         </div>
       </form>`
     });
@@ -105,7 +107,7 @@
       } catch (e) {
         console.warn('[fork:desktop-menu] renomear:', e && e.message);
         msg.hidden = false;
-        msg.textContent = 'Não foi possível renomear: ' + ((e && e.message) || 'erro');
+        msg.textContent = t('Não foi possível renomear: {erro}', { erro: (e && e.message) || t('erro') });
       }
     };
     back.querySelector('[data-rn="form"]').addEventListener('submit', e => { e.preventDefault(); save(input.value); });

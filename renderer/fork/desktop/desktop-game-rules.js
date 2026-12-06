@@ -4,17 +4,24 @@
 // checks de "Sua cópia" e ficha técnica. Fatia 2: ciclo das abas prontas e capturas agrupadas por dia.
 // A tela (desktop-game.js) só desenha o que sai daqui.
 (function (root) {
+  // t() do núcleo; no node (testes) cai no texto pt com os parâmetros e o plural resolvidos
+  const t = (k, p) => {
+    if (root.FORK_I18N) return root.FORK_I18N.t(k, p);
+    if (k && typeof k === 'object') k = p && +p.n === 1 ? k.one : k.other;
+    return p ? String(k).replace(/\{(\w+)\}/g, (m, x) => p[x] != null ? p[x] : m) : k;
+  };
+  const loc = () => root.FORK_I18N && root.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR';
   const DAY = 86400e3;
   const TABS = [
-    { id: 'overview', label: 'Visão geral', ready: true },
-    { id: 'achievements', label: 'Conquistas', ready: true },
-    { id: 'captures', label: 'Capturas', ready: true },
-    { id: 'saves', label: 'Dados salvos', ready: true },
-    { id: 'mods', label: 'Mods', ready: true },
-    { id: 'manual', label: 'Manual & encartes', ready: true }
+    { id: 'overview', get label() { return t('Visão geral'); }, ready: true },
+    { id: 'achievements', get label() { return t('Conquistas'); }, ready: true },
+    { id: 'captures', get label() { return t('Capturas'); }, ready: true },
+    { id: 'saves', get label() { return t('Dados salvos'); }, ready: true },
+    { id: 'mods', get label() { return t('Mods'); }, ready: true },
+    { id: 'manual', get label() { return t('Manual & encartes'); }, ready: true }
   ];
-  const STATUS_LABEL = { 'Not Played': 'Não joguei', 'Plan to Play': 'Na fila', Playing: 'Jogando', 'On Hold': 'Em espera', Played: 'Jogado', Beaten: 'Zerado', Completed: '100%', Abandoned: 'Abandonado' };
-  const WEEKDAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  const STATUS_LABEL = { 'Not Played': () => t('Não joguei'), 'Plan to Play': () => t('Na fila'), Playing: () => t('Jogando'), 'On Hold': () => t('Em espera'), Played: () => t('Jogado'), Beaten: () => t('Zerado'), Completed: () => '100%', Abandoned: () => t('Abandonado') };
+  const weekday = ms => new Date(ms).toLocaleDateString(loc(), { weekday: 'narrow' }); // D S T Q Q S S no pt
 
   const startOfDay = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const normKey = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
@@ -30,8 +37,8 @@
     const monthStart = d.getTime();
     const days = [];
     for (let i = 0; i < 14; i++) {
-      const t = startOfDay(first + i * DAY + DAY / 2);
-      days.push({ dayMs: t, sec: 0, label: WEEKDAY[new Date(t).getDay()], isToday: t === today, pct: 0 });
+      const ms = startOfDay(first + i * DAY + DAY / 2);
+      days.push({ dayMs: ms, sec: 0, label: weekday(ms), isToday: ms === today, pct: 0 });
     }
     let weekSec = 0;
     let monthSec = 0;
@@ -54,13 +61,13 @@
   function relDay(lastMs, nowMs) {
     if (!lastMs) return '';
     const days = Math.floor((startOfDay(Number(nowMs) || Date.now()) - startOfDay(lastMs)) / DAY);
-    if (days <= 0) return 'Hoje';
-    if (days === 1) return 'Ontem';
-    if (days < 30) return `Há ${days} dias`;
+    if (days <= 0) return t('Hoje');
+    if (days === 1) return t('Ontem');
+    if (days < 30) return t('Há {n} dias', { n: days });
     const months = Math.floor(days / 30);
-    if (months < 12) return `Há ${months} ${months === 1 ? 'mês' : 'meses'}`;
+    if (months < 12) return t({ one: 'Há 1 mês', other: 'Há {n} meses' }, { n: months });
     const years = Math.floor(days / 365);
-    return `Há ${years} ${years === 1 ? 'ano' : 'anos'}`;
+    return t({ one: 'Há 1 ano', other: 'Há {n} anos' }, { n: years });
   }
 
   function fmtBytes(b) {
@@ -68,7 +75,7 @@
     if (n <= 0) return '';
     if (n < 1048576) return `${Math.max(1, Math.round(n / 1024))} KB`;
     if (n < 1073741824) return `${(n / 1048576).toFixed(0)} MB`;
-    return `${(n / 1073741824).toFixed(1).replace('.', ',')} GB`;
+    return `${(n / 1073741824).toLocaleString(loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB`;
   }
 
   // Faixa de 4 números (D6). Sem dado: o cartão fica, com texto curto e muted (D9).
@@ -77,21 +84,21 @@
     const hasAch = !!(ach && Number(ach.total) > 0);
     const size = fmtBytes(sizeBytes);
     return [
-      { id: 'time', label: 'Tempo de jogo', value: totalSec > 0 ? fmt(totalSec) : 'Nunca jogado', sub: sessions > 0 ? `${sessions} ${sessions === 1 ? 'sessão' : 'sessões'}` : '', muted: !(totalSec > 0) },
-      { id: 'last', label: 'Última vez', value: lastMs ? relDay(lastMs, nowMs) : 'Nunca jogado', sub: '', muted: !lastMs },
-      { id: 'ach', label: 'Conquistas', value: hasAch ? `${Number(ach.earned) || 0} de ${Number(ach.total)}` : 'Sem conquistas', sub: hasAch ? `${Math.round(((Number(ach.earned) || 0) / Number(ach.total)) * 100)}%` : '', muted: !hasAch },
-      { id: 'disk', label: 'No disco', value: notInstalled ? 'Não instalado' : (size || 'Sem tamanho'), sub: '', muted: notInstalled || !size }
+      { id: 'time', label: t('Tempo de jogo'), value: totalSec > 0 ? fmt(totalSec) : t('Nunca jogado'), sub: sessions > 0 ? t({ one: '1 sessão', other: '{n} sessões' }, { n: sessions }) : '', muted: !(totalSec > 0) },
+      { id: 'last', label: t('Última vez'), value: lastMs ? relDay(lastMs, nowMs) : t('Nunca jogado'), sub: '', muted: !lastMs },
+      { id: 'ach', label: t('Conquistas'), value: hasAch ? t('{n} de {total}', { n: Number(ach.earned) || 0, total: Number(ach.total) }) : t('Sem conquistas'), sub: hasAch ? `${Math.round(((Number(ach.earned) || 0) / Number(ach.total)) * 100)}%` : '', muted: !hasAch },
+      { id: 'disk', label: t('No disco'), value: notInstalled ? t('Não instalado') : (size || t('Sem tamanho')), sub: '', muted: notInstalled || !size }
     ];
   }
 
   // Etiquetas de estado (D8): só a que for verdade, nesta ordem.
   function stateTags({ status = '', fav = false, vault = false, manual = false, modsActive = 0 } = {}) {
     const out = [];
-    if (STATUS_LABEL[status]) out.push({ id: 'status', label: STATUS_LABEL[status] });
-    if (fav) out.push({ id: 'fav', label: 'Favorito' });
-    if (vault) out.push({ id: 'vault', label: 'Save no Cofre' });
-    if (manual) out.push({ id: 'manual', label: 'Manual' });
-    if (modsActive > 0) out.push({ id: 'mods', label: modsActive === 1 ? '1 mod ativo' : `${modsActive} mods ativos` });
+    if (STATUS_LABEL[status]) out.push({ id: 'status', label: STATUS_LABEL[status]() });
+    if (fav) out.push({ id: 'fav', label: t('Favorito') });
+    if (vault) out.push({ id: 'vault', label: t('Save no Cofre') });
+    if (manual) out.push({ id: 'manual', label: t('Manual') });
+    if (modsActive > 0) out.push({ id: 'mods', label: t({ one: '1 mod ativo', other: '{n} mods ativos' }, { n: modsActive }) });
     return out;
   }
 
@@ -101,17 +108,17 @@
   function copyChecks({ isRom = false, hasCover = false, vault = false, manual = false, emulatorName = '', hasEmulator = false, notInstalled = false, store = '' } = {}) {
     if (notInstalled) {
       return [
-        { id: 'owned', label: 'Na conta', ok: true, sub: store || 'Steam' },
-        { id: 'install', label: 'Instalação', ok: false, sub: `Abre a ${store || 'Steam'} para instalar` },
-        { id: 'vault', label: 'Save no Cofre', ok: false, sub: 'Depois de instalar' }
+        { id: 'owned', label: t('Na conta'), ok: true, sub: store || 'Steam' },
+        { id: 'install', label: t('Instalação'), ok: false, sub: t('Abre a {loja} para instalar', { loja: store || 'Steam' }) },
+        { id: 'vault', label: t('Save no Cofre'), ok: false, sub: t('Depois de instalar') }
       ];
     }
     const out = [
-      { id: 'cover', label: 'Capa', ok: hasCover, sub: hasCover ? 'Capa definida' : 'Sem capa' },
-      { id: 'vault', label: 'Save no Cofre', ok: vault === true, pending: vault === null, sub: vault === null ? 'Verificando…' : vault ? 'Com cópia de segurança' : 'Sem cópia ainda' },
-      { id: 'manual', label: 'Manual', ok: manual, sub: manual ? 'Disponível para ler' : 'Sem manual' }
+      { id: 'cover', label: t('Capa'), ok: hasCover, sub: hasCover ? t('Capa definida') : t('Sem capa') },
+      { id: 'vault', label: t('Save no Cofre'), ok: vault === true, pending: vault === null, sub: vault === null ? t('Verificando…') : vault ? t('Com cópia de segurança') : t('Sem cópia ainda') },
+      { id: 'manual', label: t('Manual'), ok: manual, sub: manual ? t('Disponível para ler') : t('Sem manual') }
     ];
-    if (isRom) out.push({ id: 'emu', label: 'Emulador', ok: !!hasEmulator, sub: hasEmulator ? (emulatorName || 'Configurado') : 'Não configurado' });
+    if (isRom) out.push({ id: 'emu', label: t('Emulador'), ok: !!hasEmulator, sub: hasEmulator ? (emulatorName || t('Configurado')) : t('Não configurado') });
     return out;
   }
 
@@ -120,14 +127,14 @@
     const g = game || {};
     const inf = g.info || {};
     const out = [];
-    if (inf.dev) out.push(['Desenvolvedora', inf.dev]);
-    if (inf.pub && inf.pub !== inf.dev) out.push(['Publicadora', inf.pub]);
+    if (inf.dev) out.push([t('Desenvolvedora'), inf.dev]);
+    if (inf.pub && inf.pub !== inf.dev) out.push([t('Publicadora'), inf.pub]);
     const year = String(inf.release || inf.year || '').slice(0, 4);
-    if (/^\d{4}$/.test(year)) out.push(['Lançamento', year]);
-    if (inf.genres) out.push(['Gêneros', String(inf.genres).split(';').map(x => x.trim()).filter(Boolean).slice(0, 3).join(', ')]);
-    if (inf.players) out.push(['Jogadores', String(inf.players)]);
-    if (g.region) out.push(['Região', g.region]);
-    if (g.kind === 'rom' && shelf && shelf.emulatorName) out.push(['Emulador', shelf.emulatorName]);
+    if (/^\d{4}$/.test(year)) out.push([t('Lançamento'), year]);
+    if (inf.genres) out.push([t('Gêneros'), String(inf.genres).split(';').map(x => x.trim()).filter(Boolean).slice(0, 3).join(', ')]);
+    if (inf.players) out.push([t('Jogadores'), String(inf.players)]);
+    if (g.region) out.push([t('Região'), g.region]);
+    if (g.kind === 'rom' && shelf && shelf.emulatorName) out.push([t('Emulador'), shelf.emulatorName]);
     return out;
   }
 
@@ -140,7 +147,7 @@
 
   // LB/RB dão a volta só nas abas prontas (D10: as desativadas ficam de fora).
   function cycleTab(current, delta) {
-    const ids = TABS.filter(t => t.ready).map(t => t.id);
+    const ids = TABS.filter(x => x.ready).map(x => x.id);
     const i = Math.max(0, ids.indexOf(current));
     return ids[(i + (delta < 0 ? -1 : 1) + ids.length) % ids.length];
   }
@@ -153,16 +160,16 @@
     const groups = [];
     (Array.isArray(items) ? items : []).forEach((it, idx) => {
       if (!it || !(it.url || it.thumbUrl)) return;
-      const t = Number(it.mtimeMs) || 0;
-      const day = t ? startOfDay(t) : 0;
-      let label = 'Sem data';
+      const ms = Number(it.mtimeMs) || 0;
+      const day = ms ? startOfDay(ms) : 0;
+      let label = t('Sem data');
       if (day) {
         const diff = Math.round((today - day) / DAY);
-        if (diff === 0) label = 'Hoje';
-        else if (diff === 1) label = 'Ontem';
+        if (diff === 0) label = t('Hoje');
+        else if (diff === 1) label = t('Ontem');
         else {
           const d = new Date(day);
-          label = d.toLocaleDateString('pt-BR', d.getFullYear() === new Date(now).getFullYear() ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' });
+          label = d.toLocaleDateString(loc(), d.getFullYear() === new Date(now).getFullYear() ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' });
         }
       }
       const last = groups[groups.length - 1];

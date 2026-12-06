@@ -1,5 +1,5 @@
 'use strict';
-// [FORK] Layout 2 — Recomp Hub (Início estilo RecompLauncher + Notícias estilo Playnite + Save Vault)
+// [FORK] Recomp Hub: Início, Notícias e Save Vault
 
 window.FORK_LAYOUT_RECOMP_HUB = (() => {
   const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
@@ -19,26 +19,26 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   const ICON_PLAYTIME = '<svg class="rc-meta-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9.5 2h5"/></svg>';
 
   function fmtRel(ms) {
-    if (!ms) return 'Ainda não jogado';
+    if (!ms) return t('Ainda não jogado');
     const diff = Date.now() - ms;
     const days = Math.floor(diff / 86400e3);
-    if (days <= 0) return 'hoje';
-    if (days === 1) return 'ontem';
-    if (days < 7) return `há ${days} dias`;
-    if (days < 14) return 'semana passada';
-    if (days < 60) return `há ${Math.floor(days / 7)} sem.`;
+    if (days <= 0) return t('hoje');
+    if (days === 1) return t('ontem');
+    if (days < 7) return t('há {n} dias', { n: days });
+    if (days < 14) return t('semana passada');
+    if (days < 60) return t('há {n} sem.', { n: Math.floor(days / 7) });
     const months = Math.max(1, Math.floor(days / 30));
-    return months < 12 ? `há ${months} ${months === 1 ? 'mês' : 'meses'}` : `há ${Math.floor(days / 365)}a`;
+    return months < 12 ? t({ one: 'há 1 mês', other: 'há {n} meses' }, { n: months }) : t('há {n}a', { n: Math.floor(days / 365) });
   }
 
   function lastPlayedBadgeHtml(lastMs, totalSec, fallbackText) {
     if (lastMs) {
       const rel = esc(fmtRel(lastMs));
-      const tot = totalSec ? `<span class="rc-meta-sep">·</span><span class="rc-meta-time" title="Tempo total jogado">${esc(fmt(totalSec))}</span>` : '';
-      return `<span class="rc-meta-last" title="Última vez: ${rel}">${ICON_LAST_PLAYED}<span>${rel}</span></span>${tot}`;
+      const tot = totalSec ? `<span class="rc-meta-sep">·</span><span class="rc-meta-time" title="${t('Tempo total jogado')}">${esc(fmt(totalSec))}</span>` : '';
+      return `<span class="rc-meta-last" title="${t('Última vez: {quando}', { quando: rel })}">${ICON_LAST_PLAYED}<span>${rel}</span></span>${tot}`;
     }
     if (totalSec) {
-      return `<span class="rc-meta-last" title="Tempo total jogado">${ICON_PLAYTIME}<span>${esc(fmt(totalSec))}</span></span>`;
+      return `<span class="rc-meta-last" title="${t('Tempo total jogado')}">${ICON_PLAYTIME}<span>${esc(fmt(totalSec))}</span></span>`;
     }
     return `<span>${esc(fallbackText || '')}</span>`;
   }
@@ -168,15 +168,15 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <div style="font-size:11.5px;color:#b9b4ab;font-weight:500">${esc(item.gameTitle || item.source)}</div>
             <h2 style="margin-top:4px">${esc(item.title)}</h2>
           </div>
-          <button type="button" class="fk-btn" data-nr="close">Fechar</button>
+          <button type="button" class="fk-btn" data-nr="close">${t('Fechar')}</button>
         </div>
         <div class="fk-modal-body">
           ${item.image ? `<img src="${esc(item.image)}" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px">` : ''}
           <div style="font-size:12px;color:#94a3b8">${esc(item.source)} · ${esc(fmtDt(item.dateMs))}</div>
-          <p style="margin:0;font-size:14.5px;line-height:1.65;color:#dbeafe">${esc(item.summary || 'Clique abaixo para ler a matéria completa no navegador.')}</p>
+          <p style="margin:0;font-size:14.5px;line-height:1.65;color:#dbeafe">${esc(item.summary || t('Clique abaixo para ler a matéria completa no navegador.'))}</p>
           <div style="display:flex;justify-content:flex-end;gap:10px">
-            <button type="button" class="fk-btn" data-nr="close">Fechar</button>
-            <button type="button" class="rc-cta-primary" data-nr="open">Ler matéria completa ↗</button>
+            <button type="button" class="fk-btn" data-nr="close">${t('Fechar')}</button>
+            <button type="button" class="rc-cta-primary" data-nr="open">${t('Ler matéria completa ↗')}</button>
           </div>
         </div>
       </div>
@@ -221,7 +221,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return `
       <aside class="rc-side">
         <div class="rc-brand" data-me>
-          ${window.FORK_DESKTOP_PROFILE ? window.FORK_DESKTOP_PROFILE.topHtml(state.tab === 'profile') : `<button type="button" class="rc-me" data-nav="profile"><span class="rc-me-t"><span class="rc-me-n">Perfil</span></span></button>`}
+          ${window.FORK_DESKTOP_PROFILE ? window.FORK_DESKTOP_PROFILE.topHtml(state.tab === 'profile') : `<button type="button" class="rc-me" data-nav="profile"><span class="rc-me-t"><span class="rc-me-n">${t('Perfil')}</span></span></button>`}
           ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('rc-notif-bell fk-notif-btn', false) : ''}
         </div>
         <nav class="rc-nav">
@@ -253,7 +253,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <span>${t('Configurações')}</span>
           </button>
-          <div class="rc-side-ver">${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Orbitals Game v${esc(curVer)} · clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}</div>
+          <div class="rc-side-ver">${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? t('Nova versão v{v} disponível', { v: esc(updSt.latestVersion) }) : t('Orbitals Game v{v} · clique para verificar atualizações', { v: esc(curVer) })}">v${esc(curVer)}</button>` : ''}</div>
         </div>
       </aside>
     `;
@@ -270,12 +270,12 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const cov = coverOf(g);
     const logo = g.info && g.info.logo;
     const kicker = h.st.lastMs
-      ? `Voltar a jogar · ${h.sysName}`
+      ? t('Voltar a jogar · {sistema}', { sistema: h.sysName })
       : h.isFav
-        ? `Favorito · ${h.sysName}`
-        : `Em destaque · ${h.sysName}`;
+        ? t('Favorito · {sistema}', { sistema: h.sysName })
+        : t('Em destaque · {sistema}', { sistema: h.sysName });
     const playLineHtml = h.st.totalSec
-      ? `<span>${esc(fmt(h.st.totalSec))} jogados</span><span>·</span><span>${h.st.sessions} ${h.st.sessions === 1 ? 'sessão' : 'sessões'}</span>${h.st.lastMs ? `<span>·</span><span class="rc-meta-last" title="Última vez: ${esc(fmtRel(h.st.lastMs))}">${ICON_LAST_PLAYED}<span>${esc(fmtRel(h.st.lastMs))}</span></span>` : ''}`
+      ? `<span>${t('{tempo} jogados', { tempo: esc(fmt(h.st.totalSec)) })}</span><span>·</span><span>${t({ one: '1 sessão', other: '{n} sessões' }, { n: h.st.sessions })}</span>${h.st.lastMs ? `<span>·</span><span class="rc-meta-last" title="${t('Última vez: {quando}', { quando: esc(fmtRel(h.st.lastMs)) })}">${ICON_LAST_PLAYED}<span>${esc(fmtRel(h.st.lastMs))}</span></span>` : ''}`
       : `<span>${esc(h.sysName)}${g.info && g.info.release ? ' · ' + esc(String(g.info.release).slice(0, 4)) : ''}</span>`;
 
     return `
@@ -283,11 +283,11 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         <div class="rc-hero-bg">${bg ? `<img src="${esc(bg)}" alt="">` : ''}</div>
         <div class="rc-hero-top">
           <div class="rc-hero-dots">
-            ${heroList.map((_, i) => `<button type="button" class="rc-hero-dot ${i === state.heroIdx ? 'active' : ''}" data-hdot="${i}" aria-label="Destaque ${i + 1}"></button>`).join('')}
+            ${heroList.map((_, i) => `<button type="button" class="rc-hero-dot ${i === state.heroIdx ? 'active' : ''}" data-hdot="${i}" aria-label="${t('Destaque {n}', { n: i + 1 })}"></button>`).join('')}
           </div>
           <div class="rc-hero-arrows">
-            <button type="button" class="rc-circle-btn" data-hstep="-1" aria-label="Anterior">‹</button>
-            <button type="button" class="rc-circle-btn" data-hstep="1" aria-label="Próximo">›</button>
+            <button type="button" class="rc-circle-btn" data-hstep="-1" aria-label="${t('Anterior')}">‹</button>
+            <button type="button" class="rc-circle-btn" data-hstep="1" aria-label="${t('Próximo')}">›</button>
           </div>
         </div>
 
@@ -295,13 +295,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           <div class="rc-hero-kicker">${esc(kicker)}</div>
           ${logo ? `<img class="rc-hero-logo" src="${esc(logo)}" alt="${esc(g.title)}">` : `<h1 class="rc-hero-title">${esc(g.title)}</h1>`}
           <div class="rc-hero-sub">${playLineHtml}</div>
-          <p class="rc-hero-desc">${esc((g.info && g.info.overview) || `Pronto para jogar no ${h.sysName} diretamente do seu Hub.`)}</p>
+          <p class="rc-hero-desc">${esc((g.info && g.info.overview) || t('Pronto para jogar no {sistema} diretamente do seu Hub.', { sistema: h.sysName }))}</p>
           <div class="rc-hero-actions">
-            <button type="button" class="rc-cta-primary" data-hact="details">Ver página do jogo</button>
+            <button type="button" class="rc-cta-primary" data-hact="details">${t('Ver página do jogo')}</button>
           </div>
         </div>
 
-        ${cov ? `<div class="rc-hero-cover" data-hact="details" style="cursor:pointer" title="Abrir Perfil de ${esc(g.title)}"><div class="rc-hero-cover-in"><img src="${esc(cov)}" alt="${esc(g.title)}"></div></div>` : '<div></div>'}
+        ${cov ? `<div class="rc-hero-cover" data-hact="details" style="cursor:pointer" title="${t('Abrir Perfil de {jogo}', { jogo: esc(g.title) })}"><div class="rc-hero-cover-in"><img src="${esc(cov)}" alt="${esc(g.title)}"></div></div>` : '<div></div>'}
       </section>
     `;
   }
@@ -346,9 +346,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         <div class="rc-row-head">
           <h2>${esc(title)}</h2>
           <div class="rc-row-ctrl">
-            <button type="button" class="rc-link-btn" data-seeall="${seeAllTab}">Ver tudo</button>
-            <button type="button" class="rc-circle-btn" data-scroll="${id}" data-dir="-1" aria-label="Rolar esquerda">‹</button>
-            <button type="button" class="rc-circle-btn" data-scroll="${id}" data-dir="1" aria-label="Rolar direita">›</button>
+            <button type="button" class="rc-link-btn" data-seeall="${seeAllTab}">${t('Ver tudo')}</button>
+            <button type="button" class="rc-circle-btn" data-scroll="${id}" data-dir="-1" aria-label="${t('Rolar esquerda')}">‹</button>
+            <button type="button" class="rc-circle-btn" data-scroll="${id}" data-dir="1" aria-label="${t('Rolar direita')}">›</button>
           </div>
         </div>
         <div class="rc-shelf-strip" id="rcStrip-${id}">
@@ -392,25 +392,25 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
     return `
       ${renderHeroHtml(currentHeroList)}
-      ${renderGameRowHtml('continue', 'Voltar a jogar', continueList.length ? continueList : all.slice(0, 12), x => {
+      ${renderGameRowHtml('continue', t('Voltar a jogar'), continueList.length ? continueList : all.slice(0, 12), x => {
         const st = stats[x.g.id];
         return st ? lastPlayedBadgeHtml(st.lastMs, st.totalSec, x.sysName) : `<span>${esc(x.sysName)}</span>`;
       })}
-      ${renderGameRowHtml('favs', 'Favoritos', favList, x => {
+      ${renderGameRowHtml('favs', t('Favoritos'), favList, x => {
         const st = stats[x.g.id];
         return st ? lastPlayedBadgeHtml(st.lastMs, st.totalSec, x.sysName) : `<span>${esc(x.sysName)}</span>`;
       })}
-      ${renderGameRowHtml('recent', 'Adicionados recentemente', recentList, x => {
+      ${renderGameRowHtml('recent', t('Adicionados recentemente'), recentList, x => {
         const st = stats[x.g.id];
         return st && st.lastMs ? lastPlayedBadgeHtml(st.lastMs, st.totalSec, x.sysName) : `<span>${esc(x.sysName)}</span>`;
       })}
 
       <section class="rc-row-sec">
         <div class="rc-row-head">
-          <h2>Notícias dos seus jogos & Games</h2>
+          <h2>${t('Notícias dos seus jogos & Games')}</h2>
           <div class="rc-row-ctrl">
-            <button type="button" class="rc-link-btn" data-seeall="news">Abrir central de notícias</button>
-            <button type="button" class="fk-btn small" data-news-refresh="1">Atualizar</button>
+            <button type="button" class="rc-link-btn" data-seeall="news">${t('Abrir central de notícias')}</button>
+            <button type="button" class="fk-btn small" data-news-refresh="1">${t('Atualizar')}</button>
           </div>
         </div>
         ${newsSlice.length ? `
@@ -429,7 +429,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
               </article>
             `).join('')}
           </div>
-        ` : `<div class="fk-info-banner">${newsCache.loading ? 'Buscando notícias da Steam e portais de games…' : 'Nenhuma notícia carregada ainda. Clique em Atualizar para buscar.'}</div>`}
+        ` : `<div class="fk-info-banner">${newsCache.loading ? t('Buscando notícias da Steam e portais de games…') : t('Nenhuma notícia carregada ainda. Clique em Atualizar para buscar.')}</div>`}
       </section>
     `;
   }
@@ -464,7 +464,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   const ICO_GRID = '<svg class="rcd-plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>';
   const ICO_FOLDER_BTN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg>';
   const ICO_BACK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
-  // url() dentro de custom property resolve pelo CSS que a consome (layouts/); por isso vai absoluta.
+  // url() em custom property resolve pelo CSS que a consome: vai absoluta
   function absUrl(src) { try { return new URL(src, document.baseURI).href; } catch (_) { return src; } }
   function platKeyOf(shelf) {
     const raw = (typeof shelf === 'object' && shelf) ? (shelf.id || shelf.kind || '') : String(shelf || '');
@@ -524,23 +524,23 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const gStats = ctx.getGameStats() || {};
     const totalAllSec = all.reduce((acc, x) => acc + ((gStats[x.g.id] && gStats[x.g.id].totalSec) || 0), 0);
     const rest = platforms.filter(s => s && s.id !== 'all');
-    const cards = [{ id: 'all', name: 'Toda a Biblioteca' }].concat(rest);
+    const cards = [{ id: 'all', name: t('Toda a Biblioteca') }].concat(rest);
     const nPlat = rest.length;
 
     return `
       <div class="rcd-head">
         <div>
-          <h1 class="rcd-title">Biblioteca</h1>
-          <p class="rcd-sub">${nPlat} ${nPlat === 1 ? 'plataforma ativa' : 'plataformas ativas'} · ${all.length} ${all.length === 1 ? 'jogo' : 'jogos'} na biblioteca</p>
+          <h1 class="rcd-title">${t('Biblioteca')}</h1>
+          <p class="rcd-sub">${t({ one: '1 plataforma ativa', other: '{n} plataformas ativas' }, { n: nPlat })} · ${t({ one: '1 jogo na biblioteca', other: '{n} jogos na biblioteca' }, { n: all.length })}</p>
         </div>
         <span class="rcd-sp"></span>
-        <button type="button" class="rcd-btn" data-open-local="1">${ICO_FOLDER_BTN}<span>Gerenciar jogos locais</span></button>
+        <button type="button" class="rcd-btn" data-open-local="1">${ICO_FOLDER_BTN}<span>${t('Gerenciar jogos locais')}</span></button>
       </div>
 
       <div class="rcd-plat-grid">
         ${cards.map(s => {
           const isAll = s.id === 'all';
-          const m = isAll ? { name: 'Toda a Biblioteca', short: 'Tudo' } : (meta[s.id] || { name: s.name, short: s.name });
+          const m = isAll ? { name: t('Toda a Biblioteca'), short: t('Tudo') } : (meta[s.id] || { name: s.name, short: s.name });
           const cnt = isAll ? all.length : ((s.games && s.games.length) || 0);
           const sec = isAll
             ? totalAllSec
@@ -551,7 +551,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
               <span class="rcd-plat-info">
                 <span class="rcd-plat-txt">
                   <span class="rcd-plat-name">${esc(m.name || s.name)}</span>
-                  <span class="rcd-plat-foot">${sec > 0 ? `${esc(fmt(sec))} jogados` : 'Abrir biblioteca'}</span>
+                  <span class="rcd-plat-foot">${sec > 0 ? t('{tempo} jogados', { tempo: esc(fmt(sec)) }) : t('Abrir biblioteca')}</span>
                 </span>
                 <span class="rcd-plat-count">${cnt} ${cnt === 1 ? 'jogo' : 'jogos'}</span>
               </span>
@@ -568,9 +568,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const meta = ctx.getPlatformMeta() || {};
     const isAll = state.libFilterSys === 'all';
     const activePlat = !isAll ? shelves.find(s => s.id === state.libFilterSys) : null;
-    const activeTitle = activePlat ? ((meta[activePlat.id] && meta[activePlat.id].name) || activePlat.name) : 'Toda a Biblioteca';
+    const activeTitle = activePlat ? ((meta[activePlat.id] && meta[activePlat.id].name) || activePlat.name) : t('Toda a Biblioteca');
     const activeLogo = activePlat ? platLogoOf(activePlat) : platLogoOf('all');
-    const q = LAZY.norm(state.libSearch.trim()); // [perf] ignores accents and case (util/lazy-covers.js)
+    const q = LAZY.norm(state.libSearch.trim()); // [perf] sem acento nem caixa (util/lazy-covers.js)
     let list = all.filter(x => (isAll || (x.platId || x.sh.id) === state.libFilterSys) && (!q || LAZY.norm(x.g.title).includes(q)));
     if (state.libSort === 'played') list.sort((a, b) => ((stats[b.g.id] && stats[b.g.id].totalSec) || 0) - ((stats[a.g.id] && stats[a.g.id].totalSec) || 0));
     else if (state.libSort === 'recent') list.sort((a, b) => ((stats[b.g.id] && stats[b.g.id].lastMs) || 0) - ((stats[a.g.id] && stats[a.g.id].lastMs) || 0));
@@ -586,7 +586,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
     return `
       <div class="rcd-lib-top">
-        <button type="button" class="fk-back" data-rcback="platforms" aria-label="Voltar para a Biblioteca" title="Voltar para a Biblioteca (Esc)">${ICO_BACK}<span>Voltar</span></button>
+        <button type="button" class="fk-back" data-rcback="platforms" aria-label="${t('Voltar para a Biblioteca')}" title="${t('Voltar para a Biblioteca (Esc)')}">${ICO_BACK}<span>${t('Voltar')}</span></button>
       </div>
       <div class="rcd-head rcd-lib-head">
         <div class="rc-lib-head-brand">
@@ -599,27 +599,27 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         <span class="rcd-sp"></span>
         <label class="rcd-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input class="fk-search" id="rcLibSearch" type="search" aria-label="${esc(isAll ? 'Buscar na biblioteca' : `Buscar em ${activeTitle}`)}" placeholder="${esc(isAll ? 'Buscar na biblioteca' : `Buscar em ${activeTitle}`)}" value="${esc(state.libSearch)}">
+          <input class="fk-search" id="rcLibSearch" type="search" aria-label="${esc(isAll ? t('Buscar na biblioteca') : t('Buscar em {lugar}', { lugar: activeTitle }))}" placeholder="${esc(isAll ? t('Buscar na biblioteca') : t('Buscar em {lugar}', { lugar: activeTitle }))}" value="${esc(state.libSearch)}">
         </label>
-        <div class="rcd-seg" role="group" aria-label="Ordenar jogos">
-          ${[['az', 'A a Z'], ['played', 'Mais jogados'], ['recent', 'Recentes']].map(([k, l]) =>
+        <div class="rcd-seg" role="group" aria-label="${t('Ordenar jogos')}">
+          ${[['az', t('A a Z')], ['played', t('Mais jogados')], ['recent', t('Recentes')]].map(([k, l]) =>
             `<button type="button" class="fk-sort-pill ${state.libSort === k ? 'active' : ''}" data-lsort="${k}" aria-pressed="${state.libSort === k}">${l}</button>`
           ).join('')}
         </div>
         <div class="rcd-ic-row">
           ${state.libFilterSys === 'steam' ? `
-            <button type="button" class="fk-ico-btn${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh"${steamBusy ? ' disabled' : ''} title="Atualizar jogos da Steam" aria-label="Atualizar jogos da Steam">${ICO_REFRESH}</button>
-            <button type="button" class="fk-ico-btn" data-steam-act="downloads" title="Downloads Steam" aria-label="Downloads Steam">${ICO_DOWNLOAD}</button>
+            <button type="button" class="fk-ico-btn${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}">${ICO_REFRESH}</button>
+            <button type="button" class="fk-ico-btn" data-steam-act="downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}">${ICO_DOWNLOAD}</button>
           ` : (isAll || state.libFilterSys === 'local') ? `
-            <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="Adicionar jogo (.exe)" aria-label="Adicionar jogo (.exe)">${ICO_PLUS}</button>
-            <button type="button" class="fk-ico-btn" data-local-quick="scan" title="Buscar novos jogos locais" aria-label="Buscar novos jogos locais">${ICO_REFRESH}</button>
-            <button type="button" class="fk-ico-btn" data-open-local="1" title="Pastas e gestão de Jogos Locais" aria-label="Pastas e gestão de Jogos Locais">${ICO_FOLDER}</button>
+            <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICO_PLUS}</button>
+            <button type="button" class="fk-ico-btn" data-local-quick="scan" title="${t('Buscar novos jogos locais')}" aria-label="${t('Buscar novos jogos locais')}">${ICO_REFRESH}</button>
+            <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICO_FOLDER}</button>
           ` : ''}
         </div>
       </div>
 
       ${isAll ? `
-        <div class="rcd-chips" role="group" aria-label="Filtrar por plataforma">
+        <div class="rcd-chips" role="group" aria-label="${t('Filtrar por plataforma')}">
           <button type="button" class="fk-sort-pill rcd-chip active" data-lsys="all" aria-pressed="true">Todas <span class="rcd-chip-n">${all.length}</span></button>
           ${shelves.map(s => `<button type="button" class="fk-sort-pill rcd-chip" data-lsys="${esc(s.id)}" aria-pressed="false">${esc(s.id === 'local' ? 'Locais' : ((meta[s.id] && meta[s.id].short) || s.name))} <span class="rcd-chip-n">${s.games.length}</span></button>`).join('')}
         </div>
@@ -658,16 +658,16 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return `
       <div class="rcd-head">
         <div>
-          <h1 class="rcd-title">Notícias</h1>
-          <p class="rcd-sub">${filtered.length} ${filtered.length === 1 ? 'notícia' : 'notícias'}${(srcs => srcs.length ? ' · ' + esc(srcs.slice(0, 3).join(', ')) : '')([...new Set(filtered.map(n => n.source).filter(Boolean))])}</p>
+          <h1 class="rcd-title">${t('Notícias')}</h1>
+          <p class="rcd-sub">${t({ one: '1 notícia', other: '{n} notícias' }, { n: filtered.length })}${(srcs => srcs.length ? ' · ' + esc(srcs.slice(0, 3).join(', ')) : '')([...new Set(filtered.map(n => n.source).filter(Boolean))])}</p>
         </div>
         <span class="rcd-sp"></span>
-        <div class="rcd-seg" role="group" aria-label="Filtrar notícias">
-          ${[['all', 'Todas'], ['game', 'Meus jogos (Steam)'], ['rss', 'Portais de games']].map(([k, l]) =>
+        <div class="rcd-seg" role="group" aria-label="${t('Filtrar notícias')}">
+          ${[['all', t('Todas')], ['game', t('Meus jogos (Steam)')], ['rss', t('Portais de games')]].map(([k, l]) =>
             `<button type="button" class="fk-sort-pill ${state.newsFilter === k ? 'active' : ''}" data-nfilt="${k}" aria-pressed="${state.newsFilter === k}">${l}</button>`
           ).join('')}
         </div>
-        <button type="button" class="rcd-btn" data-news-refresh="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>Atualizar</button>
+        <button type="button" class="rcd-btn" data-news-refresh="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>${t('Atualizar')}</button>
       </div>
 
       ${filtered.length ? `
@@ -689,7 +689,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             `;
           }).join('')}
         </div>
-      ` : `<div class="fk-info-banner">${newsCache.loading ? 'Carregando notícias…' : 'Nenhuma notícia encontrada para esse filtro.'}</div>`}
+      ` : `<div class="fk-info-banner">${newsCache.loading ? t('Carregando notícias…') : t('Nenhuma notícia encontrada para esse filtro.')}</div>`}
     `;
   }
 
@@ -698,12 +698,12 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return `
       <div class="rc-row-head" style="flex-wrap:wrap">
         <div>
-          <h2 style="font-size:24px;margin:0">Dados Salvos (Save Vault)</h2>
-          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">Snapshots versionados em .zip com auto-backup antes de restaurar + leitura dos backups do RecompLauncher</div>
+          <h2 style="font-size:24px;margin:0">${t('Dados Salvos (Save Vault)')}</h2>
+          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">${t('Snapshots versionados em .zip com auto-backup antes de restaurar + leitura dos backups do RecompLauncher')}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" id="rcSvAddGame">+ Vincular pasta de save</button>
-          <button type="button" class="fk-btn" id="rcSvOpenRoot">Abrir cofre no Explorer</button>
+          <button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" id="rcSvAddGame">${t('+ Vincular pasta de save')}</button>
+          <button type="button" class="fk-btn" id="rcSvOpenRoot">${t('Abrir cofre no Explorer')}</button>
         </div>
       </div>
 
@@ -718,9 +718,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
                 <div class="rc-sv-path">${esc(e.savePath)}</div>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                <button type="button" class="rc-cta-primary" style="padding:7px 13px;font-size:12.5px" data-sv-backup="${esc(e.id)}">Criar backup agora</button>
+                <button type="button" class="rc-cta-primary" style="padding:7px 13px;font-size:12.5px" data-sv-backup="${esc(e.id)}">${t('Criar backup agora')}</button>
                 <button type="button" class="fk-btn small" data-sv-auto="${esc(e.id)}" data-sv-cur="${e.autoBackup ? '1' : '0'}">${e.autoBackup ? 'Auto-backup: ON' : 'Auto-backup: OFF'}</button>
-                <button type="button" class="fk-btn small" data-sv-open="${esc(e.savePath)}">Abrir pasta</button>
+                <button type="button" class="fk-btn small" data-sv-open="${esc(e.savePath)}">${t('Abrir pasta')}</button>
               </div>
             </div>
             ${e.snapshots && e.snapshots.length ? `
@@ -729,13 +729,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
                   <div class="rc-sv-snap">
                     <span><b>${esc(sn.file)}</b> · ${esc(fmtDt(sn.createdAt))} · ${esc(fmtBytes(sn.sizeBytes))}${sn.note ? ' · ' + esc(sn.note) : ''}</span>
                     <div style="display:flex;gap:6px">
-                      <button type="button" class="fk-btn small primary" data-sv-restore="${esc(e.id)}" data-sv-zip="${esc(sn.path)}">Restaurar</button>
-                      <button type="button" class="fk-btn small" data-sv-del="${esc(sn.path)}">Excluir</button>
+                      <button type="button" class="fk-btn small primary" data-sv-restore="${esc(e.id)}" data-sv-zip="${esc(sn.path)}">${t('Restaurar')}</button>
+                      <button type="button" class="fk-btn small" data-sv-del="${esc(sn.path)}">${t('Excluir')}</button>
                     </div>
                   </div>
                 `).join('')}
               </div>
-            ` : '<div style="font-size:12px;color:#64748b">Nenhum snapshot criado ainda. Clique em "Criar backup agora" para proteger seus saves.</div>'}
+            ` : `<div style="font-size:12px;color:#64748b">${t('Nenhum snapshot criado ainda. Clique em "Criar backup agora" para proteger seus saves.')}</div>`}
           </div>
         `).join('')}
       </div>
@@ -752,13 +752,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
                   <div style="font-size:15px;font-weight:600;color:#f8fafc">${esc(e.title)} <span class="rc-nav-badge" style="margin-left:6px">RecompLauncher</span></div>
                   <div class="rc-sv-path">${esc(e.backupDir)}</div>
                 </div>
-                <button type="button" class="fk-btn small" data-sv-open="${esc(e.backupDir)}">Abrir backups</button>
+                <button type="button" class="fk-btn small" data-sv-open="${esc(e.backupDir)}">${t('Abrir backups')}</button>
               </div>
               <div class="rc-sv-snaps">
                 ${e.snapshots.slice(0, 4).map(sn => `
                   <div class="rc-sv-snap">
                     <span><b>${esc(sn.file)}</b> · ${esc(fmtDt(sn.createdAt))} · ${esc(fmtBytes(sn.sizeBytes))}</span>
-                    <span style="color:#64748b;font-size:11.5px">Somente leitura</span>
+                    <span style="color:#64748b;font-size:11.5px">${t('Somente leitura')}</span>
                   </div>
                 `).join('')}
               </div>
@@ -778,27 +778,27 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     back.innerHTML = `
       <div class="fk-modal narrow" role="dialog" aria-modal="true">
         <div class="fk-modal-head">
-          <h2>Vincular pasta de save ao Save Vault</h2>
-          <button type="button" class="fk-btn" data-asv="close">Fechar</button>
+          <h2>${t('Vincular pasta de save ao Save Vault')}</h2>
+          <button type="button" class="fk-btn" data-asv="close">${t('Fechar')}</button>
         </div>
         <div class="fk-modal-body">
           <div class="fk-field">
-            <label>Nome do jogo ou perfil</label>
-            <input id="rcSvTitle" type="text" placeholder="Ex.: Elden Ring, Bloodborne, Astral Chain…">
+            <label>${t('Nome do jogo ou perfil')}</label>
+            <input id="rcSvTitle" type="text" placeholder="${t('Ex.: Elden Ring, Bloodborne, Astral Chain…')}">
           </div>
           <div class="fk-field">
-            <label>Ou escolher um jogo já na sua biblioteca</label>
+            <label>${t('Ou escolher um jogo já na sua biblioteca')}</label>
             <select id="rcSvPickGame">
-              <option value="">— Personalizado —</option>
+              <option value="">${t('— Personalizado —')}</option>
               ${all.slice(0, 300).map(x => `<option value="${esc(x.g.id)}" data-sys="${esc(x.sh.id)}" data-title="${esc(x.g.title)}">${esc(x.g.title)} (${esc(x.sysShort)})</option>`).join('')}
             </select>
           </div>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#cbd5e1;cursor:pointer">
-            <input id="rcSvAuto" type="checkbox" checked> Fazer backup automático ao fechar esse jogo
+            <input id="rcSvAuto" type="checkbox" checked> ${t('Fazer backup automático ao fechar esse jogo')}
           </label>
           <div style="display:flex;justify-content:flex-end;gap:10px">
-            <button type="button" class="fk-btn" data-asv="close">Cancelar</button>
-            <button type="button" class="rc-cta-primary" data-asv="pick">Escolher pasta de saves…</button>
+            <button type="button" class="fk-btn" data-asv="close">${t('Cancelar')}</button>
+            <button type="button" class="rc-cta-primary" data-asv="pick">${t('Escolher pasta de saves…')}</button>
           </div>
         </div>
       </div>
@@ -812,7 +812,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     back.querySelectorAll('[data-asv="close"]').forEach(b => b.addEventListener('click', () => back.remove()));
     back.querySelector('[data-asv="pick"]').addEventListener('click', async () => {
       const opt = sel.options[sel.selectedIndex];
-      const title = inp.value.trim() || (opt && opt.dataset.title) || 'Save Personalizado';
+      const title = inp.value.trim() || (opt && opt.dataset.title) || t('Save Personalizado');
       const id = (opt && opt.value) || `custom-save:${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
       const systemId = (opt && opt.dataset.sys) || 'pc';
       const autoBackup = !!back.querySelector('#rcSvAuto').checked;
@@ -888,7 +888,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     });
     container.querySelectorAll('[data-sv-restore]').forEach(b => {
       b.addEventListener('click', async () => {
-        vaultCache.statusMsg = 'Criando auto-backup de segurança e restaurando snapshot…';
+        vaultCache.statusMsg = t('Criando auto-backup de segurança e restaurando snapshot…');
         rerender();
         try {
           const res = await window.boxshelf.fork.saveVaultRestore({ id: b.dataset.svRestore, zipPath: b.dataset.svZip });
@@ -923,10 +923,10 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
     const draw = () => {
       back.innerHTML = `
-        <div class="fk-modal" role="dialog" aria-modal="true" aria-label="Notícias">
+        <div class="fk-modal" role="dialog" aria-modal="true" aria-label="${t('Notícias')}">
           <div class="fk-modal-head">
-            <h2>Notícias & Atualizações</h2>
-            <button type="button" class="fk-btn" data-nm="close">Fechar (Esc / B)</button>
+            <h2>${t('Notícias & Atualizações')}</h2>
+            <button type="button" class="fk-btn" data-nm="close">${t('Fechar (Esc / B)')}</button>
           </div>
           <div class="fk-modal-body" id="fkNewsModalBody">
             ${renderNewsTab()}
@@ -992,7 +992,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       return;
     }
     if (tabName === 'settings') {
-      mainEl.innerHTML = '<div style="padding:32px;color:#94a3b8;font-size:14px">Carregando Configurações…</div>';
+      mainEl.innerHTML = `<div style="padding:32px;color:#94a3b8;font-size:14px">${t('Carregando Configurações…')}</div>`;
       ensureDesktopSettingsLoaded().then(() => {
         if (state.tab === 'settings' && mainEl.isConnected && window.FORK_DESKTOP_SETTINGS) {
           window.FORK_DESKTOP_SETTINGS.mount(mainEl, ctx);
@@ -1002,7 +1002,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       });
       return;
     }
-    if (tabName === 'game' && state.game && window.FORK_DESKTOP_GAME) { // [FORK] página do jogo (PAGINA-JOGO-DESKTOP-PLAN)
+    if (tabName === 'game' && state.game && window.FORK_DESKTOP_GAME) { // [FORK] página do jogo
       window.FORK_DESKTOP_GAME.mount(mainEl, ctx, { game: state.game.g, shelf: state.game.sh, onBack: closeGame });
       return;
     }
@@ -1274,7 +1274,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (!newsCache.loaded && !newsCache.loading) ensureNews(false);
   }
 
-  // [FORK] Página do jogo (PAGINA-JOGO-DESKTOP-PLAN D1, D3): aba 'game' em #rcMain; Voltar devolve aba e rolagem
+  // [FORK] Página do jogo (D1, D3): aba 'game'; Voltar devolve aba e rolagem
   function openGame(g, sh) {
     if (!g || !root || !window.FORK_DESKTOP_GAME) return false;
     const mainEl = root.querySelector('#rcMain');
@@ -1368,7 +1368,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
 
   function handleAction(action) {
-    // [FORK] página do jogo aberta: ela decide primeiro (Esc/B voltam, LB/RB não trocam a seção do menu)
+    // [FORK] página do jogo decide primeiro (Esc/B voltam, LB/RB não trocam seção)
     if (state.tab === 'game' && window.FORK_DESKTOP_GAME && window.FORK_DESKTOP_GAME.isMounted() && window.FORK_DESKTOP_GAME.handleAction(action)) return true;
     const tabs = ['home', 'platforms', 'captures', 'activity', 'store', 'news'];
     if (action === 'lb' || action === 'rb') {
