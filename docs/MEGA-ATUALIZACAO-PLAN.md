@@ -109,6 +109,8 @@ Cada pedido entra aqui na hora em que é feito, com a prova de que funciona no a
 | 06/12 | Por emulador: pasta do emulador e depois pasta dos jogos | Conferência no app | Falta no app |
 | 05/12 | Página do jogo no Desktop: tempo jogado abaixo do trailer, editora à direita | Conferência no app | Falta no app |
 
+| 06/12 | Busca de capa, ícone e fundo na web também no Modo Desktop (hoje só no Console) | Teste do menu do Desktop e print do app aplicando capa | Em andamento |
+| 06/12 | PR #1 (console UX) entra nesta versão | Suíte depois da mescla `c96ef16` e conferência no app | Mesclada, falta no app |
 | 06/12 | Traduzir também o texto do upstream (barra das Configurações completas, avisos do main) pelo `t()` | Régua de chaves (`tests/fork/i18n.test.js`) e conferência no app em inglês | Em andamento |
 
 Auditoria dos pedidos de 25/11 a 06/12 feita em 06/12: os demais pedidos estão no código e ligados.
