@@ -125,7 +125,7 @@
       : `<span class="fk-wl-badge" style="position:static;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.45);color:#fcd34d">${t('Chave pendente')}</span>`;
 
     hostEl.innerHTML = `
-      <div class="mc-shell ${pageFocused ? 'mc-focused' : ''}" style="display:flex;flex-direction:column;gap:14px;padding:6px 4px">
+      <div class="mc-shell ${pageFocused ? 'mc-focused' : ''}" data-hcroot style="display:flex;flex-direction:column;gap:14px;padding:6px 4px">
         <div class="fk-card" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(15,23,42,0.92),rgba(13,38,56,0.72));border:1px solid rgba(45,212,191,0.28)">
           <div style="display:flex;align-items:center;gap:14px">
             <div style="width:48px;height:48px;border-radius:14px;background:rgba(45,212,191,0.14);border:1px solid rgba(45,212,191,0.38);display:flex;align-items:center;justify-content:center;color:#2dd4bf">
@@ -441,9 +441,13 @@
     ensureSubscribed();
     const focusChanged = pageFocused !== !!hasFocus;
     pageFocused = !!hasFocus;
-    if (hostEl !== container || !container._hcMounted) {
+    // _on é o sinal do settings.js: ele zera e limpa o contêiner (compartilhado entre as páginas
+    // custom) ao sair da página ou fechar Configurações; sem ele a volta ficava em branco.
+    // data-hcroot confere que o conteúdo é desta página: indo direto de outra página custom (Memory
+    // Card, Conquistas) para cá, o settings.js não limpa nada e o contêiner chega com o HTML da outra.
+    if (hostEl !== container || !container._on || !container.querySelector('[data-hcroot]')) {
       hostEl = container;
-      container._hcMounted = true;
+      container._on = true;
       paint();
       refresh(false);
       return;
