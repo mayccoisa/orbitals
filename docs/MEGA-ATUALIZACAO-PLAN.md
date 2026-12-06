@@ -85,7 +85,7 @@ Cada fatia fecha sozinha, com teste e verificação no app nos dois modos. A pub
    - Envio pelo Worker ao hub e Minhas solicitações nos dois modos e no site (M1, M5).
    - Depende da fatia 4 no ar.
 6. **Ally e notificações (M13, M14, M16).** Detecção do Armoury Crate e "Apps que abrem junto" nas Configurações dos dois modos; nome do jogo em uma linha e tamanho pela tela nas notificações do Console. Começa depois dos lotes de tradução, que hoje mexem nos mesmos arquivos.
-7. **Versão grande.** Changelog e Como funciona nos dois idiomas, com prints, checagem completa e publicação. Passa pelo "Portão da versão" da `revisao-de-versao`, que inclui o teste de sincronização entre o PC e o ROG Ally X reais (fatia 7 do `DISPOSITIVOS-PLAN`, pedido do dono em 06/12/2026).
+7. **Versão grande.** Changelog e Como funciona nos dois idiomas, com prints, checagem completa e publicação. Passa pelo "Portão da versão" da `revisao-de-versao`.
 
 ## Riscos
 

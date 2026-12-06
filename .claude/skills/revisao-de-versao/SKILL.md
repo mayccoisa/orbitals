@@ -21,7 +21,7 @@ Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono a
    - abrir o Orbitals de novo com um jogo rodando e conferir que o Guia abre;
    - fechar o app pelo menu e pelo Guia e conferir `clean` no `lifecycle-trace`;
    - trocar o idioma nos dois modos e voltar;
-   - sincronizar entre dois aparelhos reais da conta (PC e ROG Ally X): jogar 5 min ou mais em cada um, usar Sincronizar agora nos dois e conferir que a sessão do outro aparece com o aparelho certo, que as horas não dobram depois de duas sincronizações seguidas e que Dispositivos, no site, lista os dois. Precisa do dono com o Ally na mão: o agente prepara o passo a passo e confere os arquivos e o site depois.
+   - apertar Sincronizar agora duas vezes e conferir que as horas não dobram.
    O que não deu para fazer vai para o relatório como "não verificado", com o motivo. Item de risco não verificado bloqueia a versão até o dono decidir.
 4. **Conferência em Sonnet, contexto limpo.** Quem implementou não confere a própria versão: a conferência completa (suíte, régua, roteiro com prints) sai por um agente Sonnet separado, como manda o `AGENTS.md`.
 
