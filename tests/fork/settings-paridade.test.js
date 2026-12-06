@@ -82,3 +82,14 @@ test('Console: painel de Configurações não empilha duas vezes e o teclado na 
   const css = R('theme/console-settings.css');
   for (const v of ['--fku', '--fkc-ink', '--fkc-ink-2', '--fkc-sel-bg', '--fkc-sel-ink']) assert.ok(new RegExp(`\.fkcs-osk \{[^}]*${v}:`).test(css), `.fkcs-osk define ${v}`);
 });
+
+test('paridade: emulador vem antes da pasta de jogos nos dois modos', () => {
+  const nat = require('../../renderer/fork/theme/console-settings-native.js');
+  globalThis.BS_FORK_BRIDGE = { getConfig: () => ({ systems: { snes: { enabled: true, romDirs: ['C:/roms/snes'] } } }), getShelves: () => [] };
+  const ids = nat.rows('library').map(r => r.id);
+  delete globalThis.BS_FORK_BRIDGE;
+  assert.ok(ids.indexOf('emu:snes') > -1 && ids.indexOf('emu:snes') < ids.indexOf('rom:snes'), ids.join(','));
+  const d = R('desktop/desktop-settings-native.js');
+  assert.ok(d.indexOf('class="fkdn-emu"') < d.indexOf('class="fkdn-path"'), 'Desktop: coluna do emulador antes da pasta');
+  assert.ok(/Agora escolha a pasta de jogos/.test(d) && /Agora escolha a pasta de jogos/.test(R('theme/console-settings-native.js')), 'os dois pedem a pasta depois do emulador');
+});

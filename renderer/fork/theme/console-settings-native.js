@@ -56,7 +56,7 @@
       const games = sh ? (sh.games || sh.items || []).filter(g => g && g.kind !== 'app').length : 0;
       const c = systems[id];
       const shown = games > 0 || (c.romDirs || []).length > 0 || !!c.emulator || shownExtra.has(id);
-      return { id, name: def.name || (sh && (sh.name || sh.title)) || id.toUpperCase(), games, c, shown };
+      return { id, name: def.name || (sh && (sh.name || sh.title)) || id.toUpperCase(), emuName: def.emulatorName || '', games, c, shown };
     }).sort((a, b) => (b.games - a.games) || a.name.localeCompare(b.name, 'pt-BR'));
   }
 
@@ -69,8 +69,9 @@
       const out = [];
       vis.forEach((s, i) => {
         const dir = (s.c.romDirs || [])[0];
-        out.push({ section: i === 0 ? 'Consoles e emuladores' : '', id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: s.name, sub: dir ? `Pasta: ${base(dir)}` : 'Sem pasta de jogos', btn: dir ? 'Trocar pasta' : 'Escolher pasta' });
-        out.push({ id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', title: `Emulador do ${s.name}`, sub: s.c.emulator ? base(s.c.emulator) : 'Emulador padrão', btn: 'Escolher' });
+        // Emulador primeiro, jogos depois (dono, 06/12/2026), na mesma ordem do Desktop e da configuração inicial.
+        out.push({ section: i === 0 ? 'Consoles e emuladores' : '', id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', title: s.name, sub: `Emulador: ${s.c.emulator ? base(s.c.emulator) : (s.emuName ? `${s.emuName}, encontrado sozinho` : 'encontrado sozinho')}`, btn: 'Trocar emulador' });
+        out.push({ id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: `Jogos do ${s.name}`, sub: dir ? `Pasta: ${base(dir)}` : 'Sem pasta de jogos', btn: dir ? 'Trocar pasta' : 'Escolher pasta' });
       });
       if (hidden.length) {
         const cur = hidden[addPick % hidden.length];
@@ -213,9 +214,14 @@
       const isRom = id.startsWith('rom:');
       const p = await pickPath(isRom ? 'folder' : 'file', isRom ? 'Escolha a pasta de jogos deste console' : 'Escolha o programa do emulador');
       if (!p) return '';
-      if (isRom) { c.romDirs = Array.isArray(c.romDirs) ? c.romDirs : []; if (c.romDirs.length) c.romDirs[0] = p; else c.romDirs.push(p); } else c.emulator = p;
+      let dir = '';
+      if (isRom) { c.romDirs = Array.isArray(c.romDirs) ? c.romDirs : []; if (c.romDirs.length) c.romDirs[0] = p; else c.romDirs.push(p); } else {
+        c.emulator = p;
+        // Emulador primeiro, jogos depois: sem pasta de jogos, já pede a pasta para puxar os jogos.
+        if (!(c.romDirs || []).length) { dir = await pickPath('folder', 'Agora escolha a pasta de jogos deste console'); if (dir) c.romDirs = [dir]; }
+      }
       await saveCfg(); rescan();
-      return isRom ? 'Pasta de ROMs salva.' : 'Emulador salvo.';
+      return isRom ? 'Pasta de jogos salva. Buscando os jogos.' : dir ? 'Emulador e pasta de jogos salvos. Buscando os jogos.' : 'Emulador salvo.';
     }
     switch (id) {
       case 'addConsole': {

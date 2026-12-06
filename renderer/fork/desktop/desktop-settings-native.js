@@ -91,16 +91,16 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
 
     const table = `
       <div class="fkdn-table" role="table" aria-label="Consoles e emuladores">
-        <div class="fkdn-tr fkdn-th" role="row"><span role="columnheader">Console</span><span role="columnheader">Pasta de ROMs</span><span role="columnheader">Emulador</span><span role="columnheader"><span class="fkdn-sr">Ações</span></span></div>
+        <div class="fkdn-tr fkdn-th" role="row"><span role="columnheader">Console</span><span role="columnheader">Emulador</span><span role="columnheader">Pasta de jogos</span><span role="columnheader"><span class="fkdn-sr">Ações</span></span></div>
         ${list.length ? list.map(s => {
           const dir = (s.c.romDirs || [])[0] || '';
           const more = (s.c.romDirs || []).length > 1 ? ` <span class="fkdn-more">+${s.c.romDirs.length - 1}</span>` : '';
           const emu = s.c.emulator || '';
           return `<div class="fkdn-tr" role="row">
             <span role="cell" class="fkdn-sys"><b>${esc(s.name)}</b><small>${s.games} ${s.games === 1 ? 'jogo' : 'jogos'}</small></span>
-            <span role="cell" class="fkdn-path">${dir ? `<span title="${esc(dir)}">${esc(dir)}</span>${more}` : `<button type="button" class="fkdn-warn" data-dn-rom="${esc(s.id)}">Escolher pasta</button>`}</span>
             <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-dn-emu="${esc(s.id)}" aria-label="Trocar o emulador de ${esc(s.name)}"><b>${esc(emu ? base(emu) : (s.emuName || 'Emulador'))}</b><small title="${esc(emu)}">${esc(emu || 'Encontrado sozinho')}</small></button></span>
-            <span role="cell" class="fkdn-acts"><button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="Alterar a pasta de ROMs de ${esc(s.name)}">Alterar</button></span>
+            <span role="cell" class="fkdn-path">${dir ? `<span title="${esc(dir)}">${esc(dir)}</span>${more}` : `<button type="button" class="fkdn-warn" data-dn-rom="${esc(s.id)}">Escolher pasta</button>`}</span>
+            <span role="cell" class="fkdn-acts"><button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="Alterar a pasta de jogos de ${esc(s.name)}">Alterar pasta</button></span>
           </div>`;
         }).join('') : '<div class="fkdn-tr fkdn-empty" role="row"><span role="cell">Nenhum console ativo ainda. Use Adicionar console para escolher os sistemas que você joga.</span></div>'}
       </div>`;
@@ -354,7 +354,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     c.romDirs = Array.isArray(c.romDirs) ? c.romDirs : [];
     if (c.romDirs.length) c.romDirs[0] = p; else c.romDirs.push(p);
     await saveCfg(); rescan();
-    return 'Pasta de ROMs salva.';
+    return 'Pasta de jogos salva. Buscando os jogos.';
   }
 
   async function onEmu(id) {
@@ -364,8 +364,14 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const p = await pickPath('file', 'Escolha o programa do emulador');
     if (!p) return '';
     c.emulator = p;
+    // Emulador primeiro, jogos depois: sem pasta de jogos, já pede a pasta para puxar os jogos.
+    let dir = '';
+    if (!(c.romDirs || []).length) {
+      dir = await pickPath('folder', 'Agora escolha a pasta de jogos deste console');
+      if (dir) c.romDirs = [dir];
+    }
     await saveCfg(); rescan();
-    return 'Emulador salvo.';
+    return dir ? 'Emulador e pasta de jogos salvos. Buscando os jogos.' : 'Emulador salvo.';
   }
 
   // env: { local, steamDl, discord, hubSync, consoleBoot, set(k,v), openTool(id), openAdvanced(page), openAchNotify() }
