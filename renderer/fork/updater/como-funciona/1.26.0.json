@@ -1,0 +1,9 @@
+{
+  "topicos": {
+    "Perfil no Desktop": { "imagem": "perfil.webp", "legenda": "Clique no seu nome no topo do menu para abrir o perfil." },
+    "Trocar de perfil": { "imagem": "trocar-perfil.webp", "legenda": "Em Perfis neste aparelho, Trocar abre a escolha de quem vai jogar." },
+    "Consoles e emuladores à vista": { "imagem": "consoles-e-emuladores.webp", "legenda": "Configurações, Biblioteca: pasta de ROMs e emulador de cada console." },
+    "Conquistas nas Configurações": { "imagem": "conquistas.webp", "legenda": "Contas de conquistas e avisos numa seção só." },
+    "Controle, Saves e Perfis": { "imagem": "controle.webp", "legenda": "Botões, ajustes durante o jogo e emuladores, em português." }
+  }
+}

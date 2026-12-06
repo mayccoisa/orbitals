@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.26.0] · 2026-12-06
+
+### Perfil e Configurações completas no Modo Desktop
+- **Perfil no Desktop:** seu avatar e nome ficam no topo do menu e abrem a página do perfil, com horas, sessões, troféus, capturas, cofre e os jogos mais jogados.
+- **Trocar de perfil:** quem vai jogar se escolhe na própria página do perfil, e dá para editar o nome e trocar o avatar.
+- **Consoles e emuladores à vista:** em Configurações, Biblioteca mostra cada console com a pasta de ROMs e o emulador, e cada um se troca na própria linha.
+- **Conquistas nas Configurações:** RetroAchievements, Steam, login nos emuladores e os avisos de conquista e de amigos numa seção só.
+- **Controle, Saves e Perfis:** seções novas em português, sem passar pelo painel antigo.
+- **Menu mais enxuto:** Plataformas virou Biblioteca e a seção Fixados saiu do menu.
+- **Organizar capturas grava de novo:** no Desktop, a opção de organizar capturas voltou a salvar a escolha.
+- **Atualização em qualquer aparelho:** aparelhos sem login no GitHub, como o ROG Ally, voltam a encontrar a versão nova.
+
 ## [1.25.0] · 2026-12-05
 
 ### Modo Desktop repaginado
