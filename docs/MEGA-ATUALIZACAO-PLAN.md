@@ -38,6 +38,9 @@ Decisões com o dono em 06/12/2026, depois da 1.27.0 (grelha de 3 rodadas). O ma
 | M10 | **A parte do hub entra nesta iniciativa, numa sessão própria** no repositório do hub, com deploy pela rotina de lá e aval do dono. O Orbitals consome quando ela estiver no ar. | Dono |
 | M11 | **Sem conta, o botão aparece e leva a entrar:** explica que precisa de conta e oferece Entrar ou Criar conta; depois do login volta ao formulário. | Dono |
 | M12 | **Desligar a telemetria só para de enviar.** O que já foi enviado é anônimo e fica; se religar, a instalação ganha um id novo. | Dono |
+| M13 | **Armoury Crate abre junto no boot de console.** No ROG Ally, o boot direto no Orbitals não inicia o Explorer nem o Armoury Crate, e sem ele o botão do Ally não troca o controle entre Gamepad e mouse. O Orbitals detecta o Armoury Crate e o coloca ligado em "Apps que abrem junto", que passa a existir nas Configurações dos dois modos (hoje a lista `customStartupApps` de `main/fork/console-boot.js` só aparece em `renderer/fork/consoleboot/console-boot-ui.js`). A pessoa adiciona ou tira outros apps. | Dono, 06/12/2026 |
+| M14 | **Notificações do Modo Console:** o nome do jogo ocupa uma linha só, com reticências, para a notificação não crescer. Só isso; o resto do padrão fica como está. | Dono, 06/12/2026 |
+| M15 | **M13 e M14 entram na versão grande**, já nos dois idiomas. | Dono, 06/12/2026 |
 
 Regra que vale em toda fatia: cada configuração existe nativa nos dois modos (regra 11 da `modos-de-interface`, `tests/fork/settings-paridade.test.js`).
 
@@ -80,7 +83,8 @@ Cada fatia fecha sozinha, com teste e verificação no app nos dois modos. A pub
    - Formulário com print e diagnóstico (M6) e entrada pela conta, com o caminho Entrar ou Criar conta (M11).
    - Envio pelo Worker ao hub e Minhas solicitações nos dois modos e no site (M1, M5).
    - Depende da fatia 4 no ar.
-6. **Versão grande.** Changelog e Como funciona nos dois idiomas, com prints, checagem completa e publicação.
+6. **Ally e notificações (M13, M14).** Detecção do Armoury Crate e "Apps que abrem junto" nas Configurações dos dois modos; nome do jogo em uma linha nas notificações do Console. Começa depois dos lotes de tradução, que hoje mexem nos mesmos arquivos.
+7. **Versão grande.** Changelog e Como funciona nos dois idiomas, com prints, checagem completa e publicação.
 
 ## Riscos
 
