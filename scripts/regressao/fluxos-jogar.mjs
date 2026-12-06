@@ -71,4 +71,31 @@ export const FLUXOS_JOGAR = [
       return (await ate(page, `!document.body.innerText.includes('Nenhuma sessão')`, 3000)) ? null : 'a aba Atividade não mostra a sessão';
     }
   },
+  {
+    // PR #3 (docs/TELAS-ANTIGAS-PLAN.md): o #fkCover fica por cima da estante 3D e da sala do upstream o tempo todo no
+    // Console, inclusive enquanto o hub segura até #app.launching e some; um quadro sem ele mostra a estante por trás
+    id: 'fluxo-console-jogar-capa', tema: 'console', toca: [...TOCA, 'renderer/fork/layouts/manager', 'renderer/fork/fork.css', 'renderer/fork/theme/console-game'],
+    descricao: 'Console: abrir e jogar um jogo nunca deixa a estante do upstream aparecer por trás (#fkCover em todos os quadros)',
+    rodar: async (page, h) => {
+      await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('library'); })()`);
+      try {
+        await page.locator('button, [role=tab]', { hasText: /^(Plataformas|Platforms)/ }).filter({ visible: true }).first().click({ timeout: 5000 });
+        await page.locator('[data-plat="local"]').first().click({ timeout: 5000 });
+        await page.locator('.fkl-tile', { hasText: JOGAVEL.title }).first().click({ timeout: 5000 });
+      } catch (e) { return 'não cheguei na página do jogo: ' + String(e.message).split(String.fromCharCode(10))[0]; }
+      // amostra a cada 20 ms: a capa existe, não está .off e o CSS não a esconde
+      await page.evaluate(`(() => { const v = window.__e2eCapa = { amostras: 0, lancando: 0, falhas: [] };
+        v.timer = setInterval(() => { const c = document.getElementById('fkCover'); const a = document.getElementById('app');
+          const ok = !!c && !c.classList.contains('off') && getComputedStyle(c).display !== 'none';
+          v.amostras++; if (a && a.classList.contains('launching')) v.lancando++;
+          if (!ok && v.falhas.length < 4) v.falhas.push({ capa: !!c, off: !!c && c.classList.contains('off'), app: a ? a.className : '' }); }, 20); })()`);
+      const r = await jogar(page, h.dados, '[data-play]');
+      await ate(page, `document.body.innerText.includes('Sessão encerrada')`, 15000);
+      const v = await page.evaluate(`(() => { const v = window.__e2eCapa; clearInterval(v.timer); return { amostras: v.amostras, lancando: v.lancando, falhas: v.falhas }; })()`);
+      if (r) return r;
+      if (v.amostras < 50) return `poucas amostras da capa (${v.amostras}); o vigia não rodou`;
+      if (!v.lancando) return 'o #app nunca ficou .launching: a amostra não cobriu a abertura';
+      return v.falhas.length ? `a capa sumiu em ${v.falhas.length}+ amostra(s): ${JSON.stringify(v.falhas)}` : null;
+    }
+  },
 ];

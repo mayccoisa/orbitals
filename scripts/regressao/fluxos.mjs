@@ -78,6 +78,23 @@ const textosVisiveis = `(() => { const out = [], FORA = ${JSON.stringify(FORA)};
 // o provedor fictício das conquistas da semente (Demonstração) e o nome nativo do idioma no seletor
 const TITULOS = ['Demonstração', 'Português (Brasil)', 'Lâmina', 'Corrida', 'Guardiões', 'Cidade', 'Ecos', 'Torneio', 'Pirata', 'Nevasca', 'Golems', 'Arena', 'Contos', 'Rally', 'Sombra', 'Jardim', 'Raposa', 'Fábrica', 'Ilha', 'Duelo', 'Monte', 'Correio', 'Aventura', 'Pescador', 'Labirinto', 'Feira'];
 
+// Troca os dois IPC dos atalhos (main/fork/desktop-shortcut.js) por respostas fixas: o app pelo código diria
+// "Disponível no app instalado" e o botão não apareceria; nada é escrito na Área de Trabalho nem no Menu Iniciar.
+async function stubAtalhos(app) {
+  await app.evaluate(({ ipcMain }) => {
+    global.__e2eAtalhos = 0;
+    const has = { desktop: false, startMenu: false };
+    ipcMain.removeHandler('fork:shortcuts:state');
+    ipcMain.removeHandler('fork:shortcuts:create');
+    // o preload espera o envelope { ok, data } do handle do main/fork/index.js
+    ipcMain.handle('fork:shortcuts:state', () => ({ ok: true, data: { available: true, reason: '', has: { ...has } } }));
+    ipcMain.handle('fork:shortcuts:create', () => {
+      global.__e2eAtalhos++;
+      return { ok: true, data: { ok: true, reason: '', created: { desktop: true, startMenu: true }, errors: {}, msg: 'Atalhos criados (e2e)' } };
+    });
+  });
+}
+
 export const FLUXOS = [
   entrada('fluxo-desk-menu-rapido', 'Menu rápido da Prateleira abre a página do jogo', ['renderer/shelf', 'renderer/fork/shelf'], 'shelf3d', async page => {
     // Detalhes só abre com a Prateleira em navegação (mode browse); logo depois de trocar o layout ela ainda está entrando
@@ -124,6 +141,39 @@ export const FLUXOS = [
       }
       if (vazias.length) return 'seção em branco: ' + vazias.join(', ');
       return erros.length ? 'erro na página: ' + erros[0] : null;
+    }
+  },
+  {
+    // PR #2 (docs/APP-INSTALADO-PLAN.md): o botão existe e chama o IPC; o IPC é um stub, nenhum atalho nasce na máquina
+    id: 'fluxo-config-criar-atalhos', tema: 'padrao', toca: ['renderer/fork/desktop/desktop-settings', 'renderer/fork/theme/console-settings', 'main/fork/desktop-shortcut', 'preload.js'],
+    descricao: 'Configurações dos dois modos: o botão Criar atalhos existe e chama o IPC (stub, sem criar atalho)',
+    rodar: async (page, h) => {
+      if (!h.app) return 'o roteiro não recebeu o app do Electron para o stub do IPC';
+      await stubAtalhos(h.app);
+      let m = (await inicio(page, 'recomp-hub')) || (await nav(page, 'settings')) || (await clicar(page, '[data-ds-sec="updates"]')); if (m) return m;
+      const btn = '[data-ds-act="createShortcuts"]:not([disabled])';
+      if (!(await ate(page, `!!document.querySelector('${btn}')`, 5000))) return 'Desktop: sem o botão Criar atalhos ativo em Atualizações';
+      m = await clicar(page, btn); if (m) return m;
+      if (!(await ate(page, `document.getElementById('forkHub').innerText.includes('Atalhos criados (e2e)')`, 5000))) return 'Desktop: o clique não mostrou a resposta do IPC';
+      if ((await h.app.evaluate(() => global.__e2eAtalhos)) !== 1) return 'Desktop: o IPC fork:shortcuts:create não foi chamado uma vez';
+      // Console: a mesma linha, como ação (a nota "Disponível no app instalado" é o caso sem o app empacotado)
+      await page.evaluate(`FORK_HUB.setTheme('console', false)`);
+      if (!(await ate(page, `!!(window.FORK_CONSOLE && FORK_CONSOLE.isMounted())`, 15000))) return 'o Console não montou';
+      await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('settings'); })()`);
+      // as Configurações do Console são uma camada própria (console-settings.js), carregada sob demanda
+      if (!(await ate(page, `!!(window.FORK_CONSOLE_SETTINGS && FORK_CONSOLE_SETTINGS.open)`, 8000))) return 'Console: as Configurações não carregaram';
+      await page.evaluate(`FORK_CONSOLE_SETTINGS.open({ category: 'system' })`);
+      const linha = '.fkcs-row[data-cfg="app.shortcuts"]';
+      if (!(await ate(page, `!!document.querySelector('${linha}') && document.querySelector('${linha}').innerText.includes('Criar atalhos')`, 8000))) {
+        const visto = await page.evaluate(`(() => { const r = document.querySelector('${linha}'); return r ? r.innerText.slice(0, 80) : 'sem a linha'; })()`);
+        return 'Console: sem o botão Criar atalhos (' + visto + ')';
+      }
+      await page.locator(linha).first().click({ timeout: 5000 }).catch(() => {});
+      if (!(await ate(page, `document.body.innerText.includes('Atalhos criados (e2e)')`, 5000))) return 'Console: o clique não mostrou a resposta do IPC';
+      const n = await h.app.evaluate(() => global.__e2eAtalhos);
+      await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_HUB.setTheme('padrao', false); })()`); // o próximo caso do tema padrao começa no Desktop
+      await ate(page, `FORK_HUB.getTheme() === 'padrao'`, 8000);
+      return n === 2 ? null : 'Console: o IPC fork:shortcuts:create não foi chamado';
     }
   },
   {

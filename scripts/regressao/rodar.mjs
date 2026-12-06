@@ -232,7 +232,7 @@ for (const tema of temas) {
       for (const p of c.preparo || []) if (!motivo) motivo = await passo(s, p);
       if (diag) console.log(`  [diag] ${c.id} depois do preparo: ${JSON.stringify((await avaliar(s, ESTADO)).valor)}`);
       for (const p of c.entrada || []) if (!motivo) motivo = await passo(s, p);
-      if (!motivo && c.rodar) motivo = await c.rodar(s, { avaliar, sleep, tecla, dados });
+      if (!motivo && c.rodar) motivo = await c.rodar(s, { avaliar, sleep, tecla, dados, app });
       if (!motivo) motivo = await conferir(s, c.espera || []);
     } catch (e) { motivo = 'roteiro: ' + e.message; }
     try {
