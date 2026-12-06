@@ -281,7 +281,7 @@
   window.FORK_ACHIEVEMENTS = { renderInto, openGame, stop, trophy };
   window.BS_SETPAGES = window.BS_SETPAGES || {};
   window.BS_SETPAGES.achievements = {
-    render(container) { settingsHost = container; if (!container._oaView) container._oaView = createView(container, { settingsOnly: true }); },
+    render(container) { settingsHost = container; const v = container._oaView; if (!v || !container.querySelector('.oa-view,.oa-empty')) { if (v) v.stop(); container._oaView = createView(container, { settingsOnly: true }); } },
     hide() { if (settingsHost && settingsHost._oaView) { settingsHost._oaView.stop(); settingsHost._oaView = null; } settingsHost = null; },
     input(action, repeat, context) {
       if (action === 'b') return 'out';

@@ -1084,6 +1084,9 @@ function openSub(s){secDrop();s.up=sub;s.upRet=subRet;subRet=rowI;sub=s;rowI=0;f
    place of its rows (they stay for search), and {kind:"cpage",id} opens one as a sub-page. It draws into .bsx and gets
    the controller while the page has focus: input(a, rep, ctx) returns "out" to step back (to the sidebar, or up a page) */
 const cpOf=id=>{const P=window.BS_SETPAGES;return P&&P[id]&&typeof P[id].render==="function"?P[id]:null};
+// E.cp é um contêiner só para as páginas custom: trocar de página ou sair limpa o HTML e o estado _* que cada uma guarda nele
+function cpClear(){const P=window.BS_SETPAGES;if(P)for(const k in P)try{P[k].hide&&P[k].hide()}catch{}const c=E.cp;if(c){for(const k of Object.keys(c))if(k[0]==="_")delete c[k];c.innerHTML=""}}
+function cpSwap(cp){if(E.cp._cpk!==cp){cpClear();E.cp._cpk=cp}}
 function cpNow(){if(results||studio)return null;if(sub)return sub.kind==="cpage"?cpOf(sub.id):null;const s=SECTIONS[secI];return s&&s.cpage?cpOf(s.cpage):null}
 const CP_CTX={gp,api,shelf,toast:m=>toast(m),play:(k,d)=>play(k,d),bump:()=>bump(),esc,btnName:a=>btnName(a),device:()=>device,
   set:(path,v)=>{sp(path,v);scheduleSave();bump()},save:()=>{scheduleSave();bump()},
@@ -1751,7 +1754,7 @@ function show(inf,opts){if(window.Shelf&&Shelf.previewStop)Shelf.previewStop(); 
 // (beta.10) how many games the last library scan found (every console's, from Shelf.gameCounts), for the rescan's "Found N new games"
 function libTotal(){const m=shelf("gameCounts");if(!m||typeof m!=="object")return null;let n=0;for(const k in m)if(typeof m[k]==="number")n+=m[k];return n}
 async function close(skipHubReturn){if(closing||!isOpen)return;closing=true;let id=-1,rescan=false,ra=false;const skipReturn=skipHubReturn===true;
-  {const P=window.BS_SETPAGES;if(P)for(const k in P)try{P[k].hide&&P[k].hide()}catch{}if(E.cp){E.cp._on=false;E.cp.innerHTML="";E.cp._h=""}} /* (beta.14) the Sound page's previews stop */
+  cpClear(); /* (beta.14) the Sound page's previews stop */
   try{if(edit)cancelEdit();active=false;stopPoll();cover(false);
     // a classic page still up over Settings (the companion's Play closes Settings from there): it goes too, or it would
     // stay over the shelf where only a mouse could close it. What it changed counts as resume() would count it.
@@ -2958,7 +2961,7 @@ function renderHints(){const r=curRow(),L=[],R2=[];const H=(ks,label,a,cls)=>`<d
 function render(){secDrop();if(!root||!isOpen)return;E.root.classList.toggle("studio",!!studio);
   E.root.classList.toggle("tgrid",tgrid); /* (beta.14) the open theme grid's highlight (settings.css) */
   {const cp=cpNow();E.root.classList.toggle("cpage",!!cp);if(cp){renderSide();const s=sec();E.crumb.textContent=sub?crumbOf(sub):s.g||"Settings";if(E.title.textContent!==s.name)E.title.textContent=s.name;E.lead.textContent="";
-    try{cp.render(E.cp,CP_CTX,focus==="page")}catch(e){console.warn("settings page",e)}renderOsk();renderHints();E.mus.classList.remove("on");return}else if(E.cp&&E.cp._on){E.cp._on=false;E.cp.innerHTML="";E.cp._h="";const P=window.BS_SETPAGES;if(P)for(const k in P)try{P[k].hide&&P[k].hide()}catch{}}}
+    cpSwap(cp);try{cp.render(E.cp,CP_CTX,focus==="page")}catch(e){console.warn("settings page",e)}renderOsk();renderHints();E.mus.classList.remove("on");return}else if(E.cp&&E.cp._cpk)cpClear()}
   if(focus==="page"&&!studio){const n=rowsOf(sec()).length;if(rowI>n-1)rowI=Math.max(0,n-1)} // (beta.8) the focused row went (the last hidden game shown again, the last collection deleted): focus the row now last, never nothing
   if(studio){renderSide();renderStudio();renderOsk();renderHints();E.mus.classList.remove("on");return}
   renderSide();renderPage();renderOsk();renderInfo();renderHints();paintJob();
