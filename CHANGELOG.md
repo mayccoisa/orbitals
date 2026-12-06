@@ -2,6 +2,35 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.28.0] · 2026-12-06
+
+### Português e inglês
+- **Escolha o idioma:** o Orbitals agora funciona em português e em inglês, nos dois modos e no primeiro acesso. Na primeira abertura ele segue o idioma do Windows, e dá para trocar em Configurações.
+- **Novidades nos dois idiomas:** as notas de cada versão aparecem no idioma que você escolheu.
+
+### Correções
+- **Som do Xbox de verdade:** o som do Xbox ao trocar de aba e selecionar agora toca. Antes a escolha ficava gravada, mas o app seguia tocando o Aero.
+- **Boot de console sobrevive à atualização:** depois de atualizar, o Orbitals volta no modo otimizado, sem abrir o Explorer e o Gerenciador de Tarefas.
+- **Reabrir com o jogo aberto:** abrir o Orbitals de novo durante um jogo abre o Guia.
+- **Horas certas:** o tempo em que o jogo está atualizando ou carregando antes de abrir não conta mais como hora jogada, e jogar em janela antes de ir para tela cheia não perde tempo.
+- **Configurações sem página em branco:** Nuvem, Conquistas, Memory Card e Modo Console abrem certos ao trocar entre eles e ao reabrir as Configurações.
+- **Desfazer a atualização no Modo Console** espera a cópia terminar antes de abrir o app.
+- **Botões do Console sem o símbolo do controle:** Jogar, Favorito, Opções e Testar no jogo ficam só com o texto. O símbolo aparece no rodapé.
+
+### Modo Desktop
+- **Sempre a página nova do jogo:** abrir um jogo pelo atalho do teclado, pelo controle, pela Prateleira 3D, pela Atividade ou pelos Jogos Locais agora leva à página nova do jogo, não mais à tela de detalhes antiga.
+- **Buscar capa na web:** em Trocar capa, o Desktop agora busca capa, ícone e fundo na internet, com prévia e resolução, como o Modo Console. O arquivo do PC continua como opção.
+
+### Modo Console
+- **Sugestões de coleção numa janela própria:** a aba Coleções mostra só as suas coleções, e o botão Sugestões abre as ideias com Aplicar e Ignorar.
+- **Visão Vitrine nas plataformas:** além da grade, uma vitrine com a arte do último jogo, total de jogos, horas e última sessão. Troca pelo botão Visão ou pelo X.
+- **Notícias sem o retângulo branco** de foco no texto da matéria.
+- **Chave da Steam guardada:** a chave da Steam Web API não se perde mais enquanto a tela atualiza.
+- **Capas dos Repacks** carregam do cache do PC.
+
+### Mais leve
+- **Abertura mais leve:** o Memory Card só carrega quando você abre a tela.
+
 ## [1.27.0] · 2026-12-06
 
 ### Jogos da Steam que você tem, mesmo sem instalar
