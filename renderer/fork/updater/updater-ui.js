@@ -5,6 +5,7 @@
 
 window.FORK_UPDATER = (() => {
   const esc = window.FORK_ESC;
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
   const bridge = () => window.BS_FORK_BRIDGE || null;
 
@@ -111,7 +112,7 @@ window.FORK_UPDATER = (() => {
     if (secs.length) {
       return secs.map(sec => `
         <div class="fk-upd-sec">
-          <h4>${esc(sec.heading || 'Novidades')}</h4>
+          <h4>${esc(sec.heading || t('Novidades'))}</h4>
           <ul>
             ${(sec.items || []).map(item => `<li>${fmtNoteLine(item)}</li>`).join('')}
           </ul>
@@ -121,15 +122,15 @@ window.FORK_UPDATER = (() => {
     if (hl.length) {
       return `
         <div class="fk-upd-sec">
-          <h4>O que há de novo</h4>
+          <h4>${t('O que há de novo')}</h4>
           <ul>${hl.map(item => `<li>${fmtNoteLine(item)}</li>`).join('')}</ul>
         </div>
       `;
     }
     return `
       <div class="fk-upd-sec">
-        <h4>O que há de novo</h4>
-        <p style="margin:0;color:#cbd5e1;font-size:13.5px">Melhorias gerais de desempenho, correções e novos recursos no Orbitals Game.</p>
+        <h4>${t('O que há de novo')}</h4>
+        <p style="margin:0;color:#cbd5e1;font-size:13.5px">${t('Melhorias gerais de desempenho, correções e novos recursos no Orbitals Game.')}</p>
       </div>
     `;
   }
@@ -154,24 +155,24 @@ window.FORK_UPDATER = (() => {
             <div class="fk-upd-hero-main">
               <div class="fk-upd-ver-row">
                 <span class="fk-upd-ver-old">v${esc(curVer)}</span>
-                <span class="fk-upd-ver-meta-txt">Verificando atualizações</span>
+                <span class="fk-upd-ver-meta-txt">${t('Verificando atualizações')}</span>
               </div>
-              <h2 class="fk-upd-title">Procurando novas versões…</h2>
+              <h2 class="fk-upd-title">${t('Procurando novas versões…')}</h2>
             </div>
             <div class="fk-upd-brand" aria-hidden="true">${brandMarkHtml()}</div>
           </div>
           <div class="fk-modal-body fk-upd-body fk-upd-body-center">
-            <p class="fk-upd-checking-txt">Consultando releases oficiais do Orbitals Game no GitHub…</p>
+            <p class="fk-upd-checking-txt">${t('Consultando releases oficiais do Orbitals Game no GitHub…')}</p>
           </div>
           <div class="fk-upd-footer is-progress">
             <div class="fk-upd-foot-bar indeterminate"><i class="fk-upd-bar-fill"></i></div>
             <div class="fk-upd-foot-row">
               <div class="fk-upd-foot-info">
-                <div class="fk-upd-foot-title">Verificando atualizações…</div>
+                <div class="fk-upd-foot-title">${t('Verificando atualizações…')}</div>
                 <div class="fk-upd-foot-sub">Orbitals Game v${esc(curVer)}</div>
               </div>
               <div class="fk-upd-foot-actions">
-                <button type="button" class="fk-upd-btn-later" data-upd="close">Fechar</button>
+                <button type="button" class="fk-upd-btn-later" data-upd="close">${t('Fechar')}</button>
               </div>
             </div>
           </div>
@@ -186,27 +187,27 @@ window.FORK_UPDATER = (() => {
             <div class="fk-upd-hero-main">
               <div class="fk-upd-ver-row">
                 <span class="fk-upd-ver-new">${ICO_CHECK} v${esc(curVer)}</span>
-                <span class="fk-upd-ver-meta-txt">Versão mais recente</span>
+                <span class="fk-upd-ver-meta-txt">${t('Versão mais recente')}</span>
               </div>
-              <h2 class="fk-upd-title">Você já está atualizado</h2>
+              <h2 class="fk-upd-title">${t('Você já está atualizado')}</h2>
             </div>
             <div class="fk-upd-brand" aria-hidden="true">${brandMarkHtml()}</div>
           </div>
           <div class="fk-modal-body fk-upd-body">
             <div class="fk-upd-notice">
-              <div class="fk-upd-notice-label">TUDO EM DIA</div>
-              <p>O Orbitals Game v${esc(curVer)} já é a versão mais recente disponível. Nenhuma ação necessária.</p>
+              <div class="fk-upd-notice-label">${t('TUDO EM DIA')}</div>
+              <p>${t('O Orbitals Game v{v} já é a versão mais recente disponível. Nenhuma ação necessária.', { v: esc(curVer) })}</p>
             </div>
           </div>
           <div class="fk-upd-footer">
             <div class="fk-upd-foot-row">
               <div class="fk-upd-foot-info">
                 <div class="fk-upd-foot-title">Orbitals Game v${esc(curVer)}</div>
-                <div class="fk-upd-foot-sub">Suas configurações e biblioteca estão atualizadas</div>
+                <div class="fk-upd-foot-sub">${t('Suas configurações e biblioteca estão atualizadas')}</div>
               </div>
               <div class="fk-upd-foot-actions">
-                <button type="button" class="fk-upd-btn-later" data-upd="recheck">Verificar novamente</button>
-                <button type="button" class="fk-upd-btn-install" data-upd="close">Concluir</button>
+                <button type="button" class="fk-upd-btn-later" data-upd="recheck">${t('Verificar novamente')}</button>
+                <button type="button" class="fk-upd-btn-install" data-upd="close">${t('Concluir')}</button>
               </div>
             </div>
           </div>
@@ -214,7 +215,7 @@ window.FORK_UPDATER = (() => {
       `;
     }
 
-    let footTitle = nextVer ? `Atualizar para v${nextVer}` : 'Atualizar Orbitals Game';
+    let footTitle = nextVer ? t('Atualizar para v{v}', { v: nextVer }) : t('Atualizar Orbitals Game');
     let footSubParts = [];
     if (isDownloading) {
       const dl = fmtSizeMb(st.downloadedBytes);
@@ -226,8 +227,8 @@ window.FORK_UPDATER = (() => {
       footTitle = 'Verificando integridade e extraindo…';
       footSubParts.push('Conferindo SHA-256 do pacote');
     } else if (isBackingUp) {
-      footTitle = 'Salvando cópia de segurança…';
-      footSubParts.push('Suas configurações e biblioteca estão protegidas');
+      footTitle = t('Salvando cópia de segurança…');
+      footSubParts.push(t('Suas configurações e biblioteca estão protegidas'));
     } else if (isRestarting) {
       footTitle = 'Instalando e reiniciando…';
       footSubParts.push('O Orbitals Game abre de novo sozinho');
@@ -238,7 +239,7 @@ window.FORK_UPDATER = (() => {
     const footSub = footSubParts.join(' · ');
 
     const metaBits = [];
-    if (changes > 0) metaBits.push(`${changes} ${changes === 1 ? 'novidade' : 'novidades'}`);
+    if (changes > 0) metaBits.push(t({ one: '{n} novidade', other: '{n} novidades' }, { n: changes }));
     if (dateStr) metaBits.push(dateStr);
 
     // O título da release no GitHub só repete o número ("Orbitals Game v1.23.0"): o tema da versão
@@ -249,7 +250,7 @@ window.FORK_UPDATER = (() => {
       ? secHeading
       : st.releaseTitle
         ? st.releaseTitle
-        : (nextVer ? `O Orbitals Game v${nextVer} está pronto` : 'Nova versão do Orbitals Game');
+        : (nextVer ? t('O Orbitals Game v{v} está pronto', { v: nextVer }) : t('Nova versão do Orbitals Game'));
 
     return `
       <div class="fk-modal fk-upd-modal">
@@ -269,13 +270,13 @@ window.FORK_UPDATER = (() => {
         <div class="fk-modal-body fk-upd-body">
           ${st.error ? `
             <div class="fk-upd-notice is-err">
-              <div class="fk-upd-notice-label">FALHA NA ATUALIZAÇÃO</div>
+              <div class="fk-upd-notice-label">${t('FALHA NA ATUALIZAÇÃO')}</div>
               <p>${esc(st.error)}</p>
             </div>
           ` : `
             <div class="fk-upd-notice">
-              <div class="fk-upd-notice-label">OBSERVAÇÃO</div>
-              <p>Suas configurações, biblioteca e saves são mantidos automaticamente durante a atualização.</p>
+              <div class="fk-upd-notice-label">${t('OBSERVAÇÃO')}</div>
+              <p>${t('Suas configurações, biblioteca e saves são mantidos automaticamente durante a atualização.')}</p>
             </div>
           `}
 
@@ -298,13 +299,13 @@ window.FORK_UPDATER = (() => {
             </div>
             <div class="fk-upd-foot-actions">
               ${isDownloading ? `
-                <button type="button" class="fk-upd-btn-later" data-upd="later">Ocultar</button>
-                <button type="button" class="fk-upd-btn-cancel" data-upd="cancel">Cancelar</button>
+                <button type="button" class="fk-upd-btn-later" data-upd="later">${t('Ocultar')}</button>
+                <button type="button" class="fk-upd-btn-cancel" data-upd="cancel">${t('Cancelar')}</button>
               ` : isBusyInstalling(st) ? `
-                <button type="button" class="fk-upd-btn-install" disabled>Instalando…</button>
+                <button type="button" class="fk-upd-btn-install" disabled>${t('Instalando…')}</button>
               ` : `
-                <button type="button" class="fk-upd-btn-later" data-upd="later">Mais tarde</button>
-                <button type="button" class="fk-upd-btn-install" data-upd="install">${ICO_DOWNLOAD} Atualizar agora</button>
+                <button type="button" class="fk-upd-btn-later" data-upd="later">${t('Mais tarde')}</button>
+                <button type="button" class="fk-upd-btn-install" data-upd="install">${ICO_DOWNLOAD} ${t('Atualizar agora')}</button>
               `}
             </div>
           </div>
@@ -348,7 +349,7 @@ window.FORK_UPDATER = (() => {
         try {
           await api().updaterInstall();
         } catch (err) {
-          lastState = { ...lastState, state: 'error', error: String((err && err.message) || err || 'Falha ao iniciar atualização.') };
+          lastState = { ...lastState, state: 'error', error: String((err && err.message) || err || t('Falha ao iniciar atualização.')) };
           refreshModalDom();
         }
       });
@@ -406,7 +407,7 @@ window.FORK_UPDATER = (() => {
     }
 
     modalBack = window.FORK_MODAL.open({
-      ariaLabel: 'Atualização do Orbitals Game',
+      ariaLabel: t('Atualização do Orbitals Game'),
       html: buildModalInnerHtml(lastState),
       onAction: act => {
         if (act === 'back') {
@@ -501,7 +502,7 @@ window.FORK_UPDATER = (() => {
 
   function openInstalledNotes(entry, curVer, onClose = null) {
     const back = window.FORK_MODAL.open({
-      ariaLabel: `Novidades da versão ${curVer}`,
+      ariaLabel: t('Novidades da versão {v}', { v: curVer }),
       html: buildInstalledNotesHtml(entry, curVer),
       onAction: act => { if (act === 'back') { back._fkClose(); return true; } return false; },
       onClose
@@ -575,7 +576,7 @@ window.FORK_UPDATER = (() => {
       el.type = 'button';
       el.id = 'fkUpdaterProgressPill';
       el.className = 'fk-upd-float-pill';
-      el.setAttribute('aria-label', 'Abrir progresso da atualização');
+      el.setAttribute('aria-label', t('Abrir progresso da atualização'));
       el.innerHTML = `
         <span class="fk-upd-fp-ico" aria-hidden="true">${brandMarkHtml()}</span>
         <span class="fk-upd-fp-txt">
@@ -597,7 +598,7 @@ window.FORK_UPDATER = (() => {
     } else if (lastState.state === 'unpacking') {
       sub = 'Extraindo e verificando';
     } else if (lastState.state === 'backing-up') {
-      sub = 'Salvando cópia de segurança';
+      sub = t('Salvando cópia de segurança');
     } else if (lastState.state === 'restarting') {
       sub = 'Reiniciando…';
     }
@@ -646,9 +647,9 @@ window.FORK_UPDATER = (() => {
       try {
         const res = await f.updaterConsumeResult();
         if (res && res.ok && res.to) {
-          showUpdateBannerToast(`✓ Orbitals Game atualizado com sucesso para a versão v${res.to}!`, false);
+          showUpdateBannerToast(t('✓ Orbitals Game atualizado com sucesso para a versão v{v}!', { v: res.to }), false);
         } else if (res && res.ok === false) {
-          showUpdateBannerToast(`Não foi possível concluir a atualização (${res.error || 'arquivos restaurados com segurança'}).`, true);
+          showUpdateBannerToast(t('Não foi possível concluir a atualização ({e}).', { e: res.error || t('arquivos restaurados com segurança') }), true);
         }
       } catch {
         /* post-update result unavailable on boot */
