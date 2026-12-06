@@ -22,8 +22,8 @@ test('tema: config novo e atualização começam no Padrão; Console persiste; v
 });
 
 test('tema: Configurações, Guia e ponte gravam ui.forkTheme pelo mesmo caminho do layout', () => {
-  assert.match(read('renderer/settings.js'), /C\("Modo","ui\.forkTheme",\[\["padrao","Desktop"\],\["console","Console"\]\]/);
-  assert.match(read('renderer/settings.js'), /const rows=\[take\("shelf","Modo"\),\.\.\.all\("display"/, 'o seletor fica diretamente em Exibição & Visual');
+  assert.match(read('renderer/settings.js'), /C\((?:t\()?"Modo"\)?,"ui\.forkTheme",\[\["padrao","Desktop"\],\["console","Console"\]\]/);
+  assert.match(read('renderer/settings.js'), /const rows=\[take\("shelf",(?:t\()?"Modo"\)?\),\.\.\.all\("display"/, 'o seletor fica diretamente em Exibição & Visual');
   assert.match(read('renderer/app.js'), /saveForkTheme:m=>\{[^\n]*cfgInfo\.config\.ui\.forkTheme=m;api\.saveConfig/);
   assert.match(read('renderer/app.js'), /a==="theme-toggle"/);
   assert.match(read('main.js'), /'theme-toggle', 'profile', 'profile-captures', 'switch-account'\]/);
