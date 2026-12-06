@@ -433,7 +433,10 @@ window.FORK_LOCAL_LIB = (() => {
                     <div style="font-weight:700;color:#f8fafc;word-break:break-all">${esc(p)}</div>
                     <div style="font-size:12px;color:#94a3b8;margin-top:2px">${badge}</div>
                   </div>
-                  <button type="button" class="fk-btn small" data-loc-rm="${esc(p)}">Remover</button>
+                  <div style="display:flex;gap:8px;flex-shrink:0">
+                    <button type="button" class="fk-btn primary small" data-loc-scan-folder="${esc(p)}"${state.busy ? ' disabled' : ''}>Buscar jogos</button>
+                    <button type="button" class="fk-btn small" data-loc-rm="${esc(p)}">Remover</button>
+                  </div>
                 </div>
               `;
             }).join('')}
@@ -443,28 +446,40 @@ window.FORK_LOCAL_LIB = (() => {
     `;
   }
 
+  function shortFolderLabel(p) {
+    if (!p || p === 'ALL') return 'Todas as pastas';
+    const clean = String(p).replace(/[\\/]+$/, '');
+    const parts = clean.split(/[\\/]/).filter(Boolean);
+    return parts.length > 1 ? parts[parts.length - 1] : clean;
+  }
+
   function renderScanTab() {
     const opts = folderOptions();
-    const totalNew = state.scanned.filter(g => !g.jaExiste).length;
-    const list = state.scanned.filter(g => {
-      if (state.onlyNew && g.jaExiste) return false;
-      if (state.filterFolder !== 'ALL' && g.pastaMonitoradaPai !== state.filterFolder) return false;
-      return true;
-    });
-    const selectedNewCount = state.scanned.filter(g => g.selecionado && !g.jaExiste).length;
+    if (state.filterFolder !== 'ALL' && !opts.includes(state.filterFolder)) state.filterFolder = 'ALL';
+    const scopeItems = state.filterFolder === 'ALL'
+      ? state.scanned
+      : state.scanned.filter(g => g.pastaMonitoradaPai === state.filterFolder);
+    const totalNew = scopeItems.filter(g => !g.jaExiste).length;
+    const list = scopeItems.filter(g => !(state.onlyNew && g.jaExiste));
+    const selectedNewCount = scopeItems.filter(g => g.selecionado && !g.jaExiste).length;
+    const scanLabel = state.busy
+      ? 'Procurando…'
+      : (state.filterFolder !== 'ALL' ? `Procurar em ${shortFolderLabel(state.filterFolder)}` : 'Procurar novos jogos');
 
     return `
+      ${opts.length > 1 ? `
+        <div class="fk-loc-folder-pills" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px" role="group" aria-label="Filtrar por pasta monitorada">
+          ${opts.map(p => `<button type="button" class="fk-sort-pill ${state.filterFolder === p ? 'active' : ''}" data-loc-filter="${esc(p)}" title="${esc(p === 'ALL' ? 'Todas as pastas monitoradas' : p)}">${esc(shortFolderLabel(p))}</button>`).join('')}
+        </div>
+      ` : ''}
       <div class="fk-loc-toolbar">
         <div class="fk-loc-toolbar-left">
-          <button type="button" class="fk-loc-btn-aurora" data-loc="scan" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Procurando…' : 'Procurar novos jogos'}</button>
-          <select id="locScanFilter" class="fk-select-inline" aria-label="Filtrar por pasta">
-            ${opts.map(p => `<option value="${esc(p)}" ${state.filterFolder === p ? 'selected' : ''}>${p === 'ALL' ? 'Todas as pastas' : esc(p)}</option>`).join('')}
-          </select>
+          <button type="button" class="fk-loc-btn-aurora" data-loc="scan" ${state.busy ? 'disabled' : ''}>${esc(scanLabel)}</button>
           <button type="button" class="fk-sort-pill ${state.onlyNew ? 'active' : ''}" data-loc="toggleOnlyNew">Só novos (${totalNew})</button>
         </div>
         <div class="fk-loc-toolbar-right">
           ${totalNew > 0 ? `<button type="button" class="fk-btn small" data-loc="selAllNew">Marcar novos</button>` : ''}
-          <button type="button" class="fk-loc-btn-aurora" data-loc="importSel" ${selectedNewCount === 0 ? 'disabled' : ''}>Importar (${selectedNewCount})</button>
+          <button type="button" class="fk-loc-btn-aurora" data-loc="importSel" ${selectedNewCount === 0 || state.busy ? 'disabled' : ''}>Importar (${selectedNewCount})</button>
         </div>
       </div>
 
@@ -488,7 +503,7 @@ window.FORK_LOCAL_LIB = (() => {
             `;
           }).join('')}
         </div>
-      ` : `<div class="fk-loc-empty-card">${state.scanned.length ? (state.onlyNew ? 'Todos os jogos encontrados já estão na sua biblioteca. Clique em "Só novos" para ver a lista completa.' : 'Nenhum jogo encontrado com os filtros atuais.') : 'Clique em "Procurar novos jogos" para verificar suas pastas monitoradas, ou use "Adicionar .exe" / "Escanear pasta…" no topo.'}</div>`}
+      ` : `<div class="fk-loc-empty-card">${state.busy ? esc(state.statusMsg || 'Procurando jogos nas pastas monitoradas…') : (scopeItems.length ? (state.onlyNew ? 'Todos os jogos encontrados já estão na sua biblioteca. Clique em "Só novos" para ver a lista completa.' : 'Nenhum jogo encontrado com os filtros atuais.') : (state.filterFolder !== 'ALL' ? `Clique em "Procurar em ${esc(shortFolderLabel(state.filterFolder))}" para buscar jogos novos nessa pasta.` : 'Escolha uma pasta acima ou clique em "Procurar novos jogos" para verificar suas pastas monitoradas.'))}</div>`}
     `;
   }
 
@@ -627,7 +642,7 @@ window.FORK_LOCAL_LIB = (() => {
     if (!modalEl) return '';
     const el = modalEl.querySelector('.fk-pad-focus') || (modalEl.contains(document.activeElement) ? document.activeElement : null);
     if (!el) return '';
-    for (const attr of ['data-ltab', 'data-loc', 'data-scan-idx', 'data-mscan-chk', 'data-int-idx', 'data-rel-idx', 'data-loc-rm', 'data-loclib-drive']) {
+    for (const attr of ['data-ltab', 'data-loc-filter', 'data-loc-scan-folder', 'data-loc', 'data-scan-idx', 'data-mscan-chk', 'data-int-idx', 'data-rel-idx', 'data-loc-rm', 'data-loclib-drive']) {
       const v = el.getAttribute(attr);
       if (v != null) return `[${attr}="${CSS.escape ? CSS.escape(v) : v.replace(/"/g, '\\"')}"]`;
     }
@@ -723,8 +738,21 @@ window.FORK_LOCAL_LIB = (() => {
       });
     }
 
-    const scanFilt = modalEl.querySelector('#locScanFilter');
-    if (scanFilt) scanFilt.addEventListener('change', () => { state.filterFolder = scanFilt.value; draw(); });
+    modalEl.querySelectorAll('[data-loc-filter]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.filterFolder = b.getAttribute('data-loc-filter') || 'ALL';
+        draw();
+      });
+    });
+    modalEl.querySelectorAll('[data-loc-scan-folder]').forEach(b => {
+      b.addEventListener('click', () => {
+        const folder = b.getAttribute('data-loc-scan-folder') || '';
+        if (!folder) return;
+        state.filterFolder = folder;
+        state.tab = 'scan';
+        runScan(`Procurando jogos em ${shortFolderLabel(folder)}…`, folder);
+      });
+    });
     const histFilt = modalEl.querySelector('#locHistFilter');
     if (histFilt) histFilt.addEventListener('change', () => { state.filterFolder = histFilt.value; draw(); });
     const onlyNew = modalEl.querySelector('#locOnlyNew');
@@ -937,23 +965,47 @@ window.FORK_LOCAL_LIB = (() => {
   }
 
   // [FORK] one scan for the button, a folder just added and the "new games" notification
-  async function runScan(msg) {
+  async function runScan(msg, folderOverride) {
     const f = api();
     if (!f || !f.localScan || state.busy) return;
+    const targetFolder = folderOverride !== undefined
+      ? (folderOverride === 'ALL' ? '' : String(folderOverride || ''))
+      : (state.filterFolder !== 'ALL' ? state.filterFolder : '');
     state.busy = true;
-    state.statusMsg = msg || 'Procurando jogos nas pastas monitoradas…';
+    state.statusMsg = msg || (targetFolder ? `Procurando jogos em ${shortFolderLabel(targetFolder)}…` : 'Procurando jogos nas pastas monitoradas…');
     if (modalEl) draw();
+    let offProg = null;
+    if (typeof f.onLocalProgress === 'function') {
+      offProg = f.onLocalProgress(p => {
+        if (!p || !state.busy) return;
+        if (p.phase === 'scan' && p.folder) {
+          state.statusMsg = `Procurando em ${shortFolderLabel(p.folder)} (${(p.index || 0) + 1}/${p.total || 1})…`;
+          if (modalEl) {
+            const b = modalEl.querySelector('.fk-info-banner');
+            if (b) b.textContent = state.statusMsg;
+          }
+        }
+      });
+    }
     try {
-      const r = await f.localScan();
-      state.scanned = (r && r.found) || [];
+      const r = await f.localScan(targetFolder || undefined);
+      const found = (r && r.found) || [];
+      if (targetFolder && r && r.scannedFolder) {
+        const kept = state.scanned.filter(x => x.pastaMonitoradaPai !== r.scannedFolder);
+        state.scanned = [...kept, ...found].sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), undefined, { sensitivity: 'base' }));
+      } else {
+        state.scanned = found;
+      }
       if (state.data && r && r.stats) state.data.stats = r.stats;
-      const novos = state.scanned.filter(x => !x.jaExiste).length;
+      const novos = found.filter(x => !x.jaExiste).length;
+      const where = targetFolder ? ` em ${shortFolderLabel(targetFolder)}` : '';
       state.statusMsg = novos
-        ? `${novos} jogo(s) novo(s) encontrado(s). Marque os que quer na biblioteca e importe.`
-        : `Nenhum jogo novo. ${state.scanned.length} jogo(s) nas pastas já estão na biblioteca.`;
+        ? `${novos} jogo(s) novo(s) encontrado(s)${where}. Marque os que quer na biblioteca e importe.`
+        : `Nenhum jogo novo${where}. ${found.length} jogo(s) encontrado(s) já estão na biblioteca.`;
     } catch (e) {
       state.statusMsg = `A busca falhou: ${(e && e.message) || e}`;
     } finally {
+      if (typeof offProg === 'function') { try { offProg(); } catch (_) {} }
       state.busy = false;
     }
     if (modalEl) draw();
@@ -990,10 +1042,11 @@ window.FORK_LOCAL_LIB = (() => {
     return false;
   }
 
-  function openModal(initialTab = 'library', { autoScan = false } = {}) {
+  function openModal(initialTab = 'library', { autoScan = false, folder = '' } = {}) {
     if (modalEl) closeModal();
     state.tab = initialTab || 'library';
-    state.statusMsg = '';
+    if (folder) state.filterFolder = folder;
+    if (!state.busy) state.statusMsg = '';
     if (window.FORK_MODAL && window.FORK_MODAL.open) {
       modalEl = window.FORK_MODAL.open({
         id: 'fkLocalLibModal',
@@ -1014,9 +1067,12 @@ window.FORK_LOCAL_LIB = (() => {
       document.body.appendChild(modalEl);
     }
     draw();
-    // opened on "Buscar novos jogos" (notification, Console library): the list comes already scanned; any other
-    // opening reads nothing from the disk
-    Promise.resolve(loadState(false)).then(() => { if (autoScan && modalEl && state.tab === 'scan' && !state.busy) runScan(); });
+    // opened on "Buscar novos jogos": só auto-escaneia se veio pasta específica ou há 1 pasta monitorada (evita travar varrendo vários HDs inteiros)
+    Promise.resolve(loadState(false)).then(() => {
+      if (!autoScan || !modalEl || state.tab !== 'scan' || state.busy) return;
+      const pastas = (state.data && state.data.pastas) || [];
+      if (folder || pastas.length <= 1) runScan(undefined, folder || undefined);
+    });
   }
 
   return {

@@ -5048,7 +5048,7 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   padding: 18px 28px 14px;
 }
 .fk-loc-top-inner {
-  max-width: 1180px;
+  max-width: 1440px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -5098,7 +5098,7 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   flex-wrap: wrap;
 }
 .fk-loc-tabs-wrap {
-  max-width: 1180px;
+  max-width: 1440px;
   margin: 14px auto 0;
   display: flex;
   align-items: center;
@@ -5112,7 +5112,7 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   padding: 22px 28px 36px !important;
 }
 .fk-loc-body-inner {
-  max-width: 1180px;
+  max-width: 1440px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -5136,8 +5136,8 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   appearance: none;
   font-family: inherit;
   border: 0;
-  background: #3ddbb6;
-  color: #06211c;
+  background: #f5efe6;
+  color: #111116;
   border-radius: 10px;
   padding: 9px 16px;
   min-height: 38px;
@@ -5150,7 +5150,7 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   transition: background-color 0.14s ease;
 }
 .fk-loc-btn-aurora:hover:not(:disabled) {
-  background: #5eead4;
+  background: #ffffff;
 }
 .fk-loc-btn-aurora:disabled {
   opacity: 0.48;

@@ -323,23 +323,35 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     try { if (onProgress) onProgress(info); } catch (e) { logf('progress callback failed:', e.message); }
   }
 
-  function scanNow() {
-    return once('scan', scanRun);
+  function scanNow(folderFilter) {
+    const clean = folderFilter && folderFilter !== 'ALL' ? String(folderFilter).trim() : '';
+    const key = clean ? `scan:${normalizePath(clean)}` : 'scan';
+    return once(key, () => scanRun(clean));
   }
 
-  async function scanRun() {
+  async function scanRun(folderFilter = '') {
     const s = getState();
     if (!s.pastas.length) return { ok: true, found: [], stats: await getFolderStats() };
 
+    let targetPastas = s.pastas;
+    let scannedFolder = '';
+    if (folderFilter) {
+      const targetNorm = normalizePath(folderFilter);
+      const match = s.pastas.find(p => normalizePath(p) === targetNorm);
+      if (!match) return { ok: false, error: 'Pasta não encontrada nas pastas monitoradas.', found: [] };
+      targetPastas = [match];
+      scannedFolder = match;
+    }
+
     const monitoredNormMap = new Map();
-    for (const p of s.pastas) monitoredNormMap.set(normalizePath(p), p);
+    for (const p of targetPastas) monitoredNormMap.set(normalizePath(p), p);
 
     const existingRoots = new Set(s.games.map(g => normalizePath(g.installDir)));
     const foundMap = new Map();
 
     let done = 0;
-    for (const pasta of s.pastas) {
-      progress({ phase: 'scan', folder: pasta, index: done, total: s.pastas.length });
+    for (const pasta of targetPastas) {
+      progress({ phase: 'scan', folder: pasta, index: done, total: targetPastas.length });
       done++;
       if (!(await fsx.isDir(pasta))) continue;
       const exes = (await safeEnumerateExes(pasta, 4)).filter(f => !isExplosiveFile(f));
@@ -372,13 +384,13 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
         }
       });
     }
-    progress({ phase: 'done', index: s.pastas.length, total: s.pastas.length });
+    progress({ phase: 'done', index: targetPastas.length, total: targetPastas.length });
 
     const found = [...foundMap.values()]
       .map(({ _depth, _size, _score, ...clean }) => clean)
       .sort((a, b) => a.nome.localeCompare(b.nome, undefined, { sensitivity: 'base' }));
 
-    return { ok: true, found, stats: await getFolderStats() };
+    return { ok: true, found, scannedFolder, stats: await getFolderStats() };
   }
 
   // an exe the page sends back must be a real .exe inside one of the monitored folders

@@ -325,7 +325,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localRemoveFolder: folder => call('fork:local:removeFolder', { folder: String(folder || '') }),
     localSetConfig: patch => call('fork:local:setConfig', patch || {}),
     localApplyDriveTags: () => call('fork:local:applyDriveTags'),
-    localScan: () => call('fork:local:scan'),
+    localScan: folder => call('fork:local:scan', folder ? { folder: String(folder) } : {}),
     localImport: items => call('fork:local:import', { items: Array.isArray(items) ? items : [] }),
     localPickAndAddExe: () => call('fork:local:pickAndAddExe'),
     localPickFolderToScan: () => call('fork:local:pickFolderToScan'),

@@ -1025,7 +1025,7 @@ function registerIpc() {
   });
   handle('fork:local:setConfig', async patch => ({ ok: true, state: await localLib.setConfig(obj(patch)) }));
   handle('fork:local:applyDriveTags', () => localLib.applyDriveTagsToAll());
-  handle('fork:local:scan', () => localLib.scanNow());
+  handle('fork:local:scan', o => localLib.scanNow(o && o.folder ? str(o.folder, 600) : ''));
   handle('fork:local:import', async o => {
     const r = await localLib.importGames(Array.isArray(obj(o).items) ? o.items : []);
     if (exeIcons && localLib) {
