@@ -143,13 +143,14 @@
         safe(f.consoleBootState && f.consoleBootState()),
         safe(f.updaterState && f.updaterState()),
         safe(f.localState && f.localState()),
-        safe(f.capturesConfigGet && f.capturesConfigGet()),
+        safe(f.capturesGetConfig && f.capturesGetConfig()),
         safe(f.guideGetConfig && f.guideGetConfig()),
         safe(f.discordGetConfig && f.discordGetConfig()),
         safe(f.profilesList && f.profilesList())
       ]);
       snap = { hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof };
       if (back) paint();
+      if (window.FORK_CONSOLE_SETTINGS_NATIVE) { await window.FORK_CONSOLE_SETTINGS_NATIVE.load().catch(() => {}); if (back) paint(); }
     }
 
     function activeProfile() {
@@ -171,6 +172,10 @@
           { id: 'switchToDesktop', type: 'link', title: 'Ir para o Modo Desktop', sub: 'Sai da tela cheia e usa mouse e teclado' },
           { section: 'Atualizações', id: 'checkOnStartup', type: 'toggle', title: 'Procurar atualizações ao abrir', sub: 'Avisa quando sair uma versão nova', on: updCfg.checkOnStartup !== false },
           { id: 'checkUpdateNow', type: 'action', title: 'Procurar agora', sub: ver ? `Você está na v${ver}` : 'Procura uma versão nova no canal oficial', btn: 'Procurar' },
+          { section: 'Steam', id: 'steamDlRefresh', cfg: 'steam.downloads.refresh', type: 'action', title: 'Atualizar jogos da Steam', sub: 'Confere atualizações e downloads pendentes', btn: 'Atualizar' },
+          { id: 'steamDlOpen', cfg: 'steam.downloads.open', type: 'link', title: 'Abrir Downloads da Steam', sub: 'Fila de downloads e atualizações' },
+          { section: 'Sobre', id: 'releaseNotes', cfg: 'about.releaseNotes', type: 'link', title: 'Registro de alterações', sub: 'O que mudou em cada versão', val: ver ? `v${ver}` : '' },
+          { id: 'openMusic', cfg: 'music.open', type: 'link', title: 'Atalho de música', sub: 'YouTube Music e Spotify dentro do Orbitals' },
           { id: 'redoOnboarding', type: 'link', title: 'Refazer a configuração inicial', sub: 'Abre o assistente sem apagar nada' },
           { id: 'openAdvanced', type: 'link', title: 'Ajustes avançados', sub: 'Emuladores e ajustes técnicos no painel completo' }
         ];
@@ -196,7 +201,7 @@
           { id: 'cloudLogin', type: 'link', title: hub.hasKey ? 'Trocar conta ou aparelho' : 'Entrar na conta', sub: 'Entre com o código do aparelho ou e-mail' },
           { id: 'switchAccount', type: 'link', title: 'Perfis neste aparelho', sub: 'Escolha quem está jogando agora', val: profCount ? `${profCount} ${profCount === 1 ? 'perfil' : 'perfis'}` : '' },
           { id: 'openAchNotify', type: 'link', title: 'Notificações de conquista', sub: 'Estilo, posição, conteúdo e som do aviso, com prévia', val: '' },
-          { id: 'openAchievements', type: 'link', title: 'Fontes de conquistas', sub: 'Steam, RetroAchievements e importação de histórico', val: '' },
+          { id: 'openAchievements', type: 'link', title: 'Contas de conquistas', sub: 'RetroAchievements, Steam e login nos emuladores', val: '' },
           { id: 'toggleDiscord', type: 'toggle', title: 'Mostrar o jogo no Discord', sub: 'Seu perfil exibe o que você está jogando', on: !!(snap.discord && snap.discord.enabled) },
           { id: 'openHubCloud', type: 'link', title: 'Servidor e Cofre WebDAV', sub: 'Endereço, chave manual, espelho de saves e histórico' }
         ];
@@ -229,7 +234,8 @@
         const capCfg = snap.captures || {};
         return [
           { section: 'Saves', id: 'openMemCard', type: 'link', title: 'Memory Card (Cofre de Saves)', sub: 'Blocos de saves, restaurar versões e backup automático' },
-          { section: 'Capturas', id: 'toggleCapOrganize', type: 'toggle', title: 'Organizar capturas ao abrir', sub: 'Agrupa prints e vídeos novos por jogo', on: !!capCfg.organizeOnStartup }
+          { section: 'Capturas', id: 'capDest', cfg: 'captures.destinationFolder', type: 'action', title: 'Pasta das capturas', sub: capCfg.destinationFolder || 'Imagens, Screenshots_Organizados', btn: 'Escolher' },
+          { id: 'toggleCapOrganize', type: 'toggle', title: 'Organizar capturas ao abrir', sub: 'Agrupa prints e vídeos novos por jogo', on: !!capCfg.organizeOnStartup }
         ];
       }
       return [];
@@ -243,6 +249,7 @@
     }
 
     function changeSelect(rowId, dir) {
+      if (sub && NAT()) { if (NAT().select(sub.id, rowId, dir)) paint(); return true; }
       const ui = (getCfg().ui) || {};
       if (rowId === 'startMode') {
         const next = cycle(START_MODES, ui.startMode === 'desktop' ? 'desktop' : 'console', 'console', dir);
@@ -274,12 +281,18 @@
       const cbCfg = (snap.consoleBoot && snap.consoleBoot.config) || {};
       const updCfg = (snap.updater && snap.updater.config) || {};
 
+      if (sub && NAT()) {
+        try { statusMsg = await NAT().act(sub.id, rowId, () => { if (back) paint(); }) || ''; }
+        catch (e) { statusMsg = (e && e.message) || 'Não foi possível aplicar a alteração. Tente de novo.'; }
+        if (back) paint();
+        return;
+      }
       try {
         if (changeSelect(rowId, 1)) return;
-        if (rowId === 'consoleBoot' && f && f.consoleBootToggle) {
-          const next = !cbCfg.shellBootEnabled;
-          const r = await f.consoleBootToggle({ enabled: next });
-          if (r) snap.consoleBoot = r;
+        if (rowId === 'consoleBoot' && f && f.consoleBootSaveConfig) {
+          // estado real: config.shellBootEnabled, gravado por consoleBootSaveConfig (o preload não tem a função de alternar)
+          await f.consoleBootSaveConfig({ shellBootEnabled: !cbCfg.shellBootEnabled });
+          if (f.consoleBootState) snap.consoleBoot = await f.consoleBootState();
         } else if (rowId === 'switchToDesktop') {
           back._fkClose();
           if (window.FORK_HUB && window.FORK_HUB.toggleTheme) window.FORK_HUB.toggleTheme();
@@ -306,8 +319,8 @@
           return;
         } else if (rowId === 'toggleLib3d') saveUiPatch({ lib3d: ui.lib3d === false });
         else if (rowId === 'toggleRepackTab') saveUiPatch({ repackTab: ui.repackTab === false });
-        else if (rowId === 'openConsoles') { openUpstreamPage('consoles'); return; }
-        else if (rowId === 'openRecomp') { openUpstreamPage('recomp'); return; }
+        else if (rowId === 'openConsoles') { openSub('library'); return; }
+        else if (rowId === 'openRecomp') { openSub('recomp'); return; }
         else if (rowId === 'cloudSyncNow' && f && f.hubSync) {
           statusMsg = 'Sincronizando…';
           paint();
@@ -328,7 +341,7 @@
           back._fkClose();
           if (window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.open) window.FORK_ACCOUNTS.open();
           return;
-        } else if (rowId === 'openAchievements') { openUpstreamPage('achievements'); return; }
+        } else if (rowId === 'openAchievements') { openSub('ach'); return; }
         else if (rowId === 'openAchNotify') { openAchNotify(); return; }
         else if (rowId === 'toggleDiscord' && f && f.discordSetConfig) {
           const r = await f.discordSetConfig({ enabled: !(snap.discord && snap.discord.enabled) });
@@ -343,22 +356,42 @@
         else if (rowId === 'toggleR3Guide' && f && f.guideSetConfig) {
           const r = await f.guideSetConfig({ holdR3ToOpen: (snap.guide || {}).holdR3ToOpen === false });
           if (r && r.config) snap.guide = r.config;
-        } else if (rowId === 'toggleBoost' && f && f.consoleBootUpdate) {
-          const r = await f.consoleBootUpdate({ gameBoostEnabled: cbCfg.gameBoostEnabled === false });
-          if (r) snap.consoleBoot = r;
+        } else if (rowId === 'toggleBoost' && f && f.consoleBootSaveConfig) {
+          await f.consoleBootSaveConfig({ gameBoostEnabled: cbCfg.gameBoostEnabled === false });
+          if (f.consoleBootState) snap.consoleBoot = await f.consoleBootState();
         } else if (rowId === 'openPadAudio') { openUpstreamPage('pad'); return; }
-        else if (rowId === 'openMemCard') { openUpstreamPage('memcard'); return; }
-        else if (rowId === 'toggleCapOrganize' && f && f.capturesConfigSet) {
-          const r = await f.capturesConfigSet({ organizeOnStartup: !(snap.captures || {}).organizeOnStartup });
-          if (r) snap.captures = r;
-        }
+        else if (rowId === 'openMemCard') { back._fkClose(); if (window.FORK_HUB && window.FORK_HUB.openTool) window.FORK_HUB.openTool('memcard'); return; }
+        else if (rowId === 'toggleCapOrganize' && f && f.capturesSaveConfig) {
+          const next = !(snap.captures || {}).organizeOnStartup;
+          const r = await f.capturesSaveConfig({ organizeOnStartup: next });
+          snap.captures = (r && r.config) || Object.assign({}, snap.captures, { organizeOnStartup: next });
+        } else if (rowId === 'capDest' && f && f.capturesPickFolder && f.capturesSaveConfig) {
+          const p = await f.capturesPickFolder('Escolher a pasta das capturas');
+          const dir = typeof p === 'string' ? p : p && (p.path || p.folder);
+          if (dir) {
+            const r = await f.capturesSaveConfig({ destinationFolder: dir });
+            snap.captures = (r && r.config) || Object.assign({}, snap.captures, { destinationFolder: dir });
+            statusMsg = 'Pasta das capturas salva.';
+          }
+        } else if (rowId === 'steamDlRefresh' && window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
+          statusMsg = 'Atualizando os jogos da Steam…'; paint();
+          await window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
+          statusMsg = 'Jogos da Steam atualizados.';
+        } else if (rowId === 'steamDlOpen') { back._fkClose(); if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.openPage) window.FORK_STEAM_DOWNLOADS.openPage(); return; }
+        else if (rowId === 'releaseNotes') { back._fkClose(); if (window.FORK_UPDATER && window.FORK_UPDATER.showReleaseNotes) window.FORK_UPDATER.showReleaseNotes(); return; }
+        else if (rowId === 'openMusic') { back._fkClose(); if (window.FORK_MUSIC_HUB && window.FORK_MUSIC_HUB.openPage) window.FORK_MUSIC_HUB.openPage(); return; }
       } catch (e) {
         statusMsg = (e && e.message) || 'Não foi possível aplicar a alteração. Tente de novo.';
       }
       if (back) paint();
     }
 
-    function currentRows() { return buildRows(CATS[catIdx].id); }
+    let sub = null; // { id, rowIdx }: tela nativa aberta dentro da categoria (console-settings-native.js)
+    const NAT = () => window.FORK_CONSOLE_SETTINGS_NATIVE || null;
+    function rowsNow() { return sub && NAT() ? NAT().rows(sub.id) : buildRows(CATS[catIdx].id); }
+    function currentRows() { return rowsNow(); }
+    function openSub(id) { if (!NAT()) { openUpstreamPage(id === 'ach' ? 'achievements' : id === 'library' ? 'consoles' : id); return; } sub = { id, rowIdx }; rowIdx = 0; zone = 'rows'; statusMsg = ''; paint(); }
+    function closeSub() { rowIdx = sub ? sub.rowIdx : 0; sub = null; statusMsg = ''; paint(); }
 
     function setCategory(i) {
       catIdx = (i + CATS.length) % CATS.length;
@@ -369,7 +402,9 @@
 
     function handleAction(act) {
       const rows = currentRows();
-      if (act === 'back') { if (back && back._fkClose) back._fkClose(); return true; }
+      if (act === 'back') { if (sub) { closeSub(); return true; } if (back && back._fkClose) back._fkClose(); return true; }
+      if (sub && (act === 'lb' || act === 'rb')) return true;
+      if (sub && act === 'left' && !(rows[rowIdx] && rows[rowIdx].type === 'select')) { closeSub(); return true; }
       if (act === 'lb') { setCategory(catIdx - 1); return true; }
       if (act === 'rb') { setCategory(catIdx + 1); return true; }
       if (zone === 'cats') {
@@ -448,12 +483,12 @@
     function paint() {
       if (!back) return;
       const cat = CATS[catIdx];
-      const rows = buildRows(cat.id);
+      const rows = rowsNow();
       if (!rows.length) zone = 'cats';
 
       back.innerHTML = `
         <div class="fkcs-shell" role="dialog" aria-modal="true" aria-label="Configurações">
-          <h1 class="fkcs-title">Configurações</h1>
+          <h1 class="fkcs-title">${sub && NAT() ? `Configurações · ${esc(NAT().PAGES[sub.id] || '')}` : 'Configurações'}</h1>
           <div class="fkcs-body">
             <nav class="fkcs-cats" aria-label="Categorias">
               ${CATS.map((c, i) => `
@@ -463,10 +498,10 @@
                 </button>`).join('')}
             </nav>
             <div class="fkcs-list fk-modal-body" aria-label="${esc(cat.name)}">
-              ${cat.id === 'cloud' ? accountCardHtml() : ''}
+              ${cat.id === 'cloud' && !sub ? accountCardHtml() : ''}
               ${rows.map((r, i) => `
                 ${r.section ? `<div class="fkcs-sec">${esc(r.section)}</div>` : ''}
-                <button type="button" class="fkcs-row" data-cs-row="${i}"${r.type === 'toggle' ? ` role="switch" aria-checked="${r.on ? 'true' : 'false'}"` : ''}>
+                <button type="button" class="fkcs-row" data-cs-row="${i}" data-cfg="${esc(r.cfg || r.id)}"${r.type === 'toggle' ? ` role="switch" aria-checked="${r.on ? 'true' : 'false'}"` : ''}>
                   <span class="fkcs-row-main">
                     <span class="fkcs-row-title">${esc(r.title)}</span>
                     ${r.sub ? `<span class="fkcs-row-sub">${esc(r.sub)}</span>` : ''}
