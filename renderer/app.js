@@ -2637,7 +2637,7 @@ const qm={open:false,r:1,sub:null,sr:0,sc:0,ac:0,rows:[],pv:null,outs:null};
 const ARTC={el:null,on:false,paused:false,stopping:false,done:0,total:0,t:0}; // (beta.10) the background box art run (artCardOn, under misc)
 const QM_THEMES=[["spectrum","Spectrum"],["classic","Classic"],["keys","Keys"],["arcade","Arcade"],["aurora","Aurora"],["midnight","Midnight"],["artwork","Artwork"],["blur","Blur"]];
 QM_THEMES.push(...XTHEMES.map(t=>[t.id,t.name])); // (the extra themes, after the original six)
-const QM_SOUNDS=[["aero","Aero"],["melody","Melody"],["musicbox","Music box"],["disc","Disc-era"],["handheld","Handheld"],["living","Living room"],["off","Off"]]; // (beta.11) Off: people didn't find the switch in Settings
+const QM_SOUNDS=[["xbox","Xbox"],["aero","Aero"],["melody","Melody"],["musicbox","Music box"],["disc","Disc-era"],["handheld","Handheld"],["living","Living room"],["off","Off"]]; // (beta.11) Off: people didn't find the switch in Settings
 // (beta.14) your custom sounds (Settings → Sound → Custom sounds) join the list, before Off
 function qsSoundsSync(packs){for(let i=QM_SOUNDS.length-1;i>=0;i--)if(/^(pack:|kenney-)/.test(QM_SOUNDS[i][0]))QM_SOUNDS.splice(i,1);
   const add=(packs||[]).filter(p=>p&&p.id).map(p=>[p.kenney?p.id:"pack:"+p.id,String(p.name||p.id)]);QM_SOUNDS.splice(QM_SOUNDS.length-1,0,...add)}

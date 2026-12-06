@@ -811,7 +811,7 @@ window.Sound = (() => {
   // ---------------- which sound plays where ----------------
   // ui.soundTheme (everywhere), ui.soundByShelf (a console's own), and packs set to "only on some consoles"
   let mainId = 'aero', byShelf = {}, shelfId = '';
-  const VOICES = ['aero', 'instrument', 'disc', 'handheld', 'living'];
+  const VOICES = ['xbox', 'aero', 'instrument', 'disc', 'handheld', 'living'];
   const packIdOf = id => /^kenney-[a-z]+$/.test(id) ? id : /^pack:/.test(id) ? id.slice(5) : '';
   // a sound id as the voice that plays it: { voice, pack, over (instrument settings it forces) }
   function resolve(id) {
@@ -845,7 +845,7 @@ window.Sound = (() => {
     })();
   }
   // ---- the lists Settings and the quick menu show ----
-  const BUILT = [['aero', 'Aero', 'Soft and airy'], ['instrument', 'Instrument', 'Notes as you move'], ['disc', 'Disc-era', 'Glassy, late-90s'], ['handheld', 'Handheld', 'Small and chirpy'], ['living', 'Living room', 'Warm and round']];
+  const BUILT = [['xbox', 'Console (Xbox)', 'Crisp and quick'], ['aero', 'Aero', 'Soft and airy'], ['instrument', 'Instrument', 'Notes as you move'], ['disc', 'Disc-era', 'Glassy, late-90s'], ['handheld', 'Handheld', 'Small and chirpy'], ['living', 'Living room', 'Warm and round']];
   const KENNEY = [['kenney-clicky', 'Clicky', 'Crisp clicks', '0.4 MB'], ['kenney-soft', 'Soft UI', 'Gentle taps', '0.8 MB'], ['kenney-arcade', 'Arcade', 'Chunky retro', '1.0 MB']];
   function choices() {
     return [...BUILT.map(([id, name, sub]) => ({ id, name, sub, group: 'built', ready: true })),
