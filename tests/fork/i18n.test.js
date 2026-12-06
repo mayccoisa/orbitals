@@ -194,3 +194,14 @@ test('main: o nome da prateleira local segue o idioma', () => {
     assert.ok(/t\('Jogos Locais'\)/.test(idx), 'o rótulo da origem local no index.js passa pelo t()');
   } finally { i18n.configurar(null); }
 });
+
+// Conferência em inglês (06/12/2026): os atalhos do fork no menu rápido da prateleira (renderer/app.js, gancho [FORK])
+// apareciam em português. São texto do fork, então passam pelo t() do núcleo; o texto do upstream ao redor fica como está.
+test('menu rápido da prateleira: os atalhos do fork passam pelo t()', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'renderer', 'app.js'), 'utf8');
+  const line = src.split('\n').find(l => l.includes('id:"fkact"'));
+  assert.ok(line, 'achou o gancho dos atalhos do fork');
+  const crus = [...line.matchAll(/(?:lbl:|=>|:)\s*"([^"]*[À-ú][^"]*|Layouts|Prateleira 3D)"/g)].map(m => m[1]);
+  assert.deepEqual(crus, [], 'texto do fork sem t()');
+  assert.ok(/FORK_I18N/.test(line), 'usa o t() do núcleo');
+});

@@ -322,4 +322,17 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Limpar tudo": "Clear all",
   "+1 nova": "+1 new",
   "1 registrada": "1 taken",
+  // Atalhos do fork no menu rápido da prateleira (renderer/app.js, gancho [FORK]).
+  "Layouts": "Layouts",
+  "Atividade de Jogos": "Game Activity",
+  "Tempo jogado e sessões": "Playtime and sessions",
+  "Loja & Wishlist": "Store & Wishlist",
+  "Promoções e Lista de Desejos": "Deals and Wishlist",
+  "Capturas & Prints": "Captures & Screenshots",
+  "Galeria, captura e organizador": "Gallery, capture and organizer",
+  "Biblioteca Local": "Local Library",
+  "Gerenciar pastas e Jogos Locais": "Manage folders and Local Games",
+  "Backups .zip e restauração": ".zip backups and restore",
+  "Notícias de Jogos": "Game News",
+  "Steam News e portais gamer": "Steam News and gaming sites",
 });
