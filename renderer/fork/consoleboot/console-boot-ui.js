@@ -4,6 +4,7 @@
 // and callable via window.FORK_CONSOLE_BOOT.
 
 (() => {
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
   const esc = window.FORK_ESC;
   const forkApi = () => (window.boxshelf && window.boxshelf.fork) || null;
 
@@ -92,7 +93,7 @@
       state.data = st;
       applyRuntimeState(st);
     } catch (err) {
-      state.banner = `Erro ao ler estado do Modo Console: ${err.message || err}`;
+      state.banner = t('Erro ao ler estado do Modo Console: {e}', { e: err.message || err });
       state.bannerTone = 'err';
     }
     state.busy = false;
@@ -113,7 +114,7 @@
         state.bannerTone = 'ok';
       }
     } catch (err) {
-      state.banner = `Não foi possível aplicar: ${err.message || err}`;
+      state.banner = t('Não foi possível aplicar: {e}', { e: err.message || err });
       state.bannerTone = 'err';
     }
     state.busy = false;
@@ -182,7 +183,7 @@
           <b>${esc(title)}</b>
           <span>${esc(sub)}</span>
         </div>
-        <span class="cb-pill ${checked ? 'on' : 'off'}">${checked ? 'Ativado' : 'Desativado'}</span>
+        <span class="cb-pill ${checked ? 'on' : 'off'}">${checked ? t('Ativado') : t('Desativado')}</span>
       </button>
     `;
   }
@@ -205,28 +206,28 @@
     const sess = d.session || {
       bootedAsConsoleShell: false,
       explorerRunning: true,
-      activePowerPlan: 'Padrão do Sistema'
+      activePowerPlan: t('Padrão do Sistema')
     };
     const apps = Array.isArray(c.customStartupApps) ? c.customStartupApps : [];
     const cursorLabel = !c.autoHideCursor
-      ? 'Desativado'
+      ? t('Desativado')
       : c.autoHideCursorMs <= 800
-        ? 'Após 0,6s parado'
+        ? t('Após 0,6s parado')
         : c.autoHideCursorMs <= 1600
-          ? 'Após 1,5s parado'
-          : 'Após 3,0s parado';
+          ? t('Após 1,5s parado')
+          : t('Após 3,0s parado');
 
     hostEl.innerHTML = `
       <div class="cb-wrap">
         <div class="cb-tabs">
           <button type="button" class="fk-sort-pill ${state.tab === 'boot' ? 'active' : ''}" data-fkey="tab:boot" data-cb-tab="boot">
-            ${ICO.bolt}<span>Modo Console & Game Boost</span>
+            ${ICO.bolt}<span>${t('Modo Console & Game Boost')}</span>
           </button>
           <button type="button" class="fk-sort-pill ${state.tab === 'apps' ? 'active' : ''}" data-fkey="tab:apps" data-cb-tab="apps">
-            ${ICO.play}<span>Apps do Modo Jogo (${apps.length})</span>
+            ${ICO.play}<span>${t('Apps do Modo Jogo ({n})', { n: apps.length })}</span>
           </button>
           <button type="button" class="fk-btn small fgd-icon-btn" style="margin-left:auto" data-fkey="act:desktop" data-cb-act="desktop">
-            ${ICO.desktop}<span>Ir para a Área de Trabalho</span>
+            ${ICO.desktop}<span>${t('Ir para a Área de Trabalho')}</span>
           </button>
         </div>
 
@@ -234,38 +235,38 @@
 
         <div class="cb-status-grid">
           <div class="cb-stat-card">
-            <small>Próximo Login do Windows</small>
-            <b class="${c.shellBootEnabled ? 'ok' : ''}">${c.shellBootEnabled ? 'Direto no Orbitals Game (Modo Console)' : 'Área de Trabalho Padrão'}</b>
+            <small>${t('Próximo Login do Windows')}</small>
+            <b class="${c.shellBootEnabled ? 'ok' : ''}">${c.shellBootEnabled ? t('Direto no Orbitals Game (Modo Console)') : t('Área de Trabalho Padrão')}</b>
           </div>
           <div class="cb-stat-card">
-            <small>Shell Atual da Sessão</small>
-            <b>${sess.bootedAsConsoleShell && !sess.explorerRunning ? 'Console Puro (Sem Explorer)' : (sess.explorerRunning ? 'Explorer Ativo' : 'Modo Console')}</b>
+            <small>${t('Shell Atual da Sessão')}</small>
+            <b>${sess.bootedAsConsoleShell && !sess.explorerRunning ? t('Console Puro (Sem Explorer)') : (sess.explorerRunning ? t('Explorer Ativo') : t('Modo Console'))}</b>
           </div>
           <div class="cb-stat-card">
-            <small>Plano de Energia Ativo</small>
-            <b>${esc(sess.activePowerPlan || 'Padrão do Windows')}</b>
+            <small>${t('Plano de Energia Ativo')}</small>
+            <b>${esc(sess.activePowerPlan || t('Padrão do Windows'))}</b>
           </div>
           <div class="cb-stat-card">
-            <small>Game Boost Automático</small>
-            <b class="${c.gameBoostEnabled ? 'ok' : ''}">${c.gameBoostEnabled ? 'Pronto para Jogos' : 'Desativado'}</b>
+            <small>${t('Game Boost Automático')}</small>
+            <b class="${c.gameBoostEnabled ? 'ok' : ''}">${c.gameBoostEnabled ? t('Pronto para Jogos') : t('Desativado')}</b>
           </div>
         </div>
 
         ${state.tab === 'boot' ? `
           <div class="cb-section">
-            <div class="cb-sec-head">Inicialização Direta Tipo Console (Estilo Playhub)</div>
+            <div class="cb-sec-head">${t('Inicialização Direta Tipo Console (Estilo Playhub)')}</div>
             ${renderToggleRow(
               'tg:shellBoot',
-              'Iniciar o Windows direto no Orbitals Game (Winlogon Shell)',
-              'Pula o carregamento da Área de Trabalho e dos programas pesados da bandeja ao ligar o PC, abrindo o Orbitals Game instantaneamente com economia máxima de RAM e CPU.',
+              t('Iniciar o Windows direto no Orbitals Game (Winlogon Shell)'),
+              t('Pula o carregamento da Área de Trabalho e dos programas pesados da bandeja ao ligar o PC, abrindo o Orbitals Game instantaneamente com economia máxima de RAM e CPU.'),
               !!c.shellBootEnabled,
               'shellBootEnabled',
               state.busy
             )}
             ${renderToggleRow(
               'tg:restoreApps',
-              'Restaurar apps comuns do Windows ao ir para a Área de Trabalho',
-              'Quando o PC inicia em Modo Console, seus apps normais de inicialização só são abertos se você escolher "Ir para a Área de Trabalho".',
+              t('Restaurar apps comuns do Windows ao ir para a Área de Trabalho'),
+              t('Quando o PC inicia em Modo Console, seus apps normais de inicialização só são abertos se você escolher "Ir para a Área de Trabalho".'),
               !!c.restoreStartupAppsOnDesktop,
               'restoreStartupAppsOnDesktop',
               state.busy
@@ -273,49 +274,49 @@
             <div class="cb-safe-note">
               ${ICO.shield}
               <div>
-                <b>Proteção tripla anti-travamento ativa:</b> segurar a tecla <b>Shift</b> durante o login abre o Windows normal na hora; fechar o Orbitals Game sem o Explorer inicia a Área de Trabalho automaticamente; e você pode alternar para o Desktop pelo Guia Rápido (<b>Home</b>) a qualquer momento.
+                ${t('<b>Proteção tripla anti-travamento ativa:</b> segurar a tecla <b>Shift</b> durante o login abre o Windows normal na hora; fechar o Orbitals Game sem o Explorer inicia a Área de Trabalho automaticamente; e você pode alternar para o Desktop pelo Guia Rápido (<b>Home</b>) a qualquer momento.')}
               </div>
             </div>
           </div>
 
           <div class="cb-section">
-            <div class="cb-sec-head">Game Boost Automático Durante a Partida</div>
+            <div class="cb-sec-head">${t('Game Boost Automático Durante a Partida')}</div>
             ${renderToggleRow(
               'tg:gameBoost',
-              'Ativar Game Boost automaticamente ao abrir qualquer jogo',
-              'Otimiza o Windows no instante em que um jogo da Steam, Local ou Emulador inicia, restaurando tudo ao fechar o jogo.',
+              t('Ativar Game Boost automaticamente ao abrir qualquer jogo'),
+              t('Otimiza o Windows no instante em que um jogo da Steam, Local ou Emulador inicia, restaurando tudo ao fechar o jogo.'),
               !!c.gameBoostEnabled,
               'gameBoostEnabled',
               state.busy
             )}
             ${renderToggleRow(
               'tg:ecoQos',
-              'Desativar EcoQoS / Power Throttling no processo do jogo',
-              'Impede que o Windows 11 jogue threads do jogo em núcleos lentos de eficiência (E-cores) ou reduza clock na tomada.',
+              t('Desativar EcoQoS / Power Throttling no processo do jogo'),
+              t('Impede que o Windows 11 jogue threads do jogo em núcleos lentos de eficiência (E-cores) ou reduza clock na tomada.'),
               !!c.disableEcoQos,
               'disableEcoQos',
               state.busy || !c.gameBoostEnabled
             )}
             ${renderToggleRow(
               'tg:powerPlan',
-              'Alternar Plano de Energia para Alto Desempenho / Ultimate em jogo',
-              'Ativa o perfil máximo de energia do processador enquanto o jogo roda e devolve ao plano anterior ao sair.',
+              t('Alternar Plano de Energia para Alto Desempenho / Ultimate em jogo'),
+              t('Ativa o perfil máximo de energia do processador enquanto o jogo roda e devolve ao plano anterior ao sair.'),
               !!c.highPerfPowerPlan,
               'highPerfPowerPlan',
               state.busy || !c.gameBoostEnabled
             )}
             ${renderToggleRow(
               'tg:services',
-              'Garantir serviços críticos de Controle, Bluetooth e Áudio (MMCSS)',
-              'Verifica GameInput, Xbox Accessories, HID, Bluetooth e agendador multimídia de baixa latência.',
+              t('Garantir serviços críticos de Controle, Bluetooth e Áudio (MMCSS)'),
+              t('Verifica GameInput, Xbox Accessories, HID, Bluetooth e agendador multimídia de baixa latência.'),
               !!c.ensureGamingServices,
               'ensureGamingServices',
               state.busy || !c.gameBoostEnabled
             )}
             ${renderToggleRow(
               'tg:qbt',
-              'Pausar downloads do qBittorrent enquanto um jogo estiver aberto',
-              'Evita uso de disco e picos de ping pausando torrents via Web UI ao iniciar um jogo e retomando ao fechar.',
+              t('Pausar downloads do qBittorrent enquanto um jogo estiver aberto'),
+              t('Evita uso de disco e picos de ping pausando torrents via Web UI ao iniciar um jogo e retomando ao fechar.'),
               !!c.pauseQbtOnGame,
               'pauseQbtOnGame',
               state.busy || !c.gameBoostEnabled
@@ -323,11 +324,11 @@
           </div>
 
           <div class="cb-section">
-            <div class="cb-sec-head">Experiência de Sofá / TV</div>
+            <div class="cb-sec-head">${t('Experiência de Sofá / TV')}</div>
             <button type="button" class="cb-row" data-fkey="act:cursor" data-cb-act="cycle-cursor">
               <div class="cb-row-txt">
-                <b>Ocultar ponteiro do mouse automaticamente</b>
-                <span>Esconde o cursor quando parado para nunca ficar no meio da arte ou dos vídeos; reaparece assim que o mouse mexe.</span>
+                <b>${t('Ocultar ponteiro do mouse automaticamente')}</b>
+                <span>${t('Esconde o cursor quando parado para nunca ficar no meio da arte ou dos vídeos; reaparece assim que o mouse mexe.')}</span>
               </div>
               <span class="cb-pill ${c.autoHideCursor ? 'on' : 'off'}">${esc(cursorLabel)}</span>
             </button>
@@ -335,20 +336,20 @@
         ` : `
           <div class="cb-section">
             <div class="cb-sec-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-              <span>Utilitários que Sobem Junto com o Orbitals Game</span>
+              <span>${t('Utilitários que Sobem Junto com o Orbitals Game')}</span>
               <div style="display:flex;gap:8px">
                 <button type="button" class="fk-btn small primary fgd-icon-btn" data-fkey="app:add" data-cb-act="add-app">
-                  ${ICO.plus}<span>Adicionar Aplicativo (.exe)</span>
+                  ${ICO.plus}<span>${t('Adicionar Aplicativo (.exe)')}</span>
                 </button>
                 ${apps.length ? `
                   <button type="button" class="fk-btn small fgd-icon-btn" data-fkey="app:runall" data-cb-act="run-apps">
-                    ${ICO.play}<span>Iniciar Ativos Agora</span>
+                    ${ICO.play}<span>${t('Iniciar Ativos Agora')}</span>
                   </button>
                 ` : ''}
               </div>
             </div>
             <div style="font-size:13.5px;color:#94a3b8;margin-bottom:6px">
-              Em vez de carregar dezenas de apps na bandeja do Windows, adicione aqui somente o que você usa para jogar (ex.: <b>Lossless Scaling</b>, <b>Sunshine / Apollo</b>, <b>DS4Windows</b>, <b>RTSS</b>). O Orbitals Game verifica se já estão abertos antes de iniciar.
+              ${t('Em vez de carregar dezenas de apps na bandeja do Windows, adicione aqui somente o que você usa para jogar (ex.: <b>Lossless Scaling</b>, <b>Sunshine / Apollo</b>, <b>DS4Windows</b>, <b>RTSS</b>). O Orbitals Game verifica se já estão abertos antes de iniciar.')}
             </div>
 
             ${apps.length ? apps.map((a, idx) => `
@@ -359,18 +360,18 @@
                 </div>
                 <div class="cb-app-actions">
                   <button type="button" class="fk-btn small" data-fkey="app:min:${idx}" data-cb-appmin="${esc(a.id)}">
-                    ${a.startMinimized ? 'Minimizado: SIM' : 'Minimizado: NÃO'}
+                    ${a.startMinimized ? t('Minimizado: SIM') : t('Minimizado: NÃO')}
                   </button>
                   <button type="button" class="fk-btn small ${a.enabled ? 'primary' : ''}" data-fkey="app:on:${idx}" data-cb-appon="${esc(a.id)}">
-                    ${a.enabled ? 'Ativo' : 'Pausado'}
+                    ${a.enabled ? t('Ativo') : t('Pausado')}
                   </button>
-                  <button type="button" class="fk-btn small fgd-icon-btn" data-fkey="app:del:${idx}" data-cb-appdel="${esc(a.id)}" title="Remover da lista">
+                  <button type="button" class="fk-btn small fgd-icon-btn" data-fkey="app:del:${idx}" data-cb-appdel="${esc(a.id)}" title="${t('Remover da lista')}">
                     ${ICO.trash}
                   </button>
                 </div>
               </div>
             `).join('') : `
-              <div class="fgd-empty">Nenhum aplicativo extra cadastrado ainda. Clique em <b>Adicionar Aplicativo (.exe)</b> acima se quiser subir algum utilitário junto com o Orbitals Game.</div>
+              <div class="fgd-empty">${t('Nenhum aplicativo extra cadastrado ainda. Clique em <b>Adicionar Aplicativo (.exe)</b> acima se quiser subir algum utilitário junto com o Orbitals Game.')}</div>
             `}
           </div>
         `}
@@ -390,8 +391,8 @@
         const nextVal = !c[key];
         const msg = key === 'shellBootEnabled'
           ? (nextVal
-            ? 'Modo Console ativado para o próximo login do Windows! (Segure Shift no login se quiser entrar direto no Desktop).'
-            : 'Modo Console no login desativado — o Windows iniciará na Área de Trabalho padrão.')
+            ? t('Modo Console ativado para o próximo login do Windows! (Segure Shift no login se quiser entrar direto no Desktop).')
+            : t('Modo Console no login desativado — o Windows iniciará na Área de Trabalho padrão.'))
           : '';
         savePatch({ [key]: nextVal }, msg);
       });
@@ -403,15 +404,15 @@
         const f = forkApi();
         if (!f) return;
         if (act === 'desktop') {
-          state.banner = 'Preparando Área de Trabalho do Windows…';
+          state.banner = t('Preparando Área de Trabalho do Windows…');
           state.bannerTone = 'info';
           paint();
           try {
             await f.consoleBootGoDesktop({});
-            state.banner = 'Área de Trabalho pronta!';
+            state.banner = t('Área de Trabalho pronta!');
             state.bannerTone = 'ok';
           } catch (e) {
-            state.banner = `Erro ao abrir Área de Trabalho: ${e.message || e}`;
+            state.banner = t('Erro ao abrir Área de Trabalho: {e}', { e: e.message || e });
             state.bannerTone = 'err';
           }
           paint();
@@ -433,7 +434,7 @@
           const st = await f.consoleBootPickApp();
           if (st && !st.canceled) {
             state.data = st;
-            state.banner = 'Aplicativo adicionado à inicialização do Modo Jogo.';
+            state.banner = t('Aplicativo adicionado à inicialização do Modo Jogo.');
             state.bannerTone = 'ok';
             paint();
           }
@@ -441,7 +442,7 @@
         }
         if (act === 'run-apps' && f.consoleBootRunApps) {
           const r = await f.consoleBootRunApps();
-          state.banner = r && r.started ? `${r.started} aplicativo(s) iniciado(s) em segundo plano.` : 'Todos os aplicativos ativos já estão em execução.';
+          state.banner = r && r.started ? t({ one: '{n} aplicativo iniciado em segundo plano.', other: '{n} aplicativos iniciados em segundo plano.' }, { n: r.started }) : t('Todos os aplicativos ativos já estão em execução.');
           state.bannerTone = 'ok';
           paint();
         }
@@ -515,9 +516,9 @@
 
   function settingsHints() {
     return [
-      ['lr', '← → ↑ ↓', 'Navegar'],
-      ['a', 'Enter', 'Alternar / Selecionar', 'a'],
-      ['y', 'Del', 'Alternar Aba', 'y']
+      ['lr', '← → ↑ ↓', t('Navegar')],
+      ['a', 'Enter', t('Alternar / Selecionar'), 'a'],
+      ['y', 'Del', t('Alternar Aba'), 'y']
     ];
   }
 
