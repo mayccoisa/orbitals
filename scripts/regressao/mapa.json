@@ -1039,7 +1039,7 @@
           "pausa": 1500
         },
         {
-          "js": "window.__foco=[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')"
+          "js": "window.__foco=[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.closest('#rcHero,[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')"
         },
         {
           "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
@@ -1063,7 +1063,7 @@
         },
         {
           "descricao": "foco de baixo parado",
-          "js": "[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.matches('[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')===window.__foco",
+          "js": "[...document.querySelectorAll('.fk-pad-focus,.selected,.active')].filter(e=>!e.closest('.fk-modal-backdrop')&&!e.closest('#rcHero,[data-hdot]')).map(e=>e.outerHTML.slice(0,120)).join('|')===window.__foco",
           "igual": true
         },
         {
@@ -1077,7 +1077,7 @@
           "js": "FORK_MODAL.closeAll()"
         }
       ],
-      "observacao": "O foco do pad no Padrão é a classe selected (card, item) e active (aba); a asserção exige que exista antes da camada, senão compara vazio com vazio. Os pontos do carrossel de destaque ([data-hdot]) giram sozinhos e ficam fora da comparação."
+      "observacao": "O foco do pad no Padrão é a classe selected (card, item) e active (aba); a asserção exige que exista antes da camada, senão compara vazio com vazio. O destaque (#rcHero) se redesenha sozinho a cada 8 s, com os pontos ([data-hdot]) e o slide ativo, e fica fora da comparação."
     },
     {
       "tema": "padrao",
