@@ -53,7 +53,7 @@ test('lib3d: o Y da Biblioteca só vira 3D com a opção ligada; fora dela, busc
   assert.match(con, /act === 'y' && section === 'library' && lib\(\) && lib\(\)\.toggle3d && lib\(\)\.toggle3d\(\)\) return true;\r?\n\s+if \(act === 'y' \|\| act === 'search'\)/);
   const lib = read('renderer/fork/theme/console-library.js');
   assert.match(lib, /toggle3d: \(\) => \{[\s\S]{0,200}!st\.ctx\.lib3dOn \|\| !st\.ctx\.lib3dOn\(\) \|\| !st\.groups\.length\) return false;/);
-  assert.match(read('renderer/settings.js'), /T\("Capas 3D na Biblioteca","ui\.lib3d",true,/);
+  assert.match(read('renderer/settings.js'), /T\((?:t\()?"Capas 3D na Biblioteca"\)?,"ui\.lib3d",true,/);
   assert.ok(!/fork\/theme\/console-lib3d\.js/.test(read('renderer/index.html')) && !/console-lib3d/.test(read('renderer/fork/layouts/manager.js')), 'carregado só no primeiro Y');
 });
 
