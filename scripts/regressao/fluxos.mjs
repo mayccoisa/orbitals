@@ -6,11 +6,18 @@
 const visivel = sel => `[...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.getClientRects().length)`;
 const ESTADO_JOGO = `({ fkd: [...document.querySelectorAll('.fkd-game')].some(e => e.getClientRects().length), det: document.getElementById('app').classList.contains('details-open') })`;
 
-// espera até a expressão ficar verdadeira (auto-wait do Playwright sobre o DOM do app)
-async function ate(page, expr, ms = 5000) {
-  try { await page.waitForFunction(expr, null, { timeout: ms }); return true; } catch { return false; }
+// espera até a expressão ficar verdadeira no DOM do app
+// laço próprio de page.evaluate a cada 100 ms: o waitForFunction deixou de reavaliar expressões que já eram verdadeiras
+// no app (visto em 06/12/2026 na busca da Biblioteca); um erro de avaliação no meio de um redesenho conta como falso
+export async function ate(page, expr, ms = 5000) {
+  const fim = Date.now() + ms;
+  for (;;) {
+    try { if (await page.evaluate(expr)) return true; } catch { /* página redesenhando ou recarregando: tenta de novo */ }
+    if (Date.now() >= fim) return false;
+    await new Promise(r => setTimeout(r, 100));
+  }
 }
-async function clicar(page, sel) {
+export async function clicar(page, sel) {
   try { await page.locator(sel).filter({ visible: true }).first().click({ timeout: 5000 }); return null; }
   catch { return `não achei ${sel} visível`; }
 }
@@ -22,7 +29,7 @@ async function pronto(page) {
 }
 // Estado conhecido no começo de todo fluxo do Desktop: sem camada, idioma pt (a semente já grava pt; trocar recarrega)
 // e o layout pedido montado. No recomp-hub volta também para o Início.
-async function inicio(page, layout) {
+export async function inicio(page, layout) {
   if (!(await pronto(page))) return 'o app não ficou pronto';
   const lang = await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); return FORK_I18N.current(); })()`);
   if (lang !== 'pt') {
@@ -34,7 +41,7 @@ async function inicio(page, layout) {
   if (!(await ate(page, `!!${visivel('#forkHub [data-nav="home"]')}`))) return 'menu lateral não montou';
   return clicar(page, '#forkHub [data-nav="home"]');
 }
-async function nav(page, n) {
+export async function nav(page, n) {
   const m = await clicar(page, `#forkHub [data-nav="${n}"]`); if (m) return m;
   return (await ate(page, `!!document.querySelector('#forkHub [data-nav="${n}"].active, #forkHub .rc-nav-item.active[data-nav="${n}"]')`, 3000)) || n === 'profile' ? null : `a seção ${n} não acendeu`;
 }

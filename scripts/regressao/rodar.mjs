@@ -32,13 +32,16 @@ if (!fs.existsSync(EXE)) { console.error('Electron não encontrado em', EXE); pr
 
 // os fluxos de tela (fluxos.mjs) são opcionais: sem o arquivo, roda só o mapa.json
 const { FLUXOS } = fs.existsSync(path.join(AQUI, 'fluxos.mjs')) ? await import('./fluxos.mjs') : { FLUXOS: [] };
+// core 1 (Biblioteca) e a semente dos Jogos Locais falsos (local-library.json + executável criado pelo teste)
+const { FLUXOS_BIBLIOTECA } = await import('./fluxos-biblioteca.mjs');
+const { semearLocais, limparCompilado } = await import('./semente-local.mjs');
 const mapa = JSON.parse(fs.readFileSync(path.join(AQUI, 'mapa.json'), 'utf8'));
 const docDesatualizado = !docEmDia();
 if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md está desatualizado em relação ao mapa.json. Rode: node scripts/regressao/gerar-doc.mjs');
 const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) : [];
 const diag = args.includes('--diag');
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
-const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : FLUXOS)];
+const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA])];
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)));
 if (!casos.length) { console.error('Nenhum caso para esse filtro.'); process.exit(2); }
 fs.mkdirSync(telas, { recursive: true });
@@ -53,6 +56,8 @@ function novaPasta() {
   if (/[\\/](dev-)?data$/i.test(dados) || dados.startsWith(REPO)) { console.error('Pasta isolada inválida:', dados); process.exit(2); }
   pastas.push(dados);
   if (fs.existsSync(seed)) execFileSync(process.execPath, [seed, dados], { stdio: 'ignore' });
+  try { if (!semearLocais(dados)) console.warn('[regressao] sem csc do .NET: Jogos Locais falsos não semeados'); }
+  catch (e) { console.warn('[regressao] semente dos Jogos Locais:', e.message); }
 }
 function gravarTema(tema) {
   const f = path.join(dados, 'config.json');
@@ -204,7 +209,7 @@ for (const tema of temas) {
       for (const p of c.preparo || []) if (!motivo) motivo = await passo(s, p);
       if (diag) console.log(`  [diag] ${c.id} depois do preparo: ${JSON.stringify((await avaliar(s, ESTADO)).valor)}`);
       for (const p of c.entrada || []) if (!motivo) motivo = await passo(s, p);
-      if (!motivo && c.rodar) motivo = await c.rodar(s, { avaliar, sleep, tecla });
+      if (!motivo && c.rodar) motivo = await c.rodar(s, { avaliar, sleep, tecla, dados });
       if (!motivo) motivo = await conferir(s, c.espera || []);
     } catch (e) { motivo = 'roteiro: ' + e.message; }
     try {
@@ -223,6 +228,7 @@ console.log(`\n${'caso'.padEnd(w)}  ${'resultado'.padEnd(18)}  motivo`);
 for (const l of linhas) console.log(`${l.id.padEnd(w)}  ${l.res.padEnd(18)}  ${l.motivo}`);
 const cont = k => linhas.filter(l => l.res === k).length;
 console.log(`\n${linhas.length} casos · passou ${cont('passou')} · falha conhecida ${cont('falha conhecida')} · falha nova ${cont('falha nova')} · telas em ${telas}`);
+limparCompilado();
 for (const p of pastas) { try { fs.rmSync(p, { recursive: true, force: true }); } catch (e) { console.warn('[regressao] não apagou', p, e.message); } }
 if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md desatualizado (rode node scripts/regressao/gerar-doc.mjs).');
 process.exit(cont('falha nova') ? 1 : 0);

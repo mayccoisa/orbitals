@@ -1,0 +1,168 @@
+// Core 1 da suíte: Biblioteca nos dois temas (plataformas, Toda a Biblioteca, Jogos Locais, busca e filtros, favoritos).
+// Roda dentro do rodar.mjs junto dos fluxos.mjs. Os Jogos Locais vêm de semente-local.mjs (local-library.json falso).
+import { ate, clicar, inicio, nav } from './fluxos.mjs';
+import { LOCAIS } from './semente-local.mjs';
+
+const DESK = ['renderer/fork/layouts/recomp-hub', 'renderer/fork/util/lazy-covers', 'renderer/fork/hub', 'main/fork/local-library', 'main.js'];
+const CON = ['renderer/fork/theme/console-library', 'renderer/fork/theme/console', 'main/fork/local-library', 'main.js'];
+const nomesLocais = LOCAIS.map(g => g.title);
+const cartas = `[...document.querySelectorAll('#forkHub .rc-card')].filter(e => e.getClientRects().length)`;
+const titulosCartas = `${cartas}.map(e => (e.querySelector('.rc-card-body') || e).textContent.trim())`;
+
+// Desktop: Biblioteca na grade de plataformas
+async function plataformasDesk(page) {
+  return (await inicio(page, 'recomp-hub')) || (await nav(page, 'platforms'))
+    || ((await ate(page, `!!document.querySelector('#forkHub [data-rcplat="all"]')`)) ? null : 'grade de plataformas não montou');
+}
+async function abrirPlatDesk(page, id) {
+  const m = await clicar(page, `#forkHub [data-rcplat="${id}"]`); if (m) return m;
+  return (await ate(page, `${cartas}.length > 0`)) ? null : `a plataforma ${id} abriu sem jogos`;
+}
+// favorito no config em memória do app (o que a estrela grava)
+const ehFav = id => `(((BS_FORK_BRIDGE.getConfig() || {}).ui || {}).favorites || []).includes(${JSON.stringify(id)})`;
+
+// estrela da página do jogo: no Desktop é o [data-dg=fav]; no Console é o [data-fav] do topo (o mesmo do Y)
+const estrela = (page, tema) => tema === 'console' ? page.locator('[data-fav]').filter({ visible: true }).first() : page.locator('[data-dg="fav"]').filter({ visible: true }).first();
+async function clicarEstrela(page, tema) { try { await estrela(page, tema).click({ timeout: 5000 }); return null; } catch (e) { return 'clique na estrela: ' + String(e.message).split(String.fromCharCode(10))[0]; } }
+async function alternarFav(page, id, tema = 'padrao') {
+  const antes = await page.evaluate(ehFav(id));
+  const m = await clicarEstrela(page, tema); if (m) return m;
+  if (!(await ate(page, `${ehFav(id)} === ${!antes}`))) return `a estrela não ${antes ? 'desmarcou' : 'marcou'} o favorito`;
+  const m2 = await clicarEstrela(page, tema); if (m2) return m2;
+  return (await ate(page, `${ehFav(id)} === ${antes}`)) ? null : `a segunda estrela não voltou o favorito para ${antes}`;
+}
+
+// Console: Biblioteca numa aba pelo nome do botão
+async function bibConsole(page, aba) {
+  await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('library'); })()`);
+  if (!(await ate(page, `FORK_CONSOLE.getSection() === 'library' && FORK_CONSOLE_LIBRARY.isMounted()`))) return 'Biblioteca do Console não montou';
+  try { await page.locator('button, [role=tab]', { hasText: aba }).filter({ visible: true }).first().click({ timeout: 5000 }); }
+  catch { return `não achei a aba ${aba}`; }
+  return null;
+}
+const tiles = `[...document.querySelectorAll('.fkl-tile')].filter(e => e.getClientRects().length)`;
+const nomesTiles = `${tiles}.map(e => (e.querySelector('.fkl-name') || e).textContent.trim())`;
+
+export const FLUXOS_BIBLIOTECA = [
+  {
+    id: 'fluxo-desk-bib-plataformas', tema: 'padrao', toca: DESK,
+    descricao: 'Desktop: grade de plataformas com Toda a Biblioteca e Jogos Locais; uma plataforma abre com a contagem do cartão',
+    rodar: async page => {
+      const m = await plataformasDesk(page); if (m) return m;
+      const plats = await page.evaluate(`[...document.querySelectorAll('#forkHub [data-rcplat]')].map(e => ({ id: e.dataset.rcplat, n: parseInt((e.querySelector('.rcd-plat-count') || {}).textContent, 10) }))`);
+      if (plats.length < 3) return `só ${plats.length} plataformas na grade`;
+      if (!plats.some(p => p.id === 'local')) return 'Jogos Locais não aparece na grade';
+      const alvo = plats.find(p => p.id !== 'all' && p.id !== 'local' && p.n > 0);
+      if (!alvo) return 'nenhuma plataforma com jogos';
+      const m2 = await abrirPlatDesk(page, alvo.id); if (m2) return m2;
+      const n = await page.evaluate(`${cartas}.length`);
+      if (n !== Math.min(alvo.n, 240)) return `${alvo.id} abriu ${n} jogos, o cartão dizia ${alvo.n}`;
+      const m3 = await clicar(page, '#forkHub [data-rcback="platforms"]'); if (m3) return m3;
+      return (await ate(page, `!!document.querySelector('#forkHub [data-rcplat="all"]')`)) ? null : 'Voltar não devolveu a grade';
+    }
+  },
+  {
+    id: 'fluxo-desk-bib-toda', tema: 'padrao', toca: DESK,
+    descricao: 'Desktop: Toda a Biblioteca lista todos os jogos, filtra pelo chip da plataforma e ordena',
+    rodar: async page => {
+      const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'all')); if (m) return m;
+      const total = await page.evaluate(`parseInt(document.querySelector('#forkHub [data-lsys="all"] .rcd-chip-n').textContent, 10)`);
+      const n = await page.evaluate(`${cartas}.length`);
+      if (n !== Math.min(total, 240)) return `Toda a Biblioteca mostrou ${n} de ${total}`;
+      const chip = await page.evaluate(`(() => { const c = [...document.querySelectorAll('#forkHub [data-lsys]')].find(e => e.dataset.lsys === 'local'); return c && parseInt(c.querySelector('.rcd-chip-n').textContent, 10); })()`);
+      if (chip !== LOCAIS.length) return `chip Locais com ${chip}, esperava ${LOCAIS.length}`;
+      const m2 = await clicar(page, '#forkHub [data-lsys="local"]'); if (m2) return m2;
+      if (!(await ate(page, `${cartas}.length === ${LOCAIS.length}`))) return `chip Locais deixou ${await page.evaluate(`${cartas}.length`)} jogos`;
+      const m3 = await clicar(page, '#forkHub [data-lsort="played"]'); if (m3) return m3;
+      return (await ate(page, `document.querySelector('#forkHub [data-lsort="played"]').getAttribute('aria-pressed') === 'true'`)) ? null : 'Mais jogados não acendeu';
+    }
+  },
+  {
+    id: 'fluxo-desk-bib-locais', tema: 'padrao', toca: [...DESK, 'main/fork/local-library'],
+    descricao: 'Desktop: Jogos Locais lista os três jogos da local-library.json semeada',
+    rodar: async page => {
+      const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'local')); if (m) return m;
+      const t = await page.evaluate(titulosCartas);
+      const falta = nomesLocais.filter(x => !t.some(y => y.includes(x)));
+      return falta.length || t.length !== LOCAIS.length ? `Jogos Locais mostrou ${JSON.stringify(t)}` : null;
+    }
+  },
+  {
+    id: 'fluxo-desk-bib-busca', tema: 'padrao', toca: DESK,
+    descricao: 'Desktop: busca da Biblioteca filtra sem acento, zera com termo sem jogo e volta ao limpar',
+    rodar: async page => {
+      const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'all')); if (m) return m;
+      const total = await page.evaluate(`${cartas}.length`);
+      const busca = page.locator('#rcLibSearch');
+      await busca.fill('e2e gama', { timeout: 5000 });
+      const valor = await page.evaluate(`(document.getElementById('rcLibSearch') || {}).value`);
+      if (valor !== 'e2e gama') return `a caixa de busca perdeu o texto digitado (ficou ${JSON.stringify(valor)}): a tela redesenhou por cima`;
+      if (!(await ate(page, `${titulosCartas}.length === 1 && ${titulosCartas}[0].includes('E2E Gama')`, 10000))) return `busca E2E Gama deixou ${JSON.stringify(await page.evaluate(titulosCartas))}`;
+      await busca.fill('lamina'); // o título semeado tem acento (Lâmina): a busca ignora acento e caixa
+      if (!(await ate(page, `${cartas}.length >= 1 && ${titulosCartas}.every(x => /lâmina/i.test(x))`))) return `busca sem acento falhou: ${JSON.stringify(await page.evaluate(titulosCartas))}`;
+      await busca.fill('zzzsemjogo');
+      if (!(await ate(page, `${cartas}.length === 0`))) return 'termo sem jogo ainda mostra jogos';
+      await busca.fill('');
+      return (await ate(page, `${cartas}.length === ${total}`)) ? null : 'limpar a busca não devolveu a lista';
+    }
+  },
+  {
+    id: 'fluxo-desk-bib-favorito', tema: 'padrao', toca: [...DESK, 'renderer/fork/desktop/desktop-game'],
+    descricao: 'Desktop: a estrela da página do jogo marca e desmarca o favorito',
+    rodar: async page => {
+      const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'local')); if (m) return m;
+      await page.locator(`#forkHub .rc-card[data-gid="${LOCAIS[1].id}"]`).first().click({ timeout: 5000 });
+      try { await page.locator('[data-dg="fav"]').filter({ visible: true }).first().waitFor({ timeout: 8000 }); } catch { return 'página do jogo sem a estrela'; }
+      const r = await alternarFav(page, LOCAIS[1].id);
+      await page.evaluate(`document.querySelector('.fkd-back') && document.querySelector('.fkd-back').click()`);
+      return r;
+    }
+  },
+  {
+    id: 'fluxo-console-bib-plataformas', tema: 'console', toca: CON,
+    descricao: 'Console: Plataformas lista Jogos Locais e abre a grade com os três jogos semeados',
+    rodar: async page => {
+      const m = await bibConsole(page, /^(Plataformas|Platforms)/); if (m) return m;
+      if (!(await ate(page, `document.querySelectorAll('[data-plat]').length >= 3`))) return 'menos de 3 plataformas';
+      try { await page.locator('[data-plat="local"]').first().click({ timeout: 5000 }); } catch { return 'Jogos Locais não aparece em Plataformas'; }
+      if (!(await ate(page, `${tiles}.length === ${LOCAIS.length}`))) return `Jogos Locais abriu ${JSON.stringify(await page.evaluate(nomesTiles))}`;
+      const t = await page.evaluate(nomesTiles);
+      const falta = nomesLocais.filter(x => !t.includes(x));
+      return falta.length ? `faltou ${falta.join(', ')}` : null;
+    }
+  },
+  {
+    id: 'fluxo-console-bib-todos', tema: 'console', toca: CON,
+    descricao: 'Console: Todos os jogos mostra a biblioteca inteira, Jogos Locais incluídos',
+    rodar: async page => {
+      const m = await bibConsole(page, /^(Todos os jogos|All games)/); if (m) return m;
+      if (!(await ate(page, `FORK_CONSOLE_LIBRARY.getTab() === 'all' && ${tiles}.length > ${LOCAIS.length}`))) return `Todos os jogos com ${await page.evaluate(`${tiles}.length`)} jogos`;
+      // a grade pode ser virtual: confere pelos dados da estante em vez de contar o DOM
+      const temLocal = await page.evaluate(`(BS_FORK_BRIDGE.getShelves() || []).some(s => s.id === 'local' && s.games.length === ${LOCAIS.length})`);
+      return temLocal ? null : 'a estante local não chegou com os jogos semeados';
+    }
+  },
+  {
+    id: 'fluxo-console-bib-favoritos', tema: 'console', toca: CON,
+    descricao: 'Console: Favoritos mostra exatamente os favoritos do config',
+    rodar: async page => {
+      const m = await bibConsole(page, /^(Favoritos|Favorites)/); if (m) return m;
+      const favs = await page.evaluate(`(((BS_FORK_BRIDGE.getConfig() || {}).ui || {}).favorites || []).length`);
+      if (!favs) return 'a semente não trouxe favoritos';
+      return (await ate(page, `FORK_CONSOLE_LIBRARY.getTab() === 'favorites' && ${tiles}.length === ${favs}`)) ? null : `Favoritos com ${await page.evaluate(`${tiles}.length`)} jogos, config tem ${favs}`;
+    }
+  },
+  {
+    id: 'fluxo-console-bib-favorito', tema: 'console', toca: [...CON, 'renderer/fork/desktop/desktop-game'],
+    descricao: 'Console: a estrela da página do jogo marca e desmarca o favorito',
+    rodar: async page => {
+      const m = await bibConsole(page, /^(Plataformas|Platforms)/); if (m) return m;
+      try { await page.locator('[data-plat="local"]').first().click({ timeout: 5000 }); } catch { return 'Jogos Locais não aparece em Plataformas'; }
+      try { await page.locator('.fkl-tile', { hasText: LOCAIS[2].title }).first().click({ timeout: 5000 }); } catch { return `não achei ${LOCAIS[2].title}`; }
+      try { await estrela(page, 'console').waitFor({ timeout: 8000 }); } catch { return 'página do jogo sem Favoritar'; }
+      const r = await alternarFav(page, LOCAIS[2].id, 'console');
+      await page.keyboard.press('Escape');
+      return r;
+    }
+  },
+];
