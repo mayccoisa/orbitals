@@ -9,6 +9,60 @@
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const safeHttps = u => (/^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '');
+  const safeImgUrl = u => (/^(?:https:|bsfile:)\/\//i.test(String(u || '').trim()) ? String(u).trim() : '');
+  const coverCache = new Map();
+  const coverQueue = [];
+  let coverActive = 0;
+  function requestLocalCover(url, cb) {
+    const clean = safeHttps(url);
+    if (!clean) return;
+    if (coverCache.has(clean)) {
+      const hit = coverCache.get(clean);
+      if (hit) cb(hit);
+      return;
+    }
+    const api = forkApi();
+    if (!api || !api.repackCover) return;
+    coverQueue.push({ url: clean, cb });
+    drainCoverQueue();
+  }
+  function drainCoverQueue() {
+    const api = forkApi();
+    if (!api || !api.repackCover) return;
+    while (coverActive < 4 && coverQueue.length) {
+      const job = coverQueue.shift();
+      if (coverCache.has(job.url)) {
+        const hit = coverCache.get(job.url);
+        if (hit) job.cb(hit);
+        continue;
+      }
+      coverActive++;
+      api.repackCover(job.url).then(res => {
+        const loc = res && res.ok && safeImgUrl(res.localUrl) ? res.localUrl : '';
+        coverCache.set(job.url, loc);
+        if (loc) job.cb(loc);
+      }).catch(err => {
+        coverCache.set(job.url, '');
+        console.warn('[fork:console-repack] capa:', err && err.message);
+      }).finally(() => {
+        coverActive--;
+        drainCoverQueue();
+      });
+    }
+  }
+  function hydrateThumb(card) {
+    if (!card || !card.isConnected) return;
+    const thumb = card.querySelector('.fkr-thumb[data-rpcov]');
+    if (!thumb || thumb.querySelector('img')) return;
+    const url = thumb.getAttribute('data-rpcov');
+    if (!url) return;
+    requestLocalCover(url, localUrl => {
+      if (!thumb.isConnected || thumb.querySelector('img')) return;
+      const ph = thumb.querySelector('.fkr-ph');
+      if (ph) ph.remove();
+      thumb.insertAdjacentHTML('afterbegin', `<img src="${esc(localUrl)}" alt="" decoding="async" onerror="this.remove()">`);
+    });
+  }
   const collator = typeof Intl !== 'undefined' ? new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }) : null;
   const byName = (a, b) => (collator ? collator.compare(String(a || ''), String(b || '')) : String(a || '').localeCompare(String(b || '')));
 
@@ -135,6 +189,7 @@
   function unmount() {
     closeLayer(true);
     if (st && st.vg) { st.vg.destroy(); st.vg = null; }
+    if (st && st.covIo) { st.covIo.disconnect(); st.covIo = null; }
     if (st) st.token = null;
     st = null;
   }
@@ -235,9 +290,10 @@
       const inLib = matchLibraryTitle(it.title, getLibTitles());
       const dt = fmtDateShort(it.date);
       const cov = safeHttps(it.cover);
+      const cached = cov ? (coverCache.get(cov) || '') : '';
       return `<button type="button" class="fkr-card" data-rpidx="${i}" data-fx data-fx-group="content" data-fx-id="rp-${esc(it.id)}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Ver detalhes;x:Ordenar;ltrt:Aba;back:Barra">
-        <span class="fkr-thumb">
-          ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkr-ph">${isFg ? 'FitGirl' : 'SkidRow'}</span>`}
+        <span class="fkr-thumb"${cov && !cached ? ` data-rpcov="${esc(cov)}"` : ''}>
+          ${cached ? `<img src="${esc(cached)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkr-ph">${isFg ? 'FitGirl' : 'SkidRow'}</span>`}
           <span class="fkr-badges">
             <span class="fkr-badge ${isFg ? 'is-fg' : 'is-sr'}">${isFg ? 'FitGirl' : 'SkidRow'}</span>
             ${it.magnet ? '<span class="fkr-badge is-mag">Magnet</span>' : ''}
@@ -275,6 +331,7 @@
   function bind(wrap) {
     if (!st || !wrap) return;
     if (st.vg) { st.vg.destroy(); st.vg = null; }
+    if (st.covIo) { st.covIo.disconnect(); st.covIo = null; }
 
     wrap.querySelectorAll('[data-rpsrc]').forEach(b => b.addEventListener('click', () => {
       st.source = b.getAttribute('data-rpsrc') || 'all';
@@ -300,11 +357,22 @@
           count: st.items.length,
           attr: 'data-rpv',
           tileHtml: i => st.tileHtml(i).replace('<button type="button" class="fkr-card"', `<button type="button" class="fkr-card" data-rpv="${i}"`),
+          onTiles: els => els.forEach(hydrateThumb),
           focusedIndex: () => {
             const f = st.engine && st.engine.focused();
             return f && f.hasAttribute('data-rpv') ? Number(f.getAttribute('data-rpv')) : -1;
           }
         });
+      } else {
+        const cards = [...grid.querySelectorAll('.fkr-card')];
+        if (typeof IntersectionObserver !== 'undefined') {
+          st.covIo = new IntersectionObserver(entries => entries.forEach(e => {
+            if (e.isIntersecting) { hydrateThumb(e.target); st.covIo && st.covIo.unobserve(e.target); }
+          }), { root: st.host.querySelector('.fkl'), rootMargin: '320px' });
+          cards.forEach(c => st.covIo.observe(c));
+        } else {
+          cards.forEach(hydrateThumb);
+        }
       }
     }
 
@@ -369,7 +437,14 @@
     const isFg = item.source === 'fitgirl';
     const inLib = st && matchLibraryTitle(item.title, getLibTitles());
     const shots = Array.isArray(item.screenshots) ? item.screenshots.map(safeHttps).filter(Boolean) : [];
-    const stageImg = shots[activeShot] || safeHttps(item.cover);
+    const stageRaw = shots[activeShot] || safeHttps(item.cover);
+    const stageImg = stageRaw ? (coverCache.get(stageRaw) || '') : '';
+    if (stageRaw && !coverCache.has(stageRaw)) {
+      requestLocalCover(stageRaw, () => { if (isLayerOpen() && layerMode === 'detail') paintDetailModal(); });
+    }
+    shots.slice(0, 6).forEach(s => {
+      if (!coverCache.has(s)) requestLocalCover(s, () => { if (isLayerOpen() && layerMode === 'detail') paintDetailModal(); });
+    });
     const extUrl = safeHttps(item.url);
     const facts = [];
     if (item.repackSize) facts.push(`Repack: ${item.repackSize}`);
@@ -382,7 +457,7 @@
       <div class="fkr-dialog" role="dialog" aria-modal="true" aria-label="${esc(item.title)}">
         <div class="fkr-dialog-media">
           <div class="fkr-dialog-stage">${stageImg ? `<img src="${esc(stageImg)}" alt="${esc(item.title)}">` : ico('download')}</div>
-          ${shots.length > 1 ? `<div class="fkr-dialog-shots">${shots.slice(0, 6).map((s, i) => `<button type="button" class="fkr-shot${i === activeShot ? ' is-sel' : ''}" data-rshot="${i}" data-fx data-fx-group="rp-detail" data-fx-id="rd-shot-${i}" data-fx-hints="ok:Ver captura;back:Fechar"><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+          ${shots.length > 1 ? `<div class="fkr-dialog-shots">${shots.slice(0, 6).map((s, i) => { const loc = coverCache.get(s) || ''; return `<button type="button" class="fkr-shot${i === activeShot ? ' is-sel' : ''}" data-rshot="${i}" data-fx data-fx-group="rp-detail" data-fx-id="rd-shot-${i}" data-fx-hints="ok:Ver captura;back:Fechar">${loc ? `<img src="${esc(loc)}" alt="" loading="lazy">` : ''}</button>`; }).join('')}</div>` : ''}
         </div>
         <div class="fkr-dialog-copy">
           <div class="fkr-dialog-pills">

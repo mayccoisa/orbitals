@@ -386,6 +386,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     repackFeed: o => call('fork:repack:feed', o || {}),
     repackLoadMore: o => call('fork:repack:loadMore', o || {}),
     repackDetail: o => call('fork:repack:detail', o || {}),
+    repackCover: url => call('fork:repack:cover', { url: String(url || '') }),
     repackGetConfig: () => call('fork:repack:getConfig'),
     repackSaveConfig: patch => call('fork:repack:saveConfig', patch || {}),
     repackTestQbt: o => call('fork:repack:testQbt', o || {}),

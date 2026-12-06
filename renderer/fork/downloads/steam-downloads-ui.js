@@ -40,6 +40,8 @@
   let busyMsg = '';
   let statusMsg = '';
   let lastStructureSig = '';
+  let draftSteamId = null;
+  let draftApiKey = '';
   let pollTimer = null;
   let listeners = new Set();
   let initialized = false;
@@ -170,6 +172,17 @@
     if (!hostEl) return;
     const sig = structureSig();
     if (sig === lastStructureSig && activeTab === 'queue' && patchProgressInPlace()) {
+      updateBannerDom();
+      return;
+    }
+    // Na aba Configurações (ou com input focado), o polling de 2s nunca pode recriar o DOM e apagar o que o usuário colou/digitou.
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    const typingInHost = !!(activeEl && hostEl.contains(activeEl) && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA'));
+    if (sig === lastStructureSig && (activeTab === 'config' || activeTab === 'notInstalled' || typingInHost)) {
+      updateBannerDom();
+      return;
+    }
+    if (typingInHost && activeTab === 'config') {
       updateBannerDom();
       return;
     }
@@ -442,12 +455,12 @@
 
         <label class="fkdl-field">
           <span>SteamID64 (preenchido automaticamente quando detectado)</span>
-          <input type="text" id="fkdlSteamId" value="${esc(cfg.steamId || '')}" placeholder="Ex.: 76561198000000000">
+          <input type="text" id="fkdlSteamId" value="${esc(draftSteamId != null ? draftSteamId : (cfg.steamId || ''))}" placeholder="Ex.: 76561198000000000">
         </label>
 
         <label class="fkdl-field">
           <span>Steam Web API Key · ${cfg.hasApiKey ? 'Configurada e criptografada' : 'Opcional para listar jogos não instalados'}</span>
-          <input type="password" id="fkdlApiKey" value="" placeholder="${cfg.hasApiKey ? 'Deixe vazio para manter a chave salva' : 'Cole sua Steam Web API Key'}">
+          <input type="password" id="fkdlApiKey" value="${esc(draftApiKey)}" placeholder="${cfg.hasApiKey ? 'Deixe vazio para manter a chave salva' : 'Cole sua Steam Web API Key'}">
         </label>
 
         <div class="fkdl-cfg-acts">
@@ -513,6 +526,10 @@
         if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
       });
     }
+    const steamIdInput = hostEl.querySelector('#fkdlSteamId');
+    if (steamIdInput) steamIdInput.addEventListener('input', e => { draftSteamId = e.target.value || ''; });
+    const apiKeyInput = hostEl.querySelector('#fkdlApiKey');
+    if (apiKeyInput) apiKeyInput.addEventListener('input', e => { draftApiKey = e.target.value || ''; });
 
     if (pageEngine && focusedId) {
       const target = hostEl.querySelector(`[data-fx-id="${CSS.escape(focusedId)}"]`);
@@ -570,17 +587,31 @@
     if (e.target.closest('[data-dl-save-cfg]')) {
       const a = api();
       if (!a || !a.steamDownloadsSetConfig) return;
-      const steamId = (hostEl.querySelector('#fkdlSteamId') || {}).value || '';
-      const apiKeyVal = (hostEl.querySelector('#fkdlApiKey') || {}).value || '';
-      const patch = { steamId };
+      const steamIdEl = hostEl.querySelector('#fkdlSteamId');
+      const apiKeyEl = hostEl.querySelector('#fkdlApiKey');
+      const steamId = steamIdEl ? steamIdEl.value : (draftSteamId != null ? draftSteamId : '');
+      const apiKeyVal = (apiKeyEl ? apiKeyEl.value : '') || draftApiKey || '';
+      const patch = { steamId: String(steamId || '').trim() };
       if (apiKeyVal.trim()) patch.apiKey = apiKeyVal.trim();
-      await a.steamDownloadsSetConfig(patch);
-      await refresh(true);
-      if (state.config && state.config.hasApiKey) {
-        await syncOwned(true);
-      } else {
-        statusMsg = 'Configurações salvas.';
-        renderPage();
+      busyMsg = 'Salvando configurações…';
+      statusMsg = '';
+      updateBannerDom();
+      try {
+        await a.steamDownloadsSetConfig(patch);
+        draftApiKey = '';
+        draftSteamId = null;
+        await refresh(true);
+        busyMsg = '';
+        if (state.config && state.config.hasApiKey) {
+          await syncOwned(true);
+        } else {
+          statusMsg = 'Configurações salvas. Cole sua Steam Web API Key para sincronizar os jogos não instalados.';
+          renderPage();
+        }
+      } catch (err) {
+        busyMsg = '';
+        statusMsg = 'Não foi possível salvar: ' + ((err && err.message) || err);
+        updateBannerDom();
       }
       return;
     }
@@ -588,6 +619,7 @@
     if (e.target.closest('[data-dl-clear-key]')) {
       const a = api();
       if (!a || !a.steamDownloadsSetConfig) return;
+      draftApiKey = '';
       await a.steamDownloadsSetConfig({ apiKey: '' });
       await refresh(true);
       statusMsg = 'API Key removida.';
@@ -604,6 +636,8 @@
     else activeTab = 'queue';
     statusMsg = '';
     busyMsg = '';
+    draftSteamId = null;
+    draftApiKey = '';
 
     hostEl.addEventListener('click', onPageClick);
     hostEl.addEventListener('error', onCoverError, true);

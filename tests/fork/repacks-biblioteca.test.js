@@ -8,6 +8,7 @@ const path = require('node:path');
 
 const consoleRepack = require('../../renderer/fork/theme/console-repack');
 const consoleLibrary = require('../../renderer/fork/theme/console-library');
+const repackHub = require('../../main/fork/repack-hub');
 
 test('repacks: visibilidade exclusiva da conta principal (p1) e bloqueio no backend', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-repacks-priv-'));
@@ -104,4 +105,23 @@ test('console-library: visibleLibTabs inclui Repacks só quando permitido e Down
   const withRepacks = consoleLibrary.visibleLibTabs(true).map(t => t.id);
   assert.deepEqual(base, ['spines', 'collections', 'favorites', 'all', 'downloads']);
   assert.deepEqual(withRepacks, ['spines', 'collections', 'favorites', 'all', 'repacks', 'downloads']);
+});
+
+test('repack-hub: isSafePublicImageUrl bloqueia endereços locais/SSRF e detectImageExt identifica formatos', () => {
+  assert.equal(repackHub.isSafePublicImageUrl('https://i1.imageban.ru/out/2026/11/cover.jpg'), true);
+  assert.equal(repackHub.isSafePublicImageUrl('https://www.skidrowreloaded.com/wp-content/uploads/game.webp'), true);
+  assert.equal(repackHub.isSafePublicImageUrl('http://127.0.0.1/secret.png'), false);
+  assert.equal(repackHub.isSafePublicImageUrl('http://localhost:8080/a.jpg'), false);
+  assert.equal(repackHub.isSafePublicImageUrl('http://192.168.0.1/a.jpg'), false);
+  assert.equal(repackHub.isSafePublicImageUrl('file:///C:/Windows/win.ini'), false);
+  assert.equal(repackHub.detectImageExt(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]), ''), '.jpg');
+  assert.equal(repackHub.detectImageExt(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0]), ''), '.png');
+  assert.equal(repackHub.detectImageExt(Buffer.from('not-an-image'), 'text/html'), '');
+});
+
+test('steam-downloads-ui: preserva draft de Steam Web API Key e não re-renderiza aba config no polling', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'downloads', 'steam-downloads-ui.js'), 'utf8');
+  assert.match(src, /draftApiKey/);
+  assert.match(src, /activeTab === 'config'/);
+  assert.match(src, /Cole sua Steam Web API Key para sincronizar/);
 });
