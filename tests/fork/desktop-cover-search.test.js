@@ -117,6 +117,36 @@ test('depois de aplicar, a página do jogo recebe a arte nova da biblioteca reli
   delete globalThis.boxshelf; delete globalThis.BS_FORK_BRIDGE;
 });
 
+test('jogo de emulador: Trocar capa vai ao arquivo do PC, sem busca na web (o Console só busca para jogo de PC)', async () => {
+  const fork = fakeFork();
+  let modal = 0, rescans = 0;
+  globalThis.FORK_MODAL = { open: () => { modal++; throw new Error('não devia abrir a busca'); } };
+  // art:choose responde só { ok: true }: o endereço novo vem da prateleira relida
+  globalThis.boxshelf = { fork, chooseArt: async () => ({ ok: true }) };
+  let front = null;
+  globalThis.BS_FORK_BRIDGE = { rescanLibrary: async () => { rescans++; front = 'bsfile://psp/Arena.png?v=7'; }, getShelves: () => [{ id: 'psp', games: [{ id: 'psp:Arena.iso', art: { front } }] }] };
+  const h = { st: { seq: 1, game: { id: 'psp:Arena.iso', kind: 'rom', title: 'Arena Portátil', art: {} }, ui: {} }, live: () => true, scheduleDraw: () => {}, drawPanel: () => {} };
+  const r = await S.open(h);
+  assert.equal(r, true);
+  assert.equal(modal, 0);
+  assert.equal(fork.calls.length, 0, 'imageSearch não roda para jogo de emulador');
+  assert.equal(h.st.game.art.front, 'bsfile://psp/Arena.png?v=7', 'a página mostra a capa nova sem reabrir');
+  assert.equal(rescans, 1);
+  assert.equal(S.webSearchFor({ kind: 'steam' }), true);
+  assert.equal(S.webSearchFor({ kind: 'rom' }), false);
+  delete globalThis.FORK_MODAL; delete globalThis.boxshelf; delete globalThis.BS_FORK_BRIDGE;
+});
+
+test('erro que vem do main passa pelo t() antes de ir para a tela', async () => {
+  globalThis.FORK_I18N = { t: k => 'EN:' + k };
+  const fork = fakeFork({ imageSearchChoose: async () => ({ ok: false, error: 'Não foi possível baixar esta imagem. Escolha outra.' }) });
+  const s = S.createSession({ fork, gameId: 'g1', term: 'x' });
+  await s.search();
+  assert.equal(await s.apply(), false);
+  assert.equal(s.state.error, 'EN:Não foi possível baixar esta imagem. Escolha outra.');
+  delete globalThis.FORK_I18N;
+});
+
 test('escolher arquivo do PC continua funcionando (ação secundária da modal)', async () => {
   let rescans = 0;
   globalThis.boxshelf = { chooseArt: async id => ({ ok: true, front: 'meu-' + id + '.png' }) };

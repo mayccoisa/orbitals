@@ -87,7 +87,7 @@
       state.busy = true; state.error = ''; changed();
       try {
         const r = await fork.imageSearchChoose(o.id);
-        if (!r || !r.ok) { state.error = (r && r.error) ? r.error : t('Não foi possível usar esta imagem. Escolha outra.'); return false; }
+        if (!r || !r.ok) { state.error = (r && r.error) ? t(String(r.error)) : t('Não foi possível usar esta imagem. Escolha outra.'); return false; }
         if (onApplied) await onApplied(r.kind || state.kind);
         return true;
       } catch (e) {
@@ -109,6 +109,10 @@
     const b = root.BS_FORK_BRIDGE;
     return b && b.rescanLibrary ? b.rescanLibrary().catch(e => console.warn('[fork:desktop-capa] reler biblioteca:', e && e.message)) : Promise.resolve();
   }
+
+  // A busca na web segue a mesma regra do Console (actionsFor em console-game-menu.js): só jogo de PC. Jogo de emulador
+  // troca a capa pelo arquivo do PC (art:choose), como antes.
+  const webSearchFor = g => !!g && g.kind === 'steam';
 
   // Depois do imageSearchChoose: o main salvou a imagem e deu endereço novo a ela (artBump). Como o Console, relê a
   // biblioteca de jogos e pega a arte do jogo na prateleira relida (boxshelf.library é a de manuais, não serve aqui).
@@ -190,7 +194,7 @@
     const fork = forkApi();
     const { st } = h;
     if (!root.FORK_MODAL || !st) return false;
-    if (!fork || !fork.imageSearch) return chooseFile(h); // sem a busca (build antigo): o seletor de arquivo de sempre
+    if (!fork || !fork.imageSearch || !webSearchFor(st.game)) return chooseFile(h); // sem a busca (build antigo) ou jogo de emulador: o seletor de arquivo de sempre
     ensureCss();
     const game = st.game;
     let back = null;
@@ -280,7 +284,7 @@
     return true;
   }
 
-  const out = { open, createSession, refreshArt, chooseFile, findGame, ORDER };
+  const out = { open, createSession, refreshArt, chooseFile, findGame, webSearchFor, ORDER };
   if (typeof module !== 'undefined' && module.exports) module.exports = out;
   else root.FORK_DESKTOP_COVER_SEARCH = out;
 })(typeof window !== 'undefined' ? window : globalThis);
