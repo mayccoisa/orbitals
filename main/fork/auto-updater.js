@@ -5,8 +5,11 @@
 // creates a mandatory safety backup of user data/files, and runs a detached atomic PowerShell
 // helper that swaps files after exit (with full rollback on failure) and relaunches Meu Hub.
 
-const fs = require('fs');
-const fsp = require('fs/promises');
+// [FORK] APP-INSTALADO-PLAN: o fs do Electron trata todo .asar como pasta, e o pacote em pasta traz resources\app.asar,
+// que aqui é só um arquivo a extrair e apagar (fs.rm na pasta de estágio dava EBUSY). O original-fs é o fs sem essa
+// camada; o atualizador nunca lê de dentro de um asar.
+const fs = process.versions.electron ? require('original-fs') : require('fs');
+const fsp = fs.promises;
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
@@ -40,6 +43,8 @@ const ALLOWED_GITHUB_HOSTS = [
 
 // Protected top-level directories never overwritten during an update
 const PROTECTED_TOP_DIRS = new Set(['data', 'node_modules', '.git', 'dist']);
+// [FORK] APP-INSTALADO-PLAN: as únicas pastas que o pacote em pasta (dist\win-unpacked) pode trazer
+const PASTA_DIRS = new Set(['resources', 'locales']);
 
 // User state files backed up before every update
 const USER_STATE_FILES = [
@@ -456,6 +461,9 @@ function createAutoUpdaterManager(opts = {}) {
     execPath = process.execPath,
     argv = process.argv,
     portableExe = process.env.PORTABLE_EXECUTABLE_FILE || '',
+    // [FORK] App instalado (docs/APP-INSTALADO-PLAN.md): 'source' (código), 'portable' (o .exe que se descompacta) ou
+    // 'pasta' (o build em pasta, instalado em %LOCALAPPDATA%\Programs). Cada um só aceita o próprio pacote.
+    installKind: installKindOpt = '',
     isGameRunning = () => false,
     flushConfig = () => {},
     quitApp = () => {},
@@ -467,6 +475,7 @@ function createAutoUpdaterManager(opts = {}) {
     spawnHelper = true,
     log = () => {}
   } = opts;
+  const installKind = !isPackaged ? 'source' : installKindOpt === 'pasta' ? 'pasta' : 'portable';
 
   const configFile = path.join(dataDir, 'updater-config.json');
   const updateRoot = path.join(dataDir, 'update-fork');
@@ -511,7 +520,7 @@ function createAutoUpdaterManager(opts = {}) {
     pct: 0,
     error: '',
     checkedAt: 0,
-    mode: isPackaged ? 'portable' : 'source'
+    mode: installKind
   };
 
   function withNotes(s) {
@@ -696,7 +705,7 @@ function createAutoUpdaterManager(opts = {}) {
     const siteOrigin = new URL(siteManifestUrl).origin;
     const sameOrigin = u => { try { return new URL(u).origin === siteOrigin; } catch { return false; } };
     const assets = [];
-    for (const k of ['windows', 'fonte']) {
+    for (const k of ['windows', 'fonte', 'pasta']) { // ('pasta': o app em pasta; o site ainda não publica, APP-INSTALADO-PLAN P3)
       const a = m[k];
       if (!a || typeof a.url !== 'string' || !sameOrigin(a.url) || typeof a.arquivo !== 'string' || !/^[0-9a-f]{64}$/i.test(String(a.sha256 || ''))) continue;
       assets.push({
@@ -732,9 +741,11 @@ function createAutoUpdaterManager(opts = {}) {
 
     const winRe = /^(?:OrbitalsGame|MeuHub|Boxshelf)-(.+)-windows\.zip$/i;
     const srcRe = /^(?:OrbitalsGame|MeuHub|Boxshelf)-(.+)-source\.zip$/i;
+    const pastaRe = /^OrbitalsGame-(.+)-windows-pasta\.zip$/i;
     // The packaged app runs from its asar: a source package unpacked next to the exe changes nothing and the same
-    // update would come back forever. So the portable app only takes the windows package.
-    const order = isPackaged ? [winRe] : [srcRe, winRe];
+    // update would come back forever. So the portable app only takes the windows package, and the folder app
+    // (APP-INSTALADO-PLAN) only its folder package: the portable exe dropped in its folder would bring back the slow start.
+    const order = installKind === 'pasta' ? [pastaRe] : isPackaged ? [winRe] : [srcRe, winRe];
 
     for (const rx of order) {
       for (const a of release.assets) {
@@ -750,7 +761,7 @@ function createAutoUpdaterManager(opts = {}) {
           id: a.id,
           name: a.name,
           size,
-          kind: isSourcePkg ? 'source' : 'windows',
+          kind: isSourcePkg ? 'source' : rx === pastaRe ? 'pasta' : 'windows',
           apiUrl: a.url || a.browser_download_url,
           browserUrl: a.browser_download_url || a.url,
           sha256: dig ? dig[1].toLowerCase() : '',
@@ -986,9 +997,18 @@ function createAutoUpdaterManager(opts = {}) {
       if (!dst.toLowerCase().startsWith(resolvedRoot.toLowerCase() + path.sep)) {
         throw new Error('Arquivo do pacote apontou para fora da pasta do Meu Hub.');
       }
+      // app em pasta: o exe do pacote vai para o lugar do exe que está rodando (a pasta do app é a raiz). Só entram
+      // arquivos da raiz e as pastas do build (resources, locales): BIOS\, tools\ e afins ao lado do exe são do usuário
+      if (assetKind === 'pasta' && parts.length > 1 && !PASTA_DIRS.has(parts[0].toLowerCase())) {
+        throw new Error(t('Arquivo inválido no pacote: {arquivo}', { arquivo: rel }));
+      }
+      if (assetKind === 'pasta' && parts.length === 1 && dst.toLowerCase() === path.resolve(execPath).toLowerCase()) foundExe = true;
       pairs.push([src, dst]);
     }
 
+    if (assetKind === 'pasta' && !foundExe) {
+      throw new Error(t('O pacote Windows não contém o executável principal.'));
+    }
     if (assetKind === 'windows' && isPackaged && !foundExe) {
       throw new Error(t('O pacote Windows não contém o executável principal.'));
     }

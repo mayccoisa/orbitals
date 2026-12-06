@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "windowed": "electron . --windowed",
-    "dist": "electron-builder --win portable",
+    "dist": "electron-builder --win portable dir",
     "dist:linux": "electron-builder --linux AppImage --publish never",
     "release:pack": "node scripts/fork-release.js pack",
     "release:publish": "node scripts/fork-release.js publish"

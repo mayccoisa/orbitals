@@ -1315,6 +1315,15 @@ function registerIpc() {
   handle('fork:updater:consumeResult', () => updater.consumeLastUpdateResult());
   handle('fork:updater:changelog', () => updater.getChangelog());
 
+  // [FORK] atalhos do app (docs/APP-INSTALADO-PLAN.md): sem argumento da tela, o alvo é sempre o exe do próprio app
+  const shortcutEnv = () => ({ isPackaged: !!(deps && deps.app && deps.app.isPackaged), desktopDir: deps && deps.app ? deps.app.getPath('desktop') : '' });
+  handle('fork:shortcuts:state', () => require('./desktop-shortcut').shortcutsState(shortcutEnv()));
+  handle('fork:shortcuts:create', () => require('./desktop-shortcut').createShortcuts({
+    ...shortcutEnv(),
+    writeShortcutLink: deps && deps.shell && deps.shell.writeShortcutLink ? (p, op, o) => deps.shell.writeShortcutLink(p, op, o) : null,
+    log: logf
+  }));
+
   // in-game Guide
   const { homemenu, padwatch } = deps;
   async function enrichMediaArtwork(media) {
@@ -2118,6 +2127,7 @@ function init(d) {
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
     currentVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0',
     isPackaged: !!d.app.isPackaged,
+    installKind: process.platform === 'win32' && d.app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE ? 'pasta' : '', // [FORK] APP-INSTALADO-PLAN
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     flushConfig: () => { if (d.flushConfig) d.flushConfig(); },
     quitApp: () => { if (d.app && typeof d.app.quit === 'function') d.app.quit(); },
@@ -2374,11 +2384,13 @@ function startup(globalShortcut) {
       return deviceIdentity.ensureKind().catch(e => logf('device kind failed:', e.message));
     });
   }
-  if (deps && deps.app && deps.shell && deps.shell.writeShortcutLink) {
+  // (APP-INSTALADO-PLAN) só o portátil ganha o atalho sozinho na primeira abertura; o app em pasta usa o botão Criar
+  // atalhos (rodar o exe de dentro do dist\ deixaria um atalho apontando para o build)
+  if (deps && deps.app && deps.shell && deps.shell.writeShortcutLink && process.env.PORTABLE_EXECUTABLE_FILE) {
     runStage3('desktop-shortcut', () => {
       const { ensureDesktopShortcut } = require('./desktop-shortcut');
       return ensureDesktopShortcut({
-        dataDir,
+        dataDir: deps.app.getPath('userData'), // (APP-INSTALADO-PLAN: "dataDir is not defined" aqui desde a 1.21)
         desktopDir: typeof deps.app.getPath === 'function' ? deps.app.getPath('desktop') : '',
         isPackaged: !!deps.app.isPackaged,
         writeShortcutLink: (p, op, opts) => deps.shell.writeShortcutLink(p, op, opts),

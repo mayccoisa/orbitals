@@ -403,6 +403,8 @@ contextBridge.exposeInMainWorld('boxshelf', {
     updaterInstall: () => call('fork:updater:install'),
     updaterCancel: () => call('fork:updater:cancel'),
     updaterSaveConfig: patch => call('fork:updater:saveConfig', patch || {}),
+    shortcutsState: () => call('fork:shortcuts:state'), // [FORK] atalhos do app (APP-INSTALADO-PLAN)
+    shortcutsCreate: () => call('fork:shortcuts:create'),
     updaterConsumeResult: () => call('fork:updater:consumeResult'),
     updaterChangelog: () => call('fork:updater:changelog'),
     onUpdaterState: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:updaterState', h); return () => ipcRenderer.removeListener('fork:updaterState', h); },
