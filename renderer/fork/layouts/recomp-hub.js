@@ -220,9 +220,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
     return `
       <aside class="rc-side">
-        <div class="rc-brand">
-          ${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}
-          ${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Orbitals Game v${esc(curVer)} · clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}
+        <div class="rc-brand" data-me>
+          ${window.FORK_DESKTOP_PROFILE ? window.FORK_DESKTOP_PROFILE.topHtml(state.tab === 'profile') : `<button type="button" class="rc-me" data-nav="profile"><span class="rc-me-t"><span class="rc-me-n">Perfil</span></span></button>`}
           ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('rc-notif-bell fk-notif-btn', false) : ''}
         </div>
         <nav class="rc-nav">
@@ -254,6 +253,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <span>Configurações</span>
           </button>
+          <div class="rc-side-ver">${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Orbitals Game v${esc(curVer)} · clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}</div>
         </div>
       </aside>
     `;
@@ -959,6 +959,16 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
 
   let desktopSettingsLoad = null;
+  let desktopProfileLoad = null; // [FORK] página Perfil: carrega a primeira vez que o menu precisa do perfil
+  function ensureDesktopProfile() {
+    return desktopProfileLoad || (desktopProfileLoad = new Promise((ok, no) => {
+      const n = document.createElement('script');
+      n.src = 'fork/desktop/desktop-profile.js';
+      n.onload = () => window.FORK_DESKTOP_PROFILE.ready(render).then(ok, no);
+      n.onerror = () => { desktopProfileLoad = null; no(new Error('perfil')); };
+      document.head.appendChild(n);
+    }));
+  }
   function ensureDesktopSettingsLoaded() {
     if (window.FORK_DESKTOP_SETTINGS) return Promise.resolve();
     if (desktopSettingsLoad) return desktopSettingsLoad;
@@ -979,6 +989,12 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (!mainEl || !ctx) return;
     if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.unmount();
     if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
+    if (window.FORK_DESKTOP_PROFILE) window.FORK_DESKTOP_PROFILE.unmount();
+    if (tabName === 'profile') {
+      mainEl.innerHTML = '';
+      ensureDesktopProfile().then(p => { if (state.tab === 'profile' && mainEl.isConnected) p.mount(mainEl, ctx, render); }).catch(() => {});
+      return;
+    }
     if (tabName === 'settings') {
       mainEl.innerHTML = '<div style="padding:32px;color:#94a3b8;font-size:14px">Carregando Configurações…</div>';
       ensureDesktopSettingsLoaded().then(() => {
@@ -1257,6 +1273,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     });
 
     renderMain();
+    if (!desktopProfileLoad) setTimeout(() => ensureDesktopProfile().catch(() => {}), 1200);
     if (!newsCache.loaded && !newsCache.loading) ensureNews(false);
   }
 

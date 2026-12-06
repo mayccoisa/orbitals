@@ -121,9 +121,10 @@
   let st = null;
   let avModal = null;
 
-  async function persistProfile(patch) {
-    if (!st || !patch) return;
-    const cfg = st.ctx && st.ctx.getConfig ? st.ctx.getConfig() : null;
+  async function persistProfile(patch, ctxArg) {
+    if (!patch) return;
+    const pctx = ctxArg || (st && st.ctx);
+    const cfg = pctx && pctx.getConfig ? pctx.getConfig() : null;
     if (cfg) {
       cfg.ui = cfg.ui || {};
       if (patch.profileAvatar != null) cfg.ui.profileAvatar = patch.profileAvatar;
@@ -413,10 +414,9 @@
     return true;
   }
 
-  function renderProfile(data) {
-    if (!st || !st.host) return;
-    st.lastData = data || {};
-    const { ctx, shell, idx } = st;
+  // [FORK] Modelo do perfil: os números saem daqui para o Console e para a página Perfil do Desktop.
+  function profileModel(data, ctx, idx) {
+    data = data || {};
     const summary = data.summary || (ctx.getSummary && ctx.getSummary()) || {};
     const rich = data.rich || null;
     const cfg = (ctx.getConfig && ctx.getConfig()) || {};
@@ -468,6 +468,14 @@
     const weekTotal = timeline.reduce((sum, b) => sum + (b.totalSec || 0), 0);
     const recentCap = caps.items && caps.items[0];
     const recentAchGame = ach.items && ach.items[0];
+    return { summary, rich, cfg, favCount, ach, achSum, achTiers, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vault, vaultCount, vaultSnaps, curYear, findEntry, yearTopRaw, topStats, recentSessions, leadGame, heroBg, rank, displayName, avatarSrc, favPlat, favPlatShelf, favPlatName, favPlatLogo, favGameRaw, favGameRef, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame };
+  }
+
+  function renderProfile(data) {
+    if (!st || !st.host) return;
+    st.lastData = data || {};
+    const { ctx, shell, idx } = st;
+    const { summary, rich, cfg, favCount, ach, achSum, achTiers, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vault, vaultCount, vaultSnaps, curYear, findEntry, yearTopRaw, topStats, recentSessions, leadGame, heroBg, rank, displayName, avatarSrc, favPlat, favPlatShelf, favPlatName, favPlatLogo, favGameRaw, favGameRef, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame } = profileModel(data, ctx, idx);
 
     const barsHtml = timeline.length
       ? `<div class="fkp-bars" aria-hidden="true">${timeline.slice(-7).map(b => {
@@ -712,7 +720,7 @@
     return true;
   }
 
-  const api = { mount, unmount, handleAction, computeRank, avatarList, resolveAvatar, resolveDisplayName, DEFAULT_AVATAR, AVATAR_COUNT, isMounted: () => !!st };
+  const api = { mount, unmount, handleAction, computeRank, profileModel, indexEntries, persistProfile, fmtDuration, fmtWhen, fmtSessionStamp, realArtOf, coverOf, tierTrophy, avatarList, resolveAvatar, resolveDisplayName, DEFAULT_AVATAR, AVATAR_COUNT, isMounted: () => !!st };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_PROFILE = api;
 })(typeof window !== 'undefined' ? window : globalThis);

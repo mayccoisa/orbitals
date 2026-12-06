@@ -288,6 +288,21 @@ body:not(.fkc-console-theme) .fk-back:active { transform: scale(0.96); }
 .rc-shell .rc-pin-item:focus-visible { background: var(--rcd-ink); color: var(--rcd-on-ink); }
 .rc-shell .rc-side-foot { border-top: 1px solid var(--rcd-line); }
 .rc-shell .rc-notif-bell { color: var(--rcd-ink2); box-shadow: none; }
+/* Topo do menu: perfil + sino; marca e versão no rodapé */
+.rc-shell .rc-brand[data-me] { padding: 2px 0 10px; gap: 6px; }
+.rc-shell .rc-me { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 8px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--rcd-ink); font: inherit; text-align: start; cursor: pointer; transition-property: background-color, color; transition-duration: 0.14s; }
+.rc-shell .rc-me:hover { background: var(--rcd-hov); }
+.rc-shell .rc-me.active, .rc-shell .rc-me:focus-visible, .rc-shell .rc-me.fk-pad-focus { background: var(--rcd-ink); color: var(--rcd-on-ink); outline: 0; }
+.rc-shell .rc-me-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; background: var(--rcd-card2); }
+.rc-shell .rc-me-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.rc-shell .rc-me-n { font-size: var(--rcd-fs-body); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-shell .rc-me-l { font-size: 12px; font-weight: 400; color: var(--rcd-ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-shell .rc-me.active .rc-me-l, .rc-shell .rc-me:focus-visible .rc-me-l { color: rgba(20, 21, 26, 0.65); }
+.rc-shell .rc-side-ver { display: flex; align-items: center; gap: 6px; padding: 8px 10px 0; color: var(--rcd-ink2); font-size: 12px; font-weight: 500; }
+.rc-shell .rc-side-ver .orbitals-brand { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--rcd-ink2); }
+.rc-shell .rc-side-ver .orbitals-brand-symbol { width: 16px; height: 16px; }
+.rc-shell .rc-side-ver .orbitals-brand-name { font-size: 12px; gap: 0; }
+.rc-shell .rc-side-ver .orbitals-brand-game { display: none; }
 .rc-shell .rc-main { background: var(--rcd-bg); }
 
 /* ===== Fatia 2 · Início ===== */
