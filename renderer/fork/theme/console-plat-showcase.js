@@ -3,6 +3,7 @@
 // Carregada sob demanda quando o usuário alterna de Grade para Vitrine (atalho X ou botão no topo).
 // Usa exclusivamente as plataformas já existentes na Biblioteca e nunca inicia jogo direto (regra D11).
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m)); // [FORK] idioma: util/i18n.js (sem ele, pt com parâmetros)
   const esc = s => (root.FORK_ESC
     ? root.FORK_ESC(s)
     : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -30,22 +31,22 @@
   }
 
   function formatRelativeSession(ms, nowMs) {
-    const t = Number(ms) || 0;
-    if (!t) return 'Nenhuma sessão';
+    const ts = Number(ms) || 0;
+    if (!ts) return t('Nenhuma sessão');
     const now = Number(nowMs) || Date.now();
-    const diff = Math.max(0, now - t);
+    const diff = Math.max(0, now - ts);
     const min = Math.floor(diff / 60000);
-    if (min < 2) return 'Agora há pouco';
-    if (min < 60) return `Há ${min} min`;
+    if (min < 2) return t('Agora há pouco');
+    if (min < 60) return t('Há {n} min', { n: min });
     const hours = Math.floor(min / 60);
-    if (hours < 24) return `Há ${hours} h`;
+    if (hours < 24) return t('Há {n} h', { n: hours });
     const days = Math.floor(hours / 24);
-    if (days === 1) return 'Ontem';
-    if (days < 30) return `Há ${days} dias`;
+    if (days === 1) return t('Ontem');
+    if (days < 30) return t('Há {n} dias', { n: days });
     try {
-      return new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      return new Date(ts).toLocaleDateString(root.FORK_I18N && root.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
     } catch (_) {
-      return `Há ${days} dias`;
+      return t('Há {n} dias', { n: days });
     }
   }
 
@@ -93,7 +94,7 @@
 
     const totalHoursLabel = fmt(totalSec) || '0 h';
     const lastWhen = formatRelativeSession(lastMs, nowMs);
-    const lastSessionLabel = lastGame ? `${lastWhen} · ${lastGame.title}` : 'Nenhuma sessão ainda';
+    const lastSessionLabel = lastGame ? `${lastWhen} · ${lastGame.title}` : t('Nenhuma sessão ainda');
 
     return {
       totalGames: games.length,
@@ -138,12 +139,12 @@
     const isLocalEmpty = p.id === 'local' && sum.totalGames === 0;
 
     const gamesSub = sum.installedCount !== sum.totalGames
-      ? `${sum.installedCount} instalados de ${sum.totalGames}`
-      : (sum.playedCount ? `${sum.playedCount} ${sum.playedCount === 1 ? 'jogado' : 'jogados'}` : 'Nenhum jogado ainda');
+      ? t('{a} instalados de {b}', { a: sum.installedCount, b: sum.totalGames })
+      : (sum.playedCount ? t({ one: '1 jogado', other: '{n} jogados' }, { n: sum.playedCount }) : t('Nenhum jogado ainda'));
 
-    const hoursSub = s30Label ? `${s30Label} nos últimos 30 dias` : (sum.totalSec ? 'Total acumulado' : 'Sem tempo registrado');
+    const hoursSub = s30Label ? t('{s} nos últimos 30 dias', { s: s30Label }) : (sum.totalSec ? t('Total acumulado') : t('Sem tempo registrado'));
 
-    const recentTitle = sum.hasRecentPlayed ? 'Últimos jogos nesta plataforma' : 'Jogos nesta plataforma';
+    const recentTitle = sum.hasRecentPlayed ? t('Últimos jogos nesta plataforma') : t('Jogos nesta plataforma');
     const recentHtml = sum.recentGames.length
       ? `<div class="fkps-recent-row" role="list" aria-label="${esc(recentTitle)}">${sum.recentGames.map((g, i) => {
         const cov = coverOf ? coverOf(g) : '';
@@ -152,13 +153,13 @@
         const gStat = stats && stats[g.id];
         const gHours = fmtHours(gStat && gStat.totalSec);
         const gLast = gStat && gStat.lastMs ? formatRelativeSession(gStat.lastMs) : '';
-        const subLine = gLast || gHours || 'Não jogado';
+        const subLine = gLast || gHours || t('Não jogado');
         const fallbackInner = root.FORK_DEFAULT_COVERS
           ? root.FORK_DEFAULT_COVERS.html(g.title)
           : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
         return `<button type="button" class="fkps-game" role="listitem" data-ps-gi="${i}" data-ps-plat="${esc(p.id)}"
           data-fx data-fx-group="content" data-fx-id="ps-game-${esc(g.id)}"
-          data-fx-hints="ok:Ver detalhes;x:Ver em grade;ltrt:Aba;back:Ir para a barra"
+          data-fx-hints="ok:${t('Ver detalhes')};x:${t('Ver em grade')};ltrt:${t('Aba')};back:${t('Ir para a barra')}"
           aria-label="${esc(g.title)}, ${esc(subLine)}">
           <span class="fkps-game-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
           <span class="fkps-game-title">${esc(g.title)}</span>
@@ -166,8 +167,8 @@
         </button>`;
       }).join('')}</div>`
       : isLocalEmpty
-        ? `<div class="fkps-empty-box"><p class="fkps-empty-txt">Escolha as pastas onde ficam seus jogos de PC para o Orbitals encontrar automaticamente.</p><button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="ps-local-add" data-fx-hints="ok:Adicionar pasta;back:Ir para a barra">Adicionar pasta</button></div>`
-        : `<p class="fkps-empty-txt">Nenhum jogo nesta plataforma ainda.</p>`;
+        ? `<div class="fkps-empty-box"><p class="fkps-empty-txt">${t('Escolha as pastas onde ficam seus jogos de PC para o Orbitals encontrar automaticamente.')}</p><button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="ps-local-add" data-fx-hints="ok:${t('Adicionar pasta')};back:${t('Ir para a barra')}">${t('Adicionar pasta')}</button></div>`
+        : `<p class="fkps-empty-txt">${t('Nenhum jogo nesta plataforma ainda.')}</p>`;
 
     return {
       sum,
@@ -176,30 +177,30 @@
         <div class="fkps-info">
           <div class="fkps-identity">
             <h1 class="fkps-title">${esc(title)}</h1>
-            <button type="button" class="fkc-btn fkps-open-btn" data-plat-open="${esc(p.id)}" data-fx data-fx-group="content" data-fx-id="ps-open-${esc(p.id)}" data-fx-hints="ok:Abrir plataforma;x:Ver em grade;ltrt:Aba;back:Ir para a barra${y3d || ''}">Abrir biblioteca</button>
+            <button type="button" class="fkc-btn fkps-open-btn" data-plat-open="${esc(p.id)}" data-fx data-fx-group="content" data-fx-id="ps-open-${esc(p.id)}" data-fx-hints="ok:${t('Abrir plataforma')};x:${t('Ver em grade')};ltrt:${t('Aba')};back:${t('Ir para a barra')}${y3d || ''}">${t('Abrir biblioteca')}</button>
           </div>
-          <div class="fkps-stats" aria-label="Resumo da plataforma">
+          <div class="fkps-stats" aria-label="${t('Resumo da plataforma')}">
             <div class="fkps-stat">
-              <span class="fkps-stat-k">${ico ? ico('game') : ''}Total de jogos</span>
-              <span class="fkps-stat-v">${sum.totalGames} ${sum.totalGames === 1 ? 'jogo' : 'jogos'}</span>
+              <span class="fkps-stat-k">${ico ? ico('game') : ''}${t('Total de jogos')}</span>
+              <span class="fkps-stat-v">${t({ one: '1 jogo', other: '{n} jogos' }, { n: sum.totalGames })}</span>
               <span class="fkps-stat-s">${esc(gamesSub)}</span>
             </div>
             <div class="fkps-stat">
-              <span class="fkps-stat-k">${ico ? ico('clock') : ''}Horas na plataforma</span>
+              <span class="fkps-stat-k">${ico ? ico('clock') : ''}${t('Horas na plataforma')}</span>
               <span class="fkps-stat-v">${esc(sum.totalHoursLabel)}</span>
               <span class="fkps-stat-s">${esc(hoursSub)}</span>
             </div>
             <div class="fkps-stat fkps-stat-wide">
-              <span class="fkps-stat-k">${ico ? ico('trophy') : ''}Última sessão</span>
-              <span class="fkps-stat-v">${esc(sum.lastGame ? sum.lastGame.title : 'Nenhuma sessão')}</span>
-              <span class="fkps-stat-s">${esc(sum.lastGame ? sum.lastWhen : 'Jogue algo para registrar')}</span>
+              <span class="fkps-stat-k">${ico ? ico('trophy') : ''}${t('Última sessão')}</span>
+              <span class="fkps-stat-v">${esc(sum.lastGame ? sum.lastGame.title : t('Nenhuma sessão'))}</span>
+              <span class="fkps-stat-s">${esc(sum.lastGame ? sum.lastWhen : t('Jogue algo para registrar'))}</span>
             </div>
           </div>
         </div>
         <section class="fkps-recent" aria-label="${esc(recentTitle)}">
           <div class="fkps-recent-head">
             <h2 class="fkps-recent-title">${esc(recentTitle)}</h2>
-            ${sum.totalGames > sum.recentGames.length ? `<span class="fkps-recent-hint">Mostrando ${sum.recentGames.length} de ${sum.totalGames} · Aperte A na plataforma para ver todos</span>` : ''}
+            ${sum.totalGames > sum.recentGames.length ? `<span class="fkps-recent-hint">${t('Mostrando {a} de {b} · Aperte A na plataforma para ver todos', { a: sum.recentGames.length, b: sum.totalGames })}</span>` : ''}
           </div>
           ${recentHtml}
         </section>`
@@ -224,12 +225,12 @@
       const isAct = p.id === activePlat.id;
       return `<button type="button" class="fkps-card${isAct ? ' is-active' : ''}" role="listitem" data-plat="${esc(p.id)}"
         data-fx data-fx-group="content" data-fx-id="spine-${esc(p.id)}"${isAct ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir;x:Ver em grade;ltrt:Aba;back:Ir para a barra${opts.y3d || ''}"
+        data-fx-hints="ok:${t('Abrir')};x:${t('Ver em grade')};ltrt:${t('Aba')};back:${t('Ir para a barra')}${opts.y3d || ''}"
         aria-label="${esc(opts.nameOf ? opts.nameOf(p) : p.name)}, ${esc(sc.txt)}">
         <span class="fkl-plat-cover fkps-card-cover" style="background:${esc(bg)}">
           ${opts.platCardVisual ? opts.platCardVisual(p, m) : ''}
           <span class="fkl-plat-count">${opts.ico ? opts.ico('game') : ''}${sc.c.installed}</span>
-          <span class="fkps-open-bar" aria-hidden="true">Abrir</span>
+          <span class="fkps-open-bar" aria-hidden="true">${t('Abrir')}</span>
         </span>
       </button>`;
     }).join('');
