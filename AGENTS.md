@@ -75,7 +75,9 @@ Depois de terminar uma mudança, rode (ou siga manualmente o checklist de):
    `app.getPath()`, `process.env.APPDATA` ou configuração do usuário.
 5. **Nunca** `catch {}` vazio em código novo: no mínimo `log('[fork:modulo] ...', e.message)`.
 6. Operação destrutiva sem backup bem-sucedido **aborta**, não continua.
-7. Não traduza nem reescreva textos/lógica do upstream; crie o seu no `fork/`.
+7. Não reescreva textos nem lógica do upstream; crie o seu no `fork/`. Exceção decidida pelo dono em
+   06/12/2026: texto visível do upstream pode ser envolvido no `t()` do idioma (só isso, sem mudar a frase
+   nem a lógica), com a chave no dicionário `en`.
 8. Rode os testes e relate o resultado real (passou/falhou, com a saída).
 9. **Input do controle pertence só à camada do topo.** Toda modal/overlay é um `.fk-modal-backdrop` no `<body>` (use `FORK_MODAL.open`),
    fecha por `_fkClose`, arma na soltura dos botões e fecha todas as camadas antes de chamar o
