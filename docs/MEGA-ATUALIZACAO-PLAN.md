@@ -110,6 +110,7 @@ Cada pedido entra aqui na hora em que é feito, com a prova de que funciona no a
 | 05/12 | Página do jogo no Desktop: tempo jogado abaixo do trailer, editora à direita | Conferência no app | Falta no app |
 
 | 06/12 | Busca de capa, ícone e fundo na web também no Modo Desktop (hoje só no Console) | Teste do menu do Desktop e print do app aplicando capa | Em andamento |
+| 06/12 | Desktop abre sempre a página nova do jogo, nunca a tela antiga de detalhes | Teste da ponte e prints do app por 6 entradas ou mais | Em andamento |
 | 06/12 | PR #1 (console UX) entra nesta versão | Suíte depois da mescla `c96ef16` e conferência no app | Mesclada, falta no app |
 | 06/12 | Traduzir também o texto do upstream (barra das Configurações completas, avisos do main) pelo `t()` | Régua de chaves (`tests/fork/i18n.test.js`) e conferência no app em inglês | Em andamento |
 
