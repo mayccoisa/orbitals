@@ -1504,12 +1504,12 @@ window.FORK_HUB = (() => {
     if (!window.FORK_MODAL) return setTheme('padrao');
     const back = window.FORK_MODAL.open({
       className: 'fk-mode-confirm',
-      ariaLabel: 'Ir para o Modo Desktop?',
-      html: `<div class="fk-mc"><h2>Ir para o Modo Desktop?</h2>
-        <p>O Orbitals sai da tela cheia e abre numa janela, com a Área de Trabalho e a barra de tarefas do Windows, para usar com mouse e teclado.</p>
-        <p>Para voltar, abra o Guia e escolha Modo Console.</p>
-        <div class="fk-mc-actions"><button type="button" class="fk-btn" data-mc="stay">Ficar no Console</button>
-        <button type="button" class="fk-btn primary" data-mc="go">Ir para o Desktop</button></div></div>`
+      ariaLabel: t('Ir para o Modo Desktop?'),
+      html: `<div class="fk-mc"><h2>${t('Ir para o Modo Desktop?')}</h2>
+        <p>${t('O Orbitals sai da tela cheia e abre numa janela, com a Área de Trabalho e a barra de tarefas do Windows, para usar com mouse e teclado.')}</p>
+        <p>${t('Para voltar, abra o Guia e escolha Modo Console.')}</p>
+        <div class="fk-mc-actions"><button type="button" class="fk-btn" data-mc="stay">${t('Ficar no Console')}</button>
+        <button type="button" class="fk-btn primary" data-mc="go">${t('Ir para o Desktop')}</button></div></div>`
     });
     back.querySelector('[data-mc="stay"]').addEventListener('click', () => back._fkClose());
     back.querySelector('[data-mc="go"]').addEventListener('click', () => { back._fkClose(); setTheme('padrao'); });

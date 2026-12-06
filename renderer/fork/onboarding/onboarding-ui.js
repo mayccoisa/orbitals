@@ -195,7 +195,7 @@ window.FORK_ONBOARDING = (() => {
         <p class="lead">${t('Cada conta tem suas horas, capturas, saves e favoritos. Os jogos são de todos. Se só você joga, é só continuar.')}</p>
         <ul class="fko-acc">${list.accounts.map(a => `<li><img src="${esc(a.avatar)}" alt=""><span>${esc(a.name)}</span><span class="tag">${a.id === list.active ? t('Você') : ''}</span></li>`).join('')}</ul>
         ${list.accounts.length < 8 ? `<label class="fko-label" for="fkoAcc">${t('Nome de outra pessoa')}</label>
-        <div class="fko-row"><input id="fkoAcc" class="fko-input" maxlength="32" autocomplete="off" placeholder="Por exemplo, Mariana" ${fx('onb-form', 'onb-acc-name')}>
+        <div class="fko-row"><input id="fkoAcc" class="fko-input" maxlength="32" autocomplete="off" placeholder="${t('Por exemplo, Mariana')}" ${fx('onb-form', 'onb-acc-name')}>
           <button type="button" class="fko-btn" data-onb="add" ${fx('onb-form', 'onb-acc-add', t('ok:Adicionar conta'))}>${ICON.plus}${t('Adicionar')}</button></div>` : `<p class="lead">${t('Chegou ao máximo de 8 contas.')}</p>`}
         <p class="lead" style="margin-top:16px;font-size:14px">${t('O avatar de cada um dá para trocar depois, no perfil da conta.')}</p>
         <p class="fko-msg" role="status"></p>`,
@@ -611,7 +611,7 @@ window.FORK_ONBOARDING = (() => {
   async function addAccount() {
     const input = $('#fkoAcc');
     const name = (input && input.value || '').trim();
-    if (!name) throw new Error('Digite o nome da pessoa.');
+    if (!name) throw new Error(t('Digite o nome da pessoa.'));
     await api().profilesAdd({ name });
     await show('accounts');
   }

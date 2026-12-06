@@ -129,4 +129,6 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   'Baixar {nome}': 'Download {nome}',
   'Música · Tocando agora': 'Music · Now playing',
   'ok:Cancelar': 'ok:Cancel',
+  'Por exemplo, Mariana': 'For example, Mariana',
+  'Digite o nome da pessoa.': 'Type the person\'s name.',
 });

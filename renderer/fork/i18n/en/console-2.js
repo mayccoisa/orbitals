@@ -309,4 +309,9 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "{console} adicionado. Escolha o emulador e, em seguida, a pasta de jogos.": "{console} added. Pick the emulator, then the games folder.",
   "{h} jogadas": "{h} played",
   "TODA A BIBLIOTECA": "ENTIRE LIBRARY",
+  "Ir para o Modo Desktop?": "Go to Desktop Mode?",
+  "O Orbitals sai da tela cheia e abre numa janela, com a Área de Trabalho e a barra de tarefas do Windows, para usar com mouse e teclado.": "Orbitals leaves full screen and opens in a window, with the Windows desktop and taskbar, for mouse and keyboard.",
+  "Para voltar, abra o Guia e escolha Modo Console.": "To come back, open the Guide and pick Console Mode.",
+  "Ficar no Console": "Stay in Console",
+  "Ir para o Desktop": "Go to Desktop",
 });
