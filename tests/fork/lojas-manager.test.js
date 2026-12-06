@@ -35,7 +35,7 @@ function boot({ withRules = true, profile = { id: 'p1', name: 'A' } } = {}) {
     document: {
       body: { children: [], classList: { contains: () => false, add() {}, remove() {}, toggle() {} }, appendChild(e) { return e; }, contains: () => false },
       createElement: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, addEventListener() {} }),
-      getElementById: id => (id === 'forkHub' ? hubEl : null), querySelectorAll: () => [], addEventListener() {}
+      getElementById: id => (id === 'forkHub' ? hubEl : null), querySelector: () => null, querySelectorAll: () => [], addEventListener() {}
     },
     boxshelf: { fork: {
       activitySummary: async () => ({}), activityByPlatform: async () => ({}), activityAllGames: async () => ({}), platformMetaGet: async () => ({}),

@@ -314,6 +314,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Para voltar, abra o Guia e escolha Modo Console.": "To come back, open the Guide and pick Console Mode.",
   "Ficar no Console": "Stay in Console",
   "Ir para o Desktop": "Go to Desktop",
+  "Não deu para abrir o Console": "Couldn't open Console Mode",
+  "Uma parte do Modo Console não carregou. Tente de novo ou siga no Modo Desktop.": "Part of Console Mode didn't load. Try again or carry on in Desktop Mode.",
   // PR #1 (console UX): sugestões de Coleções em modal, visão Vitrine, chave da Steam preservada
   "Salvando configurações…": "Saving settings…",
   "Configurações salvas. Cole sua Steam Web API Key para sincronizar os jogos não instalados.": "Settings saved. Paste your Steam Web API Key to sync the games that are not installed.",

@@ -111,6 +111,9 @@ Observações:
 - Antes de chamar qualquer coisa do upstream pela ponte (`launchGame`, `openDetails`,
   `openSettings`, `openGuide`, `focusShelfGame`, trocar para `shelf3d`): **`FORK_MODAL.closeAll()`**
   e depois `closeVisualOnly()`. Depois disso `FORK_HUB.isOpen()` tem que ser `false`.
+  Exceção decidida pelo dono (TELAS-ANTIGAS-PLAN, 06/12/2026): abrir jogo usa `closeHubForLaunch()`. O hub fica na
+  tela até `#app.launching` e só então fecha. Enquanto espera, `isOpen()` segue `true` e `key()/pad()` engolem o input
+  (blindagem), nunca agem. A escolha de build visível (`.buildpick.on`) sempre leva o input (`isOpen()` → `false`).
 - Enquanto um painel do upstream estiver aberto (Settings, Details, Quick Menu, Find, museu,
   `mode !== 'browse'` no `app.js`), o fork **não** intercepta input: `FORK_HUB.isOpen()` retorna
   `false` ou `key()/pad()` retornam sem agir.
