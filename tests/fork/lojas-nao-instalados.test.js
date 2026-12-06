@@ -86,3 +86,24 @@ test('selo Novo: primeira varredura não marca ninguém; depois, novo por 14 dia
   assert.strictEqual(R.recordSeen(st2, ['c'], t0 + 6 * DIA), st2, 'sem id novo devolve o mesmo objeto (nada a gravar)');
   assert.strictEqual(R.countNew(st, ['a', 'c'], t0 + DIA), 1);
 });
+
+test('selo Novo: grupo que aparece pela primeira vez entra como linha de base, não como novo', () => {
+  const DIA = 86400000;
+  const t0 = 1_000_000_000_000;
+  // primeira varredura: só os instalados da Steam e um console
+  let st = R.recordSeen(null, [{ id: 'steam-1', group: 'i:steam' }, { id: 'ps2-a', group: 'i:ps2' }], t0);
+  // os possuídos da Steam chegam depois: os 284 de uma conta real não podem virar "Novo"
+  st = R.recordSeen(st, [{ id: 'steam-1', group: 'i:steam' }, { id: 'steam-2', group: 'o:steam' }, { id: 'steam-3', group: 'o:steam' }], t0 + 1000);
+  assert.strictEqual(R.isNew(st, 'steam-2', t0 + 2000), false, 'possuído da primeira importação');
+  // um console adicionado depois com 200 ROMs também não vira tudo Novo
+  st = R.recordSeen(st, [{ id: 'snes-x', group: 'i:snes' }], t0 + DIA);
+  assert.strictEqual(R.isNew(st, 'snes-x', t0 + DIA), false, 'console novo inteiro');
+  // depois disso, o que aparece num grupo já conhecido é Novo
+  st = R.recordSeen(st, [{ id: 'steam-4', group: 'o:steam' }, { id: 'ps2-b', group: 'i:ps2' }], t0 + 2 * DIA);
+  assert.strictEqual(R.isNew(st, 'steam-4', t0 + 2 * DIA), true, 'compra nova');
+  assert.strictEqual(R.isNew(st, 'ps2-b', t0 + 2 * DIA), true, 'ROM nova');
+  // instalar um jogo que já estava na conta não marca de novo
+  st = R.recordSeen(st, [{ id: 'steam-2', group: 'i:steam' }], t0 + 3 * DIA);
+  assert.strictEqual(R.isNew(st, 'steam-2', t0 + 3 * DIA), false, 'instalou o que já tinha');
+  assert.deepStrictEqual(Object.keys(R.markOpened(st, 'steam-4').bases).sort(), ['i:ps2', 'i:snes', 'i:steam', 'o:steam']);
+});

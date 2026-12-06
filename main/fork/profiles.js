@@ -36,7 +36,7 @@ const cleanStamps = (v, one) => {
   for (const k of Object.keys(v).slice(0, MAX_IDS)) if (k && k.length <= 1024 && num(v[k])) o[k] = one ? 1 : num(v[k]);
   return o;
 };
-const cleanSeen = v => (v && typeof v === 'object' && num(v.first) ? { first: num(v.first), seen: cleanStamps(v.seen), opened: cleanStamps(v.opened, true) } : undefined);
+const cleanSeen = v => (v && typeof v === 'object' && num(v.first) ? { first: num(v.first), seen: cleanStamps(v.seen), opened: cleanStamps(v.opened, true), bases: cleanStamps(v.bases, true) } : undefined);
 const withLists = (acc, a) => {
   const f = cleanIds(a.favorites), h = cleanIds(a.hidden), sh = cleanShow(a.showNotInstalled), ns = cleanSeen(a.newSeen);
   if (f) acc.favorites = f; if (h) acc.hidden = h; if (sh) acc.showNotInstalled = sh; if (ns) acc.newSeen = ns;

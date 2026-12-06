@@ -111,7 +111,7 @@ test('manager: Jogar num não instalado nunca lança, pede steam://install pela 
 });
 
 test('manager: preferência e selo Novo por conta, gravados pelo canal de perfil', async () => {
-  const h = boot({ profile: { id: 'p2', name: 'B', showNotInstalled: { steam: true }, newSeen: { first: 1, seen: { 'steam-1': 1 }, opened: {} } } });
+  const h = boot({ profile: { id: 'p2', name: 'B', showNotInstalled: { steam: true }, newSeen: { first: 1, seen: { 'steam-1': 1 }, opened: {}, bases: { 'i:steam': 1, 'o:steam': 1 } } } });
   await tick(); await tick();
   const ctx = h.ctx();
   ctx.getStorePlatforms(); await tick(); await tick();
@@ -140,7 +140,7 @@ test('regras: a primeira varredura da conta não marca ninguém como novo', asyn
   await tick();
   assert.equal(changed, 1);
   st.scan([{ isVirtualAll: true, games: [{ id: 'a' }] }]);
-  same(saves[0], { id: 'p1', newSeen: { first: 100, seen: { a: 100 }, opened: {} } });
+  same(saves[0], { id: 'p1', newSeen: { first: 100, seen: { a: 100 }, opened: {}, bases: { 'i:': 1 } } });
   assert.equal(st.isNew({ id: 'a' }), false);
 });
 
@@ -154,7 +154,7 @@ test('profiles: showNotInstalled e newSeen ficam por conta, limpos e no disco', 
     const disk = JSON.parse(fs.readFileSync(p.file, 'utf8'));
     const a = disk.accounts.find(x => x.id === 'p1'), b = disk.accounts.find(x => x.id === 'p2');
     same(a.showNotInstalled, { steam: true, all: true });
-    same(a.newSeen, { first: 5, seen: { 'steam-10': 9 }, opened: { 'steam-10': 1 } });
+    same(a.newSeen, { first: 5, seen: { 'steam-10': 9 }, opened: { 'steam-10': 1 }, bases: {} });
     assert.equal(b.showNotInstalled, undefined, 'a outra conta não herda');
     // a leitura devolve cópia: mexer nela não muda o estado
     const l = await p.list();

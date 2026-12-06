@@ -70,17 +70,22 @@
 
   // Selo Novo. Estado por perfil: { first: data da 1a varredura, seen: { id: 1a vez visto }, opened: { id: 1 } }.
   // Na primeira varredura ninguém é novo; depois, novo é quem apareceu depois dela, por 14 dias ou até abrir a página.
+  // ids: string ou { id, group }. Cada grupo (instalados de uma biblioteca, possuídos de uma loja) tem a sua linha de
+  // base: na primeira vez que o grupo aparece nada dele é novo. Sem isso, os possuídos da Steam (que chegam depois da
+  // primeira varredura) e um console recém-adicionado viravam todos "Novo".
   function recordSeen(state, ids, now) {
-    if (!state || !state.first) {
-      const seen = {};
-      for (const id of ids || []) if (id) seen[id] = now;
-      return { first: now, seen, opened: {} };
-    }
-    let next = null;
-    for (const id of ids || []) {
-      if (!id || state.seen[id]) continue;
-      if (!next) next = { first: state.first, seen: Object.assign({}, state.seen), opened: state.opened || {} };
-      next.seen[id] = now;
+    const list = (ids || []).map(x => (typeof x === 'string' ? { id: x, group: '' } : x)).filter(x => x && x.id);
+    const fresh = !state || !state.first;
+    const base = fresh ? now : state.first;
+    const bases = fresh ? {} : (state.bases || {});
+    let next = fresh ? { first: now, seen: {}, opened: {}, bases: {} } : null;
+    const open = () => next || (next = { first: state.first, seen: Object.assign({}, state.seen), opened: state.opened || {}, bases: Object.assign({}, bases) });
+    const newGroups = new Set();
+    for (const x of list) if (!bases[x.group]) newGroups.add(x.group);
+    for (const g of newGroups) open().bases[g] = 1;
+    for (const x of list) {
+      if ((next || state).seen[x.id]) continue;
+      open().seen[x.id] = newGroups.has(x.group) ? base : now;
     }
     return next || state;
   }
@@ -93,7 +98,7 @@
   }
   function markOpened(state, id) {
     if (!state || !state.seen || !state.seen[id] || (state.opened && state.opened[id])) return state;
-    return { first: state.first, seen: state.seen, opened: Object.assign({}, state.opened, { [id]: 1 }) };
+    return { first: state.first, seen: state.seen, opened: Object.assign({}, state.opened, { [id]: 1 }), bases: state.bases || {} };
   }
   function countNew(state, ids, now) { let n = 0; for (const id of ids || []) if (isNew(state, id, now)) n++; return n; }
 
@@ -145,7 +150,7 @@
       scan(platforms) {
         if (!ready) return;
         const all = (platforms || []).find(p => p && p.isVirtualAll);
-        const ids = all ? all.games.map(g => g.id) : [];
+        const ids = all ? all.games.map(g => ({ id: g.id, group: (isInstalled(g) ? 'i:' : 'o:') + (g._platId || '') })) : [];
         const next = recordSeen(seen, ids, clock());
         if (next !== seen) { seen = next; save({ newSeen: seen }); }
       },
