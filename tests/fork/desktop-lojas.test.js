@@ -122,5 +122,5 @@ test('página do jogo: Instalar no lugar de Jogar, sem glifo do controle (D18), 
   assert.match(g, /ctx\.installGame\(game\)/);
   assert.match(g, /Você tem este jogo na \$\{esc\(store\)\}\.<br>Instalar abre a \$\{esc\(store\)\}\./);
   assert.match(g, /ctx\.markGameOpened\(opts\.game\)/);
-  assert.match(g, /!\(ni && t\.id === 'mods'\)/);
+  assert.match(g, /!\(ni && \(t\.id === 'mods' \|\| t\.id === 'saves'\)\)/);
 });

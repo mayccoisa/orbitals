@@ -75,7 +75,8 @@
         for (const x of fullFlat(ctx)) if (on || isInst(x.g)) byPlat[x.platId] = (byPlat[x.platId] || 0) + 1;
         chips.querySelectorAll('[data-lsys]').forEach(b => {
           const n = b.querySelector('.rcd-chip-n');
-          if (n) n.textContent = b.dataset.lsys === 'all' ? (on ? c.total : c.installed) : (byPlat[b.dataset.lsys] || 0);
+          const k = b.dataset.lsys === 'all' ? (on ? c.total : c.installed) : (byPlat[b.dataset.lsys] || 0);
+          if (!k) b.remove(); else if (n) n.textContent = k; // loja só com não instalados some com o controle desligado
         });
         chips.insertAdjacentHTML('beforeend', `<span class="dkl-sep" aria-hidden="true"></span>${toggleHtml(on, c.hidden)}`);
       } else {

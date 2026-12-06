@@ -323,7 +323,7 @@
           </div>
         </section>
         <nav class="fkd-tabs" role="tablist" aria-label="Seções do jogo">
-          ${rules.TABS.filter(t => !(ni && t.id === 'mods')).map(t => `<button type="button" role="tab" class="fkd-tab ${st.tab === t.id ? 'active' : ''}" data-dtab="${t.id}" aria-selected="${st.tab === t.id}"${t.ready ? '' : ' disabled aria-disabled="true" title="Em breve"'}>${esc(t.label)}</button>`).join('')}
+          ${rules.TABS.filter(t => !(ni && (t.id === 'mods' || t.id === 'saves'))).map(t => `<button type="button" role="tab" class="fkd-tab ${st.tab === t.id ? 'active' : ''}" data-dtab="${t.id}" aria-selected="${st.tab === t.id}"${t.ready ? '' : ' disabled aria-disabled="true" title="Em breve"'}>${esc(t.label)}</button>`).join('')}
         </nav>
         <div class="fkd-panel" role="tabpanel" data-panel="${st.tab}">${panelHtml()}</div>
       </div>`;

@@ -517,7 +517,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
 
   function renderPlatformsTab(all) {
-    const platforms = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length));
+    const platforms = (ctx.getStorePlatformsFull ? ctx.getStorePlatformsFull() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length));
     const meta = ctx.getPlatformMeta() || {};
     const pStats = ctx.getPlatformStats() || {};
     const gStats = ctx.getGameStats() || {};
@@ -563,7 +563,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function renderLibraryTab(all) {
     const stats = ctx.getGameStats() || {};
-    const shelves = (ctx.getStorePlatforms ? ctx.getStorePlatforms() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length)).filter(s => s && s.id !== 'all');
+    const shelves = (ctx.getStorePlatformsFull ? ctx.getStorePlatformsFull() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length)).filter(s => s && s.id !== 'all');
     const meta = ctx.getPlatformMeta() || {};
     const isAll = state.libFilterSys === 'all';
     const activePlat = !isAll ? shelves.find(s => s.id === state.libFilterSys) : null;
