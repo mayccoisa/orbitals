@@ -37,8 +37,23 @@
     // em uso, o Console: Biblioteca › Todos os jogos com 3000 jogos, e a Busca do Console.
     if (hub.getTheme() !== 'console') await hub.setTheme('console', false);
     const montou0 = await esperar(() => window.FORK_CONSOLE && FORK_CONSOLE.isMounted && FORK_CONSOLE.isMounted(), 8000);
-    const quadroDoHub = () => ({ tema: hub.getTheme(), consoleMontado: !!(window.FORK_CONSOLE && FORK_CONSOLE.isMounted && FORK_CONSOLE.isMounted()), secao: window.FORK_CONSOLE && FORK_CONSOLE.getSection && FORK_CONSOLE.getSection(), tiles: document.querySelectorAll('.fkl-tile').length });
+    const quadroDoHub = () => ({ tema: hub.getTheme(), consoleMontado: !!(window.FORK_CONSOLE && FORK_CONSOLE.isMounted && FORK_CONSOLE.isMounted()), secao: window.FORK_CONSOLE && FORK_CONSOLE.getSection && FORK_CONSOLE.getSection(), tiles: document.querySelectorAll('.fkl-tile').length, modal: (window.FORK_MODAL && FORK_MODAL.top() && `${FORK_MODAL.top().className} | ${FORK_MODAL.top().getAttribute('aria-label') || ''} | ${(FORK_MODAL.top().innerText || '').slice(0, 80)}`) || null, inertes: document.querySelectorAll('[inert]').length });
     if (!montou0) { out.erro = 'tema Console não montou em 8 s'; out.estado = quadroDoHub(); return out; }
+    // Com duas contas nos dados de teste (desde 05/12/2026) o boot abre "Quem vai jogar?", que deixa o resto da tela
+    // inert: o clique na aba Todos não chegava e a grade ficava sem medida. Escolhe a conta atual, como a pessoa faz.
+    // Ele abre em momentos diferentes conforme o boot, então é conferido logo antes de cada medida que clica.
+    // A tela "Novidades da versão" (dados isolados nunca viram a versão atual) faz o mesmo. Fecha o que a abertura empilhou,
+    // escolhendo a conta atual no "Quem vai jogar?" (ele abre depois que a outra modal fecha).
+    const fecharQuemJoga = async () => {
+      for (let i = 0; i < 4 && window.FORK_MODAL && FORK_MODAL.top(); i++) {
+        const quemJoga = document.querySelector('.fk-acc-backdrop');
+        const atual = quemJoga && (quemJoga.querySelector('.fk-acc-card[data-fx-default]') || quemJoga.querySelector('[data-acc]'));
+        if (atual) atual.click(); else FORK_MODAL.closeAll();
+        await esperar(() => !FORK_MODAL.top(), 3000);
+        await W(700);
+      }
+      if (window.FORK_MODAL && FORK_MODAL.top()) out.avisos.push('uma modal da abertura não fechou; a grade pode ficar sem medida');
+    };
     await W(800);
     if (FORK_CONSOLE.refreshLibrary) FORK_CONSOLE.refreshLibrary();
     await W(600);
@@ -46,6 +61,7 @@
     // 1. abrir a grade de 3000 (Todos os jogos): da chamada até o segundo quadro
     // a varredura de fundo do boot (afterReveal) redesenha a Biblioteca: a grade só é medida depois dela
     await W(8000);
+    await fecharQuemJoga();
     FORK_CONSOLE.goSection('library'); await W(800);
     const abaTodos = document.querySelector('[data-ltab="all"]');
     if (!abaTodos) { out.erro = 'aba Todos os jogos não apareceu na Biblioteca do Console'; out.estado = quadroDoHub(); return out; }
