@@ -243,6 +243,14 @@ function findBuiltPortableExe(expectedVer = '') {
   return files[0] ? files[0].full : '';
 }
 
+// [FORK] Notas da release por idioma (R3, revisão de 06/12/2026). O corpo bilíngue com <!-- en --> aparecia duplicado
+// nos clientes até a v1.27.0, que mostram o corpo inteiro; por isso o corpo é só pt e o inglês sai num asset à parte.
+function releaseNotesFiles(pt, en) {
+  const files = [{ name: 'RELEASE-NOTES.md', content: String(pt || '') }];
+  if (String(en || '').trim()) files.push({ name: 'RELEASE-NOTES.en.md', content: String(en) });
+  return files;
+}
+
 function packRelease({ buildExe = false } = {}) {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const ver = String(pkg.version || '1.0.0').trim();
@@ -298,12 +306,15 @@ function packRelease({ buildExe = false } = {}) {
   fs.writeFileSync(sumsPath, sumLines.join('\n') + '\n', 'utf8');
   artifacts.push(sumsPath);
 
-  // 4. Write RELEASE-NOTES.md
-  // O app escolhe a parte pelo idioma (main/fork/auto-updater.js notesForLang); o marcador não aparece no GitHub.
-  const notesEn = extractChangelogSectionEn(ver);
-  const notes = extractChangelogSection(ver) + (notesEn ? `\n<!-- en -->\n\n${notesEn}` : '');
-  const notesPath = path.join(OUT_DIR, 'RELEASE-NOTES.md');
-  fs.writeFileSync(notesPath, notes, 'utf8');
+  // 4. Write RELEASE-NOTES.md (corpo da release, só pt) e RELEASE-NOTES.en.md (asset que o app baixa para o inglês).
+  // O .en.md fica fora do SHA256SUMS.txt: o atualizador só confere os zips.
+  let notesPath = '';
+  for (const f of releaseNotesFiles(extractChangelogSection(ver), extractChangelogSectionEn(ver))) {
+    const p = path.join(OUT_DIR, f.name);
+    fs.writeFileSync(p, f.content, 'utf8');
+    if (f.name === 'RELEASE-NOTES.md') notesPath = p;
+    else artifacts.push(p);
+  }
 
   console.log(`[release] SHA256SUMS.txt & RELEASE-NOTES.md ready in ${OUT_DIR}`);
   return { version: ver, artifacts, notesPath };
@@ -658,4 +669,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { createZipFromEntries, extractChangelogSection, packRelease, detectActiveGameSession, safeRelaunchApp };
+module.exports = { createZipFromEntries, extractChangelogSection, releaseNotesFiles, packRelease, detectActiveGameSession, safeRelaunchApp };

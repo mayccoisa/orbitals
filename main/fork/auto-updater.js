@@ -132,10 +132,22 @@ function notesForLang(body, lang) {
 }
 // [FORK] Notas no idioma de quem lê (revisão de 06/12/2026): o check guarda o corpo cru e cada leitura do status escolhe
 // a parte do idioma atual, então trocar o idioma não espera o cache de 30 min do check.
+// R3 (mesma revisão): o inglês das releases novas chega no asset RELEASE-NOTES.en.md e fica em notes.en; o marcador no
+// corpo continua lido para as releases que já saíram assim.
 function releaseNotesFor(notes, lang) {
   if (!notes) return null;
-  const p = parseReleaseNotes(notesForLang(notes.body, lang));
+  const en = lang === 'en' && String(notes.en || '').trim();
+  const p = parseReleaseNotes(en ? notes.en : notesForLang(notes.body, lang));
   return { notesMarkdown: p.raw, highlights: p.highlights, sections: p.sections };
+}
+const NOTES_EN_MAX_BYTES = 256 * 1024;
+function selectNotesEnAsset(release) {
+  if (!release || !Array.isArray(release.assets)) return null;
+  const a = release.assets.find(x => x && x.name === 'RELEASE-NOTES.en.md');
+  if (!a || (a.state && a.state !== 'uploaded')) return null;
+  const size = Number(a.size);
+  if (!Number.isSafeInteger(size) || size <= 0 || size > NOTES_EN_MAX_BYTES) return null;
+  return a;
 }
 // Entradas do CHANGELOG.md com a versão em inglês por cima, quando o CHANGELOG.en.md tem aquela versão.
 function mergeChangelogEntries(ptEntries, enEntries) {
@@ -786,6 +798,8 @@ function createAutoUpdaterManager(opts = {}) {
         const hasUpdate = compareSemver(latestVer, currentVersion) > 0;
         const asset = selectReleaseAsset(best);
         const notes = { body: String(best.body || '') };
+        const enText = await fetchNotesEn(best, usedToken);
+        if (enText) notes.en = enText;
         const parsedNotes = releaseNotesFor(notes, i18n.atual());
 
         lastCheck = { checkedAt: now, release: best, asset, token: usedToken, notes };
@@ -899,6 +913,28 @@ function createAutoUpdaterManager(opts = {}) {
       throw err;
     } finally {
       if (signal) signal.removeEventListener('abort', onAbort);
+    }
+  }
+
+  // Novidades em inglês (R3): asset RELEASE-NOTES.en.md da release. Falhou ou não existe: fica o pt, sem erro no check.
+  async function fetchNotesEn(release, token) {
+    const a = selectNotesEnAsset(release);
+    if (!a) return '';
+    const url = token ? (a.url || a.browser_download_url) : (a.browser_download_url || a.url);
+    if (!url) return '';
+    try {
+      const res = await httpGetFollow(url, { headers: { Accept: 'application/octet-stream' }, token, timeout: 15000 });
+      if (res.statusCode !== 200) { res.resume(); log('[fork:updater] notas em inglês: HTTP', res.statusCode); return ''; }
+      let text = '';
+      res.setEncoding('utf8');
+      for await (const chunk of res) {
+        text += chunk;
+        if (text.length > NOTES_EN_MAX_BYTES) { res.destroy(); log('[fork:updater] notas em inglês acima do teto'); return ''; }
+      }
+      return text.trim();
+    } catch (e) {
+      log('[fork:updater] notas em inglês falharam:', e.message);
+      return '';
     }
   }
 
@@ -1248,6 +1284,7 @@ module.exports = {
   parseAllChangelogEntries,
   notesForLang,
   releaseNotesFor,
+  selectNotesEnAsset,
   mergeChangelogEntries,
   EN_MARKER,
   extractZipSafe,
