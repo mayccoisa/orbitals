@@ -289,12 +289,16 @@ describe('auto-art: correções da revisão', () => {
 
   it('schedule não adia a rodada a cada remontagem', async () => {
     const sg = fakeSg({ id: 0 });
-    const a = make({ steamgrid: sg, fetch: async () => res(PNG), delayMs: 40 });
+    // Folga de 80 ms para os dois lados: com a CPU ocupada o timer escorrega, e margens de 5 a 20 ms falhavam.
+    const a = make({ steamgrid: sg, fetch: async () => res(PNG), delayMs: 200 });
+    const t0 = Date.now();
     a.schedule(shelf([game('g1')]));
-    await new Promise(r => setTimeout(r, 25));
+    await new Promise(r => setTimeout(r, 100));
     a.schedule(shelf([game('g1')]));
-    await new Promise(r => setTimeout(r, 35));
-    assert.equal(sg.calls.gameId.length, 1, 'rodou 40 ms depois da 1ª montagem, não da última');
+    while (!sg.calls.gameId.length && Date.now() - t0 < 2000) await new Promise(r => setTimeout(r, 5));
+    const passou = Date.now() - t0;
+    assert.equal(sg.calls.gameId.length, 1, 'a rodada aconteceu uma vez');
+    assert.ok(passou < 280, `rodou ${passou} ms depois da 1ª montagem; adiada pela 2ª seria perto de 300 ms`);
     await a.stop();
   });
 });
