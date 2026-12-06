@@ -87,6 +87,21 @@ Cada fatia fecha sozinha, com teste e verificação no app nos dois modos. A pub
 6. **Ally e notificações (M13, M14, M16).** Detecção do Armoury Crate e "Apps que abrem junto" nas Configurações dos dois modos; nome do jogo em uma linha e tamanho pela tela nas notificações do Console. Começa depois dos lotes de tradução, que hoje mexem nos mesmos arquivos.
 7. **Versão grande.** Changelog e Como funciona nos dois idiomas, com prints, checagem completa e publicação. Passa pelo "Portão da versão" da `revisao-de-versao`.
 
+## Pedidos do dono
+
+Cada pedido entra aqui na hora em que é feito, com a prova de que funciona no app (trava 5 do Portão da versão). Sem prova, a versão não sai.
+
+| Data | Pedido | Prova | Situação |
+| --- | --- | --- | --- |
+| 05/12 | Som do Xbox ao trocar de aba e selecionar | `tests/fork/sound-voices.test.js` (motor toca a voz Xbox); ouvir no app na conferência | Corrigido em `f656638`, falta ouvir no app |
+| 06/12 | Sem glifo do controle dentro de botão no Console | Conferência em Sonnet, DOM e print `conf-console-jogo.png` | Feito |
+| 06/12 | Reabrir o Orbitals com jogo rodando abre o Guia | `tests/fork/reopen-during-game.test.js` | Feito, falta no PC real |
+| 06/12 | Atualização do jogo não conta hora | `tests/fork/playtime-fullscreen-late.test.js` | Feito, falta no PC real |
+| 06/12 | Boot de console sobrevive à atualização | `tests/fork/console-update-relaunch.test.js`, `update-result-stale.test.js` | Feito, falta no PC real |
+| 06/12 | Sincronizar duas vezes não dobra horas | Roteiro da versão | A fazer |
+
+A auditoria dos pedidos desde 25/11 completa esta tabela.
+
 ## Riscos
 
 - **Tradução de 81 arquivos** é o maior volume da iniciativa. Texto montado por concatenação e plural precisam de regra própria no dicionário, senão o inglês sai quebrado.

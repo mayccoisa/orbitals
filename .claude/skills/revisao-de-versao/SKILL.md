@@ -11,7 +11,7 @@ Nada aqui escreve no `data\` do dono: os scripts de auditoria só leem.
 
 ## Portão da versão (06/12/2026)
 
-Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono achou no uso. O boot de console caiu depois da atualização, a atualização do jogo contou como hora jogada e o Orbitals não reabria com o jogo rodando. Nenhum deles aparecia na suíte, porque os três moram em fluxo real: atualização, jogo de emulador e segunda instância. Por isso a versão só sai quando as quatro travas abaixo passam. Sem exceção por pressa.
+Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono achou no uso. O boot de console caiu depois da atualização, a atualização do jogo contou como hora jogada e o Orbitals não reabria com o jogo rodando. Nenhum deles aparecia na suíte, porque os três moram em fluxo real: atualização, jogo de emulador e segunda instância. Por isso a versão só sai quando as cinco travas abaixo passam. Sem exceção por pressa.
 
 1. **Zero falha sem dono.** O `checar.mjs --versao` não pode terminar em FALHOU. Falha conhecida só fica de fora se estiver no `mapa.json` com motivo, data e a fatia que vai corrigir. Falha conhecida com mais de duas versões de idade é corrigida antes da próxima versão, não remarcada.
 2. **Revisão de código do que é de risco.** Todo commit da versão que mexe em `main.js`, `main/updateflow.js`, `main/updater.js`, `main/fork/console-boot.js`, sessão de jogo (`activity`, padwatch, `second-instance`) ou dado do usuário passa pelo `eng-revisor` (ou `fork-code-reviewer`) antes de publicar. Veredito "volta" bloqueia a versão.
@@ -24,6 +24,8 @@ Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono a
    - apertar Sincronizar agora duas vezes e conferir que as horas não dobram.
    O que não deu para fazer vai para o relatório como "não verificado", com o motivo. Item de risco não verificado bloqueia a versão até o dono decidir.
 4. **Conferência em Sonnet, contexto limpo.** Quem implementou não confere a própria versão: a conferência completa (suíte, régua, roteiro com prints) sai por um agente Sonnet separado, como manda o `AGENTS.md`.
+
+5. **Todo pedido do dono tem prova.** O plano da iniciativa tem a tabela "Pedidos do dono": cada pedido feito na conversa entra numa linha na hora, com a prova de que funciona (teste que exercita o efeito, não só a config, ou print do app). Pedido repassado para outra sessão continua na tabela de quem o recebeu do dono até a prova voltar. A versão não sai com linha sem prova. Origem: o som do Xbox (05/12/2026) foi dado como feito porque a config mudou, mas o motor de som não tinha a voz e seguia tocando Aero.
 
 Bug que escapou para o dono vira teste antes da correção (`investigar-bug`) e, se o fluxo for novo, entra no roteiro do item 3.
 
