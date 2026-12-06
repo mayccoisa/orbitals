@@ -202,7 +202,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function renderSidebar(all) {
     const favs = new Set(((ctx.getConfig() && ctx.getConfig().ui && ctx.getConfig().ui.favorites) || []));
-    const pinned = all.filter(x => favs.has(x.g.id)).slice(0, 6);
     const localShelf = (ctx.getShelves && ctx.getShelves() || []).find(s => s && s.id === 'local');
     const localCount = localShelf && Array.isArray(localShelf.games) ? localShelf.games.length : 0;
     const navBtn = (id, label, iconSvg, badge = '') => {
@@ -235,18 +234,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${navBtn('store', 'Loja', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
           ${navBtn('news', 'Notícias', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
         </nav>
-
-        ${pinned.length ? `
-          <div class="rc-side-sec">Fixados</div>
-          <div class="rc-pinned">
-            ${pinned.map(x => `
-              <button type="button" class="rc-pin-item" data-pin="${esc(x.g.id)}" title="Jogar ${esc(x.g.title)}">
-                ${(cv => cv ? `<img src="${esc(cv)}" alt="">` : `<span class="rc-pin-dot"></span>`)(coverOf(x.g))}
-                <span>${esc(x.g.title)}</span>
-              </button>
-            `).join('')}
-          </div>
-        ` : ''}
 
         <div class="rc-side-foot">
           ${window.FORK_UPDATER && window.FORK_UPDATER.getState().hasUpdate ? `
@@ -1266,13 +1253,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         if (n === 'news' || n === 'home') ensureNews(false);
         render();
         if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.forget();
-      });
-    });
-
-    root.querySelectorAll('[data-pin]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const item = byId.get(btn.dataset.pin);
-        if (item) ctx.openDetails(item.g, item.sh);
       });
     });
 
