@@ -105,7 +105,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         }).join('') : '<div class="fkdn-tr fkdn-empty" role="row"><span role="cell">Nenhum console ativo ainda. Use Adicionar console para escolher os sistemas que você joga.</span></div>'}
       </div>`;
 
-    return sec('Consoles e emuladores', 'Onde ficam os jogos de cada console e qual programa abre cada um.',
+    return sec('Consoles e emuladores', 'Qual programa abre cada console e onde ficam os jogos dele.',
       card(table + (rest.length ? `<div class="fkds-dashed-row"><select class="fkds-select" data-dn-addsys aria-label="Adicionar console"><option value="">+ Adicionar console</option>${rest.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></div>` : '')))
       + sec('Lojas de PC', 'Jogos instalados pelas lojas entram sozinhos na Biblioteca.', card(
         row('Steam', steam.path ? esc(steam.path) : 'Pasta encontrada automaticamente', `${btn('steamPath', 'Alterar pasta')}${sw('steam.enabled', steam.enabled !== false, 'Steam')}`)
@@ -389,7 +389,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     host.querySelectorAll('[data-dn-addsys]').forEach(el => el.addEventListener('change', () => {
       if (!el.value) return;
       shownExtra.add(el.value);
-      done('Console adicionado. Escolha a pasta dos jogos dele.');
+      done('Console adicionado. Escolha o emulador e, em seguida, a pasta de jogos.');
     }));
     host.querySelectorAll('[data-dn-rom]').forEach(el => el.addEventListener('click', () => run(el, () => onRom(el.dataset.dnRom))));
     host.querySelectorAll('[data-dn-emu]').forEach(el => el.addEventListener('click', () => run(el, () => onEmu(el.dataset.dnEmu))));

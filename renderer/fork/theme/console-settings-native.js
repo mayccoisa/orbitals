@@ -229,7 +229,7 @@
         const cur = hidden[addPick % (hidden.length || 1)];
         if (!cur) return '';
         shownExtra.add(cur.id); addPick = 0;
-        return `${cur.name} adicionado. Escolha a pasta de jogos dele.`;
+        return `${cur.name} adicionado. Escolha o emulador e, em seguida, a pasta de jogos.`;
       }
       case 'steamPath': { const p = await pickPath('folder', 'Escolha a pasta da Steam'); if (!p) return ''; cfg.steam = cfg.steam || {}; cfg.steam.path = p; await saveCfg(); rescan(); return 'Pasta da Steam salva.'; }
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
