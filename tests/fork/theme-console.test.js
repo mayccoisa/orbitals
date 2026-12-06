@@ -938,7 +938,9 @@ test('tema Console: abre #forkHub sincronamente antes de loadConsole terminar e 
   a.pending[0].onerror();
   const resErr = await pErr;
   assert.equal(resErr, 'padrao');
-  assert.equal(a.hubEl.classList.contains('open'), false, 'em falha de carga com shelf3d, o véu fecha de volta');
+  // TELAS-ANTIGAS-PLAN (decisão 3): a falha não cai mais na estante 3D; sem a camada de aviso, vai ao Desktop
+  assert.equal(a.hubEl.classList.contains('open'), true, 'em falha de carga o véu fica: nada da estante antiga');
+  assert.equal(a.hub.getLayout(), 'recomp-hub', 'sem o aviso disponível, segue no menu lateral do Desktop');
 
   // 2. Troca para Padrão durante carregamento cancela e fecha o véu; completar a carga depois não reabre
   const b = deferredLoader();

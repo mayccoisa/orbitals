@@ -4753,7 +4753,7 @@ function revealShelf(){
     // Open into → Museum: the logo stays up while the room is built behind it and hands over straight to the museum
     // (it used to fade out to the shelf first, then the museum faded in over it)
     if(sp&&startIntoMuseum()&&mode==="browse"&&!sysBusy()){openInto="done";const m=$("museum");m.classList.add("instant");musBootSplash=()=>{musBootSplash=null;m.classList.remove("instant");splashOut()};openMuseum();
-      if(mode!=="museum"){m.classList.remove("instant");musBootSplash=null;splashOut()}else setTimeout(()=>{if(musBootSplash)musBootSplash()},4500);prewarmSettings();return} // safety: never leave the logo up
+      if(mode!=="museum"){m.classList.remove("instant");musBootSplash=null;splashOut()}else setTimeout(()=>{if(musBootSplash)musBootSplash()},4500);afterReveal();return} /* [FORK] afterReveal (prewarm + FORK_HUB.init): abrindo no museu o init do fork também roda; o museu já foi aberto, openInto="done" */ // safety: never leave the logo up
     afterReveal();splashOut()}; // [FORK] monta/abre o véu do Console antes do splash sair para não expor a prateleira 3D
   if(st==="off"||!sp){reveal();return}
   // The shelf is built, its covers decoded and drawn (hidden): only now does the light sweep across the logo, with the

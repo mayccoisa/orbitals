@@ -5814,3 +5814,17 @@ body.fkc-console-theme .theme-fx i { animation-play-state: paused !important; }
 .fk-mc .fk-btn { background: #20232a; color: #f3efe8; border: 0; border-radius: 14px; min-height: 44px; padding: 8px 20px; font-weight: 500; }
 .fk-mc .fk-btn.primary { background: #f3efe8; color: #14151a; }
 .fk-mc .fk-btn.fk-pad-focus, .fk-mc .fk-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* [FORK] Telas antigas (TELAS-ANTIGAS-PLAN): fundo do Orbitals por cima da estante 3D e da sala do upstream (z < 10)
+   e por baixo de #launch, .insert e .setup. O Details e o Personalizar do upstream ficam com a estante, como antes. */
+#fkCover { position: absolute; inset: 0; z-index: 10; background: #090c12; }
+#fkCover.off,
+#app.details-open #fkCover,
+#app.settings-open #fkCover { display: none; }
+/* Abrir jogo: o hub fica na tela até a tela de abertura aparecer e some enquanto ela entra */
+#forkHub.fk-hub-handoff { pointer-events: none; }
+#forkHub.fk-hub-leaving { opacity: 0; transition: opacity 600ms ease; }
+body.fkc-console-theme #forkHub.fk-hub-leaving { transition-duration: 240ms; }
+body.reduce-motion #forkHub.fk-hub-leaving { transition: none; }
+body.perf-low #forkHub.fk-hub-leaving,
+body.perf-handheld #forkHub.fk-hub-leaving { transition: none; }

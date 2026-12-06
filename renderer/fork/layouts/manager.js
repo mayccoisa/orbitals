@@ -123,9 +123,137 @@ window.FORK_HUB = (() => {
 
   function isOpen() {
     const el = hubEl();
-    return !!(el && el.classList.contains('open'))
+    // com a escolha de build do jogo na tela, o hub (ainda visível por baixo) deixa o input para ela
+    const hubOwns = !!(el && el.classList.contains('open')) && !buildPickerOn();
+    return hubOwns
       || !!switcherEl
       || !!getTopModal();
+  }
+
+  // [FORK] Cobertura do Orbitals (TELAS-ANTIGAS-PLAN): fica por cima da estante 3D e da sala do upstream (z < 10) e
+  // por baixo de #launch, .setup e .insert. Com o hub fechado no Console ou no Desktop, o que aparece atrás dessas
+  // telas é o fundo do Orbitals. Só sai no tema Padrão com a Prateleira 3D, que é a própria estante.
+  let coverReady = false; // até o init, fica ligada: a abertura nunca mostra o fundo antigo
+  let wantTheme = '';     // tema pedido ao setTheme enquanto o Console ainda carrega
+  function coverEl() {
+    const found = document.getElementById('fkCover');
+    if (found) return found;
+    const app = document.getElementById('app');
+    if (!app || typeof app.insertBefore !== 'function') return null;
+    const c = document.createElement('div');
+    c.id = 'fkCover';
+    c.setAttribute('aria-hidden', 'true');
+    const hub = hubEl();
+    if (hub && hub.parentNode === app) app.insertBefore(c, hub);
+    else app.appendChild(c);
+    return c;
+  }
+  function coverOn() {
+    if (!coverReady) return true;
+    return (wantTheme || activeTheme) === 'console' || activeMode !== 'shelf3d';
+  }
+  function syncCover() {
+    const c = coverEl();
+    if (c) c.classList.toggle('off', !coverOn());
+  }
+
+  // [FORK] Abrir jogo: o hub fica na tela até a tela de abertura (#launch) aparecer e some junto com ela entrar.
+  // Enquanto espera, o input fica travado; a escolha de build (Switch 2) recebe o input por cima do hub.
+  const LAUNCH_POLL_MS = 50;
+  const LAUNCH_WAIT_MS = 4000;   // sem tela de abertura nem escolha de build: o jogo não saiu, o hub volta
+  const PICK_GRACE_MS = 300;     // a escolha de build fechou sem abrir o jogo (cancelada)
+  const LATE_WATCH_MS = 60000;   // a tela de abertura que chega depois da volta ainda fecha o hub
+  let launchHandoff = null;
+  let launchLateUntil = 0;
+  let launchObserver = null;
+  function appEl() { return document.getElementById('app'); }
+  // só a escolha de build visível (a que sai fica 260 ms no DOM sem .on); a capa (coverpick) usa a mesma classe
+  function buildPickerOn() { return !!document.querySelector('.buildpick.on:not(.coverpick)'); }
+  function toastSig() {
+    const el = document.getElementById('toast');
+    return el && el.classList.contains('on') ? String(el.textContent || '') : '';
+  }
+  function launchScreenOn() { const a = appEl(); return !!(a && a.classList.contains('launching')); }
+  function hubFadeMs() { // #launch: 240 ms no Console, 0,6 s no upstream; sem animação com movimento reduzido ou desempenho baixo
+    const b = document.body && document.body.classList;
+    if (b && (b.contains('reduce-motion') || b.contains('perf-low') || b.contains('perf-handheld'))) return 0;
+    return activeTheme === 'console' ? 260 : 620;
+  }
+  function shieldInput(ms) {
+    const now = performance.now();
+    padCooldownUntil = Math.max(padCooldownUntil, now + ms);
+    modalKeyShieldUntil = Math.max(modalKeyShieldUntil, now + ms);
+  }
+  function endLaunchHandoff() {
+    if (launchHandoff && launchHandoff.timer) clearTimeout(launchHandoff.timer);
+    launchHandoff = null;
+    const el = hubEl();
+    if (el) { el.classList.remove('fk-hub-handoff'); el.classList.remove('fk-hub-leaving'); }
+  }
+  function fadeHubIntoLaunch() {
+    const el = hubEl();
+    if (!el || !el.classList.contains('open')) { endLaunchHandoff(); return; }
+    if (launchHandoff && launchHandoff.timer) clearTimeout(launchHandoff.timer);
+    if (!launchHandoff) launchHandoff = { start: performance.now(), pickerSeen: false, pickerGoneAt: 0, timer: 0 };
+    launchHandoff.fading = true;
+    el.classList.add('fk-hub-handoff');
+    el.classList.add('fk-hub-leaving');
+    shieldInput(hubFadeMs() + 120);
+    launchHandoff.timer = setTimeout(() => { launchLateUntil = 0; closeVisualOnly(); }, hubFadeMs());
+  }
+  function watchLateLaunch() {
+    if (launchObserver || typeof MutationObserver !== 'function') return;
+    const a = appEl();
+    if (!a || typeof a.addEventListener !== 'function') return;
+    launchObserver = new MutationObserver(() => {
+      if (!launchLateUntil || performance.now() > launchLateUntil) {
+        launchLateUntil = 0;
+        if (launchObserver) { launchObserver.disconnect(); launchObserver = null; }
+        return;
+      }
+      if (launchHandoff && launchHandoff.fading) return;
+      const el = hubEl();
+      if (launchScreenOn() && el && el.classList.contains('open')) fadeHubIntoLaunch();
+    });
+    try { launchObserver.observe(a, { attributes: true, attributeFilter: ['class'] }); }
+    catch (e) { console.warn('[fork:hub] observador da tela de abertura:', e.message); launchObserver = null; }
+  }
+  function launchStep() {
+    const h = launchHandoff;
+    if (!h) return;
+    h.timer = 0;
+    h.steps = (h.steps || 0) + 1;
+    const now = Math.max(performance.now(), h.start + h.steps * LAUNCH_POLL_MS); // relógio parado não prende o laço
+    if (launchScreenOn()) { fadeHubIntoLaunch(); return; }
+    if (buildPickerOn()) {
+      h.pickerSeen = true;
+      h.pickerGoneAt = 0;
+    } else {
+      shieldInput(LAUNCH_POLL_MS * 4); // nada na frente: o input não vai para a estante escondida
+      if (h.pickerSeen && !h.pickerGoneAt) h.pickerGoneAt = now;
+      const cancelled = h.pickerSeen && now - h.pickerGoneAt >= PICK_GRACE_MS;
+      const neverStarted = !h.pickerSeen && now - h.start >= LAUNCH_WAIT_MS;
+      const refused = !h.pickerSeen && toastSig() !== h.toast && toastSig() !== ''; // ex.: .nup sem build, aviso do upstream
+      if (cancelled || neverStarted || refused) { restoreHubAfterLaunch(); return; }
+    }
+    h.timer = setTimeout(launchStep, LAUNCH_POLL_MS);
+  }
+  // o jogo não saiu (cancelado, recusado, demorou): o hub volta, e a tela de abertura que chegar depois ainda o fecha
+  function restoreHubAfterLaunch() {
+    const late = launchLateUntil;
+    onReturnFromGameOrPanel();
+    launchLateUntil = late;
+  }
+  function closeHubForLaunch() {
+    const el = hubEl();
+    if (!el || !el.classList.contains('open')) { closeVisualOnly(); return; }
+    endLaunchHandoff();
+    launchHandoff = { start: performance.now(), pickerSeen: false, pickerGoneAt: 0, timer: 0, fading: false, toast: toastSig() };
+    launchLateUntil = launchHandoff.start + LATE_WATCH_MS;
+    el.classList.add('fk-hub-handoff');
+    shieldInput(LAUNCH_POLL_MS * 4);
+    watchLateLaunch();
+    launchHandoff.timer = setTimeout(launchStep, 0);
   }
 
   // Foco espacial (modais e Recomp Hub)
@@ -616,7 +744,7 @@ window.FORK_HUB = (() => {
       const g = (sh.games || []).find(x => x && x.id === gameId);
       if (g) {
         if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(g, sh, makeContext());
-        closeVisualOnly();
+        closeHubForLaunch();
         bridge().launchGame(g, sh);
         return;
       }
@@ -677,7 +805,7 @@ window.FORK_HUB = (() => {
         if (game && game.installed === false) return installGame(game);
         if (!bridge()) return;
         if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(game, shelf, makeContext());
-        closeVisualOnly();
+        closeHubForLaunch();
         bridge().launchGame(game, shelf);
       },
       openDetails: (game, shelf) => {
@@ -747,6 +875,7 @@ window.FORK_HUB = (() => {
   }
 
   function closeVisualOnly() {
+    endLaunchHandoff();
     const el = hubEl();
     if (el) el.classList.remove('open');
     if (window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.unmount();
@@ -759,10 +888,11 @@ window.FORK_HUB = (() => {
     if (id === 'platform-hub') id = 'recomp-hub'; // [FORK] o Hub no Topo saiu (dono, 30/11/2026): vira o menu lateral
     if (!LAYOUTS.some(l => l.id === id)) id = 'shelf3d';
     activeMode = id;
+    syncCover();
     if (persist && bridge() && bridge().saveLayoutMode) {
       bridge().saveLayoutMode(id);
     }
-    if (activeTheme === 'console') return; // o layout escolhido volta quando o tema Padrão voltar
+    if ((wantTheme || activeTheme) === 'console') return; // o layout escolhido volta quando o tema Padrão voltar
     const el = hubEl();
     if (id === 'shelf3d') {
       closeVisualOnly();
@@ -911,6 +1041,8 @@ window.FORK_HUB = (() => {
   }
 
   function onReturnFromGameOrPanel() {
+    endLaunchHandoff();
+    launchLateUntil = 0; // voltou do jogo ou de um painel: nada de abertura atrasada para vigiar
     armPad();
     const now = performance.now();
     padCooldownUntil = Math.max(padCooldownUntil, now + 400);
@@ -1244,9 +1376,13 @@ window.FORK_HUB = (() => {
     if (api && api.onSteamDownloadsChanged) api.onSteamDownloadsChanged(setLojasNI);
     if (window.FORK_NOTIFICATIONS) window.FORK_NOTIFICATIONS.mount();
     refreshData();
+    coverReady = true;
+    // abrindo no Console, o layout do Desktop só fica guardado: o menu lateral não pisca antes do Console
+    if (initialTheme === 'console') wantTheme = 'console';
     if (initialMode && initialMode !== 'shelf3d') {
       setLayout(initialMode, false);
     }
+    syncCover();
     if (initialTheme === 'console') setTheme('console', false);
   }
 
@@ -1541,11 +1677,53 @@ window.FORK_HUB = (() => {
     return back;
   }
 
+  // [FORK] O Console não carregou (TELAS-ANTIGAS-PLAN, decisão 3): aviso na tela do Orbitals, nunca a estante antiga.
+  // "Tentar de novo" recarrega o tema; "Ir para o Desktop" (e fechar o aviso) abre o menu lateral do Desktop.
+  function consoleLoadFailed(hubWasCleared) {
+    const goDesktop = () => {
+      wantTheme = 'padrao';
+      if (bridge() && bridge().saveForkTheme) bridge().saveForkTheme('padrao');
+      if (forkApi() && forkApi().modeWindow) forkApi().modeWindow('desktop').catch(e => console.warn('[fork:modo] janela:', e.message));
+      if (window.FORK_DESKTOP_CSS) window.FORK_DESKTOP_CSS();
+      const el = hubEl();
+      const desktopOnScreen = activeMode === 'recomp-hub' && !hubWasCleared && el && el.classList.contains('open');
+      if (!desktopOnScreen) setLayout('recomp-hub', activeMode !== 'recomp-hub');
+      syncCover();
+    };
+    if (!window.FORK_MODAL) { goDesktop(); return null; }
+    let chosen = false;
+    const back = window.FORK_MODAL.open({
+      className: 'fk-mode-confirm fk-console-failed',
+      ariaLabel: t('Não deu para abrir o Console'),
+      html: `<div class="fk-mc"><h2>${t('Não deu para abrir o Console')}</h2>
+        <p>${t('Uma parte do Modo Console não carregou. Tente de novo ou siga no Modo Desktop.')}</p>
+        <div class="fk-mc-actions"><button type="button" class="fk-btn" data-cf="desktop">${t('Ir para o Desktop')}</button>
+        <button type="button" class="fk-btn primary" data-cf="retry">${t('Tentar de novo')}</button></div></div>`,
+      onClose: () => { if (!chosen) goDesktop(); }
+    });
+    back.querySelector('[data-cf="retry"]').addEventListener('click', () => {
+      chosen = true;
+      back._fkClose();
+      setTheme('console', false);
+    });
+    back.querySelector('[data-cf="desktop"]').addEventListener('click', () => {
+      chosen = true;
+      back._fkClose();
+      goDesktop();
+    });
+    padRearm = true;
+    modalKeyShieldUntil = Math.max(modalKeyShieldUntil, performance.now() + 300);
+    setPadFocus(back, back.querySelector('[data-cf="retry"]'));
+    return back;
+  }
+
   // Troca de tema sem reiniciar o app. Padrão volta exatamente ao layout de antes.
   function setTheme(id, persist = true) {
     if (!THEMES.includes(id)) id = 'padrao';
     if (persist && bridge() && bridge().saveForkTheme) bridge().saveForkTheme(id);
     const seq = ++themeSeq; // um pedido novo cancela a carga do Console que ainda estiver a caminho
+    wantTheme = id;
+    syncCover();
     if (id === activeTheme) {
       if (id === 'padrao' && activeMode === 'shelf3d') closeVisualOnly(); // fecha o véu se o Console foi cancelado
       return Promise.resolve(id);
@@ -1581,8 +1759,8 @@ window.FORK_HUB = (() => {
       if (curEl) { curEl.innerHTML = ''; curEl.classList.add('open'); curEl.setAttribute('aria-hidden', 'false'); }
       return refreshData().then(() => { if (!stale()) renderActive(); return activeTheme; });
     }).catch(err => {
-      if (!stale() && openedForLoad && activeTheme === 'padrao' && activeMode === 'shelf3d') closeVisualOnly();
-      console.warn('[fork:theme] mantendo o tema Padrão:', err.message);
+      console.warn('[fork:theme] o tema Console não carregou:', err.message);
+      if (!stale() && activeTheme === 'padrao') consoleLoadFailed(openedForLoad); // aviso por cima do fundo do Orbitals
       return 'padrao';
     });
   }
@@ -1653,6 +1831,8 @@ window.FORK_HUB = (() => {
     await onbLoad;
     return window.FORK_ONBOARDING.open(st);
   }
+
+  syncCover(); // a cobertura existe desde o primeiro quadro, antes do init
 
   return {
     LAYOUTS,
