@@ -1071,7 +1071,7 @@ function subPage(s){if(s.kind==="cpage"){const P=cpOf(s.id),o=SECTIONS[secI]||{}
 // a sub-page's own name, and where B goes from it (the hint and the crumb name it): the page it was opened from
 function subName(s){const c=()=>(consoleList().find(x=>x.id===s.id)||{name:s.id}).name;if(s.kind==="cpage")return (cpOf(s.id)||{}).title||"";return s.kind==="console"?c():s.kind==="conadv"?"Emulator & advanced":s.kind==="svc"?SVC_N[s.id]||s.id:s.kind==="more"?(MORE[s.id]||{}).name||"":"Console order"}
 function subUpName(s){if(!s)return "";if(artAcct&&s===artAcct.page)return "Art Studio";if(s.up)return subName(s.up);if(s.kind==="console"||s.kind==="conadv")return RG_SUB?"Library":"Consoles"; /* (beta.14: the tab is Library on Windows / Linux) */if(s.kind==="svc")return "Accounts";if(s.kind==="order")return "Shelf";return (SECTIONS[secI]||{}).name||""}
-// [FORK] s.g é a chave do separador da barra lateral (g1, g2, g3), não um nome: virava o crumb "G1" na Nuvem
+// [FORK] s.g é chave do separador (g1, g2), não nome
 function grpName(g){return /^g[0-9]+$/.test(g||"")?"":(g||"")}
 function crumbOf(s){const L=[];let x=s;for(;x.up;x=x.up)L.unshift(subName(x.up));L.unshift(x.kind==="svc"?"Accounts & services":subUpName(x));L.push(subName(s));return L.join("  ›  ")}
 function expand(s){const rows=[];s.rows.forEach(r=>{if(r.t==="dyn")rows.push(...r.fn());else rows.push(r)});if(s.extra)rows.push(...s.extra());return {...s,rows}}

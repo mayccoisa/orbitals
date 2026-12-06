@@ -3,7 +3,7 @@
 // acusa o texto que faltar aqui. Carregado só quando o idioma do aparelho é en.
 // Partes por área em fork/i18n/en/<parte>.js, carregadas logo depois desta (cada lote da tradução mexe só na sua).
 (function (D) {
-  const PARTES = ['desktop', 'desktop-2', 'console', 'console-2', 'onboarding'];
+  const PARTES = ['desktop', 'desktop-2', 'console', 'console-2', 'onboarding', 'telas'];
   D.en = Object.assign(D.en || {}, {
   // Barra lateral do Modo Desktop
   'Início': 'Home',
