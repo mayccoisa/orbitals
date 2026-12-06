@@ -623,6 +623,19 @@ window.FORK_HUB = (() => {
     }
   }
 
+  // [FORK] No Modo Desktop o jogo abre na página nova; a ponte e o upstream perguntam aqui (routeDetails)
+  // antes de abrir o Details. A reserva chama o Details com o desvio ligado, para não voltar ao roteamento.
+  let upstreamDetailsBypass = false;
+  function desktopOwnsDetails() {
+    return activeTheme !== 'console' && !!(window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openGame);
+  }
+  function upstreamDetails(game, shelf) {
+    if (!bridge()) return;
+    closeVisualOnly();
+    upstreamDetailsBypass = true;
+    try { bridge().openDetails(game, shelf); } finally { upstreamDetailsBypass = false; }
+  }
+
   function makeContext() {
     return {
       getShelves: () => (bridge() && bridge().getShelves ? bridge().getShelves() : []),
@@ -674,24 +687,26 @@ window.FORK_HUB = (() => {
         if (activeTheme !== 'console' && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openGame) {
           bridge() && bridge().playSfx && bridge().playSfx('open');
           if (window.FORK_MODAL) window.FORK_MODAL.closeAll();
+          // o menu lateral que recusa abrir (sem raiz, sem a página) também é falha: nunca fica sem nada na tela
+          const openPage = () => {
+            if (window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf) === false) throw new Error('o menu lateral recusou abrir o jogo');
+          };
           loadDesktopGame().then(() => {
             if (activeTheme === 'console') return null; // trocou para o Console durante a carga
-            if (activeMode === 'recomp-hub' && hubEl() && hubEl().classList.contains('open')) return window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf);
+            if (activeMode === 'recomp-hub' && hubEl() && hubEl().classList.contains('open')) return openPage();
             // abre o jogo depois do único refreshData do setLayout
             return Promise.resolve(setLayout('recomp-hub', false)).then(() => {
-              if (activeTheme !== 'console' && activeMode === 'recomp-hub') window.FORK_LAYOUT_RECOMP_HUB.openGame(game, realShelf);
+              if (activeTheme === 'console') return;
+              if (activeMode !== 'recomp-hub') throw new Error('o menu lateral não abriu');
+              openPage();
             });
           }).catch(err => {
-            console.warn('[fork:desktop] página do jogo indisponível, abrindo o Details:', err && err.message);
-            if (!bridge()) return;
-            closeVisualOnly();
-            bridge().openDetails(game, realShelf);
+            console.error('[fork:desktop] a página nova do jogo não abriu; abrindo o Details antigo como último recurso:', err && err.message);
+            upstreamDetails(game, realShelf);
           });
           return;
         }
-        if (!bridge()) return;
-        closeVisualOnly();
-        bridge().openDetails(game, realShelf);
+        upstreamDetails(game, realShelf);
       },
       openSettings: opts => {
         if (activeTheme === 'console' && !(opts && (opts.forceUpstream || opts.page)) && window.FORK_CONSOLE_SETTINGS && window.FORK_CONSOLE_SETTINGS.open) {
@@ -1673,6 +1688,11 @@ window.FORK_HUB = (() => {
       openTool(sec);
     },
     openSettings: opts => makeContext().openSettings(opts),
+    routeDetails: (game, shelf) => {
+      if (upstreamDetailsBypass || !game || !desktopOwnsDetails()) return false;
+      makeContext().openDetails(game, shelf);
+      return true;
+    },
     openActivity: opts => openTool('activity', opts),
     openSessionSummary,
     onLibraryUpdated,
