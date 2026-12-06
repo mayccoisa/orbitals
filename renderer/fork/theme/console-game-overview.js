@@ -141,12 +141,21 @@
     const cover = g.kind === 'steam' ? ((g.art && !g.art.madeFromIcon && g.art.front) || '') : (owner.ctx.getCoverUrl ? owner.ctx.getCoverUrl(g) : '');
     // [FORK] CONSOLE-AJUSTES-PLAN 4: capa padrão por baixo da capa e da imagem; se faltar ou quebrar, ela aparece
     const defCover = root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : '';
-    const card = (label, value, key) => `<div class="fkg-stat-card"${key ? ` data-stat="${key}"` : ''}><span class="fkg-stat-label">${esc(label)}</span><span class="fkg-stat-value">${esc(value)}</span></div>`;
+    const card = (label, value, key, muted) => `<div class="fkg-stat-card${muted ? ' is-muted' : ''}"${key ? ` data-stat="${key}"` : ''}><span class="fkg-stat-label">${esc(label)}</span><span class="fkg-stat-value">${esc(value)}</span></div>`;
+    // [FORK] Lojas (tela 5 do rascunho orbitals-lojas, D18): da conta e não instalado, a ação é Instalar, sem glifo dentro
+    const ni = g.installed === false;
+    const store = (g.kind === 'steam' || /^steam-/.test(String(g.id))) ? 'Steam' : ((owner.shelf && (owner.shelf.name || owner.shelf.title)) || 'loja');
+    const since = g.added || g.addedAt || g.ownedSince;
+    const sinceTxt = since ? new Date(since).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const niCards = () => card('Tempo de jogo', 'Nunca jogado', 'time', true) + card('Última sessão', 'Nunca jogado', 'last', true) + (sinceTxt ? card('Na conta desde', sinceTxt, 'added') : '');
+    const mainBtn = ni
+      ? `<button type="button" class="fkc-btn fkg-play fkg-play-col fkg-install" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Instalar;x:Opções;y:Favoritar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg><span>Instalar</span></button><p class="fkg-install-note">Você tem este jogo na ${esc(store)}.<br>Instalar abre a ${esc(store)}.</p>`
+      : `<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;x:Opções;y:Favoritar;lbrb:Trocar de aba;back:Fechar">${glyphOf('ok')}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Jogar</span></button>`;
     // Visão geral (rascunho orbitals-opcoes, tela 6): capa e Jogar | hero, trailer e números | Descrição e Ficha
     const summary = `<section class="fkg-editorial" aria-label="Sobre o jogo">
-      <aside class="fkg-cover-panel"><span class="fkg-cover-art fkg-cover-box">${defCover}${cover ? `<img src="${esc(cover)}" alt="Capa de ${esc(g.title)}" onerror="this.remove()">` : ''}</span><button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;x:Opções;y:Favoritar;lbrb:Trocar de aba;back:Fechar">${glyphOf('ok')}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Jogar</span></button>${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}</aside>
+      <aside class="fkg-cover-panel"><span class="fkg-cover-art fkg-cover-box">${defCover}${cover ? `<img src="${esc(cover)}" alt="Capa de ${esc(g.title)}" onerror="this.remove()">` : ''}</span>${mainBtn}${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}</aside>
       <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-stage"><div class="fkg-media-image">${defCover || '<span>Prévia do jogo</span>'}${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo" onerror="this.remove()">` : ''}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg><span>Assistir trailer</span></button><button type="button" class="fkc-btn" data-expand-shot hidden data-fx data-fx-group="game-panel" data-fx-id="game-expand-shot" data-fx-hints="ok:Ver print em tela cheia;lbrb:Trocar de aba;back:Fechar">${ico('camera')}<span>Ver prints</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div></div>
-        <div class="fkg-stat-cards" data-journey aria-label="Seu progresso">${card('Tempo de jogo', '…', 'time')}${card('Última sessão', '…', 'last')}${(g.added || g.addedAt) ? card('Adicionado', relDay(g.added || g.addedAt), 'added') : ''}</div></section>
+        <div class="fkg-stat-cards" data-journey aria-label="Seu progresso">${ni ? niCards() : `${card('Tempo de jogo', '…', 'time')}${card('Última sessão', '…', 'last')}${(g.added || g.addedAt) ? card('Adicionado', relDay(g.added || g.addedAt), 'added') : ''}`}</div></section>
       <aside class="fkg-side"><article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:Ler descrição;lbrb:Trocar de aba;back:Fechar"><h2 class="fkg-card-title">Descrição</h2><p class="fkg-desc">${info.description ? esc(info.description) : 'A descrição deste jogo ainda não está disponível na biblioteca.'}</p></article>${sheetHtml}</aside>
     </section>`;
     setPanel('overview', summary, owner);
@@ -197,7 +206,8 @@
       const ach = hasAch ? `${achievements.earned || 0} de ${achievements.total}` : 'Sem conquistas nesta fonte';
       const count = (captures && (captures.totalFiltered || (Array.isArray(captures.items) ? captures.items.length : 0))) || 0;
       const box = owner.el.querySelector('[data-journey]');
-      if (box) box.innerHTML = card('Tempo de jogo', total ? fmtDuration(total) : '0 min', 'time')
+      if (box && ni && !total) box.innerHTML = niCards() + (hasAch ? card('Conquistas', ach, 'ach') : '');
+      else if (box) box.innerHTML = card('Tempo de jogo', total ? fmtDuration(total) : '0 min', 'time')
         + card('Última sessão', fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0), 'last')
         + (hasAch ? card('Conquistas', ach, 'ach') : '')
         + ((g.added || g.addedAt) ? card('Adicionado', relDay(g.added || g.addedAt), 'added') : '');

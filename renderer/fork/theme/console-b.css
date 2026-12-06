@@ -507,3 +507,28 @@ body.reduce-motion .fka-row.is-plat .fka-heroic-crest {
     animation: none !important;
   }
 }
+/* [FORK] Lojas (rascunho orbitals-lojas, telas 4, 5 e 10): não instalados e selo Novo */
+.fkl-ni-btn { display: inline-flex; align-items: center; gap: calc(10 * var(--fkc-u)); font-size: var(--fkc-body); font-weight: 500; white-space: nowrap; }
+.fkl-sort-btn + .fkl-ni-btn { margin-left: calc(12 * var(--fkc-u)); }
+.fkl-tabs .fkl-ni-btn { margin-left: auto; }
+.fkl-ni-btn.on { background: #f3efe8; color: #14151a; }
+.fkl-ni-n { color: rgba(243, 239, 232, 0.5); font-weight: 400; }
+.fkl-ni-btn.on .fkl-ni-n { color: rgba(20, 21, 26, 0.6); }
+.fkl-tile.is-ni .fkl-cover > :not(.fkl-new):not(.fkl-ni-chip) { filter: grayscale(.85) brightness(.5); }
+.fkl-tile.is-ni.fx-focus .fkl-cover > :not(.fkl-new):not(.fkl-ni-chip) { filter: grayscale(.3) brightness(.8); }
+.fkl-tile.is-ni .fkl-name { color: rgba(243, 239, 232, 0.72); }
+.fkl-ni-chip {
+  position: absolute; left: calc(10 * var(--fkc-u)); bottom: calc(10 * var(--fkc-u)); z-index: 2;
+  height: max(22px, calc(26 * var(--fkc-u))); padding: 0 calc(9 * var(--fkc-u)); box-sizing: border-box;
+  border-radius: calc(7 * var(--fkc-u)); background: rgba(12, 13, 16, 0.84); color: #f3efe8;
+  display: inline-flex; align-items: center; gap: 5px; font-size: max(11.5px, calc(13 * var(--fkc-u))); font-weight: 500; pointer-events: none;
+}
+.fkl-ni-chip svg { width: max(12px, calc(14 * var(--fkc-u))); height: max(12px, calc(14 * var(--fkc-u))); flex: none; }
+.fkl-new {
+  position: absolute; top: calc(10 * var(--fkc-u)); right: calc(10 * var(--fkc-u)); z-index: 2;
+  height: max(23px, calc(26 * var(--fkc-u))); padding: 0 calc(10 * var(--fkc-u)); border-radius: 999px;
+  background: #f3efe8; color: #14151a; font-size: max(11.5px, calc(13 * var(--fkc-u))); font-weight: 500;
+  display: inline-flex; align-items: center; pointer-events: none;
+}
+.fkg-install-note { margin: calc(14 * var(--fkc-u)) 0 0; color: rgba(243, 239, 232, 0.72); font-size: max(13px, calc(15 * var(--fkc-u))); line-height: 1.4; text-align: center; }
+.fkg-stat-card.is-muted .fkg-stat-value { color: rgba(243, 239, 232, 0.5); font-weight: 500; }

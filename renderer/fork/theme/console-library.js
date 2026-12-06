@@ -172,7 +172,7 @@
     if (id === 'favorites') return st.favEntries ? st.favEntries.length : 0;
     if (id === 'all') {
       const all = st.platforms.find(p => p.id === 'all' || p.isVirtualAll);
-      return all && all.games ? all.games.length : 0;
+      return all && all.games ? visibleOf(all, showNi(st.ctx, 'all')).length : 0;
     }
     if (id === 'repacks') return repackMod() ? repackMod().count() : 0;
     return 0;
@@ -183,15 +183,50 @@
     return `<button type="button" class="fkl-tab${activeId === t.id ? ' sel' : ''}" data-ltab="${t.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
   }
 
-  function libTabsHtml(activeId) {
+  function libTabsHtml(activeId, extra) {
     const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
     const lt = g('lt');
     const rt = g('rt');
     const btns = visibleLibTabs(st && st.repacksVisible).map(t => libTabBtnHtml(t, activeId)).join('');
-    return `<nav class="fkl-tabs" aria-label="Visões da Biblioteca">${lt}${btns}${rt}</nav>`;
+    return `<nav class="fkl-tabs" aria-label="Visões da Biblioteca">${lt}${btns}${rt}${extra || ''}</nav>`;
+  }
+
+  // [FORK] Lojas (IMPORTAR-LOJAS-PLAN D1, D2, D16, D17): a biblioteca recebe também os jogos da conta ainda não
+  // instalados (installed: false); a grade filtra pelo controle "Mostrar não instalados" de cada biblioteca.
+  const LR = () => root.FORK_LOJAS_RULES || null;
+  const isNi = g => !!(g && g.installed === false);
+  const libIdOf = p => (p && (p.id === 'all' || p.isVirtualAll) ? 'all' : (p && p.id) || '');
+  const hiddenOf = p => ((p && p.games) || []).reduce((n, g) => n + (isNi(g) && g.kind !== 'random' ? 1 : 0), 0);
+  const showNi = (ctx, id) => !!(ctx && ctx.getShowNotInstalled && ctx.getShowNotInstalled(id));
+  function visibleOf(p, show) {
+    const games = (p && p.games) || [];
+    return LR() ? LR().visibleGames(games, show) : (show ? games : games.filter(g => !isNi(g)));
+  }
+  // Menu (≡) liga e desliga os não instalados da biblioteca aberta; devolve o estado novo
+  function menuToggle(ctx, id) {
+    if (!ctx || !ctx.setShowNotInstalled || !id) return null;
+    const on = !showNi(ctx, id);
+    ctx.setShowNotInstalled(id, on);
+    return on;
+  }
+  const ICO_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
+  // O glifo do Menu fica dentro do controle (rascunho orbitals-lojas, telas 4 e 10)
+  function niBtnHtml(id, on, n, hintsTail, group) {
+    const gl = root.FORK_CONSOLE && root.FORK_CONSOLE.glyph ? root.FORK_CONSOLE.glyph('menu') : '';
+    return `<button type="button" class="fkc-btn fkl-ni-btn${on ? ' on' : ''}" data-lib-ni="${esc(id)}" aria-pressed="${on ? 'true' : 'false'}" data-fx data-fx-group="${group}" data-fx-id="lib-ni" data-fx-hints="ok:${on ? 'Esconder' : 'Mostrar'} não instalados;menu:Não instalados;${hintsTail}">${gl}<span>Mostrar não instalados</span><span class="fkl-ni-n">${n}</span></button>`;
+  }
+  // Contagem da lombada (D16): instalados de total; console de ROM, o total; e os novos (D17)
+  function spineCount(p, ctx) {
+    const R = LR();
+    const c = R ? R.countLibrary(p.games) : { installed: p.games.length, total: p.games.length, hidden: 0 };
+    const txt = R ? R.countLabel(c) : `${c.total} ${c.total === 1 ? 'jogo' : 'jogos'}`;
+    const nN = ctx && ctx.isNewGame ? p.games.filter(g => g && g.kind !== 'random' && ctx.isNewGame(g)).length : 0;
+    const nv = R && nN ? R.newLabel(nN) : '';
+    return { c, txt: nv ? `${txt} · ${nv}` : txt };
   }
 
   function platformsOf(ctx) {
+    if (ctx.getStorePlatformsFull) return ctx.getStorePlatformsFull() || [];
     if (ctx.getStorePlatforms) return ctx.getStorePlatforms() || [];
     return (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && Array.isArray(s.games) && s.games.length);
   }
@@ -268,14 +303,15 @@
     const defaultId = (flat[0] && flat[0].games.length && flat[0].id) || st.firstId || (flat[0] && flat[0].id);
     return `<div class="fkl-spines" role="list" aria-label="Plataformas"><div class="fkl-group-row fkl-spines-unified">${flat.map(p => {
       const s30 = st.sec30[p.id] || 0;
-      const ariaSub = s30 ? `${fmtHours(s30)} em 30 dias` : `${p.games.length} ${p.games.length === 1 ? 'jogo' : 'jogos'}`;
-      const sub = s30 ? `${ico('clock')}${esc(fmtHours(s30))} em 30 dias` : `${ico('game')}${p.games.length}`;
+      const sc = spineCount(p, st.ctx);
+      const ariaSub = s30 ? `${fmtHours(s30)} em 30 dias, ${sc.txt}` : sc.txt;
+      const sub = s30 ? `${ico('clock')}${esc(fmtHours(s30))} em 30 dias` : `${ico('game')}${esc(sc.txt)}`;
       const m = metaOf(p);
       const bg = m.cardBg || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
       return `<button type="button" class="fkl-spine${p.id === 'all' ? ' fkl-spine-all' : ''}" role="listitem" data-plat="${esc(p.id)}"
         data-fx data-fx-group="content" data-fx-id="spine-${esc(p.id)}"${p.id === defaultId ? ' data-fx-default' : ''}
         data-fx-hints="ok:Abrir;ltrt:Aba;back:Ir para a barra${y3d()}" aria-label="${esc(nameOf(p))}, ${esc(ariaSub)}">
-        <span class="fkl-plat-cover" style="background:${esc(bg)}">${platCardVisual(p, m)}<span class="fkl-plat-count">${ico('game')}${p.games.length}</span></span>
+        <span class="fkl-plat-cover" style="background:${esc(bg)}">${platCardVisual(p, m)}<span class="fkl-plat-count">${ico('game')}${sc.c.installed}</span></span>
         <span class="fkl-spine-meta"><span class="fkl-spine-name">${esc(nameOf(p))}</span><span class="fkl-spine-sub">${sub}</span></span>
       </button>`;
     }).join('')}</div></div>`;
@@ -330,9 +366,12 @@
   function gridHtml(p, isFavView) {
     const stats = st.ctx.getGameStats() || {};
     const curSort = st.sort || 'name';
+    const niN = isFavView ? 0 : hiddenOf(p);
+    const niOn = niN > 0 && showNi(st.ctx, libIdOf(p));
+    const mHint = niN > 0 ? ';menu:Não instalados' : '';
     const rawEntries = isFavView
       ? (st.favEntries || [])
-      : (p.games || []).filter(g => g && g.kind !== 'random').map(g => ({ game: g, shelf: g._realShelf || p }));
+      : visibleOf(p, niOn).filter(g => g && g.kind !== 'random').map(g => ({ game: g, shelf: g._realShelf || p }));
     const entries = (isFavView && curSort === 'name')
       ? rawEntries.slice()
       : sortGridEntries(rawEntries, curSort, stats);
@@ -347,16 +386,20 @@
       const h = fmtHours(stats[g.id] && stats[g.id].totalSec);
       const a = achFor(g);
       const logo = platLogoOf(sh, g);
+      const ni = isNi(g);
+      const nv = !!(st.ctx.isNewGame && st.ctx.isNewGame(g));
+      const chip = ni ? `<span class="fkl-ni-chip">${ICO_DL}Não instalado</span>`
+        : logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : '';
       const cov = coverOf(g);
       const ic = !cov && root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.iconOf ? root.FORK_LAZY_COVERS.iconOf(g) : null;
       const fallbackInner = root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : ic && ic.url
         ? `<span class="fk-cover-icon-card" style="--fk-icon-accent:${esc(ic.accent || '#1d3344')}"><img class="fk-cover-icon-img" src="${esc(ic.url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="fk-cover-icon-title">${esc(g.title)}</span></span>`
         : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
-      return `<button type="button" class="fkl-tile" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Ver detalhes;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}${y3d()}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
-        <span class="fkl-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
+      return `<button type="button" class="fkl-tile${ni ? ' is-ni' : ''}" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
+        data-fx-hints="ok:Ver detalhes;x:Ordenar${mHint};back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}${y3d()}" aria-label="${esc(g.title)}${ni ? ', não instalado' : h ? ', ' + esc(h) : ''}${nv ? ', novo' : ''}${a ? `, ${a.earned} de ${a.total} conquistas` : ''}">
+        <span class="fkl-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${chip}${nv ? '<span class="fkl-new">Novo</span>' : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
-        <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span><span class="fkl-ach-mini${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ico('trophy')}<span>${a.earned}/${a.total}</span>` : ''}</span></span>
+        <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${ni ? 'Não instalado' : h ? esc(h) : '- h'}</span><span class="fkl-ach-mini${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ico('trophy')}<span>${a.earned}/${a.total}</span>` : ''}</span></span>
       </button>`;
     };
     st.vgNeed = !fl && !!VG() && entries.length >= VG().MIN;
@@ -384,8 +427,8 @@
     const emptyAction = isLocal && !entries.length
       ? `<button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-add" data-fx-default data-fx-hints="ok:Adicionar pasta;back:${backHint}">Adicionar pasta</button>`
       : '';
-    const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:Trocar ordenação;x:Ordenar;back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" title="Mudar ordenação (X)">Ordenar: ${esc(sortObj.label)}</button>`;
-    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${sortBtn}</div>
+    const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:Trocar ordenação;x:Ordenar${mHint};back:${isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas'}" title="Mudar ordenação (X)">Ordenar: ${esc(sortObj.label)}</button>`;
+    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${entries.length} ${entries.length === 1 ? 'jogo' : 'jogos'}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:Ordenar;back:' + backHint, 'content') : ''}</div>
       ${fl ? L3().html(st, isFavView || p.id === 'all' ? 'Ir para a barra' : 'Plataformas', title) : ''}<div class="fkl-grid" role="list" aria-label="Jogos de ${esc(title)}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? 'Nenhum favorito ainda' : isLocal ? 'Nenhuma pasta de jogos ainda' : 'Nenhum jogo aqui', text: emptyText, action: emptyAction || undefined }, `<p class="fkl-lead">${emptyText}</p>${emptyAction}`)}</div>`;
   }
 
@@ -488,7 +531,9 @@
     if (!wrap) return;
     const colDeep = st.view === 'collections' && colsMod() && colsMod().isDeep();
     const showTabs = (st.view !== 'grid' || st.platId === 'all') && !colDeep;
-    const tabsBar = showTabs ? libTabsHtml(currentLibTab()) : '';
+    const allP = st.view === 'grid' && st.platId === 'all' ? st.platforms.find(x => x.id === st.platId) : null;
+    const allN = allP ? hiddenOf(allP) : 0;
+    const tabsBar = showTabs ? libTabsHtml(currentLibTab(), allN ? niBtnHtml('all', showNi(st.ctx, 'all'), allN, 'ltrt:Trocar aba;back:Ir para a barra', 'lib-tabs') : '') : '';
     if (st.view === 'collections' && colsMod()) {
       if (st.io) { st.io.disconnect(); st.io = null; }
       wrap.innerHTML = colsMod().renderHtml(tabsBar);
@@ -522,6 +567,8 @@
       if (es) es.addEventListener('click', () => st.ctx.openSettings && st.ctx.openSettings({}));
     }
     wrap.querySelectorAll('[data-ltab]').forEach(b => b.addEventListener('click', () => setLibTab(b.getAttribute('data-ltab'))));
+    const niEl = wrap.querySelector('[data-lib-ni]');
+    if (niEl) niEl.addEventListener('click', () => toggleNi());
     const sortEl = wrap.querySelector('[data-lib-sort]');
     if (sortEl) sortEl.addEventListener('click', () => cycleSort(true));
     wrap.querySelectorAll('[data-local-act]').forEach(b => b.addEventListener('click', () => {
@@ -572,6 +619,23 @@
       }
       st.engine.enterGroup('content');
     }
+  }
+
+  // Menu ou clique no controle: troca e redesenha a grade (no Console o renderActive não remonta), com o foco no mesmo lugar
+  function toggleNi() {
+    if (!st || st.view !== 'grid') return false;
+    const p = st.platforms.find(x => x.id === st.platId);
+    if (!p || !hiddenOf(p)) return false;
+    const f = st.engine && st.engine.focused();
+    const fid = f && f.getAttribute ? f.getAttribute('data-fx-id') : '';
+    if (menuToggle(st.ctx, libIdOf(p)) === null) return false;
+    if (st.vg) { st.vg.destroy(); st.vg = null; }
+    render();
+    if (st.engine) {
+      const el = fid && st.host.querySelector(`[data-fx-id="${CSS.escape(fid)}"]`);
+      if (el) st.engine.focus(el, 'restore'); else st.engine.enterGroup('content');
+    }
+    return true;
   }
 
   function openGame(i) {
@@ -802,6 +866,7 @@
       if (r === 'bar') return 'bar';
       if (r) return true;
     }
+    if (act === 'menu') { toggleNi(); return true; }
     if (L3() && L3().handle(st, act)) return true;
     if (act === 'x' && (st.view === 'grid' || st.view === 'favorites')) {
       cycleSort(false);
@@ -828,7 +893,7 @@
   }
 
   const api = {
-    mount, unmount, openPlatform, handleAction, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours, favoriteGames, LIB_TABS, visibleLibTabs, achFor,
+    mount, unmount, openPlatform, handleAction, menuToggle, spineCount, groupOf, orderSpines, platformSeconds, recentlyPlayed, fmtHours, favoriteGames, LIB_TABS, visibleLibTabs, achFor,
     openCollection: id => {
       if (!st || !colsMod()) return;
       st.view = 'collections';
