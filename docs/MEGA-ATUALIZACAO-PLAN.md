@@ -99,8 +99,17 @@ Cada pedido entra aqui na hora em que é feito, com a prova de que funciona no a
 | 06/12 | Atualização do jogo não conta hora | `tests/fork/playtime-fullscreen-late.test.js` | Feito, falta no PC real |
 | 06/12 | Boot de console sobrevive à atualização | `tests/fork/console-update-relaunch.test.js`, `update-result-stale.test.js` | Feito, falta no PC real |
 | 06/12 | Sincronizar duas vezes não dobra horas | Roteiro da versão | A fazer |
+| 06/12 | Sem glifo em nenhum botão do Console (sobra: Testar no jogo) | `tests/fork/console-sem-glifo-em-botao.test.js` | Corrigido em `536d58c` |
+| 06/12 | Armoury Crate abre junto no boot de console (M13) | Fatia 6 | A fazer |
+| 06/12 | Notificação do Console com nome em uma linha e escala pela tela (M14, M16) | Fatia 6 | A fazer |
+| 06/12 | Telemetria diária com opção de desligar, lado do app | Fatia 3 | A fazer |
+| 06/12 | Feedback de melhoria ou bug pela conta, no app e na LP | Fatia 5 | A fazer |
+| 03/12 e 06/12 | Buscar atualização no Ally encontra a versão nova | Roteiro da versão, no Ally | Falta no aparelho |
+| 05/12 | Fechar o Orbitals no Console não reabre no Desktop | `tests/fork/quit-desktop.test.js`; roteiro (fechar) | Falta no app |
+| 06/12 | Por emulador: pasta do emulador e depois pasta dos jogos | Conferência no app | Falta no app |
+| 05/12 | Página do jogo no Desktop: tempo jogado abaixo do trailer, editora à direita | Conferência no app | Falta no app |
 
-A auditoria dos pedidos desde 25/11 completa esta tabela.
+Auditoria dos pedidos de 25/11 a 06/12 feita em 06/12: os demais pedidos estão no código e ligados.
 
 ## Riscos
 
