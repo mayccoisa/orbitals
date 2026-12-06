@@ -97,9 +97,72 @@
   }
   function countNew(state, ids, now) { let n = 0; for (const id of ids || []) if (isNew(state, id, now)) n++; return n; }
 
+  // O que a interface de hoje vê: as mesmas plataformas sem os não instalados. Plataforma sem nenhum instalado sai
+  // (antes da mesclagem ela nem existia). Sem não instalados devolve a própria lista, para não quebrar o memo.
+  function installedView(platforms) {
+    let touched = false;
+    const out = [];
+    for (const p of platforms || []) {
+      const games = (p && p.games) || [];
+      if (!games.some(g => !isInstalled(g))) { out.push(p); continue; }
+      touched = true;
+      const kept = games.filter(isInstalled);
+      if (kept.length) out.push(Object.assign({}, p, { games: kept }));
+    }
+    return touched ? out : platforms;
+  }
+
+  // Nunca lança jogo não instalado: pede à Steam a instalação (steam://install, allowlist do steam-downloads).
+  function installGame(fork, game) {
+    const appid = game && (game.appid || String(game.id || '').replace(/^steam-/, ''));
+    if (!fork || !fork.steamDownloadsAction || !/^\d{1,10}$/.test(String(appid || ''))) return Promise.resolve({ ok: false });
+    return fork.steamDownloadsAction({ action: 'install', appid: String(appid) });
+  }
+
+  // Estado por conta (profiles.js): preferência "Mostrar não instalados" e selo Novo. Lê a conta ativa uma vez,
+  // acompanha a troca de conta e grava só quando algo mudou. onChange: a lista precisa ser montada de novo.
+  function createStore(fork, onChange, now) {
+    const clock = now || Date.now;
+    let ready = false, active = null, prefs = {}, seen = null;
+    function take(list) {
+      const acc = list && (list.accounts || []).find(a => a.id === list.active);
+      if (!acc || acc.id === active) return false;
+      active = acc.id; prefs = acc.showNotInstalled || {}; seen = acc.newSeen || null; ready = true;
+      return true;
+    }
+    const save = patch => (fork && fork.profilesUpdate && active ? fork.profilesUpdate(Object.assign({ id: active }, patch)).catch(() => {}) : null);
+    if (fork && fork.profilesList) fork.profilesList().then(l => { if (take(l)) onChange(); }).catch(() => {});
+    if (fork && fork.onProfilesChanged) fork.onProfilesChanged(l => { if (take(l)) onChange(); });
+    return {
+      getShow: libId => showNotInstalled(prefs, libId),
+      setShow(libId, on) {
+        const next = setShowNotInstalled(prefs, libId, on);
+        if (showNotInstalled(next, libId) === showNotInstalled(prefs, libId)) return null;
+        prefs = next; onChange();
+        return save({ showNotInstalled: prefs });
+      },
+      // a cada varredura de estantes; antes de ler a conta não grava nada (senão todos virariam "primeira varredura")
+      scan(platforms) {
+        if (!ready) return;
+        const all = (platforms || []).find(p => p && p.isVirtualAll);
+        const ids = all ? all.games.map(g => g.id) : [];
+        const next = recordSeen(seen, ids, clock());
+        if (next !== seen) { seen = next; save({ newSeen: seen }); }
+      },
+      isNew: g => !!g && isNew(seen, g.id, clock()),
+      markOpened(g) {
+        const next = g ? markOpened(seen, g.id) : seen;
+        if (next === seen) return null;
+        seen = next;
+        return save({ newSeen: seen });
+      }
+    };
+  }
+
   const api = {
     NEW_DAYS, isInstalled, mergeNotInstalled, showNotInstalled, setShowNotInstalled, visibleGames,
-    countLibrary, countLabel, hiddenLabel, newLabel, settingsLibraries, recordSeen, isNew, markOpened, countNew
+    countLibrary, countLabel, hiddenLabel, newLabel, settingsLibraries, recordSeen, isNew, markOpened, countNew,
+    installedView, installGame, createStore
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_LOJAS_RULES = api;

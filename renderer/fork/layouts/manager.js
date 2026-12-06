@@ -422,16 +422,37 @@ window.FORK_HUB = (() => {
     return true;
   }
   function invalidateSplitPlatforms() { splitMemo = null; }
-  function buildSplitPlatforms() {
+  // [FORK] IMPORTAR-LOJAS-PLAN D1: não instalados da Steam; regras em util/lojas-rules.js
+  let lojasNI = null, lojasKey = null, lojasSt = null;
+  const LR = () => window.FORK_LOJAS_RULES;
+  function lojasChanged() { invalidateSplitPlatforms(); renderActive(); }
+  function setLojasNI(st) {
+    const n = st && st.notInstalled, k = Array.isArray(n) ? n.map(g => g.gameId).join() : null;
+    if (k === null || k === lojasKey) return;
+    lojasNI = n; lojasKey = k;
+    if (LR()) lojasChanged();
+  }
+  function lojas() {
+    if (!lojasSt && LR()) {
+      lojasSt = LR().createStore(forkApi(), lojasChanged);
+      if (lojasKey === null && forkApi().steamDownloadsState) forkApi().steamDownloadsState().then(setLojasNI, () => {});
+    }
+    return lojasSt;
+  }
+  const lojasDo = (m, a, b) => { const st = lojas(); return st ? st[m](a, b) : null; };
+  const installGame = g => LR() && LR().installGame(forkApi(), g);
+  function buildSplitPlatforms(full) {
     const raw = (bridge() && bridge().getShelves ? bridge().getShelves() : []) || [];
     const sig = shelvesSignature(raw);
-    if (splitMemo && sameSignature(splitMemo.sig, sig)) return splitMemo.out;
-    const out = buildSplitPlatformsFrom(raw);
-    splitMemo = { sig, out };
-    return out;
+    if (!splitMemo || !sameSignature(splitMemo.sig, sig)) {
+      const all = buildSplitPlatformsFrom(raw);
+      lojasDo('scan', all);
+      splitMemo = { sig, all, out: LR() ? LR().installedView(all) : all };
+    }
+    return full ? splitMemo.all : splitMemo.out;
   }
   function buildSplitPlatformsFrom(raw) {
-    const out = [];
+    let out = [];
     const STORE_DEF = {
       steam: { id: 'steam', name: 'Steam' },
       epic: { id: 'epic', name: 'Epic Games' },
@@ -468,6 +489,7 @@ window.FORK_HUB = (() => {
       }
     }
 
+    if (lojasNI && LR()) out = LR().mergeNotInstalled(out, lojasNI);
     const allGames = [];
     const seenIds = new Set();
     for (const p of out) {
@@ -611,6 +633,12 @@ window.FORK_HUB = (() => {
     return {
       getShelves: () => (bridge() && bridge().getShelves ? bridge().getShelves() : []),
       getStorePlatforms: () => buildSplitPlatforms(),
+      getStorePlatformsFull: () => buildSplitPlatforms(true),
+      installGame,
+      getShowNotInstalled: id => !!lojasDo('getShow', id),
+      setShowNotInstalled: (id, on) => lojasDo('setShow', id, on),
+      isNewGame: g => !!lojasDo('isNew', g),
+      markGameOpened: g => lojasDo('markOpened', g),
       getConfig: () => (bridge() && bridge().getConfig ? bridge().getConfig() : null),
       getCoverUrl: g => (bridge() && bridge().getCoverUrl ? bridge().getCoverUrl(g) : ''),
       getSummary: () => cache.summary,
@@ -639,6 +667,7 @@ window.FORK_HUB = (() => {
       },
       playSfx: name => bridge() && bridge().playSfx && bridge().playSfx(name),
       launchGame: (game, shelf) => {
+        if (game && game.installed === false) return installGame(game);
         if (!bridge()) return;
         if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(game, shelf, makeContext());
         closeVisualOnly();
@@ -1201,6 +1230,7 @@ window.FORK_HUB = (() => {
     if (api && api.onActivityChanged) {
       api.onActivityChanged(() => refreshData());
     }
+    if (api && api.onSteamDownloadsChanged) api.onSteamDownloadsChanged(setLojasNI);
     if (window.FORK_NOTIFICATIONS) window.FORK_NOTIFICATIONS.mount();
     refreshData();
     if (initialMode && initialMode !== 'shelf3d') {
@@ -1228,6 +1258,7 @@ window.FORK_HUB = (() => {
   ];
   const CONSOLE_JS = [
     'fork/theme/focus-engine.js',
+    'fork/util/lojas-rules.js',
     'fork/theme/console-home.js',
     'fork/theme/console-collections.js',
     'fork/theme/console-repack.js',
@@ -1306,6 +1337,7 @@ window.FORK_HUB = (() => {
     desktopGameLoad = add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-game.css' })
       .then(() => add('script', { src: 'fork/util/achievement-rules.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game-rules.js' }))
+      .then(() => (LR() ? null : add('script', { src: 'fork/util/lojas-rules.js' })))
       .then(() => (window.FORK_CONSOLE_MANUAL ? null : add('script', { src: 'fork/theme/console-manual.js' }))) // mergeManualSources e PDF
       .then(() => (window.FORK_CONSOLE_MODS ? null : add('script', { src: 'fork/theme/console-mods.js' }))) // conflictSummary
       .then(() => add('script', { src: 'fork/desktop/desktop-game-tabs.js' }))
