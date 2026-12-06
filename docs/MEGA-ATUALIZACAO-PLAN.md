@@ -93,12 +93,12 @@ Cada pedido entra aqui na hora em que é feito, com a prova de que funciona no a
 
 | Data | Pedido | Prova | Situação |
 | --- | --- | --- | --- |
-| 05/12 | Som do Xbox ao trocar de aba e selecionar | `tests/fork/sound-voices.test.js` (motor toca a voz Xbox); ouvir no app na conferência | Corrigido em `f656638`, falta ouvir no app |
+| 05/12 | Som do Xbox ao trocar de aba e selecionar | `tests/fork/sound-voices.test.js` (motor toca a voz Xbox); ouvir no app na conferência | Corrigido em `f656638`; no app a voz ativa é `xbox` (conferência B, 06/12); som audível falta no PC real |
 | 06/12 | Sem glifo do controle dentro de botão no Console | Conferência em Sonnet, DOM e print `conf-console-jogo.png` | Feito |
 | 06/12 | Reabrir o Orbitals com jogo rodando abre o Guia | `tests/fork/reopen-during-game.test.js` | Feito, falta no PC real |
-| 06/12 | Atualização do jogo não conta hora | `tests/fork/playtime-fullscreen-late.test.js` | Feito, falta no PC real |
+| 06/12 | Atualização do jogo não conta hora | `tests/fork/playtime-fullscreen-late.test.js` (teclado e mouse em janela contam desde `d60f860`) | Feito, falta no PC real |
 | 06/12 | Boot de console sobrevive à atualização | `tests/fork/console-update-relaunch.test.js`, `update-result-stale.test.js` | Feito, falta no PC real |
-| 06/12 | Sincronizar duas vezes não dobra horas | Roteiro da versão | A fazer |
+| 06/12 | Sincronizar duas vezes não dobra horas | Roteiro da versão; revisão de código confirmou que a sincronização não mudou | Falta no PC real (perfil de teste sem conta) |
 | 06/12 | Sem glifo em nenhum botão do Console (sobra: Testar no jogo) | `tests/fork/console-sem-glifo-em-botao.test.js` | Corrigido em `536d58c` |
 | 06/12 | Armoury Crate abre junto no boot de console (M13) | Fatia 6 | A fazer |
 | 06/12 | Notificação do Console com nome em uma linha e escala pela tela (M14, M16) | Fatia 6 | A fazer |
@@ -109,10 +109,10 @@ Cada pedido entra aqui na hora em que é feito, com a prova de que funciona no a
 | 06/12 | Por emulador: pasta do emulador e depois pasta dos jogos | Conferência no app | Falta no app |
 | 05/12 | Página do jogo no Desktop: tempo jogado abaixo do trailer, editora à direita | Conferência no app | Falta no app |
 
-| 06/12 | Busca de capa, ícone e fundo na web também no Modo Desktop (hoje só no Console) | Teste do menu do Desktop e print do app aplicando capa | Em andamento |
-| 06/12 | Desktop abre sempre a página nova do jogo, nunca a tela antiga de detalhes | Teste da ponte e prints do app por 6 entradas ou mais | Em andamento |
-| 06/12 | PR #1 (console UX) entra nesta versão | Suíte depois da mescla `c96ef16` e conferência no app | Mesclada, falta no app |
-| 06/12 | Traduzir também o texto do upstream (barra das Configurações completas, avisos do main) pelo `t()` | Régua de chaves (`tests/fork/i18n.test.js`) e conferência no app em inglês | Em andamento |
+| 06/12 | Busca de capa, ícone e fundo na web também no Modo Desktop (hoje só no Console) | Teste do menu do Desktop e print do app aplicando capa | Feito: `183f72b`, `2dd5af7`, `bc55758`; prints `capa-corrigida-*.png`. Jogo de emulador usa o arquivo do PC, como o Console |
+| 06/12 | Desktop abre sempre a página nova do jogo, nunca a tela antiga de detalhes | Teste da ponte e prints do app por 6 entradas ou mais | Feito: `6830564`, `3698053`; 10 entradas provadas no app. Find (`/`) do Desktop não abre o jogo escolhido: depois da 1.28.0 |
+| 06/12 | PR #1 (console UX) entra nesta versão | Suíte depois da mescla `c96ef16` e conferência no app | Feito: conferência C em 06/12, prints `C-*.png` |
+| 06/12 | Traduzir também o texto do upstream (barra das Configurações completas, avisos do main) pelo `t()` | Régua de chaves (`tests/fork/i18n.test.js`) e conferência no app em inglês | Feito nas telas do fork (conferência B). "Ajustes avançados" do upstream segue em inglês desde antes: depois da 1.28.0 |
 
 Auditoria dos pedidos de 25/11 a 06/12 feita em 06/12: os demais pedidos estão no código e ligados.
 
