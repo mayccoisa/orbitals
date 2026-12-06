@@ -27,6 +27,8 @@ O plano de cada modo (`docs/TEMA-CONSOLE-PLAN.md` e `docs/MODO-DESKTOP-PLAN.md`)
 9. **Upstream intocado.** Gancho em arquivo do upstream é de 1 a 3 linhas com `// [FORK]` (`fork-conventions`). A casca de um modo esconde o cabeçalho do upstream por CSS escopado no modo, como `.fkc-host .fk-top`, nunca editando o upstream.
 10. **Uma tela, um caminho por modo.** Toda entrada que abre uma ferramenta (Guia, menu rápido, notificação, atalho, botão de outra tela) leva à versão do modo ativo. No Console, `openTool` em `renderer/fork/layouts/manager.js` manda Capturas e Atividade para o Perfil, Loja e Notícias para as seções do Console; a janela antiga só abre no tema Padrão. Ferramenta nova com tela no Console entra nesse desvio, e o roteiro ganha um caso que abre a ferramenta pela entrada do Guia e confere que a tela do Console está na frente (modelo: `con-guia-capturas-abre-tela-console`). Já aconteceu de "Capturas" pelo Guia abrir "Capturas & Organizador" por cima do Console (28/11/2026).
 
+11. **Configuração em paridade, sempre.** Toda configuração que existe no Desktop existe no Console, e vice-versa, nativa e em português, gravando pela mesma API (regra do dono, 06/12/2026). Nenhum dos dois modos depende do painel antigo em inglês (`renderer/settings.js`) para um ajuste que o outro mostra nativo. Criou ou moveu uma configuração num modo: a do outro entra na mesma rodada, e o teste de paridade em `tests/fork/` cobre a chave nova. Configuração que só faz sentido num modo (ex.: tamanho da janela) vai declarada como exceção no próprio teste, com o motivo.
+
 ## Passos para uma tela nova num modo
 
 1. Leia o plano do modo e o caso no `docs/MAPA-INTERACOES.md`. Pronto quando: você sabe a decisão que governa a tela e as teclas que ela responde.
