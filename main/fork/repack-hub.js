@@ -13,6 +13,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const dns = require('dns');
+const net = require('net');
 const http = require('http');
 const https = require('https');
 const zlib = require('zlib');
@@ -28,19 +29,64 @@ const MAX_BODY_BYTES = 12 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const DNS_TTL_MS = 10 * 60 * 1000;
 
+// [FORK] R2 da revisão da 1.28.0: endereço que não é da internet pública (loopback, rede privada, link-local, CGNAT,
+// multicast, não especificado), em IPv4, IPv6 ou IPv4 dentro de IPv6 (::ffff:a.b.c.d e ::ffff:7f00:1)
+function isPrivateIp(addr) {
+  const a = String(addr || '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  const v = net.isIP(a);
+  if (v === 4) {
+    const p = a.split('.').map(Number);
+    return p[0] === 0 || p[0] === 10 || p[0] === 127 || p[0] >= 224 || (p[0] === 169 && p[1] === 254)
+      || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || (p[0] === 100 && p[1] >= 64 && p[1] <= 127);
+  }
+  if (v !== 6) return true; // não é IP: quem chama já devia ter resolvido
+  const mapped = /^(?:0{0,4}:){0,5}:?ffff:(.+)$/.exec(a) || /^::(\d+\.\d+\.\d+\.\d+)$/.exec(a);
+  if (mapped) {
+    const t = mapped[1];
+    if (net.isIP(t) === 4) return isPrivateIp(t);
+    const hx = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(t);
+    if (hx) { const x = parseInt(hx[1], 16), y = parseInt(hx[2], 16); return isPrivateIp([x >> 8, x & 255, y >> 8, y & 255].join('.')); }
+    return true;
+  }
+  if (a === '::' || a === '::1') return true;
+  const first = parseInt(a.split(':')[0] || '0', 16);
+  return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80 || (first & 0xff00) === 0xff00;
+}
+
 function isSafePublicImageUrl(urlStr) {
   try {
     const u = new URL(String(urlStr || '').trim());
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
-    const h = u.hostname.toLowerCase();
-    if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return false;
-    if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h)) return false;
-    if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return false;
-    if (h === '::1' || h.startsWith('[::1]') || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80')) return false;
+    // (o hostname de IPv6 vem entre colchetes, [fd00::1]: sem tirar, nenhuma comparação de IPv6 casava)
+    const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    if (!h || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return false;
+    if (net.isIP(h)) return !isPrivateIp(h);
     return true;
   } catch {
     return false;
   }
+}
+
+// [FORK] R2: o nome passa no texto, mas o DNS pode apontar para dentro da rede (ou mudar entre a checagem e a conexão).
+// O lookup da imagem recusa o endereço já resolvido; vale em cada salto de redirecionamento, que passa pelo mesmo lookup.
+function makePublicLookup(resolve) {
+  return (hostname, options, callback) => {
+    if (typeof options === 'function') { callback = options; options = {}; }
+    Promise.resolve().then(() => resolve(hostname)).then(
+      records => {
+        const list = Array.isArray(records) ? records : [];
+        const bad = list.find(r => isPrivateIp(r && r.address));
+        if (!list.length || bad) {
+          const err = new Error(`Endereço não público para ${hostname}${bad ? ': ' + bad.address : ''}`);
+          err.code = 'EPRIVATEADDR';
+          return callback(err);
+        }
+        if (options && options.all) callback(null, list);
+        else callback(null, list[0].address, list[0].family);
+      },
+      err => callback(err)
+    );
+  };
 }
 
 function detectImageExt(buf, contentType) {
@@ -58,7 +104,7 @@ function detectImageExt(buf, contentType) {
   return '';
 }
 
-async function fetchImageWithDoh(urlStr, { timeoutMs = 10000, maxRedirects = 4 } = {}) {
+async function fetchImageWithDoh(urlStr, { timeoutMs = 10000, maxRedirects = 4, lookup = publicLookup } = {}) {
   let current = String(urlStr || '').trim();
   for (let hop = 0; hop <= maxRedirects; hop++) {
     if (!isSafePublicImageUrl(current)) throw new Error('URL de imagem não permitida.');
@@ -71,7 +117,7 @@ async function fetchImageWithDoh(urlStr, { timeoutMs = 10000, maxRedirects = 4 }
         hostname: parsed.hostname,
         port: parsed.port || (isHttps ? 443 : 80),
         path: `${parsed.pathname}${parsed.search}`,
-        lookup: lookupWithDoh,
+        lookup,
         timeout: timeoutMs,
         headers: {
           host: parsed.host,
@@ -699,6 +745,8 @@ function lookupWithDoh(hostname, options, callback) {
     err => callback(err)
   );
 }
+
+const publicLookup = makePublicLookup(resolveWithDoh);
 
 function decompressBody(buf, encoding) {
   const enc = String(encoding || '').toLowerCase();
@@ -1361,6 +1409,9 @@ module.exports = {
   infoHash,
   sizeToBytes,
   isSafePublicImageUrl,
+  isPrivateIp,
+  makePublicLookup,
+  fetchImageWithDoh,
   detectImageExt,
   testQbtConnection,
   addTorrentToQbt
