@@ -152,7 +152,7 @@
     const niCards = () => card(t('Tempo de jogo'), t('Nunca jogado'), 'time', true) + card(t('Última sessão'), t('Nunca jogado'), 'last', true) + (sinceTxt ? card(t('Na conta desde'), sinceTxt, 'added') : '');
     const mainBtn = ni
       ? `<button type="button" class="fkc-btn fkg-play fkg-play-col fkg-install" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:${t('Instalar')};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg><span>${t('Instalar')}</span></button><p class="fkg-install-note">${t('Você tem este jogo na {loja}.', { loja: esc(store) })}<br>${t('Instalar abre a {loja}.', { loja: esc(store) })}</p>`
-      : `<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:${t('Jogar')};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${glyphOf('ok')}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>${t('Jogar')}</span></button>`;
+      : `<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:${t('Jogar')};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>${t('Jogar')}</span></button>`;
     // Visão geral (rascunho orbitals-opcoes, tela 6): capa e Jogar | hero, trailer e números | Descrição e Ficha
     const summary = `<section class="fkg-editorial" aria-label="${t('Sobre o jogo')}">
       <aside class="fkg-cover-panel"><span class="fkg-cover-art fkg-cover-box">${defCover}${cover ? `<img src="${esc(cover)}" alt="${t('Capa de {jogo}', { jogo: esc(g.title) })}" onerror="this.remove()">` : ''}</span>${mainBtn}${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}</aside>
@@ -228,7 +228,6 @@
     });
   }
 
-  const glyphOf = b => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? `<span class="fkg-btn-g" aria-hidden="true">${root.FORK_CONSOLE.glyph(b)}</span>` : '';
   // data de adição relativa: Hoje, Ontem ou a data por extenso
   function relDay(ms, now) {
     const d = new Date(Number(ms) || ms); if (isNaN(d)) return '';

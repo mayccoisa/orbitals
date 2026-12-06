@@ -75,7 +75,7 @@
       <div class="fkis-pimg"><img src="${esc(o.thumb)}" alt=""></div>
       <p class="fkis-pt">${esc([size(o), SOURCE[st.source] || t('Busca online')].filter(Boolean).join(' · '))}</p>
       ${r ? `<p class="fkis-pl">${esc(t('Proporção {r}', { r }))}</p>` : ''}<p class="fkis-pl">${esc(WHERE[st.kind])}</p>
-      <button type="button" class="fkis-use" data-is-use>${glyph('ok')}<span>${t('Usar esta imagem')}</span></button>`;
+      <button type="button" class="fkis-use" data-is-use><span>${t('Usar esta imagem')}</span></button>`;
   }
   function gridHtml() {
     const items = st.items.map((o, i) => `<button type="button" class="fkis-item" data-is-pick="${esc(o.id)}" data-is-i="${i}" data-fx data-fx-group="game-menu" data-fx-id="is-r-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Usar esta imagem')};x:${t('Mudar a busca')};back:${t('Voltar')}" aria-label="${o.w ? t('Imagem {i}, {w} por {h}', { i: i + 1, w: o.w, h: o.h }) : t('Imagem {i}', { i: i + 1 })}"><img src="${esc(o.thumb)}" alt="" decoding="async">${o.w ? `<span class="fkis-size">${esc(size(o))}</span>` : ''}</button>`).join('');
@@ -86,7 +86,7 @@
     return `<div class="fkis"><div class="fkis-top"><div><h2 class="fkis-title">${t('Escolher imagem')}</h2><p class="fkis-sub">${esc(st.game.title || '')}</p></div>
         <nav class="fkis-tabs" aria-label="${t('Tipo de imagem')}">${glyph('lb')}${tabs}${glyph('rb')}</nav></div>
       <div class="fkis-term"><div class="fkis-q">${SEARCH}<b>${esc(st.term)}</b><span class="fkis-n">${t({ one: '{n} resultado', other: '{n} resultados' }, { n })}</span></div>
-        <button type="button" class="fkis-change" data-is-change>${glyph('x')}<span>${t('Mudar a busca')}</span></button></div>
+        <button type="button" class="fkis-change" data-is-change><span>${t('Mudar a busca')}</span></button></div>
       <div class="fkis-body"><div class="fkis-scroll"><div class="fkis-grid is-${st.kind}" role="listbox" aria-label="${t('Resultados')}">${items}</div>${more}<p class="fkgm-msg" data-gm-msg role="status" hidden></p></div>
         <aside class="fkis-prev" data-is-prev aria-label="${t('Prévia')}">${previewHtml()}</aside></div></div>`;
   }

@@ -213,8 +213,7 @@
   const ICO_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
   // O glifo do Menu fica dentro do controle (rascunho orbitals-lojas, telas 4 e 10)
   function niBtnHtml(id, on, n, hintsTail, group) {
-    const gl = root.FORK_CONSOLE && root.FORK_CONSOLE.glyph ? root.FORK_CONSOLE.glyph('menu') : '';
-    return `<button type="button" class="fkc-btn fkl-ni-btn${on ? ' on' : ''}" data-lib-ni="${esc(id)}" aria-pressed="${on ? 'true' : 'false'}" data-fx data-fx-group="${group}" data-fx-id="lib-ni" data-fx-hints="ok:${on ? t('Esconder não instalados') : t('Mostrar não instalados')};menu:${t('Não instalados')};${hintsTail}">${gl}<span>${t('Mostrar não instalados')}</span><span class="fkl-ni-n">${n}</span></button>`;
+    return `<button type="button" class="fkc-btn fkl-ni-btn${on ? ' on' : ''}" data-lib-ni="${esc(id)}" aria-pressed="${on ? 'true' : 'false'}" data-fx data-fx-group="${group}" data-fx-id="lib-ni" data-fx-hints="ok:${on ? t('Esconder não instalados') : t('Mostrar não instalados')};menu:${t('Não instalados')};${hintsTail}"><span>${t('Mostrar não instalados')}</span><span class="fkl-ni-n">${n}</span></button>`;
   }
   // Contagem da lombada (D16): instalados de total; console de ROM, o total; e os novos (D17)
   function spineCount(p, ctx) {
