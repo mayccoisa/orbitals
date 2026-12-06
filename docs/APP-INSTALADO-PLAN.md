@@ -30,6 +30,12 @@ Decisões provisórias desta implementação (o dono confirma no teste):
 - P4. A instalação no PC é um script (`scripts/instalar-pasta.mjs`), não um instalador: copia o app, copia os dados
   sem tocar na origem e recusa sobrescrever dados que já estejam no destino.
 
+- P5. O atalho automático da primeira abertura (3ª etapa do boot) fica só para o portátil. Ele nunca tinha rodado de
+  verdade (o erro do `dataDir`); no app em pasta quem cria é o botão, e rodar o exe de dentro do `dist\` não deixa um
+  atalho apontando para o build.
+- P6. O pacote em pasta só pode trazer arquivos da raiz e as pastas `resources\` e `locales\`; qualquer outra pasta
+  (BIOS\, tools\…) recusa o pacote antes de mexer em arquivo.
+
 ## Fatias
 1. **Atalhos** — corrige o `dataDir` da 3ª etapa; `createShortcuts` (Área de Trabalho + Menu Iniciar, sobrescreve);
    IPC `fork:shortcuts:state` / `fork:shortcuts:create` sem argumento da tela; linha nas Configurações dos dois modos;
@@ -51,5 +57,11 @@ Decisões provisórias desta implementação (o dono confirma no teste):
 4. Abrir `Orbitals Game.exe` dessa pasta → Configurações → Atualizações → **Criar atalhos**.
 5. Desafixar o atalho antigo da barra de tarefas e fixar o novo pelo Menu Iniciar.
 
+## Estado (06/12/2026)
+Fatias 1 a 3 prontas no PR, com a revisão de código aplicada. Falta: o dono testar no app (build, instalar, botão,
+abertura e nome no Gerenciador de Tarefas) e confirmar P1 a P6.
+
 ## Próximo passo
-Ver o estado das fatias no PR. Pendência fora deste PR: canal do site com o pacote em pasta (P3).
+Depois do teste do dono: publicar uma versão com `--exe` para o pacote em pasta sair na release. Pendência fora deste
+PR: canal do site com o pacote em pasta (P3). Ao trocar para o app instalado, religar "Iniciar o Windows como console"
+(ele aponta para o exe antigo).

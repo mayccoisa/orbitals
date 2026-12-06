@@ -177,3 +177,38 @@ test('release: o pacote em pasta só sai quando a versão dentro do app.asar é 
     assert.equal(folderBuildEntries('1.30.0', dist), null, 'pasta de outro build não sai com o número novo');
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test('app em pasta: pacote que traz pasta fora do build (BIOS\, tools\) é recusado', async () => {
+  const tmp = mkTemp();
+  const appRoot = path.join(tmp, 'Orbitals Game');
+  const exe = path.join(appRoot, 'Orbitals Game.exe');
+  fs.mkdirSync(path.join(appRoot, 'BIOS'), { recursive: true });
+  fs.writeFileSync(exe, 'EXE-1.28.0');
+  fs.writeFileSync(path.join(appRoot, 'BIOS', 'scph1001.bin'), 'bios-do-usuario');
+  const src = path.join(tmp, 'b');
+  fs.mkdirSync(src);
+  fs.writeFileSync(path.join(src, 'e.exe'), 'EXE-1.29.0');
+  fs.writeFileSync(path.join(src, 'bios.bin'), 'x'.repeat(100));
+  const zipPath = path.join(tmp, 'p.zip');
+  createZipFromEntries([
+    { arcPath: 'OrbitalsGame/Orbitals Game.exe', fullPath: path.join(src, 'e.exe') },
+    { arcPath: 'OrbitalsGame/BIOS/scph1001.bin', fullPath: path.join(src, 'bios.bin') }
+  ], zipPath);
+  const zip = fs.readFileSync(zipPath);
+  let manifest = null;
+  const server = await siteServer(() => manifest, { '/download/OrbitalsGame-1.29.0-windows-pasta.zip': zip });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  manifest = { versao: '1.29.0', pasta: { url: `${base}/download/OrbitalsGame-1.29.0-windows-pasta.zip`, arquivo: 'OrbitalsGame-1.29.0-windows-pasta.zip', sha256: crypto.createHash('sha256').update(zip).digest('hex'), tamanho: zip.length } };
+  try {
+    const mgr = createAutoUpdaterManager({
+      dataDir: path.join(appRoot, 'data'), appRoot, currentVersion: '1.28.0', isPackaged: true, installKind: 'pasta', execPath: exe, portableExe: '',
+      apiBaseUrl: base, siteManifestUrl: `${base}/download/latest.json`, allowedHosts: ['127.0.0.1'], allowHttpForTests: true, spawnHelper: false
+    });
+    await mgr.checkForUpdates({ force: true });
+    await assert.rejects(() => mgr.downloadAndInstall(), /Arquivo inválido no pacote/);
+    assert.equal(fs.readFileSync(path.join(appRoot, 'BIOS', 'scph1001.bin'), 'utf8'), 'bios-do-usuario');
+  } finally {
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

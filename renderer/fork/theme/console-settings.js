@@ -166,6 +166,7 @@
     }
 
     // [FORK] Criar atalhos (docs/APP-INSTALADO-PLAN.md): só no app empacotado; pelo código fica como aviso
+    let busyShortcuts = false;
     function shortcutsRow(sc) {
       const base = { section: t('Atalhos'), id: 'createShortcuts', cfg: 'app.shortcuts', title: t('Atalhos do Orbitals') };
       if (!sc || !sc.available) return { ...base, type: 'note', sub: t('Disponível no app instalado') };
@@ -326,11 +327,18 @@
             ? t('Versão nova disponível: v{v}.', { v: r.latestVersion })
             : ((r && r.error) ? t('Não deu para procurar: {erro}', { erro: r.error }) : t('Você já está na última versão.'));
         } else if (rowId === 'createShortcuts' && f && f.shortcutsCreate) {
+          if (busyShortcuts) return;
+          busyShortcuts = true;
           statusMsg = t('Criando os atalhos…');
           paint();
-          const r = await f.shortcutsCreate();
-          statusMsg = (r && r.msg) || '';
-          if (f.shortcutsState) snap.shortcuts = await f.shortcutsState();
+          try {
+            const r = await f.shortcutsCreate();
+            statusMsg = (r && r.msg) || '';
+            if (f.shortcutsState) snap.shortcuts = await f.shortcutsState();
+          } catch (e) {
+            console.warn('[fork:console-settings] shortcuts:', e && e.message);
+            statusMsg = t('Não deu para criar os atalhos. Veja o log do app.');
+          } finally { busyShortcuts = false; }
         } else if (rowId === 'redoOnboarding' && f && f.onboardingRestart) {
           await f.onboardingRestart();
           back._fkClose();

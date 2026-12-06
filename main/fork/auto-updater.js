@@ -43,6 +43,8 @@ const ALLOWED_GITHUB_HOSTS = [
 
 // Protected top-level directories never overwritten during an update
 const PROTECTED_TOP_DIRS = new Set(['data', 'node_modules', '.git', 'dist']);
+// [FORK] APP-INSTALADO-PLAN: as únicas pastas que o pacote em pasta (dist\win-unpacked) pode trazer
+const PASTA_DIRS = new Set(['resources', 'locales']);
 
 // User state files backed up before every update
 const USER_STATE_FILES = [
@@ -995,7 +997,11 @@ function createAutoUpdaterManager(opts = {}) {
       if (!dst.toLowerCase().startsWith(resolvedRoot.toLowerCase() + path.sep)) {
         throw new Error('Arquivo do pacote apontou para fora da pasta do Meu Hub.');
       }
-      // app em pasta: o exe do pacote vai para o lugar do exe que está rodando (a pasta do app é a raiz)
+      // app em pasta: o exe do pacote vai para o lugar do exe que está rodando (a pasta do app é a raiz). Só entram
+      // arquivos da raiz e as pastas do build (resources, locales): BIOS\, tools\ e afins ao lado do exe são do usuário
+      if (assetKind === 'pasta' && parts.length > 1 && !PASTA_DIRS.has(parts[0].toLowerCase())) {
+        throw new Error(t('Arquivo inválido no pacote: {arquivo}', { arquivo: rel }));
+      }
       if (assetKind === 'pasta' && parts.length === 1 && dst.toLowerCase() === path.resolve(execPath).toLowerCase()) foundExe = true;
       pairs.push([src, dst]);
     }

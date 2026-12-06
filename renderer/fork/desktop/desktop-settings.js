@@ -583,6 +583,9 @@ window.FORK_DESKTOP_SETTINGS = (() => {
             const r = await f.shortcutsCreate();
             statusMsg = (r && r.msg) || '';
             if (f.shortcutsState) snap.shortcuts = await f.shortcutsState();
+          } catch (e) {
+            console.warn('[fork:desktop-settings] shortcuts:', e && e.message);
+            statusMsg = t('Não deu para criar os atalhos. Veja o log do app.');
           } finally {
             render();
           }

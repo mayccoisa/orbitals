@@ -217,4 +217,5 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Já estão na Área de Trabalho e no Menu Iniciar": "Already on the Desktop and in the Start menu",
   "Cria na Área de Trabalho e no Menu Iniciar, com o nome e o ícone do Orbitals": "Creates them on the Desktop and in the Start menu, with the Orbitals name and icon",
   "Disponível no app instalado": "Available in the installed app",
+  "Não deu para criar os atalhos. Veja o log do app.": "Could not create the shortcuts. Check the app log.",
 });

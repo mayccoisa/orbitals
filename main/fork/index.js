@@ -2127,7 +2127,7 @@ function init(d) {
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
     currentVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0',
     isPackaged: !!d.app.isPackaged,
-    installKind: d.app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE ? 'pasta' : '', // [FORK] APP-INSTALADO-PLAN
+    installKind: process.platform === 'win32' && d.app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE ? 'pasta' : '', // [FORK] APP-INSTALADO-PLAN
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     flushConfig: () => { if (d.flushConfig) d.flushConfig(); },
     quitApp: () => { if (d.app && typeof d.app.quit === 'function') d.app.quit(); },
@@ -2384,7 +2384,9 @@ function startup(globalShortcut) {
       return deviceIdentity.ensureKind().catch(e => logf('device kind failed:', e.message));
     });
   }
-  if (deps && deps.app && deps.shell && deps.shell.writeShortcutLink) {
+  // (APP-INSTALADO-PLAN) só o portátil ganha o atalho sozinho na primeira abertura; o app em pasta usa o botão Criar
+  // atalhos (rodar o exe de dentro do dist\ deixaria um atalho apontando para o build)
+  if (deps && deps.app && deps.shell && deps.shell.writeShortcutLink && process.env.PORTABLE_EXECUTABLE_FILE) {
     runStage3('desktop-shortcut', () => {
       const { ensureDesktopShortcut } = require('./desktop-shortcut');
       return ensureDesktopShortcut({

@@ -69,16 +69,21 @@ function verify(dst, files) {
 
 const isInside = (child, root) => { const r = path.relative(path.resolve(root), path.resolve(child)); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
 
-function orbitalsRunning() {
+// processos do Orbitals abertos, fora este próprio script (o .bat roda pelo electron.exe do projeto)
+function orbitalsRunning(selfPid = process.pid) {
   if (process.platform !== 'win32') return [];
   const out = [];
   for (const img of ['Orbitals Game.exe', 'electron.exe', 'OrbitalsGame.exe']) {
     try {
       const txt = execFileSync('tasklist', ['/FI', `IMAGENAME eq ${img}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true });
-      if (txt.toLowerCase().includes(img.toLowerCase())) out.push(img);
+      if (tasklistPids(txt, img).some(pid => pid !== selfPid)) out.push(img);
     } catch (e) { console.warn(`[instalar] Aviso: não deu para conferir se ${img} está aberto (${e.message}).`); }
   }
   return out;
+}
+// "electron.exe","1234","Console","1","50.000 K" → [1234]
+function tasklistPids(csv, img) {
+  return String(csv || '').split(/\r?\n/).map(l => /^"([^"]+)","(\d+)"/.exec(l.trim())).filter(m => m && m[1].toLowerCase() === img.toLowerCase()).map(m => Number(m[2]));
 }
 
 function install(opts = {}, { log = console.log, running = orbitalsRunning } = {}) {
@@ -136,4 +141,4 @@ if (require.main === module) {
   catch (e) { console.error(`[instalar] ERRO: ${e.message}`); process.exitCode = 1; }
 }
 
-module.exports = { install, parseArgs, defaults, listFiles, DATA_SKIP };
+module.exports = { install, parseArgs, defaults, listFiles, tasklistPids, DATA_SKIP };

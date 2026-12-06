@@ -83,3 +83,11 @@ test('instalar: opções da linha de comando', () => {
   assert.equal(parseArgs(['--destino', 'C:\\X']).destino, path.resolve('C:\\X'));
   assert.throws(() => parseArgs(['--apagar']), /desconhecida/);
 });
+
+test('instalar: o próprio script (electron.exe do projeto) não conta como Orbitals aberto', () => {
+  const { tasklistPids } = require('../../scripts/instalar-pasta');
+  const csv = '"electron.exe","1234","Console","1","50.000 K"\r\n"electron.exe","99","Console","1","10.000 K"\r\n';
+  assert.deepEqual(tasklistPids(csv, 'electron.exe'), [1234, 99]);
+  assert.deepEqual(tasklistPids('INFO: Nenhuma tarefa em execução corresponde aos critérios especificados.', 'electron.exe'), []);
+  assert.ok(!tasklistPids('"electron.exe","1234","Console","1","1 K"', 'electron.exe').some(p => p !== 1234), 'só o próprio pid: nada aberto');
+});
