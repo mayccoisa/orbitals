@@ -38,11 +38,11 @@ window.FORK_ONBOARDING = (() => {
   // its confirmation; feats.bootWas = how it was, so only a real change touches Windows' sign-in
   let recompSt = null, feats = null, bootAsk = false;
   const FEATS = [
-    ['vault', 'Backup automático de saves', 'Ao fechar um jogo, guarda uma cópia dos saves dele no Cofre. Cada cópia ocupa o tamanho dos saves, em geral poucos MB.'],
-    ['ach', 'Conquistas com aviso', 'Acompanha suas conquistas e mostra um aviso quando você ganha uma. Quase não ocupa espaço.'],
-    ['cap', 'Captura automática', 'Tira um print a cada 30 minutos de jogo e guarda na galeria de Capturas. Cada print ocupa uns 2 MB.'],
-    ['discord', 'Status no Discord', 'Mostra no Discord o jogo que você está jogando, com o Discord aberto no PC.'],
-    ['boost', 'Desempenho durante o jogo', 'Liga o plano de energia de alto desempenho enquanto você joga e volta ao normal quando o jogo fecha.']
+    ['vault', t('Backup automático de saves'), t('Ao fechar um jogo, guarda uma cópia dos saves dele no Cofre. Cada cópia ocupa o tamanho dos saves, em geral poucos MB.')],
+    ['ach', t('Conquistas com aviso'), t('Acompanha suas conquistas e mostra um aviso quando você ganha uma. Quase não ocupa espaço.')],
+    ['cap', t('Captura automática'), t('Tira um print a cada 30 minutos de jogo e guarda na galeria de Capturas. Cada print ocupa uns 2 MB.')],
+    ['discord', t('Status no Discord'), t('Mostra no Discord o jogo que você está jogando, com o Discord aberto no PC.')],
+    ['boost', t('Desempenho durante o jogo'), t('Liga o plano de energia de alto desempenho enquanto você joga e volta ao normal quando o jogo fecha.')]
   ];
   const STORES = [['steam', 'Steam'], ['epic', 'Epic Games'], ['gog', 'GOG'], ['xbox', 'Xbox (PC)'], ['ea', 'EA app'], ['ubisoft', 'Ubisoft Connect']];
 
@@ -151,7 +151,7 @@ window.FORK_ONBOARDING = (() => {
   }
 
   function foot({ backLabel = t('Voltar'), next = t('Continuar'), nextId = 'next', noBack = false, extra = '' } = {}) {
-    return `<footer class="fko-foot">${noBack ? '' : `<button type="button" class="fko-btn" data-onb="back" ${fx('onb-foot', 'onb-back', 'ok:Voltar')}>${esc(backLabel)}</button>`}
+    return `<footer class="fko-foot">${noBack ? '' : `<button type="button" class="fko-btn" data-onb="back" ${fx('onb-foot', 'onb-back', t('ok:Voltar'))}>${esc(backLabel)}</button>`}
       <span class="grow"></span>${extra}<button type="button" class="fko-btn primary" data-onb="${nextId}" ${fx('onb-foot', 'onb-next', 'ok:' + next)} data-fx-default>${esc(next)}</button></footer>`;
   }
 
@@ -178,28 +178,28 @@ window.FORK_ONBOARDING = (() => {
       foot: foot({ noBack: true, next: t('Começar') })
     }),
     you: () => ({
-      body: `<h1>Como quer ser chamado?</h1>
-        <p class="lead">Esse nome e esse avatar aparecem no seu perfil e na tela de quem vai jogar.</p>
+      body: `<h1>${t('Como quer ser chamado?')}</h1>
+        <p class="lead">${t('Esse nome e esse avatar aparecem no seu perfil e na tela de quem vai jogar.')}</p>
         <div class="fko-me"><img data-onb-me src="${esc(me.avatar)}" alt=""><div style="flex:1">
-          <label class="fko-label" for="fkoName">Seu nome</label>
+          <label class="fko-label" for="fkoName">${t('Seu nome')}</label>
           <input id="fkoName" class="fko-input" maxlength="32" autocomplete="off" placeholder="Por exemplo, Maycon" value="${esc(me.name)}" ${fx('onb-form', 'onb-name')}>
         </div></div>
-        <span class="fko-label">Escolha um avatar</span>
-        <div class="fko-av" role="group" aria-label="Avatares">${AVATARS.map((src, i) =>
-          `<button type="button" data-av="${esc(src)}" aria-pressed="${src === me.avatar}" aria-label="Avatar ${i + 1}" ${fx('onb-av', 'onb-av-' + i, 'ok:Escolher avatar')}><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>
+        <span class="fko-label">${t('Escolha um avatar')}</span>
+        <div class="fko-av" role="group" aria-label="${t('Avatares')}">${AVATARS.map((src, i) =>
+          `<button type="button" data-av="${esc(src)}" aria-pressed="${src === me.avatar}" aria-label="Avatar ${i + 1}" ${fx('onb-av', 'onb-av-' + i, t('ok:Escolher avatar'))}><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>
         <p class="fko-msg" role="status"></p>`,
       foot: foot()
     }),
     accounts: list => ({
-      body: `<h1>Mais alguém joga aqui?</h1>
-        <p class="lead">Cada conta tem suas horas, capturas, saves e favoritos. Os jogos são de todos. Se só você joga, é só continuar.</p>
-        <ul class="fko-acc">${list.accounts.map(a => `<li><img src="${esc(a.avatar)}" alt=""><span>${esc(a.name)}</span><span class="tag">${a.id === list.active ? 'Você' : ''}</span></li>`).join('')}</ul>
-        ${list.accounts.length < 8 ? `<label class="fko-label" for="fkoAcc">Nome de outra pessoa</label>
+      body: `<h1>${t('Mais alguém joga aqui?')}</h1>
+        <p class="lead">${t('Cada conta tem suas horas, capturas, saves e favoritos. Os jogos são de todos. Se só você joga, é só continuar.')}</p>
+        <ul class="fko-acc">${list.accounts.map(a => `<li><img src="${esc(a.avatar)}" alt=""><span>${esc(a.name)}</span><span class="tag">${a.id === list.active ? t('Você') : ''}</span></li>`).join('')}</ul>
+        ${list.accounts.length < 8 ? `<label class="fko-label" for="fkoAcc">${t('Nome de outra pessoa')}</label>
         <div class="fko-row"><input id="fkoAcc" class="fko-input" maxlength="32" autocomplete="off" placeholder="Por exemplo, Mariana" ${fx('onb-form', 'onb-acc-name')}>
-          <button type="button" class="fko-btn" data-onb="add" ${fx('onb-form', 'onb-acc-add', 'ok:Adicionar conta')}>${ICON.plus}Adicionar</button></div>` : '<p class="lead">Chegou ao máximo de 8 contas.</p>'}
-        <p class="lead" style="margin-top:16px;font-size:14px">O avatar de cada um dá para trocar depois, no perfil da conta.</p>
+          <button type="button" class="fko-btn" data-onb="add" ${fx('onb-form', 'onb-acc-add', t('ok:Adicionar conta'))}>${ICON.plus}${t('Adicionar')}</button></div>` : `<p class="lead">${t('Chegou ao máximo de 8 contas.')}</p>`}
+        <p class="lead" style="margin-top:16px;font-size:14px">${t('O avatar de cada um dá para trocar depois, no perfil da conta.')}</p>
         <p class="fko-msg" role="status"></p>`,
-      foot: foot({ next: list.accounts.length > 1 ? 'Continuar' : 'Só eu jogo, continuar' })
+      foot: foot({ next: list.accounts.length > 1 ? t('Continuar') : t('Só eu jogo, continuar') })
     }),
     games: () => {
       const found = consoles.filter(c => hasSomething(c.id));
@@ -209,70 +209,70 @@ window.FORK_ONBOARDING = (() => {
       const list = showAll ? found.concat(main, rest) : found.concat(main);
       const can = dl && dl.supported;
       const lead = found.length
-        ? `Encontramos ${found.length === 1 ? '1 console' : found.length + ' consoles'} neste PC. Ligue os que você quer${can ? ' e baixe o emulador dos que faltam' : ' e aponte o que faltar'}.`
-        : can ? 'Ligue os consoles que você tem e o Orbitals baixa os emuladores para você.' : 'Não encontramos emuladores neste PC. Aponte o emulador e a pasta de jogos de cada console que você tem.';
-      const toggle = showAll ? 'Mostrar menos consoles' : `Mostrar todos os consoles (${consoles.length})`;
+        ? (can ? t({ one: 'Encontramos 1 console neste PC. Ligue os que você quer e baixe o emulador dos que faltam.', other: 'Encontramos {n} consoles neste PC. Ligue os que você quer e baixe o emulador dos que faltam.' }, { n: found.length }) : t({ one: 'Encontramos 1 console neste PC. Ligue os que você quer e aponte o que faltar.', other: 'Encontramos {n} consoles neste PC. Ligue os que você quer e aponte o que faltar.' }, { n: found.length }))
+        : can ? t('Ligue os consoles que você tem e o Orbitals baixa os emuladores para você.') : t('Não encontramos emuladores neste PC. Aponte o emulador e a pasta de jogos de cada console que você tem.');
+      const toggle = showAll ? t('Mostrar menos consoles') : t('Mostrar todos os consoles ({n})', { n: consoles.length });
       const missing = wanted().length;
       return {
-        body: `<h1>Seus jogos e emuladores</h1>
+        body: `<h1>${t('Seus jogos e emuladores')}</h1>
           <p class="lead">${lead}</p>
-          ${can ? `<div class="fko-dl"><div class="grow"><b>Baixar para mim</b><div class="st">Da fonte oficial de cada emulador, para <span data-onb-root>${esc(dl.root)}</span></div></div>
-            <button type="button" class="fko-btn" data-onb="root" ${fx('onb-dl', 'onb-root', 'ok:Trocar pasta')}>Trocar pasta</button>
-            <button type="button" class="fko-btn primary" data-onb="getall" ${missing ? '' : 'disabled'} ${fx('onb-dl', 'onb-getall', 'ok:Baixar emuladores')}>${missing ? `Baixar ${missing === 1 ? '1 emulador' : missing + ' emuladores'}` : 'Nada para baixar'}</button></div>
-          <p class="lead" style="font-size:14px">PS2, PS3 e Switch também pedem arquivos do seu próprio console (BIOS e firmware). O Orbitals não baixa esses arquivos.</p>`
-          : `<div class="fko-note">${ICON.mouse}<div><b>Aponte os emuladores que já estão no PC</b><span>Dá para mudar tudo depois em Configurações.</span></div></div>`}
+          ${can ? `<div class="fko-dl"><div class="grow"><b>${t('Baixar para mim')}</b><div class="st">${t('Da fonte oficial de cada emulador, para')} <span data-onb-root>${esc(dl.root)}</span></div></div>
+            <button type="button" class="fko-btn" data-onb="root" ${fx('onb-dl', 'onb-root', t('ok:Trocar pasta'))}>${t('Trocar pasta')}</button>
+            <button type="button" class="fko-btn primary" data-onb="getall" ${missing ? '' : 'disabled'} ${fx('onb-dl', 'onb-getall', t('ok:Baixar emuladores'))}>${missing ? t({ one: 'Baixar 1 emulador', other: 'Baixar {n} emuladores' }, { n: missing }) : t('Nada para baixar')}</button></div>
+          <p class="lead" style="font-size:14px">${t('PS2, PS3 e Switch também pedem arquivos do seu próprio console (BIOS e firmware). O Orbitals não baixa esses arquivos.')}</p>`
+          : `<div class="fko-note">${ICON.mouse}<div><b>${t('Aponte os emuladores que já estão no PC')}</b><span>${t('Dá para mudar tudo depois em Configurações.')}</span></div></div>`}
           <ul class="fko-cons">${list.map(conRow).join('')}</ul>
           ${rest.length ? `<button type="button" class="fko-link" data-onb="all" ${fx('onb-form', 'onb-all', 'ok:' + toggle)}>${toggle}</button>` : ''}
           <p class="fko-msg" role="status"></p>`,
-        foot: foot({ extra: `<button type="button" class="fko-btn" data-onb="redetect" ${fx('onb-foot', 'onb-redetect', 'ok:Procurar de novo')}>Procurar de novo</button>` })
+        foot: foot({ extra: `<button type="button" class="fko-btn" data-onb="redetect" ${fx('onb-foot', 'onb-redetect', t('ok:Procurar de novo'))}>${t('Procurar de novo')}</button>` })
       };
     },
     stores: () => ({
-      body: `<h1>Jogos de PC</h1>
-        <p class="lead">Os jogos instalados por estas lojas entram na biblioteca sozinhos. Desligue as que você não usa.</p>
-        <ul class="fko-cons">${STORES.map(([id, label]) => `<li><button type="button" class="fko-tg" role="switch" aria-checked="${!!stores[id]}" aria-label="${esc(label)}" data-store="${id}" ${fx('onb-stores', 'onb-st-' + id, 'ok:Ligar ou desligar')}></button>
-          <div><div class="nm">${esc(label)}</div>${id === 'steam' ? `<div class="st${stores.steamPath ? ' ok' : ''}">${stores.steamPath ? 'Encontrada em ' + esc(stores.steamPath) : 'Não encontrada neste PC'}</div>` : ''}</div><span></span></li>`).join('')}</ul>
+      body: `<h1>${t('Jogos de PC')}</h1>
+        <p class="lead">${t('Os jogos instalados por estas lojas entram na biblioteca sozinhos. Desligue as que você não usa.')}</p>
+        <ul class="fko-cons">${STORES.map(([id, label]) => `<li><button type="button" class="fko-tg" role="switch" aria-checked="${!!stores[id]}" aria-label="${esc(label)}" data-store="${id}" ${fx('onb-stores', 'onb-st-' + id, t('ok:Ligar ou desligar'))}></button>
+          <div><div class="nm">${esc(label)}</div>${id === 'steam' ? `<div class="st${stores.steamPath ? ' ok' : ''}">${stores.steamPath ? t('Encontrada em {p}', { p: esc(stores.steamPath) }) : t('Não encontrada neste PC')}</div>` : ''}</div><span></span></li>`).join('')}</ul>
         <p class="fko-msg" role="status"></p>`,
       foot: foot()
     }),
     recomp: () => {
       const found = !!(recompSt && recompSt.launcher && recompSt.launcher.found);
       return {
-        body: `<h1>Recompilações</h1>
-          <p class="lead">Recompilações são jogos antigos refeitos para rodar direto no PC, sem emulador. O RecompLauncher instala e atualiza esses jogos, e o Orbitals mostra todos na biblioteca.</p>
-          <ul class="fko-cons"><li><span></span><div><div class="nm">RecompLauncher</div><div class="st${found ? ' ok' : ''}">${found ? `Encontrado neste PC${recompSt.launcher.games ? ` · ${recompSt.launcher.games} ${recompSt.launcher.games === 1 ? 'jogo' : 'jogos'}` : ''}` : 'Ainda não está neste PC'}</div></div>
-            <div class="acts">${found ? '' : `<button type="button" class="fko-btn" data-onb="recomp-get" ${fx('onb-recomp', 'onb-recomp-get', 'ok:Abrir a página oficial')}>Baixar</button>`}
-            <button type="button" class="fko-btn" data-onb="recomp-have" ${fx('onb-recomp', 'onb-recomp-have', 'ok:Apontar o RecompLauncher')}>${found ? 'Trocar' : 'Já tenho'}</button></div></li></ul>
-          <p class="lead" style="font-size:14px">${found ? 'Os jogos dele já entram na biblioteca.' : 'Baixar abre a página oficial dele no GitHub. Depois de instalado, o Orbitals encontra sozinho. Se você não usa, é só continuar.'}</p>
+        body: `<h1>${t('Recompilações')}</h1>
+          <p class="lead">${t('Recompilações são jogos antigos refeitos para rodar direto no PC, sem emulador. O RecompLauncher instala e atualiza esses jogos, e o Orbitals mostra todos na biblioteca.')}</p>
+          <ul class="fko-cons"><li><span></span><div><div class="nm">RecompLauncher</div><div class="st${found ? ' ok' : ''}">${found ? t('Encontrado neste PC') + (recompSt.launcher.games ? ' · ' + t({ one: '1 jogo', other: '{n} jogos' }, { n: recompSt.launcher.games }) : '') : t('Ainda não está neste PC')}</div></div>
+            <div class="acts">${found ? '' : `<button type="button" class="fko-btn" data-onb="recomp-get" ${fx('onb-recomp', 'onb-recomp-get', t('ok:Abrir a página oficial'))}>Baixar</button>`}
+            <button type="button" class="fko-btn" data-onb="recomp-have" ${fx('onb-recomp', 'onb-recomp-have', t('ok:Apontar o RecompLauncher'))}>${found ? t('Trocar') : t('Já tenho')}</button></div></li></ul>
+          <p class="lead" style="font-size:14px">${found ? t('Os jogos dele já entram na biblioteca.') : t('Baixar abre a página oficial dele no GitHub. Depois de instalado, o Orbitals encontra sozinho. Se você não usa, é só continuar.')}</p>
           <p class="fko-msg" role="status"></p>`,
-        foot: foot({ next: found ? 'Continuar' : 'Continuar sem ele' })
+        foot: foot({ next: found ? t('Continuar') : t('Continuar sem ele') })
       };
     },
     features: () => ({
-      body: `<h1>O que o Orbitals faz por você</h1>
-        <p class="lead">Já vem tudo ligado. Desligue o que não quiser. Dá para mudar depois em Configurações.</p>
-        <ul class="fko-cons">${FEATS.map(([id, label, text]) => `<li><button type="button" class="fko-tg" role="switch" aria-checked="${!!feats[id]}" aria-label="${esc(label)}" data-feat="${id}" ${fx('onb-feats', 'onb-ft-' + id, 'ok:Ligar ou desligar')}></button>
+      body: `<h1>${t('O que o Orbitals faz por você')}</h1>
+        <p class="lead">${t('Já vem tudo ligado. Desligue o que não quiser. Dá para mudar depois em Configurações.')}</p>
+        <ul class="fko-cons">${FEATS.map(([id, label, text]) => `<li><button type="button" class="fko-tg" role="switch" aria-checked="${!!feats[id]}" aria-label="${esc(label)}" data-feat="${id}" ${fx('onb-feats', 'onb-ft-' + id, t('ok:Ligar ou desligar'))}></button>
           <div style="min-width:0"><div class="nm">${esc(label)}</div><div class="st">${esc(text)}</div></div><span></span></li>`).join('')}</ul>
-        <div class="fko-sec">Iniciar como console</div>
-        <ul class="fko-cons"><li><button type="button" class="fko-tg" role="switch" aria-checked="${!!feats.boot}" aria-label="Iniciar como console" data-feat="boot" ${fx('onb-feats', 'onb-ft-boot', 'ok:Ligar ou desligar')}></button>
-          <div style="min-width:0"><div class="nm">Ligar o PC direto no Orbitals</div><div class="st">O Windows abre no Orbitals em vez da Área de Trabalho, como um console. Para entrar na Área de Trabalho, segure Shift ao entrar no Windows ou escolha Modo Desktop no Guia.</div></div><span></span></li></ul>
-        ${bootAsk ? `<div class="fko-boot" role="alertdialog" aria-label="Confirmar Iniciar como console"><b>Ligar o PC direto no Orbitals?</b>
-          <div class="st">Vale a partir da próxima vez que você entrar no Windows. Para desfazer, desligue aqui ou em Configurações.</div>
-          <div class="fko-row"><button type="button" class="fko-btn primary" data-onb="boot-yes" ${fx('onb-boot', 'onb-boot-yes', 'ok:Confirmar')}>Sim, ligar</button><button type="button" class="fko-btn" data-onb="boot-no" ${fx('onb-boot', 'onb-boot-no', 'ok:Cancelar')}>Agora não</button></div></div>` : ''}
+        <div class="fko-sec">${t('Iniciar como console')}</div>
+        <ul class="fko-cons"><li><button type="button" class="fko-tg" role="switch" aria-checked="${!!feats.boot}" aria-label="${t('Iniciar como console')}" data-feat="boot" ${fx('onb-feats', 'onb-ft-boot', t('ok:Ligar ou desligar'))}></button>
+          <div style="min-width:0"><div class="nm">${t('Ligar o PC direto no Orbitals')}</div><div class="st">${t('O Windows abre no Orbitals em vez da Área de Trabalho, como um console. Para entrar na Área de Trabalho, segure Shift ao entrar no Windows ou escolha Modo Desktop no Guia.')}</div></div><span></span></li></ul>
+        ${bootAsk ? `<div class="fko-boot" role="alertdialog" aria-label="${t('Confirmar Iniciar como console')}"><b>${t('Ligar o PC direto no Orbitals?')}</b>
+          <div class="st">${t('Vale a partir da próxima vez que você entrar no Windows. Para desfazer, desligue aqui ou em Configurações.')}</div>
+          <div class="fko-row"><button type="button" class="fko-btn primary" data-onb="boot-yes" ${fx('onb-boot', 'onb-boot-yes', t('ok:Confirmar'))}>${t('Sim, ligar')}</button><button type="button" class="fko-btn" data-onb="boot-no" ${fx('onb-boot', 'onb-boot-no', t('ok:Cancelar'))}>${t('Agora não')}</button></div></div>` : ''}
         <p class="fko-msg" role="status"></p>`,
       foot: foot()
     }),
     done: sum => ({
       body: `<h1>Tudo pronto, ${esc(me.name || 'jogador')}</h1>
-        <p class="lead">Agora o Orbitals vai para a tela cheia. Pegue o controle.</p>
+        <p class="lead">${t('Agora o Orbitals vai para a tela cheia. Pegue o controle.')}</p>
         <div class="fko-sum">
           <div><b>${sum.accounts}</b><span>${sum.accounts === 1 ? 'conta' : 'contas'}</span></div>
-          <div><b>${sum.consoles}</b><span>${sum.consoles === 1 ? 'console com emulador' : 'consoles com emulador'}</span></div>
-          <div><b>${sum.games}</b><span>${sum.games === 1 ? 'jogo encontrado' : 'jogos encontrados'}</span></div>
+          <div><b>${sum.consoles}</b><span>${sum.consoles === 1 ? t('console com emulador') : t('consoles com emulador')}</span></div>
+          <div><b>${sum.games}</b><span>${sum.games === 1 ? t('jogo encontrado') : t('jogos encontrados')}</span></div>
         </div>
-        <p class="lead" style="font-size:14px">Tudo isso dá para mudar depois em Configurações. Para voltar à janela, use Modo Desktop no Guia.</p>
+        <p class="lead" style="font-size:14px">${t('Tudo isso dá para mudar depois em Configurações. Para voltar à janela, use Modo Desktop no Guia.')}</p>
         <p class="fko-msg" role="status"></p>`,
-      foot: foot({ noBack: true, next: 'Ir para o Console', nextId: 'finish' })
+      foot: foot({ noBack: true, next: t('Ir para o Console'), nextId: 'finish' })
     })
   };
 
@@ -280,16 +280,16 @@ window.FORK_ONBOARDING = (() => {
   const shortPath = p => { const parts = String(p || '').split(/[\\/]/).filter(Boolean); return parts.length > 3 ? '…\\' + parts.slice(-2).join('\\') : String(p || ''); };
   const canGet = id => !!(dl && dl.supported && bySys[id]);
   const srcName = src => ((dl && dl.items.find(i => i.id === src)) || {}).name || 'emulador';
-  const STAGE = { resolve: 'Procurando a versão mais nova…', extract: 'Extraindo…', wait: 'Na fila para baixar' };
+  const STAGE = { resolve: t('Procurando a versão mais nova…'), extract: t('Extraindo…'), wait: t('Na fila para baixar') };
   function rowStatus(c) {
     const g = games[c.id], emu = esc(c.emulatorName || 'emulador');
-    const dirs = g.romDirs.length ? ` · ${g.romDirs.length === 1 ? '1 pasta de jogos' : g.romDirs.length + ' pastas de jogos'}` : ' · sem pasta de jogos';
+    const dirs = g.romDirs.length ? ` · ${t({ one: '1 pasta de jogos', other: '{n} pastas de jogos' }, { n: g.romDirs.length })}` : ' · ' + t('sem pasta de jogos');
     const job = bySys[c.id] && jobs[bySys[c.id]];
     if (!g.emulator && job) {
       if (job.err) return { cls: ' err', text: esc(job.err) };
-      return { cls: '', text: job.stage === 'download' ? `Baixando ${esc(srcName(bySys[c.id]))}${job.pct ? ` · ${job.pct}%` : '…'}` : STAGE[job.stage] || 'Baixando…' };
+      return { cls: '', text: job.stage === 'download' ? t('Baixando {x}', { x: esc(srcName(bySys[c.id])) }) + (job.pct ? ` · ${job.pct}%` : '…') : STAGE[job.stage] || t('Baixando…') };
     }
-    return { cls: g.emulator ? ' ok' : '', text: (g.emulator ? `${emu} em ${esc(shortPath(g.emulator))}` : `Sem emulador (${emu})`) + dirs };
+    return { cls: g.emulator ? ' ok' : '', text: (g.emulator ? t('{emu} em {p}', { emu, p: esc(shortPath(g.emulator)) }) : t('Sem emulador ({emu})', { emu })) + dirs };
   }
   // the consoles switched on with no emulator yet that can get one: one download per emulator (Dolphin serves GameCube and Wii)
   function wanted() {
@@ -345,7 +345,7 @@ window.FORK_ONBOARDING = (() => {
         if (src === 'retroarch') gotRetro = true;
         delete jobs[src];
       } catch (e) {
-        jobs[src].err = (e && e.message ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'O download falhou.');
+        jobs[src].err = (e && e.message ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : t('O download falhou.'));
         console.warn('[fork:onboarding] download', src, 'falhou:', e && e.message);
       }
       queue.shift();
@@ -374,11 +374,11 @@ window.FORK_ONBOARDING = (() => {
     const emu = esc(c.emulatorName || 'emulador');
     const st = rowStatus(c);
     const src = bySys[c.id], job = src && jobs[src];
-    const get = !g.emulator && canGet(c.id) ? `<button type="button" class="fko-btn" data-get="${esc(c.id)}" ${job && !job.err ? 'disabled' : ''} ${fx('onb-cons', 'onb-get-' + c.id, 'ok:Baixar emulador')}>${job && job.err ? 'Tentar de novo' : 'Baixar ' + esc(srcName(src))}</button>` : '';
-    return `<li class="${g.enabled ? '' : 'off'}"><button type="button" class="fko-tg" role="switch" aria-checked="${g.enabled}" aria-label="${esc(c.name)} na biblioteca" data-con="${esc(c.id)}" ${fx('onb-cons', 'onb-con-' + c.id, 'ok:Ligar ou desligar')}></button>
+    const get = !g.emulator && canGet(c.id) ? `<button type="button" class="fko-btn" data-get="${esc(c.id)}" ${job && !job.err ? 'disabled' : ''} ${fx('onb-cons', 'onb-get-' + c.id, t('ok:Baixar emulador'))}>${job && job.err ? t('Tentar de novo') : 'Baixar ' + esc(srcName(src))}</button>` : '';
+    return `<li class="${g.enabled ? '' : 'off'}"><button type="button" class="fko-tg" role="switch" aria-checked="${g.enabled}" aria-label="${t('{x} na biblioteca', { x: esc(c.name) })}" data-con="${esc(c.id)}" ${fx('onb-cons', 'onb-con-' + c.id, t('ok:Ligar ou desligar'))}></button>
       <div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="st${st.cls}" data-st="${esc(c.id)}" title="${esc(g.emulator || '')}">${st.text}</div></div>
-      <div class="acts">${get}<button type="button" class="fko-btn" data-emu="${esc(c.id)}" ${fx('onb-cons', 'onb-emu-' + c.id, 'ok:Apontar emulador')}>${g.emulator ? 'Trocar emulador' : get ? 'Já tenho' : 'Apontar emulador'}</button>
-      <button type="button" class="fko-btn" data-dir="${esc(c.id)}" ${fx('onb-cons', 'onb-dir-' + c.id, 'ok:Adicionar pasta')}>Pasta de jogos</button></div></li>`;
+      <div class="acts">${get}<button type="button" class="fko-btn" data-emu="${esc(c.id)}" ${fx('onb-cons', 'onb-emu-' + c.id, t('ok:Apontar emulador'))}>${g.emulator ? t('Trocar emulador') : get ? t('Já tenho') : t('Apontar emulador')}</button>
+      <button type="button" class="fko-btn" data-dir="${esc(c.id)}" ${fx('onb-cons', 'onb-dir-' + c.id, t('ok:Adicionar pasta'))}>${t('Pasta de jogos')}</button></div></li>`;
   }
   // what this PC has: main's detect (emulators, game folders, Steam, media apps), applied only where nothing is set yet
   async function detectGames() {
@@ -405,7 +405,7 @@ window.FORK_ONBOARDING = (() => {
     stores.apps = (det && det.apps) || {};
   }
   async function saveGames() {
-    if (queue.length) throw new Error('Espere os downloads terminarem para continuar.');
+    if (queue.length) throw new Error(t('Espere os downloads terminarem para continuar.'));
     const b = bs();
     const cfg = (await b.getConfig()).config;
     for (const [id, g] of Object.entries(games)) {
@@ -428,12 +428,12 @@ window.FORK_ONBOARDING = (() => {
       for (const c of consoles) {
         const g = games[c.id];
         if (bySys[c.id] !== 'retroarch' || !g.enabled || !/retroarch\.exe$/i.test(g.emulator || '')) continue;
-        busyView(`Baixando o núcleo do RetroArch para ${c.name}…`);
+        busyView(t('Baixando o núcleo do RetroArch para {x}…', { x: c.name }));
         await b.getCore(c.id).catch(e => { fails.push(c.name); console.warn('[fork:onboarding] núcleo', c.id, 'falhou:', e.message); });
       }
     }
     if (b.emuSetupAuto) {
-      busyView('Configurando os emuladores…');
+      busyView(t('Configurando os emuladores…'));
       const r = await b.emuSetupAuto().catch(e => { console.warn('[fork:onboarding] configurar para mim falhou:', e.message); return null; });
       if (r) console.log('[fork:onboarding] configurar para mim:', JSON.stringify({ agora: r.done, depois: r.later, mantidos: r.left }));
     }
@@ -454,7 +454,7 @@ window.FORK_ONBOARDING = (() => {
     cfg.setupDone = true;
     await b.saveConfig(cfg);
     // the shelves are built again with what was just set up (the refresh the classic wizard does when it closes)
-    busyView('Montando sua biblioteca…');
+    busyView(t('Montando sua biblioteca…'));
     const t0 = performance.now();
     if (window.Shelf && window.Shelf.refresh) await window.Shelf.refresh(true);
     console.log(`[fork:onboarding] biblioteca montada em ${Math.round(performance.now() - t0)} ms`);
@@ -491,7 +491,7 @@ window.FORK_ONBOARDING = (() => {
       tryIt('Discord', f.discordSetConfig && f.discordSetConfig({ enabled: !!feats.discord })),
       tryIt('desempenho e início', f.consoleBootSaveConfig && f.consoleBootSaveConfig(cb))
     ]);
-    if (fails.length) throw new Error(`Não deu para salvar: ${fails.join(', ')}. Tente de novo.`);
+    if (fails.length) throw new Error(t('Não deu para salvar: {x}. Tente de novo.', { x: fails.join(', ') }));
     feats.bootWas = feats.boot;
     // the save backup scans every game's saves: it runs behind, the onboarding does not wait for it
     if (feats.vault && f.saveVaultAutoAllDetected) f.saveVaultAutoAllDetected()
@@ -510,7 +510,7 @@ window.FORK_ONBOARDING = (() => {
   // the name and avatar also live in the config the rest of the app reads (ui.profileName / ui.profileAvatar)
   async function saveMe() {
     const name = ($('#fkoName') && $('#fkoName').value || '').trim().slice(0, 32);
-    if (!name) throw new Error('Digite um nome para continuar.');
+    if (!name) throw new Error(t('Digite um nome para continuar.'));
     me.name = name;
     await api().profilesUpdate({ id: me.id, name, avatar: me.avatar });
     const b = bs();
@@ -536,7 +536,7 @@ window.FORK_ONBOARDING = (() => {
   // ---------- render and actions ----------
   function busyView(text) {
     const box = $('.fko');
-    if (box) box.innerHTML = `${side()}<div class="fko-main"><div class="fko-body"><div class="fko-inner"><h1>Um instante</h1><p class="fko-wait" role="status">${esc(text)}</p></div></div></div>`;
+    if (box) box.innerHTML = `${side()}<div class="fko-main"><div class="fko-body"><div class="fko-inner"><h1>${t('Um instante')}</h1><p class="fko-wait" role="status">${esc(text)}</p></div></div></div>`;
   }
   async function show(id) {
     step = id;
@@ -546,11 +546,11 @@ window.FORK_ONBOARDING = (() => {
     if (id === 'you') { await loadMe(); page = pages.you(); }
     else if (id === 'accounts') page = pages.accounts(await f.profilesList());
     else if (id === 'games' || id === 'stores') {
-      if (!games) { busyView('Procurando emuladores e jogos neste PC…'); await detectGames(); }
+      if (!games) { busyView(t('Procurando emuladores e jogos neste PC…')); await detectGames(); }
       await loadDl();
       page = pages[id]();
     }
-    else if (id === 'recomp') { if (!recompSt) { busyView('Procurando o RecompLauncher…'); await loadRecomp(); } page = pages.recomp(); }
+    else if (id === 'recomp') { if (!recompSt) { busyView(t('Procurando o RecompLauncher…')); await loadRecomp(); } page = pages.recomp(); }
     else if (id === 'features') { await loadFeats(); page = pages.features(); }
     else if (id === 'done') { if (!me.id) await loadMe(); page = pages.done(await summary()); }
     else page = pages[id]();
@@ -572,7 +572,7 @@ window.FORK_ONBOARDING = (() => {
     const box = $('.fko');
     if (box) box.setAttribute('aria-busy', 'true');
     say('');
-    try { await fn(); } catch (e) { say(e.message || 'Algo deu errado. Tente de novo.'); console.warn('[fork:onboarding]', e.message); }
+    try { await fn(); } catch (e) { say(e.message || t('Algo deu errado. Tente de novo.')); console.warn('[fork:onboarding]', e.message); }
     finally { busy = false; const b = $('.fko'); if (b) b.removeAttribute('aria-busy'); }
   }
 
@@ -593,14 +593,14 @@ window.FORK_ONBOARDING = (() => {
   }
   async function pickEmu(id) {
     const c = consoles.find(x => x.id === id);
-    const p = await bs().pick({ kind: 'file', title: `Emulador de ${c ? c.name : id}` });
+    const p = await bs().pick({ kind: 'file', title: t('Emulador de {x}', { x: c ? c.name : id }) });
     if (!p) return;
     Object.assign(games[id], { emulator: p, enabled: true, touched: true });
     await show('games');
   }
   async function pickDir(id) {
     const c = consoles.find(x => x.id === id);
-    const p = await bs().pick({ kind: 'folder', title: `Pasta de jogos de ${c ? c.name : id}` });
+    const p = await bs().pick({ kind: 'folder', title: t('Pasta de jogos de {x}', { x: c ? c.name : id }) });
     if (!p) return;
     const g = games[id];
     if (!g.romDirs.some(d => d.toLowerCase() === p.toLowerCase())) g.romDirs.push(p);
@@ -632,7 +632,7 @@ window.FORK_ONBOARDING = (() => {
       if (act === 'next') run(next);
       else if (act === 'add') run(addAccount);
       else if (act === 'all') { showAll = !showAll; run(() => show('games')); }
-      else if (act === 'redetect') run(async () => { busyView('Procurando de novo…'); await detectGames(); await show('games'); });
+      else if (act === 'redetect') run(async () => { busyView(t('Procurando de novo…')); await detectGames(); await show('games'); });
       else if (act === 'finish') run(finish);
       else if (act === 'recomp-get') run(() => api().recompDownloadPage());
       else if (act === 'recomp-have') run(pickRecomp);
@@ -648,7 +648,7 @@ window.FORK_ONBOARDING = (() => {
       btn.setAttribute('aria-checked', String(g.enabled));
       btn.closest('li').classList.toggle('off', !g.enabled);
       const all = $('[data-onb="getall"]'), n = wanted().length;
-      if (all) { all.disabled = !n; all.textContent = n ? `Baixar ${n === 1 ? '1 emulador' : n + ' emuladores'}` : 'Nada para baixar'; }
+      if (all) { all.disabled = !n; all.textContent = n ? t({ one: 'Baixar 1 emulador', other: 'Baixar {n} emuladores' }, { n }) : t('Nada para baixar'); }
     }));
     back.querySelectorAll('[data-feat]').forEach(btn => btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-feat');
@@ -684,7 +684,7 @@ window.FORK_ONBOARDING = (() => {
   async function reopen(id) {
     if (back && back.isConnected) return show(id);
     css();
-    back = window.FORK_MODAL.open({ className: 'fko-backdrop', ariaLabel: 'Configuração inicial do Orbitals', html: '<section class="fko" role="document"></section>', onAction: act => (act === 'back' ? prev() : false), onClose: () => { back = null; } });
+    back = window.FORK_MODAL.open({ className: 'fko-backdrop', ariaLabel: t('Configuração inicial do Orbitals'), html: '<section class="fko" role="document"></section>', onAction: act => (act === 'back' ? prev() : false), onClose: () => { back = null; } });
     // D1: the first setup happens in a window, with the Windows taskbar
     const b = bs();
     if (b && b.winMode && window.bsPlatform && window.bsPlatform.has && window.bsPlatform.has('winMode')) {
