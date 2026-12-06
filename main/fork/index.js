@@ -1175,7 +1175,7 @@ function registerIpc() {
   handle('fork:profiles:add', o => profiles.add({ name: str(obj(o).name, 60), avatar: str(obj(o).avatar, 500) }));
   handle('fork:profiles:update', o => {
     const p = obj(o), ids = v => (Array.isArray(v) ? v.slice(0, 5000).map(x => str(x, 1024)) : undefined);
-    return profiles.update(str(p.id, 12), { ...(p.name != null ? { name: str(p.name, 60) } : {}), ...(p.avatar != null ? { avatar: str(p.avatar, 500) } : {}), favorites: ids(p.favorites), hidden: ids(p.hidden) });
+    return profiles.update(str(p.id, 12), { ...(p.name != null ? { name: str(p.name, 60) } : {}), ...(p.avatar != null ? { avatar: str(p.avatar, 500) } : {}), favorites: ids(p.favorites), hidden: ids(p.hidden), showNotInstalled: p.showNotInstalled, newSeen: p.newSeen }); // os dois últimos: profiles.js limpa
   });
   handle('fork:profiles:switch', async o => {
     // the session being played belongs to whoever started it: no switching with a game open

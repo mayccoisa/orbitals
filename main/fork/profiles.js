@@ -21,7 +21,28 @@ const num = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Numbe
 // slice 2: each account keeps its own favorites and hidden games (game ids); undefined = never saved yet
 const MAX_IDS = 5000;
 const cleanIds = v => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x && x.length <= 1024))].slice(0, MAX_IDS) : undefined);
-const withLists = (acc, a) => { const f = cleanIds(a.favorites), h = cleanIds(a.hidden); if (f) acc.favorites = f; if (h) acc.hidden = h; return acc; };
+// Lojas sem instalar (IMPORTAR-LOJAS-PLAN D2, D11, D17): "Mostrar não instalados" por biblioteca ({ id: true })
+// e o estado do selo Novo ({ first, seen: { id: data }, opened: { id: 1 } }), também por conta
+const LIB_RE = /^[\w-]{1,40}$/;
+const cleanShow = v => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = {};
+  for (const k of Object.keys(v).slice(0, 100)) if (LIB_RE.test(k) && v[k] === true) o[k] = true;
+  return o;
+};
+const cleanStamps = (v, one) => {
+  const o = {};
+  if (!v || typeof v !== 'object') return o;
+  for (const k of Object.keys(v).slice(0, MAX_IDS)) if (k && k.length <= 1024 && num(v[k])) o[k] = one ? 1 : num(v[k]);
+  return o;
+};
+const cleanSeen = v => (v && typeof v === 'object' && num(v.first) ? { first: num(v.first), seen: cleanStamps(v.seen), opened: cleanStamps(v.opened, true) } : undefined);
+const withLists = (acc, a) => {
+  const f = cleanIds(a.favorites), h = cleanIds(a.hidden), sh = cleanShow(a.showNotInstalled), ns = cleanSeen(a.newSeen);
+  if (f) acc.favorites = f; if (h) acc.hidden = h; if (sh) acc.showNotInstalled = sh; if (ns) acc.newSeen = ns;
+  return acc;
+};
+const copyAcc = a => (a ? JSON.parse(JSON.stringify(a)) : {});
 
 // whatever is on disk -> a valid state, or null when nothing usable is there
 function normalize(raw) {
@@ -51,7 +72,7 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
   let loading = null;
   let writing = Promise.resolve();
 
-  const view = () => ({ active: state.active, accounts: state.accounts.map(a => ({ ...a, ...(a.favorites ? { favorites: a.favorites.slice() } : {}), ...(a.hidden ? { hidden: a.hidden.slice() } : {}) })) });
+  const view = () => ({ active: state.active, accounts: state.accounts.map(copyAcc) });
   const save = () => {
     const snap = JSON.parse(JSON.stringify(state));
     writing = writing.then(() => fsx.writeJsonAtomic(file, snap, true)).catch(e => log('[fork:profiles] profiles.json não gravado:', e.message));
@@ -93,7 +114,7 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
   }
 
   async function list() { await load(); return view(); }
-  async function active() { await load(); return { ...state.accounts.find(a => a.id === state.active) }; }
+  async function active() { await load(); return copyAcc(state.accounts.find(a => a.id === state.active)); }
 
   async function add({ name, avatar } = {}) {
     await load();
@@ -112,7 +133,7 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
     state.accounts.push(acc);
     await save();
     changed();
-    return { ...acc };
+    return copyAcc(acc);
   }
 
   async function update(id, patch = {}) {
@@ -129,7 +150,7 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
     withLists(acc, patch);
     await save();
     changed();
-    return { ...acc };
+    return copyAcc(acc);
   }
 
   async function switchTo(id) {
