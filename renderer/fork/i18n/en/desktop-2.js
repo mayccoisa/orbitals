@@ -316,4 +316,10 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Loja · Promoções & Wishlist": "Store · Deals & Wishlist",
   "Loja Steam e Wishlist": "Steam Store and Wishlist",
   "{n} de {total} instalados": "{n} of {total} installed",
+  "há {n}h": "{n}h ago",
+  "Central de Notificações": "Notification center",
+  "Silenciar em jogo": "Mute while playing",
+  "Limpar tudo": "Clear all",
+  "+1 nova": "+1 new",
+  "1 registrada": "1 taken",
 });

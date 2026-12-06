@@ -550,7 +550,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
               <span class="rcd-plat-art">${platMarkHtml(s, m.short || m.name || s.name)}</span>
               <span class="rcd-plat-info">
                 <span class="rcd-plat-txt">
-                  <span class="rcd-plat-name">${esc(m.name || s.name)}</span>
+                  <span class="rcd-plat-name">${esc(s.id === 'local' ? t('Jogos Locais') : m.name || s.name)}</span>
                   <span class="rcd-plat-foot">${sec > 0 ? t('{tempo} jogados', { tempo: esc(fmt(sec)) }) : t('Abrir biblioteca')}</span>
                 </span>
                 <span class="rcd-plat-count">${cnt} ${cnt === 1 ? 'jogo' : 'jogos'}</span>

@@ -1,7 +1,9 @@
 'use strict';
-// [FORK] Central de Notificações (Popover Desktop + executor de ações compartilhado).
+// [FORK] Notificações: popover e executor de ações.
 window.FORK_NOTIFICATIONS = (() => {
-  const esc = s => (window.FORK_ESC ? window.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+  const esc = s => (window.FORK_ESC ? window.FORK_ESC(s) : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
+  const loc = () => (window.FORK_I18N && FORK_I18N.current()) === 'en' ? 'en-US' : 'pt-BR';
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
 
   const ICONS = {
@@ -14,12 +16,12 @@ window.FORK_NOTIFICATIONS = (() => {
     system: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'
   };
 
-  const FILTERS = [
-    { id: 'all', label: 'Tudo' },
-    { id: 'games', label: 'Jogos' },
-    { id: 'achievement', label: 'Conquistas' },
-    { id: 'store', label: 'Loja' },
-    { id: 'system', label: 'Sistema' }
+  const FILTERS = () => [
+    { id: 'all', label: t('Tudo') },
+    { id: 'games', label: t('Jogos') },
+    { id: 'achievement', label: t('Conquistas') },
+    { id: 'store', label: t('Loja') },
+    { id: 'system', label: t('Sistema') }
   ];
 
   let popEl = null;
@@ -30,17 +32,18 @@ window.FORK_NOTIFICATIONS = (() => {
   function relativeTime(ts) {
     const diff = Math.max(0, Date.now() - Number(ts || 0));
     const min = Math.floor(diff / 60000);
-    if (min < 1) return 'agora';
-    if (min < 60) return `há ${min} min`;
+    if (min < 1) return t('agora');
+    if (min < 60) return t('há {n} min', { n: min });
     const h = Math.floor(min / 60);
-    if (h < 24) return `há ${h}h`;
+    if (h < 24) return t('há {n}h', { n: h });
     const d = Math.floor(h / 24);
-    if (d === 1) return 'ontem';
-    return `há ${d} dias`;
+    if (d === 1) return t('ontem');
+    return t({ one: 'há 1 dia', other: 'há {n} dias' }, { n: d });
   }
 
   function bellHtml(cls = 'fk-btn fk-notif-btn', withLabel = false) {
-    return `<button type="button" class="${esc(cls)}" data-fk-notif-btn aria-label="Notificações" title="Notificações">${ICONS.bell}${withLabel ? '<span>Notificações</span>' : ''}<span class="fk-notif-badge" hidden>0</span></button>`;
+    const L = esc(t('Notificações'));
+    return `<button type="button" class="${esc(cls)}" data-fk-notif-btn aria-label="${L}" title="${L}">${ICONS.bell}${withLabel ? `<span>${L}</span>` : ''}<span class="fk-notif-badge" hidden>0</span></button>`;
   }
 
   function updateBadges(summary) {
@@ -60,10 +63,10 @@ window.FORK_NOTIFICATIONS = (() => {
     if (s <= 0) return '';
     try {
       const d = new Date(s);
-      const day = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-      const t1 = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const day = d.toLocaleDateString(loc(), { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const t1 = d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
       const e = Number(endMs) || 0;
-      const t2 = e > s ? new Date(e).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+      const t2 = e > s ? new Date(e).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }) : '';
       return t2 && t2 !== t1 ? `${day} · ${t1}–${t2}` : `${day} · ${t1}`;
     } catch { return ''; }
   }
@@ -111,7 +114,7 @@ window.FORK_NOTIFICATIONS = (() => {
       if (capUrl) thumbs.push(capUrl);
     }
     const plat = String(d.platformLabel || '').trim();
-    const eyebrow = plat ? `Sessão encerrada · ${plat}` : 'Sessão encerrada';
+    const eyebrow = plat ? t('Sessão encerrada · {plat}', { plat }) : t('Sessão encerrada');
     const platLogoSrc = (d.platformId && window.FORK_CONSOLE && typeof window.FORK_CONSOLE.platLogo === 'function')
       ? window.FORK_CONSOLE.platLogo(d.platformId, { source: d.platformId })
       : '';
@@ -120,67 +123,67 @@ window.FORK_NOTIFICATIONS = (() => {
     const achPct = achTotal > 0 ? Math.max(0, Math.min(100, Math.round((achEarned / achTotal) * 100))) : 0;
     const achSess = d.achUnlockedSession != null ? Number(d.achUnlockedSession) : null;
     const achMainVal = achSess != null
-      ? (achSess > 0 ? `+${achSess} ${achSess === 1 ? 'nova' : 'novas'}` : (achTotal > 0 ? `${achEarned}/${achTotal}` : '0'))
+      ? (achSess > 0 ? t({ one: '+1 nova', other: '+{n} novas' }, { n: achSess }) : (achTotal > 0 ? `${achEarned}/${achTotal}` : '0'))
       : (d.achievementsText || '—');
     const achSubHtml = achTotal > 0
       ? `<div class="fkc-session-prog"><div class="fkc-session-bar${achPct === 100 ? ' is-plat' : ''}"><span style="width:${achPct}%"></span></div><span class="fkc-session-stat-sub">${achEarned}/${achTotal} · ${achPct}%</span></div>`
-      : `<span class="fkc-session-stat-sub">${achSess === 0 ? 'Nenhuma nova nesta sessão' : 'Sem conquistas rastreadas'}</span>`;
+      : `<span class="fkc-session-stat-sub">${achSess === 0 ? t('Nenhuma nova nesta sessão') : t('Sem conquistas rastreadas')}</span>`;
     const sessionNum = Number(d.sessionNumber || d.sessionsCount) || 0;
     const whenText = fmtSessionStamp(d.startedAt, d.endedAt);
     const capCount = Number(d.capturesCount || 0);
     const capsGalleryHtml = thumbs.length
-      ? `<div class="fkc-session-cap-strip">${thumbs.map((u, idx) => `<div class="fkc-session-cap-thumb"><img src="${esc(u)}" alt="Captura ${idx + 1}" loading="lazy"></div>`).join('')}</div>`
-      : `<span class="fkc-session-stat-sub">${capCount > 0 ? `${capCount} registrada${capCount > 1 ? 's' : ''}` : 'Nenhuma nesta sessão'}</span>`;
+      ? `<div class="fkc-session-cap-strip">${thumbs.map((u, idx) => `<div class="fkc-session-cap-thumb"><img src="${esc(u)}" alt="${esc(t('Captura {n}', { n: idx + 1 }))}" loading="lazy"></div>`).join('')}</div>`
+      : `<span class="fkc-session-stat-sub">${capCount > 0 ? t({ one: '1 registrada', other: '{n} registradas' }, { n: capCount }) : t('Nenhuma nesta sessão')}</span>`;
 
     const back = window.FORK_MODAL.open({
       className: 'fk-session-modal-backdrop',
-      ariaLabel: 'Resumo da sessão',
+      ariaLabel: t('Resumo da sessão'),
       html: `
-        <section class="fkc-session-dialog" role="document">
-          <header class="fkc-session-hero">
-            ${heroUrl ? `<div class="fkc-session-hero-bg" style="background-image:url('${esc(heroUrl)}')" aria-hidden="true"></div>` : ''}
-            <div class="fkc-session-head">
-              <div class="fkc-session-poster">${posterUrl ? `<img src="${esc(posterUrl)}" alt="${esc(d.title || 'Jogo')}">` : ICONS.session}</div>
-              <div class="fkc-session-meta">
-                <div class="fkc-session-kicker">
-                  ${platLogoSrc ? `<img class="fkc-plat-inline" src="${esc(platLogoSrc)}" alt="">` : ''}
-                  <span class="fkc-session-eyebrow">${esc(eyebrow)}</span>
-                </div>
-                <h2 class="fkc-session-title">${esc(d.title || 'Jogo')}</h2>
-                <div class="fkc-session-chips">
-                  ${sessionNum > 0 ? `<span class="fkc-session-chip">${ICONS.session}<span>Sessão #${sessionNum}</span></span>` : ''}
-                  ${whenText ? `<span class="fkc-session-chip"><span>${esc(whenText)}</span></span>` : ''}
-                  ${d.cloudSync && d.cloudSync.label ? `<span class="fkc-session-chip" style="${d.cloudSync.status === 'synced' ? 'border-color:rgba(52,211,153,0.45);color:#a7f3d0' : ''}"><span>${esc(d.cloudSync.label)}</span></span>` : ''}
-                  ${d.saveSynced ? `<span class="fkc-session-save">${ICONS.save}<span>Save sincronizado</span></span>` : ''}
-                </div>
-              </div>
-            </div>
-          </header>
-          <div class="fkc-session-body">
-            <div class="fkc-session-stats">
-              <div class="fkc-session-stat">
-                <span class="fkc-session-stat-lbl">${ICONS.session}<span>Tempo jogado</span></span>
-                <strong class="fkc-session-stat-val">${esc(d.durationText || '0m')}</strong>
-                <span class="fkc-session-stat-sub">${d.totalPlaytimeText ? `Total acumulado · ${esc(d.totalPlaytimeText)}` : 'Duração desta jogatina'}</span>
-              </div>
-              <div class="fkc-session-stat">
-                <span class="fkc-session-stat-lbl">${ICONS.achievement}<span>Conquistas</span></span>
-                <strong class="fkc-session-stat-val${achPct === 100 && achTotal > 0 ? ' is-plat' : ''}">${esc(achMainVal)}</strong>
-                ${achSubHtml}
-              </div>
-              <div class="fkc-session-stat">
-                <span class="fkc-session-stat-lbl">${ICONS.capture}<span>Capturas</span></span>
-                <strong class="fkc-session-stat-val">${esc(d.capturesText || '0')}</strong>
-                ${capsGalleryHtml}
-              </div>
-            </div>
-            <footer class="fkc-session-actions">
-              ${capCount > 0 ? '<button type="button" class="fk-btn" data-session-caps>Ver capturas</button>' : ''}
-              ${d.gameId && !d.hideOpenGame ? '<button type="button" class="fk-btn" data-session-game>Ver jogo</button>' : ''}
-              <button type="button" class="fk-btn primary fkc-session-primary" data-session-ok>Continuar</button>
-            </footer>
+  <section class="fkc-session-dialog" role="document">
+    <header class="fkc-session-hero">
+      ${heroUrl ? `<div class="fkc-session-hero-bg" style="background-image:url('${esc(heroUrl)}')" aria-hidden="true"></div>` : ''}
+      <div class="fkc-session-head">
+        <div class="fkc-session-poster">${posterUrl ? `<img src="${esc(posterUrl)}" alt="${esc(d.title || t('Jogo'))}">` : ICONS.session}</div>
+        <div class="fkc-session-meta">
+          <div class="fkc-session-kicker">
+            ${platLogoSrc ? `<img class="fkc-plat-inline" src="${esc(platLogoSrc)}" alt="">` : ''}
+            <span class="fkc-session-eyebrow">${esc(eyebrow)}</span>
           </div>
-        </section>
+          <h2 class="fkc-session-title">${esc(d.title || t('Jogo'))}</h2>
+          <div class="fkc-session-chips">
+            ${sessionNum > 0 ? `<span class="fkc-session-chip">${ICONS.session}<span>${t('Sessão #{n}', { n: sessionNum })}</span></span>` : ''}
+            ${whenText ? `<span class="fkc-session-chip"><span>${esc(whenText)}</span></span>` : ''}
+            ${d.cloudSync && d.cloudSync.label ? `<span class="fkc-session-chip" style="${d.cloudSync.status === 'synced' ? 'border-color:rgba(52,211,153,0.45);color:#a7f3d0' : ''}"><span>${esc(d.cloudSync.label)}</span></span>` : ''}
+            ${d.saveSynced ? `<span class="fkc-session-save">${ICONS.save}<span>${t('Save sincronizado')}</span></span>` : ''}
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="fkc-session-body">
+      <div class="fkc-session-stats">
+        <div class="fkc-session-stat">
+          <span class="fkc-session-stat-lbl">${ICONS.session}<span>${t('Tempo jogado')}</span></span>
+          <strong class="fkc-session-stat-val">${esc(d.durationText || '0m')}</strong>
+          <span class="fkc-session-stat-sub">${d.totalPlaytimeText ? esc(t('Total acumulado · {total}', { total: d.totalPlaytimeText })) : t('Duração desta jogatina')}</span>
+        </div>
+        <div class="fkc-session-stat">
+          <span class="fkc-session-stat-lbl">${ICONS.achievement}<span>${t('Conquistas')}</span></span>
+          <strong class="fkc-session-stat-val${achPct === 100 && achTotal > 0 ? ' is-plat' : ''}">${esc(achMainVal)}</strong>
+          ${achSubHtml}
+        </div>
+        <div class="fkc-session-stat">
+          <span class="fkc-session-stat-lbl">${ICONS.capture}<span>${t('Capturas')}</span></span>
+          <strong class="fkc-session-stat-val">${esc(d.capturesText || '0')}</strong>
+          ${capsGalleryHtml}
+        </div>
+      </div>
+      <footer class="fkc-session-actions">
+        ${capCount > 0 ? `<button type="button" class="fk-btn" data-session-caps>${t('Ver capturas')}</button>` : ''}
+        ${d.gameId && !d.hideOpenGame ? `<button type="button" class="fk-btn" data-session-game>${t('Ver jogo')}</button>` : ''}
+        <button type="button" class="fk-btn primary fkc-session-primary" data-session-ok>${t('Continuar')}</button>
+      </footer>
+    </div>
+  </section>
       `
     });
     const okBtn = back.querySelector('[data-session-ok]');
@@ -210,7 +213,7 @@ window.FORK_NOTIFICATIONS = (() => {
     popEl.id = 'fkNotifPopover';
     popEl.className = 'fk-notif-pop';
     popEl.hidden = true;
-    popEl.setAttribute('aria-label', 'Central de Notificações');
+    popEl.setAttribute('aria-label', t('Central de Notificações'));
     document.body.appendChild(popEl);
 
     document.addEventListener('pointerdown', e => {
@@ -230,7 +233,7 @@ window.FORK_NOTIFICATIONS = (() => {
     const data = f && f.notificationsList ? await f.notificationsList({ category: activeFilter }) : { items: [], unreadCount: 0, dnd: false, dndInGame: true };
     updateBadges(data);
 
-    const pills = FILTERS.map(fl => `<button type="button" class="fk-notif-pill ${activeFilter === fl.id ? 'sel' : ''}" data-filter="${fl.id}">${esc(fl.label)}</button>`).join('');
+    const pills = FILTERS().map(fl => `<button type="button" class="fk-notif-pill ${activeFilter === fl.id ? 'sel' : ''}" data-filter="${fl.id}">${esc(fl.label)}</button>`).join('');
     const listHtml = data.items && data.items.length
       ? data.items.map(it => {
           const thumbHtml = it.thumb ? `<img class="fk-notif-thumb" src="${esc(it.thumb)}" alt="" loading="lazy">` : '';
@@ -242,26 +245,26 @@ window.FORK_NOTIFICATIONS = (() => {
               ${it.body ? `<span>${esc(it.body)}</span>` : ''}
               <time>${esc(relativeTime(it.createdAt))}</time>
             </div>
-            <button type="button" class="fk-notif-dismiss" data-dismiss="${esc(it.id)}" aria-label="Dispensar" title="Dispensar">×</button>
+            <button type="button" class="fk-notif-dismiss" data-dismiss="${esc(it.id)}" aria-label="${t('Dispensar')}" title="${t('Dispensar')}">×</button>
           </article>
         `;
         }).join('')
-      : '<div class="fk-notif-empty">Nenhuma notificação por aqui.</div>';
+      : `<div class="fk-notif-empty">${t('Nenhuma notificação por aqui.')}</div>`;
 
     el.innerHTML = `
-      <header class="fk-notif-head">
-        <h3 class="fk-notif-title">Notificações</h3>
-        <div class="fk-notif-head-actions">
-          <label class="fk-notif-dnd"><input type="checkbox" data-dnd ${data.dnd ? 'checked' : ''}>Não perturbe</label>
-          <button type="button" class="fk-notif-link" data-mark-all>Marcar lidas</button>
-        </div>
-      </header>
-      <nav class="fk-notif-filters">${pills}</nav>
-      <div class="fk-notif-list">${listHtml}</div>
-      <footer class="fk-notif-foot">
-        <label class="fk-notif-dnd"><input type="checkbox" data-dnd-game ${data.dndInGame !== false ? 'checked' : ''}>Silenciar em jogo</label>
-        <button type="button" class="fk-notif-link" data-clear-all>Limpar tudo</button>
-      </footer>
+<header class="fk-notif-head">
+  <h3 class="fk-notif-title">${t('Notificações')}</h3>
+  <div class="fk-notif-head-actions">
+    <label class="fk-notif-dnd"><input type="checkbox" data-dnd ${data.dnd ? 'checked' : ''}>${t('Não perturbe')}</label>
+    <button type="button" class="fk-notif-link" data-mark-all>${t('Marcar lidas')}</button>
+  </div>
+</header>
+<nav class="fk-notif-filters">${pills}</nav>
+<div class="fk-notif-list">${listHtml}</div>
+<footer class="fk-notif-foot">
+  <label class="fk-notif-dnd"><input type="checkbox" data-dnd-game ${data.dndInGame !== false ? 'checked' : ''}>${t('Silenciar em jogo')}</label>
+  <button type="button" class="fk-notif-link" data-clear-all>${t('Limpar tudo')}</button>
+</footer>
     `;
 
     el.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => {
@@ -312,7 +315,7 @@ window.FORK_NOTIFICATIONS = (() => {
     }
     const inLeftHalf = rect.left < vw / 2;
     if (inLeftHalf) {
-      // Sino na sidebar: abre ao lado direito da sidebar, alinhado ao topo do sino
+      // sino na sidebar: abre à direita dele
       const side = anchor.closest && anchor.closest('.rc-side');
       const baseLeft = side ? side.getBoundingClientRect().right + 12 : rect.right + 12;
       const left = Math.max(12, Math.min(vw - popW - 12, baseLeft));
@@ -355,6 +358,7 @@ window.FORK_NOTIFICATIONS = (() => {
   function mount() {
     if (mounted) return;
     mounted = true;
+    for (const b of document.querySelectorAll('[data-fk-notif-btn]')) b.title = b.ariaLabel = t('Notificações'); // sino fixo do index.html
     document.addEventListener('click', e => {
       const btn = e.target && e.target.closest && e.target.closest('[data-fk-notif-btn]');
       if (!btn) return;

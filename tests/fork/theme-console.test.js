@@ -826,6 +826,8 @@ test('Atividade: clicar em sessão na notificação, no histórico/perfil ou den
     close() {},
     closeAll() {}
   };
+  popDoc.documentElement = {};
+  vm.runInNewContext(read('renderer/fork/util/i18n.js'), popSandbox); // t() troca {n} em 'Sessão #{n}'
   vm.runInNewContext(read('renderer/fork/notifications/notifications-popover.js'), popSandbox);
   // Notificação antiga com action: { type: 'open-game' } mas category: 'session'
   popSandbox.window.FORK_NOTIFICATIONS.runAction(

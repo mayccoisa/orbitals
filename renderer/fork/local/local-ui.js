@@ -1,8 +1,8 @@
 'use strict';
-// [FORK] Jogos Locais: biblioteca e o gerenciador vindo do BuscaDeJogosLocais.
+// [FORK] Jogos Locais: biblioteca e gerenciador.
 
 window.FORK_LOCAL_LIB = (() => {
-  const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
+  const esc = window.FORK_ESC; // util/esc.js carrega antes
   const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
   const fmt = s => window.FORK_ACTIVITY ? window.FORK_ACTIVITY.fmtDuration(s) : `${Math.round((s || 0) / 60)}m`;
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
@@ -29,7 +29,7 @@ window.FORK_LOCAL_LIB = (() => {
     onlyNew: true,
     integrity: null,
     relinkItems: [],
-    manualScan: null, // { folderPath, candidates: [{ exePath, title, selected, ... }] }
+    manualScan: null, // { folderPath, candidates }
     statusMsg: '',
     busy: false
   };
@@ -656,7 +656,7 @@ window.FORK_LOCAL_LIB = (() => {
               <button type="button" class="fk-btn small fk-back" data-loc="close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>${t('Voltar')}</span></button>
               <img src="${LOCAL_ICON_URL}" alt="" class="fk-loc-top-ico">
               <div>
-                <div class="fk-loc-top-title" style="color:#f5efe6">${t('Jogos Locais')} <span class="fk-loc-count-pill">${count} ${count === 1 ? 'jogo' : 'jogos'}</span></div>
+                <div class="fk-loc-top-title" style="color:#f5efe6">${t('Jogos Locais')} <span class="fk-loc-count-pill">${t({ one: '1 jogo', other: '{n} jogos' }, { n: count })}</span></div>
                 <div class="fk-loc-top-sub" style="color:#b8b2a8">${t('Importe executáveis, monitore pastas dos seus HDs e mantenha sua biblioteca organizada')}</div>
               </div>
             </div>
@@ -777,7 +777,7 @@ window.FORK_LOCAL_LIB = (() => {
         const f = api();
         if (!f) return;
         if (a === 'close') return closeModal();
-        // [FORK] IPC com falha não prende em "ocupado"
+        // IPC com falha não prende em "ocupado"
         try {
         if (a === 'toggleOnlyNew') {
           state.onlyNew = !state.onlyNew;
@@ -931,7 +931,7 @@ window.FORK_LOCAL_LIB = (() => {
     restoreFocusKey(prevFocusSel);
   }
 
-  // [FORK] busca única
+  // busca única
   async function runScan(msg) {
     const f = api();
     if (!f || !f.localScan || state.busy) return;
@@ -1009,7 +1009,7 @@ window.FORK_LOCAL_LIB = (() => {
       document.body.appendChild(modalEl);
     }
     draw();
-    // aberto pelo aviso de jogos novos: a lista já vem varrida; senão não lê o disco
+    // pelo aviso de jogos novos a lista vem varrida; fora dele não lê o disco
     Promise.resolve(loadState(false)).then(() => { if (autoScan && modalEl && state.tab === 'scan' && !state.busy) runScan(); });
   }
 
