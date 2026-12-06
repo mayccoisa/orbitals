@@ -97,7 +97,13 @@ async function start() {
 }
 function cancel() { if (ctrl) ctrl.abort(); return view(); }
 // the helper: data\update\result.json says how it went (read by early() at the next start)
-function helperPaths() { return { resultFile: path.join(updateDir(), 'result.json'), logFile: path.join(updateDir(), 'helper.log') }; }
+// [FORK] o result.json velho sai antes de todo auxiliar (atualizar e reiniciar): o guardião do Modo Console lê esse arquivo
+// para saber se o auxiliar terminou, e um Desfazer logo depois de atualizar achava o da atualização (06/12/2026)
+function freshHelperPaths(dir = updateDir()) {
+  const hp = { resultFile: path.join(dir, 'result.json'), logFile: path.join(dir, 'helper.log') };
+  try { fs.rmSync(hp.resultFile, { force: true }); } catch {}
+  return hp;
+}
 function launchHelper(script) { fs.mkdirSync(updateDir(), { recursive: true }); return updater.launch(script, { tempDir: D.app.getPath('temp'), env: env() }); }
 function install() {
   if (D.isGameRunning()) throw new Error('Close your game first: Orbitals Game never updates during a game.');
@@ -106,7 +112,7 @@ function install() {
   try { D.flushConfig(); } catch {}
   try { const c = keep.safetyCopy({ dataDir: dataDir(), appRoot: D.appRoot(), version: D.version }); log('Safety copy before the update:', c.files, 'file(s) in', path.relative(dataDir(), c.dir)); }
   catch (e) { log('Safety copy failed:', e.message); throw new Error('Couldn\'t make the safety copy of your settings, so nothing was changed. ' + e.message); }
-  const hp = helperPaths(); try { fs.rmSync(hp.resultFile, { force: true }); } catch {}
+  const hp = freshHelperPaths();
   const script = process.platform === 'win32'
     ? updater.windowsScript({ kind: 'update', from: D.version, to: staged.version, pairs: staged.pairs, keepDir: path.join(staged.dir, 'replaced'), waitPid: process.pid, stubPid: process.ppid, stubExe: s.exe, start: { exe: s.exe, cwd: D.appRoot(), args: relaunchArgs() }, ...hp })
     : updater.linuxScript({ kind: 'update', from: D.version, to: staged.version, waitPid: process.pid, staged: staged.file, target: s.appImage, relaunch: !gameMode(), ...hp });
@@ -121,7 +127,7 @@ function install() {
 // [FORK] Iniciar como console: a versão nova volta com --console-shell-boot, senão abre fora do console (06/12/2026)
 function relaunchArgs(argv = process.argv) { return Array.isArray(argv) && argv.includes('--console-shell-boot') ? ['--console-shell-boot'] : []; }
 function restart({ localState = '' } = {}) {
-  const e = env(), hp = helperPaths();
+  const e = env(), hp = freshHelperPaths();
   if (process.platform === 'win32' && D.app.isPackaged) {
     const exe = e.PORTABLE_EXECUTABLE_FILE || process.execPath;
     launchHelper(updater.windowsScript({ kind: 'restart', from: D.version, to: D.version, pairs: localState ? [[localState, path.join(dataDir(), 'Local State')]] : [], keepDir: path.join(updateDir(), 'replaced-restart'),
@@ -228,4 +234,4 @@ function init(deps) {
   });
 }
 
-module.exports = { init, relaunchArgs, early, backupExtra, withKeys, restoreExtra, support, _state: () => st };
+module.exports = { init, relaunchArgs, freshHelperPaths, early, backupExtra, withKeys, restoreExtra, support, _state: () => st };
