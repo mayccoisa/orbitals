@@ -1230,6 +1230,13 @@ window.FORK_HUB = (() => {
   }
 
   function init(initialMode, initialTheme) {
+    // recarga da janela (idioma) mantém o modo em uso; abrir o app de novo segue o startMode (util/modo-sessao.js)
+    const ms = window.FORK_MODO_SESSAO;
+    if (ms) {
+      const e = ms.escolher({ tema: initialTheme, layout: initialMode }, ms.ler(window.sessionStorage));
+      initialTheme = e.tema; initialMode = e.layout;
+      window.addEventListener('pagehide', () => ms.gravar(window.sessionStorage, activeTheme, activeMode));
+    }
     const api = forkApi();
     if (api && api.onActivityChanged) {
       api.onActivityChanged(() => refreshData());
