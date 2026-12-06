@@ -2,8 +2,12 @@
   "topicos": {
     "Perfil no Desktop": { "imagem": "perfil.webp", "legenda": "Clique no seu nome no topo do menu para abrir o perfil." },
     "Trocar de perfil": { "imagem": "trocar-perfil.webp", "legenda": "Em Perfis neste aparelho, Trocar abre a escolha de quem vai jogar." },
-    "Consoles e emuladores à vista": { "imagem": "consoles-e-emuladores.webp", "legenda": "Configurações, Biblioteca: pasta de ROMs e emulador de cada console." },
+    "Consoles e emuladores à vista": { "imagem": "consoles-e-emuladores.webp", "legenda": "Configurações, Biblioteca: emulador e pasta de jogos de cada console." },
+    "Emulador primeiro, jogos depois": { "imagem": "console-consoles.webp", "legenda": "No Console, cada console tem a linha do emulador e logo abaixo a dos jogos." },
     "Conquistas nas Configurações": { "imagem": "conquistas.webp", "legenda": "Contas de conquistas e avisos numa seção só." },
-    "Controle, Saves e Perfis": { "imagem": "controle.webp", "legenda": "Botões, ajustes durante o jogo e emuladores, em português." }
+    "Controle, Saves e Perfis": { "imagem": "controle.webp", "legenda": "Botões, ajustes durante o jogo e emuladores, em português." },
+    "Consoles e lojas no Console": { "imagem": "console-consoles.webp", "legenda": "Configurações, Biblioteca: consoles, emuladores e lojas de PC pelo controle." },
+    "Contas de conquistas pelo controle": { "imagem": "console-teclado.webp", "legenda": "Usuário e chave se digitam no teclado na tela, com Salvar no fim." },
+    "Iniciar como console e Game Boost gravam": { "imagem": "game-boost.webp", "legenda": "Configurações, Controle: Game Boost ao jogar volta a salvar a escolha." }
   }
 }

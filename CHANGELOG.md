@@ -7,12 +7,20 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 ### Perfil e Configurações completas no Modo Desktop
 - **Perfil no Desktop:** seu avatar e nome ficam no topo do menu e abrem a página do perfil, com horas, sessões, troféus, capturas, cofre e os jogos mais jogados.
 - **Trocar de perfil:** quem vai jogar se escolhe na própria página do perfil, e dá para editar o nome e trocar o avatar.
-- **Consoles e emuladores à vista:** em Configurações, Biblioteca mostra cada console com a pasta de ROMs e o emulador, e cada um se troca na própria linha.
+- **Consoles e emuladores à vista:** em Configurações, Biblioteca mostra cada console com o emulador e a pasta de jogos, e cada um se troca na própria linha.
+- **Emulador primeiro, jogos depois:** ao escolher o emulador de um console sem jogos, o Orbitals já pede a pasta de jogos e busca os jogos na hora, no Desktop e no Console.
 - **Conquistas nas Configurações:** RetroAchievements, Steam, login nos emuladores e os avisos de conquista e de amigos numa seção só.
 - **Controle, Saves e Perfis:** seções novas em português, sem passar pelo painel antigo.
 - **Menu mais enxuto:** Plataformas virou Biblioteca e a seção Fixados saiu do menu.
 - **Organizar capturas grava de novo:** no Desktop, a opção de organizar capturas voltou a salvar a escolha.
 - **Atualização em qualquer aparelho:** aparelhos sem login no GitHub, como o ROG Ally, voltam a encontrar a versão nova.
+
+### As mesmas Configurações no Modo Console
+- **Consoles e lojas no Console:** pasta de ROMs, emulador de cada console e as lojas de PC agora se ajustam nas Configurações do Console, pelo controle.
+- **Contas de conquistas pelo controle:** usuário e chave do RetroAchievements e da Steam se digitam no teclado na tela, e a chave aparece mascarada.
+- **Recompilações no Console:** pastas e programa das recompilações ajustáveis sem sair do Modo Console.
+- **Iniciar como console e Game Boost gravam:** as duas opções voltaram a salvar a escolha nos dois modos.
+- **Capturas gravam no Console:** a pasta de destino e a organização das capturas voltaram a salvar.
 
 ## [1.25.0] · 2026-12-05
 
