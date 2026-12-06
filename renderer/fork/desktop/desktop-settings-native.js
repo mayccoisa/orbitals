@@ -253,7 +253,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       return 'Aviso de conquista salvo.';
     }
     if (ns === 'guide' && f.guideSetConfig) { const r = await f.guideSetConfig({ holdR3ToOpen: next }); if (r && r.config) snap.guide = r.config; return 'Preferência salva.'; }
-    if (id === 'boost' && f.consoleBootUpdate) { const r = await f.consoleBootUpdate({ gameBoostEnabled: next }); if (r) env.set('consoleBoot', r); return 'Preferência salva.'; }
+    if (id === 'boost' && f.consoleBootSaveConfig) { const r = await f.consoleBootSaveConfig({ gameBoostEnabled: next }); if (r) env.set('consoleBoot', r); return 'Preferência salva.'; }
     if (id === 'discord' && f.discordSetConfig) { const r = await f.discordSetConfig({ enabled: next }); if (r) env.set('discord', Object.assign({}, env.discord, r)); return next ? 'Discord ligado.' : 'Discord desligado.'; }
     if (ns === 'local' && f.localSetConfig) { const r = await f.localSetConfig({ tagDriveAsFeature: next }); if (r && r.state) env.set('local', r.state); return 'Preferência salva.'; }
     if (ns === 'caps' && f.capturesSaveConfig) { const r = await f.capturesSaveConfig({ organizeOnStartup: next }); snap.caps = (r && r.config) || Object.assign({}, snap.caps, { organizeOnStartup: next }); return 'Preferência salva.'; }

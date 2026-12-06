@@ -156,7 +156,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               <div class="fkds-row-sub">Abre o Orbitals Game automaticamente em tela cheia assim que o PC liga.</div>
             </div>
             <div class="fkds-row-acts">
-              ${swHtml('consoleBoot', !!(cb && cb.enabled), 'Iniciar o Windows como console')}
+              ${swHtml('consoleBoot', !!(cb && cb.config && cb.config.shellBootEnabled), 'Iniciar o Windows como console')}
             </div>
           </div>
           <div class="fkds-row">
@@ -225,8 +225,8 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               <div class="fkds-row-sub">Veja a fila em tempo real, atualize manifests e sincronize sua biblioteca Steam.</div>
             </div>
             <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="refreshSteam">Atualizar jogos</button>
-              <button type="button" class="fkds-btn" data-ds-act="openSteamDownloads">Abrir Downloads</button>
+              <button type="button" class="fkds-btn" data-ds-act="refreshSteam" data-cfg="steam.downloads.refresh">Atualizar jogos</button>
+              <button type="button" class="fkds-btn" data-ds-act="openSteamDownloads" data-cfg="steam.downloads.open">Abrir Downloads</button>
             </div>
           </div>
         </div>
@@ -460,8 +460,8 @@ window.FORK_DESKTOP_SETTINGS = (() => {
         const next = sw.getAttribute('aria-checked') !== 'true';
         sw.disabled = true;
         try {
-          if (id === 'consoleBoot' && f.consoleBootToggle) {
-            const r = await f.consoleBootToggle({ enabled: next });
+          if (id === 'consoleBoot' && f.consoleBootSaveConfig) {
+            const r = await f.consoleBootSaveConfig({ shellBootEnabled: next });
             if (r) snap.consoleBoot = r;
             statusMsg = next ? 'Iniciar como console ativado.' : 'Iniciar como console desativado.';
           } else if (id === 'tagDrive' && f.localSetConfig) {
@@ -472,8 +472,8 @@ window.FORK_DESKTOP_SETTINGS = (() => {
             const r = await f.updaterSaveConfig({ checkOnStartup: next });
             if (snap.updater && r && r.config) snap.updater.config = r.config;
             statusMsg = 'Preferência de verificação automática salva.';
-          } else if (id === 'organizeOnStartup' && f.capturesConfigSet) {
-            const r = await f.capturesConfigSet({ organizeOnStartup: next });
+          } else if (id === 'organizeOnStartup' && f.capturesSaveConfig) {
+            const r = await f.capturesSaveConfig({ organizeOnStartup: next });
             if (r) snap.captures = r;
             statusMsg = 'Preferência de capturas salva.';
           } else if (id === 'discordEnabled' && f.discordSetConfig) {

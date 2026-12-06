@@ -20,9 +20,7 @@ const ALIAS = {
 const ESCOPO = /^(steam\.|pc\.|ra\.|local\.tagDriveAsFeature|emuSetup\.|recomp\.|captures\.|ach\.import|systems\.|music\.)/;
 const EXCECOES = {
   'ra.save': 'Desktop tem botão Salvar no formulário; no Console cada campo grava ao confirmar o teclado na tela',
-  'steam.save': 'mesmo motivo de ra.save',
-  'steam.downloads.refresh': 'Desktop mostra em desktop-settings.js com outro id; marcar com data-cfg',
-  'steam.downloads.open': 'idem steam.downloads.refresh'
+  'steam.save': 'mesmo motivo de ra.save'
 };
 
 function consoleKeys() {
@@ -51,10 +49,14 @@ test('paridade: chave de configuração do Desktop existe no Console e vice-vers
   assert.deepStrictEqual({ soDesktop, soConsole }, { soDesktop: [], soConsole: [] });
 });
 
-test('paridade: Console não usa API inexistente no preload', () => {
+test('paridade: nenhum dos dois modos usa API inexistente no preload', () => {
   const preload = fs.readFileSync(path.join(__dirname, '..', '..', 'preload.js'), 'utf8');
   for (const fn of ['capturesGetConfig', 'capturesSaveConfig', 'consoleBootSaveConfig', 'consoleBootState']) assert.ok(preload.includes(fn + ':'), fn);
-  assert.ok(!/capturesConfig(Get|Set)|consoleBootToggle|consoleBootUpdate/.test(R('theme/console-settings.js')));
+  const velhas = /capturesConfig(Get|Set)|consoleBootToggle|consoleBootUpdate/;
+  assert.ok(!velhas.test(consoleSrc), 'Console');
+  assert.ok(!velhas.test(desktopSrc), 'Desktop');
+  // Console Boot: o estado ligado mora em config.shellBootEnabled, não em .enabled
+  assert.ok(!/cb\.enabled\b/.test(desktopSrc), 'Desktop lê cb.enabled');
 });
 
 test('paridade: chave mascarada nunca volta para a tela do Console', () => {
