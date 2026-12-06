@@ -1,0 +1,18 @@
+{
+  "topicos": {
+    "Escolha o idioma": { "imagem": "escolha-o-idioma.webp", "legenda": "Configurações: o idioma do Orbitals, português ou inglês." },
+    "Buscar capa na web": { "imagem": "busca-de-capa.webp", "legenda": "Trocar capa no Desktop: capa, ícone e fundo da internet, com prévia e resolução." },
+    "Sempre a página nova do jogo": { "imagem": "pagina-do-jogo.webp", "legenda": "Todo caminho para abrir um jogo no Desktop chega nesta página." },
+    "Sugestões de coleção numa janela própria": { "imagem": "sugestoes-de-colecao.webp", "legenda": "As ideias de coleção com Aplicar e Ignorar." },
+    "Visão Vitrine nas plataformas": { "imagem": "visao-vitrine.webp", "legenda": "A vitrine da plataforma com a arte do último jogo, horas e última sessão." }
+  },
+  "en": {
+    "topicos": {
+      "Pick your language": { "imagem": "escolha-o-idioma.webp", "legenda": "Settings: the Orbitals language, Portuguese or English." },
+      "Search covers on the web": { "imagem": "busca-de-capa.webp", "legenda": "Change cover in Desktop: covers, icons and backgrounds from the internet, with preview and resolution." },
+      "Always the new game page": { "imagem": "pagina-do-jogo.webp", "legenda": "Every way of opening a game in Desktop lands on this page." },
+      "Collection suggestions in their own window": { "imagem": "sugestoes-de-colecao.webp", "legenda": "Collection ideas with Apply and Dismiss." },
+      "Showcase view for platforms": { "imagem": "visao-vitrine.webp", "legenda": "The platform showcase with the last game's artwork, hours and last session." }
+    }
+  }
+}

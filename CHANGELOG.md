@@ -19,7 +19,7 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 
 ### Modo Desktop
 - **Sempre a página nova do jogo:** abrir um jogo pelo atalho do teclado, pelo controle, pela Prateleira 3D, pela Atividade ou pelos Jogos Locais agora leva à página nova do jogo, não mais à tela de detalhes antiga.
-- **Buscar capa na web:** em Trocar capa, o Desktop agora busca capa, ícone e fundo na internet, com prévia e resolução, como o Modo Console. O arquivo do PC continua como opção.
+- **Buscar capa na web:** em Trocar capa, nos jogos de PC o Desktop agora busca capa, ícone e fundo na internet, com prévia e resolução, como o Modo Console, e a capa nova aparece na hora. O arquivo do PC continua como opção, e é o caminho nos jogos de emulador.
 
 ### Modo Console
 - **Sugestões de coleção numa janela própria:** a aba Coleções mostra só as suas coleções, e o botão Sugestões abre as ideias com Aplicar e Ignorar.

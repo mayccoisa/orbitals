@@ -19,7 +19,7 @@ What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), sho
 
 ### Desktop Mode
 - **Always the new game page:** opening a game with the keyboard shortcut, the controller, the 3D Shelf, Activity or Local Games now goes to the new game page, not the old details screen.
-- **Search covers on the web:** Change cover in Desktop now searches the internet for covers, icons and backgrounds, with preview and resolution, like Console Mode. A file from your PC is still an option.
+- **Search covers on the web:** for PC games, Change cover in Desktop now searches the internet for covers, icons and backgrounds, with preview and resolution, like Console Mode, and the new cover shows right away. A file from your PC is still an option, and it is the way to go for emulator games.
 
 ### Console Mode
 - **Collection suggestions in their own window:** the Collections tab shows only your collections, and the Suggestions button opens ideas with Apply and Dismiss.
