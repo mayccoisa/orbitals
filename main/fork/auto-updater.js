@@ -130,6 +130,13 @@ function notesForLang(body, lang) {
   const en = raw.slice(i + EN_MARKER.length).trim();
   return lang === 'en' && en ? en : raw.slice(0, i).trim();
 }
+// [FORK] Notas no idioma de quem lê (revisão de 06/12/2026): o check guarda o corpo cru e cada leitura do status escolhe
+// a parte do idioma atual, então trocar o idioma não espera o cache de 30 min do check.
+function releaseNotesFor(notes, lang) {
+  if (!notes) return null;
+  const p = parseReleaseNotes(notesForLang(notes.body, lang));
+  return { notesMarkdown: p.raw, highlights: p.highlights, sections: p.sections };
+}
 // Entradas do CHANGELOG.md com a versão em inglês por cima, quando o CHANGELOG.en.md tem aquela versão.
 function mergeChangelogEntries(ptEntries, enEntries) {
   const en = new Map((enEntries || []).map(e => [e.version, e]));
@@ -494,6 +501,10 @@ function createAutoUpdaterManager(opts = {}) {
     mode: isPackaged ? 'portable' : 'source'
   };
 
+  function withNotes(s) {
+    const n = lastCheck && releaseNotesFor(lastCheck.notes, i18n.atual());
+    return n ? { ...s, ...n } : { ...s };
+  }
   function emitStatus(patch) {
     status = { ...status, ...patch };
     try { onStateChanged({ ...status }); } catch (e) { log('[fork:updater] onStateChanged error:', e.message); }
@@ -745,7 +756,7 @@ function createAutoUpdaterManager(opts = {}) {
       return { ...status };
     }
     if (!force && lastCheck && Date.now() - lastCheck.checkedAt < 30 * 60 * 1000) {
-      return { ...status };
+      return withNotes(status);
     }
 
     return singleCheck('check', async () => {
@@ -774,9 +785,10 @@ function createAutoUpdaterManager(opts = {}) {
         const latestVer = String(best.tag_name || '').replace(/^v/i, '');
         const hasUpdate = compareSemver(latestVer, currentVersion) > 0;
         const asset = selectReleaseAsset(best);
-        const parsedNotes = parseReleaseNotes(notesForLang(best.body, i18n.atual()));
+        const notes = { body: String(best.body || '') };
+        const parsedNotes = releaseNotesFor(notes, i18n.atual());
 
-        lastCheck = { checkedAt: now, release: best, asset, token: usedToken };
+        lastCheck = { checkedAt: now, release: best, asset, token: usedToken, notes };
         log('[fork:updater] check ok: current', currentVersion, 'latest', latestVer, hasUpdate ? '(update available)' : '(up to date)');
 
         return emitStatus({
@@ -787,7 +799,7 @@ function createAutoUpdaterManager(opts = {}) {
           releaseTitle: String(best.name || `Meu Hub v${latestVer}`),
           publishedAt: String(best.published_at || best.created_at || ''),
           releaseUrl: String(best.html_url || `https://github.com/${cfg.repo}/releases`),
-          notesMarkdown: parsedNotes.raw,
+          notesMarkdown: parsedNotes.notesMarkdown,
           highlights: parsedNotes.highlights,
           sections: parsedNotes.sections,
           assetName: asset ? asset.name : '',
@@ -1218,7 +1230,7 @@ function createAutoUpdaterManager(opts = {}) {
   }
 
   return {
-    getState: () => ({ ...status, config: getPublicConfig() }),
+    getState: () => ({ ...withNotes(status), config: getPublicConfig() }),
     getConfig: getPublicConfig,
     saveConfig,
     checkForUpdates,
@@ -1235,6 +1247,7 @@ module.exports = {
   parseReleaseNotes,
   parseAllChangelogEntries,
   notesForLang,
+  releaseNotesFor,
   mergeChangelogEntries,
   EN_MARKER,
   extractZipSafe,
