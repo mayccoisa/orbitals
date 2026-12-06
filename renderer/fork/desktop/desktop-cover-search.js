@@ -107,20 +107,21 @@
   }
   function rescan() {
     const b = root.BS_FORK_BRIDGE;
-    if (b && b.rescanLibrary) b.rescanLibrary().catch(e => console.warn('[fork:desktop-capa] reler biblioteca:', e && e.message));
+    return b && b.rescanLibrary ? b.rescanLibrary().catch(e => console.warn('[fork:desktop-capa] reler biblioteca:', e && e.message)) : Promise.resolve();
   }
 
-  // Depois do imageSearchChoose: a imagem foi salva no disco pelo main; lê a arte nova do jogo e redesenha a página.
+  // Depois do imageSearchChoose: o main salvou a imagem e deu endereço novo a ela (artBump). Como o Console, relê a
+  // biblioteca de jogos e pega a arte do jogo na prateleira relida (boxshelf.library é a de manuais, não serve aqui).
   async function refreshArt(h, kind) {
     const { st } = h;
     const seq = st.seq;
-    const app = root.boxshelf || {};
+    const b = root.BS_FORK_BRIDGE;
+    await rescan();
     let fresh = null;
-    try { if (app.library) fresh = findGame(await app.library(), st.game.id); } catch (e) { console.warn('[fork:desktop-capa] ler arte:', e && e.message); }
+    try { if (b && b.getShelves) fresh = findGame(b.getShelves(), st.game.id); } catch (e) { console.warn('[fork:desktop-capa] ler arte:', e && e.message); }
     if (!h.live(seq)) return;
     if (fresh && fresh.art) st.game.art = Object.assign({}, st.game.art, fresh.art, kind === 'cover' ? { madeFromIcon: false } : {});
     st.ui.msg = SAVED()[kind] || SAVED().cover;
-    rescan();
     h.scheduleDraw();
   }
 
@@ -130,14 +131,13 @@
     const app = root.boxshelf || {};
     const seq = st.seq;
     try {
-      let front = '';
-      if (st.game.kind === 'steam' && app.pcCoverOwn) { const r = await app.pcCoverOwn(st.game.id); front = r && r.front; }
-      else if (app.chooseArt) { const r = await app.chooseArt(st.game.id); front = r && r.ok ? r.front : ''; }
-      if (!front || !h.live(seq)) return false;
-      st.game.art = Object.assign({}, st.game.art, { front, madeFromIcon: false });
-      st.ui.msg = t('Capa nova aplicada.');
-      rescan();
-      h.scheduleDraw();
+      let front = '', ok = false;
+      if (st.game.kind === 'steam' && app.pcCoverOwn) { const r = await app.pcCoverOwn(st.game.id); front = (r && r.front) || ''; ok = !!front; }
+      else if (app.chooseArt) { const r = await app.chooseArt(st.game.id); ok = !!(r && r.ok); front = ok ? (r.front || '') : ''; }
+      if (!ok || !h.live(seq)) return false;
+      // art:choose (jogo de emulador) responde só { ok }: o endereço novo da capa vem da biblioteca relida
+      if (front) st.game.art = Object.assign({}, st.game.art, { front, madeFromIcon: false });
+      await refreshArt(h, 'cover');
       return true;
     } catch (e) {
       console.warn('[fork:desktop-capa] arquivo:', e && e.message);

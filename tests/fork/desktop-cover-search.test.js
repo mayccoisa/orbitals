@@ -97,17 +97,23 @@ test('aplicar chama imageSearchChoose com o id escolhido e avisa o kind salvo', 
   assert.equal(applied, 'cover');
 });
 
-test('depois de aplicar, a página do jogo recebe a arte nova e a biblioteca é relida', async () => {
-  let rescans = 0, draws = 0;
-  globalThis.boxshelf = { library: async () => [{ id: 's', games: [{ id: 'g1', art: { front: 'nova.png', hero: 'h.png' } }] }] };
-  globalThis.BS_FORK_BRIDGE = { rescanLibrary: async () => { rescans++; } };
-  const h = { st: { seq: 1, game: { id: 'g1', art: { front: 'velha.png', madeFromIcon: true } }, ui: {} }, live: () => true, scheduleDraw: () => { draws++; } };
+test('depois de aplicar, a página do jogo recebe a arte nova da biblioteca relida (cache-buster novo)', async () => {
+  // boxshelf.library é a biblioteca de manuais (library:list), não a de jogos: a arte nova vem da prateleira relida
+  let rescans = 0, draws = 0, shelves = [{ id: 'local', games: [{ id: 'g1', art: { front: 'bsfile://c/g1.jpg?v=1', hero: 'h.png' } }] }];
+  globalThis.boxshelf = { library: async () => [{ id: 'm1', kind: 'pdf', type: 'manual', title: 'Manual' }] };
+  globalThis.BS_FORK_BRIDGE = {
+    rescanLibrary: async () => { rescans++; shelves = [{ id: 'local', games: [{ id: 'g1', art: { front: 'bsfile://c/g1.jpg?v=' + (rescans + 1), hero: 'h.png' } }] }]; },
+    getShelves: () => shelves
+  };
+  const h = { st: { seq: 1, game: { id: 'g1', art: { front: 'bsfile://c/g1.jpg?v=1', madeFromIcon: true } }, ui: {} }, live: () => true, scheduleDraw: () => { draws++; } };
   await S.refreshArt(h, 'cover');
-  assert.equal(h.st.game.art.front, 'nova.png');
+  assert.equal(h.st.game.art.front, 'bsfile://c/g1.jpg?v=2', 'a página mostra a capa nova sem reabrir');
   assert.equal(h.st.game.art.madeFromIcon, false);
   assert.equal(rescans, 1);
   assert.equal(draws, 1);
   assert.ok(h.st.ui.msg);
+  await S.refreshArt(h, 'cover');
+  assert.equal(h.st.game.art.front, 'bsfile://c/g1.jpg?v=3', 'segunda troca: cache-buster muda de novo');
   delete globalThis.boxshelf; delete globalThis.BS_FORK_BRIDGE;
 });
 
