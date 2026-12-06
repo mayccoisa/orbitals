@@ -638,6 +638,7 @@ function extraRoots() {
   if (autoArt && autoArt.dir) out.push(autoArt.dir);
   if (exeIcons && exeIcons.dir) out.push(exeIcons.dir);
   if (recomp && recomp.coverDir) out.push(recomp.coverDir); // the RecompLauncher catalog covers
+  if (repackHub && repackHub.imageDir) out.push(repackHub.imageDir); // cached FitGirl/SkidRow covers via bsfile://
   return out;
 }
 // cover.jpg / folder.jpg next to a local game: answered from a cache so buildLibrary never touches the
@@ -1294,6 +1295,7 @@ function registerIpc() {
   handle('fork:repack:feed', async o => { await requireOwnerProfile(); return repackHub.getFeed(obj(o)); });
   handle('fork:repack:loadMore', async o => { await requireOwnerProfile(); return repackHub.loadMore(obj(o)); });
   handle('fork:repack:detail', async o => { await requireOwnerProfile(); return repackHub.getItemDetail(obj(o)); });
+  handle('fork:repack:cover', async o => { await requireOwnerProfile(); const url = str(obj(o).url, 2048); return url ? repackHub.cacheImage(url) : { ok: false }; });
   handle('fork:repack:getConfig', async () => { await requireOwnerProfile(); return { ok: true, config: repackHub.getConfig() }; });
   handle('fork:repack:saveConfig', async patch => {
     await requireOwnerProfile();

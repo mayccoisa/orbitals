@@ -8,13 +8,16 @@ const { t } = require('./i18n');
 //   - Optional qBittorrent Web UI integration (/api/v2/auth/login + /api/v2/torrents/add) with system magnet fallback
 
 const fs = require('fs');
+const fsp = fs.promises;
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const dns = require('dns');
 const http = require('http');
 const https = require('https');
 const zlib = require('zlib');
 const fsx = require('./util/fsx');
+const { isInside } = require('./util/safe-path');
 
 const PLAYNITE_REPACKHUB_ID = '482d4fda-1507-46f5-a304-c300b1924f86';
 const FITGIRL_BASE = 'https://fitgirl-repacks.site/';
@@ -22,7 +25,98 @@ const SKIDROW_BASE = 'https://www.skidrowreloaded.com/';
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const DNS_TTL_MS = 10 * 60 * 1000;
+
+function isSafePublicImageUrl(urlStr) {
+  try {
+    const u = new URL(String(urlStr || '').trim());
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    const h = u.hostname.toLowerCase();
+    if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return false;
+    if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h)) return false;
+    if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return false;
+    if (h === '::1' || h.startsWith('[::1]') || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80')) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function detectImageExt(buf, contentType) {
+  const ct = String(contentType || '').toLowerCase();
+  if (ct.includes('image/webp')) return '.webp';
+  if (ct.includes('image/png')) return '.png';
+  if (ct.includes('image/gif')) return '.gif';
+  if (ct.includes('image/jpeg') || ct.includes('image/jpg')) return '.jpg';
+  if (buf && buf.length >= 12) {
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return '.png';
+    if (buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP') return '.webp';
+    if (buf.slice(0, 3).toString('ascii') === 'GIF') return '.gif';
+  }
+  return '';
+}
+
+async function fetchImageWithDoh(urlStr, { timeoutMs = 10000, maxRedirects = 4 } = {}) {
+  let current = String(urlStr || '').trim();
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (!isSafePublicImageUrl(current)) throw new Error('URL de imagem não permitida.');
+    const res = await new Promise((resolve, reject) => {
+      const parsed = new URL(current);
+      const isHttps = parsed.protocol === 'https:';
+      const lib = isHttps ? https : http;
+      const req = lib.request({
+        method: 'GET',
+        hostname: parsed.hostname,
+        port: parsed.port || (isHttps ? 443 : 80),
+        path: `${parsed.pathname}${parsed.search}`,
+        lookup: lookupWithDoh,
+        timeout: timeoutMs,
+        headers: {
+          host: parsed.host,
+          'user-agent': USER_AGENT,
+          accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+          referer: `${parsed.protocol}//${parsed.host}/`,
+          connection: 'close'
+        }
+      }, resp => {
+        const status = resp.statusCode || 0;
+        const loc = resp.headers.location;
+        if (status >= 300 && status < 400 && loc) {
+          resp.resume();
+          try { return resolve({ redirect: new URL(loc, current).href }); } catch { return reject(new Error('Redirect inválido')); }
+        }
+        if (status >= 400) {
+          resp.resume();
+          return reject(new Error(`HTTP ${status}`));
+        }
+        const chunks = [];
+        let received = 0;
+        resp.on('data', c => {
+          received += c.length;
+          if (received > MAX_IMAGE_BYTES) {
+            resp.destroy(new Error('Imagem muito grande.'));
+            return;
+          }
+          chunks.push(c);
+        });
+        resp.on('end', () => resolve({ buf: Buffer.concat(chunks), contentType: resp.headers['content-type'] || '' }));
+        resp.on('error', reject);
+      });
+      req.on('timeout', () => req.destroy(new Error('Tempo esgotado ao baixar imagem.')));
+      req.on('error', reject);
+      req.end();
+    });
+    if (!res.redirect) {
+      const ext = detectImageExt(res.buf, res.contentType);
+      if (!ext) throw new Error('Conteúdo não é uma imagem válida.');
+      return { buf: res.buf, ext };
+    }
+    current = res.redirect;
+  }
+  throw new Error('Muitos redirecionamentos na imagem.');
+}
 
 const DOH_ENDPOINTS = [
   { host: '1.1.1.1', servername: 'cloudflare-dns.com', path: '/dns-query' },
@@ -1194,10 +1288,60 @@ function createRepackHubManager({
     return { ok: true, via: 'magnet', message: t('Link magnet aberto no seu cliente de torrent padrão.') };
   }
 
+  const imgCacheDir = path.join(dataDir, 'repack-images');
+  const inFlightImages = new Map();
+  const resolvedImages = new Map();
+  const bsUrl = filePath => 'bsfile://local/' + encodeURIComponent(filePath);
+
+  async function cacheImage(urlStr) {
+    const clean = String(urlStr || '').trim();
+    if (!clean || !isSafePublicImageUrl(clean)) return { ok: false, error: 'URL inválida' };
+    if (resolvedImages.has(clean)) return { ok: true, localUrl: resolvedImages.get(clean) };
+    if (inFlightImages.has(clean)) return inFlightImages.get(clean);
+
+    const hash = crypto.createHash('sha1').update(clean).digest('hex');
+    const task = (async () => {
+      try {
+        await fsp.mkdir(imgCacheDir, { recursive: true });
+        for (const ext of ['.jpg', '.webp', '.png', '.gif']) {
+          const cand = path.join(imgCacheDir, `${hash}${ext}`);
+          if (!isInside(cand, imgCacheDir)) continue;
+          try {
+            const st = await fsp.stat(cand);
+            if (st && st.size > 0) {
+              const u = bsUrl(cand);
+              resolvedImages.set(clean, u);
+              return { ok: true, localUrl: u };
+            }
+          } catch { /* cache miss */ }
+        }
+        const { buf, ext } = await fetchImageWithDoh(clean);
+        const dest = path.join(imgCacheDir, `${hash}${ext}`);
+        if (!isInside(dest, imgCacheDir)) return { ok: false, error: 'Caminho inválido' };
+        const tmp = `${dest}.${process.pid}.${Date.now()}.tmp`;
+        await fsp.writeFile(tmp, buf);
+        await fsp.rename(tmp, dest);
+        const u = bsUrl(dest);
+        resolvedImages.set(clean, u);
+        return { ok: true, localUrl: u };
+      } catch (err) {
+        log('[fork:repack] falha ao cachear capa:', clean, err && err.message);
+        return { ok: false, error: (err && err.message) || 'Falha ao baixar imagem' };
+      } finally {
+        inFlightImages.delete(clean);
+      }
+    })();
+
+    inFlightImages.set(clean, task);
+    return task;
+  }
+
   return {
     getFeed,
     loadMore,
     getItemDetail,
+    cacheImage,
+    imageDir: imgCacheDir,
     getConfig: getPublicConfig,
     saveConfig,
     testQbt,
@@ -1216,6 +1360,8 @@ module.exports = {
   normalizeMagnet,
   infoHash,
   sizeToBytes,
+  isSafePublicImageUrl,
+  detectImageExt,
   testQbtConnection,
   addTorrentToQbt
 };
