@@ -13,6 +13,7 @@ const http = require('http');
 const https = require('https');
 const { execFile } = require('child_process');
 const { titleKey } = require('./util/game-identity');
+const { t } = require('./i18n');
 
 const CROSS_ACTIVITY_EXT_ID = 'e2fa5575-d92f-4faf-bc31-7dc37cc99f42';
 const GAMES_PER_BATCH = 120;
@@ -290,7 +291,7 @@ function httpRequestRaw(urlStr, { method = 'POST', headers = {}, bodyBuffer = nu
       });
       res.on('error', reject);
     });
-    req.on('timeout', () => req.destroy(new Error('Tempo esgotado ao comunicar com o Hub Cloud.')));
+    req.on('timeout', () => req.destroy(new Error(t('Tempo esgotado ao comunicar com o Hub Cloud.'))));
     req.on('error', reject);
     if (bodyBuffer && bodyBuffer.length) req.write(bodyBuffer);
     req.end();
@@ -304,7 +305,7 @@ function parseServerError(text, status) {
     if (obj && obj.error) return String(obj.error);
   } catch { /* plain text */ }
   const trimmed = String(text || '').trim();
-  return trimmed || `O servidor respondeu HTTP ${status}.`;
+  return trimmed || t('O servidor respondeu HTTP {status}.', { status });
 }
 
 function scanSaveMirrorFiles(ludusaviRoot, memoryCardVaultDir, includeMemoryCard) {
@@ -374,24 +375,24 @@ function scanSaveMirrorFiles(ludusaviRoot, memoryCardVaultDir, includeMemoryCard
 
 function assertAllowedHubUrl(urlStr) {
   let parsed;
-  try { parsed = new URL(urlStr); } catch { throw new Error('Endereço do Hub inválido.'); }
+  try { parsed = new URL(urlStr); } catch { throw new Error(t('Endereço do Hub inválido.')); }
   const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
   if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
-    throw new Error('O endereço do Hub precisa usar HTTPS.');
+    throw new Error(t('O endereço do Hub precisa usar HTTPS.'));
   }
   return parsed.toString().replace(/\/+$/, '');
 }
 
 function mapFirebaseAuthError(code) {
   const map = {
-    INVALID_LOGIN_CREDENTIALS: 'E-mail ou senha incorretos.',
-    EMAIL_NOT_FOUND: 'E-mail ou senha incorretos.',
-    INVALID_PASSWORD: 'E-mail ou senha incorretos.',
-    INVALID_EMAIL: 'E-mail inválido.',
-    USER_DISABLED: 'Esta conta está desativada.',
-    TOO_MANY_ATTEMPTS_TRY_LATER: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'
+    INVALID_LOGIN_CREDENTIALS: t('E-mail ou senha incorretos.'),
+    EMAIL_NOT_FOUND: t('E-mail ou senha incorretos.'),
+    INVALID_PASSWORD: t('E-mail ou senha incorretos.'),
+    INVALID_EMAIL: t('E-mail inválido.'),
+    USER_DISABLED: t('Esta conta está desativada.'),
+    TOO_MANY_ATTEMPTS_TRY_LATER: t('Muitas tentativas. Aguarde alguns minutos e tente novamente.')
   };
-  return map[code] || 'Não foi possível entrar com e-mail e senha.';
+  return map[code] || t('Não foi possível entrar com e-mail e senha.');
 }
 
 function createHubSyncManager({
@@ -422,7 +423,7 @@ function createHubSyncManager({
   // (dev-tema.bat / dev-capas.bat copy data\hub-config.json with the real key). Every request of this
   // module (the push, pull, login and the WebDAV save mirror) goes through httpClient, so this is the one gate. (28/11/2026)
   const httpClient = offline
-    ? async () => { throw new Error('Ambiente de teste: o Orbitals Cloud não envia nada (ORBITALS_DATA_DIR).'); }
+    ? async () => { throw new Error(t('Ambiente de teste: o Orbitals Cloud não envia nada (ORBITALS_DATA_DIR).')); }
     : rawHttpClient;
   const cfgPath = path.join(dataDir, 'hub-config.json');
   const hashesPath = path.join(dataDir, 'hub-hashes.json');
@@ -550,7 +551,7 @@ function createHubSyncManager({
       return { ok: true, imported: true, hubUrl: config.hubUrl, hasKey: !!config.hubKey, savesFolder: resolvedSavesFolder() };
     }
 
-    return { ok: false, imported: false, error: 'Nenhuma configuração do Playnite Hub encontrada.' };
+    return { ok: false, imported: false, error: t('Nenhuma configuração do Playnite Hub encontrada.') };
   }
 
   function resolvedSavesFolder() {
@@ -668,7 +669,7 @@ function createHubSyncManager({
   async function postJson(apiPath, bodyObj) {
     const baseUrl = assertAllowedHubUrl(String(config.hubUrl || '').trim());
     const key = String(config.hubKey || '').trim();
-    if (!baseUrl || !key) throw new Error('Cole a chave do aparelho e a URL do Hub antes de sincronizar.');
+    if (!baseUrl || !key) throw new Error(t('Cole a chave do aparelho e a URL do Hub antes de sincronizar.'));
 
     const payload = Buffer.from(JSON.stringify(bodyObj), 'utf8');
     const res = await httpClient(`${baseUrl}${apiPath}`, {
@@ -829,16 +830,16 @@ function createHubSyncManager({
       emitState();
     }
     const msg = deviceName
-      ? `Chave válida! Este aparelho aparece no Hub como "${deviceName}".`
-      : 'Chave válida! Conexão estabelecida com o Hub Cloud.';
+      ? t('Chave válida! Este aparelho aparece no Hub como "{nome}".', { nome: deviceName })
+      : t('Chave válida! Conexão estabelecida com o Hub Cloud.');
     appendOpLog('TEST', msg);
     return { ok: true, deviceName, message: msg };
   }
 
   async function pushNow({ full = false, origin = 'manual' } = {}) {
-    if (busyPush) return { ok: false, busy: true, error: 'Já existe um envio em andamento.' };
+    if (busyPush) return { ok: false, busy: true, error: t('Já existe um envio em andamento.') };
     if (!config.hubUrl || !config.hubKey) {
-      return { ok: false, error: 'Cole a chave do aparelho antes de sincronizar.' };
+      return { ok: false, error: t('Cole a chave do aparelho antes de sincronizar.') };
     }
 
     // [FORK] the library is not loaded yet (start-up push before the first scan): an empty push says
@@ -847,7 +848,7 @@ function createHubSyncManager({
     const all = buildLibraryPayload();
     if (!all.length) {
       appendOpLog('HUB', `Envio (${origin}) adiado: a biblioteca ainda não carregou.`);
-      return { ok: false, skipped: true, error: 'A biblioteca ainda não carregou; o envio fica para depois.' };
+      return { ok: false, skipped: true, error: t('A biblioteca ainda não carregou; o envio fica para depois.') };
     }
 
     busyPush = true;
@@ -962,9 +963,9 @@ function createHubSyncManager({
   }
 
   async function mirrorSavesNow({ origin = 'manual' } = {}) {
-    if (busySaves) return { ok: false, busy: true, error: 'Já existe um espelhamento de saves em andamento.' };
+    if (busySaves) return { ok: false, busy: true, error: t('Já existe um espelhamento de saves em andamento.') };
     if (!config.hubUrl || !config.hubKey) {
-      return { ok: false, error: 'Cole a chave do aparelho antes de espelhar os saves.' };
+      return { ok: false, error: t('Cole a chave do aparelho antes de espelhar os saves.') };
     }
 
     const ludusaviDir = resolvedSavesFolder();
@@ -972,7 +973,7 @@ function createHubSyncManager({
     const hasMemCard = Boolean(config.mirrorMemoryCard && fs.existsSync(memoryCardVaultDir));
 
     if (!hasLudusavi && !hasMemCard) {
-      return { ok: false, error: 'Nenhuma pasta de backup encontrada (SaveVault/Ludusavi ou Memory Card).' };
+      return { ok: false, error: t('Nenhuma pasta de backup encontrada (SaveVault/Ludusavi ou Memory Card).') };
     }
 
     busySaves = true;
@@ -1033,7 +1034,7 @@ function createHubSyncManager({
 
         if (res.status < 200 || res.status >= 300) {
           writeJsonAtomic(mirrorStatePath, state);
-          throw new Error(`Falha ao enviar ${p.relPath}: ${parseServerError(res.text, res.status)}`);
+          throw new Error(t('Falha ao enviar {arquivo}: {erro}', { arquivo: p.relPath, erro: parseServerError(res.text, res.status) }));
         }
 
         state[p.relPath] = p.dig;
@@ -1082,7 +1083,7 @@ function createHubSyncManager({
 
   function applyLinkedDevice({ chave, aparelhoId = '', nome = '', tipo = '', method = 'código' }) {
     const cleanKey = String(chave || '').trim();
-    if (!cleanKey) throw new Error('O servidor não devolveu a chave do aparelho.');
+    if (!cleanKey) throw new Error(t('O servidor não devolveu a chave do aparelho.'));
     const cleanName = String(nome || '').trim().slice(0, 80);
     const cleanId = String(aparelhoId || '').trim().slice(0, 128);
     const cleanKind = VALID_DEVICE_KINDS.includes(tipo) ? tipo : '';
@@ -1120,10 +1121,10 @@ function createHubSyncManager({
     const info = shortDeviceInfo(specs);
     const raw = await postJsonUnauth('/api/device/code', info, { timeoutMs: 20000 });
     let parsed;
-    try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida do servidor ao gerar código.'); }
+    try { parsed = JSON.parse(raw); } catch { throw new Error(t('Resposta inválida do servidor ao gerar código.')); }
     const codigo = String(parsed && parsed.codigo || '').trim().slice(0, 32);
     const espera = String(parsed && parsed.espera || '').trim().slice(0, 256);
-    if (!codigo || !espera) throw new Error('O servidor não retornou um código válido.');
+    if (!codigo || !espera) throw new Error(t('O servidor não retornou um código válido.'));
     const intervalo = Math.max(2, Math.min(30, Number(parsed.intervalo) || 3));
     const expiraEm = String(parsed.expiraEm || '').slice(0, 40);
     const baseSite = String(parsed.siteUrl || config.siteUrl || DEFAULT_SITE_URL).trim().replace(/\/+$/, '');
@@ -1135,10 +1136,10 @@ function createHubSyncManager({
   async function pollLoginCode({ codigo = '', espera = '' } = {}) {
     const cleanCode = String(codigo || '').trim().slice(0, 32);
     const cleanWait = String(espera || '').trim().slice(0, 256);
-    if (!cleanCode || !cleanWait) return { ok: false, error: 'Código de espera inválido.' };
+    if (!cleanCode || !cleanWait) return { ok: false, error: t('Código de espera inválido.') };
     const raw = await postJsonUnauth('/api/device/code/poll', { codigo: cleanCode, espera: cleanWait }, { timeoutMs: 20000 });
     let parsed;
-    try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida ao consultar confirmação.'); }
+    try { parsed = JSON.parse(raw); } catch { throw new Error(t('Resposta inválida ao consultar confirmação.')); }
     const status = String(parsed && parsed.status || 'aguardando');
     if (status === 'pronto' && parsed.chave) {
       const linked = applyLinkedDevice({
@@ -1159,11 +1160,11 @@ function createHubSyncManager({
     const cleanEmail = String(email || '').trim().slice(0, 200);
     const rawPassword = String(password || '');
     if (!cleanEmail || !rawPassword) {
-      return { ok: false, error: 'Informe e-mail e senha.' };
+      return { ok: false, error: t('Informe e-mail e senha.') };
     }
     const apiKey = String(overrideKey || config.firebaseApiKey || firebaseApiKey || '').trim();
     if (!apiKey) {
-      return { ok: false, error: 'Login por e-mail ainda não está configurado neste app (use o Código do aparelho).' };
+      return { ok: false, error: t('Login por e-mail ainda não está configurado neste app (use o Código do aparelho).') };
     }
 
     const authBody = Buffer.from(JSON.stringify({
@@ -1194,7 +1195,7 @@ function createHubSyncManager({
       timeoutMs: 20000
     });
     let parsed;
-    try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida do servidor no login.'); }
+    try { parsed = JSON.parse(raw); } catch { throw new Error(t('Resposta inválida do servidor no login.')); }
 
     if (parsed && parsed.chave) {
       pendingEmailLogin = null;
@@ -1219,17 +1220,17 @@ function createHubSyncManager({
   async function confirmEmailLogin({ aparelhoId = '', novo = null } = {}) {
     if (!pendingEmailLogin || Date.now() > pendingEmailLogin.expiresAt) {
       pendingEmailLogin = null;
-      return { ok: false, error: 'Sessão de login expirada. Entre novamente.' };
+      return { ok: false, error: t('Sessão de login expirada. Entre novamente.') };
     }
     const body = { info: pendingEmailLogin.info };
     if (novo && typeof novo === 'object') {
       const nome = String(novo.nome || '').trim().slice(0, 80);
       const tipo = VALID_DEVICE_KINDS.includes(novo.tipo) ? novo.tipo : 'desktop';
-      if (!nome) return { ok: false, error: 'Informe um nome para o novo aparelho.' };
+      if (!nome) return { ok: false, error: t('Informe um nome para o novo aparelho.') };
       body.novo = { nome, tipo };
     } else {
       const aid = String(aparelhoId || '').trim().slice(0, 128);
-      if (!aid) return { ok: false, error: 'Escolha um aparelho ou crie um novo.' };
+      if (!aid) return { ok: false, error: t('Escolha um aparelho ou crie um novo.') };
       body.aparelhoId = aid;
     }
 
@@ -1240,7 +1241,7 @@ function createHubSyncManager({
         timeoutMs: 20000
       });
       let parsed;
-      try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida ao confirmar aparelho.'); }
+      try { parsed = JSON.parse(raw); } catch { throw new Error(t('Resposta inválida ao confirmar aparelho.')); }
       const linked = applyLinkedDevice({
         chave: parsed && parsed.chave,
         aparelhoId: parsed && parsed.aparelhoId,
@@ -1280,9 +1281,9 @@ function createHubSyncManager({
   }
 
   async function pullNow({ origin = 'manual' } = {}) {
-    if (busyPull) return { ok: false, busy: true, error: 'Já existe uma sincronização de entrada em andamento.' };
+    if (busyPull) return { ok: false, busy: true, error: t('Já existe uma sincronização de entrada em andamento.') };
     if (!config.hubUrl || !config.hubKey) {
-      return { ok: false, error: 'Conecte este aparelho à sua conta antes de baixar sessões.' };
+      return { ok: false, error: t('Conecte este aparelho à sua conta antes de baixar sessões.') };
     }
 
     busyPull = true;
@@ -1299,7 +1300,7 @@ function createHubSyncManager({
         pages++;
         const raw = await postJson('/api/device/pull', { desde: cursor, limite: 500 });
         let parsed;
-        try { parsed = JSON.parse(raw); } catch { throw new Error('Resposta inválida do Hub ao baixar sessões.'); }
+        try { parsed = JSON.parse(raw); } catch { throw new Error(t('Resposta inválida do Hub ao baixar sessões.')); }
         const sessoes = Array.isArray(parsed && parsed.sessoes) ? parsed.sessoes : [];
         const aparelhos = Array.isArray(parsed && parsed.aparelhos) ? parsed.aparelhos : [];
         for (const a of aparelhos) {

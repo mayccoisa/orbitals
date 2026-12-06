@@ -121,7 +121,7 @@
     const prev = h.savesPreview || { games: 0, files: 0, totalMb: 0 };
 
     const connectedBadge = h.hasKey
-      ? `<span class="fk-wl-badge" style="position:static;background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.5);color:#6ee7b7">Vinculado${h.deviceName ? ` · "${esc(h.deviceName)}"` : ''}</span>`
+      ? `<span class="fk-wl-badge" style="position:static;background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.5);color:#6ee7b7">${t('Vinculado')}${h.deviceName ? ` · "${esc(h.deviceName)}"` : ''}</span>`
       : `<span class="fk-wl-badge" style="position:static;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.45);color:#fcd34d">${t('Chave pendente')}</span>`;
 
     hostEl.innerHTML = `
