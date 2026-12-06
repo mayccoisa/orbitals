@@ -1,0 +1,13 @@
+{
+  "topicos": {
+    "Não instalados na Biblioteca": { "imagem": "console-nao-instalado.webp", "legenda": "No Console, o jogo não instalado aparece apagado, com o selo Não instalado." },
+    "Mostrar não instalados": { "imagem": "mostrar-nao-instalados.webp", "legenda": "Steam com Mostrar não instalados ligado: capa apagada e Instalar em cada jogo." },
+    "Não instalados no Console": { "imagem": "console-mostrar-nao-instalados.webp", "legenda": "Na biblioteca da Steam no Console, M liga e desliga os não instalados." },
+    "Quantos estão instalados": { "imagem": "cards-biblioteca.webp", "legenda": "Cada card mostra quantos jogos estão instalados naquela biblioteca." },
+    "Selo Novo": { "imagem": "selo-novo.webp", "legenda": "Toda a Biblioteca com os jogos novos marcados e o filtro ligado." },
+    "Instalar pela Steam": { "imagem": "instalar.webp", "legenda": "A página do jogo não instalado: Instalar abre a Steam na instalação." },
+    "Instalar no Console": { "imagem": "console-instalar.webp", "legenda": "No Console, Instalar fica embaixo da capa e Enter instala." },
+    "Jogos não instalados nas Configurações": { "imagem": "configuracoes.webp", "legenda": "Configurações, Biblioteca: o interruptor de cada biblioteca com a contagem." },
+    "A mesma escolha no Console": { "imagem": "console-configuracoes.webp", "legenda": "Configurações do Console, Biblioteca: Jogos não instalados pelo controle." }
+  }
+}

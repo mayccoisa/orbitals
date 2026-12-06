@@ -2,6 +2,20 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.27.0] · 2026-12-06
+
+### Jogos da Steam que você tem, mesmo sem instalar
+- **Não instalados na Biblioteca:** os jogos da sua conta Steam que não estão neste PC entram na Biblioteca com a capa apagada e o selo "Não instalado", no Desktop e no Console.
+- **Mostrar não instalados:** cada biblioteca tem o próprio controle, no cabeçalho perto da ordenação. Começa desligado e cada biblioteca lembra a sua escolha, por perfil.
+- **Não instalados no Console:** dentro da biblioteca, o botão Menu ou a tecla M mostra e esconde os jogos não instalados.
+- **Início só com o que dá para jogar:** Início e Continuar jogando seguem mostrando apenas os jogos instalados.
+- **Quantos estão instalados:** o card de cada biblioteca mostra quantos jogos estão instalados, como "31 de 34 instalados", e quantos são novos.
+- **Selo Novo:** jogo comprado, instalado pela primeira vez ou ROM nova ganha o selo Novo, que some ao abrir o jogo ou em 14 dias. A primeira importação de uma loja ou de um console não marca nada.
+- **Instalar pela Steam:** a página de um jogo não instalado tem o botão Instalar, que abre a Steam direto na instalação.
+- **Instalar no Console:** no Modo Console, a página do jogo não instalado também tem Instalar, e a dica do botão fica no rodapé.
+- **Jogos não instalados nas Configurações:** em Configurações, Biblioteca, uma linha por biblioteca com a contagem e o mesmo interruptor de dentro da biblioteca.
+- **A mesma escolha no Console:** a seção Jogos não instalados também está nas Configurações do Console, pelo controle.
+
 ## [1.26.0] · 2026-12-06
 
 ### Perfil e Configurações completas no Modo Desktop
