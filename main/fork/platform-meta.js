@@ -1,4 +1,5 @@
 'use strict';
+const { t } = require('./i18n'); // [FORK] idioma
 // [FORK] Platform metadata (PT-BR descriptions, display names, visual palette, custom art paths)
 // for Layout 1 (Platform Hub Carousel) and future layouts.
 
@@ -405,6 +406,8 @@ function getAll() {
       brandStyle: 'generic'
     };
     const merged = Object.assign({}, base, overrides[id] || {});
+    // [FORK] idioma: o nome padrão da prateleira local é texto do app; o nome que o usuário editou fica como está.
+    if (id === 'local' && !(overrides[id] && overrides[id].name)) merged.name = t('Jogos Locais');
     merged.cardArt = findArt(id, 'card');
     merged.hardwareArt = findArt(id, 'hardware');
     merged.bgArt = findArt(id, 'bg');

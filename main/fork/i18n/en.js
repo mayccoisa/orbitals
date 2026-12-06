@@ -81,4 +81,5 @@ module.exports = {
   'Erro de comunicação com o Discord.': 'Could not talk to Discord.',
   'Aguardando sincronização': 'Waiting to sync',
   'Conta não vinculada': 'Account not linked',
+  'Jogos Locais': 'Local Games',
 };

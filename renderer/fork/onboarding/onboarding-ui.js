@@ -182,7 +182,7 @@ window.FORK_ONBOARDING = (() => {
         <p class="lead">${t('Esse nome e esse avatar aparecem no seu perfil e na tela de quem vai jogar.')}</p>
         <div class="fko-me"><img data-onb-me src="${esc(me.avatar)}" alt=""><div style="flex:1">
           <label class="fko-label" for="fkoName">${t('Seu nome')}</label>
-          <input id="fkoName" class="fko-input" maxlength="32" autocomplete="off" placeholder="Por exemplo, Maycon" value="${esc(me.name)}" ${fx('onb-form', 'onb-name')}>
+          <input id="fkoName" class="fko-input" maxlength="32" autocomplete="off" placeholder="${esc(t('Por exemplo, Maycon'))}" value="${esc(me.name)}" ${fx('onb-form', 'onb-name')}>
         </div></div>
         <span class="fko-label">${t('Escolha um avatar')}</span>
         <div class="fko-av" role="group" aria-label="${t('Avatares')}">${AVATARS.map((src, i) =>
@@ -241,7 +241,7 @@ window.FORK_ONBOARDING = (() => {
         body: `<h1>${t('Recompilações')}</h1>
           <p class="lead">${t('Recompilações são jogos antigos refeitos para rodar direto no PC, sem emulador. O RecompLauncher instala e atualiza esses jogos, e o Orbitals mostra todos na biblioteca.')}</p>
           <ul class="fko-cons"><li><span></span><div><div class="nm">RecompLauncher</div><div class="st${found ? ' ok' : ''}">${found ? t('Encontrado neste PC') + (recompSt.launcher.games ? ' · ' + t({ one: '1 jogo', other: '{n} jogos' }, { n: recompSt.launcher.games }) : '') : t('Ainda não está neste PC')}</div></div>
-            <div class="acts">${found ? '' : `<button type="button" class="fko-btn" data-onb="recomp-get" ${fx('onb-recomp', 'onb-recomp-get', t('ok:Abrir a página oficial'))}>Baixar</button>`}
+            <div class="acts">${found ? '' : `<button type="button" class="fko-btn" data-onb="recomp-get" ${fx('onb-recomp', 'onb-recomp-get', t('ok:Abrir a página oficial'))}>${t('Baixar')}</button>`}
             <button type="button" class="fko-btn" data-onb="recomp-have" ${fx('onb-recomp', 'onb-recomp-have', t('ok:Apontar o RecompLauncher'))}>${found ? t('Trocar') : t('Já tenho')}</button></div></li></ul>
           <p class="lead" style="font-size:14px">${found ? t('Os jogos dele já entram na biblioteca.') : t('Baixar abre a página oficial dele no GitHub. Depois de instalado, o Orbitals encontra sozinho. Se você não usa, é só continuar.')}</p>
           <p class="fko-msg" role="status"></p>`,
@@ -374,7 +374,7 @@ window.FORK_ONBOARDING = (() => {
     const emu = esc(c.emulatorName || 'emulador');
     const st = rowStatus(c);
     const src = bySys[c.id], job = src && jobs[src];
-    const get = !g.emulator && canGet(c.id) ? `<button type="button" class="fko-btn" data-get="${esc(c.id)}" ${job && !job.err ? 'disabled' : ''} ${fx('onb-cons', 'onb-get-' + c.id, t('ok:Baixar emulador'))}>${job && job.err ? t('Tentar de novo') : 'Baixar ' + esc(srcName(src))}</button>` : '';
+    const get = !g.emulator && canGet(c.id) ? `<button type="button" class="fko-btn" data-get="${esc(c.id)}" ${job && !job.err ? 'disabled' : ''} ${fx('onb-cons', 'onb-get-' + c.id, t('ok:Baixar emulador'))}>${job && job.err ? t('Tentar de novo') : esc(t('Baixar {nome}', { nome: srcName(src) }))}</button>` : '';
     return `<li class="${g.enabled ? '' : 'off'}"><button type="button" class="fko-tg" role="switch" aria-checked="${g.enabled}" aria-label="${t('{x} na biblioteca', { x: esc(c.name) })}" data-con="${esc(c.id)}" ${fx('onb-cons', 'onb-con-' + c.id, t('ok:Ligar ou desligar'))}></button>
       <div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="st${st.cls}" data-st="${esc(c.id)}" title="${esc(g.emulator || '')}">${st.text}</div></div>
       <div class="acts">${get}<button type="button" class="fko-btn" data-emu="${esc(c.id)}" ${fx('onb-cons', 'onb-emu-' + c.id, t('ok:Apontar emulador'))}>${g.emulator ? t('Trocar emulador') : get ? t('Já tenho') : t('Apontar emulador')}</button>

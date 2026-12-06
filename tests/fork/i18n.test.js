@@ -177,3 +177,20 @@ function bootSet(c, api, onReload, logs = []) {
   vm.runInNewContext(CORE, ctx);
   return win.FORK_I18N;
 }
+
+// Conferência em inglês (06/12/2026): a prateleira dos jogos locais aparecia como "Jogos Locais" no Console em inglês.
+test('main: o nome da prateleira local segue o idioma', () => {
+  const os = require('node:os');
+  const i18n = require(path.join(ROOT, 'main', 'fork', 'i18n.js'));
+  const pm = require(path.join(ROOT, 'main', 'fork', 'platform-meta.js'));
+  const cfg = { ui: { language: 'en' } };
+  i18n.configurar(() => cfg);
+  try {
+    pm.init(fs.mkdtempSync(path.join(os.tmpdir(), 'fk-pm-')));
+    assert.equal(pm.getAll().meta.local.name, 'Local Games');
+    cfg.ui.language = 'pt';
+    assert.equal(pm.getAll().meta.local.name, 'Jogos Locais');
+    const idx = fs.readFileSync(path.join(ROOT, 'main', 'fork', 'index.js'), 'utf8');
+    assert.ok(/t\('Jogos Locais'\)/.test(idx), 'o rótulo da origem local no index.js passa pelo t()');
+  } finally { i18n.configurar(null); }
+});

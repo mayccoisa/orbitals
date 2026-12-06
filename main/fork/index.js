@@ -313,7 +313,7 @@ const SOURCE_LABELS = {
 };
 function resolvePlatformLabel(meta, rec) {
   const src = String((meta && meta.source) || '').toLowerCase();
-  if (SOURCE_LABELS[src]) return SOURCE_LABELS[src];
+  if (SOURCE_LABELS[src]) return src === 'local' ? t('Jogos Locais') : SOURCE_LABELS[src];
   const sid = (meta && meta.systemId) || (rec && rec.systemId) || '';
   if (sid && shelfNameIndex.has(sid)) return shelfNameIndex.get(sid);
   if (sid && platformMeta.DEFAULTS && platformMeta.DEFAULTS[sid] && platformMeta.DEFAULTS[sid].name) {

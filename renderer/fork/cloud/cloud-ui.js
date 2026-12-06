@@ -173,7 +173,7 @@
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
                 ${!h.hasKey ? `<button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" data-fkey="act:login" data-hcact="openLogin">${t('Entrar na conta')}</button>` : ''}
                 <button type="button" class="${h.hasKey ? 'rc-cta-primary' : 'fk-btn'}" style="${h.hasKey ? 'padding:9px 15px;font-size:13px' : ''}" data-fkey="act:pushInc" data-hcact="pushInc" ${h.busyPush || h.busyPull ? 'disabled' : ''}>
-                  ${h.busyPush || h.busyPull ? 'Sincronizando…' : t('Sincronizar Agora')}
+                  ${h.busyPush || h.busyPull ? t('Sincronizando…') : t('Sincronizar Agora')}
                 </button>
                 <button type="button" class="fk-btn" data-fkey="act:pushFull" data-hcact="pushFull" ${h.busyPush ? 'disabled' : ''}>
                   ${t('Enviar Tudo de Novo')}

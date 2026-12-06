@@ -2,6 +2,7 @@
 // [FORK] Página nativa de Música (YouTube Music via API local Pear/YTMDesktop + Spotify Web API/Connect).
 // 100% nativa no Tema Console — zero iframe/webview. Segue guia.md (tokens --fkc-*, peso máximo 600, tabular-nums, FORK_FOCUS).
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
   const esc = root.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 
   const ICON_MUSIC = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
@@ -110,7 +111,7 @@
       || !!(spData && spData.playback && spData.playback.playing);
     document.querySelectorAll('[data-fk-music-btn]').forEach(btn => {
       btn.classList.toggle('has-active-music', active);
-      btn.title = active ? 'Música · Tocando agora' : 'Música · YouTube Music e Spotify';
+      btn.title = active ? t('Música · Tocando agora') : t('Música · YouTube Music e Spotify');
     });
   }
 

@@ -125,5 +125,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   'ok:Trocar pasta': 'ok:Change folder',
   'ok:Voltar': 'ok:Back',
   'ok:Confirmar': 'ok:Confirm',
+  'Por exemplo, Maycon': 'For example, Maycon',
+  'Baixar {nome}': 'Download {nome}',
+  'Música · Tocando agora': 'Music · Now playing',
   'ok:Cancelar': 'ok:Cancel',
 });
