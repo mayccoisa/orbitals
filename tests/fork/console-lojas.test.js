@@ -126,5 +126,5 @@ test('página do jogo não instalado: botão Instalar sem glifo (D18), nota da l
   assert.match(ov, /card\('Tempo de jogo', 'Nunca jogado'[\s\S]*card\('Última sessão', 'Nunca jogado'[\s\S]*card\('Na conta desde'/);
   const gs = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
   assert.match(gs, /if \(isNi\(game\)\) \{ installAction\(ctx, game\); return; \}\s*close\(\);\s*if \(ctx\.launchGame\)/, 'Instalar não lança');
-  assert.match(gs, /ctx\.markGameOpened\(game\)/, 'abrir a página tira o Novo');
+  assert.match(gs, /ctx\.markGameOpened\(game\);[\s\S]{0,200}querySelector\('\.fkl-new'\)[\s\S]{0,40}nv\.remove\(\)/, 'abrir a página tira o Novo, também do cartaz de origem');
 });

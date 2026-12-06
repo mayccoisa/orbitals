@@ -646,7 +646,11 @@
       : (el.querySelector(`[data-gtab="${startTab}"]`) || el.querySelector('[data-gtab]'));
     engine.focus(initTarget, 'restore');
     if (ctx.playSfx) ctx.playSfx('open');
-    if (ctx.markGameOpened) ctx.markGameOpened(game); // D17: abrir o jogo tira o selo Novo
+    if (ctx.markGameOpened) { // D17: abrir o jogo tira o selo Novo, também do cartaz de onde veio (o Console não redesenha a grade)
+      ctx.markGameOpened(game);
+      const nv = st.opener && st.opener.querySelector && st.opener.querySelector('.fkl-new');
+      if (nv) { nv.remove(); st.opener.setAttribute('aria-label', String(st.opener.getAttribute('aria-label') || '').replace(/, novo$/, '')); }
+    }
     return true;
   }
 
