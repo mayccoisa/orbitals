@@ -5,6 +5,7 @@ const fs = require('fs/promises');
 const crypto = require('crypto');
 const { Worker } = require('worker_threads');
 const fsx = require('./util/fsx');
+const { t } = require('./i18n');
 const { isInside } = require('./util/safe-path');
 const { createCoverResolver } = require('./achievement-covers');
 
@@ -243,7 +244,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     const g = findGame(text(id, 300));
     if (!g) return null;
     const query = text(options.search, 200).toLocaleLowerCase('pt-BR');
-    let items = g.achievements.map(a => a.hidden && !a.unlocked && !settings.revealSecrets ? { ...a, name: 'Conquista secreta', description: 'Continue jogando para descobrir.', icon: '', category: '', categoryType: '' } : a);
+    let items = g.achievements.map(a => a.hidden && !a.unlocked && !settings.revealSecrets ? { ...a, name: t('Conquista secreta'), description: t('Continue jogando para descobrir.'), icon: '', category: '', categoryType: '' } : a);
     items = items.filter(a => (!query || `${a.name} ${a.description}`.toLocaleLowerCase('pt-BR').includes(query)) &&
       (options.status !== 'unlocked' || a.unlocked) && (options.status !== 'locked' || !a.unlocked) &&
       (options.status !== 'secret' || a.hidden) && (!options.category || a.category === options.category) &&

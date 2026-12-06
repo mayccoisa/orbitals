@@ -82,4 +82,7 @@ module.exports = {
   'Aguardando sincronização': 'Waiting to sync',
   'Conta não vinculada': 'Account not linked',
   'Jogos Locais': 'Local Games',
+  // main/fork/achievements.js: conquista escondida
+  "Conquista secreta": "Secret achievement",
+  "Continue jogando para descobrir.": "Keep playing to find out.",
 };
