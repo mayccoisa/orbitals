@@ -351,7 +351,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
   }
 
   function renderPane() {
-    if (nat() && nat().has(activeSec)) return nat().render(activeSec, snap);
+    if (nat() && nat().has(activeSec)) return nat().render(activeSec, Object.assign({}, snap, { lojas: ctx }));
     if (!['general', 'updates', 'ingame', 'changelog', 'about'].includes(activeSec)) return '<div class="fkds-sec"><p class="fkds-sec-desc">Carregando…</p></div>';
     switch (activeSec) {
       case 'general': return renderGeneral() + renderAdvancedLink();
@@ -388,6 +388,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     if (nat() && nat().has(activeSec)) {
       const env = Object.assign({}, snap, {
         set: (k, v) => { snap[k] = v; },
+        lojas: ctx,
         openTool: id => { if (ctx && ctx.openTool) ctx.openTool(id); },
         openAdvanced: page => openUpstreamPage(page),
         openAchNotify

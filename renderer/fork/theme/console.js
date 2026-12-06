@@ -840,6 +840,7 @@
     goSection: id => setSection(id),
     openGame: (g, shelf) => ctx && ctx.openDetails && ctx.openDetails(g, shelf),
     isMounted: () => !!rootEl,
+    getCtx: () => ctx,
     getSection: () => section,
     getTab: () => tab
   };

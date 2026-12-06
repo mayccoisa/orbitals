@@ -67,6 +67,16 @@
     if (!rows.length) return [];
     return [{ id: 'all', name: 'Toda a Biblioteca' }].concat(rows);
   }
+  // Lojas com conta ligada. Na fatia 1 só a Steam: SteamID e chave salvos permitem listar os possuídos.
+  function accountStores(steamCfg) { return steamCfg && steamCfg.steamId && (steamCfg.hasApiKey || steamCfg.apiKey) ? ['steam'] : []; }
+  // Linhas prontas da Configuração nos dois modos: mesmo valor do controle de dentro da biblioteca (ctx).
+  function settingsRows(ctx, stores) {
+    if (!ctx || !ctx.getStorePlatformsFull) return [];
+    const plats = ctx.getStorePlatformsFull() || [];
+    const own = id => (plats.find(p => p && p.id === id) || {}).games;
+    const gamesOf = id => own(id) || (id === 'all' ? [].concat(...plats.map(p => (p && p.games) || [])) : []);
+    return settingsLibraries(plats, stores).map(l => ({ id: l.id, name: l.name, on: !!(ctx.getShowNotInstalled && ctx.getShowNotInstalled(l.id)), sub: countLabel(countLibrary(gamesOf(l.id))) }));
+  }
 
   // Selo Novo. Estado por perfil: { first: data da 1a varredura, seen: { id: 1a vez visto }, opened: { id: 1 } }.
   // Na primeira varredura ninguém é novo; depois, novo é quem apareceu depois dela, por 14 dias ou até abrir a página.
@@ -166,7 +176,7 @@
 
   const api = {
     NEW_DAYS, isInstalled, mergeNotInstalled, showNotInstalled, setShowNotInstalled, visibleGames,
-    countLibrary, countLabel, hiddenLabel, newLabel, settingsLibraries, recordSeen, isNew, markOpened, countNew,
+    countLibrary, countLabel, hiddenLabel, newLabel, settingsLibraries, accountStores, settingsRows, recordSeen, isNew, markOpened, countNew,
     installedView, installGame, createStore
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

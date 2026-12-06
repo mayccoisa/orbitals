@@ -75,6 +75,18 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     }).sort((a, b) => (b.games - a.games) || a.name.localeCompare(b.name, 'pt-BR'));
   }
 
+  // Jogos não instalados (IMPORTAR-LOJAS-PLAN D15): uma linha por biblioteca com loja de conta ligada, mesmo valor
+  // do controle de dentro da biblioteca (env.lojas é o ctx do manager). Sem loja com conta, uma linha explica.
+  function niSection(env) {
+    const LR = window.FORK_LOJAS_RULES;
+    const sd = (env.steamDl && env.steamDl.config) || {};
+    const libs = LR ? LR.settingsRows(env.lojas, LR.accountStores(sd)) : [];
+    const swNi = (l, label) => sw('ni:' + l.id, l.on, label).replace('<button ', '<button data-cfg="lojas.notInstalled" ');
+    return sec('Jogos não instalados', 'Jogos que você tem na loja e não instalou neste PC.', card(libs.length
+      ? libs.map(l => row(esc(l.name), esc(l.sub), `<span class="fkds-row-sub">Mostrar não instalados</span>${swNi(l, `Mostrar não instalados em ${l.name}`)}`)).join('')
+      : row('Nenhuma loja com conta ainda', 'Aparece aqui quando você liga a conta da Steam em Conquistas.', '')));
+  }
+
   // ---------- Biblioteca ----------
   function renderLibrary(env) {
     const cfg = getCfg();
@@ -111,6 +123,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         row('Steam', steam.path ? esc(steam.path) : 'Pasta encontrada automaticamente', `${btn('steamPath', 'Alterar pasta')}${sw('steam.enabled', steam.enabled !== false, 'Steam')}`)
         + row('Esconder ferramentas da Steam', 'Some com Proton, redistribuíveis e servidores dedicados.', sw('steam.hideTools', steam.hideTools !== false, 'Esconder ferramentas da Steam'))
         + PC_STORES.map(([k, n]) => row(esc(n), '', sw('pc.' + k, pc[k] !== false, n))).join('')))
+      + niSection(env)
       + sec('Jogos locais', 'Pastas de jogos de PC fora das lojas. Jogo novo copiado nelas aparece sozinho.', card(
         (pastas.length ? pastas.map(p => row(esc(p), 'Monitorada', `<button type="button" class="fkds-btn danger" data-dn-rmlocal="${esc(p)}">Remover</button>`)).join('')
           : row('Nenhuma pasta monitorada ainda', 'Adicione a pasta onde ficam seus jogos de PC.', ''))
@@ -240,6 +253,11 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   async function onSwitch(id, next, env) {
     const f = api() || {};
     const cfg = getCfg();
+    if (id.startsWith('ni:')) {
+      if (!env.lojas || !env.lojas.setShowNotInstalled) return '';
+      env.lojas.setShowNotInstalled(id.slice(3), next);
+      return next ? 'Jogos não instalados à mostra.' : 'Jogos não instalados escondidos.';
+    }
     const [ns, key] = id.split('.');
     if (ns === 'ui') { await saveUiPatch({ [key]: next }); return 'Preferência salva.'; }
     if (ns === 'steam' || ns === 'pc' || ns === 'emuSetup' || (ns === 'ra' && key === 'enabled')) {

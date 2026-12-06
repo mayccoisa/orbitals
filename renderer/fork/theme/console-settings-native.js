@@ -9,6 +9,7 @@
   const bridge = () => root.BS_FORK_BRIDGE || null;
   const getCfg = () => (bridge() && bridge().getConfig && bridge().getConfig()) || {};
   const base = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+  const lojasCtx = () => (root.FORK_CONSOLE && root.FORK_CONSOLE.getCtx && root.FORK_CONSOLE.getCtx()) || null;
   const PC_STORES = [['epic', 'Epic Games'], ['gog', 'GOG Galaxy'], ['xbox', 'Xbox (Microsoft Store)'], ['ubisoft', 'Ubisoft Connect'], ['ea', 'EA app']];
   const RA_STATE = { ok: 'Conectado', 'signed-out': 'Sem login', off: 'Conquistas desligadas', 'other-user': 'Outra conta', unknown: 'Não verificado' };
   const PAGES = { library: 'Consoles, emuladores e lojas', recomp: 'Recompilações', ach: 'Contas de conquistas' };
@@ -83,6 +84,11 @@
       out.push({ id: 'sw:steam.hideTools', cfg: 'steam.hideTools', type: 'toggle', title: 'Esconder ferramentas da Steam', sub: 'Tira Proton, redistribuíveis e servidores da biblioteca', on: !!st.hideTools });
       const pc = cfg.pc || {};
       PC_STORES.forEach(([k, n], i) => out.push({ section: i === 0 ? 'Lojas de PC' : '', id: `sw:pc.${k}`, cfg: `pc.${k}`, type: 'toggle', title: n, sub: 'Mostra os jogos instalados por esta loja', on: pc[k] !== false }));
+      // Jogos não instalados (IMPORTAR-LOJAS-PLAN D15): mesmo valor do controle de dentro da biblioteca (ctx do Console).
+      const LR = root.FORK_LOJAS_RULES;
+      const libs = LR ? LR.settingsRows(lojasCtx(), LR.accountStores((snap.steamDl && snap.steamDl.config) || {})) : [];
+      if (libs.length) libs.forEach((l, i) => out.push({ section: i === 0 ? 'Jogos não instalados' : '', id: `ni:${l.id}`, cfg: 'lojas.notInstalled', type: 'toggle', title: l.name, sub: `Mostrar não instalados · ${l.sub}`, on: l.on }));
+      else out.push({ section: 'Jogos não instalados', id: 'niVazio', cfg: 'lojas.notInstalled', type: 'note', title: 'Nenhuma loja com conta ainda', sub: 'Aparece aqui quando você liga a conta da Steam em Contas de conquistas' });
       const loc = snap.local || {};
       out.push({ section: 'Automático', id: 'sw:emuSetup.auto', cfg: 'emuSetup.auto', type: 'toggle', title: 'Ajustar os emuladores sozinho', sub: 'Configura controle e pastas do emulador ao abrir o jogo', on: (cfg.emuSetup || {}).auto !== false });
       out.push({ id: 'sw:local.tagDriveAsFeature', cfg: 'local.tagDriveAsFeature', type: 'toggle', title: 'Marcar a letra do HD nos jogos', sub: 'Selo da unidade (HD D:, HD F:) para filtrar por disco', on: !!loc.tagDriveAsFeature });
@@ -192,6 +198,13 @@
       const key = id.slice(4), t = TEXT[key];
       const v = await askText({ title: t.title, sub: t.sub, value: t.value() });
       return v === null ? '' : saveText(key, v);
+    }
+    if (id.startsWith('ni:')) {
+      const c = lojasCtx(), lib = id.slice(3);
+      if (!c || !c.setShowNotInstalled) return '';
+      const next = !(c.getShowNotInstalled && c.getShowNotInstalled(lib));
+      c.setShowNotInstalled(lib, next);
+      return next ? 'Jogos não instalados à mostra.' : 'Jogos não instalados escondidos.';
     }
     if (id.startsWith('sw:')) {
       const [ns, key] = id.slice(3).split('.');

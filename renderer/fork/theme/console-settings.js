@@ -458,6 +458,7 @@
         return `<span class="fkcs-ctl fkcs-select"><span class="fkcs-arrow" data-cs-step="-1" aria-hidden="true">‹</span><span class="fkcs-sel-val">${esc(r.val)}</span><span class="fkcs-arrow" data-cs-step="1" aria-hidden="true">›</span></span>`;
       }
       if (r.type === 'action') return `<span class="fkcs-ctl"><span class="fkcs-btn">${esc(r.btn)}</span></span>`;
+      if (r.type === 'note') return '';
       return `<span class="fkcs-ctl">${r.val ? `<span class="fkcs-link-val">${esc(r.val)}</span>` : ''}<span class="fkcs-chev" aria-hidden="true">›</span></span>`;
     }
 
