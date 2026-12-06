@@ -473,3 +473,52 @@
 .fkds-wrap .fkds-switch:focus-visible,
 .fkds-wrap .fkds-cl-head:focus-visible,
 .fkds-seg-btn:focus-visible { outline: 2px solid #f3efe8; outline-offset: 2px; }
+
+/* ---------- Configurações nativas (rascunho-2, telas 3 a 5) ----------
+   Tabela de consoles, campos, seletor, divisor da navegação e o link único do painel completo.
+   Âmbar só em texto e fundo (sem borda colorida, sem sombra). */
+.fkds-wrap .fkds-nav-sep { height: 1px; margin: 8px 12px; background: var(--fkds-line, rgba(255,255,255,.08)); }
+.fkds-wrap .fkdn-table { display: flex; flex-direction: column; }
+.fkds-wrap .fkdn-tr {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.1fr) minmax(150px, 1.5fr) minmax(150px, 1.5fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+  min-width: 0;
+}
+.fkds-wrap .fkdn-tr + .fkdn-tr { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.fkds-wrap .fkdn-th { padding-block: 10px; font-size: 12px; font-weight: 500; color: var(--fkds-ink3); }
+.fkds-wrap .fkdn-tr > span { min-width: 0; }
+.fkds-wrap .fkdn-sys, .fkds-wrap .fkdn-emu { display: flex; flex-direction: column; gap: 2px; }
+.fkds-wrap .fkdn-sys b, .fkds-wrap .fkdn-emu b { font-weight: 500; color: var(--fkds-ink); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fkds-wrap .fkdn-sys small, .fkds-wrap .fkdn-emu small, .fkds-wrap .fkdn-path { font-size: 12px; color: var(--fkds-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fkds-wrap .fkdn-path > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; max-width: 100%; vertical-align: bottom; }
+.fkds-wrap .fkdn-more { color: var(--fkds-ink3); }
+.fkds-wrap .fkdn-acts { display: flex; gap: 8px; justify-content: flex-end; }
+.fkds-wrap .fkdn-warn {
+  appearance: none; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  border: 0; border-radius: 8px; padding: 6px 10px;
+  color: #f5c46b; background: rgba(245, 180, 60, 0.12);
+}
+.fkds-wrap .fkdn-warn:hover { background: rgba(245, 180, 60, 0.2); }
+.fkds-wrap .fkdn-empty { grid-template-columns: 1fr; color: var(--fkds-ink2); font-size: 13px; }
+.fkds-wrap .fkdn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fkds-wrap .fkds-pill.warn { color: #f5c46b; background: rgba(245, 180, 60, 0.12); border-color: transparent; }
+.fkds-wrap .fkds-input, .fkds-wrap .fkds-select {
+  font: inherit; font-size: 13px; color: var(--fkds-ink);
+  background: var(--fkds-card2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 9px;
+  padding: 7px 10px; min-width: 220px; box-sizing: border-box;
+}
+.fkds-wrap .fkds-select { min-width: 190px; cursor: pointer; }
+.fkds-wrap .fkds-input:focus-visible, .fkds-wrap .fkds-select:focus-visible { outline: 2px solid var(--fkds-ink); outline-offset: 1px; }
+.fkds-wrap .fkds-select option { background: #1c1f25; color: #f3efe8; }
+.fkds-wrap .fkds-adv { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 4px; padding: 0 4px; font-size: 12px; color: var(--fkds-ink3); }
+.fkds-wrap .fkds-adv-link { appearance: none; border: 0; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 500; color: var(--fkds-ink2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fkds-wrap .fkds-adv-link:hover { color: var(--fkds-ink); }
+@media (max-width: 1280px) {
+  .fkds-wrap .fkdn-tr { grid-template-columns: minmax(110px, 1fr) minmax(120px, 1.3fr) minmax(120px, 1.3fr) auto; gap: 12px; }
+}
+.fkds-wrap .fkdn-emu-btn { appearance: none; border: 0; background: none; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; font: inherit; text-align: start; display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; cursor: pointer; }
+.fkds-wrap .fkdn-emu-btn:hover { background: var(--fkds-hov); }
+.fkds-wrap .fkdn-emu-btn b, .fkds-wrap .fkdn-emu-btn small { display: block; max-width: 100%; }

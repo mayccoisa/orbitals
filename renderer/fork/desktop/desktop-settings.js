@@ -18,18 +18,24 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     accounts: ico('<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
     changelog: ico('<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h4"/>'),
     about: ico('<circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/>'),
+    trophy: ico('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M16 6h3a3 3 0 0 1-3 3M8 6H5a3 3 0 0 0 3 3"/><path d="M12 13v4M8 20h8"/>'),
+    pad: ico('<rect x="2" y="7" width="20" height="10" rx="5"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r=".8" fill="currentColor"/><circle cx="18" cy="13" r=".8" fill="currentColor"/>'),
+    saves: ico('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v5h6V3M9 14h6"/>'),
     chev: ico('<polyline points="6 9 12 15 18 9"/>'),
     tv: ico('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')
   };
 
   const SECTIONS = [
     { id: 'general', label: 'Geral', icon: ICONS.general },
-    { id: 'folders', label: 'Jogos e pastas', icon: ICONS.folders },
-    { id: 'updates', label: 'Atualizações e downloads', icon: ICONS.updates },
+    { id: 'library', label: 'Biblioteca', icon: ICONS.folders },
+    { id: 'achievements', label: 'Conquistas', icon: ICONS.trophy },
+    { id: 'profiles', label: 'Perfis e conta', icon: ICONS.accounts },
+    { id: 'appearance', label: 'Aparência e som', icon: ICONS.appearance },
+    { id: 'pad', label: 'Controle', icon: ICONS.pad },
     { id: 'ingame', label: 'Enquanto joga', icon: ICONS.ingame },
-    { id: 'appearance', label: 'Aparência', icon: ICONS.appearance },
-    { id: 'accounts', label: 'Contas e integrações', icon: ICONS.accounts },
-    { id: 'changelog', label: 'Registro de alterações', icon: ICONS.changelog },
+    { id: 'saves', label: 'Saves e capturas', icon: ICONS.saves },
+    { id: 'updates', label: 'Atualizações e downloads', icon: ICONS.updates },
+    { id: 'changelog', label: 'Registro de alterações', icon: ICONS.changelog, divider: true },
     { id: 'about', label: 'Sobre', icon: ICONS.about }
   ];
 
@@ -71,16 +77,33 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     return `<button type="button" class="fkds-switch" role="switch" aria-checked="${checked ? 'true' : 'false'}" aria-label="${esc(label)}" data-ds-sw="${esc(id)}"${disabled ? ' disabled' : ''}></button>`;
   }
 
+  let nativeLoad = null;
+  function loadNative() {
+    if (window.FORK_DESKTOP_SETTINGS_NATIVE) return Promise.resolve();
+    if (!nativeLoad) {
+      nativeLoad = new Promise((resolve, reject) => {
+        const js = document.createElement('script');
+        js.src = 'fork/desktop/desktop-settings-native.js';
+        js.onload = resolve;
+        js.onerror = () => { nativeLoad = null; reject(new Error('desktop-settings-native.js')); };
+        document.head.appendChild(js);
+      });
+    }
+    return nativeLoad;
+  }
+  const nat = () => window.FORK_DESKTOP_SETTINGS_NATIVE || null;
+
   async function loadAll() {
     const f = api();
     if (!f) return;
+    await loadNative().then(() => nat() && nat().load()).catch(e => console.warn('[fork:desktop-settings]', e.message));
     const safe = p => Promise.resolve(p).catch(() => null);
     const [local, updater, changelog, consoleBoot, captures, discord, hubSync, steamDl] = await Promise.all([
       f.localState ? safe(f.localState()) : null,
       f.updaterState ? safe(f.updaterState()) : null,
       f.updaterChangelog ? safe(f.updaterChangelog()) : null,
       f.consoleBootState ? safe(f.consoleBootState()) : null,
-      f.capturesConfigGet ? safe(f.capturesConfigGet()) : null,
+      f.capturesGetConfig ? safe(f.capturesGetConfig()) : null,
       f.discordState ? safe(f.discordState()) : null,
       f.hubSyncStatus ? safe(f.hubSyncStatus()) : null,
       f.steamDownloadsState ? safe(f.steamDownloadsState({ force: false })) : null
@@ -136,94 +159,13 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               ${swHtml('consoleBoot', !!(cb && cb.enabled), 'Iniciar o Windows como console')}
             </div>
           </div>
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Efeitos sonoros da interface</div>
-              <div class="fkds-row-sub">Sons sutis ao navegar, abrir telas e confirmar ações.</div>
-            </div>
-            <div class="fkds-row-acts">
-              <span class="fkds-pill muted">${ui.sound === false ? 'Desligado' : 'Ligado'}</span>
-              <button type="button" class="fkds-btn" data-ds-act="openUpstream">Ajustar no sistema</button>
-            </div>
-          </div>
         </div>
       </div>
     `;
   }
 
-  function renderFolders() {
-    const loc = snap.local || {};
-    const pastas = Array.isArray(loc.pastas) ? loc.pastas : [];
-    const gamesCount = Number(loc.gamesCount) || 0;
-    const tagDrive = !!loc.tagDriveAsFeature;
-
-    return `
-      <div class="fkds-sec">
-        <div class="fkds-sec-head">
-          <div>
-            <h2>Jogos Locais e pastas monitoradas</h2>
-            <p class="fkds-sec-desc">Mostre ao Orbitals onde ficam seus jogos de PC fora das lojas. Novos jogos copiados nessas pastas são detectados automaticamente.</p>
-          </div>
-          <div style="display:flex;gap:8px">
-            <button type="button" class="fkds-btn" data-ds-act="addManualExe">Adicionar .exe…</button>
-            <button type="button" class="fkds-btn" data-ds-act="openLocalModal">Gerenciador completo</button>
-          </div>
-        </div>
-        <div class="fkds-card">
-          ${pastas.length ? pastas.map((p, idx) => `
-            <div class="fkds-row">
-              <div class="fkds-row-main">
-                <div class="fkds-row-title">${esc(p)} ${idx === 0 ? '<span class="fkds-pill installed">Padrão</span>' : ''}</div>
-                <div class="fkds-row-sub">Monitorada automaticamente · ${gamesCount} ${gamesCount === 1 ? 'jogo local na biblioteca' : 'jogos locais na biblioteca'}</div>
-              </div>
-              <div class="fkds-row-acts">
-                <button type="button" class="fkds-btn danger" data-ds-rm-folder="${esc(p)}">Remover</button>
-              </div>
-            </div>
-          `).join('') : `
-            <div class="fkds-row">
-              <div class="fkds-row-main">
-                <div class="fkds-row-title">Nenhuma pasta monitorada ainda</div>
-                <div class="fkds-row-sub">Adicione uma pasta de jogos de PC ou selecione um executável (.exe) individual.</div>
-              </div>
-            </div>
-          `}
-          <div class="fkds-dashed-row">
-            <button type="button" class="fkds-dashed-btn" data-ds-act="addLocalFolder">+ Adicionar uma pasta</button>
-            <button type="button" class="fkds-btn" data-ds-act="scanLocalFolder">Escanear pasta avulsa…</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="fkds-sec">
-        <div class="fkds-sec-head">
-          <div>
-            <h2>Organização e emuladores</h2>
-            <p class="fkds-sec-desc">Ajustes de identificação de disco e acesso rápido à configuração de emuladores e ROMs.</p>
-          </div>
-        </div>
-        <div class="fkds-card">
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Marcar letra do HD nos jogos locais</div>
-              <div class="fkds-row-sub">Adiciona o selo da unidade (ex.: HD D:, HD F:) para facilitar filtros por disco.</div>
-            </div>
-            <div class="fkds-row-acts">
-              ${swHtml('tagDrive', tagDrive, 'Marcar letra do HD nos jogos locais')}
-            </div>
-          </div>
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Emuladores, ROMs e Prateleira 3D</div>
-              <div class="fkds-row-sub">Abre o painel original de sistemas, caminhos de ROMs, núcleos de emuladores e BIOS.</div>
-            </div>
-            <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="openUpstream">Configurar emuladores</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
+  function renderAdvancedLink() {
+    return `<div class="fkds-adv"><button type="button" class="fkds-adv-link" data-ds-act="openUpstream">Ajustes avançados</button><span>Núcleos e argumentos dos emuladores, BIOS, serviços de capas e ajustes técnicos, no painel completo.</span></div>`;
   }
 
   function renderUpdates() {
@@ -284,13 +226,12 @@ window.FORK_DESKTOP_SETTINGS = (() => {
   }
 
   function renderInGame() {
-    const cap = snap.captures || {};
     return `
       <div class="fkds-sec">
         <div class="fkds-sec-head">
           <div>
             <h2>Enquanto joga</h2>
-            <p class="fkds-sec-desc">Atalhos do Guia, organização de capturas e ferramentas que acompanham sua sessão.</p>
+            <p class="fkds-sec-desc">O Guia que abre por cima do jogo. Capturas ficam em Saves e capturas.</p>
           </div>
         </div>
         <div class="fkds-card">
@@ -301,105 +242,6 @@ window.FORK_DESKTOP_SETTINGS = (() => {
             </div>
             <div class="fkds-row-acts">
               <button type="button" class="fkds-btn" data-ds-act="openGuide">Testar Guia</button>
-            </div>
-          </div>
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Organizar capturas ao iniciar</div>
-              <div class="fkds-row-sub">Separa prints e vídeos automaticamente por jogo nas suas pastas de captura.</div>
-            </div>
-            <div class="fkds-row-acts">
-              ${swHtml('organizeOnStartup', !!cap.organizeOnStartup, 'Organizar capturas ao iniciar')}
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderAppearance() {
-    const cfg = (bridge() && bridge().getConfig && bridge().getConfig()) || {};
-    const ui = cfg.ui || {};
-    const lib3d = ui.lib3d !== false;
-    return `
-      <div class="fkds-sec">
-        <div class="fkds-sec-head">
-          <div>
-            <h2>Aparência e interface</h2>
-            <p class="fkds-sec-desc">Personalize o modo visual e os efeitos da biblioteca no Desktop e no Console.</p>
-          </div>
-        </div>
-        <div class="fkds-card">
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Modo atual <span class="fkds-pill installed">Desktop</span></div>
-              <div class="fkds-row-sub">Otimizado para mouse, teclado e janelas do Windows. Você pode ir para o Modo Console a qualquer momento.</div>
-            </div>
-            <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn primary" data-ds-act="enterConsole">Ir para Modo Console</button>
-            </div>
-          </div>
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Capas 3D na Biblioteca (Modo Console)</div>
-              <div class="fkds-row-sub">Exibe a estante de capas em perspectiva 3D na biblioteca do Console.</div>
-            </div>
-            <div class="fkds-row-acts">
-              <span class="fkds-pill muted">${lib3d ? 'Ativado' : 'Desativado'}</span>
-              <button type="button" class="fkds-btn" data-ds-act="openUpstream">Alterar</button>
-            </div>
-          </div>
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Prateleira 3D física</div>
-              <div class="fkds-row-sub">Abre a prateleira 3D de caixas físicas do Orbitals Game com museu e manuais.</div>
-            </div>
-            <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="openShelf3d">Abrir Prateleira 3D</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderAccounts() {
-    const dc = snap.discord || {};
-    const hub = snap.hubSync || {};
-    return `
-      <div class="fkds-sec">
-        <div class="fkds-sec-head">
-          <div>
-            <h2>Contas e integrações</h2>
-            <p class="fkds-sec-desc">Conecte música, Discord Rich Presence, nuvem e conquistas ao seu Orbitals Game.</p>
-          </div>
-        </div>
-        <div class="fkds-card">
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Discord Rich Presence ${dc.connected ? '<span class="fkds-pill latest">Conectado</span>' : '<span class="fkds-pill muted">Desconectado</span>'}</div>
-              <div class="fkds-row-sub">Mostra o jogo atual no seu perfil do Discord enquanto você joga.</div>
-            </div>
-            <div class="fkds-row-acts">
-              ${swHtml('discordEnabled', dc.enabled !== false, 'Discord Rich Presence')}
-            </div>
-          </div>
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">YouTube Music e Spotify</div>
-              <div class="fkds-row-sub">Controle músicas, fila e playlists direto do Orbitals e do Guia.</div>
-            </div>
-            <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="openMusic">Abrir Música</button>
-            </div>
-          </div>
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Nuvem & Sync (Meu Hub) ${hub.connected ? '<span class="fkds-pill latest">Conectado</span>' : ''}</div>
-              <div class="fkds-row-sub">Sincronize horas jogadas, conquistas e histórico entre dispositivos.</div>
-            </div>
-            <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="openCloud">Configurar Nuvem</button>
             </div>
           </div>
         </div>
@@ -494,27 +336,18 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               <button type="button" class="fkds-btn" data-ds-act="checkUpdates">Verificar atualização</button>
             </div>
           </div>
-          <div class="fkds-row">
-            <div class="fkds-row-main">
-              <div class="fkds-row-title">Configurações avançadas do sistema (emuladores e Orbitals Game)</div>
-              <div class="fkds-row-sub">Acesso direto ao painel completo de emuladores, ROMs, RetroAchievements e controles do sistema.</div>
-            </div>
-            <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="openUpstream">Abrir painel avançado</button>
-            </div>
-          </div>
         </div>
       </div>
     `;
   }
 
   function renderPane() {
+    if (nat() && nat().has(activeSec)) return nat().render(activeSec, snap);
+    if (!['general', 'updates', 'ingame', 'changelog', 'about'].includes(activeSec)) return '<div class="fkds-sec"><p class="fkds-sec-desc">Carregando…</p></div>';
     switch (activeSec) {
-      case 'folders': return renderFolders();
+      case 'general': return renderGeneral() + renderAdvancedLink();
       case 'updates': return renderUpdates();
       case 'ingame': return renderInGame();
-      case 'appearance': return renderAppearance();
-      case 'accounts': return renderAccounts();
       case 'changelog': return renderChangelog();
       case 'about': return renderAbout();
       default: return renderGeneral();
@@ -528,7 +361,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
         <h1 class="fkds-page-title">Configurações</h1>
         <div class="fkds-grid">
           <nav class="fkds-nav" aria-label="Categorias de configurações">
-            ${SECTIONS.map(s => `
+            ${SECTIONS.map(s => (s.divider ? '<div class="fkds-nav-sep" role="separator"></div>' : '') + `
               <button type="button" class="fkds-nav-btn${activeSec === s.id ? ' active' : ''}" data-ds-sec="${s.id}">
                 ${s.icon}
                 <span>${esc(s.label)}</span>
@@ -543,6 +376,41 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       </div>
     `;
     bindEvents();
+    if (nat() && nat().has(activeSec)) {
+      const env = Object.assign({}, snap, {
+        set: (k, v) => { snap[k] = v; },
+        openTool: id => { if (ctx && ctx.openTool) ctx.openTool(id); },
+        openAdvanced: page => openUpstreamPage(page),
+        openAchNotify
+      });
+      nat().bind(hostEl, env, msg => { if (msg) statusMsg = msg; render(); });
+    }
+  }
+
+  function openUpstreamPage(page) {
+    if (window.FORK_HUB && window.FORK_HUB.openSettings) window.FORK_HUB.openSettings({ ...(page ? { page } : {}), forceUpstream: true });
+    else if (ctx && ctx.openSettings) ctx.openSettings();
+  }
+
+  // Notificações de conquista: a mesma tela nativa do Console (console-ach-notify), carregada só quando abre.
+  let achNotifyLoad = null;
+  function openAchNotify() {
+    const show = () => { if (window.FORK_CONSOLE_ACH_NOTIFY) window.FORK_CONSOLE_ACH_NOTIFY.open(); };
+    if (window.FORK_CONSOLE_ACH_NOTIFY) { show(); return; }
+    if (!achNotifyLoad) {
+      achNotifyLoad = new Promise((resolve, reject) => {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'fork/theme/console-ach-notify.css';
+        document.head.appendChild(css);
+        const js = document.createElement('script');
+        js.src = 'fork/theme/console-ach-notify.js';
+        js.onload = resolve;
+        js.onerror = () => { achNotifyLoad = null; reject(new Error('console-ach-notify.js')); };
+        document.head.appendChild(js);
+      });
+    }
+    achNotifyLoad.then(show).catch(e => console.warn('[fork:desktop-settings]', e.message));
   }
 
   function bindEvents() {
@@ -690,6 +558,8 @@ window.FORK_DESKTOP_SETTINGS = (() => {
   function mount(host, context, opts = {}) {
     hostEl = host;
     ctx = context;
+    const ALIAS = { folders: 'library', accounts: 'profiles' };
+    if (opts && ALIAS[opts.section]) opts = Object.assign({}, opts, { section: ALIAS[opts.section] });
     if (opts && opts.section && SECTIONS.some(s => s.id === opts.section)) activeSec = opts.section;
     statusMsg = '';
     render();
