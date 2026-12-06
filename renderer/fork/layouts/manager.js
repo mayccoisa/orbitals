@@ -1693,6 +1693,14 @@ window.FORK_HUB = (() => {
       makeContext().openDetails(game, shelf);
       return true;
     },
+    // [FORK] R1 da revisão da 1.28.0: o tour mostra o Details do upstream mesmo no Desktop. Ele pergunta se o Desktop é
+    // dono dos detalhes e abre pelo mesmo desvio da reserva (upstreamDetails), que só vale durante a chamada.
+    desktopOwnsDetails: () => desktopOwnsDetails(),
+    withUpstreamDetails: fn => {
+      const was = upstreamDetailsBypass;
+      upstreamDetailsBypass = true;
+      try { return fn(); } finally { upstreamDetailsBypass = was; }
+    },
     openActivity: opts => openTool('activity', opts),
     openSessionSummary,
     onLibraryUpdated,

@@ -72,7 +72,8 @@
       target: () => { const e = document.querySelector('#bsFind.on .fg-side'); return e && shown(e) ? box(e) : null; },
       keys: [[{ pad: ['L3'], kbd: ['/'], padText: 'Hold' }, 'Find a game']] },
     { k: 'Details', t: 'Everything about a game', p: 'The trailer plays at the top. Below it: info, screenshots, the manual and achievements. Box art and Rename are under More.',
-      enter: async () => { await toShelf(); T().openDetails(); await until(() => T().mode() === 'details', 1500); }, target: () => shown($('details')) ? box($('details')) : null,
+      // [FORK] Modo Desktop: o openDetails iria para a página nova do jogo; o tour abre o Details pelo desvio do FORK_HUB
+      enter: async () => { await toShelf(); const H = window.FORK_HUB; if (H && H.desktopOwnsDetails && H.withUpstreamDetails && H.desktopOwnsDetails()) H.withUpstreamDetails(() => T().openDetails()); else T().openDetails(); await until(() => T().mode() === 'details', 1500); }, target: () => shown($('details')) ? box($('details')) : null,
       keys: [[{ pad: ['⧉'], kbd: ['I'] }, 'Open Details'], [{ pad: ['tri'] }, 'Trailer full screen'], [{ pad: ['L1', 'R1'], kbd: ['Q', 'E'] }, 'Switch tabs']] },
     // (spin: the case turns a side every 2.2 s while this step is up, to show what Inspect does)
     // (only a console game has a case to hold: on a Steam or custom game the step is left out, as the Art Studio's is)

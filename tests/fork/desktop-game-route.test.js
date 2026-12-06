@@ -119,3 +119,31 @@ test('app.js: ponte e openDetails do upstream passam pelo gancho [FORK] antes de
   assert.ok(/function openDetails\(\)\{if\(mode!=="browse"\|\|!curGame\(\)\|\|emptyShelf\(\)\)return;if\(window\.FORK_HUB&&FORK_HUB\.routeDetails&&FORK_HUB\.routeDetails\(curGame\(\),pickShelf\(\)\)\)return;/.test(app), 'openDetails() do upstream pergunta ao FORK_HUB.routeDetails');
   assert.ok(/openDetails:\(g,s\)=>\{if\(!g\|\|!s\)return;if\(window\.FORK_HUB&&FORK_HUB\.routeDetails&&FORK_HUB\.routeDetails\(g,s\)\)return;/.test(app), 'BS_FORK_BRIDGE.openDetails pergunta ao FORK_HUB.routeDetails');
 });
+
+// [FORK] R1 da revisão da 1.28.0: o tour do Modo Desktop chama T().openDetails(), que o roteamento desviava para a página
+// nova; o passo Details esperava mode()==='details' e os passos seguintes apontavam para a prateleira coberta. O manager
+// expõe se o Desktop é dono dos detalhes e um desvio (withUpstreamDetails) para o tour abrir o Details do upstream.
+test('Desktop: o tour abre o Details do upstream pelo desvio, e o desvio não vaza para o próximo clique', async () => {
+  const t = setup();
+  t.sandbox.FORK_HUB.setLayout('recomp-hub', false);
+  await tick();
+  assert.equal(t.sandbox.FORK_HUB.desktopOwnsDetails(), true);
+  t.sandbox.FORK_HUB.withUpstreamDetails(() => t.upstreamOpenDetails(t.game, t.shelf));
+  await tick();
+  assert.deepEqual(t.upstreamOpened, ['sw:1']);
+  assert.deepEqual(t.pageOpened, []);
+  t.upstreamOpenDetails(t.game, t.shelf);
+  await tick();
+  assert.deepEqual(t.pageOpened, [['sw:1', 'sw']], 'fora do tour o roteamento volta');
+  assert.throws(() => t.sandbox.FORK_HUB.withUpstreamDetails(() => { throw new Error('x'); }));
+  t.upstreamOpenDetails(t.game, t.shelf);
+  await tick();
+  assert.equal(t.pageOpened.length, 2, 'erro dentro do desvio não deixa o desvio ligado');
+});
+
+test('tour.js: o passo Details usa o desvio do FORK_HUB quando o Desktop é dono dos detalhes', () => {
+  const src = read('renderer/tour.js');
+  const i = src.indexOf("k: 'Details'"); const step = src.slice(i, src.indexOf('keys:', i));
+  assert.ok(/\[FORK\]/.test(src.slice(src.lastIndexOf('\n', i - 2) - 400, i + step.length)), 'gancho marcado com [FORK]');
+  assert.ok(/desktopOwnsDetails\(\)/.test(step) && /withUpstreamDetails\(/.test(step), 'o passo pergunta e usa o desvio');
+});
