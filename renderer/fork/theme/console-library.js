@@ -269,7 +269,7 @@
     if (p.id === 'local') {
       return `<span class="fkl-plat-brand">
         <img class="fkl-plat-logo fkl-plat-logo-sq" src="${esc(platLogoOf(p))}" alt="" loading="lazy" decoding="async">
-        <span class="fkl-plat-subbadge">JOGOS LOCAIS</span>
+        <span class="fkl-plat-subbadge">${esc(t('Jogos Locais').toUpperCase())}</span>
       </span>`;
     }
     const logo = platLogoOf(p);

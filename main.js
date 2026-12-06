@@ -862,7 +862,7 @@ async function buildLibrary() {
       });
     }
     localGames.sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' }));
-    shelves.push({ id: 'local', kind: 'steam', name: 'Jogos Locais', games: localGames });
+    shelves.push({ id: 'local', kind: 'steam', name: t('Jogos Locais'), games: localGames }); // [FORK] nome no idioma da tela
     if (missingIconExes.length) setTimeout(() => extractMissingLocalIcons(missingIconExes), 200);
   }
   // [FORK] the catalog cover beats the generated one (never the one the user chose); `recomp` carries version and update

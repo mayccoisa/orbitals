@@ -566,13 +566,13 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
               <rect x="10" y="48" width="30" height="30" rx="8" fill="rgba(129,140,248,0.22)" stroke="#a5b4fc" stroke-width="3"/>
               <rect x="48" y="48" width="30" height="30" rx="8" fill="rgba(52,211,153,0.2)" stroke="#6ee7b7" stroke-width="3"/>
             </svg>
-            <span class="fk-brand-subbadge">TODA A BIBLIOTECA</span>
+            <span class="fk-brand-subbadge">${t('Toda a Biblioteca').toUpperCase()}</span>
           </div>`;
       } else if (s.id === 'local') {
         tileContent = `
           <div class="fk-brand-logo-wrap">
-            <img class="fk-brand-logo" src="fork/logos/local.svg" alt="Jogos Locais" style="width:76px;height:76px">
-            <span class="fk-brand-subbadge">JOGOS LOCAIS</span>
+            <img class="fk-brand-logo" src="fork/logos/local.svg" alt="${t('Jogos Locais')}" style="width:76px;height:76px">
+            <span class="fk-brand-subbadge">${t('Jogos Locais').toUpperCase()}</span>
           </div>`;
       } else {
         tileContent = `<div class="fk-brand-logo-wrap"><span style="font-size:26px;font-weight:800;color:${m.textLight === false ? '#111827' : '#fff'}">${esc(m.short || s.name)}</span></div>`;
