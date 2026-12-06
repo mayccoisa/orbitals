@@ -251,12 +251,14 @@ function onPlaying(nowMs = Date.now(), { keepStart = false } = {}) {
 
 // [FORK] Quanto o primeiro GAMEFS pode tirar do início (revisão de 06/12/2026). O padwatch espera a tela cheia por até
 // 30 min, então deslocar sempre apagava o tempo de quem jogou em janela e só depois foi para tela cheia. O sinal é a
-// contagem do padwatch: segundos com botão apertado no controle, com a janela do jogo na frente e a capa baixa. Com
+// contagem do padwatch: segundos com botão apertado no controle (windowPlaySec) somados aos segundos com entrada de
+// teclado ou mouse (windowInputSec, B1 da revisão da 1.28.0), sempre com a janela do jogo na frente e a capa baixa. Com
 // WINDOW_PLAY_MIN_SEC ou mais, o jogador já jogava e o início fica; abaixo disso, o que veio antes era preparo e sai.
 const WINDOW_PLAY_MIN_SEC = 20;
-function playStartAfterFullscreen({ startedAt, fsAt, windowPlaySec = 0 } = {}) {
+function playStartAfterFullscreen({ startedAt, fsAt, windowPlaySec = 0, windowInputSec = 0 } = {}) {
   const start = Math.round(+startedAt || 0), fs = Math.max(start, Math.round(+fsAt || start));
-  if ((+windowPlaySec || 0) >= WINDOW_PLAY_MIN_SEC) return { at: start, discardedMs: 0, keepStart: true };
+  const active = Math.max(0, +windowPlaySec || 0) + Math.max(0, +windowInputSec || 0);
+  if (active >= WINDOW_PLAY_MIN_SEC) return { at: start, discardedMs: 0, keepStart: true };
   return { at: fs, discardedMs: fs - start, keepStart: false };
 }
 

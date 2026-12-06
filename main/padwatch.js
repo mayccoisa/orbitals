@@ -172,6 +172,10 @@ public class XI {
     short lx = NAxis(r[o], 128, 14, 256), ly = NAxis(128, r[o + 1], 14, 256), rx = NAxis(r[o + 2], 128, 14, 256), ry = NAxis(128, r[o + 3], 14, 256);
     lock (nLock) { p.btn = m; p.lt = lt; p.rt = rt; p.lx = lx; p.ly = ly; p.rx = rx; p.ry = ry; p.seen = true; p.full = full; p.at = Environment.TickCount; } }
   public static uint FgPid() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p; }
+  // [FORK] when the last keyboard / mouse input happened (tick count): playtime in a window before fullscreen counts it too
+  [StructLayout(LayoutKind.Sequential)] struct LII { public uint cbSize; public uint dwTime; }
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII p);
+  public static uint LastInputTick() { LII l = new LII(); l.cbSize = 8; return GetLastInputInfo(ref l) ? l.dwTime : 0; }
   // Is one of these processes showing a visible window that covers its whole monitor? (the game is up, fullscreen)
   public delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
@@ -350,7 +354,7 @@ $mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $
 # (beta.6) $tbHid: this helper has the taskbar hidden (it's shown again if Orbitals Game goes away); $coverOn: Orbitals Game's black
 # cover is up (kept over the game's windows); $everFs / $goneAt / $goneSent: the game's window was up fullscreen, and
 # since when it has had none (the game closed from its own menu: Orbitals Game covers the screen until the emulator exits)
-$tbHid = __TBHIDE__; $coverOn = $false; $winPlay = 0; $winPlayAt = -1; $everFs = $false; $goneAt = 0; $goneSent = $false
+$tbHid = __TBHIDE__; $coverOn = $false; $winPlay = 0; $winPlayAt = -1; $winInput = 0; $winInputAt = -1; $liSeen = [XI]::LastInputTick(); $everFs = $false; $goneAt = 0; $goneSent = $false
 if ($tbHid) { [XI]::Taskbar($false) | Out-Null }
 function TbBack() { if ($script:tbHid) { [XI]::Taskbar($true) | Out-Null; $script:tbHid = $false } }
 $menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $r3Held = @(0,0,0,0,0,0); $ssHeld = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
@@ -493,7 +497,10 @@ while ($true) {
   # the game's window is up and fullscreen: Orbitals Game can lift its loading screen now, and playtime starts here
   # (every 100 ms for the first minute, then every second up to 30 minutes: an emulator applying a game update first)
   if ($waitFs -and $appPid -gt 0 -and ($now - $wfAt).TotalMilliseconds -gt $(if (($now - $t0).TotalSeconds -gt 60) { 1000 } else { 100 })) { $wfAt = $now
-    if ([XI]::FullscreenOf([int[]]$fam)) { Write-Output ("GAMEFS " + $winPlay); $waitFs = $false; $everFs = $true } elseif (($now - $t0).TotalMinutes -gt 30) { $waitFs = $false } }
+    if ([XI]::FullscreenOf([int[]]$fam)) { Write-Output ("GAMEFS " + $winPlay + " " + $winInput); $waitFs = $false; $everFs = $true } elseif (($now - $t0).TotalMinutes -gt 30) { $waitFs = $false } }
+  # [FORK] tempo jogado em janela no teclado e mouse (B1 da revisão da 1.28.0): cada segundo com entrada nova do Windows
+  # (GetLastInputInfo) com a janela do jogo na frente e a capa baixa também é jogo; sem entrada, ou fora da frente, é preparo
+  if ($waitFs -and -not $coverOn -and $appPid -gt 0) { $li = [XI]::LastInputTick(); if ($li -ne $liSeen) { $liSeen = $li; $sec = [int][Math]::Floor($ms / 1000); if ($sec -ne $winInputAt -and ($fam -contains [int][XI]::FgPid())) { $winInputAt = $sec; $winInput += 1 } } }
   # (pointer mode only: skip the slow full process listing while the game's family is already in front; it hitched the pointer)
   if ($needFam -and $appPid -gt 0 -and ($now - $famAt).TotalSeconds -gt $(if ($fsDone) { 6 } else { 2 })) { $famAt = $now; if (-not ($fsDone -and -not $waitFs -and ($fam -contains [int][XI]::FgPid()))) { $fam = Family $appPid } }
   if (-not $fsDone -and $fsPid -gt 0 -and ($now - $probeAt).TotalMilliseconds -gt 300) {
@@ -749,9 +756,9 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       if (line === 'READY') log('padwatch ready:', comboName, 'in', Date.now() - t0, 'ms');
       if (line === 'QUIT') { me.quit = true; log('padwatch: quit combo'); try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } }
       if (line === 'FULLSCREEN') log('padwatch: sent fullscreen key');
-      // [FORK] GAMEFS <segundos jogados na janela antes da tela cheia> (sem o número: padwatch antigo, conta como preparo)
-      const fsm = /^GAMEFS(?: (\d+))?$/.exec(line);
-      if (fsm && opts.onFullscreen) { try { opts.onFullscreen({ windowPlaySec: fsm[1] ? +fsm[1] : 0 }); } catch (e) { log('padwatch onFullscreen', e.message); } }
+      // [FORK] GAMEFS <segundos com controle> <segundos com teclado/mouse> na janela antes da tela cheia (sem número: padwatch antigo, conta como preparo)
+      const fsm = /^GAMEFS(?: (\d+))?(?: (\d+))?$/.exec(line);
+      if (fsm && opts.onFullscreen) { try { opts.onFullscreen({ windowPlaySec: fsm[1] ? +fsm[1] : 0, windowInputSec: fsm[2] ? +fsm[2] : 0 }); } catch (e) { log('padwatch onFullscreen', e.message); } }
       if ((line === 'GAMEGONE' || line === 'GAMEBACK') && opts.onWindow) { try { opts.onWindow(line === 'GAMEBACK'); } catch (e) { log('padwatch onWindow', e.message); } }
       if (line.startsWith('TASKBAR-DONE')) { const f = tbWait; tbWait = null; if (f) f(true); }
       if ((line === 'HOME' || line.startsWith('HOME ')) && opts.onHome) { homeNin = line === 'HOME 4'; try { opts.onHome(line === 'HOME 5' ? 'ps' : line === 'HOME 4' ? 'nintendo' : ''); } catch (e) { log('padwatch onHome', e.message); } } // (the pad's prompts: slot 5 PlayStation, 4 Nintendo, XInput unknown)

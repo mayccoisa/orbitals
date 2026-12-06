@@ -46,12 +46,35 @@ test('activity.onPlaying respeita o início decidido', () => {
 
 test('padwatch manda a contagem junto do GAMEFS e o main.js usa a decisão, com log do descarte', () => {
   const pw = fs.readFileSync(path.join(ROOT, 'main/padwatch.js'), 'utf8');
-  assert.ok(/Write-Output \("GAMEFS " \+ \$winPlay\)/.test(pw), 'GAMEFS leva os segundos jogados na janela');
+  assert.ok(/Write-Output \("GAMEFS " \+ \$winPlay[ )]/.test(pw), 'GAMEFS leva os segundos jogados na janela');
   assert.ok(/\$winPlay \+= 1/.test(pw), 'conta os segundos com botão apertado');
-  assert.ok(/\/\^GAMEFS\(\?: \(\\d\+\)\)\?\$\//.test(pw), 'o leitor aceita GAMEFS com e sem número');
+  assert.ok(/\/\^GAMEFS\(\?: \(\\d\+\)\)\?/.test(pw), 'o leitor aceita GAMEFS com e sem número');
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const i = main.indexOf('function gameOnScreen('); const body = main.slice(i, main.indexOf('\n}', i));
   assert.ok(body.includes('playStartAfterFullscreen'), 'gameOnScreen decide pelo sinal');
   assert.ok(/log\([^)]*descart/.test(body), 'registra o tempo descartado');
   assert.ok(!/histOpen\.at = Date\.now\(\)/.test(body), 'não pula mais o início para o GAMEFS sem olhar o sinal');
+});
+
+// [FORK] B1 da revisão da 1.28.0: quem joga em janela no teclado e mouse (controle parado) não conta como preparo. O
+// padwatch soma também os segundos com entrada de teclado ou mouse (GetLastInputInfo) com a janela do jogo na frente.
+test('25 min em janela no teclado e mouse, sem controle: o início fica no lançamento', () => {
+  const r = activity.playStartAfterFullscreen({ startedAt: t0, fsAt: t0 + 25 * MIN, windowPlaySec: 0, windowInputSec: 900 });
+  assert.equal(r.at, t0);
+  assert.equal(r.discardedMs, 0);
+  // a soma de controle e teclado vale: nenhum dos dois sozinho passou do mínimo
+  assert.equal(activity.playStartAfterFullscreen({ startedAt: t0, fsAt: t0 + 25 * MIN, windowPlaySec: 12, windowInputSec: 12 }).discardedMs, 0);
+  // atualização sem ninguém mexer continua sendo descontada
+  assert.equal(activity.playStartAfterFullscreen({ startedAt: t0, fsAt: t0 + 25 * MIN, windowPlaySec: 0, windowInputSec: 3 }).discardedMs, 25 * MIN);
+});
+
+test('padwatch conta teclado e mouse com o jogo na frente e manda junto do GAMEFS; main.js repassa', () => {
+  const pw = fs.readFileSync(path.join(ROOT, 'main/padwatch.js'), 'utf8');
+  assert.ok(/GetLastInputInfo/.test(pw), 'lê a última entrada de teclado e mouse do Windows');
+  assert.ok(/Write-Output \("GAMEFS " \+ \$winPlay \+ " " \+ \$winInput\)/.test(pw), 'GAMEFS leva controle e teclado/mouse');
+  assert.ok(/\$winInput \+= 1/.test(pw), 'conta os segundos de teclado e mouse');
+  assert.ok(/windowInputSec/.test(pw), 'o leitor repassa a contagem de teclado e mouse');
+  const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+  const i = main.indexOf('function gameOnScreen('); const body = main.slice(i, main.indexOf('\n}', i));
+  assert.ok(/windowInputSec: info\.windowInputSec/.test(body), 'gameOnScreen passa a contagem de teclado e mouse');
 });

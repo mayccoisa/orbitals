@@ -561,12 +561,13 @@ function liftCover() {
 }
 // [FORK] the game's window went fullscreen for the first time: playtime starts here, not at the click on Play (an
 // emulator applying a game update, a loader or a launcher patching before the game isn't time played)
-// (só desloca o início quando não houve jogo em janela antes: o padwatch manda os segundos com o controle na janela do jogo)
+// (só desloca o início quando não houve jogo em janela antes: o padwatch manda os segundos com o controle e com teclado ou
+// mouse na janela do jogo)
 function gameOnScreen(info = {}) {
   if (histOpen && !histOpen.onScreen) {
     histOpen.onScreen = true;
-    const now = Date.now(), d = fork.playStartAfterFullscreen ? fork.playStartAfterFullscreen({ startedAt: histOpen.at, fsAt: now, windowPlaySec: info.windowPlaySec }) : { at: now, discardedMs: now - histOpen.at };
-    if (d.discardedMs > 0) log('playtime: descartados', Math.round(d.discardedMs / 1000), 's de preparo antes da tela cheia (controle na janela:', info.windowPlaySec || 0, 's)');
+    const now = Date.now(), d = fork.playStartAfterFullscreen ? fork.playStartAfterFullscreen({ startedAt: histOpen.at, fsAt: now, windowPlaySec: info.windowPlaySec, windowInputSec: info.windowInputSec }) : { at: now, discardedMs: now - histOpen.at };
+    if (d.discardedMs > 0) log('playtime: descartados', Math.round(d.discardedMs / 1000), 's de preparo antes da tela cheia (controle na janela:', info.windowPlaySec || 0, 's, teclado/mouse:', info.windowInputSec || 0, 's)');
     histOpen.at = d.at; if (fork.onGamePlaying) fork.onGamePlaying(d);
   }
   liftCover();
