@@ -36,6 +36,9 @@
   let st = null;
   let editorLayer = null;
   let ed = null;
+  let sugLayer = null;
+  let sugOpenerEl = null;
+  let sugStatus = '';
   let cachedList = null;
   let refreshTimer = null;
 
@@ -154,10 +157,10 @@
     return `<span class="fkcol-cover" style="background:${esc(col.cardBg || 'linear-gradient(155deg, #1f2937 0%, #111318 100%)')}">${artHtml}<span class="fkcol-cover-scrim" aria-hidden="true"></span>${showBadges ? `<span class="fkcol-kind-pill">${esc(kindLabel)}</span><span class="fkl-plat-count">${ico('game')}${count}</span>` : ''}</span>`;
   }
 
-  function renderSuggestionsHtml(gameMap) {
+  function renderSuggestionsCardsHtml(gameMap) {
     const sugs = (st && Array.isArray(st.suggestions)) ? st.suggestions : [];
     if (!sugs.length) return '';
-    const cards = sugs.map(s => {
+    return sugs.map((s, idx) => {
       const entries = (s.gameIds || []).map(id => gameMap.get(id)).filter(Boolean);
       const count = entries.length || (s.gameIds ? s.gameIds.length : 0);
       return `<article class="fkcol-sug-card" aria-label="${esc(s.name)}">
@@ -166,20 +169,12 @@
           <p class="fkcol-sug-name">${esc(s.name)}</p>
           <p class="fkcol-sug-desc">${esc(s.description || `${count} jogos detectados na biblioteca.`)}</p>
           <div class="fkcol-sug-acts">
-            <button type="button" class="fkcol-btn-primary fkcol-sug-btn" data-col-apply="${esc(s.key)}" data-fx data-fx-group="content" data-fx-id="col-apply-${esc(s.key)}" data-fx-hints="ok:Criar coleção;ltrt:Aba;back:Barra">Aplicar</button>
-            <button type="button" class="fkcol-btn-ghost fkcol-sug-btn" data-col-dismiss="${esc(s.key)}" data-fx data-fx-group="content" data-fx-id="col-dis-${esc(s.key)}" data-fx-hints="ok:Dispensar sugestão;ltrt:Aba;back:Barra">Ignorar</button>
+            <button type="button" class="fkcol-btn-primary fkcol-sug-btn" data-col-apply="${esc(s.key)}" data-fx data-fx-group="col-sug-list" data-fx-id="col-apply-${esc(s.key)}"${idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Criar coleção;back:Fechar">Aplicar</button>
+            <button type="button" class="fkcol-btn-ghost fkcol-sug-btn" data-col-dismiss="${esc(s.key)}" data-fx data-fx-group="col-sug-list" data-fx-id="col-dis-${esc(s.key)}" data-fx-hints="ok:Dispensar sugestão;back:Fechar">Ignorar</button>
           </div>
         </div>
       </article>`;
     }).join('');
-    return `
-      <section class="fkcol-sug-sec" aria-label="Sugestões para sua biblioteca">
-        <div class="fkcol-sug-head">
-          <h2 class="fkcol-sug-title">Sugestões para sua biblioteca</h2>
-          <span class="fkcol-sug-sub">Franquias e gêneros encontrados automaticamente nos seus jogos. Aplique em 1 clique.</span>
-        </div>
-        <div class="fkcol-sug-grid">${cards}</div>
-      </section>`;
   }
 
   function renderOverviewHtml(tabsBar) {
@@ -189,20 +184,32 @@
     }
     const { map } = ensureLookup();
     const cols = st.collections || [];
-    const sugsHtml = renderSuggestionsHtml(map);
+    const sugs = (st && Array.isArray(st.suggestions)) ? st.suggestions : [];
+    const sugBtn = sugs.length
+      ? `<button type="button" class="fkcol-btn-ghost" data-col-sugs data-fx data-fx-group="content" data-fx-id="col-sugs" data-fx-hints="ok:Ver sugestões;ltrt:Aba;back:Ir para a barra"><span>Sugestões</span><span class="fkcol-sug-badge">${sugs.length}</span></button>`
+      : '';
     const toolbar = `
       <div class="fkcol-bar">
         <div class="fkcol-bar-copy">
           <p class="fkcol-bar-title">Suas coleções de jogos</p>
           <p class="fkcol-bar-sub">Agrupe franquias e gêneros com detecção automática ou crie coleções personalizadas</p>
         </div>
-        <button type="button" class="fkcol-btn-primary" data-col-new data-fx data-fx-group="content" data-fx-id="col-new"${!cols.length && !sugsHtml ? ' data-fx-default' : ''} data-fx-hints="ok:Criar coleção;ltrt:Aba;back:Ir para a barra">
-          <span>+ Nova coleção</span>
-        </button>
+        <div class="fkcol-bar-actions">
+          ${sugBtn}
+          <button type="button" class="fkcol-btn-primary" data-col-new data-fx data-fx-group="content" data-fx-id="col-new"${!cols.length && !sugs.length ? ' data-fx-default' : ''} data-fx-hints="ok:Criar coleção;ltrt:Aba;back:Ir para a barra">
+            <span>+ Nova coleção</span>
+          </button>
+        </div>
       </div>`;
 
-    if (!cols.length && !sugsHtml) {
-      return `${tabsBar}${toolbar}${emptyUi({ icon: 'library', title: 'Nenhuma coleção ainda', text: 'Selecione Nova coleção para começar ou escolha um modelo pronto.' }, '<p class="fkl-lead">Nenhuma coleção criada ainda. Selecione Nova coleção para começar ou escolha um modelo pronto.</p>')}`;
+    if (!cols.length) {
+      const emptyAct = sugs.length
+        ? `<button type="button" class="fkcol-btn-primary" data-col-sugs data-fx data-fx-group="content" data-fx-id="col-sugs-empty" data-fx-default data-fx-hints="ok:Ver sugestões;ltrt:Aba;back:Ir para a barra">Ver ${sugs.length} ${sugs.length === 1 ? 'sugestão' : 'sugestões'}</button>`
+        : undefined;
+      const emptyTxt = sugs.length
+        ? 'Crie uma coleção personalizada ou abra as sugestões detectadas automaticamente na sua biblioteca.'
+        : 'Selecione Nova coleção para começar ou escolha um modelo pronto.';
+      return `${tabsBar}${toolbar}${emptyUi({ icon: 'library', title: 'Nenhuma coleção ainda', text: emptyTxt, action: emptyAct }, `<p class="fkl-lead">${emptyTxt}</p>${emptyAct || ''}`)}`;
     }
 
     const cards = cols.map((col, idx) => {
@@ -220,8 +227,8 @@
       </button>`;
     }).join('');
 
-    const gridHtml = cols.length ? `<div class="fkcol-grid" role="list" aria-label="Coleções">${cards}</div>` : '';
-    return `${tabsBar}${toolbar}${sugsHtml}${gridHtml}`;
+    const gridHtml = `<div class="fkcol-grid" role="list" aria-label="Coleções">${cards}</div>`;
+    return `${tabsBar}${toolbar}${gridHtml}`;
   }
 
   function renderDetailHtml(tabsBar) {
@@ -317,18 +324,81 @@
   function bindOverview(wrap) {
     const newBtn = wrap.querySelector('[data-col-new]');
     if (newBtn) newBtn.addEventListener('click', () => openEditor(null));
+    wrap.querySelectorAll('[data-col-sugs]').forEach(btn => {
+      btn.addEventListener('click', () => openSuggestionsModal());
+    });
     wrap.querySelectorAll('[data-col-id]').forEach(btn => {
       btn.addEventListener('click', () => openCollection(btn.getAttribute('data-col-id')));
     });
-    const syncAndRender = res => {
+  }
+
+  function isSuggestionsOpen() {
+    return !!(sugLayer && !sugLayer.hidden && sugLayer.isConnected);
+  }
+
+  function closeSuggestionsModal() {
+    if (!sugLayer) return;
+    const el = sugLayer;
+    const prev = sugOpenerEl;
+    sugOpenerEl = null;
+    sugStatus = '';
+    el.hidden = true;
+    el.innerHTML = '';
+    if (st && st.engine) {
+      st.engine.popLayer(el);
+      if (prev && prev.isConnected) st.engine.focus(prev, 'restore');
+      else st.engine.enterGroup('content');
+    }
+  }
+
+  function renderSuggestionsModal() {
+    if (!isSuggestionsOpen() || !st) return;
+    const { map } = ensureLookup();
+    const sugs = Array.isArray(st.suggestions) ? st.suggestions : [];
+    const cardsHtml = renderSuggestionsCardsHtml(map);
+    const bodyHtml = cardsHtml
+      ? `<div class="fkcol-sug-grid">${cardsHtml}</div>`
+      : emptyUi({ icon: 'library', title: 'Nenhuma sugestão pendente', text: 'Todas as sugestões automáticas já foram aplicadas ou ignoradas.', compact: true }, '<p class="fkl-lead">Nenhuma sugestão pendente no momento.</p>');
+
+    sugLayer.innerHTML = `
+      <div class="fkcol-backdrop" data-sug-close></div>
+      <div class="fkcol-modal fkcol-modal-sug" role="dialog" aria-modal="true" aria-label="Sugestões para sua biblioteca">
+        <header class="fkcol-mhead">
+          <div>
+            <h2 class="fkcol-mhead-title">Sugestões para sua biblioteca</h2>
+            <p class="fkcol-mhead-sub">Franquias e gêneros encontrados automaticamente nos seus jogos. Aplique em 1 clique.</p>
+          </div>
+          <button type="button" class="fkcol-btn-ghost" data-sug-close data-fx data-fx-group="col-sug-head" data-fx-id="sug-close"${!sugs.length ? ' data-fx-default' : ''} data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+        </header>
+        <div class="fkcol-sug-mbody">${bodyHtml}</div>
+        <footer class="fkcol-mfoot">
+          <div class="fkcol-mfoot-left">
+            <span class="fkcol-status" aria-live="polite">${esc(sugStatus || (sugs.length ? `${sugs.length} ${sugs.length === 1 ? 'sugestão disponível' : 'sugestões disponíveis'}` : ''))}</span>
+          </div>
+          <div class="fkcol-mfoot-right">
+            <button type="button" class="fkcol-btn-ghost" data-sug-close data-fx data-fx-group="col-sug-foot" data-fx-id="sug-done" data-fx-hints="ok:Fechar;back:Fechar">Concluir</button>
+          </div>
+        </footer>
+      </div>
+    `;
+
+    sugLayer.querySelectorAll('[data-sug-close]').forEach(b => b.addEventListener('click', closeSuggestionsModal));
+
+    const syncFromModal = (res, msg) => {
       if (!st || !res) return;
       if (Array.isArray(res.collections)) st.collections = res.collections;
       if (Array.isArray(res.suggestions)) st.suggestions = res.suggestions;
       syncCache();
       if (st.onRender) st.onRender();
-      if (st.engine) st.engine.enterGroup('content');
+      sugStatus = msg || '';
+      if (!st.suggestions.length) {
+        closeSuggestionsModal();
+        return;
+      }
+      renderSuggestionsModal();
     };
-    wrap.querySelectorAll('[data-col-apply]').forEach(btn => {
+
+    sugLayer.querySelectorAll('[data-col-apply]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const key = btn.getAttribute('data-col-apply');
         const sug = (st && st.suggestions || []).find(s => s.key === key);
@@ -345,28 +415,56 @@
             coverFit: sug.coverFit || 'cover',
             gameIds: sug.gameIds || []
           });
-          syncAndRender(res);
+          syncFromModal(res, `Coleção "${sug.name}" criada.`);
         } catch (err) {
           btn.disabled = false;
           console.warn('[fork:console-collections] aplicar sugestão:', err && err.message);
         }
       });
     });
-    wrap.querySelectorAll('[data-col-dismiss]').forEach(btn => {
+
+    sugLayer.querySelectorAll('[data-col-dismiss]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const key = btn.getAttribute('data-col-dismiss');
+        const sug = (st && st.suggestions || []).find(s => s.key === key);
         const api = forkApi();
         if (!key || !api || !api.collectionsDismissSuggestion) return;
         btn.disabled = true;
         try {
           const res = await api.collectionsDismissSuggestion(key);
-          syncAndRender(res);
+          syncFromModal(res, sug ? `Sugestão "${sug.name}" ignorada.` : 'Sugestão ignorada.');
         } catch (err) {
           btn.disabled = false;
           console.warn('[fork:console-collections] ignorar sugestão:', err && err.message);
         }
       });
     });
+
+    if (st && st.engine) {
+      const target = sugLayer.querySelector('[data-col-apply]') || sugLayer.querySelector('[data-sug-close]');
+      if (target) st.engine.focus(target, 'restore');
+    }
+  }
+
+  function openSuggestionsModal() {
+    if (!st || !st.host || !st.engine) return;
+    ensureLookup();
+    const shell = st.host.closest('.fkc') || st.host;
+    if (!sugLayer || !sugLayer.isConnected) {
+      sugLayer = document.createElement('div');
+      sugLayer.className = 'fkcol-layer';
+      sugLayer.setAttribute('data-fx-hints', 'ok:Selecionar;back:Fechar');
+      sugLayer.hidden = true;
+      shell.appendChild(sugLayer);
+    }
+    sugOpenerEl = st.engine.focused ? st.engine.focused() : null;
+    sugStatus = '';
+    sugLayer.hidden = false;
+    st.engine.pushLayer(sugLayer, act => {
+      if (act === 'back') { closeSuggestionsModal(); return true; }
+      return false;
+    }, 'collection-suggestions');
+    renderSuggestionsModal();
   }
 
   function bindDetail(wrap) {
@@ -816,6 +914,7 @@
 
   function unmount() {
     if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+    if (isSuggestionsOpen()) closeSuggestionsModal();
     if (isEditorOpen()) closeEditor();
     if (st && st.io) { st.io.disconnect(); st.io = null; }
     if (st && st.cvg) { st.cvg.destroy(); st.cvg = null; }
@@ -861,6 +960,7 @@
     unmount,
     refresh,
     openEditor,
+    openSuggestionsModal,
     openCollection,
     backToOverview,
     handleAction,

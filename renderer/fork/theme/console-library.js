@@ -145,6 +145,41 @@
   const L3 = () => root.FORK_LIB3D || null;
   const y3d = () => (st.ctx.lib3dOn && st.ctx.lib3dOn() && st.groups.length ? ';y:Ver em 3D' : '');
   let l3Load = null;
+  // [FORK] Visualização alternativa "Vitrine" da aba Plataformas (console-plat-showcase.js), carregada sob demanda
+  const PS = () => root.FORK_PLAT_SHOWCASE || null;
+  let psLoad = null;
+  const PLAT_VIEW_KEY = 'fk.platView';
+  function getPlatView() {
+    try { return root.localStorage && root.localStorage.getItem(PLAT_VIEW_KEY) === 'showcase' ? 'showcase' : 'grid'; } catch (_) { return 'grid'; }
+  }
+  function savePlatView(mode) {
+    try { if (root.localStorage) root.localStorage.setItem(PLAT_VIEW_KEY, mode); } catch (_) {}
+  }
+  function ensureShowcaseAssets() {
+    if (PS()) return Promise.resolve(PS());
+    if (psLoad) return psLoad;
+    if (typeof document === 'undefined' || !document.head) return Promise.resolve(null);
+    if (!document.querySelector('link[href*="console-plat-showcase.css"]')) {
+      const lk = document.createElement('link');
+      lk.rel = 'stylesheet';
+      lk.href = 'fork/theme/console-plat-showcase.css';
+      document.head.appendChild(lk);
+    }
+    psLoad = new Promise((ok, no) => {
+      const sc = document.createElement('script');
+      sc.src = 'fork/theme/console-plat-showcase.js';
+      sc.onload = () => ok(PS());
+      sc.onerror = () => { psLoad = null; no(new Error('console-plat-showcase.js não carregou')); };
+      document.head.appendChild(sc);
+    });
+    return psLoad;
+  }
+  function platViewBtnHtml() {
+    const isShow = st && st.platView === 'showcase';
+    const gl = root.FORK_CONSOLE && root.FORK_CONSOLE.glyph ? root.FORK_CONSOLE.glyph('x') : '';
+    const label = isShow ? 'Visão: Vitrine' : 'Visão: Grade';
+    return `<button type="button" class="fkc-btn fkl-view-btn" data-plat-view-toggle="1" data-fx data-fx-group="lib-tabs" data-fx-id="plat-view-toggle" data-fx-hints="ok:Alternar visualização;x:Alternar visualização;ltrt:Trocar aba;back:Ir para a barra" title="Alternar visualização de plataformas (X)">${gl}<span>${label}</span></button>`;
+  }
   const VG = () => root.FORK_VGRID || null; // grade que desenha só as linhas na tela (console-vgrid.js)
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
@@ -180,12 +215,12 @@
     return `<button type="button" class="fkl-tab${activeId === t.id ? ' sel' : ''}" data-ltab="${t.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
   }
 
-  function libTabsHtml(activeId) {
+  function libTabsHtml(activeId, extra) {
     const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
     const lt = g('lt');
     const rt = g('rt');
     const btns = visibleLibTabs(st && st.repacksVisible).map(t => libTabBtnHtml(t, activeId)).join('');
-    return `<nav class="fkl-tabs" aria-label="Visões da Biblioteca">${lt}${btns}${rt}</nav>`;
+    return `<nav class="fkl-tabs" aria-label="Visões da Biblioteca">${lt}${btns}${rt}${extra || ''}</nav>`;
   }
 
   function platformsOf(ctx) {
@@ -271,7 +306,7 @@
       const bg = m.cardBg || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
       return `<button type="button" class="fkl-spine${p.id === 'all' ? ' fkl-spine-all' : ''}" role="listitem" data-plat="${esc(p.id)}"
         data-fx data-fx-group="content" data-fx-id="spine-${esc(p.id)}"${p.id === defaultId ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir;ltrt:Aba;back:Ir para a barra${y3d()}" aria-label="${esc(nameOf(p))}, ${esc(ariaSub)}">
+        data-fx-hints="ok:Abrir;x:Vitrine;ltrt:Aba;back:Ir para a barra${y3d()}" aria-label="${esc(nameOf(p))}, ${esc(ariaSub)}">
         <span class="fkl-plat-cover" style="background:${esc(bg)}">${platCardVisual(p, m)}<span class="fkl-plat-count">${ico('game')}${p.games.length}</span></span>
         <span class="fkl-spine-meta"><span class="fkl-spine-name">${esc(nameOf(p))}</span><span class="fkl-spine-sub">${sub}</span></span>
       </button>`;
@@ -485,7 +520,9 @@
     if (!wrap) return;
     const colDeep = st.view === 'collections' && colsMod() && colsMod().isDeep();
     const showTabs = (st.view !== 'grid' || st.platId === 'all') && !colDeep;
-    const tabsBar = showTabs ? libTabsHtml(currentLibTab()) : '';
+    const extraTab = st.view === 'spines' && st.groups.length ? platViewBtnHtml() : '';
+    const tabsBar = showTabs ? libTabsHtml(currentLibTab(), extraTab) : '';
+    st.psCtrl = null;
     if (st.view === 'collections' && colsMod()) {
       if (st.io) { st.io.disconnect(); st.io = null; }
       wrap.innerHTML = colsMod().renderHtml(tabsBar);
@@ -513,12 +550,54 @@
       watchCovers();
     } else {
       if (st.io) { st.io.disconnect(); st.io = null; }
-      wrap.innerHTML = tabsBar + spinesHtml();
-      wrap.querySelectorAll('[data-plat]').forEach(b => b.addEventListener('click', () => openPlatform(b.getAttribute('data-plat'))));
-      const es = wrap.querySelector('[data-empty-settings]');
-      if (es) es.addEventListener('click', () => st.ctx.openSettings && st.ctx.openSettings({}));
+      const useShowcase = st.platView === 'showcase' && st.groups.length > 0;
+      if (useShowcase && PS()) {
+        const psOpts = {
+          groups: st.groups,
+          firstId: st.firstId,
+          activeId: st.lastPlatId || st.firstId,
+          stats: (st.ctx.getGameStats && st.ctx.getGameStats()) || {},
+          sec30: st.sec30,
+          ctx: st.ctx,
+          engine: st.engine,
+          metaOf,
+          nameOf,
+          fmtHours,
+          coverOf: realArtOf,
+          realArtOf,
+          platCardVisual,
+          spineCount: p => ({ c: { installed: (p.games || []).length }, txt: `${(p.games || []).length} ${(p.games || []).length === 1 ? 'jogo' : 'jogos'}` }),
+          platLogoOf,
+          ico,
+          y3d: y3d(),
+          openPlatform,
+          openGameEntry: (g, sh) => { if (g && st && st.ctx && st.ctx.openDetails) st.ctx.openDetails(g, (g && g._realShelf) || (sh && (sh._realShelf || sh))); },
+          onActiveChange: id => { if (st) st.lastPlatId = id; }
+        };
+        wrap.innerHTML = tabsBar + PS().renderHtml(psOpts);
+        st.psCtrl = PS().bind(wrap, psOpts);
+      } else {
+        if (useShowcase && !PS()) {
+          const tok = st.token;
+          ensureShowcaseAssets().then(mod => {
+            if (!st || st.token !== tok || !mod || st.view !== 'spines' || st.platView !== 'showcase') return;
+            const inside = st.engine && st.engine.focused() && st.host && st.host.contains(st.engine.focused());
+            render();
+            if (inside && st.engine) {
+              const el = st.host.querySelector(`[data-plat="${CSS.escape(st.lastPlatId || st.firstId || '')}"]`);
+              if (el) st.engine.focus(el, 'restore'); else st.engine.enterGroup('content');
+            }
+          }).catch(e => console.warn('[fork:console-library] showcase load:', e && e.message));
+        }
+        wrap.innerHTML = tabsBar + spinesHtml();
+        wrap.querySelectorAll('[data-plat]').forEach(b => b.addEventListener('click', () => openPlatform(b.getAttribute('data-plat'))));
+        const es = wrap.querySelector('[data-empty-settings]');
+        if (es) es.addEventListener('click', () => st.ctx.openSettings && st.ctx.openSettings({}));
+      }
     }
     wrap.querySelectorAll('[data-ltab]').forEach(b => b.addEventListener('click', () => setLibTab(b.getAttribute('data-ltab'))));
+    const pvEl = wrap.querySelector('[data-plat-view-toggle]');
+    if (pvEl) pvEl.addEventListener('click', () => togglePlatView(true));
     const sortEl = wrap.querySelector('[data-lib-sort]');
     if (sortEl) sortEl.addEventListener('click', () => cycleSort(true));
     wrap.querySelectorAll('[data-local-act]').forEach(b => b.addEventListener('click', () => {
@@ -553,7 +632,38 @@
       }
     }));
     wrap.classList.toggle('fkl-is-grid', st.view === 'grid' || st.view === 'favorites' || st.view === 'collections' || st.view === 'repacks' || st.view === 'downloads');
+    wrap.classList.toggle('fkl-is-showcase', st.view === 'spines' && st.platView === 'showcase' && !!PS() && st.groups.length > 0);
     if (L3()) L3().paint(st);
+  }
+
+  function togglePlatView(keepBtnFocus = false) {
+    if (!st || st.view !== 'spines' || !st.groups.length) return;
+    const f = st.engine && st.engine.focused && st.engine.focused();
+    const curPlat = (f && f.getAttribute && f.getAttribute('data-plat')) || (st.psCtrl && st.psCtrl.getActiveId && st.psCtrl.getActiveId()) || st.lastPlatId || st.firstId;
+    if (curPlat) st.lastPlatId = curPlat;
+    const next = st.platView === 'showcase' ? 'grid' : 'showcase';
+    st.platView = next;
+    savePlatView(next);
+    const finish = () => {
+      if (!st || st.view !== 'spines') return;
+      render();
+      if (st.engine) {
+        if (keepBtnFocus) {
+          const btn = st.host && st.host.querySelector('[data-plat-view-toggle]');
+          if (btn) { st.engine.focus(btn, 'restore'); return; }
+        }
+        const el = curPlat && st.host && st.host.querySelector(`[data-plat="${CSS.escape(curPlat)}"]`);
+        if (el) st.engine.focus(el, 'restore');
+        else st.engine.enterGroup('content');
+      }
+    };
+    if (next === 'showcase' && !PS()) {
+      const tok = st.token;
+      ensureShowcaseAssets().then(() => { if (st && st.token === tok) finish(); })
+        .catch(e => { console.warn('[fork:console-library] showcase toggle:', e && e.message); finish(); });
+      return;
+    }
+    finish();
   }
 
   function cycleSort(keepSortFocus = false) {
@@ -645,7 +755,7 @@
     if (root.FORK_LOCAL_LIB && !platforms.some(p => p && p.id === 'local')) platforms.push({ id: 'local', name: 'Jogos Locais', games: [] });
     const cfg = ctx.getConfig && ctx.getConfig();
     const favs = (cfg && cfg.ui && cfg.ui.favorites) || [];
-    st = { host, ctx, engine, view: 'spines', platId: '', sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, repacksVisible: lastRepacksVisible, repackReady: false, unsubRepack: null, token: {} };
+    st = { host, ctx, engine, view: 'spines', platId: '', platView: getPlatView(), lastPlatId: '', psCtrl: null, sort: 'name', games: [], gameShelves: [], platforms, favEntries: favoriteGames(platforms, favs), secByGame: {}, sec30: {}, groups: [], io: null, repacksVisible: lastRepacksVisible, repackReady: false, unsubRepack: null, token: {} };
     const token = st.token;
     loadAchMap(token);
     host.innerHTML = '<div class="fkl"></div>';
@@ -800,8 +910,15 @@
       if (r) return true;
     }
     if (L3() && L3().handle(st, act)) return true;
+    if (act === 'x' && st.view === 'spines' && st.groups.length) {
+      togglePlatView(false);
+      return true;
+    }
     if (act === 'x' && (st.view === 'grid' || st.view === 'favorites')) {
       cycleSort(false);
+      return true;
+    }
+    if (st.view === 'spines' && st.psCtrl && st.psCtrl.handleAction(act, st.engine)) {
       return true;
     }
     if (act === 'back') {
@@ -818,6 +935,7 @@
     }
     const moved = st.engine ? st.engine.handle(act) : false;
     if (st.vg) st.vg.sync();
+    if (st.view === 'spines' && st.psCtrl) st.psCtrl.syncFocus();
     // o foco espacial alcanca a barra: saiu da Biblioteca, a casca assume a zona da barra
     const now = st.engine && st.engine.focused();
     if ((!moved && act === 'up') || (now && !st.host.contains(now))) return 'bar';

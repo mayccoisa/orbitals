@@ -586,6 +586,8 @@ body.fkc-console-theme .fk-upd-bar i {
 .fkn-date { display: inline-flex; align-items: center; gap: calc(6 * var(--fkc-u)); }
 .fkn-detail-title { margin: 0; font-size: var(--fkc-h2); font-weight: 600; line-height: 1.2; }
 .fkn-body { display: grid; gap: calc(12 * var(--fkc-u)); font-size: var(--fkc-body); line-height: 1.6; color: var(--fkc-ink); padding: 0; }
+.fkc [data-fx].fkn-body.fx-focus, .fkc [data-fx].fkn-body.fx-focus:focus, .fkc .fkn-body:focus { outline: none; box-shadow: none; }
+.fkn-detail:has(.fkn-body.fx-focus) { border-color: rgba(243, 239, 232, 0.28); }
 .fkn-body p { margin: 0; }
 .fkn-detail-actions { display: flex; flex-wrap: wrap; gap: calc(12 * var(--fkc-u)); margin-top: auto; padding-top: calc(8 * var(--fkc-u)); }
 .fkn-btn-primary { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); font-weight: 600; }

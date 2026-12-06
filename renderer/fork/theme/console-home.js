@@ -352,6 +352,29 @@
     st = null;
   }
 
+  // Ordem vertical exata das faixas da Home (evita que a barra fixa no topo roube o foco de uma faixa rolada).
+  function homeGroups() {
+    if (!st || !st.host) return ['content'];
+    const out = ['content'];
+    st.host.querySelectorAll('.fkh-rails .fkh-rail').forEach(sec => {
+      const first = sec.querySelector('[data-fx-group]');
+      const g = first && first.getAttribute('data-fx-group');
+      if (g && !out.includes(g)) out.push(g);
+    });
+    return out;
+  }
+
+  function scrollForGroup(grp) {
+    if (!st || !st.scroller) return;
+    if (grp === 'content') {
+      if (st.scroller.scrollTop) st.scroller.scrollTo({ top: 0, behavior: lowFx() ? 'auto' : 'smooth' });
+      return;
+    }
+    const el = st.host && st.host.querySelector(`[data-fx-group="${CSS.escape(grp)}"]`);
+    const sec = el && el.closest && el.closest('.fkh-rail');
+    if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'center', behavior: lowFx() ? 'auto' : 'smooth' });
+  }
+
   // Ações vindas da casca quando o foco está no conteúdo do Início. Devolve
   // 'bar' quando o foco deve voltar para a barra, true quando tratou, false quando não.
   function handleAction(act, engine) {
@@ -366,7 +389,27 @@
     if (act === 'x') { if (st.focusIdx != null && grp === 'content') activate(st.row[st.focusIdx], st.ctx); return true; }
     if (act === 'y') { if (st.shell.openSearch) st.shell.openSearch(); return true; }
     if (act === 'ok') { if (f) f.click(); return true; }
-    if (act === 'up' && grp === 'content') return 'bar';
+    if (act === 'up' || act === 'down') {
+      const groups = homeGroups();
+      const idx = groups.indexOf(grp);
+      if (act === 'up') {
+        if (idx <= 0) return 'bar';
+        const prev = groups[idx - 1];
+        if (engine.enterGroup(prev)) {
+          scrollForGroup(prev);
+          return true;
+        }
+        return 'bar';
+      }
+      if (idx >= 0 && idx < groups.length - 1) {
+        const next = groups[idx + 1];
+        if (engine.enterGroup(next)) {
+          scrollForGroup(next);
+          return true;
+        }
+      }
+      return true;
+    }
     const moved = engine.handle(act);
     const now = engine.focused();
     if (now && /^rail-/.test(now.getAttribute('data-fx-group') || '')) {
@@ -375,8 +418,7 @@
     } else if (now && (now.getAttribute('data-fx-group') === 'content') && st.scroller.scrollTop) {
       st.scroller.scrollTo({ top: 0, behavior: lowFx() ? 'auto' : 'smooth' });
     }
-    if (!moved && act === 'up') return 'bar';
-    return true;
+    return moved || true;
   }
 
   const api = { mount, unmount, handleAction, buildRow, pickNews, pickStore, wishCard, flattenShelves, activate, weekSeconds, fmtDuration, fmtWhen, ROW_LIMIT, isMounted: () => !!st };

@@ -507,3 +507,5 @@ body.reduce-motion .fka-row.is-plat .fka-heroic-crest {
     animation: none !important;
   }
 }
+
+.fkl-tabs .fkl-view-btn { margin-left: auto; display: inline-flex; align-items: center; gap: calc(8 * var(--fkc-u)); min-height: 36px; padding: calc(6 * var(--fkc-u)) calc(14 * var(--fkc-u)); font-size: var(--fkc-caption); }
