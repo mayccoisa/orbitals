@@ -75,3 +75,14 @@ test('topo do menu: nome e nível do perfil atual, creme quando a página está 
   assert.ok(html.includes(`Nível ${lvl.level} · ${lvl.title}`));
   assert.doesNotMatch(dp.topHtml(false), /rc-me active/);
 });
+
+test('Perfil: capa e sessão abrem a página do jogo pelo ctx.openDetails, e o Voltar retorna ao Perfil', () => {
+  const js = read('renderer/fork/desktop/desktop-profile.js');
+  assert.match(js, /class="dpf-top" data-dpf-game=/);
+  assert.match(js, /button type="button" data-dpf-game=/);
+  assert.match(js, /ctx\.openDetails\(e\.game, e\.shelf\)/);
+  const hub = read('renderer/fork/layouts/recomp-hub.js');
+  assert.match(hub, /if \(state\.tab !== 'game'\) state\.gameFrom = \{ tab: state\.tab/, 'openGame guarda a aba de origem (profile)');
+  assert.match(hub, /state\.tab = from\.tab \|\| 'home';/, 'closeGame volta para ela');
+  assert.match(read('renderer/fork/desktop/desktop-profile.css'), /\.dpf-top:focus-visible, button\.dpf-sess:focus-visible,[^{]*\{\s*outline: 0; background: var\(--rcd-ink\); color: var\(--rcd-on-ink\);/);
+});

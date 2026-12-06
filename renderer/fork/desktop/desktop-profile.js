@@ -141,9 +141,11 @@
       const d = b.key ? new Date(`${b.key}T12:00:00`) : null;
       return `<span class="dpf-bar"><span class="dpf-bar-f${i === tl.length - 1 ? ' is-today' : ''}" style="height:${pct}%"></span><span class="dpf-foot">${d && !isNaN(d) ? DAY[d.getDay()] : ''}</span></span>`;
     }).join('')}</div>` : '';
+    const open = [];
     const tops = m.topStats.slice(0, 6).map(e => {
+      open.push(e);
       const cov = p.coverOf(e.game, ctx);
-      return `<li class="dpf-top"><span class="dpf-top-c">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="dpf-top-n">${esc(e.game.title)}</span></span><span class="dpf-foot">${esc(fmt(e.stat.totalSec))}</span></li>`;
+      return `<li><button type="button" class="dpf-top" data-dpf-game="${open.length - 1}"><span class="dpf-top-c">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="dpf-top-n">${esc(e.game.title)}</span></span><span class="dpf-foot">${esc(fmt(e.stat.totalSec))}</span></button></li>`;
     }).join('');
     const sess = m.recentSessions.slice(0, 4).map(x => {
       const g = x.ref && x.ref.game;
@@ -151,9 +153,11 @@
       const art = g ? p.realArtOf(g) || p.coverOf(g, ctx) : '';
       const stamp = p.fmtSessionStamp(x.startedAt, x.endedAt);
       const plat = (sh && (sh.name || sh.title)) || String(x.systemId || '').toUpperCase();
-      return `<li class="dpf-sess"><span class="dpf-sess-th">${art ? `<img src="${esc(art)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+      if (x.ref) open.push(x.ref);
+      const tag = x.ref ? `button type="button" data-dpf-game="${open.length - 1}"` : 'div';
+      return `<li><${tag} class="dpf-sess"><span class="dpf-sess-th">${art ? `<img src="${esc(art)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
         <span class="dpf-sess-t"><span class="dpf-sess-n">${esc(g ? g.title : x.title)}</span><span class="dpf-foot">${esc([plat, stamp].filter(Boolean).join(' · '))}</span></span>
-        <span class="dpf-sess-d">${esc(fmt(x.durationSec || 0))}</span></li>`;
+        <span class="dpf-sess-d">${esc(fmt(x.durationSec || 0))}</span></${x.ref ? 'button' : 'div'}></li>`;
     }).join('');
 
     host.innerHTML = `<div class="dpf">
@@ -188,6 +192,11 @@
           ${sess ? `<ul class="dpf-card dpf-sesss">${sess}</ul>` : `<p class="dpf-empty">${data.rich ? 'Nenhuma sessão recente. Jogue pelo Orbitals para ver suas sessões aqui.' : 'Carregando…'}</p>`}</section>
       </div>
     </div>`;
+    // capa e sessão abrem a página do jogo; o Voltar dela traz de volta ao Perfil (state.gameFrom)
+    host.querySelectorAll('[data-dpf-game]').forEach(b => b.addEventListener('click', () => {
+      const e = open[+b.getAttribute('data-dpf-game')];
+      if (e && ctx.openDetails) ctx.openDetails(e.game, e.shelf);
+    }));
     host.querySelectorAll('[data-dpf-go]').forEach(b => b.addEventListener('click', () => nav(b.getAttribute('data-dpf-go'))));
     host.querySelectorAll('[data-dpf]').forEach(b => b.addEventListener('click', () => act(b.getAttribute('data-dpf'), b)));
   }

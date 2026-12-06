@@ -12,7 +12,7 @@
 }
 .dpf-btn:hover { background: var(--rcd-hov); }
 .dpf-btn:active { transform: scale(0.96); }
-.dpf-btn:focus-visible, .dpf-tile:focus-visible, .dpf-link:focus-visible, .dpf-acc-add:focus-visible, .dpf-av-opt:focus-visible {
+.dpf-btn:focus-visible, .dpf-tile:focus-visible, .dpf-top:focus-visible, button.dpf-sess:focus-visible, .dpf-link:focus-visible, .dpf-acc-add:focus-visible, .dpf-av-opt:focus-visible {
   outline: 0; background: var(--rcd-ink); color: var(--rcd-on-ink);
 }
 .dpf-pri { background: var(--rcd-ink); color: var(--rcd-on-ink); }
@@ -75,15 +75,22 @@ div.dpf-tile { cursor: default; }
 .dpf-h2 h2 { margin: 0; font-size: var(--rcd-fs-panel); font-weight: 600; }
 .dpf-link { border: 0; border-radius: 8px; padding: 4px 8px; background: transparent; color: var(--rcd-ink2); font: inherit; font-size: var(--rcd-fs-cap); font-weight: 500; cursor: pointer; }
 .dpf-link:hover { color: var(--rcd-ink); background: var(--rcd-hov); }
-.dpf-tops { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.dpf-tops { list-style: none; margin: 0 -4px; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .dpf-top-c { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: var(--rcd-card2); }
 .dpf-top-c img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dpf-top-c::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(0, 0, 0, 0.78)); }
 .dpf-top-n { position: absolute; z-index: 1; inset-inline: 10px; bottom: 10px; font-size: var(--rcd-fs-cap); font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dpf-top .dpf-foot { margin-top: 6px; }
 .dpf-sesss { list-style: none; margin: 0; padding: 0; }
-.dpf-sess { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
-.dpf-sess + .dpf-sess { border-top: 1px solid var(--rcd-line); }
+.dpf-sess { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: transparent; color: var(--rcd-ink); font: inherit; text-align: start; }
+.dpf-sesss li + li .dpf-sess { border-top: 1px solid var(--rcd-line); }
+.dpf-sesss li:first-child .dpf-sess { border-radius: 13px 13px 0 0; }
+.dpf-sesss li:last-child .dpf-sess { border-radius: 0 0 13px 13px; }
+button.dpf-sess { cursor: pointer; transition-property: background-color, color; transition-duration: 0.14s; }
+button.dpf-sess:hover { background: var(--rcd-card2); }
+.dpf-top { display: block; width: 100%; padding: 4px; box-sizing: border-box; border: 0; border-radius: 14px; background: transparent; color: var(--rcd-ink); font: inherit; text-align: start; cursor: pointer; transition-property: background-color, color; transition-duration: 0.14s; }
+.dpf-top:hover { background: var(--rcd-card2); }
+.dpf-top:focus-visible .dpf-foot, button.dpf-sess:focus-visible .dpf-foot, button.dpf-sess:focus-visible .dpf-sess-d { color: rgba(20, 21, 26, 0.65); }
 .dpf-sess-th { width: 32px; height: 32px; border-radius: 8px; overflow: hidden; flex: none; background: var(--rcd-card2); }
 .dpf-sess-th img { width: 100%; height: 100%; object-fit: cover; }
 .dpf-sess-t { flex: 1; min-width: 0; }
