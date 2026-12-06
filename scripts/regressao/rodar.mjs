@@ -160,19 +160,38 @@ function zerar(tema) {
 const ESTADO = `(() => { const a = document.activeElement, fx = document.querySelector('.fx-focus'); return { secao: window.FORK_CONSOLE && FORK_CONSOLE.isMounted() ? FORK_CONSOLE.getSection() : null, fxFocus: fx && (fx.getAttribute('data-fx-id') || fx.className), ativo: a && (a.getAttribute('data-fx-id') || a.className || a.tagName), camadas: [...document.querySelectorAll('.fk-modal-backdrop')].map(b => b.getAttribute('aria-label') || (b.firstElementChild && b.firstElementChild.className) || 'camada') }; })()`;
 
 let app = null;
+// O Guia mexe no Windows de verdade (main/fork/system-guide.js, SetMasterVolumeLevelScalar e afins): seta para a
+// direita no item de volume chama stepVolume (renderer/home.js) e o IPC guide:setVolume sobe o volume do PC.
+// Com o app pronto (os handlers já registrados), estes IPC viram resposta fixa: a tela muda, o sistema não.
+const GUIA_SISTEMA = ['guide:setVolume', 'guide:setMute', 'guide:setAudioOutput', 'guide:setAppVolume', 'guide:setAppMute',
+  'guide:setBluetooth', 'guide:setWifi', 'guide:setAirplane'];
+async function stubSistema() {
+  await app.evaluate(({ ipcMain }, canais) => {
+    for (const c of canais) {
+      ipcMain.removeHandler(c);
+      ipcMain.handle(c, () => {
+        const n = global.__e2eGuiaSistema = global.__e2eGuiaSistema || {};
+        n[c] = (n[c] || 0) + 1;
+        return { ok: true, data: { ok: true, stub: 'regressao' } };
+      });
+    }
+  }, GUIA_SISTEMA);
+}
+
 async function subir(tema) {
   novaPasta();
   gravarTema(tema);
   const env = { ...process.env, ORBITALS_DATA_DIR: dados };
   delete env.ELECTRON_RUN_AS_NODE; // o runner pode rodar no Node do Electron; o app não
-  app = await _electron.launch({ executablePath: EXE, args: ['.', '--windowed'], cwd: REPO, env, timeout: 45000 });
+  // --mute-audio: o som do app (cue do Guia, trilha) não sai na máquina de quem roda a suíte
+  app = await _electron.launch({ executablePath: EXE, args: ['.', '--windowed', '--mute-audio'], cwd: REPO, env, timeout: 45000 });
   const pronto = tema === 'console'
     ? `!!(window.FORK_HUB && FORK_HUB.getTheme()==='console' && window.FORK_CONSOLE && FORK_CONSOLE.isMounted() && document.querySelector('.fx-focus') && document.querySelector('.fkh-tile[data-row]') && window.BS_FORK_BRIDGE && (BS_FORK_BRIDGE.getShelves() || []).some(x => x.games && x.games.length))`
     : `!!(window.FORK_HUB && FORK_HUB.getTheme()==='padrao' && !!window.BS_FORK_BRIDGE && document.readyState==='complete' && (BS_FORK_BRIDGE.getShelves() || []).some(x => x.games && x.games.length))`; // as estantes chegam ~3 s depois do resto
   const t0 = Date.now();
   while (Date.now() - t0 < 45000) {
     const p = app.windows().find(w => /index\.html/.test(w.url()));
-    if (p && (await avaliar(p, pronto)).valor === true) { await p.setViewportSize({ width: 1366, height: 768 }).catch(() => {}); await assentar(p, 1500); return p; }
+    if (p && (await avaliar(p, pronto)).valor === true) { await p.setViewportSize({ width: 1366, height: 768 }).catch(() => {}); await assentar(p, 1500); await stubSistema(); return p; }
     await sleep(300);
   }
   const p = app.windows().find(w => /index.html/.test(w.url()));
@@ -183,6 +202,8 @@ async function subir(tema) {
 // para trocar o idioma), mata a árvore do processo, para não deixar Electron órfão.
 async function fechar() {
   if (!app) return;
+  const guia = await app.evaluate(() => global.__e2eGuiaSistema || null).catch(() => null);
+  if (guia) console.log('[regressao] Guia pediu ao sistema (stub, nada mudou no Windows):', JSON.stringify(guia));
   const proc = app.process();
   await Promise.race([app.close().catch(e => console.warn('[regressao] close:', e.message)), sleep(10000)]);
   if (proc && proc.exitCode === null && proc.pid) {
