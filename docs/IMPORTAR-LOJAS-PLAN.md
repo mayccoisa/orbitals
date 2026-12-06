@@ -16,8 +16,8 @@ Decisões com o dono em 06/12/2026, depois da 1.26.0 (grelha de 3 rodadas).
 
 | # | Decisão | Origem |
 | --- | --- | --- |
-| D1 | **Os não instalados entram na Biblioteca**, com a capa apagada e o selo "Não instalado". Filtro Instalados / Todos. | Dono |
-| D2 | **A Biblioteca abre em Instalados** e lembra a última escolha do filtro. Início e Continuar jogando mostram só instalados. | Dono |
+| D1 | **Os não instalados entram na Biblioteca**, com a capa apagada e o selo "Não instalado". Vale para todas as plataformas e lojas. | Dono |
+| D2 | **"Mostrar não instalados" dentro de cada biblioteca** (Toda a Biblioteca, Steam, Epic, GOG, Xbox e as outras), bem visível no cabeçalho, perto da ordenação. Desligado por padrão; cada biblioteca lembra a sua escolha. Início e Continuar jogando mostram só instalados. | Dono (06/12/2026, revisão da D2) |
 | D3 | **Instalar abre o launcher oficial** já na página de instalar do jogo (Epic, GOG Galaxy, app Xbox, Steam). O Orbitals não baixa jogo. Quando o jogo aparece instalado, o selo sai sozinho. | Dono |
 | D4 | **Login pela página oficial da loja** numa janela do Orbitals, como Playnite e Heroic. A senha não passa pelo Orbitals; ele guarda só o token, cifrado com `safeStorage`, e nunca devolve o token para a tela. | Dono |
 | D5 | **A Steam segue a mesma regra:** os não instalados dela também entram na Biblioteca. A aba de Downloads continua. | Dono |
@@ -30,6 +30,10 @@ Decisões com o dono em 06/12/2026, depois da 1.26.0 (grelha de 3 rodadas).
 | D12 | **Sessão expirada:** a linha da loja mostra o aviso e "Entrar de novo"; a Biblioteca mantém a última lista conhecida até lá. | Dono (recomendação aceita) |
 | D13 | **Desconectar** apaga o token e tira da Biblioteca os não instalados daquela loja. | Dono (recomendação aceita) |
 | D14 | **Capas dos não instalados** pela mesma busca de capas dos instalados. | Dono (recomendação aceita) |
+| D15 | **Configurações › Biblioteca, seção "Jogos não instalados"**, nos dois modos: uma linha por biblioteca com o interruptor "Mostrar não instalados" e a contagem. É o mesmo valor do controle de dentro da biblioteca. | Dono |
+| D16 | **O card de cada biblioteca mostra instalados e total** ("128 de 412 instalados"); biblioteca sem não instalados mostra só o total. | Dono |
+| D18 | **Rascunho aprovado** (`output/orbitals-lojas-rascunho`, 10 telas), com um ajuste: na página do jogo, o botão Instalar não leva o glifo do botão do controle dentro; a dica fica só no rodapé. | Dono, 06/12/2026 |
+| D17 | **Selo "Novo"** em todo jogo que apareceu desde a última atualização: comprado ou resgatado numa loja, instalado pela primeira vez ou ROM nova. Some ao abrir o jogo ou em 14 dias. | Dono |
 
 ## Fora do escopo
 
@@ -42,7 +46,7 @@ Decisões com o dono em 06/12/2026, depois da 1.26.0 (grelha de 3 rodadas).
 
 Cada fatia fecha sozinha, com teste, verificação no app nos dois modos e print no "Como funciona".
 
-1. **Base de não instalados com a Steam.** Campo `installed` no item de jogo, selo e capa apagada, filtro Instalados / Todos que lembra a escolha (D1, D2), Início sem não instalados, e os possuídos da Steam entrando na Biblioteca (D5). Instalar da Steam pelo `steam://install`. Prova a base sem login novo.
+1. **Base de não instalados com a Steam.** Campo `installed` no item de jogo, selo e capa apagada, "Mostrar não instalados" em cada biblioteca, lembrado por biblioteca (D1, D2), Início sem não instalados, e os possuídos da Steam entrando na Biblioteca (D5). Instalar da Steam pelo `steam://install`. Prova a base sem login novo.
 2. **Card único por jogo.** Junta o mesmo jogo de lojas diferentes (D9), com a regra de casar títulos num arquivo puro com teste.
 3. **Login e biblioteca da Epic.** Janela de login oficial, token cifrado por perfil (D4, D11), lista de possuídos com cache diário (D8), Instalar abrindo o Epic Launcher no jogo (D3), Configurações nos dois modos e onboarding (D6, D7), expiração e Desconectar (D12, D13).
 4. **GOG.** O mesmo molde da fatia 3, com Instalar pelo GOG Galaxy.
