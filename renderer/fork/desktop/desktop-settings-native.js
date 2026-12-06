@@ -299,8 +299,10 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         if (!f.steamDownloadsSetConfig) return '';
         const patch = { steamId: val(host, 'steam.id') };
         const k = val(host, 'steam.key'); if (k) patch.apiKey = k;
-        await f.steamDownloadsSetConfig(patch);
-        if (f.steamDownloadsState) env.set('steamDl', await f.steamDownloadsState({ force: false }));
+        // O estado sem force devolve o retrato antigo; a resposta do setConfig já traz a conta gravada.
+        const saved = await f.steamDownloadsSetConfig(patch);
+        const st = f.steamDownloadsState ? await f.steamDownloadsState({ force: true }).catch(() => null) : null;
+        env.set('steamDl', saved && typeof saved === 'object' ? Object.assign({}, st, { config: saved }) : st);
         if (act === 'steamSave') return 'Conta da Steam salva.';
         if (!f.steamDownloadsRefreshOwned) return '';
         const r = await step('steamTest', () => f.steamDownloadsRefreshOwned({ force: true }).catch(e => ({ error: e && e.message })));

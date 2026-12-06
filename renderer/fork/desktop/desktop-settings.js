@@ -106,7 +106,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       f.capturesGetConfig ? safe(f.capturesGetConfig()) : null,
       f.discordState ? safe(f.discordState()) : null,
       f.hubSyncStatus ? safe(f.hubSyncStatus()) : null,
-      f.steamDownloadsState ? safe(f.steamDownloadsState({ force: false })) : null
+      f.steamDownloadsState ? safe(f.steamDownloadsState({ force: true })) : null
     ]);
     snap = { loaded: true, local, updater, changelog, consoleBoot, captures, discord, hubSync, steamDl };
     if (changelog && Array.isArray(changelog.entries) && changelog.entries.length && !openVersions.size) {

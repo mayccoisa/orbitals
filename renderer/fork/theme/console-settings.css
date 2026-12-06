@@ -307,3 +307,19 @@ body.perf-low .fkcs-row,
 body.perf-low .fkcs-cat,
 body.perf-handheld .fkcs-row,
 body.perf-handheld .fkcs-cat { transition: none; }
+/* Teclado na tela das Contas de conquistas: modal próprio por cima do painel. O console-osk.js mede em --fku
+   e pinta com --fkc-*, que só existem dentro da casca do Console; aqui o modal mora no body e precisa delas. */
+.fkcs-backdrop:has(> .fkcs-osk), .fkcs-backdrop:has(.fkcs-osk) {
+  background: rgba(8, 9, 12, 0.86);
+}
+.fkcs-osk {
+  --fku: var(--u);
+  --fkc-ink: var(--txt);
+  --fkc-ink-2: var(--txt-2);
+  --fkc-sel-bg: #f3efe8;
+  --fkc-sel-ink: #14151a;
+  justify-content: center;
+  align-items: center;
+  padding: var(--gx);
+  box-sizing: border-box;
+}

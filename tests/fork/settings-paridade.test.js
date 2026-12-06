@@ -67,3 +67,18 @@ test('paridade: chave mascarada nunca volta para a tela do Console', () => {
   assert.ok(!JSON.stringify(rows).includes('SEGREDO123'));
   delete globalThis.BS_FORK_BRIDGE;
 });
+
+test('conta da Steam: os dois modos leem a resposta do setConfig e abrem com estado forçado, não o retrato antigo', () => {
+  for (const [nome, src] of [['Console', R('theme/console-settings-native.js')], ['Desktop', R('desktop/desktop-settings-native.js')]]) {
+    assert.match(src, /const saved = await f\.steamDownloadsSetConfig\(/, `${nome}: usa o retorno do steamDownloadsSetConfig`);
+    assert.match(src, /config: saved/, `${nome}: põe a conta gravada no estado da tela`);
+  }
+  assert.match(R('theme/console-settings-native.js'), /steamDownloadsState\(\{ force: true \}\)/);
+  assert.match(R('desktop/desktop-settings.js'), /steamDownloadsState\(\{ force: true \}\)/);
+});
+
+test('Console: painel de Configurações não empilha duas vezes e o teclado na tela recebe as variáveis do console-osk', () => {
+  assert.match(R('theme/console-settings.js'), /if \(openPanel && openPanel\.isConnected\) return openPanel;/);
+  const css = R('theme/console-settings.css');
+  for (const v of ['--fku', '--fkc-ink', '--fkc-ink-2', '--fkc-sel-bg', '--fkc-sel-ink']) assert.ok(new RegExp(`\.fkcs-osk \{[^}]*${v}:`).test(css), `.fkcs-osk define ${v}`);
+});

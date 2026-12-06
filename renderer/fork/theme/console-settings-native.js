@@ -26,7 +26,7 @@
       snap.raEmu !== undefined ? snap.raEmu : (bs() && bs().raEmulators ? safe(bs().raEmulators()) : null),
       bs() && bs().getConfig ? safe(bs().getConfig()) : null,
       f.localState ? safe(f.localState()) : null,
-      f.steamDownloadsState ? safe(f.steamDownloadsState({ force: false })) : null
+      f.steamDownloadsState ? safe(f.steamDownloadsState({ force: true })) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
     snap = { recomp, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, local, steamDl };
@@ -176,8 +176,9 @@
     }
     if (!f.steamDownloadsSetConfig) return '';
     if (key === 'steam.key' && !v) return '';
-    await f.steamDownloadsSetConfig(key === 'steam.id' ? { steamId: v } : { apiKey: v });
-    if (f.steamDownloadsState) snap.steamDl = await f.steamDownloadsState({ force: false }).catch(() => snap.steamDl);
+    // O estado sem force devolve o retrato antigo; a resposta do setConfig já traz a conta gravada.
+    const saved = await f.steamDownloadsSetConfig(key === 'steam.id' ? { steamId: v } : { apiKey: v });
+    if (saved && typeof saved === 'object') snap.steamDl = Object.assign({}, snap.steamDl, { config: saved });
     return 'Conta da Steam salva.';
   }
 

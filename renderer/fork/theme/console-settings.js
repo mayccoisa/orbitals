@@ -110,11 +110,14 @@
     return `há ${d} ${d === 1 ? 'dia' : 'dias'}`;
   }
 
+  let openPanel = null;
   function open(opts = {}) {
     if (!window.FORK_MODAL || !window.FORK_MODAL.open) {
       openUpstreamPage(opts && opts.page);
       return null;
     }
+    // Abrir de novo com o painel aberto (Start duas vezes, atalho de outra tela) não empilha um segundo painel.
+    if (openPanel && openPanel.isConnected) return openPanel;
 
     const CATS = [
       { id: 'system', icon: ICONS.system, name: 'Sistema' },
@@ -542,6 +545,7 @@
 
     paint();
     loadSnapshot();
+    openPanel = back;
     return back;
   }
 
