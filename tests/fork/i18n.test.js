@@ -13,7 +13,10 @@ const CORE = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'util', 'i18n.j
 const idioma = require(path.join(ROOT, 'main', 'fork', 'idioma.js'));
 
 // Chamadas t(<variável>) conhecidas, com o motivo. Vazio hoje.
-const VARIAVEIS = {};
+const VARIAVEIS = {
+  // Erro que o main devolve em pt (image-search.js); sem chave no dicionário, t() mostra o pt como veio.
+  'renderer/fork/desktop/desktop-cover-search.js: t(String(r.error))': 'erro do main da busca de imagem',
+};
 
 function boot(lang, dicts = {}) {
   const writes = [];
