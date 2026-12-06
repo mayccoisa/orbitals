@@ -12,11 +12,17 @@ window.FORK_I18N = (() => {
     return p ? String(s).replace(/\{(\w+)\}/g, (m, x) => p[x] != null ? p[x] : m) : s;
   };
   const current = () => D[lang] ? lang : 'pt';
-  // grava na config e recarrega pelo main
+  // grava uma cópia e só aplica na config da tela depois de salvar; erro vira log e devolve false
   async function set(id) {
     const b = window.BS_FORK_BRIDGE, c = b && b.getConfig && b.getConfig();
     if (!LANGS.some(l => l.id === id) || id === current() || !c || !c.ui) return false;
-    c.ui.language = id; await window.boxshelf.saveConfig(c);
+    try {
+      await window.boxshelf.saveConfig({ ...c, ui: { ...c.ui, language: id } });
+    } catch (e) {
+      console.warn('[fork:i18n] não salvou o idioma:', e && e.message);
+      return false;
+    }
+    c.ui.language = id;
     window.boxshelf.langReload(); return true;
   }
   document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;

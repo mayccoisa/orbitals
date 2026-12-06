@@ -144,3 +144,36 @@ test('régua do main: todo t() literal de main.js e main/** tem tradução em ma
   assert.strictEqual(i18n.t({ one: 'Jogo novo nas suas pastas', other: '{n} jogos novos nas suas pastas' }, { n: 3 }), '3 new games in your folders');
   i18n.configurar(null);
 });
+
+// S1 (revisão de 06/12/2026): set() mudava c.ui.language em memória antes do await saveConfig; se gravar falhasse, a
+// config da tela ficava com o idioma novo sem estar no disco e a promise rejeitava sem tratamento.
+test('set: grava uma cópia e só aplica o idioma na config da tela depois de salvar', async () => {
+  const c = { ui: { language: 'pt' } };
+  let saved = null, reloads = 0;
+  const win = { saveConfig: async cfg => { saved = cfg; assert.equal(c.ui.language, 'pt', 'não mexe na config da tela antes de gravar'); } };
+  const r = await bootSet(c, win, () => reloads++).set('en');
+  assert.equal(r, true);
+  assert.equal(saved.ui.language, 'en');
+  assert.notEqual(saved, c, 'grava uma cópia');
+  assert.equal(c.ui.language, 'en', 'aplica depois de salvar');
+  assert.equal(reloads, 1);
+});
+
+test('set: erro ao salvar vira log, não rejeita e não muda a config da tela', async () => {
+  const c = { ui: { language: 'pt' } };
+  const logs = [];
+  let reloads = 0;
+  const I = bootSet(c, { saveConfig: async () => { throw new Error('disco cheio'); } }, () => reloads++, logs);
+  const r = await I.set('en');
+  assert.equal(r, false);
+  assert.equal(c.ui.language, 'pt');
+  assert.equal(reloads, 0);
+  assert.ok(logs.some(l => /disco cheio/.test(l)), 'o erro vai para o log');
+});
+
+function bootSet(c, api, onReload, logs = []) {
+  const win = { boxshelf: { lang: 'pt', langReload: onReload, saveConfig: api.saveConfig }, FORK_I18N_DICT: { en: {} }, BS_FORK_BRIDGE: { getConfig: () => c } };
+  const ctx = { window: win, document: { readyState: 'complete', write() {}, documentElement: {} }, console: { warn: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')), log() {} } };
+  vm.runInNewContext(CORE, ctx);
+  return win.FORK_I18N;
+}
