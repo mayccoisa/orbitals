@@ -1325,9 +1325,31 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   let unsubUpdater = null;
 
+  // CSS do Desktop repaginado sob demanda, fora da abertura: esconde o shell até carregar (no máximo 400 ms).
+  const DESKTOP_CSS = ['fork/layouts/desktop-shell.css', 'fork/layouts/desktop-pages.css'];
+  let desktopCss = null;
+  function ensureDesktopCss() {
+    if (desktopCss) return desktopCss;
+    desktopCss = Promise.all(DESKTOP_CSS.map(href => new Promise(resolve => {
+      if (document.querySelector(`link[href="${href}"]`)) return resolve();
+      const n = document.createElement('link');
+      n.rel = 'stylesheet';
+      n.href = href;
+      n.onload = n.onerror = () => resolve();
+      document.head.appendChild(n);
+    })));
+    return desktopCss;
+  }
+  window.FORK_DESKTOP_CSS = ensureDesktopCss;
+
   function mount(container, context) {
     root = container;
     ctx = context;
+    if (!desktopCss && container.style) {
+      container.style.visibility = 'hidden';
+      const show = () => { container.style.visibility = ''; };
+      Promise.race([ensureDesktopCss(), new Promise(r => setTimeout(r, 400))]).then(show);
+    }
     if (unsubUpdater) { unsubUpdater(); unsubUpdater = null; }
     let prevSig = '';
     if (window.FORK_UPDATER) {

@@ -697,6 +697,7 @@ window.FORK_HUB = (() => {
       if (window.FORK_CONSOLE && !window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.mount(el, makeContext());
       return;
     }
+    if (window.FORK_DESKTOP_CSS) window.FORK_DESKTOP_CSS(); // CSS do Desktop repaginado sob demanda
     if (activeMode === 'platform-hub' && window.FORK_LAYOUT_PLATFORM_HUB) {
       if (window.FORK_LAYOUT_RECOMP_HUB) window.FORK_LAYOUT_RECOMP_HUB.unmount();
       window.FORK_LAYOUT_PLATFORM_HUB.mount(el, makeContext());
@@ -1512,6 +1513,7 @@ window.FORK_HUB = (() => {
     if (persist && forkApi() && forkApi().modeWindow) forkApi().modeWindow(id === 'console' ? 'console' : 'desktop').catch(e => console.warn('[fork:modo] janela:', e.message));
     if (id === 'padrao') {
       activeTheme = 'padrao';
+      if (window.FORK_DESKTOP_CSS) window.FORK_DESKTOP_CSS();
       if (persist && activeMode !== 'recomp-hub') setLayout('recomp-hub'); // o Desktop abre no menu lateral; a Prateleira 3D é extra
       if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setThemeActive(false);
       if (window.FORK_IDLE_FX && window.FORK_IDLE_FX.syncCover) window.FORK_IDLE_FX.syncCover();

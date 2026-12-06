@@ -120,7 +120,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     return fallbackTitle || gameId;
   }
 
-  // [perf] Search ignores accents and case ("pokemon" finds "Pokémon"); titles normalized once (util/lazy-covers.js).
+  // [perf] Search ignores accents and case; titles normalized once (util/lazy-covers.js).
   const normTitle = s => window.FORK_LAZY_COVERS.norm(s);
   const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
   const byTitle = (a, b) => titleCollator.compare(String(a.title || ''), String(b.title || ''));
@@ -143,7 +143,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     return copy;
   }
 
-  // [perf] Grid covers: only art the game already has; placeholders drawn as cards come on screen (util/lazy-covers.js).
+  // [perf] Grid covers: existing art only; placeholders drawn on screen (util/lazy-covers.js).
   const LAZY = window.FORK_LAZY_COVERS;
   const realArtOf = g => LAZY.realArtOf(g);
   let genWatch = null;
@@ -788,7 +788,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       <section class="fk-games-view">
         <div class="fk-games-head">
           <div class="fk-games-title-wrap">
-            <button type="button" class="fk-back" id="fkBackToPlats" aria-label="Voltar para Plataformas" title="Voltar para Plataformas (Esc)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Voltar</span></button>
+            <button type="button" class="fk-back" id="fkBackToPlats" aria-label="Voltar para Plataformas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Voltar</span></button>
             <div>
               <h1 class="fk-games-title">${esc(curMeta.name)}</h1>
               <div class="fk-games-sub">${subHtml}</div>
@@ -1022,7 +1022,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
 
   function gridColumns() {
     if (!dom || !dom.gameCards || dom.gameCards.length < 2) return 1;
-    // [perf] Counted once per grid (and again after a resize) instead of reading offsetTop on every D-pad step.
+    // [perf] Counted once per grid (and after resize), not on every D-pad step.
     if (dom.gridCols && dom.gridColsW === window.innerWidth) return dom.gridCols;
     const top0 = dom.gameCards[0].offsetTop;
     let cols = 0;
