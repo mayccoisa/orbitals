@@ -53,6 +53,13 @@ Pedido do dono em 06/12/2026, para poupar token: **todo teste roda em Sonnet, nu
 - Implementação continua em Opus, mas quem implementa não roda a conferência longa no app: ele roda os
   testes do que mexeu e entrega. A conferência completa sai em Sonnet.
 
+## Portão da versão
+Pedido do dono em 06/12/2026, depois de uma versão que chegou ao PC dele com três bugs: **nenhuma versão
+sai sem passar o "Portão da versão" da `revisao-de-versao`**. Em resumo: `checar` sem falha sem dono,
+revisão de código dos commits de risco (main, atualização, boot de console, sessão de jogo), roteiro de
+fluxo real feito no app e conferência em Sonnet por quem não implementou. Bug que escapou vira teste
+antes do conserto.
+
 ## Agentes revisores
 Depois de terminar uma mudança, rode (ou siga manualmente o checklist de):
 - `.claude/agents/fork-code-reviewer.md` — qualidade, performance, convenções do fork.

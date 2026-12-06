@@ -9,6 +9,23 @@ A régua de cada fatia (`orcamento-performance`, `nao-regressao`, `testing-and-v
 
 Nada aqui escreve no `data\` do dono: os scripts de auditoria só leem.
 
+## Portão da versão (06/12/2026)
+
+Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono achou no uso. O boot de console caiu depois da atualização, a atualização do jogo contou como hora jogada e o Orbitals não reabria com o jogo rodando. Nenhum deles aparecia na suíte, porque os três moram em fluxo real: atualização, jogo de emulador e segunda instância. Por isso a versão só sai quando as quatro travas abaixo passam. Sem exceção por pressa.
+
+1. **Zero falha sem dono.** O `checar.mjs --versao` não pode terminar em FALHOU. Falha conhecida só fica de fora se estiver no `mapa.json` com motivo, data e a fatia que vai corrigir. Falha conhecida com mais de duas versões de idade é corrigida antes da próxima versão, não remarcada.
+2. **Revisão de código do que é de risco.** Todo commit da versão que mexe em `main.js`, `main/updateflow.js`, `main/updater.js`, `main/fork/console-boot.js`, sessão de jogo (`activity`, padwatch, `second-instance`) ou dado do usuário passa pelo `eng-revisor` (ou `fork-code-reviewer`) antes de publicar. Veredito "volta" bloqueia a versão.
+3. **Roteiro de fluxo real.** Cada item é feito no app de verdade (perfil copiado ou PC do dono), não só em teste unitário:
+   - atualizar de uma versão para a nova **com o boot de console ligado** e conferir que o app volta no modo otimizado, sem Explorer nem Gerenciador de Tarefas;
+   - abrir um jogo que precisa atualizar ou carregar antes (emulador ou loja) e conferir que só o tempo com o jogo na tela conta hora;
+   - abrir o Orbitals de novo com um jogo rodando e conferir que o Guia abre;
+   - fechar o app pelo menu e pelo Guia e conferir `clean` no `lifecycle-trace`;
+   - trocar o idioma nos dois modos e voltar.
+   O que não deu para fazer vai para o relatório como "não verificado", com o motivo. Item de risco não verificado bloqueia a versão até o dono decidir.
+4. **Conferência em Sonnet, contexto limpo.** Quem implementou não confere a própria versão: a conferência completa (suíte, régua, roteiro com prints) sai por um agente Sonnet separado, como manda o `AGENTS.md`.
+
+Bug que escapou para o dono vira teste antes da correção (`investigar-bug`) e, se o fluxo for novo, entra no roteiro do item 3.
+
 ## Como rodar os comandos
 
 Sem `node` no PATH, use o Node que vem com o Electron do projeto (é o que existe na máquina do dono):
