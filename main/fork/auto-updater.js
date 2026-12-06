@@ -14,6 +14,7 @@ const zlib = require('zlib');
 const https = require('https');
 const http = require('http');
 const i18n = require('./i18n');
+const { t } = i18n; // [FORK] idioma: erros mostrados na janela de atualização
 const { execFile, spawn } = require('child_process');
 const { Transform, Readable } = require('stream');
 const { pipeline } = require('stream/promises');
@@ -213,12 +214,12 @@ async function readZipCentralDir(file, maxEntries = MAX_ZIP_ENTRIES) {
     for (let i = tailLen - 22; i >= 0; i--) {
       if (tail.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
     }
-    if (eocd < 0) throw new Error('O arquivo baixado não é um pacote .zip válido.');
+    if (eocd < 0) throw new Error(t('O arquivo baixado não é um pacote .zip válido.'));
     const count = tail.readUInt16LE(eocd + 10);
     const cdSize = tail.readUInt32LE(eocd + 12);
     const cdOff = tail.readUInt32LE(eocd + 16);
     if (count === 0xffff || cdOff === 0xffffffff || count > maxEntries || cdOff + cdSize > size) {
-      throw new Error('Pacote .zip inválido ou excede o limite de arquivos permitido.');
+      throw new Error(t('Pacote .zip inválido ou excede o limite de arquivos permitido.'));
     }
     const cd = Buffer.alloc(cdSize);
     await fh.read(cd, 0, cdSize, cdOff);
@@ -226,7 +227,7 @@ async function readZipCentralDir(file, maxEntries = MAX_ZIP_ENTRIES) {
     let p = 0;
     for (let i = 0; i < count; i++) {
       if (p + 46 > cd.length || cd.readUInt32LE(p) !== 0x02014b50) {
-        throw new Error('Cabeçalho do pacote .zip corrompido.');
+        throw new Error(t('Cabeçalho do pacote .zip corrompido.'));
       }
       const flags = cd.readUInt16LE(p + 8);
       const method = cd.readUInt16LE(p + 10);
@@ -273,10 +274,10 @@ async function extractZipSafe(zipFile, destDir, signal, opts = {}) {
     const parts = safeRelParts(e.name);
     if (!parts) throw new Error(`Caminho inseguro recusado dentro do .zip: ${e.name}`);
     if (e.dir) continue;
-    if (e.flags & 1) throw new Error('Pacote .zip protegido por senha não é suportado.');
-    if (e.method !== 0 && e.method !== 8) throw new Error('Método de compressão do .zip não suportado.');
+    if (e.flags & 1) throw new Error(t('Pacote .zip protegido por senha não é suportado.'));
+    if (e.method !== 0 && e.method !== 8) throw new Error(t('Método de compressão do .zip não suportado.'));
     totalUnpacked += e.size;
-    if (totalUnpacked > maxBytes) throw new Error('Pacote .zip excede o tamanho máximo descompactado.');
+    if (totalUnpacked > maxBytes) throw new Error(t('Pacote .zip excede o tamanho máximo descompactado.'));
   }
 
   const root = path.resolve(destDir);
@@ -288,14 +289,14 @@ async function extractZipSafe(zipFile, destDir, signal, opts = {}) {
     for (const e of entries) {
       if (e.dir) continue;
       if (signal && signal.aborted) {
-        const err = new Error('Download/atualização cancelada.');
+        const err = new Error(t('Download/atualização cancelada.'));
         err.code = 'CANCELED';
         throw err;
       }
       const parts = safeRelParts(e.name);
       const target = path.join(root, ...parts);
       if (!target.toLowerCase().startsWith(root.toLowerCase() + path.sep)) {
-        throw new Error('Tentativa de escrita fora da pasta de atualização bloqueada.');
+        throw new Error(t('Tentativa de escrita fora da pasta de atualização bloqueada.'));
       }
       const lh = Buffer.alloc(30);
       await fh.read(lh, 0, 30, e.off);
@@ -584,9 +585,9 @@ function createAutoUpdaterManager(opts = {}) {
   function httpGetFollow(targetUrl, { headers = {}, token = '', signal = null, holder = null, timeout = 25000 }, hops = 0) {
     return new Promise((resolve, reject) => {
       let u;
-      try { u = new URL(targetUrl); } catch { return reject(new Error('URL de atualização inválida.')); }
+      try { u = new URL(targetUrl); } catch { return reject(new Error(t('URL de atualização inválida.'))); }
       if (!isHostAllowed(u)) {
-        return reject(new Error(`Host não autorizado bloqueado pelo atualizador: ${u.hostname}`));
+        return reject(new Error(t('Host não autorizado bloqueado pelo atualizador: {host}', { host: u.hostname })));
       }
 
       const reqHeaders = {
@@ -608,7 +609,7 @@ function createAutoUpdaterManager(opts = {}) {
           }
           let nextUrl;
           try { nextUrl = new URL(res.headers.location, u).toString(); } catch {
-            return reject(new Error('Endereço de redirecionamento inválido.'));
+            return reject(new Error(t('Endereço de redirecionamento inválido.')));
           }
           return httpGetFollow(nextUrl, { headers, token, signal, holder, timeout }, hops + 1).then(resolve, reject);
         }
@@ -618,7 +619,7 @@ function createAutoUpdaterManager(opts = {}) {
       if (holder) holder.req = req;
       req.on('error', e => {
         if (signal && signal.aborted) {
-          const ce = new Error('Operação cancelada.');
+          const ce = new Error(t('Operação cancelada.'));
           ce.code = 'CANCELED';
           return reject(ce);
         }
@@ -679,17 +680,17 @@ function createAutoUpdaterManager(opts = {}) {
     res.setEncoding('utf8');
     for await (const chunk of res) {
       body += chunk;
-      if (body.length > 512 * 1024) { res.destroy(); throw new Error('Resposta do site de atualizações excedeu o limite.'); }
+      if (body.length > 512 * 1024) { res.destroy(); throw new Error(t('Resposta do site de atualizações excedeu o limite.')); }
     }
     if (res.statusCode !== 200) {
-      const err = new Error(`Site de atualizações respondeu HTTP ${res.statusCode}`);
+      const err = new Error(t('Site de atualizações respondeu HTTP {status}', { status: res.statusCode }));
       err.statusCode = res.statusCode;
       err.site = true;
       throw err;
     }
     const m = JSON.parse(body);
     const ver = String((m && m.versao) || '').replace(/^v/i, '');
-    if (!SAFE_VER_RE.test(ver)) throw new Error('Manifesto de atualização do site inválido.');
+    if (!SAFE_VER_RE.test(ver)) throw new Error(t('Manifesto de atualização do site inválido.'));
     // The manifest is the only anchor of this channel: a package is accepted only from the site itself, never from
     // another host on the allow list (any public GitHub repo would pass it).
     const siteOrigin = new URL(siteManifestUrl).origin;
@@ -828,8 +829,8 @@ function createAutoUpdaterManager(opts = {}) {
           state: 'error',
           hasUpdate: false,
           error: err.statusCode === 404 && !err.site
-            ? 'Repositório de releases ainda sem acesso público ou sem permissão nesta máquina.'
-            : `Não foi possível verificar atualizações: ${err.message}`,
+            ? t('Repositório de releases ainda sem acesso público ou sem permissão nesta máquina.')
+            : t('Não foi possível verificar atualizações: {erro}', { erro: err.message }),
           checkedAt: Date.now()
         });
       }
@@ -970,7 +971,7 @@ function createAutoUpdaterManager(opts = {}) {
 
     for (const rel of unpacked.files) {
       const parts = safeRelParts(rel);
-      if (!parts) throw new Error(`Arquivo inválido no pacote: ${rel}`);
+      if (!parts) throw new Error(t('Arquivo inválido no pacote: {arquivo}', { arquivo: rel }));
       if (PROTECTED_TOP_DIRS.has(parts[0].toLowerCase())) continue;
 
       const src = path.join(unpacked.root, ...parts);
@@ -989,10 +990,10 @@ function createAutoUpdaterManager(opts = {}) {
     }
 
     if (assetKind === 'windows' && isPackaged && !foundExe) {
-      throw new Error('O pacote Windows não contém o executável principal.');
+      throw new Error(t('O pacote Windows não contém o executável principal.'));
     }
     if (!pairs.length) {
-      throw new Error('Nenhum arquivo atualizável encontrado no pacote baixado.');
+      throw new Error(t('Nenhum arquivo atualizável encontrado no pacote baixado.'));
     }
     return pairs;
   }
@@ -1083,10 +1084,10 @@ function createAutoUpdaterManager(opts = {}) {
 
   async function downloadAndInstall() {
     if (process.platform !== 'win32') {
-      throw new Error('A auto-atualização integrada está disponível para Windows.');
+      throw new Error(t('A auto-atualização integrada está disponível para Windows.'));
     }
     if (isGameRunning()) {
-      throw new Error('Feche o jogo em execução antes de atualizar o Meu Hub.');
+      throw new Error(t('Feche o jogo em execução antes de atualizar o Meu Hub.'));
     }
     if (['downloading', 'unpacking', 'backing-up', 'restarting'].includes(status.state)) {
       return { ...status };
@@ -1096,11 +1097,11 @@ function createAutoUpdaterManager(opts = {}) {
       await checkForUpdates({ force: true });
     }
     if (!lastCheck || !lastCheck.release || compareSemver(status.latestVersion, currentVersion) <= 0) {
-      throw new Error('Você já está na versão mais recente do Meu Hub.');
+      throw new Error(t('Você já está na versão mais recente do Meu Hub.'));
     }
     const asset = lastCheck.asset || selectReleaseAsset(lastCheck.release);
     if (!asset) {
-      throw new Error(`A versão ${status.latestVersion} ainda não possui pacote de atualização anexado na release.`);
+      throw new Error(t('A versão {v} ainda não possui pacote de atualização anexado na release.', { v: status.latestVersion }));
     }
 
     // Verify write permission to appRoot before downloading
@@ -1109,7 +1110,7 @@ function createAutoUpdaterManager(opts = {}) {
       await fsp.writeFile(probeFile, '');
       await fsp.unlink(probeFile);
     } catch {
-      throw new Error('O Meu Hub não tem permissão de escrita na própria pasta para se auto-atualizar.');
+      throw new Error(t('O Meu Hub não tem permissão de escrita na própria pasta para se auto-atualizar.'));
     }
 
     abortCtrl = new AbortController();
