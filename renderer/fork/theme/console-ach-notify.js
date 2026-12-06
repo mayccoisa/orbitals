@@ -297,7 +297,7 @@
       html: `<div class="fkan-shell">
         <header class="fkan-head">
           <div><div class="fkan-crumb">${esc(t('Configurações · Conquistas'))}</div><h1 class="fkan-title">${esc(t('Notificações de conquista'))}</h1></div>
-          <button type="button" class="fkan-test" data-an-test>${glyph('y')}${ICON_PLAY}<span>${esc(t('Testar no jogo'))}</span></button>
+          <button type="button" class="fkan-test" data-an-test>${ICON_PLAY}<span>${esc(t('Testar no jogo'))}</span></button>
         </header>
         <main class="fkan-body">
           <div class="fkan-list" data-an-list role="menu"><div class="fkan-loading">${esc(t('Carregando…'))}</div></div>
