@@ -30,7 +30,7 @@ const baseCfg = () => ({
 
 test('seções na ordem do rascunho, com divisor antes do Registro de alterações', () => {
   const src = read('renderer/fork/desktop/desktop-settings.js');
-  const ids = [...src.matchAll(/\{ id: '(\w+)', label: '([^']+)'/g)].map(m => m[2]);
+  const ids = [...src.matchAll(/\{ id: '(\w+)', label: (?:t\()?'([^']+)'/g)].map(m => m[2]);
   assert.deepEqual(ids, ['Geral', 'Biblioteca', 'Conquistas', 'Perfis e conta', 'Aparência e som', 'Controle', 'Enquanto joga', 'Saves e capturas', 'Atualizações e downloads', 'Registro de alterações', 'Sobre']);
   assert.match(src, /id: 'changelog'[^}]*divider: true/);
   assert.doesNotMatch(src, /Configurar emuladores|Ajustar no sistema/);

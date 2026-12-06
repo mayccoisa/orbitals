@@ -57,6 +57,7 @@ function defaults() {
       layoutMode: 'shelf3d', // [FORK] active layout: shelf3d | platform-hub | recomp-hub
       forkTheme: 'padrao', // [FORK] casca: padrao (Orbitals de hoje) | console (tema Console). ui.theme já é do upstream
       startMode: 'console', // [FORK] modo ao abrir: console (tela cheia) | desktop (janela)
+      language: '', // [FORK] idioma do aparelho (pt, en); vazio = segue o Windows na abertura (main/fork/idioma.js)
       updateCheck: true, // (1.82) Settings → System → Check for new betas
       openInto: 'last', display: '', safeArea: 100, clock: 'full', clock24: false, reduceMotion: false, dimMinutes: 0, confirmButton: 'auto', scrollSpeed: 'normal', artRegion: 'auto', audioOut: '', hidden: [], museumStyle: { walkIn: true } }
   };
@@ -220,6 +221,7 @@ function sanitize(cfg) {
   const games = {}; if (isObj(cfg.games)) for (const [id, v] of Object.entries(cfg.games).slice(0, 5000)) { if (typeof id !== 'string' || id.length > 2048 || !isObj(v)) continue; const e = typeof v.emulator === 'string' ? v.emulator.trim().slice(0, 1024) : '', t = typeof v.title === 'string' ? v.title.replace(/\s+/g, ' ').trim().slice(0, 120) : '', st = STATUS.normalize(v.status), tr = typeof v.trailer === 'string' && /^(ss|none|yt:[\w-]{6,20})$/.test(v.trailer) ? v.trailer : ''; if (e || t || st || tr) games[id] = { ...(e ? { emulator: e } : {}), ...(t ? { title: t } : {}), ...(st ? { status: st } : {}), ...(tr ? { trailer: tr } : {}) }; }
   cfg.games = games;
   // (beta.7) your collections (shelves of your own): [{ id, name, ids: [game ids] }], a sane number and size
+  ui.language = typeof ui.language === 'string' && /^[a-z]{2,3}$/.test(ui.language) ? ui.language : ''; // [FORK] idioma (M4)
   ui.lastSeenVersion = typeof ui.lastSeenVersion === 'string' ? ui.lastSeenVersion.slice(0, 40) : '';
   if (!['off', 'details', 'shelf'].includes(ui.previews)) ui.previews = 'off'; for (const k of ['previewSound', 'previewYoutube', 'previewClips']) if (typeof ui[k] !== 'boolean') ui[k] = d[k];
   { const n = +ui.previewDelay; ui.previewDelay = [0.5, 1, 1.5, 2, 3, 5, 8, 10, 15].includes(n) ? n : 5; } // (beta.8: more choices, half a second to 15 seconds)

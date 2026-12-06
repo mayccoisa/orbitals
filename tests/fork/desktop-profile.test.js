@@ -49,8 +49,8 @@ test('menu: topo abre o Perfil e a versão com atualização fica no rodapé', (
   const side = hub.slice(hub.indexOf('function renderSidebar'), hub.indexOf('let currentHeroList'));
   assert.match(side, /class="rc-brand" data-me>[\s\S]*FORK_DESKTOP_PROFILE\.topHtml\(state\.tab === 'profile'\)[\s\S]*FORK_NOTIFICATIONS/);
   const foot = side.slice(side.indexOf('rc-side-foot'));
-  assert.match(foot, /<span>Configurações<\/span>[\s\S]*class="rc-side-ver"[\s\S]*ORBITALS_BRAND\.mark\(\)[\s\S]*rc-ver-badge \$\{hasUpd \? 'has-upd' : ''\}" data-nav="update"/);
-  assert.match(side, /navBtn\('platforms', 'Biblioteca'/);
+  assert.match(foot, /<span>\$\{t\('Configurações'\)\}<\/span>[\s\S]*class="rc-side-ver"[\s\S]*ORBITALS_BRAND\.mark\(\)[\s\S]*rc-ver-badge \$\{hasUpd \? 'has-upd' : ''\}" data-nav="update"/);
+  assert.match(side, /navBtn\('platforms', t\('Biblioteca'\)/);
   assert.doesNotMatch(side, /Fixados/);
 });
 

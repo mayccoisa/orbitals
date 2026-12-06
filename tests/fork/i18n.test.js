@@ -1,0 +1,118 @@
+'use strict';
+// [FORK] Idioma (docs/MEGA-ATUALIZACAO-PLAN.md M4): núcleo renderer/fork/util/i18n.js, detecção main/fork/idioma.js e a régua
+// de tradução faltando. A régua varre renderer/ atrás de t('...'), t("..."), t(`...`) e t({ one: '...', other: '...' }) literais
+// e exige cada texto em todo dicionário registrado (menos pt, que é a própria chave). t() com variável é raro: entra em VARIAVEIS.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..', '..');
+const CORE = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'util', 'i18n.js'), 'utf8');
+const idioma = require(path.join(ROOT, 'main', 'fork', 'idioma.js'));
+
+// Chamadas t(<variável>) conhecidas, com o motivo. Vazio hoje.
+const VARIAVEIS = {};
+
+function boot(lang, dicts = {}) {
+  const writes = [];
+  const win = { boxshelf: { lang, langReload() {} }, FORK_I18N_DICT: dicts };
+  const ctx = { window: win, document: { readyState: 'loading', write: s => writes.push(s), documentElement: {} }, sessionStorage: { setItem() {} }, location: { reload() {} } };
+  vm.runInNewContext(CORE, ctx);
+  return { I: win.FORK_I18N, writes, html: ctx.document.documentElement };
+}
+
+function andar(d) {
+  return fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'vendor' || e.name === 'i18n' ? [] : andar(path.join(d, e.name))) : [path.join(d, e.name)]);
+}
+const unq = (q, s) => q === "'" ? s.replace(/\\'/g, "'") : q === '"' ? s.replace(/\\"/g, '"') : s;
+function chaves() {
+  const out = new Map(), variaveis = [];
+  for (const f of andar(path.join(ROOT, 'renderer')).filter(f => f.endsWith('.js'))) {
+    const src = fs.readFileSync(f, 'utf8'), rel = path.relative(ROOT, f).split(path.sep).join('/');
+    if (!src.includes('FORK_I18N') || rel.endsWith('util/i18n.js')) continue; // só quem usa o t() do núcleo
+    const add = k => { if (!out.has(k)) out.set(k, rel); };
+    for (const m of src.matchAll(/(?<![\w.$])t\(\s*(?:'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\$]|\\.)*)`|\{\s*one:\s*'((?:[^'\\]|\\.)*)',\s*other:\s*'((?:[^'\\]|\\.)*)'\s*\}|([^)\s]))/g)) {
+      if (m[1] != null) add(unq("'", m[1])); else if (m[2] != null) add(unq('"', m[2])); else if (m[3] != null) add(m[3]);
+      else if (m[4] != null) { add(unq("'", m[4])); add(unq("'", m[5])); }
+      else if (!/^(k|key)$/.test(src.slice(m.index + 2, m.index + 5).replace(/\W.*/, ''))) variaveis.push(`${rel}: ${src.slice(m.index, m.index + 40).split('\n')[0]}`);
+    }
+  }
+  return { out, variaveis };
+}
+
+test('núcleo: pt devolve a própria chave e preenche parâmetros', () => {
+  const { I, writes } = boot('pt');
+  assert.strictEqual(I.current(), 'pt');
+  assert.strictEqual(I.t('Mostrar não instalados'), 'Mostrar não instalados');
+  assert.strictEqual(I.t('{n} de {total} instalados', { n: 3, total: 9 }), '3 de 9 instalados');
+  assert.strictEqual(I.t('Sem {x}', {}), 'Sem {x}');
+  assert.deepStrictEqual(writes, [], 'pt não carrega dicionário');
+});
+
+test('núcleo: plural escolhe a forma pelo n e traduz cada forma', () => {
+  const { I } = boot('en', { en: { '1 jogo': '1 game', '{n} jogos': '{n} games' } });
+  const P = { one: '1 jogo', other: '{n} jogos' };
+  assert.strictEqual(I.t(P, { n: 1 }), '1 game');
+  assert.strictEqual(I.t(P, { n: 0 }), '0 games');
+  assert.strictEqual(I.t(P, { n: 5 }), '5 games');
+  assert.strictEqual(boot('pt').I.t(P, { n: 5 }), '5 jogos');
+});
+
+test('núcleo: en com dicionário traduz e cai na chave pt quando falta o texto', () => {
+  const { I, writes, html } = boot('en', { en: { 'Início': 'Home' } });
+  assert.strictEqual(I.current(), 'en');
+  assert.strictEqual(I.t('Início'), 'Home');
+  assert.strictEqual(I.t('Texto novo'), 'Texto novo');
+  assert.strictEqual(html.lang, 'en');
+  assert.deepStrictEqual(writes, [], 'dicionário já presente não é carregado de novo');
+});
+
+test('núcleo: en sem dicionário pede o arquivo e, se não vier, fica em pt', () => {
+  const { I, writes } = boot('en');
+  assert.strictEqual(writes.length, 1);
+  assert.match(writes[0], /fork\/i18n\/en\.js/);
+  assert.strictEqual(I.current(), 'pt');
+  assert.strictEqual(I.t('Início'), 'Início');
+});
+
+test('núcleo: idioma sem registro (fr) ou vazio cai em pt', () => {
+  for (const l of ['fr', '', undefined]) {
+    const { I, writes } = boot(l);
+    assert.strictEqual(I.current(), 'pt');
+    assert.deepStrictEqual(writes, []);
+  }
+});
+
+test('detecção: pt-* abre em pt, qualquer outro em en', () => {
+  for (const x of ['pt-BR', 'pt-PT', 'pt', 'PT_br']) assert.strictEqual(idioma.detectar([x]), 'pt', x);
+  for (const x of ['en-US', 'es-ES', 'fr-FR', 'ja-JP']) assert.strictEqual(idioma.detectar([x]), 'en', x);
+  assert.strictEqual(idioma.detectar([]), 'en');
+  assert.strictEqual(idioma.detectar(['pt-BR', 'en-US']), 'pt', 'vale o primeiro da lista do Windows');
+  const app = l => ({ commandLine: { hasSwitch: () => false }, getPreferredSystemLanguages: () => l });
+  assert.strictEqual(idioma.doSistema(app(['pt-BR'])), 'pt');
+  assert.strictEqual(idioma.doSistema(app(['de-DE'])), 'en');
+  assert.strictEqual(idioma.doSistema({ commandLine: { hasSwitch: () => true, getSwitchValue: () => 'en-US' }, getPreferredSystemLanguages: () => ['pt-BR'] }), 'en', '--lang manda');
+});
+
+test('registro do renderer e SUPORTADOS do main são a mesma lista, e cada idioma tem dicionário', () => {
+  const ids = [...boot('pt').I.langs()].map(l => l.id);
+  assert.deepStrictEqual(ids, idioma.SUPORTADOS);
+  for (const id of ids.filter(x => x !== 'pt')) assert.ok(fs.existsSync(path.join(ROOT, 'renderer', 'fork', 'i18n', id + '.js')), `falta renderer/fork/i18n/${id}.js`);
+});
+
+test('régua: todo t() literal tem tradução em cada dicionário registrado', () => {
+  const { out, variaveis } = chaves();
+  assert.ok(out.size > 30, `poucas chaves achadas (${out.size}): a varredura quebrou?`);
+  const ids = [...boot('pt').I.langs()].map(l => l.id).filter(x => x !== 'pt');
+  for (const id of ids) {
+    const w = { FORK_I18N_DICT: {} };
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'i18n', id + '.js'), 'utf8'), { window: w });
+    const d = w.FORK_I18N_DICT[id] || {};
+    const faltam = [...out].filter(([k]) => typeof d[k] !== 'string' || !d[k].trim()).map(([k, f]) => `${f}: ${k}`);
+    assert.deepStrictEqual(faltam, [], `${id}: ${faltam.length} texto(s) sem tradução`);
+  }
+  const novas = variaveis.filter(v => !Object.keys(VARIAVEIS).some(k => v.startsWith(k)));
+  assert.deepStrictEqual(novas, [], 't() com variável: traduza com literal ou registre em VARIAVEIS com o motivo');
+});

@@ -10,15 +10,16 @@ window.FORK_ONBOARDING = (() => {
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
   const bs = () => window.boxshelf || null;
   const AVATARS = Array.from({ length: 64 }, (_, i) => `fork/avatars/avatar-${String(i + 1).padStart(2, '0')}.png`);
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
   const STEPS = [
-    ['welcome', 'Boas-vindas'],
-    ['you', 'Você'],
-    ['accounts', 'Outras contas'],
-    ['games', 'Jogos e emuladores'],
-    ['stores', 'Lojas de PC'],
-    ['recomp', 'Recompilações'],
-    ['features', 'Funcionalidades'],
-    ['done', 'Pronto']
+    ['welcome', t('Boas-vindas')],
+    ['you', t('Você')],
+    ['accounts', t('Outras contas')],
+    ['games', t('Jogos e emuladores')],
+    ['stores', t('Lojas de PC')],
+    ['recomp', t('Recompilações')],
+    ['features', t('Funcionalidades')],
+    ['done', t('Pronto')]
   ];
   const ICON = {
     check: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>',
@@ -95,6 +96,9 @@ window.FORK_ONBOARDING = (() => {
   background: var(--surface2); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: background-color .12s, color .12s; }
 .fko-btn svg { width: 18px; height: 18px; }
 .fko-btn:hover { background: #2a2e37; }
+.fko-lang { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 28px; }
+.fko-lang .lbl { color: var(--ink2); margin-right: 4px; }
+.fko-btn[aria-pressed="true"], .fko-btn[aria-pressed="true"]:hover { background: var(--sel-bg); color: var(--sel-ink); border-color: var(--sel-bg); }
 .fko-btn.primary { background: var(--sel-bg); color: var(--sel-ink); border-color: transparent; }
 .fko-btn.primary:hover { background: #fff; }
 .fko-btn[disabled] { opacity: .5; cursor: default; }
@@ -146,24 +150,32 @@ window.FORK_ONBOARDING = (() => {
       `<li class="${i === cur ? 'on' : ''}${i < cur ? ' ok' : ''}"${i === cur ? ' aria-current="step"' : ''}><span class="n">${i < cur ? ICON.check : i + 1}</span>${esc(label)}</li>`).join('')}</ol></aside>`;
   }
 
-  function foot({ backLabel = 'Voltar', next = 'Continuar', nextId = 'next', noBack = false, extra = '' } = {}) {
+  function foot({ backLabel = t('Voltar'), next = t('Continuar'), nextId = 'next', noBack = false, extra = '' } = {}) {
     return `<footer class="fko-foot">${noBack ? '' : `<button type="button" class="fko-btn" data-onb="back" ${fx('onb-foot', 'onb-back', 'ok:Voltar')}>${esc(backLabel)}</button>`}
       <span class="grow"></span>${extra}<button type="button" class="fko-btn primary" data-onb="${nextId}" ${fx('onb-foot', 'onb-next', 'ok:' + next)} data-fx-default>${esc(next)}</button></footer>`;
+  }
+
+  // Idioma no primeiro passo (M4): já vem marcado o detectado do Windows; trocar recarrega e o assistente volta aqui
+  function langPick() {
+    const I = window.FORK_I18N; if (!I) return '';
+    return `<div class="fko-lang" role="group" aria-label="${esc(t('Idioma'))}"><span class="lbl">${esc(t('Idioma'))}</span>${I.langs().map(l =>
+      `<button type="button" class="fko-btn" lang="${l.id}" data-lang="${l.id}" aria-pressed="${l.id === I.current()}" ${fx('onb-lang', 'onb-lang-' + l.id, 'ok:' + l.name)}>${esc(l.name)}</button>`).join('')}</div>`;
   }
 
   // ---------- the steps ----------
   const pages = {
     welcome: () => ({
-      body: `<h1>Bem-vindo ao Orbitals</h1>
-        <p class="lead">Em poucos minutos sua biblioteca fica pronta para jogar no sofá, com o controle.</p>
-        <div class="fko-note">${ICON.mouse}<div><b>Recomendamos mouse e teclado agora</b><span>Vamos escolher pastas e digitar nomes, e com o mouse é bem mais rápido. É rapidinho: no fim, tudo fica pronto para o controle.</span></div></div>
+      body: `<h1>${esc(t('Bem-vindo ao Orbitals'))}</h1>
+        <p class="lead">${esc(t('Em poucos minutos sua biblioteca fica pronta para jogar no sofá, com o controle.'))}</p>
+        ${langPick()}
+        <div class="fko-note">${ICON.mouse}<div><b>${esc(t('Recomendamos mouse e teclado agora'))}</b><span>${esc(t('Vamos escolher pastas e digitar nomes, e com o mouse é bem mais rápido. É rapidinho: no fim, tudo fica pronto para o controle.'))}</span></div></div>
         <ol class="fko-list">
-          <li><span class="n">1</span>Seu nome e seu avatar</li>
-          <li><span class="n">2</span>Quem mais joga na casa (se quiser)</li>
-          <li><span class="n">3</span>Onde estão seus jogos e emuladores</li>
-          <li><span class="n">4</span>O que o Orbitals faz por você enquanto joga</li>
+          <li><span class="n">1</span>${esc(t('Seu nome e seu avatar'))}</li>
+          <li><span class="n">2</span>${esc(t('Quem mais joga na casa (se quiser)'))}</li>
+          <li><span class="n">3</span>${esc(t('Onde estão seus jogos e emuladores'))}</li>
+          <li><span class="n">4</span>${esc(t('O que o Orbitals faz por você enquanto joga'))}</li>
         </ol>`,
-      foot: foot({ noBack: true, next: 'Começar' })
+      foot: foot({ noBack: true, next: t('Começar') })
     }),
     you: () => ({
       body: `<h1>Como quer ser chamado?</h1>
@@ -651,6 +663,7 @@ window.FORK_ONBOARDING = (() => {
       stores[id] = !stores[id];
       btn.setAttribute('aria-checked', String(stores[id]));
     }));
+    back.querySelectorAll('[data-lang]').forEach(btn => btn.addEventListener('click', () => { if (window.FORK_I18N) window.FORK_I18N.set(btn.getAttribute('data-lang')); }));
     back.querySelectorAll('[data-get]').forEach(btn => btn.addEventListener('click', () => run(() => getOne(btn.getAttribute('data-get')))));
     back.querySelectorAll('[data-emu]').forEach(btn => btn.addEventListener('click', () => run(() => pickEmu(btn.getAttribute('data-emu')))));
     back.querySelectorAll('[data-dir]').forEach(btn => btn.addEventListener('click', () => run(() => pickDir(btn.getAttribute('data-dir')))));

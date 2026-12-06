@@ -83,7 +83,10 @@
   const PAD_BUTTONS = [['auto', 'Do meu controle'], ['xbox', 'Xbox (A B X Y)'], ['ps', 'PlayStation (formas)'], ['nintendo', 'Nintendo (B A Y X)']];
   const PAD_CONFIRM = [['auto', 'Do meu controle'], ['a', 'Botão de baixo'], ['b', 'Botão da direita']];
   const PAD_SCROLL = [['relaxed', 'Tranquila'], ['normal', 'Normal'], ['fast', 'Rápida']];
-  const START_MODES = [['console', 'Modo Console'], ['desktop', 'Modo Desktop']];
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  const LANGS = () => (window.FORK_I18N ? window.FORK_I18N.langs() : [{ id: 'pt', name: 'Português (Brasil)' }]).map(l => [l.id, l.name]);
+  const curLang = () => window.FORK_I18N ? window.FORK_I18N.current() : 'pt';
+  const START_MODES = [['console', t('Modo Console')], ['desktop', t('Modo Desktop')]];
 
   const VERB = { toggle: 'Ligar ou desligar', select: 'Próximo valor', link: 'Abrir' };
 
@@ -120,7 +123,7 @@
     if (openPanel && openPanel.isConnected) return openPanel;
 
     const CATS = [
-      { id: 'system', icon: ICONS.system, name: 'Sistema' },
+      { id: 'system', icon: ICONS.system, name: t('Sistema') },
       { id: 'library', icon: ICONS.library, name: 'Biblioteca' },
       { id: 'cloud', icon: ICONS.cloud, name: 'Conta e nuvem' },
       { id: 'display', icon: ICONS.display, name: 'Tela e som' },
@@ -170,17 +173,18 @@
       if (catId === 'system') {
         const ver = (snap.updater && snap.updater.currentVersion) || '';
         return [
-          { section: 'Ao ligar', id: 'startMode', type: 'select', title: 'Abrir o Orbitals em', sub: 'Vale a partir da próxima abertura', val: optLabel(START_MODES, ui.startMode === 'desktop' ? 'desktop' : 'console') },
-          { id: 'consoleBoot', type: 'toggle', title: 'Iniciar o Windows como console', sub: 'Abre o Orbitals direto ao ligar o PC ou portátil', on: !!cbCfg.shellBootEnabled },
-          { id: 'switchToDesktop', type: 'link', title: 'Ir para o Modo Desktop', sub: 'Sai da tela cheia e usa mouse e teclado' },
-          { section: 'Atualizações', id: 'checkOnStartup', type: 'toggle', title: 'Procurar atualizações ao abrir', sub: 'Avisa quando sair uma versão nova', on: updCfg.checkOnStartup !== false },
-          { id: 'checkUpdateNow', type: 'action', title: 'Procurar agora', sub: ver ? `Você está na v${ver}` : 'Procura uma versão nova no canal oficial', btn: 'Procurar' },
-          { section: 'Steam', id: 'steamDlRefresh', cfg: 'steam.downloads.refresh', type: 'action', title: 'Atualizar jogos da Steam', sub: 'Confere atualizações e downloads pendentes', btn: 'Atualizar' },
-          { id: 'steamDlOpen', cfg: 'steam.downloads.open', type: 'link', title: 'Abrir Downloads da Steam', sub: 'Fila de downloads e atualizações' },
-          { section: 'Sobre', id: 'releaseNotes', cfg: 'about.releaseNotes', type: 'link', title: 'Registro de alterações', sub: 'O que mudou em cada versão', val: ver ? `v${ver}` : '' },
-          { id: 'openMusic', cfg: 'music.open', type: 'link', title: 'Atalho de música', sub: 'YouTube Music e Spotify dentro do Orbitals' },
-          { id: 'redoOnboarding', type: 'link', title: 'Refazer a configuração inicial', sub: 'Abre o assistente sem apagar nada' },
-          { id: 'openAdvanced', type: 'link', title: 'Ajustes avançados', sub: 'Emuladores e ajustes técnicos no painel completo' }
+          { section: t('Idioma'), id: 'language', cfg: 'idioma', type: 'select', title: t('Idioma'), sub: t('O Orbitals recarrega no idioma escolhido'), val: optLabel(LANGS(), curLang()) },
+          { section: t('Ao ligar'), id: 'startMode', type: 'select', title: t('Abrir o Orbitals em'), sub: t('Vale a partir da próxima abertura'), val: optLabel(START_MODES, ui.startMode === 'desktop' ? 'desktop' : 'console') },
+          { id: 'consoleBoot', type: 'toggle', title: t('Iniciar o Windows como console'), sub: t('Abre o Orbitals direto ao ligar o PC ou portátil'), on: !!cbCfg.shellBootEnabled },
+          { id: 'switchToDesktop', type: 'link', title: t('Ir para o Modo Desktop'), sub: t('Sai da tela cheia e usa mouse e teclado') },
+          { section: t('Atualizações'), id: 'checkOnStartup', type: 'toggle', title: t('Procurar atualizações ao abrir'), sub: t('Avisa quando sair uma versão nova'), on: updCfg.checkOnStartup !== false },
+          { id: 'checkUpdateNow', type: 'action', title: t('Procurar agora'), sub: ver ? t('Você está na v{v}', { v: ver }) : t('Procura uma versão nova no canal oficial'), btn: t('Procurar') },
+          { section: t('Steam'), id: 'steamDlRefresh', cfg: 'steam.downloads.refresh', type: 'action', title: t('Atualizar jogos da Steam'), sub: t('Confere atualizações e downloads pendentes'), btn: t('Atualizar') },
+          { id: 'steamDlOpen', cfg: 'steam.downloads.open', type: 'link', title: t('Abrir Downloads da Steam'), sub: t('Fila de downloads e atualizações') },
+          { section: t('Sobre'), id: 'releaseNotes', cfg: 'about.releaseNotes', type: 'link', title: t('Registro de alterações'), sub: t('O que mudou em cada versão'), val: ver ? `v${ver}` : '' },
+          { id: 'openMusic', cfg: 'music.open', type: 'link', title: t('Atalho de música'), sub: t('YouTube Music e Spotify dentro do Orbitals') },
+          { id: 'redoOnboarding', type: 'link', title: t('Refazer a configuração inicial'), sub: t('Abre o assistente sem apagar nada') },
+          { id: 'openAdvanced', type: 'link', title: t('Ajustes avançados'), sub: t('Emuladores e ajustes técnicos no painel completo') }
         ];
       }
 
@@ -254,11 +258,12 @@
     function changeSelect(rowId, dir) {
       if (sub && NAT()) { if (NAT().select(sub.id, rowId, dir)) paint(); return true; }
       const ui = (getCfg().ui) || {};
+      if (rowId === 'language') { if (window.FORK_I18N) window.FORK_I18N.set(cycle(LANGS(), curLang(), 'pt', dir)); return true; }
       if (rowId === 'startMode') {
         const next = cycle(START_MODES, ui.startMode === 'desktop' ? 'desktop' : 'console', 'console', dir);
         if (bridge() && bridge().saveStartMode) bridge().saveStartMode(next);
         else saveUiPatch({ startMode: next, startFullscreen: next === 'console' });
-        statusMsg = `Na próxima abertura, o Orbitals inicia em ${optLabel(START_MODES, next)}.`;
+        statusMsg = t('Na próxima abertura, o Orbitals inicia em {modo}.', { modo: optLabel(START_MODES, next) });
       } else if (rowId === 'padButtons') {
         const next = cycle(PAD_BUTTONS, ui.buttons, 'auto', dir);
         saveUiPatch({ buttons: next });

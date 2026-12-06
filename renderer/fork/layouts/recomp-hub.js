@@ -3,6 +3,7 @@
 
 window.FORK_LAYOUT_RECOMP_HUB = (() => {
   const esc = window.FORK_ESC; // [FORK] util/esc.js, loaded first
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
   const LAZY = window.FORK_LAZY_COVERS || {
     realArtOf: g => (g && g.art && (g.art.front || g.art.hero || (Array.isArray(g.art.manual) && g.art.manual[0]))) || '',
     fallbackHtml: t => `<div class="rh-cover-fb">${esc ? esc(t || '') : String(t || '')}</div>`,
@@ -224,33 +225,33 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('rc-notif-bell fk-notif-btn', false) : ''}
         </div>
         <nav class="rc-nav">
-          ${navBtn('home', 'Início', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
-          ${navBtn('platforms', 'Biblioteca', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
-          ${navBtn('captures', 'Capturas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
-          ${navBtn('activity', 'Atividade', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>')}
-          ${navBtn('achievements', 'Conquistas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>')}
-          ${navBtn('store', 'Loja', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
-          ${navBtn('news', 'Notícias', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
+          ${navBtn('home', t('Início'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
+          ${navBtn('platforms', t('Biblioteca'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
+          ${navBtn('captures', t('Capturas'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
+          ${navBtn('activity', t('Atividade'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>')}
+          ${navBtn('achievements', t('Conquistas'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>')}
+          ${navBtn('store', t('Loja'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
+          ${navBtn('news', t('Notícias'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
         </nav>
 
         <div class="rc-side-foot">
           ${window.FORK_UPDATER && window.FORK_UPDATER.getState().hasUpdate ? `
             <button type="button" class="rc-nav-item fk-upd-side-btn" data-nav="update">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/></svg>
-              <span>Atualizar v${esc(window.FORK_UPDATER.getState().latestVersion)}</span>
+              <span>${t('Atualizar v{v}', { v: esc(window.FORK_UPDATER.getState().latestVersion) })}</span>
             </button>
           ` : ''}
           <button type="button" class="rc-nav-item" data-nav="guide">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
-            <span>Guia rápido</span>
+            <span>${t('Guia rápido')}</span>
           </button>
           <button type="button" class="rc-nav-item" data-nav="console">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-            <span>Modo Console</span>
+            <span>${t('Modo Console')}</span>
           </button>
           <button type="button" class="rc-nav-item ${state.tab === 'settings' ? 'active' : ''}" data-nav="settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <span>Configurações</span>
+            <span>${t('Configurações')}</span>
           </button>
           <div class="rc-side-ver">${window.ORBITALS_BRAND ? window.ORBITALS_BRAND.mark() : 'Orbitals'}${curVer ? `<button type="button" class="rc-ver-badge ${hasUpd ? 'has-upd' : ''}" data-nav="update" title="${hasUpd ? `Nova versão v${esc(updSt.latestVersion)} disponível` : `Orbitals Game v${esc(curVer)} · clique para verificar atualizações`}">v${esc(curVer)}</button>` : ''}</div>
         </div>
@@ -954,7 +955,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
 
   let desktopSettingsLoad = null;
-  let desktopProfileLoad = null; // [FORK] página Perfil: carrega a primeira vez que o menu precisa do perfil
+  let desktopProfileLoad = null; // [FORK] perfil carrega na 1ª vez
   function ensureDesktopProfile() {
     return desktopProfileLoad || (desktopProfileLoad = new Promise((ok, no) => {
       const n = document.createElement('script');
@@ -1273,8 +1274,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (!newsCache.loaded && !newsCache.loading) ensureNews(false);
   }
 
-  // [FORK] Página do jogo no Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1, D3): aba interna 'game' em #rcMain, com o menu
-  // lateral visível. Voltar devolve a aba e a rolagem de onde a pessoa veio.
+  // [FORK] Página do jogo (PAGINA-JOGO-DESKTOP-PLAN D1, D3): aba 'game' em #rcMain; Voltar devolve aba e rolagem
   function openGame(g, sh) {
     if (!g || !root || !window.FORK_DESKTOP_GAME) return false;
     const mainEl = root.querySelector('#rcMain');
@@ -1318,7 +1318,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   let unsubUpdater = null;
 
-  // CSS do Desktop repaginado sob demanda, fora da abertura: esconde o shell até carregar (no máximo 400 ms).
+  // CSS do Desktop sob demanda: esconde o shell até carregar (até 400 ms)
   const DESKTOP_CSS = ['fork/layouts/desktop-shell.css', 'fork/layouts/desktop-pages.css', 'fork/desktop/desktop-lojas.css', 'fork/desktop/desktop-lojas.js'];
   let desktopCss = null;
   function ensureDesktopCss() {

@@ -4,6 +4,9 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const call = (name, arg) => ipcRenderer.invoke(name, arg).then(r => { if (!r.ok) throw new Error(r.error); return r.data; });
 
 contextBridge.exposeInMainWorld('boxshelf', {
+  // [FORK] idioma do aparelho (config ui.language), lido uma vez ao abrir a janela: renderer/fork/util/i18n.js
+  lang: (() => { try { return ipcRenderer.sendSync('fork:idioma') || 'pt'; } catch { return 'pt'; } })(),
+  langReload: () => ipcRenderer.send('fork:idioma:recarregar'), // a página não recarrega sozinha (will-navigate barrado)
   // What this build can do (docs/PLATFORM-API.md). The Android build reports os 'android' and turns off what it can't do.
   // (Linux / Steam Deck: no in-game Home menu, Windows emulator-settings fixes, Dolphin IPL setup, RetroArch auto-config or
   // taskbar switch there yet. beta.12: power (systemctl) and start at login (an autostart .desktop file) are on)

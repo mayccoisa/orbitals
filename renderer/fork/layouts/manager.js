@@ -1,7 +1,5 @@
 'use strict';
-// [FORK] Layout Manager — orchestrates custom layouts (Layout 1/2/3), original 3D shelf,
-// unified tools across all layouts, side-by-side visual layout selector, universal modal
-// gamepad/keyboard spatial navigation, and strict input/scroll isolation.
+// [FORK] Layout Manager: layouts, prateleira 3D, ferramentas, seletor de layout, modal e navegação por controle/teclado
 
 window.FORK_HUB = (() => {
   const LAYOUTS = [
@@ -22,12 +20,11 @@ window.FORK_HUB = (() => {
   const FOCUSABLE_SEL = 'button:not(:disabled), [data-lid], [data-plat], [data-game], [data-nidx], .rc-card, .fk-loc-card, input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
 
   let activeMode = 'shelf3d';
-  // [FORK] tema (casca): 'padrao' = Orbitals de hoje, intocado; 'console' = casca e motor de foco do tema Console,
-  // carregados sob demanda (renderer/fork/theme/). No Padrão nenhum arquivo do motor entra na página.
+  // [FORK] tema: 'padrao' = Orbitals intocado; 'console' = casca e foco do tema Console, sob demanda (fork/theme/)
   const THEMES = ['padrao', 'console'];
   let activeTheme = 'padrao';
   let consoleLoad = null;
-  let themeSeq = 0; // cada setTheme ganha um número; a carga assíncrona do Console só aplica se ainda for o último pedido
+  let themeSeq = 0; // só o último setTheme aplica a carga assíncrona
   const consoleHeld = { dir: '', since: 0, last: 0 };
   let switcherEl = null;
   let clockTimer = null;
@@ -42,8 +39,8 @@ window.FORK_HUB = (() => {
     platformMeta: {}
   };
   let padState = { h: 0, v: 0, hT: 0, vT: 0, btns: {} };
-  let padRearm = true;   // next pad() frame: buttons already held count as held (no edge), see pad()
-  let hadPadAtRearm = false; // false when a modal opened with no controller connected yet (D2: 1st press wakes & clicks)
+  let padRearm = true; // held buttons count as held next frame (pad())
+  let hadPadAtRearm = false; // D2: modal opened with no pad yet
   const seenPads = new Set();
   const newlyConnectedPads = new Set();
   let lastPadT = -1e9;   // last time pad() ran: a gap means our button snapshot is stale
@@ -382,8 +379,7 @@ window.FORK_HUB = (() => {
     if (activeMode !== 'shelf3d') renderActive();
   }
 
-  // Sessions are recorded per shelf (all PC games are 'pc'), but the hub shows one card per store
-  // (Steam, Epic, GOG…): their numbers are summed here from the per-game totals.
+  // Sessões gravadas por prateleira (PC = 'pc'); o hub soma por loja (Steam, Epic, GOG…) a partir do total de cada jogo
   function withStoreStats(byPlatform, gameStats) {
     const out = { ...byPlatform };
     for (const b of buildSplitPlatforms()) {
@@ -403,8 +399,7 @@ window.FORK_HUB = (() => {
     return out;
   }
 
-  // [perf] Called on every D-pad step (currentPlatform → getStorePlatforms). Rebuilding wrapped every game of the
-  // library each time, so the list is kept until the shelves themselves change (array, game list or its length).
+  // [perf] Chamado a cada passo do D-pad: a lista fica guardada até as prateleiras mudarem (array, lista ou tamanho)
   let splitMemo = null;
   function shelvesSignature(raw) {
     const refs = [raw];
@@ -497,8 +492,7 @@ window.FORK_HUB = (() => {
       for (const g of p.games || []) {
         if (!g || g.kind === 'random' || seenIds.has(g.id)) continue;
         seenIds.add(g.id);
-        // Wrapper on the original object: reads (art, info, title) stay live when app.js fills them in later,
-        // so the memoized list below never shows a stale cover.
+        // Invólucro do original: arte, info e título seguem vivos, então a lista memorizada não mostra capa velha
         const w = Object.create(g);
         w._realShelf = realShelf;
         w._platId = p.id;
@@ -521,8 +515,7 @@ window.FORK_HUB = (() => {
   }
 
   function openTool(toolId, opts = {}) {
-    // [FORK] Console theme: one screen, one way in. The Guide and the quick menu opened the old windows
-    // ("Capturas & Organizador") over the Console (28/11/2026); here each tool opens its Console screen.
+    // [FORK] Tema Console: cada ferramenta do Guia e do menu rápido abre a tela Console dela (28/11/2026)
     const con = window.FORK_CONSOLE;
     if (con && typeof con.isMounted === 'function' && con.isMounted() && !(opts && opts.gameId)) {
       if (toolId === 'captures' || toolId === 'activity') { con.openProfile(toolId); return; }
@@ -676,8 +669,7 @@ window.FORK_HUB = (() => {
       openDetails: (game, shelf) => {
         if (!game) return;
         const realShelf = (game && game._realShelf) || (shelf && shelf._realShelf) || shelf;
-        // Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1, D11): todo jogo aberto vira a página do jogo dentro do menu lateral.
-        // Da Prateleira 3D (extra do Desktop) o menu lateral volta sem gravar o layout. Sem a página, o Details do upstream.
+        // Modo Desktop (PAGINA-JOGO-DESKTOP-PLAN D1, D11): jogo abre como página no menu lateral; da Prateleira 3D volta sem gravar o layout
         if (activeTheme !== 'console' && window.FORK_LAYOUT_RECOMP_HUB && window.FORK_LAYOUT_RECOMP_HUB.openGame) {
           bridge() && bridge().playSfx && bridge().playSfx('open');
           if (window.FORK_MODAL) window.FORK_MODAL.closeAll();
@@ -1058,11 +1050,7 @@ window.FORK_HUB = (() => {
     const ax = gp.axes || [];
     const cooling = t < padCooldownUntil || t < modalKeyShieldUntil;
 
-    // Snapshot & commit ALL button states up-front so early returns NEVER leave stale button edges!
-    // a layer just opened/closed, or we weren't polled (hub closed, window unfocused): what is held now
-    // was pressed for the previous screen, so it only counts again after a release — EXCEPT when a brand-new
-    // controller just woke up on a screen opened before any controller was connected (D2: Chromium only exposes
-    // a newly turned-on pad on its first button press, so eating that press broke "Quem vai jogar?").
+    // Grava todos os botões já: retorno cedo nunca deixa borda velha. Botão segurado de uma tela anterior só conta após soltar, menos o controle recém-ligado (D2: Chromium só o expõe no 1º aperto)
     const pKey = padKeyOf(gp);
     const freshPad = !seenPads.has(pKey);
     if (freshPad) seenPads.add(pKey);
@@ -1475,7 +1463,7 @@ window.FORK_HUB = (() => {
     if (t - consoleHeld.since > 220 && t - consoleHeld.last > 85) { consoleHeld.last = t; window.FORK_CONSOLE.handle(dir); }
   }
 
-  // [FORK] Capas 3D na Biblioteca (docs/BIBLIOTECA-3D-PLAN.md): liga e desliga em Configurações (ui.lib3d); a vista é do console-library.js
+  // [FORK] Capas 3D na Biblioteca (BIBLIOTECA-3D-PLAN): ui.lib3d; a vista é do console-library.js
   function lib3dOn() {
     const c = bridge() && bridge().getConfig && bridge().getConfig();
     return !(c && c.ui && c.ui.lib3d === false);
@@ -1510,8 +1498,7 @@ window.FORK_HUB = (() => {
     return back;
   }
 
-  // Modo Desktop pelo Guia (dono, 01/12/2026): pede confirmação antes. Confirmado, o Orbitals sai da tela cheia e o Windows
-  // volta com a Área de Trabalho e a barra de tarefas (fork:mode:window abre o Explorer, se o Iniciar como console o deixou fechado)
+  // Modo Desktop pelo Guia (dono, 01/12/2026): confirma, sai da tela cheia e devolve a Área de Trabalho (fork:mode:window)
   function confirmDesktop() {
     if (!window.FORK_MODAL) return setTheme('padrao');
     const back = window.FORK_MODAL.open({
@@ -1537,7 +1524,7 @@ window.FORK_HUB = (() => {
     if (persist && bridge() && bridge().saveForkTheme) bridge().saveForkTheme(id);
     const seq = ++themeSeq; // um pedido novo cancela a carga do Console que ainda estiver a caminho
     if (id === activeTheme) {
-      if (id === 'padrao' && activeMode === 'shelf3d') closeVisualOnly(); // fecha o véu de carregamento se Console foi cancelado antes de terminar
+      if (id === 'padrao' && activeMode === 'shelf3d') closeVisualOnly(); // fecha o véu se o Console foi cancelado
       return Promise.resolve(id);
     }
     padRearm = true;
@@ -1663,7 +1650,7 @@ window.FORK_HUB = (() => {
     launchById,
     openTool,
     openGameById: (gameId, _tab) => {
-      const shelves = (bridge() && bridge().getShelves ? bridge().getShelves() : []) || []; // [FORK] getShelves() não existia aqui: abrir jogo pela notificação dava ReferenceError
+      const shelves = (bridge() && bridge().getShelves ? bridge().getShelves() : []) || []; // [FORK] abrir jogo pela notificação
       for (const sh of shelves) {
         const found = ((sh && sh.games) || []).find(g => g && g.id === gameId);
         if (found) {

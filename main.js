@@ -3427,6 +3427,7 @@ function startUp() {
   arcadenames.init(app.getPath('userData'), log); // (beta.7) arcade game names, main/arcadenames.js
   emusetup.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); racores.init({ log }); previews.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); ytclips.init({ log, dataDir: app.getPath('userData') }); addgames.init({ log });
   cfg = unsealed(config.load()); { const fx = fixXenia(cfg); if (fx !== cfg) { cfg = fx; try { persistCfg(cfg); } catch {} } } applyArtLibrary();
+  { const lang0 = cfg.ui && cfg.ui.language; require('./main/fork/idioma').ligar(ipcMain, () => cfg, app, log); if (cfg.ui && cfg.ui.language !== lang0) try { persistCfg(cfg); } catch {} } // [FORK] idioma do aparelho (M4)
   if (cfg.ui) cfg.ui.forkTheme = 'console'; // [FORK] Modo Desktop: sempre abre no Console (dono, 30/11/2026)
   // (beta.12) a Steam Deck's 7" 1280x800 screen: TV-sized labels came out ~1.4 mm, and the automatic scale (by height, 800)
   // stays at 1. Once (deckScaled), Interface size starts at 115%; a size chosen in Settings later is never changed again

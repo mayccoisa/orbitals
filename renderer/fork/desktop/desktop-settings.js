@@ -7,6 +7,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
   const esc = window.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
   const bridge = () => window.BS_FORK_BRIDGE || null;
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
 
   const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICONS = {
@@ -26,7 +27,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
   };
 
   const SECTIONS = [
-    { id: 'general', label: 'Geral', icon: ICONS.general },
+    { id: 'general', label: t('Geral'), icon: ICONS.general },
     { id: 'library', label: 'Biblioteca', icon: ICONS.folders },
     { id: 'achievements', label: 'Conquistas', icon: ICONS.trophy },
     { id: 'profiles', label: 'Perfis e conta', icon: ICONS.accounts },
@@ -120,22 +121,40 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     const cfg = (bridge() && bridge().getConfig && bridge().getConfig()) || {};
     const ui = cfg.ui || {};
     const startMode = ui.startMode === 'desktop' ? 'desktop' : 'console';
+    const langs = window.FORK_I18N ? window.FORK_I18N.langs() : [{ id: 'pt', name: 'Português (Brasil)' }];
+    const lang = window.FORK_I18N ? window.FORK_I18N.current() : 'pt';
     return `
+      <div class="fkds-sec">
+        <div class="fkds-sec-head"><div><h2>${t('Idioma')}</h2><p class="fkds-sec-desc">${t('Vale para este aparelho, no Modo Desktop e no Modo Console.')}</p></div></div>
+        <div class="fkds-card">
+          <div class="fkds-row">
+            <div class="fkds-row-main">
+              <div class="fkds-row-title">${t('Idioma do Orbitals')}</div>
+              <div class="fkds-row-sub">${t('O Orbitals recarrega no idioma escolhido')}</div>
+            </div>
+            <div class="fkds-row-acts">
+              <div class="fkds-seg" role="group" aria-label="${t('Idioma do Orbitals')}" data-cfg="idioma">
+                ${langs.map(l => `<button type="button" class="fkds-seg-btn${l.id === lang ? ' active' : ''}" aria-pressed="${l.id === lang}" lang="${l.id}" data-ds-lang="${l.id}">${esc(l.name)}</button>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="fkds-sec">
         <div class="fkds-sec-head">
           <div>
-            <h2>Inicialização e modo</h2>
-            <p class="fkds-sec-desc">Escolha como o Orbitals Game inicia no seu PC e como alternar para a experiência de TV com controle.</p>
+            <h2>${t('Inicialização e modo')}</h2>
+            <p class="fkds-sec-desc">${t('Escolha como o Orbitals Game inicia no seu PC e como alternar para a experiência de TV com controle.')}</p>
           </div>
         </div>
         <div class="fkds-card">
           <div class="fkds-row">
             <div class="fkds-row-main">
-              <div class="fkds-row-title">Abrir o Orbitals em</div>
-              <div class="fkds-row-sub">Define se o aplicativo abre em <b>Modo Console</b> (tela cheia para controle) ou <b>Modo Desktop</b> (janela para mouse e teclado).</div>
+              <div class="fkds-row-title">${t('Abrir o Orbitals em')}</div>
+              <div class="fkds-row-sub">${t('Define se o aplicativo abre em <b>Modo Console</b> (tela cheia para controle) ou <b>Modo Desktop</b> (janela para mouse e teclado).')}</div>
             </div>
             <div class="fkds-row-acts">
-              <div class="fkds-seg" role="group" aria-label="Abrir o Orbitals em">
+              <div class="fkds-seg" role="group" aria-label="${t('Abrir o Orbitals em')}">
                 <button type="button" class="fkds-seg-btn${startMode === 'console' ? ' active' : ''}" aria-pressed="${startMode === 'console'}" data-ds-startmode="console">Console</button>
                 <button type="button" class="fkds-seg-btn${startMode === 'desktop' ? ' active' : ''}" aria-pressed="${startMode === 'desktop'}" data-ds-startmode="desktop">Desktop</button>
               </div>
@@ -143,29 +162,29 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           </div>
           <div class="fkds-row">
             <div class="fkds-row-main">
-              <div class="fkds-row-title">Modo Console (tela cheia para TV e controle)</div>
-              <div class="fkds-row-sub">Alterna a interface para navegação em tela cheia 100% pelo controle.</div>
+              <div class="fkds-row-title">${t('Modo Console (tela cheia para TV e controle)')}</div>
+              <div class="fkds-row-sub">${t('Alterna a interface para navegação em tela cheia 100% pelo controle.')}</div>
             </div>
             <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="enterConsole">${ICONS.tv}Abrir Modo Console</button>
+              <button type="button" class="fkds-btn" data-ds-act="enterConsole">${ICONS.tv}${t('Abrir Modo Console')}</button>
             </div>
           </div>
           <div class="fkds-row">
             <div class="fkds-row-main">
-              <div class="fkds-row-title">Iniciar o Windows como console</div>
-              <div class="fkds-row-sub">Abre o Orbitals Game automaticamente em tela cheia assim que o PC liga.</div>
+              <div class="fkds-row-title">${t('Iniciar o Windows como console')}</div>
+              <div class="fkds-row-sub">${t('Abre o Orbitals Game automaticamente em tela cheia assim que o PC liga.')}</div>
             </div>
             <div class="fkds-row-acts">
-              ${swHtml('consoleBoot', !!(cb && cb.config && cb.config.shellBootEnabled), 'Iniciar o Windows como console')}
+              ${swHtml('consoleBoot', !!(cb && cb.config && cb.config.shellBootEnabled), t('Iniciar o Windows como console'))}
             </div>
           </div>
           <div class="fkds-row">
             <div class="fkds-row-main">
-              <div class="fkds-row-title">Refazer a configuração inicial</div>
-              <div class="fkds-row-sub">Abre o assistente de novo, sem apagar nada.</div>
+              <div class="fkds-row-title">${t('Refazer a configuração inicial')}</div>
+              <div class="fkds-row-sub">${t('Abre o assistente de novo, sem apagar nada.')}</div>
             </div>
             <div class="fkds-row-acts">
-              <button type="button" class="fkds-btn" data-ds-act="redoOnboarding">Refazer</button>
+              <button type="button" class="fkds-btn" data-ds-act="redoOnboarding">${t('Refazer')}</button>
             </div>
           </div>
         </div>
@@ -174,7 +193,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
   }
 
   function renderAdvancedLink() {
-    return `<div class="fkds-adv"><button type="button" class="fkds-adv-link" data-ds-act="openUpstream">Ajustes avançados</button><span>Núcleos e argumentos dos emuladores, BIOS, serviços de capas e ajustes técnicos, no painel completo.</span></div>`;
+    return `<div class="fkds-adv"><button type="button" class="fkds-adv-link" data-ds-act="openUpstream">${t('Ajustes avançados')}</button><span>${t('Núcleos e argumentos dos emuladores, BIOS, serviços de capas e ajustes técnicos, no painel completo.')}</span></div>`;
   }
 
   function renderUpdates() {
@@ -367,7 +386,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     if (!hostEl) return;
     hostEl.innerHTML = `
       <div class="fkds-wrap">
-        <h1 class="fkds-page-title">Configurações</h1>
+        <h1 class="fkds-page-title">${t('Configurações')}</h1>
         <div class="fkds-grid">
           <nav class="fkds-nav" aria-label="Categorias de configurações">
             ${SECTIONS.map(s => (s.divider ? '<div class="fkds-nav-sep" role="separator"></div>' : '') + `
@@ -490,13 +509,15 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       });
     });
 
+    hostEl.querySelectorAll('[data-ds-lang]').forEach(b => b.addEventListener('click', () => { if (window.FORK_I18N) window.FORK_I18N.set(b.dataset.dsLang); }));
+
     hostEl.querySelectorAll('[data-ds-startmode]').forEach(b => {
       b.addEventListener('click', () => {
         const next = b.dataset.dsStartmode === 'desktop' ? 'desktop' : 'console';
         if (bridge() && bridge().saveStartMode) bridge().saveStartMode(next);
         statusMsg = next === 'desktop'
-          ? 'Na próxima abertura, o Orbitals vai iniciar em Modo Desktop.'
-          : 'Na próxima abertura, o Orbitals vai iniciar em Modo Console.';
+          ? t('Na próxima abertura, o Orbitals vai iniciar em Modo Desktop.')
+          : t('Na próxima abertura, o Orbitals vai iniciar em Modo Console.');
         render();
       });
     });

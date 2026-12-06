@@ -17,7 +17,7 @@ const ALIAS = {
   recompAdd: 'recomp.dirs', capDest: 'captures.destinationFolder', openMemcard: 'memcard.open', openMusic: 'music.open'
 };
 // Chaves de configuração que a régua cobre (o resto das linhas dos dois modos é navegação e fica fora).
-const ESCOPO = /^(lojas\.|steam\.|pc\.|ra\.|local\.tagDriveAsFeature|emuSetup\.|recomp\.|captures\.|ach\.import|systems\.|music\.)/;
+const ESCOPO = /^(idioma$|lojas\.|steam\.|pc\.|ra\.|local\.tagDriveAsFeature|emuSetup\.|recomp\.|captures\.|ach\.import|systems\.|music\.)/;
 const EXCECOES = {
   'ra.save': 'Desktop tem botão Salvar no formulário; no Console cada campo grava ao confirmar o teclado na tela',
   'steam.save': 'mesmo motivo de ra.save'
