@@ -1067,12 +1067,8 @@ window.FORK_LOCAL_LIB = (() => {
       document.body.appendChild(modalEl);
     }
     draw();
-    // opened on "Buscar novos jogos": só auto-escaneia se veio pasta específica ou há 1 pasta monitorada (evita travar varrendo vários HDs inteiros)
-    Promise.resolve(loadState(false)).then(() => {
-      if (!autoScan || !modalEl || state.tab !== 'scan' || state.busy) return;
-      const pastas = (state.data && state.data.pastas) || [];
-      if (folder || pastas.length <= 1) runScan(undefined, folder || undefined);
-    });
+    // Nunca dispara busca automática ao abrir a modal: o usuário escolhe a pasta e clica em Procurar quando quiser.
+    loadState(false);
   }
 
   return {
