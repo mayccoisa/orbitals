@@ -7,70 +7,71 @@
 (function (root) {
   const esc = root.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
 
-  const TROPHIES = [['bronze', 'Bronze'], ['silver', 'Prata'], ['gold', 'Ouro'], ['platinum', 'Platina']];
-  const ACCENTS = [['#35d4b0', 'Verde'], ['#3a7bd5', 'Azul'], ['#e0b030', 'Âmbar'], ['#d04a3c', 'Vermelho'], ['#9b6bff', 'Violeta'], ['#f3efe8', 'Creme']];
+  const TROPHIES = [['bronze', t('Bronze')], ['silver', t('Prata')], ['gold', t('Ouro')], ['platinum', t('Platina')]];
+  const ACCENTS = [['#35d4b0', t('Verde')], ['#3a7bd5', t('Azul')], ['#e0b030', t('Âmbar')], ['#d04a3c', t('Vermelho')], ['#9b6bff', t('Violeta')], ['#f3efe8', t('Creme')]];
   const SAMPLE = {
-    bronze: { name: 'Primeiro voo', description: 'Conclua a missão de treinamento na base de Valdera.', rarity: 61.2 },
-    silver: { name: 'Esquadrão completo', description: 'Recrute os quatro pilotos da Ala Vermelha antes do capítulo 5.', rarity: 24.7 },
-    gold: { name: 'Ás dos céus', description: 'Derrube 50 caças inimigos em uma única missão sem sofrer dano.', rarity: 8.4 }
+    bronze: { name: t('Primeiro voo'), description: t('Conclua a missão de treinamento na base de Valdera.'), rarity: 61.2 },
+    silver: { name: t('Esquadrão completo'), description: t('Recrute os quatro pilotos da Ala Vermelha antes do capítulo 5.'), rarity: 24.7 },
+    gold: { name: t('Ás dos céus'), description: t('Derrube 50 caças inimigos em uma única missão sem sofrer dano.'), rarity: 8.4 }
   };
 
   // Linhas da tela. type: toggle (liga e desliga), cycle (lista de valores), range (barra com passo).
   // `when` esconde a linha quando não se aplica (cor de destaque só no estilo Xbox).
   // Sons por troféu: do tema (vazio) ou um dos embutidos; um arquivo escolhido no Desktop aparece como Personalizado.
-  const SOUND_OPTIONS = [['', 'Do tema'], ['builtin:Common', 'Comum'], ['builtin:Uncommon', 'Incomum'], ['builtin:Rare', 'Raro'], ['builtin:Ultra-Rare', 'Ultrarraro'], ['builtin:Capstone', 'Fanfarra']];
+  const SOUND_OPTIONS = [['', t('Do tema')], ['builtin:Common', t('Comum')], ['builtin:Uncommon', t('Incomum')], ['builtin:Rare', t('Raro')], ['builtin:Ultra-Rare', t('Ultrarraro')], ['builtin:Capstone', t('Fanfarra')]];
   const getKey = (s, key) => { const [a, b] = key.split('.'); return b ? ((s[a] || {})[b] || '') : s[a]; };
   const optionsOf = (row, s) => {
     const v = getKey(s, row.key);
-    return row.keepCustom && /^bsfile:/.test(v || '') ? [...row.options, [v, 'Personalizado']] : row.options;
+    return row.keepCustom && /^bsfile:/.test(v || '') ? [...row.options, [v, t('Personalizado')]] : row.options;
   };
 
   const ROWS = [
-    { section: 'Aviso na tela' },
-    { key: 'toastEnabled', type: 'toggle', label: 'Avisar ao desbloquear', sub: 'Aparece por cima do jogo sem tirar o controle dele' },
-    { key: 'toastStyle', type: 'cycle', label: 'Estilo', sub: 'Cartão, Xbox, Vidro ou Compacto', options: [['card', 'Cartão'], ['xbox', 'Xbox'], ['glass', 'Vidro'], ['compact', 'Compacto']] },
-    { key: 'toastPosition', type: 'cycle', label: 'Posição', sub: 'Canto da tela onde o aviso aparece', options: [['bottom-right', 'Inferior direita'], ['bottom-center', 'Inferior central'], ['bottom-left', 'Inferior esquerda'], ['top-left', 'Superior esquerda'], ['top-center', 'Superior central'], ['top-right', 'Superior direita']] },
-    { key: 'toastSeconds', type: 'range', label: 'Duração', sub: 'Quanto tempo o aviso fica na tela', min: 3, max: 15, step: 1, fmt: v => `${v} s` },
-    { key: 'toastScale', type: 'range', label: 'Tamanho', sub: 'Do aviso inteiro, texto e troféu juntos', min: 75, max: 150, step: 5, fmt: v => `${v}%` },
-    { key: 'toastAccent', type: 'cycle', label: 'Cor de destaque', sub: 'Círculo do ícone no estilo Xbox', options: ACCENTS, when: s => s.toastStyle === 'xbox' },
-    { section: 'Conteúdo do aviso' },
-    { key: 'toastHeader', type: 'toggle', label: 'Linha de cabeçalho', sub: '"Conquista desbloqueada" acima do nome' },
-    { key: 'toastGameName', type: 'toggle', label: 'Nome do jogo no cabeçalho', sub: 'Fora do estilo Compacto, que não tem espaço', when: s => s.toastHeader !== false },
-    { key: 'toastRarityPos', type: 'cycle', label: 'Raridade', sub: 'Troféu à direita, abaixo do texto ou esconder', options: [['right', 'Troféu à direita'], ['under', 'Abaixo do texto'], ['hidden', 'Esconder']] },
-    { key: 'toastTierColor', type: 'toggle', label: 'Nome na cor do troféu', sub: 'Bronze, prata, ouro ou platina' },
-    { key: 'toastDescription', type: 'toggle', label: 'Descrição', sub: 'Até duas linhas' },
-    { key: 'toastTimeBar', type: 'toggle', label: 'Barra de tempo', sub: 'Linha fina no pé do aviso mostrando quanto falta' },
-    { section: 'Som' },
-    { key: 'toastSound', type: 'toggle', label: 'Tocar som', sub: 'Um som diferente para cada troféu' },
-    { key: 'toastSoundPack', type: 'cycle', label: 'Tema sonoro', sub: 'Usado quando o troféu não tem som próprio', options: [['xbox', 'Estilo Xbox'], ['orbital', 'Orbitals Clássico']], when: s => s.toastSound !== false },
-    { key: 'toastVolume', type: 'range', label: 'Volume', sub: 'Só do aviso, não mexe no volume do jogo', min: 0, max: 100, step: 5, fmt: v => `${v}%`, when: s => s.toastSound !== false },
-    ...TROPHIES.map(([t, n]) => ({ key: `trophySounds.${t}`, type: 'cycle', label: `Som do ${n.toLowerCase() === 'prata' ? 'troféu de prata' : n.toLowerCase() === 'platina' ? 'troféu de platina' : n.toLowerCase()}`, sub: 'Do tema ou um dos sons do Orbitals', options: SOUND_OPTIONS, keepCustom: true, when: s => s.toastSound !== false })),
-    { key: 'toastSecretSound', type: 'cycle', label: 'Som de conquista secreta', sub: 'Toca no lugar do som do troféu quando a conquista era secreta', options: [['', 'Desligado'], ...SOUND_OPTIONS.slice(1)], keepCustom: true, when: s => s.toastSound !== false },
-    { section: 'Controle' },
-    { key: 'toastVibrate', type: 'toggle', label: 'Vibrar ao desbloquear', sub: 'Vibra mais forte e mais longo na platina' },
-    { key: 'toastVibrateStrength', type: 'range', label: 'Força da vibração', sub: 'Do toque leve ao forte', min: 10, max: 100, step: 10, fmt: v => `${v}%`, when: s => s.toastVibrate !== false },
-    { key: 'toastMaxVisible', type: 'range', label: 'Avisos ao mesmo tempo', sub: 'Conquistas em sequência empilham até este número', min: 1, max: 3, step: 1, fmt: v => String(v) },
-    { section: 'Print ao desbloquear' },
-    { key: 'screenshotOnAchievement', type: 'toggle', label: 'Salvar print', sub: 'Vai para Capturas, junto dos prints do jogo' },
-    { key: 'screenshotKind', type: 'cycle', label: 'Tipo de print', sub: 'Só o jogo ou com o aviso na imagem', options: [['toast', 'Com o aviso'], ['clean', 'Limpo']], when: s => !!s.screenshotOnAchievement },
-    { key: 'screenshotTrophies', type: 'cycle', label: 'Troféus que geram print', sub: 'A platina sempre gera', options: [['all', 'Todos'], ['silver', 'Prata para cima'], ['gold', 'Ouro e platina'], ['platinum', 'Só platina']], when: s => !!s.screenshotOnAchievement },
-    { key: 'clipOnAchievement', type: 'toggle', label: 'Clipe dos últimos 30 s', sub: 'Grava em MP4 junto com o print' },
+    { section: t('Aviso na tela') },
+    { key: 'toastEnabled', type: 'toggle', label: t('Avisar ao desbloquear'), sub: t('Aparece por cima do jogo sem tirar o controle dele') },
+    { key: 'toastStyle', type: 'cycle', label: t('Estilo'), sub: t('Cartão, Xbox, Vidro ou Compacto'), options: [['card', t('Cartão')], ['xbox', t('Xbox')], ['glass', t('Vidro')], ['compact', t('Compacto')]] },
+    { key: 'toastPosition', type: 'cycle', label: t('Posição'), sub: t('Canto da tela onde o aviso aparece'), options: [['bottom-right', t('Inferior direita')], ['bottom-center', t('Inferior central')], ['bottom-left', t('Inferior esquerda')], ['top-left', t('Superior esquerda')], ['top-center', t('Superior central')], ['top-right', t('Superior direita')]] },
+    { key: 'toastSeconds', type: 'range', label: t('Duração'), sub: t('Quanto tempo o aviso fica na tela'), min: 3, max: 15, step: 1, fmt: v => `${v} s` },
+    { key: 'toastScale', type: 'range', label: t('Tamanho'), sub: t('Do aviso inteiro, texto e troféu juntos'), min: 75, max: 150, step: 5, fmt: v => `${v}%` },
+    { key: 'toastAccent', type: 'cycle', label: t('Cor de destaque'), sub: t('Círculo do ícone no estilo Xbox'), options: ACCENTS, when: s => s.toastStyle === 'xbox' },
+    { section: t('Conteúdo do aviso') },
+    { key: 'toastHeader', type: 'toggle', label: t('Linha de cabeçalho'), sub: t('"Conquista desbloqueada" acima do nome') },
+    { key: 'toastGameName', type: 'toggle', label: t('Nome do jogo no cabeçalho'), sub: t('Fora do estilo Compacto, que não tem espaço'), when: s => s.toastHeader !== false },
+    { key: 'toastRarityPos', type: 'cycle', label: t('Raridade'), sub: t('Troféu à direita, abaixo do texto ou esconder'), options: [['right', t('Troféu à direita')], ['under', t('Abaixo do texto')], ['hidden', t('Esconder')]] },
+    { key: 'toastTierColor', type: 'toggle', label: t('Nome na cor do troféu'), sub: t('Bronze, prata, ouro ou platina') },
+    { key: 'toastDescription', type: 'toggle', label: t('Descrição'), sub: t('Até duas linhas') },
+    { key: 'toastTimeBar', type: 'toggle', label: t('Barra de tempo'), sub: t('Linha fina no pé do aviso mostrando quanto falta') },
+    { section: t('Som') },
+    { key: 'toastSound', type: 'toggle', label: t('Tocar som'), sub: t('Um som diferente para cada troféu') },
+    { key: 'toastSoundPack', type: 'cycle', label: t('Tema sonoro'), sub: t('Usado quando o troféu não tem som próprio'), options: [['xbox', t('Estilo Xbox')], ['orbital', t('Orbitals Clássico')]], when: s => s.toastSound !== false },
+    { key: 'toastVolume', type: 'range', label: t('Volume'), sub: t('Só do aviso, não mexe no volume do jogo'), min: 0, max: 100, step: 5, fmt: v => `${v}%`, when: s => s.toastSound !== false },
+    ...TROPHIES.map(([tk]) => ({ key: `trophySounds.${tk}`, type: 'cycle', label: { bronze: t('Som do bronze'), silver: t('Som do troféu de prata'), gold: t('Som do ouro'), platinum: t('Som do troféu de platina') }[tk], sub: t('Do tema ou um dos sons do Orbitals'), options: SOUND_OPTIONS, keepCustom: true, when: s => s.toastSound !== false })),
+    { key: 'toastSecretSound', type: 'cycle', label: t('Som de conquista secreta'), sub: t('Toca no lugar do som do troféu quando a conquista era secreta'), options: [['', t('Desligado')], ...SOUND_OPTIONS.slice(1)], keepCustom: true, when: s => s.toastSound !== false },
+    { section: t('Controle') },
+    { key: 'toastVibrate', type: 'toggle', label: t('Vibrar ao desbloquear'), sub: t('Vibra mais forte e mais longo na platina') },
+    { key: 'toastVibrateStrength', type: 'range', label: t('Força da vibração'), sub: t('Do toque leve ao forte'), min: 10, max: 100, step: 10, fmt: v => `${v}%`, when: s => s.toastVibrate !== false },
+    { key: 'toastMaxVisible', type: 'range', label: t('Avisos ao mesmo tempo'), sub: t('Conquistas em sequência empilham até este número'), min: 1, max: 3, step: 1, fmt: v => String(v) },
+    { section: t('Print ao desbloquear') },
+    { key: 'screenshotOnAchievement', type: 'toggle', label: t('Salvar print'), sub: t('Vai para Capturas, junto dos prints do jogo') },
+    { key: 'screenshotKind', type: 'cycle', label: t('Tipo de print'), sub: t('Só o jogo ou com o aviso na imagem'), options: [['toast', t('Com o aviso')], ['clean', t('Limpo')]], when: s => !!s.screenshotOnAchievement },
+    { key: 'screenshotTrophies', type: 'cycle', label: t('Troféus que geram print'), sub: t('A platina sempre gera'), options: [['all', t('Todos')], ['silver', t('Prata para cima')], ['gold', t('Ouro e platina')], ['platinum', t('Só platina')]], when: s => !!s.screenshotOnAchievement },
+    { key: 'clipOnAchievement', type: 'toggle', label: t('Clipe dos últimos 30 s'), sub: t('Grava em MP4 junto com o print') },
     // [FORK] Amigos da Steam (docs/AMIGOS-STEAM-PLAN.md, fatia B). Os favoritos entram depois, vindos da lista de amigos.
-    { section: 'Amigos' },
-    { key: 'friendsOnline', type: 'toggle', label: 'Quando um amigo fica online', sub: 'Avatar e nome por cima do jogo, com o ícone da Steam' },
-    { key: 'friendsPlaying', type: 'toggle', label: 'Quando um amigo começa a jogar', sub: 'Com a capa do jogo ao lado' },
-    { key: 'friendsFavoritesOnly', type: 'toggle', label: 'Avisar só de favoritos', sub: 'Marque os favoritos na lista logo abaixo' }
+    { section: t('Amigos') },
+    { key: 'friendsOnline', type: 'toggle', label: t('Quando um amigo fica online'), sub: t('Avatar e nome por cima do jogo, com o ícone da Steam') },
+    { key: 'friendsPlaying', type: 'toggle', label: t('Quando um amigo começa a jogar'), sub: t('Com a capa do jogo ao lado') },
+    { key: 'friendsFavoritesOnly', type: 'toggle', label: t('Avisar só de favoritos'), sub: t('Marque os favoritos na lista logo abaixo') }
   ];
-  const ESTADO = { jogando: 'Jogando', online: 'Online', ocupado: 'Ocupado', ausente: 'Ausente', offline: 'Offline' };
+  const ESTADO = { jogando: t('Jogando'), online: t('Online'), ocupado: t('Ocupado'), ausente: t('Ausente'), offline: t('Offline') };
   // Uma linha por amigo, visível só com "Avisar só de favoritos" ligado.
   function favoriteRows(friends) {
     const list = (friends || []).filter(fr => fr && fr.steamid);
     if (!list.length) return [];
-    return [{ section: 'Favoritos', when: s => !!s.friendsFavoritesOnly }, ...list.map(fr => ({
+    return [{ section: t('Favoritos'), when: s => !!s.friendsFavoritesOnly }, ...list.map(fr => ({
       key: 'fav:' + fr.steamid, saveKey: 'friendsFavorites', steamid: String(fr.steamid), type: 'fav',
-      label: fr.nome || 'Amigo da Steam',
-      sub: fr.estado === 'jogando' && fr.jogo && fr.jogo.nome ? 'Jogando ' + fr.jogo.nome : (ESTADO[fr.estado] || 'Offline'),
+      label: fr.nome || t('Amigo da Steam'),
+      sub: fr.estado === 'jogando' && fr.jogo && fr.jogo.nome ? t('Jogando {jogo}', { jogo: fr.jogo.nome }) : (ESTADO[fr.estado] || t('Offline')),
       when: s => !!s.friendsFavoritesOnly
     }))];
   }
@@ -87,8 +88,8 @@
   }
   function labelOf(row, s) {
     const v = valueOf(row, s);
-    if (row.type === 'fav') return v ? 'Favorito' : 'Não favorito';
-    if (row.type === 'toggle') return v ? 'Ligado' : 'Desligado';
+    if (row.type === 'fav') return v ? t('Favorito') : t('Não favorito');
+    if (row.type === 'toggle') return v ? t('Ligado') : t('Desligado');
     if (row.type === 'range') return row.fmt(v);
     const opts = optionsOf(row, s);
     const opt = opts.find(o => o[0] === (v || '')) || opts[0];
@@ -127,7 +128,7 @@
       pending = {};
       if (!Object.keys(patch).length) return;
       Promise.resolve(api().achievementsSaveSettings(patch)).catch(e => {
-        status = 'Não foi possível salvar: ' + ((e && e.message) || 'erro');
+        status = t('Não foi possível salvar: {erro}', { erro: (e && e.message) || t('erro') });
         paintStatus();
       });
     }
@@ -266,8 +267,8 @@
         return true;
       }
       if (a === 'lb' || a === 'rb') {
-        const t = TROPHIES.findIndex(x => x[0] === trophy);
-        trophy = TROPHIES[(t + (a === 'rb' ? 1 : -1) + TROPHIES.length) % TROPHIES.length][0];
+        const ti = TROPHIES.findIndex(x => x[0] === trophy);
+        trophy = TROPHIES[(ti + (a === 'rb' ? 1 : -1) + TROPHIES.length) % TROPHIES.length][0];
         paintPreview();
         return true;
       }
@@ -280,7 +281,7 @@
       Promise.resolve(api().achievementsPreview(trophy, settings)).then(() => {
         status = `Aviso de ${TROPHIES.find(x => x[0] === trophy)[1].toLowerCase()} enviado para a tela.`;
         paintStatus();
-      }).catch(e => { status = 'Não foi possível testar: ' + ((e && e.message) || 'erro'); paintStatus(); });
+      }).catch(e => { status = t('Não foi possível testar: {erro}', { erro: (e && e.message) || t('erro') }); paintStatus(); });
     }
     function close() {
       flushSave();
@@ -292,26 +293,26 @@
     const hint = (g, label) => `<span class="fkan-hint">${g}<span>${esc(label)}</span></span>`;
     back = root.FORK_MODAL.open({
       className: 'fkan-backdrop',
-      ariaLabel: 'Notificações de conquista',
+      ariaLabel: t('Notificações de conquista'),
       html: `<div class="fkan-shell">
         <header class="fkan-head">
-          <div><div class="fkan-crumb">Configurações · Conquistas</div><h1 class="fkan-title">Notificações de conquista</h1></div>
-          <button type="button" class="fkan-test" data-an-test>${glyph('y')}${ICON_PLAY}<span>Testar no jogo</span></button>
+          <div><div class="fkan-crumb">${esc(t('Configurações · Conquistas'))}</div><h1 class="fkan-title">${esc(t('Notificações de conquista'))}</h1></div>
+          <button type="button" class="fkan-test" data-an-test>${glyph('y')}${ICON_PLAY}<span>${esc(t('Testar no jogo'))}</span></button>
         </header>
         <main class="fkan-body">
-          <div class="fkan-list" data-an-list role="menu"><div class="fkan-loading">Carregando…</div></div>
+          <div class="fkan-list" data-an-list role="menu"><div class="fkan-loading">${esc(t('Carregando…'))}</div></div>
           <aside class="fkan-prev">
-            <div class="fkan-prev-head"><h2>Prévia</h2>
+            <div class="fkan-prev-head"><h2>${esc(t('Prévia'))}</h2>
               <div class="fkan-chips">${glyph('lb')}${TROPHIES.map(([k, n]) => `<span class="fkan-chip" data-an-chip="${k}">${n}</span>`).join('')}${glyph('rb')}</div>
             </div>
-            <div class="fkan-frame" data-an-frame><div class="fkan-scene"></div><iframe class="fkan-mini-toast" data-an-mini title="Posição do aviso" tabindex="-1" inert></iframe></div>
-            <div class="fkan-lbl">Aviso</div>
-            <div class="fkan-bigbox" data-an-bigbox><iframe class="fkan-big-toast" data-an-big title="Prévia do aviso de conquista" tabindex="-1" inert></iframe></div>
+            <div class="fkan-frame" data-an-frame><div class="fkan-scene"></div><iframe class="fkan-mini-toast" data-an-mini title="${esc(t('Posição do aviso'))}" tabindex="-1" inert></iframe></div>
+            <div class="fkan-lbl">${esc(t('Aviso'))}</div>
+            <div class="fkan-bigbox" data-an-bigbox><iframe class="fkan-big-toast" data-an-big title="${esc(t('Prévia do aviso de conquista'))}" tabindex="-1" inert></iframe></div>
             <p class="fkan-status" data-an-status role="status" hidden></p>
           </aside>
         </main>
         <footer class="fkan-foot">
-          ${hint('<span class="fkan-key">← →</span>', 'Mudar valor')}${hint(glyph('a'), 'Alterar')}${hint(glyph('y'), 'Testar no jogo')}${hint(glyph('lb') + glyph('rb'), 'Troféu da prévia')}${hint(glyph('b'), 'Voltar')}
+          ${hint('<span class="fkan-key">← →</span>', t('Mudar valor'))}${hint(glyph('a'), t('Alterar'))}${hint(glyph('y'), t('Testar no jogo'))}${hint(glyph('lb') + glyph('rb'), t('Troféu da prévia'))}${hint(glyph('b'), t('Voltar'))}
         </footer>
       </div>`,
       onAction: act,
@@ -330,7 +331,7 @@
     }).catch(e => {
       settings = null;
       const list = back && back.querySelector('[data-an-list]');
-      if (list) list.innerHTML = `<div class="fkan-loading">Não foi possível carregar as configurações: ${esc((e && e.message) || 'erro')}</div>`;
+      if (list) list.innerHTML = `<div class="fkan-loading">${esc(t('Não foi possível carregar as configurações: {erro}', { erro: (e && e.message) || t('erro') }))}</div>`;
     });
     return back;
   }

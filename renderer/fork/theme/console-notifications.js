@@ -6,13 +6,15 @@
   const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && p[x] != null ? p[x] : m)); // [FORK] idioma: util/i18n.js
+  const loc = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
   const notif = () => root.FORK_NOTIFICATIONS || null;
   const calIcon = () => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS.calendar) || '';
 
   const FILTERS = [
-    { id: 'all', label: 'Todas' },
-    { id: 'games', label: 'Jogos' },
-    { id: 'system', label: 'Sistema' }
+    { id: 'all', label: t('Todas') },
+    { id: 'games', label: t('Jogos') },
+    { id: 'system', label: t('Sistema') }
   ];
 
   const MINI_ICONS = {
@@ -28,10 +30,10 @@
     if (s <= 0) return '';
     try {
       const d = new Date(s);
-      const day = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-      const t1 = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const day = d.toLocaleDateString(loc(), { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const t1 = d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
       const e = Number(endMs) || 0;
-      const t2 = e > s ? new Date(e).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+      const t2 = e > s ? new Date(e).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }) : '';
       return t2 && t2 !== t1 ? `${day} · ${t1}–${t2}` : `${day} · ${t1}`;
     } catch { return ''; }
   }
@@ -87,27 +89,27 @@
     currentItems = data.items || [];
     if (n) n.updateBadges(data);
 
-    const pills = FILTERS.map(fl => `<button type="button" class="fkc-tab ${activeFilter === fl.id ? 'sel' : ''}" data-cfilter="${fl.id}" data-fx data-fx-group="notif-filters" data-fx-id="nf-${fl.id}" data-fx-hints="ok:Filtrar;ltrt:Trocar filtro">${esc(fl.label)}</button>`).join('');
+    const pills = FILTERS.map(fl => `<button type="button" class="fkc-tab ${activeFilter === fl.id ? 'sel' : ''}" data-cfilter="${fl.id}" data-fx data-fx-group="notif-filters" data-fx-id="nf-${fl.id}" data-fx-hints="ok:${t('Filtrar')};ltrt:${t('Trocar filtro')}">${esc(fl.label)}</button>`).join('');
     const listHtml = currentItems.length
       ? currentItems.map(it => `
-          <button type="button" class="fkc-notif-card ${it.read ? '' : 'unread'}" data-cnid="${esc(it.id)}" data-fx data-fx-group="notif-list" data-fx-id="nc-${esc(it.id)}" data-fx-hints="ok:Abrir;x:Dispensar;y:Marcar lidas;back:Fechar">
+          <button type="button" class="fkc-notif-card ${it.read ? '' : 'unread'}" data-cnid="${esc(it.id)}" data-fx data-fx-group="notif-list" data-fx-id="nc-${esc(it.id)}" data-fx-hints="ok:${t('Abrir')};x:${t('Dispensar')};y:${t('Marcar lidas')};back:${t('Fechar')}">
             <span class="fkc-notif-ico">${it.thumb ? `<img class="fkc-notif-thumb" src="${esc(it.thumb)}" alt="" loading="lazy">` : ''}${(n && n.ICONS && (n.ICONS[it.icon] || n.ICONS[it.category])) || ''}</span>
             <span class="fkc-notif-copy">
-              <span class="fkc-notif-title"><strong>${esc(it.title)}</strong>${it.read ? '' : '<span class="fkc-notif-dot" aria-label="Não lida"></span>'}</span>
+              <span class="fkc-notif-title"><strong>${esc(it.title)}</strong>${it.read ? '' : `<span class="fkc-notif-dot" aria-label="${t('Não lida')}"></span>`}</span>
               ${renderBodyHtml(it)}
               <small>${calIcon()}${esc(n ? n.relativeTime(it.createdAt) : '')}</small>
             </span>
           </button>
         `).join('')
-      : emptyUi({ icon: 'bell', title: 'Tudo em dia', text: 'Nenhuma notificação por aqui.', compact: true }, '<p class="fkc-notif-empty">Nenhuma notificação por aqui.</p>');
+      : emptyUi({ icon: 'bell', title: t('Tudo em dia'), text: t('Nenhuma notificação por aqui.'), compact: true }, `<p class="fkc-notif-empty">${t('Nenhuma notificação por aqui.')}</p>`);
 
     drawerEl.innerHTML = `
       <div class="fkc-notif-backdrop" data-close-notif></div>
-      <aside class="fkc-notif-panel" role="dialog" aria-label="Notificações">
+      <aside class="fkc-notif-panel" role="dialog" aria-label="${t('Notificações')}">
         <header class="fkc-notif-head">
-          <h2>Notificações</h2>
-          <button type="button" class="fkc-btn fkc-notif-dnd ${data.dnd ? 'sel' : ''}" data-cdnd data-fx data-fx-group="notif-head" data-fx-id="n-dnd" data-fx-hints="ok:Alternar Não perturbe">
-            ${data.dnd ? 'Não perturbe: Ativo' : 'Não perturbe'}
+          <h2>${t('Notificações')}</h2>
+          <button type="button" class="fkc-btn fkc-notif-dnd ${data.dnd ? 'sel' : ''}" data-cdnd data-fx data-fx-group="notif-head" data-fx-id="n-dnd" data-fx-hints="ok:${t('Alternar Não perturbe')}">
+            ${data.dnd ? t('Não perturbe: Ativo') : t('Não perturbe')}
           </button>
         </header>
         <div class="fkc-notif-filters">
@@ -180,7 +182,7 @@
     if (!drawerEl || !drawerEl.isConnected) {
       drawerEl = document.createElement('div');
       drawerEl.className = 'fkc-notif-layer';
-      drawerEl.setAttribute('data-fx-hints', 'back:Fechar;ltrt:Filtro');
+      drawerEl.setAttribute('data-fx-hints', `back:${t('Fechar')};ltrt:${t('Filtro')}`);
       drawerEl.hidden = true;
       shell.appendChild(drawerEl);
     }
@@ -231,7 +233,7 @@
       if (capUrl) thumbs.push(capUrl);
     }
     const plat = String(d.platformLabel || '').trim();
-    const eyebrow = plat ? `Sessão encerrada · ${plat}` : 'Sessão encerrada';
+    const eyebrow = plat ? t('Sessão encerrada · {plat}', { plat }) : t('Sessão encerrada');
     const platLogoSrc = (d.platformId && root.FORK_CONSOLE && typeof root.FORK_CONSOLE.platLogo === 'function')
       ? root.FORK_CONSOLE.platLogo(d.platformId, { source: d.platformId })
       : '';
@@ -241,41 +243,41 @@
     const achPct = achTotal > 0 ? Math.max(0, Math.min(100, Math.round((achEarned / achTotal) * 100))) : 0;
     const achSess = d.achUnlockedSession != null ? Number(d.achUnlockedSession) : null;
     const achMainVal = achSess != null
-      ? (achSess > 0 ? `+${achSess} ${achSess === 1 ? 'nova' : 'novas'}` : (achTotal > 0 ? `${achEarned}/${achTotal}` : '0'))
+      ? (achSess > 0 ? t({ one: '+{n} nova', other: '+{n} novas' }, { n: achSess }) : (achTotal > 0 ? `${achEarned}/${achTotal}` : '0'))
       : (d.achievementsText || '—');
     const achSubHtml = achTotal > 0
       ? `<div class="fkc-session-prog">
            <div class="fkc-session-bar${achPct === 100 ? ' is-plat' : ''}"><span style="width:${achPct}%"></span></div>
            <span class="fkc-session-stat-sub">${achEarned}/${achTotal} · ${achPct}%</span>
          </div>`
-      : `<span class="fkc-session-stat-sub">${achSess === 0 ? 'Nenhuma nova nesta sessão' : 'Sem conquistas rastreadas'}</span>`;
+      : `<span class="fkc-session-stat-sub">${achSess === 0 ? t('Nenhuma nova nesta sessão') : t('Sem conquistas rastreadas')}</span>`;
 
     const sessionsCount = Number(d.sessionNumber || d.sessionsCount) || 0;
     const whenText = fmtSessionStamp(d.startedAt, d.endedAt);
     const capCount = Number(d.capturesCount || 0);
     const capsGalleryHtml = thumbs.length
-      ? `<div class="fkc-session-cap-strip">${thumbs.map((u, idx) => `<div class="fkc-session-cap-thumb"><img src="${esc(u)}" alt="Captura ${idx + 1}" loading="lazy"></div>`).join('')}</div>`
-      : `<span class="fkc-session-stat-sub">${capCount > 0 ? `${capCount} registrada${capCount > 1 ? 's' : ''}` : 'Nenhuma nesta sessão'}</span>`;
+      ? `<div class="fkc-session-cap-strip">${thumbs.map((u, idx) => `<div class="fkc-session-cap-thumb"><img src="${esc(u)}" alt="${t('Captura {n}', { n: idx + 1 })}" loading="lazy"></div>`).join('')}</div>`
+      : `<span class="fkc-session-stat-sub">${capCount > 0 ? t({ one: '{n} registrada', other: '{n} registradas' }, { n: capCount }) : t('Nenhuma nesta sessão')}</span>`;
 
     sessionEl.innerHTML = `
       <div class="fkc-session-backdrop" data-session-close></div>
-      <section class="fkc-session-dialog" role="dialog" aria-modal="true" aria-label="Resumo da sessão">
+      <section class="fkc-session-dialog" role="dialog" aria-modal="true" aria-label="${t('Resumo da sessão')}">
         <header class="fkc-session-hero">
           ${heroUrl ? `<div class="fkc-session-hero-bg" style="background-image:url('${esc(heroUrl)}')" aria-hidden="true"></div>` : ''}
           <div class="fkc-session-head">
-            <div class="fkc-session-poster">${posterUrl ? `<img src="${esc(posterUrl)}" alt="${esc(d.title || 'Jogo')}">` : MINI_ICONS.game}</div>
+            <div class="fkc-session-poster">${posterUrl ? `<img src="${esc(posterUrl)}" alt="${esc(d.title || t('Jogo'))}">` : MINI_ICONS.game}</div>
             <div class="fkc-session-meta">
               <div class="fkc-session-kicker">
                 ${platLogoSrc ? `<img class="fkc-plat-inline" src="${esc(platLogoSrc)}" alt="">` : ''}
                 <span class="fkc-session-eyebrow">${esc(eyebrow)}</span>
               </div>
-              <h2 class="fkc-session-title">${esc(d.title || 'Jogo')}</h2>
+              <h2 class="fkc-session-title">${esc(d.title || t('Jogo'))}</h2>
               <div class="fkc-session-chips">
-                ${sessionsCount > 0 ? `<span class="fkc-session-chip">${MINI_ICONS.clock}<span>Sessão #${sessionsCount}</span></span>` : ''}
+                ${sessionsCount > 0 ? `<span class="fkc-session-chip">${MINI_ICONS.clock}<span>${t('Sessão #{n}', { n: sessionsCount })}</span></span>` : ''}
                 ${whenText ? `<span class="fkc-session-chip">${calIcon() || MINI_ICONS.clock}<span>${esc(whenText)}</span></span>` : ''}
-                ${d.deviceName ? `<span class="fkc-session-chip fkc-session-device"><span>Jogado em ${esc(d.deviceName)}</span></span>` : ''}
+                ${d.deviceName ? `<span class="fkc-session-chip fkc-session-device"><span>${t('Jogado em {dispositivo}', { dispositivo: esc(d.deviceName) })}</span></span>` : ''}
                 ${d.cloudSync && d.cloudSync.label ? `<span class="fkc-session-chip" style="${d.cloudSync.status === 'synced' ? 'border-color:rgba(52,211,153,0.45);color:#a7f3d0' : ''}"><span>${esc(d.cloudSync.label)}</span></span>` : ''}
-                ${d.saveSynced ? `<span class="fkc-session-save">${MINI_ICONS.save}<span>Save sincronizado</span></span>` : ''}
+                ${d.saveSynced ? `<span class="fkc-session-save">${MINI_ICONS.save}<span>${t('Save sincronizado')}</span></span>` : ''}
               </div>
             </div>
           </div>
@@ -283,25 +285,25 @@
         <div class="fkc-session-body">
           <div class="fkc-session-stats">
             <div class="fkc-session-stat">
-              <span class="fkc-session-stat-lbl">${MINI_ICONS.clock}<span>Tempo jogado</span></span>
+              <span class="fkc-session-stat-lbl">${MINI_ICONS.clock}<span>${t('Tempo jogado')}</span></span>
               <strong class="fkc-session-stat-val">${esc(d.durationText || '0m')}</strong>
-              <span class="fkc-session-stat-sub">${d.totalPlaytimeText ? `Total acumulado · ${esc(d.totalPlaytimeText)}` : 'Duração desta jogatina'}</span>
+              <span class="fkc-session-stat-sub">${d.totalPlaytimeText ? t('Total acumulado · {total}', { total: esc(d.totalPlaytimeText) }) : t('Duração desta jogatina')}</span>
             </div>
             <div class="fkc-session-stat">
-              <span class="fkc-session-stat-lbl">${MINI_ICONS.trophy}<span>Conquistas</span></span>
+              <span class="fkc-session-stat-lbl">${MINI_ICONS.trophy}<span>${t('Conquistas')}</span></span>
               <strong class="fkc-session-stat-val${achPct === 100 && achTotal > 0 ? ' is-plat' : ''}">${esc(achMainVal)}</strong>
               ${achSubHtml}
             </div>
             <div class="fkc-session-stat">
-              <span class="fkc-session-stat-lbl">${MINI_ICONS.camera}<span>Capturas</span></span>
+              <span class="fkc-session-stat-lbl">${MINI_ICONS.camera}<span>${t('Capturas')}</span></span>
               <strong class="fkc-session-stat-val">${esc(d.capturesText || '0')}</strong>
               ${capsGalleryHtml}
             </div>
           </div>
           <footer class="fkc-session-actions">
-            ${capCount > 0 ? '<button type="button" class="fkc-btn" data-session-caps data-fx data-fx-group="session-actions" data-fx-id="sess-caps" data-fx-hints="ok:Ver capturas;back:Fechar">Ver capturas</button>' : ''}
-            ${d.gameId && !d.hideOpenGame ? '<button type="button" class="fkc-btn" data-session-game data-fx data-fx-group="session-actions" data-fx-id="sess-game" data-fx-hints="ok:Ver jogo;back:Fechar">Ver jogo</button>' : ''}
-            <button type="button" class="fkc-btn fkc-session-primary" data-session-ok data-fx data-fx-default data-fx-group="session-actions" data-fx-id="sess-ok" data-fx-hints="ok:Continuar;back:Fechar">Continuar</button>
+            ${capCount > 0 ? `<button type="button" class="fkc-btn" data-session-caps data-fx data-fx-group="session-actions" data-fx-id="sess-caps" data-fx-hints="ok:${t('Ver capturas')};back:${t('Fechar')}">${t('Ver capturas')}</button>` : ''}
+            ${d.gameId && !d.hideOpenGame ? `<button type="button" class="fkc-btn" data-session-game data-fx data-fx-group="session-actions" data-fx-id="sess-game" data-fx-hints="ok:${t('Ver jogo')};back:${t('Fechar')}">${t('Ver jogo')}</button>` : ''}
+            <button type="button" class="fkc-btn fkc-session-primary" data-session-ok data-fx data-fx-default data-fx-group="session-actions" data-fx-id="sess-ok" data-fx-hints="ok:${t('Continuar')};back:${t('Fechar')}">${t('Continuar')}</button>
           </footer>
         </div>
       </section>
@@ -348,7 +350,7 @@
     if (!sessionEl || !sessionEl.isConnected) {
       sessionEl = document.createElement('div');
       sessionEl.className = 'fkc-session-layer';
-      sessionEl.setAttribute('data-fx-hints', 'back:Fechar');
+      sessionEl.setAttribute('data-fx-hints', `back:${t('Fechar')}`);
       sessionEl.hidden = true;
       shell.appendChild(sessionEl);
     }

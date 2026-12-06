@@ -3,6 +3,7 @@
 // o tema Console está ativo. Não registra keydown nem lê navigator.getGamepads: o manager traduz
 // teclado e controle em ações e chama FORK_CONSOLE.handle(act).
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
   const ICONS = {
     home: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
     library: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/></svg>',
@@ -80,19 +81,19 @@
   }
 
   const SECTIONS = [
-    { id: 'home', label: 'Início', mod: 'home', icon: ICONS.home },
-    { id: 'library', label: 'Biblioteca', mod: 'platforms', icon: ICONS.library },
-    { id: 'news', label: 'Notícias', mod: 'news', icon: ICONS.news },
-    { id: 'store', label: 'Loja', mod: 'store', icon: ICONS.store }
+    { id: 'home', label: t('Início'), mod: 'home', icon: ICONS.home },
+    { id: 'library', label: t('Biblioteca'), mod: 'platforms', icon: ICONS.library },
+    { id: 'news', label: t('Notícias'), mod: 'news', icon: ICONS.news },
+    { id: 'store', label: t('Loja'), mod: 'store', icon: ICONS.store }
   ];
   // LB/RB percorre estas cinco paradas em ciclo; o Perfil é a quinta, no avatar da ponta direita.
   const STOPS = ['home', 'library', 'news', 'store', 'profile'];
   const PROFILE_TABS = [
-    { id: 'overview', label: 'Perfil', mod: null, icon: ICONS.user },
-    { id: 'achievements', label: 'Conquistas', mod: 'achievements', icon: ICONS.trophy },
-    { id: 'captures', label: 'Capturas', mod: 'captures', icon: ICONS.camera },
-    { id: 'activity', label: 'Atividade', mod: 'activity', icon: ICONS.activity },
-    { id: 'saves', label: 'Cofre de saves', mod: null, icon: ICONS.save }
+    { id: 'overview', label: t('Perfil'), mod: null, icon: ICONS.user },
+    { id: 'achievements', label: t('Conquistas'), mod: 'achievements', icon: ICONS.trophy },
+    { id: 'captures', label: t('Capturas'), mod: 'captures', icon: ICONS.camera },
+    { id: 'activity', label: t('Atividade'), mod: 'activity', icon: ICONS.activity },
+    { id: 'saves', label: t('Cofre de saves'), mod: null, icon: ICONS.save }
   ];
   const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', left: '←', right: '→', up: '↑', down: '↓', ud: '↕', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View', rs: 'RS' };
   const KEY_LABEL = { ok: 'Enter', back: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: 'Z', rt: 'C', view: 'V', menu: 'M', rs: 'R', home: 'Alt+G', left: '←', right: '→', up: '↑', down: '↓', ud: '↑↓' };
@@ -124,7 +125,7 @@
   const SHAPE = {
     view: '<span class="fkc-g fkc-g-ico" aria-label="View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="11" height="11" rx="2.5"/><rect x="9" y="9" width="11" height="11" rx="2.5"/></svg></span>',
     menu: '<span class="fkc-g fkc-g-ico" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 8h12M6 12h12M6 16h12"/></svg></span>',
-    home: '<span class="fkc-g fkc-g-ico fkc-g-home" aria-label="Guia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/></svg></span>'
+    home: '<span class="fkc-g fkc-g-ico fkc-g-home" aria-label="' + t('Guia') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/></svg></span>'
   };
   const keycap = (btn, txt) => `<span class="fkc-g fkc-g-key" data-fkc-glyph="${btn}">${txt}</span>`;
   const glyph = btn => {
@@ -323,32 +324,32 @@
   root.FORK_ACCOUNTS_OPEN = openAccounts;
 
   function tabsHtml() {
-    return `<nav class="fkc-tabs" aria-label="Perfil" hidden>${glyph('lt')}${PROFILE_TABS.map(t => `<button type="button" class="fkc-tab" data-tab="${t.id}" data-fx data-fx-group="bar" data-fx-id="tab-${t.id}" data-fx-hints="ok:Abrir;ltrt:Trocar de aba;lbrb:Trocar de seção;back:Início">${t.icon}<span>${t.label}</span></button>`).join('')}${glyph('rt')}</nav>`;
+    return `<nav class="fkc-tabs" aria-label="${t('Perfil')}" hidden>${glyph('lt')}${PROFILE_TABS.map(pt => `<button type="button" class="fkc-tab" data-tab="${pt.id}" data-fx data-fx-group="bar" data-fx-id="tab-${pt.id}" data-fx-hints="ok:${t('Abrir')};ltrt:${t('Trocar de aba')};lbrb:${t('Trocar de seção')};back:${t('Início')}">${pt.icon}<span>${pt.label}</span></button>`).join('')}${glyph('rt')}</nav>`;
   }
 
   function barHtml() {
-    const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:Abrir;lbrb:Trocar de seção">${s.icon}<span>${s.label}</span></button>`).join('');
+    const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:${t('Abrir')};lbrb:${t('Trocar de seção')}">${s.icon}<span>${s.label}</span></button>`).join('');
     return `
       <header class="fkc-bar">
         <div class="fkc-bar-left">
-          <nav class="fkc-secs" aria-label="Seções">${secs}</nav>
+          <nav class="fkc-secs" aria-label="${t('Seções')}">${secs}</nav>
           ${tabsHtml()}
         </div>
         <div class="fkc-tools">
-          <button type="button" class="fkc-ico" data-tool="music" data-fk-music-btn title="Música" aria-label="Música" data-fx data-fx-group="bar" data-fx-id="tool-music" data-fx-hints="ok:Abrir Música">${ICON.music}</button>
-          <button type="button" class="fkc-ico fkc-friends-btn" data-tool="friends" title="Amigos" aria-label="Amigos" data-fx data-fx-group="bar" data-fx-id="tool-friends" data-fx-hints="ok:Ver amigos">${ICON.users}<span class="fkc-friends-count" data-fk-friends-count hidden></span></button>
-          <button type="button" class="fkc-ico" data-tool="notif" title="Notificações" aria-label="Notificações" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:Abrir Notificações">${ICON.bell}<span class="fkc-notif-badge" data-fk-notif-badge hidden>0</span></button>
-          <button type="button" class="fkc-ico" data-tool="settings" title="Configurações" aria-label="Configurações" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:Abrir Configurações">${ICON.gear}</button>
+          <button type="button" class="fkc-ico" data-tool="music" data-fk-music-btn title="${t('Música')}" aria-label="${t('Música')}" data-fx data-fx-group="bar" data-fx-id="tool-music" data-fx-hints="ok:${t('Abrir Música')}">${ICON.music}</button>
+          <button type="button" class="fkc-ico fkc-friends-btn" data-tool="friends" title="${t('Amigos')}" aria-label="${t('Amigos')}" data-fx data-fx-group="bar" data-fx-id="tool-friends" data-fx-hints="ok:${t('Ver amigos')}">${ICON.users}<span class="fkc-friends-count" data-fk-friends-count hidden></span></button>
+          <button type="button" class="fkc-ico" data-tool="notif" title="${t('Notificações')}" aria-label="${t('Notificações')}" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:${t('Abrir Notificações')}">${ICON.bell}<span class="fkc-notif-badge" data-fk-notif-badge hidden>0</span></button>
+          <button type="button" class="fkc-ico" data-tool="settings" title="${t('Configurações')}" aria-label="${t('Configurações')}" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:${t('Abrir Configurações')}">${ICON.gear}</button>
           <span class="fkc-batt" hidden></span>
           <span class="fkc-clock fk-clock"></span>
-          <button type="button" class="fkc-avatar" data-sec="profile" aria-label="Perfil" data-fx data-fx-group="bar" data-fx-id="sec-profile" data-fx-hints="ok:Abrir perfil;lbrb:Trocar de seção">${ICON.user}</button>
+          <button type="button" class="fkc-avatar" data-sec="profile" aria-label="${t('Perfil')}" data-fx data-fx-group="bar" data-fx-id="sec-profile" data-fx-hints="ok:${t('Abrir perfil')};lbrb:${t('Trocar de seção')}">${ICON.user}</button>
         </div>
       </header>`;
   }
 
   function tick() {
     const c = $('.fkc-clock');
-    if (c) c.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (c) c.textContent = new Date().toLocaleTimeString(root.FORK_I18N && root.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' });
   }
 
   function paintSelection() {
@@ -367,19 +368,19 @@
     const hints = (c && c.hints ? c.hints.slice() : []);
     const add = (btn, label) => { if (!hints.some(h => h.btn === btn)) hints.push({ btn, label }); };
     if (layerOpen()) {
-      add('home', 'Guia');
+      add('home', t('Guia'));
     } else {
       if (section === 'library' && lib()) libDeep = lib().isDeep();
       if (zone === 'content') {
-        const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || 'Plataformas') : 'Ir para a barra';
-        add('ok', 'Selecionar');
+        const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || t('Plataformas')) : t('Ir para a barra');
+        add('ok', t('Selecionar'));
         add('back', backWord);
-      } else if (section !== 'home' || zone !== 'bar') add('back', 'Início');
-      add('lbrb', 'Seções');
-      if (section === 'profile' || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', 'Aba');
-      add('view', 'Perfil');
-      add('y', 'Buscar');
-      add('home', 'Guia');
+      } else if (section !== 'home' || zone !== 'bar') add('back', t('Início'));
+      add('lbrb', t('Seções'));
+      if (section === 'profile' || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', t('Aba'));
+      add('view', t('Perfil'));
+      add('y', t('Buscar'));
+      add('home', t('Guia'));
     }
     let sig = inputMode + '|' + padStyle + '|';
     for (let i = 0; i < hints.length; i++) sig += hints[i].btn + ':' + hints[i].label + ';';
@@ -515,12 +516,12 @@
     if (saves()) saves().unmount();
     if (section === 'profile' && tab === 'saves') {
       if (mod) mod.unmount();
-      host.innerHTML = `<div class="fkc-panel"><p class="fkc-lead">O Cofre de saves guarda e restaura os saves dos seus jogos.</p>
-        <button type="button" class="fkc-btn" data-open-saves data-fx data-fx-group="content" data-fx-id="open-saves" data-fx-hints="ok:Abrir o Cofre">Abrir o Cofre de saves</button></div>`;
+      host.innerHTML = `<div class="fkc-panel"><p class="fkc-lead">${t('O Cofre de saves guarda e restaura os saves dos seus jogos.')}</p>
+        <button type="button" class="fkc-btn" data-open-saves data-fx data-fx-group="content" data-fx-id="open-saves" data-fx-hints="ok:${t('Abrir o Cofre')}">${t('Abrir o Cofre de saves')}</button></div>`;
       host.querySelector('[data-open-saves]').addEventListener('click', () => { if (root.FORK_HUB) root.FORK_HUB.openTool('saves'); });
       return;
     }
-    if (!mod) { host.innerHTML = '<p class="fkc-lead">Esta tela não carregou. Feche e abra o app de novo.</p>'; log('[fork:console] FORK_LAYOUT_PLATFORM_HUB ausente'); return; }
+    if (!mod) { host.innerHTML = '<p class="fkc-lead">' + t('Esta tela não carregou. Feche e abra o app de novo.') + '</p>'; log('[fork:console] FORK_LAYOUT_PLATFORM_HUB ausente'); return; }
     const target = section === 'profile' ? PROFILE_TABS.find(t => t.id === tab).mod : SECTIONS.find(s => s.id === section).mod;
     mod.mount(host, ctx);
     mod.setMod(target);
@@ -772,7 +773,7 @@
     rootEl = el;
     ctx = wrapCtx(context);
     el.classList.add('fkc-root');
-    el.innerHTML = `<div class="fkc"><div class="fkc-backdrop" aria-hidden="true"><div class="fkh-bg-layer"></div><div class="fkh-bg-layer"></div></div>${barHtml()}<main class="fkc-content"><div class="fkc-host"></div></main><footer class="fkc-foot" aria-label="Comandos"></footer></div>`;
+    el.innerHTML = `<div class="fkc"><div class="fkc-backdrop" aria-hidden="true"><div class="fkh-bg-layer"></div><div class="fkh-bg-layer"></div></div>${barHtml()}<main class="fkc-content"><div class="fkc-host"></div></main><footer class="fkc-foot" aria-label="${t('Comandos')}"></footer></div>`;
     if (root.FORK_CONSOLE_FRIENDS) root.FORK_CONSOLE_FRIENDS.syncCount();
     engine = root.FORK_FOCUS.createEngine({
       root: () => rootEl,

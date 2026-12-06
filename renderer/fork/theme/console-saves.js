@@ -7,6 +7,10 @@
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  const LOC = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
+  // Dica do rodapé: ação do OK + voltar para a barra.
+  const bH = (ok) => `ok:${ok};back:${t('Barra')}`;
 
   const SVG_PLUS = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   const SVG_FOLDER = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
@@ -40,19 +44,17 @@
     if (n <= 0) return '0 KB';
     if (n < 1024) return '1 KB';
     if (n < 1048576) return `${Math.max(1, Math.round(n / 1024))} KB`;
-    return `${(n / 1048576).toFixed(2).replace('.', ',')} MB`;
+    return `${(n / 1048576).toLocaleString(LOC(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MB`;
   }
 
   function fmtDateTime(ms) {
     if (!ms) return '';
     const d = new Date(ms);
     if (Number.isNaN(d.getTime())) return '';
-    const day = String(d.getDate()).padStart(2, '0');
-    const mon = String(d.getMonth() + 1).padStart(2, '0');
-    const yr = String(d.getFullYear()).slice(-2);
+    const day = d.toLocaleDateString(LOC(), { day: '2-digit', month: '2-digit', year: '2-digit' });
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
-    return `${day}/${mon}/${yr} · ${hh}:${mm}`;
+    return `${day} · ${hh}:${mm}`;
   }
 
   function classifyCardKind(c) {
@@ -187,8 +189,8 @@
     el.className = 'fkmc-modal-layer';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', 'Detalhes do bloco do Memory Card');
-    el.setAttribute('data-fx-hints', 'ok:Selecionar;back:Fechar');
+    el.setAttribute('aria-label', t('Detalhes do bloco do Memory Card'));
+    el.setAttribute('data-fx-hints', 'ok:' + t('Selecionar') + ';back:' + t('Fechar'));
 
     const onAction = act => {
       if (!detailLayer) return false;
@@ -204,11 +206,11 @@
     const drawDetail = () => {
       const c = findCard();
       if (!c) return closeDetail(true);
-      const sysLabel = c.external ? 'EXTERNO' : (SYS_LABEL[c.systemId] || String(c.systemId || 'PC').toUpperCase());
+      const sysLabel = c.external ? t('EXTERNO') : (SYS_LABEL[c.systemId] || String(c.systemId || 'PC').toUpperCase());
       const cov = resolveCover(c, st.lib);
       const snaps = c.snapshots || [];
       const busy = st.busyId === c.id;
-      const lastTxt = c.lastAt ? fmtDateTime(c.lastAt) : 'Ainda não gravado';
+      const lastTxt = c.lastAt ? fmtDateTime(c.lastAt) : t('Ainda não gravado');
 
       el.innerHTML = `
         <div class="fkmc-backdrop" data-det-close></div>
@@ -220,44 +222,44 @@
             <div class="fkmc-detail-copy">
               <div class="fkmc-detail-tags">
                 <span class="fkmc-slot-badge">${esc(sysLabel)}</span>
-                <span class="fkmc-sys-tag">${esc(c.sourceTag || (c.autoDetected ? 'Auto-detectado' : 'Vinculado'))}</span>
+                <span class="fkmc-sys-tag">${esc(c.sourceTag || (c.autoDetected ? t('Auto-detectado') : t('Vinculado')))}</span>
               </div>
               <h2 class="fkmc-detail-title">${esc(c.title)}</h2>
               <div class="fkmc-detail-stats">
-                <span><strong>${snaps.length}</strong> ${snaps.length === 1 ? 'gravação' : 'gravações'}</span>
+                <span><strong>${snaps.length}</strong> ${t({ one: 'gravação', other: 'gravações' }, { n: snaps.length })}</span>
                 <span>·</span>
                 <span><strong>${esc(fmtBytes(c.totalBytes))}</strong></span>
                 <span>·</span>
-                <span>Último backup: ${esc(lastTxt)}</span>
+                <span>${esc(t('Último backup: {when}', { when: lastTxt }))}</span>
               </div>
             </div>
-            <button type="button" class="fkmc-btn" data-det-close data-fx data-fx-group="det" data-fx-id="det-close">Fechar</button>
+            <button type="button" class="fkmc-btn" data-det-close data-fx data-fx-group="det" data-fx-id="det-close">${t('Fechar')}</button>
           </div>
 
           ${busy ? `<div class="fkmc-write-banner">
-            <span>Gravando bloco no Memory Card… Não desligue o console.</span>
+            <span>${t('Gravando bloco no Memory Card… Não desligue o console.')}</span>
             <div class="fkmc-write-bar"><span></span></div>
           </div>` : ''}
 
           <div class="fkmc-detail-actions">
             ${!c.external && c.savePath ? `
               <button type="button" class="fkmc-btn primary" data-det="backup" data-fx data-fx-group="det" data-fx-id="det-backup" data-fx-default ${busy ? 'disabled' : ''}>
-                ${ico('save')}${busy ? 'Gravando bloco…' : 'Gravar bloco agora'}
+                ${ico('save')}${busy ? t('Gravando bloco…') : t('Gravar bloco agora')}
               </button>
               <button type="button" class="fkmc-btn" data-det="auto" data-fx data-fx-group="det" data-fx-id="det-auto">
-                Auto-Backup: ${c.autoBackup ? 'Ligado' : 'Desligado'}
+                ${c.autoBackup ? t('Auto-Backup: Ligado') : t('Auto-Backup: Desligado')}
               </button>
             ` : ''}
             ${(c.savePath || c.ludusaviDir || c.backupDir) ? `
               <button type="button" class="fkmc-btn" data-det="open" data-fx data-fx-group="det" data-fx-id="det-open" ${c.external ? 'data-fx-default' : ''}>
-                ${SVG_FOLDER}Abrir pasta
+                ${SVG_FOLDER}${t('Abrir pasta')}
               </button>
             ` : ''}
           </div>
 
           <div class="fkmc-slots-head">
-            <span>Slots gravados (${snaps.length})</span>
-            <small>${c.external ? 'Somente leitura' : 'Restaurar cria cópia de segurança antes'}</small>
+            <span>${t('Slots gravados ({n})', { n: snaps.length })}</span>
+            <small>${c.external ? t('Somente leitura') : t('Restaurar cria cópia de segurança antes')}</small>
           </div>
 
           <div class="fkmc-slots-list">
@@ -266,17 +268,17 @@
               return `<div class="fkmc-slot-row">
                 <div class="fkmc-slot-num">#${snaps.length - i}</div>
                 <div class="fkmc-slot-info">
-                  <div class="fkmc-slot-date">${esc(fmtDateTime(sn.createdAt) || 'Data indisponível')}</div>
+                  <div class="fkmc-slot-date">${esc(fmtDateTime(sn.createdAt) || t('Data indisponível'))}</div>
                   <div class="fkmc-slot-sub">${esc(fmtBytes(sn.sizeBytes))}${sn.note ? ' · ' + esc(sn.note) : ''}</div>
                 </div>
                 ${!c.external ? `<div class="fkmc-slot-btns">
-                  <button type="button" class="fkmc-btn sm primary" data-det-restore="${i}" data-fx data-fx-group="det" data-fx-id="det-res-${i}" ${busy ? 'disabled' : ''}>Restaurar</button>
-                  ${!sn.readonlySlot ? `<button type="button" class="fkmc-btn sm${armed ? ' danger-arm' : ''}" data-det-del="${i}" data-fx data-fx-group="det" data-fx-id="det-del-${i}">${armed ? 'Confirmar?' : 'Excluir'}</button>` : ''}
+                  <button type="button" class="fkmc-btn sm primary" data-det-restore="${i}" data-fx data-fx-group="det" data-fx-id="det-res-${i}" ${busy ? 'disabled' : ''}>${t('Restaurar')}</button>
+                  ${!sn.readonlySlot ? `<button type="button" class="fkmc-btn sm${armed ? ' danger-arm' : ''}" data-det-del="${i}" data-fx data-fx-group="det" data-fx-id="det-del-${i}">${armed ? t('Confirmar?') : t('Excluir')}</button>` : ''}
                 </div>` : ''}
               </div>`;
             }).join('') : `<div class="fkmc-slots-empty">
-              Save ativo detectado para <strong>${esc(c.title)}</strong>${c.liveBytes ? ` (${esc(fmtBytes(c.liveBytes))})` : ''}.<br>
-              Use <strong>Gravar bloco agora</strong> para criar o primeiro ponto de restauração no Memory Card.
+              ${t('Save ativo detectado para {title}{size}.', { title: `<strong>${esc(c.title)}</strong>`, size: c.liveBytes ? ` (${esc(fmtBytes(c.liveBytes))})` : '' })}<br>
+              ${t('Use {btn} para criar o primeiro ponto de restauração no Memory Card.', { btn: `<strong>${t('Gravar bloco agora')}</strong>` })}
             </div>`}
           </div>
         </div>
@@ -294,10 +296,10 @@
           try {
             const res = await api.saveVaultBackup({ id: c.id, systemId: c.systemId, title: c.title, savePath: c.savePath, note: 'Gravação manual' });
             applyVaultList(res && res.list);
-            showToast(`Bloco gravado para ${c.title}.`);
+            showToast(t('Bloco gravado para {title}.', { title: c.title }));
             if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('open');
           } catch (e) {
-            showToast(`Falha ao gravar bloco: ${(e && e.message) || e}`);
+            showToast(t('Falha ao gravar bloco: {err}', { err: (e && e.message) || e }));
           } finally {
             st.busyId = '';
             paintHeaderWriting(false);
@@ -315,11 +317,11 @@
           try {
             const res = await api.saveVaultToggleAuto(c.id, next);
             applyVaultList(res && res.list);
-            showToast(`Auto-Backup ${next ? 'ligado' : 'desligado'} para ${c.title}.`);
+            showToast(next ? t('Auto-Backup ligado para {title}.', { title: c.title }) : t('Auto-Backup desligado para {title}.', { title: c.title }));
             render();
             if (detailLayer) drawDetail();
           } catch (e) {
-            showToast(`Erro ao alterar Auto-Backup: ${(e && e.message) || e}`);
+            showToast(t('Erro ao alterar Auto-Backup: {err}', { err: (e && e.message) || e }));
           }
         });
       }
@@ -329,7 +331,7 @@
           const api = forkApi();
           const target = c.savePath || c.ludusaviDir || c.backupDir;
           if (api && api.saveVaultOpenPath && target) {
-            api.saveVaultOpenPath(target).catch(e => showToast((e && e.message) || 'Não foi possível abrir a pasta.'));
+            api.saveVaultOpenPath(target).catch(e => showToast((e && e.message) || t('Não foi possível abrir a pasta.')));
           }
         });
       }
@@ -344,10 +346,10 @@
           try {
             const res = await api.saveVaultRestore({ id: c.id, zipPath: sn.path });
             applyVaultList(res && res.list);
-            showToast(`Save restaurado. Cópia de segurança criada antes.`);
+            showToast(t('Save restaurado. Cópia de segurança criada antes.'));
             if (st.ctx && st.ctx.playSfx) st.ctx.playSfx('open');
           } catch (e) {
-            showToast(`Erro ao restaurar: ${(e && e.message) || e}`);
+            showToast(t('Erro ao restaurar: {err}', { err: (e && e.message) || e }));
           } finally {
             st.busyId = '';
             paintHeaderWriting(false);
@@ -370,11 +372,11 @@
           try {
             const res = await api.saveVaultDelete({ zipPath: sn.path });
             applyVaultList(res && res.list);
-            showToast('Bloco removido do Memory Card.');
+            showToast(t('Bloco removido do Memory Card.'));
             render();
             if (detailLayer) drawDetail();
           } catch (e) {
-            showToast(`Erro ao excluir bloco: ${(e && e.message) || e}`);
+            showToast(t('Erro ao excluir bloco: {err}', { err: (e && e.message) || e }));
           }
         });
       });
@@ -411,8 +413,8 @@
     el.className = 'fkmc-modal-layer';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', 'Gerenciar Memory Card');
-    el.setAttribute('data-fx-hints', 'ok:Selecionar;back:Fechar');
+    el.setAttribute('aria-label', t('Gerenciar Memory Card'));
+    el.setAttribute('data-fx-hints', 'ok:' + t('Selecionar') + ';back:' + t('Fechar'));
 
     const onAction = act => {
       if (!cfgLayer) return false;
@@ -428,49 +430,49 @@
     const drawCfg = () => {
       const content = view === 'link'
         ? `<div class="fkmc-field">
-            <label for="fkmcPickLib">Escolher jogo da sua biblioteca</label>
+            <label for="fkmcPickLib">${t('Escolher jogo da sua biblioteca')}</label>
             <select id="fkmcPickLib" class="fkmc-select">
-              <option value="">Jogo ou perfil personalizado</option>
+              <option value="">${t('Jogo ou perfil personalizado')}</option>
               ${st.lib.list.slice(0, 400).map(x => `<option value="${esc(x.g.id)}" data-sys="${esc(x.sh.id)}" data-title="${esc(x.g.title)}">${esc(x.g.title)} (${esc(x.sysShort)})</option>`).join('')}
             </select>
           </div>
           <div class="fkmc-field">
-            <label for="fkmcCustomTitle">Nome exibido no Memory Card</label>
-            <input id="fkmcCustomTitle" class="fkmc-input" type="text" placeholder="Ex.: Shadow of the Colossus, Elden Ring…">
+            <label for="fkmcCustomTitle">${t('Nome exibido no Memory Card')}</label>
+            <input id="fkmcCustomTitle" class="fkmc-input" type="text" placeholder="${t('Ex.: Shadow of the Colossus, Elden Ring…')}">
           </div>
           <label class="fkmc-chk-row">
             <input id="fkmcAutoChk" type="checkbox" checked>
-            <span>Gravar backup automaticamente no Memory Card sempre que eu fechar este jogo</span>
+            <span>${t('Gravar backup automaticamente no Memory Card sempre que eu fechar este jogo')}</span>
           </label>
           <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:4px">
-            <button type="button" class="fkmc-btn" data-cfg-close data-fx data-fx-group="mcfg" data-fx-id="mcfg-cancel">Cancelar</button>
-            <button type="button" class="fkmc-btn primary" data-cfg-pick data-fx data-fx-group="mcfg" data-fx-id="mcfg-pick" data-fx-default>Escolher pasta de saves…</button>
+            <button type="button" class="fkmc-btn" data-cfg-close data-fx data-fx-group="mcfg" data-fx-id="mcfg-cancel">${t('Cancelar')}</button>
+            <button type="button" class="fkmc-btn primary" data-cfg-pick data-fx data-fx-group="mcfg" data-fx-id="mcfg-pick" data-fx-default>${t('Escolher pasta de saves…')}</button>
           </div>`
         : `<p style="margin:0;color:var(--fkc-ink-2);line-height:1.45">
-            O Orbitals detecta automaticamente os Memory Cards dos seus emuladores (PCSX2, DuckStation, Dolphin, PPSSPP, Switch, RPCS3, Xenia) e permite vincular a pasta de saves de qualquer jogo.
+            ${t('O Orbitals detecta automaticamente os Memory Cards dos seus emuladores (PCSX2, DuckStation, Dolphin, PPSSPP, Switch, RPCS3, Xenia) e permite vincular a pasta de saves de qualquer jogo.')}
           </p>
           <div class="fkmc-emu-list">
             ${st.entries.length ? st.entries.slice(0, 24).map(e => `
               <div class="fkmc-emu-row">
                 <div style="min-width:0">
                   <strong>${esc(e.title)}</strong>
-                  <small>${esc(e.savePath || 'Sem pasta definida')}</small>
+                  <small>${esc(e.savePath || t('Sem pasta definida'))}</small>
                 </div>
-                <span class="fkmc-slot-badge">${e.autoBackup ? 'AUTO' : esc(SYS_LABEL[e.systemId] || 'ATIVO')}</span>
+                <span class="fkmc-slot-badge">${e.autoBackup ? 'AUTO' : esc(SYS_LABEL[e.systemId] || t('ATIVO'))}</span>
               </div>
-            `).join('') : '<div style="grid-column:1/-1;color:var(--fkc-ink-2)">Nenhuma pasta vinculada ou detectada ainda.</div>'}
+            `).join('') : '<div style="grid-column:1/-1;color:var(--fkc-ink-2)">' + t('Nenhuma pasta vinculada ou detectada ainda.') + '</div>'}
           </div>
           <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:4px">
-            ${st.vaultRoot ? '<button type="button" class="fkmc-btn" data-cfg-vault data-fx data-fx-group="mcfg" data-fx-id="mcfg-vault">Abrir Cofre no Explorador</button>' : ''}
-            <button type="button" class="fkmc-btn primary" data-cfg-switch-link data-fx data-fx-group="mcfg" data-fx-id="mcfg-link" data-fx-default>${SVG_PLUS}Vincular pasta de save</button>
+            ${st.vaultRoot ? '<button type="button" class="fkmc-btn" data-cfg-vault data-fx data-fx-group="mcfg" data-fx-id="mcfg-vault">' + t('Abrir Cofre no Explorador') + '</button>' : ''}
+            <button type="button" class="fkmc-btn primary" data-cfg-switch-link data-fx data-fx-group="mcfg" data-fx-id="mcfg-link" data-fx-default>${SVG_PLUS}${t('Vincular pasta de save')}</button>
           </div>`;
 
       el.innerHTML = `
         <div class="fkmc-backdrop" data-cfg-close></div>
         <div class="fkmc-sheet">
           <header class="fkmc-sheet-head">
-            <h2>${view === 'link' ? 'Vincular jogo ao Memory Card' : 'Emuladores e pastas'}</h2>
-            <button type="button" class="fkmc-btn" data-cfg-close data-fx data-fx-group="mcfg" data-fx-id="mcfg-close">Fechar</button>
+            <h2>${view === 'link' ? t('Vincular jogo ao Memory Card') : t('Emuladores e pastas')}</h2>
+            <button type="button" class="fkmc-btn" data-cfg-close data-fx data-fx-group="mcfg" data-fx-id="mcfg-close">${t('Fechar')}</button>
           </header>
           ${content}
         </div>
@@ -484,7 +486,7 @@
         vaultBtn.addEventListener('click', () => {
           const api = forkApi();
           if (api && api.saveVaultOpenPath && st.vaultRoot) {
-            api.saveVaultOpenPath(st.vaultRoot).catch(e => showToast((e && e.message) || 'Não foi possível abrir o Cofre.'));
+            api.saveVaultOpenPath(st.vaultRoot).catch(e => showToast((e && e.message) || t('Não foi possível abrir o Cofre.')));
           }
         });
       }
@@ -502,7 +504,7 @@
           const api = forkApi();
           if (!api || !api.saveVaultPickAndRegister) return;
           const opt = sel ? sel.options[sel.selectedIndex] : null;
-          const title = (inp && inp.value.trim()) || (opt && opt.dataset.title) || 'Bloco Personalizado';
+          const title = (inp && inp.value.trim()) || (opt && opt.dataset.title) || t('Bloco Personalizado');
           const id = (opt && opt.value) || `custom-save:${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item'}`;
           const systemId = (opt && opt.dataset.sys) || 'pc';
           const autoBackup = !!(el.querySelector('#fkmcAutoChk') && el.querySelector('#fkmcAutoChk').checked);
@@ -512,10 +514,10 @@
             if (res && res.ok && res.list) {
               applyVaultList(res.list);
               render();
-              showToast(`"${title}" adicionado ao Memory Card.`);
+              showToast(t('"{title}" adicionado ao Memory Card.', { title }));
             }
           } catch (e) {
-            showToast(`Erro ao vincular pasta: ${(e && e.message) || e}`);
+            showToast(t('Erro ao vincular pasta: {err}', { err: (e && e.message) || e }));
           }
         });
       }
@@ -562,10 +564,10 @@
     };
 
     const scopes = [
-      { id: 'all', label: 'Todos', count: counts.all },
-      { id: 'emulator', label: 'Consoles', count: counts.emulator },
+      { id: 'all', label: t('Todos'), count: counts.all },
+      { id: 'emulator', label: t('Consoles'), count: counts.emulator },
       { id: 'steam', label: 'Steam', count: counts.steam },
-      { id: 'nonsteam', label: 'Não-Steam e Locais', count: counts.nonsteam }
+      { id: 'nonsteam', label: t('Não-Steam e Locais'), count: counts.nonsteam }
     ];
 
     const segsHtml = Array.from({ length: segCount }).map((_, i) => {
@@ -574,19 +576,19 @@
     }).join('');
 
     const blockHtml = (c, i) => {
-      const sysLabel = c.external ? 'EXTERNO' : (SYS_LABEL[c.systemId] || String(c.systemId || 'PC').toUpperCase());
+      const sysLabel = c.external ? t('EXTERNO') : (SYS_LABEL[c.systemId] || String(c.systemId || 'PC').toUpperCase());
       const cov = resolveCover(c, st.lib);
       const snapCount = (c.snapshots && c.snapshots.length) || 0;
       const sizeTxt = snapCount > 0
-        ? `${fmtBytes(c.totalBytes)} · ${snapCount} ${snapCount === 1 ? 'slot' : 'slots'}`
-        : (c.liveBytes > 0 ? `${fmtBytes(c.liveBytes)} no PC` : 'Pronto para gravar');
-      const dateTxt = c.lastAt ? fmtDateTime(c.lastAt) : 'Sem backup ainda';
+        ? `${fmtBytes(c.totalBytes)} · ${t({ one: '1 slot', other: '{n} slots' }, { n: snapCount })}`
+        : (c.liveBytes > 0 ? t('{size} no PC', { size: fmtBytes(c.liveBytes) }) : t('Pronto para gravar'));
+      const dateTxt = c.lastAt ? fmtDateTime(c.lastAt) : t('Sem backup ainda');
 
-      return `<button type="button" class="fkmc-block" data-mi="${i}" data-mc-id="${esc(c.id)}" data-fx data-fx-group="content" data-fx-id="mc-card-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Abrir bloco;back:Barra">
+      return `<button type="button" class="fkmc-block" data-mi="${i}" data-mc-id="${esc(c.id)}" data-fx data-fx-group="content" data-fx-id="mc-card-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="${esc(bH(t('Abrir bloco')))}">
         <div class="fkmc-block-top">
           <span class="fkmc-sys-tag">${esc(sysLabel)}</span>
-          <span class="fkmc-auto-dot" title="${c.autoBackup ? 'Auto-Backup ligado' : 'Manual'}">
-            ${c.autoBackup ? '<i></i>AUTO' : `${snapCount} ${snapCount === 1 ? 'bloco' : 'blocos'}`}
+          <span class="fkmc-auto-dot" title="${c.autoBackup ? t('Auto-Backup ligado') : t('Manual')}">
+            ${c.autoBackup ? '<i></i>AUTO' : t({ one: '1 bloco', other: '{n} blocos' }, { n: snapCount })}
           </span>
         </div>
         <div class="fkmc-pedestal">
@@ -601,9 +603,9 @@
 
     const padCount = Math.max(1, Math.min(3, (5 - (visible.length % 5)) % 5 || 2));
     const slotHtml = i => `
-      <button type="button" class="fkmc-block is-empty-slot" data-mi="${visible.length + i}" data-mc-act="link" data-fx data-fx-group="content" data-fx-id="mc-slot-${i}"${visible.length === 0 && i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Vincular jogo;back:Barra">
+      <button type="button" class="fkmc-block is-empty-slot" data-mi="${visible.length + i}" data-mc-act="link" data-fx data-fx-group="content" data-fx-id="mc-slot-${i}"${visible.length === 0 && i === 0 ? ' data-fx-default' : ''} data-fx-hints="${esc(bH(t('Vincular jogo')))}">
         <span class="fkmc-empty-plus">+</span>
-        <span style="font-size:var(--fkc-caption);font-weight:500">${i === 0 ? 'Vincular jogo' : 'Slot livre'}</span>
+        <span style="font-size:var(--fkc-caption);font-weight:500">${i === 0 ? t('Vincular jogo') : t('Slot livre')}</span>
       </button>
     `;
     // muitos jogos: só as linhas na tela (skill listas-grandes, console-vgrid.js); os slots livres vêm no fim, na mesma grade
@@ -617,7 +619,7 @@
     const emptySlotsHtml = st.mvgNeed ? '' : Array.from({ length: padCount }).map((_, i) => slotHtml(i)).join('');
 
     st.host.innerHTML = `<div class="fkmc-scroll"><div class="fkmc-inner">
-      <section class="fkmc-header${st.busyId ? ' is-writing' : ''}" aria-label="Status do Memory Card">
+      <section class="fkmc-header${st.busyId ? ' is-writing' : ''}" aria-label="${t('Status do Memory Card')}">
         <div class="fkmc-brand">
           <div class="fkmc-cartridge">${CARTRIDGE_SVG}</div>
           <div class="fkmc-brand-copy">
@@ -626,9 +628,9 @@
               <span class="fkmc-slot-badge">SLOT 1</span>
             </div>
             <div class="fkmc-cap-meta">
-              <span><strong>${all.length.toLocaleString('pt-BR')}</strong> ${all.length === 1 ? 'jogo' : 'jogos'}</span>
+              <span><strong>${all.length.toLocaleString(LOC())}</strong> ${t({ one: 'jogo', other: 'jogos' }, { n: all.length })}</span>
               <span class="dot">·</span>
-              <span><strong>${totalSnaps.toLocaleString('pt-BR')}</strong> ${totalSnaps === 1 ? 'bloco' : 'blocos'}</span>
+              <span><strong>${totalSnaps.toLocaleString(LOC())}</strong> ${t({ one: 'bloco', other: 'blocos' }, { n: totalSnaps })}</span>
               <span class="dot">·</span>
               <span><strong>${esc(fmtBytes(totalBytes))}</strong></span>
               <span class="fkmc-blocks-bar" aria-hidden="true">${segsHtml}</span>
@@ -637,27 +639,27 @@
         </div>
 
         <div class="fkmc-actions">
-          <button type="button" class="fkmc-btn" data-mc-act="link" data-fx data-fx-group="content" data-fx-id="mc-link" data-fx-hints="ok:Vincular jogo;back:Barra">${SVG_PLUS}Vincular jogo</button>
+          <button type="button" class="fkmc-btn" data-mc-act="link" data-fx data-fx-group="content" data-fx-id="mc-link" data-fx-hints="${esc(bH(t('Vincular jogo')))}">${SVG_PLUS}${t('Vincular jogo')}</button>
           <span class="fkmc-btn-sep" aria-hidden="true"></span>
-          <button type="button" class="fkmc-btn icon-only" data-mc-act="vault" data-fx data-fx-group="content" data-fx-id="mc-vault" aria-label="Abrir pasta do Cofre" title="Abrir pasta do Cofre" data-fx-hints="ok:Abrir Cofre;back:Barra">${SVG_FOLDER}</button>
-          <button type="button" class="fkmc-btn icon-only${st.loading ? ' is-spinning' : ''}" data-mc-act="refresh" data-fx data-fx-group="content" data-fx-id="mc-refresh" aria-label="Re-escanear emuladores" title="Re-escanear emuladores" data-fx-hints="ok:Re-escanear;back:Barra">${SVG_SYNC}</button>
-          <button type="button" class="fkmc-btn icon-only" data-mc-act="cfg" data-fx data-fx-group="content" data-fx-id="mc-cfg" aria-label="Emuladores e pastas" title="Emuladores e pastas" data-fx-hints="ok:Emuladores e pastas;back:Barra">${SVG_GEAR}</button>
+          <button type="button" class="fkmc-btn icon-only" data-mc-act="vault" data-fx data-fx-group="content" data-fx-id="mc-vault" aria-label="${t('Abrir pasta do Cofre')}" title="${t('Abrir pasta do Cofre')}" data-fx-hints="${esc(bH(t('Abrir Cofre')))}">${SVG_FOLDER}</button>
+          <button type="button" class="fkmc-btn icon-only${st.loading ? ' is-spinning' : ''}" data-mc-act="refresh" data-fx data-fx-group="content" data-fx-id="mc-refresh" aria-label="${t('Re-escanear emuladores')}" title="${t('Re-escanear emuladores')}" data-fx-hints="${esc(bH(t('Re-escanear')))}">${SVG_SYNC}</button>
+          <button type="button" class="fkmc-btn icon-only" data-mc-act="cfg" data-fx data-fx-group="content" data-fx-id="mc-cfg" aria-label="${t('Emuladores e pastas')}" title="${t('Emuladores e pastas')}" data-fx-hints="${esc(bH(t('Emuladores e pastas')))}">${SVG_GEAR}</button>
         </div>
       </section>
 
-      <section class="fkmc-filters" aria-label="Filtros do Memory Card">
+      <section class="fkmc-filters" aria-label="${t('Filtros do Memory Card')}">
         <div class="fkmc-scopes">
-          ${scopes.map(sc => `<button type="button" class="fkmc-pill${st.query.kind === sc.id ? ' sel' : ''}" data-mc-kind="${sc.id}" data-fx data-fx-group="content" data-fx-id="mc-kind-${sc.id}" aria-pressed="${st.query.kind === sc.id ? 'true' : 'false'}" data-fx-hints="ok:Filtrar;back:Barra">${sc.label} <span class="cnt">${sc.count.toLocaleString('pt-BR')}</span></button>`).join('')}
+          ${scopes.map(sc => `<button type="button" class="fkmc-pill${st.query.kind === sc.id ? ' sel' : ''}" data-mc-kind="${sc.id}" data-fx data-fx-group="content" data-fx-id="mc-kind-${sc.id}" aria-pressed="${st.query.kind === sc.id ? 'true' : 'false'}" data-fx-hints="${esc(bH(t('Filtrar')))}">${sc.label} <span class="cnt">${sc.count.toLocaleString(LOC())}</span></button>`).join('')}
         </div>
         <label class="fkmc-search">
           ${ico('search')}
-          <input type="search" class="fkmc-search-input" data-mc-search data-fx data-fx-group="content" data-fx-id="mc-search" value="${esc(st.query.search)}" placeholder="Filtrar jogo no cartão…" autocomplete="off" data-fx-hints="ok:Digitar busca;back:Barra">
+          <input type="search" class="fkmc-search-input" data-mc-search data-fx data-fx-group="content" data-fx-id="mc-search" value="${esc(st.query.search)}" placeholder="${t('Filtrar jogo no cartão…')}" autocomplete="off" data-fx-hints="${esc(bH(t('Digitar busca')))}">
         </label>
       </section>
 
-      <section class="fkmc-tray" aria-label="Blocos no Memory Card">
+      <section class="fkmc-tray" aria-label="${t('Blocos no Memory Card')}">
         <div class="fkmc-grid">
-          ${st.loading && !all.length ? '<div style="grid-column:1/-1;text-align:center;padding:42px;color:var(--fkc-ink-2)">Lendo blocos do Memory Card…</div>' : (blocksHtml + emptySlotsHtml)}
+          ${st.loading && !all.length ? '<div style="grid-column:1/-1;text-align:center;padding:42px;color:var(--fkc-ink-2)">' + t('Lendo blocos do Memory Card…') + '</div>' : (blocksHtml + emptySlotsHtml)}
         </div>
       </section>
     </div></div>`;
@@ -722,9 +724,9 @@
         if (act === 'vault') {
           const api = forkApi();
           if (api && api.saveVaultOpenPath && st.vaultRoot) {
-            api.saveVaultOpenPath(st.vaultRoot).catch(e => showToast((e && e.message) || 'Não foi possível abrir o Cofre.'));
+            api.saveVaultOpenPath(st.vaultRoot).catch(e => showToast((e && e.message) || t('Não foi possível abrir o Cofre.')));
           } else {
-            showToast('Pasta do Cofre ainda não definida.');
+            showToast(t('Pasta do Cofre ainda não definida.'));
           }
         }
       });
@@ -742,10 +744,10 @@
       const res = await api.saveVaultList({ force: !!force });
       if (!st || st.reqId !== reqId) return;
       applyVaultList(res);
-      if (force) showToast('Memory Card sincronizado.');
+      if (force) showToast(t('Memory Card sincronizado.'));
     } catch (e) {
       console.warn('[fork:console-saves] list failed:', e && e.message);
-      showToast('Não foi possível ler o Memory Card.');
+      showToast(t('Não foi possível ler o Memory Card.'));
     }
     if (!st || st.reqId !== reqId) return;
     st.loading = false;

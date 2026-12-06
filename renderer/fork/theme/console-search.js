@@ -2,6 +2,7 @@
 // [FORK] Busca global do tema Console (camada do motor de foco acionada por Y, Lupa, / ou Ctrl+F).
 // Não registra keydown nem lê navigator.getGamepads: recebe ações do manager via focus-engine.
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m)); // [FORK] idioma: util/i18n.js (sem ele, pt com parâmetros)
   // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
   const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const MAX_RESULTS = 48;
@@ -55,7 +56,7 @@
     if (!s) return '';
     if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min`;
     const h = s / 3600;
-    return `${h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h)} h`;
+    return `${h < 10 ? h.toFixed(1).replace('.', root.FORK_I18N && root.FORK_I18N.current() === 'en' ? '.' : ',') : Math.round(h)} h`;
   }
 
   // ---- lógica pura (testada em tests/fork/theme-console.test.js) ----
@@ -132,18 +133,18 @@
 
     const headTitle = st.el.querySelector('.fkc-search-res-title');
     if (headTitle) {
-      if (res.emptyQuery) headTitle.textContent = 'Jogados recentemente e favoritos';
-      else if (!res.total) headTitle.textContent = `Nenhum resultado para "${query.trim()}"`;
-      else if (res.total > res.items.length) headTitle.textContent = `Mostrando ${res.items.length} de ${res.total} resultados`;
-      else headTitle.textContent = `${res.total} ${res.total === 1 ? 'resultado' : 'resultados'}`;
+      if (res.emptyQuery) headTitle.textContent = t('Jogados recentemente e favoritos');
+      else if (!res.total) headTitle.textContent = t('Nenhum resultado para "{q}"', { q: query.trim() });
+      else if (res.total > res.items.length) headTitle.textContent = t('Mostrando {n} de {total} resultados', { n: res.items.length, total: res.total });
+      else headTitle.textContent = t({ one: '1 resultado', other: '{n} resultados' }, { n: res.total });
     }
 
     const grid = st.el.querySelector('.fkc-search-grid');
     if (!grid) return;
     if (!st.results.length) {
       const q = query.trim();
-      grid.innerHTML = emptyUi({ icon: 'search', title: q ? 'Nenhum resultado' : 'Nenhum jogo na biblioteca ainda', text: q ? `Nenhum jogo chamado "${q}" encontrado na biblioteca.` : 'Adicione jogos pelas Configurações.' },
-        `<p class="fkc-search-empty">${q ? `Nenhum jogo chamado "${esc(q)}" encontrado na biblioteca.` : 'Nenhum jogo na biblioteca ainda.'}</p>`);
+      grid.innerHTML = emptyUi({ icon: 'search', title: q ? t('Nenhum resultado') : t('Nenhum jogo na biblioteca ainda'), text: q ? t('Nenhum jogo chamado "{q}" encontrado na biblioteca.', { q }) : t('Adicione jogos pelas Configurações.') },
+        `<p class="fkc-search-empty">${esc(q ? t('Nenhum jogo chamado "{q}" encontrado na biblioteca.', { q }) : t('Nenhum jogo na biblioteca ainda.'))}</p>`);
       return;
     }
 
@@ -154,7 +155,7 @@
       const logo = platLogoOf(sh, g);
       const cov = coverOf(g);
       return `<button type="button" class="fkl-tile" data-sgi="${i}" data-fx data-fx-group="search-results" data-fx-id="sres-${esc(g.id)}"
-        data-fx-hints="ok:Abrir jogo;lb:Teclado;back:Fechar" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
+        data-fx-hints="ok:${t('Abrir jogo')};lb:${t('Teclado')};back:${t('Fechar')}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
         <span class="fkl-cover">${root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span>
@@ -233,32 +234,32 @@
 
   function buildMarkup() {
     const letters = ROWS.map((row, ri) => row.map((ch, ci) =>
-      `<button type="button" class="fkc-skey" data-skey="${ch}" data-fx data-fx-group="search-keys" data-fx-id="skey-${ch}"${ri === 0 && ci === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Digitar ${ch};x:Apagar;y:Espaço;rb:Resultados;back:Fechar">${ch}</button>`
+      `<button type="button" class="fkc-skey" data-skey="${ch}" data-fx data-fx-group="search-keys" data-fx-id="skey-${ch}"${ri === 0 && ci === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Digitar {ch}', { ch })};x:${t('Apagar')};y:${t('Espaço')};rb:${t('Resultados')};back:${t('Fechar')}">${ch}</button>`
     ).join('')).join('');
     const actionsRow = `
-      <button type="button" class="fkc-skey fkc-skey-wide" data-skey=" " data-fx data-fx-group="search-keys" data-fx-id="skey-space" data-fx-hints="ok:Espaço;x:Apagar;rb:Resultados;back:Fechar">Espaço</button>
-      <button type="button" class="fkc-skey fkc-skey-wide" data-skey="BACK" data-fx data-fx-group="search-keys" data-fx-id="skey-back" data-fx-hints="ok:Apagar;y:Espaço;rb:Resultados;back:Fechar">Apagar</button>
-      <button type="button" class="fkc-skey fkc-skey-wide" data-skey="CLEAR" data-fx data-fx-group="search-keys" data-fx-id="skey-clear" data-fx-hints="ok:Limpar busca;rb:Resultados;back:Fechar">Limpar</button>
+      <button type="button" class="fkc-skey fkc-skey-wide" data-skey=" " data-fx data-fx-group="search-keys" data-fx-id="skey-space" data-fx-hints="ok:${t('Espaço')};x:${t('Apagar')};rb:${t('Resultados')};back:${t('Fechar')}">${t('Espaço')}</button>
+      <button type="button" class="fkc-skey fkc-skey-wide" data-skey="BACK" data-fx data-fx-group="search-keys" data-fx-id="skey-back" data-fx-hints="ok:${t('Apagar')};y:${t('Espaço')};rb:${t('Resultados')};back:${t('Fechar')}">${t('Apagar')}</button>
+      <button type="button" class="fkc-skey fkc-skey-wide" data-skey="CLEAR" data-fx data-fx-group="search-keys" data-fx-id="skey-clear" data-fx-hints="ok:${t('Limpar busca')};rb:${t('Resultados')};back:${t('Fechar')}">${t('Limpar')}</button>
     `;
     return `
       <div class="fkc-search-backdrop" data-close-search></div>
-      <div class="fkc-search-dialog" role="dialog" aria-modal="true" aria-label="Buscar jogos">
+      <div class="fkc-search-dialog" role="dialog" aria-modal="true" aria-label="${t('Buscar jogos')}">
         <aside class="fkc-search-side">
           <div class="fkc-search-head">
-            <h2>Buscar jogos</h2>
-            <span class="fkc-search-count" aria-label="${st.entries.length} jogos na biblioteca">${ico('game')}${st.entries.length}</span>
+            <h2>${t('Buscar jogos')}</h2>
+            <span class="fkc-search-count" aria-label="${t({ one: '1 jogo na biblioteca', other: '{n} jogos na biblioteca' }, { n: st.entries.length })}">${ico('game')}${st.entries.length}</span>
           </div>
           <div class="fkc-search-field">
-            <input type="search" class="fkc-search-input" placeholder="Digite o nome do jogo…" autocomplete="off" spellcheck="false" value="${esc(st.query)}">
-            <button type="button" class="fkc-btn fkc-search-clear" data-sact="clear" hidden>Limpar</button>
+            <input type="search" class="fkc-search-input" placeholder="${t('Digite o nome do jogo…')}" autocomplete="off" spellcheck="false" value="${esc(st.query)}">
+            <button type="button" class="fkc-btn fkc-search-clear" data-sact="clear" hidden>${t('Limpar')}</button>
           </div>
-          <div class="fkc-search-keys" role="group" aria-label="Teclado de busca">${letters}${actionsRow}</div>
-          <p class="fkc-search-tip">Dica: use o controle para digitar ou digite direto pelo teclado.</p>
+          <div class="fkc-search-keys" role="group" aria-label="${t('Teclado de busca')}">${letters}${actionsRow}</div>
+          <p class="fkc-search-tip">${t('Dica: use o controle para digitar ou digite direto pelo teclado.')}</p>
         </aside>
-        <section class="fkc-search-main" aria-label="Resultados da busca">
+        <section class="fkc-search-main" aria-label="${t('Resultados da busca')}">
           <div class="fkc-search-res-head">
             <h3 class="fkc-search-res-title"></h3>
-            <button type="button" class="fkc-btn" data-sact="close">Fechar</button>
+            <button type="button" class="fkc-btn" data-sact="close">${t('Fechar')}</button>
           </div>
           <div class="fkc-search-grid" role="list"></div>
         </section>
@@ -292,7 +293,7 @@
     const shell = rootEl.querySelector('.fkc') || rootEl;
     const el = root.document.createElement('div');
     el.className = 'fkc-search-layer';
-    el.setAttribute('data-fx-hints', 'ok:Selecionar;x:Apagar;y:Espaço;rb:Resultados;back:Fechar');
+    el.setAttribute('data-fx-hints', `ok:${t('Selecionar')};x:${t('Apagar')};y:${t('Espaço')};rb:${t('Resultados')};back:${t('Fechar')}`);
     const entries = flattenShelves(ctx && ctx.getShelves ? ctx.getShelves() : []);
     st = { rootEl, ctx, engine, el, entries, results: [], query: String(initialQuery || ''), opener: engine.focused ? engine.focused() : null };
     el.innerHTML = buildMarkup();

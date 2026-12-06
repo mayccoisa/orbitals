@@ -5,6 +5,7 @@
 // cursor. O estado é puro (create/apply/upper, testados em tests/fork/console-osk.test.js); mount liga ao DOM.
 // Medidas: docs/CONSOLE-ESCALA-TIPOGRAFIA.md (teclas de 84px em 1080, mínimo 52px), unidade --fku do painel.
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m)); // [FORK] idioma: util/i18n.js (sem ele, pt com parâmetros)
   const ROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÇ', 'ZXCVBNM,.-'];
   const MAX = 120;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,7 +54,7 @@
     const map = { Backspace: ['back'], Delete: ['del'], ArrowLeft: ['left'], ArrowRight: ['right'], Home: ['home'], End: ['end'], Enter: ['submit'] };
     return map[k] || null;
   }
-  const count = n => `${n} ${n === 1 ? 'caractere' : 'caracteres'}`;
+  const count = n => t({ one: '1 caractere', other: '{n} caracteres' }, { n });
 
   // ---- interface ----
   const CSS = `.fkosk{width:min(100%,max(640px,calc(950 * var(--fku))));margin-inline:auto;display:grid;gap:max(14px,calc(24 * var(--fku)));color:var(--fkc-ink)}
@@ -101,19 +102,19 @@
   // o: { group, idp, title, sub, label (nome acessível do campo), action ('Salvar nome'), suggestion, placeholder }
   function html(o) {
     const g = esc(o.group || 'game-menu'), p = esc(o.idp || 'osk');
-    const key = (k, label, cls, extra, hint) => `<button type="button" class="fkosk-key${cls ? ' ' + cls : ''}" data-osk-key="${esc(k)}" data-fx data-fx-group="${g}" data-fx-id="${p}-${esc(extra)}" data-fx-hints="ok:${esc(hint || 'Digitar')};back:Voltar"${extra === '1-0' ? ' data-fx-default' : ''}>${label}</button>`;
+    const key = (k, label, cls, extra, hint) => `<button type="button" class="fkosk-key${cls ? ' ' + cls : ''}" data-osk-key="${esc(k)}" data-fx data-fx-group="${g}" data-fx-id="${p}-${esc(extra)}" data-fx-hints="ok:${esc(hint || t('Digitar'))};back:${t('Voltar')}"${extra === '1-0' ? ' data-fx-default' : ''}>${label}</button>`;
     const keys = ROWS.map((r, ri) => r.split('').map((ch, ci) => key(ch, `<span data-osk-cap>${esc(ch)}</span>`, '', ri + '-' + ci)).join('')).join('')
-      + `<button type="button" class="fkosk-key" data-osk-key="SHIFT" data-fx data-fx-group="${g}" data-fx-id="${p}-shift" data-fx-hints="ok:Maiúsculas;back:Voltar" aria-label="Maiúsculas" aria-pressed="false">${ICON.shift}</button>`
-      + key('SPACE', `${glyph('y')}<span>Espaço</span>`, 'w2', 'space', 'Espaço')
-      + key('BACK', `${glyph('x')}<span>Apagar</span>`, 'w2', 'back', 'Apagar')
-      + key('CLEAR', `${ICON.clear}<span>Limpar</span>`, 'w2', 'clear', 'Limpar')
+      + `<button type="button" class="fkosk-key" data-osk-key="SHIFT" data-fx data-fx-group="${g}" data-fx-id="${p}-shift" data-fx-hints="ok:${t('Maiúsculas')};back:${t('Voltar')}" aria-label="${t('Maiúsculas')}" aria-pressed="false">${ICON.shift}</button>`
+      + key('SPACE', `${glyph('y')}<span>${t('Espaço')}</span>`, 'w2', 'space', t('Espaço'))
+      + key('BACK', `${glyph('x')}<span>${t('Apagar')}</span>`, 'w2', 'back', t('Apagar'))
+      + key('CLEAR', `${ICON.clear}<span>${t('Limpar')}</span>`, 'w2', 'clear', t('Limpar'))
       + key('GO', `${glyph('menu')}<span>${esc(o.action)}</span>`, 'w3 fkosk-go', 'go', o.action);
-    const sug = `<div class="fkosk-sug" data-osk-sugrow hidden><span>Sugestão</span><button type="button" class="fkosk-chip" data-osk-key="SUGGEST" data-fx data-fx-group="${g}" data-fx-id="${p}-sug" data-fx-hints="ok:Usar sugestão;back:Voltar">${ICON.spark}<span data-osk-sug></span><span class="fkosk-use">${ICON.up}Usar</span></button><span>Nome limpo do arquivo</span></div>`;
+    const sug = `<div class="fkosk-sug" data-osk-sugrow hidden><span>${t('Sugestão')}</span><button type="button" class="fkosk-chip" data-osk-key="SUGGEST" data-fx data-fx-group="${g}" data-fx-id="${p}-sug" data-fx-hints="ok:${t('Usar sugestão')};back:${t('Voltar')}">${ICON.spark}<span data-osk-sug></span><span class="fkosk-use">${ICON.up}${t('Usar')}</span></button><span>${t('Nome limpo do arquivo')}</span></div>`;
     return `<div class="fkosk" data-osk><header class="fkosk-head"><h2 class="fkosk-title">${esc(o.title)}</h2>${o.sub ? `<p class="fkosk-sub">${esc(o.sub)}</p>` : ''}</header>
       <div class="fkosk-field" role="textbox" aria-readonly="true" aria-label="${esc(o.label || o.title)}" data-osk-field><span class="fkosk-text" data-osk-text></span><span class="fkosk-count" data-osk-count aria-live="polite"></span></div>
-      ${sug}<div class="fkosk-keys" role="group" aria-label="Teclado na tela">${keys}</div></div>`;
+      ${sug}<div class="fkosk-keys" role="group" aria-label="${t('Teclado na tela')}">${keys}</div></div>`;
   }
-  const FOOT = action => [['ok', 'Digitar'], ['x', 'Apagar'], ['y', 'Espaço'], ['lt', 'Maiúsculas'], ['lbrb', 'Mover cursor'], ['menu', action], ['back', 'Voltar']];
+  const FOOT = action => [['ok', t('Digitar')], ['x', t('Apagar')], ['y', t('Espaço')], ['lt', t('Maiúsculas')], ['lbrb', t('Mover cursor')], ['menu', action], ['back', t('Voltar')]];
 
   // liga o teclado já desenhado (html) dentro de el. o: { value, suggestion, placeholder, onSubmit(value), onChange(value) }
   function mount(el, o) {

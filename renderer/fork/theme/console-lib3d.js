@@ -4,6 +4,7 @@
 // volta para a grade no mesmo jogo. Liga e desliga em Configurações (ui.lib3d). Carregado só no primeiro Y
 // (console-library.js), para a Biblioteca não pesar mais na abertura.
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m)); // [FORK] idioma: util/i18n.js (sem ele, pt com parâmetros)
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const SIDE = 7; // caixas desenhadas de cada lado da do meio: 3000 jogos nunca viram 3000 caixas
   let on = false; // a escolha vale até o app fechar
@@ -56,8 +57,8 @@ body.reduce-motion .fkl-case, body.reduce-motion .fkl-case-lid, body.reduce-moti
 
   // rodapé (docs/CONSOLE-ESCALA-TIPOGRAFIA.md): A, X, analógico direito, Y e B; com a caixa aberta, X e B fecham
   const hints = (open, backWord) => open
-    ? 'ok:Abrir jogo;x:Fechar caixa;rs:Girar;back:Fechar caixa'
-    : `ok:Abrir jogo;x:Abrir caixa;rs:Girar;y:Ver em grade;back:${esc(backWord)}`;
+    ? `ok:${t('Abrir jogo')};x:${t('Fechar caixa')};rs:${t('Girar')};back:${t('Fechar caixa')}`
+    : `ok:${t('Abrir jogo')};x:${t('Abrir caixa')};rs:${t('Girar')};y:${t('Ver em grade')};back:${esc(backWord)}`;
 
   // a caixa da frente ganha verso, borda, bandeja e disco; as do lado ficam só com capa e lombada (fileira leve)
   function dress(el, g, cov) {
@@ -91,7 +92,7 @@ body.reduce-motion .fkl-case, body.reduce-motion .fkl-case-lid, body.reduce-moti
     const box = flowEl(st);
     const el = box && box.querySelector('.fkl-case.is-front');
     if (el) { el.classList.remove('is-turning'); pose(st, el); }
-    if (box) box.setAttribute('data-fx-hints', hints(open, box.getAttribute('data-fx-back') || 'Voltar'));
+    if (box) box.setAttribute('data-fx-hints', hints(open, box.getAttribute('data-fx-back') || t('Voltar')));
   }
 
   // analógico direito (contínuo, graus por quadro) e tecla R (passo de 90 graus): gira só a caixa da frente
@@ -110,7 +111,7 @@ body.reduce-motion .fkl-case, body.reduce-motion .fkl-case-lid, body.reduce-moti
 
   // no lugar da grade (gridHtml); backWord é o que o B faz ali
   function html(st, backWord, title) {
-    return `<div class="fkl-flow" tabindex="0" role="listbox" aria-label="Jogos de ${esc(title)} em 3D" data-fx data-fx-group="content" data-fx-id="lib-flow" data-fx-default
+    return `<div class="fkl-flow" tabindex="0" role="listbox" aria-label="${esc(t('Jogos de {title} em 3D', { title }))}" data-fx data-fx-group="content" data-fx-id="lib-flow" data-fx-default
       data-fx-hints="${hints(false, backWord)}" data-fx-back="${esc(backWord)}"><div class="fkl-flow-stage"></div><div class="fkl-flow-cap"><span class="fkl-flow-t"></span><span class="fkl-flow-m"></span></div></div>`;
   }
 
@@ -154,8 +155,8 @@ body.reduce-motion .fkl-case, body.reduce-motion .fkl-case-lid, body.reduce-moti
     const sh = st.gameShelves && st.gameShelves[i];
     const hrs = g ? h.fmtHours(stats[g.id] && stats[g.id].totalSec) : '';
     box.querySelector('.fkl-flow-t').textContent = g ? g.title : '';
-    box.querySelector('.fkl-flow-m').textContent = [g && (g._platName || (sh && sh.name)), hrs, `${i + 1} de ${n}`].filter(Boolean).join(' · ');
-    box.setAttribute('aria-label', g ? `${g.title}, ${i + 1} de ${n}` : 'Jogos em 3D');
+    box.querySelector('.fkl-flow-m').textContent = [g && (g._platName || (sh && sh.name)), hrs, t('{i} de {n}', { i: i + 1, n })].filter(Boolean).join(' · ');
+    box.setAttribute('aria-label', g ? t('{title}, {i} de {n}', { title: g.title, i: i + 1, n }) : t('Jogos em 3D'));
   }
 
   function go(st, k) {

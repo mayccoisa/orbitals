@@ -4,6 +4,7 @@
 // Sem DOM próprio além do teclado na tela: console-settings.js desenha as linhas e cuida do foco.
 (function (root) {
   'use strict';
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, n) => (p && p[n] != null ? p[n] : m)); // [FORK] idioma: util/i18n.js
   const bs = () => root.boxshelf || null;
   const api = () => (bs() && bs().fork) || null;
   const bridge = () => root.BS_FORK_BRIDGE || null;
@@ -11,8 +12,8 @@
   const base = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
   const lojasCtx = () => (root.FORK_CONSOLE && root.FORK_CONSOLE.getCtx && root.FORK_CONSOLE.getCtx()) || null;
   const PC_STORES = [['epic', 'Epic Games'], ['gog', 'GOG Galaxy'], ['xbox', 'Xbox (Microsoft Store)'], ['ubisoft', 'Ubisoft Connect'], ['ea', 'EA app']];
-  const RA_STATE = { ok: 'Conectado', 'signed-out': 'Sem login', off: 'Conquistas desligadas', 'other-user': 'Outra conta', unknown: 'Não verificado' };
-  const PAGES = { library: 'Consoles, emuladores e lojas', recomp: 'Recompilações', ach: 'Contas de conquistas' };
+  const RA_STATE = { ok: t('Conectado'), 'signed-out': t('Sem login'), off: t('Conquistas desligadas'), 'other-user': t('Outra conta'), unknown: t('Não verificado') };
+  const PAGES = { library: t('Consoles, emuladores e lojas'), recomp: t('Recompilações'), ach: t('Contas de conquistas') };
 
   let snap = {};
   const busy = {};
@@ -71,50 +72,50 @@
       vis.forEach((s, i) => {
         const dir = (s.c.romDirs || [])[0];
         // Emulador primeiro, jogos depois (dono, 06/12/2026), na mesma ordem do Desktop e da configuração inicial.
-        out.push({ section: i === 0 ? 'Consoles e emuladores' : '', id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', title: s.name, sub: `Emulador: ${s.c.emulator ? base(s.c.emulator) : (s.emuName ? `${s.emuName}, encontrado sozinho` : 'encontrado sozinho')}`, btn: 'Trocar emulador' });
-        out.push({ id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: `Jogos do ${s.name}`, sub: dir ? `Pasta: ${base(dir)}` : 'Sem pasta de jogos', btn: dir ? 'Trocar pasta' : 'Escolher pasta' });
+        out.push({ section: i === 0 ? t('Consoles e emuladores') : '', id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', title: s.name, sub: s.c.emulator ? t('Emulador: {nome}', { nome: base(s.c.emulator) }) : s.emuName ? t('Emulador: {nome}, encontrado sozinho', { nome: s.emuName }) : t('Emulador: encontrado sozinho'), btn: t('Trocar emulador') });
+        out.push({ id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: t('Jogos do {console}', { console: s.name }), sub: dir ? t('Pasta: {pasta}', { pasta: base(dir) }) : t('Sem pasta de jogos'), btn: dir ? t('Trocar pasta') : t('Escolher pasta') });
       });
       if (hidden.length) {
         const cur = hidden[addPick % hidden.length];
-        out.push({ section: vis.length ? '' : 'Consoles e emuladores', id: 'addConsole', cfg: 'systems.add', type: 'select', title: 'Adicionar console', sub: 'Escolha com ‹ › e confirme para mostrar o console aqui', val: cur.name });
+        out.push({ section: vis.length ? '' : t('Consoles e emuladores'), id: 'addConsole', cfg: 'systems.add', type: 'select', title: t('Adicionar console'), sub: t('Escolha com ‹ › e confirme para mostrar o console aqui'), val: cur.name });
       }
       const st = cfg.steam || {};
-      out.push({ section: 'Steam', id: 'sw:steam.enabled', cfg: 'steam.enabled', type: 'toggle', title: 'Jogos da Steam', sub: 'Lê os jogos instalados pela Steam', on: st.enabled !== false });
-      out.push({ id: 'steamPath', cfg: 'steam.path', type: 'action', title: 'Pasta da Steam', sub: st.path || 'Detectada automaticamente', btn: 'Escolher' });
-      out.push({ id: 'sw:steam.hideTools', cfg: 'steam.hideTools', type: 'toggle', title: 'Esconder ferramentas da Steam', sub: 'Tira Proton, redistribuíveis e servidores da biblioteca', on: !!st.hideTools });
+      out.push({ section: 'Steam', id: 'sw:steam.enabled', cfg: 'steam.enabled', type: 'toggle', title: t('Jogos da Steam'), sub: t('Lê os jogos instalados pela Steam'), on: st.enabled !== false });
+      out.push({ id: 'steamPath', cfg: 'steam.path', type: 'action', title: t('Pasta da Steam'), sub: st.path || 'Detectada automaticamente', btn: t('Escolher') });
+      out.push({ id: 'sw:steam.hideTools', cfg: 'steam.hideTools', type: 'toggle', title: t('Esconder ferramentas da Steam'), sub: t('Tira Proton, redistribuíveis e servidores da biblioteca'), on: !!st.hideTools });
       const pc = cfg.pc || {};
-      PC_STORES.forEach(([k, n], i) => out.push({ section: i === 0 ? 'Lojas de PC' : '', id: `sw:pc.${k}`, cfg: `pc.${k}`, type: 'toggle', title: n, sub: 'Mostra os jogos instalados por esta loja', on: pc[k] !== false }));
+      PC_STORES.forEach(([k, n], i) => out.push({ section: i === 0 ? t('Lojas de PC') : '', id: `sw:pc.${k}`, cfg: `pc.${k}`, type: 'toggle', title: n, sub: t('Mostra os jogos instalados por esta loja'), on: pc[k] !== false }));
       // Jogos não instalados (IMPORTAR-LOJAS-PLAN D15): mesmo valor do controle de dentro da biblioteca (ctx do Console).
       const LR = root.FORK_LOJAS_RULES;
       const libs = LR ? LR.settingsRows(lojasCtx(), LR.accountStores((snap.steamDl && snap.steamDl.config) || {})) : [];
-      if (libs.length) libs.forEach((l, i) => out.push({ section: i === 0 ? 'Jogos não instalados' : '', id: `ni:${l.id}`, cfg: 'lojas.notInstalled', type: 'toggle', title: l.name, sub: `Mostrar não instalados · ${l.sub}`, on: l.on }));
-      else out.push({ section: 'Jogos não instalados', id: 'niVazio', cfg: 'lojas.notInstalled', type: 'note', title: 'Nenhuma loja com conta ainda', sub: 'Aparece aqui quando você liga a conta da Steam em Contas de conquistas' });
+      if (libs.length) libs.forEach((l, i) => out.push({ section: i === 0 ? t('Jogos não instalados') : '', id: `ni:${l.id}`, cfg: 'lojas.notInstalled', type: 'toggle', title: l.name, sub: t('Mostrar não instalados · {loja}', { loja: l.sub }), on: l.on }));
+      else out.push({ section: t('Jogos não instalados'), id: 'niVazio', cfg: 'lojas.notInstalled', type: 'note', title: t('Nenhuma loja com conta ainda'), sub: t('Aparece aqui quando você liga a conta da Steam em Contas de conquistas') });
       const loc = snap.local || {};
-      out.push({ section: 'Automático', id: 'sw:emuSetup.auto', cfg: 'emuSetup.auto', type: 'toggle', title: 'Ajustar os emuladores sozinho', sub: 'Configura controle e pastas do emulador ao abrir o jogo', on: (cfg.emuSetup || {}).auto !== false });
-      out.push({ id: 'sw:local.tagDriveAsFeature', cfg: 'local.tagDriveAsFeature', type: 'toggle', title: 'Marcar a letra do HD nos jogos', sub: 'Selo da unidade (HD D:, HD F:) para filtrar por disco', on: !!loc.tagDriveAsFeature });
+      out.push({ section: t('Automático'), id: 'sw:emuSetup.auto', cfg: 'emuSetup.auto', type: 'toggle', title: t('Ajustar os emuladores sozinho'), sub: t('Configura controle e pastas do emulador ao abrir o jogo'), on: (cfg.emuSetup || {}).auto !== false });
+      out.push({ id: 'sw:local.tagDriveAsFeature', cfg: 'local.tagDriveAsFeature', type: 'toggle', title: t('Marcar a letra do HD nos jogos'), sub: t('Selo da unidade (HD D:, HD F:) para filtrar por disco'), on: !!loc.tagDriveAsFeature });
       return out;
     }
     if (page === 'recomp') {
       const rc = snap.recomp || {};
       const dirs = rc.dirs || [];
       return [
-        { section: 'RecompLauncher', id: 'recompOpen', cfg: 'recomp.open', type: 'action', title: 'Abrir o launcher', sub: rc.launcherPath ? base(rc.launcherPath) : 'Baixa e abre o RecompLauncher', btn: 'Abrir' },
-        { id: 'recompPick', cfg: 'recomp.launcher', type: 'action', title: 'Escolher o launcher', sub: 'Use um RecompLauncher que já está no PC', btn: 'Escolher' },
-        { section: 'Pastas monitoradas', id: 'recompAdd', cfg: 'recomp.dirs', type: 'action', title: 'Adicionar pasta', sub: dirs.length ? dirs.map(base).join(', ') : 'Nenhuma pasta ainda', btn: 'Adicionar' }
+        { section: 'RecompLauncher', id: 'recompOpen', cfg: 'recomp.open', type: 'action', title: t('Abrir o launcher'), sub: rc.launcherPath ? base(rc.launcherPath) : 'Baixa e abre o RecompLauncher', btn: t('Abrir') },
+        { id: 'recompPick', cfg: 'recomp.launcher', type: 'action', title: t('Escolher o launcher'), sub: t('Use um RecompLauncher que já está no PC'), btn: t('Escolher') },
+        { section: t('Pastas monitoradas'), id: 'recompAdd', cfg: 'recomp.dirs', type: 'action', title: t('Adicionar pasta'), sub: dirs.length ? dirs.map(base).join(', ') : t('Nenhuma pasta ainda'), btn: t('Adicionar') }
       ];
     }
     if (page === 'ach') {
       const ra = cfg.ra || {};
       const sd = (snap.steamDl && snap.steamDl.config) || {};
       const out = [
-        { section: 'RetroAchievements', id: 'sw:ra.enabled', cfg: 'ra.enabled', type: 'toggle', title: 'Conquistas do RetroAchievements', sub: 'Desbloqueia conquistas nos jogos retrô', on: ra.enabled !== false },
-        { id: 'txt:ra.user', cfg: 'ra.user', type: 'link', title: 'Usuário', sub: 'Seu nome de usuário no site', val: ra.user || 'Não preenchido' },
-        { id: 'txt:ra.key', cfg: 'ra.key', type: 'link', title: 'Chave da Web API', sub: 'Fica guardada e nunca volta para a tela', val: ra.key ? 'Salva' : 'Não preenchida' },
-        { id: 'raTest', cfg: 'ra.test', type: 'action', title: 'Testar conexão', sub: busy.raMsg || 'Confere usuário e chave no site', btn: busy.raTest ? 'Testando…' : 'Testar' },
-        { section: 'Steam', id: 'txt:steam.id', cfg: 'steam.id', type: 'link', title: 'SteamID64', sub: 'Número de 17 dígitos do seu perfil', val: sd.steamId || 'Não preenchido' },
-        { id: 'txt:steam.key', cfg: 'steam.key', type: 'link', title: 'Chave da Web API da Steam', sub: 'Fica guardada e nunca volta para a tela', val: sd.hasApiKey || sd.apiKey ? 'Salva' : 'Não preenchida' },
-        { id: 'steamTest', cfg: 'steam.test', type: 'action', title: 'Testar conexão', sub: busy.steamMsg || 'Busca seus jogos na Steam', btn: busy.steamTest ? 'Testando…' : 'Testar' },
-        { id: 'achImport', cfg: 'ach.import', type: 'action', title: 'Importar histórico', sub: 'Traz as conquistas que você já tinha', btn: busy.achImport ? 'Importando…' : 'Importar' }
+        { section: 'RetroAchievements', id: 'sw:ra.enabled', cfg: 'ra.enabled', type: 'toggle', title: t('Conquistas do RetroAchievements'), sub: t('Desbloqueia conquistas nos jogos retrô'), on: ra.enabled !== false },
+        { id: 'txt:ra.user', cfg: 'ra.user', type: 'link', title: t('Usuário'), sub: t('Seu nome de usuário no site'), val: ra.user || t('Não preenchido') },
+        { id: 'txt:ra.key', cfg: 'ra.key', type: 'link', title: t('Chave da Web API'), sub: t('Fica guardada e nunca volta para a tela'), val: ra.key ? t('Salva') : t('Não preenchida') },
+        { id: 'raTest', cfg: 'ra.test', type: 'action', title: t('Testar conexão'), sub: busy.raMsg || 'Confere usuário e chave no site', btn: busy.raTest ? t('Testando…') : t('Testar') },
+        { section: 'Steam', id: 'txt:steam.id', cfg: 'steam.id', type: 'link', title: 'SteamID64', sub: t('Número de 17 dígitos do seu perfil'), val: sd.steamId || t('Não preenchido') },
+        { id: 'txt:steam.key', cfg: 'steam.key', type: 'link', title: t('Chave da Web API da Steam'), sub: t('Fica guardada e nunca volta para a tela'), val: sd.hasApiKey || sd.apiKey ? t('Salva') : t('Não preenchida') },
+        { id: 'steamTest', cfg: 'steam.test', type: 'action', title: t('Testar conexão'), sub: busy.steamMsg || 'Busca seus jogos na Steam', btn: busy.steamTest ? t('Testando…') : t('Testar') },
+        { id: 'achImport', cfg: 'ach.import', type: 'action', title: t('Importar histórico'), sub: t('Traz as conquistas que você já tinha'), btn: busy.achImport ? t('Importando…') : t('Importar') }
       ];
       const l = snap.raEmu;
       const groups = new Map();
@@ -122,9 +123,9 @@
         const k = x.emulator || x.emu || x.name || x.system;
         if (!groups.has(k)) groups.set(k, x);
       });
-      const resumo = !l ? 'Ainda não verificado' : !groups.size ? 'Nenhum emulador com conquistas configurado'
-        : [...groups.entries()].map(([k, x]) => `${base(k) || k}: ${RA_STATE[x.state] || 'Não verificado'}`).join(' · ');
-      out.push({ section: 'Login nos emuladores', id: 'raEmu', cfg: 'ra.emulators', type: 'action', title: 'Login nos emuladores', sub: resumo, btn: busy.raEmu ? 'Verificando…' : 'Verificar de novo' });
+      const resumo = !l ? t('Ainda não verificado') : !groups.size ? t('Nenhum emulador com conquistas configurado')
+        : [...groups.entries()].map(([k, x]) => `${base(k) || k}: ${RA_STATE[x.state] || t('Não verificado')}`).join(' · ');
+      out.push({ section: t('Login nos emuladores'), id: 'raEmu', cfg: 'ra.emulators', type: 'action', title: t('Login nos emuladores'), sub: resumo, btn: busy.raEmu ? t('Verificando…') : t('Verificar de novo') });
       return out;
     }
     return [];
@@ -147,7 +148,7 @@
       const focus = () => { const ks = keys(); idx = Math.max(0, Math.min(ks.length - 1, idx)); ks.forEach((k, i) => k.classList.toggle('fk-pad-focus', i === idx)); };
       const md = root.FORK_MODAL.open({
         id: 'fkConsoleSettingsOsk', className: 'fkcs-backdrop', ariaLabel: o.title,
-        html: `<div class="fkcs-shell fkcs-osk">${osk.html({ idp: 'cs-k', group: 'cs-osk', title: o.title, sub: o.sub, label: o.title, action: 'Salvar' })}</div>`,
+        html: `<div class="fkcs-shell fkcs-osk">${osk.html({ idp: 'cs-k', group: 'cs-osk', title: o.title, sub: o.sub, label: o.title, action: t('Salvar') })}</div>`,
         onAction: act => {
           if (act === 'back') { finish(null); return true; }
           if (m && m.onAction(act)) return true;
@@ -165,10 +166,10 @@
   }
 
   const TEXT = {
-    'ra.user': { title: 'Usuário do RetroAchievements', sub: 'O mesmo nome do login no site', value: () => (getCfg().ra || {}).user || '' },
-    'ra.key': { title: 'Chave da Web API do RetroAchievements', sub: 'Copie em retroachievements.org, em Configurações', value: () => '' },
-    'steam.id': { title: 'SteamID64', sub: 'Número de 17 dígitos do seu perfil', value: () => ((snap.steamDl && snap.steamDl.config) || {}).steamId || '' },
-    'steam.key': { title: 'Chave da Web API da Steam', sub: 'Gere em steamcommunity.com/dev/apikey', value: () => '' }
+    'ra.user': { title: t('Usuário do RetroAchievements'), sub: t('O mesmo nome do login no site'), value: () => (getCfg().ra || {}).user || '' },
+    'ra.key': { title: t('Chave da Web API do RetroAchievements'), sub: t('Copie em retroachievements.org, em Configurações'), value: () => '' },
+    'steam.id': { title: 'SteamID64', sub: t('Número de 17 dígitos do seu perfil'), value: () => ((snap.steamDl && snap.steamDl.config) || {}).steamId || '' },
+    'steam.key': { title: t('Chave da Web API da Steam'), sub: t('Gere em steamcommunity.com/dev/apikey'), value: () => '' }
   };
 
   async function saveText(key, v) {
@@ -179,14 +180,14 @@
       cfg.ra = cfg.ra || { user: '', key: '', enabled: true };
       cfg.ra[key === 'ra.user' ? 'user' : 'key'] = v;
       await saveCfg();
-      return 'Conta do RetroAchievements salva.';
+      return t('Conta do RetroAchievements salva.');
     }
     if (!f.steamDownloadsSetConfig) return '';
     if (key === 'steam.key' && !v) return '';
     // O estado sem force devolve o retrato antigo; a resposta do setConfig já traz a conta gravada.
     const saved = await f.steamDownloadsSetConfig(key === 'steam.id' ? { steamId: v } : { apiKey: v });
     if (saved && typeof saved === 'object') snap.steamDl = Object.assign({}, snap.steamDl, { config: saved });
-    return 'Conta da Steam salva.';
+    return t('Conta da Steam salva.');
   }
 
   // Executa a linha. paint() redesenha o painel durante as etapas demoradas. Devolve a mensagem de status.
@@ -195,8 +196,8 @@
     const cfg = getCfg();
     const step = async (k, fn) => { busy[k] = true; paint(); try { return await fn(); } finally { busy[k] = false; } };
     if (id.startsWith('txt:')) {
-      const key = id.slice(4), t = TEXT[key];
-      const v = await askText({ title: t.title, sub: t.sub, value: t.value() });
+      const key = id.slice(4), tx = TEXT[key];
+      const v = await askText({ title: tx.title, sub: tx.sub, value: tx.value() });
       return v === null ? '' : saveText(key, v);
     }
     if (id.startsWith('ni:')) {
@@ -204,7 +205,7 @@
       if (!c || !c.setShowNotInstalled) return '';
       const next = !(c.getShowNotInstalled && c.getShowNotInstalled(lib));
       c.setShowNotInstalled(lib, next);
-      return next ? 'Jogos não instalados à mostra.' : 'Jogos não instalados escondidos.';
+      return next ? t('Jogos não instalados à mostra.') : t('Jogos não instalados escondidos.');
     }
     if (id.startsWith('sw:')) {
       const [ns, key] = id.slice(3).split('.');
@@ -212,29 +213,29 @@
         if (!f.localSetConfig) return '';
         const r = await f.localSetConfig({ tagDriveAsFeature: !(snap.local || {}).tagDriveAsFeature });
         if (r && r.state) snap.local = r.state;
-        return 'Preferência salva.';
+        return t('Preferência salva.');
       }
       cfg[ns] = cfg[ns] || {};
       const cur = ns === 'steam' && key === 'hideTools' ? !!cfg[ns][key] : cfg[ns][key] !== false;
       cfg[ns][key] = !cur;
       await saveCfg();
       if (ns === 'steam' || ns === 'pc') rescan();
-      return 'Preferência salva.';
+      return t('Preferência salva.');
     }
     if (id.startsWith('rom:') || id.startsWith('emu:')) {
       const sys = id.slice(4), c = cfg.systems && cfg.systems[sys];
       if (!c) return '';
       const isRom = id.startsWith('rom:');
-      const p = await pickPath(isRom ? 'folder' : 'file', isRom ? 'Escolha a pasta de jogos deste console' : 'Escolha o programa do emulador');
+      const p = await pickPath(isRom ? 'folder' : 'file', isRom ? t('Escolha a pasta de jogos deste console') : t('Escolha o programa do emulador'));
       if (!p) return '';
       let dir = '';
       if (isRom) { c.romDirs = Array.isArray(c.romDirs) ? c.romDirs : []; if (c.romDirs.length) c.romDirs[0] = p; else c.romDirs.push(p); } else {
         c.emulator = p;
         // Emulador primeiro, jogos depois: sem pasta de jogos, já pede a pasta para puxar os jogos.
-        if (!(c.romDirs || []).length) { dir = await pickPath('folder', 'Agora escolha a pasta de jogos deste console'); if (dir) c.romDirs = [dir]; }
+        if (!(c.romDirs || []).length) { dir = await pickPath('folder', t('Agora escolha a pasta de jogos deste console')); if (dir) c.romDirs = [dir]; }
       }
       await saveCfg(); rescan();
-      return isRom ? 'Pasta de jogos salva. Buscando os jogos.' : dir ? 'Emulador e pasta de jogos salvos. Buscando os jogos.' : 'Emulador salvo.';
+      return isRom ? t('Pasta de jogos salva. Buscando os jogos.') : dir ? t('Emulador e pasta de jogos salvos. Buscando os jogos.') : t('Emulador salvo.');
     }
     switch (id) {
       case 'addConsole': {
@@ -242,34 +243,34 @@
         const cur = hidden[addPick % (hidden.length || 1)];
         if (!cur) return '';
         shownExtra.add(cur.id); addPick = 0;
-        return `${cur.name} adicionado. Escolha o emulador e, em seguida, a pasta de jogos.`;
+        return t('{console} adicionado. Escolha o emulador e, em seguida, a pasta de jogos.', { console: cur.name });
       }
-      case 'steamPath': { const p = await pickPath('folder', 'Escolha a pasta da Steam'); if (!p) return ''; cfg.steam = cfg.steam || {}; cfg.steam.path = p; await saveCfg(); rescan(); return 'Pasta da Steam salva.'; }
+      case 'steamPath': { const p = await pickPath('folder', t('Escolha a pasta da Steam')); if (!p) return ''; cfg.steam = cfg.steam || {}; cfg.steam.path = p; await saveCfg(); rescan(); return t('Pasta da Steam salva.'); }
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); if (f.recompState) snap.recomp = await f.recompState(); return '';
-      case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : 'Pasta adicionada.'; }
+      case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : t('Pasta adicionada.'); }
       case 'raTest': {
-        if (!bs() || !bs().testApi) return 'O teste não está disponível aqui.';
+        if (!bs() || !bs().testApi) return t('O teste não está disponível aqui.');
         const r = await step('raTest', () => bs().testApi('ra').catch(e => ({ state: 'fail', msg: e && e.message })));
-        busy.raMsg = r && r.state === 'ok' ? 'Conectado' : r && r.state === 'none' ? 'Preencha usuário e chave primeiro' : `Não conectou${r && r.msg ? `: ${r.msg}` : ''}`;
+        busy.raMsg = r && r.state === 'ok' ? t('Conectado') : r && r.state === 'none' ? t('Preencha usuário e chave primeiro') : r && r.msg ? t('Não conectou: {erro}', { erro: r.msg }) : t('Não conectou');
         return busy.raMsg;
       }
       case 'steamTest': {
         if (!f.steamDownloadsRefreshOwned) return '';
         const r = await step('steamTest', () => f.steamDownloadsRefreshOwned({ force: true }).catch(e => ({ error: e && e.message })));
-        busy.steamMsg = r && r.error ? `Não conectou: ${r.error}` : 'Steam conectada.';
+        busy.steamMsg = r && r.error ? t('Não conectou: {erro}', { erro: r.error }) : t('Steam conectada.');
         return busy.steamMsg;
       }
       case 'achImport': {
         if (!f.achievementsImport) return '';
         const r = await step('achImport', () => f.achievementsImport({ pickFile: false }).catch(e => ({ error: e && e.message })));
-        return r && r.error ? `Não deu para importar: ${r.error}` : 'Histórico importado.';
+        return r && r.error ? t('Não deu para importar: {erro}', { erro: r.error }) : t('Histórico importado.');
       }
       case 'raEmu': {
         if (!bs() || !bs().raEmulators) return '';
         const l = await step('raEmu', () => bs().raEmulators().catch(() => null));
         snap.raEmu = Array.isArray(l) ? l : snap.raEmu || [];
-        return 'Login nos emuladores verificado.';
+        return t('Login nos emuladores verificado.');
       }
       default: return '';
     }

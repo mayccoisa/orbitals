@@ -3,6 +3,8 @@
 // DOM persistente, barra via scaleX, micro-ícone orbital, entrada em cascata e feedback em PT-BR).
 // Não registra keydown nem lê getGamepads.
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, n) => (p && p[n] != null ? p[n] : m)); // [FORK] idioma: util/i18n.js
+  const isEn = () => !!(root.FORK_I18N && root.FORK_I18N.current() === 'en');
   const esc = s => (root.FORK_ESC
     ? root.FORK_ESC(s)
     : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -20,43 +22,43 @@
     if (!s) return '';
     if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min`;
     const h = s / 3600;
-    return `${h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h)} h`;
+    return `${h < 10 ? (isEn() ? h.toFixed(1) : h.toFixed(1).replace('.', ',')) : Math.round(h)} h`;
   }
 
   function translateLaunchStatus(rawText, platName) {
     const raw = String(rawText || '').trim();
-    const via = platName || 'plataforma';
-    if (!raw) return `Preparando ${via}...`;
+    const via = platName || t('plataforma');
+    if (!raw) return t('Preparando {via}...', { via });
 
     let m = raw.match(/^Starting through\s+(.+)$/i);
-    if (m) return `Acionando ${m[1].trim()} e aguardando janela...`;
+    if (m) return t('Acionando {via} e aguardando janela...', { via: m[1].trim() });
 
     m = raw.match(/^Starting from\s+(.+)$/i);
-    if (m) return `Iniciando via ${m[1].trim()}...`;
+    if (m) return t('Iniciando via {via}...', { via: m[1].trim() });
 
     m = raw.match(/^Starting\s+(.+)$/i);
-    if (m) return `Iniciando ${m[1].trim()}...`;
+    if (m) return t('Iniciando {nome}...', { nome: m[1].trim() });
 
-    if (/^Starting$/i.test(raw)) return 'Iniciando jogo...';
-    if (/^Opening app$/i.test(raw)) return 'Abrindo aplicativo...';
+    if (/^Starting$/i.test(raw)) return t('Iniciando jogo...');
+    if (/^Opening app$/i.test(raw)) return t('Abrindo aplicativo...');
 
     m = raw.match(/^Opening\s+(.+)$/i);
-    if (m) return `Abrindo ${m[1].trim()}...`;
+    if (m) return t('Abrindo {nome}...', { nome: m[1].trim() });
 
     m = raw.match(/^Running through\s+([^\.\n]+)/i);
-    if (m) return `Em execução via ${m[1].trim()}. Pressione B ou Esc para voltar.`;
+    if (m) return t('Em execução via {via}. Pressione B ou Esc para voltar.', { via: m[1].trim() });
 
     if (/^Playing/i.test(raw)) {
-      return 'Jogo em execução. Use o botão Guia para acessar o menu rápido.';
+      return t('Jogo em execução. Use o botão Guia para acessar o menu rápido.');
     }
     if (/^Couldn't start:/i.test(raw)) {
-      return raw.replace(/^Couldn't start:/i, 'Não foi possível iniciar:');
+      return raw.replace(/^Couldn't start:/i, t('Não foi possível iniciar:'));
     }
     if (/closed right away/i.test(raw)) {
-      return 'O emulador fechou logo após iniciar. Confira a configuração ou BIOS.';
+      return t('O emulador fechou logo após iniciar. Confira a configuração ou BIOS.');
     }
     if (/^(Press |Close the game)/i.test(raw)) {
-      return 'Pressione B ou Esc para voltar para a biblioteca.';
+      return t('Pressione B ou Esc para voltar para a biblioteca.');
     }
     return raw;
   }
@@ -65,38 +67,38 @@
     const table = {
       prep: {
         pct: 24,
-        badge: 'Iniciando jogo',
-        statusDefault: 'Preparando ambiente do jogo...',
+        badge: t('Iniciando jogo'),
+        statusDefault: t('Preparando ambiente do jogo...'),
         steps: ['active', 'pending', 'pending']
       },
       platform: {
         pct: 62,
-        badge: 'Iniciando jogo',
-        statusDefault: 'Acionando plataforma e carregando dados...',
+        badge: t('Iniciando jogo'),
+        statusDefault: t('Acionando plataforma e carregando dados...'),
         steps: ['done', 'active', 'pending']
       },
       window: {
         pct: 86,
-        badge: 'Abrindo janela',
-        statusDefault: 'Aguardando janela do jogo assumir a tela...',
+        badge: t('Abrindo janela'),
+        statusDefault: t('Aguardando janela do jogo assumir a tela...'),
         steps: ['done', 'done', 'active']
       },
       ready: {
         pct: 100,
-        badge: 'Janela pronta',
-        statusDefault: 'Tudo pronto, iniciando jogo...',
+        badge: t('Janela pronta'),
+        statusDefault: t('Tudo pronto, iniciando jogo...'),
         steps: ['done', 'done', 'done']
       },
       external: {
         pct: 100,
-        badge: 'Em execução',
-        statusDefault: 'Jogo iniciado em janela externa.',
+        badge: t('Em execução'),
+        statusDefault: t('Jogo iniciado em janela externa.'),
         steps: ['done', 'done', 'done']
       },
       error: {
         pct: 100,
-        badge: 'Não iniciou',
-        statusDefault: 'Não foi possível iniciar este jogo.',
+        badge: t('Não iniciou'),
+        statusDefault: t('Não foi possível iniciar este jogo.'),
         steps: ['done', 'done', 'err']
       }
     };
@@ -104,7 +106,7 @@
     const pct = (typeof customPct === 'number' && Number.isFinite(customPct))
       ? Math.max(0, Math.min(100, Math.round(customPct)))
       : row.pct;
-    const labels = ['Ambiente pronto', 'Plataforma acionada', 'Janela do jogo'];
+    const labels = [t('Ambiente pronto'), t('Plataforma acionada'), t('Janela do jogo')];
     return {
       pct,
       badge: row.badge,
@@ -125,12 +127,12 @@
     const sec = stats && g.id && stats[g.id] ? stats[g.id].totalSec : 0;
     const h = fmtHours(sec);
     return {
-      title: g.title || 'Jogo',
+      title: g.title || t('Jogo'),
       platName,
       platLogo,
       posterUrl,
       backdropUrl,
-      hoursLabel: h ? `${h} jogadas` : ''
+      hoursLabel: h ? t('{h} jogadas', { h }) : ''
     };
   }
 
@@ -154,7 +156,7 @@
     model: buildLaunchModel(null, null, null),
     phase: 'prep',
     pct: 24,
-    status: 'Preparando ambiente do jogo...',
+    status: t('Preparando ambiente do jogo...'),
     note: '',
     cmd: '',
     error: false
@@ -214,14 +216,14 @@
                 <p class="fkcl-status" data-fkcl-status></p>
                 <span class="fkcl-pct" data-fkcl-pct>24%</span>
               </div>
-              <div class="fkcl-bar" role="progressbar" aria-valuenow="24" aria-valuemin="0" aria-valuemax="100" aria-label="Inicialização do jogo" data-fkcl-bar>
+              <div class="fkcl-bar" role="progressbar" aria-valuenow="24" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t('Inicialização do jogo'))}" data-fkcl-bar>
                 <div class="fkcl-bar-fill" data-fkcl-bar-fill></div>
                 <div class="fkcl-bar-shimmer" aria-hidden="true"></div>
               </div>
               <div class="fkcl-steps" data-fkcl-steps>
-                <div class="fkcl-step" data-fkcl-step="0"><span class="fkcl-step-dot" aria-hidden="true"></span><span>Ambiente pronto</span></div>
-                <div class="fkcl-step" data-fkcl-step="1"><span class="fkcl-step-dot" aria-hidden="true"></span><span>Plataforma acionada</span></div>
-                <div class="fkcl-step" data-fkcl-step="2"><span class="fkcl-step-dot" aria-hidden="true"></span><span>Janela do jogo</span></div>
+                <div class="fkcl-step" data-fkcl-step="0"><span class="fkcl-step-dot" aria-hidden="true"></span><span>${t('Ambiente pronto')}</span></div>
+                <div class="fkcl-step" data-fkcl-step="1"><span class="fkcl-step-dot" aria-hidden="true"></span><span>${t('Plataforma acionada')}</span></div>
+                <div class="fkcl-step" data-fkcl-step="2"><span class="fkcl-step-dot" aria-hidden="true"></span><span>${t('Janela do jogo')}</span></div>
               </div>
               <p class="fkcl-note" data-fkcl-note hidden></p>
               <p class="fkcl-cmd" data-fkcl-cmd hidden></p>
@@ -229,15 +231,15 @@
           </div>
         </div>
       </div>
-      <footer class="fkcl-foot" aria-label="Comandos da tela de carregamento">
+      <footer class="fkcl-foot" aria-label="${esc(t('Comandos da tela de carregamento'))}">
         <div class="fkcl-foot-hints">
           <button type="button" class="fkcl-cancel-btn" data-fkcl-cancel>
             <span class="fkc-g fkc-g-face fkc-g-b" aria-hidden="true">B</span>
-            <span data-fkcl-cancel-label>Cancelar ou voltar</span>
+            <span data-fkcl-cancel-label>${t('Cancelar ou voltar')}</span>
           </button>
           <span class="fkcl-hint">
             <span class="fkc-g fkc-g-ico fkc-g-home" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/></svg></span>
-            <span>Guia disponível durante o jogo</span>
+            <span>${t('Guia disponível durante o jogo')}</span>
           </span>
         </div>
       </footer>
@@ -278,7 +280,7 @@
         if (api && typeof api.watchCancel === 'function') {
           Promise.resolve(api.watchCancel()).then(r => {
             if (r && r.cancelled) return;
-            state.note = 'Feche a janela do jogo ou pressione B / Esc para voltar ao hub.';
+            state.note = t('Feche a janela do jogo ou pressione B / Esc para voltar ao hub.');
             patchStage();
           }).catch(e => { console.warn('[fork:launch] watchCancel failed:', e.message); });
         }
@@ -367,7 +369,7 @@
         dom.cmd.hidden = true;
       }
 
-      dom.cancelLabel.textContent = isErr ? 'Voltar para o hub' : 'Cancelar ou voltar';
+      dom.cancelLabel.textContent = isErr ? t('Voltar para o hub') : t('Cancelar ou voltar');
     } finally {
       inRender = false;
     }
@@ -401,7 +403,7 @@
     const lBg = document.getElementById('lBg');
     const lWord = document.getElementById('lWord');
 
-    if (lTitle && lTitle.textContent && (!state.model.title || state.model.title === 'Jogo')) {
+    if (lTitle && lTitle.textContent && (!state.model.title || state.model.title === t('Jogo'))) {
       state.model.title = lTitle.textContent.trim();
     }
     if (lWord && lWord.textContent && state.model.platName === 'PC') {
@@ -448,7 +450,7 @@
           clearTimers();
           state.phase = 'ready';
           state.pct = 100;
-          state.status = 'Tudo pronto, iniciando jogo...';
+          state.status = t('Tudo pronto, iniciando jogo...');
           if (!playedReadySound) { playedReadySound = true; motionSound('playLaunchReady'); }
           patchStage();
         });
@@ -458,8 +460,8 @@
           clearTimers();
           state.phase = 'external';
           state.pct = 100;
-          state.status = `Em execução via ${state.model.platName}.`;
-          state.note = 'Pressione B ou Esc se desejar voltar ao hub.';
+          state.status = t('Em execução via {via}.', { via: state.model.platName });
+          state.note = t('Pressione B ou Esc se desejar voltar ao hub.');
           patchStage();
         });
       }
@@ -471,8 +473,8 @@
             state.phase = 'error';
             state.pct = 100;
             if (!playedErrorSound) { playedErrorSound = true; motionSound('playLaunchError'); }
-            state.status = translateLaunchStatus(info.error || 'O jogo fechou logo após iniciar.', state.model.platName);
-            state.note = 'Pressione B ou Esc para voltar.';
+            state.status = translateLaunchStatus(info.error || t('O jogo fechou logo após iniciar.'), state.model.platName);
+            state.note = t('Pressione B ou Esc para voltar.');
             patchStage();
           }
         });
@@ -513,7 +515,7 @@
       model: m,
       phase: 'prep',
       pct: 24,
-      status: 'Preparando ambiente do jogo...',
+      status: t('Preparando ambiente do jogo...'),
       note: '',
       cmd: '',
       error: false
@@ -535,7 +537,7 @@
       if (state.error || (state.phase !== 'prep' && state.phase !== 'platform')) return;
       state.phase = 'window';
       state.pct = 86;
-      state.status = 'Aguardando janela do jogo assumir a tela...';
+      state.status = t('Aguardando janela do jogo assumir a tela...');
       patchStage();
     }, 1450));
   }
@@ -549,7 +551,7 @@
       model: buildLaunchModel(o.game, o.shelf, o.stats),
       phase: o.phase || 'window',
       pct: o.pct != null ? o.pct : 74,
-      status: o.status || 'Acionando Steam e preparando tela cheia...',
+      status: o.status || t('Acionando Steam e preparando tela cheia...'),
       note: o.note || '',
       cmd: o.cmd || '',
       error: !!o.error

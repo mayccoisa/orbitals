@@ -5,10 +5,12 @@
 (function (root) {
   const KIND = { search: 'cover', cover: 'cover', icon: 'icon', hero: 'hero' };
   const ORDER = ['cover', 'icon', 'hero'];
-  const TAB = { cover: 'Capa', icon: 'Ícone', hero: 'Fundo' };
-  const WHERE = { cover: 'Aparece na grade da biblioteca e no perfil do jogo', icon: 'Aparece nas listas e ao lado do nome do jogo', hero: 'Fica atrás da tela do jogo, escurecida e desfocada' };
-  const SAVED = { cover: 'Capa salva.', icon: 'Ícone salvo.', hero: 'Fundo salvo.' };
-  const SOURCE = { google: 'Google Imagens', duckduckgo: 'DuckDuckGo Imagens' };
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && p[x] != null ? p[x] : m)); // [FORK] idioma: util/i18n.js
+  const TAB = { cover: t('Capa'), icon: t('Ícone'), hero: t('Fundo') };
+  const WHERE = { cover: t('Aparece na grade da biblioteca e no perfil do jogo'), icon: t('Aparece nas listas e ao lado do nome do jogo'), hero: t('Fica atrás da tela do jogo, escurecida e desfocada') };
+  const SAVED = { cover: t('Capa salva.'), icon: t('Ícone salvo.'), hero: t('Fundo salvo.') };
+  const SEARCHING = { cover: t('Buscando capa…'), icon: t('Buscando ícone…'), hero: t('Buscando fundo…') };
+  const SOURCE = { google: t('Google Imagens'), duckduckgo: t('DuckDuckGo Imagens') };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
   const glyph = b => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph(b) : `<span class="fkc-g">${esc(b.toUpperCase())}</span>`;
@@ -62,31 +64,31 @@
   const osk = () => root.FORK_CONSOLE_OSK;
   const suggestion = g => { const t = root.FORK_GAME_TITLE; return t ? t.cleanTitle(g.fileTitle || g.title) : ''; };
   function termHtml() {
-    return osk().html({ idp: 'is-k', title: 'Buscar imagens', sub: `${TAB[st.kind]} de ${st.game.title || 'jogo'} · a busca usa o Google Imagens`, label: 'Termo da busca', action: 'Buscar imagens' })
+    return osk().html({ idp: 'is-k', title: t('Buscar imagens'), sub: t('{tipo} de {jogo} · a busca usa o Google Imagens', { tipo: TAB[st.kind], jogo: st.game.title || t('jogo') }), label: t('Termo da busca'), action: t('Buscar imagens') })
       + '<p class="fkgm-msg" data-gm-msg role="status" hidden></p>';
   }
   function previewHtml() {
     const o = st.items[st.sel] || st.items[0];
     if (!o) return '';
     const r = ratio(o.w, o.h);
-    return `<p class="fkis-cap">Prévia · imagem ${st.items.indexOf(o) + 1} de ${st.total || st.items.length}</p>
+    return `<p class="fkis-cap">${t('Prévia · imagem {i} de {total}', { i: st.items.indexOf(o) + 1, total: st.total || st.items.length })}</p>
       <div class="fkis-pimg"><img src="${esc(o.thumb)}" alt=""></div>
-      <p class="fkis-pt">${esc([size(o), SOURCE[st.source] || 'Busca online'].filter(Boolean).join(' · '))}</p>
-      ${r ? `<p class="fkis-pl">Proporção ${esc(r)}</p>` : ''}<p class="fkis-pl">${esc(WHERE[st.kind])}</p>
-      <button type="button" class="fkis-use" data-is-use>${glyph('ok')}<span>Usar esta imagem</span></button>`;
+      <p class="fkis-pt">${esc([size(o), SOURCE[st.source] || t('Busca online')].filter(Boolean).join(' · '))}</p>
+      ${r ? `<p class="fkis-pl">${esc(t('Proporção {r}', { r }))}</p>` : ''}<p class="fkis-pl">${esc(WHERE[st.kind])}</p>
+      <button type="button" class="fkis-use" data-is-use>${glyph('ok')}<span>${t('Usar esta imagem')}</span></button>`;
   }
   function gridHtml() {
-    const items = st.items.map((o, i) => `<button type="button" class="fkis-item" data-is-pick="${esc(o.id)}" data-is-i="${i}" data-fx data-fx-group="game-menu" data-fx-id="is-r-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Usar esta imagem;x:Mudar a busca;back:Voltar" aria-label="Imagem ${i + 1}${o.w ? `, ${o.w} por ${o.h}` : ''}"><img src="${esc(o.thumb)}" alt="" decoding="async">${o.w ? `<span class="fkis-size">${esc(size(o))}</span>` : ''}</button>`).join('');
+    const items = st.items.map((o, i) => `<button type="button" class="fkis-item" data-is-pick="${esc(o.id)}" data-is-i="${i}" data-fx data-fx-group="game-menu" data-fx-id="is-r-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Usar esta imagem')};x:${t('Mudar a busca')};back:${t('Voltar')}" aria-label="${o.w ? t('Imagem {i}, {w} por {h}', { i: i + 1, w: o.w, h: o.h }) : t('Imagem {i}', { i: i + 1 })}"><img src="${esc(o.thumb)}" alt="" decoding="async">${o.w ? `<span class="fkis-size">${esc(size(o))}</span>` : ''}</button>`).join('');
     const left = st.total ? Math.max(0, st.total - st.items.length) : 0;
-    const more = st.more ? `<button type="button" class="fkis-more" data-is-more data-fx data-fx-group="game-menu" data-fx-id="is-more" data-fx-hints="ok:Carregar mais;back:Voltar">+ Carregar mais${left ? ` <span>${left} ${left === 1 ? 'imagem' : 'imagens'}</span>` : ''}</button>` : '';
+    const more = st.more ? `<button type="button" class="fkis-more" data-is-more data-fx data-fx-group="game-menu" data-fx-id="is-more" data-fx-hints="ok:${t('Carregar mais')};back:${t('Voltar')}">+ ${t('Carregar mais')}${left ? ` <span>${t({ one: '{n} imagem', other: '{n} imagens' }, { n: left })}</span>` : ''}</button>` : '';
     const tabs = ORDER.map(k => `<button type="button" class="fkis-tab${k === st.kind ? ' is-on' : ''}" data-is-tab="${k}" aria-pressed="${k === st.kind}">${TAB[k]}</button>`).join('');
     const n = st.total || st.items.length;
-    return `<div class="fkis"><div class="fkis-top"><div><h2 class="fkis-title">Escolher imagem</h2><p class="fkis-sub">${esc(st.game.title || '')}</p></div>
-        <nav class="fkis-tabs" aria-label="Tipo de imagem">${glyph('lb')}${tabs}${glyph('rb')}</nav></div>
-      <div class="fkis-term"><div class="fkis-q">${SEARCH}<b>${esc(st.term)}</b><span class="fkis-n">${n} ${n === 1 ? 'resultado' : 'resultados'}</span></div>
-        <button type="button" class="fkis-change" data-is-change>${glyph('x')}<span>Mudar a busca</span></button></div>
-      <div class="fkis-body"><div class="fkis-scroll"><div class="fkis-grid is-${st.kind}" role="listbox" aria-label="Resultados">${items}</div>${more}<p class="fkgm-msg" data-gm-msg role="status" hidden></p></div>
-        <aside class="fkis-prev" data-is-prev aria-label="Prévia">${previewHtml()}</aside></div></div>`;
+    return `<div class="fkis"><div class="fkis-top"><div><h2 class="fkis-title">${t('Escolher imagem')}</h2><p class="fkis-sub">${esc(st.game.title || '')}</p></div>
+        <nav class="fkis-tabs" aria-label="${t('Tipo de imagem')}">${glyph('lb')}${tabs}${glyph('rb')}</nav></div>
+      <div class="fkis-term"><div class="fkis-q">${SEARCH}<b>${esc(st.term)}</b><span class="fkis-n">${t({ one: '{n} resultado', other: '{n} resultados' }, { n })}</span></div>
+        <button type="button" class="fkis-change" data-is-change>${glyph('x')}<span>${t('Mudar a busca')}</span></button></div>
+      <div class="fkis-body"><div class="fkis-scroll"><div class="fkis-grid is-${st.kind}" role="listbox" aria-label="${t('Resultados')}">${items}</div>${more}<p class="fkgm-msg" data-gm-msg role="status" hidden></p></div>
+        <aside class="fkis-prev" data-is-prev aria-label="${t('Prévia')}">${previewHtml()}</aside></div></div>`;
   }
   function paintPreview() {
     const p = st && st.h.panel(), box = p && p.querySelector('[data-is-prev]');
@@ -117,9 +119,9 @@
     paintPreview();
     if (focusIdx != null) { const el = p.querySelector(`[data-fx-id="is-r-${focusIdx}"]`); if (el && st.h.engine) st.h.engine.focus(el, 'restore'); }
   }
-  const FOOT_GRID = [['ok', 'Usar esta imagem'], ['x', 'Mudar a busca'], ['lbrb', 'Trocar tipo'], ['back', 'Voltar']];
+  const FOOT_GRID = [['ok', t('Usar esta imagem')], ['x', t('Mudar a busca')], ['lbrb', t('Trocar tipo')], ['back', t('Voltar')]];
   function showTerm() {
-    st.view = 'term'; st.h.show(termHtml(), osk().FOOT('Buscar'));
+    st.view = 'term'; st.h.show(termHtml(), osk().FOOT(t('Buscar')));
     const box = st.h.panel() && st.h.panel().querySelector('[data-osk]');
     st.osk = box ? osk().mount(box, { value: st.term, suggestion: suggestion(st.game), onSubmit: v => { st.term = v; run(); }, onChange: v => { if (st) st.term = v; } }) : null;
   }
@@ -130,42 +132,42 @@
   }
   async function run() {
     if (st.busy) return;
-    if (!String(st.term).trim()) { st.h.say('Escreva o nome do jogo para buscar.'); return; }
-    st.busy = true; st.h.say(`Buscando ${TAB[st.kind].toLowerCase()}…`);
+    if (!String(st.term).trim()) { st.h.say(t('Escreva o nome do jogo para buscar.')); return; }
+    st.busy = true; st.h.say(SEARCHING[st.kind]);
     try {
       const r = await api().imageSearch(st.game.id, st.term, st.kind);
-      if (!r || !r.ok) { st.h.say((r && r.error) || 'A busca falhou. Confira a internet e tente de novo.'); return; }
+      if (!r || !r.ok) { st.h.say((r && r.error) || t('A busca falhou. Confira a internet e tente de novo.')); return; }
       const pg = await api().imageSearchPage(0);
       st.items = (pg && pg.items) || []; st.page = 0; st.more = !!(pg && pg.more); st.total = +r.total || 0; st.source = r.source || '';
-      if (!st.items.length) { st.h.say('Nenhuma imagem pôde ser carregada. Tente outro termo.'); return; }
+      if (!st.items.length) { st.h.say(t('Nenhuma imagem pôde ser carregada. Tente outro termo.')); return; }
       showGrid();
     } catch (e) {
       console.warn('[fork:console-image-search] busca:', e && e.message);
-      if (st) st.h.say('A busca falhou. Confira a internet e tente de novo.');
+      if (st) st.h.say(t('A busca falhou. Confira a internet e tente de novo.'));
     } finally { if (st) st.busy = false; }
   }
   async function loadMore() {
     if (!st || st.busy) return;
-    st.busy = true; st.h.say('Carregando mais…');
+    st.busy = true; st.h.say(t('Carregando mais…'));
     try {
       const at = st.items.length, pg = await api().imageSearchPage(st.page + 1);
       st.page++; st.items = st.items.concat((pg && pg.items) || []); st.more = !!(pg && pg.more);
       showGrid(Math.min(at, st.items.length - 1));
     } catch (e) {
       console.warn('[fork:console-image-search] mais:', e && e.message);
-      if (st) st.h.say('Não foi possível carregar mais imagens.');
+      if (st) st.h.say(t('Não foi possível carregar mais imagens.'));
     } finally { if (st) st.busy = false; }
   }
   async function pick(id) {
     if (!st || st.busy) return;
-    st.busy = true; st.h.say('Baixando a imagem…');
+    st.busy = true; st.h.say(t('Baixando a imagem…'));
     try {
       const r = await api().imageSearchChoose(id);
-      if (!r || !r.ok) { st.h.say((r && r.error) || 'Não foi possível usar esta imagem. Escolha outra.'); return; }
+      if (!r || !r.ok) { st.h.say((r && r.error) || t('Não foi possível usar esta imagem. Escolha outra.')); return; }
       const h = st.h, kind = st.kind; st = null; h.setAction(null); h.back(); h.done(SAVED[kind]);
     } catch (e) {
       console.warn('[fork:console-image-search] escolher:', e && e.message);
-      if (st) st.h.say('Não foi possível usar esta imagem. Escolha outra.');
+      if (st) st.h.say(t('Não foi possível usar esta imagem. Escolha outra.'));
     } finally { if (st) st.busy = false; }
   }
   // no termo, o teclado trata X, Y, LT, LB/RB e Menu; na grade, X volta ao termo e LB/RB trocam o tipo

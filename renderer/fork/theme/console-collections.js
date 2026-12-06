@@ -9,6 +9,8 @@
     ? root.FORK_ESC(s)
     : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' e ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  const isEn = () => !!(root.FORK_I18N && root.FORK_I18N.current() === 'en');
   const collator = typeof Intl !== 'undefined' ? new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }) : null;
   const byName = (a, b) => (collator ? collator.compare(String(a || ''), String(b || '')) : String(a || '').localeCompare(String(b || '')));
 
@@ -17,20 +19,20 @@
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
 
   const KIND_OPTS = [
-    { id: 'genre', label: 'Gênero' },
-    { id: 'franchise', label: 'Franquia' },
-    { id: 'custom', label: 'Personalizada' }
+    { id: 'genre', label: t('Gênero') },
+    { id: 'franchise', label: t('Franquia') },
+    { id: 'custom', label: t('Personalizada') }
   ];
 
   const DEFAULT_PRESETS = [
-    { key: 'fighting', name: 'Jogos de luta', kind: 'genre', kindLabel: 'Gênero', description: 'Combates arcade, torneios 2D e arenas 3D mano a mano.', cardBg: 'linear-gradient(155deg, #7f1d1d 0%, #1c1917 65%, #0d0e11 100%)', presetArt: 'fork/collections/presets/fighting.jpg' },
-    { key: 'rpg', name: 'RPGs', kind: 'genre', kindLabel: 'Gênero', description: 'Mundos vastos, progressão de personagem, narrativas densas e combates táticos.', cardBg: 'linear-gradient(155deg, #312e81 0%, #1e1b4b 60%, #0d0e11 100%)', presetArt: 'fork/collections/presets/rpg.jpg' },
-    { key: 'racing', name: 'Corridas', kind: 'genre', kindLabel: 'Gênero', description: 'Velocidade máxima em circuitos, ralis, ruas noturnas e karts.', cardBg: 'linear-gradient(155deg, #0f766e 0%, #0f172a 60%, #0d0e11 100%)', presetArt: '' },
-    { key: 'resident-evil', name: 'Resident Evil', kind: 'franchise', kindLabel: 'Franquia', description: 'A franquia clássica de survival horror: mansões, Raccoon City e pesadelos biológicos.', cardBg: 'linear-gradient(155deg, #7f1d1d 0%, #271217 58%, #0d0e11 100%)', presetArt: '' },
-    { key: 'action-adventure', name: 'Ação e Aventura', kind: 'genre', kindLabel: 'Gênero', description: 'Jornadas cinematográficas, exploração de ruínas e combates épicos.', cardBg: 'linear-gradient(155deg, #92400e 0%, #1c1917 62%, #0d0e11 100%)', presetArt: 'fork/collections/presets/action-adventure.jpg' },
-    { key: 'platformer', name: 'Plataforma', kind: 'genre', kindLabel: 'Gênero', description: 'Saltos precisos, mundos criativos e clássicos 2D e 3D.', cardBg: 'linear-gradient(155deg, #1d4ed8 0%, #172554 62%, #0d0e11 100%)', presetArt: '' },
-    { key: 'horror', name: 'Terror', kind: 'genre', kindLabel: 'Gênero', description: 'Atmosfera opressiva, mistérios sombrios e sobrevivência no limite.', cardBg: 'linear-gradient(155deg, #4c1d95 0%, #18181b 64%, #0d0e11 100%)', presetArt: '' },
-    { key: 'shooter', name: 'Tiro e Ação Tática', kind: 'genre', kindLabel: 'Gênero', description: 'Ação em primeira e terceira pessoa, tiroteios intensos e ficção militar.', cardBg: 'linear-gradient(155deg, #0e7490 0%, #0f172a 64%, #0d0e11 100%)', presetArt: '' }
+    { key: 'fighting', name: t('Jogos de luta'), kind: 'genre', kindLabel: t('Gênero'), description: t('Combates arcade, torneios 2D e arenas 3D mano a mano.'), cardBg: 'linear-gradient(155deg, #7f1d1d 0%, #1c1917 65%, #0d0e11 100%)', presetArt: 'fork/collections/presets/fighting.jpg' },
+    { key: 'rpg', name: t('RPGs'), kind: 'genre', kindLabel: t('Gênero'), description: t('Mundos vastos, progressão de personagem, narrativas densas e combates táticos.'), cardBg: 'linear-gradient(155deg, #312e81 0%, #1e1b4b 60%, #0d0e11 100%)', presetArt: 'fork/collections/presets/rpg.jpg' },
+    { key: 'racing', name: t('Corridas'), kind: 'genre', kindLabel: t('Gênero'), description: t('Velocidade máxima em circuitos, ralis, ruas noturnas e karts.'), cardBg: 'linear-gradient(155deg, #0f766e 0%, #0f172a 60%, #0d0e11 100%)', presetArt: '' },
+    { key: 'resident-evil', name: 'Resident Evil', kind: 'franchise', kindLabel: t('Franquia'), description: t('A franquia clássica de survival horror: mansões, Raccoon City e pesadelos biológicos.'), cardBg: 'linear-gradient(155deg, #7f1d1d 0%, #271217 58%, #0d0e11 100%)', presetArt: '' },
+    { key: 'action-adventure', name: t('Ação e Aventura'), kind: 'genre', kindLabel: t('Gênero'), description: t('Jornadas cinematográficas, exploração de ruínas e combates épicos.'), cardBg: 'linear-gradient(155deg, #92400e 0%, #1c1917 62%, #0d0e11 100%)', presetArt: 'fork/collections/presets/action-adventure.jpg' },
+    { key: 'platformer', name: t('Plataforma'), kind: 'genre', kindLabel: t('Gênero'), description: t('Saltos precisos, mundos criativos e clássicos 2D e 3D.'), cardBg: 'linear-gradient(155deg, #1d4ed8 0%, #172554 62%, #0d0e11 100%)', presetArt: '' },
+    { key: 'horror', name: t('Terror'), kind: 'genre', kindLabel: t('Gênero'), description: t('Atmosfera opressiva, mistérios sombrios e sobrevivência no limite.'), cardBg: 'linear-gradient(155deg, #4c1d95 0%, #18181b 64%, #0d0e11 100%)', presetArt: '' },
+    { key: 'shooter', name: t('Tiro e Ação Tática'), kind: 'genre', kindLabel: t('Gênero'), description: t('Ação em primeira e terceira pessoa, tiroteios intensos e ficção militar.'), cardBg: 'linear-gradient(155deg, #0e7490 0%, #0f172a 64%, #0d0e11 100%)', presetArt: '' }
   ];
 
   let st = null;
@@ -68,7 +70,7 @@
     if (!s) return '';
     if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min`;
     const h = s / 3600;
-    return `${h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h)} h`;
+    return `${h < 10 ? h.toFixed(1).replace('.', isEn() ? '.' : ',') : Math.round(h)} h`;
   }
 
   function buildGameLookup(platforms) {
@@ -151,7 +153,7 @@
         artHtml = `<span class="fkcol-fallback-ico" aria-hidden="true">${ico('collections')}</span>`;
       }
     }
-    const kindLabel = col.kindLabel || (KIND_OPTS.find(k => k.id === col.kind) || KIND_OPTS[2]).label;
+    const kindLabel = ((KIND_OPTS.find(k => k.id === col.kind) || {}).label) || col.kindLabel || KIND_OPTS[2].label;
     const count = Array.isArray(entries) ? entries.length : ((col.gameIds && col.gameIds.length) || 0);
     return `<span class="fkcol-cover" style="background:${esc(col.cardBg || 'linear-gradient(155deg, #1f2937 0%, #111318 100%)')}">${artHtml}<span class="fkcol-cover-scrim" aria-hidden="true"></span>${showBadges ? `<span class="fkcol-kind-pill">${esc(kindLabel)}</span><span class="fkl-plat-count">${ico('game')}${count}</span>` : ''}</span>`;
   }
@@ -166,19 +168,19 @@
         <div class="fkcol-sug-art">${renderCoverVisual({ ...s, gameIds: s.gameIds }, entries, true)}</div>
         <div class="fkcol-sug-body">
           <p class="fkcol-sug-name">${esc(s.name)}</p>
-          <p class="fkcol-sug-desc">${esc(s.description || `${count} jogos detectados na biblioteca.`)}</p>
+          <p class="fkcol-sug-desc">${esc(s.description || t({ one: '1 jogo detectado na biblioteca.', other: '{n} jogos detectados na biblioteca.' }, { n: count }))}</p>
           <div class="fkcol-sug-acts">
-            <button type="button" class="fkcol-btn-primary fkcol-sug-btn" data-col-apply="${esc(s.key)}" data-fx data-fx-group="content" data-fx-id="col-apply-${esc(s.key)}" data-fx-hints="ok:Criar coleção;ltrt:Aba;back:Barra">Aplicar</button>
-            <button type="button" class="fkcol-btn-ghost fkcol-sug-btn" data-col-dismiss="${esc(s.key)}" data-fx data-fx-group="content" data-fx-id="col-dis-${esc(s.key)}" data-fx-hints="ok:Dispensar sugestão;ltrt:Aba;back:Barra">Ignorar</button>
+            <button type="button" class="fkcol-btn-primary fkcol-sug-btn" data-col-apply="${esc(s.key)}" data-fx data-fx-group="content" data-fx-id="col-apply-${esc(s.key)}" data-fx-hints="ok:${t('Criar coleção')};ltrt:${t('Aba')};back:${t('Barra')}">${t('Aplicar')}</button>
+            <button type="button" class="fkcol-btn-ghost fkcol-sug-btn" data-col-dismiss="${esc(s.key)}" data-fx data-fx-group="content" data-fx-id="col-dis-${esc(s.key)}" data-fx-hints="ok:${t('Dispensar sugestão')};ltrt:${t('Aba')};back:${t('Barra')}">${t('Ignorar')}</button>
           </div>
         </div>
       </article>`;
     }).join('');
     return `
-      <section class="fkcol-sug-sec" aria-label="Sugestões para sua biblioteca">
+      <section class="fkcol-sug-sec" aria-label="${t('Sugestões para sua biblioteca')}">
         <div class="fkcol-sug-head">
-          <h2 class="fkcol-sug-title">Sugestões para sua biblioteca</h2>
-          <span class="fkcol-sug-sub">Franquias e gêneros encontrados automaticamente nos seus jogos. Aplique em 1 clique.</span>
+          <h2 class="fkcol-sug-title">${t('Sugestões para sua biblioteca')}</h2>
+          <span class="fkcol-sug-sub">${t('Franquias e gêneros encontrados automaticamente nos seus jogos. Aplique em 1 clique.')}</span>
         </div>
         <div class="fkcol-sug-grid">${cards}</div>
       </section>`;
@@ -195,16 +197,16 @@
     const toolbar = `
       <div class="fkcol-bar">
         <div class="fkcol-bar-copy">
-          <p class="fkcol-bar-title">Suas coleções de jogos</p>
-          <p class="fkcol-bar-sub">Agrupe franquias e gêneros com detecção automática ou crie coleções personalizadas</p>
+          <p class="fkcol-bar-title">${t('Suas coleções de jogos')}</p>
+          <p class="fkcol-bar-sub">${t('Agrupe franquias e gêneros com detecção automática ou crie coleções personalizadas')}</p>
         </div>
-        <button type="button" class="fkcol-btn-primary" data-col-new data-fx data-fx-group="content" data-fx-id="col-new"${!cols.length && !sugsHtml ? ' data-fx-default' : ''} data-fx-hints="ok:Criar coleção;ltrt:Aba;back:Ir para a barra">
-          <span>+ Nova coleção</span>
+        <button type="button" class="fkcol-btn-primary" data-col-new data-fx data-fx-group="content" data-fx-id="col-new"${!cols.length && !sugsHtml ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Criar coleção')};ltrt:${t('Aba')};back:${t('Ir para a barra')}">
+          <span>${t('+ Nova coleção')}</span>
         </button>
       </div>`;
 
     if (!cols.length && !sugsHtml) {
-      return `${tabsBar}${toolbar}${emptyUi({ icon: 'library', title: 'Nenhuma coleção ainda', text: 'Selecione Nova coleção para começar ou escolha um modelo pronto.' }, '<p class="fkl-lead">Nenhuma coleção criada ainda. Selecione Nova coleção para começar ou escolha um modelo pronto.</p>')}`;
+      return `${tabsBar}${toolbar}${emptyUi({ icon: 'library', title: t('Nenhuma coleção ainda'), text: t('Selecione Nova coleção para começar ou escolha um modelo pronto.') }, '<p class="fkl-lead">' + t('Nenhuma coleção criada ainda. Selecione Nova coleção para começar ou escolha um modelo pronto.') + '</p>')}`;
     }
 
     const cards = cols.map((col, idx) => {
@@ -212,8 +214,8 @@
       const count = entries.length;
       return `<button type="button" class="fkcol-card" role="listitem" data-col-id="${esc(col.id)}"
         data-fx data-fx-group="content" data-fx-id="col-${esc(col.id)}"${idx === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir coleção;x:Editar e capa;y:Nova coleção;ltrt:Aba;back:Ir para a barra"
-        aria-label="${esc(col.name)}, ${count} ${count === 1 ? 'jogo' : 'jogos'}">
+        data-fx-hints="ok:${t('Abrir coleção')};x:${t('Editar e capa')};y:${t('Nova coleção')};ltrt:${t('Aba')};back:${t('Ir para a barra')}"
+        aria-label="${esc(col.name)}, ${t({ one: '1 jogo', other: '{n} jogos' }, { n: count })}">
         ${renderCoverVisual(col, entries, true)}
         <span class="fkcol-meta">
           <span class="fkcol-name">${esc(col.name)}</span>
@@ -222,7 +224,7 @@
       </button>`;
     }).join('');
 
-    const gridHtml = cols.length ? `<div class="fkcol-grid" role="list" aria-label="Coleções">${cards}</div>` : '';
+    const gridHtml = cols.length ? `<div class="fkcol-grid" role="list" aria-label="${t('Coleções')}">${cards}</div>` : '';
     return `${tabsBar}${toolbar}${sugsHtml}${gridHtml}`;
   }
 
@@ -242,7 +244,7 @@
     const stats = (st.ctx && st.ctx.getGameStats && st.ctx.getGameStats()) || {};
     const totalSec = entries.reduce((acc, e) => acc + (Number(stats[e.game.id] && stats[e.game.id].totalSec) || 0), 0);
     const totalHoursTxt = fmtHours(totalSec);
-    const kindLabel = col.kind === 'franchise' ? 'Coleção por franquia' : col.kind === 'genre' ? 'Coleção por gênero' : 'Coleção personalizada';
+    const kindLabel = col.kind === 'franchise' ? t('Coleção por franquia') : col.kind === 'genre' ? t('Coleção por gênero') : t('Coleção personalizada');
     const heroBgUrl = col.coverUrl || (entries[0] && realArtOf(entries[0].game)) || '';
 
     const hero = `
@@ -259,9 +261,9 @@
           <h1 class="fkl-title">${esc(col.name)}</h1>
           ${col.description ? `<p class="fkcol-hero-desc">${esc(col.description)}</p>` : ''}
           <div class="fkcol-hero-actions">
-            <button type="button" class="fkcol-btn-primary" data-col-edit="${esc(col.id)}" data-fx data-fx-group="content" data-fx-id="col-edit" data-fx-hints="ok:Editar e capa;back:Coleções">Editar e capa</button>
-            <button type="button" class="fkcol-btn-ghost" data-col-manage="${esc(col.id)}" data-fx data-fx-group="content" data-fx-id="col-manage" data-fx-hints="ok:Gerenciar jogos;back:Coleções">Gerenciar jogos</button>
-            <button type="button" class="fkcol-btn-ghost" data-col-back data-fx data-fx-group="content" data-fx-id="col-back" data-fx-hints="ok:Voltar às coleções;back:Coleções">Voltar</button>
+            <button type="button" class="fkcol-btn-primary" data-col-edit="${esc(col.id)}" data-fx data-fx-group="content" data-fx-id="col-edit" data-fx-hints="ok:${t('Editar e capa')};back:${t('Coleções')}">${t('Editar e capa')}</button>
+            <button type="button" class="fkcol-btn-ghost" data-col-manage="${esc(col.id)}" data-fx data-fx-group="content" data-fx-id="col-manage" data-fx-hints="ok:${t('Gerenciar jogos')};back:${t('Coleções')}">${t('Gerenciar jogos')}</button>
+            <button type="button" class="fkcol-btn-ghost" data-col-back data-fx data-fx-group="content" data-fx-id="col-back" data-fx-hints="ok:${t('Voltar às coleções')};back:${t('Coleções')}">${t('Voltar')}</button>
           </div>
         </div>
       </div>`;
@@ -277,7 +279,7 @@
       const logo = platLogoOf(sh, g);
       const cov = coverOf(g);
       return `<button type="button" class="fkl-tile" data-cgi="${i}" data-fx data-fx-group="content" data-fx-id="colgame-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:Abrir jogo;x:Editar coleção;back:Coleções" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
+        data-fx-hints="ok:${t('Abrir jogo')};x:${t('Editar coleção')};back:${t('Coleções')}" aria-label="${esc(g.title)}${h ? ', ' + esc(h) : ''}">
         <span class="fkl-cover">${root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${h ? esc(h) : '- h'}</span>${(() => { const a = root.FORK_CONSOLE_LIBRARY && root.FORK_CONSOLE_LIBRARY.achFor ? root.FORK_CONSOLE_LIBRARY.achFor(g) : null; return a ? `<span class="fkl-ach-mini${a.earned >= a.total ? ' is-done' : ''}">${ico('trophy')}<span>${a.earned}/${a.total}</span></span>` : ''; })()}</span>
@@ -286,7 +288,7 @@
     st.cTile = tileHtml;
     const tiles = st.cvgNeed ? '' : entries.map((e, i) => tileHtml(i)).join('');
 
-    return `${hero}<div class="fkl-grid" role="list" aria-label="Jogos de ${esc(col.name)}">${tiles || st.cvgNeed ? tiles : '<p class="fkl-lead">Nenhum jogo adicionado a esta coleção ainda. Use Gerenciar jogos para incluir títulos da sua biblioteca.</p>'}</div>`;
+    return `${hero}<div class="fkl-grid" role="list" aria-label="${t('Jogos de {nome}', { nome: esc(col.name) })}">${tiles || st.cvgNeed ? tiles : '<p class="fkl-lead">' + t('Nenhum jogo adicionado a esta coleção ainda. Use Gerenciar jogos para incluir títulos da sua biblioteca.') + '</p>'}</div>`;
   }
 
   function watchDetailCovers(wrap) {
@@ -435,14 +437,14 @@
     if (!isEditorOpen() || !ed) return;
     const listEl = editorLayer.querySelector('.fkcol-picker-list');
     const countEl = editorLayer.querySelector('.fkcol-picker-count');
-    if (countEl) countEl.innerHTML = `${ico('game')}${ed.selectedIds.size} ${ed.selectedIds.size === 1 ? 'selecionado' : 'selecionados'}`;
+    if (countEl) countEl.innerHTML = `${ico('game')}${t({ one: '1 selecionado', other: '{n} selecionados' }, { n: ed.selectedIds.size })}`;
     if (!listEl) return;
 
     const q = norm(ed.filter);
     const items = (st && st.gameList ? st.gameList : []).filter(e => !q || norm(e.game.title).includes(q));
     const sliced = items.slice(0, 120);
     if (!sliced.length) {
-      listEl.innerHTML = emptyUi({ icon: 'search', title: 'Nenhum jogo encontrado', text: 'Nenhum jogo corresponde a este filtro.', compact: true }, '<p class="fkl-lead">Nenhum jogo encontrado para este filtro.</p>');
+      listEl.innerHTML = emptyUi({ icon: 'search', title: t('Nenhum jogo encontrado'), text: t('Nenhum jogo corresponde a este filtro.'), compact: true }, '<p class="fkl-lead">' + t('Nenhum jogo encontrado para este filtro.') + '</p>');
       return;
     }
 
@@ -453,7 +455,7 @@
       const logo = platLogoOf(e.shelf, g);
       return `<button type="button" class="fkcol-pick-item${sel ? ' sel' : ''}" data-pick-gid="${esc(g.id)}"
         data-fx data-fx-group="col-ed-games" data-fx-id="pick-${i}"${ed.focusGames && i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:${sel ? 'Remover jogo' : 'Incluir jogo'};back:Fechar">
+        data-fx-hints="ok:${sel ? t('Remover jogo') : t('Incluir jogo')};back:${t('Fechar')}">
         <span class="fkcol-pick-check" aria-hidden="true">${sel ? '✓' : ''}</span>
         <span class="fkcol-pick-thumb">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ''}</span>
         <span class="fkcol-pick-title">${esc(g.title)}</span>
@@ -471,7 +473,7 @@
         const chk = btn.querySelector('.fkcol-pick-check');
         if (chk) chk.textContent = ed.selectedIds.has(gid) ? '✓' : '';
         const ce = editorLayer.querySelector('.fkcol-picker-count');
-        if (ce) ce.innerHTML = `${ico('game')}${ed.selectedIds.size} ${ed.selectedIds.size === 1 ? 'selecionado' : 'selecionados'}`;
+        if (ce) ce.innerHTML = `${ico('game')}${t({ one: '1 selecionado', other: '{n} selecionados' }, { n: ed.selectedIds.size })}`;
         refreshEditorPreview();
       });
     });
@@ -483,7 +485,7 @@
     if (!prevWrap) return;
     const preset = (st.presets || DEFAULT_PRESETS).find(p => p.key === ed.presetKey) || null;
     const previewCol = {
-      name: ed.name || 'Nova coleção',
+      name: ed.name || t('Nova coleção'),
       kind: ed.kind,
       kindLabel: (KIND_OPTS.find(k => k.id === ed.kind) || KIND_OPTS[2]).label,
       coverFit: ed.coverFit,
@@ -501,70 +503,70 @@
 
     editorLayer.innerHTML = `
       <div class="fkcol-backdrop" data-ed-close></div>
-      <div class="fkcol-modal" role="dialog" aria-modal="true" aria-label="${ed.isNew ? 'Criar coleção' : 'Editar coleção'}">
+      <div class="fkcol-modal" role="dialog" aria-modal="true" aria-label="${ed.isNew ? t('Criar coleção') : t('Editar coleção')}">
         <header class="fkcol-mhead">
           <div>
-            <h2 class="fkcol-mhead-title">${ed.isNew ? 'Nova coleção' : `Editar: ${esc(ed.name)}`}</h2>
-            <p class="fkcol-mhead-sub">Proporção ideal 1:1 (800x800 px) com topo limpo para os selos da TV</p>
+            <h2 class="fkcol-mhead-title">${ed.isNew ? t('Nova coleção') : t('Editar: {nome}', { nome: esc(ed.name) })}</h2>
+            <p class="fkcol-mhead-sub">${t('Proporção ideal 1:1 (800x800 px) com topo limpo para os selos da TV')}</p>
           </div>
-          <button type="button" class="fkcol-btn-ghost" data-ed-close data-fx data-fx-group="col-ed-head" data-fx-id="ed-close" data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+          <button type="button" class="fkcol-btn-ghost" data-ed-close data-fx data-fx-group="col-ed-head" data-fx-id="ed-close" data-fx-hints="ok:${t('Fechar')};back:${t('Fechar')}">${t('Fechar')}</button>
         </header>
         <div class="fkcol-mbody">
           <div class="fkcol-col-left">
             <div>
-              <span class="fkcol-label">Modelos prontos com capa</span>
+              <span class="fkcol-label">${t('Modelos prontos com capa')}</span>
               <div class="fkcol-presets">
                 ${presets.map(p => `<button type="button" class="fkcol-preset${ed.presetKey === p.key ? ' sel' : ''}" data-ed-preset="${esc(p.key)}"
-                  data-fx data-fx-group="col-ed-form" data-fx-id="ed-pre-${esc(p.key)}" data-fx-hints="ok:Aplicar modelo">
+                  data-fx data-fx-group="col-ed-form" data-fx-id="ed-pre-${esc(p.key)}" data-fx-hints="ok:${t('Aplicar modelo')}">
                   <span class="fkcol-preset-img">${p.presetArt ? `<img src="${esc(p.presetArt)}" alt="" loading="lazy">` : `<span class="fkcol-preset-ph" style="background:${esc(p.cardBg)}">${ico('collections')}</span>`}</span>
                   <span class="fkcol-preset-name">${esc(p.name)}</span>
                 </button>`).join('')}
               </div>
             </div>
             <div>
-              <span class="fkcol-label">Capa customizada e enquadramento</span>
+              <span class="fkcol-label">${t('Capa customizada e enquadramento')}</span>
               <div class="fkcol-cover-box">
                 <div class="fkcol-preview"></div>
                 <div class="fkcol-cover-btns">
-                  <button type="button" class="fkcol-btn-ghost" data-ed-pick data-fx data-fx-group="col-ed-form" data-fx-id="ed-pick" data-fx-hints="ok:Escolher imagem do PC">Escolher capa do PC...</button>
-                  <button type="button" class="fkcol-btn-ghost" data-ed-fit data-fx data-fx-group="col-ed-form" data-fx-id="ed-fit" data-fx-hints="ok:Alternar ajuste">Ajuste: ${ed.coverFit === 'contain' ? 'Ajustar (contain)' : 'Preencher (cover)'}</button>
-                  ${hasCoverToClear ? `<button type="button" class="fkcol-btn-ghost" data-ed-clear data-fx data-fx-group="col-ed-form" data-fx-id="ed-clear" data-fx-hints="ok:Remover capa customizada">Usar capa padrão</button>` : ''}
+                  <button type="button" class="fkcol-btn-ghost" data-ed-pick data-fx data-fx-group="col-ed-form" data-fx-id="ed-pick" data-fx-hints="ok:${t('Escolher imagem do PC')}">${t('Escolher capa do PC...')}</button>
+                  <button type="button" class="fkcol-btn-ghost" data-ed-fit data-fx data-fx-group="col-ed-form" data-fx-id="ed-fit" data-fx-hints="ok:${t('Alternar ajuste')}">${ed.coverFit === 'contain' ? t('Ajuste: Ajustar (contain)') : t('Ajuste: Preencher (cover)')}</button>
+                  ${hasCoverToClear ? `<button type="button" class="fkcol-btn-ghost" data-ed-clear data-fx data-fx-group="col-ed-form" data-fx-id="ed-clear" data-fx-hints="ok:${t('Remover capa customizada')}">${t('Usar capa padrão')}</button>` : ''}
                 </div>
               </div>
             </div>
             <div>
-              <label class="fkcol-label" for="fkcolEdName">Nome da coleção</label>
-              <input id="fkcolEdName" type="text" class="fkcol-input" data-ed-name maxlength="80" placeholder="Ex.: Metroidvanias, Jogos de luta, Resident Evil" value="${esc(ed.name)}" data-fx data-fx-group="col-ed-form" data-fx-id="ed-name" data-fx-hints="ok:Digitar nome">
+              <label class="fkcol-label" for="fkcolEdName">${t('Nome da coleção')}</label>
+              <input id="fkcolEdName" type="text" class="fkcol-input" data-ed-name maxlength="80" placeholder="${t('Ex.: Metroidvanias, Jogos de luta, Resident Evil')}" value="${esc(ed.name)}" data-fx data-fx-group="col-ed-form" data-fx-id="ed-name" data-fx-hints="ok:${t('Digitar nome')}">
             </div>
             <div>
-              <span class="fkcol-label">Tipo de coleção</span>
+              <span class="fkcol-label">${t('Tipo de coleção')}</span>
               <div class="fkcol-kinds">
-                ${KIND_OPTS.map(k => `<button type="button" class="fkcol-kind-btn${ed.kind === k.id ? ' sel' : ''}" data-ed-kind="${k.id}" data-fx data-fx-group="col-ed-form" data-fx-id="ed-kind-${k.id}" data-fx-hints="ok:Selecionar tipo">${esc(k.label)}</button>`).join('')}
+                ${KIND_OPTS.map(k => `<button type="button" class="fkcol-kind-btn${ed.kind === k.id ? ' sel' : ''}" data-ed-kind="${k.id}" data-fx data-fx-group="col-ed-form" data-fx-id="ed-kind-${k.id}" data-fx-hints="ok:${t('Selecionar tipo')}">${esc(k.label)}</button>`).join('')}
               </div>
             </div>
             <div>
-              <label class="fkcol-label" for="fkcolEdDesc">Descrição curta</label>
-              <input id="fkcolEdDesc" type="text" class="fkcol-input" data-ed-desc maxlength="240" placeholder="Opcional: tema ou critério desta coleção" value="${esc(ed.description)}" data-fx data-fx-group="col-ed-form" data-fx-id="ed-desc" data-fx-hints="ok:Digitar descrição">
+              <label class="fkcol-label" for="fkcolEdDesc">${t('Descrição curta')}</label>
+              <input id="fkcolEdDesc" type="text" class="fkcol-input" data-ed-desc maxlength="240" placeholder="${t('Opcional: tema ou critério desta coleção')}" value="${esc(ed.description)}" data-fx data-fx-group="col-ed-form" data-fx-id="ed-desc" data-fx-hints="ok:${t('Digitar descrição')}">
             </div>
           </div>
           <div class="fkcol-col-right">
-            <span class="fkcol-label">Jogos incluídos</span>
+            <span class="fkcol-label">${t('Jogos incluídos')}</span>
             <div class="fkcol-picker-top">
-              <input type="search" class="fkcol-input" data-ed-filter placeholder="Filtrar jogos da biblioteca..." value="${esc(ed.filter)}" data-fx data-fx-group="col-ed-games" data-fx-id="ed-filter" data-fx-hints="ok:Filtrar jogos">
-              <button type="button" class="fkcol-btn-ghost" data-ed-suggest data-fx data-fx-group="col-ed-games" data-fx-id="ed-suggest" data-fx-hints="ok:Sugerir jogos">Sugerir</button>
+              <input type="search" class="fkcol-input" data-ed-filter placeholder="${t('Filtrar jogos da biblioteca...')}" value="${esc(ed.filter)}" data-fx data-fx-group="col-ed-games" data-fx-id="ed-filter" data-fx-hints="ok:${t('Filtrar jogos')}">
+              <button type="button" class="fkcol-btn-ghost" data-ed-suggest data-fx data-fx-group="col-ed-games" data-fx-id="ed-suggest" data-fx-hints="ok:${t('Sugerir jogos')}">${t('Sugerir')}</button>
               <span class="fkcol-picker-count"></span>
             </div>
-            <div class="fkcol-picker-list" role="group" aria-label="Selecionar jogos"></div>
+            <div class="fkcol-picker-list" role="group" aria-label="${t('Selecionar jogos')}"></div>
           </div>
         </div>
         <footer class="fkcol-mfoot">
           <div class="fkcol-mfoot-left">
-            ${!ed.isNew ? `<button type="button" class="fkcol-btn-ghost fkcol-btn-danger" data-ed-delete data-fx data-fx-group="col-ed-foot" data-fx-id="ed-delete" data-fx-hints="ok:Excluir coleção">${ed.confirmDelete ? 'Confirmar exclusão' : 'Excluir coleção'}</button>` : ''}
+            ${!ed.isNew ? `<button type="button" class="fkcol-btn-ghost fkcol-btn-danger" data-ed-delete data-fx data-fx-group="col-ed-foot" data-fx-id="ed-delete" data-fx-hints="ok:${t('Excluir coleção')}">${ed.confirmDelete ? t('Confirmar exclusão') : t('Excluir coleção')}</button>` : ''}
             <span class="fkcol-status" aria-live="polite">${esc(ed.status || '')}</span>
           </div>
           <div class="fkcol-mfoot-right">
-            <button type="button" class="fkcol-btn-ghost" data-ed-close data-fx data-fx-group="col-ed-foot" data-fx-id="ed-cancel" data-fx-hints="ok:Cancelar">Cancelar</button>
-            <button type="button" class="fkcol-btn-primary" data-ed-save data-fx data-fx-group="col-ed-foot" data-fx-id="ed-save"${!ed.focusGames ? ' data-fx-default' : ''} data-fx-hints="ok:Salvar coleção">Salvar coleção</button>
+            <button type="button" class="fkcol-btn-ghost" data-ed-close data-fx data-fx-group="col-ed-foot" data-fx-id="ed-cancel" data-fx-hints="ok:${t('Cancelar')}">${t('Cancelar')}</button>
+            <button type="button" class="fkcol-btn-primary" data-ed-save data-fx data-fx-group="col-ed-foot" data-fx-id="ed-save"${!ed.focusGames ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Salvar coleção')}">${t('Salvar coleção')}</button>
           </div>
         </footer>
       </div>
@@ -618,7 +620,7 @@
     if (pickBtn) pickBtn.addEventListener('click', async () => {
       const api = forkApi();
       if (!api || !api.collectionsPickCover) return;
-      ed.status = 'Abrindo seletor de imagens...';
+      ed.status = t('Abrindo seletor de imagens...');
       const stEl = editorLayer.querySelector('.fkcol-status');
       if (stEl) stEl.textContent = ed.status;
       try {
@@ -627,10 +629,10 @@
         ed.customUrl = res.coverUrl || '';
         ed.draftCoverFile = res.draftCoverFile || '';
         if (res.collections) st.collections = res.collections;
-        ed.status = 'Capa 1:1 carregada.';
+        ed.status = t('Capa 1:1 carregada.');
         renderEditor();
       } catch (err) {
-        ed.status = (err && err.message) || 'Não foi possível carregar a capa.';
+        ed.status = (err && err.message) || t('Não foi possível carregar a capa.');
         renderEditor();
       }
     });
@@ -644,7 +646,7 @@
         const res = await api.collectionsClearCover(ed.id).catch(() => null);
         if (res && res.collections) st.collections = res.collections;
       }
-      ed.status = 'Capa padrão restaurada.';
+      ed.status = t('Capa padrão restaurada.');
       renderEditor();
     });
 
@@ -653,7 +655,7 @@
       if (!ed) return;
       const found = suggestByPresetOrName(st.gameList, ed.presetKey, ed.name);
       found.forEach(gid => ed.selectedIds.add(gid));
-      ed.status = found.length ? `${found.length} jogos sugeridos.` : 'Nenhuma sugestão automática para este título.';
+      ed.status = found.length ? t({ one: '1 jogo sugerido.', other: '{n} jogos sugeridos.' }, { n: found.length }) : t('Nenhuma sugestão automática para este título.');
       renderEditor();
     });
 
@@ -662,7 +664,7 @@
       if (!ed || !ed.id) return;
       if (!ed.confirmDelete) {
         ed.confirmDelete = true;
-        ed.status = 'Pressione novamente para confirmar a exclusão.';
+        ed.status = t('Pressione novamente para confirmar a exclusão.');
         renderEditor();
         return;
       }
@@ -685,7 +687,7 @@
       if (!ed) return;
       const cleanName = String(ed.name || '').trim();
       if (!cleanName) {
-        ed.status = 'Informe o nome da coleção.';
+        ed.status = t('Informe o nome da coleção.');
         const stEl = editorLayer.querySelector('.fkcol-status');
         if (stEl) stEl.textContent = ed.status;
         if (nameIn) nameIn.focus();
@@ -727,7 +729,7 @@
     if (!editorLayer || !editorLayer.isConnected) {
       editorLayer = document.createElement('div');
       editorLayer.className = 'fkcol-layer';
-      editorLayer.setAttribute('data-fx-hints', 'ok:Selecionar;back:Fechar');
+      editorLayer.setAttribute('data-fx-hints', 'ok:' + t('Selecionar') + ';back:' + t('Fechar'));
       editorLayer.hidden = true;
       shell.appendChild(editorLayer);
     }

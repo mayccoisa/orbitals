@@ -121,9 +121,9 @@ test('página do jogo não instalado: botão Instalar sem glifo (D18), nota da l
   const niBtn = ov.match(/const mainBtn = ni\s*\?\s*`([^`]*)`/);
   assert.ok(niBtn, 'ramo do não instalado');
   assert.doesNotMatch(niBtn[1], /glyphOf|fkc-g/, 'D18: sem o glifo A dentro do Instalar');
-  assert.match(niBtn[1], /data-fx-hints="ok:Instalar;/, 'o rodapé começa com A Instalar');
-  assert.match(niBtn[1], /Você tem este jogo na \$\{esc\(store\)\}\.<br>Instalar abre a \$\{esc\(store\)\}\./);
-  assert.match(ov, /card\('Tempo de jogo', 'Nunca jogado'[\s\S]*card\('Última sessão', 'Nunca jogado'[\s\S]*card\('Na conta desde'/);
+  assert.match(niBtn[1], /data-fx-hints="ok:\$\{t\('Instalar'\)\};/, 'o rodapé começa com A Instalar');
+  assert.match(niBtn[1], /t\('Você tem este jogo na \{loja\}\.', \{ loja: esc\(store\) \}\)\}<br>\$\{t\('Instalar abre a \{loja\}\.', \{ loja: esc\(store\) \}\)/);
+  assert.match(ov, /card\(t\('Tempo de jogo'\), t\('Nunca jogado'\)[\s\S]*card\(t\('Última sessão'\), t\('Nunca jogado'\)[\s\S]*card\(t\('Na conta desde'\)/);
   const gs = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
   assert.match(gs, /if \(isNi\(game\)\) \{ installAction\(ctx, game\); return; \}\s*close\(\);\s*if \(ctx\.launchGame\)/, 'Instalar não lança');
   assert.match(gs, /ctx\.markGameOpened\(game\);[\s\S]{0,200}querySelector\('\.fkl-new'\)[\s\S]{0,40}nv\.remove\(\)/, 'abrir a página tira o Novo, também do cartaz de origem');

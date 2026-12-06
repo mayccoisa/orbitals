@@ -8,6 +8,7 @@
   const esc = s => (root.FORK_ESC
     ? root.FORK_ESC(s)
     : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && p[x] != null ? p[x] : m)); // [FORK] idioma: util/i18n.js
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   const collator = typeof Intl !== 'undefined' ? new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }) : null;
   const byName = (a, b) => (collator ? collator.compare(String(a || ''), String(b || '')) : String(a || '').localeCompare(String(b || '')));
@@ -19,14 +20,14 @@
   const safeImg = u => (/^(https:\/\/(?:shared|cdn|store)\.(?:cloudflare|akamai|fastly)\.steamstatic\.com\/|bsfile:|fork\/)/i.test(String(u || '').trim()) ? String(u).trim() : '');
 
   const TABS = [
-    { id: 'deals', label: 'Promoções', icon: 'tag' },
-    { id: 'wishlist', label: 'Lista de desejos', icon: 'heart' },
-    { id: 'featured', label: 'Destaques', icon: 'spark' },
-    { id: 'upcoming', label: 'Em breve', icon: 'calendar' }
+    { id: 'deals', label: t('Promoções'), icon: 'tag' },
+    { id: 'wishlist', label: t('Lista de desejos'), icon: 'heart' },
+    { id: 'featured', label: t('Destaques'), icon: 'spark' },
+    { id: 'upcoming', label: t('Em breve'), icon: 'calendar' }
   ];
   const SORTS = [
-    { id: 'discount', label: 'Maior desconto' },
-    { id: 'price', label: 'Menor preço' },
+    { id: 'discount', label: t('Maior desconto') },
+    { id: 'price', label: t('Menor preço') },
     { id: 'name', label: 'A–Z' }
   ];
   const ALPHA_ROWS = [
@@ -145,7 +146,7 @@
 
   function sortLabel(id) {
     const hit = SORTS.find(s => s.id === id);
-    return hit ? hit.label : 'Maior desconto';
+    return hit ? hit.label : t('Maior desconto');
   }
 
   function tabCounts(d) {
@@ -192,56 +193,56 @@
     const gridList = split.grid;
     const steamLogo = platLogoOf('steam');
 
-    const tabsHtml = TABS.map(t => `<button type="button" class="fkl-tab${st.tab === t.id ? ' sel' : ''}" data-stab="${t.id}" data-fx data-fx-group="store-tabs" data-fx-id="stab-${t.id}" data-fx-hints="ok:Abrir aba;ltrt:Trocar aba">${ico(t.icon)}<span>${esc(t.label)}</span>${counts[t.id] ? `<span class="fkl-tab-count">${counts[t.id]}</span>` : ''}</button>`).join('');
+    const tabsHtml = TABS.map(tb => `<button type="button" class="fkl-tab${st.tab === tb.id ? ' sel' : ''}" data-stab="${tb.id}" data-fx data-fx-group="store-tabs" data-fx-id="stab-${tb.id}" data-fx-hints="ok:${t('Abrir aba')};ltrt:${t('Trocar aba')}">${ico(tb.icon)}<span>${esc(tb.label)}</span>${counts[tb.id] ? `<span class="fkl-tab-count">${counts[tb.id]}</span>` : ''}</button>`).join('');
 
     const actionsHtml = `<div class="fks-actions">
-      <button type="button" class="fks-tool-btn${st.query ? ' is-active' : ''}" data-sact="filter" data-fx data-fx-group="store-tabs" data-fx-id="s-filter" data-fx-hints="ok:Filtrar jogos;ltrt:Trocar aba">${ico('search') || ''}<span>${st.query ? `Filtro: ${esc(st.query)}` : 'Filtrar'}</span></button>
-      ${st.tab !== 'upcoming' ? `<button type="button" class="fks-tool-btn" data-sact="sort" data-fx data-fx-group="store-tabs" data-fx-id="s-sort" data-fx-hints="ok:Trocar ordem;x:Ordenar">${esc(sortLabel(st.sort))}</button>` : ''}
-      <button type="button" class="fks-tool-btn" data-sact="steamid" data-fx data-fx-group="store-tabs" data-fx-id="s-steamid" data-fx-hints="ok:Configurar Steam">${ico('user')}<span>${d.steamId ? esc(d.accountName || 'Steam conectada') : 'Conectar Steam'}</span></button>
-      <button type="button" class="fks-tool-btn" data-sact="refresh" data-fx data-fx-group="store-tabs" data-fx-id="s-refresh" data-fx-hints="ok:Atualizar ofertas"${st.loading ? ' disabled' : ''}>${st.loading ? 'Atualizando…' : 'Atualizar'}</button>
+      <button type="button" class="fks-tool-btn${st.query ? ' is-active' : ''}" data-sact="filter" data-fx data-fx-group="store-tabs" data-fx-id="s-filter" data-fx-hints="ok:${t('Filtrar jogos')};ltrt:${t('Trocar aba')}">${ico('search') || ''}<span>${st.query ? t('Filtro: {q}', { q: esc(st.query) }) : t('Filtrar')}</span></button>
+      ${st.tab !== 'upcoming' ? `<button type="button" class="fks-tool-btn" data-sact="sort" data-fx data-fx-group="store-tabs" data-fx-id="s-sort" data-fx-hints="ok:${t('Trocar ordem')};x:${t('Ordenar')}">${esc(sortLabel(st.sort))}</button>` : ''}
+      <button type="button" class="fks-tool-btn" data-sact="steamid" data-fx data-fx-group="store-tabs" data-fx-id="s-steamid" data-fx-hints="ok:${t('Configurar Steam')}">${ico('user')}<span>${d.steamId ? esc(d.accountName || t('Steam conectada')) : t('Conectar Steam')}</span></button>
+      <button type="button" class="fks-tool-btn" data-sact="refresh" data-fx data-fx-group="store-tabs" data-fx-id="s-refresh" data-fx-hints="ok:${t('Atualizar ofertas')}"${st.loading ? ' disabled' : ''}>${st.loading ? t('Atualizando…') : t('Atualizar')}</button>
     </div>`;
 
     const statusLine = st.statusMsg
       ? `<div class="fks-status" role="status"><span>${esc(st.statusMsg)}</span></div>`
       : (d.wishlistError && st.tab === 'wishlist'
-        ? `<div class="fks-status"><span>Não foi possível ler a Lista de desejos (${esc(d.wishlistError)}). Confira se o perfil Steam está público.</span></div>`
+        ? `<div class="fks-status"><span>${esc(t('Não foi possível ler a Lista de desejos ({erro}). Confira se o perfil Steam está público.', { erro: d.wishlistError }))}</span></div>`
         : '');
 
     let bodyHtml = '';
     if (!list.length) {
       if (st.loading) {
-        bodyHtml = `<div class="fks-empty"><h2>Carregando ofertas da Steam</h2><p>Buscando preços em R$, promoções e lançamentos…</p></div>`;
+        bodyHtml = `<div class="fks-empty"><h2>${t('Carregando ofertas da Steam')}</h2><p>${t('Buscando preços em R$, promoções e lançamentos…')}</p></div>`;
       } else if (st.tab === 'wishlist' && !d.steamId) {
         const acts = `<div class="fks-empty-actions">
-            <button type="button" class="fkc-btn fks-btn-primary" data-sact="autodetect" data-fx data-fx-group="content" data-fx-id="s-empty-detect" data-fx-default data-fx-hints="ok:Detectar Steam;back:Barra">Detectar deste PC</button>
-            <button type="button" class="fkc-btn" data-sact="steamid" data-fx data-fx-group="content" data-fx-id="s-empty-link" data-fx-hints="ok:Digitar SteamID;back:Barra">Digitar SteamID64</button>
+            <button type="button" class="fkc-btn fks-btn-primary" data-sact="autodetect" data-fx data-fx-group="content" data-fx-id="s-empty-detect" data-fx-default data-fx-hints="ok:${t('Detectar Steam')};back:${t('Barra')}">${t('Detectar deste PC')}</button>
+            <button type="button" class="fkc-btn" data-sact="steamid" data-fx data-fx-group="content" data-fx-id="s-empty-link" data-fx-hints="ok:${t('Digitar SteamID')};back:${t('Barra')}">${t('Digitar SteamID64')}</button>
           </div>`;
-        bodyHtml = emptyUi({ icon: 'heart', title: 'Conecte sua conta Steam para ver sua Lista de desejos', text: 'Você pode detectar automaticamente a conta conectada neste PC ou digitar seu SteamID64 pelo controle.', action: acts },
-          `<div class="fks-empty"><h2>Conecte sua conta Steam para ver sua Lista de desejos</h2>${acts}</div>`);
+        bodyHtml = emptyUi({ icon: 'heart', title: t('Conecte sua conta Steam para ver sua Lista de desejos'), text: t('Você pode detectar automaticamente a conta conectada neste PC ou digitar seu SteamID64 pelo controle.'), action: acts },
+          `<div class="fks-empty"><h2>${t('Conecte sua conta Steam para ver sua Lista de desejos')}</h2>${acts}</div>`);
       } else {
-        const act = st.query ? `<button type="button" class="fkc-btn fks-btn-primary" data-sact="clearfilter" data-fx data-fx-group="content" data-fx-id="s-empty-clear" data-fx-default data-fx-hints="ok:Limpar filtro;back:Barra">Limpar filtro</button>` : `<button type="button" class="fkc-btn fks-btn-primary" data-sact="refresh" data-fx data-fx-group="content" data-fx-id="s-empty-ref" data-fx-default data-fx-hints="ok:Atualizar;back:Barra">Atualizar ofertas</button>`;
-        bodyHtml = emptyUi({ icon: 'store', title: 'Nenhum jogo encontrado nesta aba', text: st.query ? `Nenhum título corresponde ao filtro "${st.query}".` : 'Tente atualizar as ofertas ou conferir outra aba da Loja.', action: act },
-          `<div class="fks-empty"><h2>Nenhum jogo encontrado nesta aba</h2>${act}</div>`);
+        const act = st.query ? `<button type="button" class="fkc-btn fks-btn-primary" data-sact="clearfilter" data-fx data-fx-group="content" data-fx-id="s-empty-clear" data-fx-default data-fx-hints="ok:${t('Limpar filtro')};back:${t('Barra')}">${t('Limpar filtro')}</button>` : `<button type="button" class="fkc-btn fks-btn-primary" data-sact="refresh" data-fx data-fx-group="content" data-fx-id="s-empty-ref" data-fx-default data-fx-hints="ok:${t('Atualizar')};back:${t('Barra')}">${t('Atualizar ofertas')}</button>`;
+        bodyHtml = emptyUi({ icon: 'store', title: t('Nenhum jogo encontrado nesta aba'), text: st.query ? t('Nenhum título corresponde ao filtro "{q}".', { q: st.query }) : t('Tente atualizar as ofertas ou conferir outra aba da Loja.'), action: act },
+          `<div class="fks-empty"><h2>${t('Nenhum jogo encontrado nesta aba')}</h2>${act}</div>`);
       }
     } else {
-      const featHtml = topDeals.length ? `<div class="fks-featured-row" role="list" aria-label="Promoções principais">${topDeals.map((it, idx) => {
+      const featHtml = topDeals.length ? `<div class="fks-featured-row" role="list" aria-label="${t('Promoções principais')}">${topDeals.map((it, idx) => {
         const owned = !!matchLibraryByApp(it, st.libIdx);
         const featImg = safeImg(it.image);
-        return `<button type="button" class="fks-feat-card" data-sidx="${idx}" data-fx data-fx-group="content" data-fx-id="sfeat-${it.appid}"${idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Ver oferta;x:Ordenar;ltrt:Aba;back:Barra">
+        return `<button type="button" class="fks-feat-card" data-sidx="${idx}" data-fx data-fx-group="content" data-fx-id="sfeat-${it.appid}"${idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ver oferta')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">
           <span class="fks-feat-media">
             ${featImg ? `<img src="${esc(featImg)}" alt="${esc(it.name)}" loading="eager" onerror="this.remove()">` : ico('store')}
             <span class="fks-feat-pills">
               ${steamLogo ? `<span class="fks-pill"><img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="">Steam</span>` : '<span class="fks-pill">Steam</span>'}
-              ${it.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}Na sua lista</span>` : '<span class="fks-pill">Destaque</span>'}
-              ${owned ? `<span class="fks-pill">${ico('library')}Na sua biblioteca</span>` : ''}
+              ${it.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}${t('Na sua lista')}</span>` : `<span class="fks-pill">${t('Destaque')}</span>`}
+              ${owned ? `<span class="fks-pill">${ico('library')}${t('Na sua biblioteca')}</span>` : ''}
             </span>
           </span>
           <span class="fks-feat-body">
             <span class="fks-feat-title">${esc(it.name)}</span>
             <span class="fks-feat-price">
               ${it.isComingSoon
-                ? `<span class="fks-card-rel">${ico('calendar')}${esc(it.releaseDateText || 'Em breve')}</span><span class="fks-pill">${esc(it.releaseCountdown || 'Em breve')}</span>`
-                : `<span class="fks-feat-price-left">${it.discountPct > 0 ? `<span class="fks-off">-${Number(it.discountPct)}%</span>` : ''}${it.discountPct > 0 && it.originalPriceText ? `<span class="fks-price-old">${esc(it.originalPriceText)}</span>` : ''}</span><span class="fks-price-now">${esc(it.priceText || 'Ver na Steam')}</span>`}
+                ? `<span class="fks-card-rel">${ico('calendar')}${esc(it.releaseDateText || t('Em breve'))}</span><span class="fks-pill">${esc(it.releaseCountdown || t('Em breve'))}</span>`
+                : `<span class="fks-feat-price-left">${it.discountPct > 0 ? `<span class="fks-off">-${Number(it.discountPct)}%</span>` : ''}${it.discountPct > 0 && it.originalPriceText ? `<span class="fks-price-old">${esc(it.originalPriceText)}</span>` : ''}</span><span class="fks-price-now">${esc(it.priceText || t('Ver na Steam'))}</span>`}
             </span>
           </span>
         </button>`;
@@ -253,9 +254,9 @@
         const imgUrl = safeImg(it.image);
         const owned = !!matchLibraryByApp(it, st.libIdx);
         const badges = [];
-        if (it.inWishlist) badges.push(`<span class="fks-badge-dark">${ico('heart')}Na lista</span>`);
-        if (owned) badges.push(`<span class="fks-badge-dark">${ico('library')}Na biblioteca</span>`);
-        return `<button type="button" class="fks-card" data-sidx="${idx}" data-fx data-fx-group="content" data-fx-id="sitem-${it.appid}"${!topDeals.length && idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Ver oferta;x:Ordenar;ltrt:Aba;back:Barra">
+        if (it.inWishlist) badges.push(`<span class="fks-badge-dark">${ico('heart')}${t('Na lista')}</span>`);
+        if (owned) badges.push(`<span class="fks-badge-dark">${ico('library')}${t('Na biblioteca')}</span>`);
+        return `<button type="button" class="fks-card" data-sidx="${idx}" data-fx data-fx-group="content" data-fx-id="sitem-${it.appid}"${!topDeals.length && idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ver oferta')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">
           <span class="fks-thumb">
             ${imgUrl ? `<img src="${esc(imgUrl)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ico('store')}
             ${badges.length ? `<span class="fks-thumb-badges">${badges.join('')}</span>` : ''}
@@ -263,8 +264,8 @@
           <span class="fks-card-title">${esc(it.name)}</span>
           <span class="fks-card-foot">
             ${it.isComingSoon
-              ? `<span class="fks-card-rel">${ico('calendar')}${esc(it.releaseDateText || 'Em breve')}</span><span class="fks-badge-dark">${esc(it.releaseCountdown || 'Em breve')}</span>`
-              : `<span class="fks-card-prices">${it.discountPct > 0 ? `<span class="fks-off">-${Number(it.discountPct)}%</span>` : ''}${it.discountPct > 0 && it.originalPriceText ? `<span class="fks-price-old">${esc(it.originalPriceText)}</span>` : ''}</span><span class="fks-card-now">${esc(it.priceText || 'Ver na Steam')}</span>`}
+              ? `<span class="fks-card-rel">${ico('calendar')}${esc(it.releaseDateText || t('Em breve'))}</span><span class="fks-badge-dark">${esc(it.releaseCountdown || t('Em breve'))}</span>`
+              : `<span class="fks-card-prices">${it.discountPct > 0 ? `<span class="fks-off">-${Number(it.discountPct)}%</span>` : ''}${it.discountPct > 0 && it.originalPriceText ? `<span class="fks-price-old">${esc(it.originalPriceText)}</span>` : ''}</span><span class="fks-card-now">${esc(it.priceText || t('Ver na Steam'))}</span>`}
           </span>
         </button>`;
       };
@@ -280,7 +281,7 @@
 
     st.host.innerHTML = `<div class="fks">
       <div class="fks-top">
-        <nav class="fkl-tabs fks-tabs" aria-label="Abas da Loja">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="lt">LT</span>'}${tabsHtml}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="rt">RT</span>'}</nav>
+        <nav class="fkl-tabs fks-tabs" aria-label="${t('Abas da Loja')}">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="lt">LT</span>'}${tabsHtml}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="rt">RT</span>'}</nav>
         ${actionsHtml}
       </div>
       <div class="fks-scroll">${statusLine}${bodyHtml}</div>
@@ -331,10 +332,10 @@
       if (!api || !api.storeSetConfig) return;
       const res = await api.storeSetConfig({ autoDetect: true });
       if (res && res.config && res.config.detected && res.config.steamId) {
-        st.statusMsg = `Conta detectada: ${res.config.accountName || res.config.steamId}. Sincronizando…`;
+        st.statusMsg = t('Conta detectada: {conta}. Sincronizando…', { conta: res.config.accountName || res.config.steamId });
         loadStore(true);
       } else {
-        st.statusMsg = 'Nenhuma conta Steam local encontrada. Digite o SteamID64 pelo botão ao lado.';
+        st.statusMsg = t('Nenhuma conta Steam local encontrada. Digite o SteamID64 pelo botão ao lado.');
         paint();
       }
     }
@@ -375,16 +376,16 @@
     if (!isLayerOpen() || layerMode !== 'offer' || !layerData) return;
     const { item, detail, loading, shots, activeShot } = layerData;
     const matched = st ? matchLibraryByApp(item, st.libIdx) : null;
-    const title = (detail && detail.name) || item.name || 'Oferta';
+    const title = (detail && detail.name) || item.name || t('Oferta');
     const stageUrl = safeImg((shots[activeShot] && shots[activeShot].full) || (detail && detail.headerImage) || item.image);
     const steamLogo = platLogoOf('steam');
     const disc = detail && detail.discountPct > 0 ? detail.discountPct : item.discountPct;
     const origPrice = (detail && detail.originalPriceText) || item.originalPriceText;
-    const nowPrice = (detail && detail.priceText) || item.priceText || 'Ver na Steam';
-    const desc = (detail && detail.shortDescription) || (loading ? 'Carregando sinopse e capturas da Steam…' : 'Abra na Steam para ver todos os detalhes desta página.');
+    const nowPrice = (detail && detail.priceText) || item.priceText || t('Ver na Steam');
+    const desc = (detail && detail.shortDescription) || (loading ? t('Carregando sinopse e capturas da Steam…') : t('Abra na Steam para ver todos os detalhes desta página.'));
     const facts = [];
-    if (detail && detail.developers && detail.developers.length) facts.push(`Estúdio: ${detail.developers.join(', ')}`);
-    if (detail && detail.genres && detail.genres.length) facts.push(`Gêneros: ${detail.genres.join(' · ')}`);
+    if (detail && detail.developers && detail.developers.length) facts.push(t('Estúdio: {v}', { v: detail.developers.join(', ') }));
+    if (detail && detail.genres && detail.genres.length) facts.push(t('Gêneros: {v}', { v: detail.genres.join(' · ') }));
     if (detail && detail.metacritic) facts.push(`Metacritic: ${detail.metacritic}`);
     const steamUrl = safeUrl(item.url) || (item.appid ? `https://store.steampowered.com/app/${item.appid}/` : '');
 
@@ -392,27 +393,27 @@
       <div class="fks-offer-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}">
         <div class="fks-offer-media">
           <div class="fks-offer-stage">${stageUrl ? `<img src="${esc(stageUrl)}" alt="${esc(title)}">` : ico('store')}</div>
-          ${shots.length ? `<div class="fks-offer-shots">${shots.map((s, i) => `<button type="button" class="fks-shot-btn${i === activeShot ? ' sel' : ''}" data-sshot="${i}" data-fx data-fx-group="store-offer" data-fx-id="so-shot-${i}" data-fx-hints="ok:Ampliar captura;back:Fechar"><img src="${esc(safeImg(s.thumb || s.full))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+          ${shots.length ? `<div class="fks-offer-shots">${shots.map((s, i) => `<button type="button" class="fks-shot-btn${i === activeShot ? ' sel' : ''}" data-sshot="${i}" data-fx data-fx-group="store-offer" data-fx-id="so-shot-${i}" data-fx-hints="ok:${t('Ampliar captura')};back:${t('Fechar')}"><img src="${esc(safeImg(s.thumb || s.full))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
         </div>
         <div class="fks-offer-copy">
           <div class="fks-hero-pills">
-            <span class="fks-pill">${steamLogo ? `<img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="">` : ''}Loja Steam</span>
-            ${item.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}Na lista de desejos</span>` : ''}
-            ${matched ? `<span class="fks-pill">${ico('library')}Na sua biblioteca</span>` : ''}
+            <span class="fks-pill">${steamLogo ? `<img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="">` : ''}${t('Loja Steam')}</span>
+            ${item.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}${t('Na lista de desejos')}</span>` : ''}
+            ${matched ? `<span class="fks-pill">${ico('library')}${t('Na sua biblioteca')}</span>` : ''}
             ${detail && detail.controllerLabel ? `<span class="fks-pill">${ico('game')}${esc(detail.controllerLabel)}</span>` : ''}
           </div>
           <h2 class="fks-offer-title">${esc(title)}</h2>
           <div class="fks-offer-price-box">
             ${item.isComingSoon
-              ? `<span class="fks-price-now">${esc((detail && detail.releaseDateText) || item.releaseDateText || 'Em breve')}</span>`
+              ? `<span class="fks-price-now">${esc((detail && detail.releaseDateText) || item.releaseDateText || t('Em breve'))}</span>`
               : `${disc > 0 ? `<span class="fks-off">-${Number(disc)}%</span>` : ''}${disc > 0 && origPrice ? `<span class="fks-price-old">${esc(origPrice)}</span>` : ''}<span class="fks-price-now">${esc(nowPrice)}</span>`}
           </div>
           <p class="fks-offer-desc">${esc(desc)}</p>
           ${facts.length ? `<div class="fks-offer-facts">${esc(facts.join(' · '))}</div>` : ''}
           <div class="fks-offer-actions">
-            ${steamUrl ? `<button type="button" class="fkc-btn fks-btn-primary" data-so="open" data-fx data-fx-group="store-offer" data-fx-id="so-open" data-fx-default data-fx-hints="ok:Abrir na Steam;back:Fechar">${ico('external')}<span>Abrir na Steam</span></button>` : ''}
-            ${matched ? `<button type="button" class="fkc-btn" data-so="lib" data-fx data-fx-group="store-offer" data-fx-id="so-lib" data-fx-hints="ok:Abrir na Biblioteca;back:Fechar">${ico('library')}<span>Ver na Biblioteca</span></button>` : ''}
-            <button type="button" class="fkc-btn" data-fks-close data-fx data-fx-group="store-offer" data-fx-id="so-close" data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+            ${steamUrl ? `<button type="button" class="fkc-btn fks-btn-primary" data-so="open" data-fx data-fx-group="store-offer" data-fx-id="so-open" data-fx-default data-fx-hints="ok:${t('Abrir na Steam')};back:${t('Fechar')}">${ico('external')}<span>${t('Abrir na Steam')}</span></button>` : ''}
+            ${matched ? `<button type="button" class="fkc-btn" data-so="lib" data-fx data-fx-group="store-offer" data-fx-id="so-lib" data-fx-hints="ok:${t('Abrir na Biblioteca')};back:${t('Fechar')}">${ico('library')}<span>${t('Ver na Biblioteca')}</span></button>` : ''}
+            <button type="button" class="fkc-btn" data-fks-close data-fx data-fx-group="store-offer" data-fx-id="so-close" data-fx-hints="ok:${t('Fechar')};back:${t('Fechar')}">${t('Fechar')}</button>
           </div>
         </div>
       </div>`;
@@ -492,31 +493,31 @@
     if (!isLayerOpen() || !layerData || (layerMode !== 'steamid' && layerMode !== 'filter')) return;
     const isId = layerMode === 'steamid';
     const keysHtml = isId
-      ? NUM_KEYS.map((ch, i) => `<button type="button" class="fkc-skey" data-pk="${ch}" data-fx data-fx-group="store-kb" data-fx-id="pk-${ch}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Digitar ${ch};x:Apagar;back:Cancelar">${ch}</button>`).join('')
-      : ALPHA_ROWS.flat().map((ch, i) => `<button type="button" class="fkc-skey" data-pk="${ch}" data-fx data-fx-group="store-kb" data-fx-id="pk-${ch}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Digitar ${ch};x:Apagar;y:Espaço;back:Cancelar">${ch}</button>`).join('');
+      ? NUM_KEYS.map((ch, i) => `<button type="button" class="fkc-skey" data-pk="${ch}" data-fx data-fx-group="store-kb" data-fx-id="pk-${ch}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Digitar {ch}', { ch })};x:${t('Apagar')};back:${t('Cancelar')}">${ch}</button>`).join('')
+      : ALPHA_ROWS.flat().map((ch, i) => `<button type="button" class="fkc-skey" data-pk="${ch}" data-fx data-fx-group="store-kb" data-fx-id="pk-${ch}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Digitar {ch}', { ch })};x:${t('Apagar')};y:${t('Espaço')};back:${t('Cancelar')}">${ch}</button>`).join('');
 
     const gridClass = isId ? 'fks-num-keys' : 'fkc-search-keys';
     const sub = isId
-      ? 'Informe seu SteamID64 (17 dígitos; perfil e lista de desejos públicos) ou detecte a conta instalada neste PC.'
-      : 'Digite pelo teclado na tela ou diretamente pelo teclado físico para filtrar os jogos desta aba.';
+      ? t('Informe seu SteamID64 (17 dígitos; perfil e lista de desejos públicos) ou detecte a conta instalada neste PC.')
+      : t('Digite pelo teclado na tela ou diretamente pelo teclado físico para filtrar os jogos desta aba.');
 
     layerEl.innerHTML = `<div class="fks-backdrop" data-fks-close></div>
-      <div class="fks-pad-dialog" role="dialog" aria-modal="true" aria-label="${isId ? 'Vincular conta Steam' : 'Filtrar Loja'}">
+      <div class="fks-pad-dialog" role="dialog" aria-modal="true" aria-label="${isId ? t('Vincular conta Steam') : t('Filtrar Loja')}">
         <div class="fks-pad-head">
-          <h2>${isId ? 'Conta Steam' : 'Filtrar na Loja'}</h2>
+          <h2>${isId ? t('Conta Steam') : t('Filtrar na Loja')}</h2>
         </div>
         <p class="fks-pad-sub">${sub}</p>
-        <input type="text" class="fks-kb-input" value="${esc(layerData.value)}" placeholder="${isId ? 'Ex.: 76561198000000000' : 'Nome do jogo…'}" autocomplete="off" spellcheck="false">
-        <div class="${gridClass}" role="group" aria-label="Teclado">${keysHtml}
-          ${!isId ? `<button type="button" class="fkc-skey fkc-skey-wide" data-pk=" " data-fx data-fx-group="store-kb" data-fx-id="pk-space" data-fx-hints="ok:Espaço">Espaço</button>` : ''}
-          <button type="button" class="fkc-skey${!isId ? ' fkc-skey-wide' : ''}" data-pk="BACK" data-fx data-fx-group="store-kb" data-fx-id="pk-back" data-fx-hints="ok:Apagar">Apagar</button>
-          <button type="button" class="fkc-skey${!isId ? ' fkc-skey-wide' : ''}" data-pk="CLEAR" data-fx data-fx-group="store-kb" data-fx-id="pk-clear" data-fx-hints="ok:Limpar">Limpar</button>
+        <input type="text" class="fks-kb-input" value="${esc(layerData.value)}" placeholder="${isId ? t('Ex.: {id}', { id: '76561198000000000' }) : t('Nome do jogo…')}" autocomplete="off" spellcheck="false">
+        <div class="${gridClass}" role="group" aria-label="${t('Teclado')}">${keysHtml}
+          ${!isId ? `<button type="button" class="fkc-skey fkc-skey-wide" data-pk=" " data-fx data-fx-group="store-kb" data-fx-id="pk-space" data-fx-hints="ok:${t('Espaço')}">${t('Espaço')}</button>` : ''}
+          <button type="button" class="fkc-skey${!isId ? ' fkc-skey-wide' : ''}" data-pk="BACK" data-fx data-fx-group="store-kb" data-fx-id="pk-back" data-fx-hints="ok:${t('Apagar')}">${t('Apagar')}</button>
+          <button type="button" class="fkc-skey${!isId ? ' fkc-skey-wide' : ''}" data-pk="CLEAR" data-fx data-fx-group="store-kb" data-fx-id="pk-clear" data-fx-hints="ok:${t('Limpar')}">${t('Limpar')}</button>
         </div>
         <div class="fks-kb-actions">
-          ${isId ? `<button type="button" class="fkc-btn" data-pact="detect" data-fx data-fx-group="store-kb" data-fx-id="pk-detect" data-fx-hints="ok:Detectar deste PC">Detectar deste PC</button>` : ''}
-          ${isId && st && st.data && st.data.steamId ? `<button type="button" class="fkc-btn" data-pact="unlink" data-fx data-fx-group="store-kb" data-fx-id="pk-unlink" data-fx-hints="ok:Desvincular">Desvincular</button>` : ''}
-          <button type="button" class="fkc-btn" data-fks-close data-fx data-fx-group="store-kb" data-fx-id="pk-cancel" data-fx-hints="ok:Cancelar;back:Cancelar">Cancelar</button>
-          <button type="button" class="fkc-btn fks-btn-primary" data-pact="apply" data-fx data-fx-group="store-kb" data-fx-id="pk-apply" data-fx-hints="ok:Confirmar">${isId ? 'Salvar e sincronizar' : 'Aplicar filtro'}</button>
+          ${isId ? `<button type="button" class="fkc-btn" data-pact="detect" data-fx data-fx-group="store-kb" data-fx-id="pk-detect" data-fx-hints="ok:${t('Detectar deste PC')}">${t('Detectar deste PC')}</button>` : ''}
+          ${isId && st && st.data && st.data.steamId ? `<button type="button" class="fkc-btn" data-pact="unlink" data-fx data-fx-group="store-kb" data-fx-id="pk-unlink" data-fx-hints="ok:${t('Desvincular')}">${t('Desvincular')}</button>` : ''}
+          <button type="button" class="fkc-btn" data-fks-close data-fx data-fx-group="store-kb" data-fx-id="pk-cancel" data-fx-hints="ok:${t('Cancelar')};back:${t('Cancelar')}">${t('Cancelar')}</button>
+          <button type="button" class="fkc-btn fks-btn-primary" data-pact="apply" data-fx data-fx-group="store-kb" data-fx-id="pk-apply" data-fx-hints="ok:${t('Confirmar')}">${isId ? t('Salvar e sincronizar') : t('Aplicar filtro')}</button>
         </div>
       </div>`;
 
@@ -578,22 +579,22 @@
     if (act === 'apply') {
       const id = parseSteamIdInput(layerData.value);
       await api.storeSetConfig({ steamId: id });
-      st.statusMsg = id ? 'SteamID salvo. Sincronizando Lista de desejos…' : 'Conta Steam desvinculada.';
+      st.statusMsg = id ? t('SteamID salvo. Sincronizando Lista de desejos…') : t('Conta Steam desvinculada.');
       closeLayer();
       loadStore(true);
     } else if (act === 'detect') {
       const res = await api.storeSetConfig({ autoDetect: true });
       closeLayer();
       if (res && res.config && res.config.detected && res.config.steamId) {
-        st.statusMsg = `Conta detectada: ${res.config.accountName || res.config.steamId}. Sincronizando…`;
+        st.statusMsg = t('Conta detectada: {conta}. Sincronizando…', { conta: res.config.accountName || res.config.steamId });
         loadStore(true);
       } else {
-        st.statusMsg = 'Nenhuma conta Steam local encontrada neste PC.';
+        st.statusMsg = t('Nenhuma conta Steam local encontrada neste PC.');
         paint();
       }
     } else if (act === 'unlink') {
       await api.storeSetConfig({ steamId: '', accountName: '' });
-      st.statusMsg = 'Conta Steam desvinculada.';
+      st.statusMsg = t('Conta Steam desvinculada.');
       closeLayer();
       loadStore(true);
     }
@@ -641,7 +642,7 @@
     } catch (e) {
       if (!st || st.token !== token) return;
       st.loading = false;
-      st.statusMsg = `Não foi possível atualizar a Loja: ${(e && e.message) || e}`;
+      st.statusMsg = t('Não foi possível atualizar a Loja: {erro}', { erro: (e && e.message) || e });
       paint();
     }
   }

@@ -2,6 +2,7 @@
 // (CONSOLE-AJUSTES-PLAN D15). Escolha fixa por hash do nome; o fundo vira data URI uma vez por arte (4 no total),
 // o nome vai por cima em HTML: nada de rede, nada de arquivo, nada de SVG novo por card.
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m)); // [FORK] idioma: util/i18n.js (sem ele, pt com parâmetros)
   const ARTES = [
   { id:'orbita', nome:'Órbita', desc:'Anéis elípticos em volta de um planeta, azul ardósia. É a marca do Orbitals.',
     svg:(u)=>`<defs><radialGradient id="g${u}" cx="70%" cy="30%" r="80%"><stop offset="0" stop-color="#2f3b5c"/><stop offset="1" stop-color="#12151d"/></radialGradient></defs>
@@ -101,9 +102,9 @@
       img.src = src;
     };
     const a = fresh.art || {};
-    put(st.el.querySelector('.fkg-cover-box'), fresh.kind === 'steam' ? (!a.madeFromIcon && a.front) || '' : coverOf(fresh, st.ctx), 'Capa de ' + fresh.title);
+    put(st.el.querySelector('.fkg-cover-box'), fresh.kind === 'steam' ? (!a.madeFromIcon && a.front) || '' : coverOf(fresh, st.ctx), t('Capa de {title}', { title: fresh.title }));
     const media = st.el.querySelector('.fkg-media-image');
-    if (media && !media.querySelector('video') && !(fresh.info && fresh.info.shots && fresh.info.shots.length)) put(media, hero, 'Imagem do jogo');
+    if (media && !media.querySelector('video') && !(fresh.info && fresh.info.shots && fresh.info.shots.length)) put(media, hero, t('Imagem do jogo'));
     return true;
   }
 

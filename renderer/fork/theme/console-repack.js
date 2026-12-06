@@ -2,6 +2,8 @@
 // [FORK] Tema Console: aba privada Repacks na Biblioteca (docs/REPACKS-BIBLIOTECA-PLAN.md).
 // Não registra keydown nem lê navigator.getGamepads: toda entrada vem do focus-engine.
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, n) => (p && p[n] != null ? p[n] : m)); // [FORK] idioma: util/i18n.js
+  const loc = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
   const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = s => (root.FORK_ESC
     ? root.FORK_ESC(s)
@@ -13,10 +15,10 @@
   const byName = (a, b) => (collator ? collator.compare(String(a || ''), String(b || '')) : String(a || '').localeCompare(String(b || '')));
 
   const SORTS = [
-    { id: 'editorial', label: 'Ordem do site' },
-    { id: 'date', label: 'Mais recentes' },
-    { id: 'size', label: 'Menor tamanho' },
-    { id: 'name', label: 'Nome (A–Z)' }
+    { id: 'editorial', label: t('Ordem do site') },
+    { id: 'date', label: t('Mais recentes') },
+    { id: 'size', label: t('Menor tamanho') },
+    { id: 'name', label: t('Nome (A–Z)') }
   ];
   const ALPHA_ROWS = [
     ['A', 'B', 'C', 'D', 'E', 'F'], ['G', 'H', 'I', 'J', 'K', 'L'],
@@ -93,7 +95,7 @@
 
   function fmtDateShort(iso) {
     if (!iso) return '';
-    try { return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }); }
+    try { return new Date(iso).toLocaleDateString(loc(), { day: '2-digit', month: 'short', year: 'numeric' }); }
     catch { return ''; }
   }
 
@@ -167,7 +169,7 @@
       if (res && res.ok) st.data = res;
     } catch (err) {
       if (!st || st.token !== token) return;
-      st.statusMsg = err && err.message ? err.message : 'Não foi possível carregar os lançamentos.';
+      st.statusMsg = err && err.message ? err.message : t('Não foi possível carregar os lançamentos.');
     }
     if (!st || st.token !== token) return;
     st.loading = false;
@@ -186,12 +188,12 @@
       if (res && res.ok) {
         st.data = res;
         st.statusMsg = res.addedCount > 0
-          ? `+${res.addedCount} lançamentos carregados.`
-          : 'Nenhum título inédito adicional nas páginas seguintes.';
+          ? t({ one: '+1 lançamento carregado.', other: '+{n} lançamentos carregados.' }, { n: res.addedCount })
+          : t('Nenhum título inédito adicional nas páginas seguintes.');
       }
     } catch (err) {
       if (!st || st.token !== token) return;
-      st.statusMsg = err && err.message ? err.message : 'Falha ao carregar mais lançamentos.';
+      st.statusMsg = err && err.message ? err.message : t('Falha ao carregar mais lançamentos.');
     }
     if (!st || st.token !== token) return;
     st.loadingMore = false;
@@ -212,18 +214,18 @@
     const sortObj = SORTS.find(s => s.id === st.sort) || SORTS[0];
     const counts = rd.counts || { all: 0, fitgirl: 0, skidrow: 0 };
 
-    const toolbar = `<div class="fkr-toolbar" role="toolbar" aria-label="Filtros de Repacks">
+    const toolbar = `<div class="fkr-toolbar" role="toolbar" aria-label="${esc(t('Filtros de Repacks'))}">
       <div class="fkr-sources">
-        ${[['all', `Todos (${counts.all || 0})`], ['fitgirl', `FitGirl (${counts.fitgirl || 0})`], ['skidrow', `SkidRow (${counts.skidrow || 0})`]].map(([id, lbl]) =>
-          `<button type="button" class="fkc-btn fkr-pill${st.source === id ? ' is-sel' : ''}" data-rpsrc="${id}" data-fx data-fx-group="content" data-fx-id="rp-src-${id}" data-fx-hints="ok:Filtrar fonte;x:Ordenar;ltrt:Aba;back:Barra">${esc(lbl)}</button>`
+        ${[['all', t('Todos ({n})', { n: counts.all || 0 })], ['fitgirl', `FitGirl (${counts.fitgirl || 0})`], ['skidrow', `SkidRow (${counts.skidrow || 0})`]].map(([id, lbl]) =>
+          `<button type="button" class="fkc-btn fkr-pill${st.source === id ? ' is-sel' : ''}" data-rpsrc="${id}" data-fx data-fx-group="content" data-fx-id="rp-src-${id}" data-fx-hints="ok:${t('Filtrar fonte')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">${esc(lbl)}</button>`
         ).join('')}
-        <button type="button" class="fkc-btn fkr-pill${st.onlyTorrent ? ' is-sel' : ''}" data-rpact="torrent" data-fx data-fx-group="content" data-fx-id="rp-tor" data-fx-hints="ok:Alternar Torrent;x:Ordenar;ltrt:Aba;back:Barra">Só Torrent</button>
+        <button type="button" class="fkc-btn fkr-pill${st.onlyTorrent ? ' is-sel' : ''}" data-rpact="torrent" data-fx data-fx-group="content" data-fx-id="rp-tor" data-fx-hints="ok:${t('Alternar Torrent')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">${t('Só Torrent')}</button>
       </div>
       <div class="fkr-tools">
-        <button type="button" class="fkc-btn${st.query ? ' is-sel' : ''}" data-rpact="filter" data-fx data-fx-group="content" data-fx-id="rp-filter" data-fx-hints="ok:Buscar;ltrt:Aba;back:Barra">${ico('search')}<span>${st.query ? `Filtro: ${esc(st.query)}` : 'Buscar'}</span></button>
-        <button type="button" class="fkc-btn" data-rpact="sort" data-fx data-fx-group="content" data-fx-id="rp-sort" data-fx-hints="ok:Trocar ordem;x:Ordenar;ltrt:Aba;back:Barra">Ordem: ${esc(sortObj.label)}</button>
-        <button type="button" class="fkc-btn" data-rpact="qbt" data-fx data-fx-group="content" data-fx-id="rp-qbt" data-fx-hints="ok:Configurar qBittorrent;ltrt:Aba;back:Barra">qBittorrent${cfg.qbtEnabled ? ' · Ativo' : ''}</button>
-        <button type="button" class="fkc-btn" data-rpact="refresh" data-fx data-fx-group="content" data-fx-id="rp-refresh"${st.loading ? ' disabled' : ''} data-fx-hints="ok:Atualizar feed;ltrt:Aba;back:Barra">${st.loading ? 'Atualizando…' : 'Atualizar'}</button>
+        <button type="button" class="fkc-btn${st.query ? ' is-sel' : ''}" data-rpact="filter" data-fx data-fx-group="content" data-fx-id="rp-filter" data-fx-hints="ok:${t('Buscar')};ltrt:${t('Aba')};back:${t('Barra')}">${ico('search')}<span>${st.query ? esc(t('Filtro: {busca}', { busca: st.query })) : t('Buscar')}</span></button>
+        <button type="button" class="fkc-btn" data-rpact="sort" data-fx data-fx-group="content" data-fx-id="rp-sort" data-fx-hints="ok:${t('Trocar ordem')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">${esc(t('Ordem: {ordem}', { ordem: sortObj.label }))}</button>
+        <button type="button" class="fkc-btn" data-rpact="qbt" data-fx data-fx-group="content" data-fx-id="rp-qbt" data-fx-hints="ok:${t('Configurar qBittorrent')};ltrt:${t('Aba')};back:${t('Barra')}">qBittorrent${cfg.qbtEnabled ? ` · ${t('Ativo')}` : ''}</button>
+        <button type="button" class="fkc-btn" data-rpact="refresh" data-fx data-fx-group="content" data-fx-id="rp-refresh"${st.loading ? ' disabled' : ''} data-fx-hints="ok:${t('Atualizar feed')};ltrt:${t('Aba')};back:${t('Barra')}">${st.loading ? t('Atualizando…') : t('Atualizar')}</button>
       </div>
     </div>`;
 
@@ -235,13 +237,13 @@
       const inLib = matchLibraryTitle(it.title, getLibTitles());
       const dt = fmtDateShort(it.date);
       const cov = safeHttps(it.cover);
-      return `<button type="button" class="fkr-card" data-rpidx="${i}" data-fx data-fx-group="content" data-fx-id="rp-${esc(it.id)}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Ver detalhes;x:Ordenar;ltrt:Aba;back:Barra">
+      return `<button type="button" class="fkr-card" data-rpidx="${i}" data-fx data-fx-group="content" data-fx-id="rp-${esc(it.id)}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ver detalhes')};x:${t('Ordenar')};ltrt:${t('Aba')};back:${t('Barra')}">
         <span class="fkr-thumb">
           ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkr-ph">${isFg ? 'FitGirl' : 'SkidRow'}</span>`}
           <span class="fkr-badges">
             <span class="fkr-badge ${isFg ? 'is-fg' : 'is-sr'}">${isFg ? 'FitGirl' : 'SkidRow'}</span>
             ${it.magnet ? '<span class="fkr-badge is-mag">Magnet</span>' : ''}
-            ${inLib ? '<span class="fkr-badge is-lib">Na biblioteca</span>' : ''}
+            ${inLib ? `<span class="fkr-badge is-lib">${t('Na biblioteca')}</span>` : ''}
           </span>
         </span>
         <span class="fkr-title">${esc(it.title)}</span>
@@ -253,20 +255,20 @@
     let bodyHtml = '';
     if (!list.length) {
       const act = st.query
-        ? `<button type="button" class="fkc-btn" data-rpact="clearfilter" data-fx data-fx-group="content" data-fx-id="rp-clear" data-fx-default data-fx-hints="ok:Limpar busca;back:Barra">Limpar busca</button>`
-        : `<button type="button" class="fkc-btn" data-rpact="refresh" data-fx data-fx-group="content" data-fx-id="rp-empty-ref" data-fx-default data-fx-hints="ok:Atualizar;back:Barra">${st.loading ? 'Carregando…' : 'Atualizar lançamentos'}</button>`;
+        ? `<button type="button" class="fkc-btn" data-rpact="clearfilter" data-fx data-fx-group="content" data-fx-id="rp-clear" data-fx-default data-fx-hints="ok:${t('Limpar busca')};back:${t('Barra')}">${t('Limpar busca')}</button>`
+        : `<button type="button" class="fkc-btn" data-rpact="refresh" data-fx data-fx-group="content" data-fx-id="rp-empty-ref" data-fx-default data-fx-hints="ok:${t('Atualizar')};back:${t('Barra')}">${st.loading ? t('Carregando…') : t('Atualizar lançamentos')}</button>`;
       bodyHtml = emptyUi({
         icon: 'download',
-        title: st.loading ? 'Buscando lançamentos…' : 'Nenhum lançamento encontrado',
-        text: st.loading ? 'Consultando FitGirl Repacks e SkidRow Reloaded.' : 'Tente limpar a busca ou atualizar o feed.',
+        title: st.loading ? t('Buscando lançamentos…') : t('Nenhum lançamento encontrado'),
+        text: st.loading ? t('Consultando FitGirl Repacks e SkidRow Reloaded.') : t('Tente limpar a busca ou atualizar o feed.'),
         action: act
-      }, `<p class="fkl-lead">Nenhum lançamento encontrado.</p>${act}`);
+      }, `<p class="fkl-lead">${t('Nenhum lançamento encontrado.')}</p>${act}`);
     } else {
       const VG = root.FORK_VGRID;
       st.vgNeed = !!VG && list.length >= VG.MIN;
       const cardsHtml = st.vgNeed ? '' : list.map((_, i) => tileHtml(i)).join('');
-      bodyHtml = `<div class="fkr-grid" role="list" aria-label="Lançamentos Repacks">${cardsHtml}</div>
-        <div class="fkr-more"><button type="button" class="fkc-btn" data-rpact="loadMore" data-fx data-fx-group="content" data-fx-id="rp-more"${st.loadingMore ? ' disabled' : ''} data-fx-hints="ok:Carregar mais páginas;back:Barra">${st.loadingMore ? 'Carregando…' : 'Carregar mais lançamentos'}</button></div>`;
+      bodyHtml = `<div class="fkr-grid" role="list" aria-label="${esc(t('Lançamentos Repacks'))}">${cardsHtml}</div>
+        <div class="fkr-more"><button type="button" class="fkc-btn" data-rpact="loadMore" data-fx data-fx-group="content" data-fx-id="rp-more"${st.loadingMore ? ' disabled' : ''} data-fx-hints="ok:${t('Carregar mais páginas')};back:${t('Barra')}">${st.loadingMore ? t('Carregando…') : t('Carregar mais lançamentos')}</button></div>`;
     }
 
     return `${tabsBar}<div class="fkr-wrap">${toolbar}${statusHtml}${bodyHtml}</div>`;
@@ -372,32 +374,32 @@
     const stageImg = shots[activeShot] || safeHttps(item.cover);
     const extUrl = safeHttps(item.url);
     const facts = [];
-    if (item.repackSize) facts.push(`Repack: ${item.repackSize}`);
-    if (item.originalSize) facts.push(`Original: ${item.originalSize}`);
-    if (item.genres) facts.push(`Gêneros: ${item.genres}`);
-    if (item.companies) facts.push(`Estúdio: ${item.companies}`);
-    if (item.languages) facts.push(`Idiomas: ${item.languages}`);
+    if (item.repackSize) facts.push(t('Repack: {v}', { v: item.repackSize }));
+    if (item.originalSize) facts.push(t('Original: {v}', { v: item.originalSize }));
+    if (item.genres) facts.push(t('Gêneros: {v}', { v: item.genres }));
+    if (item.companies) facts.push(t('Estúdio: {v}', { v: item.companies }));
+    if (item.languages) facts.push(t('Idiomas: {v}', { v: item.languages }));
 
     layerEl.innerHTML = `<div class="fkr-backdrop" data-fkr-close></div>
       <div class="fkr-dialog" role="dialog" aria-modal="true" aria-label="${esc(item.title)}">
         <div class="fkr-dialog-media">
           <div class="fkr-dialog-stage">${stageImg ? `<img src="${esc(stageImg)}" alt="${esc(item.title)}">` : ico('download')}</div>
-          ${shots.length > 1 ? `<div class="fkr-dialog-shots">${shots.slice(0, 6).map((s, i) => `<button type="button" class="fkr-shot${i === activeShot ? ' is-sel' : ''}" data-rshot="${i}" data-fx data-fx-group="rp-detail" data-fx-id="rd-shot-${i}" data-fx-hints="ok:Ver captura;back:Fechar"><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+          ${shots.length > 1 ? `<div class="fkr-dialog-shots">${shots.slice(0, 6).map((s, i) => `<button type="button" class="fkr-shot${i === activeShot ? ' is-sel' : ''}" data-rshot="${i}" data-fx data-fx-group="rp-detail" data-fx-id="rd-shot-${i}" data-fx-hints="ok:${t('Ver captura')};back:${t('Fechar')}"><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
         </div>
         <div class="fkr-dialog-copy">
           <div class="fkr-dialog-pills">
             <span class="fkr-badge ${isFg ? 'is-fg' : 'is-sr'}">${isFg ? 'FitGirl Repacks' : 'SkidRow Reloaded'}</span>
             ${item.date ? `<span class="fkr-badge">${esc(fmtDateShort(item.date))}</span>` : ''}
-            ${inLib ? '<span class="fkr-badge is-lib">Na biblioteca</span>' : ''}
+            ${inLib ? `<span class="fkr-badge is-lib">${t('Na biblioteca')}</span>` : ''}
           </div>
           <h2 class="fkr-dialog-title">${esc(item.title)}</h2>
           ${facts.length ? `<p class="fkr-dialog-facts">${esc(facts.join(' · '))}</p>` : ''}
-          <p class="fkr-dialog-desc">${esc(item.summary || (loading ? 'Carregando detalhes e capturas da página…' : 'Sem descrição resumida disponível.'))}</p>
+          <p class="fkr-dialog-desc">${esc(item.summary || (loading ? t('Carregando detalhes e capturas da página…') : t('Sem descrição resumida disponível.')))}</p>
           ${feedback ? `<p class="fkr-dialog-feedback" role="status">${esc(feedback)}</p>` : ''}
           <div class="fkr-dialog-actions">
-            ${item.magnet ? `<button type="button" class="fkc-btn fkr-btn-primary" data-rpd="magnet"${downloading ? ' disabled' : ''} data-fx data-fx-group="rp-detail" data-fx-id="rd-mag" data-fx-default data-fx-hints="ok:Enviar torrent;back:Fechar">${ico('download')}<span>${downloading ? 'Enviando…' : 'Baixar (Torrent / qBt)'}</span></button>` : ''}
-            ${extUrl ? `<button type="button" class="fkc-btn" data-rpd="web" data-fx data-fx-group="rp-detail" data-fx-id="rd-web"${!item.magnet ? ' data-fx-default' : ''} data-fx-hints="ok:Abrir página;back:Fechar">${ico('external')}<span>Abrir página</span></button>` : ''}
-            <button type="button" class="fkc-btn" data-fkr-close data-fx data-fx-group="rp-detail" data-fx-id="rd-close" data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+            ${item.magnet ? `<button type="button" class="fkc-btn fkr-btn-primary" data-rpd="magnet"${downloading ? ' disabled' : ''} data-fx data-fx-group="rp-detail" data-fx-id="rd-mag" data-fx-default data-fx-hints="ok:${t('Enviar torrent')};back:${t('Fechar')}">${ico('download')}<span>${downloading ? t('Enviando…') : t('Baixar (Torrent / qBt)')}</span></button>` : ''}
+            ${extUrl ? `<button type="button" class="fkc-btn" data-rpd="web" data-fx data-fx-group="rp-detail" data-fx-id="rd-web"${!item.magnet ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Abrir página')};back:${t('Fechar')}">${ico('external')}<span>${t('Abrir página')}</span></button>` : ''}
+            <button type="button" class="fkc-btn" data-fkr-close data-fx data-fx-group="rp-detail" data-fx-id="rd-close" data-fx-hints="ok:${t('Fechar')};back:${t('Fechar')}">${t('Fechar')}</button>
           </div>
         </div>
       </div>`;
@@ -416,13 +418,13 @@
         const api = forkApi();
         if (!api || !api.repackMagnet || !layerData || layerData.downloading) return;
         layerData.downloading = true;
-        layerData.feedback = 'Enviando magnet…';
+        layerData.feedback = t('Enviando magnet…');
         paintDetailModal();
         try {
           const res = await api.repackMagnet({ magnet: layerData.item.magnet });
-          if (layerData) layerData.feedback = (res && res.message) || 'Download iniciado!';
+          if (layerData) layerData.feedback = (res && res.message) || t('Download iniciado!');
         } catch (err) {
-          if (layerData) layerData.feedback = err && err.message ? err.message : 'Erro ao iniciar download.';
+          if (layerData) layerData.feedback = err && err.message ? err.message : t('Erro ao iniciar download.');
         }
         if (layerData) {
           layerData.downloading = false;
@@ -481,20 +483,20 @@
   function paintFilterModal() {
     if (!isLayerOpen() || layerMode !== 'filter' || !layerData) return;
     const keysHtml = ALPHA_ROWS.flat().map((ch, i) =>
-      `<button type="button" class="fkc-skey" data-rpk="${ch}" data-fx data-fx-group="rp-kb" data-fx-id="rpk-${ch}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Digitar ${ch};x:Apagar;y:Espaço;back:Cancelar">${ch}</button>`
+      `<button type="button" class="fkc-skey" data-rpk="${ch}" data-fx data-fx-group="rp-kb" data-fx-id="rpk-${ch}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Digitar {tecla}', { tecla: ch })};x:${t('Apagar')};y:${t('Espaço')};back:${t('Cancelar')}">${ch}</button>`
     ).join('');
     layerEl.innerHTML = `<div class="fkr-backdrop" data-fkr-close></div>
-      <div class="fkr-kb-dialog" role="dialog" aria-modal="true" aria-label="Buscar em Repacks">
-        <h2 class="fkr-dialog-title">Buscar em Repacks</h2>
-        <input type="text" class="fkr-input" value="${esc(layerData.value)}" placeholder="Nome do jogo, gênero ou estúdio…" autocomplete="off" spellcheck="false">
-        <div class="fkc-search-keys" role="group" aria-label="Teclado">${keysHtml}
-          <button type="button" class="fkc-skey fkc-skey-wide" data-rpk=" " data-fx data-fx-group="rp-kb" data-fx-id="rpk-space" data-fx-hints="ok:Espaço">Espaço</button>
-          <button type="button" class="fkc-skey fkc-skey-wide" data-rpk="BACK" data-fx data-fx-group="rp-kb" data-fx-id="rpk-back" data-fx-hints="ok:Apagar">Apagar</button>
-          <button type="button" class="fkc-skey fkc-skey-wide" data-rpk="CLEAR" data-fx data-fx-group="rp-kb" data-fx-id="rpk-clear" data-fx-hints="ok:Limpar">Limpar</button>
+      <div class="fkr-kb-dialog" role="dialog" aria-modal="true" aria-label="${esc(t('Buscar em Repacks'))}">
+        <h2 class="fkr-dialog-title">${t('Buscar em Repacks')}</h2>
+        <input type="text" class="fkr-input" value="${esc(layerData.value)}" placeholder="${esc(t('Nome do jogo, gênero ou estúdio…'))}" autocomplete="off" spellcheck="false">
+        <div class="fkc-search-keys" role="group" aria-label="${esc(t('Teclado'))}">${keysHtml}
+          <button type="button" class="fkc-skey fkc-skey-wide" data-rpk=" " data-fx data-fx-group="rp-kb" data-fx-id="rpk-space" data-fx-hints="ok:${t('Espaço')}">${t('Espaço')}</button>
+          <button type="button" class="fkc-skey fkc-skey-wide" data-rpk="BACK" data-fx data-fx-group="rp-kb" data-fx-id="rpk-back" data-fx-hints="ok:${t('Apagar')}">${t('Apagar')}</button>
+          <button type="button" class="fkc-skey fkc-skey-wide" data-rpk="CLEAR" data-fx data-fx-group="rp-kb" data-fx-id="rpk-clear" data-fx-hints="ok:${t('Limpar')}">${t('Limpar')}</button>
         </div>
         <div class="fkr-dialog-actions">
-          <button type="button" class="fkc-btn" data-fkr-close data-fx data-fx-group="rp-kb" data-fx-id="rpk-cancel" data-fx-hints="ok:Cancelar;back:Cancelar">Cancelar</button>
-          <button type="button" class="fkc-btn fkr-btn-primary" data-rpk="APPLY" data-fx data-fx-group="rp-kb" data-fx-id="rpk-apply" data-fx-hints="ok:Aplicar filtro">Aplicar filtro</button>
+          <button type="button" class="fkc-btn" data-fkr-close data-fx data-fx-group="rp-kb" data-fx-id="rpk-cancel" data-fx-hints="ok:${t('Cancelar')};back:${t('Cancelar')}">${t('Cancelar')}</button>
+          <button type="button" class="fkc-btn fkr-btn-primary" data-rpk="APPLY" data-fx data-fx-group="rp-kb" data-fx-id="rpk-apply" data-fx-hints="ok:${t('Aplicar filtro')}">${t('Aplicar filtro')}</button>
         </div>
       </div>`;
 
@@ -555,20 +557,20 @@
     if (!isLayerOpen() || layerMode !== 'qbt' || !layerData) return;
     const c = layerData.cfg;
     layerEl.innerHTML = `<div class="fkr-backdrop" data-fkr-close></div>
-      <div class="fkr-kb-dialog" role="dialog" aria-modal="true" aria-label="Configurar qBittorrent">
+      <div class="fkr-kb-dialog" role="dialog" aria-modal="true" aria-label="${esc(t('Configurar qBittorrent'))}">
         <h2 class="fkr-dialog-title">qBittorrent Web UI</h2>
-        <p class="fkr-dialog-facts">Envie torrents direto para a fila do qBittorrent ou deixe desativado para usar o cliente magnet padrão do Windows.</p>
+        <p class="fkr-dialog-facts">${t('Envie torrents direto para a fila do qBittorrent ou deixe desativado para usar o cliente magnet padrão do Windows.')}</p>
         <div class="fkr-qbt-fields">
-          <button type="button" class="fkc-btn${c.qbtEnabled ? ' is-sel' : ''}" data-qbt="toggle" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-toggle" data-fx-default data-fx-hints="ok:Alternar envio direto;back:Fechar">Envio direto: ${c.qbtEnabled ? 'Ativado' : 'Desativado'}</button>
-          <label class="fkr-field"><span>Endereço Web UI</span><input type="text" id="fkrQbtUrl" class="fkr-input" value="${esc(c.qbtUrl)}" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-url"></label>
-          <label class="fkr-field"><span>Usuário</span><input type="text" id="fkrQbtUser" class="fkr-input" value="${esc(c.qbtUsername)}" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-user"></label>
-          <label class="fkr-field"><span>Senha</span><input type="password" id="fkrQbtPass" class="fkr-input" value="${esc(c.qbtPassword)}" placeholder="${c.hasQbtPassword ? 'Salva — digite para trocar' : 'Senha do Web UI'}" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-pass"></label>
+          <button type="button" class="fkc-btn${c.qbtEnabled ? ' is-sel' : ''}" data-qbt="toggle" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-toggle" data-fx-default data-fx-hints="ok:${t('Alternar envio direto')};back:${t('Fechar')}">${c.qbtEnabled ? t('Envio direto: ativado') : t('Envio direto: desativado')}</button>
+          <label class="fkr-field"><span>${t('Endereço Web UI')}</span><input type="text" id="fkrQbtUrl" class="fkr-input" value="${esc(c.qbtUrl)}" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-url"></label>
+          <label class="fkr-field"><span>${t('Usuário')}</span><input type="text" id="fkrQbtUser" class="fkr-input" value="${esc(c.qbtUsername)}" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-user"></label>
+          <label class="fkr-field"><span>${t('Senha')}</span><input type="password" id="fkrQbtPass" class="fkr-input" value="${esc(c.qbtPassword)}" placeholder="${esc(c.hasQbtPassword ? t('Salva. Digite para trocar') : t('Senha do Web UI'))}" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-pass"></label>
         </div>
         ${layerData.feedback ? `<p class="fkr-dialog-feedback" role="status">${esc(layerData.feedback)}</p>` : ''}
         <div class="fkr-dialog-actions">
-          <button type="button" class="fkc-btn" data-qbt="test" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-test" data-fx-hints="ok:Testar conexão;back:Fechar">Testar conexão</button>
-          <button type="button" class="fkc-btn fkr-btn-primary" data-qbt="save" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-save" data-fx-hints="ok:Salvar configuração;back:Fechar">Salvar</button>
-          <button type="button" class="fkc-btn" data-fkr-close data-fx data-fx-group="rp-qbt" data-fx-id="qbt-close" data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+          <button type="button" class="fkc-btn" data-qbt="test" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-test" data-fx-hints="ok:${t('Testar conexão')};back:${t('Fechar')}">${t('Testar conexão')}</button>
+          <button type="button" class="fkc-btn fkr-btn-primary" data-qbt="save" data-fx data-fx-group="rp-qbt" data-fx-id="qbt-save" data-fx-hints="ok:${t('Salvar configuração')};back:${t('Fechar')}">${t('Salvar')}</button>
+          <button type="button" class="fkc-btn" data-fkr-close data-fx data-fx-group="rp-qbt" data-fx-id="qbt-close" data-fx-hints="ok:${t('Fechar')};back:${t('Fechar')}">${t('Fechar')}</button>
         </div>
       </div>`;
 
@@ -587,14 +589,14 @@
       readInputs();
       layerData.cfg.qbtEnabled = !layerData.cfg.qbtEnabled;
       paintQbtModal();
-      const t = layerEl && layerEl.querySelector('[data-qbt="toggle"]');
-      if (t && st && st.engine) st.engine.focus(t, 'restore');
+      const btn = layerEl && layerEl.querySelector('[data-qbt="toggle"]');
+      if (btn && st && st.engine) st.engine.focus(btn, 'restore');
     });
     layerEl.querySelector('[data-qbt="test"]').addEventListener('click', async () => {
       const api = forkApi();
       if (!api || !api.repackTestQbt) return;
       readInputs();
-      layerData.feedback = 'Testando conexão…';
+      layerData.feedback = t('Testando conexão…');
       paintQbtModal();
       try {
         const res = await api.repackTestQbt({
@@ -602,13 +604,13 @@
           qbtUsername: layerData.cfg.qbtUsername,
           ...(layerData.cfg.qbtPassword ? { qbtPassword: layerData.cfg.qbtPassword } : {})
         });
-        if (layerData) layerData.feedback = (res && res.message) || 'Conectado ao qBittorrent!';
+        if (layerData) layerData.feedback = (res && res.message) || t('Conectado ao qBittorrent!');
       } catch (err) {
-        if (layerData) layerData.feedback = err && err.message ? err.message : 'Falha na conexão.';
+        if (layerData) layerData.feedback = err && err.message ? err.message : t('Falha na conexão.');
       }
       paintQbtModal();
-      const t = layerEl && layerEl.querySelector('[data-qbt="test"]');
-      if (t && st && st.engine) st.engine.focus(t, 'restore');
+      const btn = layerEl && layerEl.querySelector('[data-qbt="test"]');
+      if (btn && st && st.engine) st.engine.focus(btn, 'restore');
     });
     layerEl.querySelector('[data-qbt="save"]').addEventListener('click', async () => {
       const api = forkApi();
@@ -623,12 +625,12 @@
       try {
         const res = await api.repackSaveConfig(patch);
         if (st && st.data && res && res.config) st.data.config = res.config;
-        if (st) st.statusMsg = 'Configurações do qBittorrent salvas.';
+        if (st) st.statusMsg = t('Configurações do qBittorrent salvas.');
         closeLayer(true);
         notifyRender('rp-qbt');
       } catch (err) {
         if (layerData) {
-          layerData.feedback = err && err.message ? err.message : 'Erro ao salvar.';
+          layerData.feedback = err && err.message ? err.message : t('Erro ao salvar.');
           paintQbtModal();
         }
       }

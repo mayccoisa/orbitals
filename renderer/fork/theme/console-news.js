@@ -5,10 +5,12 @@
 (function (root) {
   // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
   const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && p[x] != null ? p[x] : m)); // [FORK] idioma: util/i18n.js
+  const loc = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
   const FILTERS = [
-    { id: 'all', label: 'Todas', icon: 'news' },
-    { id: 'mine', label: 'Meus jogos', icon: 'library' },
-    { id: 'rss', label: 'Portais', icon: 'store' }
+    { id: 'all', label: t('Todas'), icon: 'news' },
+    { id: 'mine', label: t('Meus jogos'), icon: 'library' },
+    { id: 'rss', label: t('Portais'), icon: 'store' }
   ];
 
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -19,9 +21,9 @@
   function fmtDateTime(ms) {
     if (!ms) return '';
     try {
-      return new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      return new Date(ms).toLocaleDateString(loc(), { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     } catch {
-      return new Date(ms).toLocaleDateString('pt-BR');
+      return new Date(ms).toLocaleDateString(loc());
     }
   }
 
@@ -69,22 +71,22 @@
     const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
     const lt = g('lt');
     const rt = g('rt');
-    const tabs = FILTERS.map(t => `<button type="button" class="fkl-tab${st.filter === t.id ? ' sel' : ''}" data-ntab="${t.id}" data-fx data-fx-group="news-tabs" data-fx-id="ntab-${t.id}" data-fx-hints="ok:Filtrar;ltrt:Trocar filtro">${ico(t.icon)}<span>${esc(t.label)}</span></button>`).join('');
+    const tabs = FILTERS.map(f => `<button type="button" class="fkl-tab${st.filter === f.id ? ' sel' : ''}" data-ntab="${f.id}" data-fx data-fx-group="news-tabs" data-fx-id="ntab-${f.id}" data-fx-hints="ok:${t('Filtrar')};ltrt:${t('Trocar filtro')}">${ico(f.icon)}<span>${esc(f.label)}</span></button>`).join('');
     return `<div class="fkn-top">
-      <nav class="fkl-tabs fkn-tabs" aria-label="Filtro de notícias">${lt}${tabs}${rt}</nav>
-      <button type="button" class="fkc-btn fkn-refresh" data-nrefresh data-fx data-fx-group="news-tabs" data-fx-id="n-refresh" data-fx-hints="ok:Atualizar notícias">${st.loading ? 'Atualizando…' : 'Atualizar'}</button>
+      <nav class="fkl-tabs fkn-tabs" aria-label="${t('Filtro de notícias')}">${lt}${tabs}${rt}</nav>
+      <button type="button" class="fkc-btn fkn-refresh" data-nrefresh data-fx data-fx-group="news-tabs" data-fx-id="n-refresh" data-fx-hints="ok:${t('Atualizar notícias')}">${st.loading ? t('Atualizando…') : t('Atualizar')}</button>
     </div>`;
   }
 
   function detailHtml(item) {
     if (!item) {
-      return `<div class="fkn-empty-detail">${ico('news')}<p>Selecione uma novidade à esquerda para ler os detalhes completos.</p></div>`;
+      return `<div class="fkn-empty-detail">${ico('news')}<p>${t('Selecione uma novidade à esquerda para ler os detalhes completos.')}</p></div>`;
     }
     const matched = matchLibraryGame(item, st.libIdx);
     const bodyText = String(item.body || item.summary || '').trim();
     const paras = bodyText
       ? bodyText.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')
-      : '<p>Leia a matéria completa no navegador pelo botão abaixo.</p>';
+      : `<p>${t('Leia a matéria completa no navegador pelo botão abaixo.')}</p>`;
     const heroMedia = item.image
       ? `<div class="fkn-hero-media"><img src="${esc(item.image)}" alt="" decoding="async" onerror="this.parentElement.classList.add('no-img');this.remove()"></div>`
       : `<div class="fkn-hero-media no-img">${ico('news')}</div>`;
@@ -95,16 +97,16 @@
       <div class="fkn-detail-head">
         <div class="fkn-detail-meta">
           ${gameChip ? `<span class="fkn-pill-game">${esc(gameChip)}</span>` : ''}
-          <span class="fkn-source">${esc(item.source || 'Notícia')}</span>
+          <span class="fkn-source">${esc(item.source || t('Notícia'))}</span>
           ${dateStr ? `<span class="fkn-date">${ico('calendar')}${esc(dateStr)}</span>` : ''}
         </div>
         <h1 class="fkn-detail-title">${esc(item.title)}</h1>
       </div>
-      <div class="fkn-body" tabindex="-1" data-fx data-fx-group="news-detail" data-fx-id="n-body" data-fx-default data-fx-hints="left:Lista;back:Lista">${paras}</div>
+      <div class="fkn-body" tabindex="-1" data-fx data-fx-group="news-detail" data-fx-id="n-body" data-fx-default data-fx-hints="left:${t('Lista')};back:${t('Lista')}">${paras}</div>
       <div class="fkn-detail-actions">
-        ${canRead(item) ? `<button type="button" class="fkc-btn fkn-btn-primary" data-nread data-fx data-fx-group="news-detail" data-fx-id="n-read" data-fx-hints="ok:Ler matéria completa;left:Lista;back:Lista">Ler matéria completa</button>` : ''}
-        <button type="button" class="fkc-btn${canRead(item) ? '' : ' fkn-btn-primary'}" data-nopen data-fx data-fx-group="news-detail" data-fx-id="n-open" data-fx-hints="ok:Abrir no navegador;left:Lista;back:Lista">Abrir no navegador</button>
-        ${matched ? `<button type="button" class="fkc-btn" data-ngame data-fx data-fx-group="news-detail" data-fx-id="n-game" data-fx-hints="ok:Ver perfil do jogo;left:Lista;back:Lista">Ver perfil do jogo</button>` : ''}
+        ${canRead(item) ? `<button type="button" class="fkc-btn fkn-btn-primary" data-nread data-fx data-fx-group="news-detail" data-fx-id="n-read" data-fx-hints="ok:${t('Ler matéria completa')};left:${t('Lista')};back:${t('Lista')}">${t('Ler matéria completa')}</button>` : ''}
+        <button type="button" class="fkc-btn${canRead(item) ? '' : ' fkn-btn-primary'}" data-nopen data-fx data-fx-group="news-detail" data-fx-id="n-open" data-fx-hints="ok:${t('Abrir no navegador')};left:${t('Lista')};back:${t('Lista')}">${t('Abrir no navegador')}</button>
+        ${matched ? `<button type="button" class="fkc-btn" data-ngame data-fx data-fx-group="news-detail" data-fx-id="n-game" data-fx-hints="ok:${t('Ver perfil do jogo')};left:${t('Lista')};back:${t('Lista')}">${t('Ver perfil do jogo')}</button>` : ''}
       </div>`;
   }
 
@@ -118,7 +120,7 @@
       if (b.t === 'quote') return `<blockquote>${esc(b.text)}</blockquote>`;
       return `<p>${esc(b.text)}</p>`;
     }).join('');
-    return `<p class="fkn-read-src">Matéria completa de ${esc(r.site || 'site')}, carregada só para esta leitura</p>${blocks}`;
+    return `<p class="fkn-read-src">${esc(t('Matéria completa de {site}, carregada só para esta leitura', { site: r.site || t('site') }))}</p>${blocks}`;
   }
   // estilo da leitura: entra só na primeira matéria aberta (orcamento-performance)
   const READ_CSS = ".fkn-body .fkn-read-src, .fkn-read-err { margin: 0; color: var(--fkc-muted, rgba(255,255,255,.66)); font-size: var(--fkc-label); }.fkn-read-err { color: var(--fkc-ink); }.fkn-body .fkn-read-h { margin: calc(8 * var(--fkc-u)) 0 0; font-size: var(--fkc-h3, 1.25rem); font-weight: 600; line-height: 1.3; }.fkn-body .fkn-read-li { padding-inline-start: calc(16 * var(--fkc-u)); }.fkn-body blockquote { margin: 0; padding-inline-start: calc(16 * var(--fkc-u)); color: var(--fkc-muted, rgba(255,255,255,.75)); font-style: italic; }.fkn-read-img { margin: 0; }.fkn-read-img img { display: block; max-width: 100%; max-height: calc(420 * var(--fkc-u)); border-radius: calc(10 * var(--fkc-u)); object-fit: contain; }";
@@ -135,9 +137,9 @@
     const btn = pane.querySelector('[data-nread]');
     if (!body || !btn || btn.disabled) return;
     btn.disabled = true;
-    btn.textContent = 'Carregando matéria…';
+    btn.textContent = t('Carregando matéria…');
     let r;
-    try { r = await forkApi().newsArticle(item.id); } catch (e) { r = { ok: false, error: 'Não foi possível carregar a matéria.' }; console.warn('[fork:console-news] matéria:', e && e.message); }
+    try { r = await forkApi().newsArticle(item.id); } catch (e) { r = { ok: false, error: t('Não foi possível carregar a matéria.') }; console.warn('[fork:console-news] matéria:', e && e.message); }
     if (!st || pane.dataset.itemId !== String(item.id)) return;
     if (r && r.ok) {
       body.innerHTML = articleHtml(r);
@@ -147,10 +149,10 @@
       return;
     }
     btn.disabled = false;
-    btn.textContent = 'Tentar de novo';
+    btn.textContent = t('Tentar de novo');
     let msg = pane.querySelector('.fkn-read-err');
     if (!msg) { msg = root.document.createElement('p'); msg.className = 'fkn-read-err'; msg.setAttribute('role', 'status'); pane.querySelector('.fkn-detail-actions').before(msg); }
-    msg.textContent = `${(r && r.error) || 'Não foi possível ler a matéria.'} Use "Abrir no navegador" para ler no site.`;
+    msg.textContent = t('{erro} Use "Abrir no navegador" para ler no site.', { erro: (r && r.error) || t('Não foi possível ler a matéria.') });
   }
 
   function renderDetail(index) {
@@ -200,7 +202,7 @@
       ? st.filtered.map((it, i) => {
           const dt = fmtDateTime(it.dateMs);
           const tag = it.gameTitle || it.source || '';
-          return `<button type="button" class="fkn-item${i === st.sel ? ' is-active' : ''}" data-ni="${i}" data-fx data-fx-group="content" data-fx-id="news-${i}"${i === st.sel ? ' data-fx-default' : ''} data-fx-hints="ok:Ler matéria;right:Ler matéria;ltrt:Filtro;back:Barra">
+          return `<button type="button" class="fkn-item${i === st.sel ? ' is-active' : ''}" data-ni="${i}" data-fx data-fx-group="content" data-fx-id="news-${i}"${i === st.sel ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ler matéria')};right:${t('Ler matéria')};ltrt:${t('Filtro')};back:${t('Barra')}">
             <span class="fkn-thumb">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ico('news')}</span>
             <span class="fkn-item-copy">
               <span class="fkn-item-meta">${esc(tag)}${dt ? ` · ${ico('calendar')}${esc(dt)}` : ''}</span>
@@ -208,14 +210,14 @@
             </span>
           </button>`;
         }).join('')
-      : (st.loading ? '<div class="fkn-empty-list">Carregando notícias…</div>'
-        : emptyUi({ icon: 'news', title: 'Nenhuma novidade', text: 'Nenhuma notícia encontrada neste filtro.', compact: true }, '<div class="fkn-empty-list">Nenhuma novidade encontrada neste filtro.</div>'));
+      : (st.loading ? `<div class="fkn-empty-list">${t('Carregando notícias…')}</div>`
+        : emptyUi({ icon: 'news', title: t('Nenhuma novidade'), text: t('Nenhuma notícia encontrada neste filtro.'), compact: true }, `<div class="fkn-empty-list">${t('Nenhuma novidade encontrada neste filtro.')}</div>`));
 
     st.host.innerHTML = `<div class="fkn">
       ${tabsHtml()}
       <div class="fkn-split">
-        <div class="fkn-master" role="listbox" aria-label="Lista de notícias">${masterHtml}</div>
-        <article class="fkn-detail" aria-label="Conteúdo da notícia"></article>
+        <div class="fkn-master" role="listbox" aria-label="${t('Lista de notícias')}">${masterHtml}</div>
+        <article class="fkn-detail" aria-label="${t('Conteúdo da notícia')}"></article>
       </div>
     </div>`;
 
@@ -261,7 +263,7 @@
     const token = st.token;
     st.loading = true;
     const refBtn = st.host.querySelector('[data-nrefresh]');
-    if (refBtn) refBtn.textContent = 'Atualizando…';
+    if (refBtn) refBtn.textContent = t('Atualizando…');
     try {
       const res = await api.newsGet({ force: !!force });
       if (!st || st.token !== token) return;

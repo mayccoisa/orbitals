@@ -11,13 +11,15 @@
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  const LC = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
   const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
   const SORTS = [
-    { id: '', label: 'Última conquista' },
-    { id: 'progress', label: 'Maior progresso' },
-    { id: 'recent', label: 'Sincronização recente' },
-    { id: 'name', label: 'Nome' }
+    { id: '', label: t('Última conquista') },
+    { id: 'progress', label: t('Maior progresso') },
+    { id: 'recent', label: t('Sincronização recente') },
+    { id: 'name', label: t('Nome') }
   ];
 
   const PROVIDER_SHELF = {
@@ -39,14 +41,14 @@
   const CUP_SOLID = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0V3zm12 2h3v2.5A3.5 3.5 0 0 1 17.5 11H17V5zM6 5H3v2.5A3.5 3.5 0 0 0 6.5 11H7V5h-1zm5 10h2v4h3v2H8v-2h3v-4z"/></svg>';
   const STAR_PLAT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 5.2L20 8l-4.2 3.8 1 5.6L12 14.6 7.2 17.4l1-5.6L4 8l5.6-.8z" fill="#7dd3fc"/></svg>';
 
-  function tierTrophy(t) {
-    if (t === 'platinum') {
+  function tierTrophy(tier) {
+    if (tier === 'platinum') {
       return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0V3z" fill="#7dd3fc"/><path d="M7 5H3.5v2.2A3.3 3.3 0 0 0 6.8 10.5H7.2M17 5h3.5v2.2a3.3 3.3 0 0 1-3.3 3.3h-.4" fill="none" stroke="#bae6fd" stroke-width="1.7" stroke-linecap="round"/><path d="M12 4.8l1.1 2.2 2.4.35-1.75 1.7.42 2.4L12 10.3l-2.17 1.15.42-2.4-1.75-1.7 2.4-.35z" fill="#0c4a6e" opacity=".78"/><path d="M10.5 14h3v3.5h-3zM8 17.5h8v1.8H8zM6.8 19.8h10.4v1.7H6.8z" fill="#38bdf8"/></svg>';
     }
-    if (t === 'gold') {
+    if (tier === 'gold') {
       return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v5.8a5.5 5.5 0 0 1-11 0V3z" fill="#fbbf24"/><path d="M6.5 5H3.5v2a3.2 3.2 0 0 0 3.2 3.2H7M17.5 5h3v2a3.2 3.2 0 0 1-3.2 3.2H17" fill="none" stroke="#fde68a" stroke-width="1.7" stroke-linecap="round"/><path d="M10.5 14.2h3v3.3h-3zM8 17.6h8v1.8H8zM7 19.9h10v1.6H7z" fill="#d97706"/></svg>';
     }
-    if (t === 'silver') {
+    if (tier === 'silver') {
       return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v5.8a5.5 5.5 0 0 1-11 0V3z" fill="#cbd5e1"/><path d="M6.5 5H3.5v2a3.2 3.2 0 0 0 3.2 3.2H7M17.5 5h3v2a3.2 3.2 0 0 1-3.2 3.2H17" fill="none" stroke="#f8fafc" stroke-width="1.7" stroke-linecap="round"/><path d="M10.5 14.2h3v3.3h-3zM8 17.6h8v1.8H8zM7 19.9h10v1.6H7z" fill="#94a3b8"/></svg>';
     }
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v5.8a5.5 5.5 0 0 1-11 0V3z" fill="#e0915a"/><path d="M6.5 5H3.5v2a3.2 3.2 0 0 0 3.2 3.2H7M17.5 5h3v2a3.2 3.2 0 0 1-3.2 3.2H17" fill="none" stroke="#fed7aa" stroke-width="1.7" stroke-linecap="round"/><path d="M10.5 14.2h3v3.3h-3zM8 17.6h8v1.8H8zM7 19.9h10v1.6H7z" fill="#b45309"/></svg>';
@@ -67,10 +69,10 @@
     if (Number.isNaN(d.getTime())) return '';
     const now = new Date();
     const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    if (sameDay) return `Hoje · ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+    if (sameDay) return t('Hoje · {hora}', { hora: d.toLocaleTimeString(LC(), { hour: '2-digit', minute: '2-digit' }) });
     const diffDays = Math.floor((now.setHours(0, 0, 0, 0) - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000);
-    if (diffDays === 1) return 'Ontem';
-    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    if (diffDays === 1) return t('Ontem');
+    return d.toLocaleDateString(LC(), { day: '2-digit', month: '2-digit' });
   }
 
   function realArtOf(g) {
@@ -149,18 +151,18 @@
     el.className = 'fka-detail-layer';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', `Conquistas de ${item.title || 'jogo'}`);
+    el.setAttribute('aria-label', t('Conquistas de {jogo}', { jogo: item.title || t('jogo') }));
     el.setAttribute('data-fx-hints', 'ok:Selecionar;back:Fechar');
     el.innerHTML = `<div class="fka-detail-scrim" data-det-close></div>
       <div class="fka-detail-sheet">
         <header class="fka-detail-head">
           <div class="fka-detail-head-copy">
-            <h2>${esc(item.title || 'Conquistas')}</h2>
-            <p class="fka-muted">Carregando conquistas…</p>
+            <h2>${esc(item.title || t('Conquistas'))}</h2>
+            <p class="fka-muted">${esc(t('Carregando conquistas…'))}</p>
           </div>
-          <button type="button" class="fkc-btn" data-det-close data-fx data-fx-group="detail" data-fx-id="det-close" data-fx-default data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+          <button type="button" class="fkc-btn" data-det-close data-fx data-fx-group="detail" data-fx-id="det-close" data-fx-default data-fx-hints="ok:${t('Fechar')};back:${t('Fechar')}">${esc(t('Fechar'))}</button>
         </header>
-        <div class="fka-detail-body"><p class="fka-muted">Carregando…</p></div>
+        <div class="fka-detail-body"><p class="fka-muted">${esc(t('Carregando…'))}</p></div>
       </div>`;
 
     detailLayer = { el, opener: opener || (st.engine && st.engine.focused()) };
@@ -177,30 +179,30 @@
       const body = el.querySelector('.fka-detail-body');
       const sub = el.querySelector('.fka-detail-head-copy p');
       if (!data || !Array.isArray(data.achievements) || !data.achievements.length) {
-        if (sub) sub.textContent = `${item.provider || ''} · Sem detalhes disponíveis`;
-        if (body) body.innerHTML = emptyUi({ icon: 'trophy', title: 'Sem conquistas', text: 'Nenhuma conquista registrada para este jogo.', compact: true }, '<p class="fka-muted">Nenhuma conquista registrada para este jogo.</p>');
+        if (sub) sub.textContent = `${item.provider || ''} · ${t('Sem detalhes disponíveis')}`;
+        if (body) body.innerHTML = emptyUi({ icon: 'trophy', title: t('Sem conquistas'), text: t('Nenhuma conquista registrada para este jogo.'), compact: true }, `<p class="fka-muted">${esc(t('Nenhuma conquista registrada para este jogo.'))}</p>`);
         return;
       }
-      if (sub) sub.textContent = `${data.provider || ''} · ${data.earned} de ${data.total} conquistas (${data.percent}%)`;
+      if (sub) sub.textContent = `${data.provider || ''} · ${t('{n} de {total} conquistas ({pct}%)', { n: data.earned, total: data.total, pct: data.percent })}`;
       const rowHtml = (a, i) => {
-        const t = tierOf(a);
+        const tier = tierOf(a);
         const ic = safeUrl(a.icon);
-        const pctTxt = a.rarity != null ? `${Number(a.rarity).toLocaleString('pt-BR')}%` : '';
-        return `<div class="fka-det-row ${a.unlocked ? 'is-unlocked' : 'is-locked'}" data-fx data-fx-group="detail" data-fx-id="det-row-${i}" tabindex="0" data-fx-hints="back:Fechar">
-          <span class="fka-det-ico is-${t}">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" decoding="async">` : tierTrophy(t)}</span>
+        const pctTxt = a.rarity != null ? `${Number(a.rarity).toLocaleString(LC())}%` : '';
+        return `<div class="fka-det-row ${a.unlocked ? 'is-unlocked' : 'is-locked'}" data-fx data-fx-group="detail" data-fx-id="det-row-${i}" tabindex="0" data-fx-hints="back:${t('Fechar')}">
+          <span class="fka-det-ico is-${tier}">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" decoding="async">` : tierTrophy(tier)}</span>
           <span class="fka-det-copy">
             <strong>${esc(a.name)}</strong>
-            <span>${esc(a.description || (a.unlocked ? 'Conquista desbloqueada.' : 'Continue jogando para desbloquear.'))}</span>
+            <span>${esc(a.description || (a.unlocked ? t('Conquista desbloqueada.') : t('Continue jogando para desbloquear.')))}</span>
           </span>
           <span class="fka-det-meta">
-            <span class="fka-tmini is-${t}">${CUP_SOLID}${pctTxt || (t === 'gold' ? 'Ouro' : t === 'silver' ? 'Prata' : 'Bronze')}</span>
+            <span class="fka-tmini is-${tier}">${CUP_SOLID}${pctTxt || (tier === 'gold' ? t('Ouro') : tier === 'silver' ? t('Prata') : t('Bronze'))}</span>
             ${a.unlocked && a.unlockedAt ? `<small>${esc(fmtDateShort(a.unlockedAt))}</small>` : ''}
           </span>
         </div>`;
       };
       // a lista vem em páginas de 40 do main: "Mostrar mais" busca a próxima e acrescenta no fim (skill listas-grandes)
       let shown = data.achievements.length, page = 0;
-      const moreBtn = () => (data.count > shown ? `<button type="button" class="fkc-btn fka-det-more" data-det-more data-fx data-fx-group="detail" data-fx-id="det-more" data-fx-hints="ok:Mostrar mais;back:Fechar">Mostrar mais (${data.count - shown})</button>` : '');
+      const moreBtn = () => (data.count > shown ? `<button type="button" class="fkc-btn fka-det-more" data-det-more data-fx data-fx-group="detail" data-fx-id="det-more" data-fx-hints="ok:${t('Mostrar mais')};back:${t('Fechar')}">${esc(t('Mostrar mais ({n})', { n: data.count - shown }))}</button>` : '');
       if (body) body.innerHTML = `<div class="fka-det-list">${data.achievements.map(rowHtml).join('')}</div>${moreBtn()}`;
       const wireMore = () => {
         const b = body && body.querySelector('[data-det-more]');
@@ -229,7 +231,7 @@
     } catch (error) {
       if (root.console && root.console.warn) root.console.warn('[fork:console-achievements] detail failed:', error && error.message);
       const body = el.querySelector('.fka-detail-body');
-      if (body) body.innerHTML = `<p class="fka-muted">Não foi possível carregar as conquistas (${esc(error && error.message)}).</p>`;
+      if (body) body.innerHTML = `<p class="fka-muted">${esc(t('Não foi possível carregar as conquistas ({erro}).', { erro: (error && error.message) || '' }))}</p>`;
     }
   }
 
@@ -279,7 +281,7 @@
       return;
     }
     const pct = Math.min(100, Math.round((sp.done / Math.max(1, sp.total)) * 100));
-    const txt = `${sp.done}/${sp.total} jogos analisados · ${sp.foundNew} ${sp.foundNew === 1 ? 'conquista nova' : 'conquistas novas'}`;
+    const txt = t('{done}/{total} jogos analisados', { done: sp.done, total: sp.total }) + ' · ' + t({ one: '{n} conquista nova', other: '{n} conquistas novas' }, { n: sp.foundNew });
     if (!banner) {
       const inner = st.host.querySelector('.fka-inner');
       if (!inner) return;
@@ -343,16 +345,16 @@
     const totalCount = Number(data && data.count) || 0;
     const totalPages = Math.max(1, Math.ceil(totalCount / 18));
     const curSort = SORTS.find(x => x.id === st.query.sort) || SORTS[0];
-    const curPlatLabel = st.query.provider || 'Todas';
+    const curPlatLabel = st.query.provider || t('Todas');
     const settings = (data && data.settings) || {};
 
     st.items = items;
     st.providers = providers;
 
     const scopes = [
-      { id: '', label: 'Todos os jogos', count: counts.all },
-      { id: 'progress', label: 'Em progresso', count: counts.progress },
-      { id: 'completed', label: '100% concluídos', count: counts.completed }
+      { id: '', label: t('Todos os jogos'), count: counts.all },
+      { id: 'progress', label: t('Em progresso'), count: counts.progress },
+      { id: 'completed', label: t('100% concluídos'), count: counts.completed }
     ];
 
     const listHtml = items.length
@@ -362,15 +364,15 @@
           const logo = logoFor(g);
           const gt = g.tiers || { platinum: g.complete ? 1 : 0, gold: 0, silver: 0, bronze: g.earned || 0 };
           const stamp = g.complete
-            ? (g.lastUnlockedAt ? `Concluído em ${fmtDateShort(g.lastUnlockedAt)}` : 'Concluído')
-            : (g.lastUnlockedAt ? `Última em ${fmtDateShort(g.lastUnlockedAt)}` : (g.updatedAt ? `Atualizado em ${fmtDateShort(g.updatedAt)}` : ''));
+            ? (g.lastUnlockedAt ? t('Concluído em {data}', { data: fmtDateShort(g.lastUnlockedAt) }) : t('Concluído'))
+            : (g.lastUnlockedAt ? t('Última em {data}', { data: fmtDateShort(g.lastUnlockedAt) }) : (g.updatedAt ? t('Atualizado em {data}', { data: fmtDateShort(g.updatedAt) }) : ''));
           const pct = Math.max(0, Math.min(100, Number(g.percent) || 0));
-          const rowHints = 'ok:Abrir conquistas;x:Sincronizar;back:Barra';
+          const rowHints = `ok:${t('Abrir conquistas')};x:${t('Sincronizar')};back:${t('Barra')}`;
 
           return `<button type="button" class="fka-row${isPlat ? ' is-plat' : ''}" data-ach-i="${i}" data-fx data-fx-group="content" data-fx-id="ach-game-${esc(g.key)}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="${rowHints}">
             <span class="fka-cover">
               ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async" data-fka-img>` : `<span class="fka-cover-fallback">${ico('trophy')}</span>`}
-              ${isPlat ? `<span class="fka-heroic-crest" aria-label="100% Platina">${STAR_PLAT}</span>` : ''}
+              ${isPlat ? `<span class="fka-heroic-crest" aria-label="${esc(t('100% Platina'))}">${STAR_PLAT}</span>` : ''}
             </span>
             <span class="fka-info">
               <span class="fka-title-row">
@@ -382,92 +384,92 @@
                 ${stamp ? `<span class="dot">·</span><span>${esc(stamp)}</span>` : ''}
               </span>
             </span>
-            <span class="fka-center" aria-label="Troféus por raridade">
-              <span class="fka-ctier gold${gt.gold ? '' : ' is-zero'}" title="Ouro">${CUP_SOLID}<span class="n">${Number(gt.gold || 0)}</span></span>
-              <span class="fka-ctier silver${gt.silver ? '' : ' is-zero'}" title="Prata">${CUP_SOLID}<span class="n">${Number(gt.silver || 0)}</span></span>
-              <span class="fka-ctier bronze${gt.bronze ? '' : ' is-zero'}" title="Bronze">${CUP_SOLID}<span class="n">${Number(gt.bronze || 0)}</span></span>
+            <span class="fka-center" aria-label="${esc(t('Troféus por raridade'))}">
+              <span class="fka-ctier gold${gt.gold ? '' : ' is-zero'}" title="${esc(t('Ouro'))}">${CUP_SOLID}<span class="n">${Number(gt.gold || 0)}</span></span>
+              <span class="fka-ctier silver${gt.silver ? '' : ' is-zero'}" title="${esc(t('Prata'))}">${CUP_SOLID}<span class="n">${Number(gt.silver || 0)}</span></span>
+              <span class="fka-ctier bronze${gt.bronze ? '' : ' is-zero'}" title="${esc(t('Bronze'))}">${CUP_SOLID}<span class="n">${Number(gt.bronze || 0)}</span></span>
             </span>
             <span class="fka-prog">
               <span class="fka-prog-head">
                 <span class="fka-prog-count">${ico('trophy')}<span><strong>${Number(g.earned || 0)}</strong> / ${Number(g.total || 0)}</span></span>
                 <span class="fka-pct">${pct}%</span>
               </span>
-              <span class="fka-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${pct}% concluído"><span style="width:${pct}%"></span></span>
+              <span class="fka-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t('{pct}% concluído', { pct }))}"><span style="width:${pct}%"></span></span>
             </span>
           </button>`;
         }).join('')
       : emptyUi({
         icon: 'trophy',
-        title: s.games ? 'Nenhum jogo corresponde aos filtros' : 'Nenhum jogo com conquistas ainda',
-        text: s.games ? 'Ajuste o escopo, plataforma ou busca para ver outros jogos.' : 'Conecte suas fontes na biblioteca e sincronize as conquistas do Orbitals.',
-        action: !s.games ? `<button type="button" class="fkc-btn" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-empty-sync" data-fx-default data-fx-hints="ok:Sincronizar;back:Barra">Sincronizar da biblioteca</button>` : ''
-      }, `<div class="fka-empty"><h2>${s.games ? 'Nenhum jogo corresponde aos filtros' : 'Nenhum jogo com conquistas ainda'}</h2></div>`);
+        title: s.games ? t('Nenhum jogo corresponde aos filtros') : t('Nenhum jogo com conquistas ainda'),
+        text: s.games ? t('Ajuste o escopo, plataforma ou busca para ver outros jogos.') : t('Conecte suas fontes na biblioteca e sincronize as conquistas do Orbitals.'),
+        action: !s.games ? `<button type="button" class="fkc-btn" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-empty-sync" data-fx-default data-fx-hints="ok:${t('Sincronizar')};back:${t('Barra')}">${esc(t('Sincronizar da biblioteca'))}</button>` : ''
+      }, `<div class="fka-empty"><h2>${esc(s.games ? t('Nenhum jogo corresponde aos filtros') : t('Nenhum jogo com conquistas ainda'))}</h2></div>`);
 
     const pagerHtml = totalPages > 1
       ? `<div class="fka-pager">
-          <span>${totalCount.toLocaleString('pt-BR')} jogos · Página ${st.query.page + 1} de ${totalPages}</span>
+          <span>${esc(t('{n} jogos · Página {page} de {pages}', { n: totalCount.toLocaleString(LC()), page: st.query.page + 1, pages: totalPages }))}</span>
           <div class="fka-pager-btns">
-            <button type="button" class="fkc-btn" data-ach-page="-1" data-fx data-fx-group="content" data-fx-id="ach-prev"${st.query.page === 0 ? ' disabled' : ''} data-fx-hints="ok:Página anterior;back:Barra">Anterior</button>
-            <button type="button" class="fkc-btn" data-ach-page="1" data-fx data-fx-group="content" data-fx-id="ach-next"${st.query.page + 1 >= totalPages ? ' disabled' : ''} data-fx-hints="ok:Próxima página;back:Barra">Próxima</button>
+            <button type="button" class="fkc-btn" data-ach-page="-1" data-fx data-fx-group="content" data-fx-id="ach-prev"${st.query.page === 0 ? ' disabled' : ''} data-fx-hints="ok:${t('Página anterior')};back:${t('Barra')}">${esc(t('Anterior'))}</button>
+            <button type="button" class="fkc-btn" data-ach-page="1" data-fx data-fx-group="content" data-fx-id="ach-next"${st.query.page + 1 >= totalPages ? ' disabled' : ''} data-fx-hints="ok:${t('Próxima página')};back:${t('Barra')}">${esc(t('Próxima'))}</button>
           </div>
         </div>`
       : '';
 
     st.host.innerHTML = `<div class="fka-scroll"><div class="fka-inner">
-      <section class="fka-summary" aria-label="Resumo geral de conquistas">
+      <section class="fka-summary" aria-label="${esc(t('Resumo geral de conquistas'))}">
         <div class="fka-sum-left">
           <div class="fka-sum-emblem" aria-hidden="true">${HERO_EMBLEM_SVG}</div>
           <div class="fka-sum-copy">
             <div class="fka-sum-num-row">
-              <span class="fka-sum-val">${Number(s.earned || 0).toLocaleString('pt-BR')}</span>
-              <span class="fka-sum-unit">conquistas</span>
+              <span class="fka-sum-val">${Number(s.earned || 0).toLocaleString(LC())}</span>
+              <span class="fka-sum-unit">${esc(t('conquistas'))}</span>
             </div>
-            <div class="fka-sum-sub" aria-label="${Number(s.games || 0)} jogos com conquistas">
-              ${ico('game')}<strong>${Number(s.games || 0).toLocaleString('pt-BR')}</strong>
+            <div class="fka-sum-sub" aria-label="${esc(t('{n} jogos com conquistas', { n: Number(s.games || 0) }))}">
+              ${ico('game')}<strong>${Number(s.games || 0).toLocaleString(LC())}</strong>
             </div>
           </div>
         </div>
 
-        <div class="fka-tiers" aria-label="Troféus por raridade">
+        <div class="fka-tiers" aria-label="${esc(t('Troféus por raridade'))}">
           <div class="fka-tier is-plat">
             <span class="fka-tier-ico">${tierTrophy('platinum')}</span>
-            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.platinum || 0).toLocaleString('pt-BR')}</span><span class="fka-tier-lbl">Platina · 100%</span></div>
+            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.platinum || 0).toLocaleString(LC())}</span><span class="fka-tier-lbl">${esc(t('Platina · 100%'))}</span></div>
           </div>
           <div class="fka-tier is-gold">
             <span class="fka-tier-ico">${tierTrophy('gold')}</span>
-            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.gold || 0).toLocaleString('pt-BR')}</span><span class="fka-tier-lbl">Ouro · &lt;10%</span></div>
+            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.gold || 0).toLocaleString(LC())}</span><span class="fka-tier-lbl">${esc(t('Ouro · <10%'))}</span></div>
           </div>
           <div class="fka-tier">
             <span class="fka-tier-ico">${tierTrophy('silver')}</span>
-            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.silver || 0).toLocaleString('pt-BR')}</span><span class="fka-tier-lbl">Prata · 10–30%</span></div>
+            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.silver || 0).toLocaleString(LC())}</span><span class="fka-tier-lbl">${esc(t('Prata · 10–30%'))}</span></div>
           </div>
           <div class="fka-tier">
             <span class="fka-tier-ico">${tierTrophy('bronze')}</span>
-            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.bronze || 0).toLocaleString('pt-BR')}</span><span class="fka-tier-lbl">Bronze</span></div>
+            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.bronze || 0).toLocaleString(LC())}</span><span class="fka-tier-lbl">${esc(t('Bronze'))}</span></div>
           </div>
         </div>
 
         <div class="fka-sum-actions">
-          <button type="button" class="fka-btn icon-only${st.syncProgress && st.syncProgress.active ? ' is-spinning' : ''}" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-sync" aria-label="Sincronizar conquistas" title="Sincronizar conquistas" data-fx-hints="ok:Sincronizar conquistas;back:Barra">${SYNC_SVG}</button>
-          <button type="button" class="fka-btn icon-only" data-ach-settings data-fx data-fx-group="content" data-fx-id="ach-settings" aria-label="Configurações de conquistas" title="Configurações de conquistas" data-fx-hints="ok:Abrir configurações;back:Barra">${GEAR_SVG}</button>
+          <button type="button" class="fka-btn icon-only${st.syncProgress && st.syncProgress.active ? ' is-spinning' : ''}" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-sync" aria-label="${esc(t('Sincronizar conquistas'))}" title="${esc(t('Sincronizar conquistas'))}" data-fx-hints="ok:${t('Sincronizar conquistas')};back:${t('Barra')}">${SYNC_SVG}</button>
+          <button type="button" class="fka-btn icon-only" data-ach-settings data-fx data-fx-group="content" data-fx-id="ach-settings" aria-label="${esc(t('Configurações de conquistas'))}" title="${esc(t('Configurações de conquistas'))}" data-fx-hints="ok:${t('Abrir configurações')};back:${t('Barra')}">${GEAR_SVG}</button>
         </div>
       </section>
 
-      <section class="fka-filters" aria-label="Filtros de conquistas">
+      <section class="fka-filters" aria-label="${esc(t('Filtros de conquistas'))}">
         <div class="fka-scopes">
-          ${scopes.map(sc => `<button type="button" class="fka-pill${st.query.status === sc.id ? ' sel' : ''}" data-ach-scope="${esc(sc.id)}" data-fx data-fx-group="content" data-fx-id="ach-scope-${esc(sc.id || 'all')}" aria-pressed="${st.query.status === sc.id ? 'true' : 'false'}" data-fx-hints="ok:Filtrar;x:Sincronizar;back:Barra">${esc(sc.label)} <span class="cnt">${Number(sc.count || 0).toLocaleString('pt-BR')}</span></button>`).join('')}
+          ${scopes.map(sc => `<button type="button" class="fka-pill${st.query.status === sc.id ? ' sel' : ''}" data-ach-scope="${esc(sc.id)}" data-fx data-fx-group="content" data-fx-id="ach-scope-${esc(sc.id || 'all')}" aria-pressed="${st.query.status === sc.id ? 'true' : 'false'}" data-fx-hints="ok:${t('Filtrar')};x:${t('Sincronizar')};back:${t('Barra')}">${esc(sc.label)} <span class="cnt">${Number(sc.count || 0).toLocaleString(LC())}</span></button>`).join('')}
         </div>
         <div class="fka-controls">
           <label class="fka-search">
             ${ico('search')}
-            <input type="search" class="fka-search-input" data-ach-search data-fx data-fx-group="content" data-fx-id="ach-search" value="${esc(st.query.search)}" placeholder="Buscar jogo…" autocomplete="off" data-fx-hints="ok:Digitar busca;back:Barra">
+            <input type="search" class="fka-search-input" data-ach-search data-fx data-fx-group="content" data-fx-id="ach-search" value="${esc(st.query.search)}" placeholder="${esc(t('Buscar jogo…'))}" autocomplete="off" data-fx-hints="ok:${t('Digitar busca')};back:${t('Barra')}">
           </label>
-          <button type="button" class="fka-chip" data-ach-plat data-fx data-fx-group="content" data-fx-id="ach-plat" data-fx-hints="ok:Alternar plataforma;x:Sincronizar;back:Barra"><span class="lbl">Plataforma:</span> <span>${esc(curPlatLabel)}</span></button>
-          <button type="button" class="fka-chip" data-ach-sort data-fx data-fx-group="content" data-fx-id="ach-sort" data-fx-hints="ok:Alternar ordenação;x:Sincronizar;back:Barra"><span class="lbl">Ordenar:</span> <span>${esc(curSort.label)}</span></button>
+          <button type="button" class="fka-chip" data-ach-plat data-fx data-fx-group="content" data-fx-id="ach-plat" data-fx-hints="ok:${t('Alternar plataforma')};x:${t('Sincronizar')};back:${t('Barra')}"><span class="lbl">${esc(t('Plataforma:'))}</span> <span>${esc(curPlatLabel)}</span></button>
+          <button type="button" class="fka-chip" data-ach-sort data-fx data-fx-group="content" data-fx-id="ach-sort" data-fx-hints="ok:${t('Alternar ordenação')};x:${t('Sincronizar')};back:${t('Barra')}"><span class="lbl">${esc(t('Ordenar:'))}</span> <span>${esc(curSort.label)}</span></button>
         </div>
       </section>
 
-      <section class="fka-list" aria-label="Lista de jogos com conquistas">${listHtml}</section>
+      <section class="fka-list" aria-label="${esc(t('Lista de jogos com conquistas'))}">${listHtml}</section>
       ${pagerHtml}
     </div></div>`;
 
@@ -581,7 +583,7 @@
     } catch (error) {
       if (root.console && root.console.warn) root.console.warn('[fork:console-achievements] list failed:', error && error.message);
       if (!st || curReq !== st.req) return;
-      st.host.innerHTML = `<div class="fka-scroll"><div class="fka-inner"><div class="fka-empty"><h2>Não foi possível carregar as conquistas</h2><p>${esc(error && error.message)}</p><button type="button" class="fkc-btn" data-ach-retry data-fx data-fx-group="content" data-fx-id="ach-retry" data-fx-default>Tentar novamente</button></div></div></div>`;
+      st.host.innerHTML = `<div class="fka-scroll"><div class="fka-inner"><div class="fka-empty"><h2>${esc(t('Não foi possível carregar as conquistas'))}</h2><p>${esc(error && error.message)}</p><button type="button" class="fkc-btn" data-ach-retry data-fx data-fx-group="content" data-fx-id="ach-retry" data-fx-default>${esc(t('Tentar novamente'))}</button></div></div></div>`;
       const retry = st.host.querySelector('[data-ach-retry]');
       if (retry) retry.addEventListener('click', () => refresh('ach-retry'));
     }
@@ -604,7 +606,7 @@
       unsubChanged: null,
       unsubSync: null
     };
-    host.innerHTML = '<div class="fka-scroll"><div class="fka-inner"><div class="fka-empty" role="status"><p>Carregando conquistas…</p></div></div></div>';
+    host.innerHTML = `<div class="fka-scroll"><div class="fka-inner"><div class="fka-empty" role="status"><p>${esc(t('Carregando conquistas…'))}</p></div></div></div>`;
     refresh();
     if (api && api.onAchievementsChanged) {
       st.unsubChanged = api.onAchievementsChanged(() => { if (st) refresh(); });

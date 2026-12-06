@@ -677,7 +677,7 @@ test('Perfil: avatares (64), Mais jogados do ano, Últimas sessões e filtro Tod
   assert.ok(fs.existsSync(path.join(avatarsDir, 'avatar-64.png')));
 
   const profSrc = read('renderer/fork/theme/console-profile.js');
-  assert.ok(profSrc.includes('Mais jogados em ${curYear}') && profSrc.includes('Últimas sessões') && profSrc.includes('openAvatarPicker'));
+  assert.ok(profSrc.includes('Mais jogados em {ano}') && profSrc.includes('Últimas sessões') && profSrc.includes('openAvatarPicker'));
   assert.ok(profSrc.includes('fkp-trophy-row') && !profSrc.includes('fkp-progress'), 'card de conquistas deve mostrar troféus por tipo sem barra de progresso');
   const actSrc = read('main/fork/activity.js');
   assert.ok(actSrc.includes('topGamesYear'));

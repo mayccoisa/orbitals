@@ -277,11 +277,11 @@ test('console-mods e console-game: conflictSummary resume conflitos e aba Mods e
   assert.equal(consoleMods.conflictSummary({ conflicts: [] }), '');
   assert.match(
     consoleMods.conflictSummary({ conflicts: [{ isWinner: false, winnerName: 'Texture Pack' }] }),
-    /1 arquivo\(s\) sobrescrito\(s\) por "Texture Pack"/
+    /1 arquivo sobrescrito por "Texture Pack"/
   );
   assert.match(
     consoleMods.conflictSummary({ conflicts: [{ isWinner: true }, { isWinner: true }] }),
-    /Vence conflito em 2 arquivo\(s\)/
+    /Vence conflito em 2 arquivos/
   );
 
   const consoleGameSrc = fs.readFileSync(

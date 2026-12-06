@@ -4,6 +4,9 @@
 // inicia jogo: A em um jogo abre o perfil dele, que já existe hoje em ctx.openDetails).
 // Não lê navigator.getGamepads nem registra keydown: a casca entrega as ações em handleAction(act).
 (function (root) {
+  // [FORK] idioma: util/i18n.js; sem ele (teste em node) resolve plural e {marcadores} em pt
+  const t = (k, p) => { if (root.FORK_I18N) return root.FORK_I18N.t(k, p); if (k && typeof k === 'object') k = p && +p.n === 1 ? k.one : k.other; return p ? String(k).replace(/\{(\w+)\}/g, (m, x) => p[x] != null ? p[x] : m) : k; };
+  const LOC = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR');
   const ROW_LIMIT = 10;
   const RAIL_LIMIT = 10;
   const DAY = 86400000;
@@ -68,7 +71,7 @@
 
   function fmtDuration(sec) {
     const s = Math.max(0, Math.round(Number(sec) || 0));
-    if (s < 60) return s ? 'menos de 1 min' : '0 min';
+    if (s < 60) return s ? t('menos de 1 min') : '0 min';
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
     if (!h) return `${m} min`;
@@ -76,14 +79,14 @@
   }
 
   function fmtWhen(ms, now) {
-    if (!ms) return 'Nunca jogado';
+    if (!ms) return t('Nunca jogado');
     const n = now || Date.now();
     const d0 = new Date(n); d0.setHours(0, 0, 0, 0);
     const diff = Math.floor((d0.getTime() - new Date(ms).setHours(0, 0, 0, 0)) / DAY);
-    if (diff <= 0) return 'Hoje';
-    if (diff === 1) return 'Ontem';
-    if (diff < 30) return `Há ${diff} dias`;
-    return new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+    if (diff <= 0) return t('Hoje');
+    if (diff === 1) return t('Ontem');
+    if (diff < 30) return t({ one: 'Há 1 dia', other: 'Há {n} dias' }, { n: diff });
+    return new Date(ms).toLocaleDateString(LOC(), { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
   // ---- montagem ----
@@ -122,7 +125,7 @@
     const LAZY = root.FORK_LAZY_COVERS;
     const real = LAZY && LAZY.realArtOf ? LAZY.realArtOf(g) : ((g.art && (g.art.front || g.art.hero || g.art.icon)) || '');
     return `<button type="button" class="fkh-tile" data-row="${i}" data-fx data-fx-group="content" data-fx-id="row-${esc(g.id)}"
-      data-fx-hints="ok:Abrir jogo;x:Opções;y:Buscar" aria-label="${esc(g.title)}">
+      data-fx-hints="ok:${t('Abrir jogo')};x:${t('Opções')};y:${t('Buscar')}" aria-label="${esc(g.title)}">
       ${real ? `<img src="${esc(real)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fk-game-cover-fallback" data-gen="1"><span>${esc(g.title)}</span></span>`}
       ${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}
     </button>`;
@@ -131,14 +134,14 @@
   function shellHtml() {
     const tiles = st.row.map(tileHtml).join('');
     const libTile = `<button type="button" class="fkh-tile fkh-tile-lib" data-lib data-fx data-fx-group="content" data-fx-id="row-library"
-      data-fx-hints="ok:Abrir a Biblioteca;y:Buscar" aria-label="Biblioteca, ${st.total} jogos"><span>Biblioteca</span><small>${ico('game')}${st.total}</small></button>`;
+      data-fx-hints="ok:${t('Abrir a Biblioteca')};y:${t('Buscar')}" aria-label="${t({ one: 'Biblioteca, 1 jogo', other: 'Biblioteca, {n} jogos' }, { n: st.total })}"><span>${t('Biblioteca')}</span><small>${ico('game')}${st.total}</small></button>`;
     // nothing played yet (a new account): say where the history will be, next to the whole library (dono, 30/11/2026)
-    const emptyTile = `<div class="fkh-tile fkh-tile-lib" role="note" style="width:calc(var(--s) * 2);cursor:default"><span>Seu histórico aparece aqui</span><small>Abra um jogo e ele fica nesta fileira</small></div>`;
+    const emptyTile = `<div class="fkh-tile fkh-tile-lib" role="note" style="width:calc(var(--s) * 2);cursor:default"><span>${t('Seu histórico aparece aqui')}</span><small>${t('Abra um jogo e ele fica nesta fileira')}</small></div>`;
     return `
       <div class="fkh-scroll">
         <section class="fkh-top">
-          <h2 class="fkh-rail-title">Jogados recentemente</h2>
-          <div class="fkh-row" role="list" aria-label="Jogos recentes">${tiles || emptyTile}${libTile}</div>
+          <h2 class="fkh-rail-title">${t('Jogados recentemente')}</h2>
+          <div class="fkh-row" role="list" aria-label="${t('Jogos recentes')}">${tiles || emptyTile}${libTile}</div>
         </section>
         <div class="fkh-rails"></div>
       </div>`;
@@ -197,9 +200,9 @@
   }
 
   function wishCard(w) {
-    if (!w.linked) return { t: 'Lista de desejos', k: 'Conecte sua conta Steam na Loja para ver os descontos da sua lista' };
-    if (!w.total) return { t: 'Lista de desejos', k: w.error ? 'Não deu para ler sua lista agora' : 'Sua lista de desejos está vazia' };
-    return { t: `${w.total} ${w.total === 1 ? 'jogo' : 'jogos'} na lista de desejos`, k: w.onSale ? `${w.onSale} em promoção agora` : 'Nenhum em promoção agora' };
+    if (!w.linked) return { t: t('Lista de desejos'), k: t('Conecte sua conta Steam na Loja para ver os descontos da sua lista') };
+    if (!w.total) return { t: t('Lista de desejos'), k: w.error ? t('Não deu para ler sua lista agora') : t('Sua lista de desejos está vazia') };
+    return { t: t({ one: '1 jogo na lista de desejos', other: '{n} jogos na lista de desejos' }, { n: w.total }), k: w.onSale ? t({ one: '1 em promoção agora', other: '{n} em promoção agora' }, { n: w.onSale }) : t('Nenhum em promoção agora') };
   }
 
   function railHtml(id, title, items, cardFn) {
@@ -207,7 +210,7 @@
     return `<section class="fkh-rail" data-rail="${id}"><h2 class="fkh-rail-title">${esc(title)}</h2>
       <div class="fkh-rail-items">${items.map((it, i) => cardFn(it, i)).join('')}</div></section>`;
   }
-  const railItem = (rail, i, inner, hint, label) => `<button type="button" class="fkh-ri fkh-ri-${rail}" data-ri="${rail}:${i}" data-fx data-fx-group="rail-${rail}" data-fx-id="${rail}-${i}" data-fx-hints="ok:${hint};back:Topo" aria-label="${esc(label)}">${inner}</button>`;
+  const railItem = (rail, i, inner, hint, label) => `<button type="button" class="fkh-ri fkh-ri-${rail}" data-ri="${rail}:${i}" data-fx data-fx-group="rail-${rail}" data-fx-id="${rail}-${i}" data-fx-hints="ok:${hint};back:${t('Topo')}" aria-label="${esc(label)}">${inner}</button>`;
   const img = (u, fallbackIco = 'news') => (u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">` : `<span class="fkh-ri-ph" aria-hidden="true">${ico(fallbackIco)}</span>`);
 
   async function loadRails(token) {
@@ -240,24 +243,24 @@
     if (!st || st.token !== token) return;
     st.rails = out;
     const price = d => esc(d.priceText || ''); // o preço antigo riscado não cabe no cartão; o desconto já conta a história
-    const dealItem = (d, i) => railItem('deals', i, `${img(d.image)}<span class="fkh-ri-k">${d.inWishlist ? 'Na sua lista · ' : ''}<b class="fkh-off">-${Number(d.discountPct) || 0}%</b> ${price(d)}</span><span class="fkh-ri-t">${esc(d.name)}</span>`, 'Abrir a Loja', `${d.name}, ${d.discountPct}% de desconto`);
+    const dealItem = (d, i) => railItem('deals', i, `${img(d.image)}<span class="fkh-ri-k">${d.inWishlist ? t('Na sua lista') + ' · ' : ''}<b class="fkh-off">-${Number(d.discountPct) || 0}%</b> ${price(d)}</span><span class="fkh-ri-t">${esc(d.name)}</span>`, t('Abrir a Loja'), t('{name}, {pct}% de desconto', { name: d.name, pct: d.discountPct }));
     // "Em breve na Steam" é o título do trilho: no cartão só entra data de verdade ou a marca da lista de desejos
-    const upKicker = d => [d.inWishlist ? 'Na sua lista' : '', d.releaseDateText && !/^em breve/i.test(d.releaseDateText) ? d.releaseDateText : ''].filter(Boolean).join(' · ');
+    const upKicker = d => [d.inWishlist ? t('Na sua lista') : '', d.releaseDateText && !/^em breve/i.test(d.releaseDateText) ? d.releaseDateText : ''].filter(Boolean).join(' · ');
     const wc = out.wish ? wishCard(out.wish[0]) : null;
     const dealsRail = (wc || (out.deals && out.deals.length))
-      ? `<section class="fkh-rail" data-rail="deals"><h2 class="fkh-rail-title">Promoções</h2><div class="fkh-rail-items">${wc ? `<button type="button" class="fkh-ri fkh-ri-wish" data-ri="wish:0" data-fx data-fx-group="rail-deals" data-fx-id="wish-0" data-fx-hints="ok:Abrir a Loja;back:Topo" aria-label="${esc(wc.t + '. ' + wc.k)}"><span class="fkh-ri-t">${esc(wc.t)}</span><span class="fkh-ri-k">${esc(wc.k)}</span></button>` : ''}${(out.deals || []).map(dealItem).join('')}</div></section>`
+      ? `<section class="fkh-rail" data-rail="deals"><h2 class="fkh-rail-title">${t('Promoções')}</h2><div class="fkh-rail-items">${wc ? `<button type="button" class="fkh-ri fkh-ri-wish" data-ri="wish:0" data-fx data-fx-group="rail-deals" data-fx-id="wish-0" data-fx-hints="ok:${t('Abrir a Loja')};back:${t('Topo')}" aria-label="${esc(wc.t + '. ' + wc.k)}"><span class="fkh-ri-t">${esc(wc.t)}</span><span class="fkh-ri-k">${esc(wc.k)}</span></button>` : ''}${(out.deals || []).map(dealItem).join('')}</div></section>`
       : '';
     const newsKicker = n => {
-      const src = esc(n.mine ? (n.gameTitle || 'Seu jogo') : (n.source || n.gameTitle || ''));
+      const src = esc(n.mine ? (n.gameTitle || t('Seu jogo')) : (n.source || n.gameTitle || ''));
       const dt = n.dateMs ? ` · ${ico('calendar')}${esc(fmtWhen(n.dateMs))}` : '';
       return src + dt;
     };
     const metaAll = (ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
     const html = [
-      railHtml('news', 'Notícias', out.news, (n, i) => railItem('news', i, `${img(n.image, 'news')}<span class="fkh-ri-k">${newsKicker(n)}</span><span class="fkh-ri-t">${esc(n.title)}</span>`, 'Abrir Notícias', n.title)),
+      railHtml('news', t('Notícias'), out.news, (n, i) => railItem('news', i, `${img(n.image, 'news')}<span class="fkh-ri-k">${newsKicker(n)}</span><span class="fkh-ri-t">${esc(n.title)}</span>`, t('Abrir Notícias'), n.title)),
       dealsRail,
-      railHtml('caps', 'Capturas recentes', out.caps, (c, i) => railItem('caps', i, img(c.thumbUrl || c.url, 'camera'), 'Ver capturas', c.gameTitle || c.title || 'Captura')),
-      railHtml('plats', 'Suas plataformas', out.plats, (s, i) => {
+      railHtml('caps', t('Capturas recentes'), out.caps, (c, i) => railItem('caps', i, img(c.thumbUrl || c.url, 'camera'), t('Ver capturas'), c.gameTitle || c.title || t('Captura'))),
+      railHtml('plats', t('Suas plataformas'), out.plats, (s, i) => {
         const logo = platLogoOf(s);
         const pm = platMetaOf(metaAll, s);
         const withArt = (s.games || [])
@@ -276,9 +279,9 @@
           const dimImg = (pm.bgArt || heroBg) ? `<img class="fkh-plat-hero-dim" src="${esc(pm.bgArt || heroBg)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : '';
           visual = `<span class="fkh-plat-hero" style="background:${esc(bgGrad)}">${dimImg}<span class="fkh-plat-hero-scrim" aria-hidden="true"></span><span class="fkh-plat-hero-brand">${logo ? `<img class="fkh-plat-hero-logo${logoCls}" src="${esc(logo)}" alt="" loading="lazy">` : ''}</span>${stack}</span>`;
         }
-        return railItem('plats', i, `${visual}<span class="fkh-ri-t">${esc((pm && pm.name) || platName(s))}</span><span class="fkh-ri-k">${ico('game')}${s.games.length}${pStats[s.id] && pStats[s.id].totalSec ? ` · ${ico('clock')}${esc(fmtDuration(pStats[s.id].totalSec))}` : ''}</span>`, 'Abrir plataforma', platName(s));
+        return railItem('plats', i, `${visual}<span class="fkh-ri-t">${esc((pm && pm.name) || platName(s))}</span><span class="fkh-ri-k">${ico('game')}${s.games.length}${pStats[s.id] && pStats[s.id].totalSec ? ` · ${ico('clock')}${esc(fmtDuration(pStats[s.id].totalSec))}` : ''}</span>`, t('Abrir plataforma'), platName(s));
       }),
-      railHtml('upcoming', 'Em breve na Steam', out.upcoming, (d, i) => railItem('upcoming', i, `${img(d.image, 'store')}${upKicker(d) ? `<span class="fkh-ri-k">${ico('calendar')}${esc(upKicker(d))}</span>` : ''}<span class="fkh-ri-t">${esc(d.name)}</span>`, 'Abrir a Loja', d.name))
+      railHtml('upcoming', t('Em breve na Steam'), out.upcoming, (d, i) => railItem('upcoming', i, `${img(d.image, 'store')}${upKicker(d) ? `<span class="fkh-ri-k">${ico('calendar')}${esc(upKicker(d))}</span>` : ''}<span class="fkh-ri-t">${esc(d.name)}</span>`, t('Abrir a Loja'), d.name))
     ].join('');
     const wrap = st.host.querySelector('.fkh-rails');
     if (!wrap) return;
@@ -335,7 +338,7 @@
     lib.addEventListener('focus', () => showFocus(null));
     st.scroller.addEventListener('scroll', onScroll, { passive: true });
     const LAZY = root.FORK_LAZY_COVERS;
-    if (LAZY && ctx.getCoverUrl) st.covers = LAZY.watch(host.querySelector('.fkh-row'), el => { const t = el.closest('[data-row]'); return t ? st.row[Number(t.getAttribute('data-row'))].game : null; }, g => (g ? ctx.getCoverUrl(g) : ''));
+    if (LAZY && ctx.getCoverUrl) st.covers = LAZY.watch(host.querySelector('.fkh-row'), el => { const rowEl = el.closest('[data-row]'); return rowEl ? st.row[Number(rowEl.getAttribute('data-row'))].game : null; }, g => (g ? ctx.getCoverUrl(g) : ''));
     showFocus(st.row.length ? 0 : null);
     // os trilhos esperam o primeiro quadro do Início
     const token = st.token;

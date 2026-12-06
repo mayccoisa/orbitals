@@ -3,19 +3,21 @@
 // foco. Jogar existe só aqui. Abas Visão geral, Conquistas, Capturas e Saves trocadas por LB/RB;
 // B fecha e devolve o foco a quem abriu. A casca (console.js) troca ctx.openDetails por open().
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  const LOC = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
   const TABS = [
-    { id: 'overview', label: 'Visão geral', icon: 'overview' },
-    { id: 'achievements', label: 'Conquistas', icon: 'trophy' },
-    { id: 'activity', label: 'Atividade', icon: 'activity' },
-    { id: 'captures', label: 'Capturas', icon: 'camera' },
-    { id: 'saves', label: 'Saves', icon: 'save' },
-    { id: 'mods', label: 'Mods', icon: 'mods' },
-    { id: 'manual', label: 'Manual', icon: 'manual' }
+    { id: 'overview', label: t('Visão geral'), icon: 'overview' },
+    { id: 'achievements', label: t('Conquistas'), icon: 'trophy' },
+    { id: 'activity', label: t('Atividade'), icon: 'activity' },
+    { id: 'captures', label: t('Capturas'), icon: 'camera' },
+    { id: 'saves', label: t('Saves'), icon: 'save' },
+    { id: 'mods', label: t('Mods'), icon: 'mods' },
+    { id: 'manual', label: t('Manual'), icon: 'manual' }
   ];
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const empty = o => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : `<p class="fkg-muted">${esc(o.text || o.title || '')}</p>${o.action || ''}`);
   const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
-  const TIER_LABEL = { platinum: 'Platina', gold: 'Ouro', silver: 'Prata', bronze: 'Bronze' };
+  const TIER_LABEL = { platinum: t('Platina'), gold: t('Ouro'), silver: t('Prata'), bronze: t('Bronze') };
   function tierOf(a) {
     if (!a) return 'bronze';
     if (a.categoryType && String(a.categoryType).toLowerCase() === 'platinum') return 'platinum';
@@ -50,14 +52,14 @@
   }
   function fmtWhen(ms) {
     if (home() && home().fmtWhen) return home().fmtWhen(ms);
-    return ms ? new Date(ms).toLocaleDateString('pt-BR') : 'Nunca jogado';
+    return ms ? new Date(ms).toLocaleDateString(LOC()) : t('Nunca jogado');
   }
-  const fmtDate = ms => (ms ? new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
-  const fmtTime = ms => (ms ? new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+  const fmtDate = ms => (ms ? new Date(ms).toLocaleDateString(LOC(), { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+  const fmtTime = ms => (ms ? new Date(ms).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }) : '');
   const fmtShortDay = ms => {
     if (!ms) return '';
     const d = new Date(ms);
-    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return d.toLocaleDateString(LOC(), { day: '2-digit', month: '2-digit' });
   };
   function fmtCompactDuration(sec) {
     const s = Math.max(0, Math.round(Number(sec) || 0));
@@ -150,7 +152,7 @@
     if (item.isVideo || isVideoUrl(item.url, item.kind)) {
       stage.innerHTML = `<video class="fkg-lb-img" src="${esc(item.url)}" controls autoplay playsinline></video>`;
     } else {
-      stage.innerHTML = `<img class="fkg-lb-img" src="${esc(item.url)}" alt="${esc(item.label || ('Captura ' + (idx + 1)))}">`;
+      stage.innerHTML = `<img class="fkg-lb-img" src="${esc(item.url)}" alt="${esc(item.label || t('Captura {n}', { n: idx + 1 }))}">`;
     }
   }
 
@@ -161,7 +163,7 @@
     const stage = lb.el.querySelector('.fkg-lb-stage');
     const count = lb.el.querySelector('.fkg-lb-count');
     renderLightboxMedia(stage, item, lb.idx);
-    if (count) count.textContent = `${lb.idx + 1} de ${lb.items.length}`;
+    if (count) count.textContent = t('{n} de {total}', { n: lb.idx + 1, total: lb.items.length });
   }
 
   function closeLightbox(silent) {
@@ -190,8 +192,8 @@
     if (!st || !st.engine) return false;
     const items = (Array.isArray(rawItems) ? rawItems : [])
       .map((x, i) => typeof x === 'string'
-        ? { url: x, thumbUrl: x, label: 'Captura ' + (i + 1), isVideo: isVideoUrl(x) }
-        : (x && (x.url || x.thumbUrl) ? { url: x.url || x.thumbUrl, thumbUrl: x.thumbUrl || x.url, label: x.label || x.fileName || ('Captura ' + (i + 1)), isVideo: !!(x.isVideo || isVideoUrl(x.url, x.kind)) } : null))
+        ? { url: x, thumbUrl: x, label: t('Captura {n}', { n: i + 1 }), isVideo: isVideoUrl(x) }
+        : (x && (x.url || x.thumbUrl) ? { url: x.url || x.thumbUrl, thumbUrl: x.thumbUrl || x.url, label: x.label || x.fileName || t('Captura {n}', { n: i + 1 }), isVideo: !!(x.isVideo || isVideoUrl(x.url, x.kind)) } : null))
       .filter(Boolean);
     if (!items.length) return false;
     if (lb) closeLightbox(true);
@@ -200,21 +202,21 @@
     el.className = 'fkg-lightbox';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', 'Visualizador de capturas');
-    el.setAttribute('data-fx-hints', 'lbrb:Outra captura;back:Fechar');
+    el.setAttribute('aria-label', t('Visualizador de capturas'));
+    el.setAttribute('data-fx-hints', 'lbrb:' + t('Outra captura') + ';back:' + t('Fechar'));
     const cur = items[idx];
     el.innerHTML = `
       <div class="fkg-lb-backdrop" data-lb-close></div>
       <div class="fkg-lb-dialog">
         <header class="fkg-lb-head">
           <span class="fkg-lb-title">${esc(st.game.title)}</span>
-          <span class="fkg-lb-count">${idx + 1} de ${items.length}</span>
+          <span class="fkg-lb-count">${t('{n} de {total}', { n: idx + 1, total: items.length })}</span>
         </header>
         <div class="fkg-lb-stage"></div>
         <footer class="fkg-lb-actions">
-          <button type="button" class="fkc-btn" data-lb-prev data-fx data-fx-group="lb-actions" data-fx-id="lb-prev" data-fx-hints="ok:Anterior;lbrb:Outra captura;back:Fechar">Anterior</button>
-          <button type="button" class="fkc-btn fkg-lb-close-btn" data-lb-close data-fx data-fx-default data-fx-group="lb-actions" data-fx-id="lb-close" data-fx-hints="ok:Fechar;lbrb:Outra captura;back:Fechar">Fechar</button>
-          <button type="button" class="fkc-btn" data-lb-next data-fx data-fx-group="lb-actions" data-fx-id="lb-next" data-fx-hints="ok:Próxima;lbrb:Outra captura;back:Fechar">Próxima</button>
+          <button type="button" class="fkc-btn" data-lb-prev data-fx data-fx-group="lb-actions" data-fx-id="lb-prev" data-fx-hints="ok:${t('Anterior')};lbrb:${t('Outra captura')};back:${t('Fechar')}">${t('Anterior')}</button>
+          <button type="button" class="fkc-btn fkg-lb-close-btn" data-lb-close data-fx data-fx-default data-fx-group="lb-actions" data-fx-id="lb-close" data-fx-hints="ok:${t('Fechar')};lbrb:${t('Outra captura')};back:${t('Fechar')}">${t('Fechar')}</button>
+          <button type="button" class="fkc-btn" data-lb-next data-fx data-fx-group="lb-actions" data-fx-id="lb-next" data-fx-hints="ok:${t('Próxima')};lbrb:${t('Outra captura')};back:${t('Fechar')}">${t('Próxima')}</button>
         </footer>
       </div>`;
     renderLightboxMedia(el.querySelector('.fkg-lb-stage'), cur, idx);
@@ -234,11 +236,11 @@
   function gameInfo(game, shelf) {
     const i = game.info || {};
     const list = value => [...new Set((Array.isArray(value) ? value : String(value || '').split(/[;,]/)).map(x => String(x).trim()).filter(Boolean))];
-    const release = /^\d{4}-\d{2}-\d{2}$/.test(i.release || '') ? new Date(i.release + 'T12:00:00').toLocaleDateString('pt-BR') : i.release || i.year;
-    const facts = [['Plataforma', platName(shelf)], ['Lançamento', release], ['Desenvolvedora', i.dev], ['Publicadora', i.pub], ['Jogadores', i.players], ['Classificação', i.esrb]];
+    const release = /^\d{4}-\d{2}-\d{2}$/.test(i.release || '') ? new Date(i.release + 'T12:00:00').toLocaleDateString(LOC()) : i.release || i.year;
+    const facts = [[t('Plataforma'), platName(shelf)], [t('Lançamento'), release], [t('Desenvolvedora'), i.dev], [t('Publicadora'), i.pub], [t('Jogadores'), i.players], [t('Classificação'), i.esrb]];
     const score = Number(i.metacritic), rating = Number(i.rating);
     if (score > 0 && score <= 100) facts.push(['Metacritic', `${score} / 100`]);
-    else if (rating > 0 && rating <= 5) facts.push(['Avaliação', `${rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} / 5`]);
+    else if (rating > 0 && rating <= 5) facts.push([t('Avaliação'), `${rating.toLocaleString(LOC(), { maximumFractionDigits: 1 })} / 5`]);
     const rc = root.FORK_RECOMP ? root.FORK_RECOMP.facts(game) : null; // Recompilações: version and original platform
     if (rc) facts.splice(1, 0, ...rc.facts);
     return { description: String(i.overview || i.description || i.summary || i.desc || (rc && rc.blurb) || '').trim(), genres: list(i.genres).length ? list(i.genres) : list(rc && rc.genres), tags: list(i.tags), facts: facts.filter(x => x[1]) };
@@ -267,9 +269,9 @@
     const fav = isFavorite(st.game);
     btn.classList.toggle('sel', fav);
     btn.setAttribute('aria-pressed', fav ? 'true' : 'false');
-    btn.setAttribute('data-fx-hints', `ok:${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'};lbrb:Trocar de aba;back:Fechar`);
+    btn.setAttribute('data-fx-hints', `ok:${fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}`);
     const sp = btn.querySelector(':scope > span:last-child');
-    if (sp) sp.textContent = fav ? 'Favorito' : 'Favoritar';
+    if (sp) sp.textContent = fav ? t('Favorito') : t('Favoritar');
   }
 
   function toggleFav() {
@@ -288,20 +290,20 @@
     const logo = platLogoOf(st.shelf, st.game);
     const metaParts = [
       platName(st.shelf) ? `<span class="fkg-meta-part">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc(platName(st.shelf))}</span>` : '', // só a biblioteca: desenvolvedora e ano ficam na Ficha
-      isNi(g) ? '<span class="fkg-meta-part">Não instalado</span>' : ''
+      isNi(g) ? `<span class="fkg-meta-part">${t('Não instalado')}</span>` : ''
     ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
     const playHdr = isNi(g)
-      ? `<button type="button" class="fkc-btn fkg-play fkg-play-hdr fkg-install" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:Instalar;y:Favoritar;lbrb:Trocar de aba;back:Fechar">${ICO_DL}<span>Instalar</span></button>`
-      : `<button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:Jogar;y:Favoritar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Jogar</span></button>`;
-    const tabs = tabsOf(g).map(t => `<button type="button" id="fkg-tab-${t.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${t.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${t.id}" data-fx-hints="ok:Abrir aba;lbrb:Trocar de aba;y:Favoritar;x:Opções;back:Fechar">${ico(t.icon)}<span>${t.label}</span></button>`).join('');
+      ? `<button type="button" class="fkc-btn fkg-play fkg-play-hdr fkg-install" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:${t('Instalar')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${ICO_DL}<span>${t('Instalar')}</span></button>`
+      : `<button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:${t('Jogar')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>${t('Jogar')}</span></button>`;
+    const tabs = tabsOf(g).map(tb => `<button type="button" id="fkg-tab-${tb.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${tb.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${tb.id}" data-fx-hints="ok:${t('Abrir aba')};lbrb:${t('Trocar de aba')};y:${t('Favoritar')};x:${t('Opções')};back:${t('Fechar')}">${ico(tb.icon)}<span>${tb.label}</span></button>`).join('');
     return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
-      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts">${statusBtnHtml()}<button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'};lbrb:Trocar de aba;back:Fechar">${gl('y')}${ico('star')}<span>${fav ? 'Favorito' : 'Favoritar'}</span></button>${gmenu() ? gmenu().buttonHtml(gl('x') + (root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ico('tag'))) : ''}${playHdr}</div></header>
-      <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="Seções do jogo">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="lb">LB</span>'}${tabs}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="rb">RB</span>'}</nav></div>
+      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts">${statusBtnHtml()}<button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${gl('y')}${ico('star')}<span>${fav ? t('Favorito') : t('Favoritar')}</span></button>${gmenu() ? gmenu().buttonHtml(gl('x') + (root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ico('tag'))) : ''}${playHdr}</div></header>
+      <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="${t('Seções do jogo')}">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="lb">LB</span>'}${tabs}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="rb">RB</span>'}</nav></div>
       <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
     </div>`;
   }
 
-  const item = (id, html, hints, cls) => `<div class="fkg-item${cls ? ' ' + cls : ''}" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="${esc(id)}" data-fx-hints="${esc(hints || 'lbrb:Trocar de aba;back:Fechar')}">${html}</div>`;
+  const item = (id, html, hints, cls) => `<div class="fkg-item${cls ? ' ' + cls : ''}" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="${esc(id)}" data-fx-hints="${esc(hints || 'lbrb:' + t('Trocar de aba') + ';back:' + t('Fechar'))}">${html}</div>`;
 
   function setPanel(tabId, html, owner = st) {
     if (!st || st !== owner || st.tab !== tabId) return;
@@ -325,14 +327,14 @@
     const api = forkApi();
     const g = st.game;
     const id = g.id;
-    setPanel(tabId, '<p class="fkg-muted">Carregando</p>');
+    setPanel(tabId, `<p class="fkg-muted">${t('Carregando')}</p>`);
     if (tabId === 'overview') {
       root.FORK_CONSOLE_GAME_OVERVIEW.render(owner, { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, ico, platLogoOf, isCurrent: () => st === owner, openLightbox });
       return;
     }
     if (tabId === 'mods') {
       const modApi = root.FORK_CONSOLE_MODS;
-      if (!modApi || !modApi.renderTab) { setPanel(tabId, empty({ icon: 'mods', title: 'Mods indisponíveis', text: 'Recurso indisponível nesta versão do app.' })); return; }
+      if (!modApi || !modApi.renderTab) { setPanel(tabId, empty({ icon: 'mods', title: t('Mods indisponíveis'), text: t('Recurso indisponível nesta versão do app.') })); return; }
       modApi.renderTab(owner, { esc, ico, empty, setPanel, isCurrent: () => st === owner });
       return;
     }
@@ -340,65 +342,65 @@
       if (root.FORK_CONSOLE_MANUAL && root.FORK_CONSOLE_MANUAL.renderTab) {
         root.FORK_CONSOLE_MANUAL.renderTab(owner, { esc, ico, empty, setPanel, isCurrent: () => st === owner });
       } else {
-        setPanel('manual', empty({ icon: 'manual', title: 'Manual indisponível', text: 'Módulo de manual não carregado.' }));
+        setPanel('manual', empty({ icon: 'manual', title: t('Manual indisponível'), text: t('Módulo de manual não carregado.') }));
       }
       return;
     }
-    if (!api) { setPanel(tabId, '<p class="fkg-muted">Indisponível nesta versão do app.</p>'); return; }
+    if (!api) { setPanel(tabId, `<p class="fkg-muted">${t('Indisponível nesta versão do app.')}</p>`); return; }
     if (tabId === 'achievements') {
       once('ach', () => api.achievementsGame && api.achievementsGame(id)).then(d => {
         if (st !== owner) return;
-        if (!d || !d.total) { setPanel('achievements', empty({ icon: 'trophy', title: 'Sem conquistas', text: 'Este jogo não tem conquistas nesta fonte.' })); return; }
+        if (!d || !d.total) { setPanel('achievements', empty({ icon: 'trophy', title: t('Sem conquistas'), text: t('Este jogo não tem conquistas nesta fonte.') })); return; }
         const pct = Math.min(100, Math.floor((d.earned || 0) / d.total * 100));
         const list = d.achievements || [];
         const tierCounts = d.tiers || list.reduce((acc, a) => {
-          const t = tierOf(a);
-          if (t === 'gold' && a.unlocked) acc.gold++;
-          else if (t === 'silver' && a.unlocked) acc.silver++;
-          else if (t === 'bronze' && a.unlocked) acc.bronze++;
+          const tier = tierOf(a);
+          if (tier === 'gold' && a.unlocked) acc.gold++;
+          else if (tier === 'silver' && a.unlocked) acc.silver++;
+          else if (tier === 'bronze' && a.unlocked) acc.bronze++;
           return acc;
         }, { platinum: pct === 100 ? 1 : 0, gold: 0, silver: 0, bronze: 0 });
-        const sumPills = `<div class="fkg-tiers">${pct === 100 ? `<span class="fkg-tier-badge fkg-tier-platinum">${tierTrophy('platinum')}<span>Platina</span></span>` : ''}<span class="fkg-tier-badge fkg-tier-gold">${tierTrophy('gold')}<span>Ouro ${tierCounts.gold || 0}</span></span><span class="fkg-tier-badge fkg-tier-silver">${tierTrophy('silver')}<span>Prata ${tierCounts.silver || 0}</span></span><span class="fkg-tier-badge fkg-tier-bronze">${tierTrophy('bronze')}<span>Bronze ${tierCounts.bronze || 0}</span></span></div>`;
+        const sumPills = `<div class="fkg-tiers">${pct === 100 ? `<span class="fkg-tier-badge fkg-tier-platinum">${tierTrophy('platinum')}<span>${t('Platina')}</span></span>` : ''}<span class="fkg-tier-badge fkg-tier-gold">${tierTrophy('gold')}<span>${t('Ouro {n}', { n: tierCounts.gold || 0 })}</span></span><span class="fkg-tier-badge fkg-tier-silver">${tierTrophy('silver')}<span>${t('Prata {n}', { n: tierCounts.silver || 0 })}</span></span><span class="fkg-tier-badge fkg-tier-bronze">${tierTrophy('bronze')}<span>${t('Bronze {n}', { n: tierCounts.bronze || 0 })}</span></span></div>`;
         const filterOpts = [
-          ['all', 'Todas'],
-          ['unlocked', 'Desbloqueadas'],
-          ['locked', 'Bloqueadas']
+          ['all', t('Todas')],
+          ['unlocked', t('Desbloqueadas')],
+          ['locked', t('Bloqueadas')]
         ];
         const sortOpts = [
-          ['default', 'Recentes'],
-          ['rarity', 'Raridade'],
-          ['name', 'Nome']
+          ['default', t('Recentes')],
+          ['rarity', t('Raridade')],
+          ['name', t('Nome')]
         ];
         const curFilter = owner.achFilter || 'all';
         const curSort = owner.achSort || 'default';
-        const toolbar = `<div class="fkg-ach-toolbar" role="toolbar" aria-label="Filtrar e ordenar conquistas">
-          <div class="fkg-ach-ctrl-group" role="group" aria-label="Filtrar">
-            <span class="fkg-ach-ctrl-label">Filtrar</span>
-            ${filterOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curFilter === k ? ' sel' : ''}" data-ach-filter="${k}" aria-pressed="${curFilter === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-f-${k}" data-fx-hints="ok:Filtrar conquistas;lbrb:Trocar de aba;back:Fechar">${lbl}</button>`).join('')}
+        const toolbar = `<div class="fkg-ach-toolbar" role="toolbar" aria-label="${t('Filtrar e ordenar conquistas')}">
+          <div class="fkg-ach-ctrl-group" role="group" aria-label="${t('Filtrar')}">
+            <span class="fkg-ach-ctrl-label">${t('Filtrar')}</span>
+            ${filterOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curFilter === k ? ' sel' : ''}" data-ach-filter="${k}" aria-pressed="${curFilter === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-f-${k}" data-fx-hints="ok:${t('Filtrar conquistas')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${lbl}</button>`).join('')}
           </div>
-          <div class="fkg-ach-ctrl-group" role="group" aria-label="Ordenar">
-            <span class="fkg-ach-ctrl-label">Ordenar</span>
-            ${sortOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curSort === k ? ' sel' : ''}" data-ach-sort="${k}" aria-pressed="${curSort === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-s-${k}" data-fx-hints="ok:Ordenar conquistas;lbrb:Trocar de aba;back:Fechar">${lbl}</button>`).join('')}
+          <div class="fkg-ach-ctrl-group" role="group" aria-label="${t('Ordenar')}">
+            <span class="fkg-ach-ctrl-label">${t('Ordenar')}</span>
+            ${sortOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curSort === k ? ' sel' : ''}" data-ach-sort="${k}" aria-pressed="${curSort === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-s-${k}" data-fx-hints="ok:${t('Ordenar conquistas')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${lbl}</button>`).join('')}
           </div>
         </div>`;
         const renderAchRows = (fKey, sKey) => {
           const shown = filterAndSortAchievements(list, fKey, sKey);
-          if (!shown.length) return '<p class="fkg-muted fkg-ach-empty">Nenhuma conquista corresponde a este filtro.</p>';
+          if (!shown.length) return `<p class="fkg-muted fkg-ach-empty">${t('Nenhuma conquista corresponde a este filtro.')}</p>`;
           return shown.map((a, i) => {
-            const t = tierOf(a);
-            const cls = `fkg-ach ${a.unlocked ? 'is-unlocked' : 'is-locked'} fkg-tier-${t}`;
+            const tier = tierOf(a);
+            const cls = `fkg-ach ${a.unlocked ? 'is-unlocked' : 'is-locked'} fkg-tier-${tier}`;
             return item('ach-' + i, `
-            <span class="fkg-ach-icon fkg-tier-${t}">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="fkg-ach-fallback" aria-hidden="true">${a.unlocked ? tierTrophy(t) : ico('lock')}</span>`}</span>
-            <span class="fkg-ach-text"><span class="fkg-ach-head"><span class="fkg-ach-name">${esc(a.name)}</span><span class="fkg-tier-badge fkg-tier-${t}">${tierTrophy(t)}<span>${TIER_LABEL[t]}</span>${a.rarity != null ? `<span class="fkg-tier-pct">· ${Number(a.rarity).toLocaleString('pt-BR')}%</span>` : ''}</span></span><span class="fkg-muted">${esc(a.description || '')}</span></span>
-            <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? `${ico('calendar')}${esc(a.unlockedAt ? fmtDate(a.unlockedAt) : 'Desbloqueada')}` : 'Bloqueada'}</span>`, null, cls);
+            <span class="fkg-ach-icon fkg-tier-${tier}">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="fkg-ach-fallback" aria-hidden="true">${a.unlocked ? tierTrophy(tier) : ico('lock')}</span>`}</span>
+            <span class="fkg-ach-text"><span class="fkg-ach-head"><span class="fkg-ach-name">${esc(a.name)}</span><span class="fkg-tier-badge fkg-tier-${tier}">${tierTrophy(tier)}<span>${TIER_LABEL[tier]}</span>${a.rarity != null ? `<span class="fkg-tier-pct">· ${Number(a.rarity).toLocaleString(LOC())}%</span>` : ''}</span></span><span class="fkg-muted">${esc(a.description || '')}</span></span>
+            <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? `${ico('calendar')}${esc(a.unlockedAt ? fmtDate(a.unlockedAt) : t('Desbloqueada'))}` : t('Bloqueada')}</span>`, null, cls);
           }).join('');
         };
         const countLabel = (fKey, sKey) => {
           const shown = filterAndSortAchievements(list, fKey, sKey);
-          return shown.length === list.length ? `${list.length} ${list.length === 1 ? 'conquista' : 'conquistas'}` : `Mostrando ${shown.length} de ${list.length}`;
+          return shown.length === list.length ? t({ one: '1 conquista', other: '{n} conquistas' }, { n: list.length }) : t('Mostrando {n} de {total}', { n: shown.length, total: list.length });
         };
-        const more = (d.count || 0) > list.length ? `<p class="fkg-muted">Mais ${(d.count - list.length)} no Perfil, aba Conquistas.</p>` : '';
-        setPanel('achievements', `<div class="fkg-ach-wrap"><div class="fkg-sum"><div class="fkg-sum-head"><p class="fkg-big">${pct}%</p><p class="fkg-muted">${d.earned || 0} de ${d.total}</p></div><div class="fkg-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Conquistas"><span style="width:${pct}%"></span></div>${sumPills}</div>${toolbar}<p class="fkg-muted fkg-ach-count" data-ach-count>${esc(countLabel(curFilter, curSort))}</p><div class="fkg-achs" data-ach-list>${renderAchRows(curFilter, curSort)}</div>${more}</div>`);
+        const more = (d.count || 0) > list.length ? `<p class="fkg-muted">${t('Mais {n} no Perfil, aba Conquistas.', { n: d.count - list.length })}</p>` : '';
+        setPanel('achievements', `<div class="fkg-ach-wrap"><div class="fkg-sum"><div class="fkg-sum-head"><p class="fkg-big">${pct}%</p><p class="fkg-muted">${t('{n} de {total}', { n: d.earned || 0, total: d.total })}</p></div><div class="fkg-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Conquistas')}"><span style="width:${pct}%"></span></div>${sumPills}</div>${toolbar}<p class="fkg-muted fkg-ach-count" data-ach-count>${esc(countLabel(curFilter, curSort))}</p><div class="fkg-achs" data-ach-list>${renderAchRows(curFilter, curSort)}</div>${more}</div>`);
         const panelEl = owner.el.querySelector('.fkg-panel');
         if (panelEl) {
           const refreshAch = () => {
@@ -437,35 +439,35 @@
         const recent = (d && Array.isArray(d.recentSessions)) ? d.recentSessions : [];
         const totalSessions = (d && Number(d.sessions)) || recent.length;
         if (!d || (!totalSessions && !recent.length)) {
-          setPanel('activity', empty({ icon: 'activity', title: 'Nenhuma sessão ainda', text: 'Jogue pelo Orbitals para acompanhar seu histórico aqui.' }));
+          setPanel('activity', empty({ icon: 'activity', title: t('Nenhuma sessão ainda'), text: t('Jogue pelo Orbitals para acompanhar seu histórico aqui.') }));
           return;
         }
         const chart = buildSessionChart(recent, 14);
         // [FORK] DISPOSITIVOS-PLAN D4: hours per device, only when the game was played on more than one
         const devs = (d && Array.isArray(d.byDevice)) ? d.byDevice : [];
         const devicesHtml = devs.length > 1
-          ? `<section class="fkg-act-devices" aria-label="Tempo por aparelho">
-              <h2 class="fkg-act-title">Por aparelho</h2>
+          ? `<section class="fkg-act-devices" aria-label="${t('Tempo por aparelho')}">
+              <h2 class="fkg-act-title">${t('Por aparelho')}</h2>
               <div class="fkg-act-dev-list">${devs.map(v => `<span class="fkg-act-dev">
-                <span class="fkg-act-dev-name">${esc(v.name || 'Aparelho')}</span>
+                <span class="fkg-act-dev-name">${esc(v.name || t('Aparelho'))}</span>
                 <span class="fkg-act-dev-val">${esc(fmtDuration(v.totalSec || 0))}</span>
-                <span class="fkg-muted">${esc(String(v.sessions || 0))} ${v.sessions === 1 ? 'sessão' : 'sessões'}</span>
+                <span class="fkg-muted">${t({ one: '1 sessão', other: '{n} sessões' }, { n: v.sessions || 0 })}</span>
               </span>`).join('')}</div>
             </section>`
           : '';
         const kpis = `<div class="fkg-act-kpis">
-          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('clock')}<span>Tempo total</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.totalSec || 0))}</span></div>
-          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('activity')}<span>Sessões</span></span><span class="fkg-act-kpi-val">${esc(Number(totalSessions).toLocaleString('pt-BR'))}</span></div>
-          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('clock')}<span>Média por sessão</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.avgSec || 0))}</span></div>
-          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('star')}<span>Maior sessão</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.longestSec || 0))}</span></div>
+          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('clock')}<span>${t('Tempo total')}</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.totalSec || 0))}</span></div>
+          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('activity')}<span>${t('Sessões')}</span></span><span class="fkg-act-kpi-val">${esc(Number(totalSessions).toLocaleString(LOC()))}</span></div>
+          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('clock')}<span>${t('Média por sessão')}</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.avgSec || 0))}</span></div>
+          <div class="fkg-act-kpi"><span class="fkg-act-kpi-label">${ico('star')}<span>${t('Maior sessão')}</span></span><span class="fkg-act-kpi-val">${esc(fmtDuration(d.longestSec || 0))}</span></div>
         </div>`;
         const chartHtml = chart.items.length
-          ? `<section class="fkg-act-chart-card" aria-label="Gráfico de sessões">
+          ? `<section class="fkg-act-chart-card" aria-label="${t('Gráfico de sessões')}">
               <div class="fkg-act-chart-head">
-                <h2 class="fkg-act-title">Gráfico de sessões</h2>
-                <span class="fkg-muted">Últimas ${chart.items.length} ${chart.items.length === 1 ? 'sessão' : 'sessões'} · Pico de ${esc(fmtDuration(chart.maxSec))}</span>
+                <h2 class="fkg-act-title">${t('Gráfico de sessões')}</h2>
+                <span class="fkg-muted">${t({ one: 'Última sessão · Pico de {pico}', other: 'Últimas {n} sessões · Pico de {pico}' }, { n: chart.items.length, pico: esc(fmtDuration(chart.maxSec)) })}</span>
               </div>
-              <div class="fkg-act-chart" style="--fkg-bars:${chart.items.length}" role="img" aria-label="Duração das últimas ${chart.items.length} sessões">
+              <div class="fkg-act-chart" style="--fkg-bars:${chart.items.length}" role="img" aria-label="${t({ one: 'Duração da última sessão', other: 'Duração das últimas {n} sessões' }, { n: chart.items.length })}">
                 ${chart.items.map(b => `<div class="fkg-act-col">
                   <span class="fkg-act-bar-val">${esc(fmtCompactDuration(b.durationSec))}</span>
                   <span class="fkg-act-bar-track"><span class="fkg-act-bar-fill" style="height:${b.pct}%"></span></span>
@@ -478,19 +480,19 @@
         const sessionRows = shownSessions.map((s, i) => {
           const start = Number(s.startedAt) || 0;
           const end = Number(s.endedAt) || (start && s.durationSec ? start + s.durationSec * 1000 : 0);
-          const range = start && end ? `${fmtTime(start)} às ${fmtTime(end)}` : (start ? fmtTime(start) : '');
-          return `<li><button type="button" class="fkg-item fkg-act-row" data-act-sess="${i}" data-fx data-fx-group="game-panel" data-fx-id="act-s-${i}" data-fx-hints="ok:Ver resumo da sessão;lbrb:Trocar de aba;back:Fechar">
+          const range = start && end ? t('{inicio} às {fim}', { inicio: fmtTime(start), fim: fmtTime(end) }) : (start ? fmtTime(start) : '');
+          return `<li><button type="button" class="fkg-item fkg-act-row" data-act-sess="${i}" data-fx data-fx-group="game-panel" data-fx-id="act-s-${i}" data-fx-hints="ok:${t('Ver resumo da sessão')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">
             <span class="fkg-act-when">
-              <span class="fkg-act-date">${ico('calendar')}<span>${esc(fmtDate(start || end) || 'Sessão registrada')}</span></span>
+              <span class="fkg-act-date">${ico('calendar')}<span>${esc(fmtDate(start || end) || t('Sessão registrada'))}</span></span>
               ${range ? `<span class="fkg-muted fkg-act-range">${esc(range)}</span>` : ''}
               ${s.deviceName ? `<span class="fkg-muted fkg-act-range">${esc(s.deviceName)}</span>` : ''}
-              ${(s.origin === 'cloud' || s.syncedAt) ? '<span class="fkg-muted fkg-act-range" style="color:#a7f3d0">Sincronizada na conta</span>' : ((s.durationSec || 0) >= 300 ? '<span class="fkg-muted fkg-act-range">Aguardando nuvem</span>' : '')}
+              ${(s.origin === 'cloud' || s.syncedAt) ? `<span class="fkg-muted fkg-act-range" style="color:#a7f3d0">${t('Sincronizada na conta')}</span>` : ((s.durationSec || 0) >= 300 ? `<span class="fkg-muted fkg-act-range">${t('Aguardando nuvem')}</span>` : '')}
             </span>
             <span class="fkg-act-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span></button></li>`;
         }).join('');
         const listHtml = recent.length
-          ? `<section class="fkg-act-history" aria-label="Histórico de sessões">
-              <h2 class="fkg-act-title">Histórico de sessões</h2>
+          ? `<section class="fkg-act-history" aria-label="${t('Histórico de sessões')}">
+              <h2 class="fkg-act-title">${t('Histórico de sessões')}</h2>
               <ul class="fkg-act-list">${sessionRows}</ul>
             </section>`
           : '';
@@ -519,13 +521,13 @@
         if (st !== owner) return;
         const items = (d && Array.isArray(d.items)) ? d.items : [];
         const total = (d && Number(d.totalFiltered)) || items.length;
-        if (!total) { setPanel('captures', empty({ icon: 'camera', title: 'Nenhuma captura', text: 'Use Capturar no Guia durante o jogo.' })); return; }
-        const thumbs = items.map((c, i) => `<button type="button" class="fkg-item fkg-shot" data-cshot="${i}" data-fx data-fx-group="game-panel" data-fx-id="cap-${i}" data-fx-hints="ok:Ampliar captura;lbrb:Trocar de aba;back:Fechar"><img src="${esc(c.thumbUrl || c.url)}" alt="Captura ${i + 1}" loading="lazy" decoding="async"></button>`).join('');
-        setPanel('captures', `<p class="fkg-muted">${total} ${total === 1 ? 'captura' : 'capturas'}${total > items.length ? `, mostrando as ${items.length} mais recentes` : ''}</p><div class="fkg-shots">${thumbs}</div>`);
+        if (!total) { setPanel('captures', empty({ icon: 'camera', title: t('Nenhuma captura'), text: t('Use Capturar no Guia durante o jogo.') })); return; }
+        const thumbs = items.map((c, i) => `<button type="button" class="fkg-item fkg-shot" data-cshot="${i}" data-fx data-fx-group="game-panel" data-fx-id="cap-${i}" data-fx-hints="ok:${t('Ampliar captura')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><img src="${esc(c.thumbUrl || c.url)}" alt="${t('Captura {n}', { n: i + 1 })}" loading="lazy" decoding="async"></button>`).join('');
+        setPanel('captures', `<p class="fkg-muted">${total > items.length ? t('{n} capturas, mostrando as {m} mais recentes', { n: total, m: items.length }) : t({ one: '1 captura', other: '{n} capturas' }, { n: total })}</p><div class="fkg-shots">${thumbs}</div>`);
         const lbItems = items.map((c, idx) => ({
           url: c.url || c.thumbUrl,
           thumbUrl: c.thumbUrl || c.url,
-          label: c.fileName || ('Captura ' + (idx + 1))
+          label: c.fileName || t('Captura {n}', { n: idx + 1 })
         }));
         const panelEl = owner.el.querySelector('.fkg-panel');
         if (panelEl) {
@@ -538,13 +540,13 @@
       once('vault', () => api.saveVaultList && api.saveVaultList({ force: false })).then(res => {
         if (st !== owner) return;
         const hit = findVaultEntry(res, g);
-        const openBtn = `<button type="button" class="fkc-btn" data-open-saves data-fx data-fx-group="game-panel" data-fx-id="open-saves" data-fx-hints="ok:Abrir o Cofre;lbrb:Trocar de aba;back:Fechar">Abrir o Cofre de saves</button>`;
-        if (!hit) { setPanel('saves', empty({ icon: 'save', title: 'Fora do Cofre de saves', text: 'Este jogo ainda não tem cópias de save guardadas.', action: openBtn })); return; }
+        const openBtn = `<button type="button" class="fkc-btn" data-open-saves data-fx data-fx-group="game-panel" data-fx-id="open-saves" data-fx-hints="ok:${t('Abrir o Cofre')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${t('Abrir o Cofre de saves')}</button>`;
+        if (!hit) { setPanel('saves', empty({ icon: 'save', title: t('Fora do Cofre de saves'), text: t('Este jogo ainda não tem cópias de save guardadas.'), action: openBtn })); return; }
         const snaps = (hit.snapshots || []).slice(0, 12);
         const rows = snaps.length
-          ? `<ul class="fkg-list">${snaps.map((s, i) => `<li>${item('save-' + i, `<span class="fkg-save-date">${ico('calendar')}${esc(fmtDate(s.createdAt))}</span><span class="fkg-muted">${esc(s.label || s.note || (i === 0 ? 'Cópia mais recente' : 'Cópia'))}</span>`, null, 'fkg-row')}</li>`).join('')}</ul>`
-          : '<p class="fkg-muted">Nenhuma cópia guardada ainda.</p>';
-        setPanel('saves', `<p class="fkg-muted">${(hit.snapshots || []).length} ${(hit.snapshots || []).length === 1 ? 'cópia' : 'cópias'} no Cofre</p>${rows}${openBtn}`);
+          ? `<ul class="fkg-list">${snaps.map((s, i) => `<li>${item('save-' + i, `<span class="fkg-save-date">${ico('calendar')}${esc(fmtDate(s.createdAt))}</span><span class="fkg-muted">${esc(s.label || s.note || (i === 0 ? t('Cópia mais recente') : t('Cópia')))}</span>`, null, 'fkg-row')}</li>`).join('')}</ul>`
+          : `<p class="fkg-muted">${t('Nenhuma cópia guardada ainda.')}</p>`;
+        setPanel('saves', `<p class="fkg-muted">${t({ one: '1 cópia no Cofre', other: '{n} cópias no Cofre' }, { n: (hit.snapshots || []).length })}</p>${rows}${openBtn}`);
       });
     }
   }
@@ -573,12 +575,12 @@
   function statusBtnHtml() {
     if (!smenu() || !root.FORK_GAME_STATUS) return '';
     const v = smenu().statusOf(st ? st.ctx : null, st ? st.game.id : '');
-    return `<span class="fksm-anchor"><button type="button" class="fkc-btn fkg-status" data-gstatus aria-haspopup="menu" aria-label="Status do jogo: ${esc(root.FORK_GAME_STATUS.label(v))}" data-fx data-fx-group="game-actions" data-fx-id="game-status-hdr" data-fx-hints="ok:Mudar status">${smenu().buttonInner(v)}</button></span>`;
+    return `<span class="fksm-anchor"><button type="button" class="fkc-btn fkg-status" data-gstatus aria-haspopup="menu" aria-label="${esc(t('Status do jogo: {status}', { status: root.FORK_GAME_STATUS.label(v) }))}" data-fx data-fx-group="game-actions" data-fx-id="game-status-hdr" data-fx-hints="ok:${t('Mudar status')}">${smenu().buttonInner(v)}</button></span>`;
   }
   function openStatus() {
     if (!st || !smenu()) return;
     const btn = st.el.querySelector('[data-gstatus]'); if (!btn) return;
-    smenu().open({ anchor: btn.parentElement, game: st.game, ctx: st.ctx, engine: st.engine, opener: btn, onChange: v => { const b = st && st.el.querySelector('[data-gstatus]'); if (b) { b.innerHTML = smenu().buttonInner(v); b.setAttribute('aria-label', 'Status do jogo: ' + root.FORK_GAME_STATUS.label(v)); } } });
+    smenu().open({ anchor: btn.parentElement, game: st.game, ctx: st.ctx, engine: st.engine, opener: btn, onChange: v => { const b = st && st.el.querySelector('[data-gstatus]'); if (b) { b.innerHTML = smenu().buttonInner(v); b.setAttribute('aria-label', t('Status do jogo: {status}', { status: root.FORK_GAME_STATUS.label(v) })); } } });
   }
 
   function play() {
@@ -614,7 +616,7 @@
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-labelledby', 'fkg-title');
-    el.setAttribute('data-fx-hints', 'x:Opções;y:Favoritar;lbrb:Trocar de aba;back:Fechar');
+    el.setAttribute('data-fx-hints', 'x:' + t('Opções') + ';y:' + t('Favoritar') + ';lbrb:' + t('Trocar de aba') + ';back:' + t('Fechar'));
     el.setAttribute('data-fx-hints-order', 'ok,x,y,lbrb,back');
     st = { game, shelf, ctx, engine, el, mountEl, tab: 'overview', cache: new Map(), opener: engine.focused(), offFocus: null };
     if (typeof engine.onChange === 'function') {

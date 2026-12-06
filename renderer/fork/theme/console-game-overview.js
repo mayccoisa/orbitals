@@ -2,6 +2,8 @@
 // [FORK] Conteúdo editorial e reprodução de mídia do perfil Console.
 // Recebe a camada ativa do perfil; não registra input global nem inicia jogos.
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  const LOC = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
   function trailerLink(result, value) {
     let id = result && result.type === 'youtube' ? result.id : '';
     if (!id && value) {
@@ -37,12 +39,12 @@
     const caps = Array.isArray(captureItems) ? captureItems : [];
     caps.forEach((c, i) => {
       if (!c || typeof c !== 'object') return;
-      pushItem(c.url || c.thumbUrl, c.thumbUrl || (isVideoMedia(c.url, c.kind) ? '' : c.url), c.fileName || ('Captura ' + (i + 1)), c.kind);
+      pushItem(c.url || c.thumbUrl, c.thumbUrl || (isVideoMedia(c.url, c.kind) ? '' : c.url), c.fileName || t('Captura {n}', { n: i + 1 }), c.kind);
     });
     const shots = game && game.info && Array.isArray(game.info.shots) ? game.info.shots : [];
     shots.forEach((s, i) => {
       if (!s) return;
-      pushItem(s, s, 'Imagem ' + (i + 1), 'image');
+      pushItem(s, s, t('Imagem {n}', { n: i + 1 }), 'image');
     });
     return out.slice(0, 24);
   }
@@ -52,14 +54,14 @@
     const existing = owner.el.querySelector('video');
     if (existing) {
       if (existing.paused) {
-        try { await existing.play(); button.textContent = 'Pausar trailer'; }
-        catch (err) { console.warn('[fork:console-game] reprodução', err.message); button.textContent = 'Tentar novamente'; }
-      } else { existing.pause(); button.textContent = 'Continuar trailer'; }
+        try { await existing.play(); button.textContent = t('Pausar trailer'); }
+        catch (err) { console.warn('[fork:console-game] reprodução', err.message); button.textContent = t('Tentar novamente'); }
+      } else { existing.pause(); button.textContent = t('Continuar trailer'); }
       return;
     }
     const api = root.boxshelf || {};
     owner.trailerBusy = true;
-    button.textContent = 'Carregando trailer…';
+    button.textContent = t('Carregando trailer…');
     button.setAttribute('aria-busy', 'true');
     const status = owner.el.querySelector('.fkg-media-status');
     try {
@@ -70,31 +72,31 @@
         const link = trailerLink(result, (g.info || {}).video);
         if (link && api.openTrailer) {
           await api.openTrailer(link);
-          status.textContent = 'Trailer aberto no player do Orbitals.';
-          button.textContent = 'Assistir trailer';
+          status.textContent = t('Trailer aberto no player do Orbitals.');
+          button.textContent = t('Assistir trailer');
           return;
         }
-        status.textContent = 'Trailer indisponível para reprodução nesta página.';
-        button.textContent = 'Buscar trailer novamente';
+        status.textContent = t('Trailer indisponível para reprodução nesta página.');
+        button.textContent = t('Buscar trailer novamente');
         return;
       }
       const video = root.document.createElement('video');
       video.src = result.url;
       video.playsInline = true;
-      video.addEventListener('ended', () => { button.textContent = 'Rever trailer'; });
+      video.addEventListener('ended', () => { button.textContent = t('Rever trailer'); });
       video.addEventListener('error', () => {
-        status.textContent = 'Não foi possível reproduzir o trailer.';
+        status.textContent = t('Não foi possível reproduzir o trailer.');
         stopVideo(owner);
         video.remove();
-        button.textContent = 'Tentar novamente';
+        button.textContent = t('Tentar novamente');
       });
       owner.el.querySelector('.fkg-media-image').replaceChildren(video);
       await video.play();
-      button.textContent = 'Pausar trailer';
-      status.textContent = 'Trailer em reprodução';
+      button.textContent = t('Pausar trailer');
+      status.textContent = t('Trailer em reprodução');
     } catch (err) {
       console.warn('[fork:console-game] trailer', err.message);
-      if (button.isConnected) { button.textContent = 'Tentar novamente'; status.textContent = 'Não foi possível carregar o trailer.'; }
+      if (button.isConnected) { button.textContent = t('Tentar novamente'); status.textContent = t('Não foi possível carregar o trailer.'); }
     } finally {
       owner.trailerBusy = false;
       button.removeAttribute('aria-busy');
@@ -115,9 +117,9 @@
       const existingImg = stage.querySelector('img');
       if (existingImg) {
         existingImg.src = previewSrc;
-        existingImg.alt = chosen.label || 'Captura do jogo';
+        existingImg.alt = chosen.label || t('Captura do jogo');
       } else {
-        stage.innerHTML = `<img src="${esc(previewSrc)}" alt="${esc(chosen.label || 'Captura do jogo')}">`;
+        stage.innerHTML = `<img src="${esc(previewSrc)}" alt="${esc(chosen.label || t('Captura do jogo'))}">`;
       }
     }
     owner.el.querySelectorAll('.fkg-preview-thumb').forEach(btn => {
@@ -134,9 +136,9 @@
     const g0 = g.info || {};
     const rc = root.FORK_RECOMP ? root.FORK_RECOMP.facts(g) : null;
     // Ficha: só o que não aparece em outro lugar da tela (plataforma fica abaixo do título, status no botão do topo)
-    const sheet = [['Desenvolvedora', g0.dev], ['Distribuidora', g0.pub], ['Lançamento', longDate(g0.release, g0.year)], ['Gêneros', info.genres.join(', ')]]
+    const sheet = [[t('Desenvolvedora'), g0.dev], [t('Distribuidora'), g0.pub], [t('Lançamento'), longDate(g0.release, g0.year)], [t('Gêneros'), info.genres.join(', ')]]
       .concat(rc ? rc.facts : []).filter(x => x[1]);
-    const sheetHtml = sheet.length ? `<section class="fkg-sheet" aria-label="Ficha"><h2 class="fkg-card-title">Ficha</h2><dl>${sheet.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>` : '';
+    const sheetHtml = sheet.length ? `<section class="fkg-sheet" aria-label="${t('Ficha')}"><h2 class="fkg-card-title">${t('Ficha')}</h2><dl>${sheet.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>` : '';
     // [FORK] CONSOLE-AJUSTES 4: jogo de PC usa só capa de verdade; o ícone do .exe nunca vira capa
     const cover = g.kind === 'steam' ? ((g.art && !g.art.madeFromIcon && g.art.front) || '') : (owner.ctx.getCoverUrl ? owner.ctx.getCoverUrl(g) : '');
     // [FORK] CONSOLE-AJUSTES-PLAN 4: capa padrão por baixo da capa e da imagem; se faltar ou quebrar, ela aparece
@@ -144,19 +146,19 @@
     const card = (label, value, key, muted) => `<div class="fkg-stat-card${muted ? ' is-muted' : ''}"${key ? ` data-stat="${key}"` : ''}><span class="fkg-stat-label">${esc(label)}</span><span class="fkg-stat-value">${esc(value)}</span></div>`;
     // [FORK] Lojas (tela 5 do rascunho orbitals-lojas, D18): da conta e não instalado, a ação é Instalar, sem glifo dentro
     const ni = g.installed === false;
-    const store = (g.kind === 'steam' || /^steam-/.test(String(g.id))) ? 'Steam' : ((owner.shelf && (owner.shelf.name || owner.shelf.title)) || 'loja');
+    const store = (g.kind === 'steam' || /^steam-/.test(String(g.id))) ? 'Steam' : ((owner.shelf && (owner.shelf.name || owner.shelf.title)) || t('loja'));
     const since = g.added || g.addedAt || g.ownedSince;
-    const sinceTxt = since ? new Date(since).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    const niCards = () => card('Tempo de jogo', 'Nunca jogado', 'time', true) + card('Última sessão', 'Nunca jogado', 'last', true) + (sinceTxt ? card('Na conta desde', sinceTxt, 'added') : '');
+    const sinceTxt = since ? new Date(since).toLocaleDateString(LOC(), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const niCards = () => card(t('Tempo de jogo'), t('Nunca jogado'), 'time', true) + card(t('Última sessão'), t('Nunca jogado'), 'last', true) + (sinceTxt ? card(t('Na conta desde'), sinceTxt, 'added') : '');
     const mainBtn = ni
-      ? `<button type="button" class="fkc-btn fkg-play fkg-play-col fkg-install" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Instalar;x:Opções;y:Favoritar;lbrb:Trocar de aba;back:Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg><span>Instalar</span></button><p class="fkg-install-note">Você tem este jogo na ${esc(store)}.<br>Instalar abre a ${esc(store)}.</p>`
-      : `<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:Jogar;x:Opções;y:Favoritar;lbrb:Trocar de aba;back:Fechar">${glyphOf('ok')}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Jogar</span></button>`;
+      ? `<button type="button" class="fkc-btn fkg-play fkg-play-col fkg-install" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:${t('Instalar')};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg><span>${t('Instalar')}</span></button><p class="fkg-install-note">${t('Você tem este jogo na {loja}.', { loja: esc(store) })}<br>${t('Instalar abre a {loja}.', { loja: esc(store) })}</p>`
+      : `<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:${t('Jogar')};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${glyphOf('ok')}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>${t('Jogar')}</span></button>`;
     // Visão geral (rascunho orbitals-opcoes, tela 6): capa e Jogar | hero, trailer e números | Descrição e Ficha
-    const summary = `<section class="fkg-editorial" aria-label="Sobre o jogo">
-      <aside class="fkg-cover-panel"><span class="fkg-cover-art fkg-cover-box">${defCover}${cover ? `<img src="${esc(cover)}" alt="Capa de ${esc(g.title)}" onerror="this.remove()">` : ''}</span>${mainBtn}${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}</aside>
-      <section class="fkg-media" aria-label="Mídia do jogo"><div class="fkg-media-stage"><div class="fkg-media-image">${defCover || '<span>Prévia do jogo</span>'}${poster ? `<img src="${esc(poster)}" alt="Imagem do jogo" onerror="this.remove()">` : ''}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:Reproduzir ou pausar;lbrb:Trocar de aba;back:Fechar"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg><span>Assistir trailer</span></button><button type="button" class="fkc-btn" data-expand-shot hidden data-fx data-fx-group="game-panel" data-fx-id="game-expand-shot" data-fx-hints="ok:Ver print em tela cheia;lbrb:Trocar de aba;back:Fechar">${ico('camera')}<span>Ver prints</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div></div>
-        <div class="fkg-stat-cards" data-journey aria-label="Seu progresso">${ni ? niCards() : `${card('Tempo de jogo', '…', 'time')}${card('Última sessão', '…', 'last')}${(g.added || g.addedAt) ? card('Adicionado', relDay(g.added || g.addedAt), 'added') : ''}`}</div></section>
-      <aside class="fkg-side"><article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:Ler descrição;lbrb:Trocar de aba;back:Fechar"><h2 class="fkg-card-title">Descrição</h2><p class="fkg-desc">${info.description ? esc(info.description) : 'A descrição deste jogo ainda não está disponível na biblioteca.'}</p></article>${sheetHtml}</aside>
+    const summary = `<section class="fkg-editorial" aria-label="${t('Sobre o jogo')}">
+      <aside class="fkg-cover-panel"><span class="fkg-cover-art fkg-cover-box">${defCover}${cover ? `<img src="${esc(cover)}" alt="${t('Capa de {jogo}', { jogo: esc(g.title) })}" onerror="this.remove()">` : ''}</span>${mainBtn}${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}</aside>
+      <section class="fkg-media" aria-label="${t('Mídia do jogo')}"><div class="fkg-media-stage"><div class="fkg-media-image">${defCover || `<span>${t('Prévia do jogo')}</span>`}${poster ? `<img src="${esc(poster)}" alt="${t('Imagem do jogo')}" onerror="this.remove()">` : ''}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:${t('Reproduzir ou pausar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg><span>${t('Assistir trailer')}</span></button><button type="button" class="fkc-btn" data-expand-shot hidden data-fx data-fx-group="game-panel" data-fx-id="game-expand-shot" data-fx-hints="ok:${t('Ver print em tela cheia')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${ico('camera')}<span>${t('Ver prints')}</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div></div>
+        <div class="fkg-stat-cards" data-journey aria-label="${t('Seu progresso')}">${ni ? niCards() : `${card(t('Tempo de jogo'), '…', 'time')}${card(t('Última sessão'), '…', 'last')}${(g.added || g.addedAt) ? card(t('Adicionado'), relDay(g.added || g.addedAt), 'added') : ''}`}</div></section>
+      <aside class="fkg-side"><article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:${t('Ler descrição')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><h2 class="fkg-card-title">${t('Descrição')}</h2><p class="fkg-desc">${info.description ? esc(info.description) : t('A descrição deste jogo ainda não está disponível na biblioteca.')}</p></article>${sheetHtml}</aside>
     </section>`;
     setPanel('overview', summary, owner);
     if (root.FORK_RECOMP) root.FORK_RECOMP.wire(owner.el); // the "Atualizar" button of a recomp
@@ -175,7 +177,7 @@
       if (expandBtn) {
         expandBtn.hidden = false;
         const lbl = expandBtn.querySelector('span');
-        if (lbl) lbl.textContent = mediaList.length > 1 ? `Ver prints (${mediaList.length})` : 'Ampliar print';
+        if (lbl) lbl.textContent = mediaList.length > 1 ? t('Ver prints ({n})', { n: mediaList.length }) : t('Ampliar print');
       }
     }
 
@@ -203,25 +205,25 @@
       const recent = activity && Array.isArray(activity.recentSessions) ? activity.recentSessions.slice(0, 4) : [];
       const sessionsCount = (activity && Number(activity.sessions)) || 0;
       const hasAch = !!(achievements && achievements.total);
-      const ach = hasAch ? `${achievements.earned || 0} de ${achievements.total}` : 'Sem conquistas nesta fonte';
+      const ach = hasAch ? t('{n} de {total}', { n: achievements.earned || 0, total: achievements.total }) : t('Sem conquistas nesta fonte');
       const count = (captures && (captures.totalFiltered || (Array.isArray(captures.items) ? captures.items.length : 0))) || 0;
       const box = owner.el.querySelector('[data-journey]');
-      if (box && ni && !total) box.innerHTML = niCards() + (hasAch ? card('Conquistas', ach, 'ach') : '');
-      else if (box) box.innerHTML = card('Tempo de jogo', total ? fmtDuration(total) : '0 min', 'time')
-        + card('Última sessão', fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0), 'last')
-        + (hasAch ? card('Conquistas', ach, 'ach') : '')
-        + ((g.added || g.addedAt) ? card('Adicionado', relDay(g.added || g.addedAt), 'added') : '');
+      if (box && ni && !total) box.innerHTML = niCards() + (hasAch ? card(t('Conquistas'), ach, 'ach') : '');
+      else if (box) box.innerHTML = card(t('Tempo de jogo'), total ? fmtDuration(total) : t('0 min'), 'time')
+        + card(t('Última sessão'), fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0), 'last')
+        + (hasAch ? card(t('Conquistas'), ach, 'ach') : '')
+        + ((g.added || g.addedAt) ? card(t('Adicionado'), relDay(g.added || g.addedAt), 'added') : '');
       const achTab = owner.el.querySelector('[data-gtab="achievements"]');
       if (achTab) {
         achTab.innerHTML = hasAch
-          ? `${ico('trophy')}<span>Conquistas</span>`
-          : `${ico('trophy')}<span>Conquistas</span><span class="fkg-tab-summary fkg-tab-none" title="${esc(ach)}">${ico('none')}</span>`;
-        achTab.setAttribute("aria-label", `Conquistas, ${ach}`);
+          ? `${ico('trophy')}<span>${t('Conquistas')}</span>`
+          : `${ico('trophy')}<span>${t('Conquistas')}</span><span class="fkg-tab-summary fkg-tab-none" title="${esc(ach)}">${ico('none')}</span>`;
+        achTab.setAttribute("aria-label", t('Conquistas, {resumo}', { resumo: ach }));
       }
       const actTab = owner.el.querySelector('[data-gtab="activity"]');
-      if (actTab && sessionsCount > 0) actTab.innerHTML = `${ico('activity')}<span>Atividade</span><span class="fkg-tab-summary">${esc(String(sessionsCount))}</span>`;
+      if (actTab && sessionsCount > 0) actTab.innerHTML = `${ico('activity')}<span>${t('Atividade')}</span><span class="fkg-tab-summary">${esc(String(sessionsCount))}</span>`;
       const capTab = owner.el.querySelector('[data-gtab="captures"]');
-      if (capTab && count > 0) capTab.innerHTML = `${ico('camera')}<span>Capturas</span><span class="fkg-tab-summary">${esc(String(count))}</span>`;
+      if (capTab && count > 0) capTab.innerHTML = `${ico('camera')}<span>${t('Capturas')}</span><span class="fkg-tab-summary">${esc(String(count))}</span>`;
       paintPreviewStrip(buildPreviewMedia(g, captures && captures.items));
     });
   }
@@ -230,14 +232,14 @@
   // data de adição relativa: Hoje, Ontem ou a data por extenso
   function relDay(ms, now) {
     const d = new Date(Number(ms) || ms); if (isNaN(d)) return '';
-    const day = x => { const t = new Date(x); t.setHours(0, 0, 0, 0); return t.getTime(); };
+    const day = x => { const dt = new Date(x); dt.setHours(0, 0, 0, 0); return dt.getTime(); };
     const diff = Math.round((day(now || Date.now()) - day(d)) / 864e5);
-    if (diff === 0) return 'Hoje';
-    if (diff === 1) return 'Ontem';
-    return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+    if (diff === 0) return t('Hoje');
+    if (diff === 1) return t('Ontem');
+    return d.toLocaleDateString(LOC(), { day: 'numeric', month: 'long', year: 'numeric' });
   }
   function longDate(release, year) {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(release || '')) return new Date(release + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(release || '')) return new Date(release + 'T12:00:00').toLocaleDateString(LOC(), { day: 'numeric', month: 'long', year: 'numeric' });
     return String(release || year || '').trim();
   }
 

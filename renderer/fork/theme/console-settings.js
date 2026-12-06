@@ -80,15 +80,15 @@
 
   // Opções da página Controle do painel completo que ganham linha própria aqui.
   // Mesmas chaves de config (ui.*) e a mesma aplicação ao vivo do settings.js.
-  const PAD_BUTTONS = [['auto', 'Do meu controle'], ['xbox', 'Xbox (A B X Y)'], ['ps', 'PlayStation (formas)'], ['nintendo', 'Nintendo (B A Y X)']];
-  const PAD_CONFIRM = [['auto', 'Do meu controle'], ['a', 'Botão de baixo'], ['b', 'Botão da direita']];
-  const PAD_SCROLL = [['relaxed', 'Tranquila'], ['normal', 'Normal'], ['fast', 'Rápida']];
-  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, n) => (p && p[n] != null ? p[n] : m)); // [FORK] idioma: util/i18n.js
+  const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', t('PlayStation (formas)')], ['nintendo', 'Nintendo (B A Y X)']];
+  const PAD_CONFIRM = [['auto', t('Do meu controle')], ['a', t('Botão de baixo')], ['b', t('Botão da direita')]];
+  const PAD_SCROLL = [['relaxed', t('Tranquila')], ['normal', t('Normal')], ['fast', t('Rápida')]];
   const LANGS = () => (window.FORK_I18N ? window.FORK_I18N.langs() : [{ id: 'pt', name: 'Português (Brasil)' }]).map(l => [l.id, l.name]);
   const curLang = () => window.FORK_I18N ? window.FORK_I18N.current() : 'pt';
   const START_MODES = [['console', t('Modo Console')], ['desktop', t('Modo Desktop')]];
 
-  const VERB = { toggle: 'Ligar ou desligar', select: 'Próximo valor', link: 'Abrir' };
+  const VERB = { toggle: t('Ligar ou desligar'), select: t('Próximo valor'), link: t('Abrir') };
 
   function shelfCall(name, ...args) {
     const S = window.Shelf;
@@ -102,15 +102,15 @@
   }
 
   function timeAgo(iso) {
-    const t = Date.parse(iso || '');
-    if (!t) return '';
-    const min = Math.max(0, Math.round((Date.now() - t) / 60000));
-    if (min < 1) return 'agora';
-    if (min < 60) return `há ${min} min`;
+    const ts = Date.parse(iso || '');
+    if (!ts) return '';
+    const min = Math.max(0, Math.round((Date.now() - ts) / 60000));
+    if (min < 1) return t('agora');
+    if (min < 60) return t('há {n} min', { n: min });
     const h = Math.round(min / 60);
-    if (h < 24) return `há ${h} h`;
+    if (h < 24) return t('há {n} h', { n: h });
     const d = Math.round(h / 24);
-    return `há ${d} ${d === 1 ? 'dia' : 'dias'}`;
+    return t({ one: 'há 1 dia', other: 'há {n} dias' }, { n: d });
   }
 
   let openPanel = null;
@@ -124,11 +124,11 @@
 
     const CATS = [
       { id: 'system', icon: ICONS.system, name: t('Sistema') },
-      { id: 'library', icon: ICONS.library, name: 'Biblioteca' },
-      { id: 'cloud', icon: ICONS.cloud, name: 'Conta e nuvem' },
-      { id: 'display', icon: ICONS.display, name: 'Tela e som' },
-      { id: 'pad', icon: ICONS.pad, name: 'Controle' },
-      { id: 'saves', icon: ICONS.saves, name: 'Saves e capturas' }
+      { id: 'library', icon: ICONS.library, name: t('Biblioteca') },
+      { id: 'cloud', icon: ICONS.cloud, name: t('Conta e nuvem') },
+      { id: 'display', icon: ICONS.display, name: t('Tela e som') },
+      { id: 'pad', icon: ICONS.pad, name: t('Controle') },
+      { id: 'saves', icon: ICONS.saves, name: t('Saves e capturas') }
     ];
     // Nomes antigos de categoria (atalhos de outras telas) caem na categoria nova equivalente.
     const LEGACY = { games: 'library', accounts: 'cloud', audio: 'pad' };
@@ -192,11 +192,11 @@
         const localCount = (snap.local && snap.local.gamesCount) || 0;
         const folderCount = (snap.local && Array.isArray(snap.local.pastas)) ? snap.local.pastas.length : 0;
         return [
-          { section: 'Jogos locais', id: 'openLocalScan', type: 'link', title: 'Gerenciar Jogos Locais', sub: `${folderCount} ${folderCount === 1 ? 'pasta monitorada' : 'pastas monitoradas'}, importar executáveis e jogos movidos`, val: `${localCount} ${localCount === 1 ? 'jogo' : 'jogos'}` },
-          { section: 'Na biblioteca', id: 'toggleLib3d', type: 'toggle', title: 'Capas 3D', sub: 'Caixinhas em 3D ao navegar pelas plataformas', on: ui.lib3d !== false },
-          { id: 'toggleRepackTab', type: 'toggle', title: 'Aba Repacks', sub: 'Mostra a aba de repacks na Biblioteca', on: ui.repackTab !== false },
-          { section: 'Emuladores e lojas', id: 'openConsoles', type: 'link', title: 'Consoles, Emuladores e Lojas de PC', sub: 'Pastas de ROMs, Steam, Epic, GOG, Xbox e jogos customizados' },
-          { id: 'openRecomp', type: 'link', title: 'Recompilações', sub: 'Pastas monitoradas e atualizações do RecompLauncher' }
+          { section: t('Jogos locais'), id: 'openLocalScan', type: 'link', title: t('Gerenciar Jogos Locais'), sub: t({ one: '1 pasta monitorada, importar executáveis e jogos movidos', other: '{n} pastas monitoradas, importar executáveis e jogos movidos' }, { n: folderCount }), val: t({ one: '1 jogo', other: '{n} jogos' }, { n: localCount }) },
+          { section: t('Na biblioteca'), id: 'toggleLib3d', type: 'toggle', title: t('Capas 3D'), sub: t('Caixinhas em 3D ao navegar pelas plataformas'), on: ui.lib3d !== false },
+          { id: 'toggleRepackTab', type: 'toggle', title: t('Aba Repacks'), sub: t('Mostra a aba de repacks na Biblioteca'), on: ui.repackTab !== false },
+          { section: t('Emuladores e lojas'), id: 'openConsoles', type: 'link', title: t('Consoles, Emuladores e Lojas de PC'), sub: t('Pastas de ROMs, Steam, Epic, GOG, Xbox e jogos customizados') },
+          { id: 'openRecomp', type: 'link', title: t('Recompilações'), sub: t('Pastas monitoradas e atualizações do RecompLauncher') }
         ];
       }
 
@@ -204,45 +204,45 @@
         const profCount = (snap.profiles && Array.isArray(snap.profiles.accounts)) ? snap.profiles.accounts.length : 0;
         const busy = !!(hub.busyPush || hub.busyPull);
         return [
-          { id: 'cloudSyncNow', type: 'action', title: 'Sincronizar agora', sub: 'Envia suas sessões e baixa as dos outros aparelhos', btn: busy ? 'Sincronizando…' : 'Sincronizar' },
-          { id: 'cloudLogin', type: 'link', title: hub.hasKey ? 'Trocar conta ou aparelho' : 'Entrar na conta', sub: 'Entre com o código do aparelho ou e-mail' },
-          { id: 'switchAccount', type: 'link', title: 'Perfis neste aparelho', sub: 'Escolha quem está jogando agora', val: profCount ? `${profCount} ${profCount === 1 ? 'perfil' : 'perfis'}` : '' },
-          { id: 'openAchNotify', type: 'link', title: 'Notificações de conquista', sub: 'Estilo, posição, conteúdo e som do aviso, com prévia', val: '' },
-          { id: 'openAchievements', type: 'link', title: 'Contas de conquistas', sub: 'RetroAchievements, Steam e login nos emuladores', val: '' },
-          { id: 'toggleDiscord', type: 'toggle', title: 'Mostrar o jogo no Discord', sub: 'Seu perfil exibe o que você está jogando', on: !!(snap.discord && snap.discord.enabled) },
-          { id: 'openHubCloud', type: 'link', title: 'Servidor e Cofre WebDAV', sub: 'Endereço, chave manual, espelho de saves e histórico' }
+          { id: 'cloudSyncNow', type: 'action', title: t('Sincronizar agora'), sub: t('Envia suas sessões e baixa as dos outros aparelhos'), btn: busy ? t('Sincronizando…') : t('Sincronizar') },
+          { id: 'cloudLogin', type: 'link', title: hub.hasKey ? t('Trocar conta ou aparelho') : t('Entrar na conta'), sub: t('Entre com o código do aparelho ou e-mail') },
+          { id: 'switchAccount', type: 'link', title: t('Perfis neste aparelho'), sub: t('Escolha quem está jogando agora'), val: profCount ? t({ one: '1 perfil', other: '{n} perfis' }, { n: profCount }) : '' },
+          { id: 'openAchNotify', type: 'link', title: t('Notificações de conquista'), sub: t('Estilo, posição, conteúdo e som do aviso, com prévia'), val: '' },
+          { id: 'openAchievements', type: 'link', title: t('Contas de conquistas'), sub: t('RetroAchievements, Steam e login nos emuladores'), val: '' },
+          { id: 'toggleDiscord', type: 'toggle', title: t('Mostrar o jogo no Discord'), sub: t('Seu perfil exibe o que você está jogando'), on: !!(snap.discord && snap.discord.enabled) },
+          { id: 'openHubCloud', type: 'link', title: t('Servidor e Cofre WebDAV'), sub: t('Endereço, chave manual, espelho de saves e histórico') }
         ];
       }
 
       if (catId === 'display') {
         return [
-          { section: 'Tela', id: 'openDisplay', type: 'link', title: 'Tema, Escala, Relógio e Prévias', sub: 'Tamanho da interface na TV, desempenho visual e trailers' },
-          { section: 'Som', id: 'toggleSound', type: 'toggle', title: 'Efeitos sonoros', sub: 'Sons ao navegar pelos menus', on: ui.sound !== false },
-          { id: 'openSound', type: 'link', title: 'Música de fundo e saída de áudio', sub: 'Música do menu e dispositivo de saída' }
+          { section: t('Tela'), id: 'openDisplay', type: 'link', title: t('Tema, Escala, Relógio e Prévias'), sub: t('Tamanho da interface na TV, desempenho visual e trailers') },
+          { section: t('Som'), id: 'toggleSound', type: 'toggle', title: t('Efeitos sonoros'), sub: t('Sons ao navegar pelos menus'), on: ui.sound !== false },
+          { id: 'openSound', type: 'link', title: t('Música de fundo e saída de áudio'), sub: t('Música do menu e dispositivo de saída') }
         ];
       }
 
       if (catId === 'pad') {
         const guiCfg = snap.guide || {};
         return [
-          { section: 'Botões', id: 'padButtons', type: 'select', title: 'Desenho dos botões', sub: 'Os botões que aparecem nas dicas da tela', val: optLabel(PAD_BUTTONS, ui.buttons, 'auto') },
-          { id: 'padConfirm', type: 'select', title: 'Botão de confirmar', sub: 'Qual botão seleciona', val: optLabel(PAD_CONFIRM, ui.confirmButton, 'auto') },
-          { id: 'padScroll', type: 'select', title: 'Velocidade de rolagem', sub: 'Ao segurar o analógico ou o direcional', val: optLabel(PAD_SCROLL, ui.scrollSpeed, 'normal') },
-          { id: 'padRumble', type: 'toggle', title: 'Vibração do controle', sub: 'Pulsos curtos ao abrir jogo, favoritar e trocar de prateleira', on: ui.rumble !== false },
-          { section: 'Durante o jogo', id: 'toggleR3Guide', type: 'toggle', title: 'Abrir o Guia segurando R3', sub: 'Segure o analógico direito afundado, bom para portáteis', on: guiCfg.holdR3ToOpen !== false },
-          { id: 'padHomeMenu', type: 'toggle', title: 'Menu do Guia no jogo', sub: 'Pausar, salvar, carregar, capturar a tela ou sair', on: ui.homeMenu !== false },
-          { id: 'padQuitCombo', type: 'toggle', title: 'Combo para fechar o jogo', sub: 'Segure os botões do combo por um segundo para voltar', on: ui.quitCombo !== false },
-          { id: 'toggleBoost', type: 'toggle', title: 'Game Boost ao jogar', sub: 'Energia em alto desempenho enquanto o jogo está aberto', on: cbCfg.gameBoostEnabled !== false },
-          { section: 'Mais', id: 'openPadAudio', type: 'link', title: 'Ajustes avançados de controle', sub: 'Botões do combo, posição do Guia, Wii remote e emuladores' }
+          { section: t('Botões'), id: 'padButtons', type: 'select', title: t('Desenho dos botões'), sub: t('Os botões que aparecem nas dicas da tela'), val: optLabel(PAD_BUTTONS, ui.buttons, 'auto') },
+          { id: 'padConfirm', type: 'select', title: t('Botão de confirmar'), sub: t('Qual botão seleciona'), val: optLabel(PAD_CONFIRM, ui.confirmButton, 'auto') },
+          { id: 'padScroll', type: 'select', title: t('Velocidade de rolagem'), sub: t('Ao segurar o analógico ou o direcional'), val: optLabel(PAD_SCROLL, ui.scrollSpeed, 'normal') },
+          { id: 'padRumble', type: 'toggle', title: t('Vibração do controle'), sub: t('Pulsos curtos ao abrir jogo, favoritar e trocar de prateleira'), on: ui.rumble !== false },
+          { section: t('Durante o jogo'), id: 'toggleR3Guide', type: 'toggle', title: t('Abrir o Guia segurando R3'), sub: t('Segure o analógico direito afundado, bom para portáteis'), on: guiCfg.holdR3ToOpen !== false },
+          { id: 'padHomeMenu', type: 'toggle', title: t('Menu do Guia no jogo'), sub: t('Pausar, salvar, carregar, capturar a tela ou sair'), on: ui.homeMenu !== false },
+          { id: 'padQuitCombo', type: 'toggle', title: t('Combo para fechar o jogo'), sub: t('Segure os botões do combo por um segundo para voltar'), on: ui.quitCombo !== false },
+          { id: 'toggleBoost', type: 'toggle', title: t('Game Boost ao jogar'), sub: t('Energia em alto desempenho enquanto o jogo está aberto'), on: cbCfg.gameBoostEnabled !== false },
+          { section: t('Mais'), id: 'openPadAudio', type: 'link', title: t('Ajustes avançados de controle'), sub: t('Botões do combo, posição do Guia, Wii remote e emuladores') }
         ];
       }
 
       if (catId === 'saves') {
         const capCfg = snap.captures || {};
         return [
-          { section: 'Saves', id: 'openMemCard', type: 'link', title: 'Memory Card (Cofre de Saves)', sub: 'Blocos de saves, restaurar versões e backup automático' },
-          { section: 'Capturas', id: 'capDest', cfg: 'captures.destinationFolder', type: 'action', title: 'Pasta das capturas', sub: capCfg.destinationFolder || 'Imagens, Screenshots_Organizados', btn: 'Escolher' },
-          { id: 'toggleCapOrganize', type: 'toggle', title: 'Organizar capturas ao abrir', sub: 'Agrupa prints e vídeos novos por jogo', on: !!capCfg.organizeOnStartup }
+          { section: t('Saves'), id: 'openMemCard', type: 'link', title: t('Memory Card (Cofre de Saves)'), sub: t('Blocos de saves, restaurar versões e backup automático') },
+          { section: t('Capturas'), id: 'capDest', cfg: 'captures.destinationFolder', type: 'action', title: t('Pasta das capturas'), sub: capCfg.destinationFolder || t('Imagens, Screenshots_Organizados'), btn: t('Escolher') },
+          { id: 'toggleCapOrganize', type: 'toggle', title: t('Organizar capturas ao abrir'), sub: t('Agrupa prints e vídeos novos por jogo'), on: !!capCfg.organizeOnStartup }
         ];
       }
       return [];
@@ -291,7 +291,7 @@
 
       if (sub && NAT()) {
         try { statusMsg = await NAT().act(sub.id, rowId, () => { if (back) paint(); }) || ''; }
-        catch (e) { statusMsg = (e && e.message) || 'Não foi possível aplicar a alteração. Tente de novo.'; }
+        catch (e) { statusMsg = (e && e.message) || t('Não foi possível aplicar a alteração. Tente de novo.'); }
         if (back) paint();
         return;
       }
@@ -309,12 +309,12 @@
           const r = await f.updaterSaveConfig({ checkOnStartup: updCfg.checkOnStartup === false });
           if (snap.updater && r && r.config) snap.updater.config = r.config;
         } else if (rowId === 'checkUpdateNow' && f && f.updaterCheck) {
-          statusMsg = 'Procurando atualizações…';
+          statusMsg = t('Procurando atualizações…');
           paint();
           const r = await f.updaterCheck({ force: true });
           statusMsg = (r && r.hasUpdate)
-            ? `Versão nova disponível: v${r.latestVersion}.`
-            : ((r && r.error) ? `Não deu para procurar: ${r.error}` : 'Você já está na última versão.');
+            ? t('Versão nova disponível: v{v}.', { v: r.latestVersion })
+            : ((r && r.error) ? t('Não deu para procurar: {erro}', { erro: r.error }) : t('Você já está na última versão.'));
         } else if (rowId === 'redoOnboarding' && f && f.onboardingRestart) {
           await f.onboardingRestart();
           back._fkClose();
@@ -330,18 +330,23 @@
         else if (rowId === 'openConsoles') { openSub('library'); return; }
         else if (rowId === 'openRecomp') { openSub('recomp'); return; }
         else if (rowId === 'cloudSyncNow' && f && f.hubSync) {
-          statusMsg = 'Sincronizando…';
+          statusMsg = t('Sincronizando…');
           paint();
           const r = await f.hubSync({ full: false });
           await loadSnapshot();
           const p = r && r.push, l = r && r.pull;
+          const sp = { s: (p && p.sentSessions) || 0, r: (l && l.added) || 0 };
+          const sOk = !!(p && p.ok), rOk = !!(l && l.ok);
           statusMsg = (r && r.ok)
-            ? `Sincronizado: ${p && p.ok ? `${p.sentSessions || 0} sessões enviadas` : 'envio feito'}, ${l && l.ok ? `${l.added || 0} recebidas` : 'recebimento feito'}.`
-            : ((p && p.error) || (l && l.error) || 'Não deu para sincronizar. Confira a conexão e tente de novo.');
+            ? (sOk && rOk ? t('Sincronizado: {s} sessões enviadas, {r} recebidas.', sp)
+              : sOk ? t('Sincronizado: {s} sessões enviadas, recebimento feito.', sp)
+              : rOk ? t('Sincronizado: envio feito, {r} recebidas.', sp)
+              : t('Sincronizado: envio feito, recebimento feito.'))
+            : ((p && p.error) || (l && l.error) || t('Não deu para sincronizar. Confira a conexão e tente de novo.'));
         } else if (rowId === 'cloudLogin') {
           openCloudLogin(async res => {
             await loadSnapshot();
-            statusMsg = `Aparelho vinculado como "${(res && res.nome) || 'este aparelho'}".`;
+            statusMsg = t('Aparelho vinculado como "{nome}".', { nome: (res && res.nome) || t('este aparelho') });
             if (back) paint();
           });
           return;
@@ -374,22 +379,22 @@
           const r = await f.capturesSaveConfig({ organizeOnStartup: next });
           snap.captures = (r && r.config) || Object.assign({}, snap.captures, { organizeOnStartup: next });
         } else if (rowId === 'capDest' && f && f.capturesPickFolder && f.capturesSaveConfig) {
-          const p = await f.capturesPickFolder('Escolher a pasta das capturas');
+          const p = await f.capturesPickFolder(t('Escolher a pasta das capturas'));
           const dir = typeof p === 'string' ? p : p && (p.path || p.folder);
           if (dir) {
             const r = await f.capturesSaveConfig({ destinationFolder: dir });
             snap.captures = (r && r.config) || Object.assign({}, snap.captures, { destinationFolder: dir });
-            statusMsg = 'Pasta das capturas salva.';
+            statusMsg = t('Pasta das capturas salva.');
           }
         } else if (rowId === 'steamDlRefresh' && window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
-          statusMsg = 'Atualizando os jogos da Steam…'; paint();
+          statusMsg = t('Atualizando os jogos da Steam…'); paint();
           await window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
-          statusMsg = 'Jogos da Steam atualizados.';
+          statusMsg = t('Jogos da Steam atualizados.');
         } else if (rowId === 'steamDlOpen') { back._fkClose(); if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.openPage) window.FORK_STEAM_DOWNLOADS.openPage(); return; }
         else if (rowId === 'releaseNotes') { back._fkClose(); if (window.FORK_UPDATER && window.FORK_UPDATER.showReleaseNotes) window.FORK_UPDATER.showReleaseNotes(); return; }
         else if (rowId === 'openMusic') { back._fkClose(); if (window.FORK_MUSIC_HUB && window.FORK_MUSIC_HUB.openPage) window.FORK_MUSIC_HUB.openPage(); return; }
       } catch (e) {
-        statusMsg = (e && e.message) || 'Não foi possível aplicar a alteração. Tente de novo.';
+        statusMsg = (e && e.message) || t('Não foi possível aplicar a alteração. Tente de novo.');
       }
       if (back) paint();
     }
@@ -444,20 +449,20 @@
     }
 
     function footHtml(row) {
-      const verb = zone === 'cats' ? 'Abrir' : (row ? (row.type === 'action' ? row.btn : VERB[row.type]) : '');
+      const verb = zone === 'cats' ? t('Abrir') : (row ? (row.type === 'action' ? row.btn : VERB[row.type]) : '');
       const parts = [];
       if (verb) parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-a">A</span>${esc(verb)}</span>`);
-      if (row && zone === 'rows' && row.type === 'select') parts.push('<span class="fkcs-hint"><span class="fkcs-glyph g-pill">‹ ›</span>Mudar valor</span>');
-      parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill" aria-hidden="true">${ICONS.updown}</span>Navegar</span>`);
-      parts.push('<span class="fkcs-hint"><span class="fkcs-glyph g-pill">LB</span><span class="fkcs-glyph g-pill">RB</span>Categoria</span>');
-      parts.push('<span class="fkcs-hint"><span class="fkcs-glyph g-b">B</span>Voltar</span>');
-      parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill" aria-hidden="true">${ICONS.pad}</span>Guia</span>`);
+      if (row && zone === 'rows' && row.type === 'select') parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill">‹ ›</span>${t('Mudar valor')}</span>`);
+      parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill" aria-hidden="true">${ICONS.updown}</span>${t('Navegar')}</span>`);
+      parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill">LB</span><span class="fkcs-glyph g-pill">RB</span>${t('Categoria')}</span>`);
+      parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-b">B</span>${t('Voltar')}</span>`);
+      parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill" aria-hidden="true">${ICONS.pad}</span>${t('Guia')}</span>`);
       return parts.join('');
     }
 
     function controlHtml(r) {
       if (r.type === 'toggle') {
-        return `<span class="fkcs-ctl"><span class="fkcs-state">${r.on ? 'Ligado' : 'Desligado'}</span><span class="fkcs-switch${r.on ? ' is-on' : ''}" aria-hidden="true"><span></span></span></span>`;
+        return `<span class="fkcs-ctl"><span class="fkcs-state">${r.on ? t('Ligado') : t('Desligado')}</span><span class="fkcs-switch${r.on ? ' is-on' : ''}" aria-hidden="true"><span></span></span></span>`;
       }
       if (r.type === 'select') {
         return `<span class="fkcs-ctl fkcs-select"><span class="fkcs-arrow" data-cs-step="-1" aria-hidden="true">‹</span><span class="fkcs-sel-val">${esc(r.val)}</span><span class="fkcs-arrow" data-cs-step="1" aria-hidden="true">›</span></span>`;
@@ -471,10 +476,10 @@
       const hub = snap.hub || {};
       const prof = activeProfile();
       const dev = hub.device || {};
-      const kindMap = { desktop: 'PC', laptop: 'Notebook', handheld: 'Portátil' };
+      const kindMap = { desktop: t('PC'), laptop: t('Notebook'), handheld: t('Portátil') };
       const devName = dev.name || hub.deviceName || '';
       const devLine = [devName, kindMap[dev.kind]].filter(Boolean).join(' · ');
-      const name = (prof && prof.name) || (hub.hasKey ? 'Conta conectada' : 'Sem conta conectada');
+      const name = (prof && prof.name) || (hub.hasKey ? t('Conta conectada') : t('Sem conta conectada'));
       const initials = String((prof && prof.name) || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
       const last = [hub.lastPushAt, hub.lastPullAt].filter(Boolean).sort().pop();
       const ago = hub.hasKey && last ? timeAgo(last) : '';
@@ -485,7 +490,7 @@
             <span class="fkcs-account-name">${esc(name)}</span>
             ${devLine ? `<span class="fkcs-account-dev"><span class="fkcs-mini-ico" aria-hidden="true">${ICONS.pad}</span>${esc(devLine)}</span>` : ''}
           </span>
-          ${ago ? `<span class="fkcs-chip"><span class="fkcs-mini-ico" aria-hidden="true">${ICONS.cloud}</span>Sincronizado ${esc(ago)}</span>` : ''}
+          ${ago ? `<span class="fkcs-chip"><span class="fkcs-mini-ico" aria-hidden="true">${ICONS.cloud}</span>${esc(t('Sincronizado {quando}', { quando: ago }))}</span>` : ''}
         </div>`;
     }
 
@@ -496,10 +501,10 @@
       if (!rows.length) zone = 'cats';
 
       back.innerHTML = `
-        <div class="fkcs-shell" role="dialog" aria-modal="true" aria-label="Configurações">
-          <h1 class="fkcs-title">${sub && NAT() ? `Configurações · ${esc(NAT().PAGES[sub.id] || '')}` : 'Configurações'}</h1>
+        <div class="fkcs-shell" role="dialog" aria-modal="true" aria-label="${esc(t('Configurações'))}">
+          <h1 class="fkcs-title">${sub && NAT() ? `${esc(t('Configurações'))} · ${esc(NAT().PAGES[sub.id] || '')}` : esc(t('Configurações'))}</h1>
           <div class="fkcs-body">
-            <nav class="fkcs-cats" aria-label="Categorias">
+            <nav class="fkcs-cats" aria-label="${esc(t('Categorias'))}">
               ${CATS.map((c, i) => `
                 <button type="button" class="fkcs-cat${i === catIdx ? ' is-active' : ''}" data-cs-cat="${i}" aria-current="${i === catIdx ? 'true' : 'false'}">
                   <span class="fkcs-cat-ico" aria-hidden="true">${c.icon}</span>
@@ -543,7 +548,7 @@
     back = window.FORK_MODAL.open({
       id: 'fkConsoleSettings',
       className: 'fkcs-backdrop',
-      ariaLabel: 'Configurações',
+      ariaLabel: t('Configurações'),
       html: '<div class="fkcs-shell"></div>',
       onAction: handleAction,
       onClose: () => { back = null; }

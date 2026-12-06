@@ -2,6 +2,7 @@
 // lateral direito só para ver. Os dados vêm do main (main/fork/steam-friends.js) por IPC.
 (function (root) {
   'use strict';
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
 
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -13,7 +14,7 @@
     chev: SVG('<path d="m9 18 6-6-6-6"/>'),
     down: SVG('<path d="m6 9 6 6 6-6"/>')
   };
-  const STATUS_LABEL = { online: 'Online', ocupado: 'Ocupado', ausente: 'Ausente', offline: 'Offline' };
+  const STATUS_LABEL = { online: 'Online', ocupado: t('Ocupado'), ausente: t('Ausente'), offline: 'Offline' };
   const GRADS = 8;
 
   let state = { status: 'carregando', friends: [], online: 0, total: 0 };
@@ -51,7 +52,7 @@
       const btn = el.closest('[data-tool="friends"]');
       if (btn) {
         btn.classList.toggle('has-count', !!n);
-        btn.setAttribute('aria-label', n ? `Amigos, ${n} online` : 'Amigos');
+        btn.setAttribute('aria-label', n ? t('Amigos, {n} online', { n }) : t('Amigos'));
       }
     });
   }
@@ -75,7 +76,7 @@
   function statusHtml(f) {
     if (f.estado === 'jogando') {
       const game = f.jogo && f.jogo.nome ? ` · <span class="fkf-game">${esc(f.jogo.nome)}</span>` : '';
-      return `<span class="fkf-play">Jogando</span>${game}`;
+      return `<span class="fkf-play">${t('Jogando')}</span>${game}`;
     }
     const cls = f.estado === 'online' || f.estado === 'ocupado' ? 'fkf-on' : '';
     return `<span class="${cls}">${esc(STATUS_LABEL[f.estado] || 'Online')}</span>`;
@@ -85,7 +86,7 @@
     const cover = f.estado === 'jogando' && f.jogo && f.jogo.capa
       ? `<img class="fkf-cover" src="${esc(f.jogo.capa)}" alt="" loading="lazy" onerror="this.remove()">`
       : '';
-    const label = `${f.nome}, ${f.estado === 'jogando' ? `jogando ${(f.jogo && f.jogo.nome) || ''}` : (STATUS_LABEL[f.estado] || '')}`;
+    const label = `${f.nome}, ${f.estado === 'jogando' ? t('jogando {game}', { game: (f.jogo && f.jogo.nome) || '' }) : (STATUS_LABEL[f.estado] || '')}`;
     return `<div class="fkf-row fkf-${f.estado}" role="listitem" tabindex="-1" aria-label="${esc(label)}" data-fkf-row="${esc(f.steamid)}" data-fx data-fx-group="friends-list" data-fx-id="fr-${esc(f.steamid)}">
       ${avatarHtml(f)}
       <span class="fkf-tx"><span class="fkf-nm">${esc(f.nome)}</span><span class="fkf-st">${statusHtml(f)}</span></span>
@@ -100,17 +101,17 @@
 
   function bodyHtml() {
     if (state.status === 'sem-chave') {
-      return `<button type="button" class="fkf-keycard" data-fkf-key data-fx data-fx-default data-fx-group="friends-list" data-fx-id="fr-key" data-fx-hints="ok:Informar a chave">
-        <span class="fkf-keycard-ico">${ICON.key}</span><span class="fkf-keycard-tx">Falta a chave da Web API da Steam</span><span class="fkf-keycard-chev">${ICON.chev}</span>
+      return `<button type="button" class="fkf-keycard" data-fkf-key data-fx data-fx-default data-fx-group="friends-list" data-fx-id="fr-key" data-fx-hints="ok:${esc(t('Informar a chave'))}">
+        <span class="fkf-keycard-ico">${ICON.key}</span><span class="fkf-keycard-tx">${t('Falta a chave da Web API da Steam')}</span><span class="fkf-keycard-chev">${ICON.chev}</span>
       </button>`;
     }
     const all = state.friends || [];
     const playing = all.filter(f => f.estado === 'jogando');
     const online = all.filter(f => f.estado !== 'jogando' && f.estado !== 'offline');
     const offline = all.filter(f => f.estado === 'offline');
-    let html = groupHtml('Jogando', playing) + groupHtml('Online e ausente', online);
+    let html = groupHtml(t('Jogando'), playing) + groupHtml(t('Online e ausente'), online);
     if (offline.length) {
-      html += `<button type="button" class="fkf-fold ${showOffline ? 'open' : ''}" aria-expanded="${showOffline}" data-fkf-fold data-fx data-fx-group="friends-list" data-fx-id="fr-fold" data-fx-hints="ok:${showOffline ? 'Ocultar offline' : 'Mostrar offline'}">
+      html += `<button type="button" class="fkf-fold ${showOffline ? 'open' : ''}" aria-expanded="${showOffline}" data-fkf-fold data-fx data-fx-group="friends-list" data-fx-id="fr-fold" data-fx-hints="ok:${esc(showOffline ? t('Ocultar offline') : t('Mostrar offline'))}">
         <span class="fkf-fold-ico">${ICON.down}</span>Offline<span class="fkf-c">${offline.length}</span>
       </button>`;
       if (showOffline) html += `<div role="list" class="fkf-offline">${offline.map(rowHtml).join('')}</div>`;
@@ -119,7 +120,7 @@
   }
 
   function subtitle() {
-    if (state.status === 'ok') return `${Number(state.online) || 0} online na Steam`;
+    if (state.status === 'ok') return t('{n} online na Steam', { n: Number(state.online) || 0 });
     return 'Steam';
   }
 
@@ -131,15 +132,15 @@
     const scroll = body ? body.scrollTop : 0;
     layerEl.innerHTML = `
       <div class="fkf-backdrop" data-fkf-close></div>
-      <aside class="fkf-panel" role="dialog" aria-label="Amigos">
+      <aside class="fkf-panel" role="dialog" aria-label="${t('Amigos')}">
         <header class="fkf-head">
-          <h2>Amigos</h2>
+          <h2>${t('Amigos')}</h2>
           <p>${ICON.steam}<span>${esc(subtitle())}</span></p>
         </header>
         <div class="fkf-body">${bodyHtml()}</div>
       </aside>`;
     // Sem chave não há lista para rolar: o rodapé fica só com A e B.
-    layerEl.setAttribute('data-fx-hints', state.status === 'sem-chave' ? 'back:Fechar' : 'ud:Rolar;back:Fechar');
+    layerEl.setAttribute('data-fx-hints', state.status === 'sem-chave' ? 'back:' + t('Fechar') : 'ud:' + t('Rolar') + ';back:' + t('Fechar'));
     const nb = layerEl.querySelector('.fkf-body');
     if (nb) nb.scrollTop = scroll;
     layerEl.querySelector('[data-fkf-close]').addEventListener('click', close);
@@ -188,7 +189,7 @@
     if (!layerEl || !layerEl.isConnected) {
       layerEl = document.createElement('div');
       layerEl.className = 'fkf-layer';
-      layerEl.setAttribute('data-fx-hints', 'ud:Rolar;back:Fechar');
+      layerEl.setAttribute('data-fx-hints', 'ud:' + t('Rolar') + ';back:' + t('Fechar'));
       layerEl.setAttribute('data-fx-hints-order', 'ok,ud,back');
       shell.appendChild(layerEl);
     }

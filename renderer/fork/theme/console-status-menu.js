@@ -3,6 +3,7 @@
 // topo, separador, os 8 valores com ícone, o atual com check. É uma camada do focus-engine: A marca, B volta ao botão.
 // Usado pelo botão Status do perfil e pela linha Status do painel de opções (mesma peça, um só lugar).
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
   const S = () => root.FORK_GAME_STATUS;
   const app = () => root.boxshelf || {};
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,7 +25,7 @@
   }
   function item(value, labelTxt, icon, now, i) {
     const on = value === now;
-    return `<button type="button" role="menuitemradio" aria-checked="${on}" class="fksm-i${value ? '' : ' none'}" data-sm-v="${esc(value)}" data-fx data-fx-group="status-menu" data-fx-id="sm-${i}"${on ? ' data-fx-default' : ''} data-fx-hints="ok:Marcar status;back:Voltar">${icon}<span>${esc(labelTxt)}</span>${on ? `<span class="fksm-ck">${S().svg('check')}</span>` : ''}</button>`;
+    return `<button type="button" role="menuitemradio" aria-checked="${on}" class="fksm-i${value ? '' : ' none'}" data-sm-v="${esc(value)}" data-fx data-fx-group="status-menu" data-fx-id="sm-${i}"${on ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Marcar status')};back:${t('Voltar')}">${icon}<span>${esc(labelTxt)}</span>${on ? `<span class="fksm-ck">${S().svg('check')}</span>` : ''}</button>`;
   }
 
   // h: { anchor (elemento com position relative), game, ctx, engine, opener (foco de volta), onChange(value) }
@@ -34,9 +35,9 @@
     if (!styled) { const st = root.document.createElement('style'); st.textContent = CSS; root.document.head.appendChild(st); styled = true; }
     const now = statusOf(h.ctx, h.game.id);
     const el = root.document.createElement('div');
-    el.className = 'fksm'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Status do jogo');
-    el.setAttribute('data-fx-hints', 'ok:Marcar status;back:Voltar');
-    el.innerHTML = '<div class="fksm-h">Status do jogo</div>' + item('', S().NONE_LABEL, S().svg('list-checks'), now, 0) + '<div class="fksm-sep" role="separator"></div>'
+    el.className = 'fksm'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', t('Status do jogo'));
+    el.setAttribute('data-fx-hints', 'ok:' + t('Marcar status') + ';back:' + t('Voltar'));
+    el.innerHTML = '<div class="fksm-h">' + t('Status do jogo') + '</div>' + item('', S().NONE_LABEL, S().svg('list-checks'), now, 0) + '<div class="fksm-sep" role="separator"></div>'
       + S().LIST.map((s, i) => item(s.value, s.label, S().svg(s.icon), now, i + 1)).join('');
     el.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-sm-v]'); if (b) choose(b.getAttribute('data-sm-v')); });
     h.anchor.appendChild(el);

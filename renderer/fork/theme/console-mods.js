@@ -2,6 +2,9 @@
 // [FORK] Aba Mods do perfil do jogo no Tema Console (docs/MODS-PLAN.md).
 // Não registra keydown nem lê navigator.getGamepads: usa o focus-engine.
 (function (root) {
+  const t = (k, p) => { if (root.FORK_I18N) return root.FORK_I18N.t(k, p); if (k && typeof k === 'object') k = p && +p.n === 1 ? k.one : k.other; return p ? String(k).replace(/\{(\w+)\}/g, (m, x) => p[x] != null ? p[x] : m) : k; }; // [FORK] idioma: util/i18n.js
+  // Dica do rodapé: ação do OK + trocar de aba + fechar.
+  const fxH = (ok) => `ok:${ok};lbrb:${t('Trocar de aba')};back:${t('Fechar')}`;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
 
   function conflictSummary(mod) {
@@ -9,10 +12,10 @@
     if (!list.length) return '';
     const lost = list.filter(c => !c.isWinner);
     if (lost.length) {
-      const winner = lost[0].winnerName || 'outro mod';
-      return `${lost.length} arquivo(s) sobrescrito(s) por "${winner}"`;
+      const winner = lost[0].winnerName || t('outro mod');
+      return t({ one: '1 arquivo sobrescrito por "{winner}"', other: '{n} arquivos sobrescritos por "{winner}"' }, { n: lost.length, winner });
     }
-    return `Vence conflito em ${list.length} arquivo(s)`;
+    return t({ one: 'Vence conflito em 1 arquivo', other: 'Vence conflito em {n} arquivos' }, { n: list.length });
   }
 
   function renderTab(owner, helpers) {
@@ -20,7 +23,7 @@
     const g = owner.game;
     const api = forkApi();
     if (!api || !api.modsState) {
-      setPanel('mods', empty({ icon: 'mods', title: 'Mods indisponíveis', text: 'Recurso indisponível nesta versão do app.' }));
+      setPanel('mods', empty({ icon: 'mods', title: t('Mods indisponíveis'), text: t('Recurso indisponível nesta versão do app.') }));
       return;
     }
 
@@ -34,14 +37,14 @@
       const headerBar = `
         <div class="fkmd-head">
           <div class="fkmd-dir">
-            <span class="fkmd-dir-label">Pasta do jogo</span>
-            <span class="fkmd-dir-val">${esc(gameDir || 'Não detectada automaticamente')}</span>
+            <span class="fkmd-dir-label">${t('Pasta do jogo')}</span>
+            <span class="fkmd-dir-val">${esc(gameDir || t('Não detectada automaticamente'))}</span>
           </div>
           ${isOwner ? `<div class="fkmd-head-acts">
-            <button type="button" class="fkc-btn fkmd-btn-primary" data-md="add-zip" data-fx data-fx-group="game-panel" data-fx-id="md-add-zip"${!mods.length ? ' data-fx-default' : ''} data-fx-hints="ok:Adicionar .zip/.7z/.rar;lbrb:Trocar de aba;back:Fechar">Adicionar arquivo</button>
-            <button type="button" class="fkc-btn" data-md="add-dir" data-fx data-fx-group="game-panel" data-fx-id="md-add-dir" data-fx-hints="ok:Adicionar pasta de mod;lbrb:Trocar de aba;back:Fechar">Adicionar pasta</button>
-            <button type="button" class="fkc-btn" data-md="pick-dir" data-fx data-fx-group="game-panel" data-fx-id="md-pick-dir" data-fx-hints="ok:Escolher pasta do jogo;lbrb:Trocar de aba;back:Fechar">${gameDir ? 'Trocar pasta' : 'Escolher pasta'}</button>
-          </div>` : `<p class="fkmd-readonly">Gerenciamento de mods disponível apenas na conta principal.</p>`}
+            <button type="button" class="fkc-btn fkmd-btn-primary" data-md="add-zip" data-fx data-fx-group="game-panel" data-fx-id="md-add-zip"${!mods.length ? ' data-fx-default' : ''} data-fx-hints="${esc(fxH(t('Adicionar .zip/.7z/.rar')))}">${t('Adicionar arquivo')}</button>
+            <button type="button" class="fkc-btn" data-md="add-dir" data-fx data-fx-group="game-panel" data-fx-id="md-add-dir" data-fx-hints="${esc(fxH(t('Adicionar pasta de mod')))}">${t('Adicionar pasta')}</button>
+            <button type="button" class="fkc-btn" data-md="pick-dir" data-fx data-fx-group="game-panel" data-fx-id="md-pick-dir" data-fx-hints="${esc(fxH(t('Escolher pasta do jogo')))}">${gameDir ? t('Trocar pasta') : t('Escolher pasta')}</button>
+          </div>` : `<p class="fkmd-readonly">${t('Gerenciamento de mods disponível apenas na conta principal.')}</p>`}
         </div>
         ${feedback ? `<p class="fkmd-feedback" role="status">${esc(feedback)}</p>` : ''}`;
 
@@ -49,10 +52,10 @@
       if (!mods.length) {
         bodyHtml = empty({
           icon: 'mods',
-          title: 'Nenhum mod adicionado',
+          title: t('Nenhum mod adicionado'),
           text: isOwner
-            ? 'Adicione um pacote (.zip, .7z, .rar) ou pasta de mod para ativar ou desativar quando quiser.'
-            : 'Nenhum mod configurado para este jogo.',
+            ? t('Adicione um pacote (.zip, .7z, .rar) ou pasta de mod para ativar ou desativar quando quiser.')
+            : t('Nenhum mod configurado para este jogo.'),
           compact: true
         });
       } else {
@@ -64,20 +67,20 @@
               <div class="fkmd-title-row">
                 <span class="fkmd-order">#${idx + 1}</span>
                 <span class="fkmd-name">${esc(m.name)}</span>
-                <span class="fkmd-badge ${m.enabled ? 'is-on' : ''}">${m.enabled ? 'Ativo' : 'Inativo'}</span>
+                <span class="fkmd-badge ${m.enabled ? 'is-on' : ''}">${m.enabled ? t('Ativo') : t('Inativo')}</span>
                 ${conf ? `<span class="fkmd-badge is-warn">${esc(conf)}</span>` : ''}
               </div>
-              <span class="fkmd-meta">${m.fileCount} ${m.fileCount === 1 ? 'arquivo' : 'arquivos'}</span>
+              <span class="fkmd-meta">${t({ one: '1 arquivo', other: '{n} arquivos' }, { n: m.fileCount })}</span>
             </div>
             ${isOwner ? `<div class="fkmd-row-acts">
-              <button type="button" class="fkc-btn${m.enabled ? '' : ' fkmd-btn-primary'}" data-md="toggle" data-mid="${esc(m.id)}" data-fx data-fx-group="game-panel" data-fx-id="md-tog-${esc(m.id)}"${idx === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${m.enabled ? 'Desativar' : 'Ativar'};lbrb:Trocar de aba;back:Fechar">${m.enabled ? 'Desativar' : 'Ativar'}</button>
-              <button type="button" class="fkc-btn" data-md="up" data-mid="${esc(m.id)}"${idx === 0 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-up-${esc(m.id)}" data-fx-hints="ok:Subir prioridade;lbrb:Trocar de aba;back:Fechar">Subir</button>
-              <button type="button" class="fkc-btn" data-md="down" data-mid="${esc(m.id)}"${idx === mods.length - 1 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-dn-${esc(m.id)}" data-fx-hints="ok:Descer prioridade;lbrb:Trocar de aba;back:Fechar">Descer</button>
-              <button type="button" class="fkc-btn fkmd-btn-danger" data-md="remove" data-mid="${esc(m.id)}" data-fx data-fx-group="game-panel" data-fx-id="md-rm-${esc(m.id)}" data-fx-hints="ok:${confirming ? 'Confirmar remoção' : 'Remover mod'};lbrb:Trocar de aba;back:Fechar">${confirming ? 'Confirmar?' : 'Remover'}</button>
+              <button type="button" class="fkc-btn${m.enabled ? '' : ' fkmd-btn-primary'}" data-md="toggle" data-mid="${esc(m.id)}" data-fx data-fx-group="game-panel" data-fx-id="md-tog-${esc(m.id)}"${idx === 0 ? ' data-fx-default' : ''} data-fx-hints="${esc(fxH(m.enabled ? t('Desativar') : t('Ativar')))}">${m.enabled ? t('Desativar') : t('Ativar')}</button>
+              <button type="button" class="fkc-btn" data-md="up" data-mid="${esc(m.id)}"${idx === 0 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-up-${esc(m.id)}" data-fx-hints="${esc(fxH(t('Subir prioridade')))}">${t('Subir')}</button>
+              <button type="button" class="fkc-btn" data-md="down" data-mid="${esc(m.id)}"${idx === mods.length - 1 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-dn-${esc(m.id)}" data-fx-hints="${esc(fxH(t('Descer prioridade')))}">${t('Descer')}</button>
+              <button type="button" class="fkc-btn fkmd-btn-danger" data-md="remove" data-mid="${esc(m.id)}" data-fx data-fx-group="game-panel" data-fx-id="md-rm-${esc(m.id)}" data-fx-hints="${esc(fxH(confirming ? t('Confirmar remoção') : t('Remover mod')))}">${confirming ? t('Confirmar?') : t('Remover')}</button>
             </div>` : ''}
           </li>`;
         }).join('');
-        bodyHtml = `<ul class="fkmd-list" aria-label="Mods do jogo">${rows}</ul>`;
+        bodyHtml = `<ul class="fkmd-list" aria-label="${t('Mods do jogo')}">${rows}</ul>`;
       }
 
       setPanel('mods', `<div class="fkmd-wrap">${headerBar}${bodyHtml}</div>`);
@@ -94,7 +97,7 @@
             paint(nextState, nextFocusId);
           }
         } catch (err) {
-          owner.modsFeedback = err && err.message ? err.message : 'Operação falhou.';
+          owner.modsFeedback = err && err.message ? err.message : t('Operação falhou.');
           paint(state, nextFocusId);
         }
       };
@@ -112,7 +115,7 @@
           if (act === 'remove') {
             if (owner.modConfirmRemoveId !== mid) {
               owner.modConfirmRemoveId = mid;
-              owner.modsFeedback = 'Clique em "Confirmar?" novamente para remover o mod do staging.';
+              owner.modsFeedback = t('Clique em "{btn}" novamente para remover o mod do staging.', { btn: t('Confirmar?') });
               paint(state, fxId);
               return;
             }
@@ -134,7 +137,7 @@
         isOwner: false,
         gameDir: '',
         mods: [],
-        error: err && err.message ? err.message : 'Erro ao carregar mods.'
+        error: err && err.message ? err.message : t('Erro ao carregar mods.')
       })));
     }
     owner.cache.get('mods').then(s => paint(s));

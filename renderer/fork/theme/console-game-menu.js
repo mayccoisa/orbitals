@@ -7,6 +7,7 @@
 // Medidas: docs/CONSOLE-ESCALA-TIPOGRAFIA.md, unidade min(largura/1920, altura/1080) com piso, só neste painel.
 (function (root) {
   const app = () => root.boxshelf || {};
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // Ações que valem para o jogo (pura, testada): capa e nome só para jogos de PC (Jogos Locais, PC, Custom, Recomp),
@@ -93,8 +94,8 @@
 
   const btn = (attrs, label, hints, cls) => `<button type="button" class="fkc-btn fkgm-row${cls ? ' ' + cls : ''}" ${attrs} data-fx data-fx-group="game-menu" data-fx-hints="${esc(hints)}">${label}</button>`;
   // linha do painel: ícone, título, linha de apoio e, quando houver, o valor à direita
-  const row = (act, ico, title, sub, end, extra) => `<button type="button" class="fkgm-oi" data-gm-act="${act}" data-fx data-fx-group="game-menu" data-fx-id="gm-${act}"${extra || ''} data-fx-hints="ok:Abrir;back:Fechar"><span class="fkgm-ib">${icon(ico)}</span><span class="fkgm-tx"><span class="fkgm-t">${esc(title)}</span><span class="fkgm-s">${esc(sub)}</span></span>${end || ''}</button>`;
-  const foot = pairs => `<footer class="fkgm-foot" aria-hidden="true">${pairs.map(([b, t]) => `<span class="fkgm-h">${glyph(b)}${esc(t)}</span>`).join('')}</footer>`;
+  const row = (act, ico, title, sub, end, extra) => `<button type="button" class="fkgm-oi" data-gm-act="${act}" data-fx data-fx-group="game-menu" data-fx-id="gm-${act}"${extra || ''} data-fx-hints="ok:${t('Abrir')};back:${t('Fechar')}"><span class="fkgm-ib">${icon(ico)}</span><span class="fkgm-tx"><span class="fkgm-t">${esc(title)}</span><span class="fkgm-s">${esc(sub)}</span></span>${end || ''}</button>`;
+  const foot = pairs => `<footer class="fkgm-foot" aria-hidden="true">${pairs.map(([b, lb]) => `<span class="fkgm-h">${glyph(b)}${esc(lb)}</span>`).join('')}</footer>`;
   const msg = () => '<p class="fkgm-msg" data-gm-msg role="status" hidden></p>';
 
   function has() {
@@ -118,42 +119,42 @@
     const acts = actionsFor(h.game, has());
     const rows = [];
     if (acts.includes('status') && root.FORK_CONSOLE_STATUS_MENU) {
-      rows.push('<p class="fkgm-sec">Status</p>');
-      rows.push(`<span class="fkgm-anchor" data-gm-anchor>${row('status', 'list-checks', 'Status do jogo', 'Como está a sua relação com este jogo', statusEnd(h), ' aria-haspopup="menu"')}</span>`);
+      rows.push(`<p class="fkgm-sec">${t('Status')}</p>`);
+      rows.push(`<span class="fkgm-anchor" data-gm-anchor>${row('status', 'list-checks', t('Status do jogo'), t('Como está a sua relação com este jogo'), statusEnd(h), ' aria-haspopup="menu"')}</span>`);
     }
-    if (acts.some(a => a !== 'status')) rows.push('<p class="fkgm-sec">Personalizar</p>');
-    if (acts.includes('rename')) rows.push(row('rename', 'pencil-line', 'Renomear jogo', 'Trocar o nome que aparece na biblioteca'));
-    const coverSub = acts.includes('cover-search') && acts.includes('cover-own') ? 'Buscar na internet ou escolher um arquivo' : (acts.includes('cover-search') ? 'Buscar na internet' : 'Escolher um arquivo');
-    if (acts.includes('cover-search') || acts.includes('cover-own')) rows.push(row('cover', 'book-image', 'Capa', coverSub));
-    if (acts.includes('icon-search')) rows.push(row('icon-search', 'app-window', 'Ícone', 'Imagem pequena usada nas listas'));
-    if (acts.includes('hero-search')) rows.push(row('hero-search', 'wallpaper', 'Imagem de fundo', 'A arte que fica atrás desta tela'));
-    if (!rows.length) rows.push('<p class="fkgm-sec">Este jogo não tem opções aqui.</p>');
-    return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', 'Abrir'], ['back', 'Fechar']])}`;
+    if (acts.some(a => a !== 'status')) rows.push(`<p class="fkgm-sec">${t('Personalizar')}</p>`);
+    if (acts.includes('rename')) rows.push(row('rename', 'pencil-line', t('Renomear jogo'), t('Trocar o nome que aparece na biblioteca')));
+    const coverSub = acts.includes('cover-search') && acts.includes('cover-own') ? t('Buscar na internet ou escolher um arquivo') : (acts.includes('cover-search') ? t('Buscar na internet') : t('Escolher um arquivo'));
+    if (acts.includes('cover-search') || acts.includes('cover-own')) rows.push(row('cover', 'book-image', t('Capa'), coverSub));
+    if (acts.includes('icon-search')) rows.push(row('icon-search', 'app-window', t('Ícone'), t('Imagem pequena usada nas listas')));
+    if (acts.includes('hero-search')) rows.push(row('hero-search', 'wallpaper', t('Imagem de fundo'), t('A arte que fica atrás desta tela')));
+    if (!rows.length) rows.push(`<p class="fkgm-sec">${t('Este jogo não tem opções aqui.')}</p>`);
+    return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', t('Abrir')], ['back', t('Fechar')]])}`;
   }
 
   // Capa: as duas escolhas que antes eram Buscar capa e Trocar capa
   function coverMenuHtml(h) {
     const acts = actionsFor(h.game, has());
-    const rows = ['<p class="fkgm-sec">Capa</p>'];
-    if (acts.includes('cover-search')) rows.push(row('cover-search', 'search', 'Buscar na internet', 'Ver capas encontradas para este jogo'));
-    if (acts.includes('cover-own')) rows.push(row('cover-own', 'folder-open', 'Escolher um arquivo', 'Usar uma imagem JPG, PNG ou WebP do computador'));
-    return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', 'Abrir'], ['back', 'Voltar']])}`;
+    const rows = [`<p class="fkgm-sec">${t('Capa')}</p>`];
+    if (acts.includes('cover-search')) rows.push(row('cover-search', 'search', t('Buscar na internet'), t('Ver capas encontradas para este jogo')));
+    if (acts.includes('cover-own')) rows.push(row('cover-own', 'folder-open', t('Escolher um arquivo'), t('Usar uma imagem JPG, PNG ou WebP do computador')));
+    return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', t('Abrir')], ['back', t('Voltar')]])}`;
   }
 
   // Renomear: teclado na tela em tela cheia (console-osk.js), com a sugestão do nome limpo do arquivo
   function renameHtml(h) {
     const osk = root.FORK_CONSOLE_OSK;
     const plat = h.plat ? h.plat + ' · ' : '';
-    return `<div class="fkgm-view">${osk.html({ idp: 'gm-k', title: 'Renomear jogo', sub: plat + 'o nome muda só no Orbitals, o arquivo continua igual', label: 'Nome do jogo', action: 'Salvar nome' })}${msg()}</div>${foot(osk.FOOT('Salvar'))}`;
+    return `<div class="fkgm-view">${osk.html({ idp: 'gm-k', title: t('Renomear jogo'), sub: plat + t('o nome muda só no Orbitals, o arquivo continua igual'), label: t('Nome do jogo'), action: t('Salvar nome') })}${msg()}</div>${foot(osk.FOOT(t('Salvar')))}`;
   }
   function renameSuggestion(g) {
-    const t = root.FORK_GAME_TITLE;
-    return t ? t.cleanTitle(g.fileTitle || g.title) : '';
+    const gt = root.FORK_GAME_TITLE;
+    return gt ? gt.cleanTitle(g.fileTitle || g.title) : '';
   }
 
   function coversHtml(h, list) {
-    const items = list.map((o, i) => `<button type="button" class="fkgm-cover" data-gm-cover="${esc(o.key)}" data-fx data-fx-group="game-menu" data-fx-id="gm-c-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Usar esta capa;back:Voltar" aria-label="${esc(o.label || 'Capa')}"><img src="${esc(o.thumb)}" alt="" loading="lazy" decoding="async"><span>${esc(o.label || '')}</span></button>`).join('');
-    return `<div class="fkgm-view"><header class="fkgm-head"><h2 class="fkgm-title">Escolher capa</h2><p class="fkgm-sub">${list.length} ${list.length === 1 ? 'opção encontrada' : 'opções encontradas'} para ${esc(h.game.title)}</p></header>
+    const items = list.map((o, i) => `<button type="button" class="fkgm-cover" data-gm-cover="${esc(o.key)}" data-fx data-fx-group="game-menu" data-fx-id="gm-c-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Usar esta capa')};back:${t('Voltar')}" aria-label="${esc(o.label || t('Capa'))}"><img src="${esc(o.thumb)}" alt="" loading="lazy" decoding="async"><span>${esc(o.label || '')}</span></button>`).join('');
+    return `<div class="fkgm-view"><header class="fkgm-head"><h2 class="fkgm-title">${t('Escolher capa')}</h2><p class="fkgm-sub">${t({ one: '1 opção encontrada para {jogo}', other: '{n} opções encontradas para {jogo}' }, { n: list.length, jogo: esc(h.game.title) })}</p></header>
       <div class="fkgm-covers">${items}</div>${msg()}</div>`;
   }
 
@@ -207,25 +208,25 @@
       if (h.onRenamed) h.onRenamed(h.game.title);
       refreshLibrary();
       showMain('gm-rename');
-      say('Nome salvo.');
+      say(t('Nome salvo.'));
     } catch (e) {
       console.warn('[fork:console-game-menu] renomear:', e && e.message);
-      say('Não foi possível renomear. Tente de novo.');
+      say(t('Não foi possível renomear. Tente de novo.'));
     }
   }
 
   async function searchCovers() {
     const h = m.h;
-    say('Buscando capas online…');
+    say(t('Buscando capas online…'));
     try {
       const r = await app().pcCoverOptions(h.game.id);
       if (!m) return;
       const list = (r && Array.isArray(r.list) ? r.list : []).filter(o => o && o.key && o.key !== 'current' && /^(bsfile|https):/i.test(String(o.thumb || ''))).slice(0, 24);
-      if (!list.length) { say('Nenhuma capa encontrada online. Escolha um arquivo.'); return; }
+      if (!list.length) { say(t('Nenhuma capa encontrada online. Escolha um arquivo.')); return; }
       show('covers', coversHtml(h, list));
     } catch (e) {
       console.warn('[fork:console-game-menu] buscar capa:', e && e.message);
-      say('A busca de capa falhou. Confira a internet e tente de novo.');
+      say(t('A busca de capa falhou. Confira a internet e tente de novo.'));
     }
   }
 
@@ -235,10 +236,10 @@
       await app().pcCoverUse(h.game.id, key);
       refreshLibrary();
       showMain('gm-cover');
-      say('Capa trocada.');
+      say(t('Capa trocada.'));
     } catch (e) {
       console.warn('[fork:console-game-menu] usar capa:', e && e.message);
-      say('Não foi possível usar esta capa. Escolha outra.');
+      say(t('Não foi possível usar esta capa. Escolha outra.'));
     }
   }
 
@@ -248,10 +249,10 @@
       const r = await app().pcCoverOwn(h.game.id);
       if (!m || !r || r.canceled) return;
       refreshLibrary();
-      say(r.ok ? 'Capa trocada.' : 'A imagem não foi aceita. Use JPG, PNG ou WebP.');
+      say(r.ok ? t('Capa trocada.') : t('A imagem não foi aceita. Use JPG, PNG ou WebP.'));
     } catch (e) {
       console.warn('[fork:console-game-menu] imagem própria:', e && e.message);
-      say('Não foi possível usar esta imagem.');
+      say(t('Não foi possível usar esta imagem.'));
     }
   }
 
@@ -263,7 +264,7 @@
   function openCoverPicker(game, kind) {
     // o picker desenha dentro do painel (view 'picker'); B volta às opções; setAction recebe X e Y
     if (coverPicker) {
-      const r = coverPicker(game, kind, { done: (text) => { refreshLibrary(); say(text || 'Capa trocada.'); }, say,
+      const r = coverPicker(game, kind, { done: (text) => { refreshLibrary(); say(text || t('Capa trocada.')); }, say,
         show: (html, pairs) => show('picker', `<div class="fkgm-view">${html}</div>${pairs ? foot(pairs) : ''}`), foot, panel: () => m && m.el.querySelector('.fkgm-panel'), engine: m && m.h.engine,
         setAction: fn => { if (m) m.pickerAction = typeof fn === 'function' ? fn : null; }, back: () => m && showMain() });
       if (r !== false) return r;
@@ -323,8 +324,8 @@
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-labelledby', 'fkgm-name');
-    el.setAttribute('data-fx-hints', 'back:Fechar');
-    el.innerHTML = '<div class="fkgm-backdrop" data-gm-close></div><aside class="fkgm-panel" aria-label="Opções do jogo"></aside>';
+    el.setAttribute('data-fx-hints', 'back:' + t('Fechar'));
+    el.innerHTML = '<div class="fkgm-backdrop" data-gm-close></div><aside class="fkgm-panel" aria-label="' + t('Opções do jogo') + '"></aside>';
     m = { el, h, opener: h.engine.focused(), view: 'main' };
     el.querySelector('[data-gm-close]').addEventListener('click', () => close());
     h.mountEl.appendChild(el);
@@ -346,7 +347,7 @@
   }
 
   // o botão Opções do cabeçalho do perfil (console-game.js só o posiciona)
-  const buttonHtml = (ic = (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS.tag) || '') => `<button type="button" class="fkc-btn" data-gmenu aria-label="Opções do jogo" aria-haspopup="dialog" data-fx data-fx-group="game-actions" data-fx-id="game-menu-hdr" data-fx-hints="ok:Opções do jogo;lbrb:Trocar de aba;back:Fechar">${ic || ''}<span>Opções</span></button>`;
+  const buttonHtml = (ic = (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS.tag) || '') => `<button type="button" class="fkc-btn" data-gmenu aria-label="${t('Opções do jogo')}" aria-haspopup="dialog" data-fx data-fx-group="game-actions" data-fx-id="game-menu-hdr" data-fx-hints="ok:${t('Opções do jogo')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${ic || ''}<span>${t('Opções')}</span></button>`;
   // ligações do perfil do jogo (console-game.js), aqui para o perfil ficar dentro do orçamento de tamanho:
   // openFor abre o painel sobre o perfil aberto (st = { game, ctx, engine, el, shelf }), mantém o título em dia ao
   // renomear e o botão Status do topo em dia ao trocar o status; profileClosed redesenha a grade por baixo quando o
@@ -355,11 +356,11 @@
     if (!st || !st.game || !st.game.id) return false;
     const sh = st.shelf;
     return open({ game: st.game, ctx: st.ctx, engine: st.engine, mountEl: st.el, plat: (sh && (sh.name || sh.title || sh.id)) || '',
-      onRenamed: t => { const h = st.el.querySelector('#fkg-title'); if (h) h.textContent = t; },
+      onRenamed: nt => { const h = st.el.querySelector('#fkg-title'); if (h) h.textContent = nt; },
       onStatus: v => {
         const b = st.el.querySelector('[data-gstatus]');
         const sm = root.FORK_CONSOLE_STATUS_MENU, S = root.FORK_GAME_STATUS;
-        if (b && sm && S) { b.innerHTML = sm.buttonInner(v); b.setAttribute('aria-label', 'Status do jogo: ' + S.label(v)); }
+        if (b && sm && S) { b.innerHTML = sm.buttonInner(v); b.setAttribute('aria-label', t('Status do jogo: {status}', { status: S.label(v) })); }
       } });
   }
   function profileClosed() { if (root.FORK_CONSOLE && root.FORK_CONSOLE.refreshIfDirty) root.FORK_CONSOLE.refreshIfDirty(); }

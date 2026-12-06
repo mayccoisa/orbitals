@@ -6,25 +6,29 @@
   const PAN_STEP = 140;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const appApi = () => root.boxshelf || {};
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  // Dicas do rodapé: aba do perfil (OK + trocar de aba + fechar) e leitor.
+  const fxH = (ok) => `ok:${ok};lbrb:${t('Trocar de aba')};back:${t('Fechar')}`;
+  const rdH = (ok) => `${ok ? 'ok:' + ok + ';' : ''}lbrb:${t('Virar página')};x:${t('Página dupla')};y:${t('Zoom')};back:${t('Fechar')}`;
 
   // ---- Partes puras (testadas em tests/fork/game-manuals.test.js) ----
   function clampPage(idx, total) {
-    const t = Math.max(0, Math.floor(Number(total) || 0));
-    if (!t) return 0;
+    const tot = Math.max(0, Math.floor(Number(total) || 0));
+    if (!tot) return 0;
     const n = Math.floor(Number(idx) || 0);
-    return Math.max(0, Math.min(t - 1, n));
+    return Math.max(0, Math.min(tot - 1, n));
   }
 
   function stepPage(idx, dir, total, spread) {
-    const t = Math.max(0, Math.floor(Number(total) || 0));
-    if (!t) return 0;
-    const cur = clampPage(idx, t);
+    const tot = Math.max(0, Math.floor(Number(total) || 0));
+    if (!tot) return 0;
+    const cur = clampPage(idx, tot);
     const d = Number(dir) || 0;
     if (!d) return cur;
-    if (!spread) return clampPage(cur + (d > 0 ? 1 : -1), t);
+    if (!spread) return clampPage(cur + (d > 0 ? 1 : -1), tot);
     if (d > 0) {
       const next = cur === 0 ? 1 : cur + 2;
-      return next < t ? next : cur;
+      return next < tot ? next : cur;
     }
     if (cur <= 1) return 0;
     let prev = Math.max(0, cur - 2);
@@ -39,7 +43,7 @@
         kind: 'pdf',
         pdfUrl: customManual.pdfUrl,
         pageCount: Math.max(0, Number(customManual.pageCount) || 0),
-        sourceLabel: 'PDF importado',
+        sourceLabel: t('PDF importado'),
         sourceName: String(customManual.sourceName || ''),
         isCustom: true
       };
@@ -49,7 +53,7 @@
         kind: 'images',
         pages: customManual.pages.slice(),
         pageCount: customManual.pages.length,
-        sourceLabel: 'Imagens importadas',
+        sourceLabel: t('Imagens importadas'),
         sourceName: String(customManual.sourceName || ''),
         isCustom: true
       };
@@ -59,7 +63,7 @@
         kind: 'images',
         pages: up.slice(),
         pageCount: up.length,
-        sourceLabel: 'Manual da biblioteca',
+        sourceLabel: t('Manual da biblioteca'),
         sourceName: '',
         isCustom: false
       };
@@ -71,7 +75,7 @@
   let pdfJsPromise = null;
   function loadPdfJs() {
     if (root.pdfjsLib) return Promise.resolve(root.pdfjsLib);
-    if (!root.document) return Promise.reject(new Error('Documento indisponível.'));
+    if (!root.document) return Promise.reject(new Error(t('Documento indisponível.')));
     if (!pdfJsPromise) {
       pdfJsPromise = new Promise((resolve, reject) => {
         const sc = root.document.createElement('script');
@@ -82,12 +86,12 @@
             resolve(root.pdfjsLib);
           } else {
             pdfJsPromise = null;
-            reject(new Error('Suporte a PDF não carregou.'));
+            reject(new Error(t('Suporte a PDF não carregou.')));
           }
         };
         sc.onerror = () => {
           pdfJsPromise = null;
-          reject(new Error('Não foi possível carregar o leitor de PDF.'));
+          reject(new Error(t('Não foi possível carregar o leitor de PDF.')));
         };
         root.document.head.appendChild(sc);
       });
@@ -139,7 +143,7 @@
     persistProgress(true);
     reader = null;
     if (cur.renderTasks) {
-      for (const t of cur.renderTasks) { try { t.cancel(); } catch {} }
+      for (const tk of cur.renderTasks) { try { tk.cancel(); } catch {} }
     }
     if (cur.pdfDoc && cur.ownsPdfDoc) {
       try { cur.pdfDoc.destroy(); } catch {}
@@ -184,10 +188,10 @@
     const spread = cur.spread && idx > 0 && idx + 1 < total;
     const rightIdx = spread ? idx + 1 : -1;
     const pageText = idx === 0
-      ? `Capa · ${total} pág.`
+      ? t('Capa · {total} pág.', { total })
       : rightIdx >= 0
-        ? `Páginas ${idx + 1}–${rightIdx + 1} de ${total}`
-        : `Página ${idx + 1} de ${total}`;
+        ? t('Páginas {a}–{b} de {total}', { a: idx + 1, b: rightIdx + 1, total })
+        : t('Página {n} de {total}', { n: idx + 1, total });
 
     const prevDisabled = idx <= 0 ? ' disabled' : '';
     const nextDisabled = (rightIdx >= 0 ? rightIdx + 1 : idx + 1) >= total ? ' disabled' : '';
@@ -195,22 +199,22 @@
 
     const bookHtml = cur.source.kind === 'pdf'
       ? `<canvas class="fkm-page-canvas" data-mr-canvas="${idx + 1}"></canvas>${rightIdx >= 0 ? `<canvas class="fkm-page-canvas" data-mr-canvas="${rightIdx + 1}"></canvas>` : ''}`
-      : `<img class="fkm-page-img" src="${esc(cur.source.pages[idx])}" alt="Página ${idx + 1}" decoding="async">${rightIdx >= 0 ? `<img class="fkm-page-img" src="${esc(cur.source.pages[rightIdx])}" alt="Página ${rightIdx + 2}" decoding="async">` : ''}`;
+      : `<img class="fkm-page-img" src="${esc(cur.source.pages[idx])}" alt="${t('Página {n}', { n: idx + 1 })}" decoding="async">${rightIdx >= 0 ? `<img class="fkm-page-img" src="${esc(cur.source.pages[rightIdx])}" alt="${t('Página {n}', { n: rightIdx + 2 })}" decoding="async">` : ''}`;
 
     cur.el.innerHTML = `
       <div class="fkm-reader-backdrop" data-mr="close"></div>
       <div class="fkm-reader-shell">
         <header class="fkm-reader-head">
           <div class="fkm-reader-titles">
-            <span class="fkm-reader-kicker">Manual do jogo</span>
+            <span class="fkm-reader-kicker">${t('Manual do jogo')}</span>
             <h2 class="fkm-reader-title">${esc(cur.title)} <span class="fkm-reader-count">· ${esc(pageText)}</span></h2>
           </div>
           <div class="fkm-reader-ctrls">
-            <button type="button" class="fkc-btn" data-mr="prev"${prevDisabled} data-fx data-fx-group="mr-acts" data-fx-id="mr-prev" data-fx-hints="ok:Página anterior;lbrb:Virar página;x:Página dupla;y:Zoom;back:Fechar">Anterior</button>
-            <button type="button" class="fkc-btn" data-mr="next"${nextDisabled} data-fx data-fx-group="mr-acts" data-fx-id="mr-next" data-fx-hints="ok:Próxima página;lbrb:Virar página;x:Página dupla;y:Zoom;back:Fechar">Próxima</button>
-            <button type="button" class="fkc-btn" data-mr="spread" data-fx data-fx-group="mr-acts" data-fx-id="mr-spread" data-fx-hints="ok:Alternar modo;x:Página dupla;y:Zoom;back:Fechar">${cur.spread ? '1 página (X)' : 'Página dupla (X)'}</button>
-            <button type="button" class="fkc-btn" data-mr="zoom" data-fx data-fx-group="mr-acts" data-fx-id="mr-zoom" data-fx-hints="ok:Alternar zoom;y:Zoom;back:Fechar">${cur.zoomed ? 'Ajustar (Y)' : 'Ampliar (Y)'}</button>
-            <button type="button" class="fkc-btn fkm-close-btn" data-mr="close" data-fx data-fx-default data-fx-group="mr-acts" data-fx-id="mr-close" data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+            <button type="button" class="fkc-btn" data-mr="prev"${prevDisabled} data-fx data-fx-group="mr-acts" data-fx-id="mr-prev" data-fx-hints="${esc(rdH(t('Página anterior')))}">${t('Anterior')}</button>
+            <button type="button" class="fkc-btn" data-mr="next"${nextDisabled} data-fx data-fx-group="mr-acts" data-fx-id="mr-next" data-fx-hints="${esc(rdH(t('Próxima página')))}">${t('Próxima')}</button>
+            <button type="button" class="fkc-btn" data-mr="spread" data-fx data-fx-group="mr-acts" data-fx-id="mr-spread" data-fx-hints="${esc(`ok:${t('Alternar modo')};x:${t('Página dupla')};y:${t('Zoom')};back:${t('Fechar')}`)}">${cur.spread ? t('1 página (X)') : t('Página dupla (X)')}</button>
+            <button type="button" class="fkc-btn" data-mr="zoom" data-fx data-fx-group="mr-acts" data-fx-id="mr-zoom" data-fx-hints="${esc(`ok:${t('Alternar zoom')};y:${t('Zoom')};back:${t('Fechar')}`)}">${cur.zoomed ? t('Ajustar (Y)') : t('Ampliar (Y)')}</button>
+            <button type="button" class="fkc-btn fkm-close-btn" data-mr="close" data-fx data-fx-default data-fx-group="mr-acts" data-fx-id="mr-close" data-fx-hints="${esc(`ok:${t('Fechar')};back:${t('Fechar')}`)}">${t('Fechar')}</button>
           </div>
         </header>
         <div class="fkm-stage${cur.zoomed ? ' is-zoomed' : ''}">
@@ -229,7 +233,7 @@
     if (zoomBtn) zoomBtn.addEventListener('click', () => toggleZoom());
 
     if (cur.renderTasks) {
-      for (const t of cur.renderTasks) { try { t.cancel(); } catch {} }
+      for (const tk of cur.renderTasks) { try { tk.cancel(); } catch {} }
     }
     cur.renderTasks = [];
     if (cur.source.kind === 'pdf' && cur.pdfDoc) {
@@ -308,8 +312,8 @@
     el.className = 'fkm-reader';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', `Manual · ${owner.game.title}`);
-    el.setAttribute('data-fx-hints', 'lbrb:Virar página;x:Página dupla;y:Zoom;back:Fechar');
+    el.setAttribute('aria-label', t('Manual · {game}', { game: owner.game.title }));
+    el.setAttribute('data-fx-hints', rdH(''));
     const spreadDefault = total > 2 && ((root.innerWidth || 1280) >= 1100);
     reader = {
       owner,
@@ -379,8 +383,8 @@
     el.className = 'fkm-search';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', `Buscar manual · ${owner.game.title}`);
-    el.setAttribute('data-fx-hints', 'ok:Baixar manual;back:Fechar');
+    el.setAttribute('aria-label', t('Buscar manual · {game}', { game: owner.game.title }));
+    el.setAttribute('data-fx-hints', 'ok:' + t('Baixar manual') + ';back:' + t('Fechar'));
 
     const modal = {
       owner,
@@ -391,7 +395,7 @@
       list: [],
       searching: true,
       applying: false,
-      statusText: 'Buscando manuais disponíveis…',
+      statusText: t('Buscando manuais disponíveis…'),
       errorText: '',
       offCand: null,
       offJob: null
@@ -401,31 +405,31 @@
     function drawSearch() {
       if (searchModal !== modal) return;
       const rows = modal.list.map((c, i) => {
-        const meta = [c.source === 'archive' ? 'Internet Archive' : c.source === 'gamesdatabase' ? 'GamesDatabase' : c.source === 'collection' ? 'Acervo' : c.source, c.langName, c.regionName, c.pages ? `${c.pages} pág.` : '', c.qualityText].filter(Boolean).join(' · ');
-        return `<button type="button" class="fkm-cand" data-mcand="${i}"${modal.applying ? ' disabled' : ''} data-fx data-fx-group="ms-list" data-fx-id="mc-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Usar este manual;back:Fechar">
+        const meta = [c.source === 'archive' ? 'Internet Archive' : c.source === 'gamesdatabase' ? 'GamesDatabase' : c.source === 'collection' ? t('Acervo') : c.source, c.langName, c.regionName, c.pages ? t('{n} pág.', { n: c.pages }) : '', c.qualityText].filter(Boolean).join(' · ');
+        return `<button type="button" class="fkm-cand" data-mcand="${i}"${modal.applying ? ' disabled' : ''} data-fx data-fx-group="ms-list" data-fx-id="mc-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="${esc('ok:' + t('Usar este manual') + ';back:' + t('Fechar'))}">
           ${c.thumb ? `<img class="fkm-cand-thumb" src="${esc(c.thumb)}" alt="" loading="lazy">` : `<span class="fkm-cand-ph">${helpers.ico('manual')}</span>`}
           <span class="fkm-cand-info">
             <span class="fkm-cand-title">${esc(c.label || c.title || 'Manual')}</span>
-            <span class="fkm-cand-meta">${esc(meta || 'Manual disponível')}</span>
+            <span class="fkm-cand-meta">${esc(meta || t('Manual disponível'))}</span>
           </span>
-          <span class="fkm-cand-act">${c.inUse ? 'Em uso' : 'Baixar'}</span>
+          <span class="fkm-cand-act">${c.inUse ? t('Em uso') : t('Baixar')}</span>
         </button>`;
       }).join('');
 
       const body = modal.list.length
         ? `<div class="fkm-cand-list">${rows}</div>`
-        : `<p class="fkm-search-empty">${esc(modal.errorText || (modal.searching ? 'Procurando candidatos no Internet Archive e GamesDatabase…' : 'Nenhum manual encontrado automaticamente para este jogo. Você ainda pode importar um PDF ou pasta de imagens local.'))}</p>`;
+        : `<p class="fkm-search-empty">${esc(modal.errorText || (modal.searching ? t('Procurando candidatos no Internet Archive e GamesDatabase…') : t('Nenhum manual encontrado automaticamente para este jogo. Você ainda pode importar um PDF ou pasta de imagens local.')))}</p>`;
 
       el.innerHTML = `
         <div class="fkm-reader-backdrop" data-ms-close></div>
         <div class="fkm-search-dialog">
           <header class="fkm-search-head">
             <div>
-              <span class="fkm-reader-kicker">Busca de manual</span>
+              <span class="fkm-reader-kicker">${t('Busca de manual')}</span>
               <h2 class="fkm-reader-title">${esc(owner.game.title)}</h2>
               <p class="fkm-search-sub">${esc(modal.statusText)}</p>
             </div>
-            <button type="button" class="fkc-btn" data-ms-close data-fx data-fx-group="ms-head" data-fx-id="ms-close"${!modal.list.length ? ' data-fx-default' : ''} data-fx-hints="ok:Fechar;back:Fechar">Fechar</button>
+            <button type="button" class="fkc-btn" data-ms-close data-fx data-fx-group="ms-head" data-fx-id="ms-close"${!modal.list.length ? ' data-fx-default' : ''} data-fx-hints="${esc(`ok:${t('Fechar')};back:${t('Fechar')}`)}">${t('Fechar')}</button>
           </header>
           <div class="fkm-search-body">${body}</div>
         </div>`;
@@ -436,7 +440,7 @@
           const cand = modal.list[Number(b.getAttribute('data-mcand'))];
           if (!cand || modal.applying) return;
           modal.applying = true;
-          modal.statusText = `Baixando e preparando "${cand.label || cand.title || 'manual'}"…`;
+          modal.statusText = t('Baixando e preparando "{name}"…', { name: cand.label || cand.title || t('manual') });
           drawSearch();
           Promise.resolve(app.manualUse({ systemId: sysId, file, key: cand.key })).then(res => {
             if (res && Array.isArray(res.manual) && res.manual.length) {
@@ -449,7 +453,7 @@
           }).catch(err => {
             if (searchModal !== modal) return;
             modal.applying = false;
-            modal.errorText = err && err.message ? err.message : 'Falha ao baixar este manual.';
+            modal.errorText = err && err.message ? err.message : t('Falha ao baixar este manual.');
             modal.statusText = modal.errorText;
             drawSearch();
           });
@@ -469,8 +473,8 @@
           modal.searching = false;
           if (Array.isArray(d.list)) modal.list = d.list;
           modal.statusText = modal.list.length
-            ? `${modal.list.length} ${modal.list.length === 1 ? 'opção encontrada' : 'opções encontradas'}`
-            : (d.offline ? 'Sem conexão com a internet para buscar.' : 'Nenhum candidato encontrado.');
+            ? t({ one: '1 opção encontrada', other: '{n} opções encontradas' }, { n: modal.list.length })
+            : (d.offline ? t('Sem conexão com a internet para buscar.') : t('Nenhum candidato encontrado.'));
         }
         drawSearch();
       });
@@ -493,12 +497,12 @@
       if (searchModal !== modal || !res) return;
       if (Array.isArray(res.list) && res.list.length) modal.list = res.list;
       modal.searching = !!res.searching;
-      if (!modal.searching && !modal.list.length) modal.statusText = 'Nenhum candidato encontrado.';
+      if (!modal.searching && !modal.list.length) modal.statusText = t('Nenhum candidato encontrado.');
       drawSearch();
     }).catch(err => {
       if (searchModal !== modal) return;
       modal.searching = false;
-      modal.errorText = err && err.message ? err.message : 'Erro ao buscar manuais.';
+      modal.errorText = err && err.message ? err.message : t('Erro ao buscar manuais.');
       modal.statusText = modal.errorText;
       drawSearch();
     });
@@ -531,7 +535,7 @@
         source.pageCount = pdfDoc.numPages || source.pageCount || 1;
       } catch (err) {
         console.warn('[fork:console-manual] PDF não abriu:', err && err.message);
-        source.pdfError = err && err.message ? err.message : 'Erro ao abrir PDF.';
+        source.pdfError = err && err.message ? err.message : t('Erro ao abrir PDF.');
       }
     }
     return { source, progress, pdfDoc };
@@ -550,16 +554,16 @@
 
       if (!source) {
         const acts = `<div class="fkm-empty-acts">
-          ${onlineOk ? `<button type="button" class="fkc-btn fkm-btn-primary" data-m-act="search" data-fx data-fx-group="game-panel" data-fx-id="man-search" data-fx-default data-fx-hints="ok:Buscar online;lbrb:Trocar de aba;back:Fechar">Buscar manual online</button>` : ''}
-          <button type="button" class="fkc-btn${!onlineOk ? ' fkm-btn-primary' : ''}" data-m-act="import-pdf" data-fx data-fx-group="game-panel" data-fx-id="man-pdf"${!onlineOk ? ' data-fx-default' : ''} data-fx-hints="ok:Escolher PDF;lbrb:Trocar de aba;back:Fechar">Importar PDF</button>
-          <button type="button" class="fkc-btn" data-m-act="import-folder" data-fx data-fx-group="game-panel" data-fx-id="man-folder" data-fx-hints="ok:Escolher pasta;lbrb:Trocar de aba;back:Fechar">Importar pasta de imagens</button>
+          ${onlineOk ? `<button type="button" class="fkc-btn fkm-btn-primary" data-m-act="search" data-fx data-fx-group="game-panel" data-fx-id="man-search" data-fx-default data-fx-hints="${esc(fxH(t('Buscar online')))}">${t('Buscar manual online')}</button>` : ''}
+          <button type="button" class="fkc-btn${!onlineOk ? ' fkm-btn-primary' : ''}" data-m-act="import-pdf" data-fx data-fx-group="game-panel" data-fx-id="man-pdf"${!onlineOk ? ' data-fx-default' : ''} data-fx-hints="${esc(fxH(t('Escolher PDF')))}">${t('Importar PDF')}</button>
+          <button type="button" class="fkc-btn" data-m-act="import-folder" data-fx data-fx-group="game-panel" data-fx-id="man-folder" data-fx-hints="${esc(fxH(t('Escolher pasta')))}">${t('Importar pasta de imagens')}</button>
         </div>`;
         setPanel('manual', empty({
           icon: 'manual',
-          title: 'Nenhum manual neste jogo',
+          title: t('Nenhum manual neste jogo'),
           text: onlineOk
-            ? 'Busque no acervo online ou importe um PDF ou pasta de imagens do seu PC.'
-            : 'Importe um manual em PDF ou uma pasta com as páginas escaneadas.',
+            ? t('Busque no acervo online ou importe um PDF ou pasta de imagens do seu PC.')
+            : t('Importe um manual em PDF ou uma pasta com as páginas escaneadas.'),
           action: acts
         }));
         wireTabEvents(owner, null, helpers);
@@ -568,28 +572,28 @@
 
       const total = source.pageCount || (source.pages ? source.pages.length : 0);
       const savedPage = progress && total > 0 ? clampPage(progress.page, total) : 0;
-      const readLabel = savedPage > 0 ? `Continuar na pág. ${savedPage + 1}` : 'Ler manual';
+      const readLabel = savedPage > 0 ? t('Continuar na pág. {n}', { n: savedPage + 1 }) : t('Ler manual');
       const limit = Math.max(PAGE_BATCH, Number(owner.manualThumbLimit) || PAGE_BATCH);
       const shownCount = Math.min(total, limit);
 
       const coverHtml = source.kind === 'pdf'
         ? `<canvas class="fkm-cover-canvas" data-m-cover-pdf="1"></canvas>`
-        : `<img class="fkm-cover-img" src="${esc(source.pages[0])}" alt="Capa do manual" decoding="async">`;
+        : `<img class="fkm-cover-img" src="${esc(source.pages[0])}" alt="${t('Capa do manual')}" decoding="async">`;
 
       const thumbs = [];
       for (let i = 0; i < shownCount; i++) {
         const isCurrentPage = savedPage > 0 && i === savedPage;
         const inner = source.kind === 'pdf'
           ? `<canvas class="fkm-thumb-canvas" data-m-pdf-page="${i + 1}"></canvas>`
-          : `<img src="${esc(source.pages[i])}" alt="Página ${i + 1}" loading="lazy" decoding="async">`;
-        thumbs.push(`<button type="button" class="fkm-thumb${isCurrentPage ? ' is-cur' : ''}" data-m-open="${i}" data-fx data-fx-group="game-panel" data-fx-id="man-p-${i}" data-fx-hints="ok:Abrir página ${i + 1};lbrb:Trocar de aba;back:Fechar">
+          : `<img src="${esc(source.pages[i])}" alt="${t('Página {n}', { n: i + 1 })}" loading="lazy" decoding="async">`;
+        thumbs.push(`<button type="button" class="fkm-thumb${isCurrentPage ? ' is-cur' : ''}" data-m-open="${i}" data-fx data-fx-group="game-panel" data-fx-id="man-p-${i}" data-fx-hints="${esc(fxH(t('Abrir página {n}', { n: i + 1 })))}">
           ${inner}
-          <span class="fkm-thumb-num">${i === 0 ? 'Capa' : `Pág. ${i + 1}`}</span>
+          <span class="fkm-thumb-num">${i === 0 ? t('Capa') : t('Pág. {n}', { n: i + 1 })}</span>
         </button>`);
       }
 
       const moreBtn = total > shownCount
-        ? `<div class="fkm-more-wrap"><button type="button" class="fkc-btn" data-m-more data-fx data-fx-group="game-panel" data-fx-id="man-more" data-fx-hints="ok:Carregar mais páginas;lbrb:Trocar de aba;back:Fechar">Mostrar mais páginas (${shownCount} de ${total})</button></div>`
+        ? `<div class="fkm-more-wrap"><button type="button" class="fkc-btn" data-m-more data-fx data-fx-group="game-panel" data-fx-id="man-more" data-fx-hints="${esc(fxH(t('Carregar mais páginas')))}">${t('Mostrar mais páginas ({n} de {total})', { n: shownCount, total })}</button></div>`
         : '';
 
       const html = `
@@ -599,22 +603,22 @@
             <div class="fkm-summary">
               <div class="fkm-badges">
                 <span class="fkm-badge">${esc(source.sourceLabel)}</span>
-                <span class="fkm-badge">${total} ${total === 1 ? 'página' : 'páginas'}</span>
-                ${savedPage > 0 ? `<span class="fkm-badge is-accent">Parou na pág. ${savedPage + 1}</span>` : ''}
+                <span class="fkm-badge">${t({ one: '1 página', other: '{n} páginas' }, { n: total })}</span>
+                ${savedPage > 0 ? `<span class="fkm-badge is-accent">${t('Parou na pág. {n}', { n: savedPage + 1 })}</span>` : ''}
               </div>
               <h2 class="fkm-heading">${esc(g.title)}</h2>
               ${source.sourceName ? `<p class="fkm-source-name">${esc(source.sourceName)}</p>` : ''}
               ${source.pdfError ? `<p class="fkm-error">${esc(source.pdfError)}</p>` : ''}
               <div class="fkm-actions">
-                <button type="button" class="fkc-btn fkm-btn-primary" data-m-open="${savedPage}"${source.pdfError ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="man-read" data-fx-default data-fx-hints="ok:Abrir leitor;lbrb:Trocar de aba;back:Fechar">${ico('manual')}<span>${esc(readLabel)}</span></button>
-                ${onlineOk ? `<button type="button" class="fkc-btn" data-m-act="search" data-fx data-fx-group="game-panel" data-fx-id="man-search" data-fx-hints="ok:Trocar manual online;lbrb:Trocar de aba;back:Fechar">Buscar outro</button>` : ''}
-                ${api && api.manualsImport ? `<button type="button" class="fkc-btn" data-m-act="import-pdf" data-fx data-fx-group="game-panel" data-fx-id="man-pdf" data-fx-hints="ok:Importar PDF;lbrb:Trocar de aba;back:Fechar">Importar PDF</button>` : ''}
-                ${api && api.manualsImport ? `<button type="button" class="fkc-btn" data-m-act="import-folder" data-fx data-fx-group="game-panel" data-fx-id="man-folder" data-fx-hints="ok:Importar pasta;lbrb:Trocar de aba;back:Fechar">Importar pasta</button>` : ''}
-                ${source.isCustom && api && api.manualsRemove ? `<button type="button" class="fkc-btn fkm-btn-danger" data-m-act="remove" data-fx data-fx-group="game-panel" data-fx-id="man-remove" data-fx-hints="ok:Remover manual importado;lbrb:Trocar de aba;back:Fechar">Remover local</button>` : ''}
+                <button type="button" class="fkc-btn fkm-btn-primary" data-m-open="${savedPage}"${source.pdfError ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="man-read" data-fx-default data-fx-hints="${esc(fxH(t('Abrir leitor')))}">${ico('manual')}<span>${esc(readLabel)}</span></button>
+                ${onlineOk ? `<button type="button" class="fkc-btn" data-m-act="search" data-fx data-fx-group="game-panel" data-fx-id="man-search" data-fx-hints="${esc(fxH(t('Trocar manual online')))}">${t('Buscar outro')}</button>` : ''}
+                ${api && api.manualsImport ? `<button type="button" class="fkc-btn" data-m-act="import-pdf" data-fx data-fx-group="game-panel" data-fx-id="man-pdf" data-fx-hints="${esc(fxH(t('Importar PDF')))}">${t('Importar PDF')}</button>` : ''}
+                ${api && api.manualsImport ? `<button type="button" class="fkc-btn" data-m-act="import-folder" data-fx data-fx-group="game-panel" data-fx-id="man-folder" data-fx-hints="${esc(fxH(t('Importar pasta')))}">${t('Importar pasta')}</button>` : ''}
+                ${source.isCustom && api && api.manualsRemove ? `<button type="button" class="fkc-btn fkm-btn-danger" data-m-act="remove" data-fx data-fx-group="game-panel" data-fx-id="man-remove" data-fx-hints="${esc(fxH(t('Remover manual importado')))}">${t('Remover local')}</button>` : ''}
               </div>
             </div>
           </div>
-          ${source.pdfError ? '' : `<section class="fkm-pages-sec" aria-label="Páginas do manual"><h3 class="fkm-pages-title">Páginas</h3><div class="fkm-grid">${thumbs.join('')}</div>${moreBtn}</section>`}
+          ${source.pdfError ? '' : `<section class="fkm-pages-sec" aria-label="${t('Páginas do manual')}"><h3 class="fkm-pages-title">${t('Páginas')}</h3><div class="fkm-grid">${thumbs.join('')}</div>${moreBtn}</section>`}
         </div>`;
 
       setPanel('manual', html);

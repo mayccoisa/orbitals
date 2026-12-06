@@ -3,17 +3,18 @@
 // cfg.games[id].status. Fonte única de valor, rótulo e ícone para o renderer (perfil, dropdown, painel de opções) e
 // para o main (config, IPC game:status, hub-sync). Ícones: paths do lucide em SVG inline, o app roda offline.
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js (rótulo traduz; value fica)
   const LIST = [
-    { value: 'Not Played', label: 'Não joguei', icon: 'circle-dashed' },
-    { value: 'Plan to Play', label: 'Na fila', icon: 'list-checks' },
-    { value: 'Playing', label: 'Jogando', icon: 'circle-play' },
-    { value: 'On Hold', label: 'Em espera', icon: 'circle-pause' },
-    { value: 'Played', label: 'Jogado', icon: 'flag' },
-    { value: 'Beaten', label: 'Zerado', icon: 'trophy' },
+    { value: 'Not Played', label: t('Não joguei'), icon: 'circle-dashed' },
+    { value: 'Plan to Play', label: t('Na fila'), icon: 'list-checks' },
+    { value: 'Playing', label: t('Jogando'), icon: 'circle-play' },
+    { value: 'On Hold', label: t('Em espera'), icon: 'circle-pause' },
+    { value: 'Played', label: t('Jogado'), icon: 'flag' },
+    { value: 'Beaten', label: t('Zerado'), icon: 'trophy' },
     { value: 'Completed', label: '100%', icon: 'sparkles' },
-    { value: 'Abandoned', label: 'Abandonado', icon: 'ban' }
+    { value: 'Abandoned', label: t('Abandonado'), icon: 'ban' }
   ];
-  const NONE_LABEL = 'Sem status';
+  const NONE_LABEL = t('Sem status');
   const VALUES = LIST.map(s => s.value);
 
   // Valores antigos do app (beta.12) e nomes que o Playnite e outras fontes usam, sempre para o valor em inglês.
@@ -29,9 +30,9 @@
   };
   function normalize(v) {
     if (typeof v !== 'string') return '';
-    const t = v.trim(); if (!t) return '';
-    if (VALUES.includes(t)) return t;
-    const k = t.toLowerCase();
+    const tv = v.trim(); if (!tv) return '';
+    if (VALUES.includes(tv)) return tv;
+    const k = tv.toLowerCase();
     if (Object.prototype.hasOwnProperty.call(ALIAS, k)) return ALIAS[k];
     const hit = VALUES.find(x => x.toLowerCase() === k);
     return hit || '';

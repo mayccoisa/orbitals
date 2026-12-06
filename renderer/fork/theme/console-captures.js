@@ -4,6 +4,9 @@
 // grade 16:9 (4 colunas em 1080p / 3 em 768p), Lightbox e Configurações nativos do Console.
 // Não registra keydown nem lê navigator.getGamepads: recebe ações via console.js.
 (function (root) {
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
+  const isEn = () => !!(root.FORK_I18N && root.FORK_I18N.current() === 'en');
+  const loc = () => (isEn() ? 'en-US' : 'pt-BR');
   // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
   const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -20,10 +23,10 @@
   const SVG_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
 
   const SORTS = [
-    { id: 'newest', label: 'Mais recentes' },
-    { id: 'oldest', label: 'Mais antigos' },
-    { id: 'size', label: 'Maior tamanho' },
-    { id: 'name', label: 'Nome do jogo' }
+    { id: 'newest', label: t('Mais recentes') },
+    { id: 'oldest', label: t('Mais antigos') },
+    { id: 'size', label: t('Maior tamanho') },
+    { id: 'name', label: t('Nome do jogo') }
   ];
 
   const PAGE_SIZE = 24;
@@ -31,8 +34,8 @@
   function fmtBytes(b) {
     const n = Number(b) || 0;
     if (n < 1024) return `${n} B`;
-    if (n < 1048576) return `${(n / 1024).toFixed(1).replace('.', ',')} KB`;
-    return `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
+    if (n < 1048576) return `${(n / 1024).toFixed(1).replace('.', isEn() ? '.' : ',')} KB`;
+    return `${(n / 1048576).toFixed(1).replace('.', isEn() ? '.' : ',')} MB`;
   }
 
   function fmtDateTime(ms) {
@@ -44,7 +47,7 @@
     const yr = String(d.getFullYear()).slice(-2);
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
-    return `${day}/${mon}/${yr} · ${hh}:${mm}`;
+    return isEn() ? `${mon}/${day}/${yr} · ${hh}:${mm}` : `${day}/${mon}/${yr} · ${hh}:${mm}`;
   }
 
   function normTitle(s) {
@@ -150,8 +153,8 @@
     el.className = 'fkcap-lb-layer';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', 'Visualizar captura');
-    el.setAttribute('data-fx-hints', 'left:Anterior;right:Próxima;ok:Selecionar;back:Fechar');
+    el.setAttribute('aria-label', t('Visualizar captura'));
+    el.setAttribute('data-fx-hints', 'left:' + t('Anterior') + ';right:' + t('Próxima') + ';ok:' + t('Selecionar') + ';back:' + t('Fechar'));
 
     const step = delta => {
       if (items.length <= 1) return;
@@ -195,22 +198,22 @@
               ${logo ? `<img class="fkcap-plat-logo" src="${esc(logo)}" alt="">` : ''}
               <div style="min-width:0">
                 <h2 class="fkcap-lb-title">${esc(it.game)}</h2>
-                <div class="fkcap-lb-meta">${esc(fmtDateTime(it.mtimeMs))} · ${esc(fmtBytes(it.sizeBytes))} · <span class="fkcap-lb-counter">${idx + 1} / ${items.length}</span>${it.kind === 'video' ? ' · Vídeo' : ''}${it.pending ? ' · Pendente' : ''}</div>
+                <div class="fkcap-lb-meta">${esc(fmtDateTime(it.mtimeMs))} · ${esc(fmtBytes(it.sizeBytes))} · <span class="fkcap-lb-counter">${idx + 1} / ${items.length}</span>${it.kind === 'video' ? ' · ' + t('Vídeo') : ''}${it.pending ? ' · ' + t('Pendente') : ''}</div>
               </div>
             </div>
             <div class="fkcap-lb-head-right">
-              <button type="button" class="fkcap-lb-icon-btn" data-lb="open" title="Abrir pasta" aria-label="Abrir pasta" data-fx data-fx-group="lb" data-fx-id="lb-open" data-fx-hints="ok:Abrir pasta;back:Fechar">${SVG_FOLDER}</button>
-              <button type="button" class="fkcap-lb-icon-btn danger${armed ? ' danger-arm' : ''}" data-lb="del" title="${armed ? 'Confirmar exclusão' : 'Excluir captura'}" aria-label="${armed ? 'Confirmar exclusão' : 'Excluir captura'}" data-fx data-fx-group="lb" data-fx-id="lb-del" data-fx-hints="ok:${armed ? 'Confirmar exclusão' : 'Excluir captura'};back:Fechar">${armed ? SVG_CHECK : SVG_TRASH}</button>
-              <button type="button" class="fkcap-lb-icon-btn primary" data-lb-close title="Fechar (Esc / B)" aria-label="Fechar" data-fx data-fx-group="lb" data-fx-id="lb-close" data-fx-default data-fx-hints="ok:Fechar;back:Fechar">${SVG_CLOSE}</button>
+              <button type="button" class="fkcap-lb-icon-btn" data-lb="open" title="${t('Abrir pasta')}" aria-label="${t('Abrir pasta')}" data-fx data-fx-group="lb" data-fx-id="lb-open" data-fx-hints="ok:${t('Abrir pasta')};back:${t('Fechar')}">${SVG_FOLDER}</button>
+              <button type="button" class="fkcap-lb-icon-btn danger${armed ? ' danger-arm' : ''}" data-lb="del" title="${armed ? t('Confirmar exclusão') : t('Excluir captura')}" aria-label="${armed ? t('Confirmar exclusão') : t('Excluir captura')}" data-fx data-fx-group="lb" data-fx-id="lb-del" data-fx-hints="ok:${armed ? t('Confirmar exclusão') : t('Excluir captura')};back:${t('Fechar')}">${armed ? SVG_CHECK : SVG_TRASH}</button>
+              <button type="button" class="fkcap-lb-icon-btn primary" data-lb-close title="${t('Fechar (Esc / B)')}" aria-label="${t('Fechar')}" data-fx data-fx-group="lb" data-fx-id="lb-close" data-fx-default data-fx-hints="ok:${t('Fechar')};back:${t('Fechar')}">${SVG_CLOSE}</button>
             </div>
           </header>
 
           <div class="fkcap-lb-stage">
-            ${items.length > 1 ? '<button type="button" class="fkcap-lb-nav prev" data-lb="prev" aria-label="Captura anterior">‹</button>' : ''}
+            ${items.length > 1 ? '<button type="button" class="fkcap-lb-nav prev" data-lb="prev" aria-label="' + t('Captura anterior') + '">‹</button>' : ''}
             ${it.kind === 'video'
               ? `<video src="${esc(it.url)}" controls autoplay></video>`
               : `<img src="${esc(it.url)}" alt="${esc(it.game)}">`}
-            ${items.length > 1 ? '<button type="button" class="fkcap-lb-nav next" data-lb="next" aria-label="Próxima captura">›</button>' : ''}
+            ${items.length > 1 ? '<button type="button" class="fkcap-lb-nav next" data-lb="next" aria-label="' + t('Próxima captura') + '">›</button>' : ''}
           </div>
 
           <div class="fkcap-lb-strip">
@@ -235,7 +238,7 @@
         openBtn.addEventListener('click', () => {
           const api = forkApi();
           if (api && api.capturesOpenPath) {
-            api.capturesOpenPath(it.path).catch(e => showToast((e && e.message) || 'Não foi possível abrir a pasta.'));
+            api.capturesOpenPath(it.path).catch(e => showToast((e && e.message) || t('Não foi possível abrir a pasta.')));
           }
         });
       }
@@ -255,11 +258,11 @@
             await api.capturesDelete(it.path);
             items.splice(idx, 1);
             delArmedPath = '';
-            showToast(`Captura de ${it.game} removida.`);
+            showToast(t('Captura de {game} removida.', { game: it.game }));
             if (!items.length) { closeLightbox(true); refresh(true); }
             else { idx = Math.min(idx, items.length - 1); drawLb(); refresh(true); }
           } catch (e) {
-            showToast(`Erro ao excluir: ${(e && e.message) || e}`);
+            showToast(t('Erro ao excluir: {erro}', { erro: (e && e.message) || e }));
           }
         });
       }
@@ -312,8 +315,8 @@
     el.className = 'fkcap-cfg-layer';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-label', 'Configurações de capturas');
-    el.setAttribute('data-fx-hints', 'ok:Selecionar;back:Fechar');
+    el.setAttribute('aria-label', t('Configurações de capturas'));
+    el.setAttribute('data-fx-hints', 'ok:' + t('Selecionar') + ';back:' + t('Fechar'));
 
     const onAction = act => {
       if (!cfgLayer) return false;
@@ -336,68 +339,68 @@
 
       const bodyHtml = cfgView === 'logs'
         ? `<div class="fkcap-log-box">
-            ${logs.length ? logs.map(l => `<div>${esc(l)}</div>`).join('') : '<div>Nenhum registro no histórico ainda.</div>'}
+            ${logs.length ? logs.map(l => `<div>${esc(l)}</div>`).join('') : '<div>' + t('Nenhum registro no histórico ainda.') + '</div>'}
           </div>`
         : `<div class="fkcap-cfg-card">
-            <h3>Pastas e padrões</h3>
+            <h3>${t('Pastas e padrões')}</h3>
             <div class="fkcap-field">
-              <label for="fkCapSrc">Pastas monitoradas (uma por linha)</label>
+              <label for="fkCapSrc">${t('Pastas monitoradas (uma por linha)')}</label>
               <div class="fkcap-field-row">
                 <textarea id="fkCapSrc" class="fkcap-textarea">${esc(c.sourceFolders || '')}</textarea>
                 <button type="button" class="fkcap-btn" data-cpick="src">+ Pasta</button>
               </div>
             </div>
             <div class="fkcap-field">
-              <label for="fkCapDest">Pasta organizada de destino</label>
+              <label for="fkCapDest">${t('Pasta organizada de destino')}</label>
               <div class="fkcap-field-row">
                 <input id="fkCapDest" class="fkcap-input" type="text" value="${esc(c.destinationFolder || '')}">
-                <button type="button" class="fkcap-btn" data-cpick="dest">Escolher</button>
+                <button type="button" class="fkcap-btn" data-cpick="dest">${t('Escolher')}</button>
               </div>
             </div>
             <div class="fkcap-field-grid2">
               <div class="fkcap-field">
-                <label for="fkCapFolderPat">Subpasta ({Jogo}, {Tipo}, {Ano})</label>
+                <label for="fkCapFolderPat">${t('Subpasta ({Jogo}, {Tipo}, {Ano})')}</label>
                 <input id="fkCapFolderPat" class="fkcap-input" type="text" value="${esc(c.folderPattern || '{Jogo}\\{Tipo}')}">
               </div>
               <div class="fkcap-field">
-                <label for="fkCapFilePat">Arquivo ({Jogo}, {Data}, {Hora})</label>
+                <label for="fkCapFilePat">${t('Arquivo ({Jogo}, {Data}, {Hora})')}</label>
                 <input id="fkCapFilePat" class="fkcap-input" type="text" value="${esc(c.filePattern || '{Jogo}_{Data}_{Hora}')}">
               </div>
             </div>
             <div class="fkcap-field-grid2">
               <div class="fkcap-field">
-                <label for="fkCapImgExt">Extensões de imagem</label>
+                <label for="fkCapImgExt">${t('Extensões de imagem')}</label>
                 <input id="fkCapImgExt" class="fkcap-input" type="text" value="${esc(c.imageExtensions || '.png,.jpg,.jpeg,.bmp,.webp')}">
               </div>
               <div class="fkcap-field">
-                <label for="fkCapVidExt">Extensões de vídeo</label>
+                <label for="fkCapVidExt">${t('Extensões de vídeo')}</label>
                 <input id="fkCapVidExt" class="fkcap-input" type="text" value="${esc(c.videoExtensions || '.mp4,.mkv,.wmv,.mov')}">
               </div>
             </div>
             <div class="fkcap-field">
-              <label for="fkCapAliases">Apelidos de jogos (Prefixo = Nome Oficial)</label>
+              <label for="fkCapAliases">${t('Apelidos de jogos (Prefixo = Nome Oficial)')}</label>
               <textarea id="fkCapAliases" class="fkcap-textarea">${esc(c.nameAliases || '')}</textarea>
             </div>
           </div>
 
           <div class="fkcap-cfg-card">
-            <h3>Regras, atalho e automação</h3>
+            <h3>${t('Regras, atalho e automação')}</h3>
             <div class="fkcap-field-grid3">
               <div class="fkcap-field">
-                <label for="fkCapDelay">Delay pós-jogo (s)</label>
+                <label for="fkCapDelay">${t('Delay pós-jogo (s)')}</label>
                 <input id="fkCapDelay" class="fkcap-input" type="number" min="0" max="300" value="${Number(c.delaySeconds ?? 15)}">
               </div>
               <div class="fkcap-field">
-                <label for="fkCapTol">Tolerância (min)</label>
+                <label for="fkCapTol">${t('Tolerância (min)')}</label>
                 <input id="fkCapTol" class="fkcap-input" type="number" min="0" max="180" value="${Number(c.toleranceMinutes ?? 10)}">
               </div>
               <div class="fkcap-field">
-                <label for="fkCapAutoInt">Auto-print (min)</label>
+                <label for="fkCapAutoInt">${t('Auto-print (min)')}</label>
                 <input id="fkCapAutoInt" class="fkcap-input" type="number" min="1" max="240" value="${Number(c.screenshotIntervalMinutes ?? 30)}">
               </div>
             </div>
             <div class="fkcap-field">
-              <label for="fkCapHkKey">Tecla de atalho global (Ctrl/Shift/Alt + Tecla)</label>
+              <label for="fkCapHkKey">${t('Tecla de atalho global (Ctrl/Shift/Alt + Tecla)')}</label>
               <div class="fkcap-field-row" style="flex-wrap:wrap;align-items:center">
                 ${chk('fkCapHkEn', 'Ativo', c.hotkeyEnabled !== false)}
                 ${chk('fkCapHkCtrl', 'Ctrl', c.hotkeyCtrl !== false)}
@@ -407,18 +410,18 @@
               </div>
             </div>
             <div class="fkcap-chk-list">
-              ${chk('fkCapMove', 'Mover arquivos ao organizar (desmarcado = copiar)', c.moveFiles !== false)}
-              ${chk('fkCapOrgAfter', 'Organizar automaticamente ao fechar um jogo', c.organizeAfterGame !== false)}
-              ${chk('fkCapOrgStart', 'Organizar automaticamente ao iniciar o Orbitals', c.organizeOnStartup !== false)}
-              ${chk('fkCapMatchSess', 'Associar automaticamente pela sessão ativa', c.matchBySession !== false)}
-              ${chk('fkCapMatchPref', 'Associar pelo prefixo do arquivo e apelidos', c.matchByPrefix !== false)}
-              ${chk('fkCapMatchLib', 'Associar por título na biblioteca', c.matchByLibrary !== false)}
-              ${chk('fkCapFallback', 'Usar prefixo limpo do arquivo como fallback', c.fallbackToFileName !== false)}
-              ${chk('fkCapAutoCap', 'Auto-print periódico enquanto joga', !!c.autoCaptureEnabled)}
-              ${chk('fkCapAchShot', 'Print automático ao desbloquear conquista', !!achCfg.screenshotOnAchievement)}
-              ${chk('fkCapAchClip', 'Clipe dos últimos 30s ao desbloquear conquista', !!achCfg.clipOnAchievement)}
-              ${chk('fkCapSub', 'Incluir subpastas na galeria', c.galleryIncludeSubfolders !== false)}
-              ${chk('fkCapLog', 'Gravar histórico em captures.log', c.writeLog !== false)}
+              ${chk('fkCapMove', t('Mover arquivos ao organizar (desmarcado = copiar)'), c.moveFiles !== false)}
+              ${chk('fkCapOrgAfter', t('Organizar automaticamente ao fechar um jogo'), c.organizeAfterGame !== false)}
+              ${chk('fkCapOrgStart', t('Organizar automaticamente ao iniciar o Orbitals'), c.organizeOnStartup !== false)}
+              ${chk('fkCapMatchSess', t('Associar automaticamente pela sessão ativa'), c.matchBySession !== false)}
+              ${chk('fkCapMatchPref', t('Associar pelo prefixo do arquivo e apelidos'), c.matchByPrefix !== false)}
+              ${chk('fkCapMatchLib', t('Associar por título na biblioteca'), c.matchByLibrary !== false)}
+              ${chk('fkCapFallback', t('Usar prefixo limpo do arquivo como fallback'), c.fallbackToFileName !== false)}
+              ${chk('fkCapAutoCap', t('Auto-print periódico enquanto joga'), !!c.autoCaptureEnabled)}
+              ${chk('fkCapAchShot', t('Print automático ao desbloquear conquista'), !!achCfg.screenshotOnAchievement)}
+              ${chk('fkCapAchClip', t('Clipe dos últimos 30s ao desbloquear conquista'), !!achCfg.clipOnAchievement)}
+              ${chk('fkCapSub', t('Incluir subpastas na galeria'), c.galleryIncludeSubfolders !== false)}
+              ${chk('fkCapLog', t('Gravar histórico em captures.log'), c.writeLog !== false)}
             </div>
           </div>`;
 
@@ -426,19 +429,19 @@
         <div class="fkcap-lb-backdrop" data-cfg-close></div>
         <div class="fkcap-cfg-sheet">
           <header class="fkcap-cfg-head">
-            <h2>Configurações de capturas</h2>
-            <button type="button" class="fkcap-btn" data-cfg-close data-fx data-fx-group="cfg" data-fx-id="cfg-close" data-fx-default>Fechar</button>
+            <h2>${t('Configurações de capturas')}</h2>
+            <button type="button" class="fkcap-btn" data-cfg-close data-fx data-fx-group="cfg" data-fx-id="cfg-close" data-fx-default>${t('Fechar')}</button>
           </header>
           <div class="fkcap-subtabs">
-            <button type="button" class="fkcap-subtab${cfgView === 'rules' ? ' sel' : ''}" data-cfgview="rules" data-fx data-fx-group="cfg" data-fx-id="cfg-tab-rules">Regras e pastas</button>
-            <button type="button" class="fkcap-subtab${cfgView === 'logs' ? ' sel' : ''}" data-cfgview="logs" data-fx data-fx-group="cfg" data-fx-id="cfg-tab-logs">Histórico / Log</button>
+            <button type="button" class="fkcap-subtab${cfgView === 'rules' ? ' sel' : ''}" data-cfgview="rules" data-fx data-fx-group="cfg" data-fx-id="cfg-tab-rules">${t('Regras e pastas')}</button>
+            <button type="button" class="fkcap-subtab${cfgView === 'logs' ? ' sel' : ''}" data-cfgview="logs" data-fx data-fx-group="cfg" data-fx-id="cfg-tab-logs">${t('Histórico / Log')}</button>
           </div>
           <div class="fkcap-cfg-body">${bodyHtml}</div>
           <footer class="fkcap-cfg-foot">
-            <button type="button" class="fkcap-btn" data-cfg-close data-fx data-fx-group="cfg" data-fx-id="cfg-cancel">Cancelar</button>
+            <button type="button" class="fkcap-btn" data-cfg-close data-fx data-fx-group="cfg" data-fx-id="cfg-cancel">${t('Cancelar')}</button>
             ${cfgView === 'rules'
-              ? '<button type="button" class="fkcap-btn primary" data-cfg-save data-fx data-fx-group="cfg" data-fx-id="cfg-save">Salvar configurações</button>'
-              : '<button type="button" class="fkcap-btn" data-cfg-reload-logs data-fx data-fx-group="cfg" data-fx-id="cfg-reload">Atualizar log</button>'}
+              ? '<button type="button" class="fkcap-btn primary" data-cfg-save data-fx data-fx-group="cfg" data-fx-id="cfg-save">' + t('Salvar configurações') + '</button>'
+              : '<button type="button" class="fkcap-btn" data-cfg-reload-logs data-fx data-fx-group="cfg" data-fx-id="cfg-reload">' + t('Atualizar log') + '</button>'}
           </footer>
         </div>
       `;
@@ -464,8 +467,8 @@
               const r = await api.capturesLogs();
               logs = (r && Array.isArray(r.lines)) ? r.lines : [];
               drawCfg();
-              showToast('Histórico atualizado.');
-            } catch (e) { showToast('Não foi possível atualizar o histórico.'); }
+              showToast(t('Histórico atualizado.'));
+            } catch (e) { showToast(t('Não foi possível atualizar o histórico.')); }
           }
         });
       }
@@ -473,7 +476,7 @@
         b.addEventListener('click', async () => {
           if (!api || !api.capturesPickFolder) return;
           const kind = b.dataset.cpick;
-          const r = await api.capturesPickFolder(kind === 'dest' ? 'Escolher pasta de destino organizada' : 'Adicionar pasta de origem de capturas');
+          const r = await api.capturesPickFolder(kind === 'dest' ? t('Escolher pasta de destino organizada') : t('Adicionar pasta de origem de capturas'));
           if (!r || !r.ok || !r.path) return;
           if (kind === 'dest') {
             const inp = el.querySelector('#fkCapDest');
@@ -527,10 +530,10 @@
               }).catch(() => {});
             }
             closeConfig(true);
-            showToast('Configurações de captura salvas.');
+            showToast(t('Configurações de captura salvas.'));
             refresh(true);
           } catch (e) {
-            showToast((e && e.message) || 'Não foi possível salvar as configurações.');
+            showToast((e && e.message) || t('Não foi possível salvar as configurações.'));
           }
         });
       }
@@ -553,8 +556,8 @@
   let durRunning = 0;
   const durKey = it => `${it.path || it.url}|${it.mtimeMs || 0}`;
   function fmtClock(sec) {
-    const t = Math.round(sec);
-    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    const ts = Math.round(sec);
+    const h = Math.floor(ts / 3600), m = Math.floor((ts % 3600) / 60), s = ts % 60;
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
   }
   function durLabel(it) {
@@ -610,24 +613,24 @@
     const page = Number(g.page) || 1;
     const totalPages = Math.max(1, Number(g.totalPages) || 1);
     const curSort = SORTS.find(x => x.id === st.query.sort) || SORTS[0];
-    const curGameLabel = st.query.game || `Todos (${gamesList.length})`;
+    const curGameLabel = st.query.game || t('Todos ({n})', { n: gamesList.length });
 
     const scopes = [
-      { id: 'all', label: 'Tudo', count: totalCount },
+      { id: 'all', label: t('Tudo'), count: totalCount },
       { id: 'image', label: 'Prints', count: totalImages },
-      { id: 'video', label: 'Vídeos', count: totalVideos }
+      { id: 'video', label: t('Vídeos'), count: totalVideos }
     ];
 
     const gridHtml = items.length
-      ? `<section class="fkcap-grid" aria-label="Galeria de capturas">
+      ? `<section class="fkcap-grid" aria-label="${t('Galeria de capturas')}">
           ${items.map((it, i) => {
             const platId = resolvePlatformId(st.platMap, it.game);
             const logo = platLogoOf(platId);
-            return `<button type="button" class="fkcap-card" data-cap-i="${i}" data-fx data-fx-group="content" data-fx-id="cap-card-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:Abrir captura;back:Barra">
+            return `<button type="button" class="fkcap-card" data-cap-i="${i}" data-fx data-fx-group="content" data-fx-id="cap-card-${i}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Abrir captura')};back:${t('Barra')}">
               <div class="fkcap-thumb">
                 <img src="${esc(it.thumbUrl || it.url)}" alt="" loading="lazy" decoding="async">
-                ${it.pending ? '<span class="fkcap-pend-pill">Pendente</span>' : ''}
-                ${it.kind === 'video' ? `<div class="fkcap-play-center"><span class="fkcap-play-circle" aria-hidden="true">${SVG_PLAY}</span></div><span class="fkcap-vid-pill" data-cap-dur="${i}">${SVG_PLAY}<span>${esc(durLabel(it) || 'Vídeo')}</span></span>` : ''}
+                ${it.pending ? '<span class="fkcap-pend-pill">' + t('Pendente') + '</span>' : ''}
+                ${it.kind === 'video' ? `<div class="fkcap-play-center"><span class="fkcap-play-circle" aria-hidden="true">${SVG_PLAY}</span></div><span class="fkcap-vid-pill" data-cap-dur="${i}">${SVG_PLAY}<span>${esc(durLabel(it) || t('Vídeo'))}</span></span>` : ''}
               </div>
               <div class="fkcap-meta">
                 <div class="fkcap-title-row">
@@ -646,65 +649,65 @@
       : (st.loading
         ? `<div class="fkcap-empty">
           <span class="fkcap-empty-ico">${ico('camera')}</span>
-          <h2>Indexando suas capturas…</h2>
-          <p>Lendo as pastas configuradas no Orbitals.</p>
+          <h2>${t('Indexando suas capturas…')}</h2>
+          <p>${t('Lendo as pastas configuradas no Orbitals.')}</p>
         </div>`
-        : emptyUi({ icon: 'camera', title: 'Nenhuma captura encontrada', text: 'Ajuste os filtros acima ou capture uma imagem agora.' }, '<div class="fkcap-empty"><h2>Nenhuma captura encontrada</h2></div>'));
+        : emptyUi({ icon: 'camera', title: t('Nenhuma captura encontrada'), text: t('Ajuste os filtros acima ou capture uma imagem agora.') }, '<div class="fkcap-empty"><h2>' + t('Nenhuma captura encontrada') + '</h2></div>'));
 
     const startIdx = totalFiltered ? (page - 1) * PAGE_SIZE + 1 : 0;
     const endIdx = Math.min(totalFiltered, startIdx + items.length - 1);
     const pagerHtml = totalPages > 1
       ? `<footer class="fkcap-pager">
-          <span>Exibindo ${startIdx.toLocaleString('pt-BR')}–${endIdx.toLocaleString('pt-BR')} de ${totalFiltered.toLocaleString('pt-BR')} capturas · Página ${page} de ${totalPages}</span>
+          <span>${t('Exibindo {de}–{ate} de {total} capturas · Página {page} de {pages}', { de: startIdx.toLocaleString(loc()), ate: endIdx.toLocaleString(loc()), total: totalFiltered.toLocaleString(loc()), page, pages: totalPages })}</span>
           <div class="fkcap-pager-btns">
-            <button type="button" class="fkcap-btn" data-cap-page="${page - 1}" data-fx data-fx-group="content" data-fx-id="cap-prev"${page <= 1 ? ' disabled' : ''} data-fx-hints="ok:Página anterior;back:Barra">Anterior</button>
-            <button type="button" class="fkcap-btn" data-cap-page="${page + 1}" data-fx data-fx-group="content" data-fx-id="cap-next"${page >= totalPages ? ' disabled' : ''} data-fx-hints="ok:Próxima página;back:Barra">Próxima</button>
+            <button type="button" class="fkcap-btn" data-cap-page="${page - 1}" data-fx data-fx-group="content" data-fx-id="cap-prev"${page <= 1 ? ' disabled' : ''} data-fx-hints="ok:${t('Página anterior')};back:${t('Barra')}">${t('Anterior')}</button>
+            <button type="button" class="fkcap-btn" data-cap-page="${page + 1}" data-fx data-fx-group="content" data-fx-id="cap-next"${page >= totalPages ? ' disabled' : ''} data-fx-hints="ok:${t('Próxima página')};back:${t('Barra')}">${t('Próxima')}</button>
           </div>
         </footer>`
       : '';
 
     st.host.innerHTML = `<div class="fkcap-scroll"><div class="fkcap-inner">
-      <section class="fkcap-summary" aria-label="Resumo de capturas">
+      <section class="fkcap-summary" aria-label="${t('Resumo de capturas')}">
         <div class="fkcap-sum-left">
           <div class="fkcap-sum-emblem" aria-hidden="true">${ico('camera')}</div>
           <div class="fkcap-sum-copy">
             <div class="fkcap-sum-num-row">
-              <span class="fkcap-sum-val">${totalCount.toLocaleString('pt-BR')}</span>
-              <span class="fkcap-sum-unit">${totalCount === 1 ? 'captura' : 'capturas'}</span>
+              <span class="fkcap-sum-val">${totalCount.toLocaleString(loc())}</span>
+              <span class="fkcap-sum-unit">${totalCount === 1 ? t('captura') : t('capturas')}</span>
             </div>
             <div class="fkcap-sum-sub">
-              <span class="fkcap-sum-meta" aria-label="${gamesList.length} jogos com capturas">
-                ${ico('game')}<strong>${gamesList.length.toLocaleString('pt-BR')}</strong>
+              <span class="fkcap-sum-meta" aria-label="${t({ one: '1 jogo com capturas', other: '{n} jogos com capturas' }, { n: gamesList.length })}">
+                ${ico('game')}<strong>${gamesList.length.toLocaleString(loc())}</strong>
               </span>
               <span class="dot">·</span>
               <span class="fkcap-sum-meta">
-                ${pend > 0 ? `<span class="fkcap-pend-dot" aria-hidden="true"></span><span><strong>${pend.toLocaleString('pt-BR')}</strong> ${pend === 1 ? 'pendente' : 'pendentes'}</span>` : '<span>Tudo organizado</span>'}
+                ${pend > 0 ? `<span class="fkcap-pend-dot" aria-hidden="true"></span><span><strong>${pend.toLocaleString(loc())}</strong> ${pend === 1 ? t('pendente') : t('pendentes')}</span>` : '<span>' + t('Tudo organizado') + '</span>'}
               </span>
             </div>
           </div>
         </div>
 
         <div class="fkcap-actions">
-          <button type="button" class="fkcap-btn" data-cap-act="capture" data-fx data-fx-group="content" data-fx-id="cap-capture" data-fx-hints="ok:Capturar tela;back:Barra">${ico('camera')}Capturar</button>
-          <button type="button" class="fkcap-btn" data-cap-act="organize" data-fx data-fx-group="content" data-fx-id="cap-organize" data-fx-hints="ok:Organizar capturas;back:Barra">Organizar${pend > 0 ? `<span class="fkcap-badge-num">${pend}</span>` : ''}</button>
+          <button type="button" class="fkcap-btn" data-cap-act="capture" data-fx data-fx-group="content" data-fx-id="cap-capture" data-fx-hints="ok:${t('Capturar tela')};back:${t('Barra')}">${ico('camera')}${t('Capturar')}</button>
+          <button type="button" class="fkcap-btn" data-cap-act="organize" data-fx data-fx-group="content" data-fx-id="cap-organize" data-fx-hints="ok:${t('Organizar capturas')};back:${t('Barra')}">${t('Organizar')}${pend > 0 ? `<span class="fkcap-badge-num">${pend}</span>` : ''}</button>
           <span class="fkcap-btn-sep" aria-hidden="true"></span>
-          <button type="button" class="fkcap-btn icon-only" data-cap-act="openDest" data-fx data-fx-group="content" data-fx-id="cap-folder" aria-label="Abrir pasta organizada" title="Abrir pasta organizada" data-fx-hints="ok:Abrir pasta;back:Barra">${SVG_FOLDER}</button>
-          <button type="button" class="fkcap-btn icon-only${st.loading ? ' is-spinning' : ''}" data-cap-act="refresh" data-fx data-fx-group="content" data-fx-id="cap-refresh" aria-label="Atualizar galeria" title="Atualizar galeria" data-fx-hints="ok:Atualizar;back:Barra">${SVG_SYNC}</button>
-          <button type="button" class="fkcap-btn icon-only" data-cap-act="settings" data-fx data-fx-group="content" data-fx-id="cap-settings" aria-label="Configurações de capturas" title="Configurações de capturas" data-fx-hints="ok:Configurações;back:Barra">${SVG_GEAR}</button>
+          <button type="button" class="fkcap-btn icon-only" data-cap-act="openDest" data-fx data-fx-group="content" data-fx-id="cap-folder" aria-label="${t('Abrir pasta organizada')}" title="${t('Abrir pasta organizada')}" data-fx-hints="ok:${t('Abrir pasta')};back:${t('Barra')}">${SVG_FOLDER}</button>
+          <button type="button" class="fkcap-btn icon-only${st.loading ? ' is-spinning' : ''}" data-cap-act="refresh" data-fx data-fx-group="content" data-fx-id="cap-refresh" aria-label="${t('Atualizar galeria')}" title="${t('Atualizar galeria')}" data-fx-hints="ok:${t('Atualizar')};back:${t('Barra')}">${SVG_SYNC}</button>
+          <button type="button" class="fkcap-btn icon-only" data-cap-act="settings" data-fx data-fx-group="content" data-fx-id="cap-settings" aria-label="${t('Configurações de capturas')}" title="${t('Configurações de capturas')}" data-fx-hints="ok:${t('Configurações')};back:${t('Barra')}">${SVG_GEAR}</button>
         </div>
       </section>
 
-      <section class="fkcap-filters" aria-label="Filtros da galeria">
+      <section class="fkcap-filters" aria-label="${t('Filtros da galeria')}">
         <div class="fkcap-scopes">
-          ${scopes.map(sc => `<button type="button" class="fkcap-pill${st.query.kind === sc.id ? ' sel' : ''}" data-cap-kind="${sc.id}" data-fx data-fx-group="content" data-fx-id="cap-kind-${sc.id}" aria-pressed="${st.query.kind === sc.id ? 'true' : 'false'}" data-fx-hints="ok:Filtrar;back:Barra">${sc.label} <span class="cnt">${sc.count.toLocaleString('pt-BR')}</span></button>`).join('')}
+          ${scopes.map(sc => `<button type="button" class="fkcap-pill${st.query.kind === sc.id ? ' sel' : ''}" data-cap-kind="${sc.id}" data-fx data-fx-group="content" data-fx-id="cap-kind-${sc.id}" aria-pressed="${st.query.kind === sc.id ? 'true' : 'false'}" data-fx-hints="ok:${t('Filtrar')};back:${t('Barra')}">${sc.label} <span class="cnt">${sc.count.toLocaleString(loc())}</span></button>`).join('')}
         </div>
         <div class="fkcap-controls">
           <label class="fkcap-search">
             ${ico('search')}
-            <input type="search" class="fkcap-search-input" data-cap-search data-fx data-fx-group="content" data-fx-id="cap-search" value="${esc(st.query.search)}" placeholder="Filtrar jogo…" autocomplete="off" data-fx-hints="ok:Digitar busca;back:Barra">
+            <input type="search" class="fkcap-search-input" data-cap-search data-fx data-fx-group="content" data-fx-id="cap-search" value="${esc(st.query.search)}" placeholder="${t('Filtrar jogo…')}" autocomplete="off" data-fx-hints="ok:${t('Digitar busca')};back:${t('Barra')}">
           </label>
-          <button type="button" class="fkcap-chip" data-cap-game data-fx data-fx-group="content" data-fx-id="cap-game" data-fx-hints="ok:Alternar jogo;back:Barra"><span class="lbl">Jogo:</span> <span class="val">${esc(curGameLabel)}</span></button>
-          <button type="button" class="fkcap-chip" data-cap-sort data-fx data-fx-group="content" data-fx-id="cap-sort" data-fx-hints="ok:Alternar ordenação;back:Barra"><span class="lbl">Ordenar:</span> <span class="val">${esc(curSort.label)}</span></button>
+          <button type="button" class="fkcap-chip" data-cap-game data-fx data-fx-group="content" data-fx-id="cap-game" data-fx-hints="ok:${t('Alternar jogo')};back:${t('Barra')}"><span class="lbl">${t('Jogo:')}</span> <span class="val">${esc(curGameLabel)}</span></button>
+          <button type="button" class="fkcap-chip" data-cap-sort data-fx data-fx-group="content" data-fx-id="cap-sort" data-fx-hints="ok:${t('Alternar ordenação')};back:${t('Barra')}"><span class="lbl">${t('Ordenar:')}</span> <span class="val">${esc(curSort.label)}</span></button>
         </div>
       </section>
 
@@ -800,35 +803,35 @@
         if (act === 'settings') { openConfig(btn); return; }
         if (!api) return;
         if (act === 'refresh') {
-          showToast('Galeria atualizada.');
+          showToast(t('Galeria atualizada.'));
           refresh(true, 'cap-refresh');
           return;
         }
         if (act === 'openDest') {
           const dest = (st.config && st.config.destinationFolder) || (st.gallery && st.gallery.root);
           if (dest && api.capturesOpenPath) {
-            api.capturesOpenPath(dest).catch(e => showToast((e && e.message) || 'Não foi possível abrir a pasta.'));
+            api.capturesOpenPath(dest).catch(e => showToast((e && e.message) || t('Não foi possível abrir a pasta.')));
           }
           return;
         }
         if (act === 'capture') {
-          showToast('Capturando tela…');
+          showToast(t('Capturando tela…'));
           try {
             const r = await api.capturesCaptureNow();
-            showToast(r && r.ok ? 'Captura salva na galeria.' : 'Não foi possível capturar.');
+            showToast(r && r.ok ? t('Captura salva na galeria.') : t('Não foi possível capturar.'));
           } catch (e) {
-            showToast(`Erro na captura: ${(e && e.message) || e}`);
+            showToast(t('Erro na captura: {erro}', { erro: (e && e.message) || e }));
           }
           refresh(true, 'cap-capture');
           return;
         }
         if (act === 'organize') {
-          showToast('Organizando capturas…');
+          showToast(t('Organizando capturas…'));
           try {
             const r = await api.capturesOrganizeNow();
-            showToast(r && r.ok ? `Organização concluída: ${r.moved} movido(s), ${r.skipped} ignorado(s).` : (r && r.error) || 'Erro ao organizar.');
+            showToast(r && r.ok ? t('Organização concluída: {moved} movido(s), {skipped} ignorado(s).', { moved: r.moved, skipped: r.skipped }) : (r && r.error) || t('Erro ao organizar.'));
           } catch (e) {
-            showToast(`Erro ao organizar: ${(e && e.message) || e}`);
+            showToast(t('Erro ao organizar: {erro}', { erro: (e && e.message) || e }));
           }
           refresh(true, 'cap-organize');
         }
@@ -862,7 +865,7 @@
       }
     } catch (e) {
       console.warn('[fork:console-captures] gallery load failed:', e && e.message);
-      showToast('Falha ao carregar a galeria.');
+      showToast(t('Falha ao carregar a galeria.'));
     }
     if (!st || st.reqId !== reqId) return;
     st.loading = false;
