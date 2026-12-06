@@ -36,7 +36,7 @@ async function alternarFav(page, id, tema = 'padrao') {
 }
 
 // Console: Biblioteca numa aba pelo nome do botão
-async function bibConsole(page, aba) {
+export async function bibConsole(page, aba) {
   await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('library'); })()`);
   if (!(await ate(page, `FORK_CONSOLE.getSection() === 'library' && FORK_CONSOLE_LIBRARY.isMounted()`))) return 'Biblioteca do Console não montou';
   try { await page.locator('button, [role=tab]', { hasText: aba }).filter({ visible: true }).first().click({ timeout: 5000 }); }

@@ -1,7 +1,7 @@
 # Cobertura da suíte de tela do Orbitals Game
 
 Mapa das áreas do produto contra os casos de `scripts/regressao/` (input em `mapa.json`, fluxos em `fluxos*.mjs`).
-Áreas tiradas dos módulos de `renderer/`, `renderer/fork/` e `main/fork/`. Atualizado em 06/12/2026 (rodada 2).
+Áreas tiradas dos módulos de `renderer/`, `renderer/fork/` e `main/fork/`. Atualizado em 06/12/2026 (rodada 3).
 
 Legenda: **core** é o que a suíte tem que cobrir primeiro; "sem caso" é lacuna conhecida; "aparelho real" vai para a
 lista de conferência do dono, com o motivo de não dar para automatizar.
@@ -18,10 +18,14 @@ lista de conferência do dono, com o motivo de não dar para automatizar.
 | 1 | Biblioteca: não instalados | `renderer/fork/downloads/steam-downloads-ui.js`, `console-library.js` (`installed === false`) | sem caso | aparelho real: o filtro só existe para jogo da Steam com conta e biblioteca reais; a semente não tem Steam |
 | 2 | Abrir e jogar | `main.js` (`launch:pc`), `main/launcher.js`, `main/fork/index.js`, `main/fork/activity.js`, `renderer/app.js` (`#launch`) | `fluxo-desk-jogar-local`, `fluxo-console-jogar-local` | coberto até onde o exe falso alcança (abaixo) |
 | 2 | Jogar: tela cheia, padwatch, menu Home no jogo | `main/padwatch`, `main/homemenu`, `main/fork/freeze-tracker.js` | sem caso | aparelho real: precisa de jogo com janela em tela cheia e controle físico |
-| 3 | Página do jogo, Desktop, abas | `renderer/fork/desktop/desktop-game*.js` | `fluxo-desk-menu-rapido`, `fluxo-desk-tecla-i`, `fluxo-desk-atividade`, `fluxo-desk-perfil` (só abre) | parcial: rodada 3 |
-| 3 | Página do jogo, Console, abas | `renderer/fork/theme/console-game*.js` | `pad-lateral-jogo-*` (abas, capturas, conquistas, saves, mods, manual, menu, status) | parcial: rodada 3 |
+| 3 | Página do jogo, Desktop: abas e ações | `renderer/fork/desktop/desktop-game*.js` | `fluxo-desk-jogo-abas` (Visão geral com as sessões, Conquistas, Capturas, Dados salvos, Mods, Manual & encartes), `fluxo-desk-jogo-acoes` (Jogar presente, Favoritar marca e desmarca, Mais opções abre e B fecha), `fluxo-desk-menu-rapido`, `fluxo-desk-tecla-i`, `fluxo-desk-atividade`, `pad-lateral-jogo-*` | coberto; o Desktop não tem aba Atividade, a atividade fica na Visão geral |
+| 3 | Página do jogo, Console: abas e ações | `renderer/fork/theme/console-game*.js` | `fluxo-console-jogo-abas` (Visão geral, Conquistas, Atividade, Capturas, Saves, Mods, Manual), `fluxo-console-jogo-acoes` (Jogar presente, Favoritar marca e desmarca, Opções abre a camada .fkgm e B fecha) | coberto; Jogar de verdade é o core 2 |
 | 4 | Teclado e controle simulado, input só na camada do topo | `renderer/input*`, `renderer/fork/theme/console.js`, `FORK_MODAL` | `con-*` e `pad-*` do `mapa.json` (modal isola seta, B fecha só o topo, guia, LB/RB) | parcial: rodada 3 cobre todos os overlays |
 | 5 | Configurações nos dois modos | `renderer/settings.js`, `renderer/fork/desktop/desktop-settings*.js`, `theme/console-settings*` | `fluxo-desk-config-secoes`, `fluxo-desk-idioma-en` | parcial: Console sem caso, rodada 3 |
+
+### Semente do core 3
+
+A `scripts/dev-seed-assets.js` passou a gravar, para cada jogo, dois mods fictícios desligados (`mods-staging/<chave>/mods-state.json`) e um manual de três páginas em imagem (`manuals/<chave>/meta.json`), com a mesma chave de pasta de `main/fork/mods.js` e `game-manuals.js`. Antes as abas Mods e Manual abriam vazias.
 
 ### Até onde o core 2 prova
 

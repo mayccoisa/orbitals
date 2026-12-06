@@ -1,0 +1,100 @@
+// Core 3 da suíte: a página do jogo nos dois temas. Abre cada aba num jogo da semente (conquistas, capturas, saves e
+// sessões vêm de scripts/dev-seed-assets.js) e confere que o painel mostra conteúdo, não um estado vazio. Cobre também
+// as ações do topo: Jogar (presença; o lançamento de verdade é do core 2, fluxos-jogar.mjs), Favoritar (marca e
+// desmarca) e o menu de Opções (abre numa camada e B fecha).
+import { ate, inicio, clicar } from './fluxos.mjs';
+import { bibConsole } from './fluxos-biblioteca.mjs';
+
+// resumo do painel aberto: tamanho do texto, itens com cara de lista e se há um estado vazio visível
+const painel = sel => `(() => { const p = document.querySelector('${sel}'); if (!p) return null;
+  const vis = e => e.getClientRects().length > 0;
+  const vazio = [...p.querySelectorAll('[class*="empty"], [class*="vazio"]')].filter(vis).map(e => (e.textContent || '').trim().slice(0, 60)).filter(Boolean);
+  const itens = [...p.querySelectorAll('li, [class*="item"], [class*="card"], [class*="row"], [class*="tile"], img')].filter(vis).length;
+  return { txt: p.innerText.trim().length, itens, imgs: [...p.querySelectorAll('img, canvas, [style*="background-image"]')].filter(vis).length, vazio, amostra: p.innerText.trim().replace(/\\s+/g, ' ').slice(0, 90) }; })()`;
+// a camada do menu de Opções: FORK_MODAL no Desktop, camada própria do motor de foco (.fkgm) no Console
+const camadas = sel => `document.querySelectorAll('${sel}').length`;
+// capturas é grade de imagens com pouco texto: vale texto ou imagem
+const cheio = r => !!r && r.itens > 0 && !r.vazio.length && (r.txt > 30 || r.imgs > 0);
+
+// abre cada aba e confere conteúdo; devolve a primeira aba que falhar com o resumo do painel
+export async function abas(page, lista, sel, alvo) {
+  for (const [aba, nome] of lista) {
+    const m = await clicar(page, sel(aba)); if (m) return m;
+    await ate(page, `(r => !!r && r.itens > 0 && !r.vazio.length && (r.txt > 30 || r.imgs > 0))(${painel(alvo)})`, 4000);
+    const r = await page.evaluate(painel(alvo));
+    if (!cheio(r)) return `aba ${nome} sem conteúdo: ${JSON.stringify(r)}`;
+  }
+  return null;
+}
+// Favoritar marca e desmarca (o rótulo do botão muda e volta); Opções abre uma camada que B fecha
+async function acoes(page, { fav, menu, play, camada }) {
+  const vis = await page.evaluate(`[${JSON.stringify(play)}, ${JSON.stringify(fav)}, ${JSON.stringify(menu)}].map(s => [...document.querySelectorAll(s)].some(b => b.getClientRects().length > 0 && !b.disabled))`);
+  if (vis.includes(false)) return `ação do topo ausente ou desligada (Jogar, Favoritar, Opções): ${JSON.stringify(vis)}`;
+  const rotulo = `(b => [b.innerText.trim(), b.title, b.getAttribute('aria-label'), b.getAttribute('aria-pressed'), b.className].join('|'))(document.querySelector(${JSON.stringify(fav)}))`;
+  const antes = await page.evaluate(rotulo);
+  let m = await clicar(page, fav); if (m) return m;
+  if (!(await ate(page, `${rotulo} !== ${JSON.stringify(antes)}`, 3000))) return `Favoritar não mudou o estado (${antes})`;
+  m = await clicar(page, fav); if (m) return m;
+  if (!(await ate(page, `${rotulo} === ${JSON.stringify(antes)}`, 3000))) return 'Favoritar de novo não desfez';
+  const c0 = await page.evaluate(camadas(camada));
+  m = await clicar(page, menu); if (m) return m;
+  if (!(await ate(page, `${camadas(camada)} > ${c0}`, 3000))) return `Opções não abriu camada (${camada})`;
+  // o painel do menu monta logo depois da camada: espera os itens chegarem
+  const itens = `[...[...document.querySelectorAll('${camada}')].pop().querySelectorAll('button, [role=menuitem]')].filter(b => b.getClientRects().length).length`;
+  if (!(await ate(page, `${itens} >= 1`, 3000))) return `menu de Opções com ${await page.evaluate(itens)} itens`;
+  await page.keyboard.press('Escape');
+  if (!(await ate(page, `${camadas(camada)} === ${c0}`, 3000))) return 'B não fechou o menu de Opções';
+  return null;
+}
+
+const D_ABAS = ['Visão geral', 'Conquistas', 'Capturas', 'Dados salvos', 'Mods', 'Manual & encartes'];
+const C_ABAS = [['overview', 'Visão geral'], ['achievements', 'Conquistas'], ['activity', 'Atividade'], ['captures', 'Capturas'], ['saves', 'Saves'], ['mods', 'Mods'], ['manual', 'Manual']];
+
+// um jogo da semente, nunca um dos Jogos Locais E2E (que sobem para o topo depois do core 2 e não têm conquistas)
+const SEMEADO = `(() => { const locais = new Set(((BS_FORK_BRIDGE.getShelves() || []).find(x => x.id === 'local') || { games: [] }).games.map(g => g.id));
+  const c = [...document.querySelectorAll('#rcMain .rc-card[data-gid]')].find(e => !locais.has(e.dataset.gid)); if (!c) return 'nenhum jogo da semente no Início'; c.click(); return null; })()`;
+export async function paginaDesk(page) {
+  const m = (await inicio(page, 'recomp-hub')) || (await page.evaluate(SEMEADO)); if (m) return m;
+  return (await ate(page, `!!document.querySelector('#rcMain > .fkd-game .fkd-tab')`, 5000)) ? null : 'a página .fkd-game não abriu';
+}
+export async function paginaCon(page) {
+  // a página do jogo do caso anterior pode estar aberta por cima da Biblioteca: B até sair
+  for (let i = 0; i < 3 && (await page.evaluate(`!!document.querySelector('.fkg')`)); i++) { await page.keyboard.press('Escape'); await ate(page, `!document.querySelector('.fkg')`, 1500); }
+  const m = await bibConsole(page, /^(Todos os jogos|All games)/); if (m) return m;
+  try { await page.locator('.fkl-tile', { hasNotText: 'E2E' }).filter({ visible: true }).first().click({ timeout: 5000 }); }
+  catch { return 'não achei um jogo da semente em Todos os jogos'; }
+  return (await ate(page, `!!document.querySelector('.fkg .fkg-tab[data-gtab]')`, 5000)) ? null : 'a página do jogo do Console não abriu';
+}
+const TOCA_D = ['renderer/fork/desktop/desktop-game', 'renderer/fork/layouts/recomp-hub', 'scripts/dev-seed'];
+const TOCA_C = ['renderer/fork/theme/console-game', 'renderer/fork/theme/console-library', 'scripts/dev-seed'];
+
+export const FLUXOS_PAGINA = [
+  {
+    id: 'fluxo-desk-jogo-abas', tema: 'padrao', toca: TOCA_D,
+    descricao: 'Desktop: cada aba da página do jogo (Visão geral com a atividade, Conquistas, Capturas, Dados salvos, Mods, Manual) mostra conteúdo',
+    rodar: async page => {
+      const m = await paginaDesk(page); if (m) return m;
+      // no Desktop a atividade do jogo mora na Visão geral (lista de sessões), não numa aba própria
+      if (!(await ate(page, `document.querySelectorAll('.fkd-game .fkd-sess-item').length > 0`, 3000))) return 'Visão geral sem a lista de sessões (atividade)';
+      // o .fkd-tab não carrega data-tab: confere a ordem pelo texto e abre pelo índice
+      const nomes = await page.evaluate(`[...document.querySelectorAll('.fkd-game .fkd-tab')].map(b => b.innerText.trim())`);
+      if (nomes.join('|') !== D_ABAS.join('|')) return `abas diferentes do esperado: ${nomes.join(', ')}`;
+      return abas(page, D_ABAS.map((n, i) => [i, n]), i => `.fkd-game .fkd-tab >> nth=${i}`, '.fkd-game .fkd-panel');
+    }
+  },
+  {
+    id: 'fluxo-desk-jogo-acoes', tema: 'padrao', toca: TOCA_D,
+    descricao: 'Desktop: Jogar presente, Favoritar marca e desmarca, Mais opções abre o menu numa camada e B fecha',
+    rodar: async page => (await paginaDesk(page)) || acoes(page, { play: '.fkd-game [data-dg="play"]', fav: '.fkd-game [data-dg="fav"]', menu: '.fkd-game [data-dg="more"]', camada: '.fk-modal-backdrop' })
+  },
+  {
+    id: 'fluxo-console-jogo-abas', tema: 'console', toca: TOCA_C,
+    descricao: 'Console: cada aba da página do jogo (Visão geral, Conquistas, Atividade, Capturas, Saves, Mods, Manual) mostra conteúdo',
+    rodar: async page => (await paginaCon(page)) || abas(page, C_ABAS, a => `.fkg .fkg-tab[data-gtab="${a}"]`, '.fkg .fkg-panel')
+  },
+  {
+    id: 'fluxo-console-jogo-acoes', tema: 'console', toca: TOCA_C,
+    descricao: 'Console: Jogar presente, Favoritar marca e desmarca, Opções abre o menu numa camada e B fecha',
+    rodar: async page => (await paginaCon(page)) || acoes(page, { play: '.fkg [data-play]', fav: '.fkg [data-fav]', menu: '.fkg [data-gmenu]', camada: '.fkgm' })
+  },
+];

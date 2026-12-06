@@ -50,6 +50,12 @@ function zipSave(content) {
   return Buffer.concat([local, name, data, central, name, end]);
 }
 
+// cópia de gameFolderKey (main/fork/mods.js): a pasta de staging de cada jogo
+function modFolderKey(gameId) {
+  const raw = String(gameId || '').trim();
+  const slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'game';
+  return `${slug}-${require('crypto').createHash('sha1').update(raw).digest('hex').slice(0, 10)}`;
+}
 function seedAssets(dataDir, games, now, writeJson) {
   const DAY = 86400000;
   const { gameKey } = require('../main/gamekey');
@@ -115,6 +121,21 @@ function seedAssets(dataDir, games, now, writeJson) {
     }
     writeJson(path.join(vaultDir, 'index.json'), index);
     entries[game.id] = { title: game.title, systemId: game.sys, savePath, slug, autoBackup: false };
+    // dois mods fictícios desligados por jogo, no staging padrão (mesma chave de pasta de main/fork/mods.js)
+    const modsRoot = path.join(dataDir, 'mods-staging', modFolderKey(game.id));
+    const mods = ['Texturas em alta', 'Tradução revisada'].map((name, j) => {
+      const id = `semente-mod-${j + 1}`;
+      fs.mkdirSync(path.join(modsRoot, 'mods', id, 'dados'), { recursive: true });
+      fs.writeFileSync(path.join(modsRoot, 'mods', id, 'dados', `mod-${j + 1}.txt`), 'fictício');
+      return { id, name, enabled: false, order: j + 1, addedAt: now - (j + 1) * DAY, files: [`dados/mod-${j + 1}.txt`] };
+    });
+    writeJson(path.join(modsRoot, 'mods-state.json'), { version: 1, gameId: game.id, customGameDir: '', mods, deployed: {}, backups: {} });
+    // manual fictício de três páginas em imagem (main/fork/game-manuals.js, mesma chave de pasta)
+    const manualDir = path.join(dataDir, 'manuals', modFolderKey(game.id));
+    fs.mkdirSync(manualDir, { recursive: true });
+    const pages = [1, 2, 3].map(n => `page-00${n}.png`);
+    pages.forEach((f, n) => fs.writeFileSync(path.join(manualDir, f), png(300, 420, i * 11 + n * 37)));
+    writeJson(path.join(manualDir, 'meta.json'), { kind: 'images', files: pages, pageCount: pages.length, sourceName: 'Manual fictício', importedAt: now });
   }
   writeJson(path.join(dataDir, 'captures-config.json'), {
     sourceFolders: capturesRoot, destinationFolder: capturesRoot,
