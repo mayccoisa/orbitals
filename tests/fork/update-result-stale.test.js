@@ -32,3 +32,15 @@ test('install() e restart() limpam o result.json pelo mesmo caminho antes de cha
     assert.ok(!/[^h]helperPaths\(\)/.test(b.replace(/freshHelperPaths/g, 'x')), fn + ' não usa os caminhos sem limpar');
   }
 });
+
+// [FORK] R3 da revisão da 1.28.0: o catch vazio seguia em frente com o result.json velho no lugar, e o guardião do Modo
+// Console o lia como o resultado do auxiliar novo. Agora a falha fica no log e, com o arquivo ainda lá, nada continua.
+test('freshHelperPaths não segue como limpo quando o result.json velho não sai', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orb-upd-'));
+  const rf = path.join(dir, 'result.json');
+  fs.mkdirSync(rf); fs.writeFileSync(path.join(rf, 'x'), '1'); // um diretório no lugar: o rmSync sem recursive falha
+  try {
+    assert.throws(() => updateflow.freshHelperPaths(dir), /previous update result/);
+    assert.equal(fs.existsSync(rf), true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

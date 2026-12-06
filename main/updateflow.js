@@ -101,7 +101,13 @@ function cancel() { if (ctrl) ctrl.abort(); return view(); }
 // para saber se o auxiliar terminou, e um Desfazer logo depois de atualizar achava o da atualização (06/12/2026)
 function freshHelperPaths(dir = updateDir()) {
   const hp = { resultFile: path.join(dir, 'result.json'), logFile: path.join(dir, 'helper.log') };
-  try { fs.rmSync(hp.resultFile, { force: true }); } catch {}
+  // (R3 da revisão da 1.28.0: se o velho não sai, o guardião o leria como resultado novo; então o erro é registrado e,
+  // com o arquivo ainda lá, nada segue como se estivesse limpo)
+  try { fs.rmSync(hp.resultFile, { force: true }); }
+  catch (e) {
+    log('Couldn\'t remove the old update result:', hp.resultFile, e.message);
+    if (fs.existsSync(hp.resultFile)) throw new Error('Couldn\'t clear the previous update result, so nothing was changed. ' + e.message);
+  }
   return hp;
 }
 function launchHelper(script) { fs.mkdirSync(updateDir(), { recursive: true }); return updater.launch(script, { tempDir: D.app.getPath('temp'), env: env() }); }
