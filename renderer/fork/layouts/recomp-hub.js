@@ -227,7 +227,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         </div>
         <nav class="rc-nav">
           ${navBtn('home', 'Início', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>')}
-          ${navBtn('platforms', 'Plataformas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
+          ${navBtn('platforms', 'Biblioteca', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>')}
           ${navBtn('captures', 'Capturas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>')}
           ${navBtn('activity', 'Atividade', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19V5M4 19h16M8 15v-4M13 15V8M18 15v-6"/></svg>')}
           ${navBtn('achievements', 'Conquistas', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>')}
@@ -533,7 +533,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return `
       <div class="rcd-head">
         <div>
-          <h1 class="rcd-title">Plataformas</h1>
+          <h1 class="rcd-title">Biblioteca</h1>
           <p class="rcd-sub">${nPlat} ${nPlat === 1 ? 'plataforma ativa' : 'plataformas ativas'} · ${all.length} ${all.length === 1 ? 'jogo' : 'jogos'} na biblioteca</p>
         </div>
         <span class="rcd-sp"></span>
@@ -589,7 +589,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
     return `
       <div class="rcd-lib-top">
-        <button type="button" class="fk-back" data-rcback="platforms" aria-label="Voltar para Plataformas" title="Voltar para Plataformas (Esc)">${ICO_BACK}<span>Voltar</span></button>
+        <button type="button" class="fk-back" data-rcback="platforms" aria-label="Voltar para a Biblioteca" title="Voltar para a Biblioteca (Esc)">${ICO_BACK}<span>Voltar</span></button>
       </div>
       <div class="rcd-head rcd-lib-head">
         <div class="rc-lib-head-brand">
