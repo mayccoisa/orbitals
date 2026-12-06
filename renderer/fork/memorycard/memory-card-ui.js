@@ -4,6 +4,7 @@
 // ("Jogos no Memory Card") alongside a dedicated management tab ("Configurações").
 
 (() => {
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
   const esc = window.FORK_ESC;
   const forkApi = () => (window.boxshelf && window.boxshelf.fork) || null;
   const bridge = () => window.BS_FORK_BRIDGE || null;
@@ -210,10 +211,10 @@
       if (!state.selectedId || !cards.some(c => c.id === state.selectedId)) {
         state.selectedId = cards[0] ? cards[0].id : '';
       }
-      if (forceToast) setStatus('Memory Card sincronizado com sucesso.', 'ok');
+      if (forceToast) setStatus(t('Memory Card sincronizado com sucesso.'), 'ok');
     } catch (e) {
       console.warn('[fork:memcard] list failed:', e);
-      setStatus('Não foi possível ler o Memory Card: ' + (e.message || e), 'err');
+      setStatus(t('Não foi possível ler o Memory Card: {e}', { e: e.message || e }), 'err');
     } finally {
       state.loading = false;
       paint();
@@ -235,40 +236,40 @@
       <div class="fk-modal narrow">
         <div class="fk-modal-head">
           <div>
-            <div class="fk-upd-kicker">MEMORY CARD · NOVO BLOCO</div>
-            <h2>Vincular Jogo ou Pasta de Save</h2>
+            <div class="fk-upd-kicker">${t('MEMORY CARD · NOVO BLOCO')}</div>
+            <h2>${t('Vincular Jogo ou Pasta de Save')}</h2>
           </div>
-          <button type="button" class="fk-btn" data-mc-add="close">Fechar (Esc / B)</button>
+          <button type="button" class="fk-btn" data-mc-add="close">${t('Fechar (Esc / B)')}</button>
         </div>
         <div class="fk-modal-body">
           <div class="fk-info-banner">
-            Escolha um jogo da sua biblioteca (ou digite um nome) e aponte a pasta onde ele guarda os saves. O Memory Card cria snapshots compactados em <code>.zip</code> e faz backup de segurança antes de qualquer restauração.
+            ${t('Escolha um jogo da sua biblioteca (ou digite um nome) e aponte a pasta onde ele guarda os saves. O Memory Card cria snapshots compactados em <code>.zip</code> e faz backup de segurança antes de qualquer restauração.')}
           </div>
           <div class="fk-field">
-            <label>Escolher jogo da sua biblioteca</label>
+            <label>${t('Escolher jogo da sua biblioteca')}</label>
             <select id="mcPickLibGame">
-              <option value="">— Jogo ou perfil personalizado —</option>
+              <option value="">${t('— Jogo ou perfil personalizado —')}</option>
               ${lib.list.slice(0, 400).map(x => `<option value="${esc(x.g.id)}" data-sys="${esc(x.sh.id)}" data-title="${esc(x.g.title)}">${esc(x.g.title)} (${esc(x.sysShort)})</option>`).join('')}
             </select>
           </div>
           <div class="fk-field">
-            <label>Nome exibido no Memory Card</label>
-            <input id="mcCustomTitle" type="text" placeholder="Ex.: Elden Ring, Shadow of the Colossus, PCSX2 Slot 2…">
+            <label>${t('Nome exibido no Memory Card')}</label>
+            <input id="mcCustomTitle" type="text" placeholder="${t('Ex.: Elden Ring, Shadow of the Colossus, PCSX2 Slot 2…')}">
           </div>
           <label class="mc-chk-row">
             <input id="mcAutoChk" type="checkbox" checked>
-            <span>Gravar backup automaticamente no Memory Card sempre que eu fechar este jogo</span>
+            <span>${t('Gravar backup automaticamente no Memory Card sempre que eu fechar este jogo')}</span>
           </label>
           <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:4px">
-            <button type="button" class="fk-btn" data-mc-add="close">Cancelar</button>
-            <button type="button" class="fk-btn primary" data-mc-add="pick">Escolher pasta de saves…</button>
+            <button type="button" class="fk-btn" data-mc-add="close">${t('Cancelar')}</button>
+            <button type="button" class="fk-btn primary" data-mc-add="pick">${t('Escolher pasta de saves…')}</button>
           </div>
         </div>
       </div>
     `;
     const back = window.FORK_MODAL.open({
       html,
-      ariaLabel: 'Vincular Jogo ao Memory Card'
+      ariaLabel: t('Vincular Jogo ao Memory Card')
     });
     const sel = back.querySelector('#mcPickLibGame');
     const inp = back.querySelector('#mcCustomTitle');
@@ -294,13 +295,13 @@
           state.vaultRoot = res.list.vaultRoot || state.vaultRoot;
           state.selectedId = id;
           state.tab = 'cards';
-          setStatus(`"${title}" adicionado ao Memory Card! Clique em "Gravar Bloco Agora" para criar o primeiro save.`, 'ok');
+          setStatus(t('"{title}" adicionado ao Memory Card! Clique em "Gravar Bloco Agora" para criar o primeiro save.', { title }), 'ok');
           paint();
           if (onDone) onDone();
         }
       } catch (e) {
         console.warn('[fork:memcard] pickAndRegister failed:', e);
-        setStatus('Erro ao vincular pasta: ' + (e.message || e), 'err');
+        setStatus(t('Erro ao vincular pasta: {e}', { e: e.message || e }), 'err');
         paint();
       }
     });
@@ -310,7 +311,7 @@
     const api = forkApi();
     if (!api || !entry || entry.external || state.busyId) return;
     state.busyId = entry.id;
-    setStatus(`Gravando bloco de "${entry.title}" no Memory Card… Não desligue o console!`, 'info');
+    setStatus(t('Gravando bloco de "{title}" no Memory Card… Não desligue o console!', { title: entry.title }), 'info');
     paint();
     try {
       const res = await api.saveVaultBackup({
@@ -325,11 +326,11 @@
         state.external = res.list.external || [];
       }
       state.selectedId = entry.id;
-      setStatus(`Bloco gravado com sucesso para "${entry.title}"!`, 'ok');
+      setStatus(t('Bloco gravado com sucesso para "{title}"!', { title: entry.title }), 'ok');
       if (lastSettingsCtx && lastSettingsCtx.play) lastSettingsCtx.play('open');
     } catch (e) {
       console.warn('[fork:memcard] backup failed:', e);
-      setStatus('Falha ao gravar bloco: ' + (e.message || e), 'err');
+      setStatus(t('Falha ao gravar bloco: {e}', { e: e.message || e }), 'err');
     } finally {
       state.busyId = '';
       paint();
@@ -346,11 +347,11 @@
         state.entries = res.list.entries || [];
         state.external = res.list.external || [];
       }
-      setStatus(`Auto-backup ${next ? 'ativado' : 'desativado'} para "${entry.title}".`, 'ok');
+      setStatus((next ? t('Auto-backup ativado para "{title}".', { title: entry.title }) : t('Auto-backup desativado para "{title}".', { title: entry.title })), 'ok');
       if (lastSettingsCtx && lastSettingsCtx.play) lastSettingsCtx.play('tick', next ? 1 : -1);
     } catch (e) {
       console.warn('[fork:memcard] toggleAuto failed:', e);
-      setStatus('Erro ao alterar auto-backup: ' + (e.message || e), 'err');
+      setStatus(t('Erro ao alterar auto-backup: {e}', { e: e.message || e }), 'err');
     }
     paint();
   }
@@ -359,7 +360,7 @@
     const api = forkApi();
     if (!api || state.busyId) return;
     state.busyId = entryId;
-    setStatus(`Criando backup de segurança e restaurando bloco ${fileLabel}…`, 'info');
+    setStatus(t('Criando backup de segurança e restaurando bloco {f}…', { f: fileLabel }), 'info');
     paint();
     try {
       const res = await api.saveVaultRestore({ id: entryId, zipPath });
@@ -367,11 +368,11 @@
         state.entries = res.list.entries || [];
         state.external = res.list.external || [];
       }
-      setStatus(`Save restaurado (${res.restored || fileLabel})! O save anterior foi salvo em segurança.`, 'ok');
+      setStatus(t('Save restaurado ({f})! O save anterior foi salvo em segurança.', { f: res.restored || fileLabel }), 'ok');
       if (lastSettingsCtx && lastSettingsCtx.play) lastSettingsCtx.play('open');
     } catch (e) {
       console.warn('[fork:memcard] restore failed:', e);
-      setStatus('Erro ao restaurar bloco: ' + (e.message || e), 'err');
+      setStatus(t('Erro ao restaurar bloco: {e}', { e: e.message || e }), 'err');
     } finally {
       state.busyId = '';
       paint();
@@ -383,7 +384,7 @@
     if (!api) return;
     if (state.confirmDelZip !== zipPath) {
       state.confirmDelZip = zipPath;
-      setStatus('Pressione Excluir novamente para apagar este bloco do Memory Card.', 'info');
+      setStatus(t('Pressione Excluir novamente para apagar este bloco do Memory Card.'), 'info');
       paint();
       return;
     }
@@ -394,10 +395,10 @@
         state.entries = res.list.entries || [];
         state.external = res.list.external || [];
       }
-      setStatus('Bloco removido do Memory Card.', 'ok');
+      setStatus(t('Bloco removido do Memory Card.'), 'ok');
     } catch (e) {
       console.warn('[fork:memcard] delete failed:', e);
-      setStatus('Erro ao excluir bloco: ' + (e.message || e), 'err');
+      setStatus(t('Erro ao excluir bloco: {e}', { e: e.message || e }), 'err');
     }
     paint();
   }
@@ -407,7 +408,7 @@
     if (!api || !target) return;
     api.saveVaultOpenPath(target).catch(e => {
       console.warn('[fork:memcard] openPath failed:', e);
-      setStatus('Não foi possível abrir a pasta: ' + (e.message || e), 'err');
+      setStatus(t('Não foi possível abrir a pasta: {e}', { e: e.message || e }), 'err');
       paint();
     });
   }
@@ -417,11 +418,11 @@
       return `
         <div class="mc-empty">
           ${memcardCartridgeSvg()}
-          <h3>Seu Memory Card está vazio</h3>
-          <p>Vincule a pasta de saves de qualquer jogo de PC ou emulador para visualizar seus blocos salvos no estilo clássico do PlayStation 2 e restaurar versões com 1 clique.</p>
+          <h3>${t('Seu Memory Card está vazio')}</h3>
+          <p>${t('Vincule a pasta de saves de qualquer jogo de PC ou emulador para visualizar seus blocos salvos no estilo clássico do PlayStation 2 e restaurar versões com 1 clique.')}</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px">
-            <button type="button" class="fk-btn primary mc-focusable" data-fkey="empty-add" data-mc-act="add">+ Vincular Primeiro Jogo</button>
-            <button type="button" class="fk-btn mc-focusable" data-fkey="empty-cfg" data-mc-tab="config">Ir para Configurações</button>
+            <button type="button" class="fk-btn primary mc-focusable" data-fkey="empty-add" data-mc-act="add">${t('+ Vincular Primeiro Jogo')}</button>
+            <button type="button" class="fk-btn mc-focusable" data-fkey="empty-cfg" data-mc-tab="config">${t('Ir para Configurações')}</button>
           </div>
         </div>
       `;
@@ -445,18 +446,18 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               ${[
-                ['all', `Todos (${counts.all})`],
+                ['all', t('Todos ({n})', { n: counts.all })],
                 ['steam', `Steam (${counts.steam})`],
-                ['nonsteam', `Não-Steam & Locais (${counts.nonsteam})`],
-                ['emulator', `Consoles (${counts.emulator})`]
+                ['nonsteam', t('Não-Steam & Locais ({n})', { n: counts.nonsteam })],
+                ['emulator', t('Consoles ({n})', { n: counts.emulator })]
               ].map(([k, lbl]) => `
                 <button type="button" class="fk-sort-pill mc-focusable ${state.filterKind === k ? 'active' : ''}" data-fkey="filt:${k}" data-mc-filt="${k}">${lbl}</button>
               `).join('')}
             </div>
-            <input id="mcSearchInput" class="fk-search" type="search" placeholder="Filtrar jogo no cartão…" value="${esc(state.search)}" style="width:190px;padding:6px 11px;font-size:12.5px">
+            <input id="mcSearchInput" class="fk-search" type="search" placeholder="${t('Filtrar jogo no cartão…')}" value="${esc(state.search)}" style="width:190px;padding:6px 11px;font-size:12.5px">
           </div>
 
-          <div class="mc-pane-kicker">BLOCOS DE JOGOS (${cards.length}) · STEAM, NÃO-STEAM & CONSOLES</div>
+          <div class="mc-pane-kicker">${t('BLOCOS DE JOGOS ({n}) · STEAM, NÃO-STEAM & CONSOLES', { n: cards.length })}</div>
           <div class="mc-blocks-grid" id="mcBlocksGrid">
             ${cards.length ? cards.map(c => {
               const isSel = c.id === sel.id;
@@ -465,7 +466,7 @@
               const snapCount = (c.snapshots && c.snapshots.length) || 0;
               const sizeText = snapCount > 0
                 ? `${fmtBytes(c.totalBytes)}`
-                : (c.liveBytes > 0 ? `${fmtBytes(c.liveBytes)} no PC` : 'Pronto p/ gravar');
+                : (c.liveBytes > 0 ? t('{b} no PC', { b: fmtBytes(c.liveBytes) }) : t('Pronto p/ gravar'));
               return `
                 <button type="button"
                   class="mc-block mc-focusable ${isSel ? 'selected' : ''} ${snapCount === 0 && !c.liveBytes ? 'unsaved' : ''}"
@@ -474,7 +475,7 @@
                   style="--mc-accent:${esc(badge.color)}">
                   <div class="mc-block-top">
                     <span class="mc-plat-chip" style="border-color:${esc(badge.color)}66;color:${esc(badge.color)}">${esc(c.external ? 'RECOMP' : badge.label)}</span>
-                    ${c.autoBackup ? '<span class="mc-auto-chip">AUTO</span>' : (snapCount > 0 ? `<span class="mc-cnt-chip">${snapCount} ${snapCount === 1 ? 'bloco' : 'blocos'}</span>` : `<span class="mc-cnt-chip dim">${esc(c.sourceTag || 'Ativo')}</span>`)}
+                    ${c.autoBackup ? '<span class="mc-auto-chip">AUTO</span>' : (snapCount > 0 ? `<span class="mc-cnt-chip">${t({ one: '{n} bloco', other: '{n} blocos' }, { n: snapCount })}</span>` : `<span class="mc-cnt-chip dim">${esc(c.sourceTag || t('Ativo'))}</span>`)}
                   </div>
                   <div class="mc-pedestal">
                     <div class="mc-jewel">
@@ -486,7 +487,7 @@
                   <div class="mc-block-size">${esc(sizeText)}</div>
                 </button>
               `;
-            }).join('') : `<div style="grid-column:1/-1;padding:30px;text-align:center;color:#94a3b8">Nenhum jogo encontrado para este filtro.</div>`}
+            }).join('') : `<div style="grid-column:1/-1;padding:30px;text-align:center;color:#94a3b8">${t('Nenhum jogo encontrado para este filtro.')}</div>`}
           </div>
         </div>
 
@@ -498,16 +499,16 @@
             <div class="mc-insp-meta">
               <div class="mc-insp-badges">
                 <span class="mc-plat-chip" style="border-color:${esc(selBadge.color)}88;color:${esc(selBadge.color)}">${esc(sel.external ? 'RECOMP LAUNCHER' : selBadge.label)}</span>
-                ${sel.sourceTag ? `<span class="mc-cnt-chip">${esc(sel.sourceTag)}</span>` : (sel.autoDetected ? '<span class="mc-cnt-chip">Auto-detectado</span>' : '')}
-                ${sel.autoBackup ? '<span class="mc-auto-chip">Auto-Backup ON</span>' : ''}
+                ${sel.sourceTag ? `<span class="mc-cnt-chip">${esc(sel.sourceTag)}</span>` : (sel.autoDetected ? '<span class="mc-cnt-chip">' + t('Auto-detectado') + '</span>' : '')}
+                ${sel.autoBackup ? '<span class="mc-auto-chip">' + t('Auto-Backup ON') + '</span>' : ''}
               </div>
               <h3 class="mc-insp-title">${esc(sel.title)}</h3>
               <div class="mc-insp-stats">
-                <span><b>${selSnaps.length}</b> ${selSnaps.length === 1 ? 'gravação' : 'gravações'}</span>
+                <span>${t({ one: '<b>{n}</b> gravação', other: '<b>{n}</b> gravações' }, { n: selSnaps.length })}</span>
                 <span>·</span>
                 <span><b>${esc(fmtBytes(sel.totalBytes))}</b></span>
               </div>
-              ${sel.lastAt ? `<div class="mc-insp-last">Última atividade: ${esc(fmtDt(sel.lastAt))}</div>` : ''}
+              ${sel.lastAt ? `<div class="mc-insp-last">${t('Última atividade: {d}', { d: esc(fmtDt(sel.lastAt)) })}</div>` : ''}
             </div>
           </div>
 
@@ -515,23 +516,23 @@
             <div class="mc-insp-actions">
               ${sel.savePath ? `
                 <button type="button" class="fk-btn primary mc-focusable" id="mcBtnBackupNow" data-fkey="insp:backup" data-mc-backup="${esc(sel.id)}" ${state.busyId ? 'disabled' : ''}>
-                  ${state.busyId === sel.id ? 'Gravando bloco…' : '💾 Gravar Bloco Agora'}
+                  ${state.busyId === sel.id ? t('Gravando bloco…') : t('💾 Gravar Bloco Agora')}
                 </button>
                 <button type="button" class="fk-btn mc-focusable" data-fkey="insp:auto" data-mc-auto="${esc(sel.id)}">
-                  ${sel.autoBackup ? 'Auto-Backup: ON' : 'Auto-Backup: OFF'}
+                  ${sel.autoBackup ? t('Auto-Backup: ON') : t('Auto-Backup: OFF')}
                 </button>
               ` : ''}
-              ${(sel.savePath || sel.ludusaviDir) ? `<button type="button" class="fk-btn mc-focusable" data-fkey="insp:open" data-mc-open="${esc(sel.savePath || sel.ludusaviDir)}">📂 Pasta</button>` : ''}
+              ${(sel.savePath || sel.ludusaviDir) ? `<button type="button" class="fk-btn mc-focusable" data-fkey="insp:open" data-mc-open="${esc(sel.savePath || sel.ludusaviDir)}">${t('📂 Pasta')}</button>` : ''}
             </div>
           ` : `
             <div class="mc-insp-actions">
-              <button type="button" class="fk-btn mc-focusable" data-fkey="insp:open-ext" data-mc-open="${esc(sel.backupDir)}">📂 Abrir pasta de backups externos</button>
+              <button type="button" class="fk-btn mc-focusable" data-fkey="insp:open-ext" data-mc-open="${esc(sel.backupDir)}">${t('📂 Abrir pasta de backups externos')}</button>
             </div>
           `}
 
           <div class="mc-slots-head">
-            <span>SLOTS GRAVADOS (${selSnaps.length})</span>
-            ${!sel.external ? '<small>Restaurar cria cópia de segurança antes</small>' : '<small>Somente leitura</small>'}
+            <span>${t('SLOTS GRAVADOS ({n})', { n: selSnaps.length })}</span>
+            ${!sel.external ? '<small>' + t('Restaurar cria cópia de segurança antes') + '</small>' : '<small>' + t('Somente leitura') + '</small>'}
           </div>
 
           <div class="mc-slots-list">
@@ -544,17 +545,17 @@
                 </div>
                 ${!sel.external ? `
                   <div class="mc-slot-btns">
-                    <button type="button" class="fk-btn small primary mc-focusable" data-fkey="slot-res:${i}" data-mc-restore="${esc(sel.id)}" data-mc-zip="${esc(sn.path)}" data-mc-file="${esc(sn.file)}" ${state.busyId ? 'disabled' : ''}>Restaurar</button>
+                    <button type="button" class="fk-btn small primary mc-focusable" data-fkey="slot-res:${i}" data-mc-restore="${esc(sel.id)}" data-mc-zip="${esc(sn.path)}" data-mc-file="${esc(sn.file)}" ${state.busyId ? 'disabled' : ''}>${t('Restaurar')}</button>
                     ${!sn.readonlySlot ? `
-                      <button type="button" class="fk-btn small mc-focusable ${state.confirmDelZip === sn.path ? 'mc-danger-confirm' : ''}" data-fkey="slot-del:${i}" data-mc-del="${esc(sn.path)}">${state.confirmDelZip === sn.path ? 'Confirmar?' : 'Excluir'}</button>
+                      <button type="button" class="fk-btn small mc-focusable ${state.confirmDelZip === sn.path ? 'mc-danger-confirm' : ''}" data-fkey="slot-del:${i}" data-mc-del="${esc(sn.path)}">${state.confirmDelZip === sn.path ? t('Confirmar?') : t('Excluir')}</button>
                     ` : ''}
                   </div>
                 ` : ''}
               </div>
             `).join('') : `
               <div class="mc-slots-empty">
-                Save ativo detectado no PC para <b>${esc(sel.title)}</b>${sel.liveBytes ? ` (${esc(fmtBytes(sel.liveBytes))})` : ''}.<br>
-                Use <b>Gravar Bloco Agora</b> acima para salvar um ponto de restauração no Memory Card.
+                ${t('Save ativo detectado no PC para <b>{title}</b>{size}.', { title: esc(sel.title), size: sel.liveBytes ? ` (${esc(fmtBytes(sel.liveBytes))})` : '' })}<br>
+                ${t('Use <b>Gravar Bloco Agora</b> acima para salvar um ponto de restauração no Memory Card.')}
               </div>
             `}
           </div>
@@ -568,14 +569,14 @@
       <div class="mc-cfg-wrap">
         <div class="mc-cfg-toolbar">
           <div class="mc-cfg-toolbar-left">
-            <button type="button" class="fk-btn primary mc-focusable" data-fkey="cfg:add" data-mc-act="add">+ Vincular Novo Jogo / Pasta de Save</button>
-            ${state.vaultRoot ? `<button type="button" class="fk-btn mc-focusable" data-fkey="cfg:vault" data-mc-open="${esc(state.vaultRoot)}">📂 Abrir Cofre Central (Explorer)</button>` : ''}
+            <button type="button" class="fk-btn primary mc-focusable" data-fkey="cfg:add" data-mc-act="add">${t('+ Vincular Novo Jogo / Pasta de Save')}</button>
+            ${state.vaultRoot ? `<button type="button" class="fk-btn mc-focusable" data-fkey="cfg:vault" data-mc-open="${esc(state.vaultRoot)}">${t('📂 Abrir Cofre Central (Explorer)')}</button>` : ''}
           </div>
-          <button type="button" class="fk-btn mc-focusable" data-fkey="cfg:refresh" data-mc-act="refresh">🔄 Re-escanear Emuladores</button>
+          <button type="button" class="fk-btn mc-focusable" data-fkey="cfg:refresh" data-mc-act="refresh">${t('🔄 Re-escanear Emuladores')}</button>
         </div>
 
         <div class="mc-info-note">
-          <b>Como funciona o Memory Card:</b> O Orbitals Game detecta automaticamente os Memory Cards dos seus emuladores (PCSX2, DuckStation, Dolphin, PPSSPP, Eden/Switch, RPCS3, shadPS4, Xenia, Citra) e permite vincular a pasta de saves de qualquer jogo de PC/Local. Quando o <b>Auto-Backup</b> está ligado, um novo bloco <code>.zip</code> é gravado automaticamente toda vez que você fecha o jogo.
+          ${t('<b>Como funciona o Memory Card:</b> O Orbitals Game detecta automaticamente os Memory Cards dos seus emuladores (PCSX2, DuckStation, Dolphin, PPSSPP, Eden/Switch, RPCS3, shadPS4, Xenia, Citra) e permite vincular a pasta de saves de qualquer jogo de PC/Local. Quando o <b>Auto-Backup</b> está ligado, um novo bloco <code>.zip</code> é gravado automaticamente toda vez que você fecha o jogo.')}
         </div>
 
         <div class="mc-cfg-list">
@@ -588,25 +589,25 @@
                   <div class="mc-cfg-title-row">
                     <span class="mc-plat-chip" style="border-color:${esc(badge.color)}66;color:${esc(badge.color)}">${esc(badge.label)}</span>
                     <b>${esc(e.title)}</b>
-                    ${e.autoDetected ? '<span class="mc-cnt-chip">Auto-detectado</span>' : '<span class="mc-cnt-chip">Vinculado</span>'}
-                    <span class="mc-path-state ${e.exists !== false ? 'ok' : 'miss'}">${e.exists !== false ? '✓ Pasta ativa' : '⚠ Pasta não encontrada'}</span>
+                    ${e.autoDetected ? '<span class="mc-cnt-chip">' + t('Auto-detectado') + '</span>' : '<span class="mc-cnt-chip">' + t('Vinculado') + '</span>'}
+                    <span class="mc-path-state ${e.exists !== false ? 'ok' : 'miss'}">${e.exists !== false ? t('✓ Pasta ativa') : t('⚠ Pasta não encontrada')}</span>
                   </div>
-                  <div class="mc-cfg-path">${esc(e.savePath || 'Sem pasta definida')}</div>
-                  <div class="mc-cfg-sub">${snaps} ${snaps === 1 ? 'bloco salvo' : 'blocos salvos'} no Memory Card</div>
+                  <div class="mc-cfg-path">${esc(e.savePath || t('Sem pasta definida'))}</div>
+                  <div class="mc-cfg-sub">${t({ one: '{n} bloco salvo no Memory Card', other: '{n} blocos salvos no Memory Card' }, { n: snaps })}</div>
                 </div>
                 <div class="mc-cfg-btns">
                   <button type="button" class="fk-btn small mc-focusable ${e.autoBackup ? 'mc-auto-on' : ''}" data-fkey="cfg-auto:${idx}" data-mc-auto="${esc(e.id)}">
-                    ${e.autoBackup ? 'Auto-Backup: LIGADO' : 'Auto-Backup: DESLIGADO'}
+                    ${e.autoBackup ? t('Auto-Backup: LIGADO') : t('Auto-Backup: DESLIGADO')}
                   </button>
                   <button type="button" class="fk-btn small primary mc-focusable" data-fkey="cfg-bk:${idx}" data-mc-backup="${esc(e.id)}" ${state.busyId ? 'disabled' : ''}>
-                    Gravar Agora
+                    ${t('Gravar Agora')}
                   </button>
-                  ${e.savePath ? `<button type="button" class="fk-btn small mc-focusable" data-fkey="cfg-open:${idx}" data-mc-open="${esc(e.savePath)}">Abrir Pasta</button>` : ''}
-                  <button type="button" class="fk-btn small mc-focusable" data-fkey="cfg-view:${idx}" data-mc-jump="${esc(e.id)}">Ver no Cartão</button>
+                  ${e.savePath ? `<button type="button" class="fk-btn small mc-focusable" data-fkey="cfg-open:${idx}" data-mc-open="${esc(e.savePath)}">${t('Abrir Pasta')}</button>` : ''}
+                  <button type="button" class="fk-btn small mc-focusable" data-fkey="cfg-view:${idx}" data-mc-jump="${esc(e.id)}">${t('Ver no Cartão')}</button>
                 </div>
               </div>
             `;
-          }).join('') : `<div class="mc-slots-empty">Nenhuma pasta de save vinculada ou detectada ainda. Clique em <b>+ Vincular Novo Jogo / Pasta de Save</b> acima.</div>`}
+          }).join('') : `<div class="mc-slots-empty">${t('Nenhuma pasta de save vinculada ou detectada ainda. Clique em <b>+ Vincular Novo Jogo / Pasta de Save</b> acima.')}</div>`}
         </div>
       </div>
     `;
@@ -629,25 +630,25 @@
             <div>
               <div class="mc-kicker">MEMORY CARD · MAGICGATE SLOT 1</div>
               <div class="mc-capacity-line">
-                <span><b>${cards.length}</b> ${cards.length === 1 ? 'jogo listado' : 'jogos listados'}</span>
+                <span>${t({ one: '<b>{n}</b> jogo listado', other: '<b>{n}</b> jogos listados' }, { n: cards.length })}</span>
                 <span>·</span>
-                <span><b>${totalSnaps}</b> ${totalSnaps === 1 ? 'bloco gravado' : 'blocos gravados'}</span>
+                <span>${t({ one: '<b>{n}</b> bloco gravado', other: '<b>{n}</b> blocos gravados' }, { n: totalSnaps })}</span>
                 <span>·</span>
-                <span><b>${esc(fmtBytes(totalBytes))}</b> ocupados</span>
-                ${totalBlocks ? `<span class="mc-active-pill">${totalBlocks} ativos</span>` : ''}
+                <span>${t('<b>{b}</b> ocupados', { b: esc(fmtBytes(totalBytes)) })}</span>
+                ${totalBlocks ? `<span class="mc-active-pill">${t('{n} ativos', { n: totalBlocks })}</span>` : ''}
               </div>
               <div class="mc-gauge" aria-hidden="true"><i style="width:${gaugePct}%"></i></div>
             </div>
           </div>
 
-          <div class="mc-tabs" role="tablist" aria-label="Visualização do Memory Card">
+          <div class="mc-tabs" role="tablist" aria-label="${t('Visualização do Memory Card')}">
             <button type="button" role="tab" aria-selected="${state.tab === 'cards'}" class="mc-tab mc-focusable ${state.tab === 'cards' ? 'active' : ''}" data-fkey="tab:cards" data-mc-tab="cards">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
-              <span>Jogos no Memory Card</span>
+              <span>${t('Jogos no Memory Card')}</span>
             </button>
             <button type="button" role="tab" aria-selected="${state.tab === 'config'}" class="mc-tab mc-focusable ${state.tab === 'config' ? 'active' : ''}" data-fkey="tab:config" data-mc-tab="config">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>
-              <span>Configurações</span>
+              <span>${t('Configurações')}</span>
             </button>
           </div>
         </header>
@@ -933,15 +934,15 @@
 
   function settingsHints() {
     const hints = [
-      ['lr', '← → ↑ ↓', 'Navegar'],
-      ['a', 'Enter', 'Selecionar', 'a']
+      ['lr', '← → ↑ ↓', t('Navegar')],
+      ['a', 'Enter', t('Selecionar'), 'a']
     ];
     if (state.tab === 'cards') {
-      hints.push(['x', 'F1', 'Gravar Bloco', 'x']);
-      hints.push(['y', 'Del', 'Configurações', 'y']);
+      hints.push(['x', 'F1', t('Gravar Bloco'), 'x']);
+      hints.push(['y', 'Del', t('Configurações'), 'y']);
     } else {
-      hints.push(['x', 'F1', 'Vincular Jogo', 'x']);
-      hints.push(['y', 'Del', 'Jogos Salvos', 'y']);
+      hints.push(['x', 'F1', t('Vincular Jogo'), 'x']);
+      hints.push(['y', 'Del', t('Jogos Salvos'), 'y']);
     }
     return hints;
   }
@@ -964,8 +965,8 @@
       html: `
         <div class="fk-modal wide">
           <div class="fk-modal-head">
-            <h2>Memory Card · Blocos de Jogos Salvos</h2>
-            <button type="button" class="fk-btn" data-mcm="close">Fechar (Esc / B)</button>
+            <h2>${t('Memory Card · Blocos de Jogos Salvos')}</h2>
+            <button type="button" class="fk-btn" data-mcm="close">${t('Fechar (Esc / B)')}</button>
           </div>
           <div class="fk-modal-body" id="mcModalBody"></div>
         </div>
