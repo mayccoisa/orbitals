@@ -207,4 +207,6 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "{n} aplicativos iniciados em segundo plano.": "{n} apps started in the background.",
   "Todos os aplicativos ativos já estão em execução.": "All active apps are already running.",
   "Alternar / Selecionar": "Toggle / Select",
+  "Melhoria": "Improvement",
+  "Correção": "Fix",
 });

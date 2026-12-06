@@ -7,6 +7,9 @@
   const escDefault = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ESC_MAP[c]);
 
   const KIND_LABEL = { new: 'Novo', improve: 'Melhoria', fix: 'Correção' };
+  // Rótulo do leitor de tela no idioma da pessoa; as chaves literais ficam aqui para a régua do idioma.
+  const t = k => (root && root.FORK_I18N ? root.FORK_I18N.t(k) : k);
+  const kindLabel = kind => (kind === 'new' ? t('Novo') : kind === 'fix' ? t('Correção') : t('Melhoria'));
   const ICONS = {
     // estrela de quatro pontas: novo
     new: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/>',
@@ -140,7 +143,7 @@
   function itemHtml(raw, heading, esc, figures) {
     const it = parseNoteItem(raw, heading);
     const ico = `<span class="fk-rn-ico" data-kind="${it.kind}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[it.kind]}</svg></span>`;
-    const sr = `<span class="fk-rn-sr">${KIND_LABEL[it.kind]}: </span>`;
+    const sr = `<span class="fk-rn-sr">${kindLabel(it.kind)}: </span>`;
     const titleHtml = it.title ? `<span class="fk-rn-title">${inlineHtml(it.title, esc)}</span>` : '';
     if (!it.body) {
       return `<li class="fk-rn-item"><div class="fk-rn-row">${ico}<span class="fk-rn-txt">${sr}${titleHtml}</span></div></li>`;
