@@ -241,11 +241,23 @@ function onUndo() {
 // O jogo apareceu de fato (a janela dele ficou em tela cheia pela primeira vez). O que veio antes, desde o clique em
 // Jogar, era o emulador ou o launcher preparando: atualização, instalação, loader. Esse tempo não é tempo jogado, então
 // a sessão passa a começar aqui. Só o primeiro aviso conta; sem aviso nenhum, a sessão segue contando do lançamento.
-function onPlaying(nowMs = Date.now()) {
+// keepStart: o jogador já jogava em janela antes da tela cheia (playStartAfterFullscreen), e o início fica no lançamento.
+function onPlaying(nowMs = Date.now(), { keepStart = false } = {}) {
   if (!activeSession) return null;
   if (activeSession.playingAt) return activeSession;
-  activeSession.playingAt = Math.max(activeSession.startedAt, Math.round(nowMs));
+  activeSession.playingAt = keepStart ? activeSession.startedAt : Math.max(activeSession.startedAt, Math.round(nowMs));
   return activeSession;
+}
+
+// [FORK] Quanto o primeiro GAMEFS pode tirar do início (revisão de 06/12/2026). O padwatch espera a tela cheia por até
+// 30 min, então deslocar sempre apagava o tempo de quem jogou em janela e só depois foi para tela cheia. O sinal é a
+// contagem do padwatch: segundos com botão apertado no controle, com a janela do jogo na frente e a capa baixa. Com
+// WINDOW_PLAY_MIN_SEC ou mais, o jogador já jogava e o início fica; abaixo disso, o que veio antes era preparo e sai.
+const WINDOW_PLAY_MIN_SEC = 20;
+function playStartAfterFullscreen({ startedAt, fsAt, windowPlaySec = 0 } = {}) {
+  const start = Math.round(+startedAt || 0), fs = Math.max(start, Math.round(+fsAt || start));
+  if ((+windowPlaySec || 0) >= WINDOW_PLAY_MIN_SEC) return { at: start, discardedMs: 0, keepStart: true };
+  return { at: fs, discardedMs: fs - start, keepStart: false };
 }
 
 function onEnd(nowMs = Date.now(), minDurationSec = 1) {
@@ -923,6 +935,7 @@ module.exports = {
   onTrack,
   onUndo,
   onPlaying,
+  playStartAfterFullscreen,
   onEnd,
   mergeSessions,
   mergeCloudSessions,

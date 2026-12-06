@@ -350,7 +350,7 @@ $mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $
 # (beta.6) $tbHid: this helper has the taskbar hidden (it's shown again if Orbitals Game goes away); $coverOn: Orbitals Game's black
 # cover is up (kept over the game's windows); $everFs / $goneAt / $goneSent: the game's window was up fullscreen, and
 # since when it has had none (the game closed from its own menu: Orbitals Game covers the screen until the emulator exits)
-$tbHid = __TBHIDE__; $coverOn = $false; $everFs = $false; $goneAt = 0; $goneSent = $false
+$tbHid = __TBHIDE__; $coverOn = $false; $winPlay = 0; $winPlayAt = -1; $everFs = $false; $goneAt = 0; $goneSent = $false
 if ($tbHid) { [XI]::Taskbar($false) | Out-Null }
 function TbBack() { if ($script:tbHid) { [XI]::Taskbar($true) | Out-Null; $script:tbHid = $false } }
 $menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $r3Held = @(0,0,0,0,0,0); $ssHeld = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
@@ -493,7 +493,7 @@ while ($true) {
   # the game's window is up and fullscreen: Orbitals Game can lift its loading screen now, and playtime starts here
   # (every 100 ms for the first minute, then every second up to 30 minutes: an emulator applying a game update first)
   if ($waitFs -and $appPid -gt 0 -and ($now - $wfAt).TotalMilliseconds -gt $(if (($now - $t0).TotalSeconds -gt 60) { 1000 } else { 100 })) { $wfAt = $now
-    if ([XI]::FullscreenOf([int[]]$fam)) { Write-Output "GAMEFS"; $waitFs = $false; $everFs = $true } elseif (($now - $t0).TotalMinutes -gt 30) { $waitFs = $false } }
+    if ([XI]::FullscreenOf([int[]]$fam)) { Write-Output ("GAMEFS " + $winPlay); $waitFs = $false; $everFs = $true } elseif (($now - $t0).TotalMinutes -gt 30) { $waitFs = $false } }
   # (pointer mode only: skip the slow full process listing while the game's family is already in front; it hitched the pointer)
   if ($needFam -and $appPid -gt 0 -and ($now - $famAt).TotalSeconds -gt $(if ($fsDone) { 6 } else { 2 })) { $famAt = $now; if (-not ($fsDone -and -not $waitFs -and ($fam -contains [int][XI]::FgPid()))) { $fam = Family $appPid } }
   if (-not $fsDone -and $fsPid -gt 0 -and ($now - $probeAt).TotalMilliseconds -gt 300) {
@@ -562,6 +562,9 @@ while ($true) {
     $padMask = $padMask -bor (1 -shl $i)
     $g = $s.Gamepad; $b = [int]$g.wButtons
     $tapped = [Math]::Max(0, [int]$acc[$i]) # pressed at some point since the last pass, even if already released
+    # [FORK] tempo jogado: cada segundo com botão apertado, a janela do jogo na frente e a capa baixa é jogo em janela antes da
+    # tela cheia; o GAMEFS leva a soma, e sem ela o que veio antes do GAMEFS é preparo (loader, atualização do emulador)
+    if ($waitFs -and -not $coverOn -and $appPid -gt 0 -and ($b -bor $tapped) -ne 0) { $sec = [int][Math]::Floor($ms / 1000); if ($sec -ne $winPlayAt) { $winPlayAt = $sec; if ($fam -contains [int][XI]::FgPid()) { $winPlay += 1 } } }
     if ($seenAt[$i] -eq 0) { $seenAt[$i] = $ms; $bootMask[$i] = ($b -bor $tapped); $connWait[$i] = $(if ($passes -gt 2) { 650 } else { 0 }) }
     $bootMask[$i] = $bootMask[$i] -band ($b -bor $tapped)
     $b = $b -band (-bnot $bootMask[$i])
@@ -746,7 +749,9 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       if (line === 'READY') log('padwatch ready:', comboName, 'in', Date.now() - t0, 'ms');
       if (line === 'QUIT') { me.quit = true; log('padwatch: quit combo'); try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } }
       if (line === 'FULLSCREEN') log('padwatch: sent fullscreen key');
-      if (line === 'GAMEFS' && opts.onFullscreen) { try { opts.onFullscreen(); } catch (e) { log('padwatch onFullscreen', e.message); } }
+      // [FORK] GAMEFS <segundos jogados na janela antes da tela cheia> (sem o número: padwatch antigo, conta como preparo)
+      const fsm = /^GAMEFS(?: (\d+))?$/.exec(line);
+      if (fsm && opts.onFullscreen) { try { opts.onFullscreen({ windowPlaySec: fsm[1] ? +fsm[1] : 0 }); } catch (e) { log('padwatch onFullscreen', e.message); } }
       if ((line === 'GAMEGONE' || line === 'GAMEBACK') && opts.onWindow) { try { opts.onWindow(line === 'GAMEBACK'); } catch (e) { log('padwatch onWindow', e.message); } }
       if (line.startsWith('TASKBAR-DONE')) { const f = tbWait; tbWait = null; if (f) f(true); }
       if ((line === 'HOME' || line.startsWith('HOME ')) && opts.onHome) { homeNin = line === 'HOME 4'; try { opts.onHome(line === 'HOME 5' ? 'ps' : line === 'HOME 4' ? 'nintendo' : ''); } catch (e) { log('padwatch onHome', e.message); } } // (the pad's prompts: slot 5 PlayStation, 4 Nintendo, XInput unknown)
