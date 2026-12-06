@@ -90,8 +90,8 @@ function recompNotify(ev) {
     const g = ev.game;
     notifications.push({
       category: 'system', icon: 'system', showToast: true,
-      title: ev.manual ? 'Versão nova encontrada' : 'Atualização de recompilação',
-      body: ev.manual ? `${g.title}: a versão ${g.latest} está na pasta (instalada ${g.version || '?'})` : `${g.title}: versão ${g.latest} disponível (instalada ${g.version || g.tag})`,
+      title: ev.manual ? t('Versão nova encontrada') : t('Atualização de recompilação'),
+      body: ev.manual ? t('{jogo}: a versão {v} está na pasta (instalada {atual})', { jogo: g.title, v: g.latest, atual: g.version || '?' }) : t('{jogo}: versão {v} disponível (instalada {atual})', { jogo: g.title, v: g.latest, atual: g.version || g.tag }),
       gameId: g.id, thumb: coverLookup(g.id),
       dedupeKey: `recomp:${g.id}:${g.latest}`, dedupeWindowMs: 30 * 86400000,
       action: { type: 'open-game', gameId: g.id }
@@ -214,7 +214,7 @@ function emuDl() {
   emuDownload = createEmuDownload({
     dataDir: deps.app.getPath('userData'), docsDir: process.env.ORBITALS_EMU_DOCS || deps.app.getPath('documents'), log: deps.log, retroSystems,
     emit: p => send('fork:emudl:progress', p),
-    pickDir: () => pickFolder('Pasta onde o Orbitals guarda os emuladores')
+    pickDir: () => pickFolder(t('Pasta onde o Orbitals guarda os emuladores'))
   });
   return emuDownload;
 }
@@ -801,17 +801,17 @@ function registerIpc() {
   handle('fork:achievements:pickSound', async o => {
     const raw = str(obj(o).tier, 24);
     const trophy = ACH_TROPHIES.includes(raw) ? raw : LEGACY_PREVIEW[raw];
-    if (!trophy) return { ok: false, error: 'Troféu inválido.' };
+    if (!trophy) return { ok: false, error: t('Troféu inválido.') };
     const choice = await deps.openDialog(deps.getWin() || undefined, {
       title: t('Selecionar som da conquista'),
       properties: ['openFile'],
-      filters: [{ name: 'Áudio', extensions: ['wav', 'mp3', 'ogg', 'flac', 'm4a'] }]
+      filters: [{ name: t('Áudio'), extensions: ['wav', 'mp3', 'ogg', 'flac', 'm4a'] }]
     });
     if (!choice || choice.canceled || !choice.filePaths || !choice.filePaths[0]) return { canceled: true };
     const src = choice.filePaths[0];
     const ext = path.extname(src).toLowerCase();
-    if (!['.wav', '.mp3', '.ogg', '.flac', '.m4a'].includes(ext)) return { ok: false, error: 'Formato de áudio não suportado.' };
-    if (!achSoundsDir) return { ok: false, error: 'Pasta de sons não inicializada.' };
+    if (!['.wav', '.mp3', '.ogg', '.flac', '.m4a'].includes(ext)) return { ok: false, error: t('Formato de áudio não suportado.') };
+    if (!achSoundsDir) return { ok: false, error: t('Pasta de sons não inicializada.') };
     await fsp.mkdir(achSoundsDir, { recursive: true });
     const dest = path.join(achSoundsDir, `${trophy}_${Date.now()}${ext}`);
     await fsp.copyFile(src, dest);
@@ -973,11 +973,11 @@ function registerIpc() {
 
   // news
   // busca de imagens: só a pedido da pessoa; a escolha volta por id de resultado, nunca URL nem caminho
-  const imgOff = { ok: false, error: 'Busca de imagens indisponível.' };
+  const imgOff = { ok: false, error: t('Busca de imagens indisponível.') };
   handle('fork:imgsearch:search', o => (imageSearch ? imageSearch.search(String(obj(o).id || '').slice(0, 300), String(obj(o).term || '').slice(0, 200), String(obj(o).kind || '')) : imgOff));
   handle('fork:imgsearch:page', o => (imageSearch ? imageSearch.page(Math.max(0, Math.min(5, Math.floor(+obj(o).page || 0)))) : imgOff));
   handle('fork:imgsearch:choose', o => (imageSearch ? imageSearch.choose(String(obj(o).id || '').slice(0, 40)) : imgOff));
-  handle('fork:news:article', o => (newsReader ? newsReader.read(String(obj(o).id || '').slice(0, 600)) : { ok: false, reason: 'off', error: 'Leitura indisponível.' }));
+  handle('fork:news:article', o => (newsReader ? newsReader.read(String(obj(o).id || '').slice(0, 600)) : { ok: false, reason: 'off', error: t('Leitura indisponível.') }));
   handle('fork:news:get', o => {
     const cfg = deps.getCfg();
     return news.getNews({ force: !!obj(o).force, shelves: lastShelves, activityStats: activity.allGamesStats(), favorites: (cfg && cfg.ui && cfg.ui.favorites) || [] });
@@ -1050,7 +1050,7 @@ function registerIpc() {
   // local library
   handle('fork:local:state', () => localLib.getSummaryState());
   handle('fork:local:addFolder', async () => {
-    const dir = await pickFolder('Adicionar pasta monitorada de Jogos Locais');
+    const dir = await pickFolder(t('Adicionar pasta monitorada de Jogos Locais'));
     if (!dir) return { ok: false, canceled: true };
     try {
       const state = await localLib.addFolder(dir);
@@ -1084,7 +1084,7 @@ function registerIpc() {
     const pick = await deps.dialog.showOpenDialog(w && !w.isDestroyed() ? w : undefined, {
       title: t('Selecionar executável do jogo (.exe)'),
       properties: ['openFile'],
-      filters: [{ name: 'Executáveis do Windows', extensions: ['exe'] }]
+      filters: [{ name: t('Executáveis do Windows'), extensions: ['exe'] }]
     });
     if (pick.canceled || !pick.filePaths || !pick.filePaths.length) return { ok: false, canceled: true };
     const r = await localLib.addManualExe({ exePath: pick.filePaths[0] });
@@ -1095,7 +1095,7 @@ function registerIpc() {
     return r;
   });
   handle('fork:local:pickFolderToScan', async () => {
-    const dir = await pickFolder('Selecionar pasta de jogo para localizar executáveis');
+    const dir = await pickFolder(t('Selecionar pasta de jogo para localizar executáveis'));
     if (!dir) return { ok: false, canceled: true };
     const r = await localLib.scanFolderCandidates(dir);
     if (r && r.ok) lastScannedLocalFolder = r.folderPath;
@@ -1103,7 +1103,7 @@ function registerIpc() {
   });
   handle('fork:local:importScanned', async o => {
     const p = obj(o);
-    if (!lastScannedLocalFolder) return { ok: false, error: 'Nenhuma pasta escaneada nesta sessão.' };
+    if (!lastScannedLocalFolder) return { ok: false, error: t('Nenhuma pasta escaneada nesta sessão.') };
     const r = await localLib.importFolderCandidates(lastScannedLocalFolder, Array.isArray(p.items) ? p.items : []);
     if (r && r.ok && Array.isArray(r.games) && r.games.length && exeIcons) {
       exeIcons.ensureIconsForGames(r.games.map(g => ({ id: g.id, exe: g.exePath })))
@@ -1167,7 +1167,7 @@ function registerIpc() {
     return { launcher, dirs: recompManual ? recompManual.dirs() : [], manual: manual.map(g => ({ id: g.id, title: g.title, version: g.version, latest: g.latest, update: g.update, root: g.root })), swaps: recompManual ? recompManual.swaps() : [] };
   });
   handle('fork:recomp:addDir', async () => {
-    const dir = await pickFolder('Escolha uma pasta onde você guarda recompilações (cada jogo numa pasta ou .zip)');
+    const dir = await pickFolder(t('Escolha uma pasta onde você guarda recompilações (cada jogo numa pasta ou .zip)'));
     if (!dir) return { canceled: true };
     return { dirs: await recompManual.addDir(dir) };
   });
@@ -1263,7 +1263,7 @@ function registerIpc() {
     o = obj(o);
     let customDir = '';
     if (o.pickFolder) {
-      customDir = await pickFolder('Selecionar pasta do Playnite para importar o vínculo do Hub Cloud');
+      customDir = await pickFolder(t('Selecionar pasta do Playnite para importar o vínculo do Hub Cloud'));
       if (!customDir) return { ok: false, canceled: true };
     }
     const res = hubSync.importFromPlaynite({ customDir });
@@ -1437,14 +1437,14 @@ function registerIpc() {
     return r;
   });
   handle('guide:toggleRecord', async () => {
-    if (!videoRecorder) return { ok: false, error: 'Gravador indisponível.' };
+    if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
     const sess = homemenu.getSession && homemenu.getSession();
     const gameName = (sess && sess.meta && sess.meta.title) || '';
     return videoRecorder.toggle({ gameName });
   });
   handle('guide:openFfmpegDownload', () => (videoRecorder ? videoRecorder.openDownloadPage() : { ok: false }));
   handle('guide:saveReplayClip', async () => {
-    if (!videoRecorder) return { ok: false, error: 'Gravador indisponível.' };
+    if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
     const sess = homemenu.getSession && homemenu.getSession();
     const gameName = (sess && sess.meta && sess.meta.title) || '';
     const r = await videoRecorder.saveReplayClip({ gameName });
@@ -1455,7 +1455,7 @@ function registerIpc() {
     return r;
   });
   handle('guide:toggleReplayBuffer', async o => {
-    if (!videoRecorder) return { ok: false, error: 'Gravador indisponível.' };
+    if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
     const sess = homemenu.getSession && homemenu.getSession();
     const gameName = (sess && sess.meta && sess.meta.title) || '';
     const raw = obj(o).enabled;
@@ -1555,7 +1555,7 @@ function registerIpc() {
     const r = await deps.openDialog(deps.getWin() || undefined, {
       title: t('Selecionar aplicativo para iniciar junto com o Meu Hub'),
       properties: ['openFile'],
-      filters: [{ name: 'Executáveis e Scripts', extensions: ['exe', 'bat', 'cmd'] }]
+      filters: [{ name: t('Executáveis e Scripts'), extensions: ['exe', 'bat', 'cmd'] }]
     });
     const picked = r && !r.canceled && r.filePaths && r.filePaths[0] ? r.filePaths[0] : '';
     if (!picked) return { canceled: true, ...(await consoleBoot.getState()) };
@@ -1827,7 +1827,7 @@ function init(d) {
         const achSettings = event.settings || {};
         notifications.push({
           category: 'achievement',
-          title: event.type === 'complete' ? 'Jogo 100% concluído' : 'Conquista desbloqueada',
+          title: event.type === 'complete' ? t('Jogo 100% concluído') : t('Conquista desbloqueada'),
           body: gameTitle ? `${achName} · ${gameTitle}` : achName,
           gameId: event.game && event.game.id || '',
           icon: 'achievement',
@@ -2161,7 +2161,7 @@ function init(d) {
       notifications.push({
         category: 'system', icon: 'system', showToast: true,
         title: added.length === 1 ? 'Novo aparelho conectado' : `${added.length} novos aparelhos conectados`,
-        body: names ? `Sessões recebidas de ${names}.` : 'Sessões recebidas de outro aparelho da sua conta.',
+        body: names ? t('Sessões recebidas de {nomes}.', { nomes: names }) : t('Sessões recebidas de outro aparelho da sua conta.'),
         dedupeKey: `device:new:${added.map(a => a.deviceId).join(',')}`,
         dedupeWindowMs: 30 * 86400000
       });
@@ -2261,8 +2261,8 @@ function init(d) {
         const playing = ev.type === 'jogando';
         notifications.push({
           category: 'system',
-          title: playing ? 'Amigo começou a jogar' : 'Amigo ficou online',
-          body: playing ? `${f.nome} · ${(f.jogo && f.jogo.nome) || 'Jogando'}` : `${f.nome} · Online na Steam`,
+          title: playing ? t('Amigo começou a jogar') : t('Amigo ficou online'),
+          body: playing ? `${f.nome} · ${(f.jogo && f.jogo.nome) || t('Jogando')}` : `${f.nome} · ${t('Online na Steam')}`,
           icon: 'system',
           thumb: f.avatar || '',
           showToast: true,
