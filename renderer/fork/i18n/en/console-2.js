@@ -424,4 +424,10 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Escolha Xbox, PlayStation ou Nintendo Switch para os ícones e nomes na barra inferior": "Choose Xbox, PlayStation, or Nintendo Switch for the icons and names on the bottom bar",
   "Escolha Xbox, PlayStation ou Nintendo Switch para os ícones e nomes na barra inferior.": "Choose Xbox, PlayStation, or Nintendo Switch for the icons and names on the bottom bar.",
   "Botões na tela: {estilo}.": "On-screen buttons: {estilo}.",
+  "Baixando {jogo} ({pct}%)": "Downloading {jogo} ({pct}%)",
+  "Baixando {jogo}…": "Downloading {jogo}…",
+  "Conta Steam sincronizada": "Steam account synced",
+  "Falha ao sincronizar Steam": "Steam sync failed",
+  "Sua conta Steam foi salva e conectada.": "Your Steam account has been saved and connected.",
+  "Conexão com a Steam confirmada.": "Steam connection confirmed.",
 });

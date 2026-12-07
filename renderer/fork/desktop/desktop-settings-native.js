@@ -355,9 +355,18 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         const saved = await f.steamDownloadsSetConfig(patch);
         const st = f.steamDownloadsState ? await f.steamDownloadsState({ force: true }).catch(() => null) : null;
         env.set('steamDl', saved && typeof saved === 'object' ? Object.assign({}, st, { config: saved }) : st);
-        if (act === 'steamSave') return t('Conta da Steam salva.');
+        if (act === 'steamSave') {
+          if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
+            window.FORK_BG_ACTIVITY.toast(t('Conta Steam sincronizada'), t('Sua conta Steam foi salva e conectada.'), { dedupeKey: 'steam:cfg:ok' });
+          }
+          return t('Conta da Steam salva.');
+        }
         if (!f.steamDownloadsRefreshOwned) return '';
         const r = await step('steamTest', () => f.steamDownloadsRefreshOwned({ force: true }).catch(e => ({ error: e && e.message })));
+        if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
+          if (r && r.error) window.FORK_BG_ACTIVITY.toast(t('Falha ao sincronizar Steam'), String(r.error), { kind: 'err', dedupeKey: 'steam:sync:err' });
+          else window.FORK_BG_ACTIVITY.toast(t('Conta Steam sincronizada'), t('Conexão com a Steam confirmada.'), { dedupeKey: 'steam:sync:ok' });
+        }
         return r && r.error ? t('Não conectou: {erro}', { erro: r.error }) : t('Steam conectada.');
       }
       case 'achImport': {

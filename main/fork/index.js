@@ -2141,7 +2141,10 @@ function init(d) {
     installKind: process.platform === 'win32' && d.app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE ? 'pasta' : '', // [FORK] APP-INSTALADO-PLAN
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     flushConfig: () => { if (d.flushConfig) d.flushConfig(); },
-    quitApp: () => { if (d.app && typeof d.app.quit === 'function') d.app.quit(); },
+    quitApp: () => {
+      try { markUpdaterRestart(); } catch (e) { logf('markUpdaterRestart failed:', e && e.message); }
+      if (d.app && typeof d.app.quit === 'function') d.app.quit();
+    },
     onStateChanged: st => {
       send('fork:updaterState', st);
       if (st && st.hasUpdate && st.latestVersion && notifications) {

@@ -315,3 +315,34 @@ test('console-boot: registry is read off the main process, once, and reused whil
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('fork auto-updater quitApp calls markUpdaterRestart so Console Boot never drops to Windows during update', async () => {
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'main', 'fork', 'index.js'), 'utf8');
+  const m = indexSrc.match(/createAutoUpdaterManager\(\{[\s\S]{0,1200}?quitApp:\s*\(\)\s*=>\s*\{([\s\S]*?)\}/);
+  assert.ok(m, 'quitApp found inside createAutoUpdaterManager wiring');
+  assert.ok(m[1].includes('markUpdaterRestart()'), 'quitApp must call markUpdaterRestart() before app.quit()');
+
+  const dir = mkTempDir();
+  try {
+    let detachedCalled = false;
+    const mgr = createConsoleBootManager({
+      dataDir: dir,
+      platform: 'win32',
+      argv: ['Orbitals Game.exe', '--console-shell-boot'],
+      explorerAdapter: {
+        isShellRunning: async () => false,
+        startExplorer: async () => { throw new Error('Explorer must not start on updater restart'); },
+        ensureDetached: () => { detachedCalled = true; return true; }
+      }
+    });
+    mgr.markUpdaterRestart();
+    assert.ok(fs.existsSync(path.join(dir, 'pending-restart.flag')), 'pending-restart.flag written');
+    const r = await mgr.ensureDesktopBeforeQuit({ reason: 'update' });
+    assert.equal(r.skipped, true);
+    assert.equal(r.explorerStarted, false);
+    assert.equal(mgr.ensureDesktopDetachedIfNeeded({ isPowerAction: false }), false);
+    assert.equal(detachedCalled, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

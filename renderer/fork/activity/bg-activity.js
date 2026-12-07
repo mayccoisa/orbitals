@@ -239,9 +239,9 @@
     const active = Array.isArray(st.active) ? st.active : (Array.isArray(st.downloads) ? st.downloads.filter(d => d && d.downloading) : []);
     if (active.length > 0) {
       const first = active[0];
-      const name = String(first.title || first.name || 'Steam').slice(0, 36);
+      const name = String(first.title || first.name || 'Steam').slice(0, 24);
       const pct = Number.isFinite(Number(first.pct)) ? Math.round(Number(first.pct)) : null;
-      setTask('steamDl', pct != null ? t('Steam: {jogo} ({pct}%)', { jogo: name, pct }) : t('Steam: baixando {jogo}…', { jogo: name }));
+      setTask('steamDl', pct != null ? t('Baixando {jogo} ({pct}%)', { jogo: name, pct }) : t('Baixando {jogo}…', { jogo: name }));
     } else {
       clearTask('steamDl');
     }

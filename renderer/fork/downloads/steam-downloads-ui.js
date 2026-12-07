@@ -226,8 +226,14 @@
       if (r && r.ok) {
         if (r.state) applyState(r.state);
         statusMsg = t('Biblioteca sincronizada · {n} jogos na conta · {ni} não instalados.', { n: r.count, ni: (state.notInstalled || []).length });
+        if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
+          window.FORK_BG_ACTIVITY.toast(t('Conta Steam sincronizada'), statusMsg, { dedupeKey: 'steam:sync:ok' });
+        }
       } else {
         statusMsg = (r && r.error) || t('Não foi possível sincronizar a biblioteca Steam.');
+        if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
+          window.FORK_BG_ACTIVITY.toast(t('Falha ao sincronizar Steam'), statusMsg, { kind: 'err', dedupeKey: 'steam:sync:err' });
+        }
       }
     } catch (e) {
       busyMsg = '';

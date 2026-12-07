@@ -187,6 +187,9 @@
     // O estado sem force devolve o retrato antigo; a resposta do setConfig já traz a conta gravada.
     const saved = await f.steamDownloadsSetConfig(key === 'steam.id' ? { steamId: v } : { apiKey: v });
     if (saved && typeof saved === 'object') snap.steamDl = Object.assign({}, snap.steamDl, { config: saved });
+    if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.toast) {
+      window.FORK_BG_ACTIVITY.toast(t('Conta Steam sincronizada'), t('Sua conta Steam foi salva e conectada.'), { dedupeKey: 'steam:cfg:ok' });
+    }
     return t('Conta da Steam salva.');
   }
 
