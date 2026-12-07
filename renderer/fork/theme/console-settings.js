@@ -323,26 +323,41 @@
         } else if (rowId === 'checkOnStartup' && f && f.updaterSaveConfig) {
           const r = await f.updaterSaveConfig({ checkOnStartup: updCfg.checkOnStartup === false });
           if (snap.updater && r && r.config) snap.updater.config = r.config;
-        } else if (rowId === 'checkUpdateNow' && f && f.updaterCheck) {
-          statusMsg = t('Procurando atualizações…');
-          paint();
-          const r = await f.updaterCheck({ force: true });
-          statusMsg = (r && r.hasUpdate)
-            ? t('Versão nova disponível: v{v}.', { v: r.latestVersion })
-            : ((r && r.error) ? t('Não deu para procurar: {erro}', { erro: r.error }) : t('Você já está na última versão.'));
-        } else if (rowId === 'createShortcuts' && f && f.shortcutsCreate) {
-          if (busyShortcuts) return;
-          busyShortcuts = true;
-          statusMsg = t('Criando os atalhos…');
-          paint();
-          try {
-            const r = await f.shortcutsCreate();
-            statusMsg = (r && r.msg) || '';
-            if (f.shortcutsState) snap.shortcuts = await f.shortcutsState();
-          } catch (e) {
-            console.warn('[fork:console-settings] shortcuts:', e && e.message);
-            statusMsg = t('Não deu para criar os atalhos. Veja o log do app.');
-          } finally { busyShortcuts = false; }
+        } else if (rowId === 'checkUpdateNow') {
+          if (!f || !f.updaterCheck) {
+            statusMsg = t('Verificação de atualizações indisponível aqui.');
+          } else {
+            statusMsg = t('Procurando atualizações…');
+            paint();
+            const r = await f.updaterCheck({ force: true });
+            if (r && r.hasUpdate) {
+              statusMsg = t('Versão nova disponível: v{v}.', { v: r.latestVersion });
+              if (window.FORK_UPDATER && window.FORK_UPDATER.openModal) {
+                back._fkClose();
+                window.FORK_UPDATER.openModal({ checkNow: false });
+                return;
+              }
+            } else {
+              statusMsg = (r && r.error) ? t('Não deu para procurar: {erro}', { erro: r.error }) : t('Você já está na última versão.');
+            }
+          }
+        } else if (rowId === 'createShortcuts') {
+          if (!snap.shortcuts || !snap.shortcuts.available || !f || !f.shortcutsCreate) {
+            statusMsg = t('Disponível apenas na versão instalada em pasta.');
+          } else {
+            if (busyShortcuts) return;
+            busyShortcuts = true;
+            statusMsg = t('Criando os atalhos…');
+            paint();
+            try {
+              const r = await f.shortcutsCreate();
+              statusMsg = (r && r.msg) || t('Atalhos criados na Área de Trabalho e no Menu Iniciar.');
+              if (f.shortcutsState) snap.shortcuts = await f.shortcutsState();
+            } catch (e) {
+              console.warn('[fork:console-settings] shortcuts:', e && e.message);
+              statusMsg = t('Não deu para criar os atalhos. Veja o log do app.');
+            } finally { busyShortcuts = false; }
+          }
         } else if (rowId === 'redoOnboarding' && f && f.onboardingRestart) {
           await f.onboardingRestart();
           back._fkClose();
@@ -374,27 +389,30 @@
           else if (window.boxshelf && window.boxshelf.quit) window.boxshelf.quit();
         } else if (rowId === 'openAdvanced') { openUpstreamPage(''); return; }
         else if (rowId === 'openLocalScan') {
-          back._fkClose();
-          if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('scan');
-          return;
+          if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) { back._fkClose(); window.FORK_LOCAL_LIB.openModal('scan'); return; }
+          statusMsg = t('Gerenciador de jogos locais indisponível no momento.');
         } else if (rowId === 'toggleLib3d') saveUiPatch({ lib3d: ui.lib3d === false });
         else if (rowId === 'toggleRepackTab') saveUiPatch({ repackTab: ui.repackTab === false });
         else if (rowId === 'openConsoles') { openSub('library'); return; }
         else if (rowId === 'openRecomp') { openSub('recomp'); return; }
-        else if (rowId === 'cloudSyncNow' && f && f.hubSync) {
-          statusMsg = t('Sincronizando…');
-          paint();
-          const r = await f.hubSync({ full: false });
-          await loadSnapshot();
-          const p = r && r.push, l = r && r.pull;
-          const sp = { s: (p && p.sentSessions) || 0, r: (l && l.added) || 0 };
-          const sOk = !!(p && p.ok), rOk = !!(l && l.ok);
-          statusMsg = (r && r.ok)
-            ? (sOk && rOk ? t('Sincronizado: {s} sessões enviadas, {r} recebidas.', sp)
-              : sOk ? t('Sincronizado: {s} sessões enviadas, recebimento feito.', sp)
-              : rOk ? t('Sincronizado: envio feito, {r} recebidas.', sp)
-              : t('Sincronizado: envio feito, recebimento feito.'))
-            : ((p && p.error) || (l && l.error) || t('Não deu para sincronizar. Confira a conexão e tente de novo.'));
+        else if (rowId === 'cloudSyncNow') {
+          if (!f || !f.hubSync) { statusMsg = t('Sincronização na nuvem indisponível aqui.'); }
+          else if (!snap.hub || !snap.hub.hasKey) { statusMsg = t('Entre na sua conta primeiro para sincronizar.'); }
+          else {
+            statusMsg = t('Sincronizando…');
+            paint();
+            const r = await f.hubSync({ full: false });
+            await loadSnapshot();
+            const p = r && r.push, l = r && r.pull;
+            const sp = { s: (p && p.sentSessions) || 0, r: (l && l.added) || 0 };
+            const sOk = !!(p && p.ok), rOk = !!(l && l.ok);
+            statusMsg = (r && r.ok)
+              ? (sOk && rOk ? t('Sincronizado: {s} sessões enviadas, {r} recebidas.', sp)
+                : sOk ? t('Sincronizado: {s} sessões enviadas, recebimento feito.', sp)
+                : rOk ? t('Sincronizado: envio feito, {r} recebidas.', sp)
+                : t('Sincronizado: envio feito, recebimento feito.'))
+              : ((p && p.error) || (l && l.error) || t('Não deu para sincronizar. Confira a conexão e tente de novo.'));
+          }
         } else if (rowId === 'cloudLogin') {
           openCloudLogin(async res => {
             await loadSnapshot();
@@ -403,9 +421,8 @@
           });
           return;
         } else if (rowId === 'switchAccount') {
-          back._fkClose();
-          if (window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.open) window.FORK_ACCOUNTS.open();
-          return;
+          if (window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.open) { back._fkClose(); window.FORK_ACCOUNTS.open(); return; }
+          statusMsg = t('Troca de perfil indisponível no momento.');
         } else if (rowId === 'openAchievements') { openSub('ach'); return; }
         else if (rowId === 'openAchNotify') { openAchNotify(); return; }
         else if (rowId === 'toggleDiscord' && f && f.discordSetConfig) {
@@ -428,7 +445,10 @@
           await f.consoleBootSaveConfig({ gameBoostEnabled: cbCfg.gameBoostEnabled === false });
           if (f.consoleBootState) snap.consoleBoot = await f.consoleBootState();
         } else if (rowId === 'openPadAudio') { openUpstreamPage('pad'); return; }
-        else if (rowId === 'openMemCard') { back._fkClose(); if (window.FORK_HUB && window.FORK_HUB.openTool) window.FORK_HUB.openTool('memcard'); return; }
+        else if (rowId === 'openMemCard') {
+          if (window.FORK_HUB && window.FORK_HUB.openTool) { back._fkClose(); window.FORK_HUB.openTool('memcard'); return; }
+          statusMsg = t('Memory Card indisponível no momento.');
+        }
         else if (rowId === 'toggleCapOrganize' && f && f.capturesSaveConfig) {
           const next = !(snap.captures || {}).organizeOnStartup;
           const r = await f.capturesSaveConfig({ organizeOnStartup: next });
@@ -441,13 +461,27 @@
             snap.captures = (r && r.config) || Object.assign({}, snap.captures, { destinationFolder: dir });
             statusMsg = t('Pasta das capturas salva.');
           }
-        } else if (rowId === 'steamDlRefresh' && window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
-          statusMsg = t('Atualizando os jogos da Steam…'); paint();
-          await window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
+        } else if (rowId === 'steamDlRefresh') {
+          statusMsg = t('Atualizando os jogos da Steam…');
+          paint();
+          if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
+            await window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
+          } else {
+            if (f && f.steamDownloadsState) await f.steamDownloadsState({ force: true }).catch(() => null);
+            if (f && f.steamDownloadsRefreshOwned) await f.steamDownloadsRefreshOwned({ force: true }).catch(() => null);
+            if (window.Shelf && window.Shelf.refresh) await window.Shelf.refresh(true).catch(() => null);
+          }
           statusMsg = t('Jogos da Steam atualizados.');
-        } else if (rowId === 'steamDlOpen') { back._fkClose(); if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.openPage) window.FORK_STEAM_DOWNLOADS.openPage(); return; }
-        else if (rowId === 'releaseNotes') { back._fkClose(); if (window.FORK_UPDATER && window.FORK_UPDATER.showReleaseNotes) window.FORK_UPDATER.showReleaseNotes(); return; }
-        else if (rowId === 'openMusic') { back._fkClose(); if (window.FORK_MUSIC_HUB && window.FORK_MUSIC_HUB.openPage) window.FORK_MUSIC_HUB.openPage(); return; }
+        } else if (rowId === 'steamDlOpen') {
+          if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.openPage) { back._fkClose(); window.FORK_STEAM_DOWNLOADS.openPage(); return; }
+          statusMsg = t('Downloads da Steam indisponível no momento.');
+        } else if (rowId === 'releaseNotes') {
+          if (window.FORK_UPDATER && window.FORK_UPDATER.showReleaseNotes) { back._fkClose(); window.FORK_UPDATER.showReleaseNotes(); return; }
+          statusMsg = t('Registro de alterações indisponível no momento.');
+        } else if (rowId === 'openMusic') {
+          if (window.FORK_MUSIC_HUB && window.FORK_MUSIC_HUB.openPage) { back._fkClose(); window.FORK_MUSIC_HUB.openPage(); return; }
+          statusMsg = t('Atalho de música indisponível no momento.');
+        }
       } catch (e) {
         statusMsg = (e && e.message) || t('Não foi possível aplicar a alteração. Tente de novo.');
       }
@@ -558,6 +592,7 @@
       back.innerHTML = `
         <div class="fkcs-shell" role="dialog" aria-modal="true" aria-label="${esc(t('Configurações'))}">
           <h1 class="fkcs-title">${sub && NAT() ? `${esc(t('Configurações'))} · ${esc(NAT().PAGES[sub.id] || '')}` : esc(t('Configurações'))}</h1>
+          ${statusMsg ? `<div class="fkcs-status" aria-live="polite" style="margin:0 0 12px;padding:10px 14px;border-radius:10px;background:rgba(159,227,196,.14);border:1px solid rgba(159,227,196,.35);color:#f3efe8;font-size:15px">${esc(statusMsg)}</div>` : '<div class="fkcs-status" aria-live="polite"></div>'}
           <div class="fkcs-body">
             <nav class="fkcs-cats" aria-label="${esc(t('Categorias'))}">
               ${CATS.map((c, i) => `
@@ -577,7 +612,6 @@
                   </span>
                   ${controlHtml(r)}
                 </button>`).join('')}
-              <div class="fkcs-status" aria-live="polite">${esc(statusMsg)}</div>
             </div>
           </div>
           <footer class="fkcs-foot" data-cs-foot></footer>

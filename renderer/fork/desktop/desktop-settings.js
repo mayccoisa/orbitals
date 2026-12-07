@@ -601,17 +601,33 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           render();
         } else if (act === 'scanLocalFolder') {
           if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('scan');
+          else { statusMsg = t('Gerenciador de jogos locais indisponível no momento.'); render(); }
         } else if (act === 'checkUpdates') {
           if (window.FORK_UPDATER) {
             const cur = window.FORK_UPDATER.getState();
             window.FORK_UPDATER.openModal({ checkNow: !(cur && cur.hasUpdate) });
+          } else if (f && f.updaterCheck) {
+            b.disabled = true;
+            b.textContent = t('Procurando…');
+            try {
+              const r = await f.updaterCheck({ force: true });
+              statusMsg = (r && r.hasUpdate) ? t('Versão nova disponível: v{v}.', { v: r.latestVersion }) : ((r && r.error) ? t('Não deu para procurar: {erro}', { erro: r.error }) : t('Você já está na última versão.'));
+            } finally { render(); }
+          } else {
+            statusMsg = t('Verificação de atualizações indisponível aqui.');
+            render();
           }
-        } else if (act === 'createShortcuts' && f && f.shortcutsCreate) {
+        } else if (act === 'createShortcuts') {
+          if (!f || !f.shortcutsCreate || !(snap.shortcuts && snap.shortcuts.available)) {
+            statusMsg = t('Disponível apenas na versão instalada em pasta.');
+            render();
+            return;
+          }
           b.disabled = true;
           b.textContent = t('Criando os atalhos…');
           try {
             const r = await f.shortcutsCreate();
-            statusMsg = (r && r.msg) || '';
+            statusMsg = (r && r.msg) || t('Atalhos criados na Área de Trabalho e no Menu Iniciar.');
             if (f.shortcutsState) snap.shortcuts = await f.shortcutsState();
           } catch (e) {
             console.warn('[fork:desktop-settings] shortcuts:', e && e.message);
@@ -625,15 +641,23 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           try {
             if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
               await window.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
+            } else {
+              if (f && f.steamDownloadsState) await f.steamDownloadsState({ force: true }).catch(() => null);
+              if (f && f.steamDownloadsRefreshOwned) await f.steamDownloadsRefreshOwned({ force: true }).catch(() => null);
+              if (bridge() && bridge().rescanLibrary) await bridge().rescanLibrary().catch(() => null);
             }
             statusMsg = t('Biblioteca Steam atualizada.');
+          } catch (e) {
+            statusMsg = (e && e.message) || t('Não deu para atualizar os jogos da Steam.');
           } finally {
             render();
           }
         } else if (act === 'openSteamDownloads') {
           if (window.FORK_STEAM_DOWNLOADS && window.FORK_STEAM_DOWNLOADS.openPage) window.FORK_STEAM_DOWNLOADS.openPage();
+          else { statusMsg = t('Downloads da Steam indisponível no momento.'); render(); }
         } else if (act === 'openMusic') {
           if (window.FORK_MUSIC_HUB && window.FORK_MUSIC_HUB.openPage) window.FORK_MUSIC_HUB.openPage();
+          else { statusMsg = t('Atalho de música indisponível no momento.'); render(); }
         } else if (act === 'openCloud') {
           if (ctx && ctx.openTool) ctx.openTool('cloud');
         } else if (act === 'moreChangelog') {
