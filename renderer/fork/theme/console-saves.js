@@ -771,6 +771,7 @@
     };
     render();
     refresh(false);
+    if (root.FORK_HUB && root.FORK_HUB.mountOnboardingTip) root.FORK_HUB.mountOnboardingTip(host, 'memorycard');
   }
 
   function unmount() {

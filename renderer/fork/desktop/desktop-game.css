@@ -116,7 +116,7 @@
   transition: background-color .15s, color .15s;
 }
 .fkd-sq:hover { background: var(--fkd-hov); }
-.fkd-sq.on { color: var(--fkd-ink); background: var(--fkd-surface-2); }
+.fkd-sq.on { color: #facc15; background: rgba(250, 204, 21, 0.16); border-color: rgba(250, 204, 21, 0.45); }
 .fkd-sq .fkd-ico { width: 20px; height: 20px; }
 
 /* ---------- abas em pílula ---------- */

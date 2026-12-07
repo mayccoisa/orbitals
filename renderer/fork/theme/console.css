@@ -52,6 +52,8 @@
 .fkc-sec { display: inline-flex; align-items: center; gap: 0.45em; }
 .fkc-tab { font-size: var(--fkc-body); }
 .fkc-btn { background: var(--fkc-surface); color: var(--fkc-ink); border-radius: calc(14 * var(--fkc-u)); }
+.fkc-btn[data-fav].sel { background: rgba(250, 204, 21, 0.18); color: #fde047; box-shadow: inset 0 0 0 1.5px rgba(250, 204, 21, 0.55); }
+.fkc-btn[data-fav].sel svg { color: #facc15; fill: currentColor; }
 /* Nível 1: seções globais usam pílula translúcida suave para não competir com o CTA principal (Jogar) */
 .fkc-sec.sel, .fkc-avatar.sel { background: rgba(243, 239, 232, 0.14); color: var(--fkc-ink); box-shadow: inset 0 0 0 1px rgba(243, 239, 232, 0.22); }
 .fkc-ico, .fkc-avatar {

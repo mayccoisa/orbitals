@@ -188,6 +188,24 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               <button type="button" class="fkds-btn" data-ds-act="redoOnboarding">${t('Refazer')}</button>
             </div>
           </div>
+          <div class="fkds-row">
+            <div class="fkds-row-main">
+              <div class="fkds-row-title">${t('Conheça o Orbitals')}</div>
+              <div class="fkds-row-sub">${t('Resumo visual do que cada parte do aplicativo faz.')}</div>
+            </div>
+            <div class="fkds-row-acts">
+              <button type="button" class="fkds-btn" data-ds-act="openTour">${t('Ver resumo')}</button>
+            </div>
+          </div>
+          <div class="fkds-row">
+            <div class="fkds-row-main">
+              <div class="fkds-row-title">${t('Complete sua configuração')}</div>
+              <div class="fkds-row-sub">${t('Veja o checklist do que ainda pode ser conectado ou configurado.')}</div>
+            </div>
+            <div class="fkds-row-acts">
+              <button type="button" class="fkds-btn" data-ds-act="openChecklist">${t('Ver checklist')}</button>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -544,6 +562,18 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           const f = window.boxshelf && window.boxshelf.fork;
           if (f && f.onboardingRestart) await f.onboardingRestart();
           if (window.FORK_HUB && window.FORK_HUB.startOnboarding) window.FORK_HUB.startOnboarding();
+        } else if (act === 'openTour') {
+          if (window.FORK_ONBOARDING_TOUR) { window.FORK_ONBOARDING_TOUR.openModal(); }
+          else {
+            const s = document.createElement('script');
+            s.src = 'fork/onboarding/onboarding-tour.js';
+            s.onload = () => { if (window.FORK_ONBOARDING_TOUR) window.FORK_ONBOARDING_TOUR.openModal(); };
+            document.head.appendChild(s);
+          }
+        } else if (act === 'openChecklist') {
+          if (window.FORK_HUB && window.FORK_HUB.openOnboardingChecklist) {
+            window.FORK_HUB.openOnboardingChecklist({ openSettings: sec => { if (sec) { activeSec = sec; render(); } } });
+          }
         } else if (act === 'openShelf3d') {
           if (window.FORK_HUB && window.FORK_HUB.setLayout) window.FORK_HUB.setLayout('shelf3d');
         } else if (act === 'openGuide') {

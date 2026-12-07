@@ -48,6 +48,6 @@ test('D2: Console Profile separates Name Editor (OSK) and Avatar Gallery (large 
 });
 
 test('D4: Onboarding centers .fko-inner and aligns .fko-foot horizontally', () => {
-  const onb = read('renderer/fork/onboarding/onboarding-ui.js');
+  const onb = read('renderer/fork/onboarding/onboarding.css');
   assert.match(onb, /\.fko-inner\s*\{[^}]*margin:\s*0 auto/, '.fko-inner must be centered');
 });

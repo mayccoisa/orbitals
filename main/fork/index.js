@@ -1203,6 +1203,9 @@ function registerIpc() {
     return r;
   });
   handle('fork:onboarding:restart', () => onboarding.restart());
+  handle('fork:onboarding:dismissChecklist', () => onboarding.dismissChecklist());
+  handle('fork:onboarding:skipItem', o => onboarding.skipChecklistItem(str(obj(o).id, 32)));
+  handle('fork:onboarding:markTip', o => onboarding.markTipSeen(str(obj(o).area, 24)));
   // D6: "Baixar" opens RecompLauncher's official page (a fixed address); "Já tenho" points to its program, which is checked here
   handle('fork:recomp:downloadPage', async () => { await deps.shell.openExternal(RECOMP_PAGE); return { ok: true }; });
   handle('fork:recomp:pickLauncher', async () => {
@@ -1534,7 +1537,11 @@ function registerIpc() {
     }
     const next = guide.setConfig(patch);
     if (Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) padwatch.setMouseMode(!!next.gamepadCursor);
-    if (Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') && padwatch.setR3Home) padwatch.setR3Home(next.guidePadHold === 'off' ? 0 : (d.isGameRunning && d.isGameRunning()) ? 1500 : 800);
+    if (Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') && padwatch.setR3Home) {
+      const { guidePadMask } = require('./system-guide');
+      const mask = guidePadMask(next.guidePadHold);
+      padwatch.setR3Home(mask ? ((d.isGameRunning && d.isGameRunning()) ? 1500 : 800) : 0, mask);
+    }
     return { ok: true, config: next, ...(access ? { repackAccess: access } : {}) };
   });
   handle('guide:captureNow', async () => {

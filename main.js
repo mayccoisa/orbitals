@@ -658,6 +658,7 @@ function coverWhileStarting(seconds) {
 // [FORK] hold R3 for the Guide (pads without a Guide button); 0 = off
 // (longer in a game: some games use a held R3 themselves, and the Guide must not open over them by accident)
 const guideR3HoldMs = inGame => (fork.guideConfig().guidePadHold === 'off' ? 0 : inGame ? 1500 : 800);
+const guideR3Mask = () => require('./main/fork/system-guide').guidePadMask(fork.guideConfig().guidePadHold); // [FORK]
 
 function watchPad(opts) {
   opts = opts || {}; lastPadOpts = opts;
@@ -668,7 +669,7 @@ function watchPad(opts) {
   // with the quit combo turned off, use a mask no pad can press so only the other duties remain
   const combo = cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3');
   padwatch.start(combo || 'none', 900, () => { log('Quit combo: closing', launcher.isRunning() ? 'emulator' : 'nothing'); if (launcher.isRunning()) coverForQuit(); closeGame(); },
-    { ...opts, home, nin: true, r3Home: guideR3HoldMs(true), /* [FORK] */ taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? gameOnScreen : undefined,
+    { ...opts, home, nin: true, r3Home: guideR3HoldMs(true), r3Mask: guideR3Mask(), /* [FORK] */ taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? gameOnScreen : undefined,
       keepUp: () => launcher.isRunning() && !quitCover }); // (beta.10: a helper that dies mid-game is started again, not during a Quit)
 }
 // (beta.12, Linux) a Flatpak emulator that closed at once on a game outside your home folder (an SD card, a USB drive):
@@ -983,7 +984,7 @@ function watchShelf() {
   // (beta.12) a Guide "press" in the helper's first moment is a stale state (a pad coming up through Steam, the echo of the
   // Guide that ended a game): it opened the Home menu over the shelf, which then closed again at once
   const t0 = Date.now();
-  padwatch.start('none', 900, () => {}, { home: true, backHome: false, r3Home: guideR3HoldMs(false), /* [FORK] */ shelf: true, mouse: !!fork.guideConfig().gamepadCursor, /* [FORK] */ onPads: (m, p) => fork.onPadsChanged(m, p), /* [FORK] D2 */ taskbarHidden: tbHidden /* (beta.6: kept hidden until you leave the shelf) */, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`),
+  padwatch.start('none', 900, () => {}, { home: true, backHome: false, r3Home: guideR3HoldMs(false), r3Mask: guideR3Mask(), /* [FORK] */ shelf: true, mouse: !!fork.guideConfig().gamepadCursor, /* [FORK] */ onPads: (m, p) => fork.onPadsChanged(m, p), /* [FORK] D2 */ taskbarHidden: tbHidden /* (beta.6: kept hidden until you leave the shelf) */, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`),
     onHome: () => { if (Date.now() - t0 < 1500) { log('Guide: ignored just after the controller helper started'); return; } if (!closeTrailer()) openShelfMenu(); },
     onButton: (b, d) => { if (d && (b === 'b' || b === 'back') && !homemenu.isOpen() && closeTrailer()) return;
       if (shelfPadFallback && !homemenu.isOpen()) { fallbackButton(b, d); return; } /* (beta.14, #1) */

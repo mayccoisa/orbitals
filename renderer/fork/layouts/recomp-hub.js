@@ -1004,10 +1004,15 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     }
     if (tabName === 'game' && state.game && window.FORK_DESKTOP_GAME) { // [FORK] página do jogo
       window.FORK_DESKTOP_GAME.mount(mainEl, ctx, { game: state.game.g, shelf: state.game.sh, onBack: closeGame });
+      if (window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) window.FORK_HUB.mountOnboardingTip(mainEl, 'guide');
       return;
     }
     if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
-    if (tabName === 'achievements' && window.FORK_ACHIEVEMENTS) { window.FORK_ACHIEVEMENTS.renderInto(mainEl); return; }
+    if (tabName === 'achievements' && window.FORK_ACHIEVEMENTS) {
+      window.FORK_ACHIEVEMENTS.renderInto(mainEl);
+      if (window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) window.FORK_HUB.mountOnboardingTip(mainEl, 'achievements');
+      return;
+    }
     const LJ = window.FORK_DESKTOP_LOJAS; // não instalados das lojas (desktop/desktop-lojas.js)
     const all = tabName === 'library' && LJ ? LJ.libAll(ctx, state.libFilterSys, allGamesFlat()) : allGamesFlat();
     const byId = new Map(all.map(x => [x.g.id, x]));
@@ -1021,6 +1026,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (tabName === 'captures') {
       if (window.FORK_CAPTURES && window.FORK_CAPTURES.renderInto) {
         window.FORK_CAPTURES.renderInto(mainEl);
+        if (window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) window.FORK_HUB.mountOnboardingTip(mainEl, 'captures');
       }
       return;
     }
@@ -1038,11 +1044,22 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       }
       return;
     }
-    if (tabName === 'home') mainEl.innerHTML = renderHomeTab(all);
+    if (tabName === 'home') {
+      mainEl.innerHTML = renderHomeTab(all);
+      if (window.FORK_HUB && window.FORK_HUB.mountOnboardingChecklist) {
+        window.FORK_HUB.mountOnboardingChecklist(mainEl, { openSettings: () => { state.tab = 'settings'; render(); } });
+      }
+    }
     else if (tabName === 'platforms') mainEl.innerHTML = renderPlatformsTab(all);
-    else if (tabName === 'library') mainEl.innerHTML = renderLibraryTab(all);
+    else if (tabName === 'library') {
+      mainEl.innerHTML = renderLibraryTab(all);
+      if (window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) window.FORK_HUB.mountOnboardingTip(mainEl, 'library');
+    }
     else if (tabName === 'news') mainEl.innerHTML = renderNewsTab();
-    else if (tabName === 'saves') mainEl.innerHTML = renderSavesTab(all);
+    else if (tabName === 'saves') {
+      mainEl.innerHTML = renderSavesTab(all);
+      if (window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) window.FORK_HUB.mountOnboardingTip(mainEl, 'memorycard');
+    }
 
     if (coverWatch) coverWatch.stop();
     coverWatch = LAZY.watch(mainEl, el => {

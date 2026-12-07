@@ -343,6 +343,11 @@
     // os trilhos esperam o primeiro quadro do Início
     const token = st.token;
     st.railTimer = setTimeout(() => requestAnimationFrame(() => { if (st && st.token === token) loadRails(token); }), 0);
+    if (root.FORK_HUB && root.FORK_HUB.mountOnboardingChecklist) {
+      root.FORK_HUB.mountOnboardingChecklist(st.scroller, {
+        openSettings: (_sec, cat) => { if (root.FORK_CONSOLE_SETTINGS && root.FORK_CONSOLE_SETTINGS.open) root.FORK_CONSOLE_SETTINGS.open({ category: cat || 'system' }); }
+      });
+    }
   }
 
   function unmount() {

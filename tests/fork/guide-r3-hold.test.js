@@ -59,8 +59,9 @@ test('guide R3 hold: the helper gets the hold time only when it opens the Guide,
     assert.match(scripts[1], /\$r3Home = 0;/, 'a helper that never opens the Guide does not watch R3');
     assert.match(scripts[2], /\$r3Home = 3000;/, 'the hold time is capped');
     for (const s of scripts) assert.ok(!s.includes('__R3HOME__'), 'placeholder replaced');
-    // R3 counts only on its own: L3+R3 (the quit combo) must never reach the hold
-    assert.match(scripts[0], /\$r3Home -gt 0 -and \$b -eq 0x0080/);
+    // R3 (or configured Guide button) counts only on its own: L3+R3 (the quit combo) must never reach the hold
+    assert.match(scripts[0], /\$r3Mask = 128;/);
+    assert.match(scripts[0], /\$r3Home -gt 0 -and \$r3Mask -gt 0 -and \$b -eq \$r3Mask/);
 
     assert.equal(padwatch.setR3Home(0), true);
     padwatch.setR3Home(800);

@@ -350,7 +350,7 @@ if (-not $xiOk -and $dll) {
   try { Add-Type -TypeDefinition $xiSrc -OutputAssembly $own -OutputType Library; if (-not ('XI' -as [type])) { Add-Type -Path $own }; $xiOk = [bool]('XI' -as [type])
     if ($xiOk) { Copy-Item -LiteralPath $own -Destination $dll -Force -ErrorAction SilentlyContinue } } catch {} }
 if (-not $xiOk) { Add-Type -TypeDefinition $xiSrc }
-$mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $fsPid = __FSPID__; $fsKey = __FSKEY__; $appPid = __APPPID__; $homeOn = __HOME__; $backHome = __BACKHOME__; $r3Home = __R3HOME__; $cmd = '__CMD__'; $waitFs = __WAITFS__; $wfAt = Get-Date; $parentPid = __PARENT__; $self = [IntPtr][long]__SELF__; $inGame = __INGAME__; $gameDir = '__GAMEDIR__'
+$mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $fsPid = __FSPID__; $fsKey = __FSKEY__; $appPid = __APPPID__; $homeOn = __HOME__; $backHome = __BACKHOME__; $r3Home = __R3HOME__; $r3Mask = __R3MASK__; $cmd = '__CMD__'; $waitFs = __WAITFS__; $wfAt = Get-Date; $parentPid = __PARENT__; $self = [IntPtr][long]__SELF__; $inGame = __INGAME__; $gameDir = '__GAMEDIR__'
 # (beta.6) $tbHid: this helper has the taskbar hidden (it's shown again if Orbitals Game goes away); $coverOn: Orbitals Game's black
 # cover is up (kept over the game's windows); $everFs / $goneAt / $goneSent: the game's window was up fullscreen, and
 # since when it has had none (the game closed from its own menu: Orbitals Game covers the screen until the emulator exits)
@@ -538,8 +538,8 @@ while ($true) {
       # TASKBAR 0/1: hide / show the taskbar now (answered, so a launch can wait for it); COVER 1/0: Orbitals Game's black cover is up / lifted
       elseif ($w[0] -eq 'TASKBAR') { if ($w[1] -eq '1') { [XI]::Taskbar($true) | Out-Null; $tbHid = $false } else { [XI]::Taskbar($false) | Out-Null; $tbHid = $true }; Write-Output ("TASKBAR-DONE " + $w[1]) }
       elseif ($w[0] -eq 'COVER') { $coverOn = ($w[1] -eq '1'); $goneAt = 0; if ($coverOn) { $goneSent = $false } }
-      # [FORK] R3HOME <ms>: hold-R3-for-the-Guide turned on/off from the Guide's settings (0 = off; only a helper that opens the Guide)
-      elseif ($w[0] -eq 'R3HOME') { if ($homeOn) { $r3Home = [int]$w[1]; $r3Held = @(0,0,0,0,0,0) } }
+      # [FORK] R3HOME <ms> [mask]: hold-button-for-the-Guide turned on/off or remapped from Guide settings
+      elseif ($w[0] -eq 'R3HOME') { if ($homeOn) { $r3Home = [int]$w[1]; if ($w.Length -gt 2) { $r3Mask = [int]$w[2] }; $r3Held = @(0,0,0,0,0,0) } }
       elseif ($w[0] -eq 'MOUSE') { $mouse = ($w[1] -eq '1'); if (-not $mouse) { ReleaseClick } }
       elseif ($w[0] -eq 'SUSPEND') { $tag = $w[1]; $cnt = SuspendGame; Write-Output ("SUSPEND-DONE " + $tag + " " + $cnt) }
       elseif ($w[0] -eq 'RESUME') { $tag = $w[1]; ResumeGame; Write-Output ("RESUME-DONE " + $tag) }
@@ -583,8 +583,8 @@ while ($true) {
       # Home: tap Guide, or hold View/Back on its own for ~0.75 s (HOME <slot>: 4 = a Nintendo pad, for its A/B layout)
       if ((($b -bor $tapped) -band 0x0400) -and -not ($pb0 -band 0x0400)) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now } }
       # (every slot waits for its own release after: the same pad in two slots must not open it a second time)
-      # [FORK] hold R3 on its own (no Guide button on a ROG Ally / Legion Go: their extra keys aren't XInput); L3+R3 stays the quit combo
-      if ($r3Home -gt 0 -and $b -eq 0x0080) { if ($r3Held[$i] -eq 0) { $r3Held[$i] = $ms } elseif ($r3Held[$i] -gt 0 -and $ms - $r3Held[$i] -ge $r3Home) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $r3Held = @(-1,-1,-1,-1,-1,-1) } } }
+      # [FORK] configurable Guide hold button/combo (default R3 = 0x0080); L3+R3 stays the quit combo
+      if ($r3Home -gt 0 -and $r3Mask -gt 0 -and $b -eq $r3Mask) { if ($r3Held[$i] -eq 0) { $r3Held[$i] = $ms } elseif ($r3Held[$i] -gt 0 -and $ms - $r3Held[$i] -ge $r3Home) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $r3Held = @(-1,-1,-1,-1,-1,-1) } } }
       # [FORK] hold Start+Select (0x0030) for 3s to open Guide (ROG Ally fallback when quit combo is not start+back)
       if ($mask -ne 0x0030 -and ($b -band 0x0030) -eq 0x0030) { if ($ssHeld[$i] -eq 0) { $ssHeld[$i] = $ms } elseif ($ssHeld[$i] -gt 0 -and $ms - $ssHeld[$i] -ge 3000) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $ssHeld = @(-1,-1,-1,-1,-1,-1) } } }
       if ($backHome -and $b -eq 0x0020) { if ($backHeld[$i] -eq 0) { $backHeld[$i] = $ms } elseif ($backHeld[$i] -gt 0 -and $ms - $backHeld[$i] -ge 750) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $backHeld = @(-1,-1,-1,-1,-1,-1) } } }
@@ -715,7 +715,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
   // (replacement functions: a plain string would treat $& $' $$ in a path as patterns)
   const script = SCRIPT.replace('__MASK__', () => num(mask)).replace('__NEED__', () => num(hold)).replace('__MOUSE__', () => psb(opts.mouse))
     .replace('__FSPID__', () => num(fsKey && opts.appPid)).replace('__FSKEY__', () => num(fsKey)).replace('__APPPID__', () => num(opts.appPid)).replace('__WAITFS__', () => psb(opts.onFullscreen && opts.appPid))
-    .replace('__HOME__', () => psb(opts.home)).replace('__NIN__', () => psb(opts.nin)).replace('__BACKHOME__', () => psb(opts.home && opts.backHome !== false)).replace('__R3HOME__', () => num(opts.home ? Math.max(0, Math.min(3000, Math.round(Number(opts.r3Home) || 0))) : 0)).replace('__PARENT__', () => num(process.pid)).replace('__SELF__', () => /^\d+$/.test(selfHwnd) ? selfHwnd : '0')
+    .replace('__HOME__', () => psb(opts.home)).replace('__NIN__', () => psb(opts.nin)).replace('__BACKHOME__', () => psb(opts.home && opts.backHome !== false)).replace('__R3HOME__', () => num(opts.home ? Math.max(0, Math.min(3000, Math.round(Number(opts.r3Home) || 0))) : 0)).replace('__R3MASK__', () => num(opts.r3Mask == null ? 0x0080 : Number(opts.r3Mask) || 0)).replace('__PARENT__', () => num(process.pid)).replace('__SELF__', () => /^\d+$/.test(selfHwnd) ? selfHwnd : '0')
     .replace('__INGAME__', () => psb(!opts.shelf)).replace('__GAMEDIR__', () => psq(opts.gameDir || ''))
     .replace('__CMD__', () => psq(opts.cmdFile || '')).replace('__DLL__', () => psq(dllPath())).replace('__TBHIDE__', () => psb(opts.taskbarHidden));
   cmdFile = opts.cmdFile || null; if (cmdFile) { try { require('fs').unlinkSync(cmdFile); } catch {} }
@@ -839,8 +839,8 @@ let menuOn = false, shelfPad = false;
 function setMenu(on) { menuOn = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
 function setShelfPad(on) { shelfPad = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
 function setMouseMode(on) { return command('MOUSE ' + (on ? 1 : 0)); }
-// [FORK] hold R3 for the Guide: applied to the running helper at once (the next helper gets it from start())
-function setR3Home(ms) { return command('R3HOME ' + num(Math.max(0, Math.min(3000, Math.round(Number(ms) || 0))))); }
+// [FORK] configurable Guide hold button/combo: applied to the running helper at once
+function setR3Home(ms, mask) { const m = num(Math.max(0, Math.min(3000, Math.round(Number(ms) || 0)))); return command('R3HOME ' + m + (mask != null ? ' ' + num(mask) : '')); }
 function rumblePad(slot = -1, ms = 280, strength = 0) { return command('RUMBLE ' + num(slot) + ' ' + num(ms) + (strength > 0 ? ' ' + num(Math.min(100, Math.round(strength))) : '')); } // [FORK] strength em %
 function suspendGame() {
   return new Promise(res => {

@@ -1824,7 +1824,19 @@ window.FORK_HUB = (() => {
   }
 
   // [FORK] Onboarding: carrega só se houver o que mostrar; true = tomou a tela
-  let onbLoad = null;
+  let onbLoad = null, chkLoad = null, tipLoad = null;
+  function loadScriptOnce(src, ref) {
+    if (ref.p) return ref.p;
+    ref.p = new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = ok;
+      s.onerror = () => { ref.p = null; no(new Error(src + ' não carregou')); };
+      document.head.appendChild(s);
+    });
+    return ref.p;
+  }
+  const chkRef = { p: null }, tipRef = { p: null }, gbRef = { p: null };
   async function startOnboarding() {
     const f = forkApi(), st = f && f.onboardingStatus ? await f.onboardingStatus() : null;
     if (!st || !st.show) return false;
@@ -1832,12 +1844,40 @@ window.FORK_HUB = (() => {
     await onbLoad;
     return window.FORK_ONBOARDING.open(st);
   }
+  async function mountOnboardingChecklist(host, opts) {
+    const f = forkApi();
+    if (!host || !f || !f.onboardingStatus) return false;
+    const st = await f.onboardingStatus().catch(() => null);
+    if (!st || !st.checklistEligible || st.checklistDismissed) return false;
+    await loadScriptOnce('fork/onboarding/onboarding-checklist.js', chkRef).catch(() => {});
+    return window.FORK_ONBOARDING_CHECKLIST ? window.FORK_ONBOARDING_CHECKLIST.maybeMount(host, opts) : false;
+  }
+  async function openOnboardingChecklist(opts) {
+    await loadScriptOnce('fork/onboarding/onboarding-checklist.js', chkRef).catch(() => {});
+    return window.FORK_ONBOARDING_CHECKLIST ? window.FORK_ONBOARDING_CHECKLIST.openModal(opts) : null;
+  }
+  async function openGuideButtonModal(opts) {
+    await loadScriptOnce('fork/onboarding/guide-button-modal.js', gbRef).catch(() => {});
+    return window.FORK_GUIDE_BUTTON_MODAL ? window.FORK_GUIDE_BUTTON_MODAL.open(opts) : null;
+  }
+  async function mountOnboardingTip(host, area) {
+    const f = forkApi();
+    if (!host || !area || !f || !f.onboardingStatus) return false;
+    const st = await f.onboardingStatus().catch(() => null);
+    if (!st || !st.tipsEligible || (st.tipsSeen && st.tipsSeen[area])) return false;
+    await loadScriptOnce('fork/onboarding/onboarding-tips.js', tipRef).catch(() => {});
+    return window.FORK_ONBOARDING_TIPS ? window.FORK_ONBOARDING_TIPS.maybeMount(host, area) : false;
+  }
 
   syncCover(); // a cobertura existe desde o primeiro quadro, antes do init
 
   return {
     LAYOUTS,
     startOnboarding,
+    mountOnboardingChecklist,
+    openOnboardingChecklist,
+    openGuideButtonModal,
+    mountOnboardingTip,
     init,
     isOpen,
     getLayout: () => activeMode,

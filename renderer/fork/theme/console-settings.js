@@ -195,7 +195,10 @@
           { section: t('Sobre'), id: 'releaseNotes', cfg: 'about.releaseNotes', type: 'link', title: t('Registro de alterações'), sub: t('O que mudou em cada versão'), val: ver ? `v${ver}` : '' },
           { id: 'openMusic', cfg: 'music.open', type: 'link', title: t('Atalho de música'), sub: t('YouTube Music e Spotify dentro do Orbitals') },
           { id: 'redoOnboarding', type: 'link', title: t('Refazer a configuração inicial'), sub: t('Abre o assistente sem apagar nada') },
-          { id: 'openAdvanced', type: 'link', title: t('Ajustes avançados'), sub: t('Emuladores e ajustes técnicos no painel completo') }
+          { id: 'openTour', type: 'link', title: t('Conheça o Orbitals'), sub: t('Resumo visual do que cada parte do app faz') },
+          { id: 'openChecklist', type: 'link', title: t('Complete sua configuração'), sub: t('Checklist do que ainda pode ser conectado ou ajustado') },
+          { id: 'openAdvanced', type: 'link', title: t('Ajustes avançados'), sub: t('Emuladores e ajustes técnicos no painel completo') },
+          { section: t('Sair'), id: 'quitOrbitals', type: 'action', title: t('Fechar o Orbitals'), sub: t('Encerra o aplicativo e volta para o Windows'), btn: t('Fechar') }
         ];
       }
 
@@ -240,7 +243,8 @@
           { id: 'padConfirm', type: 'select', title: t('Botão de confirmar'), sub: t('Qual botão seleciona'), val: optLabel(PAD_CONFIRM, ui.confirmButton, 'auto') },
           { id: 'padScroll', type: 'select', title: t('Velocidade de rolagem'), sub: t('Ao segurar o analógico ou o direcional'), val: optLabel(PAD_SCROLL, ui.scrollSpeed, 'normal') },
           { id: 'padRumble', type: 'toggle', title: t('Vibração do controle'), sub: t('Pulsos curtos ao abrir jogo, favoritar e trocar de prateleira'), on: ui.rumble !== false },
-          { section: t('Durante o jogo'), id: 'toggleR3Guide', type: 'toggle', title: t('Abrir o Guia segurando R3'), sub: t('Segure o analógico direito afundado, bom para portáteis'), on: guiCfg.holdR3ToOpen !== false },
+          { section: t('Durante o jogo'), id: 'configGuideBtn', type: 'link', title: t('Botão que abre o Guia'), sub: t('Escolha o botão do controle e a tecla que abrem o Menu do Guia') },
+          { id: 'toggleR3Guide', type: 'toggle', title: t('Abrir o Guia segurando R3'), sub: t('Segure o analógico direito afundado, bom para portáteis'), on: guiCfg.holdR3ToOpen !== false },
           { id: 'padHomeMenu', type: 'toggle', title: t('Menu do Guia no jogo'), sub: t('Pausar, salvar, carregar, capturar a tela ou sair'), on: ui.homeMenu !== false },
           { id: 'padQuitCombo', type: 'toggle', title: t('Combo para fechar o jogo'), sub: t('Segure os botões do combo por um segundo para voltar'), on: ui.quitCombo !== false },
           { id: 'toggleBoost', type: 'toggle', title: t('Game Boost ao jogar'), sub: t('Energia em alto desempenho enquanto o jogo está aberto'), on: cbCfg.gameBoostEnabled !== false },
@@ -343,7 +347,31 @@
           await f.onboardingRestart();
           back._fkClose();
           if (window.FORK_HUB && window.FORK_HUB.startOnboarding) window.FORK_HUB.startOnboarding();
+        } else if (rowId === 'openTour') {
+          const launchTour = () => { if (window.FORK_ONBOARDING_TOUR) window.FORK_ONBOARDING_TOUR.openModal(); };
+          if (window.FORK_ONBOARDING_TOUR) launchTour();
+          else {
+            const s = document.createElement('script');
+            s.src = 'fork/onboarding/onboarding-tour.js';
+            s.onload = launchTour;
+            document.head.appendChild(s);
+          }
+        } else if (rowId === 'openChecklist') {
+          if (window.FORK_HUB && window.FORK_HUB.openOnboardingChecklist) {
+            window.FORK_HUB.openOnboardingChecklist({
+              openSettings: (_sec, cat) => {
+                if (cat) {
+                  const ci = CATS.findIndex(c => c.id === cat);
+                  if (ci >= 0) { catIdx = ci; rowIdx = 0; paint(); }
+                }
+              }
+            });
+          }
           return;
+        } else if (rowId === 'quitOrbitals') {
+          back._fkClose();
+          if (window.FORK_HUB && window.FORK_HUB.confirmQuit) window.FORK_HUB.confirmQuit();
+          else if (window.boxshelf && window.boxshelf.quit) window.boxshelf.quit();
         } else if (rowId === 'openAdvanced') { openUpstreamPage(''); return; }
         else if (rowId === 'openLocalScan') {
           back._fkClose();
@@ -390,6 +418,9 @@
         else if (rowId === 'padRumble') saveUiPatch({ rumble: ui.rumble === false });
         else if (rowId === 'padHomeMenu') saveUiPatch({ homeMenu: ui.homeMenu === false });
         else if (rowId === 'padQuitCombo') saveUiPatch({ quitCombo: ui.quitCombo === false });
+        else if (rowId === 'configGuideBtn') {
+          if (window.FORK_HUB && window.FORK_HUB.openGuideButtonModal) window.FORK_HUB.openGuideButtonModal();
+        }
         else if (rowId === 'toggleR3Guide' && f && f.guideSetConfig) {
           const r = await f.guideSetConfig({ holdR3ToOpen: (snap.guide || {}).holdR3ToOpen === false });
           if (r && r.config) snap.guide = r.config;

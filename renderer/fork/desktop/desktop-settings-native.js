@@ -225,7 +225,8 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       + row(t('Velocidade de rolagem'), t('Ao segurar o analógico ou o direcional.'), sel('ui.scrollSpeed', PAD_SCROLL, ui.scrollSpeed || 'normal', t('Velocidade de rolagem')))
       + row(t('Vibração do controle'), t('Pulsos curtos ao abrir jogo, favoritar e trocar de prateleira.'), sw('ui.rumble', ui.rumble !== false, t('Vibração do controle')))))
       + sec(t('Durante o jogo'), '', card(
-        row(t('Abrir o Guia segurando R3'), t('Bom para portáteis.'), sw('guide.holdR3ToOpen', g.holdR3ToOpen !== false, t('Abrir o Guia segurando R3')))
+        row(t('Botão que abre o Guia'), t('Escolha qual botão do controle e qual tecla abrem o Menu do Guia.'), btn('configGuideBtn', t('Configurar')))
+        + row(t('Abrir o Guia segurando R3'), t('Bom para portáteis.'), sw('guide.holdR3ToOpen', g.holdR3ToOpen !== false, t('Abrir o Guia segurando R3')))
         + row(t('Menu do Guia no jogo'), t('Pausar, salvar, carregar, capturar a tela ou sair.'), sw('ui.homeMenu', ui.homeMenu !== false, t('Menu do Guia no jogo')))
         + row(t('Combo para fechar o jogo'), t('Segure os botões do combo por um segundo para voltar.'), sw('ui.quitCombo', ui.quitCombo !== false, t('Combo para fechar o jogo')))
         + row(t('Game Boost ao jogar'), t('Energia em alto desempenho enquanto o jogo está aberto.'), sw('boost', cb.gameBoostEnabled !== false, t('Game Boost ao jogar')))))
@@ -341,6 +342,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         snap.raEmu = Array.isArray(l) ? l : snap.raEmu || [];
         return t('Login nos emuladores verificado.');
       }
+      case 'configGuideBtn': if (window.FORK_HUB && window.FORK_HUB.openGuideButtonModal) window.FORK_HUB.openGuideButtonModal(); return '';
       case 'achPreview': if (f.achievementsPreview) await f.achievementsPreview('gold', snap.achSettings || {}); return '';
       case 'achMore': env.openAchNotify(); return '';
       case 'profiles': if (window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.openPicker) window.FORK_ACCOUNTS.openPicker(); return '';

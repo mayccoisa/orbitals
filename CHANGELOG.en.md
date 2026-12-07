@@ -2,6 +2,22 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.30.0] · 2026-12-07
+
+### Complete onboarding and guided first run
+- **Choose how Orbitals opens:** pick between **Console Mode** (full screen for TV and controller) or **Desktop Mode** (windowed for mouse and keyboard) right on the first screen, and Orbitals opens in your chosen mode when done.
+- **Everything configured up front:** PC Games (stores, local game folders and RecompLauncher), Consoles & emulators, Accounts & Cloud (Orbitals Hub via code or email, Steam Web API and RetroAchievements), and Controller & Extras (button icons, achievement alert style, captures folder, automations and shortcuts).
+- **Meet Orbitals:** a visual overview with real screenshots showing what each part of the app does, always available later in Settings.
+- **Post-setup checklist & quick tips:** fresh installs get a dismissible Home checklist for optional items and quick first-visit tips across the 5 main areas (Guide, Library, Memory Card, Captures and Achievements).
+- **Clear library loading feedback:** while building your library during setup, the wizard shows a spinner, progress bar and what is being scanned.
+
+### Controller, sound and usability
+- **Configurable Guide button:** new screen in Settings → Controller (both modes) and onboarding to choose which controller button/combo (R3, L3, View/Select, Start+View, LB+RB or Guide/Xbox button only — with live controller detection) and keyboard shortcut open the Guide Menu.
+- **Real Xbox navigation sound:** the Xbox sound voice now plays crisp, dry tactile console clicks instead of falling back to the generic music-box voice.
+- **Distinct Favorite button:** favorited games now show a filled golden star and amber highlight in both Console and Desktop modes.
+- **Close Orbitals in Console Settings:** new option under System → Exit to quit the app straight from Settings.
+- **Windows installer (.exe):** alongside the portable zip, builds now generate an installer where you choose the installation folder.
+
 ## [1.29.0] · 2026-12-07
 
 ### Installed app and shortcuts
