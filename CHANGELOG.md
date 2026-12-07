@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.30.1] · 2026-12-07
+
+### Correções nas Configurações (Console e Desktop)
+- **Feedback sempre visível nas Configurações do Console:** o aviso de andamento e conclusão agora fica fixo no topo da tela, em vez de escondido no fim da rolagem.
+- **Procurar atualizações no Console:** quando encontra uma versão nova, já abre direto a tela de atualização (como no Desktop).
+- **Atualizar jogos da Steam e Criar atalhos:** agora sempre executam e mostram retorno claro nos dois modos (inclusive com fallback direto quando o módulo de downloads não está carregado e aviso claro na versão portátil).
+- **Botões sem ação silenciosa:** Downloads da Steam, Jogos Locais, Memory Card, Troca de perfil, Música, Registro de alterações e Sincronizar na nuvem só fecham Configurações quando o destino existe e sempre avisam em caso de indisponibilidade ou conta desconectada.
+
 ## [1.30.0] · 2026-12-07
 
 ### Novo onboarding completo e boas-vindas

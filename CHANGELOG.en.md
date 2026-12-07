@@ -2,6 +2,14 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.30.1] · 2026-12-07
+
+### Settings fixes (Console and Desktop)
+- **Always-visible feedback in Console Settings:** progress and status messages now stay pinned at the top of the screen instead of hidden at the bottom of the scroll list.
+- **Check for updates in Console:** when a new version is found, it now opens the update modal directly (just like Desktop).
+- **Refresh Steam games and Create shortcuts:** now always run and show clear feedback in both modes (including direct IPC fallback when the downloads module is not loaded and a clear message on the portable build).
+- **No silent buttons:** Steam Downloads, Local Games, Memory Card, Profile switcher, Music, Changelog and Cloud Sync only close Settings when their target is ready and always show feedback if unavailable or signed out.
+
 ## [1.30.0] · 2026-12-07
 
 ### Complete onboarding and guided first run
