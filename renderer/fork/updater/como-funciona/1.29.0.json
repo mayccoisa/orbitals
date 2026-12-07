@@ -1,0 +1,10 @@
+{
+  "topicos": {
+    "Criar atalhos": { "imagem": "criar-atalhos.jpg", "legenda": "Configurações, Atualizações: Criar atalhos põe o Orbitals na Área de Trabalho e no Menu Iniciar." }
+  },
+  "en": {
+    "topicos": {
+      "Create shortcuts": { "imagem": "criar-atalhos.jpg", "legenda": "Settings, Updates: Create shortcuts puts Orbitals on the Desktop and in the Start Menu." }
+    }
+  }
+}
