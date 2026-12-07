@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.31.0] - 2026-12-07
+
+## Orbitals Game v1.31.0
+
+### Novidades desta versão
+- feat: feedback de segundo plano, temas raros (Lucky Day), 3 modelos de perfil, animações e glifos em Aparência
+
 ## [1.30.1] · 2026-12-07
 
 ### Correções nas Configurações (Console e Desktop)
