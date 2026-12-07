@@ -2,6 +2,22 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.30.0] · 2026-12-07
+
+### Novo onboarding completo e boas-vindas
+- **Escolha como quer abrir o Orbitals:** logo no primeiro passo você escolhe entre **Modo Console** (tela cheia para TV e controle) ou **Modo Desktop** (janela para mouse e teclado), e o app abre no modo escolhido ao terminar.
+- **Tudo configurado na entrada:** Jogos de PC (lojas, pastas de jogos locais e RecompLauncher), Consoles e emuladores, Contas e Nuvem (Orbitals Hub por código ou e-mail, Steam Web API e RetroAchievements) e Controle e Extras (desenho dos botões, estilo de aviso de conquista, pasta de capturas, automações e atalhos).
+- **Conheça o Orbitals:** etapa visual com capturas reais explicando o que cada parte do produto faz, sempre acessível depois em Configurações.
+- **Checklist pós-entrada e dicas rápidas:** instalações novas ganham um checklist discreto no Início para completar o que ficou opcional e dicas rápidas na primeira visita às 5 áreas principais (Guia, Biblioteca, Memory Card, Capturas e Conquistas).
+- **Carregamento visível da biblioteca:** durante a montagem inicial da biblioteca, o assistente mostra spinner, barra de progresso e o que está sendo escaneado.
+
+### Controle, som e usabilidade
+- **Botão que abre o Guia configurável:** nova tela em Configurações → Controle (nos dois modos) e no onboarding para escolher qual botão do controle (R3, L3, View/Select, Start+View, LB+RB ou só o botão Guia/Xbox — com detecção ao vivo do controle) e qual tecla abrem o Menu do Guia.
+- **Som de navegação do Xbox de verdade:** o perfil de som Xbox agora toca cliques curtos, secos e táteis próprios de console, em vez de cair no som genérico.
+- **Botão de Favorito bem distinto:** jogos favoritados agora aparecem com estrela preenchida e destaque dourado nos modos Console e Desktop.
+- **Fechar o Orbitals nas Configurações do Console:** nova opção em Sistema → Sair para encerrar o app direto pelas Configurações.
+- **Instalador Windows (.exe):** além da versão portátil, o build passa a gerar um instalador onde você escolhe a pasta de instalação.
+
 ## [1.29.0] · 2026-12-07
 
 ### App instalado e atalhos
