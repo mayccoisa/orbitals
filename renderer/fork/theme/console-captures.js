@@ -888,6 +888,7 @@
     };
     render();
     refresh(false);
+    if (root.FORK_HUB && root.FORK_HUB.mountOnboardingTip) root.FORK_HUB.mountOnboardingTip(host, 'captures');
     const api = forkApi();
     if (api && api.onCapturesChanged) {
       st.offChanged = api.onCapturesChanged(() => {

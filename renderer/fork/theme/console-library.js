@@ -833,6 +833,7 @@
     const token = st.token;
     loadAchMap(token);
     host.innerHTML = '<div class="fkl"></div>';
+    if (root.FORK_HUB && root.FORK_HUB.mountOnboardingTip) root.FORK_HUB.mountOnboardingTip(host.firstElementChild, 'library');
     const applyRepackAccess = acc => {
       const vis = !!(acc && acc.visible);
       lastRepacksVisible = vis;

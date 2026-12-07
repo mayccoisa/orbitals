@@ -608,6 +608,7 @@
     };
     host.innerHTML = `<div class="fka-scroll"><div class="fka-inner"><div class="fka-empty" role="status"><p>${esc(t('Carregando conquistas…'))}</p></div></div></div>`;
     refresh();
+    if (root.FORK_HUB && root.FORK_HUB.mountOnboardingTip) root.FORK_HUB.mountOnboardingTip(host, 'achievements');
     if (api && api.onAchievementsChanged) {
       st.unsubChanged = api.onAchievementsChanged(() => { if (st) refresh(); });
     }

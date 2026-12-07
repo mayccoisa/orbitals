@@ -1,0 +1,150 @@
+/* [FORK] Onboarding v2 (docs/ONBOARDING-V2-PLAN.md): carregado sob demanda por onboarding-ui.js */
+.fko-backdrop { z-index: 9850; background: #0b0c10; display: block; }
+.fko { --ink: #f3efe8; --ink2: #b9b4ab; --surface: #17191e; --surface2: #20232a; --line: rgba(243, 239, 232, .12);
+  --sel-bg: #f3efe8; --sel-ink: #14151a; --warn: #ffb4a8; --ok: #9fe3c4;
+  position: fixed; inset: 0; display: grid; grid-template-columns: minmax(220px, 270px) 1fr; color: var(--ink);
+  font-family: var(--fkc-font, "Segoe UI", system-ui, sans-serif); font-size: 15px; line-height: 1.5; }
+.fko-side { background: #101116; border-right: 1px solid var(--line); padding: 32px 22px; display: flex; flex-direction: column; gap: 26px; }
+.fko-brand { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.fko-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fko-steps li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; color: var(--ink2); font-weight: 500; }
+.fko-steps li .n { width: 24px; height: 24px; border-radius: 999px; display: grid; place-items: center; font-size: 12px; background: var(--surface2); flex: none; }
+.fko-steps li .n svg { width: 14px; height: 14px; }
+.fko-steps li.on { background: var(--surface2); color: var(--ink); }
+.fko-steps li.ok .n { background: var(--sel-bg); color: var(--sel-ink); }
+.fko-main { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+.fko-body { overflow: auto; padding: 48px 44px 32px; display: flex; flex-direction: column; align-items: center; }
+.fko-inner { width: 100%; max-width: 780px; margin: 0 auto; }
+.fko h1 { font-size: 30px; font-weight: 600; margin: 0 0 8px; letter-spacing: -.01em; }
+.fko .lead { color: var(--ink2); font-size: 15px; margin: 0 0 24px; }
+.fko-note { display: flex; gap: 14px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 24px; }
+.fko-note svg { width: 26px; height: 26px; flex: none; color: var(--ink2); }
+.fko-note b { font-weight: 600; display: block; margin-bottom: 2px; }
+.fko-note span { color: var(--ink2); font-size: 14px; }
+.fko-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; }
+.fko-mode { text-align: left; display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; transition: border-color .12s, background-color .12s; }
+.fko-mode:hover { background: var(--surface2); }
+.fko-mode[aria-pressed="true"] { border-color: var(--sel-bg); background: var(--surface2); }
+.fko-mode svg { width: 26px; height: 26px; flex: none; margin-top: 2px; color: var(--ink); }
+.fko-mode b { display: block; font-size: 16px; margin-bottom: 3px; }
+.fko-mode span { display: block; font-size: 13px; color: var(--ink2); }
+.fko-list { display: grid; gap: 9px; margin: 0 0 24px; padding: 0; list-style: none; }
+.fko-list li { display: flex; gap: 12px; align-items: center; color: var(--ink2); }
+.fko-list li .n { width: 24px; height: 24px; border-radius: 999px; display: grid; place-items: center; font-size: 12px; background: var(--surface2); color: var(--ink); flex: none; }
+.fko-label { display: block; font-weight: 500; margin: 0 0 6px; font-size: 14px; }
+.fko-input, .fko-select { width: 100%; max-width: 420px; box-sizing: border-box; font: inherit; font-size: 15px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 11px; padding: 9px 13px; }
+.fko-select { width: auto; min-width: 200px; background: var(--surface2); cursor: pointer; }
+.fko-input:focus, .fko-select:focus { outline: 2px solid #fff; outline-offset: 2px; }
+.fko-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.fko-av { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; margin: 14px 0 0; max-width: 780px; }
+.fko-av button { padding: 3px; border-radius: 999px; border: 2px solid transparent; background: none; cursor: pointer; }
+.fko-av img { width: 100%; aspect-ratio: 1; border-radius: 999px; display: block; object-fit: cover; background: var(--surface2); }
+.fko-av button[aria-pressed="true"] { border-color: var(--sel-bg); }
+.fko-av button:hover { background: var(--surface2); }
+.fko-me { display: flex; align-items: center; gap: 16px; margin: 0 0 20px; }
+.fko-me img { width: 68px; height: 68px; border-radius: 999px; object-fit: cover; background: var(--surface2); }
+.fko-acc { display: grid; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; max-width: 520px; }
+.fko-acc li { display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.fko-acc img { width: 34px; height: 34px; border-radius: 999px; object-fit: cover; }
+.fko-acc .tag { margin-left: auto; color: var(--ink2); font-size: 13px; }
+.fko-btn { font: inherit; font-weight: 500; font-size: 14px; min-height: 38px; padding: 7px 18px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface2); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: background-color .12s, color .12s; }
+.fko-btn svg { width: 17px; height: 17px; }
+.fko-btn:hover { background: #2a2e37; }
+.fko-lang { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 22px; }
+.fko-lang .lbl { color: var(--ink2); margin-right: 4px; }
+.fko-btn[aria-pressed="true"], .fko-btn[aria-pressed="true"]:hover { background: var(--sel-bg); color: var(--sel-ink); border-color: var(--sel-bg); }
+.fko-btn.primary { background: var(--sel-bg); color: var(--sel-ink); border-color: transparent; }
+.fko-btn.primary:hover { background: #fff; }
+.fko-btn.hint-accent { border-color: var(--sel-bg); }
+.fko-btn[disabled] { opacity: .5; cursor: default; }
+.fko-btn.fx-focus, .fko-btn.fk-pad-focus, .fko-av button.fx-focus, .fko-av button.fk-pad-focus, .fko-mode.fx-focus, .fko-mode.fk-pad-focus, .fko-btn:focus-visible, .fko-av button:focus-visible, .fko-mode:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fko-foot { display: flex; align-items: center; gap: 12px; padding: 16px max(44px, calc((100% - 780px) / 2)); border-top: 1px solid var(--line); background: #0e0f14; }
+.fko-foot .grow { flex: 1; }
+.fko-msg { color: var(--warn); min-height: 1.4em; margin: 12px 0 0; font-size: 14px; }
+.fko-sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 0 0 24px; }
+.fko-sum div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 15px 16px; }
+.fko-sum b { display: block; font-size: 26px; font-weight: 600; }
+.fko-sum span { color: var(--ink2); font-size: 14px; }
+.fko[aria-busy="true"] .fko-btn { opacity: .6; }
+.fko-cons { display: grid; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
+.fko-cons li { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 13px; }
+.fko-cons li.off { opacity: .62; }
+.fko-cons .nm { font-weight: 500; }
+.fko-cons .st { color: var(--ink2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fko-cons .st.wrap { white-space: normal; }
+.fko-cons .st.ok { color: var(--ok); }
+.fko-cons .st.err { color: var(--warn); }
+.fko-cons .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.fko-cons .fko-btn { min-height: 32px; padding: 4px 12px; font-size: 13px; border-radius: 10px; }
+.fko .fko-tg, .fko .fko-tg:focus { width: 40px; height: 24px; border-radius: 999px; border: 0; background: var(--surface2); position: relative; cursor: pointer; padding: 0; flex: none; transition: background-color .12s; }
+.fko .fko-tg::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 999px; background: var(--ink2); transition: transform .12s, background-color .12s; }
+.fko .fko-tg[aria-checked="true"], .fko .fko-tg[aria-checked="true"]:focus { background: var(--sel-bg); }
+.fko .fko-tg[aria-checked="true"]::after { transform: translateX(16px); background: var(--sel-ink); }
+.fko .fko-tg:hover { background: #2a2e37; }
+.fko .fko-tg[aria-checked="true"]:hover { background: #fff; }
+.fko .fko-tg.fx-focus, .fko .fko-tg.fk-pad-focus, .fko .fko-tg:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fko-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 0 0 14px; }
+.fko-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.fko-card-head b { font-size: 16px; }
+.fko-pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--surface2); color: var(--ink2); }
+.fko-pill.ok { background: rgba(159, 227, 196, .16); color: var(--ok); }
+.fko-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+.fko-wait { color: var(--ink2); padding: 4px 0 14px; margin: 0; font-size: 15px; }
+.fko-loading { display: flex; gap: 18px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-top: 24px; }
+.fko-loading h1 { font-size: 24px; margin: 0 0 6px; }
+.fko-spin { width: 32px; height: 32px; border-radius: 999px; border: 3px solid rgba(243, 239, 232, .16); border-top-color: var(--sel-bg); flex: none; margin-top: 4px; animation: fkoSpin .8s linear infinite; }
+.fko-bar { height: 5px; width: 100%; max-width: 360px; border-radius: 999px; background: rgba(243, 239, 232, .12); overflow: hidden; }
+.fko-bar span { display: block; height: 100%; width: 42%; border-radius: 999px; background: var(--sel-bg); animation: fkoSlide 1.2s ease-in-out infinite; }
+@keyframes fkoSpin { to { transform: rotate(360deg); } }
+@keyframes fkoSlide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+.fko-dl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin: 0 0 14px; }
+.fko-dl .grow { flex: 1; min-width: 220px; }
+.fko-dl .st { color: var(--ink2); font-size: 13px; overflow-wrap: anywhere; }
+.fko-boot { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 8px 0 0; }
+.fko-boot .fko-row { margin-top: 12px; }
+.fko-sec { font-weight: 600; margin: 22px 0 8px; font-size: 15px; }
+.fko-sub { color: var(--ink2); font-size: 13px; margin: 0 0 10px; }
+.fko-link { background: none; border: 0; color: var(--ink); text-decoration: underline; font: inherit; cursor: pointer; padding: 6px 0; }
+@media (max-width: 860px) { .fko { grid-template-columns: 1fr; } .fko-side { display: none; } .fko-body { padding: 28px 20px; } .fko-foot { padding: 14px 20px; } .fko-modes, .fko-fields { grid-template-columns: 1fr; } }
+
+/* Conheça o Orbitals (Fatia 3) */
+.fko-tour-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0 0 18px; }
+.fko-tour-card { background: #17191e; border: 1px solid rgba(243, 239, 232, .12); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.fko-tour-img { aspect-ratio: 16 / 9; background: #101116; overflow: hidden; border-bottom: 1px solid rgba(243, 239, 232, .08); }
+.fko-tour-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fko-tour-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.fko-tour-body .fko-pill { align-self: flex-start; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #20232a; color: #b9b4ab; }
+.fko-tour-body h3 { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: #f3efe8; }
+.fko-tour-body p { margin: 0; font-size: 13px; line-height: 1.48; color: #b9b4ab; }
+.fko-tour-backdrop { z-index: 9860; }
+.fko-tour-modal { max-width: 920px; width: 92vw; max-height: 88vh; display: flex; flex-direction: column; background: #0e1015; color: #f3efe8; border: 1px solid rgba(243, 239, 232, .14); border-radius: 18px; overflow: hidden; }
+.fko-tour-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border-bottom: 1px solid rgba(243, 239, 232, .12); }
+.fko-tour-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.fko-tour-head p { margin: 3px 0 0; font-size: 13px; color: #b9b4ab; }
+.fko-tour-scroll { padding: 18px 22px; overflow: auto; }
+@media (max-width: 720px) { .fko-tour-grid { grid-template-columns: 1fr; } }
+
+/* Checklist pós-entrada (Fatia 4) */
+.fko-chk { background: rgba(23, 25, 30, .92); border: 1px solid rgba(243, 239, 232, .14); border-radius: 16px; padding: 16px 18px; margin: 0 0 20px; color: #f3efe8; }
+.fko-chk.in-modal { background: transparent; border: 0; padding: 0; margin: 0; }
+.fko-chk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.fko-chk-head h3 { margin: 0; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fko-chk-head p { margin: 3px 0 0; font-size: 13px; color: #b9b4ab; }
+.fko-chk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fko-chk-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: rgba(32, 35, 42, .75); border: 1px solid rgba(243, 239, 232, .08); border-radius: 12px; flex-wrap: wrap; }
+.fko-chk-info { min-width: 200px; flex: 1; }
+.fko-chk-info b { display: block; font-size: 14px; font-weight: 500; }
+.fko-chk-info span { display: block; font-size: 12.5px; color: #b9b4ab; }
+.fko-chk-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.fko-chk-acts .fko-btn { min-height: 32px; padding: 4px 12px; font-size: 13px; border-radius: 10px; }
+.fko-chk-done { margin: 8px 0 0; font-size: 14px; color: #9fe3c4; }
+
+/* Dica rápida na primeira visita (Fatia 5) */
+.fko-tip { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; background: rgba(23, 25, 30, .94); border: 1px solid rgba(159, 227, 196, .28); border-radius: 14px; padding: 13px 16px; margin: 0 0 16px; color: #f3efe8; }
+.fko-tip-body { flex: 1; min-width: 0; }
+.fko-tip-body b { display: block; font-size: 14.5px; font-weight: 600; margin-bottom: 3px; }
+.fko-tip-body p { margin: 0 0 6px; font-size: 13px; color: #b9b4ab; }
+.fko-tip-body ul { margin: 0; padding-left: 18px; font-size: 12.5px; color: #d7d2c8; display: grid; gap: 2px; }
+.fko-tip .fko-btn { flex: none; min-height: 32px; padding: 5px 14px; font-size: 13px; border-radius: 10px; }

@@ -361,6 +361,9 @@ contextBridge.exposeInMainWorld('boxshelf', {
     onboardingStep: step => call('fork:onboarding:step', { step: String(step || '') }),
     onboardingFinish: () => call('fork:onboarding:finish'),
     onboardingRestart: () => call('fork:onboarding:restart'),
+    onboardingDismissChecklist: () => call('fork:onboarding:dismissChecklist'),
+    onboardingSkipItem: id => call('fork:onboarding:skipItem', { id: String(id || '') }),
+    onboardingMarkTip: area => call('fork:onboarding:markTip', { area: String(area || '') }),
     recompDownloadPage: () => call('fork:recomp:downloadPage'),
     recompPickLauncher: () => call('fork:recomp:pickLauncher'),
     emuDlList: () => call('fork:emudl:list'), // [FORK] Onboarding slice 3: emulators from their official sources
