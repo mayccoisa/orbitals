@@ -77,12 +77,17 @@ export const FLUXOS_JOGAR = [
     id: 'fluxo-console-jogar-capa', tema: 'console', toca: [...TOCA, 'renderer/fork/layouts/manager', 'renderer/fork/fork.css', 'renderer/fork/theme/console-game'],
     descricao: 'Console: abrir e jogar um jogo nunca deixa a estante do upstream aparecer por trás (#fkCover em todos os quadros)',
     rodar: async (page, h) => {
+      // roda depois do fluxo-console-jogar-local, que termina na página do jogo (.fkg): B até sair, como o paginaCon
+      for (let i = 0; i < 3 && (await page.evaluate(`!!document.querySelector('.fkg')`)); i++) { await page.keyboard.press('Escape'); await ate(page, `!document.querySelector('.fkg')`, 1500); }
       await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('library'); })()`);
       try {
         await page.locator('button, [role=tab]', { hasText: /^(Plataformas|Platforms)/ }).filter({ visible: true }).first().click({ timeout: 5000 });
         await page.locator('[data-plat="local"]').first().click({ timeout: 5000 });
         await page.locator('.fkl-tile', { hasText: JOGAVEL.title }).first().click({ timeout: 5000 });
-      } catch (e) { return 'não cheguei na página do jogo: ' + String(e.message).split(String.fromCharCode(10))[0]; }
+      } catch (e) {
+        const onde = await page.evaluate(`({ secao: FORK_CONSOLE.getSection(), abas: [...document.querySelectorAll('button, [role=tab]')].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).filter(Boolean).slice(0, 12) })`);
+        return 'não cheguei na página do jogo: ' + String(e.message).split(String.fromCharCode(10))[0] + ' ' + JSON.stringify(onde);
+      }
       // amostra a cada 20 ms: a capa existe, não está .off e o CSS não a esconde
       await page.evaluate(`(() => { const v = window.__e2eCapa = { amostras: 0, lancando: 0, falhas: [] };
         v.timer = setInterval(() => { const c = document.getElementById('fkCover'); const a = document.getElementById('app');
@@ -92,6 +97,8 @@ export const FLUXOS_JOGAR = [
       const r = await jogar(page, h.dados, '[data-play]');
       await ate(page, `document.body.innerText.includes('Sessão encerrada')`, 15000);
       const v = await page.evaluate(`(() => { const v = window.__e2eCapa; clearInterval(v.timer); return { amostras: v.amostras, lancando: v.lancando, falhas: v.falhas }; })()`);
+      // sai como o fluxo-console-jogar-local: Ver jogo fecha o resumo da sessão e deixa a página do jogo, que o próximo caso já trata
+      await page.locator('button', { hasText: /^\s*Ver jogo/ }).filter({ visible: true }).first().click({ timeout: 5000 }).catch(() => {});
       if (r) return r;
       if (v.amostras < 50) return `poucas amostras da capa (${v.amostras}); o vigia não rodou`;
       if (!v.lancando) return 'o #app nunca ficou .launching: a amostra não cobriu a abertura';
