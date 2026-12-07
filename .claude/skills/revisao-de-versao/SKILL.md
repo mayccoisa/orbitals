@@ -23,7 +23,8 @@ Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono a
    - trocar o idioma nos dois modos e voltar;
    - apertar Sincronizar agora duas vezes e conferir que as horas não dobram.
    O que não deu para fazer vai para o relatório como "não verificado", com o motivo. Item de risco não verificado bloqueia a versão até o dono decidir.
-4. **Conferência em Sonnet, contexto limpo.** Quem implementou não confere a própria versão: a conferência completa (suíte, régua, roteiro com prints) sai por um agente Sonnet separado, como manda o `AGENTS.md`.
+   **Como fazer (06/12/2026):** o que é automatizável sai da suíte Playwright (`node scripts/regressao/rodar.mjs`, ver `testing-and-verification`), uma rodada só, lendo só o resumo. Escopo pelo que a versão tocou (`git diff <última tag>..HEAD` contra o `toca` dos casos e o `COBERTURA.md`), não o app inteiro. Agente não dirige o app à mão pelo CDP. O que só dá em aparelho (boot de console após atualizar, jogo real, Ally, Sincronizar com conta) vira lista para o dono conferir depois de publicar.
+4. **Conferência em Sonnet, contexto limpo.** Quem implementou não confere a própria versão: rodar a suíte, a régua e o `checar` e ler o resumo sai por comando direto da conversa ou por agente Sonnet separado, como manda o `AGENTS.md`. Opus entra só para escrever caso ou consertar falha.
 
 5. **Todo pedido do dono tem prova.** O plano da iniciativa tem a tabela "Pedidos do dono": cada pedido feito na conversa entra numa linha na hora, com a prova de que funciona (teste que exercita o efeito, não só a config, ou print do app). Pedido repassado para outra sessão continua na tabela de quem o recebeu do dono até a prova voltar. A versão não sai com linha sem prova. Origem: o som do Xbox (05/12/2026) foi dado como feito porque a config mudou, mas o motor de som não tinha a voz e seguia tocando Aero.
 

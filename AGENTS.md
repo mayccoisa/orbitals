@@ -52,6 +52,9 @@ Pedido do dono em 06/12/2026, para poupar token: **todo teste roda em Sonnet, nu
   ou sessão com `model: "sonnet"`.
 - Implementação continua em Opus, mas quem implementa não roda a conferência longa no app: ele roda os
   testes do que mexeu e entrega. A conferência completa sai em Sonnet.
+- Conferência no app é a suíte Playwright (`scripts/regressao/rodar.mjs`), que roda sem token: rodar e ler só o
+  resumo é comando direto ou agente Sonnet; Opus só escreve caso e conserta falha; ninguém dirige o app clique a
+  clique pelo CDP, a não ser para depurar uma falha (`testing-and-verification`, 06/12/2026).
 
 ## Portão da versão
 Pedido do dono em 06/12/2026, depois de uma versão que chegou ao PC dele com três bugs: **nenhuma versão

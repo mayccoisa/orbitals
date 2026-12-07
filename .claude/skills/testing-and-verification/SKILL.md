@@ -69,10 +69,31 @@ pessoal, não só com valores montados à mão. O status "baixando" da Steam pas
 quebrou com um `.acf` real de atualização agendada (`StateFlags 6`, bytes pendentes, nada recebido; 28/11/2026).
 Exemplos: `tests/fork/steam-downloads.test.js`, `ludusavi-manifest.test.js`, `game-identity.test.js`.
 
-## Verificação no app
-Quando a mudança afeta a tela ou o fluxo de jogo, abra o app (`dev-window.bat`) e confira o fluxo
-de verdade: abrir a tela, navegar com teclado/controle, executar a ação, ver o log
-(`data/` ou o log do app).
+## Verificação no app: roteiro Playwright, nunca clique a clique
+Formato decidido pelo dono em 06/12/2026, depois de a conferência da 1.28.0 levar horas com agentes dirigindo o app
+pelo CDP e batendo teto de contexto.
+
+- **Tela e fluxo se provam pela suíte Playwright** (`scripts/regressao/`): `rodar.mjs` sobe o Electron com
+  `_electron.launch`, em pasta semeada por tema (`ORBITALS_DATA_DIR`), mudo (`--mute-audio`), e fecha o que abriu.
+  `mapa.json` tem os casos de teclado e controle; `fluxos*.mjs` têm os fluxos com `toca:[prefixos]`;
+  `COBERTURA.md` diz que área cada caso cobre e o que só dá para provar em aparelho real.
+  ```powershell
+  node scripts/regressao/rodar.mjs                 # rodada completa, ~6 min
+  node scripts/regressao/rodar.mjs --so-fluxos     # só os fluxos
+  node scripts/regressao/rodar.mjs --caso <id> --diag   # um caso, para depurar
+  ```
+- **A rodada não gasta token**: é um programa node. Token só vai em quem lê o resultado e em quem escreve ou conserta.
+  Por isso:
+  - rodar a suíte e ler **só o resumo final** (`| Select-Object -Last 15`) é comando direto da conversa ou agente
+    Sonnet;
+  - Opus só escreve caso novo e conserta falha;
+  - agente **não dirige o app clique a clique pelo CDP**, a não ser para depurar uma falha que a suíte já apontou.
+- **Mudança de tela ou fluxo nasce com caso**: fluxo novo ganha caso em `fluxos*.mjs` (com `toca`) e linha no
+  `COBERTURA.md` na mesma fatia. Defeito que a suíte acha vira caso antes do conserto.
+- **Falha nova** se depura com `--caso <id> --diag`; teste instável se conserta no teste (estado inicial conhecido,
+  espera por condição, nunca sleep fixo), não se repete até passar.
+- O que só dá para provar em aparelho (controle físico, jogo real em tela cheia, Ally, sincronização com conta,
+  app empacotado) vai para a lista do dono no relatório, não para rodada de agente.
 
 ## Regressão e orçamento
 Teste de módulo não basta para tela e input: `checar.mjs --tela` roda o roteiro da `nao-regressao`. Quando a mudança
