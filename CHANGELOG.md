@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.29.0] · 2026-12-07
+
+### App instalado e atalhos
+- **Criar atalhos:** em Configurações, Atualizações, nos dois modos, um botão cria o atalho do Orbitals na Área de Trabalho e no Menu Iniciar, mesmo que você tenha apagado o anterior.
+- **App instalado em pasta:** o Orbitals pode ser instalado numa pasta própria, abre mais rápido e aparece com o nome e o ícone certos no Gerenciador de Tarefas. A atualização automática traz o pacote certo para esse formato.
+- **Atalho na primeira abertura:** na versão portátil, o atalho da primeira abertura volta a ser criado.
+
+### Correções
+- **Console sem a estante antiga:** ao abrir o app, ao abrir um jogo e nas Configurações antigas, o fundo agora é sempre o do Orbitals.
+- **Aviso quando o Console não carrega:** em vez da tela antiga, um aviso com Tentar de novo e Ir para o Desktop.
+- **Trocar o idioma no Desktop** não leva mais para o Modo Console.
+
 ## [1.28.0] · 2026-12-06
 
 ### Português e inglês

@@ -2,6 +2,18 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.29.0] · 2026-12-07
+
+### Installed app and shortcuts
+- **Create shortcuts:** in Settings, Updates, in both modes, a button creates the Orbitals shortcut on the Desktop and in the Start Menu, even if you deleted the old one.
+- **App installed in a folder:** Orbitals can be installed in its own folder, opens faster and shows the right name and icon in Task Manager. Automatic updates bring the right package for this format.
+- **Shortcut on first launch:** in the portable version, the first launch shortcut is created again.
+
+### Fixes
+- **Console without the old shelf:** when opening the app, opening a game and in the old Settings, the background is always the Orbitals one.
+- **Notice when the Console doesn't load:** instead of the old screen, a notice with Try again and Go to Desktop.
+- **Changing the language in Desktop** no longer sends you to Console Mode.
+
 ## [1.28.0] · 2026-12-06
 
 ### Portuguese and English
