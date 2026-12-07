@@ -253,13 +253,18 @@ function folderBuildEntries(expectedVer, distDir = path.join(ROOT, 'dist')) {
   if (!fs.existsSync(path.join(dir, 'Orbitals Game.exe')) || !fs.existsSync(asarFile)) return null;
   let ver = '';
   try { ver = String(JSON.parse(require('@electron/asar').extractFile(asarFile, 'package.json').toString('utf8')).version || ''); }
-  catch (e) { console.warn(`[release] Aviso: não deu para ler a versão do app em pasta (${e.message}); o pacote em pasta fica de fora.`); return null; }
-  if (ver !== String(expectedVer).replace(/^v/i, '')) { console.warn(`[release] Aviso: dist/win-unpacked é da v${ver}, não da v${expectedVer}; o pacote em pasta fica de fora.`); return null; }
+  catch (e) { throw new Error(`[release] não deu para ler a versão do app em pasta (${e.message}); sem o pacote em pasta o app instalado não atualiza.`); }
+  if (ver !== String(expectedVer).replace(/^v/i, '')) throw new Error(`[release] dist/win-unpacked é da v${ver}, não da v${expectedVer}; refaça o build: sem o pacote em pasta o app instalado não atualiza.`);
   const out = [];
   const walk = rel => {
     for (const ent of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
       const r = rel ? `${rel}/${ent.name}` : ent.name;
-      if (ent.isDirectory()) { if (!(rel === '' && /^(data|update-fork)$/i.test(ent.name))) walk(r); } // nunca leva dados de um teste
+      if (ent.isDirectory()) {
+        if (rel === '' && /^(data|update-fork)$/i.test(ent.name)) continue; // nunca leva dados de um teste
+        // Só a raiz, resources\ e locales\: a mesma lista que o atualizador aceita (auto-updater.js). Outra pasta (Custom themes\ de um teste) recusaria a atualização em todo app em pasta.
+        if (rel === '' && !/^(resources|locales)$/i.test(ent.name)) throw new Error(`[release] pasta inesperada em dist/win-unpacked: ${ent.name}\. O atualizador recusaria o pacote; apague e refaça o build.`);
+        walk(r);
+      }
       else out.push({ arcPath: `OrbitalsGame/${r}`, fullPath: path.join(dir, ...r.split('/')) });
     }
   };

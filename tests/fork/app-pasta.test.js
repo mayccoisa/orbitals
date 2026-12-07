@@ -174,7 +174,9 @@ test('release: o pacote em pasta só sai quando a versão dentro do app.asar é 
 
     const entries = folderBuildEntries('1.29.0', dist);
     assert.deepEqual(entries.map(e => e.arcPath).sort(), ['OrbitalsGame/Orbitals Game.exe', 'OrbitalsGame/locales/pt-BR.pak', 'OrbitalsGame/resources/app.asar']);
-    assert.equal(folderBuildEntries('1.30.0', dist), null, 'pasta de outro build não sai com o número novo');
+    assert.throws(() => folderBuildEntries('1.30.0', dist), /refaça o build/, 'pasta de outro build aborta a release');
+    fs.mkdirSync(path.join(dir, 'Custom themes'));
+    assert.throws(() => folderBuildEntries('1.29.0', dist), /pasta inesperada/, 'pasta fora da lista do atualizador aborta a release');
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 

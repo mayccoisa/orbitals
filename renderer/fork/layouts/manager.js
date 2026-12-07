@@ -1680,9 +1680,10 @@ window.FORK_HUB = (() => {
   // [FORK] O Console não carregou (TELAS-ANTIGAS-PLAN, decisão 3): aviso na tela do Orbitals, nunca a estante antiga.
   // "Tentar de novo" recarrega o tema; "Ir para o Desktop" (e fechar o aviso) abre o menu lateral do Desktop.
   function consoleLoadFailed(hubWasCleared) {
-    const goDesktop = () => {
+    // Só "Ir para o Desktop" grava o tema (decisão do dono, 06/12/2026): fechar o aviso leva ao Desktop nesta sessão e a próxima abertura tenta o Console de novo.
+    const goDesktop = (save) => {
       wantTheme = 'padrao';
-      if (bridge() && bridge().saveForkTheme) bridge().saveForkTheme('padrao');
+      if (save && bridge() && bridge().saveForkTheme) bridge().saveForkTheme('padrao');
       if (forkApi() && forkApi().modeWindow) forkApi().modeWindow('desktop').catch(e => console.warn('[fork:modo] janela:', e.message));
       if (window.FORK_DESKTOP_CSS) window.FORK_DESKTOP_CSS();
       const el = hubEl();
@@ -1709,7 +1710,7 @@ window.FORK_HUB = (() => {
     back.querySelector('[data-cf="desktop"]').addEventListener('click', () => {
       chosen = true;
       back._fkClose();
-      goDesktop();
+      goDesktop(true);
     });
     padRearm = true;
     modalKeyShieldUntil = Math.max(modalKeyShieldUntil, performance.now() + 300);

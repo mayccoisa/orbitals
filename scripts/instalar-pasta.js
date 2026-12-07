@@ -77,7 +77,7 @@ function orbitalsRunning(selfPid = process.pid) {
     try {
       const txt = execFileSync('tasklist', ['/FI', `IMAGENAME eq ${img}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true });
       if (tasklistPids(txt, img).some(pid => pid !== selfPid)) out.push(img);
-    } catch (e) { console.warn(`[instalar] Aviso: não deu para conferir se ${img} está aberto (${e.message}).`); }
+    } catch (e) { console.warn(`[instalar] Não deu para conferir se ${img} está aberto (${e.message}); trato como aberto.`); out.push(img); } // falha fechada (safe-file-operations)
   }
   return out;
 }
