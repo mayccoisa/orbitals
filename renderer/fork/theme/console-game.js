@@ -270,6 +270,8 @@
     btn.classList.toggle('sel', fav);
     btn.setAttribute('aria-pressed', fav ? 'true' : 'false');
     btn.setAttribute('data-fx-hints', `ok:${fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}`);
+    const svg = btn.querySelector('svg');
+    if (svg) svg.setAttribute('fill', fav ? 'currentColor' : 'none');
     const sp = btn.querySelector(':scope > span:last-child');
     if (sp) sp.textContent = fav ? t('Favorito') : t('Favoritar');
   }
@@ -297,7 +299,7 @@
       : `<button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:${t('Jogar')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>${t('Jogar')}</span></button>`;
     const tabs = tabsOf(g).map(tb => `<button type="button" id="fkg-tab-${tb.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${tb.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${tb.id}" data-fx-hints="ok:${t('Abrir aba')};lbrb:${t('Trocar de aba')};y:${t('Favoritar')};x:${t('Opções')};back:${t('Fechar')}">${ico(tb.icon)}<span>${tb.label}</span></button>`).join('');
     return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
-      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts">${statusBtnHtml()}<button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${ico('star')}<span>${fav ? t('Favorito') : t('Favoritar')}</span></button>${gmenu() ? gmenu().buttonHtml((root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ico('tag'))) : ''}${playHdr}</div></header>
+      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts">${statusBtnHtml()}<button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${fav ? ico('star').replace('fill="none"', 'fill="currentColor"') : ico('star')}<span>${fav ? t('Favorito') : t('Favoritar')}</span></button>${gmenu() ? gmenu().buttonHtml((root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ico('tag'))) : ''}${playHdr}</div></header>
       <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="${t('Seções do jogo')}">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="lb">LB</span>'}${tabs}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="rb">RB</span>'}</nav></div>
       <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
     </div>`;

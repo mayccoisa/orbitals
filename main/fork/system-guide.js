@@ -13,6 +13,13 @@ const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 
 const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'off'];
+const GUIDE_PAD_PRESETS = ['r3', 'l3', 'back', 'start+back', 'lb+rb', 'off'];
+const GUIDE_PAD_MASKS = { r3: 0x0080, l3: 0x0040, back: 0x0020, 'start+back': 0x0030, 'lb+rb': 0x0300, off: 0 };
+function normalizeGuidePadHold(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  return GUIDE_PAD_PRESETS.includes(s) ? s : 'r3';
+}
+function guidePadMask(raw) { return GUIDE_PAD_MASKS[normalizeGuidePadHold(raw)] || 0; }
 
 function normalizeGuideHotkey(raw) {
   if (raw === undefined || raw === null) return 'Alt+G';
@@ -1523,7 +1530,7 @@ function createSystemGuideManager(opts = {}) {
       guideHotkey: normalizeGuideHotkey(src.guideHotkey),
       autoPauseOnGuide: src.autoPauseOnGuide !== false,
       gamepadCursor: !!src.gamepadCursor,
-      guidePadHold: src.guidePadHold === 'off' ? 'off' : 'r3',
+      guidePadHold: normalizeGuidePadHold(src.guidePadHold),
       compactMode: src.compactMode !== false
     };
   }
@@ -1905,6 +1912,10 @@ function createSystemGuideManager(opts = {}) {
     applyHotkey,
     disposeHotkey,
     GUIDE_HOTKEY_PRESETS,
+  GUIDE_PAD_PRESETS,
+  GUIDE_PAD_MASKS,
+  normalizeGuidePadHold,
+  guidePadMask,
     getState,
     setVolume,
     setMute,
@@ -1982,6 +1993,10 @@ module.exports = {
   createSystemGuideManager,
   DEFAULT_CONFIG,
   GUIDE_HOTKEY_PRESETS,
+  GUIDE_PAD_PRESETS,
+  GUIDE_PAD_MASKS,
+  normalizeGuidePadHold,
+  guidePadMask,
   MEDIA_ACTIONS,
   normalizeGuideHotkey,
   normalizeMediaState,

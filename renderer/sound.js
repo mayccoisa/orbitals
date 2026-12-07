@@ -9,13 +9,13 @@
    Voices: Aero (default, soft and airy), Melody (a felt piano playing songs one note per move), Music box (warm steel tines).
    Menu music (1.77): Drift, Night and Glow, subtle ambient home-screen music under the shelf (ambientStart / ambientStop). */
 window.Sound = (() => {
-  let ctx = null, master, lim, verbIn, verbOut, dryBus, theme = 'aero', volume = .7, enabled = true, lastTick = 0, tickRun = 0, tickVar = 0, lastShelf = 0, shelfRun = 0;
+  let ctx = null, master, lim, verbIn, verbOut, dryBus, theme = 'xbox', volume = .7, enabled = true, lastTick = 0, tickRun = 0, tickVar = 0, lastShelf = 0, shelfRun = 0;
   const THEMES = {
     // Aero (default): the PlayStation-menu idea — almost-pure high tones with a breath of air under them, soft
     // attacks instead of clicks, very little melody, and a long quiet room so each cue tails off into silence.
     aero:  { partials: [[1, 1, 1], [2, .12, .5], [3.01, .04, .35]], decay: .32, bright: 9000, noise: .06, thump: 1.0, verb: .7, scale: [0, 2, 4, 7, 9], root: 1174.66 /* D6 */, wave: 'sine', attack: .012, breath: .5 },
-    // Console (Xbox): crisp marimba-glass attack, fifth + octave sheen and a tight living-room body
-    xbox:  { partials: [[1, 1, 1], [1.5, .28, .45], [2, .24, .55], [3.01, .07, .28]], decay: .22, bright: 6800, noise: .045, thump: 1.05, verb: .42, scale: [0, 2, 4, 7, 9], root: 659.25 /* E5 */, wave: 'sine', attack: .004, breath: .12 },
+    // Console (Xbox): tight, tactile, dry living-room clicks — no airy synth tail
+    xbox:  { partials: [[1, 1, 1], [1.5, .18, .35], [2, .12, .25]], decay: .075, bright: 3200, noise: .08, thump: 1.35, verb: .08, scale: [0, 2, 4, 7, 9], root: 440 /* A4 */, wave: 'sine', attack: .002, breath: 0 },
     // Melody: a soft felt piano (slightly stretched partials like real strings, mellow hammer, no pitch thump).
     // Moving along the shelf plays the next note of a song; the other cues are built from the chord under it.
     melody: { partials: [[1, 1, 1], [2.002, .42, .62], [3.006, .15, .42], [4.012, .07, .3], [5.02, .035, .22], [6.03, .015, .18]], decay: .9, bright: 3400, noise: .035, thump: 1.0, verb: .5, scale: [0, 2, 4, 7, 9], root: 523.25 /* C5 */, wave: 'sine', attack: .003, breath: 0 },
@@ -310,6 +310,36 @@ window.Sound = (() => {
   }
   // Music box tick: one tine (what tine(2 + n, { dur: .55, vol, pan }) plays)
   const boxTick = (n, vol, pan) => ({ freq: deg(2 + n), dur: .55, pan, duck: .1, vol: vol * .48 });
+  // [FORK] Xbox Series X|S style navigation voice: dry tactile ticks, crisp confirm, muted back, subtle bumper swoop
+  const XB = {
+    tick(o) {
+      const v = (tickVar = (tickVar + 1) % 3);
+      const step = o && o.dir < 0 ? -1 : 0;
+      hit({ freq: 310 + v * 14 + step * 18, dur: .042, vol: .36, bright: 2200, noise: .22, verb: .06, attack: .0015, breath: 0, thump: 1.45, partials: [[1, 1, 1], [2, .16, .35]], pan: (Math.random() - .5) * .08, duck: .04 });
+    },
+    open() {
+      hit({ freq: 392, dur: .065, vol: .34, bright: 2800, noise: .14, verb: .08, attack: .0015, breath: 0, thump: 1.25, partials: [[1, 1, 1], [1.5, .22, .4]] });
+      hit({ freq: 587.33, dur: .11, vol: .32, at: .038, bright: 3400, noise: .06, verb: .12, attack: .002, breath: 0, thump: 1.08, partials: [[1, 1, 1], [2, .18, .35]] });
+    },
+    back() {
+      hit({ freq: 330, dur: .055, vol: .3, bright: 1900, noise: .12, verb: .06, attack: .0015, breath: 0, thump: 1.1 });
+      hit({ freq: 246.94, dur: .095, vol: .26, at: .034, bright: 1400, noise: .06, verb: .08, attack: .002, breath: 0, thump: 1.0 });
+    },
+    shelf(o) {
+      if (shelfQuick(o)) return;
+      air({ dur: .12, vol: .18, filter: 'bandpass', freq: 520, sweepTo: 1350, q: .9, verb: .08, attack: .01, soft: true });
+      hit({ freq: 440, dur: .06, vol: .28, at: .018, bright: 2600, noise: .1, verb: .08, attack: .002, breath: 0, thump: 1.2 });
+    },
+    panel() {
+      air({ dur: .11, vol: .12, filter: 'bandpass', freq: 420, sweepTo: 1200, q: .8, verb: .08, attack: .01, soft: true });
+      hit({ freq: 493.88, dur: .075, vol: .22, at: .02, bright: 2400, verb: .1, attack: .002, breath: 0 });
+    },
+    hold() { hit({ freq: 523.25, dur: .038, vol: .24, bright: 2400, noise: .08, verb: .05, attack: .0015, breath: 0 }); },
+    error() {
+      hit({ freq: 185, dur: .09, vol: .36, bright: 1100, noise: .1, verb: .06, attack: .002, breath: 0, partials: [[1, 1, 1], [1.41, .35, .6]] });
+      hit({ freq: 164.81, dur: .11, vol: .32, at: .09, bright: 950, noise: .08, verb: .06, attack: .002, breath: 0, partials: [[1, 1, 1], [1.41, .3, .6]] });
+    }
+  };
   // Aero overrides: fewer notes, closer intervals, breath instead of attack
   const A = {
     tick(o) { const n = walk(o), v = (tickVar = (tickVar + 1) % 3);
@@ -810,7 +840,7 @@ window.Sound = (() => {
 
   // ---------------- which sound plays where ----------------
   // ui.soundTheme (everywhere), ui.soundByShelf (a console's own), and packs set to "only on some consoles"
-  let mainId = 'aero', byShelf = {}, shelfId = '';
+  let mainId = 'xbox', byShelf = {}, shelfId = '';
   const VOICES = ['xbox', 'aero', 'instrument', 'disc', 'handheld', 'living'];
   const packIdOf = id => /^kenney-[a-z]+$/.test(id) ? id : /^pack:/.test(id) ? id.slice(5) : '';
   // a sound id as the voice that plays it: { voice, pack, over (instrument settings it forces) }
@@ -863,6 +893,7 @@ window.Sound = (() => {
     if (theme === 'off') return null;
     if (theme === 'pack') return packVoice(name);
     if (theme === 'instrument') return (songOn() && M[name]) || I[name] || A[name] || S[name];
+    if (theme === 'xbox') return XB[name] || A[name] || S[name];
     if (theme === 'disc') return D[name] || A[name] || S[name];
     if (theme === 'handheld') return HH[name] || S[name];
     if (theme === 'living') return LV[name] || A[name] || S[name];
