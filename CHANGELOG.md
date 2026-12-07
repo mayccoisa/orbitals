@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.31.1] - 2026-12-07
+
+## Orbitals Game v1.31.1
+
+### Novidades desta versão
+- fix: updater mantém Modo Console (markUpdaterRestart), avatares Steam na CSP, Amigos responsivo, pílula discreta e toast de sync Steam
+
 ## [1.31.0] - 2026-12-07
 
 ## Orbitals Game v1.31.0
