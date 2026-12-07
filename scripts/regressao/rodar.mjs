@@ -37,6 +37,7 @@ const { FLUXOS_BIBLIOTECA } = await import('./fluxos-biblioteca.mjs');
 const { FLUXOS_JOGAR } = await import('./fluxos-jogar.mjs'); // core 2: abrir e jogar
 const { FLUXOS_PAGINA } = await import('./fluxos-pagina.mjs'); // core 3: página do jogo
 const { FLUXOS_INPUT } = await import('./fluxos-input.mjs'); // core 4: navegação e isolamento de input
+const { FLUXOS_POLIMENTO } = await import('./fluxos-tema-raro-perfis.mjs'); // tema raro, modelos de perfil e feedback de segundo plano
 const { semearLocais, limparCompilado } = await import('./semente-local.mjs');
 const mapa = JSON.parse(fs.readFileSync(path.join(AQUI, 'mapa.json'), 'utf8'));
 const docDesatualizado = !docEmDia();
@@ -44,7 +45,7 @@ if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md está desatua
 const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) : [];
 const diag = args.includes('--diag');
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
-const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT])];
+const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO])];
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)));
 if (!casos.length) { console.error('Nenhum caso para esse filtro.'); process.exit(2); }
 fs.mkdirSync(telas, { recursive: true });

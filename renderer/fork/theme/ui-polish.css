@@ -1,0 +1,199 @@
+/* [FORK] Polimento de animações estilo console + estilos dos 3 Modelos de Perfil no Console.
+   Carregado sob demanda após o primeiro frame pelo manager.js (0 KB na abertura).
+   Todas as animações usam apenas propriedades de compositor (transform / opacity). */
+
+/* =========================================================================
+   1. Modelos de Perfil no Console (Clássico, Vitrine/Showcase, Colecionador)
+   ========================================================================= */
+.fkp[data-profile-style="showcase"] .fkp-hero {
+  min-height: 290px;
+  padding: 32px 34px 26px;
+  justify-content: flex-end;
+}
+.fkp[data-profile-style="showcase"] .fkp-hero-bg {
+  opacity: 0.62;
+  filter: saturate(1.15);
+}
+.fkp[data-profile-style="showcase"] .fkp-avatar-ring {
+  width: 108px;
+  height: 108px;
+  box-shadow: 0 0 0 3px var(--fk-lucky-focus, rgba(255, 255, 255, 0.55)), 0 0 28px var(--fk-lucky-glow, rgba(77, 216, 184, 0.38));
+}
+.fkp[data-profile-style="showcase"] .fkp-name {
+  font-size: 36px;
+}
+.fkp-showcase-lead {
+  margin-left: auto;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+}
+.fkp-sl-kicker {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.10em;
+  opacity: 0.72;
+}
+.fkp-sl-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fk-lucky-focus, #f8fafc);
+}
+
+.fkp-collector-ribbon {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: rgba(8, 12, 20, 0.56);
+  border: 1px solid var(--fk-lucky-border, rgba(255, 255, 255, 0.14));
+  backdrop-filter: blur(8px);
+}
+.fkp-cr-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.fkp-cr-tiers .fkp-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+}
+.fkp-cr-tiers .fkp-tier-pill b {
+  font-size: 15px;
+}
+.fkp-cr-prog {
+  flex: 1 1 220px;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  opacity: 0.9;
+}
+.fkp-cr-bar {
+  display: block;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.fkp-cr-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--fk-lucky-progress, #4dd8b8);
+}
+
+/* =========================================================================
+   2. Polimento de Animações (compositor-only)
+   ========================================================================= */
+@keyframes fkViewIn {
+  from { opacity: 0; transform: translateY(9px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fkCoverSheen {
+  0%   { transform: translateX(-145%) skewX(-22deg); }
+  42%  { transform: translateX(230%) skewX(-22deg); }
+  100% { transform: translateX(230%) skewX(-22deg); }
+}
+
+/* Transição suave ao entrar em views de Perfil e cards */
+.fkp,
+.dpf {
+  animation: fkViewIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.fkp-kpis > *,
+.fkp-cards > *,
+.dpf-kpis > *,
+.dpf-row3 > * {
+  animation: fkViewIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fkp-kpis > *:nth-child(2), .fkp-cards > *:nth-child(2), .dpf-kpis > *:nth-child(2), .dpf-row3 > *:nth-child(2) { animation-delay: 40ms; }
+.fkp-kpis > *:nth-child(3), .fkp-cards > *:nth-child(3), .dpf-kpis > *:nth-child(3), .dpf-row3 > *:nth-child(3) { animation-delay: 80ms; }
+.fkp-kpis > *:nth-child(4), .fkp-cards > *:nth-child(4), .dpf-kpis > *:nth-child(4), .dpf-row3 > *:nth-child(4) { animation-delay: 120ms; }
+
+/* Brilho diagonal animado (sheen) nas capas focadas (inspirado no CoverFlash do Aniki) */
+.fkl-cover,
+.fkh-cover,
+.rc-cover,
+.dpf-top-c {
+  position: relative;
+  overflow: hidden;
+}
+.fkl-cover::after,
+.fkh-cover::after,
+.rc-cover::after,
+.dpf-top-c::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 54%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+  transform: translateX(-145%) skewX(-22deg);
+  pointer-events: none;
+  opacity: 0;
+}
+.fkl-tile.fkc-focused .fkl-cover::after,
+.fkl-tile:hover .fkl-cover::after,
+.fkh-card.fkc-focused .fkh-cover::after,
+.fkh-card:hover .fkh-cover::after,
+.rc-card:hover .rc-cover::after,
+.rc-card:focus-visible .rc-cover::after,
+.dpf-top:hover .dpf-top-c::after {
+  opacity: 1;
+  animation: fkCoverSheen 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Micro-interação tátil em botões e cards */
+.fkc-btn,
+.fkp-edit-name-btn,
+.dpf-btn,
+.rc-nav-item {
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 160ms ease, border-color 160ms ease;
+}
+.fkc-btn:active,
+.fkp-edit-name-btn:active,
+.dpf-btn:active {
+  transform: scale(0.97);
+}
+
+/* Respeita preferência do sistema e opção "Reduzir animações" */
+@media (prefers-reduced-motion: reduce) {
+  .fkp, .dpf, .fkp-kpis > *, .fkp-cards > *, .dpf-kpis > *, .dpf-row3 > *,
+  .fkl-cover::after, .fkh-cover::after, .rc-cover::after, .dpf-top-c::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+html[data-reduced-motion="1"] .fkp,
+html[data-reduced-motion="1"] .dpf,
+html[data-reduced-motion="1"] .fkp-kpis > *,
+html[data-reduced-motion="1"] .fkp-cards > *,
+html[data-reduced-motion="1"] .dpf-kpis > *,
+html[data-reduced-motion="1"] .dpf-row3 > *,
+html[data-reduced-motion="1"] .fkl-cover::after,
+html[data-reduced-motion="1"] .fkh-cover::after,
+html[data-reduced-motion="1"] .rc-cover::after,
+html[data-reduced-motion="1"] .dpf-top-c::after {
+  animation: none !important;
+  transition: none !important;
+}

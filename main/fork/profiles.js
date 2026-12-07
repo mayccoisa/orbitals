@@ -14,6 +14,8 @@ const NAME_MAX = 24;
 const DEFAULT_AVATAR = 'fork/avatars/avatar-01.png';
 // the bundled avatars, or the RetroAchievements picture the profile may already use
 const AVATAR_RE = /^(fork\/avatars\/[\w-]{1,40}\.png|https:\/\/[^\s"'<>\\]{1,400})$/;
+const VALID_STYLES = new Set(['classic', 'showcase', 'collector']);
+const cleanStyle = v => (typeof v === 'string' && VALID_STYLES.has(v.trim()) ? v.trim() : undefined);
 
 const cleanName = s => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 const cleanAvatar = (a, fallback = DEFAULT_AVATAR) => (typeof a === 'string' && AVATAR_RE.test(a.trim()) ? a.trim() : fallback);
@@ -38,8 +40,8 @@ const cleanStamps = (v, one) => {
 };
 const cleanSeen = v => (v && typeof v === 'object' && num(v.first) ? { first: num(v.first), seen: cleanStamps(v.seen), opened: cleanStamps(v.opened, true), bases: cleanStamps(v.bases, true) } : undefined);
 const withLists = (acc, a) => {
-  const f = cleanIds(a.favorites), h = cleanIds(a.hidden), sh = cleanShow(a.showNotInstalled), ns = cleanSeen(a.newSeen);
-  if (f) acc.favorites = f; if (h) acc.hidden = h; if (sh) acc.showNotInstalled = sh; if (ns) acc.newSeen = ns;
+  const f = cleanIds(a.favorites), h = cleanIds(a.hidden), sh = cleanShow(a.showNotInstalled), ns = cleanSeen(a.newSeen), ps = cleanStyle(a.profileStyle);
+  if (f) acc.favorites = f; if (h) acc.hidden = h; if (sh) acc.showNotInstalled = sh; if (ns) acc.newSeen = ns; if (ps) acc.profileStyle = ps;
   return acc;
 };
 const copyAcc = a => (a ? JSON.parse(JSON.stringify(a)) : {});
@@ -184,4 +186,4 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
   return { load, list, active, activeId, add, update, switchTo, whoAt, flush: () => writing, file };
 }
 
-module.exports = { createProfiles, normalize, cleanName, MAX_ACCOUNTS };
+module.exports = { createProfiles, normalize, cleanName, cleanStyle, VALID_STYLES, MAX_ACCOUNTS };

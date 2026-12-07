@@ -594,14 +594,16 @@ function onGameEnd() {
           return null;
         })
       : Promise.resolve(null);
+    const saveMeta = metaLookup(rec.id);
+    const saveTitle = rec.title || saveMeta.title || 'Jogo';
+    send('fork:saveVaultProgress', { running: true, title: saveTitle, auto: true });
     const savePromise = saveVault.maybeAutoBackupGame(rec.id, rec.systemId).then(res => {
+      send('fork:saveVaultProgress', { running: false, title: saveTitle, auto: true, ok: true, backedUp: !!(res && res.backedUp) });
       if (res && res.backedUp && notifications) {
-        const meta = metaLookup(rec.id);
-        const title = rec.title || meta.title || 'Jogo';
         notifications.push({
           category: 'save',
           title: t('Cofre de saves sincronizado'),
-          body: t('Backup automático de {jogo} concluído', { jogo: title }),
+          body: t('Backup automático de {jogo} concluído', { jogo: saveTitle }),
           gameId: rec.id,
           icon: 'save',
           thumb: coverLookup(rec.id),
@@ -612,6 +614,7 @@ function onGameEnd() {
       }
       return res;
     }).catch(e => {
+      send('fork:saveVaultProgress', { running: false, title: saveTitle, auto: true, ok: false, error: (e && e.message) || 'failed' });
       logf('auto-backup failed:', e.message);
       return null;
     });
@@ -1763,6 +1766,7 @@ function createAutoArtFor(d, dataDir) {
     autoEnabled: () => { const c = d.getCfg ? d.getCfg() : null; return !(c && c.ui && c.ui.autoCovers === false); },
     steamGate: createSteamGate({ dataDir, cleanTitle: d.cleanArtTitle, log: d.log }),
     onLoaded: () => { if (d.onLocalLibraryChanged) d.onLocalLibraryChanged(); send('library:changed', { covers: 1 }); },
+    onProgress: info => send('fork:autoArtProgress', info),
     onFound: rep => {
       if (rep.got) { if (d.onLocalLibraryChanged) d.onLocalLibraryChanged(); send('library:changed', { covers: rep.got }); }
       if (!rep.got || !notifications) return;

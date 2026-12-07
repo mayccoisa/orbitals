@@ -117,3 +117,91 @@ button.dpf-sess:hover { background: var(--rcd-card2); }
   .dpf-row3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dpf-tops { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* [FORK] 3 Modelos de Perfil no Desktop (Clássico, Vitrine/Showcase, Colecionador) */
+.dpf-style-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  margin-left: auto;
+}
+.dpf-style-pill {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.72;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 160ms ease, opacity 160ms ease, color 160ms ease;
+}
+.dpf-style-pill:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
+.dpf-style-pill.is-on {
+  opacity: 1;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+/* Modelo Vitrine (Showcase estilo Aniki) */
+.dpf[data-profile-style="showcase"] .dpf-id {
+  position: relative;
+  overflow: hidden;
+  min-height: 210px;
+  align-items: flex-end;
+  padding: 24px 26px;
+  background-image:
+    linear-gradient(125deg, rgba(8, 11, 18, 0.88) 0%, rgba(8, 11, 18, 0.48) 58%, rgba(8, 11, 18, 0.84) 100%),
+    var(--dpf-hero-img, none);
+  background-size: cover;
+  background-position: center;
+}
+.dpf[data-profile-style="showcase"] .dpf-av {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.32), 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.dpf[data-profile-style="showcase"] .dpf-name {
+  font-size: 28px;
+}
+
+/* Modelo Colecionador (Troféus e progresso no topo) */
+.dpf-collector-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.dpf-collector-prog {
+  flex: 1 1 220px;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dpf-prog-track {
+  display: block;
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  overflow: hidden;
+}
+.dpf-prog-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--fk-lucky-progress, #4dd8b8);
+  transition: width 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}

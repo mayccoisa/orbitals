@@ -1,0 +1,187 @@
+// Fluxos Playwright para Tema Raro (Aureum Rift / Matrix Terminal), 3 Modelos de Perfil,
+// Feedback de Atividades em Segundo Plano e Reduzir Animações — garantindo que a troca de tema
+// não quebra navegação, abertura de jogos, Configurações nem Perfil (Console e Desktop).
+import { ate, inicio, clicar } from './fluxos.mjs';
+import { bibConsole } from './fluxos-biblioteca.mjs';
+
+export const FLUXOS_POLIMENTO = [
+  {
+    id: 'console-tema-raro-integridade',
+    tema: 'console',
+    toca: ['renderer/fork/lucky-theme/lucky-theme', 'renderer/fork/theme/console-settings', 'renderer/fork/layouts/manager'],
+    async run(page) {
+      // Aguarda carregamento diferido do módulo de tema raro (0 KB na abertura)
+      if (!(await ate(page, `!!window.FORK_LUCKY_THEME`, 5000))) return 'FORK_LUCKY_THEME não carregou após o boot';
+
+      // 1. Ativa Aureum Rift e valida DOM + banner + selo + CSS
+      await page.evaluate(`window.FORK_LUCKY_THEME.activate('aureum', { banner: true, sound: false })`);
+      if (!(await ate(page, `document.documentElement.dataset.luckyTheme === 'aureum' && !!document.querySelector('link[data-fk-lucky-css]')`, 3000))) {
+        return 'Aureum Rift não aplicou data-lucky-theme ou não injetou lucky-theme.css';
+      }
+      if (!(await ate(page, `!!document.querySelector('.fk-lucky-banner') && !!document.querySelector('.fk-lucky-badge')`, 3000))) {
+        return 'Banner VOCÊ DEU SORTE ou selo TEMA OCULTO não apareceu';
+      }
+
+      // 2. Garante que a Biblioteca e a Página do Jogo continuam funcionando 100% com o tema raro ativo
+      const mBib = await bibConsole(page, /^(Todos os jogos|All games)/);
+      if (mBib) return `Biblioteca quebrou com Aureum Rift ativo: ${mBib}`;
+      try {
+        await page.locator('.fkl-tile', { hasNotText: 'E2E' }).filter({ visible: true }).first().click({ timeout: 5000 });
+      } catch {
+        return 'Não consegui abrir um jogo com Aureum Rift ativo';
+      }
+      if (!(await ate(page, `!!document.querySelector('.fkg .fkg-tab[data-gtab]')`, 5000))) {
+        return 'Página do jogo não abriu com Aureum Rift ativo';
+      }
+      await page.keyboard.press('Escape');
+      if (!(await ate(page, `!document.querySelector('.fkg')`, 3000))) {
+        return 'Escape não fechou a página do jogo com Aureum Rift ativo';
+      }
+
+      // 3. Troca para Matrix Terminal e valida que o CSS/estado atualiza sem erros
+      await page.evaluate(`window.FORK_LUCKY_THEME.activate('matrix', { banner: true, sound: false })`);
+      if (!(await ate(page, `document.documentElement.dataset.luckyTheme === 'matrix'`, 3000))) {
+        return 'Matrix Terminal não ativou';
+      }
+
+      // 4. Abre Configurações do Console com Matrix ativo e garante que abre e fecha normalmente
+      await page.evaluate(`window.FORK_HUB && window.FORK_HUB.openSettings && window.FORK_HUB.openSettings()`);
+      if (!(await ate(page, `!!document.querySelector('.fkcs-panel')`, 4000))) {
+        return 'Configurações do Console não abriu com Matrix Terminal ativo';
+      }
+      await page.keyboard.press('Escape');
+      if (!(await ate(page, `!document.querySelector('.fkcs-panel')`, 3000))) {
+        return 'Escape não fechou Configurações do Console com Matrix Terminal ativo';
+      }
+
+      // 5. Clica no selo para desativar e voltar ao tema padrão
+      const mBadge = await clicar(page, '.fk-lucky-badge');
+      if (mBadge) return `Falha ao clicar no selo de tema oculto: ${mBadge}`;
+      if (!(await ate(page, `!document.documentElement.dataset.luckyTheme && !document.querySelector('.fk-lucky-badge')`, 3000))) {
+        return 'Desativar tema raro não restaurou o tema padrão';
+      }
+      return null;
+    }
+  },
+  {
+    id: 'console-modelos-perfil',
+    tema: 'console',
+    toca: ['renderer/fork/theme/console-profile', 'renderer/fork/theme/ui-polish', 'main/fork/profiles'],
+    async run(page) {
+      await page.evaluate(`window.FORK_CONSOLE && window.FORK_CONSOLE.goSection && window.FORK_CONSOLE.goSection('profile')`);
+      if (!(await ate(page, `!!document.querySelector('.fkp[data-profile-style]') && !!document.querySelector('[data-p-style]')`, 5000))) {
+        return 'Tela de Perfil do Console ou botão de modelo não montou';
+      }
+
+      // Alterna classic -> showcase -> collector -> classic
+      const ordem = ['showcase', 'collector', 'classic'];
+      for (const esperado of ordem) {
+        const m = await clicar(page, '[data-p-style]');
+        if (m) return `Falha ao clicar no botão de modelo (${esperado}): ${m}`;
+        if (!(await ate(page, `document.querySelector('.fkp')?.dataset.profileStyle === '${esperado}'`, 4000))) {
+          const atual = await page.evaluate(`document.querySelector('.fkp')?.dataset.profileStyle`);
+          return `Esperava modelo ${esperado}, mas ficou ${atual}`;
+        }
+        if (esperado === 'collector') {
+          const temRibbon = await page.evaluate(`!!document.querySelector('.fkp-collector-ribbon')`);
+          if (!temRibbon) return 'Modelo Colecionador no Console não renderizou a faixa de troféus';
+        }
+      }
+      return null;
+    }
+  },
+  {
+    id: 'console-bg-activity-e-animacoes',
+    tema: 'console',
+    toca: ['renderer/fork/activity/bg-activity', 'renderer/fork/theme/ui-polish'],
+    async run(page) {
+      if (!(await ate(page, `!!window.FORK_BG_ACTIVITY`, 5000))) return 'FORK_BG_ACTIVITY não carregou após o boot';
+
+      // Simula 2 tarefas simultâneas em segundo plano
+      await page.evaluate(`(() => {
+        const h = window.FORK_BG_ACTIVITY._handlers;
+        h.onAutoArt({ running: true, done: 3, total: 10, found: 1 });
+        h.onHub({ syncing: true });
+      })()`);
+      if (!(await ate(page, `document.querySelector('.fk-bg-pill.on') && !document.querySelector('.fk-bg-pill').hidden && document.querySelector('.fk-bg-count')?.textContent === '+1'`, 3000))) {
+        return 'Pílula de segundo plano não exibiu tarefas simultâneas (+1)';
+      }
+
+      // Encerra tarefas e valida toast de conclusão
+      await page.evaluate(`(() => {
+        const h = window.FORK_BG_ACTIVITY._handlers;
+        h.onAutoArt({ running: false, done: 10, total: 10, found: 3 });
+        h.onHub({ syncing: false });
+      })()`);
+      if (!(await ate(page, `document.querySelector('.fk-bg-pill')?.hidden === true && !!document.querySelector('.fk-bg-toast')`, 3000))) {
+        return 'Pílula não ocultou ou toast de conclusão não apareceu';
+      }
+
+      // Valida Reduzir animações
+      await page.evaluate(`window.FORK_HUB && window.FORK_HUB.applyReducedMotion(true)`);
+      if ((await page.evaluate(`document.documentElement.dataset.reducedMotion`)) !== '1') {
+        return 'applyReducedMotion(true) não marcou data-reduced-motion="1"';
+      }
+      await page.evaluate(`window.FORK_HUB && window.FORK_HUB.applyReducedMotion(false)`);
+
+      // Valida troca ao vivo do estilo de botões na tela (Xbox / PlayStation / Nintendo Switch)
+      const estilos = [['ps', '✕'], ['nintendo', 'B'], ['xbox', 'A']];
+      for (const [st, okGlyph] of estilos) {
+        await page.evaluate(`window.FORK_CONSOLE && window.FORK_CONSOLE.setPadStyle('${st}')`);
+        const gOk = await page.evaluate(`window.FORK_CONSOLE.glyph('ok')`);
+        if (!String(gOk).includes(okGlyph)) return `setPadStyle('${st}') não mudou glifo ok para ${okGlyph}: ${gOk}`;
+      }
+      return null;
+    }
+  },
+  {
+    id: 'padrao-tema-raro-e-modelos-perfil',
+    tema: 'padrao',
+    toca: ['renderer/fork/lucky-theme/lucky-theme', 'renderer/fork/desktop/desktop-profile', 'renderer/fork/desktop/desktop-settings-native'],
+    async run(page) {
+      const mIni = await inicio(page, 'recomp-hub');
+      if (mIni) return mIni;
+      if (!(await ate(page, `!!window.FORK_LUCKY_THEME`, 5000))) return 'FORK_LUCKY_THEME não carregou no Desktop';
+
+      // 1. Ativa Aureum Rift no Desktop
+      await page.evaluate(`window.FORK_LUCKY_THEME.activate('aureum', { banner: false, sound: false })`);
+      if (!(await ate(page, `document.documentElement.dataset.luckyTheme === 'aureum'`, 3000))) {
+        return 'Aureum Rift não aplicou no Desktop';
+      }
+
+      // 2. Abre Perfil no Desktop e alterna os 3 modelos
+      const mProf = await clicar(page, '.rc-side [data-nav="profile"]');
+      if (mProf) return `Não consegui abrir Perfil no Desktop com Aureum Rift: ${mProf}`;
+      if (!(await ate(page, `!!document.querySelector('.dpf[data-profile-style]') && document.querySelectorAll('[data-dpf-style]').length === 3`, 5000))) {
+        return 'Perfil do Desktop não montou os 3 seletores de modelo';
+      }
+
+      for (const esperado of ['showcase', 'collector', 'classic']) {
+        const m = await clicar(page, `[data-dpf-style="${esperado}"]`);
+        if (m) return `Falha ao escolher modelo ${esperado} no Desktop: ${m}`;
+        if (!(await ate(page, `document.querySelector('.dpf')?.dataset.profileStyle === '${esperado}'`, 4000))) {
+          return `Desktop Perfil não mudou para ${esperado}`;
+        }
+        if (esperado === 'collector') {
+          const temBar = await page.evaluate(`!!document.querySelector('.dpf-collector-bar')`);
+          if (!temBar) return 'Modelo Colecionador no Desktop não renderizou .dpf-collector-bar';
+        }
+      }
+
+      // 3. Ativa Matrix Terminal e valida navegação entre Biblioteca e Início
+      await page.evaluate(`window.FORK_LUCKY_THEME.activate('matrix', { banner: false, sound: false })`);
+      const mLib = await clicar(page, '.rc-side [data-nav="platforms"]');
+      if (mLib) return `Não consegui abrir Biblioteca com Matrix Terminal: ${mLib}`;
+      if (!(await ate(page, `document.querySelectorAll('#rcMain .rc-card, #rcMain button').length > 0`, 4000))) {
+        return 'Biblioteca do Desktop ficou vazia com Matrix Terminal';
+      }
+
+      // 4. Restaura tema padrão
+      await page.evaluate(`window.FORK_LUCKY_THEME.deactivate()`);
+      if (!(await ate(page, `!document.documentElement.dataset.luckyTheme`, 3000))) {
+        return 'Não restaurou o tema padrão no Desktop';
+      }
+      return null;
+    }
+  }
+];

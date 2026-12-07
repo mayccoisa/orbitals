@@ -391,6 +391,8 @@ contextBridge.exposeInMainWorld('boxshelf', {
     hubImportPlaynite: o => call('fork:hub:importPlaynite', o || {}),
     hubLogs: () => call('fork:hub:logs'),
     onHubState: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:hubState', h); return () => ipcRenderer.removeListener('fork:hubState', h); },
+    onAutoArtProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:autoArtProgress', h); return () => ipcRenderer.removeListener('fork:autoArtProgress', h); },
+    onSaveVaultProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:saveVaultProgress', h); return () => ipcRenderer.removeListener('fork:saveVaultProgress', h); },
     repackAccess: () => call('fork:repack:access'),
     onRepackAccessChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:repackAccessChanged', h); return () => ipcRenderer.removeListener('fork:repackAccessChanged', h); },
     repackFeed: o => call('fork:repack:feed', o || {}),

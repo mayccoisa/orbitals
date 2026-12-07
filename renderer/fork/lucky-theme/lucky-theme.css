@@ -1,0 +1,274 @@
+/* [FORK] Temas Raros inspirados no Aniki ReMake ("Lucky Day"):
+   - Aureum Rift (LuckyDay.xaml): dourado/obsidiana + Montserrat
+   - Matrix Terminal (LuckyDay2.xaml): verde terminal + Monofonto
+   Carregado sob demanda somente quando o tema raro é ativado nesta sessão (0 KB no startup normal). */
+
+@font-face {
+  font-family: 'OrbitalsMontserrat';
+  src: url('./fonts/Montserrat-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'OrbitalsMontserrat';
+  src: url('./fonts/Montserrat-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'OrbitalsMontserrat';
+  src: url('./fonts/Montserrat-SemiBold.ttf') format('truetype');
+  font-weight: 600 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'OrbitalsMonofonto';
+  src: url('./fonts/Monofonto.otf') format('opentype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* =========================================================================
+   Variante 1 — Aureum Rift (Aniki ReMake · LuckyDay.xaml)
+   ========================================================================= */
+html[data-lucky-theme="aureum"] {
+  --fk-lucky-bg: #020100;
+  --fk-lucky-bg2: #100702;
+  --fk-lucky-surface: rgba(24, 8, 2, 0.90);
+  --fk-lucky-surface2: rgba(42, 16, 3, 0.92);
+  --fk-lucky-bar: linear-gradient(90deg, #180802 0%, #3A1404 50%, #180802 100%);
+  --fk-lucky-text: #F5F1E4;
+  --fk-lucky-text2: #E5C878;
+  --fk-lucky-muted: #C89D52;
+  --fk-lucky-accent: #FFDFA3;
+  --fk-lucky-accent2: #FF8A1C;
+  --fk-lucky-focus: #FFE7A6;
+  --fk-lucky-glow: rgba(255, 138, 28, 0.45);
+  --fk-lucky-border: rgba(255, 182, 92, 0.36);
+  --fk-lucky-progress: #FFA629;
+  --fk-lucky-banner-top: #7A2D05;
+  --fk-lucky-banner-bot: #100501;
+  --fk-lucky-font: 'OrbitalsMontserrat', 'Montserrat', 'Segoe UI', sans-serif;
+  --fk-lucky-letter: 0.015em;
+  --fk-bg-pill-bg: rgba(24, 8, 2, 0.94);
+  --fk-bg-pill-border: rgba(255, 182, 92, 0.48);
+  --fk-bg-pill-fg: #F5F1E4;
+  --fk-bg-accent: #FFA629;
+}
+
+/* =========================================================================
+   Variante 2 — Matrix Terminal Green (Aniki ReMake · LuckyDay2.xaml)
+   ========================================================================= */
+html[data-lucky-theme="matrix"] {
+  --fk-lucky-bg: #000201;
+  --fk-lucky-bg2: #030604;
+  --fk-lucky-surface: rgba(5, 9, 6, 0.94);
+  --fk-lucky-surface2: rgba(2, 15, 7, 0.94);
+  --fk-lucky-bar: linear-gradient(90deg, #020F07 0%, #052F14 50%, #020F07 100%);
+  --fk-lucky-text: #8EF0A5;
+  --fk-lucky-text2: #4ABF68;
+  --fk-lucky-muted: #2F7F45;
+  --fk-lucky-accent: #65E284;
+  --fk-lucky-accent2: #0B7432;
+  --fk-lucky-focus: #8EF0A5;
+  --fk-lucky-glow: rgba(74, 208, 108, 0.42);
+  --fk-lucky-border: rgba(101, 226, 132, 0.36);
+  --fk-lucky-progress: #4AD06C;
+  --fk-lucky-banner-top: #064D21;
+  --fk-lucky-banner-bot: #020F07;
+  --fk-lucky-font: 'OrbitalsMonofonto', 'Consolas', ui-monospace, monospace;
+  --fk-lucky-letter: 0.03em;
+  --fk-bg-pill-bg: rgba(2, 15, 7, 0.95);
+  --fk-bg-pill-border: rgba(101, 226, 132, 0.48);
+  --fk-bg-pill-fg: #8EF0A5;
+  --fk-bg-accent: #65E284;
+}
+
+/* =========================================================================
+   Overrides globais (Console + Desktop + Modais) quando tema raro ativo
+   ========================================================================= */
+html[data-lucky-theme] body,
+html[data-lucky-theme] #forkHub,
+html[data-lucky-theme] .fkc-root,
+html[data-lucky-theme] .fk-modal-backdrop {
+  font-family: var(--fk-lucky-font) !important;
+  letter-spacing: var(--fk-lucky-letter);
+}
+
+html[data-lucky-theme] body {
+  background-color: var(--fk-lucky-bg) !important;
+  color: var(--fk-lucky-text) !important;
+}
+
+/* Console Shell */
+html[data-lucky-theme] .fkc-root {
+  --fkc-bg: var(--fk-lucky-bg);
+  --fkc-surface: var(--fk-lucky-surface);
+  --fkc-surface-2: var(--fk-lucky-surface2);
+  --fkc-fg: var(--fk-lucky-text);
+  --fkc-muted: var(--fk-lucky-text2);
+  --fkc-accent: var(--fk-lucky-accent);
+  --fkc-focus: var(--fk-lucky-focus);
+  --fkc-border: var(--fk-lucky-border);
+  background: radial-gradient(circle at 20% 18%, var(--fk-lucky-glow), transparent 52%), var(--fk-lucky-bg) !important;
+  color: var(--fk-lucky-text) !important;
+}
+html[data-lucky-theme] .fkc-top,
+html[data-lucky-theme] .fkc-topbar {
+  background: var(--fk-lucky-bar) !important;
+  border-bottom-color: var(--fk-lucky-border) !important;
+}
+html[data-lucky-theme] .fkc-focused,
+html[data-lucky-theme] .fkh-card.on,
+html[data-lucky-theme] .fkl-tile.on,
+html[data-lucky-theme] .fkp-card.on {
+  border-color: var(--fk-lucky-focus) !important;
+  box-shadow: 0 0 0 2px var(--fk-lucky-focus), 0 0 24px var(--fk-lucky-glow) !important;
+}
+html[data-lucky-theme] .fkcs-panel,
+html[data-lucky-theme] .fk-modal-card {
+  background: var(--fk-lucky-surface) !important;
+  border-color: var(--fk-lucky-border) !important;
+  color: var(--fk-lucky-text) !important;
+}
+
+/* Desktop Shell (#forkHub / Recomp Hub) */
+html[data-lucky-theme] #forkHub,
+html[data-lucky-theme] .rc-app,
+html[data-lucky-theme] .rc-main {
+  background: var(--fk-lucky-bg) !important;
+  color: var(--fk-lucky-text) !important;
+}
+html[data-lucky-theme] .rc-side {
+  background: var(--fk-lucky-bg2) !important;
+  border-right-color: var(--fk-lucky-border) !important;
+}
+html[data-lucky-theme] .rc-card,
+html[data-lucky-theme] .dpf-card,
+html[data-lucky-theme] .dpf-kpi,
+html[data-lucky-theme] .dpf-hero {
+  background: var(--fk-lucky-surface) !important;
+  border-color: var(--fk-lucky-border) !important;
+  color: var(--fk-lucky-text) !important;
+}
+html[data-lucky-theme] .rc-nav-item.active,
+html[data-lucky-theme] .rc-me.active {
+  background: var(--fk-lucky-surface2) !important;
+  color: var(--fk-lucky-focus) !important;
+  border-color: var(--fk-lucky-border) !important;
+}
+
+/* =========================================================================
+   Banner "VOCÊ DEU SORTE" + Selo discreto "TEMA OCULTO ATIVO"
+   ========================================================================= */
+.fk-lucky-banner {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9600;
+  width: min(92vw, 470px);
+  padding: 15px 18px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--fk-lucky-banner-top) 0%, var(--fk-lucky-banner-bot) 100%);
+  border: 1.5px solid var(--fk-lucky-focus);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.62), 0 0 28px var(--fk-lucky-glow);
+  color: var(--fk-lucky-text);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  animation: fkLuckyIn 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fk-lucky-banner.is-out {
+  opacity: 0;
+  transform: translate(-50%, -10px);
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+.fk-lucky-ico {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--fk-lucky-focus);
+  color: var(--fk-lucky-focus);
+}
+.fk-lucky-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fk-lucky-focus);
+}
+.fk-lucky-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 2px;
+  color: var(--fk-lucky-text);
+}
+.fk-lucky-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: 4px;
+  color: var(--fk-lucky-text2);
+}
+.fk-lucky-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fk-lucky-text2);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.fk-lucky-close:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: var(--fk-lucky-text);
+}
+
+.fk-lucky-badge {
+  position: fixed;
+  bottom: 16px;
+  left: 18px;
+  z-index: 9350;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--fk-lucky-surface2);
+  border: 1px solid var(--fk-lucky-border);
+  color: var(--fk-lucky-focus);
+  font-family: var(--fk-lucky-font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  transition: transform 160ms ease, border-color 160ms ease;
+}
+.fk-lucky-badge:hover {
+  transform: translateY(-1px);
+  border-color: var(--fk-lucky-focus);
+}
+
+@keyframes fkLuckyIn {
+  from { opacity: 0; transform: translate(-50%, -14px) scale(0.96); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fk-lucky-banner { animation: none !important; }
+}
+html[data-reduced-motion="1"] .fk-lucky-banner { animation: none !important; }

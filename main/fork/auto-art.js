@@ -125,6 +125,7 @@ function createSteamGate({ dataDir, cleanTitle = t => t, log = () => {} } = {}) 
 function createAutoArt({
   dataDir, log = () => {}, steamgrid, match, lookupNames = t => [t], fetch, isImageBuf,
   isGameRunning = () => false, autoEnabled = () => true, onFound = () => {}, onLoaded = () => {},
+  onProgress = () => {},
   steamGate = null, now = () => Date.now(), delayMs = 90000, pausePollMs = 2000
 } = {}) {
   const dir = dataDir ? path.join(dataDir, 'pc-auto-art') : null;
@@ -234,31 +235,54 @@ function createAutoArt({
     list = list.slice(0, MAX_PER_RUN);
     if (!list.length) return rep;
     L('procurando capa para', list.length, 'jogo(s)');
-    await fsx.mapLimit(list, CONCURRENCY, async c => {
-      if (stopped || rep.aborted) return;
-      await waitIdle();
-      if (stopped || rep.aborted) return;
+    let done = 0;
+    const emitProgress = (runningNow, title = '') => {
       try {
-        const posters = (await posterList(c)).filter(p => p && typeof p.url === 'string').slice(0, 3);
-        for (const p of posters) {
-          await waitIdle();
-          if (stopped || rep.aborted) return;
-          const d = await download(p.url);
-          if (d.r === 'net') { rep.aborted = 'net'; return; }
-          if (d.r !== 'ok') continue;
-          await waitIdle();
-          if (stopped || (items[c.id] && items[c.id].f)) return; // parou, ou outra rodada chegou antes
-          const f = await writeCover(c.id, d.buf, d.ext);
-          items[c.id] = { f, src: 'steamgriddb', at: now() };
-          rep.got++; saveSoon(0);
-          return;
+        onProgress({
+          running: !!runningNow,
+          done,
+          total: list.length,
+          found: rep.got,
+          missed: rep.missed,
+          aborted: rep.aborted || '',
+          title: String(title || '').slice(0, 80)
+        });
+      } catch (e) { L('onProgress falhou:', e.message); }
+    };
+    emitProgress(true);
+    try {
+      await fsx.mapLimit(list, CONCURRENCY, async c => {
+        if (stopped || rep.aborted) return;
+        await waitIdle();
+        if (stopped || rep.aborted) return;
+        try {
+          const posters = (await posterList(c)).filter(p => p && typeof p.url === 'string').slice(0, 3);
+          for (const p of posters) {
+            await waitIdle();
+            if (stopped || rep.aborted) return;
+            const d = await download(p.url);
+            if (d.r === 'net') { rep.aborted = 'net'; return; }
+            if (d.r !== 'ok') continue;
+            await waitIdle();
+            if (stopped || (items[c.id] && items[c.id].f)) return; // parou, ou outra rodada chegou antes
+            const f = await writeCover(c.id, d.buf, d.ext);
+            items[c.id] = { f, src: 'steamgriddb', at: now() };
+            rep.got++; done++; saveSoon(0);
+            emitProgress(true, c.title);
+            return;
+          }
+          items[c.id] = { miss: now() }; rep.missed++; done++; saveSoon();
+          emitProgress(true, c.title);
+        } catch (e) {
+          if (e && ABORT_CODES.has(e.code)) { rep.aborted = e.code; return; } // rede, limite ou chave: para sem marcar nada
+          done++;
+          emitProgress(true, c.title);
+          L('falhou para', c.title, '-', e && e.message);
         }
-        items[c.id] = { miss: now() }; rep.missed++; saveSoon();
-      } catch (e) {
-        if (e && ABORT_CODES.has(e.code)) { rep.aborted = e.code; return; } // rede, limite ou chave: para sem marcar nada
-        L('falhou para', c.title, '-', e && e.message);
-      }
-    });
+      });
+    } finally {
+      emitProgress(false);
+    }
     L('rodada:', rep.got, 'capa(s),', rep.missed, 'sem correspondência', rep.aborted ? '(parou: ' + rep.aborted + ')' : '');
     if (rep.got || rep.missed) {
       try { onFound(rep); } catch (e) { L('onFound falhou:', e.message); }

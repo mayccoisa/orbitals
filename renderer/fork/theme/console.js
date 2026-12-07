@@ -166,6 +166,19 @@
     }
   }
 
+  function setPadStyle(style) {
+    const bridgeStyle = root.BS_FORK_BRIDGE && root.BS_FORK_BRIDGE.getGlyphStyle ? root.BS_FORK_BRIDGE.getGlyphStyle() : '';
+    const explicit = style === 'ps' || style === 'nintendo' || style === 'xbox' ? style : '';
+    const nextStyle = explicit || detectPadStyle('', bridgeStyle);
+    padStyle = nextStyle;
+    if (explicit) inputMode = 'gamepad';
+    if (rootEl) {
+      syncInlineGlyphs();
+      if (engine) paintFooter(engine.context());
+    }
+    return padStyle;
+  }
+
   const ICON = {
     guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><path d="M8.8 8.8l6.4 6.4M15.2 8.8l-6.4 6.4"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
@@ -833,7 +846,7 @@
   }
 
   root.FORK_CONSOLE = {
-    STOPS, PROFILE_TABS, ICONS, emptyState, platLogo, glyph, setInputMode, detectPadStyle,
+    STOPS, PROFILE_TABS, ICONS, emptyState, platLogo, glyph, setInputMode, setPadStyle, detectPadStyle,
     getInputMode: () => inputMode,
     mount, unmount, handle, openProfile, refreshLibrary,
     refreshIfDirty: () => { if (libraryDirty) refreshLibrary(); }, // [FORK] CONSOLE-AJUSTES 4: o perfil fechou depois de uma arte nova

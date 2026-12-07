@@ -84,6 +84,21 @@
     if (ra && ra.pic) return ra.pic;
     return DEFAULT_AVATAR;
   }
+  const PROFILE_STYLES = ['classic', 'showcase', 'collector'];
+  function resolveProfileStyle(cfg, accounts) {
+    const activeAcc = accounts && Array.isArray(accounts.accounts)
+      ? accounts.accounts.find(a => a && a.id === accounts.active)
+      : null;
+    const fromAcc = activeAcc && typeof activeAcc.profileStyle === 'string' ? activeAcc.profileStyle.trim() : '';
+    if (PROFILE_STYLES.includes(fromAcc)) return fromAcc;
+    const saved = cfg && cfg.ui && typeof cfg.ui.profileStyle === 'string' ? cfg.ui.profileStyle.trim() : '';
+    return PROFILE_STYLES.includes(saved) ? saved : 'classic';
+  }
+  function profileStyleLabel(style) {
+    if (style === 'showcase') return t('Vitrine');
+    if (style === 'collector') return t('Colecionador');
+    return t('Clássico');
+  }
   function resolveDisplayName(cfg, ra) {
     const saved = cfg && cfg.ui && typeof cfg.ui.profileName === 'string' ? cfg.ui.profileName.trim() : '';
     if (saved) return saved;
@@ -131,6 +146,7 @@
       cfg.ui = cfg.ui || {};
       if (patch.profileAvatar != null) cfg.ui.profileAvatar = patch.profileAvatar;
       if (patch.profileName != null) cfg.ui.profileName = patch.profileName;
+      if (patch.profileStyle != null && PROFILE_STYLES.includes(patch.profileStyle)) cfg.ui.profileStyle = patch.profileStyle;
     }
     const bs = bsApi();
     try {
@@ -140,18 +156,20 @@
           res.config.ui = res.config.ui || {};
           if (patch.profileAvatar != null) res.config.ui.profileAvatar = patch.profileAvatar;
           if (patch.profileName != null) res.config.ui.profileName = patch.profileName;
+          if (patch.profileStyle != null && PROFILE_STYLES.includes(patch.profileStyle)) res.config.ui.profileStyle = patch.profileStyle;
           await bs.saveConfig(res.config);
         }
       }
-    } catch {}
-    // [FORK] Multi conta: the name and avatar belong to the active account
+    } catch (e) { console.warn('[fork:profile] saveConfig:', e && e.message); }
+    // [FORK] Multi conta: the name, avatar and profileStyle belong to the active account
     try {
       const f = bs && bs.fork;
       if (f && f.profilesList && f.profilesUpdate) {
         const l = await f.profilesList();
         const name = patch.profileName != null && String(patch.profileName).trim() ? { name: patch.profileName } : {};
         const avatar = patch.profileAvatar != null ? { avatar: patch.profileAvatar } : {};
-        if (name.name || avatar.avatar) await f.profilesUpdate({ id: l.active, ...name, ...avatar });
+        const style = patch.profileStyle != null && PROFILE_STYLES.includes(patch.profileStyle) ? { profileStyle: patch.profileStyle } : {};
+        if (name.name || avatar.avatar || style.profileStyle) await f.profilesUpdate({ id: l.active, ...name, ...avatar, ...style });
       }
     } catch (e) { console.warn('[fork:contas] conta não atualizada:', e.message); }
     if (patch.profileAvatar != null && st && st.shell && st.shell.syncAvatar) st.shell.syncAvatar();
@@ -458,6 +476,7 @@
     const rank = computeRank(summary.totalSec, achSum.earned);
     const displayName = resolveDisplayName(cfg, ra);
     const avatarSrc = resolveAvatar(cfg, ra);
+    const profileStyle = resolveProfileStyle(cfg, data.accounts);
     const favPlat = rich && Array.isArray(rich.platforms) && rich.platforms[0] ? rich.platforms[0] : null;
     const favPlatShelf = favPlat ? ((ctx.getShelves && ctx.getShelves()) || []).find(sh => sh && sh.id === favPlat.systemId) : null;
     const favPlatName = (favPlatShelf && (favPlatShelf.name || favPlatShelf.title)) || (favPlat ? String(favPlat.systemId || '').toUpperCase() : t('Sem registro'));
@@ -470,14 +489,14 @@
     const weekTotal = timeline.reduce((sum, b) => sum + (b.totalSec || 0), 0);
     const recentCap = caps.items && caps.items[0];
     const recentAchGame = ach.items && ach.items[0];
-    return { summary, rich, cfg, favCount, ach, achSum, achTiers, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vault, vaultCount, vaultSnaps, curYear, findEntry, yearTopRaw, topStats, recentSessions, leadGame, heroBg, rank, displayName, avatarSrc, favPlat, favPlatShelf, favPlatName, favPlatLogo, favGameRaw, favGameRef, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame };
+    return { summary, rich, cfg, favCount, ach, achSum, achTiers, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vault, vaultCount, vaultSnaps, curYear, findEntry, yearTopRaw, topStats, recentSessions, leadGame, heroBg, rank, displayName, avatarSrc, profileStyle, favPlat, favPlatShelf, favPlatName, favPlatLogo, favGameRaw, favGameRef, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame };
   }
 
   function renderProfile(data) {
     if (!st || !st.host) return;
     st.lastData = data || {};
     const { ctx, shell, idx } = st;
-    const { summary, rich, cfg, favCount, ach, achSum, achTiers, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vault, vaultCount, vaultSnaps, curYear, findEntry, yearTopRaw, topStats, recentSessions, leadGame, heroBg, rank, displayName, avatarSrc, favPlat, favPlatShelf, favPlatName, favPlatLogo, favGameRaw, favGameRef, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame } = profileModel(data, ctx, idx);
+    const { summary, rich, cfg, favCount, ach, achSum, achTiers, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vault, vaultCount, vaultSnaps, curYear, findEntry, yearTopRaw, topStats, recentSessions, leadGame, heroBg, rank, displayName, avatarSrc, profileStyle, favPlat, favPlatShelf, favPlatName, favPlatLogo, favGameRaw, favGameRef, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame } = profileModel(data, ctx, idx);
 
     const barsHtml = timeline.length
       ? `<div class="fkp-bars" aria-hidden="true">${timeline.slice(-7).map(b => {
@@ -525,7 +544,25 @@
 
     st.topGames = topStats;
     st.recentSessions = recentSessions;
-    st.host.innerHTML = `<div class="fkp">
+    const achPct = achSum.total > 0 ? Math.min(100, Math.round((achSum.earned / achSum.total) * 100)) : 0;
+    const collectorRibbon = profileStyle === 'collector'
+      ? `<div class="fkp-collector-ribbon" aria-label="${esc(t('Troféus por raridade'))}">
+          <div class="fkp-cr-tiers">
+            <span class="fkp-tier-pill fkp-tier-platinum">${tierTrophy('platinum')}<b>${platCount.toLocaleString(LC())}</b><span>${esc(t('Platina'))}</span></span>
+            <span class="fkp-tier-pill fkp-tier-gold">${tierTrophy('gold')}<b>${goldCount.toLocaleString(LC())}</b><span>${esc(t('Ouro'))}</span></span>
+            <span class="fkp-tier-pill fkp-tier-silver">${tierTrophy('silver')}<b>${silverCount.toLocaleString(LC())}</b><span>${esc(t('Prata'))}</span></span>
+            <span class="fkp-tier-pill fkp-tier-bronze">${tierTrophy('bronze')}<b>${bronzeCount.toLocaleString(LC())}</b><span>${esc(t('Bronze'))}</span></span>
+          </div>
+          <div class="fkp-cr-prog">
+            <span>${esc(t('{earned} de {total} conquistas ({pct}%)', { earned: achSum.earned.toLocaleString(LC()), total: achSum.total.toLocaleString(LC()), pct: achPct }))}</span>
+            <span class="fkp-cr-bar"><span style="width:${achPct}%"></span></span>
+          </div>
+        </div>`
+      : '';
+    const showcaseLead = profileStyle === 'showcase' && leadGame
+      ? `<div class="fkp-showcase-lead"><span class="fkp-sl-kicker">${esc(t('Em destaque agora'))}</span><span class="fkp-sl-title">${esc(leadGame.title)}</span></div>`
+      : '';
+    st.host.innerHTML = `<div class="fkp" data-profile-style="${esc(profileStyle)}">
       <section class="fkp-hero"${heroBg ? ` style="--fkp-hero-img:${esc(cssUrl(heroBg))}"` : ''}>
         <div class="fkp-hero-bg" aria-hidden="true"></div>
         <div class="fkp-identity">
@@ -542,10 +579,13 @@
               <h1 class="fkp-name">${esc(displayName)}</h1>
               <button type="button" class="fkp-edit-name-btn" data-p-name data-fx data-fx-group="content" data-fx-id="p-name" data-fx-hints="ok:${t('Editar nome de usuário')};back:${t('Barra')}" aria-label="${esc(t('Editar nome de usuário'))}">${esc(t('Editar nome'))}</button>
               <button type="button" class="fkp-edit-name-btn" data-p-avatar-btn data-fx data-fx-group="content" data-fx-id="p-avatar-btn" data-fx-hints="ok:${t('Trocar avatar')};back:${t('Barra')}" aria-label="${esc(t('Trocar avatar'))}">${esc(t('Trocar avatar'))}</button>
+              <button type="button" class="fkp-edit-name-btn fkp-style-btn" data-p-style data-fx data-fx-group="content" data-fx-id="p-style" data-fx-hints="ok:${t('Alternar modelo de perfil')};back:${t('Barra')}" aria-label="${esc(t('Modelo de perfil: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}">${esc(t('Modelo: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}</button>
             </div>
             <p class="fkp-sub">${ra && ra.points ? `${esc(t('{n} pts no RetroAchievements', { n: Number(ra.points).toLocaleString(LC()) }))} · ` : ''}${ico('game')}${idx.totalGames.toLocaleString(LC())} · ${ico('spines')}${esc(t({ one: '{n} plataforma', other: '{n} plataformas' }, { n: idx.totalPlatforms }))}</p>
           </div>
+          ${showcaseLead}
         </div>
+        ${collectorRibbon}
         <div class="fkp-kpis">
           <div class="fkp-kpi">
             <span class="fkp-kpi-head">${ico('clock')}<span>${esc(t('Tempo jogado'))}</span></span>
@@ -627,6 +667,21 @@
     if (avActionBtn) avActionBtn.addEventListener('click', () => openAvatarPicker(false));
     const nameBtn = st.host.querySelector('[data-p-name]');
     if (nameBtn) nameBtn.addEventListener('click', () => openNameEditor());
+    const styleBtn = st.host.querySelector('[data-p-style]');
+    if (styleBtn) styleBtn.addEventListener('click', async () => {
+      const next = PROFILE_STYLES[(PROFILE_STYLES.indexOf(profileStyle) + 1) % PROFILE_STYLES.length];
+      await persistProfile({ profileStyle: next });
+      if (st && st.lastData && st.lastData.accounts && Array.isArray(st.lastData.accounts.accounts)) {
+        const activeAcc = st.lastData.accounts.accounts.find(a => a && a.id === st.lastData.accounts.active);
+        if (activeAcc) activeAcc.profileStyle = next;
+      }
+      if (st && st.ctx && st.ctx.playSfx) st.ctx.playSfx('ok');
+      if (st) {
+        renderProfile(st.lastData || {});
+        const btn = st.host && st.host.querySelector('[data-p-style]');
+        if (btn && st.engine) st.engine.focus(btn, 'restore');
+      }
+    });
     st.host.querySelectorAll('[data-ptab]').forEach(btn => {
       btn.addEventListener('click', () => shell && shell.setTab && shell.setTab(btn.getAttribute('data-ptab')));
     });
@@ -686,13 +741,14 @@
       api && api.capturesGallery ? api.capturesGallery({ pageSize: 4 }).catch(() => null) : Promise.resolve(null),
       api && api.activityTimeline ? api.activityTimeline({ range: '7d' }).catch(() => null) : Promise.resolve(null),
       api && api.saveVaultList ? api.saveVaultList({ force: false }).catch(() => null) : Promise.resolve(null),
-      bs && bs.raProfile ? bs.raProfile().catch(() => null) : Promise.resolve(null)
-    ]).then(([summary, rich, ach, caps, timeline, vault, ra]) => {
+      bs && bs.raProfile ? bs.raProfile().catch(() => null) : Promise.resolve(null),
+      api && api.profilesList ? api.profilesList().catch(() => null) : Promise.resolve(null)
+    ]).then(([summary, rich, ach, caps, timeline, vault, ra, accounts]) => {
       if (!st || st.token !== token) return;
       const focused = st.engine && st.engine.focused();
       const inside = !!(focused && st.host.contains(focused));
       const fxId = inside ? focused.getAttribute('data-fx-id') : '';
-      renderProfile({ summary, rich, ach, caps, timeline, vault, ra });
+      renderProfile({ summary, rich, ach, caps, timeline, vault, ra, accounts });
       if (inside && st.engine) {
         const nextEl = (fxId && st.host.querySelector(`[data-fx-id="${fxId}"]`)) || st.host.querySelector('[data-fx-default]');
         if (nextEl) st.engine.focus(nextEl, 'restore');
@@ -722,7 +778,7 @@
     return true;
   }
 
-  const api = { mount, unmount, handleAction, computeRank, profileModel, indexEntries, persistProfile, fmtDuration, fmtWhen, fmtSessionStamp, realArtOf, coverOf, tierTrophy, avatarList, resolveAvatar, resolveDisplayName, DEFAULT_AVATAR, AVATAR_COUNT, isMounted: () => !!st };
+  const api = { mount, unmount, handleAction, computeRank, profileModel, indexEntries, persistProfile, fmtDuration, fmtWhen, fmtSessionStamp, realArtOf, coverOf, tierTrophy, avatarList, resolveAvatar, resolveDisplayName, resolveProfileStyle, profileStyleLabel, PROFILE_STYLES, DEFAULT_AVATAR, AVATAR_COUNT, isMounted: () => !!st };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_PROFILE = api;
 })(typeof window !== 'undefined' ? window : globalThis);

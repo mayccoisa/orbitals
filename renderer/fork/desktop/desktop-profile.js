@@ -163,19 +163,41 @@
         <span class="dpf-sess-d">${esc(fmt(x.durationSec || 0))}</span></${x.ref ? 'button' : 'div'}></li>`;
     }).join('');
 
-    host.innerHTML = `<div class="dpf">
+    const style = m.profileStyle || 'classic';
+    const styleBtns = ['classic', 'showcase', 'collector'].map(id => {
+      const lbl = id === 'showcase' ? t('Vitrine') : id === 'collector' ? t('Colecionador') : t('Clássico');
+      return `<button type="button" class="dpf-style-pill${style === id ? ' is-on' : ''}" data-dpf-style="${id}" aria-pressed="${style === id ? 'true' : 'false'}">${esc(lbl)}</button>`;
+    }).join('');
+    const heroBgStyle = style === 'showcase' && m.heroBg ? ` style="--dpf-hero-img:url(&quot;${esc(m.heroBg)}&quot;)"` : '';
+    const achPct = m.achSum.total > 0 ? Math.min(100, Math.round((m.achSum.earned / m.achSum.total) * 100)) : 0;
+    const collectorBanner = style === 'collector'
+      ? `<section class="dpf-card dpf-collector-bar">
+          <div class="dpf-tiers">${tiers}</div>
+          <div class="dpf-collector-prog">
+            <span class="dpf-foot">${esc(t('{earned} de {total} conquistas ({pct}%)', { earned: num(m.achSum.earned), total: num(m.achSum.total), pct: achPct }))}</span>
+            <span class="dpf-prog-track"><span style="width:${achPct}%"></span></span>
+          </div>
+        </section>`
+      : '';
+
+    host.innerHTML = `<div class="dpf" data-profile-style="${esc(style)}">
       <div class="dpf-row1">
-        <section class="dpf-card dpf-id">
+        <section class="dpf-card dpf-id"${heroBgStyle}>
           <img class="dpf-av" src="${esc(m.avatarSrc)}" alt="" onerror="this.style.visibility='hidden'">
           <div class="dpf-id-t">
             <div class="dpf-badges"><span class="dpf-badge">${ico('star')}${esc(t('Nível {n} · {titulo}', { n: m.rank.level, titulo: m.rank.title }))}</span>${s.streakDays > 0 ? `<span class="dpf-badge">${ico('flame')}${t({ one: '{n} dia seguido', other: '{n} dias seguidos' }, { n: s.streakDays })}</span>` : ''}</div>
             <h1 class="dpf-name">${esc(m.displayName)}</h1>
             <p class="dpf-sub">${esc(sub)}</p>
-            <div class="dpf-actions"><button type="button" class="dpf-btn" data-dpf="name">${ico('pen')}${t('Editar nome')}</button><button type="button" class="dpf-btn" data-dpf="avatar">${ico('image')}${t('Trocar avatar')}</button></div>
+            <div class="dpf-actions">
+              <button type="button" class="dpf-btn" data-dpf="name">${ico('pen')}${t('Editar nome')}</button>
+              <button type="button" class="dpf-btn" data-dpf="avatar">${ico('image')}${t('Trocar avatar')}</button>
+              <div class="dpf-style-group" role="group" aria-label="${esc(t('Modelo de perfil'))}">${styleBtns}</div>
+            </div>
           </div>
         </section>
         ${accountsHtml(data.accounts)}
       </div>
+      ${collectorBanner}
       <section class="dpf-card dpf-kpis">
         ${kpi('clock', t('Tempo jogado'), fmt(s.totalSec || 0), s.last30Sec ? t('{tempo} nos últimos 30 dias', { tempo: fmt(s.last30Sec) }) : t('Histórico acumulado'))}
         ${kpi('pulse', t('Sessões'), num(s.totalSessions), t({ one: '{qtd} dia ativo', other: '{qtd} dias ativos' }, { n: s.activeDays, qtd: num(s.activeDays) }))}
@@ -202,6 +224,15 @@
     }));
     host.querySelectorAll('[data-dpf-go]').forEach(b => b.addEventListener('click', () => nav(b.getAttribute('data-dpf-go'))));
     host.querySelectorAll('[data-dpf]').forEach(b => b.addEventListener('click', () => act(b.getAttribute('data-dpf'), b)));
+    host.querySelectorAll('[data-dpf-style]').forEach(b => b.addEventListener('click', async () => {
+      const next = b.getAttribute('data-dpf-style');
+      if (!next) return;
+      if (st && st.data && st.data.accounts && Array.isArray(st.data.accounts.accounts)) {
+        const cur = st.data.accounts.accounts.find(a => a && a.id === st.data.accounts.active);
+        if (cur) cur.profileStyle = next;
+      }
+      await save({ profileStyle: next });
+    }));
   }
 
   async function reload() {

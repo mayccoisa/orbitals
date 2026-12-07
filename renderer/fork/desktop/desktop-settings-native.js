@@ -15,7 +15,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   // [FORK] idioma (util/i18n.js); sem o núcleo (testes no node), devolve o pt com os {param} preenchidos
   const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && +p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => p && p[x] != null ? p[x] : m);
 
-  const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', t('PlayStation (formas)')], ['nintendo', 'Nintendo (B A Y X)']];
+  const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', 'PlayStation (✕ ○ □ △)'], ['nintendo', 'Nintendo Switch (B A Y X)']];
   const PAD_CONFIRM = [['auto', t('Do meu controle')], ['a', t('Botão de baixo')], ['b', t('Botão da direita')]];
   const PAD_SCROLL = [['relaxed', t('Tranquila')], ['normal', t('Normal')], ['fast', t('Rápida')]];
   const TOAST_STYLE = [['card', t('Cartão')], ['xbox', 'Xbox'], ['glass', t('Vidro')], ['compact', t('Compacto')]];
@@ -205,11 +205,19 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   }
 
   // ---------- Aparência e som ----------
+  const LUCKY_MODES = [['off', t('Padrão')], ['aureum', 'Aureum Rift'], ['matrix', 'Matrix Terminal']];
   function renderAppearance() {
     const ui = getCfg().ui || {};
+    const luckySt = window.FORK_LUCKY_THEME ? window.FORK_LUCKY_THEME.state() : { active: false, variant: null };
+    const luckyVal = luckySt.active && luckySt.variant ? luckySt.variant : 'off';
     return sec(t('Aparência'), '', card(
       row(`${t('Modo atual')} ${pill('Desktop', 'installed')}`, t('A interface para mouse e teclado.'), btn('enterConsole', t('Ir para o Modo Console')))
-      + row(t('Prateleira 3D'), t('Seus jogos numa estante física em 3D.'), btn('openShelf3d', t('Abrir Prateleira 3D')))))
+      + row(t('Prateleira 3D'), t('Seus jogos numa estante física em 3D.'), btn('openShelf3d', t('Abrir Prateleira 3D')))
+      + row(t('Estilo dos botões na tela'), t('Escolha Xbox, PlayStation ou Nintendo Switch para os ícones e nomes na barra inferior.'), sel('ui.buttons', PAD_BUTTONS, ui.buttons || 'auto', t('Estilo dos botões na tela')))
+      + row(t('Reduzir animações'), t('Desliga transições de tela e brilho nas capas para máxima leveza.'), sw('ui.reducedMotion', !!ui.reducedMotion, t('Reduzir animações')))))
+      + sec(t('Tema raro'), t('Inspirado no Lucky Day: altera paleta e tipografia apenas nesta sessão.'), card(
+        row(t('Evento raro no login (Lucky Day)'), t('Pequena chance de ativar um tema oculto ao abrir o Orbitals.'), sw('ui.luckyThemeEnabled', ui.luckyThemeEnabled !== false, t('Evento raro no login (Lucky Day)')))
+        + row(t('Tema raro nesta sessão'), t('Teste Aureum Rift ou Matrix Terminal sem mudar seu tema salvo.'), sel('lucky.session', LUCKY_MODES, luckyVal, t('Tema raro nesta sessão')))))
       + sec(t('Som'), '', card(
         row(t('Efeitos sonoros'), t('Sons ao navegar, abrir telas e confirmar.'), sw('ui.sound', ui.sound !== false, t('Efeitos sonoros')))));
   }
@@ -264,7 +272,14 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       return next ? t('Jogos não instalados à mostra.') : t('Jogos não instalados escondidos.');
     }
     const [ns, key] = id.split('.');
-    if (ns === 'ui') { await saveUiPatch({ [key]: next }); return t('Preferência salva.'); }
+    if (ns === 'ui') {
+      await saveUiPatch({ [key]: next });
+      if (key === 'reducedMotion') {
+        if (window.FORK_HUB && window.FORK_HUB.applyReducedMotion) window.FORK_HUB.applyReducedMotion(next);
+        else if (typeof document !== 'undefined' && document.documentElement) document.documentElement.dataset.reducedMotion = next ? '1' : '0';
+      }
+      return t('Preferência salva.');
+    }
     if (ns === 'steam' || ns === 'pc' || ns === 'emuSetup' || (ns === 'ra' && key === 'enabled')) {
       cfg[ns] = cfg[ns] || {}; cfg[ns][key] = next; await saveCfg();
       if (ns !== 'emuSetup' && ns !== 'ra') rescan();
@@ -284,8 +299,22 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   }
 
   async function onSelect(id, v) {
+    if (id === 'lucky.session') {
+      const lt = window.FORK_LUCKY_THEME || (window.FORK_HUB && window.FORK_HUB.ensureLuckyTheme ? await window.FORK_HUB.ensureLuckyTheme() : null);
+      if (!lt) return '';
+      if (v === 'off') { lt.deactivate(); return t('Tema padrão restaurado.'); }
+      lt.activate(v, { banner: true, sound: true });
+      return t('Tema raro {nome} ativado nesta sessão.', { nome: v === 'matrix' ? 'Matrix Terminal' : 'Aureum Rift' });
+    }
     const [ns, key] = id.split('.');
-    if (ns === 'ui') { await saveUiPatch({ [key]: v }); return t('Preferência salva.'); }
+    if (ns === 'ui') {
+      await saveUiPatch({ [key]: v });
+      if (key === 'buttons') {
+        if (window.Shelf && window.Shelf.setButtons) try { window.Shelf.setButtons(v); } catch { /* ignore */ }
+        if (window.FORK_CONSOLE && window.FORK_CONSOLE.setPadStyle) window.FORK_CONSOLE.setPadStyle(v);
+      }
+      return t('Preferência salva.');
+    }
     if (ns === 'ach' && api() && api().achievementsSaveSettings) {
       await api().achievementsSaveSettings({ [key]: v });
       snap.achSettings = Object.assign({}, snap.achSettings, { [key]: v });

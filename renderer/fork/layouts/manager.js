@@ -1384,6 +1384,44 @@ window.FORK_HUB = (() => {
     }
     syncCover();
     if (initialTheme === 'console') setTheme('console', false);
+    scheduleDeferredPolish();
+  }
+
+  let polishBooted = false;
+  let luckyRef = { p: null };
+  let bgActRef = { p: null };
+  function injectCssOnce(href) {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.querySelector(`link[href="${href}"]`)) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+  }
+  function applyReducedMotion(on) {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.reducedMotion = on ? '1' : '0';
+    }
+  }
+  async function ensureLuckyTheme() {
+    await loadScriptOnce('fork/lucky-theme/lucky-theme.js', luckyRef).catch(() => {});
+    return window.FORK_LUCKY_THEME || null;
+  }
+  function scheduleDeferredPolish() {
+    if (polishBooted) return;
+    polishBooted = true;
+    const cfg = (bridge() && bridge().getConfig && bridge().getConfig()) || {};
+    applyReducedMotion(!!(cfg.ui && cfg.ui.reducedMotion));
+    setTimeout(() => {
+      injectCssOnce('fork/theme/ui-polish.css');
+      injectCssOnce('fork/activity/bg-activity.css');
+      loadScriptOnce('fork/activity/bg-activity.js', bgActRef)
+        .then(() => { if (window.FORK_BG_ACTIVITY) window.FORK_BG_ACTIVITY.init(); })
+        .catch(() => {});
+      ensureLuckyTheme()
+        .then(lt => { if (lt && lt.init) lt.init(); })
+        .catch(() => {});
+    }, 650);
   }
 
   // [FORK] Tema Console: carga sob demanda e input em ações
@@ -1878,6 +1916,8 @@ window.FORK_HUB = (() => {
     openOnboardingChecklist,
     openGuideButtonModal,
     mountOnboardingTip,
+    applyReducedMotion,
+    ensureLuckyTheme,
     init,
     isOpen,
     getLayout: () => activeMode,

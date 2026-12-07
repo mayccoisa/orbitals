@@ -81,12 +81,13 @@
   // Opções da página Controle do painel completo que ganham linha própria aqui.
   // Mesmas chaves de config (ui.*) e a mesma aplicação ao vivo do settings.js.
   const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, n) => (p && p[n] != null ? p[n] : m)); // [FORK] idioma: util/i18n.js
-  const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', t('PlayStation (formas)')], ['nintendo', 'Nintendo (B A Y X)']];
+  const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', 'PlayStation (✕ ○ □ △)'], ['nintendo', 'Nintendo Switch (B A Y X)']];
   const PAD_CONFIRM = [['auto', t('Do meu controle')], ['a', t('Botão de baixo')], ['b', t('Botão da direita')]];
   const PAD_SCROLL = [['relaxed', t('Tranquila')], ['normal', t('Normal')], ['fast', t('Rápida')]];
   const LANGS = () => (window.FORK_I18N ? window.FORK_I18N.langs() : [{ id: 'pt', name: 'Português (Brasil)' }]).map(l => [l.id, l.name]);
   const curLang = () => window.FORK_I18N ? window.FORK_I18N.current() : 'pt';
   const START_MODES = [['console', t('Modo Console')], ['desktop', t('Modo Desktop')]];
+  const LUCKY_MODES = [['off', t('Padrão')], ['aureum', 'Aureum Rift'], ['matrix', 'Matrix Terminal']];
 
   const VERB = { toggle: t('Ligar ou desligar'), select: t('Próximo valor'), link: t('Abrir') };
 
@@ -229,8 +230,14 @@
       }
 
       if (catId === 'display') {
+        const luckySt = window.FORK_LUCKY_THEME ? window.FORK_LUCKY_THEME.state() : { active: false, variant: null };
+        const luckyVal = luckySt.active && luckySt.variant ? luckySt.variant : 'off';
         return [
           { section: t('Tela'), id: 'openDisplay', type: 'link', title: t('Tema, Escala, Relógio e Prévias'), sub: t('Tamanho da interface na TV, desempenho visual e trailers') },
+          { id: 'padButtons', type: 'select', title: t('Estilo dos botões na tela'), sub: t('Escolha Xbox, PlayStation ou Nintendo Switch para os ícones e nomes na barra inferior'), val: optLabel(PAD_BUTTONS, ui.buttons, 'auto') },
+          { id: 'toggleReducedMotion', type: 'toggle', title: t('Reduzir animações'), sub: t('Desliga transições de tela e brilho nas capas para máxima leveza'), on: !!ui.reducedMotion },
+          { section: t('Tema raro'), id: 'toggleLuckyTheme', type: 'toggle', title: t('Evento raro no login (Lucky Day)'), sub: t('Pequena chance de ativar um tema oculto só naquela sessão'), on: ui.luckyThemeEnabled !== false },
+          { id: 'luckyThemeSession', type: 'select', title: t('Tema raro nesta sessão'), sub: t('Teste Aureum Rift ou Matrix Terminal sem mudar seu tema salvo'), val: optLabel(LUCKY_MODES, luckyVal, 'off') },
           { section: t('Som'), id: 'toggleSound', type: 'toggle', title: t('Efeitos sonoros'), sub: t('Sons ao navegar pelos menus'), on: ui.sound !== false },
           { id: 'openSound', type: 'link', title: t('Música de fundo e saída de áudio'), sub: t('Música do menu e dispositivo de saída') }
         ];
@@ -283,6 +290,8 @@
         const next = cycle(PAD_BUTTONS, ui.buttons, 'auto', dir);
         saveUiPatch({ buttons: next });
         shelfCall('setButtons', next);
+        if (window.FORK_CONSOLE && window.FORK_CONSOLE.setPadStyle) window.FORK_CONSOLE.setPadStyle(next);
+        statusMsg = t('Botões na tela: {estilo}.', { estilo: optLabel(PAD_BUTTONS, next) });
       } else if (rowId === 'padConfirm') {
         const next = cycle(PAD_CONFIRM, ui.confirmButton, 'auto', dir);
         saveUiPatch({ confirmButton: next });
@@ -291,6 +300,18 @@
         const next = cycle(PAD_SCROLL, ui.scrollSpeed, 'normal', dir);
         saveUiPatch({ scrollSpeed: next });
         shelfCall('applyUi', { scrollSpeed: next });
+      } else if (rowId === 'luckyThemeSession') {
+        const cur = (window.FORK_LUCKY_THEME && window.FORK_LUCKY_THEME.state().variant) || 'off';
+        const next = cycle(LUCKY_MODES, cur, 'off', dir);
+        const apply = lt => {
+          if (!lt) return;
+          if (next === 'off') lt.deactivate();
+          else lt.activate(next, { banner: true, sound: true });
+          paint();
+        };
+        if (window.FORK_LUCKY_THEME) apply(window.FORK_LUCKY_THEME);
+        else if (window.FORK_HUB && window.FORK_HUB.ensureLuckyTheme) window.FORK_HUB.ensureLuckyTheme().then(apply);
+        statusMsg = next === 'off' ? t('Tema padrão restaurado.') : t('Tema raro {nome} ativado nesta sessão.', { nome: optLabel(LUCKY_MODES, next) });
       } else {
         return false;
       }
@@ -432,6 +453,17 @@
         else if (rowId === 'openDisplay') { openUpstreamPage('display'); return; }
         else if (rowId === 'openSound') { openUpstreamPage('sound'); return; }
         else if (rowId === 'toggleSound') saveUiPatch({ sound: ui.sound === false });
+        else if (rowId === 'toggleReducedMotion') {
+          const next = !ui.reducedMotion;
+          saveUiPatch({ reducedMotion: next });
+          if (window.FORK_HUB && window.FORK_HUB.applyReducedMotion) window.FORK_HUB.applyReducedMotion(next);
+          else if (typeof document !== 'undefined' && document.documentElement) document.documentElement.dataset.reducedMotion = next ? '1' : '0';
+          statusMsg = next ? t('Animações reduzidas ativadas.') : t('Animações completas ativadas.');
+        } else if (rowId === 'toggleLuckyTheme') {
+          const next = ui.luckyThemeEnabled === false;
+          saveUiPatch({ luckyThemeEnabled: next });
+          statusMsg = next ? t('Evento raro no login ligado.') : t('Evento raro no login desligado.');
+        }
         else if (rowId === 'padRumble') saveUiPatch({ rumble: ui.rumble === false });
         else if (rowId === 'padHomeMenu') saveUiPatch({ homeMenu: ui.homeMenu === false });
         else if (rowId === 'padQuitCombo') saveUiPatch({ quitCombo: ui.quitCombo === false });
