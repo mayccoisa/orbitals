@@ -534,7 +534,25 @@
       host.querySelector('[data-open-saves]').addEventListener('click', () => { if (root.FORK_HUB) root.FORK_HUB.openTool('saves'); });
       return;
     }
-    if (!mod) { host.innerHTML = '<p class="fkc-lead">' + t('Esta tela não carregou. Feche e abra o app de novo.') + '</p>'; log('[fork:console] FORK_LAYOUT_PLATFORM_HUB ausente'); return; }
+    if (section === 'profile' && tab === 'activity' && root.FORK_ACTIVITY && typeof root.FORK_ACTIVITY.renderInto === 'function') {
+      if (mod) mod.unmount();
+      host.innerHTML = '<div class="fkc-activity-host"></div>';
+      const box = host.querySelector('.fkc-activity-host');
+      Promise.resolve(root.FORK_ACTIVITY.renderInto(box, ctx)).catch(e => {
+        log('[fork:console] activity renderInto failed:', e && e.message);
+        host.innerHTML = `<div class="fkc-panel"><p class="fkc-lead">${t('Não foi possível carregar as atividades.')}</p><button type="button" class="fkc-btn" data-retry-tab data-fx data-fx-group="content" data-fx-id="retry-tab" data-fx-hints="ok:${t('Tentar novamente')}">${t('Tentar novamente')}</button></div>`;
+        const rb = host.querySelector('[data-retry-tab]');
+        if (rb) rb.addEventListener('click', () => showHosted());
+      });
+      return;
+    }
+    if (!mod) {
+      host.innerHTML = `<div class="fkc-panel"><p class="fkc-lead">${t('Esta tela não carregou.')}</p><button type="button" class="fkc-btn" data-retry-tab data-fx data-fx-group="content" data-fx-id="retry-tab" data-fx-hints="ok:${t('Tentar novamente')}">${t('Tentar novamente')}</button></div>`;
+      const rb = host.querySelector('[data-retry-tab]');
+      if (rb) rb.addEventListener('click', () => showHosted());
+      log('[fork:console] FORK_LAYOUT_PLATFORM_HUB ausente');
+      return;
+    }
     const target = section === 'profile' ? PROFILE_TABS.find(t => t.id === tab).mod : SECTIONS.find(s => s.id === section).mod;
     mod.mount(host, ctx);
     mod.setMod(target);
