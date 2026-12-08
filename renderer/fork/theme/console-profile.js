@@ -477,10 +477,13 @@
     const displayName = resolveDisplayName(cfg, ra);
     const avatarSrc = resolveAvatar(cfg, ra);
     const profileStyle = resolveProfileStyle(cfg, data.accounts);
-    const favPlat = rich && Array.isArray(rich.platforms) && rich.platforms[0] ? rich.platforms[0] : null;
+    const plats = rich && Array.isArray(rich.platforms) ? rich.platforms : [];
+    const favPlat = plats.find(p => p && String(p.systemId || '').toLowerCase() !== 'cloud') || plats[0] || null;
     const favPlatShelf = favPlat ? ((ctx.getShelves && ctx.getShelves()) || []).find(sh => sh && sh.id === favPlat.systemId) : null;
-    const favPlatName = (favPlatShelf && (favPlatShelf.name || favPlatShelf.title)) || (favPlat ? String(favPlat.systemId || '').toUpperCase() : t('Sem registro'));
-    const favPlatLogo = favPlat ? platLogoOf(favPlatShelf || favPlat.systemId) : '';
+    const rawPlatId = favPlat ? String(favPlat.systemId || '').trim() : '';
+    const favPlatName = (favPlatShelf && (favPlatShelf.name || favPlatShelf.title))
+      || (rawPlatId.toLowerCase() === 'cloud' ? t('Nuvem') : (rawPlatId ? rawPlatId.toUpperCase() : t('Sem registro')));
+    const favPlatLogo = favPlat && rawPlatId.toLowerCase() !== 'cloud' ? platLogoOf(favPlatShelf || favPlat.systemId) : '';
     const favGameRaw = rich && Array.isArray(rich.topGamesAll) && rich.topGamesAll[0] ? rich.topGamesAll[0] : null;
     const favGameRef = favGameRaw ? findEntry(favGameRaw.id, favGameRaw.title) : null;
     const favGameName = (favGameRef && favGameRef.game && favGameRef.game.title) || (favGameRaw && favGameRaw.title) || t('Sem registro');
@@ -559,17 +562,13 @@
           </div>
         </div>`
       : '';
-    const showcaseLead = profileStyle === 'showcase' && leadGame
-      ? `<div class="fkp-showcase-lead"><span class="fkp-sl-kicker">${esc(t('Em destaque agora'))}</span><span class="fkp-sl-title">${esc(leadGame.title)}</span></div>`
-      : '';
     st.host.innerHTML = `<div class="fkp" data-profile-style="${esc(profileStyle)}">
       <section class="fkp-hero"${heroBg ? ` style="--fkp-hero-img:${esc(cssUrl(heroBg))}"` : ''}>
         <div class="fkp-hero-bg" aria-hidden="true"></div>
         <div class="fkp-identity">
-          <button type="button" class="fkp-avatar-ring fkp-avatar-btn" data-p-avatar data-fx data-fx-group="content" data-fx-id="p-avatar" data-fx-hints="ok:${t('Trocar avatar')};back:${t('Barra')}" aria-label="${esc(t('Trocar imagem do perfil'))}">
+          <div class="fkp-avatar-ring" aria-hidden="true">
             ${avatarSrc ? `<img src="${esc(avatarSrc)}" alt="" onerror="this.remove()">` : `<span class="fkp-avatar-ico">${ico('user')}</span>`}
-            <span class="fkp-avatar-edit" aria-hidden="true">${ico('camera')}</span>
-          </button>
+          </div>
           <div class="fkp-id-copy">
             <div class="fkp-badges">
               <span class="fkp-badge fkp-badge-lvl">${esc(t('Nível {n} · {titulo}', { n: rank.level, titulo: rank.title }))}</span>
@@ -577,13 +576,11 @@
             </div>
             <div class="fkp-name-wrap">
               <h1 class="fkp-name">${esc(displayName)}</h1>
-              <button type="button" class="fkp-edit-name-btn" data-p-name data-fx data-fx-group="content" data-fx-id="p-name" data-fx-hints="ok:${t('Editar nome de usuário')};back:${t('Barra')}" aria-label="${esc(t('Editar nome de usuário'))}">${esc(t('Editar nome'))}</button>
-              <button type="button" class="fkp-edit-name-btn" data-p-avatar-btn data-fx data-fx-group="content" data-fx-id="p-avatar-btn" data-fx-hints="ok:${t('Trocar avatar')};back:${t('Barra')}" aria-label="${esc(t('Trocar avatar'))}">${esc(t('Trocar avatar'))}</button>
+              <button type="button" class="fkp-edit-name-btn" data-p-edit-profile data-fx data-fx-group="content" data-fx-id="p-edit-profile" data-fx-hints="ok:${t('Editar perfil nas Configurações')};back:${t('Barra')}" aria-label="${esc(t('Editar perfil'))}">${esc(t('Editar perfil'))}</button>
               <button type="button" class="fkp-edit-name-btn fkp-style-btn" data-p-style data-fx data-fx-group="content" data-fx-id="p-style" data-fx-hints="ok:${t('Alternar modelo de perfil')};back:${t('Barra')}" aria-label="${esc(t('Modelo de perfil: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}">${esc(t('Modelo: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}</button>
             </div>
             <p class="fkp-sub">${ra && ra.points ? `${esc(t('{n} pts no RetroAchievements', { n: Number(ra.points).toLocaleString(LC()) }))} · ` : ''}${ico('game')}${idx.totalGames.toLocaleString(LC())} · ${ico('spines')}${esc(t({ one: '{n} plataforma', other: '{n} plataformas' }, { n: idx.totalPlatforms }))}</p>
           </div>
-          ${showcaseLead}
         </div>
         ${collectorRibbon}
         <div class="fkp-kpis">
@@ -661,12 +658,16 @@
       </section>
     </div>`;
 
-    const avBtn = st.host.querySelector('[data-p-avatar]');
-    if (avBtn) avBtn.addEventListener('click', () => openAvatarPicker(false));
-    const avActionBtn = st.host.querySelector('[data-p-avatar-btn]');
-    if (avActionBtn) avActionBtn.addEventListener('click', () => openAvatarPicker(false));
-    const nameBtn = st.host.querySelector('[data-p-name]');
-    if (nameBtn) nameBtn.addEventListener('click', () => openNameEditor());
+    const editProfileBtn = st.host.querySelector('[data-p-edit-profile]');
+    if (editProfileBtn) editProfileBtn.addEventListener('click', () => {
+      if (root.FORK_HUB && typeof root.FORK_HUB.openSettings === 'function') {
+        root.FORK_HUB.openSettings({ cat: 'cloud' });
+      } else if (root.FORK_ACCOUNTS && typeof root.FORK_ACCOUNTS.openPicker === 'function') {
+        root.FORK_ACCOUNTS.openPicker();
+      } else {
+        openNameEditor();
+      }
+    });
     const styleBtn = st.host.querySelector('[data-p-style]');
     if (styleBtn) styleBtn.addEventListener('click', async () => {
       const next = PROFILE_STYLES[(PROFILE_STYLES.indexOf(profileStyle) + 1) % PROFILE_STYLES.length];

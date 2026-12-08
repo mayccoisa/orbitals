@@ -433,4 +433,9 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Últimos jogados": "Recently played",
   "Jogos na plataforma": "Games on platform",
   "Mais jogado": "Most played",
+  "Nuvem": "Cloud",
+  "Editar perfil nas Configurações": "Edit profile in Settings",
+  "Editar perfil": "Edit profile",
+  "Não foi possível carregar as atividades.": "Couldn't load activity.",
+  "Esta tela não carregou.": "This screen didn't load.",
 });

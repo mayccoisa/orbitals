@@ -44,7 +44,7 @@ test('D2: Console Profile separates Name Editor (OSK) and Avatar Gallery (large 
   assert.ok(src.includes('function openNameEditor()'), 'must have dedicated openNameEditor');
   assert.ok(src.includes('fkp-osk') && src.includes('data-nkey='), 'name editor must include virtual keyboard keys');
   assert.ok(src.includes('fkp-av-stage') && src.includes('data-av-prev-img'), 'avatar gallery must have large preview stage');
-  assert.ok(src.includes('data-p-avatar-btn'), 'profile hero must include visible Trocar avatar button');
+  assert.ok(src.includes('data-p-edit-profile'), 'profile hero must include visible Editar perfil button');
 });
 
 test('D4: Onboarding centers .fko-inner and aligns .fko-foot horizontally', () => {
