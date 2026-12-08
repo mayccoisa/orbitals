@@ -357,7 +357,7 @@ $mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $
 $tbHid = __TBHIDE__; $coverOn = $false; $winPlay = 0; $winPlayAt = -1; $winInput = 0; $winInputAt = -1; $liSeen = [XI]::LastInputTick(); $everFs = $false; $goneAt = 0; $goneSent = $false
 if ($tbHid) { [XI]::Taskbar($false) | Out-Null }
 function TbBack() { if ($script:tbHid) { [XI]::Taskbar($true) | Out-Null; $script:tbHid = $false } }
-$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $r3Held = @(0,0,0,0,0,0); $ssHeld = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
+$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $r3Held = @(0,0,0,0,0,0); $ssHeld = @(0,0,0,0,0,0); $panicHeld = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
 $seenAt = @(0,0,0,0,0,0); $bootMask = @(0,0,0,0,0,0); $connWait = @(0,0,0,0,0,0); $hkPrev = $false; $hkBoot = $false
 # HID pads (slots 4-5) are read during a game; on the shelf only while the Home menu is open (the shelf reads them itself
 # otherwise, but the menu's buttons come from here: a DualSense or Switch pad couldn't move or close it). $hidLive / $hidMask:
@@ -577,6 +577,8 @@ while ($true) {
     $b = $b -band (-bnot $bootMask[$i])
     $tapped = $tapped -band (-bnot $bootMask[$i])
     if ($i -ge 4) { $k = $i - 4; if (-not $hidLive[$k]) { $hidLive[$k] = $true; $hidMask[$k] = $b }; $hidMask[$k] = $hidMask[$k] -band $b; $b = $b -band (-bnot $hidMask[$k]); $tapped = $tapped -band (-bnot $hidMask[$k]) }
+    # [FORK] Emergency panic escape: hold LB + RB + View + Menu (0x0330) for 3s — works even if game froze or Guide lost focus (no GameFront required)
+    if (($b -band 0x0330) -eq 0x0330) { if ($panicHeld[$i] -eq 0) { $panicHeld[$i] = $ms } elseif ($panicHeld[$i] -gt 0 -and $ms - $panicHeld[$i] -ge 3000) { ResumeGame; ReleaseClick; Write-Output ("PANIC " + $i); $panicHeld = @(-1,-1,-1,-1,-1,-1) } } else { $panicHeld[$i] = 0 }
     if (($b -band $mask) -eq $mask) { if ($held[$i] -le 0) { $held[$i] = $ms }; if ($ms - $held[$i] -ge $need -and (GameFront)) { ResumeGame; ReleaseClick; Write-Output "QUIT"; exit } } else { $held[$i] = 0 }
     $pb0 = $prev[$i]
     if ($homeOn -and -not $menu -and ($now - $homeCool).TotalMilliseconds -gt 650 -and ($ms - $seenAt[$i]) -ge $connWait[$i]) {
@@ -585,8 +587,8 @@ while ($true) {
       # (every slot waits for its own release after: the same pad in two slots must not open it a second time)
       # [FORK] configurable Guide hold button/combo (default R3 = 0x0080); L3+R3 stays the quit combo
       if ($r3Home -gt 0 -and $r3Mask -gt 0 -and $b -eq $r3Mask) { if ($r3Held[$i] -eq 0) { $r3Held[$i] = $ms } elseif ($r3Held[$i] -gt 0 -and $ms - $r3Held[$i] -ge $r3Home) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $r3Held = @(-1,-1,-1,-1,-1,-1) } } }
-      # [FORK] hold Start+Select (0x0030) for 3s to open Guide (ROG Ally fallback when quit combo is not start+back)
-      if ($mask -ne 0x0030 -and ($b -band 0x0030) -eq 0x0030) { if ($ssHeld[$i] -eq 0) { $ssHeld[$i] = $ms } elseif ($ssHeld[$i] -gt 0 -and $ms - $ssHeld[$i] -ge 3000) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $ssHeld = @(-1,-1,-1,-1,-1,-1) } } }
+      # [FORK] hold Start+Select (0x0030) for 3s to open Guide (ROG Ally fallback when quit combo is not start+back; ignores 0x0330 panic combo)
+      if ($mask -ne 0x0030 -and ($b -band 0x0030) -eq 0x0030 -and ($b -band 0x0330) -ne 0x0330) { if ($ssHeld[$i] -eq 0) { $ssHeld[$i] = $ms } elseif ($ssHeld[$i] -gt 0 -and $ms - $ssHeld[$i] -ge 3000) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $ssHeld = @(-1,-1,-1,-1,-1,-1) } } }
       if ($backHome -and $b -eq 0x0020) { if ($backHeld[$i] -eq 0) { $backHeld[$i] = $ms } elseif ($backHeld[$i] -gt 0 -and $ms - $backHeld[$i] -ge 750) { if (GameFront) { ReleaseClick; Write-Output ("HOME " + $i); $homeCool = $now; $backHeld = @(-1,-1,-1,-1,-1,-1) } } }
     }
     elseif ($backHeld[$i] -gt 0 -or $r3Held[$i] -gt 0 -or $ssHeld[$i] -gt 0) { $backHeld[$i] = 0; $r3Held[$i] = 0; $ssHeld[$i] = 0 } # menu open / just after a Home: a hold only counts from when it can open the menu
@@ -595,7 +597,7 @@ while ($true) {
     if (-not ($b -band 0x0020) -or ($b -ne 0x0020 -and $backHeld[$i] -gt 0)) { $backHeld[$i] = 0 }
     # (R3 with anything else, L3+R3 included, never counts: and after L3+R3 the hold only starts again once R3 is let go)
     if (-not ($b -band 0x0080)) { $r3Held[$i] = 0 } elseif ($b -ne 0x0080) { $r3Held[$i] = -1 }
-    if (($b -band 0x0030) -ne 0x0030) { $ssHeld[$i] = 0 }
+    if (($b -band 0x0030) -ne 0x0030 -or ($b -band 0x0330) -eq 0x0330) { $ssHeld[$i] = 0 }
     $prev[$i] = $b
     $mb = $mb -bor $b; $mt = $mt -bor $tapped; if ($g.bLeftTrigger -gt $mlt) { $mlt = [int]$g.bLeftTrigger }; if ($g.bRightTrigger -gt $mrt) { $mrt = [int]$g.bRightTrigger }
     if ([Math]::Abs([int]$g.sThumbLX) -gt [Math]::Abs($mlx)) { $mlx = [int]$g.sThumbLX }; if ([Math]::Abs([int]$g.sThumbLY) -gt [Math]::Abs($mly)) { $mly = [int]$g.sThumbLY }
@@ -755,6 +757,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       }
       if (line === 'READY') log('padwatch ready:', comboName, 'in', Date.now() - t0, 'ms');
       if (line === 'QUIT') { me.quit = true; log('padwatch: quit combo'); try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } }
+      if (line === 'PANIC' || line.startsWith('PANIC ')) { const slot = parseInt(line.slice(6).trim(), 10); me.quit = true; log('padwatch: panic escape combo (LB+RB+View+Menu 3s)'); if (opts.onPanic) { try { opts.onPanic(Number.isFinite(slot) ? slot : -1); } catch (e) { log('padwatch onPanic', e.message); } } else { try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } } } // [FORK]
       if (line === 'FULLSCREEN') log('padwatch: sent fullscreen key');
       // [FORK] GAMEFS <segundos com controle> <segundos com teclado/mouse> na janela antes da tela cheia (sem número: padwatch antigo, conta como preparo)
       const fsm = /^GAMEFS(?: (\d+))?(?: (\d+))?$/.exec(line);

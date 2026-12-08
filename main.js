@@ -670,7 +670,7 @@ function watchPad(opts) {
   // with the quit combo turned off, use a mask no pad can press so only the other duties remain
   const combo = cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3');
   padwatch.start(combo || 'none', 900, () => { log('Quit combo: closing', launcher.isRunning() ? 'emulator' : 'nothing'); if (launcher.isRunning()) coverForQuit(); closeGame(); },
-    { ...opts, home, nin: true, r3Home: guideR3HoldMs(true), r3Mask: guideR3Mask(), /* [FORK] */ taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? gameOnScreen : undefined,
+    { ...opts, home, nin: true, r3Home: guideR3HoldMs(true), r3Mask: guideR3Mask(), /* [FORK] */ onPanic: slot => forceEscapeFrozenGame(slot), taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? gameOnScreen : undefined,
       keepUp: () => launcher.isRunning() && !quitCover }); // (beta.10: a helper that dies mid-game is started again, not during a Quit)
 }
 // (beta.12, Linux) a Flatpak emulator that closed at once on a game outside your home folder (an SD card, a USB drive):
@@ -889,7 +889,10 @@ try { if (fs.existsSync(tbMark())) { fs.unlinkSync(tbMark()); padwatch.taskbar(t
 customThemes.init({ root: path.join(paths.appRoot(), 'Custom themes'), cache: path.join(app.getPath('userData'), 'custom-theme-cache'), nativeImage, systems: CONSOLES.map(c => c.id).concat('home', 'media'), log });
 homemenu.init({ padwatch, log, getWin: () => (alive() ? win : null), getUi: () => cfg.ui, shouldAutoPause: () => fork.guideConfig().autoPauseOnGuide !== false, /* [FORK] */ getSound: () => ({ enabled: cfg.ui.sound !== false, theme: cfg.ui.soundTheme || 'aero', volume: cfg.ui.volume == null ? .7 : cfg.ui.volume, boot: cfg.ui.bootSound || 'chime' }),
   // quit the game; with a power action, run it once the emulator has really exited (onExit)
-  onQuit: then => { log('Home menu: quit'); pendingPower = then ? { kind: then, at: Date.now() } : null; coverForQuit(); closeGame(); },
+  onQuit: then => {
+    if (then === 'forceQuit') { forceEscapeFrozenGame(-1); return; } // [FORK]
+    log('Home menu: quit'); pendingPower = then ? { kind: then, at: Date.now() } : null; coverForQuit(); closeGame();
+  },
   onPower: kind => powerAction(kind),
   onShelf: action => {
     // power actions: hand the shelf back first, so after waking (or a cancelled shutdown) it takes input again
@@ -925,6 +928,30 @@ launcher.setEventHook((what, pid) => { seamless.mark(what); if (what === 'proces
 let pendingPower = null, lastPadOpts = null, runKind = null;
 // Media apps close at once (and some only hide to the tray): force them sooner than emulators, which may be saving
 function closeGame() { return launcher.closeRunning(runKind === 'app' ? 2500 : 8000, pid => log('Quit: had to force-close', pid)); }
+// [FORK] Rota de escape de emergência (LB + RB + View + Menu por 3s ou "Forçar encerramento" no Guia):
+// mata imediatamente o jogo travado (graceMs = 0), encerra qualquer Guia preso e devolve foco ao Orbitals.
+function forceEscapeFrozenGame(slot) {
+  log('Emergency panic escape triggered (slot ' + slot + ')');
+  try { padwatch.rumblePad(slot == null ? -1 : slot, 450); } catch (e) { log('panic rumble failed:', e.message); }
+  try { homemenu.end(); } catch (e) { log('panic homemenu.end failed:', e.message); }
+  if (launcher.isRunning()) {
+    coverForQuit();
+    try { launcher.closeRunning(0, pid => log('Panic escape: force-killed pid', pid)); } catch (e) { log('panic closeRunning failed:', e.message); }
+  }
+  if (alive()) {
+    try {
+      if (win.isMinimized()) win.restore();
+      stepIn();
+      win.setOpacity(1);
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.show();
+      win.moveTop();
+      win.focus();
+      setTimeout(() => { try { if (alive()) win.setAlwaysOnTop(false); } catch (e) { log('panic reset alwaysOnTop failed:', e.message); } }, 450);
+      fork.onWindowShown(win);
+    } catch (e) { log('panic restore window failed:', e.message); }
+  }
+}
 // Interface size for TVs across the room (Settings → Display): the whole page is zoomed, layout scales with it
 // The page is laid out for a 1080-tall screen. On a taller one (1440p, or a 4K TV at 100 % Windows scaling) everything
 // is scaled up with it, so the shelf looks the same on any TV: 1080 → 1×, 1440 → 1.33×, 2160 → 2× (never below 1×).
