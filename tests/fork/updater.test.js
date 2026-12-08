@@ -34,7 +34,7 @@ test('updater: semver comparison, changelog extraction, and release notes parser
   assert.ok(extractChangelogSection(currentPackage.version).includes(`## ${currentPackage.productName} v${currentPackage.version}`));
 });
 
-test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data, and swaps files atomically', async () => {
+test('updater: checks mayccoisa/orbitals release, verifies SHA-256, backs up data, and swaps files atomically', async () => {
   const tmp = mkTemp();
   const appRoot = path.join(tmp, 'app');
   const dataDir = path.join(appRoot, 'data');
@@ -67,7 +67,7 @@ test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data
 
   const server = http.createServer((req, res) => {
     const base = `http://127.0.0.1:${server.address().port}`;
-    if (req.url.startsWith('/repos/mayccoisa/meu-hub/releases')) {
+    if (req.url.startsWith('/repos/mayccoisa/orbitals/releases')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify([
         {
@@ -76,7 +76,7 @@ test('updater: checks mayccoisa/meu-hub release, verifies SHA-256, backs up data
           draft: false,
           prerelease: false,
           published_at: '2026-11-21T15:00:00Z',
-          html_url: 'https://github.com/mayccoisa/meu-hub/releases/tag/v1.1.0',
+          html_url: 'https://github.com/mayccoisa/orbitals/releases/tag/v1.1.0',
           body: '### Novidades\n- Novo painel de atualização automática\n- Melhorias de velocidade\n',
           assets: [
             {

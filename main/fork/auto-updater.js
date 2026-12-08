@@ -1,6 +1,6 @@
 'use strict';
 // [FORK] Meu Hub Release Checker & Transparent Self-Updater (main/fork/auto-updater.js)
-// Checks GitHub Releases (mayccoisa/meu-hub, supporting both Private and Public repo modes),
+// Checks GitHub Releases (mayccoisa/orbitals, supporting both Private and Public repo modes),
 // extracts structured PT-BR release notes ("O que há de novo"), downloads & verifies SHA-256,
 // creates a mandatory safety backup of user data/files, and runs a detached atomic PowerShell
 // helper that swaps files after exit (with full rollback on failure) and relaunches Meu Hub.
@@ -23,7 +23,7 @@ const { Transform, Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const fsx = require('./util/fsx');
 
-const DEFAULT_REPO = 'mayccoisa/meu-hub';
+const DEFAULT_REPO = 'mayccoisa/orbitals';
 const MAX_DOWNLOAD_BYTES = 750 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 1600 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 6000;

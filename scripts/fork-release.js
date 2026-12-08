@@ -1,6 +1,6 @@
 'use strict';
 // [FORK] Meu Hub Release Builder & Publisher (scripts/fork-release.js)
-// Builds official Meu Hub release artifacts exclusively for mayccoisa/meu-hub:
+// Builds official Orbitals release artifacts exclusively for mayccoisa/orbitals:
 //   - MeuHub-<version>-source.zip   (fast self-update bundle for folder / dev-full.bat installs)
 //   - MeuHub-<version>-windows.zip  (standalone portable MeuHub.exe bundle when built with --exe)
 //   - OrbitalsGame-<version>-windows-pasta.zip  (the folder build, dist/win-unpacked, for the installed app)
@@ -21,7 +21,7 @@ const { execFileSync, spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'dist', 'release');
-const REPO = 'mayccoisa/meu-hub';
+const REPO = 'mayccoisa/orbitals';
 
 const SOURCE_ALLOW_FILES = [
   'main.js',
@@ -656,7 +656,7 @@ function publishRelease({ targetVersion = '', buildExe = false, relaunch = true,
   const packed = packRelease({ buildExe });
   const gh = findGhBin();
 
-  // Check if release already exists on mayccoisa/meu-hub -> upload --clobber, else create
+  // Check if release already exists on mayccoisa/orbitals -> upload --clobber, else create
   let exists = false;
   try {
     execFileSync(gh, ['release', 'view', tag, '--repo', REPO], { cwd: ROOT, stdio: 'ignore' });
