@@ -14,7 +14,7 @@ test('console-plat-showcase: flattenPlatforms preserva apenas as plataformas exi
   assert.deepEqual(flat.map(p => p.id), ['steam', 'ps2', 'local', 'all']);
 });
 
-test('console-plat-showcase: platformSummary calcula total, horas, última sessão e últimos jogos', () => {
+test('console-plat-showcase: platformSummary calcula total, horas, mais jogado e últimos jogos', () => {
   const now = Date.UTC(2026, 11, 6, 18, 0, 0);
   const twoDaysAgo = now - 2 * 86400000;
   const fiveDaysAgo = now - 5 * 86400000;
@@ -29,17 +29,18 @@ test('console-plat-showcase: platformSummary calcula total, horas, última sess�
     ]
   };
   const stats = {
-    g1: { totalSec: 7200, lastMs: fiveDaysAgo },
+    g1: { totalSec: 36000, lastMs: fiveDaysAgo },
     g2: { totalSec: 18000, lastMs: twoDaysAgo }
   };
   const sum = showcase.platformSummary(plat, stats, sec => sec ? `${Math.round(sec / 3600)} h` : '', now);
   assert.equal(sum.totalGames, 3);
   assert.equal(sum.installedCount, 2);
   assert.equal(sum.playedCount, 2);
-  assert.equal(sum.totalSec, 25200);
-  assert.equal(sum.totalHoursLabel, '7 h');
+  assert.equal(sum.totalSec, 54000);
+  assert.equal(sum.totalHoursLabel, '15 h');
   assert.equal(sum.lastGame.id, 'g2');
-  assert.equal(sum.lastWhen, 'Há 2 dias');
+  assert.equal(sum.mostPlayedGame.id, 'g1');
+  assert.equal(sum.mostPlayedLabel, 'Shadow of the Colossus (10 h)');
   assert.deepEqual(sum.recentGames.map(g => g.id), ['g2', 'g1', 'g3']);
 });
 
@@ -52,7 +53,7 @@ test('console-plat-showcase: backdropUrlOf prioriza hero do último jogo jogado'
   assert.equal(showcase.backdropUrlOf({ id: 'ps2' }, [], null, { cardArt: 'bsfile://ps2.jpg' }), 'bsfile://ps2.jpg');
 });
 
-test('console-plat-showcase: renderHtml gera faixa de plataformas, métricas e últimos jogos navegáveis', () => {
+test('console-plat-showcase: renderHtml gera fita esquerda->direita, métricas com ícones, Mais jogado e mini-capas sem ação paralela', () => {
   const groups = [
     {
       id: 'emu',
@@ -83,14 +84,18 @@ test('console-plat-showcase: renderHtml gera faixa de plataformas, métricas e �
     platCardVisual: p => `<span>${p.name}</span>`,
     spineCount: p => ({ c: { installed: p.games.length }, txt: `${p.games.length} jogos` }),
     platLogoOf: () => '',
-    ico: () => ''
+    ico: name => `<svg data-ico="${name}"></svg>`
   });
   assert.match(html, /class="fkps"/);
   assert.match(html, /data-plat="ps2"/);
   assert.match(html, /fkps-open-bar[^>]*>Abrir</);
-  assert.match(html, /Total de jogos/);
-  assert.match(html, /Horas na plataforma/);
-  assert.match(html, /Última sessão/);
-  assert.match(html, /data-ps-gi="0"/);
-  assert.match(html, /Resident Evil 4/);
+  assert.match(html, /data-ico="game"/);
+  assert.match(html, /data-ico="clock"/);
+  assert.match(html, /data-ico="trophy"/);
+  assert.match(html, /Mais jogado/);
+  assert.match(html, /Resident Evil 4 \(10 h\)/);
+  assert.match(html, /Últimos jogados/);
+  assert.match(html, /class="fkps-mini-cover"/);
+  assert.doesNotMatch(html, /data-ps-gi=/);
+  assert.doesNotMatch(html, /data-plat-open=/);
 });

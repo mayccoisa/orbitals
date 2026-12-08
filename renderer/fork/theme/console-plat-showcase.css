@@ -1,22 +1,30 @@
 /* [FORK] Tema Console: visualização alternativa "Vitrine" para a aba Plataformas.
-   Segue os tokens de console.css (--fkc-*), pesos 400/500/600, foco .fx-focus. */
+   Tela única sem rolagem: fita horizontal esquerda->direita com o cartão focado maior + barra Abrir,
+   informações de acesso à esquerda (com ícones padrão do Orbitals) e mini-capas de "Últimos jogados" à direita. */
 
 .fkl.fkl-is-showcase {
   position: relative;
-  min-height: calc(100% - 8px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .fkl.fkl-is-showcase > .fkl-tabs {
   position: relative;
   z-index: 3;
+  flex: none;
 }
 
 .fkps {
   position: relative;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(22 * var(--fkc-u));
-  padding-bottom: calc(24 * var(--fkc-u));
+  justify-content: space-between;
+  gap: calc(18 * var(--fkc-u));
+  padding: calc(18 * var(--fkc-u)) 0 calc(12 * var(--fkc-u));
 }
 
 .fkps-bg {
@@ -36,33 +44,38 @@
   object-fit: cover;
   opacity: 0.34;
   transform: scale(1.04);
-  filter: saturate(1.08);
+  filter: saturate(1.06);
 }
 
 .fkps-bg-scrim {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(13, 14, 17, 0.86) 0%, rgba(13, 14, 17, 0.42) 34%, rgba(13, 14, 17, 0.88) 72%, rgba(13, 14, 17, 0.97) 100%),
-    radial-gradient(ellipse at 50% 24%, transparent 18%, rgba(13, 14, 17, 0.65) 100%);
+    linear-gradient(180deg, rgba(13, 14, 17, 0.88) 0%, rgba(13, 14, 17, 0.44) 36%, rgba(13, 14, 17, 0.88) 76%, rgba(13, 14, 17, 0.98) 100%),
+    radial-gradient(ellipse at 55% 32%, transparent 18%, rgba(13, 14, 17, 0.65) 100%);
 }
 
-/* ---- Faixa horizontal de plataformas ---- */
+/* ---- Fita horizontal de plataformas (esquerda -> direita, alinhada no topo) ---- */
 .fkps-strip-wrap {
   position: relative;
   z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
   margin: 0 calc(-1 * var(--fkc-gutter));
-  padding: calc(10 * var(--fkc-u)) var(--fkc-gutter) calc(14 * var(--fkc-u));
+  padding: 0 var(--fkc-gutter);
   overflow: hidden;
 }
 
 .fkps-strip {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: calc(18 * var(--fkc-u));
   overflow-x: auto;
   overflow-y: visible;
-  padding: calc(12 * var(--fkc-u)) calc(8 * var(--fkc-u)) calc(16 * var(--fkc-u));
+  width: 100%;
+  padding: calc(14 * var(--fkc-u)) calc(8 * var(--fkc-u)) calc(28 * var(--fkc-u));
   scrollbar-width: none;
 }
 .fkps-strip::-webkit-scrollbar { display: none; }
@@ -74,33 +87,37 @@
   background: transparent;
   cursor: pointer;
   flex: none;
-  width: max(156px, calc(214 * var(--fkc-u)));
+  width: max(190px, calc(268 * var(--fkc-u)));
   border-radius: calc(16 * var(--fkc-u));
-  transform-origin: center center;
-  opacity: 0.78;
-  transition: transform 0.2s ease, opacity 0.2s ease;
+  transform-origin: top center;
+  opacity: 0.74;
+  transition: transform 0.2s ease, opacity 0.2s ease, width 0.2s ease;
+}
+
+.fkps-card:hover {
+  opacity: 0.94;
 }
 
 .fkps-card.is-active,
 .fkps-card.fx-focus {
   opacity: 1;
-  transform: scale(1.08);
+  width: max(236px, calc(338 * var(--fkc-u)));
   z-index: 2;
 }
 
 .fkps-card-cover {
   border-radius: calc(16 * var(--fkc-u));
   border: 2px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.56);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.58);
 }
 
 .fkps-card.is-active .fkps-card-cover {
-  border-color: rgba(243, 239, 232, 0.55);
+  border-color: rgba(243, 239, 232, 0.65);
 }
 
 .fkps-card.fx-focus .fkps-card-cover {
   border-color: var(--fkc-sel-bg);
-  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 24px 52px rgba(0, 0, 0, 0.78);
 }
 
 .fkps-open-bar {
@@ -109,11 +126,11 @@
   right: 0;
   bottom: 0;
   z-index: 3;
-  padding: calc(8 * var(--fkc-u)) calc(12 * var(--fkc-u));
-  background: rgba(13, 14, 17, 0.84);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  padding: calc(10 * var(--fkc-u)) calc(14 * var(--fkc-u));
+  background: rgba(13, 14, 17, 0.86);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--fkc-ink);
-  font-size: var(--fkc-caption);
+  font-size: var(--fkc-body);
   font-weight: 500;
   text-align: center;
   letter-spacing: 0.02em;
@@ -128,29 +145,29 @@
   transform: translateY(0);
 }
 
-/* ---- Painel inferior: identidade, métricas e últimos jogos ---- */
+/* ---- Faixa inferior equilibrada: informações à esquerda | mini-capas à direita (somente leitura) ---- */
 .fkps-panel {
   position: relative;
   z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: calc(20 * var(--fkc-u));
+  flex: none;
+  pointer-events: none;
 }
 
-.fkps-info {
+.fkps-bar {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: calc(24 * var(--fkc-u));
-  flex-wrap: wrap;
+  gap: calc(32 * var(--fkc-u));
+  padding-top: calc(16 * var(--fkc-u));
+  border-top: 1px solid rgba(243, 239, 232, 0.09);
 }
 
-.fkps-identity {
-  display: flex;
-  align-items: center;
-  gap: calc(18 * var(--fkc-u));
-  flex-wrap: wrap;
+.fkps-info-left {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--fkc-u));
 }
 
 .fkps-title {
@@ -162,188 +179,107 @@
   line-height: 1.1;
 }
 
-.fkps-open-btn {
-  min-height: 40px;
-  padding: calc(8 * var(--fkc-u)) calc(18 * var(--fkc-u));
-}
-
-.fkps-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(160px, auto)) minmax(220px, 1fr);
-  gap: calc(12 * var(--fkc-u));
-  flex: 1;
-  min-width: min(100%, 540px);
-  max-width: calc(860 * var(--fkc-u));
-}
-
-.fkps-stat {
+.fkps-metrics {
   display: flex;
-  flex-direction: column;
-  gap: calc(4 * var(--fkc-u));
-  padding: calc(12 * var(--fkc-u)) calc(16 * var(--fkc-u));
-  border-radius: calc(14 * var(--fkc-u));
-  background: rgba(20, 22, 27, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  min-width: 0;
-}
-
-.fkps-stat-k {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(6 * var(--fkc-u));
-  font-size: var(--fkc-caption);
-  font-weight: 500;
-  color: var(--fkc-ink-2);
-}
-
-.fkps-stat-k svg {
-  width: 14px;
-  height: 14px;
-  opacity: 0.82;
-}
-
-.fkps-stat-v {
-  font-size: var(--fkc-label);
-  font-weight: 600;
-  color: var(--fkc-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.fkps-stat-s {
-  font-size: var(--fkc-caption);
-  color: var(--fkc-ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ---- Últimos jogos da plataforma ---- */
-.fkps-recent {
-  display: flex;
-  flex-direction: column;
-  gap: calc(12 * var(--fkc-u));
-}
-
-.fkps-recent-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
   flex-wrap: wrap;
-}
-
-.fkps-recent-title {
-  margin: 0;
-  font-size: var(--fkc-label);
-  font-weight: 500;
-  color: var(--fkc-ink);
-}
-
-.fkps-recent-hint {
-  font-size: var(--fkc-caption);
-  color: var(--fkc-ink-2);
-}
-
-.fkps-recent-row {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: calc(14 * var(--fkc-u));
-}
-
-@media (max-width: 1440px) {
-  .fkps-recent-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
-
-@media (max-width: 1080px) {
-  .fkps-recent-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
-.fkps-game {
-  appearance: none;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
-  text-align: start;
-  color: var(--fkc-ink);
-  font: inherit;
-  display: flex;
-  flex-direction: column;
-  gap: calc(7 * var(--fkc-u));
-  border-radius: calc(12 * var(--fkc-u));
-  min-width: 0;
-  transition: transform 0.16s ease;
-}
-
-.fkps-game.fx-focus {
-  transform: translateY(-3px);
-}
-
-.fkps-game-cover {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  border-radius: calc(12 * var(--fkc-u));
-  overflow: hidden;
-  background: var(--fkc-surface);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-}
-
-.fkps-game.fx-focus .fkps-game-cover {
-  border-color: var(--fkc-sel-bg);
-  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.68);
-}
-
-.fkps-game-title {
-  font-size: var(--fkc-caption);
-  font-weight: 500;
-  color: var(--fkc-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.fkps-game-sub {
-  font-size: calc(12 * var(--fkc-u));
-  color: var(--fkc-ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.fkps-empty-box {
-  display: flex;
   align-items: center;
-  gap: calc(16 * var(--fkc-u));
-  flex-wrap: wrap;
-  padding: calc(16 * var(--fkc-u)) calc(18 * var(--fkc-u));
-  border-radius: calc(14 * var(--fkc-u));
-  background: rgba(20, 22, 27, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.fkps-empty-txt {
-  margin: 0;
+  gap: calc(8 * var(--fkc-u)) calc(22 * var(--fkc-u));
   font-size: var(--fkc-body);
   color: var(--fkc-ink-2);
 }
 
-/* Botão de alternar visualização na barra de abas da Biblioteca */
-.fkl-view-btn {
-  margin-left: auto;
-  min-height: 36px;
-  padding: calc(6 * var(--fkc-u)) calc(14 * var(--fkc-u));
-  font-size: var(--fkc-caption);
+.fkps-metric {
   display: inline-flex;
   align-items: center;
   gap: calc(7 * var(--fkc-u));
+  min-width: 0;
 }
 
-body.perf-low .fkps-bg-img { filter: none; opacity: 0.24; }
+.fkps-metric svg {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+  color: var(--fkc-ink-2);
+}
+
+.fkps-metric b {
+  font-weight: 500;
+  color: var(--fkc-ink);
+}
+
+.fkps-metric-top b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fkps-metric-lbl {
+  color: var(--fkc-ink-2);
+}
+
+/* ---- Mini-capas de "Últimos jogados" à direita (reduzidas, apenas prévia visual) ---- */
+.fkps-recent-right {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(8 * var(--fkc-u));
+}
+
+.fkps-recent-lbl {
+  font-size: var(--fkc-caption);
+  font-weight: 500;
+  color: var(--fkc-ink-2);
+}
+
+.fkps-mini-row {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(10 * var(--fkc-u));
+}
+
+.fkps-mini-cover {
+  position: relative;
+  width: max(54px, calc(74 * var(--fkc-u)));
+  aspect-ratio: 3 / 4;
+  border-radius: calc(8 * var(--fkc-u));
+  overflow: hidden;
+  background: var(--fkc-surface);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
+  flex: none;
+}
+
+.fkps-mini-cover .fkl-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.fkps-mini-more {
+  font-size: var(--fkc-caption);
+  font-weight: 500;
+  color: var(--fkc-ink-2);
+  padding-bottom: calc(4 * var(--fkc-u));
+}
+
+@media (max-width: 900px) {
+  .fkps-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .fkps-recent-right {
+    align-items: flex-start;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .fkps-bg, .fkps-card, .fkps-open-bar, .fkps-game { transition: none; }
+  .fkps-card,
+  .fkps-open-bar,
+  .fkps-bg {
+    transition: none;
+  }
 }

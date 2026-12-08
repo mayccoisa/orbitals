@@ -1,16 +1,17 @@
 'use strict';
 // [FORK] Tema Console: visualização alternativa "Vitrine" para a aba Plataformas.
-// Carregada sob demanda quando o usuário alterna de Grade para Vitrine (atalho X ou botão no topo).
-// Usa exclusivamente as plataformas já existentes na Biblioteca e nunca inicia jogo direto (regra D11).
+// Tela única sem rolagem: fita horizontal esquerda->direita com o cartão focado maior + barra Abrir,
+// informações de acesso com ícones padrão do Orbitals à esquerda (jogos, horas, mais jogado) e
+// mini-capas de "Últimos jogados" à direita apenas como prévia visual (única ação: A Abrir).
 (function (root) {
-  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m)); // [FORK] idioma: util/i18n.js (sem ele, pt com parâmetros)
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m));
   const esc = s => (root.FORK_ESC
     ? root.FORK_ESC(s)
     : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const collator = typeof Intl !== 'undefined' ? new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }) : null;
   const byName = (a, b) => (collator ? collator.compare(String(a || ''), String(b || '')) : String(a || '').localeCompare(String(b || '')));
 
-  // Mesma ordenação da Grade: plataformas com jogos -> vazias (ex. Jogos Locais sem pastas) -> Todos os jogos.
+  // Mesma ordenação da Grade: plataformas com jogos -> vazias -> Todos os jogos.
   function flattenPlatforms(groups) {
     const flat = [];
     let allItem = null;
@@ -58,6 +59,8 @@
     let installedCount = 0;
     let lastGame = null;
     let lastMs = 0;
+    let mostPlayedGame = null;
+    let mostPlayedSec = 0;
 
     for (const g of games) {
       if (g.installed !== false) installedCount++;
@@ -69,6 +72,10 @@
       if (lm > lastMs) {
         lastMs = lm;
         lastGame = g;
+      }
+      if (sec > mostPlayedSec) {
+        mostPlayedSec = sec;
+        mostPlayedGame = g;
       }
     }
 
@@ -82,7 +89,7 @@
       const tb = Number(sb.totalSec) || 0;
       if (tb !== ta) return tb - ta;
       return byName(a.title, b.title);
-    }).slice(0, 8);
+    }).slice(0, 5);
 
     const fmt = typeof fmtHours === 'function' ? fmtHours : (sec => {
       const s = Math.max(0, Math.round(Number(sec) || 0));
@@ -95,6 +102,10 @@
     const totalHoursLabel = fmt(totalSec) || '0 h';
     const lastWhen = formatRelativeSession(lastMs, nowMs);
     const lastSessionLabel = lastGame ? `${lastWhen} · ${lastGame.title}` : t('Nenhuma sessão ainda');
+    const mostPlayedHours = mostPlayedSec ? fmt(mostPlayedSec) : '';
+    const mostPlayedLabel = mostPlayedGame
+      ? (mostPlayedHours ? `${mostPlayedGame.title} (${mostPlayedHours})` : mostPlayedGame.title)
+      : '';
 
     return {
       totalGames: games.length,
@@ -106,6 +117,9 @@
       lastMs,
       lastWhen,
       lastSessionLabel,
+      mostPlayedGame,
+      mostPlayedSec,
+      mostPlayedLabel,
       hasRecentPlayed: lastMs > 0,
       recentGames
     };
@@ -130,80 +144,38 @@
   }
 
   function renderPanelInner(p, opts) {
-    const { stats, sec30, metaOf, nameOf, fmtHours, coverOf, ico, platLogoOf, y3d } = opts;
+    const { stats, metaOf, nameOf, fmtHours, coverOf, ico } = opts;
     const sum = platformSummary(p, stats, fmtHours);
-    const s30 = (sec30 && sec30[p.id]) || 0;
-    const s30Label = s30 ? fmtHours(s30) : '';
     const m = metaOf ? metaOf(p) : {};
     const title = nameOf ? nameOf(p) : (p.name || p.id);
-    const isLocalEmpty = p.id === 'local' && sum.totalGames === 0;
+    const extraCount = Math.max(0, sum.totalGames - sum.recentGames.length);
+    const recentLabel = sum.hasRecentPlayed ? t('Últimos jogados') : t('Jogos na plataforma');
 
-    const gamesSub = sum.installedCount !== sum.totalGames
-      ? t('{a} instalados de {b}', { a: sum.installedCount, b: sum.totalGames })
-      : (sum.playedCount ? t({ one: '1 jogado', other: '{n} jogados' }, { n: sum.playedCount }) : t('Nenhum jogado ainda'));
-
-    const hoursSub = s30Label ? t('{s} nos últimos 30 dias', { s: s30Label }) : (sum.totalSec ? t('Total acumulado') : t('Sem tempo registrado'));
-
-    const recentTitle = sum.hasRecentPlayed ? t('Últimos jogos nesta plataforma') : t('Jogos nesta plataforma');
-    const recentHtml = sum.recentGames.length
-      ? `<div class="fkps-recent-row" role="list" aria-label="${esc(recentTitle)}">${sum.recentGames.map((g, i) => {
-        const cov = coverOf ? coverOf(g) : '';
-        const sh = g._realShelf || p;
-        const logo = (p.id === 'all' || p.isVirtualAll) && platLogoOf ? platLogoOf(sh, g) : '';
-        const gStat = stats && stats[g.id];
-        const gHours = fmtHours(gStat && gStat.totalSec);
-        const gLast = gStat && gStat.lastMs ? formatRelativeSession(gStat.lastMs) : '';
-        const subLine = gLast || gHours || t('Não jogado');
-        const fallbackInner = root.FORK_DEFAULT_COVERS
-          ? root.FORK_DEFAULT_COVERS.html(g.title)
-          : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
-        return `<button type="button" class="fkps-game" role="listitem" data-ps-gi="${i}" data-ps-plat="${esc(p.id)}"
-          data-fx data-fx-group="content" data-fx-id="ps-game-${esc(g.id)}"
-          data-fx-hints="ok:${t('Ver detalhes')};x:${t('Ver em grade')};ltrt:${t('Aba')};back:${t('Ir para a barra')}"
-          aria-label="${esc(g.title)}, ${esc(subLine)}">
-          <span class="fkps-game-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
-          <span class="fkps-game-title">${esc(g.title)}</span>
-          <span class="fkps-game-sub">${esc(subLine)}</span>
-        </button>`;
-      }).join('')}</div>`
-      : isLocalEmpty
-        ? `<div class="fkps-empty-box"><p class="fkps-empty-txt">${t('Escolha as pastas onde ficam seus jogos de PC para o Orbitals encontrar automaticamente.')}</p><button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="ps-local-add" data-fx-hints="ok:${t('Adicionar pasta')};back:${t('Ir para a barra')}">${t('Adicionar pasta')}</button></div>`
-        : `<p class="fkps-empty-txt">${t('Nenhum jogo nesta plataforma ainda.')}</p>`;
+    const coversHtml = sum.recentGames.length
+      ? `<div class="fkps-mini-row" aria-hidden="true">${sum.recentGames.map(g => {
+          const cov = coverOf ? coverOf(g) : '';
+          const fallbackInner = root.FORK_DEFAULT_COVERS
+            ? root.FORK_DEFAULT_COVERS.html(g.title)
+            : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
+          return `<div class="fkps-mini-cover" title="${esc(g.title)}">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</div>`;
+        }).join('')}${extraCount > 0 ? `<span class="fkps-mini-more">+${extraCount}</span>` : ''}</div>`
+      : '';
 
     return {
       sum,
       meta: m,
       html: `
-        <div class="fkps-info">
-          <div class="fkps-identity">
+        <div class="fkps-bar">
+          <div class="fkps-info-left">
             <h1 class="fkps-title">${esc(title)}</h1>
-            <button type="button" class="fkc-btn fkps-open-btn" data-plat-open="${esc(p.id)}" data-fx data-fx-group="content" data-fx-id="ps-open-${esc(p.id)}" data-fx-hints="ok:${t('Abrir plataforma')};x:${t('Ver em grade')};ltrt:${t('Aba')};back:${t('Ir para a barra')}${y3d || ''}">${t('Abrir biblioteca')}</button>
-          </div>
-          <div class="fkps-stats" aria-label="${t('Resumo da plataforma')}">
-            <div class="fkps-stat">
-              <span class="fkps-stat-k">${ico ? ico('game') : ''}${t('Total de jogos')}</span>
-              <span class="fkps-stat-v">${t({ one: '1 jogo', other: '{n} jogos' }, { n: sum.totalGames })}</span>
-              <span class="fkps-stat-s">${esc(gamesSub)}</span>
-            </div>
-            <div class="fkps-stat">
-              <span class="fkps-stat-k">${ico ? ico('clock') : ''}${t('Horas na plataforma')}</span>
-              <span class="fkps-stat-v">${esc(sum.totalHoursLabel)}</span>
-              <span class="fkps-stat-s">${esc(hoursSub)}</span>
-            </div>
-            <div class="fkps-stat fkps-stat-wide">
-              <span class="fkps-stat-k">${ico ? ico('trophy') : ''}${t('Última sessão')}</span>
-              <span class="fkps-stat-v">${esc(sum.lastGame ? sum.lastGame.title : t('Nenhuma sessão'))}</span>
-              <span class="fkps-stat-s">${esc(sum.lastGame ? sum.lastWhen : t('Jogue algo para registrar'))}</span>
+            <div class="fkps-metrics" aria-label="${t('Resumo da plataforma')}">
+              <span class="fkps-metric" title="${t('Total de jogos')}">${ico ? ico('game') : ''}<b>${sum.totalGames}</b></span>
+              <span class="fkps-metric" title="${t('Tempo jogado')}">${ico ? ico('clock') : ''}<b>${esc(sum.totalHoursLabel)}</b></span>
+              ${sum.mostPlayedLabel ? `<span class="fkps-metric fkps-metric-top" title="${t('Mais jogado')}">${ico ? ico('trophy') : ''}<span class="fkps-metric-lbl">${t('Mais jogado')}:</span><b>${esc(sum.mostPlayedLabel)}</b></span>` : ''}
             </div>
           </div>
-        </div>
-        <section class="fkps-recent" aria-label="${esc(recentTitle)}">
-          <div class="fkps-recent-head">
-            <h2 class="fkps-recent-title">${esc(recentTitle)}</h2>
-            ${sum.totalGames > sum.recentGames.length ? `<span class="fkps-recent-hint">${t('Mostrando {a} de {b} · Aperte A na plataforma para ver todos', { a: sum.recentGames.length, b: sum.totalGames })}</span>` : ''}
-          </div>
-          ${recentHtml}
-        </section>`
+          ${coversHtml ? `<div class="fkps-recent-right"><span class="fkps-recent-lbl">${esc(recentLabel)}</span>${coversHtml}</div>` : ''}
+        </div>`
     };
   }
 
@@ -254,32 +226,6 @@
     const flat = flattenPlatforms(opts.groups);
     const byId = new Map(flat.map(p => [p.id, p]));
     let activeId = rootEl.getAttribute('data-fkps-active') || (flat[0] && flat[0].id) || '';
-    let currentRecent = [];
-
-    const updateRecentCache = plat => {
-      const sum = platformSummary(plat, opts.stats, opts.fmtHours);
-      currentRecent = sum.recentGames;
-      return sum;
-    };
-    if (byId.has(activeId)) updateRecentCache(byId.get(activeId));
-
-    const bindPanelActions = () => {
-      const openBtn = rootEl.querySelector('[data-plat-open]');
-      if (openBtn) openBtn.addEventListener('click', () => opts.openPlatform(openBtn.getAttribute('data-plat-open')));
-      rootEl.querySelectorAll('[data-ps-gi]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const idx = Number(btn.getAttribute('data-ps-gi'));
-          const g = currentRecent[idx];
-          const p = byId.get(activeId);
-          if (g && opts.openGameEntry) opts.openGameEntry(g, g._realShelf || p);
-        });
-      });
-      rootEl.querySelectorAll('[data-local-act]').forEach(b => b.addEventListener('click', () => {
-        const act = b.getAttribute('data-local-act');
-        if (root.FORK_LOCAL_LIB && root.FORK_LOCAL_LIB.openModal) root.FORK_LOCAL_LIB.openModal(act, { autoScan: act === 'scan' });
-      }));
-    };
-    bindPanelActions();
 
     const setActive = (id, scrollCard) => {
       if (!id || !byId.has(id)) return;
@@ -298,17 +244,15 @@
       if (!changed) return;
       const p = byId.get(id);
       const panel = renderPanelInner(p, opts);
-      currentRecent = panel.sum.recentGames;
       const panelEl = rootEl.querySelector('.fkps-panel');
       if (panelEl) panelEl.innerHTML = panel.html;
       const bgEl = rootEl.querySelector('.fkps-bg');
       if (bgEl) {
-        const bgUrl = backdropUrlOf(p, currentRecent, opts.realArtOf, panel.meta);
+        const bgUrl = backdropUrlOf(p, panel.sum.recentGames, opts.realArtOf, panel.meta);
         const cardBg = (panel.meta && panel.meta.cardBg) || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
         bgEl.style.background = cardBg;
         bgEl.innerHTML = `${bgUrl ? `<img class="fkps-bg-img" src="${esc(bgUrl)}" alt="" decoding="async" onerror="this.remove()">` : ''}<div class="fkps-bg-scrim"></div>`;
       }
-      bindPanelActions();
     };
 
     rootEl.querySelectorAll('.fkps-card[data-plat]').forEach(btn => {
@@ -325,7 +269,6 @@
       }
     };
 
-    // Centraliza o card inicial no strip sem animação brusca
     const initCard = rootEl.querySelector('.fkps-card.is-active');
     if (initCard && initCard.scrollIntoView) {
       try { initCard.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (_) {}
@@ -335,26 +278,7 @@
       getActiveId: () => activeId,
       setActive,
       syncFocus: onFocusSync,
-      handleAction: (act, engine) => {
-        const f = engine && engine.focused && engine.focused();
-        if (act === 'ok' && f && f.hasAttribute('data-ps-gi')) {
-          f.click();
-          return true;
-        }
-        if (act === 'ok' && f && f.hasAttribute('data-plat-open')) {
-          f.click();
-          return true;
-        }
-        if (act === 'down' && f && f.classList && f.classList.contains('fkps-card')) {
-          const target = rootEl.querySelector('.fkps-game') || rootEl.querySelector('[data-local-act]') || rootEl.querySelector('[data-plat-open]');
-          if (target && engine) { engine.focus(target, 'move'); return true; }
-        }
-        if (act === 'up' && f && (f.classList.contains('fkps-game') || f.hasAttribute('data-plat-open') || f.hasAttribute('data-local-act'))) {
-          const card = rootEl.querySelector(`.fkps-card[data-plat="${CSS.escape(activeId)}"]`) || rootEl.querySelector('.fkps-card');
-          if (card && engine) { engine.focus(card, 'move'); return true; }
-        }
-        return false;
-      }
+      handleAction: () => false
     };
   }
 
