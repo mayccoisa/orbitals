@@ -13,10 +13,14 @@ export const FLUXOS_POLIMENTO = [
       // Aguarda carregamento diferido do módulo de tema raro (0 KB na abertura)
       if (!(await ate(page, `!!window.FORK_LUCKY_THEME`, 5000))) return 'FORK_LUCKY_THEME não carregou após o boot';
 
-      // 1. Ativa Aureum Rift e valida DOM + banner + selo + CSS
+      // 1. Ativa Aureum Rift e valida DOM + banner + selo + CSS + EFEITO COMPUTADO REAL (Trava 1)
       await page.evaluate(`window.FORK_LUCKY_THEME.activate('aureum', { banner: true, sound: false })`);
       if (!(await ate(page, `document.documentElement.dataset.luckyTheme === 'aureum' && !!document.querySelector('link[data-fk-lucky-css]')`, 3000))) {
         return 'Aureum Rift não aplicou data-lucky-theme ou não injetou lucky-theme.css';
+      }
+      if (!(await ate(page, `(() => { const el = document.querySelector('#forkHub.fkc-root'); if (!el) return false; const cs = getComputedStyle(el); return /OrbitalsMontserrat/i.test(cs.fontFamily) && cs.getPropertyValue('--fkc-ink-2').trim().toUpperCase() === '#E5C878'; })()`, 4000))) {
+        const diag = await page.evaluate(`(() => { const el = document.querySelector('#forkHub.fkc-root'); const cs = el ? getComputedStyle(el) : null; return cs ? { font: cs.fontFamily, ink2: cs.getPropertyValue('--fkc-ink-2') } : null; })()`);
+        return `Aureum Rift não aplicou fonte/cores reais no #forkHub.fkc-root: ${JSON.stringify(diag)}`;
       }
       if (!(await ate(page, `!!document.querySelector('.fk-lucky-banner') && !!document.querySelector('.fk-lucky-badge')`, 3000))) {
         return 'Banner VOCÊ DEU SORTE ou selo TEMA OCULTO não apareceu';
@@ -38,10 +42,14 @@ export const FLUXOS_POLIMENTO = [
         return 'Escape não fechou a página do jogo com Aureum Rift ativo';
       }
 
-      // 3. Troca para Matrix Terminal e valida que o CSS/estado atualiza sem erros
+      // 3. Troca para Matrix Terminal e valida que fonte/cor real mudam no DOM (Trava 1)
       await page.evaluate(`window.FORK_LUCKY_THEME.activate('matrix', { banner: true, sound: false })`);
       if (!(await ate(page, `document.documentElement.dataset.luckyTheme === 'matrix'`, 3000))) {
         return 'Matrix Terminal não ativou';
+      }
+      if (!(await ate(page, `(() => { const el = document.querySelector('#forkHub.fkc-root'); if (!el) return false; const cs = getComputedStyle(el); return /OrbitalsMonofonto/i.test(cs.fontFamily) && cs.getPropertyValue('--fkc-ink').trim().toUpperCase() === '#8EF0A5'; })()`, 4000))) {
+        const diag = await page.evaluate(`(() => { const el = document.querySelector('#forkHub.fkc-root'); const cs = el ? getComputedStyle(el) : null; return cs ? { font: cs.fontFamily, ink: cs.getPropertyValue('--fkc-ink') } : null; })()`);
+        return `Matrix Terminal não aplicou fonte/cores reais no #forkHub.fkc-root: ${JSON.stringify(diag)}`;
       }
 
       // 4. Abre Configurações do Console com Matrix ativo e garante que abre e fecha normalmente

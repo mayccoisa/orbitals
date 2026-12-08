@@ -85,3 +85,7 @@ Depois de terminar uma mudança, rode (ou siga manualmente o checklist de):
 9. **Input do controle pertence só à camada do topo.** Toda modal/overlay é um `.fk-modal-backdrop` no `<body>` (use `FORK_MODAL.open`),
    fecha por `_fkClose`, arma na soltura dos botões e fecha todas as camadas antes de chamar o
    upstream. Detalhes em `modal-input-isolation`.
+10. **Travas de Prova Real para qualquer mudança de UI/CSS/tema/modal (08/12/2026):**
+    - **Trava 1 — Teste de efeito real no DOM:** teste unitário de string não basta para CSS/tema/layout. Toda mudança visual precisa de checagem real no DOM renderizado (`getComputedStyle`, bounding box, contraste ou `scrollHeight <= clientHeight`) via Playwright (`scripts/regressao/`).
+    - **Trava 2 — Print real obrigatório antes da PR:** antes de declarar pronto ou abrir PR de UI, gerar print real da tela renderizada no ambiente de teste e mostrar ao dono. Se o ambiente impedir o print, **não abrir a PR** — avisar explicitamente que falta validação visual.
+    - **Trava 3 — Bloco "Prova real" na PR:** toda PR de UI deve trazer (1) fluxo exato testado, (2) saída real do teste de efeito e (3) print real do resultado.
