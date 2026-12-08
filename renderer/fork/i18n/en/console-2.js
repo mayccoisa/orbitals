@@ -430,4 +430,9 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Falha ao sincronizar Steam": "Steam sync failed",
   "Sua conta Steam foi salva e conectada.": "Your Steam account has been saved and connected.",
   "Conexão com a Steam confirmada.": "Steam connection confirmed.",
+  "Nuvem": "Cloud",
+  "Editar perfil nas Configurações": "Edit profile in Settings",
+  "Editar perfil": "Edit profile",
+  "Não foi possível carregar as atividades.": "Couldn't load activity.",
+  "Esta tela não carregou.": "This screen didn't load.",
 });
