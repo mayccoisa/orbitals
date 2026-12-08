@@ -272,6 +272,7 @@ async function act(action) {
     }
   };
   if (action === 'quit') { await resumeSuspendedIfNeeded(); log('home menu: quit'); hideWinSoon(250); onQuit(); return; }
+  if (action === 'forceQuit') { await resumeSuspendedIfNeeded(); log('home menu: forceQuit'); hideWinSoon(150); onQuit('forceQuit'); return; } // [FORK] rota de escape imediata
   // Restart / Shut down from a game: close it properly first; the power action runs once it has exited
   if (action === 'restart' || action === 'shutdown') { await resumeSuspendedIfNeeded(); log('home menu:', action, '(closing the game first)'); hideWinSoon(250); onQuit(action); return; }
   // Sleep from a game: save a state if the emulator can, leave the game paused (the menu's Resume unpauses after wake)

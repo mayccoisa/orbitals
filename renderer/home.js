@@ -1305,6 +1305,12 @@
           hold: true, style: 'boxed',
           onChoose: () => close('quit')
         });
+        addRow({
+          id: 'forceQuit', icon: 'quit', label: 'Forçar encerramento do jogo',
+          sub: 'Se travou · Emergência: segure LB + RB + View + Menu (3s)',
+          hold: true, style: 'boxed',
+          onChoose: () => close('forceQuit')
+        });
 
       } else {
         // On Orbitals Game (any of the 3 layouts)
