@@ -93,10 +93,15 @@ html[data-lucky-theme="matrix"] {
    ========================================================================= */
 html[data-lucky-theme] body,
 html[data-lucky-theme] #forkHub,
-html[data-lucky-theme] .fkc-root,
+html[data-lucky-theme] #forkHub.fkc-root,
 html[data-lucky-theme] .fk-modal-backdrop {
   font-family: var(--fk-lucky-font) !important;
   letter-spacing: var(--fk-lucky-letter);
+}
+
+html[data-lucky-theme] #forkHub *:not(svg):not(path):not(code):not(pre),
+html[data-lucky-theme] .fk-modal-backdrop *:not(svg):not(path):not(code):not(pre) {
+  font-family: var(--fk-lucky-font) !important;
 }
 
 html[data-lucky-theme] body {
@@ -104,36 +109,54 @@ html[data-lucky-theme] body {
   color: var(--fk-lucky-text) !important;
 }
 
-/* Console Shell */
-html[data-lucky-theme] .fkc-root {
+/* Console Shell — precisa de #forkHub.fkc-root para vencer a especificidade de console.css */
+html[data-lucky-theme] #forkHub.fkc-root {
   --fkc-bg: var(--fk-lucky-bg);
   --fkc-surface: var(--fk-lucky-surface);
-  --fkc-surface-2: var(--fk-lucky-surface2);
-  --fkc-fg: var(--fk-lucky-text);
-  --fkc-muted: var(--fk-lucky-text2);
-  --fkc-accent: var(--fk-lucky-accent);
-  --fkc-focus: var(--fk-lucky-focus);
-  --fkc-border: var(--fk-lucky-border);
+  --fkc-ink: var(--fk-lucky-text);
+  --fkc-ink-2: var(--fk-lucky-text2);
+  --fkc-sel-bg: var(--fk-lucky-focus);
+  --fkc-sel-ink: var(--fk-lucky-bg);
+  --fkc-font: var(--fk-lucky-font);
   background: radial-gradient(circle at 20% 18%, var(--fk-lucky-glow), transparent 52%), var(--fk-lucky-bg) !important;
   color: var(--fk-lucky-text) !important;
 }
-html[data-lucky-theme] .fkc-top,
-html[data-lucky-theme] .fkc-topbar {
+html[data-lucky-theme] #forkHub.fkc-root .fkc-bar {
   background: var(--fk-lucky-bar) !important;
-  border-bottom-color: var(--fk-lucky-border) !important;
+  border-bottom: 1px solid var(--fk-lucky-border) !important;
 }
-html[data-lucky-theme] .fkc-focused,
-html[data-lucky-theme] .fkh-card.on,
-html[data-lucky-theme] .fkl-tile.on,
-html[data-lucky-theme] .fkp-card.on {
-  border-color: var(--fk-lucky-focus) !important;
-  box-shadow: 0 0 0 2px var(--fk-lucky-focus), 0 0 24px var(--fk-lucky-glow) !important;
+html[data-lucky-theme] #forkHub.fkc-root .fkc-foot {
+  background: linear-gradient(180deg, transparent, var(--fk-lucky-bg2)) !important;
+  border-top: 1px solid var(--fk-lucky-border) !important;
 }
-html[data-lucky-theme] .fkcs-panel,
+html[data-lucky-theme] #forkHub.fkc-root .fkc-sec.sel,
+html[data-lucky-theme] #forkHub.fkc-root .fkc-tab.sel,
+html[data-lucky-theme] #forkHub.fkc-root .fkc-tool-pill {
+  background: var(--fk-lucky-surface2) !important;
+  color: var(--fk-lucky-focus) !important;
+  box-shadow: inset 0 0 0 1px var(--fk-lucky-border) !important;
+}
+html[data-lucky-theme] #forkHub.fkc-root .fkl-tab.sel,
+html[data-lucky-theme] #forkHub.fkc-root .fkg-tab.sel {
+  color: var(--fk-lucky-focus) !important;
+}
+html[data-lucky-theme] #forkHub.fkc-root .fx-focus {
+  outline-color: var(--fk-lucky-focus) !important;
+  box-shadow: 0 0 0 2px var(--fk-lucky-focus), 0 0 26px var(--fk-lucky-glow) !important;
+}
+html[data-lucky-theme] #forkHub.fkc-root .fkc-btn,
+html[data-lucky-theme] #forkHub.fkc-root .fks-row,
+html[data-lucky-theme] #forkHub.fkc-root .fks-card,
+html[data-lucky-theme] .fk-mc,
 html[data-lucky-theme] .fk-modal-card {
   background: var(--fk-lucky-surface) !important;
   border-color: var(--fk-lucky-border) !important;
   color: var(--fk-lucky-text) !important;
+}
+html[data-lucky-theme] #forkHub.fkc-root .fks-row.fx-focus,
+html[data-lucky-theme] #forkHub.fkc-root .fkc-btn.fx-focus {
+  background: var(--fk-lucky-focus) !important;
+  color: var(--fk-lucky-bg) !important;
 }
 
 /* Desktop Shell (#forkHub / Recomp Hub) */
@@ -148,6 +171,7 @@ html[data-lucky-theme] .rc-side {
   border-right-color: var(--fk-lucky-border) !important;
 }
 html[data-lucky-theme] .rc-card,
+html[data-lucky-theme] .fkd-card,
 html[data-lucky-theme] .dpf-card,
 html[data-lucky-theme] .dpf-kpi,
 html[data-lucky-theme] .dpf-hero {
