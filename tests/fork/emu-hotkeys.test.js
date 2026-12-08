@@ -135,3 +135,40 @@ test('sync bidirecional: le e grava retroarch.cfg e PCSX2.ini preservando outras
   assert.match(pcsx2After, /SaveStateToSlot = Keyboard\/Shift&Keyboard\/F1/);
   assert.match(pcsx2After, /LoadStateFromSlot = Keyboard\/F8/);
 });
+
+test('combos de controle sao salvos por perfil, convertem mascara XInput (LT+Y) e serializam para padwatch', async () => {
+  const dir = mkTemp();
+  const iso = isolatedPaths(dir);
+  let activeProf = { id: 'p-maycon', name: 'Maycon' };
+  emuHotkeys.init(dir, null, null, iso, () => activeProf);
+
+  assert.equal(emuHotkeys.sanitizePadCombo('y + LT'), 'lt+y');
+  assert.equal(emuHotkeys.padComboToMask('lt+y'), 0x10000 | 0x8000);
+  assert.equal(emuHotkeys.sanitizePadCombo('lb+rb+view+menu'), '', 'não permite sobrescrever combo de pânico');
+
+  // Perfil Maycon configura LT+X (save) e LT+Y (load) no PCSX2
+  await emuHotkeys.saveEmulator('pcsx2', undefined, { save: 'lt+x', load: 'lt+y' });
+  const chordsMaycon = emuHotkeys.resolvePadChords('pcsx2');
+  assert.equal(chordsMaycon.length, 2);
+  assert.deepEqual(
+    chordsMaycon.map(c => ({ action: c.action, padCombo: c.padCombo, mask: c.mask, key: c.key })),
+    [
+      { action: 'save', padCombo: 'lt+x', mask: 0x14000, key: 'f1' },
+      { action: 'load', padCombo: 'lt+y', mask: 0x18000, key: 'f3' }
+    ]
+  );
+
+  // Troca de perfil: outro usuário começa limpo e tem seu próprio mapeamento independente
+  activeProf = { id: 'p-convidado', name: 'Convidado' };
+  assert.deepEqual(emuHotkeys.resolvePadChords('pcsx2'), []);
+  await emuHotkeys.saveEmulator('pcsx2', undefined, { load: 'rt+y' });
+  const chordsGuest = emuHotkeys.resolvePadChords('pcsx2');
+  assert.equal(chordsGuest.length, 1);
+  assert.equal(chordsGuest[0].padCombo, 'rt+y');
+  assert.equal(chordsGuest[0].mask, 0x28000);
+
+  // Serialização segura para padwatch.js
+  const padwatch = require(path.join(root, 'main', 'padwatch.js'));
+  const serialized = padwatch.serializePadChords(chordsMaycon);
+  assert.equal(serialized, `${0x14000}:f1:save;${0x18000}:f3:load`);
+});

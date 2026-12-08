@@ -669,8 +669,9 @@ function watchPad(opts) {
   if (cfg.ui.quitCombo === false && !(opts.mouse || opts.fullscreenKey || home)) return;
   // with the quit combo turned off, use a mask no pad can press so only the other duties remain
   const combo = cfg.ui.quitCombo === false ? null : (cfg.ui.quitComboKeys || 'l3+r3');
+  const emuChords = (!opts.shelf && fork && typeof fork.getEmuPadChords === 'function') ? fork.getEmuPadChords(homemenu.activeEmulatorKind()) : [];
   padwatch.start(combo || 'none', 900, () => { log('Quit combo: closing', launcher.isRunning() ? 'emulator' : 'nothing'); if (launcher.isRunning()) coverForQuit(); closeGame(); },
-    { ...opts, home, nin: true, r3Home: guideR3HoldMs(true), r3Mask: guideR3Mask(), /* [FORK] */ onPanic: slot => forceEscapeFrozenGame(slot), taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? gameOnScreen : undefined,
+    { ...opts, home, nin: true, r3Home: guideR3HoldMs(true), r3Mask: guideR3Mask(), padChords: emuChords, /* [FORK] */ onPanic: slot => forceEscapeFrozenGame(slot), taskbarHidden: tbHidden, onWindow: opts.appPid ? onGameWindow : undefined, cmdFile: path.join(app.getPath('temp'), `boxshelf-pad-${process.pid}.txt`), onHome: kind => { homemenu.setMeta({ glyphs: kind || shelfGlyphs }); /* the menu shows the buttons of the pad that opened it (an XInput pad: the shelf's last prompts) */ Promise.resolve(homemenu.open()).catch(e => log('home menu', e && e.message)); }, onButton: (b, d) => homemenu.button(b, d), isMenuOpen: () => homemenu.isOpen(), onFullscreen: opts.appPid ? gameOnScreen : undefined,
       keepUp: () => launcher.isRunning() && !quitCover }); // (beta.10: a helper that dies mid-game is started again, not during a Quit)
 }
 // (beta.12, Linux) a Flatpak emulator that closed at once on a game outside your home folder (an SD card, a USB drive):
@@ -3280,6 +3281,7 @@ fork.init({
   getAchievements: queryGameAchievements, // [FORK]
   getRaShelfProgress: (systemId, titles) => ra.shelfProgress(systemId, titles), // [FORK]
   getSteamPath: () => (cfg && cfg.steam ? (steamMain || steamRoot(cfg.steam.path) || cfg.steam.path || '') : ''), // [FORK]
+  getRunningEmuKind: () => homemenu.activeEmulatorKind(), // [FORK]
   app, handle, shell, openDialog, log, fileUrl, loadHistory, padwatch, homemenu, pcgames,
   ensurePadwatch: () => watchShelf(), // [FORK] D2: sobe o helper se a janela abrir sem foco
   appRoot: () => paths.appRoot(),

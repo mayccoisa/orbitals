@@ -317,4 +317,5 @@ function refreshHotkeys() { // [FORK] recarrega atalhos se o usuário remapear c
 }
 const hasSession = () => !!session;
 const isWindowFocused = () => !!(win && !win.isDestroyed() && win.isFocused());
-module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, hasSession, isWindowFocused, button, act, woke, achList, togglePause, pulseGameForAction, temporarilyHide, refreshHotkeys, getSession: () => session, hotkeysFor, emulatorKind, HOTKEYS };
+function activeEmulatorKind() { return session ? emulatorKind(session.systemId, session.exe) : ''; }
+module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, hasSession, isWindowFocused, button, act, woke, achList, togglePause, pulseGameForAction, temporarilyHide, refreshHotkeys, activeEmulatorKind, getSession: () => session, hotkeysFor, emulatorKind, HOTKEYS };

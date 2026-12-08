@@ -357,7 +357,10 @@ $mask = __MASK__; [XI]::NinOn = __NIN__; $need = __NEED__; $mouse = __MOUSE__; $
 $tbHid = __TBHIDE__; $coverOn = $false; $winPlay = 0; $winPlayAt = -1; $winInput = 0; $winInputAt = -1; $liSeen = [XI]::LastInputTick(); $everFs = $false; $goneAt = 0; $goneSent = $false
 if ($tbHid) { [XI]::Taskbar($false) | Out-Null }
 function TbBack() { if ($script:tbHid) { [XI]::Taskbar($true) | Out-Null; $script:tbHid = $false } }
-$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $r3Held = @(0,0,0,0,0,0); $ssHeld = @(0,0,0,0,0,0); $panicHeld = @(0,0,0,0,0,0); $homeCool = (Get-Date).AddSeconds(-2)
+$menu = $false; $fresh = $false; $backHeld = @(0,0,0,0,0,0); $r3Held = @(0,0,0,0,0,0); $ssHeld = @(0,0,0,0,0,0); $panicHeld = @(0,0,0,0,0,0); $prevExt = @(0,0,0,0,0,0); $chordCool = 0; $homeCool = (Get-Date).AddSeconds(-2)
+# [FORK] Combos de controle -> tecla do emulador em jogo (ex.: LT+Y -> F3)
+function ParseChords($raw) { $list = @(); if (-not $raw) { return $list }; foreach ($item in $raw.Split(';')) { $p = $item.Split(':'); if ($p.Length -ge 3) { $cm = 0; if ([int]::TryParse($p[0], [ref]$cm) -and $cm -gt 0 -and $p[1]) { $list += @{ m = $cm; k = $p[1]; a = $p[2] } } } }; return $list }
+$chords = ParseChords '__CHORDS__'
 $seenAt = @(0,0,0,0,0,0); $bootMask = @(0,0,0,0,0,0); $connWait = @(0,0,0,0,0,0); $hkPrev = $false; $hkBoot = $false
 # HID pads (slots 4-5) are read during a game; on the shelf only while the Home menu is open (the shelf reads them itself
 # otherwise, but the menu's buttons come from here: a DualSense or Switch pad couldn't move or close it). $hidLive / $hidMask:
@@ -540,6 +543,8 @@ while ($true) {
       elseif ($w[0] -eq 'COVER') { $coverOn = ($w[1] -eq '1'); $goneAt = 0; if ($coverOn) { $goneSent = $false } }
       # [FORK] R3HOME <ms> [mask]: hold-button-for-the-Guide turned on/off or remapped from Guide settings
       elseif ($w[0] -eq 'R3HOME') { if ($homeOn) { $r3Home = [int]$w[1]; if ($w.Length -gt 2) { $r3Mask = [int]$w[2] }; $r3Held = @(0,0,0,0,0,0) } }
+      # [FORK] CHORDS <mask:key:action;...>: atualiza combos de controle do emulador ao vivo
+      elseif ($w[0] -eq 'CHORDS') { $chords = ParseChords $(if ($w.Length -gt 1) { $w[1] } else { '' }) }
       elseif ($w[0] -eq 'MOUSE') { $mouse = ($w[1] -eq '1'); if (-not $mouse) { ReleaseClick } }
       elseif ($w[0] -eq 'SUSPEND') { $tag = $w[1]; $cnt = SuspendGame; Write-Output ("SUSPEND-DONE " + $tag + " " + $cnt) }
       elseif ($w[0] -eq 'RESUME') { $tag = $w[1]; ResumeGame; Write-Output ("RESUME-DONE " + $tag) }
@@ -599,6 +604,24 @@ while ($true) {
     if (-not ($b -band 0x0080)) { $r3Held[$i] = 0 } elseif ($b -ne 0x0080) { $r3Held[$i] = -1 }
     if (($b -band 0x0030) -ne 0x0030 -or ($b -band 0x0330) -eq 0x0330) { $ssHeld[$i] = 0 }
     $prev[$i] = $b
+    # [FORK] Combos de controle em emuladores (inclui LT = 0x10000 e RT = 0x20000)
+    $ext = $b
+    if ($g.bLeftTrigger -ge 120) { $ext = $ext -bor 0x10000 }
+    if ($g.bRightTrigger -ge 120) { $ext = $ext -bor 0x20000 }
+    if ($inGame -and -not $menu -and $chords.Count -gt 0 -and $ms -ge $chordCool -and ($ms - $seenAt[$i]) -ge $connWait[$i]) {
+      foreach ($ch in $chords) {
+        if ((($ext -band $ch.m) -eq $ch.m) -and (($prevExt[$i] -band $ch.m) -ne $ch.m)) {
+          if (GameFront) {
+            SendSpec $ch.k
+            if ($i -lt 4) { [XI]::Rumble([uint32]$i, [uint16]16000, [uint16]12000) | Out-Null; $rumbleOffAt = $ms + 75 }
+            Write-Output ("CHORD " + $ch.a + " " + $ch.k)
+            $chordCool = $ms + 350
+            break
+          }
+        }
+      }
+    }
+    $prevExt[$i] = $ext
     $mb = $mb -bor $b; $mt = $mt -bor $tapped; if ($g.bLeftTrigger -gt $mlt) { $mlt = [int]$g.bLeftTrigger }; if ($g.bRightTrigger -gt $mrt) { $mrt = [int]$g.bRightTrigger }
     if ([Math]::Abs([int]$g.sThumbLX) -gt [Math]::Abs($mlx)) { $mlx = [int]$g.sThumbLX }; if ([Math]::Abs([int]$g.sThumbLY) -gt [Math]::Abs($mly)) { $mly = [int]$g.sThumbLY }
     if ([Math]::Abs([int]$g.sThumbRY) -gt [Math]::Abs($mry)) { $mry = [int]$g.sThumbRY }
@@ -718,7 +741,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
   const script = SCRIPT.replace('__MASK__', () => num(mask)).replace('__NEED__', () => num(hold)).replace('__MOUSE__', () => psb(opts.mouse))
     .replace('__FSPID__', () => num(fsKey && opts.appPid)).replace('__FSKEY__', () => num(fsKey)).replace('__APPPID__', () => num(opts.appPid)).replace('__WAITFS__', () => psb(opts.onFullscreen && opts.appPid))
     .replace('__HOME__', () => psb(opts.home)).replace('__NIN__', () => psb(opts.nin)).replace('__BACKHOME__', () => psb(opts.home && opts.backHome !== false)).replace('__R3HOME__', () => num(opts.home ? Math.max(0, Math.min(3000, Math.round(Number(opts.r3Home) || 0))) : 0)).replace('__R3MASK__', () => num(opts.r3Mask == null ? 0x0080 : Number(opts.r3Mask) || 0)).replace('__PARENT__', () => num(process.pid)).replace('__SELF__', () => /^\d+$/.test(selfHwnd) ? selfHwnd : '0')
-    .replace('__INGAME__', () => psb(!opts.shelf)).replace('__GAMEDIR__', () => psq(opts.gameDir || ''))
+    .replace('__INGAME__', () => psb(!opts.shelf)).replace('__GAMEDIR__', () => psq(opts.gameDir || '')).replace('__CHORDS__', () => psq(serializePadChords(opts.padChords)))
     .replace('__CMD__', () => psq(opts.cmdFile || '')).replace('__DLL__', () => psq(dllPath())).replace('__TBHIDE__', () => psb(opts.taskbarHidden));
   cmdFile = opts.cmdFile || null; if (cmdFile) { try { require('fs').unlinkSync(cmdFile); } catch {} }
   menuOn = false; if (!opts.shelf) shelfPad = false; /* (a new helper starts with MENU 0; the shelf's asks again below, see isMenuOpen) */
@@ -757,6 +780,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       }
       if (line === 'READY') log('padwatch ready:', comboName, 'in', Date.now() - t0, 'ms');
       if (line === 'QUIT') { me.quit = true; log('padwatch: quit combo'); try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } }
+      if (line.startsWith('CHORD ')) { log('padwatch: emulator pad chord', line.slice(6)); } // [FORK]
       if (line === 'PANIC' || line.startsWith('PANIC ')) { const slot = parseInt(line.slice(6).trim(), 10); me.quit = true; log('padwatch: panic escape combo (LB+RB+View+Menu 3s)'); if (opts.onPanic) { try { opts.onPanic(Number.isFinite(slot) ? slot : -1); } catch (e) { log('padwatch onPanic', e.message); } } else { try { onQuit(); } catch (e) { log('padwatch onQuit', e.message); } } } // [FORK]
       if (line === 'FULLSCREEN') log('padwatch: sent fullscreen key');
       // [FORK] GAMEFS <segundos com controle> <segundos com teclado/mouse> na janela antes da tela cheia (sem número: padwatch antigo, conta como preparo)
@@ -842,6 +866,19 @@ let menuOn = false, shelfPad = false;
 function setMenu(on) { menuOn = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
 function setShelfPad(on) { shelfPad = !!on; return command('MENU ' + ((menuOn || shelfPad) ? 1 : 0)); }
 function setMouseMode(on) { return command('MOUSE ' + (on ? 1 : 0)); }
+function serializePadChords(list) {
+  if (!Array.isArray(list) || !list.length) return '';
+  const out = [];
+  for (const ch of list) {
+    const m = Math.round(Number(ch && ch.mask) || 0);
+    const k = String((ch && ch.key) || '').trim().toLowerCase();
+    const a = String((ch && ch.action) || 'act').trim().replace(/[^a-z0-9_-]/gi, '');
+    if (m > 0 && /^[a-z0-9+]+$/.test(k)) out.push(`${m}:${k}:${a || 'act'}`);
+  }
+  return out.join(';');
+}
+// [FORK] Atualiza combos de controle -> tecla do emulador sem reiniciar o helper
+function setPadChords(list) { return command('CHORDS ' + serializePadChords(list)); }
 // [FORK] configurable Guide hold button/combo: applied to the running helper at once
 function setR3Home(ms, mask) { const m = num(Math.max(0, Math.min(3000, Math.round(Number(ms) || 0)))); return command('R3HOME ' + m + (mask != null ? ' ' + num(mask) : '')); }
 function rumblePad(slot = -1, ms = 280, strength = 0) { return command('RUMBLE ' + num(slot) + ' ' + num(ms) + (strength > 0 ? ' ' + num(Math.min(100, Math.round(strength))) : '')); } // [FORK] strength em %
@@ -946,4 +983,4 @@ const isRunning = () => !!proc;
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, rumblePad, suspendGame, resumeGame, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

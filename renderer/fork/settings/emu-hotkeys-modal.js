@@ -1,5 +1,5 @@
 'use strict';
-// [FORK] Modal de remapeamento e sincronização de atalhos de emuladores (1 emulador por vez).
+// [FORK] Modal de remapeamento, sincronização e combos de controle (por perfil) de emuladores.
 // Acessível por Configurações -> Controle -> Atalhos dos emuladores (Console e Desktop) ou openModal(emuId).
 (function (root) {
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -28,6 +28,20 @@
     sw: 'sw', switch: 'sw', sw2: 'sw2', dreamcast: 'dreamcast', saturn: 'saturn',
     megadrive: 'megadrive', genesis: 'megadrive', mastersystem: 'mastersystem',
     arcade: 'arcade', mame: 'arcade', fbneo: 'arcade', x360: 'x360', xbox: 'xbox'
+  };
+
+  const GP_IDX_TO_TOKEN = {
+    0: 'a', 1: 'b', 2: 'x', 3: 'y',
+    4: 'lb', 5: 'rb', 6: 'lt', 7: 'rt',
+    8: 'view', 9: 'menu', 10: 'l3', 11: 'r3',
+    12: 'up', 13: 'down', 14: 'left', 15: 'right'
+  };
+
+  const PAD_ORDER = ['lt', 'rt', 'lb', 'rb', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right', 'a', 'b', 'x', 'y'];
+  const PAD_LABELS = {
+    lt: 'LT', rt: 'RT', lb: 'LB', rb: 'RB', view: 'View', menu: 'Menu',
+    l3: 'L3', r3: 'R3', up: '↑', down: '↓', left: '←', right: '→',
+    a: 'A', b: 'B', x: 'X', y: 'Y'
   };
 
   function resolveIconEntry(idOrName) {
@@ -140,11 +154,32 @@
     return String(combo).split('+').filter(Boolean).map(formatPart).join(' + ');
   }
 
-  function renderKeycaps(combo) {
-    if (!combo) return '<span class="fk-emu-empty">Desativado</span>';
+  function formatPadCombo(combo) {
+    if (!combo) return '';
+    return String(combo).split('+').filter(Boolean).map(p => PAD_LABELS[p] || p.toUpperCase()).join(' + ');
+  }
+
+  function renderPadPills(combo) {
+    if (!combo) return '<span class="fk-emu-pad-empty">+ Definir no controle</span>';
     return String(combo).split('+').filter(Boolean)
-      .map(p => `<kbd class="fk-emu-kbd">${esc(formatPart(p))}</kbd>`)
+      .map(p => `<span class="fk-emu-pad-btn">${esc(PAD_LABELS[p] || p.toUpperCase())}</span>`)
       .join('<span class="fk-emu-plus">+</span>');
+  }
+
+  function readPressedGamepadTokens() {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return [];
+    const pads = navigator.getGamepads() || [];
+    const pressed = new Set();
+    for (const gp of pads) {
+      if (!gp || !gp.connected || !gp.buttons) continue;
+      for (const [idxStr, tok] of Object.entries(GP_IDX_TO_TOKEN)) {
+        const b = gp.buttons[Number(idxStr)];
+        if (!b) continue;
+        const down = (tok === 'lt' || tok === 'rt') ? (b.value > 0.45 || b.pressed) : b.pressed;
+        if (down) pressed.add(tok);
+      }
+    }
+    return [...pressed].sort((a, b) => PAD_ORDER.indexOf(a) - PAD_ORDER.indexOf(b));
   }
 
   async function openModal(initialEmuId) {
@@ -155,54 +190,98 @@
     const requested = initialEmuId && emus.find(e => e.id === initialEmuId);
     const syncedFirst = emus.find(e => state.sync && state.sync[e.id] && state.sync[e.id].found);
     let activeEmu = (requested && requested.id) || (syncedFirst && syncedFirst.id) || (emus[0] && emus[0].id) || 'retroarch';
-    let capturingAction = null;
+    // capture = { kind: 'pad' | 'key', actionId: string } | null
+    let capture = null;
     let statusMsg = '';
     let statusTone = 'muted';
+    let padRaf = 0;
+    let padArmed = false;
+    let padPeak = [];
+
+    function stopPadPoll() {
+      if (padRaf) { cancelAnimationFrame(padRaf); padRaf = 0; }
+      padArmed = false;
+      padPeak = [];
+    }
+
+    function startPadPoll(actId) {
+      stopPadPoll();
+      padArmed = false;
+      padPeak = [];
+      const tick = () => {
+        if (!capture || capture.kind !== 'pad' || capture.actionId !== actId) { stopPadPoll(); return; }
+        const cur = readPressedGamepadTokens();
+        if (!padArmed) {
+          if (cur.length === 0) padArmed = true;
+          padRaf = requestAnimationFrame(tick);
+          return;
+        }
+        if (cur.length > 0) {
+          for (const t of cur) {
+            if (!padPeak.includes(t) && padPeak.length < 3) padPeak.push(t);
+          }
+          padPeak.sort((a, b) => PAD_ORDER.indexOf(a) - PAD_ORDER.indexOf(b));
+        } else if (padPeak.length > 0) {
+          const combo = padPeak.join('+');
+          capture = null;
+          stopPadPoll();
+          savePadSingle(actId, combo);
+          return;
+        }
+        padRaf = requestAnimationFrame(tick);
+      };
+      padRaf = requestAnimationFrame(tick);
+    }
 
     const back = root.FORK_MODAL.open({
       className: 'fk-mode-confirm fk-emu-hk-modal',
       ariaLabel: 'Atalhos do emulador',
       html: '<div class="fk-mc fk-emu-hk-box"><div id="fkEmuHkBody" class="fk-emu-single">Carregando…</div></div>',
       onClose: () => {
-        capturingAction = null;
+        capture = null;
+        stopPadPoll();
         window.removeEventListener('keydown', onCaptureKey, true);
       }
     });
 
     function onCaptureKey(e) {
-      if (!capturingAction) return;
-      e.preventDefault();
-      e.stopPropagation();
+      if (!capture) return;
       if (e.key === 'Escape') {
-        capturingAction = null;
+        e.preventDefault();
+        e.stopPropagation();
+        capture = null;
+        stopPadPoll();
         statusMsg = 'Gravação cancelada.';
         statusTone = 'muted';
         paint();
         return;
       }
+      if (capture.kind !== 'key') return;
+      e.preventDefault();
+      e.stopPropagation();
       const combo = eventToCombo(e);
       if (!combo) return;
-      const actId = capturingAction;
-      capturingAction = null;
-      saveSingle(actId, combo);
+      const actId = capture.actionId;
+      capture = null;
+      saveKeySingle(actId, combo);
     }
 
     window.addEventListener('keydown', onCaptureKey, true);
 
-    async function saveSingle(actId, value) {
+    async function saveKeySingle(actId, value) {
       const current = Object.assign({}, (state.effective && state.effective[activeEmu]) || {});
       current[actId] = value;
       try {
-        state = await api.emuHotkeysSave(activeEmu, current);
+        state = await api.emuHotkeysSave(activeEmu, current, undefined);
         const syncedFile = state.lastSync && state.lastSync.synced ? state.lastSync.fileName : '';
         if (value) {
           statusMsg = syncedFile
-            ? `Salvo (${formatCombo(value)}) e sincronizado com ${syncedFile}.`
-            : `Atalho salvo no Guia: ${formatCombo(value)}.`;
+            ? `Tecla salva (${formatCombo(value)}) e sincronizada com ${syncedFile}.`
+            : `Tecla do emulador salva: ${formatCombo(value)}.`;
         } else {
           statusMsg = syncedFile
-            ? `Atalho removido e sincronizado com ${syncedFile}.`
-            : 'Atalho removido do Guia.';
+            ? `Tecla removida e sincronizada com ${syncedFile}.`
+            : 'Tecla removida.';
         }
         statusTone = 'ok';
       } catch (e) {
@@ -212,8 +291,31 @@
       paint();
     }
 
+    async function savePadSingle(actId, padCombo) {
+      const currentPad = Object.assign({}, (state.padCombos && state.padCombos[activeEmu]) || {});
+      currentPad[actId] = padCombo;
+      try {
+        state = await api.emuHotkeysSave(activeEmu, undefined, currentPad);
+        const profLabel = state.profileName ? ` (${state.profileName})` : '';
+        const keyNow = state.effective && state.effective[activeEmu] && state.effective[activeEmu][actId];
+        if (padCombo) {
+          statusMsg = keyNow
+            ? `Controle salvo${profLabel}: ${formatPadCombo(padCombo)} → ${formatCombo(keyNow)}.`
+            : `Controle salvo${profLabel}: ${formatPadCombo(padCombo)} (defina a tecla do emulador).`;
+        } else {
+          statusMsg = `Atalho do controle removido${profLabel}.`;
+        }
+        statusTone = 'ok';
+      } catch (e) {
+        statusMsg = (e && e.message) || 'Erro ao salvar atalho do controle.';
+        statusTone = 'err';
+      }
+      paint();
+    }
+
     async function resetCurrent() {
-      capturingAction = null;
+      capture = null;
+      stopPadPoll();
       try {
         state = await api.emuHotkeysReset(activeEmu);
         const syncedFile = state.lastSync && state.lastSync.synced ? state.lastSync.fileName : '';
@@ -233,7 +335,8 @@
       if (list.length <= 1) return;
       const idx = Math.max(0, list.findIndex(e => e.id === activeEmu));
       activeEmu = list[(idx + delta + list.length) % list.length].id;
-      capturingAction = null;
+      capture = null;
+      stopPadPoll();
       statusMsg = '';
       paint();
     }
@@ -245,9 +348,11 @@
       const curIdx = Math.max(0, list.findIndex(e => e.id === activeEmu));
       const curEmu = list[curIdx] || { id: activeEmu, name: activeEmu, tag: '' };
       const eff = (state.effective && state.effective[activeEmu]) || {};
+      const padMap = (state.padCombos && state.padCombos[activeEmu]) || {};
       const ov = (state.overrides && state.overrides[activeEmu]) || {};
       const syncInfo = (state.sync && state.sync[activeEmu]) || { supported: false, found: false, fileName: '' };
-      const hasCustom = Object.keys(ov).length > 0 || syncInfo.found;
+      const hasCustom = Object.keys(ov).length > 0 || Object.keys(padMap).length > 0 || syncInfo.found;
+      const profPrefix = state.profileName ? `Perfil: ${esc(state.profileName)} · ` : '';
 
       const selectOpts = list.map(e => {
         const s = (state.sync && state.sync[e.id] && state.sync[e.id].found) ? ' ●' : '';
@@ -256,34 +361,41 @@
       }).join('');
 
       const syncBadge = syncInfo.found
-        ? `<span class="fk-emu-sync-pill is-synced"><i aria-hidden="true"></i>Sincronizado · ${esc(syncInfo.fileName)}</span>`
+        ? `<span class="fk-emu-sync-pill is-synced"><i aria-hidden="true"></i>${profPrefix}Sincronizado · ${esc(syncInfo.fileName)}</span>`
         : syncInfo.supported
-          ? '<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>Somente no Guia · arquivo do emulador não encontrado</span>'
-          : '<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>Somente no Guia · atalho enviado à janela</span>';
+          ? `<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>${profPrefix}Somente no Guia · arquivo do emulador não encontrado</span>`
+          : `<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>${profPrefix}Somente no Guia · atalho enviado à janela</span>`;
 
       const cardsHtml = (state.actions || []).map(a => {
         const meta = ACTION_META[a.id] || { title: a.label, ico: '' };
-        const val = eff[a.id] || '';
-        const isCap = capturingAction === a.id;
-        return `<div class="fk-emu-row${isCap ? ' is-capturing' : ''}${!val && !isCap ? ' is-empty' : ''}">
-          <button type="button" class="fk-emu-card-hit" data-cap="${esc(a.id)}">
-            <span class="fk-emu-card-top">
+        const keyVal = eff[a.id] || '';
+        const padVal = padMap[a.id] || '';
+        const isCapPad = capture && capture.kind === 'pad' && capture.actionId === a.id;
+        const isCapKey = capture && capture.kind === 'key' && capture.actionId === a.id;
+        return `<div class="fk-emu-row${(isCapPad || isCapKey) ? ' is-capturing' : ''}${!keyVal && !padVal && !isCapPad && !isCapKey ? ' is-empty' : ''}">
+          <div class="fk-emu-card-inner">
+            <div class="fk-emu-card-top">
               <span class="fk-emu-ico">${meta.ico}</span>
               <span class="fk-emu-label">${esc(meta.title)}</span>
-            </span>
-            <span class="fk-emu-card-val">
-              ${isCap
-                ? '<span class="fk-emu-listening">Pressione a tecla… (Esc cancela)</span>'
-                : `<span class="fk-emu-keys">${renderKeycaps(val)}</span>`}
-            </span>
-          </button>
-          ${val && !isCap ? `<button type="button" class="fk-emu-clear" data-clear="${esc(a.id)}" title="Limpar atalho" aria-label="Limpar ${esc(meta.title)}">×</button>` : ''}
+              <button type="button" class="fk-emu-key-chip${isCapKey ? ' is-cap' : ''}" data-cap-key="${esc(a.id)}" title="Tecla do emulador (clique para trocar)">
+                ${isCapKey ? 'Tecla…' : esc(keyVal ? formatCombo(keyVal) : 'Sem tecla')}
+              </button>
+            </div>
+            <div class="fk-emu-card-bottom">
+              <button type="button" class="fk-emu-pad-hit" data-cap-pad="${esc(a.id)}">
+                ${isCapPad
+                  ? '<span class="fk-emu-listening">Segure no controle… (ex.: LT + Y)</span>'
+                  : `<span class="fk-emu-keys">${renderPadPills(padVal)}</span>`}
+              </button>
+              ${padVal && !isCapPad ? `<button type="button" class="fk-emu-clear-inline" data-clear-pad="${esc(a.id)}" title="Remover atalho do controle" aria-label="Remover controle de ${esc(meta.title)}">×</button>` : ''}
+            </div>
+          </div>
         </div>`;
       }).join('');
 
       const footHint = statusMsg
         ? `<span class="fk-emu-status is-${statusTone}">${esc(statusMsg)}</span>`
-        : '<span class="fk-emu-status is-muted">Clique em uma ação para gravar a nova tecla</span>';
+        : '<span class="fk-emu-status is-muted">Clique no controle para gravar combo (ex.: LT + Y) ou na tecla do emulador</span>';
 
       host.innerHTML = `
         <header class="fk-emu-top">
@@ -320,26 +432,53 @@
       if (nextBtn) nextBtn.addEventListener('click', () => stepEmulator(1));
       if (sel) sel.addEventListener('change', () => {
         activeEmu = sel.value;
-        capturingAction = null;
+        capture = null;
+        stopPadPoll();
         statusMsg = '';
         paint();
       });
 
-      host.querySelectorAll('[data-cap]').forEach(btn => {
+      host.querySelectorAll('[data-cap-pad]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-cap');
-          capturingAction = capturingAction === id ? null : id;
-          statusMsg = capturingAction ? 'Pressione a combinação de teclas desejada…' : '';
-          statusTone = 'muted';
+          const id = btn.getAttribute('data-cap-pad');
+          if (capture && capture.kind === 'pad' && capture.actionId === id) {
+            capture = null;
+            stopPadPoll();
+            statusMsg = '';
+          } else {
+            capture = { kind: 'pad', actionId: id };
+            statusMsg = 'Segure os botões no controle (ex.: LT + Y) e solte…';
+            statusTone = 'muted';
+            startPadPoll(id);
+          }
           paint();
         });
       });
-      host.querySelectorAll('[data-clear]').forEach(btn => {
+
+      host.querySelectorAll('[data-cap-key]').forEach(btn => {
         btn.addEventListener('click', e => {
           e.stopPropagation();
-          saveSingle(btn.getAttribute('data-clear'), '');
+          const id = btn.getAttribute('data-cap-key');
+          stopPadPoll();
+          if (capture && capture.kind === 'key' && capture.actionId === id) {
+            capture = null;
+            statusMsg = '';
+          } else {
+            capture = { kind: 'key', actionId: id };
+            statusMsg = 'Pressione a tecla do teclado usada pelo emulador (Esc cancela)…';
+            statusTone = 'muted';
+          }
+          paint();
         });
       });
+
+      host.querySelectorAll('[data-clear-pad]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          savePadSingle(btn.getAttribute('data-clear-pad'), '');
+        });
+      });
+
       const resetBtn = host.querySelector('[data-emu-reset]');
       if (resetBtn) resetBtn.addEventListener('click', resetCurrent);
       const closeBtn = host.querySelector('[data-emu-close]');
@@ -350,5 +489,5 @@
     return back;
   }
 
-  root.FORK_EMU_HOTKEYS = { openModal, eventToCombo, formatCombo, renderEmblem };
+  root.FORK_EMU_HOTKEYS = { openModal, eventToCombo, formatCombo, formatPadCombo, renderEmblem };
 })(window);
