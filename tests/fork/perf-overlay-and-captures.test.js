@@ -13,6 +13,8 @@ const {
   normalizePosition,
   parseNvidiaSmiLine,
   computeOnePercentLow,
+  computeAvgFps,
+  formatCpuName,
   computeWindowBounds
 } = require(path.join(ROOT, 'main/fork/perf-overlay.js'));
 
@@ -142,5 +144,29 @@ describe('Native Performance & FPS Overlay (perf-overlay.js)', () => {
     assert.match(src, /val < 2000f/, 'Ignores FLT_MAX sentinel values in MAHMSharedMemory');
     assert.match(src, /ensureTopmost/, 'Reasserts alwaysOnTop screen-saver Z-order');
     assert.match(src, /did-finish-load/, 'Pushes initial snapshot once overlay page finishes loading');
+  });
+
+  it('formats CPU names cleanly and computes average FPS for the 3-card detailed overlay', () => {
+    assert.equal(formatCpuName('AMD Ryzen 7 9700X 8-Core Processor'), 'R7 9700X');
+    assert.equal(formatCpuName('Intel(R) Core(TM) i7-13700K CPU @ 3.40GHz'), 'i7-13700K');
+    assert.equal(formatCpuName(''), 'CPU');
+
+    assert.equal(computeAvgFps([16.6, 16.7, 16.6]), 60);
+    assert.equal(computeAvgFps([20, 20]), 50);
+    assert.equal(computeAvgFps([16.6]), null);
+  });
+
+  it('cycles through all levels (0 -> 1 -> 2 -> 3 -> 0) like ROG Ally', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-ov-cycle-'));
+    const ov = createPerfOverlay({ dataDir: tmpDir, getMainWindow: () => null });
+    try {
+      assert.equal(ov.cycleLevel().level, 1);
+      assert.equal(ov.cycleLevel().level, 2);
+      assert.equal(ov.cycleLevel().level, 3);
+      assert.equal(ov.cycleLevel().level, 0);
+    } finally {
+      ov.dispose();
+      try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+    }
   });
 });

@@ -448,9 +448,10 @@
   async function triggerFpsOverlay() {
     if (!guideApi) return;
     try {
-      const res = await guideApi.toggleFps();
+      // [FORK] Ciclo estilo ROG Ally: Desligado -> Só FPS -> Compacto -> Completo (3 cards) -> Desligado
+      const res = guideApi.fpsCycleLevel ? await guideApi.fpsCycleLevel() : await guideApi.toggleFps();
       applyFpsOverlayState(res);
-      cue('open');
+      cue(sys.fpsEnabled ? 'open' : 'back');
       showToast(sys.fpsEnabled ? `Overlay de desempenho: ${sys.fpsOverlay.levelLabel || 'Ativo'}` : 'Overlay de desempenho desativado');
       render();
     } catch {
