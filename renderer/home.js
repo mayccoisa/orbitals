@@ -1261,10 +1261,31 @@
         ], 3);
 
         const acts = info.actions || [];
+        const isEmu = !!(info.emuKind && info.emuKind !== 'other');
         const saveTiles = [];
         if (acts.includes('save')) saveTiles.push({ id: 'save', icon: 'save', label: 'Salvar estado', sub: info.slot ? `Slot ${info.slot}` : 'Save State', onChoose: () => close('save') });
         if (acts.includes('load')) saveTiles.push({ id: 'load', icon: 'load', label: 'Carregar estado', sub: info.slot ? `Slot ${info.slot}` : 'Load State', onChoose: () => close('load') });
-        if (saveTiles.length) addMiniGrid(saveTiles, saveTiles.length);
+        const slotTiles = [];
+        if (acts.includes('slotPrev')) slotTiles.push({ id: 'slotPrev', icon: 'back', label: 'Slot anterior', sub: 'Save State', onChoose: () => close('slotPrev') });
+        if (acts.includes('slotNext')) slotTiles.push({ id: 'slotNext', icon: 'play', label: 'Próximo slot', sub: 'Save State', onChoose: () => close('slotNext') });
+        const hasFastForward = acts.includes('fastForward');
+        if (isEmu && (saveTiles.length || slotTiles.length || hasFastForward)) {
+          addLabel(info.emuName ? `Emulador · ${info.emuName}` : 'Emulador');
+          if (saveTiles.length) addMiniGrid(saveTiles, saveTiles.length);
+          if (slotTiles.length) addMiniGrid(slotTiles, slotTiles.length);
+          if (hasFastForward) {
+            addRow({
+              id: 'fastForward',
+              icon: 'play',
+              label: 'Acelerar (Fast-Forward)',
+              sub: 'Alterna a velocidade do emulador',
+              chevron: false,
+              onChoose: () => close('fastForward')
+            });
+          }
+        } else if (saveTiles.length) {
+          addMiniGrid(saveTiles, saveTiles.length);
+        }
         // [FORK] Amigos jogando (docs/AMIGOS-STEAM-PLAN.md, fatia B): some sem chave ou sem ninguém jogando.
         loadGuideFriends();
         const gf = guideFriends && guideFriends !== 'load' ? guideFriends : null;

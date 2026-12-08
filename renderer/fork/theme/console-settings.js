@@ -255,6 +255,7 @@
           { id: 'padHomeMenu', type: 'toggle', title: t('Menu do Guia no jogo'), sub: t('Pausar, salvar, carregar, capturar a tela ou sair'), on: ui.homeMenu !== false },
           { id: 'padQuitCombo', type: 'toggle', title: t('Combo para fechar o jogo'), sub: t('Segure os botões do combo por um segundo para voltar'), on: ui.quitCombo !== false },
           { id: 'toggleBoost', type: 'toggle', title: t('Game Boost ao jogar'), sub: t('Energia em alto desempenho enquanto o jogo está aberto'), on: cbCfg.gameBoostEnabled !== false },
+          { section: t('Emuladores'), id: 'openEmuHotkeys', type: 'link', title: t('Atalhos dos emuladores'), sub: t('Remapeie Salvar/Carregar estado, trocar slot e Acelerar para cada emulador') },
           { section: t('Mais'), id: 'openPadAudio', type: 'link', title: t('Ajustes avançados de controle'), sub: t('Botões do combo, posição do Guia, Wii remote e emuladores') }
         ];
       }
@@ -469,6 +470,9 @@
         else if (rowId === 'padQuitCombo') saveUiPatch({ quitCombo: ui.quitCombo === false });
         else if (rowId === 'configGuideBtn') {
           if (window.FORK_HUB && window.FORK_HUB.openGuideButtonModal) window.FORK_HUB.openGuideButtonModal();
+        }
+        else if (rowId === 'openEmuHotkeys') {
+          if (window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.openModal) window.FORK_EMU_HOTKEYS.openModal();
         }
         else if (rowId === 'toggleR3Guide' && f && f.guideSetConfig) {
           const r = await f.guideSetConfig({ holdR3ToOpen: (snap.guide || {}).holdR3ToOpen === false });
