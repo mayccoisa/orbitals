@@ -430,4 +430,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Falha ao sincronizar Steam": "Steam sync failed",
   "Sua conta Steam foi salva e conectada.": "Your Steam account has been saved and connected.",
   "Conexão com a Steam confirmada.": "Steam connection confirmed.",
+  "Últimos jogados": "Recently played",
+  "Jogos na plataforma": "Games on platform",
+  "Mais jogado": "Most played",
 });
