@@ -5862,6 +5862,8 @@ body.fkc-console-theme .theme-fx i { animation-play-state: paused !important; }
 .fk-emu-emblem.is-sm { width: 32px; height: 32px; border-radius: 9px; padding: 5px; }
 .fk-emu-emblem.is-md { width: 38px; height: 38px; border-radius: 10px; padding: 6px; }
 .fk-emu-emblem.is-lg { width: 52px; height: 52px; border-radius: 14px; padding: 8px; }
+.fkcs-row.fk-pad-focus .fk-emu-emblem,
+.fkcs-row:focus-visible .fk-emu-emblem { background: #181a22; border-color: rgba(20, 21, 26, .22); color: #f3efe8; }
 .fk-emu-emblem-img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .fk-emu-inline-row { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .fk-emu-inline-txt { display: flex; flex-direction: column; min-width: 0; }
