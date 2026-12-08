@@ -430,4 +430,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Falha ao sincronizar Steam": "Steam sync failed",
   "Sua conta Steam foi salva e conectada.": "Your Steam account has been saved and connected.",
   "Conexão com a Steam confirmada.": "Steam connection confirmed.",
+  "Atalhos dos emuladores": "Emulator shortcuts",
+  "Remapeie Salvar/Carregar estado, trocar slot e Acelerar para cada emulador no Guia.": "Remap Save/Load state, switch slot, and Fast-forward for each emulator in the Guide.",
+  "Remapeie Salvar/Carregar estado, trocar slot e Acelerar para cada emulador": "Remap Save/Load state, switch slot, and Fast-forward for each emulator",
 });
