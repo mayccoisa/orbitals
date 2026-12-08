@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.33.0] - 2026-12-08
+
+## Orbitals Game v1.33.0
+
+### Novidades desta versão
+- **Vitrine de Plataformas redesenhada em tela única:** fita horizontal limpa com ícones de quantidade de jogos e tempo jogado, destaque para o jogo mais jogado da plataforma e mini-capas de últimos jogados.
+- **Contador de FPS estilo ROG Ally com painel completo em 3 cards:** apertar o botão do contador no Guia alterna entre desligado, FPS simples, faixa compacta e painel vertical detalhado exibindo nome da GPU e CPU, uso, temperatura, clock, VRAM/RAM e gráfico de frametime.
+- **Rota de escape de emergência para jogos travados (`LB + RB + View + Menu` por 3s):** detectado direto no XInput mesmo com o jogo congelado em tela cheia ou o Guia sem foco — vibra o controle, mata o processo na hora e devolve o foco ao Orbitals, além da opção **Forçar encerramento do jogo** no Guia.
+- **Ações de emulador no Guia e remapeamento de atalhos:** salve/carregue estado, troque de slot e ative Acelerar direto pelo Guia em jogo, com remapeamento configurável por emulador nas Configurações (Console e Desktop).
+- **Temas raros (Aureum Rift e Matrix Terminal) corrigidos no Modo Console:** especificidade e tokens reais corrigidos para transformar cores, fontes e foco de verdade ao ativar um evento de sorte.
+- **Perfil mais limpo e aba Atividade corrigida no Console:** aba Atividade carrega corretamente com botão **Tentar novamente** em caso de erro; Hero do Perfil sem o bloco "Em destaque agora", com botão único **Editar perfil**, KPIs proporcionais e selo "Nuvem" ajustado.
+
 ## [1.32.0] - 2026-12-08
 
 ## Orbitals Game v1.32.0
