@@ -64,6 +64,7 @@ contextBridge.exposeInMainWorld('home', {
     organizeCaptures: () => invoke('guide:organizeCaptures'),
     rumble: slot => invoke('guide:rumble', { slot: slot == null ? -1 : slot }),
     togglePause: () => invoke('guide:togglePause'),
-    openWindowsSettings: kind => invoke('guide:openWinSettings', { kind })
+    openWindowsSettings: kind => invoke('guide:openWinSettings', { kind }),
+    openAchSearch: (gameTitle, achTitle) => invoke('guide:openAchSearch', { gameTitle, achTitle })
   }
 });

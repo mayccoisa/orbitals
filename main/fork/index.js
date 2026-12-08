@@ -1568,6 +1568,15 @@ function registerIpc() {
     shell.openExternal(uri).catch(e => logf('open Windows settings failed:', e.message));
     return { ok: true };
   });
+  handle('guide:openAchSearch', o => {
+    const gameTitle = str(obj(o).gameTitle, 120).trim();
+    const achTitle = str(obj(o).achTitle, 120).trim();
+    const query = [gameTitle, achTitle, 'achievement guide'].filter(Boolean).join(' ').slice(0, 220);
+    if (!query) return { ok: false, error: 'Consulta vazia.' };
+    const url = 'https://www.google.com/search?q=' + encodeURIComponent(query);
+    shell.openExternal(url).catch(e => logf('openAchSearch failed:', e.message));
+    return { ok: true };
+  });
 
   // Console Boot & Game Boost (Playhub-inspired Windows Gaming Mode)
   handle('fork:console:state', () => consoleBoot.getState());

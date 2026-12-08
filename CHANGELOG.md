@@ -2,6 +2,15 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/meu-hub`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.32.0] - 2026-12-08
+
+## Orbitals Game v1.32.0
+
+### Novidades desta versão
+- **Conquistas no Modo Guia (estilo console):** layout de 2 colunas em jogo com pílulas (`Todas`, `Conquistadas`, `Pendentes`), foco sólido de alto contraste no controle, raridade e troféus metálicos, botão **Buscar guia no navegador** para conquistas pendentes e prévia/lightbox do print salvo nas conquistas desbloqueadas.
+- **Abertura instantânea com tela de carregamento:** ao clicar no atalho do Orbitals, uma tela de carregamento aparece na hora enquanto a biblioteca inicia, evitando cliques repetidos.
+- **Modal de encerrar / Modo Desktop redesenhada:** novo visual Console Obsidian com opções verticais claras e contraste corrigido no foco do controle e do mouse.
+
 ## [1.31.1] - 2026-12-07
 
 ## Orbitals Game v1.31.1
