@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.34.0] - 2026-12-08
+
+## Orbitals Game v1.34.0
+
+### Novidades desta versão
+- **Combos de controle por perfil para emuladores (ex.: `LT + X` salvar, `LT + Y` carregar):** grave combinações de botões e gatilhos (`LT`/`RT`) direto pelo controle para cada perfil; durante o jogo, o Orbitals dispara automaticamente a tecla do emulador via XInput com pulso leve de vibração, sem precisar abrir o Guia nem tocar no teclado.
+- **Sincronização real com os arquivos dos emuladores:** lê os atalhos já configurados e grava alterações de volta com backup seguro (`.orbitals.bak`) em RetroArch (`retroarch.cfg`), PCSX2 (`PCSX2.ini`), DuckStation (`settings.ini`), Dolphin (`Hotkeys.ini`), Azahar/Citra e Eden/Yuzu (`qt-config.ini`).
+- **Nova tela de Atalhos do Emulador (1 por vez) + emblemas em todas as telas:** visual Obsidian limpo sem scroll em 720p, emblema oficial de cada console/emulador nas Configurações (Desktop e Console) e no Onboarding, keycaps e botões pílula.
+- **Validador real de emulador e pasta de jogos:** mostra em tempo real se o executável e a pasta de ROMs são válidos, quantos jogos compatíveis foram encontrados ou se a pasta está vazia/ausente.
+- **Versão instalada e atualização silenciosa de emuladores:** exibe a versão instalada de cada emulador e permite atualizar direto pela fonte oficial (com verificação SHA-256) preservando `bios/`, `memcards/`, `inis/`, `saves/` e configurações.
+- **Botão "Atualizar jogos" dentro da plataforma:** reescaneie os jogos de qualquer emulador diretamente pelo cabeçalho da plataforma tanto no Modo Console quanto no Modo Desktop.
+
 ## [1.33.0] - 2026-12-08
 
 ## Orbitals Game v1.33.0
