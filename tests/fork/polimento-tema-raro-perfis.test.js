@@ -101,3 +101,14 @@ test('orçamento: novos arquivos sob demanda ficam abaixo de 60 KB e não entram
     assert.ok(size < 60 * 1024, `${rel} excedeu 60 KB (${size} bytes)`);
   }
 });
+
+test('lucky-theme.css vence especificidade de #forkHub.fkc-root e sobrescreve tokens reais do Console', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'renderer/fork/lucky-theme/lucky-theme.css'), 'utf8');
+  assert.match(css, /html\[data-lucky-theme\]\s+#forkHub\.fkc-root\s*\{/);
+  assert.match(css, /--fkc-ink:\s*var\(--fk-lucky-text\)/);
+  assert.match(css, /--fkc-ink-2:\s*var\(--fk-lucky-text2\)/);
+  assert.match(css, /--fkc-sel-bg:\s*var\(--fk-lucky-focus\)/);
+  assert.match(css, /--fkc-font:\s*var\(--fk-lucky-font\)/);
+  assert.match(css, /#forkHub\.fkc-root\s+\.fkc-bar/);
+  assert.match(css, /#forkHub\.fkc-root\s+\.fx-focus/);
+});
