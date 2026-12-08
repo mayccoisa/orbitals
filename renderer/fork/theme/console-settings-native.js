@@ -72,7 +72,8 @@
       vis.forEach((s, i) => {
         const dir = (s.c.romDirs || [])[0];
         // Emulador primeiro, jogos depois (dono, 06/12/2026), na mesma ordem do Desktop e da configuração inicial.
-        out.push({ section: i === 0 ? t('Consoles e emuladores') : '', id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', title: s.name, sub: s.c.emulator ? t('Emulador: {nome}', { nome: base(s.c.emulator) }) : s.emuName ? t('Emulador: {nome}, encontrado sozinho', { nome: s.emuName }) : t('Emulador: encontrado sozinho'), btn: t('Trocar emulador') });
+        const emb = (root.FORK_EMU_HOTKEYS && root.FORK_EMU_HOTKEYS.renderEmblem) ? root.FORK_EMU_HOTKEYS.renderEmblem(s.id, s.name, 'md') : '';
+        out.push({ section: i === 0 ? t('Consoles e emuladores') : '', id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', emblem: emb, title: s.name, sub: s.c.emulator ? t('Emulador: {nome}', { nome: base(s.c.emulator) }) : s.emuName ? t('Emulador: {nome}, encontrado sozinho', { nome: s.emuName }) : t('Emulador: encontrado sozinho'), btn: t('Trocar emulador') });
         out.push({ id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: t('Jogos do {console}', { console: s.name }), sub: dir ? t('Pasta: {pasta}', { pasta: base(dir) }) : t('Sem pasta de jogos'), btn: dir ? t('Trocar pasta') : t('Escolher pasta') });
       });
       if (hidden.length) {

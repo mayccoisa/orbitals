@@ -5,17 +5,18 @@
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const emuSync = require('./emu-hotkeys-sync');
 
 const EMULATORS = [
-  { id: 'retroarch', name: 'RetroArch' },
-  { id: 'pcsx2', name: 'PCSX2 (PS2)' },
-  { id: 'dolphin', name: 'Dolphin (GC / Wii)' },
-  { id: 'ppsspp', name: 'PPSSPP (PSP)' },
-  { id: 'duckstation', name: 'DuckStation (PS1)' },
-  { id: 'azahar', name: 'Azahar / Citra (3DS)' },
-  { id: 'eden', name: 'Eden / Yuzu (Switch)' },
-  { id: 'cemu', name: 'Cemu (Wii U)' },
-  { id: 'rpcs3', name: 'RPCS3 (PS3)' }
+  { id: 'retroarch', name: 'RetroArch', tag: 'Multi' },
+  { id: 'pcsx2', name: 'PCSX2', tag: 'PS2' },
+  { id: 'dolphin', name: 'Dolphin', tag: 'GC / Wii' },
+  { id: 'ppsspp', name: 'PPSSPP', tag: 'PSP' },
+  { id: 'duckstation', name: 'DuckStation', tag: 'PS1' },
+  { id: 'azahar', name: 'Azahar / Citra', tag: '3DS' },
+  { id: 'eden', name: 'Eden / Yuzu', tag: 'Switch' },
+  { id: 'cemu', name: 'Cemu', tag: 'Wii U' },
+  { id: 'rpcs3', name: 'RPCS3', tag: 'PS3' }
 ];
 
 const ACTIONS = [
@@ -50,6 +51,8 @@ const KEY_RE = /^(?:(?:ctrl|alt|shift)\+)*(?:f(?:[1-9]|1[0-2])|[a-z0-9]|space|ta
 
 let filePath = '';
 let log = () => {};
+let getCfg = () => null;
+let pathOverrides = null;
 let overrides = {};
 
 function sanitizeKey(raw) {
@@ -74,8 +77,10 @@ function sanitizeMap(raw) {
   return out;
 }
 
-function init(dataDir, logger) {
+function init(dataDir, logger, cfgGetter, configPathOverrides) {
   log = typeof logger === 'function' ? logger : () => {};
+  getCfg = typeof cfgGetter === 'function' ? cfgGetter : () => null;
+  pathOverrides = configPathOverrides || null;
   filePath = dataDir ? path.join(dataDir, 'emu-hotkeys.json') : '';
   overrides = {};
   if (!filePath) return;
@@ -116,10 +121,22 @@ function labelOf(kind) {
 
 function resolveFor(kind, systemOverrides) {
   const base = Object.assign({}, DEFAULTS[kind] || {});
-  const userMap = overrides[kind] || {};
-  for (const [k, v] of Object.entries(userMap)) {
-    if (v === '') delete base[k];
-    else if (v) base[k] = v;
+  const syncInfo = emuSync.readEmulatorHotkeys(kind, safeCfg(), pathOverrides);
+  if (syncInfo && syncInfo.found && syncInfo.values) {
+    for (const [k, v] of Object.entries(syncInfo.values)) {
+      if (!ALLOWED_ACTION_IDS.has(k)) continue;
+      if (v === '') delete base[k];
+      else {
+        const s = sanitizeKey(v);
+        if (s) base[k] = s;
+      }
+    }
+  } else {
+    const userMap = overrides[kind] || {};
+    for (const [k, v] of Object.entries(userMap)) {
+      if (v === '') delete base[k];
+      else if (v) base[k] = v;
+    }
   }
   if (systemOverrides && typeof systemOverrides === 'object') {
     for (const [k, v] of Object.entries(systemOverrides)) {
@@ -131,15 +148,32 @@ function resolveFor(kind, systemOverrides) {
   return base;
 }
 
-function getState() {
+function safeCfg() {
+  try { return typeof getCfg === 'function' ? getCfg() : null; } catch (e) { return null; }
+}
+
+function getState(lastSync) {
   const effective = {};
-  for (const e of EMULATORS) effective[e.id] = resolveFor(e.id);
+  const sync = {};
+  const cfg = safeCfg();
+  for (const e of EMULATORS) {
+    const info = emuSync.readEmulatorHotkeys(e.id, cfg, pathOverrides);
+    sync[e.id] = {
+      supported: !!info.supported,
+      found: !!info.found,
+      fileName: info.fileName || '',
+      configPath: info.configPath || ''
+    };
+    effective[e.id] = resolveFor(e.id);
+  }
   return {
     emulators: EMULATORS,
     actions: ACTIONS,
     defaults: DEFAULTS,
     overrides: JSON.parse(JSON.stringify(overrides)),
-    effective
+    effective,
+    sync,
+    lastSync: lastSync || null
   };
 }
 
@@ -158,7 +192,9 @@ async function saveEmulator(emuId, hotkeys) {
   if (Object.keys(diff).length) overrides[id] = diff;
   else delete overrides[id];
   await persist();
-  return getState();
+  const syncRes = await emuSync.writeEmulatorHotkeys(id, clean, safeCfg(), pathOverrides);
+  if (syncRes.synced) log(`[fork:emu-hotkeys] synced ${id} -> ${syncRes.fileName}`);
+  return getState(syncRes);
 }
 
 async function resetEmulator(emuId) {
@@ -166,7 +202,12 @@ async function resetEmulator(emuId) {
   if (!ALLOWED_EMU_IDS.has(id)) throw new Error('Emulador inválido.');
   delete overrides[id];
   await persist();
-  return getState();
+  const def = DEFAULTS[id] || {};
+  const fullDefaults = {};
+  for (const act of ACTIONS) fullDefaults[act.id] = def[act.id] || '';
+  const syncRes = await emuSync.writeEmulatorHotkeys(id, fullDefaults, safeCfg(), pathOverrides);
+  if (syncRes.synced) log(`[fork:emu-hotkeys] reset & synced ${id} -> ${syncRes.fileName}`);
+  return getState(syncRes);
 }
 
 module.exports = {

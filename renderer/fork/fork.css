@@ -5852,23 +5852,71 @@ body.fkc-console-theme .theme-fx i { animation-play-state: paused !important; }
 .fk-mc-foot { margin-top: 14px; display: flex; justify-content: flex-end; }
 .fk-mc-cancel { width: 100%; justify-content: center; }
 
-/* [FORK] Modal de remapeamento de atalhos de emuladores (docs/EMULADOR-ACOES-PLAN.md) */
-.fk-emu-hk-box { width: min(680px, 94vw); max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; }
-.fk-emu-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 14px; }
-.fk-emu-tab { font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; cursor: pointer;
-  background: rgba(243, 239, 232, .06); color: rgba(243, 239, 232, .72); border: 1px solid rgba(243, 239, 232, .1);
-  transition: background .14s ease, color .14s ease, border-color .14s ease; }
-.fk-emu-tab:hover, .fk-emu-tab.fk-pad-focus { background: rgba(243, 239, 232, .16) !important; color: #f3efe8 !important; }
-.fk-emu-tab.on, .fk-emu-tab.on.fk-pad-focus { background: #f3efe8 !important; color: #14151a !important; border-color: #f3efe8 !important; }
-.fk-emu-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
-.fk-emu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px;
-  background: rgba(243, 239, 232, .048); border: 1px solid rgba(243, 239, 232, .08); }
-.fk-emu-row-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.fk-emu-row-copy strong { font-size: 14px; font-weight: 600; color: #f3efe8; }
-.fk-emu-row-copy small { font-size: 12.5px; color: rgba(243, 239, 232, .62); font-family: ui-monospace, Consolas, monospace; }
-.fk-emu-row-acts { display: flex; align-items: center; gap: 8px; flex: none; }
-.fk-emu-row-acts .fk-btn { min-height: 34px; padding: 5px 12px; font-size: 12.5px; }
-.fk-emu-status { margin: 10px 0 0 !important; font-size: 13px !important; color: #4ade80 !important; }
+/* [FORK] Modal de remapeamento e sincronização de atalhos de emuladores (1 emulador por vez) */
+.fk-emu-hk-box { width: min(760px, 94vw); max-height: 90vh; padding: 0 !important; overflow: hidden; border-radius: 18px; }
+.fk-emu-single { display: flex; flex-direction: column; padding: 22px 24px 18px; gap: 18px; }
+.fk-emu-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.fk-emu-top-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+.fk-emu-emblem { width: 52px; height: 52px; border-radius: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); color: #f3efe8; padding: 8px; box-sizing: border-box; }
+.fk-emu-emblem.is-sm { width: 32px; height: 32px; border-radius: 9px; padding: 5px; }
+.fk-emu-emblem.is-md { width: 38px; height: 38px; border-radius: 10px; padding: 6px; }
+.fk-emu-emblem.is-lg { width: 52px; height: 52px; border-radius: 14px; padding: 8px; }
+.fk-emu-emblem-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.fk-emu-inline-row { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.fk-emu-inline-txt { display: flex; flex-direction: column; min-width: 0; }
+.fk-emu-top-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fk-emu-title-line { display: flex; align-items: center; gap: 10px; }
+.fk-emu-title-line h2 { margin: 0 !important; font-size: 22px !important; font-weight: 600 !important; letter-spacing: -0.02em; color: #f3efe8; }
+.fk-emu-plat-chip { font-size: 11px; font-weight: 600; color: rgba(243, 239, 232, .72); padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+.fk-emu-sync-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: rgba(243, 239, 232, .62); }
+.fk-emu-sync-pill i { width: 7px; height: 7px; border-radius: 999px; background: rgba(243, 239, 232, .35); flex: none; }
+.fk-emu-sync-pill.is-synced { color: #86efac; }
+.fk-emu-sync-pill.is-synced i { background: #4ade80; }
+.fk-emu-picker { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px;
+  background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .1); flex: none; }
+.fk-emu-step { font: inherit; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent;
+  color: rgba(243, 239, 232, .78); font-size: 18px; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; transition: background .12s ease, color .12s ease; }
+.fk-emu-step:hover, .fk-emu-step.fk-pad-focus { background: rgba(255, 255, 255, .12) !important; color: #f3efe8 !important; }
+.fk-emu-select { font: inherit; font-size: 13px; font-weight: 500; color: #f3efe8; background: transparent; border: 0;
+  padding: 0 8px; height: 32px; border-radius: 8px; cursor: pointer; outline: none; min-width: 170px; }
+.fk-emu-select option { background: #16181f; color: #f3efe8; }
+.fk-emu-select:focus, .fk-emu-select.fk-pad-focus { background: rgba(255, 255, 255, .08); }
+.fk-emu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fk-emu-row { position: relative; display: flex; align-items: stretch; border-radius: 12px;
+  background: rgba(255, 255, 255, .038); border: 1px solid rgba(255, 255, 255, .08);
+  transition: background .14s ease, border-color .14s ease; }
+.fk-emu-row:hover { background: rgba(255, 255, 255, .065); border-color: rgba(255, 255, 255, .16); }
+.fk-emu-row.is-capturing { background: rgba(56, 224, 240, .09); border-color: rgba(56, 224, 240, .55); }
+.fk-emu-row.is-empty { opacity: .78; }
+.fk-emu-card-hit { font: inherit; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 11px 13px;
+  background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left; border-radius: 12px; }
+.fk-emu-card-hit.fk-pad-focus { outline: 2px solid #f3efe8; outline-offset: -2px; background: rgba(255, 255, 255, .09) !important; }
+.fk-emu-card-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fk-emu-ico { display: inline-flex; align-items: center; justify-content: center; color: rgba(243, 239, 232, .65); flex: none; }
+.fk-emu-label { font-size: 13.5px; font-weight: 500; color: #f3efe8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fk-emu-card-val { display: flex; align-items: center; min-height: 24px; }
+.fk-emu-keys { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.fk-emu-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 24px; padding: 0 8px;
+  border-radius: 6px; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; font-weight: 600;
+  color: #f3efe8; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); }
+.fk-emu-plus { font-size: 11px; color: rgba(243, 239, 232, .45); }
+.fk-emu-empty { font-size: 12px; color: rgba(243, 239, 232, .42); }
+.fk-emu-listening { font-size: 12px; font-weight: 500; color: #67e8f9; }
+.fk-emu-clear { font: inherit; position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 7px;
+  border: 1px solid transparent; background: transparent; color: rgba(243, 239, 232, .42); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1;
+  transition: background .12s ease, color .12s ease; }
+.fk-emu-clear:hover, .fk-emu-clear.fk-pad-focus { background: rgba(248, 113, 113, .16) !important; color: #fca5a5 !important; border-color: rgba(248, 113, 113, .35) !important; }
+.fk-emu-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.fk-emu-status { font-size: 12.5px; font-weight: 500; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fk-emu-status.is-muted { color: rgba(243, 239, 232, .52); }
+.fk-emu-status.is-ok { color: #86efac; }
+.fk-emu-status.is-err { color: #fca5a5; }
+.fk-emu-foot-acts { display: flex; align-items: center; gap: 10px; flex: none; }
+.fk-emu-foot-acts .fk-btn { min-height: 38px; padding: 7px 18px; font-size: 13px; border-radius: 999px !important; }
+.fk-emu-foot-acts .fk-btn.fk-pad-focus { outline: 2px solid #f3efe8; outline-offset: 2px; border-radius: 999px !important; }
 
 /* [FORK] Telas antigas (TELAS-ANTIGAS-PLAN): fundo do Orbitals por cima da estante 3D e da sala do upstream (z < 10)
    e por baixo de #launch, .insert e .setup. O Details e o Personalizar do upstream ficam com a estante, como antes. */

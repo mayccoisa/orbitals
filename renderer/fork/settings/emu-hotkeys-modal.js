@@ -1,9 +1,98 @@
 'use strict';
-// [FORK] Modal de remapeamento de atalhos de emuladores (docs/EMULADOR-ACOES-PLAN.md).
-// Acessível por Configurações -> Controle -> Emuladores (tanto no Desktop quanto no Console).
+// [FORK] Modal de remapeamento e sincronização de atalhos de emuladores (1 emulador por vez).
+// Acessível por Configurações -> Controle -> Atalhos dos emuladores (Console e Desktop) ou openModal(emuId).
 (function (root) {
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
+
+  const EMU_ICONS = {
+    retroarch: {
+      svg: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7.5 6h2v2h5V6h2v2h1.5v3h2v4h-2v2h-2v2h-2v-2h-4v2H8v-2H6v-2H4v-4h2V8h1.5V6zm1.5 5v2h2v-2H9zm4 0v2h2v-2h-2z"/></svg>'
+    },
+    pcsx2: { img: 'fork/logos/ps2.png' },
+    dolphin: { img: 'fork/logos/gc.png' },
+    ppsspp: { img: 'fork/logos/psp.png' },
+    duckstation: { img: 'fork/logos/psx.png' },
+    azahar: { img: 'fork/logos/n3ds.png' },
+    citra: { img: 'fork/logos/n3ds.png' },
+    eden: { img: 'fork/logos/sw.png' },
+    yuzu: { img: 'fork/logos/sw.png' },
+    cemu: { img: 'fork/logos/wiiu.png' },
+    rpcs3: { img: 'fork/logos/ps3.png' }
+  };
+
+  const SYS_LOGOS = {
+    ps2: 'ps2', ps3: 'ps3', ps4: 'ps4', ps5: 'ps5', psp: 'psp', psx: 'psx', ps1: 'psx',
+    gc: 'gc', gamecube: 'gc', wii: 'wii', wiiu: 'wiiu', n3ds: 'n3ds', '3ds': 'n3ds',
+    nds: 'nds', ds: 'nds', n64: 'n64', snes: 'snes', nes: 'nes', gba: 'gba', gb: 'gb', gbc: 'gbc',
+    sw: 'sw', switch: 'sw', sw2: 'sw2', dreamcast: 'dreamcast', saturn: 'saturn',
+    megadrive: 'megadrive', genesis: 'megadrive', mastersystem: 'mastersystem',
+    arcade: 'arcade', mame: 'arcade', fbneo: 'arcade', x360: 'x360', xbox: 'xbox'
+  };
+
+  function resolveIconEntry(idOrName) {
+    const raw = String(idOrName || '').trim().toLowerCase();
+    if (!raw) return null;
+    if (EMU_ICONS[raw]) return EMU_ICONS[raw];
+    if (SYS_LOGOS[raw]) return { img: `fork/logos/${SYS_LOGOS[raw]}.png` };
+    if (/retroarch/.test(raw)) return EMU_ICONS.retroarch;
+    if (/pcsx2/.test(raw)) return EMU_ICONS.pcsx2;
+    if (/dolphin/.test(raw)) return EMU_ICONS.dolphin;
+    if (/ppsspp/.test(raw)) return EMU_ICONS.ppsspp;
+    if (/duckstation/.test(raw)) return EMU_ICONS.duckstation;
+    if (/azahar|citra|lime3ds/.test(raw)) return EMU_ICONS.azahar;
+    if (/eden|yuzu|suyu|sudachi|ryujinx/.test(raw)) return EMU_ICONS.eden;
+    if (/cemu/.test(raw)) return EMU_ICONS.cemu;
+    if (/rpcs3/.test(raw)) return EMU_ICONS.rpcs3;
+    if (/xenia/.test(raw)) return { img: 'fork/logos/x360.png' };
+    if (/shadps4/.test(raw)) return { img: 'fork/logos/ps4.png' };
+    return null;
+  }
+
+  function renderEmuIcon(emuId, name) {
+    const entry = resolveIconEntry(emuId) || resolveIconEntry(name);
+    if (entry && entry.img) {
+      return `<img class="fk-emu-emblem-img" src="${esc(entry.img)}" alt="${esc(name || emuId || '')}">`;
+    }
+    if (entry && entry.svg) return entry.svg;
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M8 10v4M6 12h4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>';
+  }
+
+  function renderEmblem(idOrName, name, size) {
+    const sz = size === 'lg' ? 'is-lg' : size === 'md' ? 'is-md' : 'is-sm';
+    return `<span class="fk-emu-emblem ${sz}" aria-hidden="true">${renderEmuIcon(idOrName, name)}</span>`;
+  }
+
+  const ACTION_META = {
+    save: {
+      title: 'Salvar estado',
+      ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>'
+    },
+    load: {
+      title: 'Carregar estado',
+      ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>'
+    },
+    slotPrev: {
+      title: 'Slot anterior',
+      ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>'
+    },
+    slotNext: {
+      title: 'Próximo slot',
+      ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>'
+    },
+    fastForward: {
+      title: 'Acelerar',
+      ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>'
+    },
+    pause: {
+      title: 'Pausar emulador',
+      ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>'
+    },
+    shot: {
+      title: 'Captura do emulador',
+      ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
+    }
+  };
 
   function eventToCombo(e) {
     if (!e) return '';
@@ -37,26 +126,43 @@
     return parts.join('+');
   }
 
-  function formatCombo(combo) {
-    if (!combo) return 'Não definido';
-    return String(combo)
-      .split('+')
-      .map(p => (p === 'space' ? 'Espaço' : p.toUpperCase()))
-      .join(' + ');
+  function formatPart(p) {
+    if (p === 'space') return 'Espaço';
+    if (p === 'ctrl') return 'Ctrl';
+    if (p === 'shift') return 'Shift';
+    if (p === 'alt') return 'Alt';
+    if (p === 'tab') return 'Tab';
+    return String(p).toUpperCase();
   }
 
-  async function openModal() {
+  function formatCombo(combo) {
+    if (!combo) return 'Desativado';
+    return String(combo).split('+').filter(Boolean).map(formatPart).join(' + ');
+  }
+
+  function renderKeycaps(combo) {
+    if (!combo) return '<span class="fk-emu-empty">Desativado</span>';
+    return String(combo).split('+').filter(Boolean)
+      .map(p => `<kbd class="fk-emu-kbd">${esc(formatPart(p))}</kbd>`)
+      .join('<span class="fk-emu-plus">+</span>');
+  }
+
+  async function openModal(initialEmuId) {
     const api = forkApi();
     if (!api || !api.emuHotkeysGet || !root.FORK_MODAL) return null;
     let state = await api.emuHotkeysGet();
-    let activeEmu = (state.emulators && state.emulators[0] && state.emulators[0].id) || 'retroarch';
+    const emus = state.emulators || [];
+    const requested = initialEmuId && emus.find(e => e.id === initialEmuId);
+    const syncedFirst = emus.find(e => state.sync && state.sync[e.id] && state.sync[e.id].found);
+    let activeEmu = (requested && requested.id) || (syncedFirst && syncedFirst.id) || (emus[0] && emus[0].id) || 'retroarch';
     let capturingAction = null;
     let statusMsg = '';
+    let statusTone = 'muted';
 
     const back = root.FORK_MODAL.open({
       className: 'fk-mode-confirm fk-emu-hk-modal',
-      ariaLabel: 'Atalhos dos emuladores',
-      html: '<div class="fk-mc fk-emu-hk-box"><div id="fkEmuHkBody">Carregando…</div></div>',
+      ariaLabel: 'Atalhos do emulador',
+      html: '<div class="fk-mc fk-emu-hk-box"><div id="fkEmuHkBody" class="fk-emu-single">Carregando…</div></div>',
       onClose: () => {
         capturingAction = null;
         window.removeEventListener('keydown', onCaptureKey, true);
@@ -70,6 +176,7 @@
       if (e.key === 'Escape') {
         capturingAction = null;
         statusMsg = 'Gravação cancelada.';
+        statusTone = 'muted';
         paint();
         return;
       }
@@ -87,9 +194,20 @@
       current[actId] = value;
       try {
         state = await api.emuHotkeysSave(activeEmu, current);
-        statusMsg = value ? `Atalho salvo: ${formatCombo(value)}` : 'Atalho removido.';
+        const syncedFile = state.lastSync && state.lastSync.synced ? state.lastSync.fileName : '';
+        if (value) {
+          statusMsg = syncedFile
+            ? `Salvo (${formatCombo(value)}) e sincronizado com ${syncedFile}.`
+            : `Atalho salvo no Guia: ${formatCombo(value)}.`;
+        } else {
+          statusMsg = syncedFile
+            ? `Atalho removido e sincronizado com ${syncedFile}.`
+            : 'Atalho removido do Guia.';
+        }
+        statusTone = 'ok';
       } catch (e) {
         statusMsg = (e && e.message) || 'Erro ao salvar atalho.';
+        statusTone = 'err';
       }
       paint();
     }
@@ -98,76 +216,133 @@
       capturingAction = null;
       try {
         state = await api.emuHotkeysReset(activeEmu);
-        statusMsg = 'Atalhos restaurados para o padrão.';
+        const syncedFile = state.lastSync && state.lastSync.synced ? state.lastSync.fileName : '';
+        statusMsg = syncedFile
+          ? `Padrões restaurados e sincronizados com ${syncedFile}.`
+          : 'Atalhos restaurados para o padrão.';
+        statusTone = 'ok';
       } catch (e) {
         statusMsg = (e && e.message) || 'Erro ao restaurar padrões.';
+        statusTone = 'err';
       }
+      paint();
+    }
+
+    function stepEmulator(delta) {
+      const list = state.emulators || [];
+      if (list.length <= 1) return;
+      const idx = Math.max(0, list.findIndex(e => e.id === activeEmu));
+      activeEmu = list[(idx + delta + list.length) % list.length].id;
+      capturingAction = null;
+      statusMsg = '';
       paint();
     }
 
     function paint() {
       const host = back.querySelector('#fkEmuHkBody');
       if (!host) return;
+      const list = state.emulators || [];
+      const curIdx = Math.max(0, list.findIndex(e => e.id === activeEmu));
+      const curEmu = list[curIdx] || { id: activeEmu, name: activeEmu, tag: '' };
       const eff = (state.effective && state.effective[activeEmu]) || {};
       const ov = (state.overrides && state.overrides[activeEmu]) || {};
-      const hasCustom = Object.keys(ov).length > 0;
+      const syncInfo = (state.sync && state.sync[activeEmu]) || { supported: false, found: false, fileName: '' };
+      const hasCustom = Object.keys(ov).length > 0 || syncInfo.found;
 
-      const tabsHtml = (state.emulators || []).map(e =>
-        `<button type="button" class="fk-emu-tab${e.id === activeEmu ? ' on' : ''}" data-emu="${esc(e.id)}">${esc(e.name)}</button>`
-      ).join('');
+      const selectOpts = list.map(e => {
+        const s = (state.sync && state.sync[e.id] && state.sync[e.id].found) ? ' ●' : '';
+        const label = e.tag ? `${e.name} (${e.tag})${s}` : `${e.name}${s}`;
+        return `<option value="${esc(e.id)}"${e.id === activeEmu ? ' selected' : ''}>${esc(label)}</option>`;
+      }).join('');
 
-      const rowsHtml = (state.actions || []).map(a => {
+      const syncBadge = syncInfo.found
+        ? `<span class="fk-emu-sync-pill is-synced"><i aria-hidden="true"></i>Sincronizado · ${esc(syncInfo.fileName)}</span>`
+        : syncInfo.supported
+          ? '<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>Somente no Guia · arquivo do emulador não encontrado</span>'
+          : '<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>Somente no Guia · atalho enviado à janela</span>';
+
+      const cardsHtml = (state.actions || []).map(a => {
+        const meta = ACTION_META[a.id] || { title: a.label, ico: '' };
         const val = eff[a.id] || '';
         const isCap = capturingAction === a.id;
-        return `<div class="fk-emu-row">
-          <div class="fk-emu-row-copy">
-            <strong>${esc(a.label)}</strong>
-            <small>${isCap ? 'Pressione a tecla desejada (Esc cancela)…' : esc(formatCombo(val))}</small>
-          </div>
-          <div class="fk-emu-row-acts">
-            <button type="button" class="fk-btn${isCap ? ' primary' : ''}" data-cap="${esc(a.id)}">${isCap ? 'Ouvindo…' : 'Gravar tecla'}</button>
-            ${val ? `<button type="button" class="fk-btn" data-clear="${esc(a.id)}">Limpar</button>` : ''}
-          </div>
+        return `<div class="fk-emu-row${isCap ? ' is-capturing' : ''}${!val && !isCap ? ' is-empty' : ''}">
+          <button type="button" class="fk-emu-card-hit" data-cap="${esc(a.id)}">
+            <span class="fk-emu-card-top">
+              <span class="fk-emu-ico">${meta.ico}</span>
+              <span class="fk-emu-label">${esc(meta.title)}</span>
+            </span>
+            <span class="fk-emu-card-val">
+              ${isCap
+                ? '<span class="fk-emu-listening">Pressione a tecla… (Esc cancela)</span>'
+                : `<span class="fk-emu-keys">${renderKeycaps(val)}</span>`}
+            </span>
+          </button>
+          ${val && !isCap ? `<button type="button" class="fk-emu-clear" data-clear="${esc(a.id)}" title="Limpar atalho" aria-label="Limpar ${esc(meta.title)}">×</button>` : ''}
         </div>`;
       }).join('');
 
-      host.innerHTML = `
-        <div class="fk-mc-eyebrow">EMULADORES NO MODO GUIA</div>
-        <h2>Atalhos dos emuladores</h2>
-        <p>Quando um emulador estiver aberto, o Guia mostra essas ações e envia a tecla configurada abaixo.</p>
-        <div class="fk-emu-tabs">${tabsHtml}</div>
-        <div class="fk-emu-list">${rowsHtml}</div>
-        ${statusMsg ? `<p class="fk-emu-status">${esc(statusMsg)}</p>` : ''}
-        <div class="fk-mc-actions">
-          ${hasCustom ? '<button type="button" class="fk-btn" data-reset>Restaurar padrão</button>' : ''}
-          <button type="button" class="fk-btn primary" data-close>Concluir</button>
-        </div>
-      `;
+      const footHint = statusMsg
+        ? `<span class="fk-emu-status is-${statusTone}">${esc(statusMsg)}</span>`
+        : '<span class="fk-emu-status is-muted">Clique em uma ação para gravar a nova tecla</span>';
 
-      host.querySelectorAll('[data-emu]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          capturingAction = null;
-          activeEmu = btn.dataset.emu;
-          statusMsg = '';
-          paint();
-        });
+      host.innerHTML = `
+        <header class="fk-emu-top">
+          <div class="fk-emu-top-left">
+            <div class="fk-emu-emblem">${renderEmuIcon(curEmu.id, curEmu.name)}</div>
+            <div class="fk-emu-top-copy">
+              <span class="fk-mc-eyebrow">ATALHOS DO EMULADOR</span>
+              <div class="fk-emu-title-line">
+                <h2>${esc(curEmu.name)}</h2>
+                ${curEmu.tag ? `<span class="fk-emu-plat-chip">${esc(curEmu.tag)}</span>` : ''}
+              </div>
+              ${syncBadge}
+            </div>
+          </div>
+          <div class="fk-emu-picker" aria-label="Escolher emulador">
+            <button type="button" class="fk-emu-step" data-emu-prev aria-label="Emulador anterior">‹</button>
+            <select class="fk-emu-select" data-emu-select aria-label="Emulador">${selectOpts}</select>
+            <button type="button" class="fk-emu-step" data-emu-next aria-label="Próximo emulador">›</button>
+          </div>
+        </header>
+        <div class="fk-emu-grid">${cardsHtml}</div>
+        <footer class="fk-emu-foot">
+          ${footHint}
+          <div class="fk-emu-foot-acts">
+            <button type="button" class="fk-btn" data-emu-reset ${hasCustom ? '' : 'disabled'}>Restaurar padrões</button>
+            <button type="button" class="fk-btn primary" data-emu-close>Fechar</button>
+          </div>
+        </footer>`;
+
+      const prevBtn = host.querySelector('[data-emu-prev]');
+      const nextBtn = host.querySelector('[data-emu-next]');
+      const sel = host.querySelector('[data-emu-select]');
+      if (prevBtn) prevBtn.addEventListener('click', () => stepEmulator(-1));
+      if (nextBtn) nextBtn.addEventListener('click', () => stepEmulator(1));
+      if (sel) sel.addEventListener('change', () => {
+        activeEmu = sel.value;
+        capturingAction = null;
+        statusMsg = '';
+        paint();
       });
+
       host.querySelectorAll('[data-cap]').forEach(btn => {
         btn.addEventListener('click', () => {
-          capturingAction = capturingAction === btn.dataset.cap ? null : btn.dataset.cap;
-          statusMsg = '';
+          const id = btn.getAttribute('data-cap');
+          capturingAction = capturingAction === id ? null : id;
+          statusMsg = capturingAction ? 'Pressione a combinação de teclas desejada…' : '';
+          statusTone = 'muted';
           paint();
         });
       });
       host.querySelectorAll('[data-clear]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          capturingAction = null;
-          saveSingle(btn.dataset.clear, '');
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          saveSingle(btn.getAttribute('data-clear'), '');
         });
       });
-      const resetBtn = host.querySelector('[data-reset]');
-      if (resetBtn) resetBtn.addEventListener('click', () => resetCurrent());
-      const closeBtn = host.querySelector('[data-close]');
+      const resetBtn = host.querySelector('[data-emu-reset]');
+      if (resetBtn) resetBtn.addEventListener('click', resetCurrent);
+      const closeBtn = host.querySelector('[data-emu-close]');
       if (closeBtn) closeBtn.addEventListener('click', () => back._fkClose());
     }
 
@@ -175,5 +350,5 @@
     return back;
   }
 
-  root.FORK_EMU_HOTKEYS = { openModal, eventToCombo, formatCombo };
-})(typeof window !== 'undefined' ? window : globalThis);
+  root.FORK_EMU_HOTKEYS = { openModal, eventToCombo, formatCombo, renderEmblem };
+})(window);

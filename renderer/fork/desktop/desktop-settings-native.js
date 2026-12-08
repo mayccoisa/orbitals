@@ -112,7 +112,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
           const more = (s.c.romDirs || []).length > 1 ? ` <span class="fkdn-more">+${s.c.romDirs.length - 1}</span>` : '';
           const emu = s.c.emulator || '';
           return `<div class="fkdn-tr" role="row">
-            <span role="cell" class="fkdn-sys"><b>${esc(s.name)}</b><small>${t({ one: '{n} jogo', other: '{n} jogos' }, { n: s.games })}</small></span>
+            <span role="cell" class="fkdn-sys"><span class="fk-emu-inline-row">${(window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.renderEmblem) ? window.FORK_EMU_HOTKEYS.renderEmblem(s.id, s.name, 'sm') : ''}<span class="fk-emu-inline-txt"><b>${esc(s.name)}</b><small>${t({ one: '{n} jogo', other: '{n} jogos' }, { n: s.games })}</small></span></span></span>
             <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-dn-emu="${esc(s.id)}" aria-label="${esc(t('Trocar o emulador de {console}', { console: s.name }))}"><b>${esc(emu ? base(emu) : (s.emuName || t('Emulador')))}</b><small title="${esc(emu)}">${esc(emu || t('Encontrado sozinho'))}</small></button></span>
             <span role="cell" class="fkdn-path">${dir ? `<span title="${esc(dir)}">${esc(dir)}</span>${more}` : `<button type="button" class="fkdn-warn" data-dn-rom="${esc(s.id)}">${t('Escolher pasta')}</button>`}</span>
             <span role="cell" class="fkdn-acts"><button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="${esc(t('Alterar a pasta de jogos de {console}', { console: s.name }))}">${t('Alterar pasta')}</button></span>
@@ -152,8 +152,12 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       if (!groups.has(k)) groups.set(k, x);
     });
     if (!groups.size) return row(t('Login nos emuladores'), t('Nenhum emulador com conquistas configurado.'), btn('raEmu', busy.raEmu ? t('Verificando…') : t('Verificar de novo')));
-    return [...groups.entries()].map(([k, x]) => row(esc(base(k) || k), esc(x.user ? t('Conta {conta}', { conta: x.user }) : (x.detail || '')),
-      pill(RA_STATE[x.state] || t('Não verificado'), x.state === 'ok' ? 'latest' : 'warn'))).join('')
+    return [...groups.entries()].map(([k, x]) => {
+      const label = base(k) || k;
+      const emb = (window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.renderEmblem) ? window.FORK_EMU_HOTKEYS.renderEmblem(k, label, 'sm') : '';
+      return row(`<span class="fk-emu-inline-row">${emb}<span>${esc(label)}</span></span>`, esc(x.user ? t('Conta {conta}', { conta: x.user }) : (x.detail || '')),
+        pill(RA_STATE[x.state] || t('Não verificado'), x.state === 'ok' ? 'latest' : 'warn'));
+    }).join('')
       + `<div class="fkds-dashed-row">${btn('raEmu', busy.raEmu ? t('Verificando…') : t('Verificar de novo'))}</div>`;
   }
 

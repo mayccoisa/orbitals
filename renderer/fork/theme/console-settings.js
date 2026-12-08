@@ -642,6 +642,7 @@
               ${rows.map((r, i) => `
                 ${r.section ? `<div class="fkcs-sec">${esc(r.section)}</div>` : ''}
                 <button type="button" class="fkcs-row" data-cs-row="${i}" data-cfg="${esc(r.cfg || r.id)}"${r.type === 'toggle' ? ` role="switch" aria-checked="${r.on ? 'true' : 'false'}"` : ''}>
+                  ${r.emblem ? r.emblem : ''}
                   <span class="fkcs-row-main">
                     <span class="fkcs-row-title">${esc(r.title)}</span>
                     ${r.sub ? `<span class="fkcs-row-sub">${esc(r.sub)}</span>` : ''}

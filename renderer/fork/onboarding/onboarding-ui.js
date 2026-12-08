@@ -378,8 +378,9 @@ window.FORK_ONBOARDING = (() => {
     const g = games[c.id], st = rowStatus(c), src = bySys[c.id], job = src && jobs[src];
     const get = !g.emulator && canGet(c.id) ? `<button type="button" class="fko-btn" data-get="${esc(c.id)}" ${job && !job.err ? 'disabled' : ''} ${fx('onb-cons', 'onb-get-' + c.id, t('ok:Baixar emulador'))}>${job && job.err ? t('Tentar de novo') : esc(t('Baixar {nome}', { nome: srcName(src) }))}</button>` : '';
     const needDir = g.enabled && g.emulator && !g.romDirs.length;
+    const emb = (window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.renderEmblem) ? window.FORK_EMU_HOTKEYS.renderEmblem(c.id, c.name, 'sm') : '';
     return `<li class="${g.enabled ? '' : 'off'}"><button type="button" class="fko-tg" role="switch" aria-checked="${g.enabled}" aria-label="${t('{x} na biblioteca', { x: esc(c.name) })}" data-con="${esc(c.id)}" ${fx('onb-cons', 'onb-con-' + c.id, t('ok:Ligar ou desligar'))}></button>
-      <div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="st${st.cls}" data-st="${esc(c.id)}" title="${esc(g.emulator || '')}">${st.text}</div></div>
+      <div class="fk-emu-inline-row" style="min-width:0">${emb}<div style="min-width:0"><div class="nm">${esc(c.name)}</div><div class="st${st.cls}" data-st="${esc(c.id)}" title="${esc(g.emulator || '')}">${st.text}</div></div></div>
       <div class="acts">${get}<button type="button" class="fko-btn" data-emu="${esc(c.id)}" ${fx('onb-cons', 'onb-emu-' + c.id, t('ok:Apontar emulador'))}>${g.emulator ? t('Trocar emulador') : get ? t('Já tenho') : t('Apontar emulador')}</button>
       <button type="button" class="fko-btn${needDir ? ' hint-accent' : ''}" data-dir="${esc(c.id)}" ${fx('onb-cons', 'onb-dir-' + c.id, t('ok:Adicionar pasta'))}>${t('Pasta de jogos')}</button></div></li>`;
   }

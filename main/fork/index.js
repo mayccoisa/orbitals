@@ -1815,7 +1815,7 @@ function init(d) {
   clearTimeout(achievementsSyncTimer);
   achievementsSyncTimer = null;
   const dataDir = d.app.getPath('userData');
-  emuHotkeys.init(dataDir, logf);
+  emuHotkeys.init(dataDir, logf, d.getCfg);
   const appRootDir = typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..');
   const appVer = typeof d.app.getVersion === 'function' ? d.app.getVersion() : '';
   diagnostics = createDiagnosticsLogger({ dataDir, projectRoot: appRootDir, appVersion: appVer });
