@@ -22,7 +22,7 @@ const LEVEL_META = {
   0: { id: 0, key: 'off', label: 'Desligado', shortLabel: 'OFF', width: 0, height: 0 },
   1: { id: 1, key: 'fps', label: 'Só FPS', shortLabel: 'FPS', width: 230, height: 46 },
   2: { id: 2, key: 'compact', label: 'Compacto', shortLabel: 'COMPACTO', width: 640, height: 46 },
-  3: { id: 3, key: 'full', label: 'Completo', shortLabel: 'COMPLETO', width: 332, height: 236 }
+  3: { id: 3, key: 'full', label: 'Completo', shortLabel: 'COMPLETO', width: 256, height: 472 }
 };
 
 const POSITION_LABELS = {
@@ -80,6 +80,33 @@ function computeOnePercentLow(frametimesMs) {
   const p99Ms = valid[p99Idx];
   if (!p99Ms || p99Ms <= 0) return null;
   return Math.max(1, Math.round(1000 / p99Ms));
+}
+
+function computeAvgFps(frametimesMs) {
+  if (!Array.isArray(frametimesMs) || frametimesMs.length < 2) return null;
+  const valid = frametimesMs.filter(x => Number.isFinite(x) && x > 0.2 && x < 2000);
+  if (valid.length < 2) return null;
+  const avgMs = valid.reduce((acc, v) => acc + v, 0) / valid.length;
+  if (!avgMs || avgMs <= 0) return null;
+  return Math.max(1, Math.round(1000 / avgMs));
+}
+
+function formatCpuName(rawModel) {
+  const s = String(rawModel || '').trim();
+  if (!s) return 'CPU';
+  const cleaned = s
+    .replace(/\(R\)|\(TM\)|\(C\)/gi, '')
+    .replace(/\b\d+-Core Processor\b/gi, '')
+    .replace(/\bCPU\s*@.*$/i, '')
+    .replace(/\bProcessor\b/gi, '')
+    .replace(/\bwith Radeon.*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const ryzen = cleaned.match(/AMD\s+Ryzen\s+([3579])\s+([A-Z0-9-]+)/i);
+  if (ryzen) return `R${ryzen[1]} ${ryzen[2]}`;
+  const intel = cleaned.match(/Intel\s+Core\s+(i[3579]-[A-Z0-9]+|Ultra\s+\d+\s+[A-Z0-9]+)/i);
+  if (intel) return intel[1];
+  return cleaned.slice(0, 22) || 'CPU';
 }
 
 function computeWindowBounds(area, level, position, margin = 18) {
@@ -278,6 +305,9 @@ function createPerfOverlay({ dataDir, getMainWindow, diagnostics = null, log = (
   let renderApi = '';
   let fpsSource = 'none';
   let frametimeHistory = [];
+  let cpuName = 'CPU';
+  let cpuClockMhz = null;
+  let cpuPowerW = null;
 
   // Background workers (only run when level > 0)
   let tickTimer = null;
@@ -289,6 +319,10 @@ function createPerfOverlay({ dataDir, getMainWindow, diagnostics = null, log = (
   function sampleCpuAndRam() {
     try {
       const cpus = os.cpus();
+      if (cpus && cpus[0]) {
+        if (cpus[0].model) cpuName = formatCpuName(cpus[0].model);
+        if (Number.isFinite(cpus[0].speed) && cpus[0].speed > 0) cpuClockMhz = Math.round(cpus[0].speed);
+      }
       let idle = 0, total = 0;
       for (const c of cpus) {
         const t = c.times;
@@ -454,12 +488,16 @@ function createPerfOverlay({ dataDir, getMainWindow, diagnostics = null, log = (
       position,
       fps,
       fps1Low: computeOnePercentLow(frametimeHistory),
+      fpsAvg: computeAvgFps(frametimeHistory),
       frametimeMs,
       frametimeHistory: frametimeHistory.slice(-48),
       renderApi,
       fpsSource,
+      cpuName,
       cpuPct,
       cpuTemp,
+      cpuClockMhz,
+      cpuPowerW,
       ramUsedGb,
       ramTotalGb,
       ramPct,
@@ -693,6 +731,8 @@ module.exports = {
   normalizePosition,
   parseNvidiaSmiLine,
   computeOnePercentLow,
+  computeAvgFps,
+  formatCpuName,
   computeWindowBounds,
   LEVEL_META,
   POSITION_LABELS,
