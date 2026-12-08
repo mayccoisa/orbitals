@@ -647,7 +647,9 @@ function publishRelease({ targetVersion = '', buildExe = false, relaunch = true,
     execFileSync('git', ['tag', '-a', tag, '-m', `Orbitals Game ${tag}`], { cwd: ROOT, stdio: 'inherit' });
   }
   const curBranch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
-  execFileSync('git', ['branch', '-f', 'main', 'HEAD'], { cwd: ROOT, stdio: 'inherit' });
+  if (curBranch !== 'main') {
+    execFileSync('git', ['branch', '-f', 'main', 'HEAD'], { cwd: ROOT, stdio: 'inherit' });
+  }
   const pushRefs = curBranch && curBranch !== 'HEAD' && curBranch !== 'main'
     ? [curBranch, 'main', tag]
     : ['main', tag];
