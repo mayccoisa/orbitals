@@ -1666,22 +1666,41 @@ window.FORK_HUB = (() => {
     return !(c && c.ui && c.ui.lib3d === false);
   }
 
-  // [FORK] Fechar no Console: ir para o Desktop ou encerrar
+  // [FORK] Fechar no Console: ir para o Desktop ou encerrar (padrão Console Obsidian)
   function confirmQuit() {
     if (!window.FORK_MODAL) {
       if (window.boxshelf && window.boxshelf.quit) window.boxshelf.quit('Fechar Orbitals');
       return null;
     }
+    const icoDesktop = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+    const icoPower = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>';
     const back = window.FORK_MODAL.open({
       className: 'fk-mode-confirm',
       ariaLabel: 'Fechar o Orbitals?',
-      html: `<div class="fk-mc"><h2>O que você quer fazer?</h2>
-        <p>Você pode ir para o <b>Modo Desktop</b> (janela com a barra do Windows) ou <b>encerrar o Orbitals</b> por completo.</p>
-        <div class="fk-mc-actions">
-          <button type="button" class="fk-btn" data-mq="cancel">Cancelar</button>
-          <button type="button" class="fk-btn primary" data-mq="desktop">Ir para o Modo Desktop</button>
-          <button type="button" class="fk-btn" data-mq="quit" style="border-color:rgba(248,113,113,0.45);color:#fca5a5">Encerrar o Orbitals</button>
-        </div></div>`
+      html: `<div class="fk-mc fk-mc-power">
+        <div class="fk-mc-eyebrow">ORBITALS</div>
+        <h2>O que você quer fazer?</h2>
+        <p>Alternar para a janela do Windows ou encerrar o aplicativo.</p>
+        <div class="fk-mc-list">
+          <button type="button" class="fk-mc-opt" data-mq="desktop">
+            <span class="fk-mc-opt-ico">${icoDesktop}</span>
+            <span class="fk-mc-opt-copy">
+              <strong>Ir para o Modo Desktop</strong>
+              <small>Abre em janela com a barra de tarefas do Windows</small>
+            </span>
+          </button>
+          <button type="button" class="fk-mc-opt is-danger" data-mq="quit">
+            <span class="fk-mc-opt-ico">${icoPower}</span>
+            <span class="fk-mc-opt-copy">
+              <strong>Encerrar o Orbitals</strong>
+              <small>Fecha o aplicativo por completo</small>
+            </span>
+          </button>
+        </div>
+        <div class="fk-mc-foot">
+          <button type="button" class="fk-btn fk-mc-cancel" data-mq="cancel">Cancelar</button>
+        </div>
+      </div>`
     });
     back.querySelector('[data-mq="cancel"]').addEventListener('click', () => back._fkClose());
     back.querySelector('[data-mq="desktop"]').addEventListener('click', () => { back._fkClose(); setTheme('padrao'); });

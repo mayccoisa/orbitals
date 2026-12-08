@@ -2181,13 +2181,26 @@
   function renderFooter() {
     const guide = `<span data-b="home"><b class="guide">${info && info.glyphs === 'nintendo' ? 'Home' : 'Guia'}</b>${info && info.inGame ? 'Voltar ao jogo' : 'Fechar'}</span>`;
     if (subView === 'ach') {
-      const AG = window.AchGroup;
-      const sort = (AG && (AG.SORTS.find(s => s[0] === achSort) || AG.SORTS[0])[1]) || '';
+      const GA = window.FORK_GUIDE_ACH;
+      const sorts = (GA && GA.SORTS) || (window.AchGroup && window.AchGroup.SORTS) || [];
+      const sort = ((sorts.find(s => s[0] === achSort) || sorts[0]) || ['', ''])[1];
       const ok = achState === 'ok' && !!ach;
+      const curA = ok ? achItems[achSel] : null;
+      const hasShot = !!(curA && curA.earned && achShotMatch);
+      const aHint = achShotOpen
+        ? `<span data-b="b"><b>${glyph('back')}</b>Fechar print</span>`
+        : achState === 'err'
+          ? `<span data-b="a"><b>${glyph('ok')}</b>Tentar de novo</span>`
+          : curA && !curA.earned
+            ? `<span data-b="a"><b>${glyph('ok')}</b>Buscar guia</span>`
+            : hasShot
+              ? `<span data-b="a"><b>${glyph('ok')}</b>Ver print</span>`
+              : '';
       $('foot').innerHTML =
-        (achState === 'err' ? `<span data-b="a"><b>${glyph('ok')}</b>Tentar de novo</span>` : '') +
-        `<span data-b="b"><b>${glyph('back')}</b>Voltar</span>` +
-        (ok ? `<span data-b="y"><b>${glyphX('y')}</b>Ordem: ${sort}</span>` : '') +
+        aHint +
+        (!achShotOpen ? `<span data-b="b"><b>${glyph('back')}</b>Voltar</span>` : '') +
+        (ok && !achShotOpen ? `<span><b>${glyphX('lb')}</b><b>${glyphX('rb')}</b>Filtros</span>` : '') +
+        (ok && !achShotOpen ? `<span data-b="y"><b>${glyphX('y')}</b>Ordem: ${sort}</span>` : '') +
         guide;
       return;
     }
@@ -2331,21 +2344,25 @@
     }, 900);
   }
 
-  // ---------- Preserved In-Game Achievements Engine ----------
+  // ---------- Console-Style In-Game Achievements (docs/GUIA-CONQUISTAS-PLAN.md) ----------
   const AG = window.AchGroup;
+  const GA = window.FORK_GUIDE_ACH;
   let ach = null, achState = '', achErr = '', achItems = [], achTiles = [], achSel = 0, achShown = -1, achSeq = 0, achIO = null, achFilter = 'all', achSort = 'order';
+  let achPane = 'list', achShotOpen = false, achShotMatch = null;
   const achLabel = () => (info && info.achLabel) || 'Conquistas';
   const achSrc = () => (info && info.achSrc) || 'RetroAchievements';
-  const achPts = p => p.unit === 'G' ? `${p.pointsEarned} / ${p.points} G` : p.unit === 'trophy' ? (p.grades || `${p.earned} / ${p.total} troféus`) : `${p.pointsEarned} / ${p.points} pts`;
-  const achWorth = p => p.unit === 'G' ? ['Gamerscore', a => `${a.points} G`] : p.unit === 'trophy' ? ['Grau', a => a.grade || '—'] : ['Pontos', a => String(a.points)];
+  const achGameTitle = () => (info && info.title) || (ach && ach.game) || '';
+  const achWorth = p => p.unit === 'G' ? ['Gamerscore', a => `${a.points} G`] : p.unit === 'trophy' ? ['Grau', a => a.grade || '—'] : ['Pontos', a => String(a.points || 0)];
   const domEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   function achReset() {
     achSeq++; ach = null; achItems = []; achTiles = []; achShown = -1; achState = '';
+    achPane = 'list'; achShotOpen = false; achShotMatch = null;
     if (achIO) { achIO.disconnect(); achIO = null; }
   }
   function enterAch() {
-    ach = null; achSel = 0; achFilter = 'all'; cue('open'); achLoad(false);
+    ach = null; achSel = 0; achFilter = 'all'; achPane = 'list'; achShotOpen = false; achShotMatch = null;
+    cue('open'); achLoad(false);
   }
   function leaveAch() {
     achReset();
@@ -2357,18 +2374,66 @@
   function achLoad(force) {
     const seq = ++achSeq; achState = 'load'; achErr = ''; render();
     Promise.resolve().then(() => api.achList ? api.achList(!!force) : null).then(
-      p => { if (seq !== achSeq || subView !== 'ach') return; ach = p && Array.isArray(p.achievements) && p.achievements.length ? p : null; achState = ach ? 'ok' : 'none'; achSel = 0; render(); },
+      p => { if (seq !== achSeq || subView !== 'ach') return; ach = p && Array.isArray(p.achievements) && p.achievements.length ? p : null; achState = ach ? 'ok' : 'none'; achSel = 0; achPane = 'list'; achShotOpen = false; render(); },
       e => { if (seq !== achSeq || subView !== 'ach') return; achState = 'err'; achErr = ptToast((e && e.message) || ''); render(); }
     );
   }
+  function achOpenSearch(a) {
+    if (!a || !api.guide || !api.guide.openAchSearch) return;
+    cue('ok');
+    showToast('Abrindo guia no navegador…');
+    api.guide.openAchSearch(achGameTitle(), a.title || '').catch(e => showToast((e && e.message) || 'Não foi possível abrir o navegador.'));
+  }
+  function achToggleShot(show) {
+    if (show && !achShotMatch) return;
+    achShotOpen = !!show;
+    cue(show ? 'open' : 'back');
+    renderAchLightbox();
+    renderFooter();
+  }
+  function renderAchLightbox() {
+    let lb = $('achLightbox');
+    if (!achShotOpen || !achShotMatch) {
+      if (lb) lb.remove();
+      return;
+    }
+    const a = achItems[achSel];
+    if (!a) { if (lb) lb.remove(); return; }
+    if (!lb) {
+      lb = domEl('div', 'ga-lightbox');
+      lb.id = 'achLightbox';
+      $('bladeBody').append(lb);
+    }
+    lb.innerHTML = '';
+    const box = domEl('div', 'ga-lb-box');
+    const head = domEl('div', 'ga-lb-head');
+    const im = domEl('img', 'ga-lb-ico'); im.alt = ''; im.src = AG ? AG.img(a) : '';
+    const hcopy = domEl('div', 'ga-lb-copy');
+    hcopy.append(domEl('div', 'ga-lb-title', a.title || 'Conquista'));
+    if (a.desc) hcopy.append(domEl('div', 'ga-lb-desc', a.desc));
+    const metaParts = [];
+    const rar = GA && GA.formatRarity(a.rarity);
+    if (rar) metaParts.push(`${rar} dos jogadores`);
+    const dt = GA ? GA.formatDate(a.date) : '';
+    if (dt) metaParts.push(`Conquistada em ${dt}`);
+    if (metaParts.length) hcopy.append(domEl('div', 'ga-lb-meta', metaParts.join(' · ')));
+    const closeBtn = domEl('button', 'ga-lb-close', 'Fechar');
+    closeBtn.type = 'button'; closeBtn.dataset.achAct = 'close-shot';
+    head.append(im, hcopy, closeBtn);
+    const shot = domEl('img', 'ga-lb-shot');
+    shot.alt = a.title || '';
+    shot.src = achShotMatch.thumbUrl || '';
+    box.append(head, shot);
+    lb.append(box);
+  }
   function renderAch(nav) {
-    if (!AG) { nav.append(domEl('div', 'ach-msg', 'Módulo de conquistas indisponível.')); return; }
+    if (!AG || !GA) { nav.append(domEl('div', 'ach-msg', 'Módulo de conquistas indisponível.')); return; }
     if (achIO) { achIO.disconnect(); achIO = null; }
-    const top = domEl('div', 'ach-top');
-    top.append(domEl('div', 'subhead', achLabel()));
-    nav.append(top);
     if (achState !== 'ok' || !ach) {
-      achItems = []; achTiles = [];
+      achItems = []; achTiles = []; achShotMatch = null;
+      const top = domEl('div', 'ga-header');
+      top.append(domEl('h2', 'ga-title', achLabel()));
+      nav.append(top);
       const m = domEl('div', 'ach-msg' + (achState === 'err' ? ' err' : ''));
       if (achState === 'load') m.append(domEl('b', '', `Carregando de ${achSrc()}…`));
       else if (achState === 'err') m.append(domEl('b', '', 'Falha ao carregar conquistas'), domEl('span', '', achErr));
@@ -2376,39 +2441,100 @@
       nav.append(m);
       return;
     }
-    const p = ach, pct = p.total ? Math.round(100 * p.earned / p.total) : 0, sum = domEl('div', 'ach-sum'), st = domEl('div', 'st');
-    st.append(domEl('span', '', `${p.earned} de ${p.total} desbloqueadas`), domEl('small', '', pct + '%'));
-    const bar = domEl('div', 'bar'), bi = domEl('i'); bi.style.width = pct + '%'; bar.append(bi);
-    sum.append(st, bar, domEl('div', 'ln', achPts(p) + ' · ' + (p.src || achSrc())));
-    nav.append(sum);
-    const tabs = domEl('div', 'ach-tabs'); tabs.id = 'achTabs'; top.append(tabs);
-    const body = domEl('div', 'ach-body'), wall = domEl('div', 'ach-wall'), card = domEl('div', 'ach-card');
-    wall.id = 'achWall'; card.id = 'achCard';
-    card.innerHTML = '<div class="ach-card-top"><img class="ach-big" alt=""><div class="ach-card-h"><div class="ach-card-t"></div><div class="ach-meta"><span class="ach-tier"></span></div></div></div><div class="ach-card-d"></div><div class="ach-facts"></div><div class="ach-when"></div>';
-    body.append(wall, card); nav.append(body);
+
+    const sum = GA.summarize(ach);
+    const split = domEl('div', 'ga-split');
+
+    // Coluna esquerda: cabeçalho, pílulas de filtro, contador e lista
+    const left = domEl('div', 'ga-left');
+    const head = domEl('div', 'ga-header');
+    const titleWrap = domEl('div', 'ga-title-wrap');
+    titleWrap.append(domEl('h2', 'ga-title', achLabel()), domEl('span', 'ga-frac', `${sum.earned} / ${sum.total}`));
+    head.append(titleWrap);
+    const filterRow = domEl('div', 'ga-filter-row');
+    const tabs = domEl('div', 'ach-tabs ga-tabs'); tabs.id = 'achTabs';
+    const counter = domEl('span', 'ga-counter', ''); counter.id = 'achCounter';
+    filterRow.append(tabs, counter);
+    const wall = domEl('div', 'ga-list'); wall.id = 'achWall';
+    left.append(head, filterRow, wall);
+
+    // Coluna direita: resumo do jogo + card contextual da conquista focada
+    const right = domEl('div', 'ga-right');
+    const summaryCard = domEl('div', 'ga-summary');
+    const sumTop = domEl('div', 'ga-sum-top');
+    sumTop.append(domEl('div', 'ga-sum-game', achGameTitle() || achSrc()), domEl('div', 'ga-sum-pct', `${sum.earned} de ${sum.total} · ${sum.percent}%`));
+    const bar = domEl('div', 'ga-bar'), bi = domEl('i'); bi.style.width = sum.percent + '%'; bar.append(bi);
+    const tierRow = domEl('div', 'ga-tier-row');
+    [['platinum', sum.tiers.platinum], ['gold', sum.tiers.gold], ['silver', sum.tiers.silver], ['bronze', sum.tiers.bronze]].forEach(([tk, count]) => {
+      const pill = domEl('span', 'ga-tier-pill');
+      pill.innerHTML = GA.tierSvg(tk);
+      pill.append(domEl('b', '', String(count)));
+      tierRow.append(pill);
+    });
+    summaryCard.append(sumTop, bar, tierRow);
+
+    const card = domEl('div', 'ga-detail'); card.id = 'achCard';
+    right.append(summaryCard, card);
+
+    split.append(left, right);
+    nav.append(split);
     achWall(true);
   }
   function achWall(first) {
-    const wall = $('achWall'); if (!wall || !ach || !AG) return;
-    const all = ach.achievements, secs = AG.sections(AG.filtered(all, achFilter), achFilter, achSort);
-    achItems = secs.flatMap(s => s.items);
+    const wall = $('achWall'); if (!wall || !ach || !AG || !GA) return;
+    const all = ach.achievements;
+    achItems = GA.filterAndSort(all, achFilter, achSort);
     achSel = first ? Math.max(0, achItems.findIndex(a => !a.earned)) : 0;
+    if (achSel >= achItems.length) achSel = Math.max(0, achItems.length - 1);
+    achPane = 'list'; achShotOpen = false;
     achShown = -1; achTiles = [];
     wall.innerHTML = '';
-    const fr = document.createDocumentFragment(); let i = 0;
-    secs.forEach(s => {
-      const h = domEl('div', 'ach-sec'); h.append(domEl('span', '', s.label), domEl('em', '', String(s.items.length))); fr.append(h);
-      s.items.forEach(a => {
-        const t = domEl('div', 'ach' + (a.earned ? '' : ' locked')); t.dataset.i = i++;
-        const im = domEl('img'); im.src = AG.img(a); im.onerror = () => { im.onerror = null; im.src = AG.TROPHY(a.earned); };
-        t.append(im); achTiles.push(t); fr.append(t);
+
+    if (!achItems.length) {
+      wall.append(domEl('div', 'ach-msg', achFilter === 'got' ? 'Nenhuma conquista desbloqueada ainda.' : achFilter === 'locked' ? 'Todas as conquistas já foram desbloqueadas!' : 'Nenhuma conquista disponível.'));
+    } else {
+      const fr = document.createDocumentFragment();
+      achItems.forEach((a, i) => {
+        const tier = GA.tierOf(a);
+        const row = domEl('div', 'ach ga-row' + (a.earned ? ' is-earned' : ' locked'));
+        row.dataset.i = String(i);
+
+        const icoWrap = domEl('div', 'ga-row-ico');
+        const im = domEl('img'); im.alt = ''; im.loading = 'lazy';
+        im.src = AG.img(a);
+        im.onerror = () => { im.onerror = null; im.src = AG.TROPHY(a.earned); };
+        icoWrap.append(im);
+
+        const mid = domEl('div', 'ga-row-mid');
+        mid.append(domEl('div', 'ga-row-t', a.title || 'Conquista'));
+        if (a.desc) mid.append(domEl('div', 'ga-row-d', a.desc));
+        if (a.earned) {
+          const dt = GA.formatDate(a.date);
+          if (dt) mid.append(domEl('div', 'ga-row-date', `Conquistada em ${dt}`));
+        }
+
+        const right = domEl('div', 'ga-row-right');
+        const rarStr = GA.formatRarity(a.rarity);
+        if (rarStr) {
+          const rbox = domEl('div', 'ga-row-rar' + (GA.isRare(a.rarity) ? ' is-rare' : ''));
+          rbox.append(domEl('b', '', rarStr), domEl('small', '', 'de jogadores'));
+          right.append(rbox);
+        }
+        const tr = domEl('span', 'ga-row-trophy');
+        tr.innerHTML = GA.tierSvg(tier);
+        right.append(tr);
+
+        row.append(icoWrap, mid, right);
+        achTiles.push(row);
+        fr.append(row);
       });
-    });
-    wall.append(fr);
+      wall.append(fr);
+    }
+
     const tHost = $('achTabs');
     if (tHost) {
       tHost.innerHTML = '';
-      AG.TABS.forEach(([id, label]) => {
+      GA.TABS.forEach(([id, label]) => {
         const n = id === 'got' ? all.filter(a => a.earned).length : id === 'locked' ? all.filter(a => !a.earned).length : all.length;
         const b = domEl('button', 'ach-tab' + (id === achFilter ? ' on' : '')); b.type = 'button'; b.dataset.tab = id;
         b.append(domEl('span', '', label), domEl('em', '', String(n))); tHost.append(b);
@@ -2417,36 +2543,106 @@
     achSelect();
   }
   function achSelect() {
+    const wall = $('achWall');
+    if (wall) wall.classList.toggle('is-dimmed', achPane === 'detail');
     if (achShown >= 0 && achTiles[achShown]) achTiles[achShown].classList.remove('sel');
     const t = achTiles[achSel];
     if (t) { t.classList.add('sel'); try { t.scrollIntoView({ block: 'nearest' }); } catch {} }
     achShown = achSel;
+    const ctr = $('achCounter');
+    if (ctr) ctr.textContent = achItems.length ? `${achSel + 1} / ${achItems.length}` : '0 / 0';
+
     const c = $('achCard'), a = achItems[achSel];
-    if (!c || !a) { if (c) c.hidden = true; return; }
+    if (!c || !a || !GA) { if (c) c.hidden = true; achShotMatch = null; renderFooter(); return; }
     c.hidden = false;
+
+    const tier = GA.tierOf(a);
+    const rarStr = GA.formatRarity(a.rarity);
+    const dt = a.earned ? GA.formatDate(a.date) : '';
     const worth = achWorth(ach);
-    c.querySelector('.ach-big').src = AG.img(a);
-    c.querySelector('.ach-card-t').textContent = a.title;
-    c.querySelector('.ach-card-d').textContent = a.desc || '';
-    const f = c.querySelector('.ach-facts'); f.innerHTML = '';
-    [[worth[0], worth[1](a)], ['Raridade', a.rarity != null ? a.rarity + '%' : '—'], ['Status', a.earned ? 'Desbloqueada' : 'Bloqueada']].forEach(([k, v]) => {
-      const d = domEl('div'); d.append(domEl('small', '', k), domEl('b', '', v)); f.append(d);
-    });
+    const caps = (guideState && Array.isArray(guideState.recentCaptures)) ? guideState.recentCaptures : [];
+    achShotMatch = a.earned ? GA.findAchievementCapture(a, achGameTitle(), caps) : null;
+
+    c.innerHTML = '';
+    const overline = domEl('div', 'ga-det-over' + (a.earned ? ' is-earned' : ''), a.earned ? 'CONQUISTA DESBLOQUEADA' : 'CONQUISTA PENDENTE');
+    const head = domEl('div', 'ga-det-head');
+    const im = domEl('img', 'ga-det-ico' + (a.earned ? '' : ' locked')); im.alt = '';
+    im.src = AG ? AG.img(a) : '';
+    im.onerror = () => { im.onerror = null; im.src = AG ? AG.TROPHY(a.earned) : ''; };
+    const htxt = domEl('div', 'ga-det-htxt');
+    htxt.append(domEl('div', 'ga-det-title', a.title || 'Conquista'));
+    const metaLine = [rarStr ? `${rarStr} de jogadores` : null, GA.tierLabel(tier), a.points ? worth[1](a) : null].filter(Boolean).join(' · ');
+    if (metaLine) htxt.append(domEl('div', 'ga-det-meta' + (GA.isRare(a.rarity) ? ' is-rare' : ''), metaLine));
+    if (dt) htxt.append(domEl('div', 'ga-det-date', `Conquistada em ${dt}`));
+    head.append(im, htxt);
+
+    c.append(overline, head);
+    if (a.desc) c.append(domEl('div', 'ga-det-desc', a.desc));
+
+    if (!a.earned) {
+      const help = domEl('div', 'ga-det-section');
+      help.append(domEl('div', 'ga-det-over', 'AJUDA'));
+      const btn = domEl('button', 'ga-act-btn' + (achPane === 'detail' ? ' is-focus' : ''));
+      btn.type = 'button'; btn.dataset.achAct = 'search';
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>Buscar guia no navegador</span>';
+      help.append(btn);
+      c.append(help);
+    } else if (achShotMatch) {
+      const shotSec = domEl('div', 'ga-det-section');
+      shotSec.append(domEl('div', 'ga-det-over', 'CAPTURA DO MOMENTO'));
+      const thumb = domEl('img', 'ga-shot-thumb');
+      thumb.alt = a.title || '';
+      thumb.src = achShotMatch.thumbUrl;
+      thumb.dataset.achAct = 'shot';
+      const btn = domEl('button', 'ga-act-btn' + (achPane === 'detail' ? ' is-focus' : ''));
+      btn.type = 'button'; btn.dataset.achAct = 'shot';
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Ver print em tela cheia</span>';
+      shotSec.append(thumb, btn);
+      c.append(shotSec);
+    }
+
+    renderAchLightbox();
+    renderFooter();
   }
   function achPress(btn, down) {
     if (!down) return;
-    if (btn === 'b') return leaveAch();
     if (btn === 'home' || btn === 'start') return close('resume');
+    if (achShotOpen) {
+      if (btn === 'b' || btn === 'a') achToggleShot(false);
+      return;
+    }
+    if (btn === 'b') {
+      if (achPane === 'detail') { achPane = 'list'; achSelect(); cue('back'); return; }
+      return leaveAch();
+    }
     if (achState !== 'ok') { if (btn === 'a' && achState === 'err') achLoad(true); return; }
-    if (btn === 'up') { const n = AG.nearest(achTiles, achSel, -1); if (n >= 0) { achSel = n; achSelect(); cue('tick', { dir: -1 }); } }
-    else if (btn === 'down') { const n = AG.nearest(achTiles, achSel, 1); if (n >= 0) { achSel = n; achSelect(); cue('tick', { dir: 1 }); } }
-    else if (btn === 'left') { achSel = Math.max(0, achSel - 1); achSelect(); cue('tick', { dir: -1 }); }
-    else if (btn === 'right') { achSel = Math.min(achItems.length - 1, achSel + 1); achSelect(); cue('tick', { dir: 1 }); }
-    else if (btn === 'y') { const i = AG.SORTS.findIndex(s => s[0] === achSort); achSort = AG.SORTS[(i + 1) % AG.SORTS.length][0]; achWall(false); }
-    else if (btn === 'lb' || btn === 'rb' || btn === 'lt' || btn === 'rt') {
-      const i = AG.TABS.findIndex(t => t[0] === achFilter);
-      const n = Math.max(0, Math.min(AG.TABS.length - 1, i + ((btn === 'rb' || btn === 'rt') ? 1 : -1)));
-      achFilter = AG.TABS[n][0]; achWall(false);
+    const cur = achItems[achSel];
+    const hasAction = !!(cur && (!cur.earned || achShotMatch));
+
+    if (btn === 'up') {
+      if (achPane === 'detail') achPane = 'list';
+      if (achSel > 0) { achSel--; achSelect(); cue('tick', { dir: -1 }); }
+    } else if (btn === 'down') {
+      if (achPane === 'detail') achPane = 'list';
+      if (achSel < achItems.length - 1) { achSel++; achSelect(); cue('tick', { dir: 1 }); }
+    } else if (btn === 'right') {
+      if (achPane === 'list' && hasAction) { achPane = 'detail'; achSelect(); cue('tick', { dir: 1 }); }
+    } else if (btn === 'left') {
+      if (achPane === 'detail') { achPane = 'list'; achSelect(); cue('tick', { dir: -1 }); }
+    } else if (btn === 'a') {
+      if (cur && !cur.earned) achOpenSearch(cur);
+      else if (cur && cur.earned && achShotMatch) achToggleShot(true);
+    } else if (btn === 'y') {
+      const sorts = (GA && GA.SORTS) || (AG && AG.SORTS) || [];
+      const i = sorts.findIndex(s => s[0] === achSort);
+      achSort = sorts[(i + 1) % sorts.length][0];
+      achWall(false);
+      cue('tick', { dir: 1 });
+    } else if (btn === 'lb' || btn === 'rb' || btn === 'lt' || btn === 'rt') {
+      const tabs = (GA && GA.TABS) || (AG && AG.TABS) || [];
+      const i = tabs.findIndex(t => t[0] === achFilter);
+      const n = Math.max(0, Math.min(tabs.length - 1, i + ((btn === 'rb' || btn === 'rt') ? 1 : -1)));
+      if (n !== i) { achFilter = tabs[n][0]; achWall(false); cue('tick', { dir: n > i ? 1 : -1 }); }
     }
   }
 
@@ -2680,8 +2876,22 @@
     if (!open || draggingVol) return;
     if (e.target.closest('[data-vol-track]')) return;
 
+    const achAct = e.target.closest('[data-ach-act]');
+    if (achAct && subView === 'ach') {
+      const act = achAct.dataset.achAct;
+      const cur = achItems[achSel];
+      if (act === 'search' && cur) achOpenSearch(cur);
+      else if (act === 'shot' && achShotMatch) achToggleShot(true);
+      else if (act === 'close-shot') achToggleShot(false);
+      return;
+    }
+    if (e.target.id === 'achLightbox' && subView === 'ach') {
+      achToggleShot(false);
+      return;
+    }
     const achTile = e.target.closest('.ach');
     if (achTile && subView === 'ach') {
+      achPane = 'list';
       achSel = Number(achTile.dataset.i) || 0;
       achSelect();
       return;
@@ -2707,6 +2917,7 @@
     const p = e.target.closest('[data-b]');
     if (!p || !open) return;
     const b = p.dataset.b;
+    if (subView === 'ach') { achPress(b, true); return; }
     if (b === 'home') close('resume');
     else if (b === 'b') { if (subView) leaveSubView(); else close('resume'); }
     else if (b === 'a') activateCurrent(true);
