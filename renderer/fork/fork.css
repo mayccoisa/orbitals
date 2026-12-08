@@ -5867,6 +5867,18 @@ body.fkc-console-theme .theme-fx i { animation-play-state: paused !important; }
 .fk-emu-emblem-img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .fk-emu-inline-row { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .fk-emu-inline-txt { display: flex; flex-direction: column; min-width: 0; }
+.fk-val-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 500; margin-top: 2px; line-height: 1.25; }
+.fk-val-pill i { width: 6px; height: 6px; border-radius: 999px; flex: none; background: rgba(243, 239, 232, .4); }
+.fk-val-pill.is-ok { color: #86efac; }
+.fk-val-pill.is-ok i { background: #4ade80; }
+.fk-val-pill.is-warn { color: #fde047; }
+.fk-val-pill.is-warn i { background: #facc15; }
+.fk-val-pill.is-err { color: #fca5a5; }
+.fk-val-pill.is-err i { background: #f87171; }
+.fk-val-pill.is-auto { color: rgba(243, 239, 232, .6); }
+.fkdn-path { display: flex !important; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.fkdn-path-txt { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fkdn-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .fk-emu-top-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .fk-emu-title-line { display: flex; align-items: center; gap: 10px; }
 .fk-emu-title-line h2 { margin: 0 !important; font-size: 22px !important; font-weight: 600 !important; letter-spacing: -0.02em; color: #f3efe8; }

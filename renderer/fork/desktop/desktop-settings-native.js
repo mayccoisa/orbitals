@@ -32,17 +32,18 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const f = api();
     const safe = p => Promise.resolve(p).catch(() => null);
     if (!f) { snap = { loaded: true }; return; }
-    const [ach, guide, prof, recomp, caps, raEmu, info] = await Promise.all([
+    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal] = await Promise.all([
       f.achievementsList ? safe(f.achievementsList({ page: 0 })) : null,
       f.guideGetConfig ? safe(f.guideGetConfig()) : null,
       f.profilesList ? safe(f.profilesList()) : null,
       f.recompState ? safe(f.recompState()) : null,
       f.capturesGetConfig ? safe(f.capturesGetConfig()) : null,
       bs() && bs().raEmulators ? safe(bs().raEmulators()) : null,
-      bs() && bs().getConfig ? safe(bs().getConfig()) : null
+      bs() && bs().getConfig ? safe(bs().getConfig()) : null,
+      f.emuValidate ? safe(f.emuValidate()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
-    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles };
+    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {} };
   }
 
   function saveCfg() {
@@ -111,11 +112,17 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
           const dir = (s.c.romDirs || [])[0] || '';
           const more = (s.c.romDirs || []).length > 1 ? ` <span class="fkdn-more">+${s.c.romDirs.length - 1}</span>` : '';
           const emu = s.c.emulator || '';
+          const val = (snap.emuVal && snap.emuVal[s.id]) || null;
+          const emuTone = !val ? 'auto' : val.emuStatus === 'ok' ? 'ok' : val.emuStatus === 'missing' ? 'err' : val.emuStatus === 'warn' ? 'warn' : 'auto';
+          const romTone = !val ? (dir ? 'auto' : 'warn') : val.romStatus === 'ok' ? 'ok' : val.romStatus === 'missing' ? 'err' : 'warn';
+          const emuBadge = val ? `<span class="fk-val-pill is-${emuTone}"><i aria-hidden="true"></i>${esc(val.emuMsg)}</span>` : `<small title="${esc(emu)}">${esc(emu || t('Encontrado sozinho'))}</small>`;
+          const romBadge = val ? `<span class="fk-val-pill is-${romTone}"><i aria-hidden="true"></i>${esc(val.romMsg)}</span>` : '';
+          const hkBtn = (val && val.emuKind) ? `<button type="button" class="fkds-btn" data-dn-emuhk="${esc(val.emuKind)}" aria-label="${esc(t('Atalhos do emulador de {console}', { console: s.name }))}">${t('Atalhos')}</button>` : '';
           return `<div class="fkdn-tr" role="row">
             <span role="cell" class="fkdn-sys"><span class="fk-emu-inline-row">${(window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.renderEmblem) ? window.FORK_EMU_HOTKEYS.renderEmblem(s.id, s.name, 'sm') : ''}<span class="fk-emu-inline-txt"><b>${esc(s.name)}</b><small>${t({ one: '{n} jogo', other: '{n} jogos' }, { n: s.games })}</small></span></span></span>
-            <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-dn-emu="${esc(s.id)}" aria-label="${esc(t('Trocar o emulador de {console}', { console: s.name }))}"><b>${esc(emu ? base(emu) : (s.emuName || t('Emulador')))}</b><small title="${esc(emu)}">${esc(emu || t('Encontrado sozinho'))}</small></button></span>
-            <span role="cell" class="fkdn-path">${dir ? `<span title="${esc(dir)}">${esc(dir)}</span>${more}` : `<button type="button" class="fkdn-warn" data-dn-rom="${esc(s.id)}">${t('Escolher pasta')}</button>`}</span>
-            <span role="cell" class="fkdn-acts"><button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="${esc(t('Alterar a pasta de jogos de {console}', { console: s.name }))}">${t('Alterar pasta')}</button></span>
+            <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-dn-emu="${esc(s.id)}" aria-label="${esc(t('Trocar o emulador de {console}', { console: s.name }))}"><b>${esc(emu ? base(emu) : (s.emuName || t('Emulador')))}</b>${emuBadge}</button></span>
+            <span role="cell" class="fkdn-path">${dir ? `<span class="fkdn-path-txt" title="${esc(dir)}">${esc(dir)}</span>${more}${romBadge}` : `<button type="button" class="fkdn-warn" data-dn-rom="${esc(s.id)}">${t('Escolher pasta')}</button>${romBadge}`}</span>
+            <span role="cell" class="fkdn-acts">${hkBtn}<button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="${esc(t('Alterar a pasta de jogos de {console}', { console: s.name }))}">${t('Alterar pasta')}</button></span>
           </div>`;
         }).join('') : `<div class="fkdn-tr fkdn-empty" role="row"><span role="cell">${t('Nenhum console ativo ainda. Use Adicionar console para escolher os sistemas que você joga.')}</span></div>`}
       </div>`;
@@ -422,6 +429,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     c.romDirs = Array.isArray(c.romDirs) ? c.romDirs : [];
     if (c.romDirs.length) c.romDirs[0] = p; else c.romDirs.push(p);
     await saveCfg(); rescan();
+    if (api() && api().emuValidate) { try { snap.emuVal = await api().emuValidate(); } catch (e) { /* keep old */ } }
     return t('Pasta de jogos salva. Buscando os jogos.');
   }
 
@@ -439,6 +447,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       if (dir) c.romDirs = [dir];
     }
     await saveCfg(); rescan();
+    if (api() && api().emuValidate) { try { snap.emuVal = await api().emuValidate(); } catch (e) { /* keep old */ } }
     return dir ? t('Emulador e pasta de jogos salvos. Buscando os jogos.') : t('Emulador salvo.');
   }
 
@@ -461,6 +470,9 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     }));
     host.querySelectorAll('[data-dn-rom]').forEach(el => el.addEventListener('click', () => run(el, () => onRom(el.dataset.dnRom))));
     host.querySelectorAll('[data-dn-emu]').forEach(el => el.addEventListener('click', () => run(el, () => onEmu(el.dataset.dnEmu))));
+    host.querySelectorAll('[data-dn-emuhk]').forEach(el => el.addEventListener('click', () => {
+      if (window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.openModal) window.FORK_EMU_HOTKEYS.openModal(el.dataset.dnEmuhk);
+    }));
     host.querySelectorAll('[data-dn-rmlocal]').forEach(el => el.addEventListener('click', () => run(el, async () => {
       const f = api(); if (!f || !f.localRemoveFolder) return '';
       const r = await f.localRemoveFolder(el.dataset.dnRmlocal); if (r && r.state) env.set('local', r.state); return t('Pasta removida.');

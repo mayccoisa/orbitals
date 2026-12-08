@@ -282,6 +282,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     emuHotkeysGet: () => call('fork:emuHotkeys:get'),
     emuHotkeysSave: (emuId, hotkeys, padCombos) => call('fork:emuHotkeys:save', { emuId: String(emuId || ''), hotkeys: hotkeys && typeof hotkeys === 'object' ? hotkeys : undefined, padCombos: padCombos && typeof padCombos === 'object' ? padCombos : undefined }),
     emuHotkeysReset: emuId => call('fork:emuHotkeys:reset', { emuId: String(emuId || '') }),
+    emuValidate: () => call('fork:emu:validate'),
     onAchievementsChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:achievementsChanged', h); return () => ipcRenderer.removeListener('fork:achievementsChanged', h); },
     onAchievementsSyncProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:achievementsSyncProgress', h); return () => ipcRenderer.removeListener('fork:achievementsSyncProgress', h); },
     activitySummary: () => call('fork:activity:summary'),

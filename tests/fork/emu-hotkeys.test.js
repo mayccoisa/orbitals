@@ -172,3 +172,32 @@ test('combos de controle sao salvos por perfil, convertem mascara XInput (LT+Y) 
   const serialized = padwatch.serializePadChords(chordsMaycon);
   assert.equal(serialized, `${0x14000}:f1:save;${0x18000}:f3:load`);
 });
+
+test('validateSystems valida executavel do emulador e pasta de jogos (valido, vazio e ausente)', () => {
+  const { validateSystems } = require(path.join(root, 'main', 'fork', 'emu-hotkeys-sync.js'));
+  const { CONSOLES } = require(path.join(root, 'main', 'systems.js'));
+  const dir = mkTemp();
+  const fakeExe = path.join(dir, 'pcsx2-qt.exe');
+  const validRoms = path.join(dir, 'ps2-roms');
+  const emptyRoms = path.join(dir, 'psp-empty');
+  fs.writeFileSync(fakeExe, 'MZ', 'utf8');
+  fs.mkdirSync(validRoms, { recursive: true });
+  fs.mkdirSync(emptyRoms, { recursive: true });
+  fs.writeFileSync(path.join(validRoms, 'Shadow.iso'), 'iso', 'utf8');
+  fs.writeFileSync(path.join(validRoms, 'GodOfWar.chd'), 'chd', 'utf8');
+
+  const cfg = {
+    systems: {
+      ps2: { emulator: fakeExe, romDirs: [validRoms] },
+      psp: { emulator: path.join(dir, 'nao-existe.exe'), romDirs: [emptyRoms] },
+      gc: { emulator: '', romDirs: [path.join(dir, 'pasta-sumiu')] }
+    }
+  };
+  const res = validateSystems(cfg, CONSOLES, isolatedPaths(dir));
+  assert.equal(res.ps2.emuStatus, 'ok');
+  assert.equal(res.ps2.romStatus, 'ok');
+  assert.equal(res.ps2.romCount, 2);
+  assert.equal(res.psp.emuStatus, 'missing');
+  assert.equal(res.psp.romStatus, 'empty');
+  assert.equal(res.gc.romStatus, 'missing');
+});

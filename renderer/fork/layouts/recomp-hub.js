@@ -614,7 +614,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICO_PLUS}</button>
             <button type="button" class="fk-ico-btn" data-local-quick="scan" title="${t('Buscar novos jogos locais')}" aria-label="${t('Buscar novos jogos locais')}">${ICO_REFRESH}</button>
             <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICO_FOLDER}</button>
-          ` : ''}
+          ` : `
+            <button type="button" class="fk-ico-btn" data-emu-refresh="${esc(state.libFilterSys)}" title="${t('Atualizar jogos desta plataforma')}" aria-label="${t('Atualizar jogos desta plataforma')}">${ICO_REFRESH}</button>
+          `}
         </div>
       </div>
 
@@ -1174,6 +1176,21 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             if (window.BS_FORK_BRIDGE && window.BS_FORK_BRIDGE.rescanLibrary) await window.BS_FORK_BRIDGE.rescanLibrary();
             rerender();
           }
+        }
+      });
+    });
+    mainEl.querySelectorAll('[data-emu-refresh]').forEach(b => {
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        b.classList.add('is-spinning');
+        try {
+          if (window.boxshelf && window.boxshelf.scan) await window.boxshelf.scan();
+          rerender();
+        } catch (e) {
+          console.warn('[fork:recomp-hub] emu refresh:', e && e.message);
+        } finally {
+          b.disabled = false;
+          b.classList.remove('is-spinning');
         }
       });
     });

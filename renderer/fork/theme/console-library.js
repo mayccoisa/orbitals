@@ -463,11 +463,15 @@
     const steamBtns = isSteam
       ? `<button type="button" class="fkc-btn fkc-ico-act${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh" data-fx data-fx-group="content" data-fx-id="steam-refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-steam-act="downloads" data-fx data-fx-group="content" data-fx-id="steam-downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}" data-fx-hints="ok:${t('Abrir Downloads Steam')};${hintTail}">${ICO_DOWNLOAD}</button>`
       : '';
+    const isEmuPlat = !isLocal && !isSteam && !isFavView && !['all', 'pc', 'recomp', 'epic', 'gog', 'xbox', 'xboxpc', 'ubisoft', 'ea', 'battlenet', 'media'].includes(p.id);
+    const emuRefreshBtn = isEmuPlat
+      ? `<button type="button" class="fkc-btn fkc-ico-act" data-emu-refresh="${esc(p.id)}" data-fx data-fx-group="content" data-fx-id="emu-refresh" title="${t('Atualizar jogos desta plataforma')}" aria-label="${t('Atualizar jogos desta plataforma')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button>`
+      : '';
     const emptyAction = isLocal && !entries.length
       ? `<button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-add" data-fx-default data-fx-hints="ok:${t('Adicionar pasta')};back:${backHint}">${t('Adicionar pasta')}</button>`
       : '';
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:${t('Trocar ordenação')};x:${t('Ordenar')}${mHint};back:${backHint}" title="${t('Mudar ordenação (X)')}">${esc(t('Ordenar: {s}', { s: sortObj.label }))}</button>`;
-    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
+    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${emuRefreshBtn}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
       ${fl ? L3().html(st, backHint, title) : ''}<div class="fkl-grid" role="list" aria-label="${esc(t('Jogos de {title}', { title }))}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? t('Nenhum favorito ainda') : isLocal ? t('Nenhuma pasta de jogos ainda') : allHidden ? t('Nenhum jogo instalado') : t('Nenhum jogo aqui'), text: emptyText, action: emptyAction || undefined }, `<p class="fkl-lead">${emptyText}</p>${emptyAction}`)}</div>`;
   }
 
@@ -660,6 +664,22 @@
     wrap.querySelectorAll('[data-local-act]').forEach(b => b.addEventListener('click', () => {
       const act = b.getAttribute('data-local-act');
       if (root.FORK_LOCAL_LIB && root.FORK_LOCAL_LIB.openModal) root.FORK_LOCAL_LIB.openModal(act, { autoScan: act === 'scan' });
+    }));
+    wrap.querySelectorAll('[data-emu-refresh]').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true;
+      b.classList.add('is-spinning');
+      try {
+        if (root.boxshelf && root.boxshelf.scan) await root.boxshelf.scan();
+        if (st) {
+          st.platforms = (st.ctx.getStorePlatformsFull ? st.ctx.getStorePlatformsFull() : (st.ctx.getShelves ? st.ctx.getShelves() : [])) || st.platforms;
+          render();
+        }
+      } catch (e) {
+        console.warn('[fork:console-library] emu refresh:', e && e.message);
+      } finally {
+        b.disabled = false;
+        b.classList.remove('is-spinning');
+      }
     }));
     wrap.querySelectorAll('[data-steam-act]').forEach(b => b.addEventListener('click', async () => {
       const act = b.getAttribute('data-steam-act');

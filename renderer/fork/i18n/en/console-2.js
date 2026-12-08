@@ -441,4 +441,11 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Atalhos dos emuladores": "Emulator shortcuts",
   "Remapeie Salvar/Carregar estado, trocar slot e Acelerar para cada emulador no Guia.": "Remap Save/Load state, switch slot, and Fast-forward for each emulator in the Guide.",
   "Remapeie Salvar/Carregar estado, trocar slot e Acelerar para cada emulador": "Remap Save/Load state, switch slot, and Fast-forward for each emulator",
+  "Atalhos do emulador de {console}": "{console} emulator shortcuts",
+  "Atalhos": "Shortcuts",
+  "Selecionar emulador": "Select emulator",
+  "Selecionar pasta": "Select folder",
+  "Atalhos no controle": "Controller shortcuts",
+  "Configure combos no controle (ex.: LT + Y) para este emulador": "Set controller combos (e.g. LT + Y) for this emulator",
+  "Atualizar jogos desta plataforma": "Refresh games on this platform",
 });

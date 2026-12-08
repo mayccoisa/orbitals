@@ -23,15 +23,16 @@
   async function load() {
     const f = api() || {};
     const safe = p => Promise.resolve(p).catch(() => null);
-    const [recomp, raEmu, info, local, steamDl] = await Promise.all([
+    const [recomp, raEmu, info, local, steamDl, emuVal] = await Promise.all([
       f.recompState ? safe(f.recompState()) : null,
       snap.raEmu !== undefined ? snap.raEmu : (bs() && bs().raEmulators ? safe(bs().raEmulators()) : null),
       bs() && bs().getConfig ? safe(bs().getConfig()) : null,
       f.localState ? safe(f.localState()) : null,
-      f.steamDownloadsState ? safe(f.steamDownloadsState({ force: true })) : null
+      f.steamDownloadsState ? safe(f.steamDownloadsState({ force: true })) : null,
+      f.emuValidate ? safe(f.emuValidate()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
-    snap = { recomp, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, local, steamDl };
+    snap = { recomp, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, local, steamDl, emuVal: emuVal || {} };
   }
 
   function saveCfg() {
@@ -69,12 +70,21 @@
       const vis = list.filter(s => s.shown);
       const hidden = list.filter(s => !s.shown);
       const out = [];
-      vis.forEach((s, i) => {
+      vis.forEach(s => {
         const dir = (s.c.romDirs || [])[0];
-        // Emulador primeiro, jogos depois (dono, 06/12/2026), na mesma ordem do Desktop e da configuração inicial.
         const emb = (root.FORK_EMU_HOTKEYS && root.FORK_EMU_HOTKEYS.renderEmblem) ? root.FORK_EMU_HOTKEYS.renderEmblem(s.id, s.name, 'md') : '';
-        out.push({ section: i === 0 ? t('Consoles e emuladores') : '', id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', emblem: emb, title: s.name, sub: s.c.emulator ? t('Emulador: {nome}', { nome: base(s.c.emulator) }) : s.emuName ? t('Emulador: {nome}, encontrado sozinho', { nome: s.emuName }) : t('Emulador: encontrado sozinho'), btn: t('Trocar emulador') });
-        out.push({ id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: t('Jogos do {console}', { console: s.name }), sub: dir ? t('Pasta: {pasta}', { pasta: base(dir) }) : t('Sem pasta de jogos'), btn: dir ? t('Trocar pasta') : t('Escolher pasta') });
+        const val = (snap.emuVal && snap.emuVal[s.id]) || null;
+        const emuLabel = s.c.emulator ? base(s.c.emulator) : (s.emuName || t('Emulador'));
+        const emuStatusText = val ? val.emuMsg : (s.c.emulator ? t('Emulador: {nome}', { nome: base(s.c.emulator) }) : s.emuName ? t('Emulador: {nome}, encontrado sozinho', { nome: s.emuName }) : t('Emulador: encontrado sozinho'));
+        const emuPrefix = val && val.emuStatus === 'ok' ? '✓ ' : val && val.emuStatus === 'missing' ? '✕ ' : val && val.emuStatus === 'warn' ? '▲ ' : '';
+        const romStatusText = val ? (dir ? `${base(dir)} · ${val.romMsg}` : val.romMsg) : (dir ? t('Pasta: {pasta}', { pasta: base(dir) }) : t('Sem pasta de jogos'));
+        const romPrefix = val && val.romStatus === 'ok' ? '✓ ' : val && val.romStatus === 'missing' ? '✕ ' : val && (val.romStatus === 'empty' || val.romStatus === 'unset') ? '▲ ' : '';
+        // Emulador primeiro, jogos depois (dono, 06/12/2026), agrupados por seção do console.
+        out.push({ section: s.name, id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', emblem: emb, title: emuLabel, sub: `${emuPrefix}${emuStatusText}`, btn: t('Selecionar emulador') });
+        out.push({ id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: t('Pasta de jogos'), sub: `${romPrefix}${romStatusText}`, btn: dir ? t('Selecionar pasta') : t('Escolher pasta') });
+        if (val && val.emuKind) {
+          out.push({ id: `hk:${val.emuKind}`, cfg: 'openEmuHotkeys', type: 'action', title: t('Atalhos no controle'), sub: t('Configure combos no controle (ex.: LT + Y) para este emulador'), btn: t('Atalhos') });
+        }
       });
       if (hidden.length) {
         const cur = hidden[addPick % hidden.length];
@@ -226,6 +236,11 @@
       if (ns === 'steam' || ns === 'pc') rescan();
       return t('Preferência salva.');
     }
+    if (id.startsWith('hk:')) {
+      const emuKind = id.slice(3);
+      if (root.FORK_EMU_HOTKEYS && root.FORK_EMU_HOTKEYS.openModal) root.FORK_EMU_HOTKEYS.openModal(emuKind);
+      return '';
+    }
     if (id.startsWith('rom:') || id.startsWith('emu:')) {
       const sys = id.slice(4), c = cfg.systems && cfg.systems[sys];
       if (!c) return '';
@@ -239,6 +254,7 @@
         if (!(c.romDirs || []).length) { dir = await pickPath('folder', t('Agora escolha a pasta de jogos deste console')); if (dir) c.romDirs = [dir]; }
       }
       await saveCfg(); rescan();
+      if (f.emuValidate) { try { snap.emuVal = await f.emuValidate(); } catch (e) { /* keep old */ } }
       return isRom ? t('Pasta de jogos salva. Buscando os jogos.') : dir ? t('Emulador e pasta de jogos salvos. Buscando os jogos.') : t('Emulador salvo.');
     }
     switch (id) {

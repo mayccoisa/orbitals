@@ -1599,6 +1599,12 @@ function registerIpc() {
     syncLivePadChords();
     return res;
   });
+  handle('fork:emu:validate', () => {
+    const { validateSystems } = require('./emu-hotkeys-sync');
+    const { CONSOLES } = require('../systems');
+    const cfg = typeof deps.getCfg === 'function' ? deps.getCfg() : {};
+    return validateSystems(cfg, CONSOLES);
+  });
 
   // Console Boot & Game Boost (Playhub-inspired Windows Gaming Mode)
   handle('fork:console:state', () => consoleBoot.getState());

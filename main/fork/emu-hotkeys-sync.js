@@ -491,9 +491,139 @@ async function writeEmulatorHotkeys(emuId, hotkeys, cfg, pathOverrides) {
   }
 }
 
+function matchesExeName(exePath, exeNames) {
+  if (!exePath) return false;
+  const base = path.basename(exePath).toLowerCase();
+  if (/retroarch/.test(base)) return true;
+  if (!Array.isArray(exeNames) || !exeNames.length) return base.endsWith('.exe');
+  for (const pat of exeNames) {
+    if (typeof pat !== 'string') continue;
+    if (pat.startsWith('re:')) {
+      try { if (new RegExp(pat.slice(3), 'i').test(base)) return true; } catch (e) { /* invalid regex */ }
+    } else if (base === pat.toLowerCase()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function inferEmuKind(sysId, exePath, emuName) {
+  const s = `${exePath || ''} ${emuName || ''}`.toLowerCase();
+  if (/retroarch/.test(s)) return 'retroarch';
+  if (/pcsx2/.test(s) || sysId === 'ps2') return 'pcsx2';
+  if (/dolphin/.test(s) || sysId === 'gc' || sysId === 'wii') return 'dolphin';
+  if (/ppsspp/.test(s) || sysId === 'psp') return 'ppsspp';
+  if (/duckstation/.test(s) || sysId === 'psx' || sysId === 'ps1') return 'duckstation';
+  if (/azahar|citra|lime3ds/.test(s) || sysId === 'n3ds') return 'azahar';
+  if (/eden|yuzu|suyu|sudachi|ryujinx/.test(s) || sysId === 'sw') return 'eden';
+  if (/cemu/.test(s) || sysId === 'wiiu') return 'cemu';
+  if (/rpcs3/.test(s) || sysId === 'ps3') return 'rpcs3';
+  return '';
+}
+
+function countValidRomsQuick(dirPath, extensions, maxDepth = 2, maxItems = 250) {
+  const extSet = new Set((extensions || []).map(x => '.' + String(x).replace(/^\./, '').toLowerCase()));
+  let count = 0;
+  let visited = 0;
+  function walk(dir, depth) {
+    if (visited >= maxItems) return;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    for (const ent of entries) {
+      if (visited >= maxItems) return;
+      visited += 1;
+      if (ent.isFile()) {
+        const ext = path.extname(ent.name).toLowerCase();
+        if (!extSet.size || extSet.has(ext)) count += 1;
+      } else if (ent.isDirectory() && depth < maxDepth) {
+        walk(path.join(dir, ent.name), depth + 1);
+      }
+    }
+  }
+  walk(dirPath, 0);
+  return count;
+}
+
+function validateSystems(cfg, consolesList, pathOverrides) {
+  const out = {};
+  const systems = (cfg && cfg.systems) || {};
+  const list = Array.isArray(consolesList) ? consolesList : [];
+  const byId = new Map(list.filter(c => c && c.id).map(c => [c.id, c]));
+  const ids = new Set([...byId.keys(), ...Object.keys(systems)]);
+
+  for (const id of ids) {
+    const def = byId.get(id) || { id, extensions: [], exeNames: [], emulatorName: '' };
+    const sc = systems[id] || {};
+    const exe = typeof sc.emulator === 'string' ? sc.emulator.trim() : '';
+    const emuKind = inferEmuKind(id, exe, def.emulatorName);
+    const syncInfo = emuKind ? readEmulatorHotkeys(emuKind, cfg, pathOverrides) : { found: false, fileName: '' };
+
+    // 1. Validação do emulador
+    let emuStatus = 'auto';
+    let emuMsg = def.emulatorName ? `${def.emulatorName} (automático)` : 'Automático';
+    if (exe) {
+      let exists = false;
+      try { exists = fs.existsSync(exe) && fs.statSync(exe).isFile(); } catch (e) { exists = false; }
+      if (!exists) {
+        emuStatus = 'missing';
+        emuMsg = 'Executável não encontrado';
+      } else if (!matchesExeName(exe, def.exeNames)) {
+        emuStatus = 'warn';
+        emuMsg = 'Arquivo incomum para este console';
+      } else {
+        emuStatus = 'ok';
+        emuMsg = syncInfo.found ? `Válido · sync (${syncInfo.fileName})` : 'Emulador válido';
+      }
+    } else if (syncInfo.found) {
+      emuStatus = 'ok';
+      emuMsg = `Detectado · sync (${syncInfo.fileName})`;
+    }
+
+    // 2. Validação da pasta de jogos (ROMs)
+    const romDirs = Array.isArray(sc.romDirs) ? sc.romDirs.filter(d => typeof d === 'string' && d.trim()) : [];
+    let romStatus = 'unset';
+    let romMsg = 'Pasta não definida';
+    let romCount = 0;
+    if (romDirs.length) {
+      let existingDirs = 0;
+      for (const d of romDirs) {
+        try {
+          if (fs.existsSync(d) && fs.statSync(d).isDirectory()) {
+            existingDirs += 1;
+            romCount += countValidRomsQuick(d, def.extensions);
+          }
+        } catch (e) { /* unreadable dir */ }
+      }
+      if (existingDirs === 0) {
+        romStatus = 'missing';
+        romMsg = 'Pasta não encontrada';
+      } else if (romCount === 0) {
+        romStatus = 'empty';
+        romMsg = 'Pasta sem jogos compatíveis';
+      } else {
+        romStatus = 'ok';
+        romMsg = romCount === 1 ? 'Válida · 1 jogo' : `Válida · ${romCount} jogos`;
+      }
+    }
+
+    out[id] = {
+      emuKind,
+      emuStatus,
+      emuMsg,
+      synced: !!syncInfo.found,
+      syncFile: syncInfo.fileName || '',
+      romStatus,
+      romMsg,
+      romCount
+    };
+  }
+  return out;
+}
+
 module.exports = {
   ADAPTERS,
   findConfigFile,
   readEmulatorHotkeys,
-  writeEmulatorHotkeys
+  writeEmulatorHotkeys,
+  validateSystems
 };
