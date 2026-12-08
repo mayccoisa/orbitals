@@ -448,4 +448,11 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Atalhos no controle": "Controller shortcuts",
   "Configure combos no controle (ex.: LT + Y) para este emulador": "Set controller combos (e.g. LT + Y) for this emulator",
   "Atualizar jogos desta plataforma": "Refresh games on this platform",
+  "Atualizar emulador de {console}": "Update {console} emulator",
+  "Atualizando…": "Updating…",
+  "{nome} já está na versão mais recente ({v}).": "{nome} is already on the latest version ({v}).",
+  "{nome} atualizado para {v} (saves e configs preservados).": "{nome} updated to {v} (saves and configs preserved).",
+  "Atualizar {nome}": "Update {nome}",
+  "Baixa a versão oficial preservando seus saves, BIOS e configurações": "Downloads the official build while keeping your saves, BIOS and settings",
+  "Não foi possível atualizar: {erro}": "Couldn't update: {erro}",
 });

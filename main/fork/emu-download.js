@@ -37,6 +37,79 @@ const SOURCES = [
 const MAX_REDIRECTS = 5;
 const ID = /^[a-z0-9]{2,16}$/;
 
+const USER_DATA_DIRS = new Set([
+  'bios', 'memcards', 'sstates', 'inis', 'saves', 'states', 'user', 'portable',
+  'config', 'cheats', 'textures', 'covers', 'screenshots', 'dev_hdd0', 'mlc01',
+  'nand', 'sdmc', 'sysdata', 'shaders', 'cache', 'roms', 'games', 'playlists', 'thumbnails'
+]);
+const USER_DATA_FILES = new Set([
+  'retroarch.cfg', 'retroarch-core-options.cfg', 'settings.ini', 'pcsx2.ini',
+  'qt-config.ini', 'hotkeys.ini', 'controls.ini', 'portable.txt', 'portable.ini'
+]);
+
+function readMetaVersion(exePath) {
+  if (!exePath) return '';
+  try {
+    const metaPath = path.join(path.dirname(exePath), '.orbitals-emu.json');
+    if (fs.existsSync(metaPath)) {
+      const m = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+      if (m && m.version) return String(m.version).trim();
+    }
+  } catch (e) { /* ignore broken meta */ }
+  return '';
+}
+
+function readExeFileVersion(exePath) {
+  if (!exePath || process.platform !== 'win32') return Promise.resolve('');
+  return new Promise(resolve => {
+    const script = `$ErrorActionPreference='SilentlyContinue'; $v=(Get-Item -LiteralPath $env:ORB_EXE).VersionInfo; $s=if($v.ProductVersion){$v.ProductVersion}elseif($v.FileVersion){$v.FileVersion}else{''}; Write-Output $s`;
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      windowsHide: true, timeout: 4000, env: { ...process.env, ORB_EXE: exePath }
+    }, (err, out) => {
+      if (err) return resolve('');
+      const clean = String(out || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      resolve(clean && clean !== '0.0.0.0' ? clean : '');
+    });
+  });
+}
+
+async function detectInstalledVersion(exePath) {
+  if (!exePath) return '';
+  const meta = readMetaVersion(exePath);
+  if (meta) return meta;
+  return readExeFileVersion(exePath);
+}
+
+function normVer(v) {
+  return String(v || '').trim().replace(/^v/i, '').toLowerCase();
+}
+
+function isProtectedInstallDir(dir) {
+  const low = path.resolve(String(dir || '')).toLowerCase();
+  const pf = (process.env.ProgramFiles || 'C:\\Program Files').toLowerCase();
+  const pf86 = (process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)').toLowerCase();
+  const winDir = (process.env.SystemRoot || 'C:\\Windows').toLowerCase();
+  return low === pf || low.startsWith(pf + '\\') || low === pf86 || low.startsWith(pf86 + '\\') || low === winDir || low.startsWith(winDir + '\\');
+}
+
+async function copyOverlayPreservingUserData(srcDir, destDir) {
+  const entries = await fsp.readdir(srcDir, { withFileTypes: true });
+  for (const ent of entries) {
+    const low = ent.name.toLowerCase();
+    const from = path.join(srcDir, ent.name);
+    const to = path.join(destDir, ent.name);
+    if (ent.isDirectory()) {
+      if (USER_DATA_DIRS.has(low) && fs.existsSync(to)) continue;
+      await fsp.mkdir(to, { recursive: true });
+      await copyOverlayPreservingUserData(from, to);
+    } else if (ent.isFile()) {
+      if ((USER_DATA_FILES.has(low) || low.endsWith('.orbitals.bak')) && fs.existsSync(to)) continue;
+      await fsp.mkdir(path.dirname(to), { recursive: true });
+      await fsp.copyFile(from, to);
+    }
+  }
+}
+
 function sourceById(id) { return SOURCES.find(s => s.id === id) || null; }
 
 // https, a host of this source, and on github.com only this source's own repository
@@ -247,6 +320,9 @@ function createEmuDownload({ dataDir, docsDir, log = () => {}, fetchFn = globalT
         await fsp.rename(inner, dest);
         const exe = await findProgram(dest, src.exe);
         if (!exe) throw new Error(`Baixei o ${src.name}, mas não achei o programa dentro do pacote.`);
+        try {
+          await fsp.writeFile(path.join(path.dirname(exe), '.orbitals-emu.json'), JSON.stringify({ id, version: rel.version, updatedAt: new Date().toISOString() }, null, 2), 'utf8');
+        } catch (e) { logf('meta write:', e.message); }
         logf(src.name, rel.version, '→', dest);
         progress('done', 100, bytes, bytes);
         return { ok: true, id, name: src.name, version: rel.version, dir: dest, exe, systems: systemsOf(src) };
@@ -264,7 +340,80 @@ function createEmuDownload({ dataDir, docsDir, log = () => {}, fetchFn = globalT
     return p;
   }
 
-  return { list, chooseRoot, get, get root() { return root; } };
+  async function checkUpdate(id, exePath) {
+    if (!ID.test(String(id))) return { supported: false, id, error: 'Emulador desconhecido.' };
+    const src = sourceById(id);
+    if (!src) return { supported: false, id, error: 'Sem atualização automática oficial para este emulador.' };
+    const installedVersion = await detectInstalledVersion(exePath);
+    try {
+      const rel = await resolve(src);
+      const latestVersion = rel.version || '';
+      const updateAvailable = !!(latestVersion && normVer(latestVersion) !== normVer(installedVersion));
+      return { supported: true, id, name: src.name, installedVersion, latestVersion, updateAvailable };
+    } catch (e) {
+      return { supported: true, id, name: src.name, installedVersion, latestVersion: '', updateAvailable: false, error: e.message };
+    }
+  }
+
+  async function updateInPlace(id, exePath) {
+    if (platform !== 'win32') throw new Error('A atualização de emuladores é só para Windows por enquanto.');
+    if (!ID.test(String(id))) throw new Error('Emulador desconhecido.');
+    const src = sourceById(id);
+    if (!src) throw new Error('Este emulador não possui atualização automática oficial configurada.');
+    if (!exePath || !fs.existsSync(exePath)) throw new Error('Aponte o executável do emulador antes de atualizar.');
+    const targetDir = path.dirname(path.resolve(exePath));
+    if (isProtectedInstallDir(targetDir)) {
+      throw new Error('Emulador instalado em pasta protegida do Windows (Program Files). Use uma instalação portátil para atualizar automaticamente.');
+    }
+    const why = dangerousRootReason(targetDir, { appDataDir: dataDir, kind: 'media' });
+    if (why) throw new Error(why);
+    if (running.has(id)) return running.get(id);
+
+    const p = (async () => {
+      const progress = (stage, pct = 0, got = 0, total = 0) => emit({ id, stage, pct, got, total, update: true });
+      const work = path.join(targetDir, '.orbitals-update');
+      const tmpFile = path.join(work, `${id}-${Date.now()}`);
+      const stage = `${tmpFile}-x`;
+      try {
+        progress('resolve');
+        const rel = await resolve(src);
+        const installedVersion = await detectInstalledVersion(exePath);
+        if (rel.version && normVer(rel.version) === normVer(installedVersion)) {
+          progress('done', 100, 0, 0);
+          return { ok: true, alreadyLatest: true, id, name: src.name, version: rel.version, exe: exePath };
+        }
+        await fsp.mkdir(work, { recursive: true });
+        const ext = /\.7z$/i.test(rel.file) ? '.7z' : '.zip';
+        const res = await request(rel.url, src, 30 * 60e3);
+        const bytes = await download(res, tmpFile + ext, rel, progress);
+        progress('extract', 100, bytes, bytes);
+        await unpack(tmpFile + ext, stage);
+        await assertTreeInside(stage);
+        const top = await fsp.readdir(stage, { withFileTypes: true });
+        const inner = top.length === 1 && top[0].isDirectory() ? path.join(stage, top[0].name) : stage;
+        const foundExe = await findProgram(inner, src.exe);
+        if (!foundExe) throw new Error(`Baixei o ${src.name}, mas não achei o executável dentro do pacote.`);
+        progress('apply', 100, bytes, bytes);
+        await copyOverlayPreservingUserData(inner, targetDir);
+        await fsp.writeFile(path.join(targetDir, '.orbitals-emu.json'), JSON.stringify({ id, version: rel.version, updatedAt: new Date().toISOString() }, null, 2), 'utf8');
+        logf(`${src.name} atualizado para ${rel.version} em ${targetDir} (saves/BIOS/configs preservados)`);
+        progress('done', 100, bytes, bytes);
+        return { ok: true, alreadyLatest: false, id, name: src.name, version: rel.version, exe: exePath };
+      } catch (e) {
+        logf(src.name, 'update falhou:', e.message);
+        progress('error');
+        throw e;
+      } finally {
+        for (const f of [tmpFile + '.7z', tmpFile + '.zip', stage]) await fsp.rm(f, { recursive: true, force: true }).catch(e => logf('limpeza', f, e.message));
+        await fsp.rm(work, { recursive: true, force: true }).catch(e => logf('limpeza work', e.message));
+        running.delete(id);
+      }
+    })();
+    running.set(id, p);
+    return p;
+  }
+
+  return { list, chooseRoot, get, checkUpdate, updateInPlace, get root() { return root; } };
 }
 
-module.exports = { createEmuDownload, SOURCES, allowed, pickRelease, newestStable, sourceById };
+module.exports = { createEmuDownload, SOURCES, allowed, pickRelease, newestStable, sourceById, readMetaVersion, detectInstalledVersion, copyOverlayPreservingUserData, isProtectedInstallDir };

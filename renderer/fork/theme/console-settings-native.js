@@ -74,7 +74,9 @@
         const dir = (s.c.romDirs || [])[0];
         const emb = (root.FORK_EMU_HOTKEYS && root.FORK_EMU_HOTKEYS.renderEmblem) ? root.FORK_EMU_HOTKEYS.renderEmblem(s.id, s.name, 'md') : '';
         const val = (snap.emuVal && snap.emuVal[s.id]) || null;
-        const emuLabel = s.c.emulator ? base(s.c.emulator) : (s.emuName || t('Emulador'));
+        const emuBase = s.c.emulator ? base(s.c.emulator) : (s.emuName || t('Emulador'));
+        const verTag = (val && val.emuVersion) ? ` · ${val.emuVersion.startsWith('v') ? val.emuVersion : 'v' + val.emuVersion}` : '';
+        const emuLabel = `${emuBase}${verTag}`;
         const emuStatusText = val ? val.emuMsg : (s.c.emulator ? t('Emulador: {nome}', { nome: base(s.c.emulator) }) : s.emuName ? t('Emulador: {nome}, encontrado sozinho', { nome: s.emuName }) : t('Emulador: encontrado sozinho'));
         const emuPrefix = val && val.emuStatus === 'ok' ? '✓ ' : val && val.emuStatus === 'missing' ? '✕ ' : val && val.emuStatus === 'warn' ? '▲ ' : '';
         const romStatusText = val ? (dir ? `${base(dir)} · ${val.romMsg}` : val.romMsg) : (dir ? t('Pasta: {pasta}', { pasta: base(dir) }) : t('Sem pasta de jogos'));
@@ -84,6 +86,10 @@
         out.push({ id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: t('Pasta de jogos'), sub: `${romPrefix}${romStatusText}`, btn: dir ? t('Selecionar pasta') : t('Escolher pasta') });
         if (val && val.emuKind) {
           out.push({ id: `hk:${val.emuKind}`, cfg: 'openEmuHotkeys', type: 'action', title: t('Atalhos no controle'), sub: t('Configure combos no controle (ex.: LT + Y) para este emulador'), btn: t('Atalhos') });
+        }
+        if (val && val.canAutoUpdate) {
+          const updBusy = !!busy['emuUpd:' + s.id];
+          out.push({ id: `upd:${s.id}|${val.emuKind}`, cfg: 'emuUpdate', type: 'action', title: t('Atualizar {nome}', { nome: emuBase }), sub: t('Baixa a versão oficial preservando seus saves, BIOS e configurações'), btn: updBusy ? t('Atualizando…') : t('Atualizar') });
         }
       });
       if (hidden.length) {
@@ -240,6 +246,18 @@
       const emuKind = id.slice(3);
       if (root.FORK_EMU_HOTKEYS && root.FORK_EMU_HOTKEYS.openModal) root.FORK_EMU_HOTKEYS.openModal(emuKind);
       return '';
+    }
+    if (id.startsWith('upd:')) {
+      const [sysId, emuKind] = id.slice(4).split('|');
+      if (!f.emuUpdate) return '';
+      try {
+        const r = await step('emuUpd:' + sysId, () => f.emuUpdate(sysId, emuKind));
+        if (f.emuValidate) { try { snap.emuVal = await f.emuValidate(); } catch (e) { /* keep old */ } }
+        if (r && r.alreadyLatest) return t('{nome} já está na versão mais recente ({v}).', { nome: r.name || emuKind, v: r.version || '' });
+        return t('{nome} atualizado para {v} (saves e configs preservados).', { nome: (r && r.name) || emuKind, v: (r && r.version) || '' });
+      } catch (e) {
+        return t('Não foi possível atualizar: {erro}', { erro: (e && e.message) || e });
+      }
     }
     if (id.startsWith('rom:') || id.startsWith('emu:')) {
       const sys = id.slice(4), c = cfg.systems && cfg.systems[sys];

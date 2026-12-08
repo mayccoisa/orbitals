@@ -1599,11 +1599,37 @@ function registerIpc() {
     syncLivePadChords();
     return res;
   });
-  handle('fork:emu:validate', () => {
+  handle('fork:emu:validate', async () => {
     const { validateSystems } = require('./emu-hotkeys-sync');
+    const { detectInstalledVersion } = require('./emu-download');
     const { CONSOLES } = require('../systems');
     const cfg = typeof deps.getCfg === 'function' ? deps.getCfg() : {};
-    return validateSystems(cfg, CONSOLES);
+    const res = validateSystems(cfg, CONSOLES);
+    const systems = (cfg && cfg.systems) || {};
+    await Promise.all(Object.keys(res).map(async id => {
+      const exe = systems[id] && typeof systems[id].emulator === 'string' ? systems[id].emulator.trim() : '';
+      if (exe && !res[id].emuVersion && res[id].emuStatus === 'ok') {
+        res[id].emuVersion = await detectInstalledVersion(exe);
+      }
+    }));
+    return res;
+  });
+  handle('fork:emu:checkUpdate', async o => {
+    const sysId = str(obj(o).systemId, 32);
+    const emuId = str(obj(o).emuId, 32);
+    const cfg = typeof deps.getCfg === 'function' ? deps.getCfg() : {};
+    const exe = (cfg.systems && cfg.systems[sysId] && cfg.systems[sysId].emulator) || '';
+    return emuDl().checkUpdate(emuId, exe);
+  });
+  handle('fork:emu:update', async o => {
+    if (deps && typeof deps.isGameRunning === 'function' && deps.isGameRunning()) {
+      throw new Error('Feche o jogo atual antes de atualizar o emulador.');
+    }
+    const sysId = str(obj(o).systemId, 32);
+    const emuId = str(obj(o).emuId, 32);
+    const cfg = typeof deps.getCfg === 'function' ? deps.getCfg() : {};
+    const exe = (cfg.systems && cfg.systems[sysId] && cfg.systems[sysId].emulator) || '';
+    return emuDl().updateInPlace(emuId, exe);
   });
 
   // Console Boot & Game Boost (Playhub-inspired Windows Gaming Mode)

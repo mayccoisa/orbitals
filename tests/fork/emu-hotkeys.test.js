@@ -201,3 +201,43 @@ test('validateSystems valida executavel do emulador e pasta de jogos (valido, va
   assert.equal(res.psp.romStatus, 'empty');
   assert.equal(res.gc.romStatus, 'missing');
 });
+
+test('updateInPlace: copyOverlayPreservingUserData atualiza binarios sem tocar em bios, memcards e configs', async () => {
+  const { copyOverlayPreservingUserData, isProtectedInstallDir, readMetaVersion } = require(path.join(root, 'main', 'fork', 'emu-download.js'));
+  const dir = mkTemp();
+  const srcDir = path.join(dir, 'release-new');
+  const destDir = path.join(dir, 'pcsx2-portable');
+
+  // Estado atual do usuário (com saves, BIOS e config)
+  fs.mkdirSync(path.join(destDir, 'bios'), { recursive: true });
+  fs.mkdirSync(path.join(destDir, 'memcards'), { recursive: true });
+  fs.mkdirSync(path.join(destDir, 'inis'), { recursive: true });
+  fs.writeFileSync(path.join(destDir, 'pcsx2-qt.exe'), 'OLD_EXE', 'utf8');
+  fs.writeFileSync(path.join(destDir, 'bios', 'scph10000.bin'), 'USER_BIOS', 'utf8');
+  fs.writeFileSync(path.join(destDir, 'memcards', 'Mcd001.ps2'), 'USER_SAVE', 'utf8');
+  fs.writeFileSync(path.join(destDir, 'inis', 'PCSX2.ini'), 'USER_INI', 'utf8');
+  fs.writeFileSync(path.join(destDir, 'retroarch.cfg'), 'USER_RA_CFG', 'utf8');
+  fs.writeFileSync(path.join(destDir, '.orbitals-emu.json'), JSON.stringify({ id: 'pcsx2', version: 'v2.2.0' }), 'utf8');
+
+  // Nova release baixada
+  fs.mkdirSync(path.join(srcDir, 'bios'), { recursive: true });
+  fs.mkdirSync(path.join(srcDir, 'inis'), { recursive: true });
+  fs.writeFileSync(path.join(srcDir, 'pcsx2-qt.exe'), 'NEW_EXE_V23', 'utf8');
+  fs.writeFileSync(path.join(srcDir, 'new-lib.dll'), 'NEW_DLL', 'utf8');
+  fs.writeFileSync(path.join(srcDir, 'bios', 'scph10000.bin'), 'SHOULD_NOT_OVERWRITE', 'utf8');
+  fs.writeFileSync(path.join(srcDir, 'inis', 'PCSX2.ini'), 'SHOULD_NOT_OVERWRITE', 'utf8');
+  fs.writeFileSync(path.join(srcDir, 'retroarch.cfg'), 'SHOULD_NOT_OVERWRITE', 'utf8');
+
+  assert.equal(readMetaVersion(path.join(destDir, 'pcsx2-qt.exe')), 'v2.2.0');
+  await copyOverlayPreservingUserData(srcDir, destDir);
+
+  assert.equal(fs.readFileSync(path.join(destDir, 'pcsx2-qt.exe'), 'utf8'), 'NEW_EXE_V23', 'binário atualizado');
+  assert.equal(fs.readFileSync(path.join(destDir, 'new-lib.dll'), 'utf8'), 'NEW_DLL', 'arquivo novo copiado');
+  assert.equal(fs.readFileSync(path.join(destDir, 'bios', 'scph10000.bin'), 'utf8'), 'USER_BIOS', 'BIOS preservada');
+  assert.equal(fs.readFileSync(path.join(destDir, 'memcards', 'Mcd001.ps2'), 'utf8'), 'USER_SAVE', 'Memory Card preservado');
+  assert.equal(fs.readFileSync(path.join(destDir, 'inis', 'PCSX2.ini'), 'utf8'), 'USER_INI', 'PCSX2.ini preservado');
+  assert.equal(fs.readFileSync(path.join(destDir, 'retroarch.cfg'), 'utf8'), 'USER_RA_CFG', 'retroarch.cfg preservado');
+
+  assert.equal(isProtectedInstallDir('C:\\Program Files\\PCSX2'), true);
+  assert.equal(isProtectedInstallDir(destDir), false);
+});

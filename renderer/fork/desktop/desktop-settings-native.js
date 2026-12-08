@@ -117,12 +117,15 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
           const romTone = !val ? (dir ? 'auto' : 'warn') : val.romStatus === 'ok' ? 'ok' : val.romStatus === 'missing' ? 'err' : 'warn';
           const emuBadge = val ? `<span class="fk-val-pill is-${emuTone}"><i aria-hidden="true"></i>${esc(val.emuMsg)}</span>` : `<small title="${esc(emu)}">${esc(emu || t('Encontrado sozinho'))}</small>`;
           const romBadge = val ? `<span class="fk-val-pill is-${romTone}"><i aria-hidden="true"></i>${esc(val.romMsg)}</span>` : '';
+          const verChip = (val && val.emuVersion) ? `<span class="fk-emu-ver-chip">${esc(val.emuVersion.startsWith('v') ? val.emuVersion : 'v' + val.emuVersion)}</span>` : '';
+          const updBusy = !!busy['emuUpd:' + s.id];
+          const updBtn = (val && val.canAutoUpdate) ? `<button type="button" class="fkds-btn" data-dn-emuupd="${esc(s.id)}|${esc(val.emuKind)}"${updBusy ? ' disabled' : ''} aria-label="${esc(t('Atualizar emulador de {console}', { console: s.name }))}">${updBusy ? t('Atualizando…') : t('Atualizar')}</button>` : '';
           const hkBtn = (val && val.emuKind) ? `<button type="button" class="fkds-btn" data-dn-emuhk="${esc(val.emuKind)}" aria-label="${esc(t('Atalhos do emulador de {console}', { console: s.name }))}">${t('Atalhos')}</button>` : '';
           return `<div class="fkdn-tr" role="row">
             <span role="cell" class="fkdn-sys"><span class="fk-emu-inline-row">${(window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.renderEmblem) ? window.FORK_EMU_HOTKEYS.renderEmblem(s.id, s.name, 'sm') : ''}<span class="fk-emu-inline-txt"><b>${esc(s.name)}</b><small>${t({ one: '{n} jogo', other: '{n} jogos' }, { n: s.games })}</small></span></span></span>
-            <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-dn-emu="${esc(s.id)}" aria-label="${esc(t('Trocar o emulador de {console}', { console: s.name }))}"><b>${esc(emu ? base(emu) : (s.emuName || t('Emulador')))}</b>${emuBadge}</button></span>
+            <span role="cell" class="fkdn-emu"><button type="button" class="fkdn-emu-btn" data-dn-emu="${esc(s.id)}" aria-label="${esc(t('Trocar o emulador de {console}', { console: s.name }))}"><span class="fk-emu-name-line"><b>${esc(emu ? base(emu) : (s.emuName || t('Emulador')))}</b>${verChip}</span>${emuBadge}</button></span>
             <span role="cell" class="fkdn-path">${dir ? `<span class="fkdn-path-txt" title="${esc(dir)}">${esc(dir)}</span>${more}${romBadge}` : `<button type="button" class="fkdn-warn" data-dn-rom="${esc(s.id)}">${t('Escolher pasta')}</button>${romBadge}`}</span>
-            <span role="cell" class="fkdn-acts">${hkBtn}<button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="${esc(t('Alterar a pasta de jogos de {console}', { console: s.name }))}">${t('Alterar pasta')}</button></span>
+            <span role="cell" class="fkdn-acts">${updBtn}${hkBtn}<button type="button" class="fkds-btn" data-dn-rom="${esc(s.id)}" aria-label="${esc(t('Alterar a pasta de jogos de {console}', { console: s.name }))}">${t('Alterar pasta')}</button></span>
           </div>`;
         }).join('') : `<div class="fkdn-tr fkdn-empty" role="row"><span role="cell">${t('Nenhum console ativo ainda. Use Adicionar console para escolher os sistemas que você joga.')}</span></div>`}
       </div>`;
@@ -473,6 +476,21 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     host.querySelectorAll('[data-dn-emuhk]').forEach(el => el.addEventListener('click', () => {
       if (window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.openModal) window.FORK_EMU_HOTKEYS.openModal(el.dataset.dnEmuhk);
     }));
+    host.querySelectorAll('[data-dn-emuupd]').forEach(el => el.addEventListener('click', () => run(el, async () => {
+      const [sysId, emuKind] = String(el.dataset.dnEmuupd || '').split('|');
+      const f = api();
+      if (!f || !f.emuUpdate) return '';
+      busy['emuUpd:' + sysId] = true;
+      rerender();
+      try {
+        const r = await f.emuUpdate(sysId, emuKind);
+        if (f.emuValidate) { try { snap.emuVal = await f.emuValidate(); } catch (e) { /* keep old */ } }
+        if (r && r.alreadyLatest) return t('{nome} já está na versão mais recente ({v}).', { nome: r.name || emuKind, v: r.version || '' });
+        return t('{nome} atualizado para {v} (saves e configs preservados).', { nome: (r && r.name) || emuKind, v: (r && r.version) || '' });
+      } finally {
+        busy['emuUpd:' + sysId] = false;
+      }
+    })));
     host.querySelectorAll('[data-dn-rmlocal]').forEach(el => el.addEventListener('click', () => run(el, async () => {
       const f = api(); if (!f || !f.localRemoveFolder) return '';
       const r = await f.localRemoveFolder(el.dataset.dnRmlocal); if (r && r.state) env.set('local', r.state); return t('Pasta removida.');

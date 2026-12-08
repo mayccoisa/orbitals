@@ -606,10 +606,15 @@ function validateSystems(cfg, consolesList, pathOverrides) {
       }
     }
 
+    const { readMetaVersion, sourceById } = require('./emu-download');
+    const metaVersion = exe ? readMetaVersion(exe) : '';
+    const canAutoUpdate = !!(emuKind && sourceById(emuKind));
     out[id] = {
       emuKind,
       emuStatus,
       emuMsg,
+      emuVersion: metaVersion,
+      canAutoUpdate,
       synced: !!syncInfo.found,
       syncFile: syncInfo.fileName || '',
       romStatus,
