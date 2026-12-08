@@ -438,4 +438,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Editar perfil": "Edit profile",
   "Não foi possível carregar as atividades.": "Couldn't load activity.",
   "Esta tela não carregou.": "This screen didn't load.",
+  "Atalhos dos emuladores": "Emulator shortcuts",
+  "Remapeie Salvar/Carregar estado, trocar slot e Acelerar para cada emulador no Guia.": "Remap Save/Load state, switch slot, and Fast-forward for each emulator in the Guide.",
+  "Remapeie Salvar/Carregar estado, trocar slot e Acelerar para cada emulador": "Remap Save/Load state, switch slot, and Fast-forward for each emulator",
 });

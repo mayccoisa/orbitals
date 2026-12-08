@@ -5,6 +5,7 @@
 const path = require('path');
 const { BrowserWindow, screen } = require('electron');
 const homeach = require('./homeach'); // (beta.14) the Achievements item: the running game's list, read-only
+const emuHotkeys = require('./fork/emu-hotkeys'); // [FORK] remapeamento de atalhos de emuladores (docs/EMULADOR-ACOES-PLAN.md)
 
 // Default hotkeys of each emulator (a console's settings can override any of them: systems.<id>.hotkeys).
 // pause is a toggle in all of these. Leave an action out when the emulator has no such feature or no default key.
@@ -39,7 +40,10 @@ function emulatorKind(systemId, exe) {
   if (/azahar|lime3ds|citra/.test(n) || systemId === 'n3ds') return 'azahar';
   return 'other';
 }
-function hotkeysFor(systemId, exe, overrides) { return Object.assign({}, HOTKEYS[emulatorKind(systemId, exe)], overrides || {}); }
+function hotkeysFor(systemId, exe, overrides) {
+  const kind = emulatorKind(systemId, exe);
+  return emuHotkeys.resolveFor(kind, overrides); // [FORK] defaults expandidos + overrides do usuário
+}
 
 let win = null, padwatch = null, log = () => {}, onQuit = () => {}, onPower = () => {}, onShelf = () => {}, getSound = () => null, getUi = () => ({}), shouldAutoPause = () => true;
 let session = null; // { meta, keys, startedAt, open, paused, pauseMethod }
@@ -125,7 +129,17 @@ function end() {
   session = null; shelf = null; padwatch && padwatch.setMenu(false); if (win && !win.isDestroyed()) { win.destroy(); win = null; }
 }
 
-function actionsFor(k) { const a = ['resume']; if (k.save) a.push('save'); if (k.load) a.push('load'); if (k.shot) a.push('shot'); a.push('power', 'quit'); return a; }
+function actionsFor(k) {
+  const a = ['resume'];
+  if (k.save) a.push('save');
+  if (k.load) a.push('load');
+  if (k.slotPrev) a.push('slotPrev'); // [FORK]
+  if (k.slotNext) a.push('slotNext'); // [FORK]
+  if (k.fastForward) a.push('fastForward'); // [FORK]
+  if (k.shot) a.push('shot');
+  a.push('power', 'quit');
+  return a;
+}
 
 let lastOpenAt = 0;
 async function open() {
@@ -139,6 +153,7 @@ async function open() {
   // the menu comes up straight away; pausing happens alongside (it used to wait for the pause key first)
   padwatch.setMenu(true); showWin(); mouse(true); s.shownAt = Date.now(); if (overApp()) takeFocus();
   const send = () => win && !win.isDestroyed() && session === s && win.webContents.send('home:open', { inGame: true, title: m.title, system: m.systemName, cover: m.cover, accent: m.accent, glyphs: m.glyphs, layout: m.layout,
+    emuKind: s.kind, emuName: emuHotkeys.labelOf(s.kind), // [FORK] emulador ativo
     startedAt: s.startedAt, actions: actionsFor(k), power: ['sleep', 'restart', 'shutdown'], canSave: !!k.save, slot: k.slot || 0, paused: s.paused, sound: getSound() || undefined, ...achOf(s), ...uiExtras(), ...ninExtras() });
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send();
   achCheck(s);
@@ -256,7 +271,7 @@ function openShelf(info) {
   log('home menu: open on the shelf'); return true;
 }
 
-const TOAST = { save: 'State saved', load: 'State loaded', shot: 'Screenshot saved' };
+const TOAST = { save: 'Estado salvo', load: 'Estado carregado', slotPrev: 'Slot anterior', slotNext: 'Próximo slot', fastForward: 'Velocidade alternada', shot: 'Captura salva' }; // [FORK]
 async function act(action) {
   if (shelf && !(session && session.open)) { shelf = null; padwatch.setMenu(false); hideWinSoon(260); log('home menu (shelf):', action); onShelf(action); return; }
   setTimeout(() => { if (!isOpen()) mouse(false); }, 180);
@@ -296,6 +311,10 @@ async function act(action) {
   log('home menu:', action);
 }
 
+function refreshHotkeys() { // [FORK] recarrega atalhos se o usuário remapear com o emulador aberto
+  if (!session) return;
+  session.keys = hotkeysFor(session.meta.systemId, session.meta.exe, session.meta.hotkeys);
+}
 const hasSession = () => !!session;
 const isWindowFocused = () => !!(win && !win.isDestroyed() && win.isFocused());
-module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, hasSession, isWindowFocused, button, act, woke, achList, togglePause, pulseGameForAction, temporarilyHide, getSession: () => session, hotkeysFor, emulatorKind, HOTKEYS };
+module.exports = { init, begin, setMeta, end, open, ready, raise, openShelf, isOpen, hasSession, isWindowFocused, button, act, woke, achList, togglePause, pulseGameForAction, temporarilyHide, refreshHotkeys, getSession: () => session, hotkeysFor, emulatorKind, HOTKEYS };

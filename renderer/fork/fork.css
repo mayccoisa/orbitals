@@ -5852,6 +5852,24 @@ body.fkc-console-theme .theme-fx i { animation-play-state: paused !important; }
 .fk-mc-foot { margin-top: 14px; display: flex; justify-content: flex-end; }
 .fk-mc-cancel { width: 100%; justify-content: center; }
 
+/* [FORK] Modal de remapeamento de atalhos de emuladores (docs/EMULADOR-ACOES-PLAN.md) */
+.fk-emu-hk-box { width: min(680px, 94vw); max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; }
+.fk-emu-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 14px; }
+.fk-emu-tab { font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  background: rgba(243, 239, 232, .06); color: rgba(243, 239, 232, .72); border: 1px solid rgba(243, 239, 232, .1);
+  transition: background .14s ease, color .14s ease, border-color .14s ease; }
+.fk-emu-tab:hover, .fk-emu-tab.fk-pad-focus { background: rgba(243, 239, 232, .16) !important; color: #f3efe8 !important; }
+.fk-emu-tab.on, .fk-emu-tab.on.fk-pad-focus { background: #f3efe8 !important; color: #14151a !important; border-color: #f3efe8 !important; }
+.fk-emu-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+.fk-emu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px;
+  background: rgba(243, 239, 232, .048); border: 1px solid rgba(243, 239, 232, .08); }
+.fk-emu-row-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fk-emu-row-copy strong { font-size: 14px; font-weight: 600; color: #f3efe8; }
+.fk-emu-row-copy small { font-size: 12.5px; color: rgba(243, 239, 232, .62); font-family: ui-monospace, Consolas, monospace; }
+.fk-emu-row-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+.fk-emu-row-acts .fk-btn { min-height: 34px; padding: 5px 12px; font-size: 12.5px; }
+.fk-emu-status { margin: 10px 0 0 !important; font-size: 13px !important; color: #4ade80 !important; }
+
 /* [FORK] Telas antigas (TELAS-ANTIGAS-PLAN): fundo do Orbitals por cima da estante 3D e da sala do upstream (z < 10)
    e por baixo de #launch, .insert e .setup. O Details e o Personalizar do upstream ficam com a estante, como antes. */
 #fkCover { position: absolute; inset: 0; z-index: 10; background: #090c12; }

@@ -57,6 +57,7 @@ const { createNewsReader } = require('./news-reader');
 const { createImageSearch, gameArtFile, loadGameArtIndex } = require('./image-search');
 const { createStartupFocusGuard } = require('./startup-focus');
 const { createBootCoordinator } = require('./boot-coordinator');
+const emuHotkeys = require('./emu-hotkeys');
 const { isSameOrInside, dangerousRootReason } = require('./util/safe-path');
 const fsx = require('./util/fsx');
 
@@ -1578,6 +1579,19 @@ function registerIpc() {
     return { ok: true };
   });
 
+  // [FORK] Remapeamento de atalhos de emuladores (docs/EMULADOR-ACOES-PLAN.md)
+  handle('fork:emuHotkeys:get', () => emuHotkeys.getState());
+  handle('fork:emuHotkeys:save', async o => {
+    const res = await emuHotkeys.saveEmulator(str(obj(o).emuId, 32), obj(o).hotkeys);
+    if (homemenu && typeof homemenu.refreshHotkeys === 'function') homemenu.refreshHotkeys();
+    return res;
+  });
+  handle('fork:emuHotkeys:reset', async o => {
+    const res = await emuHotkeys.resetEmulator(str(obj(o).emuId, 32));
+    if (homemenu && typeof homemenu.refreshHotkeys === 'function') homemenu.refreshHotkeys();
+    return res;
+  });
+
   // Console Boot & Game Boost (Playhub-inspired Windows Gaming Mode)
   handle('fork:console:state', () => consoleBoot.getState());
   handle('fork:console:saveConfig', o => consoleBoot.updateConfig(obj(o)));
@@ -1801,6 +1815,7 @@ function init(d) {
   clearTimeout(achievementsSyncTimer);
   achievementsSyncTimer = null;
   const dataDir = d.app.getPath('userData');
+  emuHotkeys.init(dataDir, logf);
   const appRootDir = typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..');
   const appVer = typeof d.app.getVersion === 'function' ? d.app.getVersion() : '';
   diagnostics = createDiagnosticsLogger({ dataDir, projectRoot: appRootDir, appVersion: appVer });

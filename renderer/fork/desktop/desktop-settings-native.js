@@ -239,7 +239,8 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         + row(t('Combo para fechar o jogo'), t('Segure os botões do combo por um segundo para voltar.'), sw('ui.quitCombo', ui.quitCombo !== false, t('Combo para fechar o jogo')))
         + row(t('Game Boost ao jogar'), t('Energia em alto desempenho enquanto o jogo está aberto.'), sw('boost', cb.gameBoostEnabled !== false, t('Game Boost ao jogar')))))
       + sec(t('Emuladores'), '', card(
-        row(t('Ajuste automático dos emuladores'), t('O Orbitals configura controle, tela cheia e gráficos de cada emulador ao abrir o jogo.'), sw('emuSetup.auto', (getCfg().emuSetup || {}).auto !== false, t('Ajuste automático dos emuladores')))));
+        row(t('Ajuste automático dos emuladores'), t('O Orbitals configura controle, tela cheia e gráficos de cada emulador ao abrir o jogo.'), sw('emuSetup.auto', (getCfg().emuSetup || {}).auto !== false, t('Ajuste automático dos emuladores')))
+        + row(t('Atalhos dos emuladores'), t('Remapeie Salvar/Carregar estado, trocar slot e Acelerar para cada emulador no Guia.'), btn('openEmuHotkeys', t('Configurar')))));
   }
 
   // ---------- Saves e capturas ----------
@@ -381,6 +382,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         return t('Login nos emuladores verificado.');
       }
       case 'configGuideBtn': if (window.FORK_HUB && window.FORK_HUB.openGuideButtonModal) window.FORK_HUB.openGuideButtonModal(); return '';
+      case 'openEmuHotkeys': if (window.FORK_EMU_HOTKEYS && window.FORK_EMU_HOTKEYS.openModal) window.FORK_EMU_HOTKEYS.openModal(); return '';
       case 'achPreview': if (f.achievementsPreview) await f.achievementsPreview('gold', snap.achSettings || {}); return '';
       case 'achMore': env.openAchNotify(); return '';
       case 'profiles': if (window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.openPicker) window.FORK_ACCOUNTS.openPicker(); return '';
