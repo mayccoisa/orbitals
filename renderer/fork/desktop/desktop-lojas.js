@@ -99,6 +99,12 @@
       if (!g) return;
       const art = card.querySelector('.rc-card-art');
       if (isNew && isNew(g) && art) art.insertAdjacentHTML('beforeend', `<span class="dkl-nv">${t('Novo')}</span>`);
+      // Jogos Locais (JOGOS-LOCAIS-SAUDE D5): desinstalado fica acinzentado, sem botão de instalar
+      if (g.uninstalled && isInst(g)) {
+        card.classList.add('is-ni', 'is-gone');
+        if (art) art.insertAdjacentHTML('beforeend', `<span class="dkl-badge is-gone"><span class="dkl-d">${t('Desinstalado')}</span></span>`);
+        return;
+      }
       if (isInst(g)) return;
       card.classList.add('is-ni');
       if (art) art.insertAdjacentHTML('beforeend', badgeHtml());

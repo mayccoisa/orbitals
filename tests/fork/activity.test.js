@@ -448,7 +448,7 @@ test('local-library: scans with blacklist, imports with HD tag, checks integrity
 
     const lost = await mgr.searchLostGames();
     assert.equal(lost.items.length, 1);
-    assert.equal(lost.items[0].status, 'Pronto para Relink');
+    assert.equal(lost.items[0].status, 'Achado em outro lugar');
 
     const rel = await mgr.relinkGames(lost.items);
     assert.equal(rel.relinked, 1);

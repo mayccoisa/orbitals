@@ -97,17 +97,26 @@ window.FORK_LOCAL_LIB = (() => {
   }
 
   let bgRescanning = false;
+  let rescanRun = Promise.resolve();
+  let rescanQueued = null;
+  // Quem espera a promessa precisa de uma releitura que começou DEPOIS da mudança: se já tem uma rodando (que pode ter
+  // lido o caminho velho), enfileira mais uma e devolve essa (revisão da fatia 2).
   function triggerFullRescan() {
     syncLocalShelfOptimistic();
-    if (bgRescanning || !bridge() || !bridge().rescanLibrary) return Promise.resolve();
+    if (!bridge() || !bridge().rescanLibrary) return Promise.resolve();
+    if (bgRescanning) {
+      if (!rescanQueued) rescanQueued = rescanRun.then(() => { rescanQueued = null; return triggerFullRescan(); });
+      return rescanQueued;
+    }
     bgRescanning = true;
-    return Promise.resolve(bridge().rescanLibrary())
+    rescanRun = Promise.resolve(bridge().rescanLibrary())
       .catch(e => { console.warn('[fork:local] library rescan failed:', e); })
       .finally(() => {
         bgRescanning = false;
         refreshInlineIfMounted();
         if (modalEl && state.tab === 'library') draw();
       });
+    return rescanRun;
   }
 
   function refreshInlineIfMounted() {
@@ -507,8 +516,8 @@ window.FORK_LOCAL_LIB = (() => {
           ${list.map(h => `
             <div class="fk-loc-row">
               <div style="min-width:0">
-                <div style="font-weight:700;color:#f8fafc">${esc(h.nome)}</div>
-                <div style="font-size:11.5px;color:#94a3b8;word-break:break-all">${esc(h.caminhoExe)}</div>
+                <div style="font-weight:700;color:#f8fafc">${esc(h.nomeJogo)}</div>
+                <div style="font-size:11.5px;color:#94a3b8;word-break:break-all">${esc(h.origem)}</div>
               </div>
               <div style="text-align:right;flex-shrink:0">
                 <div style="font-size:11.5px;color:#2dd4bf">${esc(h.pastaMonitoradaPai)}</div>
@@ -532,6 +541,7 @@ window.FORK_LOCAL_LIB = (() => {
           <h3>${t('1. Verificar Integridade (Desinstalados / Ausentes)')}</h3>
           <div style="display:flex;gap:8px">
             <button type="button" class="fk-btn small" data-loc="checkInt">${t('Verificar Integridade Agora')}</button>
+            ${broken.length ? `<button type="button" class="fk-btn small" data-loc="goneBroken" ${selectedBrokenCount === 0 ? 'disabled' : ''}>${t('Marcar como desinstalado ({n})', { n: selectedBrokenCount })}</button>` : ''}
             ${broken.length ? `<button type="button" class="fk-btn small" style="border-color:rgba(239,68,68,.45);color:#fca5a5" data-loc="removeBroken" ${selectedBrokenCount === 0 ? 'disabled' : ''}>${t('Remover Selecionados ({n})', { n: selectedBrokenCount })}</button>` : ''}
           </div>
         </div>
@@ -542,7 +552,7 @@ window.FORK_LOCAL_LIB = (() => {
                 <label class="fk-chk-row" style="flex:1;min-width:0">
                   <input type="checkbox" data-int-idx="${i}" ${b.selected ? 'checked' : ''}>
                   <div style="min-width:0">
-                    <div style="font-weight:700;color:#fca5a5">${esc(b.title)} <span class="rc-nav-badge" style="margin-left:6px">${esc(b.status)}</span></div>
+                    <div style="font-weight:700;color:#fca5a5">${esc(b.name)} <span class="rc-nav-badge" style="margin-left:6px">${esc(b.statusSummary)}</span></div>
                     <div style="font-size:11.5px;color:#94a3b8;word-break:break-all">${esc(b.exePath || b.installDir)}</div>
                   </div>
                 </label>
@@ -572,6 +582,7 @@ window.FORK_LOCAL_LIB = (() => {
                     ${it.novoCaminhoExe ? `<div style="font-size:11.5px;color:#2dd4bf;word-break:break-all">${t('Novo: {caminho}', { caminho: esc(it.novoCaminhoExe) })}</div>` : ''}
                   </div>
                 </label>
+                <button type="button" class="fk-btn small" data-loc-pick="${esc(it.id)}">${it.novoCaminhoExe ? t('Escolher outro .exe') : t('Apontar o .exe')}</button>
               </div>
             `).join('')}
           </div>
@@ -627,7 +638,7 @@ window.FORK_LOCAL_LIB = (() => {
     if (!modalEl) return '';
     const el = modalEl.querySelector('.fk-pad-focus') || (modalEl.contains(document.activeElement) ? document.activeElement : null);
     if (!el) return '';
-    for (const attr of ['data-ltab', 'data-loc', 'data-scan-idx', 'data-mscan-chk', 'data-int-idx', 'data-rel-idx', 'data-loc-rm', 'data-loclib-drive']) {
+    for (const attr of ['data-ltab', 'data-loc', 'data-scan-idx', 'data-mscan-chk', 'data-int-idx', 'data-rel-idx', 'data-loc-rm', 'data-loc-pick', 'data-loclib-drive']) {
       const v = el.getAttribute(attr);
       if (v != null) return `[${attr}="${CSS.escape ? CSS.escape(v) : v.replace(/"/g, '\\"')}"]`;
     }
@@ -788,6 +799,29 @@ window.FORK_LOCAL_LIB = (() => {
       });
     });
 
+    // "Apontar o .exe": o main abre o diálogo e já corrige o caminho; a página só manda o id
+    modalEl.querySelectorAll('[data-loc-pick]').forEach(b => {
+      b.addEventListener('click', async () => {
+        try {
+          const r = await api().localPickExeForGame(b.dataset.locPick);
+          if (!r || r.canceled) return;
+          if (!r.ok) { state.statusMsg = r.error || t('Não deu certo.'); draw(); return; }
+          if (r.state) state.data = r.state;
+          state.relinkItems = state.relinkItems.filter(x => x.id !== b.dataset.locPick);
+          if (state.integrity && Array.isArray(state.integrity.broken)) {
+            state.integrity.broken = state.integrity.broken.filter(x => x.id !== b.dataset.locPick);
+          }
+          triggerFullRescan();
+          state.statusMsg = t('Caminho de {nome} corrigido.', { nome: (r.game && r.game.title) || '' });
+          draw();
+        } catch (e) {
+          console.warn('[fork:local] pick exe failed:', e);
+          state.statusMsg = t('Não deu certo: {erro}', { erro: (e && e.message) || e });
+          draw();
+        }
+      });
+    });
+
     modalEl.querySelectorAll('[data-loc-rm]').forEach(b => {
       b.addEventListener('click', async () => {
         const res = await api().localRemoveFolder(b.dataset.locRm);
@@ -940,6 +974,16 @@ window.FORK_LOCAL_LIB = (() => {
           state.statusMsg = state.integrity.broken.length
             ? t('{n} jogo(s) com pasta ou executável ausente.', { n: state.integrity.broken.length })
             : t('Todos os jogos locais estão íntegros!');
+          draw();
+        } else if (a === 'goneBroken') {
+          // D5: some da lista, fica acinzentado na biblioteca e volta sozinho se o .exe reaparecer
+          const ids = ((state.integrity && state.integrity.broken) || []).filter(x => x.selected).map(x => x.id);
+          if (!ids.length) return;
+          const r = await f.localMarkUninstalled(ids);
+          if (r && r.state) state.data = r.state;
+          state.integrity = await f.localCheckIntegrity();
+          triggerFullRescan();
+          state.statusMsg = t('{n} jogo(s) marcado(s) como desinstalado(s).', { n: r.marked || 0 });
           draw();
         } else if (a === 'removeBroken') {
           const ids = ((state.integrity && state.integrity.broken) || []).filter(x => x.selected).map(x => x.id);
@@ -1149,10 +1193,119 @@ window.FORK_LOCAL_LIB = (() => {
     Promise.resolve(loadState(false)).then(() => { if (autoScan && modalEl && state.tab === 'scan' && !state.busy) runScan(); });
   }
 
+  // ── Ao jogar (JOGOS-LOCAIS-SAUDE D3): o .exe sumiu? Oferece procurar em vez de dar erro ──────────────
+  // O manager chama guardLaunch antes de abrir um jogo local; se o .exe está lá, `go` roda na hora (um stat só).
+  let launchPass = '';
+  const consumePass = id => { if (launchPass && launchPass === id) { launchPass = ''; return true; } return false; };
+
+  const guarding = new Set(); // clique duplo em Jogar: uma conferência por jogo de cada vez
+  async function guardLaunch(game, go) {
+    const f = api();
+    // sem a ponte: segue o fluxo de sempre (com a passagem, senão o manager chamaria a guarda de novo, sem fim)
+    if (!f || !f.localCheckGame) { launchPass = game.id; return go(); }
+    if (guarding.has(game.id)) return;
+    guarding.add(game.id);
+    let chk = null;
+    try { chk = await f.localCheckGame(game.id); } catch (e) { console.warn('[fork:local] checkGame failed:', e); } finally { guarding.delete(game.id); }
+    // sem resposta ou jogo que o gerenciador não conhece: segue o fluxo de sempre (o upstream mostra o erro)
+    if (!chk || !chk.known || (chk.present && !chk.uninstalled)) { launchPass = game.id; return go(); }
+    openMissingDialog(game, chk, go);
+  }
+
+  function openMissingDialog(game, chk, go) {
+    if (!window.FORK_MODAL || !window.FORK_MODAL.open) return;
+    const st = { phase: 'ask', item: null, msg: '' };
+    const play = () => { launchPass = game.id; window.FORK_MODAL.closeAll(); go(); };
+    const back = window.FORK_MODAL.open({
+      className: 'fk-locg-back',
+      ariaLabel: t('{nome} não está mais no lugar', { nome: game.title || '' }),
+      html: '<div class="fk-modal fk-locg" data-locg="root"></div>'
+    });
+    const root = back.querySelector('[data-locg="root"]');
+    const btn = (id, label, primary) => `<button type="button" class="fk-locg-btn${primary ? ' primary' : ''}" data-locg="${id}" data-fx>${label}</button>`;
+
+    function draw() {
+      const where = chk.exePath ? `<p class="fk-locg-path">${esc(chk.exePath)}</p>` : '';
+      let body = '';
+      let acts = '';
+      if (st.phase === 'ask') {
+        body = `<p>${chk.uninstalled
+          ? t('Este jogo está marcado como desinstalado. O Orbitals pode procurar nas suas pastas se ele voltou para outro lugar.')
+          : t('O executável não está mais onde estava. Ele pode ter mudado de pasta ou de HD.')}</p>${where}`;
+        acts = btn('search', t('Procurar agora'), true) + btn('pick', t('Apontar o .exe')) + (chk.uninstalled ? '' : btn('gone', t('Marcar como desinstalado'))) + btn('cancel', t('Cancelar'));
+      } else if (st.phase === 'searching' || st.phase === 'saving') {
+        body = `<p role="status">${st.phase === 'saving' ? t('Atualizando a biblioteca…') : t('Procurando nas pastas monitoradas e nos outros HDs…')}</p>`;
+        acts = btn('cancel', t('Cancelar'));
+      } else if (st.phase === 'found') {
+        body = `<p>${t('Achamos o jogo neste lugar:')}</p><p class="fk-locg-path is-new">${esc(st.item.novoCaminhoExe)}</p>`;
+        acts = btn('use', t('Usar este lugar e jogar'), true) + btn('pick', t('Escolher outro .exe')) + btn('cancel', t('Cancelar'));
+      } else {
+        body = `<p>${t('Não achamos o jogo nas suas pastas. Se você sabe onde ele está, aponte o .exe.')}</p>${where}`;
+        acts = btn('pick', t('Apontar o .exe'), true) + (chk.uninstalled ? '' : btn('gone', t('Marcar como desinstalado'))) + btn('cancel', t('Cancelar'));
+      }
+      root.innerHTML = `
+        <h2>${t('{nome} não está mais no lugar', { nome: esc(game.title || '') })}</h2>
+        ${body}
+        ${st.msg ? `<p class="fk-locg-msg" role="status">${esc(st.msg)}</p>` : ''}
+        <div class="fk-locg-acts">${acts}</div>`;
+      const first = root.querySelector('.fk-locg-btn');
+      if (first) { root.querySelectorAll('.fk-pad-focus').forEach(x => x.classList.remove('fk-pad-focus')); first.classList.add('fk-pad-focus'); }
+    }
+
+    root.addEventListener('click', async e => {
+      const b = e.target.closest('[data-locg]');
+      if (!b || b.dataset.locg === 'root') return;
+      const a = b.dataset.locg;
+      const f = api();
+      try {
+        if (a === 'cancel') { back._fkClose(); return; }
+        if (a === 'search') {
+          st.phase = 'searching'; st.msg = ''; draw();
+          const r = await f.localSearchLost();
+          if (!back.isConnected) return; // fechou enquanto procurava
+          const it = ((r && r.items) || []).find(x => x.id === game.id);
+          st.item = it && it.novoCaminhoExe ? it : null;
+          st.phase = st.item ? 'found' : 'notfound';
+          draw();
+        } else if (a === 'use' && st.item) {
+          const r = await f.localRelink([st.item]);
+          // o main só abre o jogo pelo caminho novo depois que a biblioteca relê (pcgames)
+          if (r && r.relinked) {
+            st.phase = 'saving'; draw();
+            await triggerFullRescan();
+            if (back.isConnected) play(); // Cancelar durante a releitura: corrigido, mas não abre o jogo
+            return;
+          }
+          st.msg = t('Não deu para usar esse lugar. Aponte o .exe.'); st.phase = 'notfound'; draw();
+        } else if (a === 'pick') {
+          const r = await f.localPickExeForGame(game.id);
+          if (!r || r.canceled) return;
+          if (!back.isConnected) { triggerFullRescan(); return; }
+          if (!r.ok) { st.msg = r.error || t('Não deu certo.'); draw(); return; }
+          st.phase = 'saving'; draw();
+          await triggerFullRescan();
+          if (back.isConnected) play();
+        } else if (a === 'gone') {
+          await f.localMarkUninstalled([game.id]);
+          triggerFullRescan();
+          back._fkClose();
+        }
+      } catch (err) {
+        console.warn('[fork:local] missing-game dialog:', a, err);
+        st.msg = t('Não deu certo: {erro}', { erro: (err && err.message) || err });
+        if (st.phase === 'searching') st.phase = 'ask';
+        draw();
+      }
+    });
+    draw();
+  }
+
   return {
     openModal,
     closeModal,
     renderInto,
-    refreshInlineIfMounted
+    refreshInlineIfMounted,
+    guardLaunch,
+    consumePass
   };
 })();

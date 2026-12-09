@@ -428,16 +428,19 @@
       const a = achFor(g);
       const logo = platLogoOf(sh, g);
       const ni = isNi(g);
+      // D5 Jogos Locais
+      const gone = !ni && !!g.uninstalled;
       const nv = !!(st.ctx.isNewGame && st.ctx.isNewGame(g));
       const chip = ni ? `<span class="fkl-ni-chip">${ICO_DL}${t('Não instalado')}</span>`
+        : gone ? `<span class="fkl-ni-chip">${t('Desinstalado')}</span>`
         : logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : '';
       const cov = coverOf(g);
       const ic = !cov && root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.iconOf ? root.FORK_LAZY_COVERS.iconOf(g) : null;
       const fallbackInner = root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : ic && ic.url
         ? `<span class="fk-cover-icon-card" style="--fk-icon-accent:${esc(ic.accent || '#1d3344')}"><img class="fk-cover-icon-img" src="${esc(ic.url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="fk-cover-icon-title">${esc(g.title)}</span></span>`
         : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
-      return `<button type="button" class="fkl-tile${ni ? ' is-ni' : ''}" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
-        data-fx-hints="ok:${t('Ver detalhes')};x:${t('Ordenar')}${mHint};back:${isFavView || p.id === 'all' ? t('Ir para a barra') : t('Plataformas')}${y3d()}" aria-label="${esc(g.title)}${ni ? ', ' + t('não instalado') : h ? ', ' + esc(h) : ''}${nv ? ', ' + t('novo') : ''}${a ? ', ' + t('{a} de {b} conquistas', { a: a.earned, b: a.total }) : ''}">
+      return `<button type="button" class="fkl-tile${ni || gone ? ' is-ni' : ''}${gone ? ' is-gone' : ''}" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
+        data-fx-hints="ok:${t('Ver detalhes')};x:${t('Ordenar')}${mHint};back:${isFavView || p.id === 'all' ? t('Ir para a barra') : t('Plataformas')}${y3d()}" aria-label="${esc(g.title)}${ni ? ', ' + t('não instalado') : gone ? ', ' + t('desinstalado') : h ? ', ' + esc(h) : ''}${nv ? ', ' + t('novo') : ''}${a ? ', ' + t('{a} de {b} conquistas', { a: a.earned, b: a.total }) : ''}">
         <span class="fkl-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${chip}${nv ? `<span class="fkl-new">${t('Novo')}</span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
         <span class="fkl-tile-meta"><span class="fkl-hours">${ico('clock')}${ni ? t('Não instalado') : h ? esc(h) : '- h'}</span><span class="fkl-ach-mini${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ico('trophy')}<span>${a.earned}/${a.total}</span>` : ''}</span></span>

@@ -31,6 +31,8 @@ function buildToastPayload(event) {
       name: heading,
       description: event.description || (it && it.body) || '',
       icon: event.icon || (it && it.thumb) || '',
+      // nome do símbolo desenhado no lugar do sino quando não há imagem (ex.: 'new-game')
+      glyph: (it && typeof it.icon === 'string' && /^[a-z-]{1,24}$/.test(it.icon)) ? it.icon : '',
       settings: event.settings
     };
   }

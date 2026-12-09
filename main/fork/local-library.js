@@ -11,6 +11,8 @@ const crypto = require('crypto');
 const fsp = require('fs/promises');
 const fsx = require('./util/fsx');
 const { isInside, dangerousRootReason } = require('./util/safe-path');
+// looseName: letras e números, sem acento ("Hollow Knight" = "hollow_knight.exe"); um só lugar para os dois módulos
+const { findMoved, newInstallDir, looseName } = require('./local-relocate');
 
 function resolvePlayniteLocalConfig() {
   const rel = path.join('ExtensionsData', '186d9374-4173-420d-b17a-e2ace45bb317', 'config.json');
@@ -83,10 +85,6 @@ function isExplosiveFile(filePath) {
   return EXE_BLACKLIST.some(b => base.includes(b));
 }
 
-// Letters and digits only, no accents: "Hollow Knight" and "hollow_knight.exe" compare equal.
-function looseName(s) {
-  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-}
 
 // 2 = the exe is named like the game's folder, 1 = one contains the other, 0 = unrelated (launchers, ports…)
 function nameMatchScore(exePath, gameRoot) {
@@ -280,6 +278,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     const norm = normalizePath(p);
     if (!s.pastas.some(x => normalizePath(x) === norm)) {
       s.pastas.push(p);
+      proposals.clear();
       await persist();
     }
     return getSummaryState();
@@ -289,6 +288,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     const s = getState();
     const norm = normalizePath(folderPath);
     s.pastas = s.pastas.filter(x => normalizePath(x) !== norm);
+    proposals.clear();
     await persist();
     return getSummaryState();
   }
@@ -397,7 +397,8 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       if (!item || !item.pastaRaiz || !item.caminhoExe) continue;
       const root = String(item.pastaRaiz);
       const exe = String(item.caminhoExe);
-      if (!exeAllowed(exe) || !isInside(exe, root) || !s.pastas.some(p => isInside(root, p)) || !(await fsx.isFile(exe))) {
+      const exeSt = exeAllowed(exe) && isInside(exe, root) && s.pastas.some(p => isInside(root, p)) ? await fsx.statOrNull(exe) : null;
+      if (!exeSt || !exeSt.isFile()) {
         rejected++;
         continue;
       }
@@ -413,6 +414,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
         installDir: root,
         monitoredParent,
         driveTag,
+        exeSize: exeSt.size,
         addedAt: Date.now()
       };
       s.games.push(gameObj);
@@ -448,14 +450,33 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
 
   async function checkIntegrity() {
     const s = getState();
-    const checks = await fsx.mapLimit(s.games, 8, async g => ({
-      g,
-      folderMissing: !g.installDir || !(await fsx.isDir(g.installDir)),
-      exeMissing: !g.exePath || !(await fsx.isFile(g.exePath))
-    }));
+    const checks = await fsx.mapLimit(s.games, 8, async g => {
+      const st = g.exePath ? await fsx.statOrNull(g.exePath) : null;
+      return {
+        g,
+        size: st && st.isFile() ? st.size : 0,
+        folderMissing: !g.installDir || !(await fsx.isDir(g.installDir)),
+        exeMissing: !st || !st.isFile()
+      };
+    });
+    // guarda o tamanho atual do .exe: é o que diz "é o mesmo jogo" quando ele mudar de lugar (D4).
+    // Jogo marcado como desinstalado cujo .exe voltou sai sozinho do estado (D5).
+    let changed = false;
+    let returned = 0;
+    for (const { g, size } of checks) {
+      if (size > 0 && g.exeSize !== size) { g.exeSize = size; changed = true; }
+      if (size > 0 && g.uninstalled) { delete g.uninstalled; delete g.uninstalledAt; changed = true; returned++; }
+    }
+    if (changed) {
+      await persist().catch(e => logf('integrity save failed:', e.message));
+      if (returned && onLibraryChanged) onLibraryChanged();
+    }
     const broken = [];
+    const uninstalled = [];
     for (const { g, folderMissing, exeMissing } of checks) {
       if (!folderMissing && !exeMissing) continue;
+      // já marcado como desinstalado: não volta para a lista de "precisa de atenção"
+      if (g.uninstalled) { uninstalled.push({ id: g.id, name: g.title, exePath: g.exePath }); continue; }
       const parts = [];
       if (folderMissing) parts.push('Pasta Ausente');
       if (exeMissing) parts.push('Executável Ausente');
@@ -470,7 +491,36 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
         selected: true
       });
     }
-    return { ok: true, totalChecked: s.games.length, broken };
+    return { ok: true, totalChecked: s.games.length, broken, uninstalled, returned };
+  }
+
+  // D5: some da lista de problemas, fica acinzentado, guarda tempo jogado e capa (o id não muda)
+  async function markUninstalled(ids) {
+    const set = new Set((Array.isArray(ids) ? ids : []).map(String));
+    let marked = 0;
+    for (const g of getState().games) {
+      if (set.has(g.id) && !g.uninstalled) { g.uninstalled = true; g.uninstalledAt = Date.now(); marked++; }
+    }
+    if (marked) {
+      await persist();
+      if (onLibraryChanged) onLibraryChanged();
+    }
+    return { ok: true, marked, state: await getSummaryState() };
+  }
+
+  // D3, ao jogar: o .exe ainda está lá? (um stat só, antes de abrir o jogo)
+  async function checkGame(id) {
+    const g = getState().games.find(x => x.id === String(id || ''));
+    if (!g) return { ok: false, known: false };
+    const st = g.exePath ? await fsx.statOrNull(g.exePath) : null;
+    const present = !!(st && st.isFile());
+    if (present && g.uninstalled) {
+      delete g.uninstalled;
+      delete g.uninstalledAt;
+      await persist().catch(e => logf('checkGame save failed:', e.message));
+      if (onLibraryChanged) onLibraryChanged();
+    }
+    return { ok: true, known: true, present, uninstalled: !!g.uninstalled, title: g.title, exePath: g.exePath, installDir: g.installDir };
   }
 
   async function removeGames(ids) {
@@ -490,53 +540,97 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     return once('lost', searchLostRun);
   }
 
+  // letras de HD que existem agora (para achar D:\Jogos\X em F:\Jogos\X); só no Windows
+  async function presentDrives() {
+    if (process.platform !== 'win32') return [];
+    const letters = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    // drive de rede desconectado ou leitor de DVD vazio pode demorar segundos: quem não responde em 1,5 s fica de fora
+    const quick = l => Promise.race([
+      fsx.isDir(`${l}:\\`),
+      new Promise(res => { const t = setTimeout(() => res(false), 1500); if (t.unref) t.unref(); })
+    ]);
+    const ok = await fsx.mapLimit(letters, 8, quick);
+    return letters.filter((l, i) => ok[i]).map(l => `${l}:`);
+  }
+
+  // pasta de jogo que não pode virar destino de relink: raiz de disco, Windows, a pasta inteira do usuário.
+  // Arquivos de Programas\Algum Jogo vale (jogo instalado lá é comum).
+  function gameDirReason(dir) {
+    const d = path.resolve(String(dir || ''));
+    if (!path.isAbsolute(String(dir || ''))) return 'caminho incompleto';
+    if (path.parse(d).root.toLowerCase() === (d.endsWith(path.sep) ? d : d + path.sep).toLowerCase()) return 'raiz do disco';
+    const win = process.env.SystemRoot || process.env.windir || '';
+    if (win && (normalizePath(d) === normalizePath(win) || isInside(d, win))) return 'pasta do Windows';
+    if (normalizePath(d) === normalizePath(os.homedir())) return 'pasta inteira do usuário';
+    return '';
+  }
+
+  // caminhos que o próprio back end propôs para cada jogo; o relink só aceita estes ou um .exe dentro das pastas
+  // monitoradas (a página nunca escolhe um caminho qualquer). Valem até a próxima busca ou mudança de pastas.
+  const proposals = new Map(); // id -> Map(exe normalizado -> { exe, dir })
+
   async function searchLostRun() {
     const s = getState();
+    proposals.clear();
     const exists = await fsx.mapLimit(s.games, 8, g => (g.exePath ? fsx.isFile(g.exePath) : false));
     const lost = s.games.filter((g, i) => !exists[i]);
     if (!lost.length) return { ok: true, items: [] };
 
-    // Index all valid .exe files across monitored folders once
-    const byExeName = new Map();
+    // todos os .exe das pastas monitoradas, uma vez só
+    const exeIndex = new Map();
     for (const pasta of s.pastas) {
       if (!(await fsx.isDir(pasta))) continue;
       progress({ phase: 'lost', folder: pasta });
       for (const file of await safeEnumerateExes(pasta, 5)) {
         const nameLow = path.basename(file).toLowerCase();
-        if (!byExeName.has(nameLow)) byExeName.set(nameLow, []);
-        byExeName.get(nameLow).push(file);
+        if (!exeIndex.has(nameLow)) exeIndex.set(nameLow, []);
+        exeIndex.get(nameLow).push(file);
       }
     }
 
-    const items = lost.map(g => {
-      const exeName = path.basename(g.exePath || '').toLowerCase();
-      const oldParent = g.installDir ? path.basename(g.installDir).toLowerCase() : '';
-      const titleLow = String(g.title || '').toLowerCase();
-      const candidates = byExeName.get(exeName) || [];
+    const found = await findMoved({
+      lost,
+      exeIndex,
+      drives: await presentDrives(),
+      sizeOf: async f => { const st = await fsx.statOrNull(f); return st && st.isFile() ? st.size : null; },
+      isJunkExe: isExplosiveFile,
+      mapLimit: fsx.mapLimit
+    });
 
-      let match = null;
-      for (const cand of candidates) {
-        const candDir = path.dirname(cand);
-        const candParent = path.basename(candDir).toLowerCase();
-        const candGrand = path.basename(path.dirname(candDir)).toLowerCase();
-        if (candParent === titleLow || candParent === oldParent || candGrand === titleLow || candGrand === oldParent) {
-          match = cand;
-          break;
-        }
-      }
-
+    const items = lost.map((g, i) => {
+      const r = found[i];
+      const cands = r.candidates.filter(c => !gameDirReason(c.installDir));
+      const best = cands[0] || null;
+      const allowed = new Map();
+      for (const c of cands) allowed.set(normalizePath(c.exePath), { exe: c.exePath, dir: c.installDir });
+      proposals.set(g.id, allowed);
+      const confianca = !best ? 'none' : (r.confidence === 'certain' && cands.length === 1 ? 'certain' : 'likely');
       return {
         id: g.id,
         nome: g.title,
         caminhoAntigoExe: g.exePath,
-        novoCaminhoExe: match || '',
-        novoInstallDir: match ? path.dirname(match) : '',
-        status: match ? 'Pronto para Relink' : 'Não Encontrado',
-        selecionado: !!match
+        novoCaminhoExe: best ? best.exePath : '',
+        novoInstallDir: best ? best.installDir : '',
+        candidatos: cands.map(c => ({ caminhoExe: c.exePath, pastaRaiz: c.installDir, mesmoTamanho: c.sameSize })),
+        confianca, // 'certain' | 'likely' | 'none'
+        status: best ? 'Achado em outro lugar' : 'Não encontrado',
+        // vem marcado só o que é certo, ou um único candidato achado pelo mesmo nome de .exe nas pastas monitoradas;
+        // troca de HD sem tamanho conferido e palpite pela pasta esperam a pessoa marcar
+        selecionado: confianca === 'certain' || (cands.length === 1 && best.reason === 'exe')
       };
     });
 
     return { ok: true, items };
+  }
+
+  function applyNewLocation(g, exe, dir, size) {
+    g.exePath = exe;
+    g.installDir = dir;
+    if (Number.isFinite(size) && size > 0) g.exeSize = size;
+    if (getState().tagDriveAsFeature) g.driveTag = driveTagOf(dir);
+    // achado de novo: deixa de ser desinstalado
+    delete g.uninstalled;
+    delete g.uninstalledAt;
   }
 
   async function relinkGames(items) {
@@ -549,22 +643,65 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       if (!it || !it.id || !it.novoCaminhoExe) continue;
       const g = byId.get(String(it.id));
       if (!g) continue;
-      const exe = String(it.novoCaminhoExe);
-      const dir = it.novoInstallDir ? String(it.novoInstallDir) : path.dirname(exe);
-      // the new exe must be a real .exe inside a monitored folder, and inside its new install dir
-      if (!exeAllowed(exe) || !isInside(exe, dir) || !s.pastas.some(p => isInside(dir, p)) || !(await fsx.isFile(exe))) { rejected++; continue; }
-      g.exePath = exe;
-      g.installDir = dir;
-      if (s.tagDriveAsFeature) g.driveTag = driveTagOf(g.installDir);
+      let exe = String(it.novoCaminhoExe);
+      const proposed = proposals.get(g.id);
+      const prop = proposed ? proposed.get(normalizePath(exe)) : undefined;
+      let dir;
+      if (prop) {
+        // proposto pela busca (pode estar em outro HD, fora das pastas monitoradas): grava o caminho da proposta
+        exe = prop.exe;
+        dir = prop.dir;
+      } else {
+        exe = path.resolve(exe);
+        dir = path.resolve(it.novoInstallDir ? String(it.novoInstallDir) : path.dirname(exe));
+        if (!exeAllowed(exe) || !s.pastas.some(p => isInside(dir, p))) { rejected++; continue; }
+      }
+      if (!/\.exe$/i.test(exe) || !isInside(exe, dir) || gameDirReason(dir)) { rejected++; continue; }
+      const st = await fsx.statOrNull(exe);
+      if (!st || !st.isFile()) { rejected++; continue; }
+      applyNewLocation(g, exe, dir, st.size);
+      proposals.delete(g.id);
       relinked++;
     }
-    if (rejected) logf('relink rejected', rejected, 'item(s) outside the monitored folders');
+    if (rejected) logf('relink rejected', rejected, 'item(s) not proposed and outside the monitored folders');
 
     if (relinked > 0) {
       await persist();
       if (onLibraryChanged) onLibraryChanged();
     }
     return { ok: true, relinked, rejected, state: await getSummaryState() };
+  }
+
+  // "Apontar o .exe": o caminho vem do diálogo do sistema aberto no main (index.js), nunca da página
+  async function relinkFromPicked(id, pickedExe) {
+    const s = getState();
+    const g = s.games.find(x => x.id === String(id || ''));
+    if (!g) return { ok: false, error: 'Jogo não encontrado na biblioteca.' };
+    const exe = path.resolve(String(pickedExe || ''));
+    if (!/\.exe$/i.test(exe)) return { ok: false, error: 'Selecione um arquivo executável (.exe).' };
+    const st = await fsx.statOrNull(exe);
+    if (!st || !st.isFile()) return { ok: false, error: 'O arquivo escolhido não foi encontrado.' };
+    const dir = newInstallDir(g.installDir, g.exePath, exe);
+    const bad = gameDirReason(dir);
+    if (bad) return { ok: false, error: `Pasta não permitida (${bad}).` };
+    applyNewLocation(g, exe, dir, st.size);
+    proposals.delete(g.id);
+    await persist();
+    if (onLibraryChanged) onLibraryChanged();
+    return { ok: true, game: g, state: await getSummaryState() };
+  }
+
+  // pasta de partida do diálogo "Apontar o .exe": o lugar antigo, ou o ancestral mais próximo que ainda existe
+  async function pickStartDir(id) {
+    const g = getState().games.find(x => x.id === String(id || ''));
+    let cur = g && g.installDir ? g.installDir : '';
+    for (let i = 0; cur && i < 8; i++) {
+      if (await fsx.isDir(cur)) return cur;
+      const up = path.dirname(cur);
+      if (up === cur) break;
+      cur = up;
+    }
+    return '';
   }
 
   async function addManualExe({ exePath, title } = {}) {
@@ -741,7 +878,8 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       source: 'local',
       driveTag: g.driveTag || '',
       monitoredParent: g.monitoredParent || '',
-      added: g.addedAt || 0
+      added: g.addedAt || 0,
+      uninstalled: !!g.uninstalled
     }));
   }
 
@@ -761,6 +899,10 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     removeGames,
     searchLostGames,
     relinkGames,
+    relinkFromPicked,
+    pickStartDir,
+    markUninstalled,
+    checkGame,
     addManualExe,
     scanFolderCandidates,
     importFolderCandidates,

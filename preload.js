@@ -350,6 +350,9 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localRemoveGames: ids => call('fork:local:removeGames', { ids: Array.isArray(ids) ? ids : [] }),
     localSearchLost: () => call('fork:local:searchLost'),
     localRelink: items => call('fork:local:relink', { items: Array.isArray(items) ? items : [] }),
+    localPickExeForGame: id => call('fork:local:pickExeForGame', { id: String(id || '') }),
+    localMarkUninstalled: ids => call('fork:local:markUninstalled', { ids: Array.isArray(ids) ? ids : [] }),
+    localCheckGame: id => call('fork:local:checkGame', { id: String(id || '') }),
     modeWindow: mode => call('fork:mode:window', { mode: String(mode || '') }), // [FORK] Modo Desktop
     recompOpenLauncher: () => call('fork:recomp:openLauncher'), // [FORK] Recompilações
     recompState: () => call('fork:recomp:state'),

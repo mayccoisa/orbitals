@@ -6099,3 +6099,29 @@ body.fkc-console-theme #forkHub.fk-hub-leaving { transition-duration: 240ms; }
 body.reduce-motion #forkHub.fk-hub-leaving { transition: none; }
 body.perf-low #forkHub.fk-hub-leaving,
 body.perf-handheld #forkHub.fk-hub-leaving { transition: none; }
+
+/* [FORK] Jogos Locais: jogo sumido ao jogar (JOGOS-LOCAIS-SAUDE D3). Fica no <body>, fora do #forkHub, então usa os
+   valores dos tokens do Console (surface, ink, sel) direto. Serve aos dois modos. */
+.fk-modal.fk-locg {
+  width: min(560px, 92vw); padding: 28px 30px 24px; box-sizing: border-box;
+  background: #17181d; color: #f3efe8; border-radius: 18px; border: 1px solid rgba(243, 239, 232, 0.10);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.fk-locg h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25; }
+.fk-locg p { margin: 0; font-size: 15px; font-weight: 400; line-height: 1.45; color: rgba(243, 239, 232, 0.78); }
+.fk-locg .fk-locg-path {
+  font-size: 13px; color: rgba(243, 239, 232, 0.62); word-break: break-all;
+  padding: 8px 12px; border-radius: 10px; background: rgba(243, 239, 232, 0.06);
+}
+.fk-locg .fk-locg-path.is-new { color: #f3efe8; background: rgba(243, 239, 232, 0.12); }
+.fk-locg .fk-locg-msg { color: #f3efe8; font-weight: 500; }
+.fk-locg-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.fk-locg-btn {
+  min-height: 44px; padding: 0 18px; border: 0; border-radius: 14px; cursor: pointer;
+  background: rgba(243, 239, 232, 0.08); color: #f3efe8; font: inherit; font-size: 15px; font-weight: 500;
+  transition: background-color .15s, color .15s;
+}
+.fk-locg-btn:hover { background: rgba(243, 239, 232, 0.14); }
+.fk-locg-btn.primary { background: rgba(243, 239, 232, 0.16); }
+.fk-locg-btn.fk-pad-focus, .fk-locg-btn:focus-visible { background: #f3efe8; color: #14151a; }
+.fk-locg-btn.fk-pad-focus, .fk-locg-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

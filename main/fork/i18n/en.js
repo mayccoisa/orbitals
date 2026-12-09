@@ -61,6 +61,7 @@ module.exports = {
   'imagem': 'image',
   'Escolher {o_que} ({sistema})': 'Choose {o_que} ({sistema})',
   'Selecionar executável do jogo (.exe)': 'Select the game executable (.exe)',
+  'Onde está o executável deste jogo agora? (.exe)': 'Where is this game executable now? (.exe)',
   'Onde está o RecompLauncher? (recomplauncher.exe)': 'Where is RecompLauncher? (recomplauncher.exe)',
   'Selecionar aplicativo para iniciar junto com o Meu Hub': 'Select an app to start with Meu Hub',
   'Escolher capa da coleção (proporção recomendada 1:1)': 'Choose the collection cover (1:1 recommended)',

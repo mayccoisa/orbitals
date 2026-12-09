@@ -27,6 +27,12 @@ try {
     body.style.setProperty('--dur', `${Math.max(3, Math.min(15, Number(settings.toastSeconds) || 6))}s`);
     document.documentElement.style.zoom = String(Math.max(0.75, Math.min(1.5, Number(settings.toastScale || 100) / 100)));
   }
+  // símbolos nomeados de aviso genérico (o padrão é o sino)
+  const GLYPHS = {
+    // jogo novo nas pastas: controle com um "+" no canto
+    'new-game': '<rect x="2" y="9" width="16" height="10" rx="4"/><path d="M6.5 12v4M4.5 14h4"/><circle cx="12.5" cy="13" r="1" fill="currentColor"/><circle cx="14.5" cy="15" r="1" fill="currentColor"/><path d="M20 2.5v6M17 5.5h6"/>'
+  };
+
   function showIcon(src, symbolSvg) {
     const sym = $('symbol');
     if (symbolSvg && sym) sym.innerHTML = symbolSvg;
@@ -127,7 +133,7 @@ try {
       : String(data.description || '');
     showIcon(/^bsfile:/.test(data.icon || '') ? data.icon : '', data.sessionSummary
       ? '<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M8 10v4M6 12h4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/>'
-      : '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>');
+      : (GLYPHS[data.glyph] || '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>'));
   } else {
     const trophy = TROPHIES.includes(data.trophy) ? data.trophy : (data.complete ? 'platinum' : 'bronze');
     const rarityPos = ['right', 'under', 'hidden'].includes(settings.toastRarityPos) ? settings.toastRarityPos : (settings.toastRarity === false ? 'hidden' : 'right');

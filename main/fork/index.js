@@ -1235,6 +1235,24 @@ function registerIpc() {
   handle('fork:emudl:chooseRoot', () => emuDl().chooseRoot());
   handle('fork:emudl:get', o => emuDl().get(str(obj(o).id, 16)));
   handle('fork:local:relink', o => localLib.relinkGames(Array.isArray(obj(o).items) ? o.items : []));
+  // D5 e D3 (JOGOS-LOCAIS-SAUDE-PLAN): marcar como desinstalado e conferir o .exe antes de jogar
+  handle('fork:local:markUninstalled', o => localLib.markUninstalled(Array.isArray(obj(o).ids) ? o.ids.slice(0, 2000).map(x => str(x, 64)) : []));
+  handle('fork:local:checkGame', o => localLib.checkGame(str(obj(o).id, 64)));
+  // "Apontar o .exe" de um jogo que mudou de lugar: o caminho vem do diálogo, a página só manda o id (D4)
+  handle('fork:local:pickExeForGame', async o => {
+    const id = str(obj(o).id, 64);
+    if (!id) return { ok: false };
+    const w = deps.getWin();
+    const startDir = await localLib.pickStartDir(id);
+    const pick = await deps.dialog.showOpenDialog(w && !w.isDestroyed() ? w : undefined, {
+      title: t('Onde está o executável deste jogo agora? (.exe)'),
+      defaultPath: startDir || undefined,
+      properties: ['openFile'],
+      filters: [{ name: t('Executáveis do Windows'), extensions: ['exe'] }]
+    });
+    if (pick.canceled || !pick.filePaths || !pick.filePaths.length) return { ok: false, canceled: true };
+    return localLib.relinkFromPicked(id, pick.filePaths[0]);
+  });
   handle('fork:local:openFolder', async o => {
     const g = deps.pcgames.byId(str(obj(o).id));
     if (!g || (!g.exe && !g.dir)) return { ok: false };
@@ -2107,7 +2125,7 @@ function init(d) {
       const n = list.length;
       const names = list.slice(0, 3).map(g => g.nome).join(', ') + (n > 3 ? ` e mais ${n - 3}` : '');
       notifications.push({
-        category: 'system', icon: 'system', showToast: true,
+        category: 'system', icon: 'new-game', showToast: true,
         title: t({ one: 'Jogo novo nas suas pastas', other: '{n} jogos novos nas suas pastas' }, { n }),
         body: `${names}. ` + t('Abra para escolher o que entra na biblioteca.'),
         dedupeKey: `local-new:${list.map(g => g.pastaRaiz).sort().join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,

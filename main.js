@@ -856,7 +856,7 @@ async function buildLibrary() {
       if (g.exe && !ico) missingIconExes.push(g.exe);
       localGames.push({
         kind: 'steam', source: 'local', id: g.id, title: g.title,
-        added: g.added || 0, driveTag: g.driveTag || '', monitoredParent: g.monitoredParent || '',
+        added: g.added || 0, driveTag: g.driveTag || '', monitoredParent: g.monitoredParent || '', uninstalled: !!g.uninstalled, // [FORK] D5
         ...(sid ? { info: steamart.gameInfo(sid) } : {}),
         art: {
           front: fileUrl(pccovers.cover(g.id) || folderCover || l.front || fork.autoCover(g.id)), // [FORK] auto-art

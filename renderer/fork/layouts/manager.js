@@ -743,6 +743,9 @@ window.FORK_HUB = (() => {
       if (!sh || sh.id === 'home') continue;
       const g = (sh.games || []).find(x => x && x.id === gameId);
       if (g) {
+        // Jogos Locais (JOGOS-LOCAIS-SAUDE D3): o atalho "play:" também confere o .exe antes
+        const LL = window.FORK_LOCAL_LIB;
+        if (g.source === 'local' && LL && LL.guardLaunch && !LL.consumePass(g.id)) { LL.guardLaunch(g, () => launchById(gameId)); return; }
         if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(g, sh, makeContext());
         closeHubForLaunch();
         bridge().launchGame(g, sh);
@@ -804,6 +807,11 @@ window.FORK_HUB = (() => {
       launchGame: (game, shelf) => {
         if (game && game.installed === false) return installGame(game);
         if (!bridge()) return;
+        // Jogos Locais (JOGOS-LOCAIS-SAUDE D3): confere o .exe antes; sumiu → oferece procurar em vez do erro
+        const LL = window.FORK_LOCAL_LIB;
+        if (game && game.source === 'local' && LL && LL.guardLaunch && !LL.consumePass(game.id)) {
+          return LL.guardLaunch(game, () => makeContext().launchGame(game, shelf));
+        }
         if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(game, shelf, makeContext());
         closeHubForLaunch();
         bridge().launchGame(game, shelf);

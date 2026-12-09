@@ -22,5 +22,9 @@
 .rc-card.is-ni:hover .dkl-badge { background: #f3efe8; color: #14151a; }
 .rc-card.is-ni:hover .dkl-badge .dkl-h { display: inline; }
 .rc-card.is-ni:hover .dkl-badge .dkl-d { display: none; }
+/* Jogos Locais desinstalado: selo fixo, não é botão */
+.rc-card .dkl-badge.is-gone { cursor: default; pointer-events: none; }
+.rc-card.is-gone:hover .dkl-badge.is-gone { background: rgba(13, 14, 17, .82); color: #f3efe8; }
+.rc-card.is-gone:hover .dkl-badge.is-gone .dkl-d { display: inline; }
 .rc-card .dkl-nv { position: absolute; top: 10px; right: 10px; z-index: 2; height: 23px; padding: 0 9px; border-radius: 999px; background: #f3efe8; color: #14151a; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; }
 .rcd-plat-count em { font-style: normal; color: #f3efe8; }
