@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.36.0] - 2026-12-09
+
+### Jogos Locais: biblioteca que se cuida sozinha
+- **Tela de Jogos Locais repaginada em três abas:** *Biblioteca* (os seus jogos, com selo de quem sumiu ou mudou de lugar), *Pastas* (pastas monitoradas e opções) e *Logs da biblioteca*.
+- **Achar jogo que mudou de pasta ou de HD:** se você renomeia a pasta ou move o jogo para outro disco, o Orbitals encontra o lugar novo e corrige o caminho mantendo o tempo jogado e a capa. Quando não tem certeza, mostra a sugestão para você confirmar no painel **Corrigir jogos**, ou você aponta o `.exe` na mão.
+- **Desinstalado:** jogo que você removeu do PC pode ser marcado como *Desinstalado*. Ele fica acinzentado na biblioteca, sai da lista de problemas e guarda o tempo jogado e a capa para quando voltar.
+- **Conferência semanal:** uma vez por semana, em segundo plano e nunca com jogo aberto, o Orbitals confere se os jogos continuam no lugar. O que tem certeza ele corrige sozinho; o resto vira o aviso *"X jogos locais precisam de atenção"*, com o atalho **Corrigir**.
+- **Logs da biblioteca:** cada conferência fica registrada com o resultado de Jogos Locais, de cada emulador e da Steam (novos, que mudaram de lugar, corrigidos e que sumiram). Também está em *Configurações › Biblioteca*.
+- **Jogo que mudou de lugar não aparece mais como "novo"** na busca de jogos.
+
 ## [1.35.1] - 2026-12-09
 
 ## Orbitals Game v1.35.1

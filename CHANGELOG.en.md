@@ -2,6 +2,16 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.36.0] · 2026-12-09
+
+### Local Games: a library that looks after itself
+- **Local Games screen redone in three tabs:** *Library* (your games, with a badge when one is missing or moved), *Folders* (watched folders and options) and *Library logs*.
+- **Finds games moved to another folder or drive:** rename a game's folder or move it to another disk and Orbitals finds the new place and fixes the path, keeping play time and cover. When it is not sure, it suggests the match for you to confirm in **Fix games**, or you point to the `.exe` yourself.
+- **Uninstalled:** a game you removed from the PC can be marked *Uninstalled*. It is greyed out, leaves the problem list and keeps play time and cover for when it comes back.
+- **Weekly check:** once a week, in the background and never while a game is running, Orbitals checks that your games are still in place. Sure matches are fixed automatically; the rest becomes the notice *"X local games need attention"* with a **Fix** shortcut.
+- **Library logs:** every check is recorded with the result for Local Games, each emulator and Steam (new, moved, fixed and missing). Also in *Settings › Library*.
+- **A moved game no longer shows up as "new"** in the game search.
+
 ## [1.30.1] · 2026-12-07
 
 ### Settings fixes (Console and Desktop)
