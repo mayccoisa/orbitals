@@ -142,7 +142,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
           : row(t('Nenhuma pasta monitorada ainda'), t('Adicione a pasta onde ficam seus jogos de PC.'), ''))
         + row(t('Marcar a letra do HD nos jogos'), t('Selo da unidade (HD D:, HD F:) para filtrar por disco.'), sw('local.tagDrive', !!loc.tagDriveAsFeature, t('Marcar a letra do HD nos jogos')))
         + `<div class="fkds-dashed-row">${btn('addLocal', '+ ' + t('Adicionar pasta'), ' fkds-dashed-btn')}${btn('scanLocal', busy.scanLocal ? t('Procurando…') : t('Procurar agora'))}${btn('addExe', t('Adicionar .exe'))}</div>`),
-        btn('openLocalModal', t('Gerenciar jogos locais')))
+        btn('openLocalModal', t('Gerenciar jogos locais')) + btn('openLibLogs', t('Logs da biblioteca')))
       + sec(t('Recompilações'), t('Jogos recompilados para PC e as pastas que o Orbitals acompanha.'), card(
         row('RecompLauncher', launcher.found ? (launcher.libraryDir ? t({ one: '{n} jogo em {pasta}', other: '{n} jogos em {pasta}' }, { n: Number(launcher.games) || 0, pasta: esc(launcher.libraryDir) }) : t({ one: '{n} jogo', other: '{n} jogos' }, { n: Number(launcher.games) || 0 })) : t('Não encontrado neste PC'), launcher.found ? btn('recompOpen', t('Abrir')) : btn('recompPick', t('Localizar')))
         + (rc.dirs || []).map(d => row(esc(d), t('Pasta monitorada'), `<button type="button" class="fkds-btn danger" data-dn-rmrecomp="${esc(d)}">${t('Remover')}</button>`)).join('')
@@ -356,6 +356,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       case 'scanLocal': { if (!f.localScan) return ''; await step('scanLocal', () => f.localScan()); if (f.localState) env.set('local', await f.localState()); return t('Procura concluída.'); }
       case 'addExe': { if (!f.localPickAndAddExe) return ''; const r = await f.localPickAndAddExe(); if (r && r.state) env.set('local', r.state); return r && r.canceled ? '' : t('Jogo adicionado.'); }
       case 'openLocalModal': env.openTool('local'); return '';
+      case 'openLibLogs': env.openTool('local-logs'); return ''; // JOGOS-LOCAIS-SAUDE P1
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); snap.recomp = f.recompState ? await f.recompState() : snap.recomp; return '';
       case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : t('Pasta adicionada.'); }

@@ -262,6 +262,7 @@
         const folderCount = (snap.local && Array.isArray(snap.local.pastas)) ? snap.local.pastas.length : 0;
         return [
           { section: t('Jogos locais'), id: 'openLocalScan', type: 'link', title: t('Gerenciar Jogos Locais'), sub: t({ one: '1 pasta monitorada, importar executáveis e jogos movidos', other: '{n} pastas monitoradas, importar executáveis e jogos movidos' }, { n: folderCount }), val: t({ one: '1 jogo', other: '{n} jogos' }, { n: localCount }) },
+          { id: 'openLibLogs', type: 'link', title: t('Logs da biblioteca'), sub: t('Conferências semanais de Jogos Locais, emuladores e Steam') }, // [FORK] JOGOS-LOCAIS-SAUDE P1
           { section: t('Na biblioteca'), id: 'toggleLib3d', type: 'toggle', title: t('Capas 3D'), sub: t('Caixinhas em 3D ao navegar pelas plataformas'), on: ui.lib3d !== false },
           { id: 'toggleRepackTab', type: 'toggle', title: t('Aba Repacks'), sub: t('Mostra a aba de repacks na Biblioteca'), on: ui.repackTab !== false },
           { section: t('Emuladores e lojas'), id: 'openConsoles', type: 'link', title: t('Consoles, Emuladores e Lojas de PC'), sub: t('Pastas de ROMs, Steam, Epic, GOG, Xbox e jogos customizados') },
@@ -534,6 +535,7 @@
           if (window.FORK_HUB && window.FORK_HUB.confirmQuit) window.FORK_HUB.confirmQuit();
           else if (window.boxshelf && window.boxshelf.quit) window.boxshelf.quit();
         } else if (rowId === 'openAdvanced') { openUpstreamPage(''); return; }
+        else if (rowId === 'openLibLogs' && window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) { back._fkClose(); window.FORK_LOCAL_LIB.openModal('history'); return; }
         else if (rowId === 'openLocalScan') {
           if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) { back._fkClose(); window.FORK_LOCAL_LIB.openModal('scan'); return; }
           statusMsg = t('Gerenciador de jogos locais indisponível no momento.');

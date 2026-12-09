@@ -6186,6 +6186,10 @@ body.perf-handheld #forkHub.fk-hub-leaving { transition: none; }
 }
 .fk-loc-sec .fk-loc-rowx { background: var(--fkl-soft); border-color: transparent; }
 .fk-loc-rowx.is-pick { cursor: pointer; }
+/* JOGOS-LOCAIS-SAUDE D8: conferência na linha do tempo (botão que abre o detalhe por fonte) */
+.fk-loc-checkrow { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; align-items: flex-start; }
+.fk-loc-checkrow.has-issues .fk-loc-rowx-title::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--fkl-alert); flex: none; }
+.fk-loc-checkrow:focus-visible, .fk-loc-checkrow.fk-pad-focus { outline: 2px solid var(--fkc-ink); outline-offset: 2px; }
 .fk-loc-rowx.is-on { border-color: rgba(243, 239, 232, 0.35); }
 .fk-loc-rowx input[type="checkbox"] { width: 18px; height: 18px; flex: none; accent-color: var(--fkc-ink); }
 .fk-loc-rowx input[type="checkbox"].fk-pad-focus { outline: 2px solid #fff; outline-offset: 3px; }

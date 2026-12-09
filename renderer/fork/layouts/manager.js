@@ -714,6 +714,11 @@ window.FORK_HUB = (() => {
       }
       return;
     }
+    if (toolId === 'local-logs') {
+      // [FORK] JOGOS-LOCAIS-SAUDE D8: aviso de jogos que saíram de emuladores/Steam abre os Logs da biblioteca
+      if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('history');
+      return;
+    }
     if (toolId === 'local-fix') {
       // [FORK] JOGOS-LOCAIS-SAUDE D7: o aviso "jogos precisam de atenção" abre direto na lista de correções
       if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('repair');

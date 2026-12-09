@@ -31,6 +31,8 @@ window.FORK_LOCAL_LIB = (() => {
     relinkItems: [],
     fixItems: [], // D2: { id, nome, antigo, novo: { exe, dir, certo } | null, marcado }
     checking: false,
+    checks: [], // D8: conferências gravadas no main (library-checks.json), mais nova primeiro
+    openCheck: 0, // conferência aberta na linha do tempo (at)
     manualScan: null, // { folderPath, candidates }
     addMenuOpen: false,
     statusMsg: '',
@@ -595,18 +597,66 @@ window.FORK_LOCAL_LIB = (() => {
   }
 
   // ── Logs da biblioteca (D8; a fatia 5 acrescenta as conferências) ─────────────────────────────
+  // "dd/mm/aaaa hh:mm:ss" (data das importações) → ms, para entrar na mesma linha do tempo das conferências
+  function brDateMs(v) {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(String(v || ''));
+    return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime() : 0;
+  }
+
+  function fmtWhen(ms) {
+    try { return new Date(ms).toLocaleString(undefined, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return String(ms); }
+  }
+
+  // uma linha por fonte: "12 conferidos · 1 corrigido · 2 sumiram"
+  function sourceSummary(f) {
+    if (f.naoLida) return t('Não deu para ler (desligado ou HD fora)');
+    if (f.suspeita) return t('{n} sumiram de uma vez: parece HD fora, conferimos de novo na próxima', { n: f.sumidos || 0 });
+    const parts = [t({ one: '1 conferido', other: '{n} conferidos' }, { n: f.conferidos || 0 })];
+    if (f.primeira) parts.push(t('primeira conferência'));
+    if (f.novos) parts.push(t({ one: '1 novo', other: '{n} novos' }, { n: f.novos }));
+    if (f.movidos) parts.push(t({ one: '1 mudou de lugar', other: '{n} mudaram de lugar' }, { n: f.movidos }));
+    if (f.corrigidos) parts.push(t({ one: '1 corrigido sozinho', other: '{n} corrigidos sozinhos' }, { n: f.corrigidos }));
+    if (f.sumidos) parts.push(t({ one: '1 sumiu', other: '{n} sumiram' }, { n: f.sumidos }));
+    return parts.join(' · ');
+  }
+
+  function sourceName(f) { return f.tipo === 'local' ? t('Jogos Locais') : esc(f.nome); }
+
+  function renderCheckRow(c) {
+    const fontes = Array.isArray(c.fontes) ? c.fontes : [];
+    const open = state.openCheck === c.at;
+    const issues = fontes.reduce((a, f) => a + (f.sumidos || 0) + (f.movidos || 0), 0);
+    const names = f => {
+      const n = f.nomes || {};
+      const grp = (label, list) => (Array.isArray(list) && list.length ? `<div class="fk-loc-rowx-sub">${label}: ${list.map(esc).join(', ')}</div>` : '');
+      return grp(t('Corrigidos'), n.corrigidos) + grp(t('Mudaram de lugar'), n.movidos) + grp(t('Sumiram'), n.sumidos) + grp(t('Novos'), n.novos);
+    };
+    return `
+      <button type="button" class="fk-loc-rowx fk-loc-checkrow${issues ? ' has-issues' : ''}" data-loc-check="${Number(c.at) || 0}" aria-expanded="${open}">
+        <div class="fk-loc-rowx-main">
+          <div class="fk-loc-rowx-title">${c.tipo === 'semanal' ? t('Conferência semanal') : t('Conferência manual')}</div>
+          <div class="fk-loc-rowx-sub">${fontes.length ? fontes.map(f => `${sourceName(f)}: ${esc(sourceSummary(f))}`).slice(0, open ? 99 : 2).join(' — ') + (!open && fontes.length > 2 ? ' …' : '') : t('Nada para conferir.')}</div>
+          ${open ? fontes.map(names).join('') : ''}
+        </div>
+        <div class="fk-loc-rowx-side">${esc(fmtWhen(c.at))}</div>
+      </button>`;
+  }
+
   function renderLogsTab() {
     const d = state.data || { historicoImportacoes: [] };
     const opts = folderOptions();
-    const list = (d.historicoImportacoes || []).filter(h =>
-      state.filterFolder === 'ALL' || h.pastaMonitoradaPai === state.filterFolder
-    );
+    const all = state.filterFolder === 'ALL';
+    const imports = (d.historicoImportacoes || []).filter(h => all || h.pastaMonitoradaPai === state.filterFolder)
+      .map(h => ({ at: brDateMs(h.dataImportacao), h }));
+    // conferências valem para a biblioteca toda: aparecem só sem filtro de pasta
+    const checks = all ? state.checks.map(c => ({ at: Number(c.at) || 0, c })) : [];
+    const list = imports.concat(checks).sort((x, y) => y.at - x.at).slice(0, 150); // listas-grandes: o resto fica no arquivo
     return `
       <section class="fk-loc-sec">
         <div class="fk-loc-sec-head">
           <div>
             <h3>${t('Logs da biblioteca')}</h3>
-            <p>${t('Jogos que entraram na biblioteca, do mais novo para o mais antigo.')}</p>
+            <p>${t('Conferências (Jogos Locais, emuladores e Steam) e jogos importados, do mais novo para o mais antigo.')}</p>
           </div>
           ${list.length ? `<button type="button" class="fk-locs-btn" data-loc="clearHist">${t('Limpar')}</button>` : ''}
         </div>
@@ -618,18 +668,48 @@ window.FORK_LOCAL_LIB = (() => {
           </div>` : ''}
         ${list.length ? `
           <div class="fk-loc-rows">
-            ${list.map(h => `
+            ${list.map(x => x.c ? renderCheckRow(x.c) : `
               <div class="fk-loc-rowx">
                 <div class="fk-loc-rowx-main">
-                  <div class="fk-loc-rowx-title">${esc(h.nomeJogo)}</div>
-                  <div class="fk-loc-rowx-sub fk-loc-path">${esc(h.origem)}</div>
+                  <div class="fk-loc-rowx-title">${esc(x.h.nomeJogo)}</div>
+                  <div class="fk-loc-rowx-sub fk-loc-path">${t('Importado de')} ${esc(x.h.origem)}</div>
                 </div>
-                <div class="fk-loc-rowx-side">${esc(h.dataImportacao)}</div>
+                <div class="fk-loc-rowx-side">${esc(x.h.dataImportacao)}</div>
               </div>`).join('')}
           </div>
         ` : `<div class="fk-loc-note">${t('Nenhum registro ainda.')}</div>`}
       </section>
     `;
+  }
+
+  async function loadChecks() {
+    const f = api();
+    if (!f || !f.localChecksList) return;
+    try {
+      const list = await f.localChecksList();
+      state.checks = Array.isArray(list) ? list : [];
+    } catch (e) {
+      console.warn('[fork:local] library logs failed:', e);
+    }
+    if (modalEl && state.tab === 'history') draw();
+  }
+
+  // "Conferir agora" (D8): grava a conferência manual; abrir a tela também confere, mas não vira registro
+  async function recordManualCheck() {
+    const f = api();
+    if (!f || !f.localChecksRecord || !state.integrity) return;
+    try {
+      const fix = state.fixItems || [];
+      await f.localChecksRecord({
+        conferidos: state.integrity.totalChecked || 0,
+        novos: newFound().length,
+        movidos: fix.filter(x => x.novo).length,
+        sumidos: fix.filter(x => !x.novo).length
+      });
+      await loadChecks();
+    } catch (e) {
+      console.warn('[fork:local] library log save failed:', e);
+    }
   }
 
   // ── Conferência (D3): ao abrir a tela e no "Conferir agora" ───────────────────────────────────
@@ -739,7 +819,7 @@ window.FORK_LOCAL_LIB = (() => {
     if (!modalEl) return '';
     const el = modalEl.querySelector('.fk-pad-focus') || (modalEl.contains(document.activeElement) ? document.activeElement : null);
     if (!el) return '';
-    for (const attr of ['data-ltab', 'data-loc', 'data-scan-idx', 'data-mscan-chk', 'data-fix-idx', 'data-loc-fixscan', 'data-loc-gone', 'data-loc-rm', 'data-loc-pick', 'data-loclib-drive', 'data-loclib-sort', 'data-loclib-folder', 'data-loclib-search', 'data-loc-play-btn', 'data-loc-play', 'id']) {
+    for (const attr of ['data-ltab', 'data-loc', 'data-scan-idx', 'data-mscan-chk', 'data-fix-idx', 'data-loc-fixscan', 'data-loc-check', 'data-loc-gone', 'data-loc-rm', 'data-loc-pick', 'data-loclib-drive', 'data-loclib-sort', 'data-loclib-folder', 'data-loclib-search', 'data-loc-play-btn', 'data-loc-play', 'id']) {
       const v = el.getAttribute(attr);
       if (v != null) return `[${attr}="${CSS.escape ? CSS.escape(v) : v.replace(/"/g, '\\"')}"]`;
     }
@@ -898,6 +978,13 @@ window.FORK_LOCAL_LIB = (() => {
     });
 
     // D5: sumiu e não foi achado: fica acinzentado na biblioteca e volta sozinho se o .exe reaparecer
+    modalEl.querySelectorAll('[data-loc-check]').forEach(b => {
+      b.addEventListener('click', () => {
+        const at = Number(b.dataset.locCheck) || 0;
+        state.openCheck = state.openCheck === at ? 0 : at;
+        draw();
+      });
+    });
     modalEl.querySelectorAll('[data-loc-gone]').forEach(b => {
       b.addEventListener('click', async () => {
         try {
@@ -989,6 +1076,7 @@ window.FORK_LOCAL_LIB = (() => {
           enter();
         } else if (a === 'checkNow') {
           await checkHealth();
+          await recordManualCheck();
         } else if (a === 'acceptFix') {
           await relinkAndRefresh(state.fixItems.filter(x => x.marcado && x.novo).map(x => ({ id: x.id, novoCaminhoExe: x.novo.exe, novoInstallDir: x.novo.dir })));
         } else if (a === 'addManualExe') {
@@ -1096,7 +1184,8 @@ window.FORK_LOCAL_LIB = (() => {
         } else if (a === 'clearHist') {
           const r = await f.localClearHistory();
           if (r && r.state) state.data = r.state;
-          state.statusMsg = t('Histórico de importação limpo.');
+          if (f.localChecksClear) { await f.localChecksClear(); state.checks = []; }
+          state.statusMsg = t('Logs da biblioteca limpos.');
           draw();
         }
         } catch (e) {
@@ -1283,6 +1372,7 @@ window.FORK_LOCAL_LIB = (() => {
     draw();
     // D3: ao abrir, confere se os jogos continuam no lugar e procura novos (tudo assíncrono no main)
     Promise.resolve(loadState(false)).then(() => { if (modalEl) checkHealth(); });
+    loadChecks();
   }
 
   // ── Ao jogar (JOGOS-LOCAIS-SAUDE D3): o .exe sumiu? Oferece procurar em vez de dar erro ──────────────

@@ -153,6 +153,50 @@ pessoa importar, duplica. Na lista, um achado cujo `.exe` bate com um jogo sumid
 - Provisórias: "Remover da biblioteca" continua só no ✕ do card (sem confirmação, como antes); a conferência ao abrir
   também varre as pastas atrás de novos (custo de disco no main, assíncrono, uma vez por abertura).
 
+## Fatia 4 · feita, sem commit (09/12/2026)
+
+- `main/fork/local-check.js` (novo, sem I/O): `createWeeklyCheck`. Primeiro olhar 3 min depois do boot (timer `unref`),
+  roda se a última conferência tem mais de 7 dias (nunca conferiu = vence), nunca com jogo aberto (tenta de novo em
+  10 min), falha também espera 10 min (sem laço). Para no `quitStep('dispose.localCheck')`.
+- `local-library.js`: `autoCheck()` = conferência → busca de lugar novo (a mesma trava `once('lost')` da tela) → corrige
+  sozinho só o `certain` (D6, P2) → devolve `fixed`, `moved`, `gone`, `attentionIds`; desinstalado não entra no aviso.
+  Grava `ultimaConferencia` em `local-library.json` (P3); `lastCheckAt()`.
+- `index.js`: com algo pendente, aviso "X jogos locais precisam de atenção · Y mudaram de lugar · Z sumiram · W
+  corrigidos sozinhos. Abra para corrigir." com ação `open-tool` `local-fix` (D7); só correções, aviso "Caminhos de X
+  jogos corrigidos". Dedupe por jogos, 7 dias. `manager.js`: `local-fix` abre a tela já em Corrigir (`openModal('repair')`);
+  as duas centrais (Console e Desktop) chamam o mesmo `openTool`.
+- "Conferir agora" da tela continua manual e sem corrigir sozinho (a pessoa vê a lista com o certo já marcado).
+- Testes: `tests/fork/local-check.test.js` (agendador com relógio falso, autoCheck com pastas temporárias, ligação).
+- Ambiente: no `dev-jogos-locais.bat limpar` a semente nunca conferiu, então uns 3 min depois de abrir o aviso aparece
+  (Hollow Knight e Celeste corrigidos sozinhos, Cuphead pede atenção).
+
+- Revisão da fatia 4 (corrigido): desinstalado nunca é religado sozinho; busca + correção na mesma trava; falha
+  espaça 10 min → 1 h → 6 h; com jogo aberto o aviso vai só para a central (sem toast).
+
+## Fatias 5–7 · feitas, sem commit (09/12/2026)
+
+- `main/fork/library-checks.js` (novo): `library-checks.json` (52 registros) e `library-snapshot.json` (foto leve).
+  Cada registro tem uma linha por fonte: Jogos Locais (do `autoCheck` ou da tela), cada emulador e a Steam.
+- Emuladores e Steam (D9): o upstream não guarda lista própria (relê pastas e manifestos), então a conferência compara
+  a biblioteca montada agora (`lastShelves`) com a foto anterior: saiu = sumiu, chegou = novo, mesmo arquivo e tamanho
+  noutro caminho = mudou de lugar. Steam conta só jogos da própria Steam (Epic/GOG/locais ficam de fora). Fonte vazia
+  ou ausente (Steam desligada, HD das ROMs fora) = "não deu para ler", sem apagar a foto. Primeira vez só conta.
+- Aviso semanal: jogos que saíram de emuladores/Steam entram no corpo do aviso de atenção; sozinhos viram
+  "X jogos saíram da biblioteca" com ação `local-logs` (abre a aba Logs).
+- Tela: aba "Logs da biblioteca" é uma linha do tempo de conferências e importações; cada conferência abre o
+  detalhe por fonte com nomes. "Conferir agora" grava um registro manual; abrir a tela confere mas não grava
+  (decisão provisória P4, para não lotar o log). "Limpar" apaga os dois.
+- P1: entrada "Logs da biblioteca" em Configurações › Jogos locais (Console e Desktop).
+- Limite conhecido: emulador e Steam só informam (sem corrigir sozinho nem [Corrigir]); o upstream relê as pastas
+  sozinho, então "mudou de lugar" ali já aparece no lugar novo.
+
+- Revisão das fatias 5–7 (corrigido): queda grande de uma vez (> 10 e > 40% da fonte) vira "suspeita" (sem aviso,
+  a foto guarda os sumidos); jogo de vários discos que troca de id casa pelo título; aviso de emuladores/Steam é
+  separado e tem dedupe próprio; "Conferir agora" em menos de 30 s substitui o registro anterior e o log guarda no
+  máximo 20 manuais; leitura do log uma vez só; linha do tempo mostra até 150 linhas.
+- Limites conhecidos: "Conferir agora" compara emuladores/Steam com a última montagem da biblioteca (não remonta);
+  a semanal pula emuladores/Steam se a biblioteca ainda não foi montada nesta sessão.
+
 ## Próximo passo
 
-Dono testa a fatia 3 com `dev-jogos-locais.bat limpar`. Depois, fatia 4 (conferência semanal + notificação com [Corrigir]).
+Dono testa as fatias 4–7 com `dev-jogos-locais.bat limpar` e aprova os commits (um por fatia). Iniciativa completa depois disso.

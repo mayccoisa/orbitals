@@ -28,6 +28,7 @@ const { createLocalLibraryManager } = require('./local-library');
 const { createExeIconManager } = require('./exe-icon');
 const { createLocalWatcher } = require('./local-watch');
 const { createWeeklyCheck } = require('./local-check');
+const { createLibraryChecks } = require('./library-checks');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createRecompManual } = require('./recomp-manual');
 const { createProfiles } = require('./profiles');
@@ -71,6 +72,7 @@ let exeIcons = null; // [FORK] Ícones extraídos de .exe + cor dominante para J
 let lastScannedLocalFolder = ''; // última pasta escolhida via dialog.showOpenDialog para importação com revisão
 let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
 let localCheck = null; // [FORK] Jogos Locais: conferência semanal (JOGOS-LOCAIS-SAUDE fatia 4)
+let libChecks = null; // [FORK] Logs da biblioteca (fatias 5–7): um registro por conferência, por fonte
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
@@ -1141,6 +1143,19 @@ function registerIpc() {
   handle('fork:local:checkIntegrity', () => localLib.checkIntegrity());
   handle('fork:local:removeGames', o => localLib.removeGames(Array.isArray(obj(o).ids) ? o.ids : []));
   handle('fork:local:searchLost', () => localLib.searchLostGames());
+  // Logs da biblioteca (D8): lista, limpa e grava a conferência manual ("Conferir agora"). Os números vêm da tela só
+  // para o registro (nada é decidido com eles); emuladores e Steam o main compara sozinho.
+  handle('fork:local:checksList', () => (libChecks ? libChecks.list() : []));
+  handle('fork:local:checksClear', () => (libChecks ? libChecks.clear() : { ok: false }));
+  handle('fork:local:checksRecord', async o => {
+    if (!libChecks || !localLib) return { ok: false };
+    const n = v => Math.max(0, Math.min(1e6, Math.floor(Number(v) || 0)));
+    const p = obj(o);
+    const entry = await libChecks.record({ tipo: 'manual',
+      local: { totalChecked: n(p.conferidos), novos: n(p.novos), moved: n(p.movidos), gone: n(p.sumidos), fixed: [] },
+      shelves: lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []) });
+    return { ok: true, entry };
+  });
   // Recompilações: "Atualizar" / "Configurar no RecompLauncher" open RecompLauncher itself (found by main, never a path from the screen)
   // [FORK] Modo Desktop (docs/MODO-DESKTOP-PLAN.md): Console = tela cheia; Desktop = janela com a barra do Windows,
   // no tamanho e lugar da última vez (<userData>/desktop-window.json), maximizada na primeira
@@ -2098,6 +2113,7 @@ function init(d) {
       }
     }
   });
+  libChecks = createLibraryChecks({ dataDir, log: d.log });
   localLib = createLocalLibraryManager({
     dataDir,
     log: d.log,
@@ -2140,7 +2156,12 @@ function init(d) {
   if (localCheck) localCheck.stop();
   localCheck = createWeeklyCheck({
     getLast: () => localLib.lastCheckAt(),
-    run: () => localLib.autoCheck(),
+    run: async () => {
+      const r = await localLib.autoCheck();
+      // D8/D9: o mesmo registro guarda emuladores e Steam (biblioteca montada agora contra a foto anterior)
+      try { r.log = await libChecks.record({ tipo: 'semanal', local: r, shelves: lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []) }); } catch (e) { logf('library log failed:', e.message); }
+      return r;
+    },
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
     log: d.log,
     onResult: r => {
@@ -2150,6 +2171,9 @@ function init(d) {
       // jogo aberto durante a conferência: o aviso espera na central, sem toast (skill notificacoes)
       const quiet = sessionActive || !!(d.isGameRunning && d.isGameRunning());
       logf('local-check: checked', r.totalChecked, 'fixed', nFix, 'moved', r.moved, 'missing', r.gone);
+      // emuladores e Steam (D9): só informam; o detalhe fica nos Logs da biblioteca
+      const others = ((r.log && r.log.fontes) || []).filter(f => f.tipo !== 'local' && !f.naoLida && !f.suspeita && f.sumidos > 0);
+      const nOther = others.reduce((a, f) => a + f.sumidos, 0);
       if (nAtt) {
         const parts = [];
         if (r.moved) parts.push(t({ one: '1 mudou de lugar', other: '{n} mudaram de lugar' }, { n: r.moved }));
@@ -2170,6 +2194,16 @@ function init(d) {
           body: `${names}. ` + t('Eles tinham mudado de lugar; tempo jogado e capa continuam.'),
           dedupeKey: `local-fixed:${r.fixed.map(g => g.id).sort().join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
           action: { type: 'open-tool', tool: 'local' }
+        });
+      }
+      // emuladores e Steam: aviso próprio (dedupe próprio), para não sumir atrás do de Jogos Locais
+      if (nOther) {
+        notifications.push({
+          category: 'system', showToast: !quiet,
+          title: t({ one: '1 jogo saiu da biblioteca', other: '{n} jogos saíram da biblioteca' }, { n: nOther }),
+          body: others.map(f => `${f.nome}: ${f.sumidos}`).join(' · ') + '. ' + t('Veja nos Logs da biblioteca.'),
+          dedupeKey: `lib-gone:${others.map(f => f.id + '=' + f.sumidos).join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
+          action: { type: 'open-tool', tool: 'local-logs' }
         });
       }
     }
