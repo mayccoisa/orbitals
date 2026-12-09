@@ -12,7 +12,7 @@ const fsp = require('fs/promises');
 const fsx = require('./util/fsx');
 const { isInside, dangerousRootReason } = require('./util/safe-path');
 // looseName: letras e números, sem acento ("Hollow Knight" = "hollow_knight.exe"); um só lugar para os dois módulos
-const { findMoved, newInstallDir, looseName } = require('./local-relocate');
+const { findMoved, newInstallDir, looseName, matchMovedInScan } = require('./local-relocate');
 
 function resolvePlayniteLocalConfig() {
   const rel = path.join('ExtensionsData', '186d9374-4173-420d-b17a-e2ace45bb317', 'config.json');
@@ -374,7 +374,21 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     }
     progress({ phase: 'done', index: s.pastas.length, total: s.pastas.length });
 
-    const found = [...foundMap.values()]
+    const raw = [...foundMap.values()];
+    // fatia 3: o jogo que mudou de pasta aparece como "mudou de lugar", nunca como novo (importar duplicaria)
+    const lost = (await fsx.mapLimit(s.games, 8, async g => (g.exePath && (await fsx.isFile(g.exePath))) ? null : g)).filter(Boolean);
+    const moved = lost.length ? matchMovedInScan(raw.map(x => ({ caminhoExe: x.caminhoExe, pastaRaiz: x.pastaRaiz, size: x._size })), lost) : new Map();
+    raw.forEach((x, i) => {
+      const m = moved.get(i);
+      if (!m || x.jaExiste) return;
+      x.mudouDeLugar = true;
+      x.jogoId = m.game.id;
+      x.jogoNome = m.game.title;
+      x.caminhoAntigoExe = m.game.exePath;
+      x.mesmoTamanho = m.sameSize;
+      x.selecionado = false;
+    });
+    const found = raw
       .map(({ _depth, _size, _score, ...clean }) => clean)
       .sort((a, b) => a.nome.localeCompare(b.nome, undefined, { sensitivity: 'base' }));
 

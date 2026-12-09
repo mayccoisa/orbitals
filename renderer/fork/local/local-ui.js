@@ -22,13 +22,15 @@ window.FORK_LOCAL_LIB = (() => {
   };
 
   let state = {
-    tab: 'scan', // 'scan' | 'folders' | 'repair' | 'history' | 'library'
+    tab: 'library', // 'library' | 'folders' | 'history' (D1)
+    libView: 'grid', // dentro da Biblioteca: 'grid' | 'new' (jogos novos) | 'fix' (corrigir)
     data: null,
     scanned: [],
     filterFolder: 'ALL',
-    onlyNew: true,
     integrity: null,
     relinkItems: [],
+    fixItems: [], // D2: { id, nome, antigo, novo: { exe, dir, certo } | null, marcado }
+    checking: false,
     manualScan: null, // { folderPath, candidates }
     addMenuOpen: false,
     statusMsg: '',
@@ -185,9 +187,35 @@ window.FORK_LOCAL_LIB = (() => {
     }
 
     const pastasCount = (state.data && Array.isArray(state.data.pastas)) ? state.data.pastas.length : folders.length;
+    // D2: selo no card e faixas no topo (só na tela de Jogos Locais)
+    const health = new Map(state.fixItems.map(x => [x.id, x.novo ? 'moved' : 'gone']));
+    const nMoved = state.fixItems.filter(x => x.novo).length;
+    const nGone = state.fixItems.length - nMoved;
+    const nNew = newFound().length;
+    const ICO_WARN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/></svg>';
+    const topHtml = !isModal ? '' : `
+      <div class="fk-loc-actions">
+        <button type="button" class="fk-locs-btn is-main" data-loc="openNew">${t('Procurar novos jogos')}</button>
+        <button type="button" class="fk-locs-btn" data-loc="checkNow" ${state.checking ? 'disabled' : ''}>${state.checking ? t('Conferindo…') : t('Conferir agora')}</button>
+      </div>
+      ${state.fixItems.length ? `
+        <div class="fk-loc-banner is-attn">
+          <span class="fk-loc-banner-ico">${ICO_WARN}</span>
+          <div class="fk-loc-banner-txt">
+            <b>${t({ one: '1 jogo precisa de atenção', other: '{n} jogos precisam de atenção' }, { n: state.fixItems.length })}</b>
+            <small>${[nMoved ? t({ one: '1 mudou de lugar', other: '{n} mudaram de lugar' }, { n: nMoved }) : '', nGone ? t({ one: '1 sumiu', other: '{n} sumiram' }, { n: nGone }) : ''].filter(Boolean).join(' · ')}</small>
+          </div>
+          <button type="button" class="fk-locs-btn is-main" data-loc="openFix">${t('Corrigir')}</button>
+        </div>` : ''}
+      ${nNew ? `
+        <div class="fk-loc-banner">
+          <div class="fk-loc-banner-txt"><b>${t({ one: '1 jogo novo nas suas pastas', other: '{n} jogos novos nas suas pastas' }, { n: nNew })}</b></div>
+          <button type="button" class="fk-locs-btn" data-loc="openNew">${t('Ver e importar')}</button>
+        </div>` : ''}`;
 
     return `
       <div class="fk-loc-lib-wrap">
+        ${topHtml}
         ${!isModal ? `
           <div class="fk-loc-hero">
             <div class="fk-loc-hero-left">
@@ -202,10 +230,10 @@ window.FORK_LOCAL_LIB = (() => {
             </div>
             <div class="fk-loc-hero-actions">
               <button type="button" class="fk-btn primary small" data-loclib-act="openScan">
-                ${t('+ Escanear e Importar Jogos')}
+                ${t('Procurar novos jogos')}
               </button>
               <button type="button" class="fk-btn small" data-loclib-act="openManage">
-                ${t('Pastas & Integridade')}
+                ${t('Pastas e conferência')}
               </button>
             </div>
           </div>
@@ -256,10 +284,12 @@ window.FORK_LOCAL_LIB = (() => {
                 ? window.FORK_DEFAULT_COVERS.html(g.title)
                 : `<div class="fk-loc-fallback"><span>${esc(g.title)}</span></div>`;
               return `
-                <div class="fk-loc-card" data-loc-play="${esc(g.id)}" tabindex="0">
+                <div class="fk-loc-card${g.uninstalled || health.get(g.id) === 'gone' ? ' is-gone' : ''}" data-loc-play="${esc(g.id)}" tabindex="0">
                   <div class="fk-loc-poster">
                     ${cov ? `<img class="fk-loc-cov" src="${esc(cov)}" alt="${esc(g.title)}" loading="lazy" decoding="async">` : fallbackInner}
                     ${g.driveTag ? `<span class="fk-loc-drive-badge">${esc(g.driveTag)}</span>` : ''}
+                    ${health.has(g.id) ? `<span class="fk-loc-health${health.get(g.id) === 'gone' ? ' is-alert' : ''}">${health.get(g.id) === 'gone' ? t('Sumiu') : t('Mudou de lugar')}</span>`
+                      : g.uninstalled ? `<span class="fk-loc-health">${t('Desinstalado')}</span>` : ''}
                     <div class="fk-loc-card-overlay">
                       <button type="button" class="fk-btn primary fk-loc-play-btn" data-loc-play-btn="${esc(g.id)}">${t('▶ Jogar')}</button>
                       <div class="fk-loc-mini-btns">
@@ -398,197 +428,268 @@ window.FORK_LOCAL_LIB = (() => {
   }
 
 
+  // ── Pastas (D1) ───────────────────────────────────────────────────────────────────────────────
   function renderFoldersTab() {
     const d = state.data || { pastas: [], tagDriveAsFeature: false, gamesCount: 0, stats: [] };
     const statsByPath = new Map((d.stats || []).map(x => [x.pasta, x]));
     return `
-      <div class="fk-card" style="display:flex;flex-direction:column;gap:10px">
-        <div class="fk-card-head" style="margin:0">
-          <h3>${t('Configurações de Identificação (HD)')}</h3>
-          <span class="rc-nav-badge">${d.gamesCount || 0} jogos na plataforma Jogos Locais</span>
-        </div>
-        <label class="fk-chk-row">
-          <input type="checkbox" id="locTagDrive" ${d.tagDriveAsFeature ? 'checked' : ''}>
-          <span>${t('Identificar o HD (ex.: "HD D:", "HD F:") como característica ao importar')}</span>
-        </label>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <button type="button" class="fk-btn small" data-loc="applyDrive">${t('Aplicar Tags de HD nos Jogos Já Importados')}</button>
-        </div>
-      </div>
-
-      <div class="fk-card" style="display:flex;flex-direction:column;gap:12px">
-        <div class="fk-card-head" style="margin:0">
-          <h3>${t('Pastas Monitoradas ({n})', { n: d.pastas.length })}</h3>
-          <button type="button" class="rc-cta-primary" style="padding:7px 14px;font-size:12.5px" data-loc="addFolder">${t('+ Adicionar Nova Pasta')}</button>
+      <section class="fk-loc-sec">
+        <div class="fk-loc-sec-head">
+          <div>
+            <h3>${t('Pastas monitoradas')}</h3>
+            <p>${t('O Orbitals procura jogos dentro destas pastas e confere se eles continuam lá.')}</p>
+          </div>
+          <button type="button" class="fk-locs-btn is-main" data-loc="addFolder">${t('Adicionar pasta')}</button>
         </div>
         ${d.pastas.length ? `
-          <div class="fk-loc-list">
+          <div class="fk-loc-rows">
             ${d.pastas.map(p => {
               const st = statsByPath.get(p);
-              const badge = !st ? '' : !st.accessible
-                ? '<span style="color:#fca5a5">' + t('Inacessível') + '</span>'
-                : `<span>${t('{n} pastas', { n: st.totalPastas })} · <b style="color:#2dd4bf">${t('{n} vinculadas', { n: st.pastasVinculadas })}</b></span>`;
+              const sub = !st ? '' : !st.accessible
+                ? `<span class="fk-loc-chip is-alert">${t('Não responde')}</span>`
+                : `<span>${t({ one: '1 jogo nesta pasta', other: '{n} jogos nesta pasta' }, { n: st.pastasVinculadas })}</span>`;
               return `
-                <div class="fk-loc-row">
-                  <div style="min-width:0">
-                    <div style="font-weight:700;color:#f8fafc;word-break:break-all">${esc(p)}</div>
-                    <div style="font-size:12px;color:#94a3b8;margin-top:2px">${badge}</div>
+                <div class="fk-loc-rowx">
+                  <div class="fk-loc-rowx-main">
+                    <div class="fk-loc-rowx-title fk-loc-path">${esc(p)}</div>
+                    <div class="fk-loc-rowx-sub">${sub}</div>
                   </div>
-                  <button type="button" class="fk-btn small" data-loc-rm="${esc(p)}">${t('Remover')}</button>
-                </div>
-              `;
+                  <button type="button" class="fk-locs-btn" data-loc-rm="${esc(p)}">${t('Parar de monitorar')}</button>
+                </div>`;
             }).join('')}
           </div>
-        ` : `<div style="color:#94a3b8;font-size:13px">${t('Nenhuma pasta monitorada ainda. Clique em "+ Adicionar Nova Pasta" para começar.')}</div>`}
-      </div>
+        ` : `<div class="fk-loc-note">${t('Nenhuma pasta ainda. Adicione a pasta onde seus jogos estão instalados.')}</div>`}
+      </section>
+
+      <section class="fk-loc-sec">
+        <div class="fk-loc-sec-head">
+          <div>
+            <h3>${t('Nome do HD no jogo')}</h3>
+            <p>${t('Mostra de qual HD o jogo veio (ex.: "HD D:") no card e nos filtros.')}</p>
+          </div>
+        </div>
+        <label class="fk-loc-check">
+          <input type="checkbox" id="locTagDrive" ${d.tagDriveAsFeature ? 'checked' : ''}>
+          <span>${t('Marcar o HD ao importar')}</span>
+        </label>
+        <div><button type="button" class="fk-locs-btn" data-loc="applyDrive">${t('Marcar nos jogos que já estão na biblioteca')}</button></div>
+      </section>
     `;
   }
 
-  function renderScanTab() {
-    const opts = folderOptions();
-    const totalNew = state.scanned.filter(g => !g.jaExiste).length;
-    const list = state.scanned.filter(g => {
-      if (state.onlyNew && g.jaExiste) return false;
-      if (state.filterFolder !== 'ALL' && g.pastaMonitoradaPai !== state.filterFolder) return false;
-      return true;
-    });
-    const selectedNewCount = state.scanned.filter(g => g.selecionado && !g.jaExiste).length;
+  // ── Biblioteca › Jogos novos (D1): a busca de novos mora dentro da Biblioteca ──────────────────
+  function newFound() { return state.scanned.filter(g => !g.jaExiste && !g.mudouDeLugar); }
+  function movedFound() { return state.scanned.filter(g => g.mudouDeLugar); }
 
+  function renderNewPanel() {
+    const opts = folderOptions();
+    const novos = newFound().filter(g => state.filterFolder === 'ALL' || g.pastaMonitoradaPai === state.filterFolder);
+    const moved = movedFound();
+    const sel = newFound().filter(g => g.selecionado).length;
     return `
-      <div class="fk-loc-toolbar">
-        <div class="fk-loc-toolbar-left">
-          <button type="button" class="fk-loc-btn-aurora" data-loc="scan" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Procurando…' : t('Procurar novos jogos')}</button>
+      <div class="fk-loc-panel-head">
+        <button type="button" class="fk-locs-btn" data-loc="backToGrid">${t('Voltar para a biblioteca')}</button>
+        <h3>${t('Jogos novos nas suas pastas')}</h3>
+      </div>
+      <div class="fk-loc-actions">
+        <button type="button" class="fk-locs-btn" data-loc="scan" ${state.busy ? 'disabled' : ''}>${state.busy ? t('Procurando…') : t('Procurar de novo')}</button>
+        ${opts.length > 2 ? `
           <select id="locScanFilter" class="fk-select-inline" aria-label="${t('Filtrar por pasta')}">
             ${opts.map(p => `<option value="${esc(p)}" ${state.filterFolder === p ? 'selected' : ''}>${p === 'ALL' ? t('Todas as pastas') : esc(p)}</option>`).join('')}
-          </select>
-          <button type="button" class="fk-sort-pill ${state.onlyNew ? 'active' : ''}" data-loc="toggleOnlyNew">${t('Só novos ({n})', { n: totalNew })}</button>
-        </div>
-        <div class="fk-loc-toolbar-right">
-          ${totalNew > 0 ? `<button type="button" class="fk-btn small" data-loc="selAllNew">${t('Marcar novos')}</button>` : ''}
-          <button type="button" class="fk-loc-btn-aurora" data-loc="importSel" ${selectedNewCount === 0 ? 'disabled' : ''}>Importar (${selectedNewCount})</button>
-        </div>
+          </select>` : ''}
+        <span class="fk-loc-grow"></span>
+        ${novos.length ? `<button type="button" class="fk-locs-btn" data-loc="selAllNew">${t('Marcar todos')}</button>` : ''}
+        <button type="button" class="fk-locs-btn is-main" data-loc="importSel" ${sel === 0 ? 'disabled' : ''}>${t('Importar ({n})', { n: sel })}</button>
       </div>
-
-      ${list.length ? `
-        <div class="fk-loc-list fk-loc-list-full">
-          ${list.map(g => {
-            const rawIdx = state.scanned.indexOf(g);
-            return `
-              <label class="fk-loc-item${g.selecionado && !g.jaExiste ? ' is-selected' : ''}${g.jaExiste ? ' is-existing' : ''}">
-                <input type="checkbox" data-scan-idx="${rawIdx}" ${g.selecionado ? 'checked' : ''} ${g.jaExiste ? 'disabled' : ''}>
-                <div class="fk-loc-item-main">
-                  <div class="fk-loc-item-title">
-                    <span>${esc(g.nome)}</span>
-                    ${g.driveTag ? `<span class="fk-loc-tag">${esc(g.driveTag)}</span>` : ''}
-                    <span class="fk-loc-tag ${g.jaExiste ? 'is-muted' : 'is-new'}">${g.jaExiste ? t('Na biblioteca') : t('Novo')}</span>
-                  </div>
-                  <div class="fk-loc-item-path">${esc(g.caminhoExe)}</div>
-                </div>
-                <span class="fk-loc-item-parent">${esc(g.pastaMonitoradaPai)}</span>
-              </label>
-            `;
-          }).join('')}
-        </div>
-      ` : `<div class="fk-loc-empty-card">${state.scanned.length ? (state.onlyNew ? t('Todos os jogos encontrados já estão na sua biblioteca. Clique em "Só novos" para ver a lista completa.') : t('Nenhum jogo encontrado com os filtros atuais.')) : t('Clique em "Procurar novos jogos" para verificar suas pastas monitoradas, ou use "Adicionar .exe" / "Escanear pasta…" no topo.')}</div>`}
+      ${moved.length ? `
+        <div class="fk-loc-group-hdr">${t('Mudaram de lugar: já estão na biblioteca')}</div>
+        <div class="fk-loc-rows">
+          ${moved.map(g => `
+            <div class="fk-loc-rowx">
+              <div class="fk-loc-rowx-main">
+                <div class="fk-loc-rowx-title">${esc(g.jogoNome || g.nome)} <span class="fk-loc-chip">${t('Mudou de lugar')}</span></div>
+                <div class="fk-loc-rowx-sub fk-loc-path">${esc(g.caminhoExe)}</div>
+              </div>
+              <button type="button" class="fk-locs-btn is-main" data-loc-fixscan="${state.scanned.indexOf(g)}">${t('Corrigir o caminho')}</button>
+            </div>`).join('')}
+        </div>` : ''}
+      ${novos.length ? `
+        <div class="fk-loc-group-hdr">${t('Novos')}</div>
+        <div class="fk-loc-rows">
+          ${novos.map(g => `
+            <label class="fk-loc-rowx is-pick${g.selecionado ? ' is-on' : ''}">
+              <input type="checkbox" data-scan-idx="${state.scanned.indexOf(g)}" ${g.selecionado ? 'checked' : ''}>
+              <div class="fk-loc-rowx-main">
+                <div class="fk-loc-rowx-title">${esc(g.nome)}${g.driveTag ? ` <span class="fk-loc-chip">${esc(g.driveTag)}</span>` : ''}</div>
+                <div class="fk-loc-rowx-sub fk-loc-path">${esc(g.caminhoExe)}</div>
+              </div>
+            </label>`).join('')}
+        </div>` : `<div class="fk-loc-note">${state.busy || state.checking ? t('Procurando jogos nas pastas monitoradas…') : state.scanned.length ? t('Nenhum jogo novo. Tudo o que está nas pastas já está na biblioteca.') : t('Clique em "Procurar de novo" para olhar as pastas monitoradas.')}</div>`}
     `;
   }
 
-  function renderHistoryTab() {
+  // ── Biblioteca › Corrigir (D2): mudou de lugar → Aceitar; sumiu → Apontar o .exe ou Desinstalado ─
+  // Junta o que a conferência (broken), a busca (relink) e a varredura (scan) acharam, guardando a marca da pessoa.
+  function buildFixItems() {
+    const prev = new Map(state.fixItems.map(x => [x.id, x]));
+    const rel = new Map(state.relinkItems.map(r => [r.id, r]));
+    const viaScan = new Map(movedFound().map(s => [s.jogoId, s]));
+    state.fixItems = ((state.integrity && state.integrity.broken) || []).map(b => {
+      const r = rel.get(b.id);
+      const s = viaScan.get(b.id);
+      const novo = r && r.novoCaminhoExe
+        ? { exe: r.novoCaminhoExe, dir: r.novoInstallDir, certo: r.confianca === 'certain', marcar: !!r.selecionado }
+        : s ? { exe: s.caminhoExe, dir: s.pastaRaiz, certo: !!s.mesmoTamanho, marcar: !!s.mesmoTamanho } : null;
+      const old = prev.get(b.id);
+      return {
+        id: b.id,
+        nome: b.name,
+        antigo: b.exePath || b.installDir,
+        novo,
+        marcado: !!novo && (old && old.novo && old.novo.exe === novo.exe ? old.marcado : novo.marcar)
+      };
+    });
+  }
+
+  function renderFixPanel() {
+    const items = state.fixItems;
+    const moved = items.filter(x => x.novo);
+    const gone = items.filter(x => !x.novo);
+    const sel = moved.filter(x => x.marcado).length;
+    const row = (it, body, acts) => `
+      <div class="fk-loc-rowx${it.novo ? ' is-pick' : ''}${it.marcado ? ' is-on' : ''}">
+        ${it.novo ? `<input type="checkbox" data-fix-idx="${items.indexOf(it)}" ${it.marcado ? 'checked' : ''} aria-label="${esc(it.nome)}">` : ''}
+        <div class="fk-loc-rowx-main">${body}</div>
+        <div class="fk-loc-rowx-acts">${acts}</div>
+      </div>`;
+    return `
+      <div class="fk-loc-panel-head">
+        <button type="button" class="fk-locs-btn" data-loc="backToGrid">${t('Voltar para a biblioteca')}</button>
+        <h3>${t('Corrigir jogos')}</h3>
+      </div>
+      <div class="fk-loc-actions">
+        <button type="button" class="fk-locs-btn" data-loc="checkNow" ${state.checking ? 'disabled' : ''}>${state.checking ? t('Conferindo…') : t('Conferir de novo')}</button>
+        <span class="fk-loc-grow"></span>
+        ${moved.length ? `<button type="button" class="fk-locs-btn is-main" data-loc="acceptFix" ${sel === 0 ? 'disabled' : ''}>${t('Aceitar marcados ({n})', { n: sel })}</button>` : ''}
+      </div>
+      ${moved.length ? `
+        <div class="fk-loc-group-hdr">${t('Mudaram de lugar')}</div>
+        <div class="fk-loc-rows">
+          ${moved.map(it => row(it, `
+            <div class="fk-loc-rowx-title">${esc(it.nome)} <span class="fk-loc-chip">${it.novo.certo ? t('Mesmo arquivo') : t('Confira')}</span></div>
+            <div class="fk-loc-rowx-sub fk-loc-path is-old">${t('Estava em')} ${esc(it.antigo)}</div>
+            <div class="fk-loc-rowx-sub fk-loc-path">${t('Agora em')} ${esc(it.novo.exe)}</div>`,
+            `<button type="button" class="fk-locs-btn" data-loc-pick="${esc(it.id)}">${t('Escolher outro .exe')}</button>`)).join('')}
+        </div>` : ''}
+      ${gone.length ? `
+        <div class="fk-loc-group-hdr">${t('Não achamos')}</div>
+        <div class="fk-loc-rows">
+          ${gone.map(it => row(it, `
+            <div class="fk-loc-rowx-title">${esc(it.nome)} <span class="fk-loc-chip is-alert">${t('Sumiu')}</span></div>
+            <div class="fk-loc-rowx-sub fk-loc-path is-old">${t('Estava em')} ${esc(it.antigo)}</div>`,
+            `<button type="button" class="fk-locs-btn" data-loc-pick="${esc(it.id)}">${t('Apontar o .exe')}</button>
+             <button type="button" class="fk-locs-btn" data-loc-gone="${esc(it.id)}">${t('Desinstalado')}</button>`)).join('')}
+        </div>` : ''}
+      ${!items.length ? `<div class="fk-loc-note">${state.checking ? t('Conferindo se os jogos continuam no lugar…') : t('Tudo certo: todos os jogos estão no lugar.')}</div>` : ''}
+    `;
+  }
+
+  // ── Logs da biblioteca (D8; a fatia 5 acrescenta as conferências) ─────────────────────────────
+  function renderLogsTab() {
     const d = state.data || { historicoImportacoes: [] };
     const opts = folderOptions();
     const list = (d.historicoImportacoes || []).filter(h =>
       state.filterFolder === 'ALL' || h.pastaMonitoradaPai === state.filterFolder
     );
     return `
-      <div class="fk-cap-bar">
-        <div style="display:flex;gap:10px;align-items:center">
-          <span style="font-size:12.5px;color:#94a3b8;font-weight:700">${t('Origem:')}</span>
-          <select id="locHistFilter" class="fk-select-inline">
-            ${opts.map(p => `<option value="${esc(p)}" ${state.filterFolder === p ? 'selected' : ''}>${p === 'ALL' ? t('Todas as Pastas') : esc(p)}</option>`).join('')}
-          </select>
-          <span style="font-size:12px;color:#64748b">${t('{n} registro(s)', { n: list.length })}</span>
+      <section class="fk-loc-sec">
+        <div class="fk-loc-sec-head">
+          <div>
+            <h3>${t('Logs da biblioteca')}</h3>
+            <p>${t('Jogos que entraram na biblioteca, do mais novo para o mais antigo.')}</p>
+          </div>
+          ${list.length ? `<button type="button" class="fk-locs-btn" data-loc="clearHist">${t('Limpar')}</button>` : ''}
         </div>
-        <button type="button" class="fk-btn small" data-loc="clearHist">${t('Limpar Histórico')}</button>
-      </div>
-
-      ${list.length ? `
-        <div class="fk-loc-list" style="max-height:54vh;overflow-y:auto">
-          ${list.map(h => `
-            <div class="fk-loc-row">
-              <div style="min-width:0">
-                <div style="font-weight:700;color:#f8fafc">${esc(h.nomeJogo)}</div>
-                <div style="font-size:11.5px;color:#94a3b8;word-break:break-all">${esc(h.origem)}</div>
-              </div>
-              <div style="text-align:right;flex-shrink:0">
-                <div style="font-size:11.5px;color:#2dd4bf">${esc(h.pastaMonitoradaPai)}</div>
-                <div style="font-size:11px;color:#64748b">${esc(h.dataImportacao)}</div>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      ` : `<div class="fk-info-banner">${t('Nenhum registro no histórico de importações.')}</div>`}
+        ${opts.length > 2 ? `
+          <div class="fk-loc-actions">
+            <select id="locHistFilter" class="fk-select-inline" aria-label="${t('Filtrar por pasta')}">
+              ${opts.map(p => `<option value="${esc(p)}" ${state.filterFolder === p ? 'selected' : ''}>${p === 'ALL' ? t('Todas as pastas') : esc(p)}</option>`).join('')}
+            </select>
+          </div>` : ''}
+        ${list.length ? `
+          <div class="fk-loc-rows">
+            ${list.map(h => `
+              <div class="fk-loc-rowx">
+                <div class="fk-loc-rowx-main">
+                  <div class="fk-loc-rowx-title">${esc(h.nomeJogo)}</div>
+                  <div class="fk-loc-rowx-sub fk-loc-path">${esc(h.origem)}</div>
+                </div>
+                <div class="fk-loc-rowx-side">${esc(h.dataImportacao)}</div>
+              </div>`).join('')}
+          </div>
+        ` : `<div class="fk-loc-note">${t('Nenhum registro ainda.')}</div>`}
+      </section>
     `;
   }
 
-  function renderRepairTab() {
-    const broken = (state.integrity && state.integrity.broken) || [];
-    const selectedBrokenCount = broken.filter(x => x.selected).length;
-    const relinkReadyCount = state.relinkItems.filter(x => x.selecionado && x.novoCaminhoExe).length;
+  // ── Conferência (D3): ao abrir a tela e no "Conferir agora" ───────────────────────────────────
+  // Um stat por jogo; a busca de lugar novo só roda se alguém sumiu; a varredura de novos vem junto.
+  async function checkHealth() {
+    const f = api();
+    if (!f || !f.localCheckIntegrity || state.checking) return;
+    state.checking = true;
+    if (modalEl) draw();
+    try {
+      state.integrity = await f.localCheckIntegrity();
+      if (state.integrity && state.integrity.returned) triggerFullRescan();
+      const lost = (state.integrity && state.integrity.broken) || [];
+      state.relinkItems = lost.length && f.localSearchLost ? (((await f.localSearchLost()) || {}).items || []) : [];
+      if (f.localScan && !state.busy) {
+        const r = await f.localScan();
+        // importação ou busca manual começou durante o await: o resultado dela vale, não este
+        if (!state.busy) state.scanned = (r && r.found) || [];
+        if (state.data && r && r.stats) state.data.stats = r.stats;
+      }
+      buildFixItems();
+    } catch (e) {
+      console.warn('[fork:local] health check failed:', e);
+      state.statusMsg = t('Não deu para conferir agora: {erro}', { erro: (e && e.message) || e });
+    } finally {
+      state.checking = false;
+    }
+    if (modalEl) draw();
+    if (activeInlineHost) refreshInlineIfMounted();
+  }
 
-    return `
-      <div class="fk-card" style="display:flex;flex-direction:column;gap:12px">
-        <div class="fk-card-head" style="margin:0">
-          <h3>${t('1. Verificar Integridade (Desinstalados / Ausentes)')}</h3>
-          <div style="display:flex;gap:8px">
-            <button type="button" class="fk-btn small" data-loc="checkInt">${t('Verificar Integridade Agora')}</button>
-            ${broken.length ? `<button type="button" class="fk-btn small" data-loc="goneBroken" ${selectedBrokenCount === 0 ? 'disabled' : ''}>${t('Marcar como desinstalado ({n})', { n: selectedBrokenCount })}</button>` : ''}
-            ${broken.length ? `<button type="button" class="fk-btn small" style="border-color:rgba(239,68,68,.45);color:#fca5a5" data-loc="removeBroken" ${selectedBrokenCount === 0 ? 'disabled' : ''}>${t('Remover Selecionados ({n})', { n: selectedBrokenCount })}</button>` : ''}
-          </div>
-        </div>
-        ${broken.length ? `
-          <div class="fk-loc-list" style="max-height:26vh;overflow-y:auto">
-            ${broken.map((b, i) => `
-              <div class="fk-loc-row">
-                <label class="fk-chk-row" style="flex:1;min-width:0">
-                  <input type="checkbox" data-int-idx="${i}" ${b.selected ? 'checked' : ''}>
-                  <div style="min-width:0">
-                    <div style="font-weight:700;color:#fca5a5">${esc(b.name)} <span class="rc-nav-badge" style="margin-left:6px">${esc(b.statusSummary)}</span></div>
-                    <div style="font-size:11.5px;color:#94a3b8;word-break:break-all">${esc(b.exePath || b.installDir)}</div>
-                  </div>
-                </label>
-              </div>
-            `).join('')}
-          </div>
-        ` : `<div style="font-size:12.5px;color:#94a3b8">${state.integrity ? t('Todos os jogos locais estão com pasta e executável presentes!') : t('Clique em "Verificar Integridade Agora" para checar se algum jogo foi desinstalado ou movido.')}</div>`}
-      </div>
+  // jogo corrigido: sai da lista de correções, da busca e da varredura
+  function forgetFixed(ids) {
+    const set = new Set(ids.map(String));
+    state.fixItems = state.fixItems.filter(x => !set.has(x.id));
+    state.relinkItems = state.relinkItems.filter(x => !set.has(x.id));
+    state.scanned = state.scanned.filter(x => !(x.mudouDeLugar && set.has(x.jogoId)));
+    if (state.integrity && Array.isArray(state.integrity.broken)) state.integrity.broken = state.integrity.broken.filter(x => !set.has(x.id));
+  }
 
-      <div class="fk-card" style="display:flex;flex-direction:column;gap:12px">
-        <div class="fk-card-head" style="margin:0">
-          <h3>${t('2. Procurar & Relinkar Jogos Movidos de Pasta/HD')}</h3>
-          <div style="display:flex;gap:8px">
-            <button type="button" class="fk-btn small" data-loc="searchLost">${t('Procurar Novos Caminhos')}</button>
-            ${state.relinkItems.length ? `<button type="button" class="rc-cta-primary" style="padding:7px 14px;font-size:12.5px" data-loc="relinkSel" ${relinkReadyCount === 0 ? 'disabled' : ''}>Relinkar Selecionados (${relinkReadyCount})</button>` : ''}
-          </div>
-        </div>
-        ${state.relinkItems.length ? `
-          <div class="fk-loc-list" style="max-height:26vh;overflow-y:auto">
-            ${state.relinkItems.map((it, i) => `
-              <div class="fk-loc-row">
-                <label class="fk-chk-row" style="flex:1;min-width:0">
-                  <input type="checkbox" data-rel-idx="${i}" ${it.selecionado ? 'checked' : ''} ${!it.novoCaminhoExe ? 'disabled' : ''}>
-                  <div style="min-width:0">
-                    <div style="font-weight:700;color:#f8fafc">${esc(it.nome)} <span class="rc-nav-badge" style="margin-left:6px">${esc(it.status)}</span></div>
-                    <div style="font-size:11px;color:#64748b;word-break:break-all">Antigo: ${esc(it.caminhoAntigoExe)}</div>
-                    ${it.novoCaminhoExe ? `<div style="font-size:11.5px;color:#2dd4bf;word-break:break-all">${t('Novo: {caminho}', { caminho: esc(it.novoCaminhoExe) })}</div>` : ''}
-                  </div>
-                </label>
-                <button type="button" class="fk-btn small" data-loc-pick="${esc(it.id)}">${it.novoCaminhoExe ? t('Escolher outro .exe') : t('Apontar o .exe')}</button>
-              </div>
-            `).join('')}
-          </div>
-        ` : `<div style="font-size:12.5px;color:#94a3b8">${t('Se você moveu jogos de um HD para outro (ex.: D: → F:), use "Procurar Novos Caminhos" para relinkar mantendo histórico e tempo jogado.')}</div>`}
-      </div>
-    `;
+  async function relinkAndRefresh(items) {
+    const f = api();
+    if (!f || !f.localRelink || !items.length) return;
+    try {
+      const r = await f.localRelink(items);
+      if (r && r.state) state.data = r.state;
+      const ok = (r && r.relinked) || 0;
+      // o main não diz quais recusou: tudo certo some da lista; senão, confere de novo e a lista mostra o que sobrou
+      if (ok === items.length) forgetFixed(items.map(x => x.id));
+      triggerFullRescan();
+      state.statusMsg = ok === items.length
+        ? t({ one: 'Caminho corrigido. O jogo continua com o tempo jogado e a capa.', other: '{n} caminhos corrigidos. Os jogos continuam com o tempo jogado e a capa.' }, { n: ok })
+        : t('{n} de {total} corrigido(s). Para os outros, use "Escolher outro .exe".', { n: ok, total: items.length });
+      if (!state.fixItems.length && state.libView === 'fix') state.libView = 'grid';
+      if (ok < items.length) { const msg = state.statusMsg; await checkHealth(); state.statusMsg = msg; }
+    } catch (e) {
+      console.warn('[fork:local] relink failed:', e);
+      state.statusMsg = t('Não deu certo: {erro}', { erro: (e && e.message) || e });
+    }
+    if (modalEl) draw();
   }
 
   function renderManualReviewHtml() {
@@ -605,7 +706,7 @@ window.FORK_LOCAL_LIB = (() => {
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <button type="button" class="fk-btn small" data-loc="cancelManualScan">${t('Cancelar')}</button>
-            <button type="button" class="fk-btn primary small" data-loc="importManualScan"${selCount === 0 || state.busy ? ' disabled' : ''}>Importar selecionados (${selCount})</button>
+            <button type="button" class="fk-btn primary small" data-loc="importManualScan"${selCount === 0 || state.busy ? ' disabled' : ''}>${t('Importar selecionados ({n})', { n: selCount })}</button>
           </div>
         </div>
         ${cands.length ? `
@@ -624,12 +725,12 @@ window.FORK_LOCAL_LIB = (() => {
     `;
   }
 
-  const MODAL_TABS = ['library', 'scan', 'folders', 'repair', 'history'];
+  const MODAL_TABS = ['library', 'folders', 'history'];
+  // nomes antigos de aba (atalhos, Configurações, aviso de jogo novo) caem na Biblioteca certa
+  const OLD_TAB = { scan: ['library', 'new'], repair: ['library', 'fix'] };
   const NAV_ICO = {
     library: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
-    scan: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M11 8v6M8 11h6"/></svg>',
     folders: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
-    repair: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>',
     history: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     exe: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 10l3 3-3 3M13 16h3"/></svg>'
   };
@@ -638,7 +739,7 @@ window.FORK_LOCAL_LIB = (() => {
     if (!modalEl) return '';
     const el = modalEl.querySelector('.fk-pad-focus') || (modalEl.contains(document.activeElement) ? document.activeElement : null);
     if (!el) return '';
-    for (const attr of ['data-ltab', 'data-loc', 'data-scan-idx', 'data-mscan-chk', 'data-int-idx', 'data-rel-idx', 'data-loc-rm', 'data-loc-pick', 'data-loclib-drive']) {
+    for (const attr of ['data-ltab', 'data-loc', 'data-scan-idx', 'data-mscan-chk', 'data-fix-idx', 'data-loc-fixscan', 'data-loc-gone', 'data-loc-rm', 'data-loc-pick', 'data-loclib-drive', 'data-loclib-sort', 'data-loclib-folder', 'data-loclib-search', 'data-loc-play-btn', 'data-loc-play', 'id']) {
       const v = el.getAttribute(attr);
       if (v != null) return `[${attr}="${CSS.escape ? CSS.escape(v) : v.replace(/"/g, '\\"')}"]`;
     }
@@ -648,7 +749,10 @@ window.FORK_LOCAL_LIB = (() => {
   function restoreFocusKey(sel) {
     if (!modalEl) return;
     let target = sel ? modalEl.querySelector(sel) : null;
-    if (!target || target.disabled) {
+    // o botão focado sumiu porque o painel trocou (Corrigir, Ver e importar, Voltar): foco no primeiro item do painel.
+    // Botão que só ficou desabilitado enquanto a ação roda ("Conferindo…") continua com o foco.
+    if (!target && sel && !sel.startsWith('[data-ltab')) target = firstBodyTarget();
+    if (!target) {
       target = modalEl.querySelector(`[data-ltab="${state.tab}"]`) || modalEl.querySelector('[data-loc="close"]');
     }
     if (target) {
@@ -662,14 +766,12 @@ window.FORK_LOCAL_LIB = (() => {
     const prevFocusSel = captureFocusKey();
     const mergedGames = getLocalGamesMerged(activeInlineCtx).games;
     const count = Math.max((state.data && state.data.gamesCount) || 0, mergedGames.length);
-    const totalNew = state.scanned.filter(g => !g.jaExiste).length;
     const folderCount = (state.data && Array.isArray(state.data.pastas)) ? state.data.pastas.length : 0;
-    const brokenCount = (state.integrity && Array.isArray(state.integrity.broken)) ? state.integrity.broken.length : 0;
     const navBtn = (id, label, badge) => `
       <button type="button" class="fk-loc-nav-item ${state.tab === id ? 'active' : ''}" data-ltab="${id}">
         <span class="fk-loc-nav-ico">${NAV_ICO[id]}</span>
         <span class="fk-loc-nav-lbl">${label}</span>
-        ${badge ? `<span class="fk-loc-nav-badge">${badge}</span>` : ''}
+        ${!badge ? '' : badge.startsWith('<') ? badge : `<span class="fk-loc-nav-badge">${badge}</span>`}
       </button>`;
     modalEl.classList.add('fk-loc-screen-back');
     modalEl.innerHTML = `
@@ -707,14 +809,9 @@ window.FORK_LOCAL_LIB = (() => {
           <aside class="fk-loc-side" aria-label="${t('Seções de Jogos Locais')}">
             <div class="fk-loc-side-sec">
               <div class="fk-loc-side-hdr">${t('Jogos')}</div>
-              ${navBtn('library', t('Biblioteca'), count > 0 ? String(count) : '')}
-              ${navBtn('scan', t('Novos jogos'), totalNew > 0 ? String(totalNew) : '')}
-            </div>
-            <div class="fk-loc-side-sec">
-              <div class="fk-loc-side-hdr">${t('Configurações')}</div>
-              ${navBtn('folders', t('Pastas monitoradas'), folderCount > 0 ? String(folderCount) : '')}
-              ${navBtn('repair', t('Integridade'), brokenCount > 0 ? String(brokenCount) : '')}
-              ${navBtn('history', t('Histórico'), '')}
+              ${navBtn('library', t('Biblioteca'), state.fixItems.length ? `<span class="fk-loc-nav-dot" aria-label="${t('precisa de atenção')}"></span>` : (count > 0 ? String(count) : ''))}
+              ${navBtn('folders', t('Pastas'), folderCount > 0 ? String(folderCount) : '')}
+              ${navBtn('history', t('Logs da biblioteca'), '')}
             </div>
           </aside>
           <div class="fk-modal-body fk-loc-body">
@@ -723,11 +820,11 @@ window.FORK_LOCAL_LIB = (() => {
               ${renderManualReviewHtml()}
 
               <div id="fkLocModalTabHost">
-                ${state.tab === 'library' ? buildLibraryHtml(activeInlineCtx, true)
-                  : state.tab === 'folders' ? renderFoldersTab()
-                  : state.tab === 'scan' ? renderScanTab()
-                  : state.tab === 'history' ? renderHistoryTab()
-                  : renderRepairTab()}
+                ${state.tab === 'folders' ? renderFoldersTab()
+                  : state.tab === 'history' ? renderLogsTab()
+                  : state.libView === 'new' ? renderNewPanel()
+                  : state.libView === 'fix' ? renderFixPanel()
+                  : buildLibraryHtml(activeInlineCtx, true)}
               </div>
             </div>
           </div>
@@ -736,21 +833,24 @@ window.FORK_LOCAL_LIB = (() => {
           <span><b>A / Enter</b> ${t('Selecionar')}</span>
           <span><b>B / Esc</b> ${state.addMenuOpen ? t('Fechar menu') : t('Voltar')}</span>
           <span><b>LB / RB</b> ${t('Trocar seção')}</span>
-          ${state.tab === 'scan'
-            ? '<span><b>X</b> ' + t('Procurar / Importar') + '</span><span><b>Y</b> ' + t('Marcar novos') + '</span>'
-            : '<span><b>Y</b> ' + t('Adicionar') + '</span>'}
-          ${state.tab === 'folders' ? '<span><b>X</b> ' + t('Adicionar pasta') + '</span>' : ''}
+          ${state.tab === 'library' && state.libView === 'new'
+            ? '<span><b>X</b> ' + t('Importar') + '</span><span><b>Y</b> ' + t('Marcar todos') + '</span>'
+            : state.tab === 'library' && state.libView === 'fix'
+              ? '<span><b>X</b> ' + t('Aceitar marcados') + '</span>'
+              : state.tab === 'folders' ? '<span><b>X</b> ' + t('Adicionar pasta') + '</span><span><b>Y</b> ' + t('Adicionar') + '</span>'
+                : state.tab === 'library' ? '<span><b>X</b> ' + t('Procurar novos jogos') + '</span><span><b>Y</b> ' + t('Adicionar') + '</span>'
+                  : '<span><b>Y</b> ' + t('Adicionar') + '</span>'}
         </div>
       </div>
     `;
 
-    if (state.tab === 'library') {
+    if (state.tab === 'library' && state.libView === 'grid') {
       const host = modalEl.querySelector('#fkLocModalTabHost');
       if (host) wireLibraryEvents(host, activeInlineCtx, draw, true);
     }
 
     modalEl.querySelectorAll('[data-ltab]').forEach(b => {
-      b.addEventListener('click', () => { state.addMenuOpen = false; state.tab = b.dataset.ltab; draw(); });
+      b.addEventListener('click', () => { state.addMenuOpen = false; state.tab = b.dataset.ltab; state.libView = 'grid'; draw(); });
     });
     if (state.addMenuOpen) {
       const scr = modalEl.querySelector('.fk-loc-screen');
@@ -773,28 +873,44 @@ window.FORK_LOCAL_LIB = (() => {
     if (scanFilt) scanFilt.addEventListener('change', () => { state.filterFolder = scanFilt.value; draw(); });
     const histFilt = modalEl.querySelector('#locHistFilter');
     if (histFilt) histFilt.addEventListener('change', () => { state.filterFolder = histFilt.value; draw(); });
-    const onlyNew = modalEl.querySelector('#locOnlyNew');
-    if (onlyNew) onlyNew.addEventListener('change', () => { state.onlyNew = !!onlyNew.checked; draw(); });
-
     modalEl.querySelectorAll('[data-scan-idx]').forEach(cb => {
       cb.addEventListener('change', () => {
         const g = state.scanned[Number(cb.dataset.scanIdx)];
-        if (g) g.selecionado = !!cb.checked;
+        if (g && !g.mudouDeLugar) g.selecionado = !!cb.checked;
         draw();
       });
     });
-    modalEl.querySelectorAll('[data-int-idx]').forEach(cb => {
+    modalEl.querySelectorAll('[data-fix-idx]').forEach(cb => {
       cb.addEventListener('change', () => {
-        if (state.integrity && state.integrity.broken[Number(cb.dataset.intIdx)]) {
-          state.integrity.broken[Number(cb.dataset.intIdx)].selected = !!cb.checked;
-          draw();
-        }
+        const it = state.fixItems[Number(cb.dataset.fixIdx)];
+        if (it && it.novo) it.marcado = !!cb.checked;
+        draw();
       });
     });
-    modalEl.querySelectorAll('[data-rel-idx]').forEach(cb => {
-      cb.addEventListener('change', () => {
-        const it = state.relinkItems[Number(cb.dataset.relIdx)];
-        if (it) it.selecionado = !!cb.checked;
+
+    // jogo achado pela varredura em outro lugar: corrige o caminho do mesmo jogo (nunca importa de novo)
+    modalEl.querySelectorAll('[data-loc-fixscan]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const g = state.scanned[Number(b.dataset.locFixscan)];
+        if (!g || !g.jogoId) return;
+        await relinkAndRefresh([{ id: g.jogoId, novoCaminhoExe: g.caminhoExe, novoInstallDir: g.pastaRaiz }]);
+      });
+    });
+
+    // D5: sumiu e não foi achado: fica acinzentado na biblioteca e volta sozinho se o .exe reaparecer
+    modalEl.querySelectorAll('[data-loc-gone]').forEach(b => {
+      b.addEventListener('click', async () => {
+        try {
+          const r = await api().localMarkUninstalled([b.dataset.locGone]);
+          if (r && r.state) state.data = r.state;
+          forgetFixed([b.dataset.locGone]);
+          triggerFullRescan();
+          state.statusMsg = t('{n} jogo(s) marcado(s) como desinstalado(s).', { n: (r && r.marked) || 0 });
+          if (!state.fixItems.length) state.libView = 'grid';
+        } catch (e) {
+          console.warn('[fork:local] mark uninstalled failed:', e);
+          state.statusMsg = t('Não deu certo: {erro}', { erro: (e && e.message) || e });
+        }
         draw();
       });
     });
@@ -807,10 +923,7 @@ window.FORK_LOCAL_LIB = (() => {
           if (!r || r.canceled) return;
           if (!r.ok) { state.statusMsg = r.error || t('Não deu certo.'); draw(); return; }
           if (r.state) state.data = r.state;
-          state.relinkItems = state.relinkItems.filter(x => x.id !== b.dataset.locPick);
-          if (state.integrity && Array.isArray(state.integrity.broken)) {
-            state.integrity.broken = state.integrity.broken.filter(x => x.id !== b.dataset.locPick);
-          }
+          forgetFixed([b.dataset.locPick]);
           triggerFullRescan();
           state.statusMsg = t('Caminho de {nome} corrigido.', { nome: (r.game && r.game.title) || '' });
           draw();
@@ -862,9 +975,22 @@ window.FORK_LOCAL_LIB = (() => {
         }
         // IPC com falha não prende em "ocupado"
         try {
-        if (a === 'toggleOnlyNew') {
-          state.onlyNew = !state.onlyNew;
-          draw();
+        // trocar de painel leva o foco do controle para dentro dele (mesmo vindo de clique do mouse)
+        const enter = () => { draw(); const el = firstBodyTarget(); if (el) setFocusEl(el); };
+        if (a === 'openNew') {
+          state.libView = 'new';
+          enter();
+          if (!state.scanned.length && !state.busy && !state.checking) await runScan();
+        } else if (a === 'openFix') {
+          state.libView = 'fix';
+          enter();
+        } else if (a === 'backToGrid') {
+          state.libView = 'grid';
+          enter();
+        } else if (a === 'checkNow') {
+          await checkHealth();
+        } else if (a === 'acceptFix') {
+          await relinkAndRefresh(state.fixItems.filter(x => x.marcado && x.novo).map(x => ({ id: x.id, novoCaminhoExe: x.novo.exe, novoInstallDir: x.novo.dir })));
         } else if (a === 'addManualExe') {
           state.addMenuOpen = false;
           if (!f.localPickAndAddExe) return;
@@ -920,6 +1046,7 @@ window.FORK_LOCAL_LIB = (() => {
             if (r.state) state.data = r.state;
             state.manualScan = null;
             state.tab = 'library';
+            state.libView = 'grid';
             state.statusMsg = t({ one: '1 jogo importado para Jogos Locais! Capas carregando em segundo plano.', other: '{n} jogos importados para Jogos Locais! Capas carregando em segundo plano.' }, { n: r.imported });
             if (window.FORK_LAZY_COVERS && window.FORK_LAZY_COVERS.refreshLocalIcons) window.FORK_LAZY_COVERS.refreshLocalIcons();
             triggerFullRescan();
@@ -932,7 +1059,8 @@ window.FORK_LOCAL_LIB = (() => {
           if (r && r.ok && r.state) {
             // pasta nova já vai para a busca
             state.data = r.state;
-            state.tab = 'scan';
+            state.tab = 'library';
+            state.libView = 'new';
             await runScan(t('Pasta adicionada. Procurando jogos nela…'));
           } else if (r && r.error) {
             state.statusMsg = t('Essa pasta não pode ser monitorada: {erro}', { erro: r.error });
@@ -947,11 +1075,11 @@ window.FORK_LOCAL_LIB = (() => {
         } else if (a === 'scan') {
           await runScan();
         } else if (a === 'selAllNew') {
-          state.scanned.forEach(g => { if (!g.jaExiste) g.selecionado = true; });
+          newFound().forEach(g => { g.selecionado = true; });
           draw();
         } else if (a === 'importSel') {
-          const sel = state.scanned.filter(g => g.selecionado && !g.jaExiste);
-          if (!sel.length) return;
+          const sel = newFound().filter(g => g.selecionado);
+          if (!sel.length || state.checking) return;
           state.busy = true;
           state.statusMsg = t('Importando {n} jogo(s)…', { n: sel.length });
           draw();
@@ -960,6 +1088,7 @@ window.FORK_LOCAL_LIB = (() => {
           sel.forEach(g => { g.jaExiste = true; g.selecionado = false; });
           state.busy = false;
           state.tab = 'library';
+          state.libView = 'grid';
           state.statusMsg = t('{n} jogo(s) importado(s)! Já aparecem abaixo; capas sendo buscadas em segundo plano.', { n: r.imported || 0 });
           if (window.FORK_LAZY_COVERS && window.FORK_LAZY_COVERS.refreshLocalIcons) window.FORK_LAZY_COVERS.refreshLocalIcons();
           triggerFullRescan();
@@ -968,50 +1097,6 @@ window.FORK_LOCAL_LIB = (() => {
           const r = await f.localClearHistory();
           if (r && r.state) state.data = r.state;
           state.statusMsg = t('Histórico de importação limpo.');
-          draw();
-        } else if (a === 'checkInt') {
-          state.integrity = await f.localCheckIntegrity();
-          state.statusMsg = state.integrity.broken.length
-            ? t('{n} jogo(s) com pasta ou executável ausente.', { n: state.integrity.broken.length })
-            : t('Todos os jogos locais estão íntegros!');
-          draw();
-        } else if (a === 'goneBroken') {
-          // D5: some da lista, fica acinzentado na biblioteca e volta sozinho se o .exe reaparecer
-          const ids = ((state.integrity && state.integrity.broken) || []).filter(x => x.selected).map(x => x.id);
-          if (!ids.length) return;
-          const r = await f.localMarkUninstalled(ids);
-          if (r && r.state) state.data = r.state;
-          state.integrity = await f.localCheckIntegrity();
-          triggerFullRescan();
-          state.statusMsg = t('{n} jogo(s) marcado(s) como desinstalado(s).', { n: r.marked || 0 });
-          draw();
-        } else if (a === 'removeBroken') {
-          const ids = ((state.integrity && state.integrity.broken) || []).filter(x => x.selected).map(x => x.id);
-          if (!ids.length) return;
-          const r = await f.localRemoveGames(ids);
-          if (r && r.state) state.data = r.state;
-          state.integrity = await f.localCheckIntegrity();
-          triggerFullRescan();
-          state.statusMsg = t('{n} jogo(s) ausente(s) removido(s).', { n: r.removed || 0 });
-          draw();
-        } else if (a === 'searchLost') {
-          state.statusMsg = t('Procurando novos caminhos nas pastas monitoradas…');
-          draw();
-          const r = await f.localSearchLost();
-          state.relinkItems = (r && r.items) || [];
-          const found = state.relinkItems.filter(x => x.novoCaminhoExe).length;
-          state.statusMsg = state.relinkItems.length
-            ? t('{n} de {total} jogo(s) ausente(s) pronto(s) para relink.', { n: found, total: state.relinkItems.length })
-            : t('Nenhum jogo ausente precisando de relink!');
-          draw();
-        } else if (a === 'relinkSel') {
-          const sel = state.relinkItems.filter(x => x.selecionado && x.novoCaminhoExe);
-          if (!sel.length) return;
-          const r = await f.localRelink(sel);
-          if (r && r.state) state.data = r.state;
-          sel.forEach(x => { x.selecionado = false; x.status = t('Relinkado'); });
-          triggerFullRescan();
-          state.statusMsg = t('{n} jogo(s) relinkado(s) com sucesso!', { n: r.relinked || 0 });
           draw();
         }
         } catch (e) {
@@ -1029,7 +1114,7 @@ window.FORK_LOCAL_LIB = (() => {
   // busca única
   async function runScan(msg) {
     const f = api();
-    if (!f || !f.localScan || state.busy) return;
+    if (!f || !f.localScan || state.busy || state.checking) return;
     state.busy = true;
     state.statusMsg = msg || t('Procurando jogos nas pastas monitoradas…');
     if (modalEl) draw();
@@ -1037,12 +1122,13 @@ window.FORK_LOCAL_LIB = (() => {
       const r = await f.localScan();
       state.scanned = (r && r.found) || [];
       if (state.data && r && r.stats) state.data.stats = r.stats;
-      const novos = state.scanned.filter(x => !x.jaExiste).length;
+      buildFixItems();
+      const novos = newFound().length;
       state.statusMsg = novos
         ? t('{n} jogo(s) novo(s) encontrado(s). Marque os que quer na biblioteca e importe.', { n: novos })
         : t('Nenhum jogo novo. {n} jogo(s) nas pastas já estão na biblioteca.', { n: state.scanned.length });
     } catch (e) {
-      state.statusMsg = `A busca falhou: ${(e && e.message) || e}`;
+      state.statusMsg = t('A busca falhou: {erro}', { erro: (e && e.message) || e });
     } finally {
       state.busy = false;
     }
@@ -1087,11 +1173,22 @@ window.FORK_LOCAL_LIB = (() => {
       return true;
     }
 
+    // B dentro de "Jogos novos", "Corrigir" ou da revisão de pasta volta um passo, não fecha a tela
+    if (act === 'back' && state.manualScan) { state.manualScan = null; draw(); return true; }
+    if (act === 'back' && state.tab === 'library' && state.libView !== 'grid') {
+      state.libView = 'grid';
+      draw();
+      const nav = modalEl.querySelector('[data-loc="openFix"]') || firstBodyTarget();
+      if (nav) setFocusEl(nav);
+      return true;
+    }
+
     // 2) LB / RB troca seção de qualquer lugar e mantém foco na lateral
     if (act === 'lb' || act === 'rb') {
       const i = MODAL_TABS.indexOf(state.tab);
       const next = MODAL_TABS[(i + (act === 'rb' ? 1 : MODAL_TABS.length - 1)) % MODAL_TABS.length];
       state.tab = next;
+      state.libView = 'grid';
       draw();
       const nav = modalEl.querySelector(`[data-ltab="${state.tab}"]`);
       if (nav) setFocusEl(nav);
@@ -1106,6 +1203,7 @@ window.FORK_LOCAL_LIB = (() => {
         const i = MODAL_TABS.indexOf(state.tab);
         const next = MODAL_TABS[(i + (act === 'down' ? 1 : MODAL_TABS.length - 1)) % MODAL_TABS.length];
         state.tab = next;
+        state.libView = 'grid';
         draw();
         const nav = modalEl.querySelector(`[data-ltab="${state.tab}"]`);
         if (nav) setFocusEl(nav);
@@ -1133,27 +1231,18 @@ window.FORK_LOCAL_LIB = (() => {
       }
     }
 
-    // 4) Atalhos diretos X e Y
+    // 4) Atalhos diretos X e Y (o rodapé mostra o que cada um faz em cada lugar)
+    const click = sel => { const el = modalEl.querySelector(sel + ':not([disabled])'); if (el) { el.click(); return true; } return false; };
     if (act === 'x') {
-      if (state.tab === 'scan') {
-        const imp = modalEl.querySelector('[data-loc="importSel"]:not([disabled])');
-        if (imp) { imp.click(); return true; }
-        const sc = modalEl.querySelector('[data-loc="scan"]:not([disabled])');
-        if (sc) { sc.click(); return true; }
-      } else if (state.tab === 'folders') {
-        const add = modalEl.querySelector('[data-loc="addFolder"]:not([disabled])');
-        if (add) { add.click(); return true; }
-      } else if (state.tab === 'repair') {
-        const chk = modalEl.querySelector('[data-loc="checkInt"]:not([disabled])');
-        if (chk) { chk.click(); return true; }
-      }
+      if (state.tab === 'folders') return click('[data-loc="addFolder"]');
+      if (state.tab === 'library' && state.libView === 'new') return click('[data-loc="importSel"]');
+      if (state.tab === 'library' && state.libView === 'fix') return click('[data-loc="acceptFix"]');
+      if (state.tab === 'library') return click('[data-loc="openNew"]');
       return false;
     }
     if (act === 'y') {
-      if (state.tab === 'scan') {
-        const selAll = modalEl.querySelector('[data-loc="selAllNew"]:not([disabled])');
-        if (selAll) { selAll.click(); return true; }
-      } else if (!state.busy) {
+      if (state.tab === 'library' && state.libView === 'new') return click('[data-loc="selAllNew"]');
+      if (!state.busy) {
         state.addMenuOpen = true;
         draw();
         const firstOpt = modalEl.querySelector('.fk-loc-add-opt');
@@ -1164,9 +1253,12 @@ window.FORK_LOCAL_LIB = (() => {
     return false;
   }
 
-  function openModal(initialTab = 'library', { autoScan = false } = {}) {
+  // o segundo argumento ({ autoScan }) dos chamadores antigos é ignorado: a tela confere e procura novos sempre que abre (D3)
+  function openModal(initialTab = 'library') {
     if (modalEl) closeModal();
-    state.tab = initialTab || 'library';
+    const old = OLD_TAB[initialTab];
+    state.tab = old ? old[0] : (MODAL_TABS.includes(initialTab) ? initialTab : 'library');
+    state.libView = old ? old[1] : 'grid';
     state.addMenuOpen = false;
     state.statusMsg = '';
     if (window.FORK_MODAL && window.FORK_MODAL.open) {
@@ -1189,8 +1281,8 @@ window.FORK_LOCAL_LIB = (() => {
       document.body.appendChild(modalEl);
     }
     draw();
-    // pelo aviso de jogos novos a lista vem varrida; fora dele não lê o disco
-    Promise.resolve(loadState(false)).then(() => { if (autoScan && modalEl && state.tab === 'scan' && !state.busy) runScan(); });
+    // D3: ao abrir, confere se os jogos continuam no lugar e procura novos (tudo assíncrono no main)
+    Promise.resolve(loadState(false)).then(() => { if (modalEl) checkHealth(); });
   }
 
   // ── Ao jogar (JOGOS-LOCAIS-SAUDE D3): o .exe sumiu? Oferece procurar em vez de dar erro ──────────────

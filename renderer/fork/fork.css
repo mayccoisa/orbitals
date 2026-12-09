@@ -6123,5 +6123,93 @@ body.perf-handheld #forkHub.fk-hub-leaving { transition: none; }
 }
 .fk-locg-btn:hover { background: rgba(243, 239, 232, 0.14); }
 .fk-locg-btn.primary { background: rgba(243, 239, 232, 0.16); }
-.fk-locg-btn.fk-pad-focus, .fk-locg-btn:focus-visible { background: #f3efe8; color: #14151a; }
-.fk-locg-btn.fk-pad-focus, .fk-locg-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fk-locg-btn.fk-pad-focus, .fk-locg-btn:focus-visible { background: #f3efe8; color: #14151a; outline: 2px solid #fff; outline-offset: 3px; }
+
+/* [FORK] Jogos Locais repaginado (JOGOS-LOCAIS-SAUDE fatia 3, D1 e D2). A tela fica no <body>, fora do #forkHub:
+   declara aqui os mesmos tokens do Console (console.css) e só usa eles. Estado por fundo; creme só no foco. */
+.fk-modal-backdrop.fk-loc-screen-back {
+  --fkc-bg: #0d0e11;
+  --fkc-surface: #17191e;
+  --fkc-ink: #f3efe8;
+  --fkc-ink-2: #b9b4ab;
+  --fkc-sel-bg: #f3efe8;
+  --fkc-sel-ink: #14151a;
+  --fkl-line: rgba(243, 239, 232, 0.09); /* contorno de cartão e linha */
+  --fkl-soft: rgba(243, 239, 232, 0.07); /* fundo de botão e chip */
+  --fkl-alert: #e8b4a8; /* só o texto de "Sumiu" e do aviso: o único acento da tela */
+  background: var(--fkc-bg) !important;
+}
+.fk-loc-screen-back .fk-modal.fk-loc-screen { background: var(--fkc-bg) !important; border: 0 !important; color: var(--fkc-ink); }
+.fk-loc-screen-back .fk-loc-side { background: var(--fkc-bg); border-right-color: var(--fkl-line); }
+.fk-loc-nav-dot { width: 9px; height: 9px; border-radius: 999px; background: var(--fkl-alert); flex: none; }
+
+.fk-locs-btn {
+  min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--fkl-soft); color: var(--fkc-ink); font: inherit; font-size: 14px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+  transition: background-color .15s, color .15s;
+}
+.fk-locs-btn:hover { background: rgba(243, 239, 232, 0.13); }
+.fk-locs-btn.is-main { background: rgba(243, 239, 232, 0.16); font-weight: 600; }
+.fk-locs-btn:disabled { opacity: .45; cursor: default; }
+.fk-locs-btn.fk-pad-focus, .fk-locs-btn:focus-visible {
+  background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); outline: 2px solid #fff; outline-offset: 3px;
+}
+
+.fk-loc-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fk-loc-grow { flex: 1 1 auto; }
+
+.fk-loc-banner {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 18px;
+  border-radius: 16px; background: var(--fkc-surface); border: 1px solid var(--fkl-line);
+}
+.fk-loc-banner.is-attn { border-color: rgba(232, 180, 168, 0.35); }
+.fk-loc-banner-ico { color: var(--fkl-alert); display: inline-flex; flex: none; }
+.fk-loc-banner-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fk-loc-banner-txt b { font-size: 16px; font-weight: 600; color: var(--fkc-ink); }
+.fk-loc-banner-txt small { font-size: 13.5px; color: var(--fkc-ink-2); }
+
+.fk-loc-panel-head { display: flex; align-items: center; gap: 16px; }
+.fk-loc-panel-head h3,
+.fk-loc-sec-head h3 { margin: 0; font-size: 20px; font-weight: 600; color: var(--fkc-ink); }
+.fk-loc-sec { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 18px; background: var(--fkc-surface); border: 1px solid var(--fkl-line); }
+.fk-loc-sec-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.fk-loc-sec-head p { margin: 4px 0 0; font-size: 14px; color: var(--fkc-ink-2); }
+.fk-loc-group-hdr { margin-top: 6px; font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--fkc-ink-2); }
+.fk-loc-note { padding: 16px 18px; border-radius: 14px; background: var(--fkl-soft); font-size: 14px; color: var(--fkc-ink-2); }
+.fk-loc-check { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--fkc-ink); cursor: pointer; }
+
+.fk-loc-rows { display: flex; flex-direction: column; gap: 8px; }
+.fk-loc-rowx {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px;
+  background: var(--fkc-surface); border: 1px solid var(--fkl-line);
+}
+.fk-loc-sec .fk-loc-rowx { background: var(--fkl-soft); border-color: transparent; }
+.fk-loc-rowx.is-pick { cursor: pointer; }
+.fk-loc-rowx.is-on { border-color: rgba(243, 239, 232, 0.35); }
+.fk-loc-rowx input[type="checkbox"] { width: 18px; height: 18px; flex: none; accent-color: var(--fkc-ink); }
+.fk-loc-rowx input[type="checkbox"].fk-pad-focus { outline: 2px solid #fff; outline-offset: 3px; }
+.fk-loc-rowx-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.fk-loc-rowx-title { font-size: 15px; font-weight: 600; color: var(--fkc-ink); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fk-loc-rowx-sub { font-size: 13px; color: var(--fkc-ink-2); }
+.fk-loc-rowx-acts { display: flex; gap: 8px; flex: none; }
+.fk-loc-rowx-side { font-size: 13px; color: var(--fkc-ink-2); flex: none; }
+.fk-loc-path { word-break: break-all; }
+.fk-loc-path.is-old { opacity: .7; }
+
+.fk-loc-chip {
+  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 500; background: var(--fkl-soft); color: var(--fkc-ink-2);
+}
+.fk-loc-chip.is-alert { color: var(--fkl-alert); background: rgba(232, 180, 168, 0.10); }
+
+/* selo no card (D2) e jogo sumido/desinstalado acinzentado (D5) */
+.fk-loc-health {
+  position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; color: var(--fkc-ink, #f3efe8);
+  background: rgba(13, 14, 17, 0.86); border: 1px solid rgba(243, 239, 232, 0.22);
+}
+.fk-loc-health.is-alert { color: var(--fkl-alert, #e8b4a8); border-color: rgba(232, 180, 168, 0.4); }
+.fk-loc-card.is-gone .fk-loc-poster > img,
+.fk-loc-card.is-gone .fk-loc-poster > .fk-defcover,
+.fk-loc-card.is-gone .fk-loc-poster > .fk-loc-fallback { filter: grayscale(.85) brightness(.55); }

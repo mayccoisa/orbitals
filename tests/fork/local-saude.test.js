@@ -39,30 +39,40 @@ async function libWithGames(tmp, games) {
 }
 
 // Bugs 1 e 2: a tela lia campos que o back end não manda e mostrava "undefined" e linhas vazias
-test('saude: Reparar e Histórico leem só campos que o back end manda', async () => {
+test('saude: Corrigir, Novos e Logs leem só campos que o back end manda', async () => {
   const tmp = mkTemp();
   try {
-    const { m, lib } = await libWithGames(tmp, [{ dir: 'Celeste', exe: 'Celeste.exe' }]);
+    const { m, lib } = await libWithGames(tmp, [{ dir: 'Celeste', exe: 'Celeste.exe' }, { dir: 'Hades', exe: 'Hades.exe', bytes: 90 }]);
+    await m.checkIntegrity();
     fs.rmSync(path.join(lib, 'Celeste'), { recursive: true });
+    fs.renameSync(path.join(lib, 'Hades'), path.join(lib, 'Hades Novo'));
 
     const integ = await m.checkIntegrity();
-    assert.equal(integ.broken.length, 1);
+    assert.equal(integ.broken.length, 2);
     const brokenKeys = Object.keys(integ.broken[0]);
-    for (const f of fieldsRead(fnBody('renderRepairTab'), 'b')) {
-      assert.ok(brokenKeys.includes(f), `Reparar lê b.${f}, mas checkIntegrity manda ${brokenKeys.join(', ')}`);
+    for (const f of fieldsRead(fnBody('buildFixItems'), 'b')) {
+      assert.ok(brokenKeys.includes(f), `Corrigir lê b.${f}, mas checkIntegrity manda ${brokenKeys.join(', ')}`);
+    }
+    const scan = await m.scanNow();
+    const movedScan = scan.found.find(x => x.mudouDeLugar);
+    assert.ok(movedScan, 'a varredura marca o Hades como "mudou de lugar"');
+    for (const [fn, v] of [['buildFixItems', 's'], ['renderNewPanel', 'g']]) {
+      for (const f of fieldsRead(fnBody(fn), v)) {
+        assert.ok(f in movedScan || ['jaExiste', 'driveTag'].includes(f), `${fn} lê ${v}.${f}, mas a varredura manda ${Object.keys(movedScan).join(', ')}`);
+      }
     }
 
     const st = await m.getSummaryState();
     assert.ok(st.historicoImportacoes.length >= 1);
     const histKeys = Object.keys(st.historicoImportacoes[0]);
-    for (const f of fieldsRead(fnBody('renderHistoryTab'), 'h')) {
+    for (const f of fieldsRead(fnBody('renderLogsTab'), 'h')) {
       assert.ok(histKeys.includes(f), `Histórico lê h.${f}, mas o histórico tem ${histKeys.join(', ')}`);
     }
 
     const lost = await m.searchLostGames();
     const itemKeys = Object.keys(lost.items[0]);
-    for (const f of fieldsRead(fnBody('renderRepairTab'), 'it')) {
-      assert.ok(itemKeys.includes(f), `Reparar lê it.${f}, mas searchLostGames manda ${itemKeys.join(', ')}`);
+    for (const f of fieldsRead(fnBody('buildFixItems'), 'r')) {
+      assert.ok(itemKeys.includes(f), `Corrigir lê r.${f}, mas searchLostGames manda ${itemKeys.join(', ')}`);
     }
   } finally { rm(tmp); }
 });
@@ -380,4 +390,51 @@ test('relocate: troca de HD com .exe em subpasta não devolve a raiz do disco', 
   });
   assert.notEqual(r.best.installDir, 'F:');
   assert.equal(r.best.installDir, 'F:\\Ship');
+});
+
+// Fatia 3: na busca de "novos", o jogo que mudou de pasta aparece como "mudou de lugar" e nunca como novo
+test('novos: pasta renomeada aparece como "mudou de lugar", não vem marcada e não conta como nova', async () => {
+  const tmp = mkTemp();
+  try {
+    const { m, lib } = await libWithGames(tmp, [{ dir: 'Hollow Knight', exe: 'hollow_knight.exe', bytes: 300 }, { dir: 'Hades', exe: 'Hades.exe' }]);
+    await m.checkIntegrity(); // grava o tamanho
+    fs.renameSync(path.join(lib, 'Hollow Knight'), path.join(lib, 'Hollow Knight GOTY'));
+    writeExe(path.join(lib, 'Dead Cells', 'deadcells.exe'));
+    const r = await m.scanNow();
+    const hk = r.found.find(x => x.pastaRaiz.endsWith('Hollow Knight GOTY'));
+    const dc = r.found.find(x => x.pastaRaiz.endsWith('Dead Cells'));
+    assert.equal(hk.mudouDeLugar, true);
+    assert.equal(hk.selecionado, false);
+    assert.equal(hk.jogoNome, 'Hollow Knight');
+    assert.equal(hk.mesmoTamanho, true);
+    assert.ok(!dc.mudouDeLugar && dc.selecionado && !dc.jaExiste);
+    // corrigir pelo achado: o mesmo id, sem duplicar
+    const before = (await m.getSummaryState()).gamesCount;
+    const rel = await m.relinkGames([{ id: hk.jogoId, novoCaminhoExe: hk.caminhoExe, novoInstallDir: hk.pastaRaiz }]);
+    assert.equal(rel.relinked, 1);
+    assert.equal((await m.getSummaryState()).gamesCount, before);
+    const again = await m.scanNow();
+    assert.equal(again.found.find(x => x.pastaRaiz.endsWith('Hollow Knight GOTY')).jaExiste, true);
+  } finally { rm(tmp); }
+});
+
+test('novos: mesmo nome de .exe com tamanho diferente é jogo novo; sem tamanho, só com a pasta parecida', () => {
+  const { matchMovedInScan } = require('../../main/fork/local-relocate');
+  const lost = [{ id: 'a', title: 'Celeste', exePath: 'D:/J/Celeste/Celeste.exe', installDir: 'D:/J/Celeste', exeSize: 100 }];
+  assert.equal(matchMovedInScan([{ caminhoExe: 'E:/X/Celeste/Celeste.exe', pastaRaiz: 'E:/X/Celeste', size: 999 }], lost).size, 0);
+  assert.equal(matchMovedInScan([{ caminhoExe: 'E:/X/Celeste/Celeste.exe', pastaRaiz: 'E:/X/Celeste', size: 100 }], lost).get(0).sameSize, true);
+  const noSize = [{ ...lost[0], exeSize: 0 }];
+  assert.equal(matchMovedInScan([{ caminhoExe: 'E:/X/Outro/Celeste.exe', pastaRaiz: 'E:/X/Outro', size: 5 }], noSize).size, 0);
+  assert.equal(matchMovedInScan([{ caminhoExe: 'E:/X/Celeste Mods/Celeste.exe', pastaRaiz: 'E:/X/Celeste Mods', size: 5 }], noSize).size, 1);
+  // dois achados para o mesmo jogo: fica só o que bate o tamanho
+  const two = matchMovedInScan([
+    { caminhoExe: 'E:/A/Celeste/Celeste.exe', pastaRaiz: 'E:/A/Celeste', size: 7 },
+    { caminhoExe: 'E:/B/Celeste/Celeste.exe', pastaRaiz: 'E:/B/Celeste', size: 100 }
+  ], [{ ...lost[0], exeSize: 100 }]);
+  assert.deepEqual([...two.keys()], [1]);
+});
+
+test('vigia: jogo que mudou de lugar não dispara o aviso de jogo novo', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../main/fork/local-watch.js'), 'utf8');
+  assert.match(src, /!g\.jaExiste && !g\.mudouDeLugar/);
 });

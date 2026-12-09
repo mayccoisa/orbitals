@@ -81,7 +81,8 @@ test('Jogos Locais: cabeçalho enxuto, dropdown + Adicionar, barra lateral e nav
   const loc = read('renderer', 'fork', 'local', 'local-ui.js');
   const css = read('renderer', 'fork', 'fork.css');
 
-  assert.match(loc, /const MODAL_TABS = \['library', 'scan', 'folders', 'repair', 'history'\]/);
+  // JOGOS-LOCAIS-SAUDE D1 (09/12/2026): três abas; Procurar e Reparar moram dentro da Biblioteca
+  assert.match(loc, /const MODAL_TABS = \['library', 'folders', 'history'\]/);
   assert.match(loc, /data-loc="toggleAddMenu"/);
   assert.match(loc, /class="fk-loc-add-menu"/);
   assert.match(loc, /data-loc="addManualExe"/);

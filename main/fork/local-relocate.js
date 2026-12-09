@@ -173,4 +173,40 @@ async function findMoved({ lost, exeIndex, drives = [], sizeOf, isJunkExe = () =
   return out;
 }
 
-module.exports = { findMoved, newInstallDir, folderLikeness, looseName };
+// Varredura de "novos" (fatia 3): um achado cujo .exe é o de um jogo que sumiu não é jogo novo, é o mesmo jogo em
+// outro lugar. Mesmo nome de .exe e, quando os dois tamanhos são conhecidos, o mesmo tamanho; sem tamanho, a pasta
+// precisa parecer com o nome do jogo ou com a pasta antiga. Cada jogo sumido casa com um achado só (o mais certo).
+// found: [{ caminhoExe, pastaRaiz, size }]; lost: [{ id, title, exePath, installDir, exeSize }]
+// Devolve Map(índice do achado -> { game, sameSize }).
+function matchMovedInScan(found, lost) {
+  const byExe = new Map();
+  for (const g of lost || []) {
+    const k = path.win32.basename(String(g.exePath || '')).toLowerCase();
+    if (!k) continue;
+    if (!byExe.has(k)) byExe.set(k, []);
+    byExe.get(k).push(g);
+  }
+  const best = new Map(); // id do jogo -> { idx, rank, sameSize }
+  (found || []).forEach((f, idx) => {
+    const cands = byExe.get(path.win32.basename(String(f.caminhoExe || '')).toLowerCase());
+    if (!cands) return;
+    for (const g of cands) {
+      const known = g.exeSize > 0 && f.size > 0;
+      if (known && g.exeSize !== f.size) continue;
+      const like = folderLikeness(path.win32.basename(String(f.pastaRaiz || '')), [g.title, path.win32.basename(String(g.installDir || ''))]);
+      if (!known && like < 0.5) continue;
+      const rank = (known ? 2 : 0) + like;
+      const prev = best.get(g.id);
+      if (!prev || rank > prev.rank) best.set(g.id, { idx, rank, sameSize: known, game: g });
+    }
+  });
+  const out = new Map();
+  for (const b of best.values()) {
+    const prev = out.get(b.idx);
+    if (!prev || b.rank > prev.rank) out.set(b.idx, b);
+  }
+  for (const [k, v] of out) out.set(k, { game: v.game, sameSize: v.sameSize });
+  return out;
+}
+
+module.exports = { findMoved, newInstallDir, folderLikeness, looseName, matchMovedInScan };

@@ -95,7 +95,7 @@ function createLocalWatcher({
     running = true;
     try {
       const r = await scan();
-      const fresh = ((r && r.found) || []).filter(g => g && !g.jaExiste && g.pastaRaiz && !notified.has(norm(g.pastaRaiz)));
+      const fresh = ((r && r.found) || []).filter(g => g && !g.jaExiste && !g.mudouDeLugar && g.pastaRaiz && !notified.has(norm(g.pastaRaiz)));
       if (fresh.length) {
         fresh.forEach(g => notified.add(norm(g.pastaRaiz)));
         log('[fork:local-watch]', reason, 'found', fresh.length, 'new game(s)');

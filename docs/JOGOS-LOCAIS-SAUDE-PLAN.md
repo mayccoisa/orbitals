@@ -132,6 +132,27 @@ Achado para a fatia 3: a varredura de "novos" lista o jogo movido (Celeste, Holl
 pessoa importar, duplica. Na lista, um achado cujo `.exe` bate com um jogo sumido deve aparecer como "mudou de lugar"
 (e oferecer corrigir), nunca como novo. O vigia de pastas (aviso de jogo novo) precisa da mesma regra.
 
+## Fatias 1 e 2 · commit `6df42c2` (09/12/2026, com aval do dono; um commit só porque as duas mexem nos mesmos arquivos)
+
+## Fatia 3 · commitada (09/12/2026)
+
+- Achado da fatia 2 corrigido: `matchMovedInScan` (`local-relocate.js`, sem I/O) liga o achado da varredura ao jogo
+  sumido (mesmo nome de `.exe` e mesmo tamanho; sem tamanho, a pasta parecida). `scanRun` marca `mudouDeLugar`,
+  `jogoId`, `jogoNome`, `caminhoAntigoExe`, `mesmoTamanho` e não marca para importar; o vigia não avisa esse caso como
+  jogo novo. Na tela ele aparece em "Mudaram de lugar" com "Corrigir o caminho" (relink do mesmo id, nunca importa).
+- Tela em três abas (D1): Biblioteca, Pastas, Logs da biblioteca. Na Biblioteca: botões "Procurar novos jogos" e
+  "Conferir agora", faixa "X jogos precisam de atenção (Y mudaram de lugar · Z sumiram) [Corrigir]", faixa "X jogos
+  novos nas suas pastas [Ver e importar]", selo no card (Mudou de lugar / Sumiu / Desinstalado). Os painéis "Jogos novos"
+  e "Corrigir jogos" abrem dentro da Biblioteca (`state.libView`), com "Voltar para a biblioteca".
+- Corrigir (D2): mudou de lugar → marcar e "Aceitar marcados" (vem marcado só o certo) ou "Escolher outro .exe";
+  não achado → "Apontar o .exe" ou "Desinstalado".
+- Ao abrir a tela (D3): `checkHealth` = conferência (um stat por jogo) → busca de lugar novo só se alguém sumiu →
+  varredura de novos. Nomes antigos de aba (`scan`, `repair`) caem no painel certo da Biblioteca.
+- Visual: tokens do Console declarados na camada (`.fk-loc-screen-back`, fica no `<body>`), um acento só (`--fkl-alert`)
+  para "Sumiu" e o aviso; textos simples em pt-BR, sem "Relinkar"/"Integridade"; EN em `i18n/en/jogos-locais.js`.
+- Provisórias: "Remover da biblioteca" continua só no ✕ do card (sem confirmação, como antes); a conferência ao abrir
+  também varre as pastas atrás de novos (custo de disco no main, assíncrono, uma vez por abertura).
+
 ## Próximo passo
 
-Dono testa o par 1–2 com `dev-jogos-locais.bat limpar`. Depois, fatia 3 (tela refeita), já com o achado acima.
+Dono testa a fatia 3 com `dev-jogos-locais.bat limpar`. Depois, fatia 4 (conferência semanal + notificação com [Corrigir]).
