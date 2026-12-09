@@ -27,6 +27,7 @@ const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createExeIconManager } = require('./exe-icon');
 const { createLocalWatcher } = require('./local-watch');
+const { createWeeklyCheck } = require('./local-check');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createRecompManual } = require('./recomp-manual');
 const { createProfiles } = require('./profiles');
@@ -69,6 +70,7 @@ let localLib = null;
 let exeIcons = null; // [FORK] Ícones extraídos de .exe + cor dominante para Jogos Locais sem capa
 let lastScannedLocalFolder = ''; // última pasta escolhida via dialog.showOpenDialog para importação com revisão
 let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
+let localCheck = null; // [FORK] Jogos Locais: conferência semanal (JOGOS-LOCAIS-SAUDE fatia 4)
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
@@ -2133,6 +2135,45 @@ function init(d) {
       });
     }
   });
+  // JOGOS-LOCAIS-SAUDE fatia 4: uma vez por semana confere os jogos locais, corrige sozinho o que é certo (D6) e avisa
+  // do resto com o atalho [Corrigir] (D7). Nunca com jogo aberto; nada no boot (o timer espera e é unref).
+  if (localCheck) localCheck.stop();
+  localCheck = createWeeklyCheck({
+    getLast: () => localLib.lastCheckAt(),
+    run: () => localLib.autoCheck(),
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    log: d.log,
+    onResult: r => {
+      if (!notifications || !r) return;
+      const nFix = (r.fixed || []).length;
+      const nAtt = (r.moved || 0) + (r.gone || 0);
+      // jogo aberto durante a conferência: o aviso espera na central, sem toast (skill notificacoes)
+      const quiet = sessionActive || !!(d.isGameRunning && d.isGameRunning());
+      logf('local-check: checked', r.totalChecked, 'fixed', nFix, 'moved', r.moved, 'missing', r.gone);
+      if (nAtt) {
+        const parts = [];
+        if (r.moved) parts.push(t({ one: '1 mudou de lugar', other: '{n} mudaram de lugar' }, { n: r.moved }));
+        if (r.gone) parts.push(t({ one: '1 sumiu', other: '{n} sumiram' }, { n: r.gone }));
+        if (nFix) parts.push(t({ one: '1 corrigido sozinho', other: '{n} corrigidos sozinhos' }, { n: nFix }));
+        notifications.push({
+          category: 'system', showToast: !quiet,
+          title: t({ one: '1 jogo local precisa de atenção', other: '{n} jogos locais precisam de atenção' }, { n: nAtt }),
+          body: parts.join(' · ') + '. ' + t('Abra para corrigir.'),
+          dedupeKey: `local-attn:${(r.attentionIds || []).join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
+          action: { type: 'open-tool', tool: 'local-fix' }
+        });
+      } else if (nFix) {
+        const names = r.fixed.slice(0, 3).map(g => g.nome).join(', ') + (nFix > 3 ? ' ' + t('e mais {n}', { n: nFix - 3 }) : '');
+        notifications.push({
+          category: 'system', showToast: !quiet,
+          title: t({ one: 'Caminho de 1 jogo corrigido', other: 'Caminhos de {n} jogos corrigidos' }, { n: nFix }),
+          body: `${names}. ` + t('Eles tinham mudado de lugar; tempo jogado e capa continuam.'),
+          dedupeKey: `local-fixed:${r.fixed.map(g => g.id).sort().join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
+          action: { type: 'open-tool', tool: 'local' }
+        });
+      }
+    }
+  });
   if (recomp) recomp.stop();
   recomp = createRecompLauncher({
     root: recompRoot(d.app.getPath('appData')),
@@ -2455,6 +2496,7 @@ function scheduleLibraryBgJobs(jobs = {}) {
 
 function startup(globalShortcut) {
   if (localWatch) localWatch.start(); // [FORK] first scan only a minute later (unref'd timer)
+  if (localCheck) localCheck.start(); // [FORK] conferência semanal: primeiro olhar 3 min depois (unref'd timer)
   if (consoleBoot) {
     if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'console-boot', durationMs: 6000 });
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
@@ -2589,6 +2631,7 @@ function dispose() {
   quitStep('dispose.captures', () => { if (captures) captures.dispose(); });
   quitStep('dispose.wiimoteGate', () => { if (wiimoteGate) wiimoteGate.dispose(); });
   quitStep('dispose.localWatch', () => { if (localWatch) localWatch.stop(); });
+  quitStep('dispose.localCheck', () => { if (localCheck) localCheck.stop(); });
 }
 
 function enterDesktopMode(opts) {

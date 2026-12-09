@@ -714,6 +714,11 @@ window.FORK_HUB = (() => {
       }
       return;
     }
+    if (toolId === 'local-fix') {
+      // [FORK] JOGOS-LOCAIS-SAUDE D7: o aviso "jogos precisam de atenção" abre direto na lista de correções
+      if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('repair');
+      return;
+    }
     if (toolId === 'local' || toolId === 'local-scan') {
       if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) {
         // [FORK] 'local-scan' (aviso de jogos novos): abre na lista já varrida

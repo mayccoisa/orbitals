@@ -184,7 +184,8 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
         pastas: Array.isArray(raw.pastas) ? raw.pastas : [],
         tagDriveAsFeature: !!raw.tagDriveAsFeature,
         games: Array.isArray(raw.games) ? raw.games : [],
-        historicoImportacoes: Array.isArray(raw.historicoImportacoes) ? raw.historicoImportacoes : []
+        historicoImportacoes: Array.isArray(raw.historicoImportacoes) ? raw.historicoImportacoes : [],
+        ultimaConferencia: Number(raw.ultimaConferencia) > 0 ? Number(raw.ultimaConferencia) : 0 // P3
       };
       return state;
     }
@@ -506,6 +507,54 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
       });
     }
     return { ok: true, totalChecked: s.games.length, broken, uninstalled, returned };
+  }
+
+  // Conferência em segundo plano (fatia 4: semanal, D3/D6). Confere, procura lugar novo para quem sumiu e corrige sozinho
+  // só o que é certo (um candidato, mesmo nome de .exe, mesmo tamanho); o resto volta para o aviso com [Corrigir].
+  async function autoCheck({ autoFix = true, now = Date.now() } = {}) {
+    const integ = await checkIntegrity();
+    // só quem está na lista de atenção; desinstalado (D5) nunca é religado sozinho nem volta para o aviso
+    const brokenIds = new Set(integ.broken.map(b => b.id));
+    let fixed = [];
+    let moved = 0;
+    let gone = integ.broken.length;
+    if (integ.broken.length) {
+      let lost = { items: [] };
+      // busca + correção na mesma trava da busca da tela: uma busca da tela no meio não apaga as propostas antes do
+      // relink (quem entrar no voo recebe a mesma lista de itens)
+      // se a tela já estava buscando, o voo dela responde (sem correção sozinho desta vez; fica para a próxima)
+      const flown = await once('lost', async () => {
+        lost = await searchLostRun();
+        const sure = autoFix ? lost.items.filter(x => brokenIds.has(x.id) && x.confianca === 'certain' && x.novoCaminhoExe) : [];
+        if (sure.length) {
+          const before = new Set(getState().games.filter(g => g.exePath).map(g => g.id + '|' + normalizePath(g.exePath)));
+          await relinkGames(sure.map(x => ({ id: x.id, novoCaminhoExe: x.novoCaminhoExe, novoInstallDir: x.novoInstallDir })));
+          fixed = sure.filter(x => {
+            const g = getState().games.find(y => y.id === x.id);
+            return g && !before.has(g.id + '|' + normalizePath(g.exePath));
+          }).map(x => ({ id: x.id, nome: x.nome }));
+        }
+        return lost;
+      });
+      if (flown && Array.isArray(flown.items)) lost = flown;
+      const fixedIds = new Set(fixed.map(x => x.id));
+      const rest = lost.items.filter(x => brokenIds.has(x.id) && !fixedIds.has(x.id));
+      moved = rest.filter(x => x.novoCaminhoExe).length;
+      // quem está na lista de atenção mas a busca não trouxe (pasta ausente com o .exe em outro lugar) conta como sumido
+      const inLost = new Set(lost.items.map(x => x.id));
+      gone = rest.length - moved + [...brokenIds].filter(id => !inLost.has(id) && !fixedIds.has(id)).length;
+    }
+    getState().ultimaConferencia = now;
+    await persist().catch(e => logf('check save failed:', e.message));
+    return {
+      ok: true,
+      totalChecked: integ.totalChecked,
+      fixed,
+      moved,
+      gone,
+      returned: integ.returned || 0,
+      attentionIds: integ.broken.map(b => b.id).filter(id => !fixed.some(f => f.id === id)).sort()
+    };
   }
 
   // D5: some da lista de problemas, fica acinzentado, guarda tempo jogado e capa (o id não muda)
@@ -917,6 +966,8 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     pickStartDir,
     markUninstalled,
     checkGame,
+    autoCheck,
+    lastCheckAt: () => getState().ultimaConferencia || 0,
     addManualExe,
     scanFolderCandidates,
     importFolderCandidates,
