@@ -191,5 +191,135 @@ export const FLUXOS_POLIMENTO = [
       }
       return null;
     }
+  },
+  {
+    id: 'padrao-v1351-destaques-perfil-locais',
+    tema: 'padrao',
+    toca: ['renderer/fork/layouts/recomp-hub', 'renderer/fork/desktop/desktop-settings-native', 'renderer/fork/local/local-ui', 'main/fork/profiles'],
+    async run(page) {
+      const mIni = await inicio(page, 'recomp-hub');
+      if (mIni) return mIni;
+
+      // 1. Grade de 5 destaques na Home do Desktop (efeito real no DOM + bounding boxes)
+      if (!(await ate(page, `document.querySelectorAll('.rc-featured-grid .rc-card').length === 5`, 5000))) {
+        return 'Grade .rc-featured-grid não renderizou os 5 destaques na Home do Desktop';
+      }
+      const gridCheck = await page.evaluate(`(() => {
+        const g = document.querySelector('.rc-featured-grid');
+        const cards = [...document.querySelectorAll('.rc-featured-grid .rc-card')];
+        const cols = g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 0;
+        const tops = cards.map(c => Math.round(c.getBoundingClientRect().top));
+        return { cols, sameRow: tops.length === 5 && tops.every(t => Math.abs(t - tops[0]) <= 2) };
+      })()`);
+      if (gridCheck.cols !== 5 || !gridCheck.sameRow) {
+        return `Grade de destaques desalinhada no Desktop: ${JSON.stringify(gridCheck)}`;
+      }
+
+      // 2. Configurações do Desktop -> Perfis e conta -> seletor Perfil ao iniciar (autoLogin)
+      const mCfg = await clicar(page, '.rc-side [data-nav="settings"]');
+      if (mCfg) return `Não abriu Configurações no Desktop: ${mCfg}`;
+      if (!(await ate(page, `!!document.querySelector('[data-dset-cat="profiles"]')`, 5000))) {
+        return 'Aba Perfis e conta não apareceu em Configurações do Desktop';
+      }
+      await clicar(page, '[data-dset-cat="profiles"]');
+      if (!(await ate(page, `!!document.querySelector('[data-dn-sel="profiles.autoLogin"]')`, 4000))) {
+        return 'Seletor Perfil ao iniciar (profiles.autoLogin) não apareceu no Desktop';
+      }
+      const firstId = await page.evaluate(`(() => {
+        const sel = document.querySelector('[data-dn-sel="profiles.autoLogin"]');
+        return sel && sel.options && sel.options.length > 1 ? sel.options[1].value : '';
+      })()`);
+      if (!firstId) return 'Seletor Perfil ao iniciar não listou nenhum perfil';
+      await page.selectOption('[data-dn-sel="profiles.autoLogin"]', firstId);
+      if (!(await ate(page, `window.boxshelf.fork.profilesList().then(l => l.autoLogin === '${firstId}')`, 3000))) {
+        return 'profiles.autoLogin não persistiu o perfil escolhido';
+      }
+      // Volta para "Perguntar toda vez"
+      await page.selectOption('[data-dn-sel="profiles.autoLogin"]', '');
+      if (!(await ate(page, `window.boxshelf.fork.profilesList().then(l => l.autoLogin === '')`, 3000))) {
+        return 'profiles.autoLogin não voltou para Perguntar toda vez';
+      }
+
+      // 3. Jogos Locais: barra lateral estilo Console + dropdown + Adicionar + navegação de teclado/controle
+      await page.evaluate(`window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal('library')`);
+      if (!(await ate(page, `!!document.querySelector('#fkLocalLibModal .fk-loc-side') && !!document.querySelector('#fkLocalLibModal [data-loc="toggleAddMenu"]')`, 5000))) {
+        return 'Modal de Jogos Locais não montou a barra lateral ou o botão + Adicionar';
+      }
+      await clicar(page, '#fkLocalLibModal [data-loc="toggleAddMenu"]');
+      if (!(await ate(page, `document.querySelectorAll('#fkLocalLibModal .fk-loc-add-opt').length === 2`, 3000))) {
+        return 'Menu + Adicionar não abriu as 2 opções (.exe e Escanear pasta)';
+      }
+      // Escape fecha o menu + Adicionar sem fechar a modal
+      await page.keyboard.press('Escape');
+      if (!(await ate(page, `!document.querySelector('#fkLocalLibModal .fk-loc-add-menu') && !!document.querySelector('#fkLocalLibModal .fk-loc-side')`, 3000))) {
+        return 'Escape fechou a modal inteira em vez de fechar apenas o menu + Adicionar';
+      }
+      // Escape novamente fecha a modal de Jogos Locais
+      await page.keyboard.press('Escape');
+      if (!(await ate(page, `!document.querySelector('#fkLocalLibModal')`, 3000))) {
+        return 'Segundo Escape não fechou a modal de Jogos Locais';
+      }
+      return null;
+    }
+  },
+  {
+    id: 'console-v1351-troca-modo-perfil-e-museu',
+    tema: 'console',
+    toca: ['main/fork/profiles', 'main/fork/index', 'renderer/fork/layouts/manager', 'renderer/fork/theme/console-settings', 'renderer/museum'],
+    async run(page) {
+      // 1. Cria um 2º perfil e troca para ele, depois alterna Console -> Desktop e valida que mantém perfil sem abrir "Quem vai jogar?"
+      const p2Id = await page.evaluate(`(async () => {
+        const f = window.boxshelf.fork;
+        const l0 = await f.profilesList();
+        let p2 = l0.accounts.find(a => a.id !== l0.active);
+        if (!p2) p2 = await f.profilesAdd({ name: 'Teste Modo' });
+        await f.profilesSwitch(p2.id);
+        return p2.id;
+      })()`);
+      if (!p2Id) return 'Não foi possível preparar o 2º perfil';
+
+      await page.evaluate(`window.FORK_HUB && window.FORK_HUB.setTheme('padrao', true)`);
+      if (!(await ate(page, `!!document.querySelector('#rcMain')`, 6000))) {
+        return 'Troca Console -> Desktop não montou o Modo Desktop';
+      }
+      const afterSwitch = await page.evaluate(`(async () => {
+        const l = await window.boxshelf.fork.profilesList();
+        return { active: l.active, pickerOpen: !!document.querySelector('.fk-acc-backdrop'), chosen: !!window.FORK_ACCOUNT_CHOSEN };
+      })()`);
+      if (afterSwitch.active !== p2Id || afterSwitch.pickerOpen || !afterSwitch.chosen) {
+        return `Troca Console -> Desktop não manteve o perfil sem perguntar: ${JSON.stringify(afterSwitch)}`;
+      }
+
+      // Volta para o Modo Console e garante que também não reabre "Quem vai jogar?"
+      await page.evaluate(`window.FORK_HUB && window.FORK_HUB.setTheme('console', true)`);
+      if (!(await ate(page, `!!document.querySelector('#forkHub.fkc-root')`, 6000))) {
+        return 'Volta Desktop -> Console não remontou o Modo Console';
+      }
+      const pickerAgain = await page.evaluate(`!!document.querySelector('.fk-acc-backdrop')`);
+      if (pickerAgain) return 'Volta Desktop -> Console reabriu Quem vai jogar? indevidamente';
+
+      // 2. Museu 3D: abre pelo Console, entra na visão geral e verifica navegação entre consoles emparelhados
+      await page.evaluate(`window.FORK_HUB && window.FORK_HUB.openMuseum && window.FORK_HUB.openMuseum()`);
+      if (!(await ate(page, `document.getElementById('museum')?.classList.contains('on') && window.Museum && !!window.Museum.current()`, 8000))) {
+        return 'Museu 3D não abriu a partir do Modo Console';
+      }
+      await page.evaluate(`window.Museum.back && window.Museum.back()`);
+      await ate(page, `window.Museum.current() && !!window.Museum.current().wide`, 3000);
+      const navMus = await page.evaluate(`(() => {
+        const m = window.Museum;
+        const c0 = m.current();
+        m.move(1, 0);
+        const c1 = m.current();
+        return { a: c0 && c0.wide && c0.wide.label, b: c1 && c1.wide && c1.wide.label };
+      })()`);
+      if (!navMus.a || !navMus.b || navMus.a === navMus.b) {
+        return `Navegação horizontal entre consoles emparelhados no Museu falhou: ${JSON.stringify(navMus)}`;
+      }
+      await page.keyboard.press('Escape');
+      if (!(await ate(page, `!document.getElementById('museum')?.classList.contains('on')`, 5000))) {
+        return 'Escape não fechou o Museu 3D de volta para o Console';
+      }
+      return null;
+    }
   }
 ];
