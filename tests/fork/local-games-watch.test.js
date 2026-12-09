@@ -14,6 +14,8 @@ const { createLocalWatcher } = require('../../main/fork/local-watch');
 const lib = require('../../renderer/fork/theme/console-library');
 
 const mkTemp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'orb-local-'));
+// sem local-library.json o gerenciador importa as pastas do Playnite desta máquina: o teste começa sempre vazio
+const emptyData = tmp => { const d = path.join(tmp, 'data'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'local-library.json'), '{}'); return d; };
 const touch = (file, bytes = 10) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.alloc(bytes)); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -27,7 +29,7 @@ test('local games: a folder named Tools/Media/Update no longer hides its game; t
     touch(path.join(games, 'Hollow Knight', 'launcher.exe'), 5000); // bigger, but not the game
     touch(path.join(games, 'Hollow Knight', 'UnityCrashHandler64.exe'), 9000);
     touch(path.join(games, 'Hades II', 'Ship', 'Hades2.exe'));
-    const m = createLocalLibraryManager({ dataDir: path.join(tmp, 'data'), log: () => {} });
+    const m = createLocalLibraryManager({ dataDir: emptyData(tmp), log: () => {} });
     await m.addFolder(games);
     const r = await m.scanNow();
     const byName = Object.fromEntries(r.found.map(g => [g.nome, path.basename(g.caminhoExe)]));
@@ -44,7 +46,7 @@ test('local games: a folder named Tools/Media/Update no longer hides its game; t
 test('local games: a whole disk or Windows is refused with the reason; a games folder is accepted', { skip: process.platform !== 'win32' }, async () => {
   const tmp = mkTemp();
   try {
-    const m = createLocalLibraryManager({ dataDir: path.join(tmp, 'data'), log: () => {} });
+    const m = createLocalLibraryManager({ dataDir: emptyData(tmp), log: () => {} });
     await assert.rejects(() => m.addFolder('C:\\'), e => e.code === 'DANGEROUS_FOLDER' && /raiz de um disco/.test(e.message));
     await assert.rejects(() => m.addFolder(process.env.SystemRoot || 'C:\\Windows'), e => e.code === 'DANGEROUS_FOLDER');
     const st = await m.addFolder(path.join(tmp, 'Jogos'));

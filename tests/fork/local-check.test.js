@@ -208,7 +208,7 @@ test('log: IPC, ponte, rota local-logs e entrada em Configurações (P1)', () =>
   }
   assert.match(idx, /tipo: 'semanal', local: r, shelves:/);
   assert.match(rd('renderer/fork/layouts/manager.js'), /toolId === 'local-logs'[\s\S]{0,300}openModal\('history'\)/);
-  assert.match(rd('renderer/fork/theme/console-settings.js'), /rowId === 'openLibLogs'[\s\S]{0,200}openModal\('history'\)/);
+  assert.match(rd('renderer/fork/theme/console-settings.js'), /rowId === 'openLibLogs' \? 'history'/);
   assert.match(rd('renderer/fork/desktop/desktop-settings-native.js'), /case 'openLibLogs': env\.openTool\('local-logs'\)/);
   const ui = rd('renderer/fork/local/local-ui.js');
   assert.match(ui, /await checkHealth\(\);\s*await recordManualCheck\(\);/);

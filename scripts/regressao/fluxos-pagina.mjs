@@ -61,7 +61,9 @@ export async function paginaCon(page) {
   // a página do jogo do caso anterior pode estar aberta por cima da Biblioteca: B até sair
   for (let i = 0; i < 3 && (await page.evaluate(`!!document.querySelector('.fkg')`)); i++) { await page.keyboard.press('Escape'); await ate(page, `!document.querySelector('.fkg')`, 1500); }
   const m = await bibConsole(page, /^(Todos os jogos|All games)/); if (m) return m;
-  try { await page.locator('.fkl-tile', { hasNotText: 'E2E' }).filter({ visible: true }).first().click({ timeout: 5000 }); }
+  // um jogo da semente, com conquistas (troféu x/y no card): a Steam real do PC também entra na biblioteca isolada, e um
+  // jogo dela sem conquistas na frente deixava a aba Conquistas vazia de verdade (09/12/2026)
+  try { await page.locator('.fkl-tile:has(.fkl-ach-mini span)', { hasNotText: 'E2E' }).filter({ visible: true }).first().click({ timeout: 5000 }); }
   catch { return 'não achei um jogo da semente em Todos os jogos'; }
   return (await ate(page, `!!document.querySelector('.fkg .fkg-tab[data-gtab]')`, 5000)) ? null : 'a página do jogo do Console não abriu';
 }

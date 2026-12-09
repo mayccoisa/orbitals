@@ -868,11 +868,14 @@ test('Home (Voltar a jogar): never duplicates games from virtual "all" (TODOS) s
   assert.equal(goldenEyeOccurrences, 1, '007 - GoldenEye appears exactly once in Voltar a jogar');
   assert.equal(dressmakerOccurrences, 1, 'Dressmaker appears exactly once in Voltar a jogar');
 
-  // 3. Hero banner only offers "Ver página do jogo" (no direct play misclick, no Memory Card or Fixar clutter)
-  assert.equal(renderedHtml.includes('data-hact="play"'), false, 'No direct Play CTA on Home Hero');
+  // 3. Em destaque (v1.35.1: grade de cards no lugar do banner) só tem cards que abrem o Perfil do jogo: nenhum botão
+  // de jogar direto, Memory Card ou Fixar
+  assert.equal(renderedHtml.includes('data-hact="play"'), false, 'No direct Play CTA on Home featured');
   assert.equal(renderedHtml.includes('data-hact="save"'), false, 'Memory Card action moved exclusively inside Perfil do Jogo');
   assert.equal(renderedHtml.includes('data-hact="fav"'), false, 'Favorite action moved exclusively inside Perfil do Jogo');
-  assert.equal(renderedHtml.includes('Ver página do jogo'), true, 'Single clean CTA opens Perfil do Jogo');
+  const featured = /class="rc-featured-grid">([\s\S]*?)<\/section>/.exec(renderedHtml);
+  assert.ok(featured && /class="rc-card" data-gid="/.test(featured[1]), 'Em destaque mostra cards de jogo (abrem o Perfil)');
+  assert.equal(/<button[^>]*data-hact=/.test(featured[1]), false, 'nenhum botão de ação dentro da grade de destaques');
   assert.equal(launchedCount, 0);
   assert.equal(detailsOpenedFor, '');
 });

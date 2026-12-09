@@ -356,7 +356,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       case 'scanLocal': { if (!f.localScan) return ''; await step('scanLocal', () => f.localScan()); if (f.localState) env.set('local', await f.localState()); return t('Procura concluída.'); }
       case 'addExe': { if (!f.localPickAndAddExe) return ''; const r = await f.localPickAndAddExe(); if (r && r.state) env.set('local', r.state); return r && r.canceled ? '' : t('Jogo adicionado.'); }
       case 'openLocalModal': env.openTool('local'); return '';
-      case 'openLibLogs': env.openTool('local-logs'); return ''; // JOGOS-LOCAIS-SAUDE P1
+      case 'openLibLogs': env.openTool('local-logs'); return '';
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); snap.recomp = f.recompState ? await f.recompState() : snap.recomp; return '';
       case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : t('Pasta adicionada.'); }

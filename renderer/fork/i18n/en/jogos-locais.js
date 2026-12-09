@@ -92,6 +92,5 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Conferências (Jogos Locais, emuladores e Steam) e jogos importados, do mais novo para o mais antigo.": "Checks (Local Games, emulators and Steam) and imported games, newest first.",
   "Importado de": "Imported from",
   "Logs da biblioteca limpos.": "Library logs cleared.",
-  "{n} sumiram de uma vez: parece HD fora, conferimos de novo na próxima": "{n} vanished at once: looks like a drive is missing, we will check again next time",
-  "Conferências semanais de Jogos Locais, emuladores e Steam": "Weekly checks of Local Games, emulators and Steam"
+  "{n} sumiram de uma vez: parece HD fora, conferimos de novo na próxima": "{n} vanished at once: looks like a drive is missing, we will check again next time"
 });
