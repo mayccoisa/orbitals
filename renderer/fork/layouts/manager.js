@@ -1793,6 +1793,8 @@ window.FORK_HUB = (() => {
     }
     padRearm = true;
     padCooldownUntil = Math.max(padCooldownUntil, performance.now() + 300);
+    // [FORK] Troca entre Console e Desktop mantém o perfil ativo sem reabrir "Quem vai jogar?"
+    if (persist) window.FORK_ACCOUNT_CHOSEN = true;
     // trocado pela pessoa (persist): Console em tela cheia, Desktop em janela com a barra do Windows
     if (persist && forkApi() && forkApi().modeWindow) forkApi().modeWindow(id === 'console' ? 'console' : 'desktop').catch(e => console.warn('[fork:modo] janela:', e.message));
     if (id === 'padrao') {
@@ -1802,6 +1804,9 @@ window.FORK_HUB = (() => {
       if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setThemeActive(false);
       if (window.FORK_IDLE_FX && window.FORK_IDLE_FX.syncCover) window.FORK_IDLE_FX.syncCover();
       if (window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.unmount();
+      if (window.FORK_DESKTOP_PROFILE && window.FORK_DESKTOP_PROFILE.refreshTop) {
+        window.FORK_DESKTOP_PROFILE.refreshTop().then(() => { if (window.FORK_DESKTOP_PROFILE.paintTop) window.FORK_DESKTOP_PROFILE.paintTop(); }).catch(() => {});
+      }
       const el = hubEl();
       if (activeMode === 'shelf3d') closeVisualOnly();
       else if (el) { el.classList.add('open'); renderActive(); }

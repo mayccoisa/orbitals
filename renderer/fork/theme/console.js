@@ -333,6 +333,7 @@
   }
 
   let accountsAsked = false; // [FORK] Multi conta: "Quem vai jogar?" (fork/accounts/accounts-ui.js)
+  let offProfilesAsk = null;
   const openAccounts = (o = {}) => root.FORK_ACCOUNTS && root.FORK_ACCOUNTS.openPicker({ ...o, getConfig: () => ctx && ctx.getConfig && ctx.getConfig(), onSwitched: (a, r) => { syncAvatar(); if (r && r.added) openProfile(); else setSection(section); } });
   root.FORK_ACCOUNTS_OPEN = openAccounts;
 
@@ -829,8 +830,9 @@
     if (!accountsAsked) { // once per run; again on reopen or wake
       accountsAsked = true;
       openAccounts({ boot: true });
-      if (fApi && fApi.onProfilesAsk) fApi.onProfilesAsk(() => openAccounts({ boot: true }));
     }
+    if (offProfilesAsk) { offProfilesAsk(); offProfilesAsk = null; }
+    if (fApi && fApi.onProfilesAsk) offProfilesAsk = fApi.onProfilesAsk(ev => openAccounts({ boot: true, why: ev && ev.why }));
   }
 
   function unmount() {
@@ -839,6 +841,7 @@
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (offChange) { offChange(); offChange = null; }
     if (offSession) { offSession(); offSession = null; }
+    if (offProfilesAsk) { offProfilesAsk(); offProfilesAsk = null; }
     const mod = hosted();
     if (mod) mod.unmount();
     if (home()) home().unmount();

@@ -65,7 +65,8 @@ function normalize(raw) {
     .map(t => ({ id: t.id, from: num(t.from), ...(num(t.to) ? { to: num(t.to) } : {}) }))
     .slice(-MAX_TIMELINE);
   const active = seen.has(raw.active) ? raw.active : accounts[0].id;
-  return { version: 1, active, accounts, timeline };
+  const autoLogin = seen.has(raw.autoLogin) ? raw.autoLogin : '';
+  return { version: 1, active, autoLogin, accounts, timeline };
 }
 
 function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () => ({}), onChanged = () => {} } = {}) {
@@ -74,7 +75,7 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
   let loading = null;
   let writing = Promise.resolve();
 
-  const view = () => ({ active: state.active, accounts: state.accounts.map(copyAcc) });
+  const view = () => ({ active: state.active, autoLogin: state.autoLogin || '', accounts: state.accounts.map(copyAcc) });
   const save = () => {
     const snap = JSON.parse(JSON.stringify(state));
     writing = writing.then(() => fsx.writeJsonAtomic(file, snap, true)).catch(e => log('[fork:profiles] profiles.json não gravado:', e.message));
@@ -87,7 +88,7 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
     let init = {};
     try { init = initial() || {}; } catch (e) { log('[fork:profiles] perfil atual não lido:', e.message); }
     const t = now();
-    return { version: 1, active: 'p1', accounts: [{ id: 'p1', name: cleanName(init.name) || 'Jogador 1', avatar: cleanAvatar(init.avatar), createdAt: t }], timeline: [{ id: 'p1', from: t }] };
+    return { version: 1, active: 'p1', autoLogin: '', accounts: [{ id: 'p1', name: cleanName(init.name) || 'Jogador 1', avatar: cleanAvatar(init.avatar), createdAt: t }], timeline: [{ id: 'p1', from: t }] };
   }
 
   function load() {
@@ -171,6 +172,18 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
     return view();
   }
 
+  async function setAutoLogin(id) {
+    await load();
+    const next = typeof id === 'string' ? id.trim() : '';
+    if (next && !state.accounts.some(a => a.id === next)) throw new Error('Conta não encontrada.');
+    if ((state.autoLogin || '') === next) return view();
+    state.autoLogin = next;
+    await save();
+    log('[fork:profiles] perfil ao iniciar:', next || 'perguntar');
+    changed();
+    return view();
+  }
+
   // whose was the moment ts (ms): synchronous, from memory, for slice 3; before load() it's the first account's
   function whoAt(ts) {
     if (!state) return 'p1';
@@ -182,8 +195,9 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
 
   // the active account, synchronous, from memory ('' until load() finished)
   const activeId = () => (state ? state.active : '');
+  const autoLoginId = () => (state && state.autoLogin ? state.autoLogin : '');
 
-  return { load, list, active, activeId, add, update, switchTo, whoAt, flush: () => writing, file };
+  return { load, list, active, activeId, autoLoginId, add, update, switchTo, setAutoLogin, whoAt, flush: () => writing, file };
 }
 
 module.exports = { createProfiles, normalize, cleanName, cleanStyle, VALID_STYLES, MAX_ACCOUNTS };

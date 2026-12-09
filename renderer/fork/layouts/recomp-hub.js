@@ -267,45 +267,29 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function renderHeroHtml(heroList) {
     if (!heroList.length) return '';
-    if (state.heroIdx >= heroList.length) state.heroIdx = 0;
-    const h = heroList[state.heroIdx];
-    const g = h.g;
-    const bg = heroArtOf(g);
-    const cov = coverOf(g);
-    const logo = g.info && g.info.logo;
-    const kicker = h.st.lastMs
-      ? t('Voltar a jogar · {sistema}', { sistema: h.sysName })
-      : h.isFav
-        ? t('Favorito · {sistema}', { sistema: h.sysName })
-        : t('Em destaque · {sistema}', { sistema: h.sysName });
-    const playLineHtml = h.st.totalSec
-      ? `<span>${t('{tempo} jogados', { tempo: esc(fmt(h.st.totalSec)) })}</span><span>·</span><span>${t({ one: '1 sessão', other: '{n} sessões' }, { n: h.st.sessions })}</span>${h.st.lastMs ? `<span>·</span><span class="rc-meta-last" title="${t('Última vez: {quando}', { quando: esc(fmtRel(h.st.lastMs)) })}">${ICON_LAST_PLAYED}<span>${esc(fmtRel(h.st.lastMs))}</span></span>` : ''}`
-      : `<span>${esc(h.sysName)}${g.info && g.info.release ? ' · ' + esc(String(g.info.release).slice(0, 4)) : ''}</span>`;
-
     return `
-      <section class="rc-hero" id="rcHero">
-        <div class="rc-hero-bg">${bg ? `<img src="${esc(bg)}" alt="">` : ''}</div>
-        <div class="rc-hero-top">
-          <div class="rc-hero-dots">
-            ${heroList.map((_, i) => `<button type="button" class="rc-hero-dot ${i === state.heroIdx ? 'active' : ''}" data-hdot="${i}" aria-label="${t('Destaque {n}', { n: i + 1 })}"></button>`).join('')}
-          </div>
-          <div class="rc-hero-arrows">
-            <button type="button" class="rc-circle-btn" data-hstep="-1" aria-label="${t('Anterior')}">‹</button>
-            <button type="button" class="rc-circle-btn" data-hstep="1" aria-label="${t('Próximo')}">›</button>
-          </div>
+      <section class="rc-row-sec rc-featured-sec" id="rcHero">
+        <div class="rc-row-head">
+          <h2>${t('Em destaque')}</h2>
         </div>
-
-        <div class="rc-hero-info">
-          <div class="rc-hero-kicker">${esc(kicker)}</div>
-          ${logo ? `<img class="rc-hero-logo" src="${esc(logo)}" alt="${esc(g.title)}">` : `<h1 class="rc-hero-title">${esc(g.title)}</h1>`}
-          <div class="rc-hero-sub">${playLineHtml}</div>
-          <p class="rc-hero-desc">${esc((g.info && g.info.overview) || t('Pronto para jogar no {sistema} diretamente do seu Hub.', { sistema: h.sysName }))}</p>
-          <div class="rc-hero-actions">
-            <button type="button" class="rc-cta-primary" data-hact="details">${t('Ver página do jogo')}</button>
-          </div>
+        <div class="rc-featured-grid">
+          ${heroList.map(x => {
+            const sub = x.st && (x.st.lastMs || x.st.totalSec)
+              ? lastPlayedBadgeHtml(x.st.lastMs, x.st.totalSec, x.sysName)
+              : `<span>${esc(x.sysName)}</span>`;
+            return `
+            <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
+              <div class="rc-card-art">
+                ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title, x.g)}
+                <span class="rc-card-plat">${esc(libPlatTag(x.platId, x.sysShort))}</span>
+              </div>
+              <div class="rc-card-body">
+                <div class="rc-card-title" title="${esc(x.g.title)}">${esc(x.g.title)}</div>
+                <div class="rc-card-sub">${sub}</div>
+              </div>
+            </div>`;
+          }).join('')}
         </div>
-
-        ${cov ? `<div class="rc-hero-cover" data-hact="details" style="cursor:pointer" title="${t('Abrir Perfil de {jogo}', { jogo: esc(g.title) })}"><div class="rc-hero-cover-in"><img src="${esc(cov)}" alt="${esc(g.title)}"></div></div>` : '<div></div>'}
       </section>
     `;
   }
@@ -378,7 +362,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const favs = new Set(((ctx.getConfig() && ctx.getConfig().ui && ctx.getConfig().ui.favorites) || []));
 
     currentHeroList = pickHeroGames(all);
-    startHeroAutoRotate(currentHeroList.length);
+    clearInterval(heroTimer);
+    heroTimer = 0;
 
     const continueList = all
       .filter(x => stats[x.g.id] && (stats[x.g.id].lastMs || stats[x.g.id].totalSec))

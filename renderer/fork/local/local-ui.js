@@ -30,6 +30,7 @@ window.FORK_LOCAL_LIB = (() => {
     integrity: null,
     relinkItems: [],
     manualScan: null, // { folderPath, candidates }
+    addMenuOpen: false,
     statusMsg: '',
     busy: false
   };
@@ -612,7 +613,15 @@ window.FORK_LOCAL_LIB = (() => {
     `;
   }
 
-  const MODAL_TABS = ['scan', 'folders', 'library', 'repair', 'history'];
+  const MODAL_TABS = ['library', 'scan', 'folders', 'repair', 'history'];
+  const NAV_ICO = {
+    library: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    scan: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/><path d="M11 8v6M8 11h6"/></svg>',
+    folders: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    repair: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>',
+    history: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    exe: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 10l3 3-3 3M13 16h3"/></svg>'
+  };
 
   function captureFocusKey() {
     if (!modalEl) return '';
@@ -643,54 +652,83 @@ window.FORK_LOCAL_LIB = (() => {
     const mergedGames = getLocalGamesMerged(activeInlineCtx).games;
     const count = Math.max((state.data && state.data.gamesCount) || 0, mergedGames.length);
     const totalNew = state.scanned.filter(g => !g.jaExiste).length;
+    const folderCount = (state.data && Array.isArray(state.data.pastas)) ? state.data.pastas.length : 0;
+    const brokenCount = (state.integrity && Array.isArray(state.integrity.broken)) ? state.integrity.broken.length : 0;
+    const navBtn = (id, label, badge) => `
+      <button type="button" class="fk-loc-nav-item ${state.tab === id ? 'active' : ''}" data-ltab="${id}">
+        <span class="fk-loc-nav-ico">${NAV_ICO[id]}</span>
+        <span class="fk-loc-nav-lbl">${label}</span>
+        ${badge ? `<span class="fk-loc-nav-badge">${badge}</span>` : ''}
+      </button>`;
     modalEl.classList.add('fk-loc-screen-back');
     modalEl.innerHTML = `
       <div class="fk-modal fk-loc-screen" role="dialog" aria-modal="true" aria-label="${t('Jogos Locais')}" style="background:#111116;border:1px solid rgba(245,239,230,0.12)">
-        <div class="fk-loc-top" style="background:rgba(17,17,22,0.96);border-bottom:1px solid rgba(245,239,230,0.1)">
+        <div class="fk-loc-top">
           <div class="fk-loc-top-inner">
             <div class="fk-loc-top-left">
               <button type="button" class="fk-btn small fk-back" data-loc="close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>${t('Voltar')}</span></button>
               <img src="${LOCAL_ICON_URL}" alt="" class="fk-loc-top-ico">
-              <div>
-                <div class="fk-loc-top-title" style="color:#f5efe6">${t('Jogos Locais')} <span class="fk-loc-count-pill">${t({ one: '1 jogo', other: '{n} jogos' }, { n: count })}</span></div>
-                <div class="fk-loc-top-sub" style="color:#b8b2a8">${t('Importe executáveis, monitore pastas dos seus HDs e mantenha sua biblioteca organizada')}</div>
-              </div>
+              <div class="fk-loc-top-title">${t('Jogos Locais')} <span class="fk-loc-count-pill">${t({ one: '1 jogo', other: '{n} jogos' }, { n: count })}</span></div>
             </div>
             <div class="fk-loc-top-acts">
-              <button type="button" class="fk-btn primary small" data-loc="addManualExe"${state.busy ? ' disabled' : ''}>${t('+ Adicionar .exe')}</button>
-              <button type="button" class="fk-btn small" data-loc="scanFolderManual"${state.busy ? ' disabled' : ''}>${t('Escanear pasta…')}</button>
+              <div class="fk-loc-add-wrap">
+                <button type="button" class="fk-btn primary small fk-loc-add-trigger" data-loc="toggleAddMenu" aria-expanded="${state.addMenuOpen ? 'true' : 'false'}"${state.busy ? ' disabled' : ''}>
+                  <span>${t('+ Adicionar')}</span>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                ${state.addMenuOpen ? `
+                  <div class="fk-loc-add-menu" role="menu">
+                    <button type="button" class="fk-loc-add-opt" role="menuitem" data-loc="addManualExe">
+                      <span class="fk-loc-add-ico">${NAV_ICO.exe}</span>
+                      <span class="fk-loc-add-txt"><b>${t('Adicionar executável (.exe)')}</b><small>${t('Escolha um arquivo .exe manualmente')}</small></span>
+                    </button>
+                    <button type="button" class="fk-loc-add-opt" role="menuitem" data-loc="scanFolderManual">
+                      <span class="fk-loc-add-ico">${NAV_ICO.folders}</span>
+                      <span class="fk-loc-add-txt"><b>${t('Escanear pasta…')}</b><small>${t('Encontra jogos dentro de uma pasta')}</small></span>
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
             </div>
           </div>
-          <div class="fk-loc-tabs-wrap">
-            ${[
-              ['scan', totalNew > 0 ? t('Novos jogos ({n})', { n: totalNew }) : t('Novos jogos')],
-              ['folders', t('Pastas monitoradas')],
-              ['library', t('Biblioteca ({n})', { n: count })],
-              ['repair', t('Integridade')],
-              ['history', t('Histórico')]
-            ].map(([k, l]) => `<button type="button" class="fk-sort-pill ${state.tab === k ? 'active' : ''}" data-ltab="${k}">${l}</button>`).join('')}
-          </div>
         </div>
-        <div class="fk-modal-body fk-loc-body">
-          <div class="fk-loc-body-inner">
-            ${state.statusMsg ? `<div class="fk-info-banner">${esc(state.statusMsg)}</div>` : ''}
-            ${renderManualReviewHtml()}
+        <div class="fk-loc-shell">
+          <aside class="fk-loc-side" aria-label="${t('Seções de Jogos Locais')}">
+            <div class="fk-loc-side-sec">
+              <div class="fk-loc-side-hdr">${t('Jogos')}</div>
+              ${navBtn('library', t('Biblioteca'), count > 0 ? String(count) : '')}
+              ${navBtn('scan', t('Novos jogos'), totalNew > 0 ? String(totalNew) : '')}
+            </div>
+            <div class="fk-loc-side-sec">
+              <div class="fk-loc-side-hdr">${t('Configurações')}</div>
+              ${navBtn('folders', t('Pastas monitoradas'), folderCount > 0 ? String(folderCount) : '')}
+              ${navBtn('repair', t('Integridade'), brokenCount > 0 ? String(brokenCount) : '')}
+              ${navBtn('history', t('Histórico'), '')}
+            </div>
+          </aside>
+          <div class="fk-modal-body fk-loc-body">
+            <div class="fk-loc-body-inner">
+              ${state.statusMsg ? `<div class="fk-info-banner">${esc(state.statusMsg)}</div>` : ''}
+              ${renderManualReviewHtml()}
 
-            <div id="fkLocModalTabHost">
-              ${state.tab === 'library' ? buildLibraryHtml(activeInlineCtx, true)
-                : state.tab === 'folders' ? renderFoldersTab()
-                : state.tab === 'scan' ? renderScanTab()
-                : state.tab === 'history' ? renderHistoryTab()
-                : renderRepairTab()}
+              <div id="fkLocModalTabHost">
+                ${state.tab === 'library' ? buildLibraryHtml(activeInlineCtx, true)
+                  : state.tab === 'folders' ? renderFoldersTab()
+                  : state.tab === 'scan' ? renderScanTab()
+                  : state.tab === 'history' ? renderHistoryTab()
+                  : renderRepairTab()}
+              </div>
             </div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;padding:10px 18px;border-top:1px solid rgba(245,239,230,0.1);background:rgba(14,14,19,0.96);font-size:12px;color:#b8b2a8">
-          <span><b style="color:#f5efe6">A / Enter</b> ${t('Selecionar')}</span>
-          <span><b style="color:#f5efe6">B / Esc</b> ${t('Voltar')}</span>
-          <span><b style="color:#f5efe6">LB / RB</b> ${t('Trocar aba')}</span>
-          ${state.tab === 'scan' ? '<span><b style="color:#f5efe6">X</b> ' + t('Procurar / Importar') + '</span><span><b style="color:#f5efe6">Y</b> ' + t('Marcar novos') + '</span>' : ''}
-          ${state.tab === 'folders' ? '<span><b style="color:#f5efe6">X</b> ' + t('Adicionar pasta') + '</span>' : ''}
+        <div class="fk-loc-foot">
+          <span><b>A / Enter</b> ${t('Selecionar')}</span>
+          <span><b>B / Esc</b> ${state.addMenuOpen ? t('Fechar menu') : t('Voltar')}</span>
+          <span><b>LB / RB</b> ${t('Trocar seção')}</span>
+          ${state.tab === 'scan'
+            ? '<span><b>X</b> ' + t('Procurar / Importar') + '</span><span><b>Y</b> ' + t('Marcar novos') + '</span>'
+            : '<span><b>Y</b> ' + t('Adicionar') + '</span>'}
+          ${state.tab === 'folders' ? '<span><b>X</b> ' + t('Adicionar pasta') + '</span>' : ''}
         </div>
       </div>
     `;
@@ -701,8 +739,14 @@ window.FORK_LOCAL_LIB = (() => {
     }
 
     modalEl.querySelectorAll('[data-ltab]').forEach(b => {
-      b.addEventListener('click', () => { state.tab = b.dataset.ltab; draw(); });
+      b.addEventListener('click', () => { state.addMenuOpen = false; state.tab = b.dataset.ltab; draw(); });
     });
+    if (state.addMenuOpen) {
+      const scr = modalEl.querySelector('.fk-loc-screen');
+      if (scr) scr.addEventListener('click', e => {
+        if (!e.target.closest('.fk-loc-add-wrap')) { state.addMenuOpen = false; draw(); }
+      });
+    }
 
     const tagChk = modalEl.querySelector('#locTagDrive');
     if (tagChk) {
@@ -773,12 +817,22 @@ window.FORK_LOCAL_LIB = (() => {
         const f = api();
         if (!f) return;
         if (a === 'close') return closeModal();
+        if (a === 'toggleAddMenu') {
+          state.addMenuOpen = !state.addMenuOpen;
+          draw();
+          if (state.addMenuOpen && modalEl) {
+            const firstOpt = modalEl.querySelector('.fk-loc-add-opt');
+            if (firstOpt) { modalEl.querySelectorAll('.fk-pad-focus').forEach(x => x.classList.remove('fk-pad-focus')); firstOpt.classList.add('fk-pad-focus'); }
+          }
+          return;
+        }
         // IPC com falha não prende em "ocupado"
         try {
         if (a === 'toggleOnlyNew') {
           state.onlyNew = !state.onlyNew;
           draw();
         } else if (a === 'addManualExe') {
+          state.addMenuOpen = false;
           if (!f.localPickAndAddExe) return;
           state.busy = true;
           draw();
@@ -797,6 +851,7 @@ window.FORK_LOCAL_LIB = (() => {
           }
           draw();
         } else if (a === 'scanFolderManual') {
+          state.addMenuOpen = false;
           if (!f.localPickFolderToScan) return;
           state.busy = true;
           state.statusMsg = t('Procurando executáveis na pasta selecionada…');
@@ -950,15 +1005,91 @@ window.FORK_LOCAL_LIB = (() => {
     if (modalEl) draw();
   }
 
+  function setFocusEl(el) {
+    if (!modalEl || !el) return;
+    modalEl.querySelectorAll('.fk-pad-focus').forEach(x => x.classList.remove('fk-pad-focus'));
+    el.classList.add('fk-pad-focus');
+    try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* ignore */ }
+  }
+
+  function firstBodyTarget() {
+    const body = modalEl && modalEl.querySelector('.fk-loc-body');
+    if (!body) return null;
+    return body.querySelector('button:not([disabled]), input:not([disabled]), select:not([disabled]), .fk-loc-card, [tabindex="0"]');
+  }
+
   function handleModalAction(act) {
     if (!modalEl) return false;
+    // 1) Menu "+ Adicionar" aberto: prende o foco nas 2 opções (.exe / Escanear pasta)
+    if (state.addMenuOpen) {
+      const opts = [...modalEl.querySelectorAll('.fk-loc-add-opt:not([disabled])')];
+      const cur = modalEl.querySelector('.fk-loc-add-opt.fk-pad-focus');
+      const idx = Math.max(0, opts.indexOf(cur));
+      if (act === 'up' || act === 'down') {
+        if (opts.length) setFocusEl(opts[(idx + (act === 'down' ? 1 : opts.length - 1)) % opts.length]);
+        return true;
+      }
+      if (act === 'ok') {
+        if (opts[idx]) opts[idx].click();
+        return true;
+      }
+      if (act === 'back' || act === 'left' || act === 'right') {
+        state.addMenuOpen = false;
+        draw();
+        const trig = modalEl.querySelector('[data-loc="toggleAddMenu"]');
+        if (trig) setFocusEl(trig);
+        return true;
+      }
+      return true;
+    }
+
+    // 2) LB / RB troca seção de qualquer lugar e mantém foco na lateral
     if (act === 'lb' || act === 'rb') {
       const i = MODAL_TABS.indexOf(state.tab);
       const next = MODAL_TABS[(i + (act === 'rb' ? 1 : MODAL_TABS.length - 1)) % MODAL_TABS.length];
       state.tab = next;
       draw();
+      const nav = modalEl.querySelector(`[data-ltab="${state.tab}"]`);
+      if (nav) setFocusEl(nav);
       return true;
     }
+
+    // 3) Navegação estilo Configurações de Console: barra lateral <-> conteúdo
+    const cur = modalEl.querySelector('.fk-pad-focus');
+    const inSide = !!(cur && cur.closest('.fk-loc-side'));
+    if (inSide) {
+      if (act === 'up' || act === 'down') {
+        const i = MODAL_TABS.indexOf(state.tab);
+        const next = MODAL_TABS[(i + (act === 'down' ? 1 : MODAL_TABS.length - 1)) % MODAL_TABS.length];
+        state.tab = next;
+        draw();
+        const nav = modalEl.querySelector(`[data-ltab="${state.tab}"]`);
+        if (nav) setFocusEl(nav);
+        return true;
+      }
+      if (act === 'right' || act === 'ok') {
+        const target = firstBodyTarget();
+        if (target) { setFocusEl(target); return true; }
+        return true;
+      }
+      if (act === 'left') return true;
+    } else if (cur && cur.closest('.fk-loc-body') && act === 'left') {
+      // Se não houver nenhum controle clicável à esquerda na mesma linha do conteúdo, volta para a barra lateral
+      const r0 = cur.getBoundingClientRect();
+      const body = modalEl.querySelector('.fk-loc-body');
+      const items = [...body.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), .fk-loc-card')];
+      const hasLeft = items.some(el => {
+        if (el === cur) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.right <= r0.left + 8 && Math.abs((r.top + r.bottom) / 2 - (r0.top + r0.bottom) / 2) < Math.max(r0.height, r.height) * 0.85;
+      });
+      if (!hasLeft) {
+        const nav = modalEl.querySelector(`[data-ltab="${state.tab}"]`);
+        if (nav) { setFocusEl(nav); return true; }
+      }
+    }
+
+    // 4) Atalhos diretos X e Y
     if (act === 'x') {
       if (state.tab === 'scan') {
         const imp = modalEl.querySelector('[data-loc="importSel"]:not([disabled])');
@@ -974,9 +1105,17 @@ window.FORK_LOCAL_LIB = (() => {
       }
       return false;
     }
-    if (act === 'y' && state.tab === 'scan') {
-      const selAll = modalEl.querySelector('[data-loc="selAllNew"]:not([disabled])');
-      if (selAll) { selAll.click(); return true; }
+    if (act === 'y') {
+      if (state.tab === 'scan') {
+        const selAll = modalEl.querySelector('[data-loc="selAllNew"]:not([disabled])');
+        if (selAll) { selAll.click(); return true; }
+      } else if (!state.busy) {
+        state.addMenuOpen = true;
+        draw();
+        const firstOpt = modalEl.querySelector('.fk-loc-add-opt');
+        if (firstOpt) setFocusEl(firstOpt);
+        return true;
+      }
     }
     return false;
   }
@@ -984,6 +1123,7 @@ window.FORK_LOCAL_LIB = (() => {
   function openModal(initialTab = 'library', { autoScan = false } = {}) {
     if (modalEl) closeModal();
     state.tab = initialTab || 'library';
+    state.addMenuOpen = false;
     state.statusMsg = '';
     if (window.FORK_MODAL && window.FORK_MODAL.open) {
       modalEl = window.FORK_MODAL.open({

@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.35.1] - 2026-12-09
+
+## Orbitals Game v1.35.1
+
+### Melhorias e ajustes desta versão
+- **Perfil ao iniciar (entrar direto ou perguntar toda vez):** nova opção **Perfil ao iniciar** nas Configurações do Modo Console (*Conta e nuvem*) e do Modo Desktop (*Perfis e conta*), permitindo escolher um perfil para entrar direto ao abrir o Orbitals ou manter a pergunta *Quem vai jogar?* toda vez.
+- **Troca Console ↔ Desktop sem perguntar perfil novamente:** sair do Modo Console para o Desktop (ou vice-versa) mantém o perfil ativo sem reabrir *Quem vai jogar?* (mesmo quando o Explorer inicia no PC) e mantém a barra lateral do Desktop sincronizada com a conta atual.
+- **Destaques do Início no Desktop em grade de 5 cards:** os 5 jogos ranqueados por atividade, favoritos e horas jogadas agora aparecem lado a lado na seção **Em destaque**, no mesmo formato limpo de cards da biblioteca.
+- **Museu 3D muito mais leve e com melhor aproveitamento da estante:** pool de 3 SpotLights no Windows, culling de prateleiras/caixas/lacres distantes, geometria mais leve (`segments` 2/1), sombras só na prateleira ativa e escala nativa `1.0×` (~7–12 ms/frame). Consoles menores dividem até **2 compartimentos por prateleira** com divisória de madeira, e consoles gigantes se dividem automaticamente pela largura física real com navegação contínua entre fileiras.
+- **Tela de Jogos Locais com barra lateral estilo Configurações de Console:** cabeçalho enxuto com botão único **`+ Adicionar`** (dropdown com **Adicionar executável (.exe)** e **Escanear pasta…**, atalho **`Y`** no controle e foco preso no menu) e navegação lateral estilo PS5 (*Jogos* + *Configurações*) com `↑`/`↓`, `←`/`→` e `LB`/`RB`.
+
 ## [1.35.0] - 2026-12-09
 
 ## Orbitals Game v1.35.0

@@ -74,6 +74,8 @@
     setMe(P().profileModel(data, fakeCtx, P().indexEntries(fakeCtx)));
   }
 
+  let profilesHooked = false;
+  let desktopAutoChecked = false;
   function ready(render) {
     rerender = render;
     if (readyP) return readyP;
@@ -81,7 +83,22 @@
     if (!window.FORK_CONSOLE_PROFILE) deps.push(add('script', { src: 'fork/theme/console-profile.js' }));
     if (!window.FORK_ACCOUNTS) deps.push(add('script', { src: 'fork/accounts/accounts-ui.js' }));
     readyP = Promise.all([add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-profile.css' }), ...deps])
-      .then(() => refreshTop().catch(e => console.warn('[fork:desktop-profile] topo:', e.message)))
+      .then(async () => {
+        if (!desktopAutoChecked && !window.FORK_ACCOUNT_CHOSEN && window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.ensureAutoLogin) {
+          desktopAutoChecked = true;
+          await window.FORK_ACCOUNTS.ensureAutoLogin().catch(() => {});
+        }
+        if (!profilesHooked) {
+          const f = fork();
+          if (f && f.onProfilesChanged) {
+            profilesHooked = true;
+            f.onProfilesChanged(() => {
+              refreshTop().then(() => { paintTop(); if (st) reload(); }).catch(() => {});
+            });
+          }
+        }
+        await refreshTop().catch(e => console.warn('[fork:desktop-profile] topo:', e.message));
+      })
       .then(() => { if (rerender) rerender(); return api; })
       .catch(e => { readyP = null; console.warn('[fork:desktop-profile] load failed:', e.message); throw e; });
     return readyP;
@@ -316,6 +333,6 @@
     st = null;
   }
 
-  const api = { ready, topHtml, mount, unmount, refreshTop, me: () => me };
+  const api = { ready, topHtml, paintTop, mount, unmount, refreshTop, me: () => me };
   window.FORK_DESKTOP_PROFILE = api;
 })();

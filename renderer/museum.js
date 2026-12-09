@@ -8,7 +8,7 @@ window.Museum = (() => {
   const T = () => window.BS3D && window.BS3D.THREE;
   const DEG = Math.PI / 180;
   let renderer, scene, camera, canvas, env, wall, raf = 0, active = false, failed = false, paused = false, fillL = null; const pauseWhy = new Set();
-  let rows = [], rowI = 0, colI = 0, hooks = {}, tex = new Map(), camP = { x: 0, y: 0, z: 8 }, lastT = 0, seen = new Set();
+  let rows = [], numLines = 1, rowI = 0, colI = 0, hooks = {}, tex = new Map(), camP = { x: 0, y: 0, z: 8 }, lastT = 0, seen = new Set();
   let spot = null, spotAt = null, spotK = 0, wide = false; // wide: stepped back to see the whole wall (B from a row)
   // Lighting scenes (Room menu / Settings → Museum, or L in the museum). Ids are the old moods' ids, so a saved choice
   // carries over: gallery = Classic (the original look, unchanged), night = Evening (was After hours), neon = Neon night.
@@ -111,7 +111,7 @@ window.Museum = (() => {
     if (!re) return; const now = performance.now(); if (now - lostAt > 60000) lostN = 0; lostAt = now; if (++lostN > 2) return;
     setTimeout(() => { if (active || lastOpen !== re || failed) return; try { open(Object.assign(re.data, { walkIn: false }), Object.assign({}, re.h, { onShown: null })); } catch (e) { console.warn('museum rebuild', e); } }, 500);
   }
-  function resize() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); /* a minimised window reports 0 × 0 */ renderer.setPixelRatio(Math.max(.5, Math.min(devicePixelRatio || 1, perf().pr * (window.BS_AUTOZOOM || 1)) * dynScale)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  function resize() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); /* a minimised window reports 0 × 0 */ const prCap = Math.min(1, perf().pr); /* [FORK] sem supersampling 1.25x no Museu */ renderer.setPixelRatio(Math.max(.5, Math.min(devicePixelRatio || 1, prCap * (window.BS_AUTOZOOM || 1)) * dynScale)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   // Images decode off the main thread (ImageBitmap) and at most three load at once, so a wall of spines doesn't stutter the frame
   const loadQ = []; let loading = 0;
   // pictures are handed to the graphics card a few per frame (see uploadSome) instead of all on the frame they first show
@@ -688,17 +688,65 @@ window.Museum = (() => {
     tex.forEach(t => { t.userData.refs = 0; }); // the old wall's cases are gone: nothing holds these any more (kept only for a quick reuse)
     const gap = .012, plankT = .055;
     const PLQ = 1.75; /* room for the name plate beside the console */
+    // [FORK] Limite baseado na largura física real da fileira + até 2 consoles por prateleira física
+    const MAX_LINE_W = 10.8;
+    const PAIR_GAP = .85;
     // a case's height: 1 for the usual 190 mm cases; smaller ones (3DS) say so in their style (h) and stand on the same shelf
-    const dims = r => { const st = r.style, w = H * (st.h || 1) * st.ratio, d = Math.max(.045, w * st.depth), consoleW = Math.max(1.3, w * 1.7); return { w, d, consoleW, totalW: r.games.length * (d + gap) + (r.games.length >= 3 ? .16 : 0) + consoleW + .5 + PLQ }; };
-    let maxW = Math.max(4, ...data.map(r => dims(r).totalW)); const fullW = maxW;
+    const dims = r => { const st = r.style, ch = H * (st.h || 1), w = ch * st.ratio, d = Math.max(.045, w * st.depth), consoleW = Math.max(1.3, w * 1.7); return { w, d, consoleW, totalW: r.games.length * (d + gap) + (r.games.length >= 3 ? .16 : 0) + consoleW + .5 + PLQ }; };
+    // 1) Divide consoles que excedem a largura real MAX_LINE_W em fileiras consecutivas balanceadas
+    const segments = [];
+    data.forEach(r => {
+      const n = (r.games || []).length;
+      const dm = dims(r);
+      if (dm.totalW <= MAX_LINE_W || n <= 1) {
+        segments.push({ ...r, partOf: r.id, partIdx: 0, partCount: 1 });
+        return;
+      }
+      const overhead = dm.consoleW + .5 + PLQ + .16;
+      const maxPerLine = Math.max(12, Math.floor((MAX_LINE_W - overhead) / (dm.d + gap)));
+      const parts = Math.ceil(n / maxPerLine);
+      const per = Math.ceil(n / parts);
+      for (let p = 0; p < parts; p++) {
+        const slice = r.games.slice(p * per, (p + 1) * per);
+        if (!slice.length) continue;
+        segments.push({
+          ...r,
+          name: `${r.name} (${p + 1}/${parts})`,
+          games: slice,
+          partOf: r.id,
+          partIdx: p,
+          partCount: parts
+        });
+      }
+    });
+    // 2) Emparelha até 2 consoles menores na mesma prateleira física (lineIdx)
+    const laid = [];
+    let lineIdx = 0;
+    for (let i = 0; i < segments.length; ) {
+      const a = segments[i], da = dims(a);
+      const b = segments[i + 1], db = b ? dims(b) : null;
+      const canPair = b && a.partCount === 1 && b.partCount === 1 && (da.totalW + PAIR_GAP + db.totalW <= MAX_LINE_W);
+      if (canPair) {
+        const idxA = laid.length, idxB = idxA + 1;
+        laid.push({ ...a, lineIdx, slot: 0, x0: 0, x1: da.totalW, paired: true, pairWith: idxB });
+        laid.push({ ...b, lineIdx, slot: 1, x0: da.totalW + PAIR_GAP, x1: da.totalW + PAIR_GAP + db.totalW, paired: true, pairWith: idxA });
+        i += 2;
+      } else {
+        laid.push({ ...a, lineIdx, slot: 0, x0: 0, x1: da.totalW, paired: false, pairWith: -1 });
+        i += 1;
+      }
+      lineIdx++;
+    }
+    numLines = Math.max(1, lineIdx);
+    let maxW = Math.max(4, ...laid.map(r => r.x1)); const fullW = maxW;
     const woodMat = new THREE.MeshStandardMaterial({ map: wood(), roughness: .55 });
-    data.forEach((r, ri) => {
+    laid.forEach((r, ri) => {
       const st = r.style, ch = H * (st.h || 1), w = ch * st.ratio, d = Math.max(.045, w * st.depth), cy = -(H - ch) / 2;
-      const y = -ri * ROW;
+      const y = -r.lineIdx * ROW;
       const row = { ...r, y, boxes: [], w, d, ch };
       const { consoleW, totalW } = dims(r); row.consoleW = consoleW;
       const group = new THREE.Group(); group.position.y = y; wall.add(group); row.group = group;
-      const span = Math.max(totalW, 4), lx = totalW / 2;
+      const span = Math.max(totalW, 4), lx = r.x0 + totalW / 2;
       // warm picture light over the row (off until the opening turns it on); shadows only while this row is the one in view
       const ly = ROW - H / 2 - plankT - .07, lz = -DEPTH / 2 + .3; // just under the shelf above, near the back wall
       // the light itself sits a little forward of the shade; a 58° cone keeps the shadow camera's field narrow enough for a clean map
@@ -709,15 +757,14 @@ window.Museum = (() => {
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .62, 16, 1, false, 0, Math.PI), brass); tube.rotation.set(0, 0, Math.PI / 2); tube.rotation.x = -Math.PI / 2 * .35; tube.position.set(lx, ly, lz); fix.add(tube); // half-shade, open toward the shelf
       [-.22, .22].forEach(ax => { const arm = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, .3), brass); arm.position.set(lx + ax, ly + .01, lz - .15); fix.add(arm); const cap = new THREE.Mesh(new THREE.CylinderGeometry(.032, .032, .012, 16), brass); cap.rotation.z = Math.PI / 2; cap.position.set(lx + ax * 1.45, ly, lz); fix.add(cap); });
       const bulb = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, .5, 10), new THREE.MeshStandardMaterial({ color: 0x332a1a, emissive: 0xffd9a0, emissiveIntensity: 0 })); bulb.rotation.z = Math.PI / 2; bulb.position.set(lx, ly - .012, lz + .012); fix.add(bulb); row.bulb = bulb;
-      // Clean gallery lighting, with no extra real lights (they're what made it slow): a slim warm LED line under the
-      // shelf above, running the full width; a soft glow it throws on the back panel; and the cases on the row lifted
-      // evenly from end to end (see evenFill). The one picture light above still follows what you're looking at, with
-      // shadows. On the walk-in each row's line draws itself across, left to right.
-      { const stripG = new THREE.BoxGeometry(1, .008, .02); stripG.translate(.5, 0, 0);
-        const stripM = new THREE.MeshBasicMaterial({ color: 0xffe2b8, toneMapped: false, transparent: true }); // (see-through from the start: a scene fades it, and changing that later would rebuild its shader)
+      // Clean gallery lighting, with no extra real lights (they're what made it slow): drawn once per physical shelf line (slot 0)
+      if (r.slot === 0) {
+        const stripG = new THREE.BoxGeometry(1, .008, .02); stripG.translate(.5, 0, 0);
+        const stripM = new THREE.MeshBasicMaterial({ color: 0xffe2b8, toneMapped: false, transparent: true });
         const strip = new THREE.Mesh(stripG, stripM); strip.position.set(-.3, ROW - H / 2 - plankT - .006, (DEPTH + .1) / 2 - .05); strip.scale.x = .0001; group.add(strip); row.strip = strip; row.stripW = fullW + .6;
         const washM = new THREE.MeshBasicMaterial({ map: washTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0xffd9a8 });
-        const wash = new THREE.Mesh(new THREE.PlaneGeometry(fullW + .5, ROW - plankT), washM); wash.position.set(fullW / 2, ROW / 2 - H / 2 - plankT / 2 - .01, -DEPTH / 2 + .03); group.add(wash); row.wash = wash; }
+        const wash = new THREE.Mesh(new THREE.PlaneGeometry(fullW + .5, ROW - plankT), washM); wash.position.set(fullW / 2, ROW / 2 - H / 2 - plankT / 2 - .01, -DEPTH / 2 + .03); group.add(wash); row.wash = wash;
+      }
       // a soft beam under the lamp (gallery moods): a faint shaft of light falling onto the cases
       const beam = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(span, 5.2), ROW * .92), new THREE.MeshBasicMaterial({ map: beamTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0xffe2b8 })); beam.position.set(lx, ly - ROW * .46, lz + .42); beam.rotation.x = -.12; group.add(beam); row.beam = beam;
       // dust in the lamp cone
@@ -725,31 +772,36 @@ window.Museum = (() => {
       for (let i = 0; i < n; i++) { pos[i * 3] = lx + (Math.random() - .5) * Math.min(span, 5); pos[i * 3 + 1] = -H / 2 + Math.random() * H * 1.2; pos[i * 3 + 2] = -.2 + Math.random() * 1.4; seed[i] = Math.random() * 100; }
       const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       const dp = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xffe6c0, size: .012, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); group.add(dp); dust.push({ pts: dp, seed, row });
-      // plank
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(fullW + .66, plankT, DEPTH + .1), woodMat); plank.receiveShadow = true; plank.castShadow = true;
-      plank.position.set(fullW / 2, -H / 2 - plankT / 2, 0); group.add(plank);
-      // Neon lighting: an LED strip glowing in the console's colour along the shelf's front edge (hidden in the other moods)
-      // two glowing strips (the shelf's front edge, and under the shelf above) and two soft panel lights that wash the
-      // whole row in the console's colour, from below and from above
-      const ledM = new THREE.MeshBasicMaterial({ color: new THREE.Color(st.glow || '#9d8cff'), transparent: true, opacity: 0 }); // faded in and out with Neon night
-      const led = new THREE.Group(); group.add(led); row.led = led; led.visible = light.hue > .01;
-      const ledB = new THREE.Mesh(new THREE.BoxGeometry(fullW + .6, plankT * .3, .012), ledM); ledB.position.set(fullW / 2, -H / 2 - plankT / 2, (DEPTH + .1) / 2 + .004); led.add(ledB);
-      const ledT = new THREE.Mesh(new THREE.BoxGeometry(fullW + .6, .014, .014), ledM); ledT.position.set(fullW / 2, ROW - H / 2 - plankT - .012, (DEPTH + .1) / 2 - .02); led.add(ledT);
+      // plank (once per physical shelf line) + vertical wooden divider between paired consoles
+      if (r.slot === 0) {
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(fullW + .66, plankT, DEPTH + .1), woodMat); plank.receiveShadow = true; plank.castShadow = true;
+        plank.position.set(fullW / 2, -H / 2 - plankT / 2, 0); group.add(plank);
+        const ledM = new THREE.MeshBasicMaterial({ color: new THREE.Color(st.glow || '#9d8cff'), transparent: true, opacity: 0 });
+        const led = new THREE.Group(); group.add(led); row.led = led; led.visible = light.hue > .01;
+        const ledB = new THREE.Mesh(new THREE.BoxGeometry(fullW + .6, plankT * .3, .012), ledM); ledB.position.set(fullW / 2, -H / 2 - plankT / 2, (DEPTH + .1) / 2 + .004); led.add(ledB);
+        const ledT = new THREE.Mesh(new THREE.BoxGeometry(fullW + .6, .014, .014), ledM); ledT.position.set(fullW / 2, ROW - H / 2 - plankT - .012, (DEPTH + .1) / 2 - .02); led.add(ledT);
+      } else {
+        const div = new THREE.Mesh(new THREE.BoxGeometry(.07, ROW - plankT, DEPTH + .04), woodMat);
+        div.position.set(r.x0 - PAIR_GAP / 2, ROW / 2 - H / 2 - plankT / 2, 0);
+        div.castShadow = true; div.receiveShadow = true;
+        group.add(div);
+      }
 
       // cases, spine out (+z), front cover on +x. Spine textures are built later, a few per frame, so entering is quick.
-      let x = d / 2; const tabs = []; row.pitch = d + gap; let before = 0;
+      let x = r.x0 + d / 2; const tabs = []; row.pitch = d + gap; let before = 0;
       // new games still in the mail: their places stay closed up (the cases after them sit one place left for each) until
       // the delivery is opened and they fly in
       const mailRow = r.games.some(g => mailSet.has(String(g.id)));
       row.fillU = { value: 0 }; const plain = fillify(new THREE.MeshStandardMaterial({ color: st.caseColor, roughness: .42 }), row.fillU);
       // rounded like the real case: each console's corner radius (as on the shelf), as far as the case's thickness allows
-      const cr = Math.min(w * (st.rc || .04), d * .42), geo = caseGroups(new RB(d, ch, w, 4, cr));
+      // [FORK] segments 2 (caixas) e 1 (lacre) reduzem ~65% dos triângulos mantendo bordas arredondadas
+      const cr = Math.min(w * (st.rc || .04), d * .42), geo = caseGroups(new RB(d, ch, w, 2, cr));
       // the shrink-wrap on games you haven't opened yet: a clear, glossy skin a hair bigger than the case
-      const sleeveGeo = new RB(d + .006, ch + .006, w + .006, 4, cr + .003); row.sleeveGeo = sleeveGeo;
+      const sleeveGeo = new RB(d + .006, ch + .006, w + .006, 1, cr + .003); row.sleeveGeo = sleeveGeo;
       r.games.forEach((g, i) => {
         const front = fillify(new THREE.MeshStandardMaterial({ color: st.caseColor, roughness: .42, metalness: 0 }), row.fillU); /* less glare across the cover art */
         const spine = fillify(new THREE.MeshStandardMaterial({ color: st.caseColor, roughness: .36, metalness: .05 }), row.fillU);
-        const mesh = new THREE.Mesh(geo, [front, plain, plain, spine]); /* cover, back, the other plain sides, spine */ mesh.castShadow = true; mesh.receiveShadow = true;
+        const mesh = new THREE.Mesh(geo, [front, plain, plain, spine]); /* cover, back, the other plain sides, spine */ mesh.castShadow = false; mesh.receiveShadow = true; /* [FORK] castShadow só na prateleira ativa (setShadowRow) */
         const mailed = mailSet.has(String(g.id));
         mesh.position.set(x - before * (d + gap), cy, mesh0z(w)); mesh.userData = { g, i, ri, st, home: mesh.position.clone(), front, spine, frontLoaded: false, spineOn: false, isNew: false, slide: 0, p: 0 };
         if (!unwrapped.has(String(g.id))) { const sl = new THREE.Mesh(sleeveGeo, sleeveMat()); sl.renderOrder = 3; sl.userData.sleeveGeo = sleeveGeo; mesh.add(sl); mesh.userData.sleeve = sl; }
@@ -791,19 +843,19 @@ window.Museum = (() => {
     // light count never changes later, which would recompile every material and stutter)
     spot = new THREE.SpotLight(light.spot, 0, 5, 17 * DEG, .45, 1.2); spot.castShadow = false; wall.add(spot, spot.target); spotAt = null; spotK = 0;
     applyLight();
-    wallW = maxW; wallH = rows.length * ROW;
-    const bottom = -(rows.length - 1) * ROW - H / 2 - plankT;
+    wallW = maxW; wallH = numLines * ROW;
+    const bottom = -(numLines - 1) * ROW - H / 2 - plankT;
     // back wall, uprights, baseboard, floor
     const bw = new THREE.Mesh(new THREE.PlaneGeometry(maxW + 60, wallH + 8), new THREE.MeshStandardMaterial({ color: 0x171a24, roughness: .95 })); bw.receiveShadow = true; { const t0 = bw.geometry.attributes.uv; for (let i = 0; i < t0.count; i++) t0.setXY(i, t0.getX(i) * (maxW + 60) / 4, t0.getY(i) * (wallH + 8) / 4); } // world-scaled UVs so wall patterns keep their size
-    bw.position.set(maxW / 2, -(rows.length - 1) * ROW / 2, -DEPTH / 2 - .01); wall.add(bw);
+    bw.position.set(maxW / 2, -(numLines - 1) * ROW / 2, -DEPTH / 2 - .01); wall.add(bw);
     const topBoard = new THREE.Mesh(new THREE.BoxGeometry(maxW + .8 + .14, plankT, DEPTH + .1), woodMat); topBoard.position.set(maxW / 2, ROW - H / 2 + plankT / 2 - .001, 0); topBoard.castShadow = true; wall.add(topBoard);
-    [-.4, maxW + .4].forEach(ux => { const up = new THREE.Mesh(new THREE.BoxGeometry(.14, wallH + .4, DEPTH + .1), woodMat); up.castShadow = true; up.position.set(ux, -(rows.length - 1) * ROW / 2 - .1, 0); wall.add(up); });
+    [-.4, maxW + .4].forEach(ux => { const up = new THREE.Mesh(new THREE.BoxGeometry(.14, wallH + .4, DEPTH + .1), woodMat); up.castShadow = true; up.position.set(ux, -(numLines - 1) * ROW / 2 - .1, 0); wall.add(up); });
     const base = new THREE.Mesh(new THREE.BoxGeometry(maxW + 60, .16, .06), woodMat); base.position.set(maxW / 2, bottom - .32, -DEPTH / 2 + .03); wall.add(base);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(maxW + 60, 40), new THREE.MeshStandardMaterial({ map: floorTex(), roughness: .32, metalness: .25, envMapIntensity: .8 })); floor.rotation.x = -Math.PI / 2; floor.position.set(maxW / 2, bottom - .4, 19.6 - DEPTH / 2); floor.receiveShadow = true; wall.add(floor);
     // the room's swappable parts, and the posters: covers of your favourite / most played games
     const artOf = g => typeof g.front === 'string' ? g.front : (g._g && g._g.art && g._g.art.front && typeof g.front === 'function' ? g.front() : null); // real box art only
     const pool = rows.flatMap(rw => rw.games).filter(g => typeof artOf(g) === 'string').sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.plays || 0) - (a.plays || 0));
-    roomObj = { bw, floor, woodMat, bottom, maxW, midY: -(rows.length - 1) * ROW / 2, posterUrls: pool.slice(0, 4).map(artOf), extras: null }; applyRoomSurfaces();
+    roomObj = { bw, floor, woodMat, bottom, maxW, midY: -(numLines - 1) * ROW / 2, posterUrls: pool.slice(0, 4).map(artOf), extras: null }; applyRoomSurfaces();
     // the card under a pulled-out case
     // the label: printed face (unlit, so it always reads cleanly) on a thick lit backing board with a brass edge, so it has real depth
     card = new THREE.Group(); card.visible = false; card.userData.fade = 0; wall.add(card);
@@ -890,15 +942,31 @@ window.Museum = (() => {
   const rowView = () => { const r = rows[rowI], sel = r.boxes[colI] || null, ri = sel ? null : rackItem(); const cx = sel ? sel.userData.home.x : ri ? ri.mesh.userData.home.x + .2 : r.consoleX; if (fan && fan.it.ri === rowI && !(libHeld && libHeld.temp)) { const h0 = fan.it.mesh.userData.home; return { x: h0.x, y: r.y + .2, z: h0.z + 1.55 + 2.85 }; } if (libHeld && libHeld.ri === rowI) { const h0 = libHeld.mesh.userData.home; return { x: h0.x + hPan.x, y: r.y + .22 + hPan.y, z: h0.z + 1.7 + 2.05 / handZoom }; } if (heldCase) { const k = peek && peek.box === heldCase ? ss(peek.k) : 0, wp = heldCase.getWorldPosition(sv('rowWp')); return { x: wp.x - r.w * .5 * k / handZoom + hPan.x, y: wp.y + hPan.y, z: wp.z + (2.35 + .3 * k) / handZoom }; } /* far enough back to see the whole case (and both halves once open) */ /* open: both halves in view */ return holding ? { x: cx, y: r.y + .42, z: 3.0 } : { x: cx - .2, y: r.y + .02, z: 3.7 }; };
   // the whole wall (bookcase and reading corner), snug; with the Room menu open, framed in the space left of the menu
   const wallL = () => -.55 - (tvSide() === 'left' ? tvDims().W + .95 : 0), wallR = () => Math.max(wallW, roomObj && roomObj.rackEnd || 0) + (tvSide() === 'right' ? tvDims().W + .95 : .55);
-  const overview = () => { const l = wallL(), r = wallR(), lo = tvOn && room.tvStand !== 'wall' ? .55 : 0; return { x: (l + r) / 2, y: -(rows.length - 1) * ROW / 2 + .15 - lo, z: fitZ(r - l + .6, wallH + 1.1 + lo * 2) + .25 }; }; // with the TV: a little more floor in view
+  const overview = () => { const l = wallL(), r = wallR(), lo = tvOn && room.tvStand !== 'wall' ? .55 : 0; return { x: (l + r) / 2, y: -(numLines - 1) * ROW / 2 + .15 - lo, z: fitZ(r - l + .6, wallH + 1.1 + lo * 2) + .25 }; }; // with the TV: a little more floor in view
   let roomView = false, snapCam = false;
   // the wide view: the stick moves a soft gold frame between the shelves and the racks; A zooms in on the one it's on
   let wideSel = 0, wideFrame = null; // 0..rows-1: a shelf; rows + u: rack unit u
   const wideCount = () => rows.length + (rack && rack.units ? rack.units.length : 0) + (tv ? 1 : 0);
   const isTvSel = i => !!tv && i === wideCount() - 1;
+  // [FORK] Encontra o segmento na linha física targetLine preservando o slot (esq/dir) quando possível
+  function rowAtLine(targetLine, wantSlot) {
+    const L = Math.max(0, Math.min(numLines - 1, targetLine));
+    let fallback = -1;
+    for (let j = 0; j < rows.length; j++) {
+      if (rows[j].lineIdx !== L) continue;
+      if (rows[j].slot === wantSlot) return j;
+      if (fallback < 0) fallback = j;
+    }
+    return fallback >= 0 ? fallback : Math.max(0, Math.min(rows.length - 1, rowI));
+  }
   function wideBox(i) {
     const plankT = .055; if (isTvSel(i)) return tvBox();
-    if (i < rows.length) { const r = rows[i]; return { x0: -.47, x1: (roomObj ? roomObj.maxW : wallW) + .47, y0: r.y - H / 2 - plankT - .03, y1: r.y + ROW - H / 2 - plankT + .02, label: r.name, sub: `${r.games.length} game${r.games.length === 1 ? '' : 's'}` }; }
+    if (i < rows.length) {
+      const r = rows[i];
+      const bx0 = r.paired ? (r.slot === 0 ? -.47 : r.x0 - .32) : -.47;
+      const bx1 = r.paired ? (r.slot === 0 ? r.x1 + .32 : (roomObj ? roomObj.maxW : wallW) + .47) : (roomObj ? roomObj.maxW : wallW) + .47;
+      return { x0: bx0, x1: bx1, y0: r.y - H / 2 - plankT - .03, y1: r.y + ROW - H / 2 - plankT + .02, label: r.name, sub: `${r.games.length} game${r.games.length === 1 ? '' : 's'}` };
+    }
     const u = rack && rack.units[i - rows.length]; if (!u) { const r = rows[Math.max(0, Math.min(rows.length - 1, rowI))] || { y: 0 }; return { x0: -.47, x1: (roomObj ? roomObj.maxW : wallW) + .47, y0: r.y - H / 2 - plankT - .03, y1: r.y + ROW - H / 2 - plankT + .02, label: r.name || '', sub: '' }; }
     const plankT2 = .055; let top = ROW - H / 2 + .1, bot = rows[rows.length - 1].y - H / 2 - .1;
     if (u.top != null && rows[u.top]) { const split = rows[u.top].y + ROW - H / 2 - plankT2 - .03; if (u.band) top = split - .02; else bot = split + .02; } // the movies have the lower half
@@ -919,7 +987,16 @@ window.Museum = (() => {
   function wideMove(dx, dy) {
     const n = wideCount(); if (!n) return; let i = wideSel;
     if (isTvSel(i)) { if (dx < 0) { const U = (rack && rack.units) || [], pr = U.map((x, j) => j).filter(j => !U[j].movie && !U[j].band).sort((p, q) => U[q].x0 - U[p].x0); i = pr.length ? rows.length + pr[0] : Math.min(rows.length - 1, Math.max(0, rowI)); wideSel = i; hooks.onSelect && hooks.onSelect(current()); } return; } // the TV: left goes back to the reading corner
-    if (i < rows.length) { if (dy) i = Math.max(0, Math.min(rows.length - 1, i + dy)); else if (dx > 0 && n > rows.length) i = rows.length; }
+    if (i < rows.length) {
+      const r = rows[i];
+      if (dy) i = rowAtLine(r.lineIdx + dy, r.slot || 0);
+      else if (dx > 0) {
+        if (r.slot === 0 && r.pairWith >= 0) i = r.pairWith;
+        else if (n > rows.length) i = rows.length;
+      } else if (dx < 0 && r.slot === 1 && r.pairWith >= 0) {
+        i = r.pairWith;
+      }
+    }
     else if (!rack || !rack.units) i = Math.min(rows.length - 1, Math.max(0, rowI)); // the rack went away (library emptied): back to the shelves
     else { const U = rack.units, u = U[i - rows.length], idx = j => rows.length + j;
       if (dy && u && u.band != null) { const want = u.band + dy, mid = (u.x0 + u.x1) / 2, j = U.findIndex(x => x.band === want && mid >= x.x0 - .01 && mid <= x.x1 + .01); if (want >= 0 && want <= 1 && j >= 0) i = idx(j); } // straight up / down: same column
@@ -942,7 +1019,7 @@ window.Museum = (() => {
   function roomOverview() {
     const l = wallL(), r = wallR(), w = r - l, fov = camera.fov * DEG, asp = innerWidth / innerHeight, side = Math.min(.45, (Math.min(420, innerWidth * .4) + 56) / innerWidth); // the menu's share of the screen
     const z = Math.max((wallH + 1.5) / 2 / Math.tan(fov / 2), (w + .8) / 2 / Math.tan(fov / 2) / (asp * (1 - side))) + .35;
-    const visW = 2 * z * Math.tan(fov / 2) * asp; return { x: (l + r) / 2 + visW * side / 2, y: -(rows.length - 1) * ROW / 2 + .15, z };
+    const visW = 2 * z * Math.tan(fov / 2) * asp; return { x: (l + r) / 2 + visW * side / 2, y: -(numLines - 1) * ROW / 2 + .15, z };
   }
 
   let warmed = false;
@@ -1018,7 +1095,7 @@ window.Museum = (() => {
       if (list.length) { try { buildDelivery(list); const u0 = list[0].userData; rowI = u0.ri; colI = rows[u0.ri].boxes.indexOf(list[0]); }
         catch (e) { console.warn('mail', e); if (delivery) dropDelivery(); delivery = null; rows.forEach(r => r.boxes.forEach(b => { const u = b.userData; if (u.finalX != null) { u.home.x = u.finalX; b.position.x = u.finalX; delete u.finalX; } if (u.mail) { u.mail = false; b.visible = true; delete u.mk; } })); } } }
     const ov = overview(); camP = { x: ov.x, y: ov.y - .3, z: ov.z + 1.6 }; tw.on = false; twKey = null; camV.x = camV.y = camV.z = 0;
-    intro = { on: true, t: 0, len: .9 + rows.length * .36 + .8 };
+    intro = { on: true, t: 0, len: .9 + numLines * .3 + .8 };
     // Room → "Lights come on as you walk in" off (or Reduce motion): straight to the overview with every lamp lit
     if (data.walkIn === false) { camP = { x: ov.x, y: ov.y, z: ov.z }; endIntro(); }
     // Shaders now, for exactly what the first frames will draw: the row in view's lamp already casting its shadow (a
@@ -1415,7 +1492,7 @@ window.Museum = (() => {
   function buildRack(list) {
     const THREE = T(); disposeRack(); if (!wall || !rows.length || !roomObj) return;
     const all0 = list || [], items = all0.filter(d => d.kind !== 'movie').slice(0, 600), mags = items.filter(d => d.kind !== 'guide'), guides = items.filter(d => d.kind === 'guide'), movies = all0.filter(d => d.kind === 'movie');
-    const printRows = movies.length ? Math.max(1, Math.ceil(rows.length / 2)) : rows.length; // with movies, magazines and guides keep to the top half
+    const printRows = movies.length ? Math.max(1, Math.ceil(numLines / 2)) : numLines; // with movies, magazines and guides keep to the top half
     const g = new THREE.Group(); wall.add(g);
     const x0 = roomObj.maxW + .4 + .07 + .35 + .07 + tvGap(); /* a hand's width from the bookcase (more with the TV in between) */
     // two racks side by side, Magazines then Strategy Guides; each grouped by series (in issue order), with a brass tab
@@ -1435,7 +1512,7 @@ window.Museum = (() => {
       const used = Math.ceil(list.length / per), width = per * (RACK_W + RACK_GAP) + RACK_GAP, rx0 = x, rx1 = x + width, cx = (rx0 + rx1) / 2;
       // built like the bookcase beside it: full-height side panels in the same wood, a top board with an engraved brass
       // name plate, a darker back panel, a slanted display ledge level with every shelf, and a picture lamp over the top
-      const midY = -(rows.length - 1) * ROW / 2, upH = wallH + .4, RD = DEPTH * .62, rz = -DEPTH / 2 + RD / 2;
+      const midY = -(numLines - 1) * ROW / 2, upH = wallH + .4, RD = DEPTH * .62, rz = -DEPTH / 2 + RD / 2;
       [rx0 - .07, rx1 + .07].forEach(px => { const p = new THREE.Mesh(new THREE.BoxGeometry(.14, upH, RD + .04), woodMat); p.position.set(px, midY - .1, rz); p.castShadow = true; p.receiveShadow = true; g.add(p); });
       const topY = ROW - H / 2 + plankT / 2 - .001;
       const top = new THREE.Mesh(new THREE.BoxGeometry(width + .28 + .06, plankT * 1.6, RD + .1), woodMat); top.position.set(cx, topY + .02, rz + .03); top.castShadow = true; g.add(top);
@@ -1459,9 +1536,9 @@ window.Museum = (() => {
         const card = new THREE.Mesh(new THREE.PlaneGeometry(RACK_W, RACK_W * 820 / 640), new THREE.MeshStandardMaterial({ map: ct, roughness: .8, emissive: 0xffffff, emissiveMap: ct, emissiveIntensity: .25 }));
         card.position.set(cx, rows[0].y - H / 2 + RACK_W * 820 / 640 / 2 + .02, -DEPTH / 2 + .16); card.rotation.x = -12 * DEG; g.add(card);
       }
-      for (let ri = used; ri < rows.length; ri++) { // empty ledges still there, so the unit reads as furniture
-        const row = rows[ri]; const ledge = new THREE.Mesh(new THREE.BoxGeometry(width, plankT, .34), woodMat); ledge.position.set(cx, row.y - H / 2 - plankT / 2, -DEPTH / 2 + .17); ledge.receiveShadow = true; g.add(ledge);
-        const lip = new THREE.Mesh(new THREE.BoxGeometry(width, .03, .015), lipM); lip.position.set(cx, row.y - H / 2 + .015, -DEPTH / 2 + .33); g.add(lip); }
+      for (let li = used; li < numLines; li++) { // empty ledges still there, so the unit reads as furniture
+        const ly = -li * ROW; const ledge = new THREE.Mesh(new THREE.BoxGeometry(width, plankT, .34), woodMat); ledge.position.set(cx, ly - H / 2 - plankT / 2, -DEPTH / 2 + .17); ledge.receiveShadow = true; g.add(ledge);
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(width, .03, .015), lipM); lip.position.set(cx, ly - H / 2 + .015, -DEPTH / 2 + .33); g.add(lip); }
       for (let ri = 0; ri < used; ri++) {
         const row = rows[ri], chunk = list.slice(ri * per, ri * per + per);
         const ledge = new THREE.Mesh(new THREE.BoxGeometry(width, plankT, .34), woodMat); ledge.position.set((rx0 + rx1) / 2, row.y - H / 2 - plankT / 2, -DEPTH / 2 + .17); ledge.receiveShadow = ledge.castShadow = true; g.add(ledge);
@@ -1835,8 +1912,39 @@ window.Museum = (() => {
         let ri = rowI + dy; while (ri >= 0 && ri < rows.length && !rackLen(ri)) ri += dy;
         if (ri >= 0 && ri < rows.length) { const x = cur.mesh.position.x; let best = 0, bd = 1e9; rack.byRow[ri].forEach((it, i) => { const dd = Math.abs(it.mesh.position.x - x); if (dd < bd) { bd = dd; best = i; } }); rowI = ri; rowNavAt = performance.now(); colI = rows[ri].boxes.length + 1 + best; }
         hooks.onSelect && hooks.onSelect(current()); return; } }
-    if (dy) { const r0 = rows[rowI], k = colI - r0.boxes.length - 1, ri0 = rowI; rowI = Math.max(0, Math.min(rows.length - 1, rowI + dy)); if (rowI === ri0) { hooks.onSelect && hooks.onSelect(current()); return; } rowNavAt = performance.now(); const r = rows[rowI]; colI = k >= 0 && rackLen(rowI) ? r.boxes.length + 1 + Math.min(k, rackLen(rowI) - 1) : Math.min(colI, r.boxes.length); }
-    if (dx) { const r = rows[rowI]; colI = Math.max(0, Math.min(r.boxes.length + rackLen(rowI), colI + dx)); }
+    if (dy) {
+      const r0 = rows[rowI], k = colI - r0.boxes.length - 1, ri0 = rowI;
+      const nextRi = rowAtLine(r0.lineIdx + dy, r0.slot || 0);
+      rowI = nextRi;
+      if (rowI === ri0) { hooks.onSelect && hooks.onSelect(current()); return; }
+      rowNavAt = performance.now();
+      const r = rows[rowI];
+      colI = k >= 0 && rackLen(rowI) ? r.boxes.length + 1 + Math.min(k, rackLen(rowI) - 1) : Math.min(colI, r.boxes.length);
+    }
+    if (dx) {
+      const r = rows[rowI];
+      const nextCol = colI + dx;
+      // [FORK] Navegação contínua entre fileiras do mesmo console (parte 1 -> 2) ou entre 2 consoles na mesma prateleira
+      if (dx > 0 && nextCol > r.boxes.length && !(rackLen(rowI) > 0 && r.slot === 1)) {
+        if (r.partCount > 1 && r.partIdx < r.partCount - 1 && rows[rowI + 1] && rows[rowI + 1].partOf === r.partOf) {
+          rowI = rowI + 1; colI = 0; rowNavAt = performance.now();
+        } else if (r.slot === 0 && r.pairWith >= 0) {
+          rowI = r.pairWith; colI = 0; rowNavAt = performance.now();
+        } else {
+          colI = Math.max(0, Math.min(r.boxes.length + rackLen(rowI), nextCol));
+        }
+      } else if (dx < 0 && nextCol < 0) {
+        if (r.partCount > 1 && r.partIdx > 0 && rows[rowI - 1] && rows[rowI - 1].partOf === r.partOf) {
+          rowI = rowI - 1; colI = rows[rowI].boxes.length; rowNavAt = performance.now();
+        } else if (r.slot === 1 && r.pairWith >= 0) {
+          rowI = r.pairWith; colI = rows[rowI].boxes.length; rowNavAt = performance.now();
+        } else {
+          colI = 0;
+        }
+      } else {
+        colI = Math.max(0, Math.min(r.boxes.length + rackLen(rowI), nextCol));
+      }
+    }
     hooks.onSelect && hooks.onSelect(current());
   }
   function jump(n) { if (delivery || tvView) return; lastInput = lastNav = woke(); if (fan) { fanJump(Math.sign(n)); return; } const r = rows[rowI]; if (!r || holding || heldCase || libHeld) return; colI = Math.max(0, Math.min(r.boxes.length + rackLen(rowI), colI + n)); hooks.onSelect && hooks.onSelect(current()); }
@@ -1892,8 +2000,8 @@ window.Museum = (() => {
   // Only the lamp over the row in view casts shadows. Changing row hands its shadow map (same size) to the new lamp
   // instead of throwing it away and making a new one, which cost a stall on every change of shelf.
   function setShadowRow() { const on = renderer.shadowMap.enabled; let spare = null; fst.row = 1;
-    rows.forEach((rw, i) => { if (!(on && i === rowI) && rw.lamp.shadow.map) { if (!spare) spare = rw.lamp.shadow.map; else { try { rw.lamp.shadow.map.dispose(); } catch {} } rw.lamp.shadow.map = null; } });
-    rows.forEach((rw, i) => { const want = on && i === rowI; if (want && !rw.lamp.shadow.map && spare && spare.width === rw.lamp.shadow.mapSize.x) { rw.lamp.shadow.map = spare; spare = null; } rw.lamp.castShadow = want; });
+    rows.forEach((rw, i) => { const want = on && i === rowI; if (!want && rw.lamp.shadow.map) { if (!spare) spare = rw.lamp.shadow.map; else { try { rw.lamp.shadow.map.dispose(); } catch {} } rw.lamp.shadow.map = null; } });
+    rows.forEach((rw, i) => { const want = on && i === rowI; if (want && !rw.lamp.shadow.map && spare && spare.width === rw.lamp.shadow.mapSize.x) { rw.lamp.shadow.map = spare; spare = null; } rw.lamp.castShadow = !lampPooled() && want; rw.boxes.forEach(b => { b.castShadow = want; }); /* [FORK] só a prateleira ativa projeta sombra */ });
     if (spare) { try { spare.dispose(); } catch {} } shadowRow = rowI; }
   function prepReady() {
     if (work.length || upQ.length || loadQ.length || loading) return false;
@@ -1959,7 +2067,7 @@ window.Museum = (() => {
     // frame. Each of those landing on a step was what made a fast scroll stutter. (140 ms: the cover you stop on still loads
     // well before its case has turned to face you, which starts 260 ms after the last step.)
     // (Android only: a desktop keeps up, and there the covers keep showing as they go by)
-    if (raceOk === null) raceOk = !!(window.bsPlatform && window.bsPlatform.os === 'android');
+    if (raceOk === null) raceOk = true; // [FORK] alivia uploads e sombras durante rolagem rápida também no PC
     const racing = raceOk && !intro.on && navRun >= 2 && now - lastNav < 140;
     // a camera tween keeps its frames clear: no uploads, spines, covers, cards or shadow changes between its first frame and its last tenth
     const vk = rows[rowI] ? viewKey() : twKey, vkCh = vk !== twKey, twQuiet = (vkCh && twKey !== null && twKey >= -1 && vk >= -1) || (tw.on && !vkCh && tw.s < .9); // (the frame a tween starts on too: a zoom out began with up to 4 ms of uploads)
@@ -1973,7 +2081,7 @@ window.Museum = (() => {
     let camTarget;
     if (intro.on) {
       intro.t += dt;
-      rows.forEach((rw, i) => { const at = .9 + i * .36, k = (intro.t - at) / .7; if (k <= 0) return; if (rw.lampOn === 0) snd('lamp');
+      rows.forEach((rw, i) => { const at = .9 + (rw.lineIdx != null ? rw.lineIdx : i) * .3, k = (intro.t - at) / .7; if (k <= 0) return; if (rw.lampOn === 0 && rw.slot === 0) snd('lamp');
         const e = Math.min(1, k), strike = e < .18 ? e / .18 * .55 : e < .3 ? .55 - (e - .18) / .12 * .35 : .2 + (1 - Math.pow(1 - (e - .3) / .7, 3)) * .8; // strike → dip → bloom
         const over = e > .6 && e < 1 ? 1 + .12 * Math.sin((e - .6) / .4 * Math.PI) : 1;
         rw.lampOn = Math.max(rw.lampOn, Math.min(1, e)); rw.lamp.intensity = LAMP() * Math.max(0, strike) * over; });
@@ -2000,7 +2108,7 @@ window.Museum = (() => {
     if (rack && rack.beams) rack.beams.forEach(b => { b.material.opacity = (light.beam || 0) * .7 * room.bright * (1 - dimK); });
     rows.forEach((rw, i) => {
       // the walk-in: each row's light line draws across left to right with a quick flicker, then the glow fills the back
-      const k0 = intro.on ? (intro.t - (.9 + i * .36)) / .7 : 9, draw = Math.max(0, Math.min(1, k0 / .8)), e = 1 - Math.pow(1 - draw, 3);
+      const k0 = intro.on ? (intro.t - (.9 + (rw.lineIdx != null ? rw.lineIdx : i) * .3)) / .7 : 9, draw = Math.max(0, Math.min(1, k0 / .8)), e = 1 - Math.pow(1 - draw, 3);
       const flick = intro.on && draw > 0 && draw < 1 ? (Math.sin(intro.t * 70 + i) > .6 ? .55 : 1) : 1;
       if (rw.strip) { rw.strip.scale.x = Math.max(.0001, rw.stripW * e); const so = Math.min(1, light.strip) * (1 - light.hue); rw.strip.material.opacity = so; rw.strip.visible = so > .01 && draw > 0; }
       if (rw.wash) rw.wash.material.opacity = .16 * light.wash * (1 - light.hue) * Math.max(0, Math.min(1, (k0 - .3) / .9)) * flick * room.bright * (1 - .5 * dimK);
@@ -2018,7 +2126,7 @@ window.Museum = (() => {
     // the picture light follows what you're looking at along a long shelf (the console at the end of a 70-game row
     // used to sit outside its cone); the other shelves' lights ease back to their middle. Moving a light is free.
     rows.forEach(rw => { const want = rw === r && !wide ? (sel ? sel.userData.home.x : colI >= rw.boxes.length && !rsel ? rw.consoleX + .4 : rw.lampX0) : rw.lampX0;
-      const lx = rw.lamp.position.x; if (Math.abs(lx - want) > .002) { const nx = sm(lx, want, 1 - Math.exp(-dt * 2.5)); rw.lamp.position.x = nx; rw.lamp.target.position.x = nx; shadowDirty = true; } });
+      const lx = rw.lamp.position.x; if (Math.abs(lx - want) > .002) { const nx = sm(lx, want, 1 - Math.exp(-dt * 2.5)); rw.lamp.position.x = nx; rw.lamp.target.position.x = nx; if (rw === r) shadowDirty = true; /* [FORK] só prateleira ativa suja sombra */ } });
     // what's in your hands turns towards where you've turned it (once a frame, here only). Each object then keeps its own copy
     // of the angle (u.hrx/hry, the console its rotation): let go of it any way at all (B, A, Esc, the mouse, the TV, a new
     // pick-up) and it goes back by the short way from where it is, its whole turns dropped (wrap180), instead of being drawn
@@ -2149,15 +2257,51 @@ window.Museum = (() => {
   // (0.3.1) the rows outside the three were darker than with a lamp each: the room's ambient light is lifted on the
   // handheld (applyAtmos, AMB_LIFT) and the three lamps a little too
   let lampPool = null, poolOk = null; const POOL_LIFT = 1.15;
-  function lampPooled() { if (poolOk === null) poolOk = !!(window.bsPlatform && window.bsPlatform.os === 'android'); return poolOk; }
+  function lampPooled() { if (poolOk === null) poolOk = true; /* [FORK] pool de 3 SpotLights também no Windows (evita 15+ luzes no shader) */ return poolOk; }
   function poolLamps() {
-    if (!lampPool || lampPool[0].parent !== wall) { const THREE = T(); lampPool = [0, 1, 2].map(() => { const l = new THREE.SpotLight(0xffe0b0, 0, 7.5, 58 * DEG, .75, 1.1); l.castShadow = false; wall.add(l, l.target); return l; }); }
-    const mid = Math.max(1, Math.min(rows.length - 2, rowI));
-    lampPool.forEach((l, k) => { const rw = rows[mid - 1 + k]; if (!rw || !rw.lamp || !rw.group) { l.intensity = 0; return; } const s = rw.lamp, y = rw.group.position.y;
+    if (!lampPool || lampPool[0].parent !== wall) {
+      const THREE = T(), sz = perf().shadowSize || 1024;
+      lampPool = [0, 1, 2].map(() => {
+        const l = new THREE.SpotLight(0xffe0b0, 0, 7.5, 58 * DEG, .75, 1.1);
+        l.castShadow = false; l.shadow.mapSize.set(sz, sz); l.shadow.bias = -.0015; l.shadow.normalBias = .02; l.shadow.camera.near = .25; l.shadow.camera.far = 6;
+        wall.add(l, l.target); return l;
+      });
+    }
+    const mid = rows.length <= 3 ? 1 : Math.max(1, Math.min(rows.length - 2, rowI));
+    const shOn = !!(renderer && renderer.shadowMap.enabled);
+    lampPool.forEach((l, k) => {
+      const idx = mid - 1 + k, rw = rows[idx];
+      if (!rw || !rw.lamp || !rw.group) { l.intensity = 0; l.castShadow = false; return; }
+      const s = rw.lamp, y = rw.group.position.y;
       l.position.set(s.position.x, s.position.y + y, s.position.z); l.target.position.set(s.target.position.x, s.target.position.y + y, s.target.position.z);
-      l.intensity = s.visible === false ? 0 : s.intensity * POOL_LIFT; l.color.copy(s.color); l.angle = s.angle; l.penumbra = s.penumbra; l.distance = s.distance; l.decay = s.decay; });
+      l.intensity = s.visible === false ? 0 : s.intensity * POOL_LIFT; l.color.copy(s.color); l.angle = s.angle; l.penumbra = s.penumbra; l.distance = s.distance; l.decay = s.decay;
+      l.castShadow = shOn && idx === rowI && s.visible !== false;
+    });
   }
-  function drawFrame() { if (window.__musNoDraw) return; if (lampPooled() && wall) poolLamps(); renderer.render(scene, camera); } // (__musNoDraw: profiling in a software-GL browser times the frame's own work without the draw)
+  // [FORK] Culling de prateleiras, caixas fora da câmera e lacres transparentes distantes
+  function cullScene() {
+    const closeView = !wide && !roomView && !intro.on && !tvView;
+    const cx = camP.x;
+    const curLine = (rows[rowI] && rows[rowI].lineIdx != null) ? rows[rowI].lineIdx : rowI;
+    for (let i = 0; i < rows.length; i++) {
+      const rw = rows[i];
+      if (!rw || !rw.group) continue;
+      const rwLine = rw.lineIdx != null ? rw.lineIdx : i;
+      const rowVis = !closeView || Math.abs(rwLine - curLine) <= 2;
+      rw.group.visible = rowVis;
+      if (!rowVis) continue;
+      const isCur = rwLine === curLine;
+      for (let j = 0; j < rw.boxes.length; j++) {
+        const b = rw.boxes[j], u = b.userData;
+        if (u.mail) continue;
+        const dx = Math.abs(b.position.x - cx);
+        const keep = !closeView || b === heldCase || dx <= 12;
+        b.visible = keep;
+        if (u.sleeve) u.sleeve.visible = keep && (b === heldCase || (closeView && isCur && dx <= 4.5));
+      }
+    }
+  }
+  function drawFrame() { if (window.__musNoDraw) return; if (wall) { cullScene(); if (lampPooled()) poolLamps(); } renderer.render(scene, camera); } // (__musNoDraw: profiling in a software-GL browser times the frame's own work without the draw)
   // A case box's six faces as four draws instead of six: the cover (+x), the back (-x, where the back-cover art goes
   // when you pick a case up), the top, bottom and far end together, and the spine (+z). The box's faces come in the order
   // +x, -x, +y, -y, +z, -z; the rounded box is non-indexed, so an index listing its vertices in the new order is added.

@@ -71,7 +71,9 @@ window.FORK_ACCOUNTS = (() => {
 
   // who is active, for screens that mix in the house's data (console-home: Steam's own last-played date)
   function remember(list) {
-    if (list && list.accounts && list.accounts.length) window.FORK_ACCOUNT = { active: list.active, first: list.accounts[0].id, count: list.accounts.length };
+    if (list && list.accounts && list.accounts.length) {
+      window.FORK_ACCOUNT = { active: list.active, autoLogin: list.autoLogin || '', first: list.accounts[0].id, count: list.accounts.length };
+    }
   }
   { const f = api(); if (f && f.onProfilesChanged) f.onProfilesChanged(remember); }
 
@@ -98,12 +100,27 @@ window.FORK_ACCOUNTS = (() => {
     try { list = await f.profilesList(); } catch (e) { console.warn('[fork:contas] lista de contas falhou:', e.message); return false; }
     remember(list);
     const notifyReady = () => {
+      window.FORK_ACCOUNT_CHOSEN = true;
       window.FORK_BOOT_PROFILE_READY = true;
       try { window.dispatchEvent(new CustomEvent('fk:profile-ready')); } catch { /* fora do browser */ }
       try { if (f.bootProfileReady) f.bootProfileReady().catch(() => {}); } catch (e) { console.warn('[fork:contas] bootProfileReady:', e.message); }
     };
-    if (opts.boot && list.accounts.length < 2) { notifyReady(); return false; } // one account: nothing to ask at start
-    if (opts.boot && window.FORK_ACCOUNT_CHOSEN) { notifyReady(); return false; } // [FORK] Onboarding: the person who just set it up is playing
+    if (opts.boot) {
+      const autoAcc = list.autoLogin ? list.accounts.find(a => a.id === list.autoLogin) : null;
+      if (autoAcc) {
+        if (list.active !== autoAcc.id) {
+          try {
+            const acc = await switchTo(list.active, autoAcc.id, opts.getConfig);
+            if (opts.onSwitched) opts.onSwitched(acc);
+          } catch (e) { console.warn('[fork:contas] entrada direta falhou:', e.message); }
+        }
+        notifyReady();
+        return false;
+      }
+      if (opts.silent) { notifyReady(); return false; }
+      if (list.accounts.length < 2) { notifyReady(); return false; } // one account: nothing to ask at start
+      if (!opts.why && window.FORK_ACCOUNT_CHOSEN) { notifyReady(); return false; } // [FORK] Onboarding ou troca de modo: mantém o perfil atual sem perguntar de novo
+    }
     if (back && back.isConnected) close();
     // D5: uma interação por vez — se outra modal já estiver aberta no boot, aguarda ela fechar antes de abrir "Quem vai jogar?"
     if (opts.boot && window.FORK_MODAL.top()) {
@@ -170,5 +187,7 @@ window.FORK_ACCOUNTS = (() => {
     });
   }
 
-  return { openPicker, close, hideHtml, wireHide, _mirror: mirror };
+  const ensureAutoLogin = (opts = {}) => openPicker({ ...opts, boot: true, silent: true });
+
+  return { openPicker, ensureAutoLogin, close, hideHtml, wireHide, _mirror: mirror };
 })();

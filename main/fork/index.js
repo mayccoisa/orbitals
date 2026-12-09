@@ -78,10 +78,17 @@ let recompExe = ''; // Onboarding D6: the RecompLauncher the person pointed to (
 const RECOMP_PAGE = 'https://github.com/elripalda/RecompLauncher/releases/latest'; // official download page
 let profiles = null; // Multi conta (docs/MULTI-CONTA-PLAN.md): the accounts and who is active
 let resumeHooked = false;
+let suppressProfileAskUntil = 0;
+function suppressProfileAsk(ms = 30000) {
+  suppressProfileAskUntil = Math.max(suppressProfileAskUntil, Date.now() + ms);
+}
 // D3: opening the app again while it runs, or the PC waking up, asks "Quem vai jogar?" (the screen itself skips a
-// house with one account); never over a game, whose session belongs to whoever started it
+// house with one account); never over a game, whose session belongs to whoever started it, nor right after a mode switch
+// or when an auto-login profile is configured
 function askWhoPlays(why) {
   if (sessionActive || (deps && deps.isGameRunning && deps.isGameRunning())) return;
+  if (Date.now() < suppressProfileAskUntil) return;
+  if (profiles && profiles.autoLoginId && profiles.autoLoginId()) return;
   send('fork:profiles:ask', { why });
 }
 // "new version" notices for both kinds of recomp: one per version, several at once become one
@@ -1138,6 +1145,7 @@ function registerIpc() {
   handle('fork:mode:window', async o => {
     const w = deps.getWin();
     if (!w || w.isDestroyed()) return false;
+    suppressProfileAsk(30000);
     const file = path.join(deps.app.getPath('userData'), 'desktop-window.json');
     if (str(obj(o).mode, 12) === 'console') {
       if (!w.isFullScreen()) {
@@ -1194,6 +1202,7 @@ function registerIpc() {
     if (bootCoord) bootCoord.markProfileReady('switch');
     return res;
   });
+  handle('fork:profiles:setAutoLogin', o => profiles.setAutoLogin(str(obj(o).id, 12)));
   handle('fork:boot:profileReady', () => {
     if (bootCoord) bootCoord.markProfileReady('picker');
     return { ok: true };
@@ -2150,9 +2159,10 @@ function init(d) {
       repackAccessState().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
     }
   });
-  profiles.load().then(() => {
-    const list = profiles.list();
-    if (bootCoord) bootCoord.setProfileGate({ required: !!(list && Array.isArray(list.accounts) && list.accounts.length >= 2) });
+  profiles.load().then(async () => {
+    const list = await profiles.list();
+    const required = !!(list && Array.isArray(list.accounts) && list.accounts.length >= 2 && !list.autoLogin);
+    if (bootCoord) bootCoord.setProfileGate({ required });
     send('fork:activityChanged', { profile: profiles.activeId() });
   }).catch(e => {
     if (bootCoord) bootCoord.setProfileGate({ required: false });
@@ -2564,6 +2574,7 @@ function dispose() {
 }
 
 function enterDesktopMode(opts) {
+  suppressProfileAsk(30000);
   return consoleBoot ? consoleBoot.enterDesktopMode(opts) : Promise.resolve({ ok: true });
 }
 // "Fechar Orbitals" no Modo Console: área de trabalho de pé antes de fechar, e o guardião não reabre o Orbitals

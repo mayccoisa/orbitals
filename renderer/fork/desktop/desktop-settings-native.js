@@ -207,9 +207,11 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const dc = env.discord || {};
     const hub = env.hubSync || {};
     const accs = (snap.profiles && snap.profiles.accounts) || [];
-    const active = accs.find(a => a.id === (snap.profiles && snap.profiles.activeId)) || accs[0];
+    const active = accs.find(a => a.id === (snap.profiles && (snap.profiles.active || snap.profiles.activeId))) || accs[0];
+    const autoOpts = [['', t('Perguntar toda vez')], ...accs.map(a => [a.id, t('Entrar direto: {nome}', { nome: a.name })])];
     return sec(t('Perfis'), t('Quem está jogando neste aparelho.'), card(
-      row(t('Perfis neste aparelho'), active ? esc(t('Jogando agora: {nome}', { nome: active.name || '' })) : '', `${accs.length ? pill(t({ one: '{n} perfil', other: '{n} perfis' }, { n: accs.length })) : ''}${btn('profiles', t('Trocar perfil'))}`)))
+      row(t('Perfis neste aparelho'), active ? esc(t('Jogando agora: {nome}', { nome: active.name || '' })) : '', `${accs.length ? pill(t({ one: '{n} perfil', other: '{n} perfis' }, { n: accs.length })) : ''}${btn('profiles', t('Trocar perfil'))}`)
+      + row(t('Perfil ao iniciar'), t('Escolha se um perfil entra direto ou se pergunta toda vez.'), sel('profiles.autoLogin', autoOpts, (snap.profiles && snap.profiles.autoLogin) || '', t('Perfil ao iniciar')))))
       + sec(t('Conta e nuvem'), t('Sessões, saves e progresso sincronizados entre aparelhos.'), card(
         row(`${t('Nuvem e sincronização')} ${hub.connected ? pill(t('Conectado'), 'latest') : ''}`, t('Conta, aparelho vinculado, servidor e cofre WebDAV.'), btn('openCloud', t('Configurar nuvem')))
         + row(t('Sincronizar agora'), t('Envia suas sessões e baixa as dos outros aparelhos.'), btn('cloudSync', busy.cloudSync ? t('Sincronizando…') : t('Sincronizar')))))
@@ -314,6 +316,12 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   }
 
   async function onSelect(id, v) {
+    if (id === 'profiles.autoLogin' && api() && api().profilesSetAutoLogin) {
+      const res = await api().profilesSetAutoLogin(v || '');
+      if (res) snap.profiles = res;
+      const picked = res && Array.isArray(res.accounts) && res.accounts.find(a => a.id === v);
+      return picked ? t('Entrar direto salvo: {nome}.', { nome: picked.name }) : t('O Orbitals vai perguntar qual perfil usar ao iniciar.');
+    }
     if (id === 'lucky.session') {
       const lt = window.FORK_LUCKY_THEME || (window.FORK_HUB && window.FORK_HUB.ensureLuckyTheme ? await window.FORK_HUB.ensureLuckyTheme() : null);
       if (!lt) return '';

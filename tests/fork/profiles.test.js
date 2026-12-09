@@ -19,7 +19,7 @@ test('profiles: the first start makes account 1 from today\'s name and avatar (D
     const now = clock();
     const p = createProfiles({ dataDir: s.dir, now, initial: () => ({ name: '  Maycon  ', avatar: 'fork/avatars/avatar-07.png' }) });
     const l = await p.list();
-    assert.deepEqual(l, { active: 'p1', accounts: [{ id: 'p1', name: 'Maycon', avatar: 'fork/avatars/avatar-07.png', createdAt: 1_000_000 }] });
+    assert.deepEqual(l, { active: 'p1', autoLogin: '', accounts: [{ id: 'p1', name: 'Maycon', avatar: 'fork/avatars/avatar-07.png', createdAt: 1_000_000 }] });
     await p.flush();
     const disk = JSON.parse(fs.readFileSync(p.file, 'utf8'));
     assert.deepEqual(disk.timeline, [{ id: 'p1', from: 1_000_000 }]);
@@ -117,4 +117,100 @@ test('profiles: each account keeps its own favorites and hidden games (slice 2)'
     l = await again.list();
     assert.deepEqual(l.accounts.map(a => [a.name, a.favorites || null, a.hidden || null]), [['Maycon', ['steam-1', 'local-2'], ['ps2-x']], ['Mariana', null, null]]);
   } finally { s.cleanup(); }
+});
+
+test('profiles: autoLogin persists a direct-entry profile, resets to ask every time, and rejects unknown ids', async () => {
+  const s = sandbox();
+  try {
+    const p = createProfiles({ dataDir: s.dir, initial: () => ({ name: 'Maycon' }) });
+    await p.add({ name: 'Mari' });
+    assert.equal(p.autoLoginId(), '');
+
+    const r1 = await p.setAutoLogin('p2');
+    assert.equal(r1.autoLogin, 'p2');
+    assert.equal(p.autoLoginId(), 'p2');
+    await assert.rejects(p.setAutoLogin('p99'), /não encontrada/);
+
+    await p.flush();
+    const again = createProfiles({ dataDir: s.dir });
+    const l = await again.list();
+    assert.equal(l.autoLogin, 'p2');
+    assert.equal(again.autoLoginId(), 'p2');
+
+    const r2 = await again.setAutoLogin('');
+    assert.equal(r2.autoLogin, '');
+    assert.equal(again.autoLoginId(), '');
+
+    // normalize drops unknown autoLogin ids safely
+    const norm = normalize({ active: 'p1', autoLogin: 'p99', accounts: [{ id: 'p1', name: 'A' }], timeline: [] });
+    assert.equal(norm.autoLogin, '');
+  } finally { s.cleanup(); }
+});
+
+test('accounts-ui: autoLogin enters directly without modal, mode switch keeps profile, manual picker still opens', async () => {
+  const vm = require('vm');
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'accounts', 'accounts-ui.js'), 'utf8');
+  let opened = 0;
+  let switchedTo = [];
+  let state = {
+    active: 'p1',
+    autoLogin: 'p2',
+    accounts: [
+      { id: 'p1', name: 'Maycon', avatar: 'fork/avatars/avatar-01.png' },
+      { id: 'p2', name: 'Mari', avatar: 'fork/avatars/avatar-02.png' }
+    ]
+  };
+  const fakeWin = {
+    FORK_ESC: s => String(s == null ? '' : s),
+    FORK_MODAL: {
+      top: () => null,
+      open: () => {
+        opened++;
+        return {
+          isConnected: true,
+          _fkClose: () => {},
+          querySelector: () => null,
+          querySelectorAll: () => []
+        };
+      }
+    },
+    boxshelf: {
+      getConfig: async () => ({ config: { ui: {} } }),
+      saveConfig: async () => ({}),
+      fork: {
+        profilesList: async () => JSON.parse(JSON.stringify(state)),
+        profilesUpdate: async () => ({}),
+        profilesSwitch: async id => { state.active = id; switchedTo.push(id); return JSON.parse(JSON.stringify(state)); },
+        bootProfileReady: async () => ({ ok: true })
+      }
+    },
+    dispatchEvent: () => {},
+    CustomEvent: function CustomEvent(n) { this.type = n; }
+  };
+  const ctx = vm.createContext({
+    window: fakeWin,
+    document: { getElementById: () => ({}), head: { appendChild: () => {} }, createElement: () => ({}) },
+    console
+  });
+  vm.runInContext(src, ctx);
+
+  // 1) Boot with autoLogin = 'p2' -> switches directly to p2 without opening modal
+  const res1 = await fakeWin.FORK_ACCOUNTS.openPicker({ boot: true });
+  assert.equal(res1, false);
+  assert.equal(opened, 0);
+  assert.deepEqual(switchedTo, ['p2']);
+  assert.equal(fakeWin.FORK_ACCOUNT_CHOSEN, true);
+
+  // 2) Boot again with autoLogin = '' after mode switch (FORK_ACCOUNT_CHOSEN = true) -> skips modal, keeps p2
+  state.autoLogin = '';
+  const res2 = await fakeWin.FORK_ACCOUNTS.openPicker({ boot: true });
+  assert.equal(res2, false);
+  assert.equal(opened, 0);
+  assert.equal(state.active, 'p2');
+
+  // 3) Manual picker open (no boot flag) -> opens modal even when autoLogin is configured
+  state.autoLogin = 'p2';
+  const res3 = await fakeWin.FORK_ACCOUNTS.openPicker({});
+  assert.equal(res3, true);
+  assert.equal(opened, 1);
 });

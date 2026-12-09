@@ -270,12 +270,15 @@
       }
 
       if (catId === 'cloud') {
-        const profCount = (snap.profiles && Array.isArray(snap.profiles.accounts)) ? snap.profiles.accounts.length : 0;
+        const accs = (snap.profiles && Array.isArray(snap.profiles.accounts)) ? snap.profiles.accounts : [];
+        const profCount = accs.length;
+        const autoOpts = [['', t('Perguntar toda vez')], ...accs.map(a => [a.id, t('Entrar direto: {nome}', { nome: a.name })])];
         const busy = !!(hub.busyPush || hub.busyPull);
         return [
           { id: 'cloudSyncNow', type: 'action', title: t('Sincronizar agora'), sub: t('Envia suas sessões e baixa as dos outros aparelhos'), btn: busy ? t('Sincronizando…') : t('Sincronizar') },
           { id: 'cloudLogin', type: 'link', title: hub.hasKey ? t('Trocar conta ou aparelho') : t('Entrar na conta'), sub: t('Entre com o código do aparelho ou e-mail') },
           { id: 'switchAccount', type: 'link', title: t('Perfis neste aparelho'), sub: t('Escolha quem está jogando agora'), val: profCount ? t({ one: '1 perfil', other: '{n} perfis' }, { n: profCount }) : '' },
+          { id: 'autoLoginProfile', type: 'select', title: t('Perfil ao iniciar'), sub: t('Escolha se um perfil entra direto ou se pergunta toda vez'), val: optLabel(autoOpts, (snap.profiles && snap.profiles.autoLogin) || '', '') },
           { id: 'openAchNotify', type: 'link', title: t('Notificações de conquista'), sub: t('Estilo, posição, conteúdo e som do aviso, com prévia'), val: '' },
           { id: 'openAchievements', type: 'link', title: t('Contas de conquistas'), sub: t('RetroAchievements, Steam e login nos emuladores'), val: '' },
           { id: 'toggleDiscord', type: 'toggle', title: t('Mostrar o jogo no Discord'), sub: t('Seu perfil exibe o que você está jogando'), on: !!(snap.discord && snap.discord.enabled) },
@@ -405,6 +408,21 @@
       } else if (rowId === 'musicVolume') {
         const nextStr = cycle(VOL_STEPS, nearestStep(ui.musicLevel, 0.4), '0.4', dir);
         applySoundLive({ musicLevel: parseFloat(nextStr) });
+      } else if (rowId === 'autoLoginProfile') {
+        const accs = (snap.profiles && Array.isArray(snap.profiles.accounts)) ? snap.profiles.accounts : [];
+        const opts = [['', t('Perguntar toda vez')], ...accs.map(a => [a.id, t('Entrar direto: {nome}', { nome: a.name })])];
+        const cur = (snap.profiles && snap.profiles.autoLogin) || '';
+        const next = cycle(opts, cur, '', dir);
+        if (snap.profiles) snap.profiles.autoLogin = next;
+        const f = forkApi();
+        if (f && f.profilesSetAutoLogin) {
+          f.profilesSetAutoLogin(next).then(v => { if (v) snap.profiles = v; if (back) paint(); }).catch(e => {
+            statusMsg = (e && e.message) || t('Não foi possível salvar o perfil ao iniciar.');
+            if (back) paint();
+          });
+        }
+        const picked = accs.find(a => a.id === next);
+        statusMsg = picked ? t('Na próxima abertura, entra direto com {nome}.', { nome: picked.name }) : t('Na próxima abertura, o Orbitals pergunta qual perfil usar.');
       } else if (rowId === 'audioOut') {
         const outs = (snap.audioOutputs && snap.audioOutputs.length) ? snap.audioOutputs : [['', t('Padrão do Windows')]];
         const next = cycle(outs, ui.audioOut || '', '', dir);
@@ -549,7 +567,8 @@
           });
           return;
         } else if (rowId === 'switchAccount') {
-          if (window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.open) { back._fkClose(); window.FORK_ACCOUNTS.open(); return; }
+          const openAcc = window.FORK_ACCOUNTS_OPEN || (window.FORK_ACCOUNTS && window.FORK_ACCOUNTS.openPicker);
+          if (openAcc) { back._fkClose(); openAcc(); return; }
           statusMsg = t('Troca de perfil indisponível no momento.');
         } else if (rowId === 'openAchievements') { openSub('ach'); return; }
         else if (rowId === 'openAchNotify') { openAchNotify(); return; }
