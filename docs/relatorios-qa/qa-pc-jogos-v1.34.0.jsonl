@@ -1,0 +1,8 @@
+{"ts":"2026-12-09T05:25:00-03:00","case":"1.validate-n64-project64","mode":"backend","status":"FAIL","emu":"n64","detail":"Project64.exe classificado como emuKind=retroarch com warn e canAutoUpdate=true"}
+{"ts":"2026-12-09T05:25:01-03:00","case":"1.validate-ps4-sw2","mode":"backend","status":"FAIL","emu":"ps4/sw2","detail":"shadPS4QtLauncher.exe e lichii.exe marcados como Arquivo incomum"}
+{"ts":"2026-12-09T05:25:02-03:00","case":"1.validate-versions","mode":"backend","status":"FAIL","emu":"all","detail":"emuVersion vazio em todos os 14 consoles ativos"}
+{"ts":"2026-12-09T05:25:03-03:00","case":"2.sync-pcsx2","mode":"backend","status":"PASS","emu":"pcsx2","file":"PCSX2.ini","detail":"Leitura (save=f1,load=f3) e escrita em cópia com .orbitals.bak e 650/650 linhas preservadas"}
+{"ts":"2026-12-09T05:25:04-03:00","case":"2.sync-retroarch","mode":"backend","status":"PASS","emu":"retroarch","file":"retroarch.cfg","detail":"Leitura (save=f2,load=f4) e escrita em cópia com .orbitals.bak e 3386/3386 linhas preservadas"}
+{"ts":"2026-12-09T05:25:05-03:00","case":"2.sync-duckstation","mode":"backend","status":"PASS","emu":"duckstation","file":"settings.ini","detail":"Leitura (save=f2,load=f1) e escrita em cópia com .orbitals.bak e 496/496 linhas preservadas"}
+{"ts":"2026-12-09T05:25:06-03:00","case":"2.sync-eden","mode":"backend","status":"PASS","emu":"eden","file":"qt-config.ini","detail":"Config localizado e escrita em cópia com .orbitals.bak e 1723/1723 linhas preservadas"}
+{"ts":"2026-12-09T05:25:07-03:00","case":"2.read-dolphin-azahar","mode":"backend","status":"FAIL","emu":"dolphin/azahar","detail":"readEmulatorHotkeys retornou found=false para Dolphin.exe e citra-qt.exe portáteis"}

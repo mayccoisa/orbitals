@@ -1233,6 +1233,38 @@ function registerIpc() {
     if (g.dir && (await fsx.isDir(g.dir))) { await shell.openPath(g.dir); return { ok: true }; }
     return { ok: false };
   });
+  handle('fork:game:openFolder', async o => {
+    const a = obj(o);
+    const id = str(a.id, 240);
+    const g = id ? deps.pcgames.byId(id) : null;
+    if (g) {
+      if (g.exe && (await fsx.isFile(g.exe))) { shell.showItemInFolder(g.exe); return { ok: true }; }
+      if (g.dir && (await fsx.isDir(g.dir))) { await shell.openPath(g.dir); return { ok: true }; }
+    }
+    const sysId = str(a.systemId, 40);
+    const file = str(a.file, 512);
+    if (sysId && deps.getConfig) {
+      const cfg = deps.getConfig();
+      const sysCfg = cfg && cfg.systems && cfg.systems[sysId];
+      const dirs = [];
+      if (sysCfg && sysCfg.romDir) dirs.push(sysCfg.romDir);
+      if (sysCfg && Array.isArray(sysCfg.romDirs)) dirs.push(...sysCfg.romDirs);
+      for (const rawDir of dirs) {
+        const romDir = path.resolve(String(rawDir || ''));
+        if (!romDir || !(await fsx.isDir(romDir))) continue;
+        if (file) {
+          const cand = path.resolve(romDir, file);
+          if (isInside(cand, romDir) && (await fsx.isFile(cand))) {
+            shell.showItemInFolder(cand);
+            return { ok: true };
+          }
+        }
+        await shell.openPath(romDir);
+        return { ok: true };
+      }
+    }
+    return { ok: false, error: t('Pasta local deste jogo não encontrada.') };
+  });
 
   // store
   handle('fork:store:get', o => store.getStoreData(obj(o)));

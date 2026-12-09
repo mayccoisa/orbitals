@@ -86,9 +86,12 @@ test('Console: painel de Configurações não empilha duas vezes e o teclado na 
 test('paridade: emulador vem antes da pasta de jogos nos dois modos', () => {
   const nat = require('../../renderer/fork/theme/console-settings-native.js');
   globalThis.BS_FORK_BRIDGE = { getConfig: () => ({ systems: { snes: { enabled: true, romDirs: ['C:/roms/snes'] } } }), getShelves: () => [] };
-  const ids = nat.rows('library').map(r => r.id);
+  const libIds = nat.rows('library').map(r => r.id);
+  const sysIds = nat.rows('sys:snes').map(r => r.id);
   delete globalThis.BS_FORK_BRIDGE;
-  assert.ok(ids.indexOf('emu:snes') > -1 && ids.indexOf('emu:snes') < ids.indexOf('rom:snes'), ids.join(','));
+  assert.ok(libIds.includes('sys:snes'), 'library agrupa cada console em 1 linha navegável');
+  assert.ok(sysIds.indexOf('emu:snes') > -1 && sysIds.indexOf('emu:snes') < sysIds.indexOf('rom:snes'), sysIds.join(','));
+  assert.ok(sysIds.includes('scan:snes'), 'subtela do console oferece atualizar/varrer pasta');
   const d = R('desktop/desktop-settings-native.js');
   assert.ok(d.indexOf('class="fkdn-emu"') < d.indexOf('class="fkdn-path"'), 'Desktop: coluna do emulador antes da pasta');
   assert.ok(/Agora escolha a pasta de jogos/.test(d) && /Agora escolha a pasta de jogos/.test(R('theme/console-settings-native.js')), 'os dois pedem a pasta depois do emulador');

@@ -2641,7 +2641,7 @@ const QM_SOUNDS=[["xbox","Xbox"],["aero","Aero"],["melody","Melody"],["musicbox"
 // (beta.14) your custom sounds (Settings → Sound → Custom sounds) join the list, before Off
 function qsSoundsSync(packs){for(let i=QM_SOUNDS.length-1;i>=0;i--)if(/^(pack:|kenney-)/.test(QM_SOUNDS[i][0]))QM_SOUNDS.splice(i,1);
   const add=(packs||[]).filter(p=>p&&p.id).map(p=>[p.kenney?p.id:"pack:"+p.id,String(p.name||p.id)]);QM_SOUNDS.splice(QM_SOUNDS.length-1,0,...add)}
-const qsSndNow=ui=>ui.sound===false?"off":ui.soundTheme||"aero";
+const qsSndNow=ui=>ui.sound===false?"off":ui.soundTheme||"xbox";
 const QM_MUSIC=[["drift","Drift"],["night","Night"],["glow","Glow"],["off","Off"]];
 const QM_MVOL=[["0.2","Quiet"],["0.4","Soft"],["0.7","Full"]];
 const qsMvolNow=()=>{const v=mmVol();return QM_MVOL.reduce((a,b)=>Math.abs(+b[0]-v)<Math.abs(+a[0]-v)?b:a)[0]};
@@ -4787,7 +4787,7 @@ async function refresh(keepPlace,lib){
   // (1.82) the settings file was locked when Orbitals Game started (antivirus, a sync tool): running on defaults, nothing saved
   if(cfgInfo&&cfgInfo.settingsBlocked&&!refresh.blockedSaid){refresh.blockedSaid=1;pendingNote="Orbitals Game couldn't read your settings (another program had the file open). Restart Orbitals Game to load them; changes made now aren't saved."}
   // (1.76) the old Background → Game artwork choice is now the Artwork theme (Windows' config.js does the same on load)
-  if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.background==="art"){cfgInfo.config.ui.theme="artwork";cfgInfo.config.ui.background="blur";api.saveConfig(cfgInfo.config).catch(()=>{})} /* a setting changed while the config was being re-read: keep it (its save is still on the way) */soundOn=cfgInfo.config.ui.sound!==false;if(window.Sound)Sound.set({enabled:soundOn,boot:cfgInfo.config.ui.bootSound||"chime",theme:cfgInfo.config.ui.soundTheme||"aero",volume:cfgInfo.config.ui.volume==null?.7:cfgInfo.config.ui.volume,byShelf:cfgInfo.config.ui.soundByShelf||{},...(cfgInfo.config.ui.instrument&&typeof cfgInfo.config.ui.instrument==="object"?{instrument:cfgInfo.config.ui.instrument}:{})});sndPacksInit();if(window.Sound&&Sound.loadSongs&&!songsLoaded){songsLoaded=true;Sound.loadSongs(api,cfgInfo.config.ui.builtInSongs)}(window.Perf&&Perf.set(cfgInfo.config.ui.performance||"auto"),applyEffects());paintVol();themeOverride=null;themeCls();if(api.customThemes&&!loadCustomThemes.done){loadCustomThemes.done=1;loadCustomThemes()}buttonsPref=cfgInfo.config.ui.buttons||"auto";applyUiAll();updateSkipText();if(cfgInfo.config.ui.forkTheme==="console"&&window.FORK_HUB&&FORK_HUB.preloadConsole)FORK_HUB.preloadConsole();/* [FORK] */fresh=lib||await api.scan()}catch(err){toast(err.message);fresh=[]}
+  if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.background==="art"){cfgInfo.config.ui.theme="artwork";cfgInfo.config.ui.background="blur";api.saveConfig(cfgInfo.config).catch(()=>{})} /* a setting changed while the config was being re-read: keep it (its save is still on the way) */soundOn=cfgInfo.config.ui.sound!==false;if(window.Sound)Sound.set({enabled:soundOn,boot:cfgInfo.config.ui.bootSound||"chime",theme:cfgInfo.config.ui.soundTheme||"xbox",volume:cfgInfo.config.ui.volume==null?.7:cfgInfo.config.ui.volume,byShelf:cfgInfo.config.ui.soundByShelf||{},...(cfgInfo.config.ui.instrument&&typeof cfgInfo.config.ui.instrument==="object"?{instrument:cfgInfo.config.ui.instrument}:{})});sndPacksInit();if(window.Sound&&Sound.loadSongs&&!songsLoaded){songsLoaded=true;Sound.loadSongs(api,cfgInfo.config.ui.builtInSongs)}(window.Perf&&Perf.set(cfgInfo.config.ui.performance||"auto"),applyEffects());paintVol();themeOverride=null;themeCls();if(api.customThemes&&!loadCustomThemes.done){loadCustomThemes.done=1;loadCustomThemes()}buttonsPref=cfgInfo.config.ui.buttons||"auto";applyUiAll();updateSkipText();if(cfgInfo.config.ui.forkTheme==="console"&&window.FORK_HUB&&FORK_HUB.preloadConsole)FORK_HUB.preloadConsole();/* [FORK] */fresh=lib||await api.scan()}catch(err){toast(err.message);fresh=[]}
   if(Array.isArray(fresh))lastLib=fresh;
   // a scan can take a few seconds: if you've moved on meanwhile (playing, museum, Inspect, mid-switch), apply it later
   if(keepPlace&&((mode!=="browse"&&mode!=="details")||sysBusy()||(window.BS_BUSY&&BS_BUSY()))){pendingLib=fresh;return} // (beta.10) mid-slide too: never rebuilt under a scroll
@@ -4819,7 +4819,7 @@ async function refresh(keepPlace,lib){
       if(a[2]!==b[2]&&s.back){s.back.innerHTML="";s.backDrawn=false;if(i===sel)ensureBack(true)}
       if(a[0]!==b[0]){coverQ=coverQ.filter(q=>q.s!==s);if(ANDROID)artSwapQueue(s);else setFront(s,g,g.art.front);if(i===sel)selNew=true}});
     renderTabs();updateInfo();if(selNew){updateBg();landSel()}bootMark("art-swapped")}
-  else if(keepPlace&&document.body.classList.contains("fkc-console-theme")){loadHistory()} /* [FORK] D3: não reconstrói a prateleira 3D escondida sob o Console */
+  else if(keepPlace&&document.body.classList.contains("fkc-console-theme")){if(!mmWant)ambient(true);loadHistory()} /* [FORK] D3: não reconstrói a prateleira 3D escondida sob o Console */
   else{flipped=false;spin=0;spinT=0;cancelAnimationFrame(spinRaf);spinRaf=0;build()}if(!(keepPlace&&document.body.classList.contains("fkc-console-theme"))){preloadModel();iconCovers();raShelfLoad();tuneTo(cur());ambient(true);loadHistory();}
   if(qm.open)qsSoft(); // the start-up background rescan landed under an open quick menu: its game card and rows follow (and a theme preview comes back)
 }
@@ -5511,7 +5511,9 @@ window.BS_FORK_BRIDGE={
   saveLayoutMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.layoutMode=m;api.saveConfig(cfgInfo.config).catch(()=>{})}},
   saveForkTheme:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.forkTheme=m;api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:theme] tema não salvo:",err&&err.message))}}, // [FORK]
   saveStartMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.startMode=m==="desktop"?"desktop":"console";cfgInfo.config.ui.startFullscreen=m!=="desktop";api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:startMode] modo inicial não salvo:",err&&err.message))}}, // [FORK]
-  playSfx:n=>{try{play_(n)}catch{}},
+  playSfx:n=>{try{play_(n);if(soundOn&&mode==="browse"&&window.Sound&&!Sound.music()&&mmPick()!=="off"&&mmVol()>0)ambient(true)}catch{}}, // [FORK] garante áudio de fundo acordado após primeiro gesto no Console
+  applySound:patch=>{if(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||!patch)return;const ui=cfgInfo.config.ui;Object.assign(ui,patch);if("sound"in patch)soundOn=ui.sound!==false;if("music"in patch)mmTrack=null;if("musicLevel"in patch)mmLevel=null;if(window.Sound){const s={};if("sound"in patch)s.enabled=soundOn;if("soundTheme"in patch)s.theme=ui.soundTheme||"xbox";if("volume"in patch)s.volume=ui.volume==null?.7:ui.volume;if("bootSound"in patch)s.boot=ui.bootSound||"chime";if(Object.keys(s).length)Sound.set(s)}if("audioOut"in patch)applyAudioOut(ui.audioOut||"");if("sound"in patch||"music"in patch||"musicLevel"in patch||"soundTheme"in patch)ambient(mode==="browse"||mmWant);musTvVol();api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:sound] config não salva:",err&&err.message))}, // [FORK]
+  openMuseum:at=>{try{if(mode==="details")closeDetails(true);if(mode!=="browse")mode="browse";openMuseum(at)}catch(err){console.warn("[FORK] openMuseum failed:",err)}if(mode!=="museum"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}, // [FORK]
   focusShelfGame:(shelfId,gameId)=>{const si=shelves.findIndex(s=>s&&s.id===shelfId);if(si>=0){sysIdx=si;let items=(cur()&&cur().items)||[];let gi=gameId?items.findIndex(g=>g&&g.id===gameId):0;if(gameId&&gi<0&&filterBy&&filterBy!=="all"){filterBy="all";arrange();items=(cur()&&cur().items)||[];gi=items.findIndex(g=>g&&g.id===gameId)}sel=gi>=0?gi:0;flipped=false;spin=0;spinT=0;build();tuneTo(cur());updateInfo()}},
   launchGame:(g,s)=>{
     if(!g)return;
@@ -5534,8 +5536,8 @@ window.BS_FORK_BRIDGE={
   setHidden:(id,on)=>setHidden(id,on), // [FORK] Multi conta: Esconder desta conta
   reapplyLibrary:()=>lastLib?refresh(true,lastLib):Promise.resolve() // [FORK] Multi conta: the account's hidden list, without a new scan
 };
-// [FORK] hand-offs to the shelf (Play, Details, Settings, focus a game) close every fork modal first, so the upstream screen gets the input
-if(window.FORK_MODAL)FORK_MODAL.guardHandoffs(window.BS_FORK_BRIDGE,["launchGame","openDetails","openSettings","focusShelfGame"]);
+// [FORK] hand-offs to the shelf (Play, Details, Settings, Museum, focus a game) close every fork modal first, so the upstream screen gets the input
+if(window.FORK_MODAL)FORK_MODAL.guardHandoffs(window.BS_FORK_BRIDGE,["launchGame","openDetails","openSettings","openMuseum","focusShelfGame"]);
 
 // the faces the generated covers use (bundled in fonts/, linked from index.html) — so covers never bake in fallback fonts
 const ready=document.fonts&&document.fonts.load?Promise.all(["Lilita One","Bungee","Audiowide"].map(f=>document.fonts.load(`40px "${f}"`))):Promise.resolve();

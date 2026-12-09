@@ -3102,9 +3102,8 @@
   flex-wrap: wrap;
   padding: 18px 22px;
   border-radius: 16px;
-  background: linear-gradient(135deg, rgba(6, 78, 59, 0.55) 0%, rgba(15, 23, 42, 0.85) 65%, rgba(14, 165, 233, 0.18) 100%);
-  border: 1px solid rgba(52, 211, 153, 0.25);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  background: #17191e;
+  border: 1px solid rgba(243, 239, 232, 0.1);
 }
 
 .fk-loc-hero-left {
@@ -3114,39 +3113,38 @@
 }
 
 .fk-loc-emblem {
-  width: 58px;
-  height: 58px;
+  width: 52px;
+  height: 52px;
   border-radius: 14px;
-  background: rgba(6, 78, 59, 0.45);
-  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(243, 239, 232, 0.06);
+  border: 1px solid rgba(243, 239, 232, 0.12);
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.2);
 }
 .fk-loc-emblem img {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
 }
 
 .fk-loc-kicker {
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #34d399;
+  color: rgba(243, 239, 232, 0.58);
 }
 
 .fk-loc-title {
   margin: 2px 0 3px;
-  font-size: 22px;
-  font-weight: 800;
-  color: #f8fafc;
+  font-size: 20px;
+  font-weight: 600;
+  color: #f3efe8;
 }
 
 .fk-loc-sub {
-  font-size: 12.5px;
-  color: #cbd5e1;
+  font-size: 13px;
+  color: rgba(243, 239, 232, 0.65);
 }
 
 .fk-loc-hero-actions {
@@ -3164,34 +3162,35 @@
   gap: 10px;
   padding: 56px 24px;
   border-radius: 16px;
-  background: rgba(15, 23, 42, 0.55);
-  border: 1px dashed rgba(148, 163, 184, 0.22);
+  background: rgba(23, 25, 30, 0.72);
+  border: 1px dashed rgba(243, 239, 232, 0.14);
   text-align: center;
 }
 .fk-loc-empty h3 {
   margin: 4px 0 0;
-  font-size: 18px;
-  color: #f8fafc;
+  font-size: 17px;
+  font-weight: 600;
+  color: #f3efe8;
 }
 .fk-loc-empty p {
   margin: 0 0 8px;
   font-size: 13.5px;
-  color: #94a3b8;
+  color: rgba(243, 239, 232, 0.62);
   max-width: 460px;
 }
 
 .fk-loc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+  gap: 14px;
 }
 
 .fk-loc-card {
   display: flex;
   flex-direction: column;
-  border-radius: 13px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: #17191e;
+  border: 1px solid rgba(243, 239, 232, 0.09);
   overflow: hidden;
   cursor: pointer;
   outline: none;
@@ -3200,16 +3199,16 @@
 .fk-loc-card:hover,
 .fk-loc-card.fk-pad-focus,
 .fk-loc-card.selected {
-  transform: translateY(-4px);
-  border-color: #34d399;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), 0 0 0 2px rgba(52, 211, 153, 0.35);
+  transform: translateY(-3px);
+  border-color: #f3efe8;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.56);
 }
 
 .fk-loc-poster {
   position: relative;
   width: 100%;
-  padding-top: 138%;
-  background: linear-gradient(155deg, #0b221e 0%, #09111f 100%);
+  aspect-ratio: 3 / 4;
+  background: #12141a;
   overflow: hidden;
 }
 .fk-loc-cov {
@@ -3224,34 +3223,22 @@
 .fk-loc-fallback {
   position: absolute;
   inset: 0;
-  padding: 18px 14px;
+  padding: 20px 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 10px;
   text-align: center;
-  background: radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.2), rgba(9, 15, 28, 0.96));
-}
-.fk-loc-fallback img.exe-ico {
-  width: 62px;
-  height: 62px;
-  border-radius: 14px;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
-}
-.fk-loc-fallback img.svg-ico {
-  width: 54px;
-  height: 54px;
-  opacity: 0.85;
+  background: linear-gradient(155deg, #1d2028 0%, #12141a 100%);
 }
 .fk-loc-fallback span {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 600;
   line-height: 1.3;
-  color: #ecfdf5;
+  color: #f3efe8;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -3261,13 +3248,13 @@
   top: 8px;
   left: 8px;
   padding: 3px 8px;
-  border-radius: 99px;
+  border-radius: 999px;
   font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  background: rgba(6, 78, 59, 0.9);
-  border: 1px solid rgba(52, 211, 153, 0.45);
-  color: #a7f3d0;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: rgba(13, 14, 17, 0.82);
+  border: 1px solid rgba(243, 239, 232, 0.18);
+  color: #f3efe8;
   backdrop-filter: blur(4px);
   z-index: 2;
 }
@@ -3275,7 +3262,7 @@
 .fk-loc-card-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(6, 10, 18, 0.25) 0%, rgba(6, 10, 18, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(13, 14, 17, 0.18) 0%, rgba(13, 14, 17, 0.92) 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3301,6 +3288,9 @@
   justify-content: center;
   padding: 8px 10px !important;
   font-size: 12.5px !important;
+  background: #f3efe8 !important;
+  color: #111318 !important;
+  font-weight: 600 !important;
 }
 
 .fk-loc-mini-btns {
@@ -3317,32 +3307,27 @@
 .fk-loc-card-foot {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 10px 11px;
-  background: rgba(9, 14, 24, 0.92);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-.fk-loc-plat-mini {
-  width: 19px;
-  height: 19px;
-  flex-shrink: 0;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #14161b;
+  border-top: 1px solid rgba(243, 239, 232, 0.06);
 }
 .fk-loc-card-meta {
   min-width: 0;
   flex: 1;
 }
 .fk-loc-card-name {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 500;
+  color: #f3efe8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .fk-loc-card-sub {
-  font-size: 11px;
-  color: #94a3b8;
-  margin-top: 1px;
+  font-size: 11.5px;
+  color: rgba(243, 239, 232, 0.56);
+  margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5161,7 +5146,7 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   padding: 18px 28px 14px;
 }
 .fk-loc-top-inner {
-  max-width: 1180px;
+  max-width: 1600px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -5211,7 +5196,7 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   flex-wrap: wrap;
 }
 .fk-loc-tabs-wrap {
-  max-width: 1180px;
+  max-width: 1600px;
   margin: 14px auto 0;
   display: flex;
   align-items: center;
@@ -5225,7 +5210,7 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   padding: 22px 28px 36px !important;
 }
 .fk-loc-body-inner {
-  max-width: 1180px;
+  max-width: 1600px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;

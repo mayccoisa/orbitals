@@ -178,28 +178,28 @@ window.FORK_LOCAL_LIB = (() => {
 
     return `
       <div class="fk-loc-lib-wrap">
-        <div class="fk-loc-hero">
-          <div class="fk-loc-hero-left">
-            <div class="fk-loc-emblem">
-              <img src="${LOCAL_ICON_URL}" alt="${t('Jogos Locais')}">
+        ${!isModal ? `
+          <div class="fk-loc-hero">
+            <div class="fk-loc-hero-left">
+              <div class="fk-loc-emblem">
+                <img src="${LOCAL_ICON_URL}" alt="${t('Jogos Locais')}">
+              </div>
+              <div>
+                <div class="fk-loc-kicker">${t('PLATAFORMA LOCAL · HDs MONITORADOS')}</div>
+                <h2 class="fk-loc-title">${t('Biblioteca de Jogos Locais')}</h2>
+                <div class="fk-loc-sub">${t('{n} jogo(s) importado(s) em {p} pasta(s) monitorada(s)', { n: games.length, p: pastasCount })}</div>
+              </div>
             </div>
-            <div>
-              <div class="fk-loc-kicker">${t('PLATAFORMA LOCAL · HDs MONITORADOS')}</div>
-              <h2 class="fk-loc-title">${t('Biblioteca de Jogos Locais')}</h2>
-              <div class="fk-loc-sub">${t('{n} jogo(s) importado(s) em {p} pasta(s) monitorada(s)', { n: games.length, p: pastasCount })}</div>
-            </div>
-          </div>
-          ${!isModal ? `
             <div class="fk-loc-hero-actions">
-              <button type="button" class="rc-cta-primary" data-loclib-act="openScan" style="padding:9px 16px;font-size:13px">
+              <button type="button" class="fk-btn primary small" data-loclib-act="openScan">
                 ${t('+ Escanear e Importar Jogos')}
               </button>
-              <button type="button" class="fk-btn" data-loclib-act="openManage">
+              <button type="button" class="fk-btn small" data-loclib-act="openManage">
                 ${t('Pastas & Integridade')}
               </button>
             </div>
-          ` : ''}
-        </div>
+          </div>
+        ` : ''}
 
         <div class="fk-cap-toolbar" style="margin-bottom:14px">
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -240,21 +240,18 @@ window.FORK_LOCAL_LIB = (() => {
         ` : `
           <div class="fk-loc-grid">
             ${filtered.map(g => {
-              const cov = (g.art && g.art.front) || '';
-              const ico = (g.art && g.art.icon) || '';
+              const cov = (g.art && !g.art.madeFromIcon && g.art.front) || (g.art && g.art.hero) || '';
               const playedSec = (gStats[g.id] && gStats[g.id].totalSec) || 0;
+              const fallbackInner = window.FORK_DEFAULT_COVERS
+                ? window.FORK_DEFAULT_COVERS.html(g.title)
+                : `<div class="fk-loc-fallback"><span>${esc(g.title)}</span></div>`;
               return `
                 <div class="fk-loc-card" data-loc-play="${esc(g.id)}" tabindex="0">
                   <div class="fk-loc-poster">
-                    ${cov ? `<img class="fk-loc-cov" src="${esc(cov)}" alt="${esc(g.title)}" loading="lazy">` : `
-                      <div class="fk-loc-fallback">
-                        <img src="${esc(ico || LOCAL_ICON_URL)}" class="${ico ? 'exe-ico' : 'svg-ico'}" alt="" loading="lazy">
-                        <span>${esc(g.title)}</span>
-                      </div>
-                    `}
+                    ${cov ? `<img class="fk-loc-cov" src="${esc(cov)}" alt="${esc(g.title)}" loading="lazy" decoding="async">` : fallbackInner}
                     ${g.driveTag ? `<span class="fk-loc-drive-badge">${esc(g.driveTag)}</span>` : ''}
                     <div class="fk-loc-card-overlay">
-                      <button type="button" class="rc-cta-primary fk-loc-play-btn" data-loc-play-btn="${esc(g.id)}">${t('▶ Jogar')}</button>
+                      <button type="button" class="fk-btn primary fk-loc-play-btn" data-loc-play-btn="${esc(g.id)}">${t('▶ Jogar')}</button>
                       <div class="fk-loc-mini-btns">
                         <button type="button" class="fk-btn small" data-loc-details="${esc(g.id)}" title="${t('Detalhes e Trocar Capa')}">${t('Capa / Info')}</button>
                         <button type="button" class="fk-btn small" data-loc-explorer="${esc(g.id)}" title="${t('Abrir pasta no Windows Explorer')}">📂</button>
@@ -263,7 +260,6 @@ window.FORK_LOCAL_LIB = (() => {
                     </div>
                   </div>
                   <div class="fk-loc-card-foot">
-                    <img src="${LOCAL_ICON_URL}" class="fk-loc-plat-mini" alt="">
                     <div class="fk-loc-card-meta">
                       <div class="fk-loc-card-name" title="${esc(g.title)}">${esc(g.title)}</div>
                       <div class="fk-loc-card-sub">${playedSec > 0 ? t('{tempo} jogados', { tempo: esc(fmt(playedSec)) }) : esc(g.monitoredParent || t('Jogo Local'))}</div>

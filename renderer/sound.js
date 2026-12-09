@@ -335,6 +335,15 @@ window.Sound = (() => {
       hit({ freq: 493.88, dur: .075, vol: .22, at: .02, bright: 2400, verb: .1, attack: .002, breath: 0 });
     },
     hold() { hit({ freq: 523.25, dur: .038, vol: .24, bright: 2400, noise: .08, verb: .05, attack: .0015, breath: 0 }); },
+    go() {
+      hit({ freq: 392, dur: .09, vol: .36, bright: 2600, noise: .14, verb: .12, attack: .002, breath: 0, thump: 1.35, partials: [[1, 1, 1], [1.5, .25, .4]] });
+      hit({ freq: 587.33, dur: .14, vol: .34, at: .055, bright: 3200, noise: .08, verb: .18, attack: .002, breath: 0, thump: 1.15, partials: [[1, 1, 1], [2, .2, .35]] });
+      hit({ freq: 783.99, dur: .24, vol: .3, at: .115, bright: 3600, noise: .04, verb: .24, attack: .003, breath: 0, partials: [[1, 1, 1], [2, .16, .3]] });
+    },
+    toast() {
+      hit({ freq: 587.33, dur: .07, vol: .26, bright: 2800, noise: .08, verb: .1, attack: .002, breath: 0 });
+      hit({ freq: 880, dur: .12, vol: .24, at: .055, bright: 3400, noise: .04, verb: .14, attack: .002, breath: 0 });
+    },
     error() {
       hit({ freq: 185, dur: .09, vol: .36, bright: 1100, noise: .1, verb: .06, attack: .002, breath: 0, partials: [[1, 1, 1], [1.41, .35, .6]] });
       hit({ freq: 164.81, dur: .11, vol: .32, at: .09, bright: 950, noise: .08, verb: .06, attack: .002, breath: 0, partials: [[1, 1, 1], [1.41, .3, .6]] });
@@ -570,6 +579,7 @@ window.Sound = (() => {
   const packMusic = () => { const meta = curPack && packMeta.find(p => p.id === curPack); return meta && meta.matches && meta.matches.music ? curPack : ''; };
   function ambientStart(opts) {
     const c = ensure(); if (!c || !enabled) return;
+    if (c.state === 'suspended' && c.resume) c.resume().catch(() => {});
     const lv0 = Math.max(0, Math.min(1, opts && opts.level != null ? +opts.level : .4)), pm = opts && opts.track !== 'off' && !(opts && opts.preview) ? packMusic() : '';
     if (pm || (opts && opts.track === 'mine' && loaders.musicList)) { if (amb) ambientStop(false, true); extStart(pm ? 'pack' : 'mine', pm || 'mine', lv0); return; }
     if (ext) extStop();

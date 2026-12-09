@@ -534,3 +534,5 @@ body.reduce-motion .fka-row.is-plat .fka-heroic-crest {
 .fkg-stat-card.is-muted .fkg-stat-value { color: rgba(243, 239, 232, 0.5); font-weight: 500; }
 
 .fkl-tabs .fkl-view-btn { margin-left: auto; display: inline-flex; align-items: center; gap: calc(8 * var(--fkc-u)); min-height: 36px; padding: calc(6 * var(--fkc-u)) calc(14 * var(--fkc-u)); font-size: var(--fkc-caption); }
+.fkl-tabs .fkl-museum-btn { display: inline-flex; align-items: center; gap: calc(7 * var(--fkc-u)); min-height: 36px; padding: calc(6 * var(--fkc-u)) calc(14 * var(--fkc-u)); font-size: var(--fkc-caption); }
+.fkl-tabs .fkl-museum-btn.is-auto { margin-left: auto; }

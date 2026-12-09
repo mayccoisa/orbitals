@@ -241,6 +241,10 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
               <span>${t('Atualizar v{v}', { v: esc(window.FORK_UPDATER.getState().latestVersion) })}</span>
             </button>
           ` : ''}
+          <button type="button" class="rc-nav-item" data-nav="museum">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10v8M10 10v8M14 10v8M19 10v8M2 18h20M12 3l9 5H3l9-5z"/></svg>
+            <span>${t('Museu')}</span>
+          </button>
           <button type="button" class="rc-nav-item" data-nav="guide">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
             <span>${t('Guia rápido')}</span>
@@ -534,6 +538,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           <p class="rcd-sub">${t({ one: '1 plataforma ativa', other: '{n} plataformas ativas' }, { n: nPlat })} · ${t({ one: '1 jogo na biblioteca', other: '{n} jogos na biblioteca' }, { n: all.length })}</p>
         </div>
         <span class="rcd-sp"></span>
+        <button type="button" class="rcd-btn" data-rc-rescan="1" title="${t('Varrer emuladores, lojas e jogos locais')}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>${t('Atualizar biblioteca')}</span></button>
         <button type="button" class="rcd-btn" data-open-local="1">${ICO_FOLDER_BTN}<span>${t('Gerenciar jogos locais')}</span></button>
       </div>
 
@@ -610,7 +615,11 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${state.libFilterSys === 'steam' ? `
             <button type="button" class="fk-ico-btn${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}">${ICO_REFRESH}</button>
             <button type="button" class="fk-ico-btn" data-steam-act="downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}">${ICO_DOWNLOAD}</button>
-          ` : (isAll || state.libFilterSys === 'local') ? `
+          ` : isAll ? `
+            <button type="button" class="fk-ico-btn" data-rc-rescan="1" title="${t('Atualizar toda a biblioteca (emuladores, lojas e locais)')}" aria-label="${t('Atualizar toda a biblioteca')}">${ICO_REFRESH}</button>
+            <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICO_PLUS}</button>
+            <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICO_FOLDER}</button>
+          ` : state.libFilterSys === 'local' ? `
             <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICO_PLUS}</button>
             <button type="button" class="fk-ico-btn" data-local-quick="scan" title="${t('Buscar novos jogos locais')}" aria-label="${t('Buscar novos jogos locais')}">${ICO_REFRESH}</button>
             <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICO_FOLDER}</button>
@@ -1124,10 +1133,33 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       });
     });
 
+    let ctxMenuLoad = null;
+    const ensureCtxMenu = () => {
+      if (window.FORK_DESKTOP_CTX_MENU) return Promise.resolve(window.FORK_DESKTOP_CTX_MENU);
+      if (!ctxMenuLoad) ctxMenuLoad = new Promise(resolve => {
+        const sc = document.createElement('script');
+        sc.src = 'fork/desktop/desktop-context-menu.js';
+        sc.onload = () => resolve(window.FORK_DESKTOP_CTX_MENU || null);
+        sc.onerror = () => { ctxMenuLoad = null; resolve(null); };
+        document.head.appendChild(sc);
+      });
+      return ctxMenuLoad;
+    };
+
     mainEl.querySelectorAll('.rc-card').forEach(card => {
       card.addEventListener('click', () => {
         const item = byId.get(card.dataset.gid);
         if (item) ctx.openDetails(item.g, item.sh);
+      });
+      card.addEventListener('contextmenu', ev => {
+        const item = byId.get(card.dataset.gid);
+        if (!item) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const x = ev.clientX, y = ev.clientY;
+        ensureCtxMenu().then(mod => {
+          if (mod && mod.open) mod.open({ game: item.g, shelf: item.sh, ctx, x, y, onChanged: rerender });
+        });
       });
     });
 
@@ -1179,15 +1211,16 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         }
       });
     });
-    mainEl.querySelectorAll('[data-emu-refresh]').forEach(b => {
+    mainEl.querySelectorAll('[data-emu-refresh], [data-rc-rescan]').forEach(b => {
       b.addEventListener('click', async () => {
         b.disabled = true;
         b.classList.add('is-spinning');
         try {
-          if (window.boxshelf && window.boxshelf.scan) await window.boxshelf.scan();
+          if (window.BS_FORK_BRIDGE && window.BS_FORK_BRIDGE.rescanLibrary) await window.BS_FORK_BRIDGE.rescanLibrary();
+          else if (window.boxshelf && window.boxshelf.scan) await window.boxshelf.scan();
           rerender();
         } catch (e) {
-          console.warn('[fork:recomp-hub] emu refresh:', e && e.message);
+          console.warn('[fork:recomp-hub] library refresh:', e && e.message);
         } finally {
           b.disabled = false;
           b.classList.remove('is-spinning');
@@ -1276,6 +1309,10 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     root.querySelectorAll('[data-nav]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const n = btn.dataset.nav;
+        if (n === 'museum') {
+          if (ctx && ctx.openMuseum) ctx.openMuseum();
+          return;
+        }
         if (n === 'platforms') {
           state.libFromPlatforms = false;
           state.tab = 'platforms';

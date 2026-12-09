@@ -175,6 +175,12 @@
     });
     return psLoad;
   }
+  const ICO_MUSEUM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10h18M5 10v8M10 10v8M14 10v8M19 10v8M2 18h20M12 3l9 5H3l9-5z"/></svg>';
+  const ICO_RESCAN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+  function museumBtnHtml(hasAuto) {
+    return `<button type="button" class="fkc-btn fkl-museum-btn${hasAuto ? '' : ' is-auto'}" data-lib-rescan="1" data-fx data-fx-group="lib-tabs" data-fx-id="lib-rescan" data-fx-hints="ok:${t('Atualizar')};ltrt:${t('Trocar aba')};back:${t('Ir para a barra')}" title="${t('Varrer emuladores, lojas e jogos locais')}">${ICO_RESCAN}<span>${t('Atualizar')}</span></button>`
+      + `<button type="button" class="fkc-btn fkl-museum-btn" data-lib-museum="1" data-fx data-fx-group="lib-tabs" data-fx-id="lib-museum" data-fx-hints="ok:Abrir Museu 3D;ltrt:Trocar aba;back:Ir para a barra" title="Abrir Museu 3D">${ICO_MUSEUM}<span>Museu</span></button>`;
+  }
   function platViewBtnHtml() {
     const isShow = st && st.platView === 'showcase';
     // O X da Vitrine aparece só no rodapé (data-fx-hints), nunca dentro do botão
@@ -454,17 +460,17 @@
     // [FORK] Jogos Locais (D1): folders and "find new games" right in the platform
     const backHint = (isFavView || p.id === 'all' ? t('Ir para a barra') : t('Plataformas'));
     const hintTail = `${mHint.slice(1)}${mHint ? ';' : ''}back:${backHint}`;
-    const ICO_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
-    const ICO_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
-    const ICO_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
+    const ICO_REFRESH = ICO_RESCAN;
+    const ICO_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
+    const ICO_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
     const localBtns = isLocal
       ? `<button type="button" class="fkc-btn fkc-ico-act" data-local-act="scan" data-fx data-fx-group="content" data-fx-id="local-scan" title="${t('Buscar novos jogos')}" aria-label="${t('Buscar novos jogos')}" data-fx-hints="ok:${t('Buscar novos jogos')};${hintTail}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-folders" title="${t('Pastas monitoradas')}" aria-label="${t('Pastas monitoradas')}" data-fx-hints="ok:${t('Pastas')};${hintTail}">${ICO_FOLDER}</button>`
       : '';
     const steamBtns = isSteam
       ? `<button type="button" class="fkc-btn fkc-ico-act${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh" data-fx data-fx-group="content" data-fx-id="steam-refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button><button type="button" class="fkc-btn fkc-ico-act" data-steam-act="downloads" data-fx data-fx-group="content" data-fx-id="steam-downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}" data-fx-hints="ok:${t('Abrir Downloads Steam')};${hintTail}">${ICO_DOWNLOAD}</button>`
       : '';
-    const isEmuPlat = !isLocal && !isSteam && !isFavView && !['all', 'pc', 'recomp', 'epic', 'gog', 'xbox', 'xboxpc', 'ubisoft', 'ea', 'battlenet', 'media'].includes(p.id);
-    const emuRefreshBtn = isEmuPlat
+    const isOtherPlat = !isLocal && !isSteam && !isFavView;
+    const emuRefreshBtn = isOtherPlat
       ? `<button type="button" class="fkc-btn fkc-ico-act" data-emu-refresh="${esc(p.id)}" data-fx data-fx-group="content" data-fx-id="emu-refresh" title="${t('Atualizar jogos desta plataforma')}" aria-label="${t('Atualizar jogos desta plataforma')}" data-fx-hints="ok:${t('Atualizar jogos')};${hintTail}">${ICO_REFRESH}</button>`
       : '';
     const emptyAction = isLocal && !entries.length
@@ -576,10 +582,11 @@
     const showTabs = (st.view !== 'grid' || st.platId === 'all') && !colDeep;
     const allP = st.view === 'grid' && st.platId === 'all' ? st.platforms.find(x => x.id === st.platId) : null;
     const allN = allP ? hiddenOf(allP) : 0;
-    // [FORK] PR #1: a visão Vitrine vale nas lombadas; o filtro de não instalados, na grade de Todos
-    const extraTab = st.view === 'spines' && st.groups.length
+    // [FORK] PR #1: a visão Vitrine vale nas lombadas; o filtro de não instalados, na grade de Todos; Museu 3D sempre acessível na Biblioteca
+    const leftExtra = st.view === 'spines' && st.groups.length
       ? platViewBtnHtml()
       : (allN ? niBtnHtml('all', showNi(st.ctx, 'all'), allN, 'ltrt:Trocar aba;back:Ir para a barra', 'lib-tabs') : '');
+    const extraTab = st.groups.length ? `${leftExtra}${museumBtnHtml(!!leftExtra)}` : leftExtra;
     const tabsBar = showTabs ? libTabsHtml(currentLibTab(), extraTab) : '';
     st.psCtrl = null;
     if (st.view === 'collections' && colsMod()) {
@@ -659,6 +666,20 @@
     if (niEl) niEl.addEventListener('click', () => toggleNi());
     const pvEl = wrap.querySelector('[data-plat-view-toggle]');
     if (pvEl) pvEl.addEventListener('click', () => togglePlatView(true));
+    const musEl = wrap.querySelector('[data-lib-museum]');
+    if (musEl) musEl.addEventListener('click', () => {
+      if (st && st.ctx && st.ctx.openMuseum) st.ctx.openMuseum(st.platId && st.platId !== 'all' ? st.platId : '');
+    });
+    const rescanEl = wrap.querySelector('[data-lib-rescan]');
+    if (rescanEl) rescanEl.addEventListener('click', async () => {
+      rescanEl.disabled = true; rescanEl.classList.add('is-spinning');
+      try {
+        if (root.BS_FORK_BRIDGE && root.BS_FORK_BRIDGE.rescanLibrary) await root.BS_FORK_BRIDGE.rescanLibrary();
+        else if (root.boxshelf && root.boxshelf.scan) await root.boxshelf.scan();
+        if (st) { st.platforms = platformsOf(st.ctx); computeGroups(); render(); }
+      } catch (e) { console.warn('[fork:console-library] rescan:', e && e.message); }
+      finally { rescanEl.disabled = false; rescanEl.classList.remove('is-spinning'); }
+    });
     const sortEl = wrap.querySelector('[data-lib-sort]');
     if (sortEl) sortEl.addEventListener('click', () => cycleSort(true));
     wrap.querySelectorAll('[data-local-act]').forEach(b => b.addEventListener('click', () => {
@@ -669,7 +690,8 @@
       b.disabled = true;
       b.classList.add('is-spinning');
       try {
-        if (root.boxshelf && root.boxshelf.scan) await root.boxshelf.scan();
+        if (root.BS_FORK_BRIDGE && root.BS_FORK_BRIDGE.rescanLibrary) await root.BS_FORK_BRIDGE.rescanLibrary();
+        else if (root.boxshelf && root.boxshelf.scan) await root.boxshelf.scan();
         if (st) {
           st.platforms = (st.ctx.getStorePlatformsFull ? st.ctx.getStorePlatformsFull() : (st.ctx.getShelves ? st.ctx.getShelves() : [])) || st.platforms;
           render();

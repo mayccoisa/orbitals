@@ -63,34 +63,69 @@
     }).sort((a, b) => (b.games - a.games) || a.name.localeCompare(b.name, 'pt-BR'));
   }
 
+  function pageTitle(page) {
+    if (PAGES[page]) return PAGES[page];
+    if (String(page || '').startsWith('sys:')) {
+      const id = String(page).slice(4);
+      const hit = systemsList().find(s => s.id === id);
+      return hit ? hit.name : id.toUpperCase();
+    }
+    return '';
+  }
+
   function rows(page) {
     const cfg = getCfg();
+    if (String(page || '').startsWith('sys:')) {
+      const sysId = String(page).slice(4);
+      const s = systemsList().find(x => x.id === sysId);
+      if (!s) return [];
+      const dir = (s.c.romDirs || [])[0];
+      const emb = (root.FORK_EMU_HOTKEYS && root.FORK_EMU_HOTKEYS.renderEmblem) ? root.FORK_EMU_HOTKEYS.renderEmblem(s.id, s.name, 'md') : '';
+      const val = (snap.emuVal && snap.emuVal[s.id]) || null;
+      const emuBase = s.c.emulator ? base(s.c.emulator) : (s.emuName || t('Emulador'));
+      const verTag = (val && val.emuVersion) ? ` · ${val.emuVersion.startsWith('v') ? val.emuVersion : 'v' + val.emuVersion}` : '';
+      const emuLabel = `${emuBase}${verTag}`;
+      const emuStatusText = val ? val.emuMsg : (s.c.emulator ? t('Emulador: {nome}', { nome: base(s.c.emulator) }) : s.emuName ? t('Emulador: {nome}, encontrado sozinho', { nome: s.emuName }) : t('Emulador: encontrado sozinho'));
+      const emuPrefix = val && val.emuStatus === 'ok' ? '✓ ' : val && val.emuStatus === 'missing' ? '✕ ' : val && val.emuStatus === 'warn' ? '▲ ' : '';
+      const romStatusText = val ? (dir ? `${base(dir)} · ${val.romMsg}` : val.romMsg) : (dir ? t('Pasta: {pasta}', { pasta: base(dir) }) : t('Sem pasta de jogos'));
+      const romPrefix = val && val.romStatus === 'ok' ? '✓ ' : val && val.romStatus === 'missing' ? '✕' : val && (val.romStatus === 'empty' || val.romStatus === 'unset') ? '▲ ' : '';
+      const scanBusy = !!busy['scan:' + s.id];
+      const out = [
+        { section: t('Emulador e pasta de jogos'), id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', emblem: emb, title: emuLabel, sub: `${emuPrefix}${emuStatusText}`, btn: t('Selecionar emulador') },
+        { id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: t('Pasta dos jogos'), sub: `${romPrefix}${romStatusText}`, btn: dir ? t('Selecionar pasta') : t('Escolher pasta') },
+        { id: `scan:${s.id}`, type: 'action', title: t('Atualizar jogos desta pasta'), sub: t('{n} jogos na biblioteca · varre a pasta em busca de jogos novos', { n: s.games }), btn: scanBusy ? t('Atualizando…') : t('Atualizar pasta') }
+      ];
+      if (val && val.emuKind) {
+        out.push({ section: t('Mais opções'), id: `hk:${val.emuKind}`, cfg: 'openEmuHotkeys', type: 'action', title: t('Atalhos no controle'), sub: t('Configure combos no controle (ex.: LT + Y) para este emulador'), btn: t('Atalhos') });
+      }
+      if (val && val.canAutoUpdate) {
+        const updBusy = !!busy['emuUpd:' + s.id];
+        out.push({ id: `upd:${s.id}|${val.emuKind}`, cfg: 'emuUpdate', type: 'action', title: t('Atualizar {nome}', { nome: emuBase }), sub: t('Baixa a versão oficial preservando seus saves, BIOS e configurações'), btn: updBusy ? t('Atualizando…') : t('Atualizar') });
+      }
+      return out;
+    }
     if (page === 'library') {
       const list = systemsList();
       const vis = list.filter(s => s.shown);
       const hidden = list.filter(s => !s.shown);
       const out = [];
-      vis.forEach(s => {
+      vis.forEach((s, idx) => {
         const dir = (s.c.romDirs || [])[0];
         const emb = (root.FORK_EMU_HOTKEYS && root.FORK_EMU_HOTKEYS.renderEmblem) ? root.FORK_EMU_HOTKEYS.renderEmblem(s.id, s.name, 'md') : '';
         const val = (snap.emuVal && snap.emuVal[s.id]) || null;
-        const emuBase = s.c.emulator ? base(s.c.emulator) : (s.emuName || t('Emulador'));
-        const verTag = (val && val.emuVersion) ? ` · ${val.emuVersion.startsWith('v') ? val.emuVersion : 'v' + val.emuVersion}` : '';
-        const emuLabel = `${emuBase}${verTag}`;
-        const emuStatusText = val ? val.emuMsg : (s.c.emulator ? t('Emulador: {nome}', { nome: base(s.c.emulator) }) : s.emuName ? t('Emulador: {nome}, encontrado sozinho', { nome: s.emuName }) : t('Emulador: encontrado sozinho'));
-        const emuPrefix = val && val.emuStatus === 'ok' ? '✓ ' : val && val.emuStatus === 'missing' ? '✕ ' : val && val.emuStatus === 'warn' ? '▲ ' : '';
-        const romStatusText = val ? (dir ? `${base(dir)} · ${val.romMsg}` : val.romMsg) : (dir ? t('Pasta: {pasta}', { pasta: base(dir) }) : t('Sem pasta de jogos'));
-        const romPrefix = val && val.romStatus === 'ok' ? '✓ ' : val && val.romStatus === 'missing' ? '✕ ' : val && (val.romStatus === 'empty' || val.romStatus === 'unset') ? '▲ ' : '';
-        // Emulador primeiro, jogos depois (dono, 06/12/2026), agrupados por seção do console.
-        out.push({ section: s.name, id: `emu:${s.id}`, cfg: 'systems.emulator', type: 'action', emblem: emb, title: emuLabel, sub: `${emuPrefix}${emuStatusText}`, btn: t('Selecionar emulador') });
-        out.push({ id: `rom:${s.id}`, cfg: 'systems.romDirs', type: 'action', title: t('Pasta de jogos'), sub: `${romPrefix}${romStatusText}`, btn: dir ? t('Selecionar pasta') : t('Escolher pasta') });
-        if (val && val.emuKind) {
-          out.push({ id: `hk:${val.emuKind}`, cfg: 'openEmuHotkeys', type: 'action', title: t('Atalhos no controle'), sub: t('Configure combos no controle (ex.: LT + Y) para este emulador'), btn: t('Atalhos') });
-        }
-        if (val && val.canAutoUpdate) {
-          const updBusy = !!busy['emuUpd:' + s.id];
-          out.push({ id: `upd:${s.id}|${val.emuKind}`, cfg: 'emuUpdate', type: 'action', title: t('Atualizar {nome}', { nome: emuBase }), sub: t('Baixa a versão oficial preservando seus saves, BIOS e configurações'), btn: updBusy ? t('Atualizando…') : t('Atualizar') });
-        }
+        const emuBase = s.c.emulator ? base(s.c.emulator) : (s.emuName || t('Automático'));
+        const romPart = dir ? `${t('Pasta')}: ${base(dir)}` : t('Sem pasta');
+        const warn = val && (val.emuStatus === 'missing' || val.romStatus === 'missing') ? '✕ ' : '';
+        const gamesTxt = s.games ? ` · ${s.games} ${s.games === 1 ? t('jogo') : t('jogos')}` : '';
+        out.push({
+          section: idx === 0 ? t('Consoles e emuladores') : '',
+          id: `sys:${s.id}`,
+          type: 'link',
+          emblem: emb,
+          title: s.name,
+          sub: `${warn}${emuBase} · ${romPart}${gamesTxt}`,
+          val: t('Configurar')
+        });
       });
       if (hidden.length) {
         const cur = hidden[addPick % hidden.length];
@@ -242,6 +277,18 @@
       if (ns === 'steam' || ns === 'pc') rescan();
       return t('Preferência salva.');
     }
+    if (id.startsWith('sys:')) {
+      return { openSub: id };
+    }
+    if (id.startsWith('scan:')) {
+      const sysId = id.slice(5);
+      await step('scan:' + sysId, async () => {
+        if (bridge() && bridge().rescanLibrary) await bridge().rescanLibrary();
+        else if (bs() && bs().scan) await bs().scan();
+        if (f.emuValidate) { try { snap.emuVal = await f.emuValidate(); } catch (e) { /* keep old */ } }
+      });
+      return t('Pasta varrida e biblioteca atualizada.');
+    }
     if (id.startsWith('hk:')) {
       const emuKind = id.slice(3);
       if (root.FORK_EMU_HOTKEYS && root.FORK_EMU_HOTKEYS.openModal) root.FORK_EMU_HOTKEYS.openModal(emuKind);
@@ -281,7 +328,7 @@
         const cur = hidden[addPick % (hidden.length || 1)];
         if (!cur) return '';
         shownExtra.add(cur.id); addPick = 0;
-        return t('{console} adicionado. Escolha o emulador e, em seguida, a pasta de jogos.', { console: cur.name });
+        return { openSub: `sys:${cur.id}`, msg: t('{console} adicionado. Configure o emulador e a pasta de jogos.', { console: cur.name }) };
       }
       case 'steamPath': { const p = await pickPath('folder', t('Escolha a pasta da Steam')); if (!p) return ''; cfg.steam = cfg.steam || {}; cfg.steam.path = p; await saveCfg(); rescan(); return t('Pasta da Steam salva.'); }
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
@@ -314,7 +361,7 @@
     }
   }
 
-  const out = { PAGES, load, rows, select, act, askText };
+  const out = { PAGES, pageTitle, load, rows, select, act, askText };
   if (typeof module !== 'undefined' && module.exports) module.exports = out;
   else root.FORK_CONSOLE_SETTINGS_NATIVE = out;
 })(typeof window !== 'undefined' ? window : globalThis);

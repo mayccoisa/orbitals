@@ -294,6 +294,7 @@ function candidateConfigPaths(emuId, cfg, envOverride) {
   const home = os.homedir();
   const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
   const docs = path.join(home, 'Documents');
+  const oneDriveDocs = path.join(home, 'OneDrive', 'Documents');
   const exeDirs = collectExeDirs(cfg, emuId);
   const out = [];
 
@@ -303,14 +304,17 @@ function candidateConfigPaths(emuId, cfg, envOverride) {
   } else if (emuId === 'pcsx2') {
     for (const d of exeDirs) out.push(path.join(d, 'inis', 'PCSX2.ini'));
     out.push(path.join(docs, 'PCSX2', 'inis', 'PCSX2.ini'));
+    out.push(path.join(oneDriveDocs, 'PCSX2', 'inis', 'PCSX2.ini'));
     out.push(path.join(appData, 'PCSX2', 'inis', 'PCSX2.ini'));
   } else if (emuId === 'duckstation') {
     for (const d of exeDirs) out.push(path.join(d, 'settings.ini'));
     out.push(path.join(docs, 'DuckStation', 'settings.ini'));
+    out.push(path.join(oneDriveDocs, 'DuckStation', 'settings.ini'));
     out.push(path.join(appData, 'DuckStation', 'settings.ini'));
   } else if (emuId === 'dolphin') {
     for (const d of exeDirs) out.push(path.join(d, 'User', 'Config', 'Hotkeys.ini'));
     out.push(path.join(docs, 'Dolphin Emulator', 'Config', 'Hotkeys.ini'));
+    out.push(path.join(oneDriveDocs, 'Dolphin Emulator', 'Config', 'Hotkeys.ini'));
     out.push(path.join(appData, 'Dolphin Emulator', 'Config', 'Hotkeys.ini'));
   } else if (emuId === 'azahar') {
     for (const d of exeDirs) out.push(path.join(d, 'user', 'config', 'qt-config.ini'));
@@ -491,10 +495,17 @@ async function writeEmulatorHotkeys(emuId, hotkeys, cfg, pathOverrides) {
   }
 }
 
-function matchesExeName(exePath, exeNames) {
+const EXTRA_EXE_PATTERNS = {
+  n64: [/project64/i, /mupen64/i, /simple64/i, /rmg/i, /ares/i],
+  ps4: [/shadps4/i],
+  sw2: [/lichii/i, /eden/i, /ryujinx/i, /citron/i]
+};
+
+function matchesExeName(exePath, exeNames, sysId) {
   if (!exePath) return false;
   const base = path.basename(exePath).toLowerCase();
   if (/retroarch/.test(base)) return true;
+  if (sysId && EXTRA_EXE_PATTERNS[sysId] && EXTRA_EXE_PATTERNS[sysId].some(re => re.test(base))) return true;
   if (!Array.isArray(exeNames) || !exeNames.length) return base.endsWith('.exe');
   for (const pat of exeNames) {
     if (typeof pat !== 'string') continue;
@@ -508,7 +519,22 @@ function matchesExeName(exePath, exeNames) {
 }
 
 function inferEmuKind(sysId, exePath, emuName) {
-  const s = `${exePath || ''} ${emuName || ''}`.toLowerCase();
+  const exe = String(exePath || '').trim().toLowerCase();
+  const exeBase = exe ? path.basename(exe) : '';
+  // Quando há um executável configurado, identifica pelo executável real primeiro (evita que Project64 vire retroarch).
+  if (exeBase) {
+    if (/retroarch/.test(exeBase)) return 'retroarch';
+    if (/pcsx2/.test(exeBase)) return 'pcsx2';
+    if (/dolphin/.test(exeBase)) return 'dolphin';
+    if (/ppsspp/.test(exeBase)) return 'ppsspp';
+    if (/duckstation/.test(exeBase)) return 'duckstation';
+    if (/azahar|citra|lime3ds/.test(exeBase)) return 'azahar';
+    if (/eden|yuzu|suyu|sudachi|ryujinx/.test(exeBase)) return 'eden';
+    if (/cemu/.test(exeBase)) return 'cemu';
+    if (/rpcs3/.test(exeBase)) return 'rpcs3';
+    return '';
+  }
+  const s = String(emuName || '').toLowerCase();
   if (/retroarch/.test(s)) return 'retroarch';
   if (/pcsx2/.test(s) || sysId === 'ps2') return 'pcsx2';
   if (/dolphin/.test(s) || sysId === 'gc' || sysId === 'wii') return 'dolphin';
@@ -518,6 +544,16 @@ function inferEmuKind(sysId, exePath, emuName) {
   if (/eden|yuzu|suyu|sudachi|ryujinx/.test(s) || sysId === 'sw') return 'eden';
   if (/cemu/.test(s) || sysId === 'wiiu') return 'cemu';
   if (/rpcs3/.test(s) || sysId === 'ps3') return 'rpcs3';
+  return '';
+}
+
+function inferVersionFromPath(exePath) {
+  if (!exePath) return '';
+  const dirName = path.basename(path.dirname(String(exePath)));
+  const semver = dirName.match(/v?(\d+\.\d+(?:\.\d+)?)/i);
+  if (semver) return 'v' + semver[1];
+  const dateVer = dirName.match(/(20\d{2}-\d{2}-\d{2}|20\d{6})/);
+  if (dateVer) return dateVer[1];
   return '';
 }
 
@@ -567,7 +603,7 @@ function validateSystems(cfg, consolesList, pathOverrides) {
       if (!exists) {
         emuStatus = 'missing';
         emuMsg = 'Executável não encontrado';
-      } else if (!matchesExeName(exe, def.exeNames)) {
+      } else if (!matchesExeName(exe, def.exeNames, id)) {
         emuStatus = 'warn';
         emuMsg = 'Arquivo incomum para este console';
       } else {
@@ -607,7 +643,7 @@ function validateSystems(cfg, consolesList, pathOverrides) {
     }
 
     const { readMetaVersion, sourceById } = require('./emu-download');
-    const metaVersion = exe ? readMetaVersion(exe) : '';
+    const metaVersion = exe ? (readMetaVersion(exe) || inferVersionFromPath(exe)) : '';
     const canAutoUpdate = !!(emuKind && sourceById(emuKind));
     out[id] = {
       emuKind,

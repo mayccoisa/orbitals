@@ -845,6 +845,11 @@ window.FORK_HUB = (() => {
         closeVisualOnly();
         bridge().openSettings(opts);
       },
+      openMuseum: at => {
+        if (!bridge() || !bridge().openMuseum) return;
+        closeVisualOnly();
+        bridge().openMuseum(at);
+      },
       lib3dOn,
       setLayout: id => setLayout(id, true),
       toggleFavorite: gameId => bridge() && bridge().toggleFavorite && bridge().toggleFavorite(gameId),
@@ -1975,6 +1980,7 @@ window.FORK_HUB = (() => {
       openTool(sec);
     },
     openSettings: opts => makeContext().openSettings(opts),
+    openMuseum: at => makeContext().openMuseum(at),
     routeDetails: (game, shelf) => {
       if (upstreamDetailsBypass || !game || !desktopOwnsDetails()) return false;
       makeContext().openDetails(game, shelf);

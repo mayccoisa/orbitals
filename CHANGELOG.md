@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.35.0] - 2026-12-09
+
+## Orbitals Game v1.35.0
+
+### Novidades desta versão
+- **Museu 3D resgatado no Console e no Desktop:** acesso direto ao Museu 3D pela barra da Biblioteca no Modo Console e pela barra lateral do Modo Desktop, entregando o foco ao Museu e voltando exatamente de onde você parou ao sair.
+- **Nova categoria nativa "Som" nas Configurações do Console + áudio Xbox e música de fundo corrigidos:** configure efeitos sonoros, estilo dos sons (`Console (Xbox)` padrão, Aero, Instrumento, etc.), volume dos efeitos, música de fundo (`Drift`, `Night`, `Glow`, `Sua música`, `Desligada`), volume da música, som ambiente do Museu e dispositivo de saída ao vivo, sem sair do Modo Console.
+- **Clique direito nos jogos do Modo Desktop + modal "Editar jogo" + Abrir pasta do jogo:** clique com o botão direito em qualquer cartão de jogo para jogar, favoritar, abrir a nova modal de edição rápida (nome, status, capa e visibilidade) ou abrir a pasta local do jogo — opção também adicionada dentro do Perfil do Jogo no Console e no Desktop (Local, Steam, Recomp e ROMs).
+- **Consoles e emuladores agrupados em subtelas + Atualizar biblioteca:** cada console aparece como 1 linha navegável nas Configurações, abrindo sua subtela com seletor de emulador, pasta de jogos e botão **Atualizar pasta**; botões de **Atualizar biblioteca** (varrer tudo) e **Atualizar jogos** por plataforma disponíveis na Biblioteca do Console e do Desktop.
+- **Tela de Jogos Locais redesenhada no padrão Orbitals:** removidos o banner redundante e a paleta verde-petróleo antiga; grade mais ampla com 7–9 colunas, capas padrão Orbitals sem ícone do `.exe` e selos de HD discretos.
+- **Validador de emuladores refinado em hardware real:** `Project64.exe` (N64) não é mais confundido com RetroArch; `shadPS4QtLauncher.exe` (PS4) e `lichii.exe` (Switch 2) reconhecidos como válidos; detecção automática de versão pela pasta do emulador (`v2.4.0`, `v3.0`, etc.) e suporte a caminhos OneDrive/Documents na busca de hotkeys.
+
 ## [1.34.0] - 2026-12-08
 
 ## Orbitals Game v1.34.0

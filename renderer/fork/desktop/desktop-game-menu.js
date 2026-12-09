@@ -14,7 +14,9 @@
   function actionsFor(game, shelf, has) {
     const g = game || {};
     const out = [{ id: 'rename', label: t('Renomear jogo') }, { id: 'cover', label: t('Trocar capa') }];
-    if (String(g.source || '') === 'local' && has.localOpenFolder) out.push({ id: 'folder', label: t('Abrir pasta do jogo') });
+    if (g.installed !== false && (has.openGameFolder || (String(g.source || '') === 'local' && has.localOpenFolder))) {
+      out.push({ id: 'folder', label: t('Abrir pasta do jogo') });
+    }
     if (g.kind === 'rom' && shelf && shelf.hasEmulator && has.launchEmulator) out.push({ id: 'emu', label: shelf.emulatorName ? t('Abrir {emulador}', { emulador: shelf.emulatorName }) : t('Abrir emulador') });
     if (g.kind === 'rom' && g.file && has.artStudio) out.push({ id: 'studio', label: 'Art Studio' });
     return out;
@@ -24,7 +26,7 @@
     const { st, esc } = h;
     if (!root.FORK_MODAL || !st) return;
     const fork = h.forkApi() || {};
-    const acts = actionsFor(st.game, st.shelf, { localOpenFolder: !!fork.localOpenFolder, launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio });
+    const acts = actionsFor(st.game, st.shelf, { openGameFolder: !!fork.openGameFolder, localOpenFolder: !!fork.localOpenFolder, launchEmulator: !!app().launchEmulator, artStudio: !!app().artStudio });
     const r = anchor ? anchor.getBoundingClientRect() : { right: innerWidth - 32, bottom: 120 };
     const back = root.FORK_MODAL.open({
       className: 'fkd-menu-back',
@@ -87,7 +89,10 @@
     const fork = h.forkApi() || {};
     if (act === 'rename') return openRename(h);
     if (act === 'cover') return openCoverSearch(h);
-    if (act === 'folder' && fork.localOpenFolder) return fork.localOpenFolder(st.game.id).catch(e => console.warn('[fork:desktop-menu] abrir pasta:', e && e.message));
+    if (act === 'folder') {
+      if (fork.openGameFolder) return fork.openGameFolder({ id: st.game.id, systemId: st.shelf && st.shelf.id, file: st.game.file }).catch(e => console.warn('[fork:desktop-menu] abrir pasta:', e && e.message));
+      if (fork.localOpenFolder) return fork.localOpenFolder(st.game.id).catch(e => console.warn('[fork:desktop-menu] abrir pasta:', e && e.message));
+    }
     if (act === 'emu' && app().launchEmulator) return app().launchEmulator(st.shelf.id).catch(e => console.warn('[fork:desktop-menu] emulador:', e && e.message));
     if (act === 'studio' && st.ctx && st.ctx.openSettings) {
       if (root.FORK_MODAL) root.FORK_MODAL.closeAll(); // camadas fora antes do upstream (modal-input-isolation §5)

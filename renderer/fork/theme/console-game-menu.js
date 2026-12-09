@@ -22,6 +22,7 @@
     if (pc && has.coverSearch) out.push('cover-search');
     if (pc && has.coverOwn) out.push('cover-own');
     if (pc && has.picker) out.push('icon-search', 'hero-search'); // ícone e fundo só com o picker de busca de imagens
+    if (g.installed !== false && has.openGameFolder) out.push('folder');
     return out;
   }
   function statusOf(cfg, id) {
@@ -99,7 +100,7 @@
   const msg = () => '<p class="fkgm-msg" data-gm-msg role="status" hidden></p>';
 
   function has() {
-    return { status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker };
+    return { status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker, openGameFolder: !!(app().fork && app().fork.openGameFolder) };
   }
   function statusEnd(h) {
     const S = root.FORK_GAME_STATUS;
@@ -128,6 +129,7 @@
     if (acts.includes('cover-search') || acts.includes('cover-own')) rows.push(row('cover', 'book-image', t('Capa'), coverSub));
     if (acts.includes('icon-search')) rows.push(row('icon-search', 'app-window', t('Ícone'), t('Imagem pequena usada nas listas')));
     if (acts.includes('hero-search')) rows.push(row('hero-search', 'wallpaper', t('Imagem de fundo'), t('A arte que fica atrás desta tela')));
+    if (acts.includes('folder')) rows.push(row('folder', 'folder-open', t('Abrir pasta do jogo'), t('Mostrar os arquivos locais deste jogo no Explorer')));
     if (!rows.length) rows.push(`<p class="fkgm-sec">${t('Este jogo não tem opções aqui.')}</p>`);
     return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', t('Abrir')], ['back', t('Fechar')]])}`;
   }
@@ -293,6 +295,14 @@
     else if (a === 'cover-own') openCoverPicker(m.h.game, 'own');
     else if (a === 'icon-search') openCoverPicker(m.h.game, 'icon');
     else if (a === 'hero-search') openCoverPicker(m.h.game, 'hero');
+    else if (a === 'folder') {
+      const f = app().fork;
+      if (f && f.openGameFolder) {
+        f.openGameFolder({ id: m.h.game.id, systemId: (m.h.shelf && m.h.shelf.id) || m.h.platId || '', file: m.h.game.file || '' })
+          .then(res => { if (!res || !res.ok) say((res && res.error) || t('Pasta local deste jogo não encontrada.')); })
+          .catch(e => { console.warn('[fork:console-game-menu] abrir pasta:', e && e.message); say(t('Não foi possível abrir a pasta.')); });
+      }
+    }
   }
 
   function wire() {
@@ -355,7 +365,7 @@
   function openFor(st) {
     if (!st || !st.game || !st.game.id) return false;
     const sh = st.shelf;
-    return open({ game: st.game, ctx: st.ctx, engine: st.engine, mountEl: st.el, plat: (sh && (sh.name || sh.title || sh.id)) || '',
+    return open({ game: st.game, shelf: sh, ctx: st.ctx, engine: st.engine, mountEl: st.el, plat: (sh && (sh.name || sh.title || sh.id)) || '',
       onRenamed: nt => { const h = st.el.querySelector('#fkg-title'); if (h) h.textContent = nt; },
       onStatus: v => {
         const b = st.el.querySelector('[data-gstatus]');

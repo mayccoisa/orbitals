@@ -378,6 +378,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     onEmuDlProgress: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:emudl:progress', h); return () => ipcRenderer.removeListener('fork:emudl:progress', h); },
     onProfilesChanged: fn => { const h = (_e, d) => fn(d); ipcRenderer.on('fork:profiles:changed', h); return () => ipcRenderer.removeListener('fork:profiles:changed', h); },
     localOpenFolder: id => call('fork:local:openFolder', { id: String(id || '') }),
+    openGameFolder: o => call('fork:game:openFolder', o || {}),
     storeGet: o => call('fork:store:get', o || {}),
     storeSetConfig: patch => call('fork:store:setConfig', patch || {}),
     storeDetail: o => call('fork:store:detail', o || {}),
