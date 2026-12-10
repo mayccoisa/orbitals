@@ -60,5 +60,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   // Configurações do Console › Perfil ao iniciar
   "Na próxima abertura, entra direto com {nome}.": "Next time it opens, it goes straight in as {nome}.",
   "Na próxima abertura, o Orbitals pergunta qual perfil usar.": "Next time it opens, Orbitals asks which profile to use.",
-  "Não foi possível salvar o perfil ao iniciar.": "Couldn't save the startup profile."
+  "Não foi possível salvar o perfil ao iniciar.": "Couldn't save the startup profile.",
+  // Apps que iniciam junto: Armoury Crate / Lossless Scaling detectados sozinhos (09/12/2026)
+  "App da Microsoft Store": "Microsoft Store app",
+  "detectado automaticamente": "detected automatically"
 });

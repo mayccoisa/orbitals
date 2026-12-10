@@ -356,7 +356,7 @@
               <div class="cb-app-card">
                 <div class="cb-row-txt">
                   <b>${esc(a.name)}</b>
-                  <span>${esc(a.path)}</span>
+                  <span>${esc(a.path || (a.aumid ? t('App da Microsoft Store') : ''))}${a.autoKey ? ' · ' + esc(t('detectado automaticamente')) : ''}</span>
                 </div>
                 <div class="cb-app-actions">
                   <button type="button" class="fk-btn small" data-fkey="app:min:${idx}" data-cb-appmin="${esc(a.id)}">

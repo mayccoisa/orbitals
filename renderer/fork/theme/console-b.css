@@ -536,3 +536,14 @@ body.reduce-motion .fka-row.is-plat .fka-heroic-crest {
 .fkl-tabs .fkl-view-btn { margin-left: auto; display: inline-flex; align-items: center; gap: calc(8 * var(--fkc-u)); min-height: 36px; padding: calc(6 * var(--fkc-u)) calc(14 * var(--fkc-u)); font-size: var(--fkc-caption); }
 .fkl-tabs .fkl-museum-btn { display: inline-flex; align-items: center; gap: calc(7 * var(--fkc-u)); min-height: 36px; padding: calc(6 * var(--fkc-u)) calc(14 * var(--fkc-u)); font-size: var(--fkc-caption); }
 .fkl-tabs .fkl-museum-btn.is-auto { margin-left: auto; }
+/* Telas estreitas (ROG Ally a 150%: ~1280 px): a fonte tem piso de 14 px mas os espaços encolhem com a largura,
+   então as abas espremiam e o texto quebrava em 2-3 linhas. Nada da barra quebra linha nem encolhe. */
+.fkl-tabs > * { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 1600px) {
+  .fkl-tabs { gap: 0.75em; }
+  .fkl-tabs .fkl-tab { font-size: var(--fkc-body); padding-left: 0.2em; padding-right: 0.2em; }
+  /* Atualizar e Museu ficam só com o ícone; o nome continua no title e no rodapé de teclas */
+  .fkl-tabs .fkl-museum-btn > span { display: none; }
+  .fkl-tabs .fkl-museum-btn { padding-left: 10px; padding-right: 10px; }
+  .fkl-tabs .fkl-view-btn { padding-left: 10px; padding-right: 10px; }
+}

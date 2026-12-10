@@ -42,7 +42,7 @@ window.Museum = (() => {
     applyLight(); applyAtmos(); if (lightK >= 1) lightFrom = null;
   }
   // the room's fixed lights, the dark beyond it and the exposure: plain values, no shader changes
-  const AMB_LIFT = () => (window.bsPlatform && window.bsPlatform.os === 'android' ? 1.45 : 1); // (the handheld's pooled lamps: see poolLamps)
+  const AMB_LIFT = () => (lampPooled() ? 1.45 : 1); // [FORK] compensa o pool de 3 SpotLights também no Windows (see poolLamps)
   function applyAtmos() { if (!light || !scene) return; if (ambL) { ambL.color.copy(light.ambC); ambL.intensity = light.amb * AMB_LIFT(); } if (moonL) moonL.intensity = light.moon; rimLs.forEach((r, i) => { r.color.copy(i ? light.rimR : light.rimL); r.intensity = light.rim; });
     if (scene.background && scene.background.isColor) scene.background.copy(light.bg); if (scene.fog) scene.fog.color.copy(light.bg); if (renderer) renderer.toneMappingExposure = light.exp; }
   const LAMP = () => light.lampI * (room ? room.bright : 1);
@@ -111,7 +111,7 @@ window.Museum = (() => {
     if (!re) return; const now = performance.now(); if (now - lostAt > 60000) lostN = 0; lostAt = now; if (++lostN > 2) return;
     setTimeout(() => { if (active || lastOpen !== re || failed) return; try { open(Object.assign(re.data, { walkIn: false }), Object.assign({}, re.h, { onShown: null })); } catch (e) { console.warn('museum rebuild', e); } }, 500);
   }
-  function resize() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); /* a minimised window reports 0 × 0 */ const prCap = Math.min(1, perf().pr); /* [FORK] sem supersampling 1.25x no Museu */ renderer.setPixelRatio(Math.max(.5, Math.min(devicePixelRatio || 1, prCap * (window.BS_AUTOZOOM || 1)) * dynScale)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  function resize() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); /* a minimised window reports 0 × 0 */ const prCap = Math.min(1, perf().pr); /* [FORK] sem supersampling 1.25x no Museu */ renderer.setPixelRatio(Math.max(.5, Math.min(devicePixelRatio || 1, prCap * (window.BS_AUTOZOOM || 1)) * dynScale)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (wall && rows.length) syncViewRange(); }
   // Images decode off the main thread (ImageBitmap) and at most three load at once, so a wall of spines doesn't stutter the frame
   const loadQ = []; let loading = 0;
   // pictures are handed to the graphics card a few per frame (see uploadSome) instead of all on the frame they first show
@@ -693,17 +693,20 @@ window.Museum = (() => {
     const PAIR_GAP = .85;
     // a case's height: 1 for the usual 190 mm cases; smaller ones (3DS) say so in their style (h) and stand on the same shelf
     const dims = r => { const st = r.style, ch = H * (st.h || 1), w = ch * st.ratio, d = Math.max(.045, w * st.depth), consoleW = Math.max(1.3, w * 1.7); return { w, d, consoleW, totalW: r.games.length * (d + gap) + (r.games.length >= 3 ? .16 : 0) + consoleW + .5 + PLQ }; };
-    // 1) Divide consoles que excedem a largura real MAX_LINE_W em fileiras consecutivas balanceadas
+    // [FORK] Alarga o limite em coleções grandes para manter proporção 16:9 sem criar torre vertical estreita
+    const sumW = data.reduce((a, r) => a + dims(r).totalW, 0);
+    const lineW = Math.max(MAX_LINE_W, Math.min(26, Math.sqrt(sumW * ROW * 1.45)));
+    // 1) Divide consoles que excedem a largura real lineW em fileiras consecutivas balanceadas
     const segments = [];
     data.forEach(r => {
       const n = (r.games || []).length;
       const dm = dims(r);
-      if (dm.totalW <= MAX_LINE_W || n <= 1) {
+      if (dm.totalW <= lineW || n <= 1) {
         segments.push({ ...r, partOf: r.id, partIdx: 0, partCount: 1 });
         return;
       }
       const overhead = dm.consoleW + .5 + PLQ + .16;
-      const maxPerLine = Math.max(12, Math.floor((MAX_LINE_W - overhead) / (dm.d + gap)));
+      const maxPerLine = Math.max(12, Math.floor((lineW - overhead) / (dm.d + gap)));
       const parts = Math.ceil(n / maxPerLine);
       const per = Math.ceil(n / parts);
       for (let p = 0; p < parts; p++) {
@@ -725,7 +728,7 @@ window.Museum = (() => {
     for (let i = 0; i < segments.length; ) {
       const a = segments[i], da = dims(a);
       const b = segments[i + 1], db = b ? dims(b) : null;
-      const canPair = b && a.partCount === 1 && b.partCount === 1 && (da.totalW + PAIR_GAP + db.totalW <= MAX_LINE_W);
+      const canPair = b && a.partCount === 1 && b.partCount === 1 && (da.totalW + PAIR_GAP + db.totalW <= lineW);
       if (canPair) {
         const idxA = laid.length, idxB = idxA + 1;
         laid.push({ ...a, lineIdx, slot: 0, x0: 0, x1: da.totalW, paired: true, pairWith: idxB });
@@ -1021,6 +1024,21 @@ window.Museum = (() => {
     const z = Math.max((wallH + 1.5) / 2 / Math.tan(fov / 2), (w + .8) / 2 / Math.tan(fov / 2) / (asp * (1 - side))) + .35;
     const visW = 2 * z * Math.tan(fov / 2) * asp; return { x: (l + r) / 2 + visW * side / 2, y: -(numLines - 1) * ROW / 2 + .15, z };
   }
+  // [FORK] Ajusta fog e camera.far conforme o alcance real da visão geral para a estante nunca sumir na névoa
+  function syncViewRange() {
+    if (!camera || !scene) return;
+    const ov = overview(), rv = roomOverview();
+    const maxZ = Math.max(isFinite(ov.z) ? ov.z : 16, isFinite(rv.z) ? rv.z : 16);
+    if (scene.fog) {
+      scene.fog.near = Math.max(16, maxZ + 12);
+      scene.fog.far = Math.max(46, maxZ + 44);
+    }
+    const wantFar = Math.max(90, maxZ + 70);
+    if (Math.abs(camera.far - wantFar) > 1) {
+      camera.far = wantFar;
+      camera.updateProjectionMatrix();
+    }
+  }
 
   let warmed = false;
   // Compile the museum's shaders and environment while the shelf is idle, so the first real open doesn't stutter
@@ -1083,6 +1101,7 @@ window.Museum = (() => {
     tvOn = data.tv === true; // before the rack: the room's extras make way for the TV
     lastLib = data.lib || []; try { buildRack(lastLib); } catch (e) { console.warn('rack', e); }
     try { buildTV(); } catch (e) { console.warn('tv', e); }
+    syncViewRange();
     const all = []; rows.forEach(r => r.boxes.forEach(b => { all.push(b.userData.g.id); b.userData.isNew = seen.size > 0 && !seen.has(b.userData.g.id) && !b.userData.mail; if (b.userData.isNew) { b.userData.slide = 1; b.position.z = b.userData.home.z + 1.1; } }));
     try { localStorage.setItem('museum-seen', JSON.stringify(all)); } catch {}
     rowI = Math.min(rowI, rows.length - 1); colI = 0; wide = false; holding = null; heldCase = null; shadowRow = -1; lastInput = woke();
@@ -2267,7 +2286,8 @@ window.Museum = (() => {
         wall.add(l, l.target); return l;
       });
     }
-    const mid = rows.length <= 3 ? 1 : Math.max(1, Math.min(rows.length - 2, rowI));
+    const focusRow = (wide && wideSel < rows.length) ? wideSel : rowI;
+    const mid = rows.length <= 3 ? 1 : Math.max(1, Math.min(rows.length - 2, focusRow));
     const shOn = !!(renderer && renderer.shadowMap.enabled);
     lampPool.forEach((l, k) => {
       const idx = mid - 1 + k, rw = rows[idx];
@@ -2275,7 +2295,7 @@ window.Museum = (() => {
       const s = rw.lamp, y = rw.group.position.y;
       l.position.set(s.position.x, s.position.y + y, s.position.z); l.target.position.set(s.target.position.x, s.target.position.y + y, s.target.position.z);
       l.intensity = s.visible === false ? 0 : s.intensity * POOL_LIFT; l.color.copy(s.color); l.angle = s.angle; l.penumbra = s.penumbra; l.distance = s.distance; l.decay = s.decay;
-      l.castShadow = shOn && idx === rowI && s.visible !== false;
+      l.castShadow = shOn && idx === focusRow && s.visible !== false;
     });
   }
   // [FORK] Culling de prateleiras, caixas fora da câmera e lacres transparentes distantes

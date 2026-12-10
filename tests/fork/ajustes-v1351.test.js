@@ -65,13 +65,17 @@ test('Museu 3D: otimizações de performance (pool de luzes, culling, segments 2
   assert.match(mus, /rw\.boxes\.forEach\(b => \{ b\.castShadow = want; \}\)/);
 });
 
-test('Museu 3D: até 2 consoles por fileira e quebra pela largura física MAX_LINE_W + navegação contínua', () => {
+test('Museu 3D: até 2 consoles por fileira, largura adaptativa lineW + fog/câmera dinâmicos e navegação contínua', () => {
   const mus = read('renderer', 'museum.js');
 
   assert.match(mus, /const MAX_LINE_W = 10\.8;/);
   assert.match(mus, /const PAIR_GAP = \.85;/);
-  assert.match(mus, /dm\.totalW <= MAX_LINE_W/);
-  assert.match(mus, /da\.totalW \+ PAIR_GAP \+ db\.totalW <= MAX_LINE_W/);
+  assert.match(mus, /const lineW = Math\.max\(MAX_LINE_W,/);
+  assert.match(mus, /dm\.totalW <= lineW/);
+  assert.match(mus, /da\.totalW \+ PAIR_GAP \+ db\.totalW <= lineW/);
+  assert.match(mus, /function syncViewRange\(\)/);
+  assert.match(mus, /const AMB_LIFT = \(\) => \(lampPooled\(\) \? 1\.45 : 1\);/);
+  assert.match(mus, /const focusRow = \(wide && wideSel < rows\.length\) \? wideSel : rowI;/);
   assert.match(mus, /function rowAtLine\(targetLine, wantSlot\)/);
   assert.match(mus, /r\.partCount > 1 && r\.partIdx < r\.partCount - 1/);
   assert.match(mus, /r\.slot === 0 && r\.pairWith >= 0/);

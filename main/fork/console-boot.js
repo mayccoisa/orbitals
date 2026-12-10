@@ -42,6 +42,14 @@ const BLOCKED_STARTUP_TOKENS = [
   'orbitalsgame', 'orbitals game', 'orbitals-game', 'meuhub', 'meu hub', 'meu-hub', 'boxshelf', 'meuhubshellhost', 'securityhealth'
 ];
 
+const CMD_EXE = () => path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'cmd.exe');
+// Arguments for spawn(cmd, ..., { windowsVerbatimArguments: true }). `cmd /s /c "<line>"` drops only the outer pair
+// of quotes and runs <line> exactly, so paths with spaces and quoted Run entries survive. Without verbatim, Node
+// escapes the inner quotes as \" (which cmd ignores) and, without /s, cmd strips the first and last quote itself.
+function cmdStartArgs(line) {
+  return ['/d', '/s', '/c', `"${line}"`];
+}
+
 const DEFAULT_CONFIG = {
   shellBootEnabled: false,
   restoreStartupAppsOnDesktop: true,
@@ -52,7 +60,8 @@ const DEFAULT_CONFIG = {
   pauseQbtOnGame: false,
   autoHideCursor: true,
   autoHideCursorMs: 1500,
-  customStartupApps: [] // [{ id, name, path, args, startMinimized, enabled }]
+  customStartupApps: [], // [{ id, name, path, args, startMinimized, enabled, aumid?, procName?, autoKey? }]
+  autoDetectedStartup: [] // apps já oferecidos pela detecção automática ('armourycrate', 'lossless')
 };
 
 // Self-contained C# 5 Win32 GUI Guardian (/target:winexe -> ZERO console flash at login!)
@@ -694,10 +703,19 @@ function createConsoleBootManager(options = {}) {
   function normalizeApp(item) {
     if (!item || typeof item !== 'object') return null;
     const p = String(item.path || '').trim().replace(/^"(.*)"$/, '$1');
-    if (!p) return null;
+    // app da Microsoft Store (Armoury Crate do Ally): sem .exe, abre por shell:AppsFolder\<AUMID>
+    const aumid = /^[\w.-]+_[a-z0-9]+![\w.-]+$/i.test(String(item.aumid || '')) ? String(item.aumid) : '';
+    if (!p && !aumid) return null;
+    const extra = {};
+    if (aumid) {
+      extra.aumid = aumid;
+      extra.procName = String(item.procName || '').replace(/[^\w.-]/g, '').slice(0, 80);
+    }
+    if (item.autoKey) extra.autoKey = String(item.autoKey).replace(/[^\w-]/g, '').slice(0, 40);
     return {
+      ...extra,
       id: String(item.id || `app_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`),
-      name: String(item.name || path.basename(p, path.extname(p))).trim().slice(0, 80),
+      name: String(item.name || (p ? path.basename(p, path.extname(p)) : 'App')).trim().slice(0, 80),
       path: p,
       args: String(item.args || '').trim().slice(0, 400),
       startMinimized: item.startMinimized !== false,
@@ -844,7 +862,7 @@ function createConsoleBootManager(options = {}) {
   function addCustomStartupApp(item) {
     const norm = normalizeApp(item);
     if (!norm) throw new Error('Selecione um executável válido.');
-    const existingIdx = cfg.customStartupApps.findIndex(a => a.path.toLowerCase() === norm.path.toLowerCase());
+    const existingIdx = norm.path ? cfg.customStartupApps.findIndex(a => a.path && a.path.toLowerCase() === norm.path.toLowerCase()) : -1;
     if (existingIdx >= 0) {
       cfg.customStartupApps[existingIdx] = { ...cfg.customStartupApps[existingIdx], ...norm, id: cfg.customStartupApps[existingIdx].id };
     } else {
@@ -874,43 +892,85 @@ function createConsoleBootManager(options = {}) {
 
   async function startCustomGamingApps() {
     if (platform !== 'win32') return { started: 0 };
-    const enabledApps = (cfg.customStartupApps || []).filter(a => a && a.enabled && a.path);
+    const enabledApps = (cfg.customStartupApps || []).filter(a => a && a.enabled && (a.path || a.aumid));
     if (!enabledApps.length) return { started: 0 };
     const running = await getRunningProcessNames();
     let started = 0;
 
     for (const item of enabledApps) {
+      if (item.aumid) {
+        if (item.procName && running.has(item.procName.toLowerCase())) { logc('custom startup app already running, skipped:', item.name); continue; }
+        try {
+          // ShellExecute resolve shell:AppsFolder no próprio processo: não precisa do Explorer como shell
+          const c = spawn(CMD_EXE(), cmdStartArgs(`start "" "shell:AppsFolder\\${item.aumid}"`), { windowsHide: true, detached: true, stdio: 'ignore', windowsVerbatimArguments: true });
+          c.on('error', e => logc('failed to start store app:', item.name, e.message));
+          c.unref();
+          started++;
+          logc('started store app:', item.name);
+        } catch (e) { logc('failed to start store app:', item.name, e.message); }
+        continue;
+      }
       try {
-        if (!fs.existsSync(item.path)) continue;
+        if (!fs.existsSync(item.path)) { logc('custom startup app not found:', item.name, item.path); continue; }
         const procBase = path.basename(item.path, path.extname(item.path)).toLowerCase();
-        if (running.has(procBase)) continue;
+        if (running.has(procBase)) { logc('custom startup app already running, skipped:', item.name); continue; }
         const cwd = path.dirname(item.path);
-        const args = item.args ? item.args.match(/(?:[^\s"]+|"[^"]*")+/g).map(s => s.replace(/^"(.*)"$/, '$1')) : [];
-        if (item.startMinimized) {
-          const cmd = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'cmd.exe');
-          const c = spawn(cmd, ['/d', '/s', '/c', `start "" /min "${item.path}" ${item.args || ''}`], {
-            cwd,
-            windowsHide: true,
-            detached: true,
-            stdio: 'ignore'
+        const args = item.args ? (item.args.match(/(?:[^\s"]+|"[^"]*")+/g) || []).map(s => s.replace(/^"(.*)"$/, '$1')) : [];
+        // Node escapes inner quotes as \" which cmd.exe does not understand, so a path with spaces
+        // (C:\Program Files\...) failed silently. The command line now goes verbatim, wrapped for cmd /s /c.
+        const launch = item.startMinimized
+          ? { file: CMD_EXE(), argv: cmdStartArgs(`start "" /min "${item.path}"${item.args ? ' ' + item.args : ''}`), hide: true, verbatim: true }
+          : { file: item.path, argv: args, hide: false, verbatim: false };
+        await new Promise(resolve => {
+          let done = false;
+          const finish = ok => { if (!done) { done = true; resolve(ok); } };
+          const c = spawn(launch.file, launch.argv, { cwd, windowsHide: launch.hide, detached: true, stdio: 'ignore', windowsVerbatimArguments: launch.verbatim });
+          c.once('error', e => {
+            // EACCES / ELEVATION_REQUIRED: the app asks for administrator rights (Armoury Crate, AMD tools)
+            logc('failed to start custom gaming app:', item.name, e.code || '', e.message);
+            finish(false);
           });
-          c.unref();
-        } else {
-          const c = spawn(item.path, args, {
-            cwd,
-            windowsHide: false,
-            detached: true,
-            stdio: 'ignore'
+          c.once('exit', code => {
+            if (code) logc('custom gaming app launcher exited with code', code, ':', item.name);
+            finish(true);
           });
+          setTimeout(() => finish(true), 800).unref();
           c.unref();
-        }
-        started++;
-        logc('started custom gaming app:', item.name);
+        }).then(ok => { if (ok) { started++; logc('started custom gaming app:', item.name); } });
       } catch (e) {
         logc('failed to start custom gaming app:', item.name, e.message);
       }
     }
     return { started };
+  }
+
+  // Armoury Crate e Lossless Scaling entram sozinhos na lista (ligados) na primeira vez que aparecem no PC.
+  // autoDetectedStartup guarda o que já foi oferecido: se o dono tirar da lista, não volta.
+  async function addDetectedStartupApps() {
+    if (platform !== 'win32') return [];
+    const detect = options.startupDetector || (o => require('./startup-app-detect').detectHandheldStartupApps(o));
+    const done = new Set(Array.isArray(cfg.autoDetectedStartup) ? cfg.autoDetectedStartup : []);
+    if (done.has('armourycrate') && done.has('lossless')) return [];
+    let found = [];
+    try {
+      found = await detect({ steamPath: typeof options.getSteamPath === 'function' ? options.getSteamPath() : '', log: (...a) => logc(...a) });
+    } catch (e) { logc('startup app detection failed:', e.message); return []; }
+    const added = [];
+    for (const f of found || []) {
+      if (!f || done.has(f.key)) continue;
+      done.add(f.key);
+      const dup = cfg.customStartupApps.some(a => (f.path && a.path && a.path.toLowerCase() === f.path.toLowerCase()) || (f.aumid && a.aumid === f.aumid));
+      if (dup) continue;
+      const norm = normalizeApp({ name: f.name, path: f.path || '', aumid: f.aumid, procName: f.procName, autoKey: f.key, startMinimized: f.key === 'lossless', enabled: true });
+      if (norm) { cfg.customStartupApps.push(norm); added.push(norm.name); }
+    }
+    cfg.autoDetectedStartup = [...done];
+    persistConfig();
+    if (added.length) {
+      logc('startup apps detected and added:', added.join(', '));
+      try { onStateChanged(await getState()); } catch (e) { logc('state push after detection failed:', e.message); }
+    }
+    return added;
   }
 
   async function ensureGamingServicesNow() {
@@ -1087,18 +1147,18 @@ function createConsoleBootManager(options = {}) {
 
     // 1. User Startup folder (%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup)
     const startupDir = path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
-    if (fs.existsSync(startupDir)) {
-      for (const file of fs.readdirSync(startupDir)) {
-        if (!/\.(lnk|exe|bat|cmd)$/i.test(file)) continue;
-        const full = path.join(startupDir, file);
-        if (shouldSkipUserStartupItem(file, full)) continue;
-        try {
-          const cmd = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'cmd.exe');
-          const c = spawn(cmd, ['/d', '/s', '/c', `start "" "${full}"`], { windowsHide: true, detached: true, stdio: 'ignore' });
-          c.unref();
-          count++;
-        } catch { /* skip broken shortcut */ }
-      }
+    let startupFiles = [];
+    try { startupFiles = await fs.promises.readdir(startupDir); } catch (e) { if (e.code !== 'ENOENT') logc('startup folder read failed:', e.message); }
+    for (const file of startupFiles) {
+      if (!/\.(lnk|exe|bat|cmd)$/i.test(file)) continue;
+      const full = path.join(startupDir, file);
+      if (shouldSkipUserStartupItem(file, full)) continue;
+      try {
+        const c = spawn(CMD_EXE(), cmdStartArgs(`start "" "${full}"`), { windowsHide: true, detached: true, stdio: 'ignore', windowsVerbatimArguments: true });
+        c.on('error', e => logc('startup shortcut failed:', file, e.message));
+        c.unref();
+        count++;
+      } catch (e) { logc('startup shortcut failed:', file, e.message); }
     }
 
     // 2. HKCU\Software\Microsoft\Windows\CurrentVersion\Run
@@ -1112,11 +1172,11 @@ function createConsoleBootManager(options = {}) {
         const valCmd = m[2].trim();
         if (!valCmd || shouldSkipUserStartupItem(valName, valCmd)) continue;
         try {
-          const cmd = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'cmd.exe');
-          const c = spawn(cmd, ['/d', '/s', '/c', valCmd], { windowsHide: true, detached: true, stdio: 'ignore' });
+          const c = spawn(CMD_EXE(), cmdStartArgs(valCmd), { windowsHide: true, detached: true, stdio: 'ignore', windowsVerbatimArguments: true });
+          c.on('error', e => logc('startup Run entry failed:', valName, e.message));
           c.unref();
           count++;
-        } catch { /* ignore */ }
+        } catch (e) { logc('startup Run entry failed:', valName, e.message); }
       }
     }
     logc('Restored deferred user startup apps:', count);
@@ -1239,7 +1299,10 @@ function createConsoleBootManager(options = {}) {
       if (cfg.ensureGamingServices && bootedInShell) {
         ensureGamingServicesNow().catch(() => {});
       }
-      startCustomGamingApps().catch(e => logc('custom startup apps error:', e.message));
+      addDetectedStartupApps()
+        .catch(e => logc('startup app detection error:', e.message))
+        .then(() => startCustomGamingApps())
+        .catch(e => logc('custom startup apps error:', e.message));
     }, 3000);
     if (t.unref) t.unref();
   }
@@ -1273,6 +1336,7 @@ function createConsoleBootManager(options = {}) {
     addCustomStartupApp,
     removeCustomStartupApp,
     startCustomGamingApps,
+    addDetectedStartupApps,
     enterDesktopMode,
     ensureDesktopBeforeQuit,
     markUpdaterRestart,
@@ -1286,6 +1350,7 @@ function createConsoleBootManager(options = {}) {
 }
 
 module.exports = {
+  cmdStartArgs,
   createConsoleBootManager,
   compileShellHostExe,
   compileShellHostExeAsync,

@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.36.1] - 2026-12-09
+
+### Ajustes para o ROG Ally e telas menores
+- **Barra da Biblioteca em tela pequena:** no Ally (e em qualquer tela de ~1280 px) as abas não espremem mais nem quebram em várias linhas; Atualizar e Museu ficam só com o ícone.
+- **Armoury Crate e Lossless Scaling abrem junto no boot console:** quando o Orbitals liga no lugar do Windows, ele encontra esses dois apps no PC e já os coloca ligados em *Apps que iniciam junto*, sem você selecionar nada. Se tirar um da lista, ele não volta.
+- **Apps em pastas com espaço no nome** (como `C:\Program Files\...`) voltaram a abrir junto com o Orbitals e ao voltar para o Desktop.
+- **Museu 3D com coleção grande não fica mais todo preto:** a estante se alarga para caber em proporção de tela, e a névoa e a câmera acompanham o tamanho dela.
+
 ## [1.36.0] - 2026-12-09
 
 ### Jogos Locais: biblioteca que se cuida sozinha

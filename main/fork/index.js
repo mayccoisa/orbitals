@@ -2411,6 +2411,9 @@ function init(d) {
     // test data (ORBITALS_DATA_DIR, dev-*.bat and the scripts' isolated apps) never reads or writes the real Windows
     // sign-in (HKCU Winlogon Shell): an isolated test once turned off the owner's "Iniciar como console" (01/12/2026)
     ...(process.env.ORBITALS_DATA_DIR ? { registryAdapter: memoryShellRegistry() } : {}),
+    // test data never auto-adds (and so never launches) Armoury Crate / Lossless Scaling on the owner's PC
+    ...(process.env.ORBITALS_DATA_DIR ? { startupDetector: async () => [] } : {}),
+    getSteamPath: () => { const c = d.getCfg && d.getCfg(); return (d.getSteamPath && d.getSteamPath()) || (c && c.steam && c.steam.path) || ''; },
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
     execPath: process.execPath,
     portableExePath: process.env.PORTABLE_EXECUTABLE_FILE || '',

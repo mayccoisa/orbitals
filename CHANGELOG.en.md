@@ -2,6 +2,14 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.36.1] · 2026-12-09
+
+### ROG Ally and small screens
+- **Library bar on small screens:** on the Ally (and any ~1280 px screen) the tabs no longer squeeze or wrap onto several lines; Refresh and Museum show only their icon.
+- **Armoury Crate and Lossless Scaling start with console boot:** when Orbitals boots in place of Windows, it finds these two apps and adds them, switched on, to *Apps that start together*, with nothing for you to pick. Remove one and it stays removed.
+- **Apps in folders with spaces in the name** (like `C:\Program Files\...`) start with Orbitals again, and when going back to the Desktop.
+- **3D Museum with a big collection no longer goes black:** the shelf widens to fit the screen's proportions, and the fog and camera follow its size.
+
 ## [1.36.0] · 2026-12-09
 
 ### Local Games: a library that looks after itself

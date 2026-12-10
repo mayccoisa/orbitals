@@ -266,7 +266,7 @@ export const FLUXOS_POLIMENTO = [
     id: 'console-v1351-troca-modo-perfil-e-museu',
     tema: 'console',
     toca: ['main/fork/profiles', 'main/fork/index', 'renderer/fork/layouts/manager', 'renderer/fork/theme/console-settings', 'renderer/museum'],
-    async run(page) {
+    async rodar(page) {
       // 1. Cria um 2º perfil e troca para ele, depois alterna Console -> Desktop e valida que mantém perfil sem abrir "Quem vai jogar?"
       const p2Id = await page.evaluate(`(async () => {
         const f = window.boxshelf.fork;
@@ -321,5 +321,90 @@ export const FLUXOS_POLIMENTO = [
       }
       return null;
     }
+  },
+  {
+    id: 'console-museu-colecao-grande-visivel',
+    tema: 'console',
+    toca: ['renderer/museum'],
+    async rodar(page) {
+      const errs = [];
+      const onErr = e => errs.push(String(e && e.message || e));
+      const onCon = m => { if (m.type() === 'error') errs.push(m.text()); };
+      page.on('pageerror', onErr);
+      page.on('console', onCon);
+      // Regressão real (09/12/2026): biblioteca grande no Museu 3D ficava toda preta
+      // porque a câmera em overview() recuava além de scene.fog.far (46) com a parede
+      // estreita demais (MAX_LINE_W fixo em 10.8 criando dezenas de fileiras verticais).
+      // Abre pelo fluxo real (esconde o #forkHub via closeVisualOnly) e então carrega uma coleção grande no Museu
+      await page.evaluate(`window.FORK_HUB && window.FORK_HUB.openMuseum && window.FORK_HUB.openMuseum()`);
+      if (!(await ate(page, `document.getElementById('museum')?.classList.contains('on') && window.Museum && !!window.Museum.current()`, 10000))) {
+        page.off('pageerror', onErr); page.off('console', onCon);
+        return 'Museu 3D não abriu pelo FORK_HUB.openMuseum() | errs=' + JSON.stringify(errs);
+      }
+      await page.evaluate(`(() => {
+        const el = document.getElementById('museum');
+        if (el) { el.classList.add('on'); el.classList.remove('filling'); el.setAttribute('aria-hidden', 'false'); }
+        const style = {
+          ratio: 0.72, depth: 0.14, h: 1, caseColor: '#263448', glow: '#58a6ff', rc: 0.04,
+          spineBand: { bg: '#28364e', fg: '#ffffff', label: 'SYS' },
+          spine: { bg: '#1c2434', fg: '#f0f4ff', accent: '#58a6ff', band: '#28364e', tag: 'GAME' }
+        };
+        const mkGames = (sys, n) => Array.from({ length: n }, (_, i) => ({
+          id: sys + '-' + i,
+          title: sys.toUpperCase() + ' Game ' + (i + 1),
+          group: String.fromCharCode(65 + (i % 26))
+        }));
+        const systems = [
+          ['pc', 'PC', 62], ['ps2', 'PlayStation 2', 140], ['ps1', 'PlayStation', 120],
+          ['snes', 'Super Nintendo', 160], ['nes', 'NES', 110], ['gba', 'Game Boy Advance', 130],
+          ['nds', 'Nintendo DS', 95], ['n64', 'Nintendo 64', 80], ['gc', 'GameCube', 70],
+          ['wii', 'Wii', 65], ['switch', 'Nintendo Switch', 90], ['psp', 'PSP', 105],
+          ['md', 'Mega Drive', 115], ['dc', 'Dreamcast', 55], ['xbox', 'Xbox 360', 60]
+        ];
+        const data = systems.map(([id, name, n]) => ({ id, name, style, games: mkGames(id, n) }));
+        window.Museum.setShadows(true);
+        window.Museum.setLighting('gallery');
+        window.Museum.open(Object.assign(data, { mail: false, walkIn: false, tv: false, lib: [] }), {
+          onSelect: c => {
+            if (c && c.wide) {
+              const r = document.getElementById('musRow'), ti = document.getElementById('musTitle'), me = document.getElementById('musMeta');
+              if (r) r.textContent = 'Shelf';
+              if (ti) ti.textContent = c.wide.label;
+              if (me) me.textContent = c.wide.sub + ' · Enter to zoom in';
+            }
+          }
+        });
+      })()`);
+      if (!(await ate(page, `!!document.querySelector('#museum canvas.on')`, 8000))) {
+        const cvInfo = await page.evaluate(`(() => { const c = document.querySelector('#museum canvas'); return c ? { cls: c.className, w: c.width, h: c.height } : null; })()`);
+        page.off('pageerror', onErr); page.off('console', onCon);
+        return 'Canvas WebGL do Museu 3D não ficou visível (.on) | cv=' + JSON.stringify(cvInfo) + ' | errs=' + JSON.stringify(errs);
+      }
+      await page.waitForTimeout(800);
+      // Amostra pixels reais da tela via screenshot + canvas (WebGL sem preserveDrawingBuffer pode virar 0 em drawImage)
+      const buf = await page.screenshot();
+      const stats = await page.evaluate(`(async b64 => {
+        const img = new Image();
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+        const c = document.createElement('canvas'); c.width = 160; c.height = 90;
+        const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 160, 90);
+        // Área central da parede (exclui HUD inferior esquerdo e barra de dicas embaixo)
+        const d = ctx.getImageData(16, 4, 128, 70).data;
+        let sum = 0, maxL = 0, vis = 0, tot = 128 * 70;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          sum += lum;
+          if (lum > maxL) maxL = lum;
+          if (lum > 18) vis++;
+        }
+        return { avgLuma: +(sum / tot).toFixed(2), maxLuma: +maxL.toFixed(1), visPct: +((vis / tot) * 100).toFixed(2) };
+      })(${JSON.stringify(buf.toString('base64'))})`);
+      page.off('pageerror', onErr); page.off('console', onCon);
+      if (stats.visPct < 15 || stats.maxLuma < 60) {
+        return 'Museu 3D com biblioteca grande ficou escuro/engolido pelo fog: ' + JSON.stringify(stats);
+      }
+      return null;
+    },
+    depois: [{ tecla: 'Escape', pausa: 600 }]
   }
 ];

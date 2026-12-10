@@ -346,3 +346,54 @@ test('fork auto-updater quitApp calls markUpdaterRestart so Console Boot never d
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Bug do ROG Ally (09/12/2026): app de inicialização em pasta com espaço não abria pelo `start "" /min "..."`.
+test('cmdStartArgs abre um programa numa pasta com espaço, minimizado, como o app dispara', { skip: process.platform !== 'win32' }, async () => {
+  const { cmdStartArgs } = require(path.join(ROOT, 'main/fork/console-boot.js'));
+  const { spawn } = require('node:child_process');
+  const dir = path.join(mkTempDir(), 'Program Files', 'ASUS Teste');
+  fs.mkdirSync(dir, { recursive: true });
+  const marker = path.join(dir, 'abriu.txt');
+  const bat = path.join(dir, 'app teste.bat');
+  fs.writeFileSync(bat, `@echo off\r\necho ok %1> "${marker}"\r\nexit\r\n`);
+  const cmd = path.join(process.env.WINDIR || 'C:\Windows', 'System32', 'cmd.exe');
+  spawn(cmd, cmdStartArgs(`start "" /min "${bat}" arg1`), { cwd: dir, windowsHide: true, detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
+  const t0 = Date.now();
+  while (!fs.existsSync(marker) && Date.now() - t0 < 8000) await new Promise(r => setTimeout(r, 100));
+  assert.ok(fs.existsSync(marker), 'o .bat na pasta com espaço não rodou');
+  assert.match(fs.readFileSync(marker, 'utf8'), /ok arg1/);
+});
+
+test('detecção: Armoury Crate (Store) e Lossless Scaling entram ligados uma vez; removido não volta', async () => {
+  const dir = mkTempDir();
+  let calls = 0;
+  const found = [
+    { key: 'armourycrate', name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' },
+    { key: 'lossless', name: 'Lossless Scaling', path: 'D:\SteamLibrary\steamapps\common\Lossless Scaling\LosslessScaling.exe' }
+  ];
+  const mk = () => createConsoleBootManager({ dataDir: dir, platform: 'win32', registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+    powerAdapter: { getActiveScheme: async () => null }, explorerAdapter: { isShellRunning: async () => true },
+    startupDetector: async () => { calls++; return found; } });
+  const m = mk();
+  const added = await m.addDetectedStartupApps();
+  assert.deepEqual(added, ['Armoury Crate', 'Lossless Scaling']);
+  const apps = (await m.getState()).config.customStartupApps;
+  assert.equal(apps.length, 2);
+  assert.equal(apps[0].aumid, 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App');
+  assert.equal(apps[0].enabled, true);
+  assert.equal(apps[1].startMinimized, true);
+  // o dono tira o Armoury Crate: na próxima abertura ele não volta e a detecção nem roda de novo
+  m.removeCustomStartupApp(apps[0].id);
+  const m2 = mk();
+  m2.loadConfig ? m2.loadConfig() : null;
+  assert.deepEqual(await m2.addDetectedStartupApps(), []);
+  assert.equal(calls, 1);
+});
+
+test('parseAppxLine aceita só nome de família e id válidos', () => {
+  const { parseAppxLine } = require(path.join(ROOT, 'main/fork/startup-app-detect.js'));
+  assert.deepEqual(parseAppxLine('B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy|App|ArmouryCrateSE.exe\r\n'),
+    { key: 'armourycrate', name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' });
+  assert.equal(parseAppxLine(''), null);
+  assert.equal(parseAppxLine('x" & calc|App|a.exe'), null);
+});
