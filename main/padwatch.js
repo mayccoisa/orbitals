@@ -408,7 +408,7 @@ function ResumeGame() {
 function SuspendGame() {
   if ($appPid -le 0 -and (-not $gameDir)) { return 0 }
   if ($script:suspendedPids.Count -gt 0) { return $script:suspendedPids.Count }
-  RefreshFam | Out-Null
+  if ($script:fam.Count -eq 0 -or ((Get-Date) - $script:famAt).TotalSeconds -ge 5) { RefreshFam | Out-Null }
   $done = @()
   foreach ($id in $script:fam) {
     if ($id -le 0 -or $id -eq $parentPid -or $id -eq $PID) { continue }
@@ -600,8 +600,8 @@ while ($true) {
     # counted only while Back is held alone; reset when it's let go (not just when every button is up, or separate short
     # presses of Back made while holding something else added up to a Home)
     if (-not ($b -band 0x0020) -or ($b -ne 0x0020 -and $backHeld[$i] -gt 0)) { $backHeld[$i] = 0 }
-    # (R3 with anything else, L3+R3 included, never counts: and after L3+R3 the hold only starts again once R3 is let go)
-    if (-not ($b -band 0x0080)) { $r3Held[$i] = 0 } elseif ($b -ne 0x0080) { $r3Held[$i] = -1 }
+    # (Guide hold button with anything else, L3+R3 included, never counts: and after L3+R3 the hold only starts again once released)
+    if ($r3Mask -le 0 -or (($b -band $r3Mask) -ne $r3Mask)) { $r3Held[$i] = 0 } elseif ($b -ne $r3Mask) { $r3Held[$i] = -1 }
     if (($b -band 0x0030) -ne 0x0030 -or ($b -band 0x0330) -eq 0x0330) { $ssHeld[$i] = 0 }
     $prev[$i] = $b
     # [FORK] Combos de controle em emuladores (inclui LT = 0x10000 e RT = 0x20000)
@@ -770,7 +770,13 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       if (line.startsWith('PADS ')) { const prev = livePadMask; livePadMask = parseInt(line.slice(5).trim(), 10) || 0; if (opts.onPads) { try { opts.onPads(livePadMask, prev); } catch (e) { log('padwatch onPads', e.message); } } continue; } // [FORK]
       if (line.startsWith('SUSPEND-DONE ')) {
         const [, id, cnt] = line.split(' ');
-        const f = pendingSusp.get(id); if (f) { pendingSusp.delete(id); try { f((parseInt(cnt, 10) || 0) > 0); } catch {} }
+        const n = parseInt(cnt, 10) || 0;
+        const f = pendingSusp.get(id);
+        if (f) { pendingSusp.delete(id); try { f(n > 0); } catch {} }
+        else if (timedOutSusp.delete(id) && n > 0) {
+          log('padwatch: late suspend finished after timeout, resuming immediately');
+          command('RESUME late-' + id);
+        }
         continue;
       }
       if (line.startsWith('RESUME-DONE ')) {
@@ -827,6 +833,7 @@ function stop() {
   pendingKeys.clear();
   for (const [, f] of pendingSusp) { try { f(false); } catch {} }
   pendingSusp.clear();
+  timedOutSusp.clear();
 }
 function emergencyResume(pids) {
   if (process.platform !== 'win32' || !pids || !pids.length) return;
@@ -857,7 +864,7 @@ function sweepTemp() {
   try { for (const f of fs.readdirSync(dir)) { if (!/^boxshelf-pad(build)?-[\d-]+\.ps1$/i.test(f)) continue; const p = path.join(dir, f); try { if (Date.now() - fs.statSync(p).mtimeMs > 864e5) fs.unlinkSync(p); } catch {} } } catch {}
 }
 // Commands to the running helper go through a small file it checks every loop (stdin isn't reliable from PowerShell).
-let cmdFile = null, pendingKeys = new Map(), pendingSusp = new Map(), keySeq = 0, livePadMask = 0; // each KEYS command carries an id, answered by KEYS-DONE <id>
+let cmdFile = null, pendingKeys = new Map(), pendingSusp = new Map(), timedOutSusp = new Set(), keySeq = 0, livePadMask = 0; // each KEYS command carries an id, answered by KEYS-DONE <id>
 function command(line) { if (!proc || !cmdFile) return false; try { require('fs').appendFileSync(cmdFile, line + '\r\n'); return true; } catch (e) { log('padwatch command', e.message); return false; } }
 // (beta.14, #1) shelfPad: the shelf gets nothing from a PlayStation pad Windows has connected (some DualSense pads over
 // Bluetooth never reach Chromium), so the shelf's helper reports its buttons all the time and main.js passes them on.
@@ -886,10 +893,11 @@ function suspendGame() {
   return new Promise(res => {
     const id = String(++keySeq);
     if (!command('SUSPEND ' + id)) return res(false);
-    const t = setTimeout(() => { pendingSusp.delete(id); res(false); }, 3000);
+    const t = setTimeout(() => { pendingSusp.delete(id); timedOutSusp.add(id); res(false); }, 3000);
     pendingSusp.set(id, ok => { clearTimeout(t); res(!!ok); });
   });
 }
+const hasSuspended = () => !!(proc && proc.suspendedPids && proc.suspendedPids.length > 0);
 function resumeGame() {
   return new Promise(res => {
     const id = String(++keySeq);
@@ -983,4 +991,4 @@ const isRunning = () => !!proc;
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, hasSuspended, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
