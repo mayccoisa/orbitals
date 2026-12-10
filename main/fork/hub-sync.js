@@ -711,7 +711,7 @@ function createHubSyncManager({
       const secs = Math.round(Number(s.durationSec || s.seconds || 0));
       if (secs <= 0) continue;
       if (s.id) totalSecById.set(s.id, (totalSecById.get(s.id) || 0) + secs);
-      if (secs < MIN_SESSION_SECONDS) continue;
+      if (secs < MIN_SESSION_SECONDS && !s.includeInCloud) continue;
 
       const inicio = toUtcIsoSeconds(s.startedAt || s.date);
       if (!inicio) continue;

@@ -98,6 +98,7 @@ module.exports = {
   'Instalador aberto na tela para concluir a instalação.': 'Installer opened on screen to finish the install.',
   'Erro de comunicação com o Discord.': 'Could not talk to Discord.',
   'Aguardando sincronização': 'Waiting to sync',
+  'Apenas local (< 5 min)': 'Local only (< 5 min)',
   'Conta não vinculada': 'Account not linked',
   'Jogos Locais': 'Local Games',
   // main/fork/achievements.js: conquista escondida

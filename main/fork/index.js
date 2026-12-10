@@ -840,6 +840,25 @@ function registerIpc() {
 
   // activity
   handle('fork:activity:summary', () => activity.summary());
+  handle('fork:activity:includeInCloud', o => {
+    o = obj(o);
+    const gid = str(o.gameId, 1024).trim();
+    const st = Math.round(Number(o.startedAt) || 0);
+    const include = o.include !== false;
+    if (!gid || st <= 0) throw new Error('Sessão inválida.');
+    const updated = activity.setSessionCloudInclude(gid, st, include);
+    if (!updated) throw new Error('Sessão não encontrada.');
+    const hubLinked = !!(hubSync && hubSync.hasKey && hubSync.hasKey());
+    if (include && hubLinked && typeof hubSync.syncNow === 'function') {
+      Promise.resolve(hubSync.syncNow({ full: false, origin: 'manual' })).catch(e => logf('short-session cloud sync failed:', e.message));
+    }
+    return {
+      ok: true,
+      includeInCloud: !!updated.includeInCloud,
+      cloudSync: activity.cloudSyncStatus(updated, { hubLinked }),
+      syncTriggered: !!(include && hubLinked)
+    };
+  });
   handle('fork:activity:sessionSummary', async o => {
     o = obj(o);
     const inMeta = obj(o.meta);
