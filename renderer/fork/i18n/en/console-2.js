@@ -455,4 +455,12 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Atualizar {nome}": "Update {nome}",
   "Baixa a versão oficial preservando seus saves, BIOS e configurações": "Downloads the official build while keeping your saves, BIOS and settings",
   "Não foi possível atualizar: {erro}": "Couldn't update: {erro}",
+  // Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md)
+  "Ao abrir o jogo": "When a game opens",
+  "Abertura por plataforma": "Per-platform opening",
+  "Abertura por plataforma (em teste)": "Per-platform opening (testing)",
+  "O jogo entra no console da plataforma, com a capa no disco. Em teste.": "The game goes into the console's own drive, with its cover on the disc. In testing.",
+  "Abertura por plataforma ligada: o próximo jogo abre no console dele.": "Per-platform opening on: the next game opens in its console.",
+  "Abertura por plataforma desligada: volta o slide de sempre.": "Per-platform opening off: back to the usual slide.",
+  "Ao abrir um jogo de emulador, o console da plataforma aparece e o disco com a capa do jogo entra nele. Desligado, o jogo abre no slide de sempre.": "When you open an emulator game, the console appears and the disc with the game's cover goes into it. Off, the game opens on the usual slide.",
 });

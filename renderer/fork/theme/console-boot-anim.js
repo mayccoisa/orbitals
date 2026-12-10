@@ -1,0 +1,347 @@
+'use strict';
+// [FORK] Abertura por plataforma: o console da plataforma aparece e o jogo entra na mídia dele, com a capa.
+// Liga/desliga por ui.bootAnim (Configurações → Ao abrir o jogo). Desligado, `play()` devolve false e cada
+// chamador segue no que fazia antes (Padrão: runSlide; Console: palco de carregamento de sempre). Nada deste
+// arquivo é baixado com o flag desligado. Plano: docs/ABERTURA-PLATAFORMA-PLAN.md
+//
+// FATIA 1: só PS2, desenhado com o painel frontal de verdade (bandeja com a marca impressa, eject/reset, dois
+// slots de memory card, duas USBs, LED azul) e mídia DVD. Plataforma sem modelo fiel ainda NÃO usa a cena:
+// `play()` devolve false e o app mostra a abertura de sempre. Modelo novo entra em PLATFORMS + uma pele no CSS.
+//
+// A cena tem palco próprio (#fkba-root, z-index acima da casca e do #launch) porque o tema Console não passa
+// pelo #insert do upstream. É conduzida por passos (data-step no .fkba) e transições CSS: só transform e
+// opacity são animados, a main thread fica livre para o emulador que sobe no mesmo segundo. Uma medição por
+// abertura, nenhuma por frame.
+(function (root) {
+  const doc = root.document;
+  if (!doc) return;
+
+  // Plataforma → modelo fiel + gesto do drive + mídia (o que o jogo vem: DVD, cartucho, UMD, disquete).
+  // Só entra aqui o que tem modelo desenhado; o resto cai na abertura de sempre.
+  const PLATFORMS = {
+    ps2: { skin: 'ps2', drive: 'tray', media: 'disc', mediaMm: 120 } // DVD de 120 mm, bandeja que sai pela frente
+  };
+
+  const STEP_MS = { power: 0, open: 460, rise: 820, seat: 1340, run: 1700 };
+  const REDUCED_MS = { power: 0, open: 90, rise: 180, seat: 300, run: 400 };
+
+  let rootEl = null;    // #fkba-root (palco fixo)
+  let stage = null;     // .fkba
+  let dom = null;
+  let timers = [];
+  let active = false;
+  let cutDone = false;
+  let scene3d = null;
+
+  const isReduced = () => {
+    if (doc.body && doc.body.classList.contains('reduce-motion')) return true;
+    if (doc.documentElement && doc.documentElement.dataset.reducedMotion === '1') return true;
+    return false;
+  };
+
+  function flagOn() {
+    try {
+      const b = root.BS_FORK_BRIDGE;
+      const c = b && typeof b.getConfig === 'function' ? b.getConfig() : null;
+      return !!(c && c.ui && c.ui.bootAnim === true);
+    } catch (e) {
+      console.warn('[fork:boot-anim] flag:', e && e.message);
+      return false;
+    }
+  }
+
+  function clearTimers() {
+    while (timers.length) clearTimeout(timers.pop());
+  }
+
+  function at(ms, fn) {
+    timers.push(setTimeout(() => {
+      if (!active) return;
+      try { fn(); } catch (e) { console.warn('[fork:boot-anim] passo falhou:', e && e.message); }
+    }, ms));
+  }
+
+  function sound(name) {
+    const s = root.ORBITALS_MOTION_SOUND;
+    if (!s || typeof s[name] !== 'function') return;
+    try { s[name](); } catch (e) { console.warn('[fork:boot-anim] som ' + name + ':', e && e.message); }
+  }
+
+  // Mesma regra de console-launch.js (realArtOf): o ícone do .exe nunca é capa.
+  function coverOf(g) {
+    if (!g) return '';
+    if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.realArtOf) return root.FORK_LAZY_COVERS.realArtOf(g) || '';
+    const a = g.art || {}, inf = g.info || {};
+    return (a.madeFromIcon ? '' : a.front) || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || '';
+  }
+
+  function cssColor(v, fallback) {
+    return (typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v)) ? v : fallback;
+  }
+
+  function shelfOf(g, shelf) {
+    if (shelf && (shelf.id || shelf.name)) return shelf;
+    return (g && g._realShelf) || {};
+  }
+
+  function buildModel(g, shelf) {
+    const sh = shelfOf(g, shelf);
+    const id = String((sh && sh.id) || '').toLowerCase();
+    const info = PLATFORMS[id] || null;
+    const name = (sh && (sh.name || sh.title)) || (id ? id.toUpperCase() : '');
+    return {
+      id,
+      known: !!info,
+      skin: info ? info.skin : '',
+      drive: info ? info.drive : '',
+      media: info ? info.media : '',
+      platName: name,
+      title: (g && g.title) || '',
+      cover: coverOf(g)
+    };
+  }
+
+  function queryDom() {
+    const q = sel => stage.querySelector(sel);
+    return {
+      consoleEl: q('.fkba-console'),
+      led: q('.fkba-led'),
+      tray: q('.fkba-tray'),
+      trayWell: q('.fkba-tray-well'),
+      media: q('.fkba-media'),
+      disc: q('.fkba-disc'),
+      discFace: q('.fkba-disc-face'),
+      plat: q('.fkba-plat'),
+      title: q('.fkba-title'),
+      bar: q('.fkba-bar'),
+      caseEl: q('.fkba-case'),
+      caseLid: q('.fkba-case-lid'),
+      canvas: q('.fkba-canvas')
+    };
+  }
+
+  function mount() {
+    if (rootEl && rootEl.isConnected) { dom = dom || queryDom(); return stage; }
+    if (!doc.body) return null;
+    rootEl = doc.getElementById('fkba-root');
+    if (!rootEl) {
+      rootEl = doc.createElement('div');
+      rootEl.id = 'fkba-root';
+      rootEl.className = 'fkba-root';
+      rootEl.setAttribute('aria-hidden', 'true');
+      doc.body.appendChild(rootEl);
+    }
+    stage = rootEl.querySelector('.fkba');
+    if (stage) { dom = queryDom(); return stage; }
+
+    stage = doc.createElement('div');
+    stage.className = 'fkba';
+    stage.setAttribute('aria-hidden', 'true');
+    stage.innerHTML = `
+      <div class="fkba-room"></div>
+      <canvas class="fkba-canvas"></canvas>
+      <div class="fkba-spot"></div>
+      <div class="fkba-floor"></div>
+      <div class="fkba-stage">
+        <div class="fkba-case" aria-hidden="true">
+          <div class="fkba-case-back"></div>
+          <div class="fkba-case-art"></div>
+          <div class="fkba-case-lid"></div>
+        </div>
+        <div class="fkba-console">
+          <div class="fkba-reflection"></div>
+          <div class="fkba-shadow"></div>
+          <div class="fkba-stand"></div>
+          <div class="fkba-body">
+            <div class="fkba-top"></div>
+            <div class="fkba-side">
+              <div class="fkba-grooves"></div>
+              <span class="fkba-brand">PS2</span>
+              <span class="fkba-sub">PlayStation 2</span>
+              <span class="fkba-vent"></span>
+              <span class="fkba-led"></span>
+            </div>
+            <div class="fkba-front">
+              <div class="fkba-tray">
+                <span class="fkba-tray-well"></span>
+                <span class="fkba-tray-print"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="fkba-media">
+          <div class="fkba-disc">
+            <div class="fkba-disc-face"></div>
+            <div class="fkba-disc-hole"></div>
+            <div class="fkba-disc-glint"></div>
+          </div>
+        </div>
+      </div>
+      <div class="fkba-meta">
+        <span class="fkba-pill"><span class="fkba-plat"></span></span>
+        <h1 class="fkba-title"></h1>
+        <div class="fkba-bar"><i></i></div>
+      </div>
+    `;
+    rootEl.appendChild(stage);
+    dom = queryDom();
+    return stage;
+  }
+
+  // Uma medição por abertura, com o console já no lugar e nada animando no compositor.
+  // O alvo vem do CORPO do console (posição final), não do drive: o drive se move quando abre, e mediria
+  // contra um lugar onde o disco nunca vai pousar. O ponto de partida vem da geometria do palco (33% / 64%,
+  // os mesmos do CSS), não do retângulo da mídia: assim a conta não depende do passo em que a mídia está.
+  const MEDIA_BASE = { x: .33, y: .64 };
+  function measure() {
+    if (!dom || !dom.consoleEl) return;
+    const box = dom.consoleEl.getBoundingClientRect();
+    const stageBox = stage.getBoundingClientRect();
+    if (!box.width || !stageBox.width) return;
+    // o PS2 fica em pé: a bandeja abre para a direita do corpo, então o alvo é fora da caixa
+    const tx = box.right + box.width * .26;
+    const ty = box.top + box.height * .5;
+    const baseCx = stageBox.left + stageBox.width * MEDIA_BASE.x;
+    const baseCy = stageBox.top + stageBox.height * MEDIA_BASE.y;
+    stage.style.setProperty('--fkba-mx', Math.round(tx - baseCx) + 'px');
+    stage.style.setProperty('--fkba-my', Math.round(ty - baseCy) + 'px');
+    stage.style.setProperty('--fkba-ms', '.94');
+    stage.classList.add('is-measured');
+  }
+
+  function setStep(n) {
+    if (stage) stage.dataset.step = String(n);
+    if (scene3d) {
+      try { scene3d.setStep(n); } catch (e) { console.warn('[fork:boot-anim] passo 3D:', e && e.message); }
+    }
+  }
+
+  function dispose3d() {
+    if (!scene3d) return;
+    try { scene3d.dispose(); } catch (e) { console.warn('[fork:boot-anim] descarte 3D:', e && e.message); }
+    scene3d = null;
+    if (stage) stage.classList.remove('is-3d');
+  }
+
+  function hideStage() {
+    if (stage) stage.classList.remove('is-on');
+    if (rootEl) {
+      rootEl.classList.remove('is-live');
+      timers.push(setTimeout(() => {
+        if (active) return;
+        dispose3d();
+        if (rootEl) rootEl.style.display = 'none';
+      }, 320));
+    }
+  }
+
+  function cut() {
+    if (!active || cutDone) return;
+    cutDone = true;
+    clearTimers();
+    stage.classList.add('is-cut');
+    setStep(5);
+    timers.push(setTimeout(() => { if (active) hideStage(); }, 260));
+  }
+
+  function stop() {
+    active = false;
+    clearTimers();
+    dispose3d();
+    if (stage) stage.classList.remove('is-on', 'is-cut', 'is-measured', 'is-holding', 'no-cover');
+    if (rootEl) { rootEl.classList.remove('is-live'); rootEl.style.display = 'none'; }
+  }
+
+  function play(game, shelf, done, hideAfter, rumbleFn) {
+    if (!flagOn()) return false;
+    const m = buildModel(game, shelf);
+    if (!m.known) { stop(); return false; } // plataforma sem modelo fiel: a abertura de sempre continua valendo
+    if (!mount()) return false;
+    stop();
+    active = true;
+    cutDone = false;
+    rootEl.style.display = '';
+
+    stage.dataset.skin = m.skin;
+    stage.dataset.drive = m.drive;
+    stage.dataset.media = m.media;
+    stage.dataset.step = '0';
+    stage.classList.remove('is-on', 'is-cut', 'is-measured', 'is-holding');
+
+    const style = (root.STYLE || {})[m.id] || {};
+    const tint = Array.isArray(style.tint) ? style.tint : ['#243052', '#070a14'];
+    stage.style.setProperty('--fkba-t0', cssColor(tint[0], '#243052'));
+    stage.style.setProperty('--fkba-t1', cssColor(tint[1], '#070a14'));
+    stage.style.setProperty('--fkba-acc', cssColor(style.glow, '#9db4ff'));
+    stage.style.setProperty('--fkba-case', cssColor(style.caseColor, '#16161b'));
+
+    dom.plat.textContent = m.platName;
+    dom.title.textContent = m.title;
+    const art = m.cover ? `url("${m.cover}")` : '';
+    dom.discFace.style.backgroundImage = art;
+    dom.caseLid.style.backgroundImage = art;
+    stage.classList.toggle('no-cover', !m.cover);
+
+    const reduced = isReduced();
+    const MS = reduced ? REDUCED_MS : STEP_MS;
+    stage.classList.toggle('is-reduced', reduced);
+
+    // a cena 3D: com ela, o palco em CSS sai de cena e só o texto continua no DOM
+    try {
+      if (dom.canvas && root.FORK_BOOT_3D && root.FORK_BOOT_3D.available()) {
+        scene3d = root.FORK_BOOT_3D.create(dom.canvas, { cover: m.cover });
+        stage.classList.add('is-3d');
+      } else {
+        stage.classList.remove('is-3d');
+      }
+    } catch (e) {
+      scene3d = null;
+      stage.classList.remove('is-3d');
+      console.warn('[fork:boot-anim] cena 3D indisponível:', e && e.message);
+    }
+
+    rootEl.classList.add('is-live');
+    void rootEl.offsetWidth;
+    stage.classList.add('is-on');
+
+    const rumble = (s, w, ms) => { if (typeof rumbleFn === 'function') { try { rumbleFn(s, w, ms); } catch (e) { console.warn('[fork:boot-anim] rumble:', e && e.message); } } };
+
+    at(0, () => { setStep(1); sound('playLaunchStart'); rumble(.45, .25, 90); });
+    at(MS.open, () => { measure(); setStep(2); sound('playDriveOpen'); rumble(.3, .2, 60); });
+    at(MS.rise, () => { setStep(3); sound('playMediaRise'); });
+    at(MS.seat, () => { setStep(4); sound('playMediaSeat'); rumble(.55, .4, 110); });
+    at(MS.run, () => { setStep(5); sound('playLaunchReady'); rumble(.25, .2, 60); });
+    // Rede de segurança: sem onRunReady (janela externa, jogo que demora), a cena fica de pé, sem animar nada.
+    at(MS.run + 1200, () => { if (stage) stage.classList.add('is-holding'); });
+
+    void done;      // quem fecha a tela é o onRunReady (abaixo) ou o fim do jogo
+    void hideAfter;
+    return true;
+  }
+
+  const api = {
+    play,
+    cut,
+    stop,
+    enabled: flagOn,
+    isActive: () => active,
+    _model: buildModel,
+    // passo manual, com a linha do tempo parada: usado pelos roteiros de verificação (scripts/regressao)
+    _step: n => { clearTimers(); if (n >= 2) measure(); setStep(n); }
+  };
+
+  const wire = () => {
+    const b = root.boxshelf;
+    if (b) {
+      if (typeof b.onRunReady === 'function') b.onRunReady(() => { if (active) cut(); });
+      if (typeof b.onExited === 'function') b.onExited(() => { if (active) stop(); });
+    }
+    root.addEventListener('resize', () => { if (scene3d) { try { scene3d.resize(); } catch (e) { console.warn('[fork:boot-anim] resize 3D:', e && e.message); } } }, { passive: true });
+  };
+
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', wire, { once: true });
+  else wire();
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.FORK_BOOT_ANIM = api;
+})(typeof window !== 'undefined' ? window : globalThis);

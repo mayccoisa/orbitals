@@ -210,6 +210,8 @@
           { section: t('Jogos locais'), id: 'openLocalScan', type: 'link', title: t('Gerenciar Jogos Locais'), sub: t({ one: '1 pasta monitorada, importar executáveis e jogos movidos', other: '{n} pastas monitoradas, importar executáveis e jogos movidos' }, { n: folderCount }), val: t({ one: '1 jogo', other: '{n} jogos' }, { n: localCount }) },
           { section: t('Na biblioteca'), id: 'toggleLib3d', type: 'toggle', title: t('Capas 3D'), sub: t('Caixinhas em 3D ao navegar pelas plataformas'), on: ui.lib3d !== false },
           { id: 'toggleRepackTab', type: 'toggle', title: t('Aba Repacks'), sub: t('Mostra a aba de repacks na Biblioteca'), on: ui.repackTab !== false },
+          // [FORK] Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): desligada, o jogo abre no slide de hoje
+          { section: t('Ao abrir o jogo'), id: 'toggleBootAnim', type: 'toggle', title: t('Abertura por plataforma'), sub: t('O jogo entra no console da plataforma, com a capa no disco. Em teste.'), on: ui.bootAnim === true },
           { section: t('Emuladores e lojas'), id: 'openConsoles', type: 'link', title: t('Consoles, Emuladores e Lojas de PC'), sub: t('Pastas de ROMs, Steam, Epic, GOG, Xbox e jogos customizados') },
           { id: 'openRecomp', type: 'link', title: t('Recompilações'), sub: t('Pastas monitoradas e atualizações do RecompLauncher') }
         ];
@@ -415,6 +417,13 @@
           statusMsg = t('Gerenciador de jogos locais indisponível no momento.');
         } else if (rowId === 'toggleLib3d') saveUiPatch({ lib3d: ui.lib3d === false });
         else if (rowId === 'toggleRepackTab') saveUiPatch({ repackTab: ui.repackTab === false });
+        // [FORK] abertura por plataforma: liga a cena e já a busca, para a próxima abertura não esperar o download
+        else if (rowId === 'toggleBootAnim') {
+          const next = ui.bootAnim !== true;
+          saveUiPatch({ bootAnim: next });
+          if (next && window.FORK_HUB && window.FORK_HUB.preloadBootAnim) window.FORK_HUB.preloadBootAnim();
+          statusMsg = next ? t('Abertura por plataforma ligada: o próximo jogo abre no console dele.') : t('Abertura por plataforma desligada: volta o slide de sempre.');
+        }
         else if (rowId === 'openConsoles') { openSub('library'); return; }
         else if (rowId === 'openRecomp') { openSub('recomp'); return; }
         else if (rowId === 'cloudSyncNow') {

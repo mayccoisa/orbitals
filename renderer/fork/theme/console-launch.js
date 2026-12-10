@@ -502,6 +502,9 @@
   }
 
   function begin(game, shelf, ctx) {
+    // [FORK] abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): a cena cobre a tela e costura no onRunReady.
+    // Com o flag desligado play() devolve false e este palco é o de sempre.
+    if (root.FORK_BOOT_ANIM) root.FORK_BOOT_ANIM.play(game, shelf, null, false, null);
     clearTimers();
     playedReadySound = false;
     playedErrorSound = false;

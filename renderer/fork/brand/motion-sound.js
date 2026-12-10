@@ -144,13 +144,62 @@
     }
   }
 
+  // [FORK] Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): o drive abrindo, a mídia saindo da caixa
+  // e o assentamento. Sintetizado, sem arquivo de áudio, com o mesmo volume e o mesmo mudo do resto.
+  function playDriveOpen() {
+    const c = ensureCtx();
+    if (!c) return;
+    const scale = currentGainScale();
+    if (scale <= 0) return;
+    try {
+      tone(c, scale, 1240, 0.00, 0.040, 0.026, 'triangle'); // a trava soltando
+      tone(c, scale, 146.83, 0.035, 0.22, 0.048, 'sine');   // o peso do mecanismo
+      scheduleSuspend(700);
+    } catch (e) {
+      console.warn('[fork:motion-sound] playDriveOpen failed:', e.message);
+    }
+  }
+
+  function playMediaRise() {
+    const c = ensureCtx();
+    if (!c) return;
+    const scale = currentGainScale();
+    if (scale <= 0) return;
+    try {
+      tone(c, scale, 392.00, 0.00, 0.20, 0.034, 'triangle');
+      tone(c, scale, 523.25, 0.09, 0.26, 0.030, 'triangle');
+      tone(c, scale, 783.99, 0.18, 0.30, 0.022, 'sine');
+      scheduleSuspend(650);
+    } catch (e) {
+      console.warn('[fork:motion-sound] playMediaRise failed:', e.message);
+    }
+  }
+
+  function playMediaSeat() {
+    const c = ensureCtx();
+    if (!c) return;
+    const scale = currentGainScale();
+    if (scale <= 0) return;
+    try {
+      tone(c, scale, 92.50, 0.00, 0.26, 0.060, 'sine');      // o corpo do console recebendo a mídia
+      tone(c, scale, 1046.50, 0.00, 0.030, 0.030, 'triangle'); // o encaixe
+      tone(c, scale, 196.00, 0.05, 0.30, 0.036, 'triangle');
+      scheduleSuspend(750);
+    } catch (e) {
+      console.warn('[fork:motion-sound] playMediaSeat failed:', e.message);
+    }
+  }
+
   const api = Object.freeze({
     isEnabled,
     setEnabled,
     playBoot,
     playLaunchStart,
     playLaunchReady,
-    playLaunchError
+    playLaunchError,
+    playDriveOpen,
+    playMediaRise,
+    playMediaSeat
   });
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

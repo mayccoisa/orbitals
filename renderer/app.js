@@ -2106,6 +2106,7 @@ function runSlide(s,g,done,hideAfter){
   insertSeatAt=performance.now()+(reduced()||ANDROID?250:500); // the emulator starts right away under the slide; Orbitals Game keeps the slide up a fixed ~4 s so the line fills
 }
 function runInsert(s,g,done,hideAfter){
+  if(window.FORK_BOOT_ANIM&&cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.bootAnim===true&&FORK_BOOT_ANIM.play(g,s,done,hideAfter,rumble))return; // [FORK] abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md); flag off = runSlide de sempre
   if(!INSERT_3D){runSlide(s,g,done,hideAfter);return}
   $("insert").classList.remove("slide");
   const el=$("insert"),style=STYLE[s.id]||STYLE.media,m=MEDIA[s.id]||MEDIA.wii;

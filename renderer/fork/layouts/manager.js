@@ -1421,6 +1421,8 @@ window.FORK_HUB = (() => {
       ensureLuckyTheme()
         .then(lt => { if (lt && lt.init) lt.init(); })
         .catch(() => {});
+      // [FORK] Abertura por plataforma: só com o flag ligado, e nunca dentro do boot
+      if (cfg.ui && cfg.ui.bootAnim === true) preloadBootAnim();
     }, 650);
   }
 
@@ -1829,6 +1831,28 @@ window.FORK_HUB = (() => {
     });
   }
 
+  // [FORK] Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): a cena só é buscada com o flag ligado,
+  // e fora do boot (scheduleDeferredPolish). Flag desligado, nenhum byte é pedido.
+  const bootAnimRef = { p: null };
+  const bootAnim3dRef = { p: null };
+  let bootAnimLoad = null;
+  function preloadBootAnim() {
+    if (window.FORK_BOOT_ANIM) return Promise.resolve(window.FORK_BOOT_ANIM);
+    if (bootAnimLoad) return bootAnimLoad;
+    injectCssOnce('fork/theme/console-boot-anim.css');
+    // a cena 3D primeiro: o módulo da animação escolhe entre ela e o palco em CSS
+    bootAnimLoad = loadScriptOnce('fork/theme/console-boot-3d.js', bootAnim3dRef)
+      .catch(err => console.warn('[fork:theme] cena 3D da abertura não carregou:', err.message))
+      .then(() => loadScriptOnce('fork/theme/console-boot-anim.js', bootAnimRef))
+      .then(() => window.FORK_BOOT_ANIM || null)
+      .catch(err => {
+        bootAnimLoad = null;
+        console.warn('[fork:theme] abertura por plataforma não carregou:', err.message);
+        return null;
+      });
+    return bootAnimLoad;
+  }
+
   function openProfile(tabId) {
     if (activeTheme === 'console') {
       onReturnFromGameOrPanel();
@@ -1945,6 +1969,7 @@ window.FORK_HUB = (() => {
     getTheme: () => activeTheme,
     setTheme,
     preloadConsole,
+    preloadBootAnim,
     toggleTheme: () => (activeTheme === 'console' ? confirmDesktop() : setTheme('console')),
     confirmQuit,
     openProfile,
