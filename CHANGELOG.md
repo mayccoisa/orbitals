@@ -2,6 +2,12 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.36.3] - 2026-12-10
+
+### Guia (R3) sem travar jogos de PC e envio opcional de sessões curtas
+- **Segurar R3 para abrir o Guia em jogos da Steam/PC não trava mais o console:** o Guia não congela mais jogos de PC automaticamente com `NtSuspendProcess` ao abrir (evitando o travamento em tela cheia no ROG Ally). Emuladores com tecla de pausa nativa continuam pausando normalmente, e a pausa manual pelo Guia agora tira o foco do jogo antes de suspender e garante a retomada ao fechar.
+- **Sessões menores que 5 minutos na nuvem por escolha sua:** sessões curtas continuam apenas locais por padrão, mas agora você pode enviá-las para a sua conta clicando em **Enviar para a nuvem** no Resumo da Sessão (ao encerrar o jogo) ou em **Enviar à nuvem** direto na lista de Atividades, tanto no Modo Desktop quanto no Modo Console.
+
 ## [1.36.2] - 2026-12-10
 
 ### Armoury Crate abrindo de verdade no boot console
