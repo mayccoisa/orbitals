@@ -515,6 +515,23 @@ function findPsExe() {
   return fs.existsSync(ps) ? ps : 'powershell.exe';
 }
 
+// Store apps (Armoury Crate SE on the ROG Ally) open through IApplicationActivationManager: `start shell:AppsFolder\…`
+// goes through Explorer, so in console boot (no Explorer) it was accepted and silently dropped (ROG Ally, 10/12/2026).
+// The AUMID comes in an environment variable, never inside the script text. Prints "PID <n>" or "ERR <hresult> <msg>".
+const STORE_ACTIVATE_PS = [
+  "$ErrorActionPreference='Stop'",
+  "$src=@'",
+  'using System; using System.Runtime.InteropServices;',
+  '[ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]',
+  'public interface IAppActMgr { int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, int opts, out uint pid);',
+  ' int ActivateForFile(IntPtr a, IntPtr b, IntPtr c, out uint pid); int ActivateForProtocol(IntPtr a, IntPtr b, out uint pid); }',
+  '[ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] public class AppActMgr {}',
+  'public static class OrbStoreAct { public static uint Go(string id) { uint pid; var m = (IAppActMgr)new AppActMgr(); int hr = m.ActivateApplication(id, null, 0, out pid); if (hr != 0) Marshal.ThrowExceptionForHR(hr); return pid; } }',
+  "'@",
+  'try { Add-Type -TypeDefinition $src -Language CSharp; $p=[OrbStoreAct]::Go($env:ORB_AUMID); Write-Output "PID $p" }',
+  "catch { $e=$_.Exception; while ($e.InnerException) { $e=$e.InnerException }; Write-Output ('ERR 0x{0:X8} {1}' -f $e.HResult, $e.Message) }"
+].join('\n');
+
 function execAsync(file, args, opts = {}) {
   return new Promise(resolve => {
     execFile(file, args, { windowsHide: true, timeout: opts.timeout || 8000, env: opts.env || process.env }, (err, stdout, stderr) => {
@@ -890,6 +907,37 @@ function createConsoleBootManager(options = {}) {
     return set;
   }
 
+  async function activateStoreOnce(item) {
+    if (options.storeActivator) return options.storeActivator(item.aumid);
+    const ps = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const r = await execAsync(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', STORE_ACTIVATE_PS],
+      { timeout: 20000, env: { ...process.env, ORB_AUMID: item.aumid } });
+    const out = (r.stdout.split(/\r?\n/).find(l => /^(PID|ERR) /.test(l)) || '').trim();
+    if (/^PID \d+/.test(out)) return { ok: true, pid: Number(out.slice(4)) };
+    return { ok: false, error: out || r.error || r.stderr || 'sem resposta do PowerShell' };
+  }
+
+  // Abre o app da Store e confere depois de alguns segundos que o processo dele existe; se não, tenta mais uma vez
+  // (no boot console a sessão de apps da Store pode ainda não estar pronta nos primeiros segundos).
+  async function activateStoreApp(item, { checkDelayMs = 10000, retryDelayMs = 8000 } = {}) {
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const res = await activateStoreOnce(item).catch(e => ({ ok: false, error: e.message }));
+      if (!res.ok) {
+        logc('store app activation failed (attempt', attempt + '):', item.name, res.error);
+      } else {
+        logc('store app activated:', item.name, 'pid', res.pid, '(attempt', attempt + ')');
+        if (!item.procName) return true;
+        await sleep(checkDelayMs);
+        const running = await getRunningProcessNames().catch(() => new Set());
+        if (running.has(item.procName.toLowerCase())) { logc('store app confirmed running:', item.name); return true; }
+        logc('store app not running after activation (attempt', attempt + '):', item.name);
+      }
+      if (attempt === 1) await sleep(retryDelayMs);
+    }
+    return false;
+  }
+
   async function startCustomGamingApps() {
     if (platform !== 'win32') return { started: 0 };
     const enabledApps = (cfg.customStartupApps || []).filter(a => a && a.enabled && (a.path || a.aumid));
@@ -900,14 +948,9 @@ function createConsoleBootManager(options = {}) {
     for (const item of enabledApps) {
       if (item.aumid) {
         if (item.procName && running.has(item.procName.toLowerCase())) { logc('custom startup app already running, skipped:', item.name); continue; }
-        try {
-          // ShellExecute resolve shell:AppsFolder no próprio processo: não precisa do Explorer como shell
-          const c = spawn(CMD_EXE(), cmdStartArgs(`start "" "shell:AppsFolder\\${item.aumid}"`), { windowsHide: true, detached: true, stdio: 'ignore', windowsVerbatimArguments: true });
-          c.on('error', e => logc('failed to start store app:', item.name, e.message));
-          c.unref();
-          started++;
-          logc('started store app:', item.name);
-        } catch (e) { logc('failed to start store app:', item.name, e.message); }
+        // não segura os outros apps da lista enquanto confere/tenta de novo (até ~40 s)
+        activateStoreApp(item).catch(e => logc('store app activation error:', item.name, e.message));
+        started++;
         continue;
       }
       try {
@@ -1337,6 +1380,7 @@ function createConsoleBootManager(options = {}) {
     removeCustomStartupApp,
     startCustomGamingApps,
     addDetectedStartupApps,
+    activateStoreApp,
     enterDesktopMode,
     ensureDesktopBeforeQuit,
     markUpdaterRestart,
@@ -1351,6 +1395,7 @@ function createConsoleBootManager(options = {}) {
 
 module.exports = {
   cmdStartArgs,
+  STORE_ACTIVATE_PS,
   createConsoleBootManager,
   compileShellHostExe,
   compileShellHostExeAsync,

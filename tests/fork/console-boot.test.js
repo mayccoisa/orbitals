@@ -397,3 +397,18 @@ test('parseAppxLine aceita só nome de família e id válidos', () => {
   assert.equal(parseAppxLine(''), null);
   assert.equal(parseAppxLine('x" & calc|App|a.exe'), null);
 });
+
+// ROG Ally (10/12/2026): `start shell:AppsFolder` sem Explorer era aceito e não abria nada. Agora ativa pelo
+// IApplicationActivationManager, confere o processo e tenta de novo uma vez.
+test('app da Store: ativa, confere o processo e tenta de novo se não estiver rodando', { skip: process.platform !== 'win32' }, async () => {
+  const calls = [];
+  const m = createConsoleBootManager({ dataDir: mkTempDir(), platform: 'win32', registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+    powerAdapter: { getActiveScheme: async () => null }, explorerAdapter: { isShellRunning: async () => true },
+    storeActivator: async aumid => { calls.push(aumid); return calls.length === 1 ? { ok: false, error: 'ERR 0x80270254 sessão não pronta' } : { ok: true, pid: 4321 }; } });
+  const item = { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ProcessoQueNaoExiste123' };
+  const ok = await m.activateStoreApp(item, { checkDelayMs: 10, retryDelayMs: 10 });
+  assert.equal(calls.length, 2, 'falhou na 1ª e tentou de novo');
+  assert.equal(ok, false, 'ativou mas o processo não apareceu: não declara sucesso');
+  const ok2 = await m.activateStoreApp({ ...item, procName: 'explorer' }, { checkDelayMs: 10, retryDelayMs: 10 });
+  assert.equal(ok2, true, 'processo rodando depois da ativação: sucesso');
+});

@@ -2,6 +2,11 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.36.2] · 2026-12-10
+
+### Armoury Crate really opens with console boot
+- **Armoury Crate (ROG Ally) opens with Orbitals in console mode:** the Microsoft Store app is now opened through Windows' own activator, which works without Explorer. Orbitals checks that it stayed open and tries once more if it did not.
+
 ## [1.36.1] · 2026-12-09
 
 ### ROG Ally and small screens

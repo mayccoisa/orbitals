@@ -2,6 +2,11 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.36.2] - 2026-12-10
+
+### Armoury Crate abrindo de verdade no boot console
+- **Armoury Crate (ROG Ally) abre junto com o Orbitals no modo console:** o app da Microsoft Store agora é aberto pelo ativador do próprio Windows, que funciona sem o Explorer. O Orbitals confere se ele ficou aberto e tenta mais uma vez se não ficou.
+
 ## [1.36.1] - 2026-12-09
 
 ### Ajustes para o ROG Ally e telas menores
