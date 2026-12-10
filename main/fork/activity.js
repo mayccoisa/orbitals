@@ -143,6 +143,7 @@ function normalizeSession(raw) {
   if (remoteId) out.remoteId = remoteId;
   const syncedAt = Number(raw.syncedAt);
   if (Number.isFinite(syncedAt) && syncedAt > 0) out.syncedAt = Math.round(syncedAt);
+  if (raw.includeInCloud === true) out.includeInCloud = true;
   if (summary) out.summary = summary;
   return out;
 }
@@ -381,7 +382,7 @@ function markSessionsSynced(upToMs = Date.now(), minDurationSec = 300) {
   let marked = 0;
   for (const x of s.sessions) {
     if (!x || x.origin === 'cloud' || x.syncedAt) continue;
-    if ((x.durationSec || 0) < minSec) continue;
+    if ((x.durationSec || 0) < minSec && !x.includeInCloud) continue;
     if (x.startedAt <= limit) {
       x.syncedAt = limit;
       marked++;
@@ -396,13 +397,37 @@ function cloudSyncStatus(session, { hubLinked = false, minDurationSec = 300 } = 
   if (session.origin === 'cloud' || (Number(session.syncedAt) || 0) > 0) {
     return { status: 'synced', label: 'Sincronizada na conta' };
   }
-  if ((Number(session.durationSec) || 0) < minDurationSec) {
-    return { status: 'short', label: 'Apenas local (< 5 min)' };
+  if ((Number(session.durationSec) || 0) < minDurationSec && !session.includeInCloud) {
+    return { status: 'short', label: t('Apenas local (< 5 min)') };
   }
   if (hubLinked) {
     return { status: 'pending', label: t('Aguardando sincronização') };
   }
   return { status: 'local', label: t('Conta não vinculada') };
+}
+
+function setSessionCloudInclude(gameId, startedAt, include = true) {
+  const s = load();
+  const gid = String(gameId || '').trim();
+  const st = Math.round(Number(startedAt) || 0);
+  if (!gid || st <= 0) return null;
+  let match = s.sessions.find(x => x.id === gid && x.startedAt === st);
+  if (!match) {
+    let bestDiff = 60001;
+    for (const x of s.sessions) {
+      if (x.id !== gid) continue;
+      const diff = Math.abs(x.startedAt - st);
+      if (diff < bestDiff) { bestDiff = diff; match = x; }
+    }
+  }
+  if (!match) return null;
+  if (include) {
+    match.includeInCloud = true;
+  } else if (!match.syncedAt && match.origin !== 'cloud') {
+    delete match.includeInCloud;
+  }
+  save();
+  return { ...match };
 }
 
 function updateSessionSummary(gameId, startedAt, summaryPatch) {
@@ -905,6 +930,9 @@ function richOverview({ days = 30 } = {}) {
         endedAt: x.endedAt || (x.startedAt + (x.durationSec || 0) * 1000),
         durationSec: x.durationSec || 0,
         source: x.source || '',
+        origin: x.origin || '',
+        syncedAt: Number(x.syncedAt) || 0,
+        includeInCloud: !!x.includeInCloud,
         ...(deviceNames ? { deviceName: deviceNames.get(deviceKeyOf(x)) || '' } : {})
       };
     });
@@ -943,6 +971,7 @@ module.exports = {
   mergeCloudSessions,
   markSessionsSynced,
   cloudSyncStatus,
+  setSessionCloudInclude,
   updateSessionSummary,
   findSession,
   relinkOrphans,
