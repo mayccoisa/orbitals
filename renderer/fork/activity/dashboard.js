@@ -280,17 +280,21 @@ window.FORK_ACTIVITY = (() => {
                 ${r.recentSessions.slice(0, 25).map((s, idx) => {
                   const ref = findGame(s.id, s.title);
                   const cov = coverFor(ref, ctx);
+                  const isShortLocal = (Number(s.durationSec) || 0) < 300 && !s.includeInCloud && !s.syncedAt && s.origin !== 'cloud';
+                  const isShortPending = (Number(s.durationSec) || 0) < 300 && s.includeInCloud && !s.syncedAt && s.origin !== 'cloud';
                   return `
-                <button type="button" class="fk-sess-tr" data-open-sess="${idx}" title="${t('Ver resumo da sessão')}">
+                <div class="fk-sess-tr" role="button" tabindex="0" data-open-sess="${idx}" title="${t('Ver resumo da sessão')}">
                   <div class="fk-sess-game">
                         ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="fk-sess-dot"></span>`}
-                    <span>${esc(s.title)}</span>
+                    <span class="fk-sess-title">${esc(s.title)}</span>
+                    ${isShortLocal ? `<button type="button" class="fk-sess-cloud-btn" data-cloud-sess="${idx}" title="${t('Sessão menor que 5 min (apenas local por padrão). Clique para enviar para a nuvem.')}">${t('Enviar à nuvem')}</button>` : ''}
+                    ${isShortPending ? `<span class="fk-sess-cloud-pill">${t('Na fila da nuvem')}</span>` : ''}
                   </div>
                   <div class="fk-sess-muted">${esc(fmtTimeRange(s.startedAt, s.endedAt))}</div>
                   <div class="fk-sess-dur">${esc(fmtDuration(s.durationSec))}</div>
                   <div class="fk-sess-muted" style="text-align:right">${esc(fmtAgo(s.startedAt))}</div>
                   <div class="fk-sess-dev" title="${esc(platName(s.systemId))}">${deviceIco(s.isPc)}</div>
-                </button>
+                </div>
                   `;
                 }).join('')}
           </div>
@@ -318,10 +322,33 @@ window.FORK_ACTIVITY = (() => {
       });
     });
     const shownSessions = (r.recentSessions || []).slice(0, 25);
+    container.querySelectorAll('[data-cloud-sess]').forEach(btn => {
+      const s = shownSessions[Number(btn.getAttribute('data-cloud-sess'))];
+      if (!s) return;
+      btn.addEventListener('click', async e => {
+        e.stopPropagation();
+        const fApi = window.boxshelf && window.boxshelf.fork;
+        if (!fApi || typeof fApi.activityIncludeInCloud !== 'function') return;
+        btn.disabled = true;
+        btn.textContent = t('Enviando…');
+        try {
+          await fApi.activityIncludeInCloud({ gameId: s.id, startedAt: s.startedAt, include: true });
+          s.includeInCloud = true;
+          const pill = document.createElement('span');
+          pill.className = 'fk-sess-cloud-pill';
+          pill.textContent = t('Na fila da nuvem');
+          btn.replaceWith(pill);
+        } catch (err) {
+          console.warn('[fork:activity] includeInCloud failed:', err && err.message);
+          btn.disabled = false;
+          btn.textContent = t('Enviar à nuvem');
+        }
+      });
+    });
     container.querySelectorAll('[data-open-sess]').forEach(el => {
       const s = shownSessions[Number(el.getAttribute('data-open-sess'))];
       if (!s) return;
-      el.addEventListener('click', () => {
+      const openSess = () => {
         if (window.FORK_HUB && typeof window.FORK_HUB.openSessionSummary === 'function') {
           window.FORK_HUB.openSessionSummary({
             gameId: s.id,
@@ -338,6 +365,10 @@ window.FORK_ACTIVITY = (() => {
         if (isModal) close();
         const openFn = (ctx && ctx.openDetails) || (window.BS_FORK_BRIDGE && window.BS_FORK_BRIDGE.openDetails);
         if (openFn) openFn(ref.g, ref.sh);
+      };
+      el.addEventListener('click', openSess);
+      el.addEventListener('keydown', e => {
+        if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSess(); }
       });
     });
     container.querySelectorAll('[data-open-gid]').forEach(el => {

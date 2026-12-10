@@ -347,8 +347,14 @@ body.perf-low .fkh-tile, body.reduce-motion .fkh-tile, body.perf-low .fkh-bg-lay
 .fkp-last-when { display: inline-flex; align-items: center; gap: calc(6 * var(--fkc-u)); font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
 .fkp-muted { margin: 0; color: var(--fkc-ink-2); font-size: var(--fkc-body); }
 .fkp-sess-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(12 * var(--fkc-u)); }
+.fkp-sess-item { display: flex; align-items: stretch; gap: calc(8 * var(--fkc-u)); min-width: 0; }
+.fkp-sess-item .fkp-sess-row { flex: 1; }
 .fkp-sess-row { appearance: none; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.045); color: var(--fkc-ink); border-radius: calc(14 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(16 * var(--fkc-u)); font-family: inherit; text-align: start; cursor: pointer; display: flex; align-items: center; gap: calc(14 * var(--fkc-u)); min-width: 0; }
 .fkp-sess-row:hover, .fkp-sess-row.fx-focus { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.42); }
+.fkp-sess-cloud-btn { appearance: none; flex: none; border: 1px solid rgba(255, 255, 255, 0.14); background: var(--fkc-surface); color: var(--fkc-ink); border-radius: calc(14 * var(--fkc-u)); padding: 0 calc(16 * var(--fkc-u)); min-height: 44px; font-family: inherit; font-size: var(--fkc-caption); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.fkp-sess-cloud-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.fkp-sess-cloud-btn.fx-focus { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); border-color: transparent; }
+.fkp-sess-cloud-btn:disabled { opacity: 0.6; cursor: default; }
 .fkp-sess-thumb { width: calc(44 * var(--fkc-u)); height: calc(58 * var(--fkc-u)); min-width: 36px; min-height: 48px; border-radius: calc(8 * var(--fkc-u)); overflow: hidden; background: rgba(255, 255, 255, 0.06); display: grid; place-items: center; flex: none; }
 .fkp-sess-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fkp-sess-ico { color: var(--fkc-ink-2); }

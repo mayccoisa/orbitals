@@ -2792,8 +2792,49 @@
   align-items: center;
   gap: 11px;
   min-width: 0;
-  font-weight: 700;
+  font-weight: 600;
   color: #f8fafc;
+}
+.fk-sess-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fk-sess-cloud-btn,
+.fk-sess-cloud-pill {
+  margin-left: auto;
+  flex-shrink: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 6px 11px;
+  white-space: nowrap;
+}
+.fk-sess-cloud-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  cursor: pointer;
+  min-height: 28px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.fk-sess-cloud-btn:hover,
+.fk-sess-cloud-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.36);
+  outline: none;
+}
+.fk-sess-cloud-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.fk-sess-cloud-pill {
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.12);
+  color: #a7f3d0;
 }
 .fk-sess-game img,
 .fk-sess-dot {

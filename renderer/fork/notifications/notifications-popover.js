@@ -154,7 +154,7 @@ window.FORK_NOTIFICATIONS = (() => {
           <div class="fkc-session-chips">
             ${sessionNum > 0 ? `<span class="fkc-session-chip">${ICONS.session}<span>${t('Sessão #{n}', { n: sessionNum })}</span></span>` : ''}
             ${whenText ? `<span class="fkc-session-chip"><span>${esc(whenText)}</span></span>` : ''}
-            ${d.cloudSync && d.cloudSync.label ? `<span class="fkc-session-chip" style="${d.cloudSync.status === 'synced' ? 'border-color:rgba(52,211,153,0.45);color:#a7f3d0' : ''}"><span>${esc(d.cloudSync.label)}</span></span>` : ''}
+            ${d.cloudSync && d.cloudSync.label ? `<span class="fkc-session-chip" data-session-cloud-chip style="${d.cloudSync.status === 'synced' ? 'border-color:rgba(52,211,153,0.45);color:#a7f3d0' : ''}"><span>${esc(d.cloudSync.label)}</span></span>` : ''}
             ${d.saveSynced ? `<span class="fkc-session-save">${ICONS.save}<span>${t('Save sincronizado')}</span></span>` : ''}
           </div>
         </div>
@@ -179,6 +179,7 @@ window.FORK_NOTIFICATIONS = (() => {
         </div>
       </div>
       <footer class="fkc-session-actions">
+        ${d.cloudSync && d.cloudSync.status === 'short' && d.gameId && d.startedAt ? `<button type="button" class="fk-btn" data-session-cloud>${t('Enviar para a nuvem')}</button>` : ''}
         ${capCount > 0 ? `<button type="button" class="fk-btn" data-session-caps>${t('Ver capturas')}</button>` : ''}
         ${d.gameId && !d.hideOpenGame ? `<button type="button" class="fk-btn" data-session-game>${t('Ver jogo')}</button>` : ''}
         <button type="button" class="fk-btn primary fkc-session-primary" data-session-ok>${t('Continuar')}</button>
@@ -189,6 +190,30 @@ window.FORK_NOTIFICATIONS = (() => {
     });
     const okBtn = back.querySelector('[data-session-ok]');
     if (okBtn) okBtn.addEventListener('click', () => window.FORK_MODAL.close(back));
+    const cloudBtn = back.querySelector('[data-session-cloud]');
+    if (cloudBtn) {
+      cloudBtn.addEventListener('click', async () => {
+        const fApi = window.boxshelf && window.boxshelf.fork;
+        if (!fApi || typeof fApi.activityIncludeInCloud !== 'function') return;
+        cloudBtn.disabled = true;
+        cloudBtn.textContent = t('Enviando…');
+        try {
+          const res = await fApi.activityIncludeInCloud({ gameId: d.gameId, startedAt: d.startedAt, include: true });
+          const cs = res && res.cloudSync;
+          const chip = back.querySelector('[data-session-cloud-chip]');
+          if (chip && cs && cs.label) {
+            chip.innerHTML = `<span>${esc(cs.label)}</span>`;
+            if (cs.status === 'synced') chip.setAttribute('style', 'border-color:rgba(52,211,153,0.45);color:#a7f3d0');
+          }
+          cloudBtn.remove();
+          if (typeof d.onCloudChanged === 'function') d.onCloudChanged(cs);
+        } catch (e) {
+          console.warn('[fork:notif] includeInCloud failed:', e && e.message);
+          cloudBtn.disabled = false;
+          cloudBtn.textContent = t('Enviar para a nuvem');
+        }
+      });
+    }
     const capsBtn = back.querySelector('[data-session-caps]');
     if (capsBtn) {
       capsBtn.addEventListener('click', () => {
@@ -378,6 +403,24 @@ window.FORK_NOTIFICATIONS = (() => {
     }
   }
 
+  const shortSessionMetaTag = s => {
+    const sh = (Number(s && s.durationSec) || 0) < 300 && !s.syncedAt && s.origin !== 'cloud';
+    const isShortLocal = sh && !s.includeInCloud;
+    const syncTag = (s && (s.origin === 'cloud' || s.syncedAt)) ? ` · ${t('Sincronizada')}` : (sh && s.includeInCloud ? ` · ${t('Na fila da nuvem')}` : (isShortLocal ? ` · ${t('Apenas local (< 5 min)')}` : ''));
+    return { isShortLocal, syncTag };
+  };
+  const wrapShortSessionRow = (rowBtn, i, on) => on ? `<div class="fkp-sess-item">${rowBtn}<button type="button" class="fkp-sess-cloud-btn" data-pcloud="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-cloud-${i}" data-fx-hints="ok:${t('Enviar à nuvem')};back:${t('Barra')}">${t('Enviar à nuvem')}</button></div>` : rowBtn;
+  const wireShortSessionCloud = (host, list, onUpd, eng) => host && host.querySelectorAll('[data-pcloud]').forEach(btn => btn.addEventListener('click', async () => {
+    const idx = Number(btn.getAttribute('data-pcloud')), s = list && list[idx], f = window.boxshelf && window.boxshelf.fork;
+    if (!s || !f || !f.activityIncludeInCloud) return;
+    btn.disabled = true; btn.textContent = t('Enviando…');
+    try {
+      await f.activityIncludeInCloud({ gameId: (s.ref && s.ref.game && s.ref.game.id) || s.id, startedAt: s.startedAt, include: true });
+      s.includeInCloud = true; if (onUpd) onUpd();
+      const r = host.querySelector(`[data-psess="${idx}"]`); if (r && eng && eng.focus) eng.focus(r, 'restore');
+    } catch (e) { console.warn('[fork:console-profile] includeInCloud:', e && e.message); btn.disabled = false; btn.textContent = t('Enviar à nuvem'); }
+  }));
+
   return {
     ICONS,
     FILTERS,
@@ -386,6 +429,9 @@ window.FORK_NOTIFICATIONS = (() => {
     updateBadges,
     runAction,
     openSessionModal,
+    shortSessionMetaTag,
+    wrapShortSessionRow,
+    wireShortSessionCloud,
     open,
     close,
     toggle,

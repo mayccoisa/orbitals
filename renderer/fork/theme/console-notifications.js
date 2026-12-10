@@ -301,6 +301,7 @@
             </div>
           </div>
           <footer class="fkc-session-actions">
+            ${d.cloudSync && d.cloudSync.status === 'short' && d.gameId && d.startedAt ? `<button type="button" class="fkc-btn" data-session-cloud data-fx data-fx-group="session-actions" data-fx-id="sess-cloud" data-fx-hints="ok:${t('Enviar para a nuvem')};back:${t('Fechar')}">${t('Enviar para a nuvem')}</button>` : ''}
             ${capCount > 0 ? `<button type="button" class="fkc-btn" data-session-caps data-fx data-fx-group="session-actions" data-fx-id="sess-caps" data-fx-hints="ok:${t('Ver capturas')};back:${t('Fechar')}">${t('Ver capturas')}</button>` : ''}
             ${d.gameId && !d.hideOpenGame ? `<button type="button" class="fkc-btn" data-session-game data-fx data-fx-group="session-actions" data-fx-id="sess-game" data-fx-hints="ok:${t('Ver jogo')};back:${t('Fechar')}">${t('Ver jogo')}</button>` : ''}
             <button type="button" class="fkc-btn fkc-session-primary" data-session-ok data-fx data-fx-default data-fx-group="session-actions" data-fx-id="sess-ok" data-fx-hints="ok:${t('Continuar')};back:${t('Fechar')}">${t('Continuar')}</button>
@@ -311,6 +312,18 @@
 
     sessionEl.querySelector('[data-session-close]').addEventListener('click', closeSessionSummary);
     sessionEl.querySelector('[data-session-ok]').addEventListener('click', closeSessionSummary);
+    const cloudBtn = sessionEl.querySelector('[data-session-cloud]');
+    if (cloudBtn) cloudBtn.addEventListener('click', async () => {
+      const f = root.boxshelf && root.boxshelf.fork; if (!f || !f.activityIncludeInCloud) return;
+      cloudBtn.disabled = true; cloudBtn.textContent = t('Enviando…');
+      try {
+        const res = await f.activityIncludeInCloud({ gameId: d.gameId, startedAt: d.startedAt, include: true });
+        if (sessionData && res && res.cloudSync) sessionData.cloudSync = res.cloudSync;
+        renderSessionSummary();
+        const ok = sessionEl && sessionEl.querySelector('[data-session-ok]');
+        if (ok && sessionEngine && sessionEngine.focus) sessionEngine.focus(ok, 'restore');
+      } catch (e) { console.warn('[fork:console-notif] includeInCloud:', e && e.message); cloudBtn.disabled = false; cloudBtn.textContent = t('Enviar para a nuvem'); }
+    });
     const capsBtn = sessionEl.querySelector('[data-session-caps]');
     if (capsBtn) {
       capsBtn.addEventListener('click', () => {
@@ -361,12 +374,5 @@
     if (okBtn) engine.focus(okBtn, 'restore');
   }
 
-  root.FORK_CONSOLE_NOTIFICATIONS = {
-    open,
-    close,
-    isOpen,
-    openSessionSummary,
-    closeSessionSummary,
-    isSessionSummaryOpen
-  };
+  root.FORK_CONSOLE_NOTIFICATIONS = { open, close, isOpen, openSessionSummary, closeSessionSummary, isSessionSummaryOpen };
 })(window);

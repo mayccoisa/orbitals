@@ -1067,6 +1067,12 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Sessão #{n}": "Session #{n}",
   "Sessão encerrada · {plat}": "Session ended · {plat}",
   "Sessão encerrada": "Session ended",
+  "Enviar para a nuvem": "Send to cloud",
+  "Enviar à nuvem": "Send to cloud",
+  "Enviando…": "Sending…",
+  "Na fila da nuvem": "Queued for cloud",
+  "Apenas local (< 5 min)": "Local only (< 5 min)",
+  "Sincronizada": "Synced",
   "Steam conectada": "Steam connected",
   "SteamID salvo. Sincronizando Lista de desejos…": "SteamID saved. Syncing wishlist…",
 });
