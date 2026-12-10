@@ -597,7 +597,9 @@ test('in-game Guide (homemenu.js + home.js): takes focus over fullscreen games, 
     assert.equal(ignoreMouse, false, 'Guide window captures mouse clicks while open');
     assert.ok(sentToGuide.some(m => m.ch === 'home:open' && m.payload.inGame === true && m.payload.title === 'Dressmaker'));
 
-    // 3. Resume game from Guide: must resume suspended process BEFORE returning focus to the game!
+    // 3. Manual pause + Resume game from Guide: must resume suspended process BEFORE returning focus to the game!
+    assert.equal(order.includes('pad:suspend'), false, 'PC/Steam game is NOT auto-suspended via NtSuspendProcess on Guide open');
+    await homemenu.togglePause();
     order.length = 0;
     await homemenu.act('resume');
     await new Promise(r => setTimeout(r, 90));

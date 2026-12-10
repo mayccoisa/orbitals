@@ -123,7 +123,8 @@ function begin(meta) {
 }
 function setMeta(extra) { if (session) Object.assign(session.meta, extra || {}); }
 function end() {
-  if (session && session.paused && session.pauseMethod === 'suspend' && padwatch && padwatch.resumeGame) {
+  const hasSusp = !!(padwatch && typeof padwatch.hasSuspended === 'function' && padwatch.hasSuspended());
+  if (((session && session.paused && session.pauseMethod === 'suspend') || hasSusp) && padwatch && padwatch.resumeGame) {
     try { padwatch.resumeGame(); } catch {}
   }
   session = null; shelf = null; padwatch && padwatch.setMenu(false); if (win && !win.isDestroyed()) { win.destroy(); win = null; }
@@ -189,11 +190,22 @@ async function pauseNow(s, force = false) {
       if (ok && !s.open) { await padwatch.sendKeys([k.pause]); log('home menu: closed before the pause landed, unpaused again'); return; }
       if (ok) s.pauseMethod = 'keys';
     }
-    // [FORK] Universal game pause via NtSuspendProcess for PC games & emulators without pause hotkeys
-    if (!ok && padwatch && typeof padwatch.suspendGame === 'function') {
+    // [FORK] NtSuspendProcess only on explicit manual pause (force === true).
+    // Auto-suspending PC/Steam games on Guide open (R3) while they still hold exclusive fullscreen/DXGI locks froze Windows/ROG Ally.
+    if (!ok && force && padwatch && typeof padwatch.suspendGame === 'function') {
+      if (session === s && s.open && !overApp() && grabsFocus()) {
+        showWin(); takeFocus();
+        await new Promise(r => setTimeout(r, 60));
+      }
+      if (session !== s || !s.open) return;
       ok = await padwatch.suspendGame();
       if (session !== s) { await padwatch.resumeGame(); return; }
-      if (ok && !s.open) { await padwatch.resumeGame(); log('home menu: closed before suspend landed, resumed'); return; }
+      if (!s.open) {
+        if (ok || (typeof padwatch.hasSuspended === 'function' && padwatch.hasSuspended())) {
+          await padwatch.resumeGame(); log('home menu: closed before suspend landed, resumed');
+        }
+        return;
+      }
       if (ok) s.pauseMethod = 'suspend';
     }
     s.paused = !!ok;
@@ -280,10 +292,13 @@ async function act(action) {
   try { if (win && !win.isDestroyed()) win.setFocusable(false); } catch {}
   const k = session.keys, keys = [];
   const resumeSuspendedIfNeeded = async () => {
-    if (session && session.paused && session.pauseMethod === 'suspend' && padwatch && padwatch.resumeGame) {
+    const hasSusp = !!(padwatch && typeof padwatch.hasSuspended === 'function' && padwatch.hasSuspended());
+    if (padwatch && padwatch.resumeGame && ((session && session.paused && session.pauseMethod === 'suspend') || hasSusp)) {
       await padwatch.resumeGame();
-      session.paused = false;
-      session.pauseMethod = null;
+      if (session && session.pauseMethod === 'suspend') {
+        session.paused = false;
+        session.pauseMethod = null;
+      }
     }
   };
   if (action === 'quit') { await resumeSuspendedIfNeeded(); log('home menu: quit'); hideWinSoon(250); onQuit(); return; }
