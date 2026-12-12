@@ -2,6 +2,12 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.36.4] - 2026-12-12
+
+### Home e Biblioteca do Desktop mais limpas
+- **Em destaque agora tem o mesmo tamanho de capa da fileira Voltar a jogar**, com até 6 jogos, alinhados na mesma grade.
+- **A plataforma aparece como ícone, não como tag de texto:** na Home e na Biblioteca (aba Todas), cada capa mostra o logo da plataforma (Switch, PS2, 3DS, Steam, Recomp...). O nome continua ao passar o mouse.
+
 ## [1.36.3] - 2026-12-10
 
 ### Guia (R3) sem travar jogos de PC e envio opcional de sessões curtas

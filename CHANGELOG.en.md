@@ -2,6 +2,12 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.36.4] · 2026-12-12
+
+### Cleaner Desktop Home and Library
+- **Featured now uses the same cover size as the Jump back in row**, with up to 6 games on the same grid.
+- **The platform shows as an icon instead of a text tag:** on Home and in the Library (All tab), each cover shows the platform logo (Switch, PS2, 3DS, Steam, Recomp...). The name still shows on hover.
+
 ## [1.36.2] · 2026-12-10
 
 ### Armoury Crate really opens with console boot
