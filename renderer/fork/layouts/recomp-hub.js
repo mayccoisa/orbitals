@@ -108,7 +108,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       return { ...item, st, isFav: favs.has(g.id), score };
     });
     scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, 5);
+    return scored.slice(0, 6); // [Desktop] mesma largura de capa e mesma quantidade da fileira "Voltar a jogar"
   }
 
   function coverOf(g) {
@@ -281,7 +281,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
               <div class="rc-card-art">
                 ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title, x.g)}
-                <span class="rc-card-plat">${esc(libPlatTag(x.platId, x.sysShort))}</span>
+                ${platChipHtml(x)}
               </div>
               <div class="rc-card-body">
                 <div class="rc-card-title" title="${esc(x.g.title)}">${esc(x.g.title)}</div>
@@ -344,7 +344,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
             <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
               <div class="rc-card-art">
                 ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title, x.g)}
-                <span class="rc-card-plat">${esc(libPlatTag(x.platId, x.sysShort))}</span>
+                ${platChipHtml(x)}
               </div>
               <div class="rc-card-body">
                 <div class="rc-card-title" title="${esc(x.g.title)}">${esc(x.g.title)}</div>
@@ -624,12 +624,11 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       <div class="rcd-lib-grid">
         ${list.slice(0, 240).map(x => {
           const st = stats[x.g.id];
-          const platTag = isAll ? libPlatTag(x.platId || x.sh.id, x.sysShort) : '';
           return `
             <div class="rc-card" data-gid="${esc(x.g.id)}" data-sid="${esc(x.sh.id)}">
               <div class="rc-card-art">
                 ${LAZY.realArtOf(x.g) ? `<img src="${esc(LAZY.realArtOf(x.g))}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(x.g.title, x.g)}
-                ${platTag ? `<span class="rc-card-plat">${esc(platTag)}</span>` : ''}
+                ${isAll ? platChipHtml(x) : ''}
                 ${window.FORK_STEAM_DOWNLOADS ? window.FORK_STEAM_DOWNLOADS.badgeHtml(x.g.id) : ''}
                 ${st && st.totalSec ? `<span class="fk-game-play-badge">${esc(fmt(st.totalSec))}</span>` : ''}
               </div>
@@ -647,6 +646,13 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function libPlatTag(id, short) {
     if (id === 'local') return 'Local';
     return String(short || '').trim();
+  }
+  // [Desktop] Plataforma do card = ícone (logo como máscara clara), nome só no title/aria-label.
+  function platChipHtml(x) {
+    const pid = x.platId || (x.sh && x.sh.id) || '';
+    const name = libPlatTag(pid, x.sysShort) || String(x.sysName || '');
+    const src = platLogoOf(pid, x.g);
+    return `<span class="rc-card-plat-chip" role="img" title="${esc(name)}" aria-label="${esc(name)}"><span class="rc-card-plat-ico" style="--logo:url('${esc(absUrl(src))}')"></span></span>`;
   }
 
   function renderNewsTab() {

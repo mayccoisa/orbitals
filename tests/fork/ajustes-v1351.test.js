@@ -42,14 +42,18 @@ test('perfis: Configurações Console e Desktop expõem seletor Perfil ao inicia
   assert.match(ds, /snap\.profiles\.active \|\| snap\.profiles\.activeId/);
 });
 
-test('Desktop Home: 5 destaques em grade .rc-featured-grid (5 colunas) sem slideshow automático', () => {
+test('Desktop Home: até 6 destaques em grade .rc-featured-grid (6 colunas, igual à fileira Voltar a jogar) sem slideshow automático', () => {
   const hub = read('renderer', 'fork', 'layouts', 'recomp-hub.js');
   const css = read('renderer', 'fork', 'layouts', 'desktop-shell.css');
 
   assert.match(hub, /class="rc-row-sec rc-featured-sec" id="rcHero"/);
   assert.match(hub, /class="rc-featured-grid"/);
   assert.doesNotMatch(hub, /startHeroAutoRotate\(currentHeroList\.length\)/);
-  assert.match(css, /\.rc-shell \.rc-featured-grid\s*\{[\s\S]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(hub, /return scored\.slice\(0, 6\)/);
+  assert.match(css, /\.rc-shell \.rc-featured-grid\s*\{[\s\S]*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\)/);
+  // plataforma do card é ícone (chip com máscara), não tag de texto
+  assert.match(hub, /function platChipHtml/);
+  assert.doesNotMatch(hub, /rc-card-plat">\$\{esc\(libPlatTag\(x\.platId/);
 });
 
 test('Museu 3D: otimizações de performance (pool de luzes, culling, segments 2/1, prCap 1.0, raceOk)', () => {

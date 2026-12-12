@@ -6,6 +6,57 @@ import { bibConsole } from './fluxos-biblioteca.mjs';
 
 export const FLUXOS_POLIMENTO = [
   {
+    // Nota: o runner chama `rodar`, não `run`; casos com `run` neste arquivo não executam a função.
+    id: 'padrao-home-destaques-6-icones',
+    tema: 'padrao',
+    toca: ['renderer/fork/layouts/recomp-hub', 'renderer/fork/layouts/desktop-shell'],
+    async rodar(page) {
+      const mIni = await inicio(page, 'recomp-hub');
+      if (mIni) return mIni;
+      if (!(await ate(page, `document.querySelectorAll('.rc-featured-grid .rc-card').length >= 5`, 5000))) {
+        return 'Grade .rc-featured-grid não renderizou os destaques na Home do Desktop';
+      }
+      // Efeito real no DOM: mesma largura de capa da fileira "Voltar a jogar", no máximo 6, plataforma como ícone
+      const r = await page.evaluate(`(() => {
+        const g = document.querySelector('.rc-featured-grid');
+        const cards = [...document.querySelectorAll('.rc-featured-grid .rc-card')].filter(c => c.offsetParent);
+        const strip = document.querySelector('.rc-shelf-strip .rc-card');
+        const tops = cards.map(c => Math.round(c.getBoundingClientRect().top));
+        const chips = [...document.querySelectorAll('.rc-featured-grid .rc-card-plat-chip, .rc-shelf-strip .rc-card-plat-chip')];
+        return {
+          cols: g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 0,
+          n: cards.length,
+          mesmaLinha: tops.every(t => Math.abs(t - tops[0]) <= 2),
+          wDestaque: cards[0] ? Math.round(cards[0].getBoundingClientRect().width) : 0,
+          wFileira: strip ? Math.round(strip.getBoundingClientRect().width) : 0,
+          chips: chips.length,
+          chipsComIcone: chips.filter(c => { const i = c.querySelector('.rc-card-plat-ico'); return i && i.getBoundingClientRect().width > 8 && !c.textContent.trim(); }).length,
+          tagsDeTexto: document.querySelectorAll('#rcHero .rc-card-plat, .rc-shelf-strip .rc-card-plat').length
+        };
+      })()`);
+      console.log('[prova-real] destaques:', JSON.stringify(r));
+      if (process.env.TMP_PRINT_HOME) await page.screenshot({ path: process.env.TMP_PRINT_HOME });
+      if (!r.n || r.n > 6 || !r.mesmaLinha || Math.abs(r.wDestaque - r.wFileira) > 2) return `Destaques fora do padrão da fileira: ${JSON.stringify(r)}`;
+      if (!r.chips || r.chips !== r.chipsComIcone || r.tagsDeTexto) return `Plataforma dos cards não é ícone: ${JSON.stringify(r)}`;
+      // Biblioteca (aba "Todas"): mesma regra
+      await page.evaluate(`document.querySelector('.rc-side [data-nav="platforms"]').click()`);
+      await page.evaluate(`(() => { const b = document.querySelector('[data-lsys="all"]'); if (b) b.click(); })()`);
+      if (!(await ate(page, `document.querySelectorAll('.rcd-lib-grid .rc-card, .rcd-plat').length > 0`, 5000))) return 'Biblioteca não montou';
+      await page.evaluate(`(() => { const p = document.querySelector('.rcd-plat'); if (p) p.click(); })()`);
+      await page.evaluate(`(() => { const b = document.querySelector('[data-lsys="all"]'); if (b) b.click(); })()`);
+      if (!(await ate(page, `document.querySelectorAll('.rcd-lib-grid .rc-card').length > 0`, 5000))) return 'Grade da Biblioteca não montou';
+      const lib = await page.evaluate(`(() => {
+        const cards = [...document.querySelectorAll('.rcd-lib-grid .rc-card')];
+        const chips = [...document.querySelectorAll('.rcd-lib-grid .rc-card-plat-chip')];
+        return { cards: cards.length, chips: chips.length, comIcone: chips.filter(c => { const i = c.querySelector('.rc-card-plat-ico'); return i && i.getBoundingClientRect().width > 8 && !c.textContent.trim(); }).length, tagsDeTexto: document.querySelectorAll('.rcd-lib-grid .rc-card-plat').length };
+      })()`);
+      console.log('[prova-real] biblioteca:', JSON.stringify(lib));
+      if (process.env.TMP_PRINT_HOME) await page.screenshot({ path: process.env.TMP_PRINT_HOME.replace('.png', '-lib.png') });
+      if (!lib.chips || lib.chips !== lib.comIcone || lib.tagsDeTexto) return `Biblioteca sem ícone de plataforma: ${JSON.stringify(lib)}`;
+      return null;
+    }
+  },
+  {
     id: 'console-tema-raro-integridade',
     tema: 'console',
     toca: ['renderer/fork/lucky-theme/lucky-theme', 'renderer/fork/theme/console-settings', 'renderer/fork/layouts/manager'],
