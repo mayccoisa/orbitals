@@ -1,6 +1,6 @@
 ---
 name: actions-skills
-description: Receitas de ação (actions skills) para os agentes do Orbitals ajudarem o dono a recompilar jogos — extrair exefs/romfs de um dump Switch no formato que o recomp exige, achar jogos repetidos e versões velhas nas pastas de recomp, conferir o que um recomp realmente lê antes de apagar. Use quando o pedido for preparar, diagnosticar ou limpar um recomp.
+description: Receitas de ação (actions skills) para os agentes do Orbitals ajudarem o dono a recompilar jogos — converter .nsz para .nsp com o SAK, extrair exefs/romfs de um dump Switch no formato que o recomp exige, achar jogos repetidos e versões velhas nas pastas de recomp, conferir o que um recomp realmente lê antes de apagar. Use quando o pedido for preparar, converter, diagnosticar ou limpar um recomp.
 ---
 
 # Actions skills — ajudar o dono a recompilar jogos
@@ -123,6 +123,55 @@ instalação em uso continua com o `.exe` e os dados principais.
 **Falhas conhecidas**
 - Concluir "caminho corrompido" por ler o JSON na codificação errada (já aconteceu: o texto estava certo).
 - Pasta pai com nome longo/especial: renomear para algo simples sem acento é inofensivo e ajuda.
+
+---
+
+## Ação 4 — `converter-nsz-para-nsp-sak`
+**Quando usar:** o recomp ou o RecompLauncher aceita `.nsp` (base + update na mesma pasta, ex.: PL:A Recomp),
+mas a cópia original do dono está compactada em `.nsz`.
+
+**Entrada:** arquivo(s) `.nsz` do jogo base (`[v0]`) e do update exigido pelo recomp; `prod.keys` do dono;
+**SAK** (`<SAK>\SAK_64bit\bin\squirrel.exe`, pasta `<SAK>\SAK_64bit\bin\DB` e `hactoolnet.exe`).
+
+**Passos (validado com jogo base ~6 GB + update 1.1.1):**
+1. Confira em `%APPDATA%\com.recomplauncher.app\cache\pc-catalog.json` (ou no `recomplauncher.json` do jogo)
+   quais formatos e qual versão exata de update o recomp exige (`inputs`), e verifique o espaço livre no disco
+   de destino (o `.nsp` descomprimido costuma ter 2–3× o tamanho do `.nsz`).
+2. Crie uma pasta de saída dedicada (ex.: `<pasta-jogos>\<Jogo> [NSP - Recomp]`), deixando os `.nsz` originais
+   intactos. No PowerShell, **use sempre `-LiteralPath`** quando o caminho tiver colchetes (`[NSZ]`, `[v0]`,
+   `[NSP - Recomp]`).
+3. Crie uma pasta temporária de trabalho (`<tmp>`) e copie para ela:
+   - o `prod.keys` do dono renomeado para `keys.txt` (o `squirrel.exe` procura exatamente `keys.txt` no
+     diretório atual);
+   - a pasta `DB` de `<SAK>\SAK_64bit\bin\DB`.
+4. Grave o caminho completo do `.nsz` em `<tmp>\lista.txt` e rode a partir de `<tmp>`:
+   `& "<SAK>\SAK_64bit\bin\squirrel.exe" -b 65536 -o "<pasta-saida>" -tfile "<tmp>\lista.txt" -dcpr auto`
+   Repita para o update (ou coloque um por vez para acompanhar o progresso separado).
+5. **Espere o processo terminar completamente (`EXITCODE=0`)** antes de apontar o RecompLauncher para
+   `<pasta-saida>` (um jogo de ~6 GB pode levar 5–8 minutos dependendo do disco).
+
+**Saída:** arquivos `.nsp` descomprimidos (base + update) juntos na pasta dedicada, prontos para
+**Escolher pasta** no RecompLauncher.
+
+**Verificação:**
+- `EXITCODE=0` no `squirrel.exe` e tamanho final compatível com o jogo descomprimido;
+- Conferir a estrutura PFS0 e a lista de NCAs com
+  `hactoolnet.exe -k <prod.keys> -t pfs0 "<pasta-saida>\<arquivo>.nsp"`;
+- Teste final: o **dono** seleciona `<pasta-saida>` no setup do RecompLauncher.
+
+**Limpeza:** apague `<tmp>` (incluindo o `keys.txt` temporário e a cópia de `DB`). Nunca deixe `keys.txt`
+fora de `<tmp>` nem copie chaves para o repositório.
+
+**Falhas conhecidas**
+- `Get-ChildItem -Path` volta vazio em pastas com `[NSZ]` → colchetes são curingas no PowerShell; use
+  `-LiteralPath`.
+- `keys.txt missing` / `UnboundLocalError` no `squirrel.exe` → faltou copiar `prod.keys` como `keys.txt` no
+  diretório de trabalho.
+- `squirrel.exe -dcpr <arquivo>` termina com `EXITCODE=0` sem gerar arquivo → faltou usar `-tfile <lista>`
+  junto com `-b 65536 -dcpr auto` e a pasta `DB` no diretório de trabalho.
+- Erro 29 (`unreadable` / `not an NCA3 these keys open`) no `%APPDATA%\com.recomplauncher.app\setup-output\<jogo>.log`
+  → compare o tamanho lido no log com o tamanho final no disco e o horário de modificação; se o setup foi
+  disparado enquanto o `squirrel.exe` ainda gravava, basta rodar o setup novamente após o término.
 
 ---
 
