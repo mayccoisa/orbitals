@@ -81,7 +81,8 @@
     }
   }
 
-  async function render() {
+  // keepFxId: o botão que disparou a re-renderização continua com o foco (o controle não perde o lugar ao alternar)
+  async function render(keepFxId) {
     if (!drawerEl || drawerEl.hidden) return;
     const f = api();
     const n = notif();
@@ -111,6 +112,9 @@
           <button type="button" class="fkc-btn fkc-notif-dnd ${data.dnd ? 'sel' : ''}" data-cdnd data-fx data-fx-group="notif-head" data-fx-id="n-dnd" data-fx-hints="ok:${t('Alternar Não perturbe')}">
             ${data.dnd ? t('Não perturbe: Ativo') : t('Não perturbe')}
           </button>
+          <button type="button" class="fkc-btn fkc-notif-dnd ${data.dndInGame !== false ? 'sel' : ''}" data-cdnd-game aria-pressed="${data.dndInGame !== false}" data-fx data-fx-group="notif-head" data-fx-id="n-dnd-game" data-fx-hints="ok:${t('Alternar Silenciar em jogo')}">
+            ${data.dndInGame !== false ? t('Silenciar em jogo: Ativo') : t('Silenciar em jogo')}
+          </button>
         </header>
         <div class="fkc-notif-filters">
           ${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="lt">LT</span>'}
@@ -123,7 +127,11 @@
 
     drawerEl.querySelector('[data-close-notif]').addEventListener('click', close);
     drawerEl.querySelector('[data-cdnd]').addEventListener('click', () => {
-      if (f && f.notificationsSetDnd) f.notificationsSetDnd({ dnd: !data.dnd }).then(() => render());
+      if (f && f.notificationsSetDnd) f.notificationsSetDnd({ dnd: !data.dnd }).then(() => render('n-dnd'));
+    });
+    // Paridade com o popover do Desktop (notifications-popover.js): mesmo IPC, mesma chave dndInGame.
+    drawerEl.querySelector('[data-cdnd-game]').addEventListener('click', () => {
+      if (f && f.notificationsSetDnd) f.notificationsSetDnd({ dndInGame: data.dndInGame === false }).then(() => render('n-dnd-game'));
     });
     drawerEl.querySelectorAll('[data-cfilter]').forEach(b => b.addEventListener('click', () => {
       activeFilter = b.getAttribute('data-cfilter') || 'all';
@@ -146,7 +154,8 @@
     }));
 
     if (activeEngine) {
-      const first = drawerEl.querySelector('[data-cnid]') || drawerEl.querySelector('[data-cdnd]');
+      const kept = keepFxId ? drawerEl.querySelector(`[data-fx-id="${keepFxId}"]`) : null;
+      const first = kept || drawerEl.querySelector('[data-cnid]') || drawerEl.querySelector('[data-cdnd]');
       if (first) activeEngine.focus(first, 'restore');
     }
   }
