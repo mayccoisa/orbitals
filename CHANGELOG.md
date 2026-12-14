@@ -2,6 +2,22 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.6] - 2026-12-14
+
+### Abertura mais certa e mais rápida
+- **Aberto pela área de trabalho, o Orbitals abre em Modo Desktop**, em janela. A escolha "Abrir o Orbitals em" agora vale só para essa abertura e vem em Desktop. O boot console do Windows continua entrando no Modo Console.
+- **Armoury Crate, Lossless Scaling e os outros apps de inicialização só abrem no boot console.** Abrindo pela área de trabalho, o Orbitals não abre mais nenhum deles.
+- **O Orbitals portátil mostra uma tela de carregamento** enquanto se prepara, em vez de passar vários segundos sem nada na tela.
+- O registro de problemas passa a dizer qual etapa da abertura ficou lenta, para as próximas correções de velocidade.
+
+### Início novo no Modo Console (beta)
+- **Nova opção em Configurações, Início: "Início novo (beta)".** O jogo em foco ganha destaque com tempo de jogo, sessões, média por sessão, última sessão, save, conquistas e os últimos 14 dias. Só a fileira de jogados recentemente fica na primeira tela; notícias e o resto ficam logo abaixo.
+- Com a opção ligada, o perfil fica à esquerda do topo e as seções no centro. **Start abre o Perfil e Select abre Configurações.** LB e RB trocam só entre Início, Biblioteca, Notícias e Loja; dentro do Perfil, trocam as abas dele.
+
+### Modo Console mais limpo
+- **Os botões do controle aparecem só no rodapé de dicas**, nunca mais no topo nem dentro das abas e botões das telas.
+- O rodapé de dicas ficou menor.
+
 ## [1.37.0] - 2026-12-13
 
 ### Versões Nightling (opcional)
