@@ -740,8 +740,11 @@ function assertNightlingBranch(branch) {
 
 function quickNightlingGate() {
   console.log('[nightling] Portão rápido da Nightling (aborta no primeiro que falhar):');
+  const testFiles = fs.readdirSync(path.join(ROOT, 'tests', 'fork'))
+    .filter(f => f.endsWith('.test.js'))
+    .map(f => path.join('tests', 'fork', f));
   const etapas = [
-    ['testes', ['--test', 'tests/fork']],
+    ['testes', ['--test', ...testFiles]],
     ['checagem rápida (sintaxe + testes, sem régua)', ['scripts/checar.mjs']],
   ];
   for (const [nome, argv] of etapas) {
