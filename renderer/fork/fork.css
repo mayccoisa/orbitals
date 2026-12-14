@@ -6260,3 +6260,35 @@ body.perf-handheld #forkHub.fk-hub-leaving { transition: none; }
 .fk-loc-card.is-gone .fk-loc-poster > img,
 .fk-loc-card.is-gone .fk-loc-poster > .fk-defcover,
 .fk-loc-card.is-gone .fk-loc-poster > .fk-loc-fallback { filter: grayscale(.85) brightness(.55); }
+
+/* [FORK] DESKTOP-LANCAMENTO D4: "Jogando agora" no cartão do jogo em sessão, Desktop e Console.
+   O cartão não muda de tamanho: véu e rótulo são absolutos dentro da capa. Pulso só em opacity (compositor),
+   sem barra lateral nem sombra colorida; estado por fundo e cor de texto. Com movimento reduzido fica parado. */
+.fk-np-host { position: relative; }
+[data-fk-playing] .fk-np-veil {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
+  background: rgba(255, 255, 255, .10); opacity: 0;
+  animation: fk-np-pulse 2.4s ease-in-out infinite;
+}
+[data-fk-playing] .fk-np-label {
+  position: absolute; inset-inline-start: 8px; inset-block-end: 8px; z-index: 4; pointer-events: none;
+  max-inline-size: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(10, 12, 16, .82); color: #fff;
+  font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .01em;
+  animation: fk-np-label 2.4s ease-in-out infinite;
+}
+@keyframes fk-np-pulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes fk-np-label { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-fk-playing] .fk-np-veil, [data-fk-playing] .fk-np-label { animation: none; }
+  [data-fk-playing] .fk-np-veil { opacity: .6; }
+}
+/* No Console o selo de plataforma mora no mesmo canto do rótulo: enquanto o jogo está em sessão, sai o selo.
+   No Desktop os selos ficam no topo (.fk-game-plat-badge, .rc-card-plat-chip) e não colidem. */
+[data-fk-playing] .fkc-plat-chip { visibility: hidden; }
+.fkh-tile .fk-np-label, .fkl-cover .fk-np-label {
+  inset-inline-start: calc(10 * var(--fkc-u)); inset-block-end: calc(10 * var(--fkc-u));
+  padding: calc(6 * var(--fkc-u)) calc(12 * var(--fkc-u)); border-radius: calc(8 * var(--fkc-u));
+  font-size: calc(18 * var(--fkc-u)); line-height: 1.3;
+}

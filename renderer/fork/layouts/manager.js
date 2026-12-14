@@ -755,8 +755,8 @@ window.FORK_HUB = (() => {
       if (g) {
         // Jogos Locais (JOGOS-LOCAIS-SAUDE D3): o atalho "play:" também confere o .exe antes
         const LL = window.FORK_LOCAL_LIB;
+        if (blockRelaunch(g)) return; // D6: o jogo já está em sessão
         if (g.source === 'local' && LL && LL.guardLaunch && !LL.consumePass(g.id)) { LL.guardLaunch(g, () => launchById(gameId)); return; }
-        if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(g, sh, makeContext());
         closeHubForLaunch();
         bridge().launchGame(g, sh);
         return;
@@ -817,12 +817,12 @@ window.FORK_HUB = (() => {
       launchGame: (game, shelf) => {
         if (game && game.installed === false) return installGame(game);
         if (!bridge()) return;
+        if (blockRelaunch(game)) return; // D6: o jogo já está em sessão
         // Jogos Locais (JOGOS-LOCAIS-SAUDE D3): confere o .exe antes; sumiu → oferece procurar em vez do erro
         const LL = window.FORK_LOCAL_LIB;
         if (game && game.source === 'local' && LL && LL.guardLaunch && !LL.consumePass(game.id)) {
           return LL.guardLaunch(game, () => makeContext().launchGame(game, shelf));
         }
-        if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(game, shelf, makeContext());
         closeHubForLaunch();
         bridge().launchGame(game, shelf);
       },
@@ -1499,6 +1499,128 @@ window.FORK_HUB = (() => {
     'fork/theme/console.js'
   ];
 
+  // DESKTOP-LANCAMENTO D2: no Desktop só a tela de início do Console é carregada (dois arquivos, uma vez)
+  let launchUiLoad = null;
+  function ensureLaunchUi() {
+    if (window.FORK_CONSOLE_LAUNCH) { window.FORK_CONSOLE_LAUNCH.setLaunchActive(true); return Promise.resolve(true); }
+    if (consoleLoad) return consoleLoad.then(() => ensureLaunchUi()).catch(() => false);
+    if (!launchUiLoad) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'fork/theme/console-launch.css';
+      document.head.appendChild(css);
+      launchUiLoad = new Promise((resolve, reject) => {
+        const js = document.createElement('script');
+        js.src = 'fork/theme/console-launch.js';
+        js.onload = () => resolve();
+        js.onerror = () => reject(new Error('não carregou console-launch.js'));
+        document.head.appendChild(js);
+      }).catch(err => { launchUiLoad = null; console.warn('[fork:lancamento] tela de início não carregou:', err.message); throw err; });
+    }
+    return launchUiLoad.then(() => { if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setLaunchActive(true); return !!window.FORK_CONSOLE_LAUNCH; }).catch(() => false);
+  }
+
+  // DESKTOP-LANCAMENTO D3: todo jogo que começa passa pelo launchNow do upstream, que chama aqui. Um ponto só
+  // para os dois modos e para todas as entradas (Jogar, duplo clique, Home, menu de contexto, retomar, atalho).
+  // DESKTOP-LANCAMENTO D4: "Jogando agora". O jogo marcado aqui fica em sessão até o processo fechar (onExited),
+  // até a volta sem processo monitorado (onWatchGaveUp, endLaunch de Steam ou erro). Sem polling: quem desenha
+  // cartão ouve `fk:now-playing`, e um MutationObserver ligado só durante a sessão re-aplica o atributo quando a
+  // lista é re-renderizada (Home, Biblioteca, nos dois modos). Cartão reconhecido: qualquer elemento com data-gid.
+  const NP_CARDS = '.rc-card[data-gid], .fk-game-card[data-gid], .fkh-tile[data-gid], .fkl-tile[data-gid]';
+  let npObserver = null;
+  let npRaf = 0;
+  window.FORK_NOW_PLAYING = null;
+  function npHost(card) {
+    return card.querySelector(':scope > .rc-card-art, :scope > .fk-game-cover, :scope > .fkl-cover') || card;
+  }
+  function npMark(card, on) {
+    const has = card.hasAttribute('data-fk-playing');
+    if (on === has) return;
+    const host = npHost(card);
+    if (on) {
+      card.setAttribute('data-fk-playing', '');
+      if (getComputedStyle(host).position === 'static') host.classList.add('fk-np-host');
+      const veil = document.createElement('span');
+      veil.className = 'fk-np-veil';
+      veil.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.className = 'fk-np-label';
+      label.textContent = t('Jogando agora');
+      host.append(veil, label);
+    } else {
+      card.removeAttribute('data-fk-playing');
+      host.classList.remove('fk-np-host');
+      host.querySelectorAll(':scope > .fk-np-veil, :scope > .fk-np-label').forEach(n => n.remove());
+    }
+  }
+  function applyNowPlaying() {
+    npRaf = 0;
+    const id = window.FORK_NOW_PLAYING;
+    document.querySelectorAll(NP_CARDS).forEach(card => npMark(card, !!id && card.getAttribute('data-gid') === String(id)));
+  }
+  function setNowPlaying(id) {
+    const next = id == null ? null : String(id);
+    if (window.FORK_NOW_PLAYING === next) return;
+    window.FORK_NOW_PLAYING = next;
+    if (next && !npObserver) {
+      npObserver = new MutationObserver(() => { if (!npRaf) npRaf = requestAnimationFrame(applyNowPlaying); });
+      npObserver.observe(document.body, { childList: true, subtree: true });
+    } else if (!next && npObserver) {
+      npObserver.disconnect();
+      npObserver = null;
+    }
+    applyNowPlaying();
+    window.dispatchEvent(new CustomEvent('fk:now-playing', { detail: { id: next } }));
+  }
+  if (window.boxshelf) {
+    if (typeof window.boxshelf.onExited === 'function') window.boxshelf.onExited(() => setNowPlaying(null));
+    if (typeof window.boxshelf.onWatchGaveUp === 'function') window.boxshelf.onWatchGaveUp(() => setNowPlaying(null));
+  }
+  // endLaunch do upstream: a volta ao menu acontece depois do processo fechar ou quando não há processo a esperar.
+  function onLaunchEnd() { setNowPlaying(null); }
+
+  function onLaunchStart(game, shelf) {
+    if (!game || game.kind === 'emulator') return;
+    setNowPlaying(game.id);
+    // A tela só era ligada na troca de tema para 'padrao'; o boot direto no Desktop não passa por lá e o jogo abria na
+    // tela antiga (prova: fluxo-desk-lancamento-jogando, body sem fkcl-launch-on). Liga aqui, no ponto único.
+    const begin = () => {
+      try { window.FORK_CONSOLE_LAUNCH.begin(game, shelf, makeContext()); } catch (e) { console.warn('[fork:lancamento] begin:', e && e.message); }
+    };
+    if (window.FORK_CONSOLE_LAUNCH) { window.FORK_CONSOLE_LAUNCH.setLaunchActive(true); begin(); return; }
+    ensureLaunchUi().then(ok => { if (ok && window.FORK_NOW_PLAYING === String(game.id)) begin(); });
+  }
+
+  // DESKTOP-LANCAMENTO D6 (decisão do dono, igual ao Playnite): a pessoa volta ao Orbitals com o jogo ainda aberto e vê o
+  // MENU com o cartão do jogo marcado, não o overlay. Chamado pelo onRunAside(false) do upstream quando a janela tinha
+  // saído da frente (o jogo estava de pé). O bringBack do fim do jogo também manda run:aside(false), logo antes do
+  // run:exited: a espera curta deixa o onExited limpar o FORK_NOW_PLAYING primeiro, e aí nada acontece aqui.
+  // Não chama o endLaunch do upstream: a sessão continua, e o fim do jogo segue pelo caminho de sempre.
+  const BACK_WHILE_PLAYING_MS = 350;
+  let backWhilePlayingT = 0;
+  function onWindowBackWhilePlaying() {
+    clearTimeout(backWhilePlayingT);
+    backWhilePlayingT = setTimeout(() => {
+      backWhilePlayingT = 0;
+      const a = appEl();
+      if (!window.FORK_NOW_PLAYING || !a || !a.classList.contains('launching') || a.classList.contains('returning')) return;
+      if (window.FORK_CONSOLE_LAUNCH && window.FORK_CONSOLE_LAUNCH.hide) window.FORK_CONSOLE_LAUNCH.hide();
+      a.classList.remove('launching');
+      onReturnFromGameOrPanel();
+      if (activeTheme === 'console' && window.FORK_CONSOLE && window.FORK_CONSOLE.goSection) {
+        try { window.FORK_CONSOLE.goSection('home'); } catch (e) { console.warn('[fork:lancamento] Home do Console:', e && e.message); }
+      }
+      applyNowPlaying();
+    }, BACK_WHILE_PLAYING_MS);
+  }
+  // Jogar no jogo que já está em sessão não lança de novo. Não há caminho no preload para trazer a janela do jogo para a
+  // frente, então o aviso diz que ele já está aberto.
+  function blockRelaunch(game) {
+    if (!game || !window.FORK_NOW_PLAYING || String(game.id) !== window.FORK_NOW_PLAYING) return false;
+    if (bridge() && bridge().toast) bridge().toast(t('Já está em execução'));
+    return true;
+  }
+
   function loadConsole() {
     if (window.FORK_CONSOLE && window.FORK_FOCUS) return Promise.resolve();
     if (consoleLoad) return consoleLoad;
@@ -1820,6 +1942,7 @@ window.FORK_HUB = (() => {
       if (window.FORK_DESKTOP_CSS) window.FORK_DESKTOP_CSS();
       if (persist && activeMode !== 'recomp-hub') setLayout('recomp-hub'); // o Desktop abre no menu lateral; a Prateleira 3D é extra
       if (window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.setThemeActive(false);
+      ensureLaunchUi(); // DESKTOP-LANCAMENTO D1/D2: a mesma tela de início do Console, também no Desktop
       if (window.FORK_IDLE_FX && window.FORK_IDLE_FX.syncCover) window.FORK_IDLE_FX.syncCover();
       if (window.FORK_CONSOLE && window.FORK_CONSOLE.isMounted()) window.FORK_CONSOLE.unmount();
       if (window.FORK_DESKTOP_PROFILE && window.FORK_DESKTOP_PROFILE.refreshTop) {
@@ -1979,6 +2102,11 @@ window.FORK_HUB = (() => {
     openLayoutSwitcher,
     openGuide,
     launchById,
+    onLaunchStart,
+    onLaunchEnd,
+    onWindowBackWhilePlaying,
+    blockRelaunch,
+    ensureLaunchUi,
     openTool,
     openGameById: (gameId, _tab) => {
       const shelves = (bridge() && bridge().getShelves ? bridge().getShelves() : []) || []; // [FORK] abrir jogo pela notificação

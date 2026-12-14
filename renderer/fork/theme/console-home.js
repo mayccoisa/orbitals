@@ -42,9 +42,13 @@
   // Fileira do Início: os `limit` jogos jogados mais recentemente (favoritos moram na aba própria da Biblioteca).
   function buildRow(entries, stats, _favorites, limit) {
     const lim = limit == null ? ROW_LIMIT : limit;
+    // DESKTOP-LANCAMENTO D6: o jogo em sessão abre a fileira (o histórico só é relido quando ele fecha), para a volta
+    // ao Orbitals com o jogo aberto mostrar o cartão "Jogando agora" na Home
+    const playing = typeof window !== 'undefined' ? window.FORK_NOW_PLAYING : null;
+    const when = g => (playing && String(g.id) === playing ? Infinity : lastPlayedMs(g, stats));
     return (entries || [])
-      .filter(e => e && e.game && lastPlayedMs(e.game, stats) > 0)
-      .sort((a, b) => lastPlayedMs(b.game, stats) - lastPlayedMs(a.game, stats))
+      .filter(e => e && e.game && when(e.game) > 0)
+      .sort((a, b) => when(b.game) - when(a.game))
       .slice(0, lim)
       .map(e => ({ ...e, pinned: false }));
   }
@@ -124,7 +128,7 @@
     const logo = platLogoOf(e.shelf, g);
     const LAZY = root.FORK_LAZY_COVERS;
     const real = LAZY && LAZY.realArtOf ? LAZY.realArtOf(g) : ((g.art && (g.art.front || g.art.hero || g.art.icon)) || '');
-    return `<button type="button" class="fkh-tile" data-row="${i}" data-fx data-fx-group="content" data-fx-id="row-${esc(g.id)}"
+    return `<button type="button" class="fkh-tile" data-row="${i}" data-gid="${esc(g.id)}" data-fx data-fx-group="content" data-fx-id="row-${esc(g.id)}"
       data-fx-hints="ok:${t('Abrir jogo')};x:${t('Opções')};y:${t('Buscar')}" aria-label="${esc(g.title)}">
       ${real ? `<img src="${esc(real)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fk-game-cover-fallback" data-gen="1"><span>${esc(g.title)}</span></span>`}
       ${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}
