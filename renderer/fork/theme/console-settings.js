@@ -243,6 +243,7 @@
           { id: 'consoleBoot', type: 'toggle', title: t('Iniciar o Windows como console'), sub: t('Abre o Orbitals direto ao ligar o PC ou portátil'), on: !!cbCfg.shellBootEnabled },
           { id: 'switchToDesktop', type: 'link', title: t('Ir para o Modo Desktop'), sub: t('Sai da tela cheia e usa mouse e teclado') },
           { section: t('Atualizações'), id: 'checkOnStartup', type: 'toggle', title: t('Procurar atualizações ao abrir'), sub: t('Avisa quando sair uma versão nova'), on: updCfg.checkOnStartup !== false },
+          { id: 'nightling', type: 'toggle', title: t('Participar das versões Nightling'), sub: /-nightling/i.test(ver) ? t('Você está em uma versão Nightling.') : t('Receba melhorias antes, com mais risco de falhas'), on: updCfg.nightling === true },
           { id: 'checkUpdateNow', type: 'action', title: t('Procurar agora'), sub: ver ? t('Você está na v{v}', { v: ver }) : t('Procura uma versão nova no canal oficial'), btn: t('Procurar') },
           shortcutsRow(snap.shortcuts),
           { section: t('Steam'), id: 'steamDlRefresh', cfg: 'steam.downloads.refresh', type: 'action', title: t('Atualizar jogos da Steam'), sub: t('Confere atualizações e downloads pendentes'), btn: t('Atualizar') },
@@ -469,6 +470,9 @@
           return;
         } else if (rowId === 'checkOnStartup' && f && f.updaterSaveConfig) {
           const r = await f.updaterSaveConfig({ checkOnStartup: updCfg.checkOnStartup === false });
+          if (snap.updater && r && r.config) snap.updater.config = r.config;
+        } else if (rowId === 'nightling' && f && f.updaterSaveConfig) {
+          const r = await f.updaterSaveConfig({ nightling: updCfg.nightling !== true });
           if (snap.updater && r && r.config) snap.updater.config = r.config;
         } else if (rowId === 'checkUpdateNow') {
           if (!f || !f.updaterCheck) {

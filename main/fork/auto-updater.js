@@ -33,6 +33,22 @@ const REPO_RE = /^[A-Za-z0-9_.-]{1,64}\/[A-Za-z0-9_.-]{1,100}$/;
 // Public channel: the releases repo is private, so a machine without a GitHub token (a ROG Ally, anyone who
 // downloaded from the site) reads the site's latest.json, published with the same zip and SHA-256 as the release.
 const DEFAULT_SITE_MANIFEST = 'https://orbitals.maykcoisa.com.br/download/latest.json';
+// [FORK] Nightling channel manifest lives next to latest.json; the name is derived from the stable manifest so a
+// self-hosted site keeps working unchanged. It is only ever requested when the nightling flag is on.
+function nightlingManifestFor(siteUrl) {
+  if (!siteUrl) return '';
+  try {
+    const u = new URL(siteUrl);
+    const segments = u.pathname.split('/');
+    const last = segments[segments.length - 1];
+    if (!/^latest\.json$/i.test(last)) return '';
+    segments[segments.length - 1] = 'latest-nightling.json';
+    u.pathname = segments.join('/');
+    return u.toString();
+  } catch {
+    return '';
+  }
+}
 
 const ALLOWED_GITHUB_HOSTS = [
   /^orbitals\.maykcoisa\.com\.br$/i,
@@ -91,6 +107,14 @@ function compareSemver(a, b) {
     return p < q ? -1 : 1;
   }
   return 0;
+}
+
+// [FORK] Nightling: a release counts as pre-release either by the GitHub flag or by a pre-release tag suffix
+// (v1.38.0-nightling.1). Machines with nightling off never take either.
+function isPrereleaseRelease(r) {
+  if (r && r.prerelease) return true;
+  const v = parseSemver(r && r.tag_name);
+  return !!(v && v.pre && v.pre.length);
 }
 
 function parseReleaseNotes(markdown) {
@@ -448,6 +472,9 @@ function defaultConfig() {
     repo: DEFAULT_REPO,
     checkOnStartup: true,
     includePrereleases: true,
+    // [FORK] Nightling (docs/NIGHTLING-PLAN.md): off by default. includePrereleases above stays only for
+    // compatibility with configs written before the channel existed; the check now reads cfg.nightling.
+    nightling: false,
     githubToken: ''
   };
 }
@@ -470,12 +497,14 @@ function createAutoUpdaterManager(opts = {}) {
     onStateChanged = () => {},
     apiBaseUrl = 'https://api.github.com',
     siteManifestUrl = DEFAULT_SITE_MANIFEST,
+    siteNightlingManifestUrl = '',
     allowedHosts = ALLOWED_GITHUB_HOSTS,
     allowHttpForTests = false,
     spawnHelper = true,
     log = () => {}
   } = opts;
   const installKind = !isPackaged ? 'source' : installKindOpt === 'pasta' ? 'pasta' : 'portable';
+  const nightlingManifestUrl = siteNightlingManifestUrl || nightlingManifestFor(siteManifestUrl);
 
   const configFile = path.join(dataDir, 'updater-config.json');
   const updateRoot = path.join(dataDir, 'update-fork');
@@ -490,6 +519,7 @@ function createAutoUpdaterManager(opts = {}) {
         if (typeof raw.repo === 'string' && REPO_RE.test(raw.repo.trim())) cfg.repo = raw.repo.trim();
         if (typeof raw.checkOnStartup === 'boolean') cfg.checkOnStartup = raw.checkOnStartup;
         if (typeof raw.includePrereleases === 'boolean') cfg.includePrereleases = raw.includePrereleases;
+        if (typeof raw.nightling === 'boolean') cfg.nightling = raw.nightling;
         if (typeof raw.githubToken === 'string') cfg.githubToken = raw.githubToken.trim().slice(0, 256);
       }
     }
@@ -537,6 +567,7 @@ function createAutoUpdaterManager(opts = {}) {
     if (typeof patch.repo === 'string' && REPO_RE.test(patch.repo.trim())) cfg.repo = patch.repo.trim();
     if (typeof patch.checkOnStartup === 'boolean') cfg.checkOnStartup = patch.checkOnStartup;
     if (typeof patch.includePrereleases === 'boolean') cfg.includePrereleases = patch.includePrereleases;
+    if (typeof patch.nightling === 'boolean') cfg.nightling = patch.nightling;
     if (typeof patch.githubToken === 'string') cfg.githubToken = patch.githubToken.trim().slice(0, 256);
     await fsx.writeJsonAtomic(configFile, cfg, true);
     return getPublicConfig();
@@ -547,6 +578,7 @@ function createAutoUpdaterManager(opts = {}) {
       repo: cfg.repo,
       checkOnStartup: cfg.checkOnStartup,
       includePrereleases: cfg.includePrereleases,
+      nightling: cfg.nightling,
       hasCustomToken: !!cfg.githubToken
     };
   }
@@ -683,26 +715,13 @@ function createAutoUpdaterManager(opts = {}) {
   }
 
   // latest.json from the site, shaped as a one-item GitHub releases list so the rest of the flow stays the same.
-  async function fetchSiteRelease() {
-    const res = await httpGetFollow(siteManifestUrl, { headers: { Accept: 'application/json' }, timeout: 15000 });
-    let body = '';
-    res.setEncoding('utf8');
-    for await (const chunk of res) {
-      body += chunk;
-      if (body.length > 512 * 1024) { res.destroy(); throw new Error(t('Resposta do site de atualizações excedeu o limite.')); }
-    }
-    if (res.statusCode !== 200) {
-      const err = new Error(t('Site de atualizações respondeu HTTP {status}', { status: res.statusCode }));
-      err.statusCode = res.statusCode;
-      err.site = true;
-      throw err;
-    }
+  function parseSiteManifest(body, manifestUrl, prerelease) {
     const m = JSON.parse(body);
     const ver = String((m && m.versao) || '').replace(/^v/i, '');
     if (!SAFE_VER_RE.test(ver)) throw new Error(t('Manifesto de atualização do site inválido.'));
     // The manifest is the only anchor of this channel: a package is accepted only from the site itself, never from
     // another host on the allow list (any public GitHub repo would pass it).
-    const siteOrigin = new URL(siteManifestUrl).origin;
+    const siteOrigin = new URL(manifestUrl).origin;
     const sameOrigin = u => { try { return new URL(u).origin === siteOrigin; } catch { return false; } };
     const assets = [];
     for (const k of ['windows', 'fonte', 'pasta']) { // ('pasta': o app em pasta; o site ainda não publica, APP-INSTALADO-PLAN P3)
@@ -718,18 +737,46 @@ function createAutoUpdaterManager(opts = {}) {
       });
     }
     return {
-      list: [{
-        tag_name: 'v' + ver,
-        name: `Orbitals Game v${ver}`,
-        body: String(m.notas || ''),
-        published_at: String(m.publicadaEm || ''),
-        html_url: new URL(siteManifestUrl).origin,
-        draft: false,
-        prerelease: false,
-        assets
-      }],
-      usedToken: ''
+      tag_name: 'v' + ver,
+      name: `Orbitals Game v${ver}`,
+      body: String(m.notas || ''),
+      published_at: String(m.publicadaEm || ''),
+      html_url: siteOrigin,
+      draft: false,
+      prerelease: !!prerelease,
+      assets
     };
+  }
+
+  async function fetchSiteManifest(manifestUrl, prerelease) {
+    const res = await httpGetFollow(manifestUrl, { headers: { Accept: 'application/json' }, timeout: 15000 });
+    let body = '';
+    res.setEncoding('utf8');
+    for await (const chunk of res) {
+      body += chunk;
+      if (body.length > 512 * 1024) { res.destroy(); throw new Error(t('Resposta do site de atualizações excedeu o limite.')); }
+    }
+    if (res.statusCode !== 200) {
+      const err = new Error(t('Site de atualizações respondeu HTTP {status}', { status: res.statusCode }));
+      err.statusCode = res.statusCode;
+      err.site = true;
+      throw err;
+    }
+    return parseSiteManifest(body, manifestUrl, prerelease);
+  }
+
+  async function fetchSiteRelease() {
+    const stable = await fetchSiteManifest(siteManifestUrl, false);
+    const list = [stable];
+    // [FORK] Nightling channel: requested only with the flag on; a missing/invalid manifest never breaks the stable check.
+    if (cfg.nightling && nightlingManifestUrl) {
+      try {
+        list.push(await fetchSiteManifest(nightlingManifestUrl, true));
+      } catch (e) {
+        log('[fork:updater] Nightling manifest failed (' + e.message + '), stable channel only');
+      }
+    }
+    return { list, usedToken: '' };
   }
 
   function selectReleaseAsset(release) {
@@ -788,7 +835,7 @@ function createAutoUpdaterManager(opts = {}) {
       try {
         const { list, usedToken } = await fetchReleasesJson();
         const valid = (Array.isArray(list) ? list : [])
-          .filter(r => r && !r.draft && (cfg.includePrereleases || !r.prerelease) && parseSemver(r.tag_name))
+          .filter(r => r && !r.draft && (cfg.nightling || !isPrereleaseRelease(r)) && parseSemver(r.tag_name))
           .sort((a, b) => compareSemver(b.tag_name, a.tag_name));
 
         const now = Date.now();

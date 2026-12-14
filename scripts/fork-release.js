@@ -11,6 +11,7 @@
 //   node scripts/fork-release.js notes [version]
 //   node scripts/fork-release.js pack [--exe]
 //   node scripts/fork-release.js publish [newVersion] [--exe]
+//   node scripts/fork-release.js nightling [--dry-run] [--exe]
 
 // (o Node do dono é o Electron do projeto: o original-fs lê o app.asar do pacote em pasta como arquivo, não como pasta)
 const fs = process.versions.electron ? require('original-fs') : require('fs');
@@ -376,6 +377,15 @@ function findGhBin() {
   throw new Error('GitHub CLI (gh) não encontrado. Instale o gh ou use a pasta tools\\gh.');
 }
 
+// Node para rodar as etapas do portão rápido (tests/fork e checar.mjs): o mesmo tools\node da pasta do projeto,
+// senão o node do PATH (o .bat já o coloca na frente).
+function nodeBin() {
+  const localNodeDir = path.resolve(ROOT, '..', 'tools', 'node');
+  const exe = process.platform === 'win32' ? 'node.exe' : 'node';
+  const local = path.join(localNodeDir, exe);
+  return fs.existsSync(local) ? local : 'node';
+}
+
 function ensureChangelogHasVersion(ver) {
   const clPath = path.join(ROOT, 'CHANGELOG.md');
   const today = new Date().toISOString().slice(0, 10);
@@ -688,6 +698,132 @@ function publishRelease({ targetVersion = '', buildExe = false, relaunch = true,
   }
 }
 
+// ---------- Canal Nightling (docs/NIGHTLING-PLAN.md) ----------
+
+// Próxima versão Nightling a partir das tags existentes. Pura: recebe a lista de tags, não fala com git.
+// base = próxima estável (minor da última estável vX.Y.Z mais um, patch 0); N = maior sufixo vBASE-nightling.N + 1.
+function nextNightlingVersion(tags) {
+  const list = (Array.isArray(tags) ? tags : []).map(t => String(t || '').trim()).filter(Boolean);
+  const stableRe = /^v?(\d+)\.(\d+)\.(\d+)$/;
+  let maj = 0, min = 0, patch = 0, achou = false;
+  for (const t of list) {
+    const m = stableRe.exec(t);
+    if (!m) continue;
+    const a = Number(m[1]), b = Number(m[2]), c = Number(m[3]);
+    if (!achou || a > maj || (a === maj && (b > min || (b === min && c > patch)))) {
+      maj = a; min = b; patch = c; achou = true;
+    }
+  }
+  if (!achou) {
+    throw new Error('Nenhuma tag estável vX.Y.Z encontrada para calcular a próxima versão Nightling.');
+  }
+  const base = `${maj}.${min + 1}.0`;
+  const nightlingRe = new RegExp(`^v?${base.replace(/\./g, '\\.')}-nightling\\.(\\d+)$`);
+  let n = 0;
+  for (const t of list) {
+    const m = nightlingRe.exec(t);
+    if (m) n = Math.max(n, Number(m[1]));
+  }
+  const next = n + 1;
+  const version = `${base}-nightling.${next}`;
+  return { base, n: next, version, tag: `v${version}` };
+}
+
+// Só a branch nightling gera Nightling: o publish atual move a main, e isso NUNCA pode acontecer aqui.
+function assertNightlingBranch(branch) {
+  const b = String(branch || '').trim();
+  if (b !== 'nightling') {
+    throw new Error(`O comando nightling só roda na branch "nightling" (atual: "${b || 'detached HEAD'}"). Troque de branch antes de gerar a Nightling.`);
+  }
+  return b;
+}
+
+function quickNightlingGate() {
+  console.log('[nightling] Portão rápido da Nightling (aborta no primeiro que falhar):');
+  const etapas = [
+    ['testes', ['--test', 'tests/fork']],
+    ['checagem rápida (sintaxe + testes, sem régua)', ['scripts/checar.mjs']],
+  ];
+  for (const [nome, argv] of etapas) {
+    console.log(`[nightling] ${nome}: node ${argv.join(' ')}`);
+    try {
+      execFileSync(nodeBin(), argv, { cwd: ROOT, stdio: 'inherit' });
+    } catch (e) {
+      throw new Error(`[nightling] Portão rápido falhou em "${nome}". Nada foi gravado; corrija e rode de novo.`);
+    }
+  }
+}
+
+// Gera uma versão Nightling: só na branch nightling, portão rápido, tag e pré-lançamento. NUNCA move a main
+// nem publica o site (o canal do site é outro passo, com aval do dono).
+function nightlingRelease({ dryRun = false, buildExe = false } = {}) {
+  const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  assertNightlingBranch(branch);
+
+  const tags = execFileSync('git', ['tag'], { cwd: ROOT, encoding: 'utf8' })
+    .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const { base, n, version, tag } = nextNightlingVersion(tags);
+
+  if (dryRun) {
+    console.log('[nightling] DRY-RUN: nada é gravado, nenhum comando de git/gh roda.\n');
+    console.log(`  branch atual : ${branch}`);
+    console.log(`  base (próxima estável): ${base}`);
+    console.log(`  N            : ${n}`);
+    console.log(`  versão       : ${version}`);
+    console.log(`  tag          : ${tag}`);
+    console.log('\n  Etapas (só com a geração real):');
+    console.log('  1. node --test tests/fork');
+    console.log('  2. node scripts/checar.mjs (sintaxe + testes, sem régua)');
+    console.log(`  3. package.json -> ${version} e entrada no CHANGELOG`);
+    console.log(`  4. commit chore(nightling): Orbitals Game v${version} e tag anotada ${tag}`);
+    console.log(`  5. git push origin nightling ${tag}`);
+    console.log('  6. packRelease (zips + SHA256SUMS.txt)');
+    console.log(`  7. gh release create ${tag} --prerelease --title "Orbitals Game v${version} (Nightling)"`);
+    console.log('  8. verifyReleaseSums');
+    return { dryRun: true, branch, base, n, version, tag };
+  }
+
+  quickNightlingGate();
+
+  const pkgPath = path.join(ROOT, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  if (pkg.version !== version) {
+    pkg.version = version;
+    fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+    console.log(`[nightling] package.json -> ${version}`);
+  }
+  ensureChangelogHasVersion(version);
+
+  const statusOut = execFileSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  if (statusOut) {
+    execFileSync('git', ['add', '-A'], { cwd: ROOT, stdio: 'inherit' });
+    execFileSync('git', ['commit', '-m', `chore(nightling): Orbitals Game v${version}`], { cwd: ROOT, stdio: 'inherit' });
+  }
+  const existingTags = execFileSync('git', ['tag', '-l', tag], { cwd: ROOT, encoding: 'utf8' }).trim();
+  if (!existingTags) {
+    execFileSync('git', ['tag', '-a', tag, '-m', `Orbitals Game ${version} (Nightling)`], { cwd: ROOT, stdio: 'inherit' });
+  }
+  // Só a branch nightling e a tag: nunca git branch -f main nem push da main.
+  execFileSync('git', ['push', 'origin', 'nightling', tag], { cwd: ROOT, stdio: 'inherit' });
+
+  const packed = packRelease({ buildExe });
+  const gh = findGhBin();
+  execFileSync(gh, [
+    'release', 'create', tag,
+    ...packed.artifacts,
+    '--repo', REPO,
+    '--prerelease',
+    '--title', `Orbitals Game v${version} (Nightling)`,
+    '--notes-file', packed.notesPath
+  ], { cwd: ROOT, stdio: 'inherit' });
+
+  verifyReleaseSums(gh, tag, packed.artifacts);
+
+  console.log(`\n[nightling] Pré-lançamento Nightling publicado: https://github.com/${REPO}/releases/tag/${tag}`);
+  console.log('[nightling] Lembrete: pré-lançamento Nightling; o site só recebe depois do aval do dono.');
+  return { dryRun: false, branch, base, n, version, tag };
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2);
   const cmd = args[0] || 'pack';
@@ -704,10 +840,12 @@ if (require.main === module) {
     publishRelease({ targetVersion: posArgs[0] || '', buildExe, relaunch: !noRelaunch, site: !args.includes('--sem-site') });
   } else if (cmd === 'relaunch') {
     safeRelaunchApp();
+  } else if (cmd === 'nightling') {
+    nightlingRelease({ dryRun: args.includes('--dry-run'), buildExe });
   } else {
-    console.error(`Unknown command: ${cmd}. Expected: notes | pack | publish | relaunch`);
+    console.error(`Unknown command: ${cmd}. Expected: notes | pack | publish | relaunch | nightling`);
     process.exit(1);
   }
 }
 
-module.exports = { createZipFromEntries, extractChangelogSection, releaseNotesFiles, packRelease, detectActiveGameSession, safeRelaunchApp, folderBuildEntries };
+module.exports = { createZipFromEntries, extractChangelogSection, releaseNotesFiles, packRelease, detectActiveGameSession, safeRelaunchApp, folderBuildEntries, nextNightlingVersion, assertNightlingBranch };

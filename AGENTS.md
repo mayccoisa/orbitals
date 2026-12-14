@@ -26,7 +26,8 @@ Leia este arquivo **antes de qualquer mudança**. Ele vale para qualquer assiste
 | Grade, lista ou carrossel que pode passar de ~120 itens (jogos, capturas, promoções, notícias, conquistas, busca) | `.claude/skills/listas-grandes/SKILL.md` |
 | Mudança em tela, input, modal, tema ou navegação | `.claude/skills/nao-regressao/SKILL.md` |
 | Antes de dizer "pronto" | `.claude/skills/testing-and-verification/SKILL.md` |
-| Fechar, gerar ou publicar uma versão | `.claude/skills/revisao-de-versao/SKILL.md` |
+| Fechar, gerar ou publicar uma versão estável | `.claude/skills/revisao-de-versao/SKILL.md` |
+| Gerar ou publicar uma Nightling, decidir se algo entra na Nightling ou na estável, ou mexer em atualizador, `fork-release.js` ou no manifesto do site | `.claude/skills/nightling/SKILL.md` |
 
 ## Como uma iniciativa anda
 1. **Iniciativa nova começa por grilling com o dono**: rodadas de perguntas fechadas, com a
@@ -56,8 +57,18 @@ Pedido do dono em 06/12/2026, para poupar token: **todo teste roda em Sonnet, nu
   resumo é comando direto ou agente Sonnet; Opus só escreve caso e conserta falha; ninguém dirige o app clique a
   clique pelo CDP, a não ser para depurar uma falha (`testing-and-verification`, 06/12/2026).
 
+## Duas linhas de versão: estável e Nightling
+Pedido do dono em 12/12/2026. A `main` é a **estável** (`vX.Y.Z`): só sai com o Portão da versão completo, abaixo.
+A branch `nightling` recebe as melhorias do dia a dia e gera versões `vX.Y.Z-nightling.N`, pré-lançamentos que só
+chegam a quem liga "Participar das versões Nightling" em Configurações, Atualizações (por aparelho, **desligada por
+padrão**). A Nightling passa só pelo portão rápido (`node --test tests/fork`, `checar` rápido e a regressão Playwright
+padrão); o teste gigante é da estável. Gerar com `node scripts/fork-release.js nightling` (só na branch `nightling`,
+nunca move a `main`). Geração e deploy do site só com aval do dono. Detalhes: `docs/NIGHTLING.md`, plano em
+`docs/NIGHTLING-PLAN.md` e skill `.claude/skills/nightling/SKILL.md`. Quem abrir este repositório em outro PC segue o
+mesmo fluxo.
+
 ## Portão da versão
-Pedido do dono em 06/12/2026, depois de uma versão que chegou ao PC dele com três bugs: **nenhuma versão
+Vale só para a **estável**. Pedido do dono em 06/12/2026, depois de uma versão que chegou ao PC dele com três bugs: **nenhuma versão
 sai sem passar o "Portão da versão" da `revisao-de-versao`**. Em resumo: `checar` sem falha sem dono,
 revisão de código dos commits de risco (main, atualização, boot de console, sessão de jogo), roteiro de
 fluxo real feito no app e conferência em Sonnet por quem não implementou. Bug que escapou vira teste

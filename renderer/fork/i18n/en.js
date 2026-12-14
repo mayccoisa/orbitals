@@ -53,6 +53,7 @@
   'Atualizações': 'Updates',
   'Procurar atualizações ao abrir': 'Check for updates on startup',
   'Avisa quando sair uma versão nova': 'Lets you know when a new version is out',
+  'Receba melhorias antes, com mais risco de falhas': 'Get improvements early, with a higher risk of bugs',
   'Procurar agora': 'Check now',
   'Você está na v{v}': 'You are on v{v}',
   'Procura uma versão nova no canal oficial': 'Looks for a new version on the official channel',

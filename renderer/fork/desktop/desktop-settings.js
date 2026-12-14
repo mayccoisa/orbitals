@@ -255,6 +255,15 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               ${swHtml('checkOnStartup', uCfg.checkOnStartup !== false, t('Verificar atualizações ao abrir'))}
             </div>
           </div>
+          <div class="fkds-row">
+            <div class="fkds-row-main">
+              <div class="fkds-row-title">${t('Participar das versões Nightling')}</div>
+              <div class="fkds-row-sub">${t('Receba as melhorias antes de todo mundo. Essas versões são mais novas e podem ter mais falhas. Desligar só vale a partir da próxima versão estável.')}${/-nightling/i.test(curVer) ? ' ' + t('Você está em uma versão Nightling.') : ''}</div>
+            </div>
+            <div class="fkds-row-acts">
+              ${swHtml('nightling', uCfg.nightling === true, t('Participar das versões Nightling'))}
+            </div>
+          </div>
           ${shortcutsRowHtml(snap.shortcuts)}
         </div>
       </div>
@@ -521,6 +530,10 @@ window.FORK_DESKTOP_SETTINGS = (() => {
             const r = await f.updaterSaveConfig({ checkOnStartup: next });
             if (snap.updater && r && r.config) snap.updater.config = r.config;
             statusMsg = t('Preferência de verificação automática salva.');
+          } else if (id === 'nightling' && f.updaterSaveConfig) {
+            const r = await f.updaterSaveConfig({ nightling: next });
+            if (snap.updater && r && r.config) snap.updater.config = r.config;
+            statusMsg = t('Preferência das versões Nightling salva.');
           } else if (id === 'organizeOnStartup' && f.capturesSaveConfig) {
             const r = await f.capturesSaveConfig({ organizeOnStartup: next });
             if (r) snap.captures = r;

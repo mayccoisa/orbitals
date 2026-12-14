@@ -9,6 +9,12 @@ A régua de cada fatia (`orcamento-performance`, `nao-regressao`, `testing-and-v
 
 Nada aqui escreve no `data\` do dono: os scripts de auditoria só leem.
 
+## Só para a estável (12/12/2026)
+
+Esta revisão e o Portão abaixo valem para a versão **estável** (`main`, tag `vX.Y.Z`). A versão **Nightling**
+(branch `nightling`, tag `vX.Y.Z-nightling.N`) passa só pelo portão rápido da skill `nightling`: de propósito,
+para o teste completo rodar uma vez por estável e não a cada melhoria pequena.
+
 ## Portão da versão (06/12/2026)
 
 Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono achou no uso. O boot de console caiu depois da atualização, a atualização do jogo contou como hora jogada e o Orbitals não reabria com o jogo rodando. Nenhum deles aparecia na suíte, porque os três moram em fluxo real: atualização, jogo de emulador e segunda instância. Por isso a versão só sai quando as cinco travas abaixo passam. Sem exceção por pressa.
