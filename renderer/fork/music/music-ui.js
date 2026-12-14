@@ -97,7 +97,6 @@
   let initialized = false;
 
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
-  const glyph = btn => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph ? root.FORK_CONSOLE.glyph(btn) : '');
 
   function fmtMs(ms) {
     const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
@@ -837,7 +836,7 @@
     if (!hostEl) return;
     const tabsInner = TABS.map(t => `<button type="button" class="fkl-tab${activeTab === t.id ? ' sel' : ''}" data-m-tab="${t.id}">${esc(t.label)}</button>`).join('');
     const tabsBar = isConsoleMode
-      ? `<nav class="fkl-tabs fkm-tabs" aria-label="Serviços de música">${glyph('lt')}${tabsInner}${glyph('rt')}</nav>`
+      ? `<nav class="fkl-tabs fkm-tabs" aria-label="Serviços de música">${tabsInner}</nav>`
       : `<nav class="fkdl-tabs-std fkm-tabs-std" aria-label="Serviços de música">${tabsInner}</nav>`;
 
     const body = activeTab === 'ytmusic'

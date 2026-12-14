@@ -68,12 +68,10 @@
   let st = null;
 
   function tabsHtml() {
-    const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
-    const lt = g('lt');
-    const rt = g('rt');
+    // [FORK] H12 (HOME-FOCO-NO-JOGO): glifo de botão só no rodapé de dicas, nunca nas abas
     const tabs = FILTERS.map(f => `<button type="button" class="fkl-tab${st.filter === f.id ? ' sel' : ''}" data-ntab="${f.id}" data-fx data-fx-group="news-tabs" data-fx-id="ntab-${f.id}" data-fx-hints="ok:${t('Filtrar')};ltrt:${t('Trocar filtro')}">${ico(f.icon)}<span>${esc(f.label)}</span></button>`).join('');
     return `<div class="fkn-top">
-      <nav class="fkl-tabs fkn-tabs" aria-label="${t('Filtro de notícias')}">${lt}${tabs}${rt}</nav>
+      <nav class="fkl-tabs fkn-tabs" aria-label="${t('Filtro de notícias')}">${tabs}</nav>
       <button type="button" class="fkc-btn fkn-refresh" data-nrefresh data-fx data-fx-group="news-tabs" data-fx-id="n-refresh" data-fx-hints="ok:${t('Atualizar notícias')}">${st.loading ? t('Atualizando…') : t('Atualizar')}</button>
     </div>`;
   }

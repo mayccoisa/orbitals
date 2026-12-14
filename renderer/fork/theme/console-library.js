@@ -226,11 +226,9 @@
   }
 
   function libTabsHtml(activeId, extra) {
-    const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
-    const lt = g('lt');
-    const rt = g('rt');
+    // [FORK] H12 (HOME-FOCO-NO-JOGO): glifo de botão só no rodapé de dicas, nunca nas abas
     const btns = visibleLibTabs(st && st.repacksVisible).map(t => libTabBtnHtml(t, activeId)).join('');
-    return `<nav class="fkl-tabs" aria-label="${t('Visões da Biblioteca')}">${lt}${btns}${rt}${extra || ''}</nav>`;
+    return `<nav class="fkl-tabs" aria-label="${t('Visões da Biblioteca')}">${btns}${extra || ''}</nav>`;
   }
 
   // [FORK] Lojas (IMPORTAR-LOJAS-PLAN D1, D2, D16, D17): a biblioteca recebe também os jogos da conta ainda não
@@ -903,8 +901,8 @@
         const btn = tpl.firstElementChild;
         if (btn) {
           btn.addEventListener('click', () => setLibTab('repacks'));
-          const rtEl = tabsNav.querySelector('[data-fkc-glyph="rt"]');
-          if (rtEl) tabsNav.insertBefore(btn, rtEl);
+          const extraEl = tabsNav.querySelector(':scope > :not(.fkl-tab)');
+          if (extraEl) tabsNav.insertBefore(btn, extraEl);
           else tabsNav.appendChild(btn);
         }
       } else if (!vis && curBtn) {

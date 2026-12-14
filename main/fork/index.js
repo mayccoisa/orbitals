@@ -958,7 +958,7 @@ function registerIpc() {
     return payload;
   });
   handle('fork:activity:byPlatform', () => activity.byPlatform());
-  handle('fork:activity:byGame', o => activity.byGame(str(obj(o).id)));
+  handle('fork:activity:byGame', o => activity.byGame(str(obj(o).id), Math.min(500, Math.max(1, Number(obj(o).limit) || 50)))); // [FORK] limit: o destaque do Início pede mais para os 14 dias
   handle('fork:activity:mostPlayed', o => activity.mostPlayed(str(obj(o).systemId, 32) || null));
   handle('fork:activity:timeline', o => activity.timeline(obj(o)));
   handle('fork:activity:rich', o => activity.richOverview(obj(o)));

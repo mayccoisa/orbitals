@@ -281,7 +281,7 @@
 
     st.host.innerHTML = `<div class="fks">
       <div class="fks-top">
-        <nav class="fkl-tabs fks-tabs" aria-label="${t('Abas da Loja')}">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="lt">LT</span>'}${tabsHtml}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="rt">RT</span>'}</nav>
+        <nav class="fkl-tabs fks-tabs" aria-label="${t('Abas da Loja')}">${tabsHtml}</nav>
         ${actionsHtml}
       </div>
       <div class="fks-scroll">${statusLine}${bodyHtml}</div>

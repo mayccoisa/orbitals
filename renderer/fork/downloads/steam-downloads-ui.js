@@ -45,7 +45,6 @@
   let initialized = false;
 
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
-  const glyph = btn => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph ? root.FORK_CONSOLE.glyph(btn) : '');
 
   function fmtBytes(bytes) {
     const n = Number(bytes) || 0;
@@ -492,7 +491,7 @@
 
     const tabsInner = TABS.map(t => `<button type="button" class="fkl-tab${activeTab === t.id ? ' sel' : ''}" data-dl-tab="${t.id}">${esc(tabLabels[t.id])}</button>`).join('');
     const tabsBar = isConsoleMode
-      ? `<nav class="fkl-tabs fkdl-tabs" aria-label="${t('Downloads da Steam')}">${glyph('lt')}${tabsInner}${glyph('rt')}</nav>`
+      ? `<nav class="fkl-tabs fkdl-tabs" aria-label="${t('Downloads da Steam')}">${tabsInner}</nav>`
       : `<nav class="fkdl-tabs-std" aria-label="${t('Downloads da Steam')}">${tabsInner}</nav>`;
 
     const bodyHtml = activeTab === 'queue'

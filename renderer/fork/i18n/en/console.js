@@ -2,6 +2,11 @@
 // [FORK] English, Modo Console (lote da fatia 2 do docs/MEGA-ATUALIZACAO-PLAN.md). Chave = texto pt do t().
 Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window.FORK_I18N_DICT.en || {}), {
   "Perfil": "Profile",
+  "Início novo (beta)": "New Home (beta)",
+  "Save": "Save",
+  "Cofre indisponível": "Vault unavailable",
+  "Backup {quando} · {tam}": "Backup {quando} · {tam}",
+  "Jogo em destaque, Perfil no Start e Configurações no Select. Vale a partir da próxima abertura": "Featured game, Profile on Start and Settings on Select. Applies from the next launch",
   "Cofre de saves": "Save vault",
   "Guia": "Guide",
   "Abrir": "Open",
