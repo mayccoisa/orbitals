@@ -23,8 +23,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: calc(18 * var(--fkc-u));
-  padding: calc(18 * var(--fkc-u)) 0 calc(12 * var(--fkc-u));
+  gap: calc(12 * var(--fkc-u));
+  padding: calc(8 * var(--fkc-u)) 0 calc(10 * var(--fkc-u));
 }
 
 .fkps-bg {
@@ -70,16 +70,17 @@
 
 .fkps-strip {
   display: flex;
-  align-items: flex-start;
-  gap: calc(18 * var(--fkc-u));
+  align-items: center;
+  gap: calc(14 * var(--fkc-u));
   overflow-x: auto;
-  overflow-y: visible;
+  overflow-y: hidden;
   width: 100%;
-  padding: calc(14 * var(--fkc-u)) calc(8 * var(--fkc-u)) calc(28 * var(--fkc-u));
+  padding: calc(22 * var(--fkc-u)) calc(14 * var(--fkc-u)) calc(24 * var(--fkc-u));
   scrollbar-width: none;
 }
 .fkps-strip::-webkit-scrollbar { display: none; }
 
+/* Largura fixa + escala só em transform (compositor GPU): zero reflow e zero pulo ao navegar */
 .fkps-card {
   appearance: none;
   border: 0;
@@ -87,21 +88,22 @@
   background: transparent;
   cursor: pointer;
   flex: none;
-  width: max(190px, calc(268 * var(--fkc-u)));
+  width: max(210px, calc(296 * var(--fkc-u)));
   border-radius: calc(16 * var(--fkc-u));
-  transform-origin: top center;
-  opacity: 0.74;
-  transition: transform 0.2s ease, opacity 0.2s ease, width 0.2s ease;
+  transform-origin: center center;
+  transform: scale(0.9);
+  opacity: 0.68;
+  transition: transform 0.18s ease, opacity 0.18s ease;
 }
 
 .fkps-card:hover {
-  opacity: 0.94;
+  opacity: 0.92;
 }
 
 .fkps-card.is-active,
 .fkps-card.fx-focus {
   opacity: 1;
-  width: max(236px, calc(338 * var(--fkc-u)));
+  transform: scale(1);
   z-index: 2;
 }
 

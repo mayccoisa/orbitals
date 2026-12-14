@@ -2,6 +2,12 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.2] - 2026-12-14
+
+### Correções da Nightling
+- **Abertura no Modo Desktop pelo atalho do Windows:** removida a trava que forçava o Modo Console em toda abertura; agora o atalho da área de trabalho abre em Modo Desktop por padrão (respeitando *Configurações › Modo ao abrir*), enquanto o boot console (`--console-shell-boot`) continua abrindo direto no Modo Console em tela cheia.
+- **Vitrine da Biblioteca suave e sem corte no topo (Console e Desktop):** substituída a animação de largura dos cards (que fazia toda a fileira pular ao navegar para esquerda/direita) por largura fixa + escala suave na GPU (`transform`) e rolagem horizontal limpa sem cortar o topo.
+
 ## [1.38.0-nightling.1] - 2026-12-13
 
 ### Primeira versão Nightling

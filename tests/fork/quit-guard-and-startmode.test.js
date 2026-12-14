@@ -44,9 +44,9 @@ test('quit-guard: resolveStartupMode honors startMode (console vs desktop) and c
   assert.deepEqual(resolveStartupMode({ startMode: 'desktop' }, { consoleShellBoot: true }), { mode: 'console', theme: 'console', wantFullscreen: true });
 });
 
-test('config: ui.startMode defaults to console and validates console/desktop enum', () => {
+test('config: ui.startMode defaults to desktop and validates console/desktop enum', () => {
   const d = config.defaults();
-  assert.equal(d.ui.startMode, 'console');
-  assert.equal(config.normalize({ ui: { startMode: 'desktop' } }).ui.startMode, 'desktop');
-  assert.equal(config.normalize({ ui: { startMode: 'invalid' } }).ui.startMode, 'console');
+  assert.equal(d.ui.startMode, 'desktop');
+  assert.equal(config.normalize({ ui: { startMode: 'console' } }).ui.startMode, 'console');
+  assert.equal(config.normalize({ ui: { startMode: 'invalid' } }).ui.startMode, 'desktop');
 });

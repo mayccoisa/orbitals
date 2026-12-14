@@ -415,19 +415,19 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-ps-strip-wrap {
 }
 body:not(.fkc-console-theme) .rc-shell .fkdl-ps-strip {
   display: flex;
-  align-items: flex-start;
-  gap: 18px;
+  align-items: center;
+  gap: 14px;
   overflow-x: auto;
-  overflow-y: visible;
+  overflow-y: hidden;
   width: 100%;
-  padding: 16px 6px 24px;
+  padding: 20px 12px 24px;
   scrollbar-width: none;
   scroll-behavior: smooth;
 }
 body:not(.fkc-console-theme) .rc-shell .fkdl-ps-strip::-webkit-scrollbar { display: none; }
 body:not(.fkc-console-theme) .rc-shell .fkdl-ps-arrow {
   position: absolute;
-  top: 44%;
+  top: 50%;
   transform: translateY(-50%);
   z-index: 4;
   width: 38px;
@@ -456,14 +456,16 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card {
   background: transparent;
   cursor: pointer;
   flex: none;
-  width: max(205px, calc(256 * var(--rcd-u)));
+  width: max(224px, calc(286 * var(--rcd-u)));
   border-radius: 16px;
-  opacity: 0.72;
-  transition: width 0.2s ease, opacity 0.2s ease;
+  transform-origin: center center;
+  transform: scale(0.9);
+  opacity: 0.68;
+  transition: transform 0.18s ease, opacity 0.18s ease;
 }
-body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card:hover { opacity: 0.94; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card:hover { opacity: 0.92; }
 body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card.is-active {
-  width: max(252px, calc(324 * var(--rcd-u)));
+  transform: scale(1);
   opacity: 1;
   z-index: 2;
 }

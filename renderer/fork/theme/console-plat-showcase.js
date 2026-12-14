@@ -237,8 +237,12 @@
       rootEl.querySelectorAll('.fkps-card.is-active').forEach(c => { if (c !== card) c.classList.remove('is-active'); });
       if (card) {
         card.classList.add('is-active');
-        if (scrollCard && card.scrollIntoView) {
-          try { card.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (_) { card.scrollIntoView(); }
+        if (scrollCard) {
+          const strip = rootEl.querySelector('.fkps-strip');
+          if (strip) {
+            const left = Math.max(0, card.offsetLeft - (strip.clientWidth - card.offsetWidth) / 2);
+            try { strip.scrollTo({ left, behavior: 'smooth' }); } catch (_) { strip.scrollLeft = left; }
+          }
         }
       }
       if (!changed) return;
@@ -270,8 +274,9 @@
     };
 
     const initCard = rootEl.querySelector('.fkps-card.is-active');
-    if (initCard && initCard.scrollIntoView) {
-      try { initCard.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (_) {}
+    const initStrip = rootEl.querySelector('.fkps-strip');
+    if (initCard && initStrip) {
+      initStrip.scrollLeft = Math.max(0, initCard.offsetLeft - (initStrip.clientWidth - initCard.offsetWidth) / 2);
     }
 
     return {

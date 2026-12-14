@@ -56,7 +56,7 @@ function defaults() {
       // 1.55 Settings
       layoutMode: 'shelf3d', // [FORK] active layout: shelf3d | platform-hub | recomp-hub
       forkTheme: 'padrao', // [FORK] casca: padrao (Orbitals de hoje) | console (tema Console). ui.theme já é do upstream
-      startMode: 'console', // [FORK] modo ao abrir: console (tela cheia) | desktop (janela)
+      startMode: 'desktop', // [FORK] modo ao abrir pelo atalho: desktop (janela) | console (tela cheia); boot console sempre abre no Console
       language: '', // [FORK] idioma do aparelho (pt, en); vazio = segue o Windows na abertura (main/fork/idioma.js)
       updateCheck: true, // (1.82) Settings → System → Check for new betas
       openInto: 'last', display: '', safeArea: 100, clock: 'full', clock24: false, reduceMotion: false, dimMinutes: 0, confirmButton: 'auto', scrollSpeed: 'normal', artRegion: 'auto', audioOut: '', hidden: [], museumStyle: { walkIn: true } }
