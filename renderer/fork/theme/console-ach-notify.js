@@ -303,7 +303,7 @@
           <div class="fkan-list" data-an-list role="menu"><div class="fkan-loading">${esc(t('Carregando…'))}</div></div>
           <aside class="fkan-prev">
             <div class="fkan-prev-head"><h2>${esc(t('Prévia'))}</h2>
-              <div class="fkan-chips">${glyph('lb')}${TROPHIES.map(([k, n]) => `<span class="fkan-chip" data-an-chip="${k}">${n}</span>`).join('')}${glyph('rb')}</div>
+              <div class="fkan-chips">${TROPHIES.map(([k, n]) => `<span class="fkan-chip" data-an-chip="${k}">${n}</span>`).join('')}</div>
             </div>
             <div class="fkan-frame" data-an-frame><div class="fkan-scene"></div><iframe class="fkan-mini-toast" data-an-mini title="${esc(t('Posição do aviso'))}" tabindex="-1" inert></iframe></div>
             <div class="fkan-lbl">${esc(t('Aviso'))}</div>

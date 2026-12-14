@@ -45,19 +45,13 @@ function resolveStartupMode(ui = {}, { consoleShellBoot = false, windowed = fals
   if (consoleShellBoot) {
     return { mode: 'console', theme: 'console', wantFullscreen: !windowed };
   }
-  const pref = ui && ui.startMode;
-  if (pref === 'desktop') {
+  // [FORK] aberto pela área de trabalho: só a preferência própria (ui.startModeFromDesktop, padrão Desktop) decide;
+  // ui.startMode e ui.forkTheme não valem aqui, para a escolha do boot console não vazar (dono, 14/12/2026)
+  const pref = ui && ui.startModeFromDesktop;
+  if (pref !== 'console') {
     return { mode: 'desktop', theme: 'padrao', wantFullscreen: false };
   }
-  if (pref === 'console') {
-    return { mode: 'console', theme: 'console', wantFullscreen: !windowed };
-  }
-  const isConsole = !!(ui && ui.forkTheme === 'console');
-  return {
-    mode: isConsole ? 'console' : 'desktop',
-    theme: isConsole ? 'console' : 'padrao',
-    wantFullscreen: !windowed && (ui ? ui.startFullscreen !== false : true)
-  };
+  return { mode: 'console', theme: 'console', wantFullscreen: !windowed };
 }
 
 module.exports = {

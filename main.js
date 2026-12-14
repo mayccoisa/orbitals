@@ -990,7 +990,7 @@ function powerAction(kind) {
   }
   if (process.platform !== 'win32') return;
   try {
-    if (kind === 'sleep') spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"], { windowsHide: true, stdio: 'ignore' }).on('error', e => log('Power failed', e.message)).unref();
+    if (kind === 'sleep') spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"], { windowsHide: true, stdio: 'ignore', detached: true }).on('error', e => log('Power failed', e.message)).unref();
     else if (kind === 'restart' || kind === 'shutdown') spawn('shutdown.exe', [kind === 'restart' ? '/r' : '/s', '/t', '0'], { windowsHide: true, stdio: 'ignore', detached: true }).on('error', e => log('Power failed', e.message)).unref();
   } catch (e) { log('Power failed', e.message); }
 }
@@ -1150,7 +1150,7 @@ function handle(name, fn) {
 // pressed (the page itself may not read the clipboard). Never logged.
 handle('clipboard:text', () => { const { clipboard } = require('electron'); return String(clipboard.readText() || '').split(/\r?\n/)[0].trim().slice(0, 512); });
 
-handle('config:get', () => ({ config: cfg, consoles: CONSOLES, apps: APPS, appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
+handle('config:get', () => ({ bootShell: CONSOLE_SHELL_BOOT /* [FORK] */, config: cfg, consoles: CONSOLES, apps: APPS, appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
 // (1.82) Settings → About: the newest beta (force: ask GitHub now, not the answer from this start) and the page's links
 handle('app:updateCheck', ({ force } = {}) => updates.check(app.getVersion(), !!force).then(r => ({ ...r, links: updates.LINKS })));
 updateflow.init({ app, handle, log, updates, version: app.getVersion(), appRoot: () => paths.appRoot(), getCfg: () => cfg, isGameRunning: () => launcher.isRunning(), flushConfig: () => config.flush(), send: (ch, x) => { if (alive()) win.webContents.send(ch, x); },
@@ -3466,18 +3466,25 @@ if (firstInstance) app.whenReady().then(() => { require('./main/fork/splash').sh
   try { dialog.showErrorBox('Orbitals Game could not start', `${e && e.message || e}\n\nDetails are in data\\boxshelf.log. Orbitals Game needs to be able to write to its own folder.`); } catch {}
   try { app.exit(1); } catch { process.exit(1); }
 } });
+// [FORK] 14/12/2026: a abertura mede cada fase; fase acima de 150 ms vai para o log com o nome, para a travada "last: start" ter culpado
+let bootPhaseAt = 0, bootPhaseName = '';
+function bootPhase(name) { const now = Date.now(); if (bootPhaseName && now - bootPhaseAt > 150) log('boot phase slow:', bootPhaseName, now - bootPhaseAt, 'ms'); bootPhaseAt = now; bootPhaseName = name; markEvent('boot: ' + name); }
 function startUp() {
+  bootPhase('updateflow + config');
   if (session && session.defaultSession) denyPermissions(session.defaultSession);
   try { updateflow.early(); } catch (e) { log('Keep setup at start:', e.message); } // (beta.14) a setup brought over / Undo put in, how the last update went, installs.json
   config.init(app.getPath('userData'), log);
+  bootPhase('module init');
   arcadenames.init(app.getPath('userData'), log); // (beta.7) arcade game names, main/arcadenames.js
   emusetup.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); racores.init({ log }); previews.init({ log, dataDir: app.getPath('userData'), appRoot: paths.appRoot() }); ytclips.init({ log, dataDir: app.getPath('userData') }); addgames.init({ log });
+  bootPhase('config load');
   cfg = unsealed(config.load()); { const fx = fixXenia(cfg); if (fx !== cfg) { cfg = fx; try { persistCfg(cfg); } catch {} } } applyArtLibrary();
   { const lang0 = cfg.ui && cfg.ui.language; require('./main/fork/idioma').ligar(ipcMain, () => cfg, app, log); if (cfg.ui && cfg.ui.language !== lang0) try { persistCfg(cfg); } catch {} } // [FORK] idioma do aparelho (M4)
-  if (cfg.ui) cfg.ui.forkTheme = require('./main/fork/quit-guard').resolveStartupMode(cfg.ui, { consoleShellBoot: CONSOLE_SHELL_BOOT, windowed: WINDOWED }).theme; // [FORK] Modo ao abrir: respeita startMode e --console-shell-boot
+  if (cfg.ui) cfg.ui.forkTheme = require('./main/fork/quit-guard').resolveStartupMode(cfg.ui, { consoleShellBoot: CONSOLE_SHELL_BOOT, windowed: WINDOWED }).theme; // [FORK] abre no modo de "Abrir o Orbitals em" (Desktop por padrão, dono 14/12/2026); boot como console do Windows abre no Console
   // (beta.12) a Steam Deck's 7" 1280x800 screen: TV-sized labels came out ~1.4 mm, and the automatic scale (by height, 800)
   // stays at 1. Once (deckScaled), Interface size starts at 115%; a size chosen in Settings later is never changed again
   if (linux.isLinux && steamdeck.info().deck && !cfg.ui.deckScaled) { cfg = { ...cfg, ui: { ...cfg.ui, uiScale: Math.max(1.15, +cfg.ui.uiScale || 1), deckScaled: true } }; try { persistCfg(cfg); log('Steam Deck: Interface size starts at', cfg.ui.uiScale); } catch {} }
+  bootPhase('romm + systems');
   romm.init({ dataDir: app.getPath('userData'), log: (...a) => log(...a) }); rommApply(); // (beta.12) RomM: its saved library and covers live in the data folder
   { const here = paths.appRoot(), L = Array.isArray(cfg.ui.installs) ? cfg.ui.installs.filter(x => typeof x === 'string') : []; if (!L.some(x => x.toLowerCase() === here.toLowerCase())) { cfg.ui.installs = [here, ...L].slice(0, 6); try { persistCfg(cfg); } catch {} } } // where Orbitals Game has run from: a later move can offer the magazines left here
   // consoles added in an update (PS5): found once, as setup would have (an emulator or games folder set by hand is kept)
@@ -3487,6 +3494,7 @@ function startUp() {
   // Switch 2: builds come and go (forks get swapped often); a shelf build that's gone points at the newest one there is
   { const e = cfg.systems.sw2 && cfg.systems.sw2.emulator; if (e && !paths.isFile(emuPath(e))) nx2.builds(sw2Roots()).then(l => { const b = l.sort((a, c) => c.date - a.date)[0]; if (b && cfg.systems.sw2 && !paths.isFile(emuPath(cfg.systems.sw2.emulator))) { log('Switch 2: shelf build gone, now', b.label); applyCfg({ ...cfg, systems: { ...cfg.systems, sw2: { ...cfg.systems.sw2, emulator: b.exe } } }); } }).catch(() => {}); }
   if (cfg.ra && cfg.ra.key) { try { const raw = JSON.parse(fs.readFileSync(config.file(), 'utf8')); if (raw && raw.ra && raw.ra.key) persistCfg(cfg); } catch {} } // an older plain-text key: encrypt it now
+  bootPhase('art + stores init');
   covers.init(app.getPath('userData'), log); require('./main/steamgrid').init({ dataDir: app.getPath('userData'), log, key: () => (cfg && cfg.keys && cfg.keys.steamgriddb) || '' }); require('./main/screenscraper').init({ dataDir: app.getPath('userData'), log, creds: () => { const k = (cfg && cfg.keys) || {}; return { user: k.ssUser || '', pass: k.ssPass || '', devId: k.ssDevId || '', devPass: k.ssDevPass || '' }; } }); initArtStudio(); initManualStudio(); // (SteamGridDB: the Art Studio's optional poster source)
   commercials.init({ log, dir: path.join(app.getPath('userData'), 'commercials'), memoFile: path.join(app.getPath('userData'), 'commercials.json'), fetchBuf: async url => { const r = await net.fetch(url, { signal: AbortSignal.timeout(30000) }); /* (beta.10: a stalled answer gives up) */ if (r.status === 404) return null; if (!r.ok) throw new Error('archive.org answered ' + r.status); return Buffer.from(await r.arrayBuffer()); }, // (busy / down: a failure, so no game is noted as "no ad" for a month)
     // url → file, streamed; resolves to the bytes written (0: not found), rejects past max bytes
@@ -3497,17 +3505,21 @@ function startUp() {
         const { Readable, Transform } = require('stream');
         await require('stream/promises').pipeline(Readable.fromWeb(r.body), new Transform({ transform(c, e, cb) { clearTimeout(idle); idle = setTimeout(() => ac.abort(), 60000); n += c.length; cb(n > max ? new Error('too big') : null, c); } }), fs.createWriteStream(dest));
         return n; } finally { clearTimeout(idle); clearTimeout(all); } } });
+  bootPhase('stremio + pc games init');
   stremio.init({ log, fanartKey: () => (cfg && cfg.keys && cfg.keys.fanart) || '', artDir: path.join(app.getPath('userData'), 'stremio-art'), fetchBuf: async url => { const r = await net.fetch(url, { signal: AbortSignal.timeout(30000) }); /* (beta.10: a stalled answer gives up) */ if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return Buffer.from(await r.arrayBuffer()); } }); // null = really not there; other failures throw, so nothing "missing" is cached for them
   icons.init(app.getPath('userData'), log);
   x360.init(app.getPath('userData'), log); scanSetLog(log); // (beta.10: games folders that can't be read go in the log)
   steamart.init(app.getPath('userData'), log); pcgames.init(app.getPath('userData'), log); pccovers.init({ dataDir: app.getPath('userData'), log, fileUrl, fetchImage, steamgrid: require('./main/steamgrid'), steamCover: id => steamart.local(id).front, match: covers.sgMatch, steamSearch: (t, exact) => pcgames.steamSearch(t, exact) });
   wiiumanual.init(app.getPath('userData'), log);
+  bootPhase('ra + manuals init');
   ra.init(app.getPath('userData'), log); ra.setCredentials(cfg.ra && cfg.ra.enabled !== false ? cfg.ra.user : '', cfg.ra && cfg.ra.key);
   manuals.init(log); archive.init(log); manuals.setStore(path.join(app.getPath('userData'), 'manual-auto.json')); manuals.setRejectStore(path.join(app.getPath('userData'), 'manual-rejects.json'));
   manuals.setShrink(shrinkPage); // (beta.9) oversized manual pages made smaller in the background image window
   manualcoll.init({ cacheDir: path.join(app.getPath('userData'), 'boxart-cache'), memoFile: path.join(app.getPath('userData'), 'manual-collections.json'), log });
   protocol.handle('bsfile', serveFile);
+  bootPhase('createWindow');
   createWindow();
+  bootPhase('after window');
   initCompanion(); // (after the window: what it reports goes to Settings there)
   setTimeout(watchShelf, 1500); // [FORK] D2: pronto cedo para acordar foco ao ligar o controle
   setTimeout(() => { wmReady = true; wmStart(); }, 3000); // the Wii remote (Settings → Controller → Wii remote)
@@ -3524,7 +3536,9 @@ function startUp() {
   // once: empty the web cache an older version let grow (the 64 MB limit keeps it small from here on)
   setTimeout(() => { try { const mark = path.join(app.getPath('userData'), '.cache-trimmed'); if (fs.existsSync(mark)) return; session.defaultSession.clearCache().then(() => { fs.writeFileSync(mark, ''); log('Web cache emptied'); }).catch(() => {}); } catch {} }, 25000);
   setTimeout(pruneThumbs, 30000);
+  bootPhase('fork.startup');
   fork.startup(globalShortcut); // [FORK] capture hotkey + organize on start-up
+  bootPhase('done'); // fecha a última fase medida
 }
 
 app.on('will-quit', () => fork.dispose()); // [FORK]

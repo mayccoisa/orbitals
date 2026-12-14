@@ -291,7 +291,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     activitySessionSummary: o => call('fork:activity:sessionSummary', o || {}),
     activityIncludeInCloud: o => call('fork:activity:includeInCloud', o || {}),
     activityByPlatform: () => call('fork:activity:byPlatform'),
-    activityByGame: id => call('fork:activity:byGame', { id: String(id || '') }),
+    activityByGame: (id, limit) => call('fork:activity:byGame', { id: String(id || ''), limit: Number(limit) || 0 }),
     activityMostPlayed: systemId => call('fork:activity:mostPlayed', { systemId: systemId ? String(systemId) : '' }),
     activityTimeline: o => call('fork:activity:timeline', o || {}),
     activityRich: o => call('fork:activity:rich', o || {}),

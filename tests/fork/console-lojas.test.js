@@ -76,7 +76,9 @@ test('Todos os jogos: o controle fica no fim da linha de abas e grava em "all"',
   try {
     lib.openPlatform('all');
     const html = host.wrap.innerHTML;
-    assert.match(html, /data-fkc-glyph="rt"[^>]*>[^<]*<\/span><button type="button" class="fkc-btn fkl-ni-btn" data-lib-ni="all"[^>]*data-fx-group="lib-tabs"/);
+    // H12: sem glifo RT na linha de abas; o controle fica logo depois da última aba
+    assert.match(html, /<\/button><button type="button" class="fkc-btn fkl-ni-btn" data-lib-ni="all"[^>]*data-fx-group="lib-tabs"[\s\S]*?<\/nav>/);
+    assert.doesNotMatch(html.slice(0, html.indexOf('</nav>')), /data-fkc-glyph/);
     lib.handleAction('menu', engine);
     assert.deepEqual(ctx.calls, [['all', true]]);
   } finally { lib.unmount(); }

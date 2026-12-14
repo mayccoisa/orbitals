@@ -2,6 +2,22 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.38.0-nightling.7] · 2026-12-14
+
+### A faster, more predictable start
+- **Opened from the desktop, Orbitals starts in Desktop Mode**, in a window. "Open Orbitals in" now applies only to that start and defaults to Desktop. The Windows console boot still starts in Console Mode.
+- **Armoury Crate, Lossless Scaling and the other startup apps only open on the console boot.** Opened from the desktop, Orbitals no longer starts any of them.
+- **Portable Orbitals shows a loading screen** while it gets ready, instead of several seconds with nothing on screen.
+- The log now names the start step that was slow, for the next speed fixes.
+
+### New Console Mode Home (beta)
+- **New option in Settings, Home: "New Home (beta)".** The focused game is featured with play time, sessions, average session, last session, save, achievements and the last 14 days. Only the recently played row sits on the first screen; news and the rest are just below.
+- With the option on, the profile sits at the top left and the sections in the center. **Start opens the Profile and Select opens Settings.** LB and RB switch only between Home, Library, News and Store; inside the Profile they switch its tabs.
+
+### Cleaner Console Mode
+- **Controller buttons only show in the hints footer**, never at the top or inside tabs and buttons.
+- The hints footer is smaller.
+
 ## [1.38.0-nightling.6] · 2026-12-14
 
 ### Native recording hotkeys, AMD/Intel/NVIDIA encoder detection and ddagrab capture

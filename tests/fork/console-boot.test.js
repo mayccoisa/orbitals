@@ -625,3 +625,39 @@ test('padwatch: suppressFocusReclaim bloqueia focusWindow, focusOnce e focusPend
   padwatch.suppressFocusReclaim(0);
   assert.equal(padwatch.isFocusReclaimSuppressed(), false);
 });
+
+// [FORK] 14/12/2026: aberto pela área de trabalho (sem --console-shell-boot), nenhum app de inicialização abre
+async function startupRun(argv) {
+  const dir = mkTempDir();
+  const logs = [];
+  let detected = 0;
+  try {
+    fs.writeFileSync(path.join(dir, 'console-boot.json'), JSON.stringify({ customStartupApps: [{ name: 'App de teste', path: path.join(dir, 'nao-existe.exe'), enabled: true }] }));
+    const mgr = createConsoleBootManager({
+      dataDir: dir, platform: 'win32', argv, startupAppsDelayMs: 0,
+      log: (...a) => logs.push(a.join(' ')),
+      startupDetector: async () => { detected++; return []; },
+      compilerAdapter: () => path.join(dir, 'bin', 'x.exe'),
+      registryAdapter: { getShellValue: () => '', setShellValue: () => {}, clearShellValue: () => {} },
+      explorerAdapter: { isShellRunning: async () => true },
+      powerAdapter: { getActiveScheme: async () => null, listSchemes: async () => [], setActiveScheme: async () => true }
+    });
+    await mgr.startup();
+    // com o boot console espera a tentativa (o tasklist pode demorar sob carga); sem ele, dá um tempo para algo aparecer
+    const until = Date.now() + (argv.includes('--console-shell-boot') ? 15000 : 1500);
+    while (Date.now() < until && !logs.some(l => /App de teste/.test(l))) await new Promise(r => setTimeout(r, 100));
+    return { detected, tried: logs.some(l => /App de teste/.test(l)) };
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+test('console-boot: aberto pela área de trabalho, startup() não inicia nenhum app de customStartupApps', async () => {
+  const r = await startupRun(['electron.exe', '.']);
+  assert.equal(r.detected, 0);
+  assert.equal(r.tried, false);
+});
+
+test('console-boot: com --console-shell-boot, startup() detecta e inicia os apps de inicialização', { skip: process.platform !== 'win32' }, async () => {
+  const r = await startupRun(['electron.exe', '.', '--console-shell-boot']);
+  assert.equal(r.detected, 1);
+  assert.equal(r.tried, true);
+});

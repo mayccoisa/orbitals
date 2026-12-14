@@ -121,7 +121,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     const cb = snap.consoleBoot || {};
     const cfg = (bridge() && bridge().getConfig && bridge().getConfig()) || {};
     const ui = cfg.ui || {};
-    const startMode = ui.startMode === 'desktop' ? 'desktop' : 'console';
+    const startMode = ui.startModeFromDesktop === 'console' ? 'console' : 'desktop'; // [FORK] abertura pela área de trabalho
     const langs = window.FORK_I18N ? window.FORK_I18N.langs() : [{ id: 'pt', name: 'Português (Brasil)' }];
     const lang = window.FORK_I18N ? window.FORK_I18N.current() : 'pt';
     return `

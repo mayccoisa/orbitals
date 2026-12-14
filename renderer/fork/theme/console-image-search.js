@@ -13,7 +13,6 @@
   const SOURCE = { google: t('Google Imagens'), duckduckgo: t('DuckDuckGo Imagens') };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const api = () => (root.boxshelf && root.boxshelf.fork) || null;
-  const glyph = b => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph(b) : `<span class="fkc-g">${esc(b.toUpperCase())}</span>`;
   // proporção por nome quando bate com uma comum; senão largura por altura com duas casas (pura, testada)
   function ratio(w, h) {
     if (!(w > 0 && h > 0)) return '';
@@ -84,7 +83,7 @@
     const tabs = ORDER.map(k => `<button type="button" class="fkis-tab${k === st.kind ? ' is-on' : ''}" data-is-tab="${k}" aria-pressed="${k === st.kind}">${TAB[k]}</button>`).join('');
     const n = st.total || st.items.length;
     return `<div class="fkis"><div class="fkis-top"><div><h2 class="fkis-title">${t('Escolher imagem')}</h2><p class="fkis-sub">${esc(st.game.title || '')}</p></div>
-        <nav class="fkis-tabs" aria-label="${t('Tipo de imagem')}">${glyph('lb')}${tabs}${glyph('rb')}</nav></div>
+        <nav class="fkis-tabs" aria-label="${t('Tipo de imagem')}">${tabs}</nav></div>
       <div class="fkis-term"><div class="fkis-q">${SEARCH}<b>${esc(st.term)}</b><span class="fkis-n">${t({ one: '{n} resultado', other: '{n} resultados' }, { n })}</span></div>
         <button type="button" class="fkis-change" data-is-change><span>${t('Mudar a busca')}</span></button></div>
       <div class="fkis-body"><div class="fkis-scroll"><div class="fkis-grid is-${st.kind}" role="listbox" aria-label="${t('Resultados')}">${items}</div>${more}<p class="fkgm-msg" data-gm-msg role="status" hidden></p></div>

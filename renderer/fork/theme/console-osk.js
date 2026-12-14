@@ -91,7 +91,6 @@
     if (!root.document || root.document.getElementById('fkosk-css')) return;
     const s = root.document.createElement('style'); s.id = 'fkosk-css'; s.textContent = CSS; root.document.head.appendChild(s);
   }
-  const glyph = b => (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph(b) : `<span class="fkc-g">${b === 'ok' ? 'A' : b === 'back' ? 'B' : esc(b.toUpperCase())}</span>`;
   const ICON = {
     shift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 4 12.5h4.5V20h7v-7.5H20z"/></svg>',
     clear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l9.6-9.6a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 19.6M7 21h14M5.8 12.8l6.4 6.4"/></svg>',
@@ -99,16 +98,17 @@
     up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
   };
 
+  // [FORK] H12: atalhos Y, X e Menu aparecem no rodapé de dicas, não dentro das teclas
   // o: { group, idp, title, sub, label (nome acessível do campo), action ('Salvar nome'), suggestion, placeholder }
   function html(o) {
     const g = esc(o.group || 'game-menu'), p = esc(o.idp || 'osk');
-    const key = (k, label, cls, extra, hint) => `<button type="button" class="fkosk-key${cls ? ' ' + cls : ''}" data-osk-key="${esc(k)}" data-fx data-fx-group="${g}" data-fx-id="${p}-${esc(extra)}" data-fx-hints="ok:${esc(hint || t('Digitar'))};back:${t('Voltar')}"${extra === '1-0' ? ' data-fx-default' : ''}>${label}</button>`;
+    const key = (k, label, cls, extra, hint) => `<button type="button" class="fkosk-key${cls ? ' ' + cls : ''}" data-osk-key="${esc(k)}" data-fx data-fx-group="${g}" data-fx-id="${p}-${esc(extra)}" data-fx-hints="ok:${esc(hint || t('Digitar'))};back:${t('Voltar')};y:${t('Espaço')};x:${t('Apagar')};menu:${esc(o.action)}"${extra === '1-0' ? ' data-fx-default' : ''}>${label}</button>`;
     const keys = ROWS.map((r, ri) => r.split('').map((ch, ci) => key(ch, `<span data-osk-cap>${esc(ch)}</span>`, '', ri + '-' + ci)).join('')).join('')
       + `<button type="button" class="fkosk-key" data-osk-key="SHIFT" data-fx data-fx-group="${g}" data-fx-id="${p}-shift" data-fx-hints="ok:${t('Maiúsculas')};back:${t('Voltar')}" aria-label="${t('Maiúsculas')}" aria-pressed="false">${ICON.shift}</button>`
-      + key('SPACE', `${glyph('y')}<span>${t('Espaço')}</span>`, 'w2', 'space', t('Espaço'))
-      + key('BACK', `${glyph('x')}<span>${t('Apagar')}</span>`, 'w2', 'back', t('Apagar'))
+      + key('SPACE', `<span>${t('Espaço')}</span>`, 'w2', 'space', t('Espaço'))
+      + key('BACK', `<span>${t('Apagar')}</span>`, 'w2', 'back', t('Apagar'))
       + key('CLEAR', `${ICON.clear}<span>${t('Limpar')}</span>`, 'w2', 'clear', t('Limpar'))
-      + key('GO', `${glyph('menu')}<span>${esc(o.action)}</span>`, 'w3 fkosk-go', 'go', o.action);
+      + key('GO', `<span>${esc(o.action)}</span>`, 'w3 fkosk-go', 'go', o.action);
     const sug = `<div class="fkosk-sug" data-osk-sugrow hidden><span>${t('Sugestão')}</span><button type="button" class="fkosk-chip" data-osk-key="SUGGEST" data-fx data-fx-group="${g}" data-fx-id="${p}-sug" data-fx-hints="ok:${t('Usar sugestão')};back:${t('Voltar')}">${ICON.spark}<span data-osk-sug></span><span class="fkosk-use">${ICON.up}${t('Usar')}</span></button><span>${t('Nome limpo do arquivo')}</span></div>`;
     return `<div class="fkosk" data-osk><header class="fkosk-head"><h2 class="fkosk-title">${esc(o.title)}</h2>${o.sub ? `<p class="fkosk-sub">${esc(o.sub)}</p>` : ''}</header>
       <div class="fkosk-field" role="textbox" aria-readonly="true" aria-label="${esc(o.label || o.title)}" data-osk-field><span class="fkosk-text" data-osk-text></span><span class="fkosk-count" data-osk-count aria-live="polite"></span></div>
