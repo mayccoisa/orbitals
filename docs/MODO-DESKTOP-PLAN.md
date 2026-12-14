@@ -2,7 +2,7 @@
 
 Iniciativa: o Orbitals passa a ter dois modos, como o Playnite.
 
-- **Console**, em tela cheia pelo controle, é como o app sempre abre.
+- **Console**, em tela cheia pelo controle. Desde 14/12/2026 o app abre no modo de "Abrir o Orbitals em", com **Desktop** como padrão (ver `HOME-FOCO-NO-JOGO-PLAN.md`, fatia 2b).
 - **Desktop**, em janela com mouse e teclado, usa o layout com o menu lateral.
 
 Branch: `feat/modo-desktop`. Decisões com o dono em 30/11/2026.

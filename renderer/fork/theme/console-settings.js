@@ -239,7 +239,7 @@
         const ver = (snap.updater && snap.updater.currentVersion) || '';
         return [
           { section: t('Idioma'), id: 'language', cfg: 'idioma', type: 'select', title: t('Idioma'), sub: t('O Orbitals recarrega no idioma escolhido'), val: optLabel(LANGS(), curLang()) },
-          { section: t('Ao ligar'), id: 'startMode', type: 'select', title: t('Abrir o Orbitals em'), sub: t('Vale a partir da próxima abertura'), val: optLabel(START_MODES, ui.startMode === 'desktop' ? 'desktop' : 'console') },
+          { section: t('Ao ligar'), id: 'startMode', type: 'select', title: t('Abrir o Orbitals em'), sub: t('Vale a partir da próxima abertura'), val: optLabel(START_MODES, ui.startModeFromDesktop === 'console' ? 'console' : 'desktop') },
           { id: 'consoleBoot', type: 'toggle', title: t('Iniciar o Windows como console'), sub: t('Abre o Orbitals direto ao ligar o PC ou portátil'), on: !!cbCfg.shellBootEnabled },
           { id: 'switchToDesktop', type: 'link', title: t('Ir para o Modo Desktop'), sub: t('Sai da tela cheia e usa mouse e teclado') },
           { section: t('Atualizações'), id: 'checkOnStartup', type: 'toggle', title: t('Procurar atualizações ao abrir'), sub: t('Avisa quando sair uma versão nova'), on: updCfg.checkOnStartup !== false },
@@ -264,6 +264,7 @@
         return [
           { section: t('Jogos locais'), id: 'openLocalScan', type: 'link', title: t('Gerenciar Jogos Locais'), sub: t({ one: '1 pasta monitorada, importar executáveis e jogos movidos', other: '{n} pastas monitoradas, importar executáveis e jogos movidos' }, { n: folderCount }), val: t({ one: '1 jogo', other: '{n} jogos' }, { n: localCount }) },
           { id: 'openLibLogs', type: 'link', title: t('Logs da biblioteca') },
+          { section: t('Início'), id: 'toggleHomeFoco', type: 'toggle', title: t('Início novo (beta)'), sub: t('Jogo em destaque, Perfil no Start e Configurações no Select. Vale a partir da próxima abertura'), on: !!ui.homeFoco }, // [FORK] HOME-FOCO-NO-JOGO H2
           { section: t('Na biblioteca'), id: 'toggleLib3d', type: 'toggle', title: t('Capas 3D'), sub: t('Caixinhas em 3D ao navegar pelas plataformas'), on: ui.lib3d !== false },
           { id: 'toggleRepackTab', type: 'toggle', title: t('Aba Repacks'), sub: t('Mostra a aba de repacks na Biblioteca'), on: ui.repackTab !== false },
           { section: t('Emuladores e lojas'), id: 'openConsoles', type: 'link', title: t('Consoles, Emuladores e Lojas de PC'), sub: t('Pastas de ROMs, Steam, Epic, GOG, Xbox e jogos customizados') },
@@ -357,9 +358,9 @@
       const ui = (getCfg().ui) || {};
       if (rowId === 'language') { if (window.FORK_I18N) window.FORK_I18N.set(cycle(LANGS(), curLang(), 'pt', dir)); return true; }
       if (rowId === 'startMode') {
-        const next = cycle(START_MODES, ui.startMode === 'desktop' ? 'desktop' : 'console', 'console', dir);
+        const next = cycle(START_MODES, ui.startModeFromDesktop === 'console' ? 'console' : 'desktop', 'desktop', dir);
         if (bridge() && bridge().saveStartMode) bridge().saveStartMode(next);
-        else saveUiPatch({ startMode: next, startFullscreen: next === 'console' });
+        else saveUiPatch({ startModeFromDesktop: next, startFullscreen: next === 'console' });
         statusMsg = t('Na próxima abertura, o Orbitals inicia em {modo}.', { modo: optLabel(START_MODES, next) });
       } else if (rowId === 'padButtons') {
         const next = cycle(PAD_BUTTONS, ui.buttons, 'auto', dir);
@@ -542,7 +543,8 @@
         else if (rowId === 'openLocalScan' || rowId === 'openLibLogs') {
           if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) { back._fkClose(); window.FORK_LOCAL_LIB.openModal(rowId === 'openLibLogs' ? 'history' : 'scan'); return; }
           statusMsg = t('Gerenciador de jogos locais indisponível no momento.');
-        } else if (rowId === 'toggleLib3d') saveUiPatch({ lib3d: ui.lib3d === false });
+        } else if (rowId === 'toggleHomeFoco') saveUiPatch({ homeFoco: !ui.homeFoco }); // [FORK] HOME-FOCO-NO-JOGO H2
+        else if (rowId === 'toggleLib3d') saveUiPatch({ lib3d: ui.lib3d === false });
         else if (rowId === 'toggleRepackTab') saveUiPatch({ repackTab: ui.repackTab === false });
         else if (rowId === 'openConsoles') { openSub('library'); return; }
         else if (rowId === 'openRecomp') { openSub('recomp'); return; }

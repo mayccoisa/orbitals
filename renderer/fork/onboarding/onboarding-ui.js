@@ -30,7 +30,7 @@ window.FORK_ONBOARDING = (() => {
   };
 
   let back = null, step = 'welcome', busy = false;
-  let startMode = 'console'; // 'console' | 'desktop'
+  let startMode = 'desktop'; // 'desktop' | 'console'. Desktop é o padrão (dono, 14/12/2026)
   let me = { id: '', name: '', avatar: AVATARS[0] }, accList = { accounts: [], active: '' };
   // PC & consoles state
   let games = null, consoles = [], showAll = false, stores = null, localSt = null, recompSt = null;
@@ -390,7 +390,7 @@ window.FORK_ONBOARDING = (() => {
     const b = bs();
     const res = b && b.getConfig ? await safe(b.getConfig()) : null;
     const ui = res && res.config && res.config.ui;
-    if (ui && (ui.startMode === 'desktop' || ui.startMode === 'console')) startMode = ui.startMode;
+    if (ui && (ui.startModeFromDesktop === 'desktop' || ui.startModeFromDesktop === 'console')) startMode = ui.startModeFromDesktop;
   }
 
   async function detectPcAndConsoles() {
@@ -434,7 +434,7 @@ window.FORK_ONBOARDING = (() => {
     for (const [id, a] of Object.entries(stores.apps || {})) if (cfg.apps && cfg.apps[id] && !cfg.apps[id].path && a && a.path) cfg.apps[id].path = a.path;
     cfg.ui = cfg.ui || {};
     cfg.ui.autoCovers = true;
-    cfg.ui.startMode = startMode;
+    cfg.ui.startModeFromDesktop = startMode;
     cfg.ui.startFullscreen = startMode === 'console';
     cfg.setupDone = true;
     await b.saveConfig(cfg);
@@ -595,7 +595,7 @@ window.FORK_ONBOARDING = (() => {
         if (res && res.config) {
           res.config.ui = res.config.ui || {};
           res.config.ui.buttons = feats.buttons;
-          res.config.ui.startMode = startMode;
+          res.config.ui.startModeFromDesktop = startMode;
           res.config.ui.startFullscreen = startMode === 'console';
           await b.saveConfig(res.config);
         }
@@ -626,12 +626,12 @@ window.FORK_ONBOARDING = (() => {
       const res = await b.getConfig();
       if (res && res.config) {
         res.config.ui = res.config.ui || {};
-        Object.assign(res.config.ui, { profileName: name, profileAvatar: me.avatar, startMode, startFullscreen: startMode === 'console' });
+        Object.assign(res.config.ui, { profileName: name, profileAvatar: me.avatar, startModeFromDesktop: startMode, startFullscreen: startMode === 'console' });
         await b.saveConfig(res.config);
       }
     }
     const cached = window.BS_FORK_BRIDGE && window.BS_FORK_BRIDGE.getConfig && window.BS_FORK_BRIDGE.getConfig();
-    if (cached) { cached.ui = cached.ui || {}; Object.assign(cached.ui, { profileName: name, profileAvatar: me.avatar, startMode, startFullscreen: startMode === 'console' }); }
+    if (cached) { cached.ui = cached.ui || {}; Object.assign(cached.ui, { profileName: name, profileAvatar: me.avatar, startModeFromDesktop: startMode, startFullscreen: startMode === 'console' }); }
   }
 
   async function summary() {

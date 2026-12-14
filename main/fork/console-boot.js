@@ -666,6 +666,7 @@ function createConsoleBootManager(options = {}) {
     isPackaged = false,
     platform = process.platform,
     argv = process.argv,
+    startupAppsDelayMs = 3000, // [FORK] testes usam 0
     getRepackConfig = () => null,
     onStateChanged = () => {},
     log = () => {}
@@ -1338,15 +1339,18 @@ function createConsoleBootManager(options = {}) {
       compilerAsync().catch(e => logc('shell host rebuild skipped:', e.message));
     });
     // Defer background service checks & custom gaming startup apps slightly so they never block first paint
+    // [FORK] 14/12/2026: os apps de inicialização (Armoury Crate, Lossless Scaling…) são do boot console. Aberto pela
+    // área de trabalho, o Orbitals não abre nenhum deles
+    if (!bootedInShell) return;
     const t = setTimeout(() => {
-      if (cfg.ensureGamingServices && bootedInShell) {
+      if (cfg.ensureGamingServices) {
         ensureGamingServicesNow().catch(() => {});
       }
       addDetectedStartupApps()
         .catch(e => logc('startup app detection error:', e.message))
         .then(() => startCustomGamingApps())
         .catch(e => logc('custom startup apps error:', e.message));
-    }, 3000);
+    }, startupAppsDelayMs);
     if (t.unref) t.unref();
   }
 
