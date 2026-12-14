@@ -444,7 +444,7 @@ test('Modal pós-sessão Console e chips na gaveta de Notificações', async () 
         appendChild() {},
         addEventListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, []); listeners.get(ev).push(fn); },
         querySelector(sel) {
-          if (sel === '[data-session-ok]' || sel === '[data-session-game]' || sel === '[data-session-close]' || sel === '[data-close-notif]' || sel === '[data-cdnd]') {
+          if (sel === '[data-session-ok]' || sel === '[data-session-game]' || sel === '[data-session-close]' || sel === '[data-close-notif]' || sel === '[data-cdnd]' || sel === '[data-cdnd-game]') {
             if (!elsByAttr.has(sel)) {
               const btn = makeEl('button');
               btn.setAttribute('data-fx-id', sel);
