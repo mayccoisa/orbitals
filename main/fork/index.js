@@ -1636,7 +1636,7 @@ function registerIpc() {
     }
     const next = guide.setConfig(patch);
     if (Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) padwatch.setMouseMode(!!next.gamepadCursor);
-    if (Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') && padwatch.setR3Home) {
+    if ((Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') || Object.prototype.hasOwnProperty.call(patch, 'holdR3ToOpen')) && padwatch.setR3Home) {
       const { guidePadMask } = require('./system-guide');
       const mask = guidePadMask(next.guidePadHold);
       padwatch.setR3Home(mask ? ((d.isGameRunning && d.isGameRunning()) ? 1500 : 800) : 0, mask);
