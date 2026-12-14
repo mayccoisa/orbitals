@@ -75,6 +75,7 @@ sessions.sort((a, b) => a.startedAt - b.startedAt);
 
 cfg.ui = Object.assign({}, cfg.ui, {
   forkTheme: 'console',
+  startModeFromDesktop: 'console', // a semente abre no Console (a régua mede o tema Console)
   startFullscreen: false,
   // jogos fictícios nunca acham capa nem manual na rede: a busca automática só deixaria o painel de progresso na tela
   autoCovers: false,

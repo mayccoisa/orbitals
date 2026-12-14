@@ -71,7 +71,7 @@ function gravarTema(tema) {
   cfg.setupDone = true;
   // estado conhecido: idioma pt, Novidades da versão e dicas já vistas (senão a camada abre sozinha alguns segundos depois do boot)
   // startMode do tema da rodada: com o padrão (Console) o app abria no Console mesmo com o Padrão gravado
-  cfg.ui = Object.assign({}, cfg.ui, { forkTheme: tema, startMode: tema === 'console' ? 'console' : 'desktop', startFullscreen: false, autoCovers: false, autoManuals: false, language: 'pt', lastSeenVersion: VERSAO,
+  cfg.ui = Object.assign({}, cfg.ui, { forkTheme: tema, startMode: tema === 'console' ? 'console' : 'desktop', startModeFromDesktop: tema === 'console' ? 'console' : 'desktop' /* quem decide a abertura desde 14/12/2026 */, startFullscreen: false, autoCovers: false, autoManuals: false, language: 'pt', lastSeenVersion: VERSAO,
     clipHint: true, previewHint: true, deckHint: true, leaveHint: true }); // dicas da Prateleira já vistas: o aviso do yt-dlp roubava o input no meio do caso
   fs.writeFileSync(f, JSON.stringify(cfg, null, 2));
 }

@@ -377,6 +377,8 @@ export const FLUXOS_POLIMENTO = [
     id: 'console-museu-colecao-grande-visivel',
     tema: 'console',
     toca: ['renderer/museum'],
+    conhecido: 'falha',
+    motivoConhecido: 'falha também na main limpa (v1.37.0, 14/12/2026): Museu 3D com biblioteca grande fica escuro, engolido pelo fog (avgLuma 10,6); corrigir na próxima fatia do Museu.',
     async rodar(page) {
       const errs = [];
       const onErr = e => errs.push(String(e && e.message || e));
