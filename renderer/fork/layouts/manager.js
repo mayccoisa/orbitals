@@ -1503,7 +1503,7 @@ window.FORK_HUB = (() => {
   let launchUiLoad = null;
   function ensureLaunchUi() {
     if (window.FORK_CONSOLE_LAUNCH) { window.FORK_CONSOLE_LAUNCH.setLaunchActive(true); return Promise.resolve(true); }
-    if (consoleLoad) return consoleLoad.then(() => ensureLaunchUi()).catch(() => false);
+    if (consoleLoad && !arguments[0]) return consoleLoad.then(() => ensureLaunchUi(true)).catch(() => false);
     if (!launchUiLoad) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';

@@ -1,0 +1,1040 @@
+'use strict';
+// [FORK] Biblioteca Desktop repaginada (alinhada ao Modo Console):
+// Abas Plataformas (Grade / Vitrine), Coleções, Favoritos, Todos os jogos, Downloads e Repacks;
+// cards 1:1 de plataformas com horas no ano à esquerda e contador de jogos à direita;
+// grade 3:4 limpa com conquistas e ações rápidas no hover (Jogar e Favoritar).
+// Carregada sob demanda pelo recomp-hub.js. Não carrega motor de foco do Console.
+(function (root) {
+  const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const t = (k, p) => {
+    if (root.FORK_I18N) return root.FORK_I18N.t(k, p);
+    const raw = (k && typeof k === 'object') ? (p && Number(p.n) === 1 ? k.one : k.other) : k;
+    return p ? String(raw || '').replace(/\{(\w+)\}/g, (m, x) => (p[x] != null ? p[x] : m)) : String(raw || '');
+  };
+  const collator = typeof Intl !== 'undefined' ? new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }) : null;
+  const byName = (a, b) => (collator ? collator.compare(String(a || ''), String(b || '')) : String(a || '').localeCompare(String(b || '')));
+  const norm = s => (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.norm
+    ? root.FORK_LAZY_COVERS.norm(s)
+    : String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+  const normAchKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+  const PLAT_VIEW_KEY = 'fk.desktop.platView';
+
+  // ---- Funções puras (exportadas para tests/fork/desktop-library.test.js) ----
+
+  function fmtYearHours(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (!s) return '0 h';
+    if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min`;
+    const h = s / 3600;
+    const dec = root.FORK_I18N && root.FORK_I18N.current && root.FORK_I18N.current() === 'en' ? '.' : ',';
+    return `${h < 10 ? h.toFixed(1).replace('.', dec) : Math.round(h)} h`;
+  }
+
+  function annualSecondsFromBuckets(buckets, year) {
+    const prefix = `${Number(year || new Date().getFullYear())}-`;
+    let total = 0;
+    for (const b of Array.isArray(buckets) ? buckets : []) {
+      if (b && typeof b.key === 'string' && b.key.startsWith(prefix)) {
+        total += Number(b.totalSec) || 0;
+      }
+    }
+    return total;
+  }
+
+  function orderDesktopPlatforms(platforms, secYear, totals) {
+    const list = (Array.isArray(platforms) ? platforms : []).filter(p => p && p.id !== 'home' && p.id !== 'all' && !p.isVirtualAll && (Array.isArray(p.games) && (p.games.length > 0 || p.id === 'local')));
+    const sy = id => (secYear && secYear[id]) || 0;
+    const tot = id => (totals && totals[id]) || 0;
+    return list.slice().sort((a, b) => (!a.games.length) - (!b.games.length) || sy(b.id) - sy(a.id) || tot(b.id) - tot(a.id) || byName(a.name || a.id, b.name || b.id));
+  }
+
+  function filterAndSortEntries(entries, query, sortId, stats) {
+    const q = norm(String(query || '').trim());
+    const stMap = stats || {};
+    let list = Array.isArray(entries) ? entries.slice() : [];
+    if (q) list = list.filter(x => x && x.g && norm(x.g.title).includes(q));
+    if (sortId === 'played') {
+      list.sort((a, b) => ((stMap[b.g.id] && stMap[b.g.id].totalSec) || 0) - ((stMap[a.g.id] && stMap[a.g.id].totalSec) || 0) || byName(a.g.title, b.g.title));
+    } else if (sortId === 'recent') {
+      list.sort((a, b) => ((stMap[b.g.id] && stMap[b.g.id].lastMs) || 0) - ((stMap[a.g.id] && stMap[a.g.id].lastMs) || 0) || byName(a.g.title, b.g.title));
+    } else {
+      list.sort((a, b) => byName(a.g.title, b.g.title));
+    }
+    return list;
+  }
+
+  // ---- Ícones SVG canônicos (traço 1.9, zero emojis) ----
+  const ICONS = {
+    spines: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1"/></svg>',
+    collections: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/><path d="M7.5 14.5l2.5-3 2.2 2.4 2.3-3.2"/></svg>',
+    star: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
+    starLine: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
+    library: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/></svg>',
+    download: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>',
+    box: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
+    game: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7h11a4.5 4.5 0 0 1 4.4 3.6l.9 4.8a2.7 2.7 0 0 1-4.7 2.2L16 15.5H8l-2.1 2.1a2.7 2.7 0 0 1-4.7-2.2l.9-4.8A4.5 4.5 0 0 1 6.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.8" r="0.9" fill="currentColor"/><circle cx="17.5" cy="12.2" r="0.9" fill="currentColor"/></svg>',
+    clock: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    trophy: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>',
+    showcase: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 7v10M21 7v10"/></svg>',
+    folder: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>',
+    refresh: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+    plus: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    play: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>',
+    back: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+    search: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    chevL: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+    chevR: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
+  };
+
+  // ---- Estado e caches ----
+  let st = null;
+  let yearCache = { map: {}, at: 0, loading: false };
+  let achCache = { data: null, at: 0, promise: null };
+  let colCache = { items: [], suggestions: [], loaded: false, loading: false };
+  let repackAllowed = false;
+  let repackChecked = false;
+  let coverWatch = null;
+  let searchTimer = null;
+
+  const uiState = {
+    subTab: 'spines',      // 'spines' | 'collections' | 'favorites' | 'all' | 'downloads' | 'repacks'
+    platView: 'grid',      // 'grid' | 'showcase'
+    showcaseIdx: 0,
+    drillColId: null
+  };
+
+  function getSavedPlatView() {
+    try { return root.localStorage && root.localStorage.getItem(PLAT_VIEW_KEY) === 'showcase' ? 'showcase' : 'grid'; } catch (_) { return 'grid'; }
+  }
+  function savePlatView(v) {
+    try { if (root.localStorage) root.localStorage.setItem(PLAT_VIEW_KEY, v); } catch (_) {}
+  }
+
+  function forkApi() { return (root.boxshelf && root.boxshelf.fork) || null; }
+
+  function realArtOf(g) {
+    if (!g) return '';
+    if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.realArtOf) return root.FORK_LAZY_COVERS.realArtOf(g) || '';
+    const a = g.art || {}, inf = g.info || {};
+    return (a.madeFromIcon ? '' : a.front) || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || '';
+  }
+
+  function achFor(g) {
+    const c = achCache.data;
+    if (!g || !c) return null;
+    const appId = g.appid || ((g.id || '').match(/steam[-_:](\d+)/i) || [])[1] || '';
+    const hit = (c.byId && c.byId[g.id])
+      || (appId && c.byAppId && c.byAppId[String(appId)])
+      || (c.byTitle && c.byTitle[normAchKey(g.title)])
+      || null;
+    return hit && hit.total > 0 ? hit : null;
+  }
+
+  function paintAchBadges(container) {
+    if (!container || !achCache.data || !st) return;
+    container.querySelectorAll('.rc-card.fkdl-tile[data-gid]').forEach(card => {
+      const badge = card.querySelector('.fkdl-ach');
+      const item = st.byId && st.byId.get(card.dataset.gid);
+      if (!badge || !item) return;
+      const a = achFor(item.g);
+      if (!a) { badge.innerHTML = ''; badge.classList.remove('is-done'); return; }
+      badge.innerHTML = `${ICONS.trophy}<span>${a.earned}/${a.total}</span>`;
+      badge.classList.toggle('is-done', a.earned >= a.total);
+    });
+  }
+
+  function ensureAchMap() {
+    const api = forkApi();
+    if (!api || !api.achievementsSummaryMap) return;
+    if (achCache.data && Date.now() - achCache.at < 30000) return;
+    if (!achCache.promise || Date.now() - achCache.at >= 30000) {
+      achCache.promise = Promise.resolve(api.achievementsSummaryMap()).then(res => {
+        achCache.data = res || { byId: {}, byTitle: {} };
+        achCache.at = Date.now();
+        return achCache.data;
+      }).catch(e => {
+        console.warn('[fork:desktop-library] achievementsSummaryMap falhou:', e && e.message);
+        achCache.data = { byId: {}, byTitle: {} };
+        achCache.at = Date.now();
+        return achCache.data;
+      });
+    }
+    achCache.promise.then(() => { if (st && st.host && st.host.isConnected) paintAchBadges(st.host); });
+  }
+
+  function ensureAnnualHours(platforms) {
+    const api = forkApi();
+    if (!api || !api.activityTimeline) return;
+    if (yearCache.loading || (Date.now() - yearCache.at < 60000 && Object.keys(yearCache.map).length)) return;
+    yearCache.loading = true;
+    const yr = new Date().getFullYear();
+    const list = (platforms || []).filter(p => p && p.id && p.id !== 'all' && !p.isVirtualAll);
+    Promise.all(list.map(p => Promise.resolve(api.activityTimeline({ range: '12m', systemId: p.id }))
+      .then(res => { yearCache.map[p.id] = annualSecondsFromBuckets(res && res.buckets, yr); })
+      .catch(e => { console.warn('[fork:desktop-library] activityTimeline falhou:', p.id, e && e.message); })))
+      .then(() => {
+        let sumAll = 0;
+        for (const p of list) sumAll += yearCache.map[p.id] || 0;
+        yearCache.map.all = sumAll;
+        yearCache.at = Date.now();
+        yearCache.loading = false;
+        if (st && st.host && st.host.isConnected && st.mode === 'platforms') render();
+      });
+  }
+
+  function ensureCollections() {
+    const api = forkApi();
+    if (!api || !api.collectionsList || colCache.loading || colCache.loaded) return;
+    colCache.loading = true;
+    Promise.resolve(api.collectionsList()).then(res => {
+      colCache.items = (res && Array.isArray(res.collections) ? res.collections : (Array.isArray(res) ? res : []));
+      colCache.suggestions = (res && Array.isArray(res.suggestions) ? res.suggestions : []);
+      colCache.loaded = true;
+      colCache.loading = false;
+      if (st && st.host && st.host.isConnected) render();
+    }).catch(e => {
+      console.warn('[fork:desktop-library] collectionsList falhou:', e && e.message);
+      colCache.loading = false;
+    });
+  }
+
+  function ensureRepackAccess() {
+    if (repackChecked) return;
+    const api = forkApi();
+    if (!api || !api.repackAccess) { repackChecked = true; return; }
+    repackChecked = true;
+    Promise.resolve(api.repackAccess()).then(res => {
+      const ok = !!(res && res.allowed);
+      if (ok !== repackAllowed) {
+        repackAllowed = ok;
+        if (st && st.host && st.host.isConnected) render();
+      }
+    }).catch(e => { console.warn('[fork:desktop-library] repackAccess falhou:', e && e.message); });
+  }
+
+  function platLogoOf(p, g) {
+    if (st && st.opts && st.opts.platLogoOf) return st.opts.platLogoOf(p, g);
+    if (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo) return root.FORK_CONSOLE.platLogo(p, g);
+    return '';
+  }
+
+  function metaOf(p) {
+    const meta = (st && st.ctx && st.ctx.getPlatformMeta && st.ctx.getPlatformMeta()) || {};
+    const id = p && p.id ? String(p.id).toLowerCase() : '';
+    const ALIAS = { switch: 'sw', switch2: 'sw2', ps1: 'psx', gamecube: 'gc', genesis: 'megadrive', mame: 'arcade', xbox360: 'x360', uplay: 'ubisoft' };
+    return meta[p.id] || meta[id] || (ALIAS[id] && meta[ALIAS[id]]) || {};
+  }
+
+  function platVisualHtml(p, m) {
+    if (m.cardArt) {
+      const fitCls = m.cardFit === 'contain' ? ' fit-contain' : '';
+      return `<img class="fkdl-plat-art${fitCls}" src="${esc(m.cardArt)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`;
+    }
+    if (p.id === 'all' || p.isVirtualAll) {
+      return `<span class="fkdl-plat-brand">
+        <svg viewBox="0 0 88 88" width="54" height="54" fill="none" aria-hidden="true">
+          <rect x="10" y="10" width="30" height="30" rx="8" fill="rgba(45,212,191,0.22)" stroke="#5eead4" stroke-width="3"/>
+          <rect x="48" y="10" width="30" height="30" rx="8" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="3"/>
+          <rect x="10" y="48" width="30" height="30" rx="8" fill="rgba(129,140,248,0.22)" stroke="#a5b4fc" stroke-width="3"/>
+          <rect x="48" y="48" width="30" height="30" rx="8" fill="rgba(52,211,153,0.2)" stroke="#6ee7b7" stroke-width="3"/>
+        </svg>
+        <span class="fkdl-plat-subbadge">${t('TODA A BIBLIOTECA')}</span>
+      </span>`;
+    }
+    if (p.id === 'local') {
+      return `<span class="fkdl-plat-brand">
+        <img class="fkdl-plat-logo fkdl-plat-logo-sq" src="${esc(platLogoOf(p))}" alt="" loading="lazy" decoding="async">
+        <span class="fkdl-plat-subbadge">${esc(t('Jogos Locais').toUpperCase())}</span>
+      </span>`;
+    }
+    const logo = platLogoOf(p);
+    const sample = (p.games || []).find(g => g && realArtOf(g));
+    const sampleUrl = sample ? realArtOf(sample) : '';
+    const inkCls = m.logoDark && !sampleUrl ? ' dark-ink' : '';
+    return `${sampleUrl ? `<img class="fkdl-plat-sample" src="${esc(sampleUrl)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="fkdl-plat-scrim" aria-hidden="true"></span>` : ''}<span class="fkdl-plat-brand">
+      ${logo ? `<img class="fkdl-plat-logo${inkCls}" src="${esc(logo)}" alt="" loading="lazy" decoding="async">` : `<span class="fkdl-plat-word">${esc(m.short || p.name || p.id)}</span>`}
+      ${p.id === 'sw2' ? '<span class="fkdl-plat-subbadge">SWITCH 2</span>' : ''}
+    </span>`;
+  }
+
+  function tabsBarHtml(favCount, allCount) {
+    const tabs = [
+      { id: 'spines', label: t('Plataformas'), icon: 'spines', cnt: 0 },
+      { id: 'collections', label: t('Coleções'), icon: 'collections', cnt: colCache.items.length },
+      { id: 'favorites', label: t('Favoritos'), icon: 'starLine', cnt: favCount },
+      { id: 'all', label: t('Todos os jogos'), icon: 'library', cnt: allCount },
+      { id: 'downloads', label: t('Downloads'), icon: 'download', cnt: 0 }
+    ];
+    if (repackAllowed) tabs.push({ id: 'repacks', label: 'Repacks', icon: 'box', cnt: 0 });
+
+    let extra = '';
+    if (uiState.subTab === 'spines') {
+      extra = `
+        <div class="fkdl-view-seg" role="group" aria-label="${t('Modo de visualização')}">
+          <button type="button" class="fkdl-view-opt${uiState.platView === 'grid' ? ' sel' : ''}" data-fkdl-pview="grid">${ICONS.library}<span>${t('Grade')}</span></button>
+          <button type="button" class="fkdl-view-opt${uiState.platView === 'showcase' ? ' sel' : ''}" data-fkdl-pview="showcase">${ICONS.showcase}<span>${t('Vitrine')}</span></button>
+        </div>
+        <button type="button" class="fkdl-btn" data-rc-rescan="1" title="${t('Varrer emuladores, lojas e jogos locais')}">${ICONS.refresh}<span>${t('Atualizar')}</span></button>
+        <button type="button" class="fkdl-btn" data-open-local="1">${ICONS.folder}<span>${t('Jogos locais')}</span></button>
+      `;
+    }
+
+    return `
+      <div class="fkdl-tabs-bar">
+        <nav class="fkdl-tabs" aria-label="${t('Visões da Biblioteca')}">
+          ${tabs.map(tb => `
+            <button type="button" class="fkdl-tab${uiState.subTab === tb.id ? ' sel' : ''}" data-fkdl-tab="${tb.id}">
+              ${ICONS[tb.icon]}<span>${esc(tb.label)}</span>${tb.cnt ? `<span class="fkdl-tab-cnt">${tb.cnt}</span>` : ''}
+            </button>
+          `).join('')}
+        </nav>
+        ${extra ? `<div class="fkdl-tabs-extra">${extra}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function gameTileHtml(x, showPlatChip, stats, favSet) {
+    const g = x.g;
+    const stG = stats[g.id];
+    const isFav = favSet.has(g.id);
+    const isNi = g.installed === false;
+    const isRunning = !!(st.ctx && st.ctx.isGameRunning && st.ctx.isGameRunning(g.id));
+    const art = realArtOf(g);
+    const fallback = (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.fallbackHtml)
+      ? root.FORK_LAZY_COVERS.fallbackHtml(g.title, g)
+      : `<div class="rh-cover-fb">${esc(g.title)}</div>`;
+    const platChip = showPlatChip && st.opts && st.opts.platChipHtml ? st.opts.platChipHtml(x) : '';
+    const a = achFor(g);
+    const hoursTxt = isNi ? t('Não instalado') : (stG && stG.totalSec ? fmtYearHours(stG.totalSec) : '- h');
+
+    return `
+      <div class="rc-card fkdl-tile${isNi ? ' is-ni' : ''}" data-gid="${esc(g.id)}" data-sid="${esc(x.sh.id)}">
+        <div class="rc-card-art">
+          ${art ? `<img src="${esc(art)}" alt="" loading="lazy" decoding="async">` : fallback}
+          ${isFav ? `<span class="fkdl-fav-dot" aria-hidden="true">${ICONS.star}</span>` : ''}
+          ${platChip}
+          ${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}
+          ${isRunning ? `<span class="fk-playing-pill">${t('Jogando agora')}</span>` : ''}
+          <div class="fkdl-hover-bar">
+            <div class="fkdl-hover-top">
+              <button type="button" class="fkdl-fav-btn${isFav ? ' is-fav' : ''}" data-fkdl-fav="${esc(g.id)}" aria-label="${isFav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')}" title="${isFav ? t('Remover dos favoritos') : t('Favoritar')}">
+                ${isFav ? ICONS.star : ICONS.starLine}
+              </button>
+            </div>
+            <div class="fkdl-hover-bottom">
+              <button type="button" class="fkdl-play-quick${isNi ? ' is-install' : ''}" data-fkdl-play="${esc(g.id)}">
+                ${isNi ? ICONS.download : ICONS.play}<span>${isNi ? t('Instalar') : isRunning ? t('Jogando') : t('Jogar')}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="rc-card-body">
+          <div class="rc-card-title" title="${esc(g.title)}">${esc(g.title)}</div>
+          <div class="fkdl-tile-meta">
+            <span class="fkdl-hours">${ICONS.clock}<span>${esc(hoursTxt)}</span></span>
+            <span class="fkdl-ach${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ICONS.trophy}<span>${a.earned}/${a.total}</span>` : ''}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPlatformsGrid(cards, allCount, pStats, gStats) {
+    return `
+      <div class="fkdl-plat-grid" role="list" aria-label="${t('Plataformas')}">
+        ${cards.map(p => {
+          const isAll = p.id === 'all' || p.isVirtualAll;
+          const m = isAll ? { name: t('Toda a Biblioteca'), short: t('Tudo'), cardBg: 'linear-gradient(155deg, #0d9488 0%, #0f172a 58%, #1e1b4b 100%)' } : metaOf(p);
+          const bg = m.cardBg || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
+          const cnt = isAll ? allCount : ((p.games && p.games.filter(g => g && g.kind !== 'random' && g.installed !== false).length) || 0);
+          const secYr = yearCache.map[p.id];
+          const secFallback = isAll
+            ? Object.values(gStats).reduce((a, x) => a + ((x && x.totalSec) || 0), 0)
+            : ((pStats[p.id] && pStats[p.id].totalSec) || 0);
+          const hoursLabel = secYr != null
+            ? `${fmtYearHours(secYr)} ${t('no ano')}`
+            : (secFallback > 0 ? `${fmtYearHours(secFallback)} ${t('no ano')}` : `0 h ${t('no ano')}`);
+          const displayName = p.id === 'local' ? t('Jogos Locais') : (m.name || p.name || p.id);
+          return `
+            <button type="button" class="rcd-plat fkdl-spine" role="listitem" data-rcplat="${esc(p.id)}" aria-label="${esc(displayName)}, ${esc(hoursLabel)}, ${t({ one: '1 jogo', other: '{n} jogos' }, { n: cnt })}">
+              <span class="fkdl-plat-cover" style="background:${esc(bg)}">
+                ${platVisualHtml(p, m)}
+              </span>
+              <span class="fkdl-spine-meta">
+                <span class="fkdl-spine-name">${esc(displayName)}</span>
+                <span class="fkdl-spine-row">
+                  <span class="fkdl-spine-sub">${ICONS.clock}<span>${esc(hoursLabel)}</span></span>
+                  <span class="rcd-plat-count fkdl-spine-cnt" aria-hidden="true">${ICONS.game}<span>${cnt}</span></span>
+                </span>
+              </span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderPlatformsShowcase(cards, allFlat, pStats, gStats) {
+    if (!cards.length) return '';
+    if (uiState.showcaseIdx >= cards.length) uiState.showcaseIdx = 0;
+    const active = cards[uiState.showcaseIdx] || cards[0];
+    const isAll = active.id === 'all' || active.isVirtualAll;
+    const mAct = isAll ? { name: t('Toda a Biblioteca'), tagline: t('Catálogo Unificado · Todas as Plataformas'), cardBg: 'linear-gradient(155deg, #0d9488 0%, #0f172a 58%, #1e1b4b 100%)' } : metaOf(active);
+    const platGames = (isAll ? allFlat.map(x => x.g) : (active.games || [])).filter(g => g && g.kind !== 'random' && g.installed !== false);
+    const recent = platGames.slice().sort((a, b) => ((gStats[b.id] && gStats[b.id].lastMs) || 0) - ((gStats[a.id] && gStats[a.id].lastMs) || 0)).slice(0, 4);
+    const secYr = yearCache.map[active.id];
+    const secTotal = isAll
+      ? Object.values(gStats).reduce((a, x) => a + ((x && x.totalSec) || 0), 0)
+      : ((pStats[active.id] && pStats[active.id].totalSec) || 0);
+    const displayName = active.id === 'local' ? t('Jogos Locais') : (mAct.name || active.name || active.id);
+
+    return `
+      <div class="fkdl-ps">
+        <div class="fkdl-ps-strip-wrap">
+          <button type="button" class="fkdl-ps-arrow left" data-fkdl-step="-1" aria-label="${t('Plataforma anterior')}">${ICONS.chevL}</button>
+          <div class="fkdl-ps-strip" id="fkdlShowcaseStrip">
+            ${cards.map((p, idx) => {
+              const pAll = p.id === 'all' || p.isVirtualAll;
+              const pm = pAll ? { name: t('Toda a Biblioteca'), cardBg: 'linear-gradient(155deg, #0d9488 0%, #0f172a 58%, #1e1b4b 100%)' } : metaOf(p);
+              const pBg = pm.cardBg || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
+              const isAct = idx === uiState.showcaseIdx;
+              return `
+                <button type="button" class="fkdl-ps-card${isAct ? ' is-active' : ''}" data-fkdl-showidx="${idx}" data-rcplat-act="${esc(p.id)}">
+                  <span class="fkdl-plat-cover" style="background:${esc(pBg)}">
+                    ${platVisualHtml(p, pm)}
+                    <span class="fkdl-ps-open-bar">${t('Abrir biblioteca')}</span>
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <button type="button" class="fkdl-ps-arrow right" data-fkdl-step="1" aria-label="${t('Próxima plataforma')}">${ICONS.chevR}</button>
+        </div>
+
+        <section class="fkdl-ps-panel">
+          <div class="fkdl-ps-info">
+            <span class="fkdl-ps-kicker">${esc(mAct.tagline || t('Biblioteca de jogos'))}</span>
+            <h2 class="fkdl-ps-name">${esc(displayName)}</h2>
+            <div class="fkdl-ps-stats">
+              <span>${ICONS.game} ${t({ one: '1 jogo', other: '{n} jogos' }, { n: platGames.length })}</span>
+              <span>${ICONS.clock} ${fmtYearHours(secYr != null ? secYr : secTotal)} ${t('no ano')}</span>
+              ${secTotal > 0 ? `<span>${fmtYearHours(secTotal)} ${t('no total')}</span>` : ''}
+            </div>
+            <div class="fkdl-ps-actions">
+              <button type="button" class="fkdl-btn pri" data-rcplat="${esc(active.id)}">${ICONS.library}<span>${t('Abrir {nome}', { nome: displayName })}</span></button>
+              ${active.id === 'local' ? `<button type="button" class="fkdl-btn" data-open-local="1">${ICONS.folder}<span>${t('Gerenciar pastas')}</span></button>` : ''}
+            </div>
+          </div>
+
+          ${recent.length ? `
+            <div class="fkdl-ps-recent">
+              <span class="fkdl-ps-recent-lbl">${t('Últimos jogados')}</span>
+              <div class="fkdl-ps-mini-row">
+                ${recent.map(g => {
+                  const u = realArtOf(g);
+                  return `<button type="button" class="fkdl-ps-mini" data-fkdl-open-game="${esc(g.id)}" title="${esc(g.title)}">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span class="rh-cover-fb">${esc(g.title)}</span>`}</button>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </section>
+      </div>
+    `;
+  }
+
+  function renderCollectionsTab(byId) {
+    const items = colCache.items || [];
+    if (!colCache.loaded && colCache.loading) {
+      return `<div class="fkdl-empty"><h3>${t('Carregando coleções…')}</h3></div>`;
+    }
+    if (!items.length) {
+      return `<div class="fkdl-empty">
+        <h3>${t('Nenhuma coleção ainda')}</h3>
+        <p>${t('Crie coleções personalizadas no Modo Console ou organize seus jogos por gênero e franquia.')}</p>
+      </div>`;
+    }
+    return `
+      <div class="fkdl-col-bar">
+        <div>
+          <h2>${t('Suas coleções')}</h2>
+          <p class="fkdl-tnum">${t({ one: '1 coleção', other: '{n} coleções' }, { n: items.length })}</p>
+        </div>
+      </div>
+      <div class="fkdl-col-grid">
+        ${items.map(col => {
+          const gameIds = Array.isArray(col.gameIds) ? col.gameIds : [];
+          const games = gameIds.map(id => byId.get(id)).filter(Boolean);
+          const coverImg = col.coverArt || col.presetArt || '';
+          const fan = games.slice(0, 3).map((x, idx) => {
+            const u = realArtOf(x.g);
+            return `<span class="fkdl-col-fan-c c${idx}">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : ''}</span>`;
+          }).join('');
+          const kindLbl = col.kindLabel || (col.kind === 'franchise' ? t('Franquia') : col.kind === 'genre' ? t('Gênero') : t('Personalizada'));
+          return `
+            <button type="button" class="fkdl-col-card" data-fkdl-col="${esc(col.id)}">
+              <span class="fkdl-col-cover" style="background:${esc(col.cardBg || 'linear-gradient(155deg, #1f2937 0%, #111318 100%)')}">
+                ${coverImg ? `<img class="fkdl-col-img" src="${esc(coverImg)}" alt="" loading="lazy">` : `<span class="fkdl-col-fan">${fan}</span>`}
+                <span class="fkdl-col-scrim" aria-hidden="true"></span>
+                <span class="fkdl-col-pill">${esc(kindLbl)}</span>
+              </span>
+              <span class="fkdl-spine-meta">
+                <span class="fkdl-spine-name">${esc(col.name)}</span>
+                <span class="fkdl-spine-row">
+                  <span class="fkdl-spine-sub">${esc(col.description || kindLbl)}</span>
+                  <span class="fkdl-spine-cnt">${ICONS.game}<span>${games.length}</span></span>
+                </span>
+              </span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderGameListView({ title, logo, subText, entries, showPlatChip, showBack, showChips, shelves, meta, allCount, filterSys, search, sort, rightIconsHtml }) {
+    const stats = (st.ctx && st.ctx.getGameStats && st.ctx.getGameStats()) || {};
+    const favArr = ((st.ctx && st.ctx.getConfig && st.ctx.getConfig().ui && st.ctx.getConfig().ui.favorites) || []);
+    const favSet = new Set(favArr);
+    const list = filterAndSortEntries(entries, search, sort, stats);
+
+    return `
+      ${showBack ? `<div class="rcd-lib-top"><button type="button" class="fk-back" data-rcback="platforms" aria-label="${t('Voltar para a Biblioteca')}" title="${t('Voltar para a Biblioteca (Esc)')}">${ICONS.back}<span>${t('Voltar')}</span></button></div>` : ''}
+      <div class="rcd-head rcd-lib-head">
+        <div class="fkdl-title-wrap">
+          ${logo ? `<img class="fkdl-plat-head-logo" src="${esc(logo)}" alt="">` : ''}
+          <div>
+            ${title ? `<h1 class="rcd-title">${esc(title)}</h1>` : ''}
+            ${subText ? `<p class="rcd-sub fkdl-tnum">${esc(subText)}</p>` : ''}
+          </div>
+        </div>
+        <span class="rcd-sp"></span>
+        <label class="rcd-search">
+          ${ICONS.search}
+          <input class="fk-search" id="rcLibSearch" type="search" aria-label="${esc(t('Buscar na biblioteca'))}" placeholder="${esc(title ? t('Buscar em {lugar}', { lugar: title }) : t('Buscar na biblioteca'))}" value="${esc(search)}">
+        </label>
+        <div class="rcd-seg" role="group" aria-label="${t('Ordenar jogos')}">
+          ${[['az', t('A a Z')], ['played', t('Mais jogados')], ['recent', t('Recentes')]].map(([k, l]) =>
+            `<button type="button" class="fk-sort-pill ${sort === k ? 'active' : ''}" data-lsort="${k}" aria-pressed="${sort === k}">${l}</button>`
+          ).join('')}
+        </div>
+        ${rightIconsHtml ? `<div class="rcd-ic-row">${rightIconsHtml}</div>` : ''}
+      </div>
+
+      ${showChips ? `
+        <div class="rcd-chips" role="group" aria-label="${t('Filtrar por plataforma')}">
+          <button type="button" class="fk-sort-pill rcd-chip ${filterSys === 'all' ? 'active' : ''}" data-lsys="all" aria-pressed="${filterSys === 'all'}">${t('Todas')} <span class="rcd-chip-n">${allCount}</span></button>
+          ${shelves.map(s => `<button type="button" class="fk-sort-pill rcd-chip ${filterSys === s.id ? 'active' : ''}" data-lsys="${esc(s.id)}" aria-pressed="${filterSys === s.id}">${esc(s.id === 'local' ? t('Locais') : ((meta[s.id] && meta[s.id].short) || s.name))} <span class="rcd-chip-n">${(s.games || []).length}</span></button>`).join('')}
+        </div>
+      ` : ''}
+
+      ${list.length ? `
+        <div class="rcd-lib-grid fkdl-grid">
+          ${list.slice(0, 240).map(x => gameTileHtml(x, showPlatChip, stats, favSet)).join('')}
+        </div>
+      ` : `
+        <div class="fkdl-empty">
+          <h3>${t('Nenhum jogo encontrado')}</h3>
+          <p>${search ? t('Tente limpar a busca ou trocar o filtro de plataforma.') : t('Nenhum jogo nesta lista ainda.')}</p>
+        </div>
+      `}
+    `;
+  }
+
+  function render() {
+    if (!st || !st.host || !st.ctx) return;
+    const { host, ctx, hubState, opts } = st;
+    const LJ = root.FORK_DESKTOP_LOJAS;
+    const rawAll = opts.allGamesFlat ? opts.allGamesFlat() : [];
+    const effectiveFilter = st.mode === 'library' ? (hubState.libFilterSys || 'all') : 'all';
+    const all = (st.mode === 'library' || uiState.subTab === 'all') && LJ
+      ? LJ.libAll(ctx, effectiveFilter, rawAll)
+      : rawAll;
+    st.byId = new Map(all.map(x => [x.g.id, x]));
+
+    const rawPlats = (ctx.getStorePlatformsFull ? ctx.getStorePlatformsFull() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length));
+    const meta = (ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
+    const pStats = (ctx.getPlatformStats && ctx.getPlatformStats()) || {};
+    const gStats = (ctx.getGameStats && ctx.getGameStats()) || {};
+    const orderedPlats = orderDesktopPlatforms(rawPlats, yearCache.map, Object.fromEntries(Object.entries(pStats).map(([k, v]) => [k, (v && v.totalSec) || 0])));
+    const platCards = [{ id: 'all', name: t('Toda a Biblioteca'), isVirtualAll: true }].concat(orderedPlats);
+
+    ensureAnnualHours(orderedPlats);
+    ensureAchMap();
+    ensureCollections();
+    ensureRepackAccess();
+
+    const favIds = new Set(((ctx.getConfig && ctx.getConfig().ui && ctx.getConfig().ui.favorites) || []));
+    const favEntries = rawAll.filter(x => favIds.has(x.g.id));
+    const steamBusy = !!(root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing());
+
+    let html = '';
+    let isShowcase = false;
+
+    if (st.mode === 'library') {
+      // Drill-down em plataforma específica (ou Toda a Biblioteca via clique no card 'all')
+      const isAll = effectiveFilter === 'all';
+      const activePlat = !isAll ? orderedPlats.find(s => s.id === effectiveFilter) : null;
+      const activeTitle = activePlat ? ((meta[activePlat.id] && meta[activePlat.id].name) || activePlat.name) : t('Toda a Biblioteca');
+      const activeLogo = activePlat ? platLogoOf(activePlat) : '';
+      const entries = all.filter(x => isAll || (x.platId || x.sh.id) === effectiveFilter);
+      const countLabel = t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length });
+
+      const rightIcons = effectiveFilter === 'steam' ? `
+        <button type="button" class="fk-ico-btn${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}">${ICONS.refresh}</button>
+        <button type="button" class="fk-ico-btn" data-steam-act="downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}">${ICONS.download}</button>
+      ` : isAll ? `
+        <button type="button" class="fk-ico-btn" data-rc-rescan="1" title="${t('Atualizar toda a biblioteca')}" aria-label="${t('Atualizar toda a biblioteca')}">${ICONS.refresh}</button>
+        <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICONS.plus}</button>
+        <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICONS.folder}</button>
+      ` : effectiveFilter === 'local' ? `
+        <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICONS.plus}</button>
+        <button type="button" class="fk-ico-btn" data-local-quick="scan" title="${t('Buscar novos jogos locais')}" aria-label="${t('Buscar novos jogos locais')}">${ICONS.refresh}</button>
+        <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICONS.folder}</button>
+      ` : `
+        <button type="button" class="fk-ico-btn" data-emu-refresh="${esc(effectiveFilter)}" title="${t('Atualizar jogos desta plataforma')}" aria-label="${t('Atualizar jogos desta plataforma')}">${ICONS.refresh}</button>
+      `;
+
+      html = `<div class="fkdl-wrap">${renderGameListView({
+        title: activeTitle,
+        logo: activeLogo,
+        subText: countLabel,
+        entries,
+        showPlatChip: isAll,
+        showBack: true,
+        showChips: isAll,
+        shelves: orderedPlats,
+        meta,
+        allCount: all.length,
+        filterSys: effectiveFilter,
+        search: hubState.libSearch || '',
+        sort: hubState.libSort || 'az',
+        rightIconsHtml: rightIcons
+      })}</div>`;
+    } else if (uiState.drillColId) {
+      const col = (colCache.items || []).find(c => c.id === uiState.drillColId);
+      if (!col) { uiState.drillColId = null; render(); return; }
+      const colEntries = (col.gameIds || []).map(id => st.byId.get(id)).filter(Boolean);
+      html = `<div class="fkdl-wrap">${renderGameListView({
+        title: col.name,
+        logo: '',
+        subText: `${col.kindLabel || t('Coleção')} · ${t({ one: '1 jogo', other: '{n} jogos' }, { n: colEntries.length })}`,
+        entries: colEntries,
+        showPlatChip: true,
+        showBack: true,
+        showChips: false,
+        shelves: orderedPlats,
+        meta,
+        allCount: all.length,
+        filterSys: 'all',
+        search: hubState.libSearch || '',
+        sort: hubState.libSort || 'az',
+        rightIconsHtml: ''
+      })}</div>`;
+    } else {
+      isShowcase = uiState.subTab === 'spines' && uiState.platView === 'showcase' && platCards.length > 0;
+      const activeShow = isShowcase ? (platCards[uiState.showcaseIdx] || platCards[0]) : null;
+      const showMeta = activeShow ? (activeShow.id === 'all' ? { cardBg: 'linear-gradient(155deg, #0d9488 0%, #0f172a 58%, #1e1b4b 100%)' } : metaOf(activeShow)) : null;
+      const showSample = activeShow && !activeShow.isVirtualAll ? ((activeShow.games || []).find(g => g && realArtOf(g)) || null) : null;
+      const bgHtml = isShowcase
+        ? `<div class="fkdl-ps-bg" style="background:${esc((showMeta && showMeta.cardBg) || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)')}" aria-hidden="true">${showSample ? `<img class="fkdl-ps-bg-img" src="${esc(realArtOf(showSample))}" alt="">` : ''}<div class="fkdl-ps-bg-scrim"></div></div>`
+        : '';
+
+      let body = '';
+      if (uiState.subTab === 'spines') {
+        body = isShowcase
+          ? renderPlatformsShowcase(platCards, rawAll, pStats, gStats)
+          : renderPlatformsGrid(platCards, rawAll.length, pStats, gStats);
+      } else if (uiState.subTab === 'collections') {
+        body = renderCollectionsTab(st.byId);
+      } else if (uiState.subTab === 'favorites') {
+        body = renderGameListView({
+          title: '',
+          logo: '',
+          subText: '',
+          entries: favEntries,
+          showPlatChip: true,
+          showBack: false,
+          showChips: false,
+          shelves: orderedPlats,
+          meta,
+          allCount: all.length,
+          filterSys: 'all',
+          search: hubState.libSearch || '',
+          sort: hubState.libSort || 'recent',
+          rightIconsHtml: ''
+        });
+      } else if (uiState.subTab === 'all') {
+        const rightIcons = `
+          <button type="button" class="fk-ico-btn" data-rc-rescan="1" title="${t('Atualizar toda a biblioteca')}" aria-label="${t('Atualizar toda a biblioteca')}">${ICONS.refresh}</button>
+          <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICONS.plus}</button>
+          <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICONS.folder}</button>
+        `;
+        body = renderGameListView({
+          title: '',
+          logo: '',
+          subText: '',
+          entries: all,
+          showPlatChip: true,
+          showBack: false,
+          showChips: true,
+          shelves: orderedPlats,
+          meta,
+          allCount: all.length,
+          filterSys: 'all',
+          search: hubState.libSearch || '',
+          sort: hubState.libSort || 'az',
+          rightIconsHtml: rightIcons
+        });
+      } else if (uiState.subTab === 'downloads') {
+        body = '<div class="fkdl-dl-host"></div>';
+      } else if (uiState.subTab === 'repacks') {
+        body = `<div class="fkdl-empty"><h3>Repacks</h3><p>${t('Abra a aba Repacks no Modo Console ou na Loja para explorar o catálogo completo.')}</p><button type="button" class="fkdl-btn pri" data-fkdl-open-store-repacks="1">${t('Abrir na Loja')}</button></div>`;
+      }
+
+      html = `
+        <div class="fkdl-wrap${isShowcase ? ' is-showcase' : ''}">
+          ${bgHtml}
+          <div class="fkdl-head" style="position:relative;z-index:2">
+            <div>
+              <h1 class="rcd-title">${t('Biblioteca')}</h1>
+              <p class="fkdl-sub-row">${t({ one: '1 plataforma ativa', other: '{n} plataformas ativas' }, { n: orderedPlats.length })} · ${ICONS.game}<span>${t({ one: '1 jogo na biblioteca', other: '{n} jogos na biblioteca' }, { n: rawAll.length })}</span></p>
+            </div>
+          </div>
+          ${tabsBarHtml(favEntries.length, rawAll.length)}
+          ${body}
+        </div>
+      `;
+    }
+
+    host.innerHTML = html;
+
+    // Monta Downloads Steam real se estiver na aba Downloads
+    if (st.mode === 'platforms' && uiState.subTab === 'downloads') {
+      const dlHost = host.querySelector('.fkdl-dl-host');
+      if (dlHost && root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.mount) {
+        root.FORK_STEAM_DOWNLOADS.mount(dlHost, { consoleMode: false });
+      }
+    }
+
+    // Lazy covers
+    if (coverWatch) coverWatch.stop();
+    if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.watch) {
+      coverWatch = root.FORK_LAZY_COVERS.watch(host, el => {
+        const card = el.closest('.rc-card');
+        const item = card && st.byId.get(card.dataset.gid);
+        return item ? item.g : null;
+      }, g => (g && ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : ''));
+    }
+
+    // Decoração de lojas (não instalados / selo Novo) quando estamos em grade
+    if (LJ && (st.mode === 'library' || uiState.subTab === 'all')) {
+      LJ.decorate(host, 'library', ctx, hubState);
+    }
+
+    bindEvents(host, platCards);
+  }
+
+  function bindEvents(host, platCards) {
+    const { ctx, hubState, opts } = st;
+
+    // Abas nível 2
+    host.querySelectorAll('[data-fkdl-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (uiState.subTab === 'downloads' && root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.unmount) {
+          root.FORK_STEAM_DOWNLOADS.unmount();
+        }
+        uiState.subTab = btn.dataset.fkdlTab;
+        uiState.drillColId = null;
+        hubState.libSearch = '';
+        render();
+      });
+    });
+
+    // Alternância Grade / Vitrine
+    host.querySelectorAll('[data-fkdl-pview]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        uiState.platView = btn.dataset.fkdlPview === 'showcase' ? 'showcase' : 'grid';
+        savePlatView(uiState.platView);
+        render();
+      });
+    });
+
+    // Cliques em plataformas (Grade ou botão Abrir na Vitrine)
+    host.querySelectorAll('[data-rcplat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pid = btn.dataset.rcplat || 'all';
+        if (pid === 'all' && st.mode === 'platforms') {
+          uiState.subTab = 'all';
+          hubState.libFilterSys = 'all';
+          hubState.libSearch = '';
+          ctx && ctx.playSfx && ctx.playSfx('open');
+          render();
+          return;
+        }
+        hubState.libFilterSys = pid;
+        hubState.libFromPlatforms = true;
+        hubState.libSearch = '';
+        hubState.tab = 'library';
+        ctx && ctx.playSfx && ctx.playSfx('open');
+        if (opts.onHubRerender) opts.onHubRerender();
+      });
+    });
+
+    // Vitrine: clique em card (seleciona ou abre se já ativo) e setas
+    host.querySelectorAll('[data-fkdl-showidx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.fkdlShowidx);
+        if (idx === uiState.showcaseIdx) {
+          const pid = btn.dataset.rcplatAct || 'all';
+          if (pid === 'all') { uiState.subTab = 'all'; render(); }
+          else {
+            hubState.libFilterSys = pid;
+            hubState.libFromPlatforms = true;
+            hubState.libSearch = '';
+            hubState.tab = 'library';
+            if (opts.onHubRerender) opts.onHubRerender();
+          }
+        } else {
+          uiState.showcaseIdx = idx;
+          render();
+        }
+      });
+    });
+    host.querySelectorAll('[data-fkdl-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const step = Number(btn.dataset.fkdlStep);
+        uiState.showcaseIdx = (uiState.showcaseIdx + step + platCards.length) % platCards.length;
+        render();
+      });
+    });
+    const activeShowCard = host.querySelector('.fkdl-ps-card.is-active');
+    if (activeShowCard && activeShowCard.scrollIntoView) {
+      activeShowCard.scrollIntoView({ behavior: 'instant', inline: 'center', block: 'nearest' });
+    }
+    const strip = host.querySelector('#fkdlShowcaseStrip');
+    if (strip) {
+      strip.addEventListener('wheel', e => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          strip.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+    }
+
+    // Mini-capas recentes na Vitrine
+    host.querySelectorAll('[data-fkdl-open-game]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = st.byId && st.byId.get(btn.dataset.fkdlOpenGame);
+        if (item && ctx.openDetails) ctx.openDetails(item.g, item.sh);
+      });
+    });
+
+    // Coleções
+    host.querySelectorAll('[data-fkdl-col]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        uiState.drillColId = btn.dataset.fkdlCol;
+        hubState.libSearch = '';
+        render();
+      });
+    });
+
+    // Voltar
+    host.querySelectorAll('[data-rcback="platforms"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (uiState.drillColId) {
+          uiState.drillColId = null;
+          hubState.libSearch = '';
+          ctx && ctx.playSfx && ctx.playSfx('back');
+          render();
+          return;
+        }
+        hubState.libFromPlatforms = false;
+        hubState.tab = 'platforms';
+        ctx && ctx.playSfx && ctx.playSfx('back');
+        if (opts.onHubRerender) opts.onHubRerender();
+      });
+    });
+
+    // Hover Quick Actions: Favoritar e Jogar / Instalar
+    host.querySelectorAll('[data-fkdl-fav]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const gid = btn.dataset.fkdlFav;
+        if (ctx && ctx.toggleFavorite) {
+          ctx.toggleFavorite(gid);
+          render();
+        }
+      });
+    });
+    host.querySelectorAll('[data-fkdl-play]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const item = st.byId && st.byId.get(btn.dataset.fkdlPlay);
+        if (!item) return;
+        if (item.g.installed === false) {
+          if (ctx.installGame) ctx.installGame(item.g);
+        } else if (ctx.launchGame) {
+          ctx.launchGame(item.g, item.sh);
+        }
+      });
+    });
+
+    // Abrir página do jogo e menu de contexto
+    host.querySelectorAll('.rc-card.fkdl-tile').forEach(card => {
+      card.addEventListener('click', () => {
+        const item = st.byId && st.byId.get(card.dataset.gid);
+        if (item && ctx.openDetails) ctx.openDetails(item.g, item.sh);
+      });
+      card.addEventListener('contextmenu', ev => {
+        const item = st.byId && st.byId.get(card.dataset.gid);
+        if (!item || !opts.openContextMenu) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        opts.openContextMenu(item, ev.clientX, ev.clientY, render);
+      });
+    });
+
+    // Busca, ordenação, filtros de plataforma
+    const searchInput = host.querySelector('#rcLibSearch');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        hubState.libSearch = searchInput.value;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          if (!host.isConnected) return;
+          const cur = host.querySelector('#rcLibSearch');
+          const pos = cur ? cur.selectionStart : hubState.libSearch.length;
+          render();
+          const next = host.querySelector('#rcLibSearch');
+          if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_) {} }
+        }, 180);
+      });
+    }
+    host.querySelectorAll('[data-lsort]').forEach(b => {
+      b.addEventListener('click', () => { hubState.libSort = b.dataset.lsort; render(); });
+    });
+    host.querySelectorAll('[data-lsys]').forEach(b => {
+      b.addEventListener('click', () => {
+        const target = b.dataset.lsys || 'all';
+        if (target === 'all') {
+          hubState.libFilterSys = 'all';
+          if (st.mode === 'library') render();
+          else render();
+        } else {
+          hubState.libFilterSys = target;
+          hubState.tab = 'library';
+          if (opts.onHubRerender) opts.onHubRerender();
+        }
+      });
+    });
+
+    // Botões de ação (local, refresh, steam)
+    host.querySelectorAll('[data-open-local]').forEach(b => {
+      b.addEventListener('click', () => {
+        if (root.FORK_LOCAL_LIB && root.FORK_LOCAL_LIB.openModal) root.FORK_LOCAL_LIB.openModal('folders');
+        else if (ctx && ctx.openTool) ctx.openTool('local');
+      });
+    });
+    host.querySelectorAll('[data-local-quick]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const act = b.getAttribute('data-local-quick');
+        if (act === 'scan') {
+          if (root.FORK_LOCAL_LIB && root.FORK_LOCAL_LIB.openModal) root.FORK_LOCAL_LIB.openModal('scan', { autoScan: true });
+          return;
+        }
+        if (act === 'addExe') {
+          const f = forkApi();
+          if (!f || !f.localPickAndAddExe) return;
+          const r = await f.localPickAndAddExe();
+          if (r && r.ok) {
+            if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.refreshLocalIcons) root.FORK_LAZY_COVERS.refreshLocalIcons();
+            if (root.BS_FORK_BRIDGE && root.BS_FORK_BRIDGE.rescanLibrary) await root.BS_FORK_BRIDGE.rescanLibrary();
+            render();
+          }
+        }
+      });
+    });
+    host.querySelectorAll('[data-emu-refresh], [data-rc-rescan]').forEach(b => {
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        b.classList.add('is-spinning');
+        try {
+          if (root.BS_FORK_BRIDGE && root.BS_FORK_BRIDGE.rescanLibrary) await root.BS_FORK_BRIDGE.rescanLibrary();
+          else if (root.boxshelf && root.boxshelf.scan) await root.boxshelf.scan();
+          render();
+        } catch (e) {
+          console.warn('[fork:desktop-library] refresh falhou:', e && e.message);
+        } finally {
+          b.disabled = false;
+          b.classList.remove('is-spinning');
+        }
+      });
+    });
+    host.querySelectorAll('[data-steam-act]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const act = b.getAttribute('data-steam-act');
+        if (act === 'downloads') {
+          if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.openPage) root.FORK_STEAM_DOWNLOADS.openPage();
+          return;
+        }
+        if (act === 'refresh') {
+          b.disabled = true;
+          b.classList.add('is-spinning');
+          try {
+            if (root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads) {
+              await root.FORK_STEAM_DOWNLOADS.refreshLibraryAndDownloads();
+            } else if (root.BS_FORK_BRIDGE && root.BS_FORK_BRIDGE.rescanLibrary) {
+              await root.BS_FORK_BRIDGE.rescanLibrary();
+            }
+          } finally {
+            render();
+          }
+        }
+      });
+    });
+    host.querySelectorAll('[data-fkdl-open-store-repacks]').forEach(b => {
+      b.addEventListener('click', () => {
+        hubState.storeSubTab = 'repacks';
+        hubState.tab = 'store';
+        if (opts.onHubRerender) opts.onHubRerender();
+      });
+    });
+  }
+
+  function mount(host, ctx, opts) {
+    unmount();
+    uiState.platView = getSavedPlatView();
+    st = {
+      host,
+      ctx,
+      mode: (opts && opts.mode) || 'platforms',
+      hubState: (opts && opts.hubState) || {},
+      opts: opts || {},
+      byId: new Map()
+    };
+    render();
+  }
+
+  function unmount() {
+    clearTimeout(searchTimer);
+    searchTimer = null;
+    if (coverWatch) { coverWatch.stop(); coverWatch = null; }
+    if (uiState.subTab === 'downloads' && root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.unmount) {
+      root.FORK_STEAM_DOWNLOADS.unmount();
+    }
+    st = null;
+  }
+
+  const API = {
+    mount,
+    unmount,
+    fmtYearHours,
+    annualSecondsFromBuckets,
+    orderDesktopPlatforms,
+    filterAndSortEntries
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.FORK_DESKTOP_LIBRARY = API;
+})(typeof window !== 'undefined' ? window : globalThis);

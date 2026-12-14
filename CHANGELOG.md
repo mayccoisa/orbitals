@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.1] - 2026-12-13
+
+### Primeira versão Nightling
+- **Biblioteca do Modo Desktop repaginada no padrão do Console:** novas abas *Plataformas*, *Coleções*, *Favoritos*, *Todos os jogos*, *Downloads* e *Repacks*; cards 1:1 de plataformas com arte desfocada, logo oficial colorido, total de horas no ano à esquerda e contador de jogos à direita; alternância entre *Grade* e *Vitrine*; e capas 3:4 limpas com conquistas e ações rápidas no hover (*Jogar* e *Favoritar*).
+- **Abertura em constelação e novidades remodeladas:** nova animação de entrada do logo em constelação que se liga e forma o símbolo do Orbitals, e card de novidades redesenhado na mesma linguagem visual.
+- **Lançamento no Desktop no modelo do Console + "Jogando agora":** abrir um jogo no Desktop agora usa a tela de carregamento limpa do Console, exibe o indicador *Jogando agora* no cartão e bloqueia duplicidade com *Já está em execução*.
+- **Conquista sempre visível + Silenciar em jogo no Console:** avisos de conquista passam a aparecer mesmo com Não perturbe ativo (respeitando o interruptor próprio), e o Console ganha o ajuste *Silenciar em jogo* preservando o foco.
+- **Guia segurando R3 nos dois modos:** o interruptor *Abrir o Guia segurando R3* agora vale tanto no Modo Console quanto no Modo Desktop.
+- **Capa sem imagem com tamanho uniforme:** cartões sem arte na Home e na Biblioteca agora mantêm exatamente o mesmo tamanho das demais capas.
+
 ## [1.37.0] - 2026-12-13
 
 ### Versões Nightling (opcional)

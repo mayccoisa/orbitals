@@ -66,5 +66,29 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "detectado automaticamente": "detected automatically",
   // Jogando agora no cartão do jogo em sessão (DESKTOP-LANCAMENTO D4)
   "Jogando agora": "Now playing",
-  "Já está em execução": "Already running"
+  "Já está em execução": "Already running",
+
+  // Biblioteca Desktop repaginada (desktop-library.js)
+  "Downloads": "Downloads",
+  "Modo de visualização": "View mode",
+  "Grade": "Grid",
+  "no ano": "this year",
+  "Catálogo Unificado · Todas as Plataformas": "Unified Catalog · All Platforms",
+  "Plataforma anterior": "Previous platform",
+  "Próxima plataforma": "Next platform",
+  "Biblioteca de jogos": "Game library",
+  "no total": "total",
+  "Abrir {nome}": "Open {nome}",
+  "Gerenciar pastas": "Manage folders",
+  "Carregando coleções…": "Loading collections…",
+  "Crie coleções personalizadas no Modo Console ou organize seus jogos por gênero e franquia.": "Create custom collections in Console Mode or organize your games by genre and franchise.",
+  "Suas coleções": "Your collections",
+  "1 coleção": "1 collection",
+  "{n} coleções": "{n} collections",
+  "Locais": "Local",
+  "Tente limpar a busca ou trocar o filtro de plataforma.": "Try clearing the search or switching the platform filter.",
+  "Nenhum jogo nesta lista ainda.": "No games in this list yet.",
+  "Coleção": "Collection",
+  "Abra a aba Repacks no Modo Console ou na Loja para explorar o catálogo completo.": "Open the Repacks tab in Console Mode or in the Store to browse the full catalog.",
+  "Abrir na Loja": "Open in Store"
 });

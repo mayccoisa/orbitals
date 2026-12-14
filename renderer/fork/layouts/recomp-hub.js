@@ -958,6 +958,23 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   let desktopSettingsLoad = null;
   let desktopProfileLoad = null; // [FORK] perfil carrega na 1ª vez
+  let desktopLibraryLoad = null; // [FORK] Biblioteca Desktop repaginada sob demanda
+  function ensureDesktopLibraryLoaded() {
+    if (window.FORK_DESKTOP_LIBRARY) return Promise.resolve(window.FORK_DESKTOP_LIBRARY);
+    if (desktopLibraryLoad) return desktopLibraryLoad;
+    const add = (tag, attrs) => new Promise((ok, no) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      n.onload = ok;
+      n.onerror = () => no(new Error('Falha ao carregar ' + (attrs.src || attrs.href)));
+      document.head.appendChild(n);
+    });
+    desktopLibraryLoad = add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-library.css' })
+      .then(() => add('script', { src: 'fork/desktop/desktop-library.js' }))
+      .then(() => window.FORK_DESKTOP_LIBRARY)
+      .catch(e => { desktopLibraryLoad = null; console.warn('[fork:desktop-library] load failed:', e && e.message); throw e; });
+    return desktopLibraryLoad;
+  }
   function ensureDesktopProfile() {
     return desktopProfileLoad || (desktopProfileLoad = new Promise((ok, no) => {
       const n = document.createElement('script');
@@ -988,6 +1005,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.unmount();
     if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
     if (window.FORK_DESKTOP_PROFILE) window.FORK_DESKTOP_PROFILE.unmount();
+    if (window.FORK_DESKTOP_LIBRARY) window.FORK_DESKTOP_LIBRARY.unmount();
     if (tabName === 'profile') {
       mainEl.innerHTML = '';
       ensureDesktopProfile().then(p => { if (state.tab === 'profile' && mainEl.isConnected) p.mount(mainEl, ctx, render); }).catch(() => {});
@@ -1052,10 +1070,40 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         window.FORK_HUB.mountOnboardingChecklist(mainEl, { openSettings: () => { state.tab = 'settings'; render(); } });
       }
     }
-    else if (tabName === 'platforms') mainEl.innerHTML = renderPlatformsTab(all);
-    else if (tabName === 'library') {
-      mainEl.innerHTML = renderLibraryTab(all);
-      if (window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) window.FORK_HUB.mountOnboardingTip(mainEl, 'library');
+    else if (tabName === 'platforms' || tabName === 'library') {
+      const mountDesktopLib = mod => {
+        if (!mod || !mainEl.isConnected || state.tab !== tabName) return;
+        mod.mount(mainEl, ctx, {
+          mode: tabName,
+          hubState: state,
+          allGamesFlat,
+          platLogoOf,
+          platChipHtml,
+          onHubRerender: render,
+          openContextMenu: (item, x, y, onChanged) => {
+            const scLoad = window.FORK_DESKTOP_CTX_MENU
+              ? Promise.resolve(window.FORK_DESKTOP_CTX_MENU)
+              : new Promise(resolve => {
+                  const sc = document.createElement('script');
+                  sc.src = 'fork/desktop/desktop-context-menu.js';
+                  sc.onload = () => resolve(window.FORK_DESKTOP_CTX_MENU || null);
+                  sc.onerror = () => resolve(null);
+                  document.head.appendChild(sc);
+                });
+            scLoad.then(m => { if (m && m.open) m.open({ game: item.g, shelf: item.sh, ctx, x, y, onChanged }); });
+          }
+        });
+        if (tabName === 'library' && window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) {
+          window.FORK_HUB.mountOnboardingTip(mainEl, 'library');
+        }
+      };
+      if (window.FORK_DESKTOP_LIBRARY) {
+        mountDesktopLib(window.FORK_DESKTOP_LIBRARY);
+        return;
+      }
+      if (tabName === 'platforms') mainEl.innerHTML = renderPlatformsTab(all);
+      else mainEl.innerHTML = renderLibraryTab(all);
+      ensureDesktopLibraryLoaded().then(mountDesktopLib).catch(() => {});
     }
     else if (tabName === 'news') mainEl.innerHTML = renderNewsTab();
     else if (tabName === 'saves') {
@@ -1272,6 +1320,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function stopModules() {
     if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
     if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
+    if (window.FORK_DESKTOP_LIBRARY) window.FORK_DESKTOP_LIBRARY.unmount();
     clearInterval(heroTimer);
     heroTimer = 0;
     activeHostEl = null;
