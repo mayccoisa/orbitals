@@ -20,6 +20,14 @@ function normalizeGuidePadHold(raw) {
   return GUIDE_PAD_PRESETS.includes(s) ? s : 'r3';
 }
 function guidePadMask(raw) { return GUIDE_PAD_MASKS[normalizeGuidePadHold(raw)] || 0; }
+// [FORK] holdR3ToOpen (interruptor dos dois modos) traduzido para guidePadHold, a chave que o ajudante lê
+function applyHoldR3(cur, patch) {
+  if (!patch || typeof patch !== 'object' || !Object.prototype.hasOwnProperty.call(patch, 'holdR3ToOpen')) return patch;
+  const { holdR3ToOpen, ...rest } = patch;
+  if (Object.prototype.hasOwnProperty.call(rest, 'guidePadHold')) return rest; // a escolha explícita do botão vence
+  const now = normalizeGuidePadHold(cur && cur.guidePadHold);
+  return { ...rest, guidePadHold: holdR3ToOpen === false ? 'off' : (now === 'off' ? 'r3' : now) };
+}
 
 function normalizeGuideHotkey(raw) {
   if (raw === undefined || raw === null) return 'Alt+G';
@@ -1516,7 +1524,7 @@ function createSystemGuideManager(opts = {}) {
         return normalizeConfig(raw);
       }
     } catch {}
-    return { ...DEFAULT_CONFIG };
+    return normalizeConfig(DEFAULT_CONFIG); // (normalizado: traz o holdR3ToOpen derivado)
   }
 
   function normalizeConfig(raw) {
@@ -1531,6 +1539,7 @@ function createSystemGuideManager(opts = {}) {
       autoPauseOnGuide: src.autoPauseOnGuide !== false,
       gamepadCursor: !!src.gamepadCursor,
       guidePadHold: normalizeGuidePadHold(src.guidePadHold),
+      holdR3ToOpen: normalizeGuidePadHold(src.guidePadHold) !== 'off', // (só leitura: o interruptor das Configurações)
       compactMode: src.compactMode !== false
     };
   }
@@ -1568,6 +1577,9 @@ function createSystemGuideManager(opts = {}) {
   }
 
   function saveConfig(patch) {
+    // "Abrir o Guia segurando R3" (Configurações do Console e do Desktop, onboarding) grava holdR3ToOpen; quem vale
+    // para o ajudante do controle é guidePadHold. Desligar vira 'off'; ligar volta ao R3 só se estava desligado
+    patch = applyHoldR3(config, patch);
     config = normalizeConfig({ ...config, ...(patch || {}) });
     try {
       fs.mkdirSync(path.dirname(configFile), { recursive: true });
