@@ -169,6 +169,124 @@ function trackManager(name, obj) {
 }
 let lifecycle = null;     // how the session started/ended, quit timing, global errors, quit watchdog
 let videoRecorder = null;
+
+function sendGuideVideoState(st) {
+  const payload = st || (videoRecorder ? videoRecorder.getState() : null);
+  if (!payload) return;
+  try {
+    const { BrowserWindow } = require('electron');
+    if (!BrowserWindow || !BrowserWindow.getAllWindows) return;
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w || w.isDestroyed() || !w.webContents) continue;
+      if (/home\.html/i.test(w.webContents.getURL())) {
+        w.webContents.send('guide:videoState', payload);
+      }
+    }
+  } catch (e) {
+    logf('sendGuideVideoState failed:', e.message);
+  }
+}
+
+function formatRecordDuration(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+function notifyVideoFeedback({ title, body }) {
+  if (!notifications) return;
+  notifications.push({
+    category: 'capture',
+    icon: 'capture',
+    title,
+    body,
+    showToast: true,
+    forceToast: true,
+    dedupeKey: `video:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
+    dedupeWindowMs: 0
+  });
+}
+
+async function triggerToggleRecord({ viaHotkey = false } = {}) {
+  if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
+  const homemenu = deps && deps.homemenu;
+  const sess = homemenu && homemenu.getSession && homemenu.getSession();
+  const gameName = (sess && sess.meta && sess.meta.title) || '';
+  const r = await videoRecorder.toggle({ gameName });
+  sendGuideVideoState(r && r.state);
+
+  if (r && r.ok === false) {
+    if (viaHotkey) {
+      notifyVideoFeedback({
+        title: t('Não foi possível gravar'),
+        body: r.error || t('Erro ao iniciar gravação.')
+      });
+    }
+    return r;
+  }
+
+  if (r && r.wasRecording) {
+    if (r.file && captures) {
+      try { await captures.organizeNow({ onlyFiles: [r.file], suppressEvent: true }); } catch (e) { logf('record organize failed:', e.message); }
+    }
+    if (viaHotkey) {
+      const fileName = r.file ? path.basename(r.file) : 'video.mp4';
+      const durStr = formatRecordDuration(r.durationSec);
+      notifyVideoFeedback({
+        title: t('Gravação salva'),
+        body: `${durStr} · ${fileName}`
+      });
+    }
+  } else if (r && r.ok && r.state && r.state.recording && viaHotkey) {
+    const enc = r.state.encoder || 'MP4';
+    notifyVideoFeedback({
+      title: t('Gravação iniciada'),
+      body: gameName ? `${gameName} · ${enc}` : enc
+    });
+  }
+  return r;
+}
+
+async function triggerSaveReplayClip({ viaHotkey = false } = {}) {
+  if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
+  const st = videoRecorder.getState();
+  if (!st.replayEnabled) {
+    const msg = t('Buffer de replay desligado');
+    if (viaHotkey) {
+      notifyVideoFeedback({
+        title: msg,
+        body: t('Ative o Buffer 30s no Guia para salvar clipes.')
+      });
+    }
+    return { ok: false, disabled: true, error: msg, state: st };
+  }
+  const homemenu = deps && deps.homemenu;
+  const sess = homemenu && homemenu.getSession && homemenu.getSession();
+  const gameName = (sess && sess.meta && sess.meta.title) || '';
+  const r = await videoRecorder.saveReplayClip({ gameName });
+  sendGuideVideoState(r && r.state);
+  if (r && r.ok && r.file) {
+    if (captures) {
+      try { await captures.organizeNow({ onlyFiles: [r.file], suppressEvent: true }); } catch (e) { logf('replay organize failed:', e.message); }
+    }
+    if (viaHotkey) {
+      notifyVideoFeedback({
+        title: t('Clipe de 30s salvo'),
+        body: path.basename(r.file)
+      });
+    }
+    if (captures) return { ...r, recentCaptures: await captures.recentForGuide(24) };
+    return r;
+  }
+  if (viaHotkey) {
+    notifyVideoFeedback({
+      title: t('Clipe não salvo'),
+      body: (r && r.error) || t('Buffer de replay vazio ou inativo.')
+    });
+  }
+  return r;
+}
 let imageSearch = null;   // busca de imagens pelo nome do jogo (image-search.js, CONSOLE-AJUSTES D10)
 let newsReader = null;     // matéria completa das Notícias (news-reader.js)
 let autoArt = null;        // capas automáticas de PC (auto-art.js)
@@ -1066,6 +1184,12 @@ function registerIpc() {
     deps.invalidateRoots();
     return { ok: true, config: saved };
   });
+  handle('fork:video:getConfig', () => (videoRecorder ? videoRecorder.getConfig() : {}));
+  handle('fork:video:saveConfig', async patch => {
+    if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
+    const saved = await videoRecorder.saveConfig(obj(patch));
+    return { ok: true, config: saved };
+  });
   handle('fork:captures:pickFolder', async o => {
     const dir = await pickFolder(str(obj(o).title, 200) || 'Selecionar pasta de capturas');
     return dir ? { ok: true, path: dir } : { ok: false, canceled: true };
@@ -1549,24 +1673,9 @@ function registerIpc() {
     if (diagnostics) diagnostics.info('guide.keyboard', { ok: !!(r && r.ok), method: r && r.method || '' });
     return r;
   });
-  handle('guide:toggleRecord', async () => {
-    if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
-    const sess = homemenu.getSession && homemenu.getSession();
-    const gameName = (sess && sess.meta && sess.meta.title) || '';
-    return videoRecorder.toggle({ gameName });
-  });
+  handle('guide:toggleRecord', () => triggerToggleRecord({ viaHotkey: false }));
   handle('guide:openFfmpegDownload', () => (videoRecorder ? videoRecorder.openDownloadPage() : { ok: false }));
-  handle('guide:saveReplayClip', async () => {
-    if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
-    const sess = homemenu.getSession && homemenu.getSession();
-    const gameName = (sess && sess.meta && sess.meta.title) || '';
-    const r = await videoRecorder.saveReplayClip({ gameName });
-    if (r && r.ok && r.file && captures) {
-      try { await captures.organizeNow({ onlyFiles: [r.file], suppressEvent: true }); } catch (e) { logf('replay organize failed:', e.message); }
-      return { ...r, recentCaptures: await captures.recentForGuide(24) };
-    }
-    return r;
-  });
+  handle('guide:saveReplayClip', () => triggerSaveReplayClip({ viaHotkey: false }));
   handle('guide:toggleReplayBuffer', async o => {
     if (!videoRecorder) return { ok: false, error: t('Gravador indisponível.') };
     const sess = homemenu.getSession && homemenu.getSession();
@@ -2508,6 +2617,7 @@ function init(d) {
       return src || path.join(require('os').homedir(), 'Videos', 'Captures');
     },
     openExternal: url => d.shell.openExternal(url),
+    onStateChange: st => sendGuideVideoState(st),
     diagnostics,
     log: d.log
   });
@@ -2576,6 +2686,12 @@ function startup(globalShortcut) {
   }
   if (captures) {
     captures.applyHotkey(globalShortcut);
+  }
+  if (videoRecorder && globalShortcut) {
+    videoRecorder.applyHotkeys(globalShortcut, {
+      onToggleRecord: () => triggerToggleRecord({ viaHotkey: true }).catch(e => logf('record hotkey failed:', e.message)),
+      onSaveReplayClip: () => triggerSaveReplayClip({ viaHotkey: true }).catch(e => logf('replay hotkey failed:', e.message))
+    });
   }
   const runStage3 = (name, fn) => {
     if (bootCoord) bootCoord.enqueue(name, fn);

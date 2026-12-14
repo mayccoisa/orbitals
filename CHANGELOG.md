@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.6] - 2026-12-14
+
+### Gravação nativa sem Explorer, GPU automática e modal de atualização mais limpo
+- **Atalhos globais de gravação e clipe de 30s:** novos atalhos configuráveis nas Configurações de Capturas para gravar/parar (`Ctrl+Shift+F11`) e salvar os últimos 30 s (`Ctrl+Shift+F10`), com toast sobre o jogo em tela cheia, atualização ao vivo no Guia e organização automática do `.mp4` por jogo.
+- **Detecção automática de codificador de GPU (`nvenc` → `amf` → `qsv` → `libx264`):** testa os codificadores disponíveis no FFmpeg uma única vez e guarda o escolhido em `video-recorder.json`, com perfil validado para `h264_amf` no ROG Ally X e fallback automático para o próximo codificador em caso de falha.
+- **Captura via Desktop Duplication (`ddagrab`):** captura a tela a ~60 fps reais com `hwdownload,format=bgra` tanto na gravação contínua quanto no buffer de replay, caindo para `gdigrab` automaticamente se necessário.
+- **Modal de atualização mais proporcional (Console e Desktop):** cabeçalho mais enxuto, marca e título na escala do app e botões do rodapé proporcionais.
+
 ## [1.38.0-nightling.5] - 2026-12-14
 
 ## Orbitals Game v1.38.0-nightling.5

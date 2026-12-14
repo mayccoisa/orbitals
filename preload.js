@@ -326,6 +326,8 @@ contextBridge.exposeInMainWorld('boxshelf', {
     saveVaultOpenPath: target => call('fork:savevault:openPath', { target: String(target || '') }),
     capturesGetConfig: () => call('fork:captures:getConfig'),
     capturesSaveConfig: patch => call('fork:captures:saveConfig', patch || {}),
+    videoGetConfig: () => call('fork:video:getConfig'),
+    videoSaveConfig: patch => call('fork:video:saveConfig', patch || {}),
     capturesPickFolder: title => call('fork:captures:pickFolder', { title: title ? String(title) : '' }),
     capturesOrganizeNow: () => call('fork:captures:organizeNow'),
     capturesCaptureNow: () => call('fork:captures:captureNow'),

@@ -192,7 +192,8 @@ function createNotificationsManager({ dataDir, log = () => {}, onChanged = () =>
       // (toastEnabled, conferida em achievement-toast.js); o "Não perturbe" manual continua valendo.
       const isAchievement = item.category === 'achievement';
       // (13/12/2026, decisão do dono: a conquista aparece sempre, nem o "Não perturbe" a cala; só a chave toastEnabled)
-      const silenced = !isAchievement && (state.dnd || (state.dndInGame && inGame && !isPostSession));
+      // forceToast: resposta imediata a atalho acionado pelo usuário em tela cheia (ex.: gravar/parar vídeo, salvar clipe)
+      const silenced = !isAchievement && !input.forceToast && (state.dnd || (state.dndInGame && inGame && !isPostSession));
       if (silenced) {
         suppressedCount++;
         emitChanged();

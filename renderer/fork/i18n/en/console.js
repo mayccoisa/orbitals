@@ -611,6 +611,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Tolerância (min)": "Tolerance (min)",
   "Auto-print (min)": "Auto screenshot (min)",
   "Tecla de atalho global (Ctrl/Shift/Alt + Tecla)": "Global shortcut key (Ctrl/Shift/Alt + Key)",
+  "Atalho global de gravação (gravar/parar)": "Global recording shortcut (start/stop)",
+  "Atalho global salvar últimos 30s": "Global shortcut to save last 30s",
   "Mover arquivos ao organizar (desmarcado = copiar)": "Move files when organizing (unchecked = copy)",
   "Organizar automaticamente ao fechar um jogo": "Organize automatically when a game closes",
   "Organizar automaticamente ao iniciar o Orbitals": "Organize automatically when Orbitals starts",

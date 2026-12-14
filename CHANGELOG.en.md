@@ -2,6 +2,13 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.38.0-nightling.6] · 2026-12-14
+
+### Native recording hotkeys, AMD/Intel/NVIDIA encoder detection and ddagrab capture
+- **Global recording hotkeys without Explorer:** configurable global shortcuts in Captures Settings to start/stop recording (`Ctrl+Shift+F11`) and save the last 30s replay clip (`Ctrl+Shift+F10`), with fullscreen toast feedback and live Guide status sync.
+- **Automatic GPU encoder detection and Desktop Duplication (`ddagrab`):** probes `h264_nvenc` → `h264_amf` → `h264_qsv` → `libx264` once and caches the working encoder in `video-recorder.json`; captures via `ddagrab` (`hwdownload,format=bgra`) at ~60 fps on handhelds like the ROG Ally X with automatic fallback to `gdigrab`.
+- **Balanced update modal layout:** tighter header, proportional brand mark and title, and cleaner footer button sizing in Console and Desktop modes.
+
 ## [1.36.4] · 2026-12-12
 
 ### Cleaner Desktop Home and Library

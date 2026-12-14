@@ -1974,7 +1974,7 @@
           label: rec.recording ? 'Parar vídeo' : 'Gravar vídeo',
           stateText: rec.recording ? 'REC' : (rec.downloading ? 'Preparando…' : 'MP4 60fps'),
           active: !!rec.recording,
-          title: 'Gravar vídeo nativo com FFmpeg (NVENC)',
+          title: 'Gravar vídeo nativo com FFmpeg',
           onChoose: async () => {
             if (!guideApi || !guideApi.toggleRecord) return;
             try {
@@ -2730,6 +2730,14 @@
   };
   const ptToast = msg => { const s = String(msg || ''); const m = /^(.*?)( · slot .*)?$/.exec(s); return (PT_TOAST[m[1]] || m[1]) + (m[2] || ''); };
   api.onToast(msg => showToast(ptToast(msg)));
+  if (guideApi && guideApi.onVideoState) {
+    guideApi.onVideoState(st => {
+      if (st && typeof st === 'object') {
+        sys.videoRec = { ...sys.videoRec, ...st };
+        if (open) render();
+      }
+    });
+  }
 
   function dispatchGuideButton(btn, down) {
     if (!open) return;

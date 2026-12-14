@@ -51,9 +51,12 @@ describe('Diagnostics Event & Error Logger (diagnostics.js)', () => {
 describe('Native FFmpeg Video Recorder (video-recorder.js)', () => {
   it('builds valid NVENC and libx264 fallback FFmpeg arguments', () => {
     const nv = buildFfmpegArgs({ outputPath: 'C:\\out.mp4', fps: 60, encoder: 'h264_nvenc' });
-    assert.ok(nv.includes('gdigrab'));
+    assert.ok(nv.some(a => a.includes('ddagrab=')));
     assert.ok(nv.includes('h264_nvenc'));
     assert.equal(nv[nv.length - 1], 'C:\\out.mp4');
+
+    const gdi = buildFfmpegArgs({ outputPath: 'C:\\out.mp4', fps: 60, encoder: 'h264_nvenc', source: 'gdigrab' });
+    assert.ok(gdi.includes('gdigrab'));
 
     const cpu = buildFfmpegArgs({ outputPath: 'C:\\out2.mp4', fps: 30, encoder: 'libx264' });
     assert.ok(cpu.includes('libx264'));

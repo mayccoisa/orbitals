@@ -212,6 +212,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Tolerância sessão (min)": "Session tolerance (min)",
   "Auto-print (min)": "Auto screenshot (min)",
   "Atalho Global de Captura": "Global capture shortcut",
+  "Atalho Global de Gravação (gravar/parar)": "Global recording shortcut (start/stop)",
+  "Atalho Global Salvar Últimos 30s": "Global shortcut to save last 30s",
   "Organizar automaticamente após fechar um jogo": "Organize automatically after closing a game",
   "Organizar automaticamente ao iniciar o Hub": "Organize automatically when the Hub starts",
   "Associar por janela de sessão (Hub + Playnite)": "Match by session window (Hub + Playnite)",

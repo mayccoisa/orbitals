@@ -3410,24 +3410,24 @@ body.reduce-motion .fk-modal-backdrop * {
    [FORK] Orbitals Game Auto-Updater Modal, Progress Bar & Post-Update Toast
    ========================================================================== */
 .fk-upd-modal {
-  width: min(820px, 94vw);
-  max-height: min(86vh, 780px);
+  width: min(700px, 92vw);
+  max-height: min(84vh, 720px);
   display: flex;
   flex-direction: column;
   padding: 0 !important;
   overflow: hidden;
-  border-radius: 6px;
-  background: #0d131c;
-  border: 1px solid rgba(122, 242, 214, 0.14);
+  border-radius: 12px;
+  background: #10151f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 .fk-upd-hero {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 24px 28px 22px;
-  background: linear-gradient(125deg, #0f3842 0%, #0d2332 48%, #0d1520 100%);
+  gap: 14px;
+  padding: 16px 22px 14px;
+  background: linear-gradient(135deg, rgba(19, 45, 58, 0.72) 0%, rgba(16, 21, 31, 0.98) 65%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex: none;
   overflow: hidden;
@@ -3442,57 +3442,59 @@ body.reduce-motion .fk-modal-backdrop * {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   font-variant-numeric: tabular-nums;
 }
 .fk-upd-ver-old {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border-radius: 4px;
-  font-size: 12.5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 500;
+  line-height: 1.35;
   color: rgba(226, 232, 240, 0.76);
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 .fk-upd-ver-arrow {
-  color: rgba(148, 163, 184, 0.72);
-  font-size: 13px;
+  color: rgba(148, 163, 184, 0.65);
+  font-size: 12px;
 }
 .fk-upd-ver-new {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
-  border-radius: 4px;
-  font-size: 12.5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 600;
+  line-height: 1.35;
   color: #7af2d6;
-  background: rgba(61, 219, 182, 0.15);
-  border: 1px solid rgba(122, 242, 214, 0.42);
+  background: rgba(61, 219, 182, 0.14);
+  border: 1px solid rgba(122, 242, 214, 0.34);
 }
 .fk-upd-ver-meta-txt {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 400;
-  color: rgba(203, 213, 225, 0.7);
+  color: rgba(203, 213, 225, 0.65);
   margin-left: 2px;
 }
 .fk-upd-title {
-  margin: 12px 0 0;
-  font-size: clamp(21px, 2.1vw, 27px);
+  margin: 6px 0 0;
+  font-size: 18px;
   font-weight: 600;
-  line-height: 1.18;
+  line-height: 1.24;
   letter-spacing: -0.01em;
   color: #f5f7fa;
 }
 .fk-upd-brand {
   flex: none;
-  width: 74px;
-  height: 74px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
-  opacity: 0.92;
+  opacity: 0.9;
   pointer-events: none;
 }
 .fk-upd-brand-svg {
@@ -3505,48 +3507,48 @@ body.reduce-motion .fk-modal-backdrop * {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px 28px 24px !important;
+  padding: 16px 22px 18px !important;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 .fk-upd-body-center {
   align-items: center;
   justify-content: center;
-  min-height: 140px;
+  min-height: 120px;
   text-align: center;
 }
 .fk-upd-checking-txt {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 14px;
   color: rgba(203, 213, 225, 0.8);
 }
 .fk-upd-notice {
-  padding: 13px 16px;
-  border-radius: 4px;
-  background: rgba(30, 58, 95, 0.34);
-  border: 1px solid rgba(96, 165, 250, 0.28);
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(125, 211, 252, 0.2);
 }
 .fk-upd-notice.is-err {
   background: rgba(127, 29, 29, 0.3);
   border-color: rgba(248, 113, 113, 0.42);
 }
 .fk-upd-notice-label {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #7dd3fc;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 .fk-upd-notice.is-err .fk-upd-notice-label {
   color: #fca5a5;
 }
 .fk-upd-notice p {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.48;
-  color: rgba(226, 232, 240, 0.9);
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: rgba(226, 232, 240, 0.88);
 }
 .fk-upd-notes {
   display: flex;
@@ -3780,12 +3782,12 @@ body.fkc-console-theme .fk-rn-hint { font-size: max(15px, calc(19 * min(100vw / 
 .fk-upd-footer {
   flex: none;
   position: relative;
-  background: #0b111a;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  background: #0c1018;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 .fk-upd-foot-bar {
   width: 100%;
-  height: 4px;
+  height: 3px;
   background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
   position: relative;
@@ -3815,15 +3817,15 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 28px 18px;
+  gap: 14px;
+  padding: 12px 22px 14px;
 }
 .fk-upd-foot-info {
   min-width: 0;
   flex: 1 1 auto;
 }
 .fk-upd-foot-title {
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.25;
   color: #f5f7fa;
@@ -3833,11 +3835,11 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   text-overflow: ellipsis;
 }
 .fk-upd-foot-sub {
-  margin-top: 3px;
-  font-size: 12.5px;
+  margin-top: 2px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
-  color: rgba(203, 213, 225, 0.7);
+  color: rgba(203, 213, 225, 0.68);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -3846,7 +3848,7 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
 .fk-upd-foot-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex: none;
 }
 .fk-upd-btn-later,
@@ -3858,36 +3860,40 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  border-radius: 4px;
-  font-size: 14px;
-  line-height: 1.2;
+  gap: 7px;
+  height: 36px;
+  min-height: 36px;
+  min-width: 84px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
   transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
 }
 .fk-upd-btn-later {
-  padding: 10px 16px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: rgba(226, 232, 240, 0.84);
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(241, 245, 249, 0.9);
   font-weight: 500;
 }
 .fk-upd-btn-later:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
 }
 .fk-upd-btn-cancel {
-  padding: 10px 18px;
-  border: 1px solid rgba(248, 113, 113, 0.36);
-  background: rgba(185, 28, 28, 0.22);
-  color: #fecaca;
+  padding: 0 16px;
+  border: 1px solid rgba(248, 113, 113, 0.32);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
   font-weight: 500;
 }
 .fk-upd-btn-cancel:hover {
-  background: rgba(185, 28, 28, 0.36);
+  background: rgba(239, 68, 68, 0.24);
+  color: #fecaca;
 }
 .fk-upd-btn-install {
-  padding: 10px 22px;
+  padding: 0 18px;
   border: 0;
   background: #3ddbb6;
   color: #06211c;
@@ -3908,23 +3914,26 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 9px 20px;
-  min-height: 44px;
+  padding: 0 18px;
+  height: 36px;
+  min-height: 36px;
+  min-width: 84px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 8px;
   background: #f3efe8;
   color: #14151a;
   font-size: 13px;
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1;
+  white-space: nowrap;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 .fk-upd-btn-ok:hover {
   background: #ffffff;
 }
 .fk-upd-btn-ico {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   flex: none;
 }
 .fk-upd-btn-later.fk-pad-focus,
@@ -3936,18 +3945,18 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
 .fk-upd-btn-install:focus-visible,
 .fk-upd-btn-ok:focus-visible {
   outline: 2px solid #ffffff !important;
-  outline-offset: 3px !important;
+  outline-offset: 2px !important;
   box-shadow: none !important;
 }
 .fk-upd-btn-later.fk-pad-focus {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 @media (max-width: 640px) {
-  .fk-upd-hero { padding: 18px 20px; }
-  .fk-upd-brand { width: 54px; height: 54px; }
-  .fk-upd-body { padding: 16px 20px !important; }
-  .fk-upd-foot-row { flex-direction: column; align-items: stretch; padding: 14px 20px; }
+  .fk-upd-hero { padding: 14px 16px; }
+  .fk-upd-brand { width: 34px; height: 34px; }
+  .fk-upd-body { padding: 14px 16px !important; }
+  .fk-upd-foot-row { flex-direction: column; align-items: stretch; padding: 12px 16px; }
   .fk-upd-foot-actions { justify-content: flex-end; }
 }
 .fk-upd-pill-btn {

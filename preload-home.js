@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('home', {
     musicLaunch: () => invoke('guide:musicLaunch'),
     showKeyboard: () => invoke('guide:showKeyboard'),
     toggleRecord: () => invoke('guide:toggleRecord'),
+    onVideoState: fn => { const h = (e, d) => fn(d); ipcRenderer.on('guide:videoState', h); return () => ipcRenderer.removeListener('guide:videoState', h); },
     openFfmpegDownload: () => invoke('guide:openFfmpegDownload'),
     saveReplayClip: () => invoke('guide:saveReplayClip'),
     toggleReplayBuffer: enabled => invoke('guide:toggleReplayBuffer', { enabled }),

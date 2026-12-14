@@ -201,4 +201,14 @@ module.exports = {
   "Atalho criado na Área de Trabalho. O do Menu Iniciar não deu certo.": "Shortcut created on the Desktop. The Start menu one failed.",
   "Atalho criado no Menu Iniciar. O da Área de Trabalho não deu certo.": "Shortcut created in the Start menu. The Desktop one failed.",
   "Não deu para criar os atalhos. Veja o log do app.": "Could not create the shortcuts. Check the app log.",
+  // gravador de vídeo e atalhos globais
+  "Não foi possível gravar": "Could not start recording",
+  "Erro ao iniciar gravação.": "Error starting recording.",
+  "Gravação salva": "Recording saved",
+  "Gravação iniciada": "Recording started",
+  "Buffer de replay desligado": "Replay buffer is off",
+  "Ative o Buffer 30s no Guia para salvar clipes.": "Turn on the 30s Buffer in the Guide to save clips.",
+  "Clipe de 30s salvo": "30s clip saved",
+  "Clipe não salvo": "Clip not saved",
+  "Buffer de replay vazio ou inativo.": "Replay buffer is empty or inactive.",
 };
