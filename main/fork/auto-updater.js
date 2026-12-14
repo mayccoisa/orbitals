@@ -702,12 +702,11 @@ function createAutoUpdaterManager(opts = {}) {
       return { list: JSON.parse(body), usedToken: authTok };
     };
 
-    // No token: the GitHub API answers 404 for the private repo, so go straight to the site.
-    if (!tok && siteManifestUrl) return fetchSiteRelease();
+    // [FORK] Repositório público: tenta a API do GitHub direto mesmo sem token; o site fica como fallback se o GitHub falhar (rate limit / rede).
     try {
       return await attempt(tok);
     } catch (err) {
-      // If a stale token caused 401 on a repo that was switched to Public, retry unauthenticated!
+      // If a stale token caused 401/403 on a public repo, retry unauthenticated!
       if (tok && (err.statusCode === 401 || err.statusCode === 403)) {
         cachedGhCliToken = '';
         try { return await attempt(''); } catch (e2) { if (!siteManifestUrl) throw e2; }
