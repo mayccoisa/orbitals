@@ -4,6 +4,11 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 
 ## [1.38.0-nightling.7] - 2026-12-14
 
+### Armoury Crate abre no boot console
+- **Armoury Crate travado sem janela:** ativado logo depois do login, o Armoury Crate subia e travava sem nunca mostrar a janela. Agora o Orbitals espera a janela; se o processo ficar sem janela (ou o Windows devolver 0x80040900 ou 0x8027025A), encerra só o Armoury Crate, sem mexer nos serviços dele, e tenta de novo. São até 3 tentativas em cerca de 2 minutos, cada uma registrada no log.
+- **Primeira tentativa mais tarde:** no boot console, os apps da Microsoft Store abrem 30 s depois da janela do Orbitals (`storeAppBootDelaySec` no `console-boot.json`). O Lossless Scaling e outros apps comuns continuam abrindo na hora.
+- **Sem roubar o jogo:** se você já abriu um jogo enquanto isso, o Armoury Crate abre em segundo plano, sem vir para a frente.
+
 ### Abertura mais certa e mais rápida
 - **Aberto pela área de trabalho, o Orbitals abre em Modo Desktop**, em janela. A escolha "Abrir o Orbitals em" agora vale só para essa abertura e vem em Desktop. O boot console do Windows continua entrando no Modo Console.
 - **Armoury Crate, Lossless Scaling e os outros apps de inicialização só abrem no boot console.** Abrindo pela área de trabalho, o Orbitals não abre mais nenhum deles.

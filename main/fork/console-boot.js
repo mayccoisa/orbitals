@@ -61,7 +61,8 @@ const DEFAULT_CONFIG = {
   autoHideCursor: true,
   autoHideCursorMs: 1500,
   customStartupApps: [], // [{ id, name, path, args, startMinimized, enabled, aumid?, procName?, autoKey? }]
-  autoDetectedStartup: [] // apps já oferecidos pela detecção automática ('armourycrate', 'lossless')
+  autoDetectedStartup: [], // apps já oferecidos pela detecção automática ('armourycrate', 'lossless')
+  storeAppBootDelaySec: 30 // [FORK] boot console: apps da Store (Armoury Crate) só 30 s depois da janela; ativados logo após o login, travam sem janela (14/12/2026)
 };
 
 // Self-contained C# 5 Win32 GUI Guardian (/target:winexe -> ZERO console flash at login!)
@@ -868,6 +869,7 @@ function createConsoleBootManager(options = {}) {
           ...DEFAULT_CONFIG,
           ...raw,
           autoHideCursorMs: Math.max(400, Math.min(10000, Number(raw.autoHideCursorMs) || 1500)),
+          storeAppBootDelaySec: Math.max(0, Math.min(300, raw.storeAppBootDelaySec != null && raw.storeAppBootDelaySec !== '' && Number.isFinite(Number(raw.storeAppBootDelaySec)) ? Number(raw.storeAppBootDelaySec) : 30)),
           customStartupApps: Array.isArray(raw.customStartupApps) ? raw.customStartupApps.map(normalizeApp).filter(Boolean) : []
         };
       }
@@ -1179,17 +1181,22 @@ function createConsoleBootManager(options = {}) {
   // por timeout: sem Explorer, o processo sobe em 2-4 s mas a chamada só retorna quando a janela fica pronta (~27 s).
   // NUNCA usar detached: true aqui: no Windows (DETACHED_PROCESS), powershell.exe sai em ~350 ms com código 0 sem rodar.
   // Prefere MeuHubShellHost.exe --activate-app (nativo, sem overhead de PowerShell) e cai para PowerShell se não existir.
+  // outcome: { err } quando a ativação devolve ERR 0x..., { pid } quando devolve PID, {} quando sai sem resposta.
   function fireStoreActivation(aumid, label = '') {
     const tag = label || aumid;
+    let settle = () => {};
+    const outcome = new Promise(r => { settle = v => { settle = () => {}; r(v); }; });
     if (options.storeActivator) {
       Promise.resolve()
         .then(() => options.storeActivator(aumid))
         .then(res => {
           if (res && res.ok === false) logc('store app activation failed:', tag, res.error || '');
           else if (res && res.pid) logc('store app activation returned:', tag, 'pid', res.pid);
+          const m = /0x[0-9a-f]{8}/i.exec(String((res && res.error) || ''));
+          settle(res && res.ok === false ? { err: m ? m[0] : 'error' } : { pid: res && res.pid });
         })
-        .catch(e => logc('store app activation failed:', tag, e.message));
-      return { fired: true };
+        .catch(e => { logc('store app activation failed:', tag, e.message); settle({ err: 'error' }); });
+      return { fired: true, outcome };
     }
     const hostPaths = shellHostPaths(binDir);
     const useGuardian = !options.forcePsActivator && platform === 'win32' && shellHostIsCurrent(hostPaths);
@@ -1228,8 +1235,8 @@ function createConsoleBootManager(options = {}) {
         outBuf = lines.pop() || '';
         for (const raw of lines) {
           const line = raw.trim();
-          if (/^ERR\s+0x/i.test(line)) { gotOutput = true; logDiag(line, { code: 0, killed: false }); }
-          else if (/^PID\s+\d+/i.test(line)) { gotOutput = true; logc('store app activation returned:', tag, line); }
+          if (/^ERR\s+0x/i.test(line)) { gotOutput = true; logDiag(line, { code: 0, killed: false }); settle({ err: line.split(/\s+/)[1] }); }
+          else if (/^PID\s+\d+/i.test(line)) { gotOutput = true; logc('store app activation returned:', tag, line); settle({ pid: Number(line.split(/\s+/)[1]) }); }
         }
       });
       if (typeof child.stdout.unref === 'function') child.stdout.unref();
@@ -1241,19 +1248,20 @@ function createConsoleBootManager(options = {}) {
       if (typeof child.stderr.unref === 'function') child.stderr.unref();
     }
     if (child && typeof child.on === 'function') {
-      child.on('error', e => logDiag(e.message, { killed: false, code: e.code || 1 }));
+      child.on('error', e => { logDiag(e.message, { killed: false, code: e.code || 1 }); settle({ err: 'error' }); });
       child.on('exit', (code, signal) => {
         const tail = outBuf.trim();
-        if (/^ERR\s+0x/i.test(tail)) { gotOutput = true; logDiag(tail, { code, signal, killed: !!child.killed }); }
-        else if (/^PID\s+\d+/i.test(tail)) { gotOutput = true; logc('store app activation returned:', tag, tail); }
+        if (/^ERR\s+0x/i.test(tail)) { gotOutput = true; logDiag(tail, { code, signal, killed: !!child.killed }); settle({ err: tail.split(/\s+/)[1] }); }
+        else if (/^PID\s+\d+/i.test(tail)) { gotOutput = true; logc('store app activation returned:', tag, tail); settle({ pid: Number(tail.split(/\s+/)[1]) }); }
         else if (code || signal || errBuf.trim()) { logDiag('', { code, signal, killed: !!child.killed }); }
         else if (!gotOutput) {
           logDiag(useGuardian ? 'guardian exited without output' : 'powershell exited without output', { code: code == null ? 0 : code, signal, killed: !!child.killed });
         }
       });
     }
+    if (child && typeof child.on === 'function') child.on('close', () => settle({})); // close: depois do último stdout
     if (child && typeof child.unref === 'function') child.unref();
-    return { fired: true, child };
+    return { fired: true, child, outcome };
   }
 
   async function activateStoreOnce(item) {
@@ -1276,77 +1284,104 @@ function createConsoleBootManager(options = {}) {
     return { ok: false, killed: !!r.killed, explorerRunning, error: diag || r.error || 'sem resposta do PowerShell' };
   }
 
-  // Abre o app da Store de forma solta e aguarda a janela visível por até 60 s (a frio sem Explorer leva ~27 s).
-  // Se o processo já existir, não dispara ativação duplicada; se aos 20 s ainda não existir, tenta uma única vez de novo.
+  // Encerra SÓ o executável do app (ArmouryCrateSE.exe); os serviços (ArmouryCrateSE.Service, *.UserSessionHelper)
+  // têm outro nome de imagem e ficam intocados. Devolve os PIDs encerrados.
+  async function killStoreAppProcess(procName) {
+    const name = String(procName || '').replace(/\.exe$/i, '');
+    if (!name) return [];
+    if (options.processKiller) return (await options.processKiller(name)) || [];
+    if (platform !== 'win32') return [];
+    const sys32 = path.join(process.env.WINDIR || 'C:\\Windows', 'System32');
+    const r = await runExec(path.join(sys32, 'tasklist.exe'), ['/FI', `IMAGENAME eq ${name}.exe`, '/FO', 'CSV', '/NH']);
+    const pids = [];
+    for (const line of r.stdout.split(/\r?\n/)) {
+      const m = /^"([^"]+)","(\d+)"/.exec(line.trim());
+      if (m && m[1].toLowerCase() === `${name.toLowerCase()}.exe`) pids.push(Number(m[2]));
+    }
+    for (const pid of pids) {
+      const k = await runExec(path.join(sys32, 'taskkill.exe'), ['/F', '/PID', String(pid)]);
+      if (!k.ok) logc('store app kill failed:', name, 'pid', pid, k.stderr || k.error);
+    }
+    return pids;
+  }
+
+  // Ativação com vigia (dono, 14/12/2026): o Armoury Crate ativado logo depois do login sobe e trava sem janela
+  // (log dele para em "IsAdmin:True"; COM devolve 0x80040900 ou 0x8027025A). Cada tentativa espera a janela
+  // (20 s, 40 s e 60 s); processo sem janela ou ativação com esses códigos conta como travado: encerra só o
+  // processo do app e ativa de novo. Depois de 3 tentativas, desiste e registra.
+  const STORE_HANG_CODES = /^0x(80040900|8027025a)$/i;
   async function activateStoreApp(item, {
     pollIntervalMs = 1000,
-    maxWaitMs = 60000,
-    retryProcCheckMs = 20000,
+    attemptWaitsMs = [20000, 40000, 60000],
     focusHoldAfterMs = 5000,
     now = () => Date.now(),
     sleep = ms => new Promise(r => setTimeout(r, ms))
   } = {}) {
     const t0 = now();
     const titleNeedle = String((item && (item.name || item.procName)) || '').trim();
-    suppressFocus(maxWaitMs + focusHoldAfterMs);
-    let visibleFound = false;
-    try {
-      let running = item.procName ? await getRunningProcessNames().catch(() => new Set()) : new Set();
-      let procExists = item.procName ? hasExactProc(running, item.procName) : false;
-      let procSeenAt = procExists ? t0 : null;
-      let retried = false;
+    const total = attemptWaitsMs.length;
+    const procRunning = async () => (item.procName ? hasExactProc(await getRunningProcessNames().catch(() => new Set()), item.procName) : false);
+    let lastProc = false;
 
-      if (!procExists) {
-        fireStoreActivation(item.aumid, item.name);
-      } else {
+    for (let attempt = 0; attempt < total; attempt++) {
+      const waitMs = attemptWaitsMs[attempt];
+      const tA = now();
+      let outcome = null;
+      if (attempt === 0 && await procRunning()) {
         logc('store app process already present, waiting for visible window:', item.name);
+      } else {
+        const fired = fireStoreActivation(item.aumid, item.name);
+        if (fired && fired.outcome) fired.outcome.then(o => { outcome = o; });
       }
-
+      let procSeen = false;
+      let hungErr = '';
       while (true) {
+        suppressFocus(pollIntervalMs + 2000); // trava curta e renovada: o Orbitals não toma o foco antes do bringToFront
         const hwnd = await findVisibleStoreWindow(titleNeedle).catch(() => 0);
         if (hwnd > 0) {
-          visibleFound = true;
-          const elapsedSec = Math.round((now() - t0) / 1000);
-          suppressFocus(focusHoldAfterMs);
-          await bringToFront(hwnd).catch(e => logc('bringToFront failed:', item.name, e.message));
-          const procSuffix = procSeenAt != null ? ` (proc after ${Math.round((procSeenAt - t0) / 1000)} s)` : '';
-          logc(`store app window visible after ${elapsedSec} s: ${item.name}${procSuffix}`);
+          const sec = Math.round((now() - t0) / 1000);
+          if (activeBoost.gameRunning) {
+            logc(`store app window visible after ${sec} s, left in background (game running): ${item.name}`);
+          } else {
+            suppressFocus(focusHoldAfterMs);
+            await bringToFront(hwnd).catch(e => logc('bringToFront failed:', item.name, e.message));
+            logc(`store app window visible after ${sec} s: ${item.name}${attempt ? ` (attempt ${attempt + 1}/${total})` : ''}`);
+          }
           return true;
         }
-
-        if (item.procName && !procExists) {
-          running = await getRunningProcessNames().catch(() => new Set());
-          if (hasExactProc(running, item.procName)) {
-            procExists = true;
-            procSeenAt = now();
-            logc(`store app process appeared after ${Math.round((procSeenAt - t0) / 1000)} s:`, item.name);
-          }
+        if (!procSeen && await procRunning()) {
+          procSeen = true;
+          logc(`store app process appeared after ${Math.round((now() - tA) / 1000)} s:`, item.name);
         }
-
-        const elapsed = now() - t0;
-        if (item.procName && !procExists && !retried && elapsed >= retryProcCheckMs) {
-          retried = true;
-          logc(`store app process not running after ${Math.round(elapsed / 1000)} s, retrying activation:`, item.name);
-          fireStoreActivation(item.aumid, item.name);
-        }
-
-        if (elapsed >= maxWaitMs) break;
+        if (outcome && outcome.err && STORE_HANG_CODES.test(outcome.err)) { hungErr = outcome.err; break; }
+        if (now() - tA >= waitMs) break;
         await sleep(pollIntervalMs);
       }
 
-      const explorerRunning = await isExplorerShellRunning().catch(() => false);
-      const procNow = item.procName
-        ? hasExactProc(await getRunningProcessNames().catch(() => new Set()), item.procName)
-        : false;
-      const procInfo = procSeenAt != null ? `procAfter=${Math.round((procSeenAt - t0) / 1000)}s` : 'procAfter=none';
-      logc(`store app window not visible after ${Math.round(maxWaitMs / 1000)} s: ${item.name} | explorer=${explorerRunning ? 'yes' : 'no'} | proc=${procNow ? 'yes' : 'no'} | ${procInfo}`);
-      return false;
-    } finally {
-      if (!visibleFound) suppressFocus(0);
+      lastProc = await procRunning();
+      const why = hungErr
+        ? `activation ${hungErr}`
+        : lastProc ? `process without window for ${Math.round(waitMs / 1000)} s` : `process not running after ${Math.round(waitMs / 1000)} s`;
+      if (attempt === total - 1) {
+        suppressFocus(0);
+        const explorerRunning = await isExplorerShellRunning().catch(() => false);
+        logc(`store app gave up after ${total} attempts (${why}), window not visible after ${Math.round((now() - t0) / 1000)} s: ${item.name} | explorer=${explorerRunning ? 'yes' : 'no'} | proc=${lastProc ? 'yes' : 'no'}`);
+        return false;
+      }
+      let killed = '';
+      // Encerrar só com a marca do travamento: código COM de travamento ou o próprio Armoury Crate. Outro app da Store
+      // sem janela com o nome dele (bandeja, título diferente) só é reativado, nunca encerrado
+      const knownHang = !!hungErr || item.autoKey === 'armourycrate' || /^armourycratese$/i.test(String(item.procName || '').replace(/\.exe$/i, ''));
+      if (lastProc && knownHang) {
+        const pids = await killStoreAppProcess(item.procName).catch(e => { logc('store app kill error:', item.name, e.message); return []; });
+        killed = `, killed pid ${pids.length ? pids.join(',') : '?'}`;
+      }
+      logc(`store app ${killed ? 'hung' : lastProc ? 'without window' : 'not started'} (${why})${killed}, retry ${attempt + 2}/${total}: ${item.name}`);
     }
+    return false;
   }
 
-  async function startCustomGamingApps() {
+  async function startCustomGamingApps({ storeDelayMs = 0 } = {}) {
     if (platform !== 'win32') return { started: 0 };
     const enabledApps = (cfg.customStartupApps || []).filter(a => a && a.enabled && (a.path || a.aumid));
     if (!enabledApps.length) return { started: 0 };
@@ -1360,8 +1395,13 @@ function createConsoleBootManager(options = {}) {
           logc('custom startup app already running, skipped:', item.name);
           continue;
         }
-        // não segura os outros apps da lista enquanto aguarda a janela visível (até 60 s)
-        activateStoreApp(item).catch(e => logc('store app activation error:', item.name, e.message));
+        // não segura os outros apps da lista enquanto aguarda a janela (até ~2 min com as novas tentativas)
+        const go = () => activateStoreApp(item).catch(e => logc('store app activation error:', item.name, e.message));
+        if (storeDelayMs > 0) {
+          logc(`store app delayed ${Math.round(storeDelayMs / 1000)} s after boot: ${item.name}`);
+          const t = setTimeout(go, storeDelayMs);
+          if (t.unref) t.unref();
+        } else go();
         started++;
         continue;
       }
@@ -1759,7 +1799,7 @@ function createConsoleBootManager(options = {}) {
       }
       addDetectedStartupApps()
         .catch(e => logc('startup app detection error:', e.message))
-        .then(() => startCustomGamingApps())
+        .then(() => startCustomGamingApps({ storeDelayMs: options.storeAppBootDelayMs != null ? Math.max(0, Number(options.storeAppBootDelayMs) || 0) : (Number(cfg.storeAppBootDelaySec) || 0) * 1000 }))
         .catch(e => logc('custom startup apps error:', e.message));
     }, startupAppsDelayMs);
     if (t.unref) t.unref();

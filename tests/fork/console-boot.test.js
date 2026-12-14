@@ -432,112 +432,176 @@ test('app da Store: activateStoreOnce roda SEM storeActivator (execFile simulado
   }
 });
 
-test('app da Store: janela aparece aos 27 s sem storeActivator, não reativa enquanto processo existe e traz para a frente', async () => {
-  const { EventEmitter } = require('node:events');
+// [FORK] Armoury Crate travado sem janela no boot (dono, 14/12/2026): vigia de 20/40/60 s, encerra só o
+// processo do app e ativa de novo, até 3 tentativas.
+function storeRig({ windowAt = () => false, procAt = () => false, activation = () => ({ ok: true, pid: 4242 }), gameRunning = false, killReturns = [5150] } = {}) {
   const dir = mkTempDir();
+  const st = { clock: 0, activations: 0, kills: [], fronted: [], logs: [], suppress: [] };
+  const m = createConsoleBootManager({
+    dataDir: dir,
+    platform: 'win32',
+    registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+    powerAdapter: { getActiveScheme: async () => null },
+    explorerAdapter: { isShellRunning: async () => false },
+    storeActivator: async () => { st.activations++; return activation(st); },
+    processLister: async () => (procAt(st) ? ['armourycratese.service', 'armourycratese'] : ['armourycratese.service']),
+    processKiller: async name => { st.kills.push({ name, at: st.clock }); st.killedAt = st.clock; return killReturns; },
+    storeWindowFinder: async () => (windowAt(st) ? 777 : 0),
+    windowFronter: async h => { st.fronted.push(h); return true; },
+    suppressFocusReclaim: ms => st.suppress.push(ms),
+    log: (...x) => st.logs.push(x.join(' '))
+  });
+  if (gameRunning) m.onGameStart('jogo-x');
+  const item = { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' };
+  const run = () => m.activateStoreApp(item, { now: () => st.clock, sleep: async ms => { st.clock += ms; await new Promise(r => setImmediate(r)); } });
+  return { st, run, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
+
+test('app da Store (a): processo sobe sem janela, é encerrado aos 20 s e a 2ª tentativa acha a janela', async () => {
+  const r = storeRig({
+    procAt: st => st.clock >= 2000,
+    windowAt: st => st.killedAt != null && st.clock >= st.killedAt + 3000
+  });
   try {
-    let fakeClock = 0;
-    const spawns = [];
-    const fronted = [];
-    const suppressCalls = [];
-    let releasedFocus = 0;
-    const logs = [];
-
-    const m = createConsoleBootManager({
-      dataDir: dir,
-      platform: 'win32',
-      registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
-      powerAdapter: { getActiveScheme: async () => null },
-      explorerAdapter: { isShellRunning: async () => false },
-      spawnFn: (file, args, opts) => {
-        const child = new EventEmitter();
-        child.stdout = new EventEmitter();
-        child.stderr = new EventEmitter();
-        child.unrefCalled = false;
-        child.unref = () => { child.unrefCalled = true; };
-        spawns.push({ file, args, opts, child });
-        return child;
-      },
-      // Processo sobe aos 3 s
-      processLister: async () => (fakeClock >= 3000 ? ['armourycrate.service', 'armourycratse', 'armourycrateSE'.toLowerCase()] : ['armourycrate.service']),
-      // Janela visível aparece aos 27 s
-      storeWindowFinder: async () => (fakeClock >= 27000 ? 987654 : 0),
-      windowFronter: async hwnd => { fronted.push(hwnd); return true; },
-      releaseWindowFocus: () => { releasedFocus++; },
-      suppressFocusReclaim: ms => { suppressCalls.push(ms); },
-      log: (...a) => logs.push(a.join(' '))
-    });
-
-    const item = { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' };
-    const ok = await m.activateStoreApp(item, {
-      pollIntervalMs: 1000,
-      maxWaitMs: 60000,
-      retryProcCheckMs: 20000,
-      focusHoldAfterMs: 5000,
-      now: () => fakeClock,
-      sleep: async ms => { fakeClock += ms; }
-    });
-
-    assert.equal(ok, true, 'retorna true quando a janela aparece aos 27 s');
-    assert.equal(spawns.length, 1, 'não chama segunda ativação enquanto o processo existe');
-    assert.notEqual(spawns[0].opts.detached, true, 'nunca usar detached: true (DETACHED_PROCESS quebra powershell.exe no Windows)');
-    assert.equal(spawns[0].opts.windowsHide, true, 'mantém windowsHide: true');
-    assert.equal(spawns[0].child.unrefCalled, true, 'child.unref() chamado');
-    assert.deepEqual(fronted, [987654], 'traz a janela encontrada para a frente');
-    assert.equal(releasedFocus, 1, 'libera alwaysOnTop/blur do Orbitals antes de trazer o app para a frente');
-    assert.ok(suppressCalls[0] >= 65000, 'bloqueia retomada de foco do padwatch durante a ativação');
-    assert.equal(suppressCalls[suppressCalls.length - 1], 5000, 'mantém trava por 5 s após trazer para a frente');
-    assert.ok(logs.some(l => l.includes('store app window visible after 27 s: Armoury Crate')), 'registra tempo até janela aparecer');
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+    assert.equal(await r.run(), true);
+    assert.equal(r.st.activations, 2);
+    assert.deepEqual(r.st.kills.map(k => k.name), ['ArmouryCrateSE'], 'encerra só o executável do app, não os serviços');
+    assert.equal(r.st.kills[0].at, 20000);
+    assert.ok(r.st.logs.some(l => l.includes('store app hung (process without window for 20 s), killed pid 5150, retry 2/3: Armoury Crate')));
+    assert.deepEqual(r.st.fronted, [777]);
+    assert.equal(r.st.suppress[r.st.suppress.length - 1], 5000, 'trava de foco só quando a janela aparece');
+  } finally { r.done(); }
 });
 
-test('app da Store: reativa uma única vez aos 20 s se processo não subir e falha aos 60 s com diagnóstico', async () => {
+test('app da Store (b): processo "already present" sem janela também é encerrado e reativado', async () => {
+  const r = storeRig({
+    procAt: st => st.killedAt == null || st.clock >= st.killedAt + 1000,
+    windowAt: st => st.killedAt != null && st.clock >= st.killedAt + 3000
+  });
+  try {
+    assert.equal(await r.run(), true);
+    assert.ok(r.st.logs.some(l => l.includes('store app process already present, waiting for visible window: Armoury Crate')));
+    assert.equal(r.st.activations, 1, 'não ativa por cima do processo existente; ativa depois de encerrar');
+    assert.equal(r.st.kills.length, 1);
+    assert.equal(r.st.kills[0].at, 20000);
+  } finally { r.done(); }
+});
+
+test('app da Store (c): ativação com 0x80040900 conta como travamento e vai direto para a nova tentativa', async () => {
+  const r = storeRig({
+    procAt: st => st.activations === 1,
+    activation: st => (st.activations === 1 ? { ok: false, error: 'ERR 0x80040900' } : { ok: true, pid: 9 }),
+    windowAt: st => st.activations >= 2 && st.clock >= st.killedAt + 2000
+  });
+  try {
+    assert.equal(await r.run(), true);
+    assert.equal(r.st.activations, 2);
+    assert.ok(r.st.kills[0].at < 20000, 'não espera os 20 s inteiros depois do erro');
+    assert.ok(r.st.logs.some(l => l.includes('store app hung (activation 0x80040900), killed pid 5150, retry 2/3')));
+  } finally { r.done(); }
+});
+
+test('app da Store (d): depois de 3 tentativas desiste e registra, sem laço infinito', async () => {
+  const r = storeRig({ procAt: () => true });
+  try {
+    assert.equal(await r.run(), false);
+    assert.equal(r.st.kills.length, 2, 'encerra entre as tentativas, não depois da última');
+    assert.equal(r.st.activations, 2, 'o processo já existia na 1ª; ativa na 2ª e na 3ª');
+    assert.equal(r.st.clock, 120000, '20 s + 40 s + 60 s');
+    assert.ok(r.st.logs.some(l => l.includes('retry 3/3')));
+    assert.ok(r.st.logs.some(l => l.includes('store app gave up after 3 attempts') && l.includes('proc=yes')));
+    assert.equal(r.st.fronted.length, 0);
+  } finally { r.done(); }
+});
+
+test('app da Store (e): janela aparece na 1ª tentativa e nenhum processo é encerrado', async () => {
+  const r = storeRig({ procAt: st => st.clock >= 2000, windowAt: st => st.clock >= 9000 });
+  try {
+    assert.equal(await r.run(), true);
+    assert.equal(r.st.kills.length, 0);
+    assert.equal(r.st.activations, 1);
+    assert.ok(r.st.logs.some(l => l.includes('store app window visible after 9 s: Armoury Crate')));
+  } finally { r.done(); }
+});
+
+test('fireStoreActivation: linha ERR 0x8027025A do guardião vira outcome com o código', async () => {
   const { EventEmitter } = require('node:events');
   const dir = mkTempDir();
   try {
-    let fakeClock = 0;
-    let spawnCount = 0;
-    const suppressCalls = [];
-    const logs = [];
-
+    let child;
     const m = createConsoleBootManager({
-      dataDir: dir,
-      platform: 'win32',
+      dataDir: dir, platform: 'win32', forcePsActivator: true,
       registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
       powerAdapter: { getActiveScheme: async () => null },
       explorerAdapter: { isShellRunning: async () => false },
-      spawnFn: () => {
-        spawnCount++;
-        const c = new EventEmitter();
-        c.stdout = new EventEmitter();
-        c.stderr = new EventEmitter();
-        c.unref = () => {};
-        return c;
-      },
+      spawnFn: () => { child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter(); child.unref = () => {}; return child; },
+      log: () => {}
+    });
+    const f = m.fireStoreActivation('B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', 'Armoury Crate');
+    child.stdout.emit('data', 'ERR 0x8027025A\r\n');
+    assert.deepEqual(await f.outcome, { err: '0x8027025A' });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('app da Store: outro app sem janela (bandeja, título diferente) só é reativado, nunca encerrado', async () => {
+  const dir = mkTempDir();
+  try {
+    const st = { clock: 0, kills: 0, acts: 0 };
+    const mgr = createConsoleBootManager({
+      dataDir: dir, platform: 'win32',
+      registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+      powerAdapter: { getActiveScheme: async () => null },
+      explorerAdapter: { isShellRunning: async () => false },
+      storeActivator: async () => { st.acts++; return { ok: true, pid: 1 }; },
+      processLister: async () => ['outroapp'],
+      processKiller: async () => { st.kills++; return [1]; },
+      storeWindowFinder: async () => 0,
+      log: () => {}
+    });
+    const ok = await mgr.activateStoreApp({ name: 'Outro', aumid: 'Pub.Outro_abc123!App', procName: 'OutroApp' }, { now: () => st.clock, sleep: async ms => { st.clock += ms; } });
+    assert.equal(ok, false);
+    assert.equal(st.kills, 0);
+    assert.equal(st.acts, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('app da Store: com jogo aberto, a janela fica aberta mas não vem para a frente', async () => {
+  const r = storeRig({ gameRunning: true, procAt: () => true, windowAt: st => st.clock >= 4000 });
+  try {
+    assert.equal(await r.run(), true);
+    assert.equal(r.st.fronted.length, 0);
+    assert.ok(r.st.logs.some(l => l.includes('left in background (game running)')));
+  } finally { r.done(); }
+});
+
+test('boot console: app da Store espera storeAppBootDelaySec; app Win32 abre na hora', { skip: process.platform !== 'win32' }, async () => {
+  const dir = mkTempDir();
+  const logs = [];
+  try {
+    fs.writeFileSync(path.join(dir, 'console-boot.json'), JSON.stringify({ storeAppBootDelaySec: 45, customStartupApps: [
+      { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE', enabled: true },
+      { name: 'App de teste', path: path.join(dir, 'nao-existe.exe'), enabled: true }
+    ] }));
+    const mgr = createConsoleBootManager({
+      dataDir: dir, platform: 'win32', argv: ['electron.exe', '.', '--console-shell-boot'], startupAppsDelayMs: 0,
+      log: (...a) => logs.push(a.join(' ')),
+      startupDetector: async () => [],
       processLister: async () => [],
       storeWindowFinder: async () => 0,
-      suppressFocusReclaim: ms => suppressCalls.push(ms),
-      log: (...a) => logs.push(a.join(' '))
+      storeActivator: async () => { throw new Error('não deveria ativar antes do atraso'); },
+      compilerAdapter: () => path.join(dir, 'bin', 'x.exe'),
+      registryAdapter: { getShellValue: () => '', setShellValue: () => {}, clearShellValue: () => {} },
+      explorerAdapter: { isShellRunning: async () => true },
+      powerAdapter: { getActiveScheme: async () => null, listSchemes: async () => [], setActiveScheme: async () => true }
     });
-
-    const item = { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' };
-    const ok = await m.activateStoreApp(item, {
-      pollIntervalMs: 1000,
-      maxWaitMs: 60000,
-      retryProcCheckMs: 20000,
-      now: () => fakeClock,
-      sleep: async ms => { fakeClock += ms; }
-    });
-
-    assert.equal(ok, false);
-    assert.equal(spawnCount, 2, 'dispara na entrada e tenta uma única vez aos 20 s');
-    assert.equal(suppressCalls[suppressCalls.length - 1], 0, 'libera trava de foco ao desistir aos 60 s');
-    assert.ok(logs.some(l => l.includes('store app window not visible after 60 s') && l.includes('explorer=no') && l.includes('proc=no')));
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+    assert.equal((await mgr.getState()).config.storeAppBootDelaySec, 45);
+    await mgr.startup();
+    const until = Date.now() + 15000;
+    while (Date.now() < until && !logs.some(l => /store app delayed/.test(l))) await new Promise(r => setTimeout(r, 100));
+    assert.ok(logs.some(l => l.includes('store app delayed 45 s after boot: Armoury Crate')));
+    assert.ok(logs.some(l => /App de teste/.test(l)), 'o app Win32 é tentado sem esperar');
+    assert.ok(!logs.some(l => /activation (failed|returned)/.test(l)));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('app da Store: saída vazia com código 0 registra powershell exited without output', async () => {

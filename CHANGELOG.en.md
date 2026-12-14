@@ -4,6 +4,11 @@ What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), sho
 
 ## [1.38.0-nightling.7] · 2026-12-14
 
+### Armoury Crate opens on console boot
+- **Armoury Crate stuck without a window:** launched right after sign-in, Armoury Crate started and hung without ever showing its window. Orbitals now waits for the window; if the process has no window (or Windows returns 0x80040900 or 0x8027025A), it closes only Armoury Crate, leaving its services alone, and tries again. Up to 3 attempts over about 2 minutes, each one logged.
+- **First attempt a bit later:** on console boot, Microsoft Store apps open 30 s after the Orbitals window (`storeAppBootDelaySec` in `console-boot.json`). Lossless Scaling and other regular apps still open right away.
+- **Does not steal your game:** if you already started a game meanwhile, Armoury Crate opens in the background instead of coming to the front.
+
 ### A faster, more predictable start
 - **Opened from the desktop, Orbitals starts in Desktop Mode**, in a window. "Open Orbitals in" now applies only to that start and defaults to Desktop. The Windows console boot still starts in Console Mode.
 - **Armoury Crate, Lossless Scaling and the other startup apps only open on the console boot.** Opened from the desktop, Orbitals no longer starts any of them.
