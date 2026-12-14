@@ -446,21 +446,14 @@ window.FORK_UPDATER = (() => {
     const meta = [];
     if (count) meta.push(`${count} ${count === 1 ? 'novidade' : 'novidades'}`);
     if (dateStr) meta.push(dateStr);
-    const title = entry.title && !/^orbitals game v/i.test(entry.title) ? entry.title : `Novidades da v${curVer}`;
     return `
-      <div class="fk-modal fk-upd-modal">
-        <div class="fk-upd-hero">
-          <div class="fk-upd-hero-main">
-            <div class="fk-upd-ver-row">
-              <span class="fk-upd-ver-new">${ICO_CHECK} v${esc(curVer)}</span>
-              ${meta.length ? `<span class="fk-upd-ver-meta-txt">${esc(meta.join(' · '))}</span>` : ''}
-            </div>
-            <h2 class="fk-upd-title">${esc(title)}</h2>
-          </div>
-          <div class="fk-upd-brand" aria-hidden="true">${brandMarkHtml()}</div>
+      <div class="fk-modal fk-upd-modal fk-upd-notes-modal">
+        <div class="fk-upd-notes-head">
+          <h2 class="fk-upd-notes-title">Orbitals Game v${esc(curVer)}</h2>
+          ${meta.length ? `<div class="fk-upd-notes-meta">${esc(meta.join(' · '))}</div>` : ''}
         </div>
         <div class="fk-modal-body fk-upd-body">
-          <div class="fk-upd-notes">${buildNotesHtml({ sections: secs }, title, curVer)}</div>
+          <div class="fk-upd-notes">${buildNotesHtml({ sections: secs }, '', curVer)}</div>
         </div>
         <div class="fk-upd-footer">
           <div class="fk-upd-foot-row">
@@ -469,7 +462,7 @@ window.FORK_UPDATER = (() => {
               ${expandHintHtml()}
             </div>
             <div class="fk-upd-foot-actions">
-              <button type="button" class="fk-upd-btn-install" data-upd="close">Entendi</button>
+              <button type="button" class="fk-upd-btn-ok" data-upd="close">${t('Entendi')}</button>
             </div>
           </div>
         </div>

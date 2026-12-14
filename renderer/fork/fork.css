@@ -3416,7 +3416,7 @@ body.reduce-motion .fk-modal-backdrop * {
   flex-direction: column;
   padding: 0 !important;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 6px;
   background: #0d131c;
   border: 1px solid rgba(122, 242, 214, 0.14);
 }
@@ -3449,7 +3449,7 @@ body.reduce-motion .fk-modal-backdrop * {
   display: inline-flex;
   align-items: center;
   padding: 3px 10px;
-  border-radius: 7px;
+  border-radius: 4px;
   font-size: 12.5px;
   font-weight: 500;
   color: rgba(226, 232, 240, 0.76);
@@ -3465,7 +3465,7 @@ body.reduce-motion .fk-modal-backdrop * {
   align-items: center;
   gap: 5px;
   padding: 3px 10px;
-  border-radius: 7px;
+  border-radius: 4px;
   font-size: 12.5px;
   font-weight: 600;
   color: #7af2d6;
@@ -3523,7 +3523,7 @@ body.reduce-motion .fk-modal-backdrop * {
 }
 .fk-upd-notice {
   padding: 13px 16px;
-  border-radius: 11px;
+  border-radius: 4px;
   background: rgba(30, 58, 95, 0.34);
   border: 1px solid rgba(96, 165, 250, 0.28);
 }
@@ -3583,40 +3583,59 @@ body.reduce-motion .fk-modal-backdrop * {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 12.5px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.07);
   color: #7af2d6;
 }
-/* Novidades em tópicos (release-notes.js): título 600, explicação numa linha que abre com A ou clique.
-   Ícone por tipo só no traço, sem fundo; estado aberto e foco por fundo. */
+/* Novidades em constelação (release-notes.js): cada tópico é um ponto ligado por linha fina vertical aos
+   demais, com um tom por tipo (Novo/Melhoria/Correção). Estado por fundo e cor de texto, sem barra lateral
+   nem sombra colorida; hierarquia por peso e tamanho, com teto de 600. */
+/* Tons da constelação (marca, renderer/fork/brand/mark.js): faces no escuro, laterais no claro. */
+:root {
+  --fk-rn-new: #35d4b0;
+  --fk-rn-improve: #8b7bef;
+  --fk-rn-fix: #f16d83;
+  --fk-rn-rail: rgba(255, 255, 255, 0.14);
+}
+:root[data-theme="light"] {
+  --fk-rn-new: #1c9479;
+  --fk-rn-improve: #5a49c0;
+  --fk-rn-fix: #bd4156;
+  --fk-rn-rail: rgba(20, 21, 26, 0.16);
+}
 .fk-rn-sec + .fk-rn-sec { margin-top: 4px; }
 .fk-rn-head,
 .fk-rn-host .fk-rn-head {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   padding: 0 12px;
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
-  color: rgba(226, 232, 240, 0.7);
+  letter-spacing: 0.02em;
+  color: rgba(226, 232, 240, 0.6);
 }
-.fk-rn-host .fk-rn-list { padding: 0; gap: 2px; }
+.fk-rn-host .fk-rn-list { padding: 0; gap: 0; }
 .fk-rn-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  gap: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
+.fk-rn-item.tone-new { --fk-rn-tone: var(--fk-rn-new); }
+.fk-rn-item.tone-improve { --fk-rn-tone: var(--fk-rn-improve); }
+.fk-rn-item.tone-fix { --fk-rn-tone: var(--fk-rn-fix); }
 .fk-rn-row {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
   width: 100%;
   box-sizing: border-box;
-  padding: 9px 12px;
+  padding: 8px 12px 8px 34px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -3626,29 +3645,60 @@ body.reduce-motion .fk-modal-backdrop * {
 .fk-rn-btn:hover { background: rgba(255, 255, 255, 0.045); }
 .fk-rn-btn.is-open { background: rgba(255, 255, 255, 0.06); }
 .fk-rn-btn:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.85); outline-offset: 2px; }
-.fk-rn-ico {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-  color: rgba(226, 232, 240, 0.62);
+/* Trilho da constelação: linha fina que liga os pontos, com o ponto centrado na altura do tópico. */
+.fk-rn-rail {
+  position: absolute;
+  left: 11px;
+  top: 0;
+  bottom: 0;
+  width: 11px;
 }
-.fk-rn-ico svg { width: 100%; height: 100%; display: block; }
+.fk-rn-rail::before,
+.fk-rn-rail::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  background: var(--fk-rn-rail);
+}
+.fk-rn-rail::before { top: 0; bottom: 50%; }
+.fk-rn-rail::after { top: 50%; bottom: 0; }
+.fk-rn-item:first-child .fk-rn-rail::before { display: none; }
+.fk-rn-item:last-child .fk-rn-rail::after { display: none; }
+.fk-rn-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--fk-rn-tone);
+}
 .fk-rn-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.fk-rn-title { font-size: 14px; font-weight: 600; line-height: 1.35; color: #f8fafc; }
+.fk-rn-kind {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  color: var(--fk-rn-tone);
+  margin-bottom: 1px;
+}
+.fk-rn-title { font-size: 13px; font-weight: 500; line-height: 1.3; color: #f8fafc; }
 .fk-rn-desc {
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 400;
-  line-height: 1.45;
-  color: rgba(226, 232, 240, 0.74);
+  line-height: 1.4;
+  color: rgba(226, 232, 240, 0.68);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.fk-rn-btn.no-title .fk-rn-desc { color: rgba(226, 232, 240, 0.88); }
+.fk-rn-btn.no-title .fk-rn-desc { color: rgba(226, 232, 240, 0.8); }
 .fk-rn-btn.is-open .fk-rn-desc { white-space: normal; overflow: visible; }
-/* Como funciona: print do app embaixo do texto, só com o tópico aberto. Alinha com o texto (ícone 18 + gap 12 + padding 12). */
-.fk-rn-fig { display: none; margin: 6px 12px 10px 42px; }
+/* Como funciona: print do app embaixo do texto, só com o tópico aberto. Alinha com o texto (trilho + afastamento). */
+.fk-rn-fig { display: none; margin: 4px 12px 8px 34px; }
 .fk-rn-btn.is-open + .fk-rn-fig { display: block; }
 .fk-rn-img {
   display: block;
@@ -3656,20 +3706,17 @@ body.reduce-motion .fk-modal-backdrop * {
   max-width: 100%;
   height: auto;
   max-height: 52vh;
-  border-radius: 8px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
-.fk-rn-cap { margin-top: 6px; font-size: 12.5px; font-weight: 400; line-height: 1.4; color: rgba(226, 232, 240, 0.66); }
-body.fkc-console-theme .fk-rn-fig { margin: max(6px, calc(8 * var(--u))) max(12px, calc(18 * var(--u))) max(10px, calc(14 * var(--u))) calc(max(12px, calc(18 * var(--u))) + max(20px, calc(28 * var(--u))) + max(12px, calc(16 * var(--u)))); }
-body.fkc-console-theme .fk-rn-img { border-radius: max(8px, calc(11 * var(--u))); }
-body.fkc-console-theme .fk-rn-cap { font-size: var(--fs-label); color: var(--fkc-ink-2, rgba(243, 239, 232, 0.7)); }
+.fk-rn-cap { margin-top: 6px; font-size: 12px; font-weight: 400; line-height: 1.4; color: rgba(226, 232, 240, 0.6); }
 .fk-rn-em { font-weight: 600; color: rgba(248, 250, 252, 0.94); }
 .fk-rn-code {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.92em;
   padding: 0 5px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.07);
 }
 .fk-rn-sr {
@@ -3680,24 +3727,53 @@ body.fkc-console-theme .fk-rn-cap { font-size: var(--fs-label); color: var(--fkc
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-.fk-rn-hint { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; color: rgba(226, 232, 240, 0.74); }
-/* Modo Console: medidas de docs/CONSOLE-ESCALA-TIPOGRAFIA.md (1280x800: item 17, corpo 16, rótulo 15) */
-body.fkc-console-theme .fk-upd-notes {
+.fk-rn-hint { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; color: rgba(226, 232, 240, 0.7); }
+/* Cabeçalho do card pós-atualização: título 16/500 e meta discreta, como no protótipo. */
+.fk-upd-notes-head {
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex: none;
+}
+.fk-upd-notes-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #f5f7fa;
+}
+.fk-upd-notes-meta {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: rgba(203, 213, 225, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+/* Modo Console: fonte maior para a TV (medidas de docs/CONSOLE-ESCALA-TIPOGRAFIA.md). */
+body.fkc-console-theme .fk-upd-modal {
   --u: min(calc(100vw / 1920), calc(100vh / 1080));
   --fs-item: max(17px, calc(24 * var(--u)));
   --fs-body: max(16px, calc(22 * var(--u)));
   --fs-label: max(15px, calc(19 * var(--u)));
-  gap: max(14px, calc(20 * var(--u)));
 }
+body.fkc-console-theme .fk-upd-notes { gap: max(14px, calc(20 * var(--u))); }
+body.fkc-console-theme .fk-upd-notes-head { padding: max(16px, calc(22 * var(--u))) max(18px, calc(24 * var(--u))) max(14px, calc(18 * var(--u))); }
+body.fkc-console-theme .fk-upd-notes-title { font-size: max(20px, calc(28 * var(--u))); }
+body.fkc-console-theme .fk-upd-notes-meta { font-size: var(--fs-label); }
 body.fkc-console-theme .fk-rn-head { font-size: var(--fs-label); color: var(--fkc-ink-2, rgba(243, 239, 232, 0.7)); }
-body.fkc-console-theme .fk-rn-row { gap: max(12px, calc(16 * var(--u))); padding: max(10px, calc(14 * var(--u))) max(12px, calc(18 * var(--u))); border-radius: max(11px, calc(15 * var(--u))); }
-body.fkc-console-theme .fk-rn-ico { width: max(20px, calc(28 * var(--u))); height: max(20px, calc(28 * var(--u))); margin-top: 0; color: var(--fkc-ink-2, rgba(243, 239, 232, 0.7)); }
+body.fkc-console-theme .fk-rn-row { gap: max(12px, calc(16 * var(--u))); padding: max(10px, calc(13 * var(--u))) max(12px, calc(18 * var(--u))) max(10px, calc(13 * var(--u))) max(34px, calc(46 * var(--u))); border-radius: 4px; }
+body.fkc-console-theme .fk-rn-rail { left: max(11px, calc(15 * var(--u))); }
+body.fkc-console-theme .fk-rn-dot { width: max(7px, calc(9 * var(--u))); height: max(7px, calc(9 * var(--u))); }
+body.fkc-console-theme .fk-rn-kind { font-size: var(--fs-label); }
 body.fkc-console-theme .fk-rn-title { font-size: var(--fs-item); line-height: 1.3; color: var(--fkc-ink, #f3efe8); }
 body.fkc-console-theme .fk-rn-desc { font-size: var(--fs-body); line-height: 1.45; color: var(--fkc-ink-2, rgba(243, 239, 232, 0.74)); }
+body.fkc-console-theme .fk-rn-fig { margin: max(4px, calc(6 * var(--u))) max(12px, calc(18 * var(--u))) max(8px, calc(10 * var(--u))) max(34px, calc(46 * var(--u))); }
+body.fkc-console-theme .fk-rn-img { border-radius: 4px; }
+body.fkc-console-theme .fk-rn-cap { font-size: var(--fs-label); color: var(--fkc-ink-2, rgba(243, 239, 232, 0.7)); }
 body.fkc-console-theme .fk-rn-btn.fk-pad-focus { background: #f3efe8; outline: 2px solid #fff; outline-offset: 3px; }
 body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-title,
 body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-desc,
-body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-ico,
+body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-kind,
 body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-em { color: #14151a; }
 body.fkc-console-theme .fk-rn-hint { font-size: max(15px, calc(19 * min(100vw / 1920, 100vh / 1080))); font-weight: 500; color: var(--fkc-ink-2, rgba(243, 239, 232, 0.74)); }
 /* Barra de atualização fixa no rodapé */
@@ -3784,7 +3860,7 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  border-radius: 12px;
+  border-radius: 4px;
   font-size: 14px;
   line-height: 1.2;
   transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
@@ -3824,6 +3900,28 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   opacity: 0.6;
   cursor: default;
 }
+/* "Entendi" do card pós-atualização: retângulo simples, raio pequeno, estado por fundo e cor. */
+.fk-upd-btn-ok {
+  appearance: none;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 20px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 4px;
+  background: #f3efe8;
+  color: #14151a;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.fk-upd-btn-ok:hover {
+  background: #ffffff;
+}
 .fk-upd-btn-ico {
   width: 17px;
   height: 17px;
@@ -3832,9 +3930,11 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
 .fk-upd-btn-later.fk-pad-focus,
 .fk-upd-btn-cancel.fk-pad-focus,
 .fk-upd-btn-install.fk-pad-focus,
+.fk-upd-btn-ok.fk-pad-focus,
 .fk-upd-btn-later:focus-visible,
 .fk-upd-btn-cancel:focus-visible,
-.fk-upd-btn-install:focus-visible {
+.fk-upd-btn-install:focus-visible,
+.fk-upd-btn-ok:focus-visible {
   outline: 2px solid #ffffff !important;
   outline-offset: 3px !important;
   box-shadow: none !important;

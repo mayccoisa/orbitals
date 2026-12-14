@@ -1,23 +1,15 @@
 'use strict';
-// [FORK] Novidades em tópicos: cada item do CHANGELOG ("**Título:** explicação") vira título e explicação de
-// uma linha que abre com A, Enter ou clique, com o print do como-funciona/<versão>.json. Bilíngue: ver FIG_BASE.
+// [FORK] Novidades em constelação: cada item do CHANGELOG ("**Título:** explicação") vira um ponto ligado por
+// linha fina vertical aos demais, com um tom por tipo (Novo turquesa, Melhoria lavanda, Correção coral) e a
+// explicação que abre com A, Enter ou clique, com o print do como-funciona/<versão>.json. Bilíngue: ver FIG_BASE.
 
 (function (root) {
   const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const escDefault = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ESC_MAP[c]);
 
-  const KIND_LABEL = { new: 'Novo', improve: 'Melhoria', fix: 'Correção' };
-  // Rótulo do leitor de tela no idioma da pessoa; as chaves literais ficam aqui para a régua do idioma.
+  // Rótulo do tipo no idioma da pessoa; as chaves literais em t() ficam aqui para a régua do idioma.
   const t = k => (root && root.FORK_I18N ? root.FORK_I18N.t(k) : k);
   const kindLabel = kind => (kind === 'new' ? t('Novo') : kind === 'fix' ? t('Correção') : t('Melhoria'));
-  const ICONS = {
-    // estrela de quatro pontas: novo
-    new: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/>',
-    // seta para cima: melhoria
-    improve: '<path d="M12 19V6"/><path d="M6.5 11.5L12 6l5.5 5.5"/>',
-    // chave inglesa: correção
-    fix: '<path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L4.5 16.5a1.8 1.8 0 0 0 2.5 2.5l5-5a4 4 0 0 0 5.2-5.2l-2.4 2.4-2.1-.4-.4-2.1z"/>'
-  };
 
   const RX_FIX = /\b(corrig\w*|consert\w*|bug|falha\w*|erro\b|volta(m)? a\b|deixa(m)? de (travar|falhar|sumir)|n[aã]o (trava|quebra|some|falha)\w* mais|nunca mais|fim d[aoe]s?\b|sem (borda|travar))/i;
   const RX_NEW = /\b(nov[oa]s?\b|novidade|ganh(a|am|ou)\b|adicionad\w*|chega(m)?\b|estreia|passa(m)? a ter|agora (d[aá]|mostra|tem|funciona|aparece|traz))/i;
@@ -142,15 +134,16 @@
 
   function itemHtml(raw, heading, esc, figures) {
     const it = parseNoteItem(raw, heading);
-    const ico = `<span class="fk-rn-ico" data-kind="${it.kind}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[it.kind]}</svg></span>`;
+    const rail = '<span class="fk-rn-rail" aria-hidden="true"><i class="fk-rn-dot"></i></span>';
+    const kind = `<span class="fk-rn-kind" aria-hidden="true">${kindLabel(it.kind)}</span>`;
     const sr = `<span class="fk-rn-sr">${kindLabel(it.kind)}: </span>`;
     const titleHtml = it.title ? `<span class="fk-rn-title">${inlineHtml(it.title, esc)}</span>` : '';
     if (!it.body) {
-      return `<li class="fk-rn-item"><div class="fk-rn-row">${ico}<span class="fk-rn-txt">${sr}${titleHtml}</span></div></li>`;
+      return `<li class="fk-rn-item tone-${it.kind}"><div class="fk-rn-row">${rail}<span class="fk-rn-txt">${sr}${kind}${titleHtml}</span></div></li>`;
     }
     const key = it.title ? ` data-rn-key="${esc(normTitle(it.title))}"` : '';
     const fig = figureHtml(figureForTitle(figures, it.title), it.title, esc);
-    return `<li class="fk-rn-item${fig ? ' has-fig' : ''}"${key}><button type="button" class="fk-rn-row fk-rn-btn${it.title ? '' : ' no-title'}" data-rn-toggle aria-expanded="false">${ico}<span class="fk-rn-txt">${sr}${titleHtml}<span class="fk-rn-desc">${inlineHtml(it.body, esc)}</span></span></button>${fig}</li>`;
+    return `<li class="fk-rn-item tone-${it.kind}${fig ? ' has-fig' : ''}"${key}><button type="button" class="fk-rn-row fk-rn-btn${it.title ? '' : ' no-title'}" data-rn-toggle aria-expanded="false">${rail}<span class="fk-rn-txt">${sr}${kind}${titleHtml}<span class="fk-rn-desc">${inlineHtml(it.body, esc)}</span></span></button>${fig}</li>`;
   }
 
   // sections: [{ heading, items }]; hideHeading: o da versão; version liga os prints; figures: mapa pronto (testes).
@@ -189,7 +182,7 @@
   }
   wire();
 
-  const api = { parseNoteItem, inferKind, buildSectionsHtml, resolveFigures, figureForTitle, loadFigures, wire, KIND_LABEL };
+  const api = { parseNoteItem, inferKind, buildSectionsHtml, resolveFigures, figureForTitle, loadFigures, wire };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.FORK_RELEASE_NOTES = api;
 })(typeof window !== 'undefined' ? window : null);

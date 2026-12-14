@@ -507,6 +507,10 @@ body.fkc-console-theme .fk-upd-modal {
   color: var(--fkc-ink);
   box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
 }
+/* Card de novidades: raio máximo 6px como no Desktop (o modal de update em si fica em 20px). */
+body.fkc-console-theme .fk-upd-modal.fk-upd-notes-modal {
+  border-radius: 6px;
+}
 body.fkc-console-theme .fk-upd-modal .fk-modal-head {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
