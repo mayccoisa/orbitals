@@ -5125,10 +5125,12 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   object-fit: contain;
   display: block;
 }
-/* [FORK] Card composto para jogos sem capa vertical: ícone do .exe centralizado sobre fundo da cor dominante */
+/* [FORK] Card composto para jogos sem capa vertical: ícone do .exe centralizado sobre fundo da cor dominante.
+   Absoluto como a capa e o .fk-game-cover-fallback: as caixas de capa (.rc-card-art, .fk-game-cover) têm a altura
+   no padding-top, e um filho no fluxo somava a própria altura à proporção (cartão maior, nome mais baixo). */
 .fk-cover-icon-card {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
