@@ -7,6 +7,7 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 ### Correções da Nightling
 - **Abertura no Modo Desktop pelo atalho do Windows:** removida a trava que forçava o Modo Console em toda abertura; agora o atalho da área de trabalho abre em Modo Desktop por padrão (respeitando *Configurações › Modo ao abrir*), enquanto o boot console (`--console-shell-boot`) continua abrindo direto no Modo Console em tela cheia.
 - **Vitrine da Biblioteca suave e sem corte no topo (Console e Desktop):** substituída a animação de largura dos cards (que fazia toda a fileira pular ao navegar para esquerda/direita) por largura fixa + escala suave na GPU (`transform`) e rolagem horizontal limpa sem cortar o topo.
+- **Armoury Crate SE e apps da Store no ROG Ally:** checagem de "já aberto" agora exige o executável exato com janela visível (incluindo `ApplicationFrameHost`, evitando falso positivo com `UserSessionHelper`/`Service` ou processo suspenso); ativação passa a usar `AO_NOERRORUI | AO_NOSPLASHSCREEN` (`0x6`) e registra `explorer`, `killed`, `code` e `stderr` no log.
 
 ## [1.38.0-nightling.1] - 2026-12-13
 

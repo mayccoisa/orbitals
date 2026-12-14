@@ -412,3 +412,11 @@ test('app da Store: ativa, confere o processo e tenta de novo se não estiver ro
   const ok2 = await m.activateStoreApp({ ...item, procName: 'explorer' }, { checkDelayMs: 10, retryDelayMs: 10 });
   assert.equal(ok2, true, 'processo rodando depois da ativação: sucesso');
 });
+
+test('app da Store: usa AO_NOERRORUI|AO_NOSPLASHSCREEN (6), exige janela visível e loga killed/code/stderr', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'main/fork/console-boot.js'), 'utf8');
+  assert.match(src, /ActivateApplication\(id, null, 6, out pid\)/, 'ativa com AO_NOERRORUI | AO_NOSPLASHSCREEN (0x6)');
+  assert.match(src, /ApplicationFrameHost/, 'verifica janela visível UWP via ApplicationFrameHost');
+  assert.match(src, /killed=\$\{r\.killed \? 'yes' : 'no'\}/, 'registra killed no log de erro');
+  assert.match(src, /explorer=\$\{explorerRunning \? 'yes' : 'no'\}/, 'registra se Explorer estava rodando');
+});

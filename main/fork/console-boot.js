@@ -526,7 +526,7 @@ const STORE_ACTIVATE_PS = [
   'public interface IAppActMgr { int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, int opts, out uint pid);',
   ' int ActivateForFile(IntPtr a, IntPtr b, IntPtr c, out uint pid); int ActivateForProtocol(IntPtr a, IntPtr b, out uint pid); }',
   '[ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] public class AppActMgr {}',
-  'public static class OrbStoreAct { public static uint Go(string id) { uint pid; var m = (IAppActMgr)new AppActMgr(); int hr = m.ActivateApplication(id, null, 0, out pid); if (hr != 0) Marshal.ThrowExceptionForHR(hr); return pid; } }',
+  'public static class OrbStoreAct { public static uint Go(string id) { uint pid; var m = (IAppActMgr)new AppActMgr(); int hr = m.ActivateApplication(id, null, 6, out pid); if (hr != 0) Marshal.ThrowExceptionForHR(hr); return pid; } }',
   "'@",
   'try { Add-Type -TypeDefinition $src -Language CSharp; $p=[OrbStoreAct]::Go($env:ORB_AUMID); Write-Output "PID $p" }',
   "catch { $e=$_.Exception; while ($e.InnerException) { $e=$e.InnerException }; Write-Output ('ERR 0x{0:X8} {1}' -f $e.HResult, $e.Message) }"
@@ -537,6 +537,8 @@ function execAsync(file, args, opts = {}) {
     execFile(file, args, { windowsHide: true, timeout: opts.timeout || 8000, env: opts.env || process.env }, (err, stdout, stderr) => {
       resolve({
         ok: !err,
+        killed: !!(err && err.killed),
+        signal: (err && err.signal) || '',
         code: err && typeof err.code === 'number' ? err.code : (err ? 1 : 0),
         stdout: String(stdout || '').trim(),
         stderr: String(stderr || '').trim(),
@@ -907,14 +909,55 @@ function createConsoleBootManager(options = {}) {
     return set;
   }
 
+  // Compara exatamente o nome do executável (sem sufixo .exe, sem casar prefixos como *.UserSessionHelper ou *.Service).
+  function hasExactProc(runningSet, procName) {
+    if (!runningSet || !procName) return false;
+    const target = String(procName).trim().replace(/\.exe$/i, '').toLowerCase();
+    return !!target && runningSet.has(target);
+  }
+
+  // Para apps UWP/Store (ex.: Armoury Crate SE), a janela visível mora em ApplicationFrameHost.exe;
+  // um processo suspenso em segundo plano tem MainWindowHandle = 0 e não conta como "já aberto".
+  async function isStoreAppWindowVisible(item) {
+    if (options.storeWindowChecker) return !!await options.storeWindowChecker(item);
+    if (platform !== 'win32') return false;
+    const titleNeedle = String((item && item.name) || '').trim();
+    const procBase = String((item && item.procName) || '').trim().replace(/\.exe$/i, '');
+    if (!titleNeedle && !procBase) return false;
+    const ps = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const script = [
+      "$t = ($env:ORB_WIN_TITLE).Trim().ToLower()",
+      "$p = ($env:ORB_PROC_NAME).Trim().ToLower()",
+      "$hit = $false",
+      "if ($p) { if (Get-Process -Name $p -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }) { $hit = $true } }",
+      "if (-not $hit -and $t) { if (Get-Process -Name ApplicationFrameHost -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and $_.MainWindowTitle.ToLower().Contains($t) }) { $hit = $true } }",
+      "Write-Output $(if ($hit) { 'VISIBLE' } else { 'HIDDEN' })"
+    ].join('; ');
+    const r = await execAsync(ps, ['-NoProfile', '-NonInteractive', '-Command', script], {
+      timeout: 5000,
+      env: { ...process.env, ORB_WIN_TITLE: titleNeedle, ORB_PROC_NAME: procBase }
+    });
+    return r.ok && /\bVISIBLE\b/.test(r.stdout);
+  }
+
   async function activateStoreOnce(item) {
     if (options.storeActivator) return options.storeActivator(item.aumid);
+    const explorerRunning = await explorerAdapter.isShellRunning().catch(() => false);
     const ps = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     const r = await execAsync(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', STORE_ACTIVATE_PS],
-      { timeout: 20000, env: { ...process.env, ORB_AUMID: item.aumid } });
+      { timeout: 15000, env: { ...process.env, ORB_AUMID: item.aumid } });
     const out = (r.stdout.split(/\r?\n/).find(l => /^(PID|ERR) /.test(l)) || '').trim();
     if (/^PID \d+/.test(out)) return { ok: true, pid: Number(out.slice(4)) };
-    return { ok: false, error: out || r.error || r.stderr || 'sem resposta do PowerShell' };
+    const diag = [
+      out || '',
+      `explorer=${explorerRunning ? 'yes' : 'no'}`,
+      `killed=${r.killed ? 'yes' : 'no'}`,
+      `code=${r.code}`,
+      r.signal ? `signal=${r.signal}` : '',
+      r.stderr ? `stderr=${r.stderr.slice(0, 240)}` : '',
+      !out && r.stdout ? `stdout=${r.stdout.slice(0, 240)}` : ''
+    ].filter(Boolean).join(' | ');
+    return { ok: false, killed: !!r.killed, explorerRunning, error: diag || r.error || 'sem resposta do PowerShell' };
   }
 
   // Abre o app da Store e confere depois de alguns segundos que o processo dele existe; se não, tenta mais uma vez
@@ -930,7 +973,7 @@ function createConsoleBootManager(options = {}) {
         if (!item.procName) return true;
         await sleep(checkDelayMs);
         const running = await getRunningProcessNames().catch(() => new Set());
-        if (running.has(item.procName.toLowerCase())) { logc('store app confirmed running:', item.name); return true; }
+        if (hasExactProc(running, item.procName)) { logc('store app confirmed running:', item.name); return true; }
         logc('store app not running after activation (attempt', attempt + '):', item.name);
       }
       if (attempt === 1) await sleep(retryDelayMs);
@@ -947,7 +990,11 @@ function createConsoleBootManager(options = {}) {
 
     for (const item of enabledApps) {
       if (item.aumid) {
-        if (item.procName && running.has(item.procName.toLowerCase())) { logc('custom startup app already running, skipped:', item.name); continue; }
+        if (hasExactProc(running, item.procName)) {
+          const visible = await isStoreAppWindowVisible(item).catch(() => false);
+          if (visible) { logc('custom startup app already running, skipped:', item.name); continue; }
+          logc('store app process present without visible window, activating:', item.name);
+        }
         // não segura os outros apps da lista enquanto confere/tenta de novo (até ~40 s)
         activateStoreApp(item).catch(e => logc('store app activation error:', item.name, e.message));
         started++;
@@ -956,7 +1003,7 @@ function createConsoleBootManager(options = {}) {
       try {
         if (!fs.existsSync(item.path)) { logc('custom startup app not found:', item.name, item.path); continue; }
         const procBase = path.basename(item.path, path.extname(item.path)).toLowerCase();
-        if (running.has(procBase)) { logc('custom startup app already running, skipped:', item.name); continue; }
+        if (hasExactProc(running, procBase)) { logc('custom startup app already running, skipped:', item.name); continue; }
         const cwd = path.dirname(item.path);
         const args = item.args ? (item.args.match(/(?:[^\s"]+|"[^"]*")+/g) || []).map(s => s.replace(/^"(.*)"$/, '$1')) : [];
         // Node escapes inner quotes as \" which cmd.exe does not understand, so a path with spaces
