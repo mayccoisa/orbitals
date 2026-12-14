@@ -480,7 +480,8 @@ test('app da Store: janela aparece aos 27 s sem storeActivator, não reativa enq
 
     assert.equal(ok, true, 'retorna true quando a janela aparece aos 27 s');
     assert.equal(spawns.length, 1, 'não chama segunda ativação enquanto o processo existe');
-    assert.equal(spawns[0].opts.detached, true, 'spawn detached');
+    assert.notEqual(spawns[0].opts.detached, true, 'nunca usar detached: true (DETACHED_PROCESS quebra powershell.exe no Windows)');
+    assert.equal(spawns[0].opts.windowsHide, true, 'mantém windowsHide: true');
     assert.equal(spawns[0].child.unrefCalled, true, 'child.unref() chamado');
     assert.deepEqual(fronted, [987654], 'traz a janela encontrada para a frente');
     assert.equal(releasedFocus, 1, 'libera alwaysOnTop/blur do Orbitals antes de trazer o app para a frente');
@@ -539,12 +540,76 @@ test('app da Store: reativa uma única vez aos 20 s se processo não subir e fal
   }
 });
 
-test('MeuHubShellHost.exe responde --find-window 0 para título inexistente', { skip: process.platform !== 'win32' }, () => {
+test('app da Store: saída vazia com código 0 registra powershell exited without output', async () => {
+  const { EventEmitter } = require('node:events');
+  const dir = mkTempDir();
+  try {
+    const logs = [];
+    let spawnedChild = null;
+    let spawnedOpts = null;
+    const m = createConsoleBootManager({
+      dataDir: dir,
+      platform: 'win32',
+      registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+      powerAdapter: { getActiveScheme: async () => null },
+      explorerAdapter: { isShellRunning: async () => false },
+      spawnFn: (_file, _args, opts) => {
+        spawnedOpts = opts;
+        const c = new EventEmitter();
+        c.stdout = new EventEmitter();
+        c.stderr = new EventEmitter();
+        c.unref = () => {};
+        spawnedChild = c;
+        return c;
+      },
+      log: (...a) => logs.push(a.join(' '))
+    });
+
+    m.fireStoreActivation('B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', 'Armoury Crate');
+    assert.notEqual(spawnedOpts.detached, true, 'fireStoreActivation nunca passa detached: true');
+    spawnedChild.emit('exit', 0, null);
+    await new Promise(r => setTimeout(r, 20));
+    assert.ok(
+      logs.some(l => l.includes('store app activation failed: Armoury Crate | powershell exited without output | code=0 | explorer=no')),
+      `esperava log de saída vazia, obteve: ${logs.join(' ; ')}`
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('MeuHubShellHost.exe responde --find-window 0 e --activate-app sem detached: true', { skip: process.platform !== 'win32' }, () => {
+  const { EventEmitter } = require('node:events');
   const dir = mkTempDir();
   try {
     const exe = compileShellHostExe(path.join(dir, 'bin'));
     const out = execFileSync(exe, ['--find-window', '__JanelaQueNaoExisteOrbitals999__'], { encoding: 'utf8' }).trim();
     assert.equal(out, '0');
+    // --activate-app com AUMID vazio imprime ERR 0x80070057 e retorna exit code 1 (valida compilação COM)
+    let errOut = '';
+    try { execFileSync(exe, ['--activate-app', ''], { encoding: 'utf8' }); } catch (e) { errOut = String(e.stdout || '').trim(); }
+    assert.match(errOut, /^ERR 0x80070057/i);
+    // Com guardião compilado presente em bin/, fireStoreActivation usa --activate-app direto sem detached
+    let gotCall = null;
+    const m = createConsoleBootManager({
+      dataDir: dir,
+      platform: 'win32',
+      registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+      powerAdapter: { getActiveScheme: async () => null },
+      explorerAdapter: { isShellRunning: async () => true },
+      spawnFn: (file, args, opts) => {
+        gotCall = { file, args, opts };
+        const c = new EventEmitter();
+        c.stdout = new EventEmitter();
+        c.stderr = new EventEmitter();
+        c.unref = () => {};
+        return c;
+      }
+    });
+    m.fireStoreActivation('B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', 'Armoury Crate');
+    assert.equal(gotCall.file, exe);
+    assert.deepEqual(gotCall.args, ['--activate-app', 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App']);
+    assert.notEqual(gotCall.opts.detached, true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

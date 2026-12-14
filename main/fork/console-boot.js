@@ -118,6 +118,37 @@ internal static class MeuHubShellHost {
   [DllImport("user32.dll")]
   private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
+  [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  private interface IAppActMgr {
+    int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, int opts, out uint pid);
+    int ActivateForFile(IntPtr a, IntPtr b, IntPtr c, out uint pid);
+    int ActivateForProtocol(IntPtr a, IntPtr b, out uint pid);
+  }
+
+  [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]
+  private class AppActMgr { }
+
+  private static int ActivateStoreApp(string aumid) {
+    if (string.IsNullOrEmpty(aumid)) {
+      try { Console.WriteLine("ERR 0x80070057 empty AUMID"); } catch { }
+      return 1;
+    }
+    try {
+      uint pid = 0;
+      IAppActMgr m = (IAppActMgr)new AppActMgr();
+      int hr = m.ActivateApplication(aumid, null, 2, out pid);
+      if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+      try { Console.WriteLine("PID " + pid); } catch { }
+      return 0;
+    } catch (Exception e) {
+      Exception ex = e;
+      while (ex.InnerException != null) ex = ex.InnerException;
+      int hr = Marshal.GetHRForException(ex);
+      try { Console.WriteLine("ERR 0x" + hr.ToString("X8") + " " + (ex.Message ?? "")); } catch { }
+      return 1;
+    }
+  }
+
   private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
   private const string PENDING_RESTART_FLAG = "pending-restart.flag";
   private const string USER_QUIT_FLAG = "user-quit.flag";
@@ -355,6 +386,10 @@ internal static class MeuHubShellHost {
       bool ok = BringWindowFront(h);
       try { Console.WriteLine(ok ? "1" : "0"); } catch { }
       return ok ? 0 : 1;
+    }
+    if (cmd == "--activate-app") {
+      string aumid = (args.Length > 1 && args[1] != null) ? args[1] : "";
+      return ActivateStoreApp(aumid);
     }
 
     string baseDir = AppDomain.CurrentDomain.BaseDirectory;
@@ -1141,6 +1176,8 @@ function createConsoleBootManager(options = {}) {
 
   // Dispara IApplicationActivationManager.ActivateApplication (opção 0x2 = AO_NOERRORUI) sem bloquear nem matar
   // por timeout: sem Explorer, o processo sobe em 2-4 s mas a chamada só retorna quando a janela fica pronta (~27 s).
+  // NUNCA usar detached: true aqui: no Windows (DETACHED_PROCESS), powershell.exe sai em ~350 ms com código 0 sem rodar.
+  // Prefere MeuHubShellHost.exe --activate-app (nativo, sem overhead de PowerShell) e cai para PowerShell se não existir.
   function fireStoreActivation(aumid, label = '') {
     const tag = label || aumid;
     if (options.storeActivator) {
@@ -1153,28 +1190,34 @@ function createConsoleBootManager(options = {}) {
         .catch(e => logc('store app activation failed:', tag, e.message));
       return { fired: true };
     }
-    const ps = findPsExe();
+    const hostPaths = shellHostPaths(binDir);
+    const useGuardian = !options.forcePsActivator && platform === 'win32' && shellHostIsCurrent(hostPaths);
+    const cmdFile = useGuardian ? hostPaths.exePath : findPsExe();
+    const cmdArgs = useGuardian
+      ? ['--activate-app', aumid]
+      : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', STORE_ACTIVATE_PS];
     const child = spawnFn(
-      ps,
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', STORE_ACTIVATE_PS],
-      { detached: true, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, ORB_AUMID: aumid } }
+      cmdFile,
+      cmdArgs,
+      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, ORB_AUMID: aumid } }
     );
     let outBuf = '';
     let errBuf = '';
     let loggedErr = false;
+    let gotOutput = false;
     const logDiag = (reason, extra = {}) => {
       if (loggedErr) return;
       loggedErr = true;
       isExplorerShellRunning().catch(() => false).then(exp => {
         const diag = [
           reason || '',
-          `explorer=${exp ? 'yes' : 'no'}`,
-          `killed=${extra.killed ? 'yes' : 'no'}`,
           `code=${extra.code != null ? extra.code : ''}`,
+          `explorer=${exp ? 'yes' : 'no'}`,
+          extra.killed ? 'killed=yes' : '',
           extra.signal ? `signal=${extra.signal}` : '',
           errBuf.trim() ? `stderr=${errBuf.trim().slice(0, 240)}` : ''
         ].filter(Boolean).join(' | ');
-        logc('store app activation failed:', tag, diag);
+        logc('store app activation failed:', `${tag} | ${diag}`);
       });
     };
     if (child && child.stdout && typeof child.stdout.on === 'function') {
@@ -1184,8 +1227,8 @@ function createConsoleBootManager(options = {}) {
         outBuf = lines.pop() || '';
         for (const raw of lines) {
           const line = raw.trim();
-          if (/^ERR\s+0x/i.test(line)) logDiag(line, { code: 0, killed: false });
-          else if (/^PID\s+\d+/i.test(line)) logc('store app activation returned:', tag, line);
+          if (/^ERR\s+0x/i.test(line)) { gotOutput = true; logDiag(line, { code: 0, killed: false }); }
+          else if (/^PID\s+\d+/i.test(line)) { gotOutput = true; logc('store app activation returned:', tag, line); }
         }
       });
       if (typeof child.stdout.unref === 'function') child.stdout.unref();
@@ -1200,9 +1243,12 @@ function createConsoleBootManager(options = {}) {
       child.on('error', e => logDiag(e.message, { killed: false, code: e.code || 1 }));
       child.on('exit', (code, signal) => {
         const tail = outBuf.trim();
-        if (/^ERR\s+0x/i.test(tail)) logDiag(tail, { code, signal, killed: !!child.killed });
-        else if (/^PID\s+\d+/i.test(tail)) logc('store app activation returned:', tag, tail);
-        else if (code || signal || errBuf.trim()) logDiag('', { code, signal, killed: !!child.killed });
+        if (/^ERR\s+0x/i.test(tail)) { gotOutput = true; logDiag(tail, { code, signal, killed: !!child.killed }); }
+        else if (/^PID\s+\d+/i.test(tail)) { gotOutput = true; logc('store app activation returned:', tag, tail); }
+        else if (code || signal || errBuf.trim()) { logDiag('', { code, signal, killed: !!child.killed }); }
+        else if (!gotOutput) {
+          logDiag(useGuardian ? 'guardian exited without output' : 'powershell exited without output', { code: code == null ? 0 : code, signal, killed: !!child.killed });
+        }
       });
     }
     if (child && typeof child.unref === 'function') child.unref();
