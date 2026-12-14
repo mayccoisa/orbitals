@@ -745,7 +745,7 @@ function start(comboName, holdMs, onQuit, opts = {}) {
     .replace('__CMD__', () => psq(opts.cmdFile || '')).replace('__DLL__', () => psq(dllPath())).replace('__TBHIDE__', () => psb(opts.taskbarHidden));
   cmdFile = opts.cmdFile || null; if (cmdFile) { try { require('fs').unlinkSync(cmdFile); } catch {} }
   menuOn = false; if (!opts.shelf) shelfPad = false; /* (a new helper starts with MENU 0; the shelf's asks again below, see isMenuOpen) */
-  if (focusWant && !opts.appPid && Date.now() - focusWant.at < 8000) setTimeout(() => focusWant && command('FOCUS ' + focusWant.h), 0);
+  if (focusWant && !opts.appPid && !isFocusReclaimSuppressed() && Date.now() - focusWant.at < 8000) setTimeout(() => focusWant && !isFocusReclaimSuppressed() && command('FOCUS ' + focusWant.h), 0);
   // a helper that (re)starts while the Home menu is still open must report the menu's buttons again (it starts with MENU 0)
   if (opts.isMenuOpen || shelfPad) setTimeout(() => { try { const m = !!(opts.isMenuOpen && opts.isMenuOpen()); if (m) menuOn = true; if (m || shelfPad) command('MENU 1'); } catch {} }, 0); /* asked just before the game's helper went away (only the shelf's helper repeats it, never a game's) */
   // The script runs from a temp file: passed inline (-EncodedCommand) it outgrew Windows' 32,767-character command
@@ -797,7 +797,10 @@ function start(comboName, holdMs, onQuit, opts = {}) {
       if ((line === 'HOME' || line.startsWith('HOME ')) && opts.onHome) { homeNin = line === 'HOME 4'; try { opts.onHome(line === 'HOME 5' ? 'ps' : line === 'HOME 4' ? 'nintendo' : ''); } catch (e) { log('padwatch onHome', e.message); } } // (the pad's prompts: slot 5 PlayStation, 4 Nintendo, XInput unknown)
       if (line.startsWith('BTN ') && opts.onButton) { const [, name, d] = line.split(' '); try { opts.onButton(name, d === '1'); } catch {} }
       if (line.startsWith('KEYS-DONE ') || line.startsWith('KEYS-FAIL ')) { const ok = line.startsWith('KEYS-DONE'), id = line.slice(10).trim(); const f = pendingKeys.get(id); if (f) { pendingKeys.delete(id); if (!ok) log('padwatch: the game window could not be brought to the front, keys not sent'); try { f(ok); } catch {} } }
-      if (line.startsWith('FOCUSED ')) { if (line.endsWith('1')) focusWant = null; } if (line.startsWith('FOCUSED ')) log('padwatch: gave Orbitals Game the focus', line.endsWith('1') ? 'ok' : '(Windows refused)');
+      if (line.startsWith('FOCUSED ')) {
+        if (line.endsWith('1')) focusWant = null;
+        if (!isFocusReclaimSuppressed()) log('padwatch: gave Orbitals Game the focus', line.endsWith('1') ? 'ok' : '(Windows refused)');
+      }
       if (line === 'FULLSCREEN-SKIPPED') log('padwatch: app never came to the front, fullscreen key not sent');
     }
   });
@@ -921,10 +924,30 @@ function getConnectedPads() {
   return out;
 }
 let focusWant = null;
+let suppressFocusReclaimUntil = 0;
+function suppressFocusReclaim(ms) {
+  const dur = Math.max(0, Number(ms) || 0);
+  if (dur > 0) {
+    suppressFocusReclaimUntil = Math.max(suppressFocusReclaimUntil, Date.now() + dur);
+    focusWant = null;
+  } else {
+    suppressFocusReclaimUntil = 0;
+  }
+}
+const isFocusReclaimSuppressed = () => Date.now() < suppressFocusReclaimUntil;
 // hwnd: a window handle as a decimal string. Also replayed once by the next helper that starts within a few seconds.
-function focusOnce(hwnd) { return hwnd ? command('FOCUS ' + String(hwnd)) : false; } // just now (not repeated for the next helper, unlike focusWindow)
-const focusPending = () => !!(focusWant && Date.now() - focusWant.at < 8000);
-function focusWindow(hwnd) { if (!hwnd) return false; focusWant = { h: String(hwnd), at: Date.now() }; return command('FOCUS ' + focusWant.h); }
+function focusOnce(hwnd) { if (!hwnd || isFocusReclaimSuppressed()) return false; return command('FOCUS ' + String(hwnd)); } // just now (not repeated for the next helper, unlike focusWindow)
+const focusPending = () => !!(focusWant && !isFocusReclaimSuppressed() && Date.now() - focusWant.at < 8000);
+function focusWindow(hwnd) {
+  if (!hwnd) return false;
+  if (isFocusReclaimSuppressed()) {
+    focusWant = null;
+    log('padwatch: focus reclaim suppressed');
+    return false;
+  }
+  focusWant = { h: String(hwnd), at: Date.now() };
+  return command('FOCUS ' + focusWant.h);
+}
 // bring the running game's window to the front (and park the mouse pointer) — after Orbitals Game's launch cover lifts.
 // keepPointer: the Home menu closing over a media app, where the pointer stays where the user left it
 function front(keepPointer) { return command(keepPointer ? 'FRONT keep' : 'FRONT'); }
@@ -991,4 +1014,4 @@ const isRunning = () => !!proc;
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, hasSuspended, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, hasSuspended, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, suppressFocusReclaim, isFocusReclaimSuppressed, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

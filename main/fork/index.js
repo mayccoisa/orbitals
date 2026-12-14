@@ -2438,6 +2438,18 @@ function init(d) {
     portableExePath: process.env.PORTABLE_EXECUTABLE_FILE || '',
     isPackaged: !!d.app.isPackaged,
     getRepackConfig: () => (repackHub ? repackHub.getConfig() : null),
+    suppressFocusReclaim: ms => {
+      if (d.padwatch && typeof d.padwatch.suppressFocusReclaim === 'function') {
+        d.padwatch.suppressFocusReclaim(ms);
+      }
+    },
+    releaseWindowFocus: () => {
+      const w = d.getWin && d.getWin();
+      if (w && !w.isDestroyed()) {
+        try { if (w.isAlwaysOnTop()) w.setAlwaysOnTop(false); } catch {}
+        try { w.blur(); } catch {}
+      }
+    },
     onStateChanged: st => send('fork:consoleBootState', st),
     log: d.log
   });

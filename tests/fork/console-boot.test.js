@@ -398,25 +398,165 @@ test('parseAppxLine aceita só nome de família e id válidos', () => {
   assert.equal(parseAppxLine('x" & calc|App|a.exe'), null);
 });
 
-// ROG Ally (10/12/2026): `start shell:AppsFolder` sem Explorer era aceito e não abria nada. Agora ativa pelo
-// IApplicationActivationManager, confere o processo e tenta de novo uma vez.
-test('app da Store: ativa, confere o processo e tenta de novo se não estiver rodando', { skip: process.platform !== 'win32' }, async () => {
-  const calls = [];
-  const m = createConsoleBootManager({ dataDir: mkTempDir(), platform: 'win32', registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
-    powerAdapter: { getActiveScheme: async () => null }, explorerAdapter: { isShellRunning: async () => true },
-    storeActivator: async aumid => { calls.push(aumid); return calls.length === 1 ? { ok: false, error: 'ERR 0x80270254 sessão não pronta' } : { ok: true, pid: 4321 }; } });
-  const item = { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ProcessoQueNaoExiste123' };
-  const ok = await m.activateStoreApp(item, { checkDelayMs: 10, retryDelayMs: 10 });
-  assert.equal(calls.length, 2, 'falhou na 1ª e tentou de novo');
-  assert.equal(ok, false, 'ativou mas o processo não apareceu: não declara sucesso');
-  const ok2 = await m.activateStoreApp({ ...item, procName: 'explorer' }, { checkDelayMs: 10, retryDelayMs: 10 });
-  assert.equal(ok2, true, 'processo rodando depois da ativação: sucesso');
+// ROG Ally (14/12/2026): ativa app da Store com opção 2 (AO_NOERRORUI) via fireStoreActivation sem await/timeout,
+// espera a janela visível por até 60 s (~27 s a frio sem Explorer), não reativa enquanto o processo existe e traz para a frente.
+test('app da Store: usa opção 2 (AO_NOERRORUI) e nunca 4 nem 6; sem explorerAdapter solto', () => {
+  const { STORE_ACTIVATE_PS } = require(path.join(ROOT, 'main/fork/console-boot.js'));
+  assert.match(STORE_ACTIVATE_PS, /ActivateApplication\(id, null, 2, out pid\)/, 'ativa com AO_NOERRORUI (0x2)');
+  assert.doesNotMatch(STORE_ACTIVATE_PS, /ActivateApplication\(id, null, [46], out pid\)/, 'não usa 0x4 nem 0x6 (retornam 0x80070005)');
+  const src = fs.readFileSync(path.join(ROOT, 'main/fork/console-boot.js'), 'utf8');
+  assert.doesNotMatch(src, /(?<!options\.)\bexplorerAdapter\b/, 'nenhum uso solto de explorerAdapter sem options.');
 });
 
-test('app da Store: usa AO_NOERRORUI|AO_NOSPLASHSCREEN (6), exige janela visível e loga killed/code/stderr', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'main/fork/console-boot.js'), 'utf8');
-  assert.match(src, /ActivateApplication\(id, null, 6, out pid\)/, 'ativa com AO_NOERRORUI | AO_NOSPLASHSCREEN (0x6)');
-  assert.match(src, /ApplicationFrameHost/, 'verifica janela visível UWP via ApplicationFrameHost');
-  assert.match(src, /killed=\$\{r\.killed \? 'yes' : 'no'\}/, 'registra killed no log de erro');
-  assert.match(src, /explorer=\$\{explorerRunning \? 'yes' : 'no'\}/, 'registra se Explorer estava rodando');
+test('app da Store: activateStoreOnce roda SEM storeActivator (execFile simulado) sem ReferenceError', async () => {
+  const dir = mkTempDir();
+  try {
+    const calls = [];
+    const m = createConsoleBootManager({
+      dataDir: dir,
+      platform: 'win32',
+      registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+      powerAdapter: { getActiveScheme: async () => null },
+      explorerAdapter: { isShellRunning: async () => false },
+      execFileFn: (file, args, opts, cb) => {
+        calls.push({ file, args, env: opts && opts.env });
+        cb(null, 'PID 12816\r\n', '');
+      }
+    });
+    const res = await m.activateStoreOnce({ name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App' });
+    assert.deepEqual(res, { ok: true, pid: 12816 });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].env.ORB_AUMID, 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('app da Store: janela aparece aos 27 s sem storeActivator, não reativa enquanto processo existe e traz para a frente', async () => {
+  const { EventEmitter } = require('node:events');
+  const dir = mkTempDir();
+  try {
+    let fakeClock = 0;
+    const spawns = [];
+    const fronted = [];
+    const suppressCalls = [];
+    let releasedFocus = 0;
+    const logs = [];
+
+    const m = createConsoleBootManager({
+      dataDir: dir,
+      platform: 'win32',
+      registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+      powerAdapter: { getActiveScheme: async () => null },
+      explorerAdapter: { isShellRunning: async () => false },
+      spawnFn: (file, args, opts) => {
+        const child = new EventEmitter();
+        child.stdout = new EventEmitter();
+        child.stderr = new EventEmitter();
+        child.unrefCalled = false;
+        child.unref = () => { child.unrefCalled = true; };
+        spawns.push({ file, args, opts, child });
+        return child;
+      },
+      // Processo sobe aos 3 s
+      processLister: async () => (fakeClock >= 3000 ? ['armourycrate.service', 'armourycratse', 'armourycrateSE'.toLowerCase()] : ['armourycrate.service']),
+      // Janela visível aparece aos 27 s
+      storeWindowFinder: async () => (fakeClock >= 27000 ? 987654 : 0),
+      windowFronter: async hwnd => { fronted.push(hwnd); return true; },
+      releaseWindowFocus: () => { releasedFocus++; },
+      suppressFocusReclaim: ms => { suppressCalls.push(ms); },
+      log: (...a) => logs.push(a.join(' '))
+    });
+
+    const item = { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' };
+    const ok = await m.activateStoreApp(item, {
+      pollIntervalMs: 1000,
+      maxWaitMs: 60000,
+      retryProcCheckMs: 20000,
+      focusHoldAfterMs: 5000,
+      now: () => fakeClock,
+      sleep: async ms => { fakeClock += ms; }
+    });
+
+    assert.equal(ok, true, 'retorna true quando a janela aparece aos 27 s');
+    assert.equal(spawns.length, 1, 'não chama segunda ativação enquanto o processo existe');
+    assert.equal(spawns[0].opts.detached, true, 'spawn detached');
+    assert.equal(spawns[0].child.unrefCalled, true, 'child.unref() chamado');
+    assert.deepEqual(fronted, [987654], 'traz a janela encontrada para a frente');
+    assert.equal(releasedFocus, 1, 'libera alwaysOnTop/blur do Orbitals antes de trazer o app para a frente');
+    assert.ok(suppressCalls[0] >= 65000, 'bloqueia retomada de foco do padwatch durante a ativação');
+    assert.equal(suppressCalls[suppressCalls.length - 1], 5000, 'mantém trava por 5 s após trazer para a frente');
+    assert.ok(logs.some(l => l.includes('store app window visible after 27 s: Armoury Crate')), 'registra tempo até janela aparecer');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('app da Store: reativa uma única vez aos 20 s se processo não subir e falha aos 60 s com diagnóstico', async () => {
+  const { EventEmitter } = require('node:events');
+  const dir = mkTempDir();
+  try {
+    let fakeClock = 0;
+    let spawnCount = 0;
+    const suppressCalls = [];
+    const logs = [];
+
+    const m = createConsoleBootManager({
+      dataDir: dir,
+      platform: 'win32',
+      registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
+      powerAdapter: { getActiveScheme: async () => null },
+      explorerAdapter: { isShellRunning: async () => false },
+      spawnFn: () => {
+        spawnCount++;
+        const c = new EventEmitter();
+        c.stdout = new EventEmitter();
+        c.stderr = new EventEmitter();
+        c.unref = () => {};
+        return c;
+      },
+      processLister: async () => [],
+      storeWindowFinder: async () => 0,
+      suppressFocusReclaim: ms => suppressCalls.push(ms),
+      log: (...a) => logs.push(a.join(' '))
+    });
+
+    const item = { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' };
+    const ok = await m.activateStoreApp(item, {
+      pollIntervalMs: 1000,
+      maxWaitMs: 60000,
+      retryProcCheckMs: 20000,
+      now: () => fakeClock,
+      sleep: async ms => { fakeClock += ms; }
+    });
+
+    assert.equal(ok, false);
+    assert.equal(spawnCount, 2, 'dispara na entrada e tenta uma única vez aos 20 s');
+    assert.equal(suppressCalls[suppressCalls.length - 1], 0, 'libera trava de foco ao desistir aos 60 s');
+    assert.ok(logs.some(l => l.includes('store app window not visible after 60 s') && l.includes('explorer=no') && l.includes('proc=no')));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('MeuHubShellHost.exe responde --find-window 0 para título inexistente', { skip: process.platform !== 'win32' }, () => {
+  const dir = mkTempDir();
+  try {
+    const exe = compileShellHostExe(path.join(dir, 'bin'));
+    const out = execFileSync(exe, ['--find-window', '__JanelaQueNaoExisteOrbitals999__'], { encoding: 'utf8' }).trim();
+    assert.equal(out, '0');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('padwatch: suppressFocusReclaim bloqueia focusWindow, focusOnce e focusPending', () => {
+  const padwatch = require(path.join(ROOT, 'main/padwatch.js'));
+  padwatch.suppressFocusReclaim(5000);
+  assert.equal(padwatch.isFocusReclaimSuppressed(), true);
+  assert.equal(padwatch.focusWindow('12345'), false);
+  assert.equal(padwatch.focusOnce('12345'), false);
+  assert.equal(padwatch.focusPending(), false);
+  padwatch.suppressFocusReclaim(0);
+  assert.equal(padwatch.isFocusReclaimSuppressed(), false);
 });
