@@ -2,6 +2,11 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.3] - 2026-12-14
+
+### Atualização direta pelo GitHub público
+- **Atualizador direto sem token:** o Orbitals agora consulta a API pública do GitHub diretamente mesmo sem token configurado, mantendo o site apenas como fallback em caso de falha ou limite de requisições.
+
 ## [1.38.0-nightling.2] - 2026-12-14
 
 ### Correções da Nightling
