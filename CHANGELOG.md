@@ -2,7 +2,7 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
-## [1.38.0-nightling.6] - 2026-12-14
+## [1.38.0-nightling.7] - 2026-12-14
 
 ### Abertura mais certa e mais rápida
 - **Aberto pela área de trabalho, o Orbitals abre em Modo Desktop**, em janela. A escolha "Abrir o Orbitals em" agora vale só para essa abertura e vem em Desktop. O boot console do Windows continua entrando no Modo Console.

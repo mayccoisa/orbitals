@@ -2,7 +2,7 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
-## [1.38.0-nightling.6] · 2026-12-14
+## [1.38.0-nightling.7] · 2026-12-14
 
 ### A faster, more predictable start
 - **Opened from the desktop, Orbitals starts in Desktop Mode**, in a window. "Open Orbitals in" now applies only to that start and defaults to Desktop. The Windows console boot still starts in Console Mode.
