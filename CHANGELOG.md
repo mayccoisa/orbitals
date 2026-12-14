@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.5] - 2026-12-14
+
+## Orbitals Game v1.38.0-nightling.5
+
+### Novidades desta versão
+- fix(console-boot): remove detached do PowerShell e adiciona --activate-app no guardião
+
 ## [1.38.0-nightling.4] - 2026-12-14
 
 ## Orbitals Game v1.38.0-nightling.4
