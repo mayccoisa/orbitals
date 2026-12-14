@@ -567,7 +567,12 @@ function createAutoUpdaterManager(opts = {}) {
     if (typeof patch.repo === 'string' && REPO_RE.test(patch.repo.trim())) cfg.repo = patch.repo.trim();
     if (typeof patch.checkOnStartup === 'boolean') cfg.checkOnStartup = patch.checkOnStartup;
     if (typeof patch.includePrereleases === 'boolean') cfg.includePrereleases = patch.includePrereleases;
-    if (typeof patch.nightling === 'boolean') cfg.nightling = patch.nightling;
+    if (typeof patch.nightling === 'boolean' && patch.nightling !== cfg.nightling) {
+      cfg.nightling = patch.nightling;
+      // [FORK] o canal mudou: a checagem guardada pode ser de uma Nightling; nunca instalar dela
+      lastCheck = null;
+      if (!['downloading', 'unpacking', 'backing-up', 'restarting'].includes(status.state)) emitStatus({ state: 'idle', hasUpdate: false, latestVersion: '' });
+    }
     if (typeof patch.githubToken === 'string') cfg.githubToken = patch.githubToken.trim().slice(0, 256);
     await fsx.writeJsonAtomic(configFile, cfg, true);
     return getPublicConfig();
@@ -671,7 +676,7 @@ function createAutoUpdaterManager(opts = {}) {
   }
 
   async function fetchReleasesJson() {
-    const endpoint = `${apiBaseUrl.replace(/\/+$/, '')}/repos/${cfg.repo}/releases?per_page=12`;
+    const endpoint = `${apiBaseUrl.replace(/\/+$/, '')}/repos/${cfg.repo}/releases?per_page=60`; // [FORK] Nightlings em série não podem esconder a última estável
     const tok = await resolveAuthToken();
 
     const attempt = async authTok => {
@@ -1164,6 +1169,10 @@ function createAutoUpdaterManager(opts = {}) {
       await checkForUpdates({ force: true });
     }
     if (!lastCheck || !lastCheck.release || compareSemver(status.latestVersion, currentVersion) <= 0) {
+      throw new Error(t('Você já está na versão mais recente do Meu Hub.'));
+    }
+    if (!cfg.nightling && isPrereleaseRelease(lastCheck.release)) {
+      lastCheck = null; // [FORK] canal Nightling desligado: pré-versão nunca é instalada
       throw new Error(t('Você já está na versão mais recente do Meu Hub.'));
     }
     const asset = lastCheck.asset || selectReleaseAsset(lastCheck.release);

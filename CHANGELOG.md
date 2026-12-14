@@ -2,6 +2,12 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.37.0] - 2026-12-13
+
+### Versões Nightling (opcional)
+- **Nova opção em Configurações, Atualizações: "Participar das versões Nightling".** Quem liga recebe as melhorias antes de todo mundo, em versões mais novas que podem ter mais falhas. Vem desligada: quem não liga continua só nas versões estáveis.
+- Vale nos modos Desktop e Console. Desligar passa a valer a partir da próxima versão estável.
+
 ## [1.36.4] - 2026-12-12
 
 ### Home e Biblioteca do Desktop mais limpas

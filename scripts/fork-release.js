@@ -760,6 +760,7 @@ function nightlingRelease({ dryRun = false, buildExe = false } = {}) {
   const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
   assertNightlingBranch(branch);
 
+  try { execFileSync('git', ['fetch', '--tags', 'origin'], { cwd: ROOT, stdio: 'inherit' }); } catch (e) { console.warn('[nightling] git fetch --tags falhou:', e.message); }
   const tags = execFileSync('git', ['tag'], { cwd: ROOT, encoding: 'utf8' })
     .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   const { base, n, version, tag } = nextNightlingVersion(tags);
@@ -796,7 +797,7 @@ function nightlingRelease({ dryRun = false, buildExe = false } = {}) {
 
   const statusOut = execFileSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf8' }).trim();
   if (statusOut) {
-    execFileSync('git', ['add', '-A'], { cwd: ROOT, stdio: 'inherit' });
+    execFileSync('git', ['add', '--', 'package.json', 'CHANGELOG.md'], { cwd: ROOT, stdio: 'inherit' });
     execFileSync('git', ['commit', '-m', `chore(nightling): Orbitals Game v${version}`], { cwd: ROOT, stdio: 'inherit' });
   }
   const existingTags = execFileSync('git', ['tag', '-l', tag], { cwd: ROOT, encoding: 'utf8' }).trim();
