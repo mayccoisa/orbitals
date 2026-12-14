@@ -38,11 +38,14 @@ test('tipo inferido: correção, melhoria e cabeçalho da seção', () => {
   assert.strictEqual(RN.parseNoteItem('**Lista:** mais rápida.', 'Correções').kind, 'fix');
 });
 
-test('HTML: título 600 em span próprio, explicação escapada e cabeçalho igual ao topo escondido', () => {
+test('HTML: título 500 em span próprio, rótulo de tipo e ponto da constelação', () => {
   const html = RN.buildSectionsHtml([
     { heading: 'Tema da versão', items: ['**Novo:** <b>x</b> e `código`.', '**Só título**'] }
   ], { hideHeading: 'Tema da versão' });
   assert.ok(html.includes('<span class="fk-rn-title">Novo</span>'));
+  assert.ok(html.includes('<span class="fk-rn-kind" aria-hidden="true">Novo</span>'), 'rótulo de tipo visível acima do título');
+  assert.ok(html.includes('class="fk-rn-item tone-new"'), 'tom do ponto pelo tipo');
+  assert.ok(html.includes('<span class="fk-rn-rail"') && html.includes('<i class="fk-rn-dot"></i>'), 'ponto ligado por trilho de constelação');
   assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;'));
   assert.ok(html.includes('<code class="fk-rn-code">código</code>'));
   assert.ok(!html.includes('fk-rn-head'));
@@ -57,7 +60,7 @@ test('Como funciona: tópico com imagem ganha a figura; tópico sem imagem segue
   assert.deepStrictEqual(RN.figureForTitle(figures, 'TECLADO NOVO'), { src: 'fork/updater/como-funciona/1.23.0/teclado.webp', caption: 'Cursor visível.' });
   const html = RN.buildSectionsHtml([{ heading: '', items: ['**Teclado novo:** cursor visível.', '**Som da interface:** o padrão é o do Xbox.'] }], { figures });
   const [withFig, without] = html.split('</li>');
-  assert.ok(withFig.includes('class="fk-rn-item has-fig"'));
+  assert.ok(withFig.includes('class="fk-rn-item tone-new has-fig"'));
   assert.ok(withFig.includes('</button><figure class="fk-rn-fig"><img class="fk-rn-img" src="fork/updater/como-funciona/1.23.0/teclado.webp" alt="Cursor visível."'));
   assert.ok(withFig.includes('<figcaption class="fk-rn-cap">Cursor visível.</figcaption>'));
   assert.ok(!without.includes('fk-rn-fig') && !without.includes('has-fig'));

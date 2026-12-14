@@ -36,8 +36,9 @@
 .orbitals-brand-game { display: none; }
 
 /* =========================================================================
-   Abertura (LOGO-INTRO-PLAN fatia 2): o símbolo de mark.js se monta em camadas.
-   Só transform e opacity são animados (intro.js), para rodar no compositor.
+   Abertura (CONSTELACAO-ABERTURA-PLAN fatia 1): estrelas surgem, linhas finas
+   ligam as vizinhas e, no fim, a constelação vira o símbolo de mark.js. Só
+   transform e opacity são animados (intro.js), para rodar no compositor.
    ========================================================================= */
 /* Até o intro.js trocar o conteúdo, o splash herdado do upstream (palavra e linha estáticas) não aparece:
    o parser pode pintar o #splash antes de rodar splash-start.js, e era isso que piscava no boot. */
@@ -82,8 +83,7 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
   aspect-ratio: 1;
 }
 .orbitals-intro-pulse,
-.orbitals-intro-layer,
-.orbitals-intro-shine {
+.orbitals-intro-layer {
   position: absolute;
   inset: 0;
 }
@@ -97,32 +97,11 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
 }
 .orbitals-intro-static { opacity: 0; }
 .orbitals-intro-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-.orbitals-intro-shine {
-  overflow: hidden;
-  pointer-events: none;
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-}
-.orbitals-intro-shine i {
-  position: absolute;
-  inset: -10% -60%;
-  transform: translateX(-130%);
-  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.55) 50%, transparent 58%);
-  opacity: 0.55;
-}
-.orbitals-boot-halo {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 124%;
-  aspect-ratio: 1;
-  translate: -50% -50%; /* separate from transform, which intro.js animates */
-  border-radius: 50%;
-  border: 2px solid rgba(53, 212, 176, 0.6);
-  opacity: 0;
-  pointer-events: none;
-}
-.orbitals-boot-stars {
+
+/* A constelação: pontos (estrelas) e linhas finas, todos como <i> posicionados a partir do
+   centro do símbolo. As linhas são finas com scaleX e transform-origin, nunca traço SVG. */
+.orbitals-boot-stars,
+.orbitals-boot-lines {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -132,16 +111,36 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
 }
 .orbitals-boot-stars i {
   position: absolute;
+  left: 0;
+  top: 0;
   width: 5px;
   height: 5px;
   margin: -2.5px;
   border-radius: 50%;
-  background: #dff9f2;
-  box-shadow: 0 0 10px rgba(120, 240, 214, 0.8);
+  background: var(--sc, #dff9f2);
+  box-shadow: 0 0 9px var(--sc, #dff9f2);
   opacity: 0;
 }
+.orbitals-boot-stars i.tone-turquoise { --sc: #35d4b0; }
+.orbitals-boot-stars i.tone-cream { --sc: #f2ede6; }
+.orbitals-boot-stars i.tone-lavender { --sc: #8b7bef; }
+.orbitals-boot-stars i.tone-coral { --sc: #f16d83; }
+
+.orbitals-boot-lines i {
+  position: absolute;
+  left: 0;
+  top: -0.5px;
+  width: 1px;
+  height: 1px;
+  transform-origin: 0 50%;
+  background: rgba(122, 242, 214, 0.22);
+  opacity: 0;
+}
+.orbitals-boot-lines i.ring { background: rgba(122, 242, 214, 0.42); }
+
 .orbitals-intro-playing .orbitals-intro-layer,
-.orbitals-intro-playing .orbitals-boot-halo,
+.orbitals-intro-playing .orbitals-boot-stars i,
+.orbitals-intro-playing .orbitals-boot-lines i,
 .orbitals-intro-playing .orbitals-intro-ch,
 .orbitals-intro-playing .orbitals-intro-game,
 .orbitals-intro-playing .orbitals-intro-symbol,
@@ -177,14 +176,36 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
   transform: none;
 }
 .orbitals-intro-complete .orbitals-boot-aurora { opacity: 0.72; transform: none; }
+.orbitals-intro-complete .orbitals-boot-stars i,
+.orbitals-intro-complete .orbitals-boot-lines i {
+  opacity: 0;
+}
+
+/* Tema claro do app: a abertura usa as variantes do protótipo para continuar legível. */
+html[data-theme="light"] #splash.orbitals-splash { background: #f3efe8; }
+html[data-theme="light"] .orbitals-boot-aurora {
+  background:
+    radial-gradient(circle at 46% 42%, rgba(53, 212, 176, 0.12) 0%, transparent 46%),
+    radial-gradient(circle at 60% 55%, rgba(139, 123, 239, 0.10) 0%, transparent 48%),
+    radial-gradient(circle at 42% 62%, rgba(241, 109, 131, 0.08) 0%, transparent 46%);
+}
+html[data-theme="light"] .orbitals-intro-name { color: #14151a; }
+html[data-theme="light"] .orbitals-intro-game { color: rgba(20, 21, 26, 0.44); }
+html[data-theme="light"] .orbitals-boot-stars i { box-shadow: none; }
+html[data-theme="light"] .orbitals-boot-stars i.tone-turquoise { --sc: #0e7a63; }
+html[data-theme="light"] .orbitals-boot-stars i.tone-cream { --sc: #8f8574; }
+html[data-theme="light"] .orbitals-boot-stars i.tone-lavender { --sc: #5a49c0; }
+html[data-theme="light"] .orbitals-boot-stars i.tone-coral { --sc: #bd4156; }
+html[data-theme="light"] .orbitals-boot-lines i { background: rgba(20, 66, 60, 0.26); }
+html[data-theme="light"] .orbitals-boot-lines i.ring { background: rgba(14, 122, 99, 0.42); }
 
 /* Fallbacks de performance e movimento reduzido */
 body.perf-low .orbitals-boot-aurora,
 body.perf-low .orbitals-boot-stars,
-body.perf-low .orbitals-boot-halo,
+body.perf-low .orbitals-boot-lines,
 body.perf-handheld .orbitals-boot-aurora,
 body.perf-handheld .orbitals-boot-stars,
-body.perf-handheld .orbitals-boot-halo {
+body.perf-handheld .orbitals-boot-lines {
   display: none;
 }
 
