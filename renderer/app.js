@@ -2222,12 +2222,12 @@ function note(parts,err){const n=$("lNote");n.textContent="";(Array.isArray(part
 // the game's window is up: the loading screen fades to black just before Orbitals Game steps aside
 api.onRunReady&&api.onRunReady(()=>{if(mode==="launch"){$("launch").classList.add("ready");hideInsert()}});
 function insProgress(sec){const el0=$("insert");if(el0.classList.contains("slide")||!el0.classList.contains("on"))return; /* the slide's line runs on its own fixed time */const el=$("insert");let b=el.querySelector(".ins-bar");if(!b){b=document.createElement("div");b.className="l-bar ins-bar";b.innerHTML="<i></i>";el.querySelector(".ins-text").appendChild(b)}const i=b.querySelector("i");i.style.animation="none";void i.offsetWidth;i.style.animation=`load ${Math.max(2,+sec||6)}s cubic-bezier(.3,0,.2,1) forwards`;b.classList.add("on")}
-async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the Steam launch below sets it: an unwatched Steam game's flag must not fire after a later Epic / EA game */if(PV){pvStop();pvBackStop()} /* (beta.7: no preview over a starting game) */try{api.log&&api.log(`launch: ${g&&g.title} (last input: ${typeof inputMode!=="undefined"?inputMode:"?"}, screen: ${mode}${smoothTest.on?", during the smoothness test":""})`)}catch{}
+async function launchNow(g,underInsert){if(window.FORK_HUB&&FORK_HUB.blockRelaunch&&FORK_HUB.blockRelaunch(g))return; /* [FORK] o jogo já está em sessão */padAtSteam=false; /* (beta.12) only the Steam launch below sets it: an unwatched Steam game's flag must not fire after a later Epic / EA game */if(PV){pvStop();pvBackStop()} /* (beta.7: no preview over a starting game) */try{api.log&&api.log(`launch: ${g&&g.title} (last input: ${typeof inputMode!=="undefined"?inputMode:"?"}, screen: ${mode}${smoothTest.on?", during the smoothness test":""})`)}catch{}
   if(smoothTest.on)return; // nothing starts while the smoothness test runs
   // (Switch 2 started from somewhere other than Play, e.g. the museum: which build first)
   if(needsBuild(g,g._sh||shelfFor(g))&&!underInsert){const exe=await pickBuild(g);if(exe==null)return;nextBuild={id:g.id,exe}}
   const emu=nextBuild&&nextBuild.id===g.id?nextBuild.exe:"";nextBuild=null;
-  const s=g._sh||shelfFor(g);launchCtx={g,s};mode="launch";runningKind=g.kind;ambient(false);rumble(.6,.3,140);clearTimeout(soundOffT);soundOffT=setTimeout(soundOff,underInsert?Math.max(2500,slideEndAt-performance.now()):2500); // the boot sound plays out with the slide, then fades as the line completes
+  const s=g._sh||shelfFor(g);launchCtx={g,s};if(window.FORK_HUB&&FORK_HUB.onLaunchStart)FORK_HUB.onLaunchStart(g,s); /* [FORK] tela de início do fork nos dois modos */mode="launch";runningKind=g.kind;ambient(false);rumble(.6,.3,140);clearTimeout(soundOffT);soundOffT=setTimeout(soundOff,underInsert?Math.max(2500,slideEndAt-performance.now()):2500); // the boot sound plays out with the slide, then fades as the line completes
   try{
     // (beta.4) PC games that aren't Steam's: Epic's are handed to its launcher (like Steam's: Back returns to the shelf);
     // Quiver's and the ones added by hand are started by Orbitals Game (like an app: the Home menu, and Back waits for them)
@@ -2263,7 +2263,7 @@ api.onWatchGaveUp&&api.onWatchGaveUp(()=>{if(mode!=="launch"||runningKind!=="wat
   note(["Running through "+watchVia+". Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to return to the shelf."])});
 // a step before the game starts (a 3DS .cia being installed into Azahar) shows on the boot slide and the launch screen
 if(api.onLaunchStatus)api.onLaunchStatus(t=>{if(mode!=="launch")return;const b=$("bsEmu"),l=$("lEmu");if(b)b.textContent=t;if(l)l.textContent=t});
-function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;ambient(true);loadHistory();musLaunchBack();if(!musLaunch&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}
+function endLaunch(){if(window.FORK_HUB&&FORK_HUB.onLaunchEnd)FORK_HUB.onLaunchEnd(); /* [FORK] limpa o Jogando agora */pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;ambient(true);loadHistory();musLaunchBack();if(!musLaunch&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}
 // a game (or Stremio) started from the museum comes back to the museum when it closes, on the shelf you were on
 let musLaunch=null;
 function musLaunchFrom(){const c=window.Museum&&Museum.current&&Museum.current();musLaunch={row:c&&c.row&&c.row.id||(cur()&&cur().id)||null,at:performance.now()}}
@@ -2289,7 +2289,7 @@ function shelfImagesReady(ms){
 const frames=n=>new Promise(r=>{const f=()=>--n<=0?r():requestAnimationFrame(f);requestAnimationFrame(f)});
 api.onRunQuitting&&api.onRunQuitting(()=>{document.body.classList.remove("aside");pollResume();prepReturn()});
 // while a game runs the (transparent) window stays up behind it: draw nothing but the black loading layer
-api.onRunAside&&api.onRunAside(on=>{document.body.classList.toggle("aside",on);if(!on)pollResume()});
+api.onRunAside&&api.onRunAside(on=>{const wasAside=document.body.classList.contains("aside");document.body.classList.toggle("aside",on);if(!on)pollResume();if(!on&&wasAside&&mode==="launch"&&window.FORK_HUB&&FORK_HUB.onWindowBackWhilePlaying)FORK_HUB.onWindowBackWhilePlaying() /* [FORK] voltou com o jogo aberto: o menu com o cartão Jogando agora */});
 // (1.76) never left on a black screen after a game: the cover over the return waited for animation frames, which
 // Chromium doesn't give a window it still thinks is hidden behind the game. The wait is now capped, a watchdog clears a
 // cover still up 3 s after the game ended, and an exit outside "launch" mode still takes the black layers away
@@ -5506,6 +5506,7 @@ async function start(){bootMark("fonts");
 }
 // [FORK] Minimal read/action bridge exposed to isolated fork layouts (renderer/fork/*)
 window.BS_FORK_BRIDGE={
+  toast:m=>toast(m), // [FORK] aviso curto do upstream para o fork
   getShelves:()=>allShelves||shelves||[],
   getConfig:()=>cfgInfo&&cfgInfo.config||null,
   saveLayoutMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.layoutMode=m;api.saveConfig(cfgInfo.config).catch(()=>{})}},

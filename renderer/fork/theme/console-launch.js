@@ -392,7 +392,7 @@
   }
 
   function syncFromUpstreamDom() {
-    if (typeof document === 'undefined' || !document.body.classList.contains('fkc-console-theme')) return;
+    if (typeof document === 'undefined' || !document.body.classList.contains('fkcl-launch-on')) return;
     const launchEl = document.getElementById('launch');
     if (!launchEl) return;
     const lTitle = document.getElementById('lTitle');
@@ -492,13 +492,21 @@
     }
   }
 
-  function setThemeActive(on) {
+  // A tela de início vale nos dois modos (Desktop e Console): fkcl-launch-on liga só o visual dela;
+  // fkc-console-theme continua sendo o tema Console inteiro.
+  function setLaunchActive(on) {
     if (typeof document === 'undefined' || !document.body) return;
-    document.body.classList.toggle('fkc-console-theme', !!on);
+    document.body.classList.toggle('fkcl-launch-on', !!on);
     if (on) {
       mountStage();
       bindUpstreamOnce();
     }
+  }
+
+  function setThemeActive(on) {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.body.classList.toggle('fkc-console-theme', !!on);
+    if (on) setLaunchActive(true);
   }
 
   function begin(game, shelf, ctx) {
@@ -520,7 +528,8 @@
       cmd: '',
       error: false
     };
-    setThemeActive(true);
+    // D1: begin liga só a tela de início; o tema Console inteiro (fkc-console-theme) é do modo, não da sessão
+    setLaunchActive(true);
     patchStage();
     triggerEntrance(false);
     motionSound('playLaunchStart');
@@ -542,6 +551,12 @@
     }, 1450));
   }
 
+  // DESKTOP-LANCAMENTO D6: a pessoa voltou ao Orbitals com o jogo aberto; o overlay sai sem encerrar a sessão (sem end)
+  function hide() {
+    clearTimers();
+    if (stageEl) stageEl.classList.remove('is-entered');
+  }
+
   function renderPreview(opts) {
     const o = opts || {};
     clearTimers();
@@ -556,13 +571,15 @@
       cmd: o.cmd || '',
       error: !!o.error
     };
-    setThemeActive(true);
+    setLaunchActive(true);
     patchStage();
     triggerEntrance(true);
   }
 
   const api = {
     setThemeActive,
+    setLaunchActive,
+    hide,
     begin,
     renderPreview,
     translateLaunchStatus,

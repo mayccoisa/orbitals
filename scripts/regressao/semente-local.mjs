@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const SEGUNDOS = 4;
+export const SEGUNDOS = 9; // 9 s: dá tempo de voltar ao menu no meio da sessão (DESKTOP-LANCAMENTO D4)
 export const LOCAIS = [
   { id: 'local-0e2e00000001', title: 'E2E Alfa' }, // o que o caso de jogar abre
   { id: 'local-0e2e00000002', title: 'E2E Beta' },

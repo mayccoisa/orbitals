@@ -439,7 +439,7 @@
       const fallbackInner = root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : ic && ic.url
         ? `<span class="fk-cover-icon-card" style="--fk-icon-accent:${esc(ic.accent || '#1d3344')}"><img class="fk-cover-icon-img" src="${esc(ic.url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="fk-cover-icon-title">${esc(g.title)}</span></span>`
         : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
-      return `<button type="button" class="fkl-tile${ni || gone ? ' is-ni' : ''}${gone ? ' is-gone' : ''}" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
+      return `<button type="button" class="fkl-tile${ni || gone ? ' is-ni' : ''}${gone ? ' is-gone' : ''}" data-gi="${i}" data-gid="${esc(g.id)}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
         data-fx-hints="ok:${t('Ver detalhes')};x:${t('Ordenar')}${mHint};back:${isFavView || p.id === 'all' ? t('Ir para a barra') : t('Plataformas')}${y3d()}" aria-label="${esc(g.title)}${ni ? ', ' + t('não instalado') : gone ? ', ' + t('desinstalado') : h ? ', ' + esc(h) : ''}${nv ? ', ' + t('novo') : ''}${a ? ', ' + t('{a} de {b} conquistas', { a: a.earned, b: a.total }) : ''}">
         <span class="fkl-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${chip}${nv ? `<span class="fkl-new">${t('Novo')}</span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>

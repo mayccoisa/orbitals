@@ -888,7 +888,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
             ? ((metaAll[g._platId] && metaAll[g._platId].short) || g._platName || g._platId.toUpperCase())
             : '';
           return `
-            <div class="fk-game-card" data-gidx="${idx}">
+            <div class="fk-game-card" data-gidx="${idx}" data-gid="${esc(g.id)}">
               <div class="fk-game-cover">
                 ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async">` : LAZY.fallbackHtml(g.title)}
                 ${pShort ? `<span class="fk-game-plat-badge">${esc(pShort)}</span>` : ''}

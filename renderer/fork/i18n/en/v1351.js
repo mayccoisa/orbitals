@@ -63,5 +63,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Não foi possível salvar o perfil ao iniciar.": "Couldn't save the startup profile.",
   // Apps que iniciam junto: Armoury Crate / Lossless Scaling detectados sozinhos (09/12/2026)
   "App da Microsoft Store": "Microsoft Store app",
-  "detectado automaticamente": "detected automatically"
+  "detectado automaticamente": "detected automatically",
+  // Jogando agora no cartão do jogo em sessão (DESKTOP-LANCAMENTO D4)
+  "Jogando agora": "Now playing",
+  "Já está em execução": "Already running"
 });
