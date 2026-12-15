@@ -2,6 +2,13 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.10] - 2026-12-15
+
+## Orbitals Game v1.38.0-nightling.10
+
+### Novidades desta versão
+- fix(console): corrige navegação cima/baixo no Início, fundo em trilhos, barra na Vitrine e tamanho dos cards de Plataformas
+
 ## [1.38.0-nightling.9] - 2026-12-15
 
 ### Início novo mais leve, Biblioteca › Apps e notificação translúcida
