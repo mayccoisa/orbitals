@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.8] - 2026-12-15
+
+## Orbitals Game v1.38.0-nightling.8
+
+### Novidades desta versão
+- merge: boot em estágios (3D depois da 1ª pintura, entrada com cache de compilação, gerenciadores sob demanda)
+- perf(boot): 12 gerenciadores do fork nascem no primeiro uso
+- perf(boot): entrada do main liga o cache de compilação do Node
+- perf(boot): bloco 3D carrega depois da 1ª pintura
+- docs(perf): análise do boot em estágios e ferramentas de diagnóstico do boot
+
 ## [1.38.0-nightling.7] - 2026-12-14
 
 ### Armoury Crate abre no boot console
