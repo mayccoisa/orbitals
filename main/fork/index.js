@@ -22,7 +22,6 @@ const news = require('./news');
 const saveVault = require('./savevault');
 const { createCollectionsManager } = require('./collections');
 const { createGameManualsManager } = require('./game-manuals');
-const { createModsManager } = require('./mods');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createExeIconManager } = require('./exe-icon');
@@ -30,30 +29,21 @@ const { createLocalWatcher } = require('./local-watch');
 const { createWeeklyCheck } = require('./local-check');
 const { createLibraryChecks } = require('./library-checks');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
-const { createRecompManual } = require('./recomp-manual');
 const { createProfiles } = require('./profiles');
 const { createOnboarding } = require('./onboarding');
-const { createStoreManager } = require('./store');
 const { createSystemGuideManager } = require('./system-guide');
-const { createAutoUpdaterManager } = require('./auto-updater');
-const { createHubSyncManager, probeHardwareSpecs } = require('./hub-sync');
+const hubSyncMod = () => require('./hub-sync'); // [FORK] fatia 3: carregado no primeiro uso
 const { createDeviceIdentity } = require('./device-identity');
-const { createRepackHubManager } = require('./repack-hub');
 const { createConsoleBootManager } = require('./console-boot');
 const { createAchievementsManager, TROPHIES: ACH_TROPHIES, cleanSettings: cleanAchievementSettings, classifyRarity: achTrophyOf, shouldScreenshot: achShouldShot } = require('./achievements');
 const { createAchievementToast } = require('./achievement-toast');
 const { createNotificationsManager, formatSessionDuration } = require('./notifications');
-const { createSteamDownloadsManager } = require('./steam-downloads');
-const { createSteamFriendsManager } = require('./steam-friends');
-const { createMusicHubManager } = require('./music-hub');
-const { createCompanionInstaller, pauseAfterBackgroundLaunch } = require('./companion-apps');
+const pauseAfterBackgroundLaunch = (...a) => require('./companion-apps').pauseAfterBackgroundLaunch(...a); // [FORK] fatia 3: carregado no primeiro uso
 const { createWiimoteGate } = require('./wiimote-gate');
 const { createPerfOverlay } = require('./perf-overlay');
-const { createDiscordHubManager } = require('./discord-hub');
 const { createDiagnosticsLogger } = require('./diagnostics');
 const { createFreezeTracker } = require('./freeze-tracker');
 const { createLifecycleTrace } = require('./lifecycle-trace');
-const { createVideoRecorder } = require('./video-recorder');
 const { createAutoArt, createSteamGate } = require('./auto-art');
 const { createNewsReader } = require('./news-reader');
 const { createImageSearch, gameArtFile, loadGameArtIndex } = require('./image-search');
@@ -62,6 +52,7 @@ const { createBootCoordinator } = require('./boot-coordinator');
 const emuHotkeys = require('./emu-hotkeys');
 const { isSameOrInside, dangerousRootReason } = require('./util/safe-path');
 const fsx = require('./util/fsx');
+const { sobDemanda, vivo, aoCriar, aquecer: aquecerSobDemanda, setLog: setLogSobDemanda } = require('./util/sob-demanda'); // [FORK] boot em estágios, fatia 3
 
 let deps = null;          // what main.js hands us (see init)
 let startupFocus = null;  // D2: foco da janela na abertura, após apps de fundo e ao ligar controle
@@ -160,6 +151,7 @@ function findLocalSteamCover(appid, d) {
 
 function trackManager(name, obj) {
   if (!freezeTracker || !obj || typeof obj !== 'object') return obj;
+  if (aoCriar(obj, real => trackManager(name, real))) return obj; // [FORK] fatia 3: sob demanda, embrulha quando nascer
   for (const key of Object.keys(obj)) {
     const fn = obj[key];
     if (typeof fn !== 'function') continue;
@@ -1945,6 +1937,8 @@ function createAutoArtFor(d, dataDir) {
  */
 function init(d) {
   deps = d;
+  setLogSobDemanda(logf); // [FORK] fatia 3
+  if (global.FORK_COMPILE_CACHE) { const c = global.FORK_COMPILE_CACHE; logf(`[fork:entrada] cache de compilação ${c.ligado ? 'ligado em ' + c.pasta : 'desligado' + (c.msg ? ': ' + c.msg : '')}`); } // [FORK] fatia 2
   achievementsAutoSynced = false;
   achievementsPopulatePromise = null;
   clearTimeout(achievementsSyncTimer);
@@ -2082,7 +2076,7 @@ function init(d) {
   deviceIdentity = createDeviceIdentity({
     dataDir,
     getHubDeviceName: () => (hubSync ? hubSync.getDeviceName() : ''),
-    probe: () => probeHardwareSpecs(typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0'),
+    probe: () => hubSyncMod().probeHardwareSpecs(typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0'),
     log: d.log
   });
   activity.init({ userDataDir: dataDir, log: d.log, metaLookup, getDeviceId: () => deviceIdentity.deviceId(), describeDevice: id => deviceIdentity.describe(id),
@@ -2289,14 +2283,14 @@ function init(d) {
   fsx.readJson(path.join(dataDir, 'recomp-launcher-path.json'), null)
     .then(j => { if (j && typeof j.exe === 'string' && /recomplauncher\.exe$/i.test(j.exe)) recompExe = j.exe; })
     .catch(e => logf('recomp: caminho do RecompLauncher ilegível:', e.message));
-  recompManual = createRecompManual({
+  recompManual = sobDemanda('recomp-manual', () => require('./recomp-manual').createRecompManual({
     dataDir,
     log: d.log,
     extract: require('./auto-updater').extractZipSafe,
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
     onChanged: () => { d.onLocalLibraryChanged(); send('library:changed', { localLib: 1, recomp: 1 }); },
     notify: recompNotify
-  });
+  }));
   const resolveGameInstallDir = async gameId => {
     const id = String(gameId || '').trim();
     const rawId = id.replace(/^pc:/i, '');
@@ -2334,7 +2328,7 @@ function init(d) {
     }
     return '';
   };
-  mods = createModsManager({
+  mods = sobDemanda('mods', () => require('./mods').createModsManager({
     dataDir,
     getGameDir: resolveGameInstallDir,
     isGameRunning: () => !!(sessionActive || (d.isGameRunning && d.isGameRunning())),
@@ -2348,15 +2342,15 @@ function init(d) {
     getWin: d.getWin,
     extractZip: require('./auto-updater').extractZipSafe,
     log: d.log
-  });
-  store = createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } });
+  }));
+  store = sobDemanda('store', () => require('./store').createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } }));
   guide = createSystemGuideManager({ dataDir, log: d.log });
   perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, diagnostics, log: d.log });
   try {
     const savedPos = guide.getConfig().fpsOverlayPosition;
     if (savedPos) perfOverlay.setPosition(savedPos);
   } catch { /* ignore */ }
-  updater = createAutoUpdaterManager({
+  updater = sobDemanda('auto-updater', () => require('./auto-updater').createAutoUpdaterManager({
     dataDir,
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
     currentVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0',
@@ -2382,8 +2376,8 @@ function init(d) {
       }
     },
     log: d.log
-  });
-  hubSync = createHubSyncManager({
+  }));
+  hubSync = sobDemanda('hub-sync', () => require('./hub-sync').createHubSyncManager({
     dataDir,
     // test environment (ORBITALS_DATA_DIR: medir.mjs, nao-regressao, dev-tema): never pick up the real Hub key from
     // Playnite and never send anything, or every test run pushes fake libraries to the owner's real Hub as "PC"
@@ -2419,12 +2413,12 @@ function init(d) {
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     onStateChanged: st => send('fork:hubState', st),
     log: d.log
-  });
-  repackHub = createRepackHubManager({
+  }));
+  repackHub = sobDemanda('repack-hub', () => require('./repack-hub').createRepackHubManager({
     dataDir,
     openExternal: url => d.shell.openExternal(url),
     log: d.log
-  });
+  }));
   consoleBoot = createConsoleBootManager({
     dataDir,
     // test data (ORBITALS_DATA_DIR, dev-*.bat and the scripts' isolated apps) never reads or writes the real Windows
@@ -2443,7 +2437,7 @@ function init(d) {
   });
   let safeStorage = null;
   try { safeStorage = require('electron').safeStorage || null; } catch { /* fora do Electron (testes) */ }
-  steamDownloads = createSteamDownloadsManager({
+  steamDownloads = sobDemanda('steam-downloads', () => require('./steam-downloads').createSteamDownloadsManager({
     dataDir,
     safeStorage,
     fileUrl: d.fileUrl,
@@ -2467,27 +2461,27 @@ function init(d) {
       }
     },
     log: d.log
-  });
-  companionInstaller = createCompanionInstaller({
+  }));
+  companionInstaller = sobDemanda('companion-apps', () => require('./companion-apps').createCompanionInstaller({
     onProgress: p => send('fork:companionProgress', p),
     log: d.log
-  });
-  musicHub = createMusicHubManager({
+  }));
+  musicHub = sobDemanda('music-hub', () => require('./music-hub').createMusicHubManager({
     dataDir,
     safeStorage,
     getWin: d.getWin,
     openExternal: url => d.shell.openExternal(url),
     onChanged: st => send('fork:musicChanged', st),
     log: d.log
-  });
-  discordHub = createDiscordHubManager({
+  }));
+  discordHub = sobDemanda('discord-hub', () => require('./discord-hub').createDiscordHubManager({
     dataDir,
     getWin: d.getWin,
     openExternal: url => d.shell.openExternal(url),
     onChanged: st => send('fork:discordChanged', st),
     log: d.log
-  });
-  videoRecorder = createVideoRecorder({
+  }));
+  videoRecorder = sobDemanda('video-recorder', () => require('./video-recorder').createVideoRecorder({
     dataDir,
     appRoot: appRootDir,
     getOutputDir: () => {
@@ -2498,8 +2492,8 @@ function init(d) {
     openExternal: url => d.shell.openExternal(url),
     diagnostics,
     log: d.log
-  });
-  steamFriends = createSteamFriendsManager({
+  }));
+  steamFriends = sobDemanda('steam-friends', () => require('./steam-friends').createSteamFriendsManager({
     getCredentials: () => (steamDownloads ? steamDownloads.getCredentials() : null),
     findLocalCover: appid => findLocalSteamCover(appid, d),
     onChanged: st => send('fork:steamFriendsChanged', st),
@@ -2526,7 +2520,7 @@ function init(d) {
       }
     },
     log: d.log
-  });
+  }));
   d.invalidateRoots();
   for (const [name, mgr] of [['achievements', achievements], ['captures', captures], ['store', store], ['guide', guide],
     ['hubSync', hubSync], ['collections', collections], ['gameManuals', gameManuals], ['mods', mods], ['localLib', localLib], ['steamDownloads', steamDownloads], ['steamFriends', steamFriends],
@@ -2583,8 +2577,8 @@ function startup(globalShortcut) {
     if (steamFriends) runStage3('steam-friends', () => steamFriends.start());
     runStage3('steam-downloads', () => steamDownloads.startWatching().catch(e => logf('steamDownloads watch failed:', e.message)));
   }
-  if (updater && updater.getConfig().checkOnStartup !== false) {
-    runStage3('updater-check', () => updater.checkForUpdates({ force: false }).catch(e => logf('startup update check failed:', e.message)));
+  if (updater) { // [FORK] fatia 3: a config é lida no estágio 3, para o updater não nascer antes da janela
+    runStage3('updater-check', () => (updater.getConfig().checkOnStartup !== false ? updater.checkForUpdates({ force: false }).catch(e => logf('startup update check failed:', e.message)) : null));
   }
   if (discordHub) {
     runStage3('discord-startup', () => { try { discordHub.startup(); } catch (e) { logf('discord startup failed:', e.message); } });
@@ -2647,6 +2641,8 @@ function startup(globalShortcut) {
         .catch(e => logf('startup local icons failed:', e.message));
     });
   }
+  // [FORK] fatia 3: cria por último os gerenciadores sob demanda que ninguém pediu, para os timers que eles ligam ao nascer
+  runStage3('sob-demanda', () => aquecerSobDemanda());
 }
 
 // One step of the shutdown: timed in the diagnostics log (quit.step), and a failing step never stops the next one.
@@ -2665,11 +2661,11 @@ function stop() {
   for (const t of startupTimers) clearTimeout(t);
   startupTimers = [];
   quitStep('stop.consoleBoot', () => { if (consoleBoot) consoleBoot.onGameEnd().catch(e => logf('consoleBoot end failed:', e.message)); });
-  quitStep('stop.hubSync', () => { if (hubSync) hubSync.stop(); });
-  quitStep('stop.steamFriends', () => { if (steamFriends) steamFriends.stop(); });
-  quitStep('stop.steamDownloads', () => { if (steamDownloads) steamDownloads.stopWatching(); });
+  quitStep('stop.hubSync', () => { if (vivo(hubSync)) hubSync.stop(); });
+  quitStep('stop.steamFriends', () => { if (vivo(steamFriends)) steamFriends.stop(); });
+  quitStep('stop.steamDownloads', () => { if (vivo(steamDownloads)) steamDownloads.stopWatching(); });
   quitStep('stop.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
-  quitStep('stop.discordHub', () => { if (discordHub) discordHub.dispose(); });
+  quitStep('stop.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
   quitStep('stop.recomp', () => { if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
 }
@@ -2679,10 +2675,10 @@ function dispose() {
   quitStep('dispose.freezeTracker', () => { if (freezeTracker) freezeTracker.stop(); });
   quitStep('dispose.achievementToast', () => { if (achievementToast) achievementToast.dispose(); });
   quitStep('dispose.perfOverlay', () => { if (perfOverlay) perfOverlay.dispose(); });
-  quitStep('dispose.videoRecorder', () => { if (videoRecorder) videoRecorder.dispose(); });
-  quitStep('dispose.discordHub', () => { if (discordHub) discordHub.dispose(); });
-  quitStep('dispose.steamDownloads', () => { if (steamDownloads) steamDownloads.dispose(); });
-  quitStep('dispose.musicHub', () => { if (musicHub) musicHub.dispose(); });
+  quitStep('dispose.videoRecorder', () => { if (vivo(videoRecorder)) videoRecorder.dispose(); });
+  quitStep('dispose.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
+  quitStep('dispose.steamDownloads', () => { if (vivo(steamDownloads)) steamDownloads.dispose(); });
+  quitStep('dispose.musicHub', () => { if (vivo(musicHub)) musicHub.dispose(); });
   quitStep('dispose.guideHotkey', () => { if (guide) guide.disposeHotkey(); });
   quitStep('dispose.captures', () => { if (captures) captures.dispose(); });
   quitStep('dispose.wiimoteGate', () => { if (wiimoteGate) wiimoteGate.dispose(); });
