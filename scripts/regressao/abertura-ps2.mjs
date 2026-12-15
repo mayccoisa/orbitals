@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 const tema = process.argv[2] || 'console';
 const id = process.argv.find(x=>x.startsWith('--plataforma='))?.split('=')[1] || 'ps2';
 const shelf = {
+  psx:{id,name:'PlayStation',emulatorName:'DuckStation'},
+  gba:{id,name:'Game Boy Advance',emulatorName:'mGBA'},
   ps2:{id,name:'PlayStation 2',emulatorName:'PCSX2'},
   psp:{id,name:'PSP',emulatorName:'PPSSPP'},
   sw:{id,name:'Nintendo Switch',emulatorName:'Ryujinx'}
@@ -46,7 +48,7 @@ try {
     await page.clock.pauseAt(now+2000);
   }
   // Apenas para inspeção do relevo. A câmera normal continua sendo testada nas cinco poses.
-  const detail = process.argv.includes('--detalhe') && id!=='ps2';
+  const detail = process.argv.includes('--detalhe') && ['sw','psp'].includes(id);
   if (detail) await page.evaluate(() => {
     const original = FORK_BOOT_PORTABLE.build;
     FORK_BOOT_PORTABLE.build = (scene,camera,...args) => {
@@ -87,6 +89,17 @@ try {
       ctx.fillStyle='white'; ctx.font='500 28px sans-serif'; ctx.textAlign='left';
       ctx.fillText(shelf.name,18,37);
       ctx.font='500 13px sans-serif'; ctx.fillText('ORBITALS',18,574);
+      if (['psx','gba'].includes(shelf.id)) {
+        const square=document.createElement('canvas');
+        square.width=420;
+        square.height=shelf.id==='gba'?505:420;
+        const art=square.getContext('2d');
+        art.drawImage(c,0,55,420,545,0,0,420,square.height);
+        art.fillStyle='#090916';art.fillRect(0,0,420,38);
+        art.fillStyle='white';art.font='500 22px Arial';
+        art.fillText(shelf.name,14,27);
+        return square.toDataURL();
+      }
       return c.toDataURL();
     }
     document.getElementById('forkHub')?.classList.remove('open');
@@ -102,12 +115,13 @@ try {
     } else FORK_BOOT_ANIM.play(game,shelf);
     if (!video) FORK_BOOT_ANIM._step(1);
   },{video,sample,shelf});
-  const mechanism = { ps2:['tray','disc'], psp:['hatch','umd'], sw:['slot','cart'] };
+  const mechanism = { psx:['top','disc'], gba:['slot','cart'], ps2:['tray','disc'], psp:['hatch','umd'], sw:['slot','cart'] };
   assert.deepEqual(await page.locator('.fkba').evaluate(el =>
     [el.dataset.skin,el.dataset.drive,el.dataset.media]),[id,...mechanism[id]]);
   if (video) {
     const statuses = [];
-    for (let i=0;i<(id==='psp'?92:84);i++) {
+    const frames = id==='psx' ? 114 : ['psp','gba'].includes(id) ? 92 : 84;
+    for (let i=0;i<frames;i++) {
       await page.clock.fastForward(40);
       await dismissUpdate();
       await page.screenshot({path:path.join(dados,'frame'+i+'.png')});

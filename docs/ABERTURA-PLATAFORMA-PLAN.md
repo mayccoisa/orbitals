@@ -39,7 +39,7 @@ A cena continua desligada por padrão. A implementação da PR usa o Three.js do
 
 ### PS2 Fat em pé
 
-A carcaça tem volumes sobrepostos, aletas, grelha, portas, botões, inscrições e base baixa de grafite com detalhe azul. A caixa usa a arte do jogo na tampa e no encarte. O rótulo recorta a mesma imagem mantendo a proporção. O fundo estático combina torres, névoa e oito luzes.
+A carcaça tem volumes sobrepostos, aletas, grelha, portas, botões, inscrições e suporte vertical com duas abas azuis inclinadas. A caixa usa a arte do jogo na tampa e no encarte. O rótulo recorta a mesma imagem mantendo a proporção. O fundo estático combina torres, névoa e oito luzes.
 
 | Instante em 3D | Ação |
 | --- | --- |
@@ -77,3 +77,20 @@ Os modelos ficam em `renderer/fork/theme/console-boot-portable.js`. O carregador
 Referências de aparelho e mecanismo no [manual do PSP](https://www.playstation.com/content/dam/global_pdc/en/corporate/support/manuals/psp-docs/JA_PSP-3000-5.0_2_WEB.pdf#page=12), [tampa do PSP 3000](https://www.ifixit.com/products/sony-psp-3000-umd-door), [especificações do Switch](https://www.nintendo.com/en-gb/Hardware/Nintendo-Switch-Family/Nintendo-Switch/Nintendo-Switch-1148779.html) e [guia de inserção da Nintendo](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22403/p/989/c/120). Caixas e mídias seguem o catálogo local de `renderer/inspect3d.js`. Raios da carcaça, profundidade das guias, curso das tampas e acabamentos são aproximações visuais.
 
 No roteiro de abertura, use `--plataforma=psp` ou `--plataforma=sw` depois do nome do tema. Sem o argumento, o teste continua no PS2. A opção `--video` usa o relógio controlado do Playwright. PPSSPP e Ryujinx são nomes de exemplo da estante isolada. A validação com jogo real continua pendente.
+
+### PlayStation original e Game Boy Advance
+
+Os dois modelos reutilizam o palco, os materiais e o ciclo de vida dos portáteis. O roteiro aceita `--plataforma=psx` e `--plataforma=gba` nos temas Console e Padrão. A cena também reconhece a grafia `ps1`. As medidas de caixas e mídias vêm de `renderer/inspect3d.js`. Os perfis da carcaça, cores, dobradiças, altura das teclas e curso dos encaixes são aproximações visuais.
+
+* **PS1**. O [manual da série SCPH-7500](https://www.playstation.com/content/dam/global_pdc/en/corporate/support/manuals/ps-docs/JA_SCPH-7500_WEB.pdf) orientou a escala de 270 × 60 × 188 mm e a disposição das portas. A tampa superior gira pela traseira. O CD de 120 mm sai do estojo de 142 × 125 mm e o furo central se alinha com o eixo antes da descida. A tampa fecha aos 3,11 s. O POWER começa a descer aos 3,28 s. Aos 3,46 s, a trava aciona o LED verde, o clique e um pulso de vibração. O botão volta parcialmente e a câmera retorna ao plano geral aos 4,20 s. O sinal de pronto pode interromper a sequência a qualquer momento.
+* **Game Boy Advance**. O modelo horizontal índigo gira para mostrar a traseira. O cartucho de 57,5 × 35 × 9 mm sai do suporte na caixa de papel cartão e desce com o rótulo voltado para fora, conforme o [manual do GBA](https://www.nintendo.com/eu/media/downloads/support_1/game_boy_advance_4/GBA_Manual_UK_DE_FR.pdf). O aparelho volta a mostrar a tela aos 3,23 s.
+
+O teste `tests/fork/abertura-portateis.test.js` mede continuidade, posição da mídia no quadro, alinhamento e encaixe. Na revisão visual, confira se o estojo deixa o leitor livre, se a caixa fechada cobre o suporte e se a tampa aberta fica dentro do quadro. As gravações com Solstício simulam a espera por DuckStation e mGBA. Falta validar a passagem para os emuladores reais.
+
+#### Referências para a revisão visual
+
+* A [vista frontal em perspectiva do PlayStation](https://commons.wikimedia.org/wiki/File:PSX-Console-wController.png) e a [vista do SCPH-1000](https://commons.wikimedia.org/wiki/File:PlayStation-SCPH-1000-with-Controller.jpg) orientaram o recorte dos painéis laterais em volta da tampa, a posição da marca, as aletas verticais e as portas frontais com três grupos de contatos. São revisões distintas do aparelho cinza. A cena mantém as inscrições POWER e OPEN e o LED estreito na borda.
+* A [vista em perspectiva do GBA índigo](https://commons.wikimedia.org/wiki/File:Nintendo-Game-Boy-Advance-Purple-FL.jpg), a [frente](https://commons.wikimedia.org/wiki/File:Game_Boy_Advance_front.jpg) e o [verso](https://commons.wikimedia.org/wiki/File:Game_Boy_Advance_back.jpg) orientaram a curvatura da lente, os rebaixos de START e SELECT, a grade diagonal, o entalhe do leitor e a trava da tampa das pilhas. A etiqueta é ilustrativa, sem número de série real.
+* A [vista vertical do PS2 Fat](https://commons.wikimedia.org/wiki/File:PS2-Fat-Console-Vert.jpg) orientou as duas faces inclinadas da base, a continuidade das aletas na bandeja e o recuo das teclas. A foto mostra outra configuração de portas. A cena conserva as duas USB e a i.LINK da revisão já representada. A inclinação da base e a altura das teclas são estimativas.
+* A [frente do PSP 3000](https://commons.wikimedia.org/wiki/File:PSP-3000-Model.png) orientou os recortes junto aos gatilhos, os centros dos comandos, o analógico baixo com textura e a divisão das teclas de volume. A largura do aro da tampa e a posição dos componentes ópticos internos são aproximadas.
+* A [vista do Switch original com Joy-Con neon](https://commons.wikimedia.org/wiki/File:Nintendo-Switch-wJoyCons-BlRd-Standing-FL.jpg) orientou os eixos dos comandos, o tamanho do HOME e a posição das saídas de som. A concavidade dos analógicos e os detalhes da aba do cartão foram estimados. O teste de folga verifica a área central da mídia assentada nos dois portáteis.

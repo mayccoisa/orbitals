@@ -11,6 +11,8 @@
   // Plataforma → modelo fiel + gesto do drive + mídia (o que o jogo vem: DVD, cartucho, UMD, disquete).
   // Só entra aqui o que tem modelo desenhado; o resto cai na abertura de sempre.
   const PLATFORMS = {
+    psx: { skin: 'psx', drive: 'top', media: 'disc', mediaMm: 120 },
+    gba: { skin: 'gba', drive: 'slot', media: 'cart', mediaMm: 57.5 },
     psp: { skin: 'psp', drive: 'hatch', media: 'umd', mediaMm: 60 },
     sw: { skin: 'sw', drive: 'slot', media: 'cart', mediaMm: 31 },
     ps2: { skin: 'ps2', drive: 'tray', media: 'disc', mediaMm: 120 } // DVD de 120 mm, bandeja que sai pela frente
@@ -81,7 +83,8 @@
 
   function buildModel(g, shelf) {
     const sh = shelfOf(g, shelf);
-    const id = String((sh && sh.id) || '').toLowerCase();
+    const systemId = String((sh && sh.id) || '').toLowerCase();
+    const id = systemId === "ps1" ? "psx" : systemId;
     const info = Object.hasOwn(PLATFORMS,id) ? PLATFORMS[id] : null;
     const name = (sh && (sh.name || sh.title)) || (id ? id.toUpperCase() : '');
     return {
@@ -309,11 +312,11 @@
     cutDone = false;
     rootEl.style.display = '';
 
-    const portable = m.skin !== 'ps2';
+    const sharedModel = m.skin !== 'ps2';
     if (stage.dataset.skin !== m.skin) {
       const sky = stage.querySelector('.fkba-room canvas');
       sky.getContext('2d').clearRect(0,0,sky.width,sky.height);
-      if (portable) root.FORK_BOOT_PORTABLE?.backdrop(sky,m.skin);
+      if (sharedModel) root.FORK_BOOT_PORTABLE?.backdrop(sky,m.skin);
       else drawSky(sky);
     }
     stage.dataset.skin = m.skin;
@@ -354,25 +357,29 @@
       console.warn('[fork:boot-anim] cena 3D indisponível:', e && e.message);
     }
 
-    const MS = portable ? root.FORK_BOOT_PORTABLE?.timing[m.skin] : scene3d ? DRIVE_MS : STEP_MS;
+    const MS = sharedModel ? root.FORK_BOOT_PORTABLE?.timing[m.skin] : scene3d ? DRIVE_MS : STEP_MS;
     const closing = MS?.close || 600;
     void rootEl.offsetWidth;
     stage.classList.add('is-on');
 
     const rumble = (s, w, ms) => { if (typeof rumbleFn === 'function') { try { rumbleFn(s, w, ms); } catch (e) { console.warn('[fork:boot-anim] rumble:', e && e.message); } } };
 
-    if (reduced || (portable && !scene3d)) {
+    if (reduced || (sharedModel && !scene3d)) {
       setStep(5);
       return true;
     }
     at(0, () => { setStep(1); sound('playLaunchStart'); rumble(.45, .25, 90); });
-    at(MS.open, () => { if (!scene3d) measure(); setStep(2, MS.rise - MS.open); sound(portable ? 'playMediaSeat' : 'playDriveOpen'); rumble(.3, .2, 60); });
+    at(MS.open, () => { if (!scene3d) measure(); setStep(2, MS.rise - MS.open); sound(sharedModel ? 'playMediaSeat' : 'playDriveOpen'); rumble(.3, .2, 60); });
     at(MS.rise, () => { setStep(3, MS.seat - MS.rise); sound('playMediaRise'); });
     at(MS.seat, () => { setStep(4); sound('playMediaSeat'); rumble(.55, .4, 110); });
     at(MS.run, () => { setStep(5, closing); if (!scene3d) sound('playLaunchReady'); rumble(.25, .2, 60); });
+    if (scene3d && MS.click) at(MS.run + MS.click, () => {
+      sound('playPowerClick');
+      rumble(.32,.16,55);
+    });
     if (scene3d) at(MS.run + closing, () => sound('playLaunchReady'));
     // Rede de segurança: sem onRunReady (janela externa, jogo que demora), a cena fica de pé, sem animar nada.
-    at(MS.run + 1200, () => { if (stage) stage.classList.add('is-holding'); });
+    at(MS.run + Math.max(1200,closing), () => { if (stage) stage.classList.add('is-holding'); });
 
     void done;      // quem fecha a tela é o onRunReady (abaixo) ou o fim do jogo
     void hideAfter;

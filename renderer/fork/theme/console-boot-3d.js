@@ -137,7 +137,7 @@
     const graphite = plastic(0x242831);
     const black = plastic(0x030407);
     const silver = plastic(0x777c87);
-    const blue = plastic(0x2855cc);
+    const blue = plastic(0x104abb);
     const power = new THREE.MeshBasicMaterial({ color: 0x60ff88 });
     const led = new THREE.MeshBasicMaterial({ color: 0x479aff });
     function mesh(parent, geometry, material, x, y, z) {
@@ -164,6 +164,7 @@
       const part = mesh(parent, new THREE.PlaneGeometry(width,height),
         new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false }),x,y,z);
       part.rotation.set(0, Math.PI/2, Math.PI/2,'YXZ');
+      return part;
     }
     // Granulação fina do ABS sob uma luz rasante na tampa.
     const grain = root.document.createElement('canvas');
@@ -185,12 +186,12 @@
     shell.roughness = 0.57;
     // Dois volumes deslocados. As lâminas continuam pela frente e pelo topo.
     box(ps2, matBody, -0.045, -0.12, -0.19, 1.69, 2.77, 0.40, 0.012).castShadow = true;
-    box(ps2, black, -0.02, -0.02, 0.19, 1.74, 2.97, 0.36).castShadow = true;
+    box(ps2, black, -0.035, -0.038, 0.19, 1.69, 2.91, 0.36).castShadow = true;
     box(ps2, shell, 0, 0, skin-0.023, BODY.w, BODY.h, 0.046, 0.012).receiveShadow = true;
     for (let i = 0; i < 7; i++) {
       const z = 0.012 + i * 0.052;
       box(ps2, graphite, 0, top-0.022, z, BODY.w, 0.044, 0.025);
-      box(ps2, graphite, face-0.021, 0, z, 0.042, BODY.h, 0.025);
+      box(ps2, graphite, face-0.035, 0, z, 0.07, BODY.h, 0.025);
     }
     // Painel inferior recuado com grelha, USB e i.LINK.
     box(ps2, black, 0.806, 0.21, -0.19, 0.014, 2.04, 0.32);
@@ -208,15 +209,24 @@
       box(ps2, black, face+0.024, y, 0.266, 0.01, 0.46, 0.074);
       box(ps2, graphite, face+0.031, y, 0.263, 0.006, 0.42, 0.046);
       box(ps2, black, face+0.024, y, 0.119, 0.018, 0.36, 0.14, 0.028);
-      box(ps2, graphite, face+0.035, y, 0.12, 0.009, 0.29, 0.062);
+      for (let i=-1; i<=1; i++) {
+        const row = y+i*0.103;
+        box(ps2, graphite, face+0.035, row, 0.12, 0.009, 0.091, 0.065, 0.004);
+        for (let j=-1; j<=1; j++) {
+          box(ps2, black, face+0.04, row+j*0.028, 0.12, 0.003, 0.016, 0.032);
+        }
+      }
+      printFront(ps2,y < -1 ? '1':'2',face+0.034,y,0.326,0.046,0.042);
     }
     printFront(ps2,'MEMORY CARD',face+0.036,-1.15,0.268,0.35,0.042);
     printFront(ps2,'MEMORY CARD',face+0.036,-0.56,0.268,0.35,0.042);
     for (const [z, indicator] of [[0.265,power],[0.095,led]]) {
-      box(ps2, black, face, 1.353, z, 0.048, 0.213, 0.165, 0.009);
-      box(ps2, graphite, face+0.025, 1.353, z, 0.018, 0.18, 0.139, 0.008);
-      box(ps2, indicator, face+0.036, 1.41, z, 0.006, 0.022, 0.064);
+      box(ps2, black, face, 1.353, z, 0.048, 0.142, 0.139, 0.009);
+      box(ps2, graphite, face+0.025, 1.353, z, 0.026, 0.119, 0.117, 0.008);
+      box(ps2, indicator, face+0.04, 1.399, z, 0.006, 0.01, 0.046);
     }
+    const sony = printFront(ps2,'SONY',face+0.025,1.462,0.185,0.29,0.078);
+    sony.rotation.set(0,Math.PI/2,0);
     // Símbolos em baixo relevo na face estreita.
     const icons = root.document.createElement('canvas');
     icons.width = 320;
@@ -232,20 +242,33 @@
     ctx.stroke();
     const symbols = new THREE.CanvasTexture(icons);
     symbols.colorSpace = THREE.SRGBColorSpace;
-    mesh(ps2, new THREE.PlaneGeometry(0.34,0.2),
+    mesh(ps2, new THREE.PlaneGeometry(0.34,0.129),
       new THREE.MeshBasicMaterial({ map:symbols, transparent:true }),
-      face+0.038,1.35,0.18).rotation.y = Math.PI/2;
-    // Base baixa com duas abas de apoio e núcleo azul entre as peças de grafite.
-    box(ps2, matBody, 0, -top-0.099, 0, 1.94, 0.052, 1.26, 0.022).castShadow = true;
-    box(ps2, blue, 0, -top-0.063, 0, 1.91, 0.031, 1.21, 0.013);
-    box(ps2, graphite, 0, -top-0.026, 0, 1.92, 0.052, 1.22, 0.021);
-    for (const side of [-1,1]) {
-      box(ps2, matBody, 0, -top+0.019, side*0.425, 1.79, 0.075, 0.065, 0.014);
-      for (let i=0; i<3; i++) {
-        box(ps2, black, 0, -top, side*(0.49+0.036*i), 1.74, 0.004, 0.014);
-      }
+      face+0.042,1.342,0.18).rotation.y = Math.PI/2;
+    // O suporte vertical tem duas cunhas azuis e uma canaleta estreita.
+    box(ps2, matBody, 0, -top-0.021, 0, 1.45, 0.042, 0.81, 0.009);
+    const wedge = new THREE.Shape();
+    wedge.moveTo(0,0);
+    wedge.lineTo(0,0.31);
+    wedge.lineTo(0.394,0.016);
+    wedge.lineTo(0.394,0);
+    wedge.closePath();
+    const foot = new THREE.ExtrudeGeometry(wedge,{
+      depth:1.44, bevelThickness:0.006, bevelSize:0.005, bevelSegments:3
+    });
+    const shades = [];
+    for (let i=0; i<foot.attributes.position.count; i++) {
+      const t=foot.attributes.position.getX(i)/0.394;
+      shades.push(0.28,0.33+1.7*t,0.52+0.7*t);
     }
-    ps2.position.y = floor.position.y + 0.125 + top;
+    foot.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
+    blue.vertexColors=true;
+    for (const side of [-1,1]) {
+      const wing=mesh(ps2,foot,blue,side*0.72,-top-0.037,side*0.397);
+      wing.rotation.y=-side*Math.PI/2;
+      wing.castShadow=wing.receiveShadow=true;
+    }
+    ps2.position.y = floor.position.y + 0.042 + top;
 
     // A gaveta ocupa a metade superior da frente. A borda inteira do DVD
     // precisa passar pela carcaça antes de se aproximar do plano da bandeja.
@@ -261,8 +284,10 @@
     for (const dx of [-0.29,0.29]) {
       box(tray, graphite, seat.x+dx, seat.y-0.558, 0.217, 0.105, 0.05, 0.04, 0.008);
     }
-    printFront(tray,'PlayStation 2',face+0.037,0.957,0.183,0.40,0.064);
-    printFront(tray,'DVD',face+0.037,-0.097,0.183,0.19,0.068);
+    for (let i=0; i<6; i++) {
+      box(tray, graphite, face+0.036, seat.y, 0.055+i*0.052, 0.024, 1.452, 0.025, 0.003);
+    }
+    box(tray,black,face+0.05,seat.y,0.185,0.01,0.11,0.121,0.004);
     // Trilhos de injeção e abertura do leitor sob o DVD.
     for (const side of [-1,1]) {
       box(tray, matGloss, seat.x, seat.y+side*0.658, 0.209, 1.35, 0.027, 0.021, 0.004);
@@ -282,7 +307,10 @@
       const mark = ink(tex);
       mark.color.setHex(0x4873ff);
       mesh(ps2, new THREE.PlaneGeometry(1.18,0.57), mark, 0, 0.02, skin+0.002);
-      mesh(tray, new THREE.PlaneGeometry(0.126,0.168), ink(badge), face+0.037, seat.y, 0.185).rotation.y = Math.PI/2;
+      mesh(tray, new THREE.PlaneGeometry(0.126,0.168), ink(badge), face+0.057, seat.y, 0.185).rotation.y = Math.PI/2;
+      const title=printFront(ps2,'PlayStation 2',0,-0.185,skin+0.003,0.586,0.124);
+      title.rotation.set(0,0,0);
+      title.material.color.setHex(0x10131b);
       redraw();
     });
 

@@ -65,7 +65,7 @@
     }, afterMs);
   }
 
-  function tone(c, scale, freq, startOffset, duration, gainPeak, type) {
+  function tone(c, scale, freq, startOffset, duration, gainPeak, type, attack=0.024) {
     const peak = gainPeak * scale;
     if (peak <= 0.0005) return;
     const now = c.currentTime + startOffset;
@@ -74,7 +74,7 @@
     osc.type = type || 'sine';
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(peak, now + 0.024);
+    gain.gain.exponentialRampToValueAtTime(peak, now + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(c.destination);
@@ -190,6 +190,20 @@
     }
   }
 
+  function playPowerClick() {
+    const c = ensureCtx();
+    if (!c) return;
+    const scale = currentGainScale();
+    if (scale <= 0) return;
+    try {
+      tone(c, scale, 1580, 0, 0.018, 0.038, 'triangle', 0.002);
+      tone(c, scale, 310, 0.008, 0.055, 0.048, 'triangle', 0.004);
+      scheduleSuspend(360);
+    } catch (e) {
+      console.warn('[fork:motion-sound] playPowerClick failed:', e.message);
+    }
+  }
+
   const api = Object.freeze({
     isEnabled,
     setEnabled,
@@ -199,7 +213,8 @@
     playLaunchError,
     playDriveOpen,
     playMediaRise,
-    playMediaSeat
+    playMediaSeat,
+    playPowerClick
   });
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
