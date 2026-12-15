@@ -3476,7 +3476,7 @@ function museumData(){
 // a game's pictures for the museum's wall, as museumData gives them (Museum.refreshArt: new art while it's open)
 function musArtOf(g){const a=g&&g.art||{};return {spine:a.spine||null,back:a.back?(/^bsfile:/.test(a.back)?a.back+(a.back.includes("?")?"&":"?")+"t=1024":a.back):null,disc:a.disc||null,boxFull:!!(a.front&&a.back&&a.spine)}}
 let musOpenTok=0;
-function openMuseum(at){uiCrumb("Museum");
+function openMuseum(at){if(!window.Museum&&window.FORK_3D){FORK_3D.load();toast(FORK_3D.textoCarregando());return} /* [FORK] 3D ainda chegando: avisa e não abre sozinho depois (fork/util/lazy-3d.js) */uiCrumb("Museum");
   if(sysBusy()||(mode!=="browse"&&mode!=="details"))return;if(!window.Museum||!Museum.available()){toast("The museum needs WebGL, which isn't available here");return}
   if(!allShelves.some(sh=>(sh.kind==="console"||sh.kind==="steam")&&sh.items.some(isGame))){toast("Nothing on the shelves yet");return}
   closeDetails(true);musLaunch=null;
@@ -3812,7 +3812,7 @@ setInterval(attractCheck,5000);
 // warm the museum's shaders a few seconds after start, while nothing is happening, so its first open doesn't stutter
 // warm the museum's shaders once you've been idle a few seconds (it's one long task; never mid-scroll)
 const warmStart=performance.now();
-(function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return;if(mode!=="browse"||document.body.classList.contains("fkc-console-theme"))return warmLater(); /* [FORK] D3 */if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); /* never while the shelf is still filling in */if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); /* while you're browsing it waits for a pause (up to 30 s), so any small hitch lands when nothing is moving */const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})(); // the first quiet moment after startup (a controller that never rests used to hold this back for good) // sooner than before (was 6 s): a first visit right after startup used to pay for setting up the 3D room
+(function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return window.FORK_3D&&FORK_3D.pendente()?warmLater():undefined; /* [FORK] 3D ainda chegando: fork/util/lazy-3d.js */if(mode!=="browse"||document.body.classList.contains("fkc-console-theme"))return warmLater(); /* [FORK] D3 */if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); /* never while the shelf is still filling in */if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); /* while you're browsing it waits for a pause (up to 30 s), so any small hitch lands when nothing is moving */const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})(); // the first quiet moment after startup (a controller that never rests used to hold this back for good) // sooner than before (was 6 s): a first visit right after startup used to pay for setting up the 3D room
 // Heavy 3D models (a 50 MB console, say) are made into a light copy once, in a background worker, so the museum never
 // has to chew through millions of triangles. Your file stays as it is; Orbitals Game keeps the copy in themes\<system>\.optimized.
 const idleNow=()=>mode==="browse"&&performance.now()-lastInputAt>1200&&!document.hidden;
@@ -4755,6 +4755,7 @@ function revealShelf(){
     if(sp&&startIntoMuseum()&&mode==="browse"&&!sysBusy()){openInto="done";const m=$("museum");m.classList.add("instant");musBootSplash=()=>{musBootSplash=null;m.classList.remove("instant");splashOut()};openMuseum();
       if(mode!=="museum"){m.classList.remove("instant");musBootSplash=null;splashOut()}else setTimeout(()=>{if(musBootSplash)musBootSplash()},4500);afterReveal();return} /* [FORK] afterReveal (prewarm + FORK_HUB.init): abrindo no museu o init do fork também roda; o museu já foi aberto, openInto="done" */ // safety: never leave the logo up
     afterReveal();splashOut()}; // [FORK] monta/abre o véu do Console antes do splash sair para não expor a prateleira 3D
+  if(openInto==="museum"&&window.FORK_3D&&FORK_3D.pendente()&&!revealShelf.w3d){revealShelf.w3d=1;Promise.race([FORK_3D.load(),new Promise(r=>setTimeout(r,3000))]).then(()=>revealShelf());return} /* [FORK] Abrir em Museu espera o 3D, teto 3 s (fork/util/lazy-3d.js) */
   if(st==="off"||!sp){reveal();return}
   // The shelf is built, its covers decoded and drawn (hidden): only now does the light sweep across the logo, with the
   // busy part of the launch over, then the shelf comes in. A short pause first lets the last of the loading settle.
