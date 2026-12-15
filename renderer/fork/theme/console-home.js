@@ -228,35 +228,19 @@
     const sessions = Number(s.sessions) || 0;
     const total = Number(s.totalSec) || 0;
     box.innerHTML = `
-      <div class="fkh-h-eyebrow"><span class="fkh-h-plat">${esc(platName(e.shelf))}</span><span>${esc(fmtWhen(last))}</span></div>
+      <div class="fkh-h-eyebrow"><span class="fkh-h-plat">${esc(platName(e.shelf))}</span></div>
       <h1 class="fkh-h-title">${esc(g.title)}</h1>
       <div class="fkh-h-stats">
         ${stat(t('Tempo de jogo'), total ? fmtDuration(total) : '0 min')}
         ${stat(t('Sessões'), String(sessions))}
-        ${stat(t('Média por sessão'), sessions ? fmtDuration(total / sessions) : '0 min')}
         ${stat(t('Última sessão'), fmtWhen(last))}
-      </div>
-      <div class="fkh-h-cards">
-        <div class="fkh-h-card" data-h="save"><span class="fkh-h-ico">${ico('save')}</span><div><span class="fkh-h-k">${t('Save')}</span><span class="fkh-h-v">…</span></div></div>
-        <div class="fkh-h-card" data-h="ach" hidden><span class="fkh-h-ico">${ico('trophy')}</span><div><span class="fkh-h-k">${t('Conquistas')}</span><span class="fkh-h-v"></span><span class="fkh-h-bar"><i></i></span></div></div>
-        <div class="fkh-h-card fkh-h-act" data-h="act"><div><span class="fkh-h-k">${t('Últimos 14 dias')}</span><span class="fkh-h-spark"></span></div></div>
+        <div class="fkh-hs" data-h="ach" hidden><span class="fkh-hs-k">${t('Conquistas')}</span><span class="fkh-hs-v fkh-hs-ach">${ico('trophy')}<span></span></span></div>
       </div>`;
     box.classList.remove('fkh-h-in'); void box.offsetWidth; if (!lowFx()) box.classList.add('fkh-h-in');
-    paintSave(box, g.id);
-    // conquistas e atividade: só depois que o foco para no jogo (evita IPC a cada passo do D-pad)
+    // conquistas: só depois que o foco para no jogo (evita IPC a cada passo do D-pad)
     clearTimeout(st.heroTimer);
     const gid = g.id;
     st.heroTimer = setTimeout(() => loadHeroExtras(gid), 160);
-  }
-
-  function paintSave(box, gid) {
-    const el = box.querySelector('[data-h="save"] .fkh-h-v');
-    if (!el) return;
-    if (!st.vault) { el.textContent = st.vaultFailed ? t('Cofre indisponível') : t('Carregando…'); return; }
-    const sv = latestSave(st.vault, gid);
-    el.textContent = !sv ? t('Fora do Cofre de saves')
-      : sv.atMs ? t('Backup {quando} · {tam}', { quando: fmtWhen(sv.atMs).toLowerCase(), tam: fmtBytes(sv.bytes) })
-      : t('Sem backup ainda');
   }
 
   async function loadHeroExtras(gid) {
@@ -266,41 +250,15 @@
     // conquistas: o resumo de todos os jogos vem uma vez por montagem (só earned/total), não a lista do jogo a cada foco
     if (!st.achMap && api.achievementsSummaryMap) st.achMap = api.achievementsSummaryMap().catch(e => { log('conquistas', e); return null; });
     const game = (st.row.find(r => r.game && r.game.id === gid) || {}).game || {};
-    const [ach, act] = await Promise.all([
-      Promise.resolve(st.achMap).then(m => achOf(m, gid, game.title)),
-      api.activityByGame ? api.activityByGame(gid, 400).catch(e => { log('atividade', e); return null; }) : null
-    ]);
+    const ach = await Promise.resolve(st.achMap).then(m => achOf(m, gid, game.title));
     if (!st || st.token !== token || st.focusId !== gid) return;
     const box = st.host.querySelector('.fkh-hero');
     if (!box) return;
     const a = box.querySelector('[data-h="ach"]');
     if (a && ach && ach.total) {
       a.hidden = false;
-      a.querySelector('.fkh-h-v').textContent = t('{n} de {total}', { n: ach.earned || 0, total: ach.total });
-      a.querySelector('.fkh-h-bar i').style.width = Math.round((ach.earned || 0) / ach.total * 100) + '%';
+      a.querySelector('.fkh-hs-ach span').textContent = t('{n} de {total}', { n: ach.earned || 0, total: ach.total });
     }
-    const sp = box.querySelector('.fkh-h-spark');
-    if (sp && act) {
-      if (act.sessions && act.avgSec) {
-        const v = box.querySelectorAll('.fkh-hs-v');
-        if (v[2]) v[2].textContent = fmtDuration(act.avgSec);
-      }
-      const days = lastDays(act.recentSessions, Date.now(), 14);
-      const max = Math.max(1, ...days);
-      sp.innerHTML = days.map(x => `<i class="${x ? '' : 'z'}" style="height:${x ? Math.max(12, Math.round(x / max * 100)) : 8}%"></i>`).join('');
-    }
-  }
-
-  async function loadVault(token) {
-    const api = forkApi();
-    if (!api || !api.saveVaultList) { if (st) st.vaultFailed = true; return; }
-    try {
-      const v = await api.saveVaultList({});
-      if (!st || st.token !== token) return;
-      st.vault = v;
-    } catch (e) { log('cofre', e); if (st) st.vaultFailed = true; }
-    const box = st && st.host && st.host.querySelector('.fkh-hero');
-    if (box && st.focusId) paintSave(box, st.focusId);
   }
 
   // ---- trilhos (montam depois do primeiro quadro; trilho sem dados não aparece) ----
@@ -475,7 +433,7 @@
     showFocus(st.row.length ? 0 : null);
     // os trilhos esperam o primeiro quadro do Início
     const token = st.token;
-    st.railTimer = setTimeout(() => requestAnimationFrame(() => { if (st && st.token === token) { loadRails(token); if (st.hf) loadVault(token); } }), 0);
+    st.railTimer = setTimeout(() => requestAnimationFrame(() => { if (st && st.token === token) loadRails(token); }), 0);
     if (root.FORK_HUB && root.FORK_HUB.mountOnboardingChecklist) {
       root.FORK_HUB.mountOnboardingChecklist(st.scroller, {
         openSettings: (_sec, cat) => { if (root.FORK_CONSOLE_SETTINGS && root.FORK_CONSOLE_SETTINGS.open) root.FORK_CONSOLE_SETTINGS.open({ category: cat || 'system' }); }

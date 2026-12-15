@@ -2,6 +2,14 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.38.0-nightling.9] · 2026-12-15
+
+### Lighter New Home, Library › Apps and translucent notifications
+- **Lighter single-line New Home hero (`ui.homeFoco`):** softer typography (weight `600`/`500`, no horizontal stretch), title locked to 1 line with ellipsis so long names never shift the layout, platform-only eyebrow and a single translucent stats bar with dividers (**Play time · Sessions · Last session · Achievements** with trophy icon), positioned lower to give the backdrop more breathing room.
+- **Always-rounded top tab selector:** thinner concentric pill focus ring (`1.5px`) with no square outline artifacts.
+- **Music & Social moved to Library › Apps:** YouTube Music, Spotify, Discord and Advanced now live in the new **Apps** tab inside Library (Console and Desktop), removing the Music icon from the top bar.
+- **Translucent notifications with user avatar:** Steam avatar CDN domains added to the toast CSP (with automatic initials fallback on load error) and toast surface updated to frosted translucent glass.
+
 ## [1.38.0-nightling.7] · 2026-12-14
 
 ### Armoury Crate opens on console boot

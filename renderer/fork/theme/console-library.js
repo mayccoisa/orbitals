@@ -84,9 +84,10 @@
 
   function visibleLibTabs(showRepacks) {
     const base = showRepacks ? [...LIB_TABS, { id: 'repacks', label: 'Repacks', icon: 'download' }] : [...LIB_TABS];
-    return [...base, { id: 'downloads', label: 'Downloads', icon: 'download' }];
+    return [...base, { id: 'downloads', label: 'Downloads', icon: 'download' }, { id: 'apps', label: 'Apps', icon: 'music' }];
   }
   const downloadsMod = () => root.FORK_STEAM_DOWNLOADS || null;
+  const musicMod = () => root.FORK_MUSIC_HUB || null;
 
   const GRID_SORTS = [
     { id: 'name', label: t('Nome (A–Z)') },
@@ -516,6 +517,7 @@
     if (st.view === 'collections') return 'collections';
     if (st.view === 'repacks') return 'repacks';
     if (st.view === 'downloads') return 'downloads';
+    if (st.view === 'apps') return 'apps';
     if (st.view === 'favorites') return 'favorites';
     if (st.view === 'grid' && st.platId === 'all') return 'all';
     return 'spines';
@@ -526,12 +528,22 @@
     if (tabId !== 'downloads' && st.view === 'downloads' && downloadsMod() && downloadsMod().unmount) {
       downloadsMod().unmount();
     }
+    if (tabId !== 'apps' && st.view === 'apps' && musicMod() && musicMod().unmount) {
+      musicMod().unmount();
+    }
     if (tabId !== 'collections' && colsMod() && colsMod().isDeep()) {
       st.view = 'spines';
       colsMod().backToOverview();
     }
     if (tabId === 'downloads') {
       st.view = 'downloads';
+      st.platId = '';
+      render();
+      if (st.engine) st.engine.enterGroup('content');
+      return;
+    }
+    if (tabId === 'apps') {
+      st.view = 'apps';
       st.platId = '';
       render();
       if (st.engine) st.engine.enterGroup('content');
@@ -606,6 +618,14 @@
       const dlHost = wrap.querySelector('.fkl-dl-host');
       if (dlHost && downloadsMod() && downloadsMod().mount) {
         downloadsMod().mount(dlHost, { engine: st.engine, consoleMode: true, tab: st.dlTab });
+      }
+    } else if (st.view === 'apps') {
+      if (st.io) { st.io.disconnect(); st.io = null; }
+      if (st.vg) { st.vg.destroy(); st.vg = null; }
+      wrap.innerHTML = tabsBar + '<div class="fkl-apps-host"></div>';
+      const appsHost = wrap.querySelector('.fkl-apps-host');
+      if (appsHost && musicMod() && musicMod().mount) {
+        musicMod().mount(appsHost, { engine: st.engine, consoleMode: true, tab: st.appsTab });
       }
     } else if (st.view === 'favorites') {
       wrap.innerHTML = tabsBar + gridHtml({ id: 'favorites', games: [] }, true);
@@ -984,6 +1004,7 @@
     if (colsMod()) colsMod().unmount();
     if (st.repackReady && repackMod()) repackMod().unmount();
     if (st.view === 'downloads' && downloadsMod() && downloadsMod().unmount) downloadsMod().unmount();
+    if (st.view === 'apps' && musicMod() && musicMod().unmount) musicMod().unmount();
     st.token = null;
     if (st.host) st.host.innerHTML = '';
     st = null;
@@ -1024,6 +1045,16 @@
       }
       if (act === 'back') return 'bar';
       const r = downloadsMod().handleAction ? downloadsMod().handleAction(act, st.engine) : false;
+      if (r === 'bar') return 'bar';
+      if (r) return true;
+    }
+    if (st.view === 'apps' && musicMod()) {
+      const f = st.engine && st.engine.focused();
+      if (act === 'ok' && f && f.hasAttribute('data-ltab')) {
+        setLibTab(f.getAttribute('data-ltab'));
+        return true;
+      }
+      const r = musicMod().handleAction ? musicMod().handleAction(act, st.engine) : false;
       if (r === 'bar') return 'bar';
       if (r) return true;
     }
@@ -1073,6 +1104,11 @@
       if (!st) return;
       st.dlTab = req && req.tab;
       setLibTab('downloads');
+    },
+    openApps: req => {
+      if (!st) return;
+      st.appsTab = req && req.tab;
+      setLibTab('apps');
     },
     // Y na Biblioteca (console.js): false quando não cabe aqui, e o Y busca como em todo lugar
     toggle3d: () => {

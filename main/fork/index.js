@@ -2636,7 +2636,7 @@ function init(d) {
           showToast: true,
           toastPayload: {
             type: 'friend', kind: ev.type, friend: f,
-            settings: { toastPosition: cfg.toastPosition || 'bottom-right', toastStyle: cfg.toastStyle === 'compact' ? 'compact' : 'card', toastScale: cfg.toastScale || 100, toastSeconds: Math.min(Number(cfg.toastSeconds) || 5, 6), toastSound: false, toastTimeBar: cfg.toastTimeBar, toastMaxVisible: 1 }
+            settings: { toastPosition: cfg.toastPosition || 'bottom-right', toastStyle: cfg.toastStyle || 'card', toastScale: cfg.toastScale || 100, toastSeconds: Math.min(Number(cfg.toastSeconds) || 5, 6), toastSound: false, toastTimeBar: cfg.toastTimeBar, toastMaxVisible: 1 }
           }
         });
       }

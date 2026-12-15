@@ -237,10 +237,6 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
         </nav>
         <div class="fk-top-right">
           ${window.FORK_NOTIFICATIONS ? window.FORK_NOTIFICATIONS.bellHtml('fk-pill fk-notif-btn') : ''}
-          <button type="button" class="fk-pill" data-top="music" data-fk-music-btn title="${t('Música · YouTube Music e Spotify')}">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-            <span>${t('Música')}</span>
-          </button>
           <button type="button" class="fk-pill" data-top="steam-downloads" data-fk-steam-dl-btn title="${t('Downloads e atualizações da Steam')}">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
             <span>Downloads</span>
@@ -1087,7 +1083,14 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     render();
   }
   const openDownloads = (opts = {}) => openSubView('downloads', 'downloadsTab', (opts && opts.tab) || 'queue');
-  const openMusic = (opts = {}) => openSubView('music', 'musicTab', (opts && opts.tab) || 'ytmusic');
+  const openMusic = (opts = {}) => {
+    if (window.FORK_DESKTOP_LIBRARY && typeof window.FORK_DESKTOP_LIBRARY.openApps === 'function') {
+      window.FORK_DESKTOP_LIBRARY.openApps(opts);
+      setMod('platforms');
+      return;
+    }
+    openSubView('music', 'musicTab', (opts && opts.tab) || 'ytmusic');
+  };
 
   function render() {
     if (!root || !ctx) return;

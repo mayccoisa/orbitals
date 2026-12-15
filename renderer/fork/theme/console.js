@@ -31,6 +31,7 @@
 
   ICONS.bell = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
   ICONS.download = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>';
+  ICONS.music = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
   ICONS.manual = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2.2-1.5-5.2-2-8.5-1.4v14c3.3-.6 6.3-.1 8.5 1.4 2.2-1.5 5.2-2 8.5-1.4v-14C17.2 4 14.2 4.5 12 6z"/><path d="M12 6v14"/></svg>';
   ICONS.mods = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5a3 3 0 0 0-3.7 3.7l-6.3 6.3a1.8 1.8 0 0 0 2.5 2.5l6.3-6.3a3 3 0 0 0 3.7-3.7l-1.9 1.9-2.5-.4-.4-2.5z"/><path d="M16 14l4 4m-2-5 3 3"/></svg>';
   ICONS.none = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>';
@@ -295,17 +296,12 @@
 
   function openMusic(req) {
     if (!rootEl || !engine) return;
-    pendingMusicReq = req && typeof req === 'object' ? req : null;
-    section = 'music';
-    libDeep = false;
-    engine.setScreen('music');
-    paintSelection();
-    showHosted();
-    zone = 'content';
-    if (engine && (!engine.focused() || engine.focused().getAttribute('data-fx-group') === 'bar')) {
-      engine.enterGroup('content');
+    setSection('library');
+    if (lib() && typeof lib().openApps === 'function') {
+      lib().openApps(req && typeof req === 'object' ? req : null);
+      zone = 'content';
+      paintFooter(engine && engine.context());
     }
-    paintFooter(engine && engine.context());
   }
 
   const homeShell = {
@@ -356,7 +352,6 @@
           ${tabsHtml()}
         </div>
         <div class="fkc-tools">
-          <button type="button" class="fkc-ico" data-tool="music" data-fk-music-btn title="${t('Música')}" aria-label="${t('Música')}" data-fx data-fx-group="bar" data-fx-id="tool-music" data-fx-hints="ok:${t('Abrir Música')}">${ICON.music}</button>
           <button type="button" class="fkc-ico fkc-friends-btn" data-tool="friends" title="${t('Amigos')}" aria-label="${t('Amigos')}" data-fx data-fx-group="bar" data-fx-id="tool-friends" data-fx-hints="ok:${t('Ver amigos')}">${ICON.users}<span class="fkc-friends-count" data-fk-friends-count hidden></span></button>
           <button type="button" class="fkc-ico" data-tool="notif" title="${t('Notificações')}" aria-label="${t('Notificações')}" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:${t('Abrir Notificações')}">${ICON.bell}<span class="fkc-notif-badge" data-fk-notif-badge hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="settings" title="${t('Configurações')}" aria-label="${t('Configurações')}" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:${t('Abrir Configurações')}">${ICON.gear}</button>
@@ -380,7 +375,6 @@
           ${tabsHtml()}
         </div>
         <div class="fkc-tools">
-          <button type="button" class="fkc-ico" data-tool="music" data-fk-music-btn title="${t('Música')}" aria-label="${t('Música')}" data-fx data-fx-group="bar" data-fx-id="tool-music" data-fx-hints="ok:${t('Abrir Música')}">${ICON.music}</button>
           <button type="button" class="fkc-ico fkc-friends-btn" data-tool="friends" title="${t('Amigos')}" aria-label="${t('Amigos')}" data-fx data-fx-group="bar" data-fx-id="tool-friends" data-fx-hints="ok:${t('Ver amigos')}">${ICON.users}<span class="fkc-friends-count" data-fk-friends-count hidden></span></button>
           <button type="button" class="fkc-ico" data-tool="notif" title="${t('Notificações')}" aria-label="${t('Notificações')}" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:${t('Abrir Notificações')}">${ICON.bell}<span class="fkc-notif-badge" data-fk-notif-badge hidden>0</span></button>
           <button type="button" class="fkc-ico" data-tool="settings" title="${t('Configurações')}" aria-label="${t('Configurações')}" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:${t('Abrir Configurações')}">${ICON.gear}</button>

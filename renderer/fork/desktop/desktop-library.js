@@ -72,6 +72,7 @@
     starLine: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
     library: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/></svg>',
     download: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>',
+    music: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
     box: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
     game: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7h11a4.5 4.5 0 0 1 4.4 3.6l.9 4.8a2.7 2.7 0 0 1-4.7 2.2L16 15.5H8l-2.1 2.1a2.7 2.7 0 0 1-4.7-2.2l.9-4.8A4.5 4.5 0 0 1 6.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.8" r="0.9" fill="currentColor"/><circle cx="17.5" cy="12.2" r="0.9" fill="currentColor"/></svg>',
     clock: '<svg class="fkdl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -264,7 +265,8 @@
       { id: 'collections', label: t('Coleções'), icon: 'collections', cnt: colCache.items.length },
       { id: 'favorites', label: t('Favoritos'), icon: 'starLine', cnt: favCount },
       { id: 'all', label: t('Todos os jogos'), icon: 'library', cnt: allCount },
-      { id: 'downloads', label: t('Downloads'), icon: 'download', cnt: 0 }
+      { id: 'downloads', label: t('Downloads'), icon: 'download', cnt: 0 },
+      { id: 'apps', label: 'Apps', icon: 'music', cnt: 0 }
     ];
     if (repackAllowed) tabs.push({ id: 'repacks', label: 'Repacks', icon: 'box', cnt: 0 });
 
@@ -688,6 +690,8 @@
         });
       } else if (uiState.subTab === 'downloads') {
         body = '<div class="fkdl-dl-host"></div>';
+      } else if (uiState.subTab === 'apps') {
+        body = '<div class="fkdl-apps-host"></div>';
       } else if (uiState.subTab === 'repacks') {
         body = `<div class="fkdl-empty"><h3>Repacks</h3><p>${t('Abra a aba Repacks no Modo Console ou na Loja para explorar o catálogo completo.')}</p><button type="button" class="fkdl-btn pri" data-fkdl-open-store-repacks="1">${t('Abrir na Loja')}</button></div>`;
       }
@@ -714,6 +718,12 @@
       const dlHost = host.querySelector('.fkdl-dl-host');
       if (dlHost && root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.mount) {
         root.FORK_STEAM_DOWNLOADS.mount(dlHost, { consoleMode: false });
+      }
+    }
+    if (st.mode === 'platforms' && uiState.subTab === 'apps') {
+      const appsHost = host.querySelector('.fkdl-apps-host');
+      if (appsHost && root.FORK_MUSIC_HUB && root.FORK_MUSIC_HUB.mount) {
+        root.FORK_MUSIC_HUB.mount(appsHost, { consoleMode: false, tab: uiState.appsTab || undefined });
       }
     }
 
@@ -743,6 +753,9 @@
       btn.addEventListener('click', () => {
         if (uiState.subTab === 'downloads' && root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.unmount) {
           root.FORK_STEAM_DOWNLOADS.unmount();
+        }
+        if (uiState.subTab === 'apps' && root.FORK_MUSIC_HUB && root.FORK_MUSIC_HUB.unmount) {
+          root.FORK_MUSIC_HUB.unmount();
         }
         uiState.subTab = btn.dataset.fkdlTab;
         uiState.drillColId = null;
@@ -1023,12 +1036,22 @@
     if (uiState.subTab === 'downloads' && root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.unmount) {
       root.FORK_STEAM_DOWNLOADS.unmount();
     }
+    if (uiState.subTab === 'apps' && root.FORK_MUSIC_HUB && root.FORK_MUSIC_HUB.unmount) {
+      root.FORK_MUSIC_HUB.unmount();
+    }
     st = null;
+  }
+
+  function openApps(opts = {}) {
+    uiState.subTab = 'apps';
+    uiState.appsTab = (opts && opts.tab) || '';
+    if (st) render();
   }
 
   const API = {
     mount,
     unmount,
+    openApps,
     fmtYearHours,
     annualSecondsFromBuckets,
     orderDesktopPlatforms,

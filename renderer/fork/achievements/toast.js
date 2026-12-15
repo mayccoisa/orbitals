@@ -33,12 +33,13 @@ try {
     'new-game': '<rect x="2" y="9" width="16" height="10" rx="4"/><path d="M6.5 12v4M4.5 14h4"/><circle cx="12.5" cy="13" r="1" fill="currentColor"/><circle cx="14.5" cy="15" r="1" fill="currentColor"/><path d="M20 2.5v6M17 5.5h6"/>'
   };
 
-  function showIcon(src, symbolSvg) {
+  function showIcon(src, symbolSvg, onError) {
     const sym = $('symbol');
     if (symbolSvg && sym) sym.innerHTML = symbolSvg;
     if (!okIcon(src)) return;
     const icon = $('icon');
     icon.onload = () => { icon.style.display = 'block'; if (sym) sym.style.display = 'none'; };
+    if (typeof onError === 'function') icon.onerror = onError;
     icon.src = src;
   }
 
@@ -105,16 +106,17 @@ try {
     $('label').textContent = data.friend === 'jogando' ? t('Amigo começou a jogar') : t('Amigo ficou online');
     $('name').textContent = String(data.name || t('Amigo da Steam'));
     $('description').textContent = data.friend === 'jogando' ? String(data.game || t('Jogando')) : t('Online na Steam');
-    showIcon(data.avatar || '', '<circle cx="12" cy="8" r="4" fill="currentColor" stroke="none"/><path d="M4 21a8 8 0 0 1 16 0z" fill="currentColor" stroke="none"/>');
-    // Sem foto: iniciais sobre o gradiente do painel de amigos (mesma conta do console-friends.js), não o ícone genérico.
-    if (!okIcon(data.avatar)) {
+    const showFriendInitials = () => {
       const parts = String(data.name || '').trim().split(/\s+/).filter(Boolean);
       let h = 0;
       for (const c of String(data.id || data.name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
       const pic = document.querySelector('.pic');
       pic.classList.add('friend-ini', 'fkf-g' + ((h % 8) + 1));
       pic.textContent = ((parts[0] || '?')[0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
-    }
+    };
+    showIcon(data.avatar || '', '<circle cx="12" cy="8" r="4" fill="currentColor" stroke="none"/><path d="M4 21a8 8 0 0 1 16 0z" fill="currentColor" stroke="none"/>', showFriendInitials);
+    // Sem foto: iniciais sobre o gradiente do painel de amigos (mesma conta do console-friends.js), não o ícone genérico.
+    if (!okIcon(data.avatar)) showFriendInitials();
     const side = $('tro');
     if (data.friend === 'jogando' && okIcon(data.cover)) {
       const img = document.createElement('img');

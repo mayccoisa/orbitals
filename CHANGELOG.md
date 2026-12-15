@@ -2,6 +2,14 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.9] - 2026-12-15
+
+### Início novo mais leve, Biblioteca › Apps e notificação translúcida
+- **Destaque do Início novo (`ui.homeFoco`) suavizado e em linha única:** tipografia mais leve (peso `600`/`500`, sem distorção horizontal), título travado em 1 linha com reticências para nunca empurrar a fileira para baixo, apenas a tag de plataforma no topo e barra translúcida única com divisores para **Tempo de jogo · Sessões · Última sessão · Conquistas** (com ícone de troféu), posicionada mais abaixo para valorizar a arte de fundo.
+- **Seletor de abas sempre arredondado:** anel de foco concêntrico mais fino (`1,5 px`) acompanhando o formato pílula da barra superior sem cantos quadrados.
+- **Música e Social dentro de Biblioteca › Apps:** YouTube Music, Spotify, Discord e Avançado movidos para a nova aba **Apps** na Biblioteca (Console e Desktop), removendo o ícone de Música do topo.
+- **Notificações translúcidas com avatar do usuário:** liberados os domínios de avatar da Steam no CSP do toast (com fallback automático de iniciais em erro de rede) e atualizado o fundo para vidro fosco translúcido.
+
 ## [1.38.0-nightling.8] - 2026-12-15
 
 ## Orbitals Game v1.38.0-nightling.8
