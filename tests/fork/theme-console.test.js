@@ -185,8 +185,8 @@ test('foco: na barra, esquerda e direita ficam na barra; só baixo desce ao cont
   assert.equal(pickMove(rects[1], rects, groups, 'left', 'bar', lock), 0, 'esquerda volta para a Loja');
   assert.equal(pickMove(rects[0], rects, groups, 'down', 'bar', lock), 3, 'baixo desce ao conteúdo');
   assert.equal(pickMove(rects[2], rects, groups, 'right', 'bar', lock), -1, 'fim da barra não sai dela');
-  // fora da barra segue só a geometria
-  assert.equal(pickMove(rects[3], rects, groups, 'up', 'row-recent', lock), 0);
+  // do conteúdo, subir pelo direcional não pula para a barra (seções via LB/RB, barra via B)
+  assert.equal(pickMove(rects[3], rects, groups, 'up', 'row-recent', lock), -1);
 });
 
 test('teclado Console e notificações: Home/F1/G acionam o Guia e camadas de topo recebem Voltar', async () => {

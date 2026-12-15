@@ -691,61 +691,61 @@
       }
       if (section === 'library' && lib()) {
         const r = lib().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
       if (section === 'news' && news()) {
         const r = news().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
       if (section === 'store' && store()) {
         const r = store().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
       if (section === 'downloads' && downloads()) {
         const r = downloads().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
       if (section === 'music' && music()) {
         const r = music().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
       if (section === 'profile' && tab === 'overview' && profile()) {
         const r = profile().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
       if (section === 'profile' && tab === 'achievements' && achievements()) {
         const r = achievements().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
       if (section === 'profile' && tab === 'captures' && captures()) {
         const r = captures().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
       if (section === 'profile' && tab === 'saves' && saves()) {
         const r = saves().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
       if (section === 'home' && home()) {
         const r = home().handleAction(act, engine);
-        if (r === 'bar') toBar();
+        if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
       }
@@ -753,7 +753,6 @@
       // o painel do Cofre é nosso (foco espacial); as telas de hoje navegam com o próprio handleAction
       if (section === 'profile' && tab === 'saves') { if (engine.handle(act)) { zone = engine.context().group === 'content' ? 'content' : 'bar'; return true; } }
       else if (mod && mod.handleAction(act)) return true;
-      if (act === 'up') { toBar(); return true; }
       return true;
     }
 

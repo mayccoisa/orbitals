@@ -88,7 +88,7 @@
   background: transparent;
   cursor: pointer;
   flex: none;
-  width: max(210px, calc(296 * var(--fkc-u)));
+  width: max(248px, calc(280 * var(--fkc-u)));
   border-radius: calc(16 * var(--fkc-u));
   transform-origin: center center;
   transform: scale(0.9);

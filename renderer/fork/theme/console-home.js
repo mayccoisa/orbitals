@@ -212,8 +212,11 @@
     if (st.focusId === gid) return;
     st.focusId = gid;
     st.focusIdx = idx;
-    setBackdrop(e ? heroOf(st.ctx, e.game) : '');
-    if (st.hf) paintHero(e);
+    if (e) {
+      const bg = heroOf(st.ctx, e.game);
+      if (bg) setBackdrop(bg);
+    }
+    if (st.hf && e) paintHero(e);
   }
 
   // ---- destaque do jogo em foco (HOME-FOCO-NO-JOGO H7): sem botões e sem glifos (H12) ----
@@ -376,7 +379,13 @@
     const wrap = st.host.querySelector('.fkh-rails');
     if (!wrap) return;
     wrap.innerHTML = html;
-    wrap.querySelectorAll('[data-ri]').forEach(b => b.addEventListener('click', () => onRail(b.getAttribute('data-ri'))));
+    wrap.querySelectorAll('[data-ri]').forEach(b => {
+      b.addEventListener('click', () => onRail(b.getAttribute('data-ri')));
+      b.addEventListener('focus', () => {
+        const im = b.querySelector('img[src]');
+        if (im && im.getAttribute('src')) setBackdrop(im.getAttribute('src'));
+      });
+    });
   }
 
   function onRail(key) {
@@ -493,19 +502,29 @@
       const groups = homeGroups();
       const idx = groups.indexOf(grp);
       if (act === 'up') {
-        if (idx <= 0) return 'bar';
-        const prev = groups[idx - 1];
-        if (engine.enterGroup(prev)) {
-          scrollForGroup(prev);
+        if (idx <= 0) {
+          scrollForGroup('content');
           return true;
         }
-        return 'bar';
+        const prev = groups[idx - 1];
+        scrollForGroup(prev);
+        if (!engine.enterGroup(prev) && prev === 'content') {
+          const target = st.host.querySelector(`[data-row="${st.focusIdx != null ? st.focusIdx : 0}"]`) || st.host.querySelector('[data-fx-group="content"]');
+          if (target) engine.focus(target, 'move');
+        }
+        return true;
       }
-      if (idx >= 0 && idx < groups.length - 1) {
+      if (idx < 0) {
+        scrollForGroup('content');
+        engine.enterGroup('content');
+        return true;
+      }
+      if (idx < groups.length - 1) {
         const next = groups[idx + 1];
-        if (engine.enterGroup(next)) {
-          scrollForGroup(next);
-          return true;
+        scrollForGroup(next);
+        if (!engine.enterGroup(next)) {
+          const target = st.host.querySelector(`[data-fx-group="${CSS.escape(next)}"]`);
+          if (target) engine.focus(target, 'move');
         }
       }
       return true;

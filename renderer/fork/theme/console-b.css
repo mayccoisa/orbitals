@@ -11,19 +11,19 @@
 .fkl-spines { display: flex; flex-direction: column; gap: calc(32 * var(--fkc-u)); }
 .fkl-group { display: flex; flex-direction: column; gap: calc(14 * var(--fkc-u)); }
 .fkl-group-label { margin: 0; font-size: var(--fkc-label); font-weight: 500; color: var(--fkc-ink-2); }
-.fkl-group-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(176px, calc(228 * var(--fkc-u))), 1fr)); gap: calc(24 * var(--fkc-u)) calc(20 * var(--fkc-u)); }
+.fkl-group-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(194px, calc(248 * var(--fkc-u))), 1fr)); gap: calc(26 * var(--fkc-u)) calc(22 * var(--fkc-u)); }
 
 .fkl-spine {
   appearance: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--fkc-ink);
   background: transparent; text-align: start; display: flex; flex-direction: column; gap: calc(10 * var(--fkc-u));
-  border-radius: calc(14 * var(--fkc-u)); box-sizing: border-box;
+  border-radius: calc(16 * var(--fkc-u)); box-sizing: border-box;
   transition-property: transform; transition-duration: .16s;
 }
 .fkl-plat-cover {
-  position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: calc(14 * var(--fkc-u));
+  position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: calc(16 * var(--fkc-u));
   overflow: hidden; display: flex; align-items: center; justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.12); background: var(--fkc-surface);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
 }
 .fkl-plat-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; z-index: 1; }
 .fkl-plat-art.fit-contain { object-fit: contain; padding: 14px; box-sizing: border-box; }
