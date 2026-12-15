@@ -5,12 +5,10 @@
 // Nível 2: duas colunas Master-Detail com divisórias hairline, descrição contextual no foco e seletor
 // centralizado unificado (bandeiras SVG, ícones e amostras) para todos os seletores.
 // Input isolado via FORK_MODAL.open (_fkHandleAction + _fkClose).
-
 (() => {
   const esc = window.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const forkApi = () => (window.boxshelf && window.boxshelf.fork) || null;
   const bridge = () => window.BS_FORK_BRIDGE || null;
-
   const SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">';
   const ICONS = {
     system: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
@@ -21,39 +19,12 @@
     pad: SV + '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.6 6.06A3 3 0 0 0 5.08 18c1.04 0 1.92-.62 2.4-1.5L8.5 15h7l1.02 1.5c.48.88 1.36 1.5 2.4 1.5a3 3 0 0 0 2.98-3.35l-.6-6.06A4 4 0 0 0 17.32 5z"/></svg>',
     saves: SV + '<path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h8V4M8 14h8v7H8z"/></svg>',
     updown: SV + '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>',
-    check: SV + '<path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-    modeConsole: SV + '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
-    modeDesktop: SV + '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg>',
-    padAuto: SV + '<circle cx="12" cy="12" r="8"/><path d="M9.5 12.2l1.8 1.8 3.6-4"/></svg>',
-    padPS: '<svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l5 5M9 6l-5 5" stroke="#7ab8ff"/><circle cx="15" cy="10" r="3" stroke="#ff8a80"/><rect x="21" y="7" width="5.5" height="5.5" rx="0.6" stroke="#d8a0ff"/></svg>',
-    padXbox: '<svg viewBox="0 0 30 20" fill="none" stroke-width="1.5"><circle cx="7" cy="10" r="3.4" stroke="#5bd16a"/><circle cx="15" cy="10" r="3.4" stroke="#ef5350"/><circle cx="23" cy="10" r="3.4" stroke="#4f9bff"/></svg>',
-    padNin: '<svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="9" height="12" rx="3"/><rect x="18" y="4" width="9" height="12" rx="3"/><circle cx="7.5" cy="8.5" r="1" fill="currentColor"/><circle cx="22.5" cy="11.5" r="1" fill="currentColor"/></svg>',
-    btnBottom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="5.5" r="2.2" opacity="0.35"/><circle cx="18.5" cy="12" r="2.2" opacity="0.35"/><circle cx="5.5" cy="12" r="2.2" opacity="0.35"/><circle cx="12" cy="18.5" r="2.8" fill="currentColor"/></svg>',
-    btnRight: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="5.5" r="2.2" opacity="0.35"/><circle cx="18.5" cy="12" r="2.8" fill="currentColor"/><circle cx="5.5" cy="12" r="2.2" opacity="0.35"/><circle cx="12" cy="18.5" r="2.2" opacity="0.35"/></svg>',
-    spdSlow: '<svg viewBox="0 0 24 20" fill="currentColor"><rect x="3" y="12" width="4" height="6" rx="1"/><rect x="10" y="8" width="4" height="10" rx="1" opacity="0.22"/><rect x="17" y="4" width="4" height="14" rx="1" opacity="0.22"/></svg>',
-    spdMed: '<svg viewBox="0 0 24 20" fill="currentColor"><rect x="3" y="12" width="4" height="6" rx="1"/><rect x="10" y="8" width="4" height="10" rx="1"/><rect x="17" y="4" width="4" height="14" rx="1" opacity="0.22"/></svg>',
-    spdFast: '<svg viewBox="0 0 24 20" fill="currentColor"><rect x="3" y="12" width="4" height="6" rx="1"/><rect x="10" y="8" width="4" height="10" rx="1"/><rect x="17" y="4" width="4" height="14" rx="1"/></svg>',
-    music: SV + '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
-    user: SV + '<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
-    globe: SV + '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>'
+    check: SV + '<path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
   };
-
-  // Bandeiras vetoriais (zero emojis, conforme guia.md) para o seletor de idioma
-  const FLAGS = {
-    pt: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#009b3a"/><polygon points="15,2.5 26.5,10 15,17.5 3.5,10" fill="#ffdf00"/><circle cx="15" cy="10" r="4.2" fill="#002776"/><path d="M11.2 9.2c2.5-.8 5.4-.4 7.6 1.1" fill="none" stroke="#fff" stroke-width="0.9"/></svg>',
-    'pt-br': '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#009b3a"/><polygon points="15,2.5 26.5,10 15,17.5 3.5,10" fill="#ffdf00"/><circle cx="15" cy="10" r="4.2" fill="#002776"/><path d="M11.2 9.2c2.5-.8 5.4-.4 7.6 1.1" fill="none" stroke="#fff" stroke-width="0.9"/></svg>',
-    en: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#b22234"/><path d="M0 3h30M0 6.5h30M0 10h30M0 13.5h30M0 17h30" stroke="#fff" stroke-width="1.6"/><rect width="13.5" height="10.8" fill="#3c3b6e"/><g fill="#fff"><circle cx="2.5" cy="2.5" r="0.7"/><circle cx="6.5" cy="2.5" r="0.7"/><circle cx="10.5" cy="2.5" r="0.7"/><circle cx="4.5" cy="5.4" r="0.7"/><circle cx="8.5" cy="5.4" r="0.7"/><circle cx="2.5" cy="8.2" r="0.7"/><circle cx="6.5" cy="8.2" r="0.7"/><circle cx="10.5" cy="8.2" r="0.7"/></g></svg>',
-    es: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#aa151b"/><rect y="5" width="30" height="10" fill="#f1bf00"/><rect x="6" y="7.5" width="3.2" height="5" rx="0.8" fill="#aa151b"/></svg>',
-    fr: '<svg viewBox="0 0 30 20"><rect width="10" height="20" fill="#002395"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ed2939"/></svg>',
-    de: '<svg viewBox="0 0 30 20"><rect width="30" height="6.7" fill="#111"/><rect y="6.7" width="30" height="6.7" fill="#dd0000"/><rect y="13.3" width="30" height="6.7" fill="#ffce00"/></svg>',
-    it: '<svg viewBox="0 0 30 20"><rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ce2b37"/></svg>',
-    ja: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="5.5" fill="#bc002d"/></svg>'
-  };
-
+  const PS5 = () => window.FORK_CONSOLE_SETTINGS_PS5 || null;
   function getCfg() {
     return (bridge() && bridge().getConfig && bridge().getConfig()) || {};
   }
-
   function saveUiPatch(patch) {
     const cfg = getCfg();
     if (!cfg || !cfg.ui) return;
@@ -62,7 +33,6 @@
       window.boxshelf.saveConfig(cfg).catch(e => console.warn('[fork:console-settings] saveConfig:', e && e.message));
     }
   }
-
   function openUpstreamPage(page) {
     if (window.FORK_MODAL && window.FORK_MODAL.closeAll) window.FORK_MODAL.closeAll();
     if (window.FORK_HUB && window.FORK_HUB.openSettings) {
@@ -71,7 +41,6 @@
       bridge().openSettings(page ? { page } : {});
     }
   }
-
   // [FORK] Notificações de conquista (docs/GUIA-NOTIFICACOES-PLAN.md): tela nativa carregada só quando abre.
   let achNotifyLoad = null;
   function openAchNotify() {
@@ -92,7 +61,6 @@
     }
     achNotifyLoad.then(show).catch(e => console.warn('[fork:console-settings] falha ao carregar', e.message));
   }
-
   function openCloudLogin(onDone) {
     const launch = () => {
       if (window.FORK_HUB_LOGIN && window.FORK_HUB_LOGIN.open) {
@@ -106,7 +74,6 @@
     s.onerror = () => console.warn('[fork:console-settings] cloud-login.js failed to load');
     document.head.appendChild(s);
   }
-
   const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k && typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, n) => (p && p[n] != null ? p[n] : m)); // [FORK] idioma: util/i18n.js
   const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', 'PlayStation (✕ ○ □ △)'], ['nintendo', 'Nintendo Switch (B A Y X)']];
   const PAD_CONFIRM = [['auto', t('Do meu controle')], ['a', t('Botão de baixo')], ['b', t('Botão da direita')]];
@@ -117,7 +84,6 @@
   const LUCKY_MODES = [['off', t('Padrão')], ['aureum', 'Aureum Rift'], ['matrix', 'Matrix Terminal']];
   const VOL_STEPS = [['0.1', '10%'], ['0.2', '20%'], ['0.3', '30%'], ['0.4', '40%'], ['0.5', '50%'], ['0.6', '60%'], ['0.7', '70%'], ['0.8', '80%'], ['0.9', '90%'], ['1', '100%']];
   const BOOT_SOUNDS = [['chime', 'Chime'], ['bloom', 'Bloom'], ['spark', 'Spark'], ['hush', 'Hush'], ['off', t('Desligado')]];
-
   function soundThemeOpts() {
     if (window.Sound && window.Sound.choices) {
       const list = window.Sound.choices().filter(c => c && c.ready !== false).map(c => [c.id, c.name]);
@@ -125,14 +91,12 @@
     }
     return [['xbox', 'Console (Xbox)'], ['aero', 'Aero'], ['instrument', t('Instrumento')], ['disc', 'Disc-era'], ['handheld', 'Handheld'], ['living', 'Living room']];
   }
-
   function musicTrackOpts() {
     const base = [['drift', 'Drift'], ['night', 'Night'], ['glow', 'Glow']];
     if (window.boxshelf && window.boxshelf.musicList) base.push(['mine', t('Sua música')]);
     base.push(['off', t('Desligada')]);
     return base;
   }
-
   function nearestStep(val, def) {
     const n = typeof val === 'number' && isFinite(val) ? val : def;
     let best = VOL_STEPS[0][0], bestD = Infinity;
@@ -142,7 +106,6 @@
     }
     return best;
   }
-
   function applySoundLive(patch) {
     if (bridge() && bridge().applySound) {
       bridge().applySound(patch);
@@ -165,20 +128,16 @@
       }
     }
   }
-
   const VERB = { toggle: t('Ligar ou desligar'), select: t('Escolher'), link: t('Abrir') };
-
   function shelfCall(name, ...args) {
     const S = window.Shelf;
     if (!S || typeof S[name] !== 'function') return;
     try { S[name](...args); } catch (e) { console.warn('[fork:console-settings] Shelf.' + name, e && e.message); }
   }
-
   function optLabel(opts, v, def) {
     const hit = opts.find(o => o[0] === v) || opts.find(o => o[0] === def) || opts[0];
     return hit[1];
   }
-
   function timeAgo(iso) {
     const ts = Date.parse(iso || '');
     if (!ts) return '';
@@ -190,77 +149,9 @@
     const d = Math.round(h / 24);
     return t({ one: 'há 1 dia', other: 'há {n} dias' }, { n: d });
   }
-
-  function optionBadgeHtml(rowId, key, sm) {
-    const sz = sm ? ' is-sm' : '';
-    const k = String(key == null ? '' : key).toLowerCase();
-    if (rowId === 'language') {
-      const svg = FLAGS[k] || FLAGS[k.split('-')[0]];
-      return svg
-        ? `<span class="fkcs-flag${sz}" aria-hidden="true">${svg}</span>`
-        : `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${ICONS.globe}</span>`;
-    }
-    if (rowId === 'startMode') {
-      return `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${k === 'desktop' ? ICONS.modeDesktop : ICONS.modeConsole}</span>`;
-    }
-    if (rowId === 'padButtons') {
-      const m = { auto: ICONS.padAuto, ps: ICONS.padPS, xbox: ICONS.padXbox, nintendo: ICONS.padNin };
-      return `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${m[k] || ICONS.pad}</span>`;
-    }
-    if (rowId === 'padConfirm') {
-      const m = { auto: ICONS.padAuto, a: ICONS.btnBottom, b: ICONS.btnRight };
-      return `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${m[k] || ICONS.pad}</span>`;
-    }
-    if (rowId === 'padScroll') {
-      const m = { relaxed: ICONS.spdSlow, normal: ICONS.spdMed, fast: ICONS.spdFast };
-      return `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${m[k] || ICONS.spdMed}</span>`;
-    }
-    if (rowId === 'luckyThemeSession') {
-      const sw = {
-        off: 'linear-gradient(135deg, #3c3a37 0%, #12151c 100%)',
-        aureum: 'linear-gradient(135deg, #e5b85c 0%, #3a2b12 100%)',
-        matrix: 'linear-gradient(135deg, #3ed480 0%, #0d2a1b 100%)'
-      };
-      return `<span class="fkcs-swatch${sz}" style="background:${sw[k] || sw.off}" aria-hidden="true"></span>`;
-    }
-    if (rowId === 'soundVolume' || rowId === 'musicVolume') {
-      const n = parseFloat(k);
-      const ic = n <= 0.35 ? ICONS.spdSlow : n <= 0.7 ? ICONS.spdMed : ICONS.spdFast;
-      return `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${ic}</span>`;
-    }
-    if (rowId === 'soundTheme' || rowId === 'bootSound' || rowId === 'audioOut') {
-      return `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${ICONS.sound}</span>`;
-    }
-    if (rowId === 'musicTrack') {
-      return `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${ICONS.music}</span>`;
-    }
-    if (rowId === 'autoLoginProfile') {
-      return `<span class="fkcs-opt-ico${sz}" aria-hidden="true">${ICONS.user}</span>`;
-    }
-    return '';
-  }
-
-  function optionHintText(rowId, key) {
-    if (rowId === 'startMode') return key === 'desktop' ? t('Janela para mouse e teclado') : t('Tela cheia para TV e controle');
-    if (rowId === 'padButtons') {
-      if (key === 'auto') return t('Detecta automaticamente');
-      if (key === 'ps') return 'DualSense · DualShock';
-      if (key === 'xbox') return 'Xbox · XInput';
-      if (key === 'nintendo') return 'Pro Controller · Joy-Con';
-    }
-    if (rowId === 'padConfirm') {
-      if (key === 'auto') return t('Padrão do controle');
-      if (key === 'a') return 'A · ✕';
-      if (key === 'b') return 'B · ○';
-    }
-    if (rowId === 'luckyThemeSession') {
-      if (key === 'off') return t('Tema Console padrão');
-      if (key === 'aureum') return t('Dourado atmosférico');
-      if (key === 'matrix') return t('Verde fosforescente');
-    }
-    return '';
-  }
-
+  const optionBadgeHtml = (rowId, key, sm) => (PS5() && PS5().badgeHtml ? PS5().badgeHtml(rowId, key, sm) : '');
+  const optionHintText = (rowId, key) => (PS5() && PS5().hintText ? PS5().hintText(rowId, key, t) : '');
+  const catDesc = id => (PS5() && PS5().catDesc ? PS5().catDesc(id, t) : '');
   let openPanel = null;
   function open(opts = {}) {
     if (!window.FORK_MODAL || !window.FORK_MODAL.open) {
@@ -269,15 +160,14 @@
     }
     // Abrir de novo com o painel aberto (Start duas vezes, atalho de outra tela) não empilha um segundo painel.
     if (openPanel && openPanel.isConnected) return openPanel;
-
     const CATS = [
-      { id: 'system', icon: ICONS.system, name: t('Sistema'), desc: t('Idioma, inicialização no Windows, atualizações, Steam e energia') },
-      { id: 'library', icon: ICONS.library, name: t('Biblioteca'), desc: t('Jogos locais, capas 3D, emuladores, lojas de PC e recompilações') },
-      { id: 'cloud', icon: ICONS.cloud, name: t('Conta e nuvem'), desc: t('Sincronização entre aparelhos, perfis, conquistas e Discord') },
-      { id: 'display', icon: ICONS.display, name: t('Tela'), desc: t('Escala na TV, botões na tela, animações reduzidas e tema raro') },
-      { id: 'sound', icon: ICONS.sound, name: t('Som'), desc: t('Efeitos sonoros, música de fundo, som do Museu e dispositivo de saída') },
-      { id: 'pad', icon: ICONS.pad, name: t('Controle'), desc: t('Mapeamento de botões, vibração, Menu do Guia no jogo e emuladores') },
-      { id: 'saves', icon: ICONS.saves, name: t('Saves e capturas'), desc: t('Memory Card, backup automático de saves e pasta de capturas') }
+      { id: 'system', icon: ICONS.system, name: t('Sistema') },
+      { id: 'library', icon: ICONS.library, name: t('Biblioteca') },
+      { id: 'cloud', icon: ICONS.cloud, name: t('Conta e nuvem') },
+      { id: 'display', icon: ICONS.display, name: t('Tela') },
+      { id: 'sound', icon: ICONS.sound, name: t('Som') },
+      { id: 'pad', icon: ICONS.pad, name: t('Controle') },
+      { id: 'saves', icon: ICONS.saves, name: t('Saves e capturas') }
     ];
     // Nomes antigos de categoria (atalhos de outras telas) caem na categoria nova equivalente.
     const LEGACY = { games: 'library', accounts: 'cloud', audio: 'sound' };
@@ -292,7 +182,6 @@
     let statusMsg = '';
     let back = null;
     let snap = { hub: null, consoleBoot: null, updater: null, local: null, captures: null, guide: null, discord: null, profiles: null };
-
     async function loadSnapshot() {
       const f = forkApi();
       if (!f) return;
@@ -314,12 +203,10 @@
       if (back) paint();
       if (window.FORK_CONSOLE_SETTINGS_NATIVE) { await window.FORK_CONSOLE_SETTINGS_NATIVE.load().catch(() => {}); if (back) paint(); }
     }
-
     function activeProfile() {
       const list = (snap.profiles && snap.profiles.accounts) || [];
       return list.find(a => a.id === (snap.profiles && snap.profiles.activeId)) || list[0] || null;
     }
-
     function catMeta(catId) {
       const ui = (getCfg().ui) || {};
       if (catId === 'system') {
@@ -335,7 +222,6 @@
       if (catId === 'pad') return ui.rumble === false ? t('Sem vibração') : t('Vibração ligada');
       return '';
     }
-
     // [FORK] Criar atalhos (docs/APP-INSTALADO-PLAN.md): só no app empacotado; pelo código fica como aviso
     let busyShortcuts = false;
     function shortcutsRow(sc) {
@@ -344,7 +230,6 @@
       const both = !!(sc.has && sc.has.desktop && sc.has.startMenu);
       return { ...base, type: 'action', sub: both ? t('Já estão na Área de Trabalho e no Menu Iniciar') : t('Cria na Área de Trabalho e no Menu Iniciar, com o nome e o ícone do Orbitals'), btn: t('Criar atalhos') };
     }
-
     function selectSpec(rowId) {
       const ui = (getCfg().ui) || {};
       if (rowId === 'language') return { opts: LANGS(), cur: curLang(), def: 'pt' };
@@ -375,13 +260,11 @@
       }
       return null;
     }
-
     function buildRows(catId) {
       const ui = (getCfg().ui) || {};
       const cbCfg = (snap.consoleBoot && snap.consoleBoot.config) || {};
       const updCfg = (snap.updater && snap.updater.config) || {};
       const hub = snap.hub || {};
-
       if (catId === 'system') {
         const ver = (snap.updater && snap.updater.currentVersion) || '';
         return [
@@ -404,7 +287,6 @@
           { section: t('Sair'), id: 'quitOrbitals', type: 'action', title: t('Fechar o Orbitals'), sub: t('Encerra o aplicativo e volta para o Windows'), btn: t('Fechar') }
         ];
       }
-
       if (catId === 'library') {
         const localCount = (snap.local && snap.local.gamesCount) || 0;
         const folderCount = (snap.local && Array.isArray(snap.local.pastas)) ? snap.local.pastas.length : 0;
@@ -420,7 +302,6 @@
           { id: 'openRecomp', type: 'link', title: t('Recompilações'), sub: t('Pastas monitoradas e atualizações do RecompLauncher') }
         ];
       }
-
       if (catId === 'cloud') {
         const accs = (snap.profiles && Array.isArray(snap.profiles.accounts)) ? snap.profiles.accounts : [];
         const profCount = accs.length;
@@ -438,7 +319,6 @@
           { id: 'openHubCloud', type: 'link', title: t('Servidor e Cofre WebDAV'), sub: t('Endereço, chave manual, espelho de saves e histórico') }
         ];
       }
-
       if (catId === 'display') {
         const luckySt = window.FORK_LUCKY_THEME ? window.FORK_LUCKY_THEME.state() : { active: false, variant: null };
         const luckyVal = luckySt.active && luckySt.variant ? luckySt.variant : 'off';
@@ -450,7 +330,6 @@
           { id: 'luckyThemeSession', type: 'select', title: t('Tema raro nesta sessão'), sub: t('Teste Aureum Rift ou Matrix Terminal sem mudar seu tema salvo'), val: optLabel(LUCKY_MODES, luckyVal, 'off'), key: luckyVal }
         ];
       }
-
       if (catId === 'sound') {
         const themes = soundThemeOpts();
         const tracks = musicTrackOpts();
@@ -469,7 +348,6 @@
           { section: t('Saída'), id: 'audioOut', type: 'select', title: t('Dispositivo de saída'), sub: t('Onde os sons e a música do Orbitals tocam'), val: optLabel(outs, ui.audioOut || '', ''), key: ui.audioOut || '' }
         ];
       }
-
       if (catId === 'pad') {
         const guiCfg = snap.guide || {};
         return [
@@ -486,7 +364,6 @@
           { section: t('Mais'), id: 'openPadAudio', type: 'link', title: t('Ajustes avançados de controle'), sub: t('Botões do combo, posição do Guia, Wii remote e emuladores') }
         ];
       }
-
       if (catId === 'saves') {
         const capCfg = snap.captures || {};
         return [
@@ -497,14 +374,12 @@
       }
       return [];
     }
-
     function cycle(optsList, cur, def, dir) {
       const keys = optsList.map(o => o[0]);
       let i = keys.indexOf(cur);
       if (i < 0) i = Math.max(0, keys.indexOf(def));
       return keys[(i + dir + keys.length) % keys.length];
     }
-
     function applySelectValue(rowId, next) {
       if (rowId === 'language') { if (window.FORK_I18N) window.FORK_I18N.set(next); return true; }
       if (rowId === 'startMode') {
@@ -571,14 +446,12 @@
       paint();
       return true;
     }
-
     function changeSelect(rowId, dir) {
       if (sub && NAT()) { if (NAT().select(sub.id, rowId, dir)) paint(); return true; }
       const spec = selectSpec(rowId);
       if (!spec) return false;
       return applySelectValue(rowId, cycle(spec.opts, spec.cur, spec.def, dir));
     }
-
     function openPicker(row) {
       const spec = selectSpec(row.id);
       if (!spec || !spec.opts.length) return false;
@@ -587,18 +460,15 @@
       paint();
       return true;
     }
-
     function closePicker() {
       picker = null;
       paint();
     }
-
     async function runRowAction(rowId) {
       const f = forkApi();
       const ui = (getCfg().ui) || {};
       const cbCfg = (snap.consoleBoot && snap.consoleBoot.config) || {};
       const updCfg = (snap.updater && snap.updater.config) || {};
-
       if (sub && NAT()) {
         try {
           const res = await NAT().act(sub.id, rowId, () => { if (back) paint(); });
@@ -825,21 +695,18 @@
       }
       if (back) paint();
     }
-
     let sub = null; // { id, rowIdx, parent }: tela nativa aberta dentro da categoria (console-settings-native.js)
     const NAT = () => window.FORK_CONSOLE_SETTINGS_NATIVE || null;
     function rowsNow() { return sub && NAT() ? NAT().rows(sub.id) : buildRows(CATS[catIdx].id); }
     function currentRows() { return rowsNow(); }
     function openSub(id) { if (!NAT()) { openUpstreamPage(id === 'ach' ? 'achievements' : id === 'library' ? 'consoles' : id); return; } sub = { id, rowIdx, parent: sub }; rowIdx = 0; zone = 'rows'; statusMsg = ''; paint(); }
     function closeSub() { rowIdx = sub ? sub.rowIdx : 0; sub = sub && sub.parent ? sub.parent : null; statusMsg = ''; paint(); }
-
     function setCategory(i) {
       catIdx = (i + CATS.length) % CATS.length;
       rowIdx = 0;
       statusMsg = '';
       paint();
     }
-
     function enterCategory(i) {
       catIdx = (i + CATS.length) % CATS.length;
       level = 2;
@@ -848,7 +715,6 @@
       statusMsg = '';
       paint();
     }
-
     function handleAction(act) {
       if (picker) {
         const len = picker.opts.length;
@@ -865,7 +731,6 @@
         if (act === 'back' || act === 'left') { closePicker(); return true; }
         return true;
       }
-
       if (level === 1) {
         if (act === 'down') { catIdx = (catIdx + 1) % CATS.length; syncFocus(true); return true; }
         if (act === 'up') { catIdx = (catIdx - 1 + CATS.length) % CATS.length; syncFocus(true); return true; }
@@ -873,7 +738,6 @@
         if (act === 'back') { if (back && back._fkClose) back._fkClose(); return true; }
         return true;
       }
-
       const rows = currentRows();
       if (act === 'back') {
         if (sub) { closeSub(); return true; }
@@ -901,7 +765,6 @@
       if (act === 'ok') { if (row) runRowAction(row.id); return true; }
       return false;
     }
-
     function syncFocus(scroll) {
       if (!back) return;
       if (picker) {
@@ -930,24 +793,9 @@
       const foot = back.querySelector('[data-cs-foot]');
       if (foot) foot.innerHTML = footHtml(zone === 'rows' ? currentRows()[rowIdx] : null);
     }
-
     function footHtml(row) {
-      const parts = [];
-      if (picker) {
-        parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-a">A</span>${esc(t('Confirmar'))}</span>`);
-        parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill" aria-hidden="true">${ICONS.updown}</span>${t('Navegar')}</span>`);
-        parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-b">B</span>${t('Cancelar')}</span>`);
-        return parts.join('');
-      }
-      const verb = level === 1 || zone === 'cats' ? t('Abrir') : (row ? (row.type === 'action' ? row.btn : VERB[row.type]) : '');
-      if (verb) parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-a">A</span>${esc(verb)}</span>`);
-      parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill" aria-hidden="true">${ICONS.updown}</span>${t('Navegar')}</span>`);
-      if (level === 2 && !sub) parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill">LB</span><span class="fkcs-glyph g-pill">RB</span>${t('Categoria')}</span>`);
-      parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-b">B</span>${t('Voltar')}</span>`);
-      parts.push(`<span class="fkcs-hint"><span class="fkcs-glyph g-pill" aria-hidden="true">${ICONS.pad}</span>${t('Guia')}</span>`);
-      return parts.join('');
+      return PS5() && PS5().footHtml ? PS5().footHtml({ picker, level, zone, sub, verb: VERB }, row, esc, t, ICONS) : '';
     }
-
     function controlHtml(r) {
       if (r.type === 'toggle') {
         return `<span class="fkcs-ctl"><span class="fkcs-state">${r.on ? t('Ligado') : t('Desligado')}</span><span class="fkcs-switch${r.on ? ' is-on' : ''}" aria-hidden="true"><span></span></span></span>`;
@@ -960,55 +808,10 @@
       if (r.type === 'note') return '';
       return `<span class="fkcs-ctl">${r.val ? `<span class="fkcs-link-val">${esc(r.val)}</span>` : ''}<span class="fkcs-chev" aria-hidden="true">›</span></span>`;
     }
-
     function accountCardHtml() {
-      const hub = snap.hub || {};
-      const prof = activeProfile();
-      const dev = hub.device || {};
-      const kindMap = { desktop: t('PC'), laptop: t('Notebook'), handheld: t('Portátil') };
-      const devName = dev.name || hub.deviceName || '';
-      const devLine = [devName, kindMap[dev.kind]].filter(Boolean).join(' · ');
-      const name = (prof && prof.name) || (hub.hasKey ? t('Conta conectada') : t('Sem conta conectada'));
-      const initials = String((prof && prof.name) || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      const last = [hub.lastPushAt, hub.lastPullAt].filter(Boolean).sort().pop();
-      const ago = hub.hasKey && last ? timeAgo(last) : '';
-      return `
-        <div class="fkcs-account">
-          <span class="fkcs-avatar" aria-hidden="true">${esc(initials)}</span>
-          <span class="fkcs-account-main">
-            <span class="fkcs-account-name">${esc(name)}</span>
-            ${devLine ? `<span class="fkcs-account-dev"><span class="fkcs-mini-ico" aria-hidden="true">${ICONS.pad}</span>${esc(devLine)}</span>` : ''}
-          </span>
-          ${ago ? `<span class="fkcs-chip"><span class="fkcs-mini-ico" aria-hidden="true">${ICONS.cloud}</span>${esc(t('Sincronizado {quando}', { quando: ago }))}</span>` : ''}
-        </div>`;
+      return PS5() && PS5().accountCardHtml ? PS5().accountCardHtml(snap, activeProfile(), timeAgo, esc, t) : '';
     }
-
-    function pickerHtml() {
-      if (!picker) return '';
-      return `
-        <div class="fkcs-picker-backdrop" data-cs-picker-bg>
-          <div class="fkcs-picker" role="listbox" aria-label="${esc(picker.title)}">
-            <div class="fkcs-picker-head">
-              <div class="fkcs-picker-title">${esc(picker.title)}</div>
-              ${picker.sub ? `<div class="fkcs-picker-sub">${esc(picker.sub)}</div>` : ''}
-            </div>
-            <div class="fkcs-picker-list fk-modal-body">
-              ${picker.opts.map(([k, label], i) => {
-                const badge = optionBadgeHtml(picker.rowId, k, false);
-                const hint = optionHintText(picker.rowId, k);
-                return `
-                  <button type="button" class="fkcs-picker-opt${i === picker.idx ? ' fk-pad-focus' : ''}" data-cs-opt="${i}" role="option" aria-selected="${k === picker.curKey ? 'true' : 'false'}">
-                    <span class="fkcs-picker-check" aria-hidden="true">${k === picker.curKey ? ICONS.check : ''}</span>
-                    ${badge}
-                    <span class="fkcs-picker-label">${esc(label)}</span>
-                    ${hint ? `<span class="fkcs-picker-hint">${esc(hint)}</span>` : ''}
-                  </button>`;
-              }).join('')}
-            </div>
-          </div>
-        </div>`;
-    }
-
+    function pickerHtml() { return PS5() && PS5().pickerHtml ? PS5().pickerHtml(picker, esc, t) : ''; }
     function paint() {
       if (!back) return;
       const cat = CATS[catIdx];
@@ -1017,7 +820,6 @@
       const subTitle = sub && NAT() ? ((NAT().pageTitle ? NAT().pageTitle(sub.id) : NAT().PAGES[sub.id]) || '') : '';
       const heading = level === 1 ? t('Configurações') : (subTitle || cat.name);
       const crumbText = level === 1 ? '' : (subTitle ? `${t('Configurações')} › ${cat.name}` : t('Configurações'));
-
       back.innerHTML = `
         <div class="fkcs-shell fkcs-panel" role="dialog" aria-modal="true" aria-label="${esc(t('Configurações'))}">
           <header class="fkcs-head">
@@ -1028,23 +830,7 @@
           </header>
           <div class="fkcs-status" aria-live="polite">${statusMsg ? esc(statusMsg) : ''}</div>
           ${level === 1
-            ? `
-          <div class="fkcs-l1">
-            <div class="fkcs-l1-list fk-modal-body" aria-label="${esc(t('Categorias'))}">
-              ${CATS.map((c, i) => {
-                const meta = catMeta(c.id);
-                return `
-                  <button type="button" class="fkcs-l1-item${i === catIdx ? ' fk-pad-focus' : ''}" data-cs-l1="${i}">
-                    <span class="fkcs-l1-ico" aria-hidden="true">${c.icon}</span>
-                    <span class="fkcs-l1-text">
-                      <span class="fkcs-l1-name">${esc(c.name)}</span>
-                      <span class="fkcs-l1-desc">${esc(c.desc)}</span>
-                    </span>
-                    ${meta ? `<span class="fkcs-l1-meta">${esc(meta)}</span>` : ''}
-                  </button>`;
-              }).join('')}
-            </div>
-          </div>`
+            ? (PS5() && PS5().l1Html ? PS5().l1Html(CATS, catIdx, catMeta, esc, t) : '')
             : `
           <div class="fkcs-body">
             <nav class="fkcs-cats" aria-label="${esc(t('Categorias'))}">
@@ -1071,7 +857,6 @@
           <footer class="fkcs-foot" data-cs-foot></footer>
           ${pickerHtml()}
         </div>`;
-
       back.querySelectorAll('[data-cs-l1]').forEach(btn => {
         const i = +btn.dataset.csL1;
         btn.addEventListener('mouseenter', () => { if (!picker && level === 1) { catIdx = i; syncFocus(false); } });
@@ -1108,7 +893,6 @@
       }
       syncFocus(true);
     }
-
     back = window.FORK_MODAL.open({
       id: 'fkConsoleSettings',
       className: 'fkcs-backdrop',
@@ -1117,12 +901,10 @@
       onAction: handleAction,
       onClose: () => { back = null; }
     });
-
     paint();
     loadSnapshot();
     openPanel = back;
     return back;
   }
-
   window.FORK_CONSOLE_SETTINGS = { open };
 })();

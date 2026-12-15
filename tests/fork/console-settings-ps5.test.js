@@ -9,12 +9,13 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const JS = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'theme', 'console-settings.js'), 'utf8');
+const PS5 = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'theme', 'console-settings-ps5.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'renderer', 'fork', 'theme', 'console-settings.css'), 'utf8');
 
 test('console-settings PS5: possui Nível 1 (.fkcs-l1), Nível 2 (.fkcs-body) e seletor centralizado (.fkcs-picker)', () => {
-  assert.match(JS, /class="fkcs-l1"/, 'Nível 1 de categorias presente');
+  assert.match(JS + PS5, /class="fkcs-l1"/, 'Nível 1 de categorias presente');
   assert.match(JS, /class="fkcs-body"/, 'Nível 2 em duas colunas presente');
-  assert.match(JS, /class="fkcs-picker"/, 'seletor centralizado estilo PS5 presente');
+  assert.match(JS + PS5, /class="fkcs-picker"/, 'seletor centralizado estilo PS5 presente');
   assert.match(JS, /class="fkcs-shell fkcs-panel"/, 'mantém .fkcs-shell e .fkcs-panel para regressão');
 });
 
@@ -30,10 +31,9 @@ test('console-settings PS5: todo select em buildRows tem especificação em sele
 });
 
 test('console-settings PS5: bandeiras do seletor de idioma são SVG vetoriais (zero emojis)', () => {
-  assert.match(JS, /const FLAGS = \{/, 'mapa de bandeiras SVG presente');
-  assert.match(JS, /class="fkcs-flag/, 'renderiza bandeira SVG na linha e no seletor');
-  // Garante ausência de emojis bandeira Unicode (Regional Indicator Symbols U+1F1E6..U+1F1FF)
-  assert.doesNotMatch(JS, /[\u{1F1E6}-\u{1F1FF}]/u, 'zero emojis de bandeira no código');
+  assert.match(PS5, /const FLAGS = \{/, 'mapa de bandeiras SVG presente');
+  assert.match(PS5, /class="fkcs-flag/, 'renderiza bandeira SVG na linha e no seletor');
+  assert.doesNotMatch(JS + PS5, /[\u{1F1E6}-\u{1F1FF}]/u, 'zero emojis de bandeira no código');
 });
 
 test('console-settings PS5 CSS: teto de peso de fonte 600 e respeito a perf-low / reduce-motion', () => {

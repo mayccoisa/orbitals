@@ -8,14 +8,12 @@
   const esc = s => (root.FORK_ESC
     ? root.FORK_ESC(s)
     : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-
   function realArtOf(g) {
     if (!g) return '';
     if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.realArtOf) return root.FORK_LAZY_COVERS.realArtOf(g) || '';
     const a = g.art || {}, inf = g.info || {};
     return (a.madeFromIcon ? '' : a.front) || a.hero || (Array.isArray(a.manual) && a.manual[0]) || inf.bg || (Array.isArray(inf.shots) && inf.shots[0]) || ''; // [FORK] ícone do .exe nunca é capa (CONSOLE-AJUSTES 4)
   }
-
   function fmtHours(sec) {
     if (root.FORK_CONSOLE_LIBRARY && root.FORK_CONSOLE_LIBRARY.fmtHours) return root.FORK_CONSOLE_LIBRARY.fmtHours(sec);
     const s = Math.max(0, Math.round(Number(sec) || 0));
@@ -24,30 +22,22 @@
     const h = s / 3600;
     return `${h < 10 ? (isEn() ? h.toFixed(1) : h.toFixed(1).replace('.', ',')) : Math.round(h)} h`;
   }
-
   function translateLaunchStatus(rawText, platName) {
     const raw = String(rawText || '').trim();
     const via = platName || t('plataforma');
     if (!raw) return t('Preparando {via}...', { via });
-
     let m = raw.match(/^Starting through\s+(.+)$/i);
     if (m) return t('Acionando {via} e aguardando janela...', { via: m[1].trim() });
-
     m = raw.match(/^Starting from\s+(.+)$/i);
     if (m) return t('Iniciando via {via}...', { via: m[1].trim() });
-
     m = raw.match(/^Starting\s+(.+)$/i);
     if (m) return t('Iniciando {nome}...', { nome: m[1].trim() });
-
     if (/^Starting$/i.test(raw)) return t('Iniciando jogo...');
     if (/^Opening app$/i.test(raw)) return t('Abrindo aplicativo...');
-
     m = raw.match(/^Opening\s+(.+)$/i);
     if (m) return t('Abrindo {nome}...', { nome: m[1].trim() });
-
     m = raw.match(/^Running through\s+([^\.\n]+)/i);
     if (m) return t('Em execução via {via}. Pressione B ou Esc para voltar.', { via: m[1].trim() });
-
     if (/^Playing/i.test(raw)) {
       return t('Jogo em execução. Use o botão Guia para acessar o menu rápido.');
     }
@@ -62,7 +52,6 @@
     }
     return raw;
   }
-
   function computeStepState(phase, customPct) {
     const table = {
       prep: {
@@ -114,7 +103,6 @@
       steps: labels.map((label, i) => ({ label, state: row.steps[i] }))
     };
   }
-
   function buildLaunchModel(game, shelf, stats) {
     const g = game || {};
     const sh = (g._realShelf || shelf) || {};
@@ -135,14 +123,12 @@
       hoursLabel: h ? t('{h} jogadas', { h }) : ''
     };
   }
-
   function motionSound(fn) {
     const s = root.ORBITALS_MOTION_SOUND;
     if (s && typeof s[fn] === 'function') {
       try { s[fn](); } catch (e) { console.warn('[fork:launch] motionSound failed:', e.message); }
     }
   }
-
   let stageEl = null;
   let dom = null;
   let bound = false;
@@ -161,7 +147,6 @@
     cmd: '',
     error: false
   };
-
   function clearTimers() {
     while (timers.length) clearTimeout(timers.pop());
     if (enterRaf && typeof cancelAnimationFrame === 'function') {
@@ -169,13 +154,11 @@
       enterRaf = 0;
     }
   }
-
   function mountStage() {
     if (typeof document === 'undefined') return null;
     const host = document.getElementById('launch');
     if (!host) return null;
     if (stageEl && stageEl.isConnected && dom) return stageEl;
-
     stageEl = host.querySelector('.fkcl-stage');
     if (!stageEl) {
       stageEl = document.createElement('div');
@@ -183,7 +166,6 @@
       stageEl.setAttribute('aria-live', 'polite');
       host.appendChild(stageEl);
     }
-
     stageEl.innerHTML = `
       <div class="fkcl-backdrop" aria-hidden="true">
         <img class="fkcl-backdrop-img" data-fkcl-backdrop src="" alt="">
@@ -244,7 +226,6 @@
         </div>
       </footer>
     `;
-
     dom = {
       backdropImg: stageEl.querySelector('[data-fkcl-backdrop]'),
       posterImg: stageEl.querySelector('[data-fkcl-poster]'),
@@ -265,11 +246,9 @@
       cancelBtn: stageEl.querySelector('[data-fkcl-cancel]'),
       cancelLabel: stageEl.querySelector('[data-fkcl-cancel-label]')
     };
-
     if (dom.backdropImg) dom.backdropImg.addEventListener('error', () => { dom.backdropImg.removeAttribute('src'); });
     if (dom.posterImg) dom.posterImg.addEventListener('error', () => { dom.posterImg.removeAttribute('src'); });
     if (dom.platLogo) dom.platLogo.addEventListener('error', () => { dom.platLogo.hidden = true; dom.platLogo.removeAttribute('src'); });
-
     if (dom.cancelBtn) {
       dom.cancelBtn.addEventListener('click', () => {
         if (state.error) {
@@ -286,10 +265,8 @@
         }
       });
     }
-
     return stageEl;
   }
-
   function setImgSrc(img, url) {
     if (!img) return;
     const next = url || '';
@@ -302,7 +279,6 @@
       img.removeAttribute('src');
     }
   }
-
   function patchStage() {
     const el = mountStage();
     if (!el || !dom || inRender) return;
@@ -313,14 +289,12 @@
       const isErr = !!state.error;
       if ((isErr || state.phase === 'external') && root.FORK_BOOT_ANIM?.isActive()) root.FORK_BOOT_ANIM.stop();
       const isDone = stepInfo.pct >= 100 && !isErr;
-
       // Persistent media/model fields (only mutate when changed so animations never reset)
       setImgSrc(dom.backdropImg, m.backdropUrl);
       setImgSrc(dom.posterImg, m.posterUrl);
       if (dom.posterFallback.textContent !== m.title) dom.posterFallback.textContent = m.title;
       if (dom.title.textContent !== m.title) dom.title.textContent = m.title;
       if (dom.platName.textContent !== m.platName) dom.platName.textContent = m.platName;
-
       if (m.platLogo) {
         setImgSrc(dom.platLogo, m.platLogo);
         dom.platLogo.hidden = false;
@@ -328,27 +302,23 @@
         dom.platLogo.hidden = true;
         dom.platLogo.removeAttribute('src');
       }
-
       if (m.hoursLabel) {
         dom.hours.textContent = m.hoursLabel;
         dom.hours.hidden = false;
       } else {
         dom.hours.hidden = true;
       }
-
       // Dynamic progress/status fields
       el.classList.toggle('is-err', isErr);
       el.classList.toggle('is-done', isDone);
       dom.statePill.classList.toggle('is-err', isErr);
       dom.barFill.classList.toggle('is-err', isErr);
       dom.barFill.classList.toggle('is-done', isDone);
-
       dom.badge.textContent = state.disc && state.phase === 'ready' ? t('Em execução') : stepInfo.badge;
       dom.status.textContent = state.status || stepInfo.statusDefault;
       dom.pct.textContent = `${stepInfo.pct}%`;
       dom.bar.setAttribute('aria-valuenow', String(stepInfo.pct));
       dom.barFill.style.transform = `scaleX(${Math.max(0.02, stepInfo.pct / 100)})`;
-
       const labels = state.disc ? [t('Preparação'), t('Emulador'), t('Jogo')] : null;
       const icons = root.FORK_CONSOLE?.ICONS;
       const symbols = labels && icons ? [icons.library,icons.external,icons.game] : null;
@@ -366,7 +336,6 @@
         stepEl.classList.remove('is-active', 'is-done', 'is-pending', 'is-err');
         if (s) stepEl.classList.add(`is-${s.state}`);
       });
-
       if (state.note) {
         dom.note.textContent = state.note;
         dom.note.classList.toggle('is-err', isErr);
@@ -374,20 +343,17 @@
       } else {
         dom.note.hidden = true;
       }
-
       if (isErr && state.cmd) {
         dom.cmd.textContent = state.cmd;
         dom.cmd.hidden = false;
       } else {
         dom.cmd.hidden = true;
       }
-
       dom.cancelLabel.textContent = isErr ? t('Voltar para o hub') : t('Cancelar ou voltar');
     } finally {
       inRender = false;
     }
   }
-
   function triggerEntrance(immediate) {
     const el = mountStage();
     if (!el) return;
@@ -403,7 +369,6 @@
       });
     });
   }
-
   function syncFromUpstreamDom() {
     if (typeof document === 'undefined' || !document.body.classList.contains('fkcl-launch-on')) return;
     const launchEl = document.getElementById('launch');
@@ -415,7 +380,6 @@
     const lCover = document.getElementById('lCover');
     const lBg = document.getElementById('lBg');
     const lWord = document.getElementById('lWord');
-
     if (lTitle && lTitle.textContent && (!state.model.title || state.model.title === t('Jogo'))) {
       state.model.title = lTitle.textContent.trim();
     }
@@ -445,7 +409,6 @@
     }
     patchStage();
   }
-
   function bindUpstreamOnce() {
     if (bound || typeof document === 'undefined') return;
     bound = true;
@@ -493,7 +456,6 @@
         });
       }
     }
-
     const launchEl = document.getElementById('launch');
     if (launchEl && typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(records => {
@@ -504,7 +466,6 @@
       observer.observe(launchEl, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true, characterData: true });
     }
   }
-
   // A tela de início vale nos dois modos (Desktop e Console): fkcl-launch-on liga só o visual dela;
   // fkc-console-theme continua sendo o tema Console inteiro.
   function setLaunchActive(on) {
@@ -515,13 +476,11 @@
       bindUpstreamOnce();
     }
   }
-
   function setThemeActive(on) {
     if (typeof document === 'undefined' || !document.body) return;
     document.body.classList.toggle('fkc-console-theme', !!on);
     if (on) setLaunchActive(true);
   }
-
   function begin(game, shelf, ctx) {
     // [FORK] abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): a cena cobre a tela e costura no onRunReady.
     // Com o flag desligado play() devolve false e este palco é o de sempre.
@@ -550,7 +509,6 @@
     patchStage();
     triggerEntrance(false);
     motionSound('playLaunchStart');
-
     timers.push(setTimeout(() => {
       if (state.error || state.phase !== 'prep') return;
       state.phase = 'platform';
@@ -560,7 +518,6 @@
         : `Acionando ${m.platName}...`;
       patchStage();
     }, 420));
-
     timers.push(setTimeout(() => {
       if (state.error || (state.phase !== 'prep' && state.phase !== 'platform')) return;
       state.phase = 'window';
@@ -569,13 +526,11 @@
       patchStage();
     }, 1450));
   }
-
   // DESKTOP-LANCAMENTO D6: a pessoa voltou ao Orbitals com o jogo aberto; o overlay sai sem encerrar a sessão (sem end)
   function hide() {
     clearTimers();
     if (stageEl) stageEl.classList.remove('is-entered');
   }
-
   function renderPreview(opts) {
     const o = opts || {};
     clearTimers();
@@ -594,7 +549,6 @@
     patchStage();
     triggerEntrance(true);
   }
-
   const api = {
     setThemeActive,
     setLaunchActive,
@@ -605,7 +559,6 @@
     computeStepState,
     buildLaunchModel
   };
-
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_LAUNCH = api;
 })(typeof window !== 'undefined' ? window : globalThis);

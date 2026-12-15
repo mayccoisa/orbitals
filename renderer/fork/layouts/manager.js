@@ -1496,6 +1496,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-store.js',
     'fork/theme/console-launch.js',
     'fork/theme/console-settings-native.js',
+    'fork/theme/console-settings-ps5.js',
     'fork/theme/console-settings.js',
     'fork/accounts/accounts-ui.js',
     'fork/theme/console.js'
