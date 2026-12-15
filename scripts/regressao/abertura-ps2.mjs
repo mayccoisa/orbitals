@@ -7,6 +7,10 @@ import assert from 'node:assert/strict';
 const tema = process.argv[2] || 'console';
 const id = process.argv.find(x=>x.startsWith('--plataforma='))?.split('=')[1] || 'ps2';
 const shelf = {
+  ps3:{id,name:'PlayStation 3',emulatorName:'RPCS3'},
+  ps4:{id,name:'PlayStation 4',emulatorName:'shadPS4'},
+  mastersystem:{id,name:'Master System',emulatorName:'RetroArch'},
+  xbox:{id,name:'Xbox',emulatorName:'xemu'},
   psx:{id,name:'PlayStation',emulatorName:'DuckStation'},
   gba:{id,name:'Game Boy Advance',emulatorName:'mGBA'},
   ps2:{id,name:'PlayStation 2',emulatorName:'PCSX2'},
@@ -48,7 +52,7 @@ try {
     await page.clock.pauseAt(now+2000);
   }
   // Apenas para inspeção do relevo. A câmera normal continua sendo testada nas cinco poses.
-  const detail = process.argv.includes('--detalhe') && ['sw','psp'].includes(id);
+  const detail = process.argv.includes('--detalhe') && ['sw','psp','ps3','ps4','mastersystem','xbox'].includes(id);
   if (detail) await page.evaluate(() => {
     const original = FORK_BOOT_PORTABLE.build;
     FORK_BOOT_PORTABLE.build = (scene,camera,...args) => {
@@ -57,6 +61,19 @@ try {
       return (step,t) => {
         draw(step,t);
         if (!window.inspecionarBotoes) return;
+        const view = {
+          ps3:[[.586,.47,1.3],[1.12,.682,2.59]],
+          ps4:[[-.083,.268,1.402],[1.25,.666,2.517]],
+          mastersystem:[[.659,.323,.119],[.614,1.829,1.288]],
+          xbox:[[.013,.278,1.242],[1.08,.652,2.69]]
+        }[args[0].skin];
+        if (view) {
+          const unit=scene.getObjectByName('leitor').parent;
+          const point=coords=>unit.localToWorld(new BS3D.THREE.Vector3(...coords));
+          camera.position.copy(point(view[1]));
+          camera.lookAt(point(view[0]));
+          return;
+        }
         const key = scene.getObjectsByProperty('name','botao').find(obj =>
           obj.parent.getWorldPosition(new BS3D.THREE.Vector3()).x>0);
         const focus = key.parent.localToWorld(new BS3D.THREE.Vector3(
@@ -115,7 +132,8 @@ try {
     } else FORK_BOOT_ANIM.play(game,shelf);
     if (!video) FORK_BOOT_ANIM._step(1);
   },{video,sample,shelf});
-  const mechanism = { psx:['top','disc'], gba:['slot','cart'], ps2:['tray','disc'], psp:['hatch','umd'], sw:['slot','cart'] };
+  const mechanism = {
+    ps3:['slot','disc'], ps4:['slot','disc'], mastersystem:['slot','cart'], xbox:['tray','disc'], psx:['top','disc'], gba:['slot','cart'], ps2:['tray','disc'], psp:['hatch','umd'], sw:['slot','cart'] };
   assert.deepEqual(await page.locator('.fkba').evaluate(el =>
     [el.dataset.skin,el.dataset.drive,el.dataset.media]),[id,...mechanism[id]]);
   if (video) {
@@ -195,7 +213,7 @@ try {
     await page.evaluate(() => FORK_BOOT_ANIM.cut());
     await page.waitForFunction(() => !FORK_BOOT_ANIM.isActive() && !document.querySelector('.fkba.is-3d'));
     assert.equal(await page.locator('.fkba-root').isVisible(),false);
-    for (const unknown of ['wii','sw2']) {
+    for (const unknown of ['wii','sw2','xboxpc','x360']) {
       assert.equal(await page.evaluate(id => FORK_BOOT_ANIM.play({}, {id}),unknown),false);
     }
     assert.equal(await page.evaluate(id => {

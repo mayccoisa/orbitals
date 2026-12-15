@@ -94,3 +94,29 @@ O teste `tests/fork/abertura-portateis.test.js` mede continuidade, posição da 
 * A [vista vertical do PS2 Fat](https://commons.wikimedia.org/wiki/File:PS2-Fat-Console-Vert.jpg) orientou as duas faces inclinadas da base, a continuidade das aletas na bandeja e o recuo das teclas. A foto mostra outra configuração de portas. A cena conserva as duas USB e a i.LINK da revisão já representada. A inclinação da base e a altura das teclas são estimativas.
 * A [frente do PSP 3000](https://commons.wikimedia.org/wiki/File:PSP-3000-Model.png) orientou os recortes junto aos gatilhos, os centros dos comandos, o analógico baixo com textura e a divisão das teclas de volume. A largura do aro da tampa e a posição dos componentes ópticos internos são aproximadas.
 * A [vista do Switch original com Joy-Con neon](https://commons.wikimedia.org/wiki/File:Nintendo-Switch-wJoyCons-BlRd-Standing-FL.jpg) orientou os eixos dos comandos, o tamanho do HOME e a posição das saídas de som. A concavidade dos analógicos e os detalhes da aba do cartão foram estimados. O teste de folga verifica a área central da mídia assentada nos dois portáteis.
+
+### Segunda rodada de consoles de mesa
+
+Manter a escala de 100 mm por unidade e as caixas do Inspect. Usar a abertura existente em ambos os temas, com o mesmo rodapé e sinal de pronto. Conferir em perfil isolado com Solstício e o roteiro de regressão. As dimensões internas, cores, iluminação e cursos são estimativas visuais.
+
+* [PS3 Fat](https://commons.wikimedia.org/wiki/File:PS3-Fat-Console-Set.jpg) horizontal com teto arqueado, friso cromado e fenda à direita. [PS4 original](https://commons.wikimedia.org/wiki/File:Sony-PlayStation-4-PS4-Console-FL.jpg) com dois níveis inclinados, junta iluminada e fenda à esquerda. Os dois recebem Blu-ray de 120 mm por tração.
+* [Master System original](https://commons.wikimedia.org/wiki/File:Sega-Master-System-Console-FL.jpg) com painel vermelho, leitor frontal de cartão e entrada de cartucho no topo. A cena usa o cartucho. [Xbox clássico](https://commons.wikimedia.org/wiki/File:Xbox-Console-Front.jpg) com quatro entradas de controle, medalhão verde e DVD em bandeja motorizada. O catálogo Xbox PC conserva a abertura habitual.
+
+O arquivo `renderer/fork/theme/console-boot-home.js` recebe as primitivas 3D e as texturas locais de `console-boot-portable.js`. Só é carregado com a opção de abertura habilitada. O aplicativo mantém a escolha de tema e o sinal de jogo pronto. A configuração do emulador continua sendo a da estante. Os nomes de emuladores nas capturas pertencem ao roteiro de demonstração.
+
+| ID do roteiro | Movimento | Conferência |
+| --- | --- | --- |
+| `ps3` e `ps4` | O disco gira no ar. A partir de 61% da transferência, segue em linha reta no eixo da fenda. | O disco entra pelo lado correto sem encostar nas paredes. A faixa do PS4 passa de azul a branco. |
+| `mastersystem` | O cartucho desce com o rótulo para a frente. A chave de energia entra após o encaixe. | A luz vermelha e o clique coincidem com o fim do curso. |
+| `xbox` | A bandeja avança 141,4 mm, o DVD assenta e o conjunto recua. | A frente recolhida deve ficar alinhada ao gabinete. O disco acompanha a bandeja até o fim. |
+
+O teste de geometria mede posição, rotação e distância até o encaixe e usa raios em seis pontos da seção da entrada. A amostra não verifica todas as superfícies do percurso. Para avaliar a animação completa, use o roteiro dos cinco modelos anteriores com o ID desta tabela.
+
+### Revisão das quatro carcaças
+
+Comparação com as fotos frontais acima e o quadro inicial de Solstício. Medidas aparentes em perspectiva, normalizadas pela largura da frente. Manter os eixos das mídias. Espessuras de bordas, profundidade de teclas e curvaturas são aproximações.
+
+* [PS3 Fat](https://commons.wikimedia.org/wiki/File:Ps3-fat-console.png) com quatro USB. O friso precisa contornar a fenda, o painel tátil deve ficar recuado e a inscrição precisa acompanhar o arco sem facetas. A abertura ocupa cerca de 40% da frente.
+* [PS4 original visto por trás](https://commons.wikimedia.org/wiki/File:Sony-PlayStation-4-PS4-Console-BL.jpg). Painel brilhante com cerca de 38% da largura, junta escura entre os dois andares e conectores recuados. A tampa brilhante da primeira série diferencia este modelo da revisão fosca.
+* [Master System visto por trás](https://commons.wikimedia.org/wiki/File:Sega-Master-System-Console-BL.jpg). Laterais triangulares, mudança de inclinação junto ao leitor e recorte frontal de cartão com cerca de 15% da largura. Usar a frente do Power Base de exportação com RESET e PAUSE.
+* [Xbox em perspectiva](https://commons.wikimedia.org/wiki/File:Xbox-Classic-Console-wBoth.jpg). Aletas verticais contínuas, recuo no centro frontal e medalhão encaixado com cerca de 20% da largura. Manter a bandeja à esquerda e o botão maior acima do menor.

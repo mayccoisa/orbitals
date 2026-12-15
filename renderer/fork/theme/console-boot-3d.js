@@ -99,6 +99,7 @@
       if (raf) root.cancelAnimationFrame(raf);
       raf = 0;
       scene.traverse(obj => {
+        if (obj.isInstancedMesh) obj.dispose();
         if (obj.geometry) obj.geometry.dispose();
         const m = obj.material;
         if (!m) return;

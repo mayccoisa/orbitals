@@ -394,3 +394,11 @@
 .fkba[data-skin="gba"] .fkba-stage::after { background-image:url(../logos/gba.png); }
 .fkba[data-skin="psx"] .fkba-stage .fkba-case { width:38vmin; height:33.5vmin; }
 .fkba[data-skin="gba"] .fkba-stage .fkba-case { width:31vmin; height:37.3vmin; }
+.fkba[data-skin="ps3"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#674660,#090d1c 68%,#030409); }
+.fkba[data-skin="ps3"] .fkba-stage::after { background-image:url(../logos/ps3.png); }
+.fkba[data-skin="ps4"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#004fc9,#090d1c 68%,#030409); }
+.fkba[data-skin="ps4"] .fkba-stage::after { background-image:url(../logos/ps4.png); }
+.fkba[data-skin="xbox"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#244801,#090d1c 68%,#030409); }
+.fkba[data-skin="xbox"] .fkba-stage::after { background-image:url(../logos/xbox.png); }
+.fkba[data-skin="mastersystem"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#762126,#090d1c 68%,#030409); }
+.fkba[data-skin="mastersystem"] .fkba-stage::after { background-image:url(../logos/mastersystem.png); }

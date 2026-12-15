@@ -4,6 +4,10 @@
   const { THREE: T, RoundedBoxGeometry } = root.BS3D;
   const PI = Math.PI;
   const timing = {
+    ps3: { open:350, rise:920, seat:2500, run:2560, close:530 },
+    ps4: { open:350, rise:920, seat:2500, run:2560, close:530 },
+    xbox: { open:320, rise:1020, seat:2260, run:2370, close:770 },
+    mastersystem: { open:340, rise:960, seat:2330, run:2420, close:690, click:340 },
     psx: { open: 390, rise: 1010, seat: 2250, run: 2460, lid: 650, press: 820, click: 1000, release: 1220, close: 1740 },
     gba: { open: 390, rise: 1150, seat: 2330, run: 2470, close: 760 },
     psp: { open: 410, rise: 1190, seat: 2380, run: 2480, close: 810 },
@@ -147,7 +151,8 @@
   }
   function backdrop(canvas,skin) {
     const g=canvas.getContext('2d');
-    if (skin==='psp') pspSky(g);
+    if (root.FORK_BOOT_HOME?.supports(skin)) root.FORK_BOOT_HOME.sky(g,skin,glow);
+    else if (skin==='psp') pspSky(g);
     else if(skin==='sw') switchSky(g);
     else classicSky(g,skin);
     glow(g,1020,565,385,36,'#010417bf');
@@ -901,8 +906,9 @@
     logo.opacity=0;
     logo.depthWrite=false;
     const homeIcon=psp ? logo.clone():null;
+    const ps4Type=o.skin==='ps4'?logo.clone():null;
     const loader=new T.TextureLoader();
-    loader.load('fork/logos/'+o.skin+'.png',tex=>{
+    if(o.skin!=='mastersystem') loader.load('fork/logos/'+o.skin+'.png',tex=>{
       if(!isAlive()) return tex.dispose();
       tex.colorSpace=T.SRGBColorSpace;
       tex.anisotropy=4;
@@ -912,6 +918,13 @@
         homeIcon.opacity=1;homeIcon.needsUpdate=true;
         tex.repeat.x=.70;tex.offset.x=.30;
       }
+      if(ps4Type) {
+        ps4Type.map=tex.clone();
+        ps4Type.map.offset.x=.36;ps4Type.map.repeat.x=.64;
+        ps4Type.color.setHex(0x090a0d);ps4Type.opacity=1;ps4Type.needsUpdate=true;
+      }
+      if(o.skin==='ps3'||o.skin==='ps4') tex.repeat.x=.292;
+      if(o.skin==='xbox') {tex.offset.x=.34;tex.repeat.x=.66;}
       logo.map=tex;logo.needsUpdate=true;logo.opacity=1;
       redraw();
     });
@@ -921,7 +934,7 @@
       tex.anisotropy=4;
       cover.map=tex;
       label.map=tex.clone();
-      const aspect=tex.image.width/tex.image.height/({psp:1,sw:.91,psx:1,gba:2.36}[o.skin]);
+      const aspect=tex.image.width/tex.image.height/({psp:1,sw:.91,psx:1,gba:2.36,mastersystem:1.88}[o.skin] || 1);
       label.map.repeat.set(Math.min(1,1/aspect),Math.min(1,aspect));
       label.map.offset.set((1-label.map.repeat.x)/2,(1-label.map.repeat.y)/2);
       for(const mat of [cover,label]) {mat.color.setHex(0xffffff);mat.needsUpdate=true;}
@@ -931,6 +944,11 @@
     if (o.skin==='psx' || o.skin==='gba') {
       return classic(scene,camera,o.skin,m,media,cover,label,logo,redraw,isAlive);
     }
+    if (root.FORK_BOOT_HOME?.supports(o.skin)) {
+      return root.FORK_BOOT_HOME.build(scene,camera,o.skin,m,media,cover,label,logo,
+        {group,mesh,plane,box,disk,shell,plastic,ink,mark,painted,cylinder,vec,ease,ps4Type});
+    }
+    if (!psp && o.skin!=='sw') throw new Error('Modelo de abertura indisponível');
     const model=psp?pspModel(scene,m,media,label,logo,homeIcon):switchModel(scene,m,media,label,logo);
     const {holder,seat,length}=model;
     holder.name="leitor";

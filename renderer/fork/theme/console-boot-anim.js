@@ -11,6 +11,10 @@
   // Plataforma → modelo fiel + gesto do drive + mídia (o que o jogo vem: DVD, cartucho, UMD, disquete).
   // Só entra aqui o que tem modelo desenhado; o resto cai na abertura de sempre.
   const PLATFORMS = {
+    ps3: { skin: 'ps3', drive: 'slot', media: 'disc', mediaMm: 120 },
+    ps4: { skin: 'ps4', drive: 'slot', media: 'disc', mediaMm: 120 },
+    mastersystem: { skin: 'mastersystem', drive: 'slot', media: 'cart', mediaMm: 100 },
+    xbox: { skin: 'xbox', drive: 'tray', media: 'disc', mediaMm: 120 },
     psx: { skin: 'psx', drive: 'top', media: 'disc', mediaMm: 120 },
     gba: { skin: 'gba', drive: 'slot', media: 'cart', mediaMm: 57.5 },
     psp: { skin: 'psp', drive: 'hatch', media: 'umd', mediaMm: 60 },
@@ -369,7 +373,7 @@
       return true;
     }
     at(0, () => { setStep(1); sound('playLaunchStart'); rumble(.45, .25, 90); });
-    at(MS.open, () => { if (!scene3d) measure(); setStep(2, MS.rise - MS.open); sound(sharedModel ? 'playMediaSeat' : 'playDriveOpen'); rumble(.3, .2, 60); });
+    at(MS.open, () => { if (!scene3d) measure(); setStep(2, MS.rise - MS.open); sound(m.drive==='tray' ? 'playDriveOpen' : 'playMediaSeat'); rumble(.3, .2, 60); });
     at(MS.rise, () => { setStep(3, MS.seat - MS.rise); sound('playMediaRise'); });
     at(MS.seat, () => { setStep(4); sound('playMediaSeat'); rumble(.55, .4, 110); });
     at(MS.run, () => { setStep(5, closing); if (!scene3d) sound('playLaunchReady'); rumble(.25, .2, 60); });
