@@ -84,6 +84,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 |---|---|---|---|---|
 | `pad-prateleira-jogo-abre-pagina` | preparo por API: `FORK_HUB.setLayout('shelf3d')` | preparo por API: `(() => { const sh = (BS_FORK_BRIDGE.getS…` | volta ao menu lateral com a página do jogo; nenhuma modal antiga | Fatia 4 do PAGINA-JOGO-DESKTOP-PLAN (D11): todo jogo aberto no Desktop vira a página; da Prateleira 3D o menu lateral volta sem gravar o layout. |
 | `pad-prateleira-guia` | preparo por API: `FORK_HUB.setLayout('shelf3d')` | Home (Guia) | Guia aberto | |
+| `pad-prateleira-museu-abre` | preparo por API: `FORK_HUB.setLayout('shelf3d')` | m (View (segurar)) | museu aberto | Com o bloco 3D ainda chegando, openMuseum avisa e não abre sozinho depois (gancho [FORK] em app.js); aqui o 3D já chegou. Saída com dois B: o primeiro recua da fileira para a parede inteira, o segundo fecha o museu. |
 
 ### Hub no topo · Hub
 
@@ -102,6 +103,12 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `pad-tema-corrida` | preparo por API: `FORK_HUB.setLayout('recomp-hub')` | preparo por API: `(FORK_HUB.setTheme('console', false), FO…` | vale o último tema pedido (Padrão); casca do Console desmontada | Dois pedidos de tema em sequência, como um duplo toque no atalho de tema ou o FORK_HUB.init (tema da config) seguido de uma troca. O Hub no Topo saiu (dono, 30/11/2026): o caso roda no menu lateral, o layout do modo Desktop. |
+
+### Abertura
+
+| Caso | Preparo | Tecla (botão) | O que acontece | Observação |
+|---|---|---|---|---|
+| `pad-3d-chega-depois-da-abertura` | tela inicial | nenhuma | bloco 3D carregado sem ação do usuário (three, inspeção, museu) | Boot em estágios, fatia 1 (docs/BOOT-ESTAGIOS-ANALISE.md): o bloco 3D saiu do caminho da 1ª pintura e chega por renderer/fork/util/lazy-3d.js logo depois da 1ª pintura. |
 
 ## Tema Console
 
