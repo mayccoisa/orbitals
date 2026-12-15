@@ -1841,7 +1841,11 @@ window.FORK_HUB = (() => {
     if (bootAnimLoad) return bootAnimLoad;
     injectCssOnce('fork/theme/console-boot-anim.css');
     // a cena 3D primeiro: o módulo da animação escolhe entre ela e o palco em CSS
-    bootAnimLoad = loadScriptOnce('fork/theme/console-boot-3d.js', bootAnim3dRef)
+    bootAnimLoad = Promise.all([
+      loadScriptOnce('fork/theme/console-boot-3d.js', bootAnim3dRef),
+      loadScriptOnce('fork/theme/console-boot-portable.js', { p: null })
+        .catch(err => console.warn('[fork:theme] portáteis indisponíveis:', err.message))
+    ])
       .catch(err => console.warn('[fork:theme] cena 3D da abertura não carregou:', err.message))
       .then(() => loadScriptOnce('fork/theme/console-boot-anim.js', bootAnimRef))
       .then(() => window.FORK_BOOT_ANIM || null)

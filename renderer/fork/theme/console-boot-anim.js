@@ -4,14 +4,6 @@
 // chamador segue no que fazia antes (Padrão: runSlide; Console: palco de carregamento de sempre). Nada deste
 // arquivo é baixado com o flag desligado. Plano: docs/ABERTURA-PLATAFORMA-PLAN.md
 //
-// FATIA 1: só PS2, desenhado com o painel frontal de verdade (bandeja com a marca impressa, eject/reset, dois
-// slots de memory card, duas USBs, LED azul) e mídia DVD. Plataforma sem modelo fiel ainda NÃO usa a cena:
-// `play()` devolve false e o app mostra a abertura de sempre. Modelo novo entra em PLATFORMS + uma pele no CSS.
-//
-// A cena tem palco próprio (#fkba-root, z-index acima da casca e do #launch) porque o tema Console não passa
-// pelo #insert do upstream. É conduzida por passos (data-step no .fkba) e transições CSS: só transform e
-// opacity são animados, a main thread fica livre para o emulador que sobe no mesmo segundo. Uma medição por
-// abertura, nenhuma por frame.
 (function (root) {
   const doc = root.document;
   if (!doc) return;
@@ -19,6 +11,8 @@
   // Plataforma → modelo fiel + gesto do drive + mídia (o que o jogo vem: DVD, cartucho, UMD, disquete).
   // Só entra aqui o que tem modelo desenhado; o resto cai na abertura de sempre.
   const PLATFORMS = {
+    psp: { skin: 'psp', drive: 'hatch', media: 'umd', mediaMm: 60 },
+    sw: { skin: 'sw', drive: 'slot', media: 'cart', mediaMm: 31 },
     ps2: { skin: 'ps2', drive: 'tray', media: 'disc', mediaMm: 120 } // DVD de 120 mm, bandeja que sai pela frente
   };
 
@@ -88,7 +82,7 @@
   function buildModel(g, shelf) {
     const sh = shelfOf(g, shelf);
     const id = String((sh && sh.id) || '').toLowerCase();
-    const info = PLATFORMS[id] || null;
+    const info = Object.hasOwn(PLATFORMS,id) ? PLATFORMS[id] : null;
     const name = (sh && (sh.name || sh.title)) || (id ? id.toUpperCase() : '');
     return {
       id,
@@ -233,7 +227,6 @@
         <div class="fkba-bar"><i></i></div>
       </div>
     `;
-    drawSky(stage.querySelector('.fkba-room canvas'));
     rootEl.appendChild(stage);
     dom = queryDom();
     return stage;
@@ -316,6 +309,13 @@
     cutDone = false;
     rootEl.style.display = '';
 
+    const portable = m.skin !== 'ps2';
+    if (stage.dataset.skin !== m.skin) {
+      const sky = stage.querySelector('.fkba-room canvas');
+      sky.getContext('2d').clearRect(0,0,sky.width,sky.height);
+      if (portable) root.FORK_BOOT_PORTABLE?.backdrop(sky,m.skin);
+      else drawSky(sky);
+    }
     stage.dataset.skin = m.skin;
     stage.dataset.drive = m.drive;
     stage.dataset.media = m.media;
@@ -344,7 +344,7 @@
     try {
       if (!reduced && dom.canvas && root.FORK_BOOT_3D && root.FORK_BOOT_3D.available()) {
         stage.classList.add('is-3d');
-        scene3d = root.FORK_BOOT_3D.create(dom.canvas, { cover: m.cover });
+        scene3d = root.FORK_BOOT_3D.create(dom.canvas, { cover: m.cover, skin: m.skin });
       } else {
         stage.classList.remove('is-3d');
       }
@@ -354,22 +354,23 @@
       console.warn('[fork:boot-anim] cena 3D indisponível:', e && e.message);
     }
 
-    const MS = scene3d ? DRIVE_MS : STEP_MS;
+    const MS = portable ? root.FORK_BOOT_PORTABLE?.timing[m.skin] : scene3d ? DRIVE_MS : STEP_MS;
+    const closing = MS?.close || 600;
     void rootEl.offsetWidth;
     stage.classList.add('is-on');
 
     const rumble = (s, w, ms) => { if (typeof rumbleFn === 'function') { try { rumbleFn(s, w, ms); } catch (e) { console.warn('[fork:boot-anim] rumble:', e && e.message); } } };
 
-    if (reduced) {
+    if (reduced || (portable && !scene3d)) {
       setStep(5);
       return true;
     }
     at(0, () => { setStep(1); sound('playLaunchStart'); rumble(.45, .25, 90); });
-    at(MS.open, () => { if (!scene3d) measure(); setStep(2, MS.rise - MS.open); sound('playDriveOpen'); rumble(.3, .2, 60); });
+    at(MS.open, () => { if (!scene3d) measure(); setStep(2, MS.rise - MS.open); sound(portable ? 'playMediaSeat' : 'playDriveOpen'); rumble(.3, .2, 60); });
     at(MS.rise, () => { setStep(3, MS.seat - MS.rise); sound('playMediaRise'); });
     at(MS.seat, () => { setStep(4); sound('playMediaSeat'); rumble(.55, .4, 110); });
-    at(MS.run, () => { setStep(5, 600); if (!scene3d) sound('playLaunchReady'); rumble(.25, .2, 60); });
-    if (scene3d) at(MS.run + 600, () => sound('playLaunchReady'));
+    at(MS.run, () => { setStep(5, closing); if (!scene3d) sound('playLaunchReady'); rumble(.25, .2, 60); });
+    if (scene3d) at(MS.run + closing, () => sound('playLaunchReady'));
     // Rede de segurança: sem onRunReady (janela externa, jogo que demora), a cena fica de pé, sem animar nada.
     at(MS.run + 1200, () => { if (stage) stage.classList.add('is-holding'); });
 

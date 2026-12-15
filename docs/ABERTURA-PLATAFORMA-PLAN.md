@@ -64,3 +64,16 @@ O roteiro `scripts/regressao/abertura-ps2.mjs` abre o Electron com dados isolado
 ![DVD a caminho do PS2 no tema Console](evidencias/abertura-ps2/transferencia.png)
 
 Faltam a captura contínua até o primeiro quadro do jogo no PCSX2, a avaliação do áudio e a leitura em TV física. A captura acima usa o jogo fictício Solstício.
+
+### Portáteis · PSP e Nintendo Switch original
+
+Os modelos ficam em `renderer/fork/theme/console-boot-portable.js`. O carregador, o renderer, o descarte e os eventos de lançamento são compartilhados com o PS2. Com movimento reduzido, perfil econômico ou sem WebGL, os portáteis exibem a caixa e a marca em pose estática.
+
+| Plataforma | Escala e mecanismo | Sequência |
+| --- | --- | --- |
+| PSP 3000 | Corpo de 169,4 × 71,4 × 18,6 mm. Caixa de 99 × 168 mm e disco de 60 mm na cápsula de 64 × 65 mm. | A frente gira para revelar a tampa traseira. O UMD entra pela borda arredondada, acompanha a tampa e o aparelho volta a mostrar a tela. |
+| Switch HAC-001 | Corpo de 239 × 102 × 13,9 mm com Joy-Con, LCD de 6,2 polegadas. Caixa de 104 × 170 mm e cartão de 21 × 31 × 3 mm. | A aba superior direita levanta. O cartão sai do suporte com rótulo para a tela e contatos no verso, alinha e desce pela fenda. A aba fecha. O Switch 2 mantém a abertura habitual. |
+
+Referências de aparelho e mecanismo no [manual do PSP](https://www.playstation.com/content/dam/global_pdc/en/corporate/support/manuals/psp-docs/JA_PSP-3000-5.0_2_WEB.pdf#page=12), [tampa do PSP 3000](https://www.ifixit.com/products/sony-psp-3000-umd-door), [especificações do Switch](https://www.nintendo.com/en-gb/Hardware/Nintendo-Switch-Family/Nintendo-Switch/Nintendo-Switch-1148779.html) e [guia de inserção da Nintendo](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22403/p/989/c/120). Caixas e mídias seguem o catálogo local de `renderer/inspect3d.js`. Raios da carcaça, profundidade das guias, curso das tampas e acabamentos são aproximações visuais.
+
+No roteiro de abertura, use `--plataforma=psp` ou `--plataforma=sw` depois do nome do tema. Sem o argumento, o teste continua no PS2. A opção `--video` usa o relógio controlado do Playwright. PPSSPP e Ryujinx são nomes de exemplo da estante isolada. A validação com jogo real continua pendente.

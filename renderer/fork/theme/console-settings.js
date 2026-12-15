@@ -211,7 +211,7 @@
           { section: t('Na biblioteca'), id: 'toggleLib3d', type: 'toggle', title: t('Capas 3D'), sub: t('Caixinhas em 3D ao navegar pelas plataformas'), on: ui.lib3d !== false },
           { id: 'toggleRepackTab', type: 'toggle', title: t('Aba Repacks'), sub: t('Mostra a aba de repacks na Biblioteca'), on: ui.repackTab !== false },
           // [FORK] Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): desligada, o jogo abre no slide de hoje
-          { section: t('Ao abrir o jogo'), id: 'toggleBootAnim', type: 'toggle', title: t('Abertura por plataforma'), sub: t('O jogo entra no console da plataforma, com a capa no disco. Em teste.'), on: ui.bootAnim === true },
+          { section: t('Ao abrir o jogo'), id: 'toggleBootAnim', type: 'toggle', title: t('Abertura por plataforma'), sub: t('Veja o disco, UMD ou cartucho entrar no console. Em teste.'), on: ui.bootAnim === true },
           { section: t('Emuladores e lojas'), id: 'openConsoles', type: 'link', title: t('Consoles, Emuladores e Lojas de PC'), sub: t('Pastas de ROMs, Steam, Epic, GOG, Xbox e jogos customizados') },
           { id: 'openRecomp', type: 'link', title: t('Recompilações'), sub: t('Pastas monitoradas e atualizações do RecompLauncher') }
         ];

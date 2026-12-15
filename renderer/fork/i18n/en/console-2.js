@@ -463,8 +463,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Ao abrir o jogo": "When a game opens",
   "Abertura por plataforma": "Per-platform opening",
   "Abertura por plataforma (em teste)": "Per-platform opening (testing)",
-  "O jogo entra no console da plataforma, com a capa no disco. Em teste.": "The game goes into the console's own drive, with its cover on the disc. In testing.",
+  "Veja o disco, UMD ou cartucho entrar no console. Em teste.": "Watch the disc, UMD or game card slide into the console. In testing.",
   "Abertura por plataforma ligada: o próximo jogo abre no console dele.": "Per-platform opening on: the next game opens in its console.",
   "Abertura por plataforma desligada: volta o slide de sempre.": "Per-platform opening off: back to the usual slide.",
-  "Ao abrir um jogo de emulador, o console da plataforma aparece e o disco com a capa do jogo entra nele. Desligado, o jogo abre no slide de sempre.": "When you open an emulator game, the console appears and the disc with the game's cover goes into it. Off, the game opens on the usual slide.",
+  "Mostra o disco, UMD ou cartucho entrando no console ao abrir um jogo. Desligue para usar o slide habitual.": "Show the disc, UMD or game card going into the console when a game opens. Turn off to use the usual slide.",
 });

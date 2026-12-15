@@ -363,3 +363,27 @@
 .fkcl-step.is-pending .fkcl-step-icon { color: inherit; }
 .fkcl-step.is-active:has(.fkcl-step-icon) { background: #223863; border-color: #4569a1; }
 .fkcl-step.is-active .fkcl-step-icon { color: #fff; }
+
+/* Portáteis. A alternativa estática mantém a arte e a marca sem montar WebGL. */
+.fkba[data-skin="psp"] .fkba-room {
+  background: radial-gradient(ellipse at 51% 42%, #244a85, #102557 47%, #05091f 87%);
+}
+.fkba[data-skin="sw"] .fkba-room {
+  background: radial-gradient(ellipse at 50% 42%, #323750, #101326 67%, #070912);
+}
+.fkba:is([data-skin="psp"],[data-skin="sw"]) .fkba-stage > :is(.fkba-console,.fkba-media) { display:none; }
+.fkba:is([data-skin="psp"],[data-skin="sw"]) .fkba-stage::after {
+  content:""; position:absolute; inset:29% 16% 45% 45%; background:center / contain no-repeat;
+}
+.fkba[data-skin="psp"] .fkba-stage::after { background-image:url(../logos/psp.png); }
+.fkba[data-skin="sw"] .fkba-stage::after { background-image:url(../logos/sw.png); }
+.fkba:is([data-skin="psp"],[data-skin="sw"]) .fkba-stage .fkba-case {
+  top:42%; left:30%; width:25vmin; height:42vmin; opacity:1; transform:translate(-50%,-50%);
+}
+
+.fkba:is([data-skin="psp"],[data-skin="sw"]) .fkba-room canvas {
+  mask-image:linear-gradient(#000 59%, transparent 83%);
+}
+.fkba:is([data-skin="psp"],[data-skin="sw"]) .fkba-room::after {
+  background:linear-gradient(#02051b3d, transparent 31%, transparent 57%, #03061af2 80%);
+}

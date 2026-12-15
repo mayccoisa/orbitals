@@ -57,6 +57,66 @@
     fill.position.set(-2.2, -1.2, 3.4);
     scene.add(fill);
 
+    let raf = 0, alive = true, step = 1, start = 0, duration = 0;
+    let draw;
+    try {
+      draw = o.skin && o.skin !== 'ps2'
+        ? root.FORK_BOOT_PORTABLE.build(scene, camera, o, redraw, () => alive)
+        : buildPS2(scene, o, redraw, () => alive);
+    } catch (error) {
+      dispose();
+      throw error;
+    }
+    function frame(ts) {
+      raf = 0;
+      if (!alive) return;
+      const t = duration ? Math.min(1,Math.max(0,(ts-start)/duration)) : 1;
+      draw(step,t);
+      renderer.render(scene,camera);
+      if (t < 1) redraw();
+    }
+    function redraw() {
+      if (alive && !raf) raf = root.requestAnimationFrame(frame);
+    }
+    function setStep(n, ms = 0) {
+      step = n;
+      start = root.performance.now();
+      duration = ms;
+      redraw();
+    }
+    setStep(1);
+
+    function resize() {
+      redraw();
+      camera.aspect = W() / H();
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.5));
+      renderer.setSize(W(), H(), false);
+    }
+
+    function dispose() {
+      alive = false;
+      if (raf) root.cancelAnimationFrame(raf);
+      raf = 0;
+      scene.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        const m = obj.material;
+        if (!m) return;
+        (Array.isArray(m) ? m : [m]).forEach(x => {
+          if (x.map) x.map.dispose();
+          x.dispose();
+        });
+      });
+      env.dispose();
+      key.shadow.dispose();
+      renderer.dispose();
+      if (renderer.forceContextLoss) renderer.forceContextLoss();
+    }
+
+    return { setStep, resize, dispose };
+  }
+
+  function buildPS2(scene, o, redraw, isAlive) {
     // ---------- materiais ----------
     const matBody = new THREE.MeshPhysicalMaterial({ color: 0x101218, roughness: 0.66, metalness: 0.08, clearcoat: 0.12, clearcoatRoughness: 0.35 });
     const matGloss = new THREE.MeshPhysicalMaterial({ color: 0x121620, roughness: 0.3, metalness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.2 });
@@ -212,7 +272,7 @@
     // Recortes da mesma arte de plataforma já distribuída com o app.
     const loader = new THREE.TextureLoader();
     loader.load('fork/logos/ps2.png', tex => {
-      if (!alive) { tex.dispose(); return; }
+      if (!isAlive()) { tex.dispose(); return; }
       tex.colorSpace = THREE.SRGBColorSpace;
       const badge = tex.clone();
       tex.offset.set(0.30,0);
@@ -283,7 +343,7 @@
       mesh(lid,new THREE.PlaneGeometry(0.009,CASE.h-0.070),seam,x,0,0.016);
     }
     if (o.cover) loader.load(o.cover, tex => {
-      if (!alive) { tex.dispose(); return; }
+      if (!isAlive()) { tex.dispose(); return; }
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       cover.map = tex;
@@ -311,8 +371,7 @@
     const flight = new THREE.CubicBezierCurve3(home,lift,above,open);
     const caseAngle = gameCase.rotation.y-ps2.rotation.y;
     const ease = t => (t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t));
-    let raf = 0, alive = true, step = 1, start = 0, duration = 0;
-    function draw(t) {
+    return function draw(step,t) {
       const extension = step === 1 ? 0 : step === 2 ? ease(t) : step === 5 ? 1-ease(t) : 1;
       tray.position.x = extension*travel;
       lid.rotation.y = -2.72*(step === 5 ? 1-ease(t) : step === 2 ? ease(t/0.88) : step > 2 ? 1 : 0);
@@ -335,54 +394,7 @@
         disc.position.copy(seat);
         disc.position.x += tray.position.x;
       }
-      renderer.render(scene,camera);
-    }
-    function frame(ts) {
-      raf = 0;
-      if (!alive) return;
-      const t = duration ? Math.min(1,Math.max(0,(ts-start)/duration)) : 1;
-      draw(t);
-      if (t < 1) redraw();
-    }
-    function redraw() {
-      if (alive && !raf) raf = root.requestAnimationFrame(frame);
-    }
-    function setStep(n, ms = 0) {
-      step = n;
-      start = root.performance.now();
-      duration = ms;
-      redraw();
-    }
-    setStep(1);
-
-    function resize() {
-      redraw();
-      camera.aspect = W() / H();
-      camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.5));
-      renderer.setSize(W(), H(), false);
-    }
-
-    function dispose() {
-      alive = false;
-      if (raf) root.cancelAnimationFrame(raf);
-      raf = 0;
-      scene.traverse(obj => {
-        if (obj.geometry) obj.geometry.dispose();
-        const m = obj.material;
-        if (!m) return;
-        (Array.isArray(m) ? m : [m]).forEach(x => {
-          if (x.map) x.map.dispose();
-          x.dispose();
-        });
-      });
-      env.dispose();
-      key.shadow.dispose();
-      renderer.dispose();
-      if (renderer.forceContextLoss) renderer.forceContextLoss();
-    }
-
-    return { setStep, resize, dispose };
+    };
   }
 
   root.FORK_BOOT_3D = {

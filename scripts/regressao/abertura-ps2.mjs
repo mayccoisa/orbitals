@@ -5,6 +5,13 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const tema = process.argv[2] || 'console';
+const id = process.argv.find(x=>x.startsWith('--plataforma='))?.split('=')[1] || 'ps2';
+const shelf = {
+  ps2:{id,name:'PlayStation 2',emulatorName:'PCSX2'},
+  psp:{id,name:'PSP',emulatorName:'PPSSPP'},
+  sw:{id,name:'Nintendo Switch',emulatorName:'Ryujinx'}
+}[id];
+assert.ok(shelf);
 const coverIndex = process.argv.indexOf('--capa');
 const sample = coverIndex < 0 ? null : {
   title: process.argv[coverIndex+2],
@@ -12,10 +19,10 @@ const sample = coverIndex < 0 ? null : {
 };
 assert.ok(['console','padrao'].includes(tema));
 if (sample) assert.ok(sample.title && process.argv.includes('--video'), 'Use --video --capa <JPEG> <título>');
-const dados = await mkdtemp(path.join(tmpdir(), 'orbitals-ps2-'));
+const dados = await mkdtemp(path.join(tmpdir(), 'orbitals-'+id+'-'));
 console.log(dados);
 assert.ok((await readFile('main.js', 'utf8')).includes('process.env.ORBITALS_DATA_DIR'));
-const ui = { bootAnim: true, updateCheck: false, forkTheme: tema, startMode: tema === 'console' ? 'console' : 'desktop',
+const ui = { bootAnim: true, luckyThemeEnabled: false, updateCheck: false, forkTheme: tema, startMode: tema === 'console' ? 'console' : 'desktop',
   startFullscreen: false, autoCovers: false, autoManuals: false, language: 'pt',
   lastSeenVersion: JSON.parse(await readFile('package.json', 'utf8')).version };
 await writeFile(path.join(dados, 'config.json'), JSON.stringify({ setupDone: true, ui }));
@@ -26,7 +33,7 @@ try {
   const page = app.windows().find(w => w.url().includes('index.html')) ||
     await app.waitForEvent('window', w => w.url().includes('index.html'));
   page.on('console', msg => { if (/boot-anim|cena 3D|WebGL.*error/i.test(msg.text())) console.log(msg.text().slice(0,200)); });
-  await page.waitForFunction(() => window.FORK_BOOT_ANIM?.enabled(), null, { timeout: 18000 });
+  await page.waitForFunction(() => window.FORK_BOOT_ANIM?.enabled(), null, { timeout: 45000 });
   assert.equal(await page.evaluate(() => FORK_HUB.getTheme()), tema);
   await page.setViewportSize(sample ? {width:1920,height:1080} : tema === 'console' ? {width:1366,height:768} : {width:1280,height:720});
   await page.waitForTimeout(3000);
@@ -38,7 +45,28 @@ try {
     await page.clock.install({ time: now });
     await page.clock.pauseAt(now+2000);
   }
-  await page.evaluate(async ({video, sample}) => {
+  // Apenas para inspeção do relevo. A câmera normal continua sendo testada nas cinco poses.
+  const detail = process.argv.includes('--detalhe') && id!=='ps2';
+  if (detail) await page.evaluate(() => {
+    const original = FORK_BOOT_PORTABLE.build;
+    FORK_BOOT_PORTABLE.build = (scene,camera,...args) => {
+      const draw = original(scene,camera,...args);
+      window.inspecionarBotoes = false;
+      return (step,t) => {
+        draw(step,t);
+        if (!window.inspecionarBotoes) return;
+        const key = scene.getObjectsByProperty('name','botao').find(obj =>
+          obj.parent.getWorldPosition(new BS3D.THREE.Vector3()).x>0);
+        const focus = key.parent.localToWorld(new BS3D.THREE.Vector3(
+          key.position.x,key.position.y-(args[0].skin==='psp' ? .092:.093),key.position.z));
+        const offset = new BS3D.THREE.Vector3(.58,.38,.54)
+          .applyQuaternion(key.parent.getWorldQuaternion(new BS3D.THREE.Quaternion()));
+        camera.position.copy(focus).add(offset);
+        camera.lookAt(focus);
+      };
+    };
+  });
+  await page.evaluate(async ({video, sample, shelf}) => {
     function demoCover() {
       const c = document.createElement('canvas');
       c.width = 420; c.height = 600;
@@ -57,7 +85,7 @@ try {
       ctx.fillText('SOLSTÍCIO',210,165);
       ctx.fillStyle='#070812'; ctx.fillRect(0,0,420,55);
       ctx.fillStyle='white'; ctx.font='500 28px sans-serif'; ctx.textAlign='left';
-      ctx.fillText('PlayStation 2',18,37);
+      ctx.fillText(shelf.name,18,37);
       ctx.font='500 13px sans-serif'; ctx.fillText('ORBITALS',18,574);
       return c.toDataURL();
     }
@@ -68,16 +96,18 @@ try {
       await image.decode();
     }
     const game = {id:'teste',title:sample?.title || 'Solstício',art:{front:sample?.front || demoCover()}};
-    const shelf = {id:'ps2',name:'PlayStation 2',emulatorName:'PCSX2'};
     if (FORK_HUB.getTheme() === 'console') {
       document.getElementById('app').classList.add('launching');
       FORK_CONSOLE_LAUNCH.begin(game,shelf,sample ? {} : {getGameStats:()=>({teste:{totalSec:9200}})});
     } else FORK_BOOT_ANIM.play(game,shelf);
     if (!video) FORK_BOOT_ANIM._step(1);
-  },{video,sample});
+  },{video,sample,shelf});
+  const mechanism = { ps2:['tray','disc'], psp:['hatch','umd'], sw:['slot','cart'] };
+  assert.deepEqual(await page.locator('.fkba').evaluate(el =>
+    [el.dataset.skin,el.dataset.drive,el.dataset.media]),[id,...mechanism[id]]);
   if (video) {
     const statuses = [];
-    for (let i=0;i<84;i++) {
+    for (let i=0;i<(id==='psp'?92:84);i++) {
       await page.clock.fastForward(40);
       await dismissUpdate();
       await page.screenshot({path:path.join(dados,'frame'+i+'.png')});
@@ -87,7 +117,7 @@ try {
       }
     }
     await page.clock.resume();
-    if (tema === 'console') assert.deepEqual(statuses,['Preparando o jogo...', 'Abrindo PCSX2...', 'Iniciando jogo...']);
+    if (tema === 'console') assert.deepEqual(statuses,['Preparando o jogo...', 'Abrindo '+shelf.emulatorName+'...', 'Iniciando jogo...']);
   }
   if (sample && video) {
     assert.equal(await page.locator('.fkba.is-3d .fkba-canvas').isVisible(),true);
@@ -109,6 +139,16 @@ try {
       assert.ok(Math.abs(effect[2]-page.viewportSize().height*0.87)<1);
       assert.ok(effect[3] >= effect[1] && effect[4] >= effect[2]);
       await page.screenshot({path:path.join(dados,step+'.png')});
+      if (step===1 && detail) {
+        await page.evaluate(() => {
+          window.inspecionarBotoes=true;
+          FORK_BOOT_ANIM._step(1);
+        });
+        await page.waitForTimeout(850);
+        await page.screenshot({path:path.join(dados,'botoes.png'),
+          clip:{x:0,y:0,width:page.viewportSize().width,height:Math.floor(page.viewportSize().height*.76)}});
+        await page.evaluate(() => { window.inspecionarBotoes=false; });
+      }
     }
     const footer = await page.evaluate(() => {
       const consoleMode = FORK_HUB.getTheme() === 'console';
@@ -129,24 +169,31 @@ try {
     }
     else assert.ok(Math.abs(footer[3]-0.88)<0.01);
     await page.setViewportSize({width:1920,height:1080});
-    await page.evaluate(() => {
+    await page.evaluate(id => {
       FORK_BOOT_ANIM.stop();
-      if (FORK_HUB.getTheme() === 'console') FORK_CONSOLE_LAUNCH.begin({title:'Sem capa'},{id:'ps2'});
-      else FORK_BOOT_ANIM.play({title:'Sem capa'},{id:'ps2'});
+      if (FORK_HUB.getTheme() === 'console') FORK_CONSOLE_LAUNCH.begin({title:'Sem capa'},{id});
+      else FORK_BOOT_ANIM.play({title:'Sem capa'},{id});
       FORK_BOOT_ANIM._step(4);
-    });
+    },id);
     await page.waitForTimeout(750);
     assert.equal(await page.locator('.is-3d .fkba-canvas').isVisible(),true);
     await page.screenshot({path:path.join(dados,'sem-capa.png')});
     await page.evaluate(() => FORK_BOOT_ANIM.cut());
     await page.waitForFunction(() => !FORK_BOOT_ANIM.isActive() && !document.querySelector('.fkba.is-3d'));
     assert.equal(await page.locator('.fkba-root').isVisible(),false);
-    assert.equal(await page.evaluate(() => FORK_BOOT_ANIM.play({}, {id:'wii'})),false);
-    assert.equal(await page.evaluate(() => {
+    for (const unknown of ['wii','sw2']) {
+      assert.equal(await page.evaluate(id => FORK_BOOT_ANIM.play({}, {id}),unknown),false);
+    }
+    assert.equal(await page.evaluate(id => {
       document.body.classList.add('reduce-motion');
-      FORK_BOOT_ANIM.play({}, {id:'ps2'});
+      FORK_BOOT_ANIM.play({}, {id});
       return document.querySelector('.fkba.is-reduced[data-step="5"] .fkba-canvas').getBoundingClientRect().width;
-    }),0);
+    },id),0);
+    if (id!=='ps2') {
+      assert.equal(await page.locator('.fkba-console').isVisible(),false);
+      assert.equal(await page.locator('.fkba-media').isVisible(),false);
+      assert.equal(await page.locator('.fkba-case').isVisible(),true);
+    }
     console.log(tema,'OK: reabertura, sem capa, corte, outra plataforma e movimento reduzido');
   }
 } finally { await app.close(); }
