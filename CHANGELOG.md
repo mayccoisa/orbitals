@@ -2,6 +2,25 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.11] - 2026-12-15
+
+## Orbitals Game v1.38.0-nightling.11
+
+### Novidades desta versão
+- chore(nightling): enquadra orcamento estatico, i18n en e testes apos merge das PRs #10 e #12
+- Merge remote-tracking branch 'origin/feat/console-settings-ps5' into nightling
+- Merge remote-tracking branch 'origin/feat/abertura-por-plataforma' into nightling
+- feat(console-settings): redesign estilo PS5 com seletor unificado e bandeiras SVG
+- docs(orbitals): mostra carcaça, encaixe e comandos dos quatro consoles de mesa
+- feat(orbitals): modela e refina a abertura do PS3, PS4, Master System e Xbox clássico
+- docs(orbitals): atualiza capturas dos cinco aparelhos no Electron
+- feat(orbitals): adiciona PS1 e GBA e refina a abertura dos cinco consoles
+- docs(orbitals): registra a revisão de fidelidade visual na skill de abertura 3D
+- feat(orbitals): anima a entrada do UMD no PSP e do cartucho no Switch original
+- docs(orbitals): registra a skill de modelagem e animação de consoles
+- feat(ps2): refina o modelo 3D, o encaixe do DVD e o progresso da abertura
+- Abertura por plataforma: cena do PS2 com o disco entrando (atras de flag)
+
 ## [1.38.0-nightling.10] - 2026-12-15
 
 ## Orbitals Game v1.38.0-nightling.10
