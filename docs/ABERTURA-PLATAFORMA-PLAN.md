@@ -18,7 +18,9 @@ Decisões fechadas com o dono em 10/12/2026 (grilling de uma rodada + o pedido d
 - Regra de orçamento: `renderer/fork/` carregado sob demanda, 60 KB por arquivo JS, e o que não é do modo ativo
   não pode custar nada na abertura (`orcamento-performance`).
 
-## Decisões
+## Decisões originais de 10/12
+
+D2 e D4 registram a proposta inicial. A revisão de 15/12 abaixo descreve o comportamento implementado na PR #10.
 
 | # | Decisão | Origem |
 | --- | --- | --- |
@@ -31,68 +33,34 @@ Decisões fechadas com o dono em 10/12/2026 (grilling de uma rodada + o pedido d
 | D7 | **Atrás de um flag, padrão desligado.** Com `ui.bootAnim: false` o app faz exatamente o que faz hoje. O dono liga em Configurações → Ao abrir o jogo. | Dono, 10/12 |
 | D8 | **A mídia segue a plataforma** (DVD/CD, cartucho, UMD, disquete), e o modelo do console segue a mídia e o gesto do drive. `PLATFORMS` no módulo guarda `drive` e `media` por plataforma; uma plataforma só entra quando tem modelo desenhado. | Dono, 10/12 |
 
-## Fatia 1 (o que está no código)
+## Revisão de 15/12/2026
 
-1. `ui.bootAnim` (boolean, padrão `false`) em `main/config.js`, com validação de tipo.
-2. Interruptor em Configurações: página do tema Console (Ao abrir o jogo) e página geral do tema Padrão.
-3. Motor `renderer/fork/theme/console-boot-anim.js`: palco próprio (`#fkba-root`, z-index 300), modelo da
-   plataforma, medição única da geometria, linha do tempo por passos e corte por `onRunReady`.
-4. Cena `renderer/fork/theme/console-boot-anim.css`: quarto, caixa do jogo, **PS2 com volume** (face de cima,
-   lateral, bandeja com a marca impressa, eject/reset, dois slots de memory card, duas USBs, botão de energia e
-   LED azul), disco de 120 mm com a capa, reflexo no chão e o texto da plataforma/título/barra.
-5. Carga sob demanda sem custo no boot: prefetch ocioso com o flag ligado (`manager.js` →
-   `scheduleDeferredPolish`). Com o flag desligado, nenhum byte é buscado.
-6. Dois ganchos de 1–3 linhas: `runInsert` (tema Padrão) e `console-launch.begin` (tema Console).
+A cena continua desligada por padrão. A implementação da PR usa o Three.js do app em `renderer/fork/theme/console-boot-3d.js` com alternativa CSS quando WebGL está indisponível. Consulte a [skill de abertura por plataforma](../.claude/skills/abertura-console-3d/SKILL.md) para estender a cena a outro aparelho.
 
-Fora da fatia 1: as outras plataformas (GameCube, Switch, PSP, Xbox), o modelo 3D na cena, a troca de cena
-por vídeo e qualquer alteração na abertura que o app já tem.
+### PS2 Fat em pé
 
-## A cena, em cinco passos
+A carcaça tem volumes sobrepostos, aletas, grelha, portas, botões, inscrições e base baixa de grafite com detalhe azul. A caixa usa a arte do jogo na tampa e no encarte. O rótulo recorta a mesma imagem mantendo a proporção. O fundo estático combina torres, névoa e oito luzes.
 
-| Passo | O que acontece | Como |
-| --- | --- | --- |
-| 1 | o console aparece no escuro, LED apagado | `opacity` + `scale` no palco |
-| 2 | a bandeja sai e a caixa do jogo abre | `transform` na bandeja e na tampa |
-| 3 | o disco sobe girando, com a capa no rótulo | `transform` + `rotate` (giro pausável) |
-| 4 | o disco entra na bandeja e ela fecha | `transform` em arco, com o alvo medido uma vez |
-| 5 | LED azul acende, selo/título/barra entram | `opacity` |
-
-A cena fica de pé depois do passo 5 (é a tela de carregamento) até o `onRunReady`, que a costura e some.
-
-## Performance (a parte que reprova ou aprova)
-
-- Só `transform` e `opacity` animados. Nenhuma sombra, filtro, largura ou posição animados: o brilho do LED é
-  uma camada com `opacity`, não `box-shadow`.
-- Linha do tempo em transições CSS, no compositor: a main thread fica livre para o `launchGame` do mesmo segundo.
-- `will-change` só nos elementos que voam, durante a abertura; a cena é montada sob demanda e sai do documento.
-- Um `getBoundingClientRect` por abertura (corpo do console + palco), nenhum por frame. O ponto de partida da
-  mídia vem da geometria do palco (33% / 64%), então a medida não depende do passo em que a mídia está.
-- `body.reduce-motion` / `reduceMotion` reduz a um fade curto, mantendo texto e capa.
-- Corte por `onRunReady`: salta para o passo 5 com transições de 120 ms.
-
-## Ambiente de teste
-
-`dev-tema.bat` (dados em `dev-data\`, sem tocar no `data\` real), nos dois temas:
-
-1. Configurações → Ao abrir o jogo → **Abertura por plataforma**: ligado.
-2. Jogar um jogo de **PS2**: o console aparece, a bandeja sai, o disco entra e o jogo abre.
-3. Plataforma ainda sem modelo (GameCube, Switch…): a abertura de **hoje** continua, sem mudança.
-4. Desligar o flag e repetir: tudo volta ao que era.
-
-## Verificação desta fatia
-
-- `node scripts/checar.mjs`: sintaxe ok; arquivos novos (CSS 16,8 KB, JS 12,2 KB) dentro do teto de 60 KB.
-  O único "piorou" é `console-settings.js`: a base gravada no `orcamento.json` é 35,4 KB e o HEAD já tinha
-  44,4 KB (drift anterior a esta iniciativa); esta fatia acrescenta 9 linhas. Base nova é decisão do dono.
-- Testes: `tests/fork/i18n.test.js` 13/13 com as traduções novas. `auto-art` e `activity` passam sozinhos
-  (falhavam por tempo na rodada completa); `launch-and-guide` falha no caso que exige um jogo da Steam real.
-
-## Pendências
-
-| Ramo | Quem decide |
+| Instante em 3D | Ação |
 | --- | --- |
-| Nome final do interruptor e onde ele mora | Dono, ao ver a fatia |
-| Próxima plataforma com modelo (GameCube? Switch? PSP?) e a ordem | Dono |
-| Usar o `.glb` do dono na cena quando existir | Dono, se a fatia 1 agradar |
-| Cena substituir também a tela de carregamento do tema Console para emuladores | Dono |
-| Regravar a base do `orcamento.json` de `console-settings.js` (drift de 9 KB anterior) | Dono |
+| 0 ms | Console em espera, caixa fechada, disco no pino. |
+| 320 ms | A bandeja abre 14,14 cm e a tampa gira pela dobradiça. |
+| 900 ms | O disco sai da caixa e percorre uma curva contínua até as guias. |
+| 1.880 ms | O disco assenta paralelo à bandeja, sem rotação residual. |
+| 2.150 ms | A gaveta recolhe com o disco na mesma transformação. A caixa fecha. |
+| 2.750 ms | A cena permanece parada enquanto o jogo carrega. |
+
+### Integração
+
+- `manager.js` carrega os módulos sob demanda quando `ui.bootAnim` está ligado. Plataformas sem modelo usam a abertura habitual.
+- No Console, `console-launch.js` hospeda a cena e mantém a barra, as etapas com ícones e os comandos no rodapé. O Padrão usa `runInsert` com título, emulador e barra próprios.
+- Os percentuais intermediários indicam fases estimadas. O sinal `run:ready` do app encerra a espera, inclusive se chegar antes do fim da animação. O evento não comprova que o primeiro quadro do jogo já apareceu.
+- Movimento reduzido e perfis de baixo desempenho usam a pose final CSS. Fora das transições, o 3D só redesenha ao receber texturas ou mudar o tamanho. A cena libera os recursos ao sair.
+
+### Prova real e limites
+
+O roteiro `scripts/regressao/abertura-ps2.mjs` abre o Electron com dados isolados. Nos temas Console e Padrão, verifica as cinco poses, a barra no DOM, a reabertura sem capa, o corte, outra plataforma e movimento reduzido. No Console, simula a confirmação do app e verifica 100%. O modo de vídeo captura quadros em intervalos de 40 ms.
+
+![DVD a caminho do PS2 no tema Console](evidencias/abertura-ps2/transferencia.png)
+
+Faltam a captura contínua até o primeiro quadro do jogo no PCSX2, a avaliação do áudio e a leitura em TV física. A captura acima usa o jogo fictício Solstício.
