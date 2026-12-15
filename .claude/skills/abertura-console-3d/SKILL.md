@@ -1,11 +1,15 @@
 ---
 name: abertura-console-3d
-description: Modelar e animar a abertura de jogos por plataforma no Orbitals. Use para criar ou revisar o console 3D, a embalagem, a mídia, o mecanismo de inserção e a passagem ao emulador. A navegação do modo Console e as capas da biblioteca têm fluxos próprios.
+description: Modelar e animar a abertura de jogos por plataforma no Orbitals. Use para criar ou refinar o console 3D, a embalagem, a mídia, o mecanismo de inserção e a passagem ao emulador com foco na fidelidade visual. A navegação do modo Console e as capas da biblioteca têm fluxos próprios.
 ---
 
 # Abertura por plataforma
 
 Comece por `docs/ABERTURA-PLATAFORMA-PLAN.md`. Use a [captura do PS2](../../../docs/evidencias/abertura-ps2/transferencia.png) como referência de enquadramento, detalhe e leitura em TV. O aparelho, o gesto e o fundo mudam com a plataforma.
+
+## Refinar um aparelho existente
+
+Para polir um modelo, siga o [roteiro de fidelidade visual](references/refinamento-visual.md) antes de alterar a malha. Aplique a mesma sequência a cada revisão, inclusive quando o pedido for repetir o acabamento de outro console.
 
 ## Reconhecer o aparelho
 
@@ -41,6 +45,6 @@ Mantenha a mídia imóvel quando presa. Limite a inclinação ao trecho livre e 
 - Preserve o carregamento sob demanda em `renderer/fork/layouts/manager.js`. Se o modelo ainda não estiver pronto ou a opção estiver desligada, devolva o fluxo ao app. Garanta alternativa em CSS sem WebGL e uma pose estática em movimento reduzido.
 - No tema Console, mantenha o painel de `console-launch.js` como origem de status, etapas e comandos. No Padrão, confira `runInsert` e o rodapé próprio. A animação pode terminar antes do jogo. Só anuncie execução após confirmação do app. Se o jogo ficar pronto cedo, interrompa a cena sem retardar a janela.
 - Pare de pedir quadros ao terminar o movimento. Redesenhe quando chegarem texturas ou mudar o tamanho. Ao sair, cancele temporizadores e quadros, descarte texturas, geometrias, materiais, sombras e ambiente. Teste a segunda abertura na mesma sessão.
-- Para o PS2, execute `node scripts/regressao/abertura-ps2.mjs console` e repita com `padrao`. Com `--video`, o roteiro salva quadros a cada 40 ms na pasta temporária indicada. Para uma prévia privada, acrescente `--capa` seguida pelo caminho do JPEG e pelo título. Para os modelos de `console-boot-portable.js`, use `--plataforma=psp` ou `--plataforma=sw`. Confira se a caixa aberta deixa o controle livre, se o rótulo está do lado correto e se o leitor continua visível na aproximação.
+- Para o PS2, execute `node scripts/regressao/abertura-ps2.mjs console` e repita com `padrao`. Com `--video`, o roteiro salva quadros a cada 40 ms na pasta temporária indicada. Para uma prévia privada, acrescente `--capa` seguida pelo caminho do JPEG e pelo título. Para os modelos de `console-boot-portable.js`, use `--plataforma=psp`, `--plataforma=sw`, `--plataforma=psx` ou `--plataforma=gba`. No PSP e no Switch, acrescente `--detalhe` para conferir o perfil das teclas. Confira se a caixa aberta deixa o controle livre, se o rótulo está do lado correto e se o leitor continua visível na aproximação.
 - Revise caixa fechada, saída, meio do percurso, contato e recolhimento. Meça a barra no DOM, teste retorno antecipado, falta de capa e outra plataforma. Verifique também o custo pela skill `orcamento-performance`.
 - Distinga a prévia por relógio controlado da execução real. Para demonstrar a passagem ao jogo, capture o lançamento pelo Orbitals até o primeiro quadro reconhecível no emulador. Confira a gravação e registre a origem do sinal de pronto. Use a capa fictícia na evidência compartilhada. Deixe ROMs, BIOS, dados pessoais e artes da biblioteca fora do Git.
