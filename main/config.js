@@ -59,6 +59,7 @@ function defaults() {
       startMode: 'desktop', // [FORK] legado: não decide mais a abertura (14/12/2026)
       startModeFromDesktop: 'desktop', // [FORK] modo ao abrir pela área de trabalho: desktop (janela) | console. O boot console (--console-shell-boot) sempre abre no Console e não herda isto (dono, 14/12/2026)
       language: '', // [FORK] idioma do aparelho (pt, en); vazio = segue o Windows na abertura (main/fork/idioma.js)
+      bootAnim: false, // [FORK] abertura por plataforma: false = slide de hoje (runSlide), true = cena do console com o disco (docs/ABERTURA-PLATAFORMA-PLAN.md)
       updateCheck: true, // (1.82) Settings → System → Check for new betas
       openInto: 'last', display: '', safeArea: 100, clock: 'full', clock24: false, reduceMotion: false, dimMinutes: 0, confirmButton: 'auto', scrollSpeed: 'normal', artRegion: 'auto', audioOut: '', hidden: [], museumStyle: { walkIn: true } }
   };
@@ -253,6 +254,7 @@ function sanitize(cfg) {
   if (typeof ui.clock24 !== 'boolean') ui.clock24 = d.clock24;
   // (beta.12) Reduce motion: false Off (every effect, whatever the system says), true On, 'system' Follow Windows
   if (typeof ui.reduceMotion !== 'boolean' && ui.reduceMotion !== 'system') ui.reduceMotion = d.reduceMotion;
+  if (typeof ui.bootAnim !== 'boolean') ui.bootAnim = false; // [FORK] cena de abertura por plataforma: desligada por padrão
   // (beta.12) Seamless play (main/seamless.js): on unless turned off; the screen mode ('' = never chosen: Start in
   // fullscreen decides); Window mode's last place and size
   if (typeof ui.seamless !== 'boolean') ui.seamless = true;

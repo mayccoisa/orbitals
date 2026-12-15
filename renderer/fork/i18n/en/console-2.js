@@ -33,6 +33,10 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "1 perfil": "1 profile",
   "{n} perfis": "{n} profiles",
   "Aba Repacks": "Repacks tab",
+  "Preparação": "Setup",
+  "Preparando o jogo...": "Preparing the game...",
+  "Abrindo o emulador...": "Opening the emulator...",
+  "Jogo em execução": "Game running",
   "Abrindo aplicativo...": "Opening app...",
   "Abrindo janela": "Opening window",
   "Abrindo {nome}...": "Opening {nome}...",
@@ -455,4 +459,12 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Atualizar {nome}": "Update {nome}",
   "Baixa a versão oficial preservando seus saves, BIOS e configurações": "Downloads the official build while keeping your saves, BIOS and settings",
   "Não foi possível atualizar: {erro}": "Couldn't update: {erro}",
+  // Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md)
+  "Ao abrir o jogo": "When a game opens",
+  "Abertura por plataforma": "Per-platform opening",
+  "Abertura por plataforma (em teste)": "Per-platform opening (testing)",
+  "Veja o disco, UMD ou cartucho entrar no console. Em teste.": "Watch the disc, UMD or game card slide into the console. In testing.",
+  "Abertura por plataforma ligada: o próximo jogo abre no console dele.": "Per-platform opening on: the next game opens in its console.",
+  "Abertura por plataforma desligada: volta o slide de sempre.": "Per-platform opening off: back to the usual slide.",
+  "Mostra o disco, UMD ou cartucho entrando no console ao abrir um jogo. Desligue para usar o slide habitual.": "Show the disc, UMD or game card going into the console when a game opens. Turn off to use the usual slide.",
 });

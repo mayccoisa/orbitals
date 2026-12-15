@@ -311,6 +311,7 @@
       const stepInfo = computeStepState(state.phase, state.pct);
       const m = state.model;
       const isErr = !!state.error;
+      if ((isErr || state.phase === 'external') && root.FORK_BOOT_ANIM?.isActive()) root.FORK_BOOT_ANIM.stop();
       const isDone = stepInfo.pct >= 100 && !isErr;
 
       // Persistent media/model fields (only mutate when changed so animations never reset)
@@ -342,14 +343,26 @@
       dom.barFill.classList.toggle('is-err', isErr);
       dom.barFill.classList.toggle('is-done', isDone);
 
-      dom.badge.textContent = stepInfo.badge;
+      dom.badge.textContent = state.disc && state.phase === 'ready' ? t('Em execução') : stepInfo.badge;
       dom.status.textContent = state.status || stepInfo.statusDefault;
       dom.pct.textContent = `${stepInfo.pct}%`;
       dom.bar.setAttribute('aria-valuenow', String(stepInfo.pct));
       dom.barFill.style.transform = `scaleX(${Math.max(0.02, stepInfo.pct / 100)})`;
 
+      const labels = state.disc ? [t('Preparação'), t('Emulador'), t('Jogo')] : null;
+      const icons = root.FORK_CONSOLE?.ICONS;
+      const symbols = labels && icons ? [icons.library,icons.external,icons.game] : null;
       dom.steps.forEach((stepEl, i) => {
         const s = stepInfo.steps[i];
+        const marker = stepEl.firstElementChild;
+        if (marker && stepEl.lastElementChild) {
+          const symbol = symbols?.[i];
+          if (!!symbol !== marker.classList.contains('fkcl-step-icon')) {
+            marker.className = symbol ? 'fkcl-step-icon' : 'fkcl-step-dot';
+            marker.innerHTML = symbol || '';
+          }
+          stepEl.lastElementChild.textContent = labels ? labels[i] : s.label;
+        }
         stepEl.classList.remove('is-active', 'is-done', 'is-pending', 'is-err');
         if (s) stepEl.classList.add(`is-${s.state}`);
       });
@@ -450,7 +463,7 @@
           clearTimers();
           state.phase = 'ready';
           state.pct = 100;
-          state.status = t('Tudo pronto, iniciando jogo...');
+          state.status = state.disc ? t('Jogo em execução') : t('Tudo pronto, iniciando jogo...');
           if (!playedReadySound) { playedReadySound = true; motionSound('playLaunchReady'); }
           patchStage();
         });
@@ -510,6 +523,8 @@
   }
 
   function begin(game, shelf, ctx) {
+    // [FORK] abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): a cena cobre a tela e costura no onRunReady.
+    // Com o flag desligado play() devolve false e este palco é o de sempre.
     clearTimers();
     playedReadySound = false;
     playedErrorSound = false;
@@ -530,6 +545,8 @@
     };
     // D1: begin liga só a tela de início; o tema Console inteiro (fkc-console-theme) é do modo, não da sessão
     setLaunchActive(true);
+    state.disc = !!root.FORK_BOOT_ANIM?.play(game, shelf, null, false, null, stageEl);
+    if (state.disc) state.status = t('Preparando o jogo...');
     patchStage();
     triggerEntrance(false);
     motionSound('playLaunchStart');
@@ -538,7 +555,9 @@
       if (state.error || state.phase !== 'prep') return;
       state.phase = 'platform';
       state.pct = 62;
-      state.status = `Acionando ${m.platName}...`;
+      state.status = state.disc
+        ? (emulator ? t('Abrindo {nome}...', { nome: emulator }) : t('Abrindo o emulador...'))
+        : `Acionando ${m.platName}...`;
       patchStage();
     }, 420));
 
@@ -546,7 +565,7 @@
       if (state.error || (state.phase !== 'prep' && state.phase !== 'platform')) return;
       state.phase = 'window';
       state.pct = 86;
-      state.status = t('Aguardando janela do jogo assumir a tela...');
+      state.status = state.disc ? t('Iniciando jogo...') : t('Aguardando janela do jogo assumir a tela...');
       patchStage();
     }, 1450));
   }
