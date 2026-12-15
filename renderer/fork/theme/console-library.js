@@ -1,10 +1,7 @@
 'use strict';
-// [FORK] Tema Console (fatia 3): Biblioteca em lombadas (D5, D7). A seção abre sempre na escolha de
-// plataforma; A numa lombada abre a grade daquela plataforma; A num jogo abre o perfil do jogo
-// (D11: nada aqui inicia jogo). Montada pela casca (console.js) na seção Biblioteca.
+// [FORK] Biblioteca do Tema Console (console.js).
 (function (root) {
-  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m)); // [FORK] idioma: util/i18n.js (sem ele, pt com parâmetros)
-  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m));
   const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const DAY = 86400000;
   const WINDOW_DAYS = 30;
@@ -12,9 +9,6 @@
   const collator = typeof Intl !== 'undefined' ? new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }) : null;
   const byName = (a, b) => (collator ? collator.compare(String(a || ''), String(b || '')) : String(a || '').localeCompare(String(b || '')));
 
-  // ---- partes puras (testadas em tests/fork/theme-console-library.test.js) ----
-
-  // No PC: lojas separadas da estante pc e os jogos locais; o resto é emulador.
   function groupOf(p) {
     if (!p) return 'emu';
     const real = p._realShelf || p;
@@ -22,7 +16,6 @@
     return 'emu';
   }
 
-  // Segundos jogados por plataforma nos últimos 30 dias, a partir dos segundos por jogo.
   function platformSeconds(platforms, secByGame) {
     const out = {};
     for (const p of platforms || []) {
@@ -33,10 +26,7 @@
     return out;
   }
 
-  // D5: Todos os jogos primeiro; depois No PC e Emuladores, cada grupo por horas nos últimos 30 dias,
-  // desempate por horas totais e então pelo nome.
   function orderSpines(platforms, sec30, totals) {
-    // Jogos Locais stays even with no game: it's where folders are added (D1)
     const list = (platforms || []).filter(p => p && Array.isArray(p.games) && (p.games.length || p.id === 'local'));
     const all = list.find(p => p.id === 'all' || p.isVirtualAll) || null;
     const rest = list.filter(p => p !== all);
@@ -86,8 +76,7 @@
     const base = showRepacks ? [...LIB_TABS, { id: 'repacks', label: 'Repacks', icon: 'download' }] : [...LIB_TABS];
     return [...base, { id: 'downloads', label: 'Downloads', icon: 'download' }, { id: 'apps', label: 'Apps', icon: 'music' }];
   }
-  const downloadsMod = () => root.FORK_STEAM_DOWNLOADS || null;
-  const musicMod = () => root.FORK_MUSIC_HUB || null;
+  const hostMod = id => (id === 'apps' ? root.FORK_MUSIC_HUB : root.FORK_STEAM_DOWNLOADS) || null;
 
   const GRID_SORTS = [
     { id: 'name', label: t('Nome (A–Z)') },
@@ -525,25 +514,16 @@
 
   function setLibTab(tabId) {
     if (!st) return;
-    if (tabId !== 'downloads' && st.view === 'downloads' && downloadsMod() && downloadsMod().unmount) {
-      downloadsMod().unmount();
-    }
-    if (tabId !== 'apps' && st.view === 'apps' && musicMod() && musicMod().unmount) {
-      musicMod().unmount();
+    if ((st.view === 'downloads' || st.view === 'apps') && tabId !== st.view) {
+      const m = hostMod(st.view);
+      if (m && m.unmount) m.unmount();
     }
     if (tabId !== 'collections' && colsMod() && colsMod().isDeep()) {
       st.view = 'spines';
       colsMod().backToOverview();
     }
-    if (tabId === 'downloads') {
-      st.view = 'downloads';
-      st.platId = '';
-      render();
-      if (st.engine) st.engine.enterGroup('content');
-      return;
-    }
-    if (tabId === 'apps') {
-      st.view = 'apps';
+    if (tabId === 'downloads' || tabId === 'apps') {
+      st.view = tabId;
       st.platId = '';
       render();
       if (st.engine) st.engine.enterGroup('content');
@@ -611,22 +591,14 @@
       if (st.vg) { st.vg.destroy(); st.vg = null; }
       wrap.innerHTML = repackMod().renderHtml(tabsBar);
       repackMod().bind(wrap);
-    } else if (st.view === 'downloads') {
+    } else if (st.view === 'downloads' || st.view === 'apps') {
       if (st.io) { st.io.disconnect(); st.io = null; }
       if (st.vg) { st.vg.destroy(); st.vg = null; }
-      wrap.innerHTML = tabsBar + '<div class="fkl-dl-host"></div>';
-      const dlHost = wrap.querySelector('.fkl-dl-host');
-      if (dlHost && downloadsMod() && downloadsMod().mount) {
-        downloadsMod().mount(dlHost, { engine: st.engine, consoleMode: true, tab: st.dlTab });
-      }
-    } else if (st.view === 'apps') {
-      if (st.io) { st.io.disconnect(); st.io = null; }
-      if (st.vg) { st.vg.destroy(); st.vg = null; }
-      wrap.innerHTML = tabsBar + '<div class="fkl-apps-host"></div>';
-      const appsHost = wrap.querySelector('.fkl-apps-host');
-      if (appsHost && musicMod() && musicMod().mount) {
-        musicMod().mount(appsHost, { engine: st.engine, consoleMode: true, tab: st.appsTab });
-      }
+      const cls = st.view === 'apps' ? 'fkl-apps-host' : 'fkl-dl-host';
+      wrap.innerHTML = tabsBar + `<div class="${cls}"></div>`;
+      const h = wrap.querySelector('.' + cls);
+      const m = hostMod(st.view);
+      if (h && m && m.mount) m.mount(h, { engine: st.engine, consoleMode: true, tab: st.view === 'apps' ? st.appsTab : st.dlTab });
     } else if (st.view === 'favorites') {
       wrap.innerHTML = tabsBar + gridHtml({ id: 'favorites', games: [] }, true);
       watchCovers();
@@ -1003,8 +975,7 @@
     if (st.unsubRepack) { st.unsubRepack(); st.unsubRepack = null; }
     if (colsMod()) colsMod().unmount();
     if (st.repackReady && repackMod()) repackMod().unmount();
-    if (st.view === 'downloads' && downloadsMod() && downloadsMod().unmount) downloadsMod().unmount();
-    if (st.view === 'apps' && musicMod() && musicMod().unmount) musicMod().unmount();
+    if (st.view === 'downloads' || st.view === 'apps') { const m = hostMod(st.view); if (m && m.unmount) m.unmount(); }
     st.token = null;
     if (st.host) st.host.innerHTML = '';
     st = null;
@@ -1037,24 +1008,12 @@
       }
       return repackMod().handleAction(act);
     }
-    if (st.view === 'downloads' && downloadsMod()) {
+    if ((st.view === 'downloads' || st.view === 'apps') && hostMod(st.view)) {
       const f = st.engine && st.engine.focused();
-      if (act === 'ok' && f && f.hasAttribute('data-ltab')) {
-        setLibTab(f.getAttribute('data-ltab'));
-        return true;
-      }
-      if (act === 'back') return 'bar';
-      const r = downloadsMod().handleAction ? downloadsMod().handleAction(act, st.engine) : false;
-      if (r === 'bar') return 'bar';
-      if (r) return true;
-    }
-    if (st.view === 'apps' && musicMod()) {
-      const f = st.engine && st.engine.focused();
-      if (act === 'ok' && f && f.hasAttribute('data-ltab')) {
-        setLibTab(f.getAttribute('data-ltab'));
-        return true;
-      }
-      const r = musicMod().handleAction ? musicMod().handleAction(act, st.engine) : false;
+      if (act === 'ok' && f && f.hasAttribute('data-ltab')) { setLibTab(f.getAttribute('data-ltab')); return true; }
+      if (st.view === 'downloads' && act === 'back') return 'bar';
+      const m = hostMod(st.view);
+      const r = m.handleAction ? m.handleAction(act, st.engine) : false;
       if (r === 'bar') return 'bar';
       if (r) return true;
     }
