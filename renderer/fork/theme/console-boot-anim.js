@@ -23,7 +23,7 @@
   };
 
   const STEP_MS = { power: 0, open: 460, rise: 820, seat: 1340, run: 1700 };
-  const REDUCED_MS = { power: 0, open: 90, rise: 180, seat: 300, run: 400 };
+  const DRIVE_MS = { open: 320, rise: 900, seat: 1880, run: 2150 };
 
   let rootEl = null;    // #fkba-root (palco fixo)
   let stage = null;     // .fkba
@@ -64,6 +64,7 @@
   function sound(name) {
     const s = root.ORBITALS_MOTION_SOUND;
     if (!s || typeof s[name] !== 'function') return;
+    if (rootEl?.parentNode !== doc.body && (name === 'playLaunchStart' || name === 'playLaunchReady')) return;
     try { s[name](); } catch (e) { console.warn('[fork:boot-anim] som ' + name + ':', e && e.message); }
   }
 
@@ -120,6 +121,55 @@
     };
   }
 
+  // Desenho estático em camadas. A névoa e as faces das torres se
+  // dissolvem no horizonte sem manter outro ciclo de renderização.
+  function drawSky(canvas) {
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    const polygon = (points, color) => {
+      g.fillStyle = color;
+      g.beginPath();
+      for (const [x,y] of points) g.lineTo(x,y);
+      g.closePath();
+      g.fill();
+    };
+    let seed = 2000;
+    const random = () => (seed = seed*16807 % 2147483647)/2147483647;
+    for (let layer=0; layer<3; layer++) {
+      for (let i=0; i<34; i++) {
+        const x = random()*1640-20;
+        const y = 540-random()*(130+layer*105);
+        const w = (8+random()*22)*(1+layer*0.95);
+        const h = w*0.23;
+        const depth = 700;
+        const a = (0.08+layer*0.07)*(0.55+random()*0.45);
+        const side = g.createLinearGradient(0,y,0,depth);
+        side.addColorStop(0,'rgba(115,177,255,'+a+')');
+        side.addColorStop(1,'rgba(21,49,134,0)');
+        polygon([[x-w,y],[x,y+h],[x,depth],[x-w,depth]],side);
+        polygon([[x,y+h],[x+w,y],[x+w,depth],[x,depth]],'rgba(3,12,69,'+a+')');
+        polygon([[x-w,y],[x,y-h],[x+w,y],[x,y+h]],'rgba(172,216,255,'+a+')');
+      }
+    }
+    for (let i=0; i<140; i++) {
+      const x = random()*1600, y = random()*610;
+      g.fillStyle = 'rgba(177,219,255,'+(random()*0.55)+')';
+      g.fillRect(x,y,1.6,1.6);
+    }
+    for (let i=0; i<8; i++) {
+      const angle = 2*Math.PI*i/8;
+      const x = 1260+130*Math.cos(angle), y = 212+67*Math.sin(angle)-32*Math.cos(angle);
+      const r = 21+6*Math.sin(angle);
+      const glow = g.createRadialGradient(x,y,0,x,y,r);
+      glow.addColorStop(0,'#f0fcff');
+      glow.addColorStop(0.12,'#92eaff');
+      glow.addColorStop(0.31,'#3697ff99');
+      glow.addColorStop(1,'#2852ff00');
+      g.fillStyle = glow;
+      g.fillRect(x-r,y-r,r*2,r*2);
+    }
+  }
+
   function mount() {
     if (rootEl && rootEl.isConnected) { dom = dom || queryDom(); return stage; }
     if (!doc.body) return null;
@@ -138,7 +188,7 @@
     stage.className = 'fkba';
     stage.setAttribute('aria-hidden', 'true');
     stage.innerHTML = `
-      <div class="fkba-room"></div>
+      <div class="fkba-room"><canvas width="1600" height="900"></canvas></div>
       <canvas class="fkba-canvas"></canvas>
       <div class="fkba-spot"></div>
       <div class="fkba-floor"></div>
@@ -183,6 +233,7 @@
         <div class="fkba-bar"><i></i></div>
       </div>
     `;
+    drawSky(stage.querySelector('.fkba-room canvas'));
     rootEl.appendChild(stage);
     dom = queryDom();
     return stage;
@@ -209,10 +260,10 @@
     stage.classList.add('is-measured');
   }
 
-  function setStep(n) {
+  function setStep(n, duration = 0) {
     if (stage) stage.dataset.step = String(n);
     if (scene3d) {
-      try { scene3d.setStep(n); } catch (e) { console.warn('[fork:boot-anim] passo 3D:', e && e.message); }
+      try { scene3d.setStep(n, duration); } catch (e) { console.warn('[fork:boot-anim] passo 3D:', e && e.message); }
     }
   }
 
@@ -220,17 +271,19 @@
     if (!scene3d) return;
     try { scene3d.dispose(); } catch (e) { console.warn('[fork:boot-anim] descarte 3D:', e && e.message); }
     scene3d = null;
+    const fresh = dom.canvas.cloneNode(false);
+    dom.canvas.replaceWith(fresh);
+    dom.canvas = fresh;
     if (stage) stage.classList.remove('is-3d');
   }
 
   function hideStage() {
     if (stage) stage.classList.remove('is-on');
     if (rootEl) {
-      rootEl.classList.remove('is-live');
       timers.push(setTimeout(() => {
         if (active) return;
         dispose3d();
-        if (rootEl) rootEl.style.display = 'none';
+        if (rootEl) rootEl.classList.remove('is-live');
       }, 320));
     }
   }
@@ -241,7 +294,7 @@
     clearTimers();
     stage.classList.add('is-cut');
     setStep(5);
-    timers.push(setTimeout(() => { if (active) hideStage(); }, 260));
+    timers.push(setTimeout(() => { if (active) { active = false; hideStage(); } }, 260));
   }
 
   function stop() {
@@ -252,12 +305,13 @@
     if (rootEl) { rootEl.classList.remove('is-live'); rootEl.style.display = 'none'; }
   }
 
-  function play(game, shelf, done, hideAfter, rumbleFn) {
+  function play(game, shelf, done, hideAfter, rumbleFn, host) {
     if (!flagOn()) return false;
     const m = buildModel(game, shelf);
     if (!m.known) { stop(); return false; } // plataforma sem modelo fiel: a abertura de sempre continua valendo
     if (!mount()) return false;
     stop();
+    if (rootEl.parentNode !== (host || doc.body)) (host || doc.body).appendChild(rootEl);
     active = true;
     cutDone = false;
     rootEl.style.display = '';
@@ -275,22 +329,22 @@
     stage.style.setProperty('--fkba-acc', cssColor(style.glow, '#9db4ff'));
     stage.style.setProperty('--fkba-case', cssColor(style.caseColor, '#16161b'));
 
-    dom.plat.textContent = m.platName;
+    dom.plat.textContent = [m.platName, shelfOf(game, shelf).emulatorName].filter(Boolean).join(' · ');
     dom.title.textContent = m.title;
     const art = m.cover ? `url("${m.cover}")` : '';
     dom.discFace.style.backgroundImage = art;
     dom.caseLid.style.backgroundImage = art;
     stage.classList.toggle('no-cover', !m.cover);
 
-    const reduced = isReduced();
-    const MS = reduced ? REDUCED_MS : STEP_MS;
+    const reduced = isReduced() || doc.body.matches('.perf-low, .perf-handheld');
+    rootEl.classList.add('is-live');
     stage.classList.toggle('is-reduced', reduced);
 
     // a cena 3D: com ela, o palco em CSS sai de cena e só o texto continua no DOM
     try {
-      if (dom.canvas && root.FORK_BOOT_3D && root.FORK_BOOT_3D.available()) {
-        scene3d = root.FORK_BOOT_3D.create(dom.canvas, { cover: m.cover });
+      if (!reduced && dom.canvas && root.FORK_BOOT_3D && root.FORK_BOOT_3D.available()) {
         stage.classList.add('is-3d');
+        scene3d = root.FORK_BOOT_3D.create(dom.canvas, { cover: m.cover });
       } else {
         stage.classList.remove('is-3d');
       }
@@ -300,17 +354,22 @@
       console.warn('[fork:boot-anim] cena 3D indisponível:', e && e.message);
     }
 
-    rootEl.classList.add('is-live');
+    const MS = scene3d ? DRIVE_MS : STEP_MS;
     void rootEl.offsetWidth;
     stage.classList.add('is-on');
 
     const rumble = (s, w, ms) => { if (typeof rumbleFn === 'function') { try { rumbleFn(s, w, ms); } catch (e) { console.warn('[fork:boot-anim] rumble:', e && e.message); } } };
 
+    if (reduced) {
+      setStep(5);
+      return true;
+    }
     at(0, () => { setStep(1); sound('playLaunchStart'); rumble(.45, .25, 90); });
-    at(MS.open, () => { measure(); setStep(2); sound('playDriveOpen'); rumble(.3, .2, 60); });
-    at(MS.rise, () => { setStep(3); sound('playMediaRise'); });
+    at(MS.open, () => { if (!scene3d) measure(); setStep(2, MS.rise - MS.open); sound('playDriveOpen'); rumble(.3, .2, 60); });
+    at(MS.rise, () => { setStep(3, MS.seat - MS.rise); sound('playMediaRise'); });
     at(MS.seat, () => { setStep(4); sound('playMediaSeat'); rumble(.55, .4, 110); });
-    at(MS.run, () => { setStep(5); sound('playLaunchReady'); rumble(.25, .2, 60); });
+    at(MS.run, () => { setStep(5, 600); if (!scene3d) sound('playLaunchReady'); rumble(.25, .2, 60); });
+    if (scene3d) at(MS.run + 600, () => sound('playLaunchReady'));
     // Rede de segurança: sem onRunReady (janela externa, jogo que demora), a cena fica de pé, sem animar nada.
     at(MS.run + 1200, () => { if (stage) stage.classList.add('is-holding'); });
 

@@ -42,11 +42,20 @@
 .fkba-room {
   position: absolute; inset: 0;
   background:
-    radial-gradient(ellipse 120% 90% at 62% 18%, color-mix(in srgb, var(--fkba-t0) 70%, #000) 0%, transparent 62%),
-    radial-gradient(ellipse 70% 32% at 60% 76%, color-mix(in srgb, var(--fkba-acc) 18%, transparent) 0%, transparent 72%),
-    radial-gradient(ellipse 90% 60% at 30% 78%, color-mix(in srgb, var(--fkba-acc) 10%, transparent) 0%, transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--fkba-t1) 88%, #000) 0%, #03050a 72%, #010205 100%);
+    radial-gradient(ellipse 48% 18% at 50% 59%, #81beff66, transparent),
+    radial-gradient(ellipse 80% 48% at 52% 57%, #204fbd, #101e69 51%, transparent 93%),
+    linear-gradient(#010212, #080f3b 45%, #020417 84%);
 }
+.fkba-room canvas {
+  width: 100%; height: 100%;
+  mask-image: linear-gradient(#000 50%, transparent 78%);
+}
+.fkba-room::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 38%, transparent 34%, #00031873 83%),
+    linear-gradient(transparent 48%, #03051a 80%);
+}
+.fkba.is-3d .fkba-canvas { height: 87%; top: -3.5%; }
 .fkba-spot {
   position: absolute; left: 60%; top: 44%; width: 78vmin; height: 78vmin; margin: -39vmin 0 0 -39vmin;
   border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .09), transparent 62%);
@@ -276,11 +285,6 @@
 }
 [data-step="3"] .fkba-disc-glint, [data-step="4"] .fkba-disc-glint { opacity: .45; }
 
-/* o giro: só enquanto a mídia está no ar, e nunca com Reduce motion */
-.fkba:not([data-step="3"]):not([data-step="4"]) .fkba-disc { animation-play-state: paused; }
-[data-step="3"] .fkba-disc, [data-step="4"] .fkba-disc { animation: fkbaSpin 1.15s linear infinite; }
-@keyframes fkbaSpin { to { transform: rotate(360deg); } }
-
 /* sem capa o disco nunca pode ser um círculo apagado: o rótulo ganha um desenho na cor da plataforma */
 .fkba.no-cover .fkba-disc-face {
   background-color: #0b0e16;
@@ -295,8 +299,8 @@
 
 /* ---------- texto: plataforma, título e a linha ---------- */
 .fkba-meta {
-  position: absolute; left: 8vw; right: 8vw; bottom: 7vh;
-  opacity: 0; transform: translateY(1.6vmin);
+  position: absolute; left: 6vw; right: 6vw; bottom: 5vh;
+  opacity: 1; transform: none;
   transition: opacity var(--fkba-dur2) var(--fkba-ease), transform var(--fkba-dur2) var(--fkba-ease-out);
 }
 [data-step="4"] .fkba-meta, [data-step="5"] .fkba-meta { opacity: 1; transform: none; }
@@ -308,20 +312,54 @@
   color: color-mix(in srgb, var(--fkba-acc) 70%, #fff);
 }
 .fkba-title {
-  margin: 1.4vmin 0 0; font: 700 4.4vmin/1.1 var(--ui, system-ui, sans-serif); letter-spacing: -.01em;
+  margin: 1.4vmin 0 0; font: 600 4.4vmin/1.1 var(--ui, system-ui, sans-serif); letter-spacing: -.01em;
   color: #f6f8ff; text-shadow: 0 2px 18px rgba(0, 0, 0, .7);
   max-width: 62vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .fkba-bar {
-  margin-top: 2vmin; width: 34vmin; height: .45vmin; border-radius: 1vmin; overflow: hidden;
+  margin-top: 2vmin; width: 100%; height: .45vmin; border-radius: 1vmin; overflow: hidden;
   background: rgba(255, 255, 255, .14);
 }
 .fkba-bar i {
-  display: block; height: 100%; width: 8%; border-radius: 1vmin;
+  display: block; height: 100%; width: 100%; border-radius: 1vmin; transform: scaleX(.08); transform-origin: left;
   background: linear-gradient(90deg, color-mix(in srgb, var(--fkba-acc) 60%, #fff), var(--fkba-acc));
   box-shadow: 0 0 1vmin var(--fkba-acc);
-  transition: width 1.5s cubic-bezier(.4, .1, .3, 1);
+  transition: transform 320ms ease;
 }
-[data-step="5"] .fkba-bar i { width: 100%; }
+[data-step="2"] .fkba-bar i { transform: scaleX(.24); }
+[data-step="3"] .fkba-bar i { transform: scaleX(.52); }
+[data-step="4"] .fkba-bar i { transform: scaleX(.75); }
+[data-step="5"] .fkba-bar i { transform: scaleX(.88); }
+.fkba.is-cut .fkba-bar i { transform: scaleX(1); transition-duration: 120ms; }
 .fkba.is-holding .fkba-bar i { animation: fkbaWait 1.5s ease-in-out infinite; }
 @keyframes fkbaWait { 50% { opacity: .55; } }
+.fkba.is-reduced * { transition: none; animation: none; }
+
+/* A abertura ocupa o fundo do painel nativo. Status, barra e comandos
+   continuam pertencendo ao carregamento do Console. */
+.fkcl-stage > .fkba-root { position: absolute; z-index: 0; }
+.fkcl-stage > .fkba-root .fkba-meta,
+.fkcl-stage:has(> .fkba-root.is-live) :is(.fkcl-backdrop, .fkcl-poster) { display: none; }
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-body {
+  align-items: end; padding: 0 var(--fkc-gutter) 1.4vh;
+  background: linear-gradient(transparent 75%, #02051bde 90%);
+}
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-main { width: 100%; display: block; }
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-info {
+  display: grid; grid-template-columns: 42% 1fr; gap: 1vh 4vw; align-items: center;
+}
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-title {
+  margin: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+  font-size: min(4.4vh, var(--fkc-display));
+}
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-panel {
+  grid-column: 2; grid-row: 1 / 3; padding: 0; gap: 1.2vh;
+  background: none; box-shadow: none; border: none;
+}
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-foot { padding-block: 0.6vh 2vh; }
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-bar-fill { background: linear-gradient(90deg,#477aff,#a1e2ff); }
+.fkcl-step-icon { display: inline-flex; flex: none; color: #99bfff; }
+.fkcl-step-icon svg { width: 1.4em; height: 1.4em; }
+.fkcl-step.is-pending .fkcl-step-icon { color: inherit; }
+.fkcl-step.is-active:has(.fkcl-step-icon) { background: #223863; border-color: #4569a1; }
+.fkcl-step.is-active .fkcl-step-icon { color: #fff; }
