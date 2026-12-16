@@ -593,12 +593,13 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       const onClose = e => {
         if (e.type === 'keydown' && e.key !== 'Escape') return;
         if (e.type === 'click' && e.target && e.target.closest && e.target.closest('.fkds-lang-dd')) return;
+        if (e.type === 'keydown') { e.preventDefault(); e.stopPropagation(); }
         document.removeEventListener('click', onClose);
-        document.removeEventListener('keydown', onClose);
+        document.removeEventListener('keydown', onClose, true);
         if (langMenuOpen) { langMenuOpen = false; render(); }
       };
       document.addEventListener('click', onClose);
-      document.addEventListener('keydown', onClose);
+      document.addEventListener('keydown', onClose, true);
     }
 
     hostEl.querySelectorAll('[data-ds-startmode]').forEach(b => {
