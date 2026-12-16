@@ -16,7 +16,7 @@ function boot({ off = false, reduced = false, failAnimation = false, withMark = 
   let canceled = 0;
   let animated = 0;
   let disconnected = 0;
-  let bootSoundCalls = 0;
+  let bootSoundCalls = 0, stopped = 0, onChange;
   const element = { animate() {
     if (failAnimation) throw new Error('Animation unavailable');
     animated++;
@@ -34,7 +34,7 @@ function boot({ off = false, reduced = false, failAnimation = false, withMark = 
     URL, location: { pathname: '/renderer/index.html' },
     innerWidth: 1920,
     console: { warn() {} },
-    ORBITALS_MOTION_SOUND: { playBoot() { bootSoundCalls++; } },
+    ORBITALS_MOTION_SOUND: { playBoot() { bootSoundCalls++; return () => stopped++; } },
     addEventListener: (ev, fn) => { winListeners.set(ev, fn); },
     removeEventListener: (ev, fn) => { if (winListeners.get(ev) === fn) winListeners.delete(ev); },
     document: {
@@ -44,7 +44,7 @@ function boot({ off = false, reduced = false, failAnimation = false, withMark = 
       getElementById: () => splash
     },
     matchMedia: () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }),
-    MutationObserver: class { observe() {} disconnect() { disconnected++; } },
+    MutationObserver: class { constructor(fn) { onChange = fn; } observe() {} disconnect() { disconnected++; } },
     setTimeout: (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; },
     clearTimeout: id => timers.delete(id)
   };
@@ -58,6 +58,12 @@ function boot({ off = false, reduced = false, failAnimation = false, withMark = 
     canceled: () => canceled,
     animated: () => animated,
     disconnected: () => disconnected,
+    preferences(ui) {
+      sandbox.BS_FORK_BRIDGE = { getConfig: () => ({ ui }) };
+      sandbox.document.body.matches = () => true;
+      onChange();
+    },
+    stopped: () => stopped,
     bootSoundCalls: () => bootSoundCalls
   };
 }
@@ -202,4 +208,76 @@ test('Orbitals symbol: committed svg matches the generator and the top mark uses
   assert.equal(strip(read('constelacao-aurora.svg')), strip(mark.markSVG({ idPrefix: 'ca' })),
     'rode scripts/fork/gerar-logo.js depois de mudar mark.js');
   assert.ok(read('brand.js').includes("'constelacao-aurora.svg'"));
+});
+
+test('Eclipse começa com as preferências e entrega a tela mesmo quando a biblioteca chega depois', () => {
+  const state = boot();
+  state.preferences({ sound: true });
+  assert.equal(state.bootSoundCalls(), 1);
+  assert.equal((state.splash.innerHTML.match(/data-trail=/g) || []).length, 4);
+  [...state.timers.values()][0].fn();
+  assert.equal(state.stopped(), 1);
+  let calls = 0;
+  state.sandbox.__splash.onDone = () => calls++;
+  state.sandbox.__splash.worker.postMessage({ play: true });
+  assert.equal(calls, 1);
+  assert.equal(state.bootSoundCalls(), 1);
+});
+
+test('Eclipse respeita som ou abertura desligados e interrompe a trilha ao pular', () => {
+  for (const ui of [{ sound: false }, { bootIntro: 'off' }]) {
+    const state = boot();
+    state.preferences(ui);
+    assert.equal(state.bootSoundCalls(), 0);
+  }
+  const state = boot();
+  state.preferences({});
+  state.winListeners.get('keydown')({ type: 'keydown', key: 'Enter' });
+  state.sandbox.__splash.worker.terminate();
+  assert.equal(state.stopped(), 1);
+});
+
+test('Eclipse usa a trilha local, respeita o volume e termina o fade sem reiniciar', () => {
+  const tracks = [];
+  let now = 0;
+  const sandbox = {
+    URL, console,
+    performance: { now: () => now },
+    setTimeout(fn, ms) { now += ms; fn(); },
+    Audio: class {
+      constructor(src) { this.src = src; tracks.push(this); }
+      play() { this.paused = false; return Promise.resolve(); }
+      pause() { this.paused = true; }
+    },
+    document: {
+      currentScript: { src: 'file:///app/renderer/fork/brand/motion-sound.js' },
+      getElementById: id => id === 'volRange' ? { value: '0.35' } : null
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(read('motion-sound.js'), sandbox);
+  const sound = sandbox.ORBITALS_MOTION_SOUND;
+  sound.prepareBoot();
+  const stop = sound.playBoot();
+  assert.equal(tracks.length, 1);
+  assert.equal(tracks[0].src, 'file:///app/renderer/fork/brand/eclipse.ogg');
+  assert.equal(tracks[0].volume, 0.35);
+  assert.equal(tracks[0].paused, false);
+  stop();
+  stop();
+  assert.equal(tracks[0].volume, 0);
+  assert.equal(tracks[0].paused, true);
+  assert.ok(now >= 60 && now < 100);
+  assert.equal(fs.readFileSync(path.join(__dirname, '../../renderer/fork/brand/eclipse.ogg')).toString('ascii',0,4), 'OggS');
+});
+
+test('Eclipse é a abertura padrão sem configuração e com as transições já salvas', () => {
+  for (const ui of [{}, { bootIntro: 'ripple' }, { bootIntro: 'fade' }]) {
+    const state = boot();
+    state.preferences(ui);
+    assert.ok(state.splash.innerHTML.includes('class="orbitals-eclipse"'));
+    assert.ok(state.classes.has('orbitals-intro-playing'));
+    assert.equal(state.bootSoundCalls(), 1);
+    state.sandbox.__splash.worker.terminate();
+  }
 });

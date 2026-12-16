@@ -36,16 +36,15 @@
 .orbitals-brand-game { display: none; }
 
 /* =========================================================================
-   Abertura (CONSTELACAO-ABERTURA-PLAN fatia 1): estrelas surgem, linhas finas
-   ligam as vizinhas e, no fim, a constelação vira o símbolo de mark.js. Só
-   transform e opacity são animados (intro.js), para rodar no compositor.
+   Abertura (LOGO-INTRO-PLAN fatia 2): o símbolo de mark.js se monta em camadas.
+   Só transform e opacity são animados (intro.js), para rodar no compositor.
    ========================================================================= */
 /* Até o intro.js trocar o conteúdo, o splash herdado do upstream (palavra e linha estáticas) não aparece:
    o parser pode pintar o #splash antes de rodar splash-start.js, e era isso que piscava no boot. */
 html.orbitals-boot #splash:not(.orbitals-splash) { background: #090c14; }
 html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
 #splash.orbitals-splash {
-  background: #090c14;
+  background: radial-gradient(ellipse at 50% 48%, #101c31, #060a16 58%, #03050c);
   gap: 0;
   overflow: hidden;
   transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1), transform 440ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -55,15 +54,67 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
   transform: scale(1.045);
 }
 
+.orbitals-eclipse, .orbitals-horizon {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+.orbitals-eclipse {
+  inset: -5%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 4%, #edffff 0%, #74fbe5 1%, #6cfcff64 6%, transparent 24%),
+    radial-gradient(circle, #040915 46%, #081527 59%, #195065 68%, #a8f8fb 70%, transparent 71%);
+  box-shadow: 0 -2px 4px #befdfc, 0 -5px 28px #4ce8df87, 0 -24px 70px #228bea6b, 0 8px 45px #7e69ec55;
+}
+.orbitals-eclipse::after {
+  content: "";
+  position: absolute;
+  inset: 1% 0 -1%;
+  background: radial-gradient(circle at 50% -20%, #17434e, #070e20 35%, #020611 76%);
+  border-radius: 50%;
+}
+.orbitals-horizon {
+  width: 630%; height: 118%; left: -265%; top: -9%;
+  background:
+    radial-gradient(ellipse 48% 0.5% at center, #fff, #90f5ff77 36%, transparent 85%),
+    radial-gradient(ellipse 42% 5% at center, #c2fffdb0, #689aff27 52%, transparent),
+    radial-gradient(ellipse 32% 44% at center, #61c8ff96, transparent);
+}
+.orbitals-orbit {
+  position: absolute;
+  left: -96%;
+  top: -21%;
+  width: 292%;
+  height: 142%;
+  border-radius: 50%;
+  background: conic-gradient(from 90deg, transparent, #5eeeccab, transparent 33% 53%, #b4cbff99, transparent 90%);
+  mask-image: radial-gradient(ellipse closest-side, transparent 98.5%, black 99.3%, transparent);
+  pointer-events: none;
+  opacity: 0;
+}
+.orbitals-orbit-b {
+  background: conic-gradient(from 10deg, transparent, #be94ff96, transparent 35% 55%, #ff8da48c, transparent 88%);
+}
+.orbitals-comet {
+  position: absolute;
+  pointer-events: none;
+  left: -158.333%;
+  top: -10.833%;
+  width: 233.333%;
+  transform-origin: 89.285714% 81.111111%;
+  opacity: 0;
+}
+.orbitals-comet svg { display: block; width: 100%; overflow: visible; }
 .orbitals-boot-aurora {
   position: absolute;
-  width: min(1100px, 70vw);
+  width: min(1500px, 96vw);
   aspect-ratio: 1;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 46% 42%, rgba(53, 212, 176, 0.20) 0%, transparent 46%),
-    radial-gradient(circle at 60% 55%, rgba(139, 123, 239, 0.15) 0%, transparent 48%),
-    radial-gradient(circle at 42% 62%, rgba(241, 109, 131, 0.11) 0%, transparent 46%);
+    radial-gradient(circle at 46% 42%, rgba(37, 209, 190, 0.24) 0%, transparent 46%),
+    radial-gradient(circle at 60% 55%, rgba(107, 119, 255, 0.23) 0%, transparent 48%),
+    radial-gradient(circle at 42% 62%, rgba(191, 97, 214, 0.12) 0%, transparent 46%);
   opacity: 0;
   pointer-events: none;
 }
@@ -83,7 +134,8 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
   aspect-ratio: 1;
 }
 .orbitals-intro-pulse,
-.orbitals-intro-layer {
+.orbitals-intro-layer,
+.orbitals-intro-shine {
   position: absolute;
   inset: 0;
 }
@@ -97,11 +149,33 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
 }
 .orbitals-intro-static { opacity: 0; }
 .orbitals-intro-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
-
-/* A constelação: pontos (estrelas) e linhas finas, todos como <i> posicionados a partir do
-   centro do símbolo. As linhas são finas com scaleX e transform-origin, nunca traço SVG. */
-.orbitals-boot-stars,
-.orbitals-boot-lines {
+.orbitals-intro-shine {
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.orbitals-intro-shine i {
+  position: absolute;
+  inset: -10% -60%;
+  transform: translateX(-130%);
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.55) 50%, transparent 58%);
+  opacity: 0.68;
+}
+.orbitals-boot-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 124%;
+  aspect-ratio: 1;
+  translate: -50% -50%; /* separate from transform, which intro.js animates */
+  border-radius: 50%;
+  border: 1px solid rgba(128, 251, 224, 0.75);
+  box-shadow: inset 0 0 24px #49d6cc32, 0 0 25px #60caff24;
+  opacity: 0;
+  pointer-events: none;
+}
+.orbitals-boot-stars {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -111,36 +185,16 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
 }
 .orbitals-boot-stars i {
   position: absolute;
-  left: 0;
-  top: 0;
   width: 5px;
   height: 5px;
   margin: -2.5px;
   border-radius: 50%;
-  background: var(--sc, #dff9f2);
-  box-shadow: 0 0 9px var(--sc, #dff9f2);
+  background: #dff9f2;
+  box-shadow: 0 0 10px rgba(120, 240, 214, 0.8);
   opacity: 0;
 }
-.orbitals-boot-stars i.tone-turquoise { --sc: #35d4b0; }
-.orbitals-boot-stars i.tone-cream { --sc: #f2ede6; }
-.orbitals-boot-stars i.tone-lavender { --sc: #8b7bef; }
-.orbitals-boot-stars i.tone-coral { --sc: #f16d83; }
-
-.orbitals-boot-lines i {
-  position: absolute;
-  left: 0;
-  top: -0.5px;
-  width: 1px;
-  height: 1px;
-  transform-origin: 0 50%;
-  background: rgba(122, 242, 214, 0.22);
-  opacity: 0;
-}
-.orbitals-boot-lines i.ring { background: rgba(122, 242, 214, 0.42); }
-
 .orbitals-intro-playing .orbitals-intro-layer,
-.orbitals-intro-playing .orbitals-boot-stars i,
-.orbitals-intro-playing .orbitals-boot-lines i,
+.orbitals-intro-playing .orbitals-boot-halo,
 .orbitals-intro-playing .orbitals-intro-ch,
 .orbitals-intro-playing .orbitals-intro-game,
 .orbitals-intro-playing .orbitals-intro-symbol,
@@ -176,36 +230,14 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
   transform: none;
 }
 .orbitals-intro-complete .orbitals-boot-aurora { opacity: 0.72; transform: none; }
-.orbitals-intro-complete .orbitals-boot-stars i,
-.orbitals-intro-complete .orbitals-boot-lines i {
-  opacity: 0;
-}
-
-/* Tema claro do app: a abertura usa as variantes do protótipo para continuar legível. */
-html[data-theme="light"] #splash.orbitals-splash { background: #f3efe8; }
-html[data-theme="light"] .orbitals-boot-aurora {
-  background:
-    radial-gradient(circle at 46% 42%, rgba(53, 212, 176, 0.12) 0%, transparent 46%),
-    radial-gradient(circle at 60% 55%, rgba(139, 123, 239, 0.10) 0%, transparent 48%),
-    radial-gradient(circle at 42% 62%, rgba(241, 109, 131, 0.08) 0%, transparent 46%);
-}
-html[data-theme="light"] .orbitals-intro-name { color: #14151a; }
-html[data-theme="light"] .orbitals-intro-game { color: rgba(20, 21, 26, 0.44); }
-html[data-theme="light"] .orbitals-boot-stars i { box-shadow: none; }
-html[data-theme="light"] .orbitals-boot-stars i.tone-turquoise { --sc: #0e7a63; }
-html[data-theme="light"] .orbitals-boot-stars i.tone-cream { --sc: #8f8574; }
-html[data-theme="light"] .orbitals-boot-stars i.tone-lavender { --sc: #5a49c0; }
-html[data-theme="light"] .orbitals-boot-stars i.tone-coral { --sc: #bd4156; }
-html[data-theme="light"] .orbitals-boot-lines i { background: rgba(20, 66, 60, 0.26); }
-html[data-theme="light"] .orbitals-boot-lines i.ring { background: rgba(14, 122, 99, 0.42); }
 
 /* Fallbacks de performance e movimento reduzido */
 body.perf-low .orbitals-boot-aurora,
 body.perf-low .orbitals-boot-stars,
-body.perf-low .orbitals-boot-lines,
+body.perf-low .orbitals-boot-halo,
 body.perf-handheld .orbitals-boot-aurora,
 body.perf-handheld .orbitals-boot-stars,
-body.perf-handheld .orbitals-boot-lines {
+body.perf-handheld .orbitals-boot-halo {
   display: none;
 }
 

@@ -1,106 +1,56 @@
 'use strict';
 
-// [FORK] Orbitals opening (CONSTELACAO-ABERTURA-PLAN, fatia 1): ~26 stars come out of the dark,
-// thin lines join the near neighbours, the button and ring stars migrate and become the mark.js
-// symbol, the rest fades, then the name appears letter by letter. The last frame is exactly the
-// static logo, with no image swap and no position jump. Every animated node is an HTML layer
-// animated only in transform/opacity (compositor), so a busy main thread during boot does not
-// stutter it. Keeps the upstream reveal handshake (window.__splash) unchanged.
+// [FORK] Eclipse. Todas as camadas usam apenas transform e opacity.
 (() => {
-  const DURATION = 3000;       // last keyframe settles here; upstream fades the splash out after onDone
+  const DURATION = 3000;       // last keyframe (last letter) settles here; upstream fades the splash out after onDone
   const MAX_MS = 3300;         // upstream reveal fallback after { play } (read by the [FORK] hook in app.js)
   const SAFETY_MS = 8000;      // upstream "never stuck on the logo" cap from app start
   const FALLBACK_MS = 4500;    // finish even if { play } never arrives
-  const STARS = 26;            // 4 buttons + 11 ring + 11 ambient (same counts as the approved prototype)
   const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
-  const EASE = 'cubic-bezier(0.55, 0, 0.35, 1)';
-  const TRAVEL = 'cubic-bezier(0.5, 0, 0.75, 0.4)';
+  const STARS = 56;
+  const COLORS = ['#57f9ce', '#b791ff', '#ff748c', '#ffedc8'];
+  const LANDINGS = [642, 818, 1170, 1522];
 
-  // Deterministic scatter (same seed as the approved prototype) so the constellation is stable.
-  function mulberry32(a) {
-    return function () {
-      a |= 0; a = a + 0x6D2B79F5 | 0;
-      let t = Math.imul(a ^ a >>> 15, 1 | a);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
+  // A ponta do rastro coincide com a origem da camada.
+  function comet(color, i) {
+    return `<div class="orbitals-comet" data-trail="${i}" style="color:${color}">
+      <svg viewBox="0 0 560 180" aria-hidden="true">
+        <defs>
+          <linearGradient id="trail${i}"><stop stop-color="currentColor" stop-opacity="0"/>
+            <stop offset=".77" stop-color="currentColor" stop-opacity=".75"/><stop offset="1" stop-color="white"/></linearGradient>
+          <radialGradient id="head${i}"><stop stop-color="white"/><stop offset=".15" stop-color="currentColor" stop-opacity=".8"/>
+            <stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g fill="url(#trail${i})">
+          <path d="M0 0 Q218 150 500 146 Q235 155 0 0"/>
+          <path d="M35 6 Q227 158 500 146 Q210 167 35 6" opacity=".35"/>
+          <path d="M109 38 Q277 133 500 146 Q277 135 109 38" opacity=".6"/>
+          <path d="M0 0 Q218 135 500 140 L500 153 Q225 169 0 0" opacity=".12"/>
+        </g>
+        <circle cx="500" cy="146" r="58" fill="url(#head${i})"/>
+        <circle cx="500" cy="146" r="7" fill="white"/>
+      </svg></div>`;
   }
 
-  // Positions are in "S units" (fractions of the scatter box side), converted to px in choreograph
-  // once the real symbol size is known. End positions are the mark's own geometry (VB -> S units),
-  // so the migrating stars land exactly where the mark.js layers sit.
-  function buildScene(mark) {
-    const rng = mulberry32(20261212);
-    const K = 0.62 / mark.VB; // symbol side = 0.62 * S = mark.VB units
-    const half = mark.VB / 2;
-    const btnAngle = { top: -Math.PI / 2, left: Math.PI, right: 0, bottom: Math.PI / 2 };
-    const btnTone = { top: 'turquoise', left: 'cream', right: 'lavender', bottom: 'coral' };
-    const stars = [];
-
-    ['top', 'left', 'right', 'bottom'].forEach((k, bi) => {
-      const a = btnAngle[k] + (rng() - 0.5) * 0.9;
-      const r = 0.34 + rng() * 0.12;
-      const bp = mark.buttonPos(k);
-      stars.push({
-        role: 'button', tone: btnTone[k], size: 5.5,
-        x: Math.cos(a) * r, y: Math.sin(a) * r,
-        ex: (bp[0] - half) * K, ey: (bp[1] - half) * K,
-        delay: 1750 + bi * 45
-      });
-    });
-
-    const ringIdx = [];
-    for (let t = 210, ri = 0; t <= 510; t += 30, ri++) {
-      const p = mark.orbitPoint(t);
-      const ex = (p[0] - half) * K, ey = (p[1] - half) * K;
-      const ja = rng() * Math.PI * 2, jr = 0.05 + rng() * 0.06;
-      ringIdx.push(stars.length);
-      stars.push({
-        role: 'ring', tone: 'turquoise', size: 3.5,
-        x: ex + Math.cos(ja) * jr, y: ey + Math.sin(ja) * jr,
-        ex, ey, delay: 1750 + ri * 30
-      });
+  // Damped spring sampled into a linear() easing (fallback: overshooting cubic-bezier).
+  function spring(zeta, omega) {
+    const fallback = 'cubic-bezier(0.34, 1.5, 0.64, 1)';
+    try {
+      if (!window.CSS || !CSS.supports('animation-timing-function', 'linear(0, 1)')) return fallback;
+    } catch (e) { return fallback; }
+    const wd = omega * Math.sqrt(1 - zeta * zeta), pts = [];
+    for (let i = 0; i <= 48; i++) {
+      const t = i / 48;
+      pts.push(+(1 - Math.exp(-zeta * omega * t) * (Math.cos(wd * t) + (zeta * omega / wd) * Math.sin(wd * t))).toFixed(4));
     }
-
-    const tones = ['turquoise', 'lavender', 'coral', 'cream'];
-    const ambient = STARS - 4 - ringIdx.length;
-    for (let i = 0; i < ambient; i++) {
-      const aa = rng() * Math.PI * 2, ar = 0.06 + rng() * 0.40;
-      stars.push({
-        role: 'ambient', tone: tones[Math.floor(rng() * 4)], size: 2 + rng() * 2.6,
-        x: Math.cos(aa) * ar, y: Math.sin(aa) * ar,
-        ex: 0, ey: 0, delay: 1700
-      });
-    }
-
-    // Near neighbours, few and sparse (degree <= 2, at most 11), then the ring chain.
-    const edges = [];
-    for (let a = 0; a < stars.length; a++) {
-      for (let b = a + 1; b < stars.length; b++) {
-        const dx = stars[a].x - stars[b].x, dy = stars[a].y - stars[b].y;
-        edges.push([a, b, Math.hypot(dx, dy)]);
-      }
-    }
-    edges.sort((x, y) => x[2] - y[2]);
-    const deg = new Array(stars.length).fill(0);
-    const web = [];
-    for (const [i, j] of edges) {
-      if (web.length >= 11) break;
-      if (deg[i] >= 2 || deg[j] >= 2) continue;
-      deg[i]++; deg[j]++; web.push([i, j]);
-    }
-    const lines = web.map(([i, j], k) => ({ i, j, role: 'web', delay: 620 + k * 45, fadeDelay: 1700 }));
-    for (let k = 0; k < ringIdx.length - 1; k++) {
-      lines.push({ i: ringIdx[k], j: ringIdx[k + 1], role: 'ring', delay: 700 + k * 30, fadeDelay: 2160 });
-    }
-    return { stars, lines };
+    pts[48] = 1;
+    return `linear(${pts.join(', ')})`;
   }
 
-  function buildMarkup(mark, symbolUrl, scene) {
+  function buildMarkup(mark, symbolUrl) {
     const word = [...'Orbitals'].map(c => `<span class="orbitals-intro-ch">${c}</span>`).join('');
     let symbol;
-    let constellation = '';
-    if (mark && scene) {
+    if (mark) {
       const pc = mark.pieces({ idPrefix: 'oi' });
       const layers = pc.order.map(o => {
         const ox = (o.origin[0] / mark.VB * 100).toFixed(2), oy = (o.origin[1] / mark.VB * 100).toFixed(2);
@@ -108,10 +58,7 @@
       }).join('');
       // Gradients/filter defined once for all layers (ids must stay unique in the document)
       const defs = `<svg class="orbitals-intro-defs" width="0" height="0" aria-hidden="true">${pc.defs}</svg>`;
-      symbol = `${defs}<div class="orbitals-intro-pulse">${layers}</div>`;
-      const lineMarkup = scene.lines.map(l => (l.role === 'ring' ? '<i class="ring"></i>' : '<i></i>')).join('');
-      const starMarkup = scene.stars.map(s => `<i class="tone-${s.tone}"></i>`).join('');
-      constellation = `<div class="orbitals-boot-lines" aria-hidden="true">${lineMarkup}</div><div class="orbitals-boot-stars" aria-hidden="true">${starMarkup}</div>`;
+      symbol = `${defs}<div class="orbitals-intro-pulse">${layers}<div class="orbitals-intro-shine"><i></i></div></div>`;
     } else {
       symbol = `<div class="orbitals-intro-pulse"><img class="orbitals-intro-static" src="${symbolUrl}" alt="" decoding="async"></div>`;
     }
@@ -119,8 +66,14 @@
       <div class="orbitals-boot-aurora" aria-hidden="true"></div>
       <div class="orbitals-intro">
         <div class="orbitals-intro-symbol">
-          ${constellation}
+          <div class="orbitals-eclipse"></div>
+          <div class="orbitals-horizon"></div>
+          <div class="orbitals-boot-stars" aria-hidden="true">${'<i></i>'.repeat(STARS)}</div>
+          <div class="orbitals-boot-halo" aria-hidden="true"></div>
+          <div class="orbitals-orbit orbitals-orbit-a"></div>
+          <div class="orbitals-orbit orbitals-orbit-b"></div>
           ${symbol}
+          ${mark ? COLORS.map(comet).join('') : ''}
         </div>
         <div class="orbitals-intro-name"><span class="orbitals-intro-word">${word}</span><span class="orbitals-intro-game">Game</span></div>
       </div>`;
@@ -133,23 +86,34 @@
 
     const mark = window.ORBITALS_MARK || null;
     const symbolUrl = (window.ORBITALS_BRAND && window.ORBITALS_BRAND.symbolUrl) || 'fork/brand/constelacao-aurora.svg';
-    const scene = mark ? buildScene(mark) : null;
-    splash.innerHTML = buildMarkup(mark, symbolUrl, scene);
+    splash.innerHTML = buildMarkup(mark, symbolUrl);
 
     let animations = [];
     let finished = false;
     let started = false;
     let timer = null;
-    let adapter;
+    let adapter, stopMusic;
 
     const q = sel => splash.querySelector(sel);
     const qa = sel => Array.from(splash.querySelectorAll(sel) || []);
     const aurora = q('.orbitals-boot-aurora');
     const intro = q('.orbitals-intro');
     const symbol = q('.orbitals-intro-symbol');
+    const pulse = q('.orbitals-intro-pulse');
+    const halo = q('.orbitals-boot-halo');
+    const shine = q('.orbitals-intro-shine i');
     const name = q('.orbitals-intro-name');
     const game = q('.orbitals-intro-game');
     const layer = n => q(`[data-l="${n}"]`);
+
+    if (mark) {
+      const shineBox = q('.orbitals-intro-shine');
+      if (shineBox && shineBox.style) {
+        const url = 'url("data:image/svg+xml,' + encodeURIComponent(mark.markSVG({ mono: '#fff', flat: true, idPrefix: 'oim' })) + '")';
+        shineBox.style.maskImage = url;
+        shineBox.style.webkitMaskImage = url;
+      }
+    }
 
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const reduced = () =>
@@ -172,6 +136,8 @@
     function cancel() {
       clearTimeout(timer);
       detachSkip();
+      if (typeof stopMusic === 'function') stopMusic();
+      stopMusic = null;
       for (const animation of animations) {
         try { animation.cancel(); } catch (e) { console.warn('[fork:brand] cancel failed:', e.message); }
       }
@@ -195,124 +161,122 @@
       animations.push(el.animate(frames, { fill: 'both', ...options }));
     }
 
-    // Second phase on the same element: fill 'forwards' so the delayed animation does not hold its
-    // first keyframe over the enter animation while it waits (WAAPI priority).
-    function animateLater(el, frames, options) {
-      if (!el || typeof el.animate !== 'function') return;
-      animations.push(el.animate(frames, { fill: 'forwards', ...options }));
-    }
-
     function choreograph() {
       const vw = window.innerWidth || 1920;
       const symW = (symbol && symbol.offsetWidth) || Math.round(vw * 0.17);
-      const S = symW / 0.62; // scatter box; the symbol is 0.62 of it, as in the prototype
+      const u = symW / (mark ? mark.VB : 240);
       const gap = Math.round(vw * 0.022);
       const shift = Math.round((((name && name.offsetWidth) || Math.round(vw * 0.2)) + gap) / 2);
-      const px = v => Math.round(v * S);
+      const snap = spring(0.68, 12);
+      // A borda do eclipse recua e revela a órbita. A luz cruza a marca no acorde final.
+      animate(q('.orbitals-eclipse'), [
+        {opacity: 0, transform:'rotate(-45deg) scale(2.7)'},
+        {opacity: 1, transform:'rotate(-12deg) scale(1.67)', offset:.27},
+        {opacity: .85, transform:'rotate(33deg) scale(.95)', offset:.64},
+        {opacity: 0, transform:'rotate(83deg) scale(.43)'}
+      ], {duration:1150, easing:'cubic-bezier(.22,.41,.43,1)'});
+      animate(q('.orbitals-horizon'), [
+        {opacity:0, transform:'scale(.05,.2)'},
+        {opacity:.94, transform:'scale(.67,1)',offset:.2},
+        {opacity:.38, transform:'scale(1,.46)',offset:.56},
+        {opacity:0, transform:'scale(1.26,.06)'}
+      ], {delay:1380, duration:840});
+      animate(intro, [
+        {transform:'scale(1.24)'},
+        {transform:'scale(1.08)',offset:.46},
+        {transform:'scale(1.14)',offset:.55},
+        {transform:'scale(1)',offset:1}
+      ], {duration:2840, easing:'cubic-bezier(.32,.04,.5,1)'});
 
-      animate(aurora, [{ opacity: 0 }, { opacity: 0.72 }], { duration: 600, easing: 'ease-out' });
+      animate(aurora, [
+        { opacity: 0, transform: 'scale(.62) rotate(-25deg)' },
+        { opacity: 1, transform: 'scale(1.22) rotate(-9deg)', offset: .54 },
+        { opacity: .72, transform: 'scale(1) rotate(0deg)' }
+      ], { duration: 2850 });
+      qa('.orbitals-boot-stars i').forEach((el, i) => {
+        const angle = i * 2.4, r = (104 + (i * 59 % 360)) * u;
+        const position = k => `translate(${Math.cos(angle)*r*k}px,${Math.sin(angle)*r*k*.66}px) scale(${k*(.25+i%4*.15)})`;
+        animate(el, [
+          { opacity: 0, transform: position(.18) },
+          { opacity: .72, transform: position(1), offset: .38 },
+          { opacity: 0, transform: position(1.52) }
+        ], { duration: 1150 + i%5*77, delay: 880 + i%7*69, easing: 'ease-out' });
+      });
 
-      if (mark && scene) {
-        const starEls = qa('.orbitals-boot-stars i');
-        const lineEls = qa('.orbitals-boot-lines i');
-        const linePose = (ln, grow) => {
-          const a = scene.stars[ln.i], b = scene.stars[ln.j];
-          const ax = a.x * S, ay = a.y * S;
-          const ang = Math.atan2(b.y * S - ay, b.x * S - ax);
-          const len = Math.hypot(b.x * S - ax, b.y * S - ay);
-          return `translate(${Math.round(ax)}px, ${Math.round(ay)}px) rotate(${ang}rad) scaleX(${grow ? len.toFixed(1) : '0'})`;
-        };
-
-        // Act 1: stars come out of the dark, then the thin lines join the near neighbours
-        scene.stars.forEach((st, i) => {
-          const el = starEls[i];
-          if (!el) return;
-          const s = st.size / 5;
-          const x = px(st.x), y = px(st.y);
-          animate(el, [
-            { opacity: 0, transform: `translate(${x}px, ${y}px) scale(${(0.5 * s).toFixed(3)})` },
-            { opacity: 1, transform: `translate(${x}px, ${y}px) scale(${s.toFixed(3)})` }
-          ], { duration: 420, delay: i * 28, easing: EASE });
-        });
-        scene.lines.forEach((ln, i) => {
-          const el = lineEls[i];
-          if (!el) return;
-          animate(el, [
-            { opacity: 0, transform: linePose(ln, false) },
-            { opacity: 1, transform: linePose(ln, true) }
-          ], { duration: 500, delay: ln.delay, easing: EASE });
-        });
-
-        // Act 2: the constellation locks in. Ambient fades, the button and ring stars migrate into
-        // the symbol, the web thins out.
-        scene.stars.forEach((st, i) => {
-          const el = starEls[i];
-          if (!el) return;
-          const s = st.size / 5;
-          const x = px(st.x), y = px(st.y);
-          const rest = `translate(${x}px, ${y}px) scale(${s.toFixed(3)})`;
-          if (st.role === 'ambient') {
-            animateLater(el, [{ opacity: 1, transform: rest }, { opacity: 0, transform: rest }],
-              { duration: 500, delay: 1700, easing: EASE });
-          } else {
-            const ex = px(st.ex), ey = px(st.ey);
-            animateLater(el, [
-              { opacity: 1, transform: rest },
-              { opacity: 1, transform: `translate(${ex}px, ${ey}px) scale(${(s * 0.85).toFixed(3)})`, offset: 0.82 },
-              { opacity: 0, transform: `translate(${ex}px, ${ey}px) scale(${(s * 0.6).toFixed(3)})` }
-            ], { duration: st.role === 'button' ? 720 : 660, delay: st.delay, easing: TRAVEL });
-          }
-        });
-        scene.lines.forEach((ln, i) => {
-          const el = lineEls[i];
-          if (!el) return;
-          const rest = linePose(ln, true);
-          animateLater(el, [{ opacity: 1, transform: rest }, { opacity: 0, transform: rest }],
-            { duration: ln.role === 'ring' ? 360 : 450, delay: ln.fadeDelay, easing: EASE });
-        });
-
-        // Act 3: the symbol settles in from its own layers (the same geometry as the static logo)
+      ['a','b'].forEach((key, i) => {
+        const tilt = i ? 28 : -32;
+        animate(q('.orbitals-orbit-' + key), [
+          { opacity:0, transform: `rotate(${tilt-34}deg) scale(1.26)` },
+          { opacity:.84, transform: `rotate(${tilt-7}deg) scale(.87)`, offset:.49 },
+          { opacity:0, transform: `rotate(${tilt}deg) scale(.28)` }
+        ], {duration:1320,delay:i*135,easing:'ease-in-out'});
+      });
+      if (mark) {
         animate(layer('ring'), [
-          { opacity: 0, transform: 'rotate(-8deg) scale(0.92)' },
+          { opacity: 0, transform: 'rotate(-12deg) scale(2.5)' },
+          { opacity: .42, transform: 'rotate(-14deg) scale(1.64)', offset: .36 },
+          { opacity: 1, transform: 'rotate(3deg) scale(.96)', offset: .79 },
           { opacity: 1, transform: 'rotate(0deg) scale(1)' }
-        ], { duration: 500, delay: 1960, easing: OUT });
-        animate(layer('plate'), [
-          { opacity: 0, transform: 'scale(0.55)' },
-          { opacity: 1, transform: 'scale(1)' }
-        ], { duration: 480, delay: 2060, easing: OUT });
-        ['top', 'right', 'bottom', 'left'].forEach((k, i) => {
-          animate(layer('btn-' + k), [
-            { opacity: 0, transform: 'scale(0.5)' },
-            { opacity: 1, transform: 'scale(1)' }
-          ], { duration: 300, delay: 2300 + i * 40, easing: OUT });
+        ], { duration: 1150, delay: 240, easing: 'ease-in-out' });
+        animate(layer('plate'), [{ opacity: 0, transform: 'scale(.15)' }, { opacity: 1, transform: 'scale(1)' }],
+          { duration: 570, delay: 540, easing: OUT });
+
+        ['top', 'right', 'bottom', 'left'].forEach((key, i) => {
+          const [bx, by] = mark.buttonPos(key);
+          const landing = LANDINGS[i], start = 95 + i * 66;
+          const frames = [];
+          for (let n=0; n<=42; n++) {
+            const t=n/42, radius=405*Math.pow(1-t,1.58);
+            const theta=(i-1)*Math.PI/2 - (1-t)*2.08;
+            const x=(bx-mark.VB/2+radius*Math.cos(theta))*u;
+            const y=(by-mark.VB/2+radius*Math.sin(theta))*u;
+            const scale=1.08-.22*t-.64*Math.pow(t,6);
+            const deg=theta*180/Math.PI+126+t*46;
+            frames.push({opacity: Math.min(1, t*6), transform: `translate(${x}px,${y}px) rotate(${deg}deg) scale(${scale})`});
+          }
+          frames.push({ opacity:0, transform:frames[42].transform });
+          animate(q('[data-trail="'+i+'"]'), frames, {duration: landing-start, delay:start});
+          animate(layer('btn-'+key), [
+            {opacity:0, transform:'scale(.08)'}, {opacity:1,transform:'scale(1)'}
+          ], {delay:landing-55,duration:490,easing:snap});
         });
         animate(layer('dpad'), [
-          { opacity: 0, transform: 'scale(0.4) rotate(-40deg)' },
-          { opacity: 1, transform: 'scale(1) rotate(0deg)' }
-        ], { duration: 420, delay: 2360, easing: OUT });
+          { opacity: 0, transform: 'translate(-12%,8%) rotate(-55deg) scale(.3)' },
+          { opacity: 1, transform: 'translate(0,0) rotate(0) scale(1)' }
+        ], { duration: 510, delay: 1440, easing: snap });
+        animate(shine, [{ transform: 'translateX(-130%)' }, { transform: 'translateX(130%)' }],
+          { duration: 800, delay: 1640, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' });
       } else {
         animate(q('.orbitals-intro-static'), [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'scale(1)' }],
           { duration: 700, delay: 300, easing: OUT });
       }
+      animate(pulse, [{ transform: 'scale(1)' }, { transform: 'scale(1.045)', offset: 0.32 }, { transform: 'scale(1)' }],
+        { duration: 520, delay: 1460, easing: 'cubic-bezier(0.33, 0, 0.2, 1)' });
+      animate(halo, [
+        { opacity: 0, transform: 'scale(0.62)' },
+        { opacity: 0.85, transform: 'scale(0.8)', offset: 0.18 },
+        { opacity: 0, transform: 'scale(1.8)' }
+      ], { duration: 1000, delay: 1460, easing: OUT });
 
-      // Act 4: the mark makes room and the name appears letter by letter
+      // O nome aparece quando o símbolo abre espaço.
       animate(symbol, [{ transform: `translateX(${shift}px)` }, { transform: 'translateX(0)' }],
-        { duration: 800, delay: 1940, easing: OUT });
+        { duration: 845, delay: 1640, easing: 'cubic-bezier(.52,.02,.16,1)' });
       qa('.orbitals-intro-ch').forEach((c, i) => {
         animate(c, [
-          { opacity: 0, transform: 'translateY(0.42em) scale(0.96)' },
-          { opacity: 1, transform: 'translateY(0) scale(1)' }
-        ], { duration: 700, delay: 2060 + i * 30, easing: OUT });
+          { opacity: 0, transform: 'translateX(-.15em) scale(.96)' },
+          { opacity: 1, transform: 'translateX(0) scale(1)' }
+        ], { duration: 570, delay: 1930 + i * 24, easing: OUT });
       });
       animate(game, [{ opacity: 0, transform: 'translateX(-0.6em)' }, { opacity: 1, transform: 'translateX(0)' }],
-        { duration: 540, delay: 2420, easing: OUT });
+        { duration: 540, delay: 2180, easing: OUT });
     }
 
     function play() {
       if (started || finished) return;
       started = true;
       clearTimeout(timer);
-      if (reduced() || !intro || typeof intro.animate !== 'function') {
+      const ui = window.BS_FORK_BRIDGE?.getConfig?.()?.ui;
+      if (ui?.bootIntro === 'off' || reduced() || !intro || typeof intro.animate !== 'function') {
         finish();
         return;
       }
@@ -322,8 +286,8 @@
 
       try {
         splash.classList.add('orbitals-intro-playing');
-        if (window.ORBITALS_MOTION_SOUND && typeof window.ORBITALS_MOTION_SOUND.playBoot === 'function') {
-          window.ORBITALS_MOTION_SOUND.playBoot();
+        if (ui?.sound !== false && window.ORBITALS_MOTION_SOUND && typeof window.ORBITALS_MOTION_SOUND.playBoot === 'function') {
+          stopMusic = window.ORBITALS_MOTION_SOUND.playBoot();
         }
         choreograph();
         timer = setTimeout(finish, DURATION);
@@ -337,6 +301,9 @@
     const observer = new MutationObserver(() => {
       if (!splash.isConnected || splash.classList.contains('out')) cancel();
       else if (reduced()) finish();
+      // Perf.set e paintVol rodam juntos após a leitura da configuração. A biblioteca
+      // pode levar mais tempo. O pedido posterior apenas conecta o fim à tela inicial.
+      else if (!started && document.body.matches?.('.perf-high, .perf-balanced')) play();
     });
     observer.observe(document.body, { childList: true, attributes: true, subtree: false, attributeFilter: ['class'] });
     observer.observe(splash, { attributes: true, attributeFilter: ['class'] });
@@ -361,6 +328,7 @@
     window.__splash = adapter;
     timer = setTimeout(finish, FALLBACK_MS);
     if (reduced()) finish();
+    else window.ORBITALS_MOTION_SOUND?.prepareBoot?.();
   }
 
   window.ORBITALS_INTRO = Object.freeze({ start, maxMs: MAX_MS, safetyMs: SAFETY_MS });
