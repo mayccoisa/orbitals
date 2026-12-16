@@ -1,0 +1,21 @@
+/* [FORK] Museu. O sombreado preserva o contraste sobre as capas e a sala. */
+.museum::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(0deg, rgba(3,9,17,.94), transparent 25%),
+    radial-gradient(ellipse 52% 36% at 0 96%, rgba(3,9,17,.96), transparent);
+}
+.museum .mus-kicker { color: #f5cc8a; font-weight: 750; letter-spacing: .23em; }
+.museum .mus-title { color: #fff8ea; letter-spacing: -.035em; line-height: 1.12; }
+.museum .mus-meta { color: #c9d9e5; letter-spacing: .025em; }
+.museum .mus-hints {
+  background: rgba(12,25,37,.94);
+  border: 1px solid rgba(200,219,230,.22);
+  box-shadow: 0 8px 28px #0005;
+  border-radius: 18px;
+  color: #f6f0e4;
+}
+.museum .mus-hints kbd { color: #ffdb9f; }
