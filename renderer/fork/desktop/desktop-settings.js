@@ -9,35 +9,20 @@ window.FORK_DESKTOP_SETTINGS = (() => {
   const bridge = () => window.BS_FORK_BRIDGE || null;
   const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : String(k).replace(/\{(\w+)\}/g, (m, x) => p && p[x] != null ? p[x] : m); // [FORK] idioma: util/i18n.js
 
-  const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const ICONS = {
-    general: ico('<line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2"/>'),
-    folders: ico('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>'),
-    updates: ico('<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>'),
-    ingame: ico('<circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"/>'),
-    appearance: ico('<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none"/>'),
-    accounts: ico('<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
-    changelog: ico('<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h4"/>'),
-    about: ico('<circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/>'),
-    trophy: ico('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M16 6h3a3 3 0 0 1-3 3M8 6H5a3 3 0 0 0 3 3"/><path d="M12 13v4M8 20h8"/>'),
-    pad: ico('<rect x="2" y="7" width="20" height="10" rx="5"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r=".8" fill="currentColor"/><circle cx="18" cy="13" r=".8" fill="currentColor"/>'),
-    saves: ico('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v5h6V3M9 14h6"/>'),
-    chev: ico('<polyline points="6 9 12 15 18 9"/>'),
-    tv: ico('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')
-  };
+  const ICONS = new Proxy({}, { get: (_, k) => (window.FORK_DESKTOP_SETTINGS_LANG && window.FORK_DESKTOP_SETTINGS_LANG.ICONS[k]) || '' });
 
   const SECTIONS = [
-    { id: 'general', label: t('Geral'), icon: ICONS.general },
-    { id: 'library', label: t('Biblioteca'), icon: ICONS.folders },
-    { id: 'achievements', label: t('Conquistas'), icon: ICONS.trophy },
-    { id: 'profiles', label: t('Perfis e conta'), icon: ICONS.accounts },
-    { id: 'appearance', label: t('Aparência e som'), icon: ICONS.appearance },
-    { id: 'pad', label: t('Controle'), icon: ICONS.pad },
-    { id: 'ingame', label: t('Enquanto joga'), icon: ICONS.ingame },
-    { id: 'saves', label: t('Saves e capturas'), icon: ICONS.saves },
-    { id: 'updates', label: t('Atualizações e downloads'), icon: ICONS.updates },
-    { id: 'changelog', label: t('Registro de alterações'), icon: ICONS.changelog, divider: true },
-    { id: 'about', label: t('Sobre'), icon: ICONS.about }
+    { id: 'general', label: t('Geral'), iconKey: 'general' },
+    { id: 'library', label: t('Biblioteca'), iconKey: 'folders' },
+    { id: 'achievements', label: t('Conquistas'), iconKey: 'trophy' },
+    { id: 'profiles', label: t('Perfis e conta'), iconKey: 'accounts' },
+    { id: 'appearance', label: t('Aparência e som'), iconKey: 'appearance' },
+    { id: 'pad', label: t('Controle'), iconKey: 'pad' },
+    { id: 'ingame', label: t('Enquanto joga'), iconKey: 'ingame' },
+    { id: 'saves', label: t('Saves e capturas'), iconKey: 'saves' },
+    { id: 'updates', label: t('Atualizações e downloads'), iconKey: 'updates' },
+    { id: 'changelog', label: t('Registro de alterações'), iconKey: 'changelog', divider: true },
+    { id: 'about', label: t('Sobre'), iconKey: 'about' }
   ];
 
   let hostEl = null;
@@ -81,15 +66,23 @@ window.FORK_DESKTOP_SETTINGS = (() => {
 
   let nativeLoad = null;
   function loadNative() {
-    if (window.FORK_DESKTOP_SETTINGS_NATIVE) return Promise.resolve();
+    if (window.FORK_DESKTOP_SETTINGS_NATIVE && window.FORK_DESKTOP_SETTINGS_LANG) return Promise.resolve();
     if (!nativeLoad) {
-      nativeLoad = new Promise((resolve, reject) => {
+      const p1 = window.FORK_DESKTOP_SETTINGS_NATIVE ? Promise.resolve() : new Promise((ok, no) => {
         const js = document.createElement('script');
         js.src = 'fork/desktop/desktop-settings-native.js';
-        js.onload = resolve;
-        js.onerror = () => { nativeLoad = null; reject(new Error('desktop-settings-native.js')); };
+        js.onload = ok;
+        js.onerror = () => no(new Error('desktop-settings-native.js'));
         document.head.appendChild(js);
       });
+      const p2 = window.FORK_DESKTOP_SETTINGS_LANG ? Promise.resolve() : new Promise((ok, no) => {
+        const j2 = document.createElement('script');
+        j2.src = 'fork/desktop/desktop-settings-lang.js';
+        j2.onload = ok;
+        j2.onerror = () => no(new Error('desktop-settings-lang.js'));
+        document.head.appendChild(j2);
+      });
+      nativeLoad = Promise.all([p1, p2]).catch(e => { nativeLoad = null; throw e; });
     }
     return nativeLoad;
   }
@@ -118,17 +111,6 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     render();
   }
 
-  const LANG_FLAGS = {
-    pt: '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#009b3a"/><polygon points="12,2.2 21.2,8 12,13.8 2.8,8" fill="#ffdf00"/><circle cx="12" cy="8" r="3.2" fill="#002776"/><path d="M9.1 7.6a4.4 4.4 0 0 1 5.8 1.2" fill="none" stroke="#fff" stroke-width="0.9"/></svg>',
-    en: '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#b22234"/><path d="M0 2.3h24M0 4.8h24M0 7.3h24M0 9.8h24M0 12.3h24M0 14.8h24" stroke="#fff" stroke-width="1.25"/><rect width="10.5" height="8.6" rx="1" fill="#3c3b6e"/><circle cx="2.5" cy="2.3" r="0.6" fill="#fff"/><circle cx="5.2" cy="2.3" r="0.6" fill="#fff"/><circle cx="7.9" cy="2.3" r="0.6" fill="#fff"/><circle cx="3.8" cy="4.3" r="0.6" fill="#fff"/><circle cx="6.5" cy="4.3" r="0.6" fill="#fff"/><circle cx="2.5" cy="6.3" r="0.6" fill="#fff"/><circle cx="5.2" cy="6.3" r="0.6" fill="#fff"/><circle cx="7.9" cy="6.3" r="0.6" fill="#fff"/></svg>',
-    es: '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#aa151b"/><rect y="4" width="24" height="8" fill="#f1bf00"/></svg>',
-    fr: '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="8" height="16" rx="2" fill="#002395"/><rect x="8" width="8" height="16" fill="#fff"/><rect x="16" width="8" height="16" rx="2" fill="#ed2939"/></svg>',
-    de: '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="5.4" fill="#111"/><rect y="5.4" width="24" height="5.3" fill="#dd0000"/><rect y="10.7" width="24" height="5.3" fill="#ffce00"/></svg>',
-    it: '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#fff"/><rect x="16" width="8" height="16" fill="#ce2b37"/></svg>',
-    ja: '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#fff"/><circle cx="12" cy="8" r="4.2" fill="#bc002d"/></svg>'
-  };
-  const flagOf = id => LANG_FLAGS[String(id || '').slice(0, 2).toLowerCase()] || '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#2a2d33"/><circle cx="12" cy="8" r="4.5" fill="none" stroke="#f3efe8" stroke-width="1.4"/></svg>';
-
   function renderGeneral() {
     const cb = snap.consoleBoot || {};
     const cfg = (bridge() && bridge().getConfig && bridge().getConfig()) || {};
@@ -136,7 +118,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
     const startMode = ui.startModeFromDesktop === 'console' ? 'console' : 'desktop'; // [FORK] abertura pela área de trabalho
     const langs = window.FORK_I18N ? window.FORK_I18N.langs() : [{ id: 'pt', name: 'Português (Brasil)' }];
     const lang = window.FORK_I18N ? window.FORK_I18N.current() : 'pt';
-    const curLang = langs.find(l => l.id === lang) || langs[0] || { id: 'pt', name: 'Português (Brasil)' };
+    const langDd = window.FORK_DESKTOP_SETTINGS_LANG ? window.FORK_DESKTOP_SETTINGS_LANG.html({ langs, lang, open: langMenuOpen, label: t('Idioma do Orbitals'), chev: ICONS.chev }) : '';
     return `
       <div class="fkds-sec">
         <div class="fkds-sec-head"><div><h2>${t('Idioma')}</h2><p class="fkds-sec-desc">${t('Vale para este aparelho, no Modo Desktop e no Modo Console.')}</p></div></div>
@@ -146,26 +128,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
               <div class="fkds-row-title">${t('Idioma do Orbitals')}</div>
               <div class="fkds-row-sub">${t('O Orbitals recarrega no idioma escolhido')}</div>
             </div>
-            <div class="fkds-row-acts">
-              <div class="fkds-lang-dd${langMenuOpen ? ' is-open' : ''}" data-cfg="idioma">
-                <button type="button" class="fkds-lang-btn" data-ds-lang-toggle="1" aria-haspopup="listbox" aria-expanded="${langMenuOpen}" aria-label="${t('Idioma do Orbitals')}">
-                  ${flagOf(curLang.id)}
-                  <span class="fkds-lang-name">${esc(curLang.name)}</span>
-                  <span class="fkds-lang-chev">${ICONS.chev}</span>
-                </button>
-                ${langMenuOpen ? `
-                  <div class="fkds-lang-menu" role="listbox" aria-label="${t('Idioma do Orbitals')}">
-                    ${langs.map(l => `
-                      <button type="button" role="option" aria-selected="${l.id === lang}" class="fkds-lang-opt${l.id === lang ? ' active' : ''}" lang="${l.id}" data-ds-lang="${l.id}">
-                        ${flagOf(l.id)}
-                        <span class="fkds-lang-name">${esc(l.name)}</span>
-                        ${l.id === lang ? '<svg class="fkds-lang-chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>' : ''}
-                      </button>
-                    `).join('')}
-                  </div>
-                ` : ''}
-              </div>
-            </div>
+            <div class="fkds-row-acts" data-cfg="idioma">${langDd}</div>
           </div>
         </div>
       </div>
@@ -457,7 +420,7 @@ window.FORK_DESKTOP_SETTINGS = (() => {
           <nav class="fkds-nav" aria-label="${t('Categorias de configurações')}">
             ${SECTIONS.map(s => (s.divider ? '<div class="fkds-nav-sep" role="separator"></div>' : '') + `
               <button type="button" class="fkds-nav-btn${activeSec === s.id ? ' active' : ''}" data-ds-sec="${s.id}">
-                ${s.icon}
+                ${ICONS[s.iconKey] || ''}
                 <span>${esc(s.label)}</span>
               </button>
             `).join('')}
@@ -579,28 +542,8 @@ window.FORK_DESKTOP_SETTINGS = (() => {
       });
     });
 
-    hostEl.querySelectorAll('[data-ds-lang-toggle]').forEach(b => b.addEventListener('click', e => {
-      e.stopPropagation();
-      langMenuOpen = !langMenuOpen;
-      render();
-    }));
-    hostEl.querySelectorAll('[data-ds-lang]').forEach(b => b.addEventListener('click', e => {
-      e.stopPropagation();
-      langMenuOpen = false;
-      if (window.FORK_I18N) window.FORK_I18N.set(b.dataset.dsLang);
-    }));
-    if (langMenuOpen) {
-      const onClose = e => {
-        if (e.type === 'keydown' && e.key !== 'Escape') return;
-        if (e.type === 'click' && e.target && e.target.closest && e.target.closest('.fkds-lang-dd')) return;
-        if (e.type === 'keydown') { e.preventDefault(); e.stopPropagation(); }
-        document.removeEventListener('click', onClose);
-        document.removeEventListener('keydown', onClose, true);
-        if (langMenuOpen) { langMenuOpen = false; render(); }
-      };
-      document.addEventListener('click', onClose);
-      document.addEventListener('keydown', onClose, true);
-    }
+    if (window.FORK_DESKTOP_SETTINGS_LANG) window.FORK_DESKTOP_SETTINGS_LANG.bind(hostEl, () => langMenuOpen, v => { langMenuOpen = v; }, render);
+    else hostEl.querySelectorAll('[data-ds-lang]').forEach(b => b.addEventListener('click', () => { if (window.FORK_I18N) window.FORK_I18N.set(b.dataset.dsLang); }));
 
     hostEl.querySelectorAll('[data-ds-startmode]').forEach(b => {
       b.addEventListener('click', () => {

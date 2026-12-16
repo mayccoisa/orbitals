@@ -1657,7 +1657,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   let unsubUpdater = null;
 
   // CSS do Desktop sob demanda: esconde o shell até carregar (até 400 ms)
-  const DESKTOP_CSS = ['fork/layouts/desktop-shell.css', 'fork/layouts/desktop-pages.css', 'fork/desktop/desktop-lojas.css', 'fork/desktop/desktop-lojas.js'];
+  const DESKTOP_CSS = ['fork/layouts/desktop-shell.css', 'fork/layouts/desktop-pages.css', 'fork/desktop/desktop-extras.css', 'fork/desktop/desktop-lojas.css', 'fork/desktop/desktop-lojas.js'];
   let desktopCss = null;
   function ensureDesktopCss() {
     if (desktopCss) return desktopCss;
