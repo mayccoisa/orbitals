@@ -85,11 +85,35 @@
     return (g && g._realShelf) || {};
   }
 
+  // Todas as lojas usam kind steam. Só a Steam nativa pode vir sem source.
+  function pcSource(g) {
+    if (g?.kind !== 'steam' || g.installed === false) return '';
+    if (['steam', 'local', 'recomp'].includes(g.source)) return g.source;
+    return !g.source && g.appid ? 'steam' : '';
+  }
+
+  function pcOptions(g, shelf, m) {
+    const neighbors = new Set();
+    if (m.pc === 'steam') {
+      for (const item of (g._realShelf || shelf)?.games || []) {
+        if (item === g || item?.id === g.id || pcSource(item) !== 'steam') continue;
+        const url = coverOf(item);
+        if (url && url !== m.cover) neighbors.add(url);
+        if (neighbors.size === 6) break;
+      }
+    }
+    const hero = g.art?.hero || g.info?.bg || g.info?.shots?.[0];
+    return { ...m, hero, neighbors: [...neighbors] };
+  }
+
   function buildModel(g, shelf) {
+    const pc = pcSource(g);
+    if (pc) return { pc, id: pc, known: true, skin: 'pc', drive: '', media: '',
+      platName: (g._realShelf || shelf)?.name || 'PC', title: g.title || '', cover: coverOf(g) };
     const sh = shelfOf(g, shelf);
     const systemId = String((sh && sh.id) || '').toLowerCase();
     const id = systemId === "ps1" ? "psx" : systemId;
-    const info = Object.hasOwn(PLATFORMS,id) ? PLATFORMS[id] : null;
+    const info = g?.kind !== 'steam' && Object.hasOwn(PLATFORMS,id) ? PLATFORMS[id] : null;
     const name = (sh && (sh.name || sh.title)) || (id ? id.toUpperCase() : '');
     return {
       id,
@@ -309,6 +333,10 @@
     if (!flagOn()) return false;
     const m = buildModel(game, shelf);
     if (!m.known) { stop(); return false; } // plataforma sem modelo fiel: a abertura de sempre continua valendo
+    if (m.pc && (!root.FORK_BOOT_PC || isReduced() || doc.body.matches('.perf-low, .perf-handheld'))) {
+      stop();
+      return false;
+    }
     if (!mount()) return false;
     stop();
     if (rootEl.parentNode !== (host || doc.body)) (host || doc.body).appendChild(rootEl);
@@ -320,8 +348,8 @@
     if (stage.dataset.skin !== m.skin) {
       const sky = stage.querySelector('.fkba-room canvas');
       sky.getContext('2d').clearRect(0,0,sky.width,sky.height);
-      if (sharedModel) root.FORK_BOOT_PORTABLE?.backdrop(sky,m.skin);
-      else drawSky(sky);
+      if (sharedModel && !m.pc) root.FORK_BOOT_PORTABLE?.backdrop(sky,m.skin);
+      else if (!m.pc) drawSky(sky);
     }
     stage.dataset.skin = m.skin;
     stage.dataset.drive = m.drive;
@@ -351,7 +379,7 @@
     try {
       if (!reduced && dom.canvas && root.FORK_BOOT_3D && root.FORK_BOOT_3D.available()) {
         stage.classList.add('is-3d');
-        scene3d = root.FORK_BOOT_3D.create(dom.canvas, { cover: m.cover, skin: m.skin });
+        scene3d = root.FORK_BOOT_3D.create(dom.canvas, m.pc ? pcOptions(game, shelf, m) : { cover: m.cover, skin: m.skin });
       } else {
         stage.classList.remove('is-3d');
       }
@@ -359,6 +387,16 @@
       scene3d = null;
       stage.classList.remove('is-3d');
       console.warn('[fork:boot-anim] cena 3D indisponível:', e && e.message);
+    }
+
+    if (m.pc) {
+      if (!scene3d) { stop(); return false; }
+      stage.classList.add('is-on');
+      setStep(1, 5250);
+      if (m.pc === 'local') at(760, () => sound('playPowerClick'));
+      else at(m.pc === 'steam' ? 1180 : 680, () => sound('playMediaRise'));
+      at(3650, () => sound('playLaunchReady'));
+      return true;
     }
 
     const MS = sharedModel ? root.FORK_BOOT_PORTABLE?.timing[m.skin] : scene3d ? DRIVE_MS : STEP_MS;
@@ -396,6 +434,11 @@
     stop,
     enabled: flagOn,
     isActive: () => active,
+    pcSource,
+    playDesktop(game, shelf, host) {
+      if (root.FORK_HUB?.getTheme() === 'console' || !pcSource(game)) return false;
+      return play(game, shelf, null, false, null, host);
+    },
     _model: buildModel,
     // passo manual, com a linha do tempo parada: usado pelos roteiros de verificação (scripts/regressao)
     _step: n => { clearTimers(); if (n >= 2) measure(); setStep(n); }

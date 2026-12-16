@@ -38,6 +38,17 @@
 /* Reduce motion: a cena continua legível, sem viagem, sem giro e sem brilho pulsando */
 .fkba.is-reduced { --fkba-dur: 60ms; --fkba-dur2: 60ms; --fkba-dur3: 60ms; }
 
+/* O monitor ocupa o palco inteiro. A camada de texto continua sendo a do modo ativo. */
+.fkba[data-skin="pc"].is-3d .fkba-canvas { height: 100%; top: 0; }
+.fkba[data-skin="pc"] :is(.fkba-spot, .fkba-floor) { display: none; }
+#launch > .fkba-root { position: absolute; z-index: 0; }
+#launch > .fkba-root .fkba-meta,
+#launch:has(> .fkba-root.is-live) :is(.l-card, .l-bg, .l-word) { display: none; }
+#launch:has(> .fkba-root.is-live) > .l-inner {
+  z-index: 1; align-self: end; width: 100%; max-width: none; padding: 6vh 4vw 3vh;
+  background: linear-gradient(transparent, #04060cee 65%);
+}
+
 /* ---------- o quarto ---------- */
 .fkba-room {
   position: absolute; inset: 0;

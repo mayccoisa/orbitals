@@ -2213,13 +2213,17 @@ function showLaunch(label,title,cmd){
   $("lBg").removeAttribute("src");try{tinyBlur(g&&((g.art&&(g.art.hero||g.art.front))||front),d=>{if(d)$("lBg").src=d})}catch{}
   if(s&&s.kind==="console")renderWordmark($("lWord"),s.id,s.name,"l-word ");else{$("lWord").className="l-word";$("lWord").textContent=s&&s.kind==="steam"?(s.id==="pc"?"PC":s.name):s&&s.name||""}
   const bar=el.querySelector(".l-bar i");bar.style.animation="none";void bar.offsetWidth;bar.style.animation="";
+  // [FORK] No Console o palco já pertence a console-launch.js.
+  window.FORK_BOOT_ANIM?.playDesktop(g,s,el);
   if(performance.now()-lastGoAt>6000){lastGoAt=performance.now();sfx.go()}
 }
 let lastGoAt=-1e9,soundOffT=0;
 // fade the cues out smoothly (no click, no half-note cut) and then let the audio device go while the game runs
 function soundOff(){clearTimeout(soundOffT);if(mode!=="launch"||!window.Sound)return;if(Sound.fadeOut)Sound.fadeOut(900);else if(Sound.suspend)Sound.suspend()}
 // parts: plain strings (inserted as text, never HTML: they carry error messages from the emulator / OS), {b:"…"} for a bold key, {br:1}
-function note(parts,err){const n=$("lNote");n.textContent="";(Array.isArray(parts)?parts:[parts]).forEach(p=>{if(p&&p.b!=null){const b=document.createElement("b");b.textContent=p.b;n.append(b)}else if(p&&p.br)n.append(document.createElement("br"));else n.append(String(p))});n.classList.toggle("l-err",!!err);n.classList.add("on");if(err)$("launch").classList.add("err")}
+function note(parts,err){
+  if(err)window.FORK_BOOT_ANIM?.stop(); // [FORK] exibir falha do launcher
+  const n=$("lNote");n.textContent="";(Array.isArray(parts)?parts:[parts]).forEach(p=>{if(p&&p.b!=null){const b=document.createElement("b");b.textContent=p.b;n.append(b)}else if(p&&p.br)n.append(document.createElement("br"));else n.append(String(p))});n.classList.toggle("l-err",!!err);n.classList.add("on");if(err)$("launch").classList.add("err")}
 // the game's window is up: the loading screen fades to black just before Orbitals Game steps aside
 api.onRunReady&&api.onRunReady(()=>{if(mode==="launch"){$("launch").classList.add("ready");hideInsert()}});
 function insProgress(sec){const el0=$("insert");if(el0.classList.contains("slide")||!el0.classList.contains("on"))return; /* the slide's line runs on its own fixed time */const el=$("insert");let b=el.querySelector(".ins-bar");if(!b){b=document.createElement("div");b.className="l-bar ins-bar";b.innerHTML="<i></i>";el.querySelector(".ins-text").appendChild(b)}const i=b.querySelector("i");i.style.animation="none";void i.offsetWidth;i.style.animation=`load ${Math.max(2,+sec||6)}s cubic-bezier(.3,0,.2,1) forwards`;b.classList.add("on")}
@@ -2264,7 +2268,9 @@ api.onWatchGaveUp&&api.onWatchGaveUp(()=>{if(mode!=="launch"||runningKind!=="wat
   note(["Running through "+watchVia+". Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to return to the shelf."])});
 // a step before the game starts (a 3DS .cia being installed into Azahar) shows on the boot slide and the launch screen
 if(api.onLaunchStatus)api.onLaunchStatus(t=>{if(mode!=="launch")return;const b=$("bsEmu"),l=$("lEmu");if(b)b.textContent=t;if(l)l.textContent=t});
-function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;ambient(true);loadHistory();musLaunchBack();if(!musLaunch&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}
+function endLaunch(){
+  window.FORK_BOOT_ANIM?.stop(); // [FORK] cancelar também encerra o palco
+  pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;ambient(true);loadHistory();musLaunchBack();if(!musLaunch&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}
 // a game (or Stremio) started from the museum comes back to the museum when it closes, on the shelf you were on
 let musLaunch=null;
 function musLaunchFrom(){const c=window.Museum&&Museum.current&&Museum.current();musLaunch={row:c&&c.row&&c.row.id||(cur()&&cur().id)||null,at:performance.now()}}

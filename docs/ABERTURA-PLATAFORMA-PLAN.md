@@ -120,3 +120,9 @@ Comparação com as fotos frontais acima e o quadro inicial de Solstício. Medid
 * [PS4 original visto por trás](https://commons.wikimedia.org/wiki/File:Sony-PlayStation-4-PS4-Console-BL.jpg). Painel brilhante com cerca de 38% da largura, junta escura entre os dois andares e conectores recuados. A tampa brilhante da primeira série diferencia este modelo da revisão fosca.
 * [Master System visto por trás](https://commons.wikimedia.org/wiki/File:Sega-Master-System-Console-BL.jpg). Laterais triangulares, mudança de inclinação junto ao leitor e recorte frontal de cartão com cerca de 15% da largura. Usar a frente do Power Base de exportação com RESET e PAUSE.
 * [Xbox em perspectiva](https://commons.wikimedia.org/wiki/File:Xbox-Classic-Console-wBoth.jpg). Aletas verticais contínuas, recuo no centro frontal e medalhão encaixado com cerca de 20% da largura. Manter a bandeja à esquerda e o botão maior acima do menor.
+
+## Aberturas de PC
+
+A PR de PC usa o palco e o ciclo de vida da abertura por plataforma. A origem do jogo escolhe a cena mesmo em Favoritos. Steam usa a fileira de capas, recompilações fazem a passagem da TV para o monitor e jogos locais acionam o teclado. A arte vem do mesmo cadastro da biblioteca. A cena não faz consultas externas nem atrasa o lançamento. O retorno, a falha e a janela pronta encerram a animação. Sem WebGL ou com movimento reduzido permanece o carregamento nativo.
+
+A verificação usa dados isolados, imagens locais e eventos de lançamento simulados, sem publicar arquivos da biblioteca.

@@ -349,7 +349,7 @@
       dom.bar.setAttribute('aria-valuenow', String(stepInfo.pct));
       dom.barFill.style.transform = `scaleX(${Math.max(0.02, stepInfo.pct / 100)})`;
 
-      const labels = state.disc ? [t('Preparação'), t('Emulador'), t('Jogo')] : null;
+      const labels = state.disc ? [t('Preparação'), state.pcLabel || t('Emulador'), t('Jogo')] : null;
       const icons = root.FORK_CONSOLE?.ICONS;
       const symbols = labels && icons ? [icons.library,icons.external,icons.game] : null;
       dom.steps.forEach((stepEl, i) => {
@@ -537,7 +537,9 @@
     };
     setThemeActive(true);
     state.disc = !!root.FORK_BOOT_ANIM?.play(game, shelf, null, false, null, stageEl);
-    const emulator = (game?._realShelf || shelf)?.emulatorName;
+    const source = root.FORK_BOOT_ANIM?.pcSource?.(game);
+    state.pcLabel = source === 'steam' ? 'Steam' : source === 'recomp' ? t('Versão para PC') : source === 'local' ? t('Aplicativo') : '';
+    const launcher = state.pcLabel || (game?._realShelf || shelf)?.emulatorName;
     if (state.disc) state.status = t('Preparando o jogo...');
     patchStage();
     triggerEntrance(false);
@@ -548,7 +550,7 @@
       state.phase = 'platform';
       state.pct = 62;
       state.status = state.disc
-        ? (emulator ? t('Abrindo {nome}...', { nome: emulator }) : t('Abrindo o emulador...'))
+        ? (launcher ? t('Abrindo {nome}...', { nome: launcher }) : t('Abrindo o emulador...'))
         : `Acionando ${m.platName}...`;
       patchStage();
     }, 420));
