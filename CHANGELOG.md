@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.12] - 2026-12-16
+
+## Orbitals Game v1.38.0-nightling.12
+
+### Novidades desta versão
+- chore(nightling): enquadra orcamento estatico, i18n en e testes apos merge
+- Merge branch 'feat/abertura-por-plataforma' into nightling
+- fix(console): RB no 1o aperto, abertura 3D sem pular passos, UI de simbolos, Xenia/RPCS3, BIOS e novos sons
+- feat(orbitals): adiciona Mega Drive, SNES, N64 e Xbox 360 na abertura 3D
+
 ## [1.38.0-nightling.11] - 2026-12-15
 
 ## Orbitals Game v1.38.0-nightling.11
