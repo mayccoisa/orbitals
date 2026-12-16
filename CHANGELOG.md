@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.13] - 2026-12-16
+
+## Orbitals Game v1.38.0-nightling.13
+
+### Novidades desta versão
+- chore(nightling): enquadra orcamento estatico em modulos satelites e i18n
+- fix(desktop): isola Escape no dropdown de idioma em Configuracoes
+- Merge branch 'pr-14' into feat/biblioteca-desktop-filtros
+- feat(desktop): polimento Configuracoes, Noticias, Perfil, RECOMP nuvem, guias do jogo, Dados salvos e Tema Oculto
+- feat(desktop): barra unica, gaveta Filtrar e ordenar, visualizacoes e FORK_VGRID na Biblioteca
+- feat(orbitals): adota Eclipse e sua trilha como abertura padrão do aplicativo
+
 ## [1.38.0-nightling.12] - 2026-12-16
 
 ## Orbitals Game v1.38.0-nightling.12
