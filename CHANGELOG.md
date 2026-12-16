@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.15] - 2026-12-16
+
+Nova compilação de teste com o mesmo código da Nightling 14. Inclui o Guia compacto, os testes de controle e o Museu com iluminação e prateleiras adaptáveis.
+
+### Cuidados nesta Nightling
+
+- O backup automático do Memory Card pode ignorar alterações em pastas com mais de 251 arquivos ou em subpastas além do terceiro nível. Mantenha uma cópia independente dos saves antes de testar.
+- A validação de telas ainda tem dez casos pendentes, incluindo Biblioteca, idioma, controles de navegação e saves.
+- Os testes de desempenho identificaram lentidão na navegação e na abertura de telas. A versão estável continua disponível no canal padrão.
+
 ## [1.38.0-nightling.14] - 2026-12-16
 
 ## Orbitals Game v1.38.0-nightling.14
