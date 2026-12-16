@@ -533,11 +533,12 @@
           const cov = g ? realArtOf(g) : '';
           const logo = platLogoOf(sh || s.systemId, g);
           const stamp = fmtSessionStamp(s.startedAt, s.endedAt);
+          const platLabel = (sh && (sh.name || sh.title)) || String(s.systemId || '').toUpperCase();
           return `<button type="button" class="fkp-sess-row" data-psess="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-${i}" data-fx-hints="ok:${t('Ver resumo da sessão')};back:${t('Barra')}">
             <span class="fkp-sess-thumb">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkp-sess-ico">${ico('game')}</span>`}</span>
             <span class="fkp-sess-info">
               <span class="fkp-sess-title">${esc(g ? g.title : s.title)}</span>
-              <span class="fkp-sess-meta">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc((sh && (sh.name || sh.title)) || String(s.systemId || '').toUpperCase())}${stamp ? ` · ${esc(stamp)}` : ''}${s.deviceName ? ` · ${esc(s.deviceName)}` : ''}${(s.origin === 'cloud' || s.syncedAt) ? ' · Sincronizada' : ''}</span>
+              <span class="fkp-sess-meta">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="${esc(platLabel)}" title="${esc(platLabel)}">` : esc(platLabel)}${stamp ? ` · ${esc(stamp)}` : ''}${s.deviceName ? ` · ${esc(s.deviceName)}` : ''}${(s.origin === 'cloud' || s.syncedAt) ? ' · Sincronizada' : ''}</span>
             </span>
             <span class="fkp-sess-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span>
           </button>`;
@@ -596,7 +597,7 @@
           </div>
           <div class="fkp-kpi">
             <span class="fkp-kpi-head">${ico('spines')}<span>${esc(t('Plataforma favorita'))}</span></span>
-            <span class="fkp-kpi-val fkp-kpi-text">${favPlatLogo ? `<img class="fkc-plat-inline" src="${esc(favPlatLogo)}" alt="">` : ''}<span>${esc(favPlatName)}</span></span>
+            <span class="fkp-kpi-val fkp-kpi-text">${favPlatLogo ? `<img class="fkc-plat-inline" src="${esc(favPlatLogo)}" alt="${esc(favPlatName)}" title="${esc(favPlatName)}">` : `<span>${esc(favPlatName)}</span>`}</span>
             <span class="fkp-kpi-sub">${favPlat ? esc(fmtDuration(favPlat.totalSec || 0)) : esc(t('Baseado em horas jogadas'))}</span>
           </div>
           <div class="fkp-kpi">
