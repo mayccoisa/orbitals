@@ -522,3 +522,306 @@ body:not(.fkc-console-theme) .rc-shell .fk-cap-toolbar input::placeholder { colo
 body:not(.fkc-console-theme) .rc-shell .fk-cap-toolbar :is(select, input):focus { border-color: var(--rcd-ink); outline: none; }
 body:not(.fkc-console-theme) .rc-shell .fk-act-main .fk-top5-card { flex-direction: row; justify-content: space-between; height: auto; min-height: 0; }
 body:not(.fkc-console-theme) .rc-shell .fk-act-main .fk-top5-title { text-align: left; }
+
+/* ---------- Dados salvos (Save Vault Desktop) ---------- */
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-page .rcd-head { margin-bottom: 2px; }
+body:not(.fkc-console-theme) .rc-shell .rcd-btn.pri {
+  background: var(--rcd-ink);
+  color: var(--rcd-on-ink);
+  font-weight: 600;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-btn.pri:hover { background: #ffffff; }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  width: clamp(200px, 22vw, 300px);
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--rcd-card);
+  border: 1px solid var(--rcd-line);
+  color: var(--rcd-ink2);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-search:focus-within {
+  border-color: rgba(243, 239, 232, 0.34);
+  background: var(--rcd-card2);
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-search svg { width: 15px; height: 15px; flex: none; }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-search input {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--rcd-ink);
+  font-family: inherit;
+  font-size: var(--rcd-fs-cap);
+  width: 100%;
+  min-width: 0;
+  outline: none !important;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-search input::placeholder { color: var(--rcd-ink3); }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-notice {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--rcd-card2);
+  border: 1px solid var(--rcd-line);
+  color: var(--rcd-ink);
+  font-size: var(--rcd-fs-cap);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-card {
+  border-radius: 14px;
+  background: var(--rcd-card);
+  border: 1px solid var(--rcd-line);
+  overflow: hidden;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-art {
+  width: 42px;
+  height: 54px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--rcd-card2);
+  border: 1px solid var(--rcd-line);
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--rcd-ink2);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-art.is-ico svg { width: 20px; height: 20px; }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-name {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--rcd-ink);
+  line-height: 1.25;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--rcd-card2);
+  color: var(--rcd-ink2);
+  font-size: 11px;
+  font-weight: 500;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-cnt {
+  font-size: 12px;
+  color: var(--rcd-ink3);
+  font-variant-numeric: tabular-nums;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-path {
+  font-size: 12px;
+  color: var(--rcd-ink3);
+  font-family: ui-monospace, Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-btn {
+  appearance: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--rcd-line);
+  background: var(--rcd-card2);
+  color: var(--rcd-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-btn svg { width: 14px; height: 14px; flex: none; }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-btn:hover { background: var(--rcd-hov); border-color: rgba(243, 239, 232, 0.2); }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-btn.pri {
+  background: rgba(243, 239, 232, 0.12);
+  border-color: rgba(243, 239, 232, 0.2);
+  color: var(--rcd-ink);
+  font-weight: 600;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-btn.pri:hover {
+  background: var(--rcd-ink);
+  border-color: var(--rcd-ink);
+  color: var(--rcd-on-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-toggle {
+  appearance: none;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--rcd-line);
+  background: transparent;
+  color: var(--rcd-ink2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-toggle:hover { background: var(--rcd-hov); color: var(--rcd-ink); }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rcd-ink3);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-toggle.is-on {
+  background: rgba(61, 219, 182, 0.12);
+  border-color: rgba(61, 219, 182, 0.34);
+  color: #7ee8cf;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-toggle.is-on .rcd-sv-dot { background: #3ddbb6; }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-ico-btn {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--rcd-line);
+  background: transparent;
+  color: var(--rcd-ink2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.14s, color 0.14s, border-color 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-ico-btn svg { width: 15px; height: 15px; }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-ico-btn:hover { background: var(--rcd-hov); color: var(--rcd-ink); }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-ico-btn.danger:hover {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.36);
+  color: #fca5a5;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-snaps {
+  border-top: 1px solid var(--rcd-line);
+  background: rgba(13, 14, 17, 0.34);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-snap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 18px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-snap + .rcd-sv-snap {
+  border-top: 1px solid rgba(243, 239, 232, 0.05);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-snap-main {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-snap-dt {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rcd-ink);
+  font-variant-numeric: tabular-nums;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-snap-meta {
+  font-size: 12px;
+  color: var(--rcd-ink3);
+  font-variant-numeric: tabular-nums;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-snap-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-more {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid rgba(243, 239, 232, 0.06);
+  background: transparent;
+  color: var(--rcd-ink2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 9px 18px;
+  text-align: left;
+  cursor: pointer;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-more:hover { background: var(--rcd-hov); color: var(--rcd-ink); }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-empty-row {
+  border-top: 1px solid var(--rcd-line);
+  padding: 11px 18px;
+  font-size: 12.5px;
+  color: var(--rcd-ink3);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-empty {
+  padding: 56px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--rcd-line);
+  background: var(--rcd-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  color: var(--rcd-ink2);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-empty svg { width: 32px; height: 32px; opacity: 0.7; }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-empty h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--rcd-ink); }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-empty p { margin: 0; font-size: 13px; max-width: 48ch; color: var(--rcd-ink2); }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-ext-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 8px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-ext-head h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--rcd-ink); }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-ext-head span { font-size: 12.5px; color: var(--rcd-ink3); font-variant-numeric: tabular-nums; }
+body:not(.fkc-console-theme) .rc-shell .rcd-sv-ro { font-size: 11.5px; color: var(--rcd-ink3); }

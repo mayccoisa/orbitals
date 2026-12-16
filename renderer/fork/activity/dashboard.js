@@ -280,14 +280,19 @@ window.FORK_ACTIVITY = (() => {
                 ${r.recentSessions.slice(0, 25).map((s, idx) => {
                   const ref = findGame(s.id, s.title);
                   const cov = coverFor(ref, ctx);
-                  const isShortLocal = (Number(s.durationSec) || 0) < 300 && !s.includeInCloud && !s.syncedAt && s.origin !== 'cloud';
-                  const isShortPending = (Number(s.durationSec) || 0) < 300 && s.includeInCloud && !s.syncedAt && s.origin !== 'cloud';
+                  const isRecompSess = String(s.system || s.systemId || '').toLowerCase() === 'recomp' || /^recomp[:_-]/i.test(String(s.id || ''));
+                  const needsManualCloud = (Number(s.durationSec) || 0) < 300 || isRecompSess;
+                  const isShortLocal = needsManualCloud && !s.includeInCloud && !s.syncedAt && s.origin !== 'cloud';
+                  const isShortPending = needsManualCloud && s.includeInCloud && !s.syncedAt && s.origin !== 'cloud';
+                  const manualCloudTitle = isRecompSess
+                    ? t('Atividade de RECOMP (envio manual para evitar falso tempo ao atualizar). Clique para enviar para a nuvem.')
+                    : t('Sessão menor que 5 min (apenas local por padrão). Clique para enviar para a nuvem.');
                   return `
                 <div class="fk-sess-tr" role="button" tabindex="0" data-open-sess="${idx}" title="${t('Ver resumo da sessão')}">
                   <div class="fk-sess-game">
                         ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy">` : `<span class="fk-sess-dot"></span>`}
                     <span class="fk-sess-title">${esc(s.title)}</span>
-                    ${isShortLocal ? `<button type="button" class="fk-sess-cloud-btn" data-cloud-sess="${idx}" title="${t('Sessão menor que 5 min (apenas local por padrão). Clique para enviar para a nuvem.')}">${t('Enviar à nuvem')}</button>` : ''}
+                    ${isShortLocal ? `<button type="button" class="fk-sess-cloud-btn" data-cloud-sess="${idx}" title="${manualCloudTitle}">${t('Enviar à nuvem')}</button>` : ''}
                     ${isShortPending ? `<span class="fk-sess-cloud-pill">${t('Na fila da nuvem')}</span>` : ''}
                   </div>
                   <div class="fk-sess-muted">${esc(fmtTimeRange(s.startedAt, s.endedAt))}</div>

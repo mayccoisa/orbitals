@@ -375,6 +375,14 @@ function mergeCloudSessions(incoming = []) {
   return { added, skipped, total: s.sessions.length };
 }
 
+function isRecompSession(session) {
+  if (!session) return false;
+  const sys = String(session.system || session.platform || '').trim().toLowerCase();
+  if (sys === 'recomp') return true;
+  const gid = String(session.id || '').trim().toLowerCase();
+  return gid.startsWith('recomp:') || gid.startsWith('recomp-') || gid.startsWith('recomp_');
+}
+
 function markSessionsSynced(upToMs = Date.now(), minDurationSec = 300) {
   const s = load();
   const limit = Number(upToMs) || Date.now();
@@ -382,7 +390,7 @@ function markSessionsSynced(upToMs = Date.now(), minDurationSec = 300) {
   let marked = 0;
   for (const x of s.sessions) {
     if (!x || x.origin === 'cloud' || x.syncedAt) continue;
-    if ((x.durationSec || 0) < minSec && !x.includeInCloud) continue;
+    if (((x.durationSec || 0) < minSec || isRecompSession(x)) && !x.includeInCloud) continue;
     if (x.startedAt <= limit) {
       x.syncedAt = limit;
       marked++;
@@ -396,6 +404,9 @@ function cloudSyncStatus(session, { hubLinked = false, minDurationSec = 300 } = 
   if (!session) return { status: 'local', label: 'Apenas local' };
   if (session.origin === 'cloud' || (Number(session.syncedAt) || 0) > 0) {
     return { status: 'synced', label: 'Sincronizada na conta' };
+  }
+  if (isRecompSession(session) && !session.includeInCloud) {
+    return { status: 'short', manualOnly: true, label: t('Apenas local (RECOMP manual)') };
   }
   if ((Number(session.durationSec) || 0) < minDurationSec && !session.includeInCloud) {
     return { status: 'short', label: t('Apenas local (< 5 min)') };
@@ -971,6 +982,7 @@ module.exports = {
   mergeCloudSessions,
   markSessionsSynced,
   cloudSyncStatus,
+  isRecompSession,
   setSessionCloudInclude,
   updateSessionSummary,
   findSession,

@@ -126,11 +126,15 @@
   border-bottom: 1px solid var(--fkd-line);
 }
 .fkd-tab {
-  min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px 8px 0 0;
+  min-height: 40px; padding: 0 15px; border: 0; border-radius: 8px 8px 0 0;
   background: transparent; color: var(--fkd-ink-2);
   font: inherit; font-weight: 500; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px;
   transition: background-color .15s, color .15s;
 }
+.fkd-tab .fkd-ico { width: 16px; height: 16px; flex: none; opacity: 0.78; transition: opacity .15s; }
+.fkd-tab:hover:not(:disabled) .fkd-ico,
+.fkd-tab.active .fkd-ico { opacity: 1; }
 .fkd-tab:hover:not(:disabled):not(.active) { background: var(--fkd-surface-2); color: var(--fkd-ink); }
 .fkd-tab.active { background: var(--fkd-surface-2); color: var(--fkd-ink); }
 .fkd-tab:disabled { color: var(--fkd-ink-3); cursor: default; }

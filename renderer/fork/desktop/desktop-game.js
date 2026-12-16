@@ -28,6 +28,7 @@
     last: I('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4l2.5 1.5"/>'),
     ach: I('<path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/>'),
     disk: I('<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'),
+    overview: I('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'),
     check: I('<polyline points="20 6 9 17 4 12"/>', ' stroke-width="2.6"'),
     dash: I('<line x1="7" y1="12" x2="17" y2="12"/>', ' stroke-width="2.6"'),
     sessions: I('<polygon points="7 5 18 12 7 19 7 5"/>'),
@@ -44,6 +45,7 @@
     manual: I('<path d="M12 6c-2.2-1.5-5.2-2-8.5-1.4v14c3.3-.6 6.3-.1 8.5 1.4 2.2-1.5 5.2-2 8.5-1.4v-14C17.2 4 14.2 4.5 12 6z"/><path d="M12 6v14"/>')
   };
   const STRIP_ICON = { time: 'time', last: 'last', ach: 'ach', disk: 'disk' };
+  const TAB_ICONS = { overview: ICONS.overview, achievements: ICONS.ach, captures: ICONS.camera, saves: ICONS.save, mods: ICONS.mods, manual: ICONS.manual };
   const SOURCE_LABEL = { steam: 'Steam', epic: 'Epic Games', gog: 'GOG', ubisoft: 'Ubisoft Connect', ea: 'EA App', xbox: 'Xbox', battlenet: 'Battle.net', get local() { return t('Jogo local'); } };
 
   let st = null;
@@ -325,7 +327,7 @@
           </div>
         </section>
         <nav class="fkd-tabs" role="tablist" aria-label="${t('Seções do jogo')}">
-          ${rules.TABS.filter(x => !(ni && (x.id === 'mods' || x.id === 'saves'))).map(x => `<button type="button" role="tab" class="fkd-tab ${st.tab === x.id ? 'active' : ''}" data-dtab="${x.id}" aria-selected="${st.tab === x.id}"${x.ready ? '' : ` disabled aria-disabled="true" title="${t('Em breve')}"`}>${esc(x.label)}</button>`).join('')}
+          ${rules.TABS.filter(x => !(ni && (x.id === 'mods' || x.id === 'saves'))).map(x => `<button type="button" role="tab" class="fkd-tab ${st.tab === x.id ? 'active' : ''}" data-dtab="${x.id}" aria-selected="${st.tab === x.id}"${x.ready ? '' : ` disabled aria-disabled="true" title="${t('Em breve')}"`}>${TAB_ICONS[x.id] || ''}<span>${esc(x.label)}</span></button>`).join('')}
         </nav>
         <div class="fkd-panel" role="tabpanel" data-panel="${st.tab}">${panelHtml()}</div>
       </div>`;
@@ -610,7 +612,7 @@
     if (api.saveVaultList) {
       api.saveVaultList({ force: false }).then(res => {
         if (!live()) return;
-        setVaultEntry(R().findVaultEntry(res, game));
+        setVaultEntry(R().findVaultEntry(res, game, shelf));
         scheduleDraw();
       }).catch(e => { console.warn('[fork:desktop-game] cofre:', e && e.message); if (live()) { st.vaultEntry = null; st.vault = null; scheduleDraw(); } });
     } else st.vault = null;

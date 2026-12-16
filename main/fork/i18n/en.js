@@ -99,6 +99,7 @@ module.exports = {
   'Erro de comunicação com o Discord.': 'Could not talk to Discord.',
   'Aguardando sincronização': 'Waiting to sync',
   'Apenas local (< 5 min)': 'Local only (< 5 min)',
+  'Apenas local (RECOMP manual)': 'Local only (RECOMP manual)',
   'Conta não vinculada': 'Account not linked',
   'Jogos Locais': 'Local Games',
   // main/fork/achievements.js: conquista escondida

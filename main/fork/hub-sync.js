@@ -706,11 +706,21 @@ function createHubSyncManager({
     const sessionsByNormName = new Map();
     const totalSecById = new Map();
 
+    const isRecompSess = s => {
+      if (!s) return false;
+      const sys = String(s.system || s.platform || '').trim().toLowerCase();
+      if (sys === 'recomp') return true;
+      const gid = String(s.id || '').trim().toLowerCase();
+      return gid.startsWith('recomp:') || gid.startsWith('recomp-') || gid.startsWith('recomp_');
+    };
+
     for (const s of rawSessions) {
       if (!s || !isLocalSession(s)) continue;
       const secs = Math.round(Number(s.durationSec || s.seconds || 0));
       if (secs <= 0) continue;
-      if (s.id) totalSecById.set(s.id, (totalSecById.get(s.id) || 0) + secs);
+      const recompBlocked = isRecompSess(s) && !s.includeInCloud;
+      if (s.id && !recompBlocked) totalSecById.set(s.id, (totalSecById.get(s.id) || 0) + secs);
+      if (recompBlocked) continue;
       if (secs < MIN_SESSION_SECONDS && !s.includeInCloud) continue;
 
       const inicio = toUtcIsoSeconds(s.startedAt || s.date);
@@ -777,11 +787,12 @@ function createHubSyncManager({
         const own = cfg.games && cfg.games[g.id] && cfg.games[g.id].status;
         const status = GAME_STATUS.normalize(own || statusMap[g.id] || g.status || '') || null;
 
+        const isRecompGame = sh.id === 'recomp' || String(g.kind || '').toLowerCase() === 'recomp' || /^recomp[:_-]/i.test(String(g.id || ''));
         const histEntry = history[g.id] || {};
-        const histSecs = Math.round(Number(histEntry.seconds || histEntry.playtimeSec || (histEntry.ms ? histEntry.ms / 1000 : 0) || 0));
-        const propSecs = Math.round(Number(g.playtimeSec || (g.playtimeMinutes ? g.playtimeMinutes * 60 : 0) || 0));
+        const histSecs = isRecompGame ? 0 : Math.round(Number(histEntry.seconds || histEntry.playtimeSec || (histEntry.ms ? histEntry.ms / 1000 : 0) || 0));
+        const propSecs = isRecompGame ? 0 : Math.round(Number(g.playtimeSec || (g.playtimeMinutes ? g.playtimeMinutes * 60 : 0) || 0));
         const sessSecs = totalSecById.get(g.id) || sessoes.reduce((acc, x) => acc + x.segundos, 0);
-        const segundosPlaynite = Math.max(histSecs, propSecs, sessSecs);
+        const segundosPlaynite = isRecompGame ? sessoes.reduce((acc, x) => acc + x.segundos, 0) : Math.max(histSecs, propSecs, sessSecs);
 
         games.push({
           pid: String(g.id),

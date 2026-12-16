@@ -58,8 +58,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   let activeHostTab = '';
   let activeHostRerender = null;
   let activeHostNavTab = null;
-  let newsCache = { loaded: false, loading: false, items: [], fetchedAt: 0 };
-  let vaultCache = { loaded: false, entries: [], external: [], vaultRoot: '', statusMsg: '' };
+  let newsCache = { loaded: false, loading: false, items: [], fetchedAt: 0, selKey: '', articles: new Map() };
+  let vaultCache = { loaded: false, entries: [], external: [], vaultRoot: '', statusMsg: '', search: '', filter: 'all', expanded: new Set() };
 
   let state = {
     tab: 'home', // 'home' | 'platforms' | 'library' | 'news' | 'saves'
@@ -141,11 +141,11 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     else if (root && ctx) renderMain();
   }
 
-  async function ensureVault() {
+  async function ensureVault(force = false) {
     const api = window.boxshelf && window.boxshelf.fork;
     if (!api || !api.saveVaultList) return;
     try {
-      const res = await api.saveVaultList();
+      const res = await api.saveVaultList({ force: !!force });
       if (res) {
         vaultCache.entries = res.entries || [];
         vaultCache.external = res.external || [];
@@ -232,6 +232,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${navBtn('achievements', t('Conquistas'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>')}
           ${navBtn('store', t('Loja'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
           ${navBtn('news', t('Notícias'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
+          ${navBtn('saves', t('Dados salvos'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4z"/><path d="M9 4v5h6V4"/><path d="M9 15h6"/></svg>')}
         </nav>
 
         <div class="rc-side-foot">
@@ -655,8 +656,55 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return `<span class="rc-card-plat-chip" role="img" title="${esc(name)}" aria-label="${esc(name)}"><span class="rc-card-plat-ico" style="--logo:url('${esc(absUrl(src))}')"></span></span>`;
   }
 
+  const newsKeyOf = n => (n ? String(n.id || n.url || n.title || '') : '');
+  const canReadNews = n => !!(n && n.id && n.kind !== 'game' && /^https:/i.test(String(n.url || '')) && window.boxshelf && window.boxshelf.fork && window.boxshelf.fork.newsArticle);
+
+  function renderNewsArticleBlocks(art) {
+    const blocks = (art && Array.isArray(art.blocks) ? art.blocks : []).map(b => {
+      if (b.t === 'img') return /^bsfile:/i.test(String(b.src || '')) ? `<figure class="rcd-nr-img"><img src="${esc(b.src)}" alt="${esc(b.alt || '')}" loading="lazy" decoding="async"></figure>` : '';
+      if (b.t === 'h') return `<h3 class="rcd-nr-h">${esc(b.text)}</h3>`;
+      if (b.t === 'li') return `<p class="rcd-nr-li">${esc(b.text)}</p>`;
+      if (b.t === 'quote') return `<blockquote class="rcd-nr-q">${esc(b.text)}</blockquote>`;
+      return `<p>${esc(b.text)}</p>`;
+    }).join('');
+    return `<p class="rcd-nr-src">${esc(t('Matéria completa de {site}, carregada só para esta leitura', { site: (art && art.site) || t('site') }))}</p>${blocks}`;
+  }
+
+  function renderNewsDetailHtml(sel) {
+    if (!sel) return '';
+    const key = newsKeyOf(sel);
+    const loadedArt = newsCache.articles.get(key) || null;
+    const bodyText = String(sel.body || sel.summary || '').trim();
+    const bodyHtml = loadedArt
+      ? renderNewsArticleBlocks(loadedArt)
+      : (bodyText
+        ? bodyText.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')
+        : `<p>${t('Leia a matéria completa no navegador pelo botão abaixo.')}</p>`);
+    const showReadBtn = !loadedArt && canReadNews(sel);
+    const chip = sel.gameTitle || sel.source || '';
+    return `
+      <article class="rcd-news-reader" data-nr-id="${esc(key)}">
+        ${sel.image ? `<div class="rcd-nr-hero"><img src="${esc(sel.image)}" alt="" decoding="async" onerror="this.parentElement.remove()"></div>` : ''}
+        <div class="rcd-nr-head">
+          <div class="rcd-nr-meta">
+            ${chip ? `<span class="rcd-nr-chip">${esc(chip)}</span>` : ''}
+            <span>${esc(sel.source && sel.source !== chip ? (sel.dateMs ? sel.source + ' · ' + fmtDt(sel.dateMs) : sel.source) : (sel.dateMs ? fmtDt(sel.dateMs) : ''))}</span>
+          </div>
+          <h2 class="rcd-nr-title">${esc(sel.title)}</h2>
+        </div>
+        <div class="rcd-nr-body">${bodyHtml}</div>
+        <div class="rcd-nr-actions">
+          ${showReadBtn ? `<button type="button" class="rcd-nr-btn pri" data-nread="${esc(key)}">${t('Ler matéria completa')}</button>` : ''}
+          ${sel.url ? `<button type="button" class="rcd-nr-btn${showReadBtn ? '' : ' pri'}" data-nopen="${esc(sel.url)}">${t('Abrir no navegador')}</button>` : ''}
+        </div>
+      </article>
+    `;
+  }
+
   function renderNewsTab() {
     const filtered = newsCache.items.filter(n => state.newsFilter === 'all' || n.kind === state.newsFilter);
+    const sel = filtered.find(n => newsKeyOf(n) === newsCache.selKey) || filtered[0] || null;
+    if (sel) newsCache.selKey = newsKeyOf(sel);
     return `
       <div class="rcd-head">
         <div>
@@ -673,23 +721,25 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       </div>
 
       ${filtered.length ? `
-        <div class="rc-news-grid rcd-news" style="--rcd-news-n:${filtered.length}">
-          ${filtered.map(n => {
-            const idx = newsCache.items.indexOf(n);
-            return `
-              <article class="rc-news-card" data-nidx="${idx}">
-                <div class="rc-news-thumb">
-                  ${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy">` : ''}
-                  <span class="rc-news-tag">${esc(n.gameTitle || n.source)}</span>
-                </div>
-                <div class="rc-news-body">
-                  <div class="rc-news-meta">${esc(n.source)} · ${esc(fmtDt(n.dateMs))}</div>
-                  <div class="rc-news-title">${esc(n.title)}</div>
-                  <div class="rc-news-desc">${esc(n.summary || '')}</div>
-                </div>
-              </article>
-            `;
-          }).join('')}
+        <div class="rcd-news-split">
+          <div class="rcd-news-list" role="listbox" aria-label="${t('Notícias')}">
+            ${filtered.map(n => {
+              const idx = newsCache.items.indexOf(n);
+              const active = sel && newsKeyOf(n) === newsKeyOf(sel);
+              return `
+                <button type="button" role="option" aria-selected="${active}" class="rcd-news-item${active ? ' is-active' : ''}" data-nidx="${idx}">
+                  <span class="rcd-ni-thumb">
+                    ${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy" decoding="async">` : ''}
+                  </span>
+                  <span class="rcd-ni-body">
+                    <span class="rcd-ni-title">${esc(n.title)}</span>
+                    <span class="rcd-ni-meta">${esc(n.source)}${n.dateMs ? ' · ' + esc(fmtDt(n.dateMs)) : ''}</span>
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          ${renderNewsDetailHtml(sel)}
         </div>
       ` : `<div class="fk-info-banner">${newsCache.loading ? t('Carregando notícias…') : t('Nenhuma notícia encontrada para esse filtro.')}</div>`}
     `;
@@ -697,77 +747,177 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function renderSavesTab(all) {
     const { entries, external, statusMsg } = vaultCache;
+    const byId = new Map();
+    const byNorm = new Map();
+    for (const x of all || []) {
+      if (!x || !x.g) continue;
+      if (!byId.has(x.g.id)) byId.set(x.g.id, x);
+      const nk = LAZY.norm(x.g.title);
+      if (nk && !byNorm.has(nk)) byNorm.set(nk, x);
+    }
+    const coverOfEntry = e => {
+      const hit = byId.get(e.id) || byNorm.get(LAZY.norm(e.title));
+      if (!hit || !hit.g) return '';
+      return LAZY.realArtOf(hit.g) || (ctx && ctx.getCoverUrl ? ctx.getCoverUrl(hit.g) : '') || '';
+    };
+
+    const totalSnaps = entries.reduce((acc, e) => acc + ((e.snapshots && e.snapshots.length) || 0), 0);
+    const totalBytes = entries.reduce((acc, e) => acc + (e.snapshots || []).reduce((s, sn) => s + (Number(sn.sizeBytes) || 0), 0), 0);
+    const autoCount = entries.filter(e => e.autoBackup).length;
+
+    const q = LAZY.norm((vaultCache.search || '').trim());
+    const flt = vaultCache.filter || 'all';
+    const filtered = entries.filter(e => {
+      if (flt === 'snaps' && !(e.snapshots && e.snapshots.length)) return false;
+      if (flt === 'auto' && !e.autoBackup) return false;
+      if (flt === 'emu' && !(e.storeKind === 'emulator' || String(e.id || '').startsWith('emu:'))) return false;
+      if (q && !LAZY.norm(`${e.title || ''} ${e.savePath || ''} ${e.systemId || ''}`).includes(q)) return false;
+      return true;
+    });
+
+    const ICO_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+    const ICO_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+    const ICO_DIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
+    const ICO_SAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v5h6V3M9 14h6"/></svg>';
+    const ICO_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+    const ICO_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+
     return `
-      <div class="rc-row-head" style="flex-wrap:wrap">
-        <div>
-          <h2 style="font-size:24px;margin:0">${t('Dados Salvos (Save Vault)')}</h2>
-          <div style="font-size:12.5px;color:#94a3b8;margin-top:2px">${t('Snapshots versionados em .zip com auto-backup antes de restaurar + leitura dos backups do RecompLauncher')}</div>
+      <div class="rcd-sv-page">
+        <div class="rcd-head">
+          <div>
+            <h1 class="rcd-title">${t('Dados salvos')}</h1>
+            <p class="rcd-sub">${t({ one: '1 jogo no cofre', other: '{n} jogos no cofre' }, { n: entries.length })} · ${t({ one: '1 cópia', other: '{n} cópias' }, { n: totalSnaps })}${totalBytes ? ' · ' + esc(fmtBytes(totalBytes)) : ''}${autoCount ? ' · ' + t('{n} com auto-backup', { n: autoCount }) : ''}</p>
+          </div>
+          <span class="rcd-sp"></span>
+          <button type="button" class="rcd-btn" id="rcSvScan" title="${t('Escanear pastas de saves e verificar novas cópias')}">${ICO_REFRESH}<span>${t('Escanear')}</span></button>
+          <button type="button" class="rcd-btn" id="rcSvOpenRoot">${ICO_DIR}<span>${t('Abrir cofre')}</span></button>
+          <button type="button" class="rcd-btn pri" id="rcSvAddGame">${ICO_PLUS}<span>${t('Vincular pasta')}</span></button>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="rc-cta-primary" style="padding:9px 15px;font-size:13px" id="rcSvAddGame">${t('+ Vincular pasta de save')}</button>
-          <button type="button" class="fk-btn" id="rcSvOpenRoot">${t('Abrir cofre no Explorer')}</button>
+
+        <div class="rcd-sv-bar">
+          <div class="rcd-seg" role="group" aria-label="${t('Filtrar dados salvos')}">
+            ${[
+              ['all', t('Todos')],
+              ['snaps', t('Com cópias')],
+              ['auto', t('Auto-backup')],
+              ['emu', t('Emuladores')]
+            ].map(([k, l]) => `<button type="button" class="fk-sort-pill${flt === k ? ' active' : ''}" data-sv-filt="${k}" aria-pressed="${flt === k}">${l}</button>`).join('')}
+          </div>
+          <label class="rcd-sv-search">
+            ${ICO_SEARCH}
+            <input type="search" id="rcSvSearch" value="${esc(vaultCache.search || '')}" placeholder="${t('Buscar jogo ou emulador…')}" aria-label="${t('Buscar jogo ou emulador…')}">
+          </label>
         </div>
-      </div>
 
-      ${statusMsg ? `<div class="fk-info-banner">${esc(statusMsg)}</div>` : ''}
+        ${statusMsg ? `<div class="rcd-sv-notice" role="status">${esc(statusMsg)}</div>` : ''}
 
-      <div class="rc-sv-list">
-        ${entries.map(e => `
-          <div class="rc-sv-card">
-            <div class="rc-sv-head">
-              <div>
-                <div style="font-size:16px;font-weight:600;color:#f8fafc">${esc(e.title)} ${e.autoDetected ? '<span class="rc-nav-badge" style="margin-left:6px">Auto-detectado</span>' : ''}</div>
-                <div class="rc-sv-path">${esc(e.savePath)}</div>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                <button type="button" class="rc-cta-primary" style="padding:7px 13px;font-size:12.5px" data-sv-backup="${esc(e.id)}">${t('Criar backup agora')}</button>
-                <button type="button" class="fk-btn small" data-sv-auto="${esc(e.id)}" data-sv-cur="${e.autoBackup ? '1' : '0'}">${e.autoBackup ? 'Auto-backup: ON' : 'Auto-backup: OFF'}</button>
-                <button type="button" class="fk-btn small" data-sv-open="${esc(e.savePath)}">${t('Abrir pasta')}</button>
-              </div>
-            </div>
-            ${e.snapshots && e.snapshots.length ? `
-              <div class="rc-sv-snaps">
-                ${e.snapshots.slice(0, 6).map(sn => `
-                  <div class="rc-sv-snap">
-                    <span><b>${esc(sn.file)}</b> · ${esc(fmtDt(sn.createdAt))} · ${esc(fmtBytes(sn.sizeBytes))}${sn.note ? ' · ' + esc(sn.note) : ''}</span>
-                    <div style="display:flex;gap:6px">
-                      <button type="button" class="fk-btn small primary" data-sv-restore="${esc(e.id)}" data-sv-zip="${esc(sn.path)}">${t('Restaurar')}</button>
-                      <button type="button" class="fk-btn small" data-sv-del="${esc(sn.path)}">${t('Excluir')}</button>
+        ${filtered.length ? `
+          <div class="rcd-sv-list">
+            ${filtered.map(e => {
+              const cov = coverOfEntry(e);
+              const isEmu = e.storeKind === 'emulator' || String(e.id || '').startsWith('emu:');
+              const snaps = Array.isArray(e.snapshots) ? e.snapshots : [];
+              const expanded = vaultCache.expanded.has(e.id);
+              const visibleSnaps = expanded ? snaps : snaps.slice(0, 3);
+              const extraCount = snaps.length - visibleSnaps.length;
+              return `
+                <section class="rcd-sv-card">
+                  <div class="rcd-sv-head">
+                    <div class="rcd-sv-art${cov ? '' : ' is-ico'}">
+                      ${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async">` : ICO_SAVE}
+                    </div>
+                    <div class="rcd-sv-info">
+                      <div class="rcd-sv-title-row">
+                        <h2 class="rcd-sv-name">${esc(e.title)}</h2>
+                        ${isEmu ? `<span class="rcd-sv-tag">${t('Emulador')}</span>` : ''}
+                        ${e.autoDetected ? `<span class="rcd-sv-tag">${t('Auto-detectado')}</span>` : ''}
+                        <span class="rcd-sv-cnt">${t({ one: '1 cópia', other: '{n} cópias' }, { n: snaps.length })}</span>
+                      </div>
+                      <div class="rcd-sv-path" title="${esc(e.savePath || '')}">${esc(e.savePath || t('Detectada automaticamente'))}</div>
+                    </div>
+                    <div class="rcd-sv-acts">
+                      <button type="button" class="rcd-sv-toggle${e.autoBackup ? ' is-on' : ''}" data-sv-auto="${esc(e.id)}" data-sv-cur="${e.autoBackup ? '1' : '0'}" aria-pressed="${!!e.autoBackup}" title="${t('Guardar cópia automaticamente ao fechar o jogo')}">
+                        <span class="rcd-sv-dot" aria-hidden="true"></span>
+                        <span>${t('Auto-backup')}</span>
+                      </button>
+                      <button type="button" class="rcd-sv-ico-btn" data-sv-open="${esc(e.savePath)}" title="${t('Abrir pasta')}" aria-label="${t('Abrir pasta')}">${ICO_DIR}</button>
+                      <button type="button" class="rcd-sv-btn pri" data-sv-backup="${esc(e.id)}">${ICO_SAVE}<span>${t('Fazer backup')}</span></button>
                     </div>
                   </div>
-                `).join('')}
-              </div>
-            ` : `<div style="font-size:12px;color:#64748b">${t('Nenhum snapshot criado ainda. Clique em "Criar backup agora" para proteger seus saves.')}</div>`}
-          </div>
-        `).join('')}
-      </div>
 
-      ${external.length ? `
-        <div class="rc-row-head" style="margin-top:8px">
-          <h2>Backups existentes do RecompLauncher (${external.length})</h2>
-        </div>
-        <div class="rc-sv-list">
-          ${external.map(e => `
-            <div class="rc-sv-card">
-              <div class="rc-sv-head">
-                <div>
-                  <div style="font-size:15px;font-weight:600;color:#f8fafc">${esc(e.title)} <span class="rc-nav-badge" style="margin-left:6px">RecompLauncher</span></div>
-                  <div class="rc-sv-path">${esc(e.backupDir)}</div>
-                </div>
-                <button type="button" class="fk-btn small" data-sv-open="${esc(e.backupDir)}">${t('Abrir backups')}</button>
-              </div>
-              <div class="rc-sv-snaps">
-                ${e.snapshots.slice(0, 4).map(sn => `
-                  <div class="rc-sv-snap">
-                    <span><b>${esc(sn.file)}</b> · ${esc(fmtDt(sn.createdAt))} · ${esc(fmtBytes(sn.sizeBytes))}</span>
-                    <span style="color:#64748b;font-size:11.5px">${t('Somente leitura')}</span>
+                  ${snaps.length ? `
+                    <div class="rcd-sv-snaps">
+                      ${visibleSnaps.map(sn => `
+                        <div class="rcd-sv-snap">
+                          <div class="rcd-sv-snap-main">
+                            <span class="rcd-sv-snap-dt">${esc(fmtDt(sn.createdAt))}</span>
+                            <span class="rcd-sv-snap-meta">${esc(sn.file)} · ${esc(fmtBytes(sn.sizeBytes))}${sn.note ? ' · ' + esc(sn.note) : ''}</span>
+                          </div>
+                          <div class="rcd-sv-snap-acts">
+                            <button type="button" class="rcd-sv-btn" data-sv-restore="${esc(e.id)}" data-sv-zip="${esc(sn.path)}">${t('Restaurar')}</button>
+                            <button type="button" class="rcd-sv-ico-btn danger" data-sv-del="${esc(sn.path)}" title="${t('Excluir')}" aria-label="${t('Excluir')}">${ICO_TRASH}</button>
+                          </div>
+                        </div>
+                      `).join('')}
+                      ${extraCount > 0 ? `<button type="button" class="rcd-sv-more" data-sv-more="${esc(e.id)}">${t('Mostrar mais {n}', { n: extraCount })}</button>` : ''}
+                    </div>
+                  ` : `
+                    <div class="rcd-sv-empty-row">${t('Nenhuma cópia salva ainda. Clique em "Fazer backup" para criar a primeira.')}</div>
+                  `}
+                </section>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="rcd-sv-empty">
+            ${ICO_SAVE}
+            <h3>${entries.length ? t('Nenhum save encontrado') : t('Seu Cofre de Saves está vazio')}</h3>
+            <p>${entries.length ? t('Tente limpar a busca ou trocar o filtro acima.') : t('Vincule a pasta de save de um jogo ou emulador para criar cópias seguras com 1 clique.')}</p>
+            ${!entries.length ? `<button type="button" class="rcd-btn pri" id="rcSvAddGameEmpty">${ICO_PLUS}<span>${t('Vincular pasta')}</span></button>` : ''}
+          </div>
+        `}
+
+        ${external.length ? `
+          <div class="rcd-sv-ext-head">
+            <h2>${t('Backups do RecompLauncher')}</h2>
+            <span>${external.length}</span>
+          </div>
+          <div class="rcd-sv-list">
+            ${external.map(e => `
+              <section class="rcd-sv-card">
+                <div class="rcd-sv-head">
+                  <div class="rcd-sv-art is-ico">${ICO_SAVE}</div>
+                  <div class="rcd-sv-info">
+                    <div class="rcd-sv-title-row">
+                      <h2 class="rcd-sv-name">${esc(e.title)}</h2>
+                      <span class="rcd-sv-tag">RecompLauncher</span>
+                      <span class="rcd-sv-tag">${t('Somente leitura')}</span>
+                    </div>
+                    <div class="rcd-sv-path" title="${esc(e.backupDir || '')}">${esc(e.backupDir || '')}</div>
                   </div>
-                `).join('')}
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
+                  <div class="rcd-sv-acts">
+                    <button type="button" class="rcd-sv-btn" data-sv-open="${esc(e.backupDir)}">${ICO_DIR}<span>${t('Abrir backups')}</span></button>
+                  </div>
+                </div>
+                ${(e.snapshots || []).length ? `
+                  <div class="rcd-sv-snaps">
+                    ${e.snapshots.slice(0, 4).map(sn => `
+                      <div class="rcd-sv-snap">
+                        <div class="rcd-sv-snap-main">
+                          <span class="rcd-sv-snap-dt">${esc(fmtDt(sn.createdAt))}</span>
+                          <span class="rcd-sv-snap-meta">${esc(sn.file)} · ${esc(fmtBytes(sn.sizeBytes))}</span>
+                        </div>
+                        <span class="rcd-sv-ro">${t('Somente leitura')}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </section>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
     `;
   }
 
@@ -837,9 +987,54 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     container.querySelectorAll('[data-nidx]').forEach(card => {
       card.addEventListener('click', () => {
         const item = newsCache.items[Number(card.dataset.nidx)];
-        if (item) openNewsReader(item);
+        if (!item) return;
+        const listEl = container.querySelector('.rcd-news-list');
+        const listScroll = listEl ? listEl.scrollTop : 0;
+        newsCache.selKey = newsKeyOf(item);
+        rerender();
+        const nextList = container.querySelector('.rcd-news-list');
+        if (nextList && listScroll) nextList.scrollTop = listScroll;
+        const nextReader = container.querySelector('.rcd-news-reader');
+        if (nextReader) nextReader.scrollTop = 0;
       });
     });
+
+    const readBtn = container.querySelector('[data-nread]');
+    if (readBtn) {
+      readBtn.addEventListener('click', async () => {
+        const key = readBtn.dataset.nread;
+        const item = newsCache.items.find(n => newsKeyOf(n) === key);
+        if (!item || !item.id || readBtn.disabled) return;
+        const f = window.boxshelf && window.boxshelf.fork;
+        if (!f || !f.newsArticle) return;
+        readBtn.disabled = true;
+        readBtn.textContent = t('Carregando matéria…');
+        let r;
+        try { r = await f.newsArticle(item.id); } catch (e) { r = { ok: false, error: t('Não foi possível carregar a matéria.') }; console.warn('[fork:hub] newsArticle:', e && e.message); }
+        if (newsCache.selKey !== key) return;
+        if (r && r.ok) {
+          newsCache.articles.set(key, r);
+          const listEl = container.querySelector('.rcd-news-list');
+          const listScroll = listEl ? listEl.scrollTop : 0;
+          rerender();
+          const nextList = container.querySelector('.rcd-news-list');
+          if (nextList && listScroll) nextList.scrollTop = listScroll;
+          return;
+        }
+        readBtn.disabled = false;
+        readBtn.textContent = t('Tentar de novo');
+      });
+    }
+
+    const openBtn = container.querySelector('[data-nopen]');
+    if (openBtn) {
+      openBtn.addEventListener('click', () => {
+        const url = openBtn.dataset.nopen;
+        if (!url) return;
+        if (window.boxshelf && window.boxshelf.fork && window.boxshelf.fork.openExternal) window.boxshelf.fork.openExternal(url);
+        else window.open(url, '_blank', 'noopener');
+      });
+    }
 
     container.querySelectorAll('[data-news-refresh]').forEach(b => {
       b.addEventListener('click', async () => {
@@ -856,8 +1051,38 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function bindSavesEvents(container, all, rerender) {
     const addSv = container.querySelector('#rcSvAddGame');
     if (addSv) addSv.addEventListener('click', () => openAddSaveModal(all, rerender));
+    const addSvEmpty = container.querySelector('#rcSvAddGameEmpty');
+    if (addSvEmpty) addSvEmpty.addEventListener('click', () => openAddSaveModal(all, rerender));
     const openSvRoot = container.querySelector('#rcSvOpenRoot');
     if (openSvRoot) openSvRoot.addEventListener('click', () => window.boxshelf.fork.saveVaultOpenPath(vaultCache.vaultRoot).catch(e => console.warn('[fork:hub] open vault folder failed:', e)));
+    const scanSv = container.querySelector('#rcSvScan');
+    if (scanSv) {
+      scanSv.addEventListener('click', async () => {
+        scanSv.disabled = true;
+        vaultCache.statusMsg = t('Escaneando pastas de saves e verificando novas cópias…');
+        rerender();
+        await ensureVault(true);
+        vaultCache.statusMsg = t('Varredura concluída: {n} entradas verificadas.', { n: vaultCache.entries.length });
+        rerender();
+      });
+    }
+
+    container.querySelectorAll('[data-sv-filt]').forEach(b => {
+      b.addEventListener('click', () => { vaultCache.filter = b.dataset.svFilt || 'all'; rerender(); });
+    });
+    const svSearch = container.querySelector('#rcSvSearch');
+    if (svSearch) {
+      svSearch.addEventListener('input', () => {
+        const pos = svSearch.selectionStart;
+        vaultCache.search = svSearch.value;
+        rerender();
+        const next = container.querySelector('#rcSvSearch');
+        if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_) {} }
+      });
+    }
+    container.querySelectorAll('[data-sv-more]').forEach(b => {
+      b.addEventListener('click', () => { vaultCache.expanded.add(b.dataset.svMore); rerender(); });
+    });
 
     container.querySelectorAll('[data-sv-open]').forEach(b => {
       b.addEventListener('click', () => window.boxshelf.fork.saveVaultOpenPath(b.dataset.svOpen).catch(e => console.warn('[fork:hub] open backup folder failed:', e)));
@@ -970,6 +1195,8 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       document.head.appendChild(n);
     });
     desktopLibraryLoad = add('link', { rel: 'stylesheet', href: 'fork/desktop/desktop-library.css' })
+      .then(() => (window.FORK_VGRID ? null : add('script', { src: 'fork/theme/console-vgrid.js' })))
+      .then(() => add('script', { src: 'fork/desktop/desktop-library-filters.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-library.js' }))
       .then(() => window.FORK_DESKTOP_LIBRARY)
       .catch(e => { desktopLibraryLoad = null; console.warn('[fork:desktop-library] load failed:', e && e.message); throw e; });
