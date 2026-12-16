@@ -24,6 +24,7 @@ window.Museum = (() => {
     spotlit: { name: 'Spotlit gallery', lamp: 0xfff0d6, lampI: 26, env: .3, spot: 0xffffff, spotI: 10, hue: 0, fill: .14, beam: .22, amb: .03, ambC: 0xaab0c8, moon: .05, rimL: 0xbfd2ff, rimR: 0xbfd2ff, rim: .06, bg: 0x020203, exp: 1, wash: .3, strip: .4, caseGlow: .5, tvGlow: 1 },
     lightsout: { name: 'Lights out', lamp: 0xffd0a0, lampI: 0, env: .05, spot: 0xffe8cc, spotI: 1.4, hue: 0, fill: .1, beam: 0, amb: .012, ambC: 0x6070a0, moon: .02, rimL: 0x4050a0, rimR: 0x4050a0, rim: .04, bg: 0x010102, exp: 1, wash: 1.7, strip: 1.5, caseGlow: 1.9, tvGlow: 2.4 }
   };
+  Object.assign(LIGHTS.gallery, window.FORK_MUSEUM?.light); // [FORK] Luz da galeria
   const LCOL = ['lamp', 'spot', 'ambC', 'rimL', 'rimR', 'bg'], LNUM = Object.keys(LIGHTS.gallery).filter(k => k !== 'name' && !LCOL.includes(k));
   // light: the values in use (THREE.Colors for the colours), eased from lightFrom to the chosen scene over ~1.4 s
   let light = null, lightId = 'gallery', lightFrom = null, lightK = 1, ambL = null, moonL = null, rimLs = [];
@@ -171,8 +172,9 @@ window.Museum = (() => {
   let room = Object.assign({}, ROOM_DEF), roomTex = new Map(), roomObj = null, woodT = null, floorT = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const SHELF = { walnut: ['#3b2719', '20,10,5', '110,75,45'], oak: ['#86603c', '70,45,20', '200,160,110'], black: ['#141417', '0,0,0', '80,80,90'], white: ['#d6d0c4', '150,140,125', '255,252,246'] };
-  const washTex = () => cachedTex('wash', () => canvasTex(256, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.55)'); g.addColorStop(.7, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(255,255,255,.08)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    x.globalCompositeOperation = 'destination-in'; const e = x.createLinearGradient(0, 0, w, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(.06, 'rgba(0,0,0,1)'); e.addColorStop(.94, 'rgba(0,0,0,1)'); e.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = e; x.fillRect(0, 0, w, h); }));
+  // [FORK] A luz e os acabamentos são compartilhados por todas as fileiras.
+  const washTex = () => cachedTex('wash', () => canvasTex(1024, 128, window.FORK_MUSEUM.pools));
+  const edgeTex = () => cachedTex('edge:gallery', () => canvasTex(16, 64, window.FORK_MUSEUM.trim));
   const beamTex = () => cachedTex('beam', () => canvasTex(64, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.6, 'rgba(255,255,255,.25)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); const sg = x.createLinearGradient(0, 0, w, 0); sg.addColorStop(0, 'rgba(0,0,0,1)'); sg.addColorStop(.2, 'rgba(0,0,0,0)'); sg.addColorStop(.8, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,1)'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = sg; x.fillRect(0, 0, w, h); }));
   function cachedTex(key, make) { if (!roomTex.has(key)) roomTex.set(key, make()); return roomTex.get(key); }
   function woodOf(fin) {
@@ -199,6 +201,7 @@ window.Museum = (() => {
   // walls: a plain colour, or a drawn surface
   const WALL_COL = { plaster: 0x171a24, green: 0x14241b, burgundy: 0x2a1219, navy: 0x101a2e };
   function wallTex(kind) {
+    if (kind === 'plaster' && window.FORK_MUSEUM) return cachedTex('wall:gallery', () => canvasTex(512, 512, window.FORK_MUSEUM.wall, [1, 1])); // [FORK]
     if (kind === 'wood') return cachedTex('wall:wood', () => canvasTex(512, 512, (x, w, h) => { for (let c = 0; c < 8; c++) { x.fillStyle = ['#2b1c12', '#251810', '#2f1f14'][c % 3]; x.fillRect(c * 64, 0, 64, h); for (let i = 0; i < 30; i++) { x.strokeStyle = `rgba(${Math.random() < .5 ? '10,5,2' : '90,62,38'},${rnd(.05, .12)})`; x.lineWidth = rnd(.5, 1.5); const xx = c * 64 + rnd(3, 61); x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx + rnd(-2, 2), h); x.stroke(); } x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(c * 64, 0, 2, h); } }, [12, 3]));
     if (kind === 'brick') return cachedTex('wall:brick', () => canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#1a1210'; x.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let c = -1; c < 5; c++) { const bx = c * 128 + (r % 2) * 64 + 3, by = r * 32 + 3; const v = rnd(.75, 1.05); x.fillStyle = `rgb(${Math.round(92 * v)},${Math.round(40 * v)},${Math.round(32 * v)})`; x.fillRect(bx, by, 122, 26); for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(0,0,0,${rnd(.05, .2)})`; x.fillRect(bx + rnd(0, 120), by + rnd(0, 24), 2, 2); } } }, [10, 4]));
     if (kind === 'wallpaper') return cachedTex('wall:paper', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#0f1c1d'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(200,170,100,.22)'; x.lineWidth = 2; for (const [cx, cy] of [[64, 64], [192, 192], [192, 64], [64, 192]]) { x.beginPath(); x.moveTo(cx, cy - 40); x.quadraticCurveTo(cx + 34, cy, cx, cy + 40); x.quadraticCurveTo(cx - 34, cy, cx, cy - 40); x.stroke(); x.beginPath(); x.arc(cx, cy, 6, 0, Math.PI * 2); x.stroke(); } x.fillStyle = 'rgba(200,170,100,.08)'; for (let i = 0; i < w; i += 32) x.fillRect(i, 0, 1, h); }, [24, 8]));
@@ -280,6 +283,7 @@ window.Museum = (() => {
     let s = title; while (x.measureText(s).width > h - 150 && s.length > 4) s = s.slice(0, -2); if (s !== title) s += '…'; x.fillText(s, 0, 0); x.restore();
   });
   const plaqueTex = (row) => canvasTex(1024, 384, (x, w, h) => {
+    if (window.FORK_MUSEUM) return window.FORK_MUSEUM.plaque(x, row, hooks.okWord?.() || 'A'); // [FORK]
     const g0 = x.createLinearGradient(0, 0, w, h); g0.addColorStop(0, '#5a4524'); g0.addColorStop(.5, '#8a6a34'); g0.addColorStop(1, '#4e3a1e'); x.fillStyle = g0; x.fillRect(0, 0, w, h);
     x.fillStyle = '#1c150c'; x.fillRect(16, 16, w - 32, h - 32);
     x.strokeStyle = 'rgba(255,220,160,.55)'; x.lineWidth = 4; x.strokeRect(30, 30, w - 60, h - 60);
@@ -295,6 +299,7 @@ window.Museum = (() => {
   // one card picture for the whole visit: each new selection is drawn over the same canvas (t0) instead of a new 1800×880 texture
   const cardTex = (g, row, t0) => { const K = window.Perf && Perf.get().level === 'handheld' ? 1 : 2; /* Handheld: 1× (900×440) is still above what a 6" screen shows of the card, and 4× fewer pixels to draw and upload per case */ const draw = (x, W, Hh) => {
     x.scale(K, K); const w = 900, h = 440; // drawn at 2× so the small print stays sharp up close
+    if (window.FORK_MUSEUM) return window.FORK_MUSEUM.card(x, g, row, hooks.okWord?.() || 'A'); // [FORK]
     // a gallery wall label: title, maker and year, publisher and genre, rating, then your own history with it
     const pg = x.createLinearGradient(0, 0, 0, h); pg.addColorStop(0, '#f6f1e6'); pg.addColorStop(1, '#e2d9c6'); x.fillStyle = pg; x.fillRect(0, 0, w, h); // paper, lit from above
     x.strokeStyle = 'rgba(120,100,70,.35)'; x.lineWidth = 2; x.strokeRect(14, 14, w - 28, h - 28); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1; x.strokeRect(16, 16, w - 32, h - 32); // pressed border
@@ -565,6 +570,7 @@ window.Museum = (() => {
       const r2 = x.createLinearGradient(0, 0, 0, h); r2.addColorStop(0, 'rgba(255,255,255,.95)'); r2.addColorStop(.05, 'rgba(255,255,255,0)'); r2.addColorStop(.95, 'rgba(255,255,255,0)'); r2.addColorStop(1, 'rgba(255,255,255,.95)'); x.fillStyle = r2; x.fillRect(0, 0, w, h);
     });
     sleeveM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: film, transparent: true, opacity: .78, roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .03, depthWrite: false, side: THREE.FrontSide });
+    Object.assign(sleeveM, { opacity: .23, roughness: .22, clearcoat: .34 }); // [FORK] Reflexo suave
     return sleeveM;
   }
   function shimMat() {
@@ -743,6 +749,7 @@ window.Museum = (() => {
     numLines = Math.max(1, lineIdx);
     let maxW = Math.max(4, ...laid.map(r => r.x1)); const fullW = maxW;
     const woodMat = new THREE.MeshStandardMaterial({ map: wood(), roughness: .55 });
+    const displayedArt = new Set(), buildGen = wallGen; // [FORK] Limite por sala
     laid.forEach((r, ri) => {
       const st = r.style, ch = H * (st.h || 1), w = ch * st.ratio, d = Math.max(.045, w * st.depth), cy = -(H - ch) / 2;
       const y = -r.lineIdx * ROW;
@@ -779,6 +786,7 @@ window.Museum = (() => {
       if (r.slot === 0) {
         const plank = new THREE.Mesh(new THREE.BoxGeometry(fullW + .66, plankT, DEPTH + .1), woodMat); plank.receiveShadow = true; plank.castShadow = true;
         plank.position.set(fullW / 2, -H / 2 - plankT / 2, 0); group.add(plank);
+        window.FORK_MUSEUM.moulding(group, fullW / 2, -H / 2 - .043, .432, fullW + .66, edgeTex()); // [FORK]
         const ledM = new THREE.MeshBasicMaterial({ color: new THREE.Color(st.glow || '#9d8cff'), transparent: true, opacity: 0 });
         const led = new THREE.Group(); group.add(led); row.led = led; led.visible = light.hue > .01;
         const ledB = new THREE.Mesh(new THREE.BoxGeometry(fullW + .6, plankT * .3, .012), ledM); ledB.position.set(fullW / 2, -H / 2 - plankT / 2, (DEPTH + .1) / 2 + .004); led.add(ledB);
@@ -837,9 +845,15 @@ window.Museum = (() => {
       if (r.games.length >= 3) { const base = new THREE.Mesh(new THREE.BoxGeometry(.12, .02, w * .9), woodMat); base.position.set(x + .05, -H / 2 + .01, mesh0z(w)); const up = new THREE.Mesh(new THREE.BoxGeometry(.02, ch * .62, w * .9), woodMat); up.position.set(x + .005, -H / 2 + ch * .31, mesh0z(w)); up.castShadow = true; group.add(base, up); x += .16; }
       // console + plaque at the end of the row
       const cg = new THREE.Group(); cg.position.set(x + .3 + consoleW / 2, -H / 2 + .001, 0); group.add(cg); row.consoleG = cg; row.consoleX = cg.position.x;
-      const si = standIn(st, consoleW, H * .34, DEPTH * .7); si.position.y = H * .17; cg.add(si);
+      const si = (!r.console?.model && window.FORK_MUSEUM?.exhibit?.(st, consoleW)) || standIn(st, consoleW, H * .34, DEPTH * .7); // [FORK]
+      si.position.y = H * .17; cg.add(si);
       if (r.console && r.console.model) loadModel(row);
       const ptex = plaqueTex(row); const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .56), new THREE.MeshStandardMaterial({ map: ptex, roughness: .6, metalness: .1, emissive: 0xffffff, emissiveMap: ptex, emissiveIntensity: 0 })); row.plaque = pl; pl.position.set(x + .3 + consoleW + .12 + .75, -H / 2 + .3, -DEPTH / 2 + .06); group.add(pl);
+      // [FORK] Só a última seção da linha pode ocupar a área livre.
+      if (displayedArt.size < 12 && (!r.paired || r.slot === 1) && window.FORK_MUSEUM) {
+        window.FORK_MUSEUM.display(row, group, pl.position.x + .88, fullW, displayedArt,
+          { loadTex, whenLoaded, unref, canvasTex, current: () => buildGen === wallGen && group.parent === wall });
+      }
       rows.push(row);
     });
     // the selection spotlight: one narrow, soft-edged beam that follows the case you're on (made with the wall so the
@@ -852,6 +866,7 @@ window.Museum = (() => {
     const bw = new THREE.Mesh(new THREE.PlaneGeometry(maxW + 60, wallH + 8), new THREE.MeshStandardMaterial({ color: 0x171a24, roughness: .95 })); bw.receiveShadow = true; { const t0 = bw.geometry.attributes.uv; for (let i = 0; i < t0.count; i++) t0.setXY(i, t0.getX(i) * (maxW + 60) / 4, t0.getY(i) * (wallH + 8) / 4); } // world-scaled UVs so wall patterns keep their size
     bw.position.set(maxW / 2, -(numLines - 1) * ROW / 2, -DEPTH / 2 - .01); wall.add(bw);
     const topBoard = new THREE.Mesh(new THREE.BoxGeometry(maxW + .8 + .14, plankT, DEPTH + .1), woodMat); topBoard.position.set(maxW / 2, ROW - H / 2 + plankT / 2 - .001, 0); topBoard.castShadow = true; wall.add(topBoard);
+    window.FORK_MUSEUM.moulding(wall, maxW / 2, ROW - H / 2 + .027, .447, maxW + .94, edgeTex()); // [FORK]
     [-.4, maxW + .4].forEach(ux => { const up = new THREE.Mesh(new THREE.BoxGeometry(.14, wallH + .4, DEPTH + .1), woodMat); up.castShadow = true; up.position.set(ux, -(numLines - 1) * ROW / 2 - .1, 0); wall.add(up); });
     const base = new THREE.Mesh(new THREE.BoxGeometry(maxW + 60, .16, .06), woodMat); base.position.set(maxW / 2, bottom - .32, -DEPTH / 2 + .03); wall.add(base);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(maxW + 60, 40), new THREE.MeshStandardMaterial({ map: floorTex(), roughness: .32, metalness: .25, envMapIntensity: .8 })); floor.rotation.x = -Math.PI / 2; floor.position.set(maxW / 2, bottom - .4, 19.6 - DEPTH / 2); floor.receiveShadow = true; wall.add(floor);
@@ -942,10 +957,10 @@ window.Museum = (() => {
     const hrs = ms / 36e5; return { played, hours: hrs >= 1 ? `${hrs.toFixed(1)} h played` : ms ? `${Math.round(ms / 6e4)} min played` : 'not played yet', top: topMs > 0 ? top : null, fav };
   }
   const fitZ = (w, h) => { const fov = camera.fov * DEG, asp = innerWidth / innerHeight; return Math.max((h / 2) / Math.tan(fov / 2), (w / 2) / Math.tan(fov / 2) / asp); };
-  const rowView = () => { const r = rows[rowI], sel = r.boxes[colI] || null, ri = sel ? null : rackItem(); const cx = sel ? sel.userData.home.x : ri ? ri.mesh.userData.home.x + .2 : r.consoleX; if (fan && fan.it.ri === rowI && !(libHeld && libHeld.temp)) { const h0 = fan.it.mesh.userData.home; return { x: h0.x, y: r.y + .2, z: h0.z + 1.55 + 2.85 }; } if (libHeld && libHeld.ri === rowI) { const h0 = libHeld.mesh.userData.home; return { x: h0.x + hPan.x, y: r.y + .22 + hPan.y, z: h0.z + 1.7 + 2.05 / handZoom }; } if (heldCase) { const k = peek && peek.box === heldCase ? ss(peek.k) : 0, wp = heldCase.getWorldPosition(sv('rowWp')); return { x: wp.x - r.w * .5 * k / handZoom + hPan.x, y: wp.y + hPan.y, z: wp.z + (2.35 + .3 * k) / handZoom }; } /* far enough back to see the whole case (and both halves once open) */ /* open: both halves in view */ return holding ? { x: cx, y: r.y + .42, z: 3.0 } : { x: cx - .2, y: r.y + .02, z: 3.7 }; };
+  const rowView = () => { const r = rows[rowI], sel = r.boxes[colI] || null, ri = sel ? null : rackItem(); const cx = sel ? sel.userData.home.x : ri ? ri.mesh.userData.home.x + .2 : r.consoleX + (holding ? 0 : .83); /* [FORK] Aparelho e placa no mesmo enquadramento */ if (fan && fan.it.ri === rowI && !(libHeld && libHeld.temp)) { const h0 = fan.it.mesh.userData.home; return { x: h0.x, y: r.y + .2, z: h0.z + 1.55 + 2.85 }; } if (libHeld && libHeld.ri === rowI) { const h0 = libHeld.mesh.userData.home; return { x: h0.x + hPan.x, y: r.y + .22 + hPan.y, z: h0.z + 1.7 + 2.05 / handZoom }; } if (heldCase) { const k = peek && peek.box === heldCase ? ss(peek.k) : 0, wp = heldCase.getWorldPosition(sv('rowWp')); return { x: wp.x - r.w * .5 * k / handZoom + hPan.x, y: wp.y + hPan.y, z: wp.z + (2.35 + .3 * k) / handZoom }; } /* far enough back to see the whole case (and both halves once open) */ /* open: both halves in view */ return holding ? { x: cx, y: r.y + .42, z: 3.0 } : { x: cx - .2, y: r.y + .02, z: 3.7 }; };
   // the whole wall (bookcase and reading corner), snug; with the Room menu open, framed in the space left of the menu
   const wallL = () => -.55 - (tvSide() === 'left' ? tvDims().W + .95 : 0), wallR = () => Math.max(wallW, roomObj && roomObj.rackEnd || 0) + (tvSide() === 'right' ? tvDims().W + .95 : .55);
-  const overview = () => { const l = wallL(), r = wallR(), lo = tvOn && room.tvStand !== 'wall' ? .55 : 0; return { x: (l + r) / 2, y: -(numLines - 1) * ROW / 2 + .15 - lo, z: fitZ(r - l + .6, wallH + 1.1 + lo * 2) + .25 }; }; // with the TV: a little more floor in view
+  const overview = () => { const l = wallL(), r = wallR(), lo = tvOn && room.tvStand !== 'wall' ? .55 : 0; return { x: (l + r) / 2, y: -(numLines - 1) * ROW / 2 + .3 - lo, z: fitZ(r - l + .6, wallH + 4.9 + lo * 2) + .25 }; }; // with the TV: a little more floor in view
   let roomView = false, snapCam = false;
   // the wide view: the stick moves a soft gold frame between the shelves and the racks; A zooms in on the one it's on
   let wideSel = 0, wideFrame = null; // 0..rows-1: a shelf; rows + u: rack unit u
@@ -972,9 +987,11 @@ window.Museum = (() => {
     }
     const u = rack && rack.units[i - rows.length]; if (!u) { const r = rows[Math.max(0, Math.min(rows.length - 1, rowI))] || { y: 0 }; return { x0: -.47, x1: (roomObj ? roomObj.maxW : wallW) + .47, y0: r.y - H / 2 - plankT - .03, y1: r.y + ROW - H / 2 - plankT + .02, label: r.name || '', sub: '' }; }
     const plankT2 = .055; let top = ROW - H / 2 + .1, bot = rows[rows.length - 1].y - H / 2 - .1;
-    if (u.top != null && rows[u.top]) { const split = rows[u.top].y + ROW - H / 2 - plankT2 - .03; if (u.band) top = split - .02; else bot = split + .02; } // the movies have the lower half
+    if (u.top != null && rows[u.top]) { const split = rows[rowAtLine(u.top, 0)].y + ROW - H / 2 - plankT2 - .03; if (u.band) top = split - .02; else bot = split + .02; } // the movies have the lower half
+    if (u.floor != null) bot = u.floor;
+    if (u.ceiling != null) top = u.ceiling; // [FORK] A seleção acompanha a altura real do módulo.
     if (u.movie) { const mv = u.n - u.shows; return { x0: u.x0 - .16, x1: u.x1 + .16, y0: bot, y1: top, label: u.label, sub: [mv ? `${mv} movie${mv === 1 ? '' : 's'}` : '', u.shows ? `${u.shows} show${u.shows === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Nothing yet' }; }
-    return { x0: u.x0 - .16, x1: u.x1 + .16, y0: bot, y1: top, label: u.label, sub: `${u.n} ${u.guide ? 'guide' : 'issue'}${u.n === 1 ? '' : 's'}` };
+    return { x0: u.x0 - .16, x1: u.x1 + .16, y0: bot, y1: top, label: u.label, sub: window.FORK_MUSEUM.rackCount(u.guide, u.n) };
   }
   function wideFrameMesh() {
     if (wideFrame) return wideFrame; const THREE = T(), g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
@@ -986,7 +1003,7 @@ window.Museum = (() => {
     const at = (m, x, y, sx, sy) => { const k = t == null ? 1 : t; m.position.set(sm(m.position.x, x, k), sm(m.position.y, y, k), z); m.scale.set(sm(m.scale.x, sx, k), sm(m.scale.y, sy, k), 1); };
     const [a, b2, c, d] = f.children; at(a, cx, b.y1, w + th, th); at(b2, cx, b.y0, w + th, th); at(c, b.x0, cy, th, h); at(d, b.x1, cy, th, h);
   }
-  function wideFromHere() { const r = rows[rowI]; if (r && colI > r.boxes.length && rack && rack.units && rack.units.length) { const it = rackItem(); const u = it ? rack.units.findIndex(u => !!u.movie === !!it.movie && it.mesh.userData.home.x >= u.x0 && it.mesh.userData.home.x <= u.x1) : 0; return rows.length + Math.max(0, u); } return rowI; }
+  function wideFromHere() { const r = rows[rowI]; if (r && colI > r.boxes.length && rack && rack.units && rack.units.length) { const it = rackItem(); const u = it ? rack.units.findIndex(u => window.FORK_MUSEUM.belongs(u, it)) : 0; return rows.length + Math.max(0, u); } return rowI; }
   function wideMove(dx, dy) {
     const n = wideCount(); if (!n) return; let i = wideSel;
     if (isTvSel(i)) { if (dx < 0) { const U = (rack && rack.units) || [], pr = U.map((x, j) => j).filter(j => !U[j].movie && !U[j].band).sort((p, q) => U[q].x0 - U[p].x0); i = pr.length ? rows.length + pr[0] : Math.min(rows.length - 1, Math.max(0, rowI)); wideSel = i; hooks.onSelect && hooks.onSelect(current()); } return; } // the TV: left goes back to the reading corner
@@ -1002,8 +1019,8 @@ window.Museum = (() => {
     }
     else if (!rack || !rack.units) i = Math.min(rows.length - 1, Math.max(0, rowI)); // the rack went away (library emptied): back to the shelves
     else { const U = rack.units, u = U[i - rows.length], idx = j => rows.length + j;
-      if (dy && u && u.band != null) { const want = u.band + dy, mid = (u.x0 + u.x1) / 2, j = U.findIndex(x => x.band === want && mid >= x.x0 - .01 && mid <= x.x1 + .01); if (want >= 0 && want <= 1 && j >= 0) i = idx(j); } // straight up / down: same column
-      else if (dx) { const same = U.map((x, j) => j).filter(j => (U[j].band || 0) === ((u && u.band) || 0)).sort((p, q) => U[p].x0 - U[q].x0), at = same.indexOf(i - rows.length), t = at + dx;
+      if (dy && u && u.band != null) { const want = u.band + dy, mid = (u.x0 + u.x1) / 2, j = U.findIndex(x => x.band === want && mid >= x.x0 - .01 && mid <= x.x1 + .01); if (j >= 0) i = idx(j); } // straight up / down: same column
+      else if (dx) { const band = u?.band === -1 ? 0 : u?.band; const same = U.map((x, j) => j).filter(j => U[j].band === band).sort((p, q) => U[p].x0 - U[q].x0), at = same.findIndex(j => U[j].x0 === u?.x0), t = at + dx;
         i = t < 0 ? Math.min(rows.length - 1, Math.max(0, rowI)) : t < same.length ? idx(same[t]) : tv ? n - 1 : i; } // past the last unit: the TV
       if (i >= rows.length && rack.units[i - rows.length] && !rack.units[i - rows.length].movie) rack.lastPrint = i - rows.length; }
     if (i !== wideSel) { wideSel = i; hooks.onSelect && hooks.onSelect(current()); }
@@ -1016,13 +1033,13 @@ window.Museum = (() => {
     wide = false; zoomAt = performance.now();
     if (i < rows.length) { if (rowI !== i) { rowI = i; colI = Math.min(colI, rows[i].boxes.length); } if (colI > rows[i].boxes.length) colI = 0; }
     else { const u = rack && rack.units[i - rows.length]; if (!u) return null; let done = false;
-      for (let ri = 0; ri < rows.length && !done; ri++) { const list = rack.byRow[ri] || []; const k = list.findIndex(it => !!it.movie === !!u.movie && it.mesh.userData.home.x >= u.x0 && it.mesh.userData.home.x <= u.x1); if (k >= 0) { rowI = ri; colI = rows[ri].boxes.length + 1 + k; done = true; } } }
+      for (let ri = 0; ri < rows.length && !done; ri++) { const list = rack.byRow[ri] || []; const k = list.findIndex(it => window.FORK_MUSEUM.belongs(u, it)); if (k >= 0) { rowI = ri; colI = rows[ri].boxes.length + 1 + k; done = true; } } }
     hooks.onSelect && hooks.onSelect(current());
   }
   function roomOverview() {
     const l = wallL(), r = wallR(), w = r - l, fov = camera.fov * DEG, asp = innerWidth / innerHeight, side = Math.min(.45, (Math.min(420, innerWidth * .4) + 56) / innerWidth); // the menu's share of the screen
-    const z = Math.max((wallH + 1.5) / 2 / Math.tan(fov / 2), (w + .8) / 2 / Math.tan(fov / 2) / (asp * (1 - side))) + .35;
-    const visW = 2 * z * Math.tan(fov / 2) * asp; return { x: (l + r) / 2 + visW * side / 2, y: -(numLines - 1) * ROW / 2 + .15, z };
+    const z = Math.max((wallH + 4.9) / 2 / Math.tan(fov / 2), (w + .8) / 2 / Math.tan(fov / 2) / (asp * (1 - side))) + .35;
+    const visW = 2 * z * Math.tan(fov / 2) * asp; return { x: (l + r) / 2 + visW * side / 2, y: -(numLines - 1) * ROW / 2 + .3, z };
   }
   // [FORK] Ajusta fog e camera.far conforme o alcance real da visão geral para a estante nunca sumir na névoa
   function syncViewRange() {
@@ -1231,24 +1248,24 @@ window.Museum = (() => {
   const MOV_H = RACK_H * .98, MOV_W = MOV_H * .789, MOV_GAP = .07;
   let bdBandT = null;
   function bdBand() { if (bdBandT && bdBandT.image && bdBandT.image.width) return bdBandT; bdBandT = canvasTex(512, 64, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2f7fe0'); gr.addColorStop(1, '#1a4fa8'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '800 40px Lexend, sans-serif'; c.textBaseline = 'middle'; c.fillText('BLU-RAY', 18, h / 2 + 2); c.font = '600 18px Lexend, sans-serif'; c.textAlign = 'right'; c.globalAlpha = .8; c.fillText('STREMIO', w - 16, h / 2 + 2); }); return bdBandT; }
-  function buildMovies(movies, g, units, byRow, all, top, plankT, lipM) {
-    const printUnits = units.slice(); units.forEach(u => { u.band = 0; u.top = top; }); // the magazines and guides keep the top half
+  function buildMovies(movies, g, units, byRow, all) {
+    const printUnits = units.filter(u => u.shared); // [FORK] Somente as colunas com filmes ou séries
     const THREE = T(), typeOf = d => d.type === 'series' ? 1 : 0, nat = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
     // movies under the magazines (left), TV shows under the guides (right); each A–Z, the newest kept when there are too many
-    const cols = printUnits.slice(0, 2).map((u, c) => { const per = Math.max(1, Math.floor((u.width - MOV_GAP) / (MOV_W + MOV_GAP))), cap = per * (rows.length - top);
+    const cols = printUnits.map(u => { const c = Number(u.guide), per = Math.max(1, Math.floor((u.width - MOV_GAP) / (MOV_W + MOV_GAP))), cap = per * (numLines - u.top);
       return { u, per, label: c ? 'TV SHOWS' : 'MOVIES', list: movies.filter(d => typeOf(d) === c).slice(0, cap).sort((x, y) => nat(x.title, y.title)) }; });
     const edgeM = new THREE.MeshStandardMaterial({ color: 0x1f5fc4, roughness: .32, metalness: .05 }), backM0 = new THREE.MeshStandardMaterial({ color: 0x14306a, roughness: .5 });
     const geo = caseGroups(new THREE.BoxGeometry(MOV_W, MOV_H, .032), MOV_GROUPS), bandG = new THREE.PlaneGeometry(MOV_W, MOV_W * 64 / 512 * 1.15), bandM = new THREE.MeshStandardMaterial({ map: bdBand(), roughness: .35, emissive: 0xffffff, emissiveMap: bdBand(), emissiveIntensity: .22, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); // drawn over the cover, never fighting it (it flickered)
-    const r0 = rows[top];
-    cols.forEach(({ u, label, list }, c) => {
+    cols.forEach(({ u, label, list, per }) => {
+      const c = Number(u.guide), top = u.top, r0 = rows[rowAtLine(top, 0)];
       // a brass plate on the back of the unit, over its first movie ledge
       const plT = canvasTex(1040, 160, (q, w, h) => { const gr = q.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#e2c486'); gr.addColorStop(.5, '#b8924f'); gr.addColorStop(1, '#8a6a34'); q.fillStyle = gr; q.fillRect(0, 0, w, h); q.strokeStyle = 'rgba(60,40,10,.6)'; q.lineWidth = 6; q.strokeRect(10, 10, w - 20, h - 20); q.fillStyle = '#2a1c08'; q.font = '800 84px Lexend, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(label, w / 2, h / 2 + 4); });
       const plW = Math.min(u.width * .6, 1.5), plate = new THREE.Mesh(new THREE.PlaneGeometry(plW, plW / 6.5), new THREE.MeshStandardMaterial({ map: plT, metalness: .6, roughness: .32, emissive: 0xffffff, emissiveMap: plT, emissiveIntensity: .18 })); plate.position.set(u.cx, r0.y - H / 2 + MOV_H + .2, -DEPTH / 2 + .03); g.add(plate);
       units.push({ label: c ? 'TV shows' : 'Movies', movie: true, band: 1, top, x0: u.x0, x1: u.x1, n: list.length, shows: c ? list.length : 0 });
       let n = 0;
-      for (let ri = top; ri < rows.length && n < list.length; ri++) {
-        const row = rows[ri];
-        for (let k = 0; k < cols[c].per && n < list.length; k++, n++) {
+      for (let line = top; line < numLines && n < list.length; line++) { // [FORK] Uma vez por altura física
+        const ri = rowAtLine(line, 0), row = rows[ri];
+        for (let k = 0; k < per && n < list.length; k++, n++) {
           const d = list[n], ph = placeholderTex(d), ix = u.x0 + MOV_GAP + MOV_W / 2 + k * (MOV_W + MOV_GAP);
           const front = new THREE.MeshStandardMaterial({ map: ph, roughness: .38, emissive: 0xffffff, emissiveMap: ph, emissiveIntensity: .3 }), backM = backM0.clone();
           const m = new THREE.Mesh(geo, [edgeM, front, backM]); m.castShadow = true; // (the four edges in one draw: 3 a case, not 6)
@@ -1511,11 +1528,9 @@ window.Museum = (() => {
   function buildRack(list) {
     const THREE = T(); disposeRack(); if (!wall || !rows.length || !roomObj) return;
     const all0 = list || [], items = all0.filter(d => d.kind !== 'movie').slice(0, 600), mags = items.filter(d => d.kind !== 'guide'), guides = items.filter(d => d.kind === 'guide'), movies = all0.filter(d => d.kind === 'movie');
-    const printRows = movies.length ? Math.max(1, Math.ceil(numLines / 2)) : numLines; // with movies, magazines and guides keep to the top half
     const g = new THREE.Group(); wall.add(g);
     const x0 = roomObj.maxW + .4 + .07 + .35 + .07 + tvGap(); /* a hand's width from the bookcase (more with the TV in between) */
-    // two racks side by side, Magazines then Strategy Guides; each grouped by series (in issue order), with a brass tab
-    // where a series starts. One ledge level with each shelf; a rack is as wide as it takes to fit on the shelves you have.
+    // [FORK] Revistas e guias agrupados por série, com módulos de largura limitada.
     const nat = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
     const sortS = l => l.map(d => [d, groupOf(d), yearOf(d)]).sort((a, b) => nat(a[1] || '￿', b[1] || '￿') || (a[2] || 0) - (b[2] || 0) || nat(a[0].title, b[0].title)).map(x => x[0]); // by brand, then year, then title
     const woodMat = roomObj.woodMat, plankT = .055, lipM = new THREE.MeshStandardMaterial({ color: 0xc9a86a, metalness: .75, roughness: .32 });
@@ -1524,42 +1539,49 @@ window.Museum = (() => {
     // a series of two or more issues goes into one file box (newest cover at the front); one-offs stand on their own
     const slotsOf = l => { const out = []; for (let i = 0; i < l.length;) { const d = l[i], g = groupOf(d); let j = i + 1; if (g) while (j < l.length && groupOf(l[j]) === g) j++;
       if (j - i >= 2) { const issues = l.slice(i, j); out.push({ d: issues[issues.length - 1], box: { series: g, issues, years: issues.map(yearOf) } }); } else out.push({ d }); i = j; } return out; };
-    [['MAGAZINES', slotsOf(sortS(mags)), false], ['STRATEGY GUIDES', slotsOf(sortS(guides)), true]].forEach(([label, list, guide]) => {
-      let per = 3; while (Math.ceil(list.length / per) > printRows && per < 300) per++;
-      if (Math.ceil(list.length / per) > printRows) list = list.slice(0, per * printRows); // more than fits: the rest wait (it used to crash building the corner)
+    // [FORK] Módulos apoiados na base. A primeira coluna de cada categoria pode dividir espaço com filmes.
+    const modules = window.FORK_MUSEUM.bays(slotsOf(sortS(mags)), slotsOf(sortS(guides)), numLines, movies);
+    window.FORK_MUSEUM.arrange(modules).forEach(({ guide, list, per, used, first, shared, top: cinemaTop, end = numLines, stacked, covered }) => {
+      if (stacked) x = units[units.length - 1].x0;
       const empty = !list.length;
-      const used = Math.ceil(list.length / per), width = per * (RACK_W + RACK_GAP) + RACK_GAP, rx0 = x, rx1 = x + width, cx = (rx0 + rx1) / 2;
-      // built like the bookcase beside it: full-height side panels in the same wood, a top board with an engraved brass
-      // name plate, a darker back panel, a slanted display ledge level with every shelf, and a picture lamp over the top
-      const midY = -(numLines - 1) * ROW / 2, upH = wallH + .4, RD = DEPTH * .62, rz = -DEPTH / 2 + RD / 2;
-      [rx0 - .07, rx1 + .07].forEach(px => { const p = new THREE.Mesh(new THREE.BoxGeometry(.14, upH, RD + .04), woodMat); p.position.set(px, midY - .1, rz); p.castShadow = true; p.receiveShadow = true; g.add(p); });
-      const topY = ROW - H / 2 + plankT / 2 - .001;
+      const width = per * (RACK_W + RACK_GAP) + RACK_GAP, rx0 = x, rx1 = x + width, cx = (rx0 + rx1) / 2;
+      // [FORK] Laterais proporcionais ao acervo, com placa de latão e iluminação superior.
+      const midY = -(first + end - 1) * ROW / 2, upH = (end - first) * ROW + (stacked ? .04 : .4), RD = DEPTH * .62, rz = -DEPTH / 2 + RD / 2;
+      [rx0 - .07, rx1 + .07].forEach(px => { const p = new THREE.Mesh(new THREE.BoxGeometry(.14, upH, RD + .04), woodMat); p.position.set(px, midY + (stacked ? .08 : -.1), rz); p.castShadow = true; p.receiveShadow = true; g.add(p); });
+      const topY = (1 - first) * ROW - H / 2 + plankT / 2 - .001;
       const top = new THREE.Mesh(new THREE.BoxGeometry(width + .28 + .06, plankT * 1.6, RD + .1), woodMat); top.position.set(cx, topY + .02, rz + .03); top.castShadow = true; g.add(top);
       const crown = new THREE.Mesh(new THREE.BoxGeometry(width + .28, .16, .05), woodMat); crown.position.set(cx, topY - .1, rz + RD / 2 + .03); g.add(crown);
       const backM = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: .8 });
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(width, upH - .1), backM); back.position.set(cx, midY - .1, -DEPTH / 2 + .008); back.receiveShadow = true; g.add(back);
+      if (empty && window.FORK_MUSEUM) { // [FORK] Gravura nas estantes vazias
+        backM.color.set(0xffffff);
+        backM.map = canvasTex(384, 768, window.FORK_MUSEUM.engraving);
+      }
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(width, upH - .1), backM); back.position.set(cx, midY + (stacked ? .08 : -.1), -DEPTH / 2 + .008); back.receiveShadow = true; g.add(back);
       // the name plate: brass, engraved, on the crown
       const plW = Math.min(width * .7, 1.7), plH = plW / 6.5;
-      const plT = canvasTex(1040, 160, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#e2c486'); gr.addColorStop(.5, '#b8924f'); gr.addColorStop(1, '#8a6a34'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(60,40,10,.6)'; c.lineWidth = 6; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = '#2a1c08'; c.font = '700 78px Lexend, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, w / 2, h / 2 + 4); });
+      const plT = canvasTex(1040, 160, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#e2c486'); gr.addColorStop(.5, '#b8924f'); gr.addColorStop(1, '#8a6a34'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(60,40,10,.6)'; c.lineWidth = 6; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = '#2a1c08'; c.font = '700 78px Lexend, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(window.FORK_MUSEUM.rackTitle(guide), w / 2, h / 2 + 4); /* [FORK] */ });
       const plate = new THREE.Mesh(new THREE.PlaneGeometry(plW, plH), new THREE.MeshStandardMaterial({ map: plT, metalness: .6, roughness: .32, emissive: 0xffffff, emissiveMap: plT, emissiveIntensity: .18 })); plate.position.set(cx, topY - .1, rz + RD / 2 + .057); g.add(plate);
-      // picture lamp: a brass bar on two arms, and a soft fall of light down the front
+      if (!covered) { // [FORK] Uma luminária por coluna
       const brass = new THREE.MeshStandardMaterial({ color: 0x8a6a34, metalness: .85, roughness: .3 });
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, Math.min(width * .8, 2.4), 14), brass); bar.rotation.z = Math.PI / 2; bar.position.set(cx, topY + .1, rz + RD / 2 + .2); g.add(bar);
       [-1, 1].forEach(sgn => { const arm = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, .22), brass); arm.position.set(cx + sgn * Math.min(width * .3, .9), topY + .1, rz + RD / 2 + .09); g.add(arm); });
       const bulb = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, Math.min(width * .75, 2.2), 10), new THREE.MeshBasicMaterial({ color: 0xffe6b8 })); bulb.rotation.z = Math.PI / 2; bulb.position.set(cx, topY + .08, rz + RD / 2 + .21); g.add(bulb);
       const beam = new THREE.Mesh(new THREE.PlaneGeometry(width * .95, Math.min(upH * .55, 3.2)), new THREE.MeshBasicMaterial({ map: beamTex(), transparent: true, opacity: .16, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: 0xffe2b8 })); beam.position.set(cx, topY - Math.min(upH * .55, 3.2) / 2, rz + RD / 2 + .12); g.add(beam); rack_beams.push(beam);
+      }
       if (empty) { // nothing on it yet: a little card that says how to fill it
-        const ct = canvasTex(640, 820, (c, w, h) => { c.fillStyle = '#efe6d2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#b8924f'; c.lineWidth = 10; c.strokeRect(18, 18, w - 36, h - 36); c.fillStyle = '#2a1c08'; c.textAlign = 'center';
+        const ct = canvasTex(640, 820, (c, w, h) => {
+          if (window.FORK_MUSEUM) return window.FORK_MUSEUM.emptyCard(c, guide); // [FORK]
+          c.fillStyle = '#efe6d2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#b8924f'; c.lineWidth = 10; c.strokeRect(18, 18, w - 36, h - 36); c.fillStyle = '#2a1c08'; c.textAlign = 'center';
           c.font = '700 54px Lexend, sans-serif'; c.fillText(guide ? 'No guides' : 'No magazines', w / 2, 200); c.fillText('yet', w / 2, 266);
           c.font = '500 38px Lexend, sans-serif'; c.fillStyle = '#4a3a20'; ['Select this rack to', 'find some on the', 'Internet Archive'] /* no button name: drawn once, and the button differs by pad (the hint bar shows the right one) */.forEach((t, q) => c.fillText(t, w / 2, 420 + q * 58)); });
         const card = new THREE.Mesh(new THREE.PlaneGeometry(RACK_W, RACK_W * 820 / 640), new THREE.MeshStandardMaterial({ map: ct, roughness: .8, emissive: 0xffffff, emissiveMap: ct, emissiveIntensity: .25 }));
-        card.position.set(cx, rows[0].y - H / 2 + RACK_W * 820 / 640 / 2 + .02, -DEPTH / 2 + .16); card.rotation.x = -12 * DEG; g.add(card);
+        card.position.set(cx, -first * ROW - H / 2 + RACK_W * 820 / 640 / 2 + .02, -DEPTH / 2 + .16); card.rotation.x = -12 * DEG; g.add(card);
       }
-      for (let li = used; li < numLines; li++) { // empty ledges still there, so the unit reads as furniture
+      for (let li = first + (empty ? 0 : used); li < end; li++) { // [FORK] Base do convite e suportes do cinema
         const ly = -li * ROW; const ledge = new THREE.Mesh(new THREE.BoxGeometry(width, plankT, .34), woodMat); ledge.position.set(cx, ly - H / 2 - plankT / 2, -DEPTH / 2 + .17); ledge.receiveShadow = true; g.add(ledge);
         const lip = new THREE.Mesh(new THREE.BoxGeometry(width, .03, .015), lipM); lip.position.set(cx, ly - H / 2 + .015, -DEPTH / 2 + .33); g.add(lip); }
-      for (let ri = 0; ri < used; ri++) {
-        const row = rows[ri], chunk = list.slice(ri * per, ri * per + per);
+      for (let level = 0; !empty && level < used; level++) {
+        const ri = rowAtLine(first + level, 0), row = rows[ri], chunk = list.slice(level * per, (level + 1) * per);
         const ledge = new THREE.Mesh(new THREE.BoxGeometry(width, plankT, .34), woodMat); ledge.position.set((rx0 + rx1) / 2, row.y - H / 2 - plankT / 2, -DEPTH / 2 + .17); ledge.receiveShadow = ledge.castShadow = true; g.add(ledge);
         const lip = new THREE.Mesh(new THREE.BoxGeometry(width, .03, .015), lipM); lip.position.set((rx0 + rx1) / 2, row.y - H / 2 + .015, -DEPTH / 2 + .33); g.add(lip);
         chunk.forEach((slot, c) => {
@@ -1567,7 +1589,7 @@ window.Museum = (() => {
           const edge = new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: .9 }), backM = new THREE.MeshStandardMaterial({ color: 0xd9d2c4, roughness: .7 });
           const front = new THREE.MeshStandardMaterial({ map: ph, roughness: .45, emissive: 0xffffff, emissiveMap: ph, emissiveIntensity: .3 });
           const m = new THREE.Mesh(new THREE.BoxGeometry(RACK_W, RACK_H, th), [edge, edge, edge, edge, front, backM]); m.castShadow = true;
-          const ix = rx0 + RACK_GAP + RACK_W / 2 + c * (RACK_W + RACK_GAP);
+          const ix = cx + (c - (chunk.length - 1) / 2) * (RACK_W + RACK_GAP); // [FORK] Centraliza a fileira.
           m.position.set(ix, -H / 2 + RACK_H / 2 + .01, -DEPTH / 2 + .2); m.rotation.x = -12 * DEG;
           m.userData = { lib: true, home: m.position.clone(), p: 0, lift: 0 };
           // a clear collector's bag (the same film as a sealed game), a little taller than the issue with its flap at the top
@@ -1575,7 +1597,7 @@ window.Museum = (() => {
           row.group.add(m); const it = { d, mesh: m, ri, k: byRow[ri].length, front, backM, ph, coverOn: false, box: slot.box || null, bag }; all.push(it); byRow[ri].push(it);
           if (slot.box) { buildBox(it, th, guide); return; } // a file box carries its own label
           // a brass tab on the lip where a series starts
-          const prev = list[ri * per + c - 1] && list[ri * per + c - 1].d, grp = groupOf(d);
+          const prev = list[level * per + c - 1]?.d, grp = groupOf(d);
           if (grp && (!prev || groupOf(prev) !== grp)) {
             const tt = canvasTex(256, 48, (q, w, h) => { q.fillStyle = '#c9a86a'; q.fillRect(0, 0, w, h); q.fillStyle = '#2a1d0c'; q.font = '700 26px Lexend, sans-serif'; q.textBaseline = 'middle'; let t = grp; while (q.measureText(t).width > w - 16 && t.length > 3) t = t.slice(0, -2); q.fillText(t === grp ? t : t + '…', 8, h / 2 + 1); });
             const tab = new THREE.Mesh(new THREE.PlaneGeometry(RACK_W * .9, RACK_W * .9 * 48 / 256), new THREE.MeshStandardMaterial({ map: tt, metalness: .5, roughness: .35, emissive: 0xffffff, emissiveMap: tt, emissiveIntensity: .15 }));
@@ -1583,10 +1605,11 @@ window.Museum = (() => {
           }
         });
       }
-      units.push({ label: guide ? 'Strategy guides' : 'Magazines', guide, x0: rx0, x1: rx1, n: list.length, width, cx, rz, RD });
+      units.push({ label: window.FORK_MUSEUM.rackTitle(guide), shared, first, top: cinemaTop, band: stacked ? -1 : 0, floor: stacked ? (1 - end) * ROW - H / 2 + .07 : null, ceiling: topY + .12, guide, x0: rx0, x1: rx1, n: list.reduce((sum, slot) => sum + (slot.box?.issues.length || 1), 0), width, cx, rz, RD });
       lastX1 = rx1; x = rx1 + .14 + .35;
     });
-    if (movies.length && rows.length > printRows) { try { buildMovies(movies, g, units, byRow, all, printRows, plankT, lipM); } catch (e) { console.warn('movies', e); } }
+    window.FORK_MUSEUM.inscription(g, (lastX1 - .47) / 2, canvasTex); // [FORK]
+    if (modules.some(m => m.shared)) { try { buildMovies(movies, g, units, byRow, all); } catch (e) { console.warn('movies', e); } }
     rack = { group: g, items: all, byRow, x0, x1: lastX1, beams: rack_beams, units, bagM, bagG }; roomObj.rackEnd = lastX1 + .1; wallW = Math.max(roomObj.maxW, lastX1); buildExtras(); shadowDirty = true;
   }
   // covers: every magazine and guide shows its own cover from the moment you walk in, like the cases (nearest first,
@@ -1699,7 +1722,16 @@ window.Museum = (() => {
   // so a rebuild never pulls it out of your hands or leaves the selection on the wrong item
   let libPending = null;
   const libBusy = () => !!(libHeld || fan || reader || (rack && rack.items.some(it => (it.mesh.userData.lift || 0) > 0)));
-  function setLibrary(list) { if (!active || !rows.length) return; if (libBusy()) { libPending = list || []; return; } libPending = null; lastLib = list || []; const was = rackItem(), wasTv = wide && isTvSel(wideSel); buildRack(list); buildTV(); let r = rows[rowI]; if (r && colI > r.boxes.length) colI = Math.min(colI, r.boxes.length + rackLen(rowI));
+  function setLibrary(list) { if (!active || !rows.length) return; if (libBusy()) { libPending = list || []; return; } libPending = null; lastLib = list || []; const was = rackItem(), wasTv = wide && isTvSel(wideSel);
+    // [FORK] Mantém o foco na categoria quando módulos aparecem ou desaparecem.
+    const prevUnit = wide && rack?.units[wideSel - rows.length];
+    buildRack(list);
+    if (prevUnit && rack) {
+      const matches = u => !!u.movie === !!prevUnit.movie && u.guide === prevUnit.guide &&
+        (!u.movie || !!u.shows === !!prevUnit.shows);
+      const index = rack.units.findIndex(matches);
+      if (index >= 0 && !matches(rack.units[wideSel - rows.length] || {})) wideSel = rows.length + index;
+    } buildTV(); let r = rows[rowI]; if (r && colI > r.boxes.length) colI = Math.min(colI, r.boxes.length + rackLen(rowI));
     if (was && was.d && was.d.id != null && rack) { const id = was.d.id; for (let ri = 0; ri < rows.length; ri++) { const k = (rack.byRow[ri] || []).findIndex(it => it.d && it.d.id === id); if (k >= 0) { if (ri !== rowI && !wide) { rowI = ri; r = rows[ri]; } if (ri === rowI) colI = r.boxes.length + 1 + k; break; } } } // the same magazine stays selected, wherever it moved
     if (was && !rackItem()) colI = r.boxes.length; if (wide) wideSel = wasTv ? wideCount() - 1 : Math.max(0, Math.min(wideSel, wideCount() - 1)); hooks.onSelect && hooks.onSelect(current()); }
   function current() { const r = rows[rowI]; if (!r) return null; if (tvView && tv) return { tv: { meta: tv.meta, mode: tv.mode, card: tv.card, ch: room.tvCh || 'ads' }, row: r }; if (wide && tv && isTvSel(wideSel) && !delivery) return { wide: { label: 'Retro TV', sub: TV_CH[room.tvCh] || TV_CH.ads, tv: true, on: !!tv.power }, row: r }; if (delivery) return { delivery: { n: delivery.n, crate: delivery.crate, shelf: dvShelf(delivery.list), open: !!delivery.open, waiting: !delivery.shown }, parcel: delivery.shown && !delivery.open, crate: delivery.crate && !delivery.open ? delivery.n : 0, row: r }; if (wide && wideSel < wideCount()) { const b = wideBox(wideSel); return { wide: { label: b.label, sub: b.sub, rack: wideSel >= rows.length, kind: wideSel >= rows.length ? (rack.units[wideSel - rows.length].movie ? 'movie' : rack.units[wideSel - rows.length].guide ? 'guide' : 'magazine') : null, empty: wideSel >= rows.length && !rack.units[wideSel - rows.length].n }, row: r }; } if (libHeld && libHeld.temp) return { lib: libHeld.d, row: rows[libHeld.ri] || r }; if (fan && !fan.closing) return { lib: fan.it.box.issues[fan.i], fan: { i: fan.i, n: fan.n, series: fan.it.box.series, year: fan.it.box.years[fan.i] || 0 }, row: rows[fan.it.ri] || r }; if (colI > r.boxes.length) { const it = rackItem(); if (it) return it.box ? { lib: it.d, stack: { series: it.box.series, n: it.box.issues.length, years: yearSpan(it.box.years), guide: it.d.kind === 'guide' }, row: r } : { lib: it.d, row: r }; } if (colI >= r.boxes.length) return { console: true, row: r }; const bx = r.boxes[colI]; return { game: bx.userData.g, sealed: !!bx.userData.sleeve, row: r }; }
