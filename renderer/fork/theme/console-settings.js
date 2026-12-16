@@ -9,19 +9,8 @@
   const esc = window.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const forkApi = () => (window.boxshelf && window.boxshelf.fork) || null;
   const bridge = () => window.BS_FORK_BRIDGE || null;
-  const SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">';
-  const ICONS = {
-    system: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
-    library: SV + '<path d="M16 6l4 14M12 6v14M8 8v12M4 4v16"/></svg>',
-    cloud: SV + '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
-    display: SV + '<rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 18h5M8.5 14v4"/><rect x="17" y="4" width="5" height="14" rx="1.5"/><circle cx="19.5" cy="13" r="1.2"/></svg>',
-    sound: SV + '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
-    pad: SV + '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.6 6.06A3 3 0 0 0 5.08 18c1.04 0 1.92-.62 2.4-1.5L8.5 15h7l1.02 1.5c.48.88 1.36 1.5 2.4 1.5a3 3 0 0 0 2.98-3.35l-.6-6.06A4 4 0 0 0 17.32 5z"/></svg>',
-    saves: SV + '<path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h8V4M8 14h8v7H8z"/></svg>',
-    updown: SV + '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>',
-    check: SV + '<path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
-  };
   const PS5 = () => window.FORK_CONSOLE_SETTINGS_PS5 || null;
+  const ICONS = (PS5() && PS5().ICONS) || {};
   function getCfg() {
     return (bridge() && bridge().getConfig && bridge().getConfig()) || {};
   }
@@ -82,55 +71,12 @@
   const curLang = () => window.FORK_I18N ? window.FORK_I18N.current() : 'pt';
   const START_MODES = [['console', t('Modo Console')], ['desktop', t('Modo Desktop')]];
   const LUCKY_MODES = [['off', t('Padrão')], ['aureum', 'Aureum Rift'], ['matrix', 'Matrix Terminal']];
-  const VOL_STEPS = [['0.1', '10%'], ['0.2', '20%'], ['0.3', '30%'], ['0.4', '40%'], ['0.5', '50%'], ['0.6', '60%'], ['0.7', '70%'], ['0.8', '80%'], ['0.9', '90%'], ['1', '100%']];
-  const BOOT_SOUNDS = [['chime', 'Chime'], ['bloom', 'Bloom'], ['spark', 'Spark'], ['hush', 'Hush'], ['off', t('Desligado')]];
-  function soundThemeOpts(packs) {
-    const base = (window.Sound && window.Sound.choices)
-      ? window.Sound.choices().filter(c => c && c.ready !== false).map(c => [c.id, c.name])
-      : [['xbox', 'Console (Xbox)'], ['disc', t('Era do disco')], ['handheld', t('Portátil')], ['living', t('Sala de estar')], ['aero', 'Aero'], ['melody', t('Melodia')], ['musicbox', t('Caixa de música')], ['instrument', t('Instrumento')]];
-    const seen = new Set(base.map(x => x[0]));
-    for (const p of (Array.isArray(packs) ? packs : [])) {
-      if (p && p.id && !seen.has('pack:' + p.id)) base.push(['pack:' + p.id, p.name || p.id]);
-    }
-    return base;
-  }
-  function musicTrackOpts() {
-    const base = [['drift', 'Drift'], ['night', 'Night'], ['glow', 'Glow']];
-    if (window.boxshelf && window.boxshelf.musicList) base.push(['mine', t('Sua música')]);
-    base.push(['off', t('Desligada')]);
-    return base;
-  }
-  function nearestStep(val, def) {
-    const n = typeof val === 'number' && isFinite(val) ? val : def;
-    let best = VOL_STEPS[0][0], bestD = Infinity;
-    for (const [k] of VOL_STEPS) {
-      const d = Math.abs(parseFloat(k) - n);
-      if (d < bestD) { bestD = d; best = k; }
-    }
-    return best;
-  }
-  function applySoundLive(patch) {
-    if (bridge() && bridge().applySound) {
-      bridge().applySound(patch);
-      return;
-    }
-    saveUiPatch(patch);
-    if (window.Sound) {
-      const s = {};
-      if ('sound' in patch) s.enabled = patch.sound !== false;
-      if ('soundTheme' in patch) s.theme = patch.soundTheme || 'xbox';
-      if ('volume' in patch) s.volume = patch.volume;
-      if ('bootSound' in patch) s.boot = patch.bootSound;
-      if (Object.keys(s).length) window.Sound.set(s);
-      if ('music' in patch || 'musicLevel' in patch || 'sound' in patch) {
-        const ui = (getCfg().ui) || {};
-        const tr = ui.music || 'drift';
-        const lv = typeof ui.musicLevel === 'number' ? ui.musicLevel : 0.4;
-        if (ui.sound === false || tr === 'off' || lv <= 0) window.Sound.ambientStop();
-        else window.Sound.ambientStart({ track: tr, level: lv });
-      }
-    }
-  }
+  const VOL_STEPS = (PS5() && PS5().VOL_STEPS) || [['0.7', '70%']];
+  const BOOT_SOUNDS = PS5() && PS5().bootSounds ? PS5().bootSounds(t) : [['chime', 'Chime'], ['off', t('Desligado')]];
+  const soundThemeOpts = packs => (PS5() && PS5().soundThemeOpts ? PS5().soundThemeOpts(packs, t) : [['xbox', 'Console (Xbox)'], ['disc', t('Era do disco')], ['handheld', t('Portátil')], ['living', t('Sala de estar')], ['aero', 'Aero'], ['melody', t('Melodia')], ['musicbox', t('Caixa de música')]]);
+  const musicTrackOpts = () => (PS5() && PS5().musicTrackOpts ? PS5().musicTrackOpts(t) : [['drift', 'Drift'], ['off', t('Desligada')]]);
+  const nearestStep = (val, def) => (PS5() && PS5().nearestStep ? PS5().nearestStep(val, def) : String(def));
+  const applySoundLive = patch => (PS5() && PS5().applySoundLive ? PS5().applySoundLive(patch, bridge(), saveUiPatch, getCfg) : saveUiPatch(patch));
   const VERB = { toggle: t('Ligar ou desligar'), select: t('Escolher'), link: t('Abrir') };
   function shelfCall(name, ...args) {
     const S = window.Shelf;
@@ -343,16 +289,10 @@
         const curMusic = ({ calm: 'drift', lounge: 'night', chime: 'glow' })[ui.music] || ui.music || 'drift';
         const curVol = nearestStep(ui.volume, 0.7);
         const curMVol = nearestStep(ui.musicLevel, 0.4);
-        const perConsoleCount = ui.consoleSounds && typeof ui.consoleSounds === 'object' ? Object.keys(ui.consoleSounds).filter(k => ui.consoleSounds[k]).length : 0;
-        const soundExtraVal = [
-          perConsoleCount ? t({ one: '1 console', other: '{n} consoles' }, { n: perConsoleCount }) : '',
-          customPacks.length ? t({ one: '1 pacote', other: '{n} pacotes' }, { n: customPacks.length }) : ''
-        ].filter(Boolean).join(' · ');
         return [
           { section: t('Efeitos'), id: 'toggleSound', type: 'toggle', title: t('Efeitos sonoros'), sub: t('Sons ao navegar pelos menus e abrir telas'), on: ui.sound !== false },
           { id: 'soundTheme', type: 'select', title: t('Estilo dos sons'), sub: t('Xbox, Era do disco, Portátil, Sala de estar, Aero, Melodia, Caixa de música e seus pacotes'), val: optLabel(themes, ui.soundTheme || 'xbox', 'xbox'), key: ui.soundTheme || 'xbox' },
           { id: 'importSoundPack', type: 'link', title: t('Importar pacote de som'), sub: t('Adicione uma pasta ou ZIP com sons próprios de jogos') },
-          { id: 'openSound', type: 'link', title: t('Som por console e ajustes avançados'), sub: t('Defina um som diferente por console e gerencie pacotes customizados'), val: soundExtraVal },
           { id: 'soundVolume', type: 'select', title: t('Volume dos efeitos'), sub: t('Intensidade dos cliques e confirmações'), val: optLabel(VOL_STEPS, curVol, '0.7'), key: curVol },
           { id: 'bootSound', type: 'select', title: t('Som de inicialização'), sub: t('Toque ao abrir o Orbitals Game'), val: optLabel(BOOT_SOUNDS, ui.bootSound || 'chime', 'chime'), key: ui.bootSound || 'chime' },
           { section: t('Música de fundo'), id: 'musicTrack', type: 'select', title: t('Música do menu'), sub: t('Áudio ambiente tocando suavemente enquanto você navega'), val: optLabel(tracks, curMusic, 'drift'), key: curMusic },
@@ -636,11 +576,10 @@
           applySoundLive({ sound: next });
           if (next && window.Sound && window.Sound.play) window.Sound.play('open');
         }
-        else if (rowId === 'openSound') { openUpstreamPage('sound'); return; }
         else if (rowId === 'importSoundPack') {
           const bs = window.boxshelf || null;
           if (!bs || typeof bs.soundPackPick !== 'function') {
-            openUpstreamPage('sound');
+            statusMsg = t('Importação de pacote de som indisponível aqui.');
             return;
           }
           const pack = await bs.soundPackPick('folder');

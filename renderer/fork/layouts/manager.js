@@ -801,13 +801,6 @@ window.FORK_HUB = (() => {
     });
   }
 
-  function doLaunchGame(g, sh) {
-    if (!bridge()) return;
-    if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(g, sh, makeContext());
-    closeHubForLaunch();
-    bridge().launchGame(g, sh);
-  }
-
   function launchById(gameId) {
     if (!gameId || !bridge() || !bridge().getShelves) return;
     for (const sh of bridge().getShelves() || []) {
@@ -1291,7 +1284,7 @@ window.FORK_HUB = (() => {
     const pKey = padKeyOf(gp);
     const freshPad = !seenPads.has(pKey);
     if (freshPad) seenPads.add(pKey);
-    const wakeFirstPress = (newlyConnectedPads.delete(pKey) || freshPad) && !hadPadAtRearm;
+    const wakeFirstPress = (newlyConnectedPads.delete(pKey) || (freshPad && !getTopModal())) && !hadPadAtRearm;
     const stale = (padRearm || t - lastPadT > 2500) && !wakeFirstPress;
     padRearm = false;
     hadPadAtRearm = true;

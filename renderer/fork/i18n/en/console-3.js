@@ -124,5 +124,22 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Sem som": "Muted",
   "Som ligado": "Sound on",
   "Sem vibração": "Rumble off",
-  "Vibração ligada": "Rumble on"
+  "Vibração ligada": "Rumble on",
+  // Aviso de BIOS ausente e novos pacotes de som
+  "O emulador": "The emulator",
+  "BIOS ausente para {emu}": "Missing BIOS for {emu}",
+  "{emu} precisa de uma BIOS": "{emu} needs a BIOS",
+  "Jogos de {plat} não iniciam sem o arquivo de BIOS do seu console. Abra a pasta de BIOS ou as configurações do emulador para instalar.": "{plat} games won't start without your console's BIOS file. Open the BIOS folder or emulator settings to install it.",
+  "Jogar mesmo assim": "Play anyway",
+  "Configurar emulador": "Configure emulator",
+  "Abrir pasta da BIOS": "Open BIOS folder",
+  "Era do disco": "Disc-era",
+  "Sala de estar": "Living room",
+  "Melodia": "Melody",
+  "Caixa de música": "Music box",
+  "Xbox, Era do disco, Portátil, Sala de estar, Aero, Melodia, Caixa de música e seus pacotes": "Xbox, Disc-era, Handheld, Living room, Aero, Melody, Music box, and your packs",
+  "Importar pacote de som": "Import sound pack",
+  "Adicione uma pasta ou ZIP com sons próprios de jogos": "Add a folder or ZIP with your own game sounds",
+  "Importação de pacote de som indisponível aqui.": "Sound pack import is unavailable here.",
+  "Pacote de som \"{nome}\" importado e ativado.": "Sound pack \"{nome}\" imported and enabled."
 });

@@ -131,5 +131,49 @@
     return parts.join('');
   }
 
-  window.FORK_CONSOLE_SETTINGS_PS5 = { ICONS, FLAGS, badgeHtml, hintText, catDesc, pickerHtml, l1Html, accountCardHtml, footHtml };
+  const VOL_STEPS = [['0.1', '10%'], ['0.2', '20%'], ['0.3', '30%'], ['0.4', '40%'], ['0.5', '50%'], ['0.6', '60%'], ['0.7', '70%'], ['0.8', '80%'], ['0.9', '90%'], ['1', '100%']];
+  const bootSounds = t => [['chime', 'Chime'], ['bloom', 'Bloom'], ['spark', 'Spark'], ['hush', 'Hush'], ['off', t('Desligado')]];
+  function soundThemeOpts(packs, t) {
+    const base = (window.Sound && window.Sound.choices)
+      ? window.Sound.choices().filter(c => c && c.ready !== false).map(c => [c.id, c.name])
+      : [['xbox', 'Console (Xbox)'], ['disc', t('Era do disco')], ['handheld', t('Portátil')], ['living', t('Sala de estar')], ['aero', 'Aero'], ['melody', t('Melodia')], ['musicbox', t('Caixa de música')], ['instrument', t('Instrumento')]];
+    const seen = new Set(base.map(x => x[0]));
+    for (const p of (Array.isArray(packs) ? packs : [])) {
+      if (p && p.id && !seen.has('pack:' + p.id)) base.push(['pack:' + p.id, p.name || p.id]);
+    }
+    return base;
+  }
+  function musicTrackOpts(t) {
+    const base = [['drift', 'Drift'], ['night', 'Night'], ['glow', 'Glow']];
+    if (window.boxshelf && window.boxshelf.musicList) base.push(['mine', t('Sua música')]);
+    base.push(['off', t('Desligada')]);
+    return base;
+  }
+  function nearestStep(val, def) {
+    const n = typeof val === 'number' && isFinite(val) ? val : def;
+    let best = VOL_STEPS[0][0], bestD = Infinity;
+    for (const [k] of VOL_STEPS) { const d = Math.abs(parseFloat(k) - n); if (d < bestD) { bestD = d; best = k; } }
+    return best;
+  }
+  function applySoundLive(patch, bridge, saveUiPatch, getCfg) {
+    if (bridge && bridge.applySound) { bridge.applySound(patch); return; }
+    saveUiPatch(patch);
+    if (window.Sound) {
+      const s = {};
+      if ('sound' in patch) s.enabled = patch.sound !== false;
+      if ('soundTheme' in patch) s.theme = patch.soundTheme || 'xbox';
+      if ('volume' in patch) s.volume = patch.volume;
+      if ('bootSound' in patch) s.boot = patch.bootSound;
+      if (Object.keys(s).length) window.Sound.set(s);
+      if ('music' in patch || 'musicLevel' in patch || 'sound' in patch) {
+        const ui = (getCfg().ui) || {};
+        const tr = ui.music || 'drift';
+        const lv = typeof ui.musicLevel === 'number' ? ui.musicLevel : 0.4;
+        if (ui.sound === false || tr === 'off' || lv <= 0) window.Sound.ambientStop();
+        else window.Sound.ambientStart({ track: tr, level: lv });
+      }
+    }
+  }
+
+  window.FORK_CONSOLE_SETTINGS_PS5 = { ICONS, FLAGS, badgeHtml, hintText, catDesc, pickerHtml, l1Html, accountCardHtml, footHtml, VOL_STEPS, bootSounds, soundThemeOpts, musicTrackOpts, nearestStep, applySoundLive };
 })();

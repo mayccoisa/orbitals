@@ -54,54 +54,17 @@
   }
   function computeStepState(phase, customPct) {
     const table = {
-      prep: {
-        pct: 24,
-        badge: t('Iniciando jogo'),
-        statusDefault: t('Preparando ambiente do jogo...'),
-        steps: ['active', 'pending', 'pending']
-      },
-      platform: {
-        pct: 62,
-        badge: t('Iniciando jogo'),
-        statusDefault: t('Acionando plataforma e carregando dados...'),
-        steps: ['done', 'active', 'pending']
-      },
-      window: {
-        pct: 86,
-        badge: t('Abrindo janela'),
-        statusDefault: t('Aguardando janela do jogo assumir a tela...'),
-        steps: ['done', 'done', 'active']
-      },
-      ready: {
-        pct: 100,
-        badge: t('Janela pronta'),
-        statusDefault: t('Tudo pronto, iniciando jogo...'),
-        steps: ['done', 'done', 'done']
-      },
-      external: {
-        pct: 100,
-        badge: t('Em execução'),
-        statusDefault: t('Jogo iniciado em janela externa.'),
-        steps: ['done', 'done', 'done']
-      },
-      error: {
-        pct: 100,
-        badge: t('Não iniciou'),
-        statusDefault: t('Não foi possível iniciar este jogo.'),
-        steps: ['done', 'done', 'err']
-      }
+      prep: { pct: 24, badge: t('Iniciando jogo'), statusDefault: t('Preparando ambiente do jogo...'), steps: ['active', 'pending', 'pending'] },
+      platform: { pct: 62, badge: t('Iniciando jogo'), statusDefault: t('Acionando plataforma e carregando dados...'), steps: ['done', 'active', 'pending'] },
+      window: { pct: 86, badge: t('Abrindo janela'), statusDefault: t('Aguardando janela do jogo assumir a tela...'), steps: ['done', 'done', 'active'] },
+      ready: { pct: 100, badge: t('Janela pronta'), statusDefault: t('Tudo pronto, iniciando jogo...'), steps: ['done', 'done', 'done'] },
+      external: { pct: 100, badge: t('Em execução'), statusDefault: t('Jogo iniciado em janela externa.'), steps: ['done', 'done', 'done'] },
+      error: { pct: 100, badge: t('Não iniciou'), statusDefault: t('Não foi possível iniciar este jogo.'), steps: ['done', 'done', 'err'] }
     };
     const row = table[phase] || table.prep;
-    const pct = (typeof customPct === 'number' && Number.isFinite(customPct))
-      ? Math.max(0, Math.min(100, Math.round(customPct)))
-      : row.pct;
+    const pct = (typeof customPct === 'number' && Number.isFinite(customPct)) ? Math.max(0, Math.min(100, Math.round(customPct))) : row.pct;
     const labels = [t('Ambiente pronto'), t('Plataforma acionada'), t('Janela do jogo')];
-    return {
-      pct,
-      badge: row.badge,
-      statusDefault: row.statusDefault,
-      steps: labels.map((label, i) => ({ label, state: row.steps[i] }))
-    };
+    return { pct, badge: row.badge, statusDefault: row.statusDefault, steps: labels.map((label, i) => ({ label, state: row.steps[i] })) };
   }
   function buildLaunchModel(game, shelf, stats) {
     const g = game || {};
@@ -226,25 +189,13 @@
         </div>
       </footer>
     `;
+    const q = s => stageEl.querySelector(s);
     dom = {
-      backdropImg: stageEl.querySelector('[data-fkcl-backdrop]'),
-      posterImg: stageEl.querySelector('[data-fkcl-poster]'),
-      posterFallback: stageEl.querySelector('[data-fkcl-poster-fallback]'),
-      platLogo: stageEl.querySelector('[data-fkcl-plat-logo]'),
-      platName: stageEl.querySelector('[data-fkcl-plat-name]'),
-      statePill: stageEl.querySelector('[data-fkcl-state-pill]'),
-      badge: stageEl.querySelector('[data-fkcl-badge]'),
-      hours: stageEl.querySelector('[data-fkcl-hours]'),
-      title: stageEl.querySelector('[data-fkcl-title]'),
-      status: stageEl.querySelector('[data-fkcl-status]'),
-      pct: stageEl.querySelector('[data-fkcl-pct]'),
-      bar: stageEl.querySelector('[data-fkcl-bar]'),
-      barFill: stageEl.querySelector('[data-fkcl-bar-fill]'),
-      steps: [...stageEl.querySelectorAll('[data-fkcl-step]')],
-      note: stageEl.querySelector('[data-fkcl-note]'),
-      cmd: stageEl.querySelector('[data-fkcl-cmd]'),
-      cancelBtn: stageEl.querySelector('[data-fkcl-cancel]'),
-      cancelLabel: stageEl.querySelector('[data-fkcl-cancel-label]')
+      backdropImg: q('[data-fkcl-backdrop]'), posterImg: q('[data-fkcl-poster]'), posterFallback: q('[data-fkcl-poster-fallback]'),
+      platLogo: q('[data-fkcl-plat-logo]'), platName: q('[data-fkcl-plat-name]'), statePill: q('[data-fkcl-state-pill]'),
+      badge: q('[data-fkcl-badge]'), hours: q('[data-fkcl-hours]'), title: q('[data-fkcl-title]'), status: q('[data-fkcl-status]'),
+      pct: q('[data-fkcl-pct]'), bar: q('[data-fkcl-bar]'), barFill: q('[data-fkcl-bar-fill]'), steps: [...stageEl.querySelectorAll('[data-fkcl-step]')],
+      note: q('[data-fkcl-note]'), cmd: q('[data-fkcl-cmd]'), cancelBtn: q('[data-fkcl-cancel]'), cancelLabel: q('[data-fkcl-cancel-label]')
     };
     if (dom.backdropImg) dom.backdropImg.addEventListener('error', () => { dom.backdropImg.removeAttribute('src'); });
     if (dom.posterImg) dom.posterImg.addEventListener('error', () => { dom.posterImg.removeAttribute('src'); });
