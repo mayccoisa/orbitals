@@ -2,7 +2,7 @@
 // [FORK] Layouts, ferramentas, seletor, modais e navegação por controle e teclado
 
 window.FORK_HUB = (() => {
-  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
+  const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : (p ? String(k).replace(/\{(\w+)\}/g, (m, x) => (p[x] != null ? p[x] : m)) : k);
   const LAYOUTS = [
     {
       id: 'recomp-hub',
@@ -747,6 +747,67 @@ window.FORK_HUB = (() => {
     if (bridge() && bridge().openGuide) bridge().openGuide();
   }
 
+  // [FORK] Aviso de BIOS ausente antes de abrir um jogo de console (evita entrar na abertura 3D para o emulador falhar)
+  const biosCache = new Map();
+  const biosIgnored = new Set();
+  async function checkMissingBios(game, shelf, proceed) {
+    if (!game || game.kind !== 'rom' || !shelf || !shelf.id || biosIgnored.has(shelf.id)) { proceed(); return; }
+    const bs = window.boxshelf;
+    if (!bs || typeof bs.emuSetupStatus !== 'function') { proceed(); return; }
+    let info = biosCache.get(shelf.id);
+    if (info === undefined) {
+      try {
+        const st = await bs.emuSetupStatus(shelf.id);
+        const b = st && st.supported && st.bios;
+        info = b ? { ok: !!b.ok, need: b.need, emu: st.name || '' } : { ok: true };
+      } catch (e) {
+        console.warn('[fork:bios] status:', e && e.message);
+        info = { ok: true };
+      }
+      biosCache.set(shelf.id, info);
+    }
+    if (!info || info.ok || info.need === 'opt' || !window.FORK_MODAL) { proceed(); return; }
+    const esc = window.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+    const emuName = info.emu || shelf.emulatorName || t('O emulador');
+    const platLabel = shelf.name || shelf.title || String(shelf.id).toUpperCase();
+    const modal = window.FORK_MODAL.open({
+      className: 'fk-bios-modal',
+      ariaLabel: t('BIOS ausente para {emu}', { emu: emuName }),
+      html: `<div class="fk-modal-card" style="max-width:540px">
+        <div class="fk-mc-eyebrow">${esc(platLabel)}</div>
+        <h2 style="margin:6px 0 10px">${esc(t('{emu} precisa de uma BIOS', { emu: emuName }))}</h2>
+        <p style="margin:0 0 18px;opacity:.85;line-height:1.45">${esc(t('Jogos de {plat} não iniciam sem o arquivo de BIOS do seu console. Abra a pasta de BIOS ou as configurações do emulador para instalar.', { plat: platLabel }))}</p>
+        <div class="fk-modal-actions" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end">
+          <button type="button" class="fk-btn" data-bios-act="anyway">${esc(t('Jogar mesmo assim'))}</button>
+          <button type="button" class="fk-btn" data-bios-act="setup">${esc(t('Configurar emulador'))}</button>
+          <button type="button" class="fk-btn primary" data-bios-act="folder">${esc(t('Abrir pasta da BIOS'))}</button>
+        </div>
+      </div>`
+    });
+    modal.querySelector('[data-bios-act="folder"]').addEventListener('click', () => {
+      biosCache.delete(shelf.id);
+      if (bs.openBiosFolder) bs.openBiosFolder(shelf.id).catch(e => console.warn('[fork:bios] openBiosFolder:', e && e.message));
+      modal._fkClose();
+    });
+    modal.querySelector('[data-bios-act="setup"]').addEventListener('click', () => {
+      biosCache.delete(shelf.id);
+      modal._fkClose();
+      if (bridge() && bridge().openSettings) bridge().openSettings({ page: shelf.id });
+    });
+    modal.querySelector('[data-bios-act="anyway"]').addEventListener('click', () => {
+      biosIgnored.add(shelf.id);
+      modal._fkClose();
+      proceed();
+    });
+  }
+
+  function doLaunchGame(g, sh) {
+    if (!bridge()) return;
+    if (activeTheme === 'console' && window.FORK_CONSOLE_LAUNCH) window.FORK_CONSOLE_LAUNCH.begin(g, sh, makeContext());
+    closeHubForLaunch();
+    bridge().launchGame(g, sh);
+  }
+
   function launchById(gameId) {
     if (!gameId || !bridge() || !bridge().getShelves) return;
     for (const sh of bridge().getShelves() || []) {
@@ -757,8 +818,10 @@ window.FORK_HUB = (() => {
         const LL = window.FORK_LOCAL_LIB;
         if (blockRelaunch(g)) return; // D6: o jogo já está em sessão
         if (g.source === 'local' && LL && LL.guardLaunch && !LL.consumePass(g.id)) { LL.guardLaunch(g, () => launchById(gameId)); return; }
-        closeHubForLaunch();
-        bridge().launchGame(g, sh);
+        checkMissingBios(g, sh, () => {
+          closeHubForLaunch();
+          bridge().launchGame(g, sh);
+        });
         return;
       }
     }
@@ -823,8 +886,10 @@ window.FORK_HUB = (() => {
         if (game && game.source === 'local' && LL && LL.guardLaunch && !LL.consumePass(game.id)) {
           return LL.guardLaunch(game, () => makeContext().launchGame(game, shelf));
         }
-        closeHubForLaunch();
-        bridge().launchGame(game, shelf);
+        checkMissingBios(game, shelf, () => {
+          closeHubForLaunch();
+          bridge().launchGame(game, shelf);
+        });
       },
       openDetails: (game, shelf) => {
         if (!game) return;
@@ -1064,6 +1129,7 @@ window.FORK_HUB = (() => {
   }
 
   function onReturnFromGameOrPanel() {
+    biosCache.clear();
     endLaunchHandoff();
     launchLateUntil = 0; // voltou do jogo ou de um painel: nada de abertura atrasada para vigiar
     armPad();
@@ -1225,8 +1291,8 @@ window.FORK_HUB = (() => {
     const pKey = padKeyOf(gp);
     const freshPad = !seenPads.has(pKey);
     if (freshPad) seenPads.add(pKey);
-    const wakeFirstPress = newlyConnectedPads.delete(pKey) && !hadPadAtRearm;
-    const stale = (padRearm || t - lastPadT > 1000) && !wakeFirstPress;
+    const wakeFirstPress = (newlyConnectedPads.delete(pKey) || freshPad) && !hadPadAtRearm;
+    const stale = (padRearm || t - lastPadT > 2500) && !wakeFirstPress;
     padRearm = false;
     hadPadAtRearm = true;
     lastPadT = t;
@@ -1934,7 +2000,7 @@ window.FORK_HUB = (() => {
       if (id === 'padrao' && activeMode === 'shelf3d') closeVisualOnly(); // fecha o véu se o Console foi cancelado
       return Promise.resolve(id);
     }
-    padRearm = true;
+    armPad();
     padCooldownUntil = Math.max(padCooldownUntil, performance.now() + 300);
     // [FORK] Troca entre Console e Desktop mantém o perfil ativo sem reabrir "Quem vai jogar?"
     if (persist) window.FORK_ACCOUNT_CHOSEN = true;

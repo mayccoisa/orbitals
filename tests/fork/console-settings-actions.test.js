@@ -53,3 +53,54 @@ test('desktop-settings: checkUpdates, refreshSteam e createShortcuts têm fallba
   const mSc = ds.match(/else if \(act === 'createShortcuts'\)[\s\S]*?(?=else if \(act === 'refreshSteam')/);
   assert.ok(mSc && /Atalhos criados na Área de Trabalho e no Menu Iniciar/.test(mSc[0]), 'createShortcuts tem fallback de mensagem');
 });
+
+test('console-settings: expõe os novos sons do Boxshelf (disc, handheld, living) e importação de pacotes', () => {
+  for (const id of ['xbox', 'disc', 'handheld', 'living', 'aero', 'melody', 'musicbox']) {
+    assert.ok(SRC.includes(`'${id}'`), `pacote de som ${id} precisa estar listado em SOUND_THEMES`);
+  }
+  assert.match(SRC, /id:\s*'soundTheme'/, 'seletor de pacote de som dos menus existe');
+  assert.match(SRC, /id:\s*'importSoundPack'/, 'ação de importar pacote de som customizado existe');
+  assert.match(SRC, /soundPackPick\('folder'\)/, 'usa IPC soundPackPick para importar pacote');
+});
+
+test('manager: aviso de BIOS ausente bloqueia abertura de ROM até confirmar ou configurar', async () => {
+  const vm = require('node:vm');
+  let launched = 0;
+  let modalHtml = '';
+  const listeners = {};
+  const fakeModal = {
+    _fkClose() {},
+    querySelector(sel) {
+      return { addEventListener: (_ev, fn) => { listeners[sel] = fn; } };
+    }
+  };
+  const sandbox = {
+    console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => 0 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    document: { body: { contains: () => true, appendChild() {} }, activeElement: null, getElementById: () => null, querySelectorAll: () => [], addEventListener: () => {} }
+  };
+  sandbox.window = sandbox;
+  sandbox.window.addEventListener = () => {};
+  sandbox.window.boxshelf = {
+    emuSetupStatus: async () => ({ supported: true, name: 'PCSX2', bios: { ok: false, need: 'req' } }),
+    openBiosFolder: async () => true
+  };
+  sandbox.window.FORK_MODAL = {
+    open(opts) { modalHtml = opts.html; return fakeModal; },
+    top: () => null
+  };
+  sandbox.window.BS_FORK_BRIDGE = {
+    getShelves: () => [{ id: 'ps2', name: 'PlayStation 2', games: [{ id: 'ps2:gow', kind: 'rom', title: 'God of War' }] }],
+    launchGame: () => { launched++; },
+    playSfx: () => {}
+  };
+  const mgrSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'renderer', 'fork', 'layouts', 'manager.js'), 'utf8');
+  vm.runInNewContext(mgrSrc, sandbox);
+  sandbox.window.FORK_HUB.launchById('ps2:gow');
+  await new Promise(r => setImmediate(r));
+  assert.equal(launched, 0, 'não deve lançar o jogo enquanto BIOS obrigatória está ausente');
+  assert.match(modalHtml, /PCSX2 precisa de uma BIOS/, 'modal de aviso de BIOS ausente foi exibida');
+  listeners['[data-bios-act="anyway"]']();
+  assert.equal(launched, 1, 'clicar em Jogar mesmo assim segue com o lançamento');
+});

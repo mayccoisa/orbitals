@@ -468,7 +468,10 @@
       ? `<button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-add" data-fx-default data-fx-hints="ok:${t('Adicionar pasta')};back:${backHint}">${t('Adicionar pasta')}</button>`
       : '';
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:${t('Trocar ordenação')};x:${t('Ordenar')}${mHint};back:${backHint}" title="${t('Mudar ordenação (X)')}">${esc(t('Ordenar: {s}', { s: sortObj.label }))}</button>`;
-    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${emuRefreshBtn}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
+    const headTitle = platLogo
+      ? `<h1 class="fkl-title" aria-label="${esc(title)}"><img class="fkl-head-logo" src="${esc(platLogo)}" alt="${esc(title)}"></h1>`
+      : `<h1 class="fkl-title">${esc(title)}</h1>`;
+    return `<div class="fkl-head">${headTitle}<p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${emuRefreshBtn}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
       ${fl ? L3().html(st, backHint, title) : ''}<div class="fkl-grid" role="list" aria-label="${esc(t('Jogos de {title}', { title }))}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? t('Nenhum favorito ainda') : isLocal ? t('Nenhuma pasta de jogos ainda') : allHidden ? t('Nenhum jogo instalado') : t('Nenhum jogo aqui'), text: emptyText, action: emptyAction || undefined }, `<p class="fkl-lead">${emptyText}</p>${emptyAction}`)}</div>`;
   }
 

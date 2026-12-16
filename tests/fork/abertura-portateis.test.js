@@ -43,6 +43,7 @@ for (const skin of ['psp','sw']) {
   });
 }
 for (const [skin,coords] of Object.entries({
+  megadrive:[0,.169,0],snes:[0,.224,0],n64:[0,.177,0],x360:[0,0,0],
   ps3:[0,.69,0],ps4:[0,.69,0],mastersystem:[0,.115,0],xbox:[0,0,0],
   sw:[0,.344,0],psp:[0,.337,-.035],psx:[0,0,.049],gba:[0,.224,.084]
 })) {
@@ -62,7 +63,7 @@ for (const [skin,coords] of Object.entries({
     const local = () => reader.worldToLocal(media.position.clone());
     const aligned = () => assert.ok(media.quaternion.angleTo(reader.getWorldQuaternion(new T.Quaternion()))<1e-6);
     const seat = new T.Vector3(...coords);
-    const axis = ['psx','xbox'].includes(skin)?'z':'y';
+    const axis = ['psx','xbox','x360'].includes(skin)?'z':'y';
     const rollers = ['ps3','ps4'].includes(skin);
     let last = Infinity;
     for(let i=0;i<=100;i++) {
@@ -70,7 +71,7 @@ for (const [skin,coords] of Object.entries({
       camera.updateMatrixWorld();
       const center = media.position.clone().project(camera);
       assert.ok(Math.abs(center.x)<1 && Math.abs(center.y)<1,'mídia fora de quadro');
-      if(i<(rollers?61:['xbox','mastersystem'].includes(skin)?78:76)) continue;
+      if(i<(rollers?61:['xbox','mastersystem','megadrive','snes','n64','x360'].includes(skin)?78:76)) continue;
       aligned();
       const p = local();
       const distance=Math.abs(p[axis]-seat[axis]);
@@ -142,7 +143,7 @@ test('psx só acende o LED ao travar POWER depois de fechar a tampa', () => {
   assert.ok(camera.position.distanceTo(start)<1e-6);
 });
 
-for(const skin of ['ps3','ps4','xbox','mastersystem']) {
+for(const skin of ['ps3','ps4','xbox','mastersystem','megadrive','snes','n64','x360']) {
   test(skin+' mantém o caminho da mídia livre na entrada do leitor', () => {
     const {T,build}=portable();
     const scene=new T.Scene();
@@ -151,12 +152,12 @@ for(const skin of ['ps3','ps4','xbox','mastersystem']) {
     scene.updateMatrixWorld(true);
     const reader=scene.getObjectByName('leitor');
     const frame=reader.parent;
-    const cart=skin==='mastersystem', tray=skin==='xbox';
+    const cart=['mastersystem','megadrive','snes','n64'].includes(skin), tray=['xbox','x360'].includes(skin);
     // Traçar linhas entre a frente e o fundo do canal, sem contar a bandeja móvel.
     const fixed=frame.children.filter(obj=>obj!==reader);
     const direction=new T.Vector3(0,cart?-1:1,0).applyQuaternion(reader.getWorldQuaternion(new T.Quaternion()));
     const reach=cart?.57:tray?1.38:1.33;
-    const span=tray?.657:cart?.494:.593;
+    const span=({megadrive:.55,snes:.68,n64:.58})[skin] || (tray?.657:cart?.494:.593);
     for(const x of [-span,0,span]) for(const z of cart?[-.069,.069]:[-.006,.006]) {
       const origin=reader.localToWorld(new T.Vector3(x,cart?.38:tray?.72:-.05,z));
       const ray=new T.Raycaster(origin,direction,0,reach);
@@ -227,3 +228,43 @@ test('Xbox clássico mantém a chave menor abaixo do único anel de luz', () => 
     part.position.z>1.23 && part.position.x===0);
   assert.ok(keys.some(key=>key.position.y<rings[0].position.y && key.geometry.parameters.radiusTop<.05));
 });
+
+for(const skin of ['megadrive','snes','n64']) {
+  test(skin+' abre o leitor antes do contato e só liga após assentar', () => {
+    const {T,build,timing}=portable();
+    const scene=new T.Scene();
+    const draw=build(scene,new T.PerspectiveCamera(),{skin},()=>{},()=>true);
+    const reader=scene.getObjectByName('leitor');
+    const gates=reader.getObjectsByProperty('name','aba');
+    const power=scene.getObjectByName('chave');
+    const media=scene.getObjectByName('midia');
+    const pack=scene.getObjectByName('caixa');
+    let led;
+    scene.traverse(obj=>{if(obj.material?.name==='indicador') led=obj.material;});
+    draw(1,1);
+    assert.equal(gates.length,skin==='snes'?1:2);
+    assert.ok(gates.every(g=>g.rotation.x===0));
+    const off=led.color.getHex(), start=power.position.clone();
+    if(skin!=='megadrive') {
+      draw(3,.32);
+      const point=pack.worldToLocal(media.position.clone());
+      assert.ok(point.y-(skin==='snes'?.44:.375)>.635);
+      assert.ok(Math.abs(point.x)<1e-6);
+      assert.ok(media.quaternion.angleTo(pack.quaternion)<1e-6);
+    }
+    draw(3,.81);
+    const bottom=reader.worldToLocal(media.position.clone()).y-
+      ({megadrive:.364,snes:.44,n64:.375})[skin];
+    assert.ok(bottom>0);
+    assert.ok(gates.every(g=>Math.abs(g.rotation.x)>1.55));
+    draw(4,1);
+    assert.ok(power.position.distanceTo(start)<1e-6);
+    assert.equal(led.color.getHex(),off);
+    const {click,close}=timing[skin];
+    draw(5,(click-1)/close);
+    assert.equal(led.color.getHex(),off);
+    draw(5,click/close);
+    assert.ok(power.position.distanceTo(start)>.08);
+    assert.notEqual(led.color.getHex(),off);
+  });
+}

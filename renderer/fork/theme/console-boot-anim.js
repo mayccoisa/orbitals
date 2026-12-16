@@ -11,6 +11,10 @@
   // Plataforma → modelo fiel + gesto do drive + mídia (o que o jogo vem: DVD, cartucho, UMD, disquete).
   // Só entra aqui o que tem modelo desenhado; o resto cai na abertura de sempre.
   const PLATFORMS = {
+    megadrive: { skin: 'megadrive', drive: 'slot', media: 'cart', mediaMm: 110 },
+    snes: { skin: 'snes', drive: 'slot', media: 'cart', mediaMm: 136 },
+    n64: { skin: 'n64', drive: 'slot', media: 'cart', mediaMm: 116 },
+    x360: { skin: 'x360', drive: 'tray', media: 'disc', mediaMm: 120 },
     ps3: { skin: 'ps3', drive: 'slot', media: 'disc', mediaMm: 120 },
     ps4: { skin: 'ps4', drive: 'slot', media: 'disc', mediaMm: 120 },
     mastersystem: { skin: 'mastersystem', drive: 'slot', media: 'cart', mediaMm: 100 },
@@ -88,7 +92,7 @@
   function buildModel(g, shelf) {
     const sh = shelfOf(g, shelf);
     const systemId = String((sh && sh.id) || '').toLowerCase();
-    const id = systemId === "ps1" ? "psx" : systemId;
+    const id = systemId === 'ps1' ? 'psx' : systemId === 'xbox360' ? 'x360' : systemId;
     const info = Object.hasOwn(PLATFORMS,id) ? PLATFORMS[id] : null;
     const name = (sh && (sh.name || sh.title)) || (id ? id.toUpperCase() : '');
     return {
@@ -372,18 +376,40 @@
       setStep(5);
       return true;
     }
-    at(0, () => { setStep(1); sound('playLaunchStart'); rumble(.45, .25, 90); });
-    at(MS.open, () => { if (!scene3d) measure(); setStep(2, MS.rise - MS.open); sound(m.drive==='tray' ? 'playDriveOpen' : 'playMediaSeat'); rumble(.3, .2, 60); });
-    at(MS.rise, () => { setStep(3, MS.seat - MS.rise); sound('playMediaRise'); });
-    at(MS.seat, () => { setStep(4); sound('playMediaSeat'); rumble(.55, .4, 110); });
-    at(MS.run, () => { setStep(5, closing); if (!scene3d) sound('playLaunchReady'); rumble(.25, .2, 60); });
-    if (scene3d && MS.click) at(MS.run + MS.click, () => {
-      sound('playPowerClick');
-      rumble(.32,.16,55);
+    const openDur = Math.max(0, MS.rise - MS.open);
+    const riseDur = Math.max(0, MS.seat - MS.rise);
+    const seatDur = Math.max(0, MS.run - MS.seat);
+    setStep(1);
+    sound('playLaunchStart');
+    rumble(.45, .25, 90);
+    // Encadeia os passos por duração relativa para um engasgo inicial nunca empilhar e pular toda a cena num tick.
+    at(MS.open, () => {
+      if (!scene3d) measure();
+      setStep(2, openDur);
+      sound(m.drive === 'tray' ? 'playDriveOpen' : 'playMediaSeat');
+      rumble(.3, .2, 60);
+      at(openDur, () => {
+        setStep(3, riseDur);
+        sound('playMediaRise');
+        at(riseDur, () => {
+          setStep(4);
+          sound('playMediaSeat');
+          rumble(.55, .4, 110);
+          at(seatDur, () => {
+            setStep(5, closing);
+            if (!scene3d) sound('playLaunchReady');
+            rumble(.25, .2, 60);
+            if (scene3d && MS.click) at(MS.click, () => {
+              sound('playPowerClick');
+              rumble(.32, .16, 55);
+            });
+            if (scene3d) at(closing, () => sound('playLaunchReady'));
+            // Rede de segurança: sem onRunReady (janela externa, jogo que demora), a cena fica de pé, sem animar nada.
+            at(Math.max(1200, closing), () => { if (stage) stage.classList.add('is-holding'); });
+          });
+        });
+      });
     });
-    if (scene3d) at(MS.run + closing, () => sound('playLaunchReady'));
-    // Rede de segurança: sem onRunReady (janela externa, jogo que demora), a cena fica de pé, sem animar nada.
-    at(MS.run + Math.max(1200,closing), () => { if (stage) stage.classList.add('is-holding'); });
 
     void done;      // quem fecha a tela é o onRunReady (abaixo) ou o fim do jogo
     void hideAfter;

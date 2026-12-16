@@ -84,6 +84,9 @@
       duration = ms;
       redraw();
     }
+    // Desenha o 1º quadro agora para compilar shaders e sombras antes da linha do tempo começar a contar.
+    draw(1, 1);
+    renderer.render(scene, camera);
     setStep(1);
 
     function resize() {

@@ -84,12 +84,15 @@
   const LUCKY_MODES = [['off', t('Padrão')], ['aureum', 'Aureum Rift'], ['matrix', 'Matrix Terminal']];
   const VOL_STEPS = [['0.1', '10%'], ['0.2', '20%'], ['0.3', '30%'], ['0.4', '40%'], ['0.5', '50%'], ['0.6', '60%'], ['0.7', '70%'], ['0.8', '80%'], ['0.9', '90%'], ['1', '100%']];
   const BOOT_SOUNDS = [['chime', 'Chime'], ['bloom', 'Bloom'], ['spark', 'Spark'], ['hush', 'Hush'], ['off', t('Desligado')]];
-  function soundThemeOpts() {
-    if (window.Sound && window.Sound.choices) {
-      const list = window.Sound.choices().filter(c => c && c.ready !== false).map(c => [c.id, c.name]);
-      if (list.length) return list;
+  function soundThemeOpts(packs) {
+    const base = (window.Sound && window.Sound.choices)
+      ? window.Sound.choices().filter(c => c && c.ready !== false).map(c => [c.id, c.name])
+      : [['xbox', 'Console (Xbox)'], ['disc', t('Era do disco')], ['handheld', t('Portátil')], ['living', t('Sala de estar')], ['aero', 'Aero'], ['melody', t('Melodia')], ['musicbox', t('Caixa de música')], ['instrument', t('Instrumento')]];
+    const seen = new Set(base.map(x => x[0]));
+    for (const p of (Array.isArray(packs) ? packs : [])) {
+      if (p && p.id && !seen.has('pack:' + p.id)) base.push(['pack:' + p.id, p.name || p.id]);
     }
-    return [['xbox', 'Console (Xbox)'], ['aero', 'Aero'], ['instrument', t('Instrumento')], ['disc', 'Disc-era'], ['handheld', 'Handheld'], ['living', 'Living room']];
+    return base;
   }
   function musicTrackOpts() {
     const base = [['drift', 'Drift'], ['night', 'Night'], ['glow', 'Glow']];
@@ -181,12 +184,13 @@
     let picker = null; // { rowId, title, sub, opts: [[k, label]], curKey, idx }
     let statusMsg = '';
     let back = null;
-    let snap = { hub: null, consoleBoot: null, updater: null, local: null, captures: null, guide: null, discord: null, profiles: null };
+    let snap = { hub: null, consoleBoot: null, updater: null, local: null, captures: null, guide: null, discord: null, profiles: null, soundPacks: [] };
     async function loadSnapshot() {
       const f = forkApi();
       if (!f) return;
+      const bs = window.boxshelf || null;
       const safe = p => (p ? p.catch(() => null) : Promise.resolve(null));
-      const [hub, cb, upd, loc, cap, gui, disc, prof, sc, outs] = await Promise.all([
+      const [hub, cb, upd, loc, cap, gui, disc, prof, sc, outs, packs] = await Promise.all([
         safe(f.hubState && f.hubState()),
         safe(f.consoleBootState && f.consoleBootState()),
         safe(f.updaterState && f.updaterState()),
@@ -196,10 +200,11 @@
         safe(f.discordGetConfig && f.discordGetConfig()),
         safe(f.profilesList && f.profilesList()),
         safe(f.shortcutsState && f.shortcutsState()),
-        safe(window.Shelf && window.Shelf.audioOutputs && window.Shelf.audioOutputs())
+        safe(window.Shelf && window.Shelf.audioOutputs && window.Shelf.audioOutputs()),
+        safe(bs && bs.soundPacks && bs.soundPacks())
       ]);
       const audioOutputs = [['', t('Padrão do Windows')], ...(Array.isArray(outs) ? outs.filter(d => d && d.id).map(d => [d.id, d.label || d.id]) : [])];
-      snap = { hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof, shortcuts: sc, audioOutputs };
+      snap = { hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof, shortcuts: sc, audioOutputs, soundPacks: Array.isArray(packs) ? packs : [] };
       if (back) paint();
       if (window.FORK_CONSOLE_SETTINGS_NATIVE) { await window.FORK_CONSOLE_SETTINGS_NATIVE.load().catch(() => {}); if (back) paint(); }
     }
@@ -241,7 +246,7 @@
         const cur = (window.FORK_LUCKY_THEME && window.FORK_LUCKY_THEME.state().variant) || 'off';
         return { opts: LUCKY_MODES, cur, def: 'off' };
       }
-      if (rowId === 'soundTheme') return { opts: soundThemeOpts(), cur: ui.soundTheme || 'xbox', def: 'xbox' };
+      if (rowId === 'soundTheme') return { opts: soundThemeOpts(snap.soundPacks), cur: ui.soundTheme || 'xbox', def: 'xbox' };
       if (rowId === 'soundVolume') return { opts: VOL_STEPS, cur: nearestStep(ui.volume, 0.7), def: '0.7' };
       if (rowId === 'bootSound') return { opts: BOOT_SOUNDS, cur: ui.bootSound || 'chime', def: 'chime' };
       if (rowId === 'musicTrack') {
@@ -331,15 +336,23 @@
         ];
       }
       if (catId === 'sound') {
-        const themes = soundThemeOpts();
+        const customPacks = (snap.soundPacks || []).filter(p => p && p.id);
+        const themes = soundThemeOpts(customPacks);
         const tracks = musicTrackOpts();
         const outs = (snap.audioOutputs && snap.audioOutputs.length) ? snap.audioOutputs : [['', t('Padrão do Windows')]];
         const curMusic = ({ calm: 'drift', lounge: 'night', chime: 'glow' })[ui.music] || ui.music || 'drift';
         const curVol = nearestStep(ui.volume, 0.7);
         const curMVol = nearestStep(ui.musicLevel, 0.4);
+        const perConsoleCount = ui.consoleSounds && typeof ui.consoleSounds === 'object' ? Object.keys(ui.consoleSounds).filter(k => ui.consoleSounds[k]).length : 0;
+        const soundExtraVal = [
+          perConsoleCount ? t({ one: '1 console', other: '{n} consoles' }, { n: perConsoleCount }) : '',
+          customPacks.length ? t({ one: '1 pacote', other: '{n} pacotes' }, { n: customPacks.length }) : ''
+        ].filter(Boolean).join(' · ');
         return [
           { section: t('Efeitos'), id: 'toggleSound', type: 'toggle', title: t('Efeitos sonoros'), sub: t('Sons ao navegar pelos menus e abrir telas'), on: ui.sound !== false },
-          { id: 'soundTheme', type: 'select', title: t('Estilo dos sons'), sub: t('Escolha o pacote de som da interface (Xbox, Aero, Instrumento…)'), val: optLabel(themes, ui.soundTheme || 'xbox', 'xbox'), key: ui.soundTheme || 'xbox' },
+          { id: 'soundTheme', type: 'select', title: t('Estilo dos sons'), sub: t('Xbox, Era do disco, Portátil, Sala de estar, Aero, Melodia, Caixa de música e seus pacotes'), val: optLabel(themes, ui.soundTheme || 'xbox', 'xbox'), key: ui.soundTheme || 'xbox' },
+          { id: 'importSoundPack', type: 'link', title: t('Importar pacote de som'), sub: t('Adicione uma pasta ou ZIP com sons próprios de jogos') },
+          { id: 'openSound', type: 'link', title: t('Som por console e ajustes avançados'), sub: t('Defina um som diferente por console e gerencie pacotes customizados'), val: soundExtraVal },
           { id: 'soundVolume', type: 'select', title: t('Volume dos efeitos'), sub: t('Intensidade dos cliques e confirmações'), val: optLabel(VOL_STEPS, curVol, '0.7'), key: curVol },
           { id: 'bootSound', type: 'select', title: t('Som de inicialização'), sub: t('Toque ao abrir o Orbitals Game'), val: optLabel(BOOT_SOUNDS, ui.bootSound || 'chime', 'chime'), key: ui.bootSound || 'chime' },
           { section: t('Música de fundo'), id: 'musicTrack', type: 'select', title: t('Música do menu'), sub: t('Áudio ambiente tocando suavemente enquanto você navega'), val: optLabel(tracks, curMusic, 'drift'), key: curMusic },
@@ -408,7 +421,7 @@
         else if (window.FORK_HUB && window.FORK_HUB.ensureLuckyTheme) window.FORK_HUB.ensureLuckyTheme().then(apply);
         statusMsg = next === 'off' ? t('Tema padrão restaurado.') : t('Tema raro {nome} ativado nesta sessão.', { nome: optLabel(LUCKY_MODES, next) });
       } else if (rowId === 'soundTheme') {
-        const themes = soundThemeOpts();
+        const themes = soundThemeOpts(snap.soundPacks);
         applySoundLive({ sound: true, soundTheme: next });
         if (window.Sound && window.Sound.play) window.Sound.play('open');
         statusMsg = t('Estilo de som: {estilo}.', { estilo: optLabel(themes, next) });
@@ -622,6 +635,25 @@
           const next = ui.sound === false;
           applySoundLive({ sound: next });
           if (next && window.Sound && window.Sound.play) window.Sound.play('open');
+        }
+        else if (rowId === 'openSound') { openUpstreamPage('sound'); return; }
+        else if (rowId === 'importSoundPack') {
+          const bs = window.boxshelf || null;
+          if (!bs || typeof bs.soundPackPick !== 'function') {
+            openUpstreamPage('sound');
+            return;
+          }
+          const pack = await bs.soundPackPick('folder');
+          if (pack && pack.id) {
+            if (typeof bs.soundPacks === 'function') {
+              const packs = await bs.soundPacks().catch(() => null);
+              if (Array.isArray(packs)) snap.soundPacks = packs;
+            }
+            const next = 'pack:' + pack.id;
+            applySoundLive({ sound: true, soundTheme: next });
+            if (window.Sound && window.Sound.play) window.Sound.play('open');
+            statusMsg = t('Pacote de som "{nome}" importado e ativado.', { nome: pack.name || pack.id });
+          }
         }
         else if (rowId === 'toggleMuseumRoom') {
           applySoundLive({ museumRoom: ui.museumRoom === false });

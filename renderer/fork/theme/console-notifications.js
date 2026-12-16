@@ -240,10 +240,10 @@
       if (capUrl) thumbs.push(capUrl);
     }
     const plat = String(d.platformLabel || '').trim();
-    const eyebrow = plat ? t('Sessão encerrada · {plat}', { plat }) : t('Sessão encerrada');
     const platLogoSrc = (d.platformId && root.FORK_CONSOLE && typeof root.FORK_CONSOLE.platLogo === 'function')
       ? root.FORK_CONSOLE.platLogo(d.platformId, { source: d.platformId })
       : '';
+    const eyebrow = (!platLogoSrc && plat) ? t('Sessão encerrada · {plat}', { plat }) : t('Sessão encerrada');
 
     const achTotal = Number(d.achTotal) || 0;
     const achEarned = Number(d.achEarned) || 0;
@@ -275,7 +275,7 @@
             <div class="fkc-session-poster">${posterUrl ? `<img src="${esc(posterUrl)}" alt="${esc(d.title || t('Jogo'))}">` : MINI_ICONS.game}</div>
             <div class="fkc-session-meta">
               <div class="fkc-session-kicker">
-                ${platLogoSrc ? `<img class="fkc-plat-inline" src="${esc(platLogoSrc)}" alt="">` : ''}
+                ${platLogoSrc ? `<img class="fkc-plat-inline" src="${esc(platLogoSrc)}" alt="${esc(plat)}" title="${esc(plat)}">` : ''}
                 <span class="fkc-session-eyebrow">${esc(eyebrow)}</span>
               </div>
               <h2 class="fkc-session-title">${esc(d.title || t('Jogo'))}</h2>

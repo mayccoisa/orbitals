@@ -120,3 +120,12 @@ Comparação com as fotos frontais acima e o quadro inicial de Solstício. Medid
 * [PS4 original visto por trás](https://commons.wikimedia.org/wiki/File:Sony-PlayStation-4-PS4-Console-BL.jpg). Painel brilhante com cerca de 38% da largura, junta escura entre os dois andares e conectores recuados. A tampa brilhante da primeira série diferencia este modelo da revisão fosca.
 * [Master System visto por trás](https://commons.wikimedia.org/wiki/File:Sega-Master-System-Console-BL.jpg). Laterais triangulares, mudança de inclinação junto ao leitor e recorte frontal de cartão com cerca de 15% da largura. Usar a frente do Power Base de exportação com RESET e PAUSE.
 * [Xbox em perspectiva](https://commons.wikimedia.org/wiki/File:Xbox-Classic-Console-wBoth.jpg). Aletas verticais contínuas, recuo no centro frontal e medalhão encaixado com cerca de 20% da largura. Manter a bandeja à esquerda e o botão maior acima do menor.
+
+### Terceira rodada de consoles de mesa
+
+Manter o fluxo em cinco poses, as caixas do Inspect, a arte da biblioteca e a barra de cada tema. Usar o roteiro isolado com Solstício nos temas Console e Padrão. As dimensões de encaixe, espessuras e cursos dos comandos são estimativas em escala, com 100 mm por unidade.
+
+* [Mega Drive Model 1 de exportação](https://commons.wikimedia.org/wiki/File:Sega-Mega-Drive-EU-Mk1-wController-FL.jpg). Disco elevado com leitor de cartucho, controle de volume à esquerda, chave de energia e saída de fone. Usar a inscrição Mega Drive e a marca SEGA do catálogo. O cartucho comum tem perfil baixo. A medida de 132 mm do catálogo é alta demais para esta referência.
+* [Super Nintendo original](https://commons.wikimedia.org/wiki/File:Nintendo-Super-NES-Console-FL.jpg). Gabinete cinza em níveis, duas teclas roxas, EJECT central e controle com sete contatos. Cartucho de 136 × 88 × 20 mm, caixa horizontal de papel cartão.
+* [Nintendo 64 grafite](https://commons.wikimedia.org/wiki/File:Nintendo-64-Console-FL.jpg) e [perfil](https://commons.wikimedia.org/wiki/File:Nintendo-64-Console-FR.jpg). Frente arqueada com quatro portas claras, tampa de expansão, duas abas na entrada. Cartucho com topo curvo de 116 × 75 × 18,5 mm.
+* [Xbox 360 Pro branco](https://commons.wikimedia.org/wiki/File:Microsoft-Xbox-360-Pro-Console-FL.jpg) e [vista oposta](https://commons.wikimedia.org/wiki/File:Microsoft-Xbox-360-Pro-Console-FR.jpg). Aparelho horizontal com HD, laterais perfuradas, anel de quatro segmentos e DVD de 120 mm na bandeja cromada. Xbox PC segue sem cena.

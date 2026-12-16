@@ -232,7 +232,7 @@
           <span class="fks-feat-media">
             ${featImg ? `<img src="${esc(featImg)}" alt="${esc(it.name)}" loading="eager" onerror="this.remove()">` : ico('store')}
             <span class="fks-feat-pills">
-              ${steamLogo ? `<span class="fks-pill"><img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="">Steam</span>` : '<span class="fks-pill">Steam</span>'}
+              ${st.tab === 'upcoming' ? '' : (steamLogo ? `<span class="fks-pill"><img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="Steam"></span>` : '<span class="fks-pill">Steam</span>')}
               ${it.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}${t('Na sua lista')}</span>` : `<span class="fks-pill">${t('Destaque')}</span>`}
               ${owned ? `<span class="fks-pill">${ico('library')}${t('Na sua biblioteca')}</span>` : ''}
             </span>
@@ -397,7 +397,7 @@
         </div>
         <div class="fks-offer-copy">
           <div class="fks-hero-pills">
-            <span class="fks-pill">${steamLogo ? `<img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="">` : ''}${t('Loja Steam')}</span>
+            ${(item.isComingSoon || (st && st.tab === 'upcoming')) ? '' : `<span class="fks-pill">${steamLogo ? `<img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="${esc(t('Loja Steam'))}">` : esc(t('Loja Steam'))}</span>`}
             ${item.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}${t('Na lista de desejos')}</span>` : ''}
             ${matched ? `<span class="fks-pill">${ico('library')}${t('Na sua biblioteca')}</span>` : ''}
             ${detail && detail.controllerLabel ? `<span class="fks-pill">${ico('game')}${esc(detail.controllerLabel)}</span>` : ''}
