@@ -286,6 +286,18 @@ html[data-lucky-theme] .rc-me.active {
   transform: translateY(-1px);
   border-color: var(--fk-lucky-focus);
 }
+.fk-lucky-badge.is-docked {
+  position: static;
+  width: 100%;
+  justify-content: center;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  box-shadow: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .fk-lucky-modal-txt {
   margin: 0 0 18px;
   font-size: 13.5px;

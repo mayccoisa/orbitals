@@ -150,7 +150,14 @@
       badgeEl.type = 'button';
       badgeEl.className = 'fk-lucky-badge';
       badgeEl.addEventListener('click', () => confirmDeactivate());
-      document.body.appendChild(badgeEl);
+    }
+    const slot = !document.body.classList.contains('fkc-console-theme') && document.querySelector('[data-lucky-slot]');
+    if (slot) {
+      badgeEl.classList.add('is-docked');
+      if (badgeEl.parentNode !== slot) slot.appendChild(badgeEl);
+    } else {
+      badgeEl.classList.remove('is-docked');
+      if (badgeEl.parentNode !== document.body) document.body.appendChild(badgeEl);
     }
     badgeEl.title = t('Sessão de sorte ativada · clique para voltar ao tema padrão');
     badgeEl.innerHTML = `<span aria-hidden="true">✦</span><span>${esc(t('TEMA OCULTO · {nome}', { nome: info.name }))}</span>`;
@@ -250,6 +257,7 @@
     roll,
     activate,
     deactivate,
+    syncBadge,
     state,
     onChange,
     _resetForTests

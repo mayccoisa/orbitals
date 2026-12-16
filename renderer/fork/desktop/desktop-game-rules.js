@@ -16,7 +16,7 @@
     { id: 'overview', get label() { return t('Visão geral'); }, ready: true },
     { id: 'achievements', get label() { return t('Conquistas'); }, ready: true },
     { id: 'captures', get label() { return t('Capturas'); }, ready: true },
-    { id: 'saves', get label() { return t('Dados salvos'); }, ready: true },
+    { id: 'saves', get label() { return 'Memory Card'; }, ready: true },
     { id: 'mods', get label() { return t('Mods'); }, ready: true },
     { id: 'manual', get label() { return t('Manual & encartes'); }, ready: true }
   ];

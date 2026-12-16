@@ -3,6 +3,7 @@
 // Carregado sob demanda junto com desktop-settings-native.js (orcamento-performance).
 window.FORK_DESKTOP_SETTINGS_LANG = (() => {
   const esc = window.FORK_ESC || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const t = (k, p) => (window.FORK_I18N ? window.FORK_I18N.t(k, p) : k);
   const FLAGS = {
     pt: '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#009b3a"/><polygon points="12,2.2 21.2,8 12,13.8 2.8,8" fill="#ffdf00"/><circle cx="12" cy="8" r="3.2" fill="#002776"/><path d="M9.1 7.6a4.4 4.4 0 0 1 5.8 1.2" fill="none" stroke="#fff" stroke-width="0.9"/></svg>',
     en: '<svg class="fkds-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#b22234"/><path d="M0 2.3h24M0 4.8h24M0 7.3h24M0 9.8h24M0 12.3h24M0 14.8h24" stroke="#fff" stroke-width="1.25"/><rect width="10.5" height="8.6" rx="1" fill="#3c3b6e"/><circle cx="2.5" cy="2.3" r="0.6" fill="#fff"/><circle cx="5.2" cy="2.3" r="0.6" fill="#fff"/><circle cx="7.9" cy="2.3" r="0.6" fill="#fff"/><circle cx="3.8" cy="4.3" r="0.6" fill="#fff"/><circle cx="6.5" cy="4.3" r="0.6" fill="#fff"/><circle cx="2.5" cy="6.3" r="0.6" fill="#fff"/><circle cx="5.2" cy="6.3" r="0.6" fill="#fff"/><circle cx="7.9" cy="6.3" r="0.6" fill="#fff"/></svg>',
@@ -38,7 +39,51 @@ window.FORK_DESKTOP_SETTINGS_LANG = (() => {
     `;
   }
 
+  function injectCloseActionRow(hostEl) {
+    const langRow = hostEl && hostEl.querySelector('.fkds-lang-dd');
+    if (!langRow || hostEl.querySelector('#fkdsCloseActionRow')) return;
+    const card = langRow.closest('.fkds-card, .fkds-group') || (langRow.closest('.fkds-row') && langRow.closest('.fkds-row').parentNode);
+    if (!card) return;
+    const row = document.createElement('div');
+    row.className = 'fkds-row';
+    row.id = 'fkdsCloseActionRow';
+    row.innerHTML = `
+      <div class="fkds-row-main">
+        <div class="fkds-row-title">${esc(t('Ao fechar a janela (X)'))}</div>
+        <div class="fkds-row-sub">${esc(t('Escolha se o botão X minimiza o Orbitals para a bandeja ou encerra o aplicativo.'))}</div>
+      </div>
+      <div class="fkds-row-acts">
+        <select id="fkdsCloseActionSel" class="rcd-sv-select" aria-label="${esc(t('Ao fechar a janela (X)'))}">
+          <option value="ask">${esc(t('Perguntar na primeira vez'))}</option>
+          <option value="tray">${esc(t('Minimizar para a bandeja'))}</option>
+          <option value="quit">${esc(t('Sair do Orbitals'))}</option>
+        </select>
+      </div>
+    `;
+    card.appendChild(row);
+    const sel = row.querySelector('#fkdsCloseActionSel');
+    if (window.boxshelf && typeof window.boxshelf.getConfig === 'function') {
+      window.boxshelf.getConfig().then(res => {
+        const cfg = (res && res.config) || res || {};
+        const cur = (cfg.ui && cfg.ui.closeAction) || 'ask';
+        if (sel) sel.value = ['ask', 'tray', 'quit'].includes(cur) ? cur : 'ask';
+      }).catch(() => {});
+    }
+    if (sel) {
+      sel.addEventListener('change', async () => {
+        if (!window.boxshelf || typeof window.boxshelf.getConfig !== 'function' || typeof window.boxshelf.saveConfig !== 'function') return;
+        try {
+          const res = await window.boxshelf.getConfig();
+          const cfg = (res && res.config) || res || {};
+          cfg.ui = Object.assign({}, cfg.ui, { closeAction: sel.value });
+          await window.boxshelf.saveConfig(cfg);
+        } catch (e) { console.warn('[fork:settings] closeAction save failed:', e); }
+      });
+    }
+  }
+
   function bind(hostEl, isOpen, setOpen, render) {
+    injectCloseActionRow(hostEl);
     hostEl.querySelectorAll('[data-ds-lang-toggle]').forEach(b => b.addEventListener('click', e => {
       e.stopPropagation();
       setOpen(!isOpen());

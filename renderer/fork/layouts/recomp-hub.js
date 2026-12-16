@@ -45,9 +45,11 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
   function fmtBytes(b) {
     const n = Number(b) || 0;
+    if (n <= 0) return '0 MB';
     if (n < 1024) return `${n} B`;
     if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
-    return `${(n / 1048576).toFixed(1)} MB`;
+    if (n < 1073741824) return `${(n / 1048576).toFixed(1)} MB`;
+    return `${(n / 1073741824).toFixed(2)} GB`;
   }
 
   let root = null;
@@ -59,7 +61,33 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   let activeHostRerender = null;
   let activeHostNavTab = null;
   let newsCache = { loaded: false, loading: false, items: [], fetchedAt: 0, selKey: '', articles: new Map() };
-  let vaultCache = { loaded: false, entries: [], external: [], vaultRoot: '', statusMsg: '', search: '', filter: 'all', expanded: new Set() };
+  let vaultCache = {
+    loaded: false,
+    entries: [],
+    external: [],
+    trash: [],
+    platformAuto: {},
+    storage: { activeBytes: 0, trashBytes: 0, totalBytes: 0 },
+    vaultRoot: '',
+    statusMsg: '',
+    search: '',
+    filter: 'all',
+    expanded: new Set(),
+    schedule: { enabled: true, intervalMin: 60, includeDetected: true, lastRunAt: 0, lastResult: null, running: false },
+    progress: null
+  };
+  let unsubSaveProgress = null;
+
+  function applyVaultList(res) {
+    if (!res || typeof res !== 'object') return;
+    vaultCache.entries = res.entries || [];
+    vaultCache.external = res.external || [];
+    vaultCache.trash = res.trash || [];
+    vaultCache.platformAuto = res.platformAuto || {};
+    vaultCache.storage = res.storage || { activeBytes: 0, trashBytes: 0, totalBytes: 0 };
+    if (res.vaultRoot !== undefined) vaultCache.vaultRoot = res.vaultRoot || '';
+    vaultCache.loaded = true;
+  }
 
   let state = {
     tab: 'home', // 'home' | 'platforms' | 'library' | 'news' | 'saves'
@@ -141,18 +169,52 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     else if (root && ctx) renderMain();
   }
 
+  function ensureSaveProgressSub() {
+    if (unsubSaveProgress) return;
+    const api = window.boxshelf && window.boxshelf.fork;
+    if (!api || typeof api.onSaveVaultProgress !== 'function') return;
+    unsubSaveProgress = api.onSaveVaultProgress(ev => {
+      if (!ev || typeof ev !== 'object') return;
+      if (ev.running) {
+        vaultCache.progress = {
+          running: true,
+          mode: ev.mode || 'single',
+          current: Number(ev.current) || 0,
+          total: Number(ev.total) || 0,
+          pct: Number.isFinite(Number(ev.pct)) ? Math.max(0, Math.min(100, Math.round(Number(ev.pct)))) : 0,
+          title: String(ev.title || '')
+        };
+        if (vaultCache.schedule) vaultCache.schedule.running = true;
+      } else {
+        vaultCache.progress = null;
+        if (vaultCache.schedule) vaultCache.schedule.running = false;
+        if (ev.mode === 'batch' && (state.tab === 'saves' || activeHostTab === 'saves')) {
+          ensureVault(false).then(() => {
+            if (activeHostRerender && activeHostTab === 'saves' && activeHostEl && document.body.contains(activeHostEl)) activeHostRerender();
+            else if (state.tab === 'saves' && root && ctx) renderMain();
+          });
+          return;
+        }
+      }
+      if (activeHostRerender && activeHostTab === 'saves' && activeHostEl && document.body.contains(activeHostEl)) activeHostRerender();
+      else if (state.tab === 'saves' && root && ctx) renderMain();
+    });
+  }
+
   async function ensureVault(force = false) {
+    ensureSaveProgressSub();
     const api = window.boxshelf && window.boxshelf.fork;
     if (!api || !api.saveVaultList) return;
     try {
-      const res = await api.saveVaultList({ force: !!force });
-      if (res) {
-        vaultCache.entries = res.entries || [];
-        vaultCache.external = res.external || [];
-        vaultCache.vaultRoot = res.vaultRoot || '';
-        vaultCache.loaded = true;
+      const [res, sched] = await Promise.all([
+        api.saveVaultList({ force: !!force }),
+        typeof api.saveVaultGetSchedule === 'function' ? api.saveVaultGetSchedule().catch(() => null) : Promise.resolve(null)
+      ]);
+      if (res) applyVaultList(res);
+      if (sched && typeof sched === 'object') {
+        vaultCache.schedule = sched;
       }
-    } catch (e) { console.warn('[fork:hub] save vault load failed:', e); vaultCache.statusMsg = (e && e.message) || 'Falha ao carregar o Save Vault.'; }
+    } catch (e) { console.warn('[fork:hub] save vault load failed:', e); vaultCache.statusMsg = (e && e.message) || 'Falha ao carregar o Memory Card.'; }
   }
 
   function openNewsReader(item) {
@@ -232,8 +294,15 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${navBtn('achievements', t('Conquistas'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>')}
           ${navBtn('store', t('Loja'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>')}
           ${navBtn('news', t('Notícias'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
-          ${navBtn('saves', t('Dados salvos'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4z"/><path d="M9 4v5h6V4"/><path d="M9 15h6"/></svg>')}
+          ${navBtn('notes', t('Anotações'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>')}
+          ${navBtn('saves', 'Memory Card', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4z"/><path d="M9 4v5h6V4"/><path d="M9 15h6"/></svg>')}
+          <button type="button" class="rc-nav-item" data-nav="museum">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10v8M10 10v8M14 10v8M19 10v8M2 18h20M12 3l9 5H3l9-5z"/></svg>
+            <span>${t('Museu')}</span>
+          </button>
         </nav>
+
+        <div class="rc-side-lucky" data-lucky-slot></div>
 
         <div class="rc-side-foot">
           ${window.FORK_UPDATER && window.FORK_UPDATER.getState().hasUpdate ? `
@@ -242,18 +311,16 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
               <span>${t('Atualizar v{v}', { v: esc(window.FORK_UPDATER.getState().latestVersion) })}</span>
             </button>
           ` : ''}
-          <button type="button" class="rc-nav-item" data-nav="museum">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10v8M10 10v8M14 10v8M19 10v8M2 18h20M12 3l9 5H3l9-5z"/></svg>
-            <span>${t('Museu')}</span>
-          </button>
-          <button type="button" class="rc-nav-item" data-nav="guide">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
-            <span>${t('Guia rápido')}</span>
-          </button>
-          <button type="button" class="rc-nav-item" data-nav="console">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-            <span>${t('Modo Console')}</span>
-          </button>
+          <div class="rc-side-actions">
+            <button type="button" class="rc-side-act-btn" data-nav="guide">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
+              <span>${t('Guia rápido')}</span>
+            </button>
+            <button type="button" class="rc-side-act-btn is-console" data-nav="console">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              <span>${t('Modo Console')}</span>
+            </button>
+          </div>
           <button type="button" class="rc-nav-item ${state.tab === 'settings' ? 'active' : ''}" data-nav="settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <span>${t('Configurações')}</span>
@@ -781,27 +848,106 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const ICO_SAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v5h6V3M9 14h6"/></svg>';
     const ICO_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
     const ICO_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+    const ICO_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1h1V3H7v2h1a1 1 0 0 1 1 1z"/></svg>';
+    const ICO_NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+    const ICO_UNDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>';
+
+    const trashItems = Array.isArray(vaultCache.trash) ? vaultCache.trash : [];
+    const platAutoMap = vaultCache.platformAuto || {};
+    const storage = vaultCache.storage || { activeBytes: totalBytes, trashBytes: 0, totalBytes };
+    const usedTotalBytes = storage.totalBytes || totalBytes || 0;
+    const platMeta = (ctx && ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
+    const platCounts = new Map();
+    for (const e of entries) {
+      const sys = String(e.systemId || 'pc').toLowerCase();
+      platCounts.set(sys, (platCounts.get(sys) || 0) + 1);
+    }
+    const platList = Array.from(platCounts.entries()).map(([sys, count]) => ({
+      sys,
+      count,
+      label: (platMeta[sys] && (platMeta[sys].short || platMeta[sys].name)) || sys.toUpperCase(),
+      on: platAutoMap[sys] !== false
+    })).sort((a, b) => a.label.localeCompare(b.label));
+
+    const sched = vaultCache.schedule || { enabled: true, intervalMin: 60, lastRunAt: 0, running: false };
+    const prog = vaultCache.progress && vaultCache.progress.running ? vaultCache.progress : null;
+    const isRunning = !!(prog || sched.running);
+    const intervalLabels = {
+      15: t('15 min'),
+      30: t('30 min'),
+      60: t('1 hora'),
+      180: t('3 horas'),
+      360: t('6 horas'),
+      720: t('12 horas'),
+      1440: t('24 horas')
+    };
+    const intLabel = intervalLabels[sched.intervalMin] || t('1 hora');
+    const lastRunTxt = sched.lastRunAt ? fmtDt(sched.lastRunAt) : t('ainda não executado');
+    const schedSub = prog
+      ? (prog.total > 0
+          ? t('Salvando {jogo} ({done}/{total}) · {pct}%', { jogo: prog.title || '…', done: prog.current, total: prog.total, pct: prog.pct })
+          : t('Fazendo backup em segundo plano…'))
+      : (sched.enabled
+          ? t('A cada {intervalo} · Última verificação: {quando}', { intervalo: intLabel, quando: lastRunTxt })
+          : t('Pausado · backups recorrentes em segundo plano desativados'));
 
     return `
       <div class="rcd-sv-page">
         <div class="rcd-head">
           <div>
-            <h1 class="rcd-title">${t('Dados salvos')}</h1>
-            <p class="rcd-sub">${t({ one: '1 jogo no cofre', other: '{n} jogos no cofre' }, { n: entries.length })} · ${t({ one: '1 cópia', other: '{n} cópias' }, { n: totalSnaps })}${totalBytes ? ' · ' + esc(fmtBytes(totalBytes)) : ''}${autoCount ? ' · ' + t('{n} com auto-backup', { n: autoCount }) : ''}</p>
+            <h1 class="rcd-title">Memory Card</h1>
+            <p class="rcd-sub">${t({ one: '1 jogo no Memory Card', other: '{n} jogos no Memory Card' }, { n: entries.length })} · ${t({ one: '1 cópia', other: '{n} cópias' }, { n: totalSnaps })} · <span class="rcd-sv-usage">${t('Espaço usado: {tam}', { tam: fmtBytes(usedTotalBytes) })}${storage.trashBytes > 0 ? ' (' + t('{tam} na lixeira', { tam: fmtBytes(storage.trashBytes) }) + ')' : ''}</span>${autoCount ? ' · ' + t('{n} com auto-backup', { n: autoCount }) : ''}</p>
           </div>
           <span class="rcd-sp"></span>
           <button type="button" class="rcd-btn" id="rcSvScan" title="${t('Escanear pastas de saves e verificar novas cópias')}">${ICO_REFRESH}<span>${t('Escanear')}</span></button>
-          <button type="button" class="rcd-btn" id="rcSvOpenRoot">${ICO_DIR}<span>${t('Abrir cofre')}</span></button>
+          <button type="button" class="rcd-btn" id="rcSvOpenRoot">${ICO_DIR}<span>${t('Abrir pasta')}</span></button>
           <button type="button" class="rcd-btn pri" id="rcSvAddGame">${ICO_PLUS}<span>${t('Vincular pasta')}</span></button>
         </div>
 
+        <section class="rcd-sv-sched${isRunning ? ' is-running' : (sched.enabled ? ' is-on' : '')}" aria-label="${t('Backup automático recorrente')}">
+          <div class="rcd-sv-sched-top">
+            <div class="rcd-sv-sched-main">
+              <div class="rcd-sv-sched-head">
+                <span class="rcd-sv-sched-dot" aria-hidden="true"></span>
+                <span class="rcd-sv-sched-title">${t('Backup automático em segundo plano')}</span>
+                <span class="rcd-sv-tag">${isRunning ? t('Em andamento') : (sched.enabled ? t('Ativo') : t('Pausado'))}</span>
+              </div>
+              <div class="rcd-sv-sched-sub">${esc(schedSub)}</div>
+              ${prog ? `<div class="rcd-sv-prog" role="progressbar" aria-valuenow="${prog.pct}" aria-valuemin="0" aria-valuemax="100"><span class="rcd-sv-prog-fill" style="width:${prog.pct}%"></span></div>` : ''}
+            </div>
+            <div class="rcd-sv-sched-acts">
+              <button type="button" class="rcd-sv-toggle${sched.enabled ? ' is-on' : ''}" id="rcSvSchedToggle" aria-pressed="${!!sched.enabled}">
+                <span class="rcd-sv-dot" aria-hidden="true"></span>
+                <span>${sched.enabled ? t('Ativo') : t('Pausado')}</span>
+              </button>
+              <select id="rcSvSchedInt" class="rcd-sv-select" aria-label="${t('Recorrência do backup automático')}">
+                ${[15, 30, 60, 180, 360, 720, 1440].map(m => `<option value="${m}"${Number(sched.intervalMin) === m ? ' selected' : ''}>${esc(intervalLabels[m])}</option>`).join('')}
+              </select>
+              <button type="button" class="rcd-sv-btn" id="rcSvRunBatch"${isRunning ? ' disabled' : ''}>${ICO_REFRESH}<span>${isRunning ? t('Salvando…') : t('Verificar agora')}</span></button>
+            </div>
+          </div>
+          ${platList.length ? `
+            <div class="rcd-sv-plats" aria-label="${t('Auto-backup por plataforma')}">
+              <span class="rcd-sv-plats-lbl">${t('Por plataforma:')}</span>
+              ${platList.map(p => `
+                <button type="button" class="rcd-sv-plat-chip${p.on ? ' is-on' : ''}" data-sv-plat="${esc(p.sys)}" data-sv-plat-cur="${p.on ? '1' : '0'}" aria-pressed="${p.on}" title="${p.on ? t('Desativar auto-backup para {plat}', { plat: p.label }) : t('Ativar auto-backup para {plat}', { plat: p.label })}">
+                  <span class="rcd-sv-dot" aria-hidden="true"></span>
+                  <span>${esc(p.label)}</span>
+                  <span class="rcd-sv-plat-cnt">${p.count}</span>
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
+        </section>
+
         <div class="rcd-sv-bar">
-          <div class="rcd-seg" role="group" aria-label="${t('Filtrar dados salvos')}">
+          <div class="rcd-seg" role="group" aria-label="${t('Filtrar Memory Card')}">
             ${[
               ['all', t('Todos')],
               ['snaps', t('Com cópias')],
               ['auto', t('Auto-backup')],
-              ['emu', t('Emuladores')]
+              ['emu', t('Emuladores')],
+              ['trash', trashItems.length ? `${t('Lixeira')} (${trashItems.length})` : t('Lixeira')]
             ].map(([k, l]) => `<button type="button" class="fk-sort-pill${flt === k ? ' active' : ''}" data-sv-filt="${k}" aria-pressed="${flt === k}">${l}</button>`).join('')}
           </div>
           <label class="rcd-sv-search">
@@ -812,7 +958,39 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
 
         ${statusMsg ? `<div class="rcd-sv-notice" role="status">${esc(statusMsg)}</div>` : ''}
 
-        ${filtered.length ? `
+        ${flt === 'trash' ? `
+          <div class="rcd-sv-trash-head">
+            <span>${t('Os backups excluídos ficam guardados na lixeira por 30 dias antes de serem apagados definitivamente.')}</span>
+            ${trashItems.length ? `<button type="button" class="rcd-sv-btn danger" id="rcSvEmptyTrash">${ICO_TRASH}<span>${t('Esvaziar lixeira')}</span></button>` : ''}
+          </div>
+          ${trashItems.length ? `
+            <div class="rcd-sv-list">
+              ${trashItems.map(it => `
+                <section class="rcd-sv-card is-trash">
+                  <div class="rcd-sv-snap">
+                    <div class="rcd-sv-snap-main">
+                      <div class="rcd-sv-title-row">
+                        <span class="rcd-sv-snap-dt">${esc(it.title)}</span>
+                        <span class="rcd-sv-tag">${t({ one: 'Expira em 1 dia', other: 'Expira em {n} dias' }, { n: it.daysLeft || 30 })}</span>
+                      </div>
+                      <span class="rcd-sv-snap-meta">${esc(fmtDt(it.createdAt))} · ${esc(it.file)} · ${esc(fmtBytes(it.sizeBytes))}${it.note ? ' · ' + esc(it.note) : ''}</span>
+                    </div>
+                    <div class="rcd-sv-snap-acts">
+                      <button type="button" class="rcd-sv-btn" data-sv-trash-restore="${esc(it.id)}">${ICO_UNDO}<span>${t('Recuperar')}</span></button>
+                      <button type="button" class="rcd-sv-ico-btn danger" data-sv-trash-purge="${esc(it.id)}" data-sv-trash-title="${esc(it.title)}" title="${t('Excluir definitivamente')}" aria-label="${t('Excluir definitivamente')}">${ICO_TRASH}</button>
+                    </div>
+                  </div>
+                </section>
+              `).join('')}
+            </div>
+          ` : `
+            <div class="rcd-sv-empty">
+              ${ICO_TRASH}
+              <h3>${t('A lixeira está vazia')}</h3>
+              <p>${t('Backups removidos ficam guardados aqui por 30 dias caso você precise recuperar.')}</p>
+            </div>
+          `}
+        ` : filtered.length ? `
           <div class="rcd-sv-list">
             ${filtered.map(e => {
               const cov = coverOfEntry(e);
@@ -837,33 +1015,43 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
                       <div class="rcd-sv-path" title="${esc(e.savePath || '')}">${esc(e.savePath || t('Detectada automaticamente'))}</div>
                     </div>
                     <div class="rcd-sv-acts">
-                      <button type="button" class="rcd-sv-toggle${e.autoBackup ? ' is-on' : ''}" data-sv-auto="${esc(e.id)}" data-sv-cur="${e.autoBackup ? '1' : '0'}" aria-pressed="${!!e.autoBackup}" title="${t('Guardar cópia automaticamente ao fechar o jogo')}">
+                      <button type="button" class="rcd-sv-toggle${e.autoBackup ? ' is-on' : ''}" data-sv-auto="${esc(e.id)}" data-sv-cur="${e.autoBackup ? '1' : '0'}" aria-pressed="${!!e.autoBackup}" title="${t('Guardar cópia automaticamente no ciclo do Memory Card e ao fechar o jogo')}">
                         <span class="rcd-sv-dot" aria-hidden="true"></span>
                         <span>${t('Auto-backup')}</span>
                       </button>
                       <button type="button" class="rcd-sv-ico-btn" data-sv-open="${esc(e.savePath)}" title="${t('Abrir pasta')}" aria-label="${t('Abrir pasta')}">${ICO_DIR}</button>
-                      <button type="button" class="rcd-sv-btn pri" data-sv-backup="${esc(e.id)}">${ICO_SAVE}<span>${t('Fazer backup')}</span></button>
+                      <button type="button" class="rcd-sv-btn" data-sv-backup="${esc(e.id)}" title="${t('Criar cópia imediata fora do ciclo automático')}">${ICO_SAVE}<span>${t('Backup agora')}</span></button>
                     </div>
                   </div>
 
                   ${snaps.length ? `
                     <div class="rcd-sv-snaps">
                       ${visibleSnaps.map(sn => `
-                        <div class="rcd-sv-snap">
+                        <div class="rcd-sv-snap${sn.pinned ? ' is-pinned' : ''}">
                           <div class="rcd-sv-snap-main">
-                            <span class="rcd-sv-snap-dt">${esc(fmtDt(sn.createdAt))}</span>
-                            <span class="rcd-sv-snap-meta">${esc(sn.file)} · ${esc(fmtBytes(sn.sizeBytes))}${sn.note ? ' · ' + esc(sn.note) : ''}</span>
+                            <div class="rcd-sv-snap-top">
+                              <span class="rcd-sv-snap-dt">${esc(fmtDt(sn.createdAt))}</span>
+                              ${sn.pinned ? `<span class="rcd-sv-pin-badge">${ICO_PIN}<span>${t('Fixado')}</span></span>` : ''}
+                              ${sn.note ? `<span class="rcd-sv-note-chip">${esc(sn.note)}</span>` : ''}
+                            </div>
+                            <span class="rcd-sv-snap-meta">${esc(sn.file)} · ${esc(fmtBytes(sn.sizeBytes))}</span>
                           </div>
                           <div class="rcd-sv-snap-acts">
+                            ${!sn.readonlySlot ? `
+                              <button type="button" class="rcd-sv-ico-btn${sn.pinned ? ' is-pin-on' : ''}" data-sv-pin="${esc(sn.path)}" data-sv-pin-cur="${sn.pinned ? '1' : '0'}" title="${sn.pinned ? t('Desfixar backup') : t('Fixar backup (protege contra exclusão)')}" aria-label="${sn.pinned ? t('Desfixar backup') : t('Fixar backup')}">${ICO_PIN}</button>
+                              <button type="button" class="rcd-sv-ico-btn" data-sv-note="${esc(sn.path)}" data-sv-note-cur="${esc(sn.note || '')}" data-sv-note-title="${esc(e.title)}" title="${t('Adicionar ou editar comentário')}" aria-label="${t('Editar comentário')}">${ICO_NOTE}</button>
+                            ` : ''}
                             <button type="button" class="rcd-sv-btn" data-sv-restore="${esc(e.id)}" data-sv-zip="${esc(sn.path)}">${t('Restaurar')}</button>
-                            <button type="button" class="rcd-sv-ico-btn danger" data-sv-del="${esc(sn.path)}" title="${t('Excluir')}" aria-label="${t('Excluir')}">${ICO_TRASH}</button>
+                            ${!sn.readonlySlot ? `
+                              <button type="button" class="rcd-sv-ico-btn danger${sn.pinned ? ' is-locked' : ''}" data-sv-del="${esc(sn.path)}" data-sv-del-id="${esc(e.id)}" data-sv-del-title="${esc(e.title)}" data-sv-del-sys="${esc(e.systemId || 'pc')}" data-sv-del-pinned="${sn.pinned ? '1' : '0'}" title="${sn.pinned ? t('Desfixe este backup antes de excluir') : t('Enviar para a lixeira (30 dias)')}" aria-label="${t('Excluir')}">${ICO_TRASH}</button>
+                            ` : ''}
                           </div>
                         </div>
                       `).join('')}
                       ${extraCount > 0 ? `<button type="button" class="rcd-sv-more" data-sv-more="${esc(e.id)}">${t('Mostrar mais {n}', { n: extraCount })}</button>` : ''}
                     </div>
                   ` : `
-                    <div class="rcd-sv-empty-row">${t('Nenhuma cópia salva ainda. Clique em "Fazer backup" para criar a primeira.')}</div>
+                    <div class="rcd-sv-empty-row">${t('Nenhuma cópia salva ainda · será salvo automaticamente no próximo ciclo do Memory Card.')}</div>
                   `}
                 </section>
               `;
@@ -872,7 +1060,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         ` : `
           <div class="rcd-sv-empty">
             ${ICO_SAVE}
-            <h3>${entries.length ? t('Nenhum save encontrado') : t('Seu Cofre de Saves está vazio')}</h3>
+            <h3>${entries.length ? t('Nenhum save encontrado') : t('Seu Memory Card está vazio')}</h3>
             <p>${entries.length ? t('Tente limpar a busca ou trocar o filtro acima.') : t('Vincule a pasta de save de um jogo ou emulador para criar cópias seguras com 1 clique.')}</p>
             ${!entries.length ? `<button type="button" class="rcd-btn pri" id="rcSvAddGameEmpty">${ICO_PLUS}<span>${t('Vincular pasta')}</span></button>` : ''}
           </div>
@@ -921,6 +1109,81 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     `;
   }
 
+  function openSaveNoteModal({ curNote = '', title = '' }, onSave) {
+    const back = document.createElement('div');
+    back.className = 'fk-modal-backdrop';
+    back._fkClose = () => back.remove();
+    back.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+    back.innerHTML = `
+      <div class="fk-modal narrow" role="dialog" aria-modal="true">
+        <div class="fk-modal-head">
+          <h2>${t('Comentário do backup')}</h2>
+          <button type="button" class="fk-btn" data-snm="close">${t('Fechar')}</button>
+        </div>
+        <div class="fk-modal-body">
+          <div class="fk-field">
+            <label>${esc(title)}</label>
+            <input id="rcSvNoteInput" type="text" maxlength="120" value="${esc(curNote)}" placeholder="${t('Ex.: Antes do chefe final, 100% coletáveis…')}">
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px">
+            <button type="button" class="fk-btn" data-snm="close">${t('Cancelar')}</button>
+            <button type="button" class="rc-cta-primary" data-snm="save">${t('Salvar comentário')}</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const inp = back.querySelector('#rcSvNoteInput');
+    back.querySelectorAll('[data-snm="close"]').forEach(b => b.addEventListener('click', () => back.remove()));
+    const submit = async () => {
+      const val = inp ? inp.value.trim().slice(0, 120) : '';
+      back.remove();
+      await onSave(val);
+    };
+    back.querySelector('[data-snm="save"]').addEventListener('click', submit);
+    if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    document.body.appendChild(back);
+    if (inp) { inp.focus(); inp.select(); }
+  }
+
+  function openDoubleConfirmDeleteModal({ title, step1Text, step2Text, finalLabel, primaryFinal = false }, onConfirm) {
+    let step = 1;
+    const back = document.createElement('div');
+    back.className = 'fk-modal-backdrop';
+    back._fkClose = () => back.remove();
+    back.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+    const draw = () => {
+      back.innerHTML = `
+        <div class="fk-modal narrow" role="dialog" aria-modal="true">
+          <div class="fk-modal-head">
+            <h2>${esc(title)}</h2>
+            <span class="rcd-sv-tag">${t('Etapa {n} de 2', { n: step })}</span>
+          </div>
+          <div class="fk-modal-body">
+            <p style="margin:0;font-size:13px;line-height:1.5;color:#cbd5e1">${esc(step === 1 ? step1Text : step2Text)}</p>
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px">
+              <button type="button" class="fk-btn" data-dcd="cancel">${t('Cancelar')}</button>
+              <button type="button" class="${step === 1 || primaryFinal ? 'rc-cta-primary' : 'fk-btn danger'}" data-dcd="next">${esc(step === 1 ? t('Continuar') : finalLabel)}</button>
+            </div>
+          </div>
+        </div>
+      `;
+      back.querySelector('[data-dcd="cancel"]').addEventListener('click', () => back.remove());
+      back.querySelector('[data-dcd="next"]').addEventListener('click', async () => {
+        if (step === 1) {
+          step = 2;
+          draw();
+          return;
+        }
+        back.remove();
+        await onConfirm();
+      });
+    };
+    draw();
+    document.body.appendChild(back);
+  }
+
   function openAddSaveModal(all, onSaved) {
     const back = document.createElement('div');
     back.className = 'fk-modal-backdrop';
@@ -930,7 +1193,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     back.innerHTML = `
       <div class="fk-modal narrow" role="dialog" aria-modal="true">
         <div class="fk-modal-head">
-          <h2>${t('Vincular pasta de save ao Save Vault')}</h2>
+          <h2>${t('Vincular pasta de save ao Memory Card')}</h2>
           <button type="button" class="fk-btn" data-asv="close">${t('Fechar')}</button>
         </div>
         <div class="fk-modal-body">
@@ -1066,6 +1329,61 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         rerender();
       });
     }
+    const schedToggle = container.querySelector('#rcSvSchedToggle');
+    if (schedToggle) {
+      schedToggle.addEventListener('click', async () => {
+        const api = window.boxshelf && window.boxshelf.fork;
+        if (!api || !api.saveVaultSetSchedule) return;
+        const next = !(vaultCache.schedule && vaultCache.schedule.enabled);
+        const sched = await api.saveVaultSetSchedule({ enabled: next });
+        if (sched) vaultCache.schedule = sched;
+        rerender();
+      });
+    }
+    const schedInt = container.querySelector('#rcSvSchedInt');
+    if (schedInt) {
+      schedInt.addEventListener('change', async () => {
+        const api = window.boxshelf && window.boxshelf.fork;
+        if (!api || !api.saveVaultSetSchedule) return;
+        const sched = await api.saveVaultSetSchedule({ intervalMin: Number(schedInt.value) || 60 });
+        if (sched) vaultCache.schedule = sched;
+        rerender();
+      });
+    }
+    const runBatch = container.querySelector('#rcSvRunBatch');
+    if (runBatch) {
+      runBatch.addEventListener('click', async () => {
+        const api = window.boxshelf && window.boxshelf.fork;
+        if (!api || !api.saveVaultRunAutoBatch) return;
+        runBatch.disabled = true;
+        vaultCache.statusMsg = t('Verificando saves alterados em segundo plano…');
+        rerender();
+        try {
+          const res = await api.saveVaultRunAutoBatch({ force: false });
+          if (res && res.list) applyVaultList(res.list);
+          if (res && res.schedule) vaultCache.schedule = res.schedule;
+          if (res && res.backedUp > 0) {
+            vaultCache.statusMsg = t({ one: 'Backup automático concluído: 1 jogo salvo.', other: 'Backup automático concluído: {n} jogos salvos.' }, { n: res.backedUp });
+          } else {
+            vaultCache.statusMsg = t('Tudo atualizado · nenhum save foi alterado desde o último backup.');
+          }
+        } catch (err) {
+          vaultCache.statusMsg = t('Erro no backup automático: {erro}', { erro: (err && err.message) || String(err) });
+        }
+        rerender();
+      });
+    }
+
+    container.querySelectorAll('[data-sv-plat]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const api = window.boxshelf && window.boxshelf.fork;
+        if (!api || !api.saveVaultTogglePlatformAuto) return;
+        const next = b.dataset.svPlatCur !== '1';
+        const res = await api.saveVaultTogglePlatformAuto(b.dataset.svPlat, next);
+        if (res && res.list) applyVaultList(res.list);
+        rerender();
+      });
+    });
 
     container.querySelectorAll('[data-sv-filt]').forEach(b => {
       b.addEventListener('click', () => { vaultCache.filter = b.dataset.svFilt || 'all'; rerender(); });
@@ -1097,7 +1415,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           const res = await window.boxshelf.fork.saveVaultBackup({
             id: entry.id, systemId: entry.systemId, title: entry.title, savePath: entry.savePath, note: 'Backup manual'
           });
-          if (res && res.list) { vaultCache.entries = res.list.entries; vaultCache.external = res.list.external; }
+          if (res && res.list) applyVaultList(res.list);
           vaultCache.statusMsg = `Backup criado com sucesso para "${entry.title}" (${res.snapshot ? res.snapshot.file : ''})!`;
         } catch (err) {
           vaultCache.statusMsg = `Erro ao criar backup: ${err.message || err}`;
@@ -1109,8 +1427,39 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       b.addEventListener('click', async () => {
         const next = b.dataset.svCur !== '1';
         const res = await window.boxshelf.fork.saveVaultToggleAuto(b.dataset.svAuto, next);
-        if (res && res.list) { vaultCache.entries = res.list.entries; vaultCache.external = res.list.external; }
+        if (res && res.list) applyVaultList(res.list);
         rerender();
+      });
+    });
+    container.querySelectorAll('[data-sv-pin]').forEach(b => {
+      b.addEventListener('click', async () => {
+        const api = window.boxshelf && window.boxshelf.fork;
+        if (!api || !api.saveVaultUpdateMeta) return;
+        const next = b.dataset.svPinCur !== '1';
+        try {
+          const res = await api.saveVaultUpdateMeta({ zipPath: b.dataset.svPin, pinned: next });
+          if (res && res.list) applyVaultList(res.list);
+          vaultCache.statusMsg = next ? t('Backup fixado · protegido contra exclusão.') : t('Backup desfixado.');
+        } catch (err) {
+          vaultCache.statusMsg = (err && err.message) || String(err);
+        }
+        rerender();
+      });
+    });
+    container.querySelectorAll('[data-sv-note]').forEach(b => {
+      b.addEventListener('click', () => {
+        openSaveNoteModal({
+          zipPath: b.dataset.svNote,
+          curNote: b.dataset.svNoteCur || '',
+          title: b.dataset.svNoteTitle || 'Memory Card'
+        }, async note => {
+          const api = window.boxshelf && window.boxshelf.fork;
+          if (!api || !api.saveVaultUpdateMeta) return;
+          const res = await api.saveVaultUpdateMeta({ zipPath: b.dataset.svNote, note });
+          if (res && res.list) applyVaultList(res.list);
+          vaultCache.statusMsg = note ? t('Comentário salvo no backup.') : t('Comentário removido.');
+          rerender();
+        });
       });
     });
     container.querySelectorAll('[data-sv-restore]').forEach(b => {
@@ -1119,7 +1468,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         rerender();
         try {
           const res = await window.boxshelf.fork.saveVaultRestore({ id: b.dataset.svRestore, zipPath: b.dataset.svZip });
-          if (res && res.list) { vaultCache.entries = res.list.entries; vaultCache.external = res.list.external; }
+          if (res && res.list) applyVaultList(res.list);
           vaultCache.statusMsg = `Save restaurado com sucesso (${res.restored})! Backup anterior preservado.`;
         } catch (err) {
           vaultCache.statusMsg = `Erro ao restaurar: ${err.message || err}`;
@@ -1128,12 +1477,83 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       });
     });
     container.querySelectorAll('[data-sv-del]').forEach(b => {
+      b.addEventListener('click', () => {
+        if (b.dataset.svDelPinned === '1') {
+          vaultCache.statusMsg = t('Este backup está fixado. Desfixe antes de excluir.');
+          rerender();
+          return;
+        }
+        openDoubleConfirmDeleteModal({
+          title: t('Excluir backup de {jogo}?', { jogo: b.dataset.svDelTitle || 'Memory Card' }),
+          step1Text: t('O arquivo será movido para a Lixeira do Memory Card e ficará disponível para recuperação por 30 dias.'),
+          step2Text: t('Confirmação final: deseja realmente mover este backup para a Lixeira?'),
+          finalLabel: t('Mover para a lixeira')
+        }, async () => {
+          try {
+            const res = await window.boxshelf.fork.saveVaultDelete({
+              zipPath: b.dataset.svDel,
+              entryId: b.dataset.svDelId,
+              title: b.dataset.svDelTitle,
+              systemId: b.dataset.svDelSys
+            });
+            if (res && res.list) applyVaultList(res.list);
+            vaultCache.statusMsg = t('Backup movido para a Lixeira (guardado por 30 dias).');
+          } catch (err) {
+            vaultCache.statusMsg = (err && err.message) || String(err);
+          }
+          rerender();
+        });
+      });
+    });
+    container.querySelectorAll('[data-sv-trash-restore]').forEach(b => {
       b.addEventListener('click', async () => {
-        const res = await window.boxshelf.fork.saveVaultDelete({ zipPath: b.dataset.svDel });
-        if (res && res.list) { vaultCache.entries = res.list.entries; vaultCache.external = res.list.external; }
+        const api = window.boxshelf && window.boxshelf.fork;
+        if (!api || !api.saveVaultRestoreTrash) return;
+        try {
+          const res = await api.saveVaultRestoreTrash(b.dataset.svTrashRestore);
+          if (res && res.list) applyVaultList(res.list);
+          vaultCache.statusMsg = t('Backup recuperado da lixeira para o Memory Card.');
+        } catch (err) {
+          vaultCache.statusMsg = (err && err.message) || String(err);
+        }
         rerender();
       });
     });
+    container.querySelectorAll('[data-sv-trash-purge]').forEach(b => {
+      b.addEventListener('click', () => {
+        openDoubleConfirmDeleteModal({
+          title: t('Apagar definitivamente backup de {jogo}?', { jogo: b.dataset.svTrashTitle || 'Memory Card' }),
+          step1Text: t('Esta ação remove o arquivo .zip da lixeira e não pode ser desfeita.'),
+          step2Text: t('Confirmação final: apagar permanentemente este backup?'),
+          finalLabel: t('Apagar definitivamente')
+        }, async () => {
+          const api = window.boxshelf && window.boxshelf.fork;
+          if (!api || !api.saveVaultPurgeTrash) return;
+          const res = await api.saveVaultPurgeTrash(b.dataset.svTrashPurge);
+          if (res && res.list) applyVaultList(res.list);
+          vaultCache.statusMsg = t('Backup removido definitivamente.');
+          rerender();
+        });
+      });
+    });
+    const emptyTrashBtn = container.querySelector('#rcSvEmptyTrash');
+    if (emptyTrashBtn) {
+      emptyTrashBtn.addEventListener('click', () => {
+        openDoubleConfirmDeleteModal({
+          title: t('Esvaziar lixeira do Memory Card?'),
+          step1Text: t('Todos os backups na lixeira serão apagados permanentemente.'),
+          step2Text: t('Confirmação final: deseja esvaziar toda a lixeira agora?'),
+          finalLabel: t('Esvaziar lixeira')
+        }, async () => {
+          const api = window.boxshelf && window.boxshelf.fork;
+          if (!api || !api.saveVaultEmptyTrash) return;
+          const res = await api.saveVaultEmptyTrash();
+          if (res && res.list) applyVaultList(res.list);
+          vaultCache.statusMsg = t('Lixeira do Memory Card esvaziada.');
+          rerender();
+        });
+      });
+    }
   }
 
   function openNewsModal(extCtx) {
@@ -1333,6 +1753,25 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       ensureDesktopLibraryLoaded().then(mountDesktopLib).catch(() => {});
     }
     else if (tabName === 'news') mainEl.innerHTML = renderNewsTab();
+    else if (tabName === 'notes') {
+      const mountNotes = mod => {
+        if (!mod || !mainEl.isConnected || state.tab !== 'notes') return;
+        mod.mount(mainEl, ctx, all);
+      };
+      if (window.FORK_DESKTOP_NOTES) {
+        mountNotes(window.FORK_DESKTOP_NOTES);
+        return;
+      }
+      mainEl.innerHTML = `<div class="fk-info-banner">${t('Carregando anotações…')}</div>`;
+      new Promise(resolve => {
+        const sc = document.createElement('script');
+        sc.src = 'fork/desktop/desktop-notes.js';
+        sc.onload = () => resolve(window.FORK_DESKTOP_NOTES || null);
+        sc.onerror = () => resolve(null);
+        document.head.appendChild(sc);
+      }).then(mountNotes);
+      return;
+    }
     else if (tabName === 'saves') {
       mainEl.innerHTML = renderSavesTab(all);
       if (window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) window.FORK_HUB.mountOnboardingTip(mainEl, 'memorycard');
@@ -1545,6 +1984,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
 
   function stopModules() {
+    if (unsubSaveProgress) { try { unsubSaveProgress(); } catch (_) {} unsubSaveProgress = null; }
     if (window.FORK_ACHIEVEMENTS) window.FORK_ACHIEVEMENTS.stop();
     if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
     if (window.FORK_DESKTOP_LIBRARY) window.FORK_DESKTOP_LIBRARY.unmount();
@@ -1568,6 +2008,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     `;
     if (window.FORK_NOTIFICATIONS && typeof window.FORK_NOTIFICATIONS.updateBadges === 'function') {
       window.FORK_NOTIFICATIONS.updateBadges();
+    }
+    if (window.FORK_LUCKY_THEME && typeof window.FORK_LUCKY_THEME.syncBadge === 'function') {
+      window.FORK_LUCKY_THEME.syncBadge();
     }
 
     const shell = root.querySelector('.rc-shell');
@@ -1596,7 +2039,18 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
         }
         if (n === 'guide') return ctx.openGuide && ctx.openGuide();
         if (n === 'layouts') return ctx.openLayoutSwitcher();
-        if (n === 'console') return window.FORK_HUB && window.FORK_HUB.setTheme('console'); // [FORK] Modo Desktop -> Console
+        if (n === 'console') {
+          openDoubleConfirmDeleteModal({
+            title: t('Entrar no Modo Console?'),
+            step1Text: t('O Orbitals vai alternar para a interface de controle e TV em tela cheia.'),
+            step2Text: t('Confirmação final: deseja ativar o Modo Console agora?'),
+            finalLabel: t('Entrar no Modo Console'),
+            primaryFinal: true
+          }, () => {
+            if (window.FORK_HUB) window.FORK_HUB.setTheme('console');
+          });
+          return;
+        } // [FORK] Modo Desktop -> Console com dupla confirmação
         state.game = null; // [FORK] sair da página do jogo pelo menu
         state.gameFrom = null;
         state.tab = n;

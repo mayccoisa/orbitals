@@ -138,6 +138,7 @@ window.FORK_UPDATER = (() => {
   function buildModalInnerHtml(st) {
     const dateStr = fmtDateBr(st.publishedAt);
     const sizeStr = fmtSizeMb(st.assetSize);
+    const isReady = st.state === 'ready';
     const isDownloading = st.state === 'downloading';
     const isUnpacking = st.state === 'unpacking';
     const isBackingUp = st.state === 'backing-up';
@@ -217,7 +218,10 @@ window.FORK_UPDATER = (() => {
 
     let footTitle = nextVer ? t('Atualizar para v{v}', { v: nextVer }) : t('Atualizar Orbitals Game');
     let footSubParts = [];
-    if (isDownloading) {
+    if (isReady) {
+      footTitle = nextVer ? t('v{v} pronta para aplicar', { v: nextVer }) : t('Atualização pronta');
+      footSubParts.push(t('Já baixada em segundo plano · reinício rápido'));
+    } else if (isDownloading) {
       const dl = fmtSizeMb(st.downloadedBytes);
       footTitle = `Baixando v${nextVer || ''}… ${st.pct || 0}%`;
       if (dl && sizeStr) footSubParts.push(`${dl} de ${sizeStr}`);
@@ -605,10 +609,50 @@ window.FORK_UPDATER = (() => {
     if (fill) fill.style.width = isDl ? `${Math.max(2, Math.min(100, Number(lastState.pct) || 0))}%` : '';
   }
 
+  function syncConsoleStageOverlay(st) {
+    if (typeof document === 'undefined' || !document.body) return;
+    const active = st && (st.state === 'backing-up' || st.state === 'restarting' || (st.state === 'unpacking' && !st.background));
+    let el = document.getElementById('fkUpdStageOverlay');
+    if (!active) {
+      if (el) el.remove();
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'fkUpdStageOverlay';
+      el.className = 'fk-upd-stage-overlay';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    const ver = st.latestVersion ? `v${st.latestVersion}` : '';
+    const step = Number(st.stageStep) || (st.state === 'restarting' ? 3 : st.state === 'backing-up' ? 2 : 1);
+    const total = Number(st.stageTotal) || 3;
+    const pct = st.state === 'restarting' ? 100 : st.state === 'backing-up' ? 80 : 45;
+    const label = st.stageLabel || (
+      st.state === 'restarting'
+        ? t('Aplicando atualização e reabrindo o Orbitals…')
+        : st.state === 'backing-up'
+          ? t('Protegendo suas configurações…')
+          : t('Preparando arquivos da nova versão…')
+    );
+    el.innerHTML = `
+      <div class="fk-upd-stage-card">
+        <div class="fk-upd-stage-brand" aria-hidden="true">${brandMarkHtml()}</div>
+        <div class="fk-upd-stage-pill">${esc(t('Etapa {step} de {total}', { step, total }))}</div>
+        <h2 class="fk-upd-stage-title">${esc(ver ? t('Atualizando o Orbitals para {v}', { v: ver }) : t('Atualizando o Orbitals'))}</h2>
+        <p class="fk-upd-stage-step">${esc(label)}</p>
+        <div class="fk-upd-stage-bar"><span style="width:${pct}%"></span></div>
+        <p class="fk-upd-stage-note">${esc(t('Estamos finalizando esta etapa · em instantes você já volta ao Orbitals.'))}</p>
+      </div>
+    `;
+  }
+
   function handleIncomingState(st) {
     if (!st) return;
     lastState = { ...lastState, ...st };
     listeners.forEach(fn => { try { fn(lastState); } catch { /* isolate external listener error */ } });
+    syncConsoleStageOverlay(lastState);
 
     if (modalBack && modalBack.isConnected) {
       refreshModalDom();
@@ -618,7 +662,7 @@ window.FORK_UPDATER = (() => {
 
     syncFloatingProgressPill();
 
-    if (lastState.hasUpdate && lastState.state === 'available' && lastState.latestVersion !== dismissedSessionVersion) {
+    if (lastState.hasUpdate && (lastState.state === 'available' || lastState.state === 'ready') && lastState.latestVersion !== dismissedSessionVersion) {
       if (canAutoPromptNow()) {
         openModal({ checkNow: false });
       } else {
@@ -670,6 +714,7 @@ window.FORK_UPDATER = (() => {
   return {
     openModal,
     showReleaseNotes,
+    showStageOverlay: st => syncConsoleStageOverlay(st),
     getState: () => ({ ...lastState }),
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); }
   };

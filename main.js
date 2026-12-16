@@ -77,6 +77,8 @@ const { t } = require('./main/fork/i18n'); // [FORK] textos do main em pt e en (
 const WINDOWED = process.argv.includes('--windowed');
 const CONSOLE_SHELL_BOOT = process.argv.includes('--console-shell-boot');
 let win = null;
+let trayMgr = null;
+let isQuitting = false;
 
 // ---------- play history (per game: launches, last played, time in game) ----------
 let history = null, histFile = null, histOpen = null;
@@ -380,6 +382,27 @@ function createWindow() {
   const wantFullscreen = !WINDOWED && (CONSOLE_SHELL_BOOT || seamless.startFullscreen(cfg.ui.startFullscreen));
   const startFs = wantFullscreen && require('./main/fork/quit-guard').resolveStartupMode(cfg && cfg.ui, { consoleShellBoot: CONSOLE_SHELL_BOOT, windowed: WINDOWED }).wantFullscreen; // [FORK]
   const appIconPath = path.join(__dirname, 'renderer', 'fork', 'brand', 'constelacao-aurora.ico');
+  if (!trayMgr && process.platform === 'win32') {
+    const { createTrayManager } = require('./main/fork/tray');
+    const forkT = require('./main/fork/i18n').t;
+    trayMgr = createTrayManager({
+      iconPath: appIconPath,
+      t: forkT,
+      onOpen: () => {
+        if (!alive()) return;
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+      },
+      onQuit: () => {
+        isQuitting = true;
+        if (trayMgr) trayMgr.destroy();
+        quitToWindows('tray quit');
+      },
+      log
+    });
+    trayMgr.init();
+  }
   win = new BrowserWindow({
     width: 1600, height: 900, ...(startFs ? startBounds() : (seamless.savedBounds() || startBounds())), // Settings → Display: opens on the TV chosen there (the main display when it isn't connected); (beta.12) in Seamless play's Window mode, where it was left
     fullscreen: startFs, // [FORK] Console Boot & Big Picture fullscreen: occupies 100% of the screen cleanly
@@ -428,6 +451,24 @@ function createWindow() {
     if (crashes.length > 3) { log('Screen crashed again: not reloading'); return; }
     const w0 = win, again = () => { if (win !== w0 || !alive()) return; if (launcher.isRunning()) { setTimeout(again, 2000); return; } log('Reloading the screen after a crash'); win.reload(); };
     setTimeout(again, 600);
+  });
+  win.on('close', e => {
+    const { resolveCloseDecision } = require('./main/fork/tray');
+    const action = cfg && cfg.ui ? cfg.ui.closeAction : 'ask';
+    const decision = resolveCloseDecision(action, { isQuitting, hasTray: !!(trayMgr && trayMgr.isAvailable()) });
+    if (decision === 'allow' || decision === 'quit') {
+      isQuitting = true;
+      return;
+    }
+    e.preventDefault();
+    if (decision === 'tray') {
+      log('Window close -> minimized to system tray');
+      win.hide();
+      return;
+    }
+    if (decision === 'ask' && alive() && win.webContents) {
+      win.webContents.send('fork:closePrompt', { current: action || 'ask' });
+    }
   });
   win.on('closed', () => { log('Quit: the Orbitals Game window was closed'); win = null; app.quit(); }); // hidden helper windows (Home overlay, manual renderer) must not keep Orbitals Game alive
   // (beta.6) the taskbar hidden for a game comes back the moment you leave the fullscreen shelf: another app, the Start
@@ -971,6 +1012,8 @@ let scaleT = null; const applyScaleSoon = () => { clearTimeout(scaleT); scaleT =
 // [FORK] "Fechar Orbitals" (Guia e app:quit): o usuário escolheu sair, então a área de trabalho sobe antes de fechar e
 // o guardião do Modo Console não reabre o Orbitals (user-quit.flag + Explorer já de pé quando ele sai).
 function quitToWindows(why) {
+  isQuitting = true;
+  if (trayMgr) trayMgr.destroy();
   log('Quit: ' + why);
   require('./main/fork/quit-guard').markUserQuit(forkDataDir);
   return Promise.resolve().then(() => fork.ensureDesktopBeforeQuit({ reason: why })).then(r => { if (r && r.explorerStarted) log('Quit: Windows desktop started before closing'); }).catch(e => log('Quit: desktop check failed', e && e.message)).finally(() => app.quit());
@@ -1137,7 +1180,7 @@ ipcMain.on('home:meta', (e, m) => { if (!m || typeof m !== 'object') return; con
 emucfg.init(log);
 modelfind.init(log);
 app.on('will-quit', () => { try { config.flush(); } catch {} }); // (beta.9: settings still waiting to be written go to disk now)
-app.on('before-quit', () => { if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Orbitals Game quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); fork.ensureDesktopDetachedIfNeeded({ isPowerAction: poweringOff }); /* [FORK] rede de segurança: nunca tela preta */ fork.stop(); /* [FORK] */ wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
+app.on('before-quit', () => { isQuitting = true; if (trayMgr) trayMgr.destroy(); if (tbHidden) { tbHidden = false; padwatch.stop(); padwatch.taskbarSync(true); try { fs.unlinkSync(tbMark()); } catch {} log('Taskbar back (Orbitals Game quitting)'); } /* (beta.6) */ clearTimeout(scaleT); historyEnd(); companion.stop().catch(() => {}); /* the phone companion's server and its connections */ padwatch.stop(); fork.ensureDesktopDetachedIfNeeded({ isPowerAction: poweringOff }); /* [FORK] rede de segurança: nunca tela preta */ fork.stop(); /* [FORK] */ wiimote.stop(); homemenu.end(); modelfind.stop(); clearQuitCover(); clearTimeout(focusOnlyT); if (coverTimer) { clearInterval(coverTimer.keep); clearTimeout(coverTimer); coverTimer = null; }
   romWatchers.forEach(w => { try { w.close(); } catch {} }); romWatchers = []; clearTimeout(romWatchT); clearTimeout(iconLateT); Object.values(retestT).forEach(clearTimeout); if (moving) clearTimeout(moving.t); });
 function handle(name, fn) {
   ipcMain.handle(name, async (e, ...args) => {
@@ -1149,6 +1192,25 @@ function handle(name, fn) {
 // (beta.9) the Paste buttons beside the key boxes (setup's Accounts page): the clipboard's text, one line, read only when
 // pressed (the page itself may not read the clipboard). Never logged.
 handle('clipboard:text', () => { const { clipboard } = require('electron'); return String(clipboard.readText() || '').split(/\r?\n/)[0].trim().slice(0, 512); });
+handle('window:closeChoice', o => {
+  const act = o && typeof o === 'object' ? String(o.action || '') : '';
+  const remember = !!(o && o.remember);
+  if (remember && (act === 'tray' || act === 'quit')) {
+    cfg.ui = cfg.ui || {};
+    cfg.ui.closeAction = act;
+    config.save(cfg);
+  }
+  if (act === 'tray') {
+    log('Window close -> minimized to system tray (user choice)');
+    if (alive()) win.hide();
+    return { action: 'tray', remembered: remember };
+  }
+  if (act === 'quit') {
+    quitToWindows('user close confirm');
+    return { action: 'quit', remembered: remember };
+  }
+  return { action: 'cancel', remembered: false };
+});
 
 handle('config:get', () => ({ bootShell: CONSOLE_SHELL_BOOT /* [FORK] */, config: cfg, consoles: CONSOLES, apps: APPS, appRoot: paths.appRoot(), version: app.getVersion(), hasInfo: covers.hasInfo(), settingsBlocked: config.blocked() }));
 // (1.82) Settings → About: the newest beta (force: ask GitHub now, not the answer from this start) and the page's links

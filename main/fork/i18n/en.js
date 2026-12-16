@@ -212,4 +212,25 @@ module.exports = {
   "Clipe de 30s salvo": "30s clip saved",
   "Clipe não salvo": "Clip not saved",
   "Buffer de replay vazio ou inativo.": "Replay buffer is empty or inactive.",
+  // Memory Card · backup automático recorrente
+  "Memory Card sincronizado": "Memory Card synced",
+  "Memory Card · backup iniciado": "Memory Card · backup started",
+  "Fazendo backup automático de 1 jogo em segundo plano…": "Backing up 1 game automatically in the background…",
+  "Fazendo backup automático de {n} jogos em segundo plano…": "Backing up {n} games automatically in the background…",
+  "Memory Card · backup concluído": "Memory Card · backup complete",
+  "Memory Card · backup concluído com avisos": "Memory Card · backup complete with warnings",
+  "1 jogo salvo com segurança no Memory Card.": "1 game safely backed up to Memory Card.",
+  "{n} jogos salvos com segurança no Memory Card.": "{n} games safely backed up to Memory Card.",
+  "Nenhum save precisou de backup.": "No saves needed a backup.",
+  // bandeja do sistema (Tray)
+  "Abrir Orbitals": "Open Orbitals",
+  "Sair do Orbitals": "Quit Orbitals",
+  // atualizador por baixo dos panos + etapas estilo console
+  "Baixando atualização em segundo plano…": "Downloading update in the background…",
+  "Preparando arquivos em segundo plano…": "Preparing files in the background…",
+  "Atualização pronta · reinício rápido disponível": "Update ready · fast restart available",
+  "Baixando e preparando arquivos…": "Downloading and preparing files…",
+  "Verificando e extraindo nova versão…": "Verifying and extracting new version…",
+  "Protegendo suas configurações…": "Protecting your settings…",
+  "Aplicando atualização e reabrindo o Orbitals…": "Applying update and reopening Orbitals…"
 };

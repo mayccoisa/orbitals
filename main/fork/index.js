@@ -22,6 +22,7 @@ const news = require('./news');
 const saveVault = require('./savevault');
 const { createCollectionsManager } = require('./collections');
 const { createGameManualsManager } = require('./game-manuals');
+const { createGameNotesManager } = require('./game-notes');
 const { createCapturesManager } = require('./captures');
 const { createLocalLibraryManager } = require('./local-library');
 const { createExeIconManager } = require('./exe-icon');
@@ -119,6 +120,7 @@ let repackHub = null;
 let consoleBoot = null;
 let collections = null;
 let gameManuals = null;
+let gameNotes = null;
 let mods = null;
 let achievements = null;
 let achievementToast = null;
@@ -724,7 +726,7 @@ function onGameEnd() {
       if (res && res.backedUp && notifications) {
         notifications.push({
           category: 'save',
-          title: t('Cofre de saves sincronizado'),
+          title: t('Memory Card sincronizado'),
           body: t('Backup automático de {jogo} concluído', { jogo: saveTitle }),
           gameId: rec.id,
           icon: 'save',
@@ -749,6 +751,85 @@ function onGameEnd() {
   try { if (hubSync) hubSync.onGameStopped(); } catch (e) { logf('hubSync gameStopped failed:', e.message); }
 }
 
+let saveVaultTimer = null;
+let saveVaultInitTimer = null;
+
+function isAnyGameRunningForSaveVault() {
+  try {
+    if (activeSession) return true;
+    const hm = deps && deps.homemenu;
+    if (hm && typeof hm.getSession === 'function' && hm.getSession()) return true;
+  } catch (e) { logf('saveVault active-game check:', e.message); }
+  return false;
+}
+
+async function runSaveVaultAutoBatch({ reason = 'scheduled', force = false } = {}) {
+  if (reason === 'scheduled' && isAnyGameRunningForSaveVault()) {
+    logf('saveVault scheduled batch skipped: game is running');
+    return { ok: true, skippedRunningGame: true, total: 0, backedUp: 0, skipped: 0, failed: 0 };
+  }
+  const shelves = lastShelves.length ? lastShelves : ((deps && deps.getLastLib && deps.getLastLib()) || []);
+  const cfg = deps && deps.getCfg ? deps.getCfg() : null;
+  return saveVault.runAutoBackupBatch({
+    cfg,
+    shelves,
+    reason,
+    force,
+    onProgress: ev => {
+      send('fork:saveVaultProgress', ev);
+      if (!notifications || !ev) return;
+      if (ev.phase === 'start') {
+        notifications.push({
+          category: 'save',
+          title: t('Memory Card · backup iniciado'),
+          body: t({ one: 'Fazendo backup automático de 1 jogo em segundo plano…', other: 'Fazendo backup automático de {n} jogos em segundo plano…' }, { n: ev.total || 1 }),
+          icon: 'save',
+          showToast: true,
+          dedupeKey: 'mc:batch:start',
+          dedupeWindowMs: 5000,
+          action: { type: 'open-tool', tool: 'saves' }
+        });
+      } else if (ev.phase === 'done') {
+        notifications.push({
+          category: 'save',
+          title: ev.failedCount > 0 ? t('Memory Card · backup concluído com avisos') : t('Memory Card · backup concluído'),
+          body: ev.backedUpCount > 0
+            ? t({ one: '1 jogo salvo com segurança no Memory Card.', other: '{n} jogos salvos com segurança no Memory Card.' }, { n: ev.backedUpCount })
+            : t('Nenhum save precisou de backup.'),
+          icon: 'save',
+          showToast: true,
+          dedupeKey: 'mc:batch:done',
+          dedupeWindowMs: 5000,
+          action: { type: 'open-tool', tool: 'saves' }
+        });
+      }
+    }
+  });
+}
+
+function scheduleSaveVaultAuto({ runInitial = false } = {}) {
+  if (saveVaultTimer) { clearInterval(saveVaultTimer); saveVaultTimer = null; }
+  if (saveVaultInitTimer) { clearTimeout(saveVaultInitTimer); saveVaultInitTimer = null; }
+  saveVault.getSchedule().then(sched => {
+    if (!sched || !sched.enabled) return;
+    const ms = Math.max(15, Number(sched.intervalMin) || 60) * 60 * 1000;
+    saveVaultTimer = setInterval(() => {
+      runSaveVaultAutoBatch({ reason: 'scheduled', force: false }).catch(e => logf('saveVault scheduled batch error:', e.message));
+    }, ms);
+    if (saveVaultTimer && saveVaultTimer.unref) saveVaultTimer.unref();
+    if (runInitial) {
+      const elapsed = Date.now() - (Number(sched.lastRunAt) || 0);
+      if (elapsed >= ms) {
+        saveVaultInitTimer = setTimeout(() => {
+          saveVaultInitTimer = null;
+          runSaveVaultAutoBatch({ reason: 'scheduled', force: false }).catch(e => logf('saveVault initial batch error:', e.message));
+        }, 90000);
+        if (saveVaultInitTimer && saveVaultInitTimer.unref) saveVaultInitTimer.unref();
+      }
+    }
+  }).catch(e => logf('scheduleSaveVaultAuto failed:', e.message));
+}
+
 // capture folders, copies of local games' cover.jpg (never the monitored folders themselves: a games
 // drive like D: would make the whole drive readable by the page), and downloaded news images
 function extraRoots() {
@@ -760,6 +841,7 @@ function extraRoots() {
   if (newsReader && newsReader.dir) out.push(newsReader.dir);
   if (collections) out.push(collections.artDir);
   if (gameManuals && gameManuals.dir) out.push(gameManuals.dir);
+  if (gameNotes && gameNotes.mediaDir) out.push(gameNotes.mediaDir);
   if (autoArt && autoArt.dir) out.push(autoArt.dir);
   if (exeIcons && exeIcons.dir) out.push(exeIcons.dir);
   if (recomp && recomp.coverDir) out.push(recomp.coverDir); // the RecompLauncher catalog covers
@@ -1072,6 +1154,7 @@ function registerIpc() {
   handle('fork:activity:mostPlayed', o => activity.mostPlayed(str(obj(o).systemId, 32) || null));
   handle('fork:activity:timeline', o => activity.timeline(obj(o)));
   handle('fork:activity:rich', o => activity.richOverview(obj(o)));
+  handle('fork:activity:retrospective', o => activity.retrospective(obj(o)));
   handle('fork:activity:allGames', () => activity.allGamesStats());
   handle('fork:activity:clear', () => {
     const res = activity.clearAll();
@@ -1137,8 +1220,42 @@ function registerIpc() {
   handle('fork:collections:toggleGame', o => collections.toggleGame({ id: str(obj(o).id, 64), gameId: str(obj(o).gameId, 300), shelves: curShelves() }));
   handle('fork:collections:dismissSuggestion', o => collections.dismissSuggestion({ key: str(obj(o).key, 120), shelves: curShelves() }));
 
-  // save vault
+  // game notes (Desktop)
+  handle('fork:notes:listAll', () => gameNotes ? gameNotes.listAll() : { games: [], totalNotes: 0 });
+  handle('fork:notes:byGame', o => gameNotes ? gameNotes.listByGame(str(obj(o).gameId, 512)) : { gameId: '', notes: [] });
+  handle('fork:notes:save', o => {
+    if (!gameNotes) throw new Error('Anotações indisponíveis.');
+    o = obj(o);
+    return gameNotes.saveNote({
+      gameId: str(o.gameId, 512),
+      title: str(o.title, 160),
+      systemId: str(o.systemId, 32),
+      note: obj(o.note)
+    });
+  });
+  handle('fork:notes:delete', o => {
+    if (!gameNotes) return { ok: false, notes: [] };
+    o = obj(o);
+    return gameNotes.deleteNote({ gameId: str(o.gameId, 512), noteId: str(o.noteId, 64) });
+  });
+  handle('fork:notes:pickImages', o => {
+    if (!gameNotes) return { ok: false, canceled: true, images: [] };
+    o = obj(o);
+    return gameNotes.pickImages({ gameId: str(o.gameId, 512), currentCount: Number(o.currentCount) || 0 });
+  });
+
+  // save vault (Memory Card)
   handle('fork:savevault:list', o => vaultList(!!obj(o).force));
+  handle('fork:savevault:getSchedule', () => saveVault.getSchedule());
+  handle('fork:savevault:setSchedule', async o => {
+    const sched = await saveVault.setSchedule(obj(o));
+    scheduleSaveVaultAuto();
+    return sched;
+  });
+  handle('fork:savevault:runAutoBatch', async o => {
+    const res = await runSaveVaultAutoBatch({ reason: 'manual', force: !!obj(o).force });
+    return { ...res, list: await vaultList(false), schedule: await saveVault.getSchedule() };
+  });
   handle('fork:savevault:pickAndRegister', async o => {
     o = obj(o);
     if (!o.id) throw new Error(t('Jogo não informado.'));
@@ -1149,6 +1266,15 @@ function registerIpc() {
   });
   handle('fork:savevault:autoAllDetected', async () => ({ enabled: await saveVault.enableAutoForDetected(deps.getCfg(), curShelves()) })); // onboarding D8
   handle('fork:savevault:toggleAuto', async o => ({ ok: await saveVault.toggleAutoBackup(str(obj(o).id), !!obj(o).enabled, deps.getCfg(), curShelves()), list: await vaultList(false) }));
+  handle('fork:savevault:togglePlatformAuto', async o => ({ ok: await saveVault.togglePlatformAuto(str(obj(o).systemId, 32), !!obj(o).enabled), list: await vaultList(false) }));
+  handle('fork:savevault:updateMeta', async o => {
+    o = obj(o);
+    const patch = { zipPath: str(o.zipPath) };
+    if (o.note !== undefined) patch.note = str(o.note, 120);
+    if (o.pinned !== undefined) patch.pinned = !!o.pinned;
+    const res = await saveVault.updateSnapshotMeta(patch);
+    return { ...res, list: await vaultList(false) };
+  });
   handle('fork:savevault:backup', async o => {
     o = obj(o);
     const res = await saveVault.backupNow({ id: str(o.id), systemId: str(o.systemId, 32), title: str(o.title, 160), savePath: str(o.savePath), note: str(o.note, 120), cfg: deps.getCfg(), shelves: curShelves() });
@@ -1159,7 +1285,20 @@ function registerIpc() {
     return { ...res, list: await vaultList(false) };
   });
   handle('fork:savevault:delete', async o => {
-    const res = await saveVault.deleteSnapshot({ zipPath: str(obj(o).zipPath) }, p => shell.trashItem(p));
+    o = obj(o);
+    const res = await saveVault.deleteSnapshot({ zipPath: str(o.zipPath), entryId: str(o.entryId), title: str(o.title, 160), systemId: str(o.systemId, 32) });
+    return { ...res, list: await vaultList(false) };
+  });
+  handle('fork:savevault:restoreTrash', async o => {
+    const res = await saveVault.restoreFromTrash({ trashId: str(obj(o).trashId, 120) });
+    return { ...res, list: await vaultList(false) };
+  });
+  handle('fork:savevault:purgeTrash', async o => {
+    const res = await saveVault.purgeTrashItem({ trashId: str(obj(o).trashId, 120) });
+    return { ...res, list: await vaultList(false) };
+  });
+  handle('fork:savevault:emptyTrash', async () => {
+    const res = await saveVault.emptyTrash();
     return { ...res, list: await vaultList(false) };
   });
   handle('fork:savevault:openPath', async o => {
@@ -2166,6 +2305,7 @@ function init(d) {
     .catch(e => d.log('[fork:image-search] índice de arte:', e.message));
   imageSearch = d.setCoverFile ? createImageSearch({ dataDir, log: d.log, saveCover: d.setCoverFile, onArt: d.gameArtChanged }) : null;
   saveVault.init({ userDataDir: dataDir, log: d.log });
+  scheduleSaveVaultAuto({ runInitial: true });
   collections = createCollectionsManager({
     dataDir,
     fileUrl: d.fileUrl,
@@ -2175,6 +2315,14 @@ function init(d) {
     log: d.log
   });
   gameManuals = createGameManualsManager({
+    dataDir,
+    fileUrl: d.fileUrl,
+    openDialog: d.openDialog,
+    getWin: d.getWin,
+    invalidateRoots: d.invalidateRoots,
+    log: d.log
+  });
+  gameNotes = createGameNotesManager({
     dataDir,
     fileUrl: d.fileUrl,
     openDialog: d.openDialog,
@@ -2796,6 +2944,10 @@ function stop() {
   quitStep('stop.discordHub', () => { if (vivo(discordHub)) discordHub.dispose(); });
   quitStep('stop.guide', () => { if (guide) guide.stop(); });
   quitStep('stop.recomp', () => { if (recomp) recomp.stop(); if (recompManualTimer) { clearInterval(recompManualTimer); recompManualTimer = null; } });
+  quitStep('stop.saveVault', () => {
+    if (saveVaultTimer) { clearInterval(saveVaultTimer); saveVaultTimer = null; }
+    if (saveVaultInitTimer) { clearTimeout(saveVaultInitTimer); saveVaultInitTimer = null; }
+  });
 }
 function dispose() {
   quitStep('dispose.bootCoord', () => { if (bootCoord) bootCoord.dispose(); });

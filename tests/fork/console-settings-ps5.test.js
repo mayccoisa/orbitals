@@ -43,3 +43,17 @@ test('console-settings PS5 CSS: teto de peso de fonte 600 e respeito a perf-low 
   assert.match(CSS, /body\.perf-low[\s\S]*transition:\s*none/, 'desliga transições em perf-low');
   assert.match(CSS, /body\.reduce-motion[\s\S]*transition:\s*none/, 'desliga transições em reduce-motion');
 });
+
+test('console-settings PS5: toda chave ICONS.* usada em console-settings e ps5 existe como SVG válido (nunca undefined)', () => {
+  const vm = require('node:vm');
+  const sandbox = { window: {} };
+  vm.runInNewContext(PS5, sandbox);
+  const icons = sandbox.window.FORK_CONSOLE_SETTINGS_PS5 && sandbox.window.FORK_CONSOLE_SETTINGS_PS5.ICONS;
+  assert.ok(icons && typeof icons === 'object', 'FORK_CONSOLE_SETTINGS_PS5.ICONS exportado');
+  const used = new Set([
+    ...[...JS.matchAll(/\bICONS\.([a-zA-Z0-9_]+)/g)].map(m => m[1]),
+    ...[...PS5.matchAll(/\b(?:ICONS|icons)\.([a-zA-Z0-9_]+)/g)].map(m => m[1])
+  ]);
+  const missing = [...used].filter(k => typeof icons[k] !== 'string' || !icons[k].includes('<svg'));
+  assert.deepEqual(missing, [], `ícones ausentes ou inválidos em FORK_CONSOLE_SETTINGS_PS5.ICONS: ${missing.join(', ')}`);
+});
