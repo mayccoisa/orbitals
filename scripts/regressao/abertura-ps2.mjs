@@ -7,6 +7,10 @@ import assert from 'node:assert/strict';
 const tema = process.argv[2] || 'console';
 const id = process.argv.find(x=>x.startsWith('--plataforma='))?.split('=')[1] || 'ps2';
 const shelf = {
+  megadrive:{id,name:'Mega Drive',emulatorName:'RetroArch'},
+  snes:{id,name:'Super Nintendo',emulatorName:'Snes9x'},
+  n64:{id,name:'Nintendo 64',emulatorName:'Mupen64Plus'},
+  x360:{id,name:'Xbox 360',emulatorName:'Xenia'},
   ps3:{id,name:'PlayStation 3',emulatorName:'RPCS3'},
   ps4:{id,name:'PlayStation 4',emulatorName:'shadPS4'},
   mastersystem:{id,name:'Master System',emulatorName:'RetroArch'},
@@ -52,7 +56,7 @@ try {
     await page.clock.pauseAt(now+2000);
   }
   // Apenas para inspeção do relevo. A câmera normal continua sendo testada nas cinco poses.
-  const detail = process.argv.includes('--detalhe') && ['sw','psp','ps3','ps4','mastersystem','xbox'].includes(id);
+  const detail = process.argv.includes('--detalhe') && ['megadrive','snes','n64','x360','sw','psp','ps3','ps4','mastersystem','xbox'].includes(id);
   if (detail) await page.evaluate(() => {
     const original = FORK_BOOT_PORTABLE.build;
     FORK_BOOT_PORTABLE.build = (scene,camera,...args) => {
@@ -62,6 +66,10 @@ try {
         draw(step,t);
         if (!window.inspecionarBotoes) return;
         const view = {
+          megadrive:[[-.35,.486,.32],[.419,1.97,1.67]],
+          snes:[[0,.495,.417],[.47,1.52,1.9]],
+          n64:[[0,.299,.828],[.419,.93,2.53]],
+          x360:[[.141,.347,1.22],[.67,.943,3.13]],
           ps3:[[.586,.47,1.3],[1.12,.682,2.59]],
           ps4:[[-.083,.268,1.402],[1.25,.666,2.517]],
           mastersystem:[[.659,.323,.119],[.614,1.829,1.288]],
@@ -100,6 +108,16 @@ try {
         for(let x=0;x<=420;x++) ctx.lineTo(x,335+i*49+Math.sin(x/60+i*4)*39+Math.cos(x/17)*5);
         ctx.lineTo(420,600); ctx.fill();
       }
+      if (['snes','n64'].includes(shelf.id)) {
+        const wide=document.createElement('canvas');
+        wide.width=840;wide.height=600;
+        const art=wide.getContext('2d');
+        art.drawImage(c,0,55,420,545,0,52,840,548);
+        art.fillStyle='#0d1020';art.fillRect(0,0,840,52);
+        art.fillStyle='white';art.font='bold 31px Arial';art.fillText(shelf.name,28,36);
+        art.font='bold 79px Arial';art.textAlign='center';art.fillText('SOLSTÍCIO',420,195);
+        return wide.toDataURL();
+      }
       ctx.fillStyle = 'white'; ctx.font = '600 53px sans-serif'; ctx.textAlign='center';
       ctx.fillText('SOLSTÍCIO',210,165);
       ctx.fillStyle='#070812'; ctx.fillRect(0,0,420,55);
@@ -133,6 +151,7 @@ try {
     if (!video) FORK_BOOT_ANIM._step(1);
   },{video,sample,shelf});
   const mechanism = {
+    megadrive:['slot','cart'], snes:['slot','cart'], n64:['slot','cart'], x360:['tray','disc'],
     ps3:['slot','disc'], ps4:['slot','disc'], mastersystem:['slot','cart'], xbox:['tray','disc'], psx:['top','disc'], gba:['slot','cart'], ps2:['tray','disc'], psp:['hatch','umd'], sw:['slot','cart'] };
   assert.deepEqual(await page.locator('.fkba').evaluate(el =>
     [el.dataset.skin,el.dataset.drive,el.dataset.media]),[id,...mechanism[id]]);
@@ -213,7 +232,7 @@ try {
     await page.evaluate(() => FORK_BOOT_ANIM.cut());
     await page.waitForFunction(() => !FORK_BOOT_ANIM.isActive() && !document.querySelector('.fkba.is-3d'));
     assert.equal(await page.locator('.fkba-root').isVisible(),false);
-    for (const unknown of ['wii','sw2','xboxpc','x360']) {
+    for (const unknown of ['wii','sw2','xboxpc','ps5']) {
       assert.equal(await page.evaluate(id => FORK_BOOT_ANIM.play({}, {id}),unknown),false);
     }
     assert.equal(await page.evaluate(id => {

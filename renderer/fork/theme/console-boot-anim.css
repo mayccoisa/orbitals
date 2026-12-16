@@ -402,3 +402,12 @@
 .fkba[data-skin="xbox"] .fkba-stage::after { background-image:url(../logos/xbox.png); }
 .fkba[data-skin="mastersystem"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#762126,#090d1c 68%,#030409); }
 .fkba[data-skin="mastersystem"] .fkba-stage::after { background-image:url(../logos/mastersystem.png); }
+.fkba[data-skin="megadrive"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#1537a1,#090d1c 68%,#030409); }
+.fkba[data-skin="megadrive"] .fkba-stage::after { background-image:url(../logos/megadrive.png); }
+.fkba[data-skin="snes"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#67439d,#090d1c 68%,#030409); }
+.fkba[data-skin="snes"] .fkba-stage::after { background-image:url(../logos/snes.png); }
+.fkba[data-skin="n64"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#1c5571,#090d1c 68%,#030409); }
+.fkba[data-skin="n64"] .fkba-stage::after { background-image:url(../logos/n64.png); }
+.fkba[data-skin="x360"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#437738,#090d1c 68%,#030409); }
+.fkba[data-skin="x360"] .fkba-stage::after { background-image:url(../logos/x360.png); }
+.fkba:is([data-skin="snes"],[data-skin="n64"]) .fkba-stage .fkba-case { width:42vmin; height:30vmin; }

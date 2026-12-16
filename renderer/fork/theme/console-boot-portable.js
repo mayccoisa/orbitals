@@ -4,6 +4,10 @@
   const { THREE: T, RoundedBoxGeometry } = root.BS3D;
   const PI = Math.PI;
   const timing = {
+    megadrive: { open:320, rise:900, seat:2270, run:2360, close:730, click:350 },
+    snes: { open:320, rise:830, seat:2390, run:2470, close:720, click:345 },
+    n64: { open:320, rise:830, seat:2390, run:2470, close:720, click:345 },
+    x360: { open:320, rise:1010, seat:2260, run:2360, close:765 },
     ps3: { open:350, rise:920, seat:2500, run:2560, close:530 },
     ps4: { open:350, rise:920, seat:2500, run:2560, close:530 },
     xbox: { open:320, rise:1020, seat:2260, run:2370, close:770 },
@@ -923,6 +927,12 @@
         ps4Type.map.offset.x=.36;ps4Type.map.repeat.x=.64;
         ps4Type.color.setHex(0x090a0d);ps4Type.opacity=1;ps4Type.needsUpdate=true;
       }
+      if(o.skin==='megadrive') {
+        tex.offset.set(.364,.59);tex.repeat.set(.272,.41);
+      }
+      if(o.skin==='n64') {tex.offset.x=.25;tex.repeat.x=.75;}
+      if(o.skin==='snes') logo.color.setHex(0x646171);
+      if(o.skin==='x360') {tex.offset.x=.285;tex.repeat.x=.715;logo.color.setHex(0x53585c);}
       if(o.skin==='ps3'||o.skin==='ps4') tex.repeat.x=.292;
       if(o.skin==='xbox') {tex.offset.x=.34;tex.repeat.x=.66;}
       logo.map=tex;logo.needsUpdate=true;logo.opacity=1;
@@ -934,7 +944,7 @@
       tex.anisotropy=4;
       cover.map=tex;
       label.map=tex.clone();
-      const aspect=tex.image.width/tex.image.height/({psp:1,sw:.91,psx:1,gba:2.36,mastersystem:1.88}[o.skin] || 1);
+      const aspect=tex.image.width/tex.image.height/({psp:1,sw:.91,psx:1,gba:2.36,megadrive:1.81,snes:1.4,n64:1.4,mastersystem:1.88}[o.skin] || 1);
       label.map.repeat.set(Math.min(1,1/aspect),Math.min(1,aspect));
       label.map.offset.set((1-label.map.repeat.x)/2,(1-label.map.repeat.y)/2);
       for(const mat of [cover,label]) {mat.color.setHex(0xffffff);mat.needsUpdate=true;}
@@ -946,7 +956,7 @@
     }
     if (root.FORK_BOOT_HOME?.supports(o.skin)) {
       return root.FORK_BOOT_HOME.build(scene,camera,o.skin,m,media,cover,label,logo,
-        {group,mesh,plane,box,disk,shell,plastic,ink,mark,painted,cylinder,vec,ease,ps4Type});
+        {group,mesh,plane,box,disk,shell,plastic,ink,mark,painted,cylinder,vec,ease,ps4Type,timing:timing[o.skin]});
     }
     if (!psp && o.skin!=='sw') throw new Error('Modelo de abertura indisponível');
     const model=psp?pspModel(scene,m,media,label,logo,homeIcon):switchModel(scene,m,media,label,logo);
