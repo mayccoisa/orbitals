@@ -13,6 +13,18 @@ $ErrorActionPreference = 'SilentlyContinue'
 $xiSrc = @"
 using System; using System.Runtime.InteropServices;
 public class XI {
+  // [FORK] XInput informa faixas de carga, sem porcentagem.
+  [StructLayout(LayoutKind.Sequential)] public struct BAT { public byte type; public byte level; }
+  [DllImport("xinput1_4.dll")] static extern uint XInputGetBatteryInformation(uint slot, byte device, out BAT value);
+  public static int Battery(uint slot) {
+    if (slot >= 4) return -1;
+    try {
+      BAT value;
+      if (XInputGetBatteryInformation(slot, 0, out value) != 0) return -1;
+      if (value.type == 1) return 4;
+      return value.type == 2 || value.type == 3 ? value.level : -1;
+    } catch (DllNotFoundException) { return -1; } catch (EntryPointNotFoundException) { return -1; }
+  }
   [StructLayout(LayoutKind.Sequential)] public struct GP { public ushort wButtons; public byte bLeftTrigger; public byte bRightTrigger; public short sThumbLX; public short sThumbLY; public short sThumbRX; public short sThumbRY; public uint reserved; }
   [StructLayout(LayoutKind.Sequential)] public struct ST { public uint dwPacketNumber; public GP Gamepad; }
   [StructLayout(LayoutKind.Sequential)] public struct VIB { public ushort wLeftMotorSpeed; public ushort wRightMotorSpeed; }
@@ -388,6 +400,7 @@ function FrontGame() { if ($appPid -le 0 -and (-not $gameDir)) { return $true }
 $names = @{ 0x0001 = 'up'; 0x0002 = 'down'; 0x0004 = 'left'; 0x0008 = 'right'; 0x1000 = 'a'; 0x2000 = 'b'; 0x4000 = 'x'; 0x0010 = 'start'; 0x0400 = 'home'; 0x8000 = 'y'; 0x0100 = 'lb'; 0x0200 = 'rb' }
 # $held / $backHeld: when (ms on $clk) the quit combo / a lone View started being held, 0 = not held (-1: View waits to be
 # let go after it opened the menu). Timed, not counted in passes: the loop's real period drifts with PowerShell's overhead.
+$previewUntil = 0; $previewSlot = -1; $previewAt = 0; $previewBattery = -1
 $clk = [System.Diagnostics.Stopwatch]::StartNew(); $ms = 1
 # pointer mode: the left button Windows was told is down. It's let go whenever the pointer stops (menu open, the app not in
 # front, the helper quitting): the release came only from A's own release otherwise, and a click that opened another
@@ -548,6 +561,11 @@ while ($true) {
       elseif ($w[0] -eq 'MOUSE') { $mouse = ($w[1] -eq '1'); if (-not $mouse) { ReleaseClick } }
       elseif ($w[0] -eq 'SUSPEND') { $tag = $w[1]; $cnt = SuspendGame; Write-Output ("SUSPEND-DONE " + $tag + " " + $cnt) }
       elseif ($w[0] -eq 'RESUME') { $tag = $w[1]; ResumeGame; Write-Output ("RESUME-DONE " + $tag) }
+      # [FORK] A amostra expira mesmo se a janela for encerrada durante o teste.
+      elseif ($w[0] -eq 'PREVIEW') {
+        $previewSlot = [int]$w[1]; $previewUntil = $ms + 2500
+        $previewBattery = [XI]::Battery($previewSlot)
+      }
       elseif ($w[0] -eq 'RUMBLE') {
         $rslot = [int]$w[1]; $rms = [int]$w[2]; if ($rms -le 0) { $rms = 280 }
         # [FORK] 4º campo opcional: força em % (aviso de conquista, docs/GUIA-NOTIFICACOES-PLAN.md); sem ele, a força de sempre
@@ -573,6 +591,10 @@ while ($true) {
     if ([XI]::Get($i, [ref]$s) -ne 0) { $held[$i] = 0; $seenAt[$i] = 0; $bootMask[$i] = 0; if ($backHeld[$i] -gt 0) { $backHeld[$i] = 0 }; if ($i -ge 4) { $hidLive[$i - 4] = $false }; continue }
     $padMask = $padMask -bor (1 -shl $i)
     $g = $s.Gamepad; $b = [int]$g.wButtons
+    if ($menu -and $i -eq $previewSlot -and $ms -lt $previewUntil -and $ms -ge $previewAt) {
+      $previewAt = $ms + 32
+      Write-Output ("PREVIEW " + (@($i,$b,$g.bLeftTrigger,$g.bRightTrigger,$g.sThumbLX,$g.sThumbLY,$g.sThumbRX,$g.sThumbRY,$previewBattery) -join ' '))
+    }
     $tapped = [Math]::Max(0, [int]$acc[$i]) # pressed at some point since the last pass, even if already released
     # [FORK] tempo jogado: cada segundo com botão apertado, a janela do jogo na frente e a capa baixa é jogo em janela antes da
     # tela cheia; o GAMEFS leva a soma, e sem ela o que veio antes do GAMEFS é preparo (loader, atualização do emulador)
@@ -767,6 +789,11 @@ function start(comboName, holdMs, onQuit, opts = {}) {
         continue;
       }
       if (proc !== me) continue; // output from a helper that has since been replaced must not act on the new session
+      if (line.startsWith('PREVIEW ')) {
+        me.preview = require('./fork/guide-pad').decode(line.slice(8));
+        me.previewAt = Date.now();
+        continue;
+      }
       if (line.startsWith('PADS ')) { const prev = livePadMask; livePadMask = parseInt(line.slice(5).trim(), 10) || 0; if (opts.onPads) { try { opts.onPads(livePadMask, prev); } catch (e) { log('padwatch onPads', e.message); } } continue; } // [FORK]
       if (line.startsWith('SUSPEND-DONE ')) {
         const [, id, cnt] = line.split(' ');
@@ -914,6 +941,18 @@ function resumeGame() {
     pendingSusp.set(id, ok => { clearTimeout(t); res(!!ok); });
   });
 }
+// [FORK] A leitura usa o processo já ativo e renova a assinatura somente durante a prévia.
+function guideSample(slot) {
+  const me = proc;
+  if (!me || !cmdFile || !Number.isInteger(slot) || slot < 0 || slot > 5) return null;
+  const now = Date.now();
+  if (me.previewSlot !== slot || now - me.requestAt > 1500) {
+    me.previewSlot = slot;
+    me.requestAt = now;
+    require('fs').promises.appendFile(cmdFile, 'PREVIEW ' + slot + '\r\n').catch(e => log('padwatch preview', e.message));
+  }
+  return me.preview?.slot === slot && now - me.previewAt < 350 ? me.preview : null;
+}
 function getConnectedPads() {
   const out = [];
   for (let i = 0; i < 4; i++) {
@@ -1014,4 +1053,4 @@ const isRunning = () => !!proc;
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, hasSuspended, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, suppressFocusReclaim, isFocusReclaimSuppressed, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { guideSample, init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, hasSuspended, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, suppressFocusReclaim, isFocusReclaimSuppressed, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

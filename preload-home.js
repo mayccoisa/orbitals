@@ -50,6 +50,9 @@ contextBridge.exposeInMainWorld('home', {
     musicPair: () => invoke('guide:musicPair'),
     musicLaunch: () => invoke('guide:musicLaunch'),
     showKeyboard: () => invoke('guide:showKeyboard'),
+    // [FORK] Preferências do gravador e pastas autorizadas.
+    recordFps: fps => invoke('guide:recordFps', { fps }),
+    captureFolders: index => invoke('guide:captureFolders', index === undefined ? null : { index }),
     toggleRecord: () => invoke('guide:toggleRecord'),
     onVideoState: fn => { const h = (e, d) => fn(d); ipcRenderer.on('guide:videoState', h); return () => ipcRenderer.removeListener('guide:videoState', h); },
     openFfmpegDownload: () => invoke('guide:openFfmpegDownload'),
@@ -63,6 +66,7 @@ contextBridge.exposeInMainWorld('home', {
     setConfig: patch => invoke('guide:setConfig', patch || {}),
     captureNow: () => invoke('guide:captureNow'),
     organizeCaptures: () => invoke('guide:organizeCaptures'),
+    padSample: slot => invoke('guide:padSample', { slot }),
     rumble: slot => invoke('guide:rumble', { slot: slot == null ? -1 : slot }),
     togglePause: () => invoke('guide:togglePause'),
     openWindowsSettings: kind => invoke('guide:openWinSettings', { kind }),

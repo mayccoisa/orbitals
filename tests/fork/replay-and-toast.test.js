@@ -54,6 +54,13 @@ test('video-recorder: saveReplayClip falha graciosamente quando buffer está vaz
     const st = rec.getState();
     assert.equal(st.replayEnabled, false);
     assert.equal(st.replayActive, false);
+    assert.equal(st.recordFps, 60);
+    await rec.saveConfig({ recordFps: 30 });
+    await rec.saveConfig({ recordFps: 120 });
+    assert.equal(rec.getState().recordFps, 30);
+    const reopened = createVideoRecorder({ dataDir: tmp });
+    assert.equal(reopened.getState().recordFps, 30);
+    reopened.dispose();
 
     const res = await rec.saveReplayClip({ gameName: 'Halo' });
     assert.equal(res.ok, false);
@@ -148,8 +155,8 @@ test('toast AlwaysOnTop & Xbox navigation voice wiring', () => {
   assert.ok(settingsSrc.includes('["xbox","Console (Xbox)"]'));
 
   const homeSrc = read('renderer/home.js');
-  assert.ok(homeSrc.includes('Salvar últimos 30s'));
-  assert.ok(homeSrc.includes('Buffer 30s'));
+  assert.ok(homeSrc.includes('Salvar últimos 30 s'));
+  assert.ok(homeSrc.includes('Buffer de 30 s'));
   assert.ok(!homeSrc.includes('cap-ach-shot'), 'toggles de configuração não devem poluir a aba Capturas do Guia');
   assert.ok(!homeSrc.includes('cap-ach-clip'), 'toggles de configuração não devem poluir a aba Capturas do Guia');
   assert.ok(!homeSrc.includes('Instalar FFmpeg'), 'Guia não deve pedir ao usuário para instalar FFmpeg');

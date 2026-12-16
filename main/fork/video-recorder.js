@@ -23,6 +23,7 @@ const VALID_HOTKEY_RE = /^(F([1-9]|1[0-9]|2[0-4])|[A-Z0-9])$/i;
 
 function defaultConfig() {
   return {
+    recordFps: 60,
     replayEnabled: false,
     preferredEncoder: '',
     preferredSource: '',
@@ -254,6 +255,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
         if (raw && typeof raw === 'object') {
           const def = defaultConfig();
           cfg = {
+            recordFps: raw.recordFps === 30 ? 30 : 60,
             replayEnabled: !!raw.replayEnabled,
             preferredEncoder: ENCODER_ORDER.includes(raw.preferredEncoder) ? raw.preferredEncoder : '',
             preferredSource: CAPTURE_SOURCES.includes(raw.preferredSource) ? raw.preferredSource : '',
@@ -292,6 +294,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     if (!patch || typeof patch !== 'object') return getConfig();
     const def = defaultConfig();
     const next = { ...cfg };
+    if ([30, 60].includes(patch.recordFps)) next.recordFps = patch.recordFps;
     if ('replayEnabled' in patch) next.replayEnabled = !!patch.replayEnabled;
     if ('preferredEncoder' in patch) next.preferredEncoder = ENCODER_ORDER.includes(patch.preferredEncoder) ? patch.preferredEncoder : '';
     if ('preferredSource' in patch) next.preferredSource = CAPTURE_SOURCES.includes(patch.preferredSource) ? patch.preferredSource : '';
@@ -541,6 +544,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
       available: !!exe,
       downloading: !!downloading,
       ffmpegPath: exe,
+      recordFps: cfg.recordFps,
       recording: !!recording,
       startedAt: recording ? startedAt : 0,
       elapsedSec: recording ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0,
@@ -550,6 +554,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
       source: currentSource || cfg.preferredSource || 'ddagrab',
       lastError: lastError || '',
       replayEnabled: !!cfg.replayEnabled,
+      replayStartedAt: replayActive ? replayStartedAt : 0,
       replayActive: !!replayActive,
       replayGame: replayActive ? replayGame : ''
     };
@@ -562,7 +567,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     } catch { /* directory may not exist yet */ }
   }
 
-  async function start({ gameName = '', fps = 60, encoder = '', source = '' } = {}) {
+  async function start({ gameName = '', fps = cfg.recordFps, encoder = '', source = '' } = {}) {
     if (recording && proc) return { ok: true, alreadyRecording: true, state: getState() };
     let exe = detectFfmpeg();
     if (!exe) {

@@ -1804,6 +1804,22 @@ function registerIpc() {
     if (diagnostics) diagnostics.info('guide.keyboard', { ok: !!(r && r.ok), method: r && r.method || '' });
     return r;
   });
+  handle('guide:recordFps', async o => {
+    const recordFps = obj(o).fps;
+    if (!videoRecorder || ![30, 60].includes(recordFps)) throw new Error('Taxa de quadros inválida.');
+    await videoRecorder.saveConfig({ recordFps });
+    return videoRecorder.getState();
+  });
+  // O Guia recebe apenas os nomes. A raiz é resolvida novamente antes de abrir.
+  handle('guide:captureFolders', async o => {
+    const roots = [...new Set(captures.getAllowedRoots())];
+    if (o == null) return roots.map(dir => path.basename(dir));
+    const index = obj(o).index;
+    const dir = Number.isInteger(index) && roots[index];
+    if (!dir || !(await fsx.statOrNull(dir))?.isDirectory()) throw new Error('Pasta de capturas indisponível.');
+    await openSafely(dir);
+    return { ok: true };
+  });
   handle('guide:toggleRecord', () => triggerToggleRecord({ viaHotkey: false }));
   handle('guide:openFfmpegDownload', () => (videoRecorder ? videoRecorder.openDownloadPage() : { ok: false }));
   handle('guide:saveReplayClip', () => triggerSaveReplayClip({ viaHotkey: false }));
@@ -1893,6 +1909,7 @@ function registerIpc() {
     const r = await captures.organizeNow();
     return { ...r, recentCaptures: await captures.recentForGuide(24) };
   });
+  handle('guide:padSample', o => homemenu.isOpen() ? padwatch.guideSample(obj(o).slot) : null);
   handle('guide:rumble', o => {
     const slot = Number.isInteger(obj(o).slot) ? obj(o).slot : -1;
     return { ok: padwatch.rumblePad(Math.max(-1, Math.min(5, slot)), 320) };

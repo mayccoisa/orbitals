@@ -28,7 +28,7 @@ test('tema: Configurações, Guia e ponte gravam ui.forkTheme pelo mesmo caminho
   assert.match(read('renderer/app.js'), /a==="theme-toggle"/);
   assert.match(read('main.js'), /'theme-toggle', 'profile', 'profile-captures', 'switch-account'\]/);
   const home = read('renderer/home.js');
-  for (const id of ["close('profile')", "close('profile-captures')", "label: 'Ver perfil'", "label: 'Ver capturas'"]) assert.ok(home.includes(id), id);
+  for (const id of ["close('profile')", "close('profile-captures')", "label: 'Ver perfil'", "label: 'Meu perfil'"]) assert.ok(home.includes(id), id);
 });
 
 test('LB/RB: cinco paradas em ciclo, com o Perfil por último', () => {
@@ -891,7 +891,9 @@ test('Atividade: clicar em sessão na notificação, no histórico/perfil ou den
 
 test('Guia: Ver perfil e Trocar conta ficam na aba Perfil, não no Início (dono, 01/12/2026)', () => {
   const home = read('renderer/home.js');
-  assert.match(home, /\{ id: 'perf', title: 'Desempenho', icon: 'tabPerf' \},\r?\n\s+\{ id: 'profile', title: 'Perfil', icon: 'user' \}[^\n]*\r?\n\s+\];/, 'a aba Perfil é a última');
+  const tabs = home.slice(home.indexOf('const TABS = ['), home.indexOf('];', home.indexOf('const TABS = [')));
+  assert.deepEqual(Array.from(tabs.matchAll(/id: '([^']+)'/g), m => m[1]),
+    ['home', 'music', 'captures', 'pads', 'perf', 'profile', 'settings']);
   const inicio = home.slice(home.indexOf("} else if (activeTab === 'home') {"), home.indexOf("} else if (activeTab === 'profile') {"));
   assert.ok(inicio.length > 0 && !inicio.includes("close('profile')") && !inicio.includes("close('switch-account')"), 'o Início não tem mais perfil nem troca de conta');
   const perfil = home.slice(home.indexOf("} else if (activeTab === 'profile') {"), home.indexOf("} else if (activeTab === 'music') {"));
