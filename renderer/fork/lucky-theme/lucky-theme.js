@@ -107,19 +107,57 @@
     bannerTimer = setTimeout(removeBanner, 6500);
   }
 
+  function confirmDeactivate() {
+    if (!activeVariant || typeof document === 'undefined') return;
+    if (document.querySelector('.fk-lucky-confirm')) return;
+    const info = VARIANTS[activeVariant] || { name: '' };
+    const back = document.createElement('div');
+    back.className = 'fk-modal-backdrop fk-lucky-confirm';
+    const close = () => {
+      document.removeEventListener('keydown', onKey);
+      back.remove();
+    };
+    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    back._fkClose = close;
+    back.addEventListener('click', e => { if (e.target === back) close(); });
+    back.innerHTML = `
+      <div class="fk-modal narrow fk-lucky-modal" role="dialog" aria-modal="true" aria-label="${esc(t('Sair do tema oculto?'))}">
+        <div class="fk-modal-head">
+          <h2>${esc(t('Sair do tema oculto?'))}</h2>
+        </div>
+        <p class="fk-lucky-modal-txt">${esc(t('O tema {nome} fica ativo apenas nesta sessão. Se sair agora, o Orbitals volta para o tema padrão.', { nome: info.name }))}</p>
+        <div class="fk-lucky-modal-acts">
+          <button type="button" class="fk-btn" data-lk-stay="1">${esc(t('Continuar com o tema'))}</button>
+          <button type="button" class="fk-btn primary" data-lk-leave="1">${esc(t('Voltar ao tema padrão'))}</button>
+        </div>
+      </div>
+    `;
+    back.querySelector('[data-lk-stay]').addEventListener('click', close);
+    back.querySelector('[data-lk-leave]').addEventListener('click', () => { close(); deactivate(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(back);
+  }
+
   function syncBadge() {
     if (typeof document === 'undefined' || !document.body) return;
     if (!activeVariant) {
-      if (badgeEl) { try { badgeEl.remove(); } catch { /* ignore */ } badgeEl = null; }
+      if (badgeEl) { badgeEl.remove(); badgeEl = null; }
       return;
     }
     const info = VARIANTS[activeVariant];
-    if (!badgeEl || !badgeEl.isConnected) {
+    if (!badgeEl) {
       badgeEl = document.createElement('button');
       badgeEl.type = 'button';
       badgeEl.className = 'fk-lucky-badge';
-      badgeEl.addEventListener('click', () => deactivate());
-      document.body.appendChild(badgeEl);
+      badgeEl.addEventListener('click', () => confirmDeactivate());
+    }
+    const slot = !document.body.classList.contains('fkc-console-theme') && document.querySelector('[data-lucky-slot]');
+    if (slot) {
+      badgeEl.classList.add('is-docked');
+      if (badgeEl.parentNode !== slot) slot.appendChild(badgeEl);
+    } else {
+      badgeEl.classList.remove('is-docked');
+      if (badgeEl.parentNode !== document.body) document.body.appendChild(badgeEl);
     }
     badgeEl.title = t('Sessão de sorte ativada · clique para voltar ao tema padrão');
     badgeEl.innerHTML = `<span aria-hidden="true">✦</span><span>${esc(t('TEMA OCULTO · {nome}', { nome: info.name }))}</span>`;
@@ -219,6 +257,7 @@
     roll,
     activate,
     deactivate,
+    syncBadge,
     state,
     onChange,
     _resetForTests

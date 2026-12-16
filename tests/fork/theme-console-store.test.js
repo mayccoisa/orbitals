@@ -96,3 +96,26 @@ test('Loja Main: parseSteamIdInput, stripHtml, safeSteamAssetUrl e setConfig aut
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('Loja Em breve omite símbolo da Steam e telas Console exibem só o símbolo quando há logo da plataforma', () => {
+  const read = rel => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
+  const storeSrc = read('renderer/fork/theme/console-store.js');
+  assert.match(storeSrc, /st\.tab === 'upcoming' \? ''/, 'aba Em breve não exibe pill/símbolo da Steam');
+  assert.doesNotMatch(storeSrc, /fkc-plat-inline"[^>]*>Steam/, 'pill da Loja não repete texto Steam ao lado do símbolo');
+  assert.match(storeSrc, /item\.isComingSoon \|\| \(st && st\.tab === 'upcoming'\)\) \? ''/, 'modal de oferta em Em breve não exibe pill da Steam');
+
+  const gameSrc = read('renderer/fork/theme/console-game.js');
+  assert.doesNotMatch(gameSrc, /fkc-plat-inline"[^>]*>'\s*:\s*''\}\$\{esc\(platName/, 'página do jogo exibe só o símbolo quando há logo');
+
+  const libSrc = read('renderer/fork/theme/console-library.js');
+  assert.match(libSrc, /const headTitle = platLogo\s*\?\s*`<h1 class="fkl-title"[^>]*><img class="fkl-head-logo"/, 'cabeçalho da plataforma na Biblioteca exibe só o símbolo quando há logo');
+
+  const launchSrc = read('renderer/fork/theme/console-launch.js');
+  assert.match(launchSrc, /dom\.platLogo\.hidden = false;\s*dom\.platName\.hidden = true;/, 'tela de carregamento oculta o nome quando há símbolo da plataforma');
+
+  const profSrc = read('renderer/fork/theme/console-profile.js');
+  assert.doesNotMatch(profSrc, /favPlatLogo \? `<img class="fkc-plat-inline"[^>]*>` : ''\}<span>\$\{esc\(favPlatName\)\}<\/span>/, 'KPI Plataforma favorita exibe só o símbolo quando há logo');
+
+  const notifSrc = read('renderer/fork/theme/console-notifications.js');
+  assert.match(notifSrc, /const eyebrow = \(!platLogoSrc && plat\)/, 'resumo de sessão não repete o nome da plataforma quando há símbolo');
+});

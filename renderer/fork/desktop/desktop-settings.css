@@ -3,15 +3,15 @@
    botões pontilhados e acordeão de Registro de alterações. Segue guia.md (pesos <= 600, tabular-nums). */
 
 .fkds-wrap {
-  max-width: 1060px;
+  max-width: 1140px;
   width: 100%;
   margin: 0 auto;
-  padding: 6px 12px 48px;
+  padding: 14px 24px 56px;
   box-sizing: border-box;
 }
 .fkds-page-title {
-  margin: 0 0 24px;
-  font-size: 28px;
+  margin: 0 0 28px;
+  font-size: 30px;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.015em;
@@ -19,8 +19,8 @@
 }
 .fkds-grid {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
-  gap: 36px;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 44px;
   align-items: start;
 }
 @media (max-width: 820px) {
@@ -33,10 +33,10 @@
 /* Sub-navegação vertical à esquerda */
 .fkds-nav {
   position: sticky;
-  top: 8px;
+  top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 .fkds-nav-btn {
   appearance: none;
@@ -46,11 +46,11 @@
   color: rgba(203, 213, 225, 0.78);
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   width: 100%;
-  padding: 9px 13px;
+  padding: 10px 14px;
   border-radius: 10px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.25;
   text-align: left;
@@ -58,10 +58,11 @@
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 .fkds-nav-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   flex: none;
-  opacity: 0.78;
+  opacity: 0.74;
+  transition: opacity 0.14s ease, color 0.14s ease;
 }
 .fkds-nav-btn:hover {
   background: rgba(255, 255, 255, 0.05);
@@ -90,12 +91,12 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 30px;
 }
 .fkds-sec {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .fkds-sec-head {
   display: flex;
@@ -131,8 +132,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: 15px 18px;
+  gap: 20px;
+  padding: 16px 20px;
 }
 .fkds-row + .fkds-row {
   border-top: 1px solid rgba(255, 255, 255, 0.06);
@@ -432,9 +433,11 @@
 .fkds-wrap .fkds-cl-body li { color: var(--fkds-ink2); }
 
 .fkds-wrap .fkds-nav-btn { color: var(--fkds-ink2); }
-.fkds-wrap .fkds-nav-btn svg { display: none; }
+.fkds-wrap .fkds-nav-btn svg { display: block; color: currentColor; }
 .fkds-wrap .fkds-nav-btn:hover { background: var(--fkds-card); color: var(--fkds-ink); }
+.fkds-wrap .fkds-nav-btn:hover svg { opacity: 0.96; }
 .fkds-wrap .fkds-nav-btn.active { background: var(--fkds-ink); color: var(--fkds-on-ink); font-weight: 500; }
+.fkds-wrap .fkds-nav-btn.active svg { color: var(--fkds-on-ink); opacity: 1; }
 
 .fkds-wrap .fkds-card { background: var(--fkds-card); border-color: var(--fkds-line); }
 .fkds-wrap .fkds-row + .fkds-row,

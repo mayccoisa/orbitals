@@ -99,6 +99,7 @@ module.exports = {
   'Erro de comunicação com o Discord.': 'Could not talk to Discord.',
   'Aguardando sincronização': 'Waiting to sync',
   'Apenas local (< 5 min)': 'Local only (< 5 min)',
+  'Apenas local (RECOMP manual)': 'Local only (RECOMP manual)',
   'Conta não vinculada': 'Account not linked',
   'Jogos Locais': 'Local Games',
   // main/fork/achievements.js: conquista escondida
@@ -201,4 +202,35 @@ module.exports = {
   "Atalho criado na Área de Trabalho. O do Menu Iniciar não deu certo.": "Shortcut created on the Desktop. The Start menu one failed.",
   "Atalho criado no Menu Iniciar. O da Área de Trabalho não deu certo.": "Shortcut created in the Start menu. The Desktop one failed.",
   "Não deu para criar os atalhos. Veja o log do app.": "Could not create the shortcuts. Check the app log.",
+  // gravador de vídeo e atalhos globais
+  "Não foi possível gravar": "Could not start recording",
+  "Erro ao iniciar gravação.": "Error starting recording.",
+  "Gravação salva": "Recording saved",
+  "Gravação iniciada": "Recording started",
+  "Buffer de replay desligado": "Replay buffer is off",
+  "Ative o Buffer 30s no Guia para salvar clipes.": "Turn on the 30s Buffer in the Guide to save clips.",
+  "Clipe de 30s salvo": "30s clip saved",
+  "Clipe não salvo": "Clip not saved",
+  "Buffer de replay vazio ou inativo.": "Replay buffer is empty or inactive.",
+  // Memory Card · backup automático recorrente
+  "Memory Card sincronizado": "Memory Card synced",
+  "Memory Card · backup iniciado": "Memory Card · backup started",
+  "Fazendo backup automático de 1 jogo em segundo plano…": "Backing up 1 game automatically in the background…",
+  "Fazendo backup automático de {n} jogos em segundo plano…": "Backing up {n} games automatically in the background…",
+  "Memory Card · backup concluído": "Memory Card · backup complete",
+  "Memory Card · backup concluído com avisos": "Memory Card · backup complete with warnings",
+  "1 jogo salvo com segurança no Memory Card.": "1 game safely backed up to Memory Card.",
+  "{n} jogos salvos com segurança no Memory Card.": "{n} games safely backed up to Memory Card.",
+  "Nenhum save precisou de backup.": "No saves needed a backup.",
+  // bandeja do sistema (Tray)
+  "Abrir Orbitals": "Open Orbitals",
+  "Sair do Orbitals": "Quit Orbitals",
+  // atualizador por baixo dos panos + etapas estilo console
+  "Baixando atualização em segundo plano…": "Downloading update in the background…",
+  "Preparando arquivos em segundo plano…": "Preparing files in the background…",
+  "Atualização pronta · reinício rápido disponível": "Update ready · fast restart available",
+  "Baixando e preparando arquivos…": "Downloading and preparing files…",
+  "Verificando e extraindo nova versão…": "Verifying and extracting new version…",
+  "Protegendo suas configurações…": "Protecting your settings…",
+  "Aplicando atualização e reabrindo o Orbitals…": "Applying update and reopening Orbitals…"
 };

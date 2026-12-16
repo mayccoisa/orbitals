@@ -261,14 +261,14 @@ html[data-lucky-theme] .rc-me.active {
 
 .fk-lucky-badge {
   position: fixed;
-  bottom: 16px;
-  left: 18px;
+  bottom: 18px;
+  right: 22px;
   z-index: 9350;
   appearance: none;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 11px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: var(--fk-lucky-surface2);
   border: 1px solid var(--fk-lucky-border);
@@ -285,6 +285,29 @@ html[data-lucky-theme] .rc-me.active {
 .fk-lucky-badge:hover {
   transform: translateY(-1px);
   border-color: var(--fk-lucky-focus);
+}
+.fk-lucky-badge.is-docked {
+  position: static;
+  width: 100%;
+  justify-content: center;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  box-shadow: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fk-lucky-modal-txt {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--fk-lucky-text2, #b9b4ab);
+}
+.fk-lucky-modal-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 @keyframes fkLuckyIn {

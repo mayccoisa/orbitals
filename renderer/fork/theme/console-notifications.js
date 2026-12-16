@@ -81,7 +81,8 @@
     }
   }
 
-  async function render() {
+  // keepFxId: o botão que disparou a re-renderização continua com o foco (o controle não perde o lugar ao alternar)
+  async function render(keepFxId) {
     if (!drawerEl || drawerEl.hidden) return;
     const f = api();
     const n = notif();
@@ -111,11 +112,12 @@
           <button type="button" class="fkc-btn fkc-notif-dnd ${data.dnd ? 'sel' : ''}" data-cdnd data-fx data-fx-group="notif-head" data-fx-id="n-dnd" data-fx-hints="ok:${t('Alternar Não perturbe')}">
             ${data.dnd ? t('Não perturbe: Ativo') : t('Não perturbe')}
           </button>
+          <button type="button" class="fkc-btn fkc-notif-dnd ${data.dndInGame !== false ? 'sel' : ''}" data-cdnd-game aria-pressed="${data.dndInGame !== false}" data-fx data-fx-group="notif-head" data-fx-id="n-dnd-game" data-fx-hints="ok:${t('Alternar Silenciar em jogo')}">
+            ${data.dndInGame !== false ? t('Silenciar em jogo: Ativo') : t('Silenciar em jogo')}
+          </button>
         </header>
         <div class="fkc-notif-filters">
-          ${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="lt">LT</span>'}
           ${pills}
-          ${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="rt">RT</span>'}
         </div>
         <div class="fkc-notif-list">${listHtml}</div>
       </aside>
@@ -123,7 +125,11 @@
 
     drawerEl.querySelector('[data-close-notif]').addEventListener('click', close);
     drawerEl.querySelector('[data-cdnd]').addEventListener('click', () => {
-      if (f && f.notificationsSetDnd) f.notificationsSetDnd({ dnd: !data.dnd }).then(() => render());
+      if (f && f.notificationsSetDnd) f.notificationsSetDnd({ dnd: !data.dnd }).then(() => render('n-dnd'));
+    });
+    // Paridade com o popover do Desktop (notifications-popover.js): mesmo IPC, mesma chave dndInGame.
+    drawerEl.querySelector('[data-cdnd-game]').addEventListener('click', () => {
+      if (f && f.notificationsSetDnd) f.notificationsSetDnd({ dndInGame: data.dndInGame === false }).then(() => render('n-dnd-game'));
     });
     drawerEl.querySelectorAll('[data-cfilter]').forEach(b => b.addEventListener('click', () => {
       activeFilter = b.getAttribute('data-cfilter') || 'all';
@@ -146,7 +152,8 @@
     }));
 
     if (activeEngine) {
-      const first = drawerEl.querySelector('[data-cnid]') || drawerEl.querySelector('[data-cdnd]');
+      const kept = keepFxId ? drawerEl.querySelector(`[data-fx-id="${keepFxId}"]`) : null;
+      const first = kept || drawerEl.querySelector('[data-cnid]') || drawerEl.querySelector('[data-cdnd]');
       if (first) activeEngine.focus(first, 'restore');
     }
   }
@@ -233,10 +240,10 @@
       if (capUrl) thumbs.push(capUrl);
     }
     const plat = String(d.platformLabel || '').trim();
-    const eyebrow = plat ? t('Sessão encerrada · {plat}', { plat }) : t('Sessão encerrada');
     const platLogoSrc = (d.platformId && root.FORK_CONSOLE && typeof root.FORK_CONSOLE.platLogo === 'function')
       ? root.FORK_CONSOLE.platLogo(d.platformId, { source: d.platformId })
       : '';
+    const eyebrow = (!platLogoSrc && plat) ? t('Sessão encerrada · {plat}', { plat }) : t('Sessão encerrada');
 
     const achTotal = Number(d.achTotal) || 0;
     const achEarned = Number(d.achEarned) || 0;
@@ -268,7 +275,7 @@
             <div class="fkc-session-poster">${posterUrl ? `<img src="${esc(posterUrl)}" alt="${esc(d.title || t('Jogo'))}">` : MINI_ICONS.game}</div>
             <div class="fkc-session-meta">
               <div class="fkc-session-kicker">
-                ${platLogoSrc ? `<img class="fkc-plat-inline" src="${esc(platLogoSrc)}" alt="">` : ''}
+                ${platLogoSrc ? `<img class="fkc-plat-inline" src="${esc(platLogoSrc)}" alt="${esc(plat)}" title="${esc(plat)}">` : ''}
                 <span class="fkc-session-eyebrow">${esc(eyebrow)}</span>
               </div>
               <h2 class="fkc-session-title">${esc(d.title || t('Jogo'))}</h2>

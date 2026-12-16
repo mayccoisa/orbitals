@@ -741,8 +741,7 @@ function assertNightlingBranch(branch) {
 function quickNightlingGate() {
   console.log('[nightling] Portão rápido da Nightling (aborta no primeiro que falhar):');
   const etapas = [
-    ['testes', ['--test', 'tests/fork']],
-    ['checagem rápida (sintaxe + testes, sem régua)', ['scripts/checar.mjs']],
+    ['checagem rápida (sintaxe + régua estática + testes)', ['scripts/checar.mjs']],
   ];
   for (const [nome, argv] of etapas) {
     console.log(`[nightling] ${nome}: node ${argv.join(' ')}`);

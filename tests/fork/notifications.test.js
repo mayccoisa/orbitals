@@ -82,6 +82,32 @@ test('push, list, markRead, dismiss e persistencia funcionam', async () => {
   }
 });
 
+// Conquista só é detectada com o jogo aberto (achievements.poll roda na sessão), então "Silenciar em jogo",
+// ligado por padrão, calava toda conquista, inclusive a primeira do perfil. O aviso de conquista tem chave
+// própria (toastEnabled). Decisão do dono (13/12/2026): a conquista aparece sempre, inclusive com o "Não perturbe".
+test('conquista avisa sempre: durante o jogo, com dndInGame e com Nao perturbe ligados', () => {
+  const dir = makeTempDir();
+  try {
+    const toasts = [];
+    const mgr = createNotificationsManager({ dataDir: dir, onToast: t => toasts.push(t) });
+    assert.equal(mgr.getSummary().dndInGame, true);
+    mgr.setInGame(true);
+    mgr.push({ category: 'achievement', title: 'Conquista desbloqueada', showToast: true, toastPayload: { type: 'unlock' } });
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0].type, 'unlock');
+    mgr.push({ category: 'achievement', title: 'Jogo 100% concluído', showToast: true, toastPayload: { type: 'complete' } });
+    assert.equal(toasts.length, 2);
+    mgr.setDnd({ dnd: true });
+    mgr.push({ category: 'achievement', title: 'Conquista desbloqueada', showToast: true, toastPayload: { type: 'unlock' } });
+    assert.equal(toasts.length, 3);
+    // o "Não perturbe" continua calando o resto
+    mgr.push({ category: 'update', title: 'Atualização', showToast: true, toastPayload: { type: 'update' } });
+    assert.equal(toasts.length, 3);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('dndInGame silencia toasts durante o jogo mas exibe resumo pos-sessao', () => {
   const dir = makeTempDir();
   try {

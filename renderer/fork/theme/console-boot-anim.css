@@ -1,0 +1,413 @@
+/* [FORK] Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md)
+   Fatia 1: PS2 (DVD, bandeja) desenhado a partir do painel frontal real — bandeja com a marca impressa,
+   eject/reset, dois slots de memory card, duas USBs e o LED azul. A mídia segue a plataforma (PLATFORMS
+   no console-boot-anim.js); esta cena desenha disco de 120 mm.
+
+   Regras de custo, todas obrigatórias:
+   - só transform e opacity animados; nada de box-shadow, filter, width, top/left animados (brilho é uma
+     camada com opacity, nunca a sombra);
+   - a cena existe só durante a abertura (#fkba-root montado pelo JS) e não anima fora disso;
+   - geometria em vmin: a mesma cena serve de 768p a 4K sem medida em JS;
+   - o voo da mídia usa a medição de um único getBoundingClientRect por abertura (--fkba-mx/my/ms). */
+
+/* palco próprio: acima da casca (#fkHub, 42/120), do #launch (20) e do #insert (22); abaixo das modais (9400+).
+   O tema Console não passa pelo #insert do upstream, então a cena não pode morar lá. */
+.fkba-root {
+  position: fixed; inset: 0; z-index: 300; display: none; pointer-events: none; contain: strict;
+}
+.fkba-root.is-live { display: block; }
+
+.fkba {
+  position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none;
+  --fkba-t0: #1b2a7a; --fkba-t1: #05070d; --fkba-acc: #8fa6ff; --fkba-case: #16161b;
+  --fkba-dur: 420ms; --fkba-dur2: 520ms; --fkba-dur3: 380ms;
+  --fkba-ease: cubic-bezier(.22, .8, .24, 1);
+  --fkba-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --fkba-mx: 0px; --fkba-my: 0px; --fkba-ms: .93;
+  --fkba-media: 11.5vmin;
+  background: #04060c;
+  transition: opacity 220ms ease;
+}
+.fkba.is-on { opacity: 1; }
+/* cena 3D: o palco em CSS sai de cena e só o texto (plataforma, título, barra) continua no DOM */
+.fkba-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.fkba.is-3d .fkba-canvas { display: block; }
+.fkba.is-3d .fkba-stage { display: none; }
+/* corte por jogo pronto (D4): tudo costura em 120 ms em vez de esperar a batida */
+.fkba.is-cut { --fkba-dur: 120ms; --fkba-dur2: 150ms; --fkba-dur3: 110ms; --fkba-ease: cubic-bezier(.3, .9, .3, 1); --fkba-ease-out: cubic-bezier(.3, .9, .3, 1); }
+/* Reduce motion: a cena continua legível, sem viagem, sem giro e sem brilho pulsando */
+.fkba.is-reduced { --fkba-dur: 60ms; --fkba-dur2: 60ms; --fkba-dur3: 60ms; }
+
+/* ---------- o quarto ---------- */
+.fkba-room {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 48% 18% at 50% 59%, #81beff66, transparent),
+    radial-gradient(ellipse 80% 48% at 52% 57%, #204fbd, #101e69 51%, transparent 93%),
+    linear-gradient(#010212, #080f3b 45%, #020417 84%);
+}
+.fkba-room canvas {
+  width: 100%; height: 100%;
+  mask-image: linear-gradient(#000 50%, transparent 78%);
+}
+.fkba-room::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 38%, transparent 34%, #00031873 83%),
+    linear-gradient(transparent 48%, #03051a 80%);
+}
+.fkba.is-3d .fkba-canvas { height: 87%; top: -3.5%; }
+.fkba-spot {
+  position: absolute; left: 60%; top: 44%; width: 78vmin; height: 78vmin; margin: -39vmin 0 0 -39vmin;
+  border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .09), transparent 62%);
+  opacity: 0; transition: opacity calc(var(--fkba-dur) * 2) ease;
+}
+.fkba:not([data-step="0"]) .fkba-spot { opacity: 1; }
+.fkba-floor {
+  position: absolute; left: -10%; right: -10%; bottom: 0; height: 34%;
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, .55) 62%, rgba(0, 0, 0, .85) 100%);
+}
+
+/* ---------- o palco ---------- */
+.fkba-stage { position: absolute; inset: 0; }
+
+/* a caixa do jogo, à esquerda: a tampa é a capa e abre para o lado, e o disco sai do bolso */
+.fkba-case {
+  position: absolute; left: 27%; top: 62%; width: 19vmin; height: 27vmin;
+  transform: translate(-50%, -50%) rotate(-5deg) scale(.94);
+  opacity: 0; transition: opacity var(--fkba-dur) var(--fkba-ease), transform var(--fkba-dur2) var(--fkba-ease-out);
+  will-change: transform, opacity;
+}
+.fkba:not([data-step="0"]) .fkba-case { opacity: 1; transform: translate(-50%, -50%) rotate(-5deg) scale(1); }
+.fkba-case-back {
+  position: absolute; inset: 0; border-radius: .7vmin;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fkba-case) 70%, #000), #06070b);
+  box-shadow: 0 2vmin 5vmin rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+/* a lombada: dá corpo à caixa quando o disco sai dela */
+.fkba-case-back::after {
+  content: ""; position: absolute; left: 0; top: 3%; bottom: 3%; width: 1.5vmin; border-radius: .7vmin 0 0 .7vmin;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .6), rgba(255, 255, 255, .07));
+}
+.fkba-case-art {
+  position: absolute; inset: 3.5%; border-radius: .4vmin; overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 52%, transparent 0 26%, rgba(255, 255, 255, .07) 27% 28%, transparent 29%),
+    linear-gradient(160deg, #171b24, #080a10);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), inset 0 1vmin 3vmin rgba(0, 0, 0, .7);
+}
+.fkba-case-lid {
+  position: absolute; inset: 3.5%; border-radius: .4vmin;
+  background: var(--fkba-case) center/cover no-repeat;
+  transform-origin: left center; transform: perspective(90vmin) rotateY(0deg);
+  transition: transform var(--fkba-dur2) var(--fkba-ease);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 1vmin 3vmin rgba(0, 0, 0, .5);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+[data-step="2"] .fkba-case-lid,
+[data-step="3"] .fkba-case-lid,
+[data-step="4"] .fkba-case-lid { transform: perspective(90vmin) rotateY(-46deg); }
+
+/* ---------- o PS2 em pé ----------
+   Proporções do console deitado em pé: 30,1 cm de altura por 17,8 cm de profundidade (a face grande que
+   olhamos) e 7,8 cm de espessura (a faixa estreita à direita, onde fica a bandeja). É a pose da referência:
+   monólito preto, ranhuras no topo, PS2 em azul na lateral e a base azul. */
+.fkba-console {
+  position: absolute; left: 63%; top: 46%; width: 23vmin; height: 37vmin;
+  transform: translate(-50%, -50%) scale(.94);
+  opacity: 0; transition: opacity var(--fkba-dur) var(--fkba-ease), transform var(--fkba-dur2) var(--fkba-ease-out);
+  will-change: transform, opacity;
+}
+.fkba:not([data-step="0"]) .fkba-console { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+/* sombra no chão, sob a base */
+.fkba-shadow {
+  position: absolute; left: -14%; right: -26%; bottom: -4.2vmin; height: 3.4vmin; border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 50%, rgba(0, 0, 0, .82), transparent 70%);
+  opacity: 0; transition: opacity var(--fkba-dur2) ease;
+}
+.fkba:not([data-step="0"]) .fkba-shadow { opacity: 1; }
+/* reflexo no chão: um degradê curto logo abaixo da base */
+.fkba-reflection {
+  position: absolute; left: 2%; width: 94%; top: calc(100% + 7vmin); height: 5vmin;
+  background: linear-gradient(180deg, rgba(140, 170, 220, .12), rgba(140, 160, 200, .03) 44%, transparent 78%);
+  opacity: 0; transition: opacity var(--fkba-dur2) ease;
+  pointer-events: none;
+}
+.fkba:not([data-step="0"]) .fkba-reflection { opacity: .8; }
+
+/* a base azul: uma cunha que segura o console em pé */
+.fkba-stand {
+  position: absolute; left: -11%; right: -17%; bottom: -4vmin; height: 4.4vmin;
+  border-radius: .4vmin .4vmin .8vmin .8vmin;
+  clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, #2f6fd0 0%, #1d4fa6 44%, #123067 100%);
+  box-shadow: inset 0 1px 0 rgba(180, 210, 255, .45), 0 1.6vmin 3vmin rgba(0, 0, 0, .6);
+}
+
+.fkba-body { position: absolute; inset: 0; }
+
+/* a face grande: preto com brilho de acrílico, ranhuras em cima, marca e sub marca */
+.fkba-side {
+  position: absolute; inset: 0; overflow: hidden;
+  border-radius: .7vmin 0 0 .7vmin;
+  background: linear-gradient(102deg, #23272f 0%, #1a1e25 26%, #14171d 58%, #0c0e13 100%);
+  box-shadow:
+    inset 1px 0 0 rgba(255, 255, 255, .18),
+    inset 0 1px 0 rgba(255, 255, 255, .16),
+    inset -1px 0 0 rgba(0, 0, 0, .8),
+    0 1.6vmin 3.4vmin rgba(0, 0, 0, .6);
+}
+/* as ranhuras de ventilação do topo, correndo de ponta a ponta */
+.fkba-grooves {
+  position: absolute; left: 0; right: 0; top: 0; height: 27%;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, .08) 0 1px, rgba(0, 0, 0, .5) 1px 3.2px);
+  -webkit-mask: linear-gradient(180deg, #000 0 56%, transparent 100%);
+  mask: linear-gradient(180deg, #000 0 56%, transparent 100%);
+  opacity: .8;
+}
+/* a marca: PS2 em azul, inclinada, com halo — recriação estilizada, não a arte original */
+.fkba-brand {
+  position: absolute; left: 8%; top: 32%;
+  font: 800 8.6vmin/.9 var(--ui, system-ui, sans-serif); font-style: italic; letter-spacing: -.075em;
+  color: #93aeea; opacity: .92;
+  text-shadow: 0 0 2.2vmin rgba(80, 120, 225, .34), 0 2px 0 rgba(0, 0, 0, .5);
+}
+.fkba-sub {
+  position: absolute; left: 9%; top: 57%;
+  font: 400 1.45vmin/1 var(--ui, system-ui, sans-serif); letter-spacing: .05em;
+  color: rgba(200, 214, 238, .4);
+}
+/* a coluna de saídas perto da borda direita */
+.fkba-vent {
+  position: absolute; right: 3%; top: 30%; width: 8%; height: 30%;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .62) 0 1px, rgba(255, 255, 255, .05) 1px 4px);
+  opacity: .75;
+}
+/* o LED de espera, no pé da face */
+.fkba-led {
+  position: absolute; left: 10%; bottom: 8%; width: 3vmin; height: .42vmin; border-radius: 1vmin;
+  background: #12203a; opacity: .55;
+  transition: background var(--fkba-dur3) ease, opacity var(--fkba-dur3) ease;
+}
+.fkba-led::after {
+  content: ""; position: absolute; inset: -.8vmin -1.2vmin; border-radius: 1vmin;
+  background: radial-gradient(ellipse at center, var(--fkba-acc), transparent 68%);
+  opacity: 0; transition: opacity var(--fkba-dur3) ease;
+}
+[data-step="5"] .fkba-led { background: #cfe0ff; opacity: 1; }
+[data-step="5"] .fkba-led::after { opacity: .9; }
+
+/* a espessura: a faixa estreita da direita, onde mora a bandeja */
+.fkba-front {
+  position: absolute; left: 100%; top: 0; width: 5.6vmin; height: 100%;
+  border-radius: 0 .5vmin .5vmin 0;
+  background: linear-gradient(90deg, #1b1e25 0%, #12151b 46%, #080a0e 100%);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, .1), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+/* a bandeja: sai para a direita (na vertical, é assim que ela abre), leva o disco e volta */
+.fkba-tray {
+  position: absolute; left: 4%; top: 27%; width: 92%; height: 46%;
+  border-radius: .35vmin;
+  background: linear-gradient(90deg, #2a2e38 0%, #1a1e25 52%, #0d1015 100%);
+  box-shadow:
+    inset 1px 0 0 rgba(255, 255, 255, .18),
+    inset 0 0 0 1px rgba(0, 0, 0, .5),
+    .5vmin .3vmin 1.2vmin rgba(0, 0, 0, .5);
+  transition: transform var(--fkba-dur2) var(--fkba-ease);
+  will-change: transform;
+}
+[data-step="2"] .fkba-tray,
+[data-step="3"] .fkba-tray,
+[data-step="4"] .fkba-tray { transform: translateX(98%); }
+.fkba-tray-well {
+  position: absolute; left: 50%; top: 46%; width: 3.2vmin; height: 13vmin; margin: -6.5vmin 0 0 -1.6vmin;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, .95) 0 52%, rgba(255, 255, 255, .08) 60%, transparent 70%);
+}
+.fkba-tray-print {
+  position: absolute; inset: 4% 3%;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .45), transparent 34%, rgba(255, 255, 255, .04) 88%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .45);
+}
+
+/* a tampa de cima: um filete de luz que fecha o volume */
+.fkba-top {
+  position: absolute; left: 0; bottom: 100%; width: 119%; height: 2.2vmin;
+  transform: skewX(-26deg); transform-origin: bottom left;
+  border-radius: .6vmin .6vmin 0 0;
+  background: linear-gradient(180deg, #39404e 0%, #262b34 50%, #1a1e25 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -1px 0 rgba(0, 0, 0, .7);
+}
+.fkba-top::after {
+  content: ""; position: absolute; left: 2%; right: 2%; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55) 22%, rgba(255, 255, 255, .18) 70%, transparent);
+}
+
+/* ---------- a mídia: DVD de 120 mm com a capa no rótulo ---------- */
+.fkba-media {
+  position: absolute; left: 33%; top: 64%; width: var(--fkba-media); height: var(--fkba-media);
+  transform: translate(-50%, -50%);
+  opacity: 0; transition: transform var(--fkba-dur2) var(--fkba-ease), opacity var(--fkba-dur) ease;
+  will-change: transform, opacity;
+}
+[data-step="3"] .fkba-media { opacity: 1; transform: translate(-50%, -50%) translateY(-7vmin) scale(1.05); }
+[data-step="4"] .fkba-media {
+  opacity: 1;
+  transform: translate(calc(-50% + var(--fkba-mx)), calc(-50% + var(--fkba-my))) scale(var(--fkba-ms)) rotateY(78deg);
+}
+[data-step="5"] .fkba-media { opacity: 0; }
+
+.fkba-disc { position: absolute; inset: 0; transform-style: preserve-3d; }
+.fkba-disc-face {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: #141822 center/cover no-repeat;
+  -webkit-mask: radial-gradient(circle, transparent 0 12.5%, #000 13% 100%);
+  mask: radial-gradient(circle, transparent 0 12.5%, #000 13% 100%);
+  box-shadow: 0 1.6vmin 4vmin rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .14);
+}
+/* a superfície do DVD por cima do rótulo: anéis de policarbonato e o brilho em leque */
+.fkba-disc-face::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background:
+    conic-gradient(from 20deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .32), rgba(170, 220, 255, .16) 18%, rgba(255, 255, 255, 0) 32%, rgba(255, 210, 255, .16) 55%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, .28) 88%, rgba(255, 255, 255, 0)),
+    radial-gradient(circle, transparent 0 12%, rgba(210, 218, 232, .85) 12.5% 15%, transparent 15.5% 30%, rgba(255, 255, 255, .06) 30.5% 96%, rgba(255, 255, 255, .4) 97% 100%);
+  mix-blend-mode: screen;
+}
+.fkba-disc-hole {
+  position: absolute; left: 50%; top: 50%; width: 24%; height: 24%; margin: -12% 0 0 -12%;
+  border-radius: 50%; background: radial-gradient(circle, #0b0d14 0 52%, #cfd6e4 54% 66%, #6f7789 68% 100%);
+  box-shadow: inset 0 0 .6vmin rgba(0, 0, 0, .8);
+}
+.fkba-disc-glint {
+  position: absolute; inset: -14%; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .5), transparent 46%);
+  transition: opacity var(--fkba-dur) ease;
+}
+[data-step="3"] .fkba-disc-glint, [data-step="4"] .fkba-disc-glint { opacity: .45; }
+
+/* sem capa o disco nunca pode ser um círculo apagado: o rótulo ganha um desenho na cor da plataforma */
+.fkba.no-cover .fkba-disc-face {
+  background-color: #0b0e16;
+  background-image:
+    conic-gradient(from 12deg, transparent 0 8%, color-mix(in srgb, var(--fkba-acc) 26%, transparent) 12% 20%, transparent 26% 52%, color-mix(in srgb, var(--fkba-acc) 18%, transparent) 58% 70%, transparent 76%),
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--fkba-acc) 32%, #0b0e16) 0 21%, #0b0e16 22% 46%, color-mix(in srgb, var(--fkba-acc) 14%, #0b0e16) 62%, #0b0e16 80%);
+}
+.fkba.no-cover .fkba-case-lid {
+  background-color: #0c0e14;
+  background-image: linear-gradient(150deg, color-mix(in srgb, var(--fkba-acc) 26%, #14161d), #0a0c12 78%);
+}
+
+/* ---------- texto: plataforma, título e a linha ---------- */
+.fkba-meta {
+  position: absolute; left: 6vw; right: 6vw; bottom: 5vh;
+  opacity: 1; transform: none;
+  transition: opacity var(--fkba-dur2) var(--fkba-ease), transform var(--fkba-dur2) var(--fkba-ease-out);
+}
+[data-step="4"] .fkba-meta, [data-step="5"] .fkba-meta { opacity: 1; transform: none; }
+.fkba-pill {
+  display: inline-flex; align-items: center; gap: .8vmin; padding: .7vmin 1.4vmin; border-radius: 100px;
+  background: color-mix(in srgb, var(--fkba-acc) 16%, rgba(8, 10, 16, .8));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fkba-acc) 45%, transparent);
+  font: 600 1.5vmin/1 var(--ui, system-ui, sans-serif); letter-spacing: .16em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--fkba-acc) 70%, #fff);
+}
+.fkba-title {
+  margin: 1.4vmin 0 0; font: 600 4.4vmin/1.1 var(--ui, system-ui, sans-serif); letter-spacing: -.01em;
+  color: #f6f8ff; text-shadow: 0 2px 18px rgba(0, 0, 0, .7);
+  max-width: 62vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fkba-bar {
+  margin-top: 2vmin; width: 100%; height: .45vmin; border-radius: 1vmin; overflow: hidden;
+  background: rgba(255, 255, 255, .14);
+}
+.fkba-bar i {
+  display: block; height: 100%; width: 100%; border-radius: 1vmin; transform: scaleX(.08); transform-origin: left;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fkba-acc) 60%, #fff), var(--fkba-acc));
+  box-shadow: 0 0 1vmin var(--fkba-acc);
+  transition: transform 320ms ease;
+}
+[data-step="2"] .fkba-bar i { transform: scaleX(.24); }
+[data-step="3"] .fkba-bar i { transform: scaleX(.52); }
+[data-step="4"] .fkba-bar i { transform: scaleX(.75); }
+[data-step="5"] .fkba-bar i { transform: scaleX(.88); }
+.fkba.is-cut .fkba-bar i { transform: scaleX(1); transition-duration: 120ms; }
+.fkba.is-holding .fkba-bar i { animation: fkbaWait 1.5s ease-in-out infinite; }
+@keyframes fkbaWait { 50% { opacity: .55; } }
+.fkba.is-reduced * { transition: none; animation: none; }
+
+/* A abertura ocupa o fundo do painel nativo. Status, barra e comandos
+   continuam pertencendo ao carregamento do Console. */
+.fkcl-stage > .fkba-root { position: absolute; z-index: 0; }
+.fkcl-stage > .fkba-root .fkba-meta,
+.fkcl-stage:has(> .fkba-root.is-live) :is(.fkcl-backdrop, .fkcl-poster) { display: none; }
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-body {
+  align-items: end; padding: 0 var(--fkc-gutter) 1.4vh;
+  background: linear-gradient(transparent 75%, #02051bde 90%);
+}
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-main { width: 100%; display: block; }
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-info {
+  display: grid; grid-template-columns: 42% 1fr; gap: 1vh 4vw; align-items: center;
+}
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-title {
+  margin: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+  font-size: min(4.4vh, var(--fkc-display));
+}
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-panel {
+  grid-column: 2; grid-row: 1 / 3; padding: 0; gap: 1.2vh;
+  background: none; box-shadow: none; border: none;
+}
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-foot { padding-block: 0.6vh 2vh; }
+.fkcl-stage:has(> .fkba-root.is-live) .fkcl-bar-fill { background: linear-gradient(90deg,#477aff,#a1e2ff); }
+.fkcl-step-icon { display: inline-flex; flex: none; color: #99bfff; }
+.fkcl-step-icon svg { width: 1.4em; height: 1.4em; }
+.fkcl-step.is-pending .fkcl-step-icon { color: inherit; }
+.fkcl-step.is-active:has(.fkcl-step-icon) { background: #223863; border-color: #4569a1; }
+.fkcl-step.is-active .fkcl-step-icon { color: #fff; }
+
+/* Portáteis. A alternativa estática mantém a arte e a marca sem montar WebGL. */
+.fkba[data-skin="psp"] .fkba-room {
+  background: radial-gradient(ellipse at 51% 42%, #244a85, #102557 47%, #05091f 87%);
+}
+.fkba[data-skin="sw"] .fkba-room {
+  background: radial-gradient(ellipse at 50% 42%, #323750, #101326 67%, #070912);
+}
+.fkba:not([data-skin="ps2"]) .fkba-stage > :is(.fkba-console,.fkba-media) { display:none; }
+.fkba:not([data-skin="ps2"]) .fkba-stage::after {
+  content:""; position:absolute; inset:29% 16% 45% 45%; background:center / contain no-repeat;
+}
+.fkba[data-skin="psp"] .fkba-stage::after { background-image:url(../logos/psp.png); }
+.fkba[data-skin="sw"] .fkba-stage::after { background-image:url(../logos/sw.png); }
+.fkba:not([data-skin="ps2"]) .fkba-stage .fkba-case {
+  top:42%; left:30%; width:25vmin; height:42vmin; opacity:1; transform:translate(-50%,-50%);
+}
+
+.fkba:not([data-skin="ps2"]) .fkba-room canvas {
+  mask-image:linear-gradient(#000 59%, transparent 83%);
+}
+.fkba:not([data-skin="ps2"]) .fkba-room::after {
+  background:linear-gradient(#02051b3d, transparent 31%, transparent 57%, #03061af2 80%);
+}
+
+.fkba[data-skin="psx"] .fkba-room { background:radial-gradient(ellipse at 52% 36%,#384266,#111729 60%,#05060c); }
+.fkba[data-skin="gba"] .fkba-room { background:linear-gradient(#100e3c,#46368c 36%,#9872cd 58%,#191031 68%); }
+.fkba[data-skin="psx"] .fkba-stage::after { background-image:url(../logos/psx.png); }
+.fkba[data-skin="gba"] .fkba-stage::after { background-image:url(../logos/gba.png); }
+.fkba[data-skin="psx"] .fkba-stage .fkba-case { width:38vmin; height:33.5vmin; }
+.fkba[data-skin="gba"] .fkba-stage .fkba-case { width:31vmin; height:37.3vmin; }
+.fkba[data-skin="ps3"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#674660,#090d1c 68%,#030409); }
+.fkba[data-skin="ps3"] .fkba-stage::after { background-image:url(../logos/ps3.png); }
+.fkba[data-skin="ps4"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#004fc9,#090d1c 68%,#030409); }
+.fkba[data-skin="ps4"] .fkba-stage::after { background-image:url(../logos/ps4.png); }
+.fkba[data-skin="xbox"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#244801,#090d1c 68%,#030409); }
+.fkba[data-skin="xbox"] .fkba-stage::after { background-image:url(../logos/xbox.png); }
+.fkba[data-skin="mastersystem"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#762126,#090d1c 68%,#030409); }
+.fkba[data-skin="mastersystem"] .fkba-stage::after { background-image:url(../logos/mastersystem.png); }
+.fkba[data-skin="megadrive"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#1537a1,#090d1c 68%,#030409); }
+.fkba[data-skin="megadrive"] .fkba-stage::after { background-image:url(../logos/megadrive.png); }
+.fkba[data-skin="snes"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#67439d,#090d1c 68%,#030409); }
+.fkba[data-skin="snes"] .fkba-stage::after { background-image:url(../logos/snes.png); }
+.fkba[data-skin="n64"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#1c5571,#090d1c 68%,#030409); }
+.fkba[data-skin="n64"] .fkba-stage::after { background-image:url(../logos/n64.png); }
+.fkba[data-skin="x360"] .fkba-room { background:radial-gradient(ellipse at 58% 36%,#437738,#090d1c 68%,#030409); }
+.fkba[data-skin="x360"] .fkba-stage::after { background-image:url(../logos/x360.png); }
+.fkba:is([data-skin="snes"],[data-skin="n64"]) .fkba-stage .fkba-case { width:42vmin; height:30vmin; }

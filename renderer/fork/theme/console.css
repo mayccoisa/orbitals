@@ -34,7 +34,7 @@
   font-weight: 400;
 }
 .fkc { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr auto; font-size: var(--fkc-body); }
-.fkc > .fkc-bar { grid-row: 1; }
+.fkc > .fkc-bar { grid-row: 1; position: relative; z-index: 5; }
 .fkc > .fkc-content { grid-row: 2; }
 .fkc > .fkc-foot { grid-row: 3; }
 /* a Biblioteca hospedada traz o próprio rodapé de teclas (LB/RB "Trocar módulo"): no Console vale só o rodapé da casca */
@@ -148,9 +148,10 @@
 /* Rodapé de comandos com glifo do botão e rótulo na escala comum. */
 .fkc-foot {
   position: relative; z-index: 45; pointer-events: none;
-  display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5em 1.6em;
-  padding: 0.9em var(--fkc-gutter) 1.4em; font-size: var(--fkc-label); line-height: 1; color: var(--fkc-ink-2);
+  display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5em 1.3em;
+  padding: 0.8em var(--fkc-gutter) 1.2em; font-size: var(--fkc-body); line-height: 1; color: var(--fkc-ink-2); /* dono, 14/12: rodapé menor */
 }
+.fkc-foot .fkc-g { --fkc-glyph: max(20px, calc(26 * min(100vw / 1920, 100vh / 1080))); }
 .fkc-hint { display: inline-flex; align-items: center; gap: 0.5em; white-space: nowrap; }
 .fkc-glyphs { display: inline-flex; align-items: center; gap: 0.25em; }
 .fkc-g {
@@ -186,7 +187,7 @@
 /* ---- Início (fatia 2, theme/console-home.js) ---- */
 /* [FORK] Layers appended to .fkc keep their own position: this rule outranks a single class, so a layer missing
    here fell into the page flow (Captures viewer under the top bar, cut at the bottom, 28/11/2026). */
-.fkc > :not(.fkc-backdrop):not(.fkc-notif-layer):not(.fkf-layer):not(.fkc-search-layer):not(.fkcol-layer):not(.fkc-session-layer):not(.fks-layer):not(.fkc-foot):not(.fkg):not(.fkcap-lb-layer):not(.fkcap-cfg-layer):not(.fkcap-toast):not(.fkmc-modal-layer):not(.fkmc-toast):not(.fka-detail-layer) { position: relative; z-index: 1; }
+.fkc > :not(.fkc-bar):not(.fkc-backdrop):not(.fkc-notif-layer):not(.fkf-layer):not(.fkc-search-layer):not(.fkcol-layer):not(.fkc-session-layer):not(.fks-layer):not(.fkc-foot):not(.fkg):not(.fkcap-lb-layer):not(.fkcap-cfg-layer):not(.fkcap-toast):not(.fkmc-modal-layer):not(.fkmc-toast):not(.fka-detail-layer) { position: relative; z-index: 1; }
 .fkc-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .fkh-bg-layer { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition-property: opacity; transition-duration: 420ms; transition-timing-function: ease-out; }
 .fkh-bg-layer.on { opacity: 1; }
@@ -500,69 +501,110 @@ body.fkc-console-theme .fk-sess-tr:hover {
   background: rgba(255, 255, 255, 0.07);
 }
 body.fkc-console-theme .fk-upd-modal {
+  width: min(max(660px, calc(740 * var(--u, 1px))), 92vw);
   background: #14161c;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 20px;
-  font-family: var(--fkc-font);
-  color: var(--fkc-ink);
+  border-radius: 16px;
+  font-family: var(--fkc-font, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif);
+  color: var(--fkc-ink, #f3efe8);
   box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
 }
-body.fkc-console-theme .fk-upd-modal .fk-modal-head {
+/* Card de novidades: raio máximo 6px como no Desktop (o modal de update em si fica em 16px). */
+body.fkc-console-theme .fk-upd-modal.fk-upd-notes-modal {
+  border-radius: 6px;
+}
+body.fkc-console-theme .fk-upd-hero {
+  padding: 16px 24px 14px;
+  gap: 14px;
+  background: rgba(255, 255, 255, 0.03);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
-body.fkc-console-theme .fk-upd-kicker {
-  color: var(--fkc-ink-2);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-}
-body.fkc-console-theme .fk-upd-modal h2 {
+body.fkc-console-theme .fk-upd-title {
+  margin-top: 6px;
+  font-size: clamp(18px, calc(21 * var(--u, 1px)), 22px);
   font-weight: 600;
-  color: var(--fkc-ink);
+  color: var(--fkc-ink, #f3efe8);
 }
-body.fkc-console-theme .fk-upd-ver-banner {
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
+body.fkc-console-theme .fk-upd-brand {
+  width: 40px;
+  height: 40px;
 }
-body.fkc-console-theme .fk-upd-ver-flow .ver-new {
-  background: var(--fkc-sel-bg);
-  color: var(--fkc-sel-ink);
-  border-color: transparent;
-  font-weight: 600;
+body.fkc-console-theme .fk-upd-body {
+  padding: 16px 24px 18px !important;
+  gap: 14px;
 }
-body.fkc-console-theme .fk-upd-notes-box {
+body.fkc-console-theme .fk-upd-notice {
   background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+body.fkc-console-theme .fk-upd-notice.is-err {
+  background: rgba(127, 29, 29, 0.28);
+  border-color: rgba(248, 113, 113, 0.42);
+}
+body.fkc-console-theme .fk-upd-notice-label {
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.68));
+}
+body.fkc-console-theme .fk-upd-notice.is-err .fk-upd-notice-label {
+  color: #fca5a5;
+}
+body.fkc-console-theme .fk-upd-notice p {
+  font-size: max(13px, calc(15 * var(--u, 1px)));
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.78));
 }
 body.fkc-console-theme .fk-upd-sec h4 {
-  color: var(--fkc-ink);
+  color: var(--fkc-ink, #f3efe8);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
 body.fkc-console-theme .fk-upd-b {
-  color: var(--fkc-ink);
+  color: var(--fkc-ink, #f3efe8);
   font-weight: 600;
 }
 body.fkc-console-theme .fk-upd-code {
   padding: 1px 6px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.09);
-  color: var(--fkc-ink);
+  color: var(--fkc-ink, #f3efe8);
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.92em;
 }
-body.fkc-console-theme .fk-upd-primary,
-body.fkc-console-theme .fk-upd-modal .rc-cta-primary {
-  background: var(--fkc-sel-bg);
-  color: var(--fkc-sel-ink);
-  border: 0;
-  border-radius: 12px;
-  font-weight: 600;
-  box-shadow: none;
+body.fkc-console-theme .fk-upd-footer {
+  background: rgba(255, 255, 255, 0.025);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
-body.fkc-console-theme .fk-upd-bar i {
-  background: var(--fkc-sel-bg);
+body.fkc-console-theme .fk-upd-foot-row {
+  padding: 12px 24px 14px;
+}
+body.fkc-console-theme .fk-upd-foot-title {
+  font-size: max(14px, calc(16 * var(--u, 1px)));
+  color: var(--fkc-ink, #f3efe8);
+}
+body.fkc-console-theme .fk-upd-foot-sub {
+  font-size: max(12.5px, calc(14 * var(--u, 1px)));
+  color: var(--fkc-ink-2, rgba(243, 239, 232, 0.68));
+}
+body.fkc-console-theme .fk-upd-btn-later,
+body.fkc-console-theme .fk-upd-btn-cancel,
+body.fkc-console-theme .fk-upd-btn-install,
+body.fkc-console-theme .fk-upd-btn-ok {
+  height: 38px;
+  min-height: 38px;
+  min-width: 92px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-family: var(--fkc-font, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif);
+  font-size: max(13.5px, calc(15 * var(--u, 1px)));
+}
+body.fkc-console-theme .fk-upd-btn-install {
+  background: var(--fkc-sel-bg, #f3efe8);
+  color: var(--fkc-sel-ink, #14151a);
+  font-weight: 600;
+}
+body.fkc-console-theme .fk-upd-btn-install:hover:not(:disabled) {
+  background: #ffffff;
+}
+body.fkc-console-theme .fk-upd-bar-fill {
+  background: linear-gradient(90deg, #22b996, #3ddbb6, #7af2d6);
 }
 .fkc-panel {
   padding: calc(28 * var(--fkc-u)) var(--fkc-gutter);
@@ -721,3 +763,59 @@ body.perf-low .fkc-session-dialog, body.perf-handheld .fkc-session-dialog, body.
 /* tab summary that is only an icon ("Sem conquistas nesta fonte" lives in the title/aria-label) */
 .fkg-tab-summary.fkg-tab-none { display: inline-flex; opacity: 0.7; }
 .fkg-tab-summary.fkg-tab-none .fkc-inline-ico { width: 1.05em; height: 1.05em; }
+
+/* [FORK] HOME-FOCO-NO-JOGO H5 (docs/HOME-FOCO-NO-JOGO-PLAN.md): só com ui.homeFoco ligada (.fkc-hf).
+   Perfil na esquerda, seções no centro, ferramentas na direita. Sem glifo de botão no header. Seção atual: fundo claro e texto escuro. */
+.fkc-hf .fkc-bar { display: grid; grid-template-columns: 1fr auto 1fr; }
+.fkc-hf-left { display: flex; align-items: center; gap: 0.6em; justify-self: start; min-width: 0; }
+.fkc-hf-mid { display: flex; align-items: center; gap: 0.6em; justify-self: center; }
+.fkc-hf .fkc-tools { justify-self: end; }
+.fkc-hf .fkc-secs { background: rgba(243, 239, 232, 0.06); border-radius: 999px; padding: 0.3em; gap: 0.2em; }
+.fkc-hf .fkc-sec.sel { background: var(--fkc-ink); color: var(--fkc-bg); box-shadow: none; }
+.fkc-hf .fkc-avatar.sel { box-shadow: inset 0 0 0 2px var(--fkc-ink); }
+/* Foco em pílulas da barra superior: anel concêntrico fino por box-shadow para manter o contorno 100% arredondado */
+.fkc .fkc-sec,
+.fkc .fkc-bar .fkc-tab,
+.fkc .fkc-ico,
+.fkc .fkc-avatar {
+  border-radius: 999px;
+}
+.fkc .fkc-sec.fx-focus,
+.fkc [data-fx].fkc-sec.fx-focus:focus,
+.fkc .fkc-bar .fkc-tab.fx-focus,
+.fkc [data-fx].fkc-bar .fkc-tab.fx-focus:focus,
+.fkc .fkc-ico.fx-focus,
+.fkc [data-fx].fkc-ico.fx-focus:focus,
+.fkc .fkc-avatar.fx-focus,
+.fkc [data-fx].fkc-avatar.fx-focus:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(14, 16, 22, 0.8), 0 0 0 3.5px rgba(255, 255, 255, 0.9);
+}
+
+/* [FORK] HOME-FOCO-NO-JOGO H7 e H8: destaque do jogo em foco no Início (só com ui.homeFoco).
+   A primeira dobra é o destaque e a fileira; os trilhos ficam abaixo. Sem botões e sem glifos no destaque (H12).
+   Estado por fundo e cor de texto; nada de barra colorida nem sombra colorida. */
+.fkh-hf .fkh-top { min-height: calc(100% + 16 * var(--fkc-u)); box-sizing: border-box; justify-content: flex-end; padding-bottom: calc(36 * var(--fkc-u)); } /* H8: só o título de Notícias espia acima do rodapé */
+.fkh-hero { padding: 0 var(--fkc-gutter); max-width: 66%; display: flex; flex-direction: column; gap: calc(14 * var(--fkc-u));
+  margin-bottom: calc(22 * var(--fkc-u));
+  font-family: 'Mona Sans', var(--fkc-font); font-feature-settings: 'tnum' 1; } /* dono, 14/12: a fonte do app no destaque */
+.fkh-hero.fkh-h-in > * { animation: fkh-h-rise 0.42s cubic-bezier(.2, .8, .2, 1) both; }
+.fkh-hero.fkh-h-in > *:nth-child(2) { animation-delay: 0.04s; }
+.fkh-hero.fkh-h-in > *:nth-child(3) { animation-delay: 0.08s; }
+.fkh-hero.fkh-h-in > *:nth-child(4) { animation-delay: 0.12s; }
+@keyframes fkh-h-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.fkh-h-eyebrow { display: flex; align-items: center; gap: 0.7em; font-size: var(--fkc-body); font-weight: 400; color: var(--fkc-ink-2); }
+.fkh-h-plat { padding: 0.22em 0.65em; border-radius: 0.4em; background: rgba(243, 239, 232, 0.12); color: var(--fkc-ink); font-weight: 600; font-stretch: 100%; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.76em; }
+.fkh-h-title { margin: 0; font-size: clamp(24px, calc(var(--fkc-h2) * 1.12), 36px); font-weight: 600; font-stretch: 100%; line-height: 1.15; letter-spacing: -0.01em; color: var(--fkc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-bottom: calc(2 * var(--fkc-u)); }
+.fkh-h-stats { display: flex; width: fit-content; gap: 0; flex-wrap: nowrap; padding: calc(11 * var(--fkc-u)) calc(22 * var(--fkc-u)); border-radius: calc(14 * var(--fkc-u)); background: rgba(243, 239, 232, 0.06); border: 1px solid rgba(243, 239, 232, 0.1); }
+.fkh-hs { display: flex; flex-direction: column; gap: 3px; flex: none; padding-right: calc(22 * var(--fkc-u)); margin-right: calc(22 * var(--fkc-u)); border-right: 1px solid rgba(243, 239, 232, 0.12); }
+.fkh-hs:last-child { border-right: 0; padding-right: 0; margin-right: 0; }
+.fkh-hs[hidden] { display: none; }
+.fkh-hs:has(+ .fkh-hs[hidden]) { border-right: 0; padding-right: 0; margin-right: 0; }
+.fkh-hs-k { display: block; font-size: max(10px, calc(var(--fkc-body) * 0.7)); color: var(--fkc-ink-2); opacity: 0.75; text-transform: uppercase; letter-spacing: 0.09em; font-weight: 500; font-stretch: 100%; }
+.fkh-hs-v { font-size: clamp(16px, calc(var(--fkc-h3) * 0.82), 20px); font-weight: 500; font-stretch: 100%; letter-spacing: -0.005em; color: var(--fkc-ink); font-variant-numeric: tabular-nums; }
+.fkh-hs-ach { display: inline-flex; align-items: center; gap: 0.35em; }
+.fkh-hs-ach svg { width: 0.92em; height: 0.92em; opacity: 0.85; flex: none; }
+.fkh-hf .fkh-rail-title { font-size: var(--fkc-label); font-weight: 500; color: rgba(243, 239, 232, 0.74); margin-bottom: calc(10 * var(--fkc-u)); }
+body.perf-low .fkh-hero > *, body.reduce-motion .fkh-hero > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fkh-hero > * { animation: none; } }

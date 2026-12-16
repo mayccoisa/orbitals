@@ -2248,6 +2248,62 @@
         }
       ],
       "observacao": "Uma tela, um caminho por modo: no Console, openTool('captures') vai para Perfil › Capturas (antes abria \"Capturas & Organizador\")."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-3d-chega-depois-da-abertura",
+      "tela": "Abertura",
+      "entrada": [],
+      "espera": [
+        {
+          "descricao": "bloco 3D carregado sem ação do usuário (three, inspeção, museu)",
+          "js": "!!(window.BS3D && window.Inspect3D && window.Museum)",
+          "igual": true
+        }
+      ],
+      "observacao": "Boot em estágios, fatia 1 (docs/BOOT-ESTAGIOS-ANALISE.md): o bloco 3D saiu do caminho da 1ª pintura e chega por renderer/fork/util/lazy-3d.js logo depois da 1ª pintura."
+    },
+    {
+      "tema": "padrao",
+      "id": "pad-prateleira-museu-abre",
+      "layout": "shelf3d",
+      "tela": "Prateleira 3D",
+      "preparo": [
+        {
+          "js": "FORK_HUB.setLayout('shelf3d')",
+          "pausa": 1500
+        }
+      ],
+      "entrada": [
+        {
+          "tecla": "m",
+          "botao": "View (segurar)"
+        }
+      ],
+      "espera": [
+        {
+          "descricao": "museu aberto",
+          "js": "document.getElementById('app').classList.contains('museum-open')",
+          "igual": true
+        }
+      ],
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "esperar": 700
+        },
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        },
+        {
+          "esperar": 1200
+        }
+      ],
+      "observacao": "Com o bloco 3D ainda chegando, openMuseum avisa e não abre sozinho depois (gancho [FORK] em app.js); aqui o 3D já chegou. Saída com dois B: o primeiro recua da fileira para a parede inteira, o segundo fecha o museu."
     }
   ]
 }

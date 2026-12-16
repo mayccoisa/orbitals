@@ -2,6 +2,42 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.38.0-nightling.9] · 2026-12-15
+
+### Lighter New Home, Library › Apps and translucent notifications
+- **Lighter single-line New Home hero (`ui.homeFoco`):** softer typography (weight `600`/`500`, no horizontal stretch), title locked to 1 line with ellipsis so long names never shift the layout, platform-only eyebrow and a single translucent stats bar with dividers (**Play time · Sessions · Last session · Achievements** with trophy icon), positioned lower to give the backdrop more breathing room.
+- **Always-rounded top tab selector:** thinner concentric pill focus ring (`1.5px`) with no square outline artifacts.
+- **Music & Social moved to Library › Apps:** YouTube Music, Spotify, Discord and Advanced now live in the new **Apps** tab inside Library (Console and Desktop), removing the Music icon from the top bar.
+- **Translucent notifications with user avatar:** Steam avatar CDN domains added to the toast CSP (with automatic initials fallback on load error) and toast surface updated to frosted translucent glass.
+
+## [1.38.0-nightling.7] · 2026-12-14
+
+### Armoury Crate opens on console boot
+- **Armoury Crate stuck without a window:** launched right after sign-in, Armoury Crate started and hung without ever showing its window. Orbitals now waits for the window; if the process has no window (or Windows returns 0x80040900 or 0x8027025A), it closes only Armoury Crate, leaving its services alone, and tries again. Up to 3 attempts over about 2 minutes, each one logged.
+- **First attempt a bit later:** on console boot, Microsoft Store apps open 30 s after the Orbitals window (`storeAppBootDelaySec` in `console-boot.json`). Lossless Scaling and other regular apps still open right away.
+- **Does not steal your game:** if you already started a game meanwhile, Armoury Crate opens in the background instead of coming to the front.
+
+### A faster, more predictable start
+- **Opened from the desktop, Orbitals starts in Desktop Mode**, in a window. "Open Orbitals in" now applies only to that start and defaults to Desktop. The Windows console boot still starts in Console Mode.
+- **Armoury Crate, Lossless Scaling and the other startup apps only open on the console boot.** Opened from the desktop, Orbitals no longer starts any of them.
+- **Portable Orbitals shows a loading screen** while it gets ready, instead of several seconds with nothing on screen.
+- The log now names the start step that was slow, for the next speed fixes.
+
+### New Console Mode Home (beta)
+- **New option in Settings, Home: "New Home (beta)".** The focused game is featured with play time, sessions, average session, last session, save, achievements and the last 14 days. Only the recently played row sits on the first screen; news and the rest are just below.
+- With the option on, the profile sits at the top left and the sections in the center. **Start opens the Profile and Select opens Settings.** LB and RB switch only between Home, Library, News and Store; inside the Profile they switch its tabs.
+
+### Cleaner Console Mode
+- **Controller buttons only show in the hints footer**, never at the top or inside tabs and buttons.
+- The hints footer is smaller.
+
+## [1.38.0-nightling.6] · 2026-12-14
+
+### Native recording hotkeys, AMD/Intel/NVIDIA encoder detection and ddagrab capture
+- **Global recording hotkeys without Explorer:** configurable global shortcuts in Captures Settings to start/stop recording (`Ctrl+Shift+F11`) and save the last 30s replay clip (`Ctrl+Shift+F10`), with fullscreen toast feedback and live Guide status sync.
+- **Automatic GPU encoder detection and Desktop Duplication (`ddagrab`):** probes `h264_nvenc` → `h264_amf` → `h264_qsv` → `libx264` once and caches the working encoder in `video-recorder.json`; captures via `ddagrab` (`hwdownload,format=bgra`) at ~60 fps on handhelds like the ROG Ally X with automatic fallback to `gdigrab`.
+- **Balanced update modal layout:** tighter header, proportional brand mark and title, and cleaner footer button sizing in Console and Desktop modes.
+
 ## [1.36.4] · 2026-12-12
 
 ### Cleaner Desktop Home and Library

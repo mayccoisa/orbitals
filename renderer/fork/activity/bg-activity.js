@@ -22,12 +22,13 @@
   const STALE_MS = 45000;
   const TOAST_DEDUPE_MS = 8000;
 
-  function setTask(key, label) {
+  function setTask(key, label, opts = {}) {
     if (!key) return;
     if (!label) {
       tasks.delete(key);
     } else {
-      tasks.set(key, { key, label: String(label).slice(0, 120), updatedAt: Date.now() });
+      const pct = opts && Number.isFinite(Number(opts.pct)) ? Math.max(0, Math.min(100, Math.round(Number(opts.pct)))) : null;
+      tasks.set(key, { key, label: String(label).slice(0, 120), pct, updatedAt: Date.now() });
     }
     renderPill();
   }
@@ -48,7 +49,7 @@
       pillEl.setAttribute('role', 'status');
       pillEl.setAttribute('aria-live', 'polite');
       pillEl.hidden = true;
-      pillEl.innerHTML = '<span class="fk-bg-spin" aria-hidden="true"></span><span class="fk-bg-text"></span><span class="fk-bg-count" hidden></span>';
+      pillEl.innerHTML = '<div class="fk-bg-row"><span class="fk-bg-spin" aria-hidden="true"></span><span class="fk-bg-text"></span><span class="fk-bg-count" hidden></span></div><div class="fk-bg-bar" hidden><span class="fk-bg-bar-fill"></span></div>';
     }
     const sideFoot = document.querySelector('.rc-side .rc-side-foot');
     if (sideFoot && !document.body.classList.contains('fk-theme-console')) {
@@ -81,6 +82,8 @@
     const head = list[0];
     const txt = pillEl.querySelector('.fk-bg-text');
     const cnt = pillEl.querySelector('.fk-bg-count');
+    const bar = pillEl.querySelector('.fk-bg-bar');
+    const fill = pillEl.querySelector('.fk-bg-bar-fill');
     if (txt) txt.textContent = head.label;
     if (cnt) {
       if (list.length > 1) {
@@ -88,6 +91,16 @@
         cnt.hidden = false;
       } else {
         cnt.hidden = true;
+      }
+    }
+    if (bar && fill) {
+      if (head.pct != null) {
+        bar.hidden = false;
+        fill.style.width = `${head.pct}%`;
+        pillEl.classList.add('has-bar');
+      } else {
+        bar.hidden = true;
+        pillEl.classList.remove('has-bar');
       }
     }
     pillEl.hidden = false;
@@ -205,15 +218,47 @@
   function onSaveVault(info) {
     if (!info || typeof info !== 'object') return;
     const title = String(info.title || t('jogo')).slice(0, 50);
+    if (info.mode === 'batch') {
+      const done = Number(info.current) || 0;
+      const total = Number(info.total) || 0;
+      const pct = Number.isFinite(Number(info.pct)) ? Math.round(Number(info.pct)) : 0;
+      if (info.running) {
+        if (info.phase === 'start') {
+          toast(
+            t('Memory Card · backup iniciado'),
+            t({ one: 'Fazendo backup automático de 1 jogo em segundo plano…', other: 'Fazendo backup automático de {n} jogos em segundo plano…' }, { n: total || 1 }),
+            { dedupeKey: 'sv:batch:start', dedupeMs: 4000 }
+          );
+        }
+        const label = total > 0
+          ? t('Memory Card ({done}/{total}) · {jogo}', { done, total, jogo: title })
+          : t('Memory Card · fazendo backup…');
+        setTask('saveVault', label, { pct });
+        return;
+      }
+      clearTask('saveVault');
+      const backed = Number(info.backedUpCount) || 0;
+      const failed = Number(info.failedCount) || 0;
+      if (failed > 0 && backed === 0) {
+        toast(t('Falha no backup do Memory Card'), String(info.error || t('Não foi possível salvar alguns jogos.')), { kind: 'err', dedupeKey: 'sv:batch:err', dedupeMs: 4000 });
+      } else if (backed > 0) {
+        toast(
+          t('Memory Card · backup concluído'),
+          t({ one: '1 jogo salvo com segurança no Memory Card.', other: '{n} jogos salvos com segurança no Memory Card.' }, { n: backed }),
+          { dedupeKey: 'sv:batch:done', dedupeMs: 4000 }
+        );
+      }
+      return;
+    }
     if (info.running) {
-      setTask('saveVault', t('Fazendo backup de {jogo}…', { jogo: title }));
+      setTask('saveVault', t('Memory Card · backup de {jogo}…', { jogo: title }));
       return;
     }
     clearTask('saveVault');
     if (info.ok === false) {
-      toast(t('Falha no backup de save'), String(info.error || title), { kind: 'err', dedupeKey: `sv:err:${title}` });
+      toast(t('Falha no backup do Memory Card'), String(info.error || title), { kind: 'err', dedupeKey: `sv:err:${title}` });
     } else if (info.backedUp) {
-      toast(t('Backup de save concluído'), title, { dedupeKey: `sv:ok:${title}` });
+      toast(t('Memory Card · backup concluído'), title, { dedupeKey: `sv:ok:${title}` });
     }
   }
 
@@ -228,7 +273,7 @@
     } else {
       clearTask('updater');
       if (status === 'ready' && prevUpdStatus !== 'ready') {
-        toast(t('Atualização pronta'), st.latestVersion ? t('Versão {v} pronta para instalar.', { v: st.latestVersion }) : t('Abra Configurações para instalar.'), { dedupeKey: 'upd:ready' });
+        toast(t('Atualização pronta · reinício rápido'), st.latestVersion ? t('Versão {v} já baixada em segundo plano. Reinicie quando quiser.', { v: st.latestVersion }) : t('Abra Configurações para reiniciar e aplicar.'), { dedupeKey: 'upd:ready' });
       }
     }
     prevUpdStatus = status;
@@ -270,6 +315,58 @@
     if (changed) renderPill();
   }
 
+  function openClosePromptModal() {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (document.getElementById('fkClosePromptModal')) return;
+    const f = root.boxshelf && root.boxshelf.fork;
+    const back = document.createElement('div');
+    back.className = 'fk-close-backdrop';
+    back.id = 'fkClosePromptModal';
+    back.innerHTML = `
+      <div class="fk-close-modal" role="dialog" aria-modal="true" aria-labelledby="fkCloseTitle">
+        <div class="fk-close-head">
+          <span class="fk-close-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><path d="M9 11l3 3 3-3"/></svg>
+          </span>
+          <div>
+            <h2 id="fkCloseTitle">${esc(t('Ao fechar a janela do Orbitals'))}</h2>
+            <p>${esc(t('Minimizar para a bandeja mantém o Orbitals ativo em segundo plano para backups automáticos do Memory Card e abertura rápida. Para encerrar de vez, use Sair no ícone da bandeja.'))}</p>
+          </div>
+        </div>
+        <label class="fk-close-rem">
+          <input type="checkbox" id="fkCloseRemember" checked>
+          <span>${esc(t('Lembrar minha escolha (pode alterar depois em Configurações)'))}</span>
+        </label>
+        <div class="fk-close-acts">
+          <button type="button" class="fk-close-btn" data-cl="cancel">${esc(t('Cancelar'))}</button>
+          <button type="button" class="fk-close-btn danger" data-cl="quit">${esc(t('Sair do Orbitals'))}</button>
+          <button type="button" class="fk-close-btn pri" data-cl="tray">${esc(t('Minimizar para a bandeja'))}</button>
+        </div>
+      </div>
+    `;
+    const close = action => {
+      const remember = !!(back.querySelector('#fkCloseRemember') && back.querySelector('#fkCloseRemember').checked);
+      document.removeEventListener('keydown', onKey, true);
+      back.remove();
+      if (f && typeof f.respondClosePrompt === 'function') {
+        f.respondClosePrompt({ action, remember }).catch(() => {});
+      }
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close('cancel');
+      }
+    };
+    back.addEventListener('click', e => { if (e.target === back) close('cancel'); });
+    back.querySelectorAll('[data-cl]').forEach(b => b.addEventListener('click', () => close(b.dataset.cl)));
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(back);
+    const pri = back.querySelector('[data-cl="tray"]');
+    if (pri) pri.focus();
+  }
+
   function init() {
     if (started) return;
     started = true;
@@ -283,6 +380,7 @@
       if (typeof f.onUpdaterState === 'function') unsubs.push(f.onUpdaterState(onUpdater));
       if (typeof f.onSteamDownloadsChanged === 'function') unsubs.push(f.onSteamDownloadsChanged(onSteamDownloads));
       if (typeof f.onCompanionProgress === 'function') unsubs.push(f.onCompanionProgress(onCompanion));
+      if (typeof f.onClosePrompt === 'function') unsubs.push(f.onClosePrompt(openClosePromptModal));
     }
     if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body) {
       domObserver = new MutationObserver(() => {

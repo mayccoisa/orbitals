@@ -68,14 +68,39 @@
     return fullFlat(ctx).filter(x => on || isInst(x.g));
   }
 
+  function decorateCardNodes(cards, byId, ctx, isNew) {
+    for (const card of cards || []) {
+      if (!card || card.dataset.dklDone === '1') continue;
+      const g = byId.get(card.dataset.gid);
+      if (!g) continue;
+      card.dataset.dklDone = '1';
+      const art = card.querySelector('.rc-card-art');
+      if (isNew && isNew(g) && art) art.insertAdjacentHTML('beforeend', `<span class="dkl-nv">${t('Novo')}</span>`);
+      // Jogos Locais (JOGOS-LOCAIS-SAUDE D5): desinstalado fica acinzentado, sem botão de instalar
+      if (g.uninstalled && isInst(g)) {
+        card.classList.add('is-ni', 'is-gone');
+        if (art) art.insertAdjacentHTML('beforeend', `<span class="dkl-badge is-gone"><span class="dkl-d">${t('Desinstalado')}</span></span>`);
+        continue;
+      }
+      if (isInst(g)) continue;
+      card.classList.add('is-ni');
+      if (art) art.insertAdjacentHTML('beforeend', badgeHtml());
+      const s = card.querySelector('.rc-card-sub');
+      if (s) s.innerHTML = `<span>${esc(card.dataset.sid === 'steam' || g.kind === 'steam' ? t('Na sua conta Steam') : t('Na sua conta da loja'))}</span>`;
+      const b = card.querySelector('[data-dkl-install]');
+      if (b) b.addEventListener('click', e => { e.stopPropagation(); if (ctx.installGame) ctx.installGame(g); });
+    }
+  }
+
   function decorateLibrary(mainEl, ctx, libId, searching) {
     const items = inLib(fullFlat(ctx), libId);
     if (!items.length) return;
     const isNew = ctx.isNewGame ? g => ctx.isNewGame(g) : null;
     const c = counts(items, isNew), on = show(ctx, libId);
+    const hasEpicBar = !!mainEl.querySelector('.fkdl-toolbar');
     const sub = mainEl.querySelector('.rcd-lib-head .rcd-sub');
-    if (sub && !searching) sub.textContent = subLabel(c, on);
-    if (c.hidden) {
+    if (sub && !searching && !hasEpicBar) sub.textContent = subLabel(c, on);
+    if (c.hidden && !hasEpicBar) {
       const chips = libId === 'all' && mainEl.querySelector('.rcd-chips');
       if (chips) {
         const byPlat = {};
@@ -94,25 +119,16 @@
       if (tg) tg.addEventListener('click', () => ctx.setShowNotInstalled(libId, tg.dataset.dklShow === '1'));
     }
     const byId = new Map(items.map(x => [x.g.id, x.g]));
-    mainEl.querySelectorAll('.rc-card[data-gid]').forEach(card => {
-      const g = byId.get(card.dataset.gid);
-      if (!g) return;
-      const art = card.querySelector('.rc-card-art');
-      if (isNew && isNew(g) && art) art.insertAdjacentHTML('beforeend', `<span class="dkl-nv">${t('Novo')}</span>`);
-      // Jogos Locais (JOGOS-LOCAIS-SAUDE D5): desinstalado fica acinzentado, sem botão de instalar
-      if (g.uninstalled && isInst(g)) {
-        card.classList.add('is-ni', 'is-gone');
-        if (art) art.insertAdjacentHTML('beforeend', `<span class="dkl-badge is-gone"><span class="dkl-d">${t('Desinstalado')}</span></span>`);
-        return;
-      }
-      if (isInst(g)) return;
-      card.classList.add('is-ni');
-      if (art) art.insertAdjacentHTML('beforeend', badgeHtml());
-      const s = card.querySelector('.rc-card-sub');
-      if (s) s.innerHTML = `<span>${esc(card.dataset.sid === 'steam' || g.kind === 'steam' ? t('Na sua conta Steam') : t('Na sua conta da loja'))}</span>`;
-      const b = card.querySelector('[data-dkl-install]');
-      if (b) b.addEventListener('click', e => { e.stopPropagation(); if (ctx.installGame) ctx.installGame(g); });
-    });
+    decorateCardNodes(mainEl.querySelectorAll('.rc-card[data-gid]'), byId, ctx, isNew);
+  }
+
+  function decorateCards(cards, ctx, libId) {
+    if (!cards || !cards.length || !ctx || !ctx.getStorePlatformsFull || !LR()) return;
+    const items = inLib(fullFlat(ctx), libId || 'all');
+    if (!items.length) return;
+    const isNew = ctx.isNewGame ? g => ctx.isNewGame(g) : null;
+    const byId = new Map(items.map(x => [x.g.id, x.g]));
+    decorateCardNodes(cards, byId, ctx, isNew);
   }
 
   function decoratePlatforms(mainEl, ctx) {
@@ -149,7 +165,7 @@
     return ready.then(() => { if (ctx && ctx.getShowNotInstalled) ctx.getShowNotInstalled('all'); });
   }
 
-  const api = { flatten, counts, subLabel, platCountHtml, toggleHtml, libAll, decorate, ensure };
+  const api = { flatten, fullFlat, counts, subLabel, platCountHtml, toggleHtml, libAll, decorate, decorateCards, ensure };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_DESKTOP_LOJAS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

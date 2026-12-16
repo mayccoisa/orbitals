@@ -1,0 +1,1518 @@
+/* [FORK] Biblioteca Desktop repaginada (alinhada ao Modo Console).
+ * Escopo estrito: todo seletor começa por body:not(.fkc-console-theme) .rc-shell.
+ * Pesos: 400 texto, 500 rótulos/cards, 600 títulos/números (máximo 600).
+ * Sem barra colorida, sem sombra neon, respeita perf-low / perf-handheld / reduce-motion. */
+
+body:not(.fkc-console-theme) .rc-shell .fkdl-wrap {
+  position: relative;
+  min-height: 100%;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-wrap.is-showcase {
+  min-height: calc(100vh - 56px);
+  display: flex;
+  flex-direction: column;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ico {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  vertical-align: -0.14em;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cabeçalho da Biblioteca */
+body:not(.fkc-console-theme) .rc-shell .fkdl-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-head-logo {
+  height: max(26px, calc(34 * var(--rcd-u)));
+  width: auto;
+  max-width: 150px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+  flex: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-sub-row {
+  margin: 4px 0 0;
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Abas de nível 2 (sublinhado estilo Console, densidade Desktop) */
+body:not(.fkc-console-theme) .rc-shell .fkdl-tabs-bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid rgba(243, 239, 232, 0.09);
+  margin-bottom: 22px;
+  min-height: 44px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tabs {
+  display: flex;
+  align-items: center;
+  gap: max(10px, calc(13 * var(--rcd-u)));
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tabs::-webkit-scrollbar { display: none; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-tab {
+  position: relative;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: max(13px, calc(15 * var(--rcd-u)));
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--rcd-ink2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 2px 12px;
+  white-space: nowrap;
+  transition: color 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tab:hover { color: var(--rcd-ink); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-tab.sel { color: var(--rcd-ink); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-tab.sel::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tab-cnt {
+  font-size: 12px;
+  color: var(--rcd-ink3);
+  font-variant-numeric: tabular-nums;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tab.sel .fkdl-tab-cnt { color: var(--rcd-ink2); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-tabs-extra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  flex: none;
+}
+
+/* Botões e segmentado de visão */
+body:not(.fkc-console-theme) .rc-shell .fkdl-view-seg {
+  display: inline-flex;
+  align-items: center;
+  background: var(--rcd-card);
+  border: 1px solid var(--rcd-line);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-view-opt {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 500;
+  color: var(--rcd-ink2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background-color 0.14s, color 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-view-opt:hover {
+  color: var(--rcd-ink);
+  background: rgba(243, 239, 232, 0.05);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-view-opt.sel {
+  background: var(--rcd-ink);
+  color: var(--rcd-on-ink);
+}
+
+body:not(.fkc-console-theme) .rc-shell .fkdl-btn {
+  appearance: none;
+  height: var(--rcd-h);
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--rcd-card2);
+  border: 1px solid var(--rcd-line);
+  color: var(--rcd-ink);
+  font-family: inherit;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s, color 0.14s, border-color 0.14s, transform 0.1s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-btn:hover {
+  background: var(--rcd-hov);
+  border-color: rgba(243, 239, 232, 0.16);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-btn:active { transform: scale(0.97); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-btn.pri {
+  background: var(--rcd-ink);
+  color: var(--rcd-on-ink);
+  border-color: transparent;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-btn.pri:hover { background: #ffffff; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-btn.ic-only {
+  width: var(--rcd-h);
+  padding: 0;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-btn.is-spinning svg {
+  animation: fkdlSpin 0.9s linear infinite;
+}
+@keyframes fkdlSpin { to { transform: rotate(360deg); } }
+
+/* ===== Aba Plataformas · Visão Grade (1:1 estilo Console) ===== */
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(204px, calc(248 * var(--rcd-u))), 1fr));
+  gap: max(22px, calc(26 * var(--rcd-u))) max(18px, calc(22 * var(--rcd-u)));
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  text-align: left;
+  border-radius: var(--rcd-r);
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine:hover { background: transparent; }
+body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine:active { transform: scale(0.97); }
+body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine:focus-visible,
+body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine.fk-pad-focus {
+  outline: none !important;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine:focus-visible .fkdl-plat-cover,
+body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine.fk-pad-focus .fkdl-plat-cover {
+  outline: 2px solid var(--rcd-ink);
+  outline-offset: 3px;
+}
+
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: max(12px, calc(14 * var(--rcd-u)));
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--rcd-card);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+  transition: border-color 0.16s, transform 0.18s ease, box-shadow 0.18s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine:hover .fkdl-plat-cover {
+  border-color: rgba(243, 239, 232, 0.48);
+  transform: translateY(-3px);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.58);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  z-index: 1;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-art.fit-contain {
+  object-fit: contain;
+  padding: 14px;
+  box-sizing: border-box;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-sample {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.24;
+  filter: blur(2px) saturate(1.1);
+  transform: scale(1.06);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 0.26s ease, opacity 0.18s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-plat.fkdl-spine:hover .fkdl-plat-sample {
+  transform: scale(1.1);
+  opacity: 0.32;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(13, 14, 17, 0.12) 0%, rgba(13, 14, 17, 0.56) 100%);
+  z-index: 0;
+  pointer-events: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-brand {
+  position: relative;
+  z-index: 1;
+  width: 78%;
+  height: 66%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-logo {
+  max-width: 100%;
+  max-height: 74%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-logo-sq { width: 58px; height: 58px; max-height: 58px; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-logo.dark-ink { filter: brightness(0) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.14)); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-word {
+  font-size: var(--rcd-fs-panel);
+  font-weight: 600;
+  color: var(--rcd-ink);
+  text-align: center;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-plat-subbadge {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.94);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.44);
+}
+
+/* Metadados abaixo do card de plataforma: horas no ano à esquerda, contador de jogos à direita */
+body:not(.fkc-console-theme) .rc-shell .fkdl-spine-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 2px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-spine-name {
+  font-size: var(--rcd-fs-body);
+  font-weight: 500;
+  color: var(--rcd-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-spine-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-spine-sub {
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-spine-cnt {
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== Aba Plataformas · Visão Vitrine (Showcase Desktop) ===== */
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-bg {
+  position: absolute;
+  inset: -28px calc(-1 * var(--rcd-gx)) -32px;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: background 0.35s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.3;
+  transform: scale(1.05);
+  filter: blur(10px) saturate(1.1);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-bg-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(13, 14, 17, 0.88) 0%, rgba(13, 14, 17, 0.44) 36%, rgba(13, 14, 17, 0.88) 76%, rgba(13, 14, 17, 0.98) 100%),
+    radial-gradient(ellipse at 55% 32%, transparent 18%, rgba(13, 14, 17, 0.62) 100%);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-strip-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  margin: 0 calc(-1 * var(--rcd-gx));
+  padding: 0 var(--rcd-gx);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  width: 100%;
+  padding: 20px 12px 24px;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-strip::-webkit-scrollbar { display: none; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgba(13, 14, 17, 0.82);
+  border: 1px solid rgba(243, 239, 232, 0.18);
+  color: var(--rcd-ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background-color 0.14s, color 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-arrow:hover {
+  background: var(--rcd-ink);
+  color: var(--rcd-on-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-arrow.left { left: 14px; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-arrow.right { right: 14px; }
+
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+  width: max(224px, calc(286 * var(--rcd-u)));
+  border-radius: 16px;
+  transform-origin: center center;
+  transform: scale(0.9);
+  opacity: 0.68;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card:hover { opacity: 0.92; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card.is-active {
+  transform: scale(1);
+  opacity: 1;
+  z-index: 2;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card .fkdl-plat-cover {
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.56);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card.is-active .fkdl-plat-cover {
+  border-color: var(--rcd-ink);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.76);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-open-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 9px 12px;
+  background: rgba(13, 14, 17, 0.88);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--rcd-ink);
+  font-size: var(--rcd-fs-cap);
+  font-weight: 500;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(100%);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-card.is-active .fkdl-ps-open-bar {
+  opacity: 1;
+  transform: translateY(0);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-panel {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(243, 239, 232, 0.08);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 52ch;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-kicker {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rcd-ink2);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-name {
+  margin: 0;
+  font-size: max(22px, calc(28 * var(--rcd-u)));
+  font-weight: 600;
+  line-height: 1.12;
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink2);
+  font-variant-numeric: tabular-nums;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-recent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-recent-lbl {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rcd-ink2);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-mini-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-mini {
+  appearance: none;
+  padding: 0;
+  width: max(68px, calc(84 * var(--rcd-u)));
+  aspect-ratio: 3 / 4;
+  border-radius: 9px;
+  overflow: hidden;
+  position: relative;
+  background: var(--rcd-card);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.16s, border-color 0.16s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-mini:hover {
+  transform: translateY(-3px);
+  border-color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ps-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ===== Aba Coleções ===== */
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-bar h2 {
+  margin: 0;
+  font-size: var(--rcd-fs-panel);
+  font-weight: 600;
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-bar p {
+  margin: 2px 0 0;
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink2);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(198px, calc(236 * var(--rcd-u))), 1fr));
+  gap: 22px 20px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-card {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  text-align: left;
+  color: var(--rcd-ink);
+  font-family: inherit;
+  transition: transform 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-card:active { transform: scale(0.97); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 15px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--rcd-card);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.16s, transform 0.18s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-card:hover .fkdl-col-cover {
+  border-color: rgba(243, 239, 232, 0.5);
+  transform: translateY(-3px);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(13, 14, 17, 0.52) 0%, rgba(13, 14, 17, 0.04) 38%, rgba(13, 14, 17, 0.46) 100%);
+  pointer-events: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: rgba(13, 14, 17, 0.72);
+  color: var(--rcd-ink);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(6px);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-fan {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-fan-c {
+  position: absolute;
+  width: 48%;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #141720;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.6);
+  transition: transform 0.22s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-fan-c img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-fan-c.c0 { transform: translate(-34%, 8%) rotate(-11deg) scale(0.88); z-index: 1; filter: brightness(0.76); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-fan-c.c1 { transform: translateY(3%) scale(1.02); z-index: 3; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-fan-c.c2 { transform: translate(34%, 8%) rotate(11deg) scale(0.88); z-index: 2; filter: brightness(0.76); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-col-card:hover .fkdl-col-fan-c.c1 { transform: translateY(-2%) scale(1.06); }
+
+/* ===== Grade de Jogos limpa (Console 3:4 + Hover Quick Actions Desktop) ===== */
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(148px, calc(184 * var(--rcd-u))), 1fr));
+  gap: 24px 18px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-tile {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: visible;
+  cursor: pointer;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-tile:hover {
+  background: transparent;
+  transform: none;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-tile .rc-card-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: max(11px, calc(13 * var(--rcd-u)));
+  overflow: hidden;
+  background: var(--rcd-card);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+  transition: transform 0.18s ease, border-color 0.16s, box-shadow 0.18s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-tile:hover .rc-card-art {
+  transform: translateY(-3px);
+  border-color: rgba(243, 239, 232, 0.48);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-tile .rc-card-art > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-tile .rc-card-body {
+  padding: 0 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: transparent;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-tile .rc-card-title {
+  font-size: var(--rcd-fs-body);
+  font-weight: 500;
+  color: var(--rcd-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tile-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-hours {
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ach {
+  font-size: 12px;
+  color: var(--rcd-ink2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-ach:empty { display: none; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-ach.is-done { color: #7dd3fc; }
+
+/* Favorito discreto no canto + Hover Quick Actions (Jogar + Favoritar) */
+body:not(.fkc-console-theme) .rc-shell .fkdl-fav-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(13, 14, 17, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4c95d;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: opacity 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-fav-dot svg { width: 13px; height: 13px; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-tile:hover .fkdl-fav-dot { opacity: 0; }
+
+body:not(.fkc-console-theme) .rc-shell .fkdl-hover-bar {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px;
+  background: linear-gradient(180deg, rgba(13, 14, 17, 0.35) 0%, rgba(13, 14, 17, 0.04) 45%, rgba(13, 14, 17, 0.88) 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tile:hover .fkdl-hover-bar,
+body:not(.fkc-console-theme) .rc-shell .fkdl-tile:focus-within .fkdl-hover-bar {
+  opacity: 1;
+  pointer-events: auto;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tile:hover .rc-card-plat-chip { opacity: 0; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-hover-top {
+  display: flex;
+  justify-content: flex-end;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-fav-btn {
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(13, 14, 17, 0.82);
+  border: 1px solid rgba(243, 239, 232, 0.22);
+  color: var(--rcd-ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background-color 0.14s, color 0.14s, transform 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-fav-btn:hover { background: var(--rcd-hov); transform: scale(1.06); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-fav-btn.is-fav {
+  background: rgba(244, 201, 93, 0.2);
+  border-color: rgba(244, 201, 93, 0.6);
+  color: #f4c95d;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-fav-btn svg { width: 15px; height: 15px; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-hover-bottom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-play-quick {
+  appearance: none;
+  border: 0;
+  flex: 1;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--rcd-ink);
+  color: var(--rcd-on-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 0.14s, transform 0.1s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-play-quick:hover { background: #ffffff; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-play-quick:active { transform: scale(0.96); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-play-quick.is-install {
+  background: rgba(243, 239, 232, 0.16);
+  color: var(--rcd-ink);
+  border: 1px solid rgba(243, 239, 232, 0.26);
+  backdrop-filter: blur(6px);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-play-quick.is-install:hover {
+  background: var(--rcd-ink);
+  color: var(--rcd-on-ink);
+}
+
+/* Estado vazio limpo */
+body:not(.fkc-console-theme) .rc-shell .fkdl-empty {
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--rcd-ink2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-empty h3 {
+  margin: 0;
+  font-size: var(--rcd-fs-panel);
+  font-weight: 600;
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-empty p {
+  margin: 0;
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink2);
+  max-width: 48ch;
+}
+
+/* ==========================================================================
+   Barra única estilo Epic, Popovers, Pílulas ativas, Gaveta "Filtrar e ordenar",
+   Grade Compacta e Modo Lista (docs/BIBLIOTECA-DESKTOP-FILTROS-PLAN.md)
+   ========================================================================== */
+
+body:not(.fkc-console-theme) .rc-shell .fkdl-drill-bar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid rgba(243, 239, 232, 0.09);
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+  min-height: 46px;
+  flex-wrap: wrap;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-drill-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-drill-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-drill-title {
+  margin: 0;
+  font-size: var(--rcd-fs-panel);
+  font-weight: 600;
+  color: var(--rcd-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-drill-cnt {
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink3);
+  white-space: nowrap;
+  flex: none;
+}
+
+/* Controles à direita da barra única */
+body:not(.fkc-console-theme) .rc-shell .fkdl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-search-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  width: clamp(140px, 12.5vw, 204px);
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--rcd-card);
+  border: 1px solid var(--rcd-line);
+  color: var(--rcd-ink2);
+  transition: border-color 0.14s, background-color 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-search-pill:focus-within {
+  border-color: rgba(243, 239, 232, 0.36);
+  background: var(--rcd-card2);
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-search-pill input.fk-search {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--rcd-ink);
+  font-family: inherit;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  height: 100%;
+  outline: none !important;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-search-pill input.fk-search::placeholder {
+  color: var(--rcd-ink3);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tb-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--rcd-line);
+  margin: 0 2px;
+  flex: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tb-btn {
+  appearance: none;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--rcd-line);
+  background: var(--rcd-card);
+  color: var(--rcd-ink);
+  font-family: inherit;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tb-btn:hover {
+  background: var(--rcd-hov);
+  border-color: rgba(243, 239, 232, 0.18);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tb-btn.is-open {
+  background: var(--rcd-hov);
+  border-color: rgba(243, 239, 232, 0.3);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tb-btn.fkdl-tb-ico {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tb-btn.fkdl-tb-view {
+  padding: 0 9px;
+  gap: 4px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tb-btn.has-active {
+  border-color: rgba(243, 239, 232, 0.34);
+  background: var(--rcd-card2);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-tb-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--rcd-ink);
+  color: var(--rcd-on-ink);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Popovers (Visualização e Ações) */
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-anchor {
+  position: relative;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 204px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--rcd-card2);
+  border: 1px solid rgba(243, 239, 232, 0.12);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--rcd-ink);
+  font-family: inherit;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 500;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color 0.12s, color 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-item:hover {
+  background: var(--rcd-hov);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-item.is-sel {
+  background: rgba(243, 239, 232, 0.1);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-chk {
+  margin-left: auto;
+  display: inline-flex;
+  color: var(--rcd-ink);
+}
+
+/* Pílulas de filtros ativos (visível apenas quando há filtro aplicado) */
+body:not(.fkc-console-theme) .rc-shell .fkdl-active-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: -6px 0 16px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-apill {
+  appearance: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 239, 232, 0.16);
+  background: var(--rcd-card2);
+  color: var(--rcd-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-apill:hover {
+  background: var(--rcd-hov);
+  border-color: rgba(243, 239, 232, 0.34);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-apill svg { width: 12px; height: 12px; opacity: 0.72; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-apill-clear {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--rcd-ink2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.12s, background-color 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-apill-clear:hover {
+  color: var(--rcd-ink);
+  background: var(--rcd-card);
+}
+
+/* Gaveta lateral "Filtrar e ordenar" (referência Epic Games) */
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(6, 7, 10, 0.48);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  width: min(368px, 92vw);
+  background: rgba(20, 22, 28, 0.96);
+  backdrop-filter: blur(18px);
+  border-left: 1px solid rgba(243, 239, 232, 0.1);
+  box-shadow: -18px 0 44px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--rcd-line);
+  flex: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-head-act {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-clear {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--rcd-ink2);
+  font-family: inherit;
+  font-size: var(--rcd-fs-cap);
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: color 0.12s, background-color 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-clear:hover:not(:disabled) {
+  color: var(--rcd-ink);
+  background: var(--rcd-hov);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-clear:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-x {
+  appearance: none;
+  border: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rcd-ink2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-x:hover {
+  background: var(--rcd-hov);
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 20px 24px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-sec {
+  border-bottom: 1px solid var(--rcd-line);
+  padding: 12px 0;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-sec:last-child {
+  border-bottom: 0;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-sec-hd {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  padding: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--rcd-ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-chev {
+  display: inline-flex;
+  color: var(--rcd-ink2);
+  transition: transform 0.16s ease;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-sec.is-closed .fkdl-dr-chev {
+  transform: rotate(-180deg);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-sec-bd {
+  padding-top: 10px;
+}
+
+/* Radios (Ordenar) */
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-rad {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: var(--rcd-fs-cap);
+  color: var(--rcd-ink2);
+  transition: background-color 0.12s, color 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-rad:hover {
+  background: rgba(243, 239, 232, 0.05);
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-rad.is-checked {
+  color: var(--rcd-ink);
+  font-weight: 500;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-rad input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-rad-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(243, 239, 232, 0.32);
+  flex: none;
+  position: relative;
+  transition: border-color 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-rad.is-checked .fkdl-rad-dot {
+  border-color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-rad.is-checked .fkdl-rad-dot::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 999px;
+  background: var(--rcd-ink);
+}
+
+/* Checkboxes em 2 colunas (Instalação, Plataforma, Status, Gênero; Conquistas em 1 coluna) */
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-dr-sec[data-fkdl-sec="achievements"] .fkdl-dr-checks {
+  grid-template-columns: 1fr;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 7px;
+  cursor: pointer;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--rcd-ink2);
+  transition: background-color 0.12s, color 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk:hover {
+  background: rgba(243, 239, 232, 0.05);
+  color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk.is-checked {
+  color: var(--rcd-ink);
+  font-weight: 500;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk.is-zero {
+  opacity: 0.45;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk-box {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(243, 239, 232, 0.28);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--rcd-on-ink);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk-box svg { width: 11px; height: 11px; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk.is-checked .fkdl-chk-box {
+  background: var(--rcd-ink);
+  border-color: var(--rcd-ink);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk-lbl {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-chk-n {
+  font-size: 11px;
+  color: var(--rcd-ink3);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+/* Grade Compacta */
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid.is-compact {
+  grid-template-columns: repeat(auto-fill, minmax(max(112px, calc(118 * var(--rcd-u))), 1fr));
+  gap: 12px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid.is-compact .rc-card.fkdl-tile .rc-card-title {
+  font-size: 12.5px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid.is-compact .fkdl-hours,
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid.is-compact .fkdl-ach {
+  font-size: 11px;
+}
+
+/* Modo Lista */
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid.is-list {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid.is-list .rc-card.fkdl-tile.fkdl-list-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  height: 66px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 11px;
+  background: var(--rcd-card);
+  border: 1px solid var(--rcd-line);
+  transition: background-color 0.14s, border-color 0.14s;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid.is-list .rc-card.fkdl-tile.fkdl-list-row:hover {
+  background: var(--rcd-card2);
+  border-color: rgba(243, 239, 232, 0.18);
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid.is-list .rc-card.fkdl-tile.fkdl-list-row .rc-card-art.fkdl-list-art {
+  width: 38px;
+  min-width: 38px;
+  max-width: 38px;
+  height: 50px;
+  min-height: 50px;
+  max-height: 50px;
+  padding: 0;
+  aspect-ratio: auto;
+  border-radius: 6px;
+  flex: none;
+  box-shadow: none;
+}
+body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid.is-list .rc-card.fkdl-tile.fkdl-list-row:hover .fkdl-list-art {
+  transform: none;
+  box-shadow: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-list-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-list-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--rcd-ink2);
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-list-plat,
+body:not(.fkc-console-theme) .rc-shell .fkdl-list-status,
+body:not(.fkc-console-theme) .rc-shell .fkdl-list-ni {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(243, 239, 232, 0.07);
+  color: var(--rcd-ink2);
+  font-size: 11px;
+  font-weight: 500;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-list-live {
+  color: #6ee7b7;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-list-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-list-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+body:not(.fkc-console-theme) .rc-shell .fkdl-list-play {
+  flex: none;
+  min-width: 88px;
+  height: 30px;
+}
+
+/* Respeita modos de economia e movimento reduzido */
+body:is(.perf-low, .perf-handheld, .reduce-motion) .rc-shell .fkdl-plat-sample,
+body:is(.perf-low, .perf-handheld, .reduce-motion) .rc-shell .fkdl-ps-bg-img {
+  filter: none;
+}
+body:is(.perf-low, .perf-handheld, .reduce-motion) .rc-shell .fkdl-ps-arrow,
+body:is(.perf-low, .perf-handheld, .reduce-motion) .rc-shell .fkdl-col-pill,
+body:is(.perf-low, .perf-handheld, .reduce-motion) .rc-shell .fkdl-fav-btn,
+body:is(.perf-low, .perf-handheld, .reduce-motion) .rc-shell .fkdl-play-quick.is-install,
+body:is(.perf-low, .perf-handheld, .reduce-motion) .rc-shell .fkdl-drawer {
+  backdrop-filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not(.fkc-console-theme) .rc-shell :is(.fkdl-tab, .fkdl-btn, .fkdl-tb-btn, .fkdl-dr-chev, .fkdl-plat-cover, .fkdl-plat-sample, .fkdl-ps-card, .fkdl-ps-open-bar, .fkdl-col-cover, .fkdl-col-fan-c, .fkdl-tile .rc-card-art, .fkdl-hover-bar) {
+    transition: none;
+  }
+}

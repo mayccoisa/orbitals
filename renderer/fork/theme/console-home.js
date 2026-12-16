@@ -11,6 +11,7 @@
   const RAIL_LIMIT = 10;
   const DAY = 86400000;
 
+  const log = (k, e) => console.warn('[fork:console-home] ' + k + ':', e && e.message ? e.message : e); // [FORK] HOME-FOCO-NO-JOGO
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const normKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
@@ -42,9 +43,13 @@
   // Fileira do Início: os `limit` jogos jogados mais recentemente (favoritos moram na aba própria da Biblioteca).
   function buildRow(entries, stats, _favorites, limit) {
     const lim = limit == null ? ROW_LIMIT : limit;
+    // DESKTOP-LANCAMENTO D6: o jogo em sessão abre a fileira (o histórico só é relido quando ele fecha), para a volta
+    // ao Orbitals com o jogo aberto mostrar o cartão "Jogando agora" na Home
+    const playing = typeof window !== 'undefined' ? window.FORK_NOW_PLAYING : null;
+    const when = g => (playing && String(g.id) === playing ? Infinity : lastPlayedMs(g, stats));
     return (entries || [])
-      .filter(e => e && e.game && lastPlayedMs(e.game, stats) > 0)
-      .sort((a, b) => lastPlayedMs(b.game, stats) - lastPlayedMs(a.game, stats))
+      .filter(e => e && e.game && when(e.game) > 0)
+      .sort((a, b) => when(b.game) - when(a.game))
       .slice(0, lim)
       .map(e => ({ ...e, pinned: false }));
   }
@@ -89,6 +94,44 @@
     return new Date(ms).toLocaleDateString(LOC(), { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
+  // [FORK] HOME-FOCO-NO-JOGO H7: barras dos últimos 14 dias (segundos por dia, do mais antigo para hoje).
+  function lastDays(sessions, now, days) {
+    const n = days || 14;
+    const out = new Array(n).fill(0);
+    const d0 = new Date(now || Date.now()); d0.setHours(0, 0, 0, 0);
+    const start = d0.getTime() - (n - 1) * DAY;
+    for (const x of sessions || []) {
+      const end = Number(x && x.endedAt) || 0;
+      if (end < start) continue;
+      const i = Math.min(n - 1, Math.floor((end - start) / DAY));
+      out[i] += Number(x.durationSec) || 0;
+    }
+    return out;
+  }
+
+  // H7: o save mais recente de um jogo no Cofre de saves (lista de saveVaultList), ou null.
+  function latestSave(vault, gameId) {
+    const list = vault && Array.isArray(vault.entries) ? vault.entries : [];
+    const e = list.find(x => x && String(x.id) === String(gameId));
+    if (!e) return null;
+    const snaps = Array.isArray(e.snapshots) ? e.snapshots.filter(Boolean) : [];
+    const last = snaps.reduce((a, b) => ((Number(b.createdAt) || 0) > (Number(a && a.createdAt) || 0) ? b : a), null);
+    return { auto: !!e.autoBackup, atMs: last ? Number(last.createdAt) || 0 : 0, bytes: last ? Number(last.sizeBytes) || 0 : Number(e.liveBytes) || 0, count: snaps.length };
+  }
+
+  // H7: earned/total do jogo no resumo de conquistas (achievementsSummaryMap): pelo id da biblioteca, senão pelo título
+  function achOf(map, gid, title) {
+    if (!map) return null;
+    return (map.byId && map.byId[gid]) || (map.byTitle && map.byTitle[normKey(title)]) || null;
+  }
+
+  function fmtBytes(b) {
+    const n = Number(b) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return Math.round(n / 1024) + ' KB';
+    return (n / 1048576).toFixed(1).replace('.', LOC() === 'pt-BR' ? ',' : '.') + ' MB';
+  }
+
   // ---- montagem ----
 
   let st = null; // estado da montagem atual
@@ -124,7 +167,7 @@
     const logo = platLogoOf(e.shelf, g);
     const LAZY = root.FORK_LAZY_COVERS;
     const real = LAZY && LAZY.realArtOf ? LAZY.realArtOf(g) : ((g.art && (g.art.front || g.art.hero || g.art.icon)) || '');
-    return `<button type="button" class="fkh-tile" data-row="${i}" data-fx data-fx-group="content" data-fx-id="row-${esc(g.id)}"
+    return `<button type="button" class="fkh-tile" data-row="${i}" data-gid="${esc(g.id)}" data-fx data-fx-group="content" data-fx-id="row-${esc(g.id)}"
       data-fx-hints="ok:${t('Abrir jogo')};x:${t('Opções')};y:${t('Buscar')}" aria-label="${esc(g.title)}">
       ${real ? `<img src="${esc(real)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fk-game-cover-fallback" data-gen="1"><span>${esc(g.title)}</span></span>`}
       ${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}
@@ -138,8 +181,9 @@
     // nothing played yet (a new account): say where the history will be, next to the whole library (dono, 30/11/2026)
     const emptyTile = `<div class="fkh-tile fkh-tile-lib" role="note" style="width:calc(var(--s) * 2);cursor:default"><span>${t('Seu histórico aparece aqui')}</span><small>${t('Abra um jogo e ele fica nesta fileira')}</small></div>`;
     return `
-      <div class="fkh-scroll">
+      <div class="fkh-scroll${st.hf ? ' fkh-hf' : ''}">
         <section class="fkh-top">
+          ${st.hf ? '<div class="fkh-hero" aria-live="polite"></div>' : ''}
           <h2 class="fkh-rail-title">${t('Jogados recentemente')}</h2>
           <div class="fkh-row" role="list" aria-label="${t('Jogos recentes')}">${tiles || emptyTile}${libTile}</div>
         </section>
@@ -168,7 +212,56 @@
     if (st.focusId === gid) return;
     st.focusId = gid;
     st.focusIdx = idx;
-    setBackdrop(e ? heroOf(st.ctx, e.game) : '');
+    if (e) {
+      const bg = heroOf(st.ctx, e.game);
+      if (bg) setBackdrop(bg);
+    }
+    if (st.hf && e) paintHero(e);
+  }
+
+  // ---- destaque do jogo em foco (HOME-FOCO-NO-JOGO H7): sem botões e sem glifos (H12) ----
+  const stat = (k, v) => `<div class="fkh-hs"><span class="fkh-hs-k">${esc(k)}</span><span class="fkh-hs-v">${esc(v)}</span></div>`;
+  function paintHero(e) {
+    const box = st.host && st.host.querySelector('.fkh-hero');
+    if (!box) return;
+    if (!e) { box.innerHTML = ''; return; }
+    const g = e.game;
+    const s = (st.ctx.getGameStats && st.ctx.getGameStats() || {})[g.id] || {};
+    const last = lastPlayedMs(g, st.ctx.getGameStats && st.ctx.getGameStats());
+    const sessions = Number(s.sessions) || 0;
+    const total = Number(s.totalSec) || 0;
+    box.innerHTML = `
+      <div class="fkh-h-eyebrow"><span class="fkh-h-plat">${esc(platName(e.shelf))}</span></div>
+      <h1 class="fkh-h-title">${esc(g.title)}</h1>
+      <div class="fkh-h-stats">
+        ${stat(t('Tempo de jogo'), total ? fmtDuration(total) : '0 min')}
+        ${stat(t('Sessões'), String(sessions))}
+        ${stat(t('Última sessão'), fmtWhen(last))}
+        <div class="fkh-hs" data-h="ach" hidden><span class="fkh-hs-k">${t('Conquistas')}</span><span class="fkh-hs-v fkh-hs-ach">${ico('trophy')}<span></span></span></div>
+      </div>`;
+    box.classList.remove('fkh-h-in'); void box.offsetWidth; if (!lowFx()) box.classList.add('fkh-h-in');
+    // conquistas: só depois que o foco para no jogo (evita IPC a cada passo do D-pad)
+    clearTimeout(st.heroTimer);
+    const gid = g.id;
+    st.heroTimer = setTimeout(() => loadHeroExtras(gid), 160);
+  }
+
+  async function loadHeroExtras(gid) {
+    const api = forkApi();
+    if (!st || !api || st.focusId !== gid) return;
+    const token = st.token;
+    // conquistas: o resumo de todos os jogos vem uma vez por montagem (só earned/total), não a lista do jogo a cada foco
+    if (!st.achMap && api.achievementsSummaryMap) st.achMap = api.achievementsSummaryMap().catch(e => { log('conquistas', e); return null; });
+    const game = (st.row.find(r => r.game && r.game.id === gid) || {}).game || {};
+    const ach = await Promise.resolve(st.achMap).then(m => achOf(m, gid, game.title));
+    if (!st || st.token !== token || st.focusId !== gid) return;
+    const box = st.host.querySelector('.fkh-hero');
+    if (!box) return;
+    const a = box.querySelector('[data-h="ach"]');
+    if (a && ach && ach.total) {
+      a.hidden = false;
+      a.querySelector('.fkh-hs-ach span').textContent = t('{n} de {total}', { n: ach.earned || 0, total: ach.total });
+    }
   }
 
   // ---- trilhos (montam depois do primeiro quadro; trilho sem dados não aparece) ----
@@ -286,7 +379,13 @@
     const wrap = st.host.querySelector('.fkh-rails');
     if (!wrap) return;
     wrap.innerHTML = html;
-    wrap.querySelectorAll('[data-ri]').forEach(b => b.addEventListener('click', () => onRail(b.getAttribute('data-ri'))));
+    wrap.querySelectorAll('[data-ri]').forEach(b => {
+      b.addEventListener('click', () => onRail(b.getAttribute('data-ri')));
+      b.addEventListener('focus', () => {
+        const im = b.querySelector('img[src]');
+        if (im && im.getAttribute('src')) setBackdrop(im.getAttribute('src'));
+      });
+    });
   }
 
   function onRail(key) {
@@ -323,7 +422,8 @@
     st = {
       host, ctx, shell, entries, token: Symbol('home'), rails: null,
       row: buildRow(entries, ctx.getGameStats() || {}, (cfg && cfg.ui && cfg.ui.favorites) || [], ROW_LIMIT),
-      total: entries.length, focusId: null, focusIdx: null, bgUrl: null, bgFlip: false, railTimer: null, covers: null
+      total: entries.length, focusId: null, focusIdx: null, bgUrl: null, bgFlip: false, railTimer: null, covers: null,
+      hf: !!(cfg && cfg.ui && cfg.ui.homeFoco), heroTimer: null, vault: null, vaultFailed: false, achMap: null // [FORK] HOME-FOCO-NO-JOGO
     };
     host.innerHTML = shellHtml();
     st.scroller = host.querySelector('.fkh-scroll');
@@ -353,6 +453,7 @@
   function unmount() {
     if (!st) return;
     clearTimeout(st.railTimer);
+    clearTimeout(st.heroTimer);
     if (st.covers) st.covers.stop();
     if (st.scroller) st.scroller.removeEventListener('scroll', onScroll);
     if (st.shell && st.shell.setSolid) st.shell.setSolid(false);
@@ -401,19 +502,29 @@
       const groups = homeGroups();
       const idx = groups.indexOf(grp);
       if (act === 'up') {
-        if (idx <= 0) return 'bar';
-        const prev = groups[idx - 1];
-        if (engine.enterGroup(prev)) {
-          scrollForGroup(prev);
+        if (idx <= 0) {
+          scrollForGroup('content');
           return true;
         }
-        return 'bar';
+        const prev = groups[idx - 1];
+        scrollForGroup(prev);
+        if (!engine.enterGroup(prev) && prev === 'content') {
+          const target = st.host.querySelector(`[data-row="${st.focusIdx != null ? st.focusIdx : 0}"]`) || st.host.querySelector('[data-fx-group="content"]');
+          if (target) engine.focus(target, 'move');
+        }
+        return true;
       }
-      if (idx >= 0 && idx < groups.length - 1) {
+      if (idx < 0) {
+        scrollForGroup('content');
+        engine.enterGroup('content');
+        return true;
+      }
+      if (idx < groups.length - 1) {
         const next = groups[idx + 1];
-        if (engine.enterGroup(next)) {
-          scrollForGroup(next);
-          return true;
+        scrollForGroup(next);
+        if (!engine.enterGroup(next)) {
+          const target = st.host.querySelector(`[data-fx-group="${CSS.escape(next)}"]`);
+          if (target) engine.focus(target, 'move');
         }
       }
       return true;
@@ -429,7 +540,7 @@
     return moved || true;
   }
 
-  const api = { mount, unmount, handleAction, buildRow, pickNews, pickStore, wishCard, flattenShelves, activate, weekSeconds, fmtDuration, fmtWhen, ROW_LIMIT, isMounted: () => !!st };
+  const api = { mount, unmount, handleAction, buildRow, pickNews, pickStore, wishCard, flattenShelves, activate, weekSeconds, fmtDuration, fmtWhen, lastDays, latestSave, fmtBytes, achOf, ROW_LIMIT, isMounted: () => !!st };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_HOME = api;
 })(typeof window !== 'undefined' ? window : globalThis);

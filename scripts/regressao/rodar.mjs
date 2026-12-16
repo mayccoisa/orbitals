@@ -37,7 +37,8 @@ const { FLUXOS_BIBLIOTECA } = await import('./fluxos-biblioteca.mjs');
 const { FLUXOS_JOGAR } = await import('./fluxos-jogar.mjs'); // core 2: abrir e jogar
 const { FLUXOS_PAGINA } = await import('./fluxos-pagina.mjs'); // core 3: página do jogo
 const { FLUXOS_INPUT } = await import('./fluxos-input.mjs'); // core 4: navegação e isolamento de input
-const { FLUXOS_POLIMENTO } = await import('./fluxos-tema-raro-perfis.mjs'); // tema raro, modelos de perfil e feedback de segundo plano
+const { FLUXOS_POLIMENTO } = await import('./fluxos-tema-raro-perfis.mjs');
+const { FLUXOS_NOTIFICACOES } = await import('./fluxos-notificacoes.mjs'); // aviso de conquista e central nos dois modos // tema raro, modelos de perfil e feedback de segundo plano
 const { semearLocais, limparCompilado } = await import('./semente-local.mjs');
 const mapa = JSON.parse(fs.readFileSync(path.join(AQUI, 'mapa.json'), 'utf8'));
 const docDesatualizado = !docEmDia();
@@ -45,7 +46,7 @@ if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md está desatua
 const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) : [];
 const diag = args.includes('--diag');
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
-const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO])];
+const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES])];
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)));
 if (!casos.length) { console.error('Nenhum caso para esse filtro.'); process.exit(2); }
 fs.mkdirSync(telas, { recursive: true });
@@ -70,7 +71,7 @@ function gravarTema(tema) {
   cfg.setupDone = true;
   // estado conhecido: idioma pt, Novidades da versão e dicas já vistas (senão a camada abre sozinha alguns segundos depois do boot)
   // startMode do tema da rodada: com o padrão (Console) o app abria no Console mesmo com o Padrão gravado
-  cfg.ui = Object.assign({}, cfg.ui, { forkTheme: tema, startMode: tema === 'console' ? 'console' : 'desktop', startFullscreen: false, autoCovers: false, autoManuals: false, language: 'pt', lastSeenVersion: VERSAO,
+  cfg.ui = Object.assign({}, cfg.ui, { forkTheme: tema, startMode: tema === 'console' ? 'console' : 'desktop', startModeFromDesktop: tema === 'console' ? 'console' : 'desktop' /* quem decide a abertura desde 14/12/2026 */, startFullscreen: false, autoCovers: false, autoManuals: false, language: 'pt', lastSeenVersion: VERSAO,
     clipHint: true, previewHint: true, deckHint: true, leaveHint: true }); // dicas da Prateleira já vistas: o aviso do yt-dlp roubava o input no meio do caso
   fs.writeFileSync(f, JSON.stringify(cfg, null, 2));
 }
@@ -185,7 +186,7 @@ async function subir(tema) {
   const env = { ...process.env, ORBITALS_DATA_DIR: dados };
   delete env.ELECTRON_RUN_AS_NODE; // o runner pode rodar no Node do Electron; o app não
   // --mute-audio: o som do app (cue do Guia, trilha) não sai na máquina de quem roda a suíte
-  app = await _electron.launch({ executablePath: EXE, args: ['.', '--windowed', '--mute-audio'], cwd: REPO, env, timeout: 45000 });
+  app = await _electron.launch({ executablePath: EXE, args: ['-r', path.join(AQUI, 'gancho-main.cjs'), '.', '--windowed', '--mute-audio'], cwd: REPO, env, timeout: 45000 });
   const pronto = tema === 'console'
     ? `!!(window.FORK_HUB && FORK_HUB.getTheme()==='console' && window.FORK_CONSOLE && FORK_CONSOLE.isMounted() && document.querySelector('.fx-focus') && document.querySelector('.fkh-tile[data-row]') && window.BS_FORK_BRIDGE && (BS_FORK_BRIDGE.getShelves() || []).some(x => x.games && x.games.length))`
     : `!!(window.FORK_HUB && FORK_HUB.getTheme()==='padrao' && !!window.BS_FORK_BRIDGE && document.readyState==='complete' && (BS_FORK_BRIDGE.getShelves() || []).some(x => x.games && x.games.length))`; // as estantes chegam ~3 s depois do resto

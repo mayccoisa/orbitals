@@ -303,6 +303,10 @@
     if (api && api.capturesGetConfig && !st.config) {
       try { st.config = (await api.capturesGetConfig()) || {}; } catch (e) { console.warn('[fork:console-captures] getConfig failed:', e.message); }
     }
+    let vidCfg = {};
+    if (api && api.videoGetConfig) {
+      try { vidCfg = (await api.videoGetConfig()) || {}; } catch (e) { console.warn('[fork:console-captures] videoGetConfig failed:', e.message); }
+    }
     let achCfg = {};
     if (api && api.achievementsList) {
       try {
@@ -407,6 +411,26 @@
                 ${chk('fkCapHkAlt', 'Alt', !!c.hotkeyAlt)}
                 ${chk('fkCapHkShift', 'Shift', c.hotkeyShift !== false)}
                 <input id="fkCapHkKey" class="fkcap-input" type="text" value="${esc(c.hotkeyKey || 'F12')}" style="width:76px;text-transform:uppercase">
+              </div>
+            </div>
+            <div class="fkcap-field">
+              <label for="fkCapRecHkKey">${t('Atalho global de gravação (gravar/parar)')}</label>
+              <div class="fkcap-field-row" style="flex-wrap:wrap;align-items:center">
+                ${chk('fkCapRecHkEn', 'Ativo', vidCfg.recordHotkeyEnabled !== false)}
+                ${chk('fkCapRecHkCtrl', 'Ctrl', vidCfg.recordHotkeyCtrl !== false)}
+                ${chk('fkCapRecHkAlt', 'Alt', !!vidCfg.recordHotkeyAlt)}
+                ${chk('fkCapRecHkShift', 'Shift', vidCfg.recordHotkeyShift !== false)}
+                <input id="fkCapRecHkKey" class="fkcap-input" type="text" value="${esc(vidCfg.recordHotkeyKey || 'F11')}" style="width:76px;text-transform:uppercase">
+              </div>
+            </div>
+            <div class="fkcap-field">
+              <label for="fkCapRepHkKey">${t('Atalho global salvar últimos 30s')}</label>
+              <div class="fkcap-field-row" style="flex-wrap:wrap;align-items:center">
+                ${chk('fkCapRepHkEn', 'Ativo', vidCfg.replayHotkeyEnabled !== false)}
+                ${chk('fkCapRepHkCtrl', 'Ctrl', vidCfg.replayHotkeyCtrl !== false)}
+                ${chk('fkCapRepHkAlt', 'Alt', !!vidCfg.replayHotkeyAlt)}
+                ${chk('fkCapRepHkShift', 'Shift', vidCfg.replayHotkeyShift !== false)}
+                <input id="fkCapRepHkKey" class="fkcap-input" type="text" value="${esc(vidCfg.replayHotkeyKey || 'F10')}" style="width:76px;text-transform:uppercase">
               </div>
             </div>
             <div class="fkcap-chk-list">
@@ -523,6 +547,20 @@
           try {
             const res = await api.capturesSaveConfig(patch);
             st.config = (res && res.config) || patch;
+            if (api.videoSaveConfig) {
+              await api.videoSaveConfig({
+                recordHotkeyEnabled: chkVal('#fkCapRecHkEn'),
+                recordHotkeyCtrl: chkVal('#fkCapRecHkCtrl'),
+                recordHotkeyAlt: chkVal('#fkCapRecHkAlt'),
+                recordHotkeyShift: chkVal('#fkCapRecHkShift'),
+                recordHotkeyKey: val('#fkCapRecHkKey').toUpperCase() || 'F11',
+                replayHotkeyEnabled: chkVal('#fkCapRepHkEn'),
+                replayHotkeyCtrl: chkVal('#fkCapRepHkCtrl'),
+                replayHotkeyAlt: chkVal('#fkCapRepHkAlt'),
+                replayHotkeyShift: chkVal('#fkCapRepHkShift'),
+                replayHotkeyKey: val('#fkCapRepHkKey').toUpperCase() || 'F10'
+              }).catch(() => {});
+            }
             if (api.achievementsSaveSettings) {
               await api.achievementsSaveSettings({
                 screenshotOnAchievement: chkVal('#fkCapAchShot'),

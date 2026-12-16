@@ -290,8 +290,9 @@
     const g = st.game;
     const fav = isFavorite(g);
     const logo = platLogoOf(st.shelf, st.game);
+    const pName = platName(st.shelf);
     const metaParts = [
-      platName(st.shelf) ? `<span class="fkg-meta-part">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="">` : ''}${esc(platName(st.shelf))}</span>` : '', // só a biblioteca: desenvolvedora e ano ficam na Ficha
+      (logo || pName) ? `<span class="fkg-meta-part">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="${esc(pName)}" title="${esc(pName)}">` : esc(pName)}</span>` : '', // só o símbolo quando há logo; nome como fallback
       isNi(g) ? `<span class="fkg-meta-part">${t('Não instalado')}</span>` : ''
     ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
     const playHdr = isNi(g)
@@ -300,7 +301,7 @@
     const tabs = tabsOf(g).map(tb => `<button type="button" id="fkg-tab-${tb.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${tb.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${tb.id}" data-fx-hints="ok:${t('Abrir aba')};lbrb:${t('Trocar de aba')};y:${t('Favoritar')};x:${t('Opções')};back:${t('Fechar')}">${ico(tb.icon)}<span>${tb.label}</span></button>`).join('');
     return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
       <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts">${statusBtnHtml()}<button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${fav ? ico('star').replace('fill="none"', 'fill="currentColor"') : ico('star')}<span>${fav ? t('Favorito') : t('Favoritar')}</span></button>${gmenu() ? gmenu().buttonHtml((root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ico('tag'))) : ''}${playHdr}</div></header>
-      <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="${t('Seções do jogo')}">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="lb">LB</span>'}${tabs}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rb') : '<span class="fkc-g fkc-g-bump" data-fkc-glyph="rb">RB</span>'}</nav></div>
+      <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="${t('Seções do jogo')}">${tabs}</nav></div>
       <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
     </div>`;
   }
@@ -350,7 +351,16 @@
     }
     if (!api) { setPanel(tabId, `<p class="fkg-muted">${t('Indisponível nesta versão do app.')}</p>`); return; }
     if (tabId === 'achievements') {
-      once('ach', () => api.achievementsGame && api.achievementsGame(id)).then(d => {
+      const loadAch = async () => {
+        const cached = api.achievementsGame ? await api.achievementsGame(id) : null;
+        if (cached && cached.total) return cached;
+        const shId = String((st && st.shelf && st.shelf.id) || '').toLowerCase();
+        if ((shId === 'ps3' || shId === 'x360') && api.achievementsRefreshGame) {
+          return api.achievementsRefreshGame(id);
+        }
+        return cached;
+      };
+      once('ach', loadAch).then(d => {
         if (st !== owner) return;
         if (!d || !d.total) { setPanel('achievements', empty({ icon: 'trophy', title: t('Sem conquistas'), text: t('Este jogo não tem conquistas nesta fonte.') })); return; }
         const pct = Math.min(100, Math.floor((d.earned || 0) / d.total * 100));

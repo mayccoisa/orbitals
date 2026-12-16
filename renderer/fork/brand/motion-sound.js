@@ -1,6 +1,6 @@
 'use strict';
 // [FORK] Subtle synthesized console sound cues for Orbitals boot & game launch.
-// Zero external audio files, zero disk I/O, respects mute/volume and releases audio cleanly.
+// A assinatura de abertura é local. Os demais sons são sintetizados.
 (function (root) {
   const STORAGE_KEY = 'orbitalsMotionSound';
   let ctx = null;
@@ -65,7 +65,7 @@
     }, afterMs);
   }
 
-  function tone(c, scale, freq, startOffset, duration, gainPeak, type) {
+  function tone(c, scale, freq, startOffset, duration, gainPeak, type, attack=0.024) {
     const peak = gainPeak * scale;
     if (peak <= 0.0005) return;
     const now = c.currentTime + startOffset;
@@ -74,7 +74,7 @@
     osc.type = type || 'sine';
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(peak, now + 0.024);
+    gain.gain.exponentialRampToValueAtTime(peak, now + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(c.destination);
@@ -82,23 +82,44 @@
     osc.stop(now + duration + 0.04);
   }
 
+  // A trilha começa junto com a animação. Nunca bloquear a entrada por causa do áudio.
+  const bootUrl = root.document?.currentScript?.src
+    ? new URL('eclipse.ogg', root.document.currentScript.src).href : null;
+  let music = null;
+  function prepareBoot() {
+    if (!music && bootUrl && root.Audio && isEnabled()) {
+      music = new root.Audio(bootUrl);
+      music.preload = 'auto';
+    }
+  }
+
   function playBoot() {
-    const c = ensureCtx();
-    if (!c) return;
-    const scale = currentGainScale();
-    if (scale <= 0) return;
+    if (!isEnabled()) return;
     try {
-      // Synced to intro.js: orbit spins in at 0.16 s, buttons land ~0.33 s after entering, lock at 1.7 s
-      tone(c, scale, 196.00, 0.16, 0.80, 0.052, 'sine');     // G3 orbit ignition
-      tone(c, scale, 392.00, 0.96, 0.52, 0.046, 'triangle'); // G4 top
-      tone(c, scale, 493.88, 1.08, 0.52, 0.046, 'triangle'); // B4 right
-      tone(c, scale, 587.33, 1.19, 0.56, 0.050, 'triangle'); // D5 bottom
-      tone(c, scale, 659.25, 1.31, 0.56, 0.046, 'triangle'); // E5 left
-      tone(c, scale, 783.99, 1.70, 0.95, 0.060, 'sine');     // G5 lock
-      tone(c, scale, 293.66, 1.70, 1.05, 0.038, 'sine');     // D4 warmth
-      scheduleSuspend(3000);
-    } catch (e) {
-      console.warn('[fork:motion-sound] playBoot failed:', e.message);
+      prepareBoot();
+      if (!music) return;
+      const track = music;
+      music = null;
+      const volume = currentGainScale();
+      track.volume = volume;
+      track.play().catch(error => {
+        if (error.name !== 'AbortError') console.warn('[fork:motion-sound] abertura:', error.message);
+      });
+      let stopped = false;
+      return () => {
+        if (stopped || track.ended) return;
+        stopped = true;
+        const start = root.performance.now();
+        function fade() {
+          const remaining = Math.max(0, 1 - (root.performance.now() - start) / 65);
+          track.volume = volume * remaining * remaining;
+          if (remaining > 0 && !track.paused) setTimeout(fade, 10);
+          else track.pause();
+        }
+        fade();
+      };
+    } catch (error) {
+      console.warn('[fork:motion-sound] abertura:', error.message);
     }
   }
 
@@ -144,13 +165,78 @@
     }
   }
 
+  // [FORK] Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): o drive abrindo, a mídia saindo da caixa
+  // e o assentamento. Sintetizado, sem arquivo de áudio, com o mesmo volume e o mesmo mudo do resto.
+  function playDriveOpen() {
+    const c = ensureCtx();
+    if (!c) return;
+    const scale = currentGainScale();
+    if (scale <= 0) return;
+    try {
+      tone(c, scale, 1240, 0.00, 0.040, 0.026, 'triangle'); // a trava soltando
+      tone(c, scale, 146.83, 0.035, 0.22, 0.048, 'sine');   // o peso do mecanismo
+      scheduleSuspend(700);
+    } catch (e) {
+      console.warn('[fork:motion-sound] playDriveOpen failed:', e.message);
+    }
+  }
+
+  function playMediaRise() {
+    const c = ensureCtx();
+    if (!c) return;
+    const scale = currentGainScale();
+    if (scale <= 0) return;
+    try {
+      tone(c, scale, 392.00, 0.00, 0.20, 0.034, 'triangle');
+      tone(c, scale, 523.25, 0.09, 0.26, 0.030, 'triangle');
+      tone(c, scale, 783.99, 0.18, 0.30, 0.022, 'sine');
+      scheduleSuspend(650);
+    } catch (e) {
+      console.warn('[fork:motion-sound] playMediaRise failed:', e.message);
+    }
+  }
+
+  function playMediaSeat() {
+    const c = ensureCtx();
+    if (!c) return;
+    const scale = currentGainScale();
+    if (scale <= 0) return;
+    try {
+      tone(c, scale, 92.50, 0.00, 0.26, 0.060, 'sine');      // o corpo do console recebendo a mídia
+      tone(c, scale, 1046.50, 0.00, 0.030, 0.030, 'triangle'); // o encaixe
+      tone(c, scale, 196.00, 0.05, 0.30, 0.036, 'triangle');
+      scheduleSuspend(750);
+    } catch (e) {
+      console.warn('[fork:motion-sound] playMediaSeat failed:', e.message);
+    }
+  }
+
+  function playPowerClick() {
+    const c = ensureCtx();
+    if (!c) return;
+    const scale = currentGainScale();
+    if (scale <= 0) return;
+    try {
+      tone(c, scale, 1580, 0, 0.018, 0.038, 'triangle', 0.002);
+      tone(c, scale, 310, 0.008, 0.055, 0.048, 'triangle', 0.004);
+      scheduleSuspend(360);
+    } catch (e) {
+      console.warn('[fork:motion-sound] playPowerClick failed:', e.message);
+    }
+  }
+
   const api = Object.freeze({
     isEnabled,
     setEnabled,
+    prepareBoot,
     playBoot,
     playLaunchStart,
     playLaunchReady,
-    playLaunchError
+    playLaunchError,
+    playDriveOpen,
+    playMediaRise,
+    playMediaSeat,
+    playPowerClick
   });
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

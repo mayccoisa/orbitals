@@ -121,8 +121,9 @@ window.FORK_CAPTURES = (() => {
     if (!f || !f.capturesGetConfig) return;
     state.loading = true;
     try {
-      const [cfg, achRes, gal, logsRes] = await Promise.all([
+      const [cfg, vidCfg, achRes, gal, logsRes] = await Promise.all([
         (needConfig || !state.config) ? f.capturesGetConfig() : Promise.resolve(state.config),
+        (needConfig || !state.videoConfig) && f.videoGetConfig ? f.videoGetConfig().catch(() => null) : Promise.resolve(state.videoConfig || null),
         (needConfig || !state.achSettings) && f.achievementsList ? f.achievementsList().catch(() => null) : Promise.resolve(null),
         f.capturesGallery({
           game: state.filterGame,
@@ -135,6 +136,7 @@ window.FORK_CAPTURES = (() => {
         (state.subTab === 'config' && state.cfgView === 'logs') ? f.capturesLogs() : Promise.resolve(null)
       ]);
       state.config = cfg || {};
+      if (vidCfg) state.videoConfig = vidCfg;
       if (achRes && achRes.settings) state.achSettings = achRes.settings;
       if (gal) {
         state.gallery = gal;
@@ -472,6 +474,28 @@ window.FORK_CAPTURES = (() => {
             </div>
           </div>
 
+          <div class="fk-field">
+            <label>${t('Atalho Global de Gravação (gravar/parar)')}</label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              ${chk('capRecHkEn', t('Ativo'), (state.videoConfig || {}).recordHotkeyEnabled !== false)}
+              ${chk('capRecHkCtrl', 'Ctrl', (state.videoConfig || {}).recordHotkeyCtrl !== false)}
+              ${chk('capRecHkAlt', 'Alt', !!(state.videoConfig || {}).recordHotkeyAlt)}
+              ${chk('capRecHkShift', 'Shift', (state.videoConfig || {}).recordHotkeyShift !== false)}
+              <input id="capRecHkKey" type="text" value="${esc((state.videoConfig || {}).recordHotkeyKey || 'F11')}" style="width:76px;text-transform:uppercase">
+            </div>
+          </div>
+
+          <div class="fk-field">
+            <label>${t('Atalho Global Salvar Últimos 30s')}</label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              ${chk('capRepHkEn', t('Ativo'), (state.videoConfig || {}).replayHotkeyEnabled !== false)}
+              ${chk('capRepHkCtrl', 'Ctrl', (state.videoConfig || {}).replayHotkeyCtrl !== false)}
+              ${chk('capRepHkAlt', 'Alt', !!(state.videoConfig || {}).replayHotkeyAlt)}
+              ${chk('capRepHkShift', 'Shift', (state.videoConfig || {}).replayHotkeyShift !== false)}
+              <input id="capRepHkKey" type="text" value="${esc((state.videoConfig || {}).replayHotkeyKey || 'F10')}" style="width:76px;text-transform:uppercase">
+            </div>
+          </div>
+
           <div class="fk-chk-list">
             ${chk('capMove', 'Mover arquivos (desmarcado = copiar mantendo originais)', c.moveFiles !== false)}
             ${chk('capOrgAfter', t('Organizar automaticamente após fechar um jogo'), c.organizeAfterGame !== false)}
@@ -671,6 +695,22 @@ window.FORK_CAPTURES = (() => {
           let res;
           try {
             res = await f.capturesSaveConfig(patch);
+            if (f.videoSaveConfig) {
+              const vidPatch = {
+                recordHotkeyEnabled: !!container.querySelector('#capRecHkEn').checked,
+                recordHotkeyCtrl: !!container.querySelector('#capRecHkCtrl').checked,
+                recordHotkeyAlt: !!container.querySelector('#capRecHkAlt').checked,
+                recordHotkeyShift: !!container.querySelector('#capRecHkShift').checked,
+                recordHotkeyKey: container.querySelector('#capRecHkKey').value.trim().toUpperCase() || 'F11',
+                replayHotkeyEnabled: !!container.querySelector('#capRepHkEn').checked,
+                replayHotkeyCtrl: !!container.querySelector('#capRepHkCtrl').checked,
+                replayHotkeyAlt: !!container.querySelector('#capRepHkAlt').checked,
+                replayHotkeyShift: !!container.querySelector('#capRepHkShift').checked,
+                replayHotkeyKey: container.querySelector('#capRepHkKey').value.trim().toUpperCase() || 'F10'
+              };
+              const savedVid = await f.videoSaveConfig(vidPatch).catch(() => null);
+              if (savedVid && savedVid.config) state.videoConfig = savedVid.config;
+            }
             if (f.achievementsSaveSettings) {
               const achPatch = {
                 screenshotOnAchievement: !!container.querySelector('#capAchShot').checked,

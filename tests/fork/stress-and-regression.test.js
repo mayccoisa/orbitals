@@ -189,7 +189,8 @@ describe('Mass Stress & Memory Safety (v1.8.6)', () => {
     assert.match(ovCss, /tabular-nums/, 'guia.md requires tabular-nums for numeric telemetry');
 
     const rec = createVideoRecorder({ dataDir: os.tmpdir() });
-    assert.equal(buildFfmpegArgs({ outputPath: 'a.mp4', fps: 120 }).includes('60'), true);
+    assert.equal(buildFfmpegArgs({ outputPath: 'a.mp4', fps: 120 }).some(a => a.includes('framerate=60')), true);
+    assert.equal(buildFfmpegArgs({ outputPath: 'a.mp4', fps: 120, source: 'gdigrab' }).includes('60'), true);
     rec.dispose();
   });
 

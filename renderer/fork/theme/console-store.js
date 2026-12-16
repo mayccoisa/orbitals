@@ -232,7 +232,7 @@
           <span class="fks-feat-media">
             ${featImg ? `<img src="${esc(featImg)}" alt="${esc(it.name)}" loading="eager" onerror="this.remove()">` : ico('store')}
             <span class="fks-feat-pills">
-              ${steamLogo ? `<span class="fks-pill"><img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="">Steam</span>` : '<span class="fks-pill">Steam</span>'}
+              ${st.tab === 'upcoming' ? '' : (steamLogo ? `<span class="fks-pill"><img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="Steam"></span>` : '<span class="fks-pill">Steam</span>')}
               ${it.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}${t('Na sua lista')}</span>` : `<span class="fks-pill">${t('Destaque')}</span>`}
               ${owned ? `<span class="fks-pill">${ico('library')}${t('Na sua biblioteca')}</span>` : ''}
             </span>
@@ -281,7 +281,7 @@
 
     st.host.innerHTML = `<div class="fks">
       <div class="fks-top">
-        <nav class="fkl-tabs fks-tabs" aria-label="${t('Abas da Loja')}">${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('lt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="lt">LT</span>'}${tabsHtml}${(root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) ? root.FORK_CONSOLE.glyph('rt') : '<span class="fkc-g fkc-g-trig" data-fkc-glyph="rt">RT</span>'}</nav>
+        <nav class="fkl-tabs fks-tabs" aria-label="${t('Abas da Loja')}">${tabsHtml}</nav>
         ${actionsHtml}
       </div>
       <div class="fks-scroll">${statusLine}${bodyHtml}</div>
@@ -397,7 +397,7 @@
         </div>
         <div class="fks-offer-copy">
           <div class="fks-hero-pills">
-            <span class="fks-pill">${steamLogo ? `<img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="">` : ''}${t('Loja Steam')}</span>
+            ${(item.isComingSoon || (st && st.tab === 'upcoming')) ? '' : `<span class="fks-pill">${steamLogo ? `<img class="fkc-plat-inline" src="${esc(steamLogo)}" alt="${esc(t('Loja Steam'))}">` : esc(t('Loja Steam'))}</span>`}
             ${item.inWishlist ? `<span class="fks-pill is-sel">${ico('heart')}${t('Na lista de desejos')}</span>` : ''}
             ${matched ? `<span class="fks-pill">${ico('library')}${t('Na sua biblioteca')}</span>` : ''}
             ${detail && detail.controllerLabel ? `<span class="fks-pill">${ico('game')}${esc(detail.controllerLabel)}</span>` : ''}

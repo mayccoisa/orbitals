@@ -184,7 +184,7 @@ export const FLUXOS = [
       if (!(await ate(page, `!!document.querySelector('[data-ds-lang="en"]')`, 2000))) await clicar(page, '.fkds-nav-btn[data-ds-sec=general]');
       // trocar o idioma recarrega a janela; o layout volta ao da config, então o roteiro remonta o menu lateral
       // "Abrir o Orbitals em" no Console, o padrão de quem instala: a recarga do idioma não pode seguir essa opção
-      await page.evaluate(`BS_FORK_BRIDGE.getConfig().ui.startMode = 'console'`);
+      await page.evaluate(`BS_FORK_BRIDGE.getConfig().ui.startModeFromDesktop = 'console'`);
       const recarregou = page.waitForEvent('load', { timeout: 20000 }).catch(() => null);
       m = await clicar(page, '[data-ds-lang="en"]'); if (m) return m;
       await recarregou;
@@ -202,7 +202,7 @@ export const FLUXOS = [
       // recarregar não é abrir de novo: o Desktop continua no Desktop (o init roda ~4 s depois da recarga, no fim da abertura)
       await page.waitForTimeout(6000);
       const temaDepois = await page.evaluate('FORK_HUB.getTheme()').catch(e => 'erro: ' + e.message);
-      await page.evaluate(`BS_FORK_BRIDGE.getConfig().ui.startMode = 'desktop'`).catch(() => {});
+      await page.evaluate(`BS_FORK_BRIDGE.getConfig().ui.startModeFromDesktop = 'desktop'`).catch(() => {});
       if (temaDepois !== 'padrao') return `trocar o idioma no Desktop levou ao tema ${temaDepois}`;
       return achados.length ? `${achados.length} texto(s) em português: ${[...new Set(achados)].slice(0, 4).join(' | ')}` : null;
     }

@@ -188,7 +188,12 @@ function createNotificationsManager({ dataDir, log = () => {}, onChanged = () =>
 
     if (input.showToast) {
       const isPostSession = item.category === 'session';
-      const silenced = state.dnd || (state.dndInGame && inGame && !isPostSession);
+      // Conquista só nasce com o jogo aberto: "Silenciar em jogo" a calaria sempre. Ela tem a própria chave
+      // (toastEnabled, conferida em achievement-toast.js); o "Não perturbe" manual continua valendo.
+      const isAchievement = item.category === 'achievement';
+      // (13/12/2026, decisão do dono: a conquista aparece sempre, nem o "Não perturbe" a cala; só a chave toastEnabled)
+      // forceToast: resposta imediata a atalho acionado pelo usuário em tela cheia (ex.: gravar/parar vídeo, salvar clipe)
+      const silenced = !isAchievement && !input.forceToast && (state.dnd || (state.dndInGame && inGame && !isPostSession));
       if (silenced) {
         suppressedCount++;
         emitChanged();

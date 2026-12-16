@@ -375,6 +375,14 @@ function mergeCloudSessions(incoming = []) {
   return { added, skipped, total: s.sessions.length };
 }
 
+function isRecompSession(session) {
+  if (!session) return false;
+  const sys = String(session.system || session.platform || '').trim().toLowerCase();
+  if (sys === 'recomp') return true;
+  const gid = String(session.id || '').trim().toLowerCase();
+  return gid.startsWith('recomp:') || gid.startsWith('recomp-') || gid.startsWith('recomp_');
+}
+
 function markSessionsSynced(upToMs = Date.now(), minDurationSec = 300) {
   const s = load();
   const limit = Number(upToMs) || Date.now();
@@ -382,7 +390,7 @@ function markSessionsSynced(upToMs = Date.now(), minDurationSec = 300) {
   let marked = 0;
   for (const x of s.sessions) {
     if (!x || x.origin === 'cloud' || x.syncedAt) continue;
-    if ((x.durationSec || 0) < minSec && !x.includeInCloud) continue;
+    if (((x.durationSec || 0) < minSec || isRecompSession(x)) && !x.includeInCloud) continue;
     if (x.startedAt <= limit) {
       x.syncedAt = limit;
       marked++;
@@ -396,6 +404,9 @@ function cloudSyncStatus(session, { hubLinked = false, minDurationSec = 300 } = 
   if (!session) return { status: 'local', label: 'Apenas local' };
   if (session.origin === 'cloud' || (Number(session.syncedAt) || 0) > 0) {
     return { status: 'synced', label: 'Sincronizada na conta' };
+  }
+  if (isRecompSession(session) && !session.includeInCloud) {
+    return { status: 'short', manualOnly: true, label: t('Apenas local (RECOMP manual)') };
   }
   if ((Number(session.durationSec) || 0) < minDurationSec && !session.includeInCloud) {
     return { status: 'short', label: t('Apenas local (< 5 min)') };
@@ -841,8 +852,13 @@ function timeline(opts = {}) {
 
 const PC_SYSTEM_IDS = new Set(['pc', 'steam', 'epic', 'gog', 'ubisoft', 'ea', 'xboxpc', 'battlenet', 'local', 'custom', 'recomp']);
 
-function richOverview({ days = 30 } = {}) {
-  const s = { sessions: visible() }; // [FORK] the active account's
+function richOverview({ days = 30, deviceId = '' } = {}) {
+  const allSessions = visible(); // [FORK] the active account's
+  const devices = devicesOf(allSessions);
+  const wantDev = String(deviceId || '').trim();
+  const s = {
+    sessions: wantDev ? allSessions.filter(x => deviceKeyOf(x) === wantDev) : allSessions
+  };
   const nowMs = Date.now();
   const winDays = days === 90 ? 90 : 30;
   const cut30 = nowMs - 30 * 86400e3;
@@ -867,7 +883,7 @@ function richOverview({ days = 30 } = {}) {
     const d = new Date(base.getTime() - i * 86400e3);
     const key = localDayKey(d.getTime());
     const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const b = { key, label, pcSec: 0, consoleSec: 0, totalSec: 0, sessions: 0 };
+    const b = { key, label, pcSec: 0, consoleSec: 0, totalSec: 0, sessions: 0, byPlat: {} };
     buckets.push(b);
     byDayKey.set(key, b);
   }
@@ -906,6 +922,7 @@ function richOverview({ days = 30 } = {}) {
       else b.consoleSec += dur;
       b.totalSec += dur;
       b.sessions += 1;
+      b.byPlat[sys] = (b.byPlat[sys] || 0) + dur;
     }
   }
 
@@ -913,14 +930,14 @@ function richOverview({ days = 30 } = {}) {
   const avgSecPerDay = Math.round(periodTotalSec / Math.max(1, buckets.length));
   const sortGames = map => [...map.values()].sort((a, b) => b.totalSec - a.totalSec).slice(0, 16);
 
-  const devices = devicesOf(s.sessions);
-  const deviceNames = devices.length > 1 ? new Map(devices.map(d => [d.deviceId, d.name])) : null;
+  const deviceNames = new Map(devices.map(d => [d.deviceId, d.name || (d.local ? 'Este aparelho' : d.deviceId)]));
   const recentSessions = s.sessions
     .slice()
     .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))
     .slice(0, 40)
     .map(x => {
       const sys = x.systemId || inferSystemFromId(x.id);
+      const dKey = deviceKeyOf(x);
       return {
         id: x.id,
         title: x.title || inferTitleFromId(x.id),
@@ -933,12 +950,14 @@ function richOverview({ days = 30 } = {}) {
         origin: x.origin || '',
         syncedAt: Number(x.syncedAt) || 0,
         includeInCloud: !!x.includeInCloud,
-        ...(deviceNames ? { deviceName: deviceNames.get(deviceKeyOf(x)) || '' } : {})
+        deviceId: dKey,
+        deviceName: deviceNames.get(dKey) || ''
       };
     });
 
   return {
     days: winDays,
+    deviceId: wantDev,
     year: currentYear,
     totalSec,
     totalSessions: s.sessions.length,
@@ -953,6 +972,149 @@ function richOverview({ days = 30 } = {}) {
     platforms: [...byPlat.values()].sort((a, b) => b.totalSec - a.totalSec),
     devices,
     recentSessions
+  };
+}
+
+function retrospective({ year = 0, deviceId = '' } = {}) {
+  const allSessions = visible();
+  const devices = devicesOf(allSessions);
+  const wantDev = String(deviceId || '').trim();
+  const scoped = wantDev ? allSessions.filter(x => deviceKeyOf(x) === wantDev) : allSessions;
+
+  const yearsSet = new Set();
+  const firstPlayByGame = new Map();
+  for (const x of scoped) {
+    const st = Number(x.startedAt) || 0;
+    if (!st) continue;
+    yearsSet.add(new Date(st).getFullYear());
+    const prev = firstPlayByGame.get(x.id);
+    if (prev === undefined || st < prev) firstPlayByGame.set(x.id, st);
+  }
+  const now = new Date();
+  const curYear = now.getFullYear();
+  const years = [...yearsSet].sort((a, b) => b - a);
+  if (!years.length) years.push(curYear);
+  const targetYear = (Number(year) && yearsSet.has(Number(year))) ? Number(year) : years[0];
+
+  const yearSessions = scoped.filter(x => {
+    const st = Number(x.startedAt) || 0;
+    return st && new Date(st).getFullYear() === targetYear;
+  });
+
+  const porMes = Array(12).fill(0);
+  const porMesPlat = Array.from({ length: 12 }, () => ({}));
+  const byPlatYear = new Map();
+  const byHour = Array(24).fill(0);
+  const byGame = new Map();
+  const byMonthGames = Array.from({ length: 12 }, () => new Map());
+  const byDevice = new Map();
+  const activeDays = new Set();
+  let totalSec = 0;
+
+  for (const x of yearSessions) {
+    const dur = Number(x.durationSec) || 0;
+    const st = Number(x.startedAt) || 0;
+    if (!st || dur <= 0) continue;
+    const d = new Date(st);
+    const m = d.getMonth();
+    const h = d.getHours();
+    const sys = x.systemId || inferSystemFromId(x.id);
+    const title = x.title || inferTitleFromId(x.id);
+
+    totalSec += dur;
+    porMes[m] += dur;
+    porMesPlat[m][sys] = (porMesPlat[m][sys] || 0) + dur;
+    byPlatYear.set(sys, (byPlatYear.get(sys) || 0) + dur);
+    byHour[h] += dur;
+    activeDays.add(localDayKey(st));
+
+    let g = byGame.get(x.id);
+    if (!g) {
+      g = { id: x.id, title, systemId: sys, totalSec: 0, sessions: 0, firstMs: firstPlayByGame.get(x.id) || st };
+      byGame.set(x.id, g);
+    }
+    g.totalSec += dur;
+    g.sessions += 1;
+
+    const mm = byMonthGames[m];
+    let mg = mm.get(x.id);
+    if (!mg) {
+      const firstMs = firstPlayByGame.get(x.id) || st;
+      const fd = new Date(firstMs);
+      const estreou = fd.getFullYear() === targetYear && fd.getMonth() === m;
+      mg = { id: x.id, title, systemId: sys, totalSec: 0, estreou };
+      mm.set(x.id, mg);
+    }
+    mg.totalSec += dur;
+
+    const dKey = deviceKeyOf(x);
+    let dev = byDevice.get(dKey);
+    if (!dev) {
+      const info = labelDevice(dKey);
+      dev = { deviceId: dKey, name: info.name || (info.local ? 'Este aparelho' : dKey), kind: info.kind || '', totalSec: 0, gamesMap: new Map() };
+      byDevice.set(dKey, dev);
+    }
+    dev.totalSec += dur;
+    let dg = dev.gamesMap.get(x.id);
+    if (!dg) { dg = { id: x.id, title, systemId: sys, totalSec: 0 }; dev.gamesMap.set(x.id, dg); }
+    dg.totalSec += dur;
+  }
+
+  let peakHour = 20;
+  let peakVal = -1;
+  for (let h = 0; h < 24; h++) {
+    if (byHour[h] > peakVal) { peakVal = byHour[h]; peakHour = h; }
+  }
+  const personaId = peakHour < 5 ? 'DAWN' : peakHour < 12 ? 'MORNING' : peakHour < 18 ? 'DAY' : 'NIGHT';
+
+  const topGames = [...byGame.values()].sort((a, b) => b.totalSec - a.totalSec);
+  const meses = byMonthGames.map((map, mes) => {
+    const jogos = [...map.values()].sort((a, b) => b.totalSec - a.totalSec);
+    return {
+      mes,
+      totalSec: porMes[mes],
+      estreias: jogos.filter(j => j.estreou).length,
+      jogos
+    };
+  });
+
+  const porAparelho = [...byDevice.values()]
+    .sort((a, b) => b.totalSec - a.totalSec)
+    .map(d => ({
+      deviceId: d.deviceId,
+      name: d.name,
+      kind: d.kind,
+      totalSec: d.totalSec,
+      gamesCount: d.gamesMap.size,
+      jogos: [...d.gamesMap.values()].sort((a, b) => b.totalSec - a.totalSec).slice(0, 5)
+    }));
+
+  const currentMonthIdx = targetYear === curYear ? now.getMonth() : null;
+  const closedMonths = porMes.filter((sec, i) => sec > 0 && (currentMonthIdx === null || i < currentMonthIdx));
+  const avgMonthSec = closedMonths.length
+    ? Math.round(closedMonths.reduce((a, b) => a + b, 0) / closedMonths.length)
+    : (porMes.some(x => x > 0) ? Math.round(totalSec / porMes.filter(x => x > 0).length) : 0);
+
+  return {
+    year: targetYear,
+    years,
+    deviceId: wantDev,
+    devices,
+    totalSec,
+    totalSessions: yearSessions.length,
+    uniqueGames: byGame.size,
+    activeDays: activeDays.size,
+    peakHour,
+    personaId,
+    byHour,
+    porMes,
+    porMesPlat,
+    platforms: [...byPlatYear.entries()].map(([systemId, sec]) => ({ systemId, totalSec: sec })).sort((a, b) => b.totalSec - a.totalSec),
+    currentMonthIdx,
+    avgMonthSec,
+    topGames,
+    meses,
+    porAparelho
   };
 }
 
@@ -971,6 +1133,7 @@ module.exports = {
   mergeCloudSessions,
   markSessionsSynced,
   cloudSyncStatus,
+  isRecompSession,
   setSessionCloudInclude,
   updateSessionSummary,
   findSession,
@@ -983,6 +1146,7 @@ module.exports = {
   summary,
   timeline,
   richOverview,
+  retrospective,
   deviceNameFor,
   inferSystemFromId,
   inferTitleFromId

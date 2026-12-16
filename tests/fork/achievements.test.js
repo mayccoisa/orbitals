@@ -220,3 +220,49 @@ test('resolução de capas unificada: fallback por título normalizado, cascata 
   assert.equal(byTitle.cover, 'bsfile:hero-expedicao.jpg');
   assert.equal(byCache.cover, 'bsfile:' + cacheCover);
 });
+
+test('RPCS3 e Xenia: preserva ícones bsfile:// dos troféus de PS3, mapeia graus e sincroniza Xbox 360', async t => {
+  const dir = await temp(t);
+  const manager = createAchievementsManager({
+    dataDir: path.join(dir, 'orbitals'),
+    getShelves: () => [
+      { id: 'ps3', games: [{ id: 'ps3:tlou', kind: 'rom', title: 'The Last of Us', file: 'EBOOT.BIN' }] },
+      { id: 'x360', games: [{ id: 'x360:halo3', kind: 'rom', title: 'Halo 3', titleId: '4D5307E6', file: 'halo3.iso' }] }
+    ],
+    getEmulatorProgress: async ({ systemId, titleId }) => {
+      if (systemId === 'ps3') {
+        return {
+          gameId: 'NPWR04567_00',
+          total: 3,
+          achievements: [
+            { id: '0', title: 'Não pode ser por nada', desc: 'Platina', type: 'platinum', points: 300, earned: false, badge: 'bsfile:///C:/rpcs3/TROP000.PNG' },
+            { id: '1', title: 'Sobrevivente', desc: 'Ouro', type: 'gold', points: 90, earned: true, date: '2026-12-01T10:00:00Z', badge: 'bsfile:///C:/rpcs3/TROP001.PNG' },
+            { id: '2', title: 'Primeiro passo', desc: 'Bronze', type: 'bronze', points: 15, earned: true, date: '2026-12-01T09:00:00Z', badge: 'bsfile:///C:/rpcs3/TROP002.PNG' }
+          ]
+        };
+      }
+      assert.equal(titleId, '4D5307E6');
+      return {
+        gameId: '4D5307E6',
+        total: 1,
+        achievements: [
+          { id: '10', title: 'Landfall', desc: 'Finish Mission 1', points: 20, earned: true, date: '2026-12-02T12:00:00Z', badge: '' }
+        ]
+      };
+    }
+  });
+
+  const ps3 = await manager.refreshGame('ps3:tlou');
+  assert.equal(ps3.provider, 'RPCS3');
+  const plat = ps3.achievements.find(a => a.id === '0');
+  const gold = ps3.achievements.find(a => a.id === '1');
+  const bronze = ps3.achievements.find(a => a.id === '2');
+  assert.equal(plat.icon, 'bsfile:///C:/rpcs3/TROP000.PNG', 'ícone local bsfile:// do RPCS3 deve ser preservado');
+  assert.equal(gold.rarity, 5, 'troféu ouro deve mapear para raridade ouro (<= 10%)');
+  assert.equal(bronze.rarity, 60, 'troféu bronze deve mapear para raridade bronze');
+
+  const x360 = await manager.refreshGame('x360:halo3');
+  assert.equal(x360.provider, 'Xenia');
+  assert.equal(x360.earned, 1);
+  assert.equal(x360.achievements[0].points, 20);
+});

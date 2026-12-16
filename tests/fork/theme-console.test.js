@@ -99,7 +99,7 @@ test('Padrão: nada do motor de foco é carregado; Console carrega só os arquiv
 
   const c = loadManager();
   await c.hub.setTheme('console', false);
-  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-repack.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-manual.css', 'fork/theme/console-mods.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/theme/console-settings.css', 'fork/theme/console-friends.css', 'fork/util/lojas-rules.js', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-repack.js', 'fork/theme/console-vgrid.js', 'fork/theme/default-covers.js', 'fork/theme/console-library.js', 'fork/theme/game-status.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-status-menu.js', 'fork/theme/game-title-clean.js', 'fork/theme/console-osk.js', 'fork/theme/console-game-menu.js', 'fork/theme/console-image-search.js', 'fork/theme/console-manual.js', 'fork/theme/console-mods.js', 'fork/theme/console-notifications.js', 'fork/theme/console-friends.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/theme/console-settings-native.js', 'fork/theme/console-settings.js', 'fork/accounts/accounts-ui.js', 'fork/theme/console.js']);
+  assert.deepEqual(c.created, ['fork/theme/console.css', 'fork/theme/focus-engine.js', 'fork/theme/console-b.css', 'fork/theme/console-collections.css', 'fork/theme/console-repack.css', 'fork/theme/console-launch.css', 'fork/theme/console-game-overview.css', 'fork/theme/console-manual.css', 'fork/theme/console-mods.css', 'fork/theme/console-store.css', 'fork/theme/console-captures.css', 'fork/theme/console-saves.css', 'fork/theme/console-settings.css', 'fork/theme/console-friends.css', 'fork/util/lojas-rules.js', 'fork/theme/console-home.js', 'fork/theme/console-collections.js', 'fork/theme/console-repack.js', 'fork/theme/console-vgrid.js', 'fork/theme/default-covers.js', 'fork/theme/console-library.js', 'fork/theme/game-status.js', 'fork/theme/console-game.js', 'fork/theme/console-game-overview.js', 'fork/theme/console-status-menu.js', 'fork/theme/game-title-clean.js', 'fork/theme/console-osk.js', 'fork/theme/console-game-menu.js', 'fork/theme/console-image-search.js', 'fork/theme/console-manual.js', 'fork/theme/console-mods.js', 'fork/theme/console-notifications.js', 'fork/theme/console-friends.js', 'fork/theme/console-search.js', 'fork/theme/console-profile.js', 'fork/theme/console-achievements.js', 'fork/theme/console-captures.js', 'fork/theme/console-saves.js', 'fork/theme/console-news.js', 'fork/theme/console-store.js', 'fork/theme/console-launch.js', 'fork/theme/console-settings-native.js', 'fork/theme/console-settings-ps5.js', 'fork/theme/console-settings.js', 'fork/accounts/accounts-ui.js', 'fork/theme/console.js']);
 });
 
 test('Console: nenhum módulo do tema lê o controle ou o teclado por fora do roteador', () => {
@@ -185,8 +185,8 @@ test('foco: na barra, esquerda e direita ficam na barra; só baixo desce ao cont
   assert.equal(pickMove(rects[1], rects, groups, 'left', 'bar', lock), 0, 'esquerda volta para a Loja');
   assert.equal(pickMove(rects[0], rects, groups, 'down', 'bar', lock), 3, 'baixo desce ao conteúdo');
   assert.equal(pickMove(rects[2], rects, groups, 'right', 'bar', lock), -1, 'fim da barra não sai dela');
-  // fora da barra segue só a geometria
-  assert.equal(pickMove(rects[3], rects, groups, 'up', 'row-recent', lock), 0);
+  // do conteúdo, subir pelo direcional não pula para a barra (seções via LB/RB, barra via B)
+  assert.equal(pickMove(rects[3], rects, groups, 'up', 'row-recent', lock), -1);
 });
 
 test('teclado Console e notificações: Home/F1/G acionam o Guia e camadas de topo recebem Voltar', async () => {
@@ -444,7 +444,7 @@ test('Modal pós-sessão Console e chips na gaveta de Notificações', async () 
         appendChild() {},
         addEventListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, []); listeners.get(ev).push(fn); },
         querySelector(sel) {
-          if (sel === '[data-session-ok]' || sel === '[data-session-game]' || sel === '[data-session-close]' || sel === '[data-close-notif]' || sel === '[data-cdnd]') {
+          if (sel === '[data-session-ok]' || sel === '[data-session-game]' || sel === '[data-session-close]' || sel === '[data-close-notif]' || sel === '[data-cdnd]' || sel === '[data-cdnd-game]') {
             if (!elsByAttr.has(sel)) {
               const btn = makeEl('button');
               btn.setAttribute('data-fx-id', sel);
@@ -960,4 +960,127 @@ test('tema Console: abre #forkHub sincronamente antes de loadConsole terminar e 
   assert.equal(b.hubEl.classList.contains('open'), false);
   assert.equal(mounted, false);
 });
+
+test('Console header: primeiro RB ao iniciar troca de Início para Biblioteca de primeira (sem precisar apertar duas vezes)', async () => {
+  const actions = [];
+  let nowMs = 1000;
+  const hubEl = { classList: { _s: new Set(['open']), contains(c) { return this._s.has(c); }, add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); } }, innerHTML: '', setAttribute() {}, querySelector() { return null; } };
+  const sandbox = {
+    console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+    performance: { now: () => nowMs },
+    navigator: { getGamepads: () => [] },
+    MutationObserver: class { observe() {} disconnect() {} },
+    document: { body: { contains: () => true, appendChild() {} }, activeElement: null, getElementById: id => (id === 'forkHub' ? hubEl : null), querySelectorAll: () => [], addEventListener: () => {} }
+  };
+  sandbox.window = sandbox;
+  sandbox.window.addEventListener = () => {};
+  sandbox.window.BS_FORK_BRIDGE = { getShelves: () => [], playSfx: () => {}, openGuide: () => {} };
+  sandbox.window.FORK_FOCUS = {};
+  sandbox.window.FORK_CONSOLE = {
+    isMounted: () => true,
+    mount() {},
+    unmount() {},
+    setInputMode() {},
+    handle: act => { actions.push(act); return true; },
+    refreshLibrary: () => {}
+  };
+  vm.runInNewContext(read('renderer/fork/layouts/manager.js'), sandbox);
+  await sandbox.window.FORK_HUB.setTheme('console', false);
+
+  const mkPad = pressedIdx => ({
+    index: 0,
+    id: 'Xbox Wireless Controller',
+    connected: true,
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressedIdx.includes(i) }))
+  });
+
+  // Passa do cooldown inicial de setTheme (300 ms); controle acorda no 1º aperto de RB sem gamepadconnected prévio
+  nowMs = 1500;
+  sandbox.window.FORK_HUB.pad(mkPad([5]), nowMs);
+  assert.deepEqual(actions, ['rb'], 'primeiro RB no pad recém-acordado deve trocar direto de Início para Biblioteca');
+
+  // Solta RB e simula engasgo de 1500 ms no boot antes do próximo aperto de RB
+  nowMs = 1550;
+  sandbox.window.FORK_HUB.pad(mkPad([]), nowMs);
+  nowMs = 3050;
+  sandbox.window.FORK_HUB.pad(mkPad([5]), nowMs);
+  assert.deepEqual(actions, ['rb', 'rb'], 'engasgo de 1,5 s no boot não deve engolir o aperto seguinte de RB');
+});
+
+test('Abertura por plataforma: encadeia passos sem pular toda a cena num único tick e aquece o 1º quadro 3D', () => {
+  const boot3dSrc = read('renderer/fork/theme/console-boot-3d.js');
+  assert.match(boot3dSrc, /draw\(1,\s*1\);\s*renderer\.render\(scene,\s*camera\);\s*setStep\(1\);/, 'console-boot-3d deve renderizar o 1º quadro antes da linha do tempo começar');
+
+  const scheduled = [];
+  let nextId = 1;
+  const fakeStage = {
+    className: '',
+    dataset: {},
+    style: { setProperty() {} },
+    classList: {
+      _s: new Set(),
+      add(...c) { c.forEach(x => this._s.add(x)); },
+      remove(...c) { c.forEach(x => this._s.delete(x)); },
+      toggle(c, f) { if (f === undefined ? !this._s.has(c) : f) this._s.add(c); else this._s.delete(c); },
+      contains(c) { return this._s.has(c); }
+    },
+    setAttribute() {},
+    querySelector(sel) {
+      if (sel === '.fkba-room canvas') return { width: 1600, height: 900, getContext: () => ({ clearRect() {}, fillRect() {}, beginPath() {}, lineTo() {}, closePath() {}, fill() {}, createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) }) };
+      if (sel === '.fkba-canvas') return { cloneNode: () => ({}), replaceWith() {} };
+      return { style: {}, textContent: '', getBoundingClientRect: () => ({ left: 0, right: 200, top: 0, width: 200, height: 300 }) };
+    },
+    getBoundingClientRect: () => ({ left: 0, width: 1280, top: 0, height: 720 })
+  };
+  const fakeRoot = {
+    id: 'fkba-root',
+    isConnected: true,
+    parentNode: null,
+    style: {},
+    offsetWidth: 1280,
+    classList: { add() {}, remove() {} },
+    setAttribute() {},
+    appendChild() {},
+    querySelector: sel => (sel === '.fkba' ? fakeStage : null)
+  };
+  const stepsSeen = [];
+  const sandbox = {
+    console,
+    setTimeout: (fn, ms) => { const id = nextId++; scheduled.push({ id, fn, ms }); return id; },
+    clearTimeout: id => { const i = scheduled.findIndex(x => x.id === id); if (i >= 0) scheduled.splice(i, 1); },
+    document: {
+      readyState: 'complete',
+      body: { classList: { contains: () => false }, matches: () => false, appendChild(n) { n.parentNode = this; } },
+      documentElement: { dataset: {} },
+      getElementById: () => fakeRoot,
+      createElement: () => fakeStage
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.window.addEventListener = () => {};
+  sandbox.window.BS_FORK_BRIDGE = { getConfig: () => ({ ui: { bootAnim: true } }) };
+  sandbox.window.FORK_BOOT_3D = {
+    available: () => true,
+    create: () => ({ setStep: (n, d) => stepsSeen.push([n, d]), resize() {}, dispose() {} })
+  };
+  vm.runInNewContext(read('renderer/fork/theme/console-boot-anim.js'), sandbox);
+
+  const ok = sandbox.window.FORK_BOOT_ANIM.play({ id: 'g1', title: 'Teste' }, { id: 'ps2', name: 'PS2' });
+  assert.equal(ok, true);
+  // Ao iniciar: apenas step 1 executou e apenas o timer de abertura (step 2) está agendado
+  assert.deepEqual(stepsSeen, [[1, 0]]);
+  assert.equal(scheduled.length, 1, 'somente o próximo passo deve ficar pendente por vez (impede empilhar 2->5 após um engasgo)');
+
+  // Avança passo a passo e garante a ordem completa 1 -> 2 -> 3 -> 4 -> 5
+  scheduled.shift().fn();
+  assert.equal(stepsSeen[stepsSeen.length - 1][0], 2);
+  scheduled.shift().fn();
+  assert.equal(stepsSeen[stepsSeen.length - 1][0], 3);
+  scheduled.shift().fn();
+  assert.equal(stepsSeen[stepsSeen.length - 1][0], 4);
+  scheduled.shift().fn();
+  assert.equal(stepsSeen[stepsSeen.length - 1][0], 5);
+});
+
 

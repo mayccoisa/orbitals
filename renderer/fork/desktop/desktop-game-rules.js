@@ -16,7 +16,7 @@
     { id: 'overview', get label() { return t('Visão geral'); }, ready: true },
     { id: 'achievements', get label() { return t('Conquistas'); }, ready: true },
     { id: 'captures', get label() { return t('Capturas'); }, ready: true },
-    { id: 'saves', get label() { return t('Dados salvos'); }, ready: true },
+    { id: 'saves', get label() { return 'Memory Card'; }, ready: true },
     { id: 'mods', get label() { return t('Mods'); }, ready: true },
     { id: 'manual', get label() { return t('Manual & encartes'); }, ready: true }
   ];
@@ -138,11 +138,24 @@
     return out;
   }
 
-  // Acha o jogo no Cofre: pelo id, senão pelo título normalizado.
-  function findVaultEntry(res, game) {
+  const SYS_ALIAS = { ps1: 'psx', switch: 'sw', switch2: 'sw2', gamecube: 'gc', '3ds': 'n3ds', ds: 'nds', xbox360: 'x360', genesis: 'megadrive', md: 'megadrive' };
+  const normSys = s => {
+    const k = String(s || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    return SYS_ALIAS[k] || k;
+  };
+
+  // Acha o jogo no Cofre: pelo id, senão pelo título normalizado, senão pelo cofre compartilhado do emulador da mesma plataforma (ex.: PPSSPP · SAVEDATA para jogos de PSP).
+  function findVaultEntry(res, game, shelf) {
     const all = res ? [...(res.entries || []), ...(res.external || [])] : [];
     const want = normKey(game && game.title);
-    return all.find(x => x && x.id === (game && game.id)) || (want ? all.find(x => x && normKey(x.title) === want) : null) || null;
+    const direct = all.find(x => x && x.id === (game && game.id))
+      || (want ? all.find(x => x && normKey(x.title) === want) : null);
+    if (direct) return direct;
+    const rawSys = (shelf && shelf.id) || (game && (game.systemId || game.platform || (String(game.id || '').includes(':') ? String(game.id).split(':')[0] : ''))) || '';
+    const sys = normSys(rawSys);
+    if (!sys) return null;
+    const emu = all.find(x => x && (x.storeKind === 'emulator' || String(x.id || '').startsWith('emu:')) && normSys(x.systemId) === sys);
+    return emu ? { ...emu, sharedEmulator: true } : null;
   }
 
   // LB/RB dão a volta só nas abas prontas (D10: as desativadas ficam de fora).

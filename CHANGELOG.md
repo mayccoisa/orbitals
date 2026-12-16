@@ -2,6 +2,138 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.13] - 2026-12-16
+
+## Orbitals Game v1.38.0-nightling.13
+
+### Novidades desta versão
+- chore(nightling): enquadra orcamento estatico em modulos satelites e i18n
+- fix(desktop): isola Escape no dropdown de idioma em Configuracoes
+- Merge branch 'pr-14' into feat/biblioteca-desktop-filtros
+- feat(desktop): polimento Configuracoes, Noticias, Perfil, RECOMP nuvem, guias do jogo, Dados salvos e Tema Oculto
+- feat(desktop): barra unica, gaveta Filtrar e ordenar, visualizacoes e FORK_VGRID na Biblioteca
+- feat(orbitals): adota Eclipse e sua trilha como abertura padrão do aplicativo
+
+## [1.38.0-nightling.12] - 2026-12-16
+
+## Orbitals Game v1.38.0-nightling.12
+
+### Novidades desta versão
+- chore(nightling): enquadra orcamento estatico, i18n en e testes apos merge
+- Merge branch 'feat/abertura-por-plataforma' into nightling
+- fix(console): RB no 1o aperto, abertura 3D sem pular passos, UI de simbolos, Xenia/RPCS3, BIOS e novos sons
+- feat(orbitals): adiciona Mega Drive, SNES, N64 e Xbox 360 na abertura 3D
+
+## [1.38.0-nightling.11] - 2026-12-15
+
+## Orbitals Game v1.38.0-nightling.11
+
+### Novidades desta versão
+- chore(nightling): enquadra orcamento estatico, i18n en e testes apos merge das PRs #10 e #12
+- Merge remote-tracking branch 'origin/feat/console-settings-ps5' into nightling
+- Merge remote-tracking branch 'origin/feat/abertura-por-plataforma' into nightling
+- feat(console-settings): redesign estilo PS5 com seletor unificado e bandeiras SVG
+- docs(orbitals): mostra carcaça, encaixe e comandos dos quatro consoles de mesa
+- feat(orbitals): modela e refina a abertura do PS3, PS4, Master System e Xbox clássico
+- docs(orbitals): atualiza capturas dos cinco aparelhos no Electron
+- feat(orbitals): adiciona PS1 e GBA e refina a abertura dos cinco consoles
+- docs(orbitals): registra a revisão de fidelidade visual na skill de abertura 3D
+- feat(orbitals): anima a entrada do UMD no PSP e do cartucho no Switch original
+- docs(orbitals): registra a skill de modelagem e animação de consoles
+- feat(ps2): refina o modelo 3D, o encaixe do DVD e o progresso da abertura
+- Abertura por plataforma: cena do PS2 com o disco entrando (atras de flag)
+
+## [1.38.0-nightling.10] - 2026-12-15
+
+## Orbitals Game v1.38.0-nightling.10
+
+### Novidades desta versão
+- fix(console): corrige navegação cima/baixo no Início, fundo em trilhos, barra na Vitrine e tamanho dos cards de Plataformas
+
+## [1.38.0-nightling.9] - 2026-12-15
+
+### Início novo mais leve, Biblioteca › Apps e notificação translúcida
+- **Destaque do Início novo (`ui.homeFoco`) suavizado e em linha única:** tipografia mais leve (peso `600`/`500`, sem distorção horizontal), título travado em 1 linha com reticências para nunca empurrar a fileira para baixo, apenas a tag de plataforma no topo e barra translúcida única com divisores para **Tempo de jogo · Sessões · Última sessão · Conquistas** (com ícone de troféu), posicionada mais abaixo para valorizar a arte de fundo.
+- **Seletor de abas sempre arredondado:** anel de foco concêntrico mais fino (`1,5 px`) acompanhando o formato pílula da barra superior sem cantos quadrados.
+- **Música e Social dentro de Biblioteca › Apps:** YouTube Music, Spotify, Discord e Avançado movidos para a nova aba **Apps** na Biblioteca (Console e Desktop), removendo o ícone de Música do topo.
+- **Notificações translúcidas com avatar do usuário:** liberados os domínios de avatar da Steam no CSP do toast (com fallback automático de iniciais em erro de rede) e atualizado o fundo para vidro fosco translúcido.
+
+## [1.38.0-nightling.8] - 2026-12-15
+
+## Orbitals Game v1.38.0-nightling.8
+
+### Novidades desta versão
+- merge: boot em estágios (3D depois da 1ª pintura, entrada com cache de compilação, gerenciadores sob demanda)
+- perf(boot): 12 gerenciadores do fork nascem no primeiro uso
+- perf(boot): entrada do main liga o cache de compilação do Node
+- perf(boot): bloco 3D carrega depois da 1ª pintura
+- docs(perf): análise do boot em estágios e ferramentas de diagnóstico do boot
+
+## [1.38.0-nightling.7] - 2026-12-14
+
+### Armoury Crate abre no boot console
+- **Armoury Crate travado sem janela:** ativado logo depois do login, o Armoury Crate subia e travava sem nunca mostrar a janela. Agora o Orbitals espera a janela; se o processo ficar sem janela (ou o Windows devolver 0x80040900 ou 0x8027025A), encerra só o Armoury Crate, sem mexer nos serviços dele, e tenta de novo. São até 3 tentativas em cerca de 2 minutos, cada uma registrada no log.
+- **Primeira tentativa mais tarde:** no boot console, os apps da Microsoft Store abrem 30 s depois da janela do Orbitals (`storeAppBootDelaySec` no `console-boot.json`). O Lossless Scaling e outros apps comuns continuam abrindo na hora.
+- **Sem roubar o jogo:** se você já abriu um jogo enquanto isso, o Armoury Crate abre em segundo plano, sem vir para a frente.
+
+### Abertura mais certa e mais rápida
+- **Aberto pela área de trabalho, o Orbitals abre em Modo Desktop**, em janela. A escolha "Abrir o Orbitals em" agora vale só para essa abertura e vem em Desktop. O boot console do Windows continua entrando no Modo Console.
+- **Armoury Crate, Lossless Scaling e os outros apps de inicialização só abrem no boot console.** Abrindo pela área de trabalho, o Orbitals não abre mais nenhum deles.
+- **O Orbitals portátil mostra uma tela de carregamento** enquanto se prepara, em vez de passar vários segundos sem nada na tela.
+- O registro de problemas passa a dizer qual etapa da abertura ficou lenta, para as próximas correções de velocidade.
+
+### Início novo no Modo Console (beta)
+- **Nova opção em Configurações, Início: "Início novo (beta)".** O jogo em foco ganha destaque com tempo de jogo, sessões, média por sessão, última sessão, save, conquistas e os últimos 14 dias. Só a fileira de jogados recentemente fica na primeira tela; notícias e o resto ficam logo abaixo.
+- Com a opção ligada, o perfil fica à esquerda do topo e as seções no centro. **Start abre o Perfil e Select abre Configurações.** LB e RB trocam só entre Início, Biblioteca, Notícias e Loja; dentro do Perfil, trocam as abas dele.
+
+### Modo Console mais limpo
+- **Os botões do controle aparecem só no rodapé de dicas**, nunca mais no topo nem dentro das abas e botões das telas.
+- O rodapé de dicas ficou menor.
+
+## [1.38.0-nightling.6] - 2026-12-14
+
+### Gravação nativa sem Explorer, GPU automática e modal de atualização mais limpo
+- **Atalhos globais de gravação e clipe de 30s:** novos atalhos configuráveis nas Configurações de Capturas para gravar/parar (`Ctrl+Shift+F11`) e salvar os últimos 30 s (`Ctrl+Shift+F10`), com toast sobre o jogo em tela cheia, atualização ao vivo no Guia e organização automática do `.mp4` por jogo.
+- **Detecção automática de codificador de GPU (`nvenc` → `amf` → `qsv` → `libx264`):** testa os codificadores disponíveis no FFmpeg uma única vez e guarda o escolhido em `video-recorder.json`, com perfil validado para `h264_amf` no ROG Ally X e fallback automático para o próximo codificador em caso de falha.
+- **Captura via Desktop Duplication (`ddagrab`):** captura a tela a ~60 fps reais com `hwdownload,format=bgra` tanto na gravação contínua quanto no buffer de replay, caindo para `gdigrab` automaticamente se necessário.
+- **Modal de atualização mais proporcional (Console e Desktop):** cabeçalho mais enxuto, marca e título na escala do app e botões do rodapé proporcionais.
+
+## [1.38.0-nightling.5] - 2026-12-14
+
+## Orbitals Game v1.38.0-nightling.5
+
+### Novidades desta versão
+- fix(console-boot): remove detached do PowerShell e adiciona --activate-app no guardião
+
+## [1.38.0-nightling.4] - 2026-12-14
+
+## Orbitals Game v1.38.0-nightling.4
+
+### Novidades desta versão
+- fix(console-boot): ativa apps UWP com AO_NOERRORUI, EnumWindows e trava de foco
+
+## [1.38.0-nightling.3] - 2026-12-14
+
+### Atualização direta pelo GitHub público
+- **Atualizador direto sem token:** o Orbitals agora consulta a API pública do GitHub diretamente mesmo sem token configurado, mantendo o site apenas como fallback em caso de falha ou limite de requisições.
+
+## [1.38.0-nightling.2] - 2026-12-14
+
+### Correções da Nightling
+- **Abertura no Modo Desktop pelo atalho do Windows:** removida a trava que forçava o Modo Console em toda abertura; agora o atalho da área de trabalho abre em Modo Desktop por padrão (respeitando *Configurações › Modo ao abrir*), enquanto o boot console (`--console-shell-boot`) continua abrindo direto no Modo Console em tela cheia.
+- **Vitrine da Biblioteca suave e sem corte no topo (Console e Desktop):** substituída a animação de largura dos cards (que fazia toda a fileira pular ao navegar para esquerda/direita) por largura fixa + escala suave na GPU (`transform`) e rolagem horizontal limpa sem cortar o topo.
+- **Armoury Crate SE e apps da Store no ROG Ally:** checagem de "já aberto" agora exige o executável exato com janela visível (incluindo `ApplicationFrameHost`, evitando falso positivo com `UserSessionHelper`/`Service` ou processo suspenso); ativação passa a usar `AO_NOERRORUI | AO_NOSPLASHSCREEN` (`0x6`) e registra `explorer`, `killed`, `code` e `stderr` no log.
+
+## [1.38.0-nightling.1] - 2026-12-13
+
+### Primeira versão Nightling
+- **Biblioteca do Modo Desktop repaginada no padrão do Console:** novas abas *Plataformas*, *Coleções*, *Favoritos*, *Todos os jogos*, *Downloads* e *Repacks*; cards 1:1 de plataformas com arte desfocada, logo oficial colorido, total de horas no ano à esquerda e contador de jogos à direita; alternância entre *Grade* e *Vitrine*; e capas 3:4 limpas com conquistas e ações rápidas no hover (*Jogar* e *Favoritar*).
+- **Abertura em constelação e novidades remodeladas:** nova animação de entrada do logo em constelação que se liga e forma o símbolo do Orbitals, e card de novidades redesenhado na mesma linguagem visual.
+- **Lançamento no Desktop no modelo do Console + "Jogando agora":** abrir um jogo no Desktop agora usa a tela de carregamento limpa do Console, exibe o indicador *Jogando agora* no cartão e bloqueia duplicidade com *Já está em execução*.
+- **Conquista sempre visível + Silenciar em jogo no Console:** avisos de conquista passam a aparecer mesmo com Não perturbe ativo (respeitando o interruptor próprio), e o Console ganha o ajuste *Silenciar em jogo* preservando o foco.
+- **Guia segurando R3 nos dois modos:** o interruptor *Abrir o Guia segurando R3* agora vale tanto no Modo Console quanto no Modo Desktop.
+- **Capa sem imagem com tamanho uniforme:** cartões sem arte na Home e na Biblioteca agora mantêm exatamente o mesmo tamanho das demais capas.
+
 ## [1.37.0] - 2026-12-13
 
 ### Versões Nightling (opcional)

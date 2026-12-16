@@ -30,6 +30,9 @@
       const same = pickSpatial(from, rects, dir, i => groups[i] === fromGroup);
       if (same >= 0) return same;
     }
+    if (dir === 'up' && fromGroup !== 'bar') {
+      return pickSpatial(from, rects, dir, i => groups[i] !== 'bar');
+    }
     return pickSpatial(from, rects, dir, null);
   }
 

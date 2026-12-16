@@ -2106,6 +2106,7 @@ function runSlide(s,g,done,hideAfter){
   insertSeatAt=performance.now()+(reduced()||ANDROID?250:500); // the emulator starts right away under the slide; Orbitals Game keeps the slide up a fixed ~4 s so the line fills
 }
 function runInsert(s,g,done,hideAfter){
+  if(window.FORK_BOOT_ANIM&&cfgInfo&&cfgInfo.config&&cfgInfo.config.ui&&cfgInfo.config.ui.bootAnim===true&&FORK_BOOT_ANIM.play(g,s,done,hideAfter,rumble))return; // [FORK] abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md); flag off = runSlide de sempre
   if(!INSERT_3D){runSlide(s,g,done,hideAfter);return}
   $("insert").classList.remove("slide");
   const el=$("insert"),style=STYLE[s.id]||STYLE.media,m=MEDIA[s.id]||MEDIA.wii;
@@ -2222,12 +2223,12 @@ function note(parts,err){const n=$("lNote");n.textContent="";(Array.isArray(part
 // the game's window is up: the loading screen fades to black just before Orbitals Game steps aside
 api.onRunReady&&api.onRunReady(()=>{if(mode==="launch"){$("launch").classList.add("ready");hideInsert()}});
 function insProgress(sec){const el0=$("insert");if(el0.classList.contains("slide")||!el0.classList.contains("on"))return; /* the slide's line runs on its own fixed time */const el=$("insert");let b=el.querySelector(".ins-bar");if(!b){b=document.createElement("div");b.className="l-bar ins-bar";b.innerHTML="<i></i>";el.querySelector(".ins-text").appendChild(b)}const i=b.querySelector("i");i.style.animation="none";void i.offsetWidth;i.style.animation=`load ${Math.max(2,+sec||6)}s cubic-bezier(.3,0,.2,1) forwards`;b.classList.add("on")}
-async function launchNow(g,underInsert){padAtSteam=false; /* (beta.12) only the Steam launch below sets it: an unwatched Steam game's flag must not fire after a later Epic / EA game */if(PV){pvStop();pvBackStop()} /* (beta.7: no preview over a starting game) */try{api.log&&api.log(`launch: ${g&&g.title} (last input: ${typeof inputMode!=="undefined"?inputMode:"?"}, screen: ${mode}${smoothTest.on?", during the smoothness test":""})`)}catch{}
+async function launchNow(g,underInsert){if(window.FORK_HUB&&FORK_HUB.blockRelaunch&&FORK_HUB.blockRelaunch(g))return; /* [FORK] o jogo já está em sessão */padAtSteam=false; /* (beta.12) only the Steam launch below sets it: an unwatched Steam game's flag must not fire after a later Epic / EA game */if(PV){pvStop();pvBackStop()} /* (beta.7: no preview over a starting game) */try{api.log&&api.log(`launch: ${g&&g.title} (last input: ${typeof inputMode!=="undefined"?inputMode:"?"}, screen: ${mode}${smoothTest.on?", during the smoothness test":""})`)}catch{}
   if(smoothTest.on)return; // nothing starts while the smoothness test runs
   // (Switch 2 started from somewhere other than Play, e.g. the museum: which build first)
   if(needsBuild(g,g._sh||shelfFor(g))&&!underInsert){const exe=await pickBuild(g);if(exe==null)return;nextBuild={id:g.id,exe}}
   const emu=nextBuild&&nextBuild.id===g.id?nextBuild.exe:"";nextBuild=null;
-  const s=g._sh||shelfFor(g);launchCtx={g,s};mode="launch";runningKind=g.kind;ambient(false);rumble(.6,.3,140);clearTimeout(soundOffT);soundOffT=setTimeout(soundOff,underInsert?Math.max(2500,slideEndAt-performance.now()):2500); // the boot sound plays out with the slide, then fades as the line completes
+  const s=g._sh||shelfFor(g);launchCtx={g,s};if(window.FORK_HUB&&FORK_HUB.onLaunchStart)FORK_HUB.onLaunchStart(g,s); /* [FORK] tela de início do fork nos dois modos */mode="launch";runningKind=g.kind;ambient(false);rumble(.6,.3,140);clearTimeout(soundOffT);soundOffT=setTimeout(soundOff,underInsert?Math.max(2500,slideEndAt-performance.now()):2500); // the boot sound plays out with the slide, then fades as the line completes
   try{
     // (beta.4) PC games that aren't Steam's: Epic's are handed to its launcher (like Steam's: Back returns to the shelf);
     // Quiver's and the ones added by hand are started by Orbitals Game (like an app: the Home menu, and Back waits for them)
@@ -2263,7 +2264,7 @@ api.onWatchGaveUp&&api.onWatchGaveUp(()=>{if(mode!=="launch"||runningKind!=="wat
   note(["Running through "+watchVia+". Press ",{b:btnWord("back")}," or ",{b:"Esc"}," to return to the shelf."])});
 // a step before the game starts (a 3DS .cia being installed into Azahar) shows on the boot slide and the launch screen
 if(api.onLaunchStatus)api.onLaunchStatus(t=>{if(mode!=="launch")return;const b=$("bsEmu"),l=$("lEmu");if(b)b.textContent=t;if(l)l.textContent=t});
-function endLaunch(){pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;ambient(true);loadHistory();musLaunchBack();if(!musLaunch&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}
+function endLaunch(){if(window.FORK_HUB&&FORK_HUB.onLaunchEnd)FORK_HUB.onLaunchEnd(); /* [FORK] limpa o Jogando agora */pollResume();clearTimeout(launchTimer);clearTimeout(insertT);hideInsert();app.classList.remove("launching");mode="browse";runningKind=null;ambient(true);loadHistory();musLaunchBack();if(!musLaunch&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}
 // a game (or Stremio) started from the museum comes back to the museum when it closes, on the shelf you were on
 let musLaunch=null;
 function musLaunchFrom(){const c=window.Museum&&Museum.current&&Museum.current();musLaunch={row:c&&c.row&&c.row.id||(cur()&&cur().id)||null,at:performance.now()}}
@@ -2289,7 +2290,7 @@ function shelfImagesReady(ms){
 const frames=n=>new Promise(r=>{const f=()=>--n<=0?r():requestAnimationFrame(f);requestAnimationFrame(f)});
 api.onRunQuitting&&api.onRunQuitting(()=>{document.body.classList.remove("aside");pollResume();prepReturn()});
 // while a game runs the (transparent) window stays up behind it: draw nothing but the black loading layer
-api.onRunAside&&api.onRunAside(on=>{document.body.classList.toggle("aside",on);if(!on)pollResume()});
+api.onRunAside&&api.onRunAside(on=>{const wasAside=document.body.classList.contains("aside");document.body.classList.toggle("aside",on);if(!on)pollResume();if(!on&&wasAside&&mode==="launch"&&window.FORK_HUB&&FORK_HUB.onWindowBackWhilePlaying)FORK_HUB.onWindowBackWhilePlaying() /* [FORK] voltou com o jogo aberto: o menu com o cartão Jogando agora */});
 // (1.76) never left on a black screen after a game: the cover over the return waited for animation frames, which
 // Chromium doesn't give a window it still thinks is hidden behind the game. The wait is now capped, a watchdog clears a
 // cover still up 3 s after the game ended, and an exit outside "launch" mode still takes the black layers away
@@ -3476,7 +3477,7 @@ function museumData(){
 // a game's pictures for the museum's wall, as museumData gives them (Museum.refreshArt: new art while it's open)
 function musArtOf(g){const a=g&&g.art||{};return {spine:a.spine||null,back:a.back?(/^bsfile:/.test(a.back)?a.back+(a.back.includes("?")?"&":"?")+"t=1024":a.back):null,disc:a.disc||null,boxFull:!!(a.front&&a.back&&a.spine)}}
 let musOpenTok=0;
-function openMuseum(at){uiCrumb("Museum");
+function openMuseum(at){if(!window.Museum&&window.FORK_3D){FORK_3D.load();toast(FORK_3D.textoCarregando());return} /* [FORK] 3D ainda chegando: avisa e não abre sozinho depois (fork/util/lazy-3d.js) */uiCrumb("Museum");
   if(sysBusy()||(mode!=="browse"&&mode!=="details"))return;if(!window.Museum||!Museum.available()){toast("The museum needs WebGL, which isn't available here");return}
   if(!allShelves.some(sh=>(sh.kind==="console"||sh.kind==="steam")&&sh.items.some(isGame))){toast("Nothing on the shelves yet");return}
   closeDetails(true);musLaunch=null;
@@ -3812,7 +3813,7 @@ setInterval(attractCheck,5000);
 // warm the museum's shaders a few seconds after start, while nothing is happening, so its first open doesn't stutter
 // warm the museum's shaders once you've been idle a few seconds (it's one long task; never mid-scroll)
 const warmStart=performance.now();
-(function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return;if(mode!=="browse"||document.body.classList.contains("fkc-console-theme"))return warmLater(); /* [FORK] D3 */if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); /* never while the shelf is still filling in */if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); /* while you're browsing it waits for a pause (up to 30 s), so any small hitch lands when nothing is moving */const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})(); // the first quiet moment after startup (a controller that never rests used to hold this back for good) // sooner than before (was 6 s): a first visit right after startup used to pay for setting up the 3D room
+(function warmLater(){setTimeout(()=>{if(!(window.Museum&&Museum.available()))return window.FORK_3D&&FORK_3D.pendente()?warmLater():undefined; /* [FORK] 3D ainda chegando: fork/util/lazy-3d.js */if(mode!=="browse"||document.body.classList.contains("fkc-console-theme"))return warmLater(); /* [FORK] D3 */if(app.classList.contains("covers-wait")||performance.now()-warmStart<6000)return warmLater(); /* never while the shelf is still filling in */if(performance.now()-lastInputAt<2500&&performance.now()-warmStart<30000)return warmLater(); /* while you're browsing it waits for a pause (up to 30 s), so any small hitch lands when nothing is moving */const go=()=>{if(mode!=="browse")return warmLater();bootMark("warm");let w=null;try{w=Museum.warm()}catch{}Promise.resolve(w).catch(()=>{}).then(()=>{bootMark("warm-done");return preloadModels()})};window.requestIdleCallback?requestIdleCallback(go,{timeout:3000}):go()},2500)})(); // the first quiet moment after startup (a controller that never rests used to hold this back for good) // sooner than before (was 6 s): a first visit right after startup used to pay for setting up the 3D room
 // Heavy 3D models (a 50 MB console, say) are made into a light copy once, in a background worker, so the museum never
 // has to chew through millions of triangles. Your file stays as it is; Orbitals Game keeps the copy in themes\<system>\.optimized.
 const idleNow=()=>mode==="browse"&&performance.now()-lastInputAt>1200&&!document.hidden;
@@ -4738,7 +4739,7 @@ let openInto=null,musBootSplash=null;
 function startIntoMuseum(){return openInto==="museum"&&!!(cfgInfo&&cfgInfo.config.setupDone)&&!!(window.Museum&&Museum.available())}
 function prewarmSettings(){setTimeout(()=>{const go=()=>{if((mode==="browse")&&cfgInfo&&cfgInfo.config.setupDone&&window.Settings&&Settings.prewarm&&!document.hidden){Settings.prewarm(cfgInfo);setTimeout(()=>window.requestIdleCallback?requestIdleCallback(()=>qmPrewarm(),{timeout:4000}):qmPrewarm(),1200) /* (beta.10) the quick menu too, a moment later */;if(window.Sound&&Sound.warm)setTimeout(()=>window.requestIdleCallback?requestIdleCallback(()=>Sound.warm(),{timeout:5000}):Sound.warm(),400) /* building the sound buffers waits for a quiet moment (not mid-scroll) */}else if(!prewarmSettings.n||prewarmSettings.n<5){prewarmSettings.n=(prewarmSettings.n||0)+1;prewarmSettings()}};
   if(window.requestIdleCallback)requestIdleCallback(go,{timeout:3000});else go()},2500)} // a few seconds after start-up, when nothing else is going on
-function afterReveal(){prewarmSettings();if(window.FORK_HUB&&!afterReveal.forkInit){afterReveal.forkInit=1;const ui=cfgInfo&&cfgInfo.config&&cfgInfo.config.ui||{};const startTheme=ui.startMode==="desktop"?"padrao":(ui.startMode==="console"?"console":(ui.forkTheme||"padrao"));const startLay=startTheme==="padrao"&&ui.startMode==="desktop"&&(!ui.layoutMode||ui.layoutMode==="shelf3d")?"recomp-hub":(ui.layoutMode||"shelf3d");FORK_HUB.init(startLay,startTheme)}if(!startIntoMuseum())return;openInto="done";if(mode==="browse"&&!sysBusy())openMuseum()}
+function afterReveal(){prewarmSettings();if(window.FORK_HUB&&!afterReveal.forkInit){afterReveal.forkInit=1;const ui=cfgInfo&&cfgInfo.config&&cfgInfo.config.ui||{};const startTheme=(cfgInfo&&cfgInfo.bootShell)||ui.startModeFromDesktop==="console"?"console":"padrao";/* [FORK] boot console abre no Console; pela área de trabalho vale ui.startModeFromDesktop, padrão Desktop (14/12/2026) */const startLay=startTheme==="padrao"&&(!ui.layoutMode||ui.layoutMode==="shelf3d")?"recomp-hub":(ui.layoutMode||"shelf3d");FORK_HUB.init(startLay,startTheme)}if(!startIntoMuseum())return;openInto="done";if(mode==="browse"&&!sysBusy())openMuseum()}
 function revealShelf(){
   const st=introStyle(),sp=document.getElementById("splash"),S=window.__splash;
   try{localStorage.setItem("bootIntro",st)}catch{}
@@ -4755,6 +4756,7 @@ function revealShelf(){
     if(sp&&startIntoMuseum()&&mode==="browse"&&!sysBusy()){openInto="done";const m=$("museum");m.classList.add("instant");musBootSplash=()=>{musBootSplash=null;m.classList.remove("instant");splashOut()};openMuseum();
       if(mode!=="museum"){m.classList.remove("instant");musBootSplash=null;splashOut()}else setTimeout(()=>{if(musBootSplash)musBootSplash()},4500);afterReveal();return} /* [FORK] afterReveal (prewarm + FORK_HUB.init): abrindo no museu o init do fork também roda; o museu já foi aberto, openInto="done" */ // safety: never leave the logo up
     afterReveal();splashOut()}; // [FORK] monta/abre o véu do Console antes do splash sair para não expor a prateleira 3D
+  if(openInto==="museum"&&window.FORK_3D&&FORK_3D.pendente()&&!revealShelf.w3d){revealShelf.w3d=1;Promise.race([FORK_3D.load(),new Promise(r=>setTimeout(r,3000))]).then(()=>revealShelf());return} /* [FORK] Abrir em Museu espera o 3D, teto 3 s (fork/util/lazy-3d.js) */
   if(st==="off"||!sp){reveal();return}
   // The shelf is built, its covers decoded and drawn (hidden): only now does the light sweep across the logo, with the
   // busy part of the launch over, then the shelf comes in. A short pause first lets the last of the loading settle.
@@ -5506,11 +5508,12 @@ async function start(){bootMark("fonts");
 }
 // [FORK] Minimal read/action bridge exposed to isolated fork layouts (renderer/fork/*)
 window.BS_FORK_BRIDGE={
+  toast:m=>toast(m), // [FORK] aviso curto do upstream para o fork
   getShelves:()=>allShelves||shelves||[],
   getConfig:()=>cfgInfo&&cfgInfo.config||null,
   saveLayoutMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.layoutMode=m;api.saveConfig(cfgInfo.config).catch(()=>{})}},
   saveForkTheme:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.forkTheme=m;api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:theme] tema não salvo:",err&&err.message))}}, // [FORK]
-  saveStartMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.startMode=m==="desktop"?"desktop":"console";cfgInfo.config.ui.startFullscreen=m!=="desktop";api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:startMode] modo inicial não salvo:",err&&err.message))}}, // [FORK]
+  saveStartMode:m=>{if(cfgInfo&&cfgInfo.config&&cfgInfo.config.ui){cfgInfo.config.ui.startModeFromDesktop=m==="console"?"console":"desktop";cfgInfo.config.ui.startFullscreen=m!=="desktop";api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:startMode] modo inicial não salvo:",err&&err.message))}}, // [FORK]
   playSfx:n=>{try{play_(n);if(soundOn&&mode==="browse"&&window.Sound&&!Sound.music()&&mmPick()!=="off"&&mmVol()>0)ambient(true)}catch{}}, // [FORK] garante áudio de fundo acordado após primeiro gesto no Console
   applySound:patch=>{if(!cfgInfo||!cfgInfo.config||!cfgInfo.config.ui||!patch)return;const ui=cfgInfo.config.ui;Object.assign(ui,patch);if("sound"in patch)soundOn=ui.sound!==false;if("music"in patch)mmTrack=null;if("musicLevel"in patch)mmLevel=null;if(window.Sound){const s={};if("sound"in patch)s.enabled=soundOn;if("soundTheme"in patch)s.theme=ui.soundTheme||"xbox";if("volume"in patch)s.volume=ui.volume==null?.7:ui.volume;if("bootSound"in patch)s.boot=ui.bootSound||"chime";if(Object.keys(s).length)Sound.set(s)}if("audioOut"in patch)applyAudioOut(ui.audioOut||"");if("sound"in patch||"music"in patch||"musicLevel"in patch||"soundTheme"in patch)ambient(mode==="browse"||mmWant);musTvVol();api.saveConfig(cfgInfo.config).catch(err=>console.warn("[fork:sound] config não salva:",err&&err.message))}, // [FORK]
   openMuseum:at=>{try{if(mode==="details")closeDetails(true);if(mode!=="browse")mode="browse";openMuseum(at)}catch(err){console.warn("[FORK] openMuseum failed:",err)}if(mode!=="museum"&&window.FORK_HUB)FORK_HUB.onReturnFromGameOrPanel()}, // [FORK]

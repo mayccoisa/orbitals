@@ -33,7 +33,7 @@
     const live = rules().fmtBytes(e.liveBytes) || '';
     return `
       <section class="fkd-card fkd-sv-head" aria-label="${t('Pasta do save')}">
-        <div class="fkd-sv-path"><span class="fkd-k">${t('Pasta do save')}</span><code>${esc(e.savePath || t('Detectada automaticamente'))}</code>${live ? `<small>${esc(t('{nome} agora', { nome: live }))}</small>` : ''}</div>
+        <div class="fkd-sv-path"><span class="fkd-k">${t('Pasta do save')}${e.sharedEmulator && e.title ? ` · ${esc(e.title)}` : ''}</span><code>${esc(e.savePath || t('Detectada automaticamente'))}</code>${live ? `<small>${esc(t('{nome} agora', { nome: live }))}</small>` : ''}</div>
         <div class="fkd-actions">
           ${ro ? `<span class="fkd-tag off">${t('Somente leitura')}</span>` : btn(h, 'data-sv="backup"', t('Fazer cópia agora'), 'fkd-btn primary')}
           ${e.savePath ? btn(h, 'data-sv="open"', t('Abrir pasta')) : ''}
@@ -78,7 +78,7 @@
     }
   }
 
-  const applyVault = h => res => { if (res && res.list) h.setVaultEntry(rules().findVaultEntry(res.list, h.st.game)); };
+  const applyVault = h => res => { if (res && res.list) h.setVaultEntry(rules().findVaultEntry(res.list, h.st.game, h.st.shelf)); };
 
   function wireSaves(panel, h) {
     const { st } = h;

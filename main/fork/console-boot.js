@@ -61,7 +61,8 @@ const DEFAULT_CONFIG = {
   autoHideCursor: true,
   autoHideCursorMs: 1500,
   customStartupApps: [], // [{ id, name, path, args, startMinimized, enabled, aumid?, procName?, autoKey? }]
-  autoDetectedStartup: [] // apps já oferecidos pela detecção automática ('armourycrate', 'lossless')
+  autoDetectedStartup: [], // apps já oferecidos pela detecção automática ('armourycrate', 'lossless')
+  storeAppBootDelaySec: 30 // [FORK] boot console: apps da Store (Armoury Crate) só 30 s depois da janela; ativados logo após o login, travam sem janela (14/12/2026)
 };
 
 // Self-contained C# 5 Win32 GUI Guardian (/target:winexe -> ZERO console flash at login!)
@@ -88,6 +89,66 @@ internal static class MeuHubShellHost {
 
   [DllImport("user32.dll", CharSet = CharSet.Unicode)]
   private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+
+  private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool IsWindowVisible(IntPtr hWnd);
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+  [DllImport("user32.dll")]
+  private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+  [DllImport("user32.dll")]
+  private static extern bool BringWindowToTop(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  private static extern IntPtr GetForegroundWindow();
+
+  [DllImport("user32.dll")]
+  private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+  [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  private interface IAppActMgr {
+    int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, int opts, out uint pid);
+    int ActivateForFile(IntPtr a, IntPtr b, IntPtr c, out uint pid);
+    int ActivateForProtocol(IntPtr a, IntPtr b, out uint pid);
+  }
+
+  [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]
+  private class AppActMgr { }
+
+  private static int ActivateStoreApp(string aumid) {
+    if (string.IsNullOrEmpty(aumid)) {
+      try { Console.WriteLine("ERR 0x80070057 empty AUMID"); } catch { }
+      return 1;
+    }
+    try {
+      uint pid = 0;
+      IAppActMgr m = (IAppActMgr)new AppActMgr();
+      int hr = m.ActivateApplication(aumid, null, 2, out pid);
+      if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+      try { Console.WriteLine("PID " + pid); } catch { }
+      return 0;
+    } catch (Exception e) {
+      Exception ex = e;
+      while (ex.InnerException != null) ex = ex.InnerException;
+      int hr = Marshal.GetHRForException(ex);
+      try { Console.WriteLine("ERR 0x" + hr.ToString("X8") + " " + (ex.Message ?? "")); } catch { }
+      return 1;
+    }
+  }
 
   private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
   private const string PENDING_RESTART_FLAG = "pending-restart.flag";
@@ -207,6 +268,54 @@ internal static class MeuHubShellHost {
     try { return FindWindow("Shell_TrayWnd", null) != IntPtr.Zero; } catch { return false; }
   }
 
+  private static long FindVisibleStoreWindow(string titleNeedle) {
+    if (string.IsNullOrEmpty(titleNeedle)) return 0;
+    string needle = titleNeedle.Trim();
+    if (needle.Length == 0) return 0;
+    long found = 0;
+    EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
+      try {
+        if (!IsWindowVisible(hWnd)) return true;
+        StringBuilder cls = new StringBuilder(128);
+        if (GetClassName(hWnd, cls, cls.Capacity) <= 0) return true;
+        string c = cls.ToString();
+        if (!string.Equals(c, "Windows.UI.Core.CoreWindow", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(c, "ApplicationFrameWindow", StringComparison.OrdinalIgnoreCase)) {
+          return true;
+        }
+        StringBuilder ttl = new StringBuilder(512);
+        if (GetWindowText(hWnd, ttl, ttl.Capacity) <= 0) return true;
+        if (ttl.ToString().IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0) {
+          found = hWnd.ToInt64();
+          return false;
+        }
+      } catch { }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+
+  private static bool BringWindowFront(long rawHwnd) {
+    if (rawHwnd <= 0) return false;
+    try {
+      IntPtr h = new IntPtr(rawHwnd);
+      ShowWindow(h, 9); // SW_RESTORE
+      ShowWindow(h, 5); // SW_SHOW
+      BringWindowToTop(h);
+      SetForegroundWindow(h);
+      if (GetForegroundWindow() != h) {
+        keybd_event(0x87, 0, 0, UIntPtr.Zero); // F24 down
+        keybd_event(0x87, 0, 2, UIntPtr.Zero); // F24 up
+        ShowWindow(h, 5);
+        BringWindowToTop(h);
+        SetForegroundWindow(h);
+      }
+      return GetForegroundWindow() == h;
+    } catch {
+      return false;
+    }
+  }
+
   private static void StartExplorerShell() {
     try {
       if (IsExplorerShellRunning()) return;
@@ -266,6 +375,22 @@ internal static class MeuHubShellHost {
     // 0 = the Explorer desktop is up, 1 = it isn't (Orbitals asks this without spawning PowerShell)
     if (cmd == "--check-shell") {
       return IsExplorerShellRunning() ? 0 : 1;
+    }
+    if (cmd == "--find-window") {
+      string needle = (args.Length > 1 && args[1] != null) ? args[1] : "";
+      try { Console.WriteLine(FindVisibleStoreWindow(needle)); } catch { }
+      return 0;
+    }
+    if (cmd == "--bring-to-front") {
+      long h = 0;
+      if (args.Length > 1) long.TryParse(args[1], out h);
+      bool ok = BringWindowFront(h);
+      try { Console.WriteLine(ok ? "1" : "0"); } catch { }
+      return ok ? 0 : 1;
+    }
+    if (cmd == "--activate-app") {
+      string aumid = (args.Length > 1 && args[1] != null) ? args[1] : "";
+      return ActivateStoreApp(aumid);
     }
 
     string baseDir = AppDomain.CurrentDomain.BaseDirectory;
@@ -526,7 +651,7 @@ const STORE_ACTIVATE_PS = [
   'public interface IAppActMgr { int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, int opts, out uint pid);',
   ' int ActivateForFile(IntPtr a, IntPtr b, IntPtr c, out uint pid); int ActivateForProtocol(IntPtr a, IntPtr b, out uint pid); }',
   '[ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] public class AppActMgr {}',
-  'public static class OrbStoreAct { public static uint Go(string id) { uint pid; var m = (IAppActMgr)new AppActMgr(); int hr = m.ActivateApplication(id, null, 0, out pid); if (hr != 0) Marshal.ThrowExceptionForHR(hr); return pid; } }',
+  'public static class OrbStoreAct { public static uint Go(string id) { uint pid; var m = (IAppActMgr)new AppActMgr(); int hr = m.ActivateApplication(id, null, 2, out pid); if (hr != 0) Marshal.ThrowExceptionForHR(hr); return pid; } }',
   "'@",
   'try { Add-Type -TypeDefinition $src -Language CSharp; $p=[OrbStoreAct]::Go($env:ORB_AUMID); Write-Output "PID $p" }',
   "catch { $e=$_.Exception; while ($e.InnerException) { $e=$e.InnerException }; Write-Output ('ERR 0x{0:X8} {1}' -f $e.HResult, $e.Message) }"
@@ -537,6 +662,8 @@ function execAsync(file, args, opts = {}) {
     execFile(file, args, { windowsHide: true, timeout: opts.timeout || 8000, env: opts.env || process.env }, (err, stdout, stderr) => {
       resolve({
         ok: !err,
+        killed: !!(err && err.killed),
+        signal: (err && err.signal) || '',
         code: err && typeof err.code === 'number' ? err.code : (err ? 1 : 0),
         stdout: String(stdout || '').trim(),
         stderr: String(stderr || '').trim(),
@@ -666,6 +793,7 @@ function createConsoleBootManager(options = {}) {
     isPackaged = false,
     platform = process.platform,
     argv = process.argv,
+    startupAppsDelayMs = 3000, // [FORK] testes usam 0
     getRepackConfig = () => null,
     onStateChanged = () => {},
     log = () => {}
@@ -680,6 +808,40 @@ function createConsoleBootManager(options = {}) {
   const powerAdapter = options.powerAdapter || createDefaultPowerAdapter();
   const compiler = options.compilerAdapter || (() => compileShellHostExe(binDir));
   const compilerAsync = options.compilerAdapter ? (async () => options.compilerAdapter()) : (() => compileShellHostExeAsync(binDir));
+  const execFileFn = options.execFileFn || execFile;
+  const spawnFn = options.spawnFn || spawn;
+  const runExec = (file, args, opts = {}) => new Promise(resolve => {
+    execFileFn(file, args, { windowsHide: true, timeout: opts.timeout || 8000, env: opts.env || process.env }, (err, stdout, stderr) => {
+      resolve({
+        ok: !err,
+        killed: !!(err && err.killed),
+        signal: (err && err.signal) || '',
+        code: err && typeof err.code === 'number' ? err.code : (err ? 1 : 0),
+        stdout: String(stdout || '').trim(),
+        stderr: String(stderr || '').trim(),
+        error: err ? err.message : ''
+      });
+    });
+  });
+  let shellHostEnsureFlight = null;
+  async function ensureShellHostReady() {
+    if (platform !== 'win32') return '';
+    const p = shellHostPaths(binDir);
+    if (!options.compilerAdapter && shellHostIsCurrent(p)) return p.exePath;
+    if (options.compilerAdapter) {
+      try {
+        const exe = await compilerAsync();
+        return exe && fs.existsSync(exe) ? exe : '';
+      } catch { return ''; }
+    }
+    if (!shellHostEnsureFlight) {
+      shellHostEnsureFlight = compilerAsync()
+        .catch(e => { logc('shell host compile for window helper failed:', e.message); return ''; })
+        .finally(() => { shellHostEnsureFlight = null; });
+    }
+    const exe = await shellHostEnsureFlight;
+    return exe && fs.existsSync(exe) ? exe : (fs.existsSync(p.exePath) ? p.exePath : '');
+  }
   const pendingRestartPath = path.join(dataDir, 'pending-restart.flag');
   let updaterRestart = false; // the updater is closing Orbitals to start the new version: no Explorer, the guardian relaunches
   let desktopEnsured = false; // ensureDesktopBeforeQuit already saw (or brought up) the desktop
@@ -707,6 +869,7 @@ function createConsoleBootManager(options = {}) {
           ...DEFAULT_CONFIG,
           ...raw,
           autoHideCursorMs: Math.max(400, Math.min(10000, Number(raw.autoHideCursorMs) || 1500)),
+          storeAppBootDelaySec: Math.max(0, Math.min(300, raw.storeAppBootDelaySec != null && raw.storeAppBootDelaySec !== '' && Number.isFinite(Number(raw.storeAppBootDelaySec)) ? Number(raw.storeAppBootDelaySec) : 30)),
           customStartupApps: Array.isArray(raw.customStartupApps) ? raw.customStartupApps.map(normalizeApp).filter(Boolean) : []
         };
       }
@@ -896,9 +1059,10 @@ function createConsoleBootManager(options = {}) {
   }
 
   async function getRunningProcessNames() {
+    if (options.processLister) return new Set(await options.processLister());
     if (platform !== 'win32') return new Set();
     const tList = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'tasklist.exe');
-    const r = await execAsync(tList, ['/FO', 'CSV', '/NH']);
+    const r = await runExec(tList, ['/FO', 'CSV', '/NH']);
     const set = new Set();
     for (const line of r.stdout.split(/\r?\n/)) {
       const m = /^"([^"]+)"/.exec(line.trim());
@@ -907,38 +1071,317 @@ function createConsoleBootManager(options = {}) {
     return set;
   }
 
-  async function activateStoreOnce(item) {
-    if (options.storeActivator) return options.storeActivator(item.aumid);
-    const ps = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    const r = await execAsync(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', STORE_ACTIVATE_PS],
-      { timeout: 20000, env: { ...process.env, ORB_AUMID: item.aumid } });
-    const out = (r.stdout.split(/\r?\n/).find(l => /^(PID|ERR) /.test(l)) || '').trim();
-    if (/^PID \d+/.test(out)) return { ok: true, pid: Number(out.slice(4)) };
-    return { ok: false, error: out || r.error || r.stderr || 'sem resposta do PowerShell' };
+  // Compara exatamente o nome do executável (sem sufixo .exe, sem casar prefixos como *.UserSessionHelper ou *.Service).
+  function hasExactProc(runningSet, procName) {
+    if (!runningSet || !procName) return false;
+    const target = String(procName).trim().replace(/\.exe$/i, '').toLowerCase();
+    return !!target && runningSet.has(target);
   }
 
-  // Abre o app da Store e confere depois de alguns segundos que o processo dele existe; se não, tenta mais uma vez
-  // (no boot console a sessão de apps da Store pode ainda não estar pronta nos primeiros segundos).
-  async function activateStoreApp(item, { checkDelayMs = 10000, retryDelayMs = 8000 } = {}) {
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const res = await activateStoreOnce(item).catch(e => ({ ok: false, error: e.message }));
-      if (!res.ok) {
-        logc('store app activation failed (attempt', attempt + '):', item.name, res.error);
+  // EnumWindows nativo via MeuHubShellHost.exe --find-window (fallback PowerShell se csc.exe não existir):
+  // encontra janelas visíveis de apps UWP tanto sem Explorer (Windows.UI.Core.CoreWindow) quanto com Explorer
+  // (ApplicationFrameWindow), evitando a limitação de Get-Process ApplicationFrameHost.MainWindowTitle.
+  async function findVisibleStoreWindow(titleNeedle) {
+    const needle = String(titleNeedle || '').trim();
+    if (!needle) return 0;
+    if (options.storeWindowFinder) {
+      const found = await options.storeWindowFinder(needle);
+      return Number(found) > 0 ? Number(found) : 0;
+    }
+    if (options.storeWindowChecker) {
+      const hit = await options.storeWindowChecker({ name: needle });
+      return hit ? (typeof hit === 'number' ? hit : 1) : 0;
+    }
+    if (platform !== 'win32') return 0;
+    const hostExe = await ensureShellHostReady();
+    if (hostExe) {
+      const r = await runExec(hostExe, ['--find-window', needle], { timeout: 3000 });
+      const m = /^\d+$/.exec(r.stdout);
+      if (m) return Number(m[0]);
+    }
+    const ps = findPsExe();
+    const script = [
+      "$ErrorActionPreference='SilentlyContinue'",
+      "$src=@'",
+      'using System; using System.Runtime.InteropServices; using System.Text;',
+      'public static class OrbWinFind {',
+      '  delegate bool EnumProc(IntPtr h, IntPtr l);',
+      '  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);',
+      '  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);',
+      '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);',
+      '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);',
+      '  public static long Find(string needle) {',
+      '    long res = 0;',
+      '    EnumWindows((h, l) => {',
+      '      if (!IsWindowVisible(h)) return true;',
+      '      var c = new StringBuilder(128); if (GetClassName(h, c, c.Capacity) <= 0) return true;',
+      '      string cs = c.ToString();',
+      '      if (!string.Equals(cs, "Windows.UI.Core.CoreWindow", StringComparison.OrdinalIgnoreCase) && !string.Equals(cs, "ApplicationFrameWindow", StringComparison.OrdinalIgnoreCase)) return true;',
+      '      var t = new StringBuilder(512); if (GetWindowText(h, t, t.Capacity) <= 0) return true;',
+      '      if (t.ToString().IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0) { res = h.ToInt64(); return false; }',
+      '      return true;',
+      '    }, IntPtr.Zero);',
+      '    return res;',
+      '  }',
+      '}',
+      "'@",
+      'Add-Type -TypeDefinition $src -Language CSharp',
+      'Write-Output ([OrbWinFind]::Find($env:ORB_WIN_TITLE))'
+    ].join('\n');
+    const r = await runExec(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+      timeout: 5000,
+      env: { ...process.env, ORB_WIN_TITLE: needle }
+    });
+    const m = /^\d+$/.exec(r.stdout);
+    return m ? Number(m[0]) : 0;
+  }
+
+  async function bringToFront(hwnd) {
+    const h = Number(hwnd) || 0;
+    if (h <= 0) return false;
+    if (typeof options.releaseWindowFocus === 'function') {
+      try { options.releaseWindowFocus(); } catch (e) { logc('releaseWindowFocus error:', e.message); }
+    }
+    if (options.windowFronter) return !!(await options.windowFronter(h));
+    if (platform !== 'win32') return false;
+    const hostExe = await ensureShellHostReady();
+    if (hostExe) {
+      const r = await runExec(hostExe, ['--bring-to-front', String(h)], { timeout: 3000 });
+      return r.stdout === '1' || r.ok;
+    }
+    const ps = findPsExe();
+    const script = [
+      "$ErrorActionPreference='SilentlyContinue'",
+      "$src=@'",
+      'using System; using System.Runtime.InteropServices;',
+      'public static class OrbWinFront {',
+      '  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);',
+      '  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);',
+      '  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);',
+      '  public static bool Go(long v) { IntPtr h = new IntPtr(v); ShowWindow(h, 9); ShowWindow(h, 5); BringWindowToTop(h); return SetForegroundWindow(h); }',
+      '}',
+      "'@",
+      'Add-Type -TypeDefinition $src -Language CSharp',
+      'Write-Output $(if ([OrbWinFront]::Go([long]$env:ORB_HWND)) { "1" } else { "0" })'
+    ].join('\n');
+    const r = await runExec(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+      timeout: 5000,
+      env: { ...process.env, ORB_HWND: String(h) }
+    });
+    return r.stdout === '1';
+  }
+
+  function suppressFocus(ms) {
+    if (typeof options.suppressFocusReclaim === 'function') {
+      try { options.suppressFocusReclaim(ms); } catch (e) { logc('suppressFocusReclaim error:', e.message); }
+    }
+  }
+
+  // Dispara IApplicationActivationManager.ActivateApplication (opção 0x2 = AO_NOERRORUI) sem bloquear nem matar
+  // por timeout: sem Explorer, o processo sobe em 2-4 s mas a chamada só retorna quando a janela fica pronta (~27 s).
+  // NUNCA usar detached: true aqui: no Windows (DETACHED_PROCESS), powershell.exe sai em ~350 ms com código 0 sem rodar.
+  // Prefere MeuHubShellHost.exe --activate-app (nativo, sem overhead de PowerShell) e cai para PowerShell se não existir.
+  // outcome: { err } quando a ativação devolve ERR 0x..., { pid } quando devolve PID, {} quando sai sem resposta.
+  function fireStoreActivation(aumid, label = '') {
+    const tag = label || aumid;
+    let settle = () => {};
+    const outcome = new Promise(r => { settle = v => { settle = () => {}; r(v); }; });
+    if (options.storeActivator) {
+      Promise.resolve()
+        .then(() => options.storeActivator(aumid))
+        .then(res => {
+          if (res && res.ok === false) logc('store app activation failed:', tag, res.error || '');
+          else if (res && res.pid) logc('store app activation returned:', tag, 'pid', res.pid);
+          const m = /0x[0-9a-f]{8}/i.exec(String((res && res.error) || ''));
+          settle(res && res.ok === false ? { err: m ? m[0] : 'error' } : { pid: res && res.pid });
+        })
+        .catch(e => { logc('store app activation failed:', tag, e.message); settle({ err: 'error' }); });
+      return { fired: true, outcome };
+    }
+    const hostPaths = shellHostPaths(binDir);
+    const useGuardian = !options.forcePsActivator && platform === 'win32' && shellHostIsCurrent(hostPaths);
+    const cmdFile = useGuardian ? hostPaths.exePath : findPsExe();
+    const cmdArgs = useGuardian
+      ? ['--activate-app', aumid]
+      : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', STORE_ACTIVATE_PS];
+    const child = spawnFn(
+      cmdFile,
+      cmdArgs,
+      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, ORB_AUMID: aumid } }
+    );
+    let outBuf = '';
+    let errBuf = '';
+    let loggedErr = false;
+    let gotOutput = false;
+    const logDiag = (reason, extra = {}) => {
+      if (loggedErr) return;
+      loggedErr = true;
+      isExplorerShellRunning().catch(() => false).then(exp => {
+        const diag = [
+          reason || '',
+          `code=${extra.code != null ? extra.code : ''}`,
+          `explorer=${exp ? 'yes' : 'no'}`,
+          extra.killed ? 'killed=yes' : '',
+          extra.signal ? `signal=${extra.signal}` : '',
+          errBuf.trim() ? `stderr=${errBuf.trim().slice(0, 240)}` : ''
+        ].filter(Boolean).join(' | ');
+        logc('store app activation failed:', `${tag} | ${diag}`);
+      });
+    };
+    if (child && child.stdout && typeof child.stdout.on === 'function') {
+      child.stdout.on('data', chunk => {
+        outBuf += String(chunk || '');
+        const lines = outBuf.split(/\r?\n/);
+        outBuf = lines.pop() || '';
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (/^ERR\s+0x/i.test(line)) { gotOutput = true; logDiag(line, { code: 0, killed: false }); settle({ err: line.split(/\s+/)[1] }); }
+          else if (/^PID\s+\d+/i.test(line)) { gotOutput = true; logc('store app activation returned:', tag, line); settle({ pid: Number(line.split(/\s+/)[1]) }); }
+        }
+      });
+      if (typeof child.stdout.unref === 'function') child.stdout.unref();
+    }
+    if (child && child.stderr && typeof child.stderr.on === 'function') {
+      child.stderr.on('data', chunk => {
+        if (errBuf.length < 600) errBuf += String(chunk || '');
+      });
+      if (typeof child.stderr.unref === 'function') child.stderr.unref();
+    }
+    if (child && typeof child.on === 'function') {
+      child.on('error', e => { logDiag(e.message, { killed: false, code: e.code || 1 }); settle({ err: 'error' }); });
+      child.on('exit', (code, signal) => {
+        const tail = outBuf.trim();
+        if (/^ERR\s+0x/i.test(tail)) { gotOutput = true; logDiag(tail, { code, signal, killed: !!child.killed }); settle({ err: tail.split(/\s+/)[1] }); }
+        else if (/^PID\s+\d+/i.test(tail)) { gotOutput = true; logc('store app activation returned:', tag, tail); settle({ pid: Number(tail.split(/\s+/)[1]) }); }
+        else if (code || signal || errBuf.trim()) { logDiag('', { code, signal, killed: !!child.killed }); }
+        else if (!gotOutput) {
+          logDiag(useGuardian ? 'guardian exited without output' : 'powershell exited without output', { code: code == null ? 0 : code, signal, killed: !!child.killed });
+        }
+      });
+    }
+    if (child && typeof child.on === 'function') child.on('close', () => settle({})); // close: depois do último stdout
+    if (child && typeof child.unref === 'function') child.unref();
+    return { fired: true, child, outcome };
+  }
+
+  async function activateStoreOnce(item) {
+    if (options.storeActivator) return options.storeActivator(item.aumid);
+    const explorerRunning = await isExplorerShellRunning().catch(() => false);
+    const ps = findPsExe();
+    const r = await runExec(ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', STORE_ACTIVATE_PS],
+      { timeout: 15000, env: { ...process.env, ORB_AUMID: item.aumid } });
+    const out = (r.stdout.split(/\r?\n/).find(l => /^(PID|ERR) /.test(l)) || '').trim();
+    if (/^PID \d+/.test(out)) return { ok: true, pid: Number(out.slice(4)) };
+    const diag = [
+      out || '',
+      `explorer=${explorerRunning ? 'yes' : 'no'}`,
+      `killed=${r.killed ? 'yes' : 'no'}`,
+      `code=${r.code}`,
+      r.signal ? `signal=${r.signal}` : '',
+      r.stderr ? `stderr=${r.stderr.slice(0, 240)}` : '',
+      !out && r.stdout ? `stdout=${r.stdout.slice(0, 240)}` : ''
+    ].filter(Boolean).join(' | ');
+    return { ok: false, killed: !!r.killed, explorerRunning, error: diag || r.error || 'sem resposta do PowerShell' };
+  }
+
+  // Encerra SÓ o executável do app (ArmouryCrateSE.exe); os serviços (ArmouryCrateSE.Service, *.UserSessionHelper)
+  // têm outro nome de imagem e ficam intocados. Devolve os PIDs encerrados.
+  async function killStoreAppProcess(procName) {
+    const name = String(procName || '').replace(/\.exe$/i, '');
+    if (!name) return [];
+    if (options.processKiller) return (await options.processKiller(name)) || [];
+    if (platform !== 'win32') return [];
+    const sys32 = path.join(process.env.WINDIR || 'C:\\Windows', 'System32');
+    const r = await runExec(path.join(sys32, 'tasklist.exe'), ['/FI', `IMAGENAME eq ${name}.exe`, '/FO', 'CSV', '/NH']);
+    const pids = [];
+    for (const line of r.stdout.split(/\r?\n/)) {
+      const m = /^"([^"]+)","(\d+)"/.exec(line.trim());
+      if (m && m[1].toLowerCase() === `${name.toLowerCase()}.exe`) pids.push(Number(m[2]));
+    }
+    for (const pid of pids) {
+      const k = await runExec(path.join(sys32, 'taskkill.exe'), ['/F', '/PID', String(pid)]);
+      if (!k.ok) logc('store app kill failed:', name, 'pid', pid, k.stderr || k.error);
+    }
+    return pids;
+  }
+
+  // Ativação com vigia (dono, 14/12/2026): o Armoury Crate ativado logo depois do login sobe e trava sem janela
+  // (log dele para em "IsAdmin:True"; COM devolve 0x80040900 ou 0x8027025A). Cada tentativa espera a janela
+  // (20 s, 40 s e 60 s); processo sem janela ou ativação com esses códigos conta como travado: encerra só o
+  // processo do app e ativa de novo. Depois de 3 tentativas, desiste e registra.
+  const STORE_HANG_CODES = /^0x(80040900|8027025a)$/i;
+  async function activateStoreApp(item, {
+    pollIntervalMs = 1000,
+    attemptWaitsMs = [20000, 40000, 60000],
+    focusHoldAfterMs = 5000,
+    now = () => Date.now(),
+    sleep = ms => new Promise(r => setTimeout(r, ms))
+  } = {}) {
+    const t0 = now();
+    const titleNeedle = String((item && (item.name || item.procName)) || '').trim();
+    const total = attemptWaitsMs.length;
+    const procRunning = async () => (item.procName ? hasExactProc(await getRunningProcessNames().catch(() => new Set()), item.procName) : false);
+    let lastProc = false;
+
+    for (let attempt = 0; attempt < total; attempt++) {
+      const waitMs = attemptWaitsMs[attempt];
+      const tA = now();
+      let outcome = null;
+      if (attempt === 0 && await procRunning()) {
+        logc('store app process already present, waiting for visible window:', item.name);
       } else {
-        logc('store app activated:', item.name, 'pid', res.pid, '(attempt', attempt + ')');
-        if (!item.procName) return true;
-        await sleep(checkDelayMs);
-        const running = await getRunningProcessNames().catch(() => new Set());
-        if (running.has(item.procName.toLowerCase())) { logc('store app confirmed running:', item.name); return true; }
-        logc('store app not running after activation (attempt', attempt + '):', item.name);
+        const fired = fireStoreActivation(item.aumid, item.name);
+        if (fired && fired.outcome) fired.outcome.then(o => { outcome = o; });
       }
-      if (attempt === 1) await sleep(retryDelayMs);
+      let procSeen = false;
+      let hungErr = '';
+      while (true) {
+        suppressFocus(pollIntervalMs + 2000); // trava curta e renovada: o Orbitals não toma o foco antes do bringToFront
+        const hwnd = await findVisibleStoreWindow(titleNeedle).catch(() => 0);
+        if (hwnd > 0) {
+          const sec = Math.round((now() - t0) / 1000);
+          if (activeBoost.gameRunning) {
+            logc(`store app window visible after ${sec} s, left in background (game running): ${item.name}`);
+          } else {
+            suppressFocus(focusHoldAfterMs);
+            await bringToFront(hwnd).catch(e => logc('bringToFront failed:', item.name, e.message));
+            logc(`store app window visible after ${sec} s: ${item.name}${attempt ? ` (attempt ${attempt + 1}/${total})` : ''}`);
+          }
+          return true;
+        }
+        if (!procSeen && await procRunning()) {
+          procSeen = true;
+          logc(`store app process appeared after ${Math.round((now() - tA) / 1000)} s:`, item.name);
+        }
+        if (outcome && outcome.err && STORE_HANG_CODES.test(outcome.err)) { hungErr = outcome.err; break; }
+        if (now() - tA >= waitMs) break;
+        await sleep(pollIntervalMs);
+      }
+
+      lastProc = await procRunning();
+      const why = hungErr
+        ? `activation ${hungErr}`
+        : lastProc ? `process without window for ${Math.round(waitMs / 1000)} s` : `process not running after ${Math.round(waitMs / 1000)} s`;
+      if (attempt === total - 1) {
+        suppressFocus(0);
+        const explorerRunning = await isExplorerShellRunning().catch(() => false);
+        logc(`store app gave up after ${total} attempts (${why}), window not visible after ${Math.round((now() - t0) / 1000)} s: ${item.name} | explorer=${explorerRunning ? 'yes' : 'no'} | proc=${lastProc ? 'yes' : 'no'}`);
+        return false;
+      }
+      let killed = '';
+      // Encerrar só com a marca do travamento: código COM de travamento ou o próprio Armoury Crate. Outro app da Store
+      // sem janela com o nome dele (bandeja, título diferente) só é reativado, nunca encerrado
+      const knownHang = !!hungErr || item.autoKey === 'armourycrate' || /^armourycratese$/i.test(String(item.procName || '').replace(/\.exe$/i, ''));
+      if (lastProc && knownHang) {
+        const pids = await killStoreAppProcess(item.procName).catch(e => { logc('store app kill error:', item.name, e.message); return []; });
+        killed = `, killed pid ${pids.length ? pids.join(',') : '?'}`;
+      }
+      logc(`store app ${killed ? 'hung' : lastProc ? 'without window' : 'not started'} (${why})${killed}, retry ${attempt + 2}/${total}: ${item.name}`);
     }
     return false;
   }
 
-  async function startCustomGamingApps() {
+  async function startCustomGamingApps({ storeDelayMs = 0 } = {}) {
     if (platform !== 'win32') return { started: 0 };
     const enabledApps = (cfg.customStartupApps || []).filter(a => a && a.enabled && (a.path || a.aumid));
     if (!enabledApps.length) return { started: 0 };
@@ -947,16 +1390,25 @@ function createConsoleBootManager(options = {}) {
 
     for (const item of enabledApps) {
       if (item.aumid) {
-        if (item.procName && running.has(item.procName.toLowerCase())) { logc('custom startup app already running, skipped:', item.name); continue; }
-        // não segura os outros apps da lista enquanto confere/tenta de novo (até ~40 s)
-        activateStoreApp(item).catch(e => logc('store app activation error:', item.name, e.message));
+        const hwnd = await findVisibleStoreWindow(item.name || item.procName).catch(() => 0);
+        if (hwnd > 0) {
+          logc('custom startup app already running, skipped:', item.name);
+          continue;
+        }
+        // não segura os outros apps da lista enquanto aguarda a janela (até ~2 min com as novas tentativas)
+        const go = () => activateStoreApp(item).catch(e => logc('store app activation error:', item.name, e.message));
+        if (storeDelayMs > 0) {
+          logc(`store app delayed ${Math.round(storeDelayMs / 1000)} s after boot: ${item.name}`);
+          const t = setTimeout(go, storeDelayMs);
+          if (t.unref) t.unref();
+        } else go();
         started++;
         continue;
       }
       try {
         if (!fs.existsSync(item.path)) { logc('custom startup app not found:', item.name, item.path); continue; }
         const procBase = path.basename(item.path, path.extname(item.path)).toLowerCase();
-        if (running.has(procBase)) { logc('custom startup app already running, skipped:', item.name); continue; }
+        if (hasExactProc(running, procBase)) { logc('custom startup app already running, skipped:', item.name); continue; }
         const cwd = path.dirname(item.path);
         const args = item.args ? (item.args.match(/(?:[^\s"]+|"[^"]*")+/g) || []).map(s => s.replace(/^"(.*)"$/, '$1')) : [];
         // Node escapes inner quotes as \" which cmd.exe does not understand, so a path with spaces
@@ -1338,15 +1790,18 @@ function createConsoleBootManager(options = {}) {
       compilerAsync().catch(e => logc('shell host rebuild skipped:', e.message));
     });
     // Defer background service checks & custom gaming startup apps slightly so they never block first paint
+    // [FORK] 14/12/2026: os apps de inicialização (Armoury Crate, Lossless Scaling…) são do boot console. Aberto pela
+    // área de trabalho, o Orbitals não abre nenhum deles
+    if (!bootedInShell) return;
     const t = setTimeout(() => {
-      if (cfg.ensureGamingServices && bootedInShell) {
+      if (cfg.ensureGamingServices) {
         ensureGamingServicesNow().catch(() => {});
       }
       addDetectedStartupApps()
         .catch(e => logc('startup app detection error:', e.message))
-        .then(() => startCustomGamingApps())
+        .then(() => startCustomGamingApps({ storeDelayMs: options.storeAppBootDelayMs != null ? Math.max(0, Number(options.storeAppBootDelayMs) || 0) : (Number(cfg.storeAppBootDelaySec) || 0) * 1000 }))
         .catch(e => logc('custom startup apps error:', e.message));
-    }, 3000);
+    }, startupAppsDelayMs);
     if (t.unref) t.unref();
   }
 
@@ -1381,6 +1836,10 @@ function createConsoleBootManager(options = {}) {
     startCustomGamingApps,
     addDetectedStartupApps,
     activateStoreApp,
+    activateStoreOnce,
+    fireStoreActivation,
+    findVisibleStoreWindow,
+    bringToFront,
     enterDesktopMode,
     ensureDesktopBeforeQuit,
     markUpdaterRestart,

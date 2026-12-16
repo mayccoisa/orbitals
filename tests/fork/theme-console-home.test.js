@@ -91,7 +91,7 @@ test('Início: promoções da lista de desejos antes das ofertas em destaque, se
   assert.equal(p.upcoming[0].name, 'Em breve');
 });
 
-test('Início: subir de Promoções passa por Notícias e Jogos recentes antes de ir para a barra', () => {
+test('Início: subir de Promoções passa por Notícias e para em Jogos recentes sem pular para a barra', () => {
   const mkEl = (grp, railSec) => ({
     getAttribute: k => (k === 'data-fx-group' ? grp : ''),
     closest: sel => (sel === '.fkh-rail' ? railSec : null),
@@ -135,7 +135,8 @@ test('Início: subir de Promoções passa por Notícias e Jogos recentes antes d
     assert.equal(home.handleAction('up', engine), true);
     assert.equal(curGrp, 'content');
     assert.equal(scrolledToTop, true);
-    assert.equal(home.handleAction('up', engine), 'bar');
+    assert.equal(home.handleAction('up', engine), true);
+    assert.equal(curGrp, 'content');
     assert.deepEqual(visited, ['rail-news', 'content']);
     home.unmount();
   } finally {

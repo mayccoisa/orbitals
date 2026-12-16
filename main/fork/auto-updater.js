@@ -531,6 +531,9 @@ function createAutoUpdaterManager(opts = {}) {
   let ghCliProbed = false;
   let lastCheck = null;
   let abortCtrl = null;
+  let stagedReady = null; // { version, stageDir, pairs, assetName, assetSize }
+  let bgPrepTimer = null;
+  let bgPrepRunning = false;
   const singleCheck = fsx.singleFlight();
 
   let status = {
@@ -702,12 +705,11 @@ function createAutoUpdaterManager(opts = {}) {
       return { list: JSON.parse(body), usedToken: authTok };
     };
 
-    // No token: the GitHub API answers 404 for the private repo, so go straight to the site.
-    if (!tok && siteManifestUrl) return fetchSiteRelease();
+    // [FORK] Repositório público: tenta a API do GitHub direto mesmo sem token; o site fica como fallback se o GitHub falhar (rate limit / rede).
     try {
       return await attempt(tok);
     } catch (err) {
-      // If a stale token caused 401 on a repo that was switched to Public, retry unauthenticated!
+      // If a stale token caused 401/403 on a public repo, retry unauthenticated!
       if (tok && (err.statusCode === 401 || err.statusCode === 403)) {
         cachedGhCliToken = '';
         try { return await attempt(''); } catch (e2) { if (!siteManifestUrl) throw e2; }
@@ -869,8 +871,10 @@ function createAutoUpdaterManager(opts = {}) {
         lastCheck = { checkedAt: now, release: best, asset, token: usedToken, notes };
         log('[fork:updater] check ok: current', currentVersion, 'latest', latestVer, hasUpdate ? '(update available)' : '(up to date)');
 
-        return emitStatus({
-          state: hasUpdate ? 'available' : 'up-to-date',
+        const alreadyStaged = !!(hasUpdate && asset && stagedReady && stagedReady.version === latestVer && (await fsx.isDir(stagedReady.stageDir)));
+        const emitted = emitStatus({
+          state: hasUpdate ? (alreadyStaged ? 'ready' : 'available') : 'up-to-date',
+          stagedReady: alreadyStaged,
           currentVersion,
           latestVersion: latestVer,
           hasUpdate,
@@ -882,10 +886,15 @@ function createAutoUpdaterManager(opts = {}) {
           sections: parsedNotes.sections,
           assetName: asset ? asset.name : '',
           assetSize: asset ? asset.size : 0,
+          pct: alreadyStaged ? 100 : 0,
           canAutoUpdate: !!asset,
           checkedAt: now,
           error: ''
         });
+        if (hasUpdate && asset && !alreadyStaged && spawnHelper && process.platform === 'win32') {
+          scheduleBackgroundPrepare();
+        }
+        return emitted;
       } catch (err) {
         log('[fork:updater] check failed:', err.message);
         return emitStatus({
@@ -1154,6 +1163,109 @@ function createAutoUpdaterManager(opts = {}) {
     return scriptPath;
   }
 
+  function scheduleBackgroundPrepare() {
+    if (bgPrepTimer || bgPrepRunning) return;
+    bgPrepTimer = setTimeout(() => {
+      bgPrepTimer = null;
+      prepareUpdateInBackground().catch(e => log('[fork:updater] background prepare skipped:', e && e.message));
+    }, 3000);
+    if (bgPrepTimer && bgPrepTimer.unref) bgPrepTimer.unref();
+  }
+
+  async function prepareUpdateInBackground() {
+    if (bgPrepRunning || process.platform !== 'win32' || !spawnHelper) return null;
+    if (isGameRunning()) return null;
+    if (['downloading', 'unpacking', 'backing-up', 'restarting'].includes(status.state)) return null;
+    if (!lastCheck || !lastCheck.release || compareSemver(status.latestVersion, currentVersion) <= 0) return null;
+    if (!cfg.nightling && isPrereleaseRelease(lastCheck.release)) return null;
+    const asset = lastCheck.asset || selectReleaseAsset(lastCheck.release);
+    if (!asset) return null;
+    if (stagedReady && stagedReady.version === asset.version && (await fsx.isDir(stagedReady.stageDir))) {
+      return stagedReady;
+    }
+
+    const probeFile = path.join(appRoot, `.meuhub-write-check-${process.pid}`);
+    try {
+      await fsp.writeFile(probeFile, '');
+      await fsp.unlink(probeFile);
+    } catch {
+      return null;
+    }
+
+    bgPrepRunning = true;
+    abortCtrl = new AbortController();
+    const signal = abortCtrl.signal;
+    const token = lastCheck.token || (await resolveAuthToken());
+    const stageDir = path.join(updateRoot, `stage-${asset.version.replace(/[^0-9A-Za-z.+-]/g, '_')}`);
+
+    emitStatus({
+      state: 'downloading',
+      background: true,
+      stagedReady: false,
+      stageStep: 1,
+      stageTotal: 3,
+      stageLabel: t('Baixando atualização em segundo plano…'),
+      pct: 0,
+      downloadedBytes: 0,
+      assetName: asset.name,
+      assetSize: asset.size,
+      error: ''
+    });
+
+    try {
+      await fsp.rm(stageDir, { recursive: true, force: true });
+      await fsp.mkdir(stageDir, { recursive: true });
+      const expectedHash = await fetchSumsHash(asset, token, signal);
+      const downloadUrl = token ? asset.apiUrl : asset.browserUrl;
+      const zipPath = path.join(stageDir, asset.name);
+
+      log('[fork:updater] background pre-stage downloading', asset.name);
+      const dl = await downloadStreamToFile(downloadUrl, token, asset.size, zipPath, signal, (got, total) => {
+        const pct = total > 0 ? Math.min(99, Math.floor((got * 100) / total)) : 0;
+        emitStatus({ state: 'downloading', background: true, stageStep: 1, stageTotal: 3, downloadedBytes: got, assetSize: total, pct });
+      });
+
+      if (expectedHash && dl.sha256 !== expectedHash) {
+        throw new Error('Falha na verificação SHA-256 do pacote baixado.');
+      }
+
+      emitStatus({ state: 'unpacking', background: true, stageStep: 1, stageTotal: 3, stageLabel: t('Preparando arquivos em segundo plano…'), pct: 99, downloadedBytes: dl.size });
+      const unpacked = await extractZipSafe(zipPath, path.join(stageDir, 'files'), signal);
+      const pairs = buildReplacementPlan(unpacked, asset.kind);
+      await fsp.unlink(zipPath).catch(() => {});
+
+      stagedReady = { version: asset.version, stageDir, pairs, assetName: asset.name, assetSize: asset.size };
+      log('[fork:updater] background pre-stage READY ->', asset.version);
+      emitStatus({
+        state: 'ready',
+        background: false,
+        stagedReady: true,
+        stageStep: 2,
+        stageTotal: 3,
+        stageLabel: t('Atualização pronta · reinício rápido disponível'),
+        pct: 100,
+        downloadedBytes: dl.size,
+        error: ''
+      });
+      return stagedReady;
+    } catch (err) {
+      await fsp.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+      emitStatus({
+        state: status.hasUpdate ? 'available' : 'idle',
+        background: false,
+        stagedReady: false,
+        pct: 0,
+        downloadedBytes: 0,
+        error: ''
+      });
+      log('[fork:updater] background pre-stage failed (will retry on demand):', err && err.message);
+      return null;
+    } finally {
+      abortCtrl = null;
+      bgPrepRunning = false;
+    }
+  }
+
   async function downloadAndInstall() {
     if (process.platform !== 'win32') {
       throw new Error(t('A auto-atualização integrada está disponível para Windows.'));
@@ -1189,49 +1301,61 @@ function createAutoUpdaterManager(opts = {}) {
       throw new Error(t('O Meu Hub não tem permissão de escrita na própria pasta para se auto-atualizar.'));
     }
 
+    const stageDir = path.join(updateRoot, `stage-${asset.version.replace(/[^0-9A-Za-z.+-]/g, '_')}`);
+    const usePreStaged = !!(stagedReady && stagedReady.version === asset.version && Array.isArray(stagedReady.pairs) && stagedReady.pairs.length && (await fsx.isDir(stagedReady.stageDir)));
+
     abortCtrl = new AbortController();
     const signal = abortCtrl.signal;
     const token = lastCheck.token || (await resolveAuthToken());
-    const stageDir = path.join(updateRoot, `stage-${asset.version.replace(/[^0-9A-Za-z.+-]/g, '_')}`);
-
-    emitStatus({
-      state: 'downloading',
-      pct: 0,
-      downloadedBytes: 0,
-      assetName: asset.name,
-      assetSize: asset.size,
-      error: ''
-    });
 
     try {
-      await fsp.rm(stageDir, { recursive: true, force: true });
-      await fsp.mkdir(stageDir, { recursive: true });
+      let pairs;
+      if (usePreStaged) {
+        log('[fork:updater] using pre-staged update for fast restart ->', asset.version);
+        pairs = stagedReady.pairs;
+      } else {
+        emitStatus({
+          state: 'downloading',
+          background: false,
+          stageStep: 1,
+          stageTotal: 3,
+          stageLabel: t('Baixando e preparando arquivos…'),
+          pct: 0,
+          downloadedBytes: 0,
+          assetName: asset.name,
+          assetSize: asset.size,
+          error: ''
+        });
 
-      const expectedHash = await fetchSumsHash(asset, token, signal);
-      const downloadUrl = token ? asset.apiUrl : asset.browserUrl;
-      const zipPath = path.join(stageDir, asset.name);
+        await fsp.rm(stageDir, { recursive: true, force: true });
+        await fsp.mkdir(stageDir, { recursive: true });
 
-      log('[fork:updater] downloading', asset.name, `(${(asset.size / 1048576).toFixed(2)} MB)`);
-      const dl = await downloadStreamToFile(downloadUrl, token, asset.size, zipPath, signal, (got, total) => {
-        const pct = total > 0 ? Math.min(99, Math.floor((got * 100) / total)) : 0;
-        emitStatus({ state: 'downloading', downloadedBytes: got, assetSize: total, pct });
-      });
+        const expectedHash = await fetchSumsHash(asset, token, signal);
+        const downloadUrl = token ? asset.apiUrl : asset.browserUrl;
+        const zipPath = path.join(stageDir, asset.name);
 
-      if (expectedHash && dl.sha256 !== expectedHash) {
-        throw new Error('Falha na verificação SHA-256 do pacote baixado. Atualização abortada com segurança.');
+        log('[fork:updater] downloading', asset.name, `(${(asset.size / 1048576).toFixed(2)} MB)`);
+        const dl = await downloadStreamToFile(downloadUrl, token, asset.size, zipPath, signal, (got, total) => {
+          const pct = total > 0 ? Math.min(99, Math.floor((got * 100) / total)) : 0;
+          emitStatus({ state: 'downloading', stageStep: 1, stageTotal: 3, downloadedBytes: got, assetSize: total, pct });
+        });
+
+        if (expectedHash && dl.sha256 !== expectedHash) {
+          throw new Error('Falha na verificação SHA-256 do pacote baixado. Atualização abortada com segurança.');
+        }
+
+        emitStatus({ state: 'unpacking', stageStep: 1, stageTotal: 3, stageLabel: t('Verificando e extraindo nova versão…'), pct: 100, downloadedBytes: dl.size });
+        const unpacked = await extractZipSafe(zipPath, path.join(stageDir, 'files'), signal);
+        pairs = buildReplacementPlan(unpacked, asset.kind);
+        await fsp.unlink(zipPath).catch(() => {});
       }
-
-      emitStatus({ state: 'unpacking', pct: 100, downloadedBytes: dl.size });
-      const unpacked = await extractZipSafe(zipPath, path.join(stageDir, 'files'), signal);
-      const pairs = buildReplacementPlan(unpacked, asset.kind);
-      await fsp.unlink(zipPath).catch(() => {});
 
       if (isGameRunning()) {
         throw new Error('Um jogo foi iniciado durante o download. Feche o jogo antes de concluir a atualização.');
       }
 
       // Mandatory safety backup — abort if it fails!
-      emitStatus({ state: 'backing-up' });
+      emitStatus({ state: 'backing-up', stageStep: 2, stageTotal: 3, stageLabel: t('Protegendo suas configurações…'), pct: 85 });
       try { flushConfig(); } catch (e) { log('[fork:updater] flushConfig warning:', e.message); }
       try {
         const bk = await createSafetyBackup(currentVersion);
@@ -1247,7 +1371,7 @@ function createAutoUpdaterManager(opts = {}) {
         fromVer: currentVersion,
         toVer: asset.version,
         pairs,
-        keepDir: path.join(stageDir, 'rollback'),
+        keepDir: path.join(usePreStaged ? stagedReady.stageDir : stageDir, 'rollback'),
         waitPid: process.pid,
         stubPid: isPackaged && portableExe ? process.ppid : 0,
         stubExe: isPackaged ? portableExe : '',
@@ -1263,11 +1387,15 @@ function createAutoUpdaterManager(opts = {}) {
 
       const finalState = emitStatus({
         state: 'restarting',
+        stageStep: 3,
+        stageTotal: 3,
+        stageLabel: t('Aplicando atualização e reabrindo o Orbitals…'),
         pct: 100,
         latestVersion: asset.version,
         helperScriptPath: spawnHelper ? undefined : helperPath
       });
 
+      stagedReady = null;
       if (spawnHelper) {
         setTimeout(() => {
           try { quitApp(); } catch (e) { log('[fork:updater] quitApp error:', e.message); }
@@ -1275,7 +1403,7 @@ function createAutoUpdaterManager(opts = {}) {
       }
       return finalState;
     } catch (err) {
-      await fsp.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+      if (!usePreStaged) await fsp.rm(stageDir, { recursive: true, force: true }).catch(() => {});
       if (err && err.code === 'CANCELED') {
         log('[fork:updater] download canceled by user');
         return emitStatus({

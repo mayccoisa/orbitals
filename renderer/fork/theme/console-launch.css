@@ -1,14 +1,14 @@
 /* [FORK] Tela de carregamento e inicialização do jogo para o tema Console (1920x1080 e 1366x768).
-   Substitui a estética de capa 3D de #launch quando body.fkc-console-theme está ativo, mantendo
+   Substitui a estética de capa 3D de #launch quando body.fkcl-launch-on está ativo, mantendo
    100% compatibilidade com .launch.ready, body.aside e #app.returning do upstream. */
 
-body.fkc-console-theme .launch {
+body.fkcl-launch-on .launch {
   background: #0d0e11;
   transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-body.fkc-console-theme .launch > .l-bg,
-body.fkc-console-theme .launch > .l-inner {
+body.fkcl-launch-on .launch > .l-bg,
+body.fkcl-launch-on .launch > .l-inner {
   display: none;
 }
 
@@ -44,12 +44,12 @@ body.fkc-console-theme .launch > .l-inner {
   transition: opacity 280ms var(--fkcl-ease), transform 300ms var(--fkcl-ease);
 }
 
-body.fkc-console-theme .fkcl-stage {
+body.fkcl-launch-on .fkcl-stage {
   display: grid;
 }
 
 /* Saída "Portal para o Jogo" quando a janela do jogo fica pronta */
-body.fkc-console-theme .launch.ready .fkcl-stage {
+body.fkcl-launch-on .launch.ready .fkcl-stage {
   opacity: 0;
   transform: scale(1.04);
   pointer-events: none;
@@ -532,7 +532,7 @@ body.reduce-motion .launch.ready .fkcl-stage {
   .fkcl-poster,
   .fkcl-stagger,
   .fkcl-foot,
-  body.fkc-console-theme .launch.ready .fkcl-stage {
+  body.fkcl-launch-on .launch.ready .fkcl-stage {
     opacity: 1;
     transform: none !important;
   }

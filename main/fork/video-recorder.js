@@ -1,12 +1,13 @@
 'use strict';
 // [FORK] Gravador de vídeo nativo baseado em FFmpeg (github.com/FFmpeg/FFmpeg · BtbN/FFmpeg-Builds).
-// Usa NVIDIA NVENC (h264_nvenc) para gravação leve em 60fps com fallback automático para libx264.
+// Detecta automaticamente o melhor codificador da GPU (NVENC → AMF → QSV → libx264)
+// e captura a tela via ddagrab (Desktop Duplication) com fallback para gdigrab.
 
 const fs = require('fs');
 const fsp = require('fs/promises');
 const os = require('os');
 const path = require('path');
-const { spawn, execFile, execFileSync } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 
@@ -15,6 +16,65 @@ const FFMPEG_AUTO_URLS = [
   'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip',
   'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip'
 ];
+
+const ENCODER_ORDER = ['h264_nvenc', 'h264_amf', 'h264_qsv', 'libx264'];
+const CAPTURE_SOURCES = ['ddagrab', 'gdigrab'];
+const VALID_HOTKEY_RE = /^(F([1-9]|1[0-9]|2[0-4])|[A-Z0-9])$/i;
+
+function defaultConfig() {
+  return {
+    replayEnabled: false,
+    preferredEncoder: '',
+    preferredSource: '',
+    recordHotkeyEnabled: true,
+    recordHotkeyCtrl: true,
+    recordHotkeyAlt: false,
+    recordHotkeyShift: true,
+    recordHotkeyKey: 'F11',
+    replayHotkeyEnabled: true,
+    replayHotkeyCtrl: true,
+    replayHotkeyAlt: false,
+    replayHotkeyShift: true,
+    replayHotkeyKey: 'F10'
+  };
+}
+
+function normalizeHotkeyKey(raw, fallback) {
+  const k = String(raw == null ? '' : raw).trim().toUpperCase();
+  return VALID_HOTKEY_RE.test(k) ? k : fallback;
+}
+
+function buildAccelerator({ enabled, ctrl, alt, shift, key } = {}) {
+  if (!enabled || !key) return '';
+  const cleanKey = String(key).trim().toUpperCase();
+  if (!VALID_HOTKEY_RE.test(cleanKey)) return '';
+  const parts = [];
+  if (ctrl) parts.push('CommandOrControl');
+  if (alt) parts.push('Alt');
+  if (shift) parts.push('Shift');
+  parts.push(cleanKey);
+  return parts.join('+');
+}
+
+function buildRecordAccelerator(cfg = {}) {
+  return buildAccelerator({
+    enabled: cfg.recordHotkeyEnabled !== false,
+    ctrl: cfg.recordHotkeyCtrl !== false,
+    alt: !!cfg.recordHotkeyAlt,
+    shift: cfg.recordHotkeyShift !== false,
+    key: cfg.recordHotkeyKey || 'F11'
+  });
+}
+
+function buildReplayAccelerator(cfg = {}) {
+  return buildAccelerator({
+    enabled: cfg.replayHotkeyEnabled !== false,
+    ctrl: cfg.replayHotkeyCtrl !== false,
+    alt: !!cfg.replayHotkeyAlt,
+    shift: cfg.replayHotkeyShift !== false,
+    key: cfg.replayHotkeyKey || 'F10'
+  });
+}
 
 function isAllowedFfmpegUrl(rawUrl) {
   try {
@@ -66,35 +126,53 @@ function findFfmpegExecutable(dataDir = '', appRoot = '') {
   return '';
 }
 
-function buildFfmpegArgs({ outputPath, fps = 60, encoder = 'h264_nvenc' }) {
-  const safeFps = Math.max(24, Math.min(60, Number(fps) || 60));
-  const commonIn = [
+function buildInputArgs(source, safeFps) {
+  if (source === 'gdigrab') {
+    return [
+      '-y',
+      '-f', 'gdigrab',
+      '-framerate', String(safeFps),
+      '-draw_mouse', '0',
+      '-i', 'desktop'
+    ];
+  }
+  // ddagrab com hwdownload + format=bgra (nunca zero-copy: no Ally X h264_amf falha com error 18)
+  return [
     '-y',
-    '-f', 'gdigrab',
-    '-framerate', String(safeFps),
-    '-draw_mouse', '0',
-    '-i', 'desktop'
+    '-filter_complex',
+    `ddagrab=output_idx=0:framerate=${safeFps}:draw_mouse=0,hwdownload,format=bgra`
   ];
-  const encArgs = encoder === 'h264_nvenc'
-    ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '21', '-b:v', '0', '-pix_fmt', 'yuv420p']
-    : ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '22', '-pix_fmt', 'yuv420p'];
+}
+
+function buildEncoderArgs(encoder, { replay = false, fps = 60 } = {}) {
+  const gop = replay ? ['-g', String(fps)] : [];
+  if (encoder === 'h264_nvenc') {
+    return ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', replay ? '23' : '21', '-b:v', '0', ...gop, '-pix_fmt', 'yuv420p'];
+  }
+  if (encoder === 'h264_amf') {
+    return ['-c:v', 'h264_amf', '-usage', 'transcoding', '-quality', 'speed', '-rc', 'cqp', '-qp_i', '22', '-qp_p', '24', ...gop, '-pix_fmt', 'yuv420p'];
+  }
+  if (encoder === 'h264_qsv') {
+    return ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-global_quality', replay ? '23' : '22', ...gop, '-pix_fmt', 'yuv420p'];
+  }
+  return ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', replay ? '24' : '22', ...gop, '-pix_fmt', 'yuv420p'];
+}
+
+function buildFfmpegArgs({ outputPath, fps = 60, encoder = 'h264_nvenc', source = 'ddagrab' }) {
+  const safeFps = Math.max(24, Math.min(60, Number(fps) || 60));
+  const safeSource = CAPTURE_SOURCES.includes(source) ? source : 'ddagrab';
+  const commonIn = buildInputArgs(safeSource, safeFps);
+  const encArgs = buildEncoderArgs(encoder, { replay: false, fps: safeFps });
   return [...commonIn, ...encArgs, '-movflags', '+faststart', outputPath];
 }
 
-function buildReplayBufferArgs({ dir, fps = 30, encoder = 'h264_nvenc', segmentSec = 5, wrap = 8 }) {
+function buildReplayBufferArgs({ dir, fps = 30, encoder = 'h264_nvenc', source = 'ddagrab', segmentSec = 5, wrap = 8 }) {
   const safeFps = Math.max(20, Math.min(60, Number(fps) || 30));
   const safeSeg = Math.max(2, Math.min(15, Number(segmentSec) || 5));
   const safeWrap = Math.max(4, Math.min(20, Number(wrap) || 8));
-  const commonIn = [
-    '-y',
-    '-f', 'gdigrab',
-    '-framerate', String(safeFps),
-    '-draw_mouse', '0',
-    '-i', 'desktop'
-  ];
-  const encArgs = encoder === 'h264_nvenc'
-    ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '23', '-b:v', '0', '-g', String(safeFps), '-pix_fmt', 'yuv420p']
-    : ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '24', '-g', String(safeFps), '-pix_fmt', 'yuv420p'];
+  const safeSource = CAPTURE_SOURCES.includes(source) ? source : 'ddagrab';
+  const commonIn = buildInputArgs(safeSource, safeFps);
+  const encArgs = buildEncoderArgs(encoder, { replay: true, fps: safeFps });
   return [
     ...commonIn,
     ...encArgs,
@@ -105,6 +183,12 @@ function buildReplayBufferArgs({ dir, fps = 30, encoder = 'h264_nvenc', segmentS
     '-reset_timestamps', '1',
     path.join(dir, 'seg_%03d.ts')
   ];
+}
+
+function nextEncoderAfter(encoder) {
+  const idx = ENCODER_ORDER.indexOf(encoder);
+  if (idx < 0 || idx + 1 >= ENCODER_ORDER.length) return '';
+  return ENCODER_ORDER[idx + 1];
 }
 
 function selectReplaySegments(entries, maxAgeMs = 36000, nowMs = Date.now(), minCount = 1) {
@@ -125,50 +209,253 @@ function sanitizeVideoName(name) {
     .slice(0, 80) || 'Captura';
 }
 
-function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal = async () => {}, diagnostics = null, log = () => {} } = {}) {
+function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal = async () => {}, diagnostics = null, log = () => {}, onStateChange = null } = {}) {
   const logf = (...a) => { try { log('[fork:video-rec]', ...a); } catch {} };
   const cfgPath = dataDir ? path.join(dataDir, 'video-recorder.json') : '';
   const replayDir = path.join(dataDir || os.tmpdir(), 'replay-buffer');
 
+  let cfg = defaultConfig();
   let proc = null;
   let recording = false;
   let startedAt = 0;
   let currentFile = '';
   let currentGame = '';
   let currentEncoder = '';
+  let currentSource = '';
   let lastError = '';
   let ffmpegPath = '';
   let downloading = false;
   let ensurePromise = null;
+  let detectPromise = null;
 
-  let replayEnabled = false;
   let replayProc = null;
   let replayActive = false;
   let replayStartedAt = 0;
   let replayGame = '';
   let replayEncoder = '';
+  let replaySource = '';
 
-  if (cfgPath) {
+  let globalShortcutRef = null;
+  let recordAccel = '';
+  let replayAccel = '';
+  let hotkeyHandlers = { onToggleRecord: null, onSaveReplayClip: null };
+
+  function emitState() {
+    if (typeof onStateChange === 'function') {
+      try { onStateChange(getState()); } catch (e) { logf('onStateChange failed:', e.message); }
+    }
+  }
+
+  function loadConfigSync() {
+    if (!cfgPath) return;
     try {
       if (fs.existsSync(cfgPath)) {
         const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-        replayEnabled = !!(raw && raw.replayEnabled);
+        if (raw && typeof raw === 'object') {
+          const def = defaultConfig();
+          cfg = {
+            replayEnabled: !!raw.replayEnabled,
+            preferredEncoder: ENCODER_ORDER.includes(raw.preferredEncoder) ? raw.preferredEncoder : '',
+            preferredSource: CAPTURE_SOURCES.includes(raw.preferredSource) ? raw.preferredSource : '',
+            recordHotkeyEnabled: raw.recordHotkeyEnabled !== undefined ? !!raw.recordHotkeyEnabled : def.recordHotkeyEnabled,
+            recordHotkeyCtrl: raw.recordHotkeyCtrl !== undefined ? !!raw.recordHotkeyCtrl : def.recordHotkeyCtrl,
+            recordHotkeyAlt: raw.recordHotkeyAlt !== undefined ? !!raw.recordHotkeyAlt : def.recordHotkeyAlt,
+            recordHotkeyShift: raw.recordHotkeyShift !== undefined ? !!raw.recordHotkeyShift : def.recordHotkeyShift,
+            recordHotkeyKey: normalizeHotkeyKey(raw.recordHotkeyKey, def.recordHotkeyKey),
+            replayHotkeyEnabled: raw.replayHotkeyEnabled !== undefined ? !!raw.replayHotkeyEnabled : def.replayHotkeyEnabled,
+            replayHotkeyCtrl: raw.replayHotkeyCtrl !== undefined ? !!raw.replayHotkeyCtrl : def.replayHotkeyCtrl,
+            replayHotkeyAlt: raw.replayHotkeyAlt !== undefined ? !!raw.replayHotkeyAlt : def.replayHotkeyAlt,
+            replayHotkeyShift: raw.replayHotkeyShift !== undefined ? !!raw.replayHotkeyShift : def.replayHotkeyShift,
+            replayHotkeyKey: normalizeHotkeyKey(raw.replayHotkeyKey, def.replayHotkeyKey)
+          };
+        }
       }
     } catch (e) {
       logf('config load failed:', e.message);
     }
   }
+  loadConfigSync();
 
-  function saveConfig() {
-    if (!cfgPath) return;
-    fsp.mkdir(path.dirname(cfgPath), { recursive: true })
-      .then(() => fsp.writeFile(cfgPath, JSON.stringify({ replayEnabled: !!replayEnabled }, null, 2), 'utf8'))
+  function persistConfig() {
+    if (!cfgPath) return Promise.resolve();
+    const snapshot = JSON.stringify(cfg, null, 2);
+    return fsp.mkdir(path.dirname(cfgPath), { recursive: true })
+      .then(() => fsp.writeFile(cfgPath, snapshot, 'utf8'))
       .catch(e => logf('config save failed:', e.message));
+  }
+
+  function getConfig() {
+    return { ...cfg };
+  }
+
+  async function saveConfig(patch = {}) {
+    if (!patch || typeof patch !== 'object') return getConfig();
+    const def = defaultConfig();
+    const next = { ...cfg };
+    if ('replayEnabled' in patch) next.replayEnabled = !!patch.replayEnabled;
+    if ('preferredEncoder' in patch) next.preferredEncoder = ENCODER_ORDER.includes(patch.preferredEncoder) ? patch.preferredEncoder : '';
+    if ('preferredSource' in patch) next.preferredSource = CAPTURE_SOURCES.includes(patch.preferredSource) ? patch.preferredSource : '';
+    if ('recordHotkeyEnabled' in patch) next.recordHotkeyEnabled = !!patch.recordHotkeyEnabled;
+    if ('recordHotkeyCtrl' in patch) next.recordHotkeyCtrl = !!patch.recordHotkeyCtrl;
+    if ('recordHotkeyAlt' in patch) next.recordHotkeyAlt = !!patch.recordHotkeyAlt;
+    if ('recordHotkeyShift' in patch) next.recordHotkeyShift = !!patch.recordHotkeyShift;
+    if ('recordHotkeyKey' in patch) next.recordHotkeyKey = normalizeHotkeyKey(patch.recordHotkeyKey, def.recordHotkeyKey);
+    if ('replayHotkeyEnabled' in patch) next.replayHotkeyEnabled = !!patch.replayHotkeyEnabled;
+    if ('replayHotkeyCtrl' in patch) next.replayHotkeyCtrl = !!patch.replayHotkeyCtrl;
+    if ('replayHotkeyAlt' in patch) next.replayHotkeyAlt = !!patch.replayHotkeyAlt;
+    if ('replayHotkeyShift' in patch) next.replayHotkeyShift = !!patch.replayHotkeyShift;
+    if ('replayHotkeyKey' in patch) next.replayHotkeyKey = normalizeHotkeyKey(patch.replayHotkeyKey, def.replayHotkeyKey);
+    cfg = next;
+    await persistConfig();
+    if (globalShortcutRef) applyHotkeys(globalShortcutRef);
+    return getConfig();
+  }
+
+  function unregisterHotkeys() {
+    if (!globalShortcutRef) return;
+    if (recordAccel) {
+      try { globalShortcutRef.unregister(recordAccel); } catch (e) { logf('record hotkey unregister failed:', e.message); }
+      recordAccel = '';
+    }
+    if (replayAccel) {
+      try { globalShortcutRef.unregister(replayAccel); } catch (e) { logf('replay hotkey unregister failed:', e.message); }
+      replayAccel = '';
+    }
+  }
+
+  function applyHotkeys(globalShortcut, handlers = null) {
+    globalShortcutRef = globalShortcut;
+    if (handlers && typeof handlers === 'object') {
+      if (typeof handlers.onToggleRecord === 'function') hotkeyHandlers.onToggleRecord = handlers.onToggleRecord;
+      if (typeof handlers.onSaveReplayClip === 'function') hotkeyHandlers.onSaveReplayClip = handlers.onSaveReplayClip;
+    }
+    unregisterHotkeys();
+    if (!globalShortcut) return { recordOk: false, replayOk: false };
+
+    let recordOk = false;
+    let replayOk = false;
+    const recAcc = buildRecordAccelerator(cfg);
+    if (recAcc && typeof hotkeyHandlers.onToggleRecord === 'function') {
+      try {
+        recordOk = !!globalShortcut.register(recAcc, () => {
+          Promise.resolve(hotkeyHandlers.onToggleRecord()).catch(e => logf('record hotkey failed:', e.message));
+        });
+        if (recordOk) recordAccel = recAcc;
+        else logf('record hotkey already taken by another program:', recAcc);
+      } catch (err) {
+        logf('record hotkey register failed:', err.message);
+      }
+    }
+
+    const repAcc = buildReplayAccelerator(cfg);
+    if (repAcc && repAcc !== recAcc && typeof hotkeyHandlers.onSaveReplayClip === 'function') {
+      try {
+        replayOk = !!globalShortcut.register(repAcc, () => {
+          Promise.resolve(hotkeyHandlers.onSaveReplayClip()).catch(e => logf('replay hotkey failed:', e.message));
+        });
+        if (replayOk) replayAccel = repAcc;
+        else logf('replay hotkey already taken by another program:', repAcc);
+      } catch (err) {
+        logf('replay hotkey register failed:', err.message);
+      }
+    } else if (repAcc && repAcc === recAcc) {
+      logf('replay hotkey skipped because it matches record hotkey:', repAcc);
+    }
+
+    return { recordOk, replayOk, recordAccel, replayAccel };
   }
 
   function detectFfmpeg() {
     ffmpegPath = findFfmpegExecutable(dataDir, appRoot);
     return ffmpegPath;
+  }
+
+  function listListedEncoders(exe) {
+    return new Promise(resolve => {
+      execFile(exe, ['-hide_banner', '-encoders'], { windowsHide: true, timeout: 10000, maxBuffer: 1024 * 1024 }, (err, stdout) => {
+        if (err || !stdout) {
+          resolve(ENCODER_ORDER.slice());
+          return;
+        }
+        const out = String(stdout);
+        const found = ENCODER_ORDER.filter(enc => new RegExp(`\\b${enc}\\b`).test(out));
+        resolve(found.length ? found : ['libx264']);
+      });
+    });
+  }
+
+  async function probeEncoder(exe, encoder, source) {
+    const tmpFile = path.join(os.tmpdir(), `orbitals-probe-${encoder}-${source}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.mp4`);
+    const fps = encoder === 'libx264' ? 30 : 60;
+    const args = [
+      ...buildInputArgs(source, fps),
+      '-t', '1',
+      ...buildEncoderArgs(encoder, { replay: false, fps }),
+      '-movflags', '+faststart',
+      tmpFile
+    ];
+    try {
+      const ok = await new Promise(resolve => {
+        const child = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+        let settled = false;
+        const done = val => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(val);
+        };
+        const timer = setTimeout(() => {
+          try { child.kill('SIGKILL'); } catch {}
+          done(false);
+        }, 8000);
+        if (timer.unref) timer.unref();
+        child.once('exit', code => done(code === 0));
+        child.once('error', () => done(false));
+      });
+      if (!ok) return false;
+      const st = await fsp.stat(tmpFile).catch(() => null);
+      return !!(st && st.isFile() && st.size > 1024);
+    } finally {
+      await fsp.rm(tmpFile, { force: true }).catch(() => {});
+    }
+  }
+
+  async function detectBestEncoder({ force = false, exe = '' } = {}) {
+    if (!force && cfg.preferredEncoder && ENCODER_ORDER.includes(cfg.preferredEncoder)) {
+      return {
+        encoder: cfg.preferredEncoder,
+        source: CAPTURE_SOURCES.includes(cfg.preferredSource) ? cfg.preferredSource : 'ddagrab'
+      };
+    }
+    const bin = exe || detectFfmpeg();
+    if (!bin) return { encoder: 'libx264', source: 'gdigrab' };
+    if (detectPromise) return detectPromise;
+
+    detectPromise = (async () => {
+      const candidates = await listListedEncoders(bin);
+      for (const source of CAPTURE_SOURCES) {
+        for (const encoder of candidates) {
+          const ok = await probeEncoder(bin, encoder, source);
+          if (ok) {
+            cfg.preferredEncoder = encoder;
+            cfg.preferredSource = source;
+            await persistConfig();
+            logf(`codificador detectado: ${encoder} (${source})`);
+            if (diagnostics) diagnostics.info('capture.encoder.detected', { encoder, source });
+            return { encoder, source };
+          }
+        }
+      }
+      cfg.preferredEncoder = 'libx264';
+      cfg.preferredSource = 'gdigrab';
+      await persistConfig();
+      logf('nenhum codificador acelerado passou no teste; usando libx264 (gdigrab)');
+      return { encoder: 'libx264', source: 'gdigrab' };
+    })().finally(() => {
+      detectPromise = null;
+    });
+
+    return detectPromise;
   }
 
   function extractFfmpegFromZip(zipFile, destExe) {
@@ -195,7 +482,10 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
 
   async function ensureFfmpeg() {
     const existing = detectFfmpeg();
-    if (existing) return { ok: true, ffmpegPath: existing };
+    if (existing) {
+      if (!cfg.preferredEncoder) detectBestEncoder({ exe: existing }).catch(e => logf('encoder probe failed:', e.message));
+      return { ok: true, ffmpegPath: existing };
+    }
     if (!dataDir) return { ok: false, error: 'Pasta de dados indisponível para baixar FFmpeg.' };
     if (ensurePromise) return ensurePromise;
 
@@ -224,6 +514,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
           ffmpegPath = targetExe;
           lastError = '';
           if (diagnostics) diagnostics.info('capture.ffmpeg.installed', { targetExe, url });
+          detectBestEncoder({ exe: targetExe }).catch(e => logf('encoder probe after install failed:', e.message));
           return { ok: true, ffmpegPath: targetExe, downloaded: true };
         } catch (err) {
           lastErr = (err && err.message) || String(err);
@@ -255,9 +546,10 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
       elapsedSec: recording ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0,
       currentFile: recording ? currentFile : '',
       currentGame: recording ? currentGame : '',
-      encoder: currentEncoder || '',
+      encoder: currentEncoder || cfg.preferredEncoder || '',
+      source: currentSource || cfg.preferredSource || 'ddagrab',
       lastError: lastError || '',
-      replayEnabled: !!replayEnabled,
+      replayEnabled: !!cfg.replayEnabled,
       replayActive: !!replayActive,
       replayGame: replayActive ? replayGame : ''
     };
@@ -270,7 +562,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     } catch { /* directory may not exist yet */ }
   }
 
-  async function start({ gameName = '', fps = 60, encoder = 'h264_nvenc' } = {}) {
+  async function start({ gameName = '', fps = 60, encoder = '', source = '' } = {}) {
     if (recording && proc) return { ok: true, alreadyRecording: true, state: getState() };
     let exe = detectFfmpeg();
     if (!exe) {
@@ -283,6 +575,16 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
       return { ok: false, error: lastError, state: getState() };
     }
 
+    let chosenEncoder = encoder;
+    let chosenSource = source;
+    if (!chosenEncoder) {
+      const detected = await detectBestEncoder({ exe });
+      chosenEncoder = detected.encoder;
+      if (!chosenSource) chosenSource = detected.source;
+    }
+    if (!chosenSource) chosenSource = cfg.preferredSource || 'ddagrab';
+    const effectiveFps = chosenEncoder === 'libx264' ? Math.min(30, fps) : fps;
+
     const outBase = typeof getOutputDir === 'function' ? getOutputDir(gameName) : path.join(os.homedir(), 'Videos', 'Captures');
     await fsp.mkdir(outBase, { recursive: true });
     const now = new Date();
@@ -290,8 +592,8 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
     const outFile = path.join(outBase, `${sanitizeVideoName(gameName || 'Orbitals')}_${stamp}.mp4`);
 
-    const launchWith = enc => {
-      const args = buildFfmpegArgs({ outputPath: outFile, fps, encoder: enc });
+    const launchWith = (enc, src) => {
+      const args = buildFfmpegArgs({ outputPath: outFile, fps: effectiveFps, encoder: enc, source: src });
       const child = spawn(exe, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
       let stderrTail = '';
       child.stderr.on('data', d => { stderrTail = (stderrTail + d.toString('utf8')).slice(-600); });
@@ -299,15 +601,17 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     };
 
     lastError = '';
-    currentEncoder = encoder;
-    const { child, getStderr } = launchWith(encoder);
+    currentEncoder = chosenEncoder;
+    currentSource = chosenSource;
+    const { child, getStderr } = launchWith(chosenEncoder, chosenSource);
     proc = child;
     recording = true;
     startedAt = Date.now();
     currentFile = outFile;
     currentGame = gameName || '';
 
-    if (diagnostics) diagnostics.info('capture.record.start', { gameName: currentGame, encoder, outFile });
+    if (diagnostics) diagnostics.info('capture.record.start', { gameName: currentGame, encoder: chosenEncoder, source: chosenSource, outFile });
+    emitState();
 
     child.once('exit', code => {
       const wasActive = proc === child;
@@ -315,19 +619,33 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
         const durSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
         proc = null;
         recording = false;
-        if (code && code !== 0 && code !== 255 && durSec < 2 && encoder === 'h264_nvenc') {
-          // Fallback automático para libx264 se NVENC não estiver disponível nesta GPU/driver
-          logf('NVENC falhou cedo, tentando fallback libx264...');
-          if (diagnostics) diagnostics.warn('capture.record.nvenc_fallback', { code, stderr: getStderr() });
-          start({ gameName, fps: Math.min(30, fps), encoder: 'libx264' }).catch(() => {});
-          return;
+        if (code && code !== 0 && code !== 255 && durSec < 2) {
+          if (chosenSource === 'ddagrab') {
+            logf(`ddagrab falhou cedo (${chosenEncoder}), tentando gdigrab...`);
+            if (diagnostics) diagnostics.warn('capture.record.source_fallback', { encoder: chosenEncoder, from: 'ddagrab', to: 'gdigrab', code, stderr: getStderr() });
+            start({ gameName, fps, encoder: chosenEncoder, source: 'gdigrab' }).catch(e => logf('source fallback failed:', e.message));
+            return;
+          }
+          const nextEnc = nextEncoderAfter(chosenEncoder);
+          if (cfg.preferredEncoder === chosenEncoder) {
+            cfg.preferredEncoder = '';
+            cfg.preferredSource = '';
+            persistConfig();
+          }
+          if (nextEnc) {
+            logf(`${chosenEncoder} falhou cedo, tentando próximo codificador: ${nextEnc}...`);
+            if (diagnostics) diagnostics.warn('capture.record.encoder_fallback', { from: chosenEncoder, to: nextEnc, code, stderr: getStderr() });
+            start({ gameName, fps: nextEnc === 'libx264' ? Math.min(30, fps) : fps, encoder: nextEnc, source: 'ddagrab' }).catch(e => logf('encoder fallback failed:', e.message));
+            return;
+          }
         }
         if (code && code !== 0 && code !== 255) {
           lastError = `FFmpeg encerrou com código ${code}`;
-          if (diagnostics) diagnostics.error('capture.record.exit_error', { code, stderr: getStderr() });
+          if (diagnostics) diagnostics.error('capture.record.exit_error', { code, encoder: chosenEncoder, source: chosenSource, stderr: getStderr() });
         } else {
-          if (diagnostics) diagnostics.info('capture.record.stop', { gameName: currentGame, durSec, outFile });
+          if (diagnostics) diagnostics.info('capture.record.stop', { gameName: currentGame, durSec, encoder: chosenEncoder, source: chosenSource, outFile });
         }
+        emitState();
       }
     });
 
@@ -337,6 +655,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
         recording = false;
         lastError = err.message || 'Erro ao iniciar FFmpeg.';
         if (diagnostics) diagnostics.error('capture.record.error', err);
+        emitState();
       }
     });
 
@@ -347,6 +666,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     if (!recording || !proc) return { ok: true, wasRecording: false, state: getState() };
     const child = proc;
     const file = currentFile;
+    const durSec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
     return new Promise(resolve => {
       let done = false;
       const finish = () => {
@@ -354,7 +674,8 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
         done = true;
         recording = false;
         proc = null;
-        resolve({ ok: true, wasRecording: true, file, state: getState() });
+        emitState();
+        resolve({ ok: true, wasRecording: true, file, durationSec: durSec, state: getState() });
       };
       child.once('exit', finish);
       // Envia 'q' para o FFmpeg finalizar o container MP4 (moov atom) limpo sem corromper o vídeo!
@@ -376,8 +697,8 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     return { ok: true };
   }
 
-  async function startReplayBuffer({ gameName = '', fps = 30, encoder = 'h264_nvenc' } = {}) {
-    if (!replayEnabled) return { ok: false, disabled: true, state: getState() };
+  async function startReplayBuffer({ gameName = '', fps = 30, encoder = '', source = '' } = {}) {
+    if (!cfg.replayEnabled) return { ok: false, disabled: true, state: getState() };
     if (replayActive && replayProc) return { ok: true, alreadyActive: true, state: getState() };
     const exe = detectFfmpeg();
     if (!exe) {
@@ -385,10 +706,19 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
       return { ok: false, missingFfmpeg: true, error: lastError, state: getState() };
     }
 
+    let chosenEncoder = encoder;
+    let chosenSource = source;
+    if (!chosenEncoder) {
+      const detected = await detectBestEncoder({ exe });
+      chosenEncoder = detected.encoder;
+      if (!chosenSource) chosenSource = detected.source;
+    }
+    if (!chosenSource) chosenSource = cfg.preferredSource || 'ddagrab';
+
     await fsp.mkdir(replayDir, { recursive: true });
     await clearReplaySegments();
 
-    const args = buildReplayBufferArgs({ dir: replayDir, fps, encoder, segmentSec: 5, wrap: 8 });
+    const args = buildReplayBufferArgs({ dir: replayDir, fps, encoder: chosenEncoder, source: chosenSource, segmentSec: 5, wrap: 8 });
     const child = spawn(exe, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
     let stderrTail = '';
     child.stderr.on('data', d => { stderrTail = (stderrTail + d.toString('utf8')).slice(-600); });
@@ -397,23 +727,39 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     replayActive = true;
     replayStartedAt = Date.now();
     replayGame = gameName || '';
-    replayEncoder = encoder;
+    replayEncoder = chosenEncoder;
+    replaySource = chosenSource;
 
-    if (diagnostics) diagnostics.info('capture.replay.start', { gameName: replayGame, encoder });
+    if (diagnostics) diagnostics.info('capture.replay.start', { gameName: replayGame, encoder: chosenEncoder, source: chosenSource });
+    emitState();
 
     child.once('exit', code => {
       if (replayProc !== child) return;
       const durSec = Math.max(0, Math.floor((Date.now() - replayStartedAt) / 1000));
       replayProc = null;
       replayActive = false;
-      if (code && code !== 0 && code !== 255 && durSec < 2 && encoder === 'h264_nvenc' && replayEnabled) {
-        logf('NVENC falhou no buffer 30s, tentando libx264...');
-        startReplayBuffer({ gameName, fps: Math.min(30, fps), encoder: 'libx264' }).catch(() => {});
-        return;
+      if (code && code !== 0 && code !== 255 && durSec < 2 && cfg.replayEnabled) {
+        if (chosenSource === 'ddagrab') {
+          logf(`ddagrab falhou cedo no buffer 30s (${chosenEncoder}), tentando gdigrab...`);
+          startReplayBuffer({ gameName, fps, encoder: chosenEncoder, source: 'gdigrab' }).catch(e => logf('replay source fallback failed:', e.message));
+          return;
+        }
+        const nextEnc = nextEncoderAfter(chosenEncoder);
+        if (cfg.preferredEncoder === chosenEncoder) {
+          cfg.preferredEncoder = '';
+          cfg.preferredSource = '';
+          persistConfig();
+        }
+        if (nextEnc) {
+          logf(`${chosenEncoder} falhou cedo no buffer 30s, tentando ${nextEnc}...`);
+          startReplayBuffer({ gameName, fps: Math.min(30, fps), encoder: nextEnc, source: 'ddagrab' }).catch(e => logf('replay encoder fallback failed:', e.message));
+          return;
+        }
       }
       if (code && code !== 0 && code !== 255) {
         logf('Replay buffer encerrou com código', code, stderrTail);
       }
+      emitState();
     });
 
     child.once('error', err => {
@@ -421,6 +767,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
         replayProc = null;
         replayActive = false;
         logf('Replay buffer error:', err.message);
+        emitState();
       }
     });
 
@@ -431,6 +778,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     if (!replayProc) {
       replayActive = false;
       await clearReplaySegments();
+      emitState();
       return { ok: true, wasActive: false, state: getState() };
     }
     const child = replayProc;
@@ -442,6 +790,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
         replayActive = false;
         replayProc = null;
         await clearReplaySegments();
+        emitState();
         resolve({ ok: true, wasActive: true, state: getState() });
       };
       child.once('exit', () => { finish(); });
@@ -455,9 +804,9 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
   }
 
   async function toggleReplayBuffer({ enabled, gameName = '', active = false } = {}) {
-    replayEnabled = typeof enabled === 'boolean' ? enabled : !replayEnabled;
-    saveConfig();
-    if (!replayEnabled) {
+    cfg.replayEnabled = typeof enabled === 'boolean' ? enabled : !cfg.replayEnabled;
+    persistConfig();
+    if (!cfg.replayEnabled) {
       return stopReplayBuffer();
     }
     let exe = detectFfmpeg();
@@ -466,17 +815,21 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
       exe = (prep && prep.ok && prep.ffmpegPath) || detectFfmpeg();
     }
     if (!exe) {
-      replayEnabled = false;
-      saveConfig();
+      cfg.replayEnabled = false;
+      persistConfig();
       return { ok: false, error: 'Não foi possível preparar o gravador automático sem internet.', state: getState() };
     }
     if (gameName || active) {
       return startReplayBuffer({ gameName });
     }
+    emitState();
     return { ok: true, state: getState() };
   }
 
   async function saveReplayClip({ gameName = '', seconds = 30 } = {}) {
+    if (!cfg.replayEnabled) {
+      return { ok: false, disabled: true, error: 'Buffer de replay desligado.', state: getState() };
+    }
     const exe = detectFfmpeg();
     if (!exe) {
       return { ok: false, missingFfmpeg: true, error: 'FFmpeg não encontrado.', state: getState() };
@@ -490,7 +843,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
       try {
         const st = await fsp.stat(full);
         if (st.isFile()) entries.push({ path: full, mtimeMs: st.mtimeMs, size: st.size });
-      } catch {}
+      } catch { /* segment removed mid-read */ }
     }
     const windowMs = Math.max(10000, Math.min(90000, (Number(seconds) || 30) * 1000 + 6000));
     const segments = selectReplaySegments(entries, windowMs, Date.now(), 1);
@@ -543,6 +896,7 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
   }
 
   function dispose() {
+    unregisterHotkeys();
     if (proc) {
       try { proc.stdin.write('q\n'); } catch {}
       try { proc.kill(); } catch {}
@@ -559,7 +913,11 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
 
   return {
     getState,
+    getConfig,
+    saveConfig,
+    applyHotkeys,
     ensureFfmpeg,
+    detectBestEncoder,
     start,
     stop,
     toggle,
@@ -578,6 +936,13 @@ module.exports = {
   isAllowedFfmpegUrl,
   buildFfmpegArgs,
   buildReplayBufferArgs,
+  buildAccelerator,
+  buildRecordAccelerator,
+  buildReplayAccelerator,
+  defaultConfig,
   selectReplaySegments,
+  ENCODER_ORDER,
+  CAPTURE_SOURCES,
+  VALID_HOTKEY_RE,
   FFMPEG_DOWNLOAD_URL
 };

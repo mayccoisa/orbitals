@@ -27,9 +27,19 @@ const logf = (...a) => { try { log('[fork:savevault]', ...a); } catch { /* logge
 const slugify = s => String(s || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'item';
 const EXTERNAL_TTL_MS = 5 * 60 * 1000;
 const PC_DETECT_TTL_MS = 60 * 1000;
+const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const ALLOWED_INTERVALS_MIN = [15, 30, 60, 180, 360, 720, 1440];
+const DEFAULT_SCHEDULE = {
+  enabled: true,
+  intervalMin: 60,
+  includeDetected: true,
+  lastRunAt: 0,
+  lastResult: null
+};
 let externalCache = null; // { at, list }
 let pcDetectCache = null; // { at, sig, list }
 let storeChain = Promise.resolve();
+let batchRunning = false;
 
 const IGNORED_STEAM_APPIDS = new Set(['0', '7', '760', '241100', '228980']);
 const GENERIC_PC_DIR_NAMES = new Set([
@@ -642,9 +652,19 @@ async function listSnapshotsForSlug(slug) {
     const st = await fsx.statOrNull(p);
     if (!st) return null;
     const info = metaMap[f] || {};
-    return { file: f, path: p, sizeBytes: st.size, createdAt: info.createdAt || Math.round(st.mtimeMs), note: info.note || '' };
+    return {
+      file: f,
+      path: p,
+      sizeBytes: st.size,
+      createdAt: info.createdAt || Math.round(st.mtimeMs),
+      note: info.note || '',
+      pinned: !!info.pinned
+    };
   });
-  return files.filter(Boolean).sort((a, b) => b.createdAt - a.createdAt);
+  return files.filter(Boolean).sort((a, b) => {
+    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+    return b.createdAt - a.createdAt;
+  });
 }
 
 async function writeSnapshotNote(dir, file, meta) {
@@ -668,6 +688,12 @@ function runPs(script, envVars = {}) {
   });
 }
 
+function isPlatformAutoEnabled(st, systemId) {
+  const sys = String(systemId || 'pc').toLowerCase();
+  const map = st && st.platformAuto && typeof st.platformAuto === 'object' ? st.platformAuto : {};
+  return map[sys] !== false;
+}
+
 async function listAll(cfg = null, shelves = [], { force = false } = {}) {
   const st = await loadStore();
   const knownIds = new Set(Object.keys(st.entries || {}));
@@ -682,14 +708,15 @@ async function listAll(cfg = null, shelves = [], { force = false } = {}) {
     const zipSnaps = await listSnapshotsForSlug(slug);
     const extraSlots = (autoMatch && autoMatch.ludusaviSlots) || [];
     const liveStats = e.savePath && (await fsx.isDir(e.savePath)) ? await quickDirStats(e.savePath, 2) : { bytes: 0, files: 0 };
+    const sysId = (libMatch && libMatch.systemId) || e.systemId || 'pc';
 
     return {
       id,
-      systemId: (libMatch && libMatch.systemId) || e.systemId || 'pc',
+      systemId: sysId,
       storeKind: (libMatch && libMatch.storeKind) || (String(id).startsWith('emu:') ? 'emulator' : 'nonsteam'),
       title: (libMatch && libMatch.title) || e.title || id,
       savePath: e.savePath || '',
-      autoBackup: !!e.autoBackup,
+      autoBackup: e.autoBackup !== false,
       slug,
       cover: (libMatch && libMatch.cover) || (autoMatch && autoMatch.cover) || '',
       liveBytes: liveStats.bytes || (autoMatch && autoMatch.liveBytes) || 0,
@@ -706,14 +733,25 @@ async function listAll(cfg = null, shelves = [], { force = false } = {}) {
     const extraSlots = d.ludusaviSlots || [];
     return {
       ...d,
-      autoBackup: false,
+      autoBackup: isPlatformAutoEnabled(st, d.systemId),
       slug,
       snapshots: [...zipSnaps, ...extraSlots]
     };
   });
 
+  const entries = [...own, ...det];
   const external = await scanExternalRecompBackups(force);
-  return { entries: [...own, ...det], external, vaultRoot: backupsRoot || '' };
+  const trash = await listTrash();
+  const activeBytes = entries.reduce((acc, e) => acc + (e.snapshots || []).filter(s => !s.readonlySlot).reduce((a, s) => a + (Number(s.sizeBytes) || 0), 0), 0);
+  const trashBytes = trash.reduce((acc, it) => acc + (Number(it.sizeBytes) || 0), 0);
+  return {
+    entries,
+    external,
+    trash,
+    platformAuto: (st.platformAuto && typeof st.platformAuto === 'object') ? st.platformAuto : {},
+    storage: { activeBytes, trashBytes, totalBytes: activeBytes + trashBytes },
+    vaultRoot: backupsRoot || ''
+  };
 }
 
 function makeEntry(prev, { id, systemId, title, savePath, autoBackup }) {
@@ -722,7 +760,7 @@ function makeEntry(prev, { id, systemId, title, savePath, autoBackup }) {
     systemId: String(systemId || prev.systemId || 'pc').toLowerCase().slice(0, 32),
     title: String(title || prev.title || id).trim().slice(0, 160),
     savePath: String(savePath).trim().slice(0, 1024),
-    autoBackup: autoBackup !== undefined ? !!autoBackup : !!prev.autoBackup,
+    autoBackup: autoBackup !== undefined ? !!autoBackup : (prev.autoBackup !== undefined ? !!prev.autoBackup : true),
     slug: prev.slug || slugify(`${systemId || 'pc'}-${title || id}`)
   };
 }
@@ -741,7 +779,7 @@ async function registerEntry({ id, systemId, title, savePath, autoBackup }) {
 async function toggleAutoBackup(id, enabled, cfg = null, shelves = []) {
   let det = null;
   const st0 = await loadStore();
-  if (enabled && !st0.entries[id]) {
+  if (!st0.entries[id]) {
     det = (await detectAllAutoEntries(cfg, shelves)).find(d => d.id === id && d.savePath) || null;
   }
   return updateStore(st => {
@@ -751,6 +789,21 @@ async function toggleAutoBackup(id, enabled, cfg = null, shelves = []) {
       return true;
     }
     st.entries[id].autoBackup = !!enabled;
+    return true;
+  });
+}
+
+async function togglePlatformAuto(systemId, enabled) {
+  const sys = String(systemId || '').trim().toLowerCase().slice(0, 32);
+  if (!sys) return false;
+  return updateStore(st => {
+    st.platformAuto = (st.platformAuto && typeof st.platformAuto === 'object') ? st.platformAuto : {};
+    st.platformAuto[sys] = !!enabled;
+    for (const e of Object.values(st.entries || {})) {
+      if (e && String(e.systemId || 'pc').toLowerCase() === sys) {
+        e.autoBackup = !!enabled;
+      }
+    }
     return true;
   });
 }
@@ -955,15 +1008,199 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
   return { ok: true, restored: path.basename(zip), safetyFile: safety && safety.snapshot && safety.snapshot.file };
 }
 
-async function deleteSnapshot({ zipPath }, trashItem = null) {
+function trashRootDir() {
+  return backupsRoot ? path.join(backupsRoot, '_trash') : '';
+}
+
+async function loadTrashManifest() {
+  const dir = trashRootDir();
+  if (!dir) return { items: [] };
+  const data = await fsx.readJson(path.join(dir, 'trash.json'), { items: [] });
+  return { items: Array.isArray(data && data.items) ? data.items : [] };
+}
+
+async function saveTrashManifest(manifest) {
+  const dir = trashRootDir();
+  if (!dir) return;
+  await fsp.mkdir(dir, { recursive: true });
+  await fsx.writeJsonAtomic(path.join(dir, 'trash.json'), { items: manifest.items || [] }, true);
+}
+
+async function listTrash(nowMs = Date.now()) {
+  const dir = trashRootDir();
+  if (!dir) return [];
+  const manifest = await loadTrashManifest();
+  const kept = [];
+  let changed = false;
+  for (const it of manifest.items) {
+    if (!it || !it.id || !it.trashPath) { changed = true; continue; }
+    const expired = Number(it.expiresAt) > 0 && nowMs >= Number(it.expiresAt);
+    const exists = await fsx.isFile(it.trashPath);
+    if (expired || !exists) {
+      if (exists && isInside(it.trashPath, dir)) {
+        await fsp.unlink(it.trashPath).catch(() => {});
+      }
+      changed = true;
+      continue;
+    }
+    const daysLeft = Math.max(1, Math.ceil((Number(it.expiresAt) - nowMs) / 86400e3));
+    kept.push({ ...it, daysLeft });
+  }
+  if (changed) await saveTrashManifest({ items: kept.map(({ daysLeft, ...rest }) => rest) });
+  return kept.sort((a, b) => (Number(b.deletedAt) || 0) - (Number(a.deletedAt) || 0));
+}
+
+async function updateSnapshotMeta({ zipPath, note, pinned }) {
+  if (!zipPath || !backupsRoot) throw new Error('Backup inválido.');
+  const zip = String(zipPath);
+  const tDir = trashRootDir();
+  if (!/\.zip$/i.test(zip) || !isInside(zip, backupsRoot) || (tDir && isInside(zip, tDir))) {
+    throw new Error('Somente blocos .zip do Memory Card podem ser editados.');
+  }
+  if (!(await fsx.isFile(zip))) throw new Error('Arquivo de backup não encontrado.');
+  const dir = path.dirname(zip);
+  const file = path.basename(zip);
+  const idxFile = path.join(dir, 'index.json');
+  const map = (await fsx.readJson(idxFile, {})) || {};
+  const prev = map[file] || {};
+  const st = await fsx.statOrNull(zip);
+  const next = {
+    createdAt: prev.createdAt || (st ? Math.round(st.mtimeMs) : Date.now()),
+    sizeBytes: prev.sizeBytes || (st ? st.size : 0),
+    note: note !== undefined ? String(note || '').trim().slice(0, 120) : (prev.note || ''),
+    pinned: pinned !== undefined ? !!pinned : !!prev.pinned
+  };
+  map[file] = next;
+  await fsx.writeJsonAtomic(idxFile, map, true);
+  return { ok: true, meta: next };
+}
+
+async function deleteSnapshot({ zipPath, entryId = '', title = '', systemId = '' }) {
   if (!zipPath || !backupsRoot) return { ok: false };
   const zip = String(zipPath);
-  if (!/\.zip$/i.test(zip) || !isInside(zip, backupsRoot)) throw new Error('Somente blocos .zip gravados no Memory Card podem ser removidos.');
-  if (await fsx.isFile(zip)) {
-    if (trashItem) await trashItem(zip);
-    else await fsp.unlink(zip);
+  const tDir = trashRootDir();
+  if (!/\.zip$/i.test(zip) || !isInside(zip, backupsRoot) || (tDir && isInside(zip, tDir))) {
+    throw new Error('Somente blocos .zip gravados no Memory Card podem ser removidos.');
   }
+  if (!(await fsx.isFile(zip))) return { ok: false };
+
+  const dir = path.dirname(zip);
+  const file = path.basename(zip);
+  const slug = path.basename(dir);
+  const idxFile = path.join(dir, 'index.json');
+  const map = (await fsx.readJson(idxFile, {})) || {};
+  const info = map[file] || {};
+  if (info.pinned) {
+    throw new Error('Este backup está fixado. Desfixe antes de excluir.');
+  }
+
+  const zst = await fsx.statOrNull(zip);
+  const now = Date.now();
+  const trashId = `${now}-${Math.random().toString(36).slice(2, 8)}`;
+  await fsp.mkdir(tDir, { recursive: true });
+  const trashPath = path.join(tDir, `${trashId}.zip`);
+  try {
+    await fsp.rename(zip, trashPath);
+  } catch {
+    await fsp.copyFile(zip, trashPath);
+    await fsp.unlink(zip);
+  }
+  if (map[file]) {
+    delete map[file];
+    await fsx.writeJsonAtomic(idxFile, map, true);
+  }
+
+  const st = await loadStore();
+  const known = (entryId && st.entries && st.entries[entryId])
+    || Object.values(st.entries || {}).find(e => e && e.slug === slug)
+    || null;
+  const item = {
+    id: trashId,
+    slug,
+    file,
+    entryId: entryId || (known && known.id) || slug,
+    title: title || (known && known.title) || slug,
+    systemId: systemId || (known && known.systemId) || 'pc',
+    note: info.note || '',
+    sizeBytes: info.sizeBytes || (zst ? zst.size : 0),
+    createdAt: info.createdAt || (zst ? Math.round(zst.mtimeMs) : now),
+    deletedAt: now,
+    expiresAt: now + TRASH_RETENTION_MS,
+    trashPath
+  };
+  const manifest = await loadTrashManifest();
+  manifest.items.unshift(item);
+  await saveTrashManifest(manifest);
+  logf('moved snapshot to trash (30d):', item.title, file);
+  return { ok: true, trashed: item };
+}
+
+async function restoreFromTrash({ trashId }) {
+  const dir = trashRootDir();
+  if (!dir || !trashId) throw new Error('Item da lixeira inválido.');
+  const manifest = await loadTrashManifest();
+  const idx = manifest.items.findIndex(x => x && x.id === String(trashId));
+  if (idx < 0) throw new Error('Backup não encontrado na lixeira.');
+  const item = manifest.items[idx];
+  if (!item.trashPath || !isInside(item.trashPath, dir) || !(await fsx.isFile(item.trashPath))) {
+    manifest.items.splice(idx, 1);
+    await saveTrashManifest(manifest);
+    throw new Error('Arquivo do backup não está mais disponível na lixeira.');
+  }
+  const destDir = path.join(backupsRoot, item.slug || 'restored');
+  await fsp.mkdir(destDir, { recursive: true });
+  let fileName = item.file && /\.zip$/i.test(item.file) ? path.basename(item.file) : `${Date.now()}.zip`;
+  let destPath = path.join(destDir, fileName);
+  if (await fsx.exists(destPath)) {
+    fileName = `${Date.now()}.zip`;
+    destPath = path.join(destDir, fileName);
+  }
+  try {
+    await fsp.rename(item.trashPath, destPath);
+  } catch {
+    await fsp.copyFile(item.trashPath, destPath);
+    await fsp.unlink(item.trashPath);
+  }
+  await writeSnapshotNote(destDir, fileName, {
+    createdAt: item.createdAt || Date.now(),
+    note: item.note || '',
+    sizeBytes: item.sizeBytes || 0,
+    pinned: false
+  });
+  manifest.items.splice(idx, 1);
+  await saveTrashManifest(manifest);
+  logf('restored snapshot from trash:', item.title, fileName);
+  return { ok: true, restoredFile: fileName };
+}
+
+async function purgeTrashItem({ trashId }) {
+  const dir = trashRootDir();
+  if (!dir || !trashId) return { ok: false };
+  const manifest = await loadTrashManifest();
+  const idx = manifest.items.findIndex(x => x && x.id === String(trashId));
+  if (idx < 0) return { ok: false };
+  const item = manifest.items[idx];
+  if (item && item.trashPath && isInside(item.trashPath, dir)) {
+    await fsp.unlink(item.trashPath).catch(() => {});
+  }
+  manifest.items.splice(idx, 1);
+  await saveTrashManifest(manifest);
   return { ok: true };
+}
+
+async function emptyTrash() {
+  const dir = trashRootDir();
+  if (!dir) return { ok: false, removed: 0 };
+  const manifest = await loadTrashManifest();
+  let removed = 0;
+  for (const item of manifest.items) {
+    if (item && item.trashPath && isInside(item.trashPath, dir)) {
+      await fsp.unlink(item.trashPath).catch(() => {});
+      removed++;
+    }
+  }
+  await saveTrashManifest({ items: [] });
+  return { ok: true, removed };
 }
 
 async function isOpenable(target, cfg = null, shelves = []) {
@@ -999,7 +1236,181 @@ async function maybeAutoBackupGame(gameId, systemId = '') {
       logf('auto-backup failed:', tid, e.message);
     }
   }
-  return last;
+  return last && last.ok ? { ...last, backedUp: true } : last;
+}
+
+function normalizeIntervalMin(v) {
+  const n = Number(v);
+  if (ALLOWED_INTERVALS_MIN.includes(n)) return n;
+  return DEFAULT_SCHEDULE.intervalMin;
+}
+
+function normalizeSchedule(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return {
+    enabled: s.enabled !== undefined ? !!s.enabled : DEFAULT_SCHEDULE.enabled,
+    intervalMin: normalizeIntervalMin(s.intervalMin),
+    includeDetected: s.includeDetected !== undefined ? !!s.includeDetected : DEFAULT_SCHEDULE.includeDetected,
+    lastRunAt: Number(s.lastRunAt) || 0,
+    lastResult: s.lastResult && typeof s.lastResult === 'object' ? s.lastResult : null
+  };
+}
+
+async function getSchedule() {
+  const st = await loadStore();
+  return { ...normalizeSchedule(st.schedule), running: batchRunning };
+}
+
+async function setSchedule(patch = {}) {
+  const p = patch && typeof patch === 'object' ? patch : {};
+  const saved = await updateStore(st => {
+    const cur = normalizeSchedule(st.schedule);
+    st.schedule = normalizeSchedule({
+      ...cur,
+      ...(p.enabled !== undefined ? { enabled: !!p.enabled } : {}),
+      ...(p.intervalMin !== undefined ? { intervalMin: normalizeIntervalMin(p.intervalMin) } : {}),
+      ...(p.includeDetected !== undefined ? { includeDetected: !!p.includeDetected } : {})
+    });
+    return st.schedule;
+  });
+  return { ...saved, running: batchRunning };
+}
+
+async function inspectLiveSave(savePath) {
+  if (!savePath) return { files: 0, bytes: 0, newestMs: 0 };
+  const st = await fsx.statOrNull(savePath);
+  if (!st) return { files: 0, bytes: 0, newestMs: 0 };
+  if (st.isFile()) {
+    return st.size > 0 ? { files: 1, bytes: st.size, newestMs: Math.round(st.mtimeMs || 0) } : { files: 0, bytes: 0, newestMs: 0 };
+  }
+  if (st.isDirectory()) return quickDirStats(savePath, 3);
+  return { files: 0, bytes: 0, newestMs: 0 };
+}
+
+async function entryNeedsBackup(entry, { force = false } = {}) {
+  const live = await inspectLiveSave(entry && entry.savePath);
+  if (!live.files || !live.bytes) return { needed: false, reason: 'empty', live };
+  if (force) return { needed: true, reason: 'forced', live };
+  const slug = entry.slug || slugify(`${entry.systemId || 'pc'}-${entry.title || entry.id}`);
+  const snaps = await listSnapshotsForSlug(slug);
+  if (!snaps.length) return { needed: true, reason: 'first', live };
+  const newestSnapMs = snaps.reduce((m, sn) => Math.max(m, Number(sn && sn.createdAt) || 0), 0);
+  if (live.newestMs > newestSnapMs + 2000) return { needed: true, reason: 'changed', live };
+  return { needed: false, reason: 'unchanged', live };
+}
+
+async function runAutoBackupBatch({ cfg = null, shelves = [], onProgress = null, reason = 'scheduled', force = false } = {}) {
+  if (!backupsRoot) return { ok: false, error: 'Memory Card não inicializado.', total: 0, backedUp: 0, skipped: 0, failed: 0 };
+  if (batchRunning) return { ok: true, alreadyRunning: true, total: 0, backedUp: 0, skipped: 0, failed: 0 };
+  batchRunning = true;
+  const emit = ev => {
+    if (typeof onProgress === 'function') {
+      try { onProgress(ev); } catch (e) { logf('onProgress error:', e.message); }
+    }
+  };
+  try {
+    const st = await loadStore();
+    const sched = normalizeSchedule(st.schedule);
+    const entries = st.entries || {};
+    const candidates = [];
+    const seen = new Set();
+
+    for (const [id, e] of Object.entries(entries)) {
+      if (!e || !e.savePath) continue;
+      seen.add(id);
+      if (e.autoBackup === false) continue;
+      candidates.push({
+        id,
+        systemId: e.systemId || 'pc',
+        title: e.title || id,
+        savePath: e.savePath,
+        slug: e.slug || slugify(`${e.systemId || 'pc'}-${e.title || id}`),
+        registered: true
+      });
+    }
+
+    if (sched.includeDetected !== false) {
+      const det = await detectAllAutoEntries(cfg, shelves, false);
+      for (const d of det) {
+        if (!d || !d.id || !d.savePath || seen.has(d.id)) continue;
+        if (!isPlatformAutoEnabled(st, d.systemId)) continue;
+        seen.add(d.id);
+        candidates.push({
+          id: d.id,
+          systemId: d.systemId || 'pc',
+          title: d.title || d.id,
+          savePath: d.savePath,
+          slug: slugify(`${d.systemId || 'pc'}-${d.title || d.id}`),
+          registered: false
+        });
+      }
+    }
+
+    const checks = await fsx.mapLimit(candidates, 4, async c => {
+      const chk = await entryNeedsBackup(c, { force });
+      return { item: c, ...chk };
+    });
+
+    const pending = checks.filter(x => x.needed).map(x => x.item);
+    const skipped = checks.length - pending.length;
+
+    if (!pending.length) {
+      const now = Date.now();
+      const summary = { at: now, total: 0, backedUp: 0, skipped, failed: 0, reason };
+      await updateStore(cur => {
+        cur.schedule = { ...normalizeSchedule(cur.schedule), lastRunAt: now, lastResult: summary };
+      });
+      return { ok: true, ...summary };
+    }
+
+    const total = pending.length;
+    let backedUpCount = 0;
+    let failedCount = 0;
+    const note = reason === 'scheduled' ? 'Backup automático agendado' : 'Backup automático';
+
+    emit({ phase: 'start', running: true, mode: 'batch', reason, current: 0, total, pct: 0, title: pending[0].title, backedUpCount: 0, failedCount: 0 });
+
+    for (let i = 0; i < total; i++) {
+      const item = pending[i];
+      emit({ phase: 'item', running: true, mode: 'batch', reason, current: i + 1, total, pct: Math.round((i / total) * 100), title: item.title, backedUpCount, failedCount });
+      try {
+        if (!item.registered) {
+          await registerEntry({ id: item.id, systemId: item.systemId, title: item.title, savePath: item.savePath, autoBackup: true });
+        }
+        await backupNow({ id: item.id, systemId: item.systemId, title: item.title, savePath: item.savePath, note, cfg, shelves });
+        backedUpCount++;
+      } catch (e) {
+        failedCount++;
+        logf('scheduled auto-backup failed:', item.id, e.message);
+      }
+      emit({ phase: 'item', running: true, mode: 'batch', reason, current: i + 1, total, pct: Math.round(((i + 1) / total) * 100), title: item.title, backedUpCount, failedCount });
+    }
+
+    const now = Date.now();
+    const summary = { at: now, total, backedUp: backedUpCount, skipped, failed: failedCount, reason };
+    await updateStore(cur => {
+      cur.schedule = { ...normalizeSchedule(cur.schedule), lastRunAt: now, lastResult: summary };
+    });
+
+    emit({
+      phase: 'done',
+      running: false,
+      mode: 'batch',
+      reason,
+      current: total,
+      total,
+      pct: 100,
+      ok: failedCount === 0,
+      backedUp: backedUpCount > 0,
+      backedUpCount,
+      skippedCount: skipped,
+      failedCount
+    });
+
+    return { ok: failedCount === 0, ...summary };
+  } finally {
+    batchRunning = false;
+  }
 }
 
 module.exports = {
@@ -1007,11 +1418,21 @@ module.exports = {
   listAll,
   registerEntry,
   toggleAutoBackup,
+  togglePlatformAuto,
   enableAutoForDetected,
   backupNow,
   restoreSnapshot,
+  updateSnapshotMeta,
   deleteSnapshot,
+  listTrash,
+  restoreFromTrash,
+  purgeTrashItem,
+  emptyTrash,
   isOpenable,
   maybeAutoBackupGame,
+  getSchedule,
+  setSchedule,
+  entryNeedsBackup,
+  runAutoBackupBatch,
   parseLudusaviMappingYaml
 };

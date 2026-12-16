@@ -5,6 +5,8 @@
 // Cada caso compara um retrato da tela de baixo antes e depois do input; o retrato é JSON para comparar por igualdade.
 import { ate, inicio, clicar } from './fluxos.mjs';
 import { paginaDesk, paginaCon } from './fluxos-pagina.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
 async function aperta(page, k, ms = 450) { await page.keyboard.press(k); await espera(ms); }
@@ -61,6 +63,7 @@ async function guiaB(page, baixo) {
   return depois === antes ? null : `B no Guia mexeu na tela de baixo: ${antes.slice(0, 100)} -> ${depois.slice(0, 100)}`;
 }
 
+const R3_TOCA = ['main/padwatch', 'main/homemenu', 'renderer/app', 'renderer/fork/layouts/manager', 'renderer/home'];
 // ---------- Console ----------
 const SECAO = `FORK_CONSOLE.getSection()`;
 async function homeCon(page) {
@@ -253,4 +256,40 @@ export const FLUXOS_INPUT = [
       return guiaB(page, baixo);
     }
   },
+  // ----- Guia segurando R3, nos dois modos (paridade, regra 11 da modos-de-interface) -----
+  { id: 'fluxo-console-r3-guia', tema: 'console', toca: R3_TOCA, descricao: 'Console: segurar R3 na tela inicial abre o Guia; B fecha', rodar: (page, ctx) => r3Guia(page, ctx, homeCon, 'console') },
+  { id: 'fluxo-desk-r3-guia', tema: 'padrao', toca: R3_TOCA, descricao: 'Desktop: segurar R3 no menu lateral abre o Guia; B fecha', rodar: (page, ctx) => r3Guia(page, ctx, p => inicio(p, 'recomp-hub'), 'desktop') },
 ];
+
+// R3 segurado: o ajudante XInput (main/padwatch.js) conta o tempo e emite HOME; o watchShelf leva isso ao openShelfMenu.
+// O Playwright não alcança o XInput, então o caso entra logo depois: o mesmo pedido que o ajudante faria (shelf:menuRequest,
+// pela janela da estante) e confere no DOM que o Guia abriu e que B o fecha.
+async function r3Guia(page, { app }, voltar, tema) {
+  // prints do Guia aberto em dev-data/provas-r3 da worktree (o rodar.mjs sobe com cwd na raiz do repositório)
+  const provaR3 = path.join(process.cwd(), 'dev-data', 'provas-r3');
+  let m = await voltar(page); if (m) return m;
+  await espera(500);
+  // controle virtual na Gamepad API: R3 (índice 11 no mapeamento padrão) afundado, como a tela o vê enquanto a pessoa segura
+  await page.evaluate(`(() => { const orig = navigator.getGamepads.bind(navigator);
+    const mk = r3 => ({ id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD) e2e', index: 3, connected: true, mapping: 'standard', timestamp: performance.now(),
+      axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: r3 && i === 11, touched: r3 && i === 11, value: r3 && i === 11 ? 1 : 0 })) });
+    window.__e2eR3 = true; Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => { const L = [...(orig() || [])]; L[3] = mk(window.__e2eR3); return L; } }); })()`);
+  await espera(800); // guideR3HoldMs(false): 800 ms segurando na estante
+  const env = await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find(x => /renderer[\\/]index\.html/.test(x.webContents.getURL()));
+    if (!w) return 'janela da estante não encontrada';
+    w.webContents.send('shelf:menuRequest'); return null;
+  });
+  if (env) return env;
+  await espera(150); await page.evaluate(`window.__e2eR3 = false`); // solta o R3
+  if (!(await ate(page, `BS_FORK_BRIDGE.isGuideBlocked()`, 3000))) return 'R3 (HOME do ajudante) não abriu o Guia: ' + await ler(page, `[window.FORK_HUB && FORK_HUB.isOpen(), window.FORK_HUB && FORK_HUB.getLayout && FORK_HUB.getLayout(), document.body.className]`);
+  // print da janela do Guia (home.html é outra janela; o PNG do roteiro é da estante) e B no próprio Guia fecha
+  // a janela do Guia pode surgir um instante depois de o bloqueio ligar: espera até 5 s
+  let guia = null;
+  for (let i = 0; i < 25 && !guia; i++) { guia = app.windows().find(w => /home\.html/.test(w.url())); if (!guia) await espera(200); }
+  if (!guia) return 'o Guia abriu mas a janela home.html não apareceu';
+  await espera(700);
+  if (provaR3) { fs.mkdirSync(provaR3, { recursive: true }); await guia.screenshot({ path: path.join(provaR3, `${tema}-guia-aberto.png`) }).catch(() => {}); }
+  await guia.keyboard.press('Escape');
+  return (await ate(page, `!BS_FORK_BRIDGE.isGuideBlocked()`, 3000)) ? null : 'B no Guia não fechou';
+}

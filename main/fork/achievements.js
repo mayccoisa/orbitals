@@ -191,6 +191,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   }
   async function iconUrl(g, icon) {
     if (!icon) return '';
+    if (/^bsfile:\/\//i.test(icon)) return icon;
     if (/^https:\/\/(?:[a-z0-9-]+\.)*(?:steamstatic\.com|steamcommunity\.com|retroachievements\.org)\//i.test(icon)) return icon;
     if (!g.iconRoot) return '';
     const source = path.resolve(g.iconRoot, icon);
@@ -318,7 +319,11 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     const provider = match.shelf.id === 'x360' ? 'Xenia' : match.shelf.id === 'ps3' ? 'RPCS3' : 'RetroAchievements';
     const key = g ? g.key : `${provider}:${rawId}`;
     const previous = new Map((g && g.achievements || []).map(a => [a.id, a]));
-    const achievements = raw.achievements.map(a => normalizeAchievement({ id: a.id || a.title, name: a.title, description: a.desc, unlocked: a.earned, unlockedAt: a.date || a.earnedAt, points: a.points, icon: a.badge }));
+    const gradeRarity = { platinum: 1, gold: 5, silver: 20, bronze: 60 };
+    const achievements = raw.achievements.map(a => {
+      const rarity = a.rarity != null ? a.rarity : (a.type && gradeRarity[String(a.type).toLowerCase()] != null ? gradeRarity[String(a.type).toLowerCase()] : null);
+      return normalizeAchievement({ id: a.id || a.title, name: a.title, description: a.desc, unlocked: a.earned, unlockedAt: a.date || a.earnedAt, points: a.points, rarity, icon: a.badge });
+    });
     for (const a of achievements) { const old = previous.get(a.id); if (old && old.unlocked) { a.unlocked = true; a.unlockedAt = old.unlockedAt || a.unlockedAt; } }
     g = { ...(g || {}), key, libraryId: rawId, provider, providerGameId: String(raw.gameId || rawId), title: match.item.title, total: Number(raw.total) || achievements.length, updatedAt: Date.now(), achievements };
     games.set(key, g); await persist(); onEvent({ type: 'changed' }); return game(key);

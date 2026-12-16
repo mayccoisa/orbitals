@@ -1,10 +1,7 @@
 'use strict';
-// [FORK] Tema Console (fatia 3): Biblioteca em lombadas (D5, D7). A seção abre sempre na escolha de
-// plataforma; A numa lombada abre a grade daquela plataforma; A num jogo abre o perfil do jogo
-// (D11: nada aqui inicia jogo). Montada pela casca (console.js) na seção Biblioteca.
+// [FORK] Biblioteca do Tema Console (console.js).
 (function (root) {
-  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m)); // [FORK] idioma: util/i18n.js (sem ele, pt com parâmetros)
-  // [FORK] standard empty state (FORK_CONSOLE.emptyState); the old markup stays as fallback
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : String(typeof k === 'object' ? (p && p.n === 1 ? k.one : k.other) : k).replace(/\{(\w+)\}/g, (m, x) => (p && x in p ? p[x] : m));
   const emptyUi = (o, old) => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : old);
   const DAY = 86400000;
   const WINDOW_DAYS = 30;
@@ -12,9 +9,6 @@
   const collator = typeof Intl !== 'undefined' ? new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true }) : null;
   const byName = (a, b) => (collator ? collator.compare(String(a || ''), String(b || '')) : String(a || '').localeCompare(String(b || '')));
 
-  // ---- partes puras (testadas em tests/fork/theme-console-library.test.js) ----
-
-  // No PC: lojas separadas da estante pc e os jogos locais; o resto é emulador.
   function groupOf(p) {
     if (!p) return 'emu';
     const real = p._realShelf || p;
@@ -22,7 +16,6 @@
     return 'emu';
   }
 
-  // Segundos jogados por plataforma nos últimos 30 dias, a partir dos segundos por jogo.
   function platformSeconds(platforms, secByGame) {
     const out = {};
     for (const p of platforms || []) {
@@ -33,10 +26,7 @@
     return out;
   }
 
-  // D5: Todos os jogos primeiro; depois No PC e Emuladores, cada grupo por horas nos últimos 30 dias,
-  // desempate por horas totais e então pelo nome.
   function orderSpines(platforms, sec30, totals) {
-    // Jogos Locais stays even with no game: it's where folders are added (D1)
     const list = (platforms || []).filter(p => p && Array.isArray(p.games) && (p.games.length || p.id === 'local'));
     const all = list.find(p => p.id === 'all' || p.isVirtualAll) || null;
     const rest = list.filter(p => p !== all);
@@ -84,9 +74,9 @@
 
   function visibleLibTabs(showRepacks) {
     const base = showRepacks ? [...LIB_TABS, { id: 'repacks', label: 'Repacks', icon: 'download' }] : [...LIB_TABS];
-    return [...base, { id: 'downloads', label: 'Downloads', icon: 'download' }];
+    return [...base, { id: 'downloads', label: 'Downloads', icon: 'download' }, { id: 'apps', label: 'Apps', icon: 'music' }];
   }
-  const downloadsMod = () => root.FORK_STEAM_DOWNLOADS || null;
+  const hostMod = id => (id === 'apps' ? root.FORK_MUSIC_HUB : root.FORK_STEAM_DOWNLOADS) || null;
 
   const GRID_SORTS = [
     { id: 'name', label: t('Nome (A–Z)') },
@@ -226,11 +216,9 @@
   }
 
   function libTabsHtml(activeId, extra) {
-    const g = (root.FORK_CONSOLE && root.FORK_CONSOLE.glyph) || (k => `<span class="fkc-g fkc-g-trig" data-fkc-glyph="${k}">${k.toUpperCase()}</span>`);
-    const lt = g('lt');
-    const rt = g('rt');
+    // [FORK] H12 (HOME-FOCO-NO-JOGO): glifo de botão só no rodapé de dicas, nunca nas abas
     const btns = visibleLibTabs(st && st.repacksVisible).map(t => libTabBtnHtml(t, activeId)).join('');
-    return `<nav class="fkl-tabs" aria-label="${t('Visões da Biblioteca')}">${lt}${btns}${rt}${extra || ''}</nav>`;
+    return `<nav class="fkl-tabs" aria-label="${t('Visões da Biblioteca')}">${btns}${extra || ''}</nav>`;
   }
 
   // [FORK] Lojas (IMPORTAR-LOJAS-PLAN D1, D2, D16, D17): a biblioteca recebe também os jogos da conta ainda não
@@ -439,7 +427,7 @@
       const fallbackInner = root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : ic && ic.url
         ? `<span class="fk-cover-icon-card" style="--fk-icon-accent:${esc(ic.accent || '#1d3344')}"><img class="fk-cover-icon-img" src="${esc(ic.url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="fk-cover-icon-title">${esc(g.title)}</span></span>`
         : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`;
-      return `<button type="button" class="fkl-tile${ni || gone ? ' is-ni' : ''}${gone ? ' is-gone' : ''}" data-gi="${i}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
+      return `<button type="button" class="fkl-tile${ni || gone ? ' is-ni' : ''}${gone ? ' is-gone' : ''}" data-gi="${i}" data-gid="${esc(g.id)}" data-fx data-fx-group="content" data-fx-id="game-${esc(g.id)}"${i === 0 ? ' data-fx-default' : ''}
         data-fx-hints="ok:${t('Ver detalhes')};x:${t('Ordenar')}${mHint};back:${isFavView || p.id === 'all' ? t('Ir para a barra') : t('Plataformas')}${y3d()}" aria-label="${esc(g.title)}${ni ? ', ' + t('não instalado') : gone ? ', ' + t('desinstalado') : h ? ', ' + esc(h) : ''}${nv ? ', ' + t('novo') : ''}${a ? ', ' + t('{a} de {b} conquistas', { a: a.earned, b: a.total }) : ''}">
         <span class="fkl-cover">${fallbackInner}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${chip}${nv ? `<span class="fkl-new">${t('Novo')}</span>` : ''}${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}${root.FORK_RECOMP ? root.FORK_RECOMP.badgeHtml(g) : ''}</span>
         <span class="fkl-name">${esc(g.title)}</span>
@@ -480,7 +468,10 @@
       ? `<button type="button" class="fkc-btn" data-local-act="folders" data-fx data-fx-group="content" data-fx-id="local-add" data-fx-default data-fx-hints="ok:${t('Adicionar pasta')};back:${backHint}">${t('Adicionar pasta')}</button>`
       : '';
     const sortBtn = `<button type="button" class="fkc-btn fkl-sort-btn" data-lib-sort="1" data-fx data-fx-group="content" data-fx-id="lib-sort" data-fx-hints="ok:${t('Trocar ordenação')};x:${t('Ordenar')}${mHint};back:${backHint}" title="${t('Mudar ordenação (X)')}">${esc(t('Ordenar: {s}', { s: sortObj.label }))}</button>`;
-    return `<div class="fkl-head">${platLogo ? `<img class="fkl-head-logo" src="${esc(platLogo)}" alt="">` : ''}<h1 class="fkl-title">${esc(title)}</h1><p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${emuRefreshBtn}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
+    const headTitle = platLogo
+      ? `<h1 class="fkl-title" aria-label="${esc(title)}"><img class="fkl-head-logo" src="${esc(platLogo)}" alt="${esc(title)}"></h1>`
+      : `<h1 class="fkl-title">${esc(title)}</h1>`;
+    return `<div class="fkl-head">${headTitle}<p class="fkl-count" aria-label="${t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length })}">${ico('game')}${entries.length}</p>${localBtns}${steamBtns}${emuRefreshBtn}${sortBtn}${niN > 0 && p.id !== 'all' ? niBtnHtml(libIdOf(p), niOn, niN, 'x:' + t('Ordenar') + ';back:' + backHint, 'content') : ''}</div>
       ${fl ? L3().html(st, backHint, title) : ''}<div class="fkl-grid" role="list" aria-label="${esc(t('Jogos de {title}', { title }))}"${fl ? ' hidden' : ''}>${tiles || fl || st.vgNeed ? tiles : emptyUi({ icon: isFavView ? 'heart' : 'game', title: isFavView ? t('Nenhum favorito ainda') : isLocal ? t('Nenhuma pasta de jogos ainda') : allHidden ? t('Nenhum jogo instalado') : t('Nenhum jogo aqui'), text: emptyText, action: emptyAction || undefined }, `<p class="fkl-lead">${emptyText}</p>${emptyAction}`)}</div>`;
   }
 
@@ -518,6 +509,7 @@
     if (st.view === 'collections') return 'collections';
     if (st.view === 'repacks') return 'repacks';
     if (st.view === 'downloads') return 'downloads';
+    if (st.view === 'apps') return 'apps';
     if (st.view === 'favorites') return 'favorites';
     if (st.view === 'grid' && st.platId === 'all') return 'all';
     return 'spines';
@@ -525,15 +517,16 @@
 
   function setLibTab(tabId) {
     if (!st) return;
-    if (tabId !== 'downloads' && st.view === 'downloads' && downloadsMod() && downloadsMod().unmount) {
-      downloadsMod().unmount();
+    if ((st.view === 'downloads' || st.view === 'apps') && tabId !== st.view) {
+      const m = hostMod(st.view);
+      if (m && m.unmount) m.unmount();
     }
     if (tabId !== 'collections' && colsMod() && colsMod().isDeep()) {
       st.view = 'spines';
       colsMod().backToOverview();
     }
-    if (tabId === 'downloads') {
-      st.view = 'downloads';
+    if (tabId === 'downloads' || tabId === 'apps') {
+      st.view = tabId;
       st.platId = '';
       render();
       if (st.engine) st.engine.enterGroup('content');
@@ -601,14 +594,14 @@
       if (st.vg) { st.vg.destroy(); st.vg = null; }
       wrap.innerHTML = repackMod().renderHtml(tabsBar);
       repackMod().bind(wrap);
-    } else if (st.view === 'downloads') {
+    } else if (st.view === 'downloads' || st.view === 'apps') {
       if (st.io) { st.io.disconnect(); st.io = null; }
       if (st.vg) { st.vg.destroy(); st.vg = null; }
-      wrap.innerHTML = tabsBar + '<div class="fkl-dl-host"></div>';
-      const dlHost = wrap.querySelector('.fkl-dl-host');
-      if (dlHost && downloadsMod() && downloadsMod().mount) {
-        downloadsMod().mount(dlHost, { engine: st.engine, consoleMode: true, tab: st.dlTab });
-      }
+      const cls = st.view === 'apps' ? 'fkl-apps-host' : 'fkl-dl-host';
+      wrap.innerHTML = tabsBar + `<div class="${cls}"></div>`;
+      const h = wrap.querySelector('.' + cls);
+      const m = hostMod(st.view);
+      if (h && m && m.mount) m.mount(h, { engine: st.engine, consoleMode: true, tab: st.view === 'apps' ? st.appsTab : st.dlTab });
     } else if (st.view === 'favorites') {
       wrap.innerHTML = tabsBar + gridHtml({ id: 'favorites', games: [] }, true);
       watchCovers();
@@ -903,8 +896,8 @@
         const btn = tpl.firstElementChild;
         if (btn) {
           btn.addEventListener('click', () => setLibTab('repacks'));
-          const rtEl = tabsNav.querySelector('[data-fkc-glyph="rt"]');
-          if (rtEl) tabsNav.insertBefore(btn, rtEl);
+          const extraEl = tabsNav.querySelector(':scope > :not(.fkl-tab)');
+          if (extraEl) tabsNav.insertBefore(btn, extraEl);
           else tabsNav.appendChild(btn);
         }
       } else if (!vis && curBtn) {
@@ -985,7 +978,7 @@
     if (st.unsubRepack) { st.unsubRepack(); st.unsubRepack = null; }
     if (colsMod()) colsMod().unmount();
     if (st.repackReady && repackMod()) repackMod().unmount();
-    if (st.view === 'downloads' && downloadsMod() && downloadsMod().unmount) downloadsMod().unmount();
+    if (st.view === 'downloads' || st.view === 'apps') { const m = hostMod(st.view); if (m && m.unmount) m.unmount(); }
     st.token = null;
     if (st.host) st.host.innerHTML = '';
     st = null;
@@ -1018,14 +1011,12 @@
       }
       return repackMod().handleAction(act);
     }
-    if (st.view === 'downloads' && downloadsMod()) {
+    if ((st.view === 'downloads' || st.view === 'apps') && hostMod(st.view)) {
       const f = st.engine && st.engine.focused();
-      if (act === 'ok' && f && f.hasAttribute('data-ltab')) {
-        setLibTab(f.getAttribute('data-ltab'));
-        return true;
-      }
-      if (act === 'back') return 'bar';
-      const r = downloadsMod().handleAction ? downloadsMod().handleAction(act, st.engine) : false;
+      if (act === 'ok' && f && f.hasAttribute('data-ltab')) { setLibTab(f.getAttribute('data-ltab')); return true; }
+      if (st.view === 'downloads' && act === 'back') return 'bar';
+      const m = hostMod(st.view);
+      const r = m.handleAction ? m.handleAction(act, st.engine) : false;
       if (r === 'bar') return 'bar';
       if (r) return true;
     }
@@ -1075,6 +1066,11 @@
       if (!st) return;
       st.dlTab = req && req.tab;
       setLibTab('downloads');
+    },
+    openApps: req => {
+      if (!st) return;
+      st.appsTab = req && req.tab;
+      setLibTab('apps');
     },
     // Y na Biblioteca (console.js): false quando não cabe aqui, e o Y busca como em todo lugar
     toggle3d: () => {

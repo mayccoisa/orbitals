@@ -3410,24 +3410,24 @@ body.reduce-motion .fk-modal-backdrop * {
    [FORK] Orbitals Game Auto-Updater Modal, Progress Bar & Post-Update Toast
    ========================================================================== */
 .fk-upd-modal {
-  width: min(820px, 94vw);
-  max-height: min(86vh, 780px);
+  width: min(700px, 92vw);
+  max-height: min(84vh, 720px);
   display: flex;
   flex-direction: column;
   padding: 0 !important;
   overflow: hidden;
-  border-radius: 18px;
-  background: #0d131c;
-  border: 1px solid rgba(122, 242, 214, 0.14);
+  border-radius: 12px;
+  background: #10151f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 .fk-upd-hero {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 24px 28px 22px;
-  background: linear-gradient(125deg, #0f3842 0%, #0d2332 48%, #0d1520 100%);
+  gap: 14px;
+  padding: 16px 22px 14px;
+  background: linear-gradient(135deg, rgba(19, 45, 58, 0.72) 0%, rgba(16, 21, 31, 0.98) 65%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex: none;
   overflow: hidden;
@@ -3442,57 +3442,59 @@ body.reduce-motion .fk-modal-backdrop * {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   font-variant-numeric: tabular-nums;
 }
 .fk-upd-ver-old {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border-radius: 7px;
-  font-size: 12.5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 500;
+  line-height: 1.35;
   color: rgba(226, 232, 240, 0.76);
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 .fk-upd-ver-arrow {
-  color: rgba(148, 163, 184, 0.72);
-  font-size: 13px;
+  color: rgba(148, 163, 184, 0.65);
+  font-size: 12px;
 }
 .fk-upd-ver-new {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
-  border-radius: 7px;
-  font-size: 12.5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 600;
+  line-height: 1.35;
   color: #7af2d6;
-  background: rgba(61, 219, 182, 0.15);
-  border: 1px solid rgba(122, 242, 214, 0.42);
+  background: rgba(61, 219, 182, 0.14);
+  border: 1px solid rgba(122, 242, 214, 0.34);
 }
 .fk-upd-ver-meta-txt {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 400;
-  color: rgba(203, 213, 225, 0.7);
+  color: rgba(203, 213, 225, 0.65);
   margin-left: 2px;
 }
 .fk-upd-title {
-  margin: 12px 0 0;
-  font-size: clamp(21px, 2.1vw, 27px);
+  margin: 6px 0 0;
+  font-size: 18px;
   font-weight: 600;
-  line-height: 1.18;
+  line-height: 1.24;
   letter-spacing: -0.01em;
   color: #f5f7fa;
 }
 .fk-upd-brand {
   flex: none;
-  width: 74px;
-  height: 74px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
-  opacity: 0.92;
+  opacity: 0.9;
   pointer-events: none;
 }
 .fk-upd-brand-svg {
@@ -3505,48 +3507,48 @@ body.reduce-motion .fk-modal-backdrop * {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px 28px 24px !important;
+  padding: 16px 22px 18px !important;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 .fk-upd-body-center {
   align-items: center;
   justify-content: center;
-  min-height: 140px;
+  min-height: 120px;
   text-align: center;
 }
 .fk-upd-checking-txt {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 14px;
   color: rgba(203, 213, 225, 0.8);
 }
 .fk-upd-notice {
-  padding: 13px 16px;
-  border-radius: 11px;
-  background: rgba(30, 58, 95, 0.34);
-  border: 1px solid rgba(96, 165, 250, 0.28);
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(125, 211, 252, 0.2);
 }
 .fk-upd-notice.is-err {
   background: rgba(127, 29, 29, 0.3);
   border-color: rgba(248, 113, 113, 0.42);
 }
 .fk-upd-notice-label {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #7dd3fc;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 .fk-upd-notice.is-err .fk-upd-notice-label {
   color: #fca5a5;
 }
 .fk-upd-notice p {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.48;
-  color: rgba(226, 232, 240, 0.9);
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: rgba(226, 232, 240, 0.88);
 }
 .fk-upd-notes {
   display: flex;
@@ -3583,40 +3585,59 @@ body.reduce-motion .fk-modal-backdrop * {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 12.5px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.07);
   color: #7af2d6;
 }
-/* Novidades em tópicos (release-notes.js): título 600, explicação numa linha que abre com A ou clique.
-   Ícone por tipo só no traço, sem fundo; estado aberto e foco por fundo. */
+/* Novidades em constelação (release-notes.js): cada tópico é um ponto ligado por linha fina vertical aos
+   demais, com um tom por tipo (Novo/Melhoria/Correção). Estado por fundo e cor de texto, sem barra lateral
+   nem sombra colorida; hierarquia por peso e tamanho, com teto de 600. */
+/* Tons da constelação (marca, renderer/fork/brand/mark.js): faces no escuro, laterais no claro. */
+:root {
+  --fk-rn-new: #35d4b0;
+  --fk-rn-improve: #8b7bef;
+  --fk-rn-fix: #f16d83;
+  --fk-rn-rail: rgba(255, 255, 255, 0.14);
+}
+:root[data-theme="light"] {
+  --fk-rn-new: #1c9479;
+  --fk-rn-improve: #5a49c0;
+  --fk-rn-fix: #bd4156;
+  --fk-rn-rail: rgba(20, 21, 26, 0.16);
+}
 .fk-rn-sec + .fk-rn-sec { margin-top: 4px; }
 .fk-rn-head,
 .fk-rn-host .fk-rn-head {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   padding: 0 12px;
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
-  color: rgba(226, 232, 240, 0.7);
+  letter-spacing: 0.02em;
+  color: rgba(226, 232, 240, 0.6);
 }
-.fk-rn-host .fk-rn-list { padding: 0; gap: 2px; }
+.fk-rn-host .fk-rn-list { padding: 0; gap: 0; }
 .fk-rn-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  gap: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
+.fk-rn-item.tone-new { --fk-rn-tone: var(--fk-rn-new); }
+.fk-rn-item.tone-improve { --fk-rn-tone: var(--fk-rn-improve); }
+.fk-rn-item.tone-fix { --fk-rn-tone: var(--fk-rn-fix); }
 .fk-rn-row {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
   width: 100%;
   box-sizing: border-box;
-  padding: 9px 12px;
+  padding: 8px 12px 8px 34px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -3626,29 +3647,60 @@ body.reduce-motion .fk-modal-backdrop * {
 .fk-rn-btn:hover { background: rgba(255, 255, 255, 0.045); }
 .fk-rn-btn.is-open { background: rgba(255, 255, 255, 0.06); }
 .fk-rn-btn:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.85); outline-offset: 2px; }
-.fk-rn-ico {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-  color: rgba(226, 232, 240, 0.62);
+/* Trilho da constelação: linha fina que liga os pontos, com o ponto centrado na altura do tópico. */
+.fk-rn-rail {
+  position: absolute;
+  left: 11px;
+  top: 0;
+  bottom: 0;
+  width: 11px;
 }
-.fk-rn-ico svg { width: 100%; height: 100%; display: block; }
+.fk-rn-rail::before,
+.fk-rn-rail::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  background: var(--fk-rn-rail);
+}
+.fk-rn-rail::before { top: 0; bottom: 50%; }
+.fk-rn-rail::after { top: 50%; bottom: 0; }
+.fk-rn-item:first-child .fk-rn-rail::before { display: none; }
+.fk-rn-item:last-child .fk-rn-rail::after { display: none; }
+.fk-rn-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--fk-rn-tone);
+}
 .fk-rn-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.fk-rn-title { font-size: 14px; font-weight: 600; line-height: 1.35; color: #f8fafc; }
+.fk-rn-kind {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  color: var(--fk-rn-tone);
+  margin-bottom: 1px;
+}
+.fk-rn-title { font-size: 13px; font-weight: 500; line-height: 1.3; color: #f8fafc; }
 .fk-rn-desc {
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 400;
-  line-height: 1.45;
-  color: rgba(226, 232, 240, 0.74);
+  line-height: 1.4;
+  color: rgba(226, 232, 240, 0.68);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.fk-rn-btn.no-title .fk-rn-desc { color: rgba(226, 232, 240, 0.88); }
+.fk-rn-btn.no-title .fk-rn-desc { color: rgba(226, 232, 240, 0.8); }
 .fk-rn-btn.is-open .fk-rn-desc { white-space: normal; overflow: visible; }
-/* Como funciona: print do app embaixo do texto, só com o tópico aberto. Alinha com o texto (ícone 18 + gap 12 + padding 12). */
-.fk-rn-fig { display: none; margin: 6px 12px 10px 42px; }
+/* Como funciona: print do app embaixo do texto, só com o tópico aberto. Alinha com o texto (trilho + afastamento). */
+.fk-rn-fig { display: none; margin: 4px 12px 8px 34px; }
 .fk-rn-btn.is-open + .fk-rn-fig { display: block; }
 .fk-rn-img {
   display: block;
@@ -3656,20 +3708,17 @@ body.reduce-motion .fk-modal-backdrop * {
   max-width: 100%;
   height: auto;
   max-height: 52vh;
-  border-radius: 8px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
-.fk-rn-cap { margin-top: 6px; font-size: 12.5px; font-weight: 400; line-height: 1.4; color: rgba(226, 232, 240, 0.66); }
-body.fkc-console-theme .fk-rn-fig { margin: max(6px, calc(8 * var(--u))) max(12px, calc(18 * var(--u))) max(10px, calc(14 * var(--u))) calc(max(12px, calc(18 * var(--u))) + max(20px, calc(28 * var(--u))) + max(12px, calc(16 * var(--u)))); }
-body.fkc-console-theme .fk-rn-img { border-radius: max(8px, calc(11 * var(--u))); }
-body.fkc-console-theme .fk-rn-cap { font-size: var(--fs-label); color: var(--fkc-ink-2, rgba(243, 239, 232, 0.7)); }
+.fk-rn-cap { margin-top: 6px; font-size: 12px; font-weight: 400; line-height: 1.4; color: rgba(226, 232, 240, 0.6); }
 .fk-rn-em { font-weight: 600; color: rgba(248, 250, 252, 0.94); }
 .fk-rn-code {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.92em;
   padding: 0 5px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.07);
 }
 .fk-rn-sr {
@@ -3680,36 +3729,65 @@ body.fkc-console-theme .fk-rn-cap { font-size: var(--fs-label); color: var(--fkc
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-.fk-rn-hint { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; color: rgba(226, 232, 240, 0.74); }
-/* Modo Console: medidas de docs/CONSOLE-ESCALA-TIPOGRAFIA.md (1280x800: item 17, corpo 16, rótulo 15) */
-body.fkc-console-theme .fk-upd-notes {
+.fk-rn-hint { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; color: rgba(226, 232, 240, 0.7); }
+/* Cabeçalho do card pós-atualização: título 16/500 e meta discreta, como no protótipo. */
+.fk-upd-notes-head {
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex: none;
+}
+.fk-upd-notes-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #f5f7fa;
+}
+.fk-upd-notes-meta {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: rgba(203, 213, 225, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+/* Modo Console: fonte maior para a TV (medidas de docs/CONSOLE-ESCALA-TIPOGRAFIA.md). */
+body.fkc-console-theme .fk-upd-modal {
   --u: min(calc(100vw / 1920), calc(100vh / 1080));
   --fs-item: max(17px, calc(24 * var(--u)));
   --fs-body: max(16px, calc(22 * var(--u)));
   --fs-label: max(15px, calc(19 * var(--u)));
-  gap: max(14px, calc(20 * var(--u)));
 }
+body.fkc-console-theme .fk-upd-notes { gap: max(14px, calc(20 * var(--u))); }
+body.fkc-console-theme .fk-upd-notes-head { padding: max(16px, calc(22 * var(--u))) max(18px, calc(24 * var(--u))) max(14px, calc(18 * var(--u))); }
+body.fkc-console-theme .fk-upd-notes-title { font-size: max(20px, calc(28 * var(--u))); }
+body.fkc-console-theme .fk-upd-notes-meta { font-size: var(--fs-label); }
 body.fkc-console-theme .fk-rn-head { font-size: var(--fs-label); color: var(--fkc-ink-2, rgba(243, 239, 232, 0.7)); }
-body.fkc-console-theme .fk-rn-row { gap: max(12px, calc(16 * var(--u))); padding: max(10px, calc(14 * var(--u))) max(12px, calc(18 * var(--u))); border-radius: max(11px, calc(15 * var(--u))); }
-body.fkc-console-theme .fk-rn-ico { width: max(20px, calc(28 * var(--u))); height: max(20px, calc(28 * var(--u))); margin-top: 0; color: var(--fkc-ink-2, rgba(243, 239, 232, 0.7)); }
+body.fkc-console-theme .fk-rn-row { gap: max(12px, calc(16 * var(--u))); padding: max(10px, calc(13 * var(--u))) max(12px, calc(18 * var(--u))) max(10px, calc(13 * var(--u))) max(34px, calc(46 * var(--u))); border-radius: 4px; }
+body.fkc-console-theme .fk-rn-rail { left: max(11px, calc(15 * var(--u))); }
+body.fkc-console-theme .fk-rn-dot { width: max(7px, calc(9 * var(--u))); height: max(7px, calc(9 * var(--u))); }
+body.fkc-console-theme .fk-rn-kind { font-size: var(--fs-label); }
 body.fkc-console-theme .fk-rn-title { font-size: var(--fs-item); line-height: 1.3; color: var(--fkc-ink, #f3efe8); }
 body.fkc-console-theme .fk-rn-desc { font-size: var(--fs-body); line-height: 1.45; color: var(--fkc-ink-2, rgba(243, 239, 232, 0.74)); }
+body.fkc-console-theme .fk-rn-fig { margin: max(4px, calc(6 * var(--u))) max(12px, calc(18 * var(--u))) max(8px, calc(10 * var(--u))) max(34px, calc(46 * var(--u))); }
+body.fkc-console-theme .fk-rn-img { border-radius: 4px; }
+body.fkc-console-theme .fk-rn-cap { font-size: var(--fs-label); color: var(--fkc-ink-2, rgba(243, 239, 232, 0.7)); }
 body.fkc-console-theme .fk-rn-btn.fk-pad-focus { background: #f3efe8; outline: 2px solid #fff; outline-offset: 3px; }
 body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-title,
 body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-desc,
-body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-ico,
+body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-kind,
 body.fkc-console-theme .fk-rn-btn.fk-pad-focus .fk-rn-em { color: #14151a; }
 body.fkc-console-theme .fk-rn-hint { font-size: max(15px, calc(19 * min(100vw / 1920, 100vh / 1080))); font-weight: 500; color: var(--fkc-ink-2, rgba(243, 239, 232, 0.74)); }
 /* Barra de atualização fixa no rodapé */
 .fk-upd-footer {
   flex: none;
   position: relative;
-  background: #0b111a;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  background: #0c1018;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 .fk-upd-foot-bar {
   width: 100%;
-  height: 4px;
+  height: 3px;
   background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
   position: relative;
@@ -3739,15 +3817,15 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 28px 18px;
+  gap: 14px;
+  padding: 12px 22px 14px;
 }
 .fk-upd-foot-info {
   min-width: 0;
   flex: 1 1 auto;
 }
 .fk-upd-foot-title {
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.25;
   color: #f5f7fa;
@@ -3757,11 +3835,11 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   text-overflow: ellipsis;
 }
 .fk-upd-foot-sub {
-  margin-top: 3px;
-  font-size: 12.5px;
+  margin-top: 2px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
-  color: rgba(203, 213, 225, 0.7);
+  color: rgba(203, 213, 225, 0.68);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -3770,7 +3848,7 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
 .fk-upd-foot-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex: none;
 }
 .fk-upd-btn-later,
@@ -3782,36 +3860,40 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  border-radius: 12px;
-  font-size: 14px;
-  line-height: 1.2;
+  gap: 7px;
+  height: 36px;
+  min-height: 36px;
+  min-width: 84px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
   transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
 }
 .fk-upd-btn-later {
-  padding: 10px 16px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: rgba(226, 232, 240, 0.84);
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(241, 245, 249, 0.9);
   font-weight: 500;
 }
 .fk-upd-btn-later:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
 }
 .fk-upd-btn-cancel {
-  padding: 10px 18px;
-  border: 1px solid rgba(248, 113, 113, 0.36);
-  background: rgba(185, 28, 28, 0.22);
-  color: #fecaca;
+  padding: 0 16px;
+  border: 1px solid rgba(248, 113, 113, 0.32);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
   font-weight: 500;
 }
 .fk-upd-btn-cancel:hover {
-  background: rgba(185, 28, 28, 0.36);
+  background: rgba(239, 68, 68, 0.24);
+  color: #fecaca;
 }
 .fk-upd-btn-install {
-  padding: 10px 22px;
+  padding: 0 18px;
   border: 0;
   background: #3ddbb6;
   color: #06211c;
@@ -3824,30 +3906,57 @@ body.reduce-motion .fk-upd-foot-bar.indeterminate .fk-upd-bar-fill {
   opacity: 0.6;
   cursor: default;
 }
+/* "Entendi" do card pós-atualização: retângulo simples, raio pequeno, estado por fundo e cor. */
+.fk-upd-btn-ok {
+  appearance: none;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  height: 36px;
+  min-height: 36px;
+  min-width: 84px;
+  border: 0;
+  border-radius: 8px;
+  background: #f3efe8;
+  color: #14151a;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.fk-upd-btn-ok:hover {
+  background: #ffffff;
+}
 .fk-upd-btn-ico {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   flex: none;
 }
 .fk-upd-btn-later.fk-pad-focus,
 .fk-upd-btn-cancel.fk-pad-focus,
 .fk-upd-btn-install.fk-pad-focus,
+.fk-upd-btn-ok.fk-pad-focus,
 .fk-upd-btn-later:focus-visible,
 .fk-upd-btn-cancel:focus-visible,
-.fk-upd-btn-install:focus-visible {
+.fk-upd-btn-install:focus-visible,
+.fk-upd-btn-ok:focus-visible {
   outline: 2px solid #ffffff !important;
-  outline-offset: 3px !important;
+  outline-offset: 2px !important;
   box-shadow: none !important;
 }
 .fk-upd-btn-later.fk-pad-focus {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 @media (max-width: 640px) {
-  .fk-upd-hero { padding: 18px 20px; }
-  .fk-upd-brand { width: 54px; height: 54px; }
-  .fk-upd-body { padding: 16px 20px !important; }
-  .fk-upd-foot-row { flex-direction: column; align-items: stretch; padding: 14px 20px; }
+  .fk-upd-hero { padding: 14px 16px; }
+  .fk-upd-brand { width: 34px; height: 34px; }
+  .fk-upd-body { padding: 14px 16px !important; }
+  .fk-upd-foot-row { flex-direction: column; align-items: stretch; padding: 12px 16px; }
   .fk-upd-foot-actions { justify-content: flex-end; }
 }
 .fk-upd-pill-btn {
@@ -5125,10 +5234,12 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   object-fit: contain;
   display: block;
 }
-/* [FORK] Card composto para jogos sem capa vertical: ícone do .exe centralizado sobre fundo da cor dominante */
+/* [FORK] Card composto para jogos sem capa vertical: ícone do .exe centralizado sobre fundo da cor dominante.
+   Absoluto como a capa e o .fk-game-cover-fallback: as caixas de capa (.rc-card-art, .fk-game-cover) têm a altura
+   no padding-top, e um filho no fluxo somava a própria altura à proporção (cartão maior, nome mais baixo). */
 .fk-cover-icon-card {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -6258,3 +6369,35 @@ body.perf-handheld #forkHub.fk-hub-leaving { transition: none; }
 .fk-loc-card.is-gone .fk-loc-poster > img,
 .fk-loc-card.is-gone .fk-loc-poster > .fk-defcover,
 .fk-loc-card.is-gone .fk-loc-poster > .fk-loc-fallback { filter: grayscale(.85) brightness(.55); }
+
+/* [FORK] DESKTOP-LANCAMENTO D4: "Jogando agora" no cartão do jogo em sessão, Desktop e Console.
+   O cartão não muda de tamanho: véu e rótulo são absolutos dentro da capa. Pulso só em opacity (compositor),
+   sem barra lateral nem sombra colorida; estado por fundo e cor de texto. Com movimento reduzido fica parado. */
+.fk-np-host { position: relative; }
+[data-fk-playing] .fk-np-veil {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
+  background: rgba(255, 255, 255, .10); opacity: 0;
+  animation: fk-np-pulse 2.4s ease-in-out infinite;
+}
+[data-fk-playing] .fk-np-label {
+  position: absolute; inset-inline-start: 8px; inset-block-end: 8px; z-index: 4; pointer-events: none;
+  max-inline-size: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(10, 12, 16, .82); color: #fff;
+  font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .01em;
+  animation: fk-np-label 2.4s ease-in-out infinite;
+}
+@keyframes fk-np-pulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes fk-np-label { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-fk-playing] .fk-np-veil, [data-fk-playing] .fk-np-label { animation: none; }
+  [data-fk-playing] .fk-np-veil { opacity: .6; }
+}
+/* No Console o selo de plataforma mora no mesmo canto do rótulo: enquanto o jogo está em sessão, sai o selo.
+   No Desktop os selos ficam no topo (.fk-game-plat-badge, .rc-card-plat-chip) e não colidem. */
+[data-fk-playing] .fkc-plat-chip { visibility: hidden; }
+.fkh-tile .fk-np-label, .fkl-cover .fk-np-label {
+  inset-inline-start: calc(10 * var(--fkc-u)); inset-block-end: calc(10 * var(--fkc-u));
+  padding: calc(6 * var(--fkc-u)) calc(12 * var(--fkc-u)); border-radius: calc(8 * var(--fkc-u));
+  font-size: calc(18 * var(--fkc-u)); line-height: 1.3;
+}

@@ -48,6 +48,43 @@ const nomesTiles = `${tiles}.map(e => (e.querySelector('.fkl-name') || e).textCo
 
 export const FLUXOS_BIBLIOTECA = [
   {
+    // Bug do ROG Ally (12/12/2026): jogo local sem capa, com ícone do .exe, saía com o cartão maior que os vizinhos
+    // e o nome mais baixo. Os Jogos Locais da semente ganham o ícone do .exe no boot, como no app real.
+    id: 'fluxo-desk-capa-sem-capa-alinhada', tema: 'padrao', toca: [...DESK, 'renderer/fork/fork.css'],
+    descricao: 'Desktop: na fileira Adicionados recentemente o cartão do jogo sem capa tem o tamanho dos com capa e o nome na mesma linha',
+    rodar: async page => {
+      const m = await inicio(page, 'recomp-hub'); if (m) return m;
+      // Os ícones do .exe dos Jogos Locais da semente saem no estágio 3 do boot, como no app real. A fileira do Início
+      // não lista os locais da semente, então o preparo troca a arte de um cartão pela que o próprio renderGameRowHtml
+      // emite para um jogo sem capa com ícone (FORK_LAZY_COVERS.fallbackHtml com o ícone real do E2E Gama).
+      if (!(await ate(page, `!!FORK_LAZY_COVERS.iconOf(${JSON.stringify(LOCAIS[2].id)})`, 20000))) return "o ícone do .exe do jogo local não chegou";
+      const sec = `document.querySelector('#forkHub .rc-row-sec[data-row="recent"]')`;
+      if (!(await ate(page, `!!${sec}`))) return "a fileira Adicionados recentemente não montou";
+      await page.evaluate(`${sec}.scrollIntoView({ block: 'center' })`);
+      if (!(await ate(page, `${sec}.querySelectorAll('.rc-card-art > img').length >= 3`, 10000))) return "as capas da fileira não carregaram";
+      await page.evaluate(`(() => { const art = ${sec}.querySelectorAll('.rc-card-art')[1]; art.firstElementChild.outerHTML = FORK_LAZY_COVERS.fallbackHtml(${JSON.stringify(LOCAIS[2].title)}, { id: ${JSON.stringify(LOCAIS[2].id)} }); art.closest('.rc-card').querySelector('.rc-card-title').textContent = ${JSON.stringify(LOCAIS[2].title)}; })()`);
+      if (!(await ate(page, `!!${sec}.querySelector('.rc-card-art > .fk-cover-icon-card')`))) return "o cartão sem capa com ícone não montou";
+      await page.waitForTimeout(300);
+      const med = await page.evaluate(`(() => {
+        const r = e => { const b = e.getBoundingClientRect(); return { x: Math.round(b.left), w: +b.width.toFixed(1), h: +b.height.toFixed(1), top: +b.top.toFixed(1) }; };
+        return [...${sec}.querySelectorAll('.rc-card')].filter(c => c.getClientRects().length).map(c => ({
+          semCapa: !!c.querySelector('.rc-card-art > .fk-cover-icon-card'),
+          titulo: c.querySelector('.rc-card-title').textContent.trim(),
+          card: r(c), arte: r(c.querySelector('.rc-card-art')), nome: r(c.querySelector('.rc-card-title'))
+        }));
+      })()`);
+      console.log('  [capa-sem-capa] ' + JSON.stringify(med));
+      const com = med.find(x => !x.semCapa), sem = med.filter(x => x.semCapa);
+      const fora = (a, b) => Math.abs(a - b) > 1;
+      for (const s of sem) {
+        if (fora(s.arte.w, com.arte.w) || fora(s.arte.h, com.arte.h)) return `capa de "${s.titulo}" ${s.arte.w}x${s.arte.h} contra ${com.arte.w}x${com.arte.h} de "${com.titulo}"`;
+        if (fora(s.card.h, com.card.h)) return `cartão de "${s.titulo}" com ${s.card.h} px de altura contra ${com.card.h} px`;
+        if (fora(s.nome.top, com.nome.top)) return `nome de "${s.titulo}" em y=${s.nome.top} contra y=${com.nome.top} do vizinho com capa`;
+      }
+      return null;
+    }
+  },
+  {
     id: 'fluxo-desk-bib-plataformas', tema: 'padrao', toca: DESK,
     descricao: 'Desktop: grade de plataformas com Toda a Biblioteca e Jogos Locais; uma plataforma abre com a contagem do cartão',
     rodar: async page => {
