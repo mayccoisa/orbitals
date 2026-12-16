@@ -19,6 +19,8 @@
   const normAchKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
   const PLAT_VIEW_KEY = 'fk.desktop.platView';
+  const GRID_VIEW_KEY = 'fk.desktop.gridView';
+  const FLT = () => root.FORK_DESKTOP_LIBRARY_FILTERS || null;
 
   // ---- Funções puras (exportadas para tests/fork/desktop-library.test.js) ----
 
@@ -97,12 +99,20 @@
   let repackChecked = false;
   let coverWatch = null;
   let searchTimer = null;
+  let vgrid = null;
+  let docKeyHandler = null;
+  let docClickHandler = null;
 
   const uiState = {
     subTab: 'spines',      // 'spines' | 'collections' | 'favorites' | 'all' | 'downloads' | 'repacks'
     platView: 'grid',      // 'grid' | 'showcase'
+    gridView: 'grid',      // 'grid' | 'compact' | 'list'
     showcaseIdx: 0,
-    drillColId: null
+    drillColId: null,
+    drawerOpen: false,
+    openPop: '',           // '' | 'view' | 'actions'
+    collapsed: {},
+    filters: { sort: 'az', install: [], platforms: [], statuses: [], achievements: [], genres: [] }
   };
 
   function getSavedPlatView() {
@@ -110,6 +120,20 @@
   }
   function savePlatView(v) {
     try { if (root.localStorage) root.localStorage.setItem(PLAT_VIEW_KEY, v); } catch (_) {}
+  }
+  function getSavedGridView() {
+    try {
+      const v = root.localStorage && root.localStorage.getItem(GRID_VIEW_KEY);
+      return v === 'compact' || v === 'list' ? v : 'grid';
+    } catch (_) { return 'grid'; }
+  }
+  function saveGridView(v) {
+    try { if (root.localStorage) root.localStorage.setItem(GRID_VIEW_KEY, v); } catch (_) {}
+  }
+  function resetFilters(defaultSort) {
+    const f = FLT();
+    uiState.filters = f ? f.createDefaultState() : { sort: 'az', install: [], platforms: [], statuses: [], achievements: [], genres: [] };
+    if (defaultSort) uiState.filters.sort = defaultSort;
   }
 
   function forkApi() { return (root.boxshelf && root.boxshelf.fork) || null; }
@@ -259,7 +283,7 @@
     </span>`;
   }
 
-  function tabsBarHtml(favCount, allCount) {
+  function tabsBarHtml(favCount, allCount, rightHtml) {
     const tabs = [
       { id: 'spines', label: t('Plataformas'), icon: 'spines', cnt: 0 },
       { id: 'collections', label: t('Coleções'), icon: 'collections', cnt: colCache.items.length },
@@ -270,8 +294,8 @@
     ];
     if (repackAllowed) tabs.push({ id: 'repacks', label: 'Repacks', icon: 'box', cnt: 0 });
 
-    let extra = '';
-    if (uiState.subTab === 'spines') {
+    let extra = rightHtml || '';
+    if (!extra && uiState.subTab === 'spines') {
       extra = `
         <div class="fkdl-view-seg" role="group" aria-label="${t('Modo de visualização')}">
           <button type="button" class="fkdl-view-opt${uiState.platView === 'grid' ? ' sel' : ''}" data-fkdl-pview="grid">${ICONS.library}<span>${t('Grade')}</span></button>
@@ -296,50 +320,33 @@
     `;
   }
 
-  function gameTileHtml(x, showPlatChip, stats, favSet) {
+  function gameTileHtml(x, showPlatChip, stats, favSet, gi, gameCfgMap) {
+    const f = FLT();
+    if (!f || !f.gameTileHtml) return '';
     const g = x.g;
     const stG = stats[g.id];
-    const isFav = favSet.has(g.id);
     const isNi = g.installed === false;
-    const isRunning = !!(st.ctx && st.ctx.isGameRunning && st.ctx.isGameRunning(g.id));
     const art = realArtOf(g);
     const fallback = (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.fallbackHtml)
       ? root.FORK_LAZY_COVERS.fallbackHtml(g.title, g)
       : `<div class="rh-cover-fb">${esc(g.title)}</div>`;
-    const platChip = showPlatChip && st.opts && st.opts.platChipHtml ? st.opts.platChipHtml(x) : '';
-    const a = achFor(g);
-    const hoursTxt = isNi ? t('Não instalado') : (stG && stG.totalSec ? fmtYearHours(stG.totalSec) : '- h');
-
-    return `
-      <div class="rc-card fkdl-tile${isNi ? ' is-ni' : ''}" data-gid="${esc(g.id)}" data-sid="${esc(x.sh.id)}">
-        <div class="rc-card-art">
-          ${art ? `<img src="${esc(art)}" alt="" loading="lazy" decoding="async">` : fallback}
-          ${isFav ? `<span class="fkdl-fav-dot" aria-hidden="true">${ICONS.star}</span>` : ''}
-          ${platChip}
-          ${root.FORK_STEAM_DOWNLOADS ? root.FORK_STEAM_DOWNLOADS.badgeHtml(g.id) : ''}
-          ${isRunning ? `<span class="fk-playing-pill">${t('Jogando agora')}</span>` : ''}
-          <div class="fkdl-hover-bar">
-            <div class="fkdl-hover-top">
-              <button type="button" class="fkdl-fav-btn${isFav ? ' is-fav' : ''}" data-fkdl-fav="${esc(g.id)}" aria-label="${isFav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')}" title="${isFav ? t('Remover dos favoritos') : t('Favoritar')}">
-                ${isFav ? ICONS.star : ICONS.starLine}
-              </button>
-            </div>
-            <div class="fkdl-hover-bottom">
-              <button type="button" class="fkdl-play-quick${isNi ? ' is-install' : ''}" data-fkdl-play="${esc(g.id)}">
-                ${isNi ? ICONS.download : ICONS.play}<span>${isNi ? t('Instalar') : isRunning ? t('Jogando') : t('Jogar')}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="rc-card-body">
-          <div class="rc-card-title" title="${esc(g.title)}">${esc(g.title)}</div>
-          <div class="fkdl-tile-meta">
-            <span class="fkdl-hours">${ICONS.clock}<span>${esc(hoursTxt)}</span></span>
-            <span class="fkdl-ach${a && a.earned >= a.total ? ' is-done' : ''}">${a ? `${ICONS.trophy}<span>${a.earned}/${a.total}</span>` : ''}</span>
-          </div>
-        </div>
-      </div>
-    `;
+    return f.gameTileHtml({
+      x,
+      showPlatChip,
+      stG,
+      isFav: favSet.has(g.id),
+      isNi,
+      isRunning: !!(st.ctx && st.ctx.isGameRunning && st.ctx.isGameRunning(g.id)),
+      art,
+      fallback,
+      platChip: showPlatChip && st.opts && st.opts.platChipHtml ? st.opts.platChipHtml(x) : '',
+      a: achFor(g),
+      hoursTxt: isNi ? t('Não instalado') : (stG && stG.totalSec ? fmtYearHours(stG.totalSec) : '- h'),
+      gi,
+      gameCfgMap,
+      viewMode: uiState.gridView,
+      ic: ICONS
+    });
   }
 
   function renderPlatformsGrid(cards, allCount, pStats, gStats) {
@@ -494,65 +501,64 @@
     `;
   }
 
-  function renderGameListView({ title, logo, subText, entries, showPlatChip, showBack, showChips, shelves, meta, allCount, filterSys, search, sort, rightIconsHtml }) {
+  function actionsMenuHtml(filterSys, isAll, steamBusy) {
+    const f = FLT();
+    return f && f.actionsMenuHtml ? f.actionsMenuHtml(filterSys, isAll, steamBusy, ICONS) : '';
+  }
+
+  function prepareGameList({ entries, meta, search, defaultSort, defaultShowNotInstalled, showPlatforms, showInstall }) {
+    const f = FLT();
     const stats = (st.ctx && st.ctx.getGameStats && st.ctx.getGameStats()) || {};
-    const favArr = ((st.ctx && st.ctx.getConfig && st.ctx.getConfig().ui && st.ctx.getConfig().ui.favorites) || []);
+    const cfg = (st.ctx && st.ctx.getConfig && st.ctx.getConfig()) || {};
+    const gameCfgMap = cfg.games || {};
+    const favArr = (cfg.ui && cfg.ui.favorites) || [];
     const favSet = new Set(favArr);
-    const list = filterAndSortEntries(entries, search, sort, stats);
 
-    return `
-      ${showBack ? `<div class="rcd-lib-top"><button type="button" class="fk-back" data-rcback="platforms" aria-label="${t('Voltar para a Biblioteca')}" title="${t('Voltar para a Biblioteca (Esc)')}">${ICONS.back}<span>${t('Voltar')}</span></button></div>` : ''}
-      <div class="rcd-head rcd-lib-head">
-        <div class="fkdl-title-wrap">
-          ${logo ? `<img class="fkdl-plat-head-logo" src="${esc(logo)}" alt="">` : ''}
-          <div>
-            ${title ? `<h1 class="rcd-title">${esc(title)}</h1>` : ''}
-            ${subText ? `<p class="rcd-sub fkdl-tnum">${esc(subText)}</p>` : ''}
-          </div>
-        </div>
-        <span class="rcd-sp"></span>
-        <label class="rcd-search">
-          ${ICONS.search}
-          <input class="fk-search" id="rcLibSearch" type="search" aria-label="${esc(t('Buscar na biblioteca'))}" placeholder="${esc(title ? t('Buscar em {lugar}', { lugar: title }) : t('Buscar na biblioteca'))}" value="${esc(search)}">
-        </label>
-        <div class="rcd-seg" role="group" aria-label="${t('Ordenar jogos')}">
-          ${[['az', t('A a Z')], ['played', t('Mais jogados')], ['recent', t('Recentes')]].map(([k, l]) =>
-            `<button type="button" class="fk-sort-pill ${sort === k ? 'active' : ''}" data-lsort="${k}" aria-pressed="${sort === k}">${l}</button>`
-          ).join('')}
-        </div>
-        ${rightIconsHtml ? `<div class="rcd-ic-row">${rightIconsHtml}</div>` : ''}
-      </div>
+    if (!f) {
+      const list = filterAndSortEntries(entries, search, uiState.filters.sort || defaultSort || 'az', stats);
+      return { list, facets: {}, stats, favSet, gameCfgMap, filterCount: 0 };
+    }
+    const facets = f.buildFacets(entries, { meta, gameCfgMap, achFor });
+    const list = f.applyFiltersAndSort(entries, uiState.filters, {
+      query: search,
+      stats,
+      gameCfgMap,
+      achFor,
+      defaultShowNotInstalled
+    });
+    const filterCount = f.countActiveFilters(uiState.filters);
+    return { list, facets, stats, favSet, gameCfgMap, filterCount, showPlatforms, showInstall, defaultSort: defaultSort || 'az' };
+  }
 
-      ${showChips ? `
-        <div class="rcd-chips" role="group" aria-label="${t('Filtrar por plataforma')}">
-          <button type="button" class="fk-sort-pill rcd-chip ${filterSys === 'all' ? 'active' : ''}" data-lsys="all" aria-pressed="${filterSys === 'all'}">${t('Todas')} <span class="rcd-chip-n">${allCount}</span></button>
-          ${shelves.map(s => `<button type="button" class="fk-sort-pill rcd-chip ${filterSys === s.id ? 'active' : ''}" data-lsys="${esc(s.id)}" aria-pressed="${filterSys === s.id}">${esc(s.id === 'local' ? t('Locais') : ((meta[s.id] && meta[s.id].short) || s.name))} <span class="rcd-chip-n">${(s.games || []).length}</span></button>`).join('')}
-        </div>
-      ` : ''}
-
-      ${list.length ? `
-        <div class="rcd-lib-grid fkdl-grid">
-          ${list.slice(0, 240).map(x => gameTileHtml(x, showPlatChip, stats, favSet)).join('')}
-        </div>
-      ` : `
-        <div class="fkdl-empty">
-          <h3>${t('Nenhum jogo encontrado')}</h3>
-          <p>${search ? t('Tente limpar a busca ou trocar o filtro de plataforma.') : t('Nenhum jogo nesta lista ainda.')}</p>
-        </div>
-      `}
-    `;
+  function renderGameListBody(prepared, opts) {
+    const f = FLT();
+    const o = opts || {};
+    const { list, facets, stats, favSet, gameCfgMap } = prepared;
+    const useVgrid = !!(root.FORK_VGRID && list.length >= root.FORK_VGRID.MIN);
+    st.activeList = list;
+    st.activeListOpts = { showPlatChip: !!o.showPlatChip, stats, favSet, gameCfgMap, useVgrid, filterSys: o.filterSys || 'all' };
+    const gridInner = useVgrid ? '' : list.map((x, idx) => gameTileHtml(x, o.showPlatChip, stats, favSet, idx, gameCfgMap)).join('');
+    return f && f.listBodyHtml ? f.listBodyHtml({
+      list, facets, filterState: uiState.filters, drawerOpen: uiState.drawerOpen, collapsed: uiState.collapsed,
+      showPlatforms: prepared.showPlatforms, showInstall: prepared.showInstall, defaultSort: prepared.defaultSort,
+      gridView: uiState.gridView, useVgrid, gridInner, search: o.search, filterCount: prepared.filterCount
+    }) : '';
   }
 
   function render() {
     if (!st || !st.host || !st.ctx) return;
+    if (vgrid) { vgrid.destroy(); vgrid = null; }
     const { host, ctx, hubState, opts } = st;
     const LJ = root.FORK_DESKTOP_LOJAS;
+    const f = FLT();
     const rawAll = opts.allGamesFlat ? opts.allGamesFlat() : [];
+    const fullAll = (LJ && LJ.fullFlat) ? LJ.fullFlat(ctx) : rawAll;
     const effectiveFilter = st.mode === 'library' ? (hubState.libFilterSys || 'all') : 'all';
-    const all = (st.mode === 'library' || uiState.subTab === 'all') && LJ
-      ? LJ.libAll(ctx, effectiveFilter, rawAll)
-      : rawAll;
-    st.byId = new Map(all.map(x => [x.g.id, x]));
+    const defaultShowNi = !!(ctx.getShowNotInstalled && ctx.getShowNotInstalled(effectiveFilter));
+    const allForLookup = fullAll.length >= rawAll.length ? fullAll : rawAll;
+    st.byId = new Map(allForLookup.map(x => [x.g.id, x]));
+    st.activeList = null;
+    st.activeListOpts = null;
 
     const rawPlats = (ctx.getStorePlatformsFull ? ctx.getStorePlatformsFull() : (ctx.getShelves() || []).filter(s => s && s.id !== 'home' && s.games && s.games.length));
     const meta = (ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
@@ -567,8 +573,9 @@
     ensureRepackAccess();
 
     const favIds = new Set(((ctx.getConfig && ctx.getConfig().ui && ctx.getConfig().ui.favorites) || []));
-    const favEntries = rawAll.filter(x => favIds.has(x.g.id));
+    const favEntries = allForLookup.filter(x => favIds.has(x.g.id));
     const steamBusy = !!(root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing && root.FORK_STEAM_DOWNLOADS.isLibraryRefreshing());
+    const search = hubState.libSearch || '';
 
     let html = '';
     let isShowcase = false;
@@ -579,60 +586,84 @@
       const activePlat = !isAll ? orderedPlats.find(s => s.id === effectiveFilter) : null;
       const activeTitle = activePlat ? ((meta[activePlat.id] && meta[activePlat.id].name) || activePlat.name) : t('Toda a Biblioteca');
       const activeLogo = activePlat ? platLogoOf(activePlat) : '';
-      const entries = all.filter(x => isAll || (x.platId || x.sh.id) === effectiveFilter);
-      const countLabel = t({ one: '1 jogo', other: '{n} jogos' }, { n: entries.length });
-
-      const rightIcons = effectiveFilter === 'steam' ? `
-        <button type="button" class="fk-ico-btn${steamBusy ? ' is-spinning' : ''}" data-steam-act="refresh"${steamBusy ? ' disabled' : ''} title="${t('Atualizar jogos da Steam')}" aria-label="${t('Atualizar jogos da Steam')}">${ICONS.refresh}</button>
-        <button type="button" class="fk-ico-btn" data-steam-act="downloads" title="${t('Downloads Steam')}" aria-label="${t('Downloads Steam')}">${ICONS.download}</button>
-      ` : isAll ? `
-        <button type="button" class="fk-ico-btn" data-rc-rescan="1" title="${t('Atualizar toda a biblioteca')}" aria-label="${t('Atualizar toda a biblioteca')}">${ICONS.refresh}</button>
-        <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICONS.plus}</button>
-        <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICONS.folder}</button>
-      ` : effectiveFilter === 'local' ? `
-        <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICONS.plus}</button>
-        <button type="button" class="fk-ico-btn" data-local-quick="scan" title="${t('Buscar novos jogos locais')}" aria-label="${t('Buscar novos jogos locais')}">${ICONS.refresh}</button>
-        <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICONS.folder}</button>
-      ` : `
-        <button type="button" class="fk-ico-btn" data-emu-refresh="${esc(effectiveFilter)}" title="${t('Atualizar jogos desta plataforma')}" aria-label="${t('Atualizar jogos desta plataforma')}">${ICONS.refresh}</button>
-      `;
-
-      html = `<div class="fkdl-wrap">${renderGameListView({
-        title: activeTitle,
-        logo: activeLogo,
-        subText: countLabel,
+      const entries = fullAll.filter(x => isAll || (x.platId || x.sh.id) === effectiveFilter);
+      const prepared = prepareGameList({
         entries,
-        showPlatChip: isAll,
-        showBack: true,
-        showChips: isAll,
-        shelves: orderedPlats,
         meta,
-        allCount: all.length,
-        filterSys: effectiveFilter,
-        search: hubState.libSearch || '',
-        sort: hubState.libSort || 'az',
-        rightIconsHtml: rightIcons
-      })}</div>`;
+        search,
+        defaultSort: 'az',
+        defaultShowNotInstalled: defaultShowNi,
+        showPlatforms: isAll,
+        showInstall: true
+      });
+      const countLabel = t({ one: '1 jogo', other: '{n} jogos' }, { n: prepared.list.length });
+      const toolbarHtml = f ? f.toolbarControlsHtml({
+        search,
+        placeholder: t('Buscar em {lugar}', { lugar: activeTitle }),
+        viewMode: uiState.gridView,
+        filterCount: prepared.filterCount,
+        viewOpen: uiState.openPop === 'view',
+        actionsOpen: uiState.openPop === 'actions',
+        drawerOpen: uiState.drawerOpen,
+        actionsHtml: actionsMenuHtml(effectiveFilter, isAll, steamBusy)
+      }) : '';
+
+      html = `
+        <div class="fkdl-wrap">
+          <div class="fkdl-drill-bar">
+            <div class="fkdl-drill-left">
+              <button type="button" class="fk-back" data-rcback="platforms" aria-label="${t('Voltar para a Biblioteca')}" title="${t('Voltar para a Biblioteca (Esc)')}">${ICONS.back}<span>${t('Voltar')}</span></button>
+              <div class="fkdl-drill-id">
+                ${activeLogo ? `<img class="fkdl-plat-head-logo" src="${esc(activeLogo)}" alt="">` : ''}
+                <h1 class="fkdl-drill-title">${esc(activeTitle)}</h1>
+                <span class="fkdl-drill-cnt fkdl-tnum">${esc(countLabel)}</span>
+              </div>
+            </div>
+            ${toolbarHtml}
+          </div>
+          ${renderGameListBody(prepared, { showPlatChip: isAll, search, filterSys: effectiveFilter })}
+        </div>
+      `;
     } else if (uiState.drillColId) {
       const col = (colCache.items || []).find(c => c.id === uiState.drillColId);
       if (!col) { uiState.drillColId = null; render(); return; }
       const colEntries = (col.gameIds || []).map(id => st.byId.get(id)).filter(Boolean);
-      html = `<div class="fkdl-wrap">${renderGameListView({
-        title: col.name,
-        logo: '',
-        subText: `${col.kindLabel || t('Coleção')} · ${t({ one: '1 jogo', other: '{n} jogos' }, { n: colEntries.length })}`,
+      const prepared = prepareGameList({
         entries: colEntries,
-        showPlatChip: true,
-        showBack: true,
-        showChips: false,
-        shelves: orderedPlats,
         meta,
-        allCount: all.length,
-        filterSys: 'all',
-        search: hubState.libSearch || '',
-        sort: hubState.libSort || 'az',
-        rightIconsHtml: ''
-      })}</div>`;
+        search,
+        defaultSort: 'az',
+        defaultShowNotInstalled: true,
+        showPlatforms: true,
+        showInstall: true
+      });
+      const countLabel = t({ one: '1 jogo', other: '{n} jogos' }, { n: prepared.list.length });
+      const toolbarHtml = f ? f.toolbarControlsHtml({
+        search,
+        placeholder: t('Buscar em {lugar}', { lugar: col.name }),
+        viewMode: uiState.gridView,
+        filterCount: prepared.filterCount,
+        viewOpen: uiState.openPop === 'view',
+        actionsOpen: false,
+        drawerOpen: uiState.drawerOpen,
+        actionsHtml: ''
+      }) : '';
+
+      html = `
+        <div class="fkdl-wrap">
+          <div class="fkdl-drill-bar">
+            <div class="fkdl-drill-left">
+              <button type="button" class="fk-back" data-rcback="platforms" aria-label="${t('Voltar para a Biblioteca')}" title="${t('Voltar para a Biblioteca (Esc)')}">${ICONS.back}<span>${t('Voltar')}</span></button>
+              <div class="fkdl-drill-id">
+                <h1 class="fkdl-drill-title">${esc(col.name)}</h1>
+                <span class="fkdl-drill-cnt fkdl-tnum">${esc(countLabel)}</span>
+              </div>
+            </div>
+            ${toolbarHtml}
+          </div>
+          ${renderGameListBody(prepared, { showPlatChip: true, search, filterSys: 'all' })}
+        </div>
+      `;
     } else {
       isShowcase = uiState.subTab === 'spines' && uiState.platView === 'showcase' && platCards.length > 0;
       const activeShow = isShowcase ? (platCards[uiState.showcaseIdx] || platCards[0]) : null;
@@ -643,6 +674,9 @@
         : '';
 
       let body = '';
+      let rightBarHtml = '';
+      let visibleAllCount = rawAll.length;
+
       if (uiState.subTab === 'spines') {
         body = isShowcase
           ? renderPlatformsShowcase(platCards, rawAll, pStats, gStats)
@@ -650,44 +684,48 @@
       } else if (uiState.subTab === 'collections') {
         body = renderCollectionsTab(st.byId);
       } else if (uiState.subTab === 'favorites') {
-        body = renderGameListView({
-          title: '',
-          logo: '',
-          subText: '',
+        const prepared = prepareGameList({
           entries: favEntries,
-          showPlatChip: true,
-          showBack: false,
-          showChips: false,
-          shelves: orderedPlats,
           meta,
-          allCount: all.length,
-          filterSys: 'all',
-          search: hubState.libSearch || '',
-          sort: hubState.libSort || 'recent',
-          rightIconsHtml: ''
+          search,
+          defaultSort: 'recent',
+          defaultShowNotInstalled: true,
+          showPlatforms: true,
+          showInstall: true
         });
+        rightBarHtml = f ? f.toolbarControlsHtml({
+          search,
+          placeholder: t('Buscar nos favoritos'),
+          viewMode: uiState.gridView,
+          filterCount: prepared.filterCount,
+          viewOpen: uiState.openPop === 'view',
+          actionsOpen: false,
+          drawerOpen: uiState.drawerOpen,
+          actionsHtml: ''
+        }) : '';
+        body = renderGameListBody(prepared, { showPlatChip: true, search, filterSys: 'all' });
       } else if (uiState.subTab === 'all') {
-        const rightIcons = `
-          <button type="button" class="fk-ico-btn" data-rc-rescan="1" title="${t('Atualizar toda a biblioteca')}" aria-label="${t('Atualizar toda a biblioteca')}">${ICONS.refresh}</button>
-          <button type="button" class="fk-ico-btn" data-local-quick="addExe" title="${t('Adicionar jogo (.exe)')}" aria-label="${t('Adicionar jogo (.exe)')}">${ICONS.plus}</button>
-          <button type="button" class="fk-ico-btn" data-open-local="1" title="${t('Pastas e gestão de Jogos Locais')}" aria-label="${t('Pastas e gestão de Jogos Locais')}">${ICONS.folder}</button>
-        `;
-        body = renderGameListView({
-          title: '',
-          logo: '',
-          subText: '',
-          entries: all,
-          showPlatChip: true,
-          showBack: false,
-          showChips: true,
-          shelves: orderedPlats,
+        const prepared = prepareGameList({
+          entries: fullAll,
           meta,
-          allCount: all.length,
-          filterSys: 'all',
-          search: hubState.libSearch || '',
-          sort: hubState.libSort || 'az',
-          rightIconsHtml: rightIcons
+          search,
+          defaultSort: 'az',
+          defaultShowNotInstalled: defaultShowNi,
+          showPlatforms: true,
+          showInstall: true
         });
+        visibleAllCount = prepared.list.length;
+        rightBarHtml = f ? f.toolbarControlsHtml({
+          search,
+          placeholder: t('Buscar na biblioteca'),
+          viewMode: uiState.gridView,
+          filterCount: prepared.filterCount,
+          viewOpen: uiState.openPop === 'view',
+          actionsOpen: uiState.openPop === 'actions',
+          drawerOpen: uiState.drawerOpen,
+          actionsHtml: actionsMenuHtml('all', true, steamBusy)
+        }) : '';
+        body = renderGameListBody(prepared, { showPlatChip: true, search, filterSys: 'all' });
       } else if (uiState.subTab === 'downloads') {
         body = '<div class="fkdl-dl-host"></div>';
       } else if (uiState.subTab === 'apps') {
@@ -699,19 +737,57 @@
       html = `
         <div class="fkdl-wrap${isShowcase ? ' is-showcase' : ''}">
           ${bgHtml}
-          <div class="fkdl-head" style="position:relative;z-index:2">
-            <div>
-              <h1 class="rcd-title">${t('Biblioteca')}</h1>
-              <p class="fkdl-sub-row">${t({ one: '1 plataforma ativa', other: '{n} plataformas ativas' }, { n: orderedPlats.length })} · ${ICONS.game}<span>${t({ one: '1 jogo na biblioteca', other: '{n} jogos na biblioteca' }, { n: rawAll.length })}</span></p>
-            </div>
-          </div>
-          ${tabsBarHtml(favEntries.length, rawAll.length)}
+          ${tabsBarHtml(favEntries.length, visibleAllCount, rightBarHtml)}
           ${body}
         </div>
       `;
     }
 
     host.innerHTML = html;
+
+    // Monta grade virtualizada quando houver 120+ itens (sem cortar em 240)
+    const gridEl = host.querySelector('.fkdl-grid[data-fkdl-vgrid="1"]');
+    if (gridEl && st.activeList && st.activeListOpts && st.activeListOpts.useVgrid && root.FORK_VGRID) {
+      const list = st.activeList;
+      const ao = st.activeListOpts;
+      const scroller = host.closest('.rc-main') || host.parentElement || document.documentElement;
+      const fillCovers = els => {
+        if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.fill && ctx && ctx.getCoverUrl) {
+          for (const el of els) {
+            const item = st.byId && st.byId.get(el.dataset.gid);
+            if (item && !realArtOf(item.g)) {
+              const url = ctx.getCoverUrl(item.g);
+              const art = el.querySelector('.rc-card-art');
+              if (url && art && !art.querySelector('img')) {
+                const fb = art.querySelector('.rh-cover-fb');
+                if (fb) fb.remove();
+                art.insertAdjacentHTML('afterbegin', `<img src="${esc(url)}" alt="" loading="lazy" decoding="async">`);
+              }
+            }
+          }
+        }
+        if (achCache.data) {
+          for (const el of els) {
+            const badge = el.querySelector('.fkdl-ach');
+            const item = st.byId && st.byId.get(el.dataset.gid);
+            if (!badge || !item) continue;
+            const a = achFor(item.g);
+            if (a) {
+              badge.innerHTML = `${ICONS.trophy}<span>${a.earned}/${a.total}</span>`;
+              badge.classList.toggle('is-done', a.earned >= a.total);
+            }
+          }
+        }
+        if (LJ && LJ.decorateCards) LJ.decorateCards(els, ctx, ao.filterSys);
+      };
+      vgrid = root.FORK_VGRID.attach({
+        grid: gridEl,
+        scroller,
+        count: list.length,
+        tileHtml: i => gameTileHtml(list[i], ao.showPlatChip, ao.stats, ao.favSet, i, ao.gameCfgMap),
+        onTiles: fillCovers
+      });
+    }
 
     // Monta Downloads Steam real se estiver na aba Downloads
     if (st.mode === 'platforms' && uiState.subTab === 'downloads') {
@@ -727,9 +803,9 @@
       }
     }
 
-    // Lazy covers
+    // Lazy covers (para grades pequenas / vitrine / coleções)
     if (coverWatch) coverWatch.stop();
-    if (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.watch) {
+    if (!vgrid && root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.watch) {
       coverWatch = root.FORK_LAZY_COVERS.watch(host, el => {
         const card = el.closest('.rc-card');
         const item = card && st.byId.get(card.dataset.gid);
@@ -737,8 +813,8 @@
       }, g => (g && ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : ''));
     }
 
-    // Decoração de lojas (não instalados / selo Novo) quando estamos em grade
-    if (LJ && (st.mode === 'library' || uiState.subTab === 'all')) {
+    // Decoração de lojas (selos Novo / Não instalado) quando não virtualizado
+    if (!vgrid && LJ && (st.mode === 'library' || uiState.subTab === 'all' || uiState.subTab === 'favorites' || uiState.drillColId)) {
       LJ.decorate(host, 'library', ctx, hubState);
     }
 
@@ -759,7 +835,10 @@
         }
         uiState.subTab = btn.dataset.fkdlTab;
         uiState.drillColId = null;
+        uiState.drawerOpen = false;
+        uiState.openPop = '';
         hubState.libSearch = '';
+        resetFilters(uiState.subTab === 'favorites' ? 'recent' : 'az');
         render();
       });
     });
@@ -847,7 +926,10 @@
     host.querySelectorAll('[data-fkdl-col]').forEach(btn => {
       btn.addEventListener('click', () => {
         uiState.drillColId = btn.dataset.fkdlCol;
+        uiState.drawerOpen = false;
+        uiState.openPop = '';
         hubState.libSearch = '';
+        resetFilters('az');
         render();
       });
     });
@@ -855,6 +937,9 @@
     // Voltar
     host.querySelectorAll('[data-rcback="platforms"]').forEach(btn => {
       btn.addEventListener('click', () => {
+        uiState.drawerOpen = false;
+        uiState.openPop = '';
+        resetFilters('az');
         if (uiState.drillColId) {
           uiState.drillColId = null;
           hubState.libSearch = '';
@@ -869,46 +954,136 @@
       });
     });
 
-    // Hover Quick Actions: Favoritar e Jogar / Instalar
-    host.querySelectorAll('[data-fkdl-fav]').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const gid = btn.dataset.fkdlFav;
-        if (ctx && ctx.toggleFavorite) {
-          ctx.toggleFavorite(gid);
-          render();
+    // Delegação na grade/lista (compatível com FORK_VGRID)
+    const gridEl = host.querySelector('.fkdl-grid');
+    if (gridEl) {
+      gridEl.addEventListener('click', e => {
+        const favBtn = e.target.closest('[data-fkdl-fav]');
+        if (favBtn) {
+          e.stopPropagation();
+          const gid = favBtn.dataset.fkdlFav;
+          if (ctx && ctx.toggleFavorite) {
+            ctx.toggleFavorite(gid);
+            render();
+          }
+          return;
+        }
+        const playBtn = e.target.closest('[data-fkdl-play]');
+        if (playBtn) {
+          e.stopPropagation();
+          const item = st.byId && st.byId.get(playBtn.dataset.fkdlPlay);
+          if (!item) return;
+          if (item.g.installed === false) {
+            if (ctx.installGame) ctx.installGame(item.g);
+          } else if (ctx.launchGame) {
+            ctx.launchGame(item.g, item.sh);
+          }
+          return;
+        }
+        const card = e.target.closest('.rc-card.fkdl-tile');
+        if (card) {
+          const item = st.byId && st.byId.get(card.dataset.gid);
+          if (item && ctx.openDetails) ctx.openDetails(item.g, item.sh);
         }
       });
-    });
-    host.querySelectorAll('[data-fkdl-play]').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const item = st.byId && st.byId.get(btn.dataset.fkdlPlay);
-        if (!item) return;
-        if (item.g.installed === false) {
-          if (ctx.installGame) ctx.installGame(item.g);
-        } else if (ctx.launchGame) {
-          ctx.launchGame(item.g, item.sh);
-        }
-      });
-    });
-
-    // Abrir página do jogo e menu de contexto
-    host.querySelectorAll('.rc-card.fkdl-tile').forEach(card => {
-      card.addEventListener('click', () => {
-        const item = st.byId && st.byId.get(card.dataset.gid);
-        if (item && ctx.openDetails) ctx.openDetails(item.g, item.sh);
-      });
-      card.addEventListener('contextmenu', ev => {
+      gridEl.addEventListener('contextmenu', ev => {
+        const card = ev.target.closest('.rc-card.fkdl-tile');
+        if (!card) return;
         const item = st.byId && st.byId.get(card.dataset.gid);
         if (!item || !opts.openContextMenu) return;
         ev.preventDefault();
         ev.stopPropagation();
         opts.openContextMenu(item, ev.clientX, ev.clientY, render);
       });
+    }
+
+    // Helper para preservar scroll da gaveta ao mudar filtros
+    const rerenderKeepDrawerScroll = () => {
+      const drBody = host.querySelector('.fkdl-dr-body');
+      const top = drBody ? drBody.scrollTop : 0;
+      render();
+      const nextBody = host.querySelector('.fkdl-dr-body');
+      if (nextBody && top) nextBody.scrollTop = top;
+    };
+
+    // Popovers (Visualização e Ações)
+    host.querySelectorAll('[data-fkdl-pop]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const kind = btn.dataset.fkdlPop;
+        uiState.openPop = uiState.openPop === kind ? '' : kind;
+        render();
+      });
+    });
+    host.querySelectorAll('[data-fkdl-gview]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        uiState.gridView = btn.dataset.fkdlGview || 'grid';
+        saveGridView(uiState.gridView);
+        uiState.openPop = '';
+        render();
+      });
     });
 
-    // Busca, ordenação, filtros de plataforma
+    // Gaveta "Filtrar e ordenar"
+    host.querySelectorAll('[data-fkdl-drawer-toggle]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        uiState.openPop = '';
+        uiState.drawerOpen = !uiState.drawerOpen;
+        render();
+      });
+    });
+    host.querySelectorAll('[data-fkdl-drawer-close]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        uiState.drawerOpen = false;
+        render();
+      });
+    });
+    host.querySelectorAll('[data-fkdl-sec-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sec = btn.dataset.fkdlSecToggle;
+        uiState.collapsed[sec] = !uiState.collapsed[sec];
+        rerenderKeepDrawerScroll();
+      });
+    });
+    host.querySelectorAll('[data-fkdl-sort]').forEach(inp => {
+      inp.addEventListener('change', () => {
+        uiState.filters.sort = inp.value || 'az';
+        rerenderKeepDrawerScroll();
+      });
+    });
+    host.querySelectorAll('[data-fkdl-fgroup]').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const grp = inp.dataset.fkdlFgroup;
+        const val = inp.value;
+        if (!Array.isArray(uiState.filters[grp])) uiState.filters[grp] = [];
+        const arr = uiState.filters[grp];
+        const idx = arr.indexOf(val);
+        if (inp.checked && idx < 0) arr.push(val);
+        else if (!inp.checked && idx >= 0) arr.splice(idx, 1);
+        rerenderKeepDrawerScroll();
+      });
+    });
+    host.querySelectorAll('[data-fkdl-rm-group]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const grp = btn.dataset.fkdlRmGroup;
+        const val = btn.dataset.fkdlRmId;
+        if (Array.isArray(uiState.filters[grp])) {
+          uiState.filters[grp] = uiState.filters[grp].filter(x => x !== val);
+        }
+        render();
+      });
+    });
+    host.querySelectorAll('[data-fkdl-clear-all]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        hubState.libSearch = '';
+        resetFilters(uiState.subTab === 'favorites' && st.mode === 'platforms' && !uiState.drillColId ? 'recent' : 'az');
+        rerenderKeepDrawerScroll();
+      });
+    });
+
+    // Busca
     const searchInput = host.querySelector('#rcLibSearch');
     if (searchInput) {
       searchInput.addEventListener('input', () => {
@@ -924,23 +1099,6 @@
         }, 180);
       });
     }
-    host.querySelectorAll('[data-lsort]').forEach(b => {
-      b.addEventListener('click', () => { hubState.libSort = b.dataset.lsort; render(); });
-    });
-    host.querySelectorAll('[data-lsys]').forEach(b => {
-      b.addEventListener('click', () => {
-        const target = b.dataset.lsys || 'all';
-        if (target === 'all') {
-          hubState.libFilterSys = 'all';
-          if (st.mode === 'library') render();
-          else render();
-        } else {
-          hubState.libFilterSys = target;
-          hubState.tab = 'library';
-          if (opts.onHubRerender) opts.onHubRerender();
-        }
-      });
-    });
 
     // Botões de ação (local, refresh, steam)
     host.querySelectorAll('[data-open-local]').forEach(b => {
@@ -1018,6 +1176,10 @@
   function mount(host, ctx, opts) {
     unmount();
     uiState.platView = getSavedPlatView();
+    uiState.gridView = getSavedGridView();
+    uiState.openPop = '';
+    uiState.drawerOpen = false;
+    resetFilters('az');
     st = {
       host,
       ctx,
@@ -1026,13 +1188,40 @@
       opts: opts || {},
       byId: new Map()
     };
+    if (typeof document !== 'undefined') {
+      docClickHandler = e => {
+        if (!uiState.openPop) return;
+        if (e.target && e.target.closest && e.target.closest('.fkdl-pop-anchor')) return;
+        uiState.openPop = '';
+        render();
+      };
+      docKeyHandler = e => {
+        if (e.key !== 'Escape') return;
+        if (uiState.openPop) {
+          e.stopPropagation();
+          uiState.openPop = '';
+          render();
+        } else if (uiState.drawerOpen) {
+          e.stopPropagation();
+          uiState.drawerOpen = false;
+          render();
+        }
+      };
+      document.addEventListener('click', docClickHandler);
+      document.addEventListener('keydown', docKeyHandler);
+    }
     render();
   }
 
   function unmount() {
     clearTimeout(searchTimer);
     searchTimer = null;
+    if (vgrid) { vgrid.destroy(); vgrid = null; }
     if (coverWatch) { coverWatch.stop(); coverWatch = null; }
+    if (typeof document !== 'undefined') {
+      if (docClickHandler) { document.removeEventListener('click', docClickHandler); docClickHandler = null; }
+      if (docKeyHandler) { document.removeEventListener('keydown', docKeyHandler); docKeyHandler = null; }
+    }
     if (uiState.subTab === 'downloads' && root.FORK_STEAM_DOWNLOADS && root.FORK_STEAM_DOWNLOADS.unmount) {
       root.FORK_STEAM_DOWNLOADS.unmount();
     }
