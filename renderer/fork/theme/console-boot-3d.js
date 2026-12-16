@@ -20,13 +20,14 @@
     const W = () => canvas.clientWidth || 1280;
     const H = () => canvas.clientHeight || 720;
 
+    const ratio = () => Math.min(root.devicePixelRatio || 1, o.pc ? 1600 / W() : 1.5);
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMapping = o.pc ? THREE.NoToneMapping : THREE.NeutralToneMapping;
     renderer.toneMappingExposure = 1.05;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !o.pc;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(ratio());
     renderer.setSize(W(), H(), false);
 
     const scene = new THREE.Scene();
@@ -34,34 +35,38 @@
     camera.position.set(2.03, 2.36, 7.45);
     camera.lookAt(-0.17, -0.12, 0);
 
-    // reflexo do ambiente: é o que faz o plástico preto parecer plástico, e não um retângulo fosco
-    const pm = new THREE.PMREMGenerator(renderer);
-    const room = new B.RoomEnvironment();
-    const env = pm.fromScene(room, 0.04);
-    scene.environment = env.texture;
-    room.dispose();
-    pm.dispose();
+    let env, key;
+    if (!o.pc) {
+      // reflexo do ambiente: é o que faz o plástico preto parecer plástico, e não um retângulo fosco
+      const pm = new THREE.PMREMGenerator(renderer);
+      const room = new B.RoomEnvironment();
+      env = pm.fromScene(room, 0.04);
+      scene.environment = env.texture;
+      room.dispose();
+      pm.dispose();
 
-    const key = new THREE.DirectionalLight(0xffffff, 1.8);
-    key.position.set(2.4, 3.6, 4.2);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    key.shadow.camera.left = -3.6; key.shadow.camera.right = 3.6;
-    key.shadow.camera.top = 4; key.shadow.camera.bottom = -2;
-    key.shadow.bias = -0.0015;
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0xb9c6ff, 2.4);
-    rim.position.set(-3.4, 3.2, -2.6);
-    scene.add(rim);
-    const fill = new THREE.DirectionalLight(0xfff3ea, 0.45);
-    fill.position.set(-2.2, -1.2, 3.4);
-    scene.add(fill);
+      key = new THREE.DirectionalLight(0xffffff, 1.8);
+      key.position.set(2.4, 3.6, 4.2);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.camera.left = -3.6; key.shadow.camera.right = 3.6;
+      key.shadow.camera.top = 4; key.shadow.camera.bottom = -2;
+      key.shadow.bias = -0.0015;
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0xb9c6ff, 2.4);
+      rim.position.set(-3.4, 3.2, -2.6);
+      scene.add(rim);
+      const fill = new THREE.DirectionalLight(0xfff3ea, 0.45);
+      fill.position.set(-2.2, -1.2, 3.4);
+      scene.add(fill);
+    }
 
     let raf = 0, alive = true, step = 1, start = 0, duration = 0;
     let draw;
     try {
+      const builder = o.pc ? root.FORK_BOOT_PC : root.FORK_BOOT_PORTABLE;
       draw = o.skin && o.skin !== 'ps2'
-        ? root.FORK_BOOT_PORTABLE.build(scene, camera, o, redraw, () => alive)
+        ? builder.build(scene, camera, o, redraw, () => alive)
         : buildPS2(scene, o, redraw, () => alive);
     } catch (error) {
       dispose();
@@ -90,7 +95,7 @@
       redraw();
       camera.aspect = W() / H();
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(ratio());
       renderer.setSize(W(), H(), false);
     }
 
@@ -108,8 +113,8 @@
           x.dispose();
         });
       });
-      env.dispose();
-      key.shadow.dispose();
+      env?.dispose();
+      key?.shadow.dispose();
       renderer.dispose();
       if (renderer.forceContextLoss) renderer.forceContextLoss();
     }

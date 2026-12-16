@@ -34,6 +34,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "{n} perfis": "{n} profiles",
   "Aba Repacks": "Repacks tab",
   "Preparação": "Setup",
+  "Versão para PC": "PC version",
+  "Aplicativo": "Application",
   "Preparando o jogo...": "Preparing the game...",
   "Abrindo o emulador...": "Opening the emulator...",
   "Jogo em execução": "Game running",
