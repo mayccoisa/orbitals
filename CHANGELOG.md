@@ -2,6 +2,17 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.14] - 2026-12-16
+
+## Orbitals Game v1.38.0-nightling.14
+
+### Novidades desta versão
+- Merge remote-tracking branch 'origin/feat/museu-galeria' into nightling
+- feat(guia): compacta as sete abas e integra controles, conquistas e captura
+- Merge pull request #16 from mayccoisa/nightling
+- feat(nightling): ícones Console, Memory Card recorrente, bandeja, update silencioso, Atividade/Retrospectiva Web e Anotações Desktop
+- feat(museu): refina iluminação, miniaturas e estantes adaptáveis do acervo
+
 ## [1.38.0-nightling.13] - 2026-12-16
 
 ## Orbitals Game v1.38.0-nightling.13
