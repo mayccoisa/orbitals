@@ -1,18 +1,36 @@
 'use strict';
 
-// [FORK] Orbitals opening (LOGO-INTRO-PLAN, fatia 2): the symbol from mark.js assembles itself in one
-// continuous piece: the orbit spins into place, the buttons come in along it with a spring, the
-// mark pulses, a light sweeps across it and the name appears letter by letter. Every animated node
-// is an HTML layer animated only in transform/opacity (compositor), so a busy main thread during
-// boot does not stutter it. Keeps the upstream reveal handshake (window.__splash) unchanged.
+// [FORK] Eclipse. Todas as camadas usam apenas transform e opacity.
 (() => {
   const DURATION = 3000;       // last keyframe (last letter) settles here; upstream fades the splash out after onDone
   const MAX_MS = 3300;         // upstream reveal fallback after { play } (read by the [FORK] hook in app.js)
   const SAFETY_MS = 8000;      // upstream "never stuck on the logo" cap from app start
   const FALLBACK_MS = 4500;    // finish even if { play } never arrives
   const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
-  const BTN_FROM = { top: 285, right: 0, bottom: 95, left: 205 }; // orbit angle each button enters from
-  const STARS = 26;
+  const STARS = 56;
+  const COLORS = ['#57f9ce', '#b791ff', '#ff748c', '#ffedc8'];
+  const LANDINGS = [642, 818, 1170, 1522];
+
+  // A ponta do rastro coincide com a origem da camada.
+  function comet(color, i) {
+    return `<div class="orbitals-comet" data-trail="${i}" style="color:${color}">
+      <svg viewBox="0 0 560 180" aria-hidden="true">
+        <defs>
+          <linearGradient id="trail${i}"><stop stop-color="currentColor" stop-opacity="0"/>
+            <stop offset=".77" stop-color="currentColor" stop-opacity=".75"/><stop offset="1" stop-color="white"/></linearGradient>
+          <radialGradient id="head${i}"><stop stop-color="white"/><stop offset=".15" stop-color="currentColor" stop-opacity=".8"/>
+            <stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g fill="url(#trail${i})">
+          <path d="M0 0 Q218 150 500 146 Q235 155 0 0"/>
+          <path d="M35 6 Q227 158 500 146 Q210 167 35 6" opacity=".35"/>
+          <path d="M109 38 Q277 133 500 146 Q277 135 109 38" opacity=".6"/>
+          <path d="M0 0 Q218 135 500 140 L500 153 Q225 169 0 0" opacity=".12"/>
+        </g>
+        <circle cx="500" cy="146" r="58" fill="url(#head${i})"/>
+        <circle cx="500" cy="146" r="7" fill="white"/>
+      </svg></div>`;
+  }
 
   // Damped spring sampled into a linear() easing (fallback: overshooting cubic-bezier).
   function spring(zeta, omega) {
@@ -48,9 +66,14 @@
       <div class="orbitals-boot-aurora" aria-hidden="true"></div>
       <div class="orbitals-intro">
         <div class="orbitals-intro-symbol">
+          <div class="orbitals-eclipse"></div>
+          <div class="orbitals-horizon"></div>
           <div class="orbitals-boot-stars" aria-hidden="true">${'<i></i>'.repeat(STARS)}</div>
           <div class="orbitals-boot-halo" aria-hidden="true"></div>
+          <div class="orbitals-orbit orbitals-orbit-a"></div>
+          <div class="orbitals-orbit orbitals-orbit-b"></div>
           ${symbol}
+          ${mark ? COLORS.map(comet).join('') : ''}
         </div>
         <div class="orbitals-intro-name"><span class="orbitals-intro-word">${word}</span><span class="orbitals-intro-game">Game</span></div>
       </div>`;
@@ -69,7 +92,7 @@
     let finished = false;
     let started = false;
     let timer = null;
-    let adapter;
+    let adapter, stopMusic;
 
     const q = sel => splash.querySelector(sel);
     const qa = sel => Array.from(splash.querySelectorAll(sel) || []);
@@ -113,6 +136,8 @@
     function cancel() {
       clearTimeout(timer);
       detachSkip();
+      if (typeof stopMusic === 'function') stopMusic();
+      stopMusic = null;
       for (const animation of animations) {
         try { animation.cancel(); } catch (e) { console.warn('[fork:brand] cancel failed:', e.message); }
       }
@@ -142,83 +167,116 @@
       const u = symW / (mark ? mark.VB : 240);
       const gap = Math.round(vw * 0.022);
       const shift = Math.round((((name && name.offsetWidth) || Math.round(vw * 0.2)) + gap) / 2);
-      const springBtn = spring(0.5, 14);
-      const springPad = spring(0.62, 12);
+      const snap = spring(0.68, 12);
+      // A borda do eclipse recua e revela a órbita. A luz cruza a marca no acorde final.
+      animate(q('.orbitals-eclipse'), [
+        {opacity: 0, transform:'rotate(-45deg) scale(2.7)'},
+        {opacity: 1, transform:'rotate(-12deg) scale(1.67)', offset:.27},
+        {opacity: .85, transform:'rotate(33deg) scale(.95)', offset:.64},
+        {opacity: 0, transform:'rotate(83deg) scale(.43)'}
+      ], {duration:1150, easing:'cubic-bezier(.22,.41,.43,1)'});
+      animate(q('.orbitals-horizon'), [
+        {opacity:0, transform:'scale(.05,.2)'},
+        {opacity:.94, transform:'scale(.67,1)',offset:.2},
+        {opacity:.38, transform:'scale(1,.46)',offset:.56},
+        {opacity:0, transform:'scale(1.26,.06)'}
+      ], {delay:1380, duration:840});
+      animate(intro, [
+        {transform:'scale(1.24)'},
+        {transform:'scale(1.08)',offset:.46},
+        {transform:'scale(1.14)',offset:.55},
+        {transform:'scale(1)',offset:1}
+      ], {duration:2840, easing:'cubic-bezier(.32,.04,.5,1)'});
 
-      // Ambient: aurora lights up, stars converge into the symbol (the "constellation")
       animate(aurora, [
-        { opacity: 0, transform: `translateX(${shift}px) scale(0.78)` },
-        { opacity: 1, transform: `translateX(${Math.round(shift / 2)}px) scale(1.04)`, offset: 0.55 },
-        { opacity: 0.72, transform: 'translateX(0) scale(1)' }
-      ], { duration: 2700, easing: OUT });
-      qa('.orbitals-boot-stars i').forEach((s, i, all) => {
-        const ang = (i / all.length) * Math.PI * 2 + (i % 3) * 0.4;
-        const r = vw * (0.16 + ((i * 37) % 23) / 23 * 0.22);
-        const x = Math.round(Math.cos(ang) * r), y = Math.round(Math.sin(ang) * r * 0.62);
-        animate(s, [
-          { opacity: 0, transform: `translate(${x}px, ${y}px) scale(0.6)` },
-          { opacity: 1, transform: `translate(${Math.round(x * 0.92)}px, ${Math.round(y * 0.92)}px) scale(1)`, offset: 0.3 },
-          { opacity: 0, transform: `translate(${Math.round(x * 0.08)}px, ${Math.round(y * 0.08)}px) scale(0.3)` }
-        ], { duration: 1050, delay: 40 + (i % 7) * 35, easing: 'cubic-bezier(0.55, 0, 0.35, 1)' });
+        { opacity: 0, transform: 'scale(.62) rotate(-25deg)' },
+        { opacity: 1, transform: 'scale(1.22) rotate(-9deg)', offset: .54 },
+        { opacity: .72, transform: 'scale(1) rotate(0deg)' }
+      ], { duration: 2850 });
+      qa('.orbitals-boot-stars i').forEach((el, i) => {
+        const angle = i * 2.4, r = (104 + (i * 59 % 360)) * u;
+        const position = k => `translate(${Math.cos(angle)*r*k}px,${Math.sin(angle)*r*k*.66}px) scale(${k*(.25+i%4*.15)})`;
+        animate(el, [
+          { opacity: 0, transform: position(.18) },
+          { opacity: .72, transform: position(1), offset: .38 },
+          { opacity: 0, transform: position(1.52) }
+        ], { duration: 1150 + i%5*77, delay: 880 + i%7*69, easing: 'ease-out' });
       });
 
+      ['a','b'].forEach((key, i) => {
+        const tilt = i ? 28 : -32;
+        animate(q('.orbitals-orbit-' + key), [
+          { opacity:0, transform: `rotate(${tilt-34}deg) scale(1.26)` },
+          { opacity:.84, transform: `rotate(${tilt-7}deg) scale(.87)`, offset:.49 },
+          { opacity:0, transform: `rotate(${tilt}deg) scale(.28)` }
+        ], {duration:1320,delay:i*135,easing:'ease-in-out'});
+      });
       if (mark) {
-        // Act 1: the orbit spins in and locks
         animate(layer('ring'), [
-          { opacity: 0, transform: 'rotate(-150deg) scale(0.55)' },
-          { opacity: 1, transform: 'rotate(5deg) scale(1.025)', offset: 0.66 },
+          { opacity: 0, transform: 'rotate(-12deg) scale(2.5)' },
+          { opacity: .42, transform: 'rotate(-14deg) scale(1.64)', offset: .36 },
+          { opacity: 1, transform: 'rotate(3deg) scale(.96)', offset: .79 },
           { opacity: 1, transform: 'rotate(0deg) scale(1)' }
-        ], { duration: 1150, delay: 160, easing: OUT });
-        animate(layer('plate'), [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'scale(1)' }],
-          { duration: 560, delay: 560, easing: OUT });
+        ], { duration: 1150, delay: 240, easing: 'ease-in-out' });
+        animate(layer('plate'), [{ opacity: 0, transform: 'scale(.15)' }, { opacity: 1, transform: 'scale(1)' }],
+          { duration: 570, delay: 540, easing: OUT });
 
-        // Act 2: buttons come in along the orbit, clockwise, with a spring
-        ['top', 'right', 'bottom', 'left'].forEach((k, i) => {
-          const [bx, by] = mark.buttonPos(k), [ox, oy] = mark.orbitPoint(BTN_FROM[k]);
-          const dx = Math.round((ox - bx) * 1.35 * u), dy = Math.round((oy - by) * 1.35 * u);
-          const delay = 640 + i * 115, el = layer('btn-' + k);
-          animate(el, [{ transform: `translate(${dx}px, ${dy}px) scale(0.3)` }, { transform: 'translate(0, 0) scale(1)' }],
-            { duration: 950, delay, easing: springBtn });
-          animate(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay, easing: 'ease-out' });
+        ['top', 'right', 'bottom', 'left'].forEach((key, i) => {
+          const [bx, by] = mark.buttonPos(key);
+          const landing = LANDINGS[i], start = 95 + i * 66;
+          const frames = [];
+          for (let n=0; n<=42; n++) {
+            const t=n/42, radius=405*Math.pow(1-t,1.58);
+            const theta=(i-1)*Math.PI/2 - (1-t)*2.08;
+            const x=(bx-mark.VB/2+radius*Math.cos(theta))*u;
+            const y=(by-mark.VB/2+radius*Math.sin(theta))*u;
+            const scale=1.08-.22*t-.64*Math.pow(t,6);
+            const deg=theta*180/Math.PI+126+t*46;
+            frames.push({opacity: Math.min(1, t*6), transform: `translate(${x}px,${y}px) rotate(${deg}deg) scale(${scale})`});
+          }
+          frames.push({ opacity:0, transform:frames[42].transform });
+          animate(q('[data-trail="'+i+'"]'), frames, {duration: landing-start, delay:start});
+          animate(layer('btn-'+key), [
+            {opacity:0, transform:'scale(.08)'}, {opacity:1,transform:'scale(1)'}
+          ], {delay:landing-55,duration:490,easing:snap});
         });
         animate(layer('dpad'), [
-          { opacity: 0, transform: 'scale(0.15) rotate(-120deg)' },
-          { opacity: 1, transform: 'scale(1) rotate(0deg)' }
-        ], { duration: 900, delay: 1150, easing: springPad });
-
-        // Act 3: lock-in pulse, halo and a light sweep
+          { opacity: 0, transform: 'translate(-12%,8%) rotate(-55deg) scale(.3)' },
+          { opacity: 1, transform: 'translate(0,0) rotate(0) scale(1)' }
+        ], { duration: 510, delay: 1440, easing: snap });
         animate(shine, [{ transform: 'translateX(-130%)' }, { transform: 'translateX(130%)' }],
-          { duration: 800, delay: 1820, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' });
+          { duration: 800, delay: 1640, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' });
       } else {
         animate(q('.orbitals-intro-static'), [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'scale(1)' }],
           { duration: 700, delay: 300, easing: OUT });
       }
       animate(pulse, [{ transform: 'scale(1)' }, { transform: 'scale(1.045)', offset: 0.32 }, { transform: 'scale(1)' }],
-        { duration: 520, delay: 1700, easing: 'cubic-bezier(0.33, 0, 0.2, 1)' });
+        { duration: 520, delay: 1460, easing: 'cubic-bezier(0.33, 0, 0.2, 1)' });
       animate(halo, [
         { opacity: 0, transform: 'scale(0.62)' },
-        { opacity: 0.6, transform: 'scale(0.8)', offset: 0.18 },
-        { opacity: 0, transform: 'scale(1.55)' }
-      ], { duration: 1000, delay: 1700, easing: OUT });
+        { opacity: 0.85, transform: 'scale(0.8)', offset: 0.18 },
+        { opacity: 0, transform: 'scale(1.8)' }
+      ], { duration: 1000, delay: 1460, easing: OUT });
 
-      // Act 4: the mark makes room and the name appears letter by letter
+      // O nome aparece quando o símbolo abre espaço.
       animate(symbol, [{ transform: `translateX(${shift}px)` }, { transform: 'translateX(0)' }],
-        { duration: 800, delay: 1940, easing: OUT });
+        { duration: 845, delay: 1640, easing: 'cubic-bezier(.52,.02,.16,1)' });
       qa('.orbitals-intro-ch').forEach((c, i) => {
         animate(c, [
-          { opacity: 0, transform: 'translateY(0.42em) scale(0.96)' },
-          { opacity: 1, transform: 'translateY(0) scale(1)' }
-        ], { duration: 700, delay: 2060 + i * 30, easing: OUT });
+          { opacity: 0, transform: 'translateX(-.15em) scale(.96)' },
+          { opacity: 1, transform: 'translateX(0) scale(1)' }
+        ], { duration: 570, delay: 1930 + i * 24, easing: OUT });
       });
       animate(game, [{ opacity: 0, transform: 'translateX(-0.6em)' }, { opacity: 1, transform: 'translateX(0)' }],
-        { duration: 540, delay: 2420, easing: OUT });
+        { duration: 540, delay: 2180, easing: OUT });
     }
 
     function play() {
       if (started || finished) return;
       started = true;
       clearTimeout(timer);
-      if (reduced() || !intro || typeof intro.animate !== 'function') {
+      const ui = window.BS_FORK_BRIDGE?.getConfig?.()?.ui;
+      if (ui?.bootIntro === 'off' || reduced() || !intro || typeof intro.animate !== 'function') {
         finish();
         return;
       }
@@ -228,8 +286,8 @@
 
       try {
         splash.classList.add('orbitals-intro-playing');
-        if (window.ORBITALS_MOTION_SOUND && typeof window.ORBITALS_MOTION_SOUND.playBoot === 'function') {
-          window.ORBITALS_MOTION_SOUND.playBoot();
+        if (ui?.sound !== false && window.ORBITALS_MOTION_SOUND && typeof window.ORBITALS_MOTION_SOUND.playBoot === 'function') {
+          stopMusic = window.ORBITALS_MOTION_SOUND.playBoot();
         }
         choreograph();
         timer = setTimeout(finish, DURATION);
@@ -243,6 +301,9 @@
     const observer = new MutationObserver(() => {
       if (!splash.isConnected || splash.classList.contains('out')) cancel();
       else if (reduced()) finish();
+      // Perf.set e paintVol rodam juntos após a leitura da configuração. A biblioteca
+      // pode levar mais tempo. O pedido posterior apenas conecta o fim à tela inicial.
+      else if (!started && document.body.matches?.('.perf-high, .perf-balanced')) play();
     });
     observer.observe(document.body, { childList: true, attributes: true, subtree: false, attributeFilter: ['class'] });
     observer.observe(splash, { attributes: true, attributeFilter: ['class'] });
@@ -267,6 +328,7 @@
     window.__splash = adapter;
     timer = setTimeout(finish, FALLBACK_MS);
     if (reduced()) finish();
+    else window.ORBITALS_MOTION_SOUND?.prepareBoot?.();
   }
 
   window.ORBITALS_INTRO = Object.freeze({ start, maxMs: MAX_MS, safetyMs: SAFETY_MS });

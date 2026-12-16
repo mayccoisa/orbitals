@@ -44,7 +44,7 @@
 html.orbitals-boot #splash:not(.orbitals-splash) { background: #090c14; }
 html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
 #splash.orbitals-splash {
-  background: #090c14;
+  background: radial-gradient(ellipse at 50% 48%, #101c31, #060a16 58%, #03050c);
   gap: 0;
   overflow: hidden;
   transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1), transform 440ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -54,15 +54,67 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
   transform: scale(1.045);
 }
 
+.orbitals-eclipse, .orbitals-horizon {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+.orbitals-eclipse {
+  inset: -5%;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 4%, #edffff 0%, #74fbe5 1%, #6cfcff64 6%, transparent 24%),
+    radial-gradient(circle, #040915 46%, #081527 59%, #195065 68%, #a8f8fb 70%, transparent 71%);
+  box-shadow: 0 -2px 4px #befdfc, 0 -5px 28px #4ce8df87, 0 -24px 70px #228bea6b, 0 8px 45px #7e69ec55;
+}
+.orbitals-eclipse::after {
+  content: "";
+  position: absolute;
+  inset: 1% 0 -1%;
+  background: radial-gradient(circle at 50% -20%, #17434e, #070e20 35%, #020611 76%);
+  border-radius: 50%;
+}
+.orbitals-horizon {
+  width: 630%; height: 118%; left: -265%; top: -9%;
+  background:
+    radial-gradient(ellipse 48% 0.5% at center, #fff, #90f5ff77 36%, transparent 85%),
+    radial-gradient(ellipse 42% 5% at center, #c2fffdb0, #689aff27 52%, transparent),
+    radial-gradient(ellipse 32% 44% at center, #61c8ff96, transparent);
+}
+.orbitals-orbit {
+  position: absolute;
+  left: -96%;
+  top: -21%;
+  width: 292%;
+  height: 142%;
+  border-radius: 50%;
+  background: conic-gradient(from 90deg, transparent, #5eeeccab, transparent 33% 53%, #b4cbff99, transparent 90%);
+  mask-image: radial-gradient(ellipse closest-side, transparent 98.5%, black 99.3%, transparent);
+  pointer-events: none;
+  opacity: 0;
+}
+.orbitals-orbit-b {
+  background: conic-gradient(from 10deg, transparent, #be94ff96, transparent 35% 55%, #ff8da48c, transparent 88%);
+}
+.orbitals-comet {
+  position: absolute;
+  pointer-events: none;
+  left: -158.333%;
+  top: -10.833%;
+  width: 233.333%;
+  transform-origin: 89.285714% 81.111111%;
+  opacity: 0;
+}
+.orbitals-comet svg { display: block; width: 100%; overflow: visible; }
 .orbitals-boot-aurora {
   position: absolute;
-  width: min(1100px, 70vw);
+  width: min(1500px, 96vw);
   aspect-ratio: 1;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 46% 42%, rgba(53, 212, 176, 0.20) 0%, transparent 46%),
-    radial-gradient(circle at 60% 55%, rgba(139, 123, 239, 0.15) 0%, transparent 48%),
-    radial-gradient(circle at 42% 62%, rgba(241, 109, 131, 0.11) 0%, transparent 46%);
+    radial-gradient(circle at 46% 42%, rgba(37, 209, 190, 0.24) 0%, transparent 46%),
+    radial-gradient(circle at 60% 55%, rgba(107, 119, 255, 0.23) 0%, transparent 48%),
+    radial-gradient(circle at 42% 62%, rgba(191, 97, 214, 0.12) 0%, transparent 46%);
   opacity: 0;
   pointer-events: none;
 }
@@ -108,7 +160,7 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
   inset: -10% -60%;
   transform: translateX(-130%);
   background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.55) 50%, transparent 58%);
-  opacity: 0.55;
+  opacity: 0.68;
 }
 .orbitals-boot-halo {
   position: absolute;
@@ -118,7 +170,8 @@ html.orbitals-boot #splash:not(.orbitals-splash) > * { visibility: hidden; }
   aspect-ratio: 1;
   translate: -50% -50%; /* separate from transform, which intro.js animates */
   border-radius: 50%;
-  border: 2px solid rgba(53, 212, 176, 0.6);
+  border: 1px solid rgba(128, 251, 224, 0.75);
+  box-shadow: inset 0 0 24px #49d6cc32, 0 0 25px #60caff24;
   opacity: 0;
   pointer-events: none;
 }
