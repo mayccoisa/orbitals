@@ -61,6 +61,8 @@ contextBridge.exposeInMainWorld('home', {
     toggleAchCapture: kind => invoke('guide:toggleAchCapture', { kind: String(kind || '') }),
     toggleAutoCapture: () => invoke('guide:toggleAutoCapture'),
     openLogsFolder: () => invoke('guide:openLogsFolder'),
+    notes: game => invoke('guide:notes', game || {}),
+    notesSync: game => invoke('guide:notesSync', game || {}),
     steamFriends: game => invoke('guide:steamFriends', game || {}),
     openFriends: () => invoke('guide:openFriends'),
     setConfig: patch => invoke('guide:setConfig', patch || {}),

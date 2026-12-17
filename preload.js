@@ -321,6 +321,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     notesByGame: gameId => call('fork:notes:byGame', { gameId: String(gameId || '') }),
     notesSave: o => call('fork:notes:save', o || {}),
     notesDelete: (gameId, noteId) => call('fork:notes:delete', { gameId: String(gameId || ''), noteId: String(noteId || '') }),
+    notesSync: () => call('fork:notes:sync'),
     notesPickImages: (gameId, currentCount) => call('fork:notes:pickImages', { gameId: String(gameId || ''), currentCount: Number(currentCount) || 0 }),
     saveVaultList: o => call('fork:savevault:list', o || {}),
     saveVaultGetSchedule: () => call('fork:savevault:getSchedule'),

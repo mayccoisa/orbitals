@@ -45,6 +45,8 @@
     restart: P('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'),
     shutdown: P('M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0'),
     quitapp: P('M6 6l12 12M18 6L6 18'),
+    note: P('M7 3.5h7.5L19 8v12.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM14 3.5V8.5h5M9 12h7M9 15.5h7M9 9h3'),
+    sync: P('M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1M17.5 3.5v3.6h-3.6M6.5 20.5v-3.6h3.6'),
     ach: P('M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3.5 4.5M16 6h3a3 3 0 0 1-3.5 4.5M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z'),
     back: P('M15 5l-7 7 7 7'),
     folder: P('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'),
@@ -181,6 +183,38 @@
     nextAch = 'load';
     Promise.resolve(api.achList(false)).then(p => { nextAch = pickNextAch(p); if (open && activeTab === 'home' && !subView) render(); }, () => { nextAch = { list: [], total: 0, earned: 0 }; });
   }
+  // [FORK] Anotações do jogo no Guia: as mesmas do menu Anotações do Desktop, achadas pelo id ou pelo nome do jogo.
+  let guideNotes = null; // null: não pedido; 'load'; { notes, lastSync }
+  let notesSyncing = false;
+  let noteOpen = null; // anotação aberta na leitura
+  const gameRef = () => ({ gameId: (info && info.gameId) || '', title: (info && info.title) || '' });
+  function loadGuideNotes() {
+    if (guideNotes !== null || !guideApi || !guideApi.notes) return;
+    guideNotes = 'load';
+    Promise.resolve(guideApi.notes(gameRef()))
+      .then(r => { guideNotes = r || { notes: [] }; if (open && (subView === 'notes' || (activeTab === 'home' && !subView))) render(); },
+        () => { guideNotes = { notes: [] }; });
+  }
+  async function syncGuideNotes() {
+    if (notesSyncing || !guideApi || !guideApi.notesSync) return;
+    notesSyncing = true;
+    render();
+    try {
+      const r = await guideApi.notesSync(gameRef());
+      guideNotes = r || { notes: [] };
+      const partes = [];
+      if (r && r.recebidas) partes.push(`${r.recebidas} nova${r.recebidas > 1 ? 's' : ''}`);
+      if (r && r.enviadas) partes.push(`${r.enviadas} jogo${r.enviadas > 1 ? 's' : ''} enviado${r.enviadas > 1 ? 's' : ''}`);
+      showToast(partes.length ? 'Anotações sincronizadas · ' + partes.join(' · ') : 'Anotações em dia');
+    } catch (e) {
+      showToast(String((e && e.message) || 'Não deu para sincronizar as anotações').replace(/^Error:\s*/, ''));
+    } finally {
+      notesSyncing = false;
+      if (open) render();
+    }
+  }
+  const notesList = () => (guideNotes && guideNotes !== 'load' && Array.isArray(guideNotes.notes) ? guideNotes.notes : []);
+
   // [FORK] Amigos jogando no Guia: o main devolve o bloco pronto (guideBlock em main/fork/steam-friends.js).
   let guideFriends = null; // null: não pedido; 'load'; { show, label, friends }
   function loadGuideFriends() {
@@ -327,6 +361,7 @@
     cue('tick', { dir: 1 });
   }
 
+  let notesReturnSel = 0;
   function openSubView(name) {
     cancelHold();
     if (!subView) parentSelMemory[activeTab] = sel;
@@ -353,6 +388,7 @@
 
   function leaveSubView() {
     if (subView === 'padTypes' || subView === 'padDevices') return openSubView('controller');
+    if (subView === 'note') { noteOpen = null; subView = 'notes'; sel = notesReturnSel; render(); cue('back'); return; }
     cancelHold();
     if (subView === 'ach') {
       leaveAch();
@@ -570,6 +606,20 @@
         return;
       }
 
+      if (cfg.kind === 'noteCard') {
+        const n = cfg.note || {};
+        const imgs = (Array.isArray(n.imagens) ? n.imagens : []).map(x => (x && x.url) || x).filter(u => typeof u === 'string' && u);
+        htmlParts.push(`
+          <div class="g-item g-note-card${isSel ? ' sel' : ''}" data-idx="${idx}" role="article" tabindex="-1">
+            ${n.texto ? `<div class="g-note-text">${esc(n.texto)}</div>` : ''}
+            ${n.link ? `<div class="g-note-link">${esc(n.link)}</div>` : ''}
+            ${imgs.length ? `<div class="g-note-imgs">${imgs.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+            ${n.em ? `<div class="g-note-when">Editada em ${esc(new Date(n.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</div>` : ''}
+          </div>
+        `);
+        return;
+      }
+
       if (cfg.kind === 'appVolume') {
         const v = cfg.muted ? 0 : Math.max(0, Math.min(100, Number(cfg.volume) || 0));
         htmlParts.push(`
@@ -748,6 +798,26 @@
     // ==================== SUB-VIEWS ====================
     if (['controller','padDevices','padTypes'].includes(subView)) {
       pads.rows(subView, { addRow, htmlParts, sys, guideApi, openSubView, leaveSubView, render, showToast });
+    } else if (subView === 'notes') {
+      $('bladeTitle').textContent = 'Anotações';
+      $('bladeSub').textContent = (info && info.title) || '';
+      loadGuideNotes();
+      const last = guideNotes && guideNotes.lastSync ? new Date(guideNotes.lastSync) : null;
+      addRow({ id: 'notes-sync', icon: 'sync', label: notesSyncing ? 'Sincronizando…' : 'Sincronizar agora',
+        sub: last ? 'Última vez às ' + last.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'Traz o que você escreveu no Orbitals Web e envia as daqui',
+        onChoose: () => syncGuideNotes() });
+      const lista = notesList();
+      if (guideNotes === 'load') htmlParts.push('<div class="g-note-empty">Carregando…</div>');
+      else if (!lista.length) htmlParts.push('<div class="g-note-empty">Nenhuma anotação deste jogo ainda. Escreva no menu Anotações do modo Desktop ou no Orbitals Web.</div>');
+      lista.forEach((n, i) => addRow({ id: 'note-' + i, icon: 'note', label: n.titulo || String(n.texto || n.link || 'Anotação').split('\n')[0].slice(0, 60),
+        sub: n.titulo ? String(n.texto || '').replace(/\s+/g, ' ').slice(0, 90) : '', chevron: true,
+        onChoose: () => { notesReturnSel = sel; noteOpen = n; subView = 'note'; sel = 0; render(); cue('open'); } }));
+    } else if (subView === 'note') {
+      const n = noteOpen || {};
+      $('bladeTitle').textContent = n.titulo || 'Anotação';
+      $('bladeSub').textContent = (info && info.title) || '';
+      addRow({ id: 'note-read', kind: 'noteCard', note: n });
+      addRow({ id: 'note-back', icon: 'back', label: 'Voltar', onChoose: leaveSubView });
     } else if (subView === 'buffer') {
       $('bladeTitle').textContent = 'Ativar o buffer de 30 s?';
       $('bladeSub').textContent = '';
@@ -1264,6 +1334,8 @@
           loadNextAch();
           addRow({ id: 'ach', icon: 'ach', label: 'Ver conquistas', badge: nextAch?.total ? nextAch.earned + ' / ' + nextAch.total : '', chevron: true, onChoose: () => openSubView('ach') });
         }
+        loadGuideNotes();
+        addRow({ id: 'notes', icon: 'note', label: 'Anotações', badge: notesList().length ? String(notesList().length) : '', chevron: true, onChoose: () => openSubView('notes') });
         addSharedTopControls('vol-home', true);
 
         addTileGrid([
@@ -2650,6 +2722,8 @@
     achReset();
     nextAch = null;
     guideFriends = null;
+    guideNotes = null;
+    noteOpen = null;
 
     if (window.Sound && Sound.configure && info.sound) Sound.configure(info.sound);
     document.body.classList.remove('pointer');

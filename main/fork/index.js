@@ -1238,6 +1238,18 @@ function registerIpc() {
     o = obj(o);
     return gameNotes.deleteNote({ gameId: str(o.gameId, 512), noteId: str(o.noteId, 64) });
   });
+  // [FORK] Sincronizar anotações com o Orbitals Web agora (Desktop e Guia); exige o aparelho vinculado
+  const notesSyncNow = async () => {
+    if (!gameNotes) throw new Error('Anotações indisponíveis.');
+    if (!hubSync || !hubSync.hasKey()) throw new Error('Entre na sua conta do Orbitals para sincronizar as anotações.');
+    return gameNotes.syncWithCloud(gravar => hubSync.notasExchange(gravar));
+  };
+  handle('fork:notes:sync', () => notesSyncNow());
+  handle('guide:notes', o => gameNotes ? gameNotes.listForGame({ gameId: str(obj(o).gameId, 512), title: str(obj(o).title, 200) }) : { notes: [] });
+  handle('guide:notesSync', async o => {
+    const r = await notesSyncNow();
+    return { ...r, ...(gameNotes ? await gameNotes.listForGame({ gameId: str(obj(o).gameId, 512), title: str(obj(o).title, 200) }) : {}) };
+  });
   handle('fork:notes:pickImages', o => {
     if (!gameNotes) return { ok: false, canceled: true, images: [] };
     o = obj(o);

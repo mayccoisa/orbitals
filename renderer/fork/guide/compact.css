@@ -121,3 +121,16 @@ body.reduce-motion :is(.gtab,.g-item) { transition: none; }
   .panel { padding-top: 10px; }
   .pad-preview canvas { max-width: 295px; }
 }
+
+/* Anotações do jogo no Guia: lista em linhas comuns; a leitura é um cartão sem cor de destaque. */
+.g-note-empty { padding: 14px 16px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.g-note-card { display: block; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-row); cursor: default; }
+.g-note-card.sel { background: var(--bg-row-hover); }
+.g-note-text { color: var(--ink); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 46vh; overflow: auto; }
+.g-note-link { margin-top: 10px; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
+.g-note-imgs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+.g-note-imgs img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; background: var(--bg-tab); }
+.g-note-when { margin-top: 10px; color: var(--muted); font-size: 11px; }
+/* a leitura não vira "linha clara" ao ganhar foco: só o contorno muda, o texto segue legível */
+.g-item.g-note-card, .g-item.g-note-card.sel { background: var(--bg-row) !important; color: var(--ink) !important; border-color: var(--line) !important; box-shadow: none; }
+.g-item.g-note-card.sel { outline-color: rgba(243, 239, 232, 0.6); }

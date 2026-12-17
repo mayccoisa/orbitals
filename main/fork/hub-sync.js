@@ -1496,6 +1496,8 @@ function createHubSyncManager({
     confirmEmailLogin,
     cancelPendingLogin,
     mirrorSavesNow,
+    // [FORK] Anotações: troca a lista inteira por jogo com /api/device/notas (o aparelho mescla, o Worker só lê e grava)
+    notasExchange: async (gravar = []) => JSON.parse(await postJson('/api/device/notas', { gravar: Array.isArray(gravar) ? gravar : [] })),
     readRecentLogs,
     importFromPlaynite: opts => importFromPlayniteInternal({ ...(opts || {}), silent: false }),
     scheduleStartup,

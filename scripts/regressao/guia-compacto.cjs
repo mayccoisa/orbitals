@@ -18,6 +18,7 @@ const fs = require('node:fs');
     page.setDefaultTimeout(2800);
     await page.addInitScript(() => {
       const videoRec = { recordFps: 60, replayActive: false, replayEnabled: false };
+      window.guideNotes = [{ id: 'l1', titulo: 'Build de gelo', texto: 'Anel azul e espada curta.', link: '', imagens: [], em: '2026-12-15T18:00:00Z' }];
       window.home = {
         onOpen: (f) => (window.startGuide = f),
         onButton: (f) => (window.press = f),
@@ -41,6 +42,15 @@ const fs = require('node:fs');
           rumble: async (slot) => {
             window.rumbled = slot;
             return { ok: true };
+          },
+          notes: async () => ({ notes: window.guideNotes || [], lastSync: '' }),
+          notesSync: async () => {
+            window.notesSynced = (window.notesSynced || 0) + 1;
+            window.guideNotes = [
+              { id: 'w1', titulo: 'Rota do chefe', texto: 'Desça pela ponte quebrada.\nUse gelo na segunda fase.', link: 'https://guia.exemplo/chefe', imagens: [], em: '2026-12-16T20:10:00Z' },
+              ...(window.guideNotes || []),
+            ];
+            return { ok: true, recebidas: 1, enviadas: 0, recusados: [], notes: window.guideNotes, lastSync: '2026-12-16T21:40:00Z' };
           },
         },
       };
@@ -92,6 +102,21 @@ const fs = require('node:fs');
     await page.locator('.in-ach #gameContext').waitFor();
     await snap('conquistas');
     await page.keyboard.press('Escape');
+    await tab('home');
+    await click('Anotações');
+    await page.getByText('Build de gelo').first().waitFor();
+    await snap('anotacoes');
+    await click('Sincronizar agora');
+    await page.getByText('Rota do chefe').first().waitFor();
+    assert.equal(await page.evaluate(() => window.notesSynced), 1);
+    await click('Rota do chefe');
+    await page.locator('.g-note-text').waitFor();
+    assert.match(await page.locator('.g-note-text').innerText(), /ponte quebrada/);
+    await snap('anotacao');
+    await page.keyboard.press('Escape');
+    await page.getByText('Sincronizar agora').first().waitFor();
+    await page.keyboard.press('Escape');
+    console.log('Anotações: lista, Sincronizar agora e leitura passaram.');
     await tab('captures');
     assert.equal(await page.locator('.g-tile-state').count(), 0);
     await snap('capturas');
