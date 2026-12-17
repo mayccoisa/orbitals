@@ -5,17 +5,21 @@ import { LOCAIS } from './semente-local.mjs';
 
 const DESK = ['renderer/fork/layouts/recomp-hub', 'renderer/fork/util/lazy-covers', 'renderer/fork/hub', 'main/fork/local-library', 'main.js'];
 const CON = ['renderer/fork/theme/console-library', 'renderer/fork/theme/console', 'main/fork/local-library', 'main.js'];
-// Pendente (06/12/2026): na rodada completa o app troca sozinho do Padrão para o Console no meio dos casos do Desktop
-// (print: Início do Console no lugar da Biblioteca), sempre depois de uns 2 min de sessão; rodando os casos sozinhos
-// não acontece. Causa não investigada nesta rodada: os casos da Biblioteca do Desktop ficam como falha conhecida.
+// 16/12/2026: os casos da Biblioteca do Desktop falhavam desde a nightling.13 porque a Biblioteca ganhou abas e a gaveta
+// Filtrar e ordenar; o roteiro foi refeito para a interface nova (aba Plataformas, Todos os jogos, filtros na gaveta).
 const nomesLocais = LOCAIS.map(g => g.title);
 const cartas = `[...document.querySelectorAll('#forkHub .rc-card')].filter(e => e.getClientRects().length)`;
 const titulosCartas = `${cartas}.map(e => (e.querySelector('.rc-card-body') || e).textContent.trim())`;
 
-// Desktop: Biblioteca na grade de plataformas
+// Desktop: Biblioteca na grade de plataformas. Desde a nightling.13 a Biblioteca tem abas (Plataformas, Coleções,
+// Favoritos, Todos os jogos...) e lembra a última: o roteiro volta para a aba Plataformas antes de procurar a grade.
 async function plataformasDesk(page) {
-  return (await inicio(page, 'recomp-hub')) || (await nav(page, 'platforms'))
-    || ((await ate(page, `!!document.querySelector('#forkHub [data-rcplat="all"]')`)) ? null : 'grade de plataformas não montou');
+  const m = (await inicio(page, 'recomp-hub')) || (await nav(page, 'platforms')); if (m) return m;
+  return (await ate(page, `(() => { if (document.querySelector('#forkHub [data-rcplat="all"]')) return true; const b = document.querySelector('#forkHub [data-fkdl-tab="spines"]'); if (b) b.click(); return false; })()`)) ? null : 'grade de plataformas não montou';
+}
+// gaveta Filtrar e ordenar (nightling.13): abre se estiver fechada
+async function gavetaDesk(page) {
+  return (await ate(page, `(() => { if (document.querySelector('#forkHub [data-fkdl-sort]')) return true; const b = document.querySelector('#forkHub [data-fkdl-drawer-toggle]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return false; })()`, 5000)) ? null : 'a gaveta Filtrar e ordenar não abriu';
 }
 async function abrirPlatDesk(page, id) {
   const m = await clicar(page, `#forkHub [data-rcplat="${id}"]`); if (m) return m;
@@ -103,17 +107,20 @@ export const FLUXOS_BIBLIOTECA = [
   },
   {
     id: 'fluxo-desk-bib-toda', tema: 'padrao', toca: DESK,
-    descricao: 'Desktop: Toda a Biblioteca lista todos os jogos, filtra pelo chip da plataforma e ordena',
+    descricao: 'Desktop: Todos os jogos lista a biblioteca inteira, filtra por plataforma na gaveta e ordena',
     rodar: async page => {
       const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'all')); if (m) return m;
-      const total = await page.evaluate(`parseInt(document.querySelector('#forkHub [data-lsys="all"] .rcd-chip-n').textContent, 10)`);
-      const n = await page.evaluate(`${cartas}.length`);
-      if (n !== Math.min(total, 240)) return `Toda a Biblioteca mostrou ${n} de ${total}`;
-      const chip = await page.evaluate(`(() => { const c = [...document.querySelectorAll('#forkHub [data-lsys]')].find(e => e.dataset.lsys === 'local'); return c && parseInt(c.querySelector('.rcd-chip-n').textContent, 10); })()`);
-      if (chip !== LOCAIS.length) return `chip Locais com ${chip}, esperava ${LOCAIS.length}`;
-      // clique pelo DOM até o filtro valer: a grade às vezes redesenha (capas chegando) e troca o chip no meio do clique
-      if (!(await ate(page, `(() => { if (${cartas}.length === ${LOCAIS.length}) return true; const c = document.querySelector('#forkHub [data-lsys="local"]'); if (c) c.click(); return false; })()`, 8000))) return `chip Locais deixou ${await page.evaluate(`${cartas}.length`)} jogos`;
-      return (await ate(page, `(() => { const b = document.querySelector('#forkHub [data-lsort="played"]'); if (!b) return false; if (b.getAttribute('aria-pressed') === 'true') return true; b.click(); return false; })()`, 8000)) ? null : 'Mais jogados não acendeu';
+      const total = await page.evaluate(`parseInt((document.querySelector('#forkHub [data-fkdl-tab="all"]') || {}).textContent.replace(/\\D+/g, ''), 10)`);
+      if (!(await ate(page, `${cartas}.length === ${Math.min(total || 0, 240)}`, 8000))) return `Todos os jogos mostrou ${await page.evaluate(`${cartas}.length`)} de ${total}`;
+      const g = await gavetaDesk(page); if (g) return g;
+      const loc = `document.querySelector('#forkHub [data-fkdl-fgroup="platforms"][value="local"]')`;
+      const n = await page.evaluate(`(() => { const c = ${loc}; const l = c && c.closest('label'); return l ? parseInt((l.querySelector('.fkdl-chk-n') || {}).textContent, 10) : null; })()`);
+      if (n !== LOCAIS.length) return `filtro Jogos Locais com ${n}, esperava ${LOCAIS.length}`;
+      // clique pelo DOM até o filtro valer: a gaveta redesenha quando as capas chegam
+      if (!(await ate(page, `(() => { if (${cartas}.length === ${LOCAIS.length}) return true; const c = ${loc}; if (c && !c.checked) c.click(); return false; })()`, 8000))) return `filtro Jogos Locais deixou ${await page.evaluate(`${cartas}.length`)} jogos`;
+      const ok = await ate(page, `(() => { const b = document.querySelector('#forkHub [data-fkdl-sort="played"]'); if (!b) return false; if (b.checked) return true; b.click(); return false; })()`, 8000);
+      await page.evaluate(`(() => { const b = document.querySelector('#forkHub [data-fkdl-clear-all]'); if (b) b.click(); const c = document.querySelector('#forkHub [data-fkdl-drawer-close]'); if (c) c.click(); })()`);
+      return ok ? null : 'Mais jogados não marcou';
     }
   },
   {

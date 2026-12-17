@@ -71,8 +71,9 @@
       // [FORK] trailer ainda em preparo: espera o preview:clip (até 60 s)
       if (result && result.type === 'pending' && api.onPreviewClip) {
         status.textContent = t('Procurando o trailer…');
-        result = await new Promise(ok => { let off; const tm = setTimeout(() => { off(); ok(null); }, 6e4);
-          off = api.onPreviewClip(d => { if (d && d.id === result.id) { clearTimeout(tm); off(); ok(d.url ? { type: 'file', url: d.url } : null); } }); });
+        result = await new Promise(ok => { let off = () => {}; const fim = v => { clearTimeout(tm); clearInterval(iv); off(); ok(v); };
+          const tm = setTimeout(() => fim(null), 6e4), iv = setInterval(() => { if (!isCurrent() || !button.isConnected) fim(null); }, 1e3); // saiu da página: solta o listener
+          off = api.onPreviewClip(d => { if (d && d.id === result.id) fim(d.url ? { type: 'file', url: d.url } : null); }); });
         if (!isCurrent() || owner.tab !== 'overview' || !button.isConnected) return;
       }
       if (!result || result.type !== 'file' || !result.url) {

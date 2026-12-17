@@ -47,7 +47,7 @@ async function acoes(page, { fav, menu, play, camada }) {
   return null;
 }
 
-const D_ABAS = ['Visão geral', 'Conquistas', 'Capturas', 'Dados salvos', 'Mods', 'Manual & encartes'];
+const D_ABAS = ['Visão geral', 'Conquistas', 'Capturas', 'Memory Card', 'Mods', 'Manual & encartes']; // 'Dados salvos' virou Memory Card na nightling.14
 const C_ABAS = [['overview', 'Visão geral'], ['achievements', 'Conquistas'], ['activity', 'Atividade'], ['captures', 'Capturas'], ['saves', 'Saves'], ['mods', 'Mods'], ['manual', 'Manual']];
 
 // um jogo da semente, nunca um dos Jogos Locais E2E (que sobem para o topo depois do core 2 e não têm conquistas)
@@ -71,6 +71,9 @@ const TOCA_D = ['renderer/fork/desktop/desktop-game', 'renderer/fork/layouts/rec
 const TOCA_C = ['renderer/fork/theme/console-game', 'renderer/fork/theme/console-library', 'scripts/dev-seed'];
 
 export const FLUXOS_PAGINA = [
+
+
+
   {
     id: 'fluxo-console-trailer-explicito', tema: 'console', toca: ['main', 'renderer/fork/theme/console-game-overview'],
     descricao: 'Console: com a prévia automática desligada (padrão), Assistir trailer ainda encontra o trailer do YouTube',
@@ -91,7 +94,7 @@ export const FLUXOS_PAGINA = [
   },
   {
     id: 'fluxo-desk-jogo-abas', tema: 'padrao', toca: TOCA_D,
-    descricao: 'Desktop: cada aba da página do jogo (Visão geral com a atividade, Conquistas, Capturas, Dados salvos, Mods, Manual) mostra conteúdo',
+    descricao: 'Desktop: cada aba da página do jogo (Visão geral com a atividade, Conquistas, Capturas, Memory Card, Mods, Manual) mostra conteúdo',
     rodar: async page => {
       const m = await paginaDesk(page); if (m) return m;
       // no Desktop a atividade do jogo mora na Visão geral (lista de sessões), não numa aba própria

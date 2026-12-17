@@ -116,15 +116,30 @@ let guide = null;
 let updater = null;
 let hubSync = null;
 // [FORK] Steam ID da conta do Orbitals (users/{uid}.steamId): vale em todos os aparelhos da conta e passa na frente do
-// detectado na Steam deste aparelho. Fica gravado no steam-downloads.json, então vale também sem rede.
+// detectado na Steam deste aparelho. Fica gravado no steam-downloads.json, então vale também sem rede; a marca
+// steam-conta.json lembra que o valor veio da conta, para sair da conta devolver o aparelho à Steam detectada.
 let steamIdDaConta = '';
+const marcaSteamDaConta = () => path.join(deps.app.getPath('userData'), 'steam-conta.json');
 function adotarSteamIdDaConta(id) {
   id = String(id || '');
   if (!/^\d{17}$/.test(id) || id === steamIdDaConta) return;
   steamIdDaConta = id;
   if (!steamDownloads) return;
-  Promise.resolve(steamDownloads.getConfig()).then(c => { if (!c || c.steamId !== id) return steamDownloads.setConfig({ steamId: id }); })
-    .catch(e => console.warn('[fork:steam] não gravei o Steam ID da conta:', e && e.message));
+  Promise.resolve(steamDownloads.getConfig()).then(async c => {
+    if (c && c.steamId === id) return;
+    await steamDownloads.setConfig({ steamId: id });
+    await fsx.writeJsonAtomic(marcaSteamDaConta(), { id });
+  }).catch(e => console.warn('[fork:steam] não gravei o Steam ID da conta:', e && e.message));
+}
+async function esquecerSteamIdDaConta() {
+  steamIdDaConta = '';
+  const marca = await fsx.readJson(marcaSteamDaConta(), null).catch(() => null);
+  if (!marca || !marca.id || !steamDownloads) return;
+  try {
+    const c = await steamDownloads.getConfig();
+    if (c && c.steamId === marca.id) await steamDownloads.setConfig({ steamId: '' });
+    await fsp.unlink(marcaSteamDaConta()).catch(() => {});
+  } catch (e) { console.warn('[fork:steam] não devolvi o Steam ID do aparelho:', e && e.message); }
 }
 async function credenciaisSteam() {
   const c = steamDownloads ? await steamDownloads.getCredentials() : null;
@@ -1623,7 +1638,11 @@ function registerIpc() {
 
   // hub cloud sync & cloud save mirror (Playnite Hub port)
   handle('fork:hub:state', () => hubSync.getState());
-  handle('fork:hub:saveConfig', patch => ({ ok: true, state: hubSync.saveConfig(obj(patch)) }));
+  handle('fork:hub:saveConfig', patch => {
+    const state = hubSync.saveConfig(obj(patch));
+    if (!hubSync.hasKey()) esquecerSteamIdDaConta(); // saiu da conta: o Steam ID volta a ser o do aparelho
+    return { ok: true, state };
+  });
   handle('fork:hub:test', () => hubSync.testConnection());
   handle('fork:hub:push', o => hubSync.pushNow({ full: !!obj(o).full, origin: 'manual' }));
   handle('fork:hub:pull', () => hubSync.pullNow({ origin: 'manual' }));

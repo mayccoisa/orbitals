@@ -14,6 +14,9 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Imagens da página do jogo:** a capa e os prints não ficam mais ampliados e cortados. A imagem aparece inteira com o fundo desfocado, e os prints de jogos retrô ficam com o pixel nítido.
 - **Assistir trailer:** funcionava só com a Prévia de vídeo ligada nas Configurações (vem desligada). Agora o botão sempre procura o trailer. Vídeo baixado toca na própria página com som, e o do YouTube abre no player do Orbitals.
 - **Configurações mais fluidas no controle:** descer pela lista não dá mais o tranco de quando a descrição da linha abria.
+- **Memory Card na página do jogo (modo Desktop):** a aba dizia "Save ainda não vinculado" mesmo com cópias no Cofre. Agora lista as cópias e deixa restaurar.
+- **Anotações mais seguras na sincronização:** uma anotação criada ou apagada enquanto a sincronização rodava não se perde mais, e jogos diferentes com o mesmo nome (o mesmo título no NES e no Game Boy, por exemplo) mantêm cada um as suas.
+- **Sair da conta** devolve o aparelho à Steam detectada nele.
 
 ### Conferir no Ally
 - Entrar na conta por e-mail ou por código e conferir os amigos da Steam.

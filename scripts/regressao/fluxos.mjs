@@ -45,6 +45,12 @@ export async function inicio(page, layout) {
   if (!(await ate(page, `!!${visivel('#forkHub [data-nav="home"]')}`))) return 'menu lateral não montou';
   return clicar(page, '#forkHub [data-nav="home"]');
 }
+// Biblioteca do Desktop na aba Plataformas (a Biblioteca lembra a última aba desde a nightling.13) e abre uma plataforma
+export async function platDesk(page, id) {
+  const m = await nav(page, 'platforms'); if (m) return m;
+  if (!(await ate(page, `(() => { if (document.querySelector('#forkHub [data-rcplat="${id}"]')) return true; const b = document.querySelector('#forkHub [data-fkdl-tab="spines"]'); if (b) b.click(); return false; })()`))) return `a plataforma ${id} não apareceu na grade`;
+  return clicar(page, `#forkHub [data-rcplat="${id}"]`);
+}
 export async function nav(page, n) {
   const m = await clicar(page, `#forkHub [data-nav="${n}"]`); if (m) return m;
   return (await ate(page, `!!document.querySelector('#forkHub [data-nav="${n}"].active, #forkHub .rc-nav-item.active[data-nav="${n}"]')`, 3000)) || n === 'profile' ? null : `a seção ${n} não acendeu`;
@@ -112,7 +118,7 @@ export const FLUXOS = [
   }),
   entrada('fluxo-desk-busca-biblioteca', 'Busca da Biblioteca abre a página do jogo', ['renderer/fork/desktop/desktop-library'], 'recomp-hub', async page => {
     // Biblioteca abre na grade de plataformas; a busca mora dentro de Toda a Biblioteca
-    const m = (await nav(page, 'platforms')) || (await clicar(page, '#forkHub [data-rcplat="all"]')); if (m) return m;
+    const m = (await platDesk(page, 'all')); if (m) return m;
     await page.locator('#rcLibSearch').fill('Duelo', { timeout: 5000 });
     await page.locator('#forkHub .rc-card', { hasText: 'Duelo' }).first().click({ timeout: 5000 });
     return null;
@@ -181,7 +187,9 @@ export const FLUXOS = [
     descricao: 'Trocar o idioma pela tela em Configurações deixa o fork sem português solto',
     rodar: async page => {
       let m = (await inicio(page, 'recomp-hub')) || (await nav(page, 'settings')); if (m) return m;
-      if (!(await ate(page, `!!document.querySelector('[data-ds-lang="en"]')`, 2000))) await clicar(page, '.fkds-nav-btn[data-ds-sec=general]');
+      if (!(await ate(page, `!!document.querySelector('[data-ds-lang-toggle], [data-ds-lang="en"]')`, 2000))) await clicar(page, '.fkds-nav-btn[data-ds-sec=general]');
+      // desde a nightling.13 o idioma é um menu suspenso: abre antes de escolher
+      if (!(await page.evaluate(`!!document.querySelector('[data-ds-lang="en"]')`))) { m = await clicar(page, '[data-ds-lang-toggle]'); if (m) return m; }
       // trocar o idioma recarrega a janela; o layout volta ao da config, então o roteiro remonta o menu lateral
       // "Abrir o Orbitals em" no Console, o padrão de quem instala: a recarga do idioma não pode seguir essa opção
       await page.evaluate(`BS_FORK_BRIDGE.getConfig().ui.startModeFromDesktop = 'console'`);

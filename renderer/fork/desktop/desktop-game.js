@@ -598,7 +598,7 @@
     const seq = st.seq;
     const live = () => st && st.seq === seq && st.host && st.host.isConnected;
     const api = forkApi();
-    const { game } = st;
+    const { game, shelf } = st; // shelf entra no findVaultEntry (emulador compartilhado); sem ele a aba Memory Card dizia "não vinculado"
     if (!api) return;
     if (api.activityByGame) api.activityByGame(game.id).then(res => { if (live() && res) { st.act = res; scheduleDraw(); } }).catch(e => console.warn('[fork:desktop-game] atividade:', e && e.message));
     if (api.achievementsGame) {
