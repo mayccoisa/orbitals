@@ -26,6 +26,22 @@ O mapa e o `.md` dizem a mesma coisa. Mudou um, mude o outro na mesma fatia.
 5. **Depois.** `scripts/checar.mjs --tela`: escolhe o tema pelos arquivos mudados (só Console quando só mudou arquivo do Console) e repete sozinho, uma vez, o caso que falhar. Para um caso só, `rodar.mjs --caso <id>`. Pronto quando: zero falha nova e os prints das telas tocadas foram olhados (não só gerados).
 6. **Mudança de comportamento pedida pelo dono** muda o caso, não o esconde: atualize a asserção e cite a decisão (por exemplo D11 do `docs/TEMA-CONSOLE-PLAN.md`) na `observacao` do caso.
 
+## Para o roteiro não apodrecer (16/12/2026)
+
+Na nightling.16 o roteiro completo deu 13 falhas novas e 10 já vinham da .13 e da .14: a Biblioteca do Desktop ganhou
+abas, "Dados salvos" virou "Memory Card", a Música saiu da barra, o idioma virou menu, e ninguém mexeu nos casos.
+Cada versão seguinte pagou uma rodada a mais para descobrir que a falha "não era dela".
+
+- **Mudou a tela, muda o caso no mesmo commit.** Renomear aba, mover botão, trocar seletor ou virar menu suspenso:
+  rode `checar.mjs --tela` antes do commit e conserte o caso ali. O `toca` de cada caso diz quais arquivos o cobrem.
+- **Falha nova não passa para a versão seguinte.** Ou se corrige, ou vira falha conhecida no `mapa.json` com motivo,
+  data e fatia dona. Nightling também: o portão rápido da nightling não roda o roteiro, então quem fecha a fatia roda.
+- **Falha que já existia antes da mudança** se prova rodando o mesmo caso na tag anterior (worktree descartável,
+  sem esquecer de tirar a junção do `node_modules` antes de remover), não por palpite.
+- **Instável é para firmar, não para ignorar.** O `rodar.mjs` repete a falha nova com o app novo e marca "instável" a
+  que passa; o caso instável ganha espera pelo estado certo (por exemplo: só clica no sino se a central estiver fechada).
+- **Erro de código no console reprova.** O roteiro lê `pageerror` e os avisos do console de cada caso.
+
 ## Contratos que valem em qualquer fatia
 
 Estão por extenso no `MAPA-INTERACOES.md`; os que mais quebram:

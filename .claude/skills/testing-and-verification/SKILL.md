@@ -5,6 +5,22 @@ description: Como testar e verificar mudanças no fork do Boxshelf antes de dize
 
 # Testes e verificação
 
+## Desenvolvimento puxado por teste de módulo (16/12/2026)
+
+O dono quer que teste de unidade e automatizado cubra a maior parte, para validação não atrasar o produto. A ordem é:
+
+1. **Lógica num módulo puro antes da tela.** Regra, mesclagem, cálculo, escolha e formatação vão para `main/fork/<x>.js`,
+   `renderer/fork/util/` ou `renderer/fork/**/<x>-rules.js`, sem DOM nem IPC dentro. A tela só junta as peças.
+2. **Teste primeiro.** O caso que prova o pedido (e o bug, quando é correção) entra em `tests/fork/<x>.test.js` e falha
+   antes da mudança. Corrida, dado de outro aparelho, nome repetido e entrada inválida são casos de teste, não de print.
+3. **Roteiro Playwright só para o fluxo:** tecla, foco, camada, navegação entre telas. Não use o roteiro para provar
+   regra que cabe num teste de módulo: ele custa minutos e é instável; o teste de módulo custa milissegundos.
+4. O `checar.mjs` tem a etapa **testes da mudança**: módulo novo sem teste que o cite reprova; módulo alterado sem
+   teste aparece como aviso em toda checagem até ganhar um.
+
+Origem: na nightling.16 a mesclagem de anotações tinha duas perdas de dado que só a revisão de código achou, e a aba
+Memory Card do Desktop ficou três versões dizendo "não vinculado" por um `shelf` indefinido engolido num `catch`.
+
 ## Checagem rápida: o caminho padrão
 
 Um comando roda tudo que dá para rodar junto e mostra só o nome do que falhou e o tempo de cada etapa. A verificação
@@ -22,6 +38,7 @@ Remove-Item Env:\ELECTRON_RUN_AS_NODE
 - Falha conhecida dos testes e métrica estática que **já reprovava na main** aparecem, mas não reprovam: o script
   mede a main junto e só culpa o que a mudança piorou.
 - Falha nova do roteiro é repetida sozinha uma vez; a que passa ao repetir sai como "instável", não como regressão.
+- **Erro de código no console reprova o caso** (`x is not defined`, `is not a function`, `Cannot read properties of undefined`), mesmo com a tela certa. Caso que espera um erro desses marca `ignorarErroJs: true` com o motivo.
 - `--versao` aborta com a CPU acima de 30% e lista quem está usando. Não meça por cima de recompilação, download ou jogo.
 - Na régua parada, mouse ou teclado mexido durante a medida faz o `medir.mjs` esperar e medir de novo sozinho.
 - **Não repita uma etapa que passou.** Repetir só quando falhou e o motivo foi corrigido.
