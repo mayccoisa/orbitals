@@ -104,6 +104,9 @@ function createSteamFriendsManager(opts = {}) {
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   const intervalMs = Math.max(15000, Number(opts.intervalMs) || DEFAULT_INTERVAL);
   const findLocalCover = opts.findLocalCover;
+  // [FORK] sem chave da Web API neste aparelho, os amigos vêm pela conta do Orbitals (o Worker usa a chave dele):
+  // viaConta() devolve { players } da Steam, { motivo } quando não deu, ou null sem conta vinculada
+  const viaConta = typeof opts.viaConta === 'function' ? opts.viaConta : null;
 
   let state = { status: 'carregando', friends: [], online: 0, total: 0, updatedAt: 0 };
   let timer = null;
@@ -138,6 +141,21 @@ function createSteamFriendsManager(opts = {}) {
       let creds = null;
       try { creds = await getCredentials(); } catch { creds = null; }
       if (!creds || !creds.apiKey || !creds.steamId) {
+        let conta = null;
+        if (viaConta) { try { conta = await viaConta(); } catch (e) { conta = { motivo: 'erro', erro: e && e.message }; } }
+        if (conta && Array.isArray(conta.players)) {
+          publish(buildState(conta.players.map(p => normalizeFriend(p, { findLocalCover }))));
+          return state;
+        }
+        // só o perfil privado muda a tela; falha de rede ou da conta mantém o cartão da chave, que orienta
+        if (conta && conta.motivo === 'perfil-privado') {
+          if (state.status !== 'ok') publish({ status: 'privado', friends: [], online: 0, total: 0, updatedAt: Date.now() });
+          return state;
+        }
+        if (conta && conta.motivo && conta.motivo !== 'sem-steamid') {
+          log('[fork:steam-friends] amigos pela conta falharam:', conta.motivo);
+          if (state.status === 'ok') return state; // falha passageira: mantém a última lista boa
+        }
         publish({ status: 'sem-chave', friends: [], online: 0, total: 0, updatedAt: Date.now() });
         return state;
       }

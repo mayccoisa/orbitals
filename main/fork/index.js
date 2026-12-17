@@ -115,6 +115,26 @@ let store = null;
 let guide = null;
 let updater = null;
 let hubSync = null;
+// [FORK] Steam ID da conta do Orbitals (users/{uid}.steamId): vale em todos os aparelhos da conta e passa na frente do
+// detectado na Steam deste aparelho. Fica gravado no steam-downloads.json, então vale também sem rede.
+let steamIdDaConta = '';
+function adotarSteamIdDaConta(id) {
+  id = String(id || '');
+  if (!/^\d{17}$/.test(id) || id === steamIdDaConta) return;
+  steamIdDaConta = id;
+  if (!steamDownloads) return;
+  Promise.resolve(steamDownloads.getConfig()).then(c => { if (!c || c.steamId !== id) return steamDownloads.setConfig({ steamId: id }); })
+    .catch(e => console.warn('[fork:steam] não gravei o Steam ID da conta:', e && e.message));
+}
+async function credenciaisSteam() {
+  const c = steamDownloads ? await steamDownloads.getCredentials() : null;
+  return steamIdDaConta ? { ...(c || {}), steamId: steamIdDaConta } : c;
+}
+async function lerSteamIdDaConta() {
+  if (!hubSync || !hubSync.hasKey()) return '';
+  try { const r = await hubSync.steamExchange(false); if (r && r.steamId) adotarSteamIdDaConta(r.steamId); return steamIdDaConta; }
+  catch (e) { console.warn('[fork:steam] Steam ID da conta indisponível:', e && e.message); return ''; }
+}
 let deviceIdentity = null; // DISPOSITIVOS-PLAN slice 1
 let repackHub = null;
 let consoleBoot = null;
@@ -1607,11 +1627,11 @@ function registerIpc() {
   handle('fork:hub:test', () => hubSync.testConnection());
   handle('fork:hub:push', o => hubSync.pushNow({ full: !!obj(o).full, origin: 'manual' }));
   handle('fork:hub:pull', () => hubSync.pullNow({ origin: 'manual' }));
-  handle('fork:hub:sync', o => hubSync.syncNow({ full: !!obj(o).full, origin: 'manual' }));
+  handle('fork:hub:sync', async o => { const r = await hubSync.syncNow({ full: !!obj(o).full, origin: 'manual' }); lerSteamIdDaConta(); return r; });
   handle('fork:hub:loginCodeStart', () => hubSync.requestLoginCode());
   handle('fork:hub:loginCodePoll', o => {
     const a = obj(o);
-    return hubSync.pollLoginCode({ codigo: str(a.codigo, 32), espera: str(a.espera, 256) });
+    return Promise.resolve(hubSync.pollLoginCode({ codigo: str(a.codigo, 32), espera: str(a.espera, 256) })).then(r => { if (hubSync.hasKey() && !steamIdDaConta) lerSteamIdDaConta(); return r; });
   });
   handle('fork:hub:loginEmailStart', o => {
     const a = obj(o);
@@ -1620,7 +1640,8 @@ function registerIpc() {
   handle('fork:hub:loginEmailConfirm', o => {
     const a = obj(o);
     const novo = a.novo && typeof a.novo === 'object' ? { nome: str(a.novo.nome, 80), tipo: str(a.novo.tipo, 24) } : null;
-    return hubSync.confirmEmailLogin({ aparelhoId: str(a.aparelhoId, 128), novo });
+    // [FORK] logo depois do login, o Steam ID da conta passa a valer neste aparelho
+    return Promise.resolve(hubSync.confirmEmailLogin({ aparelhoId: str(a.aparelhoId, 128), novo })).then(r => { lerSteamIdDaConta(); return r; });
   });
   handle('fork:hub:loginCancel', () => hubSync.cancelPendingLogin());
   handle('fork:hub:mirrorSaves', () => hubSync.mirrorSavesNow({ origin: 'manual' }));
@@ -2269,7 +2290,7 @@ function init(d) {
   autoArt = createAutoArtFor(d, dataDir);
   achievements = createAchievementsManager({ dataDir, getShelves: () => lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []),
     getSteamPath: () => { if (d.getSteamPath) return d.getSteamPath() || ''; const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; },
-    getSteamCredentials: () => (steamDownloads ? steamDownloads.getCredentials() : null),
+    getSteamCredentials: () => credenciaisSteam(),
     getEmulatorProgress: d.getAchievements,
     getRaShelfProgress: d.getRaShelfProgress,
     fileUrl: d.fileUrl, getCoverOptions: d.getCoverOptions, diagnostics, log: d.log, onEvent: event => {
@@ -2793,7 +2814,13 @@ function init(d) {
     log: d.log
   }));
   steamFriends = sobDemanda('steam-friends', () => require('./steam-friends').createSteamFriendsManager({
-    getCredentials: () => (steamDownloads ? steamDownloads.getCredentials() : null),
+    getCredentials: () => credenciaisSteam(),
+    viaConta: async () => {
+      if (!hubSync || !hubSync.hasKey()) return null;
+      const r = await hubSync.steamExchange(true);
+      if (r && r.steamId) adotarSteamIdDaConta(r.steamId);
+      return r && Array.isArray(r.amigos) ? { players: r.amigos } : { motivo: (r && r.motivo) || 'erro' };
+    },
     findLocalCover: appid => findLocalSteamCover(appid, d),
     onChanged: st => send('fork:steamFriendsChanged', st),
     // [FORK] Fatia B: aviso quando um amigo fica online ou começa a jogar, na fila dos troféus.
@@ -2905,7 +2932,7 @@ function startup(globalShortcut) {
     runStage3('guide-prewarm', () => { try { guide.prewarm(); } catch (e) { logf('guide prewarm failed:', e.message); } });
   }
   if (hubSync) {
-    runStage3('hub-sync', () => { hubSync.scheduleStartup(); });
+    runStage3('hub-sync', () => { hubSync.scheduleStartup(); setTimeout(() => { lerSteamIdDaConta(); }, 12000).unref(); });
   }
   if (videoRecorder) {
     runStage3('ffmpeg-ensure', () => {

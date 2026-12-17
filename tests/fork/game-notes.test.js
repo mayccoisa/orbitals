@@ -123,3 +123,33 @@ test('game-notes: jogo fora da biblioteca da nuvem continua local e tenta de nov
   await m.syncWithCloud(nuvem.exchange);
   assert.equal((await m.listByGame('lib:9')).notes.length, 1, 'não foi tratada como apagada no site');
 });
+
+test('game-notes: anotação criada durante a troca não é dada como enviada', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-sync-'));
+  const m = createGameNotesManager({ dataDir: dir });
+  await m.saveNote({ gameId: 'lib:1', title: 'Celeste', note: { titulo: 'A', texto: 'a' } });
+  const nuvem = nuvemFalsa();
+  let criou = false;
+  const lenta = async gravar => {
+    const r = await nuvem.exchange(gravar);
+    if (gravar.length && !criou) { criou = true; await m.saveNote({ gameId: 'lib:1', title: 'Celeste', note: { titulo: 'B', texto: 'feita no meio' } }); }
+    return r;
+  };
+  await m.syncWithCloud(lenta);
+  await m.syncWithCloud(nuvem.exchange);
+  assert.deepEqual((await m.listByGame('lib:1')).notes.map(n => n.titulo).sort(), ['A', 'B'], 'a do meio continua aqui');
+  assert.equal(nuvem.docs.get('celeste').itens.length, 2, 'e subiu na rodada seguinte');
+});
+
+test('game-notes: jogos diferentes com o mesmo nome não se fundem', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-sync-'));
+  const m = createGameNotesManager({ dataDir: dir });
+  await m.saveNote({ gameId: 'nes:tetris', title: 'Tetris', note: { titulo: 'NES', texto: 'x' } });
+  await m.saveNote({ gameId: 'gb:tetris', title: 'Tetris', note: { titulo: 'GB', texto: 'y' } });
+  const nuvem = nuvemFalsa();
+  await m.syncWithCloud(nuvem.exchange);
+  await m.syncWithCloud(nuvem.exchange);
+  assert.deepEqual((await m.listByGame('nes:tetris')).notes.map(n => n.titulo), ['NES']);
+  assert.deepEqual((await m.listByGame('gb:tetris')).notes.map(n => n.titulo), ['GB']);
+  assert.equal(nuvem.docs.get('tetris').itens.length, 2);
+});

@@ -744,7 +744,7 @@
         optsEls.forEach((el, i) => el.classList.toggle('fk-pad-focus', i === picker.idx));
         if (scroll && optsEls[picker.idx]) { try { optsEls[picker.idx].scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ } }
         const foot = back.querySelector('[data-cs-foot]');
-        if (foot) foot.innerHTML = footHtml(null);
+        if (foot) setFoot(foot, footHtml(null));
         return;
       }
       if (level === 1) {
@@ -752,7 +752,7 @@
         l1Els.forEach((el, i) => el.classList.toggle('fk-pad-focus', i === catIdx));
         if (scroll && l1Els[catIdx]) { try { l1Els[catIdx].scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ } }
         const foot = back.querySelector('[data-cs-foot]');
-        if (foot) foot.innerHTML = footHtml(null);
+        if (foot) setFoot(foot, footHtml(null));
         return;
       }
       const rowsEls = [...back.querySelectorAll('[data-cs-row]')];
@@ -762,8 +762,10 @@
       const cur = zone === 'rows' ? rowsEls[rowIdx] : null;
       if (scroll && cur) { try { cur.scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ } }
       const foot = back.querySelector('[data-cs-foot]');
-      if (foot) foot.innerHTML = footHtml(zone === 'rows' ? currentRows()[rowIdx] : null);
+      if (foot) setFoot(foot, footHtml(zone === 'rows' ? currentRows()[rowIdx] : null));
     }
+    // o rodapé só é reescrito quando muda: andar entre linhas do mesmo tipo não refaz os glifos a cada passo
+    function setFoot(foot, html) { if (foot._fkHtml !== html) { foot._fkHtml = html; foot.innerHTML = html; } }
     function footHtml(row) {
       return PS5() && PS5().footHtml ? PS5().footHtml({ picker, level, zone, sub, verb: VERB }, row, esc, t, ICONS) : '';
     }

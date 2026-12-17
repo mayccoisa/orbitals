@@ -2,6 +2,24 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.16] - 2026-12-16
+
+### Novidades
+- **Anotações no Guia:** com o jogo aberto, o Início do Guia mostra as anotações dele. Dá para ler cada uma e apertar **Sincronizar agora**, que traz o que você escreveu no Orbitals Web e envia as daqui.
+- **Anotações nos dois sentidos com o Orbitals Web:** a edição mais nova vence, o que você apaga de um lado some do outro e as imagens do site aparecem no app.
+- **Steam da sua conta em todos os aparelhos:** o app usa o Steam ID salvo no seu perfil do Orbitals. Os amigos aparecem sem precisar de chave da Web API em cada aparelho.
+- **X no Início abre as notificações:** o A continua abrindo o jogo.
+
+### Correções
+- **Imagens da página do jogo:** a capa e os prints não ficam mais ampliados e cortados. A imagem aparece inteira com o fundo desfocado, e os prints de jogos retrô ficam com o pixel nítido.
+- **Assistir trailer:** funcionava só com a Prévia de vídeo ligada nas Configurações (vem desligada). Agora o botão sempre procura o trailer. Vídeo baixado toca na própria página com som, e o do YouTube abre no player do Orbitals.
+- **Configurações mais fluidas no controle:** descer pela lista não dá mais o tranco de quando a descrição da linha abria.
+
+### Conferir no Ally
+- Entrar na conta por e-mail ou por código e conferir os amigos da Steam.
+- Sincronizar agora no Guia com uma anotação feita no site.
+- Descer pelas Configurações e abrir um trailer.
+
 ## [1.38.0-nightling.15] - 2026-12-16
 
 Nova compilação de teste com o mesmo código da Nightling 14. Inclui o Guia compacto, os testes de controle e o Museu com iluminação e prateleiras adaptáveis.

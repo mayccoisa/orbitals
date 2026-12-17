@@ -1498,6 +1498,8 @@ function createHubSyncManager({
     mirrorSavesNow,
     // [FORK] Anotações: troca a lista inteira por jogo com /api/device/notas (o aparelho mescla, o Worker só lê e grava)
     notasExchange: async (gravar = []) => JSON.parse(await postJson('/api/device/notas', { gravar: Array.isArray(gravar) ? gravar : [] })),
+    // [FORK] A conta Steam da conta (users/{uid}.steamId) e, com amigos: true, os amigos pela chave do servidor
+    steamExchange: async (amigos = false) => JSON.parse(await postJson('/api/device/steam', { amigos: !!amigos })),
     readRecentLogs,
     importFromPlaynite: opts => importFromPlayniteInternal({ ...(opts || {}), silent: false }),
     scheduleStartup,

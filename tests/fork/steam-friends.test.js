@@ -79,3 +79,24 @@ test('erro na primeira consulta vira estado de erro sem lançar', async () => {
   const st = await m.getState({ force: true });
   assert.equal(st.status, 'erro');
 });
+
+// [FORK] Sem chave neste aparelho, os amigos chegam pela conta do Orbitals.
+test('steam-friends: sem chave local, usa os amigos da conta', async () => {
+  const { createSteamFriendsManager } = require('../../main/fork/steam-friends');
+  const m = createSteamFriendsManager({
+    getCredentials: async () => ({ apiKey: '', steamId: '76561199566185013' }),
+    viaConta: async () => ({ players: [{ steamid: '76561190000000001', personaname: 'Ana', personastate: 1, gameid: '620', gameextrainfo: 'Portal 2' }] })
+  });
+  const st = await m.refresh();
+  assert.equal(st.status, 'ok');
+  assert.equal(st.friends.length, 1);
+  assert.equal(st.friends[0].nome, 'Ana');
+});
+
+test('steam-friends: perfil privado pela conta vira estado privado; sem conta continua sem-chave', async () => {
+  const { createSteamFriendsManager } = require('../../main/fork/steam-friends');
+  const priv = createSteamFriendsManager({ getCredentials: async () => null, viaConta: async () => ({ motivo: 'perfil-privado' }) });
+  assert.equal((await priv.refresh()).status, 'privado');
+  const sem = createSteamFriendsManager({ getCredentials: async () => null, viaConta: async () => null });
+  assert.equal((await sem.refresh()).status, 'sem-chave');
+});

@@ -66,8 +66,15 @@
     const status = owner.el.querySelector('.fkg-media-status');
     try {
       const g = owner.game;
-      const result = api.previewFind ? await api.previewFind({ systemId: g.kind === 'rom' ? owner.shelf.id : null, file: g.file, title: g.fileTitle || g.title, id: g.id, youtube: (g.info || {}).video || null }) : null;
+      let result = api.previewFind ? await api.previewFind({ systemId: g.kind === 'rom' ? owner.shelf.id : null, file: g.file, title: g.fileTitle || g.title, id: g.id, youtube: (g.info || {}).video || null, explicit: true }) : null;
       if (!isCurrent() || owner.tab !== 'overview' || !button.isConnected) return;
+      // [FORK] trailer ainda em preparo: espera o preview:clip (até 60 s)
+      if (result && result.type === 'pending' && api.onPreviewClip) {
+        status.textContent = t('Procurando o trailer…');
+        result = await new Promise(ok => { let off; const tm = setTimeout(() => { off(); ok(null); }, 6e4);
+          off = api.onPreviewClip(d => { if (d && d.id === result.id) { clearTimeout(tm); off(); ok(d.url ? { type: 'file', url: d.url } : null); } }); });
+        if (!isCurrent() || owner.tab !== 'overview' || !button.isConnected) return;
+      }
       if (!result || result.type !== 'file' || !result.url) {
         const link = trailerLink(result, (g.info || {}).video);
         if (link && api.openTrailer) {
@@ -76,13 +83,15 @@
           button.textContent = t('Assistir trailer');
           return;
         }
-        status.textContent = t('Trailer indisponível para reprodução nesta página.');
+        status.textContent = t('Nenhum trailer encontrado para este jogo.');
         button.textContent = t('Buscar trailer novamente');
         return;
       }
       const video = root.document.createElement('video');
       video.src = result.url;
       video.playsInline = true;
+      video.controls = true;
+      video.muted = false;
       video.addEventListener('ended', () => { button.textContent = t('Rever trailer'); });
       video.addEventListener('error', () => {
         status.textContent = t('Não foi possível reproduzir o trailer.');
@@ -132,7 +141,8 @@
     const renderId = owner.render;
     const g = owner.game, info = gameInfo(g, owner.shelf), api = (root.boxshelf || {}).fork;
     const initialMedia = buildPreviewMedia(g, []);
-    const poster = (initialMedia[0] && initialMedia[0].url) || heroOf(owner.ctx, g);
+    const wide = (g.art && g.art.hero) || (g.info && g.info.bg) || '';
+    const poster = wide || (initialMedia[0] && !initialMedia[0].isVideo && initialMedia[0].url) || heroOf(owner.ctx, g);
     const g0 = g.info || {};
     const rc = root.FORK_RECOMP ? root.FORK_RECOMP.facts(g) : null;
     // Ficha: só o que não aparece em outro lugar da tela (plataforma fica abaixo do título, status no botão do topo)
@@ -242,6 +252,17 @@
     return String(release || year || '').trim();
   }
 
-  root.FORK_CONSOLE_GAME_OVERVIEW = { render, buildPreviewMedia, selectPreviewIndex };
+  // [FORK] palco como no Playnite: imagem inteira sobre cópia desfocada; retrô pequeno com pixel nítido
+  function fitStageImage(img) {
+    const st = img.parentElement, b = st.getBoundingClientRect(), w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h || !b.width || !b.height) return;
+    const fit = Math.abs(w / h / (b.width / b.height) - 1) > 0.18 || Math.max(b.width / w, b.height / h) > 1.6;
+    st.classList.toggle('is-fit', fit);
+    st.classList.toggle('is-pixel', fit && w <= 640 && Math.min(b.width / w, b.height / h) >= 1.25);
+    st.style.setProperty('--fkg-fill', fit ? 'url("' + String(img.currentSrc || img.src).replace(/["\\]/g, '') + '")' : 'none');
+  }
+  root.document && root.document.addEventListener('load', e => { const el = e.target; if (el.tagName === 'IMG' && el.parentElement && el.parentElement.classList.contains('fkg-media-image')) fitStageImage(el); }, true);
+
+  root.FORK_CONSOLE_GAME_OVERVIEW = { render, buildPreviewMedia, selectPreviewIndex, fitStageImage };
   if (typeof module !== 'undefined' && module.exports) module.exports = { trailerLink, buildPreviewMedia, relDay, longDate };
 })(typeof window !== 'undefined' ? window : globalThis);

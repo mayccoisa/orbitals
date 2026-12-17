@@ -68,7 +68,7 @@ const R3_TOCA = ['main/padwatch', 'main/homemenu', 'renderer/app', 'renderer/for
 const SECAO = `FORK_CONSOLE.getSection()`;
 async function homeCon(page) {
   await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); })()`);
-  for (let i = 0; i < 3 && (await page.evaluate(`!!document.querySelector('.fkg, .fkcol-layer:not([hidden]), .fkgm')`)); i++) await aperta(page, 'Escape', 500);
+  for (let i = 0; i < 3 && (await page.evaluate(`!!document.querySelector('.fkg, .fkcol-layer:not([hidden]), .fkgm, .fkc-session-layer:not([hidden])')`)); i++) await aperta(page, 'Escape', 500);
   for (const k of ['Escape', 'Escape', 'e', 'q']) await aperta(page, k, 380);
   return (await ate(page, `${SECAO} === 'home' && ${FOCO_C} === 'sec-home'`, 3000)) ? null : `não voltei ao Início (${await ler(page, `[${SECAO}, ${FOCO_C}]`)})`;
 }
@@ -111,6 +111,40 @@ export const FLUXOS_INPUT = [
       if (String(await page.evaluate(FOCO_C)).startsWith('sec-')) return 'seta para baixo não entrou no conteúdo da Biblioteca';
       await aperta(page, 'Escape');
       return (await ate(page, `${FOCO_C} === 'sec-library' && ${SECAO} === 'library'`, 2000)) ? null : `B não voltou à barra: ${await ler(page, `[${SECAO}, ${FOCO_C}]`)}`;
+    }
+  },
+  {
+    id: 'fluxo-console-login-email', tema: 'console', toca: ['renderer/fork/cloud/cloud-login', 'main/fork/hub-sync', 'main/fork/index'],
+    descricao: 'Console: a tela Entrar na conta abre, a aba E-mail envia e o erro aparece na tela (o ambiente de teste não sai para a rede)',
+    rodar: async page => {
+      const m = await homeCon(page); if (m) return m;
+      await page.evaluate(`(() => { const s = document.createElement('script'); s.src = 'fork/cloud/cloud-login.js'; s.onload = () => window.FORK_HUB_LOGIN.open({}); if (window.FORK_HUB_LOGIN) window.FORK_HUB_LOGIN.open({}); else document.head.appendChild(s); })()`);
+      if (!(await ate(page, `!!document.querySelector('[data-cl-tab="email"]')`, 6000))) return 'a tela de login não abriu';
+      await page.click('[data-cl-tab="email"]');
+      if (!(await ate(page, `!!document.querySelector('#clEmail') && !!document.querySelector('#clPass')`, 3000))) return 'a aba E-mail não mostrou os campos';
+      await page.fill('#clEmail', 'teste@example.invalid');
+      await page.fill('#clPass', 'senha-de-teste');
+      await page.click('[data-cl-email-next]');
+      const ok = await ate(page, `/Ambiente de teste|não envia|Não foi possível/i.test((document.querySelector('[data-cl-body]') || {}).innerText || '')`, 8000);
+      const senhaLimpa = await page.evaluate(`(document.querySelector('#clPass') || { value: '' }).value === ''`);
+      await page.evaluate(`document.querySelector('[data-cl-close]') && document.querySelector('[data-cl-close]').click()`);
+      if (!ok) return 'o envio não mostrou erro na tela';
+      return senhaLimpa ? null : 'a senha ficou no campo depois do envio';
+    }
+  },
+  {
+    id: 'fluxo-console-inicio-x-notificacoes', tema: 'console', toca: [...TOCA_C, 'renderer/fork/theme/console-home', 'renderer/fork/theme/console-notifications'],
+    descricao: 'Console: no Início, X abre a central de notificações (não o jogo, que é o A) e B fecha voltando ao sino',
+    rodar: async page => {
+      const m = await homeCon(page); if (m) return m;
+      await aperta(page, 'ArrowDown', 600);
+      const NOTIF = `!!document.querySelector('.fkc-notif-layer:not([hidden])')`;
+      await aperta(page, 'x', 700);
+      if (await page.evaluate(`!!document.querySelector('.fkg')`)) return 'X abriu a página do jogo';
+      if (!(await ate(page, NOTIF, 2000))) return `X não abriu as notificações (foco ${await page.evaluate(FOCO_C)})`;
+      await aperta(page, 'Escape', 600);
+      if (await page.evaluate(NOTIF)) return 'B não fechou as notificações';
+      return (await ate(page, `${FOCO_C} === 'tool-notif' && ${SECAO} === 'home'`, 2000)) ? null : `B não voltou ao sino: ${await ler(page, `[${SECAO}, ${FOCO_C}]`)}`;
     }
   },
   {

@@ -72,6 +72,24 @@ const TOCA_C = ['renderer/fork/theme/console-game', 'renderer/fork/theme/console
 
 export const FLUXOS_PAGINA = [
   {
+    id: 'fluxo-console-trailer-explicito', tema: 'console', toca: ['main', 'renderer/fork/theme/console-game-overview'],
+    descricao: 'Console: com a prévia automática desligada (padrão), Assistir trailer ainda encontra o trailer do YouTube',
+    rodar: async page => {
+      const q = o => page.evaluate(`boxshelf.previewFind(${JSON.stringify(o)}).then(r => JSON.stringify(r))`);
+      const base = { id: 'e2e-trailer', title: 'E2E Trailer', youtube: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' };
+      // desliga a prévia automática e a do YouTube como vêm numa instalação nova; devolve como estava no fim
+      const antes = await page.evaluate(`boxshelf.getConfig().then(({ config: c }) => JSON.stringify({ previews: c.ui.previews, previewYoutube: c.ui.previewYoutube }))`);
+      const poe = v => page.evaluate(`boxshelf.getConfig().then(({ config: c }) => boxshelf.saveConfig({ ...c, ui: { ...c.ui, ...${v} } }))`);
+      await poe(JSON.stringify({ previews: 'off', previewYoutube: false }));
+      try {
+        const auto = await q(base);
+        if (auto !== 'null') return `a prévia automática desligada não devia buscar: ${auto}`;
+        const r = JSON.parse(await q({ ...base, explicit: true }));
+        return r && r.type === 'youtube' && r.id === 'aqz-KE-bpKQ' ? null : `o clique explícito não achou o trailer: ${JSON.stringify(r)}`;
+      } finally { await poe(antes); }
+    }
+  },
+  {
     id: 'fluxo-desk-jogo-abas', tema: 'padrao', toca: TOCA_D,
     descricao: 'Desktop: cada aba da página do jogo (Visão geral com a atividade, Conquistas, Capturas, Dados salvos, Mods, Manual) mostra conteúdo',
     rodar: async page => {
