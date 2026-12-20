@@ -12,7 +12,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 
-const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'off'];
+// F13: tecla que o Armoury Crate manda pelo M1/M2 do ROG Ally (nenhum jogo usa) para abrir o Guia
+const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'F13', 'off'];
 const GUIDE_PAD_PRESETS = ['r3', 'l3', 'back', 'start+back', 'lb+rb', 'off'];
 const GUIDE_PAD_MASKS = { r3: 0x0080, l3: 0x0040, back: 0x0020, 'start+back': 0x0030, 'lb+rb': 0x0300, off: 0 };
 function normalizeGuidePadHold(raw) {
@@ -39,7 +40,7 @@ function normalizeGuideHotkey(raw) {
   const parts = s.split('+').map(x => x.trim()).filter(Boolean);
   if (!parts.length || parts.length > 4) return 'Alt+G';
   const key = parts.pop().toUpperCase();
-  if (!/^(?:[A-Z0-9]|F(?:[1-9]|1[0-2]))$/.test(key)) return 'Alt+G';
+  if (!/^(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|2[0-4]))$/.test(key)) return 'Alt+G';
   const normMod = m => {
     const ml = m.toLowerCase();
     if (ml === 'ctrl' || ml === 'control' || ml === 'commandorcontrol' || ml === 'cmdorctrl') return 'Ctrl';
@@ -53,7 +54,7 @@ function normalizeGuideHotkey(raw) {
     if (!nm) return 'Alt+G';
     if (!mods.includes(nm)) mods.push(nm);
   }
-  if (!mods.length && !/^F(?:[1-9]|1[0-2])$/.test(key)) return 'Alt+G';
+  if (!mods.length && !/^F(?:[1-9]|1[0-9]|2[0-4])$/.test(key)) return 'Alt+G';
   return [...mods, key].join('+');
 }
 

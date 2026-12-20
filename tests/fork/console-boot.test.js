@@ -432,7 +432,7 @@ test('app da Store: activateStoreOnce roda SEM storeActivator (execFile simulado
   }
 });
 
-// [FORK] Armoury Crate travado sem janela no boot (dono, 14/12/2026): vigia de 20/40/60 s, encerra só o
+// [FORK] Armoury Crate travado sem janela no boot (dono, 14/12/2026): vigia de 45/60/60 s, encerra só o
 // processo do app e ativa de novo, até 3 tentativas.
 function storeRig({ windowAt = () => false, procAt = () => false, activation = () => ({ ok: true, pid: 4242 }), gameRunning = false, killReturns = [5150] } = {}) {
   const dir = mkTempDir();
@@ -457,7 +457,7 @@ function storeRig({ windowAt = () => false, procAt = () => false, activation = (
   return { st, run, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 
-test('app da Store (a): processo sobe sem janela, é encerrado aos 20 s e a 2ª tentativa acha a janela', async () => {
+test('app da Store (a): processo sobe sem janela, é encerrado aos 45 s e a 2ª tentativa acha a janela', async () => {
   const r = storeRig({
     procAt: st => st.clock >= 2000,
     windowAt: st => st.killedAt != null && st.clock >= st.killedAt + 3000
@@ -466,8 +466,8 @@ test('app da Store (a): processo sobe sem janela, é encerrado aos 20 s e a 2ª 
     assert.equal(await r.run(), true);
     assert.equal(r.st.activations, 2);
     assert.deepEqual(r.st.kills.map(k => k.name), ['ArmouryCrateSE'], 'encerra só o executável do app, não os serviços');
-    assert.equal(r.st.kills[0].at, 20000);
-    assert.ok(r.st.logs.some(l => l.includes('store app hung (process without window for 20 s), killed pid 5150, retry 2/3: Armoury Crate')));
+    assert.equal(r.st.kills[0].at, 45000);
+    assert.ok(r.st.logs.some(l => l.includes('store app hung (process without window for 45 s), killed pid 5150, retry 2/3: Armoury Crate')));
     assert.deepEqual(r.st.fronted, [777]);
     assert.equal(r.st.suppress[r.st.suppress.length - 1], 5000, 'trava de foco só quando a janela aparece');
   } finally { r.done(); }
@@ -483,7 +483,7 @@ test('app da Store (b): processo "already present" sem janela também é encerra
     assert.ok(r.st.logs.some(l => l.includes('store app process already present, waiting for visible window: Armoury Crate')));
     assert.equal(r.st.activations, 1, 'não ativa por cima do processo existente; ativa depois de encerrar');
     assert.equal(r.st.kills.length, 1);
-    assert.equal(r.st.kills[0].at, 20000);
+    assert.equal(r.st.kills[0].at, 45000);
   } finally { r.done(); }
 });
 
@@ -507,10 +507,32 @@ test('app da Store (d): depois de 3 tentativas desiste e registra, sem laço inf
     assert.equal(await r.run(), false);
     assert.equal(r.st.kills.length, 2, 'encerra entre as tentativas, não depois da última');
     assert.equal(r.st.activations, 2, 'o processo já existia na 1ª; ativa na 2ª e na 3ª');
-    assert.equal(r.st.clock, 120000, '20 s + 40 s + 60 s');
+    assert.equal(r.st.clock, 165000, '45 s + 60 s + 60 s');
     assert.ok(r.st.logs.some(l => l.includes('retry 3/3')));
     assert.ok(r.st.logs.some(l => l.includes('store app gave up after 3 attempts') && l.includes('proc=yes')));
+    assert.ok(!r.st.logs.some(l => l.includes('final activation')), 'com o processo de pé, não ativa de novo');
     assert.equal(r.st.fronted.length, 0);
+  } finally { r.done(); }
+});
+
+// (dono, 20/12/2026) Sem Explorer o Armoury Crate leva ~27 s a frio: a 1ª espera não pode derrubá-lo antes disso
+test('app da Store (a2): janela aos 30 s na 1ª tentativa, sem encerrar nada', async () => {
+  const r = storeRig({ procAt: st => st.clock >= 2000, windowAt: st => st.clock >= 30000 });
+  try {
+    assert.equal(await r.run(), true);
+    assert.equal(r.st.kills.length, 0);
+    assert.equal(r.st.activations, 1);
+  } finally { r.done(); }
+});
+
+test('app da Store (f): desistiu sem processo nenhum, ativa uma última vez e deixa em segundo plano', async () => {
+  const r = storeRig({ procAt: () => false });
+  try {
+    assert.equal(await r.run(), false);
+    await new Promise(res => setImmediate(res));
+    assert.equal(r.st.activations, 4, '3 tentativas + 1 ativação final sem vigia');
+    assert.equal(r.st.kills.length, 0);
+    assert.ok(r.st.logs.some(l => l.includes('store app final activation, left in background without watchdog: Armoury Crate')));
   } finally { r.done(); }
 });
 

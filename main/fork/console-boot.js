@@ -1307,12 +1307,15 @@ function createConsoleBootManager(options = {}) {
 
   // Ativação com vigia (dono, 14/12/2026): o Armoury Crate ativado logo depois do login sobe e trava sem janela
   // (log dele para em "IsAdmin:True"; COM devolve 0x80040900 ou 0x8027025A). Cada tentativa espera a janela
-  // (20 s, 40 s e 60 s); processo sem janela ou ativação com esses códigos conta como travado: encerra só o
+  // (45 s, 60 s e 60 s); processo sem janela ou ativação com esses códigos conta como travado: encerra só o
   // processo do app e ativa de novo. Depois de 3 tentativas, desiste e registra.
+  // (dono, 20/12/2026) A 1ª espera era 20 s, mas sem Explorer o Armoury Crate leva ~27 s a frio para mostrar a
+  // janela: o vigia o derrubava no meio da abertura e o boot console terminava sem ele (M1/M2 sem funcionar).
+  // Ao desistir sem processo, ativa uma última vez e o deixa em segundo plano, sem encerrar.
   const STORE_HANG_CODES = /^0x(80040900|8027025a)$/i;
   async function activateStoreApp(item, {
     pollIntervalMs = 1000,
-    attemptWaitsMs = [20000, 40000, 60000],
+    attemptWaitsMs = [45000, 60000, 60000],
     focusHoldAfterMs = 5000,
     now = () => Date.now(),
     sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -1366,6 +1369,11 @@ function createConsoleBootManager(options = {}) {
         suppressFocus(0);
         const explorerRunning = await isExplorerShellRunning().catch(() => false);
         logc(`store app gave up after ${total} attempts (${why}), window not visible after ${Math.round((now() - t0) / 1000)} s: ${item.name} | explorer=${explorerRunning ? 'yes' : 'no'} | proc=${lastProc ? 'yes' : 'no'}`);
+        if (!lastProc) {
+          // sem processo nenhum: uma última ativação, solta e sem vigia, para o app ao menos rodar em segundo plano
+          fireStoreActivation(item.aumid, item.name);
+          logc('store app final activation, left in background without watchdog:', item.name);
+        }
         return false;
       }
       let killed = '';
