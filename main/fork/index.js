@@ -33,6 +33,7 @@ const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-laun
 const { createProfiles } = require('./profiles');
 const { createOnboarding } = require('./onboarding');
 const { createSystemGuideManager } = require('./system-guide');
+const { createAllyController } = require('./ally-controller');
 const hubSyncMod = () => require('./hub-sync'); // [FORK] fatia 3: carregado no primeiro uso
 const { createDeviceIdentity } = require('./device-identity');
 const { createConsoleBootManager } = require('./console-boot');
@@ -113,6 +114,7 @@ function recompNotify(ev) {
 }
 let store = null;
 let guide = null;
+let ally = null; // modo dos analógicos do ROG Ally (docs/ALLY-MODO-CONTROLE-PLAN.md)
 let updater = null;
 let hubSync = null;
 // [FORK] Steam ID da conta do Orbitals (users/{uid}.steamId): vale em todos os aparelhos da conta e passa na frente do
@@ -1929,6 +1931,13 @@ function registerIpc() {
     if (target) await deps.shell.openPath(target);
     return { ok: !!target, dir: target };
   });
+  // (ALLY-MODO-CONTROLE fatia 1) modo dos analógicos do ROG Ally: Controle, Desktop ou Automático
+  handle('fork:ally:getState', async () => {
+    if (!ally) return { supported: false, available: false };
+    if (!ally.getState().detected) await ally.detect();
+    return ally.getState();
+  });
+  handle('fork:ally:setMode', o => (ally ? ally.setMode(str(obj(o).mode, 20)) : { ok: false, reason: 'unsupported' }));
   handle('guide:setConfig', async patch => {
     patch = obj(patch);
     let access = null;
@@ -2671,6 +2680,7 @@ function init(d) {
   }));
   store = sobDemanda('store', () => require('./store').createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } }));
   guide = createSystemGuideManager({ dataDir, log: d.log });
+  ally = createAllyController({ dataDir, log: d.log });
   perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, diagnostics, log: d.log });
   try {
     const savedPos = guide.getConfig().fpsOverlayPosition;
@@ -2896,6 +2906,8 @@ function startup(globalShortcut) {
     if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'console-boot', durationMs: 6000 });
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
   }
+  // (ALLY-MODO-CONTROLE D2) fora da fila do estágio 3: em modo desktop o analógico não navega no Orbitals
+  if (ally) ally.startup().catch(e => logf('ally startup failed:', e.message));
   if (guide && globalShortcut) {
     guide.applyHotkey(globalShortcut, () => {
       if (deps && typeof deps.toggleGuide === 'function') deps.toggleGuide();

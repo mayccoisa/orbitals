@@ -1,0 +1,93 @@
+# Modo do controle do ROG Ally · decisões e fatias
+
+Iniciativa: o Orbitals troca o modo dos analógicos do ROG Ally (Controle, Desktop e Automático) direto no chip,
+sem depender do Armoury Crate nem do Explorer.
+Branch: `feat/ally-modo-controle` (a partir de `nightling`, v1.38.0-nightling.16).
+Decisões fechadas com o dono em 20/12/2026, por grilling em duas rodadas.
+
+## Por que
+
+No boot console o Orbitals substitui o Explorer. Sem o Explorer, o Windows não deixa o Armoury Crate nem o Command
+Center ficarem de pé (ativação devolve `0x80040900`; pelo atalho `ArmouryCrate.exe` o app morre em ~45 s). Com isso,
+o botão do Ally que troca o analógico entre modo desktop e modo controle não faz nada, e o dono não consegue jogar
+quando o Ally liga em modo desktop. Teste de 20/12 no Ally X: o Explorer de pé resolve, mas a troca direta no chip
+também funciona e não precisa de nenhum dos dois.
+
+## Decisões
+
+| # | Decisão | Origem |
+| --- | --- | --- |
+| D1 | Três escolhas: **Controle**, **Desktop** e **Automático**. No Automático: modo controle no **Orbitals Console** e **dentro de qualquer jogo**; modo desktop no **Orbitals Desktop** e quando o dono vai para a **área de trabalho do Windows**. | Rodada 1, Q1 |
+| D2 | Ao ligar, o Orbitals põe o Ally **sempre em modo Controle**. O Automático só vale se o dono ligar. | Rodada 1, Q2 |
+| D3 | A escolha fica em **dois lugares**: botão rápido no **Guia** (troca na hora, inclusive com jogo aberto) e a mesma opção em **Configurações → Controle**, nos modos Console e Desktop. | Rodada 1, Q3 |
+| D4 | O botão M1 como botão Guia (gravado no chip) fica **para depois** desta iniciativa. O Guia continua abrindo segurando o R3 e pelo atalho de teclado. | Dono, 20/12 |
+| D5 | Ao religar: liga em Controle (D2), mas **lembra o Automático**. Se a escolha era Automático, ele continua ligado e assume dali em diante; Desktop escolhido na mão não volta. | Rodada 2, Q1 |
+| D6 | **Aviso discreto a cada troca** de modo (ex.: "Analógico: modo controle"), inclusive as do Automático, pelo módulo central de notificações. | Rodada 2, Q2 |
+| D7 | Com o Armoury Crate rodando, **o Orbitals manda sempre**; se o Armoury Crate trocar depois, vale a última troca. | Rodada 2, Q3 |
+| D8 | Aparece no **Ally e no Ally X**. No Ally comum (`1ABE`), com a marca **"em teste"** até alguém confirmar. | Rodada 2, Q4 |
+
+## Fatos levantados
+
+- **Protocolo (confirmado no Ally X, 20/12/2026).** Interface HID do fabricante: VID `0B05`, PID `1B4C` (Ally X;
+  `1ABE` é o Ally, ainda não testado), página `FF31`, uso `0076`, relatório de recurso de 64 bytes. É a única das
+  três interfaces `FF31` que responde ao relatório `0x5A`. Comando: `5A D1 01 01 <modo>` preenchido com zeros até
+  64 bytes, enviado com `HidD_SetFeature`. Modos: `01` controle, `03` desktop (mouse). Fonte: Handheld Companion
+  (`ROGAlly.cs`, `modeGame`/`modeMouse`) e patch `hid-asus-ally` do Linux.
+- **Prova do teste:** no modo desktop o XInput ficou em 0 e o cursor andou pela tela; no modo controle o XInput
+  registrou os analógicos e o cursor ficou parado. Nenhum comando extra de "aplicar" foi preciso.
+- **Não há comando para ler o modo.** Dá para inferir quando o dono mexe o analógico: XInput com movimento = controle;
+  cursor andando com XInput parado = desktop.
+- Script de teste fora do app: `allymode.ps1` (list/game/desktop) e `allypanel.ps1` (painel com o modo e a prova ao
+  vivo), no scratchpad da sessão de 20/12. Servem de referência para o módulo, não entram no repositório.
+- Já existe ponte nativa persistente: `main/fork/system-guide.js` compila um DLL C# 5 uma vez e o usa num PowerShell
+  que fica vivo. O comando HID pode entrar nessa ponte (sem processo novo a cada troca) ou num helper próprio.
+- Ganchos já existentes para o Automático: `fork.onGameStart/End` (jogo abre e fecha), troca de tema
+  Console/Desktop (`forkTheme`/`layoutMode`) e `enterDesktopMode` (ir para a área de trabalho).
+- O atalho do Guia sem jogo e com o Orbitals em segundo plano só traz o Orbitals para a frente (`main.js`,
+  `openShelfMenu` e `seamless.backFromDesktop`). É do upstream e fica fora desta iniciativa.
+
+## Fatias
+
+| Fatia | Entrega | Par de teste |
+| --- | --- | --- |
+| 1 | Módulo `main/fork/ally-controller.js`: detecta o Ally (VID/PID e a interface `FF31/0076` que responde a `0x5A`), envia o modo com log `[fork:ally]`, config `allyControllerMode` (`controle` \| `desktop` \| `auto`) validada, modo Controle no boot (D2). IPC no `registerIpc()` do `index.js`. Testes com adaptador HID falso. Nada aparece em aparelho que não seja Ally. | A |
+| 2 | Automático (D1): regras nos ganchos de jogo, tema Console/Desktop e área de trabalho, sem reenviar o mesmo modo à toa. Testes da tabela de regras. | A |
+| 3 | Botão no Guia (Console e Desktop) e item em Configurações → Controle (D3), com o modo atual e o aviso de troca. Segue `modal-input-isolation`, `padrao-visual`, `nao-regressao` e as Travas de Prova Real (Playwright e print). | B |
+| 4 | Indicador "confirmado": usa a inferência por XInput/cursor quando o dono mexe o analógico. | B |
+
+## Ambiente de teste
+
+O comando vai para o chip de verdade, então o teste é no Ally. Dados do Orbitals separados com `dev-tema.bat`
+(`ORBITALS_DATA_DIR`), para não mexer no `data\` real. O fim de cada teste deixa o Ally em modo Controle.
+
+## Pendências
+
+| Ramo | Quem decide |
+| --- | --- |
+| Cada troca leva ~1,8 s (PowerShell de um disparo + procura do HID). Serve para o boot e o Automático; se o botão do Guia parecer lento na fatia 3, guardar o caminho do aparelho ou usar ajudante que fica vivo. | Técnico, fatia 3 |
+
+## Fatia 1 · feita, sem commit (20/12/2026)
+
+- `main/fork/ally-controller.js`: ajudante próprio (não o daemon do `system-guide`, para não acoplar). PowerShell de um
+  disparo com `execFile` assíncrono; o C# vai compilado uma vez para `<dados>\ally\ally-<hash>.dll`. A procura escolhe
+  só VID `0B05`, PID `1B4C`/`1ABE`, página `FF31`, relatório de 64 bytes, e só a interface que responde a `0x5A`.
+- Config `<dados>\ally-config.json` (`mode`: `controle` | `desktop` | `auto`). `startup()` aplica D2/D5 e tenta de novo
+  uma vez após 5 s se o chip recusar. O Automático, por ora, aplica modo controle (as regras são da fatia 2).
+- Ganchos em `main/fork/index.js`: criação junto do Guia; `ally.startup()` no `startup()` **fora** da fila do estágio 3
+  (que espera 15 s parado, e em modo desktop o analógico não navega). IPC `fork:ally:getState` e `fork:ally:setMode`;
+  `preload.js` expõe `allyGetState`/`allySetMode` para a tela da fatia 3.
+- Revisões (código e segurança, Sonnet): corrigidos falha do ajudante virando "sem Ally" até reiniciar (agora tenta
+  de novo), DLL truncado (cópia atômica e recompilação se ilegível), `powershell.exe` por caminho absoluto, repique do
+  botão (só o último modo pedido vai ao chip), limpeza só de `ally-*`, JSON por `ConvertTo-Json` e aviso do ajudante no
+  log. **Risco aceito:** o DLL em cache não tem conferência de hash, igual ao do `system-guide`; só importa se a pasta de
+  dados for gravável por outro usuário. A tela da fatia 3 precisa mostrar `mode` (escolha salva) separado de `applied`
+  (o que o chip aceitou).
+- Ainda não feito: tabela antes e depois da `orcamento-performance` (o boot ganhou um PowerShell de ~2 s em paralelo,
+  ~4 s na primeira vez, que compila o C#).
+- Testes: `tests/fork/ally-controller.test.js` (13 casos com chip falso, mais o script do ajudante analisado pelo
+  PowerShell). No chip real do Ally X: achou o aparelho em
+  2,3 s e trocou controle → desktop → controle, ~1,8 s cada.
+
+## Próximo passo
+
+Dono testar a fatia 1 no Ally (exe gerado desta branch), depois fatia 2 (Automático). Commit só com aval do dono.

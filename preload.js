@@ -362,6 +362,8 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localPickFolderToScan: () => call('fork:local:pickFolderToScan'),
     localImportScanned: items => call('fork:local:importScanned', { items: Array.isArray(items) ? items : [] }),
     localIconsGet: () => call('fork:local:iconsGet'),
+    allyGetState: () => call('fork:ally:getState'),
+    allySetMode: mode => call('fork:ally:setMode', { mode: String(mode || '') }),
     onLocalIconsUpdated: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:local:iconsUpdated', h); return () => ipcRenderer.removeListener('fork:local:iconsUpdated', h); },
     localClearHistory: () => call('fork:local:clearHistory'),
     localCheckIntegrity: () => call('fork:local:checkIntegrity'),
