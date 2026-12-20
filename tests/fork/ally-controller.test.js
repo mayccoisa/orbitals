@@ -183,3 +183,110 @@ test('script do ajudante: sem marcadores e PowerShell aceita a sintaxe', { skip:
     `$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('${f.replace(/'/g, "''")}', [ref]$null, [ref]$e); $e.Count`], { encoding: 'utf8' });
   assert.strictEqual(out.trim(), '0');
 });
+
+// ---- fatia 2: Automático (D1) ----
+async function autoAlly(dir, extra) {
+  fs.writeFileSync(path.join(dir, 'ally-config.json'), JSON.stringify({ mode: 'auto' }));
+  const chip = fakeChip();
+  const ally = make(dir, chip, extra);
+  return { ally, chip };
+}
+
+test('Automático: Console → controle, jogo → controle, Desktop → desktop, área de trabalho → desktop', async () => {
+  const { ally, chip } = await autoAlly(tmpDir());
+  await ally.setContext({ theme: 'console' }, 'tema ao abrir'); // antes do boot: só guarda
+  assert.strictEqual(chip.calls.length, 0);
+  await ally.startup();
+  assert.deepStrictEqual(chip.calls.map(c => c.mode), [1]);
+
+  await ally.setContext({ onDesktop: true }, 'área de trabalho');
+  assert.strictEqual(ally.getState().applied, 'desktop');
+  await ally.setContext({ onDesktop: false }, 'Orbitals em foco');
+  assert.strictEqual(ally.getState().applied, 'controle');
+
+  await ally.setContext({ theme: 'padrao' }, 'Modo Desktop');
+  assert.strictEqual(ally.getState().applied, 'desktop');
+  await ally.setContext({ inGame: true }, 'jogo abriu');
+  assert.strictEqual(ally.getState().applied, 'controle');
+  await ally.setContext({ onDesktop: true }, 'área de trabalho com jogo aberto');
+  assert.strictEqual(ally.getState().applied, 'controle', 'jogo aberto vence a área de trabalho');
+  await ally.setContext({ inGame: false, onDesktop: false }, 'jogo fechou');
+  assert.strictEqual(ally.getState().applied, 'desktop', 'volta ao Modo Desktop');
+  assert.deepStrictEqual(chip.calls.map(c => c.mode), [1, 3, 1, 3, 1, 3]);
+});
+
+test('Automático: Orbitals aberto no Modo Desktop vai para desktop logo depois do controle do boot (D2/D5)', async () => {
+  const { ally, chip } = await autoAlly(tmpDir());
+  await ally.setContext({ theme: 'padrao' }, 'tema ao abrir');
+  await ally.startup();
+  assert.deepStrictEqual(chip.calls.map(c => c.mode), [1, 3]);
+  assert.strictEqual(ally.getState().autoTarget, 'desktop');
+});
+
+test('fora do Automático o contexto não troca o modo', async () => {
+  const dir = tmpDir(); const chip = fakeChip();
+  const ally = make(dir, chip);
+  await ally.startup();
+  await ally.setContext({ theme: 'padrao' }, 'Modo Desktop');
+  await ally.setContext({ inGame: true }, 'jogo abriu');
+  await ally.setMode('desktop');
+  await ally.setContext({ inGame: false, onDesktop: true }, 'x');
+  assert.deepStrictEqual(chip.calls.map(c => c.mode), [1, 3]);
+});
+
+test('escolher Automático aplica na hora o modo do contexto; valores estranhos são ignorados', async () => {
+  const dir = tmpDir(); const chip = fakeChip();
+  const ally = make(dir, chip);
+  await ally.startup();
+  await ally.setContext({ theme: 'padrao', inGame: 'sim', onDesktop: 1 }, 'x');
+  const r = await ally.setMode('auto');
+  assert.strictEqual(r.state.applied, 'desktop');
+  await ally.setContext({ theme: 'turbo' }, 'x');
+  assert.strictEqual(ally.getState().autoTarget, 'desktop');
+  assert.deepStrictEqual(chip.calls.map(c => c.mode), [1, 3]);
+});
+
+test('Automático: depois de uma falha, foco e jogo esperam 60 s antes de tentar de novo (revisão)', async () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'ally-config.json'), JSON.stringify({ mode: 'auto' }));
+  let t = 1000;
+  let failing = false;
+  const calls = [];
+  const runHelper = async (action, mode) => {
+    calls.push(mode);
+    return failing ? { ok: false, found: true, pid: '1B4C', error: 'setfeature 31' } : { ok: true, found: true, pid: '1B4C', error: '' };
+  };
+  const ally = createAllyController({ dataDir: dir, runHelper, setTimer: instantTimer, now: () => t, log: () => {} });
+  await ally.startup();
+  failing = true;
+  await ally.setContext({ onDesktop: true }, 'área de trabalho'); // falha
+  await ally.setContext({ onDesktop: false }, 'foco');            // já é controle: nada
+  await ally.setContext({ onDesktop: true }, 'área de trabalho'); // pausado
+  assert.deepStrictEqual(calls, [1, 3]);
+  t += 61000; failing = false;
+  await ally.setContext({ onDesktop: false }, 'foco');
+  await ally.setContext({ onDesktop: true }, 'área de trabalho');
+  assert.deepStrictEqual(calls, [1, 3, 3]);
+  assert.strictEqual(ally.getState().applied, 'desktop');
+});
+
+test('Automático: voltar ao modo de antes enquanto uma troca roda não é perdido (revisão)', async () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'ally-config.json'), JSON.stringify({ mode: 'auto' }));
+  const calls = [];
+  let release = null;
+  const runHelper = async (action, mode) => {
+    calls.push(mode);
+    if (calls.length === 2) await new Promise(r => { release = r; }); // a troca para desktop demora
+    return { ok: true, found: true, pid: '1B4C', error: '' };
+  };
+  const ally = createAllyController({ dataDir: dir, runHelper, setTimer: instantTimer, log: () => {} });
+  await ally.startup();
+  const a = ally.setContext({ onDesktop: true }, 'área de trabalho');
+  await new Promise(r => setTimeout(r, 20));
+  const b = ally.setContext({ onDesktop: false }, 'foco'); // volta antes de a troca acabar
+  release();
+  await Promise.all([a, b]);
+  assert.deepStrictEqual(calls, [1, 3, 1]);
+  assert.strictEqual(ally.getState().applied, 'controle');
+});

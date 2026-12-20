@@ -88,6 +88,30 @@ O comando vai para o chip de verdade, então o teste é no Ally. Dados do Orbita
   PowerShell). No chip real do Ally X: achou o aparelho em
   2,3 s e trocou controle → desktop → controle, ~1,8 s cada.
 
+Fatia 1 commitada (`8ce9f19`) e instalada no Ally em 20/12: no boot o log mostrou "modo controle aplicado (ao
+ligar) em 2428 ms" e o dono confirmou que o analógico navegou no Orbitals.
+
+## Fatia 2 · Automático (feita, sem commit, 20/12/2026)
+
+- `ally-controller.js`: `setContext({ theme, inGame, onDesktop })` e `autoTarget()` com a regra D1 (jogo aberto →
+  controle; área de trabalho do Windows → desktop; senão Console → controle e Desktop → desktop). Só manda ao chip
+  quando a escolha é Automático e o boot já passou; o pedido igual ao último não é reenviado. Depois do modo controle
+  do boot, se o Orbitals abriu no Modo Desktop, o Automático passa para desktop (D5). `getState` traz `autoTarget`.
+- `index.js` avisa o contexto: `onGameStart`/`onGameTrack` (jogo), `onGameUndo`/`onGameEnd` (fim), `fork:mode:window`
+  (troca Console/Desktop), eventos `minimize`/`restore`/`focus` da janela principal (área de trabalho e volta) e o
+  tema no `startup`.
+- Revisão de código (Sonnet) aplicada: "área de trabalho" passou a vir da **janela** (minimizar = área de trabalho,
+  incluindo Win+D e barra de tarefas; restaurar ou foco = de volta) e não mais do pedido "Ir para a área de trabalho",
+  que deixava o analógico como mouse dentro do Console se a ida falhasse; pausa de 60 s depois de uma falha (foco e
+  jogo não abrem PowerShell atrás de PowerShell); pedido repetido não é reenviado, comparando com o último modo
+  **pedido** (não o aplicado, que perdia a volta durante uma troca em andamento); `allyCtx` com try/catch nos ganchos
+  de jogo; `setMode` põe o pedido na fila antes de gravar e as gravações vão uma por vez.
+- Aceitos e registrados: se o Armoury Crate ou o botão do Ally trocarem o modo por fora, o Orbitals só manda de novo
+  na próxima mudança de contexto (vale a última troca, D7). O "Tentar de novo" do Console que falhou ao carregar
+  (`manager.js` `setTheme('console', false)`) não avisa o tema: o Ally pode ficar em desktop até a próxima troca.
+- Testes: 8 casos novos (19 no arquivo, estáveis em 6 rodadas). Suíte `tests/fork`: só as falhas antigas de ambiente.
+- Sem tela ainda: para testar no Ally, o `ally-config.json` precisa de `"mode": "auto"` (a escolha na tela é a fatia 3).
+
 ## Próximo passo
 
-Dono testar a fatia 1 no Ally (exe gerado desta branch), depois fatia 2 (Automático). Commit só com aval do dono.
+Dono testar a fatia 2 no Ally, depois fatia 3 (botão no Guia, Configurações e aviso D6). Commit só com aval do dono.

@@ -5,6 +5,7 @@
 // 01 = controle e 03 = desktop (mouse). Confirmado no Ally X em 20/12/2026; o Ally comum (1ABE) aparece "em teste" (D8).
 // O chip não informa o modo atual: `applied` é o último modo que o Orbitals mandou.
 // D2/D5: ao ligar, sempre modo controle; a escolha Automático continua salva, Desktop escolhido na mão não volta.
+// Fatia 2 (D1): no Automático, `setContext` recebe tema, jogo e área de trabalho e manda o modo que vale.
 
 const fs = require('fs');
 const fsp = require('fs/promises');
@@ -16,6 +17,7 @@ const MODES = ['controle', 'desktop', 'auto'];
 const HW = { controle: 1, desktop: 3 };
 const MODELS = { '1B4C': { model: 'ROG Ally X', tested: true }, '1ABE': { model: 'ROG Ally', tested: false } };
 const BOOT_RETRY_MS = 5000;
+const FAIL_PAUSE_MS = 60000;
 // caminho absoluto: por nome, um powershell.exe plantado na pasta atual rodaria no lugar do real
 const PS_EXE = process.env.SystemRoot
   ? path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
@@ -204,6 +206,12 @@ function createAllyController(opts = {}) {
   // pedido que ainda não começou: um pedido novo só troca o modo dele (repique no botão não enfileira PowerShells)
   let pendingApply = null;
   let wanted = { hw: '', why: '', force: false };
+  // (fatia 2) o que o Automático olha: tema do Orbitals, jogo aberto e área de trabalho do Windows
+  let ctx = { theme: 'console', inGame: false, onDesktop: false };
+  let booted = false; // antes do modo controle do boot (D2), mudanças de contexto só ficam guardadas
+  let lastFailAt = 0;
+  let requested = ''; // último modo pedido ao chip (aplicado ou a caminho); volta a `applied` se o pedido falhar
+  const now = opts.now || Date.now;
 
   function loadConfig() {
     try {
@@ -215,15 +223,20 @@ function createAllyController(opts = {}) {
     return { mode: 'controle' };
   }
 
-  async function saveConfig() {
-    try {
-      await fsp.mkdir(path.dirname(configFile), { recursive: true });
-      const tmp = configFile + '.tmp';
-      await fsp.writeFile(tmp, JSON.stringify(config, null, 2), 'utf8');
-      await fsp.rename(tmp, configFile);
-    } catch (e) {
-      log('[fork:ally] falha ao salvar config:', e.message);
-    }
+  // uma gravação por vez (cliques seguidos não escrevem o mesmo .tmp juntos); grava sempre o config mais novo
+  let saveChain = Promise.resolve();
+  function saveConfig() {
+    saveChain = saveChain.then(async () => {
+      try {
+        await fsp.mkdir(path.dirname(configFile), { recursive: true });
+        const tmp = configFile + '.tmp';
+        await fsp.writeFile(tmp, JSON.stringify(config, null, 2), 'utf8');
+        await fsp.rename(tmp, configFile);
+      } catch (e) {
+        log('[fork:ally] falha ao salvar config:', e.message);
+      }
+    });
+    return saveChain;
   }
 
   function noteDevice(r) {
@@ -254,11 +267,37 @@ function createAllyController(opts = {}) {
     });
   }
 
-  function hwModeFor(mode) { return mode === 'desktop' ? 'desktop' : 'controle'; } // (fatia 2: regras do Automático)
+  // D1: jogo aberto → controle; área de trabalho do Windows → desktop; senão Console → controle e Desktop → desktop
+  function autoTarget() {
+    if (ctx.inGame) return 'controle';
+    if (ctx.onDesktop) return 'desktop';
+    return ctx.theme === 'padrao' ? 'desktop' : 'controle';
+  }
+
+  function hwModeFor(mode) {
+    if (mode === 'auto') return autoTarget();
+    return mode === 'desktop' ? 'desktop' : 'controle';
+  }
+
+  function setContext(patch, why) {
+    const p = patch && typeof patch === 'object' ? patch : {};
+    const next = { ...ctx };
+    if (p.theme === 'console' || p.theme === 'padrao') next.theme = p.theme;
+    if (typeof p.inGame === 'boolean') next.inGame = p.inGame;
+    if (typeof p.onDesktop === 'boolean') next.onDesktop = p.onDesktop;
+    ctx = next;
+    if (!booted || config.mode !== 'auto' || !runHelper) return Promise.resolve({ ok: true, skipped: true });
+    const target = autoTarget();
+    if (target === requested) return Promise.resolve({ ok: true, skipped: true }); // (foco repetido, mesmo modo já pedido)
+    // depois de uma falha, mudança de contexto espera um pouco: foco e jogo não abrem um PowerShell atrás do outro
+    if (lastFailAt && now() - lastFailAt < FAIL_PAUSE_MS) return Promise.resolve({ ok: false, reason: 'paused' });
+    return applyHardware(target, `Automático: ${why || 'mudança'}`);
+  }
 
   function applyHardware(hwMode, why, { force = false } = {}) {
     if (!runHelper) return Promise.resolve({ ok: false, reason: 'unsupported' });
     wanted = { hw: hwMode, why, force: wanted.force || force };
+    requested = hwMode;
     if (pendingApply) return pendingApply;
     pendingApply = queue(async () => {
       pendingApply = null;
@@ -271,10 +310,13 @@ function createAllyController(opts = {}) {
       noteDevice(r);
       if (!r.ok) {
         log('[fork:ally] falha ao mandar modo', hw, `(${w}):`, r.error);
+        lastFailAt = now();
+        if (requested === hw) requested = applied;
         if (r.found) detected = true;
         return { ok: false, reason: 'error', error: r.error };
       }
       detected = true;
+      lastFailAt = 0;
       if (!r.found) return { ok: false, reason: 'no-device' };
       applied = hw;
       log('[fork:ally] modo', hw, `aplicado (${w}) em ${Date.now() - t0} ms`);
@@ -291,17 +333,19 @@ function createAllyController(opts = {}) {
       model: device ? device.model : '',
       tested: device ? device.tested : false,
       mode: config.mode,
-      applied
+      applied,
+      autoTarget: autoTarget()
     };
   }
 
   async function setMode(raw) {
     if (!MODES.includes(raw)) return { ok: false, reason: 'invalid', state: getState() };
-    if (config.mode !== raw) {
-      config = { ...config, mode: raw };
-      await saveConfig();
-    }
-    const r = await applyHardware(hwModeFor(raw), 'escolha do usuário');
+    const changed = config.mode !== raw;
+    if (changed) config = { ...config, mode: raw };
+    // o pedido entra na fila na hora (a ordem dos cliques vale); a gravação vem depois
+    const applying = applyHardware(hwModeFor(raw), 'escolha do usuário');
+    if (changed) await saveConfig();
+    const r = await applying;
     return { ok: r.ok, reason: r.reason, state: getState() };
   }
 
@@ -317,11 +361,17 @@ function createAllyController(opts = {}) {
       // o controle pode ainda não estar pronto logo no boot: uma segunda tentativa
       r = await new Promise(res => setTimer(() => applyHardware('controle', 'ao ligar, 2ª tentativa', { force: true }).then(res), BOOT_RETRY_MS));
     }
-    if (r.reason === 'no-device') log('[fork:ally] nenhum ROG Ally neste aparelho; troca de modo desligada');
+    booted = true;
+    if (r.reason === 'no-device') {
+      log('[fork:ally] nenhum ROG Ally neste aparelho; troca de modo desligada');
+      return r;
+    }
+    // D5: o Automático assume depois do modo controle do boot (ex.: o Orbitals abriu no modo Desktop)
+    if (config.mode === 'auto' && autoTarget() !== 'controle') return applyHardware(autoTarget(), 'Automático: depois do boot');
     return r;
   }
 
-  return { getState, setMode, detect, startup };
+  return { getState, setMode, detect, startup, setContext };
 }
 
 module.exports = { createAllyController, parseHelperOutput, buildHelperScript };
