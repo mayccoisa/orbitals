@@ -369,6 +369,7 @@ test('detecção: Armoury Crate (Store) e Lossless Scaling entram ligados uma ve
   let calls = 0;
   const found = [
     { key: 'armourycrate', name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' },
+    { key: 'commandcenter', name: 'Command Center', aumid: 'B9ECED6F.ASUSCommandCenter_qmba6cd70vzyy!App', procName: 'CommandCenter' },
     { key: 'lossless', name: 'Lossless Scaling', path: 'D:\SteamLibrary\steamapps\common\Lossless Scaling\LosslessScaling.exe' }
   ];
   const mk = () => createConsoleBootManager({ dataDir: dir, platform: 'win32', registryAdapter: { getShellValue: () => '', setShellValue() {}, clearShellValue() {} },
@@ -376,12 +377,13 @@ test('detecção: Armoury Crate (Store) e Lossless Scaling entram ligados uma ve
     startupDetector: async () => { calls++; return found; } });
   const m = mk();
   const added = await m.addDetectedStartupApps();
-  assert.deepEqual(added, ['Armoury Crate', 'Lossless Scaling']);
+  assert.deepEqual(added, ['Armoury Crate', 'Command Center', 'Lossless Scaling']);
   const apps = (await m.getState()).config.customStartupApps;
-  assert.equal(apps.length, 2);
+  assert.equal(apps.length, 3);
   assert.equal(apps[0].aumid, 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App');
   assert.equal(apps[0].enabled, true);
-  assert.equal(apps[1].startMinimized, true);
+  assert.equal(apps[1].autoKey, 'commandcenter');
+  assert.equal(apps[2].startMinimized, true);
   // o dono tira o Armoury Crate: na próxima abertura ele não volta e a detecção nem roda de novo
   m.removeCustomStartupApp(apps[0].id);
   const m2 = mk();
@@ -396,6 +398,12 @@ test('parseAppxLine aceita só nome de família e id válidos', () => {
     { key: 'armourycrate', name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' });
   assert.equal(parseAppxLine(''), null);
   assert.equal(parseAppxLine('x" & calc|App|a.exe'), null);
+});
+
+test('parseAppxLine: Command Center do ROG Ally com a própria chave', () => {
+  const { parseAppxLine, COMMAND_CENTER } = require(path.join(ROOT, 'main/fork/startup-app-detect.js'));
+  assert.deepEqual(parseAppxLine('B9ECED6F.ASUSCommandCenter_qmba6cd70vzyy|App|CommandCenter.exe\r\n', COMMAND_CENTER),
+    { key: 'commandcenter', name: 'Command Center', aumid: 'B9ECED6F.ASUSCommandCenter_qmba6cd70vzyy!App', procName: 'CommandCenter' });
 });
 
 // ROG Ally (14/12/2026): ativa app da Store com opção 2 (AO_NOERRORUI) via fireStoreActivation sem await/timeout,
@@ -432,9 +440,9 @@ test('app da Store: activateStoreOnce roda SEM storeActivator (execFile simulado
   }
 });
 
-// [FORK] Armoury Crate travado sem janela no boot (dono, 14/12/2026): vigia de 45/60/60 s, encerra só o
-// processo do app e ativa de novo, até 3 tentativas.
-function storeRig({ windowAt = () => false, procAt = () => false, activation = () => ({ ok: true, pid: 4242 }), gameRunning = false, killReturns = [5150] } = {}) {
+// [FORK] Armoury Crate no boot console (dono, 14/12/2026; revisto em 20/12/2026): vigia de 45/60/60 s. Sem
+// Explorer ele pode nunca mostrar janela, mas o processo de pé já faz o M1/M2 funcionarem: nunca é encerrado.
+function storeRig({ windowAt = () => false, procAt = () => false, activation = () => ({ ok: true, pid: 4242 }), gameRunning = false, item: itemOverride = null } = {}) {
   const dir = mkTempDir();
   const st = { clock: 0, activations: 0, kills: [], fronted: [], logs: [], suppress: [] };
   const m = createConsoleBootManager({
@@ -444,95 +452,85 @@ function storeRig({ windowAt = () => false, procAt = () => false, activation = (
     powerAdapter: { getActiveScheme: async () => null },
     explorerAdapter: { isShellRunning: async () => false },
     storeActivator: async () => { st.activations++; return activation(st); },
-    processLister: async () => (procAt(st) ? ['armourycratese.service', 'armourycratese'] : ['armourycratese.service']),
-    processKiller: async name => { st.kills.push({ name, at: st.clock }); st.killedAt = st.clock; return killReturns; },
+    processLister: async () => (procAt(st) ? ['armourycratese.service', 'armourycratese', 'commandcenter'] : ['armourycratese.service']),
+    processKiller: async name => { st.kills.push({ name, at: st.clock }); return [5150]; },
     storeWindowFinder: async () => (windowAt(st) ? 777 : 0),
     windowFronter: async h => { st.fronted.push(h); return true; },
     suppressFocusReclaim: ms => st.suppress.push(ms),
     log: (...x) => st.logs.push(x.join(' '))
   });
   if (gameRunning) m.onGameStart('jogo-x');
-  const item = { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' };
+  const item = itemOverride || { name: 'Armoury Crate', aumid: 'B9ECED6F.ArmouryCrateSE_qmba6cd70vzyy!App', procName: 'ArmouryCrateSE' };
   const run = () => m.activateStoreApp(item, { now: () => st.clock, sleep: async ms => { st.clock += ms; await new Promise(r => setImmediate(r)); } });
   return { st, run, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 
-test('app da Store (a): processo sobe sem janela, é encerrado aos 45 s e a 2ª tentativa acha a janela', async () => {
-  const r = storeRig({
-    procAt: st => st.clock >= 2000,
-    windowAt: st => st.killedAt != null && st.clock >= st.killedAt + 3000
-  });
+test('app da Store (a): processo de pé sem janela fica em segundo plano aos 45 s, sem encerrar', async () => {
+  const r = storeRig({ procAt: st => st.clock >= 2000 });
   try {
     assert.equal(await r.run(), true);
-    assert.equal(r.st.activations, 2);
-    assert.deepEqual(r.st.kills.map(k => k.name), ['ArmouryCrateSE'], 'encerra só o executável do app, não os serviços');
-    assert.equal(r.st.kills[0].at, 45000);
-    assert.ok(r.st.logs.some(l => l.includes('store app hung (process without window for 45 s), killed pid 5150, retry 2/3: Armoury Crate')));
+    assert.equal(r.st.activations, 1);
+    assert.equal(r.st.kills.length, 0, 'nunca encerra o Armoury Crate');
+    assert.equal(r.st.clock, 45000);
+    assert.ok(r.st.logs.some(l => l.includes('store app running without visible window after 45 s, left in background: Armoury Crate')));
+    assert.equal(r.st.fronted.length, 0);
+  } finally { r.done(); }
+});
+
+test('app da Store (b): processo "already present" sem janela não é reativado nem encerrado', async () => {
+  const r = storeRig({ procAt: () => true });
+  try {
+    assert.equal(await r.run(), true);
+    assert.ok(r.st.logs.some(l => l.includes('store app process already present, waiting for visible window: Armoury Crate')));
+    assert.equal(r.st.activations, 0);
+    assert.equal(r.st.kills.length, 0);
+  } finally { r.done(); }
+});
+
+test('app da Store (c): 0x80040900 com o processo de pé conta como rodando, sem esperar o resto', async () => {
+  const r2 = storeRig({ procAt: st => st.activations >= 1, activation: () => ({ ok: false, error: 'ERR 0x80040900' }) });
+  try {
+    assert.equal(await r2.run(), true);
+    assert.equal(r2.st.kills.length, 0);
+    assert.ok(r2.st.clock < 45000, 'não espera os 45 s depois do erro');
+    assert.ok(r2.st.logs.some(l => l.includes('(activation 0x80040900), left in background: Armoury Crate')));
+  } finally { r2.done(); }
+});
+
+test('app da Store (d): processo que nunca sobe: 3 tentativas, desiste e ativa uma última vez, sem laço infinito', async () => {
+  const r = storeRig({ procAt: () => false });
+  try {
+    assert.equal(await r.run(), false);
+    await new Promise(res => setImmediate(res));
+    assert.equal(r.st.clock, 165000, '45 s + 60 s + 60 s');
+    assert.ok(r.st.logs.some(l => l.includes('store app not started (process not running after 45 s), retry 2/3: Armoury Crate')));
+    assert.ok(r.st.logs.some(l => l.includes('store app gave up after 3 attempts') && l.includes('proc=no')));
+    assert.equal(r.st.activations, 4, '3 tentativas + 1 ativação final sem vigia');
+    assert.ok(r.st.logs.some(l => l.includes('store app final activation, left in background without watchdog: Armoury Crate')));
+    assert.equal(r.st.kills.length, 0);
+  } finally { r.done(); }
+});
+
+// (dono, 20/12/2026) Sem Explorer o Armoury Crate leva ~27 s a frio para mostrar a janela
+test('app da Store (a2): janela aos 30 s na 1ª tentativa vem para a frente', async () => {
+  const r = storeRig({ procAt: st => st.clock >= 2000, windowAt: st => st.clock >= 30000 });
+  try {
+    assert.equal(await r.run(), true);
+    assert.equal(r.st.activations, 1);
     assert.deepEqual(r.st.fronted, [777]);
     assert.equal(r.st.suppress[r.st.suppress.length - 1], 5000, 'trava de foco só quando a janela aparece');
   } finally { r.done(); }
 });
 
-test('app da Store (b): processo "already present" sem janela também é encerrado e reativado', async () => {
+test('app da Store (g): Command Center sobe junto mas a janela não vem para a frente', async () => {
   const r = storeRig({
-    procAt: st => st.killedAt == null || st.clock >= st.killedAt + 1000,
-    windowAt: st => st.killedAt != null && st.clock >= st.killedAt + 3000
+    procAt: () => false, windowAt: st => st.clock >= 5000,
+    item: { name: 'Command Center', aumid: 'B9ECED6F.ASUSCommandCenter_qmba6cd70vzyy!App', procName: 'CommandCenter', autoKey: 'commandcenter' }
   });
   try {
     assert.equal(await r.run(), true);
-    assert.ok(r.st.logs.some(l => l.includes('store app process already present, waiting for visible window: Armoury Crate')));
-    assert.equal(r.st.activations, 1, 'não ativa por cima do processo existente; ativa depois de encerrar');
-    assert.equal(r.st.kills.length, 1);
-    assert.equal(r.st.kills[0].at, 45000);
-  } finally { r.done(); }
-});
-
-test('app da Store (c): ativação com 0x80040900 conta como travamento e vai direto para a nova tentativa', async () => {
-  const r = storeRig({
-    procAt: st => st.activations === 1,
-    activation: st => (st.activations === 1 ? { ok: false, error: 'ERR 0x80040900' } : { ok: true, pid: 9 }),
-    windowAt: st => st.activations >= 2 && st.clock >= st.killedAt + 2000
-  });
-  try {
-    assert.equal(await r.run(), true);
-    assert.equal(r.st.activations, 2);
-    assert.ok(r.st.kills[0].at < 20000, 'não espera os 20 s inteiros depois do erro');
-    assert.ok(r.st.logs.some(l => l.includes('store app hung (activation 0x80040900), killed pid 5150, retry 2/3')));
-  } finally { r.done(); }
-});
-
-test('app da Store (d): depois de 3 tentativas desiste e registra, sem laço infinito', async () => {
-  const r = storeRig({ procAt: () => true });
-  try {
-    assert.equal(await r.run(), false);
-    assert.equal(r.st.kills.length, 2, 'encerra entre as tentativas, não depois da última');
-    assert.equal(r.st.activations, 2, 'o processo já existia na 1ª; ativa na 2ª e na 3ª');
-    assert.equal(r.st.clock, 165000, '45 s + 60 s + 60 s');
-    assert.ok(r.st.logs.some(l => l.includes('retry 3/3')));
-    assert.ok(r.st.logs.some(l => l.includes('store app gave up after 3 attempts') && l.includes('proc=yes')));
-    assert.ok(!r.st.logs.some(l => l.includes('final activation')), 'com o processo de pé, não ativa de novo');
     assert.equal(r.st.fronted.length, 0);
-  } finally { r.done(); }
-});
-
-// (dono, 20/12/2026) Sem Explorer o Armoury Crate leva ~27 s a frio: a 1ª espera não pode derrubá-lo antes disso
-test('app da Store (a2): janela aos 30 s na 1ª tentativa, sem encerrar nada', async () => {
-  const r = storeRig({ procAt: st => st.clock >= 2000, windowAt: st => st.clock >= 30000 });
-  try {
-    assert.equal(await r.run(), true);
-    assert.equal(r.st.kills.length, 0);
-    assert.equal(r.st.activations, 1);
-  } finally { r.done(); }
-});
-
-test('app da Store (f): desistiu sem processo nenhum, ativa uma última vez e deixa em segundo plano', async () => {
-  const r = storeRig({ procAt: () => false });
-  try {
-    assert.equal(await r.run(), false);
-    await new Promise(res => setImmediate(res));
-    assert.equal(r.st.activations, 4, '3 tentativas + 1 ativação final sem vigia');
-    assert.equal(r.st.kills.length, 0);
-    assert.ok(r.st.logs.some(l => l.includes('store app final activation, left in background without watchdog: Armoury Crate')));
+    assert.ok(r.st.logs.some(l => l.includes('store app window visible after 5 s, left in background: Command Center')));
   } finally { r.done(); }
 });
 
@@ -565,7 +563,7 @@ test('fireStoreActivation: linha ERR 0x8027025A do guardião vira outcome com o 
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('app da Store: outro app sem janela (bandeja, título diferente) só é reativado, nunca encerrado', async () => {
+test('app da Store: outro app sem janela (bandeja, título diferente) fica em segundo plano, nunca encerrado', async () => {
   const dir = mkTempDir();
   try {
     const st = { clock: 0, kills: 0, acts: 0 };
@@ -581,9 +579,9 @@ test('app da Store: outro app sem janela (bandeja, título diferente) só é rea
       log: () => {}
     });
     const ok = await mgr.activateStoreApp({ name: 'Outro', aumid: 'Pub.Outro_abc123!App', procName: 'OutroApp' }, { now: () => st.clock, sleep: async ms => { st.clock += ms; } });
-    assert.equal(ok, false);
+    assert.equal(ok, true);
     assert.equal(st.kills, 0);
-    assert.equal(st.acts, 2);
+    assert.equal(st.acts, 0, 'processo já de pé: não ativa por cima');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
