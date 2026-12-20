@@ -456,5 +456,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Encontra jogos dentro de uma pasta": "Find games inside a folder",
   "Seções de Jogos Locais": "Local Games sections",
   "Fechar menu": "Close menu",
-  "Trocar seção": "Switch section"
+  "Trocar seção": "Switch section",
+  "1 print": "1 screenshot",
+  "{n} prints": "{n} screenshots"
 });

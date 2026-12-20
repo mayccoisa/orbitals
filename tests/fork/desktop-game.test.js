@@ -213,3 +213,13 @@ test('visual: peso de fonte até 600, sem keydown nem leitura de controle no mó
   assert.match(tabs, /if \(st\.ui\.confirm !== 'mod:' \+ mid\)/);
   assert.match(tabs, /if \(st\.ui\.confirm !== 'manual'\)/);
 });
+
+test('histórico de sessões na ficha desktop fica em coluna com tempo, conquistas e prints', () => {
+  const css = read('renderer/fork/desktop/desktop-game.css');
+  const js = read('renderer/fork/desktop/desktop-game.js');
+  assert.match(css, /\.fkd-sess-list\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column/);
+  assert.match(js, /sessionCounts\(x\)/);
+  assert.match(js, /fkd-sess-kpis/);
+  assert.match(js, /\{n\} conquistas/);
+  assert.match(js, /\{n\} prints/);
+});

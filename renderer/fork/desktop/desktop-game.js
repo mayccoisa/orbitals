@@ -98,16 +98,43 @@
     const list = st.act && Array.isArray(st.act.recentSessions) ? st.act.recentSessions : [];
     return list.filter(x => x && Number(x.durationSec) > 0).slice(0, SESS_SHOWN);
   }
+  function sessionCounts(x) {
+    const startMs = Number(x && x.startedAt) || 0;
+    const endMs = Number(x && x.endedAt) || (startMs + (Number(x && x.durationSec) || 0) * 1000);
+    let achs = 0;
+    if (startMs > 0 && st.achData && Array.isArray(st.achData.achievements)) {
+      for (const a of st.achData.achievements) {
+        const ut = Number(a && a.unlockedAt) || 0;
+        if (a && a.unlocked && ut >= startMs - 60000 && ut <= endMs + 120000) achs++;
+      }
+    }
+    let prints = 0;
+    if (startMs > 0 && st.caps && Array.isArray(st.caps.items)) {
+      for (const it of st.caps.items) {
+        const mt = Number(it && it.mtimeMs) || 0;
+        if (mt >= startMs - 120000 && mt <= endMs + 180000) prints++;
+      }
+    }
+    return { achs, prints };
+  }
   function sessionsHtml() {
     const list = recentSessions();
     if (!list.length) return '';
     const when = ms => new Date(ms).toLocaleString(loc(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     return `<div class="fkd-sess">
       <h3>${t('Sessões recentes')}</h3>
-      <div class="fkd-sess-list">${list.map((x, i) => `
+      <div class="fkd-sess-list">${list.map((x, i) => {
+        const c = sessionCounts(x);
+        return `
         <button type="button" class="fkd-sess-item" data-dsess="${i}" title="${t('Ver resumo da sessão')}">
-          <span>${esc(when(x.startedAt || x.endedAt))}${x.deviceName ? ` · ${esc(x.deviceName)}` : ''}</span><b>${esc(fmtDur(x.durationSec))}</b>
-        </button>`).join('')}</div>
+          <span class="fkd-sess-when">${esc(when(x.startedAt || x.endedAt))}${x.deviceName ? ` · ${esc(x.deviceName)}` : ''}</span>
+          <span class="fkd-sess-kpis">
+            <span class="fkd-sess-kpi is-time">${ICONS.time}<b>${esc(fmtDur(x.durationSec))}</b></span>
+            <span class="fkd-sess-kpi${c.achs ? ' is-on' : ''}">${ICONS.ach}<span>${esc(t({ one: '1 conquista', other: '{n} conquistas' }, { n: c.achs }))}</span></span>
+            <span class="fkd-sess-kpi${c.prints ? ' is-on' : ''}">${ICONS.camera}<span>${esc(t({ one: '1 print', other: '{n} prints' }, { n: c.prints }))}</span></span>
+          </span>
+        </button>`;
+      }).join('')}</div>
     </div>`;
   }
   function openSession(i) {
@@ -511,6 +538,7 @@
       const items = got.filter(x => { const k = x && (x.url || x.thumbUrl); if (!k || seen.has(k)) return false; seen.add(k); return true; });
       const startIdx = more ? prev.items.length : 0;
       st.caps = { items: more ? prev.items.concat(items) : items, total: (res && Number(res.totalFiltered)) || items.length, page, loading: false, error: '' };
+      if (st.tab === 'overview' && items.length) { scheduleDraw(); return; }
       if (st.tab !== 'captures') return;
       if (more) appendCaptures(startIdx); else drawPanel();
     }).catch(e => {
@@ -622,6 +650,7 @@
       }).catch(e => console.warn('[fork:desktop-game] tamanho:', e && e.message));
     }
     if (api.activityByGame) api.activityByGame(game.id).then(res => { if (live() && res) { st.act = res; scheduleDraw(); } }).catch(e => console.warn('[fork:desktop-game] atividade:', e && e.message));
+    if (api.capturesGallery && !st.caps) loadCaptures(false);
     if (api.achievementsGame) {
       api.achievementsGame(game.id).then(res => {
         if (!live()) return;
