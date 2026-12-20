@@ -103,17 +103,26 @@ async function stubAtalhos(app) {
 
 export const FLUXOS = [
   {
-    // Loja e Capturas saíram do boot (util/modulos-sob-demanda.js, 20/12/2026): o menu do Desktop tem de carregar e desenhar
+    // Loja, Capturas, Jogos Locais e Atividade saíram do boot (util/modulos-sob-demanda.js, 20/12/2026): o menu do Desktop tem de carregar e desenhar
     id: 'fluxo-desk-loja-capturas-sob-demanda', tema: 'padrao',
-    toca: ['renderer/fork/util/modulos-sob-demanda', 'renderer/fork/store/', 'renderer/fork/captures/', 'renderer/index.html'],
-    descricao: 'Desktop: Capturas e Loja, que carregam só quando abrem, chegam pelo menu lateral e desenham a tela',
+    toca: ['renderer/fork/util/modulos-sob-demanda', 'renderer/fork/store/', 'renderer/fork/captures/', 'renderer/fork/local/', 'renderer/fork/activity/', 'renderer/index.html'],
+    descricao: 'Desktop: Capturas, Loja, Jogos Locais e Atividade, que carregam só quando abrem, chegam pelo menu lateral e desenham a tela',
     rodar: async page => {
       const m = await inicio(page, 'recomp-hub'); if (m) return m;
-      for (const [secao, global, nome, marca] of [['captures', 'FORK_CAPTURES', 'Capturas', '.fk-cap-toolbar'], ['store', 'FORK_STORE', 'Loja', '.rcd-store-bar']]) {
+      for (const [secao, global, nome, marca] of [
+        ['captures', 'FORK_CAPTURES', 'Capturas', '.fk-cap-toolbar'],
+        ['store', 'FORK_STORE', 'Loja', '.rcd-store-bar'],
+        ['activity', 'FORK_ACTIVITY', 'Atividade', '.fk-act-layout']
+      ]) {
         const mNav = await nav(page, secao); if (mNav) return mNav;
         if (!(await ate(page, `!!window.${global} && !window.${global}.__esboco`, 6000))) return `${nome} não carregou ao abrir pelo menu`;
         if (!(await ate(page, `!!document.querySelector('#rcMain ${marca}')`, 6000))) return `${nome} carregou mas não desenhou a tela`;
       }
+      const mPlat = await nav(page, 'platforms'); if (mPlat) return mPlat;
+      const mLoc = await clicar(page, '#rcMain [data-open-local]'); if (mLoc) return mLoc;
+      if (!(await ate(page, `!!window.FORK_LOCAL_LIB && !window.FORK_LOCAL_LIB.__esboco`, 6000))) return 'Jogos Locais não carregou ao abrir pela Biblioteca';
+      if (!(await ate(page, `!!document.querySelector('.fk-loc-lib-wrap, .fk-loc-rows, .fk-loc-note')`, 6000))) return 'Jogos Locais carregou mas não desenhou o modal';
+      await page.evaluate(`FORK_LOCAL_LIB.closeModal()`);
       return null;
     }
   },

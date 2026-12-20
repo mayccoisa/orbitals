@@ -42,6 +42,14 @@ test('playStats: semana começa no domingo, mês no dia 1', () => {
   assert.equal(s.monthSec, 300);
 });
 
+test('playStats: só dias com atividade recebem altura mínima no gráfico', () => {
+  const { days } = R.playStats([
+    { startedAt: at(2026, 12, 1), durationSec: 3600 },
+    { startedAt: at(2026, 12, 3), durationSec: 1 }
+  ], at(2026, 12, 3, 20));
+  assert.deepEqual(days.slice(-3).map(d => d.pct), [100, 0, 4]);
+});
+
 test('playStats: entrada vazia ou estranha não quebra e não desenha barra', () => {
   for (const bad of [null, undefined, [], [null, {}, { durationSec: 'x' }, { startedAt: 5, durationSec: -3 }]]) {
     const s = R.playStats(bad, at(2026, 12, 2));

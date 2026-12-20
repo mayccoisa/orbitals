@@ -78,4 +78,12 @@ function dangerousRootReason(dir, { appDataDir = '', kind = 'media' } = {}) {
   return '';
 }
 
-module.exports = { isInside, isSameOrInside, assertInside, dangerousRootReason };
+// A medição recebe um caminho canônico já resolvido com fs.promises.realpath.
+function protectedInstallRoot(dir, appDataDir) {
+  const { both, notWhole } = protectedAreas(appDataDir);
+  return isSameOrInside(path.parse(dir).root, dir)
+    || [...both, ...notWhole].some(p => isSameOrInside(p, dir))
+    || [process.env.SystemRoot || process.env.windir, appDataDir].some(p => p && isInside(dir, p));
+}
+
+module.exports = { protectedInstallRoot, isInside, isSameOrInside, assertInside, dangerousRootReason };

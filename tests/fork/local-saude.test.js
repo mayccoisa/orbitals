@@ -16,6 +16,7 @@ function writeExe(file, bytes = 64) {
   fs.writeFileSync(file, Buffer.alloc(bytes, 1));
 }
 const UI_SRC = fs.readFileSync(path.join(__dirname, '../../renderer/fork/local/local-ui.js'), 'utf8');
+const GRID_SRC = fs.readFileSync(path.join(__dirname, '../../renderer/fork/local/local-grid.js'), 'utf8');
 function fnBody(name) {
   const i = UI_SRC.indexOf(`function ${name}(`);
   assert.ok(i >= 0, `${name} existe na tela`);
@@ -327,6 +328,7 @@ test('ao jogar: o manager confere jogo local antes de abrir e a tela tem a passa
   const ctx = { window: {}, console };
   ctx.window = ctx;
   ctx.FORK_ESC = s => String(s);
+  require('node:vm').runInNewContext(GRID_SRC, ctx);
   require('node:vm').runInNewContext(UI_SRC, ctx);
   const L = ctx.FORK_LOCAL_LIB;
   assert.equal(L.consumePass('local-a'), false);
@@ -344,6 +346,7 @@ test('ao jogar: clique duplo abre uma vez, sem ponte não entra em laço, releit
   const load = () => {
     const ctx = { console, FORK_ESC: s => String(s) };
     ctx.window = ctx;
+    require('node:vm').runInNewContext(GRID_SRC, ctx);
     require('node:vm').runInNewContext(UI_SRC, ctx);
     return ctx;
   };

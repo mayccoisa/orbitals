@@ -56,10 +56,22 @@
     const a = game.art || {};
     return a.front || (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.realArtOf ? root.FORK_LAZY_COVERS.realArtOf(game) : '') || '';
   }
-  function heroOf(game, cover) {
+  function loadHero(img, game, cover) {
     const a = game.art || {};
     const inf = game.info || {};
-    return inf.bg || a.hero || (Array.isArray(inf.shots) && inf.shots[0]) || cover || '';
+    const shots = Array.isArray(inf.shots) ? inf.shots : [];
+    const sources = new Set([a.hero, inf.bg, ...shots].filter(url =>
+      typeof url === 'string' && url && url !== cover && url !== a.front));
+    if (cover) sources.add(cover);
+    const candidates = sources.values();
+    function next() {
+      const url = candidates.next().value;
+      if (!url || !img.isConnected) { img.remove(); return; }
+      img.classList.toggle('from-cover', url === cover);
+      img.src = url;
+    }
+    img.addEventListener('error', next);
+    next();
   }
   function platformLabel(game, shelf, ctx) {
     const meta = (ctx && ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
@@ -174,7 +186,7 @@
     const lastMs = Number(act.lastMs) || Number(cached.lastMs) || (game.lastPlayed ? game.lastPlayed * 1000 : 0);
     const stats = rules.playStats(act.recentSessions, Date.now());
     const ni = game.installed === false; // IMPORTAR-LOJAS-PLAN D3: na conta da loja, fora do disco
-    const strip = rules.statStrip({ totalSec, sessions, lastMs, ach: st.ach, sizeBytes: game.sizeBytes, notInstalled: ni }, fmtDur, Date.now());
+    const strip = rules.statStrip({ totalSec, sessions, lastMs, ach: st.ach, sizeBytes: game.sizeBytes > 0 ? game.sizeBytes : st.installBytes, notInstalled: ni || !!game.uninstalled }, fmtDur, Date.now());
     const checks = rules.copyChecks({
       notInstalled: ni, store: shelf && shelf.name,
       isRom: game.kind === 'rom', hasCover: !!coverOf(game, ctx), vault: st.vault === undefined ? null : !!st.vault, manual: hasManual(),
@@ -294,43 +306,41 @@
     const rules = R();
     const { game, shelf, ctx } = st;
     const cover = coverOf(game, ctx);
-    const hero = heroOf(game, cover);
     const inf = game.info || {};
     const meta = [inf.dev, String(inf.release || inf.year || '').slice(0, 4)].filter(x => x && x !== '').join(' · ');
     const tags = rules.stateTags({ status: st.status, fav: st.fav, vault: !!st.vault, manual: hasManual(), modsActive: st.modsActive });
-    const stats0 = (ctx && ctx.getGameStats && ctx.getGameStats()) || {};
-    const lastMs = Number(st.act && st.act.lastMs) || Number((stats0[game.id] || {}).lastMs) || (game.lastPlayed ? game.lastPlayed * 1000 : 0);
     const ni = game.installed === false, store = (shelf && shelf.name) || 'Steam';
 
     st.host.innerHTML = `
       <div class="fkd-game" data-game-id="${esc(game.id)}">
-        <div class="fkd-hero" aria-hidden="true">
-          ${hero ? `<div class="fkd-hero-art${hero === cover ? ' from-cover' : ''}" style="background-image:url('${esc(hero)}')"></div>` : ''}
-          <div class="fkd-hero-veil"></div>
-        </div>
-        <button type="button" class="fkd-back" data-dg="back" title="${t('Voltar (Esc)')}">${ICONS.back}<span>${t('Voltar')}</span></button>
-        <section class="fkd-head">
-          <div class="fkd-cover">${cover ? `<img src="${esc(cover)}" alt="" decoding="async">` : `<span>${esc(game.title)}</span>`}</div>
-          <div class="fkd-id">
-            <div class="fkd-plat">${esc(platformLabel(game, shelf, ctx))}${ni ? ` · ${t('Não instalado')}` : ''}</div>
-            <h1 class="fkd-title">${esc(game.title)}</h1>
-            ${meta ? `<div class="fkd-meta">${esc(meta)}</div>` : ''}
-            ${tags.length ? `<div class="fkd-tags">${tags.map(x => `<span class="fkd-tag" data-tag="${x.id}">${esc(x.label)}</span>`).join('')}</div>` : ''}
+        <header class="fkd-hero">
+          <div class="fkd-hero-media" aria-hidden="true">
+            <img class="fkd-hero-art" alt="" decoding="async">
+            <div class="fkd-hero-veil"></div>
           </div>
-          <div class="fkd-act">
-            <div class="fkd-act-top">${ni ? t('Você tem este jogo na {loja}.<br>Instalar abre a {loja}.', { loja: esc(store) }) : lastMs ? esc(t('Jogado {quando}', { quando: rules.relDay(lastMs, Date.now()).toLowerCase() })) : t('Ainda não jogado')}</div>
-            <div class="fkd-act-row">
-              ${ni ? `<button type="button" class="fkd-play" data-dg="install">${ICONS.dl}<span>${t('Instalar')}</span></button>` : `<button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>${t('Jogar')}</span></button>`}
-              <button type="button" class="fkd-sq ${st.fav ? 'on' : ''}" data-dg="fav" aria-pressed="${st.fav}" title="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}" aria-label="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}">${st.fav ? ICONS.starOn : ICONS.star}</button>
-              <button type="button" class="fkd-sq" data-dg="more" title="${t('Mais opções')}" aria-label="${t('Mais opções')}">${ICONS.more}</button>
+          <button type="button" class="fkd-back" data-dg="back" title="${t('Voltar (Esc)')}">${ICONS.back}<span>${t('Voltar')}</span></button>
+          <section class="fkd-head">
+            <div class="fkd-cover">${cover ? `<img src="${esc(cover)}" alt="" decoding="async">` : `<span>${esc(game.title)}</span>`}</div>
+            <div class="fkd-id">
+              <div class="fkd-plat">${esc(platformLabel(game, shelf, ctx))}${ni ? ` · ${t('Não instalado')}` : ''}</div>
+              <h1 class="fkd-title">${esc(game.title)}</h1>
+              ${meta ? `<div class="fkd-meta">${esc(meta)}</div>` : ''}
+              ${tags.length ? `<div class="fkd-tags">${tags.map(x => `<span class="fkd-tag" data-tag="${x.id}">${esc(x.label)}</span>`).join('')}</div>` : ''}
+              ${ni ? `<div class="fkd-act-top">${t('Você tem este jogo na {loja}.<br>Instalar abre a {loja}.', { loja: esc(store) })}</div>` : ''}
+              <div class="fkd-act-row">
+                ${ni ? `<button type="button" class="fkd-play" data-dg="install">${ICONS.dl}<span>${t('Instalar')}</span></button>` : `<button type="button" class="fkd-play" data-dg="play">${ICONS.play}<span>${t('Jogar')}</span></button>`}
+                <button type="button" class="fkd-sq ${st.fav ? 'on' : ''}" data-dg="fav" aria-pressed="${st.fav}" title="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}" aria-label="${st.fav ? t('Tirar dos favoritos') : t('Favoritar')}">${st.fav ? ICONS.starOn : ICONS.star}</button>
+                <button type="button" class="fkd-sq" data-dg="more" title="${t('Mais opções')}" aria-label="${t('Mais opções')}">${ICONS.more}</button>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </header>
         <nav class="fkd-tabs" role="tablist" aria-label="${t('Seções do jogo')}">
           ${rules.TABS.filter(x => !(ni && (x.id === 'mods' || x.id === 'saves'))).map(x => `<button type="button" role="tab" class="fkd-tab ${st.tab === x.id ? 'active' : ''}" data-dtab="${x.id}" aria-selected="${st.tab === x.id}"${x.ready ? '' : ` disabled aria-disabled="true" title="${t('Em breve')}"`}>${TAB_ICONS[x.id] || ''}<span>${esc(x.label)}</span></button>`).join('')}
         </nav>
         <div class="fkd-panel" role="tabpanel" data-panel="${st.tab}">${panelHtml()}</div>
       </div>`;
+    loadHero(st.host.querySelector('.fkd-hero-art'), game, cover);
     wire();
   }
 
@@ -592,7 +602,7 @@
     if (cb) cb();
   }
 
-  // ---------- dados (pontes que já existem; nenhum IPC novo) ----------
+  // ---------- dados da ficha ----------
 
   function load() {
     const seq = st.seq;
@@ -600,6 +610,17 @@
     const api = forkApi();
     const { game, shelf } = st; // shelf entra no findVaultEntry (emulador compartilhado); sem ele a aba Memory Card dizia "não vinculado"
     if (!api) return;
+    if (api.localInstallBytes && game.source === 'local' && !game.uninstalled && game.installed !== false && !(game.sizeBytes > 0)) {
+      api.localInstallBytes(game.id).then(bytes => {
+        if (!live() || !(bytes > 0)) return;
+        st.installBytes = bytes;
+        const value = st.host.querySelector('[data-stat="disk"] .fkd-stat-value');
+        if (value) {
+          value.textContent = R().fmtBytes(bytes);
+          value.classList.remove('muted');
+        }
+      }).catch(e => console.warn('[fork:desktop-game] tamanho:', e && e.message));
+    }
     if (api.activityByGame) api.activityByGame(game.id).then(res => { if (live() && res) { st.act = res; scheduleDraw(); } }).catch(e => console.warn('[fork:desktop-game] atividade:', e && e.message));
     if (api.achievementsGame) {
       api.achievementsGame(game.id).then(res => {
@@ -639,7 +660,7 @@
   let seqCounter = 0;
   // O menu lateral redesenha #rcMain sozinho (notícias que chegam, biblioteca atualizada). Remontar o mesmo jogo
   // devolve a aba, os filtros, os dados já lidos e a rolagem, em vez de voltar à Visão geral do topo.
-  const KEEP = ['tab', 'achFilter', 'achSort', 'act', 'ach', 'achData', 'achList', 'vault', 'vaultEntry', 'manual', 'manualRes', 'mods', 'modsActive', 'caps', 'ui'];
+  const KEEP = ['installBytes', 'tab', 'achFilter', 'achSort', 'act', 'ach', 'achData', 'achList', 'vault', 'vaultEntry', 'manual', 'manualRes', 'mods', 'modsActive', 'caps', 'ui'];
   let kept = null;
   function onMouseUp(e) { if (e.button === 3) { e.preventDefault(); goBack(); } } // botão Voltar do mouse (D3)
   // a rolagem é anotada enquanto acontece: no unmount o #rcMain antigo pode já ter saído da página e lê 0

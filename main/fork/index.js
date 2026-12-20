@@ -33,6 +33,7 @@ const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-laun
 const { createProfiles } = require('./profiles');
 const { createOnboarding } = require('./onboarding');
 const { createSystemGuideManager } = require('./system-guide');
+const { createAllyController } = require('./ally-controller');
 const hubSyncMod = () => require('./hub-sync'); // [FORK] fatia 3: carregado no primeiro uso
 const { createDeviceIdentity } = require('./device-identity');
 const { createConsoleBootManager } = require('./console-boot');
@@ -115,6 +116,13 @@ function recompNotify(ev) {
 }
 let store = null;
 let guide = null;
+let ally = null; // modo dos analógicos do ROG Ally (docs/ALLY-MODO-CONTROLE-PLAN.md)
+// (fatia 2) avisa o Automático do Ally: tema, jogo aberto e área de trabalho do Windows
+function allyCtx(patch, why) {
+  // (nos ganchos de jogo: uma falha aqui nunca pode atrapalhar o início ou o fim da sessão)
+  try { if (ally) ally.setContext(patch, why).catch(e => logf('ally contexto falhou:', e.message)); } catch (e) { logf('ally contexto falhou:', e.message); }
+}
+const allyFocusWins = new WeakSet();
 let updater = null;
 let hubSync = null;
 // [FORK] Steam ID da conta do Orbitals (users/{uid}.steamId): vale em todos os aparelhos da conta e passa na frente do
@@ -497,6 +505,7 @@ function raceTimeout(promise, ms) {
 function onGameStart(id) {
   resetSessionCaptures();
   sessionActive = true;
+  allyCtx({ inGame: true }, 'jogo abriu');
   if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
   if (autoArt) autoArt.setInGame(true);
@@ -523,6 +532,7 @@ function onGameStart(id) {
 function onGameTrack(id) {
   resetSessionCaptures();
   sessionActive = true;
+  allyCtx({ inGame: true }, 'jogo em andamento');
   if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
   if (autoArt) autoArt.setInGame(true);
@@ -557,6 +567,7 @@ function onGamePid(pid) {
 function onGameUndo() {
   resetSessionCaptures();
   sessionActive = false;
+  allyCtx({ inGame: false }, 'jogo não abriu');
   if (bootCoord) bootCoord.setInGame(false);
   if (notifications) notifications.setInGame(false);
   if (autoArt) autoArt.setInGame(false);
@@ -729,6 +740,7 @@ function onGameEnd() {
   };
   resetSessionCaptures();
   sessionActive = false;
+  allyCtx({ inGame: false }, 'jogo fechou');
   if (bootCoord) bootCoord.setInGame(false);
   if (notifications) notifications.setInGame(false);
   if (autoArt) autoArt.setInGame(false);
@@ -1387,6 +1399,7 @@ function registerIpc() {
   });
 
   // local library
+  handle('fork:local:installBytes', id => localLib.installBytes(id));
   handle('fork:local:state', () => localLib.getSummaryState());
   handle('fork:local:addFolder', async () => {
     const dir = await pickFolder(t('Adicionar pasta monitorada de Jogos Locais'));
@@ -1487,7 +1500,9 @@ function registerIpc() {
     if (!w || w.isDestroyed()) return false;
     suppressProfileAsk(30000);
     const file = path.join(deps.app.getPath('userData'), 'desktop-window.json');
-    if (str(obj(o).mode, 12) === 'console') {
+    const toConsole = str(obj(o).mode, 12) === 'console';
+    allyCtx({ theme: toConsole ? 'console' : 'padrao', onDesktop: false }, toConsole ? 'Modo Console' : 'Modo Desktop');
+    if (toConsole) {
       if (!w.isFullScreen()) {
         if (!w.isMinimized()) await fsx.writeJsonAtomic(file, { bounds: w.getBounds(), maximized: w.isMaximized() }).catch(e => logf('modo: janela não guardada:', e.message));
         if (w.isMaximized()) w.unmaximize(); // maximized, Windows ignores the full-screen request (as in app:winMode)
@@ -1932,6 +1947,13 @@ function registerIpc() {
     if (target) await deps.shell.openPath(target);
     return { ok: !!target, dir: target };
   });
+  // (ALLY-MODO-CONTROLE fatia 1) modo dos analógicos do ROG Ally: Controle, Desktop ou Automático
+  handle('fork:ally:getState', async () => {
+    if (!ally) return { supported: false, available: false };
+    if (!ally.getState().detected) await ally.detect();
+    return ally.getState();
+  });
+  handle('fork:ally:setMode', o => (ally ? ally.setMode(str(obj(o).mode, 20)) : { ok: false, reason: 'unsupported' }));
   handle('guide:setConfig', async patch => {
     patch = obj(patch);
     let access = null;
@@ -2674,6 +2696,7 @@ function init(d) {
   }));
   store = sobDemanda('store', () => require('./store').createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } }));
   guide = createSystemGuideManager({ dataDir, log: d.log });
+  ally = createAllyController({ dataDir, log: d.log });
   perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, diagnostics, log: d.log });
   try {
     const savedPos = guide.getConfig().fpsOverlayPosition;
@@ -2899,6 +2922,12 @@ function startup(globalShortcut) {
     if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'console-boot', durationMs: 6000 });
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
   }
+  // (ALLY-MODO-CONTROLE D2) fora da fila do estágio 3: em modo desktop o analógico não navega no Orbitals
+  if (ally) {
+    const c = deps && deps.getCfg ? deps.getCfg() : null;
+    allyCtx({ theme: c && c.ui && c.ui.forkTheme === 'console' ? 'console' : 'padrao' }, 'tema ao abrir');
+    ally.startup().catch(e => logf('ally startup failed:', e.message));
+  }
   if (guide && globalShortcut) {
     guide.applyHotkey(globalShortcut, () => {
       if (deps && typeof deps.toggleGuide === 'function') deps.toggleGuide();
@@ -3072,7 +3101,17 @@ function wiimoteShouldWait(start) {
 module.exports = {
   init,
   onReopen: () => askWhoPlays('reopen'), // [FORK] Multi conta
-  onWindowShown: w => (startupFocus ? startupFocus.onWindowShown(w) : false),
+  onWindowShown: w => {
+    // (ALLY fatia 2) área de trabalho do Windows = a janela do Orbitals minimizada (Ir para a área de trabalho, Win+D,
+    // barra de tarefas); de volta ao foco = saiu dela. Pela janela, e não pelo pedido, para não virar mouse se a ida falhar
+    if (w && !allyFocusWins.has(w) && typeof w.on === 'function') {
+      allyFocusWins.add(w);
+      w.on('minimize', () => allyCtx({ onDesktop: true }, 'área de trabalho do Windows'));
+      w.on('restore', () => allyCtx({ onDesktop: false }, 'Orbitals de volta'));
+      w.on('focus', () => allyCtx({ onDesktop: false }, 'Orbitals em foco'));
+    }
+    return startupFocus ? startupFocus.onWindowShown(w) : false;
+  },
   onDidFinishLoad: w => (startupFocus ? startupFocus.onDidFinishLoad(w) : false),
   onPadsChanged: (m, p) => (startupFocus ? startupFocus.onPadsChanged(m, p) : false),
   onUserActivity: () => { if (bootCoord) bootCoord.onUserActivity(); },

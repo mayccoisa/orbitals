@@ -53,7 +53,7 @@
       if (idx >= 0) days[idx].sec += sec;
     }
     const maxSec = days.reduce((m, x) => Math.max(m, x.sec), 0);
-    for (const x of days) x.pct = maxSec ? Math.max(4, Math.round((x.sec / maxSec) * 100)) : 0;
+    for (const x of days) x.pct = x.sec > 0 ? Math.max(4, Math.round((x.sec / maxSec) * 100)) : 0;
     return { days, weekSec, monthSec, maxSec };
   }
 

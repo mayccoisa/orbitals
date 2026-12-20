@@ -99,6 +99,34 @@ export const FLUXOS_PAGINA = [
       const m = await paginaDesk(page); if (m) return m;
       // no Desktop a atividade do jogo mora na Visão geral (lista de sessões), não numa aba própria
       if (!(await ate(page, `document.querySelectorAll('.fkd-game .fkd-sess-item').length > 0`, 3000))) return 'Visão geral sem a lista de sessões (atividade)';
+      const original = page.viewportSize();
+      try {
+        for (const width of [1280, 1440]) {
+          await page.setViewportSize({ width, height: 800 });
+          const erro = await page.evaluate(() => {
+            const rect = sel => document.querySelector(sel).getBoundingClientRect();
+            const titulo = rect('.fkd-title');
+            const fundo = rect('.fkd-hero-media');
+            if (Math.abs(fundo.bottom - rect('.fkd-tabs').top) > 1 ||
+                Math.abs(fundo.width - rect('.fkd-game').width) > 1) return 'fundo fora do cabeçalho';
+            const jogar = rect('.fkd-play');
+            if (Math.abs(jogar.left - titulo.left) > 1 || jogar.top < titulo.bottom ||
+                jogar.left < rect('.fkd-cover').right) return 'Jogar desalinhado do título';
+            if (document.querySelector('.fkd-act-top')) return 'histórico duplicado no cabeçalho';
+            for (const sel of ['[data-dg="fav"]', '[data-dg="more"]']) {
+              const r = rect(sel);
+              if (r.top !== jogar.top || r.right > innerWidth) return 'ações fora da linha';
+            }
+            const dias = [...document.querySelectorAll('.fkd-bar')];
+            if (dias.length !== 14 || dias.some(d => d.title.includes('não jogou') &&
+                d.querySelector('i').getBoundingClientRect().height > 0)) return 'gráfico incorreto';
+            return null;
+          });
+          if (erro) return width + ' px: ' + erro;
+        }
+      } finally {
+        if (original) await page.setViewportSize(original);
+      }
       // o .fkd-tab não carrega data-tab: confere a ordem pelo texto e abre pelo índice
       const nomes = await page.evaluate(`[...document.querySelectorAll('.fkd-game .fkd-tab')].map(b => b.innerText.trim())`);
       if (nomes.join('|') !== D_ABAS.join('|')) return `abas diferentes do esperado: ${nomes.join(', ')}`;

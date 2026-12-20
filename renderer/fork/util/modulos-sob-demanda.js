@@ -20,12 +20,12 @@
     return p;
   }
 
-  function registrar(global, src, { metodos = [], semCarga = [] } = {}) {
+  function registrar(global, src, { metodos = [], semCarga = [], sincronos = {}, deps = [] } = {}) {
     const real = () => (root[global] && !root[global].__esboco ? root[global] : null);
     const garantir = () => {
       const m = real();
       if (m) return Promise.resolve(m);
-      return carregarScript(src).then(() => {
+      return Promise.all([...deps, src].map(carregarScript)).then(() => {
         const mod = real();
         if (!mod) throw new Error(src + ' carregou sem definir ' + global);
         return mod;
@@ -38,7 +38,26 @@
         .catch(e => console.warn('[fork:modulos-sob-demanda] ' + global + '.' + nome + ':', e && e.message));
     }
     for (const nome of semCarga) esboco[nome] = () => Promise.resolve();
+    for (const [nome, fn] of Object.entries(sincronos)) esboco[nome] = fn;
     root[global] = esboco;
+  }
+
+  function fmtDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s < 60) return s > 0 ? `${s}s` : '0m';
+    const mins = Math.floor(s / 60);
+    const hrs = Math.floor(mins / 60);
+    const remM = mins % 60;
+    if (hrs === 0) return `${remM}m`;
+    return remM > 0 ? `${hrs}h ${remM}m` : `${hrs}h`;
+  }
+
+  function fmtDateTime(ms) {
+    if (!ms) return root.FORK_I18N ? root.FORK_I18N.t('Nunca') : 'Nunca';
+    try {
+      const loc = (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
+      return new Date(ms).toLocaleString(loc, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch { return ''; }
   }
 
   registrar('FORK_STORE', 'fork/store/store-ui.js', {
@@ -48,6 +67,22 @@
   registrar('FORK_CAPTURES', 'fork/captures/captures-ui.js', {
     metodos: ['renderInto', 'openModal'],
     semCarga: ['closeModal']
+  });
+  registrar('FORK_LOCAL_LIB', 'fork/local/local-ui.js', {
+    deps: ['fork/local/local-grid.js'],
+    metodos: ['openModal', 'renderInto', 'guardLaunch'],
+    semCarga: ['closeModal', 'refreshInlineIfMounted'],
+    sincronos: { consumePass: () => false }
+  });
+  registrar('FORK_ACTIVITY', 'fork/activity/dashboard.js', {
+    metodos: ['open', 'renderInto'],
+    semCarga: ['close'],
+    sincronos: {
+      isOpen: () => false,
+      fmtDuration,
+      fmtDateTime,
+      esc: s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s))
+    }
   });
 
   root.FORK_SOB_DEMANDA = { registrar, carregarScript };
