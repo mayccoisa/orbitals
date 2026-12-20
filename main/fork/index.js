@@ -951,6 +951,7 @@ const recompShelfEntries = (existing = []) => {
 const recompCover = id => (recomp ? recomp.coverFor(id) : null);
 // capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
 const autoCover = id => (autoArt ? autoArt.coverFor(id) : null);
+const autoHero = id => (autoArt ? autoArt.heroFor(id) : null);
 // [FORK] CONSOLE-AJUSTES 4: ícone ou fundo escolhido na busca de imagens (<userData>/fork-game-art), jogo a jogo no buildLibrary
 let artDataDir = null;
 const gameArt = (id, kind) => gameArtFile(artDataDir, id, kind);
@@ -1254,6 +1255,20 @@ function registerIpc() {
   handle('fork:imgsearch:search', o => (imageSearch ? imageSearch.search(String(obj(o).id || '').slice(0, 300), String(obj(o).term || '').slice(0, 200), String(obj(o).kind || '')) : imgOff));
   handle('fork:imgsearch:page', o => (imageSearch ? imageSearch.page(Math.max(0, Math.min(5, Math.floor(+obj(o).page || 0)))) : imgOff));
   handle('fork:imgsearch:choose', o => (imageSearch ? imageSearch.choose(String(obj(o).id || '').slice(0, 40)) : imgOff));
+  handle('fork:art:chooseLocal', async o => {
+    if (!imageSearch || !deps.openDialog) return imgOff;
+    const id = String(obj(o).id || '').slice(0, 300);
+    const kind = String(obj(o).kind || '');
+    if (!id || (kind !== 'hero' && kind !== 'icon')) return { ok: false, error: 'Tipo de arte inválido.' };
+    const win = deps.getWin && deps.getWin();
+    const r = await deps.openDialog(win && !win.isDestroyed() ? win : undefined, {
+      title: kind === 'hero' ? t('Escolher um fundo') : t('Escolher um ícone'),
+      properties: ['openFile'],
+      filters: [{ name: t('Imagens'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }]
+    });
+    if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+    return imageSearch.saveLocalArt(id, kind, r.filePaths[0]);
+  });
   handle('fork:news:article', o => (newsReader ? newsReader.read(String(obj(o).id || '').slice(0, 600)) : { ok: false, reason: 'off', error: t('Leitura indisponível.') }));
   handle('fork:news:get', o => {
     const cfg = deps.getCfg();
@@ -2256,6 +2271,7 @@ function createAutoArtFor(d, dataDir) {
     fetch: fetchFn, isImageBuf: require('../imgcheck').isImageBuf,
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     autoEnabled: () => { const c = d.getCfg ? d.getCfg() : null; return !(c && c.ui && c.ui.autoCovers === false); },
+    hasManualArt: (id, kind) => kind === 'hero' && !!gameArt(id, 'hero'),
     steamGate: createSteamGate({ dataDir, cleanTitle: d.cleanArtTitle, log: d.log }),
     onLoaded: () => { if (d.onLocalLibraryChanged) d.onLocalLibraryChanged(); send('library:changed', { covers: 1 }); },
     onProgress: info => send('fork:autoArtProgress', info),
@@ -3141,6 +3157,7 @@ module.exports = {
   recompCover,
   localFolderCover,
   autoCover,
+  autoHero,
   gameArt,
   localGamesCount,
   guideConfig,

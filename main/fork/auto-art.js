@@ -75,9 +75,10 @@ async function readCapped(res, max) {
 }
 function cancelBody(res) { try { if (res.body && res.body.cancel) res.body.cancel().catch(() => { /* já encerrado */ }); } catch (e) { /* corpo já consumido */ } }
 
-// jogos da estante que ainda não têm capa nenhuma e podem ganhar uma automática
-function pickCandidates(shelves, items, now) {
+// jogos da estante que ainda não têm arte nenhuma (capa ou fundo) e podem ganhar uma automática
+function pickCandidates(shelves, items, now, { kind = 'cover', hasManual = null } = {}) {
   const out = [], seen = new Set();
+  const isHero = kind === 'hero';
   for (const sh of Array.isArray(shelves) ? shelves : []) {
     if (!sh || sh.kind !== 'steam' || !Array.isArray(sh.games)) continue;
     for (const g of sh.games) {
@@ -85,47 +86,52 @@ function pickCandidates(shelves, items, now) {
       seen.add(g.id);
       const source = String(g.source || 'steam');
       if (!ELIGIBLE.has(source)) continue;
-      if (g.art && g.art.front) continue;
-      const id = String(g.id).slice(0, 200), it = items[id];
+      if (isHero) {
+        if ((g.art && g.art.hero) || (hasManual && hasManual(g.id, 'hero'))) continue;
+      } else if (g.art && g.art.front) continue;
+      const id = String(g.id).slice(0, 200);
+      const key = isHero ? 'hero:' + id : id;
+      const it = items[key];
       if (it && it.f) continue;
       if (it && it.miss && now - it.miss < MISS_TTL) continue;
       const appid = source === 'steam' && /^\d{1,10}$/.test(String(g.appid || '')) ? String(g.appid) : '';
       const title = String(g.title || '').trim().slice(0, 160);
       if (!appid && !title) continue;
-      out.push({ id, title, appid, source });
+      out.push({ id, key, kind: isHero ? 'hero' : 'cover', title, appid, source });
     }
   }
   return out;
 }
 
-// A ordem é Steam -> SteamGridDB. A passada da Steam do upstream (steamFill/steamart.fill) só busca capa para jogo
-// sem capa, então uma capa automática chegando antes a bloquearia para sempre. Este filtro deixa passar só o jogo que
+// A ordem é Steam -> SteamGridDB. A passada da Steam do upstream (steamFill/steamart.fill) só busca capa/fundo para jogo
+// sem arte, então uma arte automática chegando antes a bloquearia para sempre. Este filtro deixa passar só o jogo que
 // a Steam já deu por perdido, lendo os mesmos marcadores que ela grava:
-//  - jogo da Steam (appid): <userData>/steam-art/<appid>.missing (o CDN não tem a capa);
-//  - outros: <userData>/pc-steam.json diz { id: 0 } (a Steam não tem o jogo), ou o id casado tem <id>.missing.
+//  - jogo da Steam (appid): <userData>/steam-art/<appid>.missing (ou <appid>_hero.missing para fundo);
+//  - outros: <userData>/pc-steam.json diz { id: 0 } (a Steam não tem o jogo), ou o id casado tem o .missing.
 //    Sem entrada nenhuma, a Steam ainda não foi perguntada: espera a próxima rodada.
 function createSteamGate({ dataDir, cleanTitle = t => t, log = () => {} } = {}) {
-  return async function steamGate(cands) {
+  return async function steamGate(cands, kind = 'cover') {
+    const suffix = kind === 'hero' ? '_hero' : '';
     const map = (await fsx.readJson(path.join(dataDir, 'pc-steam.json'), null)) || {};
     let missing = new Set();
     try { missing = new Set((await fsp.readdir(path.join(dataDir, 'steam-art'))).filter(n => n.endsWith('.missing')).map(n => n.slice(0, -8))); }
     catch (e) { if (e.code !== 'ENOENT') log('[fork:auto-art] steam-art ilegível:', e.message); }
     return cands.filter(c => {
-      if (c.appid) return missing.has(c.appid);
+      if (c.appid) return missing.has(c.appid + suffix);
       let clean = c.title;
       try { clean = (typeof cleanTitle === 'function' && cleanTitle(c.title)) || c.title; } catch (e) { log('[fork:auto-art] cleanTitle falhou:', e.message); }
       const ents = [c.title, clean].map(t => map[String(t || '').toLowerCase()]).filter(e => e && typeof e === 'object');
       if (!ents.length) return false;
       const hit = ents.find(e => e.id);
-      return hit ? missing.has(String(hit.id)) : true;
+      return hit ? missing.has(String(hit.id) + suffix) : true;
     });
   };
 }
 
 function createAutoArt({
   dataDir, log = () => {}, steamgrid, match, lookupNames = t => [t], fetch, isImageBuf,
-  isGameRunning = () => false, autoEnabled = () => true, onFound = () => {}, onLoaded = () => {},
-  onProgress = () => {},
+  isGameRunning = () => false, autoEnabled = () => true, hasManualArt = null,
+  onFound = () => {}, onLoaded = () => {}, onProgress = () => {},
   steamGate = null, now = () => Date.now(), delayMs = 90000, pausePollMs = 2000
 } = {}) {
   const dir = dataDir ? path.join(dataDir, 'pc-auto-art') : null;
@@ -152,8 +158,8 @@ function createAutoArt({
       // restos de gravação interrompida (só os nossos)
       for (const n of names) if (/\.tmp-[a-f0-9]+$/.test(n)) fsp.unlink(path.join(dir, n)).catch(e => L('tmp não removido:', e.message));
       items = next; loaded = true;
-      // a estante pode ter sido montada antes do índice: se algum jogo dela tem capa aqui, pede para remontar
-      const late = (lastShelves || []).some(sh => sh && Array.isArray(sh.games) && sh.games.some(g => g && g.id && !(g.art && g.art.front) && coverFor(g.id)));
+      // a estante pode ter sido montada antes do índice: se algum jogo dela tem capa ou fundo aqui, pede para remontar
+      const late = (lastShelves || []).some(sh => sh && Array.isArray(sh.games) && sh.games.some(g => g && g.id && ((!(g.art && g.art.front) && coverFor(g.id)) || (!(g.art && g.art.hero) && heroFor(g.id)))));
       if (late) { try { onLoaded(); } catch (e) { L('onLoaded falhou:', e.message); } }
     })().catch(e => { L('índice não carregado:', e.message); loaded = true; });
     return loading;
@@ -177,6 +183,12 @@ function createAutoArt({
   function coverFor(id) {
     if (!loaded || !dir || !id) return null;
     const it = items[String(id).slice(0, 200)];
+    return it && it.f ? path.join(dir, it.f) : null;
+  }
+
+  function heroFor(id) {
+    if (!loaded || !dir || !id) return null;
+    const it = items['hero:' + String(id).slice(0, 200)];
     return it && it.f ? path.join(dir, it.f) : null;
   }
 
@@ -214,10 +226,12 @@ function createAutoArt({
   }
 
   async function posterList(c) {
-    if (c.appid) return steamgrid.grids(0, c.appid);
+    const fn = c.kind === 'hero' ? steamgrid.heroes : steamgrid.grids;
+    if (typeof fn !== 'function') return [];
+    if (c.appid) return fn(0, c.appid);
     const names = (lookupNames(c.title) || [c.title]).filter(Boolean);
     const gid = await steamgrid.gameId({ title: c.title, names: names.length ? names : [c.title] }, match);
-    return gid ? steamgrid.grids(gid) : [];
+    return gid ? fn(gid) : [];
   }
 
   // jogo aberto: espera, sem rede nem disco (checado antes de cada jogo, de cada download e de cada gravação)
@@ -229,12 +243,15 @@ function createAutoArt({
     if (!dir || !steamgrid || typeof fetch !== 'function') return rep;
     await load();
     if (!autoEnabled() || !steamgrid.enabled()) return rep;
-    let list = pickCandidates(shelves, items, now());
-    // a Steam vem antes: só entra jogo que a passada da Steam já deu por perdido (ver createSteamGate)
-    if (list.length && steamGate) list = await steamGate(list);
-    list = list.slice(0, MAX_PER_RUN);
+    let coversList = pickCandidates(shelves, items, now(), { kind: 'cover' });
+    if (coversList.length && steamGate) coversList = await steamGate(coversList, 'cover');
+    let heroesList = typeof steamgrid.heroes === 'function'
+      ? pickCandidates(shelves, items, now(), { kind: 'hero', hasManual: hasManualArt })
+      : [];
+    if (heroesList.length && steamGate) heroesList = await steamGate(heroesList, 'hero');
+    const list = coversList.concat(heroesList).slice(0, MAX_PER_RUN);
     if (!list.length) return rep;
-    L('procurando capa para', list.length, 'jogo(s)');
+    L('procurando arte automática para', list.length, 'item(ns)');
     let done = 0;
     const emitProgress = (runningNow, title = '') => {
       try {
@@ -255,23 +272,27 @@ function createAutoArt({
         if (stopped || rep.aborted) return;
         await waitIdle();
         if (stopped || rep.aborted) return;
+        if (hasManualArt && hasManualArt(c.id, c.kind)) return;
         try {
           const posters = (await posterList(c)).filter(p => p && typeof p.url === 'string').slice(0, 3);
           for (const p of posters) {
             await waitIdle();
             if (stopped || rep.aborted) return;
+            if (hasManualArt && hasManualArt(c.id, c.kind)) return;
             const d = await download(p.url);
             if (d.r === 'net') { rep.aborted = 'net'; return; }
             if (d.r !== 'ok') continue;
             await waitIdle();
-            if (stopped || (items[c.id] && items[c.id].f)) return; // parou, ou outra rodada chegou antes
-            const f = await writeCover(c.id, d.buf, d.ext);
-            items[c.id] = { f, src: 'steamgriddb', at: now() };
+            const key = c.key || c.id;
+            if (stopped || (items[key] && items[key].f) || (hasManualArt && hasManualArt(c.id, c.kind))) return;
+            const f = await writeCover(key, d.buf, d.ext);
+            items[key] = { f, src: 'steamgriddb', at: now() };
             rep.got++; done++; saveSoon(0);
             emitProgress(true, c.title);
             return;
           }
-          items[c.id] = { miss: now() }; rep.missed++; done++; saveSoon();
+          const key = c.key || c.id;
+          items[key] = { miss: now() }; rep.missed++; done++; saveSoon();
           emitProgress(true, c.title);
         } catch (e) {
           if (e && ABORT_CODES.has(e.code)) { rep.aborted = e.code; return; } // rede, limite ou chave: para sem marcar nada
@@ -283,7 +304,7 @@ function createAutoArt({
     } finally {
       emitProgress(false);
     }
-    L('rodada:', rep.got, 'capa(s),', rep.missed, 'sem correspondência', rep.aborted ? '(parou: ' + rep.aborted + ')' : '');
+    L('rodada:', rep.got, 'arte(s),', rep.missed, 'sem correspondência', rep.aborted ? '(parou: ' + rep.aborted + ')' : '');
     if (rep.got || rep.missed) {
       try { onFound(rep); } catch (e) { L('onFound falhou:', e.message); }
     }
@@ -314,7 +335,7 @@ function createAutoArt({
     return Promise.resolve();
   }
 
-  return { dir, load, coverFor, schedule, runOnce, setInGame, stop, _t: { items: () => items } };
+  return { dir, load, coverFor, heroFor, schedule, runOnce, setInGame, stop, _t: { items: () => items } };
 }
 
 module.exports = { createAutoArt, createSteamGate, pickCandidates, ELIGIBLE, _imageSize: imageSize };

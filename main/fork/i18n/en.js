@@ -231,5 +231,7 @@ module.exports = {
   "Baixando e preparando arquivos…": "Downloading and preparing files…",
   "Verificando e extraindo nova versão…": "Verifying and extracting new version…",
   "Protegendo suas configurações…": "Protecting your settings…",
-  "Aplicando atualização e reabrindo o Orbitals…": "Applying update and reopening Orbitals…"
+  "Aplicando atualização e reabrindo o Orbitals…": "Applying update and reopening Orbitals…",
+  "Escolher um fundo": "Choose a background",
+  "Escolher um ícone": "Choose an icon"
 };
