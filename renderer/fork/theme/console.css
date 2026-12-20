@@ -458,7 +458,6 @@ body.fkc-console-theme .oa-ico-btn.is-spinning svg {
   height: 100%;
   background: var(--fkc-sel-bg, #f3efe8);
   border-radius: 999px;
-  transition: width 0.2s ease;
 }
 body.fkc-console-theme .fk-ov-val,
 body.fkc-console-theme .fk-sess-dur,

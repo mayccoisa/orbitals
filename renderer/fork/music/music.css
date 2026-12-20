@@ -339,7 +339,7 @@
   color: var(--fkc-ink-2, rgba(243, 239, 232, 0.78));
 }
 .fkm-prog { height: 7px; border-radius: 999px; background: rgba(243, 239, 232, 0.14); overflow: hidden; }
-.fkm-prog-bar { height: 100%; background: var(--fkc-ink, #f3efe8); border-radius: 999px; transition: width 160ms ease; }
+.fkm-prog-bar { height: 100%; background: var(--fkc-ink, #f3efe8); border-radius: 999px; }
 
 .fkm-dc-preview {
   padding: 14px 18px;
@@ -776,7 +776,7 @@ body.perf-low .fkm-hero-bg, body.reduce-motion .fkm-hero-bg { display: none; }
   display: block;
   height: 100%;
   background: var(--fkc-sel-bg, #f3efe8);
-  transition: width 300ms linear;
+  transition: none;
 }
 .fkm-pbar-inner {
   display: grid;
