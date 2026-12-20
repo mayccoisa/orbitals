@@ -17,6 +17,13 @@ O dono quer que teste de unidade e automatizado cubra a maior parte, para valida
    regra que cabe num teste de módulo: ele custa minutos e é instável; o teste de módulo custa milissegundos.
 4. O `checar.mjs` tem a etapa **testes da mudança**: módulo novo sem teste que o cite reprova; módulo alterado sem
    teste aparece como aviso em toda checagem até ganhar um.
+5. O `checar.mjs` tem a etapa **lint** (ESLint isolado em `scripts/lint`, instalado com `npm ci --prefix scripts/lint`):
+   variável que não existe, chave duplicada, código inalcançável e variável sem uso reprovam em `main/fork`,
+   `renderer/fork` e `tests/fork`. Não desligue regra para passar: corrija. Código guardado de propósito sem uso leva
+   `// eslint-disable-next-line no-unused-vars -- motivo` e vira pergunta ao dono. Na primeira rodada (20/12/2026) o
+   lint achou 7 variáveis indefinidas em produção, entre elas a que deixava o backup automático rodar com jogo aberto.
+6. `catch` em volta de lógica (não de I/O) registra no log com o nome do módulo. `catch {}` mudo só em I/O de melhor
+   esforço, com comentário do porquê.
 
 Origem: na nightling.16 a mesclagem de anotações tinha duas perdas de dado que só a revisão de código achou, e a aba
 Memory Card do Desktop ficou três versões dizendo "não vinculado" por um `shelf` indefinido engolido num `catch`.
@@ -29,7 +36,7 @@ da 1.13 levou quase 1 hora, quase toda em repetir medida com ruído; o dono diss
 
 ```powershell
 $env:ELECTRON_RUN_AS_NODE = '1'; $node = '.\node_modules\electron\dist\electron.exe'
-& $node scripts/checar.mjs            # a cada mudança, ~20 s: sintaxe + testes de unidade + régua estática
+& $node scripts/checar.mjs            # a cada mudança, ~50 s: sintaxe + lint + testes de unidade + régua estática
 & $node scripts/checar.mjs --tela     # fatia que mexe em tela: + roteiro só no(s) tema(s) tocado(s)
 & $node scripts/checar.mjs --versao   # uma vez por versão: CPU parada, régua completa e roteiro nos dois temas
 Remove-Item Env:\ELECTRON_RUN_AS_NODE
@@ -107,6 +114,10 @@ pelo CDP e batendo teto de contexto.
   - agente **não dirige o app clique a clique pelo CDP**, a não ser para depurar uma falha que a suíte já apontou.
 - **Mudança de tela ou fluxo nasce com caso**: fluxo novo ganha caso em `fluxos*.mjs` (com `toca`) e linha no
   `COBERTURA.md` na mesma fatia. Defeito que a suíte acha vira caso antes do conserto.
+- **Caso novo se prova reprovando**: estrague de propósito o que ele cobre (desligue o listener, faça a função voltar
+  cedo), rode só ele e confira que reprova; depois desfaça. A função do caso se chama `rodar`: nove casos de
+  `fluxos-tema-raro-perfis.mjs` usavam `run` e passavam sem testar nada até 20/12/2026. O `rodar.mjs` agora recusa
+  caso sem `rodar`, `entrada` ou `espera`.
 - **Falha nova** se depura com `--caso <id> --diag`; teste instável se conserta no teste (estado inicial conhecido,
   espera por condição, nunca sleep fixo), não se repete até passar.
 - O que só dá para provar em aparelho (controle físico, jogo real em tela cheia, Ally, sincronização com conta,

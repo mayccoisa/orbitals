@@ -102,6 +102,21 @@ async function stubAtalhos(app) {
 }
 
 export const FLUXOS = [
+  {
+    // Loja e Capturas saíram do boot (util/modulos-sob-demanda.js, 20/12/2026): o menu do Desktop tem de carregar e desenhar
+    id: 'fluxo-desk-loja-capturas-sob-demanda', tema: 'padrao',
+    toca: ['renderer/fork/util/modulos-sob-demanda', 'renderer/fork/store/', 'renderer/fork/captures/', 'renderer/index.html'],
+    descricao: 'Desktop: Capturas e Loja, que carregam só quando abrem, chegam pelo menu lateral e desenham a tela',
+    rodar: async page => {
+      const m = await inicio(page, 'recomp-hub'); if (m) return m;
+      for (const [secao, global, nome, marca] of [['captures', 'FORK_CAPTURES', 'Capturas', '.fk-cap-toolbar'], ['store', 'FORK_STORE', 'Loja', '.rcd-store-bar']]) {
+        const mNav = await nav(page, secao); if (mNav) return mNav;
+        if (!(await ate(page, `!!window.${global} && !window.${global}.__esboco`, 6000))) return `${nome} não carregou ao abrir pelo menu`;
+        if (!(await ate(page, `!!document.querySelector('#rcMain ${marca}')`, 6000))) return `${nome} carregou mas não desenhou a tela`;
+      }
+      return null;
+    }
+  },
   entrada('fluxo-desk-menu-rapido', 'Menu rápido da Prateleira abre a página do jogo', ['renderer/shelf', 'renderer/fork/shelf'], 'shelf3d', async page => {
     // Detalhes só abre com a Prateleira em navegação (mode browse); logo depois de trocar o layout ela ainda está entrando
     if (!(await ate(page, `!!(window.Shelf && Shelf._qs && Shelf._qs().g && Shelf._qs().mode === 'browse')`, 10000))) return 'Prateleira sem jogo em foco';

@@ -653,40 +653,15 @@ body:not(.fkc-console-theme) .fk-back:active { transform: scale(0.96); }
 .rc-shell .fk-rel-date { color: var(--rcd-ink3); }
 .rc-shell .fk-rel-chip { background: var(--rcd-card2); color: var(--rcd-ink2); font-weight: 500; }
 
-/* Varredura do Desktop: peso máximo 600 e nada de sombra colorida.
- * :where() mantém a especificidade baixa, para não subir o que já foi baixado acima.
- * Conquistas, Atividade e Capturas ficam com desktop-pages.css. */
-body:not(.fkc-console-theme) :where(
-  .fk-info-ico, .fk-nav-tab, .fk-brand-subbadge, .fk-brand-txt,
-  .fk-plat-count-tag, .fk-plat-start, .fk-plat-title, .fk-games-title,
-  .fk-game-cover-fallback, .fk-game-plat-badge, .fk-game-play-badge, .fk-hint-k,
-  .fk-layout-badge, .fk-layout-cur, .fk-lp-tile, .fk-field label,
-  .rc-brand-badge, .rc-side-sec, .rc-row-head h2, .rc-link-btn, .rc-card-plat,
-  .rc-card-title, .rc-news-tag, .rc-news-title,
-  .fk-deal-badge, .fk-deal-mini, .fk-wl-badge, .fk-store-title, .fk-price-now, .fk-rel-chip,
-  .fk-loc-kicker, .fk-loc-title, .fk-loc-drive-badge, .fk-loc-card-name,
-  .fk-ver-pill-btn, .fk-upd-toast,
-  .mc-kicker, .mc-active-pill, .mc-tab, .mc-pane-kicker, .mc-plat-chip, .mc-auto-chip,
-  .mc-cnt-chip, .mc-block-title, .mc-block-size, .mc-insp-title, .mc-slots-head,
-  .mc-slot-num, .mc-slot-date, .mc-path-state,
-  .cb-banner, .cb-sec-head, .cb-pill
-) { font-weight: 600; }
-body:not(.fkc-console-theme) .fk-side h3,
-body:not(.fkc-console-theme) .fk-card-head h3,
+/* Peso máximo 600 saiu na origem (fork.css e inline, 20/12/2026). Ficam só os que a origem deixa abaixo de 600
+ * em algum contexto e o Desktop sobe para 600. :where() mantém a especificidade baixa. */
+body:not(.fkc-console-theme) :where(.fk-field label, .fk-loc-card-name) { font-weight: 600; }
 body:not(.fkc-console-theme) .fk-lp-tile.sel em,
-body:not(.fkc-console-theme) .fk-loc-fallback span,
 body:not(.fkc-console-theme) .mc-capacity-line b,
 body:not(.fkc-console-theme) .cb-stat-card small,
 body:not(.fkc-console-theme) .cb-stat-card b { font-weight: 600; }
-/* Pesos inline do Repack Hub e do detalhe (store-ui.js), só fora do Console */
-body:not(.fkc-console-theme) :is(#fkRepackDetailBody, .rc-main) [style*="font-weight:800"],
-body:not(.fkc-console-theme) :is(#fkRepackDetailBody, .rc-main) [style*="font-weight:700"] { font-weight: 600 !important; }
 
-/* Sombras coloridas viram nada; estado selecionado vira contorno creme */
-body:not(.fkc-console-theme) :is(
-  .fk-nav-tab.active, .fk-layout-opt.active, .fk-lp-3dcases .c.mid, .rc-brand-badge,
-  .fk-loc-emblem, .mc-gauge i, .mc-tab.active, .mc-jewel
-) { box-shadow: none; }
+/* Sombras coloridas saíram na origem (fork.css, 20/12/2026); aqui fica só o contorno creme do Desktop */
 body:not(.fkc-console-theme) :is(
   .fk-lb-thumb.active, .fk-loc-card:hover, .fk-loc-card.fk-pad-focus, .fk-loc-card.selected,
   .mc-block.selected, .cb-row:hover, .cb-row.fk-pad-focus

@@ -281,7 +281,7 @@ test('desinstalado: marcar tira da lista de problemas, mantém o id e chega na p
 test('desinstalado: volta sozinho quando o .exe reaparece (conferência e ao jogar)', async () => {
   const tmp = mkTemp();
   try {
-    const { m, lib } = await libWithGames(tmp, [{ dir: 'Cuphead', exe: 'Cuphead.exe' }, { dir: 'Ori', exe: 'ori.exe' }]);
+    const { m } = await libWithGames(tmp, [{ dir: 'Cuphead', exe: 'Cuphead.exe' }, { dir: 'Ori', exe: 'ori.exe' }]);
     const [a, b] = m.getShelfEntries();
     const exeA = a.exe;
     const exeB = b.exe;

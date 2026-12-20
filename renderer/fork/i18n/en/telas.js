@@ -198,7 +198,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Minimizado: NÃO": "Minimized: NO",
   "Remover da lista": "Remove from list",
   "Modo Console ativado para o próximo login do Windows! (Segure Shift no login se quiser entrar direto no Desktop).": "Console Mode turned on for the next Windows login! (Hold Shift at login if you want to go straight to the Desktop).",
-  "Modo Console no login desativado — o Windows iniciará na Área de Trabalho padrão.": "Console Mode at login turned off. Windows will start on the standard Desktop.",
+  "Modo Console no login desativado. O Windows iniciará na Área de Trabalho padrão.": "Console Mode at login turned off. Windows will start on the standard Desktop.",
   "Preparando Área de Trabalho do Windows…": "Preparing the Windows Desktop…",
   "Área de Trabalho pronta!": "Desktop ready!",
   "Erro ao abrir Área de Trabalho: {e}": "Error opening the Desktop: {e}",

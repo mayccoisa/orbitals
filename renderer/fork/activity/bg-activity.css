@@ -97,7 +97,7 @@ body:has(.fkf-layer, .fk-modal-backdrop) .fk-bg-pill:not(.is-docked) {
   padding: 1px 6px;
   border-radius: 999px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   background: rgba(77, 216, 184, 0.18);
   color: var(--fk-bg-accent, #4dd8b8);
 }

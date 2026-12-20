@@ -7,7 +7,6 @@ const path = require('path');
 const os = require('os');
 const addgames = require('../addgames');
 
-const isFile = f => { try { return fs.statSync(f).isFile(); } catch { return false; } };
 const isDir = d => { try { return fs.statSync(d).isDirectory(); } catch { return false; } };
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 

@@ -47,6 +47,8 @@ const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) 
 const diag = args.includes('--diag');
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
 const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES])];
+// Caso sem passo nenhum passaria sem testar nada (os casos de Tema Raro e Perfil ficaram assim com `run` no lugar de `rodar` até 20/12/2026).
+for (const c of todosCasos) if (!(c.rodar || (c.entrada && c.entrada.length) || (c.espera && c.espera.length))) throw new Error(`caso ${c.id} não tem rodar, entrada nem espera: não testaria nada`);
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)));
 if (!casos.length) { console.error('Nenhum caso para esse filtro.'); process.exit(2); }
 fs.mkdirSync(telas, { recursive: true });
@@ -150,6 +152,8 @@ async function conferir(s, espera) {
 function zerar(tema) {
   return `(async () => {
     if (window.FORK_MODAL) FORK_MODAL.closeAll();
+    // página do jogo do Console não é camada modal: caso que a deixa aberta cobria a tela do próximo (20/12/2026)
+    if (window.FORK_CONSOLE_GAME && FORK_CONSOLE_GAME.isOpen()) FORK_CONSOLE_GAME.close();
     // 1.15 (Modo Desktop D1): o app sempre abre no Console; o tema da rodada vai também para a config em memória,
     // senão quem relê ui.forkTheme no meio de um caso volta para o Console
     const cfgMem = window.BS_FORK_BRIDGE && BS_FORK_BRIDGE.getConfig && BS_FORK_BRIDGE.getConfig();

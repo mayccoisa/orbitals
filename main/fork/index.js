@@ -53,8 +53,10 @@ const { createBootCoordinator } = require('./boot-coordinator');
 const emuHotkeys = require('./emu-hotkeys');
 const { isSameOrInside, dangerousRootReason } = require('./util/safe-path');
 const fsx = require('./util/fsx');
+const { isInside } = require('./util/safe-path');
 const { sobDemanda, vivo, aoCriar, aquecer: aquecerSobDemanda, setLog: setLogSobDemanda } = require('./util/sob-demanda'); // [FORK] boot em estágios, fatia 3
 
+let repackAccessStateRef = null; // registerIpc guarda aqui: a troca de perfil (init) avisa o acesso aos repacks
 let deps = null;          // what main.js hands us (see init)
 let startupFocus = null;  // D2: foco da janela na abertura, após apps de fundo e ao ligar controle
 let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-breaker do moreShotsBg
@@ -791,7 +793,7 @@ let saveVaultInitTimer = null;
 
 function isAnyGameRunningForSaveVault() {
   try {
-    if (activeSession) return true;
+    if (sessionActive) return true;
     const hm = deps && deps.homemenu;
     if (hm && typeof hm.getSession === 'function' && hm.getSession()) return true;
   } catch (e) { logf('saveVault active-game check:', e.message); }
@@ -1474,7 +1476,7 @@ function registerIpc() {
     const p = obj(o);
     const entry = await libChecks.record({ tipo: 'manual',
       local: { totalChecked: n(p.conferidos), novos: n(p.novos), moved: n(p.movidos), gone: n(p.sumidos), fixed: [] },
-      shelves: lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []) });
+      shelves: lastShelves.length ? lastShelves : (deps.getLastLib ? deps.getLastLib() : []) });
     return { ok: true, entry };
   });
   // Recompilações: "Atualizar" / "Configurar no RecompLauncher" open RecompLauncher itself (found by main, never a path from the screen)
@@ -1696,6 +1698,7 @@ function registerIpc() {
   const requireOwnerProfile = async () => {
     if (!(await isOwnerProfile())) throw new Error(t('Recurso disponível apenas para a conta principal.'));
   };
+  repackAccessStateRef = repackAccessState;
   const emitRepackAccess = () => repackAccessState()
     .then(st => send('fork:repackAccessChanged', st))
     .catch(e => logf('repackAccess emit failed:', e.message));
@@ -1915,7 +1918,7 @@ function registerIpc() {
     return require('./steam-friends').guideBlock(st, obj(o));
   });
   handle('guide:openFriends', async () => {
-    const w = d.getWin && d.getWin();
+    const w = deps.getWin && deps.getWin();
     if (w && !w.isDestroyed()) {
       try { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } catch { /* janela fechando */ }
       send('fork:openFriendsPanel', {});
@@ -1947,7 +1950,7 @@ function registerIpc() {
     if ((Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') || Object.prototype.hasOwnProperty.call(patch, 'holdR3ToOpen')) && padwatch.setR3Home) {
       const { guidePadMask } = require('./system-guide');
       const mask = guidePadMask(next.guidePadHold);
-      padwatch.setR3Home(mask ? ((d.isGameRunning && d.isGameRunning()) ? 1500 : 800) : 0, mask);
+      padwatch.setR3Home(mask ? ((deps.isGameRunning && deps.isGameRunning()) ? 1500 : 800) : 0, mask);
     }
     return { ok: true, config: next, ...(access ? { repackAccess: access } : {}) };
   });
@@ -2588,7 +2591,7 @@ function init(d) {
     onChanged: v => {
       send('fork:profiles:changed', v);
       send('fork:activityChanged', { profile: v.active });
-      repackAccessState().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
+      if (repackAccessStateRef) repackAccessStateRef().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
     }
   });
   profiles.load().then(async () => {

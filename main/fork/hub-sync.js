@@ -308,69 +308,72 @@ function parseServerError(text, status) {
   return trimmed || t('O servidor respondeu HTTP {status}.', { status });
 }
 
-function scanSaveMirrorFiles(ludusaviRoot, memoryCardVaultDir, includeMemoryCard) {
+// Fora da thread principal: a pasta de saves e o Memory Card passam de milhares de arquivos, e a
+// versão síncrona travava o app a cada mudança de estado do Hub (revisão técnica de 20/12/2026).
+const byName = (a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' });
+async function isFileAsync(p) { try { return (await fsp.stat(p)).isFile(); } catch { return false; } }
+async function readDirSafe(dir) { try { return await fsp.readdir(dir, { withFileTypes: true }); } catch { return null; } }
+
+async function scanSaveMirrorFiles(ludusaviRoot, memoryCardVaultDir, includeMemoryCard) {
   const pending = [];
 
   // 1. SaveVault / Ludusavi folders containing mapping.yaml (1:1 with SaveMirrorUtils.Varrer)
-  if (ludusaviRoot && fs.existsSync(ludusaviRoot)) {
-    const gameDirs = fs.readdirSync(ludusaviRoot, { withFileTypes: true })
-      .filter(d => d.isDirectory())
-      .map(d => d.name)
-      .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-
+  const rootEntries = ludusaviRoot ? await readDirSafe(ludusaviRoot) : null;
+  if (rootEntries) {
+    const gameDirs = rootEntries.filter(d => d.isDirectory()).map(d => d.name).sort(byName);
     for (const gameFolder of gameDirs) {
       const fullGameDir = path.join(ludusaviRoot, gameFolder);
-      if (!fs.existsSync(path.join(fullGameDir, 'mapping.yaml'))) continue;
-
-      const walkFiles = dir => {
-        const entries = fs.readdirSync(dir, { withFileTypes: true })
-          .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+      if (!(await isFileAsync(path.join(fullGameDir, 'mapping.yaml')))) continue;
+      const walkFiles = async dir => {
+        const entries = ((await readDirSafe(dir)) || []).sort((a, b) => byName(a.name, b.name));
         for (const ent of entries) {
           const full = path.join(dir, ent.name);
-          if (ent.isDirectory()) walkFiles(full);
+          if (ent.isDirectory()) await walkFiles(full);
           else if (ent.isFile()) {
             const inside = path.relative(fullGameDir, full).replace(/\\/g, '/');
             pending.push({ fullPath: full, relPath: `${gameFolder}/${inside}` });
           }
         }
       };
-      walkFiles(fullGameDir);
+      await walkFiles(fullGameDir);
     }
   }
 
   // 2. Optional: Meu Hub Memory Card snapshots (<userData>/save-vault/registry.json + *.zip)
-  if (includeMemoryCard && memoryCardVaultDir && fs.existsSync(memoryCardVaultDir)) {
-    const reg = readJsonSafe(path.join(memoryCardVaultDir, 'registry.json'), { entries: {} });
-    const entries = Object.values((reg && reg.entries) || {});
+  const vaultEntries = includeMemoryCard && memoryCardVaultDir ? await readDirSafe(memoryCardVaultDir) : null;
+  if (vaultEntries) {
+    let reg = { entries: {} };
+    try { reg = JSON.parse(await fsp.readFile(path.join(memoryCardVaultDir, 'registry.json'), 'utf8')); } catch { /* sem registro: usa o nome da pasta */ }
     const bySafeDir = new Map();
-    for (const e of entries) {
+    for (const e of Object.values((reg && reg.entries) || {})) {
       if (!e || !e.id) continue;
       const safeId = String(e.id).replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 100);
       const cleanTitle = String(e.title || e.id).replace(/[<>:"/\\|?*]+/g, '_').trim() || safeId;
       bySafeDir.set(safeId, cleanTitle);
     }
-    const subDirs = fs.readdirSync(memoryCardVaultDir, { withFileTypes: true })
-      .filter(d => d.isDirectory())
-      .map(d => d.name)
-      .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-
+    const subDirs = vaultEntries.filter(d => d.isDirectory()).map(d => d.name).sort(byName);
     for (const sub of subDirs) {
       const folderPath = path.join(memoryCardVaultDir, sub);
       const label = bySafeDir.get(sub) || sub;
-      const zips = fs.readdirSync(folderPath, { withFileTypes: true })
-        .filter(f => f.isFile() && /\.zip$/i.test(f.name))
-        .map(f => f.name)
-        .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-      for (const z of zips) {
-        pending.push({
-          fullPath: path.join(folderPath, z),
-          relPath: `_MemoryCard/${label}/${z}`
-        });
-      }
+      const zips = ((await readDirSafe(folderPath)) || [])
+        .filter(x => x.isFile() && /\.zip$/i.test(x.name)).map(x => x.name).sort(byName);
+      for (const z of zips) pending.push({ fullPath: path.join(folderPath, z), relPath: `_MemoryCard/${label}/${z}` });
     }
   }
 
   return pending;
+}
+
+// Prévia de "quanto vai para a nuvem": soma em lotes, sem prender o processo principal.
+async function measureSavesPreview(savesDir, memoryCardVaultDir, includeMemoryCard) {
+  const files = await scanSaveMirrorFiles(savesDir, memoryCardVaultDir, includeMemoryCard);
+  let bytes = 0;
+  for (let i = 0; i < files.length; i += 32) {
+    const sizes = await Promise.all(files.slice(i, i + 32).map(x => fsp.stat(x.fullPath).then(st => st.size, () => 0)));
+    for (const n of sizes) bytes += n;
+  }
+  const games = new Set(files.map(x => x.relPath.split('/')[0])).size;
+  return { games, files: files.length, totalMb: Math.round((bytes / 1048576) * 10) / 10, savesDir };
 }
 
 function assertAllowedHubUrl(urlStr) {
@@ -559,20 +562,33 @@ function createHubSyncManager({
     return parseLudusaviConfigPath();
   }
 
+  // A prévia dos saves sai de um cache: getState() só devolve o último número e, se ele ficou velho
+  // (outra pasta, Memory Card ligado ou mais de um minuto), pede uma medição em segundo plano que
+  // avisa o estado de novo ao terminar.
+  const PREVIEW_TTL_MS = 60 * 1000;
+  let previewCache = null; // { key, at, value }
+  let previewRun = null;
+  function refreshSavesPreview() {
+    if (previewRun) return previewRun;
+    const savesDir = resolvedSavesFolder();
+    const key = `${savesDir}|${!!config.mirrorMemoryCard}`;
+    previewRun = measureSavesPreview(savesDir, memoryCardVaultDir, !!config.mirrorMemoryCard)
+      .catch(e => { log('[fork:hub] saves preview failed:', e.message); return { games: 0, files: 0, totalMb: 0, savesDir }; })
+      .then(value => { previewCache = { key, at: Date.now(), value }; })
+      .finally(() => { previewRun = null; emitState(); });
+    return previewRun;
+  }
+  function savesPreviewNow(savesDir) {
+    const key = `${savesDir}|${!!config.mirrorMemoryCard}`;
+    const fresh = previewCache && previewCache.key === key && Date.now() - previewCache.at < PREVIEW_TTL_MS;
+    if (!fresh) refreshSavesPreview();
+    if (previewCache && previewCache.key === key) return { ...previewCache.value, calculando: !fresh };
+    return { games: 0, files: 0, totalMb: 0, savesDir, calculando: true };
+  }
+
   function getState() {
     const savesDir = resolvedSavesFolder();
-    let savesPreview = null;
-    try {
-      const files = scanSaveMirrorFiles(savesDir, memoryCardVaultDir, !!config.mirrorMemoryCard);
-      const games = new Set(files.map(f => f.relPath.split('/')[0])).size;
-      let bytes = 0;
-      for (const f of files) {
-        try { bytes += fs.statSync(f.fullPath).size; } catch { /* ignore */ }
-      }
-      savesPreview = { games, files: files.length, totalMb: Math.round((bytes / 1048576) * 10) / 10, savesDir };
-    } catch {
-      savesPreview = { games: 0, files: 0, totalMb: 0, savesDir };
-    }
+    const savesPreview = savesPreviewNow(savesDir);
 
     return {
       hubEnabled: !!config.hubEnabled,
@@ -1002,7 +1018,7 @@ function createHubSyncManager({
     };
 
     try {
-      const allFiles = scanSaveMirrorFiles(ludusaviDir, memoryCardVaultDir, !!config.mirrorMemoryCard);
+      const allFiles = await scanSaveMirrorFiles(ludusaviDir, memoryCardVaultDir, !!config.mirrorMemoryCard);
       const pending = [];
 
       for (const item of allFiles) {
@@ -1510,6 +1526,8 @@ function createHubSyncManager({
 
 module.exports = {
   createHubSyncManager,
+  scanSaveMirrorFiles,
+  measureSavesPreview,
   probeHardwareSpecs,
   normalizeName,
   fingerprintGame,

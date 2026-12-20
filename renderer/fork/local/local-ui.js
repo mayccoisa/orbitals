@@ -154,7 +154,7 @@ window.FORK_LOCAL_LIB = (() => {
 
 
   function buildLibraryHtml(ctx, isModal) {
-    const { shelf, games } = getLocalGamesMerged(ctx);
+    const { games } = getLocalGamesMerged(ctx);
     const gStats = (ctx && ctx.getGameStats ? ctx.getGameStats() : {}) || {};
 
     // tags de HD e pastas com contagem
@@ -635,7 +635,7 @@ window.FORK_LOCAL_LIB = (() => {
       <button type="button" class="fk-loc-rowx fk-loc-checkrow${issues ? ' has-issues' : ''}" data-loc-check="${Number(c.at) || 0}" aria-expanded="${open}">
         <div class="fk-loc-rowx-main">
           <div class="fk-loc-rowx-title">${c.tipo === 'semanal' ? t('Conferência semanal') : t('Conferência manual')}</div>
-          <div class="fk-loc-rowx-sub">${fontes.length ? fontes.map(f => `${sourceName(f)}: ${esc(sourceSummary(f))}`).slice(0, open ? 99 : 2).join(' — ') + (!open && fontes.length > 2 ? ' …' : '') : t('Nada para conferir.')}</div>
+          <div class="fk-loc-rowx-sub">${fontes.length ? fontes.map(f => `${sourceName(f)}: ${esc(sourceSummary(f))}`).slice(0, open ? 99 : 2).join(' · ') + (!open && fontes.length > 2 ? ' …' : '') : t('Nada para conferir.')}</div>
           ${open ? fontes.map(names).join('') : ''}
         </div>
         <div class="fk-loc-rowx-side">${esc(fmtWhen(c.at))}</div>
@@ -781,7 +781,7 @@ window.FORK_LOCAL_LIB = (() => {
       <div style="margin:12px 0;padding:16px 18px;border-radius:14px;background:rgba(20,20,26,0.92);border:1px solid rgba(245,239,230,0.16);display:flex;flex-direction:column;gap:12px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <div>
-            <div style="font-size:15px;font-weight:700;color:#f5efe6">${t('Revisar executáveis encontrados')}</div>
+            <div style="font-size:15px;font-weight:600;color:#f5efe6">${t('Revisar executáveis encontrados')}</div>
             <div style="font-size:12.5px;color:#b8b2a8;margin-top:2px">${esc(ms.folderPath)} · ${t({ one: '1 executável encontrado', other: '{n} executáveis encontrados' }, { n: cands.length })}</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center">

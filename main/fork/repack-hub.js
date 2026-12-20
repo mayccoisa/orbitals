@@ -191,12 +191,6 @@ function readJsonSafe(filePath, fallback) {
   }
 }
 
-function writeJsonAtomic(filePath, data) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, filePath);
-}
 
 function decodeHtmlEntities(str) {
   if (!str) return '';

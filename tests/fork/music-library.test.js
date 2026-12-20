@@ -13,8 +13,7 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const {
   parseYtPlaylistInput,
-  normalizePearSearchRich,
-  createYtMusicLocalClient
+  normalizePearSearchRich
 } = require(path.join(ROOT, 'main/fork/ytmusic-local.js'));
 const { createMusicHubManager } = require(path.join(ROOT, 'main/fork/music-hub.js'));
 

@@ -233,8 +233,6 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
   let replayActive = false;
   let replayStartedAt = 0;
   let replayGame = '';
-  let replayEncoder = '';
-  let replaySource = '';
 
   let globalShortcutRef = null;
   let recordAccel = '';
@@ -732,8 +730,6 @@ function createVideoRecorder({ dataDir, appRoot = '', getOutputDir, openExternal
     replayActive = true;
     replayStartedAt = Date.now();
     replayGame = gameName || '';
-    replayEncoder = chosenEncoder;
-    replaySource = chosenSource;
 
     if (diagnostics) diagnostics.info('capture.replay.start', { gameName: replayGame, encoder: chosenEncoder, source: chosenSource });
     emitState();

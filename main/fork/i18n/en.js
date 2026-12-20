@@ -57,7 +57,6 @@ module.exports = {
   '{n} jogos locais precisam de atenção': '{n} local games need attention',
   'Abra para corrigir.': 'Open to fix.',
   'Pasta local deste jogo não encontrada.': 'This game’s local folder was not found.',
-  'e mais {n}': 'and {n} more',
   '1 jogo saiu da biblioteca': '1 game left the library',
   '{n} jogos saíram da biblioteca': '{n} games left the library',
   'Veja nos Logs da biblioteca.': 'See the Library logs.',

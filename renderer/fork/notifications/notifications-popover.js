@@ -3,7 +3,7 @@
 window.FORK_NOTIFICATIONS = (() => {
   const esc = s => (window.FORK_ESC ? window.FORK_ESC(s) : String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
   const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
-  const loc = () => (window.FORK_I18N && FORK_I18N.current()) === 'en' ? 'en-US' : 'pt-BR';
+  const loc = () => (window.FORK_I18N && window.FORK_I18N.current()) === 'en' ? 'en-US' : 'pt-BR';
   const api = () => (window.boxshelf && window.boxshelf.fork) || null;
 
   const ICONS = {

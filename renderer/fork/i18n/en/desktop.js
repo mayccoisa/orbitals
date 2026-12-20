@@ -310,6 +310,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Desativado": "Off",
   "Último espelho:": "Last mirror:",
   "Acervo local pronto: <b>{n}</b> jogos · <b>{f}</b> arquivos (<b>{mb} MB</b>)": "Local collection ready: <b>{n}</b> games · <b>{f}</b> files (<b>{mb} MB</b>)",
+  "Contando o acervo local...": "Counting the local collection...",
   "Última rodada: <b>{n}</b> enviados ({mb} MB), <b>{sem}</b> sem mudança": "Last run: <b>{n}</b> uploaded ({mb} MB), <b>{sem}</b> unchanged",
   "Último aviso: {erro}": "Last warning: {erro}",
   "Espelhando Saves…": "Mirroring saves…",

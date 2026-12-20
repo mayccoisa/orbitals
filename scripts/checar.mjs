@@ -73,6 +73,19 @@ function sintaxe() {
   return { ok: !erros.length, linha: erros.length ? `${erros.length} arquivo(s) com erro de sintaxe` : `${arquivos.length} arquivos sem erro`, detalhes: erros };
 }
 
+// ---------- lint (variável que não existe, chave duplicada, código morto) ----------
+// O `shelf is not defined` da aba Memory Card passou três versões escondido num catch: nem teste
+// nem roteiro pegaram. Aqui ele reprova antes de abrir o app. Config em scripts/lint.
+async function lint() {
+  const bin = path.join(REPO, 'scripts', 'lint', 'node_modules', 'eslint', 'bin', 'eslint.js');
+  if (!fs.existsSync(bin)) return { ok: false, linha: 'ESLint não instalado: rode npm ci --prefix scripts/lint' };
+  const { out, log } = await rodar('lint', [bin, '-c', path.join('scripts', 'lint', 'eslint.config.mjs'), '-f', 'json', 'main/fork', 'renderer/fork', 'tests/fork']);
+  let res;
+  try { res = JSON.parse(out.slice(out.indexOf('['))); } catch { return { ok: false, linha: `não rodou (log: ${log})` }; }
+  const achados = res.flatMap(f => f.messages.map(m => `${path.relative(REPO, f.filePath)}:${m.line} ${m.ruleId || 'erro'}: ${m.message}`));
+  return { ok: !achados.length, linha: achados.length ? `${achados.length} achado(s) em ${res.filter(f => f.messages.length).length} arquivo(s)` : `${res.length} arquivos sem achado`, detalhes: achados };
+}
+
 // ---------- testes de unidade ----------
 async function testes() {
   const arquivos = fs.readdirSync(path.join(REPO, 'tests', 'fork')).filter(f => f.endsWith('.test.js')).map(f => path.join('tests', 'fork', f));
@@ -216,7 +229,7 @@ if (modo === 'versao') {
 }
 
 // rápido: as três partes não competem entre si de forma que mude o resultado, então rodam juntas
-await Promise.all([etapa('sintaxe', async () => sintaxe()), etapa('testes de unidade', testes), etapa('testes da mudança', testesDaMudanca), etapa('régua estática', () => regua('estatico'))]);
+await Promise.all([etapa('sintaxe', async () => sintaxe()), etapa('lint', lint), etapa('testes de unidade', testes), etapa('testes da mudança', testesDaMudanca), etapa('régua estática', () => regua('estatico'))]);
 
 if (modo !== 'rapido') {
   const tema = await temaDoRoteiro();

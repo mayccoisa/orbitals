@@ -282,7 +282,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Envio Direto:": "Direct send:",
   "Endereço Web UI": "Web UI address",
   "Senha": "Password",
-  "Salva — digite para alterar": "Saved, type to change",
+  "Salva, digite para alterar": "Saved, type to change",
   "Senha do Web UI": "Web UI password",
   "Salvar qBittorrent": "Save qBittorrent",
   "Testar Conexão": "Test connection",
