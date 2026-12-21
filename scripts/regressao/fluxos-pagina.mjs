@@ -48,7 +48,25 @@ async function acoes(page, { fav, menu, play, camada }) {
 }
 
 const D_ABAS = ['Visão geral', 'Conquistas', 'Capturas', 'Memory Card', 'Mods', 'Manual & encartes']; // 'Dados salvos' virou Memory Card na nightling.14
-const C_ABAS = [['overview', 'Visão geral'], ['achievements', 'Conquistas'], ['activity', 'Atividade'], ['captures', 'Capturas'], ['saves', 'Saves'], ['mods', 'Mods'], ['manual', 'Manual']];
+// Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md), formato A: painéis (Conquistas, Atividade, Capturas, só com dado) e
+// atalhos (Saves, Mods, Sobre o jogo, Manual); cada item abre a sua seção
+const C_ABAS = [['achievements', 'Conquistas'], ['activity', 'Atividade'], ['captures', 'Capturas'], ['saves', 'Saves'], ['mods', 'Mods'], ['about', 'Sobre o jogo'], ['manual', 'Manual']];
+// abre cada painel ou atalho visível, confere a seção e volta com B: o foco volta ao item de onde veio (D6).
+// Painel sem dado some; precisa sobrar ao menos um painel no jogo da semente (que tem conquistas)
+async function cartoes(page, lista) {
+  for (const [id, nome] of lista) {
+    const card = `.fkg [data-gcard="${id}"]`;
+    // o painel aparece quando o dado assíncrono chega: espera um pouco antes de dar como escondido
+    if (!(await ate(page, `!!document.querySelector('${card}')?.getClientRects().length`, id === 'achievements' ? 6000 : 1500))) { if (id === 'achievements') return 'painel Conquistas escondido num jogo com conquistas'; continue; }
+    const m = await clicar(page, card); if (m) return m;
+    await ate(page, `(r => !!r && r.itens > 0 && !r.vazio.length && (r.txt > 30 || r.imgs > 0))(${painel('.fkg .fkg-panel')})`, 4000);
+    const r = await page.evaluate(painel('.fkg .fkg-panel'));
+    if (!cheio(r)) return `seção ${nome} sem conteúdo: ${JSON.stringify(r)}`;
+    await page.keyboard.press('Escape');
+    if (!(await ate(page, `document.querySelector('.fkg')?.dataset.view === 'stage' && !!document.querySelector('${card}.fx-focus')`, 3000))) return `B na seção ${nome} não voltou ao cartão`;
+  }
+  return null;
+}
 
 // um jogo da semente, nunca um dos Jogos Locais E2E (que sobem para o topo depois do core 2 e não têm conquistas)
 const SEMEADO = `(() => { const locais = new Set(((BS_FORK_BRIDGE.getShelves() || []).find(x => x.id === 'local') || { games: [] }).games.map(g => g.id));
@@ -65,7 +83,7 @@ export async function paginaCon(page) {
   // jogo dela sem conquistas na frente deixava a aba Conquistas vazia de verdade (09/12/2026)
   try { await page.locator('.fkl-tile:has(.fkl-ach-mini span)', { hasNotText: 'E2E' }).filter({ visible: true }).first().click({ timeout: 5000 }); }
   catch { return 'não achei um jogo da semente em Todos os jogos'; }
-  return (await ate(page, `!!document.querySelector('.fkg .fkg-tab[data-gtab]')`, 5000)) ? null : 'a página do jogo do Console não abriu';
+  return (await ate(page, `!!document.querySelector('.fkg [data-gcard]')`, 5000)) ? null : 'a página do jogo do Console não abriu';
 }
 const TOCA_D = ['renderer/fork/desktop/desktop-game', 'renderer/fork/layouts/recomp-hub', 'scripts/dev-seed'];
 const TOCA_C = ['renderer/fork/theme/console-game', 'renderer/fork/theme/console-library', 'scripts/dev-seed'];
@@ -140,8 +158,8 @@ export const FLUXOS_PAGINA = [
   },
   {
     id: 'fluxo-console-jogo-abas', tema: 'console', toca: TOCA_C,
-    descricao: 'Console: cada aba da página do jogo (Visão geral, Conquistas, Atividade, Capturas, Saves, Mods, Manual) mostra conteúdo',
-    rodar: async page => (await paginaCon(page)) || abas(page, C_ABAS, a => `.fkg .fkg-tab[data-gtab="${a}"]`, '.fkg .fkg-panel')
+    descricao: 'Console: cada painel e atalho do Palco (Conquistas, Atividade, Capturas, Saves, Mods, Sobre o jogo, Manual) abre a seção com conteúdo e B volta a ele',
+    rodar: async page => (await paginaCon(page)) || cartoes(page, C_ABAS)
   },
   {
     id: 'fluxo-console-jogo-acoes', tema: 'console', toca: TOCA_C,

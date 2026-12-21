@@ -127,6 +127,7 @@ test('console-manual: paginação (simples e dupla), clamp e prioridade de fonte
 test('console-game inclui aba Manual por último e cicla corretamente', () => {
   assert.equal(consoleGame.TABS[consoleGame.TABS.length - 1].id, 'manual');
   assert.equal(consoleGame.cycleTab('saves', 1), 'mods');
-  assert.equal(consoleGame.cycleTab('mods', 1), 'manual');
+  assert.equal(consoleGame.cycleTab('mods', 1), 'about');
+  assert.equal(consoleGame.cycleTab('about', 1), 'manual');
   assert.equal(consoleGame.cycleTab('manual', 1), 'overview');
 });

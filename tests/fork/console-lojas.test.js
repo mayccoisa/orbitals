@@ -113,19 +113,23 @@ test('página do jogo não instalado: Instalar chama installGame, sem Saves e Mo
   game.installAction(ctx, g);
   assert.deepEqual(calls, ['steam-2']);
   assert.equal(game.installAction({}, g), false);
-  assert.deepEqual(game.tabsOf(g).map(t => t.id), ['overview', 'achievements', 'activity', 'captures', 'manual']);
+  assert.deepEqual(game.tabsOf(g).map(t => t.id), ['overview', 'achievements', 'activity', 'captures', 'about', 'manual']);
   assert.equal(game.tabsOf(own('steam-1')).length, game.TABS.length);
-  assert.equal(game.cycleTab('captures', 1, game.tabsOf(g)), 'manual');
+  assert.deepEqual(game.sectionsOf(g).map(t => t.id), ['achievements', 'activity', 'captures', 'about', 'manual'], 'Palco: sem cartão Saves nem Mods (P1)');
+  assert.equal(game.cycleTab('captures', 1, game.sectionsOf(g)), 'about');
+  assert.equal(game.cycleTab('manual', 1, game.sectionsOf(g)), 'achievements', 'na seção, LB/RB não passa pelo Palco (P3)');
 });
 
 test('página do jogo não instalado: botão Instalar sem glifo (D18), nota da loja, Nunca jogado e Na conta desde', () => {
   const ov = fs.readFileSync(path.join(DIR, 'console-game-overview.js'), 'utf8');
-  const niBtn = ov.match(/const mainBtn = ni\s*\?\s*`([^`]*)`/);
+  const niBtn = ov.match(/if \(ni \|\| id === 'play'\) return ([^\n]*)/);
   assert.ok(niBtn, 'ramo do não instalado');
   assert.doesNotMatch(niBtn[1], /glyphOf|fkc-g/, 'D18: sem o glifo A dentro do Instalar');
-  assert.match(niBtn[1], /data-fx-hints="ok:\$\{t\('Instalar'\)\};/, 'o rodapé começa com A Instalar');
-  assert.match(niBtn[1], /t\('Você tem este jogo na \{loja\}\.', \{ loja: esc\(store\) \}\)\}<br>\$\{t\('Instalar abre a \{loja\}\.', \{ loja: esc\(store\) \}\)/);
-  assert.match(ov, /card\(t\('Tempo de jogo'\), t\('Nunca jogado'\)[\s\S]*card\(t\('Última sessão'\), t\('Nunca jogado'\)[\s\S]*card\(t\('Na conta desde'\)/);
+  assert.match(ov, /lbl = ni \? t\('Instalar'\) : t\('Jogar'\)/, 'o rodapé começa com A Instalar');
+  assert.match(ov, /data-fx-hints="\$\{HINT_ACT\(ok\)\}"/);
+  assert.match(ov, /const HINT_ACT = \(ok\) => `ok:\$\{ok\};/);
+  assert.match(fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8'), /t\('Você tem este jogo na \{loja\}\.', \{ loja: esc\(store\) \}\)\}<br>\$\{t\('Instalar abre a \{loja\}\.', \{ loja: esc\(store\) \}\)/, 'nota da loja em Sobre o jogo');
+  assert.match(ov, /\[l\(t\('Nunca jogado'\)\), since \? `\$\{l\(t\('Na conta desde'\)\)\}/, 'linha de tempo do não instalado');
   const gs = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
   assert.match(gs, /if \(isNi\(game\)\) \{ installAction\(ctx, game\); return; \}\s*close\(\);\s*if \(ctx\.launchGame\)/, 'Instalar não lança');
   assert.match(gs, /ctx\.markGameOpened\(game\);[\s\S]{0,200}querySelector\('\.fkl-new'\)[\s\S]{0,40}nv\.remove\(\)/, 'abrir a página tira o Novo, também do cartaz de origem');

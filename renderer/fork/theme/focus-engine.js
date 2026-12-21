@@ -16,8 +16,10 @@
       const y = r.top + r.height / 2;
       const main = d[0] ? (x - cx) * d[0] : (y - cy) * d[1];
       if (main <= 1) return;
+      // desvio lateral medido até a borda do alvo: um painel largo logo abaixo ganha de um botão pequeno mais longe
       const cross = d[0] ? Math.abs(y - cy) : Math.abs(x - cx);
-      const score = main + cross * 2.2;
+      const gap = Math.max(0, cross - (d[0] ? r.height : r.width) / 2);
+      const score = main + gap * 2.2 + cross * 0.1;
       if (score < bestScore) { bestScore = score; best = i; }
     });
     return best;
