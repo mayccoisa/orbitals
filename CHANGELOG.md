@@ -2,6 +2,12 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.18] - 2026-12-20
+
+### Melhorias e Correções
+- **Som novo ao abrir o Guia:** o Guia por cima do jogo abre com um sopro macio no lugar dos dois cliques secos, e fecha com o mesmo sopro descendo.
+- **Som de confirmação do print:** todo print salvo (pelo atalho, pelo Guia, ao desbloquear conquista ou no intervalo automático) toca um obturador curto de câmera, para você saber na hora que deu certo. A notificação continua igual.
+
 ## [1.38.0-nightling.17] - 2026-12-20
 
 ### Novidades
