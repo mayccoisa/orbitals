@@ -19,7 +19,6 @@
   ];
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
   const empty = o => (root.FORK_CONSOLE && root.FORK_CONSOLE.emptyState ? root.FORK_CONSOLE.emptyState(o) : `<p class="fkg-muted">${esc(o.text || o.title || '')}</p>${o.action || ''}`);
-  const platLogoOf = (sh, g) => (root.FORK_CONSOLE && root.FORK_CONSOLE.platLogo ? root.FORK_CONSOLE.platLogo(sh, g) : '');
   const TIER_LABEL = { platinum: t('Platina'), gold: t('Ouro'), silver: t('Prata'), bronze: t('Bronze') };
   function tierOf(a) {
     if (!a) return 'bronze';
@@ -152,7 +151,6 @@
   const sectionsOf = g => tabsOf(g).filter(x => x.id !== 'overview');
   // A ação principal instala pela loja (ctx.installGame) e não lança; devolve o que a loja devolveu
   const installAction = (ctx, g) => (ctx && ctx.installGame ? ctx.installGame(g) : false);
-  const ICO_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
 
   function cycleTab(current, delta, list) {
     const ids = (list || TABS).map(t => t.id);
