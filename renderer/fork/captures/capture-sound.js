@@ -7,6 +7,6 @@
   if (!f || !f.onCapturesChanged) return;
   f.onCapturesChanged(d => {
     if (!d || !(Number(d.captured) > 0) || !window.Sound) return;
-    try { Sound.play('shot'); } catch {}
+    try { window.Sound.play('shot'); } catch {}
   });
 })();
