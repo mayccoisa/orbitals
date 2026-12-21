@@ -51,3 +51,13 @@ test('D4: Onboarding centers .fko-inner and aligns .fko-foot horizontally', () =
   const onb = read('renderer/fork/onboarding/onboarding.css');
   assert.match(onb, /\.fko-inner\s*\{[^}]*margin:\s*0 auto/, '.fko-inner must be centered');
 });
+
+test('Vitrine Cinemática: Perfil Console usa hero em 2 faixas, card de Conquistas em destaque e sessões em 1 coluna', () => {
+  const js = read('renderer/fork/theme/console-profile.js');
+  const css = read('renderer/fork/theme/console.css');
+  assert.ok(js.includes('fkp-hero-top') && js.includes('fkp-hero-foot'), 'Hero deve separar identidade e KPIs');
+  assert.ok(js.includes('fkp-ach-showcase') && js.includes('fkp-ach-lead'), 'Conquistas deve usar card em destaque');
+  assert.ok(js.includes('fkp-sess-when'), 'Sessões deve exibir coluna dedicada de horário');
+  assert.ok(!js.includes('p-card-save') && !js.includes('p-card-act') && !js.includes('p-card-cap'), 'Cards de Cofre, 7 dias e Capturas removidos da visão geral');
+  assert.match(css, /\.fkp-sess-list\s*\{[^}]*grid-template-columns:\s*1fr/, 'Lista de sessões deve ser 1 coluna');
+});

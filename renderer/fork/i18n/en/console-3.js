@@ -141,5 +141,8 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Importar pacote de som": "Import sound pack",
   "Adicione uma pasta ou ZIP com sons próprios de jogos": "Add a folder or ZIP with your own game sounds",
   "Importação de pacote de som indisponível aqui.": "Sound pack import is unavailable here.",
-  "Pacote de som \"{nome}\" importado e ativado.": "Sound pack \"{nome}\" imported and enabled."
+  "Pacote de som \"{nome}\" importado e ativado.": "Sound pack \"{nome}\" imported and enabled.",
+  "em {n} plataforma": "across {n} platform",
+  "em {n} plataformas": "across {n} platforms",
+  "Troféus desbloqueados · Ver todos": "Unlocked trophies · View all"
 });
