@@ -2009,7 +2009,7 @@
               const r = await guideApi.captureNow();
               if (r && Array.isArray(r.recentCaptures)) sys.recentCaptures = r.recentCaptures;
               showToast(r && r.ok ? 'Captura salva e organizada!' : 'Não foi possível capturar a tela');
-              cue('open');
+              // (o Obturador toca na janela principal a cada captura salva: renderer/fork/captures/capture-sound.js)
               render();
             } catch {
               showToast('Erro ao capturar a tela');
@@ -2390,7 +2390,7 @@
     stopRepeat();
     clearInterval(clockT);
     clearInterval(perfT);
-    cue(!action || action === 'resume' || action === 'quit' ? 'back' : 'open');
+    cue(!action || action === 'resume' || action === 'quit' ? 'guideClose' : 'open');
     pads?.stop();
     open = false;
     subView = null;
@@ -2738,7 +2738,7 @@
 
     render();
     requestAnimationFrame(() => document.body.classList.add('open'));
-    cue('open');
+    cue('guideOpen');
 
     // Hydrate live Windows Audio, Bluetooth, Network, Recent Games & Captures
     refreshState({ force: true });
