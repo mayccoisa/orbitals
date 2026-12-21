@@ -842,7 +842,7 @@
     engine = root.FORK_FOCUS.createEngine({
       root: () => rootEl,
       topModal: () => (root.FORK_MODAL ? root.FORK_MODAL.top() : null),
-      lockX: ['bar'], // na barra, esquerda e direita não saem para o conteúdo; só baixo desce
+      lockX: ['bar', 'game-panels', 'game-shortcuts'], // na barra e nas fileiras do Palco, esquerda e direita ficam na fileira; só cima e baixo trocam
       log
     });
     offChange = engine.onChange(paintFooter);

@@ -187,7 +187,9 @@ test('D-pad no Palco 1366×768: Jogar ↓ painel, painel ↓ atalho, atalho ↑ 
     ['about', 'game-shortcuts', R(337, 641, 483, 683)], ['manual', 'game-shortcuts', R(494, 641, 605, 683)]
   ];
   const rects = els.map(e => e[2]), groups = els.map(e => e[1]);
-  const go = (id, dir) => { const i = els.findIndex(e => e[0] === id), j = pickMove(rects[i], rects, groups, dir, groups[i], ['game-actions', 'game-panels', 'game-shortcuts']); return j < 0 ? null : els[j][0]; };
+  // a trava horizontal real do Console (console.js), não uma lista do teste
+  const LOCKX = JSON.parse(fs.readFileSync(path.join(DIR, 'console.js'), 'utf8').match(/lockX: (\[[^\]]*\])/)[1].replace(/'/g, '"'));
+  const go = (id, dir) => { const i = els.findIndex(e => e[0] === id), j = pickMove(rects[i], rects, groups, dir, groups[i], LOCKX); return j < 0 ? null : els[j][0]; };
   assert.equal(go('play', 'down'), 'achievements');
   assert.equal(go('fav', 'down'), 'achievements');
   assert.equal(go('saves', 'up'), 'achievements');
@@ -196,5 +198,11 @@ test('D-pad no Palco 1366×768: Jogar ↓ painel, painel ↓ atalho, atalho ↑ 
   assert.equal(go('activity', 'down'), 'manual');
   assert.equal(go('achievements', 'right'), 'activity');
   assert.equal(go('saves', 'right'), 'mods');
+  // ← → percorrem a fileira inteira e param na ponta, sem pular para a outra fileira
+  const walk = (id, dir, n) => { const out = []; for (let k = 0; k < n; k++) { id = go(id, dir) || id; out.push(id); } return out; };
+  assert.deepEqual(walk('achievements', 'right', 3), ['activity', 'captures', 'captures']);
+  assert.deepEqual(walk('captures', 'left', 3), ['activity', 'achievements', 'achievements']);
+  assert.deepEqual(walk('mods', 'right', 4), ['about', 'manual', 'manual', 'manual']);
+  assert.deepEqual(walk('manual', 'left', 4), ['about', 'mods', 'saves', 'saves']);
   assert.equal(go('saves', 'down'), null);
 });

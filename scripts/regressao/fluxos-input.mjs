@@ -166,7 +166,7 @@ export const FLUXOS_INPUT = [
   },
   {
     id: 'fluxo-console-nav-jogo-setas', tema: 'console', toca: [...TOCA_C, 'renderer/fork/theme/console-game', 'renderer/fork/theme/focus-engine'],
-    descricao: 'Console: no Palco o D-pad desce das ações aos painéis e dos painéis aos atalhos, e sobe de volta (D7)',
+    descricao: 'Console: no Palco o D-pad desce das ações aos painéis e aos atalhos, sobe de volta, e ← → percorrem cada fileira parando na ponta (D7)',
     rodar: async page => {
       const m = await paginaCon(page); if (m) return m;
       const G = "(document.querySelector('.fkg .fx-focus') || { dataset: {} }).dataset.fxGroup";
@@ -174,7 +174,18 @@ export const FLUXOS_INPUT = [
       if ((await page.evaluate(G)) !== 'game-actions') return `o foco inicial não está nas ações: ${await page.evaluate(G)}`;
       const passos = [['ArrowDown', 'game-panels'], ['ArrowDown', 'game-shortcuts'], ['ArrowUp', 'game-panels'], ['ArrowUp', 'game-actions']];
       for (const [k, g] of passos) { await aperta(page, k, 450); const at = await page.evaluate(G); if (at !== g) return `${k} foi a ${at}, esperado ${g}`; }
-      return null;
+      // ← → percorrem cada fileira na ordem e param na ponta (D7)
+      const ID = "(document.querySelector('.fkg .fx-focus') || { dataset: {} }).dataset.gcard";
+      for (const [desce, sel] of [[1, '.fkg-pns .fkg-pn:not([hidden])'], [2, '.fkg-scs .fkg-sc']]) {
+        const ordem = await page.evaluate(`[...document.querySelectorAll('.fkg ${sel}')].map(b => b.dataset.gcard)`);
+        for (let i = 0; i < desce; i++) await aperta(page, 'ArrowDown', 450);
+        while ((await page.evaluate(ID)) !== ordem[0]) { const antes = await page.evaluate(ID); await aperta(page, 'ArrowLeft', 350); if ((await page.evaluate(ID)) === antes) return `← não chegou ao começo da fileira ${sel}: parou em ${antes}`; }
+        for (const [k, seq] of [['ArrowRight', ordem.slice(1).concat(ordem[ordem.length - 1])], ['ArrowLeft', ordem.slice(0, -1).reverse().concat(ordem[0])]]) {
+          for (const esperado of seq) { await aperta(page, k, 350); const at = await page.evaluate(ID); if (at !== esperado) return `${k} na fileira ${sel} foi a ${at}, esperado ${esperado}`; }
+        }
+        for (let i = 0; i < desce; i++) await aperta(page, 'ArrowUp', 450);
+      }
+      return (await page.evaluate(G)) === 'game-actions' ? null : `depois das fileiras o foco não voltou às ações: ${await page.evaluate(G)}`;
     }
   },
   // ----- isolamento: FORK_MODAL -----

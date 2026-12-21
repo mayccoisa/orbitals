@@ -373,7 +373,8 @@
         },
         {
           "descricao": "estatísticas ficam dentro do perfil",
-          "js": "!!document.querySelector(\".fkg .fkg-stat-cards\")",
+          "js": "!!document.querySelector(\".fkg[data-view=stage] .fkg-rail\") && !!(document.querySelector(\".fkg [data-stage-stats]\") || {}).textContent.trim()",
+          "tentativas": 20,
           "igual": true
         }
       ],
