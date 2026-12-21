@@ -143,7 +143,7 @@
 
             <div style="padding:20px 14px;border-radius:14px;background:rgba(15,23,42,0.9);border:1px solid rgba(45,212,191,0.35);text-align:center">
               <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:#94a3b8;margin-bottom:6px">${t('Código do aparelho')}</div>
-              <div style="font-size:34px;font-weight:800;letter-spacing:0.18em;color:#f8fafc;font-family:monospace">
+              <div style="font-size:34px;font-weight:600;letter-spacing:0.18em;color:#f8fafc;font-family:monospace">
                 ${codeBusy ? '···-···' : (codeData ? esc(fmtCode(codeData.codigo)) : '---')}
               </div>
               ${expText ? `<div style="font-size:12px;color:#64748b;margin-top:6px">${esc(expText)}</div>` : ''}

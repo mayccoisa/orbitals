@@ -42,11 +42,11 @@
 .fkcs-ctl{flex-shrink:0;display:inline-flex;align-items:center;gap:var(--gap);font-size:var(--fs-body)}
 .fkcs-state,.fkcs-picker-hint{font-size:var(--fs-cap);color:var(--txt-muted);white-space:nowrap}
 .fkcs-switch{position:relative;width:max(42px,calc(50 * var(--u)));height:max(22px,calc(26 * var(--u)));border-radius:999px;border:1.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.04);transition:background-color 160ms var(--ease),border-color 160ms var(--ease)}
-.fkcs-switch span{position:absolute;top:50%;left:3px;width:calc(max(22px,calc(26 * var(--u))) - 9px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.56);transform:translateY(-50%);transition:left 160ms var(--ease),background-color 160ms var(--ease)}
+.fkcs-switch span{position:absolute;top:50%;left:3px;width:calc(max(22px,calc(26 * var(--u))) - 9px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.56);transform:translateY(-50%);transition:transform 160ms var(--ease),background-color 160ms var(--ease)}
 .fkcs-switch.is-on{background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.92)}
-.fkcs-switch.is-on span{left:calc(100% - max(22px,calc(26 * var(--u))) + 6px);background:#0b0d12}
+.fkcs-switch.is-on span{transform:translate(calc(max(42px,calc(50 * var(--u))) - max(22px,calc(26 * var(--u))) + 3px),-50%);background:#0b0d12}
 .fkcs-sel-val,.fkcs-link-val{font-size:var(--fs-body);color:var(--txt-2);white-space:nowrap}
-.fkcs-btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--btn-h);padding:0 var(--px);border-radius:999px;background:rgba(255,255,255,.11);color:var(--txt);font-size:var(--fs-label);font-weight:500;transition:background-color 150ms,color 150ms,box-shadow 150ms}
+.fkcs-btn{display:inline-flex;align-items:center;justify-content:center;min-height:var(--btn-h);padding:0 var(--px);border-radius:999px;background:rgba(255,255,255,.11);color:var(--txt);font-size:var(--fs-label);font-weight:500;transition:background-color 150ms,color 150ms}
 .fkcs-row.fk-pad-focus .fkcs-btn{background:#fff;color:#0b0d12;box-shadow:0 0 0 2px #0b0d12,0 0 0 4px rgba(255,255,255,.9)}
 .fkcs-chev{font-size:var(--fs-item);color:var(--txt-muted);line-height:1}
 .fkcs-flag,.fkcs-swatch{display:inline-flex;align-items:center;justify-content:center;width:max(24px,calc(30 * var(--u)));height:max(16px,calc(20 * var(--u)));border-radius:2px;overflow:hidden;border:1px solid rgba(255,255,255,.2);flex-shrink:0}

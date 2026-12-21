@@ -231,7 +231,7 @@
 
   // Leitor: a mesma camada de páginas das capturas. PDF desenhado página a página com o PDF.js do Console.
   async function openReader(h, startPage) {
-    const { st, esc } = h;
+    const { st } = h;
     const src = manualSource(st);
     if (!src || st.ui.opening) return; // um leitor por vez, mesmo com o PDF.js ainda carregando
     st.ui.opening = true;

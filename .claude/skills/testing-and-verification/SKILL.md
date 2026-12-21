@@ -5,6 +5,29 @@ description: Como testar e verificar mudanças no fork do Boxshelf antes de dize
 
 # Testes e verificação
 
+## Desenvolvimento puxado por teste de módulo (16/12/2026)
+
+O dono quer que teste de unidade e automatizado cubra a maior parte, para validação não atrasar o produto. A ordem é:
+
+1. **Lógica num módulo puro antes da tela.** Regra, mesclagem, cálculo, escolha e formatação vão para `main/fork/<x>.js`,
+   `renderer/fork/util/` ou `renderer/fork/**/<x>-rules.js`, sem DOM nem IPC dentro. A tela só junta as peças.
+2. **Teste primeiro.** O caso que prova o pedido (e o bug, quando é correção) entra em `tests/fork/<x>.test.js` e falha
+   antes da mudança. Corrida, dado de outro aparelho, nome repetido e entrada inválida são casos de teste, não de print.
+3. **Roteiro Playwright só para o fluxo:** tecla, foco, camada, navegação entre telas. Não use o roteiro para provar
+   regra que cabe num teste de módulo: ele custa minutos e é instável; o teste de módulo custa milissegundos.
+4. O `checar.mjs` tem a etapa **testes da mudança**: módulo novo sem teste que o cite reprova; módulo alterado sem
+   teste aparece como aviso em toda checagem até ganhar um.
+5. O `checar.mjs` tem a etapa **lint** (ESLint isolado em `scripts/lint`, instalado com `npm ci --prefix scripts/lint`):
+   variável que não existe, chave duplicada, código inalcançável e variável sem uso reprovam em `main/fork`,
+   `renderer/fork` e `tests/fork`. Não desligue regra para passar: corrija. Código guardado de propósito sem uso leva
+   `// eslint-disable-next-line no-unused-vars -- motivo` e vira pergunta ao dono. Na primeira rodada (20/12/2026) o
+   lint achou 7 variáveis indefinidas em produção, entre elas a que deixava o backup automático rodar com jogo aberto.
+6. `catch` em volta de lógica (não de I/O) registra no log com o nome do módulo. `catch {}` mudo só em I/O de melhor
+   esforço, com comentário do porquê.
+
+Origem: na nightling.16 a mesclagem de anotações tinha duas perdas de dado que só a revisão de código achou, e a aba
+Memory Card do Desktop ficou três versões dizendo "não vinculado" por um `shelf` indefinido engolido num `catch`.
+
 ## Checagem rápida: o caminho padrão
 
 Um comando roda tudo que dá para rodar junto e mostra só o nome do que falhou e o tempo de cada etapa. A verificação
@@ -13,7 +36,7 @@ da 1.13 levou quase 1 hora, quase toda em repetir medida com ruído; o dono diss
 
 ```powershell
 $env:ELECTRON_RUN_AS_NODE = '1'; $node = '.\node_modules\electron\dist\electron.exe'
-& $node scripts/checar.mjs            # a cada mudança, ~20 s: sintaxe + testes de unidade + régua estática
+& $node scripts/checar.mjs            # a cada mudança, ~50 s: sintaxe + lint + testes de unidade + régua estática
 & $node scripts/checar.mjs --tela     # fatia que mexe em tela: + roteiro só no(s) tema(s) tocado(s)
 & $node scripts/checar.mjs --versao   # uma vez por versão: CPU parada, régua completa e roteiro nos dois temas
 Remove-Item Env:\ELECTRON_RUN_AS_NODE
@@ -22,6 +45,7 @@ Remove-Item Env:\ELECTRON_RUN_AS_NODE
 - Falha conhecida dos testes e métrica estática que **já reprovava na main** aparecem, mas não reprovam: o script
   mede a main junto e só culpa o que a mudança piorou.
 - Falha nova do roteiro é repetida sozinha uma vez; a que passa ao repetir sai como "instável", não como regressão.
+- **Erro de código no console reprova o caso** (`x is not defined`, `is not a function`, `Cannot read properties of undefined`), mesmo com a tela certa. Caso que espera um erro desses marca `ignorarErroJs: true` com o motivo.
 - `--versao` aborta com a CPU acima de 30% e lista quem está usando. Não meça por cima de recompilação, download ou jogo.
 - Na régua parada, mouse ou teclado mexido durante a medida faz o `medir.mjs` esperar e medir de novo sozinho.
 - **Não repita uma etapa que passou.** Repetir só quando falhou e o motivo foi corrigido.
@@ -90,6 +114,10 @@ pelo CDP e batendo teto de contexto.
   - agente **não dirige o app clique a clique pelo CDP**, a não ser para depurar uma falha que a suíte já apontou.
 - **Mudança de tela ou fluxo nasce com caso**: fluxo novo ganha caso em `fluxos*.mjs` (com `toca`) e linha no
   `COBERTURA.md` na mesma fatia. Defeito que a suíte acha vira caso antes do conserto.
+- **Caso novo se prova reprovando**: estrague de propósito o que ele cobre (desligue o listener, faça a função voltar
+  cedo), rode só ele e confira que reprova; depois desfaça. A função do caso se chama `rodar`: nove casos de
+  `fluxos-tema-raro-perfis.mjs` usavam `run` e passavam sem testar nada até 20/12/2026. O `rodar.mjs` agora recusa
+  caso sem `rodar`, `entrada` ou `espera`.
 - **Falha nova** se depura com `--caso <id> --diag`; teste instável se conserta no teste (estado inicial conhecido,
   espera por condição, nunca sleep fixo), não se repete até passar.
 - O que só dá para provar em aparelho (controle físico, jogo real em tela cheia, Ally, sincronização com conta,

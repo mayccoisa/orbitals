@@ -284,6 +284,11 @@ window.Sound = (() => {
     shelf(o) { if (shelfQuick(o)) return; air({ dur: .24, vol: .3, filter: 'bandpass', freq: 500, sweepTo: 3200, q: .7, verb: .45, soft: true }); hit({ freq: deg(0), dur: .24, vol: .32, at: .02, pan: -.3 }); hit({ freq: deg(4), dur: .34, vol: .3, at: .1, pan: .3 }); },
     open() { hit({ freq: deg(3), dur: .18, vol: .32 }); hit({ freq: deg(7), dur: .3, vol: .3, at: .075, pan: .2 }); },
     back() { hit({ freq: deg(3), dur: .14, vol: .3 }); hit({ freq: deg(0), dur: .26, vol: .28, at: .07, pan: -.2, bright: 3000 }); },
+    // [FORK] Guia por cima do jogo (docs/SONS-GUIA-PRINT-PLAN.md): o Sopro, macio e sem clique, e o espelho dele ao fechar
+    guideOpen() { air({ dur: .22, vol: .16, filter: 'bandpass', freq: 450, sweepTo: 2600, q: .7, verb: .25, attack: .03, soft: true }); hit({ freq: 587.33, dur: .26, vol: .3, at: .05, attack: .008, noise: 0, breath: 0, thump: 1, verb: .22, bright: 3200, partials: [[1, 1, 1], [2, .12, .4]] }); },
+    guideClose() { air({ dur: .2, vol: .14, filter: 'bandpass', freq: 2600, sweepTo: 450, q: .7, verb: .2, attack: .01, soft: true }); hit({ freq: 440, dur: .22, vol: .26, at: .03, attack: .008, noise: 0, breath: 0, thump: 1, verb: .2, bright: 2600, partials: [[1, 1, 1], [2, .12, .4]] }); },
+    // [FORK] print salvo: o Obturador, dois estalos curtos de câmera
+    shot() { air({ dur: .025, vol: .5, filter: 'highpass', freq: 2500, q: .7, verb: 0, attack: .001 }); air({ at: .055, dur: .035, vol: .42, filter: 'bandpass', freq: 1800, q: .8, verb: .04, attack: .001 }); },
     // Play: a rising three-note figure that lands on the octave, with air swelling under it
     go() { [0, 2, 5].forEach((n, i) => hit({ freq: deg(n), dur: .3 + i * .1, vol: .36, at: i * .095, pan: (i - 1) * .25 })); swell({ notes: [0, 2, 5], octave: -1, dur: 1.1, vol: .14, at: .1, attack: .3 }); },
     flip() { air({ dur: .2, vol: .3, filter: 'bandpass', freq: 1200, sweepTo: 350, q: 1, verb: .2 }); hit({ freq: deg(-2), dur: .12, vol: .34, at: .11, noise: .5, thump: 1.2 }); },

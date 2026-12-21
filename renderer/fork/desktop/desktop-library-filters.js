@@ -443,7 +443,7 @@
   }
 
   function gameTileHtml(o) {
-    const { x, showPlatChip, stG, isFav, isNi, isRunning, art, fallback, platChip, a, hoursTxt, gi, gameCfgMap, viewMode, ic } = o;
+    const { x, showPlatChip, isFav, isNi, isRunning, art, fallback, platChip, a, hoursTxt, gi, gameCfgMap, viewMode, ic } = o;
     const g = x.g;
     const giAttr = gi != null ? ` data-gi="${gi}"` : '';
 

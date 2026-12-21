@@ -280,7 +280,6 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Por horas jogadas no ano": "By hours played this year",
   "Explore seu ano": "Explore your year",
   "Linha do tempo": "Timeline",
-  "Grade": "Grid",
   "Nenhuma sessão registrada em {ano}.": "No sessions recorded in {ano}.",
   "1 jogo": "1 game",
   "{n} jogos": "{n} games",

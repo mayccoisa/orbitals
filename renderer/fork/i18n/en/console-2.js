@@ -36,6 +36,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Preparação": "Setup",
   "Preparando o jogo...": "Preparing the game...",
   "Abrindo o emulador...": "Opening the emulator...",
+  "Acionando {nome}...": "Starting {nome}...",
   "Jogo em execução": "Game running",
   "Abrindo aplicativo...": "Opening app...",
   "Abrindo janela": "Opening window",

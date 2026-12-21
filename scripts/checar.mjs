@@ -73,6 +73,19 @@ function sintaxe() {
   return { ok: !erros.length, linha: erros.length ? `${erros.length} arquivo(s) com erro de sintaxe` : `${arquivos.length} arquivos sem erro`, detalhes: erros };
 }
 
+// ---------- lint (variável que não existe, chave duplicada, código morto) ----------
+// O `shelf is not defined` da aba Memory Card passou três versões escondido num catch: nem teste
+// nem roteiro pegaram. Aqui ele reprova antes de abrir o app. Config em scripts/lint.
+async function lint() {
+  const bin = path.join(REPO, 'scripts', 'lint', 'node_modules', 'eslint', 'bin', 'eslint.js');
+  if (!fs.existsSync(bin)) return { ok: false, linha: 'ESLint não instalado: rode npm ci --prefix scripts/lint' };
+  const { out, log } = await rodar('lint', [bin, '-c', path.join('scripts', 'lint', 'eslint.config.mjs'), '-f', 'json', 'main/fork', 'renderer/fork', 'tests/fork']);
+  let res;
+  try { res = JSON.parse(out.slice(out.indexOf('['))); } catch { return { ok: false, linha: `não rodou (log: ${log})` }; }
+  const achados = res.flatMap(f => f.messages.map(m => `${path.relative(REPO, f.filePath)}:${m.line} ${m.ruleId || 'erro'}: ${m.message}`));
+  return { ok: !achados.length, linha: achados.length ? `${achados.length} achado(s) em ${res.filter(f => f.messages.length).length} arquivo(s)` : `${res.length} arquivos sem achado`, detalhes: achados };
+}
+
 // ---------- testes de unidade ----------
 async function testes() {
   const arquivos = fs.readdirSync(path.join(REPO, 'tests', 'fork')).filter(f => f.endsWith('.test.js')).map(f => path.join('tests', 'fork', f));
@@ -153,7 +166,8 @@ async function roteiro(tema) {
   const r1 = await rodar('roteiro', ['scripts/regressao/rodar.mjs', '--tema', tema], { node: true });
   let a = lerRoteiro(r1.out);
   if (!a.fim) return { ok: false, linha: `não terminou (log: ${r1.log})` };
-  if (!a.novas.length) return { ok: true, linha: a.fim.replace(/ · telas em .*/, '') };
+  const instaveisJa = r1.out.split(/\r?\n/).filter(l => /\s{2}instável\s{2}/.test(l)).map(l => 'instável (firmar o caso): ' + l.split(/\s{2,}/)[0].trim());
+  if (!a.novas.length) return { ok: true, linha: a.fim.replace(/ · telas em .*/, ''), detalhes: instaveisJa };
   // falha solta que some ao repetir é instabilidade, não regressão: repete só esses casos, uma vez, sozinho
   console.log(`         ${a.novas.length} falha(s) nova(s): repetindo só esses casos (${a.novas.join(', ')})`);
   const r2 = await rodar('roteiro-repeticao', ['scripts/regressao/rodar.mjs', '--tema', 'todos', '--caso', a.novas.join(',')]);
@@ -163,6 +177,28 @@ async function roteiro(tema) {
     ok: !b.novas.length && !!b.fim,
     linha: `${a.fim.replace(/ · telas em .*/, '')}; depois de repetir: ${b.novas.length} falha(s) nova(s)`,
     detalhes: [...b.linhas.map(l => 'nova: ' + l), ...instaveis.map(id => `instável (passou ao repetir): ${id}`)],
+  };
+}
+
+// ---------- testes da mudança: desenvolvimento puxado por teste de módulo ----------
+// Lógica mora em módulo puro (main/fork/*.js, renderer/fork/**/*-rules.js, renderer/fork/util/) e tem teste em
+// tests/fork que o exercita; a tela só junta as peças. Módulo NOVO sem teste reprova; módulo ALTERADO sem teste
+// nenhum que o cite vira aviso, para a dívida aparecer em toda checagem.
+const MODULO = /^(main\/fork\/[^/]+\.js|main\/fork\/util\/[^/]+\.js|renderer\/fork\/util\/[^/]+\.js|renderer\/fork\/.+-rules\.js)$/;
+async function testesDaMudanca() {
+  const mudou = (await alterados()).filter(f => MODULO.test(f) && fs.existsSync(path.join(REPO, f)));
+  if (!mudou.length) return { ok: true, linha: 'nenhum módulo de lógica mudou' };
+  const base = await mergeBase;
+  const novos = new Set((base ? await git(['diff', '--name-only', '--diff-filter=A', base]) : '').split(/\r?\n/)
+    .concat((await git(['ls-files', '--others', '--exclude-standard'])).split(/\r?\n/)).filter(Boolean));
+  const dir = path.join(REPO, 'tests', 'fork');
+  const testes = fs.readdirSync(dir).filter(f => f.endsWith('.test.js')).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  const semTeste = mudou.filter(f => !testes.includes(path.basename(f, '.js')));
+  const faltaNovo = semTeste.filter(f => novos.has(f)), faltaVelho = semTeste.filter(f => !novos.has(f));
+  return {
+    ok: !faltaNovo.length,
+    linha: !semTeste.length ? `${mudou.length} módulo(s) alterado(s), todos com teste` : [faltaNovo.length && `${faltaNovo.length} módulo(s) novo(s) sem teste`, faltaVelho.length && `${faltaVelho.length} alterado(s) sem teste (aviso)`].filter(Boolean).join('; '),
+    detalhes: [...faltaNovo.map(f => 'novo sem teste: ' + f), ...faltaVelho.map(f => 'aviso, sem teste: ' + f)],
   };
 }
 
@@ -193,7 +229,7 @@ if (modo === 'versao') {
 }
 
 // rápido: as três partes não competem entre si de forma que mude o resultado, então rodam juntas
-await Promise.all([etapa('sintaxe', async () => sintaxe()), etapa('testes de unidade', testes), etapa('régua estática', () => regua('estatico'))]);
+await Promise.all([etapa('sintaxe', async () => sintaxe()), etapa('lint', lint), etapa('testes de unidade', testes), etapa('testes da mudança', testesDaMudanca), etapa('régua estática', () => regua('estatico'))]);
 
 if (modo !== 'rapido') {
   const tema = await temaDoRoteiro();

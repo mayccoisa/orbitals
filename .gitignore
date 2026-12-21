@@ -69,3 +69,6 @@ dev-dispositivos-data/
 dev-console-ajustes-data/
 dev-guia-data/
 dev-jogos-locais-data/
+
+# ferramenta de lint isolada (scripts/lint): só o código, nunca a instalação
+scripts/lint/node_modules/

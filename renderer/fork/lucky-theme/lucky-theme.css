@@ -142,7 +142,7 @@ html[data-lucky-theme] #forkHub.fkc-root .fkg-tab.sel {
 }
 html[data-lucky-theme] #forkHub.fkc-root .fx-focus {
   outline-color: var(--fk-lucky-focus) !important;
-  box-shadow: 0 0 0 2px var(--fk-lucky-focus), 0 0 26px var(--fk-lucky-glow) !important;
+  box-shadow: 0 0 0 2px var(--fk-lucky-focus) !important;
 }
 html[data-lucky-theme] #forkHub.fkc-root .fkc-btn,
 html[data-lucky-theme] #forkHub.fkc-root .fks-row,
@@ -189,7 +189,10 @@ html[data-lucky-theme] .rc-me.active {
 /* =========================================================================
    Banner "VOCÊ DEU SORTE" + Selo discreto "TEMA OCULTO ATIVO"
    ========================================================================= */
+/* aviso não rouba o clique de quem está embaixo (contrato de notificações); só o X recebe ponteiro */
+.fk-lucky-banner .fk-lucky-close { pointer-events: auto; }
 .fk-lucky-banner {
+  pointer-events: none;
   position: fixed;
   top: 22px;
   left: 50%;
@@ -200,7 +203,7 @@ html[data-lucky-theme] .rc-me.active {
   border-radius: 14px;
   background: linear-gradient(180deg, var(--fk-lucky-banner-top) 0%, var(--fk-lucky-banner-bot) 100%);
   border: 1.5px solid var(--fk-lucky-focus);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.62), 0 0 28px var(--fk-lucky-glow);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.62);
   color: var(--fk-lucky-text);
   display: flex;
   align-items: flex-start;
@@ -227,7 +230,7 @@ html[data-lucky-theme] .rc-me.active {
 }
 .fk-lucky-kicker {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--fk-lucky-focus);

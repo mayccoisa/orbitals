@@ -32,7 +32,7 @@
         : 'Xbox';
   }
   function rows(view, ctx) {
-    const { addRow, htmlParts, sys, guideApi, openSubView, leaveSubView, render, showToast } = ctx;
+    const { addRow, htmlParts, sys, guideApi, openSubView, leaveSubView, showToast } = ctx;
     const list = devices(sys.pads);
     if (!view) {
       profiles.forEach((p, index) => {

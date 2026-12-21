@@ -101,8 +101,6 @@
     return t({ one: 'há 1 dia', other: 'há {n} dias' }, { n: d });
   }
   const optionBadgeHtml = (rowId, key, sm) => (PS5() && PS5().badgeHtml ? PS5().badgeHtml(rowId, key, sm) : '');
-  const optionHintText = (rowId, key) => (PS5() && PS5().hintText ? PS5().hintText(rowId, key, t) : '');
-  const catDesc = id => (PS5() && PS5().catDesc ? PS5().catDesc(id, t) : '');
   let openPanel = null;
   function open(opts = {}) {
     if (!window.FORK_MODAL || !window.FORK_MODAL.open) {

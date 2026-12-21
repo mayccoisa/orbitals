@@ -189,7 +189,7 @@
               </div>
               <div style="font-size:12.5px;color:#94a3b8;line-height:1.5">
                 ${t('Último espelho:')} <b style="color:#e2e8f0">${esc(fmtDt(h.lastSavesAt))}</b><br>
-                ${t('Acervo local pronto: <b>{n}</b> jogos · <b>{f}</b> arquivos (<b>{mb} MB</b>)', { n: prev.games || 0, f: prev.files || 0, mb: prev.totalMb || 0 })}
+                ${prev.calculando && !prev.files ? t('Contando o acervo local...') : t('Acervo local pronto: <b>{n}</b> jogos · <b>{f}</b> arquivos (<b>{mb} MB</b>)', { n: prev.games || 0, f: prev.files || 0, mb: prev.totalMb || 0 })}
                 ${ss ? `<br>${t('Última rodada: <b>{n}</b> enviados ({mb} MB), <b>{sem}</b> sem mudança', { n: ss.sent || 0, mb: ss.mb || 0, sem: ss.unchanged || 0 })}` : ''}
               </div>
               ${h.lastSavesError ? `<div style="font-size:12px;color:#fca5a5;background:rgba(127,29,29,0.28);padding:8px 10px;border-radius:8px">${t('Último aviso: {erro}', { erro: esc(h.lastSavesError) })}</div>` : ''}
