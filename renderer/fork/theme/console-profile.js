@@ -499,7 +499,7 @@
     if (!st || !st.host) return;
     st.lastData = data || {};
     const { ctx, shell, idx } = st;
-    const { summary, rich, achSum, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vaultCount, curYear, topStats, recentSessions, heroBg, rank, displayName, avatarSrc, profileStyle, favPlat, favPlatName, favPlatLogo, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame } = profileModel(data, ctx, idx);
+    const { summary, rich, achSum, platCount, goldCount, silverCount, bronzeCount, curYear, topStats, recentSessions, heroBg, rank, displayName, avatarSrc, profileStyle, favPlat, favPlatName, favPlatLogo } = profileModel(data, ctx, idx);
 
     const topGamesHtml = topStats.length
       ? topStats.slice(0, 5).map((entry, i) => {
