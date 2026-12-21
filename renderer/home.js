@@ -12,6 +12,8 @@
     : `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
 
   const ICON = {
+    // [FORK] (ALLY-MODO-CONTROLE fatia 3) portátil visto de frente: tela no meio, direcional e botões nas laterais
+    handheld: P('M2.5 9a3 3 0 0 1 3-3h13a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3zM8 8.5h8v7H8zM4.8 12h1.4M5.5 11.3v1.4M18 11.2v.1M18.8 12.6v.1'),
     tabHome: P('M4 10.8 12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.3h-4.6v5.3H5.5A1.5 1.5 0 0 1 4 19z'),
     tabSettings: P('M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM19.4 13.5l1.6 1.2-1.8 3.1-1.9-.6a7.4 7.4 0 0 1-1.6.9L15.3 20h-3.6l-.4-1.9a7.4 7.4 0 0 1-1.6-.9l-1.9.6-1.8-3.1 1.6-1.2a7 7 0 0 1 0-1.9L6 10.4l1.8-3.1 1.9.6c.5-.4 1-.7 1.6-.9L11.7 5h3.6l.4 1.9c.6.2 1.1.5 1.6.9l1.9-.6 1.8 3.1-1.6 1.2a7 7 0 0 1 0 1.9z'),
     tabPads: P('M6.5 8h11a4.5 4.5 0 0 1 4.3 5.8l-.9 3a2.6 2.6 0 0 1-4.3 1.1l-1.8-1.9H9.2l-1.8 1.9a2.6 2.6 0 0 1-4.3-1.1l-.9-3A4.5 4.5 0 0 1 6.5 8zM8 11v3M6.5 12.5h3M15.5 11.8h.01M17.5 13.2h.01'),
@@ -296,6 +298,7 @@
         if (data.activeLayout) sys.activeLayout = data.activeLayout;
         if (data.activeTheme) sys.activeTheme = data.activeTheme; // [FORK] sem isto o atalho do tema sempre dizia "Atual: Padrão"
         if (typeof data.isFullscreen === 'boolean') sys.isFullscreen = data.isFullscreen;
+        if ('ally' in data) sys.ally = data.ally; // [FORK] (ALLY-MODO-CONTROLE fatia 3)
         if (data.updateInfo) sys.updateInfo = data.updateInfo;
       }
       updateClockAndStatus();
@@ -384,6 +387,31 @@
     }
     render();
     cue('open');
+  }
+
+  // [FORK] (ALLY-MODO-CONTROLE fatia 3) os três modos; a troca leva ~2 s no chip
+  const ALLY_MODES = [
+    { id: 'controle', icon: 'tabPads', label: 'Controle', sub: 'Analógicos e botões funcionam como gamepad' },
+    { id: 'desktop', icon: 'cursor', label: 'Desktop', sub: 'Analógico move o mouse. No Orbitals, LB, RB e o Guia param' },
+    { id: 'auto', icon: 'sync', label: 'Automático', sub: 'Controle no Console e nos jogos; desktop fora deles' }
+  ];
+  const allyHwLabel = hw => (hw === 'desktop' ? 'desktop' : hw === 'controle' ? 'controle' : '—');
+  let allyBusy = false;
+  async function chooseAllyMode(mode) {
+    if (!guideApi || !guideApi.allySetMode || allyBusy) return;
+    if (sys.ally && sys.ally.mode === mode) return;
+    allyBusy = true;
+    showToast('Trocando o modo dos analógicos…');
+    try {
+      const r = await guideApi.allySetMode(mode);
+      if (r && r.state) sys.ally = r.state;
+      if (!r || !r.ok) showToast(r && r.reason === 'no-device' ? 'Controle do Ally não encontrado' : 'Não foi possível trocar o modo');
+    } catch {
+      showToast('Não foi possível trocar o modo');
+    } finally {
+      allyBusy = false;
+      if (open && subView !== 'ach') render();
+    }
   }
 
   function leaveSubView() {
@@ -682,6 +710,40 @@
 
     const addSep = () => htmlParts.push('<div class="g-sep"></div>');
     const addLabel = txt => htmlParts.push(`<div class="g-sec-label">${esc(txt)}</div>`);
+    // [FORK] (ALLY-MODO-CONTROLE fatia 3) bloco "Modo de controle" no estilo do Centro de comando do Ally:
+    // ícone do portátil, o modo em cima e o nome embaixo; A alterna Controle → Desktop → Automático.
+    // Fica aceso (is-on) quando o analógico está no modo desktop, o estado que pede atenção.
+    const allyTile = id => {
+      const a = sys.ally;
+      if (!a || !a.available) return null;
+      const m = ALLY_MODES.find(x => x.id === a.mode) || ALLY_MODES[0];
+      return {
+        id,
+        icon: 'handheld',
+        label: 'Modo de controle',
+        stateText: m.id === 'auto' ? `Auto · ${allyHwLabel(a.applied)}` : m.label,
+        active: a.applied === 'desktop',
+        title: 'Alternar entre Controle, Desktop e Automático',
+        onChoose: () => chooseAllyMode(ALLY_MODES[(ALLY_MODES.indexOf(m) + 1) % ALLY_MODES.length].id)
+      };
+    };
+    const withAlly = (tiles, id) => { const t = allyTile(id); return t ? [...tiles, t] : tiles; };
+    // linha com os três modos, para a aba Controles
+    const addAllyShortcut = id => {
+      const a = sys.ally;
+      if (!a || !a.available) return;
+      const m = ALLY_MODES.find(x => x.id === a.mode) || ALLY_MODES[0];
+      addRow({
+        id,
+        icon: a.applied === 'desktop' ? 'cursor' : 'tabPads',
+        label: 'Analógicos',
+        sub: m.id === 'auto' ? `Automático · agora: ${allyHwLabel(a.applied)}` : m.label,
+        badge: a.tested === false ? 'Em teste' : '',
+        chevron: true,
+        style: 'boxed',
+        onChoose: () => openSubView('ally')
+      });
+    };
 
     let gridSeq = 0;
     const addTileGrid = (tiles, cols = 3) => {
@@ -966,6 +1028,30 @@
         sub: 'Para pareamentos com código PIN especial',
         onChoose: () => { if (guideApi) guideApi.openWindowsSettings('bluetooth'); close('resume'); }
       });
+
+    } else if (subView === 'ally') {
+      // [FORK] (ALLY-MODO-CONTROLE fatia 3) modo dos analógicos do ROG Ally, trocado direto no chip
+      const a = sys.ally || {};
+      $('bladeTitle').textContent = 'Analógicos';
+      $('bladeSub').textContent = a.model || 'ROG Ally';
+      addRow({ id: 'ally-back', icon: 'back', label: 'Voltar', style: 'boxed', onChoose: () => leaveSubView() });
+      addLabel('Como os analógicos e botões funcionam');
+      for (const m of ALLY_MODES) {
+        const on = a.mode === m.id;
+        addRow({
+          id: 'ally:' + m.id,
+          icon: on ? 'check' : m.icon,
+          label: m.label,
+          sub: m.id === 'auto' && on ? `${m.sub} · agora: ${allyHwLabel(a.applied)}` : m.sub,
+          badge: on ? 'Ativo' : '',
+          badgeConn: on,
+          style: 'boxed',
+          onChoose: () => chooseAllyMode(m.id)
+        });
+      }
+      // (21/12) no Desktop o chip manda LB como Tab e RB/R3 como clique, e M1 nada: fora do Guia não há como reabri-lo pelo controle
+      if (a.applied === 'desktop') htmlParts.push('<div class="empty-hint" id="allyDesktopHint">Modo Desktop ativo: LB vira Tab, RB vira clique e o Guia não abre pelo controle. Para voltar, escolha Controle ou Automático agora, antes de fechar o Guia.</div>');
+      if (a.tested === false) htmlParts.push('<div class="empty-hint">Em teste neste modelo: se algo não responder, volte para Controle.</div>');
 
     } else if (subView === 'audioOut') {
       $('bladeTitle').textContent = 'Saída de Áudio';
@@ -1338,7 +1424,7 @@
         addRow({ id: 'notes', icon: 'note', label: 'Anotações', badge: notesList().length ? String(notesList().length) : '', chevron: true, onChoose: () => openSubView('notes') });
         addSharedTopControls('vol-home', true);
 
-        addTileGrid([
+        const gameTiles = withAlly([
           {
             id: 'fps-home',
             icon: 'fps',
@@ -1379,7 +1465,8 @@
               }
             }
           }
-        ], 3);
+        ], 'ally-tile');
+        addTileGrid(gameTiles, gameTiles.length);
 
         const acts = info.actions || [];
         const isEmu = !!(info.emuKind && info.emuKind !== 'other');
@@ -1444,7 +1531,7 @@
         // On Orbitals Game (any of the 3 layouts)
         addSharedTopControls('vol-home-shelf', true);
 
-        addTileGrid([
+        const shelfTiles = withAlly([
           {
             id: 'fps-shelf',
             icon: 'fps',
@@ -1477,7 +1564,8 @@
             stateText: 'Minimizar',
             onChoose: () => close('desktop')
           }
-        ], 3);
+        ], 'ally-tile-shelf');
+        addTileGrid(shelfTiles, shelfTiles.length);
 
         addMiniGrid([
           // [FORK] Modo Desktop: Console (tela cheia) <-> Desktop (janela, barra do Windows); nunca com jogo aberto
@@ -1939,6 +2027,7 @@
       $('bladeTitle').textContent = 'Controles';
       $('bladeSub').textContent = '4 posições';
 
+      addAllyShortcut('ally-pads');
       pads?.rows(null, { addRow, htmlParts, sys, openSubView });
       addRow({
         id: 'cursor-pads',

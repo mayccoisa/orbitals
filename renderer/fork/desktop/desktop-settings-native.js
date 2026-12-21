@@ -18,6 +18,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', 'PlayStation (✕ ○ □ △)'], ['nintendo', 'Nintendo Switch (B A Y X)']];
   const PAD_CONFIRM = [['auto', t('Do meu controle')], ['a', t('Botão de baixo')], ['b', t('Botão da direita')]];
   const PAD_SCROLL = [['relaxed', t('Tranquila')], ['normal', t('Normal')], ['fast', t('Rápida')]];
+  const ALLY_MODES = [['controle', t('Controle (gamepad)')], ['desktop', t('Desktop (mouse)')], ['auto', t('Automático')]]; // [FORK] ALLY-MODO-CONTROLE fatia 3
   const TOAST_STYLE = [['card', t('Cartão')], ['xbox', 'Xbox'], ['glass', t('Vidro')], ['compact', t('Compacto')]];
   const TOAST_POS = [['bottom-right', t('Inferior direita')], ['bottom-center', t('Inferior central')], ['bottom-left', t('Inferior esquerda')], ['top-left', t('Superior esquerda')], ['top-center', t('Superior central')], ['top-right', t('Superior direita')]];
   const PC_STORES = [['epic', 'Epic Games'], ['gog', 'GOG Galaxy'], ['xbox', 'Xbox (Microsoft Store)'], ['ubisoft', 'Ubisoft Connect'], ['ea', 'EA app']];
@@ -32,7 +33,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const f = api();
     const safe = p => Promise.resolve(p).catch(() => null);
     if (!f) { snap = { loaded: true }; return; }
-    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal] = await Promise.all([
+    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal, ally] = await Promise.all([
       f.achievementsList ? safe(f.achievementsList({ page: 0 })) : null,
       f.guideGetConfig ? safe(f.guideGetConfig()) : null,
       f.profilesList ? safe(f.profilesList()) : null,
@@ -40,10 +41,11 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       f.capturesGetConfig ? safe(f.capturesGetConfig()) : null,
       bs() && bs().raEmulators ? safe(bs().raEmulators()) : null,
       bs() && bs().getConfig ? safe(bs().getConfig()) : null,
-      f.emuValidate ? safe(f.emuValidate()) : null
+      f.emuValidate ? safe(f.emuValidate()) : null,
+      f.allyGetState ? safe(f.allyGetState()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
-    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {} };
+    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally };
   }
 
   function saveCfg() {
@@ -243,7 +245,10 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const ui = getCfg().ui || {};
     const g = snap.guide || {};
     const cb = (env.consoleBoot && env.consoleBoot.config) || {};
-    return sec(t('Botões'), t('Vale para o Modo Console e para os atalhos do controle no Desktop.'), card(
+    const ally = snap.ally && snap.ally.available ? snap.ally : null;
+    const allySec = ally ? sec(esc(ally.model || 'ROG Ally'), ally.tested === false ? t('Em teste neste modelo') : '', card(
+      row(t('Modo dos analógicos'), t('Controle: gamepad; Desktop: mouse e teclado; Automático: troca sozinho'), sel('ally.mode', ALLY_MODES, ally.mode || 'controle', t('Modo dos analógicos'))))) : '';
+    return allySec + sec(t('Botões'), t('Vale para o Modo Console e para os atalhos do controle no Desktop.'), card(
       row(t('Desenho dos botões'), t('Os botões que aparecem nas dicas da tela.'), sel('ui.buttons', PAD_BUTTONS, ui.buttons || 'auto', t('Desenho dos botões')))
       + row(t('Botão de confirmar'), t('Qual botão seleciona.'), sel('ui.confirmButton', PAD_CONFIRM, ui.confirmButton || 'auto', t('Botão de confirmar')))
       + row(t('Velocidade de rolagem'), t('Ao segurar o analógico ou o direcional.'), sel('ui.scrollSpeed', PAD_SCROLL, ui.scrollSpeed || 'normal', t('Velocidade de rolagem')))
@@ -321,6 +326,11 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       if (res) snap.profiles = res;
       const picked = res && Array.isArray(res.accounts) && res.accounts.find(a => a.id === v);
       return picked ? t('Entrar direto salvo: {nome}.', { nome: picked.name }) : t('O Orbitals vai perguntar qual perfil usar ao iniciar.');
+    }
+    if (id === 'ally.mode' && api() && api().allySetMode) {
+      const r = await api().allySetMode(v);
+      if (r && r.state) snap.ally = r.state;
+      return r && r.ok ? t('Analógicos: {modo}.', { modo: (ALLY_MODES.find(o => o[0] === v) || ['', v])[1] }) : t('Não foi possível trocar o modo dos analógicos.');
     }
     if (id === 'lucky.session') {
       const lt = window.FORK_LUCKY_THEME || (window.FORK_HUB && window.FORK_HUB.ensureLuckyTheme ? await window.FORK_HUB.ensureLuckyTheme() : null);

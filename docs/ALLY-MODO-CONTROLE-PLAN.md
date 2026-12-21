@@ -114,4 +114,23 @@ ligar) em 2428 ms" e o dono confirmou que o analógico navegou no Orbitals.
 
 ## Próximo passo
 
-Dono testar a fatia 2 no Ally, depois fatia 3 (botão no Guia, Configurações e aviso D6). Commit só com aval do dono.
+Fatia 3 testada no Ally em 21/12/2026 e commitada:
+- Guia (`renderer/home.js`): atalho "Analógicos" na aba Início (fora e dentro do jogo) e na aba Controles; sub-tela
+  `ally` com Controle, Desktop e Automático (selo "Ativo"; no Automático, "agora: controle/desktop"). Ponte em
+  `preload-home.js` (`allyGetState`, `allySetMode`); o estado vem junto no `guide:state` (`ally`).
+- Configurações → Controle: Console (`console-settings.js`, linha `allyMode` tipo select) e Desktop
+  (`desktop-settings-native.js`, `ally.mode`). Só aparecem com Ally detectado.
+- D6: `onModeChanged` no controlador; `index.js` manda aviso pela central (`notifications.push`, categoria system,
+  já lido, dedupe 3 s), menos no controle do boot. Escolha do usuário fura o "Não perturbe" (`forceToast`).
+- Testes: 21 em `tests/fork/ally-controller.test.js`; caso Playwright `scripts/regressao/guia-ally.cjs` (com prints).
+
+- Atalho do Guia como bloco na fileira de blocos do Início (estilo Command Center do Ally), fora e dentro do jogo.
+- Modo Desktop (decisão do dono, 21/12): só avisar. No Desktop o chip manda LB como Tab, RB e R3 como clique, A/B
+  como Enter/Esc, direcional como setas e M1/M2 nada (medido no Ally X); o Guia não abre pelo controle. A linha do
+  Desktop e uma dica no Guia dizem isso e mandam voltar antes de fechar o Guia; o toast da escolha manual também.
+  Remapear o chip no Desktop ficou de fora (protocolo não público).
+
+Testado no Ally X: troca Controle/Desktop/Automático pelo Guia (~2 s), aviso na central, LB/RB lidos certos no
+Controle (gravação pelo CDP), boot em Controle. Falta: revisores do fork e tabela da `orcamento-performance`.
+Fora desta iniciativa: o boot de console sem Explorer não roda o Armoury Crate, então M1/M2 não abrem o Guia (PR #19
+trata o Armoury Crate; ler os botões direto do chip é ideia não testada).

@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('home', {
   guide: {
     getState: opts => invoke('guide:state', opts || {}),
     getPerf: () => invoke('guide:perf'),
+    // [FORK] (ALLY-MODO-CONTROLE fatia 3) modo dos analógicos do ROG Ally
+    allyGetState: () => invoke('fork:ally:getState'),
+    allySetMode: mode => invoke('fork:ally:setMode', { mode: String(mode || '') }),
     setVolume: volume => invoke('guide:setVolume', { volume }),
     setMute: (muted, isMic) => invoke('guide:setMute', { muted: !!muted, isMic: !!isMic }),
     setAudioOutput: deviceId => invoke('guide:setAudioOutput', { deviceId }),
