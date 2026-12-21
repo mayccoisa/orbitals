@@ -150,7 +150,7 @@ async function fetchWishlistIds(steamId) {
     .filter(it => it.appid > 0);
 }
 
-async function hydrateSteamApps(entries) {
+async function hydrateSteamApps(entries, log) {
   const out = [];
   const chunkSize = 80;
   const metaMap = new Map(entries.map(e => [e.appid, e]));
@@ -369,7 +369,7 @@ function createStoreManager({ dataDir, log, getSteamPath }) {
     if (c.steamId) {
       try {
         const ids = await fetchWishlistIds(c.steamId);
-        wishlist = await hydrateSteamApps(ids.slice(0, 240));
+        wishlist = await hydrateSteamApps(ids.slice(0, 240), log);
       } catch (err) {
         wishlistError = err.message || String(err);
         log && log('[fork:store] wishlist fetch failed:', wishlistError);

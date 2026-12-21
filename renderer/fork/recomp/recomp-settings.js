@@ -18,7 +18,7 @@
 
   const row = (key, title, text, extra = '') => `<button type="button" class="cb-row" data-fkey="${esc(key)}"${extra}><div class="cb-row-txt"><b>${esc(title)}</b><span>${esc(text)}</span></div></button>`;
   const info = (title, text) => `<div class="cb-row rc-info"><div class="cb-row-txt"><b>${esc(title)}</b><span>${esc(text)}</span></div></div>`;
-  const when = ms => { try { return new Date(ms).toLocaleString(window.FORK_I18N && FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+  const when = ms => { try { return new Date(ms).toLocaleString(window.FORK_I18N && window.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 
   function paint() {
     if (!host) return;

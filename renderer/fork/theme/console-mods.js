@@ -19,7 +19,7 @@
   }
 
   function renderTab(owner, helpers) {
-    const { esc, ico, empty, setPanel, isCurrent } = helpers;
+    const { esc, empty, setPanel, isCurrent } = helpers;
     const g = owner.game;
     const api = forkApi();
     if (!api || !api.modsState) {

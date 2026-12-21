@@ -160,6 +160,25 @@ test('escolher arquivo do PC continua funcionando (ação secundária da modal)'
   assert.ok(read('renderer/fork/desktop/desktop-game-tabs.js').includes('menu.openCoverSearch(h)'), 'o botão de capa da aba Manual abre a mesma busca');
 });
 
+test('escolher fundo do computador usa fork.chooseLocalArt e atualiza a ficha', async () => {
+  let called = null;
+  globalThis.boxshelf = {
+    fork: {
+      chooseLocalArt: async (id, kind) => { called = [id, kind]; return { ok: true, kind }; }
+    }
+  };
+  globalThis.BS_FORK_BRIDGE = {
+    rescanLibrary: async () => {},
+    getShelves: () => [{ games: [{ id: 'steam-10', art: { hero: 'bsfile://fork-game-art/hero/steam-10.png?v=1' } }] }]
+  };
+  const h = { st: { seq: 1, game: { id: 'steam-10', kind: 'steam', art: {} }, ui: {} }, live: () => true, scheduleDraw: () => {}, drawPanel: () => {} };
+  const ok = await S.chooseFile(h, 'hero');
+  assert.equal(ok, true);
+  assert.deepEqual(called, ['steam-10', 'hero']);
+  assert.equal(h.st.game.art.hero, 'bsfile://fork-game-art/hero/steam-10.png?v=1');
+  delete globalThis.boxshelf; delete globalThis.BS_FORK_BRIDGE;
+});
+
 test('padrão visual do Desktop: sem glifo de controle em botão, sem travessão, peso até 600, texto pelo t()', () => {
   const src = read('renderer/fork/desktop/desktop-cover-search.js');
   assert.doesNotMatch(src, /glyph\(|fkc-g|FORK_CONSOLE\.glyph/, 'glifo A, X, Y só no rodapé do Console');

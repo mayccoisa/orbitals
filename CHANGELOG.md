@@ -2,6 +2,24 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.18] - 2026-12-20
+
+### Melhorias e Correções
+- **Som novo ao abrir o Guia:** o Guia por cima do jogo abre com um sopro macio no lugar dos dois cliques secos, e fecha com o mesmo sopro descendo.
+- **Som de confirmação do print:** todo print salvo (pelo atalho, pelo Guia, ao desbloquear conquista ou no intervalo automático) toca um obturador curto de câmera, para você saber na hora que deu certo. A notificação continua igual.
+
+## [1.38.0-nightling.17] - 2026-12-20
+
+### Novidades
+- **ROG Ally direto no chip (PR 18):** o controle do Ally troca entre Controle, Desktop e Automático direto no hardware, sem depender do Armoury Crate nem do Explorer.
+- **Fundos na ficha do jogo (modo Desktop):** agora dá para escolher uma imagem do computador para o fundo ou ícone do jogo, e a busca automática pelo SteamGridDB entra como alternativa quando a Steam não tem fundo (sem nunca substituir uma imagem escolhida manualmente).
+- **Histórico de sessões em coluna:** na ficha do jogo (modo Desktop), as sessões recentes agora ficam uma embaixo da outra mostrando duração, conquistas desbloqueadas e prints tirados na sessão.
+
+### Melhorias e Correções
+- **Ficha do jogo (modo Desktop):** ações alinhadas ao lado da capa em qualquer largura, tamanho real de jogos locais no disco e dias sem atividade com altura zero no gráfico.
+- **Abertura mais leve e navegação mais rápida:** Loja, Capturas, Jogos Locais e Atividade carregam sob demanda ao abrir pela primeira vez; removidas animações de `box-shadow`, `width` e `left` que forçavam pintura a cada quadro e cerca de 600 linhas de CSS sem uso.
+- **Padrão visual e traduções:** pesos de fonte ajustados para 400, 500 e 600 e chaves de idioma em inglês atualizadas.
+
 ## [1.38.0-nightling.16] - 2026-12-16
 
 ### Novidades

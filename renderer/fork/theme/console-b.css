@@ -287,7 +287,7 @@ body.perf-low .fkg-bg { filter: none; opacity: .18; }
 }
 .fka-sync-txt { font-size: var(--fkc-caption); font-weight: 500; color: var(--fkc-ink); font-variant-numeric: tabular-nums; }
 .fka-sync-bar { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-.fka-sync-bar > span { display: block; height: 100%; border-radius: 999px; background: #7dd3fc; transition: width 0.2s; }
+.fka-sync-bar > span { display: block; height: 100%; border-radius: 999px; background: #7dd3fc; }
 
 .fka-filters { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--fkc-u)); flex-wrap: wrap; }
 .fka-scopes { display: flex; align-items: center; gap: calc(8 * var(--fkc-u)); flex: none; }

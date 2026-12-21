@@ -76,7 +76,6 @@ body:has(.fkf-layer, .fk-modal-backdrop) .fk-bg-pill:not(.is-docked) {
   width: 0%;
   border-radius: 999px;
   background: var(--fk-bg-accent, #4dd8b8);
-  transition: width 220ms ease;
 }
 .fk-bg-spin {
   width: 12px;
@@ -97,7 +96,7 @@ body:has(.fkf-layer, .fk-modal-backdrop) .fk-bg-pill:not(.is-docked) {
   padding: 1px 6px;
   border-radius: 999px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   background: rgba(77, 216, 184, 0.18);
   color: var(--fk-bg-accent, #4dd8b8);
 }
@@ -299,7 +298,6 @@ body:has(.fkf-layer, .fk-modal-backdrop) .fk-bg-pill:not(.is-docked) {
   height: 100%;
   border-radius: 999px;
   background: #4dd8b8;
-  transition: width 320ms ease;
 }
 .fk-upd-stage-note {
   margin: 0;

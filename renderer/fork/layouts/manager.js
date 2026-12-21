@@ -2122,7 +2122,7 @@ window.FORK_HUB = (() => {
   }
 
   // [FORK] Onboarding: carrega só se houver o que mostrar; true = tomou a tela
-  let onbLoad = null, chkLoad = null, tipLoad = null;
+  let onbLoad = null;
   function loadScriptOnce(src, ref) {
     if (ref.p) return ref.p;
     ref.p = new Promise((ok, no) => {

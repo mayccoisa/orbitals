@@ -204,15 +204,15 @@ window.FORK_STORE = (() => {
       return `
         <div class="fk-card" style="display:flex;align-items:center;gap:14px;padding:10px 14px;border-left:3px solid ${accent}">
           <div style="width:54px;height:72px;border-radius:8px;overflow:hidden;background:#0f172a;flex-shrink:0;display:flex;align-items:center;justify-content:center">
-            ${it.cover ? `<img src="${esc(it.cover)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-size:11px;color:#64748b;font-weight:700">${badgeLabel}</span>`}
+            ${it.cover ? `<img src="${esc(it.cover)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : `<span style="font-size:11px;color:#64748b;font-weight:600">${badgeLabel}</span>`}
           </div>
           <div style="flex:1;min-width:0">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <span style="font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:${accent}22;color:${accent};border:1px solid ${accent}55">${badgeLabel}</span>
-              ${it.repackSize ? `<span style="font-size:11.5px;color:#38bdf8;font-weight:700">${esc(it.repackSize)}</span>` : ''}
+              <span style="font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:${accent}22;color:${accent};border:1px solid ${accent}55">${badgeLabel}</span>
+              ${it.repackSize ? `<span style="font-size:11.5px;color:#38bdf8;font-weight:600">${esc(it.repackSize)}</span>` : ''}
               ${dt ? `<span style="font-size:11.5px;color:#94a3b8">${esc(dt)}</span>` : ''}
             </div>
-            <div style="font-size:14.5px;font-weight:700;color:#f1f5f9;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(it.title)}">${esc(it.title)}</div>
+            <div style="font-size:14.5px;font-weight:600;color:#f1f5f9;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(it.title)}">${esc(it.title)}</div>
             ${it.genres || it.summary ? `<div style="font-size:12px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.genres || it.summary)}</div>` : ''}
           </div>
           <div style="display:flex;gap:8px;flex-shrink:0">
@@ -228,9 +228,9 @@ window.FORK_STORE = (() => {
         <div class="fk-store-thumb" style="aspect-ratio:3/4;background:#0b1220">
           ${it.cover
             ? `<img src="${esc(it.cover)}" alt="" loading="lazy" decoding="async" style="object-fit:cover;width:100%;height:100%">`
-            : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:${accent};font-weight:800;font-size:15px">${badgeLabel}</div>`
+            : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:${accent};font-weight:600;font-size:15px">${badgeLabel}</div>`
           }
-          <span class="fk-wl-badge" style="background:${accent};color:#081018;font-weight:800">${badgeLabel}</span>
+          <span class="fk-wl-badge" style="background:${accent};color:#081018;font-weight:600">${badgeLabel}</span>
           ${it.magnet ? `<span class="fk-deal-badge" style="background:rgba(14,165,233,0.92);color:#fff">Magnet</span>` : ''}
         </div>
         <div class="fk-store-body">
@@ -282,13 +282,13 @@ window.FORK_STORE = (() => {
           <div style="border-radius:14px;overflow:hidden;border:1px solid rgba(148,163,184,0.2);background:#0b1220">
             ${current.cover
               ? `<img src="${esc(current.cover)}" alt="" style="width:100%;display:block;object-fit:cover">`
-              : `<div style="height:280px;display:flex;align-items:center;justify-content:center;color:${accent};font-weight:800">${isFg ? 'FitGirl' : 'SkidRow'}</div>`
+              : `<div style="height:280px;display:flex;align-items:center;justify-content:center;color:${accent};font-weight:600">${isFg ? 'FitGirl' : 'SkidRow'}</div>`
             }
           </div>
 
           <div style="display:flex;flex-direction:column;gap:12px">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <span style="font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:${accent}22;color:${accent};border:1px solid ${accent}55">
+              <span style="font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:${accent}22;color:${accent};border:1px solid ${accent}55">
                 ${isFg ? 'FitGirl Repacks' : 'SkidRow Reloaded'}
               </span>
               ${current.date ? `<span style="font-size:12.5px;color:#94a3b8">${esc(fmtDateShort(current.date))}</span>` : ''}
@@ -325,7 +325,7 @@ window.FORK_STORE = (() => {
 
             ${Array.isArray(current.screenshots) && current.screenshots.length ? `
               <div style="margin-top:6px">
-                <div style="font-size:12.5px;font-weight:700;color:#94a3b8;margin-bottom:8px">${t('Capturas do Jogo')}</div>
+                <div style="font-size:12.5px;font-weight:600;color:#94a3b8;margin-bottom:8px">${t('Capturas do Jogo')}</div>
                 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
                   ${current.screenshots.slice(0, 6).map(u => `
                     <button type="button" class="fk-btn" style="padding:0;overflow:hidden;border-radius:8px;height:90px" data-rpshot="${esc(u)}">
@@ -432,7 +432,7 @@ window.FORK_STORE = (() => {
             </div>
             <div class="fk-field">
               <label>${t('Senha')}</label>
-              <input id="fkQbtPass" type="password" value="" placeholder="${cfg.hasQbtPassword ? t('Salva — digite para alterar') : t('Senha do Web UI')}">
+              <input id="fkQbtPass" type="password" value="" placeholder="${cfg.hasQbtPassword ? t('Salva, digite para alterar') : t('Senha do Web UI')}">
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">

@@ -47,6 +47,8 @@ const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) 
 const diag = args.includes('--diag');
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
 const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES])];
+// Caso sem passo nenhum passaria sem testar nada (os casos de Tema Raro e Perfil ficaram assim com `run` no lugar de `rodar` até 20/12/2026).
+for (const c of todosCasos) if (!(c.rodar || (c.entrada && c.entrada.length) || (c.espera && c.espera.length))) throw new Error(`caso ${c.id} não tem rodar, entrada nem espera: não testaria nada`);
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)));
 if (!casos.length) { console.error('Nenhum caso para esse filtro.'); process.exit(2); }
 fs.mkdirSync(telas, { recursive: true });
@@ -150,6 +152,8 @@ async function conferir(s, espera) {
 function zerar(tema) {
   return `(async () => {
     if (window.FORK_MODAL) FORK_MODAL.closeAll();
+    // página do jogo do Console não é camada modal: caso que a deixa aberta cobria a tela do próximo (20/12/2026)
+    if (window.FORK_CONSOLE_GAME && FORK_CONSOLE_GAME.isOpen()) FORK_CONSOLE_GAME.close();
     // 1.15 (Modo Desktop D1): o app sempre abre no Console; o tema da rodada vai também para a config em memória,
     // senão quem relê ui.forkTheme no meio de um caso volta para o Console
     const cfgMem = window.BS_FORK_BRIDGE && BS_FORK_BRIDGE.getConfig && BS_FORK_BRIDGE.getConfig();
@@ -216,15 +220,23 @@ async function fechar() {
 }
 
 // ---------- rodada ----------
-const linhas = [];
+// Erro de código no renderer (variável indefinida, chamada de não-função) reprova o caso mesmo quando a tela parece
+// certa: o shelf indefinido da página do jogo (16/12/2026) era engolido por um catch e a aba só dizia "não vinculado".
+const ERRO_DE_CODIGO = /\b(\w+ is not defined|is not a function|Cannot read properties of (undefined|null)|is not iterable)\b/;
+const ignorarErro = t => /net::ERR_|Failed to load resource|favicon/.test(t);
+async function rodada(lista, linhas) {
 const temas = temaArg === 'todos' ? ['padrao', 'console'] : [temaArg];
 for (const tema of temas) {
-  const meus = casos.filter(c => c.tema === tema);
+  const meus = lista.filter(c => c.tema === tema);
   if (!meus.length) continue;
   let s;
   try { s = await subir(tema); }
   catch (e) { for (const c of meus) linhas.push({ id: c.id, res: 'falha nova', motivo: 'boot: ' + e.message }); await fechar(); continue; }
+  let errosJs = [];
+  s.on('pageerror', e => errosJs.push(String(e && e.message || e)));
+  s.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && ERRO_DE_CODIGO.test(m.text()) && !ignorarErro(m.text())) errosJs.push(m.text()); });
   for (const c of meus) {
+    errosJs = [];
     let motivo = null;
     try {
       const z = await avaliar(s, zerar(tema));
@@ -237,6 +249,8 @@ for (const tema of temas) {
       if (!motivo && c.rodar) motivo = await c.rodar(s, { avaliar, sleep, tecla, dados, app });
       if (!motivo) motivo = await conferir(s, c.espera || []);
     } catch (e) { motivo = 'roteiro: ' + e.message; }
+    const codigo = errosJs.filter(t => ERRO_DE_CODIGO.test(t));
+    if (!motivo && codigo.length && !c.ignorarErroJs) motivo = 'erro de código no console: ' + codigo[0].slice(0, 160);
     try {
       await s.screenshot({ path: path.join(telas, `${c.id}.png`) });
     } catch {}
@@ -247,12 +261,28 @@ for (const tema of temas) {
   }
   await fechar();
 }
+}
+
+const linhas = [];
+await rodada(casos, linhas);
+// Falha nova que passa numa segunda rodada, com app novo, é instabilidade do roteiro, não regressão: sai como "instável"
+// (aparece no resumo para ser firmada) e não custa uma validação manual. --sem-repetir desliga.
+const novas = linhas.filter(l => l.res === 'falha nova' && !l.motivo.startsWith('boot:') && !l.motivo.startsWith('erro de código'));
+if (novas.length && !process.argv.includes('--sem-repetir')) {
+  console.log(`\n[regressao] repetindo ${novas.length} falha(s) nova(s) com o app novo para separar instabilidade...`);
+  const segunda = [];
+  await rodada(casos.filter(c => novas.some(l => l.id === c.id)), segunda);
+  for (const l of novas) {
+    const r = segunda.find(x => x.id === l.id);
+    if (r && r.res === 'passou') { l.res = 'instável'; l.motivo = 'passou na repetição; na 1ª: ' + l.motivo; }
+  }
+}
 
 const w = Math.max(4, ...linhas.map(l => l.id.length));
 console.log(`\n${'caso'.padEnd(w)}  ${'resultado'.padEnd(18)}  motivo`);
 for (const l of linhas) console.log(`${l.id.padEnd(w)}  ${l.res.padEnd(18)}  ${l.motivo}`);
 const cont = k => linhas.filter(l => l.res === k).length;
-console.log(`\n${linhas.length} casos · passou ${cont('passou')} · falha conhecida ${cont('falha conhecida')} · falha nova ${cont('falha nova')} · telas em ${telas}`);
+console.log(`\n${linhas.length} casos · passou ${cont('passou')} · falha conhecida ${cont('falha conhecida')} · falha nova ${cont('falha nova')} · instável ${cont('instável')} · telas em ${telas}`);
 limparCompilado();
 for (const p of pastas) { try { fs.rmSync(p, { recursive: true, force: true }); } catch (e) { console.warn('[regressao] não apagou', p, e.message); } }
 if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md desatualizado (rode node scripts/regressao/gerar-doc.mjs).');

@@ -93,7 +93,6 @@
 
   let m = null; // { el, h, opener, view }
 
-  const btn = (attrs, label, hints, cls) => `<button type="button" class="fkc-btn fkgm-row${cls ? ' ' + cls : ''}" ${attrs} data-fx data-fx-group="game-menu" data-fx-hints="${esc(hints)}">${label}</button>`;
   // linha do painel: ícone, título, linha de apoio e, quando houver, o valor à direita
   const row = (act, ico, title, sub, end, extra) => `<button type="button" class="fkgm-oi" data-gm-act="${act}" data-fx data-fx-group="game-menu" data-fx-id="gm-${act}"${extra || ''} data-fx-hints="ok:${t('Abrir')};back:${t('Fechar')}"><span class="fkgm-ib">${icon(ico)}</span><span class="fkgm-tx"><span class="fkgm-t">${esc(title)}</span><span class="fkgm-s">${esc(sub)}</span></span>${end || ''}</button>`;
   const foot = pairs => `<footer class="fkgm-foot" aria-hidden="true">${pairs.map(([b, lb]) => `<span class="fkgm-h">${glyph(b)}${esc(lb)}</span>`).join('')}</footer>`;

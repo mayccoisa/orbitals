@@ -1047,10 +1047,6 @@ test('Settings (Start / B / Esc) & Layout Persistence: opening and closing Setti
   sandbox.FORK_MODAL.guardHandoffs(sandbox.BS_FORK_BRIDGE, ['openSettings']);
   vm.runInNewContext(mgrSrc, sandbox);
 
-  const mkPad = pressedIndices => {
-    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: pressedIndices.includes(i), value: pressedIndices.includes(i) ? 1 : 0 }));
-    return { buttons, axes: [0, 0, 0, 0] };
-  };
 
   // Start on shelf3d originally, then user switches to platform-hub to test it
   sandbox.FORK_HUB.init('shelf3d');

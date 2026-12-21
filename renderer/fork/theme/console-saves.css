@@ -421,8 +421,8 @@
   color: var(--fkc-ink);
 }
 .fkmc-write-bar { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.fkmc-write-bar > span { display: block; height: 100%; width: 65%; background: var(--fkc-sel-bg); border-radius: 999px; animation: fkmcPulseBar 1.2s ease-in-out infinite; }
-@keyframes fkmcPulseBar { 0%, 100% { width: 28%; } 50% { width: 88%; } }
+.fkmc-write-bar > span { display: block; height: 100%; width: 100%; background: var(--fkc-sel-bg); border-radius: 999px; transform-origin: left; animation: fkmcPulseBar 1.2s ease-in-out infinite; }
+@keyframes fkmcPulseBar { 0%, 100% { transform: scaleX(0.28); } 50% { transform: scaleX(0.88); } }
 
 .fkmc-slots-head {
   display: flex;

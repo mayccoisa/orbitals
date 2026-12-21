@@ -1,0 +1,9 @@
+{
+  "name": "orbitals-lint",
+  "private": true,
+  "description": "Análise estática do código do fork (rodada pelo scripts/checar.mjs). Fica isolada para não mexer na instalação do app.",
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
+  }
+}

@@ -59,9 +59,10 @@ window.FORK_MODAL = (() => {
   }
 
   // modal novo: devolve o backdrop; html confiável (FORK_ESC)
-  function open({ html, className = '', ariaLabel = '', onAction = null, onClose = null }) {
+  function open({ id = '', html, className = '', ariaLabel = '', onAction = null, onClose = null }) {
     const back = document.createElement('div');
     back.className = ('fk-modal-backdrop ' + className).trim();
+    if (id) back.id = id; // quem chama acha a própria camada pelo id (ex.: #fkLocalLibModal)
     back.setAttribute('role', 'dialog');
     back.setAttribute('aria-modal', 'true');
     if (ariaLabel) back.setAttribute('aria-label', ariaLabel);
