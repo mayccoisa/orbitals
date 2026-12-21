@@ -193,6 +193,8 @@ function createPsHelper({ dataDir, log }) {
 function createAllyController(opts = {}) {
   const dataDir = opts.dataDir;
   const log = typeof opts.log === 'function' ? opts.log : () => {};
+  // (fatia 3, D6) chamado quando o chip aceita um modo diferente do anterior: { hw, source: 'user'|'auto'|'boot', why }
+  const onModeChanged = typeof opts.onModeChanged === 'function' ? opts.onModeChanged : () => {};
   const platform = opts.platform || process.platform;
   const setTimer = opts.setTimer || ((fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; });
   const configFile = path.join(dataDir, 'ally-config.json');
@@ -318,8 +320,13 @@ function createAllyController(opts = {}) {
       detected = true;
       lastFailAt = 0;
       if (!r.found) return { ok: false, reason: 'no-device' };
+      const prev = applied;
       applied = hw;
       log('[fork:ally] modo', hw, `aplicado (${w}) em ${Date.now() - t0} ms`);
+      if (prev !== hw) {
+        const source = /^Automático/.test(w) ? 'auto' : (/^ao ligar/.test(w) ? 'boot' : 'user');
+        try { onModeChanged({ hw, source, why: w }); } catch (e) { log('[fork:ally] aviso de troca falhou:', e.message); }
+      }
       return { ok: true };
     });
     return pendingApply;

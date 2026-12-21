@@ -1002,6 +1002,7 @@ async function guideHubContext() {
     activeLayout: (cfg && cfg.ui && cfg.ui.layoutMode) || 'shelf3d',
     activeTheme: (cfg && cfg.ui && cfg.ui.forkTheme) || 'padrao',
     isFullscreen: !!(w && w.isFullScreen()),
+    ally: ally ? ally.getState() : null, // (ALLY-MODO-CONTROLE fatia 3) modo dos analógicos no Guia
     updateInfo: updSt ? {
       currentVersion: updSt.currentVersion,
       latestVersion: updSt.latestVersion,
@@ -2712,7 +2713,27 @@ function init(d) {
   }));
   store = sobDemanda('store', () => require('./store').createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } }));
   guide = createSystemGuideManager({ dataDir, log: d.log });
-  ally = createAllyController({ dataDir, log: d.log });
+  ally = createAllyController({
+    dataDir,
+    log: d.log,
+    // (fatia 3, D6) aviso discreto a cada troca; o modo controle de todo boot não avisa (não é troca que a pessoa fez)
+    onModeChanged: ({ hw, source, why }) => {
+      if (source === 'boot' || !notifications) return;
+      notifications.push({
+        category: 'system',
+        icon: 'pads',
+        title: hw === 'desktop' ? t('Analógico: modo desktop') : t('Analógico: modo controle'),
+        // (21/12) escolhido à mão, o Desktop avisa o que para de funcionar no Orbitals (o chip manda LB como Tab, RB como clique)
+        body: source === 'auto' ? t('Automático · {motivo}', { motivo: String(why || '').replace(/^Automático: /, '') })
+          : (hw === 'desktop' ? t('LB, RB e o Guia não funcionam no Orbitals neste modo') : t('Escolhido por você')),
+        read: true, // (não acumula selo de não lidas a cada jogo aberto)
+        dedupeKey: 'ally:mode:' + hw,
+        dedupeWindowMs: 3000,
+        showToast: true,
+        forceToast: source === 'user'
+      });
+    }
+  });
   perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, diagnostics, log: d.log });
   try {
     const savedPos = guide.getConfig().fpsOverlayPosition;

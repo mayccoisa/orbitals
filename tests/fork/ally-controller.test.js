@@ -290,3 +290,26 @@ test('Automático: voltar ao modo de antes enquanto uma troca roda não é perdi
   assert.deepStrictEqual(calls, [1, 3, 1]);
   assert.strictEqual(ally.getState().applied, 'controle');
 });
+
+// (fatia 3, D6) aviso a cada troca: só quando o chip aceita um modo diferente, com a origem certa
+test('aviso de troca: boot, escolha e Automático chegam com a origem; modo igual não avisa', async () => {
+  const dir = tmpDir();
+  const chip = fakeChip();
+  const seen = [];
+  const ally = make(dir, chip, { onModeChanged: e => seen.push(`${e.source}:${e.hw}`) });
+  await ally.startup();
+  await ally.setMode('controle'); // já está em controle: nada novo
+  await ally.setMode('desktop');
+  await ally.setMode('auto'); // Console, sem jogo → controle
+  await ally.setContext({ onDesktop: true }, 'área de trabalho');
+  assert.deepStrictEqual(seen, ['boot:controle', 'user:desktop', 'user:controle', 'auto:desktop']);
+});
+
+test('aviso de troca que lança erro não derruba a troca', async () => {
+  const chip = fakeChip();
+  const ally = make(tmpDir(), chip, { onModeChanged: () => { throw new Error('tela fechada'); } });
+  await ally.startup();
+  const r = await ally.setMode('desktop');
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(ally.getState().applied, 'desktop');
+});
