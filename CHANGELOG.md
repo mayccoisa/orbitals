@@ -2,6 +2,18 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.19] - 2026-12-21
+
+### Novidades
+- **Perfil do jogo no modo Console, novo:** título, números e botões ficam no alto da tela, e o trailer toca sem som numa janela ao lado. O botão Trailer abre em tela cheia com som. Embaixo, painéis de Conquistas (com a última desbloqueada), Atividade (a semana dia a dia) e Capturas aparecem só quando o jogo tem dado, e atalhos levam a Saves, Mods, Sobre o jogo e Manual.
+- **Sobre o jogo vira seção própria:** a ficha do jogo, Atualizar da recompilação, Esconder e a nota da loja ficam juntos ali.
+- **Perfil do usuário no modo Console, novo:** vitrine com o avatar, o nível e os botões no topo, e as sessões em uma coluna só.
+- **Modo dos analógicos do ROG Ally no Guia e nas Configurações:** escolha Controle, Desktop ou Automático pelo Guia ou pelas Configurações, nos dois modos. No Automático, ele fica em modo controle no Console e dentro dos jogos, e em modo desktop no Desktop do Orbitals e na área de trabalho, com um aviso discreto a cada troca.
+
+### Melhorias e Correções
+- **Armoury Crate continua aberto:** o boot no modo Console não encerra mais o Armoury Crate, então os botões M1 e M2 do ROG Ally voltam a funcionar, e o M1 pode abrir o Guia.
+- **Direcional do Console mais certeiro:** apertar para baixo leva ao item logo abaixo mesmo quando ele é largo, sem pular para um botão pequeno mais longe.
+
 ## [1.38.0-nightling.18] - 2026-12-20
 
 ### Melhorias e Correções
