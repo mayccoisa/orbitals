@@ -501,15 +501,8 @@
     const { ctx, shell, idx } = st;
     const { summary, rich, cfg, favCount, ach, achSum, achTiers, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vault, vaultCount, vaultSnaps, curYear, findEntry, yearTopRaw, topStats, recentSessions, leadGame, heroBg, rank, displayName, avatarSrc, profileStyle, favPlat, favPlatShelf, favPlatName, favPlatLogo, favGameRaw, favGameRef, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame } = profileModel(data, ctx, idx);
 
-    const barsHtml = timeline.length
-      ? `<div class="fkp-bars" aria-hidden="true">${timeline.slice(-7).map(b => {
-          const pct = Math.max(8, Math.round(((b.totalSec || 0) / maxBucket) * 100));
-          return `<span class="fkp-bar-col"><span class="fkp-bar-fill" style="height:${pct}%"></span></span>`;
-        }).join('')}</div>`
-      : '';
-
     const topGamesHtml = topStats.length
-      ? topStats.map((entry, i) => {
+      ? topStats.slice(0, 5).map((entry, i) => {
           const g = entry.game;
           const cov = coverOf(g);
           const logo = platLogoOf(entry.shelf, g);
@@ -517,7 +510,7 @@
           const when = fmtWhen(entry.stat && entry.stat.lastMs);
           return `<button type="button" class="fkl-tile" data-pgi="${i}" data-fx data-fx-group="content" data-fx-id="p-top-${esc(g.id)}"
             data-fx-hints="ok:${t('Abrir jogo')};back:${t('Barra')}">
-            <span class="fkl-cover">${root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
+            <span class="fkl-cover"><span class="fkp-rank-badge${i === 0 ? ' top1' : ''}">#${i + 1}</span>${root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
             <span class="fkl-name">${esc(g.title)}</span>
             <span class="fkl-hours">${ico('clock')}${esc(hrs)}</span>
             <span class="fkp-last-when">${ico('calendar')}${esc(when)}</span>
@@ -536,12 +529,15 @@
           const cn = root.FORK_NOTIFICATIONS;
           const cm = cn && cn.shortSessionMetaTag ? cn.shortSessionMetaTag(s) : { isShortLocal: false, syncTag: (s.origin === 'cloud' || s.syncedAt) ? ' · Sincronizada' : '' };
           const platLabel = (sh && (sh.name || sh.title)) || String(s.systemId || '').toUpperCase();
+          const syncLabel = cm.syncTag ? cm.syncTag.replace(/^\s*·\s*/, '') : '';
+          const metaTail = [s.deviceName, syncLabel].filter(Boolean).join(' · ');
           const rowBtn = `<button type="button" class="fkp-sess-row" data-psess="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-${i}" data-fx-hints="ok:${t('Ver resumo da sessão')};back:${t('Barra')}">
             <span class="fkp-sess-thumb">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkp-sess-ico">${ico('game')}</span>`}</span>
             <span class="fkp-sess-info">
               <span class="fkp-sess-title">${esc(g ? g.title : s.title)}</span>
-              <span class="fkp-sess-meta">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="${esc(platLabel)}" title="${esc(platLabel)}">` : esc(platLabel)}${stamp ? ` · ${esc(stamp)}` : ''}${s.deviceName ? ` · ${esc(s.deviceName)}` : ''}${esc(cm.syncTag)}</span>
+              <span class="fkp-sess-meta">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="${esc(platLabel)}" title="${esc(platLabel)}">` : `<span>${esc(platLabel)}</span>`}${metaTail ? `<span>· ${esc(metaTail)}</span>` : ''}</span>
             </span>
+            <span class="fkp-sess-when">${esc(stamp)}</span>
             <span class="fkp-sess-dur">${ico('clock')}<span>${esc(fmtDuration(s.durationSec || 0))}</span></span>
           </button>`;
           return cn && cn.wrapShortSessionRow ? cn.wrapShortSessionRow(rowBtn, i, cm.isShortLocal) : rowBtn;
@@ -569,80 +565,65 @@
     st.host.innerHTML = `<div class="fkp" data-profile-style="${esc(profileStyle)}">
       <section class="fkp-hero"${heroBg ? ` style="--fkp-hero-img:${esc(cssUrl(heroBg))}"` : ''}>
         <div class="fkp-hero-bg" aria-hidden="true"></div>
-        <div class="fkp-identity">
-          <div class="fkp-avatar-ring" aria-hidden="true">
-            ${avatarSrc ? `<img src="${esc(avatarSrc)}" alt="" onerror="this.remove()">` : `<span class="fkp-avatar-ico">${ico('user')}</span>`}
-          </div>
-          <div class="fkp-id-copy">
-            <div class="fkp-badges">
-              <span class="fkp-badge fkp-badge-lvl">${esc(t('Nível {n} · {titulo}', { n: rank.level, titulo: rank.title }))}</span>
-              ${summary.streakDays > 0 ? `<span class="fkp-badge">${ico('calendar')}${esc(t({ one: '{n} dia seguido', other: '{n} dias seguidos' }, { n: summary.streakDays }))}</span>` : ''}
+        <div class="fkp-hero-top">
+          <div class="fkp-identity">
+            <div class="fkp-avatar-ring" aria-hidden="true">
+              ${avatarSrc ? `<img src="${esc(avatarSrc)}" alt="" onerror="this.remove()">` : `<span class="fkp-avatar-ico">${ico('user')}</span>`}
             </div>
-            <div class="fkp-name-wrap">
+            <div class="fkp-id-copy">
+              <div class="fkp-badges">
+                <span class="fkp-badge fkp-badge-lvl">${esc(t('Nível {n} · {titulo}', { n: rank.level, titulo: rank.title }))}</span>
+                ${summary.streakDays > 0 ? `<span class="fkp-badge">${ico('calendar')}${esc(t({ one: '{n} dia seguido', other: '{n} dias seguidos' }, { n: summary.streakDays }))}</span>` : ''}
+              </div>
               <h1 class="fkp-name">${esc(displayName)}</h1>
-              <button type="button" class="fkp-edit-name-btn" data-p-edit-profile data-fx data-fx-group="content" data-fx-id="p-edit-profile" data-fx-hints="ok:${t('Editar perfil nas Configurações')};back:${t('Barra')}" aria-label="${esc(t('Editar perfil'))}">${esc(t('Editar perfil'))}</button>
-              <button type="button" class="fkp-edit-name-btn fkp-style-btn" data-p-style data-fx data-fx-group="content" data-fx-id="p-style" data-fx-hints="ok:${t('Alternar modelo de perfil')};back:${t('Barra')}" aria-label="${esc(t('Modelo de perfil: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}">${esc(t('Modelo: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}</button>
             </div>
-            <p class="fkp-sub">${ra && ra.points ? `${esc(t('{n} pts no RetroAchievements', { n: Number(ra.points).toLocaleString(LC()) }))} · ` : ''}${ico('game')}${idx.totalGames.toLocaleString(LC())} · ${ico('spines')}${esc(t({ one: '{n} plataforma', other: '{n} plataformas' }, { n: idx.totalPlatforms }))}</p>
+          </div>
+          <div class="fkp-hero-actions">
+            <button type="button" class="fkp-edit-name-btn primary" data-p-edit-profile data-fx data-fx-group="content" data-fx-id="p-edit-profile" data-fx-hints="ok:${t('Editar perfil nas Configurações')};back:${t('Barra')}" aria-label="${esc(t('Editar perfil'))}">${esc(t('Editar perfil'))}</button>
+            <button type="button" class="fkp-edit-name-btn fkp-style-btn" data-p-style data-fx data-fx-group="content" data-fx-id="p-style" data-fx-hints="ok:${t('Alternar modelo de perfil')};back:${t('Barra')}" aria-label="${esc(t('Modelo de perfil: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}">${esc(t('Modelo: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}</button>
           </div>
         </div>
         ${collectorRibbon}
-        <div class="fkp-kpis">
-          <div class="fkp-kpi">
-            <span class="fkp-kpi-head">${ico('clock')}<span>${esc(t('Tempo jogado'))}</span></span>
-            <span class="fkp-kpi-val">${esc(fmtDuration(summary.totalSec || 0))}</span>
-            <span class="fkp-kpi-sub">${summary.last30Sec ? esc(t('{tempo} nos últimos 30 dias', { tempo: fmtDuration(summary.last30Sec) })) : esc(t('Histórico acumulado'))}</span>
-          </div>
-          <div class="fkp-kpi">
-            <span class="fkp-kpi-head">${ico('calendar')}<span>${esc(t('Sessões'))}</span></span>
-            <span class="fkp-kpi-val">${Number(summary.totalSessions || 0).toLocaleString(LC())}</span>
-            <span class="fkp-kpi-sub">${esc(t({ one: '{n} dia ativo', other: '{n} dias ativos' }, { n: Number(summary.activeDays || 0) }))}</span>
-          </div>
-          <div class="fkp-kpi">
-            <span class="fkp-kpi-head">${ico('spines')}<span>${esc(t('Plataforma favorita'))}</span></span>
-            <span class="fkp-kpi-val fkp-kpi-text">${favPlatLogo ? `<img class="fkc-plat-inline" src="${esc(favPlatLogo)}" alt="${esc(favPlatName)}" title="${esc(favPlatName)}">` : `<span>${esc(favPlatName)}</span>`}</span>
-            <span class="fkp-kpi-sub">${favPlat ? esc(fmtDuration(favPlat.totalSec || 0)) : esc(t('Baseado em horas jogadas'))}</span>
-          </div>
-          <div class="fkp-kpi">
-            <span class="fkp-kpi-head">${ico('star')}<span>${esc(t('Jogo favorito'))}</span></span>
-            <span class="fkp-kpi-val fkp-kpi-text"><span>${esc(favGameName)}</span></span>
-            <span class="fkp-kpi-sub">${favGameHours ? esc(favGameHours) : esc(t('Baseado em horas jogadas'))}</span>
+        <div class="fkp-hero-foot">
+          <div class="fkp-kpis">
+            <div class="fkp-kpi">
+              <span class="fkp-kpi-head">${ico('clock')}<span>${esc(t('Tempo jogado'))}</span></span>
+              <span class="fkp-kpi-val">${esc(fmtDuration(summary.totalSec || 0))}</span>
+              <span class="fkp-kpi-sub">${summary.last30Sec ? esc(t('{tempo} nos últimos 30 dias', { tempo: fmtDuration(summary.last30Sec) })) : esc(t('Histórico acumulado'))}</span>
+            </div>
+            <div class="fkp-kpi">
+              <span class="fkp-kpi-head">${ico('calendar')}<span>${esc(t('Sessões'))}</span></span>
+              <span class="fkp-kpi-val">${Number(summary.totalSessions || 0).toLocaleString(LC())}</span>
+              <span class="fkp-kpi-sub">${esc(t({ one: '{n} dia ativo', other: '{n} dias ativos' }, { n: Number(summary.activeDays || 0) }))}</span>
+            </div>
+            <div class="fkp-kpi">
+              <span class="fkp-kpi-head">${ico('spines')}<span>${esc(t('Plataforma favorita'))}</span></span>
+              <span class="fkp-kpi-val fkp-kpi-text">${favPlatLogo ? `<img class="fkc-plat-inline" src="${esc(favPlatLogo)}" alt="${esc(favPlatName)}" title="${esc(favPlatName)}">` : `<span>${esc(favPlatName)}</span>`}</span>
+              <span class="fkp-kpi-sub">${favPlat ? esc(fmtDuration(favPlat.totalSec || 0)) : esc(t('Baseado em horas jogadas'))}</span>
+            </div>
+            <div class="fkp-kpi">
+              <span class="fkp-kpi-head">${ico('game')}<span>${esc(t('Coleção'))}</span></span>
+              <span class="fkp-kpi-val">${esc(t({ one: '{n} jogo', other: '{n} jogos' }, { n: idx.totalGames }))}</span>
+              <span class="fkp-kpi-sub">${esc(t({ one: 'em {n} plataforma', other: 'em {n} plataformas' }, { n: idx.totalPlatforms }))}</span>
+            </div>
           </div>
         </div>
       </section>
 
       <section class="fkp-sec">
-        <div class="fkp-cards">
-          <button type="button" class="fkp-card" data-ptab="achievements" data-fx data-fx-group="content" data-fx-id="p-card-ach" data-fx-default data-fx-hints="ok:${t('Abrir Conquistas')};back:${t('Barra')}">
-            <span class="fkp-card-top">${ico('trophy')}<span>${esc(t('Conquistas'))}</span><span class="fkp-card-total">${achSum.earned.toLocaleString(LC())}</span></span>
-            <span class="fkp-trophy-row" aria-label="${esc(t('Troféus por raridade'))}">
-              <span class="fkp-tier-pill fkp-tier-platinum" title="${esc(t('Platina'))}">${tierTrophy('platinum')}<span>${platCount.toLocaleString(LC())}</span></span>
-              <span class="fkp-tier-pill fkp-tier-gold" title="${esc(t('Ouro'))}">${tierTrophy('gold')}<span>${goldCount.toLocaleString(LC())}</span></span>
-              <span class="fkp-tier-pill fkp-tier-silver" title="${esc(t('Prata'))}">${tierTrophy('silver')}<span>${silverCount.toLocaleString(LC())}</span></span>
-              <span class="fkp-tier-pill fkp-tier-bronze" title="${esc(t('Bronze'))}">${tierTrophy('bronze')}<span>${bronzeCount.toLocaleString(LC())}</span></span>
-            </span>
-            <span class="fkp-card-foot">${recentAchGame ? esc(t('Recente: {jogo}', { jogo: recentAchGame.title })) : esc(t('Ver catálogo completo'))}</span>
-          </button>
-
-          <button type="button" class="fkp-card" data-ptab="captures" data-fx data-fx-group="content" data-fx-id="p-card-cap" data-fx-hints="ok:${t('Abrir Capturas')};back:${t('Barra')}">
-            <span class="fkp-card-top">${ico('camera')}<span>${esc(t('Capturas'))}</span></span>
-            <span class="fkp-card-main">${Number(caps.totalFiltered || (caps.items && caps.items.length) || 0).toLocaleString(LC())} ${esc(caps.totalFiltered === 1 ? t('registro') : t('registros'))}</span>
-            ${recentCap && (recentCap.thumbUrl || recentCap.url) ? `<span class="fkp-cap-preview"><img src="${esc(recentCap.thumbUrl || recentCap.url)}" alt="" loading="lazy"></span>` : ''}
-            <span class="fkp-card-foot">${recentCap && recentCap.gameTitle ? esc(recentCap.gameTitle) : esc(t('Galeria organizada por jogo'))}</span>
-          </button>
-
-          <button type="button" class="fkp-card" data-ptab="activity" data-fx data-fx-group="content" data-fx-id="p-card-act" data-fx-hints="ok:${t('Abrir Atividade')};back:${t('Barra')}">
-            <span class="fkp-card-top">${ico('activity')}<span>${esc(t('Últimos 7 dias'))}</span></span>
-            <span class="fkp-card-main">${esc(fmtDuration(weekTotal || summary.last7Sec || 0))}</span>
-            ${barsHtml}
-            <span class="fkp-card-foot">${esc(t('Gráficos por dia, jogo e plataforma'))}</span>
-          </button>
-
-          <button type="button" class="fkp-card" data-ptab="saves" data-fx data-fx-group="content" data-fx-id="p-card-save" data-fx-hints="ok:${t('Abrir Cofre de saves')};back:${t('Barra')}">
-            <span class="fkp-card-top">${ico('save')}<span>${esc(t('Cofre de saves'))}</span></span>
-            <span class="fkp-card-main">${esc(t({ one: '{n} jogo protegido', other: '{n} jogos protegidos' }, { n: vaultCount }))}</span>
-          </button>
-        </div>
+        <button type="button" class="fkp-ach-showcase" data-ptab="achievements" data-fx data-fx-group="content" data-fx-id="p-card-ach" data-fx-default data-fx-hints="ok:${t('Abrir Conquistas')};back:${t('Barra')}">
+          <span class="fkp-ach-lead">
+            <span class="fkp-ach-kicker">${ico('trophy')}<span>${esc(t('Conquistas'))}</span></span>
+            <strong class="fkp-ach-big">${achSum.earned.toLocaleString(LC())}</strong>
+            <span class="fkp-ach-hint">${esc(t('Troféus desbloqueados · Ver todos'))}</span>
+          </span>
+          <span class="fkp-trophy-row" aria-label="${esc(t('Troféus por raridade'))}">
+            <span class="fkp-tier-pill fkp-tier-platinum" title="${esc(t('Platina'))}">${tierTrophy('platinum')}<span class="fkp-tier-copy"><b>${platCount.toLocaleString(LC())}</b><small>${esc(t('Platina'))}</small></span></span>
+            <span class="fkp-tier-pill fkp-tier-gold" title="${esc(t('Ouro'))}">${tierTrophy('gold')}<span class="fkp-tier-copy"><b>${goldCount.toLocaleString(LC())}</b><small>${esc(t('Ouro'))}</small></span></span>
+            <span class="fkp-tier-pill fkp-tier-silver" title="${esc(t('Prata'))}">${tierTrophy('silver')}<span class="fkp-tier-copy"><b>${silverCount.toLocaleString(LC())}</b><small>${esc(t('Prata'))}</small></span></span>
+            <span class="fkp-tier-pill fkp-tier-bronze" title="${esc(t('Bronze'))}">${tierTrophy('bronze')}<span class="fkp-tier-copy"><b>${bronzeCount.toLocaleString(LC())}</b><small>${esc(t('Bronze'))}</small></span></span>
+          </span>
+        </button>
       </section>
 
       <section class="fkp-sec">
