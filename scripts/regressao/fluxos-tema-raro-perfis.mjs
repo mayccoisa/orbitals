@@ -85,7 +85,7 @@ export const FLUXOS_POLIMENTO = [
       } catch {
         return 'Não consegui abrir um jogo com Aureum Rift ativo';
       }
-      if (!(await ate(page, `!!document.querySelector('.fkg .fkg-tab[data-gtab]')`, 5000))) {
+      if (!(await ate(page, `!!document.querySelector('.fkg [data-gcard]')`, 5000))) {
         return 'Página do jogo não abriu com Aureum Rift ativo';
       }
       await page.keyboard.press('Escape');

@@ -1,7 +1,9 @@
 'use strict';
 // [FORK] Tema Console (fatia 4): perfil do jogo (D10, D11). Tela por cima, numa camada do motor de
-// foco. Jogar existe só aqui. Abas Visão geral, Conquistas, Capturas e Saves trocadas por LB/RB;
-// B fecha e devolve o foco a quem abriu. A casca (console.js) troca ctx.openDetails por open().
+// foco. Jogar existe só aqui. Desde o Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md) a página abre no topo com a
+// arte, as ações e o trilho No jogo; cada cartão abre a sua seção, LB e RB pulam de cartão (no Palco) ou de
+// seção (na seção, P3); B na seção volta ao cartão, B no Palco fecha e devolve o foco a quem abriu.
+// A casca (console.js) troca ctx.openDetails por open().
 (function (root) {
   const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
   const LOC = () => (root.FORK_I18N && root.FORK_I18N.current() === 'en') ? 'en-US' : 'pt-BR';
@@ -12,6 +14,7 @@
     { id: 'captures', label: t('Capturas'), icon: 'camera' },
     { id: 'saves', label: t('Saves'), icon: 'save' },
     { id: 'mods', label: t('Mods'), icon: 'mods' },
+    { id: 'about', label: t('Sobre o jogo'), icon: 'overview' },
     { id: 'manual', label: t('Manual'), icon: 'manual' }
   ];
   const ico = name => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[name]) || '';
@@ -100,6 +103,26 @@
     });
   }
 
+  // Cartão Atividade do Palco (D5): tempo jogado por dia nos 7 dias que terminam na última sessão, normalizado pelo
+  // maior dia. Uma barra por sessão saía toda igual quando as sessões tinham a mesma duração (a semente grava assim).
+  function buildDayChart(sessions, days = 7, endMs) {
+    const dayOf = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    const sum = new Map();
+    let last = 0;
+    (Array.isArray(sessions) ? sessions : []).forEach(x => {
+      if (!x || !(Number(x.durationSec) > 0)) return;
+      const k = dayOf(Number(x.startedAt || x.endedAt) || 0);
+      sum.set(k, (sum.get(k) || 0) + Number(x.durationSec));
+      last = Math.max(last, k);
+    });
+    if (!sum.size) return [];
+    if (endMs) last = dayOf(endMs);
+    const out = [];
+    for (let i = days - 1; i >= 0; i--) { const d = new Date(last); d.setDate(d.getDate() - i); out.push([sum.get(d.getTime()) || 0, d.getTime()]); }
+    const max = Math.max(...out.map(x => x[0]));
+    return out.map(([sec, day]) => ({ sec, day, pct: sec ? Math.max(8, Math.round(sec / max * 100)) : 4 }));
+  }
+
   function buildSessionChart(recentSessions, limit) {
     const maxItems = Math.max(1, Number(limit) || 14);
     const valid = (Array.isArray(recentSessions) ? recentSessions : [])
@@ -125,6 +148,8 @@
   // [FORK] Lojas (tela 5 do rascunho orbitals-lojas): jogo da conta ainda não instalado não tem Saves nem Mods
   const isNi = g => !!(g && g.installed === false);
   const tabsOf = g => (isNi(g) ? TABS.filter(t => t.id !== 'saves' && t.id !== 'mods') : TABS);
+  // Cartões do trilho No jogo e seções da página (D5, P1): tudo menos o Palco ('overview')
+  const sectionsOf = g => tabsOf(g).filter(x => x.id !== 'overview');
   // A ação principal instala pela loja (ctx.installGame) e não lança; devolve o que a loja devolveu
   const installAction = (ctx, g) => (ctx && ctx.installGame ? ctx.installGame(g) : false);
   const ICO_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg>';
@@ -262,18 +287,20 @@
     return !!(game && favs.includes(game.id));
   }
 
+  // Favoritar é botão de ícone no Palco (D4): o rótulo mora no aria-label e no rodapé
   function updateFavButton() {
     if (!st || !st.el) return;
     const btn = st.el.querySelector('[data-fav]');
     if (!btn) return;
     const fav = isFavorite(st.game);
+    const lbl = fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos');
     btn.classList.toggle('sel', fav);
     btn.setAttribute('aria-pressed', fav ? 'true' : 'false');
-    btn.setAttribute('data-fx-hints', `ok:${fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}`);
+    btn.setAttribute('aria-label', lbl);
+    btn.setAttribute('title', lbl);
+    btn.setAttribute('data-fx-hints', `ok:${lbl};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Pular de cartão')};back:${t('Fechar')}`);
     const svg = btn.querySelector('svg');
     if (svg) svg.setAttribute('fill', fav ? 'currentColor' : 'none');
-    const sp = btn.querySelector(':scope > span:last-child');
-    if (sp) sp.textContent = fav ? t('Favorito') : t('Favoritar');
   }
 
   function toggleFav() {
@@ -286,27 +313,16 @@
     }
   }
 
+  const ov = () => root.FORK_CONSOLE_GAME_OVERVIEW || null;
+  const stageHelpers = () => ({ esc, gameInfo, platName, sections: sectionsOf(st.game), isFavorite, hasMenu: !!gmenu(), once, fmtDuration, fmtWhen, buildDayChart, findVaultEntry, setPanel, isCurrent: owner => st === owner });
   function shellHtml() {
-    const g = st.game;
-    const fav = isFavorite(g);
-    const logo = platLogoOf(st.shelf, st.game);
-    const pName = platName(st.shelf);
-    const metaParts = [
-      (logo || pName) ? `<span class="fkg-meta-part">${logo ? `<img class="fkc-plat-inline" src="${esc(logo)}" alt="${esc(pName)}" title="${esc(pName)}">` : esc(pName)}</span>` : '', // só o símbolo quando há logo; nome como fallback
-      isNi(g) ? `<span class="fkg-meta-part">${t('Não instalado')}</span>` : ''
-    ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
-    const playHdr = isNi(g)
-      ? `<button type="button" class="fkc-btn fkg-play fkg-play-hdr fkg-install" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:${t('Instalar')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${ICO_DL}<span>${t('Instalar')}</span></button>`
-      : `<button type="button" class="fkc-btn fkg-play fkg-play-hdr" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play-hdr" data-fx-hints="ok:${t('Jogar')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>${t('Jogar')}</span></button>`;
-    const tabs = tabsOf(g).map(tb => `<button type="button" id="fkg-tab-${tb.id}" class="fkg-tab" role="tab" aria-controls="fkg-panel" data-gtab="${tb.id}" data-fx data-fx-group="game-tabs" data-fx-id="gtab-${tb.id}" data-fx-hints="ok:${t('Abrir aba')};lbrb:${t('Trocar de aba')};y:${t('Favoritar')};x:${t('Opções')};back:${t('Fechar')}">${ico(tb.icon)}<span>${tb.label}</span></button>`).join('');
     return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
-      <header class="fkg-hero"><div class="fkg-heading"><h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1><p class="fkg-meta">${metaParts}</p></div><div class="fkg-hero-acts">${statusBtnHtml()}<button type="button" class="fkc-btn${fav ? ' sel' : ''}" data-fav aria-pressed="${fav ? 'true' : 'false'}" data-fx data-fx-group="game-actions" data-fx-id="game-fav-hdr" data-fx-hints="ok:${fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${fav ? ico('star').replace('fill="none"', 'fill="currentColor"') : ico('star')}<span>${fav ? t('Favorito') : t('Favoritar')}</span></button>${gmenu() ? gmenu().buttonHtml((root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ico('tag'))) : ''}${playHdr}</div></header>
-      <div class="fkg-navigation"><nav class="fkg-tabs" role="tablist" aria-label="${t('Seções do jogo')}">${tabs}</nav></div>
-      <div class="fkg-panel" id="fkg-panel" role="tabpanel" aria-labelledby="fkg-tab-overview"></div>
+      ${ov() ? ov().stageHtml(st, stageHelpers()) : `<h1 class="fkg-title" id="fkg-title">${esc(st.game.title)}</h1>`}
+      <section class="fkg-section" data-section hidden aria-labelledby="fkg-section-title"><h2 class="fkg-section-title" id="fkg-section-title"></h2><div class="fkg-panel" id="fkg-panel" role="region" aria-labelledby="fkg-section-title"></div></section>
     </div>`;
   }
 
-  const item = (id, html, hints, cls) => `<div class="fkg-item${cls ? ' ' + cls : ''}" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="${esc(id)}" data-fx-hints="${esc(hints || 'lbrb:' + t('Trocar de aba') + ';back:' + t('Fechar'))}">${html}</div>`;
+  const item = (id, html, hints, cls) => `<div class="fkg-item${cls ? ' ' + cls : ''}" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="${esc(id)}" data-fx-hints="${esc(hints || 'lbrb:' + t('Trocar de seção') + ';back:' + t('Voltar'))}">${html}</div>`;
 
   function setPanel(tabId, html, owner = st) {
     if (!st || st !== owner || st.tab !== tabId) return;
@@ -325,14 +341,38 @@
   }
 
 
+  // Sobre o jogo (Palco D6): seção como as outras do loadTab, com a descrição inteira e a ficha; a recompilação,
+  // o Esconder desta conta e a nota da loja do não instalado moram aqui
+  function aboutHtml(owner) {
+    const longDate = (r, y) => (ov() && ov().longDate ? ov().longDate(r, y) : String(r || y || ''));
+    const g = owner.game, info = gameInfo(g, owner.shelf), g0 = g.info || {};
+    const rc = root.FORK_RECOMP ? root.FORK_RECOMP.facts(g) : null;
+    const sheet = [[t('Plataforma'), platName(owner.shelf)], [t('Desenvolvedora'), g0.dev], [t('Distribuidora'), g0.pub], [t('Lançamento'), longDate(g0.release, g0.year)], [t('Gêneros'), info.genres.join(', ')]]
+      .concat(rc ? rc.facts : []).filter(x => x[1]);
+    const ni = g.installed === false;
+    const store = (g.kind === 'steam' || /^steam-/.test(String(g.id))) ? 'Steam' : ((owner.shelf && (owner.shelf.name || owner.shelf.title)) || t('loja'));
+    const note = ni ? `<p class="fkg-install-note">${t('Você tem este jogo na {loja}.', { loja: esc(store) })}<br>${t('Instalar abre a {loja}.', { loja: esc(store) })}</p>` : '';
+    const extra = `${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}`;
+    return `<div class="fkg-about-wrap">
+      <article class="fkg-about" tabindex="-1" data-fx data-fx-default data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:${t('Ler descrição')};lbrb:${t('Trocar de seção')};back:${t('Voltar')}"><h3 class="fkg-card-title">${t('Descrição')}</h3><p class="fkg-desc">${info.description ? esc(info.description) : t('A descrição deste jogo ainda não está disponível na biblioteca.')}</p></article>
+      <aside class="fkg-sheet" aria-label="${t('Ficha')}"><h3 class="fkg-card-title">${t('Ficha')}</h3>${sheet.length ? `<dl>${sheet.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}${note}${extra}</aside>
+    </div>`;
+  }
+  function renderAbout(owner) {
+    setPanel('about', aboutHtml(owner), owner);
+    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(owner.el);
+    if (root.FORK_ACCOUNTS) root.FORK_ACCOUNTS.wireHide(owner.el);
+  }
+
+
   function loadTab(tabId) {
     const owner = st;
     const api = forkApi();
     const g = st.game;
     const id = g.id;
     setPanel(tabId, `<p class="fkg-muted">${t('Carregando')}</p>`);
-    if (tabId === 'overview') {
-      root.FORK_CONSOLE_GAME_OVERVIEW.render(owner, { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, fmtDate, setTab, ico, platLogoOf, isCurrent: () => st === owner, openLightbox });
+    if (tabId === 'about') {
+      renderAbout(owner);
       return;
     }
     if (tabId === 'mods') {
@@ -388,11 +428,11 @@
         const toolbar = `<div class="fkg-ach-toolbar" role="toolbar" aria-label="${t('Filtrar e ordenar conquistas')}">
           <div class="fkg-ach-ctrl-group" role="group" aria-label="${t('Filtrar')}">
             <span class="fkg-ach-ctrl-label">${t('Filtrar')}</span>
-            ${filterOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curFilter === k ? ' sel' : ''}" data-ach-filter="${k}" aria-pressed="${curFilter === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-f-${k}" data-fx-hints="ok:${t('Filtrar conquistas')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${lbl}</button>`).join('')}
+            ${filterOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curFilter === k ? ' sel' : ''}" data-ach-filter="${k}" aria-pressed="${curFilter === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-f-${k}" data-fx-hints="ok:${t('Filtrar conquistas')};lbrb:${t('Trocar de seção')};back:${t('Voltar')}">${lbl}</button>`).join('')}
           </div>
           <div class="fkg-ach-ctrl-group" role="group" aria-label="${t('Ordenar')}">
             <span class="fkg-ach-ctrl-label">${t('Ordenar')}</span>
-            ${sortOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curSort === k ? ' sel' : ''}" data-ach-sort="${k}" aria-pressed="${curSort === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-s-${k}" data-fx-hints="ok:${t('Ordenar conquistas')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${lbl}</button>`).join('')}
+            ${sortOpts.map(([k, lbl]) => `<button type="button" class="fkg-chip${curSort === k ? ' sel' : ''}" data-ach-sort="${k}" aria-pressed="${curSort === k ? 'true' : 'false'}" data-fx data-fx-group="game-panel" data-fx-id="ach-s-${k}" data-fx-hints="ok:${t('Ordenar conquistas')};lbrb:${t('Trocar de seção')};back:${t('Voltar')}">${lbl}</button>`).join('')}
           </div>
         </div>`;
         const renderAchRows = (fKey, sKey) => {
@@ -493,7 +533,7 @@
           const start = Number(s.startedAt) || 0;
           const end = Number(s.endedAt) || (start && s.durationSec ? start + s.durationSec * 1000 : 0);
           const range = start && end ? t('{inicio} às {fim}', { inicio: fmtTime(start), fim: fmtTime(end) }) : (start ? fmtTime(start) : '');
-          return `<li><button type="button" class="fkg-item fkg-act-row" data-act-sess="${i}" data-fx data-fx-group="game-panel" data-fx-id="act-s-${i}" data-fx-hints="ok:${t('Ver resumo da sessão')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">
+          return `<li><button type="button" class="fkg-item fkg-act-row" data-act-sess="${i}" data-fx data-fx-group="game-panel" data-fx-id="act-s-${i}" data-fx-hints="ok:${t('Ver resumo da sessão')};lbrb:${t('Trocar de seção')};back:${t('Voltar')}">
             <span class="fkg-act-when">
               <span class="fkg-act-date">${ico('calendar')}<span>${esc(fmtDate(start || end) || t('Sessão registrada'))}</span></span>
               ${range ? `<span class="fkg-muted fkg-act-range">${esc(range)}</span>` : ''}
@@ -534,7 +574,7 @@
         const items = (d && Array.isArray(d.items)) ? d.items : [];
         const total = (d && Number(d.totalFiltered)) || items.length;
         if (!total) { setPanel('captures', empty({ icon: 'camera', title: t('Nenhuma captura'), text: t('Use Capturar no Guia durante o jogo.') })); return; }
-        const thumbs = items.map((c, i) => `<button type="button" class="fkg-item fkg-shot" data-cshot="${i}" data-fx data-fx-group="game-panel" data-fx-id="cap-${i}" data-fx-hints="ok:${t('Ampliar captura')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><img src="${esc(c.thumbUrl || c.url)}" alt="${t('Captura {n}', { n: i + 1 })}" loading="lazy" decoding="async"></button>`).join('');
+        const thumbs = items.map((c, i) => `<button type="button" class="fkg-item fkg-shot" data-cshot="${i}" data-fx data-fx-group="game-panel" data-fx-id="cap-${i}" data-fx-hints="ok:${t('Ampliar captura')};lbrb:${t('Trocar de seção')};back:${t('Voltar')}"><img src="${esc(c.thumbUrl || c.url)}" alt="${t('Captura {n}', { n: i + 1 })}" loading="lazy" decoding="async"></button>`).join('');
         setPanel('captures', `<p class="fkg-muted">${total > items.length ? t('{n} capturas, mostrando as {m} mais recentes', { n: total, m: items.length }) : t({ one: '1 captura', other: '{n} capturas' }, { n: total })}</p><div class="fkg-shots">${thumbs}</div>`);
         const lbItems = items.map((c, idx) => ({
           url: c.url || c.thumbUrl,
@@ -552,7 +592,7 @@
       once('vault', () => api.saveVaultList && api.saveVaultList({ force: false })).then(res => {
         if (st !== owner) return;
         const hit = findVaultEntry(res, g);
-        const openBtn = `<button type="button" class="fkc-btn" data-open-saves data-fx data-fx-group="game-panel" data-fx-id="open-saves" data-fx-hints="ok:${t('Abrir o Cofre')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${t('Abrir o Cofre de saves')}</button>`;
+        const openBtn = `<button type="button" class="fkc-btn" data-open-saves data-fx data-fx-group="game-panel" data-fx-id="open-saves" data-fx-hints="ok:${t('Abrir o Cofre')};lbrb:${t('Trocar de seção')};back:${t('Voltar')}">${t('Abrir o Cofre de saves')}</button>`;
         if (!hit) { setPanel('saves', empty({ icon: 'save', title: t('Fora do Cofre de saves'), text: t('Este jogo ainda não tem cópias de save guardadas.'), action: openBtn })); return; }
         const snaps = (hit.snapshots || []).slice(0, 12);
         const rows = snaps.length
@@ -563,36 +603,52 @@
     }
   }
 
+  // Palco (id 'overview') ou uma seção. Na seção a arte fica de fundo e o trilho some; B volta ao cartão (D6).
   function setTab(id, keepFocus) {
     stopVideo(st);
     st.render = (st.render || 0) + 1;
-    st.el.dataset.gameTab = id;
-    st.tab = tabsOf(st.game).some(t => t.id === id) ? id : 'overview';
-    st.el.querySelectorAll('[data-gtab]').forEach(b => {
-      const on = b.getAttribute('data-gtab') === st.tab;
-      b.classList.toggle('sel', on);
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    loadTab(st.tab);
-    st.el.querySelector('.fkg-panel').setAttribute('aria-labelledby', 'fkg-tab-' + st.tab);
-    if (!keepFocus) st.engine.focus(st.el.querySelector(`[data-gtab="${st.tab}"]`));
+    const secs = sectionsOf(st.game);
+    st.tab = secs.some(x => x.id === id) ? id : 'overview';
+    st.view = st.tab === 'overview' ? 'stage' : 'section';
+    st.el.dataset.gameTab = st.tab;
+    st.el.dataset.view = st.view;
+    const stage = st.el.querySelector('[data-stage]'), section = st.el.querySelector('[data-section]');
+    if (stage) stage.hidden = st.view !== 'stage';
+    if (section) section.hidden = st.view !== 'section';
+    st.el.setAttribute('data-fx-hints', st.view === 'stage'
+      ? 'x:' + t('Opções') + ';y:' + t('Favoritar') + ';lbrb:' + t('Pular de cartão') + ';back:' + t('Fechar')
+      : 'x:' + t('Opções') + ';y:' + t('Favoritar') + ';lbrb:' + t('Trocar de seção') + ';back:' + t('Voltar'));
+    if (st.view === 'stage') {
+      if (ov()) ov().schedulePreview(st, isLive(st));
+      const card = st.lastCard && st.el.querySelector(`[data-gcard="${st.lastCard}"]`);
+      if (!keepFocus) st.engine.focus(card || st.el.querySelector('[data-play]'));
+    } else {
+      if (ov()) ov().stopPreview(st);
+      st.lastCard = st.tab;
+      const sec = secs.find(x => x.id === st.tab);
+      st.el.querySelector('#fkg-section-title').textContent = sec ? sec.label : '';
+      loadTab(st.tab);
+      if (!keepFocus) {
+        const first = st.el.querySelector('.fkg-panel [data-fx-default]') || st.el.querySelector('.fkg-panel [data-fx]');
+        st.engine.focus(first || st.el.querySelector('[data-section]'));
+      }
+    }
     st.el.querySelector('.fkg-scroll').scrollTop = 0;
+  }
+  const isLive = owner => () => st === owner;
+
+  // LB/RB no Palco pulam de cartão (D5); sem cartão em foco, vão ao primeiro ou ao último
+  function stepCard(delta) {
+    const cards = [...st.el.querySelectorAll('[data-gcard]')].filter(c => !c.closest('[hidden]'));
+    if (!cards.length) return;
+    const i = cards.indexOf(st.engine.focused());
+    const next = i < 0 ? (delta > 0 ? 0 : cards.length - 1) : (i + delta + cards.length) % cards.length;
+    st.engine.focus(cards[next]);
   }
 
   // X ou o botão Opções: status, nome e capa (console-game-menu.js, CONSOLE-AJUSTES-PLAN ajuste 1)
   const gmenu = () => root.FORK_CONSOLE_GAME_MENU || null;
   const openMenu = () => gmenu() && gmenu().openFor(st);
-  const smenu = () => root.FORK_CONSOLE_STATUS_MENU || null;
-  function statusBtnHtml() {
-    if (!smenu() || !root.FORK_GAME_STATUS) return '';
-    const v = smenu().statusOf(st ? st.ctx : null, st ? st.game.id : '');
-    return `<span class="fksm-anchor"><button type="button" class="fkc-btn fkg-status" data-gstatus aria-haspopup="menu" aria-label="${esc(t('Status do jogo: {status}', { status: root.FORK_GAME_STATUS.label(v) }))}" data-fx data-fx-group="game-actions" data-fx-id="game-status-hdr" data-fx-hints="ok:${t('Mudar status')}">${smenu().buttonInner(v)}</button></span>`;
-  }
-  function openStatus() {
-    if (!st || !smenu()) return;
-    const btn = st.el.querySelector('[data-gstatus]'); if (!btn) return;
-    smenu().open({ anchor: btn.parentElement, game: st.game, ctx: st.ctx, engine: st.engine, opener: btn, onChange: v => { const b = st && st.el.querySelector('[data-gstatus]'); if (b) { b.innerHTML = smenu().buttonInner(v); b.setAttribute('aria-label', t('Status do jogo: {status}', { status: root.FORK_GAME_STATUS.label(v) })); } } });
-  }
 
   function play() {
     if (!st) return;
@@ -600,6 +656,19 @@
     if (isNi(game)) { installAction(ctx, game); return; }
     close();
     if (ctx.launchGame) ctx.launchGame(game, shelf);
+  }
+
+  // Navegação do Palco (D5, D6, P3), parte pura e testada: o que LB/RB e B fazem em cada estado da página.
+  // Trailer em tela cheia: B sai dele e o resto do controle fica parado. Seção: B volta ao Palco (o foco vai ao
+  // cartão de onde veio, em setTab) e LB/RB trocam de seção. Palco: LB/RB pulam de cartão e B fecha a página.
+  function palcoNav(state, act) {
+    const shoulder = act === 'lb' || act === 'rb' || act === 'lt' || act === 'rt';
+    const delta = (act === 'rb' || act === 'rt') ? 1 : -1;
+    if (state.trailerFull) return act === 'back' ? { do: 'exit-trailer' } : { do: 'none' };
+    if (act === 'back') return state.view === 'section' ? { do: 'open', id: 'overview' } : { do: 'close' };
+    if (!shoulder) return null;
+    if (state.view === 'section') return { do: 'open', id: cycleTab(state.tab, delta, state.sections) };
+    return { do: 'card', delta };
   }
 
   // O que a camada usa; o resto (direções e A) vira foco espacial ou clique no motor.
@@ -610,8 +679,14 @@
       const remaining = act === 'down' ? description.scrollHeight - description.clientHeight - description.scrollTop : description.scrollTop;
       if (remaining > 1) { description.scrollTop += act === 'down' ? 80 : -80; return true; }
     }
-    if (act === 'lb' || act === 'rb' || act === 'lt' || act === 'rt') { setTab(cycleTab(st.tab, (act === 'rb' || act === 'rt') ? 1 : -1, tabsOf(st.game))); return true; }
-    if (act === 'back') { close(); return true; }
+    const nav = palcoNav({ view: st.view, tab: st.tab, trailerFull: !!st.trailerFull, sections: sectionsOf(st.game) }, act);
+    if (nav) {
+      if (nav.do === 'exit-trailer') { if (ov()) ov().exitTrailerFull(st); st.engine.focus(st.el.querySelector('[data-trailer-full]')); }
+      else if (nav.do === 'open') setTab(nav.id);
+      else if (nav.do === 'card') stepCard(nav.delta);
+      else if (nav.do === 'close') close();
+      return true;
+    }
     if (act === 'y') { toggleFav(); return true; }
     if (act === 'x') { openMenu(); return true; }
     if (act === 'view') return true;
@@ -627,19 +702,8 @@
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-labelledby', 'fkg-title');
-    el.setAttribute('data-fx-hints', 'x:' + t('Opções') + ';y:' + t('Favoritar') + ';lbrb:' + t('Trocar de aba') + ';back:' + t('Fechar'));
     el.setAttribute('data-fx-hints-order', 'ok,x,y,lbrb,back');
-    st = { game, shelf, ctx, engine, el, mountEl, tab: 'overview', cache: new Map(), opener: engine.focused(), offFocus: null };
-    if (typeof engine.onChange === 'function') {
-      st.offFocus = engine.onChange(() => {
-        if (!st || st.tab !== 'overview' || lb) return;
-        const f = st.engine.focused();
-        if (f && f.hasAttribute && f.hasAttribute('data-pshot')) {
-          const ov = root.FORK_CONSOLE_GAME_OVERVIEW;
-          if (ov && ov.selectPreviewIndex) ov.selectPreviewIndex(st, Number(f.getAttribute('data-pshot')) || 0, esc, stopVideo);
-        }
-      });
-    }
+    st = { game, shelf, ctx, engine, el, mountEl, tab: 'overview', view: 'stage', cache: new Map(), opener: engine.focused(), offFocus: null };
     el.innerHTML = shellHtml();
     const hero = heroOf(ctx, game);
     if (hero) el.querySelector('.fkg-bg').style.backgroundImage = cssUrl(hero);
@@ -647,17 +711,18 @@
       if (e.target && e.target.closest && e.target.closest('[data-play]')) play();
       else if (e.target && e.target.closest && e.target.closest('[data-fav]')) toggleFav();
       else if (e.target && e.target.closest && e.target.closest('[data-gmenu]')) openMenu();
-      else if (e.target && e.target.closest && e.target.closest('[data-gstatus]')) openStatus();
+      else if (e.target && e.target.closest && e.target.closest('[data-trailer-full]')) { if (ov()) ov().openTrailerFull(st, isLive(st)); }
+      else if (e.target && e.target.closest && e.target.closest('[data-gcard]')) setTab(e.target.closest('[data-gcard]').getAttribute('data-gcard'));
     });
-    el.querySelectorAll('[data-gtab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-gtab'))));
     mountEl.appendChild(el);
     engine.pushLayer(el, onAction, 'game');
-    const startTab = tabsOf(game).some(t => t.id === initialTab) ? initialTab : 'overview';
+    if (ov()) ov().fillStage(st, Object.assign(stageHelpers(), { isCurrent: isLive(st) }));
+    const startTab = sectionsOf(game).some(t => t.id === initialTab) ? initialTab : 'overview';
     setTab(startTab, true);
     const initTarget = startTab === 'overview'
-      ? (el.querySelector('.fkg-panel [data-play]') || el.querySelector('[data-play]'))
-      : (el.querySelector(`[data-gtab="${startTab}"]`) || el.querySelector('[data-gtab]'));
-    engine.focus(initTarget, 'restore');
+      ? el.querySelector('[data-play]')
+      : (el.querySelector('.fkg-panel [data-fx]') || el.querySelector(`[data-gcard="${startTab}"]`));
+    engine.focus(initTarget || el.querySelector('[data-play]'), 'restore');
     if (ctx.playSfx) ctx.playSfx('open');
     if (ctx.markGameOpened) { // D17: abrir o jogo tira o selo Novo, também do cartaz de onde veio (o Console não redesenha a grade)
       ctx.markGameOpened(game);
@@ -676,6 +741,7 @@
     }
     const { el, engine, opener, ctx, offFocus } = st;
     if (typeof offFocus === 'function') offFocus();
+    if (ov()) ov().stopPreview(st);
     stopVideo(st);
     st = null;
     engine.popLayer(el);
@@ -687,7 +753,7 @@
 
   // [FORK] CONSOLE-AJUSTES 4: arte nova troca com o perfil aberto (default-covers.js)
   const refreshArt = () => !!(D() && D().refreshProfileArt(st, heroOf, cssUrl));
-  const api = { open, close, onAction, refreshArt, cycleTab, tabsOf, installAction, findVaultEntry, gameInfo, filterAndSortAchievements, buildSessionChart, TABS, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null) };
+  const api = { open, close, onAction, refreshArt, cycleTab, tabsOf, installAction, findVaultEntry, gameInfo, filterAndSortAchievements, buildSessionChart, buildDayChart, aboutHtml, TABS, sectionsOf, palcoNav, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null), getView: () => (st ? st.view : null) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_GAME = api;
 })(typeof window !== 'undefined' ? window : globalThis);

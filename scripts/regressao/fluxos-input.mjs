@@ -72,7 +72,8 @@ async function homeCon(page) {
   for (const k of ['Escape', 'Escape', 'e', 'q']) await aperta(page, k, 380);
   return (await ate(page, `${SECAO} === 'home' && ${FOCO_C} === 'sec-home'`, 3000)) ? null : `não voltei ao Início (${await ler(page, `[${SECAO}, ${FOCO_C}]`)})`;
 }
-const TABS_C = `[...document.querySelectorAll('.fkg .fkg-tab[data-gtab]')].filter(b => /active|on|sel/.test(b.className) || b.getAttribute('aria-selected') === 'true').map(b => b.dataset.gtab)`;
+// Palco: a seção aberta (data-game-tab) e o painel ou atalho do No jogo em foco
+const TABS_C = `[(document.querySelector('.fkg') || { dataset: {} }).dataset.gameTab, ...[...document.querySelectorAll('.fkg [data-gcard].fx-focus')].map(b => b.dataset.gcard)]`;
 const PAINEL_C = `[${TABS_C}, !!document.querySelector('.fkg'), ${SECAO}]`;
 const COL = '.fkcol-layer:not([hidden])';
 async function sugestoes(page) {
@@ -149,17 +150,31 @@ export const FLUXOS_INPUT = [
   },
   {
     id: 'fluxo-console-nav-jogo-lb-rb', tema: 'console', toca: [...TOCA_C, 'renderer/fork/theme/console-game'],
-    descricao: 'Console: na página do jogo RB vai para a aba seguinte e LB volta, sem sair da página',
+    descricao: 'Console: no Palco da página do jogo RB pula para o painel ou atalho seguinte e LB volta, sem sair da página',
     rodar: async page => {
       const m = await paginaCon(page); if (m) return m;
+      await aperta(page, 'e', 600); // do Jogar ao primeiro cartão
       const a0 = await ler(page, TABS_C);
       await aperta(page, 'e', 600);
       const a1 = await ler(page, TABS_C);
-      if (a1 === a0) return `RB não trocou a aba (${a0})`;
+      if (a1 === a0) return `RB não pulou de cartão (${a0})`;
       await aperta(page, 'q', 600);
       const a2 = await ler(page, TABS_C);
-      if (a2 !== a0) return `LB não voltou à aba de antes: ${a0} -> ${a1} -> ${a2}`;
+      if (a2 !== a0) return `LB não voltou ao cartão de antes: ${a0} -> ${a1} -> ${a2}`;
       return (await page.evaluate(`!!document.querySelector('.fkg') && ${SECAO} === 'library'`)) ? null : 'LB/RB saíram da página do jogo';
+    }
+  },
+  {
+    id: 'fluxo-console-nav-jogo-setas', tema: 'console', toca: [...TOCA_C, 'renderer/fork/theme/console-game', 'renderer/fork/theme/focus-engine'],
+    descricao: 'Console: no Palco o D-pad desce das ações aos painéis e dos painéis aos atalhos, e sobe de volta (D7)',
+    rodar: async page => {
+      const m = await paginaCon(page); if (m) return m;
+      const G = "(document.querySelector('.fkg .fx-focus') || { dataset: {} }).dataset.fxGroup";
+      if (!(await ate(page, "!!document.querySelector('.fkg .fkg-pn:not([hidden])')", 6000))) return 'nenhum painel apareceu no jogo da semente';
+      if ((await page.evaluate(G)) !== 'game-actions') return `o foco inicial não está nas ações: ${await page.evaluate(G)}`;
+      const passos = [['ArrowDown', 'game-panels'], ['ArrowDown', 'game-shortcuts'], ['ArrowUp', 'game-panels'], ['ArrowUp', 'game-actions']];
+      for (const [k, g] of passos) { await aperta(page, k, 450); const at = await page.evaluate(G); if (at !== g) return `${k} foi a ${at}, esperado ${g}`; }
+      return null;
     }
   },
   // ----- isolamento: FORK_MODAL -----
