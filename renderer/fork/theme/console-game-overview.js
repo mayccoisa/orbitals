@@ -138,7 +138,7 @@
   }
 
   function render(owner, helpers) {
-    const { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, ico = () => '', platLogoOf = () => '', isCurrent, openLightbox } = helpers;
+    const { gameInfo, heroOf, setPanel, esc, stopVideo, once, fmtDuration, fmtWhen, ico = () => '', isCurrent, openLightbox } = helpers;
     const renderId = owner.render;
     const g = owner.game, info = gameInfo(g, owner.shelf), api = (root.boxshelf || {}).fork;
     const initialMedia = buildPreviewMedia(g, []);

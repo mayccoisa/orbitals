@@ -5,7 +5,7 @@ window.FORK_ACTIVITY = (() => {
   const esc = window.FORK_ESC;
   const SV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">';
   const t = (k, p) => window.FORK_I18N ? window.FORK_I18N.t(k, p) : k;
-  const loc = () => window.FORK_I18N && FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR';
+  const loc = () => window.FORK_I18N && window.FORK_I18N.current() === 'en' ? 'en-US' : 'pt-BR';
 
   function fmtDuration(sec) {
     const s = Math.max(0, Math.round(Number(sec) || 0));
@@ -170,7 +170,6 @@ window.FORK_ACTIVITY = (() => {
   }
 
   let modalEl = null;
-  let hostEl = null;
   let hostCtx = null;
   let state = { tab: 'overview', days: 30, topMode: 'period', systemId: '', gameId: '', deviceId: '', retroYear: 0, retroMode: 'timeline', retroExpanded: new Set(), statusMsg: '', storeData: null };
   let retroModPromise = null;
@@ -558,7 +557,6 @@ window.FORK_ACTIVITY = (() => {
   }
 
   function renderInto(container, ctx) {
-    hostEl = container;
     hostCtx = ctx;
     buildContent(container, ctx, false);
   }

@@ -392,7 +392,7 @@
         const msg = key === 'shellBootEnabled'
           ? (nextVal
             ? t('Modo Console ativado para o próximo login do Windows! (Segure Shift no login se quiser entrar direto no Desktop).')
-            : t('Modo Console no login desativado — o Windows iniciará na Área de Trabalho padrão.'))
+            : t('Modo Console no login desativado. O Windows iniciará na Área de Trabalho padrão.'))
           : '';
         savePatch({ [key]: nextVal }, msg);
       });

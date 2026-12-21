@@ -43,9 +43,16 @@ async function alternarFav(page, id, tema = 'padrao') {
 export async function bibConsole(page, aba) {
   await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('library'); })()`);
   if (!(await ate(page, `FORK_CONSOLE.getSection() === 'library' && FORK_CONSOLE_LIBRARY.isMounted()`))) return 'Biblioteca do Console não montou';
-  try { await page.locator('button, [role=tab]', { hasText: aba }).filter({ visible: true }).first().click({ timeout: 5000 }); }
-  catch { return `não achei a aba ${aba}`; }
-  return null;
+  // a barra de abas pode redesenhar logo depois do clique (contagens chegando, tema trocando): confere que a aba ficou ativa e tenta de novo
+  for (let i = 0; i < 3; i++) {
+    const alvo = page.locator('button, [role=tab]', { hasText: aba }).filter({ visible: true }).first();
+    try { await alvo.click({ timeout: 5000 }); }
+    catch { return `não achei a aba ${aba}`; }
+    const ehAbaDaBarra = await alvo.evaluate(e => e.classList.contains('fkl-tab')).catch(() => false);
+    if (!ehAbaDaBarra) return null;
+    if (await ate(page, `[...document.querySelectorAll('.fkl-tab.sel')].some(e => ${aba}.test(e.textContent.trim()))`, 1500)) return null;
+  }
+  return `a aba ${aba} não ficou ativa depois do clique`;
 }
 const tiles = `[...document.querySelectorAll('.fkl-tile')].filter(e => e.getClientRects().length)`;
 const nomesTiles = `${tiles}.map(e => (e.querySelector('.fkl-name') || e).textContent.trim())`;

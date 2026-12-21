@@ -129,12 +129,19 @@
     h.scheduleDraw();
   }
 
-  // Arquivo do PC (o fluxo antigo do changeCover): Steam usa a capa própria do PC, o resto o seletor de arquivo.
-  async function chooseFile(h) {
+  // Arquivo do PC: capa usa pcCoverOwn/chooseArt; fundo e ícone usam chooseLocalArt (salvo em fork-game-art).
+  async function chooseFile(h, kind = 'cover') {
     const { st } = h;
     const app = root.boxshelf || {};
+    const fork = forkApi();
     const seq = st.seq;
     try {
+      if ((kind === 'hero' || kind === 'icon') && fork && fork.chooseLocalArt) {
+        const r = await fork.chooseLocalArt(st.game.id, kind);
+        if (!r || !r.ok || !h.live(seq)) return false;
+        await refreshArt(h, kind);
+        return true;
+      }
       let front = '', ok = false;
       if (st.game.kind === 'steam' && app.pcCoverOwn) { const r = await app.pcCoverOwn(st.game.id); front = (r && r.front) || ''; ok = !!front; }
       else if (app.chooseArt) { const r = await app.chooseArt(st.game.id); ok = !!(r && r.ok); front = ok ? (r.front || '') : ''; }
@@ -253,7 +260,7 @@
       msg.textContent = S.status === 'ready' && S.error ? S.error : (S.busy && S.status === 'ready' ? t('Salvando…') : '');
       msg.classList.toggle('is-err', !!(S.status === 'ready' && S.error));
       $('[data-dcs="use"]').disabled = !o || S.busy;
-      $('[data-dcs="file"]').hidden = S.kind !== 'cover';
+      $('[data-dcs="file"]').hidden = false;
       if (focusSel) { focusSel = false; const b = res.querySelector('.dcs-item.is-sel'); if (b) b.focus(); }
     }
 
@@ -275,7 +282,7 @@
       if (step) { e.preventDefault(); focusSel = true; s.select(+it.dataset.i + step); }
     });
     $('[data-dcs="use"]').addEventListener('click', () => s.apply());
-    $('[data-dcs="file"]').addEventListener('click', async () => { if (await chooseFile(h)) back._fkClose(); });
+    $('[data-dcs="file"]').addEventListener('click', async () => { if (await chooseFile(h, s.state.kind)) back._fkClose(); });
     $('[data-dcs="cancel"]').addEventListener('click', () => back._fkClose());
     $('[data-dcs="close"]').addEventListener('click', () => back._fkClose());
     paint();

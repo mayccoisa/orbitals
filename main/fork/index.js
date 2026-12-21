@@ -33,6 +33,7 @@ const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-laun
 const { createProfiles } = require('./profiles');
 const { createOnboarding } = require('./onboarding');
 const { createSystemGuideManager } = require('./system-guide');
+const { createAllyController } = require('./ally-controller');
 const hubSyncMod = () => require('./hub-sync'); // [FORK] fatia 3: carregado no primeiro uso
 const { createDeviceIdentity } = require('./device-identity');
 const { createConsoleBootManager } = require('./console-boot');
@@ -53,8 +54,10 @@ const { createBootCoordinator } = require('./boot-coordinator');
 const emuHotkeys = require('./emu-hotkeys');
 const { isSameOrInside, dangerousRootReason } = require('./util/safe-path');
 const fsx = require('./util/fsx');
+const { isInside } = require('./util/safe-path');
 const { sobDemanda, vivo, aoCriar, aquecer: aquecerSobDemanda, setLog: setLogSobDemanda } = require('./util/sob-demanda'); // [FORK] boot em estágios, fatia 3
 
+let repackAccessStateRef = null; // registerIpc guarda aqui: a troca de perfil (init) avisa o acesso aos repacks
 let deps = null;          // what main.js hands us (see init)
 let startupFocus = null;  // D2: foco da janela na abertura, após apps de fundo e ao ligar controle
 let bootCoord = null;     // D1 & D4: fila de boot em 3 estágios + circuit-breaker do moreShotsBg
@@ -113,6 +116,13 @@ function recompNotify(ev) {
 }
 let store = null;
 let guide = null;
+let ally = null; // modo dos analógicos do ROG Ally (docs/ALLY-MODO-CONTROLE-PLAN.md)
+// (fatia 2) avisa o Automático do Ally: tema, jogo aberto e área de trabalho do Windows
+function allyCtx(patch, why) {
+  // (nos ganchos de jogo: uma falha aqui nunca pode atrapalhar o início ou o fim da sessão)
+  try { if (ally) ally.setContext(patch, why).catch(e => logf('ally contexto falhou:', e.message)); } catch (e) { logf('ally contexto falhou:', e.message); }
+}
+const allyFocusWins = new WeakSet();
 let updater = null;
 let hubSync = null;
 // [FORK] Steam ID da conta do Orbitals (users/{uid}.steamId): vale em todos os aparelhos da conta e passa na frente do
@@ -495,6 +505,7 @@ function raceTimeout(promise, ms) {
 function onGameStart(id) {
   resetSessionCaptures();
   sessionActive = true;
+  allyCtx({ inGame: true }, 'jogo abriu');
   if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
   if (autoArt) autoArt.setInGame(true);
@@ -521,6 +532,7 @@ function onGameStart(id) {
 function onGameTrack(id) {
   resetSessionCaptures();
   sessionActive = true;
+  allyCtx({ inGame: true }, 'jogo em andamento');
   if (bootCoord) bootCoord.setInGame(true);
   if (notifications) notifications.setInGame(true);
   if (autoArt) autoArt.setInGame(true);
@@ -555,6 +567,7 @@ function onGamePid(pid) {
 function onGameUndo() {
   resetSessionCaptures();
   sessionActive = false;
+  allyCtx({ inGame: false }, 'jogo não abriu');
   if (bootCoord) bootCoord.setInGame(false);
   if (notifications) notifications.setInGame(false);
   if (autoArt) autoArt.setInGame(false);
@@ -727,6 +740,7 @@ function onGameEnd() {
   };
   resetSessionCaptures();
   sessionActive = false;
+  allyCtx({ inGame: false }, 'jogo fechou');
   if (bootCoord) bootCoord.setInGame(false);
   if (notifications) notifications.setInGame(false);
   if (autoArt) autoArt.setInGame(false);
@@ -791,7 +805,7 @@ let saveVaultInitTimer = null;
 
 function isAnyGameRunningForSaveVault() {
   try {
-    if (activeSession) return true;
+    if (sessionActive) return true;
     const hm = deps && deps.homemenu;
     if (hm && typeof hm.getSession === 'function' && hm.getSession()) return true;
   } catch (e) { logf('saveVault active-game check:', e.message); }
@@ -937,6 +951,7 @@ const recompShelfEntries = (existing = []) => {
 const recompCover = id => (recomp ? recomp.coverFor(id) : null);
 // capa automática de um jogo de PC (pc-auto-art), da memória: o buildLibrary chama jogo a jogo
 const autoCover = id => (autoArt ? autoArt.coverFor(id) : null);
+const autoHero = id => (autoArt ? autoArt.heroFor(id) : null);
 // [FORK] CONSOLE-AJUSTES 4: ícone ou fundo escolhido na busca de imagens (<userData>/fork-game-art), jogo a jogo no buildLibrary
 let artDataDir = null;
 const gameArt = (id, kind) => gameArtFile(artDataDir, id, kind);
@@ -1240,6 +1255,20 @@ function registerIpc() {
   handle('fork:imgsearch:search', o => (imageSearch ? imageSearch.search(String(obj(o).id || '').slice(0, 300), String(obj(o).term || '').slice(0, 200), String(obj(o).kind || '')) : imgOff));
   handle('fork:imgsearch:page', o => (imageSearch ? imageSearch.page(Math.max(0, Math.min(5, Math.floor(+obj(o).page || 0)))) : imgOff));
   handle('fork:imgsearch:choose', o => (imageSearch ? imageSearch.choose(String(obj(o).id || '').slice(0, 40)) : imgOff));
+  handle('fork:art:chooseLocal', async o => {
+    if (!imageSearch || !deps.openDialog) return imgOff;
+    const id = String(obj(o).id || '').slice(0, 300);
+    const kind = String(obj(o).kind || '');
+    if (!id || (kind !== 'hero' && kind !== 'icon')) return { ok: false, error: 'Tipo de arte inválido.' };
+    const win = deps.getWin && deps.getWin();
+    const r = await deps.openDialog(win && !win.isDestroyed() ? win : undefined, {
+      title: kind === 'hero' ? t('Escolher um fundo') : t('Escolher um ícone'),
+      properties: ['openFile'],
+      filters: [{ name: t('Imagens'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }]
+    });
+    if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+    return imageSearch.saveLocalArt(id, kind, r.filePaths[0]);
+  });
   handle('fork:news:article', o => (newsReader ? newsReader.read(String(obj(o).id || '').slice(0, 600)) : { ok: false, reason: 'off', error: t('Leitura indisponível.') }));
   handle('fork:news:get', o => {
     const cfg = deps.getCfg();
@@ -1385,6 +1414,7 @@ function registerIpc() {
   });
 
   // local library
+  handle('fork:local:installBytes', id => localLib.installBytes(id));
   handle('fork:local:state', () => localLib.getSummaryState());
   handle('fork:local:addFolder', async () => {
     const dir = await pickFolder(t('Adicionar pasta monitorada de Jogos Locais'));
@@ -1474,7 +1504,7 @@ function registerIpc() {
     const p = obj(o);
     const entry = await libChecks.record({ tipo: 'manual',
       local: { totalChecked: n(p.conferidos), novos: n(p.novos), moved: n(p.movidos), gone: n(p.sumidos), fixed: [] },
-      shelves: lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []) });
+      shelves: lastShelves.length ? lastShelves : (deps.getLastLib ? deps.getLastLib() : []) });
     return { ok: true, entry };
   });
   // Recompilações: "Atualizar" / "Configurar no RecompLauncher" open RecompLauncher itself (found by main, never a path from the screen)
@@ -1485,7 +1515,9 @@ function registerIpc() {
     if (!w || w.isDestroyed()) return false;
     suppressProfileAsk(30000);
     const file = path.join(deps.app.getPath('userData'), 'desktop-window.json');
-    if (str(obj(o).mode, 12) === 'console') {
+    const toConsole = str(obj(o).mode, 12) === 'console';
+    allyCtx({ theme: toConsole ? 'console' : 'padrao', onDesktop: false }, toConsole ? 'Modo Console' : 'Modo Desktop');
+    if (toConsole) {
       if (!w.isFullScreen()) {
         if (!w.isMinimized()) await fsx.writeJsonAtomic(file, { bounds: w.getBounds(), maximized: w.isMaximized() }).catch(e => logf('modo: janela não guardada:', e.message));
         if (w.isMaximized()) w.unmaximize(); // maximized, Windows ignores the full-screen request (as in app:winMode)
@@ -1696,6 +1728,7 @@ function registerIpc() {
   const requireOwnerProfile = async () => {
     if (!(await isOwnerProfile())) throw new Error(t('Recurso disponível apenas para a conta principal.'));
   };
+  repackAccessStateRef = repackAccessState;
   const emitRepackAccess = () => repackAccessState()
     .then(st => send('fork:repackAccessChanged', st))
     .catch(e => logf('repackAccess emit failed:', e.message));
@@ -1915,7 +1948,7 @@ function registerIpc() {
     return require('./steam-friends').guideBlock(st, obj(o));
   });
   handle('guide:openFriends', async () => {
-    const w = d.getWin && d.getWin();
+    const w = deps.getWin && deps.getWin();
     if (w && !w.isDestroyed()) {
       try { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } catch { /* janela fechando */ }
       send('fork:openFriendsPanel', {});
@@ -1929,6 +1962,13 @@ function registerIpc() {
     if (target) await deps.shell.openPath(target);
     return { ok: !!target, dir: target };
   });
+  // (ALLY-MODO-CONTROLE fatia 1) modo dos analógicos do ROG Ally: Controle, Desktop ou Automático
+  handle('fork:ally:getState', async () => {
+    if (!ally) return { supported: false, available: false };
+    if (!ally.getState().detected) await ally.detect();
+    return ally.getState();
+  });
+  handle('fork:ally:setMode', o => (ally ? ally.setMode(str(obj(o).mode, 20)) : { ok: false, reason: 'unsupported' }));
   handle('guide:setConfig', async patch => {
     patch = obj(patch);
     let access = null;
@@ -1947,7 +1987,7 @@ function registerIpc() {
     if ((Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') || Object.prototype.hasOwnProperty.call(patch, 'holdR3ToOpen')) && padwatch.setR3Home) {
       const { guidePadMask } = require('./system-guide');
       const mask = guidePadMask(next.guidePadHold);
-      padwatch.setR3Home(mask ? ((d.isGameRunning && d.isGameRunning()) ? 1500 : 800) : 0, mask);
+      padwatch.setR3Home(mask ? ((deps.isGameRunning && deps.isGameRunning()) ? 1500 : 800) : 0, mask);
     }
     return { ok: true, config: next, ...(access ? { repackAccess: access } : {}) };
   });
@@ -2231,6 +2271,7 @@ function createAutoArtFor(d, dataDir) {
     fetch: fetchFn, isImageBuf: require('../imgcheck').isImageBuf,
     isGameRunning: () => !!(d.isGameRunning && d.isGameRunning()),
     autoEnabled: () => { const c = d.getCfg ? d.getCfg() : null; return !(c && c.ui && c.ui.autoCovers === false); },
+    hasManualArt: (id, kind) => kind === 'hero' && !!gameArt(id, 'hero'),
     steamGate: createSteamGate({ dataDir, cleanTitle: d.cleanArtTitle, log: d.log }),
     onLoaded: () => { if (d.onLocalLibraryChanged) d.onLocalLibraryChanged(); send('library:changed', { covers: 1 }); },
     onProgress: info => send('fork:autoArtProgress', info),
@@ -2588,7 +2629,7 @@ function init(d) {
     onChanged: v => {
       send('fork:profiles:changed', v);
       send('fork:activityChanged', { profile: v.active });
-      repackAccessState().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
+      if (repackAccessStateRef) repackAccessStateRef().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
     }
   });
   profiles.load().then(async () => {
@@ -2671,6 +2712,7 @@ function init(d) {
   }));
   store = sobDemanda('store', () => require('./store').createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } }));
   guide = createSystemGuideManager({ dataDir, log: d.log });
+  ally = createAllyController({ dataDir, log: d.log });
   perfOverlay = createPerfOverlay({ dataDir, getMainWindow: d.getWin, diagnostics, log: d.log });
   try {
     const savedPos = guide.getConfig().fpsOverlayPosition;
@@ -2896,6 +2938,12 @@ function startup(globalShortcut) {
     if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'console-boot', durationMs: 6000 });
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
   }
+  // (ALLY-MODO-CONTROLE D2) fora da fila do estágio 3: em modo desktop o analógico não navega no Orbitals
+  if (ally) {
+    const c = deps && deps.getCfg ? deps.getCfg() : null;
+    allyCtx({ theme: c && c.ui && c.ui.forkTheme === 'console' ? 'console' : 'padrao' }, 'tema ao abrir');
+    ally.startup().catch(e => logf('ally startup failed:', e.message));
+  }
   if (guide && globalShortcut) {
     guide.applyHotkey(globalShortcut, () => {
       if (deps && typeof deps.toggleGuide === 'function') deps.toggleGuide();
@@ -3069,7 +3117,17 @@ function wiimoteShouldWait(start) {
 module.exports = {
   init,
   onReopen: () => askWhoPlays('reopen'), // [FORK] Multi conta
-  onWindowShown: w => (startupFocus ? startupFocus.onWindowShown(w) : false),
+  onWindowShown: w => {
+    // (ALLY fatia 2) área de trabalho do Windows = a janela do Orbitals minimizada (Ir para a área de trabalho, Win+D,
+    // barra de tarefas); de volta ao foco = saiu dela. Pela janela, e não pelo pedido, para não virar mouse se a ida falhar
+    if (w && !allyFocusWins.has(w) && typeof w.on === 'function') {
+      allyFocusWins.add(w);
+      w.on('minimize', () => allyCtx({ onDesktop: true }, 'área de trabalho do Windows'));
+      w.on('restore', () => allyCtx({ onDesktop: false }, 'Orbitals de volta'));
+      w.on('focus', () => allyCtx({ onDesktop: false }, 'Orbitals em foco'));
+    }
+    return startupFocus ? startupFocus.onWindowShown(w) : false;
+  },
   onDidFinishLoad: w => (startupFocus ? startupFocus.onDidFinishLoad(w) : false),
   onPadsChanged: (m, p) => (startupFocus ? startupFocus.onPadsChanged(m, p) : false),
   onUserActivity: () => { if (bootCoord) bootCoord.onUserActivity(); },
@@ -3099,6 +3157,7 @@ module.exports = {
   recompCover,
   localFolderCover,
   autoCover,
+  autoHero,
   gameArt,
   localGamesCount,
   guideConfig,

@@ -54,9 +54,9 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 | Onboarding | `renderer/fork/onboarding/`, `main/fork/onboarding.js`, `renderer/setup.js` | sem caso | a semente já marca `setupDone`; caso próprio numa pasta sem semente |
 | Troca de perfil e contas | `renderer/fork/accounts/`, `main/fork/profiles.js` | `con-d11-*`, `con-perfil-*`, `con-view-perfil-rt` (falha conhecida), `con-perfil-editorial` (falha conhecida) | parcial; trocar de conta sem caso |
 | Coleções | `renderer/fork/collections/`, `main/fork/collections.js` | `fluxo-console-colecoes-sugestoes`, `con-biblioteca-rt-aba` | parcial; Desktop sem caso |
-| Capturas | `renderer/fork/captures/`, `main/fork/captures.js`, `video-recorder.js` | `con-capturas-visualizador-tela-cheia`, `con-guia-capturas-abre-tela-console`, `pad-lateral-jogo-captura-*` | parcial; gravar captura é aparelho real (atalho global durante o jogo) |
+| Capturas | `renderer/fork/captures/`, `main/fork/captures.js`, `video-recorder.js` | `fluxo-desk-loja-capturas-sob-demanda` (abre pelo menu do Desktop, carregada sob demanda), `con-capturas-visualizador-tela-cheia`, `con-guia-capturas-abre-tela-console`, `pad-lateral-jogo-captura-*` | parcial; gravar captura é aparelho real (atalho global durante o jogo) |
 | Conquistas | `renderer/fork/achievements/`, `main/fork/achievements*.js`, `achievement-toast.js` | `pad-lateral-jogo-conquistas-filtro` | parcial; desbloqueio real é aparelho real (emulador com RetroAchievements) |
-| Loja e Wishlist | `renderer/fork/store/`, `desktop-lojas.js` | `con-loja-rt-aba` | parcial; ofertas vêm de feed externo, precisam de dado falso |
+| Loja e Wishlist | `renderer/fork/store/`, `desktop-lojas.js` | `con-loja-rt-aba`, `fluxo-desk-loja-capturas-sob-demanda` (abre pelo menu do Desktop, carregada sob demanda) | parcial; ofertas vêm de feed externo, precisam de dado falso |
 | Notícias | `main/fork/news*.js` | `fluxo-desk-idioma-en` (só idioma) | sem caso de leitura; feed externo, precisa de dado falso |
 | Repacks | `main/fork/repack-hub.js` | sem caso | depende de fonte externa |
 | Memory Card e Cloud (SaveVault, Hub Sync) | `renderer/fork/memorycard/`, `renderer/fork/cloud/`, `main/fork/savevault.js`, `hub-sync.js` | `pad-lateral-jogo-saves-confirma`, `fluxo-desk-config-secoes` | parcial; sincronizar é aparelho real (conta e rede) |

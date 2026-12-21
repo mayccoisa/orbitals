@@ -301,4 +301,31 @@ describe('auto-art: correções da revisão', () => {
     assert.ok(passou < 280, `rodou ${passou} ms depois da 1ª montagem; adiada pela 2ª seria perto de 300 ms`);
     await a.stop();
   });
+
+  it('busca fundo automático quando a Steam falha e nunca sobrescreve fundo manual', async () => {
+    fs.mkdirSync(path.join(dir, 'steam-art'));
+    fs.writeFileSync(path.join(dir, 'steam-art', '10.missing'), '');
+    fs.writeFileSync(path.join(dir, 'steam-art', '10_hero.missing'), '');
+    fs.writeFileSync(path.join(dir, 'steam-art', '20.missing'), '');
+    fs.writeFileSync(path.join(dir, 'steam-art', '20_hero.missing'), '');
+    const sg = {
+      ...fakeSg(),
+      heroes: async () => [{ url: 'https://cdn2.steamgriddb.com/hero/h1.png' }]
+    };
+    const manualHero = new Set(['s20']);
+    const a = make({
+      steamgrid: sg,
+      fetch: async () => res(PNG),
+      hasManualArt: (id, kind) => kind === 'hero' && manualHero.has(id),
+      steamGate: createSteamGate({ dataDir: dir })
+    });
+    const r = await a.runOnce(shelf([
+      game('s10', { source: 'steam', appid: '10', art: { front: 'c.jpg' } }),
+      game('s20', { source: 'steam', appid: '20', art: { front: 'c.jpg' } })
+    ]));
+    assert.equal(r.got, 1);
+    assert.ok(a.heroFor('s10'), 'baixou fundo automático para quem não tem fundo');
+    assert.equal(a.heroFor('s20'), null, 'não baixou fundo automático para quem já tem fundo manual');
+    await a.stop();
+  });
 });

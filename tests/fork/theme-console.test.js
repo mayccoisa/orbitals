@@ -731,7 +731,6 @@ test('Correções v1.9.1: badge de Downloads isolado de Notificações, teclado 
   let markup = '';
   const richDoc = {
     createElement() {
-      const listeners = new Map();
       return {
         className: '',
         hidden: false,

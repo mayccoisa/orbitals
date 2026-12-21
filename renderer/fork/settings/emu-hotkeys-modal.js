@@ -4,6 +4,7 @@
 (function (root) {
   const esc = s => (root.FORK_ESC ? root.FORK_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
+  const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
 
   const EMU_ICONS = {
     retroarch: {
@@ -79,31 +80,31 @@
 
   const ACTION_META = {
     save: {
-      title: 'Salvar estado',
+      title: () => t('Salvar estado'),
       ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>'
     },
     load: {
-      title: 'Carregar estado',
+      title: () => t('Carregar estado'),
       ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>'
     },
     slotPrev: {
-      title: 'Slot anterior',
+      title: () => t('Slot anterior'),
       ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>'
     },
     slotNext: {
-      title: 'Próximo slot',
+      title: () => t('Próximo slot'),
       ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>'
     },
     fastForward: {
-      title: 'Acelerar',
+      title: () => t('Acelerar'),
       ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>'
     },
     pause: {
-      title: 'Pausar emulador',
+      title: () => t('Pausar emulador'),
       ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>'
     },
     shot: {
-      title: 'Captura do emulador',
+      title: () => t('Captura do emulador'),
       ico: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
     }
   };
@@ -141,7 +142,7 @@
   }
 
   function formatPart(p) {
-    if (p === 'space') return 'Espaço';
+    if (p === 'space') return t('Espaço');
     if (p === 'ctrl') return 'Ctrl';
     if (p === 'shift') return 'Shift';
     if (p === 'alt') return 'Alt';
@@ -150,7 +151,7 @@
   }
 
   function formatCombo(combo) {
-    if (!combo) return 'Desativado';
+    if (!combo) return t('Desativado');
     return String(combo).split('+').filter(Boolean).map(formatPart).join(' + ');
   }
 
@@ -160,7 +161,7 @@
   }
 
   function renderPadPills(combo) {
-    if (!combo) return '<span class="fk-emu-pad-empty">+ Definir no controle</span>';
+    if (!combo) return `<span class="fk-emu-pad-empty">${t('+ Definir no controle')}</span>`;
     return String(combo).split('+').filter(Boolean)
       .map(p => `<span class="fk-emu-pad-btn">${esc(PAD_LABELS[p] || p.toUpperCase())}</span>`)
       .join('<span class="fk-emu-plus">+</span>');
@@ -217,8 +218,8 @@
           return;
         }
         if (cur.length > 0) {
-          for (const t of cur) {
-            if (!padPeak.includes(t) && padPeak.length < 3) padPeak.push(t);
+          for (const b of cur) {
+            if (!padPeak.includes(b) && padPeak.length < 3) padPeak.push(b);
           }
           padPeak.sort((a, b) => PAD_ORDER.indexOf(a) - PAD_ORDER.indexOf(b));
         } else if (padPeak.length > 0) {
@@ -235,8 +236,8 @@
 
     const back = root.FORK_MODAL.open({
       className: 'fk-mode-confirm fk-emu-hk-modal',
-      ariaLabel: 'Atalhos do emulador',
-      html: '<div class="fk-mc fk-emu-hk-box"><div id="fkEmuHkBody" class="fk-emu-single">Carregando…</div></div>',
+      ariaLabel: t('Atalhos do emulador'),
+      html: '<div class="fk-mc fk-emu-hk-box"><div id="fkEmuHkBody" class="fk-emu-single">' + t('Carregando…') + '</div></div>',
       onClose: () => {
         capture = null;
         stopPadPoll();
@@ -251,7 +252,7 @@
         e.stopPropagation();
         capture = null;
         stopPadPoll();
-        statusMsg = 'Gravação cancelada.';
+        statusMsg = t('Gravação cancelada.');
         statusTone = 'muted';
         paint();
         return;
@@ -276,16 +277,16 @@
         const syncedFile = state.lastSync && state.lastSync.synced ? state.lastSync.fileName : '';
         if (value) {
           statusMsg = syncedFile
-            ? `Tecla salva (${formatCombo(value)}) e sincronizada com ${syncedFile}.`
-            : `Tecla do emulador salva: ${formatCombo(value)}.`;
+            ? t('Tecla salva ({tecla}) e sincronizada com {arquivo}.', { tecla: formatCombo(value), arquivo: syncedFile })
+            : t('Tecla do emulador salva: {tecla}.', { tecla: formatCombo(value) });
         } else {
           statusMsg = syncedFile
-            ? `Tecla removida e sincronizada com ${syncedFile}.`
-            : 'Tecla removida.';
+            ? t('Tecla removida e sincronizada com {arquivo}.', { arquivo: syncedFile })
+            : t('Tecla removida.');
         }
         statusTone = 'ok';
       } catch (e) {
-        statusMsg = (e && e.message) || 'Erro ao salvar atalho.';
+        statusMsg = (e && e.message) || t('Erro ao salvar atalho.');
         statusTone = 'err';
       }
       paint();
@@ -300,14 +301,14 @@
         const keyNow = state.effective && state.effective[activeEmu] && state.effective[activeEmu][actId];
         if (padCombo) {
           statusMsg = keyNow
-            ? `Controle salvo${profLabel}: ${formatPadCombo(padCombo)} → ${formatCombo(keyNow)}.`
-            : `Controle salvo${profLabel}: ${formatPadCombo(padCombo)} (defina a tecla do emulador).`;
+            ? t('Controle salvo{perfil}: {combo} → {tecla}.', { perfil: profLabel, combo: formatPadCombo(padCombo), tecla: formatCombo(keyNow) })
+            : t('Controle salvo{perfil}: {combo} (defina a tecla do emulador).', { perfil: profLabel, combo: formatPadCombo(padCombo) });
         } else {
-          statusMsg = `Atalho do controle removido${profLabel}.`;
+          statusMsg = t('Atalho do controle removido{perfil}.', { perfil: profLabel });
         }
         statusTone = 'ok';
       } catch (e) {
-        statusMsg = (e && e.message) || 'Erro ao salvar atalho do controle.';
+        statusMsg = (e && e.message) || t('Erro ao salvar atalho do controle.');
         statusTone = 'err';
       }
       paint();
@@ -320,11 +321,11 @@
         state = await api.emuHotkeysReset(activeEmu);
         const syncedFile = state.lastSync && state.lastSync.synced ? state.lastSync.fileName : '';
         statusMsg = syncedFile
-          ? `Padrões restaurados e sincronizados com ${syncedFile}.`
-          : 'Atalhos restaurados para o padrão.';
+          ? t('Padrões restaurados e sincronizados com {arquivo}.', { arquivo: syncedFile })
+          : t('Atalhos restaurados para o padrão.');
         statusTone = 'ok';
       } catch (e) {
-        statusMsg = (e && e.message) || 'Erro ao restaurar padrões.';
+        statusMsg = (e && e.message) || t('Erro ao restaurar padrões.');
         statusTone = 'err';
       }
       paint();
@@ -352,7 +353,7 @@
       const ov = (state.overrides && state.overrides[activeEmu]) || {};
       const syncInfo = (state.sync && state.sync[activeEmu]) || { supported: false, found: false, fileName: '' };
       const hasCustom = Object.keys(ov).length > 0 || Object.keys(padMap).length > 0 || syncInfo.found;
-      const profPrefix = state.profileName ? `Perfil: ${esc(state.profileName)} · ` : '';
+      const profPrefix = state.profileName ? `${t('Perfil: {nome}', { nome: esc(state.profileName) })} · ` : '';
 
       const selectOpts = list.map(e => {
         const s = (state.sync && state.sync[e.id] && state.sync[e.id].found) ? ' ●' : '';
@@ -361,13 +362,13 @@
       }).join('');
 
       const syncBadge = syncInfo.found
-        ? `<span class="fk-emu-sync-pill is-synced"><i aria-hidden="true"></i>${profPrefix}Sincronizado · ${esc(syncInfo.fileName)}</span>`
+        ? `<span class="fk-emu-sync-pill is-synced"><i aria-hidden="true"></i>${profPrefix}${t('Sincronizado')} · ${esc(syncInfo.fileName)}</span>`
         : syncInfo.supported
-          ? `<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>${profPrefix}Somente no Guia · arquivo do emulador não encontrado</span>`
-          : `<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>${profPrefix}Somente no Guia · atalho enviado à janela</span>`;
+          ? `<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>${profPrefix}${t('Somente no Guia')} · ${t('arquivo do emulador não encontrado')}</span>`
+          : `<span class="fk-emu-sync-pill"><i aria-hidden="true"></i>${profPrefix}${t('Somente no Guia')} · ${t('atalho enviado à janela')}</span>`;
 
       const cardsHtml = (state.actions || []).map(a => {
-        const meta = ACTION_META[a.id] || { title: a.label, ico: '' };
+        const meta = ACTION_META[a.id] || { title: () => a.label, ico: '' };
         const keyVal = eff[a.id] || '';
         const padVal = padMap[a.id] || '';
         const isCapPad = capture && capture.kind === 'pad' && capture.actionId === a.id;
@@ -376,18 +377,18 @@
           <div class="fk-emu-card-inner">
             <div class="fk-emu-card-top">
               <span class="fk-emu-ico">${meta.ico}</span>
-              <span class="fk-emu-label">${esc(meta.title)}</span>
-              <button type="button" class="fk-emu-key-chip${isCapKey ? ' is-cap' : ''}" data-cap-key="${esc(a.id)}" title="Tecla do emulador (clique para trocar)">
-                ${isCapKey ? 'Tecla…' : esc(keyVal ? formatCombo(keyVal) : 'Sem tecla')}
+              <span class="fk-emu-label">${esc(meta.title())}</span>
+              <button type="button" class="fk-emu-key-chip${isCapKey ? ' is-cap' : ''}" data-cap-key="${esc(a.id)}" title="${t('Tecla do emulador (clique para trocar)')}">
+                ${isCapKey ? t('Tecla…') : esc(keyVal ? formatCombo(keyVal) : t('Sem tecla'))}
               </button>
             </div>
             <div class="fk-emu-card-bottom">
               <button type="button" class="fk-emu-pad-hit" data-cap-pad="${esc(a.id)}">
                 ${isCapPad
-                  ? '<span class="fk-emu-listening">Segure no controle… (ex.: LT + Y)</span>'
+                  ? `<span class="fk-emu-listening">${t('Segure no controle… (ex.: LT + Y)')}</span>`
                   : `<span class="fk-emu-keys">${renderPadPills(padVal)}</span>`}
               </button>
-              ${padVal && !isCapPad ? `<button type="button" class="fk-emu-clear-inline" data-clear-pad="${esc(a.id)}" title="Remover atalho do controle" aria-label="Remover controle de ${esc(meta.title)}">×</button>` : ''}
+              ${padVal && !isCapPad ? `<button type="button" class="fk-emu-clear-inline" data-clear-pad="${esc(a.id)}" title="${t('Remover atalho do controle')}" aria-label="${esc(t('Remover controle de {acao}', { acao: meta.title() }))}">×</button>` : ''}
             </div>
           </div>
         </div>`;
@@ -395,7 +396,7 @@
 
       const footHint = statusMsg
         ? `<span class="fk-emu-status is-${statusTone}">${esc(statusMsg)}</span>`
-        : '<span class="fk-emu-status is-muted">Clique no controle para gravar combo (ex.: LT + Y) ou na tecla do emulador</span>';
+        : `<span class="fk-emu-status is-muted">${t('Clique no controle para gravar combo (ex.: LT + Y) ou na tecla do emulador')}</span>`;
 
       host.innerHTML = `
         <header class="fk-emu-top">
@@ -410,18 +411,18 @@
               ${syncBadge}
             </div>
           </div>
-          <div class="fk-emu-picker" aria-label="Escolher emulador">
-            <button type="button" class="fk-emu-step" data-emu-prev aria-label="Emulador anterior">‹</button>
-            <select class="fk-emu-select" data-emu-select aria-label="Emulador">${selectOpts}</select>
-            <button type="button" class="fk-emu-step" data-emu-next aria-label="Próximo emulador">›</button>
+          <div class="fk-emu-picker" aria-label="${t('Escolher emulador')}">
+            <button type="button" class="fk-emu-step" data-emu-prev aria-label="${t('Emulador anterior')}">‹</button>
+            <select class="fk-emu-select" data-emu-select aria-label="${t('Emulador')}">${selectOpts}</select>
+            <button type="button" class="fk-emu-step" data-emu-next aria-label="${t('Próximo emulador')}">›</button>
           </div>
         </header>
         <div class="fk-emu-grid">${cardsHtml}</div>
         <footer class="fk-emu-foot">
           ${footHint}
           <div class="fk-emu-foot-acts">
-            <button type="button" class="fk-btn" data-emu-reset ${hasCustom ? '' : 'disabled'}>Restaurar padrões</button>
-            <button type="button" class="fk-btn primary" data-emu-close>Fechar</button>
+            <button type="button" class="fk-btn" data-emu-reset ${hasCustom ? '' : 'disabled'}>${t('Restaurar padrões')}</button>
+            <button type="button" class="fk-btn primary" data-emu-close>${t('Fechar')}</button>
           </div>
         </footer>`;
 
@@ -447,7 +448,7 @@
             statusMsg = '';
           } else {
             capture = { kind: 'pad', actionId: id };
-            statusMsg = 'Segure os botões no controle (ex.: LT + Y) e solte…';
+            statusMsg = t('Segure os botões no controle (ex.: LT + Y) e solte…');
             statusTone = 'muted';
             startPadPoll(id);
           }
@@ -465,7 +466,7 @@
             statusMsg = '';
           } else {
             capture = { kind: 'key', actionId: id };
-            statusMsg = 'Pressione a tecla do teclado usada pelo emulador (Esc cancela)…';
+            statusMsg = t('Pressione a tecla do teclado usada pelo emulador (Esc cancela)…');
             statusTone = 'muted';
           }
           paint();

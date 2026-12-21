@@ -34,6 +34,8 @@ Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono a
 
 5. **Todo pedido do dono tem prova.** O plano da iniciativa tem a tabela "Pedidos do dono": cada pedido feito na conversa entra numa linha na hora, com a prova de que funciona (teste que exercita o efeito, não só a config, ou print do app). Pedido repassado para outra sessão continua na tabela de quem o recebeu do dono até a prova voltar. A versão não sai com linha sem prova. Origem: o som do Xbox (05/12/2026) foi dado como feito porque a config mudou, mas o motor de som não tinha a voz e seguia tocando Aero.
 
+**Release com árvore limpa (16/12/2026).** O `fork-release.js` faz `git add -A` antes da tag: confira `git status` no worktree da branch da release e não gere com mudança de outra sessão pendente. Se houver, guarde num ramo `wip/<assunto>` (commit, volta para a branch, gera, depois `git cherry-pick -n wip/<assunto>` e `git reset` para devolver sem commit).
+
 Bug que escapou para o dono vira teste antes da correção (`investigar-bug`) e, se o fluxo for novo, entra no roteiro do item 3.
 
 ## Como rodar os comandos

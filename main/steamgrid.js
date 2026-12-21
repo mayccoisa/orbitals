@@ -99,6 +99,17 @@ async function grids(id, appid) {
     .slice(0, 40).map(g => ({ id: +g.id, url: g.url, thumb: okUrl(g.thumb) ? g.thumb : null, w: +g.width, h: +g.height, style: String(g.style || ''), author: String((g.author && g.author.name) || '').slice(0, 40), score: +g.score || 0, mime: String(g.mime || '') }));
   c.lists[ck] = [Date.now(), list]; cacheSave(); return list;
 }
+// panoramic heroes of one game (or a Steam app), SteamGridDB's own order (best voted first)
+async function heroes(id, appid) {
+  const c = cacheGet(), ck = (appid ? 'steam:' + appid : id) + '|heroes', hit = c.lists[ck];
+  if (hit && Date.now() - hit[0] < LIST_TTL) return hit[1];
+  const q = '?types=static&nsfw=false&humor=false&epilepsy=false';
+  const d = await api((appid ? '/heroes/steam/' + appid : '/heroes/game/' + id) + q);
+  const okUrl = u => typeof u === 'string' && /^https:\/\/([a-z0-9-]+\.)*steamgriddb\.com\/[^\s"<>]+$/i.test(u) && u.length < 600;
+  const list = (Array.isArray(d) ? d : []).filter(g => g && g.id && okUrl(g.url) && !g.nsfw && !g.humor && +g.width > 0 && +g.height > 0 && +g.width >= +g.height)
+    .slice(0, 20).map(g => ({ id: +g.id, url: g.url, thumb: okUrl(g.thumb) ? g.thumb : null, w: +g.width, h: +g.height, style: String(g.style || ''), author: String((g.author && g.author.name) || '').slice(0, 40), score: +g.score || 0, mime: String(g.mime || '') }));
+  c.lists[ck] = [Date.now(), list]; cacheSave(); return list;
+}
 const extOf = (u, mime) => { const m = /\.(png|jpe?g|webp)(?:$|\?)/i.exec(u); return m ? '.' + m[1].toLowerCase().replace('jpeg', 'jpg') : /png/.test(mime) ? '.png' : /webp/.test(mime) ? '.webp' : '.jpg'; };
 // Art Studio candidates for a game's Front: [{ url, thumbUrl, ext, source:'steamgriddb', w, h, style, author, rank }].
 // Never throws: no key, no match, offline, rate limited or a refused key all mean "nothing from SteamGridDB this time".
@@ -133,4 +144,4 @@ async function test(k) {
   try { await api('/search/autocomplete/' + encodeURIComponent('zelda'), k); if (k === badKey) badKey = ''; return { ok: true }; }
   catch (e) { return { ok: false, error: e.code === 'auth' ? 'not accepted' : e.message }; }
 }
-module.exports = { init, posters, logos, test, enabled, gameId, grids, DIMS, _t: { cacheGet, reset: () => { cache = null; pausedUntil = 0; badKey = ''; }, paused: () => pausedUntil } };
+module.exports = { init, posters, logos, test, enabled, gameId, grids, heroes, DIMS, _t: { cacheGet, reset: () => { cache = null; pausedUntil = 0; badKey = ''; }, paused: () => pausedUntil } };

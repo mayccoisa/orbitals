@@ -499,7 +499,7 @@
     if (!st || !st.host) return;
     st.lastData = data || {};
     const { ctx, shell, idx } = st;
-    const { summary, rich, cfg, favCount, ach, achSum, achTiers, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vault, vaultCount, vaultSnaps, curYear, findEntry, yearTopRaw, topStats, recentSessions, leadGame, heroBg, rank, displayName, avatarSrc, profileStyle, favPlat, favPlatShelf, favPlatName, favPlatLogo, favGameRaw, favGameRef, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame } = profileModel(data, ctx, idx);
+    const { summary, rich, achSum, platCount, goldCount, silverCount, bronzeCount, ra, caps, timeline, vaultCount, curYear, topStats, recentSessions, heroBg, rank, displayName, avatarSrc, profileStyle, favPlat, favPlatName, favPlatLogo, favGameName, favGameHours, maxBucket, weekTotal, recentCap, recentAchGame } = profileModel(data, ctx, idx);
 
     const barsHtml = timeline.length
       ? `<div class="fkp-bars" aria-hidden="true">${timeline.slice(-7).map(b => {
@@ -570,9 +570,10 @@
       <section class="fkp-hero"${heroBg ? ` style="--fkp-hero-img:${esc(cssUrl(heroBg))}"` : ''}>
         <div class="fkp-hero-bg" aria-hidden="true"></div>
         <div class="fkp-identity">
-          <div class="fkp-avatar-ring" aria-hidden="true">
+          <button type="button" class="fkp-avatar-ring fkp-avatar-btn" data-p-avatar data-fx data-fx-group="content" data-fx-id="p-avatar" data-fx-hints="ok:${t('Trocar avatar')};back:${t('Barra')}" aria-label="${esc(t('Trocar imagem do perfil'))}">
             ${avatarSrc ? `<img src="${esc(avatarSrc)}" alt="" onerror="this.remove()">` : `<span class="fkp-avatar-ico">${ico('user')}</span>`}
-          </div>
+            <span class="fkp-avatar-edit" aria-hidden="true">${ico('camera')}</span>
+          </button>
           <div class="fkp-id-copy">
             <div class="fkp-badges">
               <span class="fkp-badge fkp-badge-lvl">${esc(t('Nível {n} · {titulo}', { n: rank.level, titulo: rank.title }))}</span>
@@ -581,6 +582,7 @@
             <div class="fkp-name-wrap">
               <h1 class="fkp-name">${esc(displayName)}</h1>
               <button type="button" class="fkp-edit-name-btn" data-p-edit-profile data-fx data-fx-group="content" data-fx-id="p-edit-profile" data-fx-hints="ok:${t('Editar perfil nas Configurações')};back:${t('Barra')}" aria-label="${esc(t('Editar perfil'))}">${esc(t('Editar perfil'))}</button>
+              <button type="button" class="fkp-edit-name-btn" data-p-avatar-btn data-fx data-fx-group="content" data-fx-id="p-avatar-btn" data-fx-hints="ok:${t('Trocar avatar')};back:${t('Barra')}" aria-label="${esc(t('Trocar avatar'))}">${esc(t('Trocar avatar'))}</button>
               <button type="button" class="fkp-edit-name-btn fkp-style-btn" data-p-style data-fx data-fx-group="content" data-fx-id="p-style" data-fx-hints="ok:${t('Alternar modelo de perfil')};back:${t('Barra')}" aria-label="${esc(t('Modelo de perfil: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}">${esc(t('Modelo: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}</button>
             </div>
             <p class="fkp-sub">${ra && ra.points ? `${esc(t('{n} pts no RetroAchievements', { n: Number(ra.points).toLocaleString(LC()) }))} · ` : ''}${ico('game')}${idx.totalGames.toLocaleString(LC())} · ${ico('spines')}${esc(t({ one: '{n} plataforma', other: '{n} plataformas' }, { n: idx.totalPlatforms }))}</p>
@@ -662,6 +664,11 @@
       </section>
     </div>`;
 
+    // a galeria de avatares ficou sem botão em 24a2c11 (08/12/2026); religada a pedido do dono (20/12/2026)
+    for (const sel of ['[data-p-avatar]', '[data-p-avatar-btn]']) {
+      const b = st.host.querySelector(sel);
+      if (b) b.addEventListener('click', () => openAvatarPicker(false));
+    }
     const editProfileBtn = st.host.querySelector('[data-p-edit-profile]');
     if (editProfileBtn) editProfileBtn.addEventListener('click', () => {
       if (root.FORK_HUB && typeof root.FORK_HUB.openSettings === 'function') {

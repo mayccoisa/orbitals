@@ -10,7 +10,7 @@ const os = require('os');
 const crypto = require('crypto');
 const fsp = require('fs/promises');
 const fsx = require('./util/fsx');
-const { isInside, dangerousRootReason } = require('./util/safe-path');
+const { isInside, isSameOrInside, protectedInstallRoot, dangerousRootReason } = require('./util/safe-path');
 // looseName: letras e números, sem acento ("Hollow Knight" = "hollow_knight.exe"); um só lugar para os dois módulos
 const { findMoved, newInstallDir, looseName, matchMovedInScan } = require('./local-relocate');
 
@@ -931,6 +931,56 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     return { ok: true, imported: added.length, rejected, games: added, state: await getSummaryState() };
   }
 
+  // Uma ficha por vez. Ao abrir outro jogo, abandona a leitura anterior entre lotes.
+  let measuring = null;
+  function installBytes(id) {
+    if (typeof id !== 'string' || !id || id.length > 256) return null;
+    const s = getState();
+    const g = s.games.find(item => item.id === id);
+    if (!g || g.uninstalled || gameDirReason(g.installDir) || !isInside(g.exePath, g.installDir)) return null;
+    const root = path.resolve(g.installDir);
+    if (s.pastas.some(p => isSameOrInside(p, root))
+      || s.games.some(other => other !== g && isInside(other.exePath, root))) return null;
+    if (measuring && measuring.id === id && measuring.root === root) return measuring.promise;
+    const job = { id, root };
+    measuring = job;
+    job.promise = measureInstall(job, g.exePath).catch(err => {
+      logf('Falha ao medir instalação', err.code || err.message);
+      return null;
+    }).finally(() => { if (measuring === job) measuring = null; });
+    return job.promise;
+  }
+
+  async function measureInstall(job, exe) {
+    const root = await fsp.realpath(job.root);
+    if (normalizePath(root) !== normalizePath(job.root) || protectedInstallRoot(root, dataDir)
+      || !isInside(await fsp.realpath(exe), root) || !(await fsp.lstat(exe)).isFile()) return null;
+    const pending = [root];
+    const deadline = Date.now() + 30000;
+    let total = 0;
+    let remaining = 250000;
+    while (pending.length) {
+      if (measuring !== job || Date.now() > deadline) return null;
+      const dir = pending.pop();
+      const entries = await fsp.readdir(dir, { withFileTypes: true });
+      remaining -= entries.length;
+      if (remaining < 0) return null;
+      for (let i = 0; i < entries.length; i += 128) {
+        if (measuring !== job || Date.now() > deadline) return null;
+        await fsx.mapLimit(entries.slice(i, i + 128), 6, async entry => {
+          if (entry.isSymbolicLink()) return;
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) pending.push(full);
+          else if (entry.isFile()) {
+            const stat = await fsp.lstat(full);
+            if (stat.isFile()) total += stat.size;
+          }
+        });
+      }
+    }
+    return total;
+  }
+
   function getShelfEntries() {
     const s = getState();
     return s.games.map(g => ({
@@ -971,6 +1021,7 @@ function createLocalLibraryManager({ dataDir, log, onLibraryChanged, onProgress 
     addManualExe,
     scanFolderCandidates,
     importFolderCandidates,
+    installBytes,
     getShelfEntries,
     getFolders: () => getState().pastas.slice(),
     flush: () => writeChain,

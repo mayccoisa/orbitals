@@ -190,7 +190,6 @@
   height: 100%;
   background: var(--fkc-ink, #f3efe8);
   border-radius: 999px;
-  transition: width 0.25s ease;
 }
 .fkdl-acts {
   display: flex;

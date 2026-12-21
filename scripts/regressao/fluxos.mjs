@@ -102,6 +102,30 @@ async function stubAtalhos(app) {
 }
 
 export const FLUXOS = [
+  {
+    // Loja, Capturas, Jogos Locais e Atividade saíram do boot (util/modulos-sob-demanda.js, 20/12/2026): o menu do Desktop tem de carregar e desenhar
+    id: 'fluxo-desk-loja-capturas-sob-demanda', tema: 'padrao',
+    toca: ['renderer/fork/util/modulos-sob-demanda', 'renderer/fork/store/', 'renderer/fork/captures/', 'renderer/fork/local/', 'renderer/fork/activity/', 'renderer/index.html'],
+    descricao: 'Desktop: Capturas, Loja, Jogos Locais e Atividade, que carregam só quando abrem, chegam pelo menu lateral e desenham a tela',
+    rodar: async page => {
+      const m = await inicio(page, 'recomp-hub'); if (m) return m;
+      for (const [secao, global, nome, marca] of [
+        ['captures', 'FORK_CAPTURES', 'Capturas', '.fk-cap-toolbar'],
+        ['store', 'FORK_STORE', 'Loja', '.rcd-store-bar'],
+        ['activity', 'FORK_ACTIVITY', 'Atividade', '.fk-act-layout']
+      ]) {
+        const mNav = await nav(page, secao); if (mNav) return mNav;
+        if (!(await ate(page, `!!window.${global} && !window.${global}.__esboco`, 6000))) return `${nome} não carregou ao abrir pelo menu`;
+        if (!(await ate(page, `!!document.querySelector('#rcMain ${marca}')`, 6000))) return `${nome} carregou mas não desenhou a tela`;
+      }
+      const mPlat = await nav(page, 'platforms'); if (mPlat) return mPlat;
+      const mLoc = await clicar(page, '#rcMain [data-open-local]'); if (mLoc) return mLoc;
+      if (!(await ate(page, `!!window.FORK_LOCAL_LIB && !window.FORK_LOCAL_LIB.__esboco`, 6000))) return 'Jogos Locais não carregou ao abrir pela Biblioteca';
+      if (!(await ate(page, `!!document.querySelector('.fk-loc-lib-wrap, .fk-loc-rows, .fk-loc-note')`, 6000))) return 'Jogos Locais carregou mas não desenhou o modal';
+      await page.evaluate(`FORK_LOCAL_LIB.closeModal()`);
+      return null;
+    }
+  },
   entrada('fluxo-desk-menu-rapido', 'Menu rápido da Prateleira abre a página do jogo', ['renderer/shelf', 'renderer/fork/shelf'], 'shelf3d', async page => {
     // Detalhes só abre com a Prateleira em navegação (mode browse); logo depois de trocar o layout ela ainda está entrando
     if (!(await ate(page, `!!(window.Shelf && Shelf._qs && Shelf._qs().g && Shelf._qs().mode === 'browse')`, 10000))) return 'Prateleira sem jogo em foco';

@@ -9,7 +9,6 @@ const path = require('node:path');
 const {
   createSteamDownloadsManager,
   classifyStateFlags,
-  parseManifestText,
   parseContentLogSpeed,
   buildSteamUri
 } = require('../../main/fork/steam-downloads');

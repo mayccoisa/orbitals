@@ -468,8 +468,8 @@
       state.phase = 'platform';
       state.pct = 62;
       state.status = state.disc
-        ? (emulator ? t('Abrindo {nome}...', { nome: emulator }) : t('Abrindo o emulador...'))
-        : `Acionando ${m.platName}...`;
+        ? t('Abrindo o emulador...')
+        : t('Acionando {nome}...', { nome: m.platName });
       patchStage();
     }, 420));
     timers.push(setTimeout(() => {
