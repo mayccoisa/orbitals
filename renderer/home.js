@@ -546,7 +546,7 @@
     }
   }
 
-  const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'off'];
+  const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'F13', 'off'];
   async function cycleGuideHotkey() {
     if (!guideApi) return;
     const cur = String((sys.config && sys.config.guideHotkey) || 'Alt+G');
