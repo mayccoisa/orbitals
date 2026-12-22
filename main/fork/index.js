@@ -2868,6 +2868,7 @@ function init(d) {
     appRoot: typeof d.appRoot === 'function' ? d.appRoot() : path.resolve(__dirname, '..', '..'),
     execPath: process.execPath,
     portableExePath: process.env.PORTABLE_EXECUTABLE_FILE || '',
+    appVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '',
     isPackaged: !!d.app.isPackaged,
     getRepackConfig: () => (repackHub ? repackHub.getConfig() : null),
     suppressFocusReclaim: ms => {
@@ -3100,6 +3101,26 @@ function startup(globalShortcut) {
         writeShortcutLink: (p, op, opts) => deps.shell.writeShortcutLink(p, op, opts),
         log: logf
       }).catch(e => logf('desktop shortcut failed:', e.message));
+    });
+  }
+  // app em pasta: o portátil de uma versão anterior, ao lado, sai de cena (atalhos primeiro, depois a Lixeira)
+  if (process.platform === 'win32' && deps && deps.app && deps.app.isPackaged && deps.shell && !process.env.PORTABLE_EXECUTABLE_FILE) {
+    runStage3('old-version', () => {
+      const { retireOldPortable, shortcutPaths } = require('./old-version');
+      const app = deps.app;
+      return retireOldPortable({
+        isPackaged: true,
+        currentVersion: app.getVersion(),
+        shortcuts: shortcutPaths({ desktopDir: app.getPath('desktop') }),
+        readShortcutLink: p => deps.shell.readShortcutLink(p),
+        writeShortcutLink: (p, op, o) => deps.shell.writeShortcutLink(p, op, o),
+        loginItem: {
+          pointsTo: exe => !!app.getLoginItemSettings({ path: exe, args: [] }).openAtLogin,
+          moveTo: exe => app.setLoginItemSettings({ openAtLogin: true, path: exe, args: [] })
+        },
+        trashItem: p => deps.shell.trashItem(p),
+        log: logf
+      }).catch(e => logf('old version cleanup failed:', e.message));
     });
   }
   if (exeIcons && localLib) {

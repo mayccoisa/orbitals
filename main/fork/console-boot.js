@@ -329,6 +329,111 @@ internal static class MeuHubShellHost {
     } catch { }
   }
 
+  // Volume keys while there is no Explorer: Explorer is who turns the volume keys (the ROG Ally's buttons included) into
+  // a volume change, so without it they do nothing. The guardian takes them from sign-in, before Orbitals even draws,
+  // and Windows releases them when it exits (as soon as Explorer is up), so the two never act on the same press.
+  private const int VK_VOLUME_MUTE = 0xAD;
+  private const int VK_VOLUME_DOWN = 0xAE;
+  private const int VK_VOLUME_UP = 0xAF;
+  private const uint MOD_NOREPEAT = 0x4000;
+  private const uint WM_HOTKEY = 0x0312;
+  private const float VOLUME_STEP = 0.02f; // same step as Windows
+
+  [StructLayout(LayoutKind.Sequential)]
+  private struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
+
+  [DllImport("user32.dll", SetLastError = true)]
+  private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+  [DllImport("user32.dll")]
+  private static extern int GetMessage(out MSG msg, IntPtr hWnd, uint min, uint max);
+
+  [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+  private class MMDeviceEnumerator { }
+
+  [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  private interface IMMDeviceEnumerator {
+    [PreserveSig] int EnumAudioEndpoints(int flow, int mask, out IntPtr devices);
+    [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device);
+  }
+
+  [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  private interface IMMDevice {
+    [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object itf);
+  }
+
+  [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  private interface IAudioEndpointVolume {
+    [PreserveSig] int RegisterControlChangeNotify(IntPtr n);
+    [PreserveSig] int UnregisterControlChangeNotify(IntPtr n);
+    [PreserveSig] int GetChannelCount(out uint n);
+    [PreserveSig] int SetMasterVolumeLevel(float db, ref Guid ctx);
+    [PreserveSig] int SetMasterVolumeLevelScalar(float level, ref Guid ctx);
+    [PreserveSig] int GetMasterVolumeLevel(out float db);
+    [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
+    [PreserveSig] int SetChannelVolumeLevel(uint ch, float db, ref Guid ctx);
+    [PreserveSig] int SetChannelVolumeLevelScalar(uint ch, float level, ref Guid ctx);
+    [PreserveSig] int GetChannelVolumeLevel(uint ch, out float db);
+    [PreserveSig] int GetChannelVolumeLevelScalar(uint ch, out float level);
+    [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid ctx);
+    [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+  }
+
+  // The default output is looked up on every press: headphones or the TV may have been connected since the last one.
+  private static void ApplyVolumeKey(int vk) {
+    object en = null, ep = null;
+    IMMDevice dev = null;
+    try {
+      en = new MMDeviceEnumerator();
+      Marshal.ThrowExceptionForHR(((IMMDeviceEnumerator)en).GetDefaultAudioEndpoint(0, 1, out dev));
+      Guid iid = typeof(IAudioEndpointVolume).GUID;
+      Marshal.ThrowExceptionForHR(dev.Activate(ref iid, 23, IntPtr.Zero, out ep));
+      IAudioEndpointVolume vol = (IAudioEndpointVolume)ep;
+      Guid ctx = Guid.Empty;
+      if (vk == VK_VOLUME_MUTE) {
+        bool muted;
+        Marshal.ThrowExceptionForHR(vol.GetMute(out muted));
+        Marshal.ThrowExceptionForHR(vol.SetMute(!muted, ref ctx));
+        return;
+      }
+      float level;
+      Marshal.ThrowExceptionForHR(vol.GetMasterVolumeLevelScalar(out level));
+      level = Math.Max(0f, Math.Min(1f, level + (vk == VK_VOLUME_UP ? VOLUME_STEP : -VOLUME_STEP)));
+      Marshal.ThrowExceptionForHR(vol.SetMasterVolumeLevelScalar(level, ref ctx));
+      if (vk == VK_VOLUME_UP) vol.SetMute(false, ref ctx);
+    } catch (Exception e) {
+      Log("volume key failed: " + e.Message);
+    } finally {
+      if (ep != null) Marshal.ReleaseComObject(ep);
+      if (dev != null) Marshal.ReleaseComObject(dev);
+      if (en != null) Marshal.ReleaseComObject(en);
+    }
+  }
+
+  private static void VolumeKeysLoop() {
+    try {
+      bool up = RegisterHotKey(IntPtr.Zero, VK_VOLUME_UP, 0, VK_VOLUME_UP);
+      bool down = RegisterHotKey(IntPtr.Zero, VK_VOLUME_DOWN, 0, VK_VOLUME_DOWN);
+      bool mute = RegisterHotKey(IntPtr.Zero, VK_VOLUME_MUTE, MOD_NOREPEAT, VK_VOLUME_MUTE);
+      Log("volume keys without Explorer: up=" + up + " down=" + down + " mute=" + mute);
+      MSG m;
+      bool first = true;
+      while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) {
+        if (m.message != WM_HOTKEY) continue;
+        if (first) { first = false; Log("first volume key received"); }
+        ApplyVolumeKey(m.wParam.ToInt32());
+      }
+    } catch (Exception e) {
+      Log("volume keys stopped: " + e.Message);
+    }
+  }
+
+  private static void StartVolumeKeys() {
+    Thread t = new Thread(VolumeKeysLoop);
+    t.IsBackground = true; // never holds the guardian open
+    t.SetApartmentState(ApartmentState.STA);
+    t.Start();
+  }
   private static void RestoreWinlogonExplorer() {
     try {
       using (RegistryKey k = Registry.CurrentUser.OpenSubKey(WINLOGON_KEY, true)) {
@@ -448,6 +553,7 @@ internal static class MeuHubShellHost {
       return 0;
     }
 
+    StartVolumeKeys();
     Process hub = LaunchHub(exe, appArgs, cwd);
     if (hub == null) {
       EnsureExplorer();
@@ -790,6 +896,7 @@ function createConsoleBootManager(options = {}) {
     // electron-builder portable: execPath is the copy unpacked in %TEMP%<id>, deleted when the app closes;
     // the exe the person actually runs is PORTABLE_EXECUTABLE_FILE. The shell host must start that one.
     portableExePath = '',
+    appVersion = '',
     isPackaged = false,
     platform = process.platform,
     argv = process.argv,
@@ -929,11 +1036,22 @@ function createConsoleBootManager(options = {}) {
       exe: launchExe,
       args: isPackaged ? '' : `"${resolvedRoot}"`,
       cwd: isPackaged ? path.dirname(launchExe) : resolvedRoot,
+      version: String(appVersion || ''),
       updatedAt: Date.now()
     };
     fs.mkdirSync(path.dirname(targetJsonPath), { recursive: true });
     fs.writeFileSync(targetJsonPath, JSON.stringify(payload, null, 2), 'utf8');
     return payload;
+  }
+
+  // O boot é sempre da versão mais nova instalada (dono, 21/12/2026): uma cópia mais velha aberta à mão não toma o
+  // alvo de outra mais nova que ainda existe. O mesmo exe sempre grava (voltar de versão na mesma pasta é escolha).
+  function newerTargetElsewhere() {
+    let cur;
+    try { cur = JSON.parse(fs.readFileSync(targetJsonPath, 'utf8')); } catch { return ''; } // sem alvo ainda, ou ilegível: grava
+    if (!cur || !cur.exe || !cur.version || !appVersion) return '';
+    if (path.resolve(cur.exe).toLowerCase() === path.resolve(launchExe).toLowerCase() || !fs.existsSync(cur.exe)) return '';
+    return require('./auto-updater').compareSemver(cur.version, appVersion) > 0 ? cur.version : '';
   }
 
   // [perf] The registry is read off the main process, one query at a time, and reused for a few seconds: the screen
@@ -1762,7 +1880,9 @@ function createConsoleBootManager(options = {}) {
     syncShellStateFromRegistry().then(() => {
       if (!(cfg.shellBootEnabled && platform === 'win32')) return;
       try {
-        writeShellTargetManifest(); // fast (pure JSON write)
+        const newer = newerTargetElsewhere();
+        if (newer) logc('boot target kept on the newer version installed:', newer);
+        else writeShellTargetManifest(); // fast (pure JSON write)
       } catch (e) {
         logc('shell host refresh skipped:', e.message);
       }

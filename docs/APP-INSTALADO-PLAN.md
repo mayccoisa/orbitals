@@ -65,3 +65,13 @@ abertura e nome no Gerenciador de Tarefas) e confirmar P1 a P6.
 Depois do teste do dono: publicar uma versão com `--exe` para o pacote em pasta sair na release. Pendência fora deste
 PR: canal do site com o pacote em pasta (P3). Ao trocar para o app instalado, religar "Iniciar o Windows como console"
 (ele aponta para o exe antigo).
+
+## Sobra do portátil depois de passar para o app em pasta (21/12/2026, sem commit, branch `fix/volume-sem-explorer`)
+
+- **Bug:** o atualizador do app em pasta só troca os arquivos da pasta. O `OrbitalsGame.exe` portátil de antes ficava ao
+  lado, na versão velha, com os atalhos presos nele; aberto primeiro, ele regravava o `shell-host-target.json` e o boot
+  console voltava para a versão velha.
+- **Conserto:** `main/fork/old-version.js` (3ª etapa do boot, só app em pasta) passa atalhos e "Iniciar com o Windows"
+  para o exe atual e manda o portátil para a Lixeira. Portátil mais novo ou de versão ilegível fica. O alvo do boot
+  agora leva `version`, e uma cópia mais velha não toma o lugar de uma mais nova que ainda existe.
+- **Limite:** versões já publicadas não têm a trava; a proteção vale da próxima versão em diante.
