@@ -124,6 +124,10 @@ function allyCtx(patch, why) {
   // (nos ganchos de jogo: uma falha aqui nunca pode atrapalhar o início ou o fim da sessão)
   try { if (ally) ally.setContext(patch, why).catch(e => logf('ally contexto falhou:', e.message)); } catch (e) { logf('ally contexto falhou:', e.message); }
 }
+// M1/M2 trocados por fora (Armoury Crate): regravados quando a pessoa abre o Guia de outro jeito ou volta ao Orbitals
+function healAllyKeys(why) {
+  if (ally) ally.healKeys(why).catch(e => logf('ally keys failed:', e.message));
+}
 const allyFocusWins = new WeakSet();
 let updater = null;
 let hubSync = null;
@@ -1022,6 +1026,7 @@ async function guideHubContext() {
   const cfg = deps.getCfg();
   const w = deps.getWin();
   const updSt = updater ? updater.getState() : null;
+  healAllyKeys('Guia aberto');
   return {
     recentGames: candidates.slice(0, 5),
     recentCaptures,
@@ -3053,6 +3058,12 @@ function startup(globalShortcut) {
     if (startupFocus) startupFocus.guardBackgroundLaunch({ tag: 'console-boot', durationMs: 6000 });
     consoleBoot.startup().catch(e => logf('consoleBoot startup failed:', e.message));
   }
+  // atalhos antes do controle: quando ele responde, o M1/M2 já tem quem atenda
+  if (guide && globalShortcut) {
+    guide.applyHotkey(globalShortcut, () => {
+      if (deps && typeof deps.toggleGuide === 'function') deps.toggleGuide();
+    });
+  }
   // (ALLY-MODO-CONTROLE D2) fora da fila do estágio 3: em modo desktop o analógico não navega no Orbitals
   if (ally) {
     const c = deps && deps.getCfg ? deps.getCfg() : null;
@@ -3061,11 +3072,6 @@ function startup(globalShortcut) {
     // na volta da suspensão o chip do controle recomeça do zero; 4 s para o Windows achar o aparelho de novo
     try { require('electron').powerMonitor.on('resume', () => { setTimeout(() => ally.reapply('volta da suspensão').catch(e => logf('ally resume failed:', e.message)), 4000).unref(); }); }
     catch (e) { logf('ally: aviso de volta da suspensão indisponível:', e.message); }
-  }
-  if (guide && globalShortcut) {
-    guide.applyHotkey(globalShortcut, () => {
-      if (deps && typeof deps.toggleGuide === 'function') deps.toggleGuide();
-    });
   }
   if (captures) {
     captures.applyHotkey(globalShortcut);
@@ -3274,7 +3280,7 @@ module.exports = {
       allyFocusWins.add(w);
       w.on('minimize', () => allyCtx({ onDesktop: true }, 'área de trabalho do Windows'));
       w.on('restore', () => allyCtx({ onDesktop: false }, 'Orbitals de volta'));
-      w.on('focus', () => allyCtx({ onDesktop: false }, 'Orbitals em foco'));
+      w.on('focus', () => { allyCtx({ onDesktop: false }, 'Orbitals em foco'); healAllyKeys('Orbitals em foco'); });
     }
     return startupFocus ? startupFocus.onWindowShown(w) : false;
   },

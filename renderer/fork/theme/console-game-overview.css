@@ -21,7 +21,7 @@
 
 /* [FORK] Perfil do jogo · Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md D1 a D7). Medidas do mock em u de 1920×1080,
    aqui em --gu com piso em px para o HD (1366×768). Estado por fundo e cor; foco é o anel branco do Console. */
-.fkc > .fkg[data-view="stage"] .fkg-bg { inset: 0; opacity: 1; filter: none; background-position: center top; }
+.fkc > .fkg[data-view="stage"] .fkg-bg { inset: 0; opacity: 1; filter: none; }
 body.perf-low .fkc > .fkg[data-view="stage"] .fkg-bg { opacity: 1; }
 .fkc > .fkg[data-view="stage"] .fkg-bg::after {
   background:

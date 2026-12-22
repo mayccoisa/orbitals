@@ -250,7 +250,6 @@
           ...(snap.scan ? snap.scan.rows() : []), // VARREDURA-BIBLIOTECA D1, D4
           { section: t('Jogos locais'), id: 'openLocalScan', type: 'link', title: t('Gerenciar Jogos Locais'), sub: t({ one: '1 pasta monitorada, importar executáveis e jogos movidos', other: '{n} pastas monitoradas, importar executáveis e jogos movidos' }, { n: folderCount }), val: t({ one: '1 jogo', other: '{n} jogos' }, { n: localCount }) },
           { id: 'openLibLogs', type: 'link', title: t('Logs da biblioteca') },
-          { section: t('Início'), id: 'toggleHomeFoco', type: 'toggle', title: t('Início novo (beta)'), sub: t('Jogo em destaque, Perfil no Start e Configurações no Select. Vale a partir da próxima abertura'), on: !!ui.homeFoco }, // [FORK] HOME-FOCO-NO-JOGO H2
           { section: t('Na biblioteca'), id: 'toggleLib3d', type: 'toggle', title: t('Capas 3D'), sub: t('Caixinhas em 3D ao navegar pelas plataformas'), on: ui.lib3d !== false },
           { id: 'toggleRepackTab', type: 'toggle', title: t('Aba Repacks'), sub: t('Mostra a aba de repacks na Biblioteca'), on: ui.repackTab !== false },
           // [FORK] Abertura por plataforma (docs/ABERTURA-PLATAFORMA-PLAN.md): desligada, o jogo abre no slide de hoje
@@ -545,8 +544,7 @@
         else if (rowId === 'openLocalScan' || rowId === 'openLibLogs') {
           if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) { back._fkClose(); window.FORK_LOCAL_LIB.openModal(rowId === 'openLibLogs' ? 'history' : 'scan'); return; }
           statusMsg = t('Gerenciador de jogos locais indisponível no momento.');
-        } else if (rowId === 'toggleHomeFoco') saveUiPatch({ homeFoco: !ui.homeFoco }); // [FORK] HOME-FOCO-NO-JOGO H2
-        else if (rowId === 'toggleLib3d') saveUiPatch({ lib3d: ui.lib3d === false });
+        } else if (rowId === 'toggleLib3d') saveUiPatch({ lib3d: ui.lib3d === false });
         else if (rowId === 'toggleRepackTab') saveUiPatch({ repackTab: ui.repackTab === false });
         // [FORK] abertura por plataforma: liga a cena e já a busca, para a próxima abertura não esperar o download
         else if (rowId === 'toggleBootAnim') {

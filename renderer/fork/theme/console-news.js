@@ -69,7 +69,7 @@
 
   function tabsHtml() {
     // [FORK] H12 (HOME-FOCO-NO-JOGO): glifo de botão só no rodapé de dicas, nunca nas abas
-    const tabs = FILTERS.map(f => `<button type="button" class="fkl-tab${st.filter === f.id ? ' sel' : ''}" data-ntab="${f.id}" data-fx data-fx-group="news-tabs" data-fx-id="ntab-${f.id}" data-fx-hints="ok:${t('Filtrar')};ltrt:${t('Trocar filtro')}">${ico(f.icon)}<span>${esc(f.label)}</span></button>`).join('');
+    const tabs = FILTERS.map(f => `<button type="button" class="fkl-tab${st.filter === f.id ? ' sel' : ''}" data-ntab="${f.id}" data-fx data-fx-tab data-fx-group="news-tabs" data-fx-id="ntab-${f.id}" data-fx-hints="ok:${t('Filtrar')};ltrt:${t('Trocar filtro')}">${ico(f.icon)}<span>${esc(f.label)}</span></button>`).join('');
     return `<div class="fkn-top">
       <nav class="fkl-tabs fkn-tabs" aria-label="${t('Filtro de notícias')}">${tabs}</nav>
       <button type="button" class="fkc-btn fkn-refresh" data-nrefresh data-fx data-fx-group="news-tabs" data-fx-id="n-refresh" data-fx-hints="ok:${t('Atualizar notícias')}">${st.loading ? t('Atualizando…') : t('Atualizar')}</button>
@@ -200,7 +200,7 @@
       ? st.filtered.map((it, i) => {
           const dt = fmtDateTime(it.dateMs);
           const tag = it.gameTitle || it.source || '';
-          return `<button type="button" class="fkn-item${i === st.sel ? ' is-active' : ''}" data-ni="${i}" data-fx data-fx-group="content" data-fx-id="news-${i}"${i === st.sel ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ler matéria')};right:${t('Ler matéria')};ltrt:${t('Filtro')};back:${t('Barra')}">
+          return `<button type="button" class="fkn-item${i === st.sel ? ' is-active' : ''}" data-ni="${i}" data-fx data-fx-group="content" data-fx-id="news-${i}"${i === st.sel ? ' data-fx-default' : ''} data-fx-hints="ok:${t('Ler matéria')};right:${t('Ler matéria')};ltrt:${t('Filtro')};back:${t('Início')}">
             <span class="fkn-thumb">${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ico('news')}</span>
             <span class="fkn-item-copy">
               <span class="fkn-item-meta">${esc(tag)}${dt ? ` · ${ico('calendar')}${esc(dt)}` : ''}</span>

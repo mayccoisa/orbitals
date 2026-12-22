@@ -139,8 +139,7 @@
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const platName = sh => (sh && (sh.name || sh.title || sh.id)) || '';
   const coverOf = (ctx, g) => (ctx && ctx.getCoverUrl ? ctx.getCoverUrl(g) : '') || '';
-  const heroOf = (ctx, g) => (g.art && (g.art.hero || g.art.front)) || (g.info && (g.info.bg || (g.info.shots && g.info.shots[0]))) || coverOf(ctx, g);
-  const cssUrl = u => `url("${String(u).replace(/["\\\n]/g, c => '\\' + c)}")`;
+  const heroOf = (ctx, g) => root.FORK_ARTE.melhor(g, () => coverOf(ctx, g));
   const lowFx = () => {
     const b = root.document && root.document.body;
     const reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -181,9 +180,9 @@
     // nothing played yet (a new account): say where the history will be, next to the whole library (dono, 30/11/2026)
     const emptyTile = `<div class="fkh-tile fkh-tile-lib" role="note" style="width:calc(var(--s) * 2);cursor:default"><span>${t('Seu histórico aparece aqui')}</span><small>${t('Abra um jogo e ele fica nesta fileira')}</small></div>`;
     return `
-      <div class="fkh-scroll${st.hf ? ' fkh-hf' : ''}">
+      <div class="fkh-scroll">
         <section class="fkh-top">
-          ${st.hf ? '<div class="fkh-hero" aria-live="polite"></div>' : ''}
+          <div class="fkh-hero" aria-live="polite"></div>
           <h2 class="fkh-rail-title">${t('Jogados recentemente')}</h2>
           <div class="fkh-row" role="list" aria-label="${t('Jogos recentes')}">${tiles || emptyTile}${libTile}</div>
         </section>
@@ -197,13 +196,16 @@
     if (!bd || st.bgUrl === url) return;
     st.bgUrl = url;
     const layers = bd.querySelectorAll('.fkh-bg-layer');
-    const next = layers[st.bgFlip ? 0 : 1];
-    const prev = layers[st.bgFlip ? 1 : 0];
-    st.bgFlip = !st.bgFlip;
-    next.style.backgroundImage = url ? cssUrl(url) : 'none';
-    bd.classList.toggle('fkh-bg-instant', lowFx());
-    next.classList.add('on');
-    prev.classList.remove('on');
+    const next = layers[layers[0].classList.contains('on') ? 1 : 0]; // a que não está na tela, mesmo se o Início remontou
+    const prev = layers[next === layers[0] ? 1 : 0];
+    // a troca espera a imagem abrir: medida, ela entra já no tamanho certo para a tela
+    const dono = st;
+    root.FORK_ARTE.por(next, url).then(ok => {
+      if (!ok || (st && (st !== dono || st.bgUrl !== url))) return;
+      bd.classList.toggle('fkh-bg-instant', lowFx());
+      next.classList.add('on');
+      prev.classList.remove('on');
+    });
   }
 
   function showFocus(idx) {
@@ -216,7 +218,7 @@
       const bg = heroOf(st.ctx, e.game);
       if (bg) setBackdrop(bg);
     }
-    if (st.hf && e) paintHero(e);
+    if (e) paintHero(e);
   }
 
   // ---- destaque do jogo em foco (HOME-FOCO-NO-JOGO H7): sem botões e sem glifos (H12) ----
@@ -422,8 +424,8 @@
     st = {
       host, ctx, shell, entries, token: Symbol('home'), rails: null,
       row: buildRow(entries, ctx.getGameStats() || {}, (cfg && cfg.ui && cfg.ui.favorites) || [], ROW_LIMIT),
-      total: entries.length, focusId: null, focusIdx: null, bgUrl: null, bgFlip: false, railTimer: null, covers: null,
-      hf: !!(cfg && cfg.ui && cfg.ui.homeFoco), heroTimer: null, vault: null, vaultFailed: false, achMap: null // [FORK] HOME-FOCO-NO-JOGO
+      total: entries.length, focusId: null, focusIdx: null, bgUrl: null, railTimer: null, covers: null,
+      heroTimer: null, vault: null, vaultFailed: false, achMap: null // [FORK] HOME-FOCO-NO-JOGO
     };
     host.innerHTML = shellHtml();
     st.scroller = host.querySelector('.fkh-scroll');

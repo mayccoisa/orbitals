@@ -20,6 +20,9 @@ Decisões fechadas com o dono em 14/12/2026, por grilling.
 | H11 | Com a chave, **LB/RB circula só entre as quatro seções** (da Loja volta ao Início); o Perfil abre só pelo avatar ou pelo Start. **Dentro do Perfil, LB/RB troca as abas** dele, no lugar de LT/RT. | pedido do dono, 14/12 |
 | H12 | **Glifo de botão (A, LB, RB, Start, Select…) só aparece no rodapé.** Proibido no header e dentro de botões das telas. | pedido do dono, 14/12 |
 | H10 | Música sai do header e vira item da plataforma **Apps** (o sistema `media` de hoje, com Stremio e Nuvio), junto com o Discord. Até a fatia 3 entrar, a Música continua no header para não sumir. | pedido do dono, fatia 3 |
+| H13 | **O Início novo é o único** (revoga H2 e P1): a chave `ui.homeFoco` e a casca antiga foram apagadas; valor salvo no config é ignorado. | pedido do dono, 22/12 |
+| H14 | **Aba nunca recebe seta.** Só LB/RB (LT/RT nas internas) ou clique; o foco fica sempre abaixo dela. No código: `data-fx-tab` no botão, que o `focus-engine.js` pula. B sai da tela para o Início; no Início, vai aos ícones do topo. | pedido do dono, 22/12 |
+| H15 | A arte de fundo se ajusta à tela (`renderer/fork/util/arte-fundo.js` e `.css`): paisagem perde no máximo 28% dos lados; capa aparece inteira à direita sobre ela mesma desfocada. | pedido do dono, 22/12 |
 
 ## Decisões provisórias (confirmar com o dono)
 

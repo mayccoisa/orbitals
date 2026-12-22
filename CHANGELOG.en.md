@@ -2,6 +2,22 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.0-nightling.3] · 2026-12-22
+
+### What's new
+- **New Home for everyone in Console mode:** the old Home is gone, along with the "New Home (beta)" option in Settings. Start opens your Profile and Select opens Settings.
+- **Tabs only with LB/RB or a click:** the arrows no longer stop on tab buttons. Focus goes straight to the content below them. Inside Library, News, Store and Activity, LT/RT switches the inner tabs.
+- **B goes back to Home:** from any section, B returns to Home. On Home, B takes you to the icons at the top (Friends, Notifications, Settings and Profile).
+- **Game background fits the screen:** the image behind the game adapts to the device's resolution on Home and on the game page. When there is only a cover, it shows whole on the right instead of being blown up.
+
+### Improvements and fixes
+- **M1 and M2 on the ROG Ally no longer stop:** with "M1 e M2 do ROG Ally (F13)" picked in Guide button, Orbitals writes the buttons again when a game opens or closes, after sleep, when the Guide opens and when you come back to Orbitals. If the controller is slow to show up at boot, it tries again.
+- **Volume on the ROG Ally works right away:** when starting in Console mode, the volume buttons work right after an update, without waiting for the next sign-in, and recover by themselves if they stop.
+- **Activity icons in Console mode:** back to the right size in Overview, Retrospective and Recent sessions.
+- **Scrollbar:** lists such as Notes use the thin Orbitals scrollbar.
+- **Library stays on the same tab:** when a scan finishes, the screen no longer goes back to Platforms by itself.
+- **Music:** YouTube Music recommendations and Spotify songs show up again.
+
 ## [1.39.0-nightling.2] · 2026-12-22
 
 ### Improvements and fixes

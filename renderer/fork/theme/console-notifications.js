@@ -90,7 +90,7 @@
     currentItems = data.items || [];
     if (n) n.updateBadges(data);
 
-    const pills = FILTERS.map(fl => `<button type="button" class="fkc-tab ${activeFilter === fl.id ? 'sel' : ''}" data-cfilter="${fl.id}" data-fx data-fx-group="notif-filters" data-fx-id="nf-${fl.id}" data-fx-hints="ok:${t('Filtrar')};ltrt:${t('Trocar filtro')}">${esc(fl.label)}</button>`).join('');
+    const pills = FILTERS.map(fl => `<button type="button" class="fkc-tab ${activeFilter === fl.id ? 'sel' : ''}" data-cfilter="${fl.id}" data-fx data-fx-tab data-fx-group="notif-filters" data-fx-id="nf-${fl.id}" data-fx-hints="ok:${t('Filtrar')};ltrt:${t('Trocar filtro')}">${esc(fl.label)}</button>`).join('');
     const listHtml = currentItems.length
       ? currentItems.map(it => `
           <button type="button" class="fkc-notif-card ${it.read ? '' : 'unread'}" data-cnid="${esc(it.id)}" data-fx data-fx-group="notif-list" data-fx-id="nc-${esc(it.id)}" data-fx-hints="ok:${t('Abrir')};x:${t('Dispensar')};y:${t('Marcar lidas')};back:${t('Fechar')}">

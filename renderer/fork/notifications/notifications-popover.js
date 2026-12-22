@@ -409,7 +409,7 @@ window.FORK_NOTIFICATIONS = (() => {
     const syncTag = (s && (s.origin === 'cloud' || s.syncedAt)) ? ` · ${t('Sincronizada')}` : (sh && s.includeInCloud ? ` · ${t('Na fila da nuvem')}` : (isShortLocal ? ` · ${t('Apenas local (< 5 min)')}` : ''));
     return { isShortLocal, syncTag };
   };
-  const wrapShortSessionRow = (rowBtn, i, on) => on ? `<div class="fkp-sess-item">${rowBtn}<button type="button" class="fkp-sess-cloud-btn" data-pcloud="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-cloud-${i}" data-fx-hints="ok:${t('Enviar à nuvem')};back:${t('Barra')}">${t('Enviar à nuvem')}</button></div>` : rowBtn;
+  const wrapShortSessionRow = (rowBtn, i, on) => on ? `<div class="fkp-sess-item">${rowBtn}<button type="button" class="fkp-sess-cloud-btn" data-pcloud="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-cloud-${i}" data-fx-hints="ok:${t('Enviar à nuvem')};back:${t('Início')}">${t('Enviar à nuvem')}</button></div>` : rowBtn;
   const wireShortSessionCloud = (host, list, onUpd, eng) => host && host.querySelectorAll('[data-pcloud]').forEach(btn => btn.addEventListener('click', async () => {
     const idx = Number(btn.getAttribute('data-pcloud')), s = list && list[idx], f = window.boxshelf && window.boxshelf.fork;
     if (!s || !f || !f.activityIncludeInCloud) return;

@@ -1506,6 +1506,8 @@ function createSystemGuideManager(opts = {}) {
   const dataDir = opts.dataDir || os.tmpdir();
   const log = opts.log || (() => {});
   const configFile = path.join(dataDir, 'guide-config.json');
+  const setTimer = opts.setTimer || ((fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; });
+  const clearTimer = opts.clearTimer || clearTimeout;
   const dllDir = path.join(dataDir, 'guide');
   const csHash = crypto.createHash('sha1').update(CS_SOURCE).digest('hex').slice(0, 12);
   const dllPath = path.join(dllDir, `sysguide-${csHash}.dll`);
@@ -1520,12 +1522,12 @@ function createSystemGuideManager(opts = {}) {
   let lastStateAt = 0;
 
   function loadConfig() {
-    try {
-      if (fs.existsSync(configFile)) {
-        const raw = JSON.parse(fs.readFileSync(configFile, 'utf8'));
-        return normalizeConfig(raw);
-      }
-    } catch {}
+    // arquivo cortado (energia, app morto no meio da troca de versão) não pode virar Alt+G calado: vale a cópia
+    for (const f of [configFile, configFile + '.bak']) {
+      try {
+        if (fs.existsSync(f)) return normalizeConfig(JSON.parse(fs.readFileSync(f, 'utf8')));
+      } catch (e) { log('[fork:guide]', path.basename(f), 'ilegível:', e.message); }
+    }
     return normalizeConfig(DEFAULT_CONFIG); // (normalizado: traz o holdR3ToOpen derivado)
   }
 
@@ -1550,7 +1552,30 @@ function createSystemGuideManager(opts = {}) {
   let registeredAccel = '';
   let guideTriggerFn = null;
 
+  // Tecla ocupada (a versão antiga ainda fechando depois de atualizar, por exemplo) é tentada de novo até soltar
+  let retryT = null, retryN = 0;
+  const complained = new Set();
+  function complain(msg, k) { if (!complained.has(k)) { complained.add(k); log(msg, k); } }
+  function retryHotkeys() {
+    if (retryT || !globalShortcutRef) return;
+    retryT = setTimer(() => {
+      retryT = null;
+      if (!globalShortcutRef) return;
+      registerMain();
+      if (allyWanted) registerAlly();
+    }, retryN++ < 10 ? 3000 : 30000);
+  }
+  function registerMain() {
+    const accel = toElectronAccelerator(config.guideHotkey);
+    if (!accel || registeredAccel === accel) return true;
+    const ok = !!globalShortcutRef.register(accel, () => { if (guideTriggerFn) guideTriggerFn(); });
+    if (ok) { registeredAccel = accel; complained.delete(accel); } else { complain('guide hotkey already taken by another program:', accel); retryHotkeys(); }
+    return ok;
+  }
+
   function disposeHotkey() {
+    clearTimer(retryT);
+    retryT = null;
     if (globalShortcutRef && registeredAccel) {
       try { globalShortcutRef.unregister(registeredAccel); } catch (e) { log('guide hotkey unregister error:', e.message); }
     }
@@ -1561,17 +1586,17 @@ function createSystemGuideManager(opts = {}) {
     if (globalShortcut) globalShortcutRef = globalShortcut;
     if (typeof onTrigger === 'function') guideTriggerFn = onTrigger;
     disposeHotkey();
+    retryN = 0;
+    // M1/M2 valem ao abrir, sem esperar o controle: ele pode já estar gravado pela versão anterior
+    if (globalShortcutRef && config.guideHotkey === 'F13') setAllyKeys(true);
+    else if (globalShortcutRef && allyWanted) registerAlly();
     const accel = toElectronAccelerator(config.guideHotkey);
     if (!globalShortcutRef || !accel) {
       return { ok: true, registered: false, hotkey: config.guideHotkey, accel: '' };
     }
     try {
-      const ok = globalShortcutRef.register(accel, () => {
-        if (guideTriggerFn) guideTriggerFn();
-      });
-      if (ok) registeredAccel = accel;
-      else log('guide hotkey already taken by another program:', accel);
-      return { ok: !!ok, registered: !!ok, hotkey: config.guideHotkey, accel };
+      const ok = registerMain();
+      return { ok, registered: ok, hotkey: config.guideHotkey, accel };
     } catch (e) {
       log('guide hotkey register error:', e.message);
       return { ok: false, registered: false, hotkey: config.guideHotkey, accel };
@@ -1580,14 +1605,18 @@ function createSystemGuideManager(opts = {}) {
 
   // M1/M2 gravados no chip do Ally. Segurar repete a tecla: só o primeiro aperto da rajada conta, senão o Guia abre e fecha
   const ALLY_KEYS = ['F17', 'F18'];
-  let allyKeys = [];
+  let allyKeys = [], allyWanted = false;
   let allyLast = 0, allyBurst = false;
   function setAllyKeys(on) {
     if (!globalShortcutRef) return [];
-    if (on === (allyKeys.length > 0)) return allyKeys;
+    allyWanted = !!on;
+    if (on) return registerAlly();
     for (const k of allyKeys) { try { globalShortcutRef.unregister(k); } catch (e) { log('ally key unregister error:', k, e.message); } }
     allyKeys = [];
-    if (on) for (const k of ALLY_KEYS) {
+    return allyKeys;
+  }
+  function registerAlly() {
+    for (const k of ALLY_KEYS.filter(x => !allyKeys.includes(x))) {
       try {
         const ok = globalShortcutRef.register(k, () => {
           // a 1ª repetição do Windows pode levar 1 s; as seguintes vêm coladas
@@ -1596,7 +1625,7 @@ function createSystemGuideManager(opts = {}) {
           allyBurst = again;
           if (!again && guideTriggerFn) guideTriggerFn();
         });
-        if (ok) allyKeys.push(k); else log('ally key already taken by another program:', k);
+        if (ok) { allyKeys.push(k); complained.delete(k); } else { complain('ally key already taken by another program:', k); retryHotkeys(); }
       } catch (e) { log('ally key register error:', k, e.message); }
     }
     return allyKeys;
@@ -1609,7 +1638,10 @@ function createSystemGuideManager(opts = {}) {
     config = normalizeConfig({ ...config, ...(patch || {}) });
     try {
       fs.mkdirSync(path.dirname(configFile), { recursive: true });
-      fs.writeFileSync(configFile, JSON.stringify(config, null, 2), 'utf8');
+      // a cópia primeiro, inteira, e só depois o arquivo: um corte no meio nunca estraga os dois (menos de 1 KB cada)
+      const txt = JSON.stringify(config, null, 2);
+      fs.writeFileSync(configFile + '.bak', txt, 'utf8');
+      fs.writeFileSync(configFile, txt, 'utf8');
     } catch (e) {
       log('guide config save error:', e.message);
     }
@@ -1933,6 +1965,7 @@ function createSystemGuideManager(opts = {}) {
     prewarmT = null;
     setAllyKeys(false);
     disposeHotkey();
+    globalShortcutRef = null;
     if (proc) {
       const p = proc;
       proc = null;

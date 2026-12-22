@@ -42,7 +42,6 @@
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const normKey = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-  const cssUrl = u => `url("${String(u).replace(/["\\\n]/g, c => '\\' + c)}")`;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
   const home = () => root.FORK_CONSOLE_HOME || null;
 
@@ -314,7 +313,7 @@
   const ov = () => root.FORK_CONSOLE_GAME_OVERVIEW || null;
   const stageHelpers = () => ({ esc, gameInfo, platName, sections: sectionsOf(st.game), isFavorite, hasMenu: !!gmenu(), once, fmtDuration, fmtWhen, buildDayChart, findVaultEntry, setPanel, isCurrent: owner => st === owner });
   function shellHtml() {
-    return `<div class="fkg-bg" aria-hidden="true"></div><div class="fkg-scroll">
+    return `<div class="fkg-bg" aria-hidden="true"><div class="fkg-art"></div></div><div class="fkg-scroll">
       ${ov() ? ov().stageHtml(st, stageHelpers()) : `<h1 class="fkg-title" id="fkg-title">${esc(st.game.title)}</h1>`}
       <section class="fkg-section" data-section hidden aria-labelledby="fkg-section-title"><h2 class="fkg-section-title" id="fkg-section-title"></h2><div class="fkg-panel" id="fkg-panel" role="region" aria-labelledby="fkg-section-title"></div></section>
     </div>`;
@@ -709,7 +708,7 @@
     st = { game, shelf, ctx, engine, el, mountEl, tab: 'overview', view: 'stage', cache: new Map(), opener: engine.focused(), offFocus: null };
     el.innerHTML = shellHtml();
     const hero = heroOf(ctx, game);
-    if (hero) el.querySelector('.fkg-bg').style.backgroundImage = cssUrl(hero);
+    root.FORK_ARTE.por(el.querySelector('.fkg-art'), hero);
     el.addEventListener('click', e => {
       if (e.target && e.target.closest && e.target.closest('[data-play]')) play();
       else if (e.target && e.target.closest && e.target.closest('[data-fav]')) toggleFav();
@@ -758,7 +757,7 @@
   }
 
   // [FORK] CONSOLE-AJUSTES 4: arte nova troca com o perfil aberto (default-covers.js)
-  const refreshArt = () => !!(D() && D().refreshProfileArt(st, heroOf, cssUrl));
+  const refreshArt = () => !!(D() && D().refreshProfileArt(st, heroOf));
   const api = { open, close, onAction, refreshArt, cycleTab, tabsOf, installAction, findVaultEntry, gameInfo, filterAndSortAchievements, buildSessionChart, buildDayChart, aboutHtml, TABS, sectionsOf, palcoNav, isOpen: () => !!st, isLightboxOpen: () => !!lb, getTab: () => (st ? st.tab : null), getView: () => (st ? st.view : null) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_CONSOLE_GAME = api;

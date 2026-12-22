@@ -32,10 +32,8 @@
       const same = pickSpatial(from, rects, dir, i => groups[i] === fromGroup);
       if (same >= 0) return same;
     }
-    if (dir === 'up' && fromGroup !== 'bar') {
-      return pickSpatial(from, rects, dir, i => groups[i] !== 'bar');
-    }
-    return pickSpatial(from, rects, dir, null);
+    // do conteúdo para a barra do topo, só com o B
+    return pickSpatial(from, rects, dir, fromGroup === 'bar' ? null : i => groups[i] !== 'bar');
   }
 
   function cycle(stops, current, delta) {
@@ -90,7 +88,7 @@
       const list = [], rects = [];
       for (let i = 0; i < nodes.length; i++) {
         const el = nodes[i];
-        if (!el || !el.isConnected) continue;
+        if (!el || !el.isConnected || el.hasAttribute('data-fx-tab')) continue; // aba só troca por LB/RB, LT/RT ou clique
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) { list.push(el); rects.push(r); }
       }

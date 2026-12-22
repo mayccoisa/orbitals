@@ -24,7 +24,7 @@ for (const [hotkey, accel] of [['Ctrl+Shift+G', 'CommandOrControl+Shift+G'], ['F
     const s = setup(t, { guideHotkey: hotkey });
     let opened = 0;
     assert.equal(s.m.applyHotkey(s.gs, () => { opened++; }).registered, true);
-    assert.deepEqual([...s.reg.keys()], [accel]);
+    assert.deepEqual([...s.reg.keys()], hotkey === 'F13' ? ['F17', 'F18', 'F13'] : [accel]);
     s.reg.get(accel)();
     assert.equal(opened, 1);
   });
@@ -35,7 +35,7 @@ test('M1/M2: mudar outra opção do Guia não derruba o atalho', t => {
   s.m.applyHotkey(s.gs, () => {});
   s.m.setConfig({ holdR3ToOpen: false });
   s.m.setConfig({ fpsOverlayPosition: 'top-right' });
-  assert.deepEqual([...s.reg.keys()], ['F13']);
+  assert.deepEqual([...s.reg.keys()].sort(), ['F13', 'F17', 'F18']);
   assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, 'guide-config.json'), 'utf8')).guideHotkey, 'F13');
 });
 
@@ -80,7 +80,7 @@ test('M1/M2 gravados no Ally: F17 e F18 abrem o Guia, e segurar o botão abre um
   s.m.applyHotkey(s.gs, () => { opened++; });
   s.m.setAllyKeys(true);
   s.m.setAllyKeys(true);
-  assert.deepEqual([...s.reg.keys()], ['F13', 'F17', 'F18']);
+  assert.deepEqual([...s.reg.keys()].sort(), ['F13', 'F17', 'F18']);
   for (let i = 0; i < 5; i++) s.reg.get('F18')();
   assert.equal(opened, 1);
   s.m.setAllyKeys(false);

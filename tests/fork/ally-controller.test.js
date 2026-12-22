@@ -377,7 +377,7 @@ test('M1/M2: chip que some na volta da suspensão é regravado sozinho, e a troc
   assert.strictEqual(chip.calls.length, 4, 'boot + 2 sem achar + 1 que gravou');
   fora = 9;
   assert.strictEqual((await ally.reapply('volta da suspensão')).ok, false);
-  assert.strictEqual(chip.calls.length, 7, 'desiste depois de 3');
+  assert.strictEqual(chip.calls.length, 10, 'desiste depois de 6');
   fora = 0;
   assert.strictEqual((await ally.setMode('desktop')).ok, true);
 });

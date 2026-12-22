@@ -56,22 +56,20 @@
     const a = game.art || {};
     return a.front || (root.FORK_LAZY_COVERS && root.FORK_LAZY_COVERS.realArtOf ? root.FORK_LAZY_COVERS.realArtOf(game) : '') || '';
   }
-  function loadHero(img, game, cover) {
+  // a primeira imagem que abrir, larga antes da capa; tamanho e posição vêm do ajuste à tela (util/arte-fundo.js)
+  async function loadHero(box, game, cover) {
     const a = game.art || {};
     const inf = game.info || {};
     const shots = Array.isArray(inf.shots) ? inf.shots : [];
     const sources = new Set([a.hero, inf.bg, ...shots].filter(url =>
       typeof url === 'string' && url && url !== cover && url !== a.front));
     if (cover) sources.add(cover);
-    const candidates = sources.values();
-    function next() {
-      const url = candidates.next().value;
-      if (!url || !img.isConnected) { img.remove(); return; }
-      img.classList.toggle('from-cover', url === cover);
-      img.src = url;
+    for (const url of sources) {
+      const r = await root.FORK_ARTE.medir(url);
+      if (!box.isConnected) return;
+      if (r) { root.FORK_ARTE.por(box, url); return; }
     }
-    img.addEventListener('error', next);
-    next();
+    box.remove();
   }
   function platformLabel(game, shelf, ctx) {
     const meta = (ctx && ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
@@ -342,7 +340,7 @@
       <div class="fkd-game" data-game-id="${esc(game.id)}">
         <header class="fkd-hero">
           <div class="fkd-hero-media" aria-hidden="true">
-            <img class="fkd-hero-art" alt="" decoding="async">
+            <div class="fkd-hero-art" aria-hidden="true"></div>
             <div class="fkd-hero-veil"></div>
           </div>
           <button type="button" class="fkd-back" data-dg="back" title="${t('Voltar (Esc)')}">${ICONS.back}<span>${t('Voltar')}</span></button>

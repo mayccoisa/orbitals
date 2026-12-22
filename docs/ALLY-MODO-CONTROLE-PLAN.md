@@ -159,3 +159,20 @@ trata o Armoury Crate; ler os botões direto do chip é ideia não testada).
   Sem F13, os botões não são tocados; desligou, voltam ao padrão (`8E`/`8F`). O Guia ignora a repetição de segurar.
   **Falta conferir no aparelho:** apertar M1 e M2 num boot console, no modo Desktop e depois de suspender.
 - **Vigia do Armoury Crate:** espera mais 15 s com o processo de pé antes de registrar sucesso; se o Windows o encerra, tenta de novo.
+
+## M1, M2 e volume não param entre versões (22/12/2026, dono, depois da nightling.2)
+
+Causas achadas no código, cada uma com teste em `tests/fork/ally-botoes-contrato.test.js`:
+- Controle ausente na primeira procura do boot virava "não tem Ally" até reabrir o app. Agora o aparelho visto uma vez
+  fica lembrado (`seen` no `ally-config.json`) e a gravação é tentada por cerca de 2 min.
+- Tecla ainda presa pela versão antiga no reinício da atualização não era tentada de novo. Agora é, até soltar.
+- Nada regravava o M1/M2 quando o Armoury Crate aplicava o perfil do jogo. Agora: 5, 20 e 60 s depois de o jogo abrir,
+  3 s depois de fechar, ao abrir o Guia e ao voltar ao Orbitals (no máximo uma vez por minuto). Só as teclas, sem o modo.
+- O volume dependia do guardião do login, que depois de atualizar ainda é o da versão antiga. Agora o Orbitals aberto
+  sobe o próprio vigia (`MeuHubShellHost.exe --volume-keys <pid>`), que solta as teclas com o Explorer de pé e fecha junto.
+- `guide-config.json` cortado voltava calado para Alt+G. Agora a gravação é atômica e há uma cópia `.bak`.
+
+Trava: `scripts/portao-ally.mjs` roda antes da Nightling e da estável; teste pulado também barra.
+**Falta conferir no aparelho:** o motivo exato de cada parada que o dono viu (o log do Ally não foi lido), e se regravar as
+teclas com o jogo aberto passa despercebido. Durante o jogo, depois do primeiro minuto, uma troca feita pelo Armoury Crate
+só é desfeita ao abrir o Guia pelo R3, voltar ao Orbitals ou fechar o jogo.

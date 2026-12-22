@@ -509,7 +509,7 @@
           const hrs = fmtDuration(entry.stat && entry.stat.totalSec);
           const when = fmtWhen(entry.stat && entry.stat.lastMs);
           return `<button type="button" class="fkl-tile" data-pgi="${i}" data-fx data-fx-group="content" data-fx-id="p-top-${esc(g.id)}"
-            data-fx-hints="ok:${t('Abrir jogo')};back:${t('Barra')}">
+            data-fx-hints="ok:${t('Abrir jogo')};back:${t('Início')}">
             <span class="fkl-cover"><span class="fkp-rank-badge${i === 0 ? ' top1' : ''}">#${i + 1}</span>${root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : `<span class="fkl-cover-fallback">${esc(g.title)}</span>`}${cov ? `<img class="fkl-cover-img" src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}</span>
             <span class="fkl-name">${esc(g.title)}</span>
             <span class="fkl-hours">${ico('clock')}${esc(hrs)}</span>
@@ -531,7 +531,7 @@
           const platLabel = (sh && (sh.name || sh.title)) || String(s.systemId || '').toUpperCase();
           const syncLabel = cm.syncTag ? cm.syncTag.replace(/^\s*·\s*/, '') : '';
           const metaTail = [s.deviceName, syncLabel].filter(Boolean).join(' · ');
-          const rowBtn = `<button type="button" class="fkp-sess-row" data-psess="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-${i}" data-fx-hints="ok:${t('Ver resumo da sessão')};back:${t('Barra')}">
+          const rowBtn = `<button type="button" class="fkp-sess-row" data-psess="${i}" data-fx data-fx-group="content" data-fx-id="p-sess-${i}" data-fx-hints="ok:${t('Ver resumo da sessão')};back:${t('Início')}">
             <span class="fkp-sess-thumb">${cov ? `<img src="${esc(cov)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fkp-sess-ico">${ico('game')}</span>`}</span>
             <span class="fkp-sess-info">
               <span class="fkp-sess-title">${esc(g ? g.title : s.title)}</span>
@@ -567,7 +567,7 @@
         <div class="fkp-hero-bg" aria-hidden="true"></div>
         <div class="fkp-hero-top">
           <div class="fkp-identity">
-            <button type="button" class="fkp-avatar-ring fkp-avatar-btn" data-p-avatar data-fx data-fx-group="content" data-fx-id="p-avatar" data-fx-hints="ok:${t('Trocar avatar')};back:${t('Barra')}" aria-label="${esc(t('Trocar imagem do perfil'))}">
+            <button type="button" class="fkp-avatar-ring fkp-avatar-btn" data-p-avatar data-fx data-fx-group="content" data-fx-id="p-avatar" data-fx-hints="ok:${t('Trocar avatar')};back:${t('Início')}" aria-label="${esc(t('Trocar imagem do perfil'))}">
               ${avatarSrc ? `<img src="${esc(avatarSrc)}" alt="" onerror="this.remove()">` : `<span class="fkp-avatar-ico">${ico('user')}</span>`}
               <span class="fkp-avatar-edit" aria-hidden="true">${ico('camera')}</span>
             </button>
@@ -580,9 +580,9 @@
             </div>
           </div>
           <div class="fkp-hero-actions">
-            <button type="button" class="fkp-edit-name-btn primary" data-p-edit-profile data-fx data-fx-group="content" data-fx-id="p-edit-profile" data-fx-hints="ok:${t('Editar perfil nas Configurações')};back:${t('Barra')}" aria-label="${esc(t('Editar perfil'))}">${esc(t('Editar perfil'))}</button>
-            <button type="button" class="fkp-edit-name-btn" data-p-avatar-btn data-fx data-fx-group="content" data-fx-id="p-avatar-btn" data-fx-hints="ok:${t('Trocar avatar')};back:${t('Barra')}" aria-label="${esc(t('Trocar avatar'))}">${esc(t('Trocar avatar'))}</button>
-            <button type="button" class="fkp-edit-name-btn fkp-style-btn" data-p-style data-fx data-fx-group="content" data-fx-id="p-style" data-fx-hints="ok:${t('Alternar modelo de perfil')};back:${t('Barra')}" aria-label="${esc(t('Modelo de perfil: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}">${esc(t('Modelo: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}</button>
+            <button type="button" class="fkp-edit-name-btn primary" data-p-edit-profile data-fx data-fx-group="content" data-fx-id="p-edit-profile" data-fx-hints="ok:${t('Editar perfil nas Configurações')};back:${t('Início')}" aria-label="${esc(t('Editar perfil'))}">${esc(t('Editar perfil'))}</button>
+            <button type="button" class="fkp-edit-name-btn" data-p-avatar-btn data-fx data-fx-group="content" data-fx-id="p-avatar-btn" data-fx-hints="ok:${t('Trocar avatar')};back:${t('Início')}" aria-label="${esc(t('Trocar avatar'))}">${esc(t('Trocar avatar'))}</button>
+            <button type="button" class="fkp-edit-name-btn fkp-style-btn" data-p-style data-fx data-fx-group="content" data-fx-id="p-style" data-fx-hints="ok:${t('Alternar modelo de perfil')};back:${t('Início')}" aria-label="${esc(t('Modelo de perfil: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}">${esc(t('Modelo: {modelo}', { modelo: profileStyleLabel(profileStyle) }))}</button>
           </div>
         </div>
         ${collectorRibbon}
@@ -613,7 +613,7 @@
       </section>
 
       <section class="fkp-sec">
-        <button type="button" class="fkp-ach-showcase" data-ptab="achievements" data-fx data-fx-group="content" data-fx-id="p-card-ach" data-fx-default data-fx-hints="ok:${t('Abrir Conquistas')};back:${t('Barra')}">
+        <button type="button" class="fkp-ach-showcase" data-ptab="achievements" data-fx data-fx-group="content" data-fx-id="p-card-ach" data-fx-default data-fx-hints="ok:${t('Abrir Conquistas')};back:${t('Início')}">
           <span class="fkp-ach-lead">
             <span class="fkp-ach-kicker">${ico('trophy')}<span>${esc(t('Conquistas'))}</span></span>
             <strong class="fkp-ach-big">${achSum.earned.toLocaleString(LC())}</strong>
@@ -631,7 +631,7 @@
       <section class="fkp-sec">
         <div class="fkp-sec-head">
           <h2>${esc(t('Mais jogados em {ano}', { ano: curYear }))}</h2>
-          <button type="button" class="fkc-btn" data-ptab="activity" data-fx data-fx-group="content" data-fx-id="p-go-alltime" data-fx-hints="ok:${t('Ver todos os tempos em Atividade')};back:${t('Barra')}">${esc(t('Ver todos os tempos'))}</button>
+          <button type="button" class="fkc-btn" data-ptab="activity" data-fx data-fx-group="content" data-fx-id="p-go-alltime" data-fx-hints="ok:${t('Ver todos os tempos em Atividade')};back:${t('Início')}">${esc(t('Ver todos os tempos'))}</button>
         </div>
         <div class="fkp-top-grid">${topGamesHtml}</div>
       </section>
@@ -639,7 +639,7 @@
       <section class="fkp-sec">
         <div class="fkp-sec-head">
           <h2>${esc(t('Últimas sessões'))}</h2>
-          <button type="button" class="fkc-btn" data-ptab="activity" data-fx data-fx-group="content" data-fx-id="p-go-sessions" data-fx-hints="ok:${t('Ver histórico em Atividade')};back:${t('Barra')}">${esc(t('Ver histórico completo'))}</button>
+          <button type="button" class="fkc-btn" data-ptab="activity" data-fx data-fx-group="content" data-fx-id="p-go-sessions" data-fx-hints="ok:${t('Ver histórico em Atividade')};back:${t('Início')}">${esc(t('Ver histórico completo'))}</button>
         </div>
         ${recentSessionsHtml}
       </section>

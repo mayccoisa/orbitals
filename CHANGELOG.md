@@ -2,6 +2,22 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.0-nightling.3] - 2026-12-22
+
+### Novidades
+- **Início novo para todos no modo Console:** o Início antigo saiu, junto com a opção "Início novo (beta)" das Configurações. Start abre o Perfil e Select abre as Configurações.
+- **Abas só com LB/RB ou clique:** as setas não param mais nos botões de aba. O foco cai direto no conteúdo, abaixo delas. Dentro de Biblioteca, Notícias, Loja e Atividade, LT/RT troca as abas internas.
+- **B volta ao Início:** em qualquer seção, B volta ao Início. No Início, B leva aos ícones do topo (Amigos, Notificações, Configurações e Perfil).
+- **Fundo do jogo ajustado à tela:** a imagem atrás do jogo se adapta à resolução do aparelho no Início e na página do jogo. Quando só existe a capa, ela aparece inteira à direita, sem ficar gigante.
+
+### Melhorias e Correções
+- **M1 e M2 no ROG Ally não param mais:** com "M1 e M2 do ROG Ally (F13)" escolhido em Botão do Guia, o Orbitals regrava os botões quando um jogo abre ou fecha, na volta da suspensão, ao abrir o Guia e ao voltar para o Orbitals. Se o controle demorar a aparecer no boot, ele tenta de novo.
+- **Volume no ROG Ally vale na hora:** no boot no modo Console, os botões de volume funcionam logo depois de atualizar, sem esperar o próximo login, e voltam sozinhos se pararem.
+- **Ícones da Atividade no modo Console:** voltam ao tamanho certo, na Visão geral, na Retrospectiva e nas Sessões recentes.
+- **Barra de rolagem:** listas como a de Anotações usam a barra fina do Orbitals.
+- **Biblioteca continua na mesma aba:** quando a varredura termina, a tela não volta mais sozinha para Plataformas.
+- **Música:** as recomendações do YouTube Music e as músicas do Spotify voltam a aparecer.
+
 ## [1.39.0-nightling.2] - 2026-12-22
 
 ### Melhorias e Correções

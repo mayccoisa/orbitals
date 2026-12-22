@@ -83,12 +83,13 @@
           "igual": "library"
         },
         {
-          "descricao": "foco na aba da seção",
-          "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')",
-          "igual": "sec-library"
+          "descricao": "foco no conteúdo, abaixo das abas",
+          "js": "!!document.querySelector('.fkc-host .fx-focus:not([data-fx-tab])')",
+          "igual": true,
+          "tentativas": 10
         }
       ],
-      "observacao": "LB/RB percorrem home, library, news, store, profile."
+      "observacao": "LB/RB percorrem home, library, news e store. O Perfil abre pelo Start ou pelo avatar."
     },
     {
       "tema": "console",
@@ -126,9 +127,9 @@
       ],
       "espera": [
         {
-          "descricao": "LB no Início dá a volta até o Perfil",
+          "descricao": "LB no Início dá a volta até a Loja",
           "js": "FORK_CONSOLE.getSection()",
-          "igual": "profile"
+          "igual": "store"
         }
       ]
     },
@@ -168,16 +169,17 @@
       ],
       "espera": [
         {
-          "descricao": "foco anda na barra",
-          "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')",
-          "igual": "sec-library"
+          "descricao": "a seta anda nos jogos e nunca para na aba",
+          "js": "!!document.querySelector('.fkc-host .fx-focus:not([data-fx-tab])')",
+          "igual": true
         },
         {
           "descricao": "seção não muda só com a seta",
           "js": "FORK_CONSOLE.getSection()",
           "igual": "home"
         }
-      ]
+      ],
+      "observacao": "Dono, 22/12/2026: aba só troca por LB/RB ou clique; a seta age sempre abaixo dela."
     },
     {
       "tema": "console",
@@ -215,9 +217,9 @@
       ],
       "espera": [
         {
-          "descricao": "foco sai da barra",
-          "js": "((document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')||'').startsWith('sec-')",
-          "igual": false
+          "descricao": "foco no conteúdo",
+          "js": "!!document.querySelector('.fkc-host .fx-focus:not([data-fx-tab])')",
+          "igual": true
         },
         {
           "descricao": "algum item focado",
@@ -256,19 +258,15 @@
       "tela": "Início",
       "entrada": [
         {
-          "tecla": "ArrowDown",
-          "botao": "D-pad baixo"
-        },
-        {
           "tecla": "Escape",
           "botao": "B"
         }
       ],
       "espera": [
         {
-          "descricao": "B devolve o foco à barra",
+          "descricao": "B no Início vai para os ícones do topo",
           "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')",
-          "igual": "sec-home"
+          "igual": "tool-friends"
         }
       ]
     },
@@ -314,7 +312,7 @@
       ],
       "espera": [
         {
-          "descricao": "B na barra de outra seção volta ao Início",
+          "descricao": "B em outra seção volta ao Início",
           "js": "FORK_CONSOLE.getSection()",
           "igual": "home"
         }
@@ -348,12 +346,6 @@
       ],
       "id": "con-d11-inicio-abre-perfil",
       "tela": "Início",
-      "preparo": [
-        {
-          "tecla": "ArrowDown",
-          "botao": "D-pad baixo"
-        }
-      ],
       "entrada": [
         {
           "tecla": "Enter",
@@ -416,10 +408,6 @@
       "tela": "Perfil do jogo",
       "preparo": [
         {
-          "tecla": "ArrowDown",
-          "botao": "D-pad baixo"
-        },
-        {
           "tecla": "Enter",
           "botao": "A"
         }
@@ -472,8 +460,7 @@
           "botao": "RB"
         },
         {
-          "tecla": "ArrowDown",
-          "botao": "D-pad baixo"
+          "esperar": 500
         }
       ],
       "entrada": [
@@ -635,6 +622,9 @@
       "tela": "Início com camada",
       "preparo": [
         {
+          "js": "window.__e2eFoco = (document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')"
+        },
+        {
           "js": "FORK_MODAL.open({html:'<div class=\"fk-modal\"><button type=\"button\">ok</button></div>',ariaLabel:'teste'})"
         }
       ],
@@ -647,8 +637,8 @@
       "espera": [
         {
           "descricao": "foco de baixo parado",
-          "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')",
-          "igual": "sec-home"
+          "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id') === window.__e2eFoco && !!window.__e2eFoco",
+          "igual": true
         },
         {
           "descricao": "camada continua aberta",
@@ -806,10 +796,8 @@
       "tela": "Início",
       "preparo": [
         {
-          "ateQue": "document.querySelector('.fx-focus') && document.querySelector('.fx-focus').getAttribute('data-fx-id')==='sec-store'",
-          "tecla": "ArrowRight",
-          "botao": "D-pad direita",
-          "max": 6
+          "tecla": "Escape",
+          "botao": "B"
         }
       ],
       "entrada": [
@@ -820,12 +808,12 @@
       ],
       "espera": [
         {
-          "descricao": "da Loja a seta direita fica na barra e chega na primeira ferramenta (Amigos)",
-          "js": "document.querySelector('.fx-focus') && document.querySelector('.fx-focus').getAttribute('data-fx-id')",
-          "igual": "tool-friends"
+          "descricao": "nos ícones do topo a seta direita vai de Amigos para Notificações",
+          "js": "(document.querySelector('.fx-focus')||{getAttribute:()=>null}).getAttribute('data-fx-id')",
+          "igual": "tool-notif"
         }
       ],
-      "observacao": "Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes. 04/12/2026: desde a 1.21.2 a Busca saiu da barra (abre pelo Y); a primeira ferramenta à direita da Loja passou a ser a Música, o que o caso continua provando é que a seta direita fica na barra. 16/12/2026: na 1.38.0-nightling.9 a Música foi para Biblioteca › Apps e a primeira ferramenta virou Amigos."
+      "observacao": "A barra do Início só tem os ícones no caminho da seta: as abas ficaram de fora (dono, 22/12/2026)."
     },
     {
       "tema": "console",
@@ -915,22 +903,22 @@
       "tela": "Perfil",
       "entrada": [
         {
-          "tecla": "v",
-          "botao": "View"
+          "tecla": "m",
+          "botao": "Start"
         },
         {
-          "tecla": "c",
-          "botao": "RT"
+          "tecla": "e",
+          "botao": "RB"
         }
       ],
       "espera": [
         {
-          "descricao": "View abre o Perfil",
+          "descricao": "Start abre o Perfil",
           "js": "FORK_CONSOLE.getSection()",
           "igual": "profile"
         },
         {
-          "descricao": "RT vai para a aba seguinte, Conquistas",
+          "descricao": "RB vai para a aba seguinte, Conquistas",
           "js": "FORK_CONSOLE.getTab()",
           "igual": "achievements"
         }
@@ -1924,12 +1912,6 @@
           "esperar": 400
         }
       ],
-      "preparo": [
-        {
-          "tecla": "ArrowDown",
-          "botao": "D-pad baixo"
-        }
-      ],
       "entrada": [
         {
           "tecla": "ArrowRight",
@@ -1987,6 +1969,7 @@
       "espera": [
         {
           "descricao": "título, sinopse e números no alto",
+          "tentativas": 20,
           "js": "!!document.querySelector('.fkg-stage .fkg-title') && !!document.querySelector('.fkg-stage-desc') && !!document.querySelector('[data-stage-stats]').textContent.trim()",
           "igual": true
         },
@@ -2005,12 +1988,6 @@
         {
           "tecla": "Escape",
           "botao": "B"
-        }
-      ],
-      "preparo": [
-        {
-          "tecla": "ArrowDown",
-          "botao": "D-pad baixo"
         }
       ],
       "observacao": "Página do jogo de 21/12/2026: palco no alto, painéis Conquistas, Atividade e Capturas, e os atalhos embaixo."

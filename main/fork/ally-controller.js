@@ -20,7 +20,12 @@ const HW = { controle: 1, desktop: 3 };
 const MODELS = { '1B4C': { model: 'ROG Ally X', tested: true }, '1ABE': { model: 'ROG Ally', tested: false } };
 const BOOT_RETRY_MS = 5000;
 const FAIL_PAUSE_MS = 60000;
-const REAPPLY_RETRY_MS = [6000, 10000];
+const REAPPLY_RETRY_MS = [6000, 10000, 20000, 40000, 60000];
+// O Armoury Crate regrava o M1/M2 com o perfil do jogo: as teclas vão de novo algumas vezes enquanto o jogo carrega
+const GAME_START_MS = [5000, 20000, 60000];
+const GAME_END_MS = [3000];
+const HEAL_EVERY_MS = 60000;
+const NO_ALLY_TRIES = 5; // F13 escolhido num PC que nunca teve Ally: para de procurar
 // caminho absoluto: por nome, um powershell.exe plantado na pasta atual rodaria no lugar do real
 const PS_EXE = process.env.SystemRoot
   ? path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
@@ -141,7 +146,11 @@ try {
   $found = [OrbitalsAllyHid]::Find()
   if (-not $found) { Out-Json @{ ok = $true; found = $false }; return }
   $pid4, $devPath = $found -split '\\|', 2
-  if ($Action -eq 'set') {
+  if ($Action -eq 'keys') {
+    # só o M1/M2, sem tocar no modo dos analógicos (jogo aberto)
+    $k = [OrbitalsAllyHid]::SetKeys($devPath, $Keys)
+    Out-Json @{ ok = $true; found = $true; pid = $pid4; keys = $k }
+  } elseif ($Action -eq 'set') {
     $r = [OrbitalsAllyHid]::SetMode($devPath, [byte]$Mode)
     # trocar o modo pode devolver as teclas de fábrica: as do M1/M2 vão sempre depois dele
     $k = ''
@@ -244,7 +253,7 @@ function createAllyController(opts = {}) {
       // (config pequeno, lido uma vez na inicialização)
       if (fs.existsSync(configFile)) {
         const c = JSON.parse(fs.readFileSync(configFile, 'utf8'));
-        return { mode: normalizeMode(c.mode), ...(c.keysBound === true ? { keysBound: true } : {}) };
+        return { mode: normalizeMode(c.mode), ...(c.keysBound === true ? { keysBound: true } : {}), ...(MODELS[c.seen] ? { seen: c.seen } : {}) };
       }
     } catch (e) {
       log('[fork:ally] config ilegível, usando o padrão:', e.message);
@@ -272,8 +281,17 @@ function createAllyController(opts = {}) {
     if (r && r.found && MODELS[r.pid]) {
       if (!device || device.pid !== r.pid) log('[fork:ally] controle encontrado:', MODELS[r.pid].model, r.pid);
       device = { pid: r.pid, ...MODELS[r.pid] };
-    }
+      misses = 0;
+      // lembrado entre aberturas: no boot o controle demora a aparecer, e uma procura vazia não prova que não há Ally
+      if (config.seen !== r.pid) { config = { ...config, seen: r.pid }; saveConfig(); }
+    } else if (r && r.ok) misses++;
     // achado uma vez, continua valendo: na volta da suspensão o chip some por uns segundos, e "não tem Ally" travaria tudo até reabrir
+  }
+
+  let misses = 0; // procuras vazias seguidas
+  function noAlly() {
+    if (device || config.seen || !detected) return false;
+    return !(guideKeys || config.keysBound) || misses >= NO_ALLY_TRIES;
   }
 
   // Uma conversa com o chip por vez; o modo pedido por último é o que vale
@@ -310,10 +328,12 @@ function createAllyController(opts = {}) {
   function setContext(patch, why) {
     const p = patch && typeof patch === 'object' ? patch : {};
     const next = { ...ctx };
+    const wasInGame = ctx.inGame;
     if (p.theme === 'console' || p.theme === 'padrao') next.theme = p.theme;
     if (typeof p.inGame === 'boolean') next.inGame = p.inGame;
     if (typeof p.onDesktop === 'boolean') next.onDesktop = p.onDesktop;
     ctx = next;
+    if (ctx.inGame !== wasInGame) healAround(ctx.inGame);
     if (!booted || config.mode !== 'auto' || !runHelper) return Promise.resolve({ ok: true, skipped: true });
     const target = autoTarget();
     if (target === requested) return Promise.resolve({ ok: true, skipped: true }); // (foco repetido, mesmo modo já pedido)
@@ -331,7 +351,7 @@ function createAllyController(opts = {}) {
       pendingApply = null;
       const { hw, why: w, force: f } = wanted;
       wanted = { hw: '', why: '', force: false };
-      if (detected && !device) return { ok: false, reason: 'no-device' };
+      if (noAlly()) return { ok: false, reason: 'no-device' };
       if (!f && applied === hw) return { ok: true, skipped: true };
       const t0 = Date.now();
       const keys = guideKeys ? 1 : (config.keysBound ? 2 : 0); // nunca mexe no M1/M2 de quem não escolheu F13
@@ -374,16 +394,52 @@ function createAllyController(opts = {}) {
   }
   // Manda de novo o modo atual com as teclas: a escolha mudou, o aparelho voltou da suspensão ou o Armoury Crate mexeu nelas
   let reapplySeq = 0;
+  async function insist(why, first) {
+    const vez = ++reapplySeq; // um pedido novo aposenta as tentativas do anterior
+    let r = first || await applyHardware(requested || applied || 'controle', why, { force: true });
+    for (const ms of REAPPLY_RETRY_MS) {
+      if ((r.ok && !r.keysFailed) || noAlly()) return r;
+      await new Promise(res => setTimer(res, ms));
+      if (vez !== reapplySeq) return r;
+      // o modo de agora, não o do começo: a pessoa pode ter trocado no meio
+      r = await applyHardware(requested || applied || hwModeFor(config.mode), why, { force: true });
+    }
+    return r;
+  }
+
+  // Só as teclas, sem mexer no modo dos analógicos
+  let healPending = null, healedAt = 0, gameSeq = 0;
+  function writeKeys(why) {
+    if (!booted || !runHelper || !guideKeys || noAlly()) return Promise.resolve({ ok: true, skipped: true });
+    if (healPending) return healPending;
+    healPending = queue(async () => {
+      healPending = null;
+      if (!guideKeys) return { ok: true, skipped: true };
+      healedAt = now();
+      const r = await runHelper('keys', 0, 1);
+      if (r.ok) detected = true;
+      noteDevice(r);
+      if (!r.ok || !r.found) { log('[fork:ally] M1/M2 não regravados', `(${why}):`, r.error || 'controle não encontrado'); return { ok: false }; }
+      return { ok: await noteKeys(1, r) };
+    });
+    return healPending;
+  }
+  // Guia aberto pelo R3 ou volta ao Orbitals: se o M1/M2 foi trocado por fora, fica bom aqui
+  function healKeys(why) {
+    if (healedAt && now() - healedAt < HEAL_EVERY_MS) return Promise.resolve({ ok: true, skipped: true });
+    return writeKeys(why);
+  }
+  function healAround(inGame) {
+    const vez = ++gameSeq;
+    if (!runHelper || !guideKeys) return;
+    for (const ms of inGame ? GAME_START_MS : GAME_END_MS) {
+      setTimer(() => { if (vez === gameSeq) writeKeys(inGame ? 'jogo aberto' : 'jogo fechado').catch(e => log('[fork:ally] M1/M2 falhou:', e.message)); }, ms);
+    }
+  }
+
   function reapply(why) {
     if (!booted || !runHelper || (!guideKeys && !config.keysBound)) return Promise.resolve({ ok: true, skipped: true });
-    const vez = ++reapplySeq; // um pedido novo aposenta as tentativas do anterior
-    const tentar = async n => {
-      const r = await applyHardware(requested || applied || 'controle', why, { force: true });
-      if ((r.ok && !r.keysFailed) || !device || n >= REAPPLY_RETRY_MS.length) return r;
-      await new Promise(res => setTimer(res, REAPPLY_RETRY_MS[n]));
-      return vez === reapplySeq ? tentar(n + 1) : r;
-    };
-    return tentar(0);
+    return insist(why);
   }
   function setGuideKeys(on) {
     if (guideKeys === !!on) return Promise.resolve({ ok: true, skipped: true });
@@ -423,11 +479,16 @@ function createAllyController(opts = {}) {
       await saveConfig();
     }
     let r = await applyHardware('controle', 'ao ligar', { force: true });
-    if (!r.ok && r.reason === 'error') {
+    if (!r.ok && !noAlly()) {
       // o controle pode ainda não estar pronto logo no boot: uma segunda tentativa
       r = await new Promise(res => setTimer(() => applyHardware('controle', 'ao ligar, 2ª tentativa', { force: true }).then(res), BOOT_RETRY_MS));
     }
     booted = true;
+    if (!noAlly() && (!r.ok || r.keysFailed)) {
+      insist('ao ligar, de novo', r).then(x => { if (!x.ok) log('[fork:ally] controle não respondeu no boot; tento de novo no jogo, no Guia e na volta da suspensão'); })
+        .catch(e => log('[fork:ally] tentativa do boot falhou:', e.message));
+      return r;
+    }
     if (r.reason === 'no-device') {
       log('[fork:ally] nenhum ROG Ally neste aparelho; troca de modo desligada');
       return r;
@@ -437,7 +498,7 @@ function createAllyController(opts = {}) {
     return r;
   }
 
-  return { getState, setMode, detect, startup, setContext, setGuideKeys, reapply };
+  return { getState, setMode, detect, startup, setContext, setGuideKeys, reapply, healKeys };
 }
 
 module.exports = { createAllyController, parseHelperOutput, buildHelperScript };

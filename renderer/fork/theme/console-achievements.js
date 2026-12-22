@@ -359,7 +359,7 @@
             ? (g.lastUnlockedAt ? t('Concluído em {data}', { data: fmtDateShort(g.lastUnlockedAt) }) : t('Concluído'))
             : (g.lastUnlockedAt ? t('Última em {data}', { data: fmtDateShort(g.lastUnlockedAt) }) : (g.updatedAt ? t('Atualizado em {data}', { data: fmtDateShort(g.updatedAt) }) : ''));
           const pct = Math.max(0, Math.min(100, Number(g.percent) || 0));
-          const rowHints = `ok:${t('Abrir conquistas')};x:${t('Sincronizar')};back:${t('Barra')}`;
+          const rowHints = `ok:${t('Abrir conquistas')};x:${t('Sincronizar')};back:${t('Início')}`;
 
           return `<button type="button" class="fka-row${isPlat ? ' is-plat' : ''}" data-ach-i="${i}" data-fx data-fx-group="content" data-fx-id="ach-game-${esc(g.key)}"${i === 0 ? ' data-fx-default' : ''} data-fx-hints="${rowHints}">
             <span class="fka-cover">
@@ -394,15 +394,15 @@
         icon: 'trophy',
         title: s.games ? t('Nenhum jogo corresponde aos filtros') : t('Nenhum jogo com conquistas ainda'),
         text: s.games ? t('Ajuste o escopo, plataforma ou busca para ver outros jogos.') : t('Conecte suas fontes na biblioteca e sincronize as conquistas do Orbitals.'),
-        action: !s.games ? `<button type="button" class="fkc-btn" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-empty-sync" data-fx-default data-fx-hints="ok:${t('Sincronizar')};back:${t('Barra')}">${esc(t('Sincronizar da biblioteca'))}</button>` : ''
+        action: !s.games ? `<button type="button" class="fkc-btn" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-empty-sync" data-fx-default data-fx-hints="ok:${t('Sincronizar')};back:${t('Início')}">${esc(t('Sincronizar da biblioteca'))}</button>` : ''
       }, `<div class="fka-empty"><h2>${esc(s.games ? t('Nenhum jogo corresponde aos filtros') : t('Nenhum jogo com conquistas ainda'))}</h2></div>`);
 
     const pagerHtml = totalPages > 1
       ? `<div class="fka-pager">
           <span>${esc(t('{n} jogos · Página {page} de {pages}', { n: totalCount.toLocaleString(LC()), page: st.query.page + 1, pages: totalPages }))}</span>
           <div class="fka-pager-btns">
-            <button type="button" class="fkc-btn" data-ach-page="-1" data-fx data-fx-group="content" data-fx-id="ach-prev"${st.query.page === 0 ? ' disabled' : ''} data-fx-hints="ok:${t('Página anterior')};back:${t('Barra')}">${esc(t('Anterior'))}</button>
-            <button type="button" class="fkc-btn" data-ach-page="1" data-fx data-fx-group="content" data-fx-id="ach-next"${st.query.page + 1 >= totalPages ? ' disabled' : ''} data-fx-hints="ok:${t('Próxima página')};back:${t('Barra')}">${esc(t('Próxima'))}</button>
+            <button type="button" class="fkc-btn" data-ach-page="-1" data-fx data-fx-group="content" data-fx-id="ach-prev"${st.query.page === 0 ? ' disabled' : ''} data-fx-hints="ok:${t('Página anterior')};back:${t('Início')}">${esc(t('Anterior'))}</button>
+            <button type="button" class="fkc-btn" data-ach-page="1" data-fx data-fx-group="content" data-fx-id="ach-next"${st.query.page + 1 >= totalPages ? ' disabled' : ''} data-fx-hints="ok:${t('Próxima página')};back:${t('Início')}">${esc(t('Próxima'))}</button>
           </div>
         </div>`
       : '';
@@ -421,8 +421,8 @@
             </div>
           </div>
         <div class="fka-sum-actions">
-          <button type="button" class="fka-btn icon-only${st.syncProgress && st.syncProgress.active ? ' is-spinning' : ''}" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-sync" aria-label="${esc(t('Sincronizar conquistas'))}" title="${esc(t('Sincronizar conquistas'))}" data-fx-hints="ok:${t('Sincronizar conquistas')};back:${t('Barra')}">${SYNC_SVG}</button>
-          <button type="button" class="fka-btn icon-only" data-ach-settings data-fx data-fx-group="content" data-fx-id="ach-settings" aria-label="${esc(t('Configurações de conquistas'))}" title="${esc(t('Configurações de conquistas'))}" data-fx-hints="ok:${t('Abrir configurações')};back:${t('Barra')}">${GEAR_SVG}</button>
+          <button type="button" class="fka-btn icon-only${st.syncProgress && st.syncProgress.active ? ' is-spinning' : ''}" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-sync" aria-label="${esc(t('Sincronizar conquistas'))}" title="${esc(t('Sincronizar conquistas'))}" data-fx-hints="ok:${t('Sincronizar conquistas')};back:${t('Início')}">${SYNC_SVG}</button>
+          <button type="button" class="fka-btn icon-only" data-ach-settings data-fx data-fx-group="content" data-fx-id="ach-settings" aria-label="${esc(t('Configurações de conquistas'))}" title="${esc(t('Configurações de conquistas'))}" data-fx-hints="ok:${t('Abrir configurações')};back:${t('Início')}">${GEAR_SVG}</button>
         </div>
         </div>
         ${root.FORK_TROPHIES.cabinetHtml(tSum)}
@@ -430,15 +430,15 @@
 
       <section class="fka-filters" aria-label="${esc(t('Filtros de conquistas'))}">
         <div class="fka-scopes">
-          ${scopes.map(sc => `<button type="button" class="fka-pill${st.query.status === sc.id ? ' sel' : ''}" data-ach-scope="${esc(sc.id)}" data-fx data-fx-group="content" data-fx-id="ach-scope-${esc(sc.id || 'all')}" aria-pressed="${st.query.status === sc.id ? 'true' : 'false'}" data-fx-hints="ok:${t('Filtrar')};x:${t('Sincronizar')};back:${t('Barra')}">${esc(sc.label)} <span class="cnt">${Number(sc.count || 0).toLocaleString(LC())}</span></button>`).join('')}
+          ${scopes.map(sc => `<button type="button" class="fka-pill${st.query.status === sc.id ? ' sel' : ''}" data-ach-scope="${esc(sc.id)}" data-fx data-fx-group="content" data-fx-id="ach-scope-${esc(sc.id || 'all')}" aria-pressed="${st.query.status === sc.id ? 'true' : 'false'}" data-fx-hints="ok:${t('Filtrar')};x:${t('Sincronizar')};back:${t('Início')}">${esc(sc.label)} <span class="cnt">${Number(sc.count || 0).toLocaleString(LC())}</span></button>`).join('')}
         </div>
         <div class="fka-controls">
           <label class="fka-search">
             ${ico('search')}
-            <input type="search" class="fka-search-input" data-ach-search data-fx data-fx-group="content" data-fx-id="ach-search" value="${esc(st.query.search)}" placeholder="${esc(t('Buscar jogo…'))}" autocomplete="off" data-fx-hints="ok:${t('Digitar busca')};back:${t('Barra')}">
+            <input type="search" class="fka-search-input" data-ach-search data-fx data-fx-group="content" data-fx-id="ach-search" value="${esc(st.query.search)}" placeholder="${esc(t('Buscar jogo…'))}" autocomplete="off" data-fx-hints="ok:${t('Digitar busca')};back:${t('Início')}">
           </label>
-          <button type="button" class="fka-chip" data-ach-plat data-fx data-fx-group="content" data-fx-id="ach-plat" data-fx-hints="ok:${t('Alternar plataforma')};x:${t('Sincronizar')};back:${t('Barra')}"><span class="lbl">${esc(t('Plataforma:'))}</span> <span>${esc(curPlatLabel)}</span></button>
-          <button type="button" class="fka-chip" data-ach-sort data-fx data-fx-group="content" data-fx-id="ach-sort" data-fx-hints="ok:${t('Alternar ordenação')};x:${t('Sincronizar')};back:${t('Barra')}"><span class="lbl">${esc(t('Ordenar:'))}</span> <span>${esc(curSort.label)}</span></button>
+          <button type="button" class="fka-chip" data-ach-plat data-fx data-fx-group="content" data-fx-id="ach-plat" data-fx-hints="ok:${t('Alternar plataforma')};x:${t('Sincronizar')};back:${t('Início')}"><span class="lbl">${esc(t('Plataforma:'))}</span> <span>${esc(curPlatLabel)}</span></button>
+          <button type="button" class="fka-chip" data-ach-sort data-fx data-fx-group="content" data-fx-id="ach-sort" data-fx-hints="ok:${t('Alternar ordenação')};x:${t('Sincronizar')};back:${t('Início')}"><span class="lbl">${esc(t('Ordenar:'))}</span> <span>${esc(curSort.label)}</span></button>
         </div>
       </section>
 

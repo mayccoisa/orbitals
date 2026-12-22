@@ -324,11 +324,11 @@
         <section class="fkm-sec">
           <h2>${recent.length ? t('Ouvir de novo') : t('Na sua fila agora')}</h2>
           <div class="fkm-shelf-row">
-            ${listenAgain.slice(0, 12).map((t, i) => mediaCard({
-              cover: t.cover,
-              title: t.title,
-              sub: t.artist || t.album,
-              attrs: t.videoId ? `data-m-yt-vid="${esc(t.videoId)}"` : `data-m-yt-idx="${t.index || 0}"`,
+            ${listenAgain.slice(0, 12).map((m, i) => mediaCard({
+              cover: m.cover,
+              title: m.title,
+              sub: m.artist || m.album,
+              attrs: m.videoId ? `data-m-yt-vid="${esc(m.videoId)}"` : `data-m-yt-idx="${m.index || 0}"`,
               idKey: `m-yt-rec-${i}`,
               hint: t('Tocar faixa'),
               isDefault: i === 0
@@ -382,11 +382,11 @@
             </div>` : ''}
           ${recTracks.length ? `
             <div class="fkm-shelf-row">
-              ${recTracks.map((t, i) => mediaCard({
-                cover: t.cover,
-                title: t.title,
-                sub: t.artist,
-                attrs: `data-m-yt-vid="${esc(t.videoId)}"`,
+              ${recTracks.map((m, i) => mediaCard({
+                cover: m.cover,
+                title: m.title,
+                sub: m.artist,
+                attrs: `data-m-yt-vid="${esc(m.videoId)}"`,
                 idKey: `m-yt-rtr-${i}`,
                 hint: t('Tocar faixa')
               })).join('')}
@@ -614,12 +614,12 @@
               <div class="fkm-sec">
                 <h2>${spSearch.query.trim() ? t('Resultados para "{busca}"', { busca: esc(spSearch.query) }) : t('Músicas curtidas')}</h2>
                 <div class="fkm-track-list">
-                  ${tracks.slice(0, 20).map(t => `
-                    <button type="button" class="fkm-track-row" data-m-play-uri="${esc(t.uri)}" data-fx data-fx-group="content" data-fx-id="m-tr-${esc(t.id)}" data-fx-hints="ok:${t('Tocar faixa')}">
-                      <span class="fkm-tr-cover-wrap">${t.cover ? `<img class="fkm-tr-cover" src="${esc(t.cover)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : ICON_MUSIC}</span>
+                  ${tracks.slice(0, 20).map(m => `
+                    <button type="button" class="fkm-track-row" data-m-play-uri="${esc(m.uri)}" data-fx data-fx-group="content" data-fx-id="m-tr-${esc(m.id)}" data-fx-hints="ok:${t('Tocar faixa')}">
+                      <span class="fkm-tr-cover-wrap">${m.cover ? `<img class="fkm-tr-cover" src="${esc(m.cover)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">` : ICON_MUSIC}</span>
                       <span class="fkm-tr-txt">
-                        <span class="fkm-tr-title">${esc(t.title)}</span>
-                        <span class="fkm-tr-artist">${esc(t.artist)}</span>
+                        <span class="fkm-tr-title">${esc(m.title)}</span>
+                        <span class="fkm-tr-artist">${esc(m.artist)}</span>
                       </span>
                       <span class="fkm-tr-dur">${t('Tocar')}</span>
                     </button>
@@ -834,7 +834,7 @@
 
   function renderPage() {
     if (!hostEl) return;
-    const tabsInner = TABS.map(t => `<button type="button" class="fkl-tab${activeTab === t.id ? ' sel' : ''}" data-m-tab="${t.id}"${isConsoleMode ? ' data-fx data-fx-group="content"' : ''}>${esc(t.label)}</button>`).join('');
+    const tabsInner = TABS.map(t => `<button type="button" class="fkl-tab${activeTab === t.id ? ' sel' : ''}" data-m-tab="${t.id}"${isConsoleMode ? ' data-fx data-fx-tab data-fx-group="content"' : ''}>${esc(t.label)}</button>`).join('');
     const tabsBar = isConsoleMode
       ? `<nav class="fkl-tabs fkm-tabs" aria-label="${t('Serviços de música')}">${tabsInner}</nav>`
       : `<nav class="fkdl-tabs-std fkm-tabs-std" aria-label="${t('Serviços de música')}">${tabsInner}</nav>`;

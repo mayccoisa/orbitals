@@ -40,6 +40,8 @@ const { FLUXOS_INPUT } = await import('./fluxos-input.mjs'); // core 4: navegaç
 const { FLUXOS_POLIMENTO } = await import('./fluxos-tema-raro-perfis.mjs');
 const { FLUXOS_NOTIFICACOES } = await import('./fluxos-notificacoes.mjs'); // aviso de conquista e central nos dois modos // tema raro, modelos de perfil e feedback de segundo plano
 const { FLUXOS_CAPAS } = await import('./fluxos-capas.mjs'); // capa do mesmo tamanho em todas as telas do Desktop
+const { FLUXOS_FUNDO } = await import('./fluxos-fundo.mjs');
+const { FLUXOS_ICONES } = await import('./fluxos-icones.mjs'); // ícones no tamanho certo, na tela do Ally
 const { FLUXOS_BOOT } = await import('./fluxos-boot.mjs'); // boot console: volume sem Explorer e versão antiga
 const { semearLocais, limparCompilado } = await import('./semente-local.mjs');
 const mapa = JSON.parse(fs.readFileSync(path.join(AQUI, 'mapa.json'), 'utf8'));
@@ -48,7 +50,7 @@ if (docDesatualizado) console.warn('AVISO: docs/MAPA-INTERACOES.md está desatua
 const casoIds = casoArg ? casoArg.split(',').map(x => x.trim()).filter(Boolean) : [];
 const diag = args.includes('--diag');
 const fluxosArg = args.includes('--so-fluxos') ? 'so' : args.includes('--sem-fluxos') ? 'sem' : 'com';
-const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS])];
+const todosCasos = [...(fluxosArg === 'so' ? [] : mapa.casos), ...(fluxosArg === 'sem' ? [] : [...FLUXOS, ...FLUXOS_BIBLIOTECA, ...FLUXOS_JOGAR, ...FLUXOS_PAGINA, ...FLUXOS_INPUT, ...FLUXOS_POLIMENTO, ...FLUXOS_NOTIFICACOES, ...FLUXOS_BOOT, ...FLUXOS_CAPAS, ...FLUXOS_ICONES, ...FLUXOS_FUNDO])];
 // Caso sem passo nenhum passaria sem testar nada (os casos de Tema Raro e Perfil ficaram assim com `run` no lugar de `rodar` até 20/12/2026).
 for (const c of todosCasos) if (!(c.rodar || (c.entrada && c.entrada.length) || (c.espera && c.espera.length))) throw new Error(`caso ${c.id} não tem rodar, entrada nem espera: não testaria nada`);
 const casos = todosCasos.filter(c => (temaArg === 'todos' || c.tema === temaArg) && (!casoIds.length || casoIds.includes(c.id)));
@@ -248,7 +250,7 @@ for (const tema of temas) {
       for (const p of c.preparo || []) if (!motivo) motivo = await passo(s, p);
       if (diag) console.log(`  [diag] ${c.id} depois do preparo: ${JSON.stringify((await avaliar(s, ESTADO)).valor)}`);
       for (const p of c.entrada || []) if (!motivo) motivo = await passo(s, p);
-      if (!motivo && c.rodar) motivo = await c.rodar(s, { avaliar, sleep, tecla, dados, app });
+      if (!motivo && c.rodar) motivo = await c.rodar(s, { avaliar, sleep, tecla, dados, app, telas });
       if (!motivo) motivo = await conferir(s, c.espera || []);
     } catch (e) { motivo = 'roteiro: ' + e.message; }
     const codigo = errosJs.filter(t => ERRO_DE_CODIGO.test(t));

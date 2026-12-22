@@ -212,7 +212,7 @@
 
   function libTabBtnHtml(tb, activeId) {
     const cnt = libTabCount(tb.id);
-    return `<button type="button" class="fkl-tab${activeId === tb.id ? ' sel' : ''}" data-ltab="${tb.id}" data-fx data-fx-group="lib-tabs" data-fx-id="ltab-${tb.id}" data-fx-hints="ok:${t('Abrir')};ltrt:${t('Trocar aba')}">${ico(tb.icon)}<span>${esc(tb.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
+    return `<button type="button" class="fkl-tab${activeId === tb.id ? ' sel' : ''}" data-ltab="${tb.id}" data-fx data-fx-tab data-fx-group="lib-tabs" data-fx-id="ltab-${tb.id}" data-fx-hints="ok:${t('Abrir')};ltrt:${t('Trocar aba')}">${ico(tb.icon)}<span>${esc(tb.label)}</span>${cnt ? `<span class="fkl-tab-count">${cnt}</span>` : ''}</button>`;
   }
 
   function libTabsHtml(activeId, extra) {
@@ -1074,6 +1074,7 @@
       setLibTab('apps');
     },
     // Y na Biblioteca (console.js): false quando não cabe aqui, e o Y busca como em todo lugar
+    keepTab: id => { if (st && id !== currentLibTab()) setLibTab(id); }, // a varredura redesenhou a tela: segue na mesma aba
     toggle3d: () => {
       const f = st && st.engine && st.engine.focused();
       if (!st || !st.ctx.lib3dOn || !st.ctx.lib3dOn() || !st.groups.length) return false;

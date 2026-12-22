@@ -1,0 +1,362 @@
+/* [FORK] Atividade e Retrospectiva: a mesma tela no Console e no Desktop, então o estilo carrega junto com ela
+   (modulos-sob-demanda.js). Antes morava em desktop-extras.css, que o Console nunca carrega: os ícones ficaram gigantes
+   no ROG Ally (22/12/2026). Regra só do Desktop continua lá, com body:not(.fkc-console-theme). */
+/* [FORK] Atividade: ícones, filtro por aparelho e capas nas sessões */
+.fk-act-ico { width: 15px; height: 15px; flex: none; }
+.fk-act-btn-ico { display: inline-flex; align-items: center; gap: 6px; }
+.fk-act-h { display: inline-flex; align-items: center; gap: 8px; }
+.fk-act-h .fk-act-ico { width: 16px; height: 16px; color: rgba(241, 245, 249, 0.72); }
+.fk-act-dev-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.fk-act-dev-lbl {
+  font-size: 12px;
+  color: rgba(241, 245, 249, 0.58);
+  margin-right: 2px;
+}
+.fk-act-dev-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(241, 245, 249, 0.78);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.fk-act-dev-btn:hover { background: rgba(255, 255, 255, 0.09); color: #f8fafc; }
+.fk-act-dev-btn.active {
+  background: #f8fafc;
+  border-color: #f8fafc;
+  color: #0b0e14;
+  font-weight: 600;
+}
+.fk-act-dev-time { font-size: 11px; opacity: 0.72; }
+.fk-sess-cover {
+  width: 34px;
+  min-width: 34px;
+  height: 46px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: rgba(241, 245, 249, 0.45);
+}
+.fk-sess-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fk-sess-name-col { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.fk-sess-plat { font-size: 11px; color: rgba(241, 245, 249, 0.50); }
+.fk-sess-cloud-btn, .fk-sess-cloud-pill { display: inline-flex; align-items: center; gap: 5px; }
+.fk-sess-cloud-btn .fk-act-ico, .fk-sess-cloud-pill .fk-act-ico { width: 13px; height: 13px; }
+.fk-sess-dev-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  color: rgba(241, 245, 249, 0.80);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fk-sess-dev-pill .fk-act-ico { width: 13px; height: 13px; color: #7dd3fc; }
+
+/* Retrospectiva */
+.fk-retro-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fk-retro-bar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fk-retro-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(77, 216, 184, 0.14);
+  border: 1px solid rgba(77, 216, 184, 0.30);
+  color: #4dd8b8;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.fk-retro-sub { font-size: 12.5px; color: rgba(241, 245, 249, 0.66); }
+.fk-retro-years { display: inline-flex; gap: 4px; background: rgba(255,255,255,0.04); padding: 3px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); }
+.fk-retro-meta { font-size: 12px; color: rgba(241, 245, 249, 0.58); }
+.fk-retro-persona-val { font-size: 17px !important; }
+.fk-retro-top5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+.fk-retro-grid-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 12px;
+}
+.fk-retro-cover-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.fk-retro-cover-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--rcd-cover-ratio, 2 / 3);
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fk-retro-cover-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fk-retro-cover-art .fk-game-cover-fallback {
+  padding: 10px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(241, 245, 249, 0.78);
+}
+.fk-retro-rank {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(8, 10, 16, 0.82);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+.fk-retro-badges {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.fk-retro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.fk-retro-badge svg { width: 10px; height: 10px; }
+.fk-retro-badge.is-debut { background: #34d399; color: #07130f; }
+.fk-retro-badge.is-beaten { background: #facc15; color: #1a1403; }
+.fk-retro-badge.is-added { background: #38bdf8; color: #051622; }
+.fk-retro-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  color: rgba(241, 245, 249, 0.65);
+}
+.fk-retro-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.fk-retro-cover-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fk-retro-cover-time { font-size: 11.5px; color: #4dd8b8; }
+.fk-retro-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 6px 0;
+}
+.fk-retro-axis {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.10);
+  pointer-events: none;
+}
+.fk-retro-month {
+  position: relative;
+  width: calc(50% - 22px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fk-retro-month.is-left {
+  margin-right: auto;
+}
+.fk-retro-month.is-left .fk-retro-month-head,
+.fk-retro-month.is-left .fk-retro-more-row {
+  justify-content: flex-end;
+}
+.fk-retro-month.is-right {
+  margin-left: auto;
+}
+.fk-retro-dot {
+  position: absolute;
+  top: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 0 4px rgba(17, 20, 28, 0.95);
+}
+.fk-retro-month.is-left .fk-retro-dot { right: -27px; }
+.fk-retro-month.is-right .fk-retro-dot { left: -27px; }
+.fk-retro-month-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fk-retro-month-badge {
+  padding: 3px 10px;
+  border-radius: 7px;
+  background: rgba(56, 189, 248, 0.14);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.fk-retro-debut-pill {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(52, 211, 153, 0.14);
+  color: #34d399;
+  font-size: 11px;
+  font-weight: 500;
+}
+.fk-retro-month-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.fk-retro-more-row { display: flex; margin-top: 2px; }
+.fk-retro-more-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 0;
+  background: #38bdf8;
+  color: #06131d;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fk-retro-more-btn:hover { background: #7dd3fc; }
+@media (max-width: 1020px) {
+  .fk-retro-axis { left: 6px; }
+  .fk-retro-month { width: calc(100% - 24px); margin-left: auto !important; margin-right: 0 !important; }
+  .fk-retro-month.is-left .fk-retro-month-head,
+  .fk-retro-month.is-left .fk-retro-more-row { justify-content: flex-start; }
+  .fk-retro-month.is-left .fk-retro-dot,
+  .fk-retro-month.is-right .fk-retro-dot { left: -23px; right: auto; }
+}
+.fk-retro-devs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 18px;
+}
+.fk-retro-dev-col { display: flex; flex-direction: column; gap: 10px; }
+.fk-retro-dev-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fk-retro-dev-name { font-size: 13.5px; font-weight: 600; color: #f8fafc; }
+.fk-retro-dev-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.fk-retro-dev-title { display: inline-flex; align-items: center; gap: 7px; }
+.fk-retro-dev-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.fk-retro-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+.fk-retro-three {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.fk-retro-comp-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.fk-retro-comp-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: #38bdf8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.fk-retro-comp-name { font-size: 14.5px; font-weight: 600; color: #f8fafc; }
+.fk-retro-comp-list { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.fk-retro-comp-row { display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; }
+.fk-retro-comp-pos { width: 16px; color: rgba(241, 245, 249, 0.45); font-variant-numeric: tabular-nums; }
+.fk-retro-comp-rname { flex: 1; min-width: 0; color: #e2e8f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fk-retro-goty { display: flex; align-items: center; gap: 12px; }
+.fk-retro-goty-art {
+  position: relative;
+  width: 48px;
+  height: 66px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.fk-retro-goty-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fk-retro-goty-art .fk-game-cover-fallback { font-size: 9.5px; padding: 4px; text-align: center; color: rgba(241, 245, 249, 0.72); }
+.fk-retro-goty-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fk-retro-where { display: flex; flex-direction: column; gap: 10px; }
+.fk-retro-where-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; color: #f1f5f9; margin-bottom: 4px; }
+.fk-retro-where-bar { width: 100%; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.fk-retro-where-bar span { display: block; height: 100%; border-radius: 999px; }
+.fk-retro-foot-note { margin: 8px 0 0; font-size: 11.5px; color: rgba(241, 245, 249, 0.50); }

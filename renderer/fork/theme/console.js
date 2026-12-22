@@ -312,7 +312,7 @@
     // [FORK] Amigos da Steam (fatia B): o Guia pede o painel; o foco passa pelo ícone do topo para voltar a ele no B.
     openFriends: () => { if (!rootEl || !engine || !root.FORK_CONSOLE_FRIENDS || root.FORK_CONSOLE_FRIENDS.isOpen()) return; const icon = rootEl.querySelector('[data-tool="friends"]'); if (icon) engine.focus(icon, 'restore'); root.FORK_CONSOLE_FRIENDS.open(rootEl, engine); },
     // [FORK] X no Início abre a central de notificações; o foco passa pelo sino para o B voltar a ele.
-    openNotifications: () => { if (!rootEl || !engine || !root.FORK_CONSOLE_NOTIFICATIONS || root.FORK_CONSOLE_NOTIFICATIONS.isOpen()) return; const icon = rootEl.querySelector('[data-tool="notif"]'); if (icon) engine.focus(icon, 'restore'); root.FORK_CONSOLE_NOTIFICATIONS.open(rootEl, engine); },
+    openNotifications: () => { if (!rootEl || !engine || !root.FORK_CONSOLE_NOTIFICATIONS || root.FORK_CONSOLE_NOTIFICATIONS.isOpen()) return; const icon = rootEl.querySelector('[data-tool="notif"]'); if (icon) { zone = 'bar'; engine.focus(icon, 'restore'); } root.FORK_CONSOLE_NOTIFICATIONS.open(rootEl, engine); },
     openProfile: tabId => openProfile(tabId),
     openSearch: q => openSearch(q),
     openNews: item => openNews(item),
@@ -322,10 +322,8 @@
     setSolid: on => { const f = $('.fkc'); if (f) f.classList.toggle('fkc-solid', !!on); }
   };
   const $ = sel => rootEl && rootEl.querySelector(sel);
-  // [FORK] HOME-FOCO-NO-JOGO H2: chave ui.homeFoco (Configurações > Início). Desligada, a casca é a de antes.
-  const homeFoco = () => { const c = ctx && ctx.getConfig ? ctx.getConfig() : null; return !!(c && c.ui && c.ui.homeFoco); };
-  // H11: com a chave, LB/RB circula só entre as quatro seções; o Perfil abre pelo avatar ou pelo Start.
-  const stops = () => (homeFoco() ? STOPS.filter(s => s !== 'profile') : STOPS);
+  // H11: LB/RB circula só entre as quatro seções; o Perfil abre pelo avatar ou pelo Start.
+  const LB_STOPS = STOPS.filter(s => s !== 'profile');
 
   function syncAvatar() {
     const btn = $('.fkc-avatar');
@@ -343,33 +341,12 @@
   root.FORK_ACCOUNTS_OPEN = openAccounts;
 
   function tabsHtml() {
-    const hf = homeFoco(); // H11: com a chave, as abas do Perfil trocam por LB/RB; glifo de botão só no rodapé (H12)
-    return `<nav class="fkc-tabs" aria-label="${t('Perfil')}" hidden>${PROFILE_TABS.map(pt => `<button type="button" class="fkc-tab" data-tab="${pt.id}" data-fx data-fx-group="bar" data-fx-id="tab-${pt.id}" data-fx-hints="${hf ? `ok:${t('Abrir')};lbrb:${t('Trocar de aba')};back:${t('Início')}` : `ok:${t('Abrir')};ltrt:${t('Trocar de aba')};lbrb:${t('Trocar de seção')};back:${t('Início')}`}">${pt.icon}<span>${pt.label}</span></button>`).join('')}</nav>`;
-  }
-
-  function barHtml() {
-    if (homeFoco()) return barHtmlFoco();
-    const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:${t('Abrir')};lbrb:${t('Trocar de seção')}">${s.icon}<span>${s.label}</span></button>`).join('');
-    return `
-      <header class="fkc-bar">
-        <div class="fkc-bar-left">
-          <nav class="fkc-secs" aria-label="${t('Seções')}">${secs}</nav>
-          ${tabsHtml()}
-        </div>
-        <div class="fkc-tools">
-          <button type="button" class="fkc-ico fkc-friends-btn" data-tool="friends" title="${t('Amigos')}" aria-label="${t('Amigos')}" data-fx data-fx-group="bar" data-fx-id="tool-friends" data-fx-hints="ok:${t('Ver amigos')}">${ICON.users}<span class="fkc-friends-count" data-fk-friends-count hidden></span></button>
-          <button type="button" class="fkc-ico" data-tool="notif" title="${t('Notificações')}" aria-label="${t('Notificações')}" data-fx data-fx-group="bar" data-fx-id="tool-notif" data-fx-hints="ok:${t('Abrir Notificações')}">${ICON.bell}<span class="fkc-notif-badge" data-fk-notif-badge hidden>0</span></button>
-          <button type="button" class="fkc-ico" data-tool="settings" title="${t('Configurações')}" aria-label="${t('Configurações')}" data-fx data-fx-group="bar" data-fx-id="tool-settings" data-fx-hints="ok:${t('Abrir Configurações')}">${ICON.gear}</button>
-          <span class="fkc-batt" hidden></span>
-          <span class="fkc-clock fk-clock"></span>
-          <button type="button" class="fkc-avatar" data-sec="profile" aria-label="${t('Perfil')}" data-fx data-fx-group="bar" data-fx-id="sec-profile" data-fx-hints="ok:${t('Abrir perfil')};lbrb:${t('Trocar de seção')}">${ICON.user}</button>
-        </div>
-      </header>`;
+    return `<nav class="fkc-tabs" aria-label="${t('Perfil')}" hidden>${PROFILE_TABS.map(pt => `<button type="button" class="fkc-tab" data-tab="${pt.id}" data-fx data-fx-tab data-fx-group="bar" data-fx-id="tab-${pt.id}" data-fx-hints="ok:${t('Abrir')};lbrb:${t('Trocar de aba')};back:${t('Início')}">${pt.icon}<span>${pt.label}</span></button>`).join('')}</nav>`;
   }
 
   // [FORK] HOME-FOCO-NO-JOGO H5: perfil na esquerda, seções no centro, ferramentas na direita. Glifo de botão só no rodapé.
-  function barHtmlFoco() {
-    const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:${t('Abrir')};lbrb:${t('Trocar de seção')}">${s.icon}<span>${s.label}</span></button>`).join('');
+  function barHtml() {
+    const secs = SECTIONS.map(s => `<button type="button" class="fkc-sec" data-sec="${s.id}" data-fx data-fx-tab data-fx-group="bar" data-fx-id="sec-${s.id}" data-fx-hints="ok:${t('Abrir')};lbrb:${t('Trocar de seção')}">${s.icon}<span>${s.label}</span></button>`).join('');
     return `
       <header class="fkc-bar fkc-bar-hf">
         <div class="fkc-hf-left">
@@ -408,23 +385,23 @@
     const foot = $('.fkc-foot');
     if (!foot) return;
     let hints = (c && c.hints ? c.hints.slice() : []);
-    // H6: com o Início novo, Start é sempre Perfil e Select é sempre Configurações fora de uma camada; a dica da tela
+    // H6: Start é sempre Perfil e Select é sempre Configurações fora de uma camada; a dica da tela
     // para esses botões (ex.: "Não instalados" na Biblioteca, que segue no botão da linha de abas) não vale mais
-    if (homeFoco() && !layerOpen()) hints = hints.filter(h => h.btn !== 'menu' && h.btn !== 'view');
+    if (!layerOpen()) hints = hints.filter(h => h.btn !== 'menu' && h.btn !== 'view');
     const add = (btn, label) => { if (!hints.some(h => h.btn === btn)) hints.push({ btn, label }); };
     if (layerOpen()) {
       add('home', t('Guia'));
     } else {
       if (section === 'library' && lib()) libDeep = lib().isDeep();
       if (zone === 'content') {
-        const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || t('Plataformas')) : t('Ir para a barra');
+        const backWord = section === 'library' && libDeep ? ((lib() && lib().backLabel && lib().backLabel()) || t('Plataformas')) : section === 'home' ? t('Ir para a barra') : t('Início');
         add('ok', t('Selecionar'));
         add('back', backWord);
       } else if (section !== 'home' || zone !== 'bar') add('back', t('Início'));
-      if (homeFoco() && section === 'profile') add('lbrb', t('Aba')); // H11
+      if (section === 'profile') add('lbrb', t('Aba')); // H11
       else add('lbrb', t('Seções'));
-      if ((section === 'profile' && !homeFoco()) || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', t('Aba'));
-      if (homeFoco()) { add('menu', t('Perfil')); add('view', t('Configurações')); } else add('view', t('Perfil'));
+      if ((section === 'profile' && tab === 'activity') || section === 'library' || section === 'news' || section === 'store' || section === 'downloads' || section === 'music') add('ltrt', t('Aba'));
+      add('menu', t('Perfil')); add('view', t('Configurações'));
       add('y', t('Buscar'));
       add('home', t('Guia'));
     }
@@ -604,37 +581,61 @@
     engine.setScreen(id);
     paintSelection();
     showHosted();
-    if (!keepZone) zone = 'bar';
-    engine.focus(id === 'profile' ? ($(`[data-tab="${tab}"]`) || $(`[data-sec="${id}"]`)) : $(`[data-sec="${id}"]`));
+    if (!keepZone) toContent();
   }
 
   function setTab(id) {
     tab = PROFILE_TABS.some(t => t.id === id) ? id : 'overview';
-    zone = 'bar';
+    engine.setScreen('profile-' + tab);
     paintSelection();
     showHosted();
-    engine.focus($(`[data-tab="${tab}"]`));
+    toContent();
   }
 
   function toContent() {
     zone = 'content';
-    if (!engine.enterGroup('content')) {
-      const f = engine.focused();
-      if (f) f.classList.remove('fx-focus');
-      if (root.FORK_HUB && root.FORK_HUB.ensureInitialFocus) root.FORK_HUB.ensureInitialFocus($('.fkc-host'));
-    }
+    ensureContent();
     paintFooter(engine.context());
   }
 
-  function toBar() {
-    zone = 'bar';
+  // Abas nunca recebem o foco do controle nem das setas: trocam por LB/RB (LT/RT nas de dentro da tela) ou pelo clique, e o
+  // foco fica sempre abaixo delas (dono, 22/12/2026). Chamado ao entrar na tela, depois de cada ação e quando ela redesenha.
+  function ensureContent() {
     const host = $('.fkc-host');
-    if (host) host.querySelectorAll('.fk-pad-focus').forEach(n => n.classList.remove('fx-focus', 'fk-pad-focus'));
-    engine.focus(section === 'profile' ? ($(`[data-tab="${tab}"]`) || $(`[data-sec="${section}"]`)) : $(`[data-sec="${section}"]`));
+    if (!host || !engine || zone !== 'content' || engine.top()) return false;
+    const f = engine.focused();
+    if (f && host.contains(f) && !f.hasAttribute('data-fx-tab') && f.getClientRects().length) return true;
+    if (host.querySelector('.fk-pad-focus')) return true; // tela hospedada com o foco próprio (Atividade)
+    if (engine.enterGroup('content', host)) return true;
+    const first = Array.from(host.querySelectorAll('[data-fx]:not([data-fx-tab])')).find(el => el.getClientRects().length);
+    if (first) return engine.focus(first, 'restore');
+    if (!host.querySelector('[data-fx]') && root.FORK_HUB && root.FORK_HUB.ensureInitialFocus) {
+      if (f) f.classList.remove('fx-focus');
+      return !!root.FORK_HUB.ensureInitialFocus(host);
+    }
+    return false; // ainda carregando: o observador da casca chama de novo quando o conteúdo chegar
+  }
+  let watchQueued = false;
+  function watchContent() {
+    if (watchQueued) return;
+    watchQueued = true;
+    root.requestAnimationFrame(() => { watchQueued = false; if (rootEl) ensureContent(); });
+  }
+
+  function toBar() {
+    // B sai da tela para o Início; no Início vai aos ícones do topo (Amigos, Notificações, Configurações e Perfil)
+    if (section !== 'home') { setSection('home'); return; }
+    zone = 'bar';
+    engine.focus($('[data-tool="friends"]'));
   }
 
   // Ponto único de entrada das ações vindas do manager.
   function handle(act) {
+    const r = route(act);
+    if (rootEl && engine) ensureContent(); // trocar de aba redesenha a tela: o foco volta para baixo dela
+    return r;
+  }
+  function route(act) {
     if (!rootEl || !engine) return false;
     // Camada por cima (perfil do jogo ou gaveta de notificações): recebe todas as ações antes da casca.
     if (layerOpen()) {
@@ -650,8 +651,8 @@
     if (act === 'y' && section === 'library' && lib() && lib().toggle3d && lib().toggle3d()) return true;
     if (act === 'y' || act === 'search') { openSearch(); return true; }
     // [FORK] HOME-FOCO-NO-JOGO H11: dentro do Perfil, LB/RB troca as abas dele (no lugar de LT/RT).
-    if ((act === 'lb' || act === 'rb') && homeFoco() && section === 'profile') { setTab(root.FORK_FOCUS.cycle(PROFILE_TABS.map(pt => pt.id), tab, act === 'rb' ? 1 : -1)); return true; }
-    if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(stops(), section, act === 'rb' ? 1 : -1)); return true; }
+    if ((act === 'lb' || act === 'rb') && section === 'profile') { setTab(root.FORK_FOCUS.cycle(PROFILE_TABS.map(pt => pt.id), tab, act === 'rb' ? 1 : -1)); return true; }
+    if (act === 'lb' || act === 'rb') { setSection(root.FORK_FOCUS.cycle(LB_STOPS, section, act === 'rb' ? 1 : -1)); return true; }
     if (act === 'lt' || act === 'rt') {
       if (section === 'library' && lib()) {
         zone = 'content';
@@ -685,15 +686,18 @@
         return true;
       }
       if (section !== 'profile') return true;
-      setTab(root.FORK_FOCUS.cycle(PROFILE_TABS.map(t => t.id), tab, act === 'rt' ? 1 : -1));
+      // as abas do Perfil são do LB/RB; LT/RT troca as de dentro da Atividade (Visão geral e Retrospectiva)
+      const inner = tab === 'activity' && rootEl.querySelector('.fkc-activity-host [data-atab]:not(.active)');
+      if (inner) inner.click();
       return true;
     }
-    // [FORK] HOME-FOCO-NO-JOGO H6: com a chave, Start abre o Perfil e Select (View) abre Configurações.
-    if (act === 'view') { if (homeFoco()) onTool('settings'); else openProfile(); return true; }
-    if (act === 'menu' && homeFoco()) { openProfile(); return true; }
+    // [FORK] HOME-FOCO-NO-JOGO H6: Start abre o Perfil e Select (View) abre Configurações.
+    if (act === 'view') { onTool('settings'); return true; }
+    if (act === 'menu') { openProfile(); return true; }
     if (act === 'home') { if (root.FORK_HUB) root.FORK_HUB.openGuide(); return true; }
 
     if (zone === 'content') {
+      if (/^(up|down|left|right|ok)$/.test(act) && !ensureContent() && $('.fkc-host').querySelector('[data-fx]')) return true; // nada para focar ainda
       const mod = hosted();
       if (act === 'back' && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'store' && store()) && !(section === 'profile' && tab === 'overview' && profile()) && !(section === 'profile' && tab === 'achievements' && achievements()) && !(section === 'profile' && tab === 'captures' && captures()) && !(section === 'profile' && tab === 'saves' && saves()) && !(section === 'profile' && tab === 'cloud' && cloudStorage())) {
         if (section === 'library' && libDeep && mod) { libDeep = false; mod.setMod('platforms'); paintFooter(engine.context()); return true; }
@@ -780,11 +784,10 @@
       toContent();
       return true;
     }
-    if (act === 'back') { if (section !== 'home') setSection('home'); return true; }
+    if (act === 'back') { if (section !== 'home') setSection('home'); else toContent(); return true; }
     if (act === 'ok') {
       const f = engine.focused();
       if (f && f.hasAttribute('data-sec')) { const id = f.getAttribute('data-sec'); if (id !== section) setSection(id); else toContent(); return true; }
-      if (f && f.hasAttribute('data-tab')) { setTab(f.getAttribute('data-tab')); toContent(); return true; }
       if (f) f.click();
       return true;
     }
@@ -818,9 +821,10 @@
   function openProfile(tabId) {
     tab = PROFILE_TABS.some(t => t.id === tabId) ? tabId : 'overview';
     setSection('profile');
-    if (tabId) setTab(tabId);
+    if (tabId) setTab(tabId); // a mesma seção com outra aba
   }
 
+  let hostWatch = null;
   let libraryDirty = false;
   // A varredura pode terminar depois da primeira montagem da casca.
   function refreshLibrary() {
@@ -835,13 +839,20 @@
     libraryDirty = false;
     if (section === 'library' && lib() && lib().isDeep() && lib().refreshGrid) { lib().refreshGrid(); return; }
     if (section !== 'home' && (section !== 'library' || (lib() && lib().isDeep()))) return;
+    // a varredura terminou com a Biblioteca aberta: a aba em uso continua (antes voltava sozinha para Plataformas)
+    const aba = section === 'library' && lib() ? lib().getTab() : '';
+    if (aba === 'downloads' || aba === 'apps' || aba === 'repacks') return; // não mostram a lista de jogos
+    // na abertura o Início monta antes da varredura, só com o cartão Biblioteca: quando os jogos chegam, o foco é do primeiro
+    const semJogos = section === 'home' && zone === 'content' && !$('.fkh-tile[data-row]');
     const focused = engine.focused();
     const id = focused && focused.getAttribute('data-fx-id');
     const scroll = $('.fkh-scroll');
     const top = scroll ? scroll.scrollTop : 0;
     showHosted();
+    if (aba) lib().keepTab(aba);
     const target = id && Array.from(rootEl.querySelectorAll('[data-fx-id]')).find(el => el.getAttribute('data-fx-id') === id);
-    engine.focus(target || $(`[data-sec="${section}"]`), 'restore');
+    const primeiro = semJogos && $('.fkh-tile[data-row]');
+    if (primeiro || target) engine.focus(primeiro || target, 'restore'); else ensureContent();
     const next = $('.fkh-scroll');
     if (next) next.scrollTop = top;
   }
@@ -852,7 +863,7 @@
     rootEl = el;
     ctx = wrapCtx(context);
     el.classList.add('fkc-root');
-    el.innerHTML = `<div class="fkc${homeFoco() ? ' fkc-hf' : ''}"><div class="fkc-backdrop" aria-hidden="true"><div class="fkh-bg-layer"></div><div class="fkh-bg-layer"></div></div>${barHtml()}<main class="fkc-content"><div class="fkc-host"></div></main><footer class="fkc-foot" aria-label="${t('Comandos')}"></footer></div>`;
+    el.innerHTML = `<div class="fkc"><div class="fkc-backdrop" aria-hidden="true"><div class="fkh-bg-layer"></div><div class="fkh-bg-layer"></div></div>${barHtml()}<main class="fkc-content"><div class="fkc-host"></div></main><footer class="fkc-foot" aria-label="${t('Comandos')}"></footer></div>`;
     if (root.FORK_CONSOLE_FRIENDS) root.FORK_CONSOLE_FRIENDS.syncCount();
     engine = root.FORK_FOCUS.createEngine({
       root: () => rootEl,
@@ -861,6 +872,8 @@
       log
     });
     offChange = engine.onChange(paintFooter);
+    hostWatch = new root.MutationObserver(watchContent);
+    hostWatch.observe($('.fkc-host'), { childList: true, subtree: true });
     el.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => setSection(b.getAttribute('data-sec'))));
     el.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-tab'))));
     el.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => onTool(b.getAttribute('data-tool'))));
@@ -887,6 +900,7 @@
     libraryDirty = false;
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (offChange) { offChange(); offChange = null; }
+    if (hostWatch) { hostWatch.disconnect(); hostWatch = null; }
     if (offSession) { offSession(); offSession = null; }
     if (offProfilesAsk) { offProfilesAsk(); offProfilesAsk = null; }
     const mod = hosted();
