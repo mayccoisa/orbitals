@@ -203,5 +203,4 @@ button.dpf-sess:hover { background: var(--rcd-card2); }
   height: 100%;
   border-radius: 999px;
   background: var(--fk-lucky-progress, #4dd8b8);
-  transition: width 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }

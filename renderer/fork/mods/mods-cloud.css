@@ -1,0 +1,86 @@
+/* [FORK] Área "Na nuvem" da aba Mods e as janelas dela, nos dois modos (MODS-NUVEM-PLAN, fatia 4).
+   Um molde só; cada modo entra com as próprias medidas e cores nas variáveis abaixo. */
+.fkmc, .fkmc-dialog {
+  --mc-u: 1px; --mc-body: 15px; --mc-cap: 13px; --mc-title: 20px;
+  --mc-ink: var(--fkd-ink, #f3efe8); --mc-ink-2: var(--fkd-ink-2, #b9b4ab); --mc-surface: var(--fkd-surface, #16181d);
+  --mc-soft: rgba(243, 239, 232, 0.08); --mc-ok: #8cc9ad; --mc-warn: #fde68a; --mc-bad: #ffb4b4;
+}
+.fkmc.is-console, .is-console.fkmc-dialog {
+  --mc-u: var(--fkc-u); --mc-body: var(--fkc-body); --mc-cap: var(--fkc-caption); --mc-title: var(--fkc-h3);
+  --mc-ink: var(--fkc-ink); --mc-ink-2: var(--fkc-ink-2); --mc-surface: var(--fkc-surface);
+}
+/* a janela fica no <body>, fora do .fkc: repete os tokens de console.css */
+.is-console.fkmc-dialog {
+  --fkc-u: calc(100vw / 1920);
+  --fkc-base: clamp(14px, calc(15 * var(--fkc-u)), 20px);
+  --fkc-label: calc(var(--fkc-body) * 1.25);
+  --fkc-caption: calc(var(--fkc-base) / 1.25);
+  --fkc-body: var(--fkc-base);
+  --fkc-h3: calc(var(--fkc-label) * 1.25);
+  --fkc-ink: #f3efe8;
+  --fkc-ink-2: #b9b4ab;
+  --fkc-surface: #17191e;
+  --fkc-font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--fkc-font); background: var(--fkc-surface);
+}
+.fkmc[hidden] { display: none; }
+.fkmc {
+  display: flex; flex-direction: column; justify-content: center; gap: calc(12 * var(--mc-u)); min-width: 0;
+  min-height: calc(84 * var(--mc-u)); box-sizing: border-box; padding: calc(16 * var(--mc-u)) calc(20 * var(--mc-u));
+  border-radius: calc(14 * var(--mc-u)); background: var(--mc-surface); color: var(--mc-ink);
+}
+.fkmc.is-vazia { min-height: calc(112 * var(--mc-u)); } /* sem mods aqui: já guarda a linha dos nomes que podem vir da nuvem */
+.fkmc-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(12 * var(--mc-u)) calc(20 * var(--mc-u)); }
+.fkmc-txt { flex: 1 1 calc(300 * var(--mc-u)); min-width: 0; display: flex; flex-direction: column; gap: calc(4 * var(--mc-u)); overflow-wrap: anywhere; }
+.fkmc-t { font-size: var(--mc-body); font-weight: 600; }
+.fkmc-s, .fkmc-nomes { font-size: var(--mc-cap); color: var(--mc-ink-2); font-variant-numeric: tabular-nums; }
+.fkmc-nomes { color: var(--mc-ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fkmc[data-tom="ok"] .fkmc-t { color: var(--mc-ok); }
+.fkmc[data-tom="aviso"] .fkmc-t { color: var(--mc-warn); }
+.fkmc[data-tom="aviso"] { background: rgba(251, 191, 36, 0.1); }
+.fkmc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--mc-u)); }
+.fkg-panel .fkmc-acts .fkc-btn { margin-top: 0; }
+.fkmc [aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.fkmc-bar { height: calc(6 * var(--mc-u)); border-radius: 999px; background: var(--mc-soft); overflow: hidden; }
+.fkmc-bar span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--mc-ink); }
+.fkmc-aviso { margin: 0; font-size: var(--mc-cap); color: var(--mc-ink); overflow-wrap: anywhere; }
+.fkmc-aviso p { margin: 0; }
+.fkmc-aviso ul { margin: calc(6 * var(--mc-u)) 0 0; padding-left: 1.2em; color: var(--mc-ink-2); }
+.fkmc-aviso.is-bad, .fkmc-aviso.is-bad p { color: var(--mc-bad); }
+/* uma ação principal por vez: com a da nuvem em cena, Adicionar arquivo vira secundário */
+.fkmc[data-principal] ~ .fkmd-head [data-md="add-zip"] { background: transparent; color: var(--fkc-ink); font-weight: 500; }
+.fkmc[data-principal] ~ .fkd-sv-head [data-md="add-zip"] { background: transparent; border-color: var(--fkd-line); color: var(--fkd-ink); }
+[data-mc-off] { opacity: 0.45; cursor: default; }
+/* os mods estão na nuvem e não aqui: a lista vazia sai da frente da ação */
+.fkmc[data-estado="so-nuvem"] ~ .fkmc-vazio { display: none; }
+
+.fk-modal.fkmc-dialog {
+  width: min(calc(620 * var(--mc-u)), calc(100vw - 32px)); max-height: 86vh; box-sizing: border-box; padding: calc(24 * var(--mc-u));
+  display: flex; flex-direction: column; gap: calc(16 * var(--mc-u)); color: var(--mc-ink);
+}
+.fkmc-dialog h2 { margin: 0 calc(4 * var(--mc-u)); font-size: var(--mc-title); font-weight: 600; }
+.fkmc-dialog .fkmc-body { padding: calc(4 * var(--mc-u)); gap: calc(10 * var(--mc-u)); }
+.fkmc-body p { margin: 0; font-size: var(--mc-body); line-height: 1.5; color: var(--mc-ink-2); overflow-wrap: anywhere; }
+.fkmc-body p.is-bad { color: var(--mc-bad); }
+.fkmc-dialog-acts { padding: 0 calc(4 * var(--mc-u)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(10 * var(--mc-u)); }
+.fkmc-dialog-acts button { min-height: calc(44 * var(--mc-u)); font-size: var(--mc-body); }
+.fkmc-dialog-acts button:disabled { opacity: 0.45; cursor: default; }
+.is-console .fkmc-dialog-acts .fk-btn { padding: calc(10 * var(--mc-u)) calc(20 * var(--mc-u)); }
+.is-console .fkmc-dialog-acts .fk-btn.primary { background: var(--mc-ink); color: #111318; font-weight: 600; }
+/* mais específica que body.fkc-console-theme .fk-modal .fk-btn, que apagava o vermelho no Console */
+.fk-modal.fkmc-dialog .fkmc-dialog-acts .fk-btn.danger { color: #fca5a5; }
+.fkmc-perfil {
+  display: flex; align-items: center; gap: calc(14 * var(--mc-u)); width: 100%; box-sizing: border-box; flex: none; padding: calc(12 * var(--mc-u)) calc(16 * var(--mc-u));
+  border: 0; border-radius: calc(12 * var(--mc-u)); background: var(--mc-soft); color: var(--mc-ink); font: inherit; text-align: left; cursor: pointer;
+}
+.fkmc-perfil[aria-checked="true"] { background: rgba(243, 239, 232, 0.18); }
+.fkmc-perfil.is-off { background: transparent; cursor: default; }
+.fkmc-perfil-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(3 * var(--mc-u)); overflow-wrap: anywhere; }
+.fkmc-perfil b { font-size: var(--mc-body); font-weight: 500; }
+.fkmc-perfil small { font-size: var(--mc-cap); color: var(--mc-ink-2); }
+.fkmc-selo { flex: none; padding: calc(3 * var(--mc-u)) calc(10 * var(--mc-u)); border-radius: 999px; background: var(--mc-soft); color: var(--mc-ink-2); font-size: var(--mc-cap); }
+.fkmc-check { flex: none; width: calc(22 * var(--mc-u)); height: calc(22 * var(--mc-u)); border-radius: calc(6 * var(--mc-u)); box-shadow: inset 0 0 0 calc(2 * var(--mc-u)) var(--mc-ink-2); }
+[aria-checked="true"] > .fkmc-check {
+  box-shadow: none; background: var(--mc-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111318' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 80% no-repeat;
+}
+.fkmc-dialog [hidden] { display: none; }

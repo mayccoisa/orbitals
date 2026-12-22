@@ -321,6 +321,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     notesByGame: gameId => call('fork:notes:byGame', { gameId: String(gameId || '') }),
     notesSave: o => call('fork:notes:save', o || {}),
     notesDelete: (gameId, noteId) => call('fork:notes:delete', { gameId: String(gameId || ''), noteId: String(noteId || '') }),
+    notesSync: () => call('fork:notes:sync'),
     notesPickImages: (gameId, currentCount) => call('fork:notes:pickImages', { gameId: String(gameId || ''), currentCount: Number(currentCount) || 0 }),
     saveVaultList: o => call('fork:savevault:list', o || {}),
     saveVaultGetSchedule: () => call('fork:savevault:getSchedule'),
@@ -350,6 +351,7 @@ contextBridge.exposeInMainWorld('boxshelf', {
     capturesLogs: () => call('fork:captures:logs'),
     capturesOpenPath: target => call('fork:captures:openPath', { target: String(target || '') }),
     onCapturesChanged: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:capturesChanged', h); return () => ipcRenderer.removeListener('fork:capturesChanged', h); },
+    localInstallBytes: id => call('fork:local:installBytes', id), // [FORK] tamanho da instalação local
     localState: () => call('fork:local:state'),
     localAddFolder: () => call('fork:local:addFolder'),
     localRemoveFolder: folder => call('fork:local:removeFolder', { folder: String(folder || '') }),
@@ -361,6 +363,9 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localPickFolderToScan: () => call('fork:local:pickFolderToScan'),
     localImportScanned: items => call('fork:local:importScanned', { items: Array.isArray(items) ? items : [] }),
     localIconsGet: () => call('fork:local:iconsGet'),
+    chooseLocalArt: (id, kind) => call('fork:art:chooseLocal', { id: String(id || ''), kind: String(kind || '') }),
+    allyGetState: () => call('fork:ally:getState'),
+    allySetMode: mode => call('fork:ally:setMode', { mode: String(mode || '') }),
     onLocalIconsUpdated: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:local:iconsUpdated', h); return () => ipcRenderer.removeListener('fork:local:iconsUpdated', h); },
     localClearHistory: () => call('fork:local:clearHistory'),
     localCheckIntegrity: () => call('fork:local:checkIntegrity'),
@@ -526,6 +531,15 @@ contextBridge.exposeInMainWorld('boxshelf', {
     modsAdd: o => call('fork:mods:add', o || {}),
     modsToggle: o => call('fork:mods:toggle', o || {}),
     modsReorder: o => call('fork:mods:reorder', o || {}),
-    modsRemove: o => call('fork:mods:remove', o || {})
+    modsRemove: o => call('fork:mods:remove', o || {}),
+    modsCloudState: gameId => call('fork:mods:cloudState', { gameId: String(gameId || '') }),
+    modsCloudUpload: o => call('fork:mods:cloudUpload', o || {}),
+    modsCloudDownload: gameId => call('fork:mods:cloudDownload', { gameId: String(gameId || '') }),
+    modsCloudRemove: gameId => call('fork:mods:cloudRemove', { gameId: String(gameId || '') }),
+    modsCloudCancel: gameId => call('fork:mods:cloudCancel', { gameId: String(gameId || '') }),
+    modsImportScan: gameId => call('fork:mods:importScan', { gameId: String(gameId || '') }),
+    modsImportPickRoot: gameId => call('fork:mods:importPickRoot', { gameId: String(gameId || '') }),
+    modsImportRun: o => call('fork:mods:importRun', o || {}),
+    onModsProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:modsProgress', h); return () => ipcRenderer.removeListener('fork:modsProgress', h); }
   }
 });

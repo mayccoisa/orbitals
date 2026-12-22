@@ -47,8 +47,26 @@ async function acoes(page, { fav, menu, play, camada }) {
   return null;
 }
 
-const D_ABAS = ['Visão geral', 'Conquistas', 'Capturas', 'Dados salvos', 'Mods', 'Manual & encartes'];
-const C_ABAS = [['overview', 'Visão geral'], ['achievements', 'Conquistas'], ['activity', 'Atividade'], ['captures', 'Capturas'], ['saves', 'Saves'], ['mods', 'Mods'], ['manual', 'Manual']];
+const D_ABAS = ['Visão geral', 'Conquistas', 'Capturas', 'Memory Card', 'Mods', 'Manual & encartes']; // 'Dados salvos' virou Memory Card na nightling.14
+// Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md), formato A: painéis (Conquistas, Atividade, Capturas, só com dado) e
+// atalhos (Saves, Mods, Sobre o jogo, Manual); cada item abre a sua seção
+const C_ABAS = [['achievements', 'Conquistas'], ['activity', 'Atividade'], ['captures', 'Capturas'], ['saves', 'Saves'], ['mods', 'Mods'], ['about', 'Sobre o jogo'], ['manual', 'Manual']];
+// abre cada painel ou atalho visível, confere a seção e volta com B: o foco volta ao item de onde veio (D6).
+// Painel sem dado some; precisa sobrar ao menos um painel no jogo da semente (que tem conquistas)
+async function cartoes(page, lista) {
+  for (const [id, nome] of lista) {
+    const card = `.fkg [data-gcard="${id}"]`;
+    // o painel aparece quando o dado assíncrono chega: espera um pouco antes de dar como escondido
+    if (!(await ate(page, `!!document.querySelector('${card}')?.getClientRects().length`, id === 'achievements' ? 6000 : 1500))) { if (id === 'achievements') return 'painel Conquistas escondido num jogo com conquistas'; continue; }
+    const m = await clicar(page, card); if (m) return m;
+    await ate(page, `(r => !!r && r.itens > 0 && !r.vazio.length && (r.txt > 30 || r.imgs > 0))(${painel('.fkg .fkg-panel')})`, 4000);
+    const r = await page.evaluate(painel('.fkg .fkg-panel'));
+    if (!cheio(r)) return `seção ${nome} sem conteúdo: ${JSON.stringify(r)}`;
+    await page.keyboard.press('Escape');
+    if (!(await ate(page, `document.querySelector('.fkg')?.dataset.view === 'stage' && !!document.querySelector('${card}.fx-focus')`, 3000))) return `B na seção ${nome} não voltou ao cartão`;
+  }
+  return null;
+}
 
 // um jogo da semente, nunca um dos Jogos Locais E2E (que sobem para o topo depois do core 2 e não têm conquistas)
 const SEMEADO = `(() => { const locais = new Set(((BS_FORK_BRIDGE.getShelves() || []).find(x => x.id === 'local') || { games: [] }).games.map(g => g.id));
@@ -65,19 +83,68 @@ export async function paginaCon(page) {
   // jogo dela sem conquistas na frente deixava a aba Conquistas vazia de verdade (09/12/2026)
   try { await page.locator('.fkl-tile:has(.fkl-ach-mini span)', { hasNotText: 'E2E' }).filter({ visible: true }).first().click({ timeout: 5000 }); }
   catch { return 'não achei um jogo da semente em Todos os jogos'; }
-  return (await ate(page, `!!document.querySelector('.fkg .fkg-tab[data-gtab]')`, 5000)) ? null : 'a página do jogo do Console não abriu';
+  return (await ate(page, `!!document.querySelector('.fkg [data-gcard]')`, 5000)) ? null : 'a página do jogo do Console não abriu';
 }
 const TOCA_D = ['renderer/fork/desktop/desktop-game', 'renderer/fork/layouts/recomp-hub', 'scripts/dev-seed'];
 const TOCA_C = ['renderer/fork/theme/console-game', 'renderer/fork/theme/console-library', 'scripts/dev-seed'];
 
 export const FLUXOS_PAGINA = [
+
+
+
+  {
+    id: 'fluxo-console-trailer-explicito', tema: 'console', toca: ['main', 'renderer/fork/theme/console-game-overview'],
+    descricao: 'Console: com a prévia automática desligada (padrão), Assistir trailer ainda encontra o trailer do YouTube',
+    rodar: async page => {
+      const q = o => page.evaluate(`boxshelf.previewFind(${JSON.stringify(o)}).then(r => JSON.stringify(r))`);
+      const base = { id: 'e2e-trailer', title: 'E2E Trailer', youtube: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' };
+      // desliga a prévia automática e a do YouTube como vêm numa instalação nova; devolve como estava no fim
+      const antes = await page.evaluate(`boxshelf.getConfig().then(({ config: c }) => JSON.stringify({ previews: c.ui.previews, previewYoutube: c.ui.previewYoutube }))`);
+      const poe = v => page.evaluate(`boxshelf.getConfig().then(({ config: c }) => boxshelf.saveConfig({ ...c, ui: { ...c.ui, ...${v} } }))`);
+      await poe(JSON.stringify({ previews: 'off', previewYoutube: false }));
+      try {
+        const auto = await q(base);
+        if (auto !== 'null') return `a prévia automática desligada não devia buscar: ${auto}`;
+        const r = JSON.parse(await q({ ...base, explicit: true }));
+        return r && r.type === 'youtube' && r.id === 'aqz-KE-bpKQ' ? null : `o clique explícito não achou o trailer: ${JSON.stringify(r)}`;
+      } finally { await poe(antes); }
+    }
+  },
   {
     id: 'fluxo-desk-jogo-abas', tema: 'padrao', toca: TOCA_D,
-    descricao: 'Desktop: cada aba da página do jogo (Visão geral com a atividade, Conquistas, Capturas, Dados salvos, Mods, Manual) mostra conteúdo',
+    descricao: 'Desktop: cada aba da página do jogo (Visão geral com a atividade, Conquistas, Capturas, Memory Card, Mods, Manual) mostra conteúdo',
     rodar: async page => {
       const m = await paginaDesk(page); if (m) return m;
       // no Desktop a atividade do jogo mora na Visão geral (lista de sessões), não numa aba própria
       if (!(await ate(page, `document.querySelectorAll('.fkd-game .fkd-sess-item').length > 0`, 3000))) return 'Visão geral sem a lista de sessões (atividade)';
+      const original = page.viewportSize();
+      try {
+        for (const width of [1280, 1440]) {
+          await page.setViewportSize({ width, height: 800 });
+          const erro = await page.evaluate(() => {
+            const rect = sel => document.querySelector(sel).getBoundingClientRect();
+            const titulo = rect('.fkd-title');
+            const fundo = rect('.fkd-hero-media');
+            if (Math.abs(fundo.bottom - rect('.fkd-tabs').top) > 1 ||
+                Math.abs(fundo.width - rect('.fkd-game').width) > 1) return 'fundo fora do cabeçalho';
+            const jogar = rect('.fkd-play');
+            if (Math.abs(jogar.left - titulo.left) > 1 || jogar.top < titulo.bottom ||
+                jogar.left < rect('.fkd-cover').right) return 'Jogar desalinhado do título';
+            if (document.querySelector('.fkd-act-top')) return 'histórico duplicado no cabeçalho';
+            for (const sel of ['[data-dg="fav"]', '[data-dg="more"]']) {
+              const r = rect(sel);
+              if (r.top !== jogar.top || r.right > innerWidth) return 'ações fora da linha';
+            }
+            const dias = [...document.querySelectorAll('.fkd-bar')];
+            if (dias.length !== 14 || dias.some(d => d.title.includes('não jogou') &&
+                d.querySelector('i').getBoundingClientRect().height > 0)) return 'gráfico incorreto';
+            return null;
+          });
+          if (erro) return width + ' px: ' + erro;
+        }
+      } finally {
+        if (original) await page.setViewportSize(original);
+      }
       // o .fkd-tab não carrega data-tab: confere a ordem pelo texto e abre pelo índice
       const nomes = await page.evaluate(`[...document.querySelectorAll('.fkd-game .fkd-tab')].map(b => b.innerText.trim())`);
       if (nomes.join('|') !== D_ABAS.join('|')) return `abas diferentes do esperado: ${nomes.join(', ')}`;
@@ -91,8 +158,8 @@ export const FLUXOS_PAGINA = [
   },
   {
     id: 'fluxo-console-jogo-abas', tema: 'console', toca: TOCA_C,
-    descricao: 'Console: cada aba da página do jogo (Visão geral, Conquistas, Atividade, Capturas, Saves, Mods, Manual) mostra conteúdo',
-    rodar: async page => (await paginaCon(page)) || abas(page, C_ABAS, a => `.fkg .fkg-tab[data-gtab="${a}"]`, '.fkg .fkg-panel')
+    descricao: 'Console: cada painel e atalho do Palco (Conquistas, Atividade, Capturas, Saves, Mods, Sobre o jogo, Manual) abre a seção com conteúdo e B volta a ele',
+    rodar: async page => (await paginaCon(page)) || cartoes(page, C_ABAS)
   },
   {
     id: 'fluxo-console-jogo-acoes', tema: 'console', toca: TOCA_C,

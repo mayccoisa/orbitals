@@ -1,98 +1,105 @@
-/* [FORK] Composição editorial do perfil Console, com tokens da casca. */
-/* Visão geral (rascunho orbitals-opcoes, tela 6): capa e Jogar | hero com trailer e números | Descrição e Ficha.
-   Escala do docs/CONSOLE-ESCALA-TIPOGRAFIA.md: --gu = min(largura/1920, altura/1080), toda medida max(piso, base*gu). */
-.fkg { --gu: min(100vw / 1920, 100vh / 1080); }
-.fkg-editorial {
-  display: grid; grid-template-columns: max(230px, calc(380 * var(--gu))) minmax(0, 1fr) max(300px, calc(468 * var(--gu)));
-  gap: max(16px, calc(26 * var(--gu)));
-  height: max(420px, calc(100vh - max(300px, calc(352 * var(--gu)))));
-  align-items: stretch;
-}
-.fkg-cover-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: max(12px, calc(16 * var(--gu))); }
-.fkg-cover-art { flex: 1 1 auto; min-height: 0; width: 100%; border-radius: max(11px, calc(15 * var(--gu))); }
-.fkg-editorial .fkg-play-col {
-  flex: none; width: 100%; height: max(54px, calc(74 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu)));
-  display: inline-flex; align-items: center; justify-content: center; gap: max(10px, calc(14 * var(--gu)));
-  font: inherit; font-size: max(17px, calc(24 * var(--gu))); font-weight: 600; border-radius: max(11px, calc(15 * var(--gu))); box-sizing: border-box;
-}
-.fkg-editorial .fkg-play-col > svg { width: max(20px, calc(28 * var(--gu))); height: max(20px, calc(28 * var(--gu))); flex: none; }
-.fkg-recomp-update, .fkg-acc-hide { flex: none; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: max(8px, calc(10 * var(--gu))); min-height: max(48px, calc(64 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu))); font-size: max(15px, calc(19 * var(--gu))); font-weight: 500; border-radius: max(11px, calc(15 * var(--gu))); box-sizing: border-box; }
+/* [FORK] Perfil do jogo no Console, com tokens da casca. Escala do docs/CONSOLE-ESCALA-TIPOGRAFIA.md:
+   --gu = min(largura/1920, altura/1080), toda medida max(piso, base*gu). */
+.fkg { --gu: min(100vw / 1920, 100vh / 1080);
+  --u10: max(8px, calc(10 * var(--gu))); --u64: max(48px, calc(64 * var(--gu))); --u15: max(11px, calc(15 * var(--gu))); --u16: max(10px, calc(16 * var(--gu))); --u22: max(16px, calc(22 * var(--gu))); --u16b: max(12px, calc(16 * var(--gu))); --u12: max(8px, calc(12 * var(--gu))); --u14: max(10px, calc(14 * var(--gu))); --u18: max(13px, calc(18 * var(--gu))); }
+.fkg-recomp-update, .fkg-acc-hide { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: var(--u10); min-height: var(--u64); padding: 0 max(16px, calc(24 * var(--gu))); font-size: max(15px, calc(19 * var(--gu))); font-weight: 500; border-radius: var(--u15); box-sizing: border-box; }
 .fkg-recomp-update svg { width: max(18px, calc(22 * var(--gu))); height: max(18px, calc(22 * var(--gu))); flex: none; }
-
-.fkg-media { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: max(12px, calc(16 * var(--gu))); }
-.fkg-media-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.fkg-media-image { flex: 1; min-height: 0; border-radius: max(11px, calc(15 * var(--gu))); overflow: hidden; background: var(--fkc-surface); display: grid; place-items: center; }
-.fkg-media-image img, .fkg-media-image video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.fkg-media-image video { object-fit: contain; }
-.fkg-media-bar { position: absolute; left: max(16px, calc(28 * var(--gu))); bottom: max(16px, calc(28 * var(--gu))); z-index: 2; display: flex; align-items: center; gap: max(10px, calc(12 * var(--gu))); }
-.fkg-panel .fkg-media-bar .fkc-btn {
-  margin: 0; height: max(48px, calc(64 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu))); box-sizing: border-box;
-  display: inline-flex; align-items: center; gap: max(10px, calc(14 * var(--gu))); font: inherit; font-size: max(17px, calc(24 * var(--gu))); font-weight: 500;
-  border: 1px solid rgba(243, 239, 232, 0.12); border-radius: max(11px, calc(15 * var(--gu))); background: rgba(13, 14, 17, 0.82); backdrop-filter: blur(8px); cursor: pointer;
-}
-.fkg-panel .fkg-media-bar .fkc-btn svg { width: max(20px, calc(28 * var(--gu))); height: max(20px, calc(28 * var(--gu))); flex: none; }
-.fkg-panel .fkg-media-bar .fkc-btn.fx-focus { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); border-color: transparent; }
-.fkg-media-bar .fkg-media-status { padding: max(6px, calc(8 * var(--gu))) max(12px, calc(14 * var(--gu))); border-radius: 999px; background: rgba(13, 14, 17, 0.78); backdrop-filter: blur(8px); font-size: max(15px, calc(17 * var(--gu))); }
-.fkg-media-bar .fkg-media-status:empty { display: none; }
-
-/* faixa de números: Tempo de jogo, Última sessão, Conquistas (só com conquistas), Adicionado */
-.fkg-stat-cards { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: max(12px, calc(16 * var(--gu))); }
-.fkg-stat-card {
-  min-width: 0; display: grid; align-content: center; gap: max(4px, calc(8 * var(--gu)));
-  min-height: max(76px, calc(106 * var(--gu))); padding: 0 max(16px, calc(22 * var(--gu))); box-sizing: border-box;
-  background: rgba(20, 22, 27, 0.72); border: 1px solid rgba(243, 239, 232, 0.09); border-radius: max(11px, calc(15 * var(--gu)));
-}
-.fkg-stat-label { font-size: max(15px, calc(19 * var(--gu))); font-weight: 500; color: var(--fkc-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fkg-stat-value { font-size: max(16px, calc(22 * var(--gu))); font-weight: 600; color: var(--fkc-ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.fkg-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: max(12px, calc(16 * var(--gu))); }
 .fkg-about, .fkg-sheet {
-  background: rgba(20, 22, 27, 0.72); border: 1px solid rgba(243, 239, 232, 0.09); border-radius: max(11px, calc(15 * var(--gu)));
+  background: rgba(20, 22, 27, 0.72); border: 1px solid rgba(243, 239, 232, 0.09); border-radius: var(--u15);
   padding: max(18px, calc(28 * var(--gu))); box-sizing: border-box;
 }
 .fkg-about { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
 .fkg-about::-webkit-scrollbar { display: none; }
-.fkg-about.fx-focus { outline: 2px solid #fff; outline-offset: 3px; }
 .fkg-sheet { flex: none; }
-.fkg-card-title { margin: 0 0 max(10px, calc(16 * var(--gu))); font-size: max(21px, calc(30 * var(--gu))); font-weight: 600; line-height: 1.2; }
-.fkg-about .fkg-desc { margin: 0; font-size: max(16px, calc(22 * var(--gu))); font-weight: 400; line-height: 1.5; color: var(--fkc-ink-2); }
+.fkg-card-title { margin: 0 0 var(--u16); font-size: max(21px, calc(30 * var(--gu))); font-weight: 600; line-height: 1.2; }
+.fkg-about .fkg-desc { margin: 0; font-size: var(--u22); font-weight: 400; line-height: 1.5; color: var(--fkc-ink-2); }
 .fkg-sheet dl { margin: 0; display: grid; }
-.fkg-sheet dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: max(12px, calc(16 * var(--gu))); padding: max(8px, calc(12 * var(--gu))) 0; }
+.fkg-sheet dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--u16b); padding: var(--u12) 0; }
 .fkg-sheet dl > div + div { border-top: 1px solid rgba(243, 239, 232, 0.09); }
 .fkg-sheet dt { margin: 0; flex: none; font-size: max(15px, calc(19 * var(--gu))); font-weight: 500; color: var(--fkc-ink-2); }
-.fkg-sheet dd { margin: 0; min-width: 0; text-align: end; font-size: max(16px, calc(22 * var(--gu))); font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
-.fkg-journey, .fkg-history { margin-top: calc(40 * var(--fkc-u)); }
-.fkg-stats .fkg-item { display: grid; align-content: center; gap: calc(8 * var(--fkc-u)); }
-.fkg-stats .fkg-big, .fkg-value { font-size: var(--fkc-label); font-weight: 500; }
-.fkg-summary-link { appearance: none; border: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
-.fkg-summary-link:hover, .fkg-media-bar .fkc-btn:hover { background: #23262d; }
+.fkg-sheet dd { margin: 0; min-width: 0; text-align: end; font-size: var(--u22); font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
 
-/* Composição da navegação e ação principal do perfil. */
-.fkg-scroll { display: flex; flex-direction: column; gap: calc(24 * var(--fkc-u)); }
-.fkg-hero { order: 0; }
-.fkg-navigation { order: 1; display: flex; align-items: center; gap: calc(24 * var(--fkc-u)); }
-.fkg-navigation .fkg-tabs { margin: 0; width: 100%; }
-.fkg-panel { order: 2; }
-.fkg[data-game-tab="overview"] .fkg-play-hdr { display: none; }
-.fkg-play-hdr { font: inherit; font-size: var(--fkc-label); border: 0; cursor: pointer; min-width: calc(190 * var(--fkc-u)); padding: calc(12 * var(--fkc-u)) calc(24 * var(--fkc-u)); border-radius: calc(12 * var(--fkc-u)); }
-.fkg-tab-summary { display: inline-block; font-size: var(--fkc-caption); color: var(--fkc-ink-2); opacity: 0.8; margin: 0; }
-/* [FORK] CONSOLE-AJUSTES-PLAN 4: capa padrão por baixo da capa e da imagem do jogo (a de cima some se quebrar) */
-.fkg-cover-box { position: relative; display: block; overflow: hidden; background: var(--fkc-surface); }
-.fkg-cover-box > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: block; }
-.fkg-media-image { position: relative; }
-.fkg-media-image > img { position: absolute; inset: 0; z-index: 1; }
-.fkg-media-image .fk-defcover-t { display: none; }
-
-/* [FORK] Topo do perfil (rascunho orbitals-opcoes, tela 6): botões de 64px em 1080 (piso 48), Status com ícone,
-   rótulo e chevron espaçados; glifo Y e X dentro de Favoritar e Opções. Ícones lucide herdam a cor do texto. */
-.fkg-hero-acts { display: flex; align-items: center; gap: max(12px, calc(16 * var(--gu))); flex-shrink: 0; }
-.fkg-hero-acts .fksm-anchor { position: relative; display: inline-flex; }
-.fkg-hero-acts .fkc-btn {
-  height: max(48px, calc(64 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu))); box-sizing: border-box; margin: 0;
-  display: inline-flex; align-items: center; gap: max(10px, calc(14 * var(--gu)));
-  font-size: max(17px, calc(24 * var(--gu))); font-weight: 500; border-radius: max(11px, calc(15 * var(--gu))); white-space: nowrap;
+/* [FORK] Perfil do jogo · Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md D1 a D7). Medidas do mock em u de 1920×1080,
+   aqui em --gu com piso em px para o HD (1366×768). Estado por fundo e cor; foco é o anel branco do Console. */
+.fkc > .fkg[data-view="stage"] .fkg-bg { inset: 0; opacity: 1; filter: none; background-position: center top; }
+body.perf-low .fkc > .fkg[data-view="stage"] .fkg-bg { opacity: 1; }
+.fkc > .fkg[data-view="stage"] .fkg-bg::after {
+  background:
+    linear-gradient(90deg, rgba(13,14,17,.95) 0%, rgba(13,14,17,.88) 44%, rgba(13,14,17,.5) 60%, rgba(13,14,17,0) 82%),
+    linear-gradient(0deg, rgba(13,14,17,.97) 0%, rgba(13,14,17,.8) 24%, rgba(13,14,17,0) 46%);
 }
-.fkg-hero-acts .fkc-btn .fk-ico,
-.fkg-hero-acts .fkc-btn > svg { width: max(20px, calc(28 * var(--gu))); height: max(20px, calc(28 * var(--gu))); flex: none; }
-.fkg-hero-acts .fkg-status > svg:last-child { width: max(16px, calc(22 * var(--gu))); height: max(16px, calc(22 * var(--gu))); margin-inline-start: max(2px, calc(4 * var(--gu))); }
-.fkg-btn-g { display: inline-flex; align-items: center; flex: none; }
+/* no alto como no mock: 150 u em cima, trilho a 118 u do pé */
+.fkg[data-view="stage"] .fkg-scroll { display: flex; flex-direction: column; padding-top: calc(150 * var(--gu)); padding-bottom: calc(118 * var(--gu)); }
+.fkg-stage[hidden], .fkg-section[hidden] { display: none; }
+.fkg-stage {
+  flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto;
+  column-gap: max(32px, calc(64 * var(--gu)));
+}
+.fkg-stage-body { grid-column: 1; grid-row: 1; margin-top: calc(20 * var(--gu)); min-width: 0; max-width: max(560px, calc(980 * var(--gu))); }
+.fkg-kicker { display: flex; flex-wrap: wrap; gap: 0 max(6px, calc(8 * var(--gu))); margin: 0 0 var(--u12); font-size: max(15px, calc(22 * var(--gu))); font-weight: 500; color: var(--fkc-ink-2); }
+.fkg-stage .fkg-title { margin: 0; font-size: max(48px, calc(84 * var(--gu))); line-height: 1.04; font-weight: 600; letter-spacing: -.01em; }
+.fkg-stage-desc {
+  margin: max(12px, calc(18 * var(--gu))) 0 0; font-size: max(15px, calc(22 * var(--gu))); line-height: 1.45; color: var(--fkc-ink-2); max-width: max(440px, calc(700 * var(--gu)));
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.fkg-stage-stats { margin: var(--u14) 0 0; font-size: max(15px, calc(20 * var(--gu))); }
+.fkg-stage-stats span { font-weight: 500; }
+.fkg-stage-stats i { font-style: normal; color: var(--fkc-ink-2); }
+.fkg-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--u16); margin-top: max(18px, calc(28 * var(--gu))); }
+.fkg-actions .fkc-btn {
+  height: var(--u64); padding: 0 max(16px, calc(26 * var(--gu))); box-sizing: border-box; margin: 0; border: 0; cursor: pointer;
+  display: inline-flex; align-items: center; gap: var(--u14);
+  font: inherit; font-size: max(17px, calc(24 * var(--gu))); font-weight: 500; border-radius: var(--u15); white-space: nowrap;
+}
+.fkg-actions .fkc-btn[hidden] { display: none; }
+.fkg-actions .fkc-btn svg { width: max(18px, calc(26 * var(--gu))); height: max(18px, calc(26 * var(--gu))); flex: none; }
+.fkg-actions .fkg-play { min-width: max(150px, calc(220 * var(--gu))); justify-content: center; }
+.fkg-actions .fkg-icon-btn { width: var(--u64); padding: 0; justify-content: center; }
+.fkg-actions .fkg-icon-btn.sel { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); }
+
+/* Janela do trailer (D3): 16:9, 720×405 u, no topo do bloco do título; não recebe foco */
+.fkg-trailer { grid-column: 2; grid-row: 1; align-self: start; width: max(380px, calc(720 * var(--gu))); border-radius: var(--u16b); overflow: hidden; background: #000; position: relative; }
+.fkg-trailer[hidden] { display: none; }
+.fkg-trailer-media { aspect-ratio: 16 / 9; }
+.fkg-trailer-media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fkg-trailer-bar { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: var(--u14); padding: var(--u16); background: linear-gradient(0deg, rgba(13,14,17,.9), rgba(13,14,17,0)); font-size: var(--u18); font-variant-numeric: tabular-nums; color: var(--fkc-ink-2); }
+.fkg-trailer-pill { position: absolute; left: var(--u16); top: var(--u16); padding: max(5px, calc(7 * var(--gu))) var(--u16b); border-radius: 999px; background: rgba(13,14,17,.7); font-size: var(--u18); }
+.fkg-trailer-pill[hidden] { display: none; }
+.fkg-trailer-track { flex: 1; height: max(3px, calc(4 * var(--gu))); border-radius: 999px; background: rgba(255,255,255,.22); overflow: hidden; }
+.fkg-trailer-prog { display: block; height: 100%; width: 0; background: #fff; }
+.fkg.is-trailer-full .fkg-trailer { position: fixed; inset: 0; width: auto; border-radius: 0; z-index: 3; display: flex; align-items: center; }
+.fkg.is-trailer-full .fkg-trailer-media { width: 100%; max-height: 100%; }
+.fkg.is-trailer-full .fkg-trailer-media video { object-fit: contain; }
+
+/* No jogo, formato A (D5, D7): painéis com dado e atalhos */
+.fkg-rail { grid-column: 1 / -1; grid-row: 3; display: grid; gap: var(--u14); }
+.fkg-rail-title { margin: 0; font-size: max(17px, calc(26 * var(--gu))); font-weight: 600; }
+.fkg-pns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: max(14px, calc(20 * var(--gu))); }
+.fkg-pns[hidden], .fkg-pn[hidden] { display: none; }
+.fkg-pn, .fkg-sc { min-width: 0; border: 1px solid rgba(243,239,232,.1); border-radius: var(--u16b); background: rgba(23,25,30,.86); color: var(--fkc-ink); font: inherit; text-align: left; cursor: pointer; }
+.fkg-pn:hover, .fkg-pn.fx-focus, .fkg-sc:hover, .fkg-sc.fx-focus { background: rgba(52,55,63,.94); }
+.fkg-pn { display: flex; flex-direction: column; justify-content: space-between; gap: max(12px, calc(18 * var(--gu))); height: max(120px, calc(176 * var(--gu))); padding: max(14px, calc(22 * var(--gu))); box-sizing: border-box; overflow: hidden; }
+.fkg-pn:has(.fkg-pn-col) { flex-direction: row; }
+.fkg-pn-col { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.fkg-pn-t { display: flex; align-items: center; gap: var(--u10); font-size: max(15px, calc(21 * var(--gu))); font-weight: 500; color: var(--fkc-ink-2); }
+.fkg-pn-t svg, .fkg-sc svg { width: var(--u22); height: var(--u22); flex: none; }
+.fkg-pn-v { display: block; font-size: max(21px, calc(32 * var(--gu))); font-weight: 600; line-height: 1.1; }
+.fkg-pn-v small { margin-left: 8px; font-size: max(14px, calc(20 * var(--gu))); font-weight: 400; color: var(--fkc-ink-2); }
+.fkg-pn-s { display: block; font-size: var(--u18); color: var(--fkc-ink-2); }
+.fkg-pn-t, .fkg-pn-v, .fkg-pn-s, .fkg-sc span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fkg-card-bar { display: block; margin: var(--u12) 0; height: max(5px, calc(7 * var(--gu))); border-radius: 9px; background: rgba(243,239,232,.14); overflow: hidden; }
+.fkg-card-bar > span { display: block; height: 100%; background: #fff; }
+.fkg-week { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: max(4px, calc(8 * var(--gu))); min-width: 0; }
+.fkg-week > span { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 4px; }
+.fkg-week b { align-self: end; width: 100%; border-radius: 3px; background: rgba(243,239,232,.5); }
+.fkg-week i { font-style: normal; font-size: var(--u15); color: var(--fkc-ink-2); }
+.fkg-week .is-today i { color: var(--fkc-ink); }
+.fkg-pn > img { flex: 1; min-width: 0; object-fit: cover; border-radius: var(--u10); }
+.fkg-scs { display: flex; flex-wrap: wrap; gap: var(--u14); }
+.fkg-sc { display: inline-flex; align-items: center; gap: var(--u12); height: max(44px, calc(60 * var(--gu))); padding: 0 max(16px, calc(24 * var(--gu))); font-size: max(15px, calc(21 * var(--gu))); font-weight: 500; }
+.fkg-sc small { font-size: max(14px, calc(19 * var(--gu))); color: var(--fkc-ink-2); }
+.fkg-sc small:empty { display: none; }
+
+/* Seção (D6) e Sobre o jogo */
+.fkg-section-title { margin: 0 0 max(16px, calc(28 * var(--gu))); font-size: var(--fkc-h2); font-weight: 600; }
+.fkg-about-wrap { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: max(24px, calc(48 * var(--gu))); align-items: start; }

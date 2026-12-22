@@ -111,14 +111,6 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
     return list[state.platIdx];
   }
 
-  function resolveLiveTitle(gameId, fallbackTitle) {
-    for (const sh of (ctx.getShelves() || [])) {
-      for (const g of sh.games || []) {
-        if (g && g.id === gameId && g.title) return g.title;
-      }
-    }
-    return fallbackTitle || gameId;
-  }
 
   // Busca sem acento e caixa; títulos normalizados uma vez.
   const normTitle = s => window.FORK_LAZY_COVERS.norm(s);
@@ -414,7 +406,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
       const meta = metaAll[shelf.id] || { name: shelf.name, description: '', accent: '#2563eb', cardFit: 'cover' };
       const slotCard = (slot, title, imgUrl) => `
         <div class="fk-art-slot">
-          <div style="font-size:12px;font-weight:700;color:#e2e8f0">${title}</div>
+          <div style="font-size:12px;font-weight:600;color:#e2e8f0">${title}</div>
           <div class="fk-art-preview">
             ${imgUrl ? `<img src="${esc(imgUrl)}" alt="">` : `<span>${t('Logo oficial padrão')}</span>`}
           </div>
@@ -571,7 +563,7 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
             <span class="fk-brand-subbadge">${t('Jogos Locais').toUpperCase()}</span>
           </div>`;
       } else {
-        tileContent = `<div class="fk-brand-logo-wrap"><span style="font-size:26px;font-weight:800;color:${m.textLight === false ? '#111827' : '#fff'}">${esc(m.short || s.name)}</span></div>`;
+        tileContent = `<div class="fk-brand-logo-wrap"><span style="font-size:26px;font-weight:600;color:${m.textLight === false ? '#111827' : '#fff'}">${esc(m.short || s.name)}</span></div>`;
       }
       return `
         <div class="fk-plat-card" data-pidx="${idx}" style="--fk-card-glow:${esc(m.accent || '#3b82f6')}66">
@@ -658,7 +650,6 @@ window.FORK_LAYOUT_PLATFORM_HUB = (() => {
   }
 
   function syncPlatformSelection(animate = true, prevIdx = -1) {
-    const platforms = getPlatforms();
     const shelf = currentPlatform();
     if (!shelf || !dom || !dom.platCards) return;
 

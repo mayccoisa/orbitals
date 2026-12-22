@@ -20,12 +20,6 @@
     return 'tone-ok';
   }
 
-  function pctBarTone(p) {
-    if (p == null) return '';
-    if (p >= 92) return 'bar-hot';
-    if (p >= 80) return 'bar-warn';
-    return '';
-  }
 
   function buildSparkline(history) {
     const arr = Array.isArray(history) && history.length >= 2 ? history : [16.6, 16.6];

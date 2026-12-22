@@ -1519,6 +1519,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-game-overview.css',
     'fork/theme/console-manual.css',
     'fork/theme/console-mods.css',
+    'fork/mods/mods-cloud.css',
     'fork/theme/console-store.css',
     'fork/theme/console-captures.css',
     'fork/theme/console-saves.css',
@@ -1543,6 +1544,8 @@ window.FORK_HUB = (() => {
     'fork/theme/console-game-menu.js',
     'fork/theme/console-image-search.js',
     'fork/theme/console-manual.js',
+    'fork/mods/mods-cloud-view.js',
+    'fork/mods/mods-cloud-ui.js',
     'fork/theme/console-mods.js',
     'fork/theme/console-notifications.js',
     'fork/theme/console-friends.js',
@@ -1732,6 +1735,7 @@ window.FORK_HUB = (() => {
       .then(() => (LR() ? null : add('script', { src: 'fork/util/lojas-rules.js' })))
       .then(() => (window.FORK_CONSOLE_MANUAL ? null : add('script', { src: 'fork/theme/console-manual.js' }))) // mergeManualSources e PDF
       .then(() => (window.FORK_CONSOLE_MODS ? null : add('script', { src: 'fork/theme/console-mods.js' }))) // conflictSummary
+      .then(() => (window.FORK_MODS_CLOUD ? null : add('link', { rel: 'stylesheet', href: 'fork/mods/mods-cloud.css' }).then(() => add('script', { src: 'fork/mods/mods-cloud-view.js' })).then(() => add('script', { src: 'fork/mods/mods-cloud-ui.js' }))))
       .then(() => add('script', { src: 'fork/desktop/desktop-game-tabs.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game-menu.js' }))
       .then(() => add('script', { src: 'fork/desktop/desktop-game.js' }))
@@ -2122,7 +2126,7 @@ window.FORK_HUB = (() => {
   }
 
   // [FORK] Onboarding: carrega só se houver o que mostrar; true = tomou a tela
-  let onbLoad = null, chkLoad = null, tipLoad = null;
+  let onbLoad = null;
   function loadScriptOnce(src, ref) {
     if (ref.p) return ref.p;
     ref.p = new Promise((ok, no) => {

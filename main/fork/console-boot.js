@@ -1284,35 +1284,14 @@ function createConsoleBootManager(options = {}) {
     return { ok: false, killed: !!r.killed, explorerRunning, error: diag || r.error || 'sem resposta do PowerShell' };
   }
 
-  // Encerra SÓ o executável do app (ArmouryCrateSE.exe); os serviços (ArmouryCrateSE.Service, *.UserSessionHelper)
-  // têm outro nome de imagem e ficam intocados. Devolve os PIDs encerrados.
-  async function killStoreAppProcess(procName) {
-    const name = String(procName || '').replace(/\.exe$/i, '');
-    if (!name) return [];
-    if (options.processKiller) return (await options.processKiller(name)) || [];
-    if (platform !== 'win32') return [];
-    const sys32 = path.join(process.env.WINDIR || 'C:\\Windows', 'System32');
-    const r = await runExec(path.join(sys32, 'tasklist.exe'), ['/FI', `IMAGENAME eq ${name}.exe`, '/FO', 'CSV', '/NH']);
-    const pids = [];
-    for (const line of r.stdout.split(/\r?\n/)) {
-      const m = /^"([^"]+)","(\d+)"/.exec(line.trim());
-      if (m && m[1].toLowerCase() === `${name.toLowerCase()}.exe`) pids.push(Number(m[2]));
-    }
-    for (const pid of pids) {
-      const k = await runExec(path.join(sys32, 'taskkill.exe'), ['/F', '/PID', String(pid)]);
-      if (!k.ok) logc('store app kill failed:', name, 'pid', pid, k.stderr || k.error);
-    }
-    return pids;
-  }
-
-  // Ativação com vigia (dono, 14/12/2026): o Armoury Crate ativado logo depois do login sobe e trava sem janela
-  // (log dele para em "IsAdmin:True"; COM devolve 0x80040900 ou 0x8027025A). Cada tentativa espera a janela
-  // (20 s, 40 s e 60 s); processo sem janela ou ativação com esses códigos conta como travado: encerra só o
-  // processo do app e ativa de novo. Depois de 3 tentativas, desiste e registra.
+  // Ativação com vigia (dono, 14/12/2026; revisto em 20/12/2026). Cada tentativa espera a janela (45 s, 60 s e
+  // 60 s). Sem Explorer o Armoury Crate pode subir sem nunca mostrar janela (COM devolve 0x80040900 ou 0x8027025A),
+  // mas o processo rodando já faz o M1/M2 funcionarem: processo de pé conta como sucesso, em segundo plano, e nunca
+  // é encerrado. Só reativa quando não há processo; depois de 3 tentativas, ativa uma última vez, solta, e registra.
   const STORE_HANG_CODES = /^0x(80040900|8027025a)$/i;
   async function activateStoreApp(item, {
     pollIntervalMs = 1000,
-    attemptWaitsMs = [20000, 40000, 60000],
+    attemptWaitsMs = [45000, 60000, 60000],
     focusHoldAfterMs = 5000,
     now = () => Date.now(),
     sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -1340,8 +1319,9 @@ function createConsoleBootManager(options = {}) {
         const hwnd = await findVisibleStoreWindow(titleNeedle).catch(() => 0);
         if (hwnd > 0) {
           const sec = Math.round((now() - t0) / 1000);
-          if (activeBoost.gameRunning) {
-            logc(`store app window visible after ${sec} s, left in background (game running): ${item.name}`);
+          if (activeBoost.gameRunning || item.autoKey === 'commandcenter') {
+            // Command Center é a tela do botão do Ally: sobe junto, mas só aparece quando o dono aperta o botão
+            logc(`store app window visible after ${sec} s, left in background${activeBoost.gameRunning ? ' (game running)' : ''}: ${item.name}`);
           } else {
             suppressFocus(focusHoldAfterMs);
             await bringToFront(hwnd).catch(e => logc('bringToFront failed:', item.name, e.message));
@@ -1359,24 +1339,24 @@ function createConsoleBootManager(options = {}) {
       }
 
       lastProc = await procRunning();
-      const why = hungErr
-        ? `activation ${hungErr}`
-        : lastProc ? `process without window for ${Math.round(waitMs / 1000)} s` : `process not running after ${Math.round(waitMs / 1000)} s`;
+      if (lastProc) {
+        // (dono, 20/12/2026) Sem Explorer o Armoury Crate pode nunca mostrar janela, mas o processo rodando já faz
+        // o M1/M2 funcionarem: fica em segundo plano e nunca é encerrado (encerrar só piorava: 0x80040900 em seguida)
+        suppressFocus(0);
+        logc(`store app running without visible window after ${Math.round((now() - t0) / 1000)} s${hungErr ? ` (activation ${hungErr})` : ''}, left in background: ${item.name}`);
+        return true;
+      }
+      const why = hungErr ? `activation ${hungErr}` : `process not running after ${Math.round(waitMs / 1000)} s`;
       if (attempt === total - 1) {
         suppressFocus(0);
         const explorerRunning = await isExplorerShellRunning().catch(() => false);
-        logc(`store app gave up after ${total} attempts (${why}), window not visible after ${Math.round((now() - t0) / 1000)} s: ${item.name} | explorer=${explorerRunning ? 'yes' : 'no'} | proc=${lastProc ? 'yes' : 'no'}`);
+        logc(`store app gave up after ${total} attempts (${why}), window not visible after ${Math.round((now() - t0) / 1000)} s: ${item.name} | explorer=${explorerRunning ? 'yes' : 'no'} | proc=no`);
+        // sem processo nenhum: uma última ativação, solta e sem vigia, para o app ao menos rodar em segundo plano
+        fireStoreActivation(item.aumid, item.name);
+        logc('store app final activation, left in background without watchdog:', item.name);
         return false;
       }
-      let killed = '';
-      // Encerrar só com a marca do travamento: código COM de travamento ou o próprio Armoury Crate. Outro app da Store
-      // sem janela com o nome dele (bandeja, título diferente) só é reativado, nunca encerrado
-      const knownHang = !!hungErr || item.autoKey === 'armourycrate' || /^armourycratese$/i.test(String(item.procName || '').replace(/\.exe$/i, ''));
-      if (lastProc && knownHang) {
-        const pids = await killStoreAppProcess(item.procName).catch(e => { logc('store app kill error:', item.name, e.message); return []; });
-        killed = `, killed pid ${pids.length ? pids.join(',') : '?'}`;
-      }
-      logc(`store app ${killed ? 'hung' : lastProc ? 'without window' : 'not started'} (${why})${killed}, retry ${attempt + 2}/${total}: ${item.name}`);
+      logc(`store app not started (${why}), retry ${attempt + 2}/${total}: ${item.name}`);
     }
     return false;
   }
@@ -1445,7 +1425,7 @@ function createConsoleBootManager(options = {}) {
     if (platform !== 'win32') return [];
     const detect = options.startupDetector || (o => require('./startup-app-detect').detectHandheldStartupApps(o));
     const done = new Set(Array.isArray(cfg.autoDetectedStartup) ? cfg.autoDetectedStartup : []);
-    if (done.has('armourycrate') && done.has('lossless')) return [];
+    if (['armourycrate', 'commandcenter', 'lossless'].every(k => done.has(k))) return [];
     let found = [];
     try {
       found = await detect({ steamPath: typeof options.getSteamPath === 'function' ? options.getSteamPath() : '', log: (...a) => logc(...a) });

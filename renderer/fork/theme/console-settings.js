@@ -67,6 +67,8 @@
   const PAD_BUTTONS = [['auto', t('Do meu controle')], ['xbox', 'Xbox (A B X Y)'], ['ps', 'PlayStation (✕ ○ □ △)'], ['nintendo', 'Nintendo Switch (B A Y X)']];
   const PAD_CONFIRM = [['auto', t('Do meu controle')], ['a', t('Botão de baixo')], ['b', t('Botão da direita')]];
   const PAD_SCROLL = [['relaxed', t('Tranquila')], ['normal', t('Normal')], ['fast', t('Rápida')]];
+  // [FORK] (ALLY-MODO-CONTROLE fatia 3) modo dos analógicos do ROG Ally
+  const ALLY_MODES = [['controle', t('Controle (gamepad)')], ['desktop', t('Desktop (mouse)')], ['auto', t('Automático')]];
   const LANGS = () => (window.FORK_I18N ? window.FORK_I18N.langs() : [{ id: 'pt', name: 'Português (Brasil)' }]).map(l => [l.id, l.name]);
   const curLang = () => window.FORK_I18N ? window.FORK_I18N.current() : 'pt';
   const START_MODES = [['console', t('Modo Console')], ['desktop', t('Modo Desktop')]];
@@ -99,8 +101,6 @@
     return t({ one: 'há 1 dia', other: 'há {n} dias' }, { n: d });
   }
   const optionBadgeHtml = (rowId, key, sm) => (PS5() && PS5().badgeHtml ? PS5().badgeHtml(rowId, key, sm) : '');
-  const optionHintText = (rowId, key) => (PS5() && PS5().hintText ? PS5().hintText(rowId, key, t) : '');
-  const catDesc = id => (PS5() && PS5().catDesc ? PS5().catDesc(id, t) : '');
   let openPanel = null;
   function open(opts = {}) {
     if (!window.FORK_MODAL || !window.FORK_MODAL.open) {
@@ -136,7 +136,7 @@
       if (!f) return;
       const bs = window.boxshelf || null;
       const safe = p => (p ? p.catch(() => null) : Promise.resolve(null));
-      const [hub, cb, upd, loc, cap, gui, disc, prof, sc, outs, packs] = await Promise.all([
+      const [hub, cb, upd, loc, cap, gui, disc, prof, sc, outs, packs, ally] = await Promise.all([
         safe(f.hubState && f.hubState()),
         safe(f.consoleBootState && f.consoleBootState()),
         safe(f.updaterState && f.updaterState()),
@@ -147,10 +147,11 @@
         safe(f.profilesList && f.profilesList()),
         safe(f.shortcutsState && f.shortcutsState()),
         safe(window.Shelf && window.Shelf.audioOutputs && window.Shelf.audioOutputs()),
-        safe(bs && bs.soundPacks && bs.soundPacks())
+        safe(bs && bs.soundPacks && bs.soundPacks()),
+        safe(f.allyGetState && f.allyGetState())
       ]);
       const audioOutputs = [['', t('Padrão do Windows')], ...(Array.isArray(outs) ? outs.filter(d => d && d.id).map(d => [d.id, d.label || d.id]) : [])];
-      snap = { hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof, shortcuts: sc, audioOutputs, soundPacks: Array.isArray(packs) ? packs : [] };
+      snap = { hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof, shortcuts: sc, audioOutputs, soundPacks: Array.isArray(packs) ? packs : [], ally };
       if (back) paint();
       if (window.FORK_CONSOLE_SETTINGS_NATIVE) { await window.FORK_CONSOLE_SETTINGS_NATIVE.load().catch(() => {}); if (back) paint(); }
     }
@@ -188,6 +189,7 @@
       if (rowId === 'padButtons') return { opts: PAD_BUTTONS, cur: ui.buttons || 'auto', def: 'auto' };
       if (rowId === 'padConfirm') return { opts: PAD_CONFIRM, cur: ui.confirmButton || 'auto', def: 'auto' };
       if (rowId === 'padScroll') return { opts: PAD_SCROLL, cur: ui.scrollSpeed || 'normal', def: 'normal' };
+      if (rowId === 'allyMode') return { opts: ALLY_MODES, cur: (snap.ally && snap.ally.mode) || 'controle', def: 'controle' };
       if (rowId === 'luckyThemeSession') {
         const cur = (window.FORK_LUCKY_THEME && window.FORK_LUCKY_THEME.state().variant) || 'off';
         return { opts: LUCKY_MODES, cur, def: 'off' };
@@ -303,7 +305,9 @@
       }
       if (catId === 'pad') {
         const guiCfg = snap.guide || {};
+        const ally = snap.ally && snap.ally.available ? snap.ally : null;
         return [
+          ...(ally ? [{ section: ally.model || 'ROG Ally', id: 'allyMode', type: 'select', title: t('Modo dos analógicos'), sub: ally.tested === false ? t('Em teste neste modelo') : t('Controle: gamepad; Desktop: mouse e teclado; Automático: troca sozinho'), val: optLabel(ALLY_MODES, ally.mode, 'controle'), key: ally.mode || 'controle' }] : []),
           { section: t('Botões'), id: 'padButtons', type: 'select', title: t('Desenho dos botões'), sub: t('Os botões que aparecem nas dicas da tela'), val: optLabel(PAD_BUTTONS, ui.buttons, 'auto'), key: ui.buttons || 'auto' },
           { id: 'padConfirm', type: 'select', title: t('Botão de confirmar'), sub: t('Qual botão seleciona'), val: optLabel(PAD_CONFIRM, ui.confirmButton, 'auto'), key: ui.confirmButton || 'auto' },
           { id: 'padScroll', type: 'select', title: t('Velocidade de rolagem'), sub: t('Ao segurar o analógico ou o direcional'), val: optLabel(PAD_SCROLL, ui.scrollSpeed, 'normal'), key: ui.scrollSpeed || 'normal' },
@@ -350,6 +354,18 @@
       } else if (rowId === 'padScroll') {
         saveUiPatch({ scrollSpeed: next });
         shelfCall('applyUi', { scrollSpeed: next });
+      } else if (rowId === 'allyMode') {
+        // a troca no chip leva ~2 s; o controlador junta cliques seguidos e aplica só o último
+        if (snap.ally) snap.ally = { ...snap.ally, mode: next };
+        statusMsg = t('Analógicos: {modo}.', { modo: optLabel(ALLY_MODES, next) });
+        const f = forkApi();
+        if (f && f.allySetMode) {
+          f.allySetMode(next).then(r => {
+            if (r && r.state) snap.ally = r.state;
+            if (!r || !r.ok) statusMsg = t('Não foi possível trocar o modo dos analógicos.');
+            if (back) paint();
+          }).catch(e => { statusMsg = (e && e.message) || t('Não foi possível trocar o modo dos analógicos.'); if (back) paint(); });
+        }
       } else if (rowId === 'luckyThemeSession') {
         const apply = lt => {
           if (!lt) return;
@@ -744,7 +760,7 @@
         optsEls.forEach((el, i) => el.classList.toggle('fk-pad-focus', i === picker.idx));
         if (scroll && optsEls[picker.idx]) { try { optsEls[picker.idx].scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ } }
         const foot = back.querySelector('[data-cs-foot]');
-        if (foot) foot.innerHTML = footHtml(null);
+        if (foot) setFoot(foot, footHtml(null));
         return;
       }
       if (level === 1) {
@@ -752,7 +768,7 @@
         l1Els.forEach((el, i) => el.classList.toggle('fk-pad-focus', i === catIdx));
         if (scroll && l1Els[catIdx]) { try { l1Els[catIdx].scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ } }
         const foot = back.querySelector('[data-cs-foot]');
-        if (foot) foot.innerHTML = footHtml(null);
+        if (foot) setFoot(foot, footHtml(null));
         return;
       }
       const rowsEls = [...back.querySelectorAll('[data-cs-row]')];
@@ -762,8 +778,10 @@
       const cur = zone === 'rows' ? rowsEls[rowIdx] : null;
       if (scroll && cur) { try { cur.scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ } }
       const foot = back.querySelector('[data-cs-foot]');
-      if (foot) foot.innerHTML = footHtml(zone === 'rows' ? currentRows()[rowIdx] : null);
+      if (foot) setFoot(foot, footHtml(zone === 'rows' ? currentRows()[rowIdx] : null));
     }
+    // o rodapé só é reescrito quando muda: andar entre linhas do mesmo tipo não refaz os glifos a cada passo
+    function setFoot(foot, html) { if (foot._fkHtml !== html) { foot._fkHtml = html; foot.innerHTML = html; } }
     function footHtml(row) {
       return PS5() && PS5().footHtml ? PS5().footHtml({ picker, level, zone, sub, verb: VERB }, row, esc, t, ICONS) : '';
     }

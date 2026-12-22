@@ -20,9 +20,17 @@ lista de conferência do dono, com o motivo de não dar para automatizar.
 | 2 | Jogar: tela cheia, padwatch, menu Home no jogo | `main/padwatch`, `main/homemenu`, `main/fork/freeze-tracker.js` | sem caso | aparelho real: precisa de jogo com janela em tela cheia e controle físico |
 | 3 | Página do jogo, Desktop: abas e ações | `renderer/fork/desktop/desktop-game*.js` | `fluxo-desk-jogo-abas` (Visão geral com as sessões, Conquistas, Capturas, Dados salvos, Mods, Manual & encartes), `fluxo-desk-jogo-acoes` (Jogar presente, Favoritar marca e desmarca, Mais opções abre e B fecha), `fluxo-desk-menu-rapido`, `fluxo-desk-tecla-i`, `fluxo-desk-atividade`, `pad-lateral-jogo-*` | coberto; o Desktop não tem aba Atividade, a atividade fica na Visão geral |
 | 3 | Página do jogo, Console: abas e ações | `renderer/fork/theme/console-game*.js` | `fluxo-console-jogo-abas` (Visão geral, Conquistas, Atividade, Capturas, Saves, Mods, Manual), `fluxo-console-jogo-acoes` (Jogar presente, Favoritar marca e desmarca, Opções abre a camada .fkgm e B fecha) | coberto; Jogar de verdade é o core 2 |
-| 4 | Navegação por controle simulado | `renderer/fork/layouts/manager.js`, `renderer/fork/theme/console.js`, `desktop-game*.js`, `console-game*.js` | `con-*` e `pad-*` do `mapa.json` (seta na barra, LB/RB de seção, B volta, RB nas abas do jogo no Desktop); `fluxo-console-nav-a-secao` (seta, A entra na seção, B volta à barra), `fluxo-console-nav-jogo-lb-rb`, `fluxo-desk-nav-jogo-lb-rb` (RB e LB nas abas do jogo) | coberto nos dois temas; no Padrão, setas e A no menu lateral sem caso próprio |
+| 4 | Navegação por controle simulado | `renderer/fork/layouts/manager.js`, `renderer/fork/theme/console.js`, `desktop-game*.js`, `console-game*.js` | `con-*` e `pad-*` do `mapa.json` (seta na barra, LB/RB de seção, B volta, RB nas abas do jogo no Desktop); `fluxo-console-nav-a-secao` (seta, A entra na seção, B volta à barra), `fluxo-console-nav-jogo-setas`, `fluxo-console-nav-jogo-lb-rb`, `fluxo-desk-nav-jogo-lb-rb` (RB e LB nas abas do jogo) | coberto nos dois temas; no Padrão, setas e A no menu lateral sem caso próprio |
 | 4 | Input só na camada do topo | `FORK_MODAL` (`util/modal.js`), `manager.js`, `.fkcol-layer`, `.fkgm`, `desktop-cover-search.js`, `#quickMenu`, Guia (`home.html`) | `fluxos-input.mjs`: `fluxo-*-isola-modal-a` (A só no botão da camada, nenhum clique fora), `fluxo-console-isola-colecoes` e `fluxo-console-isola-opcoes-jogo` (setas presas, B fecha só a camada, com FORK_MODAL por cima B fecha uma por vez), `fluxo-desk-isola-capa` (menu "…" e busca de capa: setas e A presos, B uma por vez), `fluxo-desk-isola-menu-rapido`, `fluxo-*-isola-guia`; mais `con-modal-isola-seta`, `con-b-fecha-so-topo`, `pad-lateral-*` | coberto nos dois temas onde a camada existe; nenhum vazamento achado. Limites abaixo |
 | 5 | Configurações nos dois modos | `renderer/settings.js`, `renderer/fork/desktop/desktop-settings*.js`, `theme/console-settings*` | `fluxo-desk-config-secoes`, `fluxo-desk-idioma-en` | parcial: Console sem caso, rodada 3 |
+
+### Mods na nuvem (roteiro próprio, 21/12/2026)
+
+`scripts/regressao/mods-nuvem.mjs [console|padrao] [--prints]`: fica fora do `rodar.mjs` porque abre três vezes o app
+por modo, com duas pastas de dados. Cobre `renderer/fork/mods/*`, `theme/console-mods.js`, `desktop/desktop-game-tabs.js`,
+`main/fork/mods-cloud.js` e `mods-import.js`: importar do r2modman, enviar, baixar em outro aparelho, progresso, cancelar,
+conflito, tirar da nuvem e o original de volta. Precisa de `ORBITALS_MODS_SERVIDOR_ARQUIVO`; sem ele, avisa e pula.
+Sem caso: diálogo nativo de escolher pasta, conta não vinculada, erro de rede e disco cheio (testes de unidade).
 
 ### Limites do core 4
 
@@ -54,9 +62,9 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 | Onboarding | `renderer/fork/onboarding/`, `main/fork/onboarding.js`, `renderer/setup.js` | sem caso | a semente já marca `setupDone`; caso próprio numa pasta sem semente |
 | Troca de perfil e contas | `renderer/fork/accounts/`, `main/fork/profiles.js` | `con-d11-*`, `con-perfil-*`, `con-view-perfil-rt` (falha conhecida), `con-perfil-editorial` (falha conhecida) | parcial; trocar de conta sem caso |
 | Coleções | `renderer/fork/collections/`, `main/fork/collections.js` | `fluxo-console-colecoes-sugestoes`, `con-biblioteca-rt-aba` | parcial; Desktop sem caso |
-| Capturas | `renderer/fork/captures/`, `main/fork/captures.js`, `video-recorder.js` | `con-capturas-visualizador-tela-cheia`, `con-guia-capturas-abre-tela-console`, `pad-lateral-jogo-captura-*` | parcial; gravar captura é aparelho real (atalho global durante o jogo) |
+| Capturas | `renderer/fork/captures/`, `main/fork/captures.js`, `video-recorder.js` | `fluxo-desk-loja-capturas-sob-demanda` (abre pelo menu do Desktop, carregada sob demanda), `con-capturas-visualizador-tela-cheia`, `con-guia-capturas-abre-tela-console`, `pad-lateral-jogo-captura-*` | parcial; gravar captura é aparelho real (atalho global durante o jogo) |
 | Conquistas | `renderer/fork/achievements/`, `main/fork/achievements*.js`, `achievement-toast.js` | `pad-lateral-jogo-conquistas-filtro` | parcial; desbloqueio real é aparelho real (emulador com RetroAchievements) |
-| Loja e Wishlist | `renderer/fork/store/`, `desktop-lojas.js` | `con-loja-rt-aba` | parcial; ofertas vêm de feed externo, precisam de dado falso |
+| Loja e Wishlist | `renderer/fork/store/`, `desktop-lojas.js` | `con-loja-rt-aba`, `fluxo-desk-loja-capturas-sob-demanda` (abre pelo menu do Desktop, carregada sob demanda) | parcial; ofertas vêm de feed externo, precisam de dado falso |
 | Notícias | `main/fork/news*.js` | `fluxo-desk-idioma-en` (só idioma) | sem caso de leitura; feed externo, precisa de dado falso |
 | Repacks | `main/fork/repack-hub.js` | sem caso | depende de fonte externa |
 | Memory Card e Cloud (SaveVault, Hub Sync) | `renderer/fork/memorycard/`, `renderer/fork/cloud/`, `main/fork/savevault.js`, `hub-sync.js` | `pad-lateral-jogo-saves-confirma`, `fluxo-desk-config-secoes` | parcial; sincronizar é aparelho real (conta e rede) |

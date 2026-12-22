@@ -57,7 +57,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `pad-lateral-jogo-saves-confirma` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | aba Dados salvos com as cópias do Cofre; o primeiro toque em Restaurar só arma a confirmação | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem dois toques; o main guarda cópia antes e manda para a Lixeira. |
+| `pad-lateral-jogo-saves-confirma` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | aba Dados salvos com as cópias do Cofre; o primeiro toque em Restaurar só arma a confirmação | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem dois toques; o main guarda cópia antes e manda para a Lixeira. 16/12/2026: falhava desde a nightling.13 por bug real (shelf indefinido em desktop-game.js zerava a entrada do Cofre); corrigido. |
 
 ### Menu lateral · Página do jogo · Mods
 
@@ -125,7 +125,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | `con-d11-inicio-abre-perfil` | ArrowDown (D-pad baixo) | Enter (A) | A abre o perfil do jogo; continua no Início; estatísticas ficam dentro do perfil | D11: A no Início abre o perfil, não inicia o jogo. |
 | `con-guia-abre` | tela inicial | h (Guia) | Guia aberto bloqueia a tela de baixo | O Guia é a janela home.html; com ele aberto as teclas chegam a ela pelo shelf:menuKey. |
 | `con-busca` | ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita) | Enter (A) | foco estava em Buscar e A leva à Biblioteca | Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil. Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): A em Buscar volta ao Início em vez da Biblioteca; investigar o roteamento da barra. |
-| `con-barra-direita-para-buscar` | ArrowRight (D-pad direita) até chegar | ArrowRight (D-pad direita) | da Loja a seta direita fica na barra e chega na primeira ferramenta (Música) | Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes. 04/12/2026: desde a 1.21.2 a Busca saiu da barra (abre pelo Y); a primeira ferramenta à direita da Loja passou a ser a Música, o que o caso continua provando é que a seta direita fica na barra. |
+| `con-barra-direita-para-buscar` | ArrowRight (D-pad direita) até chegar | ArrowRight (D-pad direita) | da Loja a seta direita fica na barra e chega na primeira ferramenta (Amigos) | Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes. 04/12/2026: desde a 1.21.2 a Busca saiu da barra (abre pelo Y); a primeira ferramenta à direita da Loja passou a ser a Música, o que o caso continua provando é que a seta direita fica na barra. 16/12/2026: na 1.38.0-nightling.9 a Música foi para Biblioteca › Apps e a primeira ferramenta virou Amigos. |
 | `con-busca-a` | q (LB), ArrowLeft (D-pad esquerda) até chegar | Enter (A) | A em Buscar leva à Biblioteca | Cobre a ação de Buscar enquanto con-busca está em falha conhecida: LB leva ao Perfil (canto direito) e a seta esquerda anda pelos ícones até Buscar. Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): a seta esquerda a partir do Perfil não chega em Buscar; mesma causa provável de con-busca. |
 | `con-inicio-sem-detalhes` | ArrowDown (D-pad baixo) | ArrowRight (D-pad direita) | detalhes pessoais do jogo só aparecem dentro do perfil; fileira de jogos continua navegável | Pedido do dono: remover horas, conquistas e demais detalhes do jogo da Home; abrir pelo card continua levando ao perfil. |
 
@@ -217,3 +217,9 @@ cd C:\proj\producthub\produtos\meu-hub; node scripts/regressao/rodar.mjs --tema 
 - Troca de tema por Configurações (controle "Tema", `ui.forkTheme` em `settings.js`) e a tela de Configurações em geral.
 - Prateleira 3D além do Guia; foco espacial com setas dentro do Hub no topo e do Menu lateral (o caso de isolamento compara a seleção de baixo, `.selected` e `.active`, e só a aba do Início costuma estar marcada na abertura).
 - Conquistas, Capturas, Atividade, Save Vault, Loja e Notícias além de entrar na seção; busca por texto.
+
+## Mods na nuvem (roteiro próprio)
+
+`scripts/regressao/mods-nuvem.mjs` roda fora do `mapa.json`, nos dois modos: precisa de dois aparelhos e do servidor de teste
+(`ORBITALS_MODS_SERVIDOR_ARQUIVO`). Na aba Mods, o direcional chega à área "Na nuvem" e A aciona; durante a operação o foco fica em
+Cancelar; a janela de conflito abre com o foco em Cancelar e B fecha só ela. O que cobre está em `scripts/regressao/COBERTURA.md`.

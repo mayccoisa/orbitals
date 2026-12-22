@@ -179,7 +179,22 @@ function createImageSearch({ dataDir, log, saveCover, onArt, electron }) {
     await fs.promises.rename(base + '.' + img.ext + '.tmp', base + '.' + img.ext);
     artIndex.set(kind + '/' + safe(gameId), base + '.' + img.ext);
   }
-  return { search, page, choose, lastSearch: () => last };
+  async function saveLocalArt(gameId, kind, filePath) {
+    if (!gameId || (kind !== 'hero' && kind !== 'icon')) return { ok: false, error: 'Tipo de arte inválido.' };
+    if (!filePath || typeof filePath !== 'string') return { ok: false, error: 'Arquivo inválido.' };
+    let buf;
+    try {
+      const st = await fs.promises.stat(filePath);
+      if (st.size > MAX_BYTES) return { ok: false, error: 'A imagem é grande demais.' };
+      buf = await fs.promises.readFile(filePath);
+    } catch (e) { return { ok: false, error: 'Não foi possível ler este arquivo.' }; }
+    const img = await toFile(buf);
+    if (!img) return { ok: false, error: 'Escolha uma imagem JPG, PNG ou WebP.' };
+    await saveArt(gameId, kind, img);
+    if (onArt) onArt(gameId, kind);
+    return { ok: true, kind };
+  }
+  return { search, page, choose, saveLocalArt, lastSearch: () => last };
 }
 
 // [FORK] CONSOLE-AJUSTES 4: o ícone ou fundo escolhido para um jogo, ou null.

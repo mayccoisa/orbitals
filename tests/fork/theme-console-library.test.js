@@ -62,7 +62,7 @@ test('horas na lombada e na grade', () => {
 });
 
 test('D10: LB/RB percorre as abas do perfil do jogo em ciclo', () => {
-  assert.deepEqual(gameMod.TABS.map(t => t.label), ['Visão geral', 'Conquistas', 'Atividade', 'Capturas', 'Saves', 'Mods', 'Manual']);
+  assert.deepEqual(gameMod.TABS.map(t => t.label), ['Visão geral', 'Conquistas', 'Atividade', 'Capturas', 'Saves', 'Mods', 'Sobre o jogo', 'Manual']);
   assert.equal(gameMod.cycleTab('overview', 1), 'achievements');
   assert.equal(gameMod.cycleTab('achievements', 1), 'activity');
   assert.equal(gameMod.cycleTab('overview', -1), 'manual');
@@ -140,17 +140,7 @@ test('Biblioteca: capas de jogos e capas/logos de plataformas respeitam a arte d
   assert.ok(!cssB.includes('brightness(0) invert(1)'), 'console-b.css não deve inverter logos detalhadas em bloco sólido');
 });
 
-test('Perfil: preview de prints prioriza capturas, remove duplicadas e não fica oculto', () => {
-  const list = overview.buildPreviewMedia(
-    { info: { shots: ['bsfile://shot1.jpg', 'bsfile://dup.png'] } },
-    [
-      { url: 'bsfile://dup.png', thumbUrl: 'bsfile://dup_t.png', fileName: 'dup.png' },
-      { url: 'bsfile://cap2.png', thumbUrl: 'bsfile://cap2_t.png', fileName: 'cap2.png' }
-    ]
-  );
-  assert.deepEqual(list.map(x => x.url), ['bsfile://dup.png', 'bsfile://cap2.png', 'bsfile://shot1.jpg']);
-  const ovCss = fs.readFileSync(path.join(DIR, 'console-game-overview.css'), 'utf8');
-  assert.ok(!/\.fkg-preview-shots\s*\{\s*display:\s*none/i.test(ovCss), 'tira de preview não deve começar oculta');
+test('Perfil: capturas abrem no lightbox, LT/RT trocam de seção e a Biblioteca expõe a aba atual', () => {
   const gameSrc = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
   assert.match(gameSrc, /openLightbox/);
   assert.match(gameSrc, /act === 'lt' \|\| act === 'rt'/);
@@ -162,7 +152,8 @@ test('Perfil: Visão geral tem progresso estático e ficha na coluna esquerda; C
   const ovSrc = fs.readFileSync(path.join(DIR, 'console-game-overview.js'), 'utf8');
   assert.ok(!ovSrc.includes("item('ov-total'"), 'tempo de jogo não deve ser botão focável');
   assert.ok(!ovSrc.includes("item('ov-last'"), 'última sessão não deve ser botão focável');
-  assert.ok(ovSrc.indexOf('fkg-facts') < ovSrc.indexOf('</aside>'), 'ficha técnica deve ficar na coluna esquerda abaixo da última sessão');
+  const cgSrc = fs.readFileSync(path.join(DIR, 'console-game.js'), 'utf8');
+  assert.ok(cgSrc.indexOf('class="fkg-sheet"') > 0 && cgSrc.indexOf('class="fkg-sheet"') < cgSrc.indexOf('</aside>'), 'ficha técnica fica na seção Sobre o jogo');
 
   const achs = [
     { name: 'Zebra', unlocked: false, rarity: 5 },

@@ -4,9 +4,17 @@
 import { ate, inicio, clicar } from './fluxos.mjs';
 import { bibConsole } from './fluxos-biblioteca.mjs';
 
+// Abre a aba Perfil do Console. goSection('profile') reabre a última aba do Perfil (um caso anterior deixava
+// Capturas), e o Console pode remontar depois de troca de tema: pede a aba certa e confere (20/12/2026).
+async function perfilConsole(page) {
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(`window.FORK_CONSOLE && window.FORK_CONSOLE.openProfile && window.FORK_CONSOLE.openProfile('overview')`);
+    if (await ate(page, `!!document.querySelector('.fkp[data-profile-style]')`, 2500)) return;
+  }
+}
+
 export const FLUXOS_POLIMENTO = [
   {
-    // Nota: o runner chama `rodar`, não `run`; casos com `run` neste arquivo não executam a função.
     id: 'padrao-home-destaques-6-icones',
     tema: 'padrao',
     toca: ['renderer/fork/layouts/recomp-hub', 'renderer/fork/layouts/desktop-shell'],
@@ -60,7 +68,7 @@ export const FLUXOS_POLIMENTO = [
     id: 'console-tema-raro-integridade',
     tema: 'console',
     toca: ['renderer/fork/lucky-theme/lucky-theme', 'renderer/fork/theme/console-settings', 'renderer/fork/layouts/manager'],
-    async run(page) {
+    async rodar(page) {
       // Aguarda carregamento diferido do módulo de tema raro (0 KB na abertura)
       if (!(await ate(page, `!!window.FORK_LUCKY_THEME`, 5000))) return 'FORK_LUCKY_THEME não carregou após o boot';
 
@@ -85,7 +93,7 @@ export const FLUXOS_POLIMENTO = [
       } catch {
         return 'Não consegui abrir um jogo com Aureum Rift ativo';
       }
-      if (!(await ate(page, `!!document.querySelector('.fkg .fkg-tab[data-gtab]')`, 5000))) {
+      if (!(await ate(page, `!!document.querySelector('.fkg [data-gcard]')`, 5000))) {
         return 'Página do jogo não abriu com Aureum Rift ativo';
       }
       await page.keyboard.press('Escape');
@@ -114,8 +122,21 @@ export const FLUXOS_POLIMENTO = [
       }
 
       // 5. Clica no selo para desativar e voltar ao tema padrão
-      const mBadge = await clicar(page, '.fk-lucky-badge');
+      // fechar as Configurações liga a proteção de ponteiro do manager (200 ms sem clique, contra clique que atravessa a
+      // camada); clique nesse intervalo some. Confere que a confirmação abriu e clica de novo, como faria uma pessoa.
+      let mBadge = null;
+      for (let i = 0; i < 3; i++) {
+        mBadge = await clicar(page, '.fk-lucky-badge');
+        if (mBadge) break;
+        if (await ate(page, "!!document.querySelector('.fk-lucky-confirm')", 1000)) break;
+      }
       if (mBadge) return `Falha ao clicar no selo de tema oculto: ${mBadge}`;
+      // o selo pede confirmação antes de sair do tema (Sair do tema oculto?)
+      const mSair = await clicar(page, '.fk-lucky-confirm [data-lk-leave]');
+      if (mSair) {
+        const diag = await page.evaluate(`(() => { const b = document.querySelector('.fk-lucky-badge'); const r = b && b.getBoundingClientRect(); const topo = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { badge: !!b, inerte: !!(b && b.closest('[inert]')), topo: topo ? topo.className || topo.tagName : null, confirm: !!document.querySelector('.fk-lucky-confirm'), camadas: [...document.querySelectorAll('.fk-modal-backdrop')].map(e => e.id || e.className) }; })()`);
+        return `Confirmação de sair do tema oculto não apareceu: ${mSair} · ${JSON.stringify(diag)}`;
+      }
       if (!(await ate(page, `!document.documentElement.dataset.luckyTheme && !document.querySelector('.fk-lucky-badge')`, 3000))) {
         return 'Desativar tema raro não restaurou o tema padrão';
       }
@@ -126,8 +147,8 @@ export const FLUXOS_POLIMENTO = [
     id: 'console-modelos-perfil',
     tema: 'console',
     toca: ['renderer/fork/theme/console-profile', 'renderer/fork/theme/ui-polish', 'main/fork/profiles'],
-    async run(page) {
-      await page.evaluate(`window.FORK_CONSOLE && window.FORK_CONSOLE.goSection && window.FORK_CONSOLE.goSection('profile')`);
+    async rodar(page) {
+      await perfilConsole(page);
       if (!(await ate(page, `!!document.querySelector('.fkp[data-profile-style]') && !!document.querySelector('[data-p-style]')`, 5000))) {
         return 'Tela de Perfil do Console ou botão de modelo não montou';
       }
@@ -150,10 +171,32 @@ export const FLUXOS_POLIMENTO = [
     }
   },
   {
+    // A galeria ficou sem botão de 08/12 a 20/12/2026 e o teste de texto do código não viu: este caso abre de verdade.
+    id: 'console-perfil-avatar',
+    tema: 'console',
+    toca: ['renderer/fork/theme/console-profile'],
+    async rodar(page) {
+      await perfilConsole(page);
+      if (!(await ate(page, `!!document.querySelector('[data-p-avatar-btn]') && !!document.querySelector('[data-p-avatar]')`, 5000))) {
+        return 'Perfil do Console sem o botão Trocar avatar ou sem o avatar clicável';
+      }
+      for (const sel of ['[data-p-avatar-btn]', '[data-p-avatar]']) {
+        const m = await clicar(page, sel);
+        if (m) return `Falha ao clicar em ${sel}: ${m}`;
+        if (!(await ate(page, `document.querySelectorAll('.fkp-av-modal .fkp-av-grid [data-av-src]').length > 1 && !!document.querySelector('.fkp-av-modal [data-av-prev-img]')`, 4000))) {
+          return `${sel} não abriu a galeria de avatares com a prévia`;
+        }
+        await page.keyboard.press('Escape');
+        if (!(await ate(page, `!document.querySelector('.fkp-av-modal')`, 3000))) return 'Escape não fechou a galeria de avatares';
+      }
+      return null;
+    }
+  },
+  {
     id: 'console-bg-activity-e-animacoes',
     tema: 'console',
     toca: ['renderer/fork/activity/bg-activity', 'renderer/fork/theme/ui-polish'],
-    async run(page) {
+    async rodar(page) {
       if (!(await ate(page, `!!window.FORK_BG_ACTIVITY`, 5000))) return 'FORK_BG_ACTIVITY não carregou após o boot';
 
       // Simula 2 tarefas simultâneas em segundo plano
@@ -197,7 +240,7 @@ export const FLUXOS_POLIMENTO = [
     id: 'padrao-tema-raro-e-modelos-perfil',
     tema: 'padrao',
     toca: ['renderer/fork/lucky-theme/lucky-theme', 'renderer/fork/desktop/desktop-profile', 'renderer/fork/desktop/desktop-settings-native'],
-    async run(page) {
+    async rodar(page) {
       const mIni = await inicio(page, 'recomp-hub');
       if (mIni) return mIni;
       if (!(await ate(page, `!!window.FORK_LUCKY_THEME`, 5000))) return 'FORK_LUCKY_THEME não carregou no Desktop';
@@ -247,32 +290,32 @@ export const FLUXOS_POLIMENTO = [
     id: 'padrao-v1351-destaques-perfil-locais',
     tema: 'padrao',
     toca: ['renderer/fork/layouts/recomp-hub', 'renderer/fork/desktop/desktop-settings-native', 'renderer/fork/local/local-ui', 'main/fork/profiles'],
-    async run(page) {
+    async rodar(page) {
       const mIni = await inicio(page, 'recomp-hub');
       if (mIni) return mIni;
 
-      // 1. Grade de 5 destaques na Home do Desktop (efeito real no DOM + bounding boxes)
-      if (!(await ate(page, `document.querySelectorAll('.rc-featured-grid .rc-card').length === 5`, 5000))) {
-        return 'Grade .rc-featured-grid não renderizou os 5 destaques na Home do Desktop';
+      // 1. Grade de destaques na Home do Desktop (até 6 desde a v1.35: mesma quantidade da fileira Voltar a jogar)
+      if (!(await ate(page, `document.querySelectorAll('.rc-featured-grid .rc-card').length >= 5`, 5000))) {
+        return 'Grade .rc-featured-grid não renderizou os destaques na Home do Desktop';
       }
       const gridCheck = await page.evaluate(`(() => {
         const g = document.querySelector('.rc-featured-grid');
         const cards = [...document.querySelectorAll('.rc-featured-grid .rc-card')];
         const cols = g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 0;
         const tops = cards.map(c => Math.round(c.getBoundingClientRect().top));
-        return { cols, sameRow: tops.length === 5 && tops.every(t => Math.abs(t - tops[0]) <= 2) };
+        return { cols, n: cards.length, sameRow: tops.length >= 5 && tops.every(t => Math.abs(t - tops[0]) <= 2) };
       })()`);
-      if (gridCheck.cols !== 5 || !gridCheck.sameRow) {
+      if (gridCheck.cols !== gridCheck.n || !gridCheck.sameRow) {
         return `Grade de destaques desalinhada no Desktop: ${JSON.stringify(gridCheck)}`;
       }
 
       // 2. Configurações do Desktop -> Perfis e conta -> seletor Perfil ao iniciar (autoLogin)
       const mCfg = await clicar(page, '.rc-side [data-nav="settings"]');
       if (mCfg) return `Não abriu Configurações no Desktop: ${mCfg}`;
-      if (!(await ate(page, `!!document.querySelector('[data-dset-cat="profiles"]')`, 5000))) {
+      if (!(await ate(page, `!!document.querySelector('[data-ds-sec="profiles"]')`, 5000))) {
         return 'Aba Perfis e conta não apareceu em Configurações do Desktop';
       }
-      await clicar(page, '[data-dset-cat="profiles"]');
+      await clicar(page, '[data-ds-sec="profiles"]');
       if (!(await ate(page, `!!document.querySelector('[data-dn-sel="profiles.autoLogin"]')`, 4000))) {
         return 'Seletor Perfil ao iniciar (profiles.autoLogin) não apareceu no Desktop';
       }
@@ -377,8 +420,7 @@ export const FLUXOS_POLIMENTO = [
     id: 'console-museu-colecao-grande-visivel',
     tema: 'console',
     toca: ['renderer/museum'],
-    conhecido: 'falha',
-    motivoConhecido: 'falha também na main limpa (v1.37.0, 14/12/2026): Museu 3D com biblioteca grande fica escuro, engolido pelo fog (avgLuma 10,6); corrigir na próxima fatia do Museu.',
+    // 16/12/2026: deixou de ser falha conhecida; a iluminação do Museu (nightling.14) resolveu o acervo escuro.
     async rodar(page) {
       const errs = [];
       const onErr = e => errs.push(String(e && e.message || e));

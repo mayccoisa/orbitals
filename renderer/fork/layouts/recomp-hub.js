@@ -55,7 +55,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   let root = null;
   let ctx = null;
   let heroTimer = 0;
-  let heroPaused = false;
   let activeHostEl = null;
   let activeHostTab = '';
   let activeHostRerender = null;
@@ -139,16 +138,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return scored.slice(0, 6); // [Desktop] mesma largura de capa e mesma quantidade da fileira "Voltar a jogar"
   }
 
-  function coverOf(g) {
-    if (!g) return '';
-    if (ctx && ctx.getCoverUrl) return ctx.getCoverUrl(g) || '';
-    return (g.art && (g.art.front || g.art.hero || (g.art.manual && g.art.manual[0]) || g.art.icon))
-      || (g.info && (g.info.bg || (g.info.shots && g.info.shots[0]))) || '';
-  }
-  function heroArtOf(g) {
-    if (!g) return '';
-    return (g.art && g.art.hero) || (g.info && (g.info.bg || (g.info.shots && g.info.shots[0]))) || coverOf(g);
-  }
 
   async function ensureNews(force = false) {
     const api = window.boxshelf && window.boxshelf.fork;
@@ -217,55 +206,9 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     } catch (e) { console.warn('[fork:hub] save vault load failed:', e); vaultCache.statusMsg = (e && e.message) || 'Falha ao carregar o Memory Card.'; }
   }
 
-  function openNewsReader(item) {
-    const back = document.createElement('div');
-    back.className = 'fk-modal-backdrop';
-    back._fkClose = () => back.remove();
-    back.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
-    back.addEventListener('click', e => { if (e.target === back) back.remove(); });
-    back.innerHTML = `
-      <div class="fk-modal narrow" role="dialog" aria-modal="true">
-        <div class="fk-modal-head">
-          <div>
-            <div style="font-size:11.5px;color:#b9b4ab;font-weight:500">${esc(item.gameTitle || item.source)}</div>
-            <h2 style="margin-top:4px">${esc(item.title)}</h2>
-          </div>
-          <button type="button" class="fk-btn" data-nr="close">${t('Fechar')}</button>
-        </div>
-        <div class="fk-modal-body">
-          ${item.image ? `<img src="${esc(item.image)}" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px">` : ''}
-          <div style="font-size:12px;color:#94a3b8">${esc(item.source)} · ${esc(fmtDt(item.dateMs))}</div>
-          <p style="margin:0;font-size:14.5px;line-height:1.65;color:#dbeafe">${esc(item.summary || t('Clique abaixo para ler a matéria completa no navegador.'))}</p>
-          <div style="display:flex;justify-content:flex-end;gap:10px">
-            <button type="button" class="fk-btn" data-nr="close">${t('Fechar')}</button>
-            <button type="button" class="rc-cta-primary" data-nr="open">${t('Ler matéria completa ↗')}</button>
-          </div>
-        </div>
-      </div>
-    `;
-    back.querySelectorAll('[data-nr="close"]').forEach(b => b.addEventListener('click', () => back.remove()));
-    back.querySelector('[data-nr="open"]').addEventListener('click', () => {
-      if (window.boxshelf && window.boxshelf.openExternal) window.boxshelf.openExternal(item.url);
-    });
-    document.body.appendChild(back);
-  }
 
-  function startHeroAutoRotate(count) {
-    clearInterval(heroTimer);
-    if (count <= 1) return;
-    heroTimer = setInterval(() => {
-      const host = activeHostEl || (root && root.querySelector('#rcMain'));
-      const onHome = activeHostEl ? activeHostTab === 'home' : state.tab === 'home';
-      if (heroPaused || !onHome || !host || !document.body.contains(host)) return;
-      state.heroIdx = (state.heroIdx + 1) % count;
-      updateHeroSlide();
-    }, 8000);
-  }
 
   function renderSidebar(all) {
-    const favs = new Set(((ctx.getConfig() && ctx.getConfig().ui && ctx.getConfig().ui.favorites) || []));
-    const localShelf = (ctx.getShelves && ctx.getShelves() || []).find(s => s && s.id === 'local');
-    const localCount = localShelf && Array.isArray(localShelf.games) ? localShelf.games.length : 0;
     const navBtn = (id, label, iconSvg, badge = '') => {
       const tabNow = state.tab === 'game' && state.gameFrom ? state.gameFrom.tab : state.tab; // [FORK] página do jogo mantém a seção de origem acesa
       const isAct = tabNow === id || (id === 'platforms' && tabNow === 'library');
@@ -376,8 +319,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function bindHeroEvents(heroEl, rerenderFn, onNavTab) {
     if (!heroEl || !currentHeroList.length) return;
     const h = currentHeroList[state.heroIdx];
-    heroEl.addEventListener('pointerenter', () => { heroPaused = true; });
-    heroEl.addEventListener('pointerleave', () => { heroPaused = false; });
     heroEl.querySelectorAll('[data-hdot]').forEach(b => {
       b.addEventListener('click', () => { state.heroIdx = Number(b.dataset.hdot); updateHeroSlide(); });
     });
@@ -1692,8 +1633,10 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     }
     if (tabName === 'captures') {
       if (window.FORK_CAPTURES && window.FORK_CAPTURES.renderInto) {
-        window.FORK_CAPTURES.renderInto(mainEl);
-        if (window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) window.FORK_HUB.mountOnboardingTip(mainEl, 'captures');
+        // Capturas carrega sob demanda (util/modulos-sob-demanda.js): a dica entra depois do módulo desenhar, senão ele a apaga
+        Promise.resolve(window.FORK_CAPTURES.renderInto(mainEl)).then(() => {
+          if (mainEl.isConnected && window.FORK_HUB && window.FORK_HUB.mountOnboardingTip) window.FORK_HUB.mountOnboardingTip(mainEl, 'captures');
+        });
       }
       return;
     }
@@ -1999,7 +1942,6 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   function render() {
     if (!root || !ctx) return;
     const all = allGamesFlat();
-    const byId = new Map(all.map(x => [x.g.id, x]));
     root.innerHTML = `
       <div class="rc-shell">
         ${renderSidebar(all)}

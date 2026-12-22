@@ -53,6 +53,24 @@ function prepararNota(entrada) {
   };
 }
 
+// A mesma normalização do Worker (worker/src/texto.js): é ela que decide "mesmo jogo" na nuvem.
+function chaveDoNome(nome) {
+  return String(nome || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+// O que viaja: o formato do site, com imagem só https (a do disco fica no aparelho).
+function paraNuvem(n) {
+  return {
+    id: String(n.id || ''),
+    titulo: String(n.titulo || ''),
+    texto: String(n.texto || ''),
+    link: String(n.link || ''),
+    imagens: (Array.isArray(n.imagens) ? n.imagens : []).filter(p => /^https:\/\//i.test(p)),
+    em: String(n.em || '')
+  };
+}
+const ordenada = lista => [...lista].sort((a, b) => a.id.localeCompare(b.id));
+
 function createGameNotesManager({ dataDir, fileUrl, openDialog, getWin, invalidateRoots, log = () => {} } = {}) {
   const notesFile = dataDir ? path.join(dataDir, 'game-notes.json') : '';
   const mediaDir = dataDir ? path.join(dataDir, 'game-notes-media') : '';
@@ -162,6 +180,9 @@ function createGameNotesManager({ dataDir, fileUrl, openDialog, getWin, invalida
       if (idx < 0) return g.notes;
       const [removed] = g.notes.splice(idx, 1);
       if (removed && Array.isArray(removed.imagens)) removedImgs = removed.imagens;
+      // [FORK] a nuvem só sabe que sumiu se o aparelho contar: a lápide segue até a próxima sincronização
+      st.apagadas = st.apagadas && typeof st.apagadas === 'object' ? st.apagadas : {};
+      st.apagadas[nid] = new Date().toISOString();
       if (g.notes.length === 0) delete st.byGame[gid];
       else g.updatedAt = new Date().toISOString();
       return g.notes;
@@ -203,10 +224,131 @@ function createGameNotesManager({ dataDir, fileUrl, openDialog, getWin, invalida
     return { ok: true, canceled: false, images: added };
   }
 
+  // [FORK] Anotações do Guia: as do jogo aberto, achadas pelo id local ou pelo nome (as que vieram da nuvem
+  // ficam sob "nuvem:<chave>" até o jogo ganhar anotação local com o id da biblioteca).
+  async function listForGame({ gameId = '', title = '' } = {}) {
+    const st = await loadStore();
+    const gid = String(gameId || '').trim();
+    const k = chaveDoNome(title);
+    const out = [];
+    for (const g of Object.values(st.byGame || {})) {
+      if (!g || !Array.isArray(g.notes)) continue;
+      if ((gid && g.gameId === gid) || (k && chaveDoNome(g.title) === k)) out.push(...g.notes);
+    }
+    out.sort((a, b) => String(b.em || '').localeCompare(String(a.em || '')));
+    return { gameId: gid, title: String(title || ''), notes: out.map(hydrateNote), lastSync: (st.cloud && st.cloud.at) || '' };
+  }
+
+  // [FORK] Sincronização com o Orbitals Web (users/{uid}/notas). exchange(gravar) é o POST /api/device/notas.
+  // Por anotação (id): nos dois lados vale a edição mais nova; só aqui e já sincronizada = apagada no site;
+  // só na nuvem e com lápide local = apagada aqui. Imagem do disco fica no aparelho; da nuvem só https.
+  // uma sincronização por vez: duas cruzadas marcariam como enviada uma anotação que só uma delas viu
+  let sincronizando = null;
+  function syncWithCloud(exchange) {
+    if (!sincronizando) sincronizando = syncWithCloudAgora(exchange).finally(() => { sincronizando = null; });
+    return sincronizando;
+  }
+  async function syncWithCloudAgora(exchange) {
+    if (typeof exchange !== 'function') throw new Error('Sincronização indisponível.');
+    const inicio = new Date().toISOString();
+    const remoto = await exchange([]);
+    const jogosRemotos = Array.isArray(remoto && remoto.jogos) ? remoto.jogos : [];
+    let recebidas = 0;
+    const plano = await updateStore(st => {
+      st.byGame = st.byGame || {};
+      st.apagadas = st.apagadas && typeof st.apagadas === 'object' ? st.apagadas : {};
+      // por nome (a chave da nuvem): um grupo pode ter mais de um jogo da biblioteca com o mesmo título (Tetris no NES e
+      // no Game Boy). Eles mesclam juntos para a nuvem, mas cada anotação volta para o jogo de onde veio. Só o grupo
+      // "nuvem:<chave>" (anotação que veio do site antes do jogo existir aqui) se funde ao da biblioteca.
+      const porChave = new Map();
+      for (const g of Object.values(st.byGame)) {
+        const k = chaveDoNome(g && g.title);
+        if (!k || !Array.isArray(g.notes)) continue;
+        if (!porChave.has(k)) porChave.set(k, []);
+        porChave.get(k).push(g);
+      }
+      for (const grupo of porChave.values()) {
+        const nuvemG = grupo.find(g => String(g.gameId).startsWith('nuvem:'));
+        const fica = grupo.find(g => !String(g.gameId).startsWith('nuvem:'));
+        if (!nuvemG || !fica) continue;
+        const ids = new Set(fica.notes.map(n => n.id));
+        fica.notes = [...fica.notes, ...nuvemG.notes.filter(n => !ids.has(n.id))];
+        fica.syncedIds = [...new Set([...(fica.syncedIds || []), ...(nuvemG.syncedIds || [])])];
+        delete st.byGame[nuvemG.gameId];
+        grupo.splice(grupo.indexOf(nuvemG), 1);
+      }
+      const remPorChave = new Map(jogosRemotos.map(r => [String(r.chave || chaveDoNome(r.nome)), r]).filter(([k]) => k));
+      const gravar = [];
+      for (const k of new Set([...porChave.keys(), ...remPorChave.keys()])) {
+        const grupo = porChave.get(k) || [];
+        let g = grupo[0];
+        const r = remPorChave.get(k);
+        const dono = new Map();
+        for (const x of grupo) for (const n of x.notes) if (!dono.has(n.id)) dono.set(n.id, x);
+        const L = new Map(grupo.flatMap(x => x.notes).map(n => [n.id, n]));
+        const R = new Map((r ? r.itens || [] : []).map(n => [n.id, n]));
+        const ja = new Set(grupo.flatMap(x => x.syncedIds || []));
+        const merged = [];
+        for (const id of new Set([...L.keys(), ...R.keys()])) {
+          const l = L.get(id), rr = R.get(id);
+          if (l && rr) {
+            if (String(l.em || '') > String(rr.em || '')) merged.push(l);
+            else merged.push({ ...rr, imagens: [...(rr.imagens || []).filter(p => /^https:\/\//i.test(p)), ...(l.imagens || []).filter(p => !/^https?:\/\//i.test(p))].slice(0, MAXIMO_DE_IMAGENS) });
+          } else if (l) {
+            if (!ja.has(id)) merged.push(l);
+          } else if (rr && !st.apagadas[id]) {
+            merged.push({ ...rr, imagens: (rr.imagens || []).filter(p => /^https:\/\//i.test(p)) });
+            recebidas++;
+          }
+        }
+        merged.sort((a, b) => String(b.em || '').localeCompare(String(a.em || '')));
+        if (merged.length > MAXIMO_DE_NOTAS) log('[fork:game-notes] mais de', MAXIMO_DE_NOTAS, 'anotações em', k, '; as mais antigas não sobem para a nuvem');
+        const lista = merged.slice(0, MAXIMO_DE_NOTAS);
+        const fora = merged.slice(MAXIMO_DE_NOTAS); // passaram do teto da nuvem: ficam no aparelho, nunca são apagadas aqui
+        const nuvem = lista.map(paraNuvem);
+        const mudouNaNuvem = JSON.stringify(ordenada(nuvem)) !== JSON.stringify(ordenada((r && r.itens || []).map(paraNuvem)));
+        if (!g && lista.length) {
+          g = { gameId: `nuvem:${k}`, title: String((r && r.nome) || k).slice(0, 160), systemId: '', notes: [] };
+          st.byGame[g.gameId] = g;
+          grupo.push(g);
+        }
+        const enviados = lista.map(n => n.id);
+        for (const x of grupo) {
+          x.notes = [...lista, ...fora].filter(n => (dono.get(n.id) || g) === x);
+          if (x.notes.length) x.updatedAt = x.notes[0].em;
+          else delete st.byGame[x.gameId];
+          if (!mudouNaNuvem) x.syncedIds = enviados;
+        }
+        if (mudouNaNuvem) gravar.push({ chave: k, gameIds: grupo.map(x => x.gameId), nome: (g && g.title) || (r && r.nome) || k, itens: nuvem });
+      }
+      return gravar;
+    });
+
+    let recusados = [];
+    if (plano.length) {
+      const resp = await exchange(plano.map(p => ({ nome: p.nome, itens: p.itens })));
+      recusados = Array.isArray(resp && resp.recusados) ? resp.recusados : [];
+    }
+    const fora = new Set(recusados.map(x => chaveDoNome(x && x.nome)));
+    await updateStore(st => {
+      // marca só o que foi enviado: anotação criada durante a troca continua pendente para a próxima
+      for (const p of plano) {
+        if (fora.has(p.chave)) continue;
+        for (const id of p.gameIds) { const g = st.byGame && st.byGame[id]; if (g) g.syncedIds = p.itens.map(n => n.id); }
+      }
+      // lápides cumpridas: só as anteriores a esta sincronização (a nuvem já recebeu a lista sem elas)
+      if (!fora.size) for (const [id, em] of Object.entries(st.apagadas || {})) if (String(em) < inicio) delete st.apagadas[id];
+      st.cloud = { at: new Date().toISOString() };
+    });
+    return { ok: true, recebidas, enviadas: plano.length - fora.size, recusados: recusados.map(x => String((x && x.nome) || '')).filter(Boolean), at: new Date().toISOString() };
+  }
+
   return {
     mediaDir,
     listAll,
     listByGame,
+    listForGame,
+    syncWithCloud,
     saveNote,
     deleteNote,
     pickImages

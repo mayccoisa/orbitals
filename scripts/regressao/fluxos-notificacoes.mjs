@@ -105,7 +105,8 @@ export const FLUXOS_NOTIFICACOES = [
       const { sleep, tecla } = h;
       const ler = () => page.evaluate(`boxshelf.fork.notificationsList({}).then(d => d.dndInGame)`);
       // open() exige (rootEl, engine): abre pelo sino do cabeçalho, o mesmo caminho da pessoa
-      await page.evaluate(`(() => { const b = document.querySelector('[data-tool="notif"]'); if (b) b.click(); })()`);
+      // o sino alterna: só clica se a central não estiver aberta (um caso anterior pode tê-la deixado aberta)
+      await page.evaluate(`(() => { if (document.querySelector('.fkc-notif-layer:not([hidden])')) return; const b = document.querySelector('[data-tool="notif"]'); if (b) b.click(); })()`);
       // a central monta assíncrona (notificationsList pelo IPC): espera o botão até 6 s
       let tem = false; for (let t = 0; t < 30 && !tem; t++) { tem = await page.evaluate(`!!document.querySelector('[data-cdnd-game]')`); if (!tem) await sleep(200); }
       if (!tem) return 'a central do Console não tem Silenciar em jogo';

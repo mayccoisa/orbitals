@@ -168,7 +168,7 @@
     const LAZY = root.FORK_LAZY_COVERS;
     const real = LAZY && LAZY.realArtOf ? LAZY.realArtOf(g) : ((g.art && (g.art.front || g.art.hero || g.art.icon)) || '');
     return `<button type="button" class="fkh-tile" data-row="${i}" data-gid="${esc(g.id)}" data-fx data-fx-group="content" data-fx-id="row-${esc(g.id)}"
-      data-fx-hints="ok:${t('Abrir jogo')};x:${t('Opções')};y:${t('Buscar')}" aria-label="${esc(g.title)}">
+      data-fx-hints="ok:${t('Abrir jogo')};x:${t('Notificações')};y:${t('Buscar')}" aria-label="${esc(g.title)}">
       ${real ? `<img src="${esc(real)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : `<span class="fk-game-cover-fallback" data-gen="1"><span>${esc(g.title)}</span></span>`}
       ${logo ? `<span class="fkc-plat-chip" aria-hidden="true"><img src="${esc(logo)}" alt="" loading="lazy"></span>` : ''}
     </button>`;
@@ -495,7 +495,8 @@
       if (inRail) { engine.enterGroup('content'); st.scroller.scrollTo({ top: 0, behavior: lowFx() ? 'auto' : 'smooth' }); return true; }
       return 'bar';
     }
-    if (act === 'x') { if (st.focusIdx != null && grp === 'content') activate(st.row[st.focusIdx], st.ctx); return true; }
+    // X abre as notificações (o A já abre o jogo; os dois faziam a mesma coisa)
+    if (act === 'x') { if (st.shell && st.shell.openNotifications) st.shell.openNotifications(); return true; }
     if (act === 'y') { if (st.shell.openSearch) st.shell.openSearch(); return true; }
     if (act === 'ok') { if (f) f.click(); return true; }
     if (act === 'up' || act === 'down') {

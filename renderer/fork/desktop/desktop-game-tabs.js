@@ -117,21 +117,22 @@
     const mods = Array.isArray(ms.mods) ? ms.mods : [];
     const conf = st.ui.confirm || '';
     const summary = m => (modsLib() && modsLib().conflictSummary ? modsLib().conflictSummary(m) : '');
-    const head = `
+    const head = `${isOwner && root.FORK_MODS_CLOUD ? `<section class="fkmc${mods.length ? '' : ' is-vazia'}" data-mc-slot aria-label="${t('Mods na nuvem')}"></section>` : ''}
       <section class="fkd-card fkd-sv-head" aria-label="${t('Pasta do jogo')}">
         <div class="fkd-sv-path"><span class="fkd-k">${t('Pasta do jogo')}</span><code>${esc(ms.gameDir || t('Não detectada automaticamente'))}</code></div>
         ${isOwner ? `<div class="fkd-actions">
           ${btn(h, 'data-md="add-zip"', t('Adicionar arquivo'), 'fkd-btn primary')}
           ${btn(h, 'data-md="add-dir"', t('Adicionar pasta'))}
           ${btn(h, 'data-md="pick-dir"', ms.gameDir ? t('Trocar pasta do jogo') : t('Escolher pasta do jogo'))}
+          ${btn(h, 'data-md="import"', t('Importar do gerenciador'))}
         </div>` : `<p class="fkd-count-line">${t('Mods só podem ser mudados na conta principal.')}</p>`}
       </section>
       ${ms.error ? `<p class="fkd-status" role="status">${esc(ms.error)}</p>` : status(h)}`;
     if (!mods.length) {
-      return head + `<div class="fkd-card">${h.emptyHtml('mods', t('Nenhum mod'), isOwner ? t('Adicione um pacote (.zip, .7z, .rar) ou uma pasta de mod para ligar e desligar quando quiser.') : t('Nenhum mod configurado para este jogo.'))}</div>`;
+      return head + `<div class="fkd-card fkmc-vazio">${h.emptyHtml('mods', t('Nenhum mod'), isOwner ? t('Adicione um pacote (.zip, .7z, .rar) ou uma pasta de mod para ligar e desligar quando quiser.') : t('Nenhum mod configurado para este jogo.'))}</div>`;
     }
     return head + `
-      <p class="fkd-count-line">${t({ one: '1 mod. O de cima vence quando dois mexem no mesmo arquivo.', other: '{n} mods. O de cima vence quando dois mexem no mesmo arquivo.' }, { n: mods.length })}</p>
+      <p class="fkd-count-line">${t({ one: '1 mod. O de baixo vence quando dois mexem no mesmo arquivo.', other: '{n} mods. O de baixo vence quando dois mexem no mesmo arquivo.' }, { n: mods.length })}</p>
       <ul class="fkd-rows">${mods.map((m, i) => {
         const c = summary(m);
         return `<li class="fkd-row ${m.enabled ? 'on' : ''}">
@@ -140,8 +141,8 @@
           <span class="fkd-tag ${m.enabled ? '' : 'off'}">${m.enabled ? t('Ativo') : t('Inativo')}</span>
           ${isOwner ? `<div class="fkd-actions">
             ${btn(h, `data-md="toggle" data-mid="${esc(m.id)}"`, m.enabled ? t('Desligar') : t('Ligar'), m.enabled ? 'fkd-btn' : 'fkd-btn primary')}
-            <button type="button" class="fkd-sq sm" data-md="up" data-mid="${esc(m.id)}" aria-label="${t('Subir prioridade')}"${i === 0 || st.ui.busy ? ' disabled' : ''}>${h.ICONS.prev}</button>
-            <button type="button" class="fkd-sq sm" data-md="down" data-mid="${esc(m.id)}" aria-label="${t('Descer prioridade')}"${i === mods.length - 1 || st.ui.busy ? ' disabled' : ''}>${h.ICONS.next}</button>
+            <button type="button" class="fkd-sq sm" data-md="up" data-mid="${esc(m.id)}" aria-label="${t('Mover para cima')}"${i === 0 || st.ui.busy ? ' disabled' : ''}>${h.ICONS.prev}</button>
+            <button type="button" class="fkd-sq sm" data-md="down" data-mid="${esc(m.id)}" aria-label="${t('Mover para baixo')}"${i === mods.length - 1 || st.ui.busy ? ' disabled' : ''}>${h.ICONS.next}</button>
             ${btn(h, `data-md="remove" data-mid="${esc(m.id)}"`, conf === 'mod:' + m.id ? t('Confirmar remoção') : t('Remover'), conf === 'mod:' + m.id ? 'fkd-btn warn' : 'fkd-btn quiet')}
           </div>` : ''}
         </li>`;
@@ -152,6 +153,7 @@
     const { st } = h;
     const api = h.forkApi();
     if (!api) return;
+    if (root.FORK_MODS_CLOUD) root.FORK_MODS_CLOUD.mountDesktop(panel, h);
     const run = fn => runOp(h, fn, { apply: res => { if (res && res.ok) h.setMods(res); }, err: m => m, tag: 'mods' });
     const id = st.game.id;
     panel.querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', () => {
@@ -160,6 +162,7 @@
       const mid = b.dataset.mid || '';
       if (act === 'add-zip' && api.modsAdd) run(() => api.modsAdd({ gameId: id, mode: 'archive' }));
       else if (act === 'add-dir' && api.modsAdd) run(() => api.modsAdd({ gameId: id, mode: 'folder' }));
+      else if (act === 'import') { if (root.FORK_MODS_CLOUD) root.FORK_MODS_CLOUD.openImport(id); }
       else if (act === 'pick-dir' && api.modsPickGameDir) run(() => api.modsPickGameDir(id));
       else if (act === 'toggle' && api.modsToggle) run(() => api.modsToggle({ gameId: id, modId: mid }));
       else if ((act === 'up' || act === 'down') && api.modsReorder) run(() => api.modsReorder({ gameId: id, modId: mid, direction: act }));
@@ -231,7 +234,7 @@
 
   // Leitor: a mesma camada de páginas das capturas. PDF desenhado página a página com o PDF.js do Console.
   async function openReader(h, startPage) {
-    const { st, esc } = h;
+    const { st } = h;
     const src = manualSource(st);
     if (!src || st.ui.opening) return; // um leitor por vez, mesmo com o PDF.js ainda carregando
     st.ui.opening = true;

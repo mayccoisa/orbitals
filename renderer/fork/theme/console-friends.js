@@ -105,6 +105,10 @@
         <span class="fkf-keycard-ico">${ICON.key}</span><span class="fkf-keycard-tx">${t('Falta a chave da Web API da Steam')}</span><span class="fkf-keycard-chev">${ICON.chev}</span>
       </button>`;
     }
+    // [FORK] amigos pela conta: perfil privado na Steam esconde a lista até para o dono
+    if (state.status === 'privado' && !(state.friends || []).length) {
+      return `<div class="fkf-note" role="status">${t('Sua lista de amigos está privada na Steam. Deixe Amigos como Público nas configurações de privacidade do perfil.')}</div>`;
+    }
     const all = state.friends || [];
     const playing = all.filter(f => f.estado === 'jogando');
     const online = all.filter(f => f.estado !== 'jogando' && f.estado !== 'offline');

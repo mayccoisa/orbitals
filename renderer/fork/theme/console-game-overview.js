@@ -1,5 +1,6 @@
 'use strict';
-// [FORK] Conteúdo editorial e reprodução de mídia do perfil Console.
+// [FORK] Perfil do jogo no Console · Palco (docs/PERFIL-CONSOLE-PALCO-PLAN.md): topo com arte em tela cheia,
+// ações sob o título, trilho No jogo com o número de cada seção, janela do trailer sem som e a seção Sobre o jogo.
 // Recebe a camada ativa do perfil; não registra input global nem inicia jogos.
 (function (root) {
   const t = (k, p) => root.FORK_I18N ? root.FORK_I18N.t(k, p) : k; // [FORK] idioma: util/i18n.js
@@ -17,218 +18,6 @@
     return /^[\w-]{6,20}$/.test(id || '') ? `https://www.youtube.com/watch?v=${id}` : '';
   }
 
-  const isVideoMedia = (url, kind) => kind === 'video' || /\.(mp4|webm|mkv|mov|avi)(\?|$)/i.test(String(url || ''));
-
-  function buildPreviewMedia(game, captureItems) {
-    const seen = new Set();
-    const out = [];
-    const pushItem = (url, thumbUrl, label, kind) => {
-      const clean = String(url || thumbUrl || '').trim();
-      if (!clean || seen.has(clean)) return;
-      const vid = isVideoMedia(clean, kind);
-      const cleanThumb = String(thumbUrl || '').trim();
-      if (vid && (!cleanThumb || isVideoMedia(cleanThumb, ''))) return;
-      seen.add(clean);
-      out.push({
-        url: clean,
-        thumbUrl: cleanThumb && !isVideoMedia(cleanThumb, '') ? cleanThumb : clean,
-        label: String(label || '').trim(),
-        isVideo: vid
-      });
-    };
-    const caps = Array.isArray(captureItems) ? captureItems : [];
-    caps.forEach((c, i) => {
-      if (!c || typeof c !== 'object') return;
-      pushItem(c.url || c.thumbUrl, c.thumbUrl || (isVideoMedia(c.url, c.kind) ? '' : c.url), c.fileName || t('Captura {n}', { n: i + 1 }), c.kind);
-    });
-    const shots = game && game.info && Array.isArray(game.info.shots) ? game.info.shots : [];
-    shots.forEach((s, i) => {
-      if (!s) return;
-      pushItem(s, s, t('Imagem {n}', { n: i + 1 }), 'image');
-    });
-    return out.slice(0, 24);
-  }
-
-  async function toggleTrailer(owner, button, isCurrent, stopVideo) {
-    if (!isCurrent() || owner.tab !== 'overview' || owner.trailerBusy) return;
-    const existing = owner.el.querySelector('video');
-    if (existing) {
-      if (existing.paused) {
-        try { await existing.play(); button.textContent = t('Pausar trailer'); }
-        catch (err) { console.warn('[fork:console-game] reprodução', err.message); button.textContent = t('Tentar novamente'); }
-      } else { existing.pause(); button.textContent = t('Continuar trailer'); }
-      return;
-    }
-    const api = root.boxshelf || {};
-    owner.trailerBusy = true;
-    button.textContent = t('Carregando trailer…');
-    button.setAttribute('aria-busy', 'true');
-    const status = owner.el.querySelector('.fkg-media-status');
-    try {
-      const g = owner.game;
-      const result = api.previewFind ? await api.previewFind({ systemId: g.kind === 'rom' ? owner.shelf.id : null, file: g.file, title: g.fileTitle || g.title, id: g.id, youtube: (g.info || {}).video || null }) : null;
-      if (!isCurrent() || owner.tab !== 'overview' || !button.isConnected) return;
-      if (!result || result.type !== 'file' || !result.url) {
-        const link = trailerLink(result, (g.info || {}).video);
-        if (link && api.openTrailer) {
-          await api.openTrailer(link);
-          status.textContent = t('Trailer aberto no player do Orbitals.');
-          button.textContent = t('Assistir trailer');
-          return;
-        }
-        status.textContent = t('Trailer indisponível para reprodução nesta página.');
-        button.textContent = t('Buscar trailer novamente');
-        return;
-      }
-      const video = root.document.createElement('video');
-      video.src = result.url;
-      video.playsInline = true;
-      video.addEventListener('ended', () => { button.textContent = t('Rever trailer'); });
-      video.addEventListener('error', () => {
-        status.textContent = t('Não foi possível reproduzir o trailer.');
-        stopVideo(owner);
-        video.remove();
-        button.textContent = t('Tentar novamente');
-      });
-      owner.el.querySelector('.fkg-media-image').replaceChildren(video);
-      await video.play();
-      button.textContent = t('Pausar trailer');
-      status.textContent = t('Trailer em reprodução');
-    } catch (err) {
-      console.warn('[fork:console-game] trailer', err.message);
-      if (button.isConnected) { button.textContent = t('Tentar novamente'); status.textContent = t('Não foi possível carregar o trailer.'); }
-    } finally {
-      owner.trailerBusy = false;
-      button.removeAttribute('aria-busy');
-    }
-  }
-
-  function selectPreviewIndex(owner, idx, esc, stopVideo) {
-    const mediaList = owner.previewMedia || [];
-    if (!mediaList.length || idx < 0 || idx >= mediaList.length) return;
-    owner.previewIdx = idx;
-    const chosen = mediaList[idx];
-    const stage = owner.el.querySelector('.fkg-media-image');
-    if (stage) {
-      const video = stage.querySelector('video');
-      if (video && !video.paused) return;
-      if (video) { stopVideo(owner); }
-      const previewSrc = chosen.isVideo ? (chosen.thumbUrl || chosen.url) : chosen.url;
-      const existingImg = stage.querySelector('img');
-      if (existingImg) {
-        existingImg.src = previewSrc;
-        existingImg.alt = chosen.label || t('Captura do jogo');
-      } else {
-        stage.innerHTML = `<img src="${esc(previewSrc)}" alt="${esc(chosen.label || t('Captura do jogo'))}">`;
-      }
-    }
-    owner.el.querySelectorAll('.fkg-preview-thumb').forEach(btn => {
-      btn.classList.toggle('sel', Number(btn.getAttribute('data-pshot')) === idx);
-    });
-  }
-
-  function render(owner, helpers) {
-    const { gameInfo, heroOf, setPanel, esc, stopVideo, once, item, fmtDuration, fmtWhen, ico = () => '', platLogoOf = () => '', isCurrent, openLightbox } = helpers;
-    const renderId = owner.render;
-    const g = owner.game, info = gameInfo(g, owner.shelf), api = (root.boxshelf || {}).fork;
-    const initialMedia = buildPreviewMedia(g, []);
-    const poster = (initialMedia[0] && initialMedia[0].url) || heroOf(owner.ctx, g);
-    const g0 = g.info || {};
-    const rc = root.FORK_RECOMP ? root.FORK_RECOMP.facts(g) : null;
-    // Ficha: só o que não aparece em outro lugar da tela (plataforma fica abaixo do título, status no botão do topo)
-    const sheet = [[t('Desenvolvedora'), g0.dev], [t('Distribuidora'), g0.pub], [t('Lançamento'), longDate(g0.release, g0.year)], [t('Gêneros'), info.genres.join(', ')]]
-      .concat(rc ? rc.facts : []).filter(x => x[1]);
-    const sheetHtml = sheet.length ? `<section class="fkg-sheet" aria-label="${t('Ficha')}"><h2 class="fkg-card-title">${t('Ficha')}</h2><dl>${sheet.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>` : '';
-    // [FORK] CONSOLE-AJUSTES 4: jogo de PC usa só capa de verdade; o ícone do .exe nunca vira capa
-    const cover = g.kind === 'steam' ? ((g.art && !g.art.madeFromIcon && g.art.front) || '') : (owner.ctx.getCoverUrl ? owner.ctx.getCoverUrl(g) : '');
-    // [FORK] CONSOLE-AJUSTES-PLAN 4: capa padrão por baixo da capa e da imagem; se faltar ou quebrar, ela aparece
-    const defCover = root.FORK_DEFAULT_COVERS ? root.FORK_DEFAULT_COVERS.html(g.title) : '';
-    const card = (label, value, key, muted) => `<div class="fkg-stat-card${muted ? ' is-muted' : ''}"${key ? ` data-stat="${key}"` : ''}><span class="fkg-stat-label">${esc(label)}</span><span class="fkg-stat-value">${esc(value)}</span></div>`;
-    // [FORK] Lojas (tela 5 do rascunho orbitals-lojas, D18): da conta e não instalado, a ação é Instalar, sem glifo dentro
-    const ni = g.installed === false;
-    const store = (g.kind === 'steam' || /^steam-/.test(String(g.id))) ? 'Steam' : ((owner.shelf && (owner.shelf.name || owner.shelf.title)) || t('loja'));
-    const since = g.added || g.addedAt || g.ownedSince;
-    const sinceTxt = since ? new Date(since).toLocaleDateString(LOC(), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    const niCards = () => card(t('Tempo de jogo'), t('Nunca jogado'), 'time', true) + card(t('Última sessão'), t('Nunca jogado'), 'last', true) + (sinceTxt ? card(t('Na conta desde'), sinceTxt, 'added') : '');
-    const mainBtn = ni
-      ? `<button type="button" class="fkc-btn fkg-play fkg-play-col fkg-install" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:${t('Instalar')};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19h14"/></svg><span>${t('Instalar')}</span></button><p class="fkg-install-note">${t('Você tem este jogo na {loja}.', { loja: esc(store) })}<br>${t('Instalar abre a {loja}.', { loja: esc(store) })}</p>`
-      : `<button type="button" class="fkc-btn fkg-play fkg-play-col" data-play data-fx data-fx-group="game-actions" data-fx-id="game-play" data-fx-default data-fx-hints="ok:${t('Jogar')};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>${t('Jogar')}</span></button>`;
-    // Visão geral (rascunho orbitals-opcoes, tela 6): capa e Jogar | hero, trailer e números | Descrição e Ficha
-    const summary = `<section class="fkg-editorial" aria-label="${t('Sobre o jogo')}">
-      <aside class="fkg-cover-panel"><span class="fkg-cover-art fkg-cover-box">${defCover}${cover ? `<img src="${esc(cover)}" alt="${t('Capa de {jogo}', { jogo: esc(g.title) })}" onerror="this.remove()">` : ''}</span>${mainBtn}${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}</aside>
-      <section class="fkg-media" aria-label="${t('Mídia do jogo')}"><div class="fkg-media-stage"><div class="fkg-media-image">${defCover || `<span>${t('Prévia do jogo')}</span>`}${poster ? `<img src="${esc(poster)}" alt="${t('Imagem do jogo')}" onerror="this.remove()">` : ''}</div><div class="fkg-media-bar"><button type="button" class="fkc-btn" data-trailer data-fx data-fx-group="game-panel" data-fx-id="game-trailer" data-fx-hints="ok:${t('Reproduzir ou pausar')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg><span>${t('Assistir trailer')}</span></button><button type="button" class="fkc-btn" data-expand-shot hidden data-fx data-fx-group="game-panel" data-fx-id="game-expand-shot" data-fx-hints="ok:${t('Ver print em tela cheia')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}">${ico('camera')}<span>${t('Ver prints')}</span></button><p class="fkg-media-status fkg-muted" role="status"></p></div></div>
-        <div class="fkg-stat-cards" data-journey aria-label="${t('Seu progresso')}">${ni ? niCards() : `${card(t('Tempo de jogo'), '…', 'time')}${card(t('Última sessão'), '…', 'last')}${(g.added || g.addedAt) ? card(t('Adicionado'), relDay(g.added || g.addedAt), 'added') : ''}`}</div></section>
-      <aside class="fkg-side"><article class="fkg-about" tabindex="-1" data-fx data-fx-group="game-panel" data-fx-id="game-description" data-fx-hints="ok:${t('Ler descrição')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><h2 class="fkg-card-title">${t('Descrição')}</h2><p class="fkg-desc">${info.description ? esc(info.description) : t('A descrição deste jogo ainda não está disponível na biblioteca.')}</p></article>${sheetHtml}</aside>
-    </section>`;
-    setPanel('overview', summary, owner);
-    if (root.FORK_RECOMP) root.FORK_RECOMP.wire(owner.el); // the "Atualizar" button of a recomp
-    if (root.FORK_ACCOUNTS) root.FORK_ACCOUNTS.wireHide(owner.el); // Multi conta: Esconder desta conta
-
-    function paintPreviewStrip(mediaList) {
-      if (!isCurrent() || owner.tab !== 'overview') return;
-      owner.previewMedia = mediaList;
-      owner.previewIdx = 0;
-      const expandBtn = owner.el.querySelector('[data-expand-shot]');
-      if (!mediaList.length) {
-        if (expandBtn) expandBtn.hidden = true;
-        return;
-      }
-      selectPreviewIndex(owner, 0, esc, stopVideo);
-      if (expandBtn) {
-        expandBtn.hidden = false;
-        const lbl = expandBtn.querySelector('span');
-        if (lbl) lbl.textContent = mediaList.length > 1 ? t('Ver prints ({n})', { n: mediaList.length }) : t('Ampliar print');
-      }
-    }
-
-    paintPreviewStrip(initialMedia);
-
-    const expandBtn = owner.el.querySelector('[data-expand-shot]');
-    if (expandBtn) {
-      expandBtn.addEventListener('click', () => {
-        if (owner.previewMedia && owner.previewMedia.length && openLightbox) {
-          openLightbox(owner.previewMedia, owner.previewIdx || 0);
-        }
-      });
-    }
-
-    owner.el.querySelector('[data-trailer]').addEventListener('click', event => toggleTrailer(owner, event.currentTarget, isCurrent, stopVideo));
-    const valid = () => isCurrent() && owner.tab === 'overview' && owner.render === renderId;
-    Promise.all([
-      once('act', () => api && api.activityByGame && api.activityByGame(g.id)),
-      once('ach', () => api && api.achievementsGame && api.achievementsGame(g.id)),
-      once('cap', () => api && api.capturesGallery && api.capturesGallery({ gameTitle: g.title, pageSize: 24 }))
-    ]).then(([activity, achievements, captures]) => {
-      if (!valid()) return;
-      const stat = (owner.ctx.getGameStats && owner.ctx.getGameStats() || {})[g.id] || {};
-      const total = activity && activity.totalSec || stat.totalSec || 0;
-      const recent = activity && Array.isArray(activity.recentSessions) ? activity.recentSessions.slice(0, 4) : [];
-      const sessionsCount = (activity && Number(activity.sessions)) || 0;
-      const hasAch = !!(achievements && achievements.total);
-      const ach = hasAch ? t('{n} de {total}', { n: achievements.earned || 0, total: achievements.total }) : t('Sem conquistas nesta fonte');
-      const count = (captures && (captures.totalFiltered || (Array.isArray(captures.items) ? captures.items.length : 0))) || 0;
-      const box = owner.el.querySelector('[data-journey]');
-      if (box && ni && !total) box.innerHTML = niCards() + (hasAch ? card(t('Conquistas'), ach, 'ach') : '');
-      else if (box) box.innerHTML = card(t('Tempo de jogo'), total ? fmtDuration(total) : t('0 min'), 'time')
-        + card(t('Última sessão'), fmtWhen(stat.lastMs || (recent[0] || {}).endedAt || 0), 'last')
-        + (hasAch ? card(t('Conquistas'), ach, 'ach') : '')
-        + ((g.added || g.addedAt) ? card(t('Adicionado'), relDay(g.added || g.addedAt), 'added') : '');
-      const achTab = owner.el.querySelector('[data-gtab="achievements"]');
-      if (achTab) {
-        achTab.innerHTML = hasAch
-          ? `${ico('trophy')}<span>${t('Conquistas')}</span>`
-          : `${ico('trophy')}<span>${t('Conquistas')}</span><span class="fkg-tab-summary fkg-tab-none" title="${esc(ach)}">${ico('none')}</span>`;
-        achTab.setAttribute("aria-label", t('Conquistas, {resumo}', { resumo: ach }));
-      }
-      const actTab = owner.el.querySelector('[data-gtab="activity"]');
-      if (actTab && sessionsCount > 0) actTab.innerHTML = `${ico('activity')}<span>${t('Atividade')}</span><span class="fkg-tab-summary">${esc(String(sessionsCount))}</span>`;
-      const capTab = owner.el.querySelector('[data-gtab="captures"]');
-      if (capTab && count > 0) capTab.innerHTML = `${ico('camera')}<span>${t('Capturas')}</span><span class="fkg-tab-summary">${esc(String(count))}</span>`;
-      paintPreviewStrip(buildPreviewMedia(g, captures && captures.items));
-    });
-  }
-
-  // data de adição relativa: Hoje, Ontem ou a data por extenso
   function relDay(ms, now) {
     const d = new Date(Number(ms) || ms); if (isNaN(d)) return '';
     const day = x => { const dt = new Date(x); dt.setHours(0, 0, 0, 0); return dt.getTime(); };
@@ -242,6 +31,229 @@
     return String(release || year || '').trim();
   }
 
-  root.FORK_CONSOLE_GAME_OVERVIEW = { render, buildPreviewMedia, selectPreviewIndex };
-  if (typeof module !== 'undefined' && module.exports) module.exports = { trailerLink, buildPreviewMedia, relDay, longDate };
+  // ---- Palco (PERFIL-CONSOLE-PALCO-PLAN D1, D2, D4): arte em tela cheia, sem capa, ações sob o título ----
+  const yearOf = g0 => { const m = String((g0 && (g0.release || g0.year)) || '').match(/\d{4}/); return m ? m[0] : ''; };
+  // Linha acima do título: plataforma, até dois gêneros e o ano (parte pura, testada)
+  function kickerParts(game, platform, genres) {
+    return [String(platform || '').trim(), (genres || []).slice(0, 2).join(', '), yearOf(game && game.info)].filter(Boolean);
+  }
+  // Ordem das ações (D4): Jogar ou Instalar, Trailer (só com trailer), Favoritar e Opções em ícone (parte pura, testada)
+  function actionIds(game, hasTrailer, hasMenu) {
+    return [game && game.installed === false ? 'install' : 'play', hasTrailer ? 'trailer' : '', 'fav', hasMenu ? 'menu' : ''].filter(Boolean);
+  }
+  const fmtClock = s => { s = Math.max(0, Math.floor(Number(s) || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  // ícones da casca (FORK_CONSOLE.ICONS) e o sliders do game-status.js
+  const ICON = n => (root.FORK_CONSOLE && root.FORK_CONSOLE.ICONS && root.FORK_CONSOLE.ICONS[n]) || '';
+  const HINT_ACT = (ok) => `ok:${ok};x:${t('Opções')};y:${t('Favoritar')};lbrb:${t('Pular de cartão')};back:${t('Fechar')}`;
+  const ICO_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
+  const ICO_FILM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>';
+
+  // botão da primeira fileira de foco (D7): mesmo grupo e rodapé; glifo do controle só no rodapé
+  const actBtn = (id, cls, attrs, ok, inner) => `<button type="button" class="fkc-btn${cls}" ${attrs} data-fx data-fx-group="game-actions" data-fx-id="game-${id}" data-fx-hints="${HINT_ACT(ok)}">${inner}</button>`;
+  function favButtonHtml(fav) {
+    const star = ICON('star'), lbl = fav ? t('Remover dos favoritos') : t('Adicionar aos favoritos');
+    return actBtn('fav', ` fkg-icon-btn${fav ? ' sel' : ''}`, `data-fav aria-pressed="${fav}" aria-label="${lbl}" title="${lbl}"`, lbl, fav ? star.replace('fill="none"', 'fill="currentColor"') : star);
+  }
+
+  function actionsHtml(owner, h) {
+    const g = owner.game, link = trailerLink(null, (g.info || {}).video), menu = t('Opções do jogo');
+    return actionIds(g, true, !!h.hasMenu).map(id => {
+      const ni = id === 'install', lbl = ni ? t('Instalar') : t('Jogar');
+      if (ni || id === 'play') return actBtn('play', ` fkg-play${ni ? ' fkg-install' : ''}`, 'data-play data-fx-default', lbl, `${ni ? ICON('download') : ICO_PLAY}<span>${lbl}</span>`);
+      if (id === 'trailer') return actBtn('trailer', '', `data-trailer-full${link ? '' : ' hidden'}`, t('Ver trailer com som'), `${ICO_FILM}<span>${t('Trailer')}</span>`);
+      if (id === 'fav') return favButtonHtml(h.isFavorite(g));
+      return actBtn('menu', ' fkg-icon-btn', `data-gmenu aria-haspopup="dialog" aria-label="${menu}" title="${menu}"`, menu, root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ICON('tag'));
+    }).join('');
+  }
+
+  // Trilho No jogo, formato A (D5, card v1-fileira, 21/12): painéis largos só com dado (Conquistas, Atividade,
+  // Capturas) e atalhos pequenos para as outras seções. Foco em três fileiras: ações, painéis, atalhos (D7).
+  const PANELS = ['achievements', 'activity', 'captures'];
+  function railHtml(sections, esc) {
+    const btn = (x, cls, grp, inner) => `<button type="button" class="${cls}" data-gcard="${esc(x.id)}" data-fx data-fx-group="${grp}" data-fx-id="gcard-${esc(x.id)}" data-fx-hints="${HINT_ACT(t('Abrir'))}"${inner ? '' : ' hidden'}>${inner}</button>`;
+    return `<div class="fkg-pns" data-panels hidden>${sections.filter(x => PANELS.includes(x.id)).map(x => btn(x, 'fkg-pn', 'game-panels', '')).join('')}</div>`
+      + `<div class="fkg-scs">${sections.filter(x => !PANELS.includes(x.id)).map(x => btn(x, 'fkg-sc', 'game-shortcuts', `${ICON(x.icon)}<span>${esc(x.label)}</span><small data-card-sub></small>`)).join('')}</div>`;
+  }
+
+  function stageHtml(owner, h) {
+    const { esc, gameInfo, platName, sections } = h;
+    const g = owner.game, info = gameInfo(g, owner.shelf), ni = g.installed === false;
+    const kicker = kickerParts(g, platName(owner.shelf), info.genres).map(p => `<span>${esc(p)}</span>`).join('<span aria-hidden="true"> · </span>');
+    const stats = ni ? t('Nunca jogado') : '…';
+    return `<section class="fkg-stage" data-stage aria-labelledby="fkg-title">
+      <div class="fkg-trailer" data-trailer-win hidden aria-hidden="true"><div class="fkg-trailer-media"></div><span class="fkg-trailer-pill">${t('Sem som')}</span><div class="fkg-trailer-bar"><span data-trailer-time>0:00</span><span class="fkg-trailer-track"><span class="fkg-trailer-prog" data-trailer-prog></span></span><span data-trailer-dur></span></div></div>
+      <div class="fkg-stage-body">
+        <p class="fkg-kicker">${kicker}</p>
+        <h1 class="fkg-title" id="fkg-title">${esc(g.title)}</h1>
+        ${info.description ? `<p class="fkg-stage-desc">${esc(info.description)}</p>` : ''}
+        <p class="fkg-stage-stats" data-stage-stats>${esc(stats)}</p>
+        <div class="fkg-actions" role="group" aria-label="${t('Ações do jogo')}">${actionsHtml(owner, h)}</div>
+      </div>
+      <nav class="fkg-rail" aria-labelledby="fkg-rail-title"><h2 class="fkg-rail-title" id="fkg-rail-title">${t('No jogo')}</h2>${railHtml(sections, esc)}</nav>
+    </section>`;
+  }
+
+  // Painel com dado (D5, parte pura e testada); null quando não há dado e o painel some
+  const msOf = x => (Number(x) < 1e12 ? Number(x) * 1000 : Number(x));
+  function panelData(id, d) {
+    const { activity, achievements: a, captures: c, chart = [], when = String, dur = String } = d || {};
+    if (id === 'achievements') {
+      if (!(a && a.total)) return null;
+      const n = Number(a.earned) || 0, pct = Math.floor(n / a.total * 100);
+      const last = (a.achievements || []).filter(x => x && x.unlocked && x.unlockedAt).sort((x, y) => msOf(y.unlockedAt) - msOf(x.unlockedAt))[0];
+      return { value: t('{n} de {total}', { n, total: a.total }), small: pct + '%', bar: pct, sub: last ? t('Última: {nome} · {quando}', { nome: last.name, quando: when(msOf(last.unlockedAt)) }) : '' };
+    }
+    if (id === 'activity') {
+      const n = Number(activity && activity.sessions) || 0, week = chart.reduce((x, b) => x + b.sec, 0);
+      if (!n) return null;
+      return { value: dur(activity.totalSec || 0), sub: [t({ one: '1 sessão', other: '{n} sessões' }, { n }), week ? t('esta semana {tempo}', { tempo: dur(week) }) : ''].filter(Boolean).join(' · '), chart };
+    }
+    const items = (c && Array.isArray(c.items)) ? c.items : [], n = (c && c.totalFiltered) || items.length;
+    if (id !== 'captures' || !n) return null;
+    const at = Number(items[0] && items[0].mtimeMs);
+    return { value: String(n), sub: at ? t('última {quando}', { quando: when(at) }) : '', thumbs: items.map(x => x.thumbUrl || (x.kind === 'video' ? '' : x.url)).filter(Boolean).slice(0, 2) };
+  }
+
+  function paintPanel(owner, x, p, esc) {
+    const el = owner.el.querySelector(`[data-gcard="${x.id}"]`);
+    if (!el || !p) return;
+    const head = `<span class="fkg-pn-t">${ICON(x.icon)}${esc(x.label)}</span>`;
+    const v = `<span class="fkg-pn-v">${esc(p.value)}${p.small ? `<small>${esc(p.small)}</small>` : ''}</span>`, sub = p.sub ? `<span class="fkg-pn-s">${esc(p.sub)}</span>` : '';
+    const col = `<span class="fkg-pn-col">${head}<span>${v}${sub}</span></span>`;
+    el.innerHTML = p.chart ? `${col}<span class="fkg-week" aria-hidden="true">${p.chart.map(b => `<span${b.today ? ' class="is-today"' : ''}><b style="height:${b.pct}%"></b><i>${esc(b.ini)}</i></span>`).join('')}</span>`
+      : p.thumbs ? col + p.thumbs.map(u => `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`).join('')
+      : `${head}<span>${v}<span class="fkg-card-bar"><span style="width:${p.bar}%"></span></span>${sub}</span>`;
+    el.setAttribute('aria-label', [x.label, p.value, p.sub].filter(Boolean).join(', '));
+    el.hidden = false;
+    el.parentElement.hidden = false;
+  }
+
+  // Preenche a linha de tempo e os cartões; nada aqui segura a abertura da página
+  function fillStage(owner, h) {
+    const low = ms => String(h.fmtWhen(ms)).toLocaleLowerCase();
+    const { once, esc, fmtDuration, buildDayChart, findVaultEntry, isCurrent, sections } = h;
+    const g = owner.game, api = (root.boxshelf || {}).fork, ni = g.installed === false;
+    const sec = id => sections.find(x => x.id === id);
+    Promise.all([
+      once('act', () => api && api.activityByGame && api.activityByGame(g.id)),
+      once('ach', () => api && api.achievementsGame && api.achievementsGame(g.id)),
+      once('cap', () => api && api.capturesGallery && api.capturesGallery({ gameTitle: g.title, pageSize: 24 }))
+    ]).then(([activity, achievements, captures]) => {
+      if (!isCurrent()) return;
+      const stat = (owner.ctx.getGameStats && owner.ctx.getGameStats() || {})[g.id] || {};
+      const total = (activity && activity.totalSec) || stat.totalSec || 0;
+      const recent = activity && Array.isArray(activity.recentSessions) ? activity.recentSessions : [];
+      const lastMs = stat.lastMs || (recent[0] || {}).endedAt || 0;
+      const line = owner.el.querySelector('[data-stage-stats]');
+      if (line) {
+        const since = g.added || g.addedAt || g.ownedSince;
+        const v = x => `<span>${esc(x)}</span>`, l = x => `<i>${esc(x)}</i>`;
+        line.innerHTML = ((ni && !total)
+          ? [l(t('Nunca jogado')), since ? `${l(t('Na conta desde'))} ${v(relDay(since))}` : '']
+          : [`${v(total ? fmtDuration(total) : t('0 min'))} ${l(t('jogadas'))}`, lastMs ? `${l(t('Última sessão'))} ${v(low(lastMs))}` : l(t('Nenhuma sessão ainda'))]).filter(Boolean).join(l(' · '));
+      }
+      // a semana termina hoje; a inicial do dia vai embaixo da barra e hoje se destaca pela cor do texto
+      const chart = (buildDayChart ? buildDayChart(recent, 7, Date.now()) : []).map((b, i, all) => Object.assign(b, { ini: new Date(b.day).toLocaleDateString(LOC(), { weekday: 'narrow' }).toUpperCase(), today: i === all.length - 1 }));
+      PANELS.forEach(id => { if (sec(id)) paintPanel(owner, sec(id), panelData(id, { activity, achievements, captures, chart, when: low, dur: fmtDuration }), esc); });
+    });
+    if (sec('saves')) {
+      once('vault', () => api && api.saveVaultList && api.saveVaultList({ force: false })).then(res => {
+        const n = ((isCurrent() && findVaultEntry(res, g)) || {}).snapshots, el = owner.el.querySelector('[data-gcard="saves"] [data-card-sub]');
+        if (el && n && n.length) el.textContent = t({ one: '1 cópia', other: '{n} cópias' }, { n: n.length });
+      });
+    }
+  }
+
+  // ---- Trailer (D3, P2): janela 16:9 sem som, começa 3 s depois de a página abrir; não recebe foco ----
+  const PREVIEW_DELAY_MS = 3000;
+  function schedulePreview(owner, isCurrent) {
+    stopPreview(owner);
+    owner.previewTimer = setTimeout(() => { owner.previewTimer = 0; startPreview(owner, isCurrent); }, PREVIEW_DELAY_MS);
+  }
+  async function findTrailer(owner, explicit) {
+    const api = root.boxshelf || {}, g = owner.game;
+    if (!api || !api.previewFind) return null;
+    if (owner.trailerResult && !explicit) return owner.trailerResult;
+    try {
+      const r = await api.previewFind({ systemId: g.kind === 'rom' ? owner.shelf.id : null, file: g.file, title: g.fileTitle || g.title, id: g.id, youtube: (g.info || {}).video || null, explicit: !!explicit });
+      owner.trailerResult = r || null;
+      return owner.trailerResult;
+    } catch (err) { console.warn('[fork:console-game] trailer', err && err.message); return null; }
+  }
+  async function startPreview(owner, isCurrent) {
+    const win = owner.el.querySelector('[data-trailer-win]');
+    if (!win || !isCurrent() || owner.view !== 'stage') return;
+    const r = await findTrailer(owner, false);
+    if (!isCurrent() || owner.view !== 'stage') return;
+    const btn = owner.el.querySelector('[data-trailer-full]');
+    if (btn && (r && (r.type === 'file' || r.type === 'youtube'))) btn.hidden = false;
+    if (!r || r.type !== 'file' || !r.url) return;
+    let video = win.querySelector('video');
+    if (!video) {
+      video = root.document.createElement('video');
+      video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'auto';
+      video.setAttribute('tabindex', '-1');
+      const time = win.querySelector('[data-trailer-time]'), prog = win.querySelector('[data-trailer-prog]');
+      video.addEventListener('timeupdate', () => {
+        if (time) time.textContent = fmtClock(video.currentTime);
+        if (video.duration) win.querySelector('[data-trailer-dur]').textContent = fmtClock(video.duration);
+        if (prog && video.duration) prog.style.width = `${Math.min(100, video.currentTime / video.duration * 100)}%`;
+      });
+      video.addEventListener('error', () => { win.hidden = true; });
+      win.querySelector('.fkg-trailer-media').replaceChildren(video);
+    }
+    if (!video.getAttribute('src')) video.src = r.url;
+    win.hidden = false;
+    try { await video.play(); } catch (err) { /* autoplay recusado: a janela fica no primeiro quadro */ }
+  }
+  function stopPreview(owner) {
+    if (owner.previewTimer) { clearTimeout(owner.previewTimer); owner.previewTimer = 0; }
+    exitTrailerFull(owner);
+    const win = owner.el && owner.el.querySelector('[data-trailer-win]');
+    const video = win && win.querySelector('video');
+    if (video) { video.pause(); video.removeAttribute('src'); video.load(); video.remove(); }
+    if (win) win.hidden = true;
+  }
+  // Botão Trailer (D4): tela cheia com som; sem arquivo local, abre o link do YouTube como antes
+  async function openTrailerFull(owner, isCurrent) {
+    const win = owner.el.querySelector('[data-trailer-win]');
+    let video = win && win.querySelector('video');
+    if (!video) {
+      const r = await findTrailer(owner, true);
+      if (!isCurrent()) return false;
+      if (r && r.type === 'file' && r.url) { await startPreview(owner, isCurrent); video = win.querySelector('video'); }
+      else {
+        const link = trailerLink(r, (owner.game.info || {}).video);
+        const api = root.boxshelf || {};
+        if (link && api && api.openTrailer) { await api.openTrailer(link); return true; }
+        return false;
+      }
+    }
+    if (!video) return false;
+    owner.trailerFull = true;
+    win.classList.add('is-full');
+    win.removeAttribute('aria-hidden');
+    owner.el.classList.add('is-trailer-full');
+    video.muted = false;
+    video.currentTime = 0;
+    win.querySelector('.fkg-trailer-pill').hidden = true;
+    try { await video.play(); } catch (err) { /* segue no quadro atual */ }
+    return true;
+  }
+  function exitTrailerFull(owner) {
+    if (!owner || !owner.trailerFull) return false;
+    owner.trailerFull = false;
+    const win = owner.el.querySelector('[data-trailer-win]');
+    if (win) {
+      win.classList.remove('is-full');
+      win.setAttribute('aria-hidden', 'true');
+      const pill = win.querySelector('.fkg-trailer-pill'); if (pill) pill.hidden = false;
+      const video = win.querySelector('video'); if (video) video.muted = true;
+    }
+    owner.el.classList.remove('is-trailer-full');
+    return true;
+  }
+
+  root.FORK_CONSOLE_GAME_OVERVIEW = { stageHtml, fillStage, longDate, schedulePreview, stopPreview, openTrailerFull, exitTrailerFull };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { trailerLink, relDay, longDate, kickerParts, actionIds, panelData, railHtml, fmtClock, stageHtml, PREVIEW_DELAY_MS };
 })(typeof window !== 'undefined' ? window : globalThis);

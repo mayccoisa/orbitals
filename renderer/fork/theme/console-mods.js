@@ -4,7 +4,7 @@
 (function (root) {
   const t = (k, p) => { if (root.FORK_I18N) return root.FORK_I18N.t(k, p); if (k && typeof k === 'object') k = p && +p.n === 1 ? k.one : k.other; return p ? String(k).replace(/\{(\w+)\}/g, (m, x) => p[x] != null ? p[x] : m) : k; }; // [FORK] idioma: util/i18n.js
   // Dica do rodapé: ação do OK + trocar de aba + fechar.
-  const fxH = (ok) => `ok:${ok};lbrb:${t('Trocar de aba')};back:${t('Fechar')}`;
+  const fxH = (ok) => `ok:${ok};lbrb:${t('Trocar de seção')};back:${t('Voltar')}`;
   const forkApi = () => (root.boxshelf && root.boxshelf.fork) || null;
 
   function conflictSummary(mod) {
@@ -19,7 +19,7 @@
   }
 
   function renderTab(owner, helpers) {
-    const { esc, ico, empty, setPanel, isCurrent } = helpers;
+    const { esc, empty, setPanel, isCurrent } = helpers;
     const g = owner.game;
     const api = forkApi();
     if (!api || !api.modsState) {
@@ -34,7 +34,8 @@
       const mods = (state && Array.isArray(state.mods)) ? state.mods : [];
       const feedback = owner.modsFeedback || '';
 
-      const headerBar = `
+      const cloud = isOwner ? root.FORK_MODS_CLOUD : null;
+      const headerBar = `${cloud ? `<section class="fkmc is-console${mods.length ? '' : ' is-vazia'}" data-mc-slot aria-label="${t('Mods na nuvem')}"></section>` : ''}
         <div class="fkmd-head">
           <div class="fkmd-dir">
             <span class="fkmd-dir-label">${t('Pasta do jogo')}</span>
@@ -44,20 +45,21 @@
             <button type="button" class="fkc-btn fkmd-btn-primary" data-md="add-zip" data-fx data-fx-group="game-panel" data-fx-id="md-add-zip"${!mods.length ? ' data-fx-default' : ''} data-fx-hints="${esc(fxH(t('Adicionar .zip/.7z/.rar')))}">${t('Adicionar arquivo')}</button>
             <button type="button" class="fkc-btn" data-md="add-dir" data-fx data-fx-group="game-panel" data-fx-id="md-add-dir" data-fx-hints="${esc(fxH(t('Adicionar pasta de mod')))}">${t('Adicionar pasta')}</button>
             <button type="button" class="fkc-btn" data-md="pick-dir" data-fx data-fx-group="game-panel" data-fx-id="md-pick-dir" data-fx-hints="${esc(fxH(t('Escolher pasta do jogo')))}">${gameDir ? t('Trocar pasta') : t('Escolher pasta')}</button>
+            <button type="button" class="fkc-btn" data-md="import" data-fx data-fx-group="game-panel" data-fx-id="md-import" data-fx-hints="${esc(fxH(t('Importar do gerenciador')))}">${t('Importar do gerenciador')}</button>
           </div>` : `<p class="fkmd-readonly">${t('Gerenciamento de mods disponível apenas na conta principal.')}</p>`}
         </div>
         ${feedback ? `<p class="fkmd-feedback" role="status">${esc(feedback)}</p>` : ''}`;
 
       let bodyHtml = '';
       if (!mods.length) {
-        bodyHtml = empty({
+        bodyHtml = `<div class="fkmc-vazio">${empty({
           icon: 'mods',
           title: t('Nenhum mod adicionado'),
           text: isOwner
             ? t('Adicione um pacote (.zip, .7z, .rar) ou pasta de mod para ativar ou desativar quando quiser.')
             : t('Nenhum mod configurado para este jogo.'),
           compact: true
-        });
+        })}</div>`;
       } else {
         const rows = mods.map((m, idx) => {
           const conf = conflictSummary(m);
@@ -74,8 +76,8 @@
             </div>
             ${isOwner ? `<div class="fkmd-row-acts">
               <button type="button" class="fkc-btn${m.enabled ? '' : ' fkmd-btn-primary'}" data-md="toggle" data-mid="${esc(m.id)}" data-fx data-fx-group="game-panel" data-fx-id="md-tog-${esc(m.id)}"${idx === 0 ? ' data-fx-default' : ''} data-fx-hints="${esc(fxH(m.enabled ? t('Desativar') : t('Ativar')))}">${m.enabled ? t('Desativar') : t('Ativar')}</button>
-              <button type="button" class="fkc-btn" data-md="up" data-mid="${esc(m.id)}"${idx === 0 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-up-${esc(m.id)}" data-fx-hints="${esc(fxH(t('Subir prioridade')))}">${t('Subir')}</button>
-              <button type="button" class="fkc-btn" data-md="down" data-mid="${esc(m.id)}"${idx === mods.length - 1 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-dn-${esc(m.id)}" data-fx-hints="${esc(fxH(t('Descer prioridade')))}">${t('Descer')}</button>
+              <button type="button" class="fkc-btn" data-md="up" data-mid="${esc(m.id)}"${idx === 0 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-up-${esc(m.id)}" data-fx-hints="${esc(fxH(t('Mover para cima')))}">${t('Subir')}</button>
+              <button type="button" class="fkc-btn" data-md="down" data-mid="${esc(m.id)}"${idx === mods.length - 1 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-dn-${esc(m.id)}" data-fx-hints="${esc(fxH(t('Mover para baixo')))}">${t('Descer')}</button>
               <button type="button" class="fkc-btn fkmd-btn-danger" data-md="remove" data-mid="${esc(m.id)}" data-fx data-fx-group="game-panel" data-fx-id="md-rm-${esc(m.id)}" data-fx-hints="${esc(fxH(confirming ? t('Confirmar remoção') : t('Remover mod')))}">${confirming ? t('Confirmar?') : t('Remover')}</button>
             </div>` : ''}
           </li>`;
@@ -86,6 +88,11 @@
       setPanel('mods', `<div class="fkmd-wrap">${headerBar}${bodyHtml}</div>`);
       const panel = owner.el && owner.el.querySelector('.fkg-panel');
       if (!panel) return;
+
+      if (cloud) cloud.mountConsole({
+        owner, panel, mods, hints: fxH, live: () => isCurrent() && owner.tab === 'mods',
+        onMods: (next, fxId) => { owner.cache.set('mods', Promise.resolve(next)); paint(next, fxId); }
+      });
 
       const run = async (fn, nextFocusId) => {
         owner.modsFeedback = '';
@@ -109,6 +116,7 @@
           const fxId = btn.getAttribute('data-fx-id') || '';
           if (act === 'add-zip') { owner.modConfirmRemoveId = ''; run(() => api.modsAdd({ gameId: g.id, mode: 'archive' }), fxId); return; }
           if (act === 'add-dir') { owner.modConfirmRemoveId = ''; run(() => api.modsAdd({ gameId: g.id, mode: 'folder' }), fxId); return; }
+          if (act === 'import') { if (cloud) cloud.openImport(g.id); return; }
           if (act === 'pick-dir') { owner.modConfirmRemoveId = ''; run(() => api.modsPickGameDir(g.id), fxId); return; }
           if (act === 'toggle') { owner.modConfirmRemoveId = ''; run(() => api.modsToggle({ gameId: g.id, modId: mid }), fxId); return; }
           if (act === 'up' || act === 'down') { owner.modConfirmRemoveId = ''; run(() => api.modsReorder({ gameId: g.id, modId: mid, direction: act }), fxId); return; }

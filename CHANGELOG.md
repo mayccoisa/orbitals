@@ -2,6 +2,88 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.20] - 2026-12-21
+
+### Novidades
+- **Mods entre os seus aparelhos:** na aba Mods do jogo, **Enviar para a nuvem** guarda os mods na sua conta do Orbitals, e no outro aparelho **Baixar e ativar** traz tudo e já deixa ligado. Baixar nunca apaga um mod que só existe no aparelho, e o app avisa antes de trocar o que outro aparelho enviou. Vale no Console e no Desktop. Por enquanto, só para a conta do dono: até 2 GB por jogo e 8 GB no total.
+- **Importar do gerenciador:** traz os mods do r2modman, do Thunderstore Mod Manager, do Gale e do Vortex (do Vortex, só os implantados). O Orbitals copia e não altera nada no gerenciador. Se ele usa outra pasta, escolha em **Escolher pasta**.
+
+### Melhorias e Correções
+- **Ativar mods ficou mais seguro:** se algo falhar no meio, os arquivos do jogo voltam ao que eram.
+- **Ordem dos mods explicada certo:** quando dois mods mexem no mesmo arquivo, vence o de baixo da lista. O Desktop dizia o contrário.
+
+## [1.38.0-nightling.19] - 2026-12-21
+
+### Novidades
+- **Perfil do jogo no modo Console, novo:** título, números e botões ficam no alto da tela, e o trailer toca sem som numa janela ao lado. O botão Trailer abre em tela cheia com som. Embaixo, painéis de Conquistas (com a última desbloqueada), Atividade (a semana dia a dia) e Capturas aparecem só quando o jogo tem dado, e atalhos levam a Saves, Mods, Sobre o jogo e Manual.
+- **Sobre o jogo vira seção própria:** a ficha do jogo, Atualizar da recompilação, Esconder e a nota da loja ficam juntos ali.
+- **Perfil do usuário no modo Console, novo:** vitrine com o avatar, o nível e os botões no topo, e as sessões em uma coluna só.
+- **Modo dos analógicos do ROG Ally no Guia e nas Configurações:** escolha Controle, Desktop ou Automático pelo Guia ou pelas Configurações, nos dois modos. No Automático, ele fica em modo controle no Console e dentro dos jogos, e em modo desktop no Desktop do Orbitals e na área de trabalho, com um aviso discreto a cada troca.
+
+### Melhorias e Correções
+- **Armoury Crate continua aberto:** o boot no modo Console não encerra mais o Armoury Crate, então os botões M1 e M2 do ROG Ally voltam a funcionar, e o M1 pode abrir o Guia.
+- **Direcional do Console mais certeiro:** apertar para baixo leva ao item logo abaixo mesmo quando ele é largo, sem pular para um botão pequeno mais longe.
+
+## [1.38.0-nightling.18] - 2026-12-20
+
+### Melhorias e Correções
+- **Som novo ao abrir o Guia:** o Guia por cima do jogo abre com um sopro macio no lugar dos dois cliques secos, e fecha com o mesmo sopro descendo.
+- **Som de confirmação do print:** todo print salvo (pelo atalho, pelo Guia, ao desbloquear conquista ou no intervalo automático) toca um obturador curto de câmera, para você saber na hora que deu certo. A notificação continua igual.
+
+## [1.38.0-nightling.17] - 2026-12-20
+
+### Novidades
+- **ROG Ally direto no chip (PR 18):** o controle do Ally troca entre Controle, Desktop e Automático direto no hardware, sem depender do Armoury Crate nem do Explorer.
+- **Fundos na ficha do jogo (modo Desktop):** agora dá para escolher uma imagem do computador para o fundo ou ícone do jogo, e a busca automática pelo SteamGridDB entra como alternativa quando a Steam não tem fundo (sem nunca substituir uma imagem escolhida manualmente).
+- **Histórico de sessões em coluna:** na ficha do jogo (modo Desktop), as sessões recentes agora ficam uma embaixo da outra mostrando duração, conquistas desbloqueadas e prints tirados na sessão.
+
+### Melhorias e Correções
+- **Ficha do jogo (modo Desktop):** ações alinhadas ao lado da capa em qualquer largura, tamanho real de jogos locais no disco e dias sem atividade com altura zero no gráfico.
+- **Abertura mais leve e navegação mais rápida:** Loja, Capturas, Jogos Locais e Atividade carregam sob demanda ao abrir pela primeira vez; removidas animações de `box-shadow`, `width` e `left` que forçavam pintura a cada quadro e cerca de 600 linhas de CSS sem uso.
+- **Padrão visual e traduções:** pesos de fonte ajustados para 400, 500 e 600 e chaves de idioma em inglês atualizadas.
+
+## [1.38.0-nightling.16] - 2026-12-16
+
+### Novidades
+- **Anotações no Guia:** com o jogo aberto, o Início do Guia mostra as anotações dele. Dá para ler cada uma e apertar **Sincronizar agora**, que traz o que você escreveu no Orbitals Web e envia as daqui.
+- **Anotações nos dois sentidos com o Orbitals Web:** a edição mais nova vence, o que você apaga de um lado some do outro e as imagens do site aparecem no app.
+- **Steam da sua conta em todos os aparelhos:** o app usa o Steam ID salvo no seu perfil do Orbitals. Os amigos aparecem sem precisar de chave da Web API em cada aparelho.
+- **X no Início abre as notificações:** o A continua abrindo o jogo.
+
+### Correções
+- **Imagens da página do jogo:** a capa e os prints não ficam mais ampliados e cortados. A imagem aparece inteira com o fundo desfocado, e os prints de jogos retrô ficam com o pixel nítido.
+- **Assistir trailer:** funcionava só com a Prévia de vídeo ligada nas Configurações (vem desligada). Agora o botão sempre procura o trailer. Vídeo baixado toca na própria página com som, e o do YouTube abre no player do Orbitals.
+- **Configurações mais fluidas no controle:** descer pela lista não dá mais o tranco de quando a descrição da linha abria.
+- **Memory Card na página do jogo (modo Desktop):** a aba dizia "Save ainda não vinculado" mesmo com cópias no Cofre. Agora lista as cópias e deixa restaurar.
+- **Anotações mais seguras na sincronização:** uma anotação criada ou apagada enquanto a sincronização rodava não se perde mais, e jogos diferentes com o mesmo nome (o mesmo título no NES e no Game Boy, por exemplo) mantêm cada um as suas.
+- **Sair da conta** devolve o aparelho à Steam detectada nele.
+
+### Conferir no Ally
+- Entrar na conta por e-mail ou por código e conferir os amigos da Steam.
+- Sincronizar agora no Guia com uma anotação feita no site.
+- Descer pelas Configurações e abrir um trailer.
+
+## [1.38.0-nightling.15] - 2026-12-16
+
+Nova compilação de teste com o mesmo código da Nightling 14. Inclui o Guia compacto, os testes de controle e o Museu com iluminação e prateleiras adaptáveis.
+
+### Cuidados nesta Nightling
+
+- O backup automático do Memory Card pode ignorar alterações em pastas com mais de 251 arquivos ou em subpastas além do terceiro nível. Mantenha uma cópia independente dos saves antes de testar.
+- A validação de telas ainda tem dez casos pendentes, incluindo Biblioteca, idioma, controles de navegação e saves.
+- Os testes de desempenho identificaram lentidão na navegação e na abertura de telas. A versão estável continua disponível no canal padrão.
+
+## [1.38.0-nightling.14] - 2026-12-16
+
+## Orbitals Game v1.38.0-nightling.14
+
+### Novidades desta versão
+- Merge remote-tracking branch 'origin/feat/museu-galeria' into nightling
+- feat(guia): compacta as sete abas e integra controles, conquistas e captura
+- Merge pull request #16 from mayccoisa/nightling
+- feat(nightling): ícones Console, Memory Card recorrente, bandeja, update silencioso, Atividade/Retrospectiva Web e Anotações Desktop
+- feat(museu): refina iluminação, miniaturas e estantes adaptáveis do acervo
+
 ## [1.38.0-nightling.13] - 2026-12-16
 
 ## Orbitals Game v1.38.0-nightling.13

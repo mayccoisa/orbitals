@@ -861,7 +861,7 @@ async function buildLibrary() {
   if (steamGiven && !isMainSteam(steamGiven) && steamMain === undefined) { steamMain = null; try { const p = await findSteam(); if (p && steamRoot(p) && isMainSteam(steamRoot(p))) { steamMain = p; log('Steam: the folder set is a library; using Steam\'s own folder for the list of libraries'); } } catch {} }
   if (steamUp && cfg.steam.enabled && cfg.steam.path) {
     // Steam's own cached art first, then anything Orbitals Game fetched from the Steam store for games Steam has no cover for
-    pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '' })).map(g => { const l = steamart.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(pccovers.cover(g.id) || g.art.front || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || g.art.hero || l.hero) /* [FORK] fundo escolhido */ } }; }); // (beta.5: a cover chosen in the picker wins)
+    pcShelf = (await scanSteamSafe(cfg.steam.path, { hideTools: cfg.steam.hideTools !== false, log, mainPath: steamMain || '' })).map(g => { const l = steamart.local(g.appid); return { ...g, ...(ownTitle(g.id) ? { title: ownTitle(g.id), fileTitle: g.title } : {}), info: steamart.gameInfo(g.appid), art: { front: fileUrl(pccovers.cover(g.id) || g.art.front || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || g.art.hero || l.hero || fork.autoHero(g.id)) /* [FORK] fundo escolhido */ } }; }); // (beta.5: a cover chosen in the picker wins)
   }
   // (beta.4) Epic's installs join the PC shelf; Quiver Launcher's apps and games added by hand get the Custom shelf. They
   // are PC games with a source (kind 'steam' keeps every shelf feature); covers come from the Steam app their title
@@ -879,7 +879,7 @@ async function buildLibrary() {
   // (Steam art by title only for Epic's store games: a recomp or a program added by hand often shares its name with an
   // unrelated Steam game, "Quarantine" got a puzzle game's cover; they keep the made-up case)
   const pcGame = g => { const sid = STORE_SRC.has(g.source) ? pcgames.steamIdOf(g.title) : null, l = sid ? steamart.local(sid) : {};
-    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(sid ? { info: steamart.gameInfo(sid) } : {}), art: { front: fileUrl(pccovers.cover(g.id) || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || l.hero), icon: fileUrl(fork.gameArt(g.id, 'icon')) || g.icon || undefined } }; }; // [FORK] CONSOLE-AJUSTES 4: fundo e ícone escolhidos
+    return { kind: 'steam', source: g.source, id: g.id, title: g.title, ...(sid ? { info: steamart.gameInfo(sid) } : {}), art: { front: fileUrl(pccovers.cover(g.id) || l.front || fork.autoCover(g.id) /* [FORK] auto-art */), hero: fileUrl(fork.gameArt(g.id, 'hero') || l.hero || fork.autoHero(g.id)), icon: fileUrl(fork.gameArt(g.id, 'icon')) || g.icon || undefined } }; }; // [FORK] CONSOLE-AJUSTES 4: fundo e ícone escolhidos
   // (beta.10) a game added by hand can be moved to the PC shelf (Settings → Custom games → the game → Shelf); (beta.14) or
   // to any console's shelf (one is made for it if that console has none); an id that isn't a console stays on Custom
   const { toPc, onCustom } = pcgames.placeCustom(shelves, mine, CONSOLES, pcGame);
@@ -901,7 +901,7 @@ async function buildLibrary() {
         ...(sid ? { info: steamart.gameInfo(sid) } : {}),
         art: {
           front: fileUrl(pccovers.cover(g.id) || folderCover || l.front || fork.autoCover(g.id)), // [FORK] auto-art
-          hero: fileUrl(fork.gameArt(g.id, 'hero') || l.hero), // [FORK] CONSOLE-AJUSTES 4: fundo e ícone da busca de imagens
+          hero: fileUrl(fork.gameArt(g.id, 'hero') || l.hero || fork.autoHero(g.id)), // [FORK] CONSOLE-AJUSTES 4: fundo e ícone da busca de imagens
           icon: fileUrl(fork.gameArt(g.id, 'icon') || ico) || undefined
         }
       });
@@ -2753,11 +2753,15 @@ handle('shots:more', async ({ systemId, file, title, shots } = {}) => {
 // trailer (the LaunchBox link). Files found are let through bsfile one by one (previewOk), never whole folders.
 const previewOk = new Set();
 const previewOpts = sc => ({ dirs: (cfg.ui.previewDirs || []).map(d => paths.expand(d)), artDirs: paths.artDirsFor ? paths.artDirsFor(sc) : [], launchbox: covers.LAUNCHBOX });
-handle('preview:find', async ({ systemId, file, title, id, youtube }) => {
-  if ((cfg.ui.previews || 'off') === 'off') return null;
+handle('preview:find', async ({ systemId, file, title, id, youtube, explicit }) => {
+  // [FORK] explicit: o botão Assistir trailer da página do jogo. A prévia automática (Configurações) vem desligada por
+  // padrão e não pode calar um pedido do usuário; o YouTube também vale aqui mesmo com a prévia do YouTube desligada.
+  explicit = explicit === true;
+  if (!explicit && (cfg.ui.previews || 'off') === 'off') return null;
+  const ytOk = explicit || cfg.ui.previewYoutube !== false;
   let r = null;
   // (beta.14) a trailer chosen in Details (Change trailer, No trailer too) comes before a video file of your own
-  if (systemId && file && trailerChoice(systemId, file) && CONSOLES.some(c => c.id === systemId)) return trailerFind({ systemId, file, title, youtube });
+  if (systemId && file && trailerChoice(systemId, file) && CONSOLES.some(c => c.id === systemId)) return trailerFind({ systemId, file, title, youtube, explicit });
   if (systemId && file) {
     const def = CONSOLES.find(c => c.id === systemId); const { sc } = gameFile(systemId, file);
     const f = def ? previews.findFile(def, sc, { file, title }, previewOpts(sc)) : null;
@@ -2767,7 +2771,7 @@ handle('preview:find', async ({ systemId, file, title, id, youtube }) => {
   if (m) { const f = await previews.steamClip(m[1]); if (f) return { type: 'file', url: fileUrl(f), steam: true }; }
   // (beta.14) a console game: main/trailers.js picks its trailer (ScreenScraper's gameplay clip, IGDB's trailer, the LaunchBox
   // link, a YouTube search; your Change trailer choice first)
-  if (systemId && file && CONSOLES.some(c => c.id === systemId)) return trailerFind({ systemId, file, title, youtube });
+  if (systemId && file && CONSOLES.some(c => c.id === systemId)) return trailerFind({ systemId, file, title, youtube, explicit });
   let yid = youtube ? previews.youtubeId(youtube) : null;
   // (beta.11) a console game whose LaunchBox trailer is gone (private, removed) or that has none: YouTube is searched for
   // its trailer (ytclips.search, remembered per game) and that one is clipped. Asked once; the renderer is told either way
@@ -2787,9 +2791,9 @@ handle('preview:find', async ({ systemId, file, title, id, youtube }) => {
   if (yid && cfg.ui.previewClips !== false && ytclips.supported()) {
     const f = ytclips.cached(yid); if (f) return { type: 'file', url: fileUrl(f), yt: yid };
     // (beta.11) a link that turns out to be gone: the search instead; nothing at all: the renderer is told (none)
-    if (ytclips.helperState().have) { const vid = yid; ytclips.clip(vid).then(async c => { if (!c && ytclips.gone(vid) && def0 && title) { const x = await ytclips.clipFromSearch(title, systemId, sysName); c = x ? x.file : null; } tell(vid, c, !c && ytclips.gone(vid)); }).catch(() => tell(vid, null)); if (cfg.ui.previewYoutube !== false) r = { type: 'youtube', id: yid, pending: true }; else r = { type: 'pending', id: yid }; return r; }
+    if (ytclips.helperState().have) { const vid = yid; ytclips.clip(vid).then(async c => { if (!c && ytclips.gone(vid) && def0 && title) { const x = await ytclips.clipFromSearch(title, systemId, sysName); c = x ? x.file : null; } tell(vid, c, !c && ytclips.gone(vid)); }).catch(() => tell(vid, null)); if (ytOk) r = { type: 'youtube', id: yid, pending: true }; else r = { type: 'pending', id: yid }; return r; }
   }
-  if (cfg.ui.previewYoutube !== false && yid) r = { type: 'youtube', id: yid };
+  if (ytOk && yid) r = { type: 'youtube', id: yid };
   return r;
 });
 // (beta.11) the games either side of the one you're resting on: their trailers made ahead, so they play at once when you
@@ -2839,12 +2843,13 @@ async function trailerFind(o) {
   const r = await T.find(g, { quick: true });
   if (r && r.file) return { type: 'file', url: fileUrl(r.file), src: r.src, ...(r.id ? { yt: r.id } : {}) };
   if (!r || r.none) return null;
-  if (r.yt) return cfg.ui.previewYoutube !== false ? { type: 'youtube', id: r.yt } : null;
+  const ytOk = o.explicit === true || cfg.ui.previewYoutube !== false; // [FORK] o botão Assistir trailer sempre aceita o YouTube
+  if (r.yt) return ytOk ? { type: 'youtube', id: r.yt } : null;
   // looked for in the background: a YouTube video known to be the one plays in YouTube's player meanwhile (as before)
   const pid = r.make || 's' + crypto.createHash('sha1').update(g.sysId + '|' + g.file).digest('hex').slice(0, 11);
   if (r.make) ytclips.clip(r.make).catch(() => {}); // (asked for now, at normal priority: a clip made ahead for it moves up the queue)
   T.run(g).then(x => tell(pid, x && x.file, !(x && x.file) && !!r.make && ytclips.gone(r.make)), () => tell(pid, null));
-  return r.make && cfg.ui.previewYoutube !== false ? { type: 'youtube', id: r.make, pending: true } : { type: 'pending', id: pid };
+  return r.make && ytOk ? { type: 'youtube', id: r.make, pending: true } : { type: 'pending', id: pid };
 }
 // Details → Change trailer (Windows / Linux): what there is to pick from, and the choice saved ('' = automatic)
 handle('trailer:choices', async ({ systemId, file, title, youtube } = {}) => {

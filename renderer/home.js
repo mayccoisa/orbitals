@@ -12,6 +12,8 @@
     : `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
 
   const ICON = {
+    // [FORK] (ALLY-MODO-CONTROLE fatia 3) portátil visto de frente: tela no meio, direcional e botões nas laterais
+    handheld: P('M2.5 9a3 3 0 0 1 3-3h13a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3zM8 8.5h8v7H8zM4.8 12h1.4M5.5 11.3v1.4M18 11.2v.1M18.8 12.6v.1'),
     tabHome: P('M4 10.8 12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.3h-4.6v5.3H5.5A1.5 1.5 0 0 1 4 19z'),
     tabSettings: P('M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM19.4 13.5l1.6 1.2-1.8 3.1-1.9-.6a7.4 7.4 0 0 1-1.6.9L15.3 20h-3.6l-.4-1.9a7.4 7.4 0 0 1-1.6-.9l-1.9.6-1.8-3.1 1.6-1.2a7 7 0 0 1 0-1.9L6 10.4l1.8-3.1 1.9.6c.5-.4 1-.7 1.6-.9L11.7 5h3.6l.4 1.9c.6.2 1.1.5 1.6.9l1.9-.6 1.8 3.1-1.6 1.2a7 7 0 0 1 0 1.9z'),
     tabPads: P('M6.5 8h11a4.5 4.5 0 0 1 4.3 5.8l-.9 3a2.6 2.6 0 0 1-4.3 1.1l-1.8-1.9H9.2l-1.8 1.9a2.6 2.6 0 0 1-4.3-1.1l-.9-3A4.5 4.5 0 0 1 6.5 8zM8 11v3M6.5 12.5h3M15.5 11.8h.01M17.5 13.2h.01'),
@@ -23,6 +25,7 @@
     fps: '<rect x="2.5" y="4.5" width="19" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><text x="12" y="14.6" text-anchor="middle" font-size="7.2" font-weight="700" font-family="inherit" fill="currentColor" stroke="none" letter-spacing="0.4">FPS</text>',
     save: P('M12 4v10m0 0-4-4m4 4 4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3'),
     load: P('M12 15V5m0 0-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3'),
+    record: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="currentColor"/>',
     shot: P('M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM12 9.1a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z'),
     quit: P('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10'),
     power: P('M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0'),
@@ -44,6 +47,8 @@
     restart: P('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'),
     shutdown: P('M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0'),
     quitapp: P('M6 6l12 12M18 6L6 18'),
+    note: P('M7 3.5h7.5L19 8v12.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM14 3.5V8.5h5M9 12h7M9 15.5h7M9 9h3'),
+    sync: P('M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1M17.5 3.5v3.6h-3.6M6.5 20.5v-3.6h3.6'),
     ach: P('M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3.5 4.5M16 6h3a3 3 0 0 1-3.5 4.5M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z'),
     back: P('M15 5l-7 7 7 7'),
     folder: P('M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'),
@@ -58,15 +63,31 @@
     discord: P('M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z', true)
   };
 
+  // [FORK] A barra e os atalhos de ombro compartilham a mesma ordem.
   const TABS = [
     { id: 'home', title: 'Início', icon: 'tabHome' },
     { id: 'music', title: 'Música', icon: 'music' },
-    { id: 'settings', title: 'Configurações', icon: 'tabSettings' },
-    { id: 'pads', title: 'Controles e Dispositivos', icon: 'tabPads' },
     { id: 'captures', title: 'Capturas', icon: 'tabCaptures' },
+    { id: 'pads', title: 'Controles', icon: 'tabPads' },
     { id: 'perf', title: 'Desempenho', icon: 'tabPerf' },
-    { id: 'profile', title: 'Perfil', icon: 'user' } // [FORK] ver o perfil e trocar de conta saíram do Início; a aba fica por último (dono, 01/12/2026)
+    { id: 'profile', title: 'Perfil', icon: 'user' },
+    { id: 'settings', title: 'Configurações', icon: 'tabSettings' }
   ];
+  const pads = window.OrbitalsPads;
+  let folders = [];
+  let replayBusy = false;
+  async function setBuffer(enabled) {
+    if (!guideApi || replayBusy) return;
+    replayBusy = true;
+    try {
+      const result = await guideApi.toggleReplayBuffer(enabled);
+      if (result.state) Object.assign(sys.videoRec, result.state);
+      showToast(result.ok ? (enabled ? 'Buffer ativado a partir de agora' : 'Buffer desativado') : result.error || 'Buffer indisponível');
+      if (open && subView === 'buffer') leaveSubView();
+      else if (open) render();
+    } catch { showToast('Falha ao configurar o buffer'); }
+    finally { replayBusy = false; }
+  }
   const visibleTabs = () => TABS;
 
   const HOLD_ACTIONS = new Set(['quit', 'restart', 'shutdown', 'quitapp']);
@@ -98,7 +119,7 @@
     perf: { cpuPct: 0, ramUsedGb: 0, ramTotalGb: 0, ramPct: 0, gpuPct: null, gpuTemp: null, gpuName: '', batteryPct: null, charging: false, drives: [] },
     config: { fpsHotkey: 'ctrl+o', fpsOverlayPosition: 'top-left', guideHotkey: 'Alt+G', autoPauseOnGuide: true, gamepadCursor: false, compactMode: true },
     fpsEnabled: false,
-    fpsOverlay: { enabled: false, level: 0, levelLabel: 'Desligado', shortLabel: 'OFF', position: 'top-left', positionLabel: 'Superior esquerdo' },
+    fpsOverlay: { enabled: false, level: 0, levelLabel: 'Desligado', shortLabel: 'Desligado', position: 'top-left', positionLabel: 'Superior esquerdo' },
     discord: { enabled: true, hasClientId: false, connected: false, user: null, activity: null, lastError: '' },
     videoRec: { available: false, recording: false, elapsedSec: 0, replayEnabled: false, replayActive: false },
     achCapture: { screenshot: false, clip: false },
@@ -150,23 +171,52 @@
   }
 
   // [FORK] Guia: sessão, próximas conquistas e capturas da sessão (docs/GUIA-NOTIFICACOES-PLAN.md, fatia 4)
-  let nextAch = null; // null: não pedido; 'load'; { list, total } quando chegou
+  let nextAch = null; // Contagem de conquistas da sessão atual.
   const hhmm = ms => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const sessionText = () => (info && info.startedAt ? `Esta sessão ${fmtElapsed(Date.now() - info.startedAt)} · Começou às ${hhmm(info.startedAt)}` : '');
   const normName = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   const sessionCaptures = () => (info && info.startedAt ? (sys.recentCaptures || []).filter(c => Number(c.at) >= info.startedAt - 2000) : []);
   const gameCaptures = () => { const k = normName(info && info.title); return k ? (sys.recentCaptures || []).filter(c => normName(c.gameName) === k) : []; };
-  // Próximas: bloqueadas, das mais comuns para as mais raras (as mais fáceis de pegar primeiro).
   function pickNextAch(p) {
-    const list = (p && Array.isArray(p.achievements) ? p.achievements : []).filter(a => !a.earned);
-    list.sort((a, b) => (b.rarity == null ? -1 : b.rarity) - (a.rarity == null ? -1 : a.rarity));
-    return { list: list.slice(0, 3), total: Number(p && p.total) || (p && p.achievements ? p.achievements.length : 0), earned: Number(p && p.earned) || 0 };
+    return { total: Number(p?.total) || p?.achievements?.length || 0, earned: Number(p?.earned) || 0 };
   }
   function loadNextAch() {
     if (nextAch !== null || !api.achList) return;
     nextAch = 'load';
     Promise.resolve(api.achList(false)).then(p => { nextAch = pickNextAch(p); if (open && activeTab === 'home' && !subView) render(); }, () => { nextAch = { list: [], total: 0, earned: 0 }; });
   }
+  // [FORK] Anotações do jogo no Guia: as mesmas do menu Anotações do Desktop, achadas pelo id ou pelo nome do jogo.
+  let guideNotes = null; // null: não pedido; 'load'; { notes, lastSync }
+  let notesSyncing = false;
+  let noteOpen = null; // anotação aberta na leitura
+  const gameRef = () => ({ gameId: (info && info.gameId) || '', title: (info && info.title) || '' });
+  function loadGuideNotes() {
+    if (guideNotes !== null || !guideApi || !guideApi.notes) return;
+    guideNotes = 'load';
+    Promise.resolve(guideApi.notes(gameRef()))
+      .then(r => { guideNotes = r || { notes: [] }; if (open && (subView === 'notes' || (activeTab === 'home' && !subView))) render(); },
+        () => { guideNotes = { notes: [] }; });
+  }
+  async function syncGuideNotes() {
+    if (notesSyncing || !guideApi || !guideApi.notesSync) return;
+    notesSyncing = true;
+    render();
+    try {
+      const r = await guideApi.notesSync(gameRef());
+      guideNotes = r || { notes: [] };
+      const partes = [];
+      if (r && r.recebidas) partes.push(`${r.recebidas} nova${r.recebidas > 1 ? 's' : ''}`);
+      if (r && r.enviadas) partes.push(`${r.enviadas} jogo${r.enviadas > 1 ? 's' : ''} enviado${r.enviadas > 1 ? 's' : ''}`);
+      showToast(partes.length ? 'Anotações sincronizadas · ' + partes.join(' · ') : 'Anotações em dia');
+    } catch (e) {
+      showToast(String((e && e.message) || 'Não deu para sincronizar as anotações').replace(/^Error:\s*/, ''));
+    } finally {
+      notesSyncing = false;
+      if (open) render();
+    }
+  }
+  const notesList = () => (guideNotes && guideNotes !== 'load' && Array.isArray(guideNotes.notes) ? guideNotes.notes : []);
+
   // [FORK] Amigos jogando no Guia: o main devolve o bloco pronto (guideBlock em main/fork/steam-friends.js).
   let guideFriends = null; // null: não pedido; 'load'; { show, label, friends }
   function loadGuideFriends() {
@@ -248,10 +298,11 @@
         if (data.activeLayout) sys.activeLayout = data.activeLayout;
         if (data.activeTheme) sys.activeTheme = data.activeTheme; // [FORK] sem isto o atalho do tema sempre dizia "Atual: Padrão"
         if (typeof data.isFullscreen === 'boolean') sys.isFullscreen = data.isFullscreen;
+        if ('ally' in data) sys.ally = data.ally; // [FORK] (ALLY-MODO-CONTROLE fatia 3)
         if (data.updateInfo) sys.updateInfo = data.updateInfo;
       }
       updateClockAndStatus();
-      if (open && subView !== 'ach') render();
+      if (open && subView !== 'ach' && !pads?.isTesting()) render();
     } catch {}
   }
 
@@ -279,6 +330,8 @@
   function renderTabs() {
     const host = $('guideTabs');
     if (!host) return;
+    $('guidePrevious').textContent = glyphX('lb');
+    $('guideNext').textContent = glyphX('rb');
     $('btnLb').textContent = glyphX('lb');
     $('btnRb').textContent = glyphX('rb');
     const tabs = visibleTabs();
@@ -311,9 +364,18 @@
     cue('tick', { dir: 1 });
   }
 
+  let notesReturnSel = 0;
   function openSubView(name) {
     cancelHold();
-    parentSelMemory[activeTab] = sel;
+    if (!subView) parentSelMemory[activeTab] = sel;
+    if (name === 'ach') {
+      const context = $('gameContext');
+      if (context) {
+        context.replaceChildren(...Array.from($('bladeBody').children, node => node.cloneNode(true)));
+        context.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+        context.querySelectorAll('.sel').forEach(node => node.classList.remove('sel'));
+      }
+    }
     subView = name;
     sel = 0;
     if (name === 'ach') {
@@ -327,7 +389,34 @@
     cue('open');
   }
 
+  // [FORK] (ALLY-MODO-CONTROLE fatia 3) os três modos; a troca leva ~2 s no chip
+  const ALLY_MODES = [
+    { id: 'controle', icon: 'tabPads', label: 'Controle', sub: 'Analógicos e botões funcionam como gamepad' },
+    { id: 'desktop', icon: 'cursor', label: 'Desktop', sub: 'Analógico move o mouse. No Orbitals, LB, RB e o Guia param' },
+    { id: 'auto', icon: 'sync', label: 'Automático', sub: 'Controle no Console e nos jogos; desktop fora deles' }
+  ];
+  const allyHwLabel = hw => (hw === 'desktop' ? 'desktop' : hw === 'controle' ? 'controle' : '—');
+  let allyBusy = false;
+  async function chooseAllyMode(mode) {
+    if (!guideApi || !guideApi.allySetMode || allyBusy) return;
+    if (sys.ally && sys.ally.mode === mode) return;
+    allyBusy = true;
+    showToast('Trocando o modo dos analógicos…');
+    try {
+      const r = await guideApi.allySetMode(mode);
+      if (r && r.state) sys.ally = r.state;
+      if (!r || !r.ok) showToast(r && r.reason === 'no-device' ? 'Controle do Ally não encontrado' : 'Não foi possível trocar o modo');
+    } catch {
+      showToast('Não foi possível trocar o modo');
+    } finally {
+      allyBusy = false;
+      if (open && subView !== 'ach') render();
+    }
+  }
+
   function leaveSubView() {
+    if (subView === 'padTypes' || subView === 'padDevices') return openSubView('controller');
+    if (subView === 'note') { noteOpen = null; subView = 'notes'; sel = notesReturnSel; render(); cue('back'); return; }
     cancelHold();
     if (subView === 'ach') {
       leaveAch();
@@ -485,7 +574,7 @@
     }
   }
 
-  const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'off'];
+  const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'F13', 'off'];
   async function cycleGuideHotkey() {
     if (!guideApi) return;
     const cur = String((sys.config && sys.config.guideHotkey) || 'Alt+G');
@@ -500,6 +589,10 @@
 
   // ---------- Build Interactive Blade Content ----------
   function render() {
+    pads?.stop();
+    if (subView !== 'ach') $('gameContext')?.replaceChildren?.();
+    document.body.classList.toggle('guide-home', activeTab === 'home' && !subView);
+    document.body.classList.toggle('guide-captures', activeTab === 'captures' && !subView);
     if (!visibleTabs().some(t => t.id === activeTab)) activeTab = 'home';
     document.body.classList.toggle('in-ach', subView === 'ach');
     renderTabs();
@@ -541,6 +634,20 @@
         return;
       }
 
+      if (cfg.kind === 'noteCard') {
+        const n = cfg.note || {};
+        const imgs = (Array.isArray(n.imagens) ? n.imagens : []).map(x => (x && x.url) || x).filter(u => typeof u === 'string' && u);
+        htmlParts.push(`
+          <div class="g-item g-note-card${isSel ? ' sel' : ''}" data-idx="${idx}" role="article" tabindex="-1">
+            ${n.texto ? `<div class="g-note-text">${esc(n.texto)}</div>` : ''}
+            ${n.link ? `<div class="g-note-link">${esc(n.link)}</div>` : ''}
+            ${imgs.length ? `<div class="g-note-imgs">${imgs.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+            ${n.em ? `<div class="g-note-when">Editada em ${esc(new Date(n.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</div>` : ''}
+          </div>
+        `);
+        return;
+      }
+
       if (cfg.kind === 'appVolume') {
         const v = cfg.muted ? 0 : Math.max(0, Math.min(100, Number(cfg.volume) || 0));
         htmlParts.push(`
@@ -568,12 +675,12 @@
 
       if (cfg.kind === 'fps') {
         const on = !!sys.fpsEnabled;
-        const ovLbl = (sys.fpsOverlay && sys.fpsOverlay.levelLabel) || (on ? 'Ativo' : 'OFF');
+        const ovLbl = (sys.fpsOverlay && sys.fpsOverlay.levelLabel) || (on ? 'Ativo' : 'Desligado');
         htmlParts.push(`
           <div class="g-item fps-btn ${on ? 'fps-on' : 'fps-off'}${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem" aria-pressed="${on ? 'true' : 'false'}" title="Alternar overlay nativo de desempenho">
             <svg class="fps-logo" viewBox="0 0 24 24" aria-hidden="true">${ICON.fps}</svg>
             <span class="fps-dot" aria-hidden="true"></span>
-            <span class="fps-state">${on ? esc(ovLbl) : 'OFF'}</span>
+            <span class="fps-state">${on ? esc(ovLbl) : 'Desligado'}</span>
           </div>
         `);
         return;
@@ -603,6 +710,40 @@
 
     const addSep = () => htmlParts.push('<div class="g-sep"></div>');
     const addLabel = txt => htmlParts.push(`<div class="g-sec-label">${esc(txt)}</div>`);
+    // [FORK] (ALLY-MODO-CONTROLE fatia 3) bloco "Modo de controle" no estilo do Centro de comando do Ally:
+    // ícone do portátil, o modo em cima e o nome embaixo; A alterna Controle → Desktop → Automático.
+    // Fica aceso (is-on) quando o analógico está no modo desktop, o estado que pede atenção.
+    const allyTile = id => {
+      const a = sys.ally;
+      if (!a || !a.available) return null;
+      const m = ALLY_MODES.find(x => x.id === a.mode) || ALLY_MODES[0];
+      return {
+        id,
+        icon: 'handheld',
+        label: 'Modo de controle',
+        stateText: m.id === 'auto' ? `Auto · ${allyHwLabel(a.applied)}` : m.label,
+        active: a.applied === 'desktop',
+        title: 'Alternar entre Controle, Desktop e Automático',
+        onChoose: () => chooseAllyMode(ALLY_MODES[(ALLY_MODES.indexOf(m) + 1) % ALLY_MODES.length].id)
+      };
+    };
+    const withAlly = (tiles, id) => { const t = allyTile(id); return t ? [...tiles, t] : tiles; };
+    // linha com os três modos, para a aba Controles
+    const addAllyShortcut = id => {
+      const a = sys.ally;
+      if (!a || !a.available) return;
+      const m = ALLY_MODES.find(x => x.id === a.mode) || ALLY_MODES[0];
+      addRow({
+        id,
+        icon: a.applied === 'desktop' ? 'cursor' : 'tabPads',
+        label: 'Analógicos',
+        sub: m.id === 'auto' ? `Automático · agora: ${allyHwLabel(a.applied)}` : m.label,
+        badge: a.tested === false ? 'Em teste' : '',
+        chevron: true,
+        style: 'boxed',
+        onChoose: () => openSubView('ally')
+      });
+    };
 
     let gridSeq = 0;
     const addTileGrid = (tiles, cols = 3) => {
@@ -616,7 +757,7 @@
         const isSel = idx === sel;
         const stateCls = t.active === true ? ' is-on' : (t.active === false ? ' is-off' : '');
         return `
-          <div class="g-item g-tile${stateCls}${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem"${typeof t.active === 'boolean' ? ` aria-pressed="${t.active ? 'true' : 'false'}"` : ''}${t.title ? ` title="${esc(t.title)}"` : ''}>
+          <div class="g-item g-tile${t.cut ? ' cut' : ''}${stateCls}${isSel ? ' sel' : ''}" data-idx="${idx}" role="menuitem"${typeof t.active === 'boolean' ? ` aria-pressed="${t.active ? 'true' : 'false'}"` : ''}${t.title ? ` title="${esc(t.title)}"` : ''}>
             <svg class="g-tile-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[t.icon] || ''}</svg>
             ${t.stateText ? `<div class="g-tile-state">${esc(t.stateText)}</div>` : ''}
             <div class="g-tile-lbl">${esc(t.label)}</div>
@@ -717,7 +858,42 @@
     const btConnCount = btDevs.filter(d => d.connected).length;
 
     // ==================== SUB-VIEWS ====================
-    if (subView === 'bluetooth') {
+    if (['controller','padDevices','padTypes'].includes(subView)) {
+      pads.rows(subView, { addRow, htmlParts, sys, guideApi, openSubView, leaveSubView, render, showToast });
+    } else if (subView === 'notes') {
+      $('bladeTitle').textContent = 'Anotações';
+      $('bladeSub').textContent = (info && info.title) || '';
+      loadGuideNotes();
+      const last = guideNotes && guideNotes.lastSync ? new Date(guideNotes.lastSync) : null;
+      addRow({ id: 'notes-sync', icon: 'sync', label: notesSyncing ? 'Sincronizando…' : 'Sincronizar agora',
+        sub: last ? 'Última vez às ' + last.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'Traz o que você escreveu no Orbitals Web e envia as daqui',
+        onChoose: () => syncGuideNotes() });
+      const lista = notesList();
+      if (guideNotes === 'load') htmlParts.push('<div class="g-note-empty">Carregando…</div>');
+      else if (!lista.length) htmlParts.push('<div class="g-note-empty">Nenhuma anotação deste jogo ainda. Escreva no menu Anotações do modo Desktop ou no Orbitals Web.</div>');
+      lista.forEach((n, i) => addRow({ id: 'note-' + i, icon: 'note', label: n.titulo || String(n.texto || n.link || 'Anotação').split('\n')[0].slice(0, 60),
+        sub: n.titulo ? String(n.texto || '').replace(/\s+/g, ' ').slice(0, 90) : '', chevron: true,
+        onChoose: () => { notesReturnSel = sel; noteOpen = n; subView = 'note'; sel = 0; render(); cue('open'); } }));
+    } else if (subView === 'note') {
+      const n = noteOpen || {};
+      $('bladeTitle').textContent = n.titulo || 'Anotação';
+      $('bladeSub').textContent = (info && info.title) || '';
+      addRow({ id: 'note-read', kind: 'noteCard', note: n });
+      addRow({ id: 'note-back', icon: 'back', label: 'Voltar', onChoose: leaveSubView });
+    } else if (subView === 'buffer') {
+      $('bladeTitle').textContent = 'Ativar o buffer de 30 s?';
+      $('bladeSub').textContent = '';
+      addRow({ id: 'buffer-enable', label: 'Ativar buffer', sub: 'A gravação começa agora.', onChoose: () => setBuffer(true) });
+      addRow({ id: 'buffer-back', label: 'Cancelar', onChoose: leaveSubView });
+    } else if (subView === 'folders') {
+      $('bladeTitle').textContent = 'Pastas de capturas';
+      $('bladeSub').textContent = '';
+      addRow({ id: 'folders-back', label: 'Voltar', onChoose: leaveSubView });
+      folders.forEach((label, index) => addRow({ id: 'folder-' + index, label, icon: 'folder', onChoose: async () => {
+        try { await guideApi.captureFolders(index); }
+        catch { showToast('Pasta de capturas indisponível'); }
+      }}));
+    } else if (subView === 'bluetooth') {
       $('bladeTitle').textContent = 'Bluetooth';
       $('bladeSub').textContent = sys.btBusy ? 'Atualizando…' : (sys.bluetooth.enabled ? 'Ativado' : 'Desativado');
 
@@ -852,6 +1028,30 @@
         sub: 'Para pareamentos com código PIN especial',
         onChoose: () => { if (guideApi) guideApi.openWindowsSettings('bluetooth'); close('resume'); }
       });
+
+    } else if (subView === 'ally') {
+      // [FORK] (ALLY-MODO-CONTROLE fatia 3) modo dos analógicos do ROG Ally, trocado direto no chip
+      const a = sys.ally || {};
+      $('bladeTitle').textContent = 'Analógicos';
+      $('bladeSub').textContent = a.model || 'ROG Ally';
+      addRow({ id: 'ally-back', icon: 'back', label: 'Voltar', style: 'boxed', onChoose: () => leaveSubView() });
+      addLabel('Como os analógicos e botões funcionam');
+      for (const m of ALLY_MODES) {
+        const on = a.mode === m.id;
+        addRow({
+          id: 'ally:' + m.id,
+          icon: on ? 'check' : m.icon,
+          label: m.label,
+          sub: m.id === 'auto' && on ? `${m.sub} · agora: ${allyHwLabel(a.applied)}` : m.sub,
+          badge: on ? 'Ativo' : '',
+          badgeConn: on,
+          style: 'boxed',
+          onChoose: () => chooseAllyMode(m.id)
+        });
+      }
+      // (21/12) no Desktop o chip manda LB como Tab e RB/R3 como clique, e M1 nada: fora do Guia não há como reabri-lo pelo controle
+      if (a.applied === 'desktop') htmlParts.push('<div class="empty-hint" id="allyDesktopHint">Modo Desktop ativo: LB vira Tab, RB vira clique e o Guia não abre pelo controle. Para voltar, escolha Controle ou Automático agora, antes de fechar o Guia.</div>');
+      if (a.tested === false) htmlParts.push('<div class="empty-hint">Em teste neste modelo: se algo não responder, volte para Controle.</div>');
 
     } else if (subView === 'audioOut') {
       $('bladeTitle').textContent = 'Saída de Áudio';
@@ -1216,14 +1416,20 @@
           onChoose: () => close('resume')
         });
 
+        if (info.ach) {
+          loadNextAch();
+          addRow({ id: 'ach', icon: 'ach', label: 'Ver conquistas', badge: nextAch?.total ? nextAch.earned + ' / ' + nextAch.total : '', chevron: true, onChoose: () => openSubView('ach') });
+        }
+        loadGuideNotes();
+        addRow({ id: 'notes', icon: 'note', label: 'Anotações', badge: notesList().length ? String(notesList().length) : '', chevron: true, onChoose: () => openSubView('notes') });
         addSharedTopControls('vol-home', true);
 
-        addTileGrid([
+        const gameTiles = withAlly([
           {
             id: 'fps-home',
             icon: 'fps',
             label: 'FPS',
-            stateText: sys.fpsEnabled ? 'ON' : 'OFF',
+            stateText: sys.fpsEnabled ? 'Ligado' : 'Desligado',
             active: !!sys.fpsEnabled,
             title: `Alternar contador de FPS (${fpsHk})`,
             onChoose: () => triggerFpsOverlay()
@@ -1259,7 +1465,8 @@
               }
             }
           }
-        ], 3);
+        ], 'ally-tile');
+        addTileGrid(gameTiles, gameTiles.length);
 
         const acts = info.actions || [];
         const isEmu = !!(info.emuKind && info.emuKind !== 'other');
@@ -1299,19 +1506,6 @@
           }));
           addRow({ id: 'friends-all', icon: 'users', label: 'Ver todos os amigos', chevron: true, style: 'boxed', onChoose: openFriendsPanel });
         }
-        if (info.ach) {
-          loadNextAch();
-          const na = nextAch && nextAch !== 'load' ? nextAch : null;
-          if (na && na.list.length) {
-            addLabel('Próximas conquistas');
-            na.list.forEach((a, i) => addRow({
-              id: 'nextach-' + i, icon: 'ach', label: a.title || 'Conquista', chevron: false, style: 'boxed',
-              sub: [a.desc, a.rarity != null ? `${Number(a.rarity).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% dos jogadores` : ''].filter(Boolean).join(' · '),
-              onChoose: () => openSubView('ach')
-            }));
-          }
-          addRow({ id: 'ach', icon: 'ach', label: na && na.total ? `Ver as ${na.total} conquistas` : achLabel(), sub: na && na.total ? `${na.earned} de ${na.total} desbloqueadas · ${achSrc()}` : achSrc(), chevron: true, style: 'boxed', onChoose: () => openSubView('ach') });
-        }
         const sessCaps = sessionCaptures();
         if (sessCaps.length) {
           addLabel(`Capturas desta sessão (${sessCaps.length})`);
@@ -1337,12 +1531,12 @@
         // On Orbitals Game (any of the 3 layouts)
         addSharedTopControls('vol-home-shelf', true);
 
-        addTileGrid([
+        const shelfTiles = withAlly([
           {
             id: 'fps-shelf',
             icon: 'fps',
             label: 'FPS',
-            stateText: sys.fpsEnabled ? 'ON' : 'OFF',
+            stateText: sys.fpsEnabled ? 'Ligado' : 'Desligado',
             active: !!sys.fpsEnabled,
             title: `Alternar contador de FPS (${fpsHk})`,
             onChoose: () => triggerFpsOverlay()
@@ -1370,41 +1564,14 @@
             stateText: 'Minimizar',
             onChoose: () => close('desktop')
           }
-        ], 3);
-
-        const dc = sys.discord || {};
-        const dcShortSub = !dc.enabled
-          ? 'Desativado'
-          : !dc.hasClientId
-            ? 'Configurar'
-            : dc.connected
-              ? `@${(dc.user && (dc.user.globalName || dc.user.username)) || 'Conectado'}`
-              : (dc.installed ? 'Abrir Discord' : 'Instalar');
+        ], 'ally-tile-shelf');
+        addTileGrid(shelfTiles, shelfTiles.length);
 
         addMiniGrid([
           // [FORK] Modo Desktop: Console (tela cheia) <-> Desktop (janela, barra do Windows); nunca com jogo aberto
           ...(info.inGame ? [] : [sys.activeTheme === 'padrao'
             ? { id: 'mode-console', icon: 'tabCaptures', label: 'Modo Console', sub: 'Tela cheia', onChoose: () => close('theme-toggle') }
             : { id: 'mode-desktop', icon: 'desktop', label: 'Modo Desktop', sub: 'Janela com a barra do Windows', onChoose: () => close('theme-toggle') }]),
-          {
-            id: 'bt-quick-home',
-            icon: sys.bluetooth.enabled ? 'bt' : 'btOff',
-            label: 'Bluetooth',
-            sub: sys.bluetooth.enabled ? (btConnCount ? `${btConnCount} conectado(s)` : 'Ativado') : 'Desativado',
-            active: !!sys.bluetooth.enabled && btConnCount > 0,
-            onChoose: () => { activeTab = 'settings'; openSubView('bluetooth'); }
-          },
-          {
-            id: 'discord-quick-home',
-            icon: 'discord',
-            label: 'Discord',
-            sub: dcShortSub,
-            active: !!dc.connected,
-            onChoose: () => {
-              openSubView('discord');
-              refreshMediaAndSessions({ includeThumb: false });
-            }
-          },
           {
             id: 'power-home',
             icon: 'power',
@@ -1616,7 +1783,16 @@
       $('bladeTitle').textContent = 'Configurações';
       $('bladeSub').textContent = sys.audio.outputName ? sys.audio.outputName.split('(')[0].trim() : '';
 
-      addSharedTopControls('vol-main');
+      addLabel('Capturas e vídeo');
+      addRow({ id: 'buffer-pref', label: 'Buffer de 30 s', toggle: !!sys.videoRec.replayEnabled, onChoose: () => setBuffer(!sys.videoRec.replayEnabled) });
+      addRow({ id: 'record-rate', label: 'Taxa de quadros', badge: (sys.videoRec.recordFps || 60) + ' fps', onChoose: async () => {
+        try {
+          Object.assign(sys.videoRec, await guideApi.recordFps(sys.videoRec.recordFps === 30 ? 60 : 30));
+          if (open) render();
+        } catch { showToast('Falha ao salvar taxa de quadros'); }
+      }});
+      htmlParts.push('<div class="g-sep"></div>');
+      addRow({ id: 'discord-settings', icon: 'discord', label: 'Discord', chevron: true, onChoose: () => openSubView('discord') });
 
       const micMuted = !!sys.audio.micMuted;
       addRow({
@@ -1638,7 +1814,7 @@
           id: 'fps-btn',
           icon: 'fps',
           label: 'FPS',
-          stateText: sys.fpsEnabled ? 'ON' : 'OFF',
+          stateText: sys.fpsEnabled ? 'Ligado' : 'Desligado',
           active: !!sys.fpsEnabled,
           title: `Mostrar FPS (${fpsHk})`,
           onChoose: () => triggerFpsOverlay()
@@ -1849,43 +2025,10 @@
     } else if (activeTab === 'pads') {
       // ==================== CONTROLLERS & DEVICES TAB ====================
       $('bladeTitle').textContent = 'Controles';
-      $('bladeSub').textContent = `${sys.pads.length} ativo(s)`;
+      $('bladeSub').textContent = '4 posições';
 
-      addSharedTopControls('vol-pads');
-
-      addLabel('Controles conectados agora');
-      if (!sys.pads.length) {
-        htmlParts.push('<div class="empty-hint">Nenhum controle ativo detectado via USB/XInput no momento.</div>');
-      } else {
-        for (const p of sys.pads) {
-          addRow({
-            id: 'pad:' + p.slot,
-            icon: 'tabPads',
-            label: p.name,
-            sub: `Jogador ${p.player} · Pressione para testar vibração`,
-            badge: `P${p.player}`,
-            badgeConn: true,
-            style: 'boxed',
-            onChoose: async () => {
-              if (!guideApi) return;
-              await guideApi.rumble(p.slot);
-              showToast(`Vibrando ${p.name}`);
-            }
-          });
-        }
-      }
-
-      addRow({
-        id: 'rumble-all',
-        icon: 'tabPads',
-        label: 'Testar vibração do controle',
-        style: 'center-btn',
-        onChoose: async () => {
-          if (guideApi) await guideApi.rumble(-1);
-          showToast('Teste de vibração enviado');
-        }
-      });
-
+      addAllyShortcut('ally-pads');
+      pads?.rows(null, { addRow, htmlParts, sys, openSubView });
       addRow({
         id: 'cursor-pads',
         icon: 'cursor',
@@ -1940,20 +2083,14 @@
 
     } else if (activeTab === 'captures') {
       // ==================== CAPTURES TAB (Compact Console quick actions) ====================
-      $('bladeTitle').textContent = 'Capturas e Vídeo';
+      $('bladeTitle').textContent = 'Capturas e vídeo';
       const rec = sys.videoRec || {};
-      $('bladeSub').textContent = rec.recording
-        ? 'Gravando vídeo em MP4…'
-        : (rec.downloading ? 'Preparando gravador em segundo plano…' : (rec.replayActive ? 'Buffer de replay 30s ativo' : 'Ações rápidas'));
-
-      addSharedTopControls('vol-captures');
-
+      $('bladeSub').textContent = rec.downloading ? 'Preparando gravador…' : '';
       addTileGrid([
         {
           id: 'cap-now',
           icon: 'shot',
-          label: 'Print',
-          stateText: 'Tela cheia',
+          label: 'Capturar',
           title: 'Tirar print em resolução nativa (4K DPI-aware)',
           onChoose: async () => {
             if (!guideApi) { close('shot'); return; }
@@ -1961,7 +2098,7 @@
               const r = await guideApi.captureNow();
               if (r && Array.isArray(r.recentCaptures)) sys.recentCaptures = r.recentCaptures;
               showToast(r && r.ok ? 'Captura salva e organizada!' : 'Não foi possível capturar a tela');
-              cue('open');
+              // (o Obturador toca na janela principal a cada captura salva: renderer/fork/captures/capture-sound.js)
               render();
             } catch {
               showToast('Erro ao capturar a tela');
@@ -1970,9 +2107,8 @@
         },
         {
           id: 'cap-rec',
-          icon: rec.recording ? 'pause' : 'tabCaptures',
+          icon: rec.recording ? 'pause' : 'record',
           label: rec.recording ? 'Parar vídeo' : 'Gravar vídeo',
-          stateText: rec.recording ? 'REC' : (rec.downloading ? 'Preparando…' : 'MP4 60fps'),
           active: !!rec.recording,
           title: 'Gravar vídeo nativo com FFmpeg',
           onChoose: async () => {
@@ -1996,10 +2132,15 @@
         {
           id: 'cap-replay-save',
           icon: 'download',
-          label: 'Salvar últimos 30s',
-          stateText: rec.replayActive ? 'Clipe instantâneo' : 'Ative o buffer',
+          label: 'Salvar últimos 30 s',
+          cut: !rec.replayActive,
           title: 'Salvar os últimos 30 segundos em MP4 sem re-codificar',
           onChoose: async () => {
+            if (!rec.replayActive) return openSubView('buffer');
+            if (rec.replayStartedAt) {
+              const left = Math.ceil((rec.replayStartedAt + 30000 - Date.now()) / 1000);
+              if (left > 0) return showToast('O primeiro clipe estará disponível em ' + left + ' s.');
+            }
             if (!guideApi || !guideApi.saveReplayClip) return;
             try {
               const r = await guideApi.saveReplayClip();
@@ -2018,38 +2159,9 @@
           }
         },
         {
-          id: 'cap-replay-buf',
-          icon: 'save',
-          label: 'Buffer 30s',
-          stateText: rec.replayActive ? 'ON · Gravando' : (rec.replayEnabled ? 'Pronto p/ jogo' : 'OFF'),
-          active: !!(rec.replayEnabled || rec.replayActive),
-          title: 'Manter os últimos 30 segundos em buffer rotativo',
-          onChoose: async () => {
-            if (!guideApi || !guideApi.toggleReplayBuffer) return;
-            try {
-              if (!rec.available && !rec.replayEnabled) showToast('Preparando gravador em segundo plano…');
-              const r = await guideApi.toggleReplayBuffer();
-              if (r && r.state) sys.videoRec = { ...sys.videoRec, ...r.state };
-              if (r && r.ok === false) {
-                showToast((r && r.error) || 'Não foi possível iniciar o buffer de 30s.');
-              } else {
-                showToast(sys.videoRec.replayActive ? 'Buffer 30s ativo em segundo plano!' : (sys.videoRec.replayEnabled ? 'Buffer 30s armado para os jogos' : 'Buffer 30s desativado'));
-                cue('tick', { dir: 1 });
-              }
-              render();
-            } catch {
-              showToast('Erro ao alternar buffer de replay');
-            }
-          }
-        }
-      ], 2);
-
-      const secondTiles = [
-        {
           id: 'cap-org',
           icon: 'folder',
           label: 'Organizar',
-          stateText: 'Pendentes',
           onChoose: async () => {
             if (!guideApi) return;
             const r = await guideApi.organizeCaptures();
@@ -2059,14 +2171,13 @@
             render();
           }
         }
-      ];
+      ], 2);
       if (!info.inGame) {
-        secondTiles.push(
-          { id: 'cap-view', icon: 'user', label: 'Ver capturas', stateText: 'No Perfil', onChoose: () => close('profile-captures') },
-          { id: 'cap-open-full', icon: 'tabCaptures', label: 'Galeria', stateText: 'Completa', onChoose: () => close('captures') }
-        );
+        addTileGrid([
+          { id: 'cap-view', icon: 'user', label: 'Meu perfil', onChoose: () => close('profile-captures') },
+          { id: 'cap-open-full', icon: 'tabCaptures', label: 'Galeria', onChoose: () => close('captures') }
+        ], 2);
       }
-      addTileGrid(secondTiles, secondTiles.length);
 
       const sessCaps = info.inGame ? sessionCaptures() : [];
       const gameCaps = info.inGame ? gameCaptures().filter(c => !sessCaps.includes(c)) : [];
@@ -2082,13 +2193,21 @@
         `).join('') + '</div>');
       }
 
+      addRow({ id: 'capture-folders', label: 'Acessar pastas', icon: 'folder', chevron: true, onChoose: async () => {
+        try {
+          folders = await guideApi.captureFolders();
+          if (!open || activeTab !== 'captures' || subView) return;
+          if (folders.length) openSubView('folders');
+          else showToast('Nenhuma pasta configurada');
+        } catch { showToast('Pastas indisponíveis'); }
+      }});
     } else if (activeTab === 'perf') {
       // ==================== PERFORMANCE & FPS TAB (Compact Console grid) ====================
       const pf = sys.perf || {};
       $('bladeTitle').textContent = 'Desempenho';
       $('bladeSub').textContent = pf.gpuName ? pf.gpuName.replace(/^NVIDIA GeForce /i, '') : 'Monitor do Sistema';
 
-      addSharedTopControls('vol-perf');
+
 
       const ov = sys.fpsOverlay || {};
       const posShort = { 'top-left': 'Sup. Esq', 'top-right': 'Sup. Dir', 'bottom-left': 'Inf. Esq', 'bottom-right': 'Inf. Dir' };
@@ -2097,7 +2216,7 @@
           id: 'perf-fps-btn',
           icon: 'fps',
           label: 'Overlay FPS',
-          stateText: sys.fpsEnabled ? (ov.shortLabel || 'ON') : 'OFF',
+          stateText: sys.fpsEnabled ? (ov.levelLabel || 'Ligado') : 'Desligado',
           active: !!sys.fpsEnabled,
           title: 'Ligar ou desligar o overlay nativo de desempenho',
           onChoose: () => triggerFpsOverlay()
@@ -2185,6 +2304,7 @@
 
     if (sel >= rows.length) sel = Math.max(0, rows.length - 1);
     body.innerHTML = htmlParts.join('');
+    if (subView === 'controller') pads.mount(document, sys.pads);
     syncSelectionDom(false);
     renderFooter();
   }
@@ -2359,7 +2479,8 @@
     stopRepeat();
     clearInterval(clockT);
     clearInterval(perfT);
-    cue(!action || action === 'resume' || action === 'quit' ? 'back' : 'open');
+    cue(!action || action === 'resume' || action === 'quit' ? 'guideClose' : 'open');
+    pads?.stop();
     open = false;
     subView = null;
     document.body.classList.remove('open', 'in-ach');
@@ -2588,11 +2709,11 @@
     const rarStr = GA.formatRarity(a.rarity);
     const dt = a.earned ? GA.formatDate(a.date) : '';
     const worth = achWorth(ach);
-    const caps = (guideState && Array.isArray(guideState.recentCaptures)) ? guideState.recentCaptures : [];
+    const caps = (sys && Array.isArray(sys.recentCaptures)) ? sys.recentCaptures : [];
     achShotMatch = a.earned ? GA.findAchievementCapture(a, achGameTitle(), caps) : null;
 
     c.innerHTML = '';
-    const overline = domEl('div', 'ga-det-over' + (a.earned ? ' is-earned' : ''), a.earned ? 'CONQUISTA DESBLOQUEADA' : 'CONQUISTA PENDENTE');
+    const overline = domEl('div', 'ga-det-over' + (a.earned ? ' is-earned' : ''), a.earned ? 'Conquista desbloqueada' : 'Conquista pendente');
     const head = domEl('div', 'ga-det-head');
     const im = domEl('img', 'ga-det-ico' + (a.earned ? '' : ' locked')); im.alt = '';
     im.src = AG ? AG.img(a) : '';
@@ -2609,7 +2730,7 @@
 
     if (!a.earned) {
       const help = domEl('div', 'ga-det-section');
-      help.append(domEl('div', 'ga-det-over', 'AJUDA'));
+      help.append(domEl('div', 'ga-det-over', 'Ajuda'));
       const btn = domEl('button', 'ga-act-btn' + (achPane === 'detail' ? ' is-focus' : ''));
       btn.type = 'button'; btn.dataset.achAct = 'search';
       btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>Buscar guia no navegador</span>';
@@ -2690,6 +2811,8 @@
     achReset();
     nextAch = null;
     guideFriends = null;
+    guideNotes = null;
+    noteOpen = null;
 
     if (window.Sound && Sound.configure && info.sound) Sound.configure(info.sound);
     document.body.classList.remove('pointer');
@@ -2704,7 +2827,7 @@
 
     render();
     requestAnimationFrame(() => document.body.classList.add('open'));
-    cue('open');
+    cue('guideOpen');
 
     // Hydrate live Windows Audio, Bluetooth, Network, Recent Games & Captures
     refreshState({ force: true });
@@ -2734,12 +2857,13 @@
     guideApi.onVideoState(st => {
       if (st && typeof st === 'object') {
         sys.videoRec = { ...sys.videoRec, ...st };
-        if (open) render();
+        if (open && subView !== 'controller') render();
       }
     });
   }
 
   function dispatchGuideButton(btn, down) {
+    if (pads?.intercept(btn, down)) { stopRepeat(); return; }
     if (!open) return;
     const raw = (btn === 'ok' || btn === 'cancel')
       ? btn

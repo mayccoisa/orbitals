@@ -6,7 +6,7 @@
 // real, o menu Home dentro do jogo e a captura; o exe falso não abre janela nenhuma.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ate, inicio, nav, clicar } from './fluxos.mjs';
+import { ate, inicio, nav, clicar, platDesk } from './fluxos.mjs';
 import { JOGAVEL, SEGUNDOS } from './semente-local.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -104,7 +104,7 @@ export const FLUXOS_JOGAR = [
     id: 'fluxo-desk-jogar-local', tema: 'padrao', toca: [...TOCA, 'renderer/fork/desktop/desktop-game', 'renderer/fork/desktop/desktop-activity', 'renderer/fork/layouts/recomp-hub'],
     descricao: 'Desktop: Jogar num jogo local abre a tela de lançamento, grava a sessão, soma o tempo e a Atividade mostra o jogo',
     rodar: async (page, h) => {
-      const m = (await inicio(page, 'recomp-hub')) || (await nav(page, 'platforms')) || (await clicar(page, '#forkHub [data-rcplat="local"]'))
+      const m = (await inicio(page, 'recomp-hub')) || (await platDesk(page, 'local'))
         || (await clicar(page, `#forkHub .rc-card[data-gid="${JOGAVEL.id}"]`)); if (m) return m;
       const r = await jogar(page, h.dados, '[data-dg="play"]'); if (r) return r;
       // de volta ao app: a Atividade lista a sessão do jogo
@@ -171,7 +171,7 @@ export const FLUXOS_JOGAR = [
     id: 'fluxo-desk-lancamento-jogando', tema: 'padrao', toca: ['renderer/app.js', 'renderer/fork/layouts/manager', 'renderer/fork/theme/console-launch', 'renderer/fork/fork.css', 'renderer/fork/layouts/recomp-hub', 'renderer/fork/desktop/desktop-context-menu'],
     descricao: 'Desktop: Jogar e o menu de contexto abrem o overlay .fkcl-stage do Console; o cartão do jogo marca Jogando agora sem mudar de tamanho e desmarca ao fechar',
     rodar: async (page, { app }) => {
-      const ir = async () => (await inicio(page, 'recomp-hub')) || (await nav(page, 'platforms')) || (await clicar(page, '#forkHub [data-rcplat="local"]'));
+      const ir = async () => (await inicio(page, 'recomp-hub')) || (await platDesk(page, 'local'));
       let m = await ir(); if (m) return m;
       // entrada 1: menu de contexto do cartão (a grade fica no DOM, então o cartão é conferido aqui)
       m = await provarOverlay(page, async () => {

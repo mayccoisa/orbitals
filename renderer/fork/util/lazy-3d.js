@@ -4,7 +4,7 @@
 // que o index.html carregava; openMuseum espera por ele quando é chamado antes (gancho [FORK] em app.js).
 // Inspeção 3D e modelo do console já tinham reserva em CSS enquanto window.Inspect3D / ConsoleModel não existem.
 window.FORK_3D = (() => {
-  const SRCS = ['vendor/three.bundle.js', 'consolefit.js', 'model.js', 'inspect3d.js', 'museum.js'];
+  const SRCS = ['vendor/three.bundle.js', 'consolefit.js', 'model.js', 'inspect3d.js', 'fork/museum/gallery.js', 'fork/museum/exhibits.js', 'museum.js'];
   let carga = null;
   let prontoEm = 0;
   let falhou = false;

@@ -42,6 +42,14 @@ test('playStats: semana começa no domingo, mês no dia 1', () => {
   assert.equal(s.monthSec, 300);
 });
 
+test('playStats: só dias com atividade recebem altura mínima no gráfico', () => {
+  const { days } = R.playStats([
+    { startedAt: at(2026, 12, 1), durationSec: 3600 },
+    { startedAt: at(2026, 12, 3), durationSec: 1 }
+  ], at(2026, 12, 3, 20));
+  assert.deepEqual(days.slice(-3).map(d => d.pct), [100, 0, 4]);
+});
+
 test('playStats: entrada vazia ou estranha não quebra e não desenha barra', () => {
   for (const bad of [null, undefined, [], [null, {}, { durationSec: 'x' }, { startedAt: 5, durationSec: -3 }]]) {
     const s = R.playStats(bad, at(2026, 12, 2));
@@ -204,4 +212,14 @@ test('visual: peso de fonte até 600, sem keydown nem leitura de controle no mó
   assert.match(tabs, /if \(st\.ui\.confirm !== key\) \{ st\.ui\.confirm = key;/);
   assert.match(tabs, /if \(st\.ui\.confirm !== 'mod:' \+ mid\)/);
   assert.match(tabs, /if \(st\.ui\.confirm !== 'manual'\)/);
+});
+
+test('histórico de sessões na ficha desktop fica em coluna com tempo, conquistas e prints', () => {
+  const css = read('renderer/fork/desktop/desktop-game.css');
+  const js = read('renderer/fork/desktop/desktop-game.js');
+  assert.match(css, /\.fkd-sess-list\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column/);
+  assert.match(js, /sessionCounts\(x\)/);
+  assert.match(js, /fkd-sess-kpis/);
+  assert.match(js, /\{n\} conquistas/);
+  assert.match(js, /\{n\} prints/);
 });

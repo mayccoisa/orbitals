@@ -167,7 +167,7 @@ window.FORK_ACCOUNTS = (() => {
   function hideHtml(g) {
     const a = window.FORK_ACCOUNT;
     if (!g || g.id == null || !a || a.count < 2) return '';
-    return `<button type="button" class="fkc-btn fkg-acc-hide" data-acc-hide="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-hide" data-fx-hints="ok:${t('Esconder desta conta')};lbrb:${t('Trocar de aba')};back:${t('Fechar')}"><span>${t('Esconder desta conta')}</span></button>`;
+    return `<button type="button" class="fkc-btn fkg-acc-hide" data-acc-hide="${esc(g.id)}" data-fx data-fx-group="game-actions" data-fx-id="game-hide" data-fx-hints="ok:${t('Esconder desta conta')};lbrb:${t('Trocar de seção')};back:${t('Voltar')}"><span>${t('Esconder desta conta')}</span></button>`;
   }
   function wireHide(el) {
     const btn = el && el.querySelector('[data-acc-hide]');

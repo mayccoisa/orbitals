@@ -71,3 +71,4 @@
 .fkf-row.fx-focus .fkf-st, .fkf-row.fx-focus .fkf-game, .fkf-row.fx-focus .fkf-on { color: #45464d; }
 .fkf-row.fx-focus .fkf-play { color: #2f6b3a; }
 .fkf-fold:active, .fkf-keycard:active { transform: scale(0.96); }
+.fkf-note { padding: max(14px, calc(18 * var(--fkc-u))); border-radius: var(--fkf-r); background: var(--fkf-soft); color: var(--fkc-ink); font-size: max(15px, calc(18 * var(--fkc-u))); line-height: 1.45; margin-top: max(4px, calc(6 * var(--fkc-u))); }

@@ -29,7 +29,7 @@ window.FORK_ONBOARDING_TOUR = (() => {
         tag: t('Organização'),
         title: t('Biblioteca, Coleções e Não instalados'),
         img: 'fork/updater/como-funciona/1.27.0/console-mostrar-nao-instalados.webp',
-        text: t('Filtre por plataforma, marque o status do jogo (Jogando, Zerado, 100%), aceite sugestões de coleção e veja até os jogos da sua Steam que ainda não estão instalados — com botão Instalar.')
+        text: t('Filtre por plataforma, marque o status do jogo (Jogando, Zerado, 100%), aceite sugestões de coleção e veja até os jogos da sua Steam que ainda não estão instalados, com botão Instalar.')
       },
       {
         id: 'memorycard',
@@ -57,7 +57,7 @@ window.FORK_ONBOARDING_TOUR = (() => {
         tag: t('Flexível'),
         title: t('Modo Console e Modo Desktop'),
         img: 'fork/updater/como-funciona/1.28.0/visao-vitrine.webp',
-        text: t('Use em tela cheia na TV com o controle ou em janela no monitor com mouse e teclado. Alterne quando quiser pelo Guia ou em Configurações — tudo fica sincronizado entre os dois modos.')
+        text: t('Use em tela cheia na TV com o controle ou em janela no monitor com mouse e teclado. Alterne quando quiser pelo Guia ou em Configurações: tudo fica sincronizado entre os dois modos.')
       }
     ];
   }

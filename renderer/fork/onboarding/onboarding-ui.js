@@ -140,7 +140,7 @@ window.FORK_ONBOARDING = (() => {
           <div class="fko-sec">${t('Jogos locais (fora das lojas)')}</div>
           <p class="fko-sub">${t('Pastas onde ficam jogos instalados por fora. Jogo novo copiado ali aparece sozinho na biblioteca.')}</p>
           <ul class="fko-cons">${pastas.length ? pastas.map(p => `<li><span></span><div style="min-width:0"><div class="nm">${esc(shortPath(p))}</div><div class="st ok">${t('Pasta monitorada')}</div></div><span></span></li>`).join('')
-            : `<li><span></span><div style="min-width:0"><div class="nm">${t('Nenhuma pasta local ainda')}</div><div class="st">${t('Opcional — dá para adicionar depois em Configurações.')}</div></div><div class="acts"><button type="button" class="fko-btn" data-onb="local-add" ${fx('onb-local', 'onb-local-add', t('ok:Adicionar pasta'))}>${ICON.plus}${t('Adicionar pasta')}</button></div></li>`}</ul>
+            : `<li><span></span><div style="min-width:0"><div class="nm">${t('Nenhuma pasta local ainda')}</div><div class="st">${t('Opcional: dá para adicionar depois em Configurações.')}</div></div><div class="acts"><button type="button" class="fko-btn" data-onb="local-add" ${fx('onb-local', 'onb-local-add', t('ok:Adicionar pasta'))}>${ICON.plus}${t('Adicionar pasta')}</button></div></li>`}</ul>
           ${pastas.length ? `<div class="fko-row" style="margin-bottom:14px"><button type="button" class="fko-btn" data-onb="local-add" ${fx('onb-local', 'onb-local-add', t('ok:Adicionar pasta'))}>${ICON.plus}${t('Adicionar outra pasta')}</button></div>` : ''}
           <div class="fko-sec">${t('Recompilações (RecompLauncher)')}</div>
           <p class="fko-sub">${t('Jogos clássicos recompilados para rodar direto no PC, sem emulador.')}</p>

@@ -308,6 +308,8 @@
     goSection: id => setSection(id),
     // [FORK] Amigos da Steam (fatia B): o Guia pede o painel; o foco passa pelo ícone do topo para voltar a ele no B.
     openFriends: () => { if (!rootEl || !engine || !root.FORK_CONSOLE_FRIENDS || root.FORK_CONSOLE_FRIENDS.isOpen()) return; const icon = rootEl.querySelector('[data-tool="friends"]'); if (icon) engine.focus(icon, 'restore'); root.FORK_CONSOLE_FRIENDS.open(rootEl, engine); },
+    // [FORK] X no Início abre a central de notificações; o foco passa pelo sino para o B voltar a ele.
+    openNotifications: () => { if (!rootEl || !engine || !root.FORK_CONSOLE_NOTIFICATIONS || root.FORK_CONSOLE_NOTIFICATIONS.isOpen()) return; const icon = rootEl.querySelector('[data-tool="notif"]'); if (icon) engine.focus(icon, 'restore'); root.FORK_CONSOLE_NOTIFICATIONS.open(rootEl, engine); },
     openProfile: tabId => openProfile(tabId),
     openSearch: q => openSearch(q),
     openNews: item => openNews(item),
@@ -840,7 +842,7 @@
     engine = root.FORK_FOCUS.createEngine({
       root: () => rootEl,
       topModal: () => (root.FORK_MODAL ? root.FORK_MODAL.top() : null),
-      lockX: ['bar'], // na barra, esquerda e direita não saem para o conteúdo; só baixo desce
+      lockX: ['bar', 'game-panels', 'game-shortcuts'], // na barra e nas fileiras do Palco, esquerda e direita ficam na fileira; só cima e baixo trocam
       log
     });
     offChange = engine.onChange(paintFooter);
