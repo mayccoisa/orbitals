@@ -1,5 +1,5 @@
 // Mods na nuvem com dois aparelhos simulados, nos dois modos (docs/MODS-NUVEM-PLAN.md, fatias 4 e 5).
-// Uso: node scripts/regressao/mods-nuvem.mjs [console|padrao] [--prints]
+// Uso: node scripts/regressao/mods-nuvem.mjs [console|padrao] [--prints [pasta]]
 // Servidor: ORBITALS_MODS_SERVIDOR_ARQUIVO=<...>/orbitals-hub/worker/dev/servidor-mods.mjs (a rota real do Worker, balde em memória).
 // Sem ele o caso é pulado com aviso. Tudo mora em os.tmpdir(): dados, pasta do jogo, APPDATA e perfil do r2modman são falsos.
 // Entre o app e o servidor fica um repasse local que atrasa o download (para ver o progresso e cancelar) e alonga nomes.
@@ -19,7 +19,8 @@ const SERVIDOR = process.env.ORBITALS_MODS_SERVIDOR_ARQUIVO || '';
 if (!SERVIDOR || !fs.existsSync(SERVIDOR)) { console.warn('PULADO mods-nuvem: defina ORBITALS_MODS_SERVIDOR_ARQUIVO com o caminho do servidor-mods.mjs do orbitals-hub.'); process.exit(0); }
 assert.ok(fs.readFileSync(path.join(REPO, 'main.js'), 'utf8').includes('process.env.ORBITALS_DATA_DIR'), 'sem o hook de dados isolados');
 
-const PRINTS = process.argv.includes('--prints') ? path.join(REPO, 'docs', 'evidencias', 'mods-nuvem') : '';
+const PASTA = process.argv[process.argv.indexOf('--prints') + 1];
+const PRINTS = process.argv.includes('--prints') ? (PASTA && path.isAbsolute(PASTA) ? PASTA : path.join(REPO, 'docs', 'evidencias', 'mods-nuvem')) : '';
 if (PRINTS) fs.mkdirSync(PRINTS, { recursive: true });
 const TEMAS = ['console', 'padrao'].filter(x => !process.argv.some(a => a === 'console' || a === 'padrao') || process.argv.includes(x));
 const TITULO = 'Hollow Knight: Silksong';
@@ -312,12 +313,25 @@ async function rodar(tema) {
     page = await abrir(pc, hub.url);
     await exigir(page, estado(page, 'igual'), 'PC: continua igual à nuvem');
 
+    // remover um mod: ícone, janela que explica, Cancelar não mexe em nada; Ativo em verde
+    ok(await page.evaluate(() => { const b = document.querySelector('[data-md="remove"]'); return !!b.querySelector('.fk-ico-trash') && !b.textContent.trim() && !!b.getAttribute('aria-label'); }), 'remover: é um ícone com nome para leitor de tela');
+    ok(await page.evaluate(() => { const [r, g, b] = getComputedStyle(document.querySelector('.fkd-tag.ok, .fkmd-badge.is-on')).color.match(/\d+/g).map(Number); return g > r + 40 && g > b + 40; }), 'Ativo aparece em verde');
+    await page.evaluate(() => document.querySelector('[data-md="remove"]').scrollIntoView({ block: 'center' }));
+    await print(page, pc, 'lista-mods');
+    await page.locator('[data-md="remove"]').first().click();
+    await exigir(page, ate(page, `/arquivos originais voltam/.test(document.querySelector('#fkConfirm')?.innerText || '')`, 2000), 'remover: a janela avisa o que acontece');
+    await telas(page, pc, '.fkcf', 'remover-mod');
+    const linhas = await page.locator('[data-md="remove"]').count();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    ok(await page.evaluate(`!document.querySelector('#fkConfirm') && document.querySelectorAll('[data-md="remove"]').length === ${linhas}`), 'remover: cancelar mantém o mod');
+
     // 6. tirar da nuvem pede confirmação e não mexe nos mods daqui
     await page.waitForTimeout(500);
     await nada(mc(page, 'tirar'));
-    await exigir(page, ate(page, `/Confirmar/.test(document.querySelector('[data-mc="tirar"]').textContent)`, 2000), 'tirar: pede confirmação');
+    await exigir(page, ate(page, `!!document.querySelector('#fkConfirm [data-cf="yes"]')`, 2000), 'tirar: pede confirmação');
     await print(page, pc, 'tirar');
-    await nada(mc(page, 'tirar'));
+    await page.locator('#fkConfirm [data-cf="yes"]').click();
     await exigir(page, estado(page, 'so-aqui'), 'tirar: saiu da nuvem e continua aqui');
     assert.deepEqual(arvore(pc.jogo), noPc);
     await fechar(page);

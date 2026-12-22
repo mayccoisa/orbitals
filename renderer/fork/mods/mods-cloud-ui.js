@@ -42,7 +42,7 @@
     const v = V.cloudView(s.cloud, { localCount: view.mods.length, conferindo: s.checking, conflito: s.conflict });
     const names = v.nomes.slice(0, MAX_NAMES).concat(v.nomes.length > MAX_NAMES ? [t('e mais {n}', { n: v.nomes.length - MAX_NAMES })] : []);
     const acts = v.acoes.map(a => btn(a.id, a.label, a.primary ? 'primary' : '', v.estado === 'so-nuvem'))
-      .concat(v.tirar ? [btn('tirar', s.confirm ? t('Confirmar?') : t('Tirar da nuvem'), s.confirm ? 'danger' : 'quiet')] : []);
+      .concat(v.tirar ? [btn('tirar', t('Tirar da nuvem'), 'quiet')] : []);
     return `<div class="fkmc-main"><div class="fkmc-txt"><b class="fkmc-t">${esc(v.titulo)}</b><span class="fkmc-s">${esc(v.texto)}</span>${names.length ? `<span class="fkmc-nomes">${names.map(esc).join(' · ')}</span>` : ''}</div>
       <div class="fkmc-acts">${acts.join('')}</div></div>${noticeHtml(s)}`;
   }
@@ -179,11 +179,10 @@
     }
     if (s.kind) return;
     if (act === 'tirar') {
-      if (!s.confirm) { s.confirm = true; say(s, t('Os mods saem da nuvem e continuam neste aparelho.')); paint(s); return; }
-      run(s, 'remover', () => a.modsCloudRemove(s.id));
+      root.FORK_CONFIRM.ask({ title: t('Tirar os mods da nuvem?'), action: t('Tirar da nuvem'), text: t('Os mods saem da nuvem e continuam neste aparelho.'), note: t('Seus outros aparelhos não vão mais poder baixá-los, até você enviar de novo.') })
+        .then(yes => { if (yes && !s.kind) run(s, 'remover', () => a.modsCloudRemove(s.id)); });
       return;
     }
-    if (s.confirm) { s.confirm = false; say(s, ''); }
     if (act === 'enviar') upload(s);
     else if (act === 'baixar') run(s, 'baixar', () => a.modsCloudDownload(s.id));
     else if (act === 'resolver') openConflict(s);
@@ -356,7 +355,7 @@
     const sig = signature(view.mods);
     const changed = !!s.cloud && s.sig !== sig;
     s.sig = sig;
-    if (changed) { s.checking = true; s.confirm = false; if (!s.kind) say(s, ''); }
+    if (changed) { s.checking = true; if (!s.kind) say(s, ''); }
     paint(s);
     if (changed || !s.cloud && !s.at || Date.now() - s.at > FRESH_MS) refresh(s);
   }

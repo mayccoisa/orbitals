@@ -3,7 +3,7 @@
 // Usa as pontes que já existem (saveVault*, mods*, manuals*, chooseArt/pcCoverOwn) e as regras puras do Console para o
 // manual (FORK_CONSOLE_MANUAL.mergeManualSources e openPdfDocument) e para os conflitos de mods
 // (FORK_CONSOLE_MODS.conflictSummary). Não registra keydown nem lê o controle; a página (desktop-game.js) chama
-// html/wire/enter/dispose com o ajudante h. Ações destrutivas pedem confirmação em dois toques; restaurar e excluir
+// html/wire/enter/dispose com o ajudante h. Ações destrutivas pedem confirmação numa janela (util/confirm.js); restaurar e excluir
 // passam pelo main, que guarda cópia antes e manda para a Lixeira (safe-file-operations).
 (function (root) {
   const TABS = new Set(['saves', 'mods', 'manual']);
@@ -15,6 +15,8 @@
   const modsLib = () => root.FORK_CONSOLE_MODS;
 
   const btn = (h, attrs, label, cls = 'fkd-btn') => `<button type="button" class="${cls}" ${attrs}${h.st.ui.busy ? ' disabled' : ''}>${h.esc(label)}</button>`;
+  const trashBtn = (h, attrs, label) => `<button type="button" class="fkd-sq sm del" ${attrs} aria-label="${h.esc(label)}" title="${h.esc(label)}"${h.st.ui.busy ? ' disabled' : ''}>${root.FORK_CONFIRM ? root.FORK_CONFIRM.TRASH : ''}</button>`;
+  const snapLabel = sn => [sn.createdAt ? fmtDateTime(sn.createdAt) : sn.file || t('Cópia'), rules().fmtBytes(sn.sizeBytes), sn.note].filter(Boolean).join(' · ');
   const status = h => (h.st.ui.msg ? `<p class="fkd-status" role="status">${h.esc(h.st.ui.msg)}</p>` : '');
 
   // ---------- Dados salvos ----------
@@ -28,7 +30,6 @@
         <div class="fkd-center-row">${btn(h, 'data-sv="register"', t('Escolher pasta do save'), 'fkd-btn primary')}</div>${status(h)}</div>`;
     }
     const snaps = Array.isArray(e.snapshots) ? e.snapshots : [];
-    const conf = st.ui.confirm || '';
     const ro = !!e.external; // cópias do RecompLauncher: só leitura, como no Console
     const live = rules().fmtBytes(e.liveBytes) || '';
     return `
@@ -46,8 +47,8 @@
         <li class="fkd-row">
           <div class="fkd-row-main"><b>${esc(sn.createdAt ? fmtDateTime(sn.createdAt) : sn.file || t('Cópia'))}</b><small>${esc([rules().fmtBytes(sn.sizeBytes), sn.note].filter(Boolean).join(' · '))}</small></div>
           ${ro ? '' : `<div class="fkd-actions">
-            ${btn(h, `data-sv="restore" data-i="${i}"`, conf === 'restore:' + sn.path ? t('Confirmar restauração') : t('Restaurar'), conf === 'restore:' + sn.path ? 'fkd-btn warn' : 'fkd-btn')}
-            ${sn.readonlySlot ? '' : btn(h, `data-sv="delete" data-i="${i}"`, conf === 'delete:' + sn.path ? t('Confirmar exclusão') : t('Excluir'), conf === 'delete:' + sn.path ? 'fkd-btn warn' : 'fkd-btn quiet')}
+            ${btn(h, `data-sv="restore" data-i="${i}"`, t('Restaurar'))}
+            ${sn.readonlySlot ? '' : trashBtn(h, `data-sv="delete" data-i="${i}"`, t('Excluir cópia'))}
           </div>`}
         </li>`).join('')}</ul>` : ''}`;
   }
@@ -73,7 +74,7 @@
       console.warn(`[fork:desktop-tabs] ${tag}:`, e && e.message);
       if (ui.op === token) ui.msg = err((e && e.message) || t('erro desconhecido'));
     } finally {
-      if (ui.op === token) { ui.busy = false; ui.confirm = ''; }
+      if (ui.op === token) { ui.busy = false; }
       if (mine()) h.scheduleDraw(); // etiquetas e checks do topo também mudam
     }
   }
@@ -85,7 +86,7 @@
     const api = h.forkApi();
     const e = st.vaultEntry;
     if (!api) return;
-    panel.querySelectorAll('[data-sv]').forEach(b => b.addEventListener('click', () => {
+    panel.querySelectorAll('[data-sv]').forEach(b => b.addEventListener('click', async () => {
       if (st.ui.busy) return;
       const act = b.dataset.sv;
       const sn = e && Array.isArray(e.snapshots) ? e.snapshots[Number(b.dataset.i)] : null;
@@ -99,8 +100,8 @@
       } else if (act === 'open' && e && api.saveVaultOpenPath) {
         api.saveVaultOpenPath(e.savePath).catch(err => { console.warn('[fork:desktop-tabs] abrir pasta:', err && err.message); st.ui.msg = 'Não foi possível abrir a pasta.'; h.drawPanel(); });
       } else if ((act === 'restore' || act === 'delete') && sn && !e.external && !(act === 'delete' && sn.readonlySlot)) {
-        const key = act + ':' + sn.path;
-        if (st.ui.confirm !== key) { st.ui.confirm = key; st.ui.msg = act === 'restore' ? t('Toque de novo para restaurar esta cópia por cima do save atual.') : t('Toque de novo para mandar esta cópia para a Lixeira.'); h.drawPanel(); return; }
+        const go = await (act === 'restore' ? root.FORK_CONFIRM.restoreSave(snapLabel(sn)) : root.FORK_CONFIRM.deleteSave(snapLabel(sn)));
+        if (!go || h.st !== st || st.ui.busy) return;
         if (act === 'restore' && api.saveVaultRestore) runOp(h, () => api.saveVaultRestore({ id: e.id, zipPath: sn.path }), { ...vault, okMsg: t('Save restaurado. O save anterior ficou guardado no Cofre.') });
         if (act === 'delete' && api.saveVaultDelete) runOp(h, () => api.saveVaultDelete({ zipPath: sn.path }), { ...vault, okMsg: t('Cópia enviada para a Lixeira.') });
       }
@@ -115,7 +116,6 @@
     if (!ms) return `<div class="fkd-card">${h.emptyHtml('mods', t('Carregando mods'), t('Lendo os mods deste jogo.'))}</div>`;
     const isOwner = ms.isOwner !== false;
     const mods = Array.isArray(ms.mods) ? ms.mods : [];
-    const conf = st.ui.confirm || '';
     const summary = m => (modsLib() && modsLib().conflictSummary ? modsLib().conflictSummary(m) : '');
     const head = `${isOwner && root.FORK_MODS_CLOUD ? `<section class="fkmc${mods.length ? '' : ' is-vazia'}" data-mc-slot aria-label="${t('Mods na nuvem')}"></section>` : ''}
       <section class="fkd-card fkd-sv-head" aria-label="${t('Pasta do jogo')}">
@@ -138,12 +138,12 @@
         return `<li class="fkd-row ${m.enabled ? 'on' : ''}">
           <div class="fkd-row-main"><b><span class="fkd-order">#${i + 1}</span>${esc(m.name)}</b>
             <small>${esc(t({ one: '1 arquivo', other: '{n} arquivos' }, { n: m.fileCount || 0 }))}${c ? ` · <span class="fkd-warn-text">${esc(c)}</span>` : ''}</small></div>
-          <span class="fkd-tag ${m.enabled ? '' : 'off'}">${m.enabled ? t('Ativo') : t('Inativo')}</span>
+          <span class="fkd-tag ${m.enabled ? 'ok' : 'off'}">${m.enabled ? t('Ativo') : t('Inativo')}</span>
           ${isOwner ? `<div class="fkd-actions">
             ${btn(h, `data-md="toggle" data-mid="${esc(m.id)}"`, m.enabled ? t('Desligar') : t('Ligar'), m.enabled ? 'fkd-btn' : 'fkd-btn primary')}
             <button type="button" class="fkd-sq sm" data-md="up" data-mid="${esc(m.id)}" aria-label="${t('Mover para cima')}"${i === 0 || st.ui.busy ? ' disabled' : ''}>${h.ICONS.prev}</button>
             <button type="button" class="fkd-sq sm" data-md="down" data-mid="${esc(m.id)}" aria-label="${t('Mover para baixo')}"${i === mods.length - 1 || st.ui.busy ? ' disabled' : ''}>${h.ICONS.next}</button>
-            ${btn(h, `data-md="remove" data-mid="${esc(m.id)}"`, conf === 'mod:' + m.id ? t('Confirmar remoção') : t('Remover'), conf === 'mod:' + m.id ? 'fkd-btn warn' : 'fkd-btn quiet')}
+            ${trashBtn(h, `data-md="remove" data-mid="${esc(m.id)}"`, t('Remover mod'))}
           </div>` : ''}
         </li>`;
       }).join('')}</ul>`;
@@ -156,7 +156,7 @@
     if (root.FORK_MODS_CLOUD) root.FORK_MODS_CLOUD.mountDesktop(panel, h);
     const run = fn => runOp(h, fn, { apply: res => { if (res && res.ok) h.setMods(res); }, err: m => m, tag: 'mods' });
     const id = st.game.id;
-    panel.querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', () => {
+    panel.querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', async () => {
       if (st.ui.busy) return;
       const act = b.dataset.md;
       const mid = b.dataset.mid || '';
@@ -167,7 +167,8 @@
       else if (act === 'toggle' && api.modsToggle) run(() => api.modsToggle({ gameId: id, modId: mid }));
       else if ((act === 'up' || act === 'down') && api.modsReorder) run(() => api.modsReorder({ gameId: id, modId: mid, direction: act }));
       else if (act === 'remove' && api.modsRemove) {
-        if (st.ui.confirm !== 'mod:' + mid) { st.ui.confirm = 'mod:' + mid; st.ui.msg = ((st.mods && st.mods.mods) || []).some(m => m.id === mid && m.adotado) ? t('Toque de novo para remover: o mod sai do jogo e a cópia dele vai para a Lixeira.') : t('Toque de novo para remover o mod (os arquivos do jogo voltam ao original).'); h.drawPanel(); return; }
+        const mod = ((st.mods && st.mods.mods) || []).find(m => m.id === mid);
+        if (!mod || !(await root.FORK_CONFIRM.removeMod(mod)) || h.st !== st || st.ui.busy) return;
         run(() => api.modsRemove({ gameId: id, modId: mid }));
       }
     }));
@@ -211,7 +212,6 @@
     const prog = st.manualRes && st.manualRes.progress;
     const saved = prog && total ? Math.max(0, Math.min(total - 1, Number(prog.page) || 0)) : 0;
     const shown = src.kind === 'images' ? Math.min(total, st.ui.thumbs || THUMBS) : 0;
-    const conf = st.ui.confirm || '';
     return encartes + `
       <section class="fkd-card fkd-man" aria-label="${t('Manual')}">
         <div class="fkd-man-head">
@@ -219,7 +219,7 @@
           <div class="fkd-actions">
             ${btn(h, `data-mn="read" data-page="${saved}"`, saved > 0 ? t('Continuar na pág. {n}', { n: saved + 1 }) : t('Ler manual'), 'fkd-btn primary')}
             ${imp}
-            ${src.isCustom && api && api.manualsRemove ? btn(h, 'data-mn="remove"', conf === 'manual' ? t('Confirmar remoção') : t('Remover importado'), conf === 'manual' ? 'fkd-btn warn' : 'fkd-btn quiet') : ''}
+            ${src.isCustom && api && api.manualsRemove ? trashBtn(h, 'data-mn="remove"', t('Remover importado')) : ''}
           </div>
         </div>
         ${status(h)}
@@ -363,7 +363,7 @@
         return runOp(h, () => api.manualsImport({ gameId: st.game.id, mode: act === 'import-folder' ? 'folder' : 'pdf' }), { apply: () => reloadManual(h), okMsg: t('Manual importado.'), err: m => t('Não foi possível importar: {erro}', { erro: m }), tag: 'importar manual' });
       }
       if (act === 'remove' && api && api.manualsRemove) {
-        if (st.ui.confirm !== 'manual') { st.ui.confirm = 'manual'; st.ui.msg = t('Toque de novo para remover o manual importado (o arquivo original fica onde está).'); return h.drawPanel(); }
+        if (!(await root.FORK_CONFIRM.ask({ title: t('Remover o manual importado?'), item: st.game.title, action: t('Remover manual'), text: t('Ele sai da página do jogo. O arquivo original fica onde está.') })) || h.st !== st || st.ui.busy) return;
         return runOp(h, () => api.manualsRemove(st.game.id), { apply: () => reloadManual(h), okMsg: t('Manual importado removido.'), err: m => t('Não foi possível remover: {erro}', { erro: m }), tag: 'remover manual' });
       }
     }));
@@ -392,7 +392,6 @@
   }
   // Ao entrar numa aba: limpa confirmação e aviso da aba anterior.
   function enter(tab, h) {
-    h.st.ui.confirm = '';
     h.st.ui.msg = '';
   }
   // Quando a pessoa sai do jogo (não a cada remontagem: o leitor pode estar aberto por cima): solta o PDF.

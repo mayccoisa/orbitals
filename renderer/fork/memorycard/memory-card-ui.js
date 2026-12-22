@@ -48,7 +48,6 @@
     busyId: '',
     statusMsg: '',
     statusTone: 'info', // 'info' | 'ok' | 'err'
-    confirmDelZip: '',
     focusKey: ''
   };
 
@@ -382,13 +381,8 @@
   async function doDeleteSlot(zipPath) {
     const api = forkApi();
     if (!api) return;
-    if (state.confirmDelZip !== zipPath) {
-      state.confirmDelZip = zipPath;
-      setStatus(t('Pressione Excluir novamente para apagar este bloco do Memory Card.'), 'info');
-      paint();
-      return;
-    }
-    state.confirmDelZip = '';
+    const sn = allVisualCards().flatMap(c => (c.snapshots || []).map(s => ({ ...s, title: c.title }))).find(s => s.path === zipPath);
+    if (!sn || !(await window.FORK_CONFIRM.deleteSave([sn.title, fmtDt(sn.createdAt), fmtBytes(sn.sizeBytes)].filter(Boolean).join(' · ')))) return;
     try {
       const res = await api.saveVaultDelete({ zipPath });
       if (res && res.list) {
@@ -547,7 +541,7 @@
                   <div class="mc-slot-btns">
                     <button type="button" class="fk-btn small primary mc-focusable" data-fkey="slot-res:${i}" data-mc-restore="${esc(sel.id)}" data-mc-zip="${esc(sn.path)}" data-mc-file="${esc(sn.file)}" ${state.busyId ? 'disabled' : ''}>${t('Restaurar')}</button>
                     ${!sn.readonlySlot ? `
-                      <button type="button" class="fk-btn small mc-focusable ${state.confirmDelZip === sn.path ? 'mc-danger-confirm' : ''}" data-fkey="slot-del:${i}" data-mc-del="${esc(sn.path)}">${state.confirmDelZip === sn.path ? t('Confirmar?') : t('Excluir')}</button>
+                      <button type="button" class="fk-btn small mc-focusable mc-del" data-fkey="slot-del:${i}" data-mc-del="${esc(sn.path)}" aria-label="${esc(t('Excluir cópia'))}" title="${esc(t('Excluir cópia'))}">${window.FORK_CONFIRM ? window.FORK_CONFIRM.TRASH : ''}</button>
                     ` : ''}
                   </div>
                 ` : ''}
@@ -699,7 +693,6 @@
         const next = btn.dataset.mcTab;
         if (next && state.tab !== next) {
           state.tab = next;
-          state.confirmDelZip = '';
           state.focusKey = 'tab:' + next;
           if (lastSettingsCtx && lastSettingsCtx.play) lastSettingsCtx.play('tick', 1);
           paint();
@@ -719,7 +712,6 @@
       btn.addEventListener('click', () => {
         const cid = btn.dataset.mcCard;
         state.selectedId = cid;
-        state.confirmDelZip = '';
         state.focusKey = 'card:' + cid;
         if (lastSettingsCtx && lastSettingsCtx.play) lastSettingsCtx.play('tick', 1);
         paint();
@@ -863,7 +855,6 @@
     state.focusKey = best.dataset.fkey || '';
     if (best.dataset.mcCard && best.dataset.mcCard !== state.selectedId) {
       state.selectedId = best.dataset.mcCard;
-      state.confirmDelZip = '';
       paint();
     }
     applyFocusHighlight(true);
@@ -874,7 +865,6 @@
     lastSettingsCtx = ctx || lastSettingsCtx;
     if (a === 'y') {
       state.tab = state.tab === 'cards' ? 'config' : 'cards';
-      state.confirmDelZip = '';
       state.focusKey = state.tab === 'cards' && state.selectedId ? 'card:' + state.selectedId : 'cfg:add';
       if (ctx && ctx.play) ctx.play('tick', 1);
       paint();
@@ -890,11 +880,6 @@
       return;
     }
     if (a === 'b') {
-      if (state.confirmDelZip) {
-        state.confirmDelZip = '';
-        paint();
-        return;
-      }
       // If inside right-hand inspector on Cards tab, step back to the selected 3D block first
       if (state.tab === 'cards' && state.focusKey && (state.focusKey.startsWith('insp:') || state.focusKey.startsWith('slot-'))) {
         state.focusKey = 'card:' + state.selectedId;
@@ -949,7 +934,6 @@
 
   function settingsHide() {
     pageFocused = false;
-    state.confirmDelZip = '';
   }
 
   function renderInto(container) {

@@ -1,5 +1,7 @@
 // Core 1 da suíte: Biblioteca nos dois temas (plataformas, Toda a Biblioteca, Jogos Locais, busca e filtros, favoritos).
 // Roda dentro do rodar.mjs junto dos fluxos.mjs. Os Jogos Locais vêm de semente-local.mjs (local-library.json falso).
+import fs from 'node:fs';
+import path from 'node:path';
 import { ate, clicar, inicio, nav } from './fluxos.mjs';
 import { LOCAIS } from './semente-local.mjs';
 
@@ -57,6 +59,118 @@ export async function bibConsole(page, aba) {
 const tiles = `[...document.querySelectorAll('.fkl-tile')].filter(e => e.getClientRects().length)`;
 const nomesTiles = `${tiles}.map(e => (e.querySelector('.fkl-name') || e).textContent.trim())`;
 
+// ---------- varredura da biblioteca (docs/VARREDURA-BIBLIOTECA-PLAN.md) ----------
+const VAR = ['main/fork/library-scan', 'main/fork/library-checks', 'renderer/fork/library/library-scan', 'renderer/fork/activity/bg-activity', 'main.js'];
+const PRINTS = process.env.VARREDURA_PRINTS || ''; // pasta para guardar os prints, quando pedidos
+const VB = '#fkLibraryScan .fkvb';
+async function printVarredura(page, tema, nome) {
+  const tela = await page.evaluate('({ width: innerWidth, height: innerHeight })');
+  let erro = null;
+  for (const [w, h] of [[1280, 720], [1366, 768], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(350);
+    if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await page.screenshot({ path: path.join(PRINTS, `${tema === 'console' ? 'console' : 'desktop'}-${nome}-${w}.png`) }); }
+    const ruim = await page.evaluate(`(() => { const b = document.querySelector('${VB}'); if (!b) return ['fechou']; const r = b.getBoundingClientRect(), body = b.querySelector('.fkvb-body'), out = [];
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push('janela fora da tela');
+      if (body.scrollWidth > body.clientWidth + 1) out.push('corpo com rolagem lateral');
+      for (const e of b.querySelectorAll('button, span, b, h2, p')) { const x = e.getBoundingClientRect(); if (x.width && (x.left < r.left - 1 || x.right > r.right + 1)) out.push('fora: ' + e.textContent.trim().slice(0, 30)); if (x.width && e.textContent.trim() && !e.children.length && parseFloat(getComputedStyle(e).fontSize) < 12) out.push('letra miúda: ' + e.textContent.slice(0, 20)); }
+      for (const e of b.querySelectorAll('button')) if (e.getBoundingClientRect().height < 32) out.push('alvo baixo: ' + e.textContent.trim().slice(0, 20));
+      return out; })()`);
+    if (ruim.length && !erro) erro = `${nome} ${w}x${h}: ${ruim.slice(0, 4).join('; ')}`;
+  }
+  await page.setViewportSize(tela);
+  return erro;
+}
+// a frequência trocada na tela fica na conta ativa (D1)
+const gravou = (page, v) => ate(page, `boxshelf.fork.libraryScanState().then(s => s.every === '${v}')`);
+async function frequencia(page, tema) {
+  const print = async () => { if (PRINTS) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(PRINTS, `${tema === 'console' ? 'console' : 'desktop'}-configuracoes.png`) }); } };
+  if (tema === 'console') {
+    await page.evaluate(`(() => { FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('settings'); })()`);
+    if (!(await ate(page, `!!(window.FORK_CONSOLE_SETTINGS && FORK_CONSOLE_SETTINGS.open)`, 8000))) return 'as Configurações não carregaram';
+    await page.evaluate(`(() => { FORK_MODAL.closeAll(); FORK_CONSOLE_SETTINGS.open({ category: 'library' }); })()`);
+    const linha = page.locator('.fkcs-row[data-cfg="lojas.scanEvery"]');
+    try { await linha.waitFor({ timeout: 8000 }); } catch { return 'sem a frequência da varredura nas Configurações do Console'; }
+    await print();
+    if (!/Uma vez por dia/.test(await linha.innerText())) return 'a frequência não começou em uma vez por dia';
+    await linha.click({ timeout: 5000 });
+    await page.getByText('Uma vez por semana', { exact: true }).filter({ visible: true }).first().click({ timeout: 5000 });
+    if (!(await gravou(page, 'semana'))) return 'o clique não gravou a frequência';
+  } else {
+    const m = await nav(page, 'settings'); if (m) return m;
+    const c = await clicar(page, '.fkds-nav-btn[data-ds-sec=library]'); if (c) return c;
+    const campo = page.locator('[data-dn-sel="scan.every"]');
+    try { await campo.waitFor({ timeout: 8000 }); } catch { return 'sem a frequência da varredura nas Configurações do Desktop'; }
+    await print();
+    if ((await campo.inputValue()) !== 'dia') return 'a frequência não começou em uma vez por dia';
+    await campo.selectOption('semana');
+    if (!(await gravou(page, 'semana'))) return 'a escolha não gravou a frequência';
+  }
+  await page.evaluate(`boxshelf.fork.libraryScanSetEvery('dia').then(() => { FORK_MODAL.closeAll(); })`);
+  return null;
+}
+async function varredura(page, h, tema, botao) {
+  // um jogo novo de verdade na pasta monitorada: a varredura tem que achar sem pôr na biblioteca (D3)
+  const pasta = path.join(h.dados, 'jogos-teste'), novo = path.join(pasta, 'Jogo Recém Chegado');
+  fs.mkdirSync(novo, { recursive: true });
+  fs.copyFileSync(path.join(pasta, 'E2E-Alfa', 'JogoFalso.exe'), path.join(novo, 'JogoRecem.exe'));
+  try {
+    const antes = await page.evaluate('boxshelf.fork.localChecksList().then(l => l.length)');
+    const c = await clicar(page, botao); if (c) return c;
+    const pill = page.locator('.fk-bg-pill.is-click');
+    try { await pill.waitFor({ timeout: 15000 }); } catch { return 'o aviso da varredura não apareceu'; }
+    if (PRINTS) await page.screenshot({ path: path.join(PRINTS, `${tema === 'console' ? 'console' : 'desktop'}-aviso.png`) });
+    if (tema === 'padrao') {
+      await page.evaluate(`FORK_LAYOUT_RECOMP_HUB.render()`); // o menu lateral redesenhado não pode levar o aviso embora
+      if (!(await page.evaluate(`!!document.querySelector('.rc-side .fk-bg-pill.is-click.on')`))) return 'o aviso sumiu quando o menu lateral redesenhou';
+    }
+    await pill.click({ timeout: 5000 });
+    if (!(await ate(page, `!!document.querySelector('${VB} .fkvb-body')`))) return 'clicar no aviso não abriu a janela';
+    if (!(await ate(page, `!!document.querySelector('${VB} .fkvb-tiles')`, 60000))) return 'a janela não virou resultado';
+    const r = await page.evaluate(`boxshelf.fork.localChecksList().then(l => ({ n: l.length, e: l[0], tiles: [...document.querySelectorAll('${VB} .fkvb-tile b')].map(x => +x.textContent), locais: BS_FORK_BRIDGE.getShelves().find(s => s.id === 'local').games.length }))`);
+    if (r.n !== antes + 1) return `o histórico foi de ${antes} para ${r.n}`;
+    if (r.e.resumo.paraEscolher !== 1 || r.tiles[2] !== 1) return `jogo novo da pasta não contou: ${JSON.stringify([r.e.resumo, r.tiles])}`;
+    // tudo o que a biblioteca mostra foi contado, inclusive as recompilações que chegam depois do boot
+    if (!(await ate(page, `BS_FORK_BRIDGE.getShelves().reduce((n, s) => n + s.games.length, 0) === ${r.e.total}`, 12000))) return `total ${r.e.total}, na tela ${await page.evaluate('BS_FORK_BRIDGE.getShelves().map(s => s.id + ":" + s.games.length).join(" ")')}`;
+    if (r.locais !== LOCAIS.length) return `o jogo entrou sem perguntar (${r.locais} locais)`;
+    if (!r.e.fontes.some(f => f.tipo === 'local') || r.e.total < LOCAIS.length) return `registro incompleto: ${JSON.stringify(r.e).slice(0, 200)}`;
+    // segunda, de dentro da janela: o saldo compara com a primeira
+    const s = await clicar(page, `${VB} [data-vb="scan"]`); if (s) return s;
+    if (!(await ate(page, `boxshelf.fork.localChecksList().then(l => l.length === ${antes + 2} && l[0].saldo === 0)`, 60000))) return 'a segunda varredura não gravou o saldo';
+    if (!(await ate(page, `!!document.querySelector('${VB} [data-vb="pick"]')`))) return 'faltou Escolher jogos';
+    // histórico: abre um registro e volta só um nível
+    const hi = await clicar(page, `${VB} [data-vb="tab:hist"]`); if (hi) return hi;
+    if (!(await ate(page, `document.querySelectorAll('${VB} .is-hist').length >= 2`))) return 'o histórico não listou as varreduras';
+    if (!(await ate(page, `document.querySelector('${VB} .fk-pad-focus').dataset.vb === 'tab:hist'`))) return 'o foco não acompanhou o clique';
+    const p1 = await printVarredura(page, tema, 'historico-real'); if (p1) return p1;
+    await page.locator(`${VB} .is-hist`).first().click({ timeout: 5000 });
+    if (!(await ate(page, `!!document.querySelector('${VB} [data-vb="back"]')`))) return 'clicar no histórico não abriu o registro';
+    await clicar(page, `${VB} [data-vb="back"]`);
+    if (!(await ate(page, `document.querySelectorAll('${VB} .is-hist').length >= 2`))) return 'Voltar não devolveu o histórico';
+    // estados com números cheios (Steam com conta ligada, HD fora), mandados pelo mesmo canal do app
+    const manda = v => h.app.evaluate(({ BrowserWindow }, d) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('fork:libraryScan', d); }, v);
+    await clicar(page, `${VB} [data-vb="tab:now"]`);
+    const F = [
+      { id: 'emu:ps2', nome: 'PlayStation 2', tipo: 'emulador', conferidos: 212, novos: 2, movidos: 0, sumidos: 1, nomes: { novos: ['Ico', 'Okami'], sumidos: ['Rez'] } },
+      { id: 'emu:switch', nome: 'Nintendo Switch', tipo: 'emulador', conferidos: 48, novos: 0, movidos: 3, sumidos: 0, nomes: {} },
+      { id: 'emu:ps3', nome: 'PlayStation 3', tipo: 'emulador', conferidos: 0, novos: 0, naoLida: true, nomes: {} },
+      { id: 'loja:epic', nome: 'Epic Games', tipo: 'loja', conferidos: 12, novos: 1, sumidos: 0, nomes: { novos: ['Rocket League'] } },
+      { id: 'steam', nome: 'Steam', tipo: 'steam', conferidos: 86, naoInstalados: 218, novosConta: 4, novos: 0, sumidos: 0, nomes: { novosConta: ['Hades II', 'Celeste', 'Balatro', 'Hollow Knight: Silksong'] } },
+      { id: 'local', nome: 'Jogos Locais', tipo: 'local', conferidos: 194, novos: 2, corrigidos: 17, sumidos: 6, nomes: { novos: ['Jogo A', 'Jogo B'] } }];
+    const lendo = F.map((f, i) => (i < 3 ? { ...f, estado: 'pronta' } : i === 3 ? { id: f.id, nome: f.nome, tipo: f.tipo, estado: 'lendo' } : { id: f.id, nome: f.nome, tipo: f.tipo, estado: 'espera' }));
+    await manda({ running: true, done: 3, total: 6, fontes: lendo, result: null, error: '' });
+    if (!(await ate(page, `document.querySelectorAll('${VB} .is-done').length === 2 && document.querySelectorAll('${VB} .is-skip').length === 1 && document.querySelectorAll('${VB} .is-now').length === 1 && document.querySelector('${VB} .fkvb-go').disabled`))) return 'o andamento não mostrou 2 prontas, 1 não lida e 1 lendo';
+    const p2 = await printVarredura(page, tema, 'andamento'); if (p2) return p2;
+    await manda({ running: false, done: 6, total: 6, fontes: F, error: '', result: { at: Date.now(), tipo: 'manual', fontes: F, total: 1008, saldo: 2, resumo: { novos: 3, naoEncontrados: 7, novosConta: 4, paraEscolher: 2, movidos: 3 } } });
+    if (!(await ate(page, `[...document.querySelectorAll('${VB} .fkvb-tile b')].map(x => x.textContent).join() === '3,4,2,7'`))) return 'os totais do resultado não bateram';
+    await page.locator(`${VB} [data-vb="src:steam"]`).click({ timeout: 5000 });
+    if (!(await ate(page, `/Balatro/.test((document.querySelector('${VB} .fkvb-names') || {}).textContent || '')`))) return 'abrir a Steam não listou os novos';
+    const p3 = await printVarredura(page, tema, 'resultado'); if (p3) return p3;
+    await page.keyboard.press('Escape');
+    return (await ate(page, `!document.querySelector('#fkLibraryScan')`)) ? null : 'Voltar não fechou a janela';
+  } finally { fs.rmSync(novo, { recursive: true, force: true }); }
+}
+
 export const FLUXOS_BIBLIOTECA = [
   {
     // Bug do ROG Ally (12/12/2026): jogo local sem capa, com ícone do .exe, saía com o cartão maior que os vizinhos
@@ -113,6 +227,35 @@ export const FLUXOS_BIBLIOTECA = [
     }
   },
   {
+    id: 'fluxo-desk-bib-horas', tema: 'padrao', toca: DESK,
+    descricao: 'Desktop: cada plataforma mostra as horas do ano somadas das sessões gravadas; a Steam soma as sessões de PC dela',
+    rodar: async (page, h) => {
+      const m = await plataformasDesk(page); if (m) return m;
+      // A semente não joga nada da Steam: grava 2 h num jogo da estante, com o sistema 'pc', como o app faz
+      const jogo = await page.evaluate(`(() => { const g = (BS_FORK_BRIDGE.getShelves().find(s => s.id === 'pc') || { games: [] }).games.find(x => /^steam-/.test(x.id)); return g && { id: g.id, title: g.title }; })()`);
+      if (!jogo) return 'nenhum jogo da Steam na estante';
+      await h.app.evaluate((_e, g) => {
+        const mod = Object.values(global.__e2eCache).find(m => /main[\\/]fork[\\/]activity\.js$/.test(m.id));
+        mod.exports.mergeSessions([{ ...g, systemId: 'pc', startedAt: new Date(new Date().getFullYear(), 0, 1).getTime(), durationSec: 7200, source: 'watched' }]);
+      }, jogo);
+      await page.evaluate('FORK_HUB.onLibraryUpdated()');
+      if (!(await ate(page, `/^2,0 h/.test((document.querySelector('#forkHub [data-rcplat="steam"] .fkdl-spine-sub') || {}).textContent.trim())`))) return 'a Steam não somou a sessão gravada como pc';
+      const r = await page.evaluate(async () => {
+        const jogos = Object.values(await boxshelf.fork.activityAllGames());
+        const dono = g => (g.systemId === 'pc' ? String(g.id).split(/[-:]/)[0] : g.systemId);
+        const soma = {};
+        for (const g of jogos) { soma[dono(g)] = (soma[dono(g)] || 0) + g.yearSec; soma.all = (soma.all || 0) + g.yearSec; }
+        return [...document.querySelectorAll('#forkHub .fkdl-spine[data-rcplat]')].map(e => ({
+          id: e.dataset.rcplat, tela: e.querySelector('.fkdl-spine-sub').textContent.trim(),
+          certo: `${FORK_DESKTOP_LIBRARY.fmtYearHours(soma[e.dataset.rcplat] || 0)} no ano`
+        }));
+      });
+      const errado = r.filter(x => x.tela !== x.certo);
+      if (errado.length) return `horas diferentes das sessões: ${JSON.stringify(errado)}`;
+      return r.filter(x => !x.tela.startsWith('0 h')).length >= 2 ? null : `quase nenhuma plataforma com horas: ${JSON.stringify(r)}`;
+    }
+  },
+  {
     id: 'fluxo-desk-bib-toda', tema: 'padrao', toca: DESK,
     descricao: 'Desktop: Todos os jogos lista a biblioteca inteira, filtra por plataforma na gaveta e ordena',
     rodar: async page => {
@@ -157,6 +300,45 @@ export const FLUXOS_BIBLIOTECA = [
       if (!(await ate(page, `${cartas}.length === 0`))) return 'termo sem jogo ainda mostra jogos';
       await busca.fill('');
       return (await ate(page, `${cartas}.length === ${total}`)) ? null : 'limpar a busca não devolveu a lista';
+    }
+  },
+  {
+    id: 'fluxo-desk-bib-busca-plataformas', tema: 'padrao', toca: DESK,
+    descricao: 'Desktop: a busca em Plataformas (Grade e Vitrine) e Coleções acha o jogo, abre a página dele e devolve a tela ao limpar',
+    rodar: async page => {
+      const m = await plataformasDesk(page); if (m) return m;
+      const busca = page.locator('#rcLibSearch');
+      const grade = `document.querySelectorAll('#forkHub [data-rcplat]').length > 2`;
+      const achou = `${titulosCartas}.length === 1 && ${titulosCartas}[0].includes('E2E Gama')`;
+      for (const v of ['grid', 'showcase']) {
+        const c = await clicar(page, `[data-fkdl-pview="${v}"]`); if (c) return c;
+        const antes = v === 'grid' ? grade : `!!document.querySelector('.fkdl-wrap.is-showcase')`;
+        if (!(await ate(page, antes))) return `${v}: a aba Plataformas não montou`;
+        await busca.click({ timeout: 5000 });
+        await page.keyboard.type('e2e ', { delay: 60 });
+        await page.evaluate(`FORK_LAYOUT_RECOMP_HUB.render()`); // dado chegando no meio da digitação
+        await page.keyboard.type('gama', { delay: 60 });
+        if (!(await ate(page, achou, 8000))) return `${v}: digitar deixou ${JSON.stringify(await page.evaluate(titulosCartas))}`;
+        if (!(await page.evaluate(`document.activeElement.id === 'rcLibSearch' && document.activeElement.value === 'e2e gama'`))) return `${v}: o campo perdeu o foco ou o texto`;
+        await busca.fill('');
+        if (!(await ate(page, antes))) return `${v}: limpar não devolveu as plataformas`;
+      }
+      const tela = await page.evaluate('({ width: innerWidth, height: innerHeight })');
+      for (const w of [1280, 1366, 1920]) {
+        await page.setViewportSize({ width: w, height: w === 1920 ? 1080 : 720 });
+        await page.waitForTimeout(300);
+        const r = await page.evaluate(`(() => { const b = document.querySelector('.fkdl-tabs-bar').getBoundingClientRect(), i = document.querySelector('.fkdl-search-pill').getBoundingClientRect(), n = document.querySelector('.fkdl-tabs'); return { dentro: i.width >= 140 && i.right <= b.right + 1, abas: n.scrollWidth - n.clientWidth }; })()`);
+        if (!r.dentro || r.abas > 1) return `${w}px: a barra não cabe ${JSON.stringify(r)}`;
+      }
+      await page.setViewportSize(tela);
+      const g = await clicar(page, '[data-fkdl-pview="grid"]'); if (g) return g;
+      const co = await clicar(page, '[data-fkdl-tab="collections"]'); if (co) return co;
+      await busca.fill('lamina');
+      if (!(await ate(page, `${cartas}.length >= 1 && ${titulosCartas}.every(x => /lâmina/i.test(x))`, 8000))) return 'Coleções: a busca não trouxe jogos';
+      await page.locator('#forkHub .rc-card').first().click({ timeout: 5000 });
+      if (!(await ate(page, `!!document.querySelector('.fkd-game')`, 8000))) return 'o jogo achado não abriu a página';
+      await page.evaluate(`document.querySelector('.fkd-back').click()`);
+      return null;
     }
   },
   {
@@ -217,5 +399,15 @@ export const FLUXOS_BIBLIOTECA = [
       await page.keyboard.press('Escape');
       return r;
     }
+  },
+  {
+    id: 'fluxo-desk-varredura', tema: 'padrao', toca: [...DESK, ...VAR],
+    descricao: 'Desktop: Varrer agora mostra o aviso, a janela com o andamento, o resultado e o histórico com o saldo; jogo novo de pasta só entra se a pessoa escolher',
+    rodar: async (page, h) => (await plataformasDesk(page)) || (await varredura(page, h, 'padrao', '#forkHub [data-rc-rescan]')) || frequencia(page, 'padrao')
+  },
+  {
+    id: 'fluxo-console-varredura', tema: 'console', toca: [...CON, ...VAR],
+    descricao: 'Console: Varrer agora mostra o aviso, a janela com o andamento, o resultado e o histórico com o saldo; jogo novo de pasta só entra se a pessoa escolher',
+    rodar: async (page, h) => (await bibConsole(page, /^(Plataformas|Platforms)/)) || (await varredura(page, h, 'console', '[data-lib-rescan]')) || frequencia(page, 'console')
   },
 ];

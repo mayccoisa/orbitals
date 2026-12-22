@@ -152,6 +152,8 @@
       ]);
       const audioOutputs = [['', t('Padrão do Windows')], ...(Array.isArray(outs) ? outs.filter(d => d && d.id).map(d => [d.id, d.label || d.id]) : [])];
       snap = { hub, consoleBoot: cb, updater: upd, local: loc, captures: cap, guide: gui, discord: disc, profiles: prof, shortcuts: sc, audioOutputs, soundPacks: Array.isArray(packs) ? packs : [], ally };
+      const H = window.FORK_HUB;
+      if (H && H.loadLibraryScan) { const m = await H.loadLibraryScan(); if (m) snap.scan = await m.settings.load(); }
       if (back) paint();
       if (window.FORK_CONSOLE_SETTINGS_NATIVE) { await window.FORK_CONSOLE_SETTINGS_NATIVE.load().catch(() => {}); if (back) paint(); }
     }
@@ -184,6 +186,7 @@
     }
     function selectSpec(rowId) {
       const ui = (getCfg().ui) || {};
+      if (rowId === 'scanEvery') return snap.scan.spec();
       if (rowId === 'language') return { opts: LANGS(), cur: curLang(), def: 'pt' };
       if (rowId === 'startMode') return { opts: START_MODES, cur: ui.startModeFromDesktop === 'console' ? 'console' : 'desktop', def: 'desktop' };
       if (rowId === 'padButtons') return { opts: PAD_BUTTONS, cur: ui.buttons || 'auto', def: 'auto' };
@@ -244,6 +247,7 @@
         const localCount = (snap.local && snap.local.gamesCount) || 0;
         const folderCount = (snap.local && Array.isArray(snap.local.pastas)) ? snap.local.pastas.length : 0;
         return [
+          ...(snap.scan ? snap.scan.rows() : []), // VARREDURA-BIBLIOTECA D1, D4
           { section: t('Jogos locais'), id: 'openLocalScan', type: 'link', title: t('Gerenciar Jogos Locais'), sub: t({ one: '1 pasta monitorada, importar executáveis e jogos movidos', other: '{n} pastas monitoradas, importar executáveis e jogos movidos' }, { n: folderCount }), val: t({ one: '1 jogo', other: '{n} jogos' }, { n: localCount }) },
           { id: 'openLibLogs', type: 'link', title: t('Logs da biblioteca') },
           { section: t('Início'), id: 'toggleHomeFoco', type: 'toggle', title: t('Início novo (beta)'), sub: t('Jogo em destaque, Perfil no Start e Configurações no Select. Vale a partir da próxima abertura'), on: !!ui.homeFoco }, // [FORK] HOME-FOCO-NO-JOGO H2
@@ -343,7 +347,8 @@
         if (bridge() && bridge().saveStartMode) bridge().saveStartMode(next);
         else saveUiPatch({ startModeFromDesktop: next, startFullscreen: next === 'console' });
         statusMsg = t('Na próxima abertura, o Orbitals inicia em {modo}.', { modo: optLabel(START_MODES, next) });
-      } else if (rowId === 'padButtons') {
+      } else if (rowId === 'scanEvery') statusMsg = snap.scan.apply(next);
+      else if (rowId === 'padButtons') {
         saveUiPatch({ buttons: next });
         shelfCall('setButtons', next);
         if (window.FORK_CONSOLE && window.FORK_CONSOLE.setPadStyle) window.FORK_CONSOLE.setPadStyle(next);
@@ -536,6 +541,7 @@
           if (window.FORK_HUB && window.FORK_HUB.confirmQuit) window.FORK_HUB.confirmQuit();
           else if (window.boxshelf && window.boxshelf.quit) window.boxshelf.quit();
         } else if (rowId === 'openAdvanced') { openUpstreamPage(''); return; }
+        else if (rowId === 'scanNow' || rowId === 'scanLog') { snap.scan.act(rowId); return; }
         else if (rowId === 'openLocalScan' || rowId === 'openLibLogs') {
           if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) { back._fkClose(); window.FORK_LOCAL_LIB.openModal(rowId === 'openLibLogs' ? 'history' : 'scan'); return; }
           statusMsg = t('Gerenciador de jogos locais indisponível no momento.');

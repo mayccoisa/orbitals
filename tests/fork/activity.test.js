@@ -694,3 +694,18 @@ test('activity: tempo antes do jogo aparecer (atualização, loader) não entra 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('activity: horas do ano por jogo contam só as sessões do ano corrente', () => {
+  const dir = mkTempDir();
+  try {
+    activity.init({ userDataDir: dir });
+    const y = new Date().getFullYear();
+    const s = startedAt => ({ id: 'steam-1', title: 'Portal', systemId: 'pc', startedAt, durationSec: 1800, source: 'watched' });
+    activity.mergeSessions([s(new Date(y - 1, 11, 31, 20).getTime()), s(new Date(y, 0, 1, 0, 30).getTime())]);
+    const g = activity.allGamesStats()['steam-1'];
+    assert.equal(g.totalSec, 3600);
+    assert.equal(g.yearSec, 1800);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

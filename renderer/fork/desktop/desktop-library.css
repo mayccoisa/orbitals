@@ -120,6 +120,22 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-tabs-extra {
   flex: none;
 }
 
+/* Janela estreita: a busca fica e os botões da aba Plataformas viram ícone (o nome segue no title) */
+@media (max-width: 1599px) {
+  body:not(.fkc-console-theme) .rc-shell .fkdl-tabs-extra > .fkdl-btn > span,
+  body:not(.fkc-console-theme) .rc-shell .fkdl-tabs-extra .fkdl-view-opt > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 1399px) {
+  body:not(.fkc-console-theme) .rc-shell .fkdl-tab > svg { display: none; }
+}
+
 /* Botões e segmentado de visão */
 body:not(.fkc-console-theme) .rc-shell .fkdl-view-seg {
   display: inline-flex;

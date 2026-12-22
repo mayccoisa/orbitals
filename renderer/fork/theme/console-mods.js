@@ -63,7 +63,6 @@
       } else {
         const rows = mods.map((m, idx) => {
           const conf = conflictSummary(m);
-          const confirming = owner.modConfirmRemoveId === m.id;
           return `<li class="fkmd-row${m.enabled ? ' is-on' : ''}">
             <div class="fkmd-info">
               <div class="fkmd-title-row">
@@ -78,7 +77,7 @@
               <button type="button" class="fkc-btn${m.enabled ? '' : ' fkmd-btn-primary'}" data-md="toggle" data-mid="${esc(m.id)}" data-fx data-fx-group="game-panel" data-fx-id="md-tog-${esc(m.id)}"${idx === 0 ? ' data-fx-default' : ''} data-fx-hints="${esc(fxH(m.enabled ? t('Desativar') : t('Ativar')))}">${m.enabled ? t('Desativar') : t('Ativar')}</button>
               <button type="button" class="fkc-btn" data-md="up" data-mid="${esc(m.id)}"${idx === 0 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-up-${esc(m.id)}" data-fx-hints="${esc(fxH(t('Mover para cima')))}">${t('Subir')}</button>
               <button type="button" class="fkc-btn" data-md="down" data-mid="${esc(m.id)}"${idx === mods.length - 1 ? ' disabled' : ''} data-fx data-fx-group="game-panel" data-fx-id="md-dn-${esc(m.id)}" data-fx-hints="${esc(fxH(t('Mover para baixo')))}">${t('Descer')}</button>
-              <button type="button" class="fkc-btn fkmd-btn-danger" data-md="remove" data-mid="${esc(m.id)}" data-fx data-fx-group="game-panel" data-fx-id="md-rm-${esc(m.id)}" data-fx-hints="${esc(fxH(confirming ? t('Confirmar remoção') : t('Remover mod')))}">${confirming ? t('Confirmar?') : t('Remover')}</button>
+              <button type="button" class="fkc-btn fkmd-btn-del" data-md="remove" data-mid="${esc(m.id)}" aria-label="${esc(t('Remover mod'))}" data-fx data-fx-group="game-panel" data-fx-id="md-rm-${esc(m.id)}" data-fx-hints="${esc(fxH(t('Remover mod')))}">${root.FORK_CONFIRM ? root.FORK_CONFIRM.TRASH : ''}</button>
             </div>` : ''}
           </li>`;
         }).join('');
@@ -114,23 +113,15 @@
           const act = btn.getAttribute('data-md');
           const mid = btn.getAttribute('data-mid') || '';
           const fxId = btn.getAttribute('data-fx-id') || '';
-          if (act === 'add-zip') { owner.modConfirmRemoveId = ''; run(() => api.modsAdd({ gameId: g.id, mode: 'archive' }), fxId); return; }
-          if (act === 'add-dir') { owner.modConfirmRemoveId = ''; run(() => api.modsAdd({ gameId: g.id, mode: 'folder' }), fxId); return; }
+          if (act === 'add-zip') { run(() => api.modsAdd({ gameId: g.id, mode: 'archive' }), fxId); return; }
+          if (act === 'add-dir') { run(() => api.modsAdd({ gameId: g.id, mode: 'folder' }), fxId); return; }
           if (act === 'import') { if (cloud) cloud.openImport(g.id); return; }
-          if (act === 'pick-dir') { owner.modConfirmRemoveId = ''; run(() => api.modsPickGameDir(g.id), fxId); return; }
-          if (act === 'toggle') { owner.modConfirmRemoveId = ''; run(() => api.modsToggle({ gameId: g.id, modId: mid }), fxId); return; }
-          if (act === 'up' || act === 'down') { owner.modConfirmRemoveId = ''; run(() => api.modsReorder({ gameId: g.id, modId: mid, direction: act }), fxId); return; }
+          if (act === 'pick-dir') { run(() => api.modsPickGameDir(g.id), fxId); return; }
+          if (act === 'toggle') { run(() => api.modsToggle({ gameId: g.id, modId: mid }), fxId); return; }
+          if (act === 'up' || act === 'down') { run(() => api.modsReorder({ gameId: g.id, modId: mid, direction: act }), fxId); return; }
           if (act === 'remove') {
-            if (owner.modConfirmRemoveId !== mid) {
-              owner.modConfirmRemoveId = mid;
-              owner.modsFeedback = mods.some(m => m.id === mid && m.adotado)
-                ? t('Toque de novo para remover: o mod sai do jogo e a cópia dele vai para a Lixeira.')
-                : t('Clique em "{btn}" novamente para remover o mod do staging.', { btn: t('Confirmar?') });
-              paint(state, fxId);
-              return;
-            }
-            owner.modConfirmRemoveId = '';
-            run(() => api.modsRemove({ gameId: g.id, modId: mid }), 'md-add-zip');
+            const mod = mods.find(m => m.id === mid);
+            if (mod) root.FORK_CONFIRM.removeMod(mod).then(yes => { if (yes && isCurrent() && owner.tab === 'mods') run(() => api.modsRemove({ gameId: g.id, modId: mid }), 'md-add-zip'); });
           }
         });
       });

@@ -741,7 +741,9 @@ function createHubSyncManager({
   // [FORK] Mods na nuvem (docs/MODS-NUVEM-PLAN.md): requisição autenticada só para /api/device/mods. A chave fica aqui
   // dentro; quem chama recebe { status, headers, body: Buffer } e decide o que fazer com cada status.
   async function modsRequest(apiPath, { method = 'GET', body = null, contentType = '', timeoutMs = 120000, maxBytes = 1 << 20, signal = null } = {}) {
-    if (!/^\/api\/device\/mods(\/[a-z0-9]{1,96}(\/pecas\/[a-f0-9]{64})?)?$/.test(String(apiPath))) throw new Error('Rota de mods inválida.');
+    // [FORK] Tela Nuvem: o cofre entra aqui só para leitura, com as mesmas travas de servidor e de chave
+    const cofre = apiPath === '/api/device/cofre' && method === 'GET';
+    if (!cofre && !/^\/api\/device\/mods(\/[a-z0-9]{1,96}(\/pecas\/[a-f0-9]{64})?)?$/.test(String(apiPath))) throw new Error('Rota de mods inválida.');
     const baseUrl = assertAllowedHubUrl(String(config.hubUrl || '').trim());
     // mod é código que roda dentro do jogo: só vem do servidor do Orbitals
     if (!testHub && !offline && new URL(baseUrl).origin !== HUB_OFICIAL) throw new Error(t('Mods na nuvem só funcionam com o servidor oficial do Orbitals.'));
@@ -1568,6 +1570,7 @@ function createHubSyncManager({
     cancelPendingLogin,
     mirrorSavesNow,
     modsRequest,
+    readSaveMirror: async () => { try { return JSON.parse(await fsp.readFile(mirrorStatePath, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') log('[fork:hub-sync] save mirror state:', e.message); return {}; } },
     // [FORK] Anotações: troca a lista inteira por jogo com /api/device/notas (o aparelho mescla, o Worker só lê e grava)
     // identifica a conta nas anotações sem gravar a chave em outro arquivo
     contaId: () => config.hubKey ? require('crypto').createHash('sha256').update(String(config.hubKey).trim()).digest('hex').slice(0, 16) : '',

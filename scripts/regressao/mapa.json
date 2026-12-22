@@ -1551,17 +1551,17 @@
           "igual": "saves|true"
         },
         {
-          "descricao": "o primeiro toque em Restaurar só arma a confirmação",
-          "js": "(document.querySelector('[data-sv=\"restore\"]') || {}).textContent",
-          "igual": "Confirmar restauração"
+          "descricao": "Restaurar abre a janela que explica, com o foco em Cancelar",
+          "js": "((document.querySelector('#fkConfirm h2') || {}).textContent || '') + '|' + ((document.activeElement && document.activeElement.dataset.cf) || '')",
+          "igual": "Restaurar esta cópia do save?|no"
         }
       ],
       "depois": [
         {
-          "js": "(() => { const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
+          "js": "(() => { const n = document.querySelector('#fkConfirm [data-cf=\"no\"]'); if (n) n.click(); const b = document.querySelector('.fkd-back'); if (b) b.click(); return true; })()"
         }
       ],
-      "observacao": "Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem dois toques; o main guarda cópia antes e manda para a Lixeira. 16/12/2026: falhava desde a nightling.13 por bug real (shelf indefinido em desktop-game.js zerava a entrada do Cofre); corrigido."
+      "observacao": "Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem confirmação numa janela (desde 22/12/2026; antes eram dois toques); o main guarda cópia antes e manda para a Lixeira. 16/12/2026: falhava desde a nightling.13 por bug real (shelf indefinido em desktop-game.js zerava a entrada do Cofre); corrigido."
     },
     {
       "tema": "padrao",

@@ -209,9 +209,10 @@ test('visual: peso de fonte até 600, sem keydown nem leitura de controle no mó
   assert.doesNotMatch(tabs, /catch\s*\{\s*\}/);
   assert.doesNotMatch(tabs, /readFileSync|statSync|execSync/);
   // ações destrutivas em dois toques: o primeiro só arma a confirmação
-  assert.match(tabs, /if \(st\.ui\.confirm !== key\) \{ st\.ui\.confirm = key;/);
-  assert.match(tabs, /if \(st\.ui\.confirm !== 'mod:' \+ mid\)/);
-  assert.match(tabs, /if \(st\.ui\.confirm !== 'manual'\)/);
+  assert.match(tabs, /act === 'restore' \? root\.FORK_CONFIRM\.restoreSave\(.+\) : root\.FORK_CONFIRM\.deleteSave\(/);
+  assert.match(tabs, /await root\.FORK_CONFIRM\.removeMod\(mod\)/);
+  assert.match(tabs, /await root\.FORK_CONFIRM\.ask\(\{ title: t\('Remover o manual importado\?'\)/);
+  assert.ok(!/st\.ui\.confirm\b/.test(tabs), 'nada mais se apaga no segundo toque do mesmo botão');
 });
 
 test('histórico de sessões na ficha desktop fica em coluna com tempo, conquistas e prints', () => {

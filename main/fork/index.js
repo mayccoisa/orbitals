@@ -29,6 +29,7 @@ const { createExeIconManager } = require('./exe-icon');
 const { createLocalWatcher } = require('./local-watch');
 const { createWeeklyCheck } = require('./local-check');
 const { createLibraryChecks } = require('./library-checks');
+const { createLibraryScan, cleanEvery, everyMs } = require('./library-scan');
 const { createRecompLauncher, defaultRoot: recompRoot } = require('./recomp-launcher');
 const { createProfiles } = require('./profiles');
 const { createOnboarding } = require('./onboarding');
@@ -68,6 +69,7 @@ let lastScannedLocalFolder = ''; // última pasta escolhida via dialog.showOpenD
 let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new games become a notification
 let localCheck = null; // [FORK] Jogos Locais: conferência semanal (JOGOS-LOCAIS-SAUDE fatia 4)
 let libChecks = null; // [FORK] Logs da biblioteca (fatias 5–7): um registro por conferência, por fonte
+let libScan = null; // [FORK] varredura da biblioteca
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
@@ -167,6 +169,7 @@ let collections = null;
 let gameManuals = null;
 let gameNotes = null;
 let mods = null;
+let cloudStorage = null; // [FORK] CONQUISTAS-NUVEM-PLAN: tela Nuvem, carrega no primeiro uso
 let modsCloud = null, modsImport = null; // [FORK] MODS-NUVEM-PLAN: funções; o módulo só carrega no primeiro uso
 let achievements = null;
 let achievementToast = null;
@@ -963,6 +966,8 @@ async function probeCovers() {
   if (found) { deps.onLocalLibraryChanged(); send('library:changed', { localLib: 1, covers: found }); }
 }
 
+// [FORK] chamado por buildLibrary (main.js) antes e depois de ler cada console
+const libraryScanStep = (def, shelf) => { if (libScan) libScan.step(def, shelf); };
 const localShelfEntries = () => (localLib ? localLib.getShelfEntries() : []);
 // RecompLauncher's games, minus the ones another source (Quiver, added by hand) already shows: the program is the key
 const recompShelfEntries = (existing = []) => {
@@ -1519,6 +1524,21 @@ function registerIpc() {
   handle('fork:local:searchLost', () => localLib.searchLostGames());
   // Logs da biblioteca (D8): lista, limpa e grava a conferência manual ("Conferir agora"). Os números vêm da tela só
   // para o registro (nada é decidido com eles); emuladores e Steam o main compara sozinho.
+  // Varredura da biblioteca (VARREDURA-BIBLIOTECA-PLAN): a tela só pede para começar e escolhe a frequência da conta ativa
+  const scanView = () => ({ ...(libScan ? libScan.state() : { running: false, fontes: [] }), every: profiles ? profiles.scanEvery() : 'dia', lastAt: localLib ? localLib.lastCheckAt() : 0 });
+  handle('fork:libraryScan:state', scanView);
+  handle('fork:libraryScan:start', async () => {
+    if (!libScan) return { ok: false };
+    const r = await libScan.start({ tipo: 'manual' });
+    if (r.ok && localCheck) localCheck.reschedule();
+    return { ok: !!r.ok, reason: r.reason || '' };
+  });
+  handle('fork:libraryScan:setEvery', async o => {
+    const every = cleanEvery(obj(o).every);
+    if (!every || !profiles) throw new Error('Frequência inválida.');
+    await profiles.update(profiles.activeId(), { scanEvery: every });
+    return scanView();
+  });
   handle('fork:local:checksList', () => (libChecks ? libChecks.list() : []));
   handle('fork:local:checksClear', () => (libChecks ? libChecks.clear() : { ok: false }));
   handle('fork:local:checksRecord', async o => {
@@ -2269,6 +2289,7 @@ function registerIpc() {
     const p = obj(o);
     return mods.removeMod({ gameId: str(p.gameId, 256), modId: str(p.modId, 80) });
   });
+  handle('fork:cloudStorage:get', () => cloudStorage().get());
   handle('fork:mods:cloudState', o => modsCloud().getState({ gameId: str(obj(o).gameId, 256) }));
   handle('fork:mods:cloudUpload', o => {
     const p = obj(o);
@@ -2391,7 +2412,7 @@ function init(d) {
     onToast: payload => achievementToast && achievementToast.push(payload)
   });
   autoArt = createAutoArtFor(d, dataDir);
-  achievements = createAchievementsManager({ dataDir, getShelves: () => lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []),
+  achievements = createAchievementsManager({ dataDir, enrichDelayMs: process.env.ORBITALS_DATA_DIR ? Number(process.env.ORBITALS_ENRICH_MS) || 0 : 30000, getShelves: () => lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []),
     getSteamPath: () => { if (d.getSteamPath) return d.getSteamPath() || ''; const cfg = d.getCfg(); return cfg && cfg.steam && cfg.steam.path || ''; },
     getSteamCredentials: () => credenciaisSteam(),
     getEmulatorProgress: d.getAchievements,
@@ -2566,14 +2587,45 @@ function init(d) {
   });
   // JOGOS-LOCAIS-SAUDE fatia 4: uma vez por semana confere os jogos locais, corrige sozinho o que é certo (D6) e avisa
   // do resto com o atalho [Corrigir] (D7). Nunca com jogo aberto; nada no boot (o timer espera e é unref).
+  // VARREDURA-BIBLIOTECA: relê consoles, lojas, a conta da Steam e as pastas locais, e grava o saldo no histórico
+  const bootAt = Date.now();
+  libScan = createLibraryScan({
+    systems: () => (d.scanSystems ? d.scanSystems() : []),
+    hasSteam: () => !!(d.getCfg && d.getCfg() && d.getCfg().steam && d.getCfg().steam.enabled),
+    hasLocal: () => localLib.getFolders().length > 0 || localLib.getShelfEntries().length > 0,
+    scanLibrary: async () => {
+      // as recompilações só são lidas alguns segundos depois do boot: sem isto, a primeira varredura não as contaria
+      if (recomp) await recomp.refresh().catch(e => logf('library scan, recomp:', e.message));
+      if (recompManual) await recompManual.scan().catch(e => logf('library scan, recomp folders:', e.message));
+      return d.scanLibrary ? d.scanLibrary() : lastShelves;
+    },
+    steamAccount: async () => {
+      if (!steamDownloads) return null;
+      const r = await steamDownloads.refreshOwned({ force: true });
+      if (!r || !r.ok) return r && /^missing_/.test(r.reason) ? null : { erro: true };
+      return { steamId: (r.state.config || {}).steamId, notInstalled: r.state.notInstalled };
+    },
+    localCheck: async () => {
+      const r = await localLib.autoCheck();
+      const s = await localLib.scanNow();
+      r.achados = ((s && s.found) || []).filter(x => !x.jaExiste && !x.mudouDeLugar).map(x => x.nome); // D3: só conta, quem escolhe é a pessoa
+      r.novos = r.achados.length;
+      return r;
+    },
+    checks: libChecks,
+    isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
+    onProgress: v => send('fork:libraryScan', v),
+    onChanged: () => send('library:changed', { localLib: 1 }), // relê as estantes sem fechar a tela aberta
+    log: d.log
+  });
   if (localCheck) localCheck.stop();
   localCheck = createWeeklyCheck({
     getLast: () => localLib.lastCheckAt(),
+    intervalMs: () => everyMs(profiles ? profiles.scanEvery() : '', localLib.lastCheckAt(), bootAt),
     run: async () => {
-      const r = await localLib.autoCheck();
-      // D8/D9: o mesmo registro guarda emuladores e Steam (biblioteca montada agora contra a foto anterior)
-      try { r.log = await libChecks.record({ tipo: 'semanal', local: r, shelves: lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : []) }); } catch (e) { logf('library log failed:', e.message); }
-      return r;
+      const r = await libScan.start({ tipo: 'auto' });
+      if (!r.ok) throw new Error('jogo aberto');
+      return { ...(r.local || { totalChecked: 0, fixed: [], moved: 0, gone: 0 }), log: r.entry };
     },
     isGameRunning: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()),
     log: d.log,
@@ -2609,14 +2661,18 @@ function init(d) {
           action: { type: 'open-tool', tool: 'local' }
         });
       }
-      // emuladores e Steam: aviso próprio (dedupe próprio), para não sumir atrás do de Jogos Locais
-      if (nOther) {
+      // o resto da varredura: aviso próprio (dedupe próprio), para não sumir atrás do de Jogos Locais
+      const sum = (r.log && r.log.resumo) || {};
+      const news = [];
+      if (sum.novos) news.push(t({ one: '1 jogo novo', other: '{n} jogos novos' }, { n: sum.novos }));
+      if (sum.novosConta) news.push(t({ one: '1 novo na Steam sem instalar', other: '{n} novos na Steam sem instalar' }, { n: sum.novosConta }));
+      if (nOther) news.push(t({ one: '1 não encontrado', other: '{n} não encontrados' }, { n: nOther }));
+      if (news.length) {
         notifications.push({
           category: 'system', showToast: !quiet,
-          title: t({ one: '1 jogo saiu da biblioteca', other: '{n} jogos saíram da biblioteca' }, { n: nOther }),
-          body: others.map(f => `${f.nome}: ${f.sumidos}`).join(' · ') + '. ' + t('Veja nos Logs da biblioteca.'),
-          dedupeKey: `lib-gone:${others.map(f => f.id + '=' + f.sumidos).join('|').slice(0, 180)}`, dedupeWindowMs: 7 * 86400000,
-          action: { type: 'open-tool', tool: 'local-logs' }
+          title: t('A biblioteca mudou'), body: news.join(' · '),
+          dedupeKey: `lib-scan:${r.log.at}`, dedupeWindowMs: 86400000,
+          action: { type: 'open-tool', tool: 'library-scan' }
         });
       }
     }
@@ -2662,6 +2718,7 @@ function init(d) {
     onChanged: v => {
       send('fork:profiles:changed', v);
       send('fork:activityChanged', { profile: v.active });
+      if (localCheck) localCheck.reschedule(); // a frequência da varredura é por conta
       if (repackAccessStateRef) repackAccessStateRef().then(st => send('fork:repackAccessChanged', st)).catch(e => logf('repackAccess onChanged:', e.message));
     }
   });
@@ -2756,6 +2813,10 @@ function init(d) {
     ...modsShared,
     request: (apiPath, opts) => hubSync.modsRequest(apiPath, opts),
     hasAccount: () => hubSync.hasKey()
+  }));
+  cloudStorage = once(() => require('./cloud-storage').createCloudStorage({
+    request: (apiPath, opts) => hubSync.modsRequest(apiPath, opts), hasAccount: () => hubSync.hasKey(),
+    readMirror: () => hubSync.readSaveMirror(), getDeviceName: () => hubSync.getDeviceName(), log: d.log
   }));
   modsImport = once(() => require('./mods-import').createModsImport({ ...modsShared, dataDir, openDialog: d.openDialog, getWin: d.getWin }));
   store = sobDemanda('store', () => require('./store').createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } }));
@@ -3247,6 +3308,7 @@ module.exports = {
   stop,
   dispose,
   onLibraryBuilt,
+  guideAchievements: g => (achievements ? achievements.guideList(g) : null),
   onGameStart,
   onGameTrack,
   onGamePid,
@@ -3260,6 +3322,7 @@ module.exports = {
   ensureDesktopDetachedIfNeeded,
   extraRoots,
   localShelfEntries,
+  libraryScanStep,
   recompShelfEntries,
   recompCover,
   localFolderCover,

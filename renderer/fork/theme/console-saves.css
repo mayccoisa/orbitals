@@ -110,11 +110,6 @@
   border-radius: calc(11 * var(--fkc-u));
   font-size: var(--fkc-caption);
 }
-.fkmc-btn.danger-arm {
-  background: rgba(240, 116, 108, 0.18);
-  border-color: rgba(240, 116, 108, 0.5);
-  color: #fca5a5;
-}
 .fkmc-btn.is-spinning svg { animation: fkmcSpin 1s linear infinite; }
 @keyframes fkmcSpin { to { transform: rotate(360deg); } }
 

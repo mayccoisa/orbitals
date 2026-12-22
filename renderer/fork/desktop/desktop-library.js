@@ -33,15 +33,9 @@
     return `${h < 10 ? h.toFixed(1).replace('.', dec) : Math.round(h)} h`;
   }
 
-  function annualSecondsFromBuckets(buckets, year) {
-    const prefix = `${Number(year || new Date().getFullYear())}-`;
-    let total = 0;
-    for (const b of Array.isArray(buckets) ? buckets : []) {
-      if (b && typeof b.key === 'string' && b.key.startsWith(prefix)) {
-        total += Number(b.totalSec) || 0;
-      }
-    }
-    return total;
+  // Um campo das horas por biblioteca (yearSec ou totalSec), já somadas das sessões no manager
+  function secondsBy(pStats, field) {
+    return Object.fromEntries(Object.entries(pStats || {}).map(([id, v]) => [id, (v && v[field]) || 0]));
   }
 
   function orderDesktopPlatforms(platforms, secYear, totals) {
@@ -92,7 +86,6 @@
 
   // ---- Estado e caches ----
   let st = null;
-  let yearCache = { map: {}, at: 0, loading: false };
   let achCache = { data: null, at: 0, promise: null };
   let colCache = { items: [], suggestions: [], loaded: false, loading: false };
   let repackAllowed = false;
@@ -188,26 +181,6 @@
     achCache.promise.then(() => { if (st && st.host && st.host.isConnected) paintAchBadges(st.host); });
   }
 
-  function ensureAnnualHours(platforms) {
-    const api = forkApi();
-    if (!api || !api.activityTimeline) return;
-    if (yearCache.loading || (Date.now() - yearCache.at < 60000 && Object.keys(yearCache.map).length)) return;
-    yearCache.loading = true;
-    const yr = new Date().getFullYear();
-    const list = (platforms || []).filter(p => p && p.id && p.id !== 'all' && !p.isVirtualAll);
-    Promise.all(list.map(p => Promise.resolve(api.activityTimeline({ range: '12m', systemId: p.id }))
-      .then(res => { yearCache.map[p.id] = annualSecondsFromBuckets(res && res.buckets, yr); })
-      .catch(e => { console.warn('[fork:desktop-library] activityTimeline falhou:', p.id, e && e.message); })))
-      .then(() => {
-        let sumAll = 0;
-        for (const p of list) sumAll += yearCache.map[p.id] || 0;
-        yearCache.map.all = sumAll;
-        yearCache.at = Date.now();
-        yearCache.loading = false;
-        if (st && st.host && st.host.isConnected && st.mode === 'platforms') render();
-      });
-  }
-
   function ensureCollections() {
     const api = forkApi();
     if (!api || !api.collectionsList || colCache.loading || colCache.loaded) return;
@@ -295,14 +268,15 @@
     if (repackAllowed) tabs.push({ id: 'repacks', label: 'Repacks', icon: 'box', cnt: 0 });
 
     let extra = rightHtml || '';
-    if (!extra && uiState.subTab === 'spines') {
-      extra = `
+    if (uiState.subTab === 'spines') {
+      extra += `
         <div class="fkdl-view-seg" role="group" aria-label="${t('Modo de visualização')}">
-          <button type="button" class="fkdl-view-opt${uiState.platView === 'grid' ? ' sel' : ''}" data-fkdl-pview="grid">${ICONS.library}<span>${t('Grade')}</span></button>
-          <button type="button" class="fkdl-view-opt${uiState.platView === 'showcase' ? ' sel' : ''}" data-fkdl-pview="showcase">${ICONS.showcase}<span>${t('Vitrine')}</span></button>
+          <button type="button" class="fkdl-view-opt${uiState.platView === 'grid' ? ' sel' : ''}" data-fkdl-pview="grid" title="${t('Grade')}">${ICONS.library}<span>${t('Grade')}</span></button>
+          <button type="button" class="fkdl-view-opt${uiState.platView === 'showcase' ? ' sel' : ''}" data-fkdl-pview="showcase" title="${t('Vitrine')}">${ICONS.showcase}<span>${t('Vitrine')}</span></button>
         </div>
-        <button type="button" class="fkdl-btn" data-rc-rescan="1" title="${t('Varrer emuladores, lojas e jogos locais')}">${ICONS.refresh}<span>${t('Atualizar')}</span></button>
-        <button type="button" class="fkdl-btn" data-open-local="1">${ICONS.folder}<span>${t('Jogos locais')}</span></button>
+        <button type="button" class="fkdl-btn" data-rc-rescan="1" title="${t('Varrer emuladores, lojas e jogos locais')}">${ICONS.refresh}<span>${t('Varrer agora')}</span></button>
+        <button type="button" class="fkdl-btn is-ico" data-rc-scanlog="1" title="${t('Histórico de varreduras')}" aria-label="${t('Histórico de varreduras')}">${ICONS.clock}</button>
+        <button type="button" class="fkdl-btn" data-open-local="1" title="${t('Jogos locais')}">${ICONS.folder}<span>${t('Jogos locais')}</span></button>
       `;
     }
 
@@ -357,13 +331,7 @@
           const m = isAll ? { name: t('Toda a Biblioteca'), short: t('Tudo'), cardBg: 'linear-gradient(155deg, #0d9488 0%, #0f172a 58%, #1e1b4b 100%)' } : metaOf(p);
           const bg = m.cardBg || 'linear-gradient(160deg, #1b2230 0%, #10131a 100%)';
           const cnt = isAll ? allCount : ((p.games && p.games.filter(g => g && g.kind !== 'random' && g.installed !== false).length) || 0);
-          const secYr = yearCache.map[p.id];
-          const secFallback = isAll
-            ? Object.values(gStats).reduce((a, x) => a + ((x && x.totalSec) || 0), 0)
-            : ((pStats[p.id] && pStats[p.id].totalSec) || 0);
-          const hoursLabel = secYr != null
-            ? `${fmtYearHours(secYr)} ${t('no ano')}`
-            : (secFallback > 0 ? `${fmtYearHours(secFallback)} ${t('no ano')}` : `0 h ${t('no ano')}`);
+          const hoursLabel = `${fmtYearHours((pStats[p.id] || {}).yearSec)} ${t('no ano')}`;
           const displayName = p.id === 'local' ? t('Jogos Locais') : (m.name || p.name || p.id);
           return `
             <button type="button" class="rcd-plat fkdl-spine" role="listitem" data-rcplat="${esc(p.id)}" aria-label="${esc(displayName)}, ${esc(hoursLabel)}, ${t({ one: '1 jogo', other: '{n} jogos' }, { n: cnt })}">
@@ -392,10 +360,7 @@
     const mAct = isAll ? { name: t('Toda a Biblioteca'), tagline: t('Catálogo Unificado · Todas as Plataformas'), cardBg: 'linear-gradient(155deg, #0d9488 0%, #0f172a 58%, #1e1b4b 100%)' } : metaOf(active);
     const platGames = (isAll ? allFlat.map(x => x.g) : (active.games || [])).filter(g => g && g.kind !== 'random' && g.installed !== false);
     const recent = platGames.slice().sort((a, b) => ((gStats[b.id] && gStats[b.id].lastMs) || 0) - ((gStats[a.id] && gStats[a.id].lastMs) || 0)).slice(0, 4);
-    const secYr = yearCache.map[active.id];
-    const secTotal = isAll
-      ? Object.values(gStats).reduce((a, x) => a + ((x && x.totalSec) || 0), 0)
-      : ((pStats[active.id] && pStats[active.id].totalSec) || 0);
+    const { yearSec = 0, totalSec: secTotal = 0 } = pStats[active.id] || {};
     const displayName = active.id === 'local' ? t('Jogos Locais') : (mAct.name || active.name || active.id);
 
     return `
@@ -427,7 +392,7 @@
             <h2 class="fkdl-ps-name">${esc(displayName)}</h2>
             <div class="fkdl-ps-stats">
               <span>${ICONS.game} ${t({ one: '1 jogo', other: '{n} jogos' }, { n: platGames.length })}</span>
-              <span>${ICONS.clock} ${fmtYearHours(secYr != null ? secYr : secTotal)} ${t('no ano')}</span>
+              <span>${ICONS.clock} ${fmtYearHours(yearSec)} ${t('no ano')}</span>
               ${secTotal > 0 ? `<span>${fmtYearHours(secTotal)} ${t('no total')}</span>` : ''}
             </div>
             <div class="fkdl-ps-actions">
@@ -564,10 +529,9 @@
     const meta = (ctx.getPlatformMeta && ctx.getPlatformMeta()) || {};
     const pStats = (ctx.getPlatformStats && ctx.getPlatformStats()) || {};
     const gStats = (ctx.getGameStats && ctx.getGameStats()) || {};
-    const orderedPlats = orderDesktopPlatforms(rawPlats, yearCache.map, Object.fromEntries(Object.entries(pStats).map(([k, v]) => [k, (v && v.totalSec) || 0])));
+    const orderedPlats = orderDesktopPlatforms(rawPlats, secondsBy(pStats, 'yearSec'), secondsBy(pStats, 'totalSec'));
     const platCards = [{ id: 'all', name: t('Toda a Biblioteca'), isVirtualAll: true }].concat(orderedPlats);
 
-    ensureAnnualHours(orderedPlats);
     ensureAchMap();
     ensureCollections();
     ensureRepackAccess();
@@ -667,7 +631,10 @@
         </div>
       `;
     } else {
-      isShowcase = uiState.subTab === 'spines' && uiState.platView === 'showcase' && platCards.length > 0;
+      // Plataformas e Coleções: com texto na busca, os jogos da biblioteca inteira entram no lugar dos cartões
+      const searchTab = uiState.subTab === 'spines' || uiState.subTab === 'collections';
+      const finding = searchTab && !!search.trim();
+      isShowcase = !finding && uiState.subTab === 'spines' && uiState.platView === 'showcase' && platCards.length > 0;
       const activeShow = isShowcase ? (platCards[uiState.showcaseIdx] || platCards[0]) : null;
       const showMeta = activeShow ? (activeShow.id === 'all' ? { cardBg: 'linear-gradient(155deg, #0d9488 0%, #0f172a 58%, #1e1b4b 100%)' } : metaOf(activeShow)) : null;
       const showSample = activeShow && !activeShow.isVirtualAll ? ((activeShow.games || []).find(g => g && realArtOf(g)) || null) : null;
@@ -676,10 +643,13 @@
         : '';
 
       let body = '';
-      let rightBarHtml = '';
+      let rightBarHtml = searchTab && f ? f.searchPillHtml(search, t('Buscar jogo…')) : '';
       let visibleAllCount = rawAll.length;
 
-      if (uiState.subTab === 'spines') {
+      if (finding) {
+        const prepared = prepareGameList({ entries: fullAll, meta, search, defaultSort: 'az', defaultShowNotInstalled: defaultShowNi, showPlatforms: true, showInstall: true });
+        body = renderGameListBody(prepared, { showPlatChip: true, search, filterSys: 'all' });
+      } else if (uiState.subTab === 'spines') {
         body = isShowcase
           ? renderPlatformsShowcase(platCards, rawAll, pStats, gStats)
           : renderPlatformsGrid(platCards, rawAll.length, pStats, gStats);
@@ -747,7 +717,10 @@
       `;
     }
 
+    const typing = document.activeElement && document.activeElement.id === 'rcLibSearch' && host.contains(document.activeElement) ? document.activeElement.selectionStart : -1;
     host.innerHTML = html;
+    const field = typing >= 0 && host.querySelector('#rcLibSearch');
+    if (field) { field.focus({ preventScroll: true }); field.setSelectionRange(typing, typing); }
 
     // Monta grade virtualizada quando houver 120+ itens (sem cortar em 240)
     const gridEl = host.querySelector('.fkdl-grid[data-fkdl-vgrid="1"]');
@@ -852,6 +825,7 @@
       btn.addEventListener('click', () => {
         uiState.platView = btn.dataset.fkdlPview === 'showcase' ? 'showcase' : 'grid';
         savePlatView(uiState.platView);
+        hubState.libSearch = '';
         render();
       });
     });
@@ -1101,15 +1075,13 @@
     const searchInput = host.querySelector('#rcLibSearch');
     if (searchInput) {
       searchInput.addEventListener('input', () => {
+        // a busca que começa numa aba sem gaveta não herda filtro deixado por outra tela
+        if (!hubState.libSearch && st.mode === 'platforms' && !uiState.drillColId && (uiState.subTab === 'spines' || uiState.subTab === 'collections')) resetFilters('az');
         hubState.libSearch = searchInput.value;
         clearTimeout(searchTimer);
         searchTimer = setTimeout(() => {
           if (!host.isConnected) return;
-          const cur = host.querySelector('#rcLibSearch');
-          const pos = cur ? cur.selectionStart : hubState.libSearch.length;
           render();
-          const next = host.querySelector('#rcLibSearch');
-          if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_) {} }
         }, 180);
       });
     }
@@ -1140,8 +1112,10 @@
         }
       });
     });
+    host.querySelectorAll('[data-rc-scanlog]').forEach(b => b.addEventListener('click', () => root.FORK_HUB && root.FORK_HUB.openTool('library-scan')));
     host.querySelectorAll('[data-emu-refresh], [data-rc-rescan]').forEach(b => {
       b.addEventListener('click', async () => {
+        if (b.hasAttribute('data-rc-rescan') && root.FORK_HUB && root.FORK_HUB.scanLibrary) { root.FORK_HUB.scanLibrary(); return; } // VARREDURA-BIBLIOTECA D4
         b.disabled = true;
         b.classList.add('is-spinning');
         try {
@@ -1256,7 +1230,7 @@
     unmount,
     openApps,
     fmtYearHours,
-    annualSecondsFromBuckets,
+    secondsBy,
     orderDesktopPlatforms,
     filterAndSortEntries
   };

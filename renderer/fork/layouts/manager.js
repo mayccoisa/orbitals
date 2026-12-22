@@ -508,24 +508,34 @@ window.FORK_HUB = (() => {
     if (activeMode !== 'shelf3d') renderActive();
   }
 
-  // Sessões por prateleira (PC = 'pc'); o hub soma por loja pelo total de cada jogo
+  // Horas por biblioteca, somadas das sessões. Cada jogo conta uma vez só: na estante em que ele está; se já saiu da
+  // biblioteca, na loja ou no sistema da sessão. A sessão de PC é gravada como 'pc', por isso a loja vem do jogo.
   function withStoreStats(byPlatform, gameStats) {
-    const out = { ...byPlatform };
-    for (const b of buildSplitPlatforms()) {
-      if (!b._realShelf && !b.isVirtualAll) continue;
-      let totalSec = 0, sessions = 0, lastMs = 0, gamesPlayed = 0, best = null;
-      for (const g of b.games) {
-        const st = g && gameStats[g.id];
-        if (!st) continue;
-        totalSec += st.totalSec || 0;
-        sessions += st.sessions || 0;
-        if ((st.lastMs || 0) > lastMs) lastMs = st.lastMs;
-        gamesPlayed++;
-        if (!best || (st.totalSec || 0) > best.totalSec) best = { id: g.id, systemId: b.id, title: g.title, totalSec: st.totalSec || 0, sessions: st.sessions || 0, lastMs: st.lastMs || 0 };
-      }
-      out[b.id] = { systemId: b.id, totalSec, sessions, gamesPlayed, lastMs, mostPlayed: best };
+    const shelves = buildSplitPlatforms().filter(b => b && b.id !== 'home' && !b.isVirtualAll);
+    const home = new Map(), out = { ...byPlatform }, sums = {};
+    const blank = id => ({ systemId: id, totalSec: 0, yearSec: 0, sessions: 0, gamesPlayed: 0, lastMs: 0, mostPlayed: null });
+    for (const b of shelves) {
+      sums[b.id] = blank(b.id);
+      for (const g of b.games || []) if (g && !home.has(g.id)) home.set(g.id, b.id);
     }
-    return out;
+    const all = blank('all');
+    const add = (p, id, st) => {
+      p.totalSec += st.totalSec || 0;
+      p.yearSec += st.yearSec || 0;
+      p.sessions += st.sessions || 0;
+      p.lastMs = Math.max(p.lastMs, st.lastMs || 0);
+      p.gamesPlayed++;
+      if (!p.mostPlayed || (st.totalSec || 0) > p.mostPlayed.totalSec) p.mostPlayed = { id, systemId: p.systemId, title: st.title || '', totalSec: st.totalSec || 0, sessions: st.sessions || 0, lastMs: st.lastMs || 0 };
+    };
+    for (const id of Object.keys(gameStats || {})) {
+      const st = gameStats[id];
+      if (!st) continue;
+      add(all, id, st);
+      const gone = st.systemId === 'pc' ? (/^(steam|epic|gog|ubisoft|ea|battlenet|local)[-:]/.exec(id) || [])[1] : st.systemId;
+      const p = sums[home.get(id) || gone];
+      if (p) add(p, id, st);
+    }
+    return Object.assign(out, sums, { all });
   }
 
   // [perf] Roda a cada passo do D-pad: memoriza até as prateleiras mudarem
@@ -714,6 +724,10 @@ window.FORK_HUB = (() => {
       }
       return;
     }
+    if (toolId === 'library-scan') { // [FORK] VARREDURA-BIBLIOTECA D2: andamento, resultado e histórico
+      loadLibraryScan().then(m => m && m.open(opts || {}));
+      return;
+    }
     if (toolId === 'local-logs') {
       // [FORK] JOGOS-LOCAIS-SAUDE D8: aviso de jogos que saíram de emuladores/Steam abre os Logs da biblioteca
       if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.openModal) window.FORK_LOCAL_LIB.openModal('history');
@@ -741,6 +755,20 @@ window.FORK_HUB = (() => {
         bridge().openSettings(opts);
       }
     }
+  }
+
+  const libScanRef = {};
+  function loadLibraryScan() {
+    injectCssOnce('fork/library/library-scan.css');
+    return loadScriptOnce('fork/library/library-scan.js', libScanRef).then(() => window.FORK_LIBRARY_SCAN)
+      .catch(e => { console.warn('[fork:library-scan] não carregou:', e && e.message); return null; });
+  }
+  // Varrer agora (D4): começa e deixa o aviso pequeno contar; pedida de novo no meio, abre a janela
+  let scanAsked = false;
+  function scanLibrary() {
+    if (scanAsked) { openTool('library-scan'); return Promise.resolve(); }
+    scanAsked = true;
+    return loadLibraryScan().then(m => m && m.start()).finally(() => { scanAsked = false; });
   }
 
   function openGuide() {
@@ -1523,6 +1551,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-store.css',
     'fork/theme/console-captures.css',
     'fork/theme/console-saves.css',
+    'fork/cloud/cloud-storage.css',
     'fork/theme/console-settings.css',
     'fork/theme/console-friends.css'
   ];
@@ -1554,6 +1583,7 @@ window.FORK_HUB = (() => {
     'fork/theme/console-achievements.js',
     'fork/theme/console-captures.js',
     'fork/theme/console-saves.js',
+    'fork/cloud/cloud-storage.js',
     'fork/theme/console-news.js',
     'fork/theme/console-store.js',
     'fork/theme/console-launch.js',
@@ -2241,6 +2271,8 @@ window.FORK_HUB = (() => {
       try { return fn(); } finally { upstreamDetailsBypass = was; }
     },
     openActivity: opts => openTool('activity', opts),
+    scanLibrary,
+    loadLibraryScan,
     openSessionSummary,
     onLibraryUpdated,
     onReturnFromGameOrPanel,

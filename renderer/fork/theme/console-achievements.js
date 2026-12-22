@@ -22,20 +22,6 @@
     { id: 'name', label: t('Nome') }
   ];
 
-  const PROVIDER_SHELF = {
-    steam: 'steam',
-    epic: 'epic',
-    gog: 'gog',
-    ea: 'ea',
-    ubisoft: 'ubisoft',
-    xbox: 'xboxpc',
-    battlenet: 'battlenet',
-    rpcs3: 'ps3',
-    xenia: 'x360',
-    retroachievements: 'snes'
-  };
-
-  const HERO_EMBLEM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="fkaHeroG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fffdf8"/><stop offset="55%" stop-color="#e7dfd3"/><stop offset="100%" stop-color="#9e9689"/></linearGradient></defs><path d="M6.5 3h11v6.2a5.5 5.5 0 0 1-11 0V3z" fill="url(#fkaHeroG)"/><path d="M6.5 5H3.2v2.4A3.4 3.4 0 0 0 6.6 10.8H7M17.5 5h3.3v2.4a3.4 3.4 0 0 1-3.4 3.4H17" fill="none" stroke="#e7dfd3" stroke-width="1.8" stroke-linecap="round"/><path d="M12 5.2l1.05 2.1 2.35.34-1.7 1.65.4 2.34L12 10.52l-2.1 1.11.4-2.34-1.7-1.65 2.35-.34z" fill="#17191e" opacity=".72"/><path d="M10.4 14.4h3.2v3.2h-3.2zM7.8 17.8h8.4v1.8H7.8zM6.5 20h11v1.7h-11z" fill="url(#fkaHeroG)"/></svg>';
   const SYNC_SVG = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M21 21v-5h-5"/></svg>';
   const GEAR_SVG = '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
   const CUP_SOLID = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0V3zm12 2h3v2.5A3.5 3.5 0 0 1 17.5 11H17V5zM6 5H3v2.5A3.5 3.5 0 0 0 6.5 11H7V5h-1zm5 10h2v4h3v2H8v-2h3v-4z"/></svg>';
@@ -114,6 +100,8 @@
     return null;
   }
 
+  const platLine = (item, text) => `<span class="fkt-plat-line">${root.FORK_TROPHIES.platformHtml(item, platLogoOf)}<span>${esc(text)}</span></span>`;
+
   let st = null;
   let detailLayer = null;
 
@@ -179,17 +167,17 @@
       const body = el.querySelector('.fka-detail-body');
       const sub = el.querySelector('.fka-detail-head-copy p');
       if (!data || !Array.isArray(data.achievements) || !data.achievements.length) {
-        if (sub) sub.textContent = `${item.provider || ''} · ${t('Sem detalhes disponíveis')}`;
+        if (sub) sub.innerHTML = platLine(item, t('Sem detalhes disponíveis'));
         if (body) body.innerHTML = emptyUi({ icon: 'trophy', title: t('Sem conquistas'), text: t('Nenhuma conquista registrada para este jogo.'), compact: true }, `<p class="fka-muted">${esc(t('Nenhuma conquista registrada para este jogo.'))}</p>`);
         return;
       }
-      if (sub) sub.textContent = `${data.provider || ''} · ${t('{n} de {total} conquistas ({pct}%)', { n: data.earned, total: data.total, pct: data.percent })}`;
+      if (sub) sub.innerHTML = platLine(data, t('{n} de {total} conquistas ({pct}%)', { n: data.earned, total: data.total, pct: data.percent }));
       const rowHtml = (a, i) => {
         const tier = tierOf(a);
         const ic = safeUrl(a.icon);
         const pctTxt = a.rarity != null ? `${Number(a.rarity).toLocaleString(LC())}%` : '';
-        return `<div class="fka-det-row ${a.unlocked ? 'is-unlocked' : 'is-locked'}" data-fx data-fx-group="detail" data-fx-id="det-row-${i}" tabindex="0" data-fx-hints="back:${t('Fechar')}">
-          <span class="fka-det-ico is-${tier}">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" decoding="async">` : tierTrophy(tier)}</span>
+        return `<div class="fka-det-row ${a.unlocked ? 'is-unlocked' : 'is-locked'}" data-fx data-fx-group="detail" data-fx-id="det-row-${i}" tabindex="0" data-det-ach="${i}" data-fx-hints="ok:${t('Ver detalhes')};back:${t('Fechar')}">
+          <span class="fka-det-ico is-${tier}">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" decoding="async" data-ach-icon="${tier}">` : tierTrophy(tier)}</span>
           <span class="fka-det-copy">
             <strong>${esc(a.name)}</strong>
             <span>${esc(a.description || (a.unlocked ? t('Conquista desbloqueada.') : t('Continue jogando para desbloquear.')))}</span>
@@ -202,8 +190,11 @@
       };
       // a lista vem em páginas de 40 do main: "Mostrar mais" busca a próxima e acrescenta no fim (skill listas-grandes)
       let shown = data.achievements.length, page = 0;
+      const loaded = data.achievements.slice();
+      if (body) body.addEventListener('click', e => { const row = e.target.closest('[data-det-ach]'); if (row) root.FORK_ACH_DETAIL.open(loaded, Number(row.dataset.detAch), { game: data.title || item.title }); });
       const moreBtn = () => (data.count > shown ? `<button type="button" class="fkc-btn fka-det-more" data-det-more data-fx data-fx-group="detail" data-fx-id="det-more" data-fx-hints="ok:${t('Mostrar mais')};back:${t('Fechar')}">${esc(t('Mostrar mais ({n})', { n: data.count - shown }))}</button>` : '');
       if (body) body.innerHTML = `<div class="fka-det-list">${data.achievements.map(rowHtml).join('')}</div>${moreBtn()}`;
+      root.FORK_TROPHIES.watchImages(el, tierTrophy);
       const wireMore = () => {
         const b = body && body.querySelector('[data-det-more]');
         if (!b) return;
@@ -214,8 +205,10 @@
             const next = await api.achievementsGame(item.key, { page: page + 1 });
             if (!detailLayer || detailLayer.el !== el || !next || !Array.isArray(next.achievements)) return;
             page++;
+            loaded.push(...next.achievements);
             const list = body.querySelector('.fka-det-list');
             list.insertAdjacentHTML('beforeend', next.achievements.map((a, k) => rowHtml(a, shown + k)).join(''));
+            root.FORK_TROPHIES.watchImages(list, tierTrophy);
             const first = list.querySelector(`[data-fx-id="det-row-${shown}"]`);
             shown += next.achievements.length;
             b.remove();
@@ -330,8 +323,7 @@
       const l = platLogoOf(ref.shelf, ref.game);
       if (l) return l;
     }
-    const key = PROVIDER_SHELF[String(item && item.provider || '').toLowerCase()] || String(item && item.provider || '').toLowerCase();
-    return platLogoOf(key) || '';
+    return platLogoOf(root.FORK_TROPHIES.logoIdOf(item)) || '';
   }
 
   function render(data, restoreFxId) {
@@ -417,8 +409,8 @@
 
     st.host.innerHTML = `<div class="fka-scroll"><div class="fka-inner">
       <section class="fka-summary" aria-label="${esc(t('Resumo geral de conquistas'))}">
-        <div class="fka-sum-left">
-          <div class="fka-sum-emblem" aria-hidden="true">${HERO_EMBLEM_SVG}</div>
+        <div class="fka-sum-top">
+          ${root.FORK_TROPHIES.levelHtml(s.level)}
           <div class="fka-sum-copy">
             <div class="fka-sum-num-row">
               <span class="fka-sum-val">${Number(s.earned || 0).toLocaleString(LC())}</span>
@@ -428,31 +420,12 @@
               ${ico('game')}<strong>${Number(s.games || 0).toLocaleString(LC())}</strong>
             </div>
           </div>
-        </div>
-
-        <div class="fka-tiers" aria-label="${esc(t('Troféus por raridade'))}">
-          <div class="fka-tier is-plat">
-            <span class="fka-tier-ico">${tierTrophy('platinum')}</span>
-            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.platinum || 0).toLocaleString(LC())}</span><span class="fka-tier-lbl">${esc(t('Platina · 100%'))}</span></div>
-          </div>
-          <div class="fka-tier is-gold">
-            <span class="fka-tier-ico">${tierTrophy('gold')}</span>
-            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.gold || 0).toLocaleString(LC())}</span><span class="fka-tier-lbl">${esc(t('Ouro · <10%'))}</span></div>
-          </div>
-          <div class="fka-tier">
-            <span class="fka-tier-ico">${tierTrophy('silver')}</span>
-            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.silver || 0).toLocaleString(LC())}</span><span class="fka-tier-lbl">${esc(t('Prata · 10–30%'))}</span></div>
-          </div>
-          <div class="fka-tier">
-            <span class="fka-tier-ico">${tierTrophy('bronze')}</span>
-            <div class="fka-tier-copy"><span class="fka-tier-val">${Number(tSum.bronze || 0).toLocaleString(LC())}</span><span class="fka-tier-lbl">${esc(t('Bronze'))}</span></div>
-          </div>
-        </div>
-
         <div class="fka-sum-actions">
           <button type="button" class="fka-btn icon-only${st.syncProgress && st.syncProgress.active ? ' is-spinning' : ''}" data-ach-sync data-fx data-fx-group="content" data-fx-id="ach-sync" aria-label="${esc(t('Sincronizar conquistas'))}" title="${esc(t('Sincronizar conquistas'))}" data-fx-hints="ok:${t('Sincronizar conquistas')};back:${t('Barra')}">${SYNC_SVG}</button>
           <button type="button" class="fka-btn icon-only" data-ach-settings data-fx data-fx-group="content" data-fx-id="ach-settings" aria-label="${esc(t('Configurações de conquistas'))}" title="${esc(t('Configurações de conquistas'))}" data-fx-hints="ok:${t('Abrir configurações')};back:${t('Barra')}">${GEAR_SVG}</button>
         </div>
+        </div>
+        ${root.FORK_TROPHIES.cabinetHtml(tSum)}
       </section>
 
       <section class="fka-filters" aria-label="${esc(t('Filtros de conquistas'))}">

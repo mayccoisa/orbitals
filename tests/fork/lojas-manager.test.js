@@ -21,7 +21,7 @@ const NI = [
   { gameId: 'steam-1', appid: '1', title: 'Já instalado', installed: false }
 ];
 
-function boot({ withRules = true, profile = { id: 'p1', name: 'A' } } = {}) {
+function boot({ withRules = true, profile = { id: 'p1', name: 'A' }, gameStats = {} } = {}) {
   const calls = { actions: [], launches: [], updates: [], state: 0 };
   let steamListener = null, ctx = null;
   const hubEl = { classList: { contains: c => c === 'open', add() {}, remove() {} }, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] };
@@ -38,7 +38,7 @@ function boot({ withRules = true, profile = { id: 'p1', name: 'A' } } = {}) {
       getElementById: id => (id === 'forkHub' ? hubEl : null), querySelector: () => null, querySelectorAll: () => [], addEventListener() {}
     },
     boxshelf: { fork: {
-      activitySummary: async () => ({}), activityByPlatform: async () => ({}), activityAllGames: async () => ({}), platformMetaGet: async () => ({}),
+      activitySummary: async () => ({}), activityByPlatform: async () => ({}), activityAllGames: async () => gameStats, platformMetaGet: async () => ({}),
       steamDownloadsState: async o => { calls.state++; calls.stateArg = o; return { notInstalled: NI }; },
       onSteamDownloadsChanged: fn => { steamListener = fn; },
       steamDownloadsAction: async o => { calls.actions.push(o); return { ok: true }; },
@@ -176,4 +176,20 @@ test('IPC e carga: o update de perfil repassa os campos novos e as regras não e
   const mgr = read('renderer/fork/layouts/manager.js');
   assert.match(mgr, /'fork\/util\/lojas-rules\.js',/, 'Console carrega sob demanda');
   assert.match(mgr, /add\('script', \{ src: 'fork\/util\/lojas-rules\.js' \}\)/, 'Desktop carrega sob demanda');
+});
+
+test('manager: horas por biblioteca saem das sessões; a de PC vai para a loja do jogo e nada conta duas vezes', async () => {
+  const st = (systemId, yearSec, totalSec) => ({ systemId, yearSec, totalSec, sessions: 1, lastMs: 1, title: 'x' });
+  const h = boot({ gameStats: {
+    'steam-1': st('pc', 100, 150), 'steam-999': st('pc', 10, 10), // 999 já saiu da biblioteca
+    'epic-1': st('pc', 7, 7), 'snes:a': st('snes', 5, 50), 'playnite:x': st('pc', 1000, 1000)
+  } });
+  await tick(); await tick(); await tick();
+  const p = h.ctx().getPlatformStats();
+  assert.equal(p.steam.yearSec, 110, 'a sessão gravada como pc soma na Steam');
+  assert.equal(p.steam.totalSec, 160);
+  assert.equal(p.epic.yearSec, 7);
+  assert.equal(p.snes.yearSec, 5);
+  assert.equal(p.all.yearSec, 1122, 'Toda a Biblioteca soma cada sessão uma vez');
+  assert.equal(p.all.totalSec, 1217);
 });

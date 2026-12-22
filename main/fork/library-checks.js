@@ -8,40 +8,44 @@
 // Fonte que não respondeu (Steam desligada, HD das ROMs fora) não vira "tudo sumiu": fica "não deu para ler" e a foto
 // anterior dela é mantida.
 //
-// Arquivos (pasta de dados, escrita atômica e assíncrona): library-checks.json (até 52 registros, um ano de semanas) e
+// Arquivos (pasta de dados, escrita atômica e assíncrona): library-checks.json (até 120 registros) e
 // library-snapshot.json (a foto). Nada é lido no boot: o primeiro uso carrega.
 
 const path = require('path');
 const fsx = require('./util/fsx');
 
-const MAX_ENTRIES = 52;
+const MAX_ENTRIES = 120;
 const MAX_NAMES = 30; // nomes guardados por grupo em cada fonte (o resto vira só número)
-const MAX_MANUAL = 20; // conferências manuais no log (as semanais não são expulsas por cliques)
+const MAX_MANUAL = 40; // conferências manuais no log (as semanais não são expulsas por cliques)
 const MANUAL_GAP_MS = 30000; // "Conferir agora" repetido em menos de 30 s não vira outro registro
 // queda grande de uma vez (HD de ROMs fora, biblioteca da Steam desligada, pasta trocada) é suspeita, não "sumiram"
 const suspicious = (gone, before) => gone > Math.max(10, before * 0.4);
 const titleKey = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-// Só o que pode ser conferido: prateleiras de emulador (kind 'console') e a Steam (jogos com source steam ou sem source)
+const ORDEM = ['local', 'emulador', 'loja', 'steam'];
+const LOJAS = { epic: 'Epic Games', gog: 'GOG Galaxy', ubisoft: 'Ubisoft Connect', ea: 'EA app', xbox: 'Xbox', battlenet: 'Battle.net', recomp: 'Recompilações' };
+
+// Só o que pode ser conferido: prateleiras de emulador (kind 'console'), a Steam (jogos com source steam ou sem source) e
+// as lojas de PC. Jogos Locais têm conferência própria; o que foi adicionado à mão não se varre.
 function snapshotShelves(shelves) {
   const out = {};
   for (const sh of Array.isArray(shelves) ? shelves : []) {
     if (!sh || !sh.id || !Array.isArray(sh.games)) continue;
-    let games;
-    if (sh.kind === 'console') games = sh.games.filter(g => g && g.id && g.kind === 'rom');
-    else if (sh.kind === 'steam') games = sh.games.filter(g => g && g.id && (!g.source || g.source === 'steam'));
-    else continue;
-    if (!games.length) continue; // fonte sem jogo nenhum (Steam desligada, sistema sem ROMs) não entra no log
-    const key = sh.kind === 'steam' ? 'steam' : 'emu:' + sh.id;
-    const list = {};
-    for (const g of games) {
-      list[g.id] = {
+    // fonte sem jogo nenhum (Steam desligada, sistema sem ROMs) não entra no log
+    for (const g of sh.games) {
+      if (!g || !g.id) continue;
+      let key, nome, tipo;
+      if (sh.kind === 'console' && g.kind === 'rom') { key = 'emu:' + sh.id; nome = String(sh.name || sh.id); tipo = 'emulador'; }
+      else if (sh.kind === 'steam' && (!g.source || g.source === 'steam')) { key = 'steam'; nome = 'Steam'; tipo = 'steam'; }
+      else if (sh.kind === 'steam' && Object.hasOwn(LOJAS, g.source)) { key = 'loja:' + g.source; nome = LOJAS[g.source]; tipo = 'loja'; }
+      else continue;
+      const to = out[key] || (out[key] = { nome, tipo, jogos: {} });
+      to.jogos[g.id] = {
         t: String(g.title || g.id).slice(0, 120),
         f: g.file ? path.win32.basename(String(g.file)).toLowerCase() : '',
         s: Number(g.sizeBytes) || 0
       };
     }
-    out[key] = { nome: sh.kind === 'steam' ? 'Steam' : String(sh.name || sh.id), tipo: sh.kind === 'steam' ? 'steam' : 'emulador', jogos: list };
   }
   return out;
 }
@@ -114,8 +118,32 @@ function diffSnapshots(prev, cur) {
       movedPairs: moved.slice(0, MAX_NAMES).map(m => ({ de: m.de, para: m.para }))
     });
   }
-  fontes.sort((x, y) => (x.tipo === 'steam') - (y.tipo === 'steam') || String(x.nome).localeCompare(String(y.nome)));
+  fontes.sort((x, y) => ORDEM.indexOf(x.tipo) - ORDEM.indexOf(y.tipo) || String(x.nome).localeCompare(String(y.nome)));
   return { fontes, next };
+}
+
+// Conta da Steam (D5): o que apareceu na conta desde a última varredura e não está instalado. A primeira só conta.
+// known: ids já vistos nesta conta; a lista só cresce, então uma resposta curta da Steam não gera falso "novo".
+function diffAccount(known, conta, installedIds) {
+  const list = (conta.notInstalled || []).filter(g => g && g.appid);
+  const seen = new Set(known || []);
+  const fresh = known ? list.filter(g => !seen.has(String(g.appid))) : [];
+  for (const g of list) seen.add(String(g.appid));
+  for (const id of installedIds) seen.add(id);
+  return { naoInstalados: list.length, novosConta: fresh.length, nomes: fresh.slice(0, MAX_NAMES).map(g => String(g.title || g.appid).slice(0, 120)), known: [...seen].slice(-20000) };
+}
+
+// os números do topo do resultado, somados das fontes
+function resumoDe(fontes) {
+  const r = { novos: 0, naoEncontrados: 0, novosConta: 0, paraEscolher: 0, movidos: 0 };
+  for (const f of fontes) {
+    if (f.naoLida || f.suspeita) continue;
+    if (f.tipo === 'local') r.paraEscolher += f.novos || 0; else r.novos += f.novos || 0;
+    r.naoEncontrados += f.sumidos || 0;
+    r.movidos += f.movidos || 0;
+    r.novosConta += f.novosConta || 0;
+  }
+  return r;
 }
 
 function createLibraryChecks({ dataDir, log = () => {} } = {}) {
@@ -123,6 +151,7 @@ function createLibraryChecks({ dataDir, log = () => {} } = {}) {
   const snapPath = path.join(dataDir, 'library-snapshot.json');
   let entries = null;
   let snapshot = null;
+  let contas = {}; // SteamID -> ids já vistos na conta
   let chain = Promise.resolve();
   let loading = null;
 
@@ -151,12 +180,13 @@ function createLibraryChecks({ dataDir, log = () => {} } = {}) {
     if (!snapshot) {
       const raw = await readJson(snapPath, {});
       snapshot = raw && raw.fontes && typeof raw.fontes === 'object' ? raw.fontes : {};
+      contas = raw && raw.contas && typeof raw.contas === 'object' && !Array.isArray(raw.contas) ? raw.contas : {};
     }
   }
 
   function save() {
     const e = { entries: entries.slice(0, MAX_ENTRIES) };
-    const s = { fontes: snapshot };
+    const s = { fontes: snapshot, contas };
     chain = chain.then(() => fsx.writeJsonAtomic(logsPath, e, false))
       .then(() => fsx.writeJsonAtomic(snapPath, s, false))
       .catch(err => log('[fork:library-checks] save failed:', err.message));
@@ -165,7 +195,7 @@ function createLibraryChecks({ dataDir, log = () => {} } = {}) {
 
   // local: resultado do autoCheck/conferência dos Jogos Locais ({ totalChecked, fixed, moved, gone, novos }); shelves: a
   // biblioteca montada agora (vazia = ainda não montou: emuladores e Steam ficam de fora deste registro)
-  async function record({ tipo = 'manual', at = Date.now(), local = null, shelves = null } = {}) {
+  async function record({ tipo = 'manual', at = Date.now(), local = null, shelves = null, conta = null, ms = 0, varredura = false } = {}) {
     await load();
     const fontes = [];
     if (local) {
@@ -176,7 +206,7 @@ function createLibraryChecks({ dataDir, log = () => {} } = {}) {
         movidos: Number(local.moved) || 0,
         corrigidos: (local.fixed || []).length,
         sumidos: Number(local.gone) || 0,
-        nomes: { corrigidos: (local.fixed || []).slice(0, MAX_NAMES).map(x => String(x.nome || '')) }
+        nomes: { corrigidos: (local.fixed || []).slice(0, MAX_NAMES).map(x => String(x.nome || '')), novos: (local.achados || []).slice(0, MAX_NAMES).map(x => String(x || '').slice(0, 120)) }
       });
     }
     if (Array.isArray(shelves) && shelves.length) {
@@ -184,8 +214,26 @@ function createLibraryChecks({ dataDir, log = () => {} } = {}) {
       snapshot = d.next;
       fontes.push(...d.fontes);
     }
-    const entry = { at, tipo: tipo === 'semanal' ? 'semanal' : 'manual', fontes };
-    if (entry.tipo === 'manual') {
+    const steam = fontes.find(f => f.id === 'steam');
+    if (steam && conta) {
+      if (conta.erro || !/^\d{1,20}$/.test(String(conta.steamId || ''))) steam.contaErro = true;
+      else {
+        const ids = Object.keys((snapshot.steam && snapshot.steam.jogos) || {}).map(id => id.replace(/^steam-/, ''));
+        const a = diffAccount(contas[conta.steamId], conta, ids);
+        contas[conta.steamId] = a.known;
+        Object.assign(steam, { naoInstalados: a.naoInstalados, novosConta: a.novosConta });
+        steam.nomes = { ...steam.nomes, novosConta: a.nomes };
+      }
+    }
+    const entry = { at, tipo: ['semanal', 'auto'].includes(tipo) ? tipo : 'manual', fontes, resumo: resumoDe(fontes) };
+    if (ms > 0) entry.ms = ms;
+    if (Array.isArray(shelves) && shelves.length) {
+      // fonte que não respondeu continua contando pela foto anterior: HD desligado não vira saldo negativo
+      entry.total = Object.values(snapshot).reduce((n, f) => n + Object.keys(f.jogos || {}).length, 0) + (local ? Number(local.totalChecked) || 0 : 0);
+      const before = entries.find(e => Number.isFinite(e.total) && e.fontes.some(f => f.tipo === 'local') === !!local);
+      if (before) entry.saldo = entry.total - before.total;
+    }
+    if (entry.tipo === 'manual' && !varredura) { // a varredura nunca substitui a anterior: o saldo dela se perderia
       const lastManual = entries.find(e => e.tipo === 'manual');
       if (lastManual && Math.abs(at - lastManual.at) < MANUAL_GAP_MS) { entries[entries.indexOf(lastManual)] = entry; await save(); return entry; }
     }
@@ -194,6 +242,15 @@ function createLibraryChecks({ dataDir, log = () => {} } = {}) {
     entries = entries.filter(e => e.tipo !== 'manual' || ++manual <= MAX_MANUAL).slice(0, MAX_ENTRIES);
     await save();
     return entry;
+  }
+
+  // o mesmo resultado por fonte, sem gravar nada: a varredura mostra os números de cada console assim que ele termina.
+  // Só fala das fontes presentes em shelves (a ausência só se julga no fim, com a biblioteca inteira).
+  function peek(shelves) {
+    const cur = snapshotShelves(shelves);
+    const prev = {};
+    for (const k of Object.keys(cur)) if (snapshot && snapshot[k]) prev[k] = snapshot[k];
+    return diffSnapshots(prev, cur).fontes;
   }
 
   async function list() {
@@ -208,7 +265,7 @@ function createLibraryChecks({ dataDir, log = () => {} } = {}) {
     return { ok: true };
   }
 
-  return { record, list, clear, flush: () => chain };
+  return { record, list, clear, load, peek, flush: () => chain };
 }
 
-module.exports = { createLibraryChecks, snapshotShelves, diffSnapshots, MAX_ENTRIES };
+module.exports = { createLibraryChecks, diffAccount, snapshotShelves, diffSnapshots, MAX_ENTRIES };

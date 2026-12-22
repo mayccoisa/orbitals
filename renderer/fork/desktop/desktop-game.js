@@ -238,12 +238,12 @@
   function achRowHtml(a) {
     const ar = AR();
     const tier = ar.tierOf(a);
-    return `<li class="fkd-ach ${a.unlocked ? 'on' : 'off'}">
+    return `<li><button type="button" class="fkd-ach ${a.unlocked ? 'on' : 'off'}" data-ach="${esc(a.id)}">
           <span class="fkd-ach-ico">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : (a.unlocked ? ICONS.ach : ICONS.lock)}</span>
-          <div class="fkd-ach-txt"><b>${esc(a.name || t('Conquista'))}</b><small>${esc(a.description || '')}</small></div>
-          <div class="fkd-ach-meta"><span class="fkd-tier t-${tier}">${esc(ar.TIER_LABEL[tier])}${a.rarity != null && Number.isFinite(Number(a.rarity)) ? ` · ${Number(a.rarity).toLocaleString(loc())}%` : ''}</span>
-          <small>${a.unlocked ? esc(a.unlockedAt ? fmtDay(a.unlockedAt) : t('Desbloqueada')) : t('Bloqueada')}</small></div>
-        </li>`;
+          <span class="fkd-ach-txt"><b>${esc(a.name || t('Conquista'))}</b><small>${esc(a.description || '')}</small></span>
+          <span class="fkd-ach-meta"><span class="fkd-tier t-${tier}">${esc(ar.TIER_LABEL[tier])}${a.rarity != null && Number.isFinite(Number(a.rarity)) ? ` · ${Number(a.rarity).toLocaleString(loc())}%` : ''}</span>
+          <small>${a.unlocked ? esc(a.unlockedAt ? fmtDay(a.unlockedAt) : t('Desbloqueada')) : t('Bloqueada')}</small></span>
+        </button></li>`;
   }
   function achCountText(L) {
     const count = L.count || L.items.length;
@@ -267,7 +267,7 @@
     const tierCount = ['gold', 'silver', 'bronze'].map(k => `<span class="fkd-tier t-${k}">${ICONS.ach}<span>${ar.TIER_LABEL[k]} ${sum.tiers[k]}</span></span>`).join('');
     return `
       <section class="fkd-card fkd-ach-sum" aria-label="${t('Resumo das conquistas')}">
-        <div class="fkd-ach-pct"><b>${sum.pct}%</b><span>${sum.earned} de ${sum.total} desbloqueadas</span></div>
+        <div class="fkd-ach-pct"><b>${sum.pct}%</b><span>${esc(t('{n} de {total} desbloqueadas', { n: sum.earned, total: sum.total }))}</span></div>
         <div class="fkd-progress" role="progressbar" aria-valuenow="${sum.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Conquistas')}"><i style="width:${sum.pct}%"></i></div>
         <div class="fkd-tiers">${sum.platinum ? `<span class="fkd-tier t-platinum">${ICONS.ach}<span>${t('Platina')}</span></span>` : ''}${tierCount}</div>
       </section>
@@ -469,6 +469,12 @@
     const panel = st.host.querySelector('.fkd-panel');
     if (!panel) return;
     panel.querySelectorAll('[data-achf]').forEach(b => b.addEventListener('click', () => { if (st.achFilter !== b.dataset.achf) { st.achFilter = b.dataset.achf; loadAchievements(false); } }));
+    const achUl = panel.querySelector('.fkd-ach-list');
+    if (achUl) achUl.addEventListener('click', e => { // um ouvinte só: as páginas novas entram na mesma lista
+      const row = e.target.closest('[data-ach]');
+      const items = (st.achList && st.achList.items) || (st.achData && st.achData.achievements) || [];
+      if (row) root.FORK_ACH_DETAIL.open(items, items.findIndex(a => a.id === row.dataset.ach), { game: st.game.title });
+    });
     panel.querySelectorAll('[data-achs]').forEach(b => b.addEventListener('click', () => { if (st.achSort !== b.dataset.achs) { st.achSort = b.dataset.achs; loadAchievements(false); } }));
     const achMore = panel.querySelector('[data-dg="ach-more"]');
     if (achMore) achMore.addEventListener('click', () => loadAchievements(true));

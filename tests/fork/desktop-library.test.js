@@ -16,16 +16,10 @@ describe('desktop-library · regras puras e isolamento CSS', () => {
     assert.equal(lib.fmtYearHours(3600 * 42.3), '42 h');
   });
 
-  it('soma apenas os buckets do ano corrente', () => {
-    const buckets = [
-      { key: '2025-11', totalSec: 9999 },
-      { key: '2025-12', totalSec: 5000 },
-      { key: '2026-01', totalSec: 3600 },
-      { key: '2026-06', totalSec: 7200 },
-      { key: '2026-12', totalSec: 1800 }
-    ];
-    assert.equal(lib.annualSecondsFromBuckets(buckets, 2026), 12600);
-    assert.equal(lib.annualSecondsFromBuckets([], 2026), 0);
+  it('lê as horas do ano e do total por biblioteca', () => {
+    const p = { steam: { yearSec: 60, totalSec: 90 }, ps2: null };
+    assert.deepEqual(lib.secondsBy(p, 'yearSec'), { steam: 60, ps2: 0 });
+    assert.deepEqual(lib.secondsBy(p, 'totalSec'), { steam: 90, ps2: 0 });
   });
 
   it('ordena plataformas por horas no ano, total e nome, deixando local vazia por último', () => {

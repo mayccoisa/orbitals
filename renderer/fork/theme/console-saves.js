@@ -184,7 +184,6 @@
     if (!findCard()) return;
     if (detailLayer) closeDetail(true);
 
-    let confirmDelZip = '';
     const el = root.document.createElement('section');
     el.className = 'fkmc-modal-layer';
     el.setAttribute('role', 'dialog');
@@ -264,7 +263,6 @@
 
           <div class="fkmc-slots-list">
             ${snaps.length ? snaps.map((sn, i) => {
-              const armed = confirmDelZip === sn.path;
               return `<div class="fkmc-slot-row">
                 <div class="fkmc-slot-num">#${snaps.length - i}</div>
                 <div class="fkmc-slot-info">
@@ -273,7 +271,7 @@
                 </div>
                 ${!c.external ? `<div class="fkmc-slot-btns">
                   <button type="button" class="fkmc-btn sm primary" data-det-restore="${i}" data-fx data-fx-group="det" data-fx-id="det-res-${i}" ${busy ? 'disabled' : ''}>${t('Restaurar')}</button>
-                  ${!sn.readonlySlot ? `<button type="button" class="fkmc-btn sm${armed ? ' danger-arm' : ''}" data-det-del="${i}" data-fx data-fx-group="det" data-fx-id="det-del-${i}">${armed ? t('Confirmar?') : t('Excluir')}</button>` : ''}
+                  ${!sn.readonlySlot ? `<button type="button" class="fkmc-btn sm fkmc-del" data-det-del="${i}" aria-label="${esc(t('Excluir cópia'))}" title="${esc(t('Excluir cópia'))}" data-fx data-fx-group="det" data-fx-id="det-del-${i}">${root.FORK_CONFIRM ? root.FORK_CONFIRM.TRASH : ''}</button>` : ''}
                 </div>` : ''}
               </div>`;
             }).join('') : `<div class="fkmc-slots-empty">
@@ -340,6 +338,7 @@
           const api = forkApi();
           const sn = snaps[Number(b.dataset.detRestore)];
           if (!api || !api.saveVaultRestore || !sn || st.busyId) return;
+          if (!(await root.FORK_CONFIRM.restoreSave([c.title, fmtDateTime(sn.createdAt), fmtBytes(sn.sizeBytes)].filter(Boolean).join(' · '))) || !st || st.busyId) return;
           st.busyId = c.id;
           paintHeaderWriting(true);
           drawDetail();
@@ -363,12 +362,7 @@
           const api = forkApi();
           const sn = snaps[Number(b.dataset.detDel)];
           if (!api || !api.saveVaultDelete || !sn) return;
-          if (confirmDelZip !== sn.path) {
-            confirmDelZip = sn.path;
-            drawDetail();
-            return;
-          }
-          confirmDelZip = '';
+          if (!(await root.FORK_CONFIRM.deleteSave([c.title, fmtDateTime(sn.createdAt), fmtBytes(sn.sizeBytes)].filter(Boolean).join(' · '))) || !st) return;
           try {
             const res = await api.saveVaultDelete({ zipPath: sn.path });
             applyVaultList(res && res.list);

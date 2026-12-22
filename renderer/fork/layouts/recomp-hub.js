@@ -239,6 +239,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
           ${navBtn('news', t('Notícias'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 5h14v14H4z"/><path d="M18 9h2a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1"/><path d="M8 9h6M8 13h6M8 17h4"/></svg>', newsCache.items.length ? String(newsCache.items.length) : '')}
           ${navBtn('notes', t('Anotações'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>')}
           ${navBtn('saves', 'Memory Card', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4z"/><path d="M9 4v5h6V4"/><path d="M9 15h6"/></svg>')}
+          ${navBtn('cloud', t('Nuvem'), '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.1 10.8 3.9 3.9 0 0 1 17.5 18.5z"/></svg>')}
           <button type="button" class="rc-nav-item" data-nav="museum">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10v8M10 10v8M14 10v8M19 10v8M2 18h20M12 3l9 5H3l9-5z"/></svg>
             <span>${t('Museu')}</span>
@@ -982,7 +983,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
                               <button type="button" class="rcd-sv-ico-btn${sn.pinned ? ' is-pin-on' : ''}" data-sv-pin="${esc(sn.path)}" data-sv-pin-cur="${sn.pinned ? '1' : '0'}" title="${sn.pinned ? t('Desfixar backup') : t('Fixar backup (protege contra exclusão)')}" aria-label="${sn.pinned ? t('Desfixar backup') : t('Fixar backup')}">${ICO_PIN}</button>
                               <button type="button" class="rcd-sv-ico-btn" data-sv-note="${esc(sn.path)}" data-sv-note-cur="${esc(sn.note || '')}" data-sv-note-title="${esc(e.title)}" title="${t('Adicionar ou editar comentário')}" aria-label="${t('Editar comentário')}">${ICO_NOTE}</button>
                             ` : ''}
-                            <button type="button" class="rcd-sv-btn" data-sv-restore="${esc(e.id)}" data-sv-zip="${esc(sn.path)}">${t('Restaurar')}</button>
+                            <button type="button" class="rcd-sv-btn" data-sv-restore="${esc(e.id)}" data-sv-label="${esc(e.title)}" data-sv-zip="${esc(sn.path)}">${t('Restaurar')}</button>
                             ${!sn.readonlySlot ? `
                               <button type="button" class="rcd-sv-ico-btn danger${sn.pinned ? ' is-locked' : ''}" data-sv-del="${esc(sn.path)}" data-sv-del-id="${esc(e.id)}" data-sv-del-title="${esc(e.title)}" data-sv-del-sys="${esc(e.systemId || 'pc')}" data-sv-del-pinned="${sn.pinned ? '1' : '0'}" title="${sn.pinned ? t('Desfixe este backup antes de excluir') : t('Enviar para a lixeira (30 dias)')}" aria-label="${t('Excluir')}">${ICO_TRASH}</button>
                             ` : ''}
@@ -1405,6 +1406,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     });
     container.querySelectorAll('[data-sv-restore]').forEach(b => {
       b.addEventListener('click', async () => {
+        if (!(await window.FORK_CONFIRM.restoreSave(b.dataset.svLabel || ''))) return;
         vaultCache.statusMsg = t('Criando auto-backup de segurança e restaurando snapshot…');
         rerender();
         try {
@@ -1588,12 +1590,28 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     return desktopSettingsLoad;
   }
 
+  let cloudStorageLoad = null;
+  function ensureCloudStorage() {
+    if (window.FORK_CLOUD_STORAGE) return Promise.resolve(window.FORK_CLOUD_STORAGE);
+    if (cloudStorageLoad) return cloudStorageLoad;
+    const add = (tag, attrs) => new Promise((resolve, reject) => {
+      const n = Object.assign(document.createElement(tag), attrs);
+      n.onload = resolve;
+      n.onerror = () => reject(new Error('não carregou ' + (attrs.src || attrs.href)));
+      document.head.appendChild(n);
+    });
+    cloudStorageLoad = Promise.all([add('link', { rel: 'stylesheet', href: 'fork/cloud/cloud-storage.css' }), add('script', { src: 'fork/cloud/cloud-storage.js' })])
+      .then(() => window.FORK_CLOUD_STORAGE).catch(e => { cloudStorageLoad = null; throw e; });
+    return cloudStorageLoad;
+  }
+
   function renderInto(mainEl, tabName, rerender, onNavigateTab) {
     if (!mainEl || !ctx) return;
     if (window.FORK_DESKTOP_GAME) window.FORK_DESKTOP_GAME.unmount();
     if (window.FORK_DESKTOP_SETTINGS) window.FORK_DESKTOP_SETTINGS.unmount();
     if (window.FORK_DESKTOP_PROFILE) window.FORK_DESKTOP_PROFILE.unmount();
     if (window.FORK_DESKTOP_LIBRARY) window.FORK_DESKTOP_LIBRARY.unmount();
+    if (window.FORK_CLOUD_STORAGE) window.FORK_CLOUD_STORAGE.unmount();
     if (tabName === 'profile') {
       mainEl.innerHTML = '';
       ensureDesktopProfile().then(p => { if (state.tab === 'profile' && mainEl.isConnected) p.mount(mainEl, ctx, render); }).catch(() => {});
@@ -1625,6 +1643,12 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     const all = tabName === 'library' && LJ ? LJ.libAll(ctx, state.libFilterSys, allGamesFlat()) : allGamesFlat();
     const byId = new Map(all.map(x => [x.g.id, x]));
 
+    if (tabName === 'cloud') { // [FORK] Nuvem: mods e saves da conta (cloud/cloud-storage.js), sob demanda
+      ensureCloudStorage().then(mod => {
+        if (state.tab === 'cloud' && mainEl.isConnected) mod.mount(mainEl, ctx, { openGame: (g, sh) => ctx.openDetails(g, sh) });
+      }).catch(e => console.warn('[fork:cloud-storage] load failed:', e.message));
+      return;
+    }
     if (tabName === 'local') {
       if (window.FORK_LOCAL_LIB && window.FORK_LOCAL_LIB.renderInto) {
         window.FORK_LOCAL_LIB.renderInto(mainEl, ctx);
@@ -1861,6 +1885,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     });
     mainEl.querySelectorAll('[data-emu-refresh], [data-rc-rescan]').forEach(b => {
       b.addEventListener('click', async () => {
+        if (b.hasAttribute('data-rc-rescan') && window.FORK_HUB && window.FORK_HUB.scanLibrary) { window.FORK_HUB.scanLibrary(); return; } // VARREDURA-BIBLIOTECA D4
         b.disabled = true;
         b.classList.add('is-spinning');
         try {
@@ -1901,7 +1926,20 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     bindSavesEvents(mainEl, all, rerender);
   }
 
-  function renderMain() {
+  // [FORK] Dado que chega redesenha a tela no meio da digitação: a busca da Biblioteca volta com o foco e o cursor.
+  // Sem isso a letra seguinte vira atalho (G abre Atividade, L troca o layout).
+  function keepSearchFocus(draw) {
+    const el = document.activeElement;
+    const pos = el && el.id === 'rcLibSearch' ? el.selectionStart : -1;
+    draw();
+    const next = pos >= 0 && document.getElementById('rcLibSearch');
+    if (!next || next === document.activeElement) return;
+    next.focus({ preventScroll: true });
+    try { next.setSelectionRange(pos, pos); } catch (e) { console.warn('[fork:recomp-hub] cursor da busca:', e.message); }
+  }
+
+  function renderMain() { keepSearchFocus(drawMain); }
+  function drawMain() {
     const mainEl = root && root.querySelector('#rcMain');
     if (!mainEl || !ctx) return;
     activeHostEl = null;
@@ -1940,6 +1978,10 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   }
 
   function render() {
+    keepSearchFocus(drawAll);
+    if (window.FORK_BG_ACTIVITY && window.FORK_BG_ACTIVITY.listTasks().length) window.FORK_BG_ACTIVITY.redraw();
+  }
+  function drawAll() {
     if (!root || !ctx) return;
     const all = allGamesFlat();
     root.innerHTML = `
@@ -2198,6 +2240,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
     stopModules,
     openNewsModal,
     openSavesModal,
+    platLogoOf,
     handleAction,
     handleStick
   };

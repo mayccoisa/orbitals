@@ -9,6 +9,7 @@ const { t } = require('./i18n');
 const { isInside } = require('./util/safe-path');
 const { createCoverResolver } = require('./achievement-covers');
 const { createIconCache, createFileWatcher, fetchRarity, statsFiles } = require('./steam-achievement-watch');
+const { hunterLevel, uniqueGames, createEnricher } = require('./achievement-extras');
 
 const text = (v, max = 512) => String(v == null ? '' : v).slice(0, max);
 const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -138,7 +139,7 @@ function worker(task) {
   });
 }
 
-function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, diagnostics = null, log = () => {}, onEvent = () => {}, fetchImpl = globalThis.fetch, watchMs = undefined }) {
+function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, diagnostics = null, log = () => {}, onEvent = () => {}, fetchImpl = globalThis.fetch, watchMs = undefined, enrichDelayMs = 0 }) {
   const stateFile = path.join(dataDir, 'achievements.json');
   const settingsFile = path.join(dataDir, 'achievements-settings.json');
   const artDir = path.join(dataDir, 'achievement-art');
@@ -157,8 +158,25 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
         games.set(text(g.key, 300), { ...g, achievements: g.achievements.slice(0, 20000).map(normalizeAchievement) });
       }
       loaded = true;
+      scheduleEnrich();
     })();
     await loading;
+  }
+  // [FORK] CONQUISTAS-NUVEM-PLAN: completa ícones e raridade depois que o app assentou, e nunca durante um jogo.
+  let enrichTimer = null;
+  const enricher = createEnricher({
+    getGames: () => [...games.values()],
+    readIcons: async appIds => { const root = getSteamPath(); return root ? worker({ task: 'icons', root, appIds }) : {}; },
+    fetchRarity: appId => fetchRarity(appId, fetchImpl),
+    isBusy: () => !!session || !!syncing || !!importing,
+    save: async () => { await persist(); onEvent({ type: 'changed' }); },
+    log
+  });
+  function scheduleEnrich(delay = enrichDelayMs) {
+    clearTimeout(enrichTimer);
+    if (!(delay > 0)) return;
+    enrichTimer = setTimeout(() => enricher.run().catch(error => log('[fork:achievements] Enrich:', error.message)), delay);
+    if (enrichTimer.unref) enrichTimer.unref();
   }
   function persist() {
     serial = serial.catch(error => log('[fork:achievements] Previous write:', error.message)).then(() => fsx.writeJsonAtomic(stateFile, { version: 1, games: [...games.values()] }));
@@ -187,7 +205,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   async function publicGame(g) {
     const match = libraryMatch(g);
     const cover = await covers.resolve(g, match && match.item);
-    return { key: g.key, libraryId: match ? match.item.id : null, title: g.title, provider: g.provider, ...stats(g), tiers: rarityCounts(g),
+    return { key: g.key, libraryId: match ? match.item.id : null, shelfId: match ? match.shelf.id : '', title: g.title, provider: g.provider, ...stats(g), tiers: rarityCounts(g),
       updatedAt: g.updatedAt, cover: cover || '',
       tracking: g.provider === 'Steam' && g.accountId ? 'local-steam' : 'imported' };
   }
@@ -196,6 +214,8 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     if (/^bsfile:\/\//i.test(icon)) return icon;
     const local = await icons.cached(icon);
     if (local) return fileUrl(local);
+    const online = icons.online(icon);
+    if (online) return online;
     if (/^https:\/\/(?:[a-z0-9-]+\.)*(?:steamstatic\.com|steamcommunity\.com|retroachievements\.org)\//i.test(icon)) return icon;
     if (!g.iconRoot) return '';
     const source = path.resolve(g.iconRoot, icon);
@@ -218,6 +238,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     await load();
     const query = text(options.search, 200).toLocaleLowerCase('pt-BR');
     let items = [...games.values()].filter(g => (!settings.providers.length || settings.providers.includes(g.provider)) && (!options.provider || options.provider === g.provider));
+    items = uniqueGames(items); // o mesmo jogo na Steam e no histórico importado conta uma vez
     const summary = { games: items.length, earned: 0, total: 0, completed: 0, inProgress: 0, tiers: { platinum: 0, gold: 0, silver: 0, bronze: 0 } };
     for (const g of items) {
       const s = stats(g); const rc = rarityCounts(g);
@@ -225,6 +246,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       if (!s.complete && s.earned > 0) summary.inProgress++;
       summary.tiers.platinum += rc.platinum; summary.tiers.gold += rc.gold; summary.tiers.silver += rc.silver; summary.tiers.bronze += rc.bronze;
     }
+    summary.level = hunterLevel(summary.tiers);
     const queryFiltered = query ? items.filter(g => g.title.toLocaleLowerCase('pt-BR').includes(query)) : items;
     const counts = {
       all: queryFiltered.length,
@@ -261,6 +283,20 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     return { ...await publicGame(g), count: items.length, page, settings,
       categories: [...new Set(g.achievements.filter(a => !a.hidden || a.unlocked || settings.revealSecrets).map(a => a.category).filter(Boolean))].sort(),
       achievements: await fsx.mapLimit(selected, 8, async a => ({ ...a, icon: await iconUrl(g, a.icon) })) };
+  }
+  /** Conquistas do jogo aberto para o Guia rápido, no formato de main/homeach.js. O jogo é o da sessão; sem ela, o do título. */
+  async function guideList({ title = '' } = {}) {
+    await load();
+    const name = text(title, 300).toLocaleLowerCase('pt-BR');
+    const g = (session && (games.get(session.key) || findGame(session.id))) || (name && uniqueGames([...games.values()]).find(x => x.title.toLocaleLowerCase('pt-BR') === name));
+    if (!g || !g.achievements.length) return null;
+    const s = stats(g);
+    return { title: g.title, total: s.total, earned: s.earned,
+      achievements: await fsx.mapLimit(g.achievements, 8, async a => {
+        const secret = a.hidden && !a.unlocked && !settings.revealSecrets;
+        return { id: a.id, title: secret ? t('Conquista secreta') : a.name, desc: secret ? t('Continue jogando para descobrir.') : a.description, badge: secret ? '' : await iconUrl(g, a.icon),
+          points: a.points || 0, rarity: a.rarity, earned: !!a.unlocked, date: a.unlockedAt ? new Date(a.unlockedAt).toISOString() : null };
+      }) };
   }
   async function importPlaynite(file = '') {
     await load();
@@ -319,6 +355,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
       for (const achievement of achievements) {
         const old = previous.get(achievement.id);
         if (old && old.rarity != null && achievement.rarity == null) achievement.rarity = old.rarity; // o catálogo local não traz raridade
+        if (old && old.icon && !achievement.icon) achievement.icon = old.icon;
         if (old && old.unlocked) { achievement.unlocked = true; achievement.unlockedAt = old.unlockedAt || achievement.unlockedAt; }
         // abrir a página do jogo no meio da sessão não pode engolir o aviso de uma conquista recém-liberada
         else if (inSession && achievement.unlocked && (active.ready ? !!old : isRecent(active, achievement.unlockedAt))) {
@@ -413,6 +450,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
         onEvent({ type: 'sync-progress', done, total: totalTargets, foundNew, active: done < totalTargets });
       });
       onEvent({ type: 'sync-progress', done: totalTargets, total: totalTargets, foundNew, active: false });
+      if (enrichDelayMs > 0) scheduleEnrich(2000);
       return { updated, requested: totalTargets, foundNew };
     })().finally(() => { syncing = null; });
     return syncing;
@@ -584,6 +622,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
         }
       : { available: false, unlocked: null, earned: null, total: null };
     if (session === active) session = null;
+    scheduleEnrich(); // a sessão interrompeu o preenchimento
     return result;
   }
   async function summaryMap() {
@@ -604,8 +643,8 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     return { byId, byAppId, byTitle };
   }
   async function getSettings() { await load(); return cleanSettings(settings); }
-  function stop() { clearInterval(pollTimer); pollTimer = null; if (session && session.watcher) session.watcher.stop(); session = null; }
-  return { list, game, summaryMap, refreshGame, syncLibrary, importPlaynite, saveSettings, getSettings, startSession, endSession, stop, artDir, load };
+  function stop() { enricher.stop(); clearInterval(pollTimer); pollTimer = null; if (session && session.watcher) session.watcher.stop(); session = null; }
+  return { list, game, guideList, summaryMap, refreshGame, syncLibrary, importPlaynite, saveSettings, getSettings, startSession, endSession, stop, artDir, load, enrich: () => load().then(() => enricher.run()) };
 }
 
 module.exports = { createAchievementsManager, stats, cleanSettings, TROPHIES, BUILTIN_SOUNDS, shouldScreenshot, normalizeAchievement, classifyRarity, rarityCounts };

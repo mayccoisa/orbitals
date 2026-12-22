@@ -1,0 +1,50 @@
+/* [FORK] Tela Nuvem (cloud-storage.js), nos dois modos. --cs-u é a unidade: px no Desktop, a da TV no Console. */
+.fknv { --cs-u: 1px; --cs-ink: var(--rcd-ink, #f3efe8); --cs-ink2: var(--rcd-ink2, #b9b4ab); --cs-card: var(--rcd-card, #16181d); --cs-hov: var(--rcd-hov, #22252c); --cs-line: rgba(243, 239, 232, 0.09); --cs-body: 15px; --cs-cap: 13px; color: var(--cs-ink); font-size: var(--cs-body); display: grid; gap: calc(18 * var(--cs-u)); align-content: start; }
+.fknv.is-tv { --cs-u: var(--fkc-u); --cs-ink: var(--fkc-ink); --cs-ink2: var(--fkc-ink-2); --cs-card: var(--fkc-surface); --cs-hov: #262932; --cs-body: var(--fkc-body); --cs-cap: max(13px, var(--fkc-caption)); width: min(100%, calc(1400 * var(--fkc-u))); margin: 0 auto; }
+#forkHub .fkc .fknv-scroll { height: 100%; overflow-y: auto; box-sizing: border-box; padding: calc(8 * var(--fkc-u)) var(--fkc-gutter) calc(60 * var(--fkc-u)); scroll-padding: calc(24 * var(--fkc-u)); }
+.fknv-head { display: flex; align-items: flex-end; gap: calc(16 * var(--cs-u)); }
+.fknv-head > div { flex: 1; min-width: 0; }
+.fknv-head h1 { margin: 0; font-size: var(--rcd-fs-title, 30px); font-weight: 600; line-height: 1.15; }
+.fknv.is-tv h1 { font-size: var(--fkc-h2); }
+.fknv-head p { margin: 4px 0 0; color: var(--cs-ink2); font-size: var(--cs-cap); }
+.fknv-search span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fknv-search input { width: calc(260 * var(--cs-u)); min-width: 180px; height: max(40px, calc(44 * var(--cs-u))); box-sizing: border-box; padding: 0 14px; border: 1px solid var(--cs-line); border-radius: calc(12 * var(--cs-u)); background: var(--cs-card); color: var(--cs-ink); font: inherit; }
+.fknv-search input::placeholder { color: var(--cs-ink2); }
+.fknv-btn { appearance: none; border: 0; cursor: pointer; min-height: max(40px, calc(44 * var(--cs-u))); padding: 0 calc(18 * var(--cs-u)); border-radius: calc(12 * var(--cs-u)); background: var(--cs-card); color: var(--cs-ink); font: inherit; font-weight: 500; transition: background-color 0.14s; }
+.fknv-btn:hover { background: var(--cs-hov); }
+.fknv-refresh { width: max(40px, calc(44 * var(--cs-u))); padding: 0; display: grid; place-items: center; flex: none; }
+.fknv-refresh svg { width: 48%; height: 48%; }
+.fknv-refresh.is-busy { opacity: 0.5; }
+.fknv-more { justify-self: center; }
+.fknv-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(14 * var(--cs-u)); }
+.fknv-card { appearance: none; cursor: pointer; text-align: left; font: inherit; color: var(--cs-ink); display: flex; align-items: center; gap: calc(18 * var(--cs-u)); min-width: 0; padding: calc(20 * var(--cs-u)) calc(22 * var(--cs-u)); border: 1px solid var(--cs-line); border-radius: calc(16 * var(--cs-u)); background: var(--cs-card); transition: background-color 0.14s; }
+.fknv-card:hover { background: var(--cs-hov); }
+.fknv-card.is-on { background: var(--cs-hov); border-color: rgba(243, 239, 232, 0.55); }
+.fknv-card-ico { flex: none; width: calc(56 * var(--cs-u)); height: calc(56 * var(--cs-u)); display: grid; place-items: center; border-radius: calc(14 * var(--cs-u)); background: rgba(243, 239, 232, 0.08); }
+.fknv-card-ico svg { width: 52%; height: 52%; }
+.fknv-card-copy { flex: 1; min-width: 0; display: grid; gap: calc(3 * var(--cs-u)); }
+.fknv-card-lbl { font-weight: 500; color: var(--cs-ink2); }
+.fknv-card strong { font-size: calc(28 * var(--cs-u)); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fknv-card small, .fknv-row small { font-size: var(--cs-cap); color: var(--cs-ink2); font-variant-numeric: tabular-nums; }
+.fknv-bar { display: block; margin-top: calc(6 * var(--cs-u)); height: max(6px, calc(7 * var(--cs-u))); border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
+.fknv-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--cs-ink); }
+.fknv-body { display: grid; gap: calc(14 * var(--cs-u)); min-width: 0; }
+.fknv-note { margin: 0; padding: calc(12 * var(--cs-u)) calc(16 * var(--cs-u)); border-radius: calc(12 * var(--cs-u)); background: rgba(251, 191, 36, 0.1); color: #fde68a; }
+.fknv-list { display: grid; gap: calc(8 * var(--cs-u)); }
+.fknv-row { appearance: none; box-sizing: border-box; width: 100%; font: inherit; color: var(--cs-ink); text-align: left; display: flex; align-items: center; gap: calc(16 * var(--cs-u)); min-width: 0; padding: calc(13 * var(--cs-u)) calc(18 * var(--cs-u)); border: 1px solid var(--cs-line); border-radius: calc(14 * var(--cs-u)); background: var(--cs-card); transition: background-color 0.14s; }
+button.fknv-row { cursor: pointer; }
+button.fknv-row:hover { background: var(--cs-hov); }
+.fknv-ico { flex: none; width: calc(26 * var(--cs-u)); height: calc(26 * var(--cs-u)); color: var(--cs-ink2); }
+.fknv-ico svg, .fknv-go svg { width: 100%; height: 100%; display: block; }
+.fknv-copy { flex: 1; min-width: 0; display: grid; gap: calc(5 * var(--cs-u)); }
+.fknv-copy strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fknv-devs { display: flex; flex-wrap: wrap; gap: calc(4 * var(--cs-u)) calc(16 * var(--cs-u)); font-size: var(--cs-cap); color: var(--cs-ink2); }
+.fknv-dev { display: inline-flex; align-items: center; gap: 0.45em; min-width: 0; }
+.fknv-dev svg { width: 1.2em; height: 1.2em; flex: none; }
+.fknv-meta { flex: none; display: grid; justify-items: end; gap: calc(3 * var(--cs-u)); }
+.fknv-meta strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+.fknv-go { flex: none; width: calc(20 * var(--cs-u)); height: calc(20 * var(--cs-u)); color: var(--cs-ink2); }
+.fknv-empty { display: grid; justify-items: center; gap: calc(8 * var(--cs-u)); padding: calc(60 * var(--cs-u)) 20px; text-align: center; color: var(--cs-ink2); }
+.fknv-empty > svg { width: calc(48 * var(--cs-u)); height: calc(48 * var(--cs-u)); }
+.fknv-empty h2 { margin: 0; font-size: calc(20 * var(--cs-u)); font-weight: 600; color: var(--cs-ink); }
+.fknv-empty p { margin: 0; max-width: 56ch; line-height: 1.45; }

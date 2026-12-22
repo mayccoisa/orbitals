@@ -12,6 +12,8 @@
   let unsubs = [];
   let started = false;
   let pillEl = null;
+  let pillClick = null; // tarefa que abre uma janela ao clicar
+  let scanEnd = null;
   let toastRoot = null;
   let prevHubSyncing = false;
   let prevHubErr = '';
@@ -28,7 +30,7 @@
       tasks.delete(key);
     } else {
       const pct = opts && Number.isFinite(Number(opts.pct)) ? Math.max(0, Math.min(100, Math.round(Number(opts.pct)))) : null;
-      tasks.set(key, { key, label: String(label).slice(0, 120), pct, updatedAt: Date.now() });
+      tasks.set(key, { key, label: String(label).slice(0, 120), pct, onClick: opts.onClick || null, updatedAt: Date.now() });
     }
     renderPill();
   }
@@ -48,6 +50,8 @@
       pillEl.className = 'fk-bg-pill';
       pillEl.setAttribute('role', 'status');
       pillEl.setAttribute('aria-live', 'polite');
+      pillEl.addEventListener('click', () => { if (pillClick) pillClick(); });
+      pillEl.addEventListener('keydown', e => { if (pillClick && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); pillClick(); } });
       pillEl.hidden = true;
       pillEl.innerHTML = '<div class="fk-bg-row"><span class="fk-bg-spin" aria-hidden="true"></span><span class="fk-bg-text"></span><span class="fk-bg-count" hidden></span></div><div class="fk-bg-bar" hidden><span class="fk-bg-bar-fill"></span></div>';
     }
@@ -79,7 +83,11 @@
       pillEl.hidden = true;
       return;
     }
-    const head = list[0];
+    const head = list.find(x => x.onClick) || list[0];
+    pillEl.classList.toggle('is-click', !!head.onClick);
+    pillEl.setAttribute('role', head.onClick ? 'button' : 'status');
+    if (head.onClick) pillEl.tabIndex = 0; else pillEl.removeAttribute('tabindex');
+    pillClick = head.onClick;
     const txt = pillEl.querySelector('.fk-bg-text');
     const cnt = pillEl.querySelector('.fk-bg-count');
     const bar = pillEl.querySelector('.fk-bg-bar');
@@ -151,7 +159,22 @@
     }
   }
 
+  // Varredura da biblioteca (VARREDURA-BIBLIOTECA D2): o aviso abre a janela; no fim ele mostra o saldo por alguns segundos
+  function onLibraryScan(v) {
+    if (!v || !root.FORK_HUB || !root.FORK_HUB.loadLibraryScan) return;
+    clearTimeout(scanEnd);
+    if (v.running) clearTask('localScan');
+    root.FORK_HUB.loadLibraryScan().then(m => {
+      const text = m && m.pillText(v);
+      if (!text) return;
+      const pct = v.running && v.total ? v.done / v.total * 100 : null;
+      setTask('libraryScan', text, { pct, onClick: () => root.FORK_HUB.openTool('library-scan') });
+      if (!v.running) scanEnd = setTimeout(() => clearTask('libraryScan'), 12000);
+    });
+  }
+
   function onLocal(info) {
+    if (tasks.has('libraryScan')) return; // faz parte da varredura: um aviso só
     if (!info || typeof info !== 'object') return;
     const phase = String(info.phase || '').toLowerCase();
     if (phase === 'done' || phase === 'idle' || phase === 'cancelled' || info.done === true) {
@@ -306,7 +329,7 @@
     const now = Date.now();
     let changed = false;
     for (const [k, v] of tasks.entries()) {
-      if (k === 'steamDl') continue; // downloads podem demorar
+      if (k === 'steamDl' || k === 'libraryScan') continue; // downloads podem demorar
       if (now - v.updatedAt > STALE_MS) {
         tasks.delete(k);
         changed = true;
@@ -373,6 +396,7 @@
     const f = root.boxshelf && root.boxshelf.fork;
     if (f) {
       if (typeof f.onAutoArtProgress === 'function') unsubs.push(f.onAutoArtProgress(onAutoArt));
+      if (typeof f.onLibraryScan === 'function') unsubs.push(f.onLibraryScan(onLibraryScan));
       if (typeof f.onLocalProgress === 'function') unsubs.push(f.onLocalProgress(onLocal));
       if (typeof f.onAchievementsSyncProgress === 'function') unsubs.push(f.onAchievementsSyncProgress(onAchievements));
       if (typeof f.onHubState === 'function') unsubs.push(f.onHubState(onHub));
@@ -407,6 +431,7 @@
     setTask,
     clearTask,
     listTasks,
+    redraw: renderPill, // o menu lateral do Desktop redesenha inteiro e leva o aviso junto
     toast,
     _handlers: { onAutoArt, onLocal, onAchievements, onHub, onSaveVault, onUpdater, onSteamDownloads, onCompanion }
   };

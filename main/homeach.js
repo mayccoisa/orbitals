@@ -9,7 +9,7 @@ let d = {};
 // deps: { ra, xeniaach, rpcs3troph, xeniaExe(), rpcs3Exe(), fileUrl(p), trophyCache, game(systemId, file) → library game }
 function init(deps) { d = deps || {}; }
 
-const SRC = { ra: 'RetroAchievements', x360: 'Xenia', ps3: 'RPCS3' };
+const SRC = { ra: 'RetroAchievements', x360: 'Xenia', ps3: 'RPCS3', fork: '' /* [FORK] */ };
 const RA_MAX_MS = 2 * 60e3, LOCAL_MS = 15e3;
 
 // the running game as the library knows it: its title, Xbox 360 title id and file
@@ -22,9 +22,10 @@ function kindOf(meta) {
   const s = meta && meta.systemId;
   if (s === 'x360') return d.xeniaach && d.xeniaExe && d.xeniaExe() ? 'x360' : null;
   if (s === 'ps3') return d.rpcs3troph && d.rpcs3Exe && d.rpcs3Exe() ? 'ps3' : null;
-  return d.ra && d.ra.enabled && d.ra.enabled() && d.ra.CONSOLE_ID && d.ra.CONSOLE_ID[s] ? 'ra' : null;
+  return d.ra && d.ra.enabled && d.ra.enabled() && d.ra.CONSOLE_ID && d.ra.CONSOLE_ID[s] ? 'ra' : s === 'pc' && d.fork ? 'fork' : null; // [FORK] jogo de PC: conquistas da Steam e do histórico
 }
 async function local(kind, g) {
+  if (kind === 'fork') return d.fork(g); // [FORK]
   if (kind === 'x360') return /^[0-9A-F]{8}$/i.test(g.titleId) ? d.xeniaach.progress(d.xeniaExe(), g.titleId) : null;
   return d.rpcs3troph.progress(d.rpcs3Exe(), { title: g.title, file: g.file }, d.fileUrl || (f => f), d.trophyCache || null);
 }

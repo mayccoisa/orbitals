@@ -442,7 +442,7 @@
             return item('ach-' + i, `
             <span class="fkg-ach-icon fkg-tier-${tier}">${a.icon ? `<img src="${esc(a.icon)}" alt="" loading="lazy" decoding="async">` : `<span class="fkg-ach-fallback" aria-hidden="true">${a.unlocked ? tierTrophy(tier) : ico('lock')}</span>`}</span>
             <span class="fkg-ach-text"><span class="fkg-ach-head"><span class="fkg-ach-name">${esc(a.name)}</span><span class="fkg-tier-badge fkg-tier-${tier}">${tierTrophy(tier)}<span>${TIER_LABEL[tier]}</span>${a.rarity != null ? `<span class="fkg-tier-pct">· ${Number(a.rarity).toLocaleString(LOC())}%</span>` : ''}</span></span><span class="fkg-muted">${esc(a.description || '')}</span></span>
-            <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? `${ico('calendar')}${esc(a.unlockedAt ? fmtDate(a.unlockedAt) : t('Desbloqueada'))}` : t('Bloqueada')}</span>`, null, cls);
+            <span class="fkg-ach-state${a.unlocked ? ' on' : ''}">${a.unlocked ? `${ico('calendar')}${esc(a.unlockedAt ? fmtDate(a.unlockedAt) : t('Desbloqueada'))}` : t('Bloqueada')}</span>`, `ok:${t('Ver detalhes')};lbrb:${t('Trocar de seção')};back:${t('Voltar')}`, cls);
           }).join('');
         };
         const countLabel = (fKey, sKey) => {
@@ -453,6 +453,11 @@
         setPanel('achievements', `<div class="fkg-ach-wrap"><div class="fkg-sum"><div class="fkg-sum-head"><p class="fkg-big">${pct}%</p><p class="fkg-muted">${t('{n} de {total}', { n: d.earned || 0, total: d.total })}</p></div><div class="fkg-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${t('Conquistas')}"><span style="width:${pct}%"></span></div>${sumPills}</div>${toolbar}<p class="fkg-muted fkg-ach-count" data-ach-count>${esc(countLabel(curFilter, curSort))}</p><div class="fkg-achs" data-ach-list>${renderAchRows(curFilter, curSort)}</div>${more}</div>`);
         const panelEl = owner.el.querySelector('.fkg-panel');
         if (panelEl) {
+          panelEl.querySelector('[data-ach-list]').addEventListener('click', e => {
+            const row = e.target.closest('.fkg-ach');
+            const shown = filterAndSortAchievements(list, owner.achFilter || 'all', owner.achSort || 'default');
+            if (row) root.FORK_ACH_DETAIL.open(shown, Number(row.dataset.fxId.slice(4)), { game: g.title });
+          });
           const refreshAch = () => {
             const listEl = panelEl.querySelector('[data-ach-list]');
             const cntEl = panelEl.querySelector('[data-ach-count]');

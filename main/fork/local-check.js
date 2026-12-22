@@ -4,6 +4,7 @@
 // Custo zero no boot: o primeiro olhar espera firstDelayMs (timer unref), e só roda de verdade se a última conferência
 // tem mais de uma semana. Nunca com jogo aberto: tenta de novo retryMs depois. Uma conferência por vez.
 // Sem I/O aqui: quem chama passa a data da última (getLast), o trabalho (run) e o que fazer com o resultado (onResult).
+// intervalMs pode ser uma função (frequência escolhida pelo usuário, VARREDURA-BIBLIOTECA D1); Infinity = só manual.
 
 const WEEK_MS = 7 * 86400000;
 const MAX_TIMEOUT_MS = 2 ** 31 - 1; // setTimeout acima disso dispara na hora
@@ -36,9 +37,11 @@ function createWeeklyCheck({
 
   // quanto falta para a próxima (0 = já venceu)
   function dueIn() {
+    const every = typeof intervalMs === 'function' ? intervalMs() : intervalMs;
+    if (!Number.isFinite(every)) return Infinity;
     const last = Number(getLast()) || 0;
     if (last <= 0) return 0; // nunca conferiu: vence já (o primeiro olhar ainda espera firstDelayMs)
-    return Math.max(0, last + intervalMs - now());
+    return Math.max(0, last + every - now());
   }
 
   async function tick() {
@@ -70,13 +73,18 @@ function createWeeklyCheck({
     schedule(firstDelayMs);
   }
 
+  // a frequência mudou (Configurações ou troca de conta): refaz a conta do próximo
+  function reschedule() {
+    if (!stopped && !running) schedule(Math.max(firstDelayMs, dueIn()));
+  }
+
   function stop() {
     stopped = true;
     if (timer) clearTimer(timer);
     timer = null;
   }
 
-  return { start, stop, _tick: tick, _dueIn: dueIn };
+  return { start, stop, reschedule, _tick: tick, _dueIn: dueIn };
 }
 
 module.exports = { createWeeklyCheck, WEEK_MS };

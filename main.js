@@ -836,7 +836,7 @@ async function buildLibrary() {
     if (!sc || !sc.enabled) continue;
     await new Promise(r => setImmediate(r)); // let covers and IPC through between shelves: a big folder scan shouldn't freeze everything
     if (!sc.emulator && !(sc.romDirs || []).length) continue;
-    markEvent('scan ' + def.id); // (beta.9) the freeze watch names the console being scanned (these showed up as "start")
+    fork.libraryScanStep(def); /* [FORK] varredura */ markEvent('scan ' + def.id); // (beta.9) the freeze watch names the console being scanned (these showed up as "start")
     if (def.id === 'x360') { let t; try { await Promise.race([x360.ensureDb(), new Promise(r => { t = setTimeout(r, 15000); })]); } catch {} finally { clearTimeout(t); } }
     // (beta.10) the folders read with fs.promises (a games folder on a NAS held the whole app up: no pictures, no input),
     // and the per-game details with a breath every 25 ms (thousands of games' info lookups in one go stalled it too)
@@ -846,7 +846,7 @@ async function buildLibrary() {
     // (beta.7) arcade zips are named from FinalBurn Neo's list: fetched once in the background, then the shelf refreshes
     for (const g of rommGames(def.id, games)) games.push(g); // (beta.12) this console's RomM games not on this PC yet
     if (games.length && arcadenames.SYSTEMS.has(def.id) && !arcadenames.ready()) arcadenames.fetchNames().then(ok => { if (ok && alive()) win.webContents.send('library:changed', { arcade: 1 }); });
-    shelves.push({ id: def.id, kind: 'console', name: def.name, emulatorName: def.emulatorName, hasEmulator: !!sc.emulator && paths.isFile(emuPath(sc.emulator)) /* (1.82) an uninstalled one gets no Open tile */, emulator: sc.emulator, emulatorIcon: fileUrl(await iconQuick(sc.emulator)), gameArgs: sc.gameArgs, bootOnLaunch: sc.bootOnLaunch !== false, useIpl: def.id === 'gc' && !!sc.useIpl, insertAnim: sc.insertAnim !== false, games });
+    shelves.push({ id: def.id, kind: 'console', name: def.name, emulatorName: def.emulatorName, hasEmulator: !!sc.emulator && paths.isFile(emuPath(sc.emulator)) /* (1.82) an uninstalled one gets no Open tile */, emulator: sc.emulator, emulatorIcon: fileUrl(await iconQuick(sc.emulator)), gameArgs: sc.gameArgs, bootOnLaunch: sc.bootOnLaunch !== false, useIpl: def.id === 'gc' && !!sc.useIpl, insertAnim: sc.insertAnim !== false, games }); fork.libraryScanStep(def, shelves[shelves.length - 1]); // [FORK]
   }
   let pcShelf = [];
   // (beta.10) Steam was only looked for in the first-run setup: one installed later, moved, or not found then never showed.
@@ -2528,7 +2528,7 @@ const rpcs3Exe = () => { const sc = cfg.systems && cfg.systems.ps3; return sc &&
 handle('ra:enabled', async () => { const x = xeniaExe(); let x360 = false; if (x && process.platform === 'win32') try { x360 = (await xeniaach.status(x)).state === 'ok'; } catch {}
   return { enabled: ra.enabled(), systems: Object.keys(ra.CONSOLE_ID), x360, ps3: !!rpcs3Exe() }; });
 // (beta.14) the Home menu's Achievements over a game (main/homeach.js): the same sources, the game found in the last scan
-require('./main/homeach').init({ ra, xeniaach, rpcs3troph, xeniaExe, rpcs3Exe, fileUrl, trophyCache: path.join(app.getPath('userData'), 'trophy-packs'),
+require('./main/homeach').init({ ra, xeniaach, rpcs3troph, xeniaExe, rpcs3Exe, fileUrl, trophyCache: path.join(app.getPath('userData'), 'trophy-packs'), fork: g => fork.guideAchievements(g), /* [FORK] */
   game: (systemId, file) => { const s = (lastLib || []).find(x => x.id === systemId), lo = String(file || '').toLowerCase(); return (s && (s.games || []).find(x => String(x.file || '').toLowerCase() === lo)) || null; } });
 handle('home:achList', force => homemenu.achList(!!force));
 // the emulator's own achievement / trophy pop-up switched on (Settings → Your emulators)
@@ -3375,6 +3375,9 @@ fork.init({
   taskbarShow: why => taskbarShow(why), // [FORK] Modo Desktop: a barra de tarefas volta ao sair do Console
   getCfg: () => cfg,
   getLastLib: () => lastLib,
+  // [FORK] a varredura lê as pastas de novo (sem o resultado guardado de 90 s) e avisa console por console
+  scanSystems: () => CONSOLES.filter(c => { const sc = cfg.systems[c.id]; return sc && sc.enabled && (sc.emulator || (sc.romDirs || []).length); }).map(c => ({ id: c.id, name: c.name })),
+  scanLibrary: async () => { scanForget(); scanCfg = null; lastLib = await scanOnce(); return lastLib; },
   invalidateRoots: () => { rootsCache = null; },
   onLocalLibraryChanged: () => { rootsCache = null; libGen++; scanCfg = null; }
 });

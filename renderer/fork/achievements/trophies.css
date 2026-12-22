@@ -1,0 +1,89 @@
+/* [FORK] Vitrine de troféus (trophies.js), a mesma nos dois modos. --fkt-u é a unidade de escala:
+   px no Desktop, a unidade da TV no Console. Sem animação: a comemoração ficou fora por decisão do dono. */
+.fkt-cabinet, .fkt-level { --fkt-u: 1px; --fkt-ink: #f3efe8; --fkt-ink2: #c3beb5; --fkt-line: rgba(243, 239, 232, 0.1); --fkt-card: #16181d; }
+#forkHub.fkc-root :is(.fkt-cabinet, .fkt-level) { --fkt-u: var(--fkc-u); --fkt-card: var(--fkc-surface); }
+
+.fkt-cabinet { display: grid; grid-template-columns: 1.75fr repeat(3, 1fr); gap: calc(12 * var(--fkt-u)); min-width: 0; }
+.fkt-card {
+  position: relative; overflow: hidden; min-width: 0;
+  display: flex; align-items: center; gap: calc(14 * var(--fkt-u));
+  min-height: calc(158 * var(--fkt-u));
+  padding: calc(16 * var(--fkt-u)) calc(18 * var(--fkt-u));
+  border: 1px solid var(--fkt-line); border-radius: calc(16 * var(--fkt-u));
+  background: radial-gradient(120% 130% at 18% 45%, var(--fkt-glow), transparent 62%), var(--fkt-card);
+  color: var(--fkt-ink);
+}
+.fkt-card.is-platinum { --fkt-glow: rgba(125, 211, 252, 0.34); border-color: rgba(125, 211, 252, 0.34); gap: calc(24 * var(--fkt-u)); padding-left: calc(28 * var(--fkt-u));
+  background: linear-gradient(115deg, transparent 46%, rgba(255, 255, 255, 0.07) 46.2%, rgba(255, 255, 255, 0.02) 58%, transparent 58.2%), radial-gradient(90% 150% at 16% 50%, var(--fkt-glow), transparent 66%), var(--fkt-card); }
+.fkt-card.is-gold { --fkt-glow: rgba(251, 191, 36, 0.24); }
+.fkt-card.is-silver { --fkt-glow: rgba(203, 213, 225, 0.17); }
+.fkt-card.is-bronze { --fkt-glow: rgba(224, 145, 90, 0.2); }
+.fkt-cup { flex: none; width: calc(76 * var(--fkt-u)); height: auto; display: block; }
+.fkt-card.is-platinum .fkt-cup { width: calc(114 * var(--fkt-u)); }
+.fkt-card.is-zero .fkt-cup { opacity: 0.4; filter: grayscale(0.7); }
+.fkt-copy { display: grid; gap: calc(2 * var(--fkt-u)); min-width: 0; }
+.fkt-copy strong { font-size: calc(38 * var(--fkt-u)); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fkt-copy span { font-size: max(14px, calc(17 * var(--fkt-u))); font-weight: 600; line-height: 1.25; }
+.fkt-copy small { font-size: max(12px, calc(13 * var(--fkt-u))); line-height: 1.3; color: var(--fkt-ink2); text-wrap: balance; }
+.fkt-card.is-platinum .fkt-copy strong { font-size: calc(76 * var(--fkt-u)); }
+.fkt-card.is-platinum .fkt-copy span { font-size: max(17px, calc(22 * var(--fkt-u))); }
+.fkt-card.is-platinum .fkt-copy small { font-size: max(12.5px, calc(14.5 * var(--fkt-u))); }
+
+.fkt-level { display: flex; align-items: center; gap: calc(16 * var(--fkt-u)); min-width: 0; color: var(--fkt-ink); }
+.fkt-badge { position: relative; flex: none; width: calc(58 * var(--fkt-u)); display: grid; place-items: center; }
+.fkt-badge svg { width: 100%; height: auto; display: block; }
+.fkt-badge b { position: absolute; font-size: calc(20 * var(--fkt-u)); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.fkt-level-main { flex: 1; min-width: 0; display: grid; gap: calc(6 * var(--fkt-u)); }
+.fkt-level-head { display: flex; align-items: baseline; justify-content: space-between; gap: calc(12 * var(--fkt-u)); }
+.fkt-level-head strong { font-size: max(14px, calc(17 * var(--fkt-u))); font-weight: 600; }
+.fkt-level-head span, .fkt-level small { font-size: max(12px, calc(13.5 * var(--fkt-u))); color: var(--fkt-ink2); font-variant-numeric: tabular-nums; }
+.fkt-bar { height: max(6px, calc(8 * var(--fkt-u))); border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.fkt-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b9b4ab, #f3efe8); }
+
+/* ícone da plataforma nas Conquistas do Desktop e no detalhe do Console */
+.fkt-plat { height: 20px; width: auto; max-width: 96px; object-fit: contain; display: block; }
+.fkt-plat-line { display: inline-flex; align-items: center; gap: 10px; }
+
+@media (max-width: 1180px) {
+  body:not(.fkc-console-theme) .fkt-cabinet { grid-template-columns: repeat(3, 1fr); }
+  body:not(.fkc-console-theme) .fkt-card.is-platinum { grid-column: 1 / -1; }
+}
+
+/* ---------- Detalhe da conquista (detail.js): janela no <body>, nos dois modos ---------- */
+.fk-modal.fkad { --ad-u: 1px; --ad-ink: #f3efe8; --ad-ink2: #c3beb5; width: min(calc(680 * var(--ad-u)), calc(100vw - 32px)); max-height: 90vh; overflow: hidden; box-sizing: border-box; color: var(--ad-ink); font-size: max(14px, calc(16 * var(--ad-u))); }
+.fk-modal.fkad.is-console { --fkc-u: calc(100vw / 1920); --fkc-font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; --ad-u: max(0.8px, calc(100vw / 1920 * 1.25)); font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+.fkad-top { display: flex; align-items: center; gap: calc(20 * var(--ad-u)); padding: calc(26 * var(--ad-u)) calc(26 * var(--ad-u)) calc(20 * var(--ad-u)); background: radial-gradient(90% 160% at 100% 0%, var(--ad-glow), transparent 68%); }
+.fkad-top.is-gold { --ad-glow: rgba(251, 191, 36, 0.22); }
+.fkad-top.is-silver { --ad-glow: rgba(203, 213, 225, 0.17); }
+.fkad-top.is-bronze { --ad-glow: rgba(224, 145, 90, 0.2); }
+.fkad-ico { flex: none; width: calc(104 * var(--ad-u)); height: calc(104 * var(--ad-u)); border-radius: calc(16 * var(--ad-u)); overflow: hidden; display: grid; place-items: center; background: #22252c; }
+.fkad-ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fkad-ico .fkt-cup { width: 58%; }
+.fkad-top.is-locked .fkad-ico { filter: grayscale(1); opacity: 0.6; }
+.fkad-copy { flex: 1; min-width: 0; display: grid; gap: calc(6 * var(--ad-u)); overflow-wrap: anywhere; }
+.fkad-state { display: inline-flex; align-items: center; gap: 0.4em; font-size: max(12.5px, calc(13.5 * var(--ad-u))); font-weight: 500; color: var(--ad-ink2); }
+.fkad-state svg { width: 1.15em; height: 1.15em; }
+.fkad-copy h2 { margin: 0; font-size: calc(24 * var(--ad-u)); font-weight: 600; line-height: 1.2; }
+.fkad-copy p { margin: 0; color: var(--ad-ink2); line-height: 1.45; }
+.fkad-cup { flex: none; display: grid; justify-items: center; gap: calc(6 * var(--ad-u)); }
+.fkad-cup .fkt-cup { width: calc(62 * var(--ad-u)); }
+.fkad-cup b { font-size: max(12.5px, calc(14 * var(--ad-u))); font-weight: 600; }
+.fkad-top.is-locked .fkad-cup .fkt-cup { opacity: 0.45; filter: grayscale(0.7); }
+.fkad-body { padding: 0 calc(26 * var(--ad-u)) calc(6 * var(--ad-u)); display: grid; gap: calc(14 * var(--ad-u)); min-height: 0; overflow-y: auto; }
+.fkad-line { display: grid; gap: calc(7 * var(--ad-u)); font-variant-numeric: tabular-nums; }
+.fkad-bar { height: max(6px, calc(7 * var(--ad-u))); border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
+.fkad-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ad-ink); }
+.fkad-bar.is-gold i { background: #fbbf24; }
+.fkad-bar.is-silver i { background: #cbd5e1; }
+.fkad-bar.is-bronze i { background: #e0915a; }
+.fkad-when { margin: 0; color: var(--ad-ink2); }
+.fkad-shot { margin: 0; display: grid; gap: calc(7 * var(--ad-u)); }
+.fkad-shot[hidden] { display: none; }
+.fkad-shot img { width: 100%; max-height: 40vh; object-fit: cover; border-radius: calc(12 * var(--ad-u)); display: block; }
+.fkad-shot figcaption { font-size: max(12.5px, calc(13.5 * var(--ad-u))); color: var(--ad-ink2); }
+.fkad-acts { display: flex; align-items: center; gap: calc(10 * var(--ad-u)); padding: calc(16 * var(--ad-u)) calc(26 * var(--ad-u)) calc(24 * var(--ad-u)); }
+.fkad-acts .fk-btn { min-height: max(40px, calc(42 * var(--ad-u))); font-size: max(14px, calc(15 * var(--ad-u))); }
+.fkad-acts .fk-btn svg { width: 1.2em; height: 1.2em; }
+.fkad-n { font-size: max(12.5px, calc(13.5 * var(--ad-u))); color: var(--ad-ink2); font-variant-numeric: tabular-nums; }
+.fkad-sp { flex: 1; }
+.fkg-ach[data-fx], .fka-det-row[data-det-ach], .oa-achievement[data-ach-row] { cursor: pointer; }

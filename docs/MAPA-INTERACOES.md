@@ -57,7 +57,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `pad-lateral-jogo-saves-confirma` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | aba Dados salvos com as cópias do Cofre; o primeiro toque em Restaurar só arma a confirmação | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem dois toques; o main guarda cópia antes e manda para a Lixeira. 16/12/2026: falhava desde a nightling.13 por bug real (shelf indefinido em desktop-game.js zerava a entrada do Cofre); corrigido. |
+| `pad-lateral-jogo-saves-confirma` | preparo por API: `FORK_HUB.setLayout('recomp-hub')`, preparo por API: `(() => { const c = document.querySelecto…`, preparo por API: `(() => { const b = document.querySelecto…` | preparo por API: `(() => { const b = document.querySelecto…` | aba Dados salvos com as cópias do Cofre; Restaurar abre a janela que explica, com o foco em Cancelar | Fatia 3 do PAGINA-JOGO-DESKTOP-PLAN e safe-file-operations: restaurar e excluir pedem confirmação numa janela (desde 22/12/2026; antes eram dois toques); o main guarda cópia antes e manda para a Lixeira. 16/12/2026: falhava desde a nightling.13 por bug real (shelf indefinido em desktop-game.js zerava a entrada do Cofre); corrigido. |
 
 ### Menu lateral · Página do jogo · Mods
 

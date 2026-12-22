@@ -65,7 +65,8 @@ async function fetchRarity(appId, fetchImpl) {
 }
 
 // Ícones no disco, baixados quando o jogo abre: o aviso já nasce com a imagem, sem esperar a rede.
-const ICON_HOSTS = ['https://cdn.cloudflare.steamstatic.com/steamcommunity/public', 'https://shared.fastly.steamstatic.com/community_assets'];
+// O segundo é o antigo: não tem os jogos novos (404 no Dressmaker, 22/12/2026).
+const ICON_HOSTS = ['https://shared.fastly.steamstatic.com/community_assets', 'https://cdn.cloudflare.steamstatic.com/steamcommunity/public'];
 const ICON_MAX = 2 * 1024 * 1024;
 const isImage = b => (b[0] === 0xff && b[1] === 0xd8) || (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47);
 
@@ -77,6 +78,8 @@ function createIconCache({ dir, fetchImpl, log = () => {} }) {
     const m = /^https:\/\/[a-z0-9.-]+\.steamstatic\.com\/(?:[a-z_]+\/)+apps\/(\d{1,10})\/([a-f0-9]{8,64}\.(?:jpg|jpeg|png))$/i.exec(url || '');
     return m && { rel: `/images/apps/${m[1]}/${m[2]}`, file: path.join(dir, `steam-${m[1]}-${m[2].toLowerCase()}`) };
   }
+  // endereço que a tela pode mostrar enquanto o arquivo não desceu, sempre no servidor que tem todos os jogos
+  const online = url => { const p = parse(url); return p ? ICON_HOSTS[0] + p.rel : ''; };
   async function cached(url) { const p = parse(url); return p && await fsx.isFile(p.file) ? p.file : ''; }
   async function download(p) {
     if (await fsx.isFile(p.file)) return p.file;
@@ -99,7 +102,7 @@ function createIconCache({ dir, fetchImpl, log = () => {} }) {
     const p = typeof fetchImpl === 'function' && parse(url);
     return p ? once(p.file, () => download(p)) : '';
   }
-  return { cached, get, preload: urls => fsx.mapLimit([...new Set(urls)], 5, get) };
+  return { cached, get, online, preload: urls => fsx.mapLimit([...new Set(urls)], 5, get) };
 }
 
 module.exports = { createIconCache, createFileWatcher, fetchRarity, statsFiles, WATCH_MS };

@@ -530,6 +530,7 @@ function localMonthKey(ms) {
 
 function computeGamesMap(sessions, filterSystemId = null) {
   const map = new Map();
+  const yearFrom = new Date(new Date().getFullYear(), 0, 1).getTime();
   for (const x of sessions) {
     if (filterSystemId && x.systemId !== filterSystemId) continue;
     let g = map.get(x.id);
@@ -539,6 +540,7 @@ function computeGamesMap(sessions, filterSystemId = null) {
         systemId: x.systemId,
         title: x.title,
         totalSec: 0,
+        yearSec: 0, // só as sessões do ano corrente
         sessions: 0,
         longestSec: 0,
         firstMs: x.startedAt,
@@ -547,6 +549,7 @@ function computeGamesMap(sessions, filterSystemId = null) {
       map.set(x.id, g);
     }
     g.totalSec += x.durationSec;
+    if (x.startedAt >= yearFrom) g.yearSec += x.durationSec;
     g.sessions += 1;
     if (x.durationSec > g.longestSec) g.longestSec = x.durationSec;
     if (x.startedAt < g.firstMs) g.firstMs = x.startedAt;

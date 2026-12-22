@@ -370,7 +370,7 @@ window.FORK_LOCAL_LIB = (() => {
     return `
       <button type="button" class="fk-loc-rowx fk-loc-checkrow${issues ? ' has-issues' : ''}" data-loc-check="${Number(c.at) || 0}" aria-expanded="${open}">
         <div class="fk-loc-rowx-main">
-          <div class="fk-loc-rowx-title">${c.tipo === 'semanal' ? t('Conferência semanal') : t('Conferência manual')}</div>
+          <div class="fk-loc-rowx-title">${c.tipo === 'semanal' ? t('Conferência semanal') : c.tipo === 'auto' ? t('Varredura automática') : t('Conferência manual')}</div>
           <div class="fk-loc-rowx-sub">${fontes.length ? fontes.map(f => `${sourceName(f)}: ${esc(sourceSummary(f))}`).slice(0, open ? 99 : 2).join(' · ') + (!open && fontes.length > 2 ? ' …' : '') : t('Nada para conferir.')}</div>
           ${open ? fontes.map(names).join('') : ''}
         </div>

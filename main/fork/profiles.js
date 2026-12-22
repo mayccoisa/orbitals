@@ -7,6 +7,7 @@
 const fsp = require('fs/promises');
 const path = require('path');
 const fsx = require('./util/fsx');
+const { cleanEvery, DEFAULT_EVERY } = require('./library-scan');
 
 const MAX_ACCOUNTS = 8;
 const MAX_TIMELINE = 5000; // a switch a day for over ten years
@@ -39,7 +40,9 @@ const cleanStamps = (v, one) => {
   return o;
 };
 const cleanSeen = v => (v && typeof v === 'object' && num(v.first) ? { first: num(v.first), seen: cleanStamps(v.seen), opened: cleanStamps(v.opened, true), bases: cleanStamps(v.bases, true) } : undefined);
+// Frequência da varredura da biblioteca (VARREDURA-BIBLIOTECA D1)
 const withLists = (acc, a) => {
+  const ev = cleanEvery(a.scanEvery); if (ev) acc.scanEvery = ev;
   const f = cleanIds(a.favorites), h = cleanIds(a.hidden), sh = cleanShow(a.showNotInstalled), ns = cleanSeen(a.newSeen), ps = cleanStyle(a.profileStyle);
   if (f) acc.favorites = f; if (h) acc.hidden = h; if (sh) acc.showNotInstalled = sh; if (ns) acc.newSeen = ns; if (ps) acc.profileStyle = ps;
   return acc;
@@ -195,9 +198,10 @@ function createProfiles({ dataDir, log = () => {}, now = Date.now, initial = () 
 
   // the active account, synchronous, from memory ('' until load() finished)
   const activeId = () => (state ? state.active : '');
+  const scanEvery = () => { const a = state && state.accounts.find(x => x.id === state.active); return (a && a.scanEvery) || DEFAULT_EVERY; };
   const autoLoginId = () => (state && state.autoLogin ? state.autoLogin : '');
 
-  return { load, list, active, activeId, autoLoginId, add, update, switchTo, setAutoLogin, whoAt, flush: () => writing, file };
+  return { load, list, active, activeId, scanEvery, autoLoginId, add, update, switchTo, setAutoLogin, whoAt, flush: () => writing, file };
 }
 
 module.exports = { createProfiles, normalize, cleanName, cleanStyle, VALID_STYLES, MAX_ACCOUNTS };

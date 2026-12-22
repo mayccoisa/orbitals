@@ -113,59 +113,9 @@ body:not(.fkc-console-theme) .rc-shell .oa-sidebar .oa-summary :is(strong, span)
 }
 body:not(.fkc-console-theme) .rc-shell .oa-sidebar .oa-summary span { text-transform: lowercase; }
 
-/* Faixa platina, ouro, prata, bronze: um painel, cor só no ícone */
-body:not(.fkc-console-theme) .rc-shell .oa-rarity-cabinet {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  margin: 0 0 20px;
-  border: 1px solid var(--rcd-line);
-  border-radius: var(--rcd-r);
-  background: var(--rcd-card);
-}
-body:not(.fkc-console-theme) .rc-shell .oa-rarity-cabinet .oa-tier-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  padding: 16px 20px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-body:not(.fkc-console-theme) .rc-shell .oa-rarity-cabinet .oa-tier-card + .oa-tier-card { border-left: 1px solid var(--rcd-line); }
-body:not(.fkc-console-theme) .rc-shell .oa-rarity-cabinet .oa-tier-glyph {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-body:not(.fkc-console-theme) .rc-shell .oa-rarity-cabinet .oa-tier-glyph svg { width: 20px; height: 20px; }
-body:not(.fkc-console-theme) .rc-shell .oa-rarity-cabinet .oa-tier-card > div {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 6px;
-  align-items: baseline;
-  min-width: 0;
-}
-body:not(.fkc-console-theme) .rc-shell .oa-rarity-cabinet .oa-tier-card strong { font-size: var(--rcd-fs-item); font-weight: 600; color: var(--rcd-ink); }
-body:not(.fkc-console-theme) .rc-shell .oa-rarity-cabinet .oa-tier-card span { font-size: var(--rcd-fs-cap); font-weight: 500; color: var(--rcd-ink); }
-body:not(.fkc-console-theme) .rc-shell .oa-rarity-cabinet .oa-tier-card small {
-  grid-column: 1 / -1;
-  font-size: var(--rcd-fs-cap);
-  color: var(--rcd-ink3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+/* Nível de caçador e vitrine de troféus (achievements/trophies.css) */
+body:not(.fkc-console-theme) .rc-shell .oa-trophies { grid-column: 1 / -1; margin: 0 0 22px; }
+body:not(.fkc-console-theme) .rc-shell .oa-trophies .fkt-level { max-width: 560px; }
 
 /* Filtros: escopo em chips à esquerda, busca e seletores à direita */
 body:not(.fkc-console-theme) .rc-shell .oa-sidebar nav {
@@ -366,7 +316,7 @@ body:not(.fkc-console-theme) .rc-shell .oa-view:has(.oa-workspace) > :is(.oa-sta
 /* posição explícita na grade (os blocos vêm de pais diferentes, achatados por display: contents) */
 body:not(.fkc-console-theme) .rc-shell .oa-view:has(.oa-workspace) > .oa-heading { grid-row: 1; }
 body:not(.fkc-console-theme) .rc-shell .oa-view:has(.oa-workspace) .oa-summary { grid-row: 2; }
-body:not(.fkc-console-theme) .rc-shell .oa-view:has(.oa-workspace) .oa-rarity-cabinet { grid-row: 3; }
+body:not(.fkc-console-theme) .rc-shell .oa-view:has(.oa-workspace) .oa-trophies { grid-row: 3; }
 body:not(.fkc-console-theme) .rc-shell .oa-view:has(.oa-workspace) .oa-sidebar nav { grid-row: 4; }
 body:not(.fkc-console-theme) .rc-shell .oa-view:has(.oa-workspace) .oa-filters { grid-row: 4; }
 body:not(.fkc-console-theme) .rc-shell .oa-view:has(.oa-workspace) .oa-games { grid-row: 5; }

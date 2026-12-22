@@ -154,7 +154,7 @@ const shelvesOf = (ps2, steam) => [
 
 test('log: emulador mudou de lugar/sumiu/novo, Steam desinstalada fora do app, só fontes conferíveis', () => {
   const a = snapshotShelves(shelvesOf([['ps2:God of War', 'D:/roms/gow.iso', 4000], ['ps2:Okami', 'D:/roms/okami.iso', 3000], ['ps2:Ico', 'D:/roms/ico.iso', 2000]], ['steam:1', 'steam:2']));
-  assert.deepEqual(Object.keys(a).sort(), ['emu:ps2', 'steam']);
+  assert.deepEqual(Object.keys(a).sort(), ['emu:ps2', 'loja:epic', 'steam']);
   assert.equal(Object.keys(a.steam.jogos).length, 2, 'Epic e Jogos Locais não entram na Steam');
   const b = snapshotShelves(shelvesOf([['ps2:God of War 2', 'E:/ps2/gow.iso', 4000], ['ps2:Ico', 'D:/roms/ico.iso', 2000], ['ps2:Rez', 'D:/roms/rez.iso', 1000]], ['steam:1']));
   const { fontes } = diffSnapshots(a, b);
@@ -178,21 +178,21 @@ test('log: fonte que não respondeu não vira "tudo sumiu" e guarda a foto antig
   assert.ok(back.fontes.every(f => !f.naoLida && f.sumidos === 0 && f.novos === 0));
 });
 
-test('log: grava por fonte, primeira conferência só conta, limita a 52 e limpa', async () => {
+test('log: grava por fonte, primeira conferência só conta, limita a 120 e limpa', async () => {
   const tmp = mkTemp();
   try {
     const lc = createLibraryChecks({ dataDir: tmp, log: () => {} });
     const sh = shelvesOf([['ps2:Ico', 'D:/roms/ico.iso', 2000]], ['steam:1']);
     const e1 = await lc.record({ tipo: 'semanal', at: 1, local: { totalChecked: 5, fixed: [{ id: 'a', nome: 'Celeste' }], moved: 0, gone: 1 }, shelves: sh });
-    assert.deepEqual(e1.fontes.map(f => f.id), ['local', 'emu:ps2', 'steam']);
+    assert.deepEqual(e1.fontes.map(f => f.id), ['local', 'emu:ps2', 'loja:epic', 'steam']);
     assert.equal(e1.fontes[0].corrigidos, 1);
     assert.ok(e1.fontes[1].primeira && e1.fontes[1].novos === 0);
-    for (let i = 2; i <= 60; i++) await lc.record({ tipo: 'semanal', at: i * 60000, local: { totalChecked: 1 } });
+    for (let i = 2; i <= 130; i++) await lc.record({ tipo: 'semanal', at: i * 60000, local: { totalChecked: 1 } });
     await lc.flush();
     const again = createLibraryChecks({ dataDir: tmp, log: () => {} });
     const list = await again.list();
-    assert.equal(list.length, 52);
-    assert.equal(list[0].at, 60 * 60000);
+    assert.equal(list.length, 120);
+    assert.equal(list[0].at, 130 * 60000);
     assert.ok(fs.existsSync(path.join(tmp, 'library-snapshot.json')));
     await again.clear();
     assert.equal((await again.list()).length, 0);
@@ -206,7 +206,7 @@ test('log: IPC, ponte, rota local-logs e entrada em Configurações (P1)', () =>
     assert.ok(idx.includes(`handle('fork:local:${ch}'`), ch);
     assert.ok(rd('preload.js').includes(`'fork:local:${ch}'`), ch);
   }
-  assert.match(idx, /tipo: 'semanal', local: r, shelves:/);
+  assert.match(idx, /libScan\.start\(\{ tipo: 'auto' \}\)/);
   assert.match(rd('renderer/fork/layouts/manager.js'), /toolId === 'local-logs'[\s\S]{0,300}openModal\('history'\)/);
   assert.match(rd('renderer/fork/theme/console-settings.js'), /rowId === 'openLibLogs' \? 'history'/);
   assert.match(rd('renderer/fork/desktop/desktop-settings-native.js'), /case 'openLibLogs': env\.openTool\('local-logs'\)/);
@@ -243,9 +243,9 @@ test('log (revisão): "Conferir agora" repetido em 30 s não vira outro registro
     let list = await lc.list();
     assert.equal(list.length, 2);
     assert.equal(list[0].fontes[0].conferidos, 2);
-    for (let i = 0; i < 40; i++) await lc.record({ at: 200000 + i * 60000, local: { totalChecked: 1 } });
+    for (let i = 0; i < 60; i++) await lc.record({ at: 200000 + i * 60000, local: { totalChecked: 1 } });
     list = await lc.list();
-    assert.equal(list.filter(e => e.tipo === 'manual').length, 20);
+    assert.equal(list.filter(e => e.tipo === 'manual').length, 40);
     assert.ok(list.some(e => e.tipo === 'semanal'), 'a semanal continua');
     await lc.flush();
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

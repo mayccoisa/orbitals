@@ -147,6 +147,23 @@ async function steamCatalog({ root, appId }) {
   return { accountId, gameName, achievements };
 }
 
+// Só os ícones, de vários jogos numa leitura: completa o que foi gravado sem ícone por versões antigas.
+async function steamIcons({ root, appIds }) {
+  const out = {};
+  for (const appId of (Array.isArray(appIds) ? appIds : []).filter(id => /^\d{1,10}$/.test(id)).slice(0, 5000)) {
+    try {
+      const schema = descendant(readBinaryKv(await fs.readFile(path.join(root, 'appcache', 'stats', `UserGameStatsSchema_${appId}.bin`))), 'stats');
+      const icons = {};
+      for (const group of Object.values(schema || {})) for (const bit of Object.values(group && group.bits || {})) {
+        const url = bit && bit.name ? steamIcon(appId, (bit.display && bit.display.icon) || bit.icon) : '';
+        if (url) icons[String(bit.name).toLowerCase()] = url;
+      }
+      out[appId] = icons;
+    } catch { /* jogo sem esquema neste PC, ou arquivo ilegível: fica como está */ }
+  }
+  return out;
+}
+
 async function steamScan({ root }) {
   if (!root) return { accountId: '', appIds: [] };
   let accountId = '';
@@ -175,8 +192,10 @@ if (parentPort) {
       ? steamCatalog(workerData)
       : workerData.task === 'steamScan'
         ? steamScan(workerData)
-        : steamStats(workerData))
+        : workerData.task === 'icons'
+          ? steamIcons(workerData)
+          : steamStats(workerData))
     .then(result => parentPort.postMessage({ result }))
     .catch(error => parentPort.postMessage({ error: error.message }));
 }
-module.exports = { readBinaryKv, steamStats, importHistory, steamIcon };
+module.exports = { readBinaryKv, steamStats, importHistory, steamIcon, steamIcons };

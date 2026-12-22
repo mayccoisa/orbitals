@@ -238,6 +238,14 @@
     return out;
   }
 
+  function searchPillHtml(search, placeholder) {
+    const label = esc(placeholder || t('Buscar na biblioteca'));
+    return `<label class="fkdl-search-pill">
+          ${ICONS.search}
+          <input class="fk-search" id="rcLibSearch" type="search" aria-label="${label}" placeholder="${label}" value="${esc(search || '')}">
+        </label>`;
+  }
+
   function toolbarControlsHtml(opts) {
     const o = opts || {};
     const viewMode = o.viewMode || 'grid';
@@ -249,10 +257,7 @@
 
     return `
       <div class="fkdl-toolbar">
-        <label class="fkdl-search-pill">
-          ${ICONS.search}
-          <input class="fk-search" id="rcLibSearch" type="search" aria-label="${esc(o.placeholder || t('Buscar na biblioteca'))}" placeholder="${esc(o.placeholder || t('Buscar na biblioteca'))}" value="${esc(o.search || '')}">
-        </label>
+        ${searchPillHtml(o.search, o.placeholder)}
         <span class="fkdl-tb-sep" aria-hidden="true"></span>
         ${o.showViewToggle !== false ? `
           <div class="fkdl-pop-anchor">
@@ -430,7 +435,7 @@
     }
     if (isAll) {
       return `
-        <button type="button" role="menuitem" class="fkdl-pop-item" data-rc-rescan="1">${ic.refresh}<span>${t('Atualizar biblioteca')}</span></button>
+        <button type="button" role="menuitem" class="fkdl-pop-item" data-rc-rescan="1">${ic.refresh}<span>${t('Varrer agora')}</span></button>
         <button type="button" role="menuitem" class="fkdl-pop-item" data-local-quick="addExe">${ic.plus}<span>${t('Adicionar jogo (.exe)')}</span></button>
         <button type="button" role="menuitem" class="fkdl-pop-item" data-open-local="1">${ic.folder}<span>${t('Pastas e Jogos Locais')}</span></button>
       `;
@@ -556,6 +561,7 @@
     buildFacets,
     applyFiltersAndSort,
     toolbarControlsHtml,
+    searchPillHtml,
     activePillsHtml,
     drawerHtml,
     actionsMenuHtml,

@@ -158,7 +158,7 @@ test('ícones: tenta o segundo endereço, baixa uma vez só e recusa o que não 
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'orbitals-icons-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const calls = [];
-  const c = createIconCache({ dir, fetchImpl: async url => { calls.push(url); return { ok: /fastly/.test(url), arrayBuffer: async () => JPG }; } });
+  const c = createIconCache({ dir, fetchImpl: async url => { calls.push(url); return { ok: /cloudflare/.test(url), arrayBuffer: async () => JPG }; } });
   const url = steamIcon('440', ICON);
   assert.equal(await c.cached(url), '');
   const [a, b] = await Promise.all([c.get(url), c.get(url)]);

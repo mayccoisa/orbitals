@@ -13,6 +13,7 @@
     trophy: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6m-4 1h8"/></svg>',
     camera: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>',
     activity: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
+    cloud: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.1 10.8 3.9 3.9 0 0 1 17.5 18.5z"/></svg>',
     save: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3M8 21v-7h8v7"/></svg>',
     calendar: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
     clock: '<svg class="fkc-inline-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -94,7 +95,8 @@
     { id: 'achievements', label: t('Conquistas'), mod: 'achievements', icon: ICONS.trophy },
     { id: 'captures', label: t('Capturas'), mod: 'captures', icon: ICONS.camera },
     { id: 'activity', label: t('Atividade'), mod: 'activity', icon: ICONS.activity },
-    { id: 'saves', label: t('Cofre de saves'), mod: null, icon: ICONS.save }
+    { id: 'saves', label: t('Cofre de saves'), mod: null, icon: ICONS.save },
+    { id: 'cloud', label: t('Nuvem'), mod: null, icon: ICONS.cloud }
   ];
   const BTN_LABEL = { ok: 'A', back: 'B', x: 'X', y: 'Y', left: '←', right: '→', up: '↑', down: '↓', ud: '↕', lbrb: 'LB RB', ltrt: 'LT RT', home: 'Home', view: 'View', rs: 'RS' };
   const KEY_LABEL = { ok: 'Enter', back: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: 'Z', rt: 'C', view: 'V', menu: 'M', rs: 'R', home: 'Alt+G', left: '←', right: '→', up: '↑', down: '↓', ud: '↑↓' };
@@ -216,6 +218,7 @@
   const achievements = () => root.FORK_CONSOLE_ACHIEVEMENTS || null;
   const captures = () => root.FORK_CONSOLE_CAPTURES || null;
   const saves = () => root.FORK_CONSOLE_SAVES || null;
+  const cloudStorage = () => root.FORK_CLOUD_STORAGE || null;
   const news = () => root.FORK_CONSOLE_NEWS || null;
   const store = () => root.FORK_CONSOLE_STORE || null;
   const searchLayer = () => root.FORK_CONSOLE_SEARCH || null;
@@ -440,6 +443,7 @@
     host.classList.toggle('fkc-host-home', section === 'home' && !!home());
     if (section !== 'downloads' && downloads()) downloads().unmount();
     if (section !== 'music' && music()) music().unmount();
+    if (cloudStorage()) cloudStorage().unmount();
     if (section === 'music' && music()) {
       if (mod) mod.unmount();
       if (home()) home().unmount();
@@ -557,6 +561,11 @@
       return;
     }
     if (saves()) saves().unmount();
+    if (section === 'profile' && tab === 'cloud' && cloudStorage()) {
+      if (mod) mod.unmount();
+      cloudStorage().mount(host, ctx, { engine, openGame: (g, sh, view) => ctx && ctx.openDetails && ctx.openDetails(g, sh, view) });
+      return;
+    }
     if (section === 'profile' && tab === 'saves') {
       if (mod) mod.unmount();
       host.innerHTML = `<div class="fkc-panel"><p class="fkc-lead">${t('O Cofre de saves guarda e restaura os saves dos seus jogos.')}</p>
@@ -686,7 +695,7 @@
 
     if (zone === 'content') {
       const mod = hosted();
-      if (act === 'back' && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'store' && store()) && !(section === 'profile' && tab === 'overview' && profile()) && !(section === 'profile' && tab === 'achievements' && achievements()) && !(section === 'profile' && tab === 'captures' && captures()) && !(section === 'profile' && tab === 'saves' && saves())) {
+      if (act === 'back' && !(section === 'library' && lib()) && !(section === 'news' && news()) && !(section === 'store' && store()) && !(section === 'profile' && tab === 'overview' && profile()) && !(section === 'profile' && tab === 'achievements' && achievements()) && !(section === 'profile' && tab === 'captures' && captures()) && !(section === 'profile' && tab === 'saves' && saves()) && !(section === 'profile' && tab === 'cloud' && cloudStorage())) {
         if (section === 'library' && libDeep && mod) { libDeep = false; mod.setMod('platforms'); paintFooter(engine.context()); return true; }
         toBar();
         return true;
@@ -741,6 +750,12 @@
       }
       if (section === 'profile' && tab === 'saves' && saves()) {
         const r = saves().handleAction(act, engine);
+        if (r === 'bar' && act !== 'up') toBar();
+        else paintFooter(engine.context());
+        return true;
+      }
+      if (section === 'profile' && tab === 'cloud' && cloudStorage()) {
+        const r = cloudStorage().handleAction(act, engine);
         if (r === 'bar' && act !== 'up') toBar();
         else paintFooter(engine.context());
         return true;
@@ -892,6 +907,7 @@
     if (achievements()) achievements().unmount();
     if (captures()) captures().unmount();
     if (saves()) saves().unmount();
+    if (cloudStorage()) cloudStorage().unmount();
     if (engine) engine.reset();
     engine = null;
     if (rootEl) { rootEl.classList.remove('fkc-root'); rootEl.innerHTML = ''; }

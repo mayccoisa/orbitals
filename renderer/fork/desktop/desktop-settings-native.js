@@ -33,7 +33,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
     const f = api();
     const safe = p => Promise.resolve(p).catch(() => null);
     if (!f) { snap = { loaded: true }; return; }
-    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal, ally] = await Promise.all([
+    const [ach, guide, prof, recomp, caps, raEmu, info, emuVal, ally, scan] = await Promise.all([
       f.achievementsList ? safe(f.achievementsList({ page: 0 })) : null,
       f.guideGetConfig ? safe(f.guideGetConfig()) : null,
       f.profilesList ? safe(f.profilesList()) : null,
@@ -42,10 +42,12 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       bs() && bs().raEmulators ? safe(bs().raEmulators()) : null,
       bs() && bs().getConfig ? safe(bs().getConfig()) : null,
       f.emuValidate ? safe(f.emuValidate()) : null,
-      f.allyGetState ? safe(f.allyGetState()) : null
+      f.allyGetState ? safe(f.allyGetState()) : null,
+      f.libraryScanState ? safe(f.libraryScanState()) : null,
+      window.FORK_HUB && window.FORK_HUB.loadLibraryScan ? safe(window.FORK_HUB.loadLibraryScan()) : null
     ]);
     const consoles = new Map(((info && Array.isArray(info.consoles)) ? info.consoles : []).filter(c => c && c.id).map(c => [c.id, c]));
-    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally };
+    snap = { loaded: true, achSettings: (ach && ach.settings) || {}, guide: guide || {}, profiles: prof, recomp, caps: caps || {}, raEmu: Array.isArray(raEmu) ? raEmu : null, consoles, emuVal: emuVal || {}, ally, scan };
   }
 
   function saveCfg() {
@@ -93,6 +95,16 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       : row(t('Nenhuma loja com conta ainda'), t('Aparece aqui quando você liga a conta da Steam em Conquistas.'), '')));
   }
 
+  // Varredura (VARREDURA-BIBLIOTECA D1, D4): frequência da conta ativa, varrer agora e o histórico
+  function scanSection() {
+    const M = window.FORK_LIBRARY_SCAN;
+    if (!M || !snap.scan) return '';
+    return sec(t('Varredura da biblioteca'), t('Procura jogos novos e os que sumiram em cada plataforma. Nunca começa com um jogo aberto.'), card(
+      row(t('Varrer sozinho'), t('Vale para esta conta do Orbitals.'), `<span data-cfg="lojas.scanEvery">${sel('scan.every', M.EVERY(), snap.scan.every, t('Varrer sozinho'))}</span>`)
+      + row(t('Histórico de varreduras'), t('O saldo de cada varredura'), btn('scanLog', t('Abrir')))),
+    btn('scanNow', t('Varrer agora')));
+  }
+
   // ---------- Biblioteca ----------
   function renderLibrary(env) {
     const cfg = getCfg();
@@ -132,7 +144,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
         }).join('') : `<div class="fkdn-tr fkdn-empty" role="row"><span role="cell">${t('Nenhum console ativo ainda. Use Adicionar console para escolher os sistemas que você joga.')}</span></div>`}
       </div>`;
 
-    return sec(t('Consoles e emuladores'), t('Qual programa abre cada console e onde ficam os jogos dele.'),
+    return scanSection() + sec(t('Consoles e emuladores'), t('Qual programa abre cada console e onde ficam os jogos dele.'),
       card(table + (rest.length ? `<div class="fkds-dashed-row"><select class="fkds-select" data-dn-addsys aria-label="${t('Adicionar console')}"><option value="">+ ${t('Adicionar console')}</option>${rest.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></div>` : '')))
       + sec(t('Lojas de PC'), t('Jogos instalados pelas lojas entram sozinhos na Biblioteca.'), card(
         row('Steam', steam.path ? esc(steam.path) : t('Pasta encontrada automaticamente'), `${btn('steamPath', t('Alterar pasta'))}${sw('steam.enabled', steam.enabled !== false, 'Steam')}`)
@@ -321,6 +333,7 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
   }
 
   async function onSelect(id, v) {
+    if (id === 'scan.every') { snap.scan = await api().libraryScanSetEvery(v); return t('Frequência da varredura salva.'); }
     if (id === 'profiles.autoLogin' && api() && api().profilesSetAutoLogin) {
       const res = await api().profilesSetAutoLogin(v || '');
       if (res) snap.profiles = res;
@@ -366,6 +379,8 @@ window.FORK_DESKTOP_SETTINGS_NATIVE = (() => {
       case 'scanLocal': { if (!f.localScan) return ''; await step('scanLocal', () => f.localScan()); if (f.localState) env.set('local', await f.localState()); return t('Procura concluída.'); }
       case 'addExe': { if (!f.localPickAndAddExe) return ''; const r = await f.localPickAndAddExe(); if (r && r.state) env.set('local', r.state); return r && r.canceled ? '' : t('Jogo adicionado.'); }
       case 'openLocalModal': env.openTool('local'); return '';
+      case 'scanNow': window.FORK_HUB.scanLibrary(); return t('Varredura iniciada.');
+      case 'scanLog': env.openTool('library-scan'); return '';
       case 'openLibLogs': env.openTool('local-logs'); return '';
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); snap.recomp = f.recompState ? await f.recompState() : snap.recomp; return '';

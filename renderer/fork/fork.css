@@ -4286,12 +4286,6 @@ body.reduce-motion .fk-upd-fp-bar.indeterminate .fk-upd-fp-fill {
   flex-shrink: 0;
 }
 
-.mc-danger-confirm {
-  background: rgba(220, 38, 38, 0.28) !important;
-  border-color: rgba(248, 113, 113, 0.65) !important;
-  color: #fecaca !important;
-}
-
 .mc-slots-empty,
 .mc-empty {
   padding: 28px 20px;
