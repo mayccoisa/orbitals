@@ -60,3 +60,13 @@ Nenhuma travada acima de 5 s; a pior foi `fixSpreads`, 2,0 s. Início em 3,1 s, 
 - Aviso de fechar fora do `FORK_MODAL`; campo `pasta` no `latest.json` do site; FFmpeg "latest" sem conferência de hash.
 - `main/updates.js` consulta um repositório que não existe mais (`mayccoisa/meu-hub`) e nunca encontra nada.
 - PRs 1 e 13 ficaram fora desta versão.
+
+## Resultado do fechamento (22/12/2026)
+
+- Ensaio da migração: `instalar.ps1 -Dados` (2,3 GB reais), `atualizar.ps1` a partir da 1.37.0 e clique duplo passaram.
+- `checar.mjs --versao`: 115 casos de tela, 3 falhas novas. Todas corrigidas e repetidas com sucesso: atalho não reconhecido
+  quando o app abre pelo nome curto do Windows (`old-version.js`) e dois casos que contavam cartões escondidos na Home.
+- Régua: `console_secao_ms` melhor que a 1.37.0 no mesmo PC. `cpu_parado_pct` e `cpu_jogo_pct` acima do teto, sem conclusão:
+  o PC estava em uso e com acesso remoto, e a 1.37.0 variou de 6% a 32%. O dono dispensou a medição para esta versão.
+  Próxima versão: medir com o PC livre, olhando o processo principal com jogo aberto.
+- Seguem não verificados os itens da lista acima e o ROG Ally de verdade baixando os mods.

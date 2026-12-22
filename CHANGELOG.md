@@ -19,6 +19,9 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Botões do controle só no rodapé de dicas**, que ficou menor.
 - **Abertura 3D por plataforma (vem desligada):** mais consoles, com a mídia entrando no aparelho antes do jogo. Ligue nas Configurações.
 
+### Modo Desktop
+- **Capas do mesmo tamanho em todas as telas**, ajustadas à largura da janela. Escolha Pequenas, Médias ou Grandes na Exibição da Biblioteca.
+
 ### Guia
 - **Início do Guia mais compacto**, com as anotações do jogo e o botão Sincronizar agora.
 - **Pausar congela só o jogo:** pela opção Pausar do Guia, alguns jogos de PC levavam junto os outros programas abertos no computador. Corrigido.
@@ -32,12 +35,14 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **M1 e M2 abrem o Guia sem o Armoury Crate:** escolha "M1 e M2 do ROG Ally (F13)" em Botão do Guia. O Orbitals grava os dois botões no próprio controle, então eles respondem também no boot no modo Console. Eles deixam de fazer o que faziam no Armoury Crate enquanto a opção estiver ligada, e com o Orbitals fechado só voltam ao normal quando o Armoury Crate os regrava.
 
 ### Jogos, saves e mods
-- **Mods do seu gerenciador:** o Orbitals importa os mods do r2modman, do Thunderstore Mod Manager, do Gale e do Vortex, sem mexer no gerenciador.
+- **Mods que você já tem:** o Orbitals importa os mods do r2modman, do Thunderstore Mod Manager, do Gale, do Vortex e os que já estão na pasta do jogo, sem mexer em nada disso.
+- **Mods de um aparelho para o outro:** ao abrir a página do jogo, o Orbitals pergunta se você quer baixar os mods que enviou de outro aparelho. Por enquanto, só para a conta do dono.
 - **Ativar mods ficou mais seguro:** se algo falhar no meio, os arquivos do jogo voltam ao que eram.
 - **Memory Card na página do jogo (modo Desktop):** a aba lista as cópias guardadas e deixa restaurar.
 - **Memory Card automático:** os saves encontrados são copiados de tempos em tempos quando mudam, e o backup espera você fechar o jogo. As cópias antigas não são apagadas sozinhas.
 - **Fundo do jogo com uma imagem sua**, e busca automática no SteamGridDB quando a Steam não tem a arte.
 - **Steam da sua conta em todos os aparelhos:** os amigos aparecem sem precisar de chave em cada um.
+- **Horas de outro aparelho:** sessões que chegaram antes de o jogo estar na sua biblioteca agora entram no tempo dele.
 
 ### Abertura e atualização
 - **Abertura mais leve:** várias telas só carregam quando você entra nelas, e o portátil mostra uma tela de carregamento enquanto se prepara.

@@ -19,6 +19,9 @@ What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), sh
 - **Controller buttons only in the hints footer**, now smaller.
 - **3D opening per platform (off by default):** more consoles, with the media going into the machine before the game. Turn it on in Settings.
 
+### Desktop mode
+- **Covers are the same size on every screen**, fitted to the window width. Choose Small, Medium or Large in the Library's view menu.
+
 ### Guide
 - **More compact Guide home**, with the game's notes and a Sync now button.
 - **Pause freezes only the game:** with the Guide's Pause option, some PC games took the other open programs down with them. Fixed.
@@ -32,12 +35,14 @@ What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), sh
 - **M1 and M2 open the Guide without Armoury Crate:** pick "ROG Ally M1 and M2 (F13)" in Guide button. Orbitals writes both buttons to the controller itself, so they also respond in Console boot. While the option is on, they stop doing what they did in Armoury Crate, and with Orbitals closed they only go back to normal once Armoury Crate rewrites them.
 
 ### Games, saves and mods
-- **Mods from your manager:** Orbitals imports mods from r2modman, Thunderstore Mod Manager, Gale and Vortex without touching the manager.
+- **Mods you already have:** Orbitals imports mods from r2modman, Thunderstore Mod Manager, Gale, Vortex and the ones already in the game folder, without touching any of them.
+- **Mods from one device to another:** when you open a game's page, Orbitals asks whether to download the mods you uploaded from another device. For now, only for the owner's account.
 - **Safer mod activation:** if something fails halfway, the game's files go back to what they were.
 - **Memory Card on the game page (Desktop mode):** the tab lists the stored copies and lets you restore them.
 - **Automatic Memory Card:** the saves it finds are copied from time to time when they change, and the backup waits until you close the game. Old copies are not deleted on their own.
 - **Your own picture as the game background**, with automatic SteamGridDB search when Steam has no art.
 - **Your account's Steam on every device:** friends show up without a key on each one.
+- **Hours from another device:** sessions that arrived before the game was in your library now count toward its time.
 
 ### Startup and updates
 - **Lighter startup:** several screens only load when you open them, and the portable shows a loading screen while it gets ready.
