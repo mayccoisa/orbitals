@@ -90,11 +90,14 @@ async function lint() {
 async function testes() {
   const arquivos = fs.readdirSync(path.join(REPO, 'tests', 'fork')).filter(f => f.endsWith('.test.js')).map(f => path.join('tests', 'fork', f));
   const { out, log } = await rodar('testes', ['--test', '--test-reporter=tap', ...arquivos]);
-  const falhas = [...new Set([...out.matchAll(/^\s*not ok \d+ - (.+)$/gm)].map(m => m[1].trim()))];
+  const naoOk = [...new Set([...out.matchAll(/^\s*not ok \d+ - (.+)$/gm)].map(m => m[1].trim()))];
+  // Teste marcado `todo` sai como "not ok … # TODO", mas o node --test não o conta como falha: é pendência anotada, e aparece no resumo.
+  const pendentes = naoOk.filter(n => /\s# TODO\b/.test(n));
+  const falhas = naoOk.filter(n => !pendentes.includes(n));
   const novas = falhas.filter(n => !TESTES_CONHECIDOS.some(re => re.test(n)));
   const num = k => { const m = out.match(new RegExp(`^# ${k} (\\d+)`, 'm')); return m ? +m[1] : 0; };
   if (!num('tests')) return { ok: false, linha: `não rodou (log: ${log})` };
-  return { ok: !novas.length, linha: `${num('pass')}/${num('tests')} passaram; ${falhas.length - novas.length} falha(s) conhecida(s), ${novas.length} nova(s)`, detalhes: novas.map(n => 'nova: ' + n) };
+  return { ok: !novas.length, linha: `${num('pass')}/${num('tests')} passaram; ${falhas.length - novas.length} falha(s) conhecida(s), ${novas.length} nova(s)${pendentes.length ? `, ${pendentes.length} pendente(s) (todo)` : ''}`, detalhes: [...novas.map(n => 'nova: ' + n), ...pendentes.map(n => 'pendente: ' + n)] };
 }
 
 // ---------- régua ----------
