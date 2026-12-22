@@ -747,6 +747,17 @@ test('console-boot: com --console-shell-boot, startup() detecta e inicia os apps
   assert.equal(r.tried, true);
 });
 
+test('guardião recebe as teclas de volume de verdade, segura repetindo e solta ao sair', { skip: process.platform !== 'win32' }, t => {
+  const { testarTeclasVolume, ESPERADO } = require(path.join(ROOT, 'scripts/regressao/teclas-volume.cjs'));
+  const r = testarTeclasVolume(SHELL_HOST_CS, { vezes: 2 });
+  if (r.status === 'sem-csc') { t.skip('sem csc do .NET'); return; }
+  // ocupado na 1ª vez: outro programa segura as teclas (boot console aberto). Na 2ª seria o guardião que não soltou
+  if (r.status === 'ocupado' && r.vez === 1) { t.skip('teclas em uso por outro programa: ' + r.detalhe); return; }
+  assert.equal(r.status, 'ok', 'o guardião registra as três teclas e solta ao sair: ' + (r.detalhe || ''));
+  assert.equal(r.steps, ESPERADO.steps, 'passo de 2, sem passar de 0 e 100');
+  assert.equal(r.keys, ESPERADO.keys, 'cada toque chega uma vez; segurado repete, menos o mudo');
+});
+
 test('guardião atende as teclas de volume antes de abrir o Orbitals, só no caminho sem Explorer', () => {
   const main = SHELL_HOST_CS.slice(SHELL_HOST_CS.indexOf('private static int Main('));
   const explorerUp = main.indexOf('if (IsExplorerShellRunning()) return 0;');

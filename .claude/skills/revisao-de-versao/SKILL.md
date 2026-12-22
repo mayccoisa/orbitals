@@ -23,6 +23,8 @@ Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono a
 2. **Revisão de código do que é de risco.** Todo commit da versão que mexe em `main.js`, `main/updateflow.js`, `main/updater.js`, `main/fork/console-boot.js`, sessão de jogo (`activity`, padwatch, `second-instance`) ou dado do usuário passa pelo `eng-revisor` (ou `fork-code-reviewer`) antes de publicar. Veredito "volta" bloqueia a versão.
 3. **Roteiro de fluxo real.** Cada item é feito no app de verdade (perfil copiado ou PC do dono), não só em teste unitário:
    - atualizar de uma versão para a nova **com o boot de console ligado** e conferir que o app volta no modo otimizado, sem Explorer nem Gerenciador de Tarefas;
+   - no Ally, logo depois do login no boot de console (sem Explorer), apertar os botões físicos de volume, segurar um deles e conferir que o som muda; repetir dentro de um jogo;
+   - com um `OrbitalsGame.exe` de versão anterior ao lado do app em pasta, atualizar e conferir que o atalho da Área de Trabalho abre a versão nova, que o exe velho foi para a Lixeira e que o próximo boot sobe a mais nova;
    - abrir um jogo que precisa atualizar ou carregar antes (emulador ou loja) e conferir que só o tempo com o jogo na tela conta hora;
    - abrir o Orbitals de novo com um jogo rodando e conferir que o Guia abre;
    - fechar o app pelo menu e pelo Guia e conferir `clean` no `lifecycle-trace`;

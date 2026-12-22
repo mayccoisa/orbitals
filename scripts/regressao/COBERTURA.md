@@ -78,6 +78,8 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 | Overlay em jogo e desempenho | `renderer/fork/overlay/`, `perf-overlay.js` | sem caso | aparelho real (jogo em tela cheia) |
 | Discord, amigos Steam, Wiimote | `discord-hub.js`, `steam-friends.js`, `wiimote-gate.js` | sem caso | aparelho real (serviço ou hardware) |
 | Boot e Console boot | `console-boot.js`, `boot-coordinator.js`, `renderer/splash*.js` | todos os casos sobem o app (boot no Console e no Padrão) | coberto de tabela |
+| Boot console: volume sem o Explorer | `console-boot.js` (`SHELL_HOST_CS`) | `fluxo-console-volume-sem-explorer` | coberto com tecla real do Windows, sem mudar o som; se as teclas já estiverem em uso avisa NÃO VERIFICADO; botões físicos e login sem Explorer: aparelho real |
+| Versão antiga ao lado da nova | `old-version.js`, `console-boot.js` (alvo do boot) | `fluxo-desk-versao-antiga-sai` | coberto com .lnk e .exe reais; a Lixeira do app empacotado é aparelho real |
 | Idioma | `main/fork/i18n*.js`, `renderer/fork/i18n/` | `fluxo-desk-idioma-en` | parcial; Console sem caso |
 
 ## Pendências achadas pela suíte
