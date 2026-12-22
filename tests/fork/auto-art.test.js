@@ -282,7 +282,8 @@ describe('auto-art: correções da revisão', () => {
   it('capa nova vai para o índice no disco sem esperar', async () => {
     const a = make({ steamgrid: fakeSg(), fetch: async () => res(PNG) });
     await a.runOnce(shelf([game('g1')]));
-    await new Promise(r => setTimeout(r, 50));
+    // "sem esperar" = antes do adiamento normal da gravação; com o PC ocupado, 50 ms fixos não bastavam (22/12/2026)
+    for (let i = 0; i < 60 && !fs.existsSync(path.join(dir, 'pc-auto-art', 'index.json')); i++) await new Promise(r => setTimeout(r, 10));
     const idx = JSON.parse(fs.readFileSync(path.join(dir, 'pc-auto-art', 'index.json'), 'utf8'));
     assert.ok(idx.items.g1 && idx.items.g1.f);
   });

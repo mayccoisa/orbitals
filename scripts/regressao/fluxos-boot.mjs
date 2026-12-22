@@ -110,7 +110,8 @@ export const FLUXOS_BOOT = [
           const saida = await retireOldPortable(opts(a.NOVA));
           return { bootNova, bootVelha, maisNova, ficou, saida, alvo: shell.readShortcutLink(lnk).target, outro: shell.readShortcutLink(alheio).target, sobrou: fsm.existsSync(a.velha) };
         }, { dir, nova, velha, NOVA, VELHA, alheio: path.join(process.env.WINDIR, 'System32', 'notepad.exe') });
-        const igual = (x, y) => String(x).toLowerCase() === String(y).toLowerCase();
+        const longo = p => { try { return fs.realpathSync.native(String(p)); } catch { return String(p); } }; // Temp pode vir com o nome curto (NOMECO~1)
+        const igual = (x, y) => longo(x).toLowerCase() === longo(y).toLowerCase();
         if (!igual(r.bootNova, nova)) return `a versão nova não assumiu o boot (${r.bootNova})`;
         if (!igual(r.bootVelha, nova)) return `a versão velha tomou o boot (${r.bootVelha})`;
         if (!r.ficou || r.maisNova.skipped !== 'not-older') return `um portátil mais novo seria removido: ${JSON.stringify(r.maisNova)}`;

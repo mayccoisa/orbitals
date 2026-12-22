@@ -113,6 +113,28 @@ test('activity: a session whose game moved (old path id) goes to the one same-ti
   }
 });
 
+test('activity: sessions pulled from another device before the game was in the library are linked to it later', () => {
+  const dir = mkTempDir();
+  try {
+    activity.init({ userDataDir: dir });
+    const s = (id, title, startedAt, extra) => ({ id, title, startedAt, durationSec: 3600, ...extra });
+    const cloud = { systemId: 'cloud', source: 'hub-cloud', origin: 'cloud', deviceId: 'ally' };
+    activity.mergeSessions([
+      s('steam-1623730', 'Palworld', 1771000000000, { systemId: 'pc', source: 'playnite-ga' }),
+      s('cloud:palworld', 'Palworld', 1771100000000, cloud),
+      s('cloud:palworldcardgame', 'Palworld Card Game', 1771200000000, cloud)
+    ]);
+    const shelves = [{ id: 'pc', games: [{ id: 'steam-1623730', title: 'Palworld' }] }];
+    assert.deepEqual(activity.relinkOrphans(shelves), { relinked: 1 });
+    assert.equal(activity.byGame('steam-1623730').totalSec, 7200);
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, 'activity-sessions.json'), 'utf8')).sessions;
+    assert.equal(saved.find(x => x.startedAt === 1771100000000).deviceId, 'ally', 'continua sendo do outro aparelho');
+    assert.deepEqual(activity.relinkOrphans(shelves), { relinked: 0 });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('activity: Playnite sessions of a game added later are re-linked to the library game by title', () => {
   const dir = mkTempDir();
   try {

@@ -1,4 +1,4 @@
-/* [FORK] Configurações do Modo Console — Redesign estilo PS5 (console-settings.css) */
+/* [FORK] Configurações do Modo Console — Redesign estilo PS5 */
 .fkcs-backdrop{--u:min(calc(100vw / 1920),calc(100vh / 1080));--fs-title:max(30px,calc(46 * var(--u)));--fs-panel:max(20px,calc(28 * var(--u)));--fs-item:max(16px,calc(22 * var(--u)));--fs-body:max(15px,calc(20 * var(--u)));--fs-label:max(14px,calc(17 * var(--u)));--fs-cap:max(13px,calc(15 * var(--u)));--ic:max(22px,calc(28 * var(--u)));--glyph:max(24px,calc(30 * var(--u)));--gx:max(48px,calc(96 * var(--u)));--px:max(16px,calc(24 * var(--u)));--row-h:max(56px,calc(72 * var(--u)));--btn-h:max(34px,calc(42 * var(--u)));--gap:max(8px,calc(12 * var(--u)));--txt:rgba(255,255,255,.94);--txt-2:rgba(255,255,255,.74);--txt-muted:rgba(255,255,255,.48);--line:rgba(255,255,255,.085);--surface:rgba(255,255,255,.055);--focus-border:rgba(255,255,255,.84);--focus-fill:linear-gradient(135deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.035) 55%,rgba(255,255,255,.015) 100%);--picker-bg:#12141b;--ease:cubic-bezier(.22,1,.36,1);--dur:180ms;position:fixed;inset:0;z-index:var(--fk-z-modal,1200);display:flex;flex-direction:column;color:var(--txt);font-family:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif;font-weight:400;background:radial-gradient(ellipse 95% 75% at 10% -6%,rgba(196,178,162,.2) 0%,rgba(160,150,144,.065) 42%,transparent 72%),radial-gradient(ellipse 80% 55% at 24% 106%,rgba(154,164,184,.1) 0%,transparent 65%),linear-gradient(128deg,#101218 0%,#090b10 48%,#06070b 100%)}
 .fkcs-backdrop::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(132deg,rgba(214,198,184,.08) 0%,rgba(214,198,184,.025) 28%,transparent 54%)}
 .fkcs-shell{position:relative;z-index:1;width:100%;height:100%;display:flex;flex-direction:column;min-height:0}
@@ -11,9 +11,9 @@
 .fkcs-status:empty{display:none;margin:0;padding:0;border:0}
 .fkcs-l1{flex:1;min-height:0;display:flex;justify-content:center;padding:var(--gap) var(--gx) var(--px)}
 .fkcs-l1-list{width:min(100%,max(720px,calc(1120 * var(--u))));min-height:0;overflow-y:auto;padding:4px 6px var(--px)}
-.fkcs-l1-list::-webkit-scrollbar,.fkcs-list::-webkit-scrollbar,.fkcs-picker-list::-webkit-scrollbar{width:3px}
-.fkcs-l1-list::-webkit-scrollbar-track,.fkcs-list::-webkit-scrollbar-track,.fkcs-picker-list::-webkit-scrollbar-track{background:rgba(255,255,255,.06)}
-.fkcs-l1-list::-webkit-scrollbar-thumb,.fkcs-list::-webkit-scrollbar-thumb,.fkcs-picker-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.36);border-radius:3px}
+:is(.fkcs-l1-list,.fkcs-list,.fkcs-picker-list)::-webkit-scrollbar{width:3px}
+:is(.fkcs-l1-list,.fkcs-list,.fkcs-picker-list)::-webkit-scrollbar-track{background:rgba(255,255,255,.06)}
+:is(.fkcs-l1-list,.fkcs-list,.fkcs-picker-list)::-webkit-scrollbar-thumb{background:rgba(255,255,255,.36);border-radius:3px}
 .fkcs-l1-item,.fkcs-row,.fkcs-picker-opt{position:relative;width:100%;display:flex;align-items:center;background:transparent;border:1.5px solid transparent;border-radius:2px;color:var(--txt-2);font:inherit;text-align:start;cursor:pointer;outline:none;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}
 .fkcs-l1-item{gap:var(--px);min-height:max(60px,calc(78 * var(--u)));padding:var(--gap) var(--px)}
 .fkcs-row{flex-shrink:0;gap:var(--px);min-height:var(--row-h);padding:var(--gap) var(--px)}
@@ -74,5 +74,5 @@
 .fkcs-glyph.g-a{border-color:#5bd16a;color:#5bd16a}.fkcs-glyph.g-b{border-color:#ef5350;color:#ef5350}
 .fkcs-glyph.g-pill{border-radius:6px;border-color:rgba(255,255,255,.34);color:var(--txt-2)}
 body.perf-low .fkcs-backdrop *,body.perf-handheld .fkcs-backdrop *,body.reduce-motion .fkcs-backdrop *{transition:none}
-.fkcs-backdrop:has(> .fkcs-osk),.fkcs-backdrop:has(.fkcs-osk){background:rgba(8,9,12,.86)}
+.fkcs-backdrop:has(.fkcs-osk){background:rgba(8,9,12,.86)}
 .fkcs-osk { --fku:var(--u);--fkc-ink:var(--txt);--fkc-ink-2:var(--txt-2);--fkc-sel-bg:#f3efe8;--fkc-sel-ink:#14151a;justify-content:center;align-items:center;padding:var(--gx);box-sizing:border-box }

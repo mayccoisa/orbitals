@@ -1,6 +1,6 @@
 ﻿# Ensaio da migração do portátil com o app empacotado, isolado em -Root (LOCALAPPDATA e APPDATA falsos).
 #   powershell -ExecutionPolicy Bypass -File scripts\ensaio-migracao\instalar.ps1 -Exe <portátil .exe> -Root <pasta temporária> [-Dados <data\ real, só leitura>]
-# Pare o Orbitals antes. Config e chave da conta nunca são copiadas: nada sincroniza de verdade.
+# Pare o Orbitals antes. Config e chave da conta nunca são copiadas: nada sincroniza de verdade. A pasta de mods também não: o registro dela aponta para os jogos reais.
 param([Parameter(Mandatory)][string]$Exe,[Parameter(Mandatory)][string]$Root,[string]$Dados)
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
 $desk=Join-Path ([Environment]::GetFolderPath('Desktop')) 'Orbitals Game.lnk'
@@ -29,7 +29,7 @@ function Abre($nome,$seg){ $a=(Log $P).Count; $novo=-not (Test-Path "$dest\data\
   "== $nome"; Meus | ?{ $_.CommandLine -notmatch '--type=' } | %{ '   aberto: ' + $_.ExecutablePath.Replace($Root,'..').Replace($tmp,'TEMP') }
   Log $P | Select-Object -Skip $a | Select-String 'migrar' | %{ '   portatil: ' + $_.Line }
   "   instalado iniciou: $(Novas) · contador: $(Test-Path "$dest\data\migracao-portatil-abertura.json")" }
-if($Dados){ robocopy $Dados "$P\data" /E /NFL /NDL /NJH /NJS /XD Cache 'Code Cache' GPUCache Crashpad ally updater /XF config.json hub-config.json device.json updater-config.json captures-config.json console-boot.json guide-config.json session-state.json profiles.json | Out-Null }
+if($Dados){ robocopy $Dados "$P\data" /E /NFL /NDL /NJH /NJS /XD Cache 'Code Cache' GPUCache Crashpad ally updater mods-staging /XF config.json hub-config.json device.json updater-config.json captures-config.json console-boot.json guide-config.json session-state.json profiles.json | Out-Null }
 "dados do ensaio: $([int]((Get-ChildItem "$P\data" -Recurse -File | Measure-Object Length -Sum).Sum/1MB)) MB"
 Abre 'A instala' 120; Fecha
 Abre 'B só redireciona' 90; Fecha

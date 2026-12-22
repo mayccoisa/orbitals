@@ -612,6 +612,7 @@ function byPlatform() {
 // (1.13) Also a session whose game moved (a ROM put into a subfolder: its id is the old path, 8 sessions of Mario
 // Party Superstars on 30/11/2026): when its id is no longer in the library, it goes to the one game of the same title
 // on the same system. Stricter than the Playnite case: never across systems.
+// (1.38) Same for a session pulled from another device before its game was here ("cloud:<name>", system "cloud"): Palworld had 35.
 const PC_SHELF = id => id === 'pc' || id === 'local' || id === 'custom' || id === 'recomp' || /^pc-/.test(id);
 
 function relinkOrphans(shelves = []) {
@@ -634,7 +635,7 @@ function relinkOrphans(shelves = []) {
   const s = load();
   let relinked = 0;
   for (const x of s.sessions) {
-    const fromPlaynite = x.id.startsWith('playnite:');
+    const fromPlaynite = x.id.startsWith('playnite:') || x.id.startsWith('cloud:'); // neither knows the system of the library game
     if (!fromPlaynite && known.has(x.id)) continue; // its game is in the library: nothing to do
     let cands = byKey.get(titleKey(x.title)) || [];
     const sameSys = cands.filter(c => c.systemId === x.systemId);

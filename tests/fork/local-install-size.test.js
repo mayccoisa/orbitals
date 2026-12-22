@@ -8,7 +8,7 @@ const os = require('node:os');
 const { createLocalLibraryManager } = require('../../main/fork/local-library');
 
 test('tamanho local soma pasta e subpastas, ignora junções e recusa raízes compartilhadas', async t => {
-  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'orbitals-size-'));
+  const tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'orbitals-size-')));
   t.after(() => fs.rm(tmp, { recursive: true, force: true }));
   const dataDir = path.join(tmp, 'dados');
   const installDir = path.join(tmp, 'jogos', 'Teste');

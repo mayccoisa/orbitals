@@ -42,6 +42,18 @@ test('portátil velho: atalhos passam para o exe atual e só depois ele vai para
   assert.deepEqual(s.trashed, [s.old]);
 });
 
+test('app aberto por outro nome da mesma pasta (nome curto do Windows): o atalho ainda é reconhecido', { skip: process.platform !== 'win32' }, async t => {
+  const s = setup(t);
+  const apelido = `${s.root}-curto`; // uma junção faz o papel do NOMECO~1: dois caminhos, a mesma pasta
+  fs.symlinkSync(s.root, apelido, 'junction');
+  t.after(() => fs.rmSync(apelido, { force: true }));
+  const a = s.lnk('a.lnk', s.old);
+  const pelaCurta = path.join(apelido, path.relative(s.root, s.exe));
+  const r = await s.run({ execPath: pelaCurta });
+  assert.equal(r.moved, 1);
+  assert.equal(s.links[a], pelaCurta);
+});
+
 test('portátil mais novo, de outro produto ou de versão ilegível fica, com os atalhos dele', async t => {
   for (const o of [{ version: '1.38.0-nightling.21' }, { version: '1.38.0' }, { version: '' }, { product: 'Outro' }]) {
     const s = setup(t, o);
