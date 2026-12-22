@@ -24,6 +24,7 @@ Origem: a versão do idioma subiu para o PC de jogos com três bugs que o dono a
 3. **Roteiro de fluxo real.** Cada item é feito no app de verdade (perfil copiado ou PC do dono), não só em teste unitário:
    - atualizar de uma versão para a nova **com o boot de console ligado** e conferir que o app volta no modo otimizado, sem Explorer nem Gerenciador de Tarefas;
    - no Ally, logo depois do login no boot de console (sem Explorer), apertar os botões físicos de volume, segurar um deles e conferir que o som muda; repetir dentro de um jogo;
+   - no Ally, no boot de console (sem Explorer), apertar o M1 e o M2 cerca de 2 min depois do login e de novo aos 5 min, e conferir que o Guia abre nas duas vezes: em 21/12/2026 o Armoury Crate subiu e morreu logo depois (falha conhecida até o conserto);
    - com um `OrbitalsGame.exe` de versão anterior ao lado do app em pasta, atualizar e conferir que o atalho da Área de Trabalho abre a versão nova, que o exe velho foi para a Lixeira e que o próximo boot sobe a mais nova;
    - abrir um jogo que precisa atualizar ou carregar antes (emulador ou loja) e conferir que só o tempo com o jogo na tela conta hora;
    - abrir o Orbitals de novo com um jogo rodando e conferir que o Guia abre;

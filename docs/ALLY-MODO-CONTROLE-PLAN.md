@@ -148,5 +148,10 @@ trata o Armoury Crate; ler os botões direto do chip é ideia não testada).
   dado como "left in background" aos 46 s (`return true`) e no mesmo segundo o Windows recusou a ativação
   (`0x80040900`, evento 5961 do TWinUI). O processo de pé hoje nasceu às 23:27:17, 3 s depois do Explorer. As macros do
   M1/M2 são executadas por esse app, então ficam mudas até o Explorer subir. O vigia registra sucesso falso.
+- **A tela "Botão do Guia" não gravava nada (consertado, 22/12/2026):** ela chama `guideSetConfig`, que nunca existiu no
+  `preload.js`. A tecla do M1 (F13), o botão do controle e a chave do R3 eram escolhidos e perdidos. Agora chegam ao
+  `guide:setConfig`.
+- **Testes do M1/M2:** `guide-m1-hotkey.test.js` e os casos `fluxo-console-m1-guia` e `fluxo-desk-m1-guia` cobrem da tecla
+  em diante. O sucesso falso do vigia está em `console-boot.test.js` como `todo`: tire a marca junto com o conserto.
 - **Próximo passo (decisão do dono, revê a D4):** gravar o M1/M2 direto no chip, sem o Armoury Crate. Falta confirmar o
   formato completo do bloco `5A D1 02 08 2C` e testar no aparelho.

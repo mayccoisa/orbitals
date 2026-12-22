@@ -1971,6 +1971,7 @@ function registerIpc() {
     return ally.getState();
   });
   handle('fork:ally:setMode', o => (ally ? ally.setMode(str(obj(o).mode, 20)) : { ok: false, reason: 'unsupported' }));
+  handle('guide:getConfig', () => guide.getConfig());
   handle('guide:setConfig', async patch => {
     patch = obj(patch);
     let access = null;

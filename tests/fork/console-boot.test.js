@@ -512,6 +512,16 @@ test('app da Store (d): processo que nunca sobe: 3 tentativas, desiste e ativa u
   } finally { r.done(); }
 });
 
+// (dono, 21/12/2026) Boot de 23:13 no Ally: o vigia deu o app como "left in background" e o Windows o encerrou em
+// seguida, sem Explorer. M1/M2 mudos e nada no log. FALHA CONHECIDA: tire o todo junto com o conserto.
+test('M1/M2: Armoury Crate que morre depois de subir não pode contar como sucesso', { todo: 'sem Explorer o app morre e o vigia não vê; conserto pendente (docs/ALLY-MODO-CONTROLE-PLAN.md)' }, async () => {
+  const r = storeRig({ procAt: st => st.clock >= 2000 && st.clock < 46000 });
+  try {
+    const ok = await r.run();
+    assert.ok(ok === false || r.st.clock > 46000, `o vigia parou de olhar aos ${r.st.clock / 1000} s e registrou sucesso`);
+  } finally { r.done(); }
+});
+
 // (dono, 20/12/2026) Sem Explorer o Armoury Crate leva ~27 s a frio para mostrar a janela
 test('app da Store (a2): janela aos 30 s na 1ª tentativa vem para a frente', async () => {
   const r = storeRig({ procAt: st => st.clock >= 2000, windowAt: st => st.clock >= 30000 });
