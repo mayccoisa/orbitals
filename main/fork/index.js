@@ -55,7 +55,6 @@ const { createBootCoordinator } = require('./boot-coordinator');
 const emuHotkeys = require('./emu-hotkeys');
 const { isSameOrInside, dangerousRootReason } = require('./util/safe-path');
 const fsx = require('./util/fsx');
-const { isInside } = require('./util/safe-path');
 const { sobDemanda, vivo, aoCriar, aquecer: aquecerSobDemanda, setLog: setLogSobDemanda } = require('./util/sob-demanda'); // [FORK] boot em estágios, fatia 3
 
 let repackAccessStateRef = null; // registerIpc guarda aqui: a troca de perfil (init) avisa o acesso aos repacks
@@ -70,6 +69,7 @@ let localWatch = null; // [FORK] Jogos Locais: monitored folders watched, new ga
 let localCheck = null; // [FORK] Jogos Locais: conferência semanal (JOGOS-LOCAIS-SAUDE fatia 4)
 let libChecks = null; // [FORK] Logs da biblioteca (fatias 5–7): um registro por conferência, por fonte
 let libScan = null; // [FORK] varredura da biblioteca
+let gameInstallDir = async () => ''; // pasta de instalação de um jogo de PC (mods e Abrir pasta local)
 let recomp = null; // RecompLauncher's games on the Recompilações shelf (docs/RECOMP-LAUNCHER-PLAN.md)
 let recompManual = null; // recomps kept by hand in folders the owner chose (slice 3)
 let recompManualTimer = null;
@@ -1675,35 +1675,13 @@ function registerIpc() {
   });
   handle('fork:game:openFolder', async o => {
     const a = obj(o);
-    const id = str(a.id, 240);
-    const g = id ? deps.pcgames.byId(id) : null;
-    if (g) {
-      if (g.exe && (await fsx.isFile(g.exe))) { shell.showItemInFolder(g.exe); return { ok: true }; }
-      if (g.dir && (await fsx.isDir(g.dir))) { await shell.openPath(g.dir); return { ok: true }; }
-    }
-    const sysId = str(a.systemId, 40);
-    const file = str(a.file, 512);
-    if (sysId && deps.getConfig) {
-      const cfg = deps.getConfig();
-      const sysCfg = cfg && cfg.systems && cfg.systems[sysId];
-      const dirs = [];
-      if (sysCfg && sysCfg.romDir) dirs.push(sysCfg.romDir);
-      if (sysCfg && Array.isArray(sysCfg.romDirs)) dirs.push(...sysCfg.romDirs);
-      for (const rawDir of dirs) {
-        const romDir = path.resolve(String(rawDir || ''));
-        if (!romDir || !(await fsx.isDir(romDir))) continue;
-        if (file) {
-          const cand = path.resolve(romDir, file);
-          if (isInside(cand, romDir) && (await fsx.isFile(cand))) {
-            shell.showItemInFolder(cand);
-            return { ok: true };
-          }
-        }
-        await shell.openPath(romDir);
-        return { ok: true };
-      }
-    }
-    return { ok: false, error: t('Pasta local deste jogo não encontrada.') };
+    const hit = await require('./game-folder').findGameFolder({ id: str(a.id, 1200), systemId: str(a.systemId, 40), file: str(a.file, 1024) },
+      { byId: deps.pcgames.byId, getInstallDir: gameInstallDir, getCfg: deps.getCfg });
+    if (!hit) { logf('open game folder: not found for', str(a.systemId, 40), str(a.id, 200)); return { ok: false, error: t('Pasta local deste jogo não encontrada.') }; }
+    if (hit.select) { shell.showItemInFolder(hit.select); return { ok: true }; }
+    const err = await shell.openPath(hit.open);
+    if (err) { logf('open game folder:', err); return { ok: false, error: t('Não foi possível abrir a pasta.') }; }
+    return { ok: true };
   });
 
   // store
@@ -2786,6 +2764,7 @@ function init(d) {
     }
     return '';
   };
+  gameInstallDir = resolveGameInstallDir;
   mods = sobDemanda('mods', () => require('./mods').createModsManager({
     dataDir,
     getGameDir: resolveGameInstallDir,

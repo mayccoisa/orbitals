@@ -90,8 +90,13 @@
     if (act === 'rename') return openRename(h);
     if (act === 'cover') return openCoverSearch(h);
     if (act === 'folder') {
-      if (fork.openGameFolder) return fork.openGameFolder({ id: st.game.id, systemId: st.shelf && st.shelf.id, file: st.game.file }).catch(e => console.warn('[fork:desktop-menu] abrir pasta:', e && e.message));
-      if (fork.localOpenFolder) return fork.localOpenFolder(st.game.id).catch(e => console.warn('[fork:desktop-menu] abrir pasta:', e && e.message));
+      const req = fork.openGameFolder ? fork.openGameFolder({ id: st.game.id, systemId: st.shelf && st.shelf.id, file: st.game.file }) : fork.localOpenFolder && fork.localOpenFolder(st.game.id);
+      return Promise.resolve(req).catch(e => ({ ok: false, error: e && e.message })).then(res => {
+        if (res && res.ok) return;
+        const msg = (res && res.error) || t('Pasta local deste jogo não encontrada.');
+        if (root.FORK_BG_ACTIVITY && root.FORK_BG_ACTIVITY.toast) root.FORK_BG_ACTIVITY.toast(msg, st.game.title || '', { kind: 'err', dedupeMs: 1500 });
+        else console.warn('[fork:desktop-menu] abrir pasta:', msg);
+      });
     }
     if (act === 'emu' && app().launchEmulator) return app().launchEmulator(st.shelf.id).catch(e => console.warn('[fork:desktop-menu] emulador:', e && e.message));
     if (act === 'studio' && st.ctx && st.ctx.openSettings) {

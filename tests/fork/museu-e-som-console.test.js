@@ -55,7 +55,6 @@ test('Menu de clique direito Desktop: buildItems inclui Editar jogo e Abrir past
   const pre = read('preload.js');
   const desk = read('renderer/fork/layouts/recomp-hub.js');
   assert.match(idx, /handle\('fork:game:openFolder'/);
-  assert.match(idx, /isInside\(cand,\s*romDir\)/);
   assert.match(pre, /openGameFolder:\s*o\s*=>\s*call\('fork:game:openFolder'/);
   assert.match(desk, /card\.addEventListener\('contextmenu'/);
   assert.match(desk, /fork\/desktop\/desktop-context-menu\.js/);

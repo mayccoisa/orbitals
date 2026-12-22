@@ -2,6 +2,12 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.0-nightling.2] · 2026-12-22
+
+### Improvements and fixes
+- **Open the game's local folder:** works again from the right-click menu. Console games open with the file selected, and Steam games open their install folder.
+- **Notice when the folder can't be opened:** in Desktop mode, the error now shows in the corner of the screen with the game's name.
+
 ## [1.39.0-nightling.1] · 2026-12-22
 
 ### What's new

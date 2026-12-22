@@ -2,6 +2,12 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.0-nightling.2] - 2026-12-22
+
+### Melhorias e Correções
+- **Abrir pasta local do jogo:** volta a funcionar no clique direito. Jogo de console abre com o arquivo selecionado, e jogo da Steam abre a pasta de instalação.
+- **Aviso quando a pasta não abre:** no modo Desktop, o erro agora aparece no canto da tela com o nome do jogo.
+
 ## [1.39.0-nightling.1] - 2026-12-22
 
 ### Novidades

@@ -113,6 +113,13 @@
     return Promise.resolve({ ok: false });
   }
 
+  // o aviso do Desktop é o da atividade em segundo plano: o da Prateleira não existe neste modo e o erro sumia
+  function folderFailed(game, error) {
+    const msg = error || t('Pasta local deste jogo não encontrada.');
+    if (root.FORK_BG_ACTIVITY && root.FORK_BG_ACTIVITY.toast) root.FORK_BG_ACTIVITY.toast(msg, (game && game.title) || '', { kind: 'err', dedupeMs: 1500 });
+    else console.warn('[fork:desktop-menu] abrir pasta:', msg);
+  }
+
   function loadCoverSearchScript() {
     if (root.FORK_DESKTOP_COVER_SEARCH) return Promise.resolve(true);
     return new Promise(resolve => {
@@ -305,9 +312,7 @@
           openEditModal({ game, shelf, ctx, onChanged });
         } else if (act === 'folder') {
           const res = await openFolderFor(game, shelf).catch(err => ({ ok: false, error: err && err.message }));
-          if ((!res || !res.ok) && root.Shelf && root.Shelf.toast) {
-            root.Shelf.toast((res && res.error) || t('Pasta local deste jogo não encontrada.'));
-          }
+          if (!res || !res.ok) folderFailed(game, res && res.error);
         } else if (act === 'hide') {
           if (bridge() && bridge().setHidden) bridge().setHidden(game.id, true);
           if (onChanged) onChanged();

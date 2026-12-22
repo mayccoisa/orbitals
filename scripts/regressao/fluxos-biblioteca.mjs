@@ -289,6 +289,42 @@ export const FLUXOS_BIBLIOTECA = [
     }
   },
   {
+    // 22/12/2026: o menu só funcionava para jogo local; console e Steam falhavam calados. O shell é trocado para não abrir janela.
+    id: 'fluxo-desk-abrir-pasta', tema: 'padrao', toca: [...DESK, 'renderer/fork/desktop/desktop-context-menu', 'main/fork/game-folder', 'main/fork/index.js'],
+    descricao: 'Desktop: clique direito, Abrir pasta local, mostra o arquivo do jogo de console, do local e da Steam; sem pasta, o aviso aparece',
+    rodar: async (page, h) => {
+      const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'all')); if (m) return m;
+      await h.app.evaluate(({ shell }) => {
+        global.__e2ePasta = { orig: [shell.showItemInFolder, shell.openPath], aberto: [] };
+        shell.showItemInFolder = p => { global.__e2ePasta.aberto.push(p); };
+        shell.openPath = async p => { global.__e2ePasta.aberto.push(p); return ''; };
+      });
+      const abrir = async gid => {
+        await h.app.evaluate(() => { global.__e2ePasta.aberto.length = 0; });
+        const achou = await ate(page, `(() => { const g = document.querySelector('#forkHub .rc-main'); const c = [...document.querySelectorAll('#forkHub .rc-card[data-gid]')].find(e => e.dataset.gid === ${JSON.stringify(gid)});
+          if (c) { c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 20 })); return true; }
+          g.scrollTop = g.scrollTop + g.clientHeight >= g.scrollHeight - 2 ? 0 : g.scrollTop + g.clientHeight * 0.7; return false; })()`, 15000);
+        if (!achou) return 'sem cartão';
+        const c = await clicar(page, '.fkd-ctx-menu [data-ctx-act="folder"]'); if (c) return c;
+        await page.waitForTimeout(900);
+        return (await h.app.evaluate(() => global.__e2ePasta.aberto.slice())).join('|');
+      };
+      try {
+        const alvos = await page.evaluate(`(() => { const s = BS_FORK_BRIDGE.getShelves(); const g = id => ((s.find(x => x.id === id) || {}).games || []); const st = g('pc').find(x => /^steam-\\d+$/.test(x.id)); return { sw: g('sw')[0], steam: st && st.id }; })()`);
+        const sw = await abrir(alvos.sw.id);
+        if (sw !== alvos.sw.file) return `console abriu "${sw}", esperava ${alvos.sw.file}`;
+        const loc = await abrir(LOCAIS[1].id);
+        if (!/E2E-Beta[\\/]JogoFalso\.exe$/.test(loc)) return `local abriu "${loc}"`;
+        if (alvos.steam) { const s = await abrir(alvos.steam); if (!/steamapps[\\/]common[\\/][^|]+$/i.test(s)) return `Steam (${alvos.steam}) abriu "${s}"`; } // só em PC com Steam
+        await h.app.evaluate(({ shell }) => { shell.openPath = async () => 'negado'; shell.showItemInFolder = () => { throw new Error('negado'); }; });
+        await abrir(alvos.sw.id);
+        return (await ate(page, `!!document.querySelector('.fk-bg-toast.is-err')`, 3000)) ? null : 'a falha não mostrou aviso';
+      } finally {
+        await h.app.evaluate(({ shell }) => { [shell.showItemInFolder, shell.openPath] = global.__e2ePasta.orig; });
+      }
+    }
+  },
+  {
     id: 'fluxo-desk-bib-locais', tema: 'padrao', toca: [...DESK, 'main/fork/local-library'],
     descricao: 'Desktop: Jogos Locais lista os três jogos da local-library.json semeada',
     rodar: async page => {
