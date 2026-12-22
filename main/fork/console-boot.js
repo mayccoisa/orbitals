@@ -908,7 +908,8 @@ function createConsoleBootManager(options = {}) {
     startupAppsDelayMs = 3000, // [FORK] testes usam 0
     getRepackConfig = () => null,
     onStateChanged = () => {},
-    log = () => {}
+    onStoreAppSettled = () => {},
+  log = () => {}
   } = options;
 
   const cfgPath = path.join(dataDir, 'console-boot.json');
@@ -1106,6 +1107,25 @@ function createConsoleBootManager(options = {}) {
     const tList = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'tasklist.exe');
     const r = await execAsync(tList, ['/FI', 'IMAGENAME eq explorer.exe', '/NH'], { timeout: 2500 });
     return /explorer\.exe/i.test(r.stdout);
+  }
+
+  // O portátil virou app instalado: o registro ainda chama o guardião do data\ antigo. Passa para o deste app.
+  // Boot console desligado fica desligado.
+  async function adoptShellBoot() {
+    if (platform !== 'win32') return false;
+    const cur = String(await readShellValue() || '');
+    if (!/MeuHubShellHost\.exe"\s+shell/i.test(cur)) return false;
+    const hostExe = await ensureShellHostReady();
+    if (!hostExe) throw new Error('guardião do boot não compilado');
+    writeShellTargetManifest();
+    const cmd = buildExpectedShellCommand(hostExe);
+    if (cur.toLowerCase() === cmd.toLowerCase()) return false;
+    regAdapter.setShellValue(cmd);
+    shellRead = { at: Date.now(), registered: true };
+    cfg.shellBootEnabled = true;
+    persistConfig();
+    logc('Console Shell Boot moved to this app:', cmd);
+    return true;
   }
 
   async function setShellBootEnabled(enabled) {
@@ -1416,6 +1436,7 @@ function createConsoleBootManager(options = {}) {
     pollIntervalMs = 1000,
     attemptWaitsMs = [45000, 60000, 60000],
     focusHoldAfterMs = 5000,
+    confirmMs = 15000,
     now = () => Date.now(),
     sleep = ms => new Promise(r => setTimeout(r, ms))
   } = {}) {
@@ -1462,6 +1483,13 @@ function createConsoleBootManager(options = {}) {
       }
 
       lastProc = await procRunning();
+      let died = false;
+      if (lastProc) {
+        // (Ally, 21/12/2026) sem Explorer o Windows encerra o app logo depois de ele subir: só conta quem continua de pé
+        suppressFocus(0);
+        for (const tC = now(); lastProc && now() - tC < confirmMs;) { await sleep(pollIntervalMs); lastProc = await procRunning(); }
+        died = !lastProc;
+      }
       if (lastProc) {
         // (dono, 20/12/2026) Sem Explorer o Armoury Crate pode nunca mostrar janela, mas o processo rodando já faz
         // o M1/M2 funcionarem: fica em segundo plano e nunca é encerrado (encerrar só piorava: 0x80040900 em seguida)
@@ -1469,7 +1497,7 @@ function createConsoleBootManager(options = {}) {
         logc(`store app running without visible window after ${Math.round((now() - t0) / 1000)} s${hungErr ? ` (activation ${hungErr})` : ''}, left in background: ${item.name}`);
         return true;
       }
-      const why = hungErr ? `activation ${hungErr}` : `process not running after ${Math.round(waitMs / 1000)} s`;
+      const why = died ? 'process closed by Windows right after starting' : hungErr ? `activation ${hungErr}` : `process not running after ${Math.round(waitMs / 1000)} s`;
       if (attempt === total - 1) {
         suppressFocus(0);
         const explorerRunning = await isExplorerShellRunning().catch(() => false);
@@ -1499,7 +1527,7 @@ function createConsoleBootManager(options = {}) {
           continue;
         }
         // não segura os outros apps da lista enquanto aguarda a janela (até ~2 min com as novas tentativas)
-        const go = () => activateStoreApp(item).catch(e => logc('store app activation error:', item.name, e.message));
+        const go = () => activateStoreApp(item).catch(e => logc('store app activation error:', item.name, e.message)).then(onStoreAppSettled);
         if (storeDelayMs > 0) {
           logc(`store app delayed ${Math.round(storeDelayMs / 1000)} s after boot: ${item.name}`);
           const t = setTimeout(go, storeDelayMs);
@@ -1936,6 +1964,7 @@ function createConsoleBootManager(options = {}) {
     getState,
     updateConfig,
     setShellBootEnabled,
+    adoptShellBoot,
     addCustomStartupApp,
     removeCustomStartupApp,
     startCustomGamingApps,

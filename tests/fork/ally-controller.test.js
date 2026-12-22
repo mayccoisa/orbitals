@@ -125,7 +125,7 @@ test('fora do Windows nada roda', async () => {
 
 test('parseHelperOutput lê a última linha JSON e recusa PID estranho', () => {
   assert.deepStrictEqual(parseHelperOutput('lixo\r\n{"ok":true,"found":true,"pid":"1B4C"}\r\n'),
-    { ok: true, found: true, pid: '1B4C', error: '', warn: '' });
+    { ok: true, found: true, pid: '1B4C', error: '', keys: '', warn: '' });
   assert.strictEqual(parseHelperOutput('{"ok":true,"found":true,"pid":"../x"}').pid, '');
   assert.strictEqual(parseHelperOutput('').ok, false);
   assert.strictEqual(parseHelperOutput('{nao json').ok, false);
@@ -312,4 +312,72 @@ test('aviso de troca que lança erro não derruba a troca', async () => {
   const r = await ally.setMode('desktop');
   assert.strictEqual(r.ok, true);
   assert.strictEqual(ally.getState().applied, 'desktop');
+});
+
+// ---- M1/M2 abrindo o Guia, gravados no chip (22/12/2026) ----
+function chipComTeclas(over = {}) {
+  const calls = [];
+  return { calls, runHelper: async (action, mode, keys = 0) => { calls.push([action, mode, keys]); return { ok: true, found: true, pid: '1B4C', error: '', keys: keys ? 'ok' : '', ...over }; } };
+}
+
+test('M1/M2: com F13 escolhido, o boot e cada troca de modo gravam as teclas', async () => {
+  const dir = tmpDir(); const chip = chipComTeclas(); const on = [];
+  const ally = make(dir, chip, { guideKeys: () => true, onKeys: x => on.push(x) });
+  await ally.startup();
+  await ally.setMode('desktop');
+  assert.deepStrictEqual(chip.calls, [['set', 1, 1], ['set', 3, 1]]);
+  assert.deepStrictEqual(on, [true, true]);
+  assert.strictEqual(readCfg(dir).keysBound, true);
+});
+
+test('M1/M2: quem não escolheu F13 nunca tem os botões mexidos; quem desliga volta ao padrão uma vez', async () => {
+  const dir = tmpDir(); const chip = chipComTeclas(); const on = [];
+  const ally = make(dir, chip, { guideKeys: () => false, onKeys: x => on.push(x) });
+  await ally.startup();
+  await ally.reapply('volta da suspensão');
+  assert.deepStrictEqual(chip.calls, [['set', 1, 0]]);
+  await ally.setGuideKeys(true);
+  await ally.reapply('depois do Armoury Crate');
+  await ally.setGuideKeys(false);
+  await ally.reapply('volta da suspensão');
+  assert.deepStrictEqual(chip.calls.slice(1), [['set', 1, 1], ['set', 1, 1], ['set', 1, 2]]);
+  assert.deepStrictEqual(on, [true, true, false]);
+  assert.strictEqual('keysBound' in readCfg(dir), false);
+});
+
+test('M1/M2: o chip recusar as teclas não derruba a troca de modo, e o log conta', async () => {
+  const dir = tmpDir(); const logs = [];
+  const ally = make(dir, chipComTeclas({ keys: 'setfeature 31' }), { guideKeys: () => true, log: (...x) => logs.push(x.join(' ')), onKeys: () => assert.fail('não gravou') });
+  assert.strictEqual((await ally.startup()).ok, true);
+  assert.ok(logs.some(l => l.includes('M1/M2 não gravados') && l.includes('setfeature 31')));
+});
+
+test('M1/M2: o C# de verdade compila e o bloco enviado é o do Handheld Companion', { skip: process.platform !== 'win32' }, async () => {
+  const s = buildHelperScript('C:\\x.dll');
+  const cs = s.slice(s.indexOf("$src = @'") + 9, s.indexOf("\n'@"));
+  const probe = cs.replace(/using \(var h = CreateFile\(p, 0xC0000000[^\n]*\n\s*if \(h\.IsInvalid\) return "open[^\n]*/g, '{').replace(/return HidD_SetFeature\(h, buf, buf\.Length\) \? "ok"[^;]*;/g, 'return BitConverter.ToString(buf);');
+  const f = path.join(tmpDir(), 'p.ps1');
+  fs.writeFileSync(f, "\ufeff$src = @'" + probe + "\n'@\nAdd-Type -TypeDefinition $src\n1, 2 | % { [OrbitalsAllyHid]::SetKeys('', $_) }", 'utf8');
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8' }).trim().split(/\r?\n/);
+  const hex = o => { const b = Buffer.alloc(64); for (const [i, v] of Object.entries(o)) b[i] = v; return b.toString('hex').toUpperCase().match(/../g).join('-'); };
+  assert.deepStrictEqual(out, [
+    hex({ 0: 0x5A, 1: 0xD1, 2: 2, 3: 8, 4: 0x2C, 5: 2, 7: 0x28, 27: 2, 29: 0x30 }),
+    hex({ 0: 0x5A, 1: 0xD1, 2: 2, 3: 8, 4: 0x2C, 5: 2, 7: 0x8E, 16: 2, 18: 0x8E, 27: 2, 29: 0x8F, 38: 2, 40: 0x8F })
+  ]);
+});
+
+test('M1/M2: chip que some na volta da suspensão é regravado sozinho, e a troca de modo continua funcionando', async () => {
+  const dir = tmpDir(); const chip = chipComTeclas(); let fora = 0;
+  const real = chip.runHelper;
+  chip.runHelper = async (...a) => { const r = await real(...a); return fora-- > 0 ? { ok: true, found: false, pid: '', error: '', keys: '' } : r; };
+  const ally = make(dir, chip, { guideKeys: () => true });
+  await ally.startup();
+  fora = 2;
+  assert.strictEqual((await ally.reapply('volta da suspensão')).ok, true);
+  assert.strictEqual(chip.calls.length, 4, 'boot + 2 sem achar + 1 que gravou');
+  fora = 9;
+  assert.strictEqual((await ally.reapply('volta da suspensão')).ok, false);
+  assert.strictEqual(chip.calls.length, 7, 'desiste depois de 3');
+  fora = 0;
+  assert.strictEqual((await ally.setMode('desktop')).ok, true);
 });

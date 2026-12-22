@@ -1012,12 +1012,25 @@ function trashRootDir() {
   return backupsRoot ? path.join(backupsRoot, '_trash') : '';
 }
 
+let trashChain = Promise.resolve();
+// Uma operação da lixeira por vez: duas juntas gravavam a lista por cima uma da outra e o backup sumia das duas telas
+function inTrash(fn) {
+  return (...args) => {
+    const run = trashChain.then(() => fn(...args));
+    trashChain = run.catch(() => {}); // quem chamou recebe o erro; a fila segue
+    return run;
+  };
+}
+
 async function loadTrashManifest() {
   const dir = trashRootDir();
   if (!dir) return { items: [] };
   const data = await fsx.readJson(path.join(dir, 'trash.json'), { items: [] });
-  return { items: Array.isArray(data && data.items) ? data.items : [] };
+  // o caminho sai do id: a pasta de dados pode ter mudado de lugar
+  return { items: (Array.isArray(data && data.items) ? data.items : []).map(it => it && /^[\w-]+$/.test(String(it.id)) ? { ...it, trashPath: path.join(dir, `${it.id}.zip`) } : it) };
 }
+
+const unlinkIfThere = f => fsp.unlink(f).catch(e => { if (e.code !== 'ENOENT') throw e; });
 
 async function saveTrashManifest(manifest) {
   const dir = trashRootDir();
@@ -1026,7 +1039,7 @@ async function saveTrashManifest(manifest) {
   await fsx.writeJsonAtomic(path.join(dir, 'trash.json'), { items: manifest.items || [] }, true);
 }
 
-async function listTrash(nowMs = Date.now()) {
+const listTrash = inTrash(async function (nowMs = Date.now()) {
   const dir = trashRootDir();
   if (!dir) return [];
   const manifest = await loadTrashManifest();
@@ -1038,7 +1051,7 @@ async function listTrash(nowMs = Date.now()) {
     const exists = await fsx.isFile(it.trashPath);
     if (expired || !exists) {
       if (exists && isInside(it.trashPath, dir)) {
-        await fsp.unlink(it.trashPath).catch(() => {});
+        try { await unlinkIfThere(it.trashPath); } catch (e) { logf('expired trash item kept:', it.title, e.message); kept.push({ ...it, daysLeft: 1 }); continue; }
       }
       changed = true;
       continue;
@@ -1048,7 +1061,7 @@ async function listTrash(nowMs = Date.now()) {
   }
   if (changed) await saveTrashManifest({ items: kept.map(({ daysLeft, ...rest }) => rest) });
   return kept.sort((a, b) => (Number(b.deletedAt) || 0) - (Number(a.deletedAt) || 0));
-}
+});
 
 async function updateSnapshotMeta({ zipPath, note, pinned }) {
   if (!zipPath || !backupsRoot) throw new Error('Backup inválido.');
@@ -1075,7 +1088,7 @@ async function updateSnapshotMeta({ zipPath, note, pinned }) {
   return { ok: true, meta: next };
 }
 
-async function deleteSnapshot({ zipPath, entryId = '', title = '', systemId = '' }) {
+const deleteSnapshot = inTrash(async function ({ zipPath, entryId = '', title = '', systemId = '' }) {
   if (!zipPath || !backupsRoot) return { ok: false };
   const zip = String(zipPath);
   const tDir = trashRootDir();
@@ -1097,18 +1110,7 @@ async function deleteSnapshot({ zipPath, entryId = '', title = '', systemId = ''
   const zst = await fsx.statOrNull(zip);
   const now = Date.now();
   const trashId = `${now}-${Math.random().toString(36).slice(2, 8)}`;
-  await fsp.mkdir(tDir, { recursive: true });
   const trashPath = path.join(tDir, `${trashId}.zip`);
-  try {
-    await fsp.rename(zip, trashPath);
-  } catch {
-    await fsp.copyFile(zip, trashPath);
-    await fsp.unlink(zip);
-  }
-  if (map[file]) {
-    delete map[file];
-    await fsx.writeJsonAtomic(idxFile, map, true);
-  }
 
   const st = await loadStore();
   const known = (entryId && st.entries && st.entries[entryId])
@@ -1130,12 +1132,27 @@ async function deleteSnapshot({ zipPath, entryId = '', title = '', systemId = ''
   };
   const manifest = await loadTrashManifest();
   manifest.items.unshift(item);
-  await saveTrashManifest(manifest);
+  await saveTrashManifest(manifest); // antes de mover: se a lista não grava, o backup fica onde está
+  try {
+    try { await fsp.rename(zip, trashPath); } catch {
+      await fsp.copyFile(zip, trashPath); // outro disco, ou o arquivo preso por instantes
+      await fsp.unlink(zip);
+    }
+  } catch (e) {
+    await fsp.unlink(trashPath).catch(() => {}); // cópia pela metade, se houver
+    manifest.items.shift();
+    await saveTrashManifest(manifest);
+    throw e;
+  }
+  if (map[file]) {
+    delete map[file];
+    await fsx.writeJsonAtomic(idxFile, map, true);
+  }
   logf('moved snapshot to trash (30d):', item.title, file);
   return { ok: true, trashed: item };
-}
+});
 
-async function restoreFromTrash({ trashId }) {
+const restoreFromTrash = inTrash(async function ({ trashId }) {
   const dir = trashRootDir();
   if (!dir || !trashId) throw new Error('Item da lixeira inválido.');
   const manifest = await loadTrashManifest();
@@ -1171,9 +1188,9 @@ async function restoreFromTrash({ trashId }) {
   await saveTrashManifest(manifest);
   logf('restored snapshot from trash:', item.title, fileName);
   return { ok: true, restoredFile: fileName };
-}
+});
 
-async function purgeTrashItem({ trashId }) {
+const purgeTrashItem = inTrash(async function ({ trashId }) {
   const dir = trashRootDir();
   if (!dir || !trashId) return { ok: false };
   const manifest = await loadTrashManifest();
@@ -1181,27 +1198,26 @@ async function purgeTrashItem({ trashId }) {
   if (idx < 0) return { ok: false };
   const item = manifest.items[idx];
   if (item && item.trashPath && isInside(item.trashPath, dir)) {
-    await fsp.unlink(item.trashPath).catch(() => {});
+    await unlinkIfThere(item.trashPath);
   }
   manifest.items.splice(idx, 1);
   await saveTrashManifest(manifest);
   return { ok: true };
-}
+});
 
-async function emptyTrash() {
+const emptyTrash = inTrash(async function () {
   const dir = trashRootDir();
   if (!dir) return { ok: false, removed: 0 };
   const manifest = await loadTrashManifest();
   let removed = 0;
+  const kept = []; // o que o Windows não deixou apagar continua na lista
   for (const item of manifest.items) {
-    if (item && item.trashPath && isInside(item.trashPath, dir)) {
-      await fsp.unlink(item.trashPath).catch(() => {});
-      removed++;
-    }
+    if (!item || !item.trashPath || !isInside(item.trashPath, dir)) continue;
+    try { await unlinkIfThere(item.trashPath); removed++; } catch (e) { kept.push(item); logf('trash item kept:', item.title, e.message); }
   }
-  await saveTrashManifest({ items: [] });
-  return { ok: true, removed };
-}
+  await saveTrashManifest({ items: kept });
+  return { ok: !kept.length, removed };
+});
 
 async function isOpenable(target, cfg = null, shelves = []) {
   const t = String(target || '');
@@ -1283,8 +1299,24 @@ async function inspectLiveSave(savePath) {
   if (st.isFile()) {
     return st.size > 0 ? { files: 1, bytes: st.size, newestMs: Math.round(st.mtimeMs || 0) } : { files: 0, bytes: 0, newestMs: 0 };
   }
-  if (st.isDirectory()) return quickDirStats(savePath, 3);
+  if (st.isDirectory()) return scanLiveDir(savePath);
   return { files: 0, bytes: 0, newestMs: 0 };
+}
+
+// Todos os arquivos, em qualquer nível: o quickDirStats para em 251 arquivos e no 3º nível, e aqui isso deixaria save novo sem backup.
+async function scanLiveDir(root) {
+  const out = { files: 0, bytes: 0, newestMs: 0 };
+  await fsx.walk(root, {
+    maxDepth: 32,
+    onEntry: async (full, ent) => {
+      if (!ent.isFile() || /^remotecache\.vdf$/i.test(ent.name)) return;
+      const st = await fsx.statOrNull(full);
+      if (!st || !st.size) return;
+      out.files++; out.bytes += st.size;
+      out.newestMs = Math.max(out.newestMs, Math.round(st.mtimeMs));
+    }
+  });
+  return out;
 }
 
 async function entryNeedsBackup(entry, { force = false } = {}) {
@@ -1299,7 +1331,7 @@ async function entryNeedsBackup(entry, { force = false } = {}) {
   return { needed: false, reason: 'unchanged', live };
 }
 
-async function runAutoBackupBatch({ cfg = null, shelves = [], onProgress = null, reason = 'scheduled', force = false } = {}) {
+async function runAutoBackupBatch({ cfg = null, shelves = [], onProgress = null, reason = 'scheduled', force = false, shouldStop = () => false } = {}) {
   if (!backupsRoot) return { ok: false, error: 'Memory Card não inicializado.', total: 0, backedUp: 0, skipped: 0, failed: 0 };
   if (batchRunning) return { ok: true, alreadyRunning: true, total: 0, backedUp: 0, skipped: 0, failed: 0 };
   batchRunning = true;
@@ -1372,6 +1404,10 @@ async function runAutoBackupBatch({ cfg = null, shelves = [], onProgress = null,
 
     for (let i = 0; i < total; i++) {
       const item = pending[i];
+      if (shouldStop()) { // um jogo abriu: compactar agora disputaria o save com ele; o resto fica para o próximo ciclo
+        logf('scheduled batch stopped: game started,', total - i, 'left');
+        break;
+      }
       emit({ phase: 'item', running: true, mode: 'batch', reason, current: i + 1, total, pct: Math.round((i / total) * 100), title: item.title, backedUpCount, failedCount });
       try {
         if (!item.registered) {

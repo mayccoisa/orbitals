@@ -368,6 +368,14 @@ test('multi-platform launch & return: Steam, Epic, Ubisoft, EA, Xbox, GOG, Quive
   assert.ok(ipcCalls.some(c => c.channel === 'launch:app' && c.appId === 'stremio'), 'Media app launched via launch:app');
 });
 
+test('padwatch: o filtro da pasta do jogo chega inteiro ao PowerShell (senão a pausa congela o PC todo)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'padwatch.js'), 'utf8');
+  const script = require('node:vm').runInNewContext('`' + src.slice(src.indexOf('const SCRIPT = `') + 16, src.indexOf('`;', src.indexOf('const SCRIPT = `'))) + '`');
+  assert.match(script, /TrimEnd\(\[char\]92, \[char\]47\)\.ToLowerInvariant\(\) \+ \[char\]92/);
+  assert.doesNotMatch(script, /TrimEnd\(''|ToLowerInvariant\(\) \+ ''/);
+  assert.match(script, /\$set = @\(if \(\$appPid/, 'lista, mesmo com um processo só');
+});
+
 test('real process lifecycle: Steam/Local watched game starts, pauses via gameDir NtSuspendProcess, resumes, and closes cleanly', async () => {
   if (process.platform !== 'win32') return;
 
@@ -375,20 +383,10 @@ test('real process lifecycle: Steam/Local watched game starts, pauses via gameDi
   const gameDir = path.join(dir, 'steamapps', 'common', 'DressmakerSim');
   fs.mkdirSync(gameDir, { recursive: true });
 
-  // Copy node.exe as a real standalone game binary inside gameDir so process.Path lives inside gameDir!
+  // A real standalone game binary inside gameDir so process.Path lives inside gameDir!
   const fakeGameExe = path.join(gameDir, 'DressmakerSim.exe');
-  fs.copyFileSync(process.execPath, fakeGameExe);
+  assert.ok(require('../fixtures/jogo-falso').compilarJogoFalso(fakeGameExe), 'csc do .NET Framework não encontrado');
   const heartbeatFile = path.join(dir, 'game-heartbeat.txt');
-  const scriptFile = path.join(dir, 'game-loop.js');
-  fs.writeFileSync(scriptFile, `
-    const fs = require('fs');
-    let beat = 0;
-    fs.writeFileSync(${JSON.stringify(heartbeatFile)}, '1');
-    setInterval(() => {
-      fs.writeFileSync(${JSON.stringify(heartbeatFile)}, String(++beat));
-    }, 35);
-    process.on('SIGTERM', () => process.exit(0));
-  `, 'utf8');
 
   // Stub electron shell for launcher.js
   const origLoad = Module._load;
@@ -460,7 +458,7 @@ test('real process lifecycle: Steam/Local watched game starts, pauses via gameDi
       title: 'Dressmaker',
       systemName: 'Steam',
       start: async () => {
-        child = spawn(fakeGameExe, [scriptFile], { cwd: gameDir, stdio: 'ignore', windowsHide: true });
+        child = spawn(fakeGameExe, [heartbeatFile], { cwd: gameDir, stdio: 'ignore', windowsHide: true });
       }
     });
 
@@ -480,6 +478,7 @@ test('real process lifecycle: Steam/Local watched game starts, pauses via gameDi
     // Test in-game Guide auto-pause (SuspendGame via gameDir + appPid)
     const pausedOk = await padwatch.suspendGame();
     assert.equal(pausedOk, true, 'padwatch suspended the watched Steam game process');
+    assert.deepEqual(padwatch.suspendedPids(), [child.pid], 'só o jogo é pausado, nenhum outro programa');
     const beatAtPause = Number(fs.readFileSync(heartbeatFile, 'utf8'));
     await new Promise(r => setTimeout(r, 220));
     const beatDuringPause = Number(fs.readFileSync(heartbeatFile, 'utf8'));

@@ -421,7 +421,7 @@ function ResumeGame() {
 function SuspendGame() {
   if ($appPid -le 0 -and (-not $gameDir)) { return 0 }
   if ($script:suspendedPids.Count -gt 0) { return $script:suspendedPids.Count }
-  if ($script:fam.Count -eq 0 -or ((Get-Date) - $script:famAt).TotalSeconds -ge 5) { RefreshFam | Out-Null }
+  RefreshFam | Out-Null # [FORK] sempre: a lista do laço principal só tem os filhos do iniciador, não o jogo aberto por fora
   $done = @()
   foreach ($id in $script:fam) {
     if ($id -le 0 -or $id -eq $parentPid -or $id -eq $PID) { continue }
@@ -443,14 +443,17 @@ $fam = $(if ($appPid -gt 0) { @($appPid) } else { @() }); $famAt = $t0.AddSecond
 function Family($root) { if ($root -le 0) { return @() }; $set = @($root); try { $all = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Select-Object ProcessId, ParentProcessId } catch { return $set }
   $grew = $true; while ($grew) { $grew = $false; foreach ($q in $all) { if (($set -contains [int]$q.ParentProcessId) -and -not ($set -contains [int]$q.ProcessId)) { $set += [int]$q.ProcessId; $grew = $true } } }
   return $set }
+# [FORK] a pasta do jogo terminada em barra. [char]92 e não a barra entre aspas: este texto mora numa crase do JavaScript, que
+# engole a barra sozinha; o filtro virava vazio e TODO programa do PC contava como do jogo (a pausa congelava todos)
+$gdPrefix = ''
+if ($gameDir -and $gameDir.Length -gt 3) { $gdPrefix = $gameDir.TrimEnd([char]92, [char]47).ToLowerInvariant() + [char]92 }
 function RefreshFam() {
-  $set = if ($appPid -gt 0) { Family $appPid } else { @() }
-  if ($gameDir -and $gameDir.Length -gt 2) {
-    $gd = $gameDir.TrimEnd('\','/').ToLowerInvariant() + '\'
+  $set = @(if ($appPid -gt 0) { Family $appPid }) # [FORK] @(): com um processo só, o PowerShell devolve o número, e += somaria os pids
+  if ($gdPrefix.Length -gt 3) {
     foreach ($gp in (Get-Process -ErrorAction SilentlyContinue)) {
       if ($set -contains [int]$gp.Id) { continue }
       $ep = ''; try { $ep = [string]$gp.Path } catch {}
-      if ($ep -and $ep.ToLowerInvariant().StartsWith($gd)) {
+      if ($ep -and $ep.ToLowerInvariant().StartsWith($gdPrefix)) {
         $nm = ([string]$gp.ProcessName).ToLowerInvariant()
         if ($skipSuspendNames -notcontains $nm) { $set += [int]$gp.Id }
       }
@@ -470,8 +473,9 @@ function GameFront() {
     if ($overlayNames -contains $fnm) { return $true }
     if ($gameDir -and $gameDir.Length -gt 2) {
       $fep = ''; try { $fep = [string]$fgProc.Path } catch {}
-      if ($fep -and $fep.ToLowerInvariant().StartsWith($gameDir.TrimEnd('\','/').ToLowerInvariant() + '\')) {
-        if ($script:fam -notcontains $fg) { $script:fam += $fg }
+      # o Guia abre com qualquer janela na frente enquanto o jogo roda; só o que é da pasta do jogo entra na lista da pausa
+      if ($fep) {
+        if ($gdPrefix.Length -gt 3 -and $fep.ToLowerInvariant().StartsWith($gdPrefix) -and $script:fam -notcontains $fg) { $script:fam = @($script:fam) + $fg }
         return $true
       }
     }
@@ -928,6 +932,7 @@ function suspendGame() {
   });
 }
 const hasSuspended = () => !!(proc && proc.suspendedPids && proc.suspendedPids.length > 0);
+const suspendedPids = () => ((proc && proc.suspendedPids) || []).slice(); // [FORK] testes: quem a pausa pegou
 function resumeGame() {
   return new Promise(res => {
     const id = String(++keySeq);
@@ -1053,4 +1058,4 @@ const isRunning = () => !!proc;
 let selfHwnd = '0'; function setSelf(hwnd) { selfHwnd = String(hwnd || '0'); }
 // the last Home came from a Nintendo pad (slot 4): the Home menu then follows its A/B layout under Confirm "Match my controller"
 let homeNin = false; const homeFromNintendo = () => homeNin;
-module.exports = { guideSample, init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, hasSuspended, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, suppressFocusReclaim, isFocusReclaimSuppressed, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };
+module.exports = { guideSample, init, start, stop, isRunning, setMenu, setShelfPad, setMouseMode, setR3Home, setPadChords, serializePadChords, rumblePad, suspendGame, resumeGame, hasSuspended, suspendedPids, getConnectedPads, sendKeys, COMBOS, front, focusWindow, focusOnce, focusPending, suppressFocusReclaim, isFocusReclaimSuppressed, homeFromNintendo, setSelf, cover, taskbar, taskbarSync, taskbarGuard };

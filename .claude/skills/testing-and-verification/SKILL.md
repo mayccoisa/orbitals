@@ -67,11 +67,9 @@ Remove-Item Env:\ELECTRON_RUN_AS_NODE
 Com `ELECTRON_RUN_AS_NODE` ligado, qualquer Electron que o script suba também abriria como Node: os roteiros
 (`rodar.mjs`, `medir.mjs`) tiram a variável do app que sobem; script novo que abre o app faz o mesmo.
 
-**Falhas conhecidas nesta máquina** (falham igual na `main` limpa; revise na `revisao-de-versao`):
-- `activity.test.js` › "system-guide & padwatch ... suspends/resumes game process cleanly"
-- `launch-and-guide.test.js` › "real process lifecycle ... pauses via gameDir NtSuspendProcess"
-
-Os dois suspendem um processo de verdade e dependem do que está rodando no PC. Qualquer outra falha é nova.
+**Falhas conhecidas:** nenhuma desde 22/12/2026. As duas de `NtSuspendProcess` eram o teste usando o electron.exe como jogo (o app se
+recusa a pausá-lo) e escondiam um defeito real na pausa pelo Guia. Qualquer falha é nova; os testes de pausa usam o
+`tests/fixtures/jogo-falso.js`.
 
 ## O que todo módulo novo precisa testar
 Não só o caminho feliz:

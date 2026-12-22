@@ -40,6 +40,31 @@ function shortcutPaths({ desktopDir = '', env = process.env } = {}) {
   ].filter(Boolean);
 }
 
+// Atalhos e "Iniciar com o Windows" que chamam `from` passam para `to`. Também usado pela migração do portátil.
+async function moveRefs({ from, to, shortcuts = [], readShortcutLink, writeShortcutLink, loginItem = null, log = () => {} }) {
+  let moved = 0;
+  let failed = 0;
+  for (const lnk of shortcuts) {
+    if (!(await isFile(lnk))) continue; // atalho que a pessoa apagou não volta
+    try {
+      if (!samePath(readShortcutLink(lnk).target, from)) continue;
+      const ok = writeShortcutLink(lnk, 'update', { target: to, cwd: path.dirname(to), icon: to, iconIndex: 0 });
+      if (ok === false) throw new Error('o Windows recusou o atalho');
+      moved++;
+    } catch (e) {
+      failed++;
+      log('[fork:old-version] atalho não corrigido:', path.basename(path.dirname(lnk)), e.message);
+    }
+  }
+  try {
+    if (loginItem && loginItem.pointsTo(from)) { loginItem.moveTo(to); moved++; }
+  } catch (e) {
+    failed++;
+    log('[fork:old-version] início com o Windows não corrigido:', e.message);
+  }
+  return { moved, failed };
+}
+
 async function retireOldPortable({
   execPath = process.execPath,
   currentVersion = '',
@@ -70,26 +95,7 @@ async function retireOldPortable({
     }
   }
 
-  let moved = 0;
-  let failed = 0;
-  for (const lnk of shortcuts) {
-    if (!(await isFile(lnk))) continue; // atalho que a pessoa apagou não volta
-    try {
-      if (!samePath(readShortcutLink(lnk).target, old)) continue;
-      const ok = writeShortcutLink(lnk, 'update', { target: execPath, cwd: path.dirname(execPath), icon: execPath, iconIndex: 0 });
-      if (ok === false) throw new Error('o Windows recusou o atalho');
-      moved++;
-    } catch (e) {
-      failed++;
-      log('[fork:old-version] atalho não corrigido:', path.basename(path.dirname(lnk)), e.message);
-    }
-  }
-  try {
-    if (loginItem && loginItem.pointsTo(old)) { loginItem.moveTo(execPath); moved++; }
-  } catch (e) {
-    failed++;
-    log('[fork:old-version] início com o Windows não corrigido:', e.message);
-  }
+  const { moved, failed } = await moveRefs({ from: old, to: execPath, shortcuts, readShortcutLink, writeShortcutLink, loginItem, log });
 
   let trashed = false;
   if (present && !failed) { // com algo ainda preso no portátil, ele fica até a próxima abertura
@@ -99,4 +105,4 @@ async function retireOldPortable({
   return { moved, failed, trashed };
 }
 
-module.exports = { retireOldPortable, shortcutPaths, readExeInfo, PORTABLE_EXE };
+module.exports = { retireOldPortable, moveRefs, shortcutPaths, readExeInfo, PORTABLE_EXE };

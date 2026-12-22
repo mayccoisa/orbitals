@@ -472,8 +472,8 @@ test('app da Store (a): processo de pé sem janela fica em segundo plano aos 45 
     assert.equal(await r.run(), true);
     assert.equal(r.st.activations, 1);
     assert.equal(r.st.kills.length, 0, 'nunca encerra o Armoury Crate');
-    assert.equal(r.st.clock, 45000);
-    assert.ok(r.st.logs.some(l => l.includes('store app running without visible window after 45 s, left in background: Armoury Crate')));
+    assert.equal(r.st.clock, 60000, '45 s de janela + 15 s conferindo que continua de pé');
+    assert.ok(r.st.logs.some(l => l.includes('store app running without visible window after 60 s, left in background: Armoury Crate')));
     assert.equal(r.st.fronted.length, 0);
   } finally { r.done(); }
 });
@@ -513,12 +513,14 @@ test('app da Store (d): processo que nunca sobe: 3 tentativas, desiste e ativa u
 });
 
 // (dono, 21/12/2026) Boot de 23:13 no Ally: o vigia deu o app como "left in background" e o Windows o encerrou em
-// seguida, sem Explorer. M1/M2 mudos e nada no log. FALHA CONHECIDA: tire o todo junto com o conserto.
-test('M1/M2: Armoury Crate que morre depois de subir não pode contar como sucesso', { todo: 'sem Explorer o app morre e o vigia não vê; conserto pendente (docs/ALLY-MODO-CONTROLE-PLAN.md)' }, async () => {
+// seguida, sem Explorer. M1/M2 mudos e nada no log.
+test('M1/M2: Armoury Crate que morre depois de subir não pode contar como sucesso', async () => {
   const r = storeRig({ procAt: st => st.clock >= 2000 && st.clock < 46000 });
   try {
     const ok = await r.run();
-    assert.ok(ok === false || r.st.clock > 46000, `o vigia parou de olhar aos ${r.st.clock / 1000} s e registrou sucesso`);
+    assert.equal(ok, false);
+    assert.ok(r.st.logs.some(l => l.includes('process closed by Windows right after starting')));
+    assert.equal(r.st.kills.length, 0);
   } finally { r.done(); }
 });
 

@@ -19,3 +19,7 @@ test('tray: resolveCloseDecision libera encerramento imediato ao sair pela bande
   assert.equal(resolveCloseDecision('tray', { isQuitting: false, hasTray: false }), 'allow');
   assert.equal(resolveCloseDecision('ask', { isQuitting: false, hasTray: false }), 'allow');
 });
+
+test('tray: no boot em modo Console nunca esconde a janela (sem Explorer sobraria a tela preta)', () => {
+  for (const a of ['tray', 'ask', undefined]) assert.equal(resolveCloseDecision(a, { hasTray: true, consoleBoot: true }), 'allow');
+});

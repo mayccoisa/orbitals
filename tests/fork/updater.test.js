@@ -159,6 +159,10 @@ test('updater: checks mayccoisa/orbitals release, verifies SHA-256, backs up dat
     await assert.rejects(() => mgr.downloadAndInstall(), /SHA-256/);
     assert.equal(JSON.parse(fs.readFileSync(path.join(appRoot, 'package.json'), 'utf8')).version, '1.0.0');
 
+    // 2b. sem o hash publicado (SHA256SUMS sem o arquivo ou fora do ar), também recusa
+    servedSums = `${realSha}  outro.zip\n`;
+    await assert.rejects(() => mgr.downloadAndInstall(), /SHA-256/);
+
     // 3. Valid checksum downloads, backs up data, and generates working PowerShell swap script
     servedSums = `${realSha}  MeuHub-1.1.0-source.zip\n`;
     const finalSt = await mgr.downloadAndInstall();

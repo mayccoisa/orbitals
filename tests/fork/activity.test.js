@@ -484,11 +484,9 @@ test('system-guide & padwatch: reads audio/bluetooth/perf natively and suspends/
     // Verify real Windows NtSuspendProcess / NtResumeProcess via padwatch on a dummy child process
     if (process.platform === 'win32') {
       const counterFile = path.join(dir, 'heartbeat.txt');
-      dummy = spawn(process.execPath, ['-e', `
-        const fs = require('fs');
-        let n = 0;
-        setInterval(() => { fs.writeFileSync(${JSON.stringify(counterFile)}, String(++n)); }, 40);
-      `], { stdio: 'ignore', windowsHide: true });
+      const jogo = require('../fixtures/jogo-falso').compilarJogoFalso(path.join(dir, 'JogoFalso.exe'));
+      assert.ok(jogo, 'csc do .NET Framework não encontrado');
+      dummy = spawn(jogo, [counterFile], { stdio: 'ignore', windowsHide: true });
 
       await new Promise(r => setTimeout(r, 260));
       const cmdFile = path.join(dir, 'pad-cmd.txt');

@@ -435,6 +435,11 @@ test('modo de teste nunca lê nem envia a chave real; offline continua sem sair 
   assert.ok(!(await fsp.readFile(path.join(dataDir, 'hub-config.teste.json'), 'utf8')).includes('CHAVE-REAL'));
   await assert.rejects(hub.modsRequest('/api/device/push'), /inválida/);
 
+  // mod vira código dentro do jogo: outro servidor não entrega, mesmo com chave
+  const outro = createHubSyncManager({ dataDir: await fsp.mkdtemp(path.join(os.tmpdir(), 'hub-outro-')), autoImportPlaynite: false });
+  outro.saveConfig({ hubUrl: 'https://outro.example', hubKey: 'k' });
+  await assert.rejects(outro.modsRequest(API), /servidor oficial/);
+
   const off = createHubSyncManager({ dataDir, autoImportPlaynite: false, offline: true });
   await assert.rejects(off.modsRequest(API), /Ambiente de teste/);
   assert.ok(!JSON.stringify(off.getState()).includes('CHAVE-REAL'));

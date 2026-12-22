@@ -311,7 +311,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   'Escolhido': 'Selected',
   'Atalho no teclado': 'Keyboard shortcut',
   'Desligado': 'Off',
-  'F13 (M1 do ROG Ally)': 'F13 (ROG Ally M1)',
+  'M1 e M2 do ROG Ally (F13)': 'ROG Ally M1 and M2 (F13)',
   'Verificação de atualizações indisponível aqui.': 'Update check is unavailable here.',
   'Disponível apenas na versão instalada em pasta.': 'Available only in the folder-installed version.',
   'Atalhos criados na Área de Trabalho e no Menu Iniciar.': 'Shortcuts created on the Desktop and Start Menu.',

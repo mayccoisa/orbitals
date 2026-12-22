@@ -73,7 +73,8 @@ const USER_STATE_FILES = [
   'activity-sessions.json',
   'platform-meta.json',
   'save-vault.json',
-  'updater-config.json'
+  'updater-config.json',
+  'game-notes.json'
 ];
 
 function parseSemver(v) {
@@ -1195,9 +1196,9 @@ function createAutoUpdaterManager(opts = {}) {
     bgPrepRunning = true;
     abortCtrl = new AbortController();
     const signal = abortCtrl.signal;
-    const token = lastCheck.token || (await resolveAuthToken());
     const stageDir = path.join(updateRoot, `stage-${asset.version.replace(/[^0-9A-Za-z.+-]/g, '_')}`);
 
+    // antes de qualquer espera: um clique em atualizar agora usaria a mesma pasta
     emitStatus({
       state: 'downloading',
       background: true,
@@ -1213,6 +1214,7 @@ function createAutoUpdaterManager(opts = {}) {
     });
 
     try {
+      const token = lastCheck.token || (await resolveAuthToken());
       await fsp.rm(stageDir, { recursive: true, force: true });
       await fsp.mkdir(stageDir, { recursive: true });
       const expectedHash = await fetchSumsHash(asset, token, signal);
@@ -1225,7 +1227,7 @@ function createAutoUpdaterManager(opts = {}) {
         emitStatus({ state: 'downloading', background: true, stageStep: 1, stageTotal: 3, downloadedBytes: got, assetSize: total, pct });
       });
 
-      if (expectedHash && dl.sha256 !== expectedHash) {
+      if (!expectedHash || dl.sha256 !== expectedHash) { // sem o hash publicado, o pacote não é aceito
         throw new Error('Falha na verificação SHA-256 do pacote baixado.');
       }
 
@@ -1302,6 +1304,7 @@ function createAutoUpdaterManager(opts = {}) {
     }
 
     const stageDir = path.join(updateRoot, `stage-${asset.version.replace(/[^0-9A-Za-z.+-]/g, '_')}`);
+    if (bgPrepRunning) throw new Error(t('A atualização já está sendo baixada em segundo plano. Tente de novo em instantes.'));
     const usePreStaged = !!(stagedReady && stagedReady.version === asset.version && Array.isArray(stagedReady.pairs) && stagedReady.pairs.length && (await fsx.isDir(stagedReady.stageDir)));
 
     abortCtrl = new AbortController();
@@ -1340,7 +1343,7 @@ function createAutoUpdaterManager(opts = {}) {
           emitStatus({ state: 'downloading', stageStep: 1, stageTotal: 3, downloadedBytes: got, assetSize: total, pct });
         });
 
-        if (expectedHash && dl.sha256 !== expectedHash) {
+        if (!expectedHash || dl.sha256 !== expectedHash) { // sem o hash publicado, o pacote não é aceito
           throw new Error('Falha na verificação SHA-256 do pacote baixado. Atualização abortada com segurança.');
         }
 

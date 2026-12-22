@@ -153,3 +153,80 @@ test('game-notes: jogos diferentes com o mesmo nome não se fundem', async () =>
   assert.deepEqual((await m.listByGame('gb:tetris')).notes.map(n => n.titulo), ['GB']);
   assert.equal(nuvem.docs.get('tetris').itens.length, 2);
 });
+
+test('game-notes: outra conta ou resposta sem a lista nunca apaga o que está no aparelho', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-sync-'));
+  const m = createGameNotesManager({ dataDir: dir });
+  await m.saveNote({ gameId: 'lib:1', title: 'Celeste', note: { titulo: 'A', texto: 'a' } });
+  const a = nuvemFalsa(), b = nuvemFalsa();
+  await m.syncWithCloud(a.exchange, { conta: 'A' });
+  await assert.rejects(m.syncWithCloud(async () => ({}), { conta: 'A' }), /não devolveu/);
+  await m.syncWithCloud(b.exchange, { conta: 'B' });
+  assert.equal((await m.listByGame('lib:1')).notes.length, 1);
+  assert.equal(b.docs.get('celeste').itens.length, 1);
+  b.docs.clear(); // apagada no site, na mesma conta: aí sim sai daqui
+  await m.syncWithCloud(b.exchange, { conta: 'B' });
+  assert.equal((await m.listByGame('lib:1')).notes.length, 0);
+});
+
+test('game-notes: jogo que muda de nome leva as anotações e as imagens do disco', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-sync-'));
+  const m = createGameNotesManager({ dataDir: dir });
+  const img = path.join(m.mediaDir, 'x.png');
+  await m.saveNote({ gameId: 'lib:1', title: 'Celeste', note: { id: 'n1', titulo: 'A', texto: 'a', imagens: [img] } });
+  const nuvem = nuvemFalsa();
+  await m.syncWithCloud(nuvem.exchange, { conta: 'A' });
+  await m.saveNote({ gameId: 'lib:1', title: 'Celeste Deluxe', note: { id: 'n2', titulo: 'B', texto: 'b' } });
+  await m.syncWithCloud(nuvem.exchange, { conta: 'A' });
+  await m.syncWithCloud(nuvem.exchange, { conta: 'A' });
+  const { games } = await m.listAll();
+  assert.equal(games.length, 1);
+  assert.deepEqual(games[0].notes.map(n => n.id).sort(), ['n1', 'n2']);
+  assert.equal(games[0].notes.find(n => n.id === 'n1').imagens[0].path, img);
+  assert.deepEqual([...nuvem.docs.keys()], ['celeste deluxe']);
+});
+
+test('game-notes: arquivo ilegível fica guardado antes da próxima gravação; nome proibido é recusado', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-sync-'));
+  fs.writeFileSync(path.join(dir, 'game-notes.json'), '{"byGame":{"lib:1":{"no');
+  const m = createGameNotesManager({ dataDir: dir });
+  await m.saveNote({ gameId: 'lib:2', title: 'X', note: { titulo: 'nova' } });
+  const copia = fs.readdirSync(dir).find(n => n.includes('corrompido'));
+  assert.match(fs.readFileSync(path.join(dir, copia), 'utf8'), /lib:1/);
+  await assert.rejects(m.saveNote({ gameId: '__proto__', note: { titulo: 'x' } }), /não informado/);
+  assert.equal({}.title, undefined);
+});
+
+test('game-notes: anotação da nuvem entra com os mesmos limites', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-sync-'));
+  const m = createGameNotesManager({ dataDir: dir });
+  const nuvem = nuvemFalsa([{ chave: 'x', nome: 'X', itens: [{ id: 'w', titulo: 'T'.repeat(500), texto: 'a', link: 'javascript:alert(1)', imagens: [], em: '2026-12-16T10:00:00.000Z' }, null] }]);
+  await m.syncWithCloud(nuvem.exchange, { conta: 'A' });
+  const n = (await m.listForGame({ title: 'X' })).notes[0];
+  assert.equal(n.titulo.length, 80);
+  assert.equal(n.link, '');
+  assert.equal(n.em, '2026-12-16T10:00:00.000Z');
+});
+
+test('game-notes: nome novo que a nuvem recusa nunca faz a anotação sumir, em nenhuma rodada', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-sync-'));
+  const m = createGameNotesManager({ dataDir: dir });
+  await m.saveNote({ gameId: 'lib:1', title: 'Hades', note: { id: 'n1', titulo: 'A', texto: 'a' } });
+  const nuvem = nuvemFalsa();
+  await m.syncWithCloud(nuvem.exchange, { conta: 'A' });
+  await m.saveNote({ gameId: 'lib:1', title: 'Jogo Fora', note: { id: 'n2', titulo: 'B', texto: 'b' } });
+  for (let i = 0; i < 3; i++) await m.syncWithCloud(nuvem.exchange, { conta: 'A' });
+  assert.deepEqual((await m.listByGame('lib:1')).notes.map(n => n.id).sort(), ['n1', 'n2']);
+  assert.deepEqual(nuvem.docs.get('hades').itens.map(n => n.id), ['n1'], 'a nuvem fica com a dela até aceitar o nome novo');
+});
+
+test('game-notes: jogo que saiu da biblioteca da nuvem (volta sem nome) mantém a anotação aqui', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-sync-'));
+  const m = createGameNotesManager({ dataDir: dir });
+  await m.saveNote({ gameId: 'lib:1', title: 'Celeste', note: { id: 'n1', titulo: 'A', texto: 'a' } });
+  const nuvem = nuvemFalsa();
+  await m.syncWithCloud(nuvem.exchange, { conta: 'A' });
+  const semNome = async (gravar = []) => ({ jogos: [{ id: 'x', chave: '', nome: '', itens: [...nuvem.docs.values()][0].itens }], recusados: gravar.map(g => ({ nome: g.nome })) });
+  for (let i = 0; i < 3; i++) await m.syncWithCloud(semNome, { conta: 'A' });
+  assert.equal((await m.listByGame('lib:1')).notes.length, 1);
+});

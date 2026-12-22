@@ -362,7 +362,7 @@ async function scanSaveMirrorFiles(ludusaviRoot, memoryCardVaultDir, includeMemo
       const cleanTitle = String(e.title || e.id).replace(/[<>:"/\\|?*]+/g, '_').trim() || safeId;
       bySafeDir.set(safeId, cleanTitle);
     }
-    const subDirs = vaultEntries.filter(d => d.isDirectory()).map(d => d.name).sort(byName);
+    const subDirs = vaultEntries.filter(d => d.isDirectory() && d.name !== '_trash').map(d => d.name).sort(byName);
     for (const sub of subDirs) {
       const folderPath = path.join(memoryCardVaultDir, sub);
       const label = bySafeDir.get(sub) || sub;
@@ -386,6 +386,8 @@ async function measureSavesPreview(savesDir, memoryCardVaultDir, includeMemoryCa
   const games = new Set(files.map(x => x.relPath.split('/')[0])).size;
   return { games, files: files.length, totalMb: Math.round((bytes / 1048576) * 10) / 10, savesDir };
 }
+
+const HUB_OFICIAL = 'https://playnite-hub.mayconvsrocha.workers.dev';
 
 function assertAllowedHubUrl(urlStr) {
   let parsed;
@@ -472,7 +474,7 @@ function createHubSyncManager({
 
   const defaultConfig = {
     hubEnabled: true,
-    hubUrl: 'https://playnite-hub.mayconvsrocha.workers.dev',
+    hubUrl: HUB_OFICIAL,
     siteUrl: '',
     firebaseApiKey: '',
     hubKey: '',
@@ -741,6 +743,8 @@ function createHubSyncManager({
   async function modsRequest(apiPath, { method = 'GET', body = null, contentType = '', timeoutMs = 120000, maxBytes = 1 << 20, signal = null } = {}) {
     if (!/^\/api\/device\/mods(\/[a-z0-9]{1,96}(\/pecas\/[a-f0-9]{64})?)?$/.test(String(apiPath))) throw new Error('Rota de mods inválida.');
     const baseUrl = assertAllowedHubUrl(String(config.hubUrl || '').trim());
+    // mod é código que roda dentro do jogo: só vem do servidor do Orbitals
+    if (!testHub && !offline && new URL(baseUrl).origin !== HUB_OFICIAL) throw new Error(t('Mods na nuvem só funcionam com o servidor oficial do Orbitals.'));
     const key = String(config.hubKey || '').trim();
     if (!key) throw Object.assign(new Error(t('Entre na sua conta do Orbitals Cloud neste aparelho para usar os mods na nuvem.')), { statusCode: 401 });
     return httpClient(`${baseUrl}${apiPath}`, {
@@ -1565,6 +1569,8 @@ function createHubSyncManager({
     mirrorSavesNow,
     modsRequest,
     // [FORK] Anotações: troca a lista inteira por jogo com /api/device/notas (o aparelho mescla, o Worker só lê e grava)
+    // identifica a conta nas anotações sem gravar a chave em outro arquivo
+    contaId: () => config.hubKey ? require('crypto').createHash('sha256').update(String(config.hubKey).trim()).digest('hex').slice(0, 16) : '',
     notasExchange: async (gravar = []) => JSON.parse(await postJson('/api/device/notas', { gravar: Array.isArray(gravar) ? gravar : [] })),
     // [FORK] A conta Steam da conta (users/{uid}.steamId) e, com amigos: true, os amigos pela chave do servidor
     steamExchange: async (amigos = false) => JSON.parse(await postJson('/api/device/steam', { amigos: !!amigos })),

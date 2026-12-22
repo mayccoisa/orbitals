@@ -108,4 +108,19 @@ function singleFlight() {
   };
 }
 
-module.exports = { yieldNow, exists, statOrNull, isDir, isFile, readJson, writeJsonAtomic, writeJsonAtomicSync, walk, mapLimit, copyVerified, moveFile, singleFlight };
+// Lê a resposta de um fetch até max bytes; passou disso, null
+async function readCapped(res, max) {
+  if (!res.body || typeof res.body.getReader !== 'function') { const b = Buffer.from(await res.arrayBuffer()); return b.length > max ? null : b; }
+  const reader = res.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { reader.cancel().catch(() => { /* conexão já encerrada */ }); return null; }
+    parts.push(Buffer.from(value));
+  }
+  return Buffer.concat(parts, n);
+}
+
+module.exports = { readCapped, yieldNow, exists, statOrNull, isDir, isFile, readJson, writeJsonAtomic, writeJsonAtomicSync, walk, mapLimit, copyVerified, moveFile, singleFlight };

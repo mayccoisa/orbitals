@@ -3,8 +3,9 @@
 
 const fs = require('fs');
 
-function resolveCloseDecision(closeAction, { isQuitting = false, hasTray = false } = {}) {
-  if (isQuitting || !hasTray) return 'allow';
+function resolveCloseDecision(closeAction, { isQuitting = false, hasTray = false, consoleBoot = false } = {}) {
+  // boot no modo Console: sem o Explorer não há onde mostrar a bandeja; esconder a janela deixaria só a tela preta
+  if (isQuitting || !hasTray || consoleBoot) return 'allow';
   if (closeAction === 'tray') return 'tray';
   if (closeAction === 'quit') return 'quit';
   return 'ask';

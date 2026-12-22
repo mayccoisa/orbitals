@@ -24,11 +24,10 @@ const temaForcado = (() => { const i = args.indexOf('--tema'); return i >= 0 ? a
 const LOGS = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-checar-'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Falham igual na main limpa: suspendem um processo de verdade (testing-and-verification). Qualquer outra é nova.
-const TESTES_CONHECIDOS = [
-  /system-guide & padwatch: .*suspends\/resumes game process cleanly/,
-  /real process lifecycle: .*pauses via gameDir NtSuspendProcess/,
-];
+// Rodam separados do resto da suíte (ver testes())
+const TEMPO_REAL = ['activity.test.js', 'launch-and-guide.test.js'];
+// Falha que já existia e tem dono (motivo, data e fatia que corrige). Vazia desde 22/12/2026; qualquer falha é nova.
+const TESTES_CONHECIDOS = [];
 
 const resumo = [];
 const etapa = async (nome, fn) => {
@@ -89,14 +88,20 @@ async function lint() {
 // ---------- testes de unidade ----------
 async function testes() {
   const arquivos = fs.readdirSync(path.join(REPO, 'tests', 'fork')).filter(f => f.endsWith('.test.js')).map(f => path.join('tests', 'fork', f));
-  const { out, log } = await rodar('testes', ['--test', '--test-reporter=tap', ...arquivos]);
+  // Os que pausam e fecham um processo de verdade contam segundos: junto com a suíte toda, a listagem de processos do
+  // Windows demora mais que o prazo deles. Rodam depois, um por vez.
+  const reais = arquivos.filter(f => TEMPO_REAL.includes(path.basename(f)));
+  const a = await rodar('testes', ['--test', '--test-reporter=tap', ...arquivos.filter(f => !reais.includes(f))]);
+  const b = await rodar('testes-processo', ['--test', '--test-concurrency=1', '--test-reporter=tap', ...reais]);
+  const out = `${a.out}\n${b.out}`, log = `${a.log}, ${b.log}`;
   const naoOk = [...new Set([...out.matchAll(/^\s*not ok \d+ - (.+)$/gm)].map(m => m[1].trim()))];
   // Teste marcado `todo` sai como "not ok … # TODO", mas o node --test não o conta como falha: é pendência anotada, e aparece no resumo.
   const pendentes = naoOk.filter(n => /\s# TODO\b/.test(n));
   const falhas = naoOk.filter(n => !pendentes.includes(n));
   const novas = falhas.filter(n => !TESTES_CONHECIDOS.some(re => re.test(n)));
-  const num = k => { const m = out.match(new RegExp(`^# ${k} (\\d+)`, 'm')); return m ? +m[1] : 0; };
-  if (!num('tests')) return { ok: false, linha: `não rodou (log: ${log})` };
+  const conta = (o, k) => { const m = o.match(new RegExp(`^# ${k} (\\d+)`, 'm')); return m ? +m[1] : 0; };
+  const num = k => conta(a.out, k) + conta(b.out, k);
+  if (!conta(a.out, 'tests') || !conta(b.out, 'tests')) return { ok: false, linha: `não rodou (log: ${log})` };
   return { ok: !novas.length, linha: `${num('pass')}/${num('tests')} passaram; ${falhas.length - novas.length} falha(s) conhecida(s), ${novas.length} nova(s)${pendentes.length ? `, ${pendentes.length} pendente(s) (todo)` : ''}`, detalhes: [...novas.map(n => 'nova: ' + n), ...pendentes.map(n => 'pendente: ' + n)] };
 }
 

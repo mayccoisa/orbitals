@@ -289,5 +289,13 @@ module.exports = {
   "A resposta da nuvem passou do tamanho esperado.": "The cloud response exceeded the expected size.",
   "Seletor de pastas indisponível.": "Folder picker unavailable.",
   "Escolha a pasta do gerenciador de mods": "Choose the mod manager folder",
-  "Nenhum perfil deste jogo nessa pasta. Escolha a pasta de dados do gerenciador, a do jogo ou a de um perfil.": "No profile for this game in that folder. Choose the manager's data folder, the game's folder or a profile folder."
+  "Nenhum perfil deste jogo nessa pasta. Escolha a pasta de dados do gerenciador, a do jogo ou a de um perfil.": "No profile for this game in that folder. Choose the manager's data folder, the game's folder or a profile folder.",
+  // [FORK] migração do portátil (main/fork/migrar-portatil.js)
+  "Instalando o Orbitals neste PC": "Installing Orbitals on this PC",
+  "Atualizando o Orbitals instalado": "Updating the installed Orbitals",
+  "Só desta vez. Depois o Orbitals abre direto, sem descompactar.": "Just this once. After this Orbitals opens right away, with nothing to unpack.",
+  "A atualização já está sendo baixada em segundo plano. Tente de novo em instantes.": "The update is already downloading in the background. Try again in a moment.",
+  "O Orbitals instalado não abriu": "The installed Orbitals didn't open",
+  "Você está no portátil, com os dados do dia em que ele foi instalado. O que você fizer aqui não passa para o instalado. O que você fez nele continua guardado em:": "You're in the portable, with the data from the day it was installed. What you do here won't carry over to the installed one. What you did there is still stored in:",
+  "Mods na nuvem só funcionam com o servidor oficial do Orbitals.": "Cloud mods only work with the official Orbitals server.",
 };

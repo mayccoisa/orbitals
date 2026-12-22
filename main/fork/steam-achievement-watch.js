@@ -84,8 +84,8 @@ function createIconCache({ dir, fetchImpl, log = () => {} }) {
       try {
         const res = await fetchImpl(host + p.rel, { signal: AbortSignal.timeout(5000) });
         if (!res.ok) continue;
-        const bytes = Buffer.from(await res.arrayBuffer());
-        if (bytes.length > ICON_MAX || !isImage(bytes)) continue;
+        const bytes = await fsx.readCapped(res, ICON_MAX);
+        if (!bytes || !isImage(bytes)) continue;
         await fsp.mkdir(dir, { recursive: true });
         const tmp = `${p.file}.${process.pid}.${++seq}.tmp`;
         await fsp.writeFile(tmp, bytes);

@@ -20,8 +20,8 @@ window.FORK_GUIDE_BUTTON_MODAL = (() => {
     ['Ctrl+Shift+G', 'Ctrl + Shift + G'],
     ['Ctrl+Alt+G', 'Ctrl + Alt + G'],
     ['F9', 'F9'],
-    // ROG Ally: no Armoury Crate, M1 (ou M2) manda F13, tecla que nenhum jogo usa, e abre o Guia
-    ['F13', t('F13 (M1 do ROG Ally)')],
+    // ROG Ally: o Orbitals grava M1 e M2 no próprio controle (main/fork/ally-controller.js) e os dois abrem o Guia
+    ['F13', t('M1 e M2 do ROG Ally (F13)')],
     ['off', t('Desligado')]
   ];
 

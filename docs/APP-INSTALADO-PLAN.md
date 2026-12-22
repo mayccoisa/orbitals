@@ -75,3 +75,28 @@ PR: canal do site com o pacote em pasta (P3). Ao trocar para o app instalado, re
   para o exe atual e manda o portátil para a Lixeira. Portátil mais novo ou de versão ilegível fica. O alvo do boot
   agora leva `version`, e uma cópia mais velha não toma o lugar de uma mais nova que ainda existe.
 - **Limite:** versões já publicadas não têm a trava; a proteção vale da próxima versão em diante.
+
+## Migração do portátil (dono, 14/12/2026; retomada em 22/12/2026, branch `feat/migracao-portatil`)
+
+- **Por quê:** o portátil descompacta ~272 MB numa pasta temporária a cada abertura (~23 s sem nada na tela no Ally).
+- **O que faz:** `main/fork/migrar-portatil.js`. Na 1ª abertura, o portátil copia o app já descompactado para
+  `%LOCALAPPDATA%\Programs\Orbitals Game`, junto com o `data\` e as pastas da pessoa ao lado do exe (temas, sons,
+  músicas, revistas), e reabre pelo instalado. Nas seguintes ele só abre o instalado. Portátil mais novo atualiza só o app.
+- **Origem intacta:** nada do portátil é apagado. Emuladores ficam onde estão: `{app}` na config copiada vira a pasta do
+  portátil. **Não apagar a pasta do portátil** se os emuladores moram nela.
+- **Troca segura:** monta em `<destino>.instalando`, confere os tamanhos e só então troca. Falhou, volta o que havia e o
+  portátil abre como sempre; depois de 2 falhas na mesma versão ele para de tentar.
+- **Instalado que não abre:** fechou com erro, o portátil segue a abertura normal no mesmo processo. Cópia de dados recém-feita sai para
+  `<destino> data da tentativa <data>` (nunca apagada), e a próxima abertura leva os dados de hoje. Se os dados do dia a dia já moram no instalado, aparece um aviso com a pasta deles.
+- **Instalado vivo mas sem janela:** `migracao-portatil-abertura.json` conta as aberturas e some quando a janela aparece. Depois de 2 sem
+  janela, o app é copiado de novo uma vez; se continuar, fica no portátil com o aviso.
+- **Atalho de pasta (junção) dentro do `data\`:** o conteúdo vai junto. Alvo sumido, como disco desligado, cancela a migração.
+- **Fica no portátil:** pen drive, cartão e disco USB; instalado que já tem outra biblioteca; `ORBITALS_DATA_DIR`; `--no-migrate` ou
+  `ORBITALS_NO_MIGRATE`.
+- **Depois de migrar** (3ª etapa do boot do instalado, `finishMigration`): atalhos, "Iniciar com o Windows" e boot console
+  que chamavam o portátil passam para o instalado. O que falhar é tentado de novo na abertura seguinte.
+- **Dados no destino sem config:** nunca apagados, vão para uma pasta ao lado com a data no nome.
+- **Limite:** a pasta `Switch 2 emu` ao lado do portátil não é copiada (pode ter muitos GB); o emulador já configurado segue pelo caminho antigo.
+- **Boot console:** o guardião vigia o processo do portátil, então na sessão da migração ele fica sem janela até o
+  instalado fechar. A partir do login seguinte o Windows já chama o instalado.
+- **Atualização:** o instalado procura o `-windows-pasta.zip` no GitHub. O canal do site continua sem esse pacote (P3).

@@ -84,7 +84,7 @@ test('erro na primeira consulta vira estado de erro sem lançar', async () => {
 test('steam-friends: sem chave local, usa os amigos da conta', async () => {
   const { createSteamFriendsManager } = require('../../main/fork/steam-friends');
   const m = createSteamFriendsManager({
-    getCredentials: async () => ({ apiKey: '', steamId: '76561199566185013' }),
+    getCredentials: async () => ({ apiKey: '', steamId: '76561190000000099' }),
     viaConta: async () => ({ players: [{ steamid: '76561190000000001', personaname: 'Ana', personastate: 1, gameid: '620', gameextrainfo: 'Portal 2' }] })
   });
   const st = await m.refresh();

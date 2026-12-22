@@ -73,3 +73,16 @@ test('condutor do roteiro aperta as teclas certas', () => {
   assert.deepEqual(teclas('F13'), [0x7C]);
   assert.throws(() => teclas('Foo'));
 });
+
+test('M1/M2 gravados no Ally: F17 e F18 abrem o Guia, e segurar o botão abre uma vez só', t => {
+  const s = setup(t, { guideHotkey: 'F13' });
+  let opened = 0;
+  s.m.applyHotkey(s.gs, () => { opened++; });
+  s.m.setAllyKeys(true);
+  s.m.setAllyKeys(true);
+  assert.deepEqual([...s.reg.keys()], ['F13', 'F17', 'F18']);
+  for (let i = 0; i < 5; i++) s.reg.get('F18')();
+  assert.equal(opened, 1);
+  s.m.setAllyKeys(false);
+  assert.deepEqual([...s.reg.keys()], ['F13']);
+});

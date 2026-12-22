@@ -153,5 +153,9 @@ trata o Armoury Crate; ler os botões direto do chip é ideia não testada).
   `guide:setConfig`.
 - **Testes do M1/M2:** `guide-m1-hotkey.test.js` e os casos `fluxo-console-m1-guia` e `fluxo-desk-m1-guia` cobrem da tecla
   em diante. O sucesso falso do vigia está em `console-boot.test.js` como `todo`: tire a marca junto com o conserto.
-- **Próximo passo (decisão do dono, revê a D4):** gravar o M1/M2 direto no chip, sem o Armoury Crate. Falta confirmar o
-  formato completo do bloco `5A D1 02 08 2C` e testar no aparelho.
+- **M1/M2 gravados no chip (22/12/2026, dono, revê a D4).** Com a tecla do Guia em F13, `ally-controller.js` manda
+  `5A D1 02 08 2C 02 00 <M2>` com o M1 no byte 29: F17 (`28`) no M2 e F18 (`30`) no M1, o bloco do Handheld Companion
+  (`M1F18M2F17`). Vai depois de cada troca de modo, na volta da suspensão e depois que o Armoury Crate assenta no boot.
+  Sem F13, os botões não são tocados; desligou, voltam ao padrão (`8E`/`8F`). O Guia ignora a repetição de segurar.
+  **Falta conferir no aparelho:** apertar M1 e M2 num boot console, no modo Desktop e depois de suspender.
+- **Vigia do Armoury Crate:** espera mais 15 s com o processo de pé antes de registrar sucesso; se o Windows o encerra, tenta de novo.

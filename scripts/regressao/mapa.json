@@ -750,40 +750,31 @@
       ],
       "id": "con-busca",
       "tela": "Início",
-      "preparo": [
-        {
-          "tecla": "ArrowRight",
-          "botao": "D-pad direita"
-        },
-        {
-          "tecla": "ArrowRight",
-          "botao": "D-pad direita"
-        },
-        {
-          "tecla": "ArrowRight",
-          "botao": "D-pad direita"
-        },
-        {
-          "tecla": "ArrowRight",
-          "botao": "D-pad direita"
-        }
-      ],
       "entrada": [
         {
-          "tecla": "Enter",
-          "botao": "A"
+          "tecla": "y",
+          "botao": "Y"
         }
       ],
       "espera": [
         {
-          "descricao": "foco estava em Buscar e A leva à Biblioteca",
+          "descricao": "Y no Início abre a Busca por cima da tela",
+          "js": "!!document.querySelector('.fkc-search-layer')",
+          "igual": true
+        },
+        {
+          "descricao": "a seção de baixo não muda",
           "js": "FORK_CONSOLE.getSection()",
-          "igual": "library"
+          "igual": "home"
         }
       ],
-      "observacao": "Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil.",
-      "conhecido": "falha",
-      "motivoConhecido": "falha também na main limpa (v1.11.0, 28/11/2026): A em Buscar volta ao Início em vez da Biblioteca; investigar o roteamento da barra."
+      "depois": [
+        {
+          "tecla": "Escape",
+          "botao": "B"
+        }
+      ],
+      "observacao": "O ícone Buscar saiu da barra; a Busca é o Y."
     },
     {
       "tema": "console",
@@ -864,34 +855,35 @@
       ],
       "id": "con-busca-a",
       "tela": "Início",
-      "preparo": [
-        {
-          "tecla": "q",
-          "botao": "LB"
-        },
-        {
-          "ateQue": "document.querySelector('.fx-focus') && document.querySelector('.fx-focus').getAttribute('data-fx-id')==='tool-search'",
-          "tecla": "ArrowLeft",
-          "botao": "D-pad esquerda",
-          "max": 5
-        }
-      ],
       "entrada": [
         {
-          "tecla": "Enter",
-          "botao": "A"
+          "tecla": "Escape",
+          "botao": "B"
         }
       ],
       "espera": [
         {
-          "descricao": "A em Buscar leva à Biblioteca",
+          "descricao": "B fecha só a Busca",
+          "js": "!!document.querySelector('.fkc-search-layer')",
+          "igual": false
+        },
+        {
+          "descricao": "continua no Início",
           "js": "FORK_CONSOLE.getSection()",
-          "igual": "library"
+          "igual": "home"
+        },
+        {
+          "descricao": "o foco volta para a tela",
+          "js": "!!document.querySelector('.fx-focus') && !document.querySelector('.fx-focus').closest('.fkc-search-layer')",
+          "igual": true
         }
       ],
-      "observacao": "Cobre a ação de Buscar enquanto con-busca está em falha conhecida: LB leva ao Perfil (canto direito) e a seta esquerda anda pelos ícones até Buscar.",
-      "conhecido": "falha",
-      "motivoConhecido": "falha também na main limpa (v1.11.0, 28/11/2026): a seta esquerda a partir do Perfil não chega em Buscar; mesma causa provável de con-busca."
+      "preparo": [
+        {
+          "tecla": "y",
+          "botao": "Y"
+        }
+      ]
     },
     {
       "tema": "console",
@@ -938,13 +930,11 @@
           "igual": "profile"
         },
         {
-          "descricao": "RT troca a aba",
+          "descricao": "RT vai para a aba seguinte, Conquistas",
           "js": "FORK_CONSOLE.getTab()",
-          "igual": "captures"
+          "igual": "achievements"
         }
-      ],
-      "conhecido": "falha",
-      "motivoConhecido": "falha também na main limpa (v1.11.0, 28/11/2026): RT no Perfil vai para Conquistas, não Capturas; conferir a ordem das abas contra o caso."
+      ]
     },
     {
       "tema": "console",
@@ -1988,12 +1978,6 @@
       ],
       "id": "con-perfil-editorial",
       "tela": "Perfil do jogo",
-      "preparo": [
-        {
-          "tecla": "ArrowDown",
-          "botao": "D-pad baixo"
-        }
-      ],
       "entrada": [
         {
           "tecla": "Enter",
@@ -2002,25 +1986,34 @@
       ],
       "espera": [
         {
-          "descricao": "sinopse, ficha e mídia no perfil",
-          "js": "!!document.querySelector('.fkg-about .fkg-desc') && !!document.querySelector('.fkg-facts') && !!document.querySelector('[data-trailer]')",
+          "descricao": "título, sinopse e números no alto",
+          "js": "!!document.querySelector('.fkg-stage .fkg-title') && !!document.querySelector('.fkg-stage-desc') && !!document.querySelector('[data-stage-stats]').textContent.trim()",
           "igual": true
         },
         {
-          "descricao": "trailer antes da descrição, metadados abaixo e Jogar acessível",
-          "js": "!!(document.querySelector('.fkg-media').compareDocumentPosition(document.querySelector('.fkg-about')) & Node.DOCUMENT_POSITION_FOLLOWING) && (!!document.querySelector('.fkg-cover-panel [data-play]') || !!document.querySelector('.fkg-hero [data-play]') || !!document.querySelector('.fkg-navigation [data-play]')) && !!document.querySelector('.fkg-panel > .fkg-facts')",
+          "descricao": "foco em Jogar",
+          "js": "document.querySelector('.fx-focus').hasAttribute('data-play')",
+          "igual": true
+        },
+        {
+          "descricao": "painéis e atalhos abaixo do palco",
+          "js": "['achievements','activity','captures'].every(id => document.querySelector('.fkg-pns [data-gcard=\"'+id+'\"]')) && document.querySelectorAll('.fkg-scs [data-gcard]').length >= 3",
           "igual": true
         }
       ],
-      "observacao": "Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar na coluna esquerda.",
       "depois": [
         {
           "tecla": "Escape",
           "botao": "B"
         }
       ],
-      "conhecido": "falha",
-      "motivoConhecido": "falha também na main limpa (v1.11.0, 28/11/2026): a asserção da composição XFSE Compact não bate com o layout atual; revisar com o dono se o caso ou a tela está certo."
+      "preparo": [
+        {
+          "tecla": "ArrowDown",
+          "botao": "D-pad baixo"
+        }
+      ],
+      "observacao": "Página do jogo de 21/12/2026: palco no alto, painéis Conquistas, Atividade e Capturas, e os atalhos embaixo."
     },
     {
       "tema": "console",

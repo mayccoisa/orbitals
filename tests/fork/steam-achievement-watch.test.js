@@ -26,7 +26,7 @@ const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 const ICON = 'e8c90b021cb85cc9ffa64b28bbd7b3849b0b7e22.jpg';
 const now = () => Math.floor(Date.now() / 1000);
 
-async function steamFixture(t, { schema = true, web = null } = {}) {
+async function steamFixture(t, { schema = true, web = null, steamId = '76561197960265729' } = {}) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'orbitals-ach-watch-'));
   const steam = path.join(dir, 'steam'), statsDir = path.join(steam, 'appcache', 'stats');
   await fs.mkdir(path.join(steam, 'config'), { recursive: true });
@@ -41,7 +41,7 @@ async function steamFixture(t, { schema = true, web = null } = {}) {
   const events = [];
   const manager = createAchievementsManager({
     dataDir: path.join(dir, 'data'), getSteamPath: () => steam, watchMs: 40, onEvent: e => events.push(e),
-    getSteamCredentials: web ? () => ({ apiKey: 'k', steamId: 's' }) : null,
+    getSteamCredentials: web ? () => ({ apiKey: 'k', steamId }) : null,
     fileUrl: f => 'bsfile:' + f,
     fetchImpl: async url => /steamstatic/.test(url) ? { ok: true, arrayBuffer: async () => JPG } : /GlobalAchievement/.test(url)
       ? { ok: true, json: async () => ({ achievementpercentages: { achievements: [{ name: 'a', percent: '74.0' }, { name: 'B', percent: '4.2' }] } }) }
@@ -202,4 +202,13 @@ test('duração: a página e a janela usam o mesmo número', () => {
   assert.equal(toastSeconds({ type: 'unlock', settings: { toastSeconds: 4 } }), 4);
   assert.equal(toastSeconds({ type: 'session-summary', settings: { toastSeconds: 4 } }), 6);
   assert.equal(toastSeconds({ type: 'unlock' }), 6);
+});
+
+test('a chave da Web API é de outra conta: as conquistas dela não viram aviso nem ficam gravadas', async t => {
+  let list = [];
+  const f = await steamFixture(t, { web: () => list, steamId: '76561197960265999' });
+  await f.manager.startSession('pc:steam-101');
+  list = [{ apiname: 'A', achieved: 1, unlocktime: now() }];
+  await f.manager.endSession();
+  assert.deepEqual(f.names('unlock'), []);
 });

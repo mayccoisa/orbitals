@@ -13,7 +13,7 @@ lista de conferência do dono, com o motivo de não dar para automatizar.
 | 1 | Biblioteca: plataformas | `renderer/fork/layouts/recomp-hub.js`, `renderer/fork/theme/console-library.js` | `fluxo-desk-bib-plataformas`, `fluxo-console-bib-plataformas` | coberto nos dois temas |
 | 1 | Biblioteca: Toda a Biblioteca, chip e ordem | idem | `fluxo-desk-bib-toda`, `fluxo-console-bib-todos` | coberto nos dois temas |
 | 1 | Biblioteca: Jogos Locais | idem + `main/fork/local-library.js` | `fluxo-desk-bib-locais`, `fluxo-console-bib-plataformas` | coberto (local-library.json falso da `semente-local.mjs`) |
-| 1 | Biblioteca: busca | idem | `fluxo-desk-bib-busca`, `fluxo-desk-busca-biblioteca`; Console: `con-busca`, `con-busca-a` | Desktop coberto; Console são as 2 falhas conhecidas |
+| 1 | Biblioteca: busca | idem | `fluxo-desk-bib-busca`, `fluxo-desk-busca-biblioteca`; Console: `con-busca`, `con-busca-a` | Desktop coberto; coberto nos dois temas (Console pelo Y) |
 | 1 | Biblioteca: favoritos (aba, marcar e desmarcar) | idem + `desktop-game.js`, `theme/console-game.js` | `fluxo-desk-bib-favorito`, `fluxo-console-bib-favoritos`, `fluxo-console-bib-favorito` | coberto nos dois temas |
 | 1 | Biblioteca: não instalados | `renderer/fork/downloads/steam-downloads-ui.js`, `console-library.js` (`installed === false`) | sem caso | aparelho real: o filtro só existe para jogo da Steam com conta e biblioteca reais; a semente não tem Steam |
 | 2 | Abrir e jogar | `main.js` (`launch:pc`), `main/launcher.js`, `main/fork/index.js`, `main/fork/activity.js`, `renderer/app.js` (`#launch`) | `fluxo-desk-jogar-local`, `fluxo-console-jogar-local` | coberto até onde o exe falso alcança (abaixo) |
@@ -60,7 +60,7 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 | Área | Módulos | Casos | Situação |
 | --- | --- | --- | --- |
 | Onboarding | `renderer/fork/onboarding/`, `main/fork/onboarding.js`, `renderer/setup.js` | sem caso | a semente já marca `setupDone`; caso próprio numa pasta sem semente |
-| Troca de perfil e contas | `renderer/fork/accounts/`, `main/fork/profiles.js` | `con-d11-*`, `con-perfil-*`, `con-view-perfil-rt` (falha conhecida), `con-perfil-editorial` (falha conhecida) | parcial; trocar de conta sem caso |
+| Troca de perfil e contas | `renderer/fork/accounts/`, `main/fork/profiles.js` | `con-d11-*`, `con-perfil-*`, `con-view-perfil-rt`, `con-perfil-editorial` | parcial; trocar de conta sem caso |
 | Coleções | `renderer/fork/collections/`, `main/fork/collections.js` | `fluxo-console-colecoes-sugestoes`, `con-biblioteca-rt-aba` | parcial; Desktop sem caso |
 | Capturas | `renderer/fork/captures/`, `main/fork/captures.js`, `video-recorder.js` | `fluxo-desk-loja-capturas-sob-demanda` (abre pelo menu do Desktop, carregada sob demanda), `con-capturas-visualizador-tela-cheia`, `con-guia-capturas-abre-tela-console`, `pad-lateral-jogo-captura-*` | parcial; gravar captura é aparelho real (atalho global durante o jogo) |
 | Conquistas | `renderer/fork/achievements/`, `main/fork/achievements*.js`, `achievement-toast.js` | `pad-lateral-jogo-conquistas-filtro` | parcial; desbloqueio real é aparelho real (emulador com RetroAchievements) |
@@ -80,7 +80,7 @@ jogo de loja (Steam, Epic, Xbox), que passa pelo launcher da loja.
 | Boot e Console boot | `console-boot.js`, `boot-coordinator.js`, `renderer/splash*.js` | todos os casos sobem o app (boot no Console e no Padrão) | coberto de tabela |
 | Boot console: volume sem o Explorer | `console-boot.js` (`SHELL_HOST_CS`) | `fluxo-console-volume-sem-explorer` | coberto com tecla real do Windows, sem mudar o som; se as teclas já estiverem em uso avisa NÃO VERIFICADO; botões físicos e login sem Explorer: aparelho real |
 | Versão antiga ao lado da nova | `old-version.js`, `console-boot.js` (alvo do boot) | `fluxo-desk-versao-antiga-sai` | coberto com .lnk e .exe reais; a Lixeira do app empacotado é aparelho real |
-| M1/M2 do Ally abrem o Guia | `system-guide.js` (atalho), `main.js` (`toggleGuide`), `console-boot.js` (Armoury Crate) | `fluxo-console-m1-guia`, `fluxo-desk-m1-guia` | coberto da tecla em diante, com tecla real do Windows; atalho já em uso avisa NÃO VERIFICADO. Botão físico: aparelho real. Falha conhecida: sem o Explorer o Armoury Crate morre (`todo` em `console-boot.test.js`) |
+| M1/M2 do Ally abrem o Guia | `ally-controller.js` (grava F17/F18 no controle), `system-guide.js` (atalho), `main.js` (`toggleGuide`), `console-boot.js` (Armoury Crate) | `fluxo-console-m1-guia`, `fluxo-desk-m1-guia` | coberto da tecla em diante, com tecla real do Windows; o bloco gravado no controle e o vigia do Armoury Crate têm teste de unidade. O botão físico só dá para conferir no Ally |
 | Idioma | `main/fork/i18n*.js`, `renderer/fork/i18n/` | `fluxo-desk-idioma-en` | parcial; Console sem caso |
 
 ## Pendências achadas pela suíte

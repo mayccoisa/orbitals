@@ -12,7 +12,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
-// F13: tecla que o Armoury Crate manda pelo M1/M2 do ROG Ally (nenhum jogo usa) para abrir o Guia
+// F13: M1/M2 do ROG Ally. O Armoury Crate pode mandar F13; com esta opção, o próprio Orbitals grava F18/F17 no controle
+// (main/fork/ally-controller.js) e setAllyKeys registra as duas
 const GUIDE_HOTKEY_PRESETS = ['Alt+G', 'Ctrl+Shift+G', 'Ctrl+Alt+G', 'F9', 'F13', 'off'];
 const GUIDE_PAD_PRESETS = ['r3', 'l3', 'back', 'start+back', 'lb+rb', 'off'];
 const GUIDE_PAD_MASKS = { r3: 0x0080, l3: 0x0040, back: 0x0020, 'start+back': 0x0030, 'lb+rb': 0x0300, off: 0 };
@@ -873,7 +874,7 @@ function Format-MediaAppName($aumid) {
   if ($low -match 'apple.*music|itunes') { return 'Apple Music' }
   if ($low -match 'vlc') { return 'VLC' }
   if ($low -match 'discord') { return 'Discord' }
-  $leaf = $s.Split('!')[0].Split('\')[-1] -replace '\.exe$',''
+  $leaf = $s.Split('!')[0].Split([char]92)[-1] -replace '\.exe$',''
   if ($leaf.Length -gt 24) { $leaf = $leaf.Substring(0, 24) }
   return $(if ($leaf) { $leaf } else { 'Mídia' })
 }
@@ -1577,6 +1578,30 @@ function createSystemGuideManager(opts = {}) {
     }
   }
 
+  // M1/M2 gravados no chip do Ally. Segurar repete a tecla: só o primeiro aperto da rajada conta, senão o Guia abre e fecha
+  const ALLY_KEYS = ['F17', 'F18'];
+  let allyKeys = [];
+  let allyLast = 0, allyBurst = false;
+  function setAllyKeys(on) {
+    if (!globalShortcutRef) return [];
+    if (on === (allyKeys.length > 0)) return allyKeys;
+    for (const k of allyKeys) { try { globalShortcutRef.unregister(k); } catch (e) { log('ally key unregister error:', k, e.message); } }
+    allyKeys = [];
+    if (on) for (const k of ALLY_KEYS) {
+      try {
+        const ok = globalShortcutRef.register(k, () => {
+          // a 1ª repetição do Windows pode levar 1 s; as seguintes vêm coladas
+          const now = Date.now(), again = now - allyLast < (allyBurst ? 600 : 1100);
+          allyLast = now;
+          allyBurst = again;
+          if (!again && guideTriggerFn) guideTriggerFn();
+        });
+        if (ok) allyKeys.push(k); else log('ally key already taken by another program:', k);
+      } catch (e) { log('ally key register error:', k, e.message); }
+    }
+    return allyKeys;
+  }
+
   function saveConfig(patch) {
     // "Abrir o Guia segurando R3" (Configurações do Console e do Desktop, onboarding) grava holdR3ToOpen; quem vale
     // para o ajudante do controle é guidePadHold. Desligar vira 'off'; ligar volta ao R3 só se estava desligado
@@ -1906,6 +1931,7 @@ function createSystemGuideManager(opts = {}) {
   function stop() {
     clearTimeout(prewarmT);
     prewarmT = null;
+    setAllyKeys(false);
     disposeHotkey();
     if (proc) {
       const p = proc;
@@ -1923,6 +1949,7 @@ function createSystemGuideManager(opts = {}) {
     setConfig: saveConfig,
     normalizeConfig,
     applyHotkey,
+    setAllyKeys,
     disposeHotkey,
     GUIDE_HOTKEY_PRESETS,
   GUIDE_PAD_PRESETS,

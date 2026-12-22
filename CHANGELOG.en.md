@@ -1,6 +1,49 @@
 # Changelog · Orbitals Game
 
-What's new in each official **Orbitals Game** release (`mayccoisa/meu-hub`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
+What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
+
+## [1.38.0] · 2026-12-22
+
+### Highlights
+- **Steam achievements announced right away:** the notice shows up as soon as Steam records the achievement, with its picture, trophy and rarity. Several at once come out in order, platinum last, with a single sound.
+- **The portable installs itself:** when you open the portable, Orbitals installs on Windows, brings your data along and fixes the shortcuts. Your portable and its data stay where they are. On USB drives and SD cards it stays portable, as before.
+- **New game and user profiles in Console mode:** title, stats and buttons at the top, with the trailer playing silently on the side. The Trailer button opens it full screen with sound.
+- **Desktop Library rebuilt:** Platforms, Collections, Favorites, All games, Downloads and Repacks tabs, Grid or Showcase view, and a drawer to filter and sort.
+- **Notes both ways with Orbitals Web:** what you write on the site shows up in the app and in the Guide, and the other way around. The newest edit wins.
+- **Recording and a clip of the last 30 seconds:** their own shortcuts to record and save the clip, also without Explorer. Orbitals picks the best encoder for your graphics card by itself.
+
+### Console mode
+- **New Home (beta):** turn it on in Settings, Home. The focused game stands out with play time, sessions, save and achievements.
+- **Settings redesigned:** new look, one option picker and smooth scrolling.
+- **More accurate D-pad:** pressing down goes to the item right below, even when it is wide.
+- **Controller buttons only in the hints footer**, now smaller.
+- **3D opening per platform (off by default):** more consoles, with the media going into the machine before the game. Turn it on in Settings.
+
+### Guide
+- **More compact Guide home**, with the game's notes and a Sync now button.
+- **Pause freezes only the game:** with the Guide's Pause option, some PC games took the other open programs down with them. Fixed.
+- **Holding R3 works in both modes**, and the open and close sound is softer.
+- **Camera sound** for every saved screenshot.
+
+### ROG Ally and Console boot
+- **Stick mode in Orbitals:** choose Gamepad, Desktop or Automatic in the Guide or in Settings, without Armoury Crate.
+- **Armoury Crate opens at boot and stays open.**
+- **Volume buttons work without Explorer.** Takes effect from the next sign-in after the update.
+- **M1 and M2 open the Guide without Armoury Crate:** pick "ROG Ally M1 and M2 (F13)" in Guide button. Orbitals writes both buttons to the controller itself, so they also respond in Console boot. While the option is on, they stop doing what they did in Armoury Crate, and with Orbitals closed they only go back to normal once Armoury Crate rewrites them.
+
+### Games, saves and mods
+- **Mods from your manager:** Orbitals imports mods from r2modman, Thunderstore Mod Manager, Gale and Vortex without touching the manager.
+- **Safer mod activation:** if something fails halfway, the game's files go back to what they were.
+- **Memory Card on the game page (Desktop mode):** the tab lists the stored copies and lets you restore them.
+- **Automatic Memory Card:** the saves it finds are copied from time to time when they change, and the backup waits until you close the game. Old copies are not deleted on their own.
+- **Your own picture as the game background**, with automatic SteamGridDB search when Steam has no art.
+- **Your account's Steam on every device:** friends show up without a key on each one.
+
+### Startup and updates
+- **Lighter startup:** several screens only load when you open them, and the portable shows a loading screen while it gets ready.
+- **Opened from the desktop, Orbitals starts in Desktop mode.** Console boot stays full screen, and startup apps only open there.
+- **Updates straight from GitHub**, with the site as a fallback.
+- **An old version no longer takes over boot:** the old portable's shortcuts now point to the current version.
 
 ## [1.38.0-nightling.9] · 2026-12-15
 

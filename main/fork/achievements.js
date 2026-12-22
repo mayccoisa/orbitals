@@ -417,11 +417,13 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     })().finally(() => { syncing = null; });
     return syncing;
   }
-  async function pollWebApiSteam(appId) {
+  async function pollWebApiSteam(appId, accountId) {
     if (typeof getSteamCredentials !== 'function' || typeof fetchImpl !== 'function') return null;
     try {
       const creds = await getSteamCredentials();
       if (!creds || !creds.apiKey || !creds.steamId) return null;
+      // a chave é de outra conta que não a logada neste PC: as conquistas dela não são desta sessão
+      if (accountId && BigInt(creds.steamId) - 76561197960265728n !== BigInt(accountId)) return null;
       const url = `https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${encodeURIComponent(creds.apiKey)}&steamid=${encodeURIComponent(creds.steamId)}&appid=${encodeURIComponent(appId)}`;
       const res = await fetchImpl(url, { signal: AbortSignal.timeout(6000) });
       if (!res.ok) return null;
@@ -522,7 +524,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     if (!g) return;
     active.webBusy = true;
     try {
-      const unlocks = await pollWebApiSteam(g.providerGameId);
+      const unlocks = await pollWebApiSteam(g.providerGameId, g.accountId);
       if (unlocks) await enqueueUnlocks(active, unlocks, 'webapi');
     } finally { active.webBusy = false; }
   }

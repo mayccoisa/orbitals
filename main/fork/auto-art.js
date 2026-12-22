@@ -60,19 +60,7 @@ function imageSize(buf, ext) {
   return null;
 }
 // lê o corpo em pedaços e desiste ao passar do teto (sem Content-Length, arrayBuffer() leria tudo para a memória)
-async function readCapped(res, max) {
-  if (!res.body || typeof res.body.getReader !== 'function') { const b = Buffer.from(await res.arrayBuffer()); return b.length > max ? null : b; }
-  const reader = res.body.getReader(), parts = [];
-  let n = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    n += value.length;
-    if (n > max) { reader.cancel().catch(() => { /* conexão já encerrada */ }); return null; }
-    parts.push(Buffer.from(value));
-  }
-  return Buffer.concat(parts, n);
-}
+const { readCapped } = fsx;
 function cancelBody(res) { try { if (res.body && res.body.cancel) res.body.cancel().catch(() => { /* já encerrado */ }); } catch (e) { /* corpo já consumido */ } }
 
 // jogos da estante que ainda não têm arte nenhuma (capa ou fundo) e podem ganhar uma automática

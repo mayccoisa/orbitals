@@ -845,6 +845,7 @@ async function runSaveVaultAutoBatch({ reason = 'scheduled', force = false } = {
     shelves,
     reason,
     force,
+    shouldStop: () => reason === 'scheduled' && isAnyGameRunningForSaveVault(),
     onProgress: ev => {
       send('fork:saveVaultProgress', ev);
       if (!notifications || !ev) return;
@@ -1328,7 +1329,7 @@ function registerIpc() {
   const notesSyncNow = async () => {
     if (!gameNotes) throw new Error('Anotações indisponíveis.');
     if (!hubSync || !hubSync.hasKey()) throw new Error('Entre na sua conta do Orbitals para sincronizar as anotações.');
-    return gameNotes.syncWithCloud(gravar => hubSync.notasExchange(gravar));
+    return gameNotes.syncWithCloud(gravar => hubSync.notasExchange(gravar), { conta: hubSync.contaId() });
   };
   handle('fork:notes:sync', () => notesSyncNow());
   handle('guide:notes', o => gameNotes ? gameNotes.listForGame({ gameId: str(obj(o).gameId, 512), title: str(obj(o).title, 200) }) : { notes: [] });
@@ -2006,6 +2007,7 @@ function registerIpc() {
       patch = rest;
     }
     const next = guide.setConfig(patch);
+    if (ally && Object.prototype.hasOwnProperty.call(patch, 'guideHotkey')) ally.setGuideKeys(next.guideHotkey === 'F13').catch(e => logf('ally keys failed:', e.message));
     if (Object.prototype.hasOwnProperty.call(patch, 'gamepadCursor')) padwatch.setMouseMode(!!next.gamepadCursor);
     if ((Object.prototype.hasOwnProperty.call(patch, 'guidePadHold') || Object.prototype.hasOwnProperty.call(patch, 'holdR3ToOpen')) && padwatch.setR3Home) {
       const { guidePadMask } = require('./system-guide');
@@ -2765,6 +2767,8 @@ function init(d) {
   ally = createAllyController({
     dataDir,
     log: d.log,
+    guideKeys: () => guide.getConfig().guideHotkey === 'F13',
+    onKeys: on => guide.setAllyKeys(on),
     // (fatia 3, D6) aviso discreto a cada troca; o modo controle de todo boot não avisa (não é troca que a pessoa fez)
     onModeChanged: ({ hw, source, why }) => {
       if (source === 'boot' || !notifications) return;
@@ -2860,6 +2864,8 @@ function init(d) {
   }));
   consoleBoot = createConsoleBootManager({
     dataDir,
+    // o Armoury Crate grava o perfil dele no controle ao subir, e sem o Explorer morre em seguida: o M1/M2 do Guia vai de novo
+    onStoreAppSettled: () => { if (ally) ally.reapply('depois do Armoury Crate').catch(e => logf('ally reapply failed:', e.message)); },
     // test data (ORBITALS_DATA_DIR, dev-*.bat and the scripts' isolated apps) never reads or writes the real Windows
     // sign-in (HKCU Winlogon Shell): an isolated test once turned off the owner's "Iniciar como console" (01/12/2026)
     ...(process.env.ORBITALS_DATA_DIR ? { registryAdapter: memoryShellRegistry() } : {}),
@@ -3015,6 +3021,9 @@ function startup(globalShortcut) {
     const c = deps && deps.getCfg ? deps.getCfg() : null;
     allyCtx({ theme: c && c.ui && c.ui.forkTheme === 'console' ? 'console' : 'padrao' }, 'tema ao abrir');
     ally.startup().catch(e => logf('ally startup failed:', e.message));
+    // na volta da suspensão o chip do controle recomeça do zero; 4 s para o Windows achar o aparelho de novo
+    try { require('electron').powerMonitor.on('resume', () => { setTimeout(() => ally.reapply('volta da suspensão').catch(e => logf('ally resume failed:', e.message)), 4000).unref(); }); }
+    catch (e) { logf('ally: aviso de volta da suspensão indisponível:', e.message); }
   }
   if (guide && globalShortcut) {
     guide.applyHotkey(globalShortcut, () => {
@@ -3107,11 +3116,9 @@ function startup(globalShortcut) {
   // app em pasta: o portátil de uma versão anterior, ao lado, sai de cena (atalhos primeiro, depois a Lixeira)
   if (process.platform === 'win32' && deps && deps.app && deps.app.isPackaged && deps.shell && !process.env.PORTABLE_EXECUTABLE_FILE) {
     runStage3('old-version', () => {
-      const { retireOldPortable, shortcutPaths } = require('./old-version');
+      const { retireOldPortable, moveRefs, shortcutPaths } = require('./old-version');
       const app = deps.app;
-      return retireOldPortable({
-        isPackaged: true,
-        currentVersion: app.getVersion(),
+      const refs = {
         shortcuts: shortcutPaths({ desktopDir: app.getPath('desktop') }),
         readShortcutLink: p => deps.shell.readShortcutLink(p),
         writeShortcutLink: (p, op, o) => deps.shell.writeShortcutLink(p, op, o),
@@ -3119,9 +3126,21 @@ function startup(globalShortcut) {
           pointsTo: exe => !!app.getLoginItemSettings({ path: exe, args: [] }).openAtLogin,
           moveTo: exe => app.setLoginItemSettings({ openAtLogin: true, path: exe, args: [] })
         },
-        trashItem: p => deps.shell.trashItem(p),
         log: logf
-      }).catch(e => logf('old version cleanup failed:', e.message));
+      };
+      // portátil que virou este app instalado: o que ainda chamava o portátil passa para cá
+      const finish = process.env.ORBITALS_DATA_DIR ? Promise.resolve() : require('./migrar-portatil').finishMigration({
+        dataDir: app.getPath('userData'),
+        moveRefs: (from, to) => moveRefs({ from, to, ...refs }),
+        createShortcuts: () => require('./desktop-shortcut').createShortcuts({
+          isPackaged: true, desktopDir: app.getPath('desktop'), writeShortcutLink: refs.writeShortcutLink, log: logf
+        }),
+        rebindBoot: async () => { if (consoleBoot) await consoleBoot.adoptShellBoot(); },
+        log: logf
+      });
+      return finish.catch(e => logf('portable migration finish failed:', e.message))
+        .then(() => retireOldPortable({ isPackaged: true, currentVersion: app.getVersion(), ...refs, trashItem: p => deps.shell.trashItem(p) }))
+        .catch(e => logf('old version cleanup failed:', e.message));
     });
   }
   if (exeIcons && localLib) {

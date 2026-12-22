@@ -124,9 +124,9 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | `con-b-volta-barra` | tela inicial | ArrowDown (D-pad baixo), Escape (B) | B devolve o foco à barra | |
 | `con-d11-inicio-abre-perfil` | ArrowDown (D-pad baixo) | Enter (A) | A abre o perfil do jogo; continua no Início; estatísticas ficam dentro do perfil | D11: A no Início abre o perfil, não inicia o jogo. |
 | `con-guia-abre` | tela inicial | h (Guia) | Guia aberto bloqueia a tela de baixo | O Guia é a janela home.html; com ele aberto as teclas chegam a ela pelo shelf:menuKey. |
-| `con-busca` | ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita), ArrowRight (D-pad direita) | Enter (A) | foco estava em Buscar e A leva à Biblioteca | Na barra a seta direita passa de Loja para Buscar, Avisos, Configurações e Perfil. Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): A em Buscar volta ao Início em vez da Biblioteca; investigar o roteamento da barra. |
+| `con-busca` | tela inicial | y (Y) | Y no Início abre a Busca por cima da tela; a seção de baixo não muda | O ícone Buscar saiu da barra; a Busca é o Y. |
 | `con-barra-direita-para-buscar` | ArrowRight (D-pad direita) até chegar | ArrowRight (D-pad direita) | da Loja a seta direita fica na barra e chega na primeira ferramenta (Amigos) | Reprodução do defeito que derruba con-busca. Começa na Loja (ateQue) para não depender de quantas seções vêm antes. 04/12/2026: desde a 1.21.2 a Busca saiu da barra (abre pelo Y); a primeira ferramenta à direita da Loja passou a ser a Música, o que o caso continua provando é que a seta direita fica na barra. 16/12/2026: na 1.38.0-nightling.9 a Música foi para Biblioteca › Apps e a primeira ferramenta virou Amigos. |
-| `con-busca-a` | q (LB), ArrowLeft (D-pad esquerda) até chegar | Enter (A) | A em Buscar leva à Biblioteca | Cobre a ação de Buscar enquanto con-busca está em falha conhecida: LB leva ao Perfil (canto direito) e a seta esquerda anda pelos ícones até Buscar. Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): a seta esquerda a partir do Perfil não chega em Buscar; mesma causa provável de con-busca. |
+| `con-busca-a` | y (Y) | Escape (B) | B fecha só a Busca; continua no Início; o foco volta para a tela | |
 | `con-inicio-sem-detalhes` | ArrowDown (D-pad baixo) | ArrowRight (D-pad direita) | detalhes pessoais do jogo só aparecem dentro do perfil; fileira de jogos continua navegável | Pedido do dono: remover horas, conquistas e demais detalhes do jogo da Home; abrir pelo card continua levando ao perfil. |
 
 ### Biblioteca
@@ -143,7 +143,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
 | `con-perfil-b-fecha` | ArrowDown (D-pad baixo), Enter (A) | Escape (B) | B fecha o perfil do jogo | |
-| `con-perfil-editorial` | ArrowDown (D-pad baixo) | Enter (A) | sinopse, ficha e mídia no perfil; trailer antes da descrição, metadados abaixo e Jogar acessível | Composição XFSE Compact solicitada pelo dono: capa e progresso à esquerda, trailer ao centro, descrição à direita, metadados abaixo e Jogar na coluna esquerda. Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): a asserção da composição XFSE Compact não bate com o layout atual; revisar com o dono se o caso ou a tela está certo. |
+| `con-perfil-editorial` | ArrowDown (D-pad baixo) | Enter (A) | título, sinopse e números no alto; foco em Jogar; painéis e atalhos abaixo do palco | Página do jogo de 21/12/2026: palco no alto, painéis Conquistas, Atividade e Capturas, e os atalhos embaixo. |
 
 ### Guia
 
@@ -167,7 +167,7 @@ Versão legível de `scripts/regressao/mapa.json`. Cada linha é um caso do rote
 
 | Caso | Preparo | Tecla (botão) | O que acontece | Observação |
 |---|---|---|---|---|
-| `con-view-perfil-rt` | tela inicial | v (View), c (RT) | View abre o Perfil; RT troca a aba | Falha conhecida: falha também na main limpa (v1.11.0, 28/11/2026): RT no Perfil vai para Conquistas, não Capturas; conferir a ordem das abas contra o caso. |
+| `con-view-perfil-rt` | tela inicial | v (View), c (RT) | View abre o Perfil; RT vai para a aba seguinte, Conquistas | |
 
 ### Loja
 

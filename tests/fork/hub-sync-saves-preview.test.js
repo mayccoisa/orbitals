@@ -41,6 +41,7 @@ test('hub-sync: Memory Card entra com o título do registro', async () => {
     fs.mkdirSync(path.join(vault, 'pc_steam_1'), { recursive: true });
     fs.writeFileSync(path.join(vault, 'pc_steam_1', 'snap1.zip'), 'z');
     fs.writeFileSync(path.join(vault, 'pc_steam_1', 'notas.txt'), 'n');
+    fs.mkdirSync(path.join(vault, '_trash')); fs.writeFileSync(path.join(vault, '_trash', 'excluido.zip'), 'x');
     fs.writeFileSync(path.join(vault, 'registry.json'), JSON.stringify({ entries: { a: { id: 'pc_steam_1', title: 'Hades: Edição?' } } }));
     const out = await scanSaveMirrorFiles('', vault, true);
     assert.deepEqual(out.map(f => f.relPath), ['_MemoryCard/Hades_ Edição_/snap1.zip']);

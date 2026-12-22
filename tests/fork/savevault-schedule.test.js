@@ -156,3 +156,43 @@ test('Memory Card: auto-backup por plataforma, comentário curto, fixar (protege
     fs.rmSync(gamesRoot, { recursive: true, force: true });
   }
 });
+
+test('Memory Card: save com muitos arquivos ou pasta funda também dispara o backup, e o lote para quando um jogo abre', async () => {
+  const userDataDir = makeTempDir('orbitals-mc-fundo-'), root = makeTempDir('orbitals-mc-saves-');
+  try {
+    const muitos = path.join(root, 'muitos'), fundo = path.join(root, 'fundo');
+    fs.mkdirSync(muitos); fs.mkdirSync(path.join(fundo, 'a', 'b', 'c', 'd', 'e'), { recursive: true });
+    for (let i = 0; i < 300; i++) fs.writeFileSync(path.join(muitos, `f${String(i).padStart(3, '0')}.sav`), 'x');
+    fs.writeFileSync(path.join(fundo, 'a', 'b', 'c', 'd', 'e', 'save'), 'x');
+    saveVault.init({ userDataDir, ludusaviDir: '', ludusaviManifest: '' });
+    await saveVault.setSchedule({ enabled: true, includeDetected: false });
+    for (const [id, p] of [['pc:muitos', muitos], ['pc:fundo', fundo]]) await saveVault.registerEntry({ id, systemId: 'pc', title: id, savePath: p, autoBackup: true });
+    const parado = await saveVault.runAutoBackupBatch({ reason: 'scheduled', shouldStop: () => true });
+    assert.equal(parado.backedUp, 0);
+    assert.equal((await saveVault.runAutoBackupBatch({ reason: 'scheduled' })).backedUp, 2, 'o que ficou para trás entra no próximo ciclo');
+    assert.equal((await saveVault.runAutoBackupBatch({ reason: 'scheduled' })).backedUp, 0);
+    const depois = new Date(Date.now() + 60000);
+    fs.utimesSync(path.join(muitos, 'f299.sav'), depois, depois);
+    fs.utimesSync(path.join(fundo, 'a', 'b', 'c', 'd', 'e', 'save'), depois, depois);
+    assert.equal((await saveVault.runAutoBackupBatch({ reason: 'scheduled' })).backedUp, 2);
+  } finally { for (const d of [userDataDir, root]) fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('Memory Card: exclusões ao mesmo tempo ficam todas na lixeira, que acompanha a pasta de dados', async () => {
+  const userDataDir = makeTempDir('orbitals-mc-lixo-'), root = makeTempDir('orbitals-mc-saves-');
+  const outra = userDataDir + '-movida';
+  try {
+    fs.writeFileSync(path.join(root, 'a.sav'), 'x');
+    saveVault.init({ userDataDir, ludusaviDir: '', ludusaviManifest: '' });
+    await saveVault.registerEntry({ id: 'pc:x', systemId: 'pc', title: 'X', savePath: root });
+    const r = await saveVault.backupNow({ id: 'pc:x' });
+    const dir = path.dirname(r.snapshot.path), zips = [1, 2, 3, 4].map(i => path.join(dir, `c${i}.zip`));
+    for (const z of zips) fs.copyFileSync(r.snapshot.path, z);
+    await Promise.all(zips.map(zipPath => saveVault.deleteSnapshot({ zipPath, entryId: 'pc:x' })));
+    assert.equal((await saveVault.listTrash()).length, 4);
+    fs.renameSync(userDataDir, outra);
+    saveVault.init({ userDataDir: outra, ludusaviDir: '', ludusaviManifest: '' });
+    assert.equal((await saveVault.listTrash()).length, 4);
+    assert.deepEqual(await saveVault.emptyTrash(), { ok: true, removed: 4 });
+  } finally { for (const d of [userDataDir, outra, root]) fs.rmSync(d, { recursive: true, force: true }); }
+});

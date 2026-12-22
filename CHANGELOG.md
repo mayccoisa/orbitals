@@ -2,6 +2,49 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0] - 2026-12-22
+
+### Destaques
+- **Conquista da Steam avisada na hora:** o aviso aparece assim que a Steam registra a conquista, com a imagem dela, o troféu e a raridade certos. Várias conquistas juntas saem em ordem, com a platina por último e um som só.
+- **O portátil se instala sozinho:** ao abrir o portátil, o Orbitals se instala no Windows, leva seus dados e corrige os atalhos. Seu portátil e os dados dele continuam onde estão. Em pen drive e cartão SD, ele segue portátil como antes.
+- **Perfil do jogo e do usuário novos no modo Console:** título, números e botões no alto, e o trailer toca sem som ao lado. O botão Trailer abre em tela cheia com som.
+- **Biblioteca do modo Desktop refeita:** abas de Plataformas, Coleções, Favoritos, Todos os jogos, Downloads e Repacks, com visualização em Grade ou Vitrine e uma gaveta para filtrar e ordenar.
+- **Anotações nos dois sentidos com o Orbitals Web:** o que você escreve no site aparece no app e no Guia, e o contrário também. A edição mais nova vence.
+- **Gravação e clipe dos últimos 30 segundos:** atalhos próprios para gravar e salvar o clipe, funcionando também sem o Explorer. O Orbitals escolhe sozinho o melhor codificador da sua placa de vídeo.
+
+### Modo Console
+- **Início novo (beta):** ligue em Configurações, Início. O jogo em foco ganha destaque com tempo de jogo, sessões, save e conquistas.
+- **Configurações repaginadas:** visual novo, seletor único de opções e rolagem sem tranco.
+- **Direcional mais certeiro:** apertar para baixo leva ao item logo abaixo, mesmo quando ele é largo.
+- **Botões do controle só no rodapé de dicas**, que ficou menor.
+- **Abertura 3D por plataforma (vem desligada):** mais consoles, com a mídia entrando no aparelho antes do jogo. Ligue nas Configurações.
+
+### Guia
+- **Início do Guia mais compacto**, com as anotações do jogo e o botão Sincronizar agora.
+- **Pausar congela só o jogo:** pela opção Pausar do Guia, alguns jogos de PC levavam junto os outros programas abertos no computador. Corrigido.
+- **Segurar R3 vale nos dois modos**, e o som ao abrir e fechar ficou mais suave.
+- **Som de câmera** em todo print salvo.
+
+### ROG Ally e boot no modo Console
+- **Modo dos analógicos no Orbitals:** escolha Controle, Desktop ou Automático pelo Guia ou pelas Configurações, sem depender do Armoury Crate.
+- **Armoury Crate abre no boot e continua aberto.**
+- **Botões de volume funcionam sem o Explorer.** Vale a partir do login seguinte à atualização.
+- **M1 e M2 abrem o Guia sem o Armoury Crate:** escolha "M1 e M2 do ROG Ally (F13)" em Botão do Guia. O Orbitals grava os dois botões no próprio controle, então eles respondem também no boot no modo Console. Eles deixam de fazer o que faziam no Armoury Crate enquanto a opção estiver ligada, e com o Orbitals fechado só voltam ao normal quando o Armoury Crate os regrava.
+
+### Jogos, saves e mods
+- **Mods do seu gerenciador:** o Orbitals importa os mods do r2modman, do Thunderstore Mod Manager, do Gale e do Vortex, sem mexer no gerenciador.
+- **Ativar mods ficou mais seguro:** se algo falhar no meio, os arquivos do jogo voltam ao que eram.
+- **Memory Card na página do jogo (modo Desktop):** a aba lista as cópias guardadas e deixa restaurar.
+- **Memory Card automático:** os saves encontrados são copiados de tempos em tempos quando mudam, e o backup espera você fechar o jogo. As cópias antigas não são apagadas sozinhas.
+- **Fundo do jogo com uma imagem sua**, e busca automática no SteamGridDB quando a Steam não tem a arte.
+- **Steam da sua conta em todos os aparelhos:** os amigos aparecem sem precisar de chave em cada um.
+
+### Abertura e atualização
+- **Abertura mais leve:** várias telas só carregam quando você entra nelas, e o portátil mostra uma tela de carregamento enquanto se prepara.
+- **Aberto pela área de trabalho, o Orbitals entra no modo Desktop.** O boot no modo Console continua em tela cheia, e só nele os apps de inicialização abrem junto.
+- **Atualização direto pelo GitHub**, com o site como reserva.
+- **Versão antiga não toma mais o boot:** os atalhos do portátil antigo passam para a versão atual.
+
 ## [1.38.0-nightling.21] - 2026-12-22
 
 ### Novidades
@@ -69,6 +112,7 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Assistir trailer:** funcionava só com a Prévia de vídeo ligada nas Configurações (vem desligada). Agora o botão sempre procura o trailer. Vídeo baixado toca na própria página com som, e o do YouTube abre no player do Orbitals.
 - **Configurações mais fluidas no controle:** descer pela lista não dá mais o tranco de quando a descrição da linha abria.
 - **Memory Card na página do jogo (modo Desktop):** a aba dizia "Save ainda não vinculado" mesmo com cópias no Cofre. Agora lista as cópias e deixa restaurar.
+- **Memory Card automático:** os saves encontrados são copiados de tempos em tempos quando mudam, e o backup espera você fechar o jogo. As cópias antigas não são apagadas sozinhas.
 - **Anotações mais seguras na sincronização:** uma anotação criada ou apagada enquanto a sincronização rodava não se perde mais, e jogos diferentes com o mesmo nome (o mesmo título no NES e no Game Boy, por exemplo) mantêm cada um as suas.
 - **Sair da conta** devolve o aparelho à Steam detectada nele.
 

@@ -5,6 +5,8 @@
 // 01 = controle e 03 = desktop (mouse). Confirmado no Ally X em 20/12/2026; o Ally comum (1ABE) aparece "em teste" (D8).
 // O chip não informa o modo atual: `applied` é o último modo que o Orbitals mandou.
 // D2/D5: ao ligar, sempre modo controle; a escolha Automático continua salva, Desktop escolhido na mão não volta.
+// M1/M2 (22/12/2026): com a tecla do Guia em F13, o chip passa a mandar F18 no M1 e F17 no M2 (bloco `5A D1 02 08 2C`, igual ao do
+// Handheld Companion), sem Armoury Crate. O chip não informa o mapa: `keysBound` guarda se foi o Orbitals que mexeu nele.
 // Fatia 2 (D1): no Automático, `setContext` recebe tema, jogo e área de trabalho e manda o modo que vale.
 
 const fs = require('fs');
@@ -18,6 +20,7 @@ const HW = { controle: 1, desktop: 3 };
 const MODELS = { '1B4C': { model: 'ROG Ally X', tested: true }, '1ABE': { model: 'ROG Ally', tested: false } };
 const BOOT_RETRY_MS = 5000;
 const FAIL_PAUSE_MS = 60000;
+const REAPPLY_RETRY_MS = [6000, 10000];
 // caminho absoluto: por nome, um powershell.exe plantado na pasta atual rodaria no lugar do real
 const PS_EXE = process.env.SystemRoot
   ? path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
@@ -83,6 +86,20 @@ public static class OrbitalsAllyHid {
     return "";
   }
 
+  // Teclas do M1 e do M2: 1 = Guia (M2 F17 0x28, M1 F18 0x30), 2 = as de fábrica (0x8E, 0x8F)
+  public static string SetKeys(string p, int keys) {
+    using (var h = CreateFile(p, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
+      if (h.IsInvalid) return "open " + Marshal.GetLastWin32Error();
+      var buf = new byte[64];
+      buf[0] = 0x5A; buf[1] = 0xD1; buf[2] = 0x02; buf[3] = 0x08; buf[4] = 0x2C;
+      byte m2 = (byte)(keys == 1 ? 0x28 : 0x8E), m1 = (byte)(keys == 1 ? 0x30 : 0x8F);
+      buf[5] = 0x02; buf[7] = m2;    // M2 sozinho
+      buf[27] = 0x02; buf[29] = m1;  // M1 sozinho
+      if (keys == 2) { buf[16] = 0x02; buf[18] = m2; buf[38] = 0x02; buf[40] = m1; }
+      return HidD_SetFeature(h, buf, buf.Length) ? "ok" : "setfeature " + Marshal.GetLastWin32Error();
+    }
+  }
+
   public static string SetMode(string p, byte mode) {
     using (var h = CreateFile(p, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
       if (h.IsInvalid) return "open " + Marshal.GetLastWin32Error();
@@ -96,7 +113,7 @@ public static class OrbitalsAllyHid {
 
 // Ajudante de um disparo: carrega o DLL já compilado (compila só na primeira vez) e responde uma linha JSON
 const PS_HELPER = `
-param([string]$Action = 'find', [int]$Mode = 0)
+param([string]$Action = 'find', [int]$Mode = 0, [int]$Keys = 0)
 $ErrorActionPreference = 'Stop'
 $dll = '__DLL__'
 $src = @'
@@ -126,7 +143,10 @@ try {
   $pid4, $devPath = $found -split '\\|', 2
   if ($Action -eq 'set') {
     $r = [OrbitalsAllyHid]::SetMode($devPath, [byte]$Mode)
-    if ($r -eq 'ok') { Out-Json @{ ok = $true; found = $true; pid = $pid4 } }
+    # trocar o modo pode devolver as teclas de fábrica: as do M1/M2 vão sempre depois dele
+    $k = ''
+    if ($r -eq 'ok' -and $Keys -gt 0) { $k = [OrbitalsAllyHid]::SetKeys($devPath, $Keys) }
+    if ($r -eq 'ok') { Out-Json @{ ok = $true; found = $true; pid = $pid4; keys = $k } }
     else { Out-Json @{ ok = $false; found = $true; pid = $pid4; error = $r } }
   } else { Out-Json @{ ok = $true; found = $true; pid = $pid4 } }
 } catch { Out-Json @{ ok = $false; found = $false; error = [string]$_.Exception.Message } }
@@ -146,6 +166,7 @@ function parseHelperOutput(stdout) {
       found: !!r.found,
       pid: typeof r.pid === 'string' && /^[0-9A-F]{4}$/.test(r.pid) ? r.pid : '',
       error: typeof r.error === 'string' ? r.error.slice(0, 200) : '',
+      keys: typeof r.keys === 'string' ? r.keys.slice(0, 200) : '',
       warn: typeof r.warn === 'string' ? r.warn.slice(0, 200) : ''
     };
   } catch (e) {
@@ -176,10 +197,10 @@ function createPsHelper({ dataDir, log }) {
     }
     return ready;
   }
-  return async function runHelper(action, mode) {
+  return async function runHelper(action, mode, keys = 0) {
     await ensureScript();
     return new Promise(resolve => {
-      execFile(PS_EXE, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1Path, action, String(mode | 0)],
+      execFile(PS_EXE, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1Path, action, String(mode | 0), String(keys | 0)],
         { windowsHide: true, timeout: 20000 }, (err, stdout) => {
           const r = parseHelperOutput(stdout);
           if (err && !r.ok) r.error = err.killed ? 'tempo esgotado (20 s)' : (r.error || err.message);
@@ -195,6 +216,9 @@ function createAllyController(opts = {}) {
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   // (fatia 3, D6) chamado quando o chip aceita um modo diferente do anterior: { hw, source: 'user'|'auto'|'boot', why }
   const onModeChanged = typeof opts.onModeChanged === 'function' ? opts.onModeChanged : () => {};
+  // M1/M2 abrindo o Guia: guideKeys() diz se a pessoa escolheu F13; onKeys(ligado) avisa o que o chip manda agora
+  let guideKeys = !!(typeof opts.guideKeys === 'function' && opts.guideKeys());
+  const onKeys = typeof opts.onKeys === 'function' ? opts.onKeys : () => {};
   const platform = opts.platform || process.platform;
   const setTimer = opts.setTimer || ((fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; });
   const configFile = path.join(dataDir, 'ally-config.json');
@@ -218,7 +242,10 @@ function createAllyController(opts = {}) {
   function loadConfig() {
     try {
       // (config pequeno, lido uma vez na inicialização)
-      if (fs.existsSync(configFile)) return { mode: normalizeMode(JSON.parse(fs.readFileSync(configFile, 'utf8')).mode) };
+      if (fs.existsSync(configFile)) {
+        const c = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+        return { mode: normalizeMode(c.mode), ...(c.keysBound === true ? { keysBound: true } : {}) };
+      }
     } catch (e) {
       log('[fork:ally] config ilegível, usando o padrão:', e.message);
     }
@@ -245,9 +272,8 @@ function createAllyController(opts = {}) {
     if (r && r.found && MODELS[r.pid]) {
       if (!device || device.pid !== r.pid) log('[fork:ally] controle encontrado:', MODELS[r.pid].model, r.pid);
       device = { pid: r.pid, ...MODELS[r.pid] };
-    } else if (r && r.ok && !r.found) {
-      device = null;
     }
+    // achado uma vez, continua valendo: na volta da suspensão o chip some por uns segundos, e "não tem Ally" travaria tudo até reabrir
   }
 
   // Uma conversa com o chip por vez; o modo pedido por último é o que vale
@@ -308,7 +334,8 @@ function createAllyController(opts = {}) {
       if (detected && !device) return { ok: false, reason: 'no-device' };
       if (!f && applied === hw) return { ok: true, skipped: true };
       const t0 = Date.now();
-      const r = await runHelper('set', HW[hw]);
+      const keys = guideKeys ? 1 : (config.keysBound ? 2 : 0); // nunca mexe no M1/M2 de quem não escolheu F13
+      const r = await (keys ? runHelper('set', HW[hw], keys) : runHelper('set', HW[hw]));
       noteDevice(r);
       if (!r.ok) {
         log('[fork:ally] falha ao mandar modo', hw, `(${w}):`, r.error);
@@ -319,7 +346,11 @@ function createAllyController(opts = {}) {
       }
       detected = true;
       lastFailAt = 0;
-      if (!r.found) return { ok: false, reason: 'no-device' };
+      if (!r.found) {
+        if (requested === hw) requested = applied;
+        return { ok: false, reason: 'no-device' };
+      }
+      const keysFailed = !!keys && !(await noteKeys(keys, r));
       const prev = applied;
       applied = hw;
       log('[fork:ally] modo', hw, `aplicado (${w}) em ${Date.now() - t0} ms`);
@@ -327,9 +358,37 @@ function createAllyController(opts = {}) {
         const source = /^Automático/.test(w) ? 'auto' : (/^ao ligar/.test(w) ? 'boot' : 'user');
         try { onModeChanged({ hw, source, why: w }); } catch (e) { log('[fork:ally] aviso de troca falhou:', e.message); }
       }
-      return { ok: true };
+      return { ok: true, ...(keysFailed ? { keysFailed } : {}) };
     });
     return pendingApply;
+  }
+
+  async function noteKeys(keys, r) {
+    if (r.keys && r.keys !== 'ok') { log('[fork:ally] M1/M2 não gravados no controle:', r.keys); return false; }
+    log('[fork:ally] M1/M2:', keys === 1 ? 'abrem o Guia (F18 e F17)' : 'de volta ao padrão do aparelho');
+    const { keysBound, ...rest } = config;
+    config = keys === 1 ? { ...rest, keysBound: true } : rest;
+    if (!!keysBound !== (keys === 1)) await saveConfig();
+    try { onKeys(keys === 1); } catch (e) { log('[fork:ally] atalho do M1/M2 falhou:', e.message); }
+    return true;
+  }
+  // Manda de novo o modo atual com as teclas: a escolha mudou, o aparelho voltou da suspensão ou o Armoury Crate mexeu nelas
+  let reapplySeq = 0;
+  function reapply(why) {
+    if (!booted || !runHelper || (!guideKeys && !config.keysBound)) return Promise.resolve({ ok: true, skipped: true });
+    const vez = ++reapplySeq; // um pedido novo aposenta as tentativas do anterior
+    const tentar = async n => {
+      const r = await applyHardware(requested || applied || 'controle', why, { force: true });
+      if ((r.ok && !r.keysFailed) || !device || n >= REAPPLY_RETRY_MS.length) return r;
+      await new Promise(res => setTimer(res, REAPPLY_RETRY_MS[n]));
+      return vez === reapplySeq ? tentar(n + 1) : r;
+    };
+    return tentar(0);
+  }
+  function setGuideKeys(on) {
+    if (guideKeys === !!on) return Promise.resolve({ ok: true, skipped: true });
+    guideKeys = !!on;
+    return reapply('tecla do Guia mudou');
   }
 
   function getState() {
@@ -378,7 +437,7 @@ function createAllyController(opts = {}) {
     return r;
   }
 
-  return { getState, setMode, detect, startup, setContext };
+  return { getState, setMode, detect, startup, setContext, setGuideKeys, reapply };
 }
 
 module.exports = { createAllyController, parseHelperOutput, buildHelperScript };

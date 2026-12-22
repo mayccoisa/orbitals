@@ -232,7 +232,7 @@ setTimeout(() => { try { const root = app.getPath('crashDumps'), all = []; const
   walk(root); all.sort((a, b) => b.t - a.t).slice(10).forEach(x => { try { fs.unlinkSync(x.f); } catch {} }); } catch {} }, 60000).unref();
 app.on('child-process-gone', (e, d) => log('Helper process stopped:', d.type, d.reason, d.exitCode));
 process.on('exit', code => log('Exiting with code', code));
-app.on('second-instance', (e, argv) => { if (require('./main/fork/splash').focus(log)) return; /* [FORK] splash visível enquanto carrega */ if (alive() && launcher.isRunning()) { /* [FORK] aberto de novo pela pessoa: o menu do Guia por cima do jogo (main/fork/reopen.js) */ const r = require('./main/fork/reopen').reopenAction({ argv, gameRunning: true, hasSession: homemenu.hasSession(), menuOpen: homemenu.isOpen() }); if (r === 'menu') { log('Opened again during a game: Guide menu'); Promise.resolve(homemenu.open()).catch(err => log('home menu', err && err.message)); return; } if (r === 'raise') { homemenu.raise(); return; } padwatch.front(runKind === 'app'); return; } /* (a media app: leave the pad-driven pointer where it is) */ /* a game is on: keep it in front, don't half-show the shelf */ if (alive()) { if (win.isMinimized()) win.restore(); stepIn(); try { win.setOpacity(1); } catch {} win.show(); win.focus(); fork.onReopen(); /* [FORK] Multi conta: Quem vai jogar? */ } });
+app.on('second-instance', (e, argv) => { if (alive() && win.forkShown && !process.env.PORTABLE_EXECUTABLE_FILE) require('./main/fork/migrar-portatil').confirmOpen(app.getPath('userData'), { log }); /* [FORK] aberto pelo portátil com a janela já de pé */ if (require('./main/fork/splash').focus(log)) return; /* [FORK] splash visível enquanto carrega */ if (alive() && launcher.isRunning()) { /* [FORK] aberto de novo pela pessoa: o menu do Guia por cima do jogo (main/fork/reopen.js) */ const r = require('./main/fork/reopen').reopenAction({ argv, gameRunning: true, hasSession: homemenu.hasSession(), menuOpen: homemenu.isOpen() }); if (r === 'menu') { log('Opened again during a game: Guide menu'); Promise.resolve(homemenu.open()).catch(err => log('home menu', err && err.message)); return; } if (r === 'raise') { homemenu.raise(); return; } padwatch.front(runKind === 'app'); return; } /* (a media app: leave the pad-driven pointer where it is) */ /* a game is on: keep it in front, don't half-show the shelf */ if (alive()) { if (win.isMinimized()) win.restore(); stepIn(); try { win.setOpacity(1); } catch {} win.show(); win.focus(); fork.onReopen(); /* [FORK] Multi conta: Quem vai jogar? */ } });
 
 // bsfile:// serves local images and videos (covers, Steam art, logos, boot videos).
 // Chromium's web cache: downloads are saved by Orbitals Game itself, so a small cache is plenty (it had grown to 360 MB)
@@ -428,7 +428,7 @@ function createWindow() {
     }
     fork.onWindowShown(win); // [FORK] D2: garante foco para o controle na abertura
   };
-  win.once('ready-to-show', showMainWindow);
+  win.once('ready-to-show', () => { showMainWindow(); win.forkShown = true; if (!process.env.PORTABLE_EXECUTABLE_FILE) require('./main/fork/migrar-portatil').confirmOpen(app.getPath('userData'), { log }); }); // [FORK] diz ao portátil que o instalado abriu
   setTimeout(showMainWindow, 4000); // never left hidden
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -455,7 +455,7 @@ function createWindow() {
   win.on('close', e => {
     const { resolveCloseDecision } = require('./main/fork/tray');
     const action = cfg && cfg.ui ? cfg.ui.closeAction : 'ask';
-    const decision = resolveCloseDecision(action, { isQuitting, hasTray: !!(trayMgr && trayMgr.isAvailable()) });
+    const decision = resolveCloseDecision(action, { isQuitting, hasTray: !!(trayMgr && trayMgr.isAvailable()), consoleBoot: CONSOLE_SHELL_BOOT });
     if (decision === 'allow' || decision === 'quit') {
       isQuitting = true;
       return;
@@ -1200,7 +1200,7 @@ handle('window:closeChoice', o => {
     cfg.ui.closeAction = act;
     config.save(cfg);
   }
-  if (act === 'tray') {
+  if (act === 'tray' && !CONSOLE_SHELL_BOOT) {
     log('Window close -> minimized to system tray (user choice)');
     if (alive()) win.hide();
     return { action: 'tray', remembered: remember };
@@ -3526,7 +3526,7 @@ handle('companion:pin', () => companion.renewPin());
 // No page Orbitals Game shows ever needs the camera, microphone, location, notifications…: refuse them all, everywhere
 function denyPermissions(ses) { try { ses.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'fullscreen')); ses.setPermissionCheckHandler((wc, perm) => perm === 'fullscreen'); } catch {} }
 app.on('session-created', denyPermissions);
-if (firstInstance) app.whenReady().then(() => { require('./main/fork/splash').show(BrowserWindow, __dirname, log); /* [FORK] feedback instantâneo ao clicar no atalho */ try { startUp(); } catch (e) {
+if (firstInstance) app.whenReady().then(async () => { if (await require('./main/fork/migrar-portatil').migrateOnReady({ app, BrowserWindow, dialog: require('electron').dialog, log }).catch(e => { log('[migrar] erro:', e && e.message); return false; })) return; /* [FORK] portátil: instala na 1ª abertura, depois só abre o instalado */ require('./main/fork/splash').show(BrowserWindow, __dirname, log); /* [FORK] feedback instantâneo ao clicar no atalho */ try { startUp(); } catch (e) {
   require('./main/fork/splash').close(log); // [FORK]
   // something on this PC stops Orbitals Game from starting (a read-only folder, a damaged file): say so, don't hang invisibly
   log('ERROR starting', e && e.stack || e);
