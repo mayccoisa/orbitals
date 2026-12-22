@@ -603,6 +603,7 @@
         viewMode: uiState.gridView,
         filterCount: prepared.filterCount,
         viewOpen: uiState.openPop === 'view',
+        coverSize: root.FORK_COVER_SIZE ? root.FORK_COVER_SIZE.get() : '',
         actionsOpen: uiState.openPop === 'actions',
         drawerOpen: uiState.drawerOpen,
         actionsHtml: actionsMenuHtml(effectiveFilter, isAll, steamBusy)
@@ -644,6 +645,7 @@
         viewMode: uiState.gridView,
         filterCount: prepared.filterCount,
         viewOpen: uiState.openPop === 'view',
+        coverSize: root.FORK_COVER_SIZE ? root.FORK_COVER_SIZE.get() : '',
         actionsOpen: false,
         drawerOpen: uiState.drawerOpen,
         actionsHtml: ''
@@ -699,6 +701,7 @@
           viewMode: uiState.gridView,
           filterCount: prepared.filterCount,
           viewOpen: uiState.openPop === 'view',
+          coverSize: root.FORK_COVER_SIZE ? root.FORK_COVER_SIZE.get() : '',
           actionsOpen: false,
           drawerOpen: uiState.drawerOpen,
           actionsHtml: ''
@@ -721,6 +724,7 @@
           viewMode: uiState.gridView,
           filterCount: prepared.filterCount,
           viewOpen: uiState.openPop === 'view',
+          coverSize: root.FORK_COVER_SIZE ? root.FORK_COVER_SIZE.get() : '',
           actionsOpen: uiState.openPop === 'actions',
           drawerOpen: uiState.drawerOpen,
           actionsHtml: actionsMenuHtml('all', true, steamBusy)
@@ -1013,6 +1017,16 @@
         const kind = btn.dataset.fkdlPop;
         uiState.openPop = uiState.openPop === kind ? '' : kind;
         render();
+      });
+    });
+    host.querySelectorAll('[data-fkdl-csize]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation(); // o menu fica aberto para comparar os tamanhos
+        if (root.FORK_COVER_SIZE) root.FORK_COVER_SIZE.set(btn.dataset.fkdlCsize);
+        const pad = btn.classList.contains('fk-pad-focus');
+        render();
+        const again = host.querySelector(`[data-fkdl-csize="${btn.dataset.fkdlCsize}"]`); // o menu foi redesenhado: o foco volta ao mesmo botão
+        if (again) { again.focus({ preventScroll: true }); again.classList.toggle('fk-pad-focus', pad); }
       });
     });
     host.querySelectorAll('[data-fkdl-gview]').forEach(btn => {

@@ -549,8 +549,9 @@ body:not(.fkc-console-theme) .rc-shell .fk-act-web .fk-act-main > section.fk-ov-
 }
 body:not(.fkc-console-theme) .rc-shell .fk-act-web .fk-act-main .fk-top5-grid {
   display: grid !important;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-  gap: 14px !important;
+  grid-template-columns: repeat(5, minmax(0, var(--rcd-cover-w))) !important;
+  justify-content: space-between;
+  gap: var(--rcd-cover-gap) !important;
 }
 body:not(.fkc-console-theme) .rc-shell .fk-act-web .fk-act-main .fk-top5-card {
   display: flex !important;
@@ -573,7 +574,7 @@ body:not(.fkc-console-theme) .rc-shell .fk-act-web .fk-act-main .fk-top5-art {
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
-  aspect-ratio: 2 / 3 !important;
+  aspect-ratio: var(--rcd-cover-ratio) !important;
   border-radius: 10px !important;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.05);
@@ -638,7 +639,7 @@ body:not(.fkc-console-theme) .rc-shell .fk-act-web .fk-act-main .fk-top5-time {
 .fk-retro-cover-art {
   position: relative;
   width: 100%;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: var(--rcd-cover-ratio, 2 / 3);
   border-radius: 10px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.05);

@@ -94,7 +94,7 @@ test('CSS: capa apagada, hover, selos e regras visuais', () => {
 
 test('carga sob demanda: fora da abertura, junto com o CSS do Desktop', () => {
   const hub = read('renderer/fork/layouts/recomp-hub.js');
-  assert.match(hub, /'fork\/desktop\/desktop-lojas\.css', 'fork\/desktop\/desktop-lojas\.js'\]/);
+  assert.match(hub, /'fork\/desktop\/desktop-lojas\.css', 'fork\/desktop\/desktop-lojas\.js'[,\]]/);
   assert.match(hub, /FORK_DESKTOP_LOJAS\.ensure\(ctx\)/);
   assert.match(hub, /LJ\.libAll\(ctx, state\.libFilterSys, allGamesFlat\(\)\)/);
   assert.match(hub, /LJ\.decorate\(mainEl, tabName, ctx, state\)/);

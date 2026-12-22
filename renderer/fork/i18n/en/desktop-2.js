@@ -458,5 +458,9 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Fechar menu": "Close menu",
   "Trocar seção": "Switch section",
   "1 print": "1 screenshot",
-  "{n} prints": "{n} screenshots"
+  "{n} prints": "{n} screenshots",
+  "Tamanho das capas": "Cover size",
+  "Pequenas": "Small",
+  "Médias": "Medium",
+  "Grandes": "Large"
 });

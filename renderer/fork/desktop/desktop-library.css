@@ -573,7 +573,7 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-ps-mini {
   appearance: none;
   padding: 0;
   width: max(68px, calc(84 * var(--rcd-u)));
-  aspect-ratio: 3 / 4;
+  aspect-ratio: var(--rcd-cover-ratio);
   border-radius: 9px;
   overflow: hidden;
   position: relative;
@@ -691,7 +691,7 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-col-fan {
 body:not(.fkc-console-theme) .rc-shell .fkdl-col-fan-c {
   position: absolute;
   width: 48%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: var(--rcd-cover-ratio);
   border-radius: 8px;
   overflow: hidden;
   background: #141720;
@@ -713,8 +713,8 @@ body:not(.fkc-console-theme) .rc-shell .fkdl-col-card:hover .fkdl-col-fan-c.c1 {
 /* ===== Grade de Jogos limpa (Console 3:4 + Hover Quick Actions Desktop) ===== */
 body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(148px, calc(184 * var(--rcd-u))), 1fr));
-  gap: 24px 18px;
+  grid-template-columns: repeat(var(--rcd-cover-cols), minmax(0, 1fr));
+  gap: 24px var(--rcd-cover-gap);
 }
 body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-tile {
   background: transparent;
@@ -734,7 +734,6 @@ body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-til
 body:not(.fkc-console-theme) .rc-shell .rcd-lib-grid.fkdl-grid .rc-card.fkdl-tile .rc-card-art {
   position: relative;
   width: 100%;
-  aspect-ratio: 3 / 4;
   border-radius: max(11px, calc(13 * var(--rcd-u)));
   overflow: hidden;
   background: var(--rcd-card);
@@ -1516,3 +1515,9 @@ body:is(.perf-low, .perf-handheld, .reduce-motion) .rc-shell .fkdl-drawer {
     transition: none;
   }
 }
+
+/* Tamanho das capas, no menu de visualização */
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-size { margin-top: 6px; padding: 8px 4px 2px; border-top: 1px solid rgba(243, 239, 232, 0.1); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-size > span { display: block; padding: 0 6px 6px; color: var(--rcd-ink2); font-size: var(--rcd-fs-cap); }
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-size > div { display: flex; gap: 4px; }
+body:not(.fkc-console-theme) .rc-shell .fkdl-pop-size .fkdl-pop-item { width: auto; flex: 1; justify-content: center; }

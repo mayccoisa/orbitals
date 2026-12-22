@@ -257,6 +257,17 @@ Critérios de classificação (`tierOf` em `console-game.js` e `achievements-ui.
 
 ---
 
+### 3.10. Tamanho das capas no modo Desktop (`desktop-cover-size.js`, `desktop-shell.css`)
+
+Decisão do dono em 22/12/2026: a capa tem **o mesmo tamanho em todas as telas do Desktop** (Início, Biblioteca, Favoritos, Plataformas, Jogos Locais, Recompilações).
+
+- Quem decide é só `desktop-cover-size.js`: pela largura da janela e pelo tamanho escolhido em Biblioteca, Exibição (Pequenas 140 px, Médias 168 px, Grandes 220 px de largura mínima), ele calcula quantas colunas cabem e grava `--rcd-cover-cols` no `<body>`. A capa estica até fechar a linha.
+- Tela nova usa `var(--rcd-cover-cols)`, `var(--rcd-cover-gap)` (16 px), `var(--rcd-cover-ratio)` (2/3) e, fora de grade, `var(--rcd-cover-w)`. Nunca largura em px, `minmax()` próprio nem `@media` para capa.
+- Fora do padrão, de propósito: o Top 5 (encolhe para caber os cinco), listas com miniatura e a capa única da página do jogo.
+- Quem confere: `fluxo-desk-capas-mesmo-tamanho`, em `scripts/regressao/fluxos-capas.mjs`.
+
+---
+
 ### 3.9. Referência Rápida dos Conjuntos do Tema Padrão (Não Misturar)
 
 O Tema Padrão e módulos independentes possuem seus próprios conjuntos de ícones:

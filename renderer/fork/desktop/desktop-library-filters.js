@@ -270,6 +270,12 @@
                     ${ICONS[ic]}<span>${esc(lbl)}</span>${viewMode === id ? `<span class="fkdl-pop-chk">${ICONS.check}</span>` : ''}
                   </button>
                 `).join('')}
+                ${viewMode === 'grid' && o.coverSize ? `
+                  <div class="fkdl-pop-size" role="group" aria-label="${t('Tamanho das capas')}">
+                    <span>${t('Tamanho das capas')}</span>
+                    <div>${[['p', t('Pequenas')], ['m', t('Médias')], ['g', t('Grandes')]].map(([id, lbl]) => `<button type="button" class="fkdl-pop-item${o.coverSize === id ? ' is-sel' : ''}" aria-pressed="${o.coverSize === id}" data-fkdl-csize="${id}">${esc(lbl)}</button>`).join('')}</div>
+                  </div>
+                ` : ''}
               </div>
             ` : ''}
           </div>

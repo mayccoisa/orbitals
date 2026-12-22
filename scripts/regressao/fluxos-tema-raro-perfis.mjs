@@ -30,7 +30,7 @@ export const FLUXOS_POLIMENTO = [
         const cards = [...document.querySelectorAll('.rc-featured-grid .rc-card')].filter(c => c.offsetParent);
         const strip = document.querySelector('.rc-shelf-strip .rc-card');
         const tops = cards.map(c => Math.round(c.getBoundingClientRect().top));
-        const chips = [...document.querySelectorAll('.rc-featured-grid .rc-card-plat-chip, .rc-shelf-strip .rc-card-plat-chip')];
+        const chips = [...document.querySelectorAll('.rc-featured-grid .rc-card-plat-chip, .rc-shelf-strip .rc-card-plat-chip')].filter(c => c.offsetParent); // o que não cabe na linha fica escondido
         return {
           cols: g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 0,
           n: cards.length,
@@ -300,7 +300,7 @@ export const FLUXOS_POLIMENTO = [
       }
       const gridCheck = await page.evaluate(`(() => {
         const g = document.querySelector('.rc-featured-grid');
-        const cards = [...document.querySelectorAll('.rc-featured-grid .rc-card')];
+        const cards = [...document.querySelectorAll('.rc-featured-grid .rc-card')].filter(c => c.offsetParent); // o que não cabe na linha fica escondido
         const cols = g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 0;
         const tops = cards.map(c => Math.round(c.getBoundingClientRect().top));
         return { cols, n: cards.length, sameRow: tops.length >= 5 && tops.every(t => Math.abs(t - tops[0]) <= 2) };

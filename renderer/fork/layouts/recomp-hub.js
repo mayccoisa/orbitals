@@ -135,7 +135,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
       return { ...item, st, isFav: favs.has(g.id), score };
     });
     scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, 6); // [Desktop] mesma largura de capa e mesma quantidade da fileira "Voltar a jogar"
+    return scored.slice(0, 16); // [Desktop] uma linha: o CSS mostra as que cabem (--rcd-cover-cols, desktop-shell.css)
   }
 
 
@@ -2053,7 +2053,7 @@ window.FORK_LAYOUT_RECOMP_HUB = (() => {
   let unsubUpdater = null;
 
   // CSS do Desktop sob demanda: esconde o shell até carregar (até 400 ms)
-  const DESKTOP_CSS = ['fork/layouts/desktop-shell.css', 'fork/layouts/desktop-pages.css', 'fork/desktop/desktop-extras.css', 'fork/desktop/desktop-lojas.css', 'fork/desktop/desktop-lojas.js'];
+  const DESKTOP_CSS = ['fork/layouts/desktop-shell.css', 'fork/layouts/desktop-pages.css', 'fork/desktop/desktop-extras.css', 'fork/desktop/desktop-lojas.css', 'fork/desktop/desktop-lojas.js', 'fork/desktop/desktop-cover-size.js'];
   let desktopCss = null;
   function ensureDesktopCss() {
     if (desktopCss) return desktopCss;
