@@ -9,7 +9,7 @@ Module._load = function (req, parent, isMain) {
     const orig = m.createAchievementsManager;
     m.createAchievementsManager = function (opts) {
       const inst = orig.call(this, opts);
-      global.__e2eAch = { onEvent: opts && opts.onEvent, inst };
+      global.__e2eAch = { onEvent: opts && opts.onEvent, fileUrl: opts && opts.fileUrl, inst };
       return inst;
     };
     m.__e2e = true;

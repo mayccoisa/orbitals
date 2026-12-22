@@ -24,7 +24,7 @@ try {
     body.classList.add(style, pos.startsWith('top') ? 'pos-top' : 'pos-bottom', pos.endsWith('left') ? 'pos-left' : pos.endsWith('center') ? 'pos-center' : 'pos-right');
     if (style === 'xbox' && /^#[0-9a-f]{6}$/i.test(settings.toastAccent || '')) body.style.setProperty('--accent', settings.toastAccent);
     body.classList.toggle('no-timebar', settings.toastTimeBar === false);
-    body.style.setProperty('--dur', `${Math.max(3, Math.min(15, Number(settings.toastSeconds) || 6))}s`);
+    body.style.setProperty('--dur', `${Math.max(3, Math.min(15, Number(data.seconds || settings.toastSeconds) || 6))}s`);
     document.documentElement.style.zoom = String(Math.max(0.75, Math.min(1.5, Number(settings.toastScale || 100) / 100)));
   }
   // símbolos nomeados de aviso genérico (o padrão é o sino)
@@ -87,7 +87,7 @@ try {
   }
   // Som: o da conquista secreta (se ligado) ganha do som do troféu; som próprio (arquivo ou embutido) ganha do tema.
   function playSound(trophy, hidden) {
-    if (!settings.toastSound) return;
+    if (!settings.toastSound || data.mute) return;
     const vol = Math.max(0, Math.min(1, Number(settings.toastVolume || 0) / 100));
     const play = (url, delay) => { const audio = new Audio(url); audio.volume = vol; setTimeout(() => audio.play().catch(e => console.warn('[fork:achievement-toast] Áudio:', e.message)), delay); };
     const builtin = name => new URL('sounds/' + name + '.wav', location.href).href;

@@ -59,7 +59,7 @@ Object.assign((window.FORK_I18N_DICT = window.FORK_I18N_DICT || {}).en = (window
   "Usar o do tema": "Use theme sound",
   "Testar": "Test",
   "Exibição, capturas automáticas e acompanhamento": "Display, auto captures and tracking",
-  "Intervalo de consulta (segundos)": "Polling interval (seconds)",
+  "Intervalo da consulta online (segundos)": "Online check interval (seconds)",
   "Fontes de conquistas": "Achievement sources",
   "As conquistas ficam no banco do Orbitals. O histórico de outro launcher pode ser importado opcionalmente.": "Achievements are stored in the Orbitals database. History from another launcher can optionally be imported.",
   "Configure a Steam na biblioteca para consultar suas conquistas. Outras fontes exibem a data da última atualização.": "Set up Steam in the library to check your achievements. Other sources show the last update date.",

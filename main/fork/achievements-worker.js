@@ -117,6 +117,12 @@ async function activeSteamAccountId(root) {
   return String(BigInt(current[0]) - 76561197960265728n);
 }
 
+// O esquema traz o nome do arquivo já com a extensão (hash.jpg); jogos antigos podem trazer só o hash.
+function steamIcon(appId, icon) {
+  const m = /^([a-f0-9]{8,64})(\.(?:jpg|jpeg|png))?$/i.exec(typeof icon === 'string' ? icon : '');
+  return m ? `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/${appId}/${m[1]}${m[2] || '.jpg'}` : '';
+}
+
 async function steamCatalog({ root, appId }) {
   if (!root || !/^\d{1,10}$/.test(appId)) throw new Error('Configure a Steam na biblioteca do Orbitals.');
   const accountId = await activeSteamAccountId(root);
@@ -133,7 +139,7 @@ async function steamCatalog({ root, appId }) {
     const display = bit.display || {};
     const icon = display.icon || bit.icon;
     achievements.push({ id: String(bit.name), name: language(display.name) || String(bit.name), description: language(display.desc), hidden: String(display.hidden || '0') === '1', unlocked: false,
-      icon: typeof icon === 'string' && /^[a-f0-9]+$/i.test(icon) ? `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/${appId}/${icon}.jpg` : '' });
+      icon: steamIcon(appId, icon) });
   }
   const unlockedList = await steamStats({ root, appId, accountId }).catch(err => (err && err.code === 'ENOENT' ? [] : Promise.reject(err)));
   const unlocked = new Map(unlockedList.map(value => [value.id.toLowerCase(), value]));
@@ -173,4 +179,4 @@ if (parentPort) {
     .then(result => parentPort.postMessage({ result }))
     .catch(error => parentPort.postMessage({ error: error.message }));
 }
-module.exports = { readBinaryKv, steamStats, importHistory };
+module.exports = { readBinaryKv, steamStats, importHistory, steamIcon };

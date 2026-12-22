@@ -457,6 +457,26 @@ function raceTimeout(promise, ms) {
   ]);
 }
 
+// [FORK] troféu, vibração e print por troféu (docs/GUIA-NOTIFICACOES-PLAN.md, fatia 3)
+const achEventTrophy = event => event.type === 'complete' ? 'platinum' : achTrophyOf(event.achievement || {});
+function achievementShot(event, delayMs) {
+  if (!captures || !achShouldShot(event.settings || {}, achEventTrophy(event))) return;
+  const timer = setTimeout(() => {
+    captures.captureNow({ reason: 'conquista', gameName: event.game && event.game.title || '' })
+      .catch(e => logf('achievement screenshot failed:', e.message));
+  }, delayMs);
+  if (timer.unref) timer.unref();
+}
+function achievementEffects(d, event) {
+  const cfg = event.settings || {};
+  const platinum = achEventTrophy(event) === 'platinum';
+  if (cfg.toastVibrate !== false && d.padwatch && d.padwatch.rumblePad) {
+    const strength = Number(cfg.toastVibrateStrength) || 60;
+    try { d.padwatch.rumblePad(-1, platinum ? 650 : 320, platinum ? Math.min(100, strength + 30) : strength); } catch (e) { logf('achievement rumble failed:', e.message); }
+  }
+  if (cfg.screenshotKind !== 'clean') achievementShot(event, 700); // o cartão já terminou de entrar (0,45 s)
+}
+
 function onGameStart(id) {
   resetSessionCaptures();
   sessionActive = true;
@@ -2230,7 +2250,7 @@ function init(d) {
     },
     log: d.log
   });
-  achievementToast = createAchievementToast({ getWindow: d.getWin, log: d.log });
+  achievementToast = createAchievementToast({ getWindow: d.getWin, log: d.log, onShown: event => { if (event.live) achievementEffects(d, event); } });
   notifications = createNotificationsManager({
     dataDir,
     log: d.log,
@@ -2253,31 +2273,21 @@ function init(d) {
         const achName = event.achievement && event.achievement.name || 'Conquista';
         const gameTitle = event.game && event.game.title || '';
         const achSettings = event.settings || {};
+        const achGameId = event.game && (event.game.id || event.game.libraryId) || '';
         notifications.push({
           category: 'achievement',
           title: event.type === 'complete' ? t('Jogo 100% concluído') : t('Conquista desbloqueada'),
           body: gameTitle ? `${achName} · ${gameTitle}` : achName,
-          gameId: event.game && event.game.id || '',
+          gameId: achGameId,
           icon: 'achievement',
           thumb: event.achievement && event.achievement.icon || '',
           showToast: true,
-          toastPayload: event,
-          action: event.game && event.game.id ? { type: 'open-game-tab', gameId: event.game.id, tab: 'achievements' } : null
+          toastPayload: { ...event, live: true },
+          action: achGameId ? { type: 'open-game-tab', gameId: achGameId, tab: 'achievements' } : null
         });
-        // [FORK] troféu, vibração e print por troféu (docs/GUIA-NOTIFICACOES-PLAN.md, fatia 3)
-        const trophy = event.type === 'complete' ? 'platinum' : achTrophyOf(event.achievement || {});
-        if (achSettings.toastVibrate !== false && d.padwatch && d.padwatch.rumblePad) {
-          const strength = Number(achSettings.toastVibrateStrength) || 60;
-          try { d.padwatch.rumblePad(-1, trophy === 'platinum' ? 650 : 320, trophy === 'platinum' ? Math.min(100, strength + 30) : strength); } catch (e) { logf('achievement rumble failed:', e.message); }
-        }
-        if (achShouldShot(achSettings, trophy) && captures) {
-          // limpo: antes do aviso abrir; com o aviso: quando ele já está na tela
-          const capTimer = setTimeout(() => {
-            captures.captureNow({ reason: 'conquista', gameName: gameTitle })
-              .catch(e => logf('achievement screenshot failed:', e.message));
-          }, achSettings.screenshotKind === 'clean' ? 0 : 1100);
-          if (capTimer.unref) capTimer.unref();
-        }
+        // print limpo sai no desbloqueio, antes do aviso; vibração e print com o aviso esperam ele aparecer (onShown)
+        if (achSettings.screenshotKind === 'clean') achievementShot(event, 0);
+        if (!achSettings.toastEnabled) achievementEffects(d, event);
         if (achSettings.clipOnAchievement && videoRecorder) {
           videoRecorder.saveReplayClip({ gameName: gameTitle })
             .then(r => {

@@ -179,7 +179,7 @@ test('raridade por faixas (Platina, Ouro, Prata, Bronze): contabiliza sumário e
 test('endSession expõe earned e total do jogo mesmo sem sessão Steam ativa e com Steam ativo', async t => {
   const dir = await temp(t);
   await fs.writeFile(path.join(dir, 'achievements.json'), JSON.stringify(fixture));
-  const manager = createAchievementsManager({ dataDir: dir });
+  const manager = createAchievementsManager({ dataDir: dir, fetchImpl: null });
   await manager.startSession('Steam:101');
   const resOff = await manager.endSession();
   assert.deepEqual(resOff, { available: false, unlocked: null, earned: 1, total: 2 });

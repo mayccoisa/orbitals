@@ -8,6 +8,7 @@ const fsx = require('./util/fsx');
 const { t } = require('./i18n');
 const { isInside } = require('./util/safe-path');
 const { createCoverResolver } = require('./achievement-covers');
+const { createIconCache, createFileWatcher, fetchRarity, statsFiles } = require('./steam-achievement-watch');
 
 const text = (v, max = 512) => String(v == null ? '' : v).slice(0, max);
 const normKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -137,13 +138,14 @@ function worker(task) {
   });
 }
 
-function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, diagnostics = null, log = () => {}, onEvent = () => {} }) {
+function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPath = () => '', getSteamCredentials = null, getEmulatorProgress = null, getRaShelfProgress = null, getCoverOptions = null, fileUrl = p => p, diagnostics = null, log = () => {}, onEvent = () => {}, fetchImpl = globalThis.fetch, watchMs = undefined }) {
   const stateFile = path.join(dataDir, 'achievements.json');
   const settingsFile = path.join(dataDir, 'achievements-settings.json');
   const artDir = path.join(dataDir, 'achievement-art');
+  const icons = createIconCache({ dir: artDir, fetchImpl, log });
   const covers = createCoverResolver({ dataDir, getSteamPath, fileUrl, getCoverOptions, log, onChanged: () => onEvent({ type: 'covers' }) });
   let settings = defaults(), games = new Map(), loaded = false, loading = null, importing = null, serial = Promise.resolve();
-  let session = null, pollTimer = null, pollBusy = null;
+  let session = null, pollTimer = null, applyChain = Promise.resolve();
   let syncing = null;
   async function load() {
     if (loaded) return;
@@ -192,6 +194,8 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
   async function iconUrl(g, icon) {
     if (!icon) return '';
     if (/^bsfile:\/\//i.test(icon)) return icon;
+    const local = await icons.cached(icon);
+    if (local) return fileUrl(local);
     if (/^https:\/\/(?:[a-z0-9-]+\.)*(?:steamstatic\.com|steamcommunity\.com|retroachievements\.org)\//i.test(icon)) return icon;
     if (!g.iconRoot) return '';
     const source = path.resolve(g.iconRoot, icon);
@@ -294,23 +298,38 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     onEvent({ type: 'settings' });
     return settings;
   }
+  const steamAppIdOf = id => ((String(id || '').match(/^(?:Steam:|(?:pc:)?steam[-_:]?)(\d+)$/i) || [])[1]) || '';
   async function refreshGame(id) {
     await load();
     const rawId = text(id, 300);
-    let g = findGame(rawId);
+    let g = findGame(rawId) || games.get(`Steam:${steamAppIdOf(rawId)}`); // jogo da Steam fora da biblioteca
     let match = g && libraryMatch(g);
     if (!match) for (const shelf of getShelves() || []) { const item = (shelf.games || []).find(item => item.id === rawId); if (item) { match = { item, shelf }; break; } }
-    const directAppId = ((rawId.match(/^(?:Steam:|pc:steam[-_:]?)(\d+)$/i) || [])[1]) || '';
+    const directAppId = steamAppIdOf(rawId);
     const appId = g && g.provider === 'Steam' ? g.providerGameId : (match && (match.item.appid || ((match.item.id || '').match(/steam[-_:](\d+)/i) || [])[1])) || directAppId;
     if (appId && /^\d+$/.test(String(appId))) {
       const native = await worker({ task: 'catalog', root: getSteamPath(), appId: String(appId) });
       const key = `Steam:${appId}`;
+      g = games.get(key) || g; // o vigia da sessão pode ter trocado o registro durante a leitura
       const previous = new Map((g && g.achievements || []).map(a => [a.id, a]));
       const achievements = native.achievements.map(normalizeAchievement);
-      for (const achievement of achievements) { const old = previous.get(achievement.id); if (old && old.unlocked) { achievement.unlocked = true; achievement.unlockedAt = old.unlockedAt || achievement.unlockedAt; } }
+      const active = session;
+      const inSession = !!active && settings.tracking && (active.id === rawId || active.key === key);
+      const held = [];
+      for (const achievement of achievements) {
+        const old = previous.get(achievement.id);
+        if (old && old.rarity != null && achievement.rarity == null) achievement.rarity = old.rarity; // o catálogo local não traz raridade
+        if (old && old.unlocked) { achievement.unlocked = true; achievement.unlockedAt = old.unlockedAt || achievement.unlockedAt; }
+        // abrir a página do jogo no meio da sessão não pode engolir o aviso de uma conquista recém-liberada
+        else if (inSession && achievement.unlocked && (active.ready ? !!old : isRecent(active, achievement.unlockedAt))) {
+          held.push({ id: achievement.id, unlockedAt: achievement.unlockedAt });
+          achievement.unlocked = false; achievement.unlockedAt = null;
+        }
+      }
       if (!match && !g && !achievements.length) return null;
       const resolvedTitle = (match && match.item.title) || (g && g.title) || native.gameName || `Steam ${appId}`;
       games.set(key, { ...(g || {}), key, provider: 'Steam', providerGameId: String(appId), libraryId: match ? match.item.id : (g && g.libraryId) || null, title: resolvedTitle, accountId: native.accountId, achievements, total: achievements.length, updatedAt: Date.now() });
+      if (held.length) await enqueueUnlocks(active, held, 'catalog', { held: true });
       await persist(); onEvent({ type: 'changed' }); return game(key);
     }
     if (!match || match.item.kind !== 'rom' || !getEmulatorProgress) return game(rawId);
@@ -399,111 +418,171 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     return syncing;
   }
   async function pollWebApiSteam(appId) {
-    if (typeof getSteamCredentials !== 'function' || typeof fetch !== 'function') return null;
+    if (typeof getSteamCredentials !== 'function' || typeof fetchImpl !== 'function') return null;
     try {
       const creds = await getSteamCredentials();
       if (!creds || !creds.apiKey || !creds.steamId) return null;
       const url = `https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${encodeURIComponent(creds.apiKey)}&steamid=${encodeURIComponent(creds.steamId)}&appid=${encodeURIComponent(appId)}`;
-      const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(6000) });
       if (!res.ok) return null;
       const json = await res.json();
       const list = json && json.playerstats && Array.isArray(json.playerstats.achievements) ? json.playerstats.achievements : null;
       if (!list) return null;
       return list
         .filter(x => x && Number(x.achieved) === 1 && x.apiname)
-        .map(x => ({ id: String(x.apiname), unlockedAt: Number(x.unlocktime) > 0 ? Number(x.unlocktime) * 1000 : Date.now() }));
+        .map(x => ({ id: String(x.apiname), unlockedAt: Number(x.unlocktime) > 0 ? Number(x.unlocktime) * 1000 : null }));
     } catch {
       return null;
     }
   }
 
-  async function poll(baseline = false) {
-    if (pollBusy) return pollBusy;
-    const active = session;
-    if (!active || !settings.tracking) return;
-    pollBusy = (async () => {
-      const g = findGame(active.id);
-      if (!g || g.provider !== 'Steam') {
-        active.available = false;
-        if (baseline && diagnostics) diagnostics.warn('achievement.session.no_steam_game', { id: active.id, found: !!g, provider: g && g.provider });
-        return;
+  // Uma leva por vez: o arquivo local e a consulta online podem trazer a mesma conquista juntos.
+  function enqueueUnlocks(active, unlocks, source, options) {
+    const run = applyChain.then(() => applyUnlocks(active, unlocks, source, options));
+    applyChain = run.catch(error => log('[fork:achievements] Unlock:', error.message));
+    return run;
+  }
+  // A primeira leitura da sessão é a base: o que já estava liberado entra calado, e só avisa o que a Steam datou
+  // depois do início do jogo. held: conquistas que o refreshGame achou primeiro e deixou para cá.
+  async function applyUnlocks(active, unlocks, source, { held = false } = {}) {
+    if (session !== active) return;
+    const g = sessionGame(active) || findGame(active.id);
+    if (!g) return;
+    const baseline = !held && !active.ready;
+    if (!held) { active.ready = true; active.available = true; }
+    if (baseline && diagnostics) diagnostics.info('achievement.session.ready', { appId: g.providerGameId, title: g.title, source, unlockedCount: unlocks.length, total: g.achievements.length });
+    const wasComplete = stats(g).complete;
+    const byId = new Map(g.achievements.map(a => [a.id.toLowerCase(), a]));
+    const fresh = [];
+    let changed = false;
+    for (const unlock of unlocks) {
+      const a = byId.get(unlock.id.toLowerCase());
+      if (!a || a.unlocked) continue;
+      const announce = !baseline || isRecent(active, unlock.unlockedAt);
+      a.unlocked = true; a.unlockedAt = unlock.unlockedAt || (announce ? Date.now() : null); changed = true;
+      if (announce) { fresh.push(a); active.unlocks.add(a.id); }
+    }
+    if (!changed) return;
+    g.updatedAt = Date.now();
+    if (fresh.length) {
+      fresh.sort((a, b) => a.unlockedAt - b.unlockedAt);
+      // se o ícone ainda não desceu, espera pouco por ele: o aviso não atrasa por causa da imagem
+      const [pub, art] = await Promise.all([publicGame(g), Promise.all(fresh.map(async a => {
+        await Promise.race([icons.get(a.icon), new Promise(resolve => setTimeout(resolve, 800))]);
+        return iconUrl(g, a.icon);
+      }))]);
+      // o aviso sai antes de gravar no disco, e tudo de uma vez: o aviso escolhe um som só para a leva
+      fresh.forEach((a, i) => {
+        if (diagnostics) diagnostics.info('achievement.unlock', { appId: g.providerGameId, game: g.title, achievement: a.name || a.id, source, delayMs: Date.now() - a.unlockedAt, toastEnabled: !!settings.toastEnabled });
+        try { onEvent({ type: 'unlock', game: pub, achievement: { ...a, icon: art[i] }, settings }); }
+        catch (error) { log('[fork:achievements] Notice:', error.message); }
+      });
+      if (!wasComplete && stats(g).complete) {
+        if (diagnostics) diagnostics.info('achievement.complete', { appId: g.providerGameId, game: g.title });
+        onEvent({ type: 'complete', game: pub, settings });
       }
-      let unlocks = null;
-      let source = 'local';
-      if (g.accountId) {
-        try {
-          unlocks = await worker({ task: 'steam', root: getSteamPath(), accountId: g.accountId, appId: g.providerGameId });
-        } catch (error) {
-          if (baseline && diagnostics) diagnostics.warn('achievement.poll.local_unavailable', { appId: g.providerGameId, error: error.message });
-        }
-      }
-      // Fallback/complemento em tempo real via Steam Web API (quando a Steam ainda não gravou UserGameStats_*.bin no disco)
-      if (!unlocks || !baseline) {
-        const webUnlocks = await pollWebApiSteam(g.providerGameId);
-        if (webUnlocks) {
-          if (!unlocks) {
-            unlocks = webUnlocks;
-            source = 'webapi';
-          } else {
-            const seen = new Set(unlocks.map(u => u.id.toLowerCase()));
-            for (const wu of webUnlocks) {
-              if (!seen.has(wu.id.toLowerCase())) { unlocks.push(wu); source = 'local+webapi'; }
-            }
-          }
-        }
-      }
-      if (!unlocks) {
-        active.available = false;
-        return;
-      }
-      if (session !== active) return;
-      active.available = true;
-      if (baseline && diagnostics) diagnostics.info('achievement.session.ready', { appId: g.providerGameId, title: g.title, source, unlockedCount: unlocks.length, total: g.achievements.length });
-      const wasComplete = stats(g).complete;
-      let changed = false;
-      for (const unlock of unlocks) {
-        const a = g.achievements.find(item => item.id.toLowerCase() === unlock.id.toLowerCase());
-        if (!a || a.unlocked) continue;
-        a.unlocked = true; a.unlockedAt = unlock.unlockedAt; changed = true;
-        if (!baseline) {
-          active.unlocks.add(a.id);
-          if (diagnostics) diagnostics.info('achievement.unlock', { appId: g.providerGameId, game: g.title, achievement: a.name || a.id, source, toastEnabled: !!settings.toastEnabled });
-          onEvent({ type: 'unlock', game: await publicGame(g), achievement: { ...a, icon: await iconUrl(g, a.icon) }, settings });
-        }
-      }
-      if (changed) {
-        g.updatedAt = Date.now(); await persist();
-        if (!baseline && !wasComplete && stats(g).complete) {
-          if (diagnostics) diagnostics.info('achievement.complete', { appId: g.providerGameId, game: g.title });
-          onEvent({ type: 'complete', game: await publicGame(g), settings });
-        }
-        onEvent({ type: 'changed' });
-      }
-    })().finally(() => { pollBusy = null; });
-    return pollBusy;
+    }
+    await persist();
+    onEvent({ type: 'changed' });
+  }
+  // O jogo da sessão pela chave, resolvida uma vez: findGame percorre a biblioteca e o vigia roda 4 vezes por segundo.
+  const sessionGame = active => games.get(active.key) || null;
+  const isRecent = (active, at) => !!at && at >= active.startedAt - 2000; // a Steam grava em segundos inteiros
+  // Sem a lista de conquistas (primeira vez que o jogo abre), vigia o esquema; com ela, as estatísticas da conta.
+  function watchedFile(active) {
+    if (session !== active || !settings.tracking) return '';
+    const g = sessionGame(active);
+    const files = statsFiles(getSteamPath(), g && g.accountId, g ? g.providerGameId : steamAppIdOf(active.id));
+    if (!files) return '';
+    return g && g.accountId && g.achievements.length ? files.stats : files.schema;
+  }
+  // só as que ainda podem gerar aviso nesta sessão
+  function preloadIcons(active) {
+    const g = sessionGame(active);
+    if (g) icons.preload(g.achievements.filter(a => !a.unlocked && a.icon).map(a => a.icon)).catch(error => log('[fork:achievements] Icons:', error.message));
+  }
+  async function readWatched(active, file) {
+    const g = sessionGame(active);
+    if (!g || /Schema_\d+\.bin$/i.test(file)) { await refreshGame(active.id); preloadIcons(active); return true; }
+    let unlocks;
+    try { unlocks = await worker({ task: 'steam', root: getSteamPath(), accountId: g.accountId, appId: g.providerGameId }); }
+    catch (error) {
+      if (!active.readFailed && diagnostics) diagnostics.warn('achievement.poll.local_unavailable', { appId: g.providerGameId, error: error.message });
+      active.readFailed = true;
+      return false;
+    }
+    active.readFailed = false;
+    await enqueueUnlocks(active, unlocks, 'local');
+    return true;
+  }
+  // Complemento online, para quando a Steam ainda não gravou o arquivo local.
+  async function pollWeb(active) {
+    if (active.webBusy || session !== active || !settings.tracking) return;
+    const g = sessionGame(active);
+    if (!g) return;
+    active.webBusy = true;
+    try {
+      const unlocks = await pollWebApiSteam(g.providerGameId);
+      if (unlocks) await enqueueUnlocks(active, unlocks, 'webapi');
+    } finally { active.webBusy = false; }
+  }
+  // Raridade global: define o troféu e a porcentagem do aviso. Chega em segundo plano, sem segurar a sessão.
+  async function loadRarity(active) {
+    const g = sessionGame(active);
+    const rarity = await fetchRarity(g ? g.providerGameId : steamAppIdOf(active.id), fetchImpl);
+    const current = rarity && sessionGame(active);
+    if (!current) return;
+    let changed = false;
+    for (const a of current.achievements) {
+      const percent = rarity.get(a.id.toLowerCase());
+      if (percent != null && percent !== a.rarity) { a.rarity = percent; changed = true; }
+    }
+    if (changed) { await persist(); onEvent({ type: 'changed' }); }
   }
   async function startSession(id) {
-    stop(); await load();
-    try { await refreshGame(id); } catch (error) { log('[fork:achievements] Native source:', error.message); }
-    const active = { id, unlocks: new Set(), available: false };
+    stop();
+    const active = { id, key: '', startedAt: Date.now(), unlocks: new Set(), available: false, ready: false, watcher: null };
     session = active;
-    await poll(true);
-    if (session === active) { pollTimer = setInterval(() => poll().catch(error => log('[fork:achievements] Poll:', error.message)), settings.pollSeconds * 1000); if (pollTimer.unref) pollTimer.unref(); }
+    await load();
+    try { await refreshGame(id); } catch (error) { log('[fork:achievements] Native source:', error.message); }
+    if (session !== active || !settings.tracking) return;
+    const g = findGame(id);
+    active.key = g ? (g.provider === 'Steam' ? g.key : '') : (steamAppIdOf(id) ? `Steam:${steamAppIdOf(id)}` : '');
+    if (!active.key) {
+      if (diagnostics) diagnostics.warn('achievement.session.no_steam_game', { id, found: !!g, provider: g && g.provider });
+      return;
+    }
+    preloadIcons(active);
+    loadRarity(active).catch(error => log('[fork:achievements] Rarity:', error.message));
+    active.watcher = createFileWatcher({ getFile: () => watchedFile(active), onChange: file => readWatched(active, file), everyMs: watchMs, log });
+    await active.watcher.check();
+    if (!active.ready) await pollWeb(active);
+    if (session !== active) return;
+    active.watcher.start();
+    pollTimer = setInterval(() => pollWeb(active).catch(error => log('[fork:achievements] Poll:', error.message)), settings.pollSeconds * 1000);
+    if (pollTimer.unref) pollTimer.unref();
   }
   async function endSession() {
     clearInterval(pollTimer); pollTimer = null;
-    await poll();
-    const g = session ? findGame(session.id) : null;
+    const active = session;
+    if (active && active.watcher) {
+      active.watcher.stop();
+      await active.watcher.check(); // a que já estava no meio
+      await active.watcher.check(); // e o que foi gravado depois dela
+      await pollWeb(active);
+    }
+    const g = active ? findGame(active.id) : null;
     const st = g ? stats(g) : null;
-    const result = session
+    const result = active
       ? {
-          available: session.available,
-          unlocked: session.available ? session.unlocks.size : null,
+          available: active.available,
+          unlocked: active.available ? active.unlocks.size : null,
           earned: st ? st.earned : null,
           total: st ? st.total : null
         }
       : { available: false, unlocked: null, earned: null, total: null };
-    session = null; return result;
+    if (session === active) session = null;
+    return result;
   }
   async function summaryMap() {
     await load();
@@ -523,7 +602,7 @@ function createAchievementsManager({ dataDir, getShelves = () => [], getSteamPat
     return { byId, byAppId, byTitle };
   }
   async function getSettings() { await load(); return cleanSettings(settings); }
-  function stop() { clearInterval(pollTimer); pollTimer = null; session = null; }
+  function stop() { clearInterval(pollTimer); pollTimer = null; if (session && session.watcher) session.watcher.stop(); session = null; }
   return { list, game, summaryMap, refreshGame, syncLibrary, importPlaynite, saveSettings, getSettings, startSession, endSession, stop, artDir, load };
 }
 

@@ -22,6 +22,14 @@ Rascunhos aprovados pelo dono em `C:\proj\producthub\output\orbitals-notificacoe
 3. **Controle, som e print.** Vibração e força, avisos ao mesmo tempo, som por troféu escolhido pelo controle, som de conquista secreta, tipo de print e troféus que geram print.
 4. **Guia no padrão novo.** Relógio grande; faixa "Esta sessão · Começou às · Hoje no jogo"; três próximas conquistas (por progresso, senão as mais comuns) e "Ver as N conquistas"; capturas desta sessão e do jogo com prévia grande, A para tela cheia e X para apagar com confirmação.
 
+5. **Aviso em tempo real** (21/12/2026, pedido do dono: comportar-se como o Steam Achievement Notifier; o visual aprovado não muda). O repositório deles não declara licença: só o comportamento foi seguido, nenhum código ou recurso foi copiado.
+   - `main/fork/steam-achievement-watch.js` olha a data do arquivo local da Steam a cada 250 ms e só lê quando ela muda. "Intervalo da consulta online" vale só para a Web API, que virou complemento.
+   - A primeira leitura da sessão entra calada, menos o que a Steam datou depois do início do jogo. Jogo aberto pela primeira vez passa a ser acompanhado quando a lista de conquistas chega.
+   - Raridade global buscada no início da sessão (API pública, só o número do jogo sai do PC); o ícone aceita o nome com extensão.
+   - Ícones das conquistas ainda bloqueadas baixam para `achievement-art` quando o jogo abre (5 por vez, dois endereços da Steam): o aviso usa a imagem do disco.
+   - Fila: conquista antes de aviso comum, platina por último; uma leva toca um som só, o do mais raro. Vibração e print com o aviso saem quando ele aparece. O cartão tem animação de saída.
+   - Falta provar com um desbloqueio real na Steam (a máquina desta fatia não tem Steam) e tela cheia exclusiva, onde nem o app de referência aparece.
+
 ## Teste
 
 `dev-guia-notificacoes.bat` sobe o app com dados de `scripts/dev-seed-guia.js` (jogo aberto, conquistas com progresso, capturas da sessão e antigas). Cada fatia roda `scripts/checar.mjs` (com `--tela` quando mexe em tela) e é conferida no app.
