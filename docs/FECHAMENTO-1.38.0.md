@@ -27,6 +27,10 @@ Checagem rápida (`node scripts/checar.mjs`): tudo ok, 1.058 de 1.059 testes, ne
    `instalar.ps1 -Dados <data\ real>` leva junto cookies, logs e saves reais (só leitura; config e chave da conta ficam
    de fora). Clique também duas vezes seguidas no portátil na 1ª abertura: ele instala completo ou cancela e abre o portátil.
    Esperado no script: A instala; B só abre o instalado; C, com o instalado quebrado, não perde dados; D volta ao normal.
+   **Já feito em 22/12 com o código final:** `instalar.ps1` sem `-Dados`: instalou, na segunda abertura só abriu o
+   instalado e, com ele quebrado, voltou ao portátil sem mexer nos dados; consertado, abriu de novo. Com dados reais (36 MB, cookies incluídos) a
+   instalação passou no pacote anterior ao último ajuste. **Falta:** `instalar.ps1 -Dados`, `atualizar.ps1` e o clique
+   duplo com o código final. Reserve 4 GB livres no disco: neste PC o ensaio chegou a encher o C:.
 3. **Portão completo.** Avise o dono para não mexer no PC, feche o Orbitals e rode uma vez: `node scripts/checar.mjs --versao`
    (uns 10 min). Falha nova bloqueia.
 4. **Publicar.** Só depois do Portão: `node scripts/fork-release.js publish 1.38.0 --exe`. O comando sobe a versão, commita,

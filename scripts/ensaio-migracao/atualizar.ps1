@@ -4,6 +4,10 @@ param([Parameter(Mandatory)][string]$Exe,[Parameter(Mandatory)][string]$Velho,[P
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
 $desk=Join-Path ([Environment]::GetFolderPath('Desktop')) 'Orbitals Game.lnk'
 if((Test-Path -LiteralPath $desk) -or (Get-Process | ?{ $_.Name -like 'Orbitals*' })){ 'PARADO: há atalho do Orbitals na área de trabalho ou o app está aberto'; exit 1 }
+if((Get-PSDrive ((Resolve-Path $env:TEMP).Drive.Name)).Free -lt 4GB){ 'PARADO: o ensaio precisa de 4 GB livres no disco do Temp'; exit 1 }
+$inicio=Get-Date
+# portátil encerrado à força deixa a extração (444 MB) no Temp: apaga só as deste ensaio
+function LimpaTemp { Get-ChildItem $env:TEMP -Directory -Filter 'ns*.tmp' -EA SilentlyContinue | ?{ $_.CreationTime -ge $inicio -and ((Test-Path "$($_.FullName)\7z-out\Orbitals Game.exe") -or (Test-Path "$($_.FullName)\app-64.7z")) } | Remove-Item -Recurse -Force -EA SilentlyContinue }
 $P="$Root\P"; New-Item -ItemType Directory -Force "$P\data","$P\BIOS","$Root\local","$Root\roaming\Microsoft\Windows\Start Menu\Programs" | Out-Null
 if(-not (Test-Path -LiteralPath $Exe)){ 'PARADO: exe nao existe'; exit 1 }
 Copy-Item -LiteralPath $Exe "$P\OrbitalsGame.exe"; 'b' | Set-Content "$P\BIOS\b.bin"
@@ -12,7 +16,7 @@ $env:LOCALAPPDATA="$Root\local"; $env:APPDATA="$Root\roaming"; $dest="$Root\loca
 # só os processos deste ensaio
 function Meus { @(Get-CimInstance Win32_Process | ?{ $_.Name -like 'Orbitals*' -and $_.ExecutablePath -and ($_.ExecutablePath -like "$Root*" -or $_.ExecutablePath -like "$env:TEMP*") }) }
 function Main { @(Meus | ?{ $_.CommandLine -notmatch '--type=' }) }
-function Fecha { Main | %{ taskkill /PID $_.ProcessId 2>&1 | Out-Null }; $t=Get-Date; while((Meus) -and ((Get-Date)-$t).TotalSeconds -lt 8){Start-Sleep -Milliseconds 300}; Meus | %{ Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue }; Start-Sleep 1 }
+function Fecha { Main | %{ taskkill /PID $_.ProcessId 2>&1 | Out-Null }; $t=Get-Date; while((Meus) -and ((Get-Date)-$t).TotalSeconds -lt 8){Start-Sleep -Milliseconds 300}; Meus | %{ Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue }; Start-Sleep 1; LimpaTemp }
 function Ver { (Get-Content "$dest\data\boxshelf.log" | Select-String 'Starting Orbitals Game (\S+)' | Select-Object -Last 1).Matches.Groups[1].Value }
 function Conta { if(-not (Test-Path "$dest\data\boxshelf.log")){ return 0 }; @(Select-String -Path "$dest\data\boxshelf.log" -Pattern 'Starting' -EA SilentlyContinue).Count }
 function Abre($exe,$n,$max){ $t=Get-Date; Start-Process $exe; while((Conta) -le $n -and ((Get-Date)-$t).TotalSeconds -lt $max){Start-Sleep -Milliseconds 200}; Start-Sleep 6; [math]::Round(((Get-Date)-$t).TotalSeconds-6,1) }
