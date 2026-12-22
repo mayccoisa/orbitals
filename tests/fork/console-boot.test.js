@@ -11,6 +11,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const {
   createConsoleBootManager,
   compileShellHostExe,
+  SHELL_HOST_CS,
   HIGH_PERF_GUID,
   ULTIMATE_PERF_GUID
 } = require(path.join(ROOT, 'main/fork/console-boot.js'));
@@ -744,4 +745,17 @@ test('console-boot: com --console-shell-boot, startup() detecta e inicia os apps
   const r = await startupRun(['electron.exe', '.', '--console-shell-boot']);
   assert.equal(r.detected, 1);
   assert.equal(r.tried, true);
+});
+
+test('guardião atende as teclas de volume antes de abrir o Orbitals, só no caminho sem Explorer', () => {
+  const main = SHELL_HOST_CS.slice(SHELL_HOST_CS.indexOf('private static int Main('));
+  const explorerUp = main.indexOf('if (IsExplorerShellRunning()) return 0;');
+  const start = main.indexOf('StartVolumeKeys();');
+  const launch = main.indexOf('Process hub = LaunchHub(');
+  assert.ok(explorerUp > 0 && explorerUp < start, 'com o Explorer de pé o guardião sai antes de pegar as teclas');
+  assert.ok(start < launch, 'as teclas valem desde o login, antes da janela do Orbitals');
+  for (const vk of ['VK_VOLUME_UP', 'VK_VOLUME_DOWN', 'VK_VOLUME_MUTE']) {
+    assert.match(SHELL_HOST_CS, new RegExp(`RegisterHotKey\\(IntPtr\\.Zero, ${vk},`));
+  }
+  assert.match(SHELL_HOST_CS, /t\.IsBackground = true;/, 'a thread não segura o guardião aberto quando o Explorer sobe');
 });

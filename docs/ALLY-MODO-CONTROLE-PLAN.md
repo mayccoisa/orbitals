@@ -134,3 +134,19 @@ Testado no Ally X: troca Controle/Desktop/Automático pelo Guia (~2 s), aviso na
 Controle (gravação pelo CDP), boot em Controle. Falta: revisores do fork e tabela da `orcamento-performance`.
 Fora desta iniciativa: o boot de console sem Explorer não roda o Armoury Crate, então M1/M2 não abrem o Guia (PR #19
 trata o Armoury Crate; ler os botões direto do chip é ideia não testada).
+
+## Botões do Ally no boot console · achados de 21/12/2026 (nightling.20)
+
+- **Volume (feito, sem commit, branch `fix/volume-sem-explorer`).** Quem transforma as teclas de volume em mudança de
+  volume é o Explorer, que não existe no boot console. O guardião (`SHELL_HOST_CS` em `main/fork/console-boot.js`)
+  passa a atender aumentar, diminuir e mudo desde o login, antes da janela do Orbitals, e solta as teclas ao sair,
+  quando o Explorer sobe. Passo de 2, como no Windows. Não mostra barra de volume na tela. O guardião novo só vale no
+  login seguinte à atualização.
+- Prova: teclas injetadas no Ally com o código do guardião, 20 → 22 → 24 → 22, mudo liga e desliga. Falta apertar os
+  botões físicos num boot console.
+- **M1/M2: a correção da nightling.19 (PR #19) não resolve sem o Explorer.** No boot de 23:13 o Armoury Crate subiu, foi
+  dado como "left in background" aos 46 s (`return true`) e no mesmo segundo o Windows recusou a ativação
+  (`0x80040900`, evento 5961 do TWinUI). O processo de pé hoje nasceu às 23:27:17, 3 s depois do Explorer. As macros do
+  M1/M2 são executadas por esse app, então ficam mudas até o Explorer subir. O vigia registra sucesso falso.
+- **Próximo passo (decisão do dono, revê a D4):** gravar o M1/M2 direto no chip, sem o Armoury Crate. Falta confirmar o
+  formato completo do bloco `5A D1 02 08 2C` e testar no aparelho.
