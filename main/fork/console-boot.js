@@ -896,6 +896,7 @@ function createConsoleBootManager(options = {}) {
     // electron-builder portable: execPath is the copy unpacked in %TEMP%<id>, deleted when the app closes;
     // the exe the person actually runs is PORTABLE_EXECUTABLE_FILE. The shell host must start that one.
     portableExePath = '',
+    appVersion = '',
     isPackaged = false,
     platform = process.platform,
     argv = process.argv,
@@ -1035,11 +1036,22 @@ function createConsoleBootManager(options = {}) {
       exe: launchExe,
       args: isPackaged ? '' : `"${resolvedRoot}"`,
       cwd: isPackaged ? path.dirname(launchExe) : resolvedRoot,
+      version: String(appVersion || ''),
       updatedAt: Date.now()
     };
     fs.mkdirSync(path.dirname(targetJsonPath), { recursive: true });
     fs.writeFileSync(targetJsonPath, JSON.stringify(payload, null, 2), 'utf8');
     return payload;
+  }
+
+  // O boot é sempre da versão mais nova instalada (dono, 21/12/2026): uma cópia mais velha aberta à mão não toma o
+  // alvo de outra mais nova que ainda existe. O mesmo exe sempre grava (voltar de versão na mesma pasta é escolha).
+  function newerTargetElsewhere() {
+    let cur;
+    try { cur = JSON.parse(fs.readFileSync(targetJsonPath, 'utf8')); } catch { return ''; } // sem alvo ainda, ou ilegível: grava
+    if (!cur || !cur.exe || !cur.version || !appVersion) return '';
+    if (path.resolve(cur.exe).toLowerCase() === path.resolve(launchExe).toLowerCase() || !fs.existsSync(cur.exe)) return '';
+    return require('./auto-updater').compareSemver(cur.version, appVersion) > 0 ? cur.version : '';
   }
 
   // [perf] The registry is read off the main process, one query at a time, and reused for a few seconds: the screen
@@ -1868,7 +1880,9 @@ function createConsoleBootManager(options = {}) {
     syncShellStateFromRegistry().then(() => {
       if (!(cfg.shellBootEnabled && platform === 'win32')) return;
       try {
-        writeShellTargetManifest(); // fast (pure JSON write)
+        const newer = newerTargetElsewhere();
+        if (newer) logc('boot target kept on the newer version installed:', newer);
+        else writeShellTargetManifest(); // fast (pure JSON write)
       } catch (e) {
         logc('shell host refresh skipped:', e.message);
       }
