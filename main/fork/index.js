@@ -2618,10 +2618,11 @@ function init(d) {
     onChanged: () => send('library:changed', { localLib: 1 }), // relê as estantes sem fechar a tela aberta
     log: d.log
   });
+  const lastScan = () => Math.max(localLib.lastCheckAt() || 0, libScan.lastAt());
   if (localCheck) localCheck.stop();
   localCheck = createWeeklyCheck({
-    getLast: () => localLib.lastCheckAt(),
-    intervalMs: () => everyMs(profiles ? profiles.scanEvery() : '', localLib.lastCheckAt(), bootAt),
+    getLast: lastScan,
+    intervalMs: () => everyMs(profiles ? profiles.scanEvery() : '', lastScan(), bootAt),
     run: async () => {
       const r = await libScan.start({ tipo: 'auto' });
       if (!r.ok) throw new Error('jogo aberto');
@@ -3139,14 +3140,6 @@ function startup(globalShortcut) {
   if (hubSync) {
     runStage3('hub-sync', () => { hubSync.scheduleStartup(); setTimeout(() => { lerSteamIdDaConta(); }, 12000).unref(); });
   }
-  if (videoRecorder) {
-    runStage3('ffmpeg-ensure', () => {
-      if (!videoRecorder.getState().available) {
-        return videoRecorder.ensureFfmpeg().catch(e => logf('ffmpeg background ensure failed:', e.message));
-      }
-      return null;
-    });
-  }
   if (captures && captures.getConfig().organizeOnStartup) {
     runStage3('captures-organize', () => captures.organizeNow().catch(e => logf('startup organize failed:', e.message)));
   }
@@ -3210,6 +3203,16 @@ function startup(globalShortcut) {
   }
   // [FORK] fatia 3: cria por último os gerenciadores sob demanda que ninguém pediu, para os timers que eles ligam ao nascer
   runStage3('sob-demanda', () => aquecerSobDemanda());
+  // Por último: na primeira abertura isto baixa o ffmpeg, e a fila é uma tarefa por vez. No meio dela, internet lenta
+  // segurava os ícones dos jogos locais e o resto do boot por minutos (22/12/2026).
+  if (videoRecorder) {
+    runStage3('ffmpeg-ensure', () => {
+      if (!videoRecorder.getState().available) {
+        return videoRecorder.ensureFfmpeg().catch(e => logf('ffmpeg background ensure failed:', e.message));
+      }
+      return null;
+    });
+  }
 }
 
 // One step of the shutdown: timed in the diagnostics log (quit.step), and a failing step never stops the next one.

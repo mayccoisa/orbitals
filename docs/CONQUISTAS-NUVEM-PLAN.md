@@ -35,7 +35,7 @@ dono pedir.
 ## Situação (22/12/2026)
 
 Fatias 1 a 5 prontas na branch `nightling`. A rota do servidor está na branch `feat/cofre-do-aparelho` do
-orbitals-hub (pasta `_orbitals-cofre-aparelho`), testada, sem commit e não publicada.
+orbitals-hub (pasta `_orbitals-cofre-aparelho`), publicada em 22/12/2026 (commit `374a128` na `main`).
 
 Testes de tela: `node scripts/regressao/conquistas-nuvem.mjs [console|padrao] [--parte conquistas|saves|nuvem]` e
 `node scripts/regressao/mods-nuvem.mjs [console|padrao]`, no máximo dois apps por vez: com mais, o PC satura e a página cai.

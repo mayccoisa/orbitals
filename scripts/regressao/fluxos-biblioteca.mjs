@@ -261,7 +261,22 @@ export const FLUXOS_BIBLIOTECA = [
     rodar: async page => {
       const m = (await plataformasDesk(page)) || (await abrirPlatDesk(page, 'all')); if (m) return m;
       const total = await page.evaluate(`parseInt((document.querySelector('#forkHub [data-fkdl-tab="all"]') || {}).textContent.replace(/\\D+/g, ''), 10)`);
-      if (!(await ate(page, `${cartas}.length === ${Math.min(total || 0, 240)}`, 8000))) return `Todos os jogos mostrou ${await page.evaluate(`${cartas}.length`)} de ${total}`;
+      // a partir de 120 jogos a grade só monta o que está na tela (console-vgrid.js): rola até o fim e conta os jogos diferentes.
+      // A biblioteca da semente soma os jogos reais do PC, então o total muda de um PC para outro.
+      const vistos = await page.evaluate(`(async () => {
+        const ids = new Set(), sc = document.querySelector('#forkHub .rc-main');
+        const junta = () => { for (const e of document.querySelectorAll('#forkHub .fkdl-grid .rc-card[data-gid]')) if (e.getClientRects().length) ids.add(e.dataset.gid); };
+        const fim = Date.now() + 15000;
+        junta();
+        while (ids.size < ${total || 0} && Date.now() < fim) {
+          if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) sc.scrollTop = 0; else sc.scrollTop += Math.round(sc.clientHeight * 0.7);
+          await new Promise(r => setTimeout(r, 80));
+          junta();
+        }
+        sc.scrollTop = 0;
+        return ids.size;
+      })()`);
+      if (!total || vistos !== total) return `Todos os jogos mostrou ${vistos} de ${total}`;
       const g = await gavetaDesk(page); if (g) return g;
       const loc = `document.querySelector('#forkHub [data-fkdl-fgroup="platforms"][value="local"]')`;
       const n = await page.evaluate(`(() => { const c = ${loc}; const l = c && c.closest('label'); return l ? parseInt((l.querySelector('.fkdl-chk-n') || {}).textContent, 10) : null; })()`);

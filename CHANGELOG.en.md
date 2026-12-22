@@ -2,6 +2,24 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.0-nightling.1] · 2026-12-22
+
+### What's new
+- **Library scan:** Orbitals checks your platforms from time to time and tells you how many games were added, how many were not found and how many are new on Steam but not installed. A small notice shows the progress; click it to see each platform.
+- **Scan now and history:** start a scan whenever you want and see the balance of each one. Each account picks how often, in Settings, Library.
+- **Cloud screen:** see the mods and saves stored in your account, by game and by device.
+- **Trophies with a hunter level:** Platinum, Gold, Silver and Bronze redone on the Achievements screen.
+- **Achievements open on click:** details with icon, rarity, date and the capture of the moment.
+- **PC game achievements in the Quick Guide:** see the list without leaving the game.
+
+### Improvements and fixes
+- **Search in the Desktop Library:** now works in Platforms and Collections too.
+- **Hours per platform:** Steam no longer stays at 0 h; the total adds up each game's sessions.
+- **Right icons on achievements:** each achievement shows its own picture, and the platform shows its logo.
+- **Deleting a mod or save:** it is now an icon, with a window that explains what happens first. Whatever is active shows in green.
+- **Quicker first start:** the video recorder download now runs last and no longer delays the icons of local games.
+- **New games in local folders:** the scan tells you, and you choose what goes into the library.
+
 ## [1.38.0] · 2026-12-22
 
 ### Highlights

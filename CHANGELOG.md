@@ -2,6 +2,24 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.39.0-nightling.1] - 2026-12-22
+
+### Novidades
+- **Varredura da biblioteca:** o Orbitals confere suas plataformas de tempos em tempos e diz quantos jogos entraram, quantos não encontrou e quantos são novos na Steam sem instalar. Um aviso pequeno mostra o andamento; clique nele para ver plataforma por plataforma.
+- **Varrer agora e histórico:** comece uma varredura quando quiser e veja o saldo de cada uma. A frequência é de cada conta, em Configurações, Biblioteca.
+- **Tela Nuvem:** veja os mods e os saves guardados na sua conta, por jogo e por aparelho.
+- **Troféus com nível de caçador:** Platina, Ouro, Prata e Bronze refeitos na tela de Conquistas.
+- **Conquista abre ao clicar:** detalhe com ícone, raridade, data e a captura do momento.
+- **Conquistas de jogo de PC no Guia rápido:** veja a lista sem sair do jogo.
+
+### Melhorias e Correções
+- **Busca na Biblioteca do Desktop:** funciona também em Plataformas e Coleções.
+- **Horas por plataforma:** a Steam não fica mais em 0 h; a conta soma as sessões de cada jogo.
+- **Ícones certos nas conquistas:** cada conquista mostra a própria imagem, e a plataforma aparece com o logo dela.
+- **Excluir mod ou save:** agora é um ícone, com uma janela que explica o que acontece antes de apagar. O que está ativo aparece em verde.
+- **Primeira abertura mais ligeira:** o download do gravador de vídeo ficou por último e não atrasa mais os ícones dos jogos locais.
+- **Jogo novo nas pastas locais:** a varredura avisa e você escolhe o que entra na biblioteca.
+
 ## [1.38.0] - 2026-12-22
 
 ### Destaques

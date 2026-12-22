@@ -115,6 +115,35 @@ test('varredura: andamento por fonte, uma por vez, nunca com jogo aberto; falha 
   } finally { await h.end(); }
 });
 
+test('varredura: sem Jogos Locais a data é gravada assim mesmo; com falha também conta como tentativa', async () => {
+  let stamped = 0;
+  const h = harness({ hasLocal: () => false, localCheck: async () => { stamped++; return null; } });
+  try {
+    h.shelves = [ps2(rom('a', 'Ico'))];
+    const e = await h.run('auto');
+    assert.equal(stamped, 1);
+    assert.ok(!e.fontes.some(f => f.tipo === 'local'));
+    assert.equal(h.scan.lastAt(), h.clock);
+  } finally { await h.end(); }
+  const bad = harness({ scanLibrary: async () => { throw new Error('x'); } });
+  await assert.rejects(bad.scan.start());
+  assert.equal(bad.scan.lastAt(), bad.clock, 'não tenta de novo em poucos minutos');
+  await bad.end();
+});
+
+test('varredura: console desligado nas Configurações sai da conta, sem "não deu para ler"', async () => {
+  let on = [{ id: 'ps2', name: 'PlayStation 2' }];
+  const h = harness({ systems: () => on });
+  try {
+    h.shelves = [ps2(rom('a', 'Ico')), pc(steam(1))];
+    await h.run();
+    on = []; h.shelves = [pc(steam(1))];
+    const e = await h.run();
+    assert.ok(!e.fontes.some(f => f.id === 'emu:ps2'));
+    assert.equal(e.total, 1);
+  } finally { await h.end(); }
+});
+
 test('frequência: por conta, com só manual e toda abertura', () => {
   assert.equal(cleanEvery('__proto__'), undefined);
   assert.equal(everyMs('h6', 0, 0), 6 * 3600000);

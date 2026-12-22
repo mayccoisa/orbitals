@@ -195,8 +195,10 @@ function createLibraryChecks({ dataDir, log = () => {} } = {}) {
 
   // local: resultado do autoCheck/conferência dos Jogos Locais ({ totalChecked, fixed, moved, gone, novos }); shelves: a
   // biblioteca montada agora (vazia = ainda não montou: emuladores e Steam ficam de fora deste registro)
-  async function record({ tipo = 'manual', at = Date.now(), local = null, shelves = null, conta = null, ms = 0, varredura = false } = {}) {
+  async function record({ tipo = 'manual', at = Date.now(), local = null, shelves = null, conta = null, ms = 0, varredura = false, ativas = null } = {}) {
     await load();
+    // console ou Steam desligados nas Configurações saem da foto: não são "não deu para ler" nem contam no total
+    if (ativas && snapshot) for (const k of Object.keys(snapshot)) if (/^(emu:|steam$)/.test(k) && !ativas.includes(k)) delete snapshot[k];
     const fontes = [];
     if (local) {
       fontes.push({

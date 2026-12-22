@@ -25,6 +25,7 @@ function createLibraryScan({
   now = () => Date.now()
 }) {
   let run = null; // a varredura em curso
+  let lastAt = 0; // fim da última nesta abertura, mesmo incompleta ou com falha
   let st = { running: false, tipo: '', startedAt: 0, fontes: [], result: null, error: '' };
 
   const view = () => ({ ...st, fontes: st.fontes.map(f => ({ ...f })), done: st.fontes.filter(f => f.estado === 'pronta').length, total: st.fontes.length });
@@ -80,7 +81,11 @@ function createLibraryScan({
       set(loc, 'pronta', local ? { conferidos: local.totalChecked } : { naoLida: true });
     }
 
-    const entry = await checks.record({ varredura: true, tipo, at: startedAt, local, shelves, conta, ms: now() - startedAt });
+    // sem Jogos Locais a conferência roda vazia só para gravar a data: a frequência é contada por ela
+    if (!loc && !isGameRunning()) await localCheck().catch(e => log('[fork:library-scan] local games:', e.message));
+
+    const ativas = systems().map(s => 'emu:' + s.id).concat(hasSteam() ? ['steam'] : []);
+    const entry = await checks.record({ varredura: true, ativas, tipo, at: startedAt, local, shelves, conta, ms: now() - startedAt });
     st = { ...st, running: false, result: entry };
     emit();
     if (tipo === 'manual' || entry.fontes.some(f => f.tipo !== 'local' && (f.novos || f.sumidos || f.movidos))) onChanged();
@@ -95,11 +100,11 @@ function createLibraryScan({
       st = { ...st, running: false, error: String(e.message || e) };
       emit();
       throw e;
-    }).finally(() => { run = null; });
+    }).finally(() => { run = null; lastAt = now(); });
     return run;
   }
 
-  return { start, step, state: view };
+  return { start, step, state: view, lastAt: () => lastAt };
 }
 
 module.exports = { createLibraryScan, cleanEvery, everyMs, EVERY, DEFAULT_EVERY };
