@@ -137,3 +137,15 @@ test('boot console: mesma pasta com versão menor (volta de versão) ou alvo que
   assert.deepEqual(await bootTarget(t, { recorded: NEW, version: old, sameExe: true }), { mine: true, version: old });
   assert.deepEqual(await bootTarget(t, { recorded: NEW, version: old, removeRecorded: true }), { mine: true, version: old });
 });
+
+test('index.js liga a limpeza só no app em pasta e passa a versão para o alvo do boot', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../main/fork/index.js'), 'utf8');
+  const at = src.indexOf("runStage3('old-version'");
+  assert.ok(at > 0, 'a limpeza roda na 3ª etapa do boot');
+  const guard = src.slice(src.lastIndexOf('\n  if (', at), at);
+  assert.match(guard, /isPackaged/);
+  assert.match(guard, /!process\.env\.PORTABLE_EXECUTABLE_FILE/);
+  assert.match(src.slice(at, at + 1400), /trashItem: p => deps\.shell\.trashItem\(p\)/, 'vai para a Lixeira, não apaga direto');
+  const boot = src.slice(src.indexOf('createConsoleBootManager({'));
+  assert.match(boot.slice(0, 2500), /appVersion: .*getVersion\(\)/, 'sem a versão, a trava do boot não vale');
+});

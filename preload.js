@@ -366,6 +366,9 @@ contextBridge.exposeInMainWorld('boxshelf', {
     chooseLocalArt: (id, kind) => call('fork:art:chooseLocal', { id: String(id || ''), kind: String(kind || '') }),
     allyGetState: () => call('fork:ally:getState'),
     allySetMode: mode => call('fork:ally:setMode', { mode: String(mode || '') }),
+    // [FORK] botão do Guia (M1/M2 do Ally, R3): só as chaves que essas telas gravam
+    guideGetConfig: () => call('guide:getConfig'),
+    guideSetConfig: p => call('guide:setConfig', Object.fromEntries(['guidePadHold', 'guideHotkey', 'holdR3ToOpen'].filter(k => p && k in p).map(k => [k, p[k]]))),
     onLocalIconsUpdated: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:local:iconsUpdated', h); return () => ipcRenderer.removeListener('fork:local:iconsUpdated', h); },
     localClearHistory: () => call('fork:local:clearHistory'),
     localCheckIntegrity: () => call('fork:local:checkIntegrity'),

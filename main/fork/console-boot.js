@@ -379,6 +379,12 @@ internal static class MeuHubShellHost {
     [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
   }
 
+  private static float NextVolume(float level, int vk) {
+    return Math.Max(0f, Math.Min(1f, level + (vk == VK_VOLUME_UP ? VOLUME_STEP : -VOLUME_STEP)));
+  }
+
+  private static Action<int> onVolumeKey = ApplyVolumeKey; // the test swaps it, so it never changes the real volume
+
   // The default output is looked up on every press: headphones or the TV may have been connected since the last one.
   private static void ApplyVolumeKey(int vk) {
     object en = null, ep = null;
@@ -398,8 +404,7 @@ internal static class MeuHubShellHost {
       }
       float level;
       Marshal.ThrowExceptionForHR(vol.GetMasterVolumeLevelScalar(out level));
-      level = Math.Max(0f, Math.Min(1f, level + (vk == VK_VOLUME_UP ? VOLUME_STEP : -VOLUME_STEP)));
-      Marshal.ThrowExceptionForHR(vol.SetMasterVolumeLevelScalar(level, ref ctx));
+      Marshal.ThrowExceptionForHR(vol.SetMasterVolumeLevelScalar(NextVolume(level, vk), ref ctx));
       if (vk == VK_VOLUME_UP) vol.SetMute(false, ref ctx);
     } catch (Exception e) {
       Log("volume key failed: " + e.Message);
@@ -421,7 +426,7 @@ internal static class MeuHubShellHost {
       while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) {
         if (m.message != WM_HOTKEY) continue;
         if (first) { first = false; Log("first volume key received"); }
-        ApplyVolumeKey(m.wParam.ToInt32());
+        onVolumeKey(m.wParam.ToInt32());
       }
     } catch (Exception e) {
       Log("volume keys stopped: " + e.Message);
