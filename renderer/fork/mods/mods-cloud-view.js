@@ -86,6 +86,28 @@
     return { ...base, estado: 'sem-comparar', titulo: t('Há mods na nuvem'), texto: lados.join(' '), acoes, tirar: true };
   }
 
+  /**
+   * Pergunta ao abrir a página do jogo: só quando outro aparelho enviou algo que este ainda não recebeu. Quem respondeu
+   * "Agora não" só volta a ser perguntado quando a nuvem mudar. null = não perguntar.
+   */
+  function offerView(cloud, dispensada = '') {
+    const c = cloud && !cloud.erro && !cloud.operacao && !cloud.jogando ? cloud.nuvem : null;
+    if (!c || !c.mods.length || c.desteAparelho || !cloud.mudouNaNuvem || cloud.igual === true || (c.revisao && c.revisao === dispensada)) return null;
+    const local = Number(cloud.modsLocais) || 0;
+    const quando = fmtWhen(c.enviadoEm);
+    const aparelho = c.aparelhoNome || t('Outro aparelho');
+    const mods = nMods(c.mods.length);
+    const faltam = c.mods.filter(m => m.noAparelho === false).length;
+    return {
+      revisao: c.revisao || '',
+      titulo: local ? t('Os mods deste jogo mudaram na sua conta') : t('Baixar os mods deste jogo?'),
+      texto: quando ? t('{aparelho} enviou {mods} em {quando}.', { aparelho, mods, quando }) : t('{aparelho} enviou {mods}.', { aparelho, mods }),
+      detalhe: [local && faltam ? t({ one: '1 da nuvem não está aqui.', other: '{n} da nuvem não estão aqui.' }, { n: faltam }) : '',
+        t('Download de {tamanho}. Cada mod fica ligado ou desligado como lá, e os arquivos originais do jogo ficam guardados.', { tamanho: fmtSize(c.bytesDownload || c.bytes) })].filter(Boolean).join(' '),
+      nomes: c.mods.map(m => m.nome)
+    };
+  }
+
   function conflictText(conflict) {
     const c = conflict || {};
     if (c.removidoDaNuvem) return t('Outro aparelho tirou os mods deste jogo da nuvem. Enviar agora põe os deste aparelho lá.');
@@ -127,7 +149,7 @@
     return { id: p.id, nome: p.nome, origem: p.gerenciadorNome, suportado: !!p.suportado, resumo: `${p.gerenciadorNome} · ${nMods(n)}`, notas: p.suportado ? p.avisos || [] : [p.motivo].filter(Boolean) };
   }
 
-  const api = { fmtSize, fmtWhen, progressView, cloudView, conflictText, resultText, resultNotes, profileView };
+  const api = { fmtSize, fmtWhen, progressView, cloudView, offerView, conflictText, resultText, resultNotes, profileView };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FORK_MODS_CLOUD_VIEW = api;
 })(typeof window !== 'undefined' ? window : globalThis);

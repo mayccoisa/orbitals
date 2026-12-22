@@ -251,7 +251,7 @@ function createModsCloud({
     const p = await core.paths(id);
     const [link, state] = await Promise.all([readLink(p), core.readState(id)]);
     const base = {
-      ok: true, gameId: id, chave: key, titulo: title, operacao: core.currentOperation(id),
+      ok: true, gameId: id, chave: key, titulo: title, operacao: core.currentOperation(id), jogando: core.isGameRunning(),
       modsLocais: state.mods.length, sincronizadoEm: link.sincronizadoEm,
       nuvem: null, igual: null, mudouNaNuvem: false, espaco: null, erro: null
     };

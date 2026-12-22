@@ -45,7 +45,7 @@
             <button type="button" class="fkc-btn fkmd-btn-primary" data-md="add-zip" data-fx data-fx-group="game-panel" data-fx-id="md-add-zip"${!mods.length ? ' data-fx-default' : ''} data-fx-hints="${esc(fxH(t('Adicionar .zip/.7z/.rar')))}">${t('Adicionar arquivo')}</button>
             <button type="button" class="fkc-btn" data-md="add-dir" data-fx data-fx-group="game-panel" data-fx-id="md-add-dir" data-fx-hints="${esc(fxH(t('Adicionar pasta de mod')))}">${t('Adicionar pasta')}</button>
             <button type="button" class="fkc-btn" data-md="pick-dir" data-fx data-fx-group="game-panel" data-fx-id="md-pick-dir" data-fx-hints="${esc(fxH(t('Escolher pasta do jogo')))}">${gameDir ? t('Trocar pasta') : t('Escolher pasta')}</button>
-            <button type="button" class="fkc-btn" data-md="import" data-fx data-fx-group="game-panel" data-fx-id="md-import" data-fx-hints="${esc(fxH(t('Importar do gerenciador')))}">${t('Importar do gerenciador')}</button>
+            <button type="button" class="fkc-btn" data-md="import" data-fx data-fx-group="game-panel" data-fx-id="md-import" data-fx-hints="${esc(fxH(t('Importar mods instalados')))}">${t('Importar mods instalados')}</button>
           </div>` : `<p class="fkmd-readonly">${t('Gerenciamento de mods disponível apenas na conta principal.')}</p>`}
         </div>
         ${feedback ? `<p class="fkmd-feedback" role="status">${esc(feedback)}</p>` : ''}`;
@@ -123,7 +123,9 @@
           if (act === 'remove') {
             if (owner.modConfirmRemoveId !== mid) {
               owner.modConfirmRemoveId = mid;
-              owner.modsFeedback = t('Clique em "{btn}" novamente para remover o mod do staging.', { btn: t('Confirmar?') });
+              owner.modsFeedback = mods.some(m => m.id === mid && m.adotado)
+                ? t('Toque de novo para remover: o mod sai do jogo e a cópia dele vai para a Lixeira.')
+                : t('Clique em "{btn}" novamente para remover o mod do staging.', { btn: t('Confirmar?') });
               paint(state, fxId);
               return;
             }

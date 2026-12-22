@@ -99,7 +99,18 @@ function semearGerenciador(a) {
 }
 
 let app = null;
-async function abrir(a, hub) {
+// a pergunta ao abrir a página do jogo: some só quando a pessoa responde
+const OFERTA = '.fkmc-dialog';
+async function agoraNao(page, a, nome) {
+  ok(await ate(page, `!!document.querySelector('[data-mc-oferta] ${OFERTA}')`, 12000), `${a.nome}: abrir a página do jogo pergunta se baixa os mods da conta`);
+  if (nome) await telas(page, a, OFERTA, nome);
+  await page.waitForTimeout(400);
+  await nada(clicar(page, '[data-mc-oferta] [data-mcd="depois"]'));
+  ok(await ate(page, `!document.querySelector('[data-mc-oferta]')`, 3000), `${a.nome}: Agora não fecha sem baixar nada`);
+  await page.waitForTimeout(700); // o roteador ignora o clique que vem colado no fechamento da janela
+}
+
+async function abrir(a, hub, oferta) {
   const env = { ...process.env, ORBITALS_DATA_DIR: a.dados, ORBITALS_TEST_HUB: hub, ORBITALS_TEST_HUB_KEY: a.chave, APPDATA: a.appdata };
   delete env.ELECTRON_RUN_AS_NODE;
   app = await _electron.launch({ args: ['.', '--windowed', '--mute-audio'], cwd: REPO, env, timeout: 45000 });
@@ -108,6 +119,7 @@ async function abrir(a, hub) {
   assert.ok(page, 'a janela não abriu');
   page.erros = [];
   page.on('pageerror', e => page.erros.push(e.message));
+  page.on('console', m => { if (/fork:mods-cloud/.test(m.text())) console.warn('  [tela]', m.text()); });
   ok(await ate(page, `!!(window.FORK_HUB && FORK_HUB.getTheme() === '${a.tema}' && window.BS_FORK_BRIDGE && (BS_FORK_BRIDGE.getShelves() || []).some(s => (s.games || []).some(g => g.id === '${a.idJogo}')))`, 45000), `${a.nome}: o app abriu com o jogo na biblioteca`);
   await page.setViewportSize({ width: 1366, height: 768 });
   if (a.tema === 'console') {
@@ -121,6 +133,11 @@ async function abrir(a, hub) {
     await nada(inicio(page, 'recomp-hub'));
     await nada(platDesk(page, 'local'));
     await nada(clicar(page, `#forkHub .rc-card[data-gid="${a.idJogo}"]`));
+  }
+  if (oferta) { await oferta(page); if (oferta.aceita) return page; }
+  else {
+    await page.waitForTimeout(2500);
+    ok(await page.evaluate(`!document.querySelector('[data-mc-oferta]')`), `${a.nome}: sem novidade de outro aparelho, não pergunta`);
   }
   await abaMods(page, a);
   return page;
@@ -205,7 +222,8 @@ async function rodar(tema) {
     // 2. Ally: outro id e outra pasta; cancela uma vez, sai da aba no meio e depois baixa
     const antes = arvore(ally.jogo);
     ctl.nomeLongo = true;
-    page = await abrir(ally, hub.url);
+    page = await abrir(ally, hub.url, p => agoraNao(p, ally, 'oferta'));
+    assert.deepEqual(arvore(ally.jogo), antes);
     await exigir(page, estado(page, 'so-nuvem'), 'Ally: a nuvem tem mods que não estão aqui');
     ok(await page.evaluate(`[...document.querySelectorAll('.fkmc-vazio')].every(e => !e.getClientRects().length)`), 'Ally: a lista vazia não compete com a ação');
     await telas(page, ally, '[data-mc-slot]', 'so-nuvem');
@@ -258,7 +276,7 @@ async function rodar(tema) {
     await fechar(page);
 
     // 4. PC: conflito, primeiro cancela e depois substitui
-    page = await abrir(pc, hub.url);
+    page = await abrir(pc, hub.url, p => agoraNao(p, pc, 'oferta-mudou'));
     await exigir(page, estado(page, 'diferente'), 'PC: a nuvem mudou em outro aparelho');
     await nada(mc(page, 'enviar'));
     ok(await ate(page, `/enviou mods deste jogo/.test(document.querySelector('.fkmc-dialog')?.innerText || '')`, 10000), 'conflito: a janela diz quem enviou e quando');
@@ -275,7 +293,26 @@ async function rodar(tema) {
     await nada(clicar(page, '.fkmc-dialog [data-mcd="sim"]'));
     await exigir(page, estado(page, 'igual'), 'conflito: substituir troca a nuvem');
 
-    // 5. tirar da nuvem pede confirmação e não mexe nos mods daqui
+    // 5. terceiro aparelho aceita direto na pergunta: vai para a aba Mods e termina com os mesmos arquivos
+    await fechar(page);
+    ctl.nomeLongo = false;
+    const note = aparelho(base, 'Ally novo', 'pnh_teste_local_ally_00000000000000', 'local-0e2e0000c003', tema);
+    const aceitar = async p => {
+      ok(await ate(p, `document.querySelector('[data-mc-oferta] .fk-pad-focus')?.dataset.mcd === 'baixar'`, 12000), 'pergunta: o foco começa em Baixar e ativar');
+      await p.waitForTimeout(900); // nos primeiros 0,7 s a janela ignora o aceite, para um A que era de Jogar não baixar nada
+      if (tema === 'console') await p.keyboard.press('Enter'); else await nada(clicar(p, '[data-mc-oferta] [data-mcd="baixar"]'));
+    };
+    aceitar.aceita = true;
+    page = await abrir(note, hub.url, aceitar);
+    ok(await ate(page, `!!document.querySelector('[data-mc-slot]')`, 5000), 'aceitar abre a aba Mods com o andamento');
+    await exigir(page, estado(page, 'igual', 30000), 'Ally novo: igual à nuvem');
+    assert.deepEqual(arvore(note.jogo), noPc);
+    passo('Ally novo: os arquivos do jogo são os do PC, byte a byte');
+    await fechar(page);
+    page = await abrir(pc, hub.url);
+    await exigir(page, estado(page, 'igual'), 'PC: continua igual à nuvem');
+
+    // 6. tirar da nuvem pede confirmação e não mexe nos mods daqui
     await page.waitForTimeout(500);
     await nada(mc(page, 'tirar'));
     await exigir(page, ate(page, `/Confirmar/.test(document.querySelector('[data-mc="tirar"]').textContent)`, 2000), 'tirar: pede confirmação');

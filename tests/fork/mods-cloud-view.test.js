@@ -61,6 +61,20 @@ test('tamanhos', () => {
   assert.deepEqual([NaN, -1, undefined].map(V.fmtSize), ['', '', '']);
 });
 
+test('pergunta ao abrir o jogo: só com novidade de outro aparelho, e uma vez por envio', () => {
+  const c = (extra = {}, nuvem = {}) => cloud({ mudouNaNuvem: true, modsLocais: 0, ...extra }, { revisao: 'r1', ...nuvem });
+  const o = V.offerView(c());
+  assert.equal(o.titulo, 'Baixar os mods deste jogo?');
+  assert.match(o.texto, /^PC enviou 4 mods em 21\/12\/2026 às/);
+  assert.match(o.detalhe, /^Download de 38 MB/);
+  assert.deepEqual([o.revisao, o.nomes.length], ['r1', 4]);
+  assert.equal(V.offerView(c({ igual: false, modsLocais: 2 }, { mods: [{ nome: 'A', noAparelho: true }, { nome: 'B', noAparelho: false }] })).detalhe.split('. ')[0], '1 da nuvem não está aqui');
+  assert.equal(V.offerView(c(), 'r1'), null, 'já respondeu Agora não');
+  assert.ok(V.offerView(c({}, { revisao: 'r2' }), 'r1'), 'envio novo pergunta de novo');
+  const nao = { 'sem resposta': null, 'nada na nuvem': cloud({ nuvem: null }), 'enviado daqui': c({}, { desteAparelho: true }), 'já sincronizado': c({ mudouNaNuvem: false }), igual: c({ igual: true }), 'em operação': c({ operacao: 'baixar' }), erro: c({ erro: { codigo: 'REDE' } }), vazia: c({}, { mods: [] }) };
+  for (const [caso, v] of Object.entries(nao)) assert.equal(V.offerView(v), null, caso);
+});
+
 test('conflito e resultado', () => {
   assert.match(V.conflictText({ aparelhoNome: 'ROG Ally', enviadoEm: '2026-12-21T12:00:00Z', revisao: 'r' }), /^ROG Ally enviou mods deste jogo em 21\/12\/2026 às \d\d:\d\d\. Substituir/);
   assert.match(V.conflictText({ removidoDaNuvem: true }), /tirou os mods/);

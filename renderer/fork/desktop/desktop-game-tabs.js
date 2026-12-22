@@ -124,7 +124,7 @@
           ${btn(h, 'data-md="add-zip"', t('Adicionar arquivo'), 'fkd-btn primary')}
           ${btn(h, 'data-md="add-dir"', t('Adicionar pasta'))}
           ${btn(h, 'data-md="pick-dir"', ms.gameDir ? t('Trocar pasta do jogo') : t('Escolher pasta do jogo'))}
-          ${btn(h, 'data-md="import"', t('Importar do gerenciador'))}
+          ${btn(h, 'data-md="import"', t('Importar mods instalados'))}
         </div>` : `<p class="fkd-count-line">${t('Mods só podem ser mudados na conta principal.')}</p>`}
       </section>
       ${ms.error ? `<p class="fkd-status" role="status">${esc(ms.error)}</p>` : status(h)}`;
@@ -167,7 +167,7 @@
       else if (act === 'toggle' && api.modsToggle) run(() => api.modsToggle({ gameId: id, modId: mid }));
       else if ((act === 'up' || act === 'down') && api.modsReorder) run(() => api.modsReorder({ gameId: id, modId: mid, direction: act }));
       else if (act === 'remove' && api.modsRemove) {
-        if (st.ui.confirm !== 'mod:' + mid) { st.ui.confirm = 'mod:' + mid; st.ui.msg = t('Toque de novo para remover o mod (os arquivos do jogo voltam ao original).'); h.drawPanel(); return; }
+        if (st.ui.confirm !== 'mod:' + mid) { st.ui.confirm = 'mod:' + mid; st.ui.msg = ((st.mods && st.mods.mods) || []).some(m => m.id === mid && m.adotado) ? t('Toque de novo para remover: o mod sai do jogo e a cópia dele vai para a Lixeira.') : t('Toque de novo para remover o mod (os arquivos do jogo voltam ao original).'); h.drawPanel(); return; }
         run(() => api.modsRemove({ gameId: id, modId: mid }));
       }
     }));

@@ -203,14 +203,16 @@
 
   // ---------- janelas ----------
 
-  function dialog(title, body, acts, onClose) {
-    const k = view.skin;
+  const CONSOLE_SKIN = { backClass: '', dialogClass: 'is-console', dialogBtn: k => `fk-btn ${k}` };
+  const DESKTOP_SKIN = { backClass: 'fkd-dialog-back', dialogClass: 'fkd-dialog', dialogBtn: k => `fkd-btn ${k === 'danger' ? 'warn' : k}` };
+
+  function dialog(title, body, acts, onClose, k = view.skin) {
     return root.FORK_MODAL.open({
       className: `fkmc-back ${k.backClass}`, ariaLabel: title, onClose,
       html: `<div class="fk-modal ${k.dialogClass} fkmc-dialog"><h2>${esc(title)}</h2><div class="fk-modal-body fkmc-body">${body}</div><div class="fkmc-dialog-acts">${acts}</div></div>`
     });
   }
-  const dbtn = (act, label, kind = '', extra = '') => `<button type="button" class="${view.skin.dialogBtn(kind)}" data-mcd="${act}"${extra}>${esc(label)}</button>`;
+  const dbtn = (act, label, kind = '', extra = '', k = view.skin) => `<button type="button" class="${k.dialogBtn(kind)}" data-mcd="${act}"${extra}>${esc(label)}</button>`;
 
   function openConflict(s) {
     const c = s.conflict;
@@ -226,6 +228,48 @@
     });
   }
 
+  // ---------- pergunta ao abrir a página do jogo ----------
+
+  const OFFER_KEY = 'fork.mods.ofertaDispensada'; // { gameId: revisão da nuvem que a pessoa deixou para depois }
+  function dismissed() {
+    try { return JSON.parse(root.localStorage.getItem(OFFER_KEY)) || {}; } catch (e) { console.warn('[fork:mods-cloud] oferta:', e.message); return {}; }
+  }
+  function dismiss(id, revisao) {
+    try { root.localStorage.setItem(OFFER_KEY, JSON.stringify(Object.fromEntries([...Object.entries(dismissed()).filter(([k]) => k !== id), [id, revisao]].slice(-200)))); } catch (e) { console.warn('[fork:mods-cloud] oferta:', e.message); }
+  }
+
+  /** Outro aparelho enviou mods deste jogo e aqui ainda não estão: pergunta. Nada baixa sozinho. `goToMods` mostra a aba com o progresso. */
+  async function offer({ game, isConsole, live, goToMods }) {
+    const a = api();
+    if (!a || !a.modsCloudState || !a.modsState || !V || !root.FORK_MODAL || !game || game.installed === false || game.uninstalled) return;
+    const s = session(game.id);
+    if (s.kind) return;
+    try {
+      const mods = await a.modsState(s.id);
+      if (!mods || mods.isOwner === false || !live()) return;
+      await refresh(s);
+    } catch (e) { console.warn('[fork:mods-cloud] oferta:', e && e.message); return; }
+    const o = V.offerView(s.cloud, dismissed()[s.id]);
+    // com outra janela aberta, ou já na aba Mods (que mostra o mesmo), não interrompe
+    if (!o || s.kind || !live() || root.FORK_MODAL.top() || shown(s) || (root.document.getElementById('app') || root.document.body).classList.contains('launching')) return;
+    const k = isConsole ? CONSOLE_SKIN : DESKTOP_SKIN;
+    const names = o.nomes.slice(0, MAX_NAMES).concat(o.nomes.length > MAX_NAMES ? [t('e mais {n}', { n: o.nomes.length - MAX_NAMES })] : []);
+    let yes = false;
+    const back = dialog(o.titulo, `<p>${esc(o.texto)}</p><p class="fkmc-nomes">${names.map(esc).join(' · ')}</p><p>${esc(o.detalhe)}</p>`,
+      dbtn('depois', t('Agora não'), '', '', k) + dbtn('baixar', t('Baixar e ativar'), 'primary', '', k).replace('class="', 'class="fk-pad-focus '),
+      () => { if (!yes) dismiss(s.id, o.revisao); }, k);
+    back.dataset.mcOferta = s.id;
+    const shownAt = Date.now(); // a janela chega sozinha: um A que era para Jogar não pode aceitar o download
+    back.querySelector('[data-mcd="depois"]').addEventListener('click', () => back._fkClose());
+    back.querySelector('[data-mcd="baixar"]').addEventListener('click', () => {
+      if (Date.now() - shownAt < 700) return;
+      yes = true;
+      back._fkClose();
+      if (live()) goToMods();
+      run(s, 'baixar', () => a.modsCloudDownload(s.id));
+    });
+  }
+
   function openImport(gameId) {
     const a = api();
     const s = session(gameId);
@@ -234,7 +278,7 @@
     let error = '';
     let busy = true;
     const picked = new Set();
-    const back = dialog(t('Importar do gerenciador'), '', dbtn('nao', t('Cancelar')) + dbtn('pasta', t('Escolher pasta')) + dbtn('ok', t('Importar'), 'primary'));
+    const back = dialog(t('Importar mods instalados'), '', dbtn('nao', t('Cancelar')) + dbtn('pasta', t('Escolher pasta')) + dbtn('ok', t('Importar'), 'primary'));
     const q = sel => back.querySelector(sel);
 
     const rows = () => scan.perfis.map(raw => {
@@ -259,8 +303,10 @@
       q('[data-mcd="pasta"]').disabled = busy;
       q('.fkmc-body').querySelectorAll('[data-perfil]').forEach(b => b.addEventListener('click', () => {
         const id = b.dataset.perfil;
-        if (picked.has(id)) picked.delete(id); else picked.add(id);
-        b.setAttribute('aria-checked', String(picked.has(id)));
+        const own = x => (scan.perfis.find(p => p.id === x) || {}).gerenciador === 'jogo';
+        if (picked.has(id)) picked.delete(id);
+        else { [...picked].filter(x => own(x) !== own(id)).forEach(x => picked.delete(x)); picked.add(id); } // a pasta do jogo vai sozinha
+        q('.fkmc-body').querySelectorAll('[data-perfil]').forEach(x => x.setAttribute('aria-checked', String(picked.has(x.dataset.perfil))));
         q('[data-mcd="ok"]').disabled = !picked.size;
       }));
       const target = (focusSel && q(focusSel)) || q('[data-mcd="nao"]');
@@ -322,7 +368,7 @@
     mount({
       panel, slot: panel.querySelector('[data-mc-slot]'), gameId: owner.game.id, mods, live,
       skin: {
-        backClass: '', dialogClass: 'is-console', dialogBtn: k => `fk-btn ${k}`,
+        ...CONSOLE_SKIN,
         btn: (act, label, kind, def) => `<button type="button" class="fkc-btn${cls[kind] || ''}" data-mc="${act}" data-fx data-fx-group="game-panel" data-fx-id="mc-${act}"${def ? ' data-fx-default' : ''} data-fx-hints="${esc(hints(label))}">${esc(label)}</button>`
       },
       focused: box => focusId(box).replace(/^mc-/, ''),
@@ -340,7 +386,7 @@
       panel, slot: panel.querySelector('[data-mc-slot]'), gameId: game.id, mods: (h.st.mods && h.st.mods.mods) || [],
       live: () => h.live(seq) && h.st.tab === 'mods',
       skin: {
-        backClass: 'fkd-dialog-back', dialogClass: 'fkd-dialog', dialogBtn: k => `fkd-btn ${k === 'danger' ? 'warn' : k}`,
+        ...DESKTOP_SKIN,
         btn: (act, label, kind) => `<button type="button" class="fkd-btn ${kind === 'danger' ? 'warn' : kind}" data-mc="${act}">${esc(label)}</button>`
       },
       focused: box => {
@@ -353,5 +399,5 @@
     });
   }
 
-  root.FORK_MODS_CLOUD = { mountConsole, mountDesktop, openImport };
+  root.FORK_MODS_CLOUD = { mountConsole, mountDesktop, openImport, offer };
 })(window);

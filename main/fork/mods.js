@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const { execFile } = require('child_process');
 const fsx = require('./util/fsx');
 const { isInside, dangerousRootReason } = require('./util/safe-path');
+const { hashFile } = require('./util/mod-package');
 
 const MAX_MOD_FILES = 15000;
 const MAX_MOD_BYTES = 8 * 1024 * 1024 * 1024;
@@ -109,6 +110,7 @@ function createModsManager({
   getWin = () => null,
   extractZip = null,
   backupCopy = fsx.copyVerified,
+  trashItem = null,
   log = () => {},
   now = Date.now
 } = {}) {
@@ -260,6 +262,17 @@ function createModsManager({
     }
   }
 
+  // O mod adotado nasceu fora do Orbitals e continua sendo cuidado por fora: o que mudou nele depois (config ajustada, mod atualizado por
+  // outra ferramenta) só existe na pasta do jogo. Antes de sair de lá, a cópia do Orbitals recebe essa versão; se falhar, não sai.
+  async function keepAdoptedChanges(dest, relPath, prev, p) {
+    const [there, src] = [await fsx.statOrNull(dest), path.resolve(p.modsDir, prev.modId, relPath)];
+    if (!there || !there.isFile()) return;
+    if (!isInside(src, path.resolve(p.modsDir, prev.modId))) throw new Error(`Caminho inválido no mod: ${relPath}`);
+    const mine = await fsx.statOrNull(src);
+    if (mine && mine.size === there.size && await hashFile(src) === await hashFile(dest)) return;
+    await fsx.copyVerified(dest, src);
+  }
+
   async function runDeployment(gameDir, state, p) {
     const cleanDir = await validateGameDirInput(gameDir);
     const { winners, conflictsByMod } = computeDeploymentPlan(state.mods);
@@ -269,6 +282,7 @@ function createModsManager({
     // o estado acompanha cada passo, para uma falha saber exatamente o que desfazer
     state.deployed = nextDeployed;
     state.backups = nextBackups;
+    const adoptedIds = new Set(state.mods.filter(m => m.adotado).map(m => m.id)); // religado, o adotado passa a hardlink ou cópia
     const restored = []; // backups já devolvidos ao jogo; só saem do disco depois do estado gravado
     const same = (d, win) => !!(d && win && d.modId === win.modId && d.method !== 'pending');
 
@@ -279,6 +293,7 @@ function createModsManager({
       const dest = path.resolve(cleanDir, relPath);
       if (!isInside(dest, cleanDir)) throw new Error(`Caminho fora da pasta do jogo: ${relPath}`);
 
+      if (prev.method === 'adopted' || (prev.method !== 'pending' && adoptedIds.has(prev.modId))) await keepAdoptedChanges(dest, relPath, prev, p);
       if (!win && nextBackups[relPath]) {
         const bRel = nextBackups[relPath];
         const backupPath = path.resolve(p.backupsDir, bRel);
@@ -348,6 +363,8 @@ function createModsManager({
     return conflictsByMod;
   }
 
+  const isAdopted = (m, state) => !!m.adotado || Object.values(state.deployed).some(d => d && d.modId === m.id && d.method === 'adopted');
+
   async function buildPublicState(gameId) {
     const p = await gamePaths(gameId);
     const state = await readGameState(gameId, p);
@@ -369,6 +386,7 @@ function createModsManager({
         order: Number(m.order) || 0,
         fileCount: Array.isArray(m.files) ? m.files.length : 0,
         addedAt: Number(m.addedAt) || 0,
+        adotado: isAdopted(m, state),
         conflicts: conflictsByMod[m.id] || []
       }))
     };
@@ -541,6 +559,7 @@ function createModsManager({
       if (!mod) throw new Error('Mod não encontrado.');
       const gameDir = await resolveValidGameDir(id, state);
       if (!gameDir) throw new Error('Pasta de instalação do jogo não encontrada. Selecione a pasta do jogo primeiro.');
+      if (isAdopted(mod, state)) mod.adotado = true;
       mod.enabled = typeof enabled === 'boolean' ? enabled : !mod.enabled;
       await syncDeployment(id, gameDir, state, p);
       logf('mod alternado:', id, mid, mod.enabled ? 'ativo' : 'inativo');
@@ -594,15 +613,18 @@ function createModsManager({
       const idx = state.mods.findIndex(m => m.id === mid);
       if (idx < 0) throw new Error('Mod não encontrado.');
       const mod = state.mods[idx];
+      const modDir = path.resolve(p.modsDir, mid);
+      if (isAdopted(mod, state)) mod.adotado = true; // a marca sobrevive ao desligar, que apaga o registro
       if (mod.enabled || Object.values(state.deployed).some(d => d && d.modId === mid)) {
         const gameDir = await resolveValidGameDir(id, state);
         if (!gameDir) throw new Error('Pasta do jogo indisponível para restaurar os arquivos do mod.');
         mod.enabled = false;
         await syncDeployment(id, gameDir, state, p);
       }
+      // adotado: esta pode ser a única cópia do mod, então vai para a Lixeira. Se ela recusar, o mod fica na lista, desligado.
+      if (mod.adotado && trashItem && isInside(modDir, p.modsDir) && await fsx.isDir(modDir)) await trashItem(modDir);
       state.mods.splice(idx, 1);
       await fsx.writeJsonAtomic(p.stateFile, state, true);
-      const modDir = path.resolve(p.modsDir, mid);
       if (isInside(modDir, p.modsDir)) {
         await fsp.rm(modDir, { recursive: true, force: true });
       }
@@ -640,6 +662,8 @@ function createModsManager({
   // Aplica um conjunto de mods de uma vez, sob a trava do jogo. build(mods) recebe a lista gravada e devolve
   // { mods, novas: [{ modId, dir }], saem: [modId] }: as pastas novas entram no staging, a pasta do jogo muda, o estado é
   // gravado e só então as pastas que saíram são apagadas. Qualquer falha volta ao que era.
+  // `adotados`: mods que já estão no jogo, postos por outra ferramenta. Entram como ativos sem escrever nada na pasta do jogo e
+  // sem backup, porque o arquivo de lá é o próprio mod: guardá-lo como original faria o mod voltar ao ser desativado.
   async function applyModSet(gameId, build) {
     const id = String(gameId || '').trim();
     await assertOwner();
@@ -647,7 +671,7 @@ function createModsManager({
       assertNotRunning();
       const p = await gamePaths(id);
       const state = await readGameState(id, p);
-      const { mods: nextMods, novas = [], saem = [] } = await build(state.mods.map(m => ({ ...m })));
+      const { mods: nextMods, novas = [], saem = [], adotados = [] } = await build(state.mods.map(m => ({ ...m })));
       const moved = [];
       try {
         for (const { modId, dir } of novas) {
@@ -657,7 +681,12 @@ function createModsManager({
           moved.push(target);
         }
         state.mods = nextMods;
-        if (nextMods.some(m => m.enabled) || Object.keys(state.deployed).length) {
+        if (adotados.length) {
+          for (const [rel, d] of Object.entries(state.deployed)) if (d && saem.includes(d.modId)) delete state.deployed[rel];
+          const { winners } = computeDeploymentPlan(nextMods);
+          for (const [rel, win] of winners) if (adotados.includes(win.modId)) state.deployed[rel] = { modId: win.modId, method: 'adopted' };
+          await fsx.writeJsonAtomic(p.stateFile, state, true);
+        } else if (nextMods.some(m => m.enabled) || Object.keys(state.deployed).length) {
           const gameDir = await resolveValidGameDir(id, state);
           if (!gameDir) throw new Error(t('Pasta de instalação do jogo não encontrada. Selecione a pasta do jogo primeiro.'));
           await syncDeployment(id, gameDir, state, p);
@@ -705,6 +734,7 @@ function createModsManager({
   const internals = {
     assertOwner,
     runOperation,
+    isGameRunning: () => !!isGameRunning(),
     currentOperation: gameId => operations.get(String(gameId || '').trim()) || '',
     applyModSet,
     absorbEditedConfigs,

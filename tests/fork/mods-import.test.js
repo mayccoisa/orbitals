@@ -207,6 +207,202 @@ test('Vortex: o destino vem do registro de implantação; sem ele, não adivinha
   assert.match((await imp.scan({ gameId: GAME })).perfis[0].motivo, /Escolha a pasta do jogo/);
 });
 
+test('Vortex de hoje: o registro mora na pasta do jogo, um por tipo de mod', async t => {
+  const { appData, gameDir, imp } = await lab(t);
+  const staging = path.join(appData, 'Vortex', 'hollowknightsilksong', 'mods');
+  await write(staging, { __vortex_staging_folder: '{}', 'vortex.deployment.msgpack': 'x', 'Pack/winhttp.dll': 'w', 'Mapa/Mapa.dll': 'mapa' });
+  const reg = (stagingPath, targetPath, source, relPath) => JSON.stringify({ version: 1, stagingPath, targetPath, files: [{ source, relPath, target: '' }] });
+  await write(gameDir, {
+    'vortex.deployment.hollowknightsilksong-bepinex.json': reg(staging, gameDir, 'Pack', 'winhttp.dll'),
+    'BepInEx/plugins/vortex.deployment.hollowknightsilksong-bepinex-plugins.json': reg(staging, path.join(gameDir, 'BepInEx', 'plugins'), 'Mapa', 'Mapa.dll'),
+    'Mods/vortex.deployment.outro.json': reg('D:\\outro\\staging', gameDir, 'Mapa', 'Mapa.dll')
+  });
+  const p = (await imp.scan({ gameId: GAME })).perfis.find(x => x.gerenciador === 'vortex');
+  assert.deepEqual([p.suportado, p.mods.map(m => [m.nome, m.ativo, m.arquivos])], [true, [['Mapa', true, 1], ['Pack', true, 1]]]);
+});
+
+// Molde do Silksong e do Dressmaker reais: DLL solta, pasta, Mods\, link do Vortex e o que os mods geram sozinhos.
+const instalados = {
+  'winhttp.dll': 'w', 'winhttp.dll.vortex_backup': 'w', 'doorstop_config.ini': INI, 'BepInEx/core/BepInEx.dll': 'core', 'BepInEx/LogOutput.log': 'log',
+  'BepInEx/cache/x.dat': 'c', 'BepInEx/config/BepInEx.cfg': 'cfg', 'BepInEx/config/Moda/garment-cache/a.bin': 'c', 'BepInEx/config/Moda/peca.export-cache.json': 'c',
+  'BepInEx/config/Moda/runtime-backups/a.bin': 'c', 'BepInEx/plugins/Mapa.dll': 'mapa', 'BepInEx/plugins/Mapa-LICENSE': 'lic', 'BepInEx/plugins/Backup-Total/B.dll': 'b',
+  'BepInEx/plugins/Vida/manifest.json': '{"name":"Barra de vida","version_number":"2.1.3"}', 'BepInEx/plugins/Vida/Vida.dll': 'vida', 'BepInEx/plugins/Vida/__folder_managed_by_vortex': '',
+  'Mods/natal/mod.json': '{"name":"Natal","version":"1.0.1"}', 'Mods/natal/cena.png': 'png'
+};
+
+test('mods já na pasta do jogo: adota sem tocar em nada, e desativar tira de verdade', async t => {
+  const { root, gameDir, imp, mods, listed } = await lab(t);
+  await write(gameDir, instalados);
+  const real = path.join(root, 'staging', 'Link', 'Link.dll');
+  await write(root, { 'staging/__vortex_staging_folder': '{}', 'staging/Link/Link.dll': 'por link' });
+  await write(gameDir, { 'BepInEx/vortex.deployment.json': JSON.stringify({ stagingPath: path.join(root, 'staging'), files: [] }) });
+  const link = path.join(gameDir, 'BepInEx/plugins/Link.dll');
+  const comLink = await fsp.symlink(real, link).then(() => true, e => { if (e.code === 'EPERM') return false; throw e; });
+  const antes = await tree(gameDir);
+
+  const s = await imp.scan({ gameId: GAME });
+  assert.equal(s.jogoJaTemBepInEx, false, 'adotar não troca o BepInEx de lá');
+  const p = s.perfis.find(x => x.gerenciador === 'jogo');
+  assert.deepEqual([s.perfis.length, s.perfis.at(-1), p.suportado], [2, p, true]);
+  assert.deepEqual(p.mods.map(m => [m.nome, m.versao, m.arquivos]), [
+    ['BepInEx', '', 3], ['Backup-Total', '', 1], ['Barra de vida', '2.1.3', 2], ...(comLink ? [['Link', '', 1]] : []), ['Mapa', '', 2], ['Natal', '1.0.1', 2], ['Configurações dos mods', '', 1]
+  ]);
+
+  const r = await imp.run({ gameId: GAME, perfis: [p.id] });
+  assert.deepEqual([r.erroAtivacao, r.avisos, r.ignorados], ['', [], []]);
+  assert.ok((await listed()).every(m => m[1]), 'entram ativos');
+  assert.deepEqual(await tree(gameDir), antes, 'nada foi escrito na pasta do jogo');
+  if (comLink) assert.ok((await fsp.lstat(link)).isSymbolicLink(), 'o link do Vortex continua link');
+  assert.deepEqual((await mods.internals.readState(GAME)).backups, {}, 'o mod não vira backup de si mesmo');
+
+  // desligar tira da pasta do jogo, religar devolve
+  const mapa = r.state.mods.find(m => m.name === 'Mapa');
+  await mods.toggleMod({ gameId: GAME, modId: mapa.id, enabled: false });
+  await assert.rejects(fsp.stat(path.join(gameDir, 'BepInEx/plugins/Mapa.dll')), { code: 'ENOENT' });
+  await mods.toggleMod({ gameId: GAME, modId: mapa.id, enabled: true });
+  assert.equal(await fsp.readFile(path.join(gameDir, 'BepInEx/plugins/Mapa.dll'), 'utf8'), 'mapa');
+  if (comLink) {
+    await mods.toggleMod({ gameId: GAME, modId: r.state.mods.find(m => m.name === 'Link').id, enabled: false });
+    assert.equal(await fsp.readFile(real, 'utf8'), 'por link', 'o arquivo do Vortex não é apagado');
+  }
+});
+
+test('adotar de novo não duplica e leva a atualização feita à mão no jogo', async t => {
+  const { gameDir, imp, listed } = await lab(t);
+  await write(gameDir, instalados);
+  const perfis = [(await imp.scan({ gameId: GAME })).perfis[0].id];
+  await imp.run({ gameId: GAME, perfis });
+  const n = (await listed()).length;
+  const igual = await imp.run({ gameId: GAME, perfis });
+  assert.deepEqual([igual.importados, igual.substituidos, igual.jaExistiam], [0, 0, n]);
+
+  await write(gameDir, { 'BepInEx/plugins/Vida/Vida.dll': 'vida 2', 'BepInEx/plugins/Vida/novo.png': 'n', 'BepInEx/config/BepInEx.cfg': 'cfg 2', 'BepInEx/plugins/Novo.dll': 'novo' });
+  const antes = await tree(gameDir);
+  const r = await imp.run({ gameId: GAME, perfis });
+  assert.deepEqual([r.importados, r.substituidos, r.jaExistiam], [1, 2, n - 2]);
+  assert.equal(r.state.mods.find(m => /Barra de vida/.test(m.name)).fileCount, 3);
+  assert.deepEqual(await tree(gameDir), antes);
+});
+
+test('o que o Orbitals já pôs no jogo por outro caminho não é adotado de novo', async t => {
+  const { appData, gameDir, imp } = await lab(t);
+  await write(r2Dir(appData), r2Files);
+  await imp.run({ gameId: GAME, perfis: [(await imp.scan({ gameId: GAME })).perfis[0].id] });
+  assert.deepEqual((await imp.scan({ gameId: GAME })).perfis.map(p => p.gerenciador), ['r2modman'], 'pasta do jogo sem nada novo some da lista');
+  await write(gameDir, { 'BepInEx/plugins/Avulso.dll': 'a' });
+  const p = (await imp.scan({ gameId: GAME })).perfis.find(x => x.gerenciador === 'jogo');
+  assert.deepEqual(p.mods.map(m => m.nome), ['Avulso']);
+});
+
+// ---------- depois de adotar (revisão de 22/12/2026) ----------
+
+async function adotado(t, files = {}) {
+  const l = await lab(t);
+  await write(l.gameDir, { ...instalados, ...files });
+  l.perfis = (await l.imp.scan({ gameId: GAME })).perfis.map(p => p.id);
+  l.adotar = () => l.imp.run({ gameId: GAME, perfis: l.perfis });
+  l.mod = async name => (await l.mods.getState(GAME)).mods.find(m => m.name.startsWith(name));
+  l.liga = async (name, enabled) => l.mods.toggleMod({ gameId: GAME, modId: (await l.mod(name)).id, enabled });
+  l.ler = rel => fsp.readFile(path.join(l.gameDir, rel), 'utf8').catch(e => e.code);
+  await l.adotar();
+  return l;
+}
+
+test('adotado e editado depois: desligar guarda a edição, religar devolve ela', async t => {
+  const l = await adotado(t);
+  await write(l.gameDir, { 'BepInEx/config/BepInEx.cfg': 'ajuste meu', 'BepInEx/plugins/Mapa.dll': 'MAPA' }); // o segundo tem o mesmo tamanho
+  for (const [nome, rel, v] of [['Configurações', 'BepInEx/config/BepInEx.cfg', 'ajuste meu'], ['Mapa', 'BepInEx/plugins/Mapa.dll', 'MAPA']]) {
+    await l.liga(nome, false);
+    assert.equal(await l.ler(rel), 'ENOENT');
+    await l.liga(nome, true);
+    assert.equal(await l.ler(rel), v);
+    // religado, vira hardlink: o jogo que grava trocando o arquivo desfaz o vínculo
+    await fsp.rm(path.join(l.gameDir, rel));
+    await write(l.gameDir, { [rel]: `${v} 2` });
+    await l.liga(nome, false);
+    await l.liga(nome, true);
+    assert.equal(await l.ler(rel), `${v} 2`);
+  }
+});
+
+test('adotar de novo com outro mod por cima não perde o arquivo coberto', async t => {
+  const l = await adotado(t);
+  const src = path.join(l.root, 'por-cima');
+  await write(src, { 'BepInEx/plugins/Vida/Vida.dll': 'outro', 'BepInEx/plugins/X/x.dll': 'x' });
+  await l.mods.addMod({ gameId: GAME, mode: 'folder', sourcePath: src, name: 'Por cima' });
+  await l.liga('Por cima', true);
+  assert.equal(await l.ler('BepInEx/plugins/Vida/Vida.dll'), 'outro');
+  await write(l.gameDir, { 'BepInEx/plugins/Vida/novo.png': 'n' });
+  assert.equal((await l.adotar()).substituidos, 1);
+  await l.liga('Por cima', false);
+  assert.equal(await l.ler('BepInEx/plugins/Vida/Vida.dll'), 'vida');
+  assert.equal(await l.ler('BepInEx/plugins/Vida/novo.png'), 'n');
+});
+
+test('adotado desligado: o que aparecer no lugar entra à parte, sem apagar a cópia guardada', async t => {
+  const l = await adotado(t);
+  await l.liga('Mapa', false);
+  await write(l.gameDir, { 'BepInEx/plugins/Mapa.dll': 'novo' });
+  const r = await l.adotar();
+  assert.deepEqual([r.importados, r.substituidos], [1, 0]);
+  assert.deepEqual(r.state.mods.filter(m => m.name === 'Mapa').map(m => m.enabled).sort(), [false, true]);
+});
+
+test('DLL da raiz sem o BepInEx instalado é do jogo e não vira mod', async t => {
+  const { gameDir, imp } = await lab(t);
+  await write(gameDir, { 'version.dll': 'do jogo', 'Mods/A/a.txt': 'a' });
+  const [p] = (await imp.scan({ gameId: GAME })).perfis;
+  assert.deepEqual(p.mods.map(m => m.nome), ['A']);
+});
+
+test('a pasta do jogo não entra junto com outro perfil', async t => {
+  const { appData, gameDir, imp, listed } = await lab(t);
+  await write(r2Dir(appData), r2Files);
+  await write(gameDir, instalados);
+  const perfis = (await imp.scan({ gameId: GAME })).perfis.map(p => p.id);
+  assert.equal(perfis.length, 2);
+  await assert.rejects(imp.run({ gameId: GAME, perfis }), /sozinho/);
+  assert.deepEqual(await listed(), []);
+});
+
+test('remover adotado manda a cópia para a Lixeira; se ela recusar, o mod fica', async t => {
+  const l = await adotado(t);
+  const lixo = [];
+  let recusa = true;
+  const mods = createModsManager({ dataDir: path.join(l.root, 'data'), getGameDir: async () => l.gameDir, trashItem: async f => { if (recusa) throw new Error('sem lixeira'); lixo.push(await tree(f)); } });
+  const id = (await l.mod('Mapa')).id;
+  assert.equal((await l.mod('Mapa')).adotado, true);
+  await assert.rejects(mods.removeMod({ gameId: GAME, modId: id }), /sem lixeira/);
+  assert.deepEqual([(await l.mod('Mapa')).enabled, await l.ler('BepInEx/plugins/Mapa.dll')], [false, 'ENOENT']);
+  recusa = false;
+  await mods.removeMod({ gameId: GAME, modId: id });
+  assert.equal(lixo[0]['BepInEx/plugins/Mapa.dll'], 'mapa');
+  assert.equal(await l.mod('Mapa'), undefined);
+});
+
+test('link para fora do jogo e do Vortex não é seguido, e registro com caminho de rede é ignorado', async t => {
+  const { root, gameDir, imp } = await lab(t);
+  await write(root, { 'Documentos/senha.txt': 'segredo', 'staging/__vortex_staging_folder': '{}', 'staging/M/m.dll': 'm' });
+  await write(gameDir, {
+    'Mods/A/a.txt': 'a',
+    'Mods/vortex.deployment.json': JSON.stringify({ stagingPath: '\\\\servidor\\x', targetPath: gameDir, files: [] }),
+    'vortex.deployment.b.json': JSON.stringify({ stagingPath: path.join(root, 'staging'), targetPath: gameDir, files: [{ source: 'M' }] })
+  });
+  const real = fsp.realpath, rd = fsp.readdir;
+  // criar link exige privilégio no Windows: simula os dois links na leitura da pasta
+  const alvo = { 'n.txt': path.join(root, 'Documentos', 'senha.txt'), 'm.dll': path.join(root, 'staging', 'M', 'm.dll') };
+  t.mock.method(fsp, 'readdir', async (d, o) => {
+    const r = await rd(d, o);
+    if (o && o.withFileTypes && path.resolve(d) === path.join(gameDir, 'Mods', 'A')) for (const name of Object.keys(alvo)) r.push({ name, isDirectory: () => false, isFile: () => false, isSymbolicLink: () => true });
+    return r;
+  });
+  t.mock.method(fsp, 'realpath', async f => real(path.dirname(f) === path.join(gameDir, 'Mods', 'A') && alvo[path.basename(f)] ? alvo[path.basename(f)] : f));
+  const s = await imp.scan({ gameId: GAME });
+  const p = s.perfis.find(x => x.gerenciador === 'jogo');
+  assert.deepEqual(p.mods.map(m => [m.nome, m.arquivos]), [['A', 2]], 'a.txt e o link do Vortex');
+  assert.equal(s.perfis.filter(x => x.gerenciador === 'vortex').length, 1);
+});
+
 test('id de perfil é opaco; travas e disco cheio valem; falha na ativação deixa tudo importado e desligado', async t => {
   const { appData, gameDir, flags, imp, listed } = await lab(t);
   const dir = r2Dir(appData);

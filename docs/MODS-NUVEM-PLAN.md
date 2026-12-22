@@ -16,6 +16,8 @@ enxerga a pasta do próprio aparelho. O PC de desenvolvimento não tem o Silkson
 | D2 | **Recebimento:** a aba mostra o que há na nuvem; um botão baixa tudo e já deixa ativo, na mesma ordem e com o mesmo ligado ou desligado do aparelho de origem, com o backup obrigatório de sempre. | Dono, 21/12 |
 | D3 | Os mods do dono vieram de **um gerenciador**. O Orbitals importa perfis de r2modman, Thunderstore Mod Manager, Gale e a pasta de mods do Vortex, sem alterar nada na origem (só copia). | Dono, 21/12 |
 | D4 | **Só a conta do dono** nesta versão, com trava no servidor. Limites: 100 MB por pedaço, 2 GB por jogo, 8 GB no total. | Dono, 21/12 |
+| D5 | **Pergunta ao abrir a página do jogo:** se outro aparelho enviou mods que este ainda não recebeu, uma janela pergunta se quer baixar. Nada baixa sozinho. "Agora não" vale até um envio novo; a aba Mods continua oferecendo. | Dono, 22/12 |
+| D6 | O dono instala à mão e pelo Vortex: além dos gerenciadores, o Orbitals importa **os mods que já estão na pasta do jogo** (perfil "Mods na pasta do jogo", sempre o último). Os arquivos do jogo não são tocados: o Orbitals só passa a conhecê-los (`method: 'adopted'`). | Pedido do dono de testar com Silksong e Dressmaker, 22/12 |
 | P1 | O jogo é reconhecido entre aparelhos pelo nome (`titleKey`), porque o id muda entre lojas. | Provisória |
 | P2 | Baixar nunca apaga mod que só existe no aparelho: ele fica depois dos da nuvem na ordem. | Confirmada pelo dono em 21/12/2026 |
 | P3 | Enviar troca a lista da nuvem daquele jogo pela deste aparelho. Se outro aparelho enviou depois da última vez que este sincronizou, o app avisa e pede confirmação. | Provisória |
@@ -59,6 +61,18 @@ Quem baixa confere o SHA-256 de cada pedaço e de cada arquivo antes de mexer no
 | 3 | Importar de gerenciadores: `main/fork/mods-import.js`, testes | Pronto, sai na 1.38.0-nightling.20 |
 | 4 | Telas Console e Desktop, idioma, regressão e prints | Pronto, sai na 1.38.0-nightling.20; `scripts/regressao/mods-nuvem.mjs` passa nos dois modos |
 | 5 | Prova com dois aparelhos simulados contra o servidor local | Conferida em 21/12/2026 por quem não implementou; falta o uso real (gerenciador, Silksong e ROG Ally de verdade) |
+| 6 | Mods já instalados (D6): perfil "Mods na pasta do jogo"; registro do Vortex também lido da pasta do jogo | Pronto em 22/12/2026 |
+| 7 | Pergunta na página do jogo (D5), nos dois modos: `offerView` e `offer`; nome do jogo lido da biblioteca guardada (`mods-titulo.js`), porque logo depois de abrir o app a consulta esperava a varredura por mais de 12 s | Pronto em 22/12/2026; coberta por `mods-nuvem.mjs` |
+
+Fora do que a importação leva: arquivos do próprio jogo que um mod trocou (uma tradução que substitui arquivos em
+`<Jogo>_Data`, por exemplo), caches, logs e os registros do Vortex.
+
+Regras da adoção (revisão de 22/12/2026): a pasta do jogo se importa sozinha, sem outro perfil junto; o que mudou no jogo
+volta para a cópia do Orbitals antes de o arquivo sair; remover um adotado manda a cópia para a Lixeira; link só vale se
+apontar para o jogo ou para a pasta do Vortex. Limites conhecidos: importar pelo perfil do Vortex guarda o próprio mod como
+original, então desligar não o tira do jogo (prefira "Mods na pasta do jogo"); e um mod local de mesmo nome que nunca foi
+sincronizado continua vencendo o da nuvem (P2). O mesmo vale para um mod que já estava no Orbitals, desligado, e também
+está na pasta do jogo: importar ativa pelo caminho comum, com backup.
 
 O Worker sempre sai antes do app.
 

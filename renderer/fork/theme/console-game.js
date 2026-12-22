@@ -721,6 +721,9 @@
       ? el.querySelector('[data-play]')
       : (el.querySelector('.fkg-panel [data-fx]') || el.querySelector(`[data-gcard="${startTab}"]`));
     engine.focus(initTarget || el.querySelector('[data-play]'), 'restore');
+    if (root.FORK_MODS_CLOUD && root.FORK_MODS_CLOUD.offer && sectionsOf(game).some(x => x.id === 'mods')) { // mods que outro aparelho enviou para a conta (MODS-NUVEM-PLAN, D5)
+      root.FORK_MODS_CLOUD.offer({ game, isConsole: true, live: isLive(st), goToMods: () => setTab('mods') });
+    }
     if (ctx.playSfx) ctx.playSfx('open');
     if (ctx.markGameOpened) { // D17: abrir o jogo tira o selo Novo, também do cartaz de onde veio (o Console não redesenha a grade)
       ctx.markGameOpened(game);

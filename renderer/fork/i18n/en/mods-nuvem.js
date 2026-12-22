@@ -2,7 +2,13 @@
 // [FORK] Mods na nuvem e importar do gerenciador (fork/mods/)
 Object.assign(window.FORK_I18N_DICT.en, {
   "Mods na nuvem": "Mods in the cloud",
-  "Importar do gerenciador": "Import from manager",
+  "Toque de novo para remover: o mod sai do jogo e a cópia dele vai para a Lixeira.": "Tap again to remove: the mod leaves the game and its copy goes to the Recycle Bin.",
+  "Os mods deste jogo mudaram na sua conta": "This game's mods changed in your account",
+  "Baixar os mods deste jogo?": "Download this game's mods?",
+  "{aparelho} enviou {mods} em {quando}.": "{aparelho} uploaded {mods} on {quando}.",
+  "{aparelho} enviou {mods}.": "{aparelho} uploaded {mods}.",
+  "Download de {tamanho}. Cada mod fica ligado ou desligado como lá, e os arquivos originais do jogo ficam guardados.": "{tamanho} download. Each mod stays on or off as it is there, and the original game files are kept safe.",
+  "Importar mods instalados": "Import installed mods",
   "{dia} às {hora}": "{dia} at {hora}",
   "1 mod": "1 mod",
   "{n} mods": "{n} mods",

@@ -722,9 +722,18 @@
     st.scroll = again ? again.scroll || 0 : 0;
     if (again) host.scrollTop = st.scroll;
     load();
+    if (!again) offerMods();
     if (st.tab === 'captures' && (!st.caps || !st.caps.items.length)) loadCaptures(false);
     if (!st.achList && (st.achFilter !== 'all' || st.achSort !== 'default')) loadAchievements(false); // remontou no meio de um filtro
     return true;
+  }
+
+  // Mods que outro aparelho enviou para a conta: pergunta assim que a página abre (MODS-NUVEM-PLAN, D5)
+  function offerMods() {
+    if (!root.FORK_MODS_CLOUD || !root.FORK_MODS_CLOUD.offer) return;
+    const { game } = st;
+    const live = () => !!st && st.game.id === game.id && !!st.host && st.host.isConnected; // a página pode remontar enquanto a nuvem responde
+    root.FORK_MODS_CLOUD.offer({ game, isConsole: false, live, goToMods: () => setTab('mods') });
   }
 
   function unmount() {

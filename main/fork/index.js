@@ -2740,19 +2740,15 @@ function init(d) {
     },
     openDialog: d.openDialog,
     getWin: d.getWin,
+    trashItem: p => d.shell.trashItem(p),
     extractZip: require('./auto-updater').extractZipSafe,
     log: d.log
   }));
-  const modsGameTitle = async gameId => {
-    const id = String(gameId || '').replace(/^pc:/i, '');
-    const shelves = () => (lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : [])) || [];
-    // a tela abre com a biblioteca guardada antes de o main terminar de montar a dele: espera, em vez de dizer que o jogo não existe
-    for (let i = 0; i < 60 && !shelves().length; i++) await new Promise(r => setTimeout(r, 250));
-    for (const shelf of shelves()) {
-      for (const g of (shelf && shelf.games) || []) if (g && String(g.id).replace(/^pc:/i, '') === id) return String(g.title || g.name || '');
-    }
-    return '';
-  };
+  const modsGameTitle = require('./mods-titulo').createGameTitle({
+    getShelves: () => (lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : [])) || [],
+    cacheFile: path.join(dataDir, 'library-cache.json'), // o mesmo arquivo que a tela mostra ao abrir (main.js, libCacheFile)
+    log: d.log
+  });
   const modsShared = { mods, getTitle: modsGameTitle, emit: ev => send('fork:modsProgress', ev), log: d.log };
   // fora do sobDemanda de propósito: não têm timer nem vigia, então o aquecimento do boot não precisa carregá-los
   const once = make => { let made = null; return () => made || (made = make()); };
