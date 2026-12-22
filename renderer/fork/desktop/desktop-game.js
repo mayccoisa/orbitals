@@ -402,7 +402,7 @@
     });
     // o chip ou botão em foco (controle ou teclado) volta ao equivalente depois de redesenhar
     const was = panel.querySelector('.fk-pad-focus') || (panel.contains(document.activeElement) ? document.activeElement : null);
-    const attr = was && ['data-achf', 'data-achs', 'data-dg'].find(a => was.hasAttribute(a));
+    const attr = was && ['data-achf', 'data-achs', 'data-dg', 'data-mc'].find(a => was.hasAttribute(a));
     const sel = attr ? `[${attr}="${was.getAttribute(attr)}"]` : '';
     const padFocus = !!(was && was.classList.contains('fk-pad-focus'));
     const domFocus = was === document.activeElement;

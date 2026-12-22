@@ -24,6 +24,14 @@ lista de conferência do dono, com o motivo de não dar para automatizar.
 | 4 | Input só na camada do topo | `FORK_MODAL` (`util/modal.js`), `manager.js`, `.fkcol-layer`, `.fkgm`, `desktop-cover-search.js`, `#quickMenu`, Guia (`home.html`) | `fluxos-input.mjs`: `fluxo-*-isola-modal-a` (A só no botão da camada, nenhum clique fora), `fluxo-console-isola-colecoes` e `fluxo-console-isola-opcoes-jogo` (setas presas, B fecha só a camada, com FORK_MODAL por cima B fecha uma por vez), `fluxo-desk-isola-capa` (menu "…" e busca de capa: setas e A presos, B uma por vez), `fluxo-desk-isola-menu-rapido`, `fluxo-*-isola-guia`; mais `con-modal-isola-seta`, `con-b-fecha-so-topo`, `pad-lateral-*` | coberto nos dois temas onde a camada existe; nenhum vazamento achado. Limites abaixo |
 | 5 | Configurações nos dois modos | `renderer/settings.js`, `renderer/fork/desktop/desktop-settings*.js`, `theme/console-settings*` | `fluxo-desk-config-secoes`, `fluxo-desk-idioma-en` | parcial: Console sem caso, rodada 3 |
 
+### Mods na nuvem (roteiro próprio, 21/12/2026)
+
+`scripts/regressao/mods-nuvem.mjs [console|padrao] [--prints]`: fica fora do `rodar.mjs` porque abre três vezes o app
+por modo, com duas pastas de dados. Cobre `renderer/fork/mods/*`, `theme/console-mods.js`, `desktop/desktop-game-tabs.js`,
+`main/fork/mods-cloud.js` e `mods-import.js`: importar do r2modman, enviar, baixar em outro aparelho, progresso, cancelar,
+conflito, tirar da nuvem e o original de volta. Precisa de `ORBITALS_MODS_SERVIDOR_ARQUIVO`; sem ele, avisa e pula.
+Sem caso: diálogo nativo de escolher pasta, conta não vinculada, erro de rede e disco cheio (testes de unidade).
+
 ### Limites do core 4
 
 - Busca de capa: só jogo Steam abre a busca pela interface e a semente não tem Steam (emulador cai no seletor de arquivo nativo). O caso carrega o módulo e abre a busca com um jogo Steam fictício por cima do menu "…".

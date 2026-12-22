@@ -258,7 +258,7 @@ function cleanSpecs(raw) {
   return out;
 }
 
-function httpRequestRaw(urlStr, { method = 'POST', headers = {}, bodyBuffer = null, timeoutMs = 90000 } = {}) {
+function httpRequestRaw(urlStr, { method = 'POST', headers = {}, bodyBuffer = null, timeoutMs = 90000, binary = false, maxBytes = 0, signal = null } = {}) {
   return new Promise((resolve, reject) => {
     let parsed;
     try {
@@ -278,20 +278,31 @@ function httpRequestRaw(urlStr, { method = 'POST', headers = {}, bodyBuffer = nu
       port: parsed.port || (isHttps ? 443 : 80),
       path: `${parsed.pathname}${parsed.search}`,
       headers: reqHeaders,
-      timeout: timeoutMs
+      timeout: timeoutMs,
+      ...(signal ? { signal } : {})
     }, res => {
       const chunks = [];
-      res.on('data', c => chunks.push(c));
+      let received = 0;
+      res.on('data', c => {
+        received += c.length;
+        // [FORK] teto de resposta (mods na nuvem): corta na hora, sem juntar o excesso na memória
+        if (maxBytes && received > maxBytes) {
+          res.destroy(Object.assign(new Error(t('A resposta da nuvem passou do tamanho esperado.')), { code: 'RESPONSE_TOO_LARGE' }));
+          return;
+        }
+        chunks.push(c);
+      });
       res.on('end', () => {
+        const body = Buffer.concat(chunks);
         resolve({
           status: res.statusCode || 0,
           headers: res.headers || {},
-          text: Buffer.concat(chunks).toString('utf8')
+          ...(binary ? { body } : { text: body.toString('utf8') })
         });
       });
       res.on('error', reject);
     });
-    req.on('timeout', () => req.destroy(new Error(t('Tempo esgotado ao comunicar com o Hub Cloud.'))));
+    req.on('timeout', () => req.destroy(Object.assign(new Error(t('Tempo esgotado ao comunicar com o Hub Cloud.')), { code: 'ETIMEDOUT' })));
     req.on('error', reject);
     if (bodyBuffer && bodyBuffer.length) req.write(bodyBuffer);
     req.end();
@@ -386,6 +397,14 @@ function assertAllowedHubUrl(urlStr) {
   return parsed.toString().replace(/\/+$/, '');
 }
 
+// [FORK] Servidor de teste: só com ORBITALS_DATA_DIR e só http://127.0.0.1:porta. Fora disso, null (e o hub fica offline).
+function testHubFromEnv(env = process.env) {
+  if (!env.ORBITALS_DATA_DIR || !env.ORBITALS_TEST_HUB) return null;
+  const m = /^http:\/\/127\.0\.0\.1:(\d{1,5})\/?$/.exec(String(env.ORBITALS_TEST_HUB).trim());
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > 65535) return null;
+  return { url: `http://127.0.0.1:${Number(m[1])}`, key: String(env.ORBITALS_TEST_HUB_KEY || '').trim() || 'aparelho-de-teste' };
+}
+
 function mapFirebaseAuthError(code) {
   const map = {
     INVALID_LOGIN_CREDENTIALS: t('E-mail ou senha incorretos.'),
@@ -419,16 +438,24 @@ function createHubSyncManager({
   hardwareProbe = null,
   httpClient: rawHttpClient = httpRequestRaw,
   offline = false,
+  testHub = null, // [FORK] { url, key } de testHubFromEnv: a nuvem inteira aponta para um servidor local
   onStateChanged = () => {},
   log = () => {}
 }) {
   // [FORK] offline (test environment, ORBITALS_DATA_DIR): nothing ever leaves this PC, whatever key the config holds
   // (dev-tema.bat / dev-capas.bat copy data\hub-config.json with the real key). Every request of this
   // module (the push, pull, login and the WebDAV save mirror) goes through httpClient, so this is the one gate. (28/11/2026)
-  const httpClient = offline
+  // Com testHub, a única saída é o servidor local, sempre com a chave de teste: a real nem é lida do disco (cfgPath abaixo).
+  const testHubClient = testHub && (async (url, opts = {}) => {
+    if (new URL(url).origin !== testHub.url) throw new Error(t('Ambiente de teste: o Orbitals Cloud não envia nada (ORBITALS_DATA_DIR).'));
+    const headers = { ...(opts.headers || {}) };
+    if (headers['x-device-key']) headers['x-device-key'] = testHub.key;
+    return rawHttpClient(url, { ...opts, headers });
+  });
+  const httpClient = testHubClient || (offline
     ? async () => { throw new Error(t('Ambiente de teste: o Orbitals Cloud não envia nada (ORBITALS_DATA_DIR).')); }
-    : rawHttpClient;
-  const cfgPath = path.join(dataDir, 'hub-config.json');
+    : rawHttpClient);
+  const cfgPath = path.join(dataDir, testHub ? 'hub-config.teste.json' : 'hub-config.json');
   const hashesPath = path.join(dataDir, 'hub-hashes.json');
   const mirrorStatePath = path.join(dataDir, 'hub-save-mirror.json');
   const opsLogPath = path.join(dataDir, 'hub-operations.log');
@@ -475,8 +502,10 @@ function createHubSyncManager({
 
   let config = { ...defaultConfig, ...readJsonSafe(cfgPath, {}) };
 
+  if (testHub) Object.assign(config, { hubUrl: testHub.url, hubKey: testHub.key });
+
   // Auto-import from Playnite CrossActivity on first boot if no HubKey is configured yet
-  if (autoImportPlaynite && !config.hubKey && !fs.existsSync(cfgPath)) {
+  if (autoImportPlaynite && !testHub && !config.hubKey && !fs.existsSync(cfgPath)) {
     importFromPlayniteInternal({ silent: true });
   }
 
@@ -509,7 +538,7 @@ function createHubSyncManager({
   }
 
   function importFromPlayniteInternal({ customDir = '', silent = false } = {}) {
-    const candidates = customDir
+    const candidates = testHub ? [] : customDir
       ? [
           path.join(customDir, 'ExtensionsData', CROSS_ACTIVITY_EXT_ID),
           customDir
@@ -638,10 +667,10 @@ function createHubSyncManager({
   function saveConfig(patch = {}) {
     if (!patch || typeof patch !== 'object') return getState();
     if (typeof patch.hubEnabled === 'boolean') config.hubEnabled = patch.hubEnabled;
-    if (typeof patch.hubUrl === 'string') config.hubUrl = patch.hubUrl.trim().replace(/\/+$/, '');
+    if (typeof patch.hubUrl === 'string' && !testHub) config.hubUrl = patch.hubUrl.trim().replace(/\/+$/, '');
     if (typeof patch.siteUrl === 'string') config.siteUrl = patch.siteUrl.trim().replace(/\/+$/, '');
     if (typeof patch.firebaseApiKey === 'string') config.firebaseApiKey = patch.firebaseApiKey.trim().slice(0, 128);
-    if (typeof patch.hubKey === 'string' && !patch.hubKey.includes('••••')) {
+    if (typeof patch.hubKey === 'string' && !testHub && !patch.hubKey.includes('••••')) {
       config.hubKey = patch.hubKey.trim();
     }
     if (typeof patch.hubOnStartup === 'boolean') config.hubOnStartup = patch.hubOnStartup;
@@ -705,6 +734,28 @@ function createHubSyncManager({
       throw err;
     }
     return res.text;
+  }
+
+  // [FORK] Mods na nuvem (docs/MODS-NUVEM-PLAN.md): requisição autenticada só para /api/device/mods. A chave fica aqui
+  // dentro; quem chama recebe { status, headers, body: Buffer } e decide o que fazer com cada status.
+  async function modsRequest(apiPath, { method = 'GET', body = null, contentType = '', timeoutMs = 120000, maxBytes = 1 << 20, signal = null } = {}) {
+    if (!/^\/api\/device\/mods(\/[a-z0-9]{1,96}(\/pecas\/[a-f0-9]{64})?)?$/.test(String(apiPath))) throw new Error('Rota de mods inválida.');
+    const baseUrl = assertAllowedHubUrl(String(config.hubUrl || '').trim());
+    const key = String(config.hubKey || '').trim();
+    if (!key) throw Object.assign(new Error(t('Entre na sua conta do Orbitals Cloud neste aparelho para usar os mods na nuvem.')), { statusCode: 401 });
+    return httpClient(`${baseUrl}${apiPath}`, {
+      method,
+      headers: {
+        'x-device-key': key,
+        ...(contentType ? { 'Content-Type': contentType } : {}),
+        'User-Agent': `MeuHub/${currentVersion}`
+      },
+      bodyBuffer: body,
+      timeoutMs,
+      binary: true,
+      maxBytes,
+      signal
+    });
   }
 
   function buildLibraryPayload() {
@@ -1512,6 +1563,7 @@ function createHubSyncManager({
     confirmEmailLogin,
     cancelPendingLogin,
     mirrorSavesNow,
+    modsRequest,
     // [FORK] Anotações: troca a lista inteira por jogo com /api/device/notas (o aparelho mescla, o Worker só lê e grava)
     notasExchange: async (gravar = []) => JSON.parse(await postJson('/api/device/notas', { gravar: Array.isArray(gravar) ? gravar : [] })),
     // [FORK] A conta Steam da conta (users/{uid}.steamId) e, com amigos: true, os amigos pela chave do servidor
@@ -1526,6 +1578,7 @@ function createHubSyncManager({
 
 module.exports = {
   createHubSyncManager,
+  testHubFromEnv,
   scanSaveMirrorFiles,
   measureSavesPreview,
   probeHardwareSpecs,

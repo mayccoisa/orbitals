@@ -2,6 +2,16 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
+## [1.38.0-nightling.20] - 2026-12-21
+
+### Novidades
+- **Mods entre os seus aparelhos:** na aba Mods do jogo, **Enviar para a nuvem** guarda os mods na sua conta do Orbitals, e no outro aparelho **Baixar e ativar** traz tudo e já deixa ligado. Baixar nunca apaga um mod que só existe no aparelho, e o app avisa antes de trocar o que outro aparelho enviou. Vale no Console e no Desktop. Por enquanto, só para a conta do dono: até 2 GB por jogo e 8 GB no total.
+- **Importar do gerenciador:** traz os mods do r2modman, do Thunderstore Mod Manager, do Gale e do Vortex (do Vortex, só os implantados). O Orbitals copia e não altera nada no gerenciador. Se ele usa outra pasta, escolha em **Escolher pasta**.
+
+### Melhorias e Correções
+- **Ativar mods ficou mais seguro:** se algo falhar no meio, os arquivos do jogo voltam ao que eram.
+- **Ordem dos mods explicada certo:** quando dois mods mexem no mesmo arquivo, vence o de baixo da lista. O Desktop dizia o contrário.
+
 ## [1.38.0-nightling.19] - 2026-12-21
 
 ### Novidades

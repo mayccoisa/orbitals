@@ -326,7 +326,7 @@ body.perf-low .fkd-cap:hover, body.perf-handheld .fkd-cap:hover, body.reduce-mot
 .fkd-row-main { flex: 1 1 260px; min-width: 0; }
 .fkd-row-main b { display: flex; align-items: center; gap: 8px; font-weight: 500; overflow-wrap: anywhere; }
 .fkd-row-main small { display: block; margin-top: 2px; color: var(--fkd-ink-2); font-size: 13px; }
-.fkd-order { color: var(--fkd-ink-3); font-size: 12px; }
+.fkd-order { flex: none; color: var(--fkd-ink-3); font-size: 12px; }
 .fkd-warn-text { color: var(--fkd-warn); }
 .fkd-tag.off { border-color: var(--fkd-line); background: transparent; color: var(--fkd-ink-3); }
 .fkd-sq.sm { width: 36px; min-height: 36px; border-radius: 10px; }

@@ -531,6 +531,15 @@ contextBridge.exposeInMainWorld('boxshelf', {
     modsAdd: o => call('fork:mods:add', o || {}),
     modsToggle: o => call('fork:mods:toggle', o || {}),
     modsReorder: o => call('fork:mods:reorder', o || {}),
-    modsRemove: o => call('fork:mods:remove', o || {})
+    modsRemove: o => call('fork:mods:remove', o || {}),
+    modsCloudState: gameId => call('fork:mods:cloudState', { gameId: String(gameId || '') }),
+    modsCloudUpload: o => call('fork:mods:cloudUpload', o || {}),
+    modsCloudDownload: gameId => call('fork:mods:cloudDownload', { gameId: String(gameId || '') }),
+    modsCloudRemove: gameId => call('fork:mods:cloudRemove', { gameId: String(gameId || '') }),
+    modsCloudCancel: gameId => call('fork:mods:cloudCancel', { gameId: String(gameId || '') }),
+    modsImportScan: gameId => call('fork:mods:importScan', { gameId: String(gameId || '') }),
+    modsImportPickRoot: gameId => call('fork:mods:importPickRoot', { gameId: String(gameId || '') }),
+    modsImportRun: o => call('fork:mods:importRun', o || {}),
+    onModsProgress: fn => { const h = (e, d) => fn(d); ipcRenderer.on('fork:modsProgress', h); return () => ipcRenderer.removeListener('fork:modsProgress', h); }
   }
 });

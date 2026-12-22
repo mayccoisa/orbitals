@@ -167,6 +167,7 @@ let collections = null;
 let gameManuals = null;
 let gameNotes = null;
 let mods = null;
+let modsCloud = null, modsImport = null; // [FORK] MODS-NUVEM-PLAN: funções; o módulo só carrega no primeiro uso
 let achievements = null;
 let achievementToast = null;
 let notifications = null;
@@ -2245,6 +2246,24 @@ function registerIpc() {
     const p = obj(o);
     return mods.removeMod({ gameId: str(p.gameId, 256), modId: str(p.modId, 80) });
   });
+  handle('fork:mods:cloudState', o => modsCloud().getState({ gameId: str(obj(o).gameId, 256) }));
+  handle('fork:mods:cloudUpload', o => {
+    const p = obj(o);
+    return modsCloud().upload({ gameId: str(p.gameId, 256), force: p.force === true, revisao: str(p.revisao, 100) });
+  });
+  handle('fork:mods:cloudDownload', o => modsCloud().download({ gameId: str(obj(o).gameId, 256) }));
+  handle('fork:mods:cloudRemove', o => modsCloud().remove({ gameId: str(obj(o).gameId, 256) }));
+  handle('fork:mods:cloudCancel', o => {
+    const gameId = str(obj(o).gameId, 256);
+    const cloud = modsCloud().cancel({ gameId });
+    return cloud.ok ? cloud : modsImport().cancel({ gameId });
+  });
+  handle('fork:mods:importScan', o => modsImport().scan({ gameId: str(obj(o).gameId, 256) }));
+  handle('fork:mods:importPickRoot', o => modsImport().pickRoot({ gameId: str(obj(o).gameId, 256) }));
+  handle('fork:mods:importRun', o => {
+    const p = obj(o);
+    return modsImport().run({ gameId: str(p.gameId, 256), perfis: (Array.isArray(p.perfis) ? p.perfis : []).slice(0, 50).map(x => str(x, 64)) });
+  });
 }
 
 // folders open in Explorer; a file is shown selected (never launched)
@@ -2711,6 +2730,25 @@ function init(d) {
     extractZip: require('./auto-updater').extractZipSafe,
     log: d.log
   }));
+  const modsGameTitle = async gameId => {
+    const id = String(gameId || '').replace(/^pc:/i, '');
+    const shelves = () => (lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : [])) || [];
+    // a tela abre com a biblioteca guardada antes de o main terminar de montar a dele: espera, em vez de dizer que o jogo não existe
+    for (let i = 0; i < 60 && !shelves().length; i++) await new Promise(r => setTimeout(r, 250));
+    for (const shelf of shelves()) {
+      for (const g of (shelf && shelf.games) || []) if (g && String(g.id).replace(/^pc:/i, '') === id) return String(g.title || g.name || '');
+    }
+    return '';
+  };
+  const modsShared = { mods, getTitle: modsGameTitle, emit: ev => send('fork:modsProgress', ev), log: d.log };
+  // fora do sobDemanda de propósito: não têm timer nem vigia, então o aquecimento do boot não precisa carregá-los
+  const once = make => { let made = null; return () => made || (made = make()); };
+  modsCloud = once(() => require('./mods-cloud').createModsCloud({
+    ...modsShared,
+    request: (apiPath, opts) => hubSync.modsRequest(apiPath, opts),
+    hasAccount: () => hubSync.hasKey()
+  }));
+  modsImport = once(() => require('./mods-import').createModsImport({ ...modsShared, dataDir, openDialog: d.openDialog, getWin: d.getWin }));
   store = sobDemanda('store', () => require('./store').createStoreManager({ dataDir, log: d.log, getSteamPath: () => { const c = d.getCfg(); return (c && c.steam && c.steam.path) || ''; } }));
   guide = createSystemGuideManager({ dataDir, log: d.log });
   ally = createAllyController({
@@ -2773,6 +2811,7 @@ function init(d) {
     // (seen 28/11/2026; dev-*.bat also copy data\hub-config.json with the real key)
     autoImportPlaynite: !process.env.ORBITALS_DATA_DIR,
     offline: !!process.env.ORBITALS_DATA_DIR,
+    testHub: require('./hub-sync').testHubFromEnv(process.env), // só com ORBITALS_DATA_DIR e só 127.0.0.1
     currentVersion: typeof d.app.getVersion === 'function' ? d.app.getVersion() : '1.0.0',
     getShelves: () => (lastShelves.length ? lastShelves : (d.getLastLib ? d.getLastLib() : [])),
     getCfg: () => (d.getCfg ? d.getCfg() : {}),

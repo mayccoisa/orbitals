@@ -12,6 +12,8 @@ const { isInside, dangerousRootReason } = require('./util/safe-path');
 
 const MAX_MOD_FILES = 15000;
 const MAX_MOD_BYTES = 8 * 1024 * 1024 * 1024;
+// config que o próprio jogo ou o mod reescreve durante a partida
+const CONFIG_FILE_RE = /(^|\/)bepinex\/config\/|\.(cfg|ini|json|toml|ya?ml|xml|txt)$/i;
 const ARCHIVE_RE = /\.(zip|7z|rar)$/i;
 const STANDARD_TOP_DIRS = new Set([
   'data', 'natives', 'content', 'mods', '~mods', 'bin', 'binaries',
@@ -239,16 +241,41 @@ function createModsManager({
     return resolved;
   }
 
+  // Troca o que está na pasta do jogo pelo que `state` pede. Falha no meio desfaz: a pasta volta ao conjunto de mods que
+  // estava gravado, com os originais no lugar. `state` precisa ter partido do estado gravado em disco.
   async function syncDeployment(gameId, gameDir, state, p) {
+    const before = await readGameState(gameId, p);
+    try {
+      return await runDeployment(gameDir, state, p);
+    } catch (err) {
+      state.mods = before.mods;
+      try {
+        await runDeployment(gameDir, state, p);
+      } catch (e) {
+        logf('volta ao estado anterior incompleta:', gameId, e.message);
+        // o que ficou pela metade fica anotado, e a próxima ativação ou desativação termina
+        await fsx.writeJsonAtomic(p.stateFile, state, true).catch(e2 => logf('estado não gravado:', e2.message));
+      }
+      throw err;
+    }
+  }
+
+  async function runDeployment(gameDir, state, p) {
     const cleanDir = await validateGameDirInput(gameDir);
     const { winners, conflictsByMod } = computeDeploymentPlan(state.mods);
+    const prevDeployed = { ...state.deployed };
     const nextDeployed = { ...state.deployed };
     const nextBackups = { ...state.backups };
+    // o estado acompanha cada passo, para uma falha saber exatamente o que desfazer
+    state.deployed = nextDeployed;
+    state.backups = nextBackups;
+    const restored = []; // backups já devolvidos ao jogo; só saem do disco depois do estado gravado
+    const same = (d, win) => !!(d && win && d.modId === win.modId && d.method !== 'pending');
 
     // Passo A: remover arquivos de mods desabilitados ou que perderam prioridade
-    for (const [relPath, prev] of Object.entries(state.deployed)) {
+    for (const [relPath, prev] of Object.entries(prevDeployed)) {
       const win = winners.get(relPath);
-      if (win && win.modId === prev.modId) continue;
+      if (same(prev, win)) continue;
       const dest = path.resolve(cleanDir, relPath);
       if (!isInside(dest, cleanDir)) throw new Error(`Caminho fora da pasta do jogo: ${relPath}`);
 
@@ -259,7 +286,7 @@ function createModsManager({
           throw new Error(`Backup original ausente para ${relPath}; restauração abortada.`);
         }
         await fsx.copyVerified(backupPath, dest);
-        await fsp.rm(backupPath, { force: true }).catch(e => logf('limpeza de backup:', e.message));
+        restored.push(backupPath);
         delete nextBackups[relPath];
       } else {
         await fsp.rm(dest, { force: true });
@@ -267,10 +294,12 @@ function createModsManager({
       delete nextDeployed[relPath];
     }
 
-    // Passo B: implantar arquivos vencedores (com backup obrigatório antes de sobrescrever original)
+    // Passo B: backup obrigatório de todo original que vai ser sobrescrito, antes de tocar em qualquer um deles
+    const toDeploy = [];
+    const freshBackups = []; // só valem como registro quando todos deram certo: até lá nenhum original foi tocado
     for (const [relPath, win] of winners.entries()) {
       const cur = nextDeployed[relPath];
-      if (cur && cur.modId === win.modId) continue;
+      if (same(cur, win)) continue;
 
       const modDir = path.resolve(p.modsDir, win.modId);
       if (!isInside(modDir, p.modsDir)) throw new Error('Pasta de mod inválida.');
@@ -288,10 +317,19 @@ function createModsManager({
           const backupPath = path.resolve(p.backupsDir, relPath);
           if (!isInside(backupPath, p.backupsDir)) throw new Error(`Caminho de backup inválido: ${relPath}`);
           await backupCopy(dest, backupPath);
-          nextBackups[relPath] = relPath;
+          freshBackups.push(relPath);
         }
       }
+      toDeploy.push({ relPath, win, src, dest });
+    }
 
+    // Passo C: anota o que vai mudar (queda de energia daqui em diante não perde o caminho dos backups) e implanta
+    if (toDeploy.length) {
+      for (const rel of freshBackups) nextBackups[rel] = rel;
+      for (const { relPath, win } of toDeploy) nextDeployed[relPath] = { modId: win.modId, method: 'pending' };
+      await fsx.writeJsonAtomic(p.stateFile, state, true);
+    }
+    for (const { relPath, win, src, dest } of toDeploy) {
       await fsp.mkdir(path.dirname(dest), { recursive: true });
       await fsp.rm(dest, { force: true });
       let method = 'hardlink';
@@ -305,9 +343,8 @@ function createModsManager({
       nextDeployed[relPath] = { modId: win.modId, method };
     }
 
-    state.deployed = nextDeployed;
-    state.backups = nextBackups;
     await fsx.writeJsonAtomic(p.stateFile, state, true);
+    for (const file of restored) await fsp.rm(file, { force: true }).catch(e => logf('limpeza de backup:', e.message));
     return conflictsByMod;
   }
 
@@ -574,7 +611,111 @@ function createModsManager({
     });
   }
 
+  // --- Ganchos internos para mods-cloud.js e mods-import.js (nunca expostos por IPC) ---
+
+  const operations = new Map(); // gameId -> tipo: um envio, download ou importação por vez em cada jogo
+  async function runOperation(gameId, kind, fn) {
+    const id = String(gameId || '').trim();
+    if (!id) throw new Error('Jogo inválido.');
+    await assertOwner();
+    assertNotRunning();
+    if (operations.has(id)) throw new Error(t('Já existe uma operação de mods em andamento neste jogo.'));
+    operations.set(id, kind);
+    try {
+      const p = await gamePaths(id);
+      // sobras de uma operação que o app não terminou (fechado no meio)
+      for (const name of await fsp.readdir(p.modsDir).catch(() => [])) {
+        if (name.startsWith('.tmp-op-')) await fsp.rm(path.join(p.modsDir, name), { recursive: true, force: true }).catch(e => logf('sobra temporária:', e.message));
+      }
+      return await fn(p);
+    } finally {
+      operations.delete(id);
+    }
+  }
+
+  function newModId() {
+    return `mod-${now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+  }
+
+  // Aplica um conjunto de mods de uma vez, sob a trava do jogo. build(mods) recebe a lista gravada e devolve
+  // { mods, novas: [{ modId, dir }], saem: [modId] }: as pastas novas entram no staging, a pasta do jogo muda, o estado é
+  // gravado e só então as pastas que saíram são apagadas. Qualquer falha volta ao que era.
+  async function applyModSet(gameId, build) {
+    const id = String(gameId || '').trim();
+    await assertOwner();
+    return withGameLock(id, async () => {
+      assertNotRunning();
+      const p = await gamePaths(id);
+      const state = await readGameState(id, p);
+      const { mods: nextMods, novas = [], saem = [] } = await build(state.mods.map(m => ({ ...m })));
+      const moved = [];
+      try {
+        for (const { modId, dir } of novas) {
+          const target = path.resolve(p.modsDir, modId);
+          if (!isInside(target, p.modsDir) || !isInside(dir, p.modsDir)) throw new Error('Pasta do mod fora do staging.');
+          await fsp.rename(dir, target);
+          moved.push(target);
+        }
+        state.mods = nextMods;
+        if (nextMods.some(m => m.enabled) || Object.keys(state.deployed).length) {
+          const gameDir = await resolveValidGameDir(id, state);
+          if (!gameDir) throw new Error(t('Pasta de instalação do jogo não encontrada. Selecione a pasta do jogo primeiro.'));
+          await syncDeployment(id, gameDir, state, p);
+        } else {
+          await fsx.writeJsonAtomic(p.stateFile, state, true);
+        }
+      } catch (err) {
+        for (const dir of moved) await fsp.rm(dir, { recursive: true, force: true }).catch(e => logf('rollback de mods:', e.message));
+        throw err;
+      }
+      for (const modId of saem) {
+        const dir = path.resolve(p.modsDir, modId);
+        if (isInside(dir, p.modsDir)) await fsp.rm(dir, { recursive: true, force: true }).catch(e => logf('limpeza de mod:', e.message));
+      }
+      return buildPublicState(id);
+    });
+  }
+
+  // O jogo edita a config na pasta dele. Com hardlink o staging acompanha; com cópia, ou quando o jogo grava trocando o
+  // arquivo, a edição só existe lá. Traz essas edições (só arquivo de config pequeno) para o staging.
+  async function absorbEditedConfigs(gameId) {
+    const id = String(gameId || '').trim();
+    return withGameLock(id, async () => {
+      const p = await gamePaths(id);
+      const state = await readGameState(id, p);
+      const gameDir = await resolveValidGameDir(id, state);
+      if (!gameDir) return 0;
+      const rels = Object.entries(state.deployed).filter(([rel, d]) => d && d.method !== 'pending' && CONFIG_FILE_RE.test(rel));
+      let changed = 0;
+      await fsx.mapLimit(rels, 6, async ([rel, d]) => {
+        const src = path.resolve(p.modsDir, d.modId, rel);
+        const dest = path.resolve(gameDir, rel);
+        if (!isInside(src, path.resolve(p.modsDir, d.modId)) || !isInside(dest, gameDir)) return;
+        const [a, b] = await Promise.all([src, dest].map(f => fsp.lstat(f, { bigint: true }).catch(() => null)));
+        if (!a || !b || !b.isFile() || (a.ino === b.ino && a.dev === b.dev) || b.size > 4n * 1024n * 1024n) return;
+        if (a.size === b.size && (await fsp.readFile(src)).equals(await fsp.readFile(dest))) return;
+        await fsx.copyVerified(dest, src);
+        changed += 1;
+      });
+      if (changed) logf('configs editadas pelo jogo trazidas ao staging:', id, changed);
+      return changed;
+    });
+  }
+
+  const internals = {
+    assertOwner,
+    runOperation,
+    currentOperation: gameId => operations.get(String(gameId || '').trim()) || '',
+    applyModSet,
+    absorbEditedConfigs,
+    newModId,
+    paths: gamePaths,
+    readState: async gameId => readGameState(gameId, await gamePaths(gameId)),
+    gameDir: async gameId => resolveValidGameDir(gameId, await readGameState(gameId, await gamePaths(gameId)))
+  };
+
   return {
+    internals,
     getConfig,
     setConfig,
     pickStagingDir,
@@ -589,6 +730,8 @@ function createModsManager({
 }
 
 module.exports = {
+  MAX_MOD_FILES,
+  MAX_MOD_BYTES,
   createModsManager,
   gameFolderKey,
   detectWrapperPrefix,

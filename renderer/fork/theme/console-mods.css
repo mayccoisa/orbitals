@@ -4,6 +4,7 @@
 .fkmd-dir { min-width: 0; display: flex; flex-direction: column; gap: calc(4 * var(--fkc-u)); flex: 1; }
 .fkmd-dir-label { font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
 .fkmd-dir-val { font-size: var(--fkc-body); color: var(--fkc-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fkg-panel .fkmd-head-acts .fkc-btn, .fkg-panel .fkmd-row-acts .fkc-btn { margin-top: 0; }
 .fkmd-head-acts { display: flex; flex-wrap: wrap; gap: calc(8 * var(--fkc-u)); }
 .fkmd-readonly { margin: 0; font-size: var(--fkc-caption); color: var(--fkc-ink-2); }
 .fkmd-feedback { margin: 0; padding: calc(10 * var(--fkc-u)) calc(14 * var(--fkc-u)); border-radius: calc(10 * var(--fkc-u)); background: rgba(56, 189, 248, 0.14); color: #bae6fd; font-size: var(--fkc-caption); }
