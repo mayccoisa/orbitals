@@ -12,7 +12,7 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Várias conquistas juntas:** saem na ordem do desbloqueio, com a platina por último e um som só, o da mais rara. O aviso agora sai de cena com animação.
 - **Print e vibração com o aviso:** o print com o aviso e a vibração acontecem quando ele aparece na tela.
 - **Nenhuma conquista perdida:** abrir a página do jogo durante a partida não engole mais o aviso, e um jogo aberto pela primeira vez também é acompanhado.
-- **Botões de volume no boot console:** aumentar, diminuir e mudo funcionam sem o Explorer. Vale a partir do segundo login depois de atualizar.
+- **Botões de volume no boot console:** aumentar, diminuir e mudo funcionam sem o Explorer. Vale a partir do login seguinte à atualização.
 - **Versão antiga não toma mais o boot:** no app instalado em pasta, os atalhos do portátil antigo passam para a versão atual e ele vai para a Lixeira.
 
 ## [1.38.0-nightling.20] - 2026-12-21
