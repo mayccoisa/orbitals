@@ -2,7 +2,7 @@
 
 Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayccoisa/orbitals`) são documentadas neste arquivo e exibidas automaticamente dentro do aplicativo quando uma nova versão está disponível.
 
-## [1.38.0-nightling.21] - 2026-12-21
+## [1.38.0-nightling.21] - 2026-12-22
 
 ### Novidades
 - **Conquista da Steam avisada na hora:** o aviso aparece logo que a Steam registra a conquista, sem esperar até 10 segundos.
@@ -13,6 +13,7 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 - **Print e vibração com o aviso:** o print com o aviso e a vibração acontecem quando ele aparece na tela.
 - **Nenhuma conquista perdida:** abrir a página do jogo durante a partida não engole mais o aviso, e um jogo aberto pela primeira vez também é acompanhado.
 - **Botões de volume no boot console:** aumentar, diminuir e mudo funcionam sem o Explorer. Vale a partir do login seguinte à atualização.
+- **Botão do Guia grava a escolha:** a tecla do M1, o botão do controle e a chave do R3 ficam salvos nas Configurações. No boot console sem o Explorer, o M1 e o M2 do ROG Ally ainda não respondem.
 - **Versão antiga não toma mais o boot:** no app instalado em pasta, os atalhos do portátil antigo passam para a versão atual e ele vai para a Lixeira.
 
 ## [1.38.0-nightling.20] - 2026-12-21
