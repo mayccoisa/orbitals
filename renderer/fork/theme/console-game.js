@@ -354,7 +354,7 @@
       .concat(Number(g.lastUpdatedAt) > 0 ? [[t('Última atualização'), new Date(Number(g.lastUpdatedAt)).toLocaleString(LOC(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })]] : [])
       .filter(x => x[1]);
     const ni = g.installed === false;
-    const store = window.FORK_LOJAS_RULES.storeName(g, owner.shelf);
+    const store = root.FORK_LOJAS_RULES && root.FORK_LOJAS_RULES.storeName ? root.FORK_LOJAS_RULES.storeName(g, owner.shelf) : platName(owner.shelf);
     const note = ni ? `<p class="fkg-install-note">${t('Você tem este jogo na {loja}.', { loja: esc(store) })}<br>${t('Instalar abre a {loja}.', { loja: esc(store) })}</p>` : '';
     const extra = `${root.FORK_RECOMP ? root.FORK_RECOMP.actionHtml(g) : ''}${root.FORK_ACCOUNTS ? root.FORK_ACCOUNTS.hideHtml(g) : ''}`;
     return `<div class="fkg-about-wrap">
