@@ -227,8 +227,12 @@ export const FLUXOS_CONSOLE_TELAS = [
       // Registro: a versão abre na frente e B volta para a mesma linha
       await abrir('changelog');
       if (!(await ate(page, `document.querySelectorAll('.fkcs-row[data-cfg^="rel:"]').length >= 10`, 6000))) return 'o registro não listou as versões';
-      const v = await page.evaluate(`document.querySelectorAll('.fkcs-row[data-cfg^="rel:"]')[2].dataset.cfg`);
-      if (!(await ate2(v))) return `a seta não chegou na terceira versão: ${await page.evaluate(linha)}, na frente ${await page.evaluate(`(m => m ? m.id + '.' + m.className : '')(FORK_MODAL.top())`)}`;
+      // das primeiras versões, a de notas mais longas: numa curta não há o que rolar
+      const lidas = fs.readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8').split(/^## \[/m);
+      const itens = c => ((lidas.find(x => x.startsWith(`${c.slice(4)}]`)) || '').match(/^- /gm) || []).length;
+      const v = (await page.evaluate(`[...document.querySelectorAll('.fkcs-row[data-cfg^="rel:"]')].slice(1, 6).map(e => e.dataset.cfg)`)).sort((x, y) => itens(y) - itens(x))[0];
+      if (itens(v) < 8) return `nenhuma versão com notas longas para testar: ${v}`;
+      if (!(await ate2(v))) return `a seta não chegou na versão escolhida: ${await page.evaluate(linha)}, na frente ${await page.evaluate(`(m => m ? m.id + '.' + m.className : '')(FORK_MODAL.top())`)}`;
       await page.keyboard.press('Enter');
       if (!(await ate(page, `(e => !!e && !!e.closest('.fk-upd-notes-modal'))(document.elementFromPoint(innerWidth / 2, innerHeight / 2))`, 4000))) return 'as notas da versão não abriram na frente';
       if ((await page.evaluate(`document.querySelector('.fk-upd-notes-title').textContent`)).trim() !== `Nightling ${v.split('.').pop()}`) return 'abriu as notas de outra versão';
