@@ -327,3 +327,21 @@ test('jogo de instalador próprio abre o RecompLauncher e não entra no Atualiza
   assert.equal(abriu, 2);
   assert.deepEqual((await mk(true).updateAll({})).results, []);
 });
+
+test('segundo pedido enquanto relê a biblioteca é recusado, e a trava solta no fim', async () => {
+  const g = { id: 'recomp-jogo', key: 'jogo', title: 'Jogo', version: '2', update: false };
+  let soltar;
+  const u = createRecompUpdater({
+    recomp: { info: () => g, entries: () => [g], refresh: () => new Promise(r => { soltar = r; }) },
+    fetchFn: async () => {}, extract: async () => {}, isLauncherRunning: async () => false
+  });
+  const um = u.updateOne('recomp-jogo', {});
+  while (!soltar) await new Promise(r => setTimeout(r, 2));
+  await assert.rejects(u.updateOne('recomp-outro', {}), /em andamento/);
+  await assert.rejects(u.updateAll({}), /em andamento/);
+  soltar();
+  assert.equal((await um).alreadyLatest, true);
+  const dois = u.updateOne('recomp-jogo', {});
+  await new Promise(r => setTimeout(r, 20)); soltar();
+  assert.equal((await dois).ok, true);
+});

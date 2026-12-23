@@ -36,3 +36,12 @@ test('sem foco, ou já por cima, não mexe no que encontrou', () => {
   solta();
   assert.equal(w.top, true);
 });
+
+test('jogo aberto logo depois: solta a tela em vez de puxar o foco dele', () => {
+  const w = janela(), r = relogio();
+  let jogando = false;
+  keepFront(w, { ...r, busy: () => jogando });
+  jogando = true;
+  w.emit('blur'); r.fila[1].fn();
+  assert.deepEqual([w.voltas, w.top, w.listenerCount('blur')], [0, false, 0]);
+});

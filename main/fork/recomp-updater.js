@@ -572,18 +572,23 @@ function createRecompUpdater({
       } finally { running = false; }
     }
 
-    // o RecompLauncher atualiza sozinho: lê a biblioteca dele agora, senão a tela oferece uma versão que já está instalada
-    if (recomp) await recomp.refresh({ force: true });
-    const game = recomp ? recomp.info(id) : null;
-    if (!game) throw new Error('Este jogo não está mais na biblioteca do RecompLauncher.');
-    if (!game.update) return { id: game.id, title: game.title, ok: true, version: game.version || game.tag, alreadyLatest: true };
-    if (game.mode === 'own') { // instalador próprio: só o RecompLauncher sabe atualizar
-      const r = await recomp.openLauncher();
-      if (!r || !r.ok) throw new Error('Este jogo só atualiza pelo RecompLauncher, e ele não abriu.');
-      return { id: game.id, title: game.title, ok: true, launcher: true };
-    }
+    running = true; cancelFlag = false; // antes de reler a biblioteca: um segundo pedido nessa espera rodaria junto
+    try {
+      // o RecompLauncher atualiza sozinho: lê a biblioteca dele agora, senão a tela oferece uma versão que já está instalada
+      if (recomp) await recomp.refresh({ force: true });
+      const game = recomp ? recomp.info(id) : null;
+      if (!game) throw new Error('Este jogo não está mais na biblioteca do RecompLauncher.');
+      if (!game.update) return { id: game.id, title: game.title, ok: true, version: game.version || game.tag, alreadyLatest: true };
+      if (game.mode === 'own') { // instalador próprio: só o RecompLauncher sabe atualizar
+        const r = await recomp.openLauncher();
+        if (!r || !r.ok) throw new Error('Este jogo só atualiza pelo RecompLauncher, e ele não abriu.');
+        return { id: game.id, title: game.title, ok: true, launcher: true };
+      }
+      return await updateFromLauncher(game, compile);
+    } finally { running = false; }
+  }
 
-    running = true; cancelFlag = false;
+  async function updateFromLauncher(game, compile) {
     try {
       emit({ running: true, phase: 'downloading', current: { id: game.id, title: game.title }, queueIndex: 1, queueTotal: 1, pct: 0, message: 'Preparando…', results: [] });
       const res = await updateSingleLauncherGame(game, { compile });
@@ -593,7 +598,7 @@ function createRecompUpdater({
     } catch (e) {
       emit({ running: false, phase: 'error', message: e.message });
       throw e;
-    } finally { running = false; }
+    }
   }
 
   async function updateAll(opts = {}) {

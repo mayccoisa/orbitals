@@ -5,12 +5,13 @@
 const HOLD_MS = 8000, BACK_MS = 30, MAX_BACK = 3;
 
 // Devolve a função que solta antes da hora. Sem foco na chamada, não segura nada: a pessoa está em outro programa.
-function keepFront(win, { ms = HOLD_MS, log = () => {}, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+function keepFront(win, { ms = HOLD_MS, log = () => {}, busy = () => false, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   if (!win || win.isDestroyed() || !win.isFocused()) return () => {};
   const wasTop = win.isAlwaysOnTop();
   let back = 0, done = false;
   const again = () => {
     if (done || win.isDestroyed()) return;
+    if (busy()) return release(); // um jogo abriu nesse meio tempo: a tela é dele
     try { win.moveTop(); win.focus(); } catch (e) { log('[fork:keep-front] foco:', e.message); }
   };
   const onBlur = () => { if (!done && back < MAX_BACK) { back++; setTimer(again, BACK_MS); } };

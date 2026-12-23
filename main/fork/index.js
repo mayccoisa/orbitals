@@ -3076,7 +3076,7 @@ function init(d) {
       return (c && c.steam && (c.steam.path || c.steam.dir)) || (c && c.steamPath) || '';
     },
     openExternal: url => d.shell.openExternal(url),
-    holdFront: () => require('./keep-front').keepFront(d.getWin && d.getWin(), { log: d.log }),
+    holdFront: () => require('./keep-front').keepFront(d.getWin && d.getWin(), { log: d.log, busy: () => sessionActive || !!(d.isGameRunning && d.isGameRunning()) }),
     modsReplaceFiles: id => mods.replacesFiles(id),
     createLive: o => require('./steam-live').createSteamLive({ ...o, binDir: path.join(dataDir, 'fork-bin'), log: d.log }),
     setAwake: ligar => { // o PC não dorme no meio do download; a tela pode apagar
