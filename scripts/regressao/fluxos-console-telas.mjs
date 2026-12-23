@@ -1,7 +1,7 @@
 // Ajustes pedidos pelo dono em 23/12/2026 no Console, na tela do Ally: Notícias, cabeçalho da coleção e Loja.
 // Notícias e ofertas vêm de dados fixos (o caso não depende da internet); sem internet só as imagens faltam.
 import fs from 'node:fs';
-import { ate } from './fluxos.mjs';
+import { ate, inicio, nav } from './fluxos.mjs';
 
 const PRINTS = process.env.VARREDURA_PRINTS || '';
 const print = async (page, nome) => { if (PRINTS) { fs.mkdirSync(PRINTS, { recursive: true }); await page.waitForTimeout(900); await page.screenshot({ path: `${PRINTS}/telas-${nome}.png` }); } };
@@ -172,5 +172,137 @@ export const FLUXOS_CONSOLE_TELAS = [
       await page.keyboard.press('Escape');
       return (await ate(page, `!document.querySelector('.fks-page') && ${foco} === 'sfeat-3815370'`, 3000)) ? null : `B não voltou ao cartão da Loja: ${await page.evaluate(foco)}`;
     })
-  }
+  },
+  {
+    id: 'fluxo-console-config-lista', tema: 'console', toca: ['renderer/fork/theme/console-settings', 'renderer/fork/desktop/desktop-settings', 'renderer/fork/updater/'],
+    descricao: 'Console: as Configurações têm a mesma lista do Desktop, cada categoria abre pelo controle e as opções novas funcionam',
+    rodar: (page, h) => naTelaDoAlly(page, async () => {
+      const cat = `document.querySelector('.fkcs-title').textContent`;
+      const linha = `document.querySelector('.fkcs-row.fk-pad-focus')?.dataset.cfg`;
+      const ate2 = async cfg => { for (let i = 0; i < 60 && (await page.evaluate(linha)) !== cfg; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(60); } return (await page.evaluate(linha)) === cfg; };
+      if (!(await ate(page, `!!(window.FORK_CONSOLE_SETTINGS && FORK_CONSOLE_SETTINGS.open)`, 8000))) return 'as Configurações não carregaram';
+      await page.evaluate(`(() => { FORK_MODAL.closeAll(); FORK_HUB.openSettings({}); })()`); // o mesmo caminho do ícone e do Select
+      if (!(await ate(page, `document.querySelectorAll('.fkcs-l1-item').length > 0`, 8000))) return 'as Configurações não abriram';
+      const nomes = await page.evaluate(`[...document.querySelectorAll('.fkcs-l1-name')].map(e => e.textContent)`);
+      const esperado = ['Geral', 'Biblioteca', 'Conquistas', 'Perfis e conta', 'Aparência e som', 'Controle', 'Enquanto joga', 'Saves e capturas', 'Atualizações e downloads', 'Registro de alterações', 'Sobre'];
+      if (JSON.stringify(nomes) !== JSON.stringify(esperado)) return `a lista não é a do Desktop: ${nomes.join(', ')}`;
+      await page.waitForTimeout(600);
+      await print(page, 'config-lista');
+      for (let i = 0; i < esperado.length - 1; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(60); }
+      const visivel = sel => `(e => { if (!e) return false; const r = e.getBoundingClientRect(), f = document.querySelector('.fkcs-foot').getBoundingClientRect(); return r.top >= 0 && r.bottom <= f.top + 1; })(document.querySelector('${sel}'))`;
+      if (!(await page.evaluate(visivel('.fkcs-l1-item.fk-pad-focus')))) return 'a última categoria ficou fora da tela';
+      await page.keyboard.press('ArrowDown'); await page.waitForTimeout(80);
+      await page.keyboard.press('Enter');
+      for (let i = 0; i < esperado.length; i++) {
+        if (!(await ate(page, `${cat} === ${JSON.stringify(esperado[i])} && document.querySelectorAll('.fkcs-row').length > 0`, 3000))) return `RB não abriu ${esperado[i]}: ${await page.evaluate(cat)}`;
+        await page.waitForTimeout(i < 3 || i === 9 ? 1500 : 200);
+        const ruim = await page.evaluate(`(() => {
+          if (/undefined|NaN|object Object/.test(document.querySelector('.fkcs-list').innerText)) return 'texto quebrado';
+          const nav = document.querySelector('.fkcs-cats').getBoundingClientRect(), foot = document.querySelector('.fkcs-foot').getBoundingClientRect();
+          if (nav.bottom > foot.top + 1) return 'a coluna de categorias passa do rodapé (' + Math.round(nav.bottom - foot.top) + 'px)';
+          for (const el of document.querySelectorAll('.fkcs-cat-name')) if (el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().height > 30) return 'nome da categoria não cabe: ' + el.textContent;
+          for (const r of document.querySelectorAll('.fkcs-row')) { const b = r.getBoundingClientRect(), t = r.querySelector('.fkcs-row-title').getBoundingClientRect(), c = r.querySelector('.fkcs-ctl'); if (b.right > innerWidth) return 'linha passa da tela'; if (c && t.width > 0 && t.right > c.getBoundingClientRect().left + 1) return 'título em cima do controle: ' + r.innerText; }
+          return ''; })()`);
+        if (ruim) return `${esperado[i]}: ${ruim}`;
+        await print(page, `config-${i}`);
+        await page.keyboard.press('PageDown'); await page.waitForTimeout(120);
+      }
+      // aviso de conquista: a troca vai para a mesma configuração que o Desktop lê
+      const abrir = id => page.evaluate(`(() => { FORK_MODAL.closeAll(); FORK_CONSOLE_SETTINGS.open({ category: '${id}' }); })()`);
+      const lerAch = () => page.evaluate(`boxshelf.fork.achievementsList({ page: 0 }).then(r => r.settings.toastEnabled !== false)`);
+      await abrir('achievements'); await page.waitForTimeout(1200);
+      const antes = await lerAch();
+      for (const quer of [!antes, antes]) {
+        if (!(await ate2('ach:toastEnabled'))) return 'a seta não chegou em Avisar ao desbloquear';
+        await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+        if ((await lerAch()) !== quer) return 'Avisar ao desbloquear não gravou';
+      }
+      // Ao fechar a janela (X)
+      await abrir('general'); await page.waitForTimeout(800);
+      if (!(await ate2('app.closeAction'))) return 'a seta não chegou em Ao fechar a janela';
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700);
+      const gravou = await page.evaluate(`boxshelf.getConfig().then(r => (r.config || r).ui.closeAction)`);
+      await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(500);
+      if (gravou !== 'tray') return `Ao fechar a janela não gravou: ${gravou}`;
+      // Registro: a versão abre na frente e B volta para a mesma linha
+      await abrir('changelog');
+      if (!(await ate(page, `document.querySelectorAll('.fkcs-row[data-cfg^="rel:"]').length >= 10`, 6000))) return 'o registro não listou as versões';
+      const v = await page.evaluate(`document.querySelectorAll('.fkcs-row[data-cfg^="rel:"]')[2].dataset.cfg`);
+      if (!(await ate2(v))) return `a seta não chegou na terceira versão: ${await page.evaluate(linha)}, na frente ${await page.evaluate(`(m => m ? m.id + '.' + m.className : '')(FORK_MODAL.top())`)}`;
+      await page.keyboard.press('Enter');
+      if (!(await ate(page, `(e => !!e && !!e.closest('.fk-upd-notes-modal'))(document.elementFromPoint(innerWidth / 2, innerHeight / 2))`, 4000))) return 'as notas da versão não abriram na frente';
+      if ((await page.evaluate(`document.querySelector('.fk-upd-notes-title').textContent`)).trim() !== `Nightling ${v.split('.').pop()}`) return 'abriu as notas de outra versão';
+      await print(page, 'config-notas');
+      const notas = await page.evaluate(`(() => {
+        const m = document.querySelector('.fk-upd-notes-modal'), b = m.querySelector('.fk-upd-body');
+        const px = s => parseFloat(getComputedStyle(m.querySelector(s)).fontSize), x = s => Math.round(m.querySelector(s).getBoundingClientRect().left);
+        return { cortado: [...m.querySelectorAll('.fk-rn-title, .fk-rn-desc')].filter(e => e.scrollWidth > e.clientWidth + 1).length,
+          niveis: px('.fk-upd-notes-title') > px('.fk-rn-head') && px('.fk-rn-head') > px('.fk-rn-title') && px('.fk-rn-title') > px('.fk-rn-desc'),
+          margem: new Set(['.fk-upd-notes-title', '.fk-rn-head', '.fk-rn-ico'].map(x)).size + new Set(['.fk-rn-title', '.fk-rn-desc'].map(x)).size, resumo: [...m.querySelectorAll('.fk-rn-more')].every(e => !e.offsetParent) };
+      })()`);
+      if (notas.cortado || !notas.niveis || notas.margem !== 2 || !notas.resumo) return `notas da versão: ${JSON.stringify(notas)}`;
+      await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150);
+      await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+      if (!(await page.evaluate(`!!document.querySelector('.fk-rn-more').offsetParent`))) return 'Ver detalhes não abriu o texto inteiro';
+      await print(page, 'config-notas-detalhes');
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
+      await page.keyboard.press('ArrowDown'); await page.waitForTimeout(250);
+      if (!(await page.evaluate(`document.querySelector('.fk-upd-body').scrollTop > 20`))) return 'a seta para baixo não rolou as notas';
+      if (!(await page.evaluate(`!!document.querySelector('.fk-upd-btn-ok.fk-pad-focus')`))) return 'o Entendi perdeu o foco ao rolar';
+      await page.keyboard.press('Escape');
+      if (!(await ate(page, `!document.querySelector('.fk-upd-notes-modal') && ${linha} === ${JSON.stringify(v)}`, 3000))) return `B não voltou para a versão escolhida: notas ${await page.evaluate(`!!document.querySelector('.fk-upd-notes-modal')`)}, linha ${await page.evaluate(linha)}`;
+      // Testar Guia
+      await abrir('ingame'); await page.waitForTimeout(400);
+      await page.keyboard.press('Enter');
+      let guia = null;
+      for (let i = 0; i < 25 && !guia; i++) { guia = h.app.windows().find(w => /home\.html/.test(w.url())); if (!guia) await page.waitForTimeout(200); }
+      if (!guia) return 'Testar Guia não abriu o Guia';
+      await page.waitForTimeout(900);
+      await guia.keyboard.press('Escape');
+      await page.waitForTimeout(900);
+      // Prateleira 3D passa pela pergunta de ir para o Desktop; ficar no Console não muda nada
+      await abrir('appearance'); await page.waitForTimeout(400);
+      if (!(await ate2('openShelf3d'))) return 'a seta não chegou na Prateleira 3D';
+      await page.keyboard.press('Enter');
+      if (!(await ate(page, `!!document.querySelector('.fk-mode-confirm')`, 3000))) return 'Prateleira 3D não perguntou antes de sair do Console';
+      await page.waitForTimeout(500); // a pergunta ignora teclas nos primeiros 300 ms
+      await page.keyboard.press('Escape');
+      return (await ate(page, `!document.querySelector('.fk-mode-confirm') && FORK_HUB.getTheme() === 'console'`, 3000)) ? null : 'cancelar a Prateleira 3D saiu do Console';
+    })
+  },
+  ...['console', 'padrao'].map(tema => ({
+    id: `fluxo-aviso-atualizacao-${tema}`, tema, toca: ['renderer/fork/updater/'],
+    descricao: 'Aviso de atualização: notas inteiras, setas rolam o texto e trocam de botão, B fecha',
+    rodar: (page, h) => naTelaDoAlly(page, async () => {
+      if (!(await ate(page, `!!(window.FORK_UPDATER && window.FORK_MODAL && !FORK_MODAL.top())`, 15000))) await page.evaluate(`FORK_MODAL.closeAll()`);
+      await h.app.evaluate(({ BrowserWindow }) => {
+        const itens = n => Array.from({ length: n }, (_, i) => `**Item ${i + 1}:** a lista de opções das Configurações do Console agora é igual à do Desktop, com as mesmas categorias. Vale para o controle e para o mouse, na mesma ordem e com os mesmos nomes.`);
+        const st = { state: 'available', hasUpdate: true, currentVersion: '1.38.0', latestVersion: '9.9.0-nightling.7', publishedAt: '2026-12-23T12:00:00Z', assetSize: 190000000, sections: [{ heading: 'Novidades', items: itens(6) }, { heading: 'Melhorias e Correções', items: itens(3) }] };
+        BrowserWindow.getAllWindows().forEach(w => w.webContents.send('fork:updaterState', st));
+      });
+      if (!(await ate(page, `!!document.querySelector('.fk-upd-modal .fk-rn-item')`, 15000))) return 'o aviso não abriu';
+      await print(page, `aviso-atualizacao-${tema}`);
+      const m = await page.evaluate(`(() => {
+        const b = document.querySelector('.fk-upd-body'), r = document.querySelector('.fk-upd-modal').getBoundingClientRect();
+        return { cortado: [...document.querySelectorAll('.fk-upd-modal .fk-rn-desc, .fk-upd-foot-sub, .fk-upd-notes-title')].filter(e => e.scrollWidth > e.clientWidth + 1).length, largo: b.scrollWidth > b.clientWidth + 1, dentro: r.top >= 0 && r.bottom <= innerHeight, margem: new Set(['.fk-upd-notes-title', '.fk-rn-head', '.fk-rn-ico', '.fk-upd-foot-sub'].map(q => Math.round(document.querySelector('.fk-upd-modal ' + q).getBoundingClientRect().left))).size };
+      })()`);
+      if (m.cortado || m.largo || !m.dentro || m.margem !== 1) return `aviso fora do lugar: ${JSON.stringify(m)}`;
+      await page.keyboard.press('ArrowDown'); await page.waitForTimeout(250);
+      if (!(await page.evaluate(`document.querySelector('.fk-upd-body').scrollTop > 20`))) return 'a seta para baixo não rolou as notas';
+      await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(250);
+      if (!(await page.evaluate(`!!document.querySelector('.fk-upd-btn-later.fk-pad-focus')`))) return 'a seta para o lado não chegou em Mais tarde';
+      await page.keyboard.press('Escape');
+      if (!(await ate(page, `!document.querySelector('.fk-upd-modal')`, 3000))) return 'B não fechou o aviso';
+      if (tema === 'console') return null;
+      // Registro de alterações do Desktop: a mesma lista, com o texto inteiro
+      await page.waitForTimeout(500);
+      const erro = (await inicio(page, 'recomp-hub')) || (await nav(page, 'settings')); if (erro) return erro;
+      if (!(await ate(page, `!!document.querySelector('.fkds-nav-btn[data-ds-sec=changelog]')`, 6000))) return 'as Configurações do Desktop não abriram';
+      await page.evaluate(`document.querySelector('.fkds-nav-btn[data-ds-sec=changelog]').click()`);
+      if (await ate(page, `!!document.querySelector('.fkds-cl-head[aria-expanded="false"]') && !document.querySelector('.fkds-cl-item.open')`, 3000)) await page.evaluate(`document.querySelector('.fkds-cl-head').click()`);
+      if (!(await ate(page, `!!document.querySelector('.fk-rn-host .fk-rn-ico')`, 6000))) return 'o Registro do Desktop não mostrou os ícones';
+      await print(page, 'registro-desktop');
+      return page.evaluate(`[...document.querySelectorAll('.fk-rn-host .fk-rn-more')].every(e => e.offsetParent) ? null : 'o Registro do Desktop escondeu parte do texto'`);
+    }).finally(() => h.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => w.webContents.send('fork:updaterState', { state: 'idle', hasUpdate: false, latestVersion: '' }))))
+  }))
 ];

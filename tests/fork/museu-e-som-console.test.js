@@ -22,10 +22,10 @@ test('app.js: padrão soundTheme é xbox, BS_FORK_BRIDGE expõe applySound e ope
   assert.match(src, /if\(!mmWant\)ambient\(true\)/);
 });
 
-test('console-settings.js: categoria nativa Som existe com controles ao vivo sem abrir tela antiga', () => {
-  const src = read('renderer/fork/theme/console-settings.js');
-  assert.match(src, /\{\s*id:\s*'sound',\s*icon:\s*ICONS\.sound,\s*name:\s*t\('Som'\)\s*\}/);
-  assert.match(src, /LEGACY\s*=\s*\{[^}]*audio:\s*'sound'/);
+test('Configurações do Console: a seção Som existe em Aparência e som com controles ao vivo sem abrir tela antiga', () => {
+  const src = read('renderer/fork/theme/console-settings.js') + read('renderer/fork/theme/console-settings-rows.js');
+  assert.match(src, /section: t\('Som'\), id: 'toggleSound'/);
+  assert.match(src, /ALIAS = \{[^}]*sound: 'appearance', audio: 'appearance'/);
   for (const id of ['toggleSound', 'soundTheme', 'soundVolume', 'bootSound', 'musicTrack', 'musicVolume', 'toggleMuseumRoom', 'audioOut']) {
     assert.match(src, new RegExp(`id:\\s*'${id}'`), `esperava opção nativa ${id} em Som`);
   }

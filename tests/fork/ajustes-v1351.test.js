@@ -31,7 +31,7 @@ test('perfis: main/fork/index.js suprime askWhoPlays na troca de modo e registra
 });
 
 test('perfis: Configurações Console e Desktop expõem seletor Perfil ao iniciar e corrigem leitura/abertura', () => {
-  const cs = read('renderer', 'fork', 'theme', 'console-settings.js');
+  const cs = read('renderer', 'fork', 'theme', 'console-settings.js') + read('renderer', 'fork', 'theme', 'console-settings-rows.js');
   const ds = read('renderer', 'fork', 'desktop', 'desktop-settings-native.js');
 
   assert.match(cs, /id:\s*'autoLoginProfile'/);

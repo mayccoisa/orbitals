@@ -5,6 +5,8 @@ What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), sh
 ## [1.39.0-nightling.5] · 2026-12-23
 
 ### What's new
+- **Same Settings in both modes:** Console mode now has the same categories and options as Desktop mode, with the same names and in the same order.
+- **Cleaner release notes window:** each item shows only the essentials. "Show details" opens the full text and, on a controller, up and down scroll the notes.
 - **Sound and notice when you take a screenshot:** with a game open, a screenshot plays the sound and shows "Capture saved" in the corner, even with Silence in game on. It also works for screenshots taken by other programs, such as Game Bar, in your capture source folders. If a screenshot from the Orbitals shortcut fails, it tells you.
 - **Volume bar in Console mode:** when the device starts straight into Orbitals, changing the volume shows a bar with the level.
 

@@ -11,12 +11,12 @@
 .fkcs-status:empty{display:none}
 .fkcs-backdrop ~ .fk-modal-backdrop{z-index:var(--fk-z-modal,1200)}
 .fkcs-l1{flex:1;min-height:0;display:flex;justify-content:center;padding:var(--gap) var(--gx) var(--px)}
-.fkcs-l1-list{width:min(100%,max(720px,calc(1120 * var(--u))));min-height:0;overflow-y:auto;padding:4px 6px var(--px)}
+.fkcs-l1-list{width:min(100%,max(720px,calc(1120 * var(--u))));min-height:0;gap:0;overflow-y:auto;padding:4px 6px}
 :is(.fkcs-l1-list,.fkcs-list,.fkcs-picker-list)::-webkit-scrollbar{width:3px}
 :is(.fkcs-l1-list,.fkcs-list,.fkcs-picker-list)::-webkit-scrollbar-track{background:rgba(255,255,255,.06)}
 :is(.fkcs-l1-list,.fkcs-list,.fkcs-picker-list)::-webkit-scrollbar-thumb{background:rgba(255,255,255,.36);border-radius:3px}
 .fkcs-l1-item,.fkcs-row,.fkcs-picker-opt{position:relative;width:100%;display:flex;align-items:center;background:transparent;border:1.5px solid transparent;border-radius:2px;color:var(--txt-2);font:inherit;text-align:start;cursor:pointer;outline:none;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}
-.fkcs-l1-item{gap:var(--px);min-height:max(60px,calc(78 * var(--u)));padding:var(--gap) var(--px)}
+.fkcs-l1-item{gap:var(--px);min-height:max(52px,calc(70 * var(--u)));padding:4px var(--px)}
 .fkcs-row{flex-shrink:0;gap:var(--px);min-height:var(--row-h);padding:var(--gap) var(--px)}
 .fkcs-picker-opt{gap:var(--gap);min-height:max(50px,calc(60 * var(--u)));padding:var(--gap) var(--px);font-size:var(--fs-body)}
 .fkcs-l1-item::after,.fkcs-row::after,.fkcs-picker-opt::after{content:"";position:absolute;left:var(--px);right:var(--px);bottom:-1px;height:1px;background:var(--line)}
@@ -33,7 +33,7 @@
 .fkcs-l1-item.fk-pad-focus .fkcs-l1-meta,.fkcs-row.fk-pad-focus .fkcs-state,.fkcs-picker-opt.fk-pad-focus .fkcs-picker-hint{color:var(--txt-2)}
 .fkcs-body{flex:1;min-height:0;display:grid;grid-template-columns:max(250px,calc(400 * var(--u))) 1fr;gap:max(36px,calc(68 * var(--u)));padding:0 var(--gx) var(--px)}
 .fkcs-cats{align-self:start;display:flex;flex-direction:column;gap:2px;padding:4px 0}
-.fkcs-cat{display:flex;align-items:center;gap:var(--gap);min-height:max(46px,calc(60 * var(--u)));padding:0 var(--px);border:1.5px solid transparent;border-radius:2px;background:transparent;color:var(--txt-muted);font:inherit;font-size:var(--fs-body);text-align:start;cursor:pointer;outline:none;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}
+.fkcs-cat{display:flex;align-items:center;gap:var(--gap);min-height:max(42px,calc(60 * var(--u)));padding:0 var(--px);border:1.5px solid transparent;border-radius:2px;background:transparent;color:var(--txt-muted);font:inherit;font-size:var(--fs-body);text-align:start;cursor:pointer;outline:none;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}
 .fkcs-cat-ico{display:inline-flex;width:max(18px,calc(22 * var(--u)));height:max(18px,calc(22 * var(--u)));flex-shrink:0}
 .fkcs-cat.is-active{color:var(--txt);font-weight:500}
 .fkcs-cat:hover:not(.fk-pad-focus){color:var(--txt-2)}

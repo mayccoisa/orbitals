@@ -192,7 +192,7 @@ export const FLUXOS = [
       await page.evaluate(`(() => { if (window.FORK_MODAL) FORK_MODAL.closeAll(); FORK_CONSOLE.goSection('settings'); })()`);
       // as Configurações do Console são uma camada própria (console-settings.js), carregada sob demanda
       if (!(await ate(page, `!!(window.FORK_CONSOLE_SETTINGS && FORK_CONSOLE_SETTINGS.open)`, 8000))) return 'Console: as Configurações não carregaram';
-      await page.evaluate(`FORK_CONSOLE_SETTINGS.open({ category: 'system' })`);
+      await page.evaluate(`FORK_CONSOLE_SETTINGS.open({ category: 'updates' })`);
       const linha = '.fkcs-row[data-cfg="app.shortcuts"]';
       if (!(await ate(page, `!!document.querySelector('${linha}') && document.querySelector('${linha}').innerText.includes('Criar atalhos')`, 8000))) {
         const visto = await page.evaluate(`(() => { const r = document.querySelector('${linha}'); return r ? r.innerText.slice(0, 80) : 'sem a linha'; })()`);

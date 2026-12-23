@@ -5,6 +5,8 @@ Todas as novidades e melhorias das versões oficiais do **Orbitals Game** (`mayc
 ## [1.39.0-nightling.5] - 2026-12-23
 
 ### Novidades
+- **Configurações iguais nos dois modos:** o modo Console agora tem as mesmas categorias e opções do modo Desktop, com os mesmos nomes e na mesma ordem.
+- **Janela de novidades mais limpa:** cada item mostra só o essencial. "Ver detalhes" abre o texto inteiro e, no controle, cima e baixo rolam as notas.
 - **Som e aviso na hora do print:** com o jogo aberto, o print toca o som e mostra "Captura salva" no canto da tela, mesmo com Silenciar em jogo ligado. Vale também para prints feitos por outros programas, como a Barra de Jogos, nas pastas de origem das suas capturas. Se o print pelo atalho do Orbitals falhar, ele avisa.
 - **Barra de volume no modo Console:** quando o aparelho inicia direto no Orbitals, mudar o volume mostra uma barra com o nível.
 

@@ -13,7 +13,7 @@
   const lojasCtx = () => (root.FORK_CONSOLE && root.FORK_CONSOLE.getCtx && root.FORK_CONSOLE.getCtx()) || null;
   const PC_STORES = [['epic', 'Epic Games'], ['gog', 'GOG Galaxy'], ['xbox', 'Xbox (Microsoft Store)'], ['ubisoft', 'Ubisoft Connect'], ['ea', 'EA app']];
   const RA_STATE = { ok: t('Conectado'), 'signed-out': t('Sem login'), off: t('Conquistas desligadas'), 'other-user': t('Outra conta'), unknown: t('Não verificado') };
-  const PAGES = { library: t('Consoles, emuladores e lojas'), recomp: t('Recompilações'), ach: t('Contas de conquistas') };
+  const PAGES = { library: t('Consoles e emuladores') }; // as outras páginas entram direto na categoria (console-settings-rows.js)
 
   let snap = {};
   const busy = {};
@@ -131,29 +131,46 @@
         const cur = hidden[addPick % hidden.length];
         out.push({ section: vis.length ? '' : t('Consoles e emuladores'), id: 'addConsole', cfg: 'systems.add', type: 'select', title: t('Adicionar console'), sub: t('Escolha com ‹ › e confirme para mostrar o console aqui'), val: cur.name });
       }
+      return out;
+    }
+    if (page === 'stores') {
+      const out = [];
       const st = cfg.steam || {};
-      out.push({ section: 'Steam', id: 'sw:steam.enabled', cfg: 'steam.enabled', type: 'toggle', title: t('Jogos da Steam'), sub: t('Lê os jogos instalados pela Steam'), on: st.enabled !== false });
+      out.push({ section: t('Lojas de PC'), id: 'sw:steam.enabled', cfg: 'steam.enabled', type: 'toggle', title: 'Steam', sub: t('Lê os jogos instalados pela Steam'), on: st.enabled !== false });
       out.push({ id: 'steamPath', cfg: 'steam.path', type: 'action', title: t('Pasta da Steam'), sub: st.path || 'Detectada automaticamente', btn: t('Escolher') });
-      out.push({ id: 'sw:steam.hideTools', cfg: 'steam.hideTools', type: 'toggle', title: t('Esconder ferramentas da Steam'), sub: t('Tira Proton, redistribuíveis e servidores da biblioteca'), on: !!st.hideTools });
+      out.push({ id: 'sw:steam.hideTools', cfg: 'steam.hideTools', type: 'toggle', title: t('Esconder ferramentas da Steam'), sub: t('Tira Proton, redistribuíveis e servidores da biblioteca'), on: st.hideTools !== false });
       const pc = cfg.pc || {};
-      PC_STORES.forEach(([k, n], i) => out.push({ section: i === 0 ? t('Lojas de PC') : '', id: `sw:pc.${k}`, cfg: `pc.${k}`, type: 'toggle', title: n, sub: t('Mostra os jogos instalados por esta loja'), on: pc[k] !== false }));
+      PC_STORES.forEach(([k, n]) => out.push({ id: `sw:pc.${k}`, cfg: `pc.${k}`, type: 'toggle', title: n, sub: t('Mostra os jogos instalados por esta loja'), on: pc[k] !== false }));
       // Jogos não instalados (IMPORTAR-LOJAS-PLAN D15): mesmo valor do controle de dentro da biblioteca (ctx do Console).
       const LR = root.FORK_LOJAS_RULES;
       const libs = LR ? LR.settingsRows(lojasCtx(), LR.accountStores((snap.steamDl && snap.steamDl.config) || {})) : [];
       if (libs.length) libs.forEach((l, i) => out.push({ section: i === 0 ? t('Jogos não instalados') : '', id: `ni:${l.id}`, cfg: 'lojas.notInstalled', type: 'toggle', title: l.name, sub: t('Mostrar não instalados · {loja}', { loja: l.sub }), on: l.on }));
       else out.push({ section: t('Jogos não instalados'), id: 'niVazio', cfg: 'lojas.notInstalled', type: 'note', title: t('Nenhuma loja com conta ainda'), sub: t('Aparece aqui quando você liga a conta da Steam em Contas de conquistas') });
-      const loc = snap.local || {};
-      out.push({ section: t('Automático'), id: 'sw:emuSetup.auto', cfg: 'emuSetup.auto', type: 'toggle', title: t('Ajustar os emuladores sozinho'), sub: t('Configura controle e pastas do emulador ao abrir o jogo'), on: (cfg.emuSetup || {}).auto !== false });
-      out.push({ id: 'sw:local.tagDriveAsFeature', cfg: 'local.tagDriveAsFeature', type: 'toggle', title: t('Marcar a letra do HD nos jogos'), sub: t('Selo da unidade (HD D:, HD F:) para filtrar por disco'), on: !!loc.tagDriveAsFeature });
       return out;
+    }
+    if (page === 'local') {
+      const loc = snap.local || {};
+      const pastas = Array.isArray(loc.pastas) ? loc.pastas : [];
+      return [
+        ...(pastas.length ? pastas.map((p, i) => ({ section: i ? '' : t('Jogos locais'), id: `rmlocal:${p}`, cfg: 'local.folders', type: 'action', title: base(p) || p, sub: p, btn: t('Remover') }))
+          : [{ section: t('Jogos locais'), id: 'localVazio', type: 'note', title: t('Nenhuma pasta monitorada ainda'), sub: t('Adicione a pasta onde ficam seus jogos de PC.') }]),
+        { id: 'localAdd', cfg: 'local.addFolder', type: 'action', title: t('Adicionar pasta'), sub: t('Jogo novo copiado nela aparece sozinho'), btn: t('Adicionar') },
+        { id: 'localScan', cfg: 'local.scan', type: 'action', title: t('Procurar jogos nas pastas'), sub: t('Confere as pastas monitoradas'), btn: busy.localScan ? t('Procurando…') : t('Procurar agora') },
+        { id: 'localExe', cfg: 'local.addExe', type: 'action', title: t('Adicionar .exe'), sub: t('Escolha o programa de um jogo fora das pastas'), btn: t('Escolher') },
+        { id: 'sw:local.tagDriveAsFeature', cfg: 'local.tagDriveAsFeature', type: 'toggle', title: t('Marcar a letra do HD nos jogos'), sub: t('Selo da unidade (HD D:, HD F:) para filtrar por disco'), on: !!loc.tagDriveAsFeature }
+      ];
+    }
+    if (page === 'emu') {
+      return [{ section: t('Emuladores'), id: 'sw:emuSetup.auto', cfg: 'emuSetup.auto', type: 'toggle', title: t('Ajuste automático dos emuladores'), sub: t('O Orbitals configura controle, tela cheia e gráficos de cada emulador ao abrir o jogo.'), on: (cfg.emuSetup || {}).auto !== false }];
     }
     if (page === 'recomp') {
       const rc = snap.recomp || {};
       const dirs = rc.dirs || [];
       return [
-        { section: 'RecompLauncher', id: 'recompOpen', cfg: 'recomp.open', type: 'action', title: t('Abrir o launcher'), sub: rc.launcherPath ? base(rc.launcherPath) : 'Baixa e abre o RecompLauncher', btn: t('Abrir') },
+        { section: t('Recompilações'), id: 'recompOpen', cfg: 'recomp.open', type: 'action', title: t('Abrir o launcher'), sub: rc.launcherPath ? base(rc.launcherPath) : 'Baixa e abre o RecompLauncher', btn: t('Abrir') },
         { id: 'recompPick', cfg: 'recomp.launcher', type: 'action', title: t('Escolher o launcher'), sub: t('Use um RecompLauncher que já está no PC'), btn: t('Escolher') },
-        { section: t('Pastas monitoradas'), id: 'recompAdd', cfg: 'recomp.dirs', type: 'action', title: t('Adicionar pasta'), sub: dirs.length ? dirs.map(base).join(', ') : t('Nenhuma pasta ainda'), btn: t('Adicionar') }
+        ...dirs.map(d => ({ id: `rmrecomp:${d}`, cfg: 'recomp.dirs', type: 'action', title: base(d) || d, sub: d, btn: t('Remover') })),
+        { id: 'recompAdd', cfg: 'recomp.dirs', type: 'action', title: t('Adicionar pasta de recompilações'), sub: t('Pasta que o Orbitals acompanha'), btn: t('Adicionar') }
       ];
     }
     if (page === 'ach') {
@@ -271,7 +288,7 @@
         return t('Preferência salva.');
       }
       cfg[ns] = cfg[ns] || {};
-      const cur = ns === 'steam' && key === 'hideTools' ? !!cfg[ns][key] : cfg[ns][key] !== false;
+      const cur = cfg[ns][key] !== false;
       cfg[ns][key] = !cur;
       await saveCfg();
       if (ns === 'steam' || ns === 'pc') rescan();
@@ -279,6 +296,18 @@
     }
     if (id.startsWith('sys:')) {
       return { openSub: id };
+    }
+    if (id.startsWith('rmlocal:')) {
+      if (!f.localRemoveFolder) return '';
+      const r = await f.localRemoveFolder(id.slice(8));
+      if (r && r.state) snap.local = r.state;
+      return t('Pasta removida.');
+    }
+    if (id.startsWith('rmrecomp:')) {
+      if (!f.recompRemoveDir) return '';
+      const r = await f.recompRemoveDir(id.slice(9));
+      if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs });
+      return t('Pasta removida.');
     }
     if (id.startsWith('scan:')) {
       const sysId = id.slice(5);
@@ -331,6 +360,9 @@
         return { openSub: `sys:${cur.id}`, msg: t('{console} adicionado. Configure o emulador e a pasta de jogos.', { console: cur.name }) };
       }
       case 'steamPath': { const p = await pickPath('folder', t('Escolha a pasta da Steam')); if (!p) return ''; cfg.steam = cfg.steam || {}; cfg.steam.path = p; await saveCfg(); rescan(); return t('Pasta da Steam salva.'); }
+      case 'localAdd': { if (!f.localAddFolder) return ''; const r = await f.localAddFolder(); if (r && r.state) snap.local = r.state; return !r || r.canceled ? '' : r.error || t('Pasta adicionada.'); }
+      case 'localExe': { if (!f.localPickAndAddExe) return ''; const r = await f.localPickAndAddExe(); if (r && r.state) snap.local = r.state; return !r || r.canceled ? '' : r.error || t('Jogo adicionado.'); }
+      case 'localScan': { if (!f.localScan) return ''; await step('localScan', () => f.localScan()); if (f.localState) snap.local = await f.localState(); return t('Procura concluída.'); }
       case 'recompOpen': if (f.recompOpenLauncher) await f.recompOpenLauncher(); return '';
       case 'recompPick': if (f.recompPickLauncher) await f.recompPickLauncher(); if (f.recompState) snap.recomp = await f.recompState(); return '';
       case 'recompAdd': { if (!f.recompAddDir) return ''; const r = await f.recompAddDir(); if (r && r.dirs) snap.recomp = Object.assign({}, snap.recomp, { dirs: r.dirs }); return r && r.canceled ? '' : t('Pasta adicionada.'); }
