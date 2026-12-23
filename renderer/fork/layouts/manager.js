@@ -2229,7 +2229,7 @@ window.FORK_HUB = (() => {
     if (!st || !st.show) return false;
     onbLoad = onbLoad || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fork/onboarding/onboarding-ui.js'; s.onload = ok; s.onerror = () => { onbLoad = null; no(new Error('onboarding-ui.js não carregou')); }; document.head.appendChild(s); });
     await onbLoad;
-    if (!window.FORK_LOJAS_CONTAS) await loadScriptOnce('fork/util/lojas-contas.js', lcRef).catch(e => console.warn('[fork:lojas]', e.message)); // sem ele o passo fica sem o Entrar
+    if (!window.FORK_LOJAS_CONTAS) await loadScriptOnce('fork/util/lojas-contas.js', lcRef).catch(e => console.warn('[fork:lojas]', e.message)); // sem ele o passo fica sem as lojas
     return window.FORK_ONBOARDING.open(st);
   }
   async function mountOnboardingChecklist(host, opts) {

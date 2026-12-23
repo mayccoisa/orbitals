@@ -105,10 +105,41 @@ async function contas(page, h, tema) {
   }
 }
 
+// Primeiro uso, passo Jogos de PC: a linha de cada loja com o liga/desliga e o Entrar
+async function primeiroUso(page, h) {
+  try {
+    if (!(await ligar(h.app))) return 'o gancho das lojas falsas não entrou; parei antes de clicar';
+    await page.evaluate(`(async () => {
+      for (const s of ['fork/util/lojas-contas.js', 'fork/onboarding/onboarding-ui.js']) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = s; e.onload = ok; e.onerror = () => no(new Error(s)); document.head.appendChild(e); });
+      await FORK_ONBOARDING.open({ show: true, step: 'pc', redo: true });
+    })()`);
+    if (!(await ate(page, `document.querySelectorAll('.fko [data-store]').length >= 3`, 15000))) return 'o passo Jogos de PC não mostrou as lojas';
+    const antes = await page.evaluate(`document.querySelector('.fko [data-store="gog"]').getAttribute('aria-checked')`);
+    await page.locator('.fko [data-store="gog"]').click({ timeout: 5000 });
+    if (await page.evaluate(`document.querySelector('.fko [data-store="gog"]').getAttribute('aria-checked')`) === antes) return 'ligar e desligar a loja não mudou o botão';
+    await page.locator('.fko [data-store="gog"]').click({ timeout: 5000 });
+    if (await page.locator('.fko [data-conta]').count() !== 2) return 'Entrar deveria aparecer só na Epic e na GOG';
+    await page.locator('.fko [data-conta="entrar:epic"]').click({ timeout: 5000 });
+    if (!(await ate(page, `/jogador_e2e · 3 jogos na conta/.test((document.querySelector('.fko') || {}).innerText || '') && !!document.querySelector('.fko [data-conta="atualizar:epic"]')`, 8000))) return 'Entrar na Epic não virou conta conectada';
+    const fora = await page.evaluate(`[...document.querySelectorAll('.fko .fko-cons li')].filter(l => [...l.children].some(c => c.getBoundingClientRect().right > l.getBoundingClientRect().right + 1)).length`);
+    if (fora) return fora + ' linha(s) com botão para fora';
+    if (h.telas) { await page.waitForTimeout(500); await page.screenshot({ path: path.join(h.telas, 'lojas-primeiro-uso.png') }); }
+    return null;
+  } finally {
+    await page.evaluate(`Promise.all([boxshelf.fork.lojasLogout('epic'), boxshelf.fork.lojasLogout('gog')])`).catch(() => {});
+    await page.evaluate(`window.FORK_ONBOARDING && FORK_ONBOARDING.close()`).catch(() => {});
+    await h.app.evaluate(({ shell }) => { if (global.__e2eLojas) { shell.openExternal = global.__e2eLojas.orig; delete global.__e2eLojas; } }).catch(() => {});
+  }
+}
+
 const TOCA = ['main/fork/lojas', 'renderer/fork/util/lojas', 'renderer/fork/util/mesmo-jogo', 'renderer/fork/util/confirm', 'renderer/fork/desktop/desktop-lojas', 'renderer/fork/layouts/manager', 'renderer/fork/theme/console-settings', 'renderer/fork/desktop/desktop-settings'];
 export const FLUXOS_LOJAS_CONTAS = ['console', 'padrao'].map(tema => ({
   id: con(tema), tema, toca: TOCA,
   descricao: 'Contas da Epic e da GOG: entrar, não instalados na Biblioteca, card único, Instalar por qual loja e Desconectar',
   rodar: (page, h) => contas(page, h, tema)
-}));
+})).concat({
+  id: 'fluxo-con-lojas-primeiro-uso', tema: 'console', toca: ['renderer/fork/onboarding/onboarding-ui', 'renderer/fork/util/lojas-contas'],
+  descricao: 'Primeiro uso, Jogos de PC: ligar e desligar a loja e entrar na conta da Epic',
+  rodar: primeiroUso
+});
 function con(tema) { return tema === 'console' ? 'fluxo-con-lojas-contas' : 'fluxo-desk-lojas-contas'; }

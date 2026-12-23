@@ -54,6 +54,31 @@
     return t({ one: '{loja}: 1 jogo na conta.', other: '{loja}: {n} jogos na conta.' }, { loja, n: r.count || 0 });
   }
 
-  root.FORK_LOJAS_CONTAS = { STORES, has, view, falha, run };
+  // Passo Jogos de PC do onboarding: a linha de cada loja (ligar e desligar) e a conta, opcional, dá para pular
+  let contas = null;
+  const conta = id => (contas && has(id) ? view(contas, id) : null);
+  const passo = {
+    async load(fork) { contas = fork && fork.lojasState ? await fork.lojasState() : null; },
+    linha([id, label], on, esc, fx) {
+      const v = conta(id);
+      const st = id === 'steam' ? `<div class="st${on.steamPath ? ' ok' : ''}">${on.steamPath ? t('Encontrada em {p}', { p: esc(on.steamPath) }) : t('Não encontrada neste PC')}</div>`
+        : v ? `<div class="st wrap${v.warn ? ' err' : v.sair ? ' ok' : ''}">${esc(v.sair ? v.sub : t('Entre na conta para ver também o que você não instalou (opcional)'))}</div>` : '';
+      const btn = v ? `<div class="acts"><button type="button" class="fko-btn" data-conta="${v.act}:${id}" aria-label="${esc(v.btn + ' · ' + v.name)}" ${fx('onb-stores', 'onb-lc-' + id, 'ok:' + v.btn)}>${esc(v.btn)}</button></div>` : '<span></span>';
+      return `<li><button type="button" class="fko-tg" role="switch" aria-checked="${!!on[id]}" aria-label="${esc(label)}" data-store="${id}" ${fx('onb-stores', 'onb-st-' + id, t('ok:Ligar ou desligar'))}></button>
+            <div style="min-width:0"><div class="nm">${esc(label)}</div>${st}</div>${btn}</li>`;
+    },
+    wire(back, { fork, run: fazer, say, show }) {
+      back.querySelectorAll('[data-conta]').forEach(b => b.addEventListener('click', () => fazer(async () => {
+        const [act, id] = b.getAttribute('data-conta').split(':');
+        say(act === 'entrar' ? t('Termine o login na janela que abriu.') : '');
+        const msg = await run(fork, act, id);
+        await passo.load(fork);
+        await show('pc');
+        say(msg);
+      })));
+    }
+  };
+
+  root.FORK_LOJAS_CONTAS = { STORES, has, view, falha, run, passo };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.FORK_LOJAS_CONTAS;
 })(typeof window !== 'undefined' ? window : globalThis);

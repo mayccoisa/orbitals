@@ -135,8 +135,7 @@ window.FORK_ONBOARDING = (() => {
         body: `<h1>${t('Jogos de PC')}</h1>
           <p class="lead">${t('Os jogos das suas lojas entram sozinhos. Você também pode apontar pastas de jogos locais e o RecompLauncher.')}</p>
           <div class="fko-sec">${t('Lojas de PC')}</div>
-          <ul class="fko-cons">${STORES.map(([id, label]) => `<li><button type="button" class="fko-tg" role="switch" aria-checked="${!!stores[id]}" aria-label="${esc(label)}" data-store="${id}" ${fx('onb-stores', 'onb-st-' + id, t('ok:Ligar ou desligar'))}></button>
-            <div style="min-width:0"><div class="nm">${esc(label)}</div>${id === 'steam' ? `<div class="st${stores.steamPath ? ' ok' : ''}">${stores.steamPath ? t('Encontrada em {p}', { p: esc(stores.steamPath) }) : t('Não encontrada neste PC')}</div>` : contaSt(id)}</div>${contaBtn(id)}</li>`).join('')}</ul>
+          <ul class="fko-cons">${STORES.map(s => lj('linha', s, stores, esc, fx)).join('')}</ul>
           <div class="fko-sec">${t('Jogos locais (fora das lojas)')}</div>
           <p class="fko-sub">${t('Pastas onde ficam jogos instalados por fora. Jogo novo copiado ali aparece sozinho na biblioteca.')}</p>
           <ul class="fko-cons">${pastas.length ? pastas.map(p => `<li><span></span><div style="min-width:0"><div class="nm">${esc(shortPath(p))}</div><div class="st ok">${t('Pasta monitorada')}</div></div><span></span></li>`).join('')
@@ -395,14 +394,13 @@ window.FORK_ONBOARDING = (() => {
 
   async function detectPcAndConsoles() {
     const b = bs(), f = api();
-    const [res, det, loc, rec, lojas] = await Promise.all([
+    const [res, det, loc, rec] = await Promise.all([
       b.getConfig(),
       safe(b.detect()),
       safe(f && f.localState && f.localState()),
       safe(f && f.recompState && f.recompState()),
-      safe(f && f.lojasState && f.lojasState())
+      safe(lj('load', f))
     ]);
-    contas = lojas;
     const cfg = res.config;
     localSt = loc;
     recompSt = rec;
@@ -425,19 +423,8 @@ window.FORK_ONBOARDING = (() => {
     stores.apps = (det && det.apps) || {};
   }
 
-  // Conta da loja no passo Jogos de PC (IMPORTAR-LOJAS-PLAN D6): opcional, dá para pular
-  let contas = null;
-  const LC = () => window.FORK_LOJAS_CONTAS;
-  const conta = id => (LC() && contas && LC().has(id) ? LC().view(contas, id) : null);
-  const contaSt = id => { const v = conta(id); return v ? `<div class="st wrap${v.warn ? ' err' : v.sair ? ' ok' : ''}">${esc(v.sair ? v.sub : t('Entre na conta para ver também o que você não instalou (opcional)'))}</div>` : ''; };
-  const contaBtn = id => { const v = conta(id); return v ? `<div class="acts"><button type="button" class="fko-btn" data-conta="${v.act}:${id}" aria-label="${esc(v.btn + ' · ' + v.name)}" ${fx('onb-stores', 'onb-lc-' + id, 'ok:' + v.btn)}>${esc(v.btn)}</button></div>` : '<span></span>'; };
-  async function doConta(act, id) {
-    say(act === 'entrar' ? t('Termine o login na janela que abriu.') : '');
-    const msg = await LC().run(api(), act, id);
-    contas = await api().lojasState();
-    await show('pc');
-    say(msg);
-  }
+  // As linhas e as contas das lojas moram em util/lojas-contas.js
+  const lj = (f, ...a) => (window.FORK_LOJAS_CONTAS ? window.FORK_LOJAS_CONTAS.passo[f](...a) : '');
 
   async function savePc() {
     const b = bs();
@@ -872,7 +859,7 @@ window.FORK_ONBOARDING = (() => {
       stores[id] = !stores[id];
       btn.setAttribute('aria-checked', String(stores[id]));
     }));
-    back.querySelectorAll('[data-conta]').forEach(btn => btn.addEventListener('click', () => { const [act, id] = btn.getAttribute('data-conta').split(':'); run(() => doConta(act, id)); }));
+    lj('wire', back, { fork: api(), run, say, show });
     back.querySelectorAll('[data-lang]').forEach(btn => btn.addEventListener('click', () => { if (window.FORK_I18N) window.FORK_I18N.set(btn.getAttribute('data-lang')); }));
     back.querySelectorAll('[data-get]').forEach(btn => btn.addEventListener('click', () => run(() => getOne(btn.getAttribute('data-get')))));
     back.querySelectorAll('[data-emu]').forEach(btn => btn.addEventListener('click', () => run(() => pickEmu(btn.getAttribute('data-emu')))));
