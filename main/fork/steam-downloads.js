@@ -11,7 +11,7 @@ const path = require('path');
 const vdf = require('../vdf');
 const { isTool, steamRoot, probeLibraries } = require('../steam');
 const { mapLimit } = require('./util/fsx');
-const { createContentLog, lerLinhas, novoLeitor, aplicarLog } = require('./steam-content-log');
+const { createContentLog, aplicarLog } = require('./steam-content-log');
 
 const OWNED_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutos (para jogos recém-comprados aparecerem rápido)
 const ATIVOS = new Set(['downloading', 'staging', 'starting', 'verifying']);
@@ -46,7 +46,7 @@ function classifyStateFlags(flags, bytesDownloaded, bytesToDownload, bytesStaged
   else if (f & (2097152 | 4194304)) state = 'staging';
   else if (f & 1048576) state = 'downloading';
   else if (isRunning) {
-    if (downloadDone && stagingDone && isFullyInstalled) state = 'installed';
+    if (downloadDone && stagingDone && isFullyInstalled && !isUpdateReq) state = 'installed';
     else state = gravando ? 'staging' : bTot > 0 ? 'downloading' : 'starting';
   } else if (isFullyInstalled && !isUpdateReq) state = 'installed'; // ignora pasta residual em steamapps/downloading/<appid>
   else if (isQueued) state = 'queued';
@@ -146,12 +146,6 @@ async function resolveLocalSteamCover(rootDir, appid, fileUrl) {
   return '';
 }
 
-function parseContentLogSpeed(tailText) {
-  const { taxa } = lerLinhas(novoLeitor(), tailText);
-  const mbps = taxa ? taxa.mbps : 0;
-  return { mbps: Math.round(mbps * 10) / 10, mbPerSec: Math.round((mbps / 8) * 10) / 10 };
-}
-
 function buildSteamUri(action, appid) {
   const act = String(action || '').trim();
   if (!ALLOWED_ACTIONS.has(act)) {
@@ -209,13 +203,13 @@ function createSteamDownloadsManager(opts = {}) {
 
   let config = { steamId: '', apiKeyEnc: '', apiKeyPlain: '' };
   let ownedCache = { fetchedAt: 0, steamId: '', games: [] };
-  const contentLog = createContentLog({ log });
+  const contentLog = createContentLog({ log, ...(opts.steamAberta ? { steamAberta: opts.steamAberta } : {}) });
   let lastSnapshot = null;
   let prevStates = new Map(); // appid -> state
   let lastKnownByAppId = new Map(); // appid -> último item válido (evita sumir durante escrita atômica da Steam)
   let watchers = [];
   let debounceTimer = null;
-  let activePollTimer = null;
+  let activePollTimer = null, activePollMs = 0;
   let disposed = false;
 
   function encryptKey(plain) {
@@ -371,22 +365,23 @@ function createSteamDownloadsManager(opts = {}) {
     let speed = { mbps: 0, mbPerSec: 0 };
     if (items.some(it => it.state !== 'installed' && it.state !== 'uninstalled')) {
       const doLog = await contentLog.read(rootDir);
-      for (const it of items) aplicarLog(it, doLog.apps.get(it.appid));
+      for (const it of items) aplicarLog(it, doLog.apps.get(it.appid), doLog.existe);
       if (items.some(it => ATIVOS.has(it.state))) speed = doLog.speed;
     }
     return { rootDir, libs, items, speed };
   }
 
-  function syncActivePoller(hasActive) {
-    if (disposed) return;
-    if (hasActive && !activePollTimer) {
+  // Baixando lê a cada 1,5 s. Só com fila, a cada 5 s: a Steam retoma sem regravar o appmanifest, e só o log avisa.
+  function syncActivePoller(ms) {
+    if (disposed || ms === activePollMs) return;
+    clearInterval(activePollTimer);
+    activePollTimer = null;
+    activePollMs = ms;
+    if (ms) {
       activePollTimer = setInterval(() => {
         refresh({ notify: true }).catch(e => log('[fork:steam-downloads] poll failed:', e.message));
-      }, 1500);
+      }, ms);
       if (activePollTimer.unref) activePollTimer.unref();
-    } else if (!hasActive && activePollTimer) {
-      clearInterval(activePollTimer);
-      activePollTimer = null;
     }
   }
 
@@ -437,7 +432,7 @@ function createSteamDownloadsManager(opts = {}) {
     }
 
     prevStates = new Map(items.map(it => [it.appid, it.state]));
-    syncActivePoller(active.length > 0);
+    syncActivePoller(active.length ? 1500 : queued.length ? 5000 : 0);
 
     const notInstalled = (ownedCache.games || [])
       .filter(g => g && APPID_RE.test(String(g.appid)) && !installedIds.has(String(g.appid)))
@@ -508,7 +503,7 @@ function createSteamDownloadsManager(opts = {}) {
     }
     const fresh = !options.force && ownedCache.steamId === steamId && (Date.now() - ownedCache.fetchedAt) < OWNED_CACHE_TTL_MS && ownedCache.games.length > 0;
     if (fresh) {
-      const snap = await refresh({ emit: true });
+      const snap = await refresh({ notify: true, emit: true });
       return { ok: true, cached: true, count: ownedCache.games.length, state: snap };
     }
     if (!fetchFn) {
@@ -541,7 +536,7 @@ function createSteamDownloadsManager(opts = {}) {
       log('[fork:steam-downloads] owned cache write failed:', e.message);
     }
 
-    const snap = await refresh({ emit: true });
+    const snap = await refresh({ notify: true, emit: true });
     return { ok: true, cached: false, count: games.length, state: snap };
   }
 
@@ -582,6 +577,7 @@ function createSteamDownloadsManager(opts = {}) {
     debounceTimer = null;
     clearInterval(activePollTimer);
     activePollTimer = null;
+    activePollMs = 0;
     for (const w of watchers) {
       try { w.close(); } catch {}
     }
@@ -599,7 +595,7 @@ function createSteamDownloadsManager(opts = {}) {
   }
 
   return {
-    getState: async (o = {}) => (lastSnapshot && !o.force ? stripInternal(lastSnapshot) : refresh({ emit: false })),
+    getState: async (o = {}) => (lastSnapshot && !o.force ? stripInternal(lastSnapshot) : refresh({ notify: true })), // a tela aberta não pode engolir a conclusão
     refresh,
     refreshOwned,
     getConfig: getPublicConfig,
@@ -616,6 +612,5 @@ module.exports = {
   createSteamDownloadsManager,
   classifyStateFlags,
   parseManifestText,
-  parseContentLogSpeed,
   buildSteamUri
 };

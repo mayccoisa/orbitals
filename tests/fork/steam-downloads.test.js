@@ -9,7 +9,6 @@ const path = require('node:path');
 const {
   createSteamDownloadsManager,
   classifyStateFlags,
-  parseContentLogSpeed,
   buildSteamUri
 } = require('../../main/fork/steam-downloads');
 
@@ -25,6 +24,7 @@ test('classifyStateFlags interpreta corretamente flags da Steam e progresso', ()
   assert.equal(classifyStateFlags(1538, 300, 1000, 0, 0).state, 'paused');
   assert.equal(classifyStateFlags(14, 0, 5000, 0, 0).state, 'queued');
   assert.equal(classifyStateFlags(12, 0, 0, 0, 0).state, 'installed');
+  assert.equal(classifyStateFlags(1038, 1000, 1000, 0, 0).state, 'downloading'); // baixou tudo e ainda aplica: não concluiu
   assert.equal(classifyStateFlags(2052, 0, 0, 0, 0).state, 'uninstalled');
   assert.deepEqual(classifyStateFlags(1, 0, 0, 0, 0), { state: 'uninstalled', progressPct: 0 });
   // update queued/scheduled by the Steam (flags 6, bytes pending, nothing received, no downloading folder): pending, not downloading
@@ -32,15 +32,6 @@ test('classifyStateFlags interpreta corretamente flags da Steam e progresso', ()
   // the same update once bytes start arriving, or with its downloading folder, is a download
   assert.equal(classifyStateFlags(6, 1000, 3481352936, 0, 0).state, 'downloading');
   assert.equal(classifyStateFlags(6, 0, 3481352936, 0, 0, true).state, 'downloading');
-});
-
-test('parseContentLogSpeed extrai a última taxa em Mbps e converte para MB/s', () => {
-  const sample = [
-    '[2026-11-26 12:00:00] Current download rate: 80.000 Mbps',
-    '[2026-11-26 12:00:05] Current download rate: 240.000 Mbps'
-  ].join('\n');
-  assert.deepEqual(parseContentLogSpeed(sample), { mbps: 240, mbPerSec: 30 });
-  assert.deepEqual(parseContentLogSpeed('sem taxa aqui'), { mbps: 0, mbPerSec: 0 });
 });
 
 test('buildSteamUri aplica allowlist estrita de ações e AppID numérico', () => {
@@ -66,7 +57,7 @@ test('steamDownloads manager lê manifests, velocidade, owned games e notifica c
   fs.mkdirSync(cfgDir, { recursive: true });
 
   fs.writeFileSync(path.join(cfgDir, 'loginusers.vdf'), `"users" { "76561198000000001" { "AccountName" "maycon" "PersonaName" "Maycon" "MostRecent" "1" "Timestamp" "1700000000" } }`, 'utf8');
-  fs.writeFileSync(path.join(logsDir, 'content_log.txt'), '[2026-11-26] Current download rate: 160.000 Mbps\n', 'utf8');
+  fs.writeFileSync(path.join(logsDir, 'content_log.txt'), '[2026-11-26] AppID 1245620 App update changed : Running Update,Downloading,Staging,\n[2026-11-26] Current download rate: 160.000 Mbps\n', 'utf8');
   fs.writeFileSync(path.join(appsDir, 'appmanifest_1245620.acf'), `"AppState" { "appid" "1245620" "name" "ELDEN RING" "StateFlags" "1026" "BytesDownloaded" "4000" "BytesToDownload" "10000" "SizeOnDisk" "10000" }`, 'utf8');
   fs.writeFileSync(path.join(appsDir, 'appmanifest_1091500.acf'), `"AppState" { "appid" "1091500" "name" "Cyberpunk 2077" "StateFlags" "6" "SizeOnDisk" "70000" }`, 'utf8');
 
@@ -193,4 +184,39 @@ test('botões Atualizar e Retomar da UI não disparam steam://run/ e abrem a fil
 
   assert.ok(validateBtns[0].includes('data-dl-act="validate"'));
   assert.equal(buildSteamUri('openDownloads'), 'steam://open/downloads');
+});
+
+test('steamDownloads: suspenso vira fila e volta só pelo log; Steam caída não fica "Baixando"; a tela aberta não engole a conclusão', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbitals-steam-dl-log-'));
+  const apps = path.join(dir, 'Steam', 'steamapps'), logs = path.join(dir, 'Steam', 'logs'), arq = path.join(logs, 'content_log.txt');
+  fs.mkdirSync(apps, { recursive: true }); fs.mkdirSync(logs, { recursive: true });
+  const grava = f => fs.writeFileSync(path.join(apps, 'appmanifest_570.acf'), `"AppState" { "appid" "570" "name" "Dota 2" "StateFlags" "${f}" "BytesDownloaded" "0" "BytesToDownload" "10000" "SizeOnDisk" "10000" }`);
+  const anota = (...l) => fs.appendFileSync(arq, l.map(x => `[2026-12-16 11:21:31] AppID 570 ${x}\r\n`).join(''));
+  let aberta = true, avisos = 0;
+  const completos = [];
+  const mgr = createSteamDownloadsManager({ dataDir: path.join(dir, 'data'), getSteamPath: () => path.join(dir, 'Steam'), steamAberta: async () => aberta, onCompleted: it => completos.push(it.appid), onChanged: () => { avisos++; } });
+  const ver = async () => { const s = await mgr.getState({ force: true }); return s.active.length ? 'ativo' : s.queued.length ? 'fila' : 'nada'; };
+  try {
+    grava(1026); fs.writeFileSync(arq, '');
+    assert.equal(await ver(), 'fila'); // 1026 sem linha no log: iniciado, mas não está rodando
+    anota('App update changed : Running Update,Downloading,Staging,');
+    assert.equal(await ver(), 'ativo'); // o manifesto não mudou
+    anota('state changed : Update Required,Update Queued,Update Started, (Suspended)');
+    assert.equal(await ver(), 'fila');
+    anota('App update changed : Running Update,Downloading,Staging,');
+    assert.equal(await ver(), 'ativo');
+    aberta = false;
+    assert.equal(await ver(), 'ativo'); // o log acabou de mexer: nem pergunta
+    const velho = new Date(Date.now() - 10 * 60 * 1000);
+    fs.utimesSync(arq, velho, velho);
+    assert.equal(await ver(), 'fila');
+    grava(4);
+    const antes = avisos;
+    assert.equal(await ver(), 'nada');
+    assert.deepEqual(completos, ['570']);
+    assert.ok(avisos > antes, 'a pílula precisa saber que acabou');
+  } finally {
+    mgr.dispose();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

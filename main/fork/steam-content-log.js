@@ -5,9 +5,20 @@
 
 const fsp = require('fs/promises');
 const path = require('path');
+const { execFile } = require('child_process');
 
 const PRIMEIRA_LEITURA = 1024 * 1024;
 const TAXA_VALE_MS = 90 * 1000; // a Steam anota a velocidade a cada minuto; mais velha que isso já não é a de agora
+const SILENCIO_MS = 90 * 1000;   // baixando, o log ganha linha a cada minuto; calado além disso, confere se a Steam está aberta
+const CONFERIR_MS = 30 * 1000;
+
+// Sem resposta clara conta como aberta: na dúvida vale o que o log disse.
+function steamAbertaPadrao() {
+  if (process.platform !== 'win32') return Promise.resolve(true);
+  const exe = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'tasklist.exe');
+  return new Promise(res => execFile(exe, ['/FI', 'IMAGENAME eq steam.exe', '/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 8000 },
+    (e, out) => res(e ? true : /"steam\.exe"/i.test(String(out)))));
+}
 
 const MOTIVOS = [
   [/disk space/i, 'disco'],
@@ -26,14 +37,18 @@ function quando(linha) {
 // apps: appid -> { estado: 'rodando'|'pausado'|'fila'|'espera'|'', fase, motivo }
 function novoLeitor() { return { apps: new Map(), taxa: null }; }
 
+// a Steam fechou ou caiu: o que estava rodando espera na fila até ela retomar
+function pararTudo(leitor) {
+  for (const a of leitor.apps.values()) if (a.estado === 'rodando') Object.assign(a, { estado: 'fila', fase: '', motivo: '' });
+}
+
 function lerLinhas(leitor, texto) {
   for (const linha of String(texto || '').split(/\r?\n/)) {
     const i = linha.indexOf('AppID ');
     if (i < 0) {
       const v = /Current download rate:\s*([0-9]+(?:\.[0-9]+)?)\s*Mbps/i.exec(linha);
       if (v) leitor.taxa = { mbps: Number(v[1]) || 0, em: quando(linha) };
-      // a Steam abriu de novo: o que estava rodando quando ela fechou não está mais
-      else if (/\] Client version: /.test(linha)) for (const [id, a] of leitor.apps) if (a.estado === 'rodando') leitor.apps.delete(id);
+      else if (/\] Client version: /.test(linha)) pararTudo(leitor); // a Steam abriu de novo
       continue;
     }
     const m = /^AppID (\d{1,10}) (state changed|App update changed) : (.*)$/.exec(linha.slice(i));
@@ -61,17 +76,19 @@ function velocidade(taxa, agora) {
   return { mbps: Math.round(mbps * 10) / 10, mbPerSec: Math.round((mbps / 8) * 10) / 10 };
 }
 
-function createContentLog({ log = () => {}, agora = Date.now } = {}) {
-  let arquivo = '', lido = 0, leitor = novoLeitor(), fila = Promise.resolve();
+function createContentLog({ log = () => {}, agora = Date.now, steamAberta = steamAbertaPadrao } = {}) {
+  let arquivo = '', lido = 0, ino = 0, conferido = 0, existe = false, leitor = novoLeitor(), fila = Promise.resolve();
 
   async function ler(rootDir) {
     const p = path.join(rootDir, 'logs', 'content_log.txt');
-    if (p !== arquivo) { arquivo = p; lido = 0; leitor = novoLeitor(); }
+    if (p !== arquivo) { arquivo = p; lido = 0; ino = 0; existe = false; leitor = novoLeitor(); }
     let fh = null;
     try {
-      const { size } = await fsp.stat(p);
+      const st = await fsp.stat(p), { size } = st;
+      existe = true;
       const primeira = !lido;
-      if (size < lido) lido = 0; // a Steam trocou o arquivo ao passar do limite: o que já se sabe continua valendo
+      if (size < lido || (ino && st.ino !== ino)) lido = 0; // a Steam trocou o arquivo ao passar do limite: o que já se sabe continua valendo
+      ino = st.ino;
       let de = primeira ? Math.max(0, size - PRIMEIRA_LEITURA) : lido;
       while (de < size) {
         fh = fh || await fsp.open(p, 'r');
@@ -83,12 +100,16 @@ function createContentLog({ log = () => {}, agora = Date.now } = {}) {
         de += fim;
         lido = de;
       }
+      if (agora() - st.mtimeMs > SILENCIO_MS && agora() - conferido > CONFERIR_MS && [...leitor.apps.values()].some(a => a.estado === 'rodando')) {
+        conferido = agora();
+        if (!(await steamAberta())) pararTudo(leitor);
+      }
     } catch (e) {
       if (e.code !== 'ENOENT') log('[fork:steam-content-log] leitura falhou:', e.message);
     } finally {
       if (fh) await fh.close().catch(e => log('[fork:steam-content-log] fechar falhou:', e.message));
     }
-    return { apps: leitor.apps, speed: velocidade(leitor.taxa, agora()) };
+    return { apps: leitor.apps, existe, speed: velocidade(leitor.taxa, agora()) };
   }
 
   // duas leituras ao mesmo tempo contariam as mesmas linhas
@@ -98,8 +119,10 @@ function createContentLog({ log = () => {}, agora = Date.now } = {}) {
 const FASES = [[/Verifying/, 'verifying'], [/Downloading/, 'downloading'], [/Staging|Committing/, 'staging']];
 
 // Junta o que o log diz ao que o appmanifest diz. O log só vale para jogo com algo pendente.
-function aplicarLog(item, app) {
-  if (!app || !app.estado || item.state === 'installed' || item.state === 'uninstalled') return item;
+// existe: o log foi lido. O appmanifest marca 1024 (iniciado) tanto rodando quanto suspenso, então quem não está no log não está rodando.
+function aplicarLog(item, app, existe) {
+  if (!app) return existe && item.stateFlags & 1024 && !(item.stateFlags & 256) && ['downloading', 'starting', 'staging'].includes(item.state) ? Object.assign(item, { state: 'queued' }) : item;
+  if (!app.estado || item.state === 'installed' || item.state === 'uninstalled') return item;
   if (app.estado === 'rodando') {
     let s = (FASES.find(([re]) => re.test(app.fase)) || [])[1] || 'starting';
     if (s === 'downloading' && item.state === 'staging') s = 'staging'; // baixou tudo e ainda grava em disco
@@ -108,4 +131,4 @@ function aplicarLog(item, app) {
   return Object.assign(item, { state: { pausado: 'paused', fila: 'queued', espera: 'update_required' }[app.estado], reason: app.motivo });
 }
 
-module.exports = { createContentLog, lerLinhas, novoLeitor, aplicarLog };
+module.exports = { createContentLog, lerLinhas, novoLeitor, aplicarLog, velocidade };

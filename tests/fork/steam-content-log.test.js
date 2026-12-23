@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createContentLog, lerLinhas, novoLeitor, aplicarLog } = require('../../main/fork/steam-content-log');
+const { createContentLog, lerLinhas, novoLeitor, aplicarLog, velocidade } = require('../../main/fork/steam-content-log');
 
 const H = '[2026-12-16 11:21:31] ';
 const ler = (...linhas) => lerLinhas(novoLeitor(), linhas.map(l => H + l).join('\n')).apps;
@@ -43,8 +43,15 @@ test('atualização adiada não é fila, e o log não mexe em jogo instalado', (
   assert.equal(aplicarLog({ state: 'installed' }, r).state, 'installed');
 });
 
-test('Steam aberta de novo: o que rodava antes não conta mais', () => {
-  assert.equal(ler('AppID 10 App update changed : Running Update,Downloading,', 'Client version: 1790903896').has('10'), false);
+test('Steam aberta de novo: o que rodava antes espera na fila até ela retomar', () => {
+  const a = ler('AppID 10 App update changed : Running Update,Downloading,', 'Client version: 1790903896').get('10');
+  assert.equal(aplicarLog({ state: 'downloading', stateFlags: 1026 }, a, true).state, 'queued');
+});
+
+test('velocidade: última linha vale, em MB/s', () => {
+  const { taxa } = lerLinhas(novoLeitor(), H + 'Current download rate: 80.000 Mbps\n' + H + 'Current download rate: 240.000 Mbps');
+  assert.deepEqual(velocidade(taxa, taxa.em), { mbps: 240, mbPerSec: 30 });
+  assert.deepEqual(velocidade(null, 0), { mbps: 0, mbPerSec: 0 });
 });
 
 test('leitura incremental: linha pela metade, arquivo trocado e velocidade velha', async () => {
@@ -70,6 +77,10 @@ test('leitura incremental: linha pela metade, arquivo trocado e velocidade velha
     r = await c.read(dir);
     assert.equal(r.apps.get('11').estado, 'fila');
     assert.equal(r.apps.get('10').estado, 'pausado');
+    // trocado e já maior do que a posição lida: só a identidade do arquivo denuncia
+    fs.renameSync(arq, arq + '.old');
+    fs.writeFileSync(arq, H + 'AppID 12 state changed : Update Required,Update Paused,\r\n' + (H + 'linha qualquer\r\n').repeat(20));
+    assert.equal((await c.read(dir)).apps.get('12').estado, 'pausado');
     assert.deepEqual(erros, []);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
