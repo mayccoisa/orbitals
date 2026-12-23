@@ -19,7 +19,10 @@ public static class VolumeKeysProbe {
   [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
   [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
   static bool Free(uint vk) { bool ok = RegisterHotKey(IntPtr.Zero, 0x77, 0, vk); if (ok) UnregisterHotKey(IntPtr.Zero, 0x77); return ok; }
-  static void Down(byte vk) { keybd_event(vk, 0, 1, UIntPtr.Zero); Thread.Sleep(40); }
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+  // Someone typing: with Shift, Ctrl, Alt or Win down, Windows delivers another combination and the key looks lost
+  static bool Typing() { bool on = false; foreach (int vk in new int[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }) if ((GetAsyncKeyState(vk) & 0x8001) != 0) on = true; return on; }
+  static void Down(byte vk) { for (int i = 0; i < 400 && Typing(); i++) Thread.Sleep(50); keybd_event(vk, 0, 1, UIntPtr.Zero); Thread.Sleep(40); }
   static void Up(byte vk) { keybd_event(vk, 0, 3, UIntPtr.Zero); Thread.Sleep(40); }
   static bool explorer = false;
   // The keeper Orbitals starts itself (--volume-keys): keys held by someone else, Explorer coming up and leaving
@@ -67,7 +70,11 @@ public static class VolumeKeysProbe {
     Thread.Sleep(wait);
     lock (got) got.Clear();
     if (Free(0xAF)) { Console.WriteLine(name + " free"); return; } // nobody holds it: do not touch the real volume
-    Down(0xAF); Up(0xAF); Thread.Sleep(200);
+    for (int i = 0; i < 5; i++) { // pressed while someone typed: the press does not count, do it again
+      lock (got) got.Clear();
+      Down(0xAF); bool typed = Typing(); Up(0xAF); Thread.Sleep(200);
+      if (!typed) break;
+    }
     lock (got) Console.WriteLine(name + " " + string.Join(",", got.ToArray()));
   }
   public static int Main(string[] args) {
