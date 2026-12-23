@@ -23,6 +23,11 @@
     if (pc && has.coverOwn) out.push('cover-own');
     if (pc && has.picker) out.push('icon-search', 'hero-search'); // ícone e fundo só com o picker de busca de imagens
     if (g.installed !== false && has.openGameFolder) out.push('folder');
+    if (String(g.source || '') === 'local') {
+      if (has.localPickUpdater) out.push('pick-updater');
+      if (g.hasUpdater && has.localClearUpdater) out.push('clear-updater');
+      if (has.localSetPlatform) out.push('toggle-fangame');
+    }
     return out;
   }
   function statusOf(cfg, id) {
@@ -99,7 +104,11 @@
   const msg = () => '<p class="fkgm-msg" data-gm-msg role="status" hidden></p>';
 
   function has() {
-    return { status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker, openGameFolder: !!(app().fork && app().fork.openGameFolder) };
+    const f = app().fork || {};
+    return {
+      status: !!app().gameStatus, rename: !!app().renameGame, coverSearch: !!(app().pcCoverOptions && app().pcCoverUse), coverOwn: !!app().pcCoverOwn, picker: !!coverPicker,
+      openGameFolder: !!f.openGameFolder, localPickUpdater: !!f.localPickUpdater, localClearUpdater: !!f.localClearUpdater, localSetPlatform: !!f.localSetPlatform
+    };
   }
   function statusEnd(h) {
     const S = root.FORK_GAME_STATUS;
@@ -129,6 +138,12 @@
     if (acts.includes('icon-search')) rows.push(row('icon-search', 'app-window', t('Ícone'), t('Imagem pequena usada nas listas')));
     if (acts.includes('hero-search')) rows.push(row('hero-search', 'wallpaper', t('Imagem de fundo'), t('A arte que fica atrás desta tela')));
     if (acts.includes('folder')) rows.push(row('folder', 'folder-open', t('Abrir pasta do jogo'), t('Mostrar os arquivos locais deste jogo no Explorer')));
+    if (acts.includes('pick-updater')) rows.push(row('pick-updater', 'folder-open', h.game.hasUpdater ? t('Trocar arquivo de atualização') : t('Selecionar arquivo de atualização'), t('Escolher o executável ou script que atualiza este jogo')));
+    if (acts.includes('clear-updater')) rows.push(row('clear-updater', 'hard-drive', t('Remover arquivo de atualização'), t('Desvincular o atualizador deste jogo')));
+    if (acts.includes('toggle-fangame')) {
+      const isFan = h.game.platform === 'fangames' || (h.shelf && h.shelf.id === 'fangames');
+      rows.push(row('toggle-fangame', 'hard-drive', isFan ? t('Mover para Jogos Locais') : t('Mover para Fan Games'), isFan ? t('Voltar este jogo para a plataforma Jogos Locais') : t('Colocar este jogo na plataforma Fan Games')));
+    }
     if (!rows.length) rows.push(`<p class="fkgm-sec">${t('Este jogo não tem opções aqui.')}</p>`);
     return `${headHtml(h)}<div class="fkgm-scroll">${rows.join('')}${msg()}</div>${foot([['ok', t('Abrir')], ['back', t('Fechar')]])}`;
   }
@@ -300,6 +315,51 @@
         f.openGameFolder({ id: m.h.game.id, systemId: (m.h.shelf && m.h.shelf.id) || m.h.platId || '', file: m.h.game.file || '' })
           .then(res => { if (!res || !res.ok) say((res && res.error) || t('Pasta local deste jogo não encontrada.')); })
           .catch(e => { console.warn('[fork:console-game-menu] abrir pasta:', e && e.message); say(t('Não foi possível abrir a pasta.')); });
+      }
+    }
+    else if (a === 'pick-updater') {
+      const f = app().fork;
+      if (f && f.localPickUpdater) {
+        f.localPickUpdater(m.h.game.id).then(res => {
+          if (res && res.ok) {
+            m.h.game.hasUpdater = true;
+            m.h.game.updaterName = String(res.updaterPath || '').split(/[\\/]/).pop() || '';
+            refreshLibrary();
+            showMain('gm-pick-updater');
+            say(t('Arquivo de atualização vinculado.'));
+          } else if (res && !res.canceled) {
+            say((res && res.error) || t('Não foi possível vincular o arquivo.'));
+          }
+        }).catch(e => { console.warn('[fork:console-game-menu] pick-updater:', e && e.message); say(t('Não foi possível vincular o arquivo.')); });
+      }
+    }
+    else if (a === 'clear-updater') {
+      const f = app().fork;
+      if (f && f.localClearUpdater) {
+        f.localClearUpdater(m.h.game.id).then(res => {
+          if (res && res.ok) {
+            m.h.game.hasUpdater = false;
+            m.h.game.updaterName = '';
+            refreshLibrary();
+            showMain('gm-pick-updater');
+            say(t('Arquivo de atualização removido.'));
+          }
+        }).catch(e => console.warn('[fork:console-game-menu] clear-updater:', e && e.message));
+      }
+    }
+    else if (a === 'toggle-fangame') {
+      const f = app().fork;
+      if (f && f.localSetPlatform) {
+        const isFan = m.h.game.platform === 'fangames' || (m.h.shelf && m.h.shelf.id === 'fangames');
+        const nextPlat = isFan ? 'local' : 'fangames';
+        f.localSetPlatform(m.h.game.id, nextPlat).then(res => {
+          if (res && res.ok) {
+            m.h.game.platform = nextPlat;
+            refreshLibrary();
+            showMain('gm-toggle-fangame');
+            say(nextPlat === 'fangames' ? t('Jogo movido para Fan Games.') : t('Jogo movido para Jogos Locais.'));
+          }
+        }).catch(e => console.warn('[fork:console-game-menu] toggle-fangame:', e && e.message));
       }
     }
   }

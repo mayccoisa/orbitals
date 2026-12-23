@@ -57,9 +57,15 @@
 
   function actionsHtml(owner, h) {
     const g = owner.game, link = trailerLink(null, (g.info || {}).video), menu = t('Opções do jogo');
+    const updDate = g && Number(g.lastUpdatedAt) > 0
+      ? new Date(Number(g.lastUpdatedAt)).toLocaleDateString(LOC(), { day: '2-digit', month: '2-digit', year: 'numeric' })
+      : '';
+    const localUpd = g && g.installed !== false && g.hasUpdater
+      ? actBtn('local-updater', ' fkg-recomp-update', `data-local-updater="${h.esc(g.id)}"`, t('Executar atualizador'), `${ICON('download')}<span>${updDate ? t('Atualizar · {data}', { data: updDate }) : t('Atualizar')}</span>`)
+      : '';
     return actionIds(g, true, !!h.hasMenu).map(id => {
       const ni = id === 'install', lbl = ni ? t('Instalar') : t('Jogar');
-      if (ni || id === 'play') return actBtn('play', ` fkg-play${ni ? ' fkg-install' : ''}`, 'data-play data-fx-default', lbl, `${ni ? ICON('download') : ICO_PLAY}<span>${lbl}</span>`);
+      if (ni || id === 'play') return actBtn('play', ` fkg-play${ni ? ' fkg-install' : ''}`, 'data-play data-fx-default', lbl, `${ni ? ICON('download') : ICO_PLAY}<span>${lbl}</span>`) + localUpd;
       if (id === 'trailer') return actBtn('trailer', '', `data-trailer-full${link ? '' : ' hidden'}`, t('Ver trailer com som'), `${ICO_FILM}<span>${t('Trailer')}</span>`);
       if (id === 'fav') return favButtonHtml(h.isFavorite(g));
       return actBtn('menu', ' fkg-icon-btn', `data-gmenu aria-haspopup="dialog" aria-label="${menu}" title="${menu}"`, menu, root.FORK_GAME_STATUS ? root.FORK_GAME_STATUS.svg('sliders-horizontal') : ICON('tag'));

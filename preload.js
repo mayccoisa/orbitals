@@ -381,6 +381,12 @@ contextBridge.exposeInMainWorld('boxshelf', {
     localPickExeForGame: id => call('fork:local:pickExeForGame', { id: String(id || '') }),
     localMarkUninstalled: ids => call('fork:local:markUninstalled', { ids: Array.isArray(ids) ? ids : [] }),
     localCheckGame: id => call('fork:local:checkGame', { id: String(id || '') }),
+    localAddFanFolder: () => call('fork:local:addFanFolder'),
+    localRemoveFanFolder: folderPath => call('fork:local:removeFanFolder', { folderPath: String(folderPath || '') }),
+    localSetPlatform: (id, platform) => call('fork:local:setPlatform', { id: String(id || ''), platform: String(platform || 'local') }),
+    localPickUpdater: id => call('fork:local:pickUpdater', { id: String(id || '') }),
+    localClearUpdater: id => call('fork:local:clearUpdater', { id: String(id || '') }),
+    localRunUpdater: id => call('fork:local:runUpdater', { id: String(id || '') }),
     modeWindow: mode => call('fork:mode:window', { mode: String(mode || '') }), // [FORK] Modo Desktop
     recompOpenLauncher: () => call('fork:recomp:openLauncher'), // [FORK] Recompilações
     recompState: () => call('fork:recomp:state'),

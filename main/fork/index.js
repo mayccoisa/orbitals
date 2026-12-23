@@ -1631,6 +1631,63 @@ function registerIpc() {
   // D5 e D3 (JOGOS-LOCAIS-SAUDE-PLAN): marcar como desinstalado e conferir o .exe antes de jogar
   handle('fork:local:markUninstalled', o => localLib.markUninstalled(Array.isArray(obj(o).ids) ? o.ids.slice(0, 2000).map(x => str(x, 64)) : []));
   handle('fork:local:checkGame', o => localLib.checkGame(str(obj(o).id, 64)));
+  handle('fork:local:addFanFolder', async () => {
+    const dir = await pickFolder(t('Adicionar pasta monitorada de Fan Games'));
+    if (!dir) return { ok: false, canceled: true };
+    const r = await localLib.addFanGameFolder(dir);
+    if (r.ok && localWatch) localWatch.refresh();
+    return r;
+  });
+  handle('fork:local:removeFanFolder', async o => {
+    const r = await localLib.removeFanGameFolder(str(obj(o).folderPath, 1000));
+    if (localWatch) localWatch.refresh();
+    return r;
+  });
+  handle('fork:local:setPlatform', o => {
+    const p = obj(o);
+    return localLib.setGamePlatform(str(p.id, 64), str(p.platform, 24));
+  });
+  handle('fork:local:pickUpdater', async o => {
+    const id = str(obj(o).id, 64);
+    if (!id) return { ok: false };
+    const w = deps.getWin();
+    const startDir = await localLib.pickStartDir(id);
+    const pick = await deps.dialog.showOpenDialog(w && !w.isDestroyed() ? w : undefined, {
+      title: t('Selecionar arquivo de atualização do jogo'),
+      defaultPath: startDir || undefined,
+      properties: ['openFile'],
+      filters: [{ name: t('Atualizadores'), extensions: ['exe', 'bat', 'cmd', 'lnk'] }]
+    });
+    if (pick.canceled || !pick.filePaths || !pick.filePaths[0]) return { ok: false, canceled: true };
+    return localLib.setGameUpdater(id, pick.filePaths[0]);
+  });
+  handle('fork:local:clearUpdater', o => localLib.setGameUpdater(str(obj(o).id, 64), ''));
+  handle('fork:local:runUpdater', async o => {
+    const id = str(obj(o).id, 64);
+    if (!id) return { ok: false, error: t('Jogo inválido.') };
+    const info = localLib.getGameUpdater(id);
+    if (!info || !info.updaterPath) return { ok: false, error: t('Nenhum arquivo de atualização configurado para este jogo.') };
+    const target = path.resolve(info.updaterPath);
+    if (!/\.(exe|bat|cmd|lnk)$/i.test(target) || !(await fsx.isFile(target))) {
+      return { ok: false, error: t('Arquivo de atualização não encontrado.') };
+    }
+    const cwd = (info.dir && await fsx.isDir(info.dir)) ? info.dir : path.dirname(target);
+    if (/\.lnk$/i.test(target)) {
+      const err = await deps.shell.openPath(target);
+      if (err) return { ok: false, error: err };
+      const mk = await localLib.markUpdaterRun(id);
+      return { ok: true, lastUpdatedAt: mk.lastUpdatedAt || Date.now() };
+    }
+    const { spawn } = require('child_process');
+    const isBat = /\.(bat|cmd)$/i.test(target);
+    const bin = isBat ? (process.env.ComSpec || 'cmd.exe') : target;
+    const argv = isBat ? ['/d', '/c', target] : [];
+    const child = spawn(bin, argv, { cwd, detached: true, stdio: 'ignore', shell: false });
+    child.on('error', e => logf('local:runUpdater falhou:', e.message));
+    child.unref();
+    const mk = await localLib.markUpdaterRun(id);
+    return { ok: true, lastUpdatedAt: mk.lastUpdatedAt || Date.now() };
+  });
   // "Apontar o .exe" de um jogo que mudou de lugar: o caminho vem do diálogo, a página só manda o id (D4)
   handle('fork:local:pickExeForGame', async o => {
     const id = str(obj(o).id, 64);
