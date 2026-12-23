@@ -1,14 +1,14 @@
 'use strict';
-// [FORK] Novidades em constelação: cada item do CHANGELOG ("**Título:** explicação") vira um ponto ligado por
-// linha fina vertical aos demais, com um tom por tipo (Novo turquesa, Melhoria lavanda, Correção coral) e a
-// explicação que abre com A, Enter ou clique, com o print do como-funciona/<versão>.json. Bilíngue: ver FIG_BASE.
+// [FORK] Novidades de uma versão: cada item do CHANGELOG ("**Título:** explicação") vira um ícone do tipo (Novo, Melhoria,
+// Correção) ligado aos outros por uma linha, com o título e só a primeira frase. O resto da explicação e o print do
+// como-funciona/<versão>.json aparecem em "Ver detalhes" (pedido do dono, 23/12/2026). Bilíngue: ver FIG_BASE.
 
 (function (root) {
   const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const escDefault = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ESC_MAP[c]);
 
   // Rótulo do tipo no idioma da pessoa; as chaves literais em t() ficam aqui para a régua do idioma.
-  const t = k => (root && root.FORK_I18N ? root.FORK_I18N.t(k) : k);
+  const t = (k, p) => (root && root.FORK_I18N ? root.FORK_I18N.t(k, p) : p ? k.replace(/\{(\w+)\}/g, (m, n) => (n in p ? p[n] : m)) : k);
   const kindLabel = kind => (kind === 'new' ? t('Novo') : kind === 'fix' ? t('Correção') : t('Melhoria'));
 
   const RX_FIX = /\b(corrig\w*|consert\w*|bug|falha\w*|erro\b|volta(m)? a\b|deixa(m)? de (travar|falhar|sumir)|n[aã]o (trava|quebra|some|falha)\w* mais|nunca mais|fim d[aoe]s?\b|sem (borda|travar))/i;
@@ -17,6 +17,7 @@
   // "Correções", "Novidades", "Melhorias": o cabeçalho da seção decide o tipo quando o texto não decide.
   function kindFromHeading(heading) {
     const h = String(heading || '').toLowerCase();
+    if (/corre[cç]/.test(h) && /melhori/.test(h)) return 'mixed';
     if (/corre[cç]/.test(h)) return 'fix';
     if (/melhori/.test(h)) return 'improve';
     if (/^novidades?$|^novo|^nova/.test(h)) return 'new';
@@ -25,8 +26,9 @@
 
   function inferKind(title, body, heading) {
     const byHeading = kindFromHeading(heading);
-    if (byHeading) return byHeading;
     const text = `${title || ''} ${body || ''}`;
+    if (byHeading === 'mixed') return RX_FIX.test(text) ? 'fix' : 'improve';
+    if (byHeading) return byHeading;
     if (RX_FIX.test(text)) return 'fix';
     if (RX_NEW.test(text)) return 'new';
     return 'improve';
@@ -132,18 +134,36 @@
     });
   }
 
+  const SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+  const KIND_ICON = {
+    new: SV + '<path d="M12 4v5M12 15v5M4 12h5M15 12h5M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2"/></svg>',
+    improve: SV + '<path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+    fix: SV + '<path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  };
+
+  // Primeira frase na tela, o resto só em "Ver detalhes". Ponto de número ou de versão não termina frase.
+  function splitLead(body) {
+    const m = /^(.+?[.!?])\s+(?=\S)/.exec(String(body || ''));
+    return m ? { lead: m[1], rest: body.slice(m[0].length) } : { lead: String(body || ''), rest: '' };
+  }
+
+  // "1.39.0-nightling.5" -> "Nightling 5"; "1.38.0" -> "Versão 1.38". base vai na linha pequena.
+  function versionName(version) {
+    const v = String(version || '').replace(/^v/i, '');
+    const m = /^(\d+\.\d+)\.(\d+)(?:-nightling\.(\d+))?$/.exec(v);
+    if (!m) return { name: t('Versão {v}', { v }), base: '' };
+    const base = t('Versão {v}', { v: m[2] === '0' ? m[1] : `${m[1]}.${m[2]}` });
+    return m[3] ? { name: `Nightling ${m[3]}`, base } : { name: base, base: '' };
+  }
+
   function itemHtml(raw, heading, esc, figures) {
     const it = parseNoteItem(raw, heading);
-    const rail = '<span class="fk-rn-rail" aria-hidden="true"><i class="fk-rn-dot"></i></span>';
-    const kind = `<span class="fk-rn-kind" aria-hidden="true">${kindLabel(it.kind)}</span>`;
-    const sr = `<span class="fk-rn-sr">${kindLabel(it.kind)}: </span>`;
-    const titleHtml = it.title ? `<span class="fk-rn-title">${inlineHtml(it.title, esc)}</span>` : '';
-    if (!it.body) {
-      return `<li class="fk-rn-item tone-${it.kind}"><div class="fk-rn-row">${rail}<span class="fk-rn-txt">${sr}${kind}${titleHtml}</span></div></li>`;
-    }
+    const { lead, rest } = splitLead(it.body);
+    const icon = `<span class="fk-rn-ico" aria-hidden="true">${KIND_ICON[it.kind]}</span><span class="fk-rn-sr">${kindLabel(it.kind)}: </span>`;
+    const title = it.title ? `<div class="fk-rn-title">${inlineHtml(it.title, esc)}</div>` : '';
+    const desc = lead ? `<p class="fk-rn-desc">${inlineHtml(lead, esc)}${rest ? `<span class="fk-rn-more"> ${inlineHtml(rest, esc)}</span>` : ''}</p>` : '';
     const key = it.title ? ` data-rn-key="${esc(normTitle(it.title))}"` : '';
-    const fig = figureHtml(figureForTitle(figures, it.title), it.title, esc);
-    return `<li class="fk-rn-item tone-${it.kind}${fig ? ' has-fig' : ''}"${key}><button type="button" class="fk-rn-row fk-rn-btn${it.title ? '' : ' no-title'}" data-rn-toggle aria-expanded="false">${rail}<span class="fk-rn-txt">${sr}${kind}${titleHtml}<span class="fk-rn-desc">${inlineHtml(it.body, esc)}</span></span></button>${fig}</li>`;
+    return `<li class="fk-rn-item tone-${it.kind}"${key}>${icon}${title}${desc}${figureHtml(figureForTitle(figures, it.title), it.title, esc)}</li>`;
   }
 
   // sections: [{ heading, items }]; hideHeading: o da versão; version liga os prints; figures: mapa pronto (testes).
@@ -166,23 +186,7 @@
     }).join('');
   }
 
-  // A, Enter ou clique abre e fecha a explicação do tópico. Um ouvinte só, no documento: vale para o aviso
-  // de atualização, o aviso depois de atualizar e o Registro de alterações, mesmo depois de re-render.
-  let wired = false;
-  function wire() {
-    if (wired || typeof document === 'undefined') return;
-    wired = true;
-    document.addEventListener('click', e => {
-      const btn = e.target && e.target.closest && e.target.closest('[data-rn-toggle]');
-      if (!btn) return;
-      const open = !btn.classList.contains('is-open');
-      btn.classList.toggle('is-open', open);
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-  }
-  wire();
-
-  const api = { parseNoteItem, inferKind, buildSectionsHtml, resolveFigures, figureForTitle, loadFigures, wire };
+  const api = { splitLead, versionName, parseNoteItem, inferKind, buildSectionsHtml, resolveFigures, figureForTitle, loadFigures };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.FORK_RELEASE_NOTES = api;
 })(typeof window !== 'undefined' ? window : null);

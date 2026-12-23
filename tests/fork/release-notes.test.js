@@ -38,18 +38,18 @@ test('tipo inferido: correção, melhoria e cabeçalho da seção', () => {
   assert.strictEqual(RN.parseNoteItem('**Lista:** mais rápida.', 'Correções').kind, 'fix');
 });
 
-test('HTML: título 500 em span próprio, rótulo de tipo e ponto da constelação', () => {
+test('HTML: ícone do tipo, título e explicação, sem etiqueta escrita', () => {
   const html = RN.buildSectionsHtml([
     { heading: 'Tema da versão', items: ['**Novo:** <b>x</b> e `código`.', '**Só título**'] }
   ], { hideHeading: 'Tema da versão' });
-  assert.ok(html.includes('<span class="fk-rn-title">Novo</span>'));
-  assert.ok(html.includes('<span class="fk-rn-kind" aria-hidden="true">Novo</span>'), 'rótulo de tipo visível acima do título');
-  assert.ok(html.includes('class="fk-rn-item tone-new"'), 'tom do ponto pelo tipo');
-  assert.ok(html.includes('<span class="fk-rn-rail"') && html.includes('<i class="fk-rn-dot"></i>'), 'ponto ligado por trilho de constelação');
+  assert.ok(html.includes('<div class="fk-rn-title">Novo</div>'));
+  assert.ok(html.includes('<span class="fk-rn-sr">Novo: </span>'), 'tipo para o leitor de tela');
+  assert.ok(html.includes('class="fk-rn-item tone-new"') && html.includes('<span class="fk-rn-ico" aria-hidden="true"><svg'), 'ícone do tipo');
+  assert.ok(!/fk-rn-(kind|btn)/.test(html), 'sem etiqueta escrita');
   assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;'));
   assert.ok(html.includes('<code class="fk-rn-code">código</code>'));
   assert.ok(!html.includes('fk-rn-head'));
-  assert.strictEqual((html.match(/data-rn-toggle/g) || []).length, 1, 'item sem explicação não vira botão');
+  assert.strictEqual((html.match(/fk-rn-desc/g) || []).length, 1, 'item sem explicação fica só com o título');
   const withHead = RN.buildSectionsHtml([{ heading: 'Correções', items: ['**A:** b.'] }]);
   assert.ok(withHead.includes('<h4 class="fk-rn-head">Correções</h4>'));
 });
@@ -60,10 +60,9 @@ test('Como funciona: tópico com imagem ganha a figura; tópico sem imagem segue
   assert.deepStrictEqual(RN.figureForTitle(figures, 'TECLADO NOVO'), { src: 'fork/updater/como-funciona/1.23.0/teclado.webp', caption: 'Cursor visível.' });
   const html = RN.buildSectionsHtml([{ heading: '', items: ['**Teclado novo:** cursor visível.', '**Som da interface:** o padrão é o do Xbox.'] }], { figures });
   const [withFig, without] = html.split('</li>');
-  assert.ok(withFig.includes('class="fk-rn-item tone-new has-fig"'));
-  assert.ok(withFig.includes('</button><figure class="fk-rn-fig"><img class="fk-rn-img" src="fork/updater/como-funciona/1.23.0/teclado.webp" alt="Cursor visível."'));
+  assert.ok(withFig.includes('<figure class="fk-rn-fig"><img class="fk-rn-img" src="fork/updater/como-funciona/1.23.0/teclado.webp" alt="Cursor visível."'));
   assert.ok(withFig.includes('<figcaption class="fk-rn-cap">Cursor visível.</figcaption>'));
-  assert.ok(!without.includes('fk-rn-fig') && !without.includes('has-fig'));
+  assert.ok(!without.includes('fk-rn-fig'));
 });
 
 test('Como funciona: manifesto inválido, arquivo estranho ou versão estranha não viram imagem', () => {
@@ -122,4 +121,23 @@ test('notas bilíngues: release escolhe a parte pelo idioma e o CHANGELOG.en.md 
   assert.strictEqual(out.length, 2);
   assert.match(JSON.stringify(out[0].sections), /New:|"New"/);
   assert.match(JSON.stringify(out[1].sections), /Antigo/, 'versão antiga fica em pt');
+});
+
+test('resumo: só a primeira frase fica na tela; o resto vai para Ver detalhes', () => {
+  assert.deepStrictEqual(RN.splitLead('Abre na v1.39.0 sem travar. Vale para o Ally.'), { lead: 'Abre na v1.39.0 sem travar.', rest: 'Vale para o Ally.' });
+  assert.deepStrictEqual(RN.splitLead('Uma frase só.'), { lead: 'Uma frase só.', rest: '' });
+  const html = RN.buildSectionsHtml([{ heading: 'Novidades', items: ['**A:** um. Dois.'] }]);
+  assert.ok(html.includes('<p class="fk-rn-desc">Um.<span class="fk-rn-more"> Dois.</span></p>'));
+});
+
+test('nome curto da versão', () => {
+  assert.deepStrictEqual(RN.versionName('1.39.0-nightling.5'), { name: 'Nightling 5', base: 'Versão 1.39' });
+  assert.deepStrictEqual(RN.versionName('1.38.0'), { name: 'Versão 1.38', base: '' });
+  assert.deepStrictEqual(RN.versionName('v1.36.3'), { name: 'Versão 1.36.3', base: '' });
+});
+
+test('seção Melhorias e Correções separa melhoria de correção pelo texto', () => {
+  const kind = t => RN.parseNoteItem(t, 'Melhorias e Correções').kind;
+  assert.strictEqual(kind('**Volume:** corrigido o botão que parava.'), 'fix');
+  assert.strictEqual(kind('**Coleções:** cabeçalho menor.'), 'improve');
 });
