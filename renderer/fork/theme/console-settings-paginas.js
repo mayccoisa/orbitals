@@ -39,9 +39,13 @@
     if (page === 'recomp') {
       const rc = snap.recomp || {};
       const dirs = rc.dirs || [];
+      const SR = typeof module !== 'undefined' && module.exports ? require('../recomp/recomp-setrows.js') : root.FORK_RECOMP_SETROWS;
+      const up = SR.view(rc, busy.recompUpdAll, t);
       return [
         { section: t('Recompilações'), id: 'recompOpen', cfg: 'recomp.open', type: 'action', title: t('Abrir o launcher'), sub: rc.launcherPath ? base(rc.launcherPath) : 'Baixa e abre o RecompLauncher', btn: t('Abrir') },
         { id: 'recompPick', cfg: 'recomp.launcher', type: 'action', title: t('Escolher o launcher'), sub: t('Use um RecompLauncher que já está no PC'), btn: t('Escolher') },
+        { id: 'recompUpdAll', cfg: 'recomp.updateAll', type: 'action', title: t('Atualizar todas as recompilações'), sub: up.sub, btn: up.btn },
+        { id: 'sw:recomp.autoCompile', cfg: 'recomp.autoCompile', type: 'toggle', title: t('Compilar depois de atualizar'), sub: up.compileSub, on: up.compile },
         ...dirs.map(d => ({ id: `rmrecomp:${d}`, cfg: 'recomp.dirs', type: 'action', title: base(d) || d, sub: d, btn: t('Remover') })),
         { id: 'recompAdd', cfg: 'recomp.dirs', type: 'action', title: t('Adicionar pasta de recompilações'), sub: t('Pasta que o Orbitals acompanha'), btn: t('Adicionar') }
       ];

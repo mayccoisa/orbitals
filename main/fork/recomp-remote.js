@@ -18,7 +18,12 @@ function trimReleases(list) {
     tag: String(r.tag_name).slice(0, 80),
     pre: !!r.prerelease,
     at: Date.parse(r.published_at || r.created_at || '') || 0,
-    assets: (Array.isArray(r.assets) ? r.assets : []).slice(0, 20).map(a => ({ name: String((a && a.name) || '').slice(0, 200), size: Number(a && a.size) || 0, digest: String((a && a.digest) || '').slice(0, 80) }))
+    assets: (Array.isArray(r.assets) ? r.assets : []).slice(0, 20).map(a => ({
+      name: String((a && a.name) || '').slice(0, 200),
+      size: Number(a && a.size) || 0,
+      digest: String((a && a.digest) || '').slice(0, 80),
+      ...(a && a.browser_download_url ? { url: String(a.browser_download_url).slice(0, 600) } : {})
+    }))
   }));
 }
 

@@ -47,6 +47,10 @@ function parseLibrary(lib) {
     const base = {
       id, source: 'recomp', key: rawId, title: str(e.name, 120) || rawId, dir,
       repo: str(e.repo, 200), version: str(e.version, 60) || str(e.tag, 60), tag: str(e.tag, 60),
+      asset: str(e.asset, 240), mode: str(e.mode, 40), setUp: str(e.set_up, 60),
+      rebuildAfterUpdate: !!e.rebuild_after_update,
+      setupInputs: e.setup_inputs && typeof e.setup_inputs === 'object' && !Array.isArray(e.setup_inputs) ? { ...e.setup_inputs } : null,
+      prepareOpts: e.prepare_opts && typeof e.prepare_opts === 'object' && !Array.isArray(e.prepare_opts) ? { ...e.prepare_opts } : null,
       playedSecs: num(e.played_secs), lastPlayed: num(e.last_played) * 1000, updatedAt: num(e.updated_at || e.installed_at) * 1000,
       // [start in s, seconds] -> [start in ms, seconds]
       sessions: (Array.isArray(e.sessions) ? e.sessions : []).slice(-500).filter(x => Array.isArray(x) && num(x[0]) && num(x[1])).map(x => [num(x[0]) * 1000, Math.round(num(x[1]))])
@@ -169,7 +173,7 @@ function createRecompLauncher({
     return { ...rest, latest, update, coverFile };
   }
 
-  // one notification per new version; several at once become one, so the center isn't flooded
+  // one grouped notification per batch of new versions, so the center isn't flooded with one per game
   function announce() {
     if (!state) return;
     const fresh = games.map(view).filter(g => g.update && g.latest && state.notified[g.id] !== g.latest);
@@ -177,8 +181,7 @@ function createRecompLauncher({
     for (const g of fresh) state.notified[g.id] = g.latest;
     saveSoon();
     try {
-      if (fresh.length <= 3) for (const g of fresh) notify({ kind: 'one', game: g });
-      else notify({ kind: 'many', games: fresh });
+      notify({ kind: 'many', games: fresh });
     } catch (e) { log('[fork:recomp] aviso de atualização falhou:', e.message); }
   }
 
@@ -338,6 +341,7 @@ function createRecompLauncher({
       return games.filter(g => !taken.has(g.exe.toLowerCase())).map(view);
     },
     info(id) { const g = games.find(x => x.id === id) || needsSetup.find(x => x.id === id); return g ? view(g) : null; },
+    releasesFor(id) { const g = games.find(x => x.id === id) || needsSetup.find(x => x.id === id); return g ? releasesOf(g).releases : []; },
     coverFor(id) { const c = state && state.covers[id]; return c && c.f && coverDir ? path.join(coverDir, c.f) : null; },
     pending: () => needsSetup.map(view),
     libraryDir: () => libraryDir

@@ -2,6 +2,19 @@
 
 What's new in each official **Orbitals Game** release (`mayccoisa/orbitals`), shown inside the app when a new version is available. Versions before 1.28.0 are only in Portuguese.
 
+## [1.39.0-nightling.6] · 2026-12-23
+
+### What's new
+- **Update recompilations from Orbitals:** when a new version comes out, the game page shows an Update button. The download runs in the background, your saves and settings stay, and the old version comes back if something goes wrong.
+- **Update all at once:** in Settings, Library, Recompilations, in both modes. You can also turn Compile after updating on or off there.
+- **Fan Games:** a new shelf for fan-made games. In a local game's options menu, choose Move to Fan Games.
+- **Updater per game:** for local games and Fan Games, choose the file that updates the game. The Update button appears on its page, with the date of the last time.
+- **Update notices together:** several games with a new version become a single notice.
+
+### Improvements and fixes
+- **Game options menu in Console mode:** the menu scrolls with the controller, and every option shows on the ROG Ally screen.
+- **Choosing a file in Local Games:** Add .exe and pointing to a game's new executable open the file window again.
+
 ## [1.39.0-nightling.5] · 2026-12-23
 
 ### What's new

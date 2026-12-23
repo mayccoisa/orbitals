@@ -214,7 +214,7 @@ function buildLibraryLookup(shelves = []) {
       let sysBadge = sh.id;
       let storeKind = 'emulator';
 
-      if (sh.id === 'pc' || sh.id === 'custom' || sh.id === 'recomp' || sh.id === 'local' || sh.id.startsWith('pc-')) {
+      if (sh.id === 'pc' || sh.id === 'custom' || sh.id === 'recomp' || sh.id === 'local' || sh.id === 'fangames' || sh.id.startsWith('pc-')) {
         if (src === 'steam' || /^pc:steam_(\d+)/i.test(g.id)) {
           sysBadge = 'steam';
           storeKind = 'steam';

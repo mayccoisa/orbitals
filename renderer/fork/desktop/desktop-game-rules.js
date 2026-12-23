@@ -135,6 +135,10 @@
     if (inf.players) out.push([t('Jogadores'), String(inf.players)]);
     if (g.region) out.push([t('Região'), g.region]);
     if (g.kind === 'rom' && shelf && shelf.emulatorName) out.push([t('Emulador'), shelf.emulatorName]);
+    if (Number(g.lastUpdatedAt) > 0) {
+      const dt = new Date(Number(g.lastUpdatedAt)).toLocaleString(loc(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      out.push([t('Última atualização'), dt]);
+    }
     return out;
   }
 

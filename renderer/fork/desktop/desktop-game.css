@@ -109,6 +109,9 @@
   transition: background-color .15s;
 }
 .fkd-play:hover { background: #fff; }
+.fkd-act-row:has(.fkd-upd) { max-inline-size: 520px; }
+.fkd-act-row .fkd-play { white-space: nowrap; min-inline-size: 140px; }
+.fkd-act-row .fkd-upd { flex: none; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .fkd-play .fkd-ico { width: 18px; height: 18px; }
 .fkd-sq {
   width: 52px; min-height: 52px; display: grid; place-items: center;

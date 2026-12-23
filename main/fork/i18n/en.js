@@ -309,4 +309,26 @@ module.exports = {
   "O Orbitals instalado não abriu": "The installed Orbitals didn't open",
   "Você está no portátil, com os dados do dia em que ele foi instalado. O que você fizer aqui não passa para o instalado. O que você fez nele continua guardado em:": "You're in the portable, with the data from the day it was installed. What you do here won't carry over to the installed one. What you did there is still stored in:",
   "Mods na nuvem só funcionam com o servidor oficial do Orbitals.": "Cloud mods only work with the official Orbitals server.",
+  // [FORK] notificações agrupadas de atualização (Recomp e Steam) e atualizador de recomps
+  "1 jogo tem atualização de recompilação na pasta": "1 game has a recompilation update in its folder",
+  "{n} jogos têm atualização de recompilação na pasta": "{n} games have a recompilation update in their folder",
+  "1 jogo tem atualização de recompilação": "1 game has a recompilation update",
+  "{n} jogos têm atualização de recompilação": "{n} games have a recompilation update",
+  "1 recompilação atualizada": "1 recompilation updated",
+  "{n} recompilações atualizadas": "{n} recompilations updated",
+  "1 compilada": "1 compiled",
+  "{n} compiladas": "{n} compiled",
+  "1 com erro": "1 failed",
+  "{n} com erro": "{n} failed",
+  "Atualização de recompilações concluída": "Recompilation update finished",
+  "1 jogo da Steam tem atualização disponível": "1 Steam game has an update available",
+  "{n} jogos da Steam têm atualização disponível": "{n} Steam games have an update available",
+  // [FORK] plataforma Fan Games e atualizador por jogo
+  "Adicionar pasta monitorada de Fan Games": "Add monitored Fan Games folder",
+  "Selecionar arquivo de atualização do jogo": "Select game update file",
+  "Atualizadores": "Updaters",
+  "Não foi possível abrir o atualizador": "Could not open updater",
+  "Jogo inválido.": "Invalid game.",
+  "Nenhum arquivo de atualização configurado para este jogo.": "No update file configured for this game.",
+  "Arquivo de atualização não encontrado.": "Update file not found."
 };

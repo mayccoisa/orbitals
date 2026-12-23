@@ -54,6 +54,7 @@ body.perf-low .fkc > .fkg[data-view="stage"] .fkg-bg { opacity: 1; }
 .fkg-actions .fkc-btn[hidden] { display: none; }
 .fkg-actions .fkc-btn svg { width: max(18px, calc(26 * var(--gu))); height: max(18px, calc(26 * var(--gu))); flex: none; }
 .fkg-actions .fkg-play { min-width: max(150px, calc(220 * var(--gu))); justify-content: center; }
+.fkg-actions .fkg-recomp-update { width: auto; margin: 0; white-space: nowrap; } /* na fila de ações é um botão como os outros */
 .fkg-actions .fkg-icon-btn { width: var(--u64); padding: 0; justify-content: center; }
 .fkg-actions .fkg-icon-btn.sel { background: var(--fkc-sel-bg); color: var(--fkc-sel-ink); }
 

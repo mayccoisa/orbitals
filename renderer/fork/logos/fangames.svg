@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="fgHeartSimple" x1="24" y1="20" x2="104" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <!-- Coração simples e icônico ("Fan") -->
+  <path d="M64 110c-2 0-4-.7-5.6-2.1C34.2 87.6 16 71.2 16 50.5 16 33.8 29 21 45.2 21c9.6 0 15.6 4.9 18.8 10.6C67.2 25.9 73.2 21 82.8 21 99 21 112 33.8 112 50.5c0 20.7-18.2 37.1-42.4 57.4-1.6 1.4-3.6 2.1-5.6 2.1z" fill="url(#fgHeartSimple)"/>
+  <!-- D-pad mínimo na esquerda + botões A/B na direita ("Game") -->
+  <path d="M44 46v20M34 56h20" stroke="#18181b" stroke-width="7.5" stroke-linecap="round"/>
+  <circle cx="88" cy="50" r="5.5" fill="#18181b"/>
+  <circle cx="77" cy="61" r="5.5" fill="#18181b"/>
+</svg>

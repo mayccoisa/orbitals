@@ -837,7 +837,7 @@ function createHubSyncManager({
         const sessoes = [...sessMap.values()].sort((a, b) => a.inicio.localeCompare(b.inicio));
 
         const srcRaw = String(g.source || g.store || g.kind || '').toLowerCase();
-        const isPcShelf = sh.id === 'pc' || sh.id === 'custom' || sh.id === 'recomp' || sh.id.startsWith('pc-') || sh.id === 'local';
+        const isPcShelf = sh.id === 'pc' || sh.id === 'custom' || sh.id === 'recomp' || sh.id.startsWith('pc-') || sh.id === 'local' || sh.id === 'fangames';
         const fonte = SOURCE_LABELS[srcRaw] || (sh.id === 'local' ? 'Jogos Locais' : (isPcShelf ? (sh.name || 'PC') : (sh.name || sh.id)));
         const plataforma = isPcShelf ? 'PC (Windows)' : (sh.name || g.platform || sh.id);
 
