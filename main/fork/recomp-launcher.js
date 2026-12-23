@@ -240,6 +240,7 @@ function createRecompLauncher({
           if (res.r === 'ok') state.gh[repo] = { etag: res.etag, at: now(), releases: res.releases };
           else if (res.r === 'same' || res.r === 'bad') state.gh[repo] = { ...prev, at: now() }; // bad = gone or private: again in 6 h
           else log('[fork:recomp] GitHub sem resposta para', repo, res.err || '');
+          if (res.low && !rate) { rate = true; log('[fork:recomp] consultas do GitHub no fim: o resto fica para a atualização do Orbitals'); }
         }
       };
       await Promise.all([work(), work()]);

@@ -240,6 +240,19 @@ test('updater: no GitHub access falls back to the site latest.json; the portable
     const foreign = await mgr.checkForUpdates({ force: true });
     assert.equal(foreign.canAutoUpdate, false);
 
+    // The installed app only takes the folder package: listed by the site, it updates with GitHub closed (nightling.6, 23/12/2026:
+    // the site did not list it, and the app said the version had no package). The site's manifest is written by orbitals-hub.
+    const installed = createAutoUpdaterManager({
+      dataDir: path.join(tmp, 'data-pasta'), appRoot: tmp, currentVersion: '1.19.0', isPackaged: true, installKind: 'pasta', apiBaseUrl: base,
+      siteManifestUrl: `${base}/download/latest.json`, allowedHosts: ['127.0.0.1'], allowHttpForTests: true, spawnHelper: false
+    });
+    manifest = { versao: '1.19.1', windows: pkg('OrbitalsGame-1.19.1-windows.zip', 'a'), fonte: pkg('OrbitalsGame-1.19.1-source.zip', 'b') };
+    assert.equal((await installed.checkForUpdates({ force: true })).canAutoUpdate, false);
+    manifest.pasta = pkg('OrbitalsGame-1.19.1-windows-pasta.zip', 'c');
+    const inst = await installed.checkForUpdates({ force: true });
+    assert.equal(inst.assetName, 'OrbitalsGame-1.19.1-windows-pasta.zip');
+    assert.equal(inst.canAutoUpdate, true);
+
     // Site down: state is error, and hasUpdate is false (the screen shows it could not check, not "up to date").
     manifest = null;
     const down = await mgr.checkForUpdates({ force: true });
